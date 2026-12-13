@@ -7,7 +7,7 @@
 //     A landing is a storey floor open to the sky, so the people on it are out
 //     in the weather. Like loft boards it rests on the walls under it
 //     (storey_support.dm): a wall of the storey below within reach holds it,
-//     and wood carries no more than two storeys.
+//     and each material carries only so many storeys (code/__defines/building_tiers.dm).
 //   - Iron stairs (/obj/structure/loft_stairs/built/fire_escape): a flight from
 //     the ground or from a landing up to the next landing, built and climbed
 //     like loft stairs.
@@ -69,7 +69,7 @@
 	if (!storey_floor_reachable(T, up, from) && !storey_fire_escape_beside_house(T, up))
 		return "A landing is bolted to a house: lay it beside a wall, beside a storey's floor, or where iron stairs lead."
 	if (storey_support_error(T, up))
-		return "Nothing would hold the landing up there. Lay it beside a wall that stands up to the storey under it: wood carries two storeys, stone or clay four."
+		return "Nothing would hold the landing up there. Lay it beside a wall that stands up to the storey under it and is strong enough for the height. [building_tier_summary()]"
 	return null
 
 /// Returns TRUE when a wall, or a floor or wall of storey, stands beside T to bolt a landing of that storey to.

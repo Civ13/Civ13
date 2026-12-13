@@ -35,6 +35,7 @@
 #include "code\__defines\naval.dm"
 #include "code\__defines\design_checks.dm"
 #include "code\__defines\build_markers.dm"
+#include "code\__defines\building_tiers.dm"
 #include "code\__defines\house_plans.dm"
 #include "code\__defines\contraption_plans.dm"
 #include "code\__defines\aircraft.dm"

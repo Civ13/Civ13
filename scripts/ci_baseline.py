@@ -768,6 +768,15 @@ SUITES = {
             'code/game/objects/building_levels.dm',
             'code/game/objects/building_collapse.dm',
             'code/game/objects/tile_occupancy.dm')},
+    # Storey limits by material: how many storeys each material carries, the quick support search.
+    'storey_limits': {'files': ('tests/storey_limits/test_sources.py',),
+        'paths': ('tests/storey_limits/', 'code/__defines/building_tiers.dm'), 'shared_paths': (
+            'code/game/objects/building_levels.dm',
+            'code/modules/multiz/storey_support.dm',
+            'code/modules/multiz/storey_building.dm',
+            'code/modules/multiz/storey_fire_escape.dm',
+            'code/modules/multiz/storey_lifts.dm',
+            'code/modules/multiz/loft_storeys.dm')},
     # Storey reach and sight cost: in_range/Adjacent keep to one storey, loft piece and wall lists.
     'storey_reach': {'files': ('tests/storey_reach/test_sources.py',),
         'paths': ('tests/storey_reach/',), 'shared_paths': (

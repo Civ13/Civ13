@@ -81,7 +81,7 @@
 				if ("soft")
 					R.error("[lead] [house_plan_verb(n, "needs", "need")] a foundation. The ground-floor walls and pillars under [house_plan_verb(n, "it", "them")] stand on soft ground, which carries two storeys. Draw a stone or concrete floor under those walls and pillars: it has to be laid before they are built.", cells, "floor_s", s)
 				if ("weak")
-					R.error("[lead] [house_plan_verb(n, "is", "are")] too high for the walls and pillars in reach. Timber walls, doors and wooden supports carry two storeys, stone four and concrete six, and a storey is only as strong as the weakest one under it.", cells, null, s)
+					R.error("[lead] [house_plan_verb(n, "is", "are")] too high for the walls and pillars in reach. Timber walls, doors and wooden supports carry [BUILDING_TIER_WOOD] storeys, stone [BUILDING_TIER_STONE] and concrete [BUILDING_TIER_CONCRETE], and a storey is only as strong as the weakest one under it.", cells, null, s)
 				if ("air")
 					R.error("[lead] [house_plan_verb(n, "has", "have")] only supports that stand on nothing. A wall or pillar upstairs holds a roof only when it stands on a roof tile of the storey below that is itself held up.", cells, null, s)
 				if ("column")
@@ -286,15 +286,15 @@
 
 /datum/design_part_book/house_plan/entries()
 	return list(
-		"T" = list("what" = "A timber wall: a log, plank, bamboo, straw or earth wall.", "use" = "Holds the roof on its own tile and every tile touching it, and carries two storeys.", "how" = "A log wall takes 4 logs; other timber walls cost what their own recipes say. Draw it along the outline of a room."),
-		"S" = list("what" = "A stone wall: stone, brick, clay, sandstone or marble.", "use" = "Holds the roof on its own tile and every tile touching it, and carries four storeys.", "how" = "A stone wall takes 8 stone. For a third storey it must stand on rock or on a stone or concrete floor laid first."),
-		"C" = list("what" = "A concrete wall, built from cement bricks.", "use" = "Holds the roof on its own tile and every tile touching it, and carries six storeys.", "how" = "2 fired cement bricks. Every storey under it must be concrete too, on a stone or concrete floor."),
-		"D" = list("what" = "A door.", "use" = "The way in and out. It holds the roof over its own tile only, and carries two storeys.", "how" = "A wooden door takes 5 wood. Draw it in a wall, with a wall or window each side to hold the roof beside it."),
-		"N" = list("what" = "A timber window: a window frame, glazed or not.", "use" = "Stands in a wall and holds the roof like the wall beside it: one tile, two storeys.", "how" = "5 wood. Glass can be fitted later."),
-		"M" = list("what" = "A stone window frame.", "use" = "Stands in a stone wall and holds the roof like it: one tile, four storeys.", "how" = "5 stone. Glass can be fitted later."),
-		"R" = list("what" = "A wooden roof support: a thick upright beam.", "use" = "Holds the roof up to 3 tiles away, and carries two storeys. The cheapest way to roof a wide room.", "how" = "2 wood. It is solid: leave room to walk round it."),
-		"P" = list("what" = "A stone pillar.", "use" = "Holds the roof up to 2 tiles away, and carries four storeys.", "how" = "2 stone. From the second storey up a lone pillar holds only the tiles beside it; further tiles need a second support on another side."),
-		"Q" = list("what" = "A concrete pillar.", "use" = "Holds the roof up to 2 tiles away, and carries six storeys.", "how" = "2 concrete blocks from a cement mixer."),
+		"T" = list("what" = "A timber wall: a log, plank or other wooden wall.", "use" = "Holds the roof on its own tile and every tile touching it, and carries four storeys. A straw, bamboo, paper, cloth or earth wall is drawn the same but carries only two.", "how" = "A log wall takes 4 logs; other timber walls cost what their own recipes say. Draw it along the outline of a room."),
+		"S" = list("what" = "A stone wall: stone, brick, clay, sandstone or marble.", "use" = "Holds the roof on its own tile and every tile touching it, and carries ten storeys, or six in clay brick: more than a sheet holds.", "how" = "A stone wall takes 8 stone. For a third storey it must stand on rock or on a stone or concrete floor laid first."),
+		"C" = list("what" = "A concrete wall, built from cement bricks.", "use" = "Holds the roof on its own tile and every tile touching it, and carries twenty storeys.", "how" = "2 fired cement bricks. Every storey under it must be concrete too, on a stone or concrete floor."),
+		"D" = list("what" = "A door.", "use" = "The way in and out. It holds the roof over its own tile only, and carries four storeys.", "how" = "A wooden door takes 5 wood. Draw it in a wall, with a wall or window each side to hold the roof beside it."),
+		"N" = list("what" = "A timber window: a window frame, glazed or not.", "use" = "Stands in a wall and holds the roof like the wall beside it: one tile, four storeys.", "how" = "5 wood. Glass can be fitted later."),
+		"M" = list("what" = "A stone window frame.", "use" = "Stands in a stone wall and holds the roof like it: one tile, ten storeys.", "how" = "5 stone. Glass can be fitted later."),
+		"R" = list("what" = "A wooden roof support: a thick upright beam.", "use" = "Holds the roof up to 3 tiles away, and carries four storeys. The cheapest way to roof a wide room.", "how" = "2 wood. It is solid: leave room to walk round it."),
+		"P" = list("what" = "A stone pillar.", "use" = "Holds the roof up to 2 tiles away, and carries ten storeys.", "how" = "2 stone. From the second storey up a lone pillar holds only the tiles beside it; further tiles need a second support on another side."),
+		"Q" = list("what" = "A concrete pillar.", "use" = "Holds the roof up to 2 tiles away, and carries twenty storeys.", "how" = "2 concrete blocks from a cement mixer."),
 		"U" = list("what" = "Stairs to the storey above.", "use" = "People, animals, crates and loose items go up and down them.", "how" = "2 wood or 2 stone. Leave the tile above them open, with a roofed tile beside it to step onto, and roof over the opening on the top storey."),
 		"H" = list("what" = "A wooden ladder to the storey above.", "use" = "A way up that takes one tile. Needs both hands, so crates and furniture cannot follow.", "how" = "4 wood. Leave the tile above it open, with a roofed tile beside it to step onto."),
 		"B" = list("what" = "A buttress: a mass of masonry built against a wall.", "use" = "The stone or concrete wall beside it carries one storey more, and stands up better to rams and shot from the other side.", "how" = "6 stone. Draw it right beside the wall, outside the room; set it facing the wall when you build it."),

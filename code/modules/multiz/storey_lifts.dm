@@ -20,7 +20,8 @@
 // Nothing ticks. The car's floor is saved like any loft floor, so a car up in
 // its shaft is still there after a restart.
 
-#define STOREY_LIFT_MAX 8
+// Storeys a car rides up or down its shaft from where it stands: every storey a house can have.
+#define STOREY_LIFT_MAX BUILDING_TIER_STEEL
 #define STOREY_LIFT_BLOCKED 0
 #define STOREY_LIFT_OPEN 1
 #define STOREY_LIFT_FLOOR 2
