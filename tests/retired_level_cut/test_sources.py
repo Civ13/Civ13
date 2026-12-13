@@ -58,7 +58,7 @@ class RetiredLevelCutTests(unittest.TestCase):
         # A save made on the cut map says so, and the round check counts the field.
         self.assertIn('if(map && map.cut_retired_levels) round_state["levels_cut"] = map.cut_retired_levels',
                       read('code/modules/persistence/saving.dm'))
-        self.assertIn('+ has_death_legacy + has_levels_cut ||', functions)
+        self.assertIn('(version == 2 ? 12 : 11) + has_levels_cut + has_elevation', functions)
         self.assertIn('state["levels_cut"] != (map ? map.cut_retired_levels : 0)', functions)
 
     def test_the_cut_checks_moves_saves_and_reports(self):

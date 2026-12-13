@@ -1685,7 +1685,7 @@ var/global/world_save_notice_started = null
 	var/has_visited = islist(state) && ("visited" in state)
 	var/has_death_legacy = islist(state) && ("death_legacy" in state)
 	var/has_levels_cut = islist(state) && ("levels_cut" in state)
-	if(!islist(state) || state.len != (version == 2 ? 12 : 11) + has_elevation + has_level_links + has_debug_recovery + has_transfer + has_saved_at + has_visited + has_death_legacy + has_levels_cut || state["version"] != version || state["generation"] != marker || state["metadata"] != md5(file2text("map_saves/map.txt")) || state["map"] != map.ID || state["maxx"] != world.maxx || state["maxy"] != world.maxy || state["maxz"] != save_validation_maxz())
+	if(!islist(state) || state.len != (version == 2 ? 12 : 11) + has_levels_cut + has_elevation + has_level_links + has_debug_recovery + has_transfer + has_saved_at + has_visited + has_death_legacy || state["version"] != version || state["generation"] != marker || state["metadata"] != md5(file2text("map_saves/map.txt")) || state["map"] != map.ID || state["maxx"] != world.maxx || state["maxy"] != world.maxy || state["maxz"] != save_validation_maxz())
 		throw EXCEPTION("Round state does not match completed generation")
 	if(has_debug_recovery && !valid_debug_recovery_audit(state["debug_recovery"], marker)) throw EXCEPTION("Invalid debug recovery audit")
 	if(has_transfer && !valid_transfer_capture(state["transfer"])) throw EXCEPTION("Invalid transfer capture")
