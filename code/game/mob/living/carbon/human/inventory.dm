@@ -658,45 +658,14 @@ This saves us from having to call add_fingerprint() any time something is put in
 	agent_human_input()
 	return cycle_movement_intent()
 
-/// Cycles locomotion as requested by an input verb or the gameplay bridge.
+/// Steps speed (walk, run, sprint) as requested by an input verb or the gameplay bridge; crouched or prone bodies stand up.
 /client/proc/cycle_movement_intent()
-	if (!mob)
+	if (!ishuman(mob))
 		return
-	if (ishuman(mob))
-		if (mob.stat == DEAD || mob.stat == UNCONSCIOUS)
-			return
-		else
-			var/mob/living/human/cycler = mob
-			if (mob.m_intent == "run" && !cycler.sprinting && cycler.start_sprint(FALSE))
-				return
-			if (mob.m_intent == "run")
-				cycler.sprinting = FALSE
-				mob.m_intent = "proning"
-			else if (mob.m_intent == "proning")
-				if (mob.facing_dir)
-					mob.set_face_dir()
-				mob.m_intent = "stealth"
-			else if (mob.m_intent == "stealth")
-				mob.m_intent = "walk"
-			else if (mob.m_intent == "walk")
-				cycler.sprinting = FALSE
-				mob.m_intent = "run"
-			else
-				mob.m_intent = "walk"
-
-			if (mob.m_intent == "proning")
-				mob.prone = TRUE
-				mob.facing_dir = mob.dir
-				mob.dir = prone_facing_dir(mob.dir)
-			else
-				mob.prone = FALSE
-			var/mob/living/human/H = mob
-			H.update_posture_transform()
-
-			if (mob.HUDneed.Find("m_intent"))
-				var/obj/screen/intent/I = mob.HUDneed["m_intent"]
-				I.update_icon()
-				return
+	var/mob/living/human/H = mob
+	if (H.stat == DEAD || H.stat == UNCONSCIOUS)
+		return
+	H.step_speed(1)
 
 /// Hidden verb bound to a key that cycles your secondary intent.
 /client/verb/secondary_intent_change()
@@ -745,79 +714,35 @@ This saves us from having to call add_fingerprint() any time something is put in
 			var/obj/screen/intent/I = mob.HUDneed["mode"]
 			I.update_icon()
 
-/// Hidden verb bound to a key that switches between running and walking.
+/// Hidden verb bound to a key that switches between running and walking; crouched or prone bodies stand up.
 /client/verb/m_intent_run()
 	set name = "m-intent-run"
 	set hidden = TRUE
 	agent_human_input()
-	if (!mob)
-		return
-
-	if (!istype(mob,/mob/living/human))
+	if (!ishuman(mob))
 		return
 	var/mob/living/human/H = mob
-
-	if (H.m_intent == "walk")
-		H.sprinting = FALSE
-		mob.m_intent = "run"
-
-	else if (H.m_intent == "run")
-		H.sprinting = FALSE
-		mob.m_intent = "walk"
-
-	else if (mob.m_intent == "proning")
-		if (mob.facing_dir)
-			mob.set_face_dir()
-		H.sprinting = FALSE
-		mob.m_intent = "run"
-		mob.prone = FALSE
-		H.update_posture_transform()
-	else
-		mob.m_intent = "walk"
-
-	if (mob.HUDneed.Find("m_intent"))
-		var/obj/screen/intent/I = mob.HUDneed["m_intent"]
-		I.update_icon()
-		return
+	H.set_speed(H.current_speed() == "walk" ? "run" : "walk")
 
 /// Hidden verb bound to a key that switches between going prone and standing.
 /client/verb/m_intent_prone()
 	set name = "m-intent-prone"
 	set hidden = TRUE
 	agent_human_input()
-	if (!mob)
-		return
-
-	if (!istype(mob,/mob/living/human))
+	if (!ishuman(mob))
 		return
 	var/mob/living/human/H = mob
-	if (H.stat == DEAD || H.stat == UNCONSCIOUS)
+	H.set_stance(H.current_stance() == "prone" ? "stand" : "prone")
+
+/// Hidden verb bound to a key that switches between crouching and standing.
+/client/verb/m_intent_crouch()
+	set name = "m-intent-crouch"
+	set hidden = TRUE
+	agent_human_input()
+	if (!ishuman(mob))
 		return
-
-	if (H.m_intent == "walk")
-		mob.m_intent = "proning"
-	else if (H.m_intent == "run")
-		H.sprinting = FALSE
-		mob.m_intent = "proning"
-	else if (mob.m_intent == "stealth")
-		mob.m_intent = "proning"
-	else
-		if (mob.facing_dir)
-			mob.set_face_dir()
-		mob.m_intent = "walk"
-
-	if (mob.m_intent == "proning")
-		mob.prone = TRUE
-		mob.facing_dir = mob.dir
-		mob.dir = prone_facing_dir(mob.dir)
-	else
-		mob.prone = FALSE
-	H.update_posture_transform()
-
-	if (mob.HUDneed.Find("m_intent"))
-		var/obj/screen/intent/I = mob.HUDneed["m_intent"]
-		I.update_icon()
-		return
+	var/mob/living/human/H = mob
+	H.set_stance(H.current_stance() == "crouch" ? "stand" : "crouch")
 
 /// Hidden verb bound to a key that cycles your combat tactic.
 /client/verb/tactic_intent()

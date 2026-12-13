@@ -998,49 +998,17 @@
 	icon_state = "walk"
 	screen_loc = "14,1"
 
-/obj/screen/mov_intent/Click()
-//	if (ishuman(parentmob))
+// Speed only: walk, run, sprint. Right-click steps back. Picking a speed while
+// crouched or prone stands up (stance_speed.dm); the stance button lowers and
+// raises the body.
+/obj/screen/mov_intent/Click(location, control, params)
 	var/mob/living/human/C = parentmob
-	if (C.stat == DEAD)
+	if (!istype(C) || C.stat == DEAD)
 		return
-	if (C.legcuffed)
-		to_chat(C, "<span class='notice'>You are legcuffed! You cannot run until you get [C.legcuffed] removed!</span>")
-		C.m_intent = "walk"	//Just in case
-		update_icon()
-		return TRUE
-
-	// walk -> run -> sprint -> crawl -> sneak -> walk. Sprinting is skipped
-	// while too winded to start one (sprint.dm).
-	switch (C.m_intent)
-		if ("run")
-			if (!C.sprinting && C.start_sprint(FALSE))
-				return TRUE
-			C.sprinting = FALSE
-			C.m_intent = "proning"
-		if ("proning")
-			if (C.facing_dir)
-				C.set_face_dir()
-			C.m_intent = "stealth"
-		if ("stealth")
-			C.m_intent = "walk"
-		if ("walk")
-			C.sprinting = FALSE
-			C.m_intent = "run"
-		else
-			C.m_intent = "walk"
-
-	if (C.m_intent == "proning")
-		C.prone = TRUE
-		C.facing_dir = dir
-		C.dir = prone_facing_dir(C.dir)
-		update_icon()
-		C.update_posture_transform()
-		return
-	else
-		C.prone = FALSE
-		C.update_posture_transform()
-		update_icon()
-		return
+	var/list/P = params2list(params)
+	C.step_speed(P["right"] ? -1 : 1)
+	update_icon()
+	return TRUE
 
 /obj/screen/mov_intent/New()
 	..()
@@ -1049,10 +1017,10 @@
 /obj/screen/mov_intent/update_icon()
 	var/mob/living/human/C = parentmob
 	overlays.Cut()
-	switch(C.m_intent)
-		if ("run")
+	switch(C.current_speed())
+		if ("run", "sprint")
 			icon_state = "running"
-			if (C.is_sprinting())
+			if (C.current_speed() == "sprint")
 				if (mov_intent_has_state(icon, "sprinting"))
 					icon_state = "sprinting"
 				else
@@ -1062,12 +1030,8 @@
 					glow.color = "#ff7a1a"
 					glow.alpha = 150
 					overlays += glow
-		if ("walk")
+		else
 			icon_state = "walking"
-		if ("proning")
-			icon_state = "proning"
-		if ("stealth")
-			icon_state = "stealth"
 
 // Whether a HUD icon file has an icon state, checked once per file.
 /proc/mov_intent_has_state(icon_file, state)

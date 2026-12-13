@@ -95,7 +95,7 @@
 	if (H.is_sprinting())
 		H.stop_sprint()
 	else
-		H.start_sprint()
+		H.set_speed("sprint")
 
 // ---- collisions ------------------------------------------------------------
 

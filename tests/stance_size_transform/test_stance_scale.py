@@ -19,6 +19,7 @@ CALLERS = (
     'code/_onclick/hud/base_screen_objects.dm',
     'code/game/mob/mob_movement.dm',
     'code/game/mob/living/carbon/human/inventory.dm',
+    'code/game/mob/living/carbon/human/stance_speed.dm',
     HELPER_FILE,
 )
 # A stance transform is a fresh matrix translated by the prone offset or the
@@ -80,9 +81,9 @@ class StanceTransformTest(unittest.TestCase):
     def test_every_stance_path_applies_helper(self):
         expected = {
             'code/_onclick/click.dm': 2,
-            'code/_onclick/hud/base_screen_objects.dm': 2,
             'code/game/mob/mob_movement.dm': 4,
-            'code/game/mob/living/carbon/human/inventory.dm': 3,
+            # The speed button and stance keys go through set_stance().
+            'code/game/mob/living/carbon/human/stance_speed.dm': 1,
         }
         for rel, count in expected.items():
             self.assertEqual(read(rel).count('update_posture_transform()'), count, rel)

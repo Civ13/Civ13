@@ -206,6 +206,14 @@ macro "macro"
 		name = ""
 		command = "m-intent-prone"
 		is-disabled = true
+	elem "action_crouch_1"
+		name = ""
+		command = "m-intent-crouch"
+		is-disabled = true
+	elem "action_crouch_2"
+		name = ""
+		command = "m-intent-crouch"
+		is-disabled = true
 	elem "action_aim_1"
 		name = ""
 		command = "toggle-gun-mode"
@@ -700,6 +708,13 @@ macro "hotkeymode"
 	elem "action_prone_2"
 		name = ""
 		command = "m-intent-prone"
+		is-disabled = true
+	elem "action_crouch_1"
+		name = "SHIFT+,"
+		command = "m-intent-crouch"
+	elem "action_crouch_2"
+		name = ""
+		command = "m-intent-crouch"
 		is-disabled = true
 	elem "action_aim_1"
 		name = "J"
