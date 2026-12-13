@@ -2176,6 +2176,7 @@
 #include "code\modules\multiz\storey_building.dm"
 #include "code\modules\multiz\storey_cellars.dm"
 #include "code\modules\multiz\storey_chutes.dm"
+#include "code\modules\multiz\storey_scaffolding.dm"
 #include "code\modules\multiz\storey_data_lan.dm"
 #include "code\modules\multiz\storey_lifts.dm"
 #include "code\modules\multiz\storey_exterior.dm"

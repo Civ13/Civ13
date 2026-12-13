@@ -131,6 +131,9 @@
 	var/retired = storey_retired_level_build_refusal(T, new_type) // multiz/storey_levels_retired.dm
 	if (retired)
 		return retired
+	var/scaffold = scaffold_build_refusal(T, new_type, user) // multiz/storey_scaffolding.dm
+	if (scaffold)
+		return scaffold
 	var/loft = storey_land_build_refusal(T, new_type, user) // multiz/storey_building.dm
 	if (loft)
 		return loft
