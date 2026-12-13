@@ -36,7 +36,8 @@ class LatrineWasteTest(unittest.TestCase):
         self.assertIn("pit.take_night_soil(V)", shit)
         self.assertNotIn("V.forceMove(T)", shit)
         piss = proc(POO, "/mob/living/human/proc/handle_piss(")
-        self.assertIn("T.take_urine(rand(5,10))", piss)
+        self.assertIn("T.take_urine(urine)", piss)
+        self.assertIn("T.mains_half_flush(urine)", piss)
         self.assertIn("O.take_urine(rand(5,10))", piss)
 
     def test_full_pit_overflows(self):

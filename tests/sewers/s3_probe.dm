@@ -119,6 +119,7 @@ var/sewer_runtime_error = FALSE
 	qdel(fourth)
 	outfall.full_until = 0
 	var/obj/structure/toilet/T = new /obj/structure/toilet(locate(7, 5, 1))
+	T.water_store = 100000 // a cistern that never runs dry (tests/mains_fixtures covers flushing water)
 	var/fouled = outfall.last_waste
 	sewer_check(T.flush_waste(s2_poo(T.loc)) && outfall.last_waste != fouled, "a toilet flushes over the flood, and the waste fouls the water")
 
@@ -161,6 +162,7 @@ var/sewer_runtime_error = FALSE
 	// A septic tank fouls nothing and digests what it holds.
 	var/obj/structure/sewer_piece/cesspit/septic/ST = new /obj/structure/sewer_piece/cesspit/septic(locate(2, 1, 1))
 	var/obj/structure/toilet/T2 = new /obj/structure/toilet(locate(1, 1, 1))
+	T2.water_store = 100000 // a cistern that never runs dry (tests/mains_fixtures covers flushing water)
 	sewer_check(T2.flush_waste(s2_poo(T2.loc)) && ST.waste == 1 && ST.icon_state == "septic1", "a toilet empties into a septic tank ([ST.icon_state])")
 	var/obj/structure/sink/well/W = new /obj/structure/sink/well(locate(3, 2, 1))
 	sewer_check(!W.has_nearby_fecal_waste() && !sewer_fouls_near(W), "a septic tank leaves a well beside it clean")

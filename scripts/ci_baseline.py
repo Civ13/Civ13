@@ -911,6 +911,12 @@ SUITES = {
     'hvac_ducts': {'files': ('tests/hvac_ducts/test_sources.py',),
         'paths': ('tests/hvac_ducts/', 'code/modules/1713/hvac_ducts.dm', 'icons/obj/hvac.dmi',
             'tests/sprites/create_hvac.py')},
+    # Sinks, toilets, urinals, showers and tubs on the water mains and sewer.
+    'mains_fixtures': {'files': ('tests/mains_fixtures/test_sources.py',),
+        'paths': ('tests/mains_fixtures/', 'code/modules/1713/mains_fixtures.dm', 'docs/mains-fixtures.md'), 'shared_paths': (
+            'code/game/objects/structures/watercloset.dm', 'code/modules/1713/sewers.dm', 'code/modules/1713/aqueducts.dm',
+            'code/modules/1713/station_water.dm', 'code/modules/1713/floor_drains.dm', 'code/modules/1713/bathing.dm',
+            'code/game/mob/living/carbon/human/shit_piss.dm')},
     # Trash chutes, laundry chutes and dumbwaiters between storeys.
     'storey_chutes': {'files': ('tests/storey_chutes/test_sources.py',),
         'paths': ('tests/storey_chutes/', 'code/modules/multiz/storey_chutes.dm', 'icons/obj/storey_chutes.dmi',

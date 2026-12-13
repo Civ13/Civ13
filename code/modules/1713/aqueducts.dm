@@ -691,6 +691,10 @@ var/global/list/aqueduct_cisterns
 		if (D.clogged)
 			D.set_clogged(FALSE)
 		return TRUE
+	// Sinks, toilets, urinals, showers and tubs on the mains (mains_fixtures.dm).
+	if (istype(A, /obj/structure))
+		var/obj/structure/S = A
+		return S.mains_aqueduct_feed(P.foul)
 	return FALSE
 
 // ---- mill race --------------------------------------------------------------

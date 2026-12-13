@@ -532,17 +532,29 @@
 	var/in_outhouse = istype(loc, /obj/structure/toilet/outhouse)
 	var/obj/structure/toilet/T = locate() in src.loc
 	var/obj/structure/sink/S = locate() in src.loc
+	var/obj/structure/urinal/U = locate() in src.loc
 	var/obj/item/weapon/reagent_containers/RC = locate() in src.loc
 
-	if((S) && gender != FEMALE)//In the urinal or sink.
+	if((U) && gender != FEMALE)//In the urinal.
+		message = "<B>[src]</B> urinates into \the [U]."
+		var/urine = rand(5,10)
+		reagents.remove_any(urine)
+		U.urinal_used(urine) // Flushed down the drain on the mains (mains_fixtures.dm).
+
+	else if((S) && gender != FEMALE)//In the sink.
 		message = "<B>[src]</B> urinates into \the [S]."
-		reagents.remove_any(rand(5,10))
+		var/urine = rand(5,10)
+		reagents.remove_any(urine)
+		S.mains_discharge(urine)
 
 	else if(T && T.open)//In the toilet.
 		message = "<B>[src]</B> urinates into \the [T]."
-		reagents.remove_any(rand(5,10))
+		var/urine = rand(5,10)
+		reagents.remove_any(urine)
 		if (T.keeps_waste())
-			T.take_urine(rand(5,10))
+			T.take_urine(urine)
+		else
+			T.mains_half_flush(urine)
 
 	else if (in_outhouse) //Into the hole inside the outhouse.
 		message = "<B>[src]</B> urinates into the hole."
