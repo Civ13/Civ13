@@ -6,7 +6,15 @@
 // its own level, up to COMPUTER_AP_CLIENTS of them. A cell tower with data
 // cable under it does the same for cellular cards (2026 smartphones) across
 // its own range. Which radio a machine uses is worked out each time it is
-// used, nearest first, so carrying a phone about needs nothing to tick.
+// used, strongest signal first, so carrying a phone about needs nothing to tick.
+//
+// The signal loses one point a tile and more for each wall, shut door and
+// storey floor on the straight line between the radio and the machine
+// (computer_wireless_signal); natural rock stops it. Radio bounces, so a
+// signal walled off on the straight line may still go round by doorways and
+// corridors, losing a little more for the reflection. A 2026 mesh access point
+// reaches further, serves more machines and, off cable, carries the network
+// of a cabled mesh point it can hear.
 //
 // A smartphone carries a small computer inside it, made the first time its
 // apps are opened: a multicore chip, a solid-state drive and a cellular card
@@ -51,7 +59,7 @@
 			clients -= M
 			continue
 		var/obj/structure/radio = M.wireless_link()
-		if (!radio || computer_lan_network_at(radio.loc, storey_of_own(radio)) != N)
+		if (!radio || radio.data_radio_network() != N)
 			continue
 		var/count = served[radio] ? served[radio] : 0
 		if (count >= radio.data_radio_clients())
@@ -69,6 +77,121 @@
 /obj/structure/proc/data_radio_clients()
 	return 0
 
+/// Returns the network this radio carries: the one on the cable under it.
+/obj/structure/proc/data_radio_network()
+	return computer_lan_network_at(loc, storey_of_own(src))
+
+/// Returns what each storey floor between this radio and a machine on storey costs its signal.
+/obj/structure/proc/data_radio_floor_cost(storey)
+	return COMPUTER_SIGNAL_FLOOR
+
+// --- Signal through walls and storeys ------------------------------------------
+
+/// Returns what a wall cover of material costs a signal passing through it.
+/proc/computer_wireless_material_cost(material)
+	switch (lowertext("[material]"))
+		if ("steel", "iron", "metal", "bronze", "copper", "aluminium", "titanium")
+			return COMPUTER_SIGNAL_METAL
+		if ("stone", "brick", "marble", "sandstone", "concrete", "cement", "granite", "basalt")
+			return COMPUTER_SIGNAL_STONE
+	return COMPUTER_SIGNAL_LIGHT
+
+/// Returns what walls, shut doors and rock on T cost a signal crossing it on storey, or COMPUTER_SIGNAL_BLOCKED.
+/proc/computer_wireless_turf_cost(turf/T, storey)
+	if (!T || istype(T, /turf/wall/rockwall))
+		return COMPUTER_SIGNAL_BLOCKED
+	if (storey)
+		// Up on a storey only that storey's own walls stand in the way.
+		var/obj/structure/loft/L = loft_at(T, storey)
+		return L && L.blocks ? COMPUTER_SIGNAL_STONE : 0
+	if (istype(T, /turf/wall))
+		return COMPUTER_SIGNAL_METAL
+	. = 0
+	for (var/obj/O in T)
+		if (!O.density)
+			continue
+		if (istype(O, /obj/covers))
+			var/obj/covers/C = O
+			if (C.wall)
+				. += computer_wireless_material_cost(C.material)
+		else if (istype(O, /obj/structure/simple_door))
+			. += COMPUTER_SIGNAL_LIGHT
+
+/// Returns the storey a wireless machine is on, following a phone to whoever holds it.
+/proc/computer_wireless_storey(atom/movable/A)
+	return isturf(A.loc) ? storey_of_own(A) : storey_of(A.loc)
+
+/// Returns the signal radio leaves at T on storey within range: 0 or more links, below 0 does not.
+/proc/computer_wireless_signal(obj/structure/radio, turf/T, storey, range)
+	var/turf/R = get_turf(radio)
+	if (!R || !T || R.z != T.z || range <= 0)
+		return -1
+	var/radio_storey = storey_of_own(radio)
+	var/budget = range - abs(storey - radio_storey) * radio.data_radio_floor_cost(storey)
+	. = budget - get_dist(R, T)
+	if (. < 0 || R == T)
+		return
+	var/clear = .
+	var/list/line = getline(R, T, TRUE)
+	line -= T
+	for (var/turf/step in line)
+		. -= computer_wireless_path_cost(step, radio_storey, storey)
+		if (. < 0)
+			break
+	// Walled off or weakened on the straight line: the wave may bounce round.
+	if (. < clear && range <= COMPUTER_SIGNAL_BOUNCE_RANGE)
+		. = max(., computer_wireless_bounce(R, T, radio_storey, storey, budget))
+
+/// Returns what T costs a signal between a radio on radio_storey and a machine on storey.
+/proc/computer_wireless_path_cost(turf/T, radio_storey, storey)
+	. = computer_wireless_turf_cost(T, radio_storey)
+	if (storey != radio_storey && . < COMPUTER_SIGNAL_BLOCKED)
+		. += computer_wireless_turf_cost(T, storey)
+
+// The cheapest way round from R to T by cardinal steps through open tiles and
+// walls, within budget: a bucket queue over small whole costs, so it visits
+// at most the tiles within budget of R and stops at T.
+/// Returns the signal left at T after the best bounced path from R within budget, or -1.
+/proc/computer_wireless_bounce(turf/R, turf/T, radio_storey, storey, budget)
+	budget -= COMPUTER_SIGNAL_BOUNCE_LOSS
+	if (budget < 1)
+		return -1
+	var/list/best = list()
+	best[R] = 0
+	var/list/buckets = new /list(budget + 1)
+	buckets[1] = list(R)
+	for (var/cost = 0 to budget)
+		var/list/here = buckets[cost + 1]
+		if (!here)
+			continue
+		for (var/turf/U in here)
+			if (best[U] != cost)
+				continue
+			if (U == T)
+				return budget - cost
+			for (var/dir in cardinal)
+				var/turf/V = get_step(U, dir)
+				if (!V)
+					continue
+				var/next = cost + 1
+				if (V != T)
+					next += computer_wireless_path_cost(V, radio_storey, storey)
+				if (next > budget || (!isnull(best[V]) && best[V] <= next))
+					continue
+				best[V] = next
+				var/list/bucket = buckets[next + 1]
+				if (!bucket)
+					bucket = list()
+					buckets[next + 1] = bucket
+				bucket += V
+	return -1
+
+/// Returns a word for a signal of strength out of range: strong, fair or weak.
+/proc/computer_wireless_strength_word(strength, range)
+	if (strength * 2 >= range)
+		return "strong"
+	return strength * 4 >= range ? "fair" : "weak"
+
 // --- Wireless machines -------------------------------------------------------
 
 /// Returns the network card if it is wireless, otherwise null.
@@ -77,24 +200,37 @@
 	return card && card.wireless ? card : null
 
 // The nearest access point or cell tower serving this machine, or null.
-/// Returns the best access point or tower in range of this computer, or null.
+/// Returns the access point or tower with the strongest signal at this computer, or null.
 /obj/structure/modular_computer/proc/wireless_link()
 	var/obj/item/computer_module/network_card/card = wireless_card()
 	var/turf/T = get_turf(src)
 	if (!card || !T)
 		return null
+	var/storey = computer_wireless_storey(src)
 	var/obj/structure/best = null
-	var/best_distance = 0
+	var/best_signal = -1
 	for (var/obj/structure/S in computer_lan_table("radios"))
 		if (QDELETED(S) || S.z != T.z)
 			continue
-		var/distance = get_dist(S, T)
-		if (distance > S.data_radio_range(card))
-			continue
-		if (!best || distance < best_distance)
+		var/signal = computer_wireless_signal(S, T, storey, S.data_radio_range(card))
+		if (signal > best_signal)
 			best = S
-			best_distance = distance
+			best_signal = signal
 	return best
+
+/// Returns the signal this computer has from its wireless link, or -1 with none.
+/obj/structure/modular_computer/proc/wireless_signal()
+	var/obj/structure/radio = wireless_link()
+	if (!radio)
+		return -1
+	return computer_wireless_signal(radio, get_turf(src), computer_wireless_storey(src), radio.data_radio_range(wireless_card()))
+
+/// Returns text naming this computer's signal strength, or an empty string with no link.
+/obj/structure/modular_computer/proc/wireless_strength_text()
+	var/obj/structure/radio = wireless_link()
+	if (!radio)
+		return ""
+	return "[capitalize(computer_wireless_strength_word(wireless_signal(), radio.data_radio_range(wireless_card())))] signal from \the [radio]."
 
 /// Returns text explaining why the wireless link fails, or an empty string.
 /obj/structure/modular_computer/proc/wireless_fault()
@@ -102,7 +238,7 @@
 	var/obj/structure/radio = wireless_link()
 	if (!radio)
 		return card.cellular ? "No signal: no cell tower or access point is in range." : "No wireless access point is in range."
-	var/datum/data_network/N = computer_lan_network_at(radio.loc, storey_of_own(radio))
+	var/datum/data_network/N = radio.data_radio_network()
 	if (!N)
 		return "The network is too large: no more than [COMPUTER_LAN_MAX_SEGMENTS] cable segments."
 	if (N.overloaded())
@@ -161,8 +297,12 @@
 /obj/structure/data_access_point/proc/working()
 	return anchored && civ_data_lan_under(src) && draw_cable_power()
 
+/// Returns the tiles this access point reaches when working.
+/obj/structure/data_access_point/proc/base_range()
+	return COMPUTER_AP_RANGE
+
 /obj/structure/data_access_point/data_radio_range(obj/item/computer_module/network_card/card)
-	return working() ? COMPUTER_AP_RANGE : 0
+	return working() ? base_range() : 0
 
 /obj/structure/data_access_point/data_radio_clients()
 	return COMPUTER_AP_CLIENTS
@@ -181,9 +321,9 @@
 /obj/structure/data_access_point/examine(mob/user)
 	..()
 	if (!working())
-		to_chat(user, "It is not working: fasten it on data cable and power it.")
+		to_chat(user, "It is not working: [not_working_text()]")
 		return
-	var/datum/data_network/N = computer_lan_network_at(loc, storey_of_own(src))
+	var/datum/data_network/N = data_radio_network()
 	if (!N)
 		to_chat(user, "Its network is too large to work out: split it with fewer cable segments.")
 		return
@@ -191,13 +331,72 @@
 	for (var/obj/structure/modular_computer/M in computer_wireless_members(N))
 		if (M.wireless_link() == src)
 			count++
-	to_chat(user, "It reaches [COMPUTER_AP_RANGE] tiles and serves [count] of [COMPUTER_AP_CLIENTS] wireless machines.")
+	to_chat(user, "It reaches [base_range()] tiles in the open and serves [count] of [data_radio_clients()] wireless machines. Walls, shut doors and floors between storeys shorten its reach; rock stops it.")
+	var/turf/T = get_turf(user)
+	if (T && T.z == z)
+		var/signal = computer_wireless_signal(src, T, storey_of_own(user), base_range())
+		to_chat(user, signal < 0 ? "Where you stand, its signal does not reach." : "Where you stand, its signal is [computer_wireless_strength_word(signal, base_range())].")
+
+/// Returns what to do to make this access point work.
+/obj/structure/data_access_point/proc/not_working_text()
+	return "fasten it on data cable and power it."
 
 /obj/structure/data_access_point/attackby(obj/item/W, mob/living/human/H)
 	if (is_tool(W, TOOL_WRENCH))
 		toggle_anchor(H)
 		return
 	return ..()
+
+// --- Mesh access point (2026) ------------------------------------------------------
+
+// Reaches further and serves more machines. Off cable it still works if it can
+// hear, within COMPUTER_MESH_HOPS mesh points, one that stands on cable: it
+// then carries that one's network.
+/obj/structure/data_access_point/mesh
+	name = "mesh access point"
+	desc = "A powered disc with hidden aerials. On data cable it works like any access point; off cable it carries the network of a cabled mesh point it can hear, through others like it."
+
+/obj/structure/data_access_point/mesh/base_range()
+	return COMPUTER_MESH_RANGE
+
+/obj/structure/data_access_point/mesh/data_radio_clients()
+	return COMPUTER_MESH_CLIENTS
+
+/obj/structure/data_access_point/mesh/working()
+	return anchored && draw_cable_power() && (civ_data_lan_under(src) || mesh_root())
+
+/obj/structure/data_access_point/mesh/not_working_text()
+	return "fasten it, power it and put it on data cable or within hearing of a cabled mesh point."
+
+/obj/structure/data_access_point/mesh/data_radio_network()
+	if (civ_data_lan_under(src))
+		return ..()
+	var/obj/structure/data_access_point/mesh/root = mesh_root()
+	return root ? root.data_radio_network() : null
+
+/// Returns the nearest powered mesh point on data cable this one hears through other mesh points, or null.
+/obj/structure/data_access_point/mesh/proc/mesh_root()
+	if (!anchored)
+		return null
+	var/list/seen = list(src)
+	var/list/frontier = list(src)
+	for (var/hop = 1 to COMPUTER_MESH_HOPS)
+		var/list/next = list()
+		for (var/obj/structure/data_access_point/mesh/from in frontier)
+			var/turf/from_turf = get_turf(from)
+			for (var/obj/structure/data_access_point/mesh/M in computer_lan_table("radios"))
+				if (QDELETED(M) || (M in seen) || !M.anchored || M.z != from.z || !M.draw_cable_power())
+					continue
+				if (computer_wireless_signal(M, from_turf, storey_of_own(from), COMPUTER_MESH_RANGE) < 0)
+					continue
+				if (civ_data_lan_under(M))
+					return M
+				seen += M
+				next += M
+		if (!next.len)
+			return null
+		frontier = next
+	return null
 
 // --- Cell towers carry data -----------------------------------------------------
 
@@ -220,6 +419,10 @@
 
 /obj/structure/cell_tower/data_radio_clients()
 	return 40
+
+// A tower stands over the rooftops: only floors below the ground cost its signal.
+/obj/structure/cell_tower/data_radio_floor_cost(storey)
+	return storey < 0 ? COMPUTER_SIGNAL_FLOOR : 0
 
 // --- Phone apps ---------------------------------------------------------------
 

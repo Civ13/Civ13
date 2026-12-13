@@ -184,6 +184,86 @@ var/mc_failures = 0
 	mc_check(isnull(p3.received_output.value), "ports talk only on their own network")
 	return R
 
+// A switched-on laptop with a wireless card at x, y.
+/proc/mc_wireless_laptop(x, y, hostname)
+	var/obj/structure/modular_computer/laptop/L = new(locate(x, y, 1))
+	L.case_open = TRUE
+	L.install_module(new /obj/item/computer_module/processor/microprocessor(L.loc), null)
+	L.install_module(new /obj/item/computer_module/storage/hard_drive(L.loc), null)
+	L.install_module(new /obj/item/computer_module/battery(L.loc), null)
+	var/obj/item/computer_module/network_card/wireless/card = new(L.loc)
+	card.hostname = hostname
+	L.install_module(card, null)
+	L.enabled = TRUE
+	return L
+
+// Walls, storeys, bounces and the mesh access point, away from the other rows.
+/proc/mc_wireless_signal_tests()
+	for (var/x = 50 to 51)
+		var/obj/structure/data_lan_cable/S = new(locate(x, 6, 1))
+		S.port_mask = EAST|WEST
+	var/obj/structure/data_access_point/AP = new(locate(50, 6, 1))
+	mc_power(AP)
+	var/obj/structure/modular_computer/laptop/L = mc_wireless_laptop(55, 6, "SIG")
+	mc_check(AP.working() && AP.data_radio_network() && L.lan() == AP.data_radio_network() && L.wireless_signal() == 2 && findtext(L.wireless_strength_text(), "Fair signal"), "in the open the signal loses one a tile")
+	var/obj/covers/stone_wall/wall = new(locate(53, 6, 1))
+	mc_check(computer_wireless_turf_cost(wall.loc, 0) == COMPUTER_SIGNAL_STONE && !L.lan() && findtext(L.lan_fault(), "access point"), "a stone wall on the line costs enough to drop a laptop at the edge")
+	L.forceMove(locate(54, 6, 1))
+	mc_check(L.lan() == AP.data_radio_network() && L.wireless_signal() == 0 && findtext(L.wireless_strength_text(), "Weak signal"), "nearer, the signal gets through the wall weakly")
+	qdel(wall)
+	var/obj/covers/wood_wall/wood = new(locate(53, 6, 1))
+	mc_check(L.wireless_signal() == 7 - 4 - COMPUTER_SIGNAL_LIGHT, "a wood wall costs less than stone")
+	qdel(wood)
+	// A metal wall in the way bounces round it by open tiles.
+	var/turf/old = locate(52, 6, 1)
+	new /turf/wall(old)
+	mc_check(computer_wireless_turf_cost(locate(52, 6, 1), 0) == COMPUTER_SIGNAL_METAL, "a metal wall costs more than stone")
+	mc_check(L.wireless_signal() == 0 && L.lan() == AP.data_radio_network(), "the signal bounces round a lone wall, losing a little")
+	for (var/y = 1 to world.maxy)
+		if (y != 6)
+			new /turf/wall(locate(52, y, 1))
+	mc_check(L.wireless_signal() < 0 && !L.lan(), "a wall right across leaves nothing to bounce round")
+	for (var/y = 1 to world.maxy)
+		new /turf/floor/plating(locate(52, y, 1))
+	new /turf/wall/rockwall(locate(120, 1, 1))
+	mc_check(computer_wireless_turf_cost(locate(120, 1, 1), 0) == COMPUTER_SIGNAL_BLOCKED, "natural rock stops the signal")
+	new /turf/floor/plating(locate(120, 1, 1))
+	mc_check(L.lan() == AP.data_radio_network() && L.wireless_signal() == 3, "with the wall gone the signal is clear again")
+	// Storeys: each floor between costs the signal.
+	L.forceMove(locate(52, 6, 1))
+	L.storey_fitting = 1
+	mc_check(computer_wireless_storey(L) == 1 && L.wireless_signal() == 7 - 2 - COMPUTER_SIGNAL_FLOOR && L.lan() == AP.data_radio_network(), "a storey up the floor costs the signal")
+	L.forceMove(locate(55, 6, 1))
+	mc_check(!L.lan(), "a storey up and further off the laptop drops")
+	L.storey_fitting = 0
+	var/obj/structure/cell_tower/tower = new(locate(48, 2, 1))
+	mc_check(tower.data_radio_floor_cost(2) == 0 && tower.data_radio_floor_cost(-1) == COMPUTER_SIGNAL_FLOOR, "a cell tower clears the storeys above ground but not those below")
+	qdel(tower)
+	// Mesh access points.
+	var/obj/structure/data_access_point/mesh/M1 = new(locate(51, 6, 1))
+	mc_power(M1)
+	var/obj/structure/data_access_point/mesh/M2 = new(locate(60, 6, 1))
+	mc_power(M2)
+	var/obj/structure/data_access_point/mesh/M3 = new(locate(70, 6, 1))
+	mc_power(M3)
+	mc_check(M1.working() && M1.data_radio_network() == AP.data_radio_network() && M1.data_radio_clients() == COMPUTER_MESH_CLIENTS && M1.data_radio_range(L.wireless_card()) == COMPUTER_MESH_RANGE, "a cabled mesh point works like an access point with more reach")
+	mc_check(M2.working() && M2.mesh_root() == M1 && M2.data_radio_network() == AP.data_radio_network(), "an uncabled mesh point carries the network of a cabled one it hears")
+	mc_check(M3.working() && M3.mesh_root() == M1 && M3.data_radio_network() == AP.data_radio_network(), "mesh points hop through each other")
+	L.forceMove(locate(76, 6, 1))
+	mc_check(L.wireless_link() == M3 && L.lan() == AP.data_radio_network(), "a laptop far from the cable joins through the mesh")
+	M2.anchored = FALSE
+	mc_check(!M2.working() && !M3.working() && !L.lan(), "unfastening the middle mesh point breaks the chain")
+	var/obj/structure/data_access_point/lone = new /obj/structure/data_access_point(locate(90, 6, 1))
+	mc_power(lone)
+	mc_check(!lone.working(), "an ordinary access point still needs cable")
+	qdel(lone)
+	M2.anchored = TRUE
+	qdel(M3)
+	qdel(M2)
+	qdel(M1)
+	qdel(L)
+	qdel(AP)
+
 /proc/mc_wireless_tests()
 	for (var/x = 3 to 6)
 		var/obj/structure/data_lan_cable/S = new(locate(x, 3, 1))
@@ -592,6 +672,7 @@ var/mc_failures = 0
 		mc_lan_tests()
 		mc_site_tests()
 		mc_wireless_tests()
+		mc_wireless_signal_tests()
 		mc_modem_tests()
 		mc_uplink_tests()
 		mc_satellite_tests()

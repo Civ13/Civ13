@@ -66,6 +66,23 @@
 // Tiles an access point reaches on its own level, and wireless machines it serves.
 #define COMPUTER_AP_RANGE 7
 #define COMPUTER_AP_CLIENTS 8
+// 2026 mesh access point: reach, clients, and the mesh hops it takes to find a cabled node.
+#define COMPUTER_MESH_RANGE 11
+#define COMPUTER_MESH_CLIENTS 16
+#define COMPUTER_MESH_HOPS 4
+// What a wireless signal loses on its way, on top of one per tile: each wall it
+// passes by material, a shut door, each storey floor between the two ends.
+// Natural rock stops it outright.
+#define COMPUTER_SIGNAL_LIGHT 1
+#define COMPUTER_SIGNAL_STONE 3
+#define COMPUTER_SIGNAL_METAL 5
+#define COMPUTER_SIGNAL_FLOOR 3
+#define COMPUTER_SIGNAL_BLOCKED 1000
+// Radio bounces: a signal walled off on the straight line may go round by open
+// tiles, losing one more for the reflection. Searched only for radios reaching
+// this far or less, so a cell tower's long reach never walks a big area.
+#define COMPUTER_SIGNAL_BOUNCE_LOSS 1
+#define COMPUTER_SIGNAL_BOUNCE_RANGE 12
 // Seconds of a smartphone's battery each thing done in its apps costs.
 #define COMPUTER_PHONE_ACTION_COST 5
 // Smart hub access levels (code/modules/1713/smart_home.dm), also read by the

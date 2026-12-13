@@ -74,7 +74,7 @@
 	var/obj/item/computer_module/network_card/card = network_card()
 	if (card && card.wireless)
 		var/obj/structure/radio = wireless_link()
-		return radio ? computer_lan_network_at(radio.loc, storey_of_own(radio)) : null
+		return radio ? radio.data_radio_network() : null
 	if (!card || !anchored || !isturf(loc))
 		return null
 	return computer_lan_network(civ_data_lan_under(src))

@@ -34,3 +34,11 @@ Network Port reaching only ports on its own network, and a save round trip of
 the router's facing and filter, registry and site files, a folded laptop and
 the desktop. They do not cover
 the window in a real client or graphical acceptance.
+
+Wireless signal checks: the signal losing one a tile in the open, stone,
+wood and metal walls costing by material, a laptop at the edge dropping
+behind a wall, the signal bouncing round a lone wall but not a wall right
+across, natural rock stopping it, a storey floor costing it, cell towers
+clearing storeys above ground only, and the 2026 mesh access point (more
+reach and clients, carrying a cabled mesh point's network through up to
+four hops, the chain breaking when the middle point is unfastened).
