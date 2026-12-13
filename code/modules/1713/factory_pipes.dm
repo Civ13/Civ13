@@ -798,7 +798,8 @@ var/global/fluid_step_serial = 0
 /// Draws water from the adjacent water turf into the intake, carrying germs and salt with it.
 /obj/structure/fluid_intake/proc/draw_water()
 	var/turf/floor/beach/water/W = water_turf()
-	var/amount = reagents.get_free_space()
+	// A low river gives less each step (river_yield_share, river_flood.dm).
+	var/amount = W ? min(reagents.get_free_space(), FLUID_INTAKE_RATE * river_yield_share(W)) : 0
 	if (!W || amount <= 0)
 		return
 	var/other = 0
@@ -829,7 +830,11 @@ var/global/fluid_step_serial = 0
 
 /obj/structure/fluid_intake/examine(mob/user, distance)
 	..(user, distance)
-	to_chat(user, water_turf() ? SPAN_NOTICE("It sits beside open water.") : SPAN_WARNING("There is no open water beside it."))
+	var/turf/W = water_turf()
+	to_chat(user, W ? SPAN_NOTICE("It sits beside open water.") : SPAN_WARNING("There is no open water beside it."))
+	var/low = river_yield_text(W) // river_flood.dm
+	if (low)
+		to_chat(user, SPAN_WARNING(low))
 
 //////////////////////////////////////////////////////////////////////////////
 // Phase 0 machines on pipes.

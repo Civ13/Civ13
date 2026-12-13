@@ -38,7 +38,7 @@ class MainsFixtures(unittest.TestCase):
         self.assertIn('return water_capacity > 0 && is_plumbed()', CODE)
 
     def test_supply_hooks(self):
-        self.assertIn('return S.mains_aqueduct_feed(P.foul)', AQUEDUCTS)
+        self.assertIn('. = S.mains_aqueduct_feed(P.foul)', AQUEDUCTS)
         self.assertIn('if (is_mains_fixture())\n\t\tstation_water_cue(FALSE)\n\t\treturn null', STATION)
         refill = CLOSET.split('/obj/structure/sink/proc/refill()', 1)[1].split('spawn(60)', 1)[0]
         self.assertIn('if (on_mains())', refill)
