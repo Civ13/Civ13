@@ -1,11 +1,20 @@
 // Only human bodies and remains created by their retirement opt in.
 #define CORPSE_DECAY_BATCH 32
 #define CORPSE_GEAR_LIMIT 256
+// Longest gap between looks at one body, so carrying and burial are noticed.
+#define CORPSE_DECAY_RECHECK (30 * 60 * 10)
 /// Optional listeners observe physical retirement, never an account credit.
 /hook/corpse_retired
 
-var/global/list/corpse_decay_candidates = list()
-var/global/corpse_decay_cursor = 1
+// Records wake only when a warning, expiry or recheck is due. Lazy: no
+// eager global list (global init limit).
+var/global/datum/deadline_queue/corpse_decay_candidates
+
+/// Returns the corpse decay deadline queue, creating it on first use.
+/proc/corpse_decay_queue()
+	if (!corpse_decay_candidates)
+		corpse_decay_candidates = new /datum/deadline_queue(60 SECONDS)
+	return corpse_decay_candidates
 
 /atom/movable
 	// Durable elapsed exposure, independent of world.time and season counter epochs.
@@ -51,7 +60,7 @@ var/global/corpse_decay_cursor = 1
 
 /datum/corpse_decay_record
 	var/tmp/atom/movable/body
-	var/tmp/index = 0
+	var/tmp/index = 0 // TRUE while queued
 	var/tmp/last_time = 0
 	var/tmp/last_season = 0
 	var/tmp/location_ref
@@ -59,8 +68,8 @@ var/global/corpse_decay_cursor = 1
 
 /datum/corpse_decay_record/New(atom/movable/target)
 	body = target
-	corpse_decay_candidates += src
-	index = corpse_decay_candidates.len
+	index = TRUE
+	corpse_decay_queue().schedule(src, 0)
 	reset_clock()
 
 /// Restarts the record's clock at the current time, season and body location.
@@ -71,10 +80,8 @@ var/global/corpse_decay_cursor = 1
 
 /datum/corpse_decay_record/Destroy()
 	if (index)
-		var/datum/corpse_decay_record/last = corpse_decay_candidates[corpse_decay_candidates.len]
-		corpse_decay_candidates[index] = last
-		last.index = index
-		corpse_decay_candidates.Cut(corpse_decay_candidates.len, corpse_decay_candidates.len+1)
+		if (corpse_decay_candidates)
+			corpse_decay_candidates.cancel(src)
 		index = 0
 	if (body && body.corpse_decay_record == src)
 		body.corpse_decay_record = null
@@ -140,6 +147,15 @@ var/global/corpse_decay_cursor = 1
 		H.retire_corpse()
 	else if (!protected())
 		qdel(body)
+
+/// Returns the world.time of this body's next look: its warning, its expiry, or a recheck for carrying and season changes.
+/datum/corpse_decay_record/proc/next_check(now)
+	. = now + CORPSE_DECAY_RECHECK
+	if (!body || body.corpse_decay_seasonal)
+		return
+	if (!body.corpse_decay_warned)
+		. = min(., now + ABANDONED_ITEM_WARNING - body.corpse_decay_age)
+	. = min(., now + ABANDONED_ITEM_LIFETIME - body.corpse_decay_age)
 
 /// Tries to retire this corpse, guarding against re-entry. Returns TRUE when it was removed.
 /mob/living/human/proc/retire_corpse()
@@ -266,15 +282,15 @@ var/global/corpse_decay_cursor = 1
 	processes.human_corpse_decay = src
 
 /process/human_corpse_decay/fire()
-	var/checks = min(CORPSE_DECAY_BATCH, corpse_decay_candidates.len)
-	while (checks-- > 0 && corpse_decay_candidates.len)
-		if (corpse_decay_cursor > corpse_decay_candidates.len)
-			corpse_decay_cursor = 1
-		var/datum/corpse_decay_record/R = corpse_decay_candidates[corpse_decay_cursor]
-		var/slot = corpse_decay_cursor
-		R.check(world.time)
-		if (R && R.index == slot)
-			corpse_decay_cursor++
+	if (!corpse_decay_candidates)
+		return
+	var/now = world.time
+	for (var/datum/corpse_decay_record/R in corpse_decay_candidates.pop_due(now, CORPSE_DECAY_BATCH))
+		R.check(now)
+		if (QDELETED(R) || !R.index || !R.body || R.body.corpse_decay_record != R)
+			continue
+		var/due = R.next_check(now)
+		corpse_decay_candidates.schedule(R, due > now ? due : 0)
 
 /process/human_corpse_decay/reset_current_list()
 	return // No world scans or second candidate list.

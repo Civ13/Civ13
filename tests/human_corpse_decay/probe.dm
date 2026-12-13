@@ -154,7 +154,7 @@ var/corpse_assertions = 0
 		H.do_rotting()
 		var/datum/corpse_decay_record/R = H.corpse_decay_record
 		H.do_rotting()
-		corpse_assert(R && H.corpse_decay_record == R && corpse_decay_candidates.len == 1, "idempotent dead registration")
+		corpse_assert(R && H.corpse_decay_record == R && corpse_decay_queue().count == 1, "idempotent dead registration")
 		var/obj/item/corpse_ci/I = new(H)
 		H.r_hand = I
 		H.corpse_decay_age = 1234
@@ -292,7 +292,7 @@ var/corpse_assertions = 0
 		H.stat = DEAD
 		H.do_rotting()
 		del(H)
-		corpse_assert(!corpse_decay_candidates.len, "native Del unregisters body")
+		corpse_assert(!corpse_decay_queue().count, "native Del unregisters body")
 		H = new(T)
 		H.stat = DEAD
 		H.do_rotting()
@@ -438,12 +438,12 @@ var/corpse_assertions = 0
 				B = new(T)
 				B.corpse_decay_age = ABANDONED_ITEM_LIFETIME
 				B.corpse_decay_seasons = ABANDONED_ITEM_SEASON_LIFETIME
-			var/before = corpse_decay_candidates.len
+			var/before = corpse_decay_queue().count
 			P.fire()
-			corpse_assert(before - corpse_decay_candidates.len == CORPSE_DECAY_BATCH, "batch cap")
+			corpse_assert(before - corpse_decay_queue().count == CORPSE_DECAY_BATCH, "batch cap")
 			for (var/batch = 1, batch <= 3, batch++)
 				P.fire()
-			corpse_assert(!corpse_decay_candidates.len, "all swapped candidates visited")
+			corpse_assert(!corpse_decay_queue().count, "all swapped candidates visited")
 			for (var/id in G.destroyed)
 				var/datum/D = locate(id)
 				// A reference id can be reused by a live datum (even this process); age only
@@ -457,7 +457,7 @@ var/corpse_assertions = 0
 			for (var/datum/corpse_decay_record/remaining)
 				count++
 			corpse_assert(!count, "no retained records after GC")
-			text2file(json_encode(list("cycle" = cycle, "registry" = corpse_decay_candidates.len, "records" = count)), "cycles.jsonl")
+			text2file(json_encode(list("cycle" = cycle, "registry" = corpse_decay_queue().count, "records" = count)), "cycles.jsonl")
 		text2file("PASS: [corpse_assertions] assertions; native corpse, inventory, revival and 20 x128 GC cycles", "result.txt")
 	catch (var/exception/E)
 		text2file("FAIL: [E] at [E.file]:[E.line]", "result.txt")

@@ -173,6 +173,8 @@
 		step = 50 //to be readjusted according to gameplay, since freezers don't require power
 	else if (istype(loc, /obj/item/weapon/storage/internal))
 		step = storage_food_decay_step(loc) // a jar or pit keeps food longer (stone_age_storage.dm)
+	else if (food_carrier_step(loc) > 0)
+		step = food_carrier_step(loc) // a lunch box or food wrap (food_carriers.dm)
 	else if (istype(loc, /obj/item/weapon/reagent_containers/glass/crock))
 		step = crock_food_decay_step(src, loc) // potted food keeps in a closed crock (butter.dm)
 	else if (isturf(loc) || istype(loc, /obj/structure/cutting_board)) // Exposed board food ages like loose food.

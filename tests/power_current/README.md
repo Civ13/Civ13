@@ -34,5 +34,12 @@ never trips and an open one splits the grid. A breaker holds at 40 kW under a
 starts the overload timer, burns nothing at once and burns out one cable once
 the overload is held.
 
+Transmission: HV cable never joins MV and is rated 500 MW; two pylons 30
+tiles apart string one line that makes one grid and carries the station's
+supply; pylons string only HV coil, wooden poles cannot carry HV, pylons
+carry nothing else and feed no machines. A substation puts an HV station's
+power onto an AC MV run, and a mercury-arc rectifier runs a DC load from an
+AC grid and works only one way.
+
 Not covered: a connected client using the verbs, the once-a-second scheduler
 (the probe calls `settle_generation` itself) and save/load.

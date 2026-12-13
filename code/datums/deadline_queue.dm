@@ -31,9 +31,10 @@
 	if (isnull(item))
 		return
 	cancel(item)
-	// Anything already due files into the newest past bucket, so the walk never
+	// Anything already due files into the newest wholly past bucket (-1 in the
+	// first bucket of the round), so the next pass takes it and the walk never
 	// starts far behind the present.
-	var/index = max(round(max(0, when) / bucket), round(world.time / bucket) - 1)
+	var/index = when <= world.time ? round(world.time / bucket) - 1 : round(when / bucket)
 	var/key = "[index]"
 	var/list/B = buckets[key]
 	if (!B)

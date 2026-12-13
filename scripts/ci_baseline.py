@@ -915,10 +915,10 @@ SUITES = {
         'paths': ('tests/hvac_ducts/', 'code/modules/1713/hvac_ducts.dm', 'icons/obj/hvac.dmi',
             'tests/sprites/create_hvac.py')},
     # Water towers, sand filters, chlorinators, leach fields and sewage works.
-    'water_treatment': {'files': ('tests/water_treatment/test_sources.py',),
+    'water_treatment_works': {'files': ('tests/water_treatment/test_sources.py',),
         'paths': ('tests/water_treatment/', 'code/modules/1713/water_treatment.dm', 'docs/water-treatment.md',
             'icons/obj/water_treatment.dmi', 'icons/obj/water_tower.dmi', 'tests/sprites/create_water_treatment.py'), 'shared_paths': (
-            'code/modules/1713/aqueducts.dm', 'code/modules/1713/factory_pipes.dm', 'code/modules/1713/sewers.dm')},
+            'code/modules/1713/aqueducts.dm', 'code/modules/1713/factory_pipes.dm', 'code/modules/1713/sewers.dm', 'civ13.dme')},
     # Sinks, toilets, urinals, showers and tubs on the water mains and sewer.
     'mains_fixtures': {'files': ('tests/mains_fixtures/test_sources.py',),
         'paths': ('tests/mains_fixtures/', 'code/modules/1713/mains_fixtures.dm', 'docs/mains-fixtures.md'), 'shared_paths': (
@@ -3839,6 +3839,9 @@ SUITES = {
         'paths': ('tests/butter/', 'code/modules/1713/butter.dm', 'tests/sprites/create_butter.py')},
     'syrups': {'files': ('tests/syrups/test_syrups.py',),
         'paths': ('tests/syrups/', 'code/modules/1713/syrups.dm')},
+    'food_carriers': {'files': ('tests/food_carriers/test_food_carriers.py',),
+        'paths': ('tests/food_carriers/', 'code/modules/1713/food_carriers.dm',
+                  'icons/obj/food_carriers.dmi', 'tests/sprites/create_food_carriers.py')},
     'cooked_dishes': {'files': ('tests/cooked_dishes/test_cooked_dishes.py',),
         'paths': ('tests/cooked_dishes/', 'code/game/objects/structures/kitchen/cooked_dishes.dm',
                   'docs/cooked-dishes.md')},
