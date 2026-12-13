@@ -19,16 +19,13 @@
 	not_movable = FALSE
 	not_disassemblable = FALSE
 /obj/structure/piano/New()
-	return // ticks only while a song plays (process below)
+	processing_objects += src
 
 /obj/structure/piano/Del()
 	processing_objects -= src
 	..()
 
-// Watches for the player walking away only while a song plays (instrument_song.dm starts it).
 /obj/structure/piano/process()
-	if (!playing)
-		return PROCESS_KILL
 	for (var/mob/living/human/H in range(1, src))
 		if (storey_out_of_reach(src, H))
 			continue
@@ -36,7 +33,7 @@
 		if (T.contents.Find(src))
 			return TRUE
 	playing = FALSE
-	return PROCESS_KILL
+	return FALSE
 
 // Note name to sample; notes without a sample play the nearest one, retuned.
 /obj/structure/piano/var/static/list/samples = piano_samples_table()

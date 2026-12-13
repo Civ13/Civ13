@@ -108,13 +108,10 @@
 	return FALSE
 
 /obj/structure/sea_still/process()
-	var/has_brine = reagents && reagents.get_reagent_amount("water") > 0 && fresh < SEA_STILL_TANK
-	var/boiling = has_brine && sea_still_heated(src)
+	var/boiling = reagents && reagents.get_reagent_amount("water") > 0 && fresh < SEA_STILL_TANK && sea_still_heated(src)
 	if (boiling != working)
 		working = boiling
 		icon_state = working ? "distillery1" : "distillery"
-	if (!has_brine)
-		return PROCESS_KILL // idle until brine is poured in or fresh water drawn off
 	if (!boiling)
 		return
 	var/amount = min(SEA_STILL_RATE, reagents.get_reagent_amount("water"), SEA_STILL_TANK - fresh)
@@ -135,7 +132,6 @@
 	var/moved = C.reagents.trans_to_obj(src, min(C.reagents.total_volume, reagents.get_free_space()))
 	if (moved > 0)
 		to_chat(user, SPAN_NOTICE("You pour [round(moved)] unit\s into the pan of \the [src]."))
-		processing_objects |= src
 	else
 		to_chat(user, SPAN_WARNING("The pan of \the [src] is full."))
 	return TRUE
@@ -147,7 +143,6 @@
 		var/amount = min(S.fresh, C.reagents.get_free_space())
 		C.reagents.add_reagent("water", amount)
 		S.fresh -= amount
-		processing_objects |= S // room in the tank again
 		to_chat(user, SPAN_NOTICE("You draw [round(amount)] unit\s of fresh water from \the [S]."))
 		return TRUE
 	if (S.reagents.get_reagent_amount("water") <= 0 && S.reagents.get_reagent_amount("sodiumchloride") > 0)

@@ -353,6 +353,7 @@ var/global/list/power_point_dirty_turfs
 /obj/structure/on_runtime_spawn()
 	..()
 	storey_fitting_from_builder(usr) // storey_fittings.dm
+	wall_fixture_spawn_settle() // wall_mount.dm
 	if (isturf(loc) && aqueduct_joins())
 		aqueduct_update_around(loc)
 	if (water_capacity)
@@ -443,15 +444,26 @@ var/global/list/power_point_dirty_turfs
 	reach = 3
 	layer = 3.1
 
-// Turn the box toward the nearest wall so it is drawn against it.
-/// Turns the outlet to face an adjacent wall.
-/obj/structure/power_point/outlet/proc/face_wall()
+// Turn the box toward the nearest wall and draw it on the wall's face (Val
+// 2026-12-13), so it takes no floor space. It still stands on the room's
+// tile, so it shows only from inside. The shifts move the picture
+// (power_distribution.dmi wall_outlet, drawn at the tile edge facing its wall)
+// just past that edge; tests/wall_mount/test_wall_mount.py measures them.
+/// Turns the outlet to face an adjacent wall (rock, wall turf or a finished built wall), `preferred` first, and draws it on that wall.
+/obj/structure/power_point/outlet/proc/face_wall(preferred = 0)
+	pixel_x = initial(pixel_x)
+	pixel_y = initial(pixel_y)
 	if (!isturf(loc))
 		return
-	for (var/d in list(NORTH, EAST, WEST, SOUTH))
-		var/turf/T = get_step(src, d)
-		if (T && T.density)
+	var/list/sides = list(NORTH, EAST, WEST, SOUTH)
+	if (preferred in sides)
+		sides -= preferred
+		sides.Insert(1, preferred)
+	for (var/d in sides)
+		if (wall_mount_is_wall(get_step(src, d))) // wall_mount.dm
 			dir = d
+			pixel_x += (d == EAST) ? 11 : ((d == WEST) ? -11 : 0)
+			pixel_y += (d == NORTH) ? 13 : ((d == SOUTH) ? -13 : 0)
 			return
 
 /obj/structure/power_point/outlet/on_runtime_spawn()

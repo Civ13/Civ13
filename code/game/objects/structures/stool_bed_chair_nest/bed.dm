@@ -45,14 +45,9 @@
 /obj/structure/bed/hammock/update_icon()
 	return
 
-// A hammock swings only while someone lies in it.
-/obj/structure/bed/hammock/post_buckle_mob(mob/living/M)
+/obj/structure/bed/hammock/New()
 	..()
-	if (buckled_mob)
-		processing_objects |= src
-	else
-		processing_objects -= src
-		fire() // settle back to rest
+	processing_objects |= src
 
 /obj/structure/bed/hammock/Del()
 	processing_objects -= src

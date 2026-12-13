@@ -133,30 +133,6 @@
 /obj/structure/loft/built/fire_escape/examine(mob/user)
 	. = ..()
 	to_chat(user, SPAN_NOTICE("From here you can build iron stairs up to the next landing, another landing beside the wall, or a drop ladder down to the ground."))
-	var/obj/structure/loft_stairs/built/fire_escape/drop_ladder/D = hung_ladder()
-	if (D)
-		to_chat(user, SPAN_NOTICE(D.drawn_up ? "A drop ladder is drawn up under it. Standing here, click the landing to let it down." : "A drop ladder hangs from it to the ground. Standing here, click the landing to climb down, or Alt-click it to draw the ladder up."))
-
-// The ladder hangs under the landing's own tile and is drawn under its floor, so
-// from up here the landing takes the clicks and passes them on to the ladder.
-/// Returns the drop ladder hung under this landing, or null.
-/obj/structure/loft/built/fire_escape/proc/hung_ladder()
-	for (var/obj/structure/loft_stairs/built/fire_escape/drop_ladder/D in loc)
-		if (!QDELETED(D) && D.storey == storey)
-			return D
-	return null
-
-/obj/structure/loft/built/fire_escape/attack_hand(mob/user)
-	var/obj/structure/loft_stairs/built/fire_escape/drop_ladder/D = hung_ladder()
-	if (D && D.on_its_landing(user))
-		return D.attack_hand(user)
-	return ..()
-
-/obj/structure/loft/built/fire_escape/AltClick(mob/user)
-	var/obj/structure/loft_stairs/built/fire_escape/drop_ladder/D = hung_ladder()
-	if (D && D.on_its_landing(user))
-		return D.AltClick(user)
-	return ..()
 
 /obj/structure/loft_stairs/built/fire_escape
 	name = "iron stairs"
@@ -186,12 +162,12 @@
 	return drawn_up ? "The ladder is drawn up out of reach. Someone on the landing has to let it down." : null
 
 /obj/structure/loft_stairs/built/fire_escape/drop_ladder/descent_refusal(mob/living/human/H)
-	return drawn_up ? "The ladder is drawn up. Click the landing you stand on to let it down." : null
+	return drawn_up ? "The ladder is drawn up. Click it to let it down." : null
 
 /obj/structure/loft_stairs/built/fire_escape/drop_ladder/examine(mob/user)
 	. = ..()
 	if (drawn_up)
-		to_chat(user, SPAN_NOTICE("It is drawn up out of reach. Standing on the landing over it, click the landing to let it down."))
+		to_chat(user, SPAN_NOTICE("It is drawn up out of reach. From the landing, click it to let it down."))
 	else
 		to_chat(user, SPAN_NOTICE("It is let down to the ground. Stand on it and click it to climb. Alt-click it to draw it up."))
 

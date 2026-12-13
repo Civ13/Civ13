@@ -18,7 +18,21 @@ checks `code/game/objects/structures/wall_mount.dm`:
   each wall side of a tile;
 - taken down it blocks the tile again and a wrench works again; a loose piece
   is fastened down when it goes on an east wall and shifts sideways;
+- sinks, kitchen sinks, toilets, urinals and showers offer "Fix to Wall";
+  wells, puddles, latrines, outhouses and tubs do not, nor do they show the
+  inherited action;
+- a fixture built beside a wall turns its back to it and sits flush by the
+  gap its own picture leaves (sink 14 px on side walls, kitchen sink 12,
+  toilet 3 on a north wall); a urinal refuses a south wall (it has no
+  north-facing picture);
+- a fixture placed with its back to a wall and no offset of its own settles
+  against it; a mapped offset is left alone; one with no wall stays centred;
+- a wall outlet turns to the wall and draws on the wall tile (11 px on side
+  walls, 13 px north and south), and recentres with no wall;
 - no runtime errors.
+
+`test_wall_mount.py` measures the pictures in `icons/obj/watercloset.dmi` and
+`icons/obj/power_distribution.dmi` and fails when an offset no longer matches.
 
 The probe runs on `git archive HEAD`, so commit first. It needs the pinned
 compiler (`bash scripts/cloud_byond_setup.sh`).

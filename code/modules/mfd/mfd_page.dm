@@ -21,7 +21,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK', 'spacecraft/DOCK', 'evidence/PEOPLE', 'grid/GRID'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK', 'spacecraft/DOCK', 'evidence/PEOPLE'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -337,42 +337,6 @@
 //   and never goes into a script (the canvas draws labels as text). What is
 //   picked is kept in the window across readings and dropped when its id is
 //   gone; the lists are rewritten only when they change and keep their scroll.
-//
-// The grid control panel (kind "grid", /obj/structure/grid_panel; a display
-// of its own at a power station's operator console, one electrical grid):
-//
-// - GRID: a band across the top, then two lists side by side.
-//   The band: the current large (AC, DC, or DEAD for a grid with none) over
-//   the tier (LV, MV, HV); the frequency in large figures over a scale from
-//   45 to 51 Hz with 50 marked and the band a healthy grid keeps, the figures
-//   and the pointer amber with a SAGGING tag while the reading says so (DC
-//   and a dead grid read no frequency); and the load: demand against supply
-//   in figures over a bar scaled to the largest of supply, demand and the
-//   weakest cable's rating, the bar amber past 85% of the rating and red
-//   past it, short of supply or overloaded, a green mark at the supply and a
-//   red one at the rating, then LOADING (demand as a share of the rating, a
-//   dash while the rating is unknown), SPARE or SHORT, LINE LOSS and IDLE.
-//   Under the band a line for each warning: the weakest cable overheating
-//   (red), demand over supply (red), the frequency sagging (amber), sources
-//   idle on the wrong current (amber).
-//   SWITCHGEAR, on the left, is the grid's fuses, breakers and isolators, a
-//   row a device: its one-line symbol (a square on the line for a breaker,
-//   filled when closed; a box with the line through it for a fuse; a blade
-//   for an isolator, lifted when open; red when tripped), the name over its
-//   kind, CLOSED, OPEN, TRIPPED or BLOWN, the setting in kW, the way to it
-//   and the tiles, and for a switchable one a key that says what it will do
-//   (OPEN or CLOSE; amber when closing would join two grids out of step).
-//   An open device with a sync reading has a second line: a synchroscope, in
-//   step at the top, its needle at the angle, green when the reading says ok,
-//   with both frequencies, the slip and the angle, and IN STEP or OUT OF STEP.
-//   TRANSFORMERS & CONVERTERS, on the right, a block a machine: an arrow
-//   into the busbar (IN, green: it feeds this grid) or out of it (OUT), the
-//   name, a bar of its output against its rating with the share, what it
-//   draws, gives and is rated at, and its status in amber (RUNNING when the
-//   status is empty). Both lists scroll, keep their place and say so when
-//   they are empty. Order: toggle (the device's id, found by the row's number
-//   in the reading). Names and statuses are the game's and players' words:
-//   escaped, never into a script.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -1175,114 +1139,6 @@ button.dis u,button.dis:hover u{color:#35626c}
 #ev_cfoot{flex:0 0 auto;display:flex;align-items:center;height:30px;box-sizing:border-box;padding:0 4px 0 8px;border-top:1px solid #0e2a33;white-space:nowrap}
 #ev_cft{flex:1 1 0;min-width:0;margin-right:8px;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:1px;color:#4f8f9a}
 #ev_clear{flex:0 0 auto;height:22px;margin:0;text-align:center;padding:0 10px}
-#gd_band{display:flex;padding:7px 8px 6px 8px;white-space:nowrap}
-.gdb{flex:0 0 auto;box-sizing:border-box;min-width:0;overflow:hidden}
-#gd_b1{width:150px;padding-right:10px}
-#gd_b2{width:262px;padding:0 14px;border-left:1px solid #0e2a33;border-right:1px solid #0e2a33}
-#gd_b3{flex:1 1 0;padding-left:14px}
-#gd_cur{font-size:34px;line-height:36px;letter-spacing:3px;color:#e6fdff}
-#gd_cur.dead{color:#4f8f9a}
-#gd_b1 .k{display:block;line-height:14px;margin-top:2px}
-#gd_tier{margin-top:8px;font-size:11px;letter-spacing:1px;color:#7fbfc9}
-#gd_tier .tag{margin:0 7px 0 0;color:#e6fdff;vertical-align:middle}
-#gd_hzh{display:flex;align-items:center;height:14px}
-#gd_hzh .k{flex:1 1 0}
-#gd_hzh .tag{margin:0;color:#ffc869}
-#gd_hz{font-size:28px;line-height:32px;letter-spacing:2px;color:#e6fdff}
-#gd_hz small{font-size:11px;letter-spacing:1px;color:#4f8f9a;margin-left:6px}
-#gd_hz.no{font-size:16px;letter-spacing:3px;color:#4f8f9a}
-.gdfs{position:relative;height:26px;margin:2px 10px 0 10px}
-.gdfs:before{content:'';position:absolute;left:0;right:0;top:13px;height:1px;background:#1c4a55}
-.gdfs i{position:absolute;top:8px;width:1px;height:5px;background:#2a7f8f}
-.gdfs i.n{top:5px;height:8px;background:#9fe8f0}
-.gdfs u{position:absolute;top:10px;height:3px;background:#2f7a4a}
-.gdfs em{position:absolute;top:15px;width:20px;margin-left:-10px;text-align:center;font-style:normal;font-size:9px;line-height:11px;color:#4f8f9a}
-.gdfs b{position:absolute;top:0;width:0;height:0;margin-left:-5px;border:5px solid transparent;border-bottom-width:0;border-top:8px solid #e6fdff}
-.gdfs.sag b{border-top-color:#ffb53d}
-#gd_b3 .gr .v small{margin-left:4px}
-#gd_b3 .bar{height:15px;margin:3px 0 4px 0}
-#gd_leg{display:flex;font-size:10px;letter-spacing:1px;color:#4f8f9a;height:13px;line-height:13px}
-#gd_leg span{margin-right:16px}
-#gd_leg i{display:inline-block;width:2px;height:9px;margin-right:6px;vertical-align:-1px;background:#7be495}
-#gd_leg i.r{background:#ff5d4a}
-.gdcs{display:flex;margin-top:5px;padding-top:5px;border-top:1px solid #0e2a33}
-.gdc{flex:1 1 0;min-width:0;overflow:hidden}
-.gdc .k{display:block;line-height:13px}
-.gdc .v{display:block;font-size:17px;line-height:21px;letter-spacing:1px}
-.gdc .v small{font-size:10px;letter-spacing:1px;margin-left:4px}
-#gd_msgs{flex:0 0 auto}
-#gd_msgs .w{margin-bottom:6px}
-#gd_low{flex:1 1 0;min-height:0;display:flex}
-#gd_dsec{flex:1 1 0;min-width:0}
-#gd_csec{flex:0 0 318px;width:318px;margin-left:8px}
-#gd_dev,#gd_conv{flex:1 1 0;min-height:0;overflow-y:scroll;padding:0 4px 0 6px}
-.gdnone{padding:26px 10px;text-align:center;color:#4f8f9a;letter-spacing:3px}
-.gdnone small{display:block;margin-top:8px;font-size:11px;line-height:15px;letter-spacing:0}
-.gdd{border-bottom:1px solid #0e2a33}
-.gdr{display:flex;align-items:center;height:36px;white-space:nowrap}
-.gsy{flex:0 0 46px;width:46px;height:18px;position:relative;margin-right:9px;color:#9fe8f0;font-size:0}
-.gsy.o{color:#4d93a1}
-.gsy.t{color:#ff5d4a}
-.gsy:before,.gsy:after{content:'';position:absolute;top:8px;width:13px;height:2px;background:currentColor}
-.gsy:before{left:0}
-.gsy:after{right:0}
-.gsy u{position:absolute;box-sizing:border-box;border:1px solid currentColor;background:#07121a}
-.gsy b{position:absolute;left:13px;top:8px;width:20px;height:2px;background:currentColor;-ms-transform-origin:0 50%;transform-origin:0 50%}
-.gsy.breaker u{left:17px;top:3px;width:12px;height:12px}
-.gsy.breaker.c u{background:currentColor}
-.gsy.breaker.o b,.gsy.fuse.o b{display:none}
-.gsy.breaker.t u:after{content:'';position:absolute;left:-3px;right:-3px;top:4px;height:2px;background:currentColor;-ms-transform:rotate(-45deg);transform:rotate(-45deg)}
-.gsy.fuse u{left:13px;top:5px;width:20px;height:8px}
-.gsy.fuse.o u{border-style:dashed}
-.gsy.isolator u{left:11px;top:7px;width:4px;height:4px;border-radius:2px;background:currentColor}
-.gsy.isolator.o b{width:19px;-ms-transform:rotate(-32deg);transform:rotate(-32deg)}
-.gdn{flex:1 1 0;min-width:0;padding-right:8px}
-.gdn span{display:block;overflow:hidden;text-overflow:ellipsis}
-.gdn .a{color:#e6fdff;height:16px;line-height:16px}
-.gdn .b{font-size:10px;letter-spacing:1px;color:#4f8f9a;height:13px;line-height:13px}
-.gdst{flex:0 0 68px;width:68px}
-.gdst .tag{margin:0}
-.gdset{flex:0 0 70px;width:70px;text-align:right;color:#e6fdff}
-.gdset small,.gdy small{font-size:10px;letter-spacing:1px;color:#4f8f9a;margin-left:3px}
-.gdr .ra{margin:0 5px 0 14px}
-.gdw{flex:0 0 50px;width:50px;font-size:10px;letter-spacing:1px}
-.gdr .rk{flex:0 0 58px;width:58px;margin:0 0 0 4px;padding-left:0;padding-right:0;text-align:center}
-.gdr .rk.warn{border-color:#ffb53d;color:#ffc869}
-.gdr .gdh{flex:0 0 58px;width:58px;margin-left:4px;text-align:center;font-size:10px;letter-spacing:1px;color:#35626c}
-.gdy{display:flex;align-items:center;height:32px;margin:-2px 0 4px 55px;padding:0 6px 0 5px;border-left:2px solid #ffb53d;background:#0b1a22;white-space:nowrap;color:#ffc869}
-.gdy.ok{border-left-color:#7be495;color:#7be495}
-.gdsc{flex:0 0 26px;width:26px;height:26px;box-sizing:border-box;position:relative;margin-right:9px;border:1px solid currentColor;border-radius:13px;background:#04090c}
-.gdsc:before{content:'';position:absolute;left:11px;top:-4px;width:2px;height:6px;background:currentColor}
-.gdsc b{position:absolute;left:11px;top:2px;width:2px;height:10px;background:currentColor;-ms-transform-origin:50% 100%;transform-origin:50% 100%}
-.gdsc:after{content:'';position:absolute;left:10px;top:10px;width:4px;height:4px;border-radius:2px;background:currentColor}
-.gdy .k{margin-right:6px}
-.gdy .f{color:#e6fdff;margin-right:12px}
-.gdy .gdg{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.gdy .tag{margin:0 0 0 8px}
-.gdv{padding:6px 2px 7px 0;border-bottom:1px solid #0e2a33}
-.gdvh{display:flex;align-items:center;height:18px;white-space:nowrap}
-.gda{flex:0 0 26px;width:26px;height:14px;position:relative;margin-right:6px;color:#9fe8f0;font-size:0}
-.gda.fi{color:#7be495}
-.gda u{position:absolute;top:0;width:2px;height:14px;background:currentColor}
-.gda b{position:absolute;top:6px;width:14px;height:2px;background:currentColor}
-.gda:after{content:'';position:absolute;top:2px;border:5px solid transparent;border-right-width:0;border-left:6px solid currentColor}
-.gda.fi u{right:0}
-.gda.fi b{left:0}
-.gda.fi:after{left:14px}
-.gda.fo u{left:0}
-.gda.fo b{left:5px}
-.gda.fo:after{left:19px}
-.gdvd{flex:0 0 30px;width:30px;font-size:10px;letter-spacing:1px;color:#9fe8f0}
-.gdvd.fi{color:#7be495}
-.gdvh .rn{padding-right:0}
-.gdvm{display:flex;align-items:center;white-space:nowrap;margin-top:4px}
-.gdvm .bar{flex:1 1 0;min-width:0;height:7px;margin:0}
-.gdvm span{flex:0 0 40px;width:40px;text-align:right;color:#e6fdff}
-.gdvf{display:flex;white-space:nowrap;margin-top:4px;font-size:11px;color:#c9f3f7}
-.gdvf span{flex:1 1 0;min-width:0}
-.gdvf .k{margin-right:5px}
-.gdvs{margin-top:3px;font-size:11px;line-height:14px;max-height:28px;overflow:hidden;word-wrap:break-word;color:#ffc869}
-.gdvs.run{font-size:10px;letter-spacing:1px;color:#2f7a4a}
 @supports (text-box-trim:trim-both) and (height:1cap){
 #top span,#brand,.sec h2,.sk,.lamp,.nt,.big,.w,.tag,.tc,.tier,button,.cs>span{text-box-trim:trim-both;text-box-edge:cap alphabetic;line-height:normal;height:auto}
 #top{align-items:center}
@@ -1629,13 +1485,6 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec'><h2>SELECTED <span id='ev_sn'></span></h2><div id='ev_sel'></div><div class='pkeys' id='ev_ckeys'><button id='ev_klink' onclick="evLink()"><small>L</small>LINK</button><button id='ev_knote' onclick="evNote()"><small>N</small>NOTE</button><button class='last' id='ev_kunpin' onclick="evUnpin()"><small>U</small>UNPIN</button></div></div>
 <div class='sec secf'><h2>STRINGS <span id='ev_ln'></span></h2><div class='scr' id='ev_links'></div><div id='ev_cfoot'><span id='ev_cft'></span><button id='ev_clear' onclick="evClear()">CLEAR BOARD</button></div></div>
 </div></div></div>
-<div class='pg' id='p_grid_GRID'><div class='col'>
-<div class='sec'><h2>GRID <span id='gd_bn'></span></h2><div id='gd_band'><div class='gdb' id='gd_b1'></div><div class='gdb' id='gd_b2'></div><div class='gdb' id='gd_b3'></div></div></div>
-<div id='gd_msgs'></div>
-<div id='gd_low'>
-<div class='sec secf' id='gd_dsec'><h2>SWITCHGEAR <span id='gd_dn'></span></h2><div class='scr' id='gd_dev'></div></div>
-<div class='sec secf' id='gd_csec'><h2>TRANSFORMERS &amp; CONVERTERS <span id='gd_cn'></span></h2><div class='scr' id='gd_conv'></div></div>
-</div></div></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
 </div><div id='status'></div></div>
@@ -1702,7 +1551,6 @@ else if(key=='travel/TRAVEL')t=travelSay(d);
 else if(key=='work/WORK')t=workSay(d);
 else if(key=='spacecraft/DOCK')t=dockSay(d);
 else if(R.kind=='evidence'&&key.indexOf('evidence/')==0)t=evSay(d);
-else if(key=='grid/GRID')t=gridSay(d);
 else if(R.kind=='personal'&&typeof own(PSTAT,String(R.page))=='function')t=PSTAT[R.page](d);
 e.innerHTML=esc(t);
 }
@@ -3570,7 +3418,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come
@@ -4453,79 +4301,6 @@ if(SHOWN=='evidence/PEOPLE'){if(k==38||k==40){evStep(k==40?1:-1);return true;}
 if(k==80||k==82||k==70){if(!rep){if(k==80)evPin();else if(k==82)evRec();else evForget();}return true;}}
 else if(SHOWN=='evidence/CASE'&&(k==76||k==78||k==85||k==27)){if(!rep){if(k==76)evLink();else if(k==78)evNote();else if(k==85)evUnpin();else evNone();}return true;}
 return false;
-}
-
-// ---- the grid control panel (/obj/structure/grid_panel): GRID
-// One electrical grid from the operator's console. Names and statuses are the game's and
-// players' words: always through esc(), never into a script. A row's order is found by the
-// row's number in the reading. Nothing is kept in the window between readings.
-var GDIR={north:'N',northeast:'NE',east:'E',southeast:'SE',south:'S',southwest:'SW',west:'W',northwest:'NW'};
-var GTIER={LV:'LOW VOLTAGE',MV:'MEDIUM VOLTAGE',HV:'HIGH VOLTAGE'};
-var GHZ=[45,51,50,49.5,50.1];
-function gdN(n){n=Number(n);return isNaN(n)?0:n;}
-function gdFig(n){n=gdN(n);var a=Math.abs(n);return a>=10000?num(n/1000,1):num(n,a<100&&Math.round(n*10)%10?1:0);}
-function gdUnit(n){return Math.abs(gdN(n))>=10000?'MW':'KW';}
-function gdKw(n){return gdFig(n)+'<small>'+gdUnit(n)+'</small>';}
-function gdSign(n,p){n=gdN(n);return (n>0?'+':n<0?'-':'')+num(Math.abs(n),p);}
-function gdCell(k,v,c){return '<div class="gdc"><span class="k">'+k+'</span><span class="v'+(c?' '+c:'')+'">'+v+'</span></div>';}
-function gdToggle(i){var ds=(R.d||{}).devices||[],X=ds[i];if(R.kind!='grid'||R.page!='GRID'||!X||!gdN(X.switchable))return;go('toggle',X.id);flash('gd_t'+i);}
-function gdDevice(X,i){
-var kind=String(X.kind||''),k=kind=='fuse'||kind=='breaker'||kind=='isolator'?kind:'breaker',trip=!!gdN(X.tripped),open=trip||!!gdN(X.open),set=gdN(X.setting),S=X.sync,dir=String(X.dir||''),a=own(RDIR,dir),dist=Math.round(gdN(X.dist)),here=dir=='here',h,st,ang,ok;
-st=trip?(k=='fuse'?'BLOWN':'TRIPPED'):open?'OPEN':'CLOSED';
-h='<div class="gdd"><div class="gdr"><i class="gsy '+k+' '+(trip?'o t':open?'o':'c')+'" title="'+up(kind||k)+', '+st+'"><u></u><b></b></i>';
-h+='<div class="gdn"><span class="a" title=\''+esc(X.name||'')+'\'>'+esc(X.name||k)+'</span><span class="b">'+up(kind||k)+'</span></div>';
-h+='<span class="gdst"><span class="tag'+(trip?' bad':open?' dim':'')+'">'+st+'</span></span>';
-h+='<span class="gdset">'+(set>0?gdKw(set):'')+'</span>';
-h+=here?'<i class="ra at"></i>':a===undefined?'<i class="ra" style="visibility:hidden"></i>':'<i class="ra" title="'+up(dir)+'" style="-ms-transform:rotate('+a+'deg);transform:rotate('+a+'deg)"></i>';
-h+='<span class="gdw'+(here?' amb':'')+'">'+(here?'HERE':(own(GDIR,dir)||'')+(dist>0?' '+dist:''))+'</span>';
-if(gdN(X.switchable)){ok=!open||!S||!!gdN(S.ok);
-h+='<button class="rk'+(ok?'':' warn')+'" id="gd_t'+i+'" onclick="gdToggle('+i+')" title="'+(open?(ok?'Close it from here':'Out of step: closing it now trips it at once'):'Open it from here')+'">'+(open?'CLOSE':'OPEN')+'</button>';}
-else h+='<span class="gdh" title="Worked by hand at the device">BY HAND</span>';
-h+='</div>';
-if(open&&S&&typeof S=='object'){ok=!!gdN(S.ok);ang=Math.max(-180,Math.min(180,gdN(S.angle)));
-h+='<div class="gdy'+(ok?' ok':'')+'"><span class="gdsc" title="Synchroscope: in step at the top"><b style="-ms-transform:rotate('+ang+'deg);transform:rotate('+ang+'deg)"></b></span><span class="f">'+num(S.a,2)+' / '+num(S.b,2)+'<small>HZ</small></span><span class="gdg"><span class="k">SLIP</span>'+num(Math.abs(gdN(S.a)-gdN(S.b)),2)+'<span class="k" style="margin-left:12px">ANGLE</span>'+gdSign(ang,0)+'<small>DEG</small></span><span class="tag">'+(ok?'IN STEP':'OUT OF STEP')+'</span></div>';}
-return h+'</div>';
-}
-function gdConverter(X){
-var feeds=String(X.side||'')=='in',out=Math.max(0,gdN(X.output)),inp=Math.max(0,gdN(X.input)),rat=Math.max(0,gdN(X.rating)),f=rat>0?out/rat:0,st=String(X.status===null||X.status===undefined?'':X.status),h;
-h='<div class="gdv"><div class="gdvh"><i class="gda '+(feeds?'fi':'fo')+'"><u></u><b></b></i><span class="gdvd'+(feeds?' fi':'')+'" title="'+(feeds?'Feeds this grid':'Draws from this grid')+'">'+(feeds?'IN':'OUT')+'</span><span class="rn" title=\''+esc(X.name||'')+'\'>'+esc(X.name||'converter')+'</span></div>';
-h+='<div class="gdvm"><div class="bar"><i style="width:'+Math.round(wkFrac(f)*1000)/10+'%'+(f>1?';background:#ff5d4a':f>0.85?';background:#ffb53d':'')+'"></i></div><span'+(f>1?' class="bad"':f>0.85?' class="amb"':'')+'>'+(rat>0?Math.round(f*100)+'%':'-')+'</span></div>';
-h+='<div class="gdvf"><span><span class="k">DRAWS</span>'+gdFig(inp)+'</span><span><span class="k">GIVES</span>'+gdFig(out)+'</span><span><span class="k">RATED</span>'+(rat>0?gdFig(rat)+' '+gdUnit(rat):'-')+'</span></div>';
-h+='<div class="gdvs'+(st?'':' run')+'">'+(st?esc(cap(st)):'RUNNING')+'</div>';
-return h+'</div>';
-}
-function gridPage(d){
-var cur=String(d.current||''),dead=cur!='AC'&&cur!='DC',tier=String(d.tier||''),sup=Math.max(0,gdN(d.supply)),dem=Math.max(0,gdN(d.demand)),rat=Math.max(0,gdN(d.rating)),hz=gdN(d.frequency),sag=!!gdN(d.sagging),ov=!!gdN(d.overload),idle=Math.max(0,gdN(d.idle)),loss=Math.max(0,gdN(d.loss)),ds=d.devices||[],cs=d.converters||[],top=Math.max(sup,dem,rat),ld=rat>0?dem/rat:-1,sh=dem>sup,i,h,n,c,X;
-put('gd_bn',dead?'DEAD':sh||ov?'<b style="font-weight:normal;background:#04090c;color:#ff7a66;padding:0 5px">'+(ov?'OVERLOAD':'SHORT OF SUPPLY')+'</b>':sag?'<b style="font-weight:normal;background:#04090c;color:#ffc869;padding:0 5px">SAGGING</b>':'LIVE');
-put('gd_b1','<div id="gd_cur"'+(dead?' class="dead"':'')+'>'+(dead?'DEAD':cur)+'</div><span class="k">'+(dead?'NO CURRENT':cur=='AC'?'ALTERNATING CURRENT':'DIRECT CURRENT')+'</span><div id="gd_tier">'+(own(GTIER,tier)?'<span class="tag">'+tier+'</span>'+GTIER[tier]:'')+'</div>');
-if(cur=='AC'&&hz>0){h='<div id="gd_hzh"><span class="k">FREQUENCY</span>'+(sag?'<span class="tag">SAGGING</span>':'')+'</div><div id="gd_hz"'+(sag?' class="amb"':'')+'>'+num(hz,2)+'<small>HZ</small></div><div class="gdfs'+(sag?' sag':'')+'"><u style="left:'+(GHZ[3]-GHZ[0])/(GHZ[1]-GHZ[0])*100+'%;width:'+(GHZ[4]-GHZ[3])/(GHZ[1]-GHZ[0])*100+'%"></u>';
-for(n=GHZ[0];n<=GHZ[1];n++){c=(n-GHZ[0])/(GHZ[1]-GHZ[0])*100;h+='<i'+(n==GHZ[2]?' class="n"':'')+' style="left:'+c+'%"></i><em style="left:'+c+'%">'+n+'</em>';}
-h+='<b style="left:'+Math.round(wkFrac((hz-GHZ[0])/(GHZ[1]-GHZ[0]))*1000)/10+'%"></b></div>';}
-else h='<div id="gd_hzh"><span class="k">FREQUENCY</span></div><div id="gd_hz" class="no">'+(dead?'- -':'NONE')+'</div><div class="hint" style="margin-top:2px">'+(dead?'A dead grid has no frequency.':cur=='DC'?'Direct current has no frequency.':'No frequency is read.')+'</div>';
-put('gd_b2',h);
-c=ov||sh||ld>1?'#ff5d4a':ld>0.85?'#ffb53d':'';
-h='<div class="gr"><span class="k">DEMAND AGAINST SUPPLY</span><span class="v'+(sh?' bad':'')+'">'+gdFig(dem)+'<small>OF</small> '+gdKw(sup)+'</span></div>';
-h+='<div class="bar"><i style="width:'+(top>0?Math.round(wkFrac(dem/top)*1000)/10:0)+'%'+(c?';background:'+c:'')+'"></i>'+(top>0?'<b class="g2" style="left:'+sup/top*100+'%"></b>':'')+(rat>0?'<b style="left:'+rat/top*100+'%"></b>':'')+'</div>';
-h+='<div id="gd_leg"><span><i></i>SUPPLY '+gdFig(sup)+' '+gdUnit(sup)+'</span><span><i class="r"></i>'+(rat>0?'WEAKEST CABLE '+gdFig(rat)+' '+gdUnit(rat):'CABLE RATING UNKNOWN')+'</span></div>';
-h+='<div class="gdcs">'+gdCell('LOADING',ld<0?'-':Math.round(ld*100)+'<small>%</small>',ld>1||ov?'bad':ld>0.85?'amb':'')+gdCell(sh?'SHORT':'SPARE',gdKw(Math.abs(sup-dem)),sh?'bad':'')+gdCell('LINE LOSS',num(loss,loss<10&&Math.round(loss*10)%10?1:0)+'<small>%</small>',loss>=10?'amb':'')+gdCell('IDLE',gdKw(idle),idle>0?'amb':'dim')+'</div>';
-put('gd_b3',h);
-h='';
-if(ov)h+='<div class="w bad">CABLE OVERLOAD &middot; the weakest cable is overheating: shed load or open a breaker</div>';
-if(sh)h+='<div class="w bad">SHORT OF SUPPLY &middot; the loads ask '+gdFig(dem-sup)+' '+gdUnit(dem-sup)+' more than the grid has</div>';
-if(sag)h+='<div class="w amb">FREQUENCY SAGGING &middot; loads are about to be shed: raise the supply or drop load</div>';
-if(idle>0)h+='<div class="w amb">'+gdFig(idle)+' '+gdUnit(idle)+' IDLE &middot; sources on the wrong current give this grid nothing</div>';
-put('gd_msgs',h);
-h='';n=0;for(i=0;i<ds.length;i++){X=ds[i]||{};if(gdN(X.tripped))n++;h+=gdDevice(X,i);}
-put('gd_dn',ds.length?(n?'<b style="font-weight:normal;background:#04090c;color:#ff7a66;padding:0 5px">'+n+' TRIPPED</b> ':'')+ds.length:'');
-put('gd_dev',h||'<div class="gdnone">NO SWITCHGEAR<small>The fuses, breakers and isolators on this grid or at its edge are listed here.</small></div>');
-h='';for(i=0;i<cs.length;i++)h+=gdConverter(cs[i]||{});
-put('gd_cn',cs.length?String(cs.length):'');
-put('gd_conv',h||'<div class="gdnone">NONE<small>Transformers and converters that feed this grid or draw from it are listed here.</small></div>');
-}
-function gridSay(d){
-var cur=String(d.current||'');
-if(cur!='AC'&&cur!='DC')return 'The grid is dead: nothing feeds it. Its switchgear is still listed, and a breaker or isolator can be closed from here.';
-return 'On the bar the green mark is the supply and the red one the weakest cable. OPEN and CLOSE work a breaker or isolator from here; a fuse is changed by hand. Close on a green synchroscope only.';
 }
 
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;

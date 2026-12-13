@@ -31,9 +31,6 @@
 #define DAMP_WARN_GAP 150 // deciseconds between warnings from one lamp or cage
 
 var/global/list/mine_damps = null // every pocket tile, for lamps, cages and fans
-// Lamps, cages and fans tick only while damp exists anywhere: the first
-// pocket wakes them, and they go idle again once the last one clears.
-var/global/list/mine_damp_watchers = null
 var/global/list/mine_fans = null
 
 /// Returns TRUE when an anchored mine fan on the same level (and storey) is close enough to clear the air at T.
@@ -83,12 +80,8 @@ var/global/list/mine_fans = null
 	storey = new_storey
 	name = kind
 	expires = world.time + DAMP_LIFETIME
-	var/first = !LAZYLEN(mine_damps)
 	LAZYADD(mine_damps, src)
 	processing_objects |= src
-	if (first)
-		for (var/obj/O in mine_damp_watchers)
-			processing_objects |= O
 
 /obj/effect/mine_damp/Destroy()
 	LAZYREMOVE(mine_damps, src)
@@ -182,16 +175,14 @@ var/global/list/mine_fans = null
 
 /obj/item/flashlight/lantern/safety/New()
 	..()
-	mine_damp_watch(src)
+	processing_objects |= src
 
 /obj/item/flashlight/lantern/safety/Destroy()
-	mine_damp_unwatch(src)
+	processing_objects -= src
 	return ..()
 
 /obj/item/flashlight/lantern/safety/process()
-	if (!LAZYLEN(mine_damps))
-		return PROCESS_KILL
-	if (!on || world.time < next_warning)
+	if (!on || world.time < next_warning || !LAZYLEN(mine_damps))
 		return
 	var/mob/M = mine_damp_holder(src)
 	if (!M)
@@ -205,17 +196,6 @@ var/global/list/mine_fans = null
 	else
 		return
 	next_warning = world.time + DAMP_WARN_GAP
-
-/// Watches for damp with O: it ticks now if damp already exists, otherwise from the first pocket.
-/proc/mine_damp_watch(obj/O)
-	LAZYADD(mine_damp_watchers, O)
-	if (LAZYLEN(mine_damps))
-		processing_objects |= O
-
-/// Stops O watching for damp.
-/proc/mine_damp_unwatch(obj/O)
-	LAZYREMOVE(mine_damp_watchers, O)
-	processing_objects -= O
 
 /////////////////////////////////////////////////////////////////////////////
 // Canary cage
@@ -233,17 +213,17 @@ var/global/list/mine_fans = null
 
 /obj/item/canary_cage/New()
 	..()
-	mine_damp_watch(src)
+	processing_objects |= src
 
 /obj/item/canary_cage/Destroy()
-	mine_damp_unwatch(src)
+	processing_objects -= src
 	return ..()
 
 /obj/item/canary_cage/process()
 	if (!LAZYLEN(mine_damps))
 		if (down)
 			recover()
-		return PROCESS_KILL
+		return
 	var/list/near = mine_damp_near(src, DAMP_WARN_CANARY)
 	if (!near.len)
 		if (down)
@@ -281,17 +261,15 @@ var/global/list/mine_fans = null
 /obj/structure/mine_fan/New()
 	..()
 	LAZYADD(mine_fans, src)
-	mine_damp_watch(src)
+	processing_objects |= src
 
 /obj/structure/mine_fan/Destroy()
 	LAZYREMOVE(mine_fans, src)
-	mine_damp_unwatch(src)
+	processing_objects -= src
 	return ..()
 
 /obj/structure/mine_fan/process()
-	if (!LAZYLEN(mine_damps))
-		return PROCESS_KILL
-	if (!anchored)
+	if (!anchored || !LAZYLEN(mine_damps))
 		return
 	for (var/obj/effect/mine_damp/D in mine_damps)
 		if (D.z == z && D.storey == storey_fitting && get_dist(D, src) <= DAMP_FAN_REACH)

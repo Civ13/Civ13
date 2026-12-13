@@ -116,12 +116,6 @@ developer wording) and reread every `review` line (closing one-liner, restated
 sentence, copy of existing text) against docs/player-text-check.md. It never
 fails the preflight.
 
-After the findings it prints every string the branch adds or edits, flagged or
-not. No pattern can judge tone, so this list is the review: reread each string
-against the writing rules in docs/player-text-check.md, rewrite any that repeat
-themselves, end on a line written for effect or talk about the code, and write
-"Player text reread (N strings)" in the PR's Verification section.
-
 ## 4. Run the offline suites exactly as CI does
 
 ```bash

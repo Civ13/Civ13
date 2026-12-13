@@ -8,6 +8,13 @@
 //
 // State is two numbers on /obj/structure (wall_mountable, wall_mount_dir), so
 // the map object saver keeps it along with density and the pixel offset.
+//
+// Plumbing fixtures (Val 2026-12-13): sinks, kitchen sinks, toilets, urinals
+// and showers turn their back to the wall and draw flush against it, by the
+// gap their own picture leaves on that side rather than the furniture offset.
+// Built beside a wall they go on it at once, the wall the builder faced first;
+// placed in a map or spawned with their back already to a wall and no offset
+// of their own, they settle against it. The hammer action takes them down too.
 
 /// How far, in pixels, a fixed piece is pushed back toward its wall.
 #define WALL_MOUNT_OFFSET 10
@@ -19,6 +26,8 @@
 	var/wall_mountable = FALSE
 	/// Direction of the wall it is fixed to, or 0 while it stands free.
 	var/wall_mount_dir = 0
+	/// TRUE for a fixture that backs onto a wall by itself when built or placed beside one.
+	var/wall_fixture = FALSE
 
 /obj/structure/component_workbench
 	wall_mountable = TRUE
@@ -34,6 +43,32 @@
 	wall_mountable = TRUE
 /obj/structure/storage_container/parts_cabinet
 	wall_mountable = TRUE
+
+// Plumbing fixtures. Wells, puddles, fountains, latrines and tubs stand free.
+/obj/structure/sink
+	wall_mountable = TRUE
+	wall_fixture = TRUE
+/obj/structure/sink/puddle
+	wall_mountable = FALSE
+/obj/structure/sink/well
+	wall_mountable = FALSE
+/obj/structure/sink/aqueduct_fountain
+	wall_mountable = FALSE
+/obj/structure/toilet
+	wall_mountable = TRUE
+	wall_fixture = TRUE
+/obj/structure/toilet/pit_latrine
+	wall_mountable = FALSE
+/obj/structure/toilet/outhouse
+	wall_mountable = FALSE
+/obj/structure/urinal
+	wall_mountable = TRUE
+	wall_fixture = TRUE
+/obj/structure/shower
+	wall_mountable = TRUE
+	wall_fixture = TRUE
+/obj/structure/shower/bathtub
+	wall_mountable = FALSE
 
 // The right-click entry, on the furniture that can be fixed to a wall only.
 #define WALL_MOUNT_VERB(T) \
@@ -51,6 +86,51 @@ WALL_MOUNT_VERB(/obj/structure/repair)
 WALL_MOUNT_VERB(/obj/structure/research_bench)
 WALL_MOUNT_VERB(/obj/structure/writing_desk)
 WALL_MOUNT_VERB(/obj/structure/storage_container/parts_cabinet)
+WALL_MOUNT_VERB(/obj/structure/sink)
+WALL_MOUNT_VERB(/obj/structure/toilet)
+WALL_MOUNT_VERB(/obj/structure/urinal)
+WALL_MOUNT_VERB(/obj/structure/shower)
+
+/// Drops the inherited "Fix to Wall" entry from a well, puddle, latrine or tub. Their New() calls it.
+/obj/structure/proc/wall_mount_verb_check()
+	if (!wall_mountable)
+		verbs -= list(/obj/structure/sink/verb/fix_to_wall, /obj/structure/toilet/verb/fix_to_wall, /obj/structure/shower/verb/fix_to_wall)
+
+/// Pixels src moves toward a wall on `side` when fixed to it.
+/obj/structure/proc/wall_mount_offset(side)
+	return WALL_MOUNT_OFFSET
+
+/// TRUE when src can back onto a wall on `side` (a picture exists facing away from it).
+/obj/structure/proc/wall_mount_faces(side)
+	return TRUE
+
+/// Turns src for a wall on `side`. Furniture keeps its facing; fixtures turn their back to the wall.
+/obj/structure/proc/wall_mount_turn(side)
+	if (wall_fixture)
+		set_dir(turn(side, 180))
+
+// Fixture offsets: the gap between the picture (icons/obj/watercloset.dmi,
+// facing away from the wall) and the wall's edge of the tile, so the back of
+// the fixture meets the wall. tests/wall_mount/test_wall_mount.py measures the
+// pictures and fails when these drift.
+/obj/structure/sink/wall_mount_offset(side)
+	return (side & (EAST|WEST)) ? 14 : 0
+
+/obj/structure/sink/kitchen/wall_mount_offset(side)
+	return (side & (EAST|WEST)) ? 12 : 0
+
+/obj/structure/toilet/wall_mount_offset(side)
+	return side == NORTH ? 3 : (side == SOUTH ? 1 : 0)
+
+/obj/structure/urinal/wall_mount_offset(side)
+	return 0
+
+// The urinal has no picture facing north, so it cannot hang on a south wall.
+/obj/structure/urinal/wall_mount_faces(side)
+	return side != SOUTH
+
+/obj/structure/shower/wall_mount_offset(side)
+	return 0
 
 /// TRUE when turf T is a wall a piece can be fixed to: solid rock or wall turf, or a finished built wall.
 /proc/wall_mount_is_wall(turf/T)
@@ -73,7 +153,7 @@ WALL_MOUNT_VERB(/obj/structure/storage_container/parts_cabinet)
 		sides -= preferred
 		sides.Insert(1, preferred)
 	for (var/side in sides)
-		if (wall_mount_is_wall(get_step(here, side)))
+		if (wall_mount_faces(side) && wall_mount_is_wall(get_step(here, side)))
 			return side
 	return 0
 
@@ -87,6 +167,8 @@ WALL_MOUNT_VERB(/obj/structure/storage_container/parts_cabinet)
 		return "There is no wall beside \the [src] to fix it to."
 	if (!wall_mount_is_wall(get_step(loc, side)))
 		return "There is no wall on that side to fix \the [src] to."
+	if (!wall_mount_faces(side))
+		return "\The [src] cannot back onto that wall."
 	for (var/obj/structure/S in loc)
 		if (S != src && S.wall_mount_dir == side)
 			return "\The [S] is already fixed to that wall."
@@ -96,8 +178,10 @@ WALL_MOUNT_VERB(/obj/structure/storage_container/parts_cabinet)
 /obj/structure/proc/wall_mount_apply(side)
 	wall_mount_dir = side
 	density = FALSE
-	pixel_x = initial(pixel_x) + ((side & EAST) ? WALL_MOUNT_OFFSET : ((side & WEST) ? -WALL_MOUNT_OFFSET : 0))
-	pixel_y = initial(pixel_y) + ((side & NORTH) ? WALL_MOUNT_OFFSET : ((side & SOUTH) ? -WALL_MOUNT_OFFSET : 0))
+	wall_mount_turn(side)
+	var/shift = wall_mount_offset(side)
+	pixel_x = initial(pixel_x) + ((side & EAST) ? shift : ((side & WEST) ? -shift : 0))
+	pixel_y = initial(pixel_y) + ((side & NORTH) ? shift : ((side & SOUTH) ? -shift : 0))
 	if (!anchored)
 		anchored = TRUE
 		anchor_toggled()
@@ -142,6 +226,37 @@ WALL_MOUNT_VERB(/obj/structure/storage_container/parts_cabinet)
 		return FALSE
 	wall_mount_apply(side)
 	user.visible_message(SPAN_NOTICE("[user] fixes \the [src] to the wall."), SPAN_NOTICE("You fix \the [src] to the wall. People can walk past it now."))
+	return TRUE
+
+/// Built from a stack beside a wall: a fixture goes on it at once, the wall the builder faced first; a wall outlet turns to it.
+/proc/wall_fixture_after_build(obj/O, mob/user)
+	if (istype(O, /obj/structure/power_point/outlet))
+		var/obj/structure/power_point/outlet/outlet = O
+		outlet.face_wall(user ? user.dir : 0)
+		return FALSE
+	var/obj/structure/S = O
+	if (!istype(S) || !S.wall_fixture || !S.wall_mountable || S.wall_mount_dir || S.storey_fitting || !isturf(S.loc))
+		return FALSE
+	var/side = S.wall_mount_find_side(user ? user.dir : turn(S.dir, 180))
+	if (!side || S.wall_mount_refusal(side))
+		return FALSE
+	S.wall_mount_apply(side)
+	return TRUE
+
+/// Placed in a map or spawned with its back to a wall and no offset of its own: a fixture settles against that wall once its neighbours exist.
+/obj/structure/proc/wall_fixture_spawn_settle()
+	if (!wall_fixture || !wall_mountable || wall_mount_dir || pixel_x != initial(pixel_x) || pixel_y != initial(pixel_y))
+		return
+	addtimer(CALLBACK(src, PROC_REF(wall_fixture_settle_behind)), 1)
+
+/// Fixes src to the wall behind it (opposite its facing), if there is one and nothing else holds that side.
+/obj/structure/proc/wall_fixture_settle_behind()
+	if (QDELETED(src) || !isturf(loc) || wall_mount_dir || pixel_x != initial(pixel_x) || pixel_y != initial(pixel_y))
+		return FALSE
+	var/side = turn(dir, 180)
+	if (wall_mount_refusal(side))
+		return FALSE
+	wall_mount_apply(side)
 	return TRUE
 
 /// TRUE (with a message) when a wrench must not unfasten src because it is fixed to a wall.

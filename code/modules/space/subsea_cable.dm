@@ -72,7 +72,7 @@
 	color = severed ? SUBSEA_CABLE_CUT_COLOR : SUBSEA_CABLE_COLOR
 
 /obj/structure/cable/subsea/conducts()
-	return !severed && (!wiring_frame || mounted_axis()) && !protection_open
+	return !severed && (!wiring_frame || mounted_axis())
 
 /obj/structure/cable/subsea/cable_laid(mob/user)
 	..()
@@ -177,9 +177,8 @@
 		var/turf/T = loc
 		H.visible_message("[H] cuts the subsea cable.", SPAN_NOTICE("You cut the cable and take up the piece."))
 		playsound(T, usesound, 100, FALSE)
-		var/coil_type = cable_tier_coil_type(cable_color) || /obj/item/stack/cable_coil/subsea
 		qdel(src)
-		new coil_type(T, 1)
+		new /obj/item/stack/cable_coil/subsea(T, 1)
 		return
 
 // ---------------------------------------------------------------- the coil

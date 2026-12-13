@@ -300,8 +300,7 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 	if (affected) affected.internal_organs -= src
 
 	loc = get_turf(owner)
-	if (!(status & ORGAN_DEAD)) // a dead organ has nothing left to spoil
-		processing_objects |= src
+	processing_objects |= src
 	rejecting = null
 	if (reagents)
 		var/datum/reagent/blood/organ_blood = locate(/datum/reagent/blood) in reagents.reagent_list
