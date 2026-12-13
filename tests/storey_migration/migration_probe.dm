@@ -21,7 +21,7 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 
 /datum/storey_migration_probe/New()
 	var/mode = islist(world.params) ? world.params["storey_probe"] : null
-	if (mode == "seed" || mode == "verify" || mode == "drop_seed" || mode == "drop_verify" || mode == "cave_seed" || mode == "cave_verify")
+	if (mode == "seed" || mode == "verify" || mode == "drop_seed" || mode == "drop_verify")
 		spawn(10)
 			drive(mode)
 	// Every land now goes up in storeys. The seeds stand in for a save made
@@ -249,12 +249,13 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	check(!stairs_in(X), "the old stairs are gone")
 	check(flight && piece(flight.top_turf(), /obj/structure/loft/built/roof_top, 1), "a rooftop is at the top of the stairs")
 
-// drop_seed  a fresh world with two upper levels and two dug cave levels over
-//            them (as on Gaia: z 3 and 4 open air, z 5 and 6 caves): a roofed
-//            room up there, and in the caves formed rock, a shovel, a ruin map marking its X down there and a ladder up to the first
-//            cave; then it saves.
+// drop_seed  a fresh world with two upper levels over its surface (the desert:
+//            z 1 its retired cave, z 2 the surface, z 3 and 4 open air): a
+//            roofed room up there and a ruin map on the ground marking its X
+//            on the first upper level; then it saves.
 // drop_verify the save after drop_upper_levels=1: no upper level is left, the
-//            caves are z 3 and 4 with all of it, the room is a storey.
+//            room is a storey, the ruin map's X points at the surface and the
+//            retired cave stays out of reach.
 /datum/storey_migration_probe/proc/drop_seed()
 	while (ticker.current_state != GAME_STATE_PLAYING)
 		sleep(10)
@@ -269,11 +270,7 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 		throw EXCEPTION("No second upper level: [world_z_budget.last_error]")
 	var/surface = building_base_maxz()
 	var/z1 = text2num(storey_migration_levels()[1])
-	if (!underground_create(2) || !underground_create(3))
-		throw EXCEPTION("No deep caves: [world_z_budget.last_error]")
-	var/deep2 = underground_z_at(2)
-	var/deep3 = underground_z_at(3)
-	result["seed_levels"] = list("upper" = storey_migration_levels(), "caves" = underground_levels(), "maxz" = world.maxz)
+	result["seed_levels"] = list("upper" = storey_migration_levels(), "maxz" = world.maxz, "surface" = surface)
 	var/turf/A = open_cell(surface, list())
 	if (!A)
 		throw EXCEPTION("No open cell")
@@ -283,34 +280,11 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	var/obj/covers/repairedfloor/F = new(up(A, z1))
 	building_link(R, F)
 	new /obj/structure/roof_support/admin(up(A, z1))
-	// The caves: a 3 x 3 opening around (100, 100) on depth 2, one cell on depth 3.
-	var/list/formed = list()
-	for (var/turf/T in block(locate(99, 99, deep2), locate(101, 101, deep2)))
-		var/turf/W = dug_underground_form(T)
-		formed["[W.x],[W.y]"] = "[W.type]"
-	var/turf/W3 = dug_underground_form(locate(100, 100, deep3))
-	formed["deep3"] = "[W3.type]"
-	result["formed"] = formed
-	var/turf/C = locate(100, 100, deep2)
-	if (C.density)
-		C = C.ChangeTurf(/turf/floor/dirt)
-	var/obj/item/weapon/material/shovel/S = new(C)
-	S.name = "drop seed shovel"
-	var/obj/item/sea_treasure_map/ruin/M = new(C)
+	var/obj/item/sea_treasure_map/ruin/M = new(A)
 	M.name = "drop seed map"
-	M.mark_x = C.x
-	M.mark_y = C.y
-	M.mark_z = deep2
-	var/obj/structure/multiz/ladder/up/foot = new(C)
-	var/obj/structure/multiz/ladder/head = new(locate(C.x, C.y, 1))
-	foot.target = head
-	head.target = foot
-	var/turf/D3 = locate(100, 100, deep3)
-	if (D3.density)
-		D3 = D3.ChangeTurf(/turf/floor/dirt)
-	var/obj/item/weapon/material/shovel/S3 = new(D3)
-	S3.name = "drop seed deep shovel"
-	result["cave_cell"] = list("turf" = "[C.type]", "deep3" = "[D3.type]")
+	M.mark_x = A.x
+	M.mark_y = A.y
+	M.mark_z = z1
 	building_collapse_fast.Cut()
 	building_collapse_final.Cut()
 	building_collapse_slow.Cut()
@@ -334,151 +308,18 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	check(isnull(persistence_startup_recovery_status), "the save without upper levels restored ([persistence_startup_recovery_status])")
 	// Long enough for a standing level to have been added, which must not happen.
 	sleep(100)
+	var/surface = building_base_maxz()
 	result["maxz"] = world.maxz
-	result["caves"] = underground_levels()
-	check(world.maxz == 4, "the world has 4 levels: cave, surface and the two deep caves ([world.maxz])")
+	result["column"] = multiz_column()
+	check(world.maxz == surface, "only the compiled levels are left ([world.maxz])")
 	check(!length(storey_migration_levels()), "no upper level is left ([json_encode(storey_migration_levels())])")
-	var/list/caves = underground_levels()
-	check(caves.len == 3 && caves[1] == 1 && caves[2] == 3 && caves[3] == 4, "the deep caves are z 3 and 4, in depth order ([json_encode(caves)])")
-	check(istype(locate(1, 1, 3), /turf/wall/rockwall/bedrock) && istype(locate(1, 1, 4), /turf/wall/rockwall/bedrock), "both deep caves keep their bedrock marker")
-	var/turf/C = locate(100, 100, 3)
-	var/obj/item/weapon/material/shovel/S = locate() in C
-	check(S && S.name == "drop seed shovel", "the shovel is in the cave at depth 2, now z 3")
-	var/obj/item/sea_treasure_map/ruin/M = locate() in C
-	check(M && M.mark_z == 3, "the ruin map's X follows its cave ([M ? M.mark_z : "missing"])")
-	var/obj/structure/multiz/ladder/up/foot = locate() in C
-	var/obj/structure/multiz/ladder/head = locate(/obj/structure/multiz/ladder) in locate(100, 100, 1)
-	check(foot && head && foot.target == head && head.target == foot, "the ladder from the first cave still reaches the cave below")
-	check(istype(C.loc, /area/caribbean/void/caves), "the cave cell is in the caves zone ([C.loc.type])")
-	check(!C.density, "the opened cave cell is still open ([C.type])")
-	var/turf/D3 = locate(100, 100, 4)
-	var/obj/item/weapon/material/shovel/S3 = locate() in D3
-	check(S3 && S3.name == "drop seed deep shovel", "the deeper cave's shovel is on z 4")
-	check(dug_underground_unformed(locate(world.maxx - 5, world.maxy - 5, 3)), "rock nobody reached stays unformed")
+	check(!length(underground_levels()) && !(map.retired_cave_z in multiz_column()) && !multiz_level_below(surface), "the retired cave stays out of reach ([json_encode(multiz_column())])")
 	var/list/xy = splittext(splittext(world.params["cells"], "_")[1], ",")
-	var/turf/A = locate(text2num(xy[1]), text2num(xy[2]), building_base_maxz())
+	var/turf/A = locate(text2num(xy[1]), text2num(xy[2]), surface)
 	var/obj/structure/loft/room = piece(A, /obj/structure/loft/built, 1)
 	check(room, "the room upstairs is a loft floor on storey 1")
-
-// cave_seed  a fresh world with its compiled cave (z 1) and a deeper cave
-//            added over it: under one open surface tile a cell is opened on
-//            each, with a shovel on the first and a shovel and a ruin map
-//            marking its X on the deeper one, and a ladder down from the
-//            surface; then it saves. tests/storey_migration/underground_drop.py
-//            then runs migrate_caves=1 and drop_underground_levels=1 on it.
-// cave_verify the save after both: the world is the surface alone (z 1 is
-//            unformed rock nothing reaches), the caves are retired and stay
-//            so (no cave level comes back, digging down finds only bedrock),
-//            the shovels lie on rock storeys -3 and -9 of the tile, and the
-//            ruin map's X points at the surface.
-/datum/storey_migration_probe/proc/cave_seed()
-	while (ticker.current_state != GAME_STATE_PLAYING)
-		sleep(10)
-	var/surface = underground_surface_z()
-	var/list/caves = underground_levels()
-	if (!caves.len || caves[1] != 1 || surface != 2)
-		throw EXCEPTION("Expected the compiled cave under a z 2 surface: [json_encode(caves)], surface [surface]")
-	if (!underground_create(2))
-		throw EXCEPTION("No deeper cave: [world_z_budget.last_error]")
-	var/deep = underground_z_at(2)
-	result["seed_levels"] = list("caves" = underground_levels(), "maxz" = world.maxz, "surface" = surface)
-	var/turf/A = open_cell(surface, list())
-	if (!A)
-		throw EXCEPTION("No open cell")
-	result["cells"] = list("[A.x],[A.y]")
-	var/turf/C = dug_underground_form(locate(A.x, A.y, 1))
-	if (C.density)
-		C = C.ChangeTurf(/turf/floor/dirt)
-	var/obj/item/weapon/material/shovel/S = new(C)
-	S.name = "cave seed shovel"
-	var/obj/structure/multiz/ladder/head = new(A)
-	var/obj/structure/multiz/ladder/up/foot = new(C)
-	head.target = foot
-	foot.target = head
-	var/turf/D = dug_underground_form(locate(A.x, A.y, deep))
-	if (D.density)
-		D = D.ChangeTurf(/turf/floor/dirt)
-	var/obj/item/weapon/material/shovel/S2 = new(D)
-	S2.name = "cave seed deep shovel"
-	var/obj/item/sea_treasure_map/ruin/M = new(D)
-	M.name = "cave seed map"
-	M.mark_x = D.x
-	M.mark_y = D.y
-	M.mark_z = deep
-	// Copper on both caves and on the ground over them: three piles of one tile once moved.
-	var/obj/item/stack/ore/copper/P1 = new(C, 15, FALSE)
-	P1.amount = 15
-	var/obj/item/stack/ore/copper/P2 = new(D, 22, FALSE)
-	P2.amount = 22
-	var/obj/item/stack/ore/copper/P0 = new(A, 9, FALSE)
-	P0.amount = 9
-	// A cave room under a rock wall of the land above can't move; its anvil goes to a gallery near it.
-	var/turf/B = locate(A.x + 1, A.y, surface)
-	B.ChangeTurf(/turf/wall/rockwall)
-	var/turf/E = dug_underground_form(locate(B.x, B.y, 1))
-	if (E.density)
-		E = E.ChangeTurf(/turf/floor/dirt)
-	var/obj/structure/anvil/V = new(E)
-	V.name = "cave seed anvil"
-	result["cave_cells"] = list("first" = "[C.type]", "deep" = "[D.type]", "deep_z" = deep, "walled" = "[E.type]")
-	var/saved = FALSE
-	for (var/attempt = 1 to 60)
-		saved = ticker.savemap()
-		if (saved || !findtext("[map_storage.last_error]", "transitioning"))
-			break
-		sleep(20)
-	if (!saved)
-		throw EXCEPTION("Seed save failed: [map_storage.last_error]")
-
-/datum/storey_migration_probe/proc/cave_verify()
-	var/seen_pending = FALSE
-	while (TRUE)
-		if (persistence_startup_recovery_status == "pending")
-			seen_pending = TRUE
-		else if (seen_pending || persistence_startup_recovery_status == "unresolved")
-			break
-		sleep(10)
-	check(isnull(persistence_startup_recovery_status), "the save without cave levels restored ([persistence_startup_recovery_status])")
-	// Long enough for the boot to have added a cave level, which must not happen.
-	sleep(100)
-	result["maxz"] = world.maxz
-	result["caves"] = underground_levels()
-	result["column"] = multiz_column()
-	check(underground_caves_retired, "the restored world knows its caves are retired")
-	check(locate(/obj/caves_retired_marker) in locate(1, 1, 2), "the marker is on the surface corner")
-	check(!length(underground_levels()), "no level is underground ([json_encode(underground_levels())])")
-	check(world.maxz == building_base_maxz() + length(storey_migration_levels()), "only the compiled levels and upper levels are left ([world.maxz])")
-	check(!(1 in multiz_column()) && underground_surface_z() == 2, "the compiled cave left the column; the surface is z 2 ([json_encode(multiz_column())])")
-	check(!multiz_level_below(2), "nothing lies below the surface")
-	check(underground_dig_error(1) && !underground_create(1) && world.maxz == result["maxz"], "digging down makes no new cave level")
-	var/list/xy = splittext(splittext(world.params["cells"], "_")[1], ",")
-	var/x = text2num(xy[1])
-	var/y = text2num(xy[2])
-	var/turf/old = locate(x, y, 1)
-	check(istype(old, /turf/sky/building/unformed), "the opened cell on z 1 is unformed rock again ([old.type])")
-	var/turf/A = locate(x, y, 2)
-	var/obj/item/weapon/material/shovel/S
-	var/obj/item/weapon/material/shovel/S2
-	for (var/obj/item/weapon/material/shovel/found in A)
-		if (found.name == "cave seed shovel")
-			S = found
-		else if (found.name == "cave seed deep shovel")
-			S2 = found
-	check(S && storey_of(S) == -3, "the first cave's shovel lies on storey -3 ([S ? storey_of(S) : "missing"])")
-	check(S2 && storey_of(S2) == -9, "the deeper cave's shovel lies on storey -9 ([S2 ? storey_of(S2) : "missing"])")
-	var/list/copper = list()
-	for (var/obj/item/stack/ore/copper/P in A)
-		copper["[storey_of(P)]"] = (copper["[storey_of(P)]"] || 0) + P.amount
-	result["copper"] = copper
-	check(copper["-3"] == 15 && copper["-9"] == 22 && copper["0"] == 9, "each copper pile keeps its storey and amount ([json_encode(copper)])")
-	var/obj/structure/anvil/V
-	for (var/obj/structure/anvil/found in world)
-		if (found.name == "cave seed anvil")
-			V = found
-	check(V && V.z == 2 && storey_of(V) == -3, "the anvil from under the rock wall stands in a gallery of storey -3 ([V ? "[V.x],[V.y],[V.z] storey [storey_of(V)]" : "missing"])")
 	var/obj/item/sea_treasure_map/ruin/M = locate() in A
-	check(M && M.mark_z == 2, "the ruin map's X points at the surface ([M ? M.mark_z : "missing"])")
-	check(sea_storey_diving_on(), "diving is on the storeys")
+	check(M && M.name == "drop seed map" && M.mark_z == surface, "the ruin map's X points at the surface ([M ? M.mark_z : "missing"])")
 
 /datum/storey_migration_probe/proc/drive(mode)
 	var/failure
@@ -501,14 +342,6 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 			drop_seed()
 		else if (mode == "drop_verify")
 			drop_verify()
-		else if (mode == "cave_seed")
-			if (ticker.current_state < GAME_STATE_PLAYING)
-				ticker.admin_started = TRUE
-				if (ticker.pregame_timeleft > 1)
-					ticker.pregame_timeleft = 1
-			cave_seed()
-		else if (mode == "cave_verify")
-			cave_verify()
 		else
 			verify()
 		result["map"] = map.ID

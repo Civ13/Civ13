@@ -92,13 +92,14 @@ var/open_roof_runtime_error = FALSE
 	open_roof_probe_overhead(inner, sky, cave, H)
 
 /proc/open_roof_probe_overhead(turf/edge, area/sky, area/cave, mob/living/human/H)
-	// Append the dug cave before the two building levels. Its native z is
-	// higher than the surface, but its logical position is below it.
-	building_compiled_maxz = 1
+	// A retired compiled cave at z=2 sits between the surface and the two
+	// building levels. Nothing reaches it, so the level over the surface is
+	// z=3, not the next native z.
+	map.retired_cave_z = 2
+	building_compiled_maxz = 2
 	world.maxz = 4
-	new /turf/wall/rockwall/bedrock(locate(1, 1, 2))
 	underground_levels_refresh()
-	open_roof_check(multiz_level_above(1) == 3 && multiz_level_below(1) == 2, "the overhead follows logical rather than numeric z")
+	open_roof_check(multiz_level_above(1) == 3 && !multiz_level_below(1) && multiz_level_below(3) == 1, "the overhead follows the column rather than numeric z")
 	var/turf/intact = open_roof_mine(4, 5)
 	var/turf/shaft = open_roof_mine(5, 5)
 	var/turf/floored = open_roof_mine(6, 5)
@@ -110,7 +111,7 @@ var/open_roof_runtime_error = FALSE
 	var/turf/sky/building/grated_air = new(locate(grated.x, grated.y, 3))
 	var/turf/sky/building/outside_air = new(locate(1, 5, 3))
 	var/turf/sky/building/higher_air = new(locate(edge.x, edge.y, 4))
-	var/turf/sky/building/unformed/underground_cell = new(locate(edge.x, edge.y, 2))
+	var/turf/sky/building/unformed/retired_cell = new(locate(edge.x, edge.y, 2))
 	var/obj/structure/under_roof = new(edge)
 	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/pit = new(shaft_air)
 	new /obj/covers/wood(floored_air)
@@ -121,7 +122,7 @@ var/open_roof_runtime_error = FALSE
 	floored_air.open_air_view_refresh(wake = FALSE)
 	grated_air.open_air_view_refresh(wake = FALSE)
 	outside_air.open_air_view_refresh(wake = FALSE)
-	underground_cell.open_air_view_refresh(wake = FALSE)
+	retired_cell.open_air_view_refresh(wake = FALSE)
 	var/obj/effect/open_air_view/roof_view = edge_air.open_air_view
 	open_roof_check(roof_view?.icon_state == "rock" && !edge_air.icon && (roof_view in edge_air.vis_contents), "intact cave cover is drawn on the level above")
 	open_roof_check(!roof_view?.shows && !under_roof.open_air_proxy && !length(roof_view?.vis_contents), "objects under the rock do not project through it")
@@ -131,7 +132,7 @@ var/open_roof_runtime_error = FALSE
 	open_roof_check((roof_view in higher_air.open_air_view.vis_contents), "a higher viewer sees the same intact roof through open air")
 	open_roof_check(outside_air.open_air_view?.shows == locate(1, 5, 1) && !outside_air.open_air_view.icon, "open sky has no rock")
 	open_roof_check(pit.dug_open_to_below(shaft) && shaft_air.open_air_view?.shows == shaft && !shaft_air.open_air_view.icon, "a real shaft stays open")
-	open_roof_check(!floored_air.open_air_view && !underground_cell.open_air_view, "a real floor and unformed underground get no substitute rock")
+	open_roof_check(!floored_air.open_air_view && !retired_cell.open_air_view, "a real floor and an unformed retired-cave cell get no substitute rock")
 	open_roof_check(grated_air.open_air_view?.icon_state == "rock" && !grated_air.open_air_view.shows, "a gapped catwalk shows rock through its gaps")
 	var/obj/item/drop = new(locate(1, 1, 1))
 	drop.forceMove(edge_air)
@@ -183,9 +184,12 @@ var/open_roof_runtime_error = FALSE
 	open_roof_check(edge_air.open_air_view?.shows == edge && !edge_air.open_air_view.icon && intact_air.open_air_view?.icon_state == "rock", "rendering derives open and intact cells from the reloaded zones")
 
 /proc/open_roof_probe_gaia_levels()
-	// Gaia compiles its cave at z=1 and the surface at z=2.
-	map.underground_compiled_z = 1
+	// Gaia compiles a retired cave at z=1 and the surface at z=2.
+	map.retired_cave_z = 1
 	building_compiled_maxz = 2
+	// The column cache keys on the levels, not on the retired cave, which no
+	// map changes at runtime.
+	multiz_column_cache = null
 	underground_levels_refresh()
 	var/turf/floor/dirt/cellar = new(locate(8, 6, 1))
 	var/turf/sky/building/surface_shaft = new(locate(8, 6, 2))
@@ -198,8 +202,8 @@ var/open_roof_runtime_error = FALSE
 	var/obj/structure/upper_prop = new(upper_floor)
 	surface_shaft.open_air_view_refresh(wake = FALSE)
 	second_storey.open_air_view_refresh(wake = FALSE)
-	open_roof_check(multiz_level_below(2) == 1 && multiz_level_above(2) == 3, "Gaia topology separates engine z=2 from the second storey")
+	open_roof_check(!multiz_level_below(2) && multiz_level_above(2) == 3, "Gaia topology leaves the retired cave out under the surface")
 	var/list/surface_view = view(1, surface_shaft)
-	open_roof_check(pit.dug_open_to_below(cellar) && surface_shaft.open_air_view?.shows == cellar && !surface_shaft.open_air_view.icon && (surface_rock in surface_view), "Gaia surface shows real rock alongside a genuine shaft")
+	open_roof_check(!pit.dug_open_to_below(cellar) && !surface_shaft.open_air_view && (surface_rock in surface_view), "Gaia surface shows real rock and nothing of the retired cave")
 	var/list/upper_view = view(1, second_storey)
 	open_roof_check(istype(surface_mine.loc, /area/caribbean/void/caves) && second_storey.open_air_view?.icon_state == "rock" && (upper_rock in upper_view) && (upper_prop in upper_view), "Gaia second storey shows natural cover alongside real rock and visible upper objects")

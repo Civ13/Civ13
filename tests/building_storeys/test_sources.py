@@ -26,10 +26,10 @@ class BuildingStoreyTests(unittest.TestCase):
         self.assertIn('\tbuilding_levels = 10\n', gaia)
         budget = read('code/modules/multiz/world_z_budget.dm')
         self.assertIn('#define NEW_Z_ROOF_CEILING 10\n', budget)
-        # Gaia: compiled cave and surface, then ten building levels; its three
-        # deeper underground levels are unformed rock and not charged.
+        # Gaia: its retired compiled cave and its surface, then ten building
+        # levels; it has no underground levels of its own any more.
         self.assertLessEqual(500 * 350 * (2 + 10), 2100000)
-        # A single-level map: ten building levels and four underground levels.
+        # A single-level map: ten building levels, and a mine's four floors.
         self.assertIn('#define BUILDING_EXTRA_LEVELS 15\n', read('code/game/objects/building_levels.dm'))
 
     def test_admission_follows_the_map_cap_and_the_measured_cells(self):
@@ -48,8 +48,7 @@ class BuildingStoreyTests(unittest.TestCase):
         self.assertIn('if (map.building_level_standing && building_base_maxz() == 1 && !pending && world.maxx * world.maxy * (target_z - caves) <= NEW_Z_STANDING_MEASURED_CELLS)', admitted)
         # The map cap is checked first, so the clause never admits a level a map did not ask for.
         self.assertLess(admitted.index('min(map.building_levels, initial(roof_limit))'), admitted.index('NEW_Z_STANDING_MEASURED_CELLS'))
-        # Both Americas: surface, cave and ten open-air planes, the cave not
-        # charged; an eleventh would not fit.
+        # Both Americas: surface and ten open-air planes; an eleventh would not fit.
         for width, height in ((1132, 920), (848, 1224)):
             self.assertLessEqual(width * height * 11, 11500000)
             self.assertGreater(width * height * 12, 11500000)
@@ -59,23 +58,23 @@ class BuildingStoreyTests(unittest.TestCase):
         self.assertEqual(americas.count('\tbuilding_level_standing = TRUE\n'), 2)
 
     def test_the_smaller_lands_fit_ten_levels_in_the_measured_cells(self):
-        # name: (width, height, compiled levels, dig-down cave). Every plane up
-        # to the tenth building level, and the cave where there is one, must
-        # fit the measured cell count, or roofs would be refused part of the way
-        # up. A dig-down land's two full planes must fit Gaia's.
-        lands = {'asia': (490, 255, 1, 1), 'europe': (375, 447, 1, 1), 'jungle': (300, 300, 2, 0), 'desert': (225, 225, 2, 0)}
-        for name, (width, height, base, cave) in lands.items():
+        # name: (width, height, compiled levels). Every plane up to the tenth
+        # building level must fit the measured cell count, or roofs would be
+        # refused part of the way up. Lands have no dug cave level any more:
+        # their underground is rock storeys; Jungle's and Desert's compiled
+        # cave is retired but still allocated, so it counts.
+        lands = {'asia': (490, 255, 1), 'europe': (375, 447, 1), 'jungle': (300, 300, 2), 'desert': (225, 225, 2)}
+        for name, (width, height, base) in lands.items():
             with self.subTest(name):
                 meta = read('code/game/objects/map_metadata/nomads/nomads_%s.dm' % name)
                 self.assertEqual(meta.count('\tbuilding_levels = 10\n'), 1)
                 self.assertEqual(meta.count('\tbuilding_level_standing = TRUE\n'), 1)
-                self.assertEqual(meta.count('\tdig_down_underground = TRUE\n'), cave)
+                self.assertNotIn('dig_down_underground', meta)
+                self.assertEqual(meta.count('\tretired_cave_z = 1\n'), base - 1)
                 heights = read('maps/heights/nomads_%s.txt' % name).split('\n')
                 self.assertEqual(heights[1], 'size %d %d' % (width, height))
                 self.assertEqual(heights[2], 'z %d' % base)
-                self.assertLessEqual(width * height * (base + cave + 10), 2100000)
-                if cave:
-                    self.assertLessEqual(width * height * 2, 350000)
+                self.assertLessEqual(width * height * (base + 10), 2100000)
 
     def test_concrete_walls_carry_six_storeys(self):
         levels = read('code/game/objects/building_levels.dm')
@@ -88,14 +87,14 @@ class BuildingStoreyTests(unittest.TestCase):
         ceiling = re.search(r'#define NEW_Z_ROOF_CEILING (\d+)', read('code/modules/multiz/world_z_budget.dm'))
         self.assertGreaterEqual(int(ceiling.group(1)), 6)
 
-    def test_a_dug_cave_and_building_levels_coexist(self):
+    def test_mine_floors_and_building_levels_coexist(self):
         admission = read('code/modules/multiz/building_admission.dm')
         admitted = body(admission, '/datum/world_z_budget/building_admitted(target_z)')
         self.assertIn('var/caves = underground_added_limit()', admitted)
         self.assertIn('target_z > building_base_maxz() + min(map.building_levels, initial(roof_limit)) + caves', admitted)
         self.assertIn('if (caves && !dug_underground_fits())', admitted)
         dug = read('code/modules/multiz/dug_underground.dm')
-        # The unformed cave costs about nothing until dug, so any measured surface fits it.
+        # An unformed floor costs about nothing until dug, so any measured surface fits it.
         self.assertIn('#define DUG_UNFORMED_MEASURED_CELLS 1050000\n', dug)
         self.assertIn('return world.maxx * world.maxy <= DUG_UNFORMED_MEASURED_CELLS', dug)
         under = body(dug, '/datum/world_z_budget/underground_admitted(target_z)')

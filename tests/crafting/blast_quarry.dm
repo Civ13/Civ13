@@ -64,7 +64,7 @@
 	var/turf/deep = site.ChangeTurf(/turf/floor/dirt/underground/quarry_hard/deep)
 	deep.ex_act(1)
 	deep.mining_proc()
-	if (!deep.density || deep.is_mineable || deep.quarry_hardness() != 2 || !underground_shaft_blocked(deep) || region_edge_deep_diggable(deep))
+	if (!deep.density || deep.is_mineable || deep.quarry_hardness() != 2 || !underground_shaft_blocked(deep))
 		recipe_ci_fail("blast quarry", "ordinary damage or a shaft can bypass deep hard rock")
 	if (blasting_charge_break_rock(deep, 1) || !deep.density || (locate(/obj/structure/quarry_cluster) in deep))
 		recipe_ci_fail("blast quarry", "an ordinary charge opened deep hard rock")

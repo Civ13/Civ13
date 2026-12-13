@@ -1,15 +1,15 @@
 """Removal of a save's upper building levels, on a real map.
 
-  seed      a fresh world with two upper levels and two dug caves over them
-            (the order Gaia's save has) builds a room up there, opens the
-            caves and leaves a shovel, a ruin map and a ladder in them,
-            and saves
+  seed      a fresh world with two upper levels over its surface builds a
+            room up there, leaves a ruin map on the ground marking the first
+            upper level, and saves
   dry       a copy restored with -params drop_upper_levels=dry: reports, saves nothing
   drop      a copy restored with -params drop_upper_levels=1
             (code/modules/multiz/storey_level_drop.dm)
   validate  the same copy with -params validate_save=1 (the outside validator)
-  verify    a fresh copy of the result: four levels, the caves moved down with
-            everything in them, the room a storey of the surface
+  verify    a fresh copy of the result: the compiled levels alone, the room a
+            storey of the surface, the ruin map's X on the surface, the
+            retired cave (z 1) out of reach
 
   source <byond>/bin/byondsetup
   python3 -B tests/storey_migration/level_drop.py --byond-bin <byond>/bin \\
@@ -73,11 +73,11 @@ def main():
     record()
     zone.need(report.get('ok'), 'level removal failed: %s' % report.get('error'))
     result = report.get('result') or {}
-    if result.get('maxz_before') != 6 or result.get('maxz_after') != 4:
-        summary['failures'].append('drop: expected maxz 6 -> 4, got %s -> %s'
+    if result.get('maxz_before') != 4 or result.get('maxz_after') != 2:
+        summary['failures'].append('drop: expected maxz 4 -> 2, got %s -> %s'
                                    % (result.get('maxz_before'), result.get('maxz_after')))
-    stale = sorted(path.name for path in (case / 'map_saves').glob('*.sav') if int(path.stem) > 4)
-    if stale or sorted(report.get('stale_files_removed') or []) != ['5.sav', '6.sav']:
+    stale = sorted(path.name for path in (case / 'map_saves').glob('*.sav') if int(path.stem) > 2)
+    if stale or sorted(report.get('stale_files_removed') or []) != ['3.sav', '4.sav']:
         summary['failures'].append('drop: stale level files %s, removed %s' % (stale, report.get('stale_files_removed')))
     fields = result.get('fields') or {}
     if not any(key.endswith('.mark_z') for key in fields):

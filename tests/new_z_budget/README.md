@@ -2,8 +2,8 @@
 
 Production has no calibrated memory profile for roof, instance or safehouse
 growth and must reject it with `UNMEASURED` before allocation. The only
-admitted growth is a dug cave level on a map that opts in
-(`underground_admitted`, overridden in `multiz/dug_underground.dm`); the
+admitted growth is a mine's next floor (`underground_admitted`, overridden in
+`multiz/dug_underground.dm`; lands have no dug cave level any more); the
 fixtures do not include that override. Roof-only fallback can still consume its roofing
 item and provide shelter without growing the grid. Arithmetic alone does not
 admit a production request. Existing planes and matching-dimension imports

@@ -142,10 +142,12 @@ class LandBudgetTests(unittest.TestCase):
             self.assertEqual("z 1", (Path(tmp) / "one" / "land.heights.txt").read_text().split("\n")[2])
             # Mountains stand on the surface as rock to mine.
             self.assertIn("/obj/structure/wild/rock/basalt", text)
-        # The land's map asks for its cave level to be dug on demand instead.
+        # Its underground is rock storeys of that surface: the map asks for no cave level.
         source = (Path(__file__).resolve().parents[2] / "code/modules/persistence/expedition_land.dm").read_text(encoding="utf-8")
         declared = source.split("/obj/map_metadata/nomads/expedition\n", 1)[1].split("\n/", 1)[0]
-        self.assertIn("\tdig_down_underground = TRUE\n", declared)
+        self.assertNotIn("dig_down_underground", declared)
+        self.assertNotIn("underground_compiled_z", declared)
+        self.assertIn("rock storeys", declared)
 
     def test_every_chart_size_class_fits_at_its_largest(self):
         from tools.transfer_storage import world_chart as wc

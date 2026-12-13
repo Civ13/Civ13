@@ -40,9 +40,9 @@ LAND_VERSION = "civ13-expedition-land/3"
 MAX_ATTEMPTS = 8
 # A land's map is its surface alone, on level 1. The generator's solid rock
 # level held a boulder on every tile: a 690 x 690 land booted at 1.3 GB and its
-# save climbed past the 3 GB a 32-bit world can hold. Caves are dug on demand
-# instead (dig_down_underground on the land's map), where the world's level
-# budget allows one. The largest land measured this way is 690 x 690, so a
+# save climbed past the 3 GB a 32-bit world can hold. Its underground is rock
+# storeys of the surface instead (code/modules/multiz/storey_rock.dm), which
+# add no level. The largest land measured this way is 690 x 690, so a
 # land may not ask for more cells than this without a new measurement.
 LAND_Z = 1
 MEASURED_CELLS = 480000

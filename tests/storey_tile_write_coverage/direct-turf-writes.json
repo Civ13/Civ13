@@ -970,14 +970,6 @@
       "why": "Moves backing turfs during the explicit physical-level retirement migration."
     },
     {
-      "path": "code/modules/multiz/storey_underground_drop.dm",
-      "scope": "/proc/underground_drop_unform",
-      "source": "T.ChangeTurf(/turf/sky/building/unformed)",
-      "count": 1,
-      "class": "save-reconstruction",
-      "why": "Turns the emptied compiled cave level back to unformed rock during the explicit underground level drop, only once the cave and sea migrations left nothing there; checked by tests/storey_underground_drop."
-    },
-    {
       "path": "code/modules/naval/berth_breakup.dm",
       "scope": "/obj/structure/hull_tiller/proc/break_up",
       "source": "L.ChangeTurf(hull_hold_origin_path(origin[L]))",
@@ -1192,14 +1184,6 @@
       "count": 1,
       "class": "save-reconstruction",
       "why": "Restores backing turfs from the world save, not a player-selected floor finish."
-    },
-    {
-      "path": "code/modules/persistence/region_edge_deep.dm",
-      "scope": "/proc/region_edge_deep_open",
-      "source": "T = T.ChangeTurf(/turf/floor/dirt)",
-      "count": 1,
-      "class": "legacy-unreviewed",
-      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
     },
     {
       "path": "code/modules/persistence/standby_prepare.dm",
