@@ -1046,6 +1046,42 @@
 	return (state in states)
 
 //-----------------------mov_intent END------------------------------
+//-----------------------stance------------------------------
+// Stance only: standing, crouched, prone (stance_speed.dm). Left-click lowers
+// the body one level, right-click raises it; the speed button beside it picks
+// walk, run or sprint.
+/obj/screen/stance
+	name = "stance"
+
+	icon_state = "posture_stand"
+	screen_loc = "14,2"
+
+/obj/screen/stance/Click(location, control, params)
+	var/mob/living/human/C = parentmob
+	if (!istype(C) || C.stat == DEAD)
+		return
+	var/list/P = params2list(params)
+	C.step_stance(P["right"] ? -1 : 1)
+	update_icon()
+	return TRUE
+
+/obj/screen/stance/New()
+	..()
+	update_icon()
+
+/obj/screen/stance/update_icon()
+	var/mob/living/human/C = parentmob
+	var/stance = istype(C) ? C.current_stance() : "stand"
+	icon_state = "posture_[stance]"
+	switch (stance)
+		if ("crouch")
+			name = "stance: crouched"
+		if ("prone")
+			name = "stance: prone"
+		else
+			name = "stance: standing"
+
+//-----------------------stance END------------------------------
 /obj/screen/equip
 	name = "equip"
 
