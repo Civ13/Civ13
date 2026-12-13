@@ -1336,6 +1336,9 @@ var/global/list/loft_treads = null
 /// What the living see on M's storey; used by update_sight.
 /proc/loft_see_invisible(mob/M)
 	. = M && M.loft_floor ? M.loft_floor.hide_level : LOFT_INVISIBILITY
+	// Crawling in an air duct: what is on the duct's storey (hvac_ducts.dm).
+	if (M && istype(M.loc, /obj/structure/hvac_duct))
+		. = hvac_duct_see_level(M.loc) || .
 	// Aboard a dived submarine: her decks are hidden from the surface, not from her crew (naval/hull_sea_storeys.dm).
 	if (M && M.aloft_in && length(sea_dived_hulls))
 		. = max(., sea_dived_see_level(M))
@@ -1368,6 +1371,10 @@ var/global/list/loft_treads = null
 /proc/storey_of_own(atom/A)
 	if (ismob(A))
 		var/mob/M = A
+		// Crawling in an air duct: the duct's storey (hvac_ducts.dm).
+		if (istype(M.loc, /obj/structure/hvac_duct))
+			var/obj/structure/hvac_duct/duct = M.loc
+			return duct.storey_fitting
 		return M.loft_floor ? M.loft_floor.storey : 0
 	if (istype(A, /obj/structure/loft))
 		var/obj/structure/loft/P = A

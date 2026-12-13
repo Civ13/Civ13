@@ -1147,6 +1147,7 @@
 #include "code\modules\1713\helmet.dm"
 #include "code\modules\1713\holidays.dm"
 #include "code\modules\1713\huey_assault.dm"
+#include "code\modules\1713\hvac_ducts.dm"
 #include "code\modules\1713\hydroponics.dm"
 #include "code\modules\1713\language_book.dm"
 #include "code\modules\1713\lantern.dm"

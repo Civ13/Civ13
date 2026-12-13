@@ -128,6 +128,8 @@ var/global/list/building_room_of = list()
 	R.heat = building_room_heat(R)
 	// Earth tubes and heat pumps (ground_heat.dm).
 	building_room_ground_survey(R)
+	// Vent grilles served by air units (hvac_ducts.dm).
+	building_room_hvac_survey(R)
 	return R
 
 /// How well what stands on an edge tile holds warmth in. from and dir are the
@@ -309,6 +311,7 @@ var/global/list/building_room_of = list()
 	else if (heat > 0)
 		text += " Its fire is too small for it to keep it warm."
 	text += building_room_ground_text(R)
+	text += building_room_hvac_text(R)
 	return text
 
 #undef BUILDING_ROOM_LIMIT
