@@ -43,7 +43,10 @@
 
 /// Returns TRUE when this airship is mid-descent under a recent, able helm operator, so a scheduled save should wait.
 /datum/craft/air/proc/scheduled_save_flight_risk()
-	if (!changing_level || world.time >= last_helm_operator_until)
+	if (world.time >= last_helm_operator_until)
+		last_helm_operator = null // eligibility expired; never rebind it
+		return FALSE
+	if (!changing_level)
 		return FALSE
 	var/mob/living/human/H = last_helm_operator?.resolve()
 	if (!flight_save_fit_operator(H))

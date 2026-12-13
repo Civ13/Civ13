@@ -386,6 +386,34 @@
       "/obj/item/stack/material/copper": 8
     }
   },
+  "/obj/structure/civ_generator/power_converter/solid_state_rectifier": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 2,
+      "/obj/item/stack/material/copper": 6
+    }
+  },
+  "/obj/structure/civ_generator/power_converter/inverter": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 3,
+      "/obj/item/stack/material/copper": 4
+    }
+  },
+  "/obj/structure/civ_generator/power_converter/hvdc_station": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 10,
+      "/obj/item/stack/material/copper": 40
+    }
+  },
+  "/obj/structure/grid_panel": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 4,
+      "/obj/item/stack/material/glass": 2
+    }
+  },
   "/obj/structure/civ_generator/power_converter/rotary": {
     "tools": [],
     "inputs": {
@@ -1188,6 +1216,42 @@
     }
   },
   "/obj/structure/light_fixture/mirror_sconce": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/structure/light_fixture/kerosene_pendant": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/structure/light_fixture/kerosene_wall_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/item/flashlight/lantern/kerosene_table_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/structure/light_fixture/gas/gasolier": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 3
+    }
+  },
+  "/obj/structure/light_fixture/gas/gas_bracket": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/structure/light_fixture/gas/gas_standard": {
     "tools": [],
     "inputs": {
       "/obj/item/stack/material/glass": 1

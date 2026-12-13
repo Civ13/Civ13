@@ -141,3 +141,22 @@ A breaker or isolator that would join two live AC grids must be closed in
 step. A synchroscope secured on its tile shows both frequencies and how far
 apart the grids are; it reads in step within 20 degrees and 0.2 Hz. Closing
 out of step trips the device at once and wears the engines on both grids.
+
+## Power electronics
+
+The Power Electronics node (`machinery/power_electronics.dm`; Electronic
+Computing + High Voltage Transmission) adds static converters, none of them
+spinning, so they add no ride-through to an AC grid: the solid-state rectifier
+(AC to DC, 97%, 1 MW), the inverter (DC to AC, 95%, 500 kW) and the HVDC
+converter station (AC HV to DC HV, 98.5%, 50 MW; Alt-click while off to
+receive). Two stations and a DC line between them join AC grids that are not
+in step. Subsea HVDC cable is a high-voltage subsea cable for such a line
+across water.
+
+A grid control panel secured on a cable opens the shared display (kind
+"grid", page GRID): the grid's current, tier, frequency, supply, demand,
+rating, loss and warnings, every fuse, breaker and isolator on or bordering
+the grid (open ones with a synchroscope reading), and every converter feeding
+or drawing from it. Its toggle order opens or closes a breaker or isolator,
+closing through the same in-step check as a hand. Devices and converters are
+found through `power_protection_devices()` and `power_converters()`.
