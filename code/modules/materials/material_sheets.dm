@@ -297,6 +297,9 @@
 	icon_state = "claylump[pile_suffix(amount, list(13, 26, 39))]"
 
 /obj/item/stack/material/clay/attackby(obj/item/W as obj, mob/user as mob)
+	// Straw trodden in makes cob or adobe (earth_building.dm).
+	if (istype(W, /obj/item/stack/material/straw) && earth_building_mix(src, W, user))
+		return
 	if (map.ID == MAP_GULAG13)
 		if (!istype(W)) return//I really don't understand why this check is needed
 		if (istype(W, /obj/item/weapon/key/soviet/guard))

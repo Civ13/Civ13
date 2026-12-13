@@ -458,6 +458,9 @@
 	var/datum/building_room/room = null
 	if (mob_area.location == AREA_INSIDE || storey_covered(A))
 		room = building_room_at(get_turf(A))
+		// Heavy walls take the edge off the day and night swing (building_insulation.dm).
+		if (room)
+			loc_temp = round(loc_temp - building_room_mass_offset(room, A, mob_area))
 		var/shelter = room ? room.moderation() : 5
 		if (loc_temp > 22)
 			loc_temp = (max(22,loc_temp-shelter))
