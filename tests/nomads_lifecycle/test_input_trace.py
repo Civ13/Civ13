@@ -82,9 +82,10 @@ class InputTrace(unittest.TestCase):
         # The paid crawl change then admits the subtile crawl before each
         # posture wait and guards proning's turf argument. Reverse only those
         # exact reviewed blocks too.
-        def crawl_block(delay, posture, message=''):
+        def crawl_block(delay, posture, message='', redraw=''):
             return ('\tif (ishuman(src))\n'
                     '\t\tvar/mob/living/human/crawling_human = src\n'
+                    + redraw +
                     '\t\tcrawling_human.body_motion_crawl(' + delay + ')\n'  # body_motion.dm
                     '\t\ttry\n'
                     '\t\t\tif (crawling_human.human_subtile_crawl_move(F, ' + delay + ', "' + posture + '"))\n'
@@ -98,7 +99,19 @@ class InputTrace(unittest.TestCase):
             'scramble': [(crawl_block('9*slowness', 'scramble', "\t\t\t\tvisible_message(\"<span class = 'red'><b>[src]</b> crawls with difficulty!</span>\")\n")
                           + '\tsleep(9*slowness)\n', '\tsleep(9*slowness)\n')],
             'proning': [('(var/turf/floor/F)\n\tif (!isturf(F))\n\t\treturn FALSE\n', '(var/turf/floor/F)\n'),
-                        ('\tvar/prone_delay = get_prone_delay()\n' + crawl_block('prone_delay', 'prone') + '\tsleep(prone_delay)\n',
+                        # The head leads an east or west crawl and the body redraws
+                        # belly down before the pull (update_icons.dm posture_display_sync).
+                        ('\t// The head leads an east or west crawl; a crawl north or south keeps its side.\n'
+                         '\tvar/crawl_dir = get_dir(src, F)\n'
+                         '\tif (crawl_dir & WEST)\n\t\tdir = WEST\n'
+                         '\telse if (crawl_dir & EAST)\n\t\tdir = EAST\n'
+                         '\telse if (ishuman(src))\n'
+                         '\t\tvar/mob/living/human/side_human = src\n'
+                         '\t\tdir = side_human.posture_drawn_dir ? side_human.posture_side : prone_facing_dir(dir)\n'
+                         '\telse\n\t\tdir = prone_facing_dir(dir)\n',
+                         '\tif (dir == NORTH || dir == NORTHWEST || dir == NORTHEAST || dir == WEST)\n'
+                         '\t\tdir = WEST\n\telse\n\t\tdir = EAST\n'),
+                        ('\tvar/prone_delay = get_prone_delay()\n' + crawl_block('prone_delay', 'prone', redraw='\t\tcrawling_human.update_posture_transform()\n') + '\tsleep(prone_delay)\n',
                          '\tsleep(get_prone_delay())\n')],
         }
         prior = re.sub(r'^.*blackout_click_trace\("[a-z_]+"\)\n', '', clicks, flags=re.M)
