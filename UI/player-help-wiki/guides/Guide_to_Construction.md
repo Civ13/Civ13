@@ -1254,6 +1254,23 @@ A chute or a dumbwaiter runs straight down through the floors of one tile, so yo
 - **Dumbwaiters:** build a dumbwaiter hatch on each storey of the same tile. They share one small car on a rope, and only the hatch where the car is opens. Put things in, shut it, then Alt-click it (or use **Send Dumbwaiter**) to send the car to another hatch. Click a hatch where the car isn't to haul it there. Hauling takes longer the more storeys the car travels.
 - The car carries things, never people, and won't move while its hatch is open. Taking down the hatch that has the car spills what's in it, and the car moves to another hatch.
 
+#### Scaffolding
+
+Scaffolding lets you work on the outside of a building a storey or more up, or climb onto a roof or wall top. Each section is a frame you climb, with a plank platform one storey up on the same tile.
+
+| | Part | Made from | You need to know |
+| --- | --- | --- | --- |
+| <img src="../images/Wooden_scaffolding.png"> | **Wooden scaffolding** | 4 wood and 1 rope | Primitive Construction |
+| <img src="../images/Bamboo_scaffolding.png"> | **Bamboo scaffolding** | 4 bamboo and 1 rope | Primitive Construction |
+| <img src="../images/Iron_scaffolding.png"> | **Iron scaffolding** | 4 iron | Iron Smithing |
+
+- **Putting it up:** build a section where you stand, outdoors under the open sky. Indoors, build loft stairs instead. Its platform goes up over your head on the same tile.
+- **Going higher:** climb onto the platform and build another section there. It stacks on top of the one below.
+- **Walkways:** sections side by side join into one walkway. From a platform you can walk straight onto a loft floor, a rooftop or a wall top at the same height.
+- **Climbing:** stand on the frame and click it to climb up. To climb down, click the platform you stand on, click the frame from the top, or Alt-click a frame. The up and down buttons work too. Animals can't climb scaffolding.
+- **How high:** wooden and bamboo scaffolding stand up to 3 storeys, iron up to 5. On bare earth any scaffolding stops at 2 storeys; lay a founded floor such as paving or stone at its foot to go higher. A tower is only as strong as its weakest section, so iron stacked on wood stops where the wood does.
+- **Taking it down:** use a hammer on the frame, starting with the top section. It won't come down while someone, a wall or furniture is on its platform. If a lower section is destroyed some other way, by fire or a blast, every section above it comes down too, and anyone standing on them falls and gets hurt.
+
 #### Fire escapes
 
 A fire escape is an iron way down the outside of a house with upper storeys. None of its parts burn.
