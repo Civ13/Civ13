@@ -166,7 +166,10 @@
 		qdel(R)
 		return FALSE
 	R.update_icon()
+	R.storey_fitting_from_builder(user)
 	user.visible_message(SPAN_NOTICE("[user] lays [C.painting_name_text()] on the floor."), SPAN_NOTICE("You lay [C.painting_name_text()] on the floor."))
+	// A trapdoor under it is hidden now (trapdoor_covers.dm).
+	trapdoor_cover_refresh_near(T)
 	return TRUE
 
 /////////////////////////////// A laid rug ///////////////////////////////
@@ -193,6 +196,7 @@
 /obj/structure/woven_rug/after_load()
 	..()
 	update_icon()
+	trapdoor_cover_refresh_near(get_turf(src))
 
 /obj/structure/woven_rug/update_icon()
 	overlays.Cut()
@@ -230,8 +234,10 @@
 	qdel(src)
 
 /obj/structure/woven_rug/Destroy()
+	var/turf/T = get_turf(src)
 	for (var/obj/item/canvas/C in contents)
-		C.forceMove(get_turf(src))
+		C.forceMove(T)
+	trapdoor_cover_refresh_near(T, src)
 	return ..()
 
 // Whether a laid rug covers T (a wide rug reaches east, a large one north too).

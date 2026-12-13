@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'ec5cb8d801dd9cad39c66716444298ee7fee39fa'
+WIKI_REVIEWED_REVISION = 'b628f4ea6ac75d2afc720450df40020d3f42f659'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -129,7 +129,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Knowing_People.md': ('64d10a570b98a8f2d874806a0d7e618106aa6e9e04a9de29c3ff3752464f0cff', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('5e4aed1e27c0083b27785baa1478c7db122cc25c7599ad63d3aa1d8881eadc8d', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('f3dfa8540692b962a4aec43e3babb278a83bd88c6aced127e69804bf6deaff6a', 'construction build building walls roof floor'),
+    'guides/Guide_to_Construction.md': ('bbc51ab914b13e28bdf8d94fe9bbe9401616ef392b17031231f662e37c5e233e', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('968efbb3de6ab011ace618547af2e99ef2826d53b332111d762a1e05abc6df13', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Lighting.md': ('379d4b75e18f8c67ec9ca716959000ca8b76b23903a9cd07bc4e712f6536cf71', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
@@ -165,7 +165,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Tanks.md': ('1bf0b1bf2bb9414c3f95285c986537ca6581debf705139a945dc80d4115978eb', 'tank driving crew ammunition'),
     'guides/Guide_to_Trains.md': ('cda6307839a5931d8291108396c3e0b2ea945deadcc9fc3f373368da644311c2', 'train trains railway track locomotive station switcher rails wagon'),
     'guides/Guide_to_Weather.md': ('bdecbea5c46be965ab56a8c124fd3991b5db8b1cd5e406ca443c0c3842e135d6', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
-    'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
+    'guides/Guide_to_Castles.md': ('02ea1001f450d1467633fdcfda0e08a7d099fc04e8a338189b5a70af1a34da14', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('4e4b63a86b59c9cd881a501dee8e6b8eaf9cc9e78b45f7136b43116ec92f1004', 'trench trenches fortification sandbag dig shovel'),
     'guides/Guide_to_Gunsmithing.md': ('108c6a286ce65f5ff37a82c2dd070f56a8dddb8a6f80bca407b49bd1709cfa9f', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
     'guides/Guide_to_Weapons.md': ('80bd2cfd6c7291770d6fbcedfa650dce970bfc464cb99a85d8b00790e5a0b934', 'weapons gun reload ammunition'),

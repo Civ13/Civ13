@@ -160,3 +160,17 @@ the grid (open ones with a synchroscope reading), and every converter feeding
 or drawing from it. Its toggle order opens or closes a breaker or isolator,
 closing through the same in-step check as a hand. Devices and converters are
 found through `power_protection_devices()` and `power_converters()`.
+
+## Wall mounting and pole heights
+
+Fuse boxes, circuit breakers and isolator switches can be fixed to a wall
+beside their cable with a hammer ("Fix to Wall", `wall_mount.dm`). They hang
+24 pixels over the wall tile but stay on the room's tile, so the wall hides
+them from outside; a wrench cannot unfasten them until they are taken down.
+`wall_mount_pixels()` lets a type choose its own offset.
+
+Poles have a height in storeys (`pole_height`, "Set Pole Height" while
+unfastened): wooden up to 2, concrete up to 3, pylons up to 4. Wires hang at
+the top storey (`span_storey()`: the storey the pole stands on plus its height
+less one) and join poles whose tops are within a storey of each other;
+changing the height takes down wires that no longer reach.

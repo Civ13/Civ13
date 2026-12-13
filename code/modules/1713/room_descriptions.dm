@@ -230,7 +230,8 @@ var/global/list/region_look_around_cache = null
 			var/turf/N = get_step(T, dir)
 			var/obj/structure/simple_door/door = null
 			for (var/obj/structure/simple_door/D in N)
-				if (!D.storey_fitting)
+				// A trapdoor hidden under a rug or furniture is no way out (trapdoor_covers.dm).
+				if (!D.storey_fitting && !D.cover_hidden)
 					door = D
 					break
 			if (!door || QDELETED(door))

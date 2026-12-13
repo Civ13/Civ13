@@ -202,6 +202,19 @@
 /obj/structure/pelt_rug/ex_act(severity)
 	qdel(src)
 
+// A trapdoor under it is hidden (trapdoor_covers.dm).
+/obj/structure/pelt_rug/New()
+	..()
+	trapdoor_cover_refresh_near(get_turf(src))
+
+/obj/structure/pelt_rug/after_load()
+	..()
+	trapdoor_cover_refresh_near(get_turf(src))
+
+/obj/structure/pelt_rug/Destroy()
+	trapdoor_cover_refresh_near(get_turf(src), src)
+	return ..()
+
 // Whether a pelt rug lies on T, for home comfort (home_comfort.dm).
 /// Returns TRUE when a pelt rug covers turf T.
 /proc/pelt_rug_covers(turf/T)
