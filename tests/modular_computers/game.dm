@@ -184,6 +184,208 @@ var/mc_failures = 0
 	mc_check(isnull(p3.received_output.value), "ports talk only on their own network")
 	return R
 
+// A switched-on laptop with a wireless card at x, y.
+/proc/mc_wireless_laptop(x, y, hostname)
+	var/obj/structure/modular_computer/laptop/L = new(locate(x, y, 1))
+	L.case_open = TRUE
+	L.install_module(new /obj/item/computer_module/processor/microprocessor(L.loc), null)
+	L.install_module(new /obj/item/computer_module/storage/hard_drive(L.loc), null)
+	L.install_module(new /obj/item/computer_module/battery(L.loc), null)
+	var/obj/item/computer_module/network_card/wireless/card = new(L.loc)
+	card.hostname = hostname
+	L.install_module(card, null)
+	L.enabled = TRUE
+	return L
+
+// Walls, storeys, bounces and the mesh access point, away from the other rows.
+/proc/mc_wireless_signal_tests()
+	for (var/x = 50 to 51)
+		var/obj/structure/data_lan_cable/S = new(locate(x, 6, 1))
+		S.port_mask = EAST|WEST
+	var/obj/structure/data_access_point/AP = new(locate(50, 6, 1))
+	mc_power(AP)
+	var/obj/structure/modular_computer/laptop/L = mc_wireless_laptop(55, 6, "SIG")
+	mc_check(AP.working() && AP.data_radio_network() && L.lan() == AP.data_radio_network() && L.wireless_signal() == 2 && findtext(L.wireless_strength_text(), "Fair signal"), "in the open the signal loses one a tile")
+	var/obj/covers/stone_wall/wall = new(locate(53, 6, 1))
+	mc_check(computer_wireless_turf_cost(wall.loc, 0) == COMPUTER_SIGNAL_STONE && !L.lan() && findtext(L.lan_fault(), "access point"), "a stone wall on the line costs enough to drop a laptop at the edge")
+	L.forceMove(locate(54, 6, 1))
+	mc_check(L.lan() == AP.data_radio_network() && L.wireless_signal() == 0 && findtext(L.wireless_strength_text(), "Weak signal"), "nearer, the signal gets through the wall weakly")
+	qdel(wall)
+	var/obj/covers/wood_wall/wood = new(locate(53, 6, 1))
+	mc_check(L.wireless_signal() == 7 - 4 - COMPUTER_SIGNAL_LIGHT, "a wood wall costs less than stone")
+	qdel(wood)
+	// A metal wall in the way bounces round it by open tiles.
+	var/turf/old = locate(52, 6, 1)
+	new /turf/wall(old)
+	mc_check(computer_wireless_turf_cost(locate(52, 6, 1), 0) == COMPUTER_SIGNAL_METAL, "a metal wall costs more than stone")
+	mc_check(L.wireless_signal() == 0 && L.lan() == AP.data_radio_network(), "the signal bounces round a lone wall, losing a little")
+	for (var/y = 1 to world.maxy)
+		if (y != 6)
+			new /turf/wall(locate(52, y, 1))
+	mc_check(L.wireless_signal() < 0 && !L.lan(), "a wall right across leaves nothing to bounce round")
+	for (var/y = 1 to world.maxy)
+		new /turf/floor/plating(locate(52, y, 1))
+	new /turf/wall/rockwall(locate(120, 1, 1))
+	mc_check(computer_wireless_turf_cost(locate(120, 1, 1), 0) == COMPUTER_SIGNAL_BLOCKED, "natural rock stops the signal")
+	new /turf/floor/plating(locate(120, 1, 1))
+	mc_check(L.lan() == AP.data_radio_network() && L.wireless_signal() == 3, "with the wall gone the signal is clear again")
+	// Storeys: each floor between costs the signal.
+	L.forceMove(locate(52, 6, 1))
+	L.storey_fitting = 1
+	mc_check(computer_wireless_storey(L) == 1 && L.wireless_signal() == 7 - 2 - COMPUTER_SIGNAL_FLOOR && L.lan() == AP.data_radio_network(), "a storey up the floor costs the signal")
+	L.forceMove(locate(55, 6, 1))
+	mc_check(!L.lan(), "a storey up and further off the laptop drops")
+	// On a storey: its own walls by material and its shut doors; nothing from other storeys.
+	var/turf/up = locate(53, 9, 1)
+	var/obj/structure/loft/wall/built/wood_up = new(up)
+	wood_up.storey = 1
+	mc_check(computer_wireless_turf_cost(up, 1) == COMPUTER_SIGNAL_LIGHT && computer_wireless_turf_cost(up, 0) == 0, "a wooden loft wall costs only its own storey, and little")
+	qdel(wood_up)
+	var/obj/structure/loft/wall/built/stone/stone_up = new(up)
+	stone_up.storey = 1
+	mc_check(computer_wireless_turf_cost(up, 1) == COMPUTER_SIGNAL_STONE, "a stone loft wall costs as stone")
+	qdel(stone_up)
+	var/obj/structure/simple_door/door_up = new(up)
+	door_up.density = TRUE
+	door_up.storey_fitting = 1
+	mc_check(computer_wireless_turf_cost(up, 1) == COMPUTER_SIGNAL_LIGHT && computer_wireless_turf_cost(up, 0) == 0, "a shut door costs only on its own storey")
+	qdel(door_up)
+	mc_check(computer_wireless_turf_cost(up, -3) == COMPUTER_SIGNAL_BLOCKED && computer_wireless_turf_cost(up, -1) == COMPUTER_SIGNAL_BLOCKED, "undug ground below the surface stops the signal")
+	L.storey_fitting = 0
+	var/obj/structure/cell_tower/tower = new(locate(48, 2, 1))
+	mc_check(tower.data_radio_floor_cost(2) == 0 && tower.data_radio_floor_cost(-1) == COMPUTER_SIGNAL_FLOOR, "a cell tower clears the storeys above ground but not those below")
+	qdel(tower)
+	// Mesh access points.
+	var/obj/structure/data_access_point/mesh/M1 = new(locate(51, 6, 1))
+	mc_power(M1)
+	var/obj/structure/data_access_point/mesh/M2 = new(locate(60, 6, 1))
+	mc_power(M2)
+	var/obj/structure/data_access_point/mesh/M3 = new(locate(70, 6, 1))
+	mc_power(M3)
+	mc_check(M1.working() && M1.data_radio_network() == AP.data_radio_network() && M1.data_radio_clients() == COMPUTER_MESH_CLIENTS && M1.data_radio_range(L.wireless_card()) == COMPUTER_MESH_RANGE, "a cabled mesh point works like an access point with more reach")
+	mc_check(M2.working() && M2.mesh_root() == M1 && M2.data_radio_network() == AP.data_radio_network(), "an uncabled mesh point carries the network of a cabled one it hears")
+	mc_check(M3.working() && M3.mesh_root() == M1 && M3.data_radio_network() == AP.data_radio_network(), "mesh points hop through each other")
+	L.forceMove(locate(76, 6, 1))
+	mc_check(L.wireless_link() == M3 && L.lan() == AP.data_radio_network(), "a laptop far from the cable joins through the mesh")
+	M2.anchored = FALSE
+	mc_check(!M2.working() && !M3.working() && !L.lan(), "unfastening the middle mesh point breaks the chain")
+	var/obj/structure/data_access_point/lone = new /obj/structure/data_access_point(locate(90, 6, 1))
+	mc_power(lone)
+	mc_check(!lone.working(), "an ordinary access point still needs cable")
+	qdel(lone)
+	M2.anchored = TRUE
+	qdel(M3)
+	qdel(M2)
+	qdel(M1)
+	qdel(L)
+	qdel(AP)
+
+// Copper runs fade without a repeater; backbone routers carry private tunnels over a fibre trunk.
+/proc/mc_backbone_tests()
+	for (var/x = 20 to 120)
+		var/obj/structure/data_lan_cable/S = new(locate(x, 1, 1))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/F1 = mc_lan_computer(20, /obj/structure/modular_computer, TRUE, 1)
+	var/obj/structure/modular_computer/F2 = mc_lan_computer(22, /obj/structure/modular_computer, TRUE, 1)
+	mc_check(F1.lan().copper == 101 && F1.lan().faded() && findtext(F1.lan_fault(), "fades over 101 copper") && !F1.lan_peers().len, "a copper run past a hundred segments fades without a repeater")
+	var/obj/structure/data_switch/rep = new(locate(70, 1, 1))
+	mc_power(rep)
+	mc_check(!F1.lan().faded() && F1.lan_fault() == "" && F1.lan_peers().len == 2, "a powered switch repeats the signal")
+	qdel(rep)
+	for (var/x = 20 to 120)
+		var/obj/structure/data_lan_cable/S = locate(/obj/structure/data_lan_cable) in locate(x, 1, 1)
+		qdel(S)
+		var/obj/structure/data_lan_cable/fibre/G = new(locate(x, 1, 1))
+		G.port_mask = EAST|WEST
+	computer_lan_changed()
+	mc_check(F1.lan().copper == 0 && !F1.lan().faded() && F1.lan_peers().len == 2, "fibre carries the whole run with no repeater")
+	qdel(F1)
+	qdel(F2)
+	// Trunk of fibre on row 8 (x 60-70); access networks on row 7 below it.
+	for (var/x = 60 to 70)
+		var/obj/structure/data_lan_cable/fibre/T = new(locate(x, 8, 1))
+		T.port_mask = EAST|WEST
+	for (var/x in list(60, 61, 65, 66, 69, 70))
+		var/obj/structure/data_lan_cable/S = new(locate(x, 7, 1))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/CA = mc_lan_computer(60, /obj/structure/modular_computer, TRUE, 7)
+	var/obj/structure/modular_computer/CB = mc_lan_computer(66, /obj/structure/modular_computer, TRUE, 7)
+	var/obj/structure/modular_computer/CC = mc_lan_computer(70, /obj/structure/modular_computer, TRUE, 7)
+	var/obj/structure/modular_computer/CT = mc_lan_computer(63, /obj/structure/modular_computer, TRUE, 8)
+	CA.network_card().hostname = "REDA"
+	CB.network_card().hostname = "REDB"
+	CC.network_card().hostname = "BLUE"
+	CT.network_card().hostname = "CORE"
+	var/obj/structure/data_router/backbone/BA = new(locate(61, 7, 1))
+	var/obj/structure/data_router/backbone/BB = new(locate(65, 7, 1))
+	var/obj/structure/data_router/backbone/BC = new(locate(69, 7, 1))
+	for (var/obj/structure/data_router/backbone/K in list(BA, BB, BC))
+		K.set_dir(NORTH)
+		mc_power(K)
+	mc_check(BA.on_fibre() && !BA.working() && !CA.lan_find("REDB"), "a backbone router with no tunnel carries nothing")
+	mc_check(BA.set_tunnel("red") == "\The [BA] now carries tunnel RED." && BB.set_tunnel("RED") && BC.set_tunnel("blue"), "tunnel labels are cleaned to capitals")
+	mc_check(BA.working() && CA.lan_find("REDB") == CB && CB.lan_find("REDA") == CA, "networks behind the same tunnel reach each other")
+	mc_check(!CA.lan_find("BLUE") && !CC.lan_find("REDA"), "another tunnel on the same trunk stays apart")
+	mc_check(!CA.lan_find("CORE") && !CT.lan_find("REDA") && CT.reachable_peers().len == 1, "the trunk's own machines never see into a tunnel")
+	BA.set_filter("nobody")
+	mc_check(!CA.lan_find("REDB"), "the backbone router's filter applies to its tunnel")
+	BA.set_filter("")
+	var/obj/structure/data_lan_cable/fibre/under = locate(/obj/structure/data_lan_cable/fibre) in locate(65, 8, 1)
+	qdel(under)
+	var/obj/structure/data_lan_cable/copper = new(locate(65, 8, 1))
+	copper.port_mask = EAST|WEST
+	computer_lan_changed()
+	mc_check(!BB.on_fibre() && !BB.working() && !CA.lan_find("REDB"), "a backbone router facing copper carries no tunnel")
+	qdel(copper)
+	var/obj/structure/data_lan_cable/fibre/back = new(locate(65, 8, 1))
+	back.port_mask = EAST|WEST
+	computer_lan_changed()
+	BB.anchored = FALSE
+	computer_lan_changed()
+	mc_check(!CA.lan_find("REDB"), "unfastening a backbone router cuts its tunnel")
+	BB.anchored = TRUE
+	computer_lan_changed()
+	mc_check(CA.lan_find("REDB") == CB, "fastening it again restores the tunnel")
+
+// Microwave link dishes on z 2, row 1: line of sight, rock, walls, facing and a reflector round rock.
+/proc/mc_microwave_tests()
+	for (var/x in list(29, 30, 50, 51))
+		var/obj/structure/data_lan_cable/S = new(locate(x, 1, 2))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/MA = mc_z2_computer(29, 1, "WEST")
+	var/obj/structure/modular_computer/MB = mc_z2_computer(51, 1, "EAST")
+	var/obj/structure/data_microwave/DA = new(locate(30, 1, 2))
+	var/obj/structure/data_microwave/DB = new(locate(50, 1, 2))
+	mc_power(DA)
+	mc_power(DB)
+	DA.set_dir(EAST)
+	DB.set_dir(EAST)
+	computer_lan_changed()
+	mc_check(!DA.link_partner() && !MA.lan_find("EAST"), "dishes not facing each other do not link")
+	DB.set_dir(WEST)
+	computer_lan_changed()
+	mc_check(DA.link_partner() == DB && DB.link_partner() == DA && MA.lan_find("EAST") == MB && MB.lan_find("WEST") == MA, "two dishes facing each other with a clear line join their networks")
+	new /turf/wall(locate(40, 1, 2))
+	computer_lan_changed()
+	mc_check(DA.link_partner() == DB, "the masts clear a built wall")
+	new /turf/wall/rockwall(locate(40, 1, 2))
+	computer_lan_changed()
+	mc_check(computer_microwave_obstacle(locate(40, 1, 2)) == COMPUTER_MICROWAVE_ROCK && !DA.link_partner() && !MA.lan_find("EAST"), "natural rock on the line blocks the beam")
+	var/obj/structure/microwave_reflector/R = new(locate(40, 7, 2))
+	computer_lan_changed()
+	mc_check(DA.link_partner() == DB && MA.lan_find("EAST") == MB, "a reflector both dishes face bends the link round the rock")
+	R.anchored = FALSE
+	computer_lan_changed()
+	mc_check(!DA.link_partner(), "an unfastened reflector carries nothing")
+	R.anchored = TRUE
+	new /turf/floor/plating(locate(40, 1, 2))
+	computer_lan_changed()
+	DB.forceMove(locate(50 + COMPUTER_MICROWAVE_RANGE, 1, 2))
+	mc_check(!DA.link_partner() || get_dist(DA, DA.link_partner()) <= COMPUTER_MICROWAVE_RANGE, "links reach no further than the range")
+	DB.forceMove(locate(50, 1, 2))
+	computer_lan_changed()
+	mc_check(DA.link_partner() == DB, "back in range the link returns")
+
 /proc/mc_wireless_tests()
 	for (var/x = 3 to 6)
 		var/obj/structure/data_lan_cable/S = new(locate(x, 3, 1))
@@ -592,6 +794,9 @@ var/mc_failures = 0
 		mc_lan_tests()
 		mc_site_tests()
 		mc_wireless_tests()
+		mc_wireless_signal_tests()
+		mc_backbone_tests()
+		mc_microwave_tests()
 		mc_modem_tests()
 		mc_uplink_tests()
 		mc_satellite_tests()
@@ -638,6 +843,10 @@ var/mc_failures = 0
 		mc_check(RM && RM.number == 1111 && !RM.peer && (RM in computer_modems()), "a modem keeps its number but not its call")
 		var/obj/structure/data_dish/RDish = locate(/obj/structure/data_dish) in locate(2, 11, 2)
 		mc_check(RDish && (RDish in computer_lan_table("dishes")) && RDish.linked_dishes().len == 1, "dishes and relay satellites survive and link again")
+		var/obj/structure/data_microwave/RMW = locate(/obj/structure/data_microwave) in locate(30, 1, 2)
+		mc_check(RMW && RMW.dir == EAST && (RMW in computer_lan_table("microwave")) && RMW.link_partner(), "microwave dishes keep their facing and link again after a load")
+		var/obj/structure/data_router/backbone/RBB = locate(/obj/structure/data_router/backbone) in locate(61, 7, 1)
+		mc_check(RBB && RBB.tunnel == "RED" && RBB.dir == NORTH, "a backbone router keeps its tunnel and facing")
 		var/obj/structure/data_access_point/RAP = locate(/obj/structure/data_access_point) in locate(6, 3, 1)
 		mc_check(RAP && (RAP in computer_lan_table("radios")) && (locate(/obj/structure/cell_tower) in locate(5, 3, 1)), "access points and cell towers survive and register again")
 	catch (var/exception/e)

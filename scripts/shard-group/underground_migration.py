@@ -5,7 +5,10 @@ building levels down onto storeys of the surface
 (code/modules/multiz/storey_upper_migration.dm). `shard_group.py drop-upper-levels
 --region ID` removes the upper building levels once storeys replace them
 (code/modules/multiz/storey_level_drop.dm): the world runs the storey migration,
-lowers world.maxz and saves. Each one:
+lowers world.maxz and saves. `shard_group.py cut-retired-level --region ID` moves a
+save from before a map file lost its retired cave level (Gaia, 2026-12-13) onto the
+map as it is now: the surface moves down onto z 1
+(code/modules/multiz/retired_level_cut.dm, docs/retired-level-cut.md). Each one:
 
 1. refuses unless the region is stopped (or cold), idle, built and has a completed save;
 2. backs the save up under <state_dir>/<backup>/<stamp> (never pruned);
@@ -51,6 +54,8 @@ KINDS = {
                 'backup': 'storey-migration', 'name': 'storeys'},
     'drop_levels': {'param': 'drop_upper_levels=1', 'report': 'storey_level_drop.json',
                     'backup': 'level-drop', 'name': 'drop-levels'},
+    'cut_retired_level': {'param': 'cut_retired_level=1', 'report': 'retired_level_cut.json',
+                          'backup': 'retired-level-cut', 'name': 'cut-retired-level'},
 }
 
 

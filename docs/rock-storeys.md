@@ -626,12 +626,14 @@ in December 2026, and their code and host commands have been removed:
   over a compiled map and marked the land's caves retired on its surface
   corner (`/obj/caves_retired_marker`, which now does nothing but load).
 
-What is left: a cave compiled into the map (z 1 under a z 2 surface on Gaia,
+What is left: a cave compiled into the map (z 1 under a z 2 surface on
 Desert, Jungle and Mars, which the Moon inherits) stays allocated as a
 retired level (`retired_cave_z = 1`), because the saved surface has to stay
 on the level its map file puts it. Its cells are unformed rock, and it is not
 in the ladder column (`multiz_column`) or the underground levels, so nothing
-reaches it. Cutting it out of the map files is later work. On Gaia the
+reaches it. Gaia's was cut out of its map file on 2026-12-13: its surface is
+z 1, and `cut-retired-level` moved its save (docs/retired-level-cut.md). The
+other maps can follow the same way. On Gaia the
 closed-sea marker (`/turf/wall/rockwall/bedrock/sea_layer_closed`) is plain
 bedrock now. The host migrations still in use are `migrate-storeys` and
 `drop-upper-levels` ([storey migration](storey-migration.md)).

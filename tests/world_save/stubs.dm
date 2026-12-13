@@ -45,6 +45,10 @@ var/building_allocating_z = 0
 /proc/heteromorph_return_all(reason)
 	return 0
 
+// Old-save refusal of a map that cut its retired levels (retired_level_cut.dm); the fixture maps cut none.
+/proc/retired_level_cut_dimension_check(list/R)
+	return
+
 #ifndef PRACTICE_ROOM_WIDTH
 var/practice_room_z = 0
 /proc/practice_rooms_close_for_save()
@@ -371,6 +375,7 @@ var/datum/agent_control/agent_control = new
 	var/age7_done
 	var/age8_done
 	var/age9_done
+	var/cut_retired_levels = 0
 // Ordinary-map fixture only. Surface admission is tested by extraction probes;
 // accidental activation here must fail instead of supplying synthetic success.
 /obj/map_metadata/extraction_survival

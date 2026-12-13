@@ -74,7 +74,7 @@
 	var/obj/item/computer_module/network_card/card = network_card()
 	if (card && card.wireless)
 		var/obj/structure/radio = wireless_link()
-		return radio ? computer_lan_network_at(radio.loc, storey_of_own(radio)) : null
+		return radio ? radio.data_radio_network() : null
 	if (!card || !anchored || !isturf(loc))
 		return null
 	return computer_lan_network(civ_data_lan_under(src))
@@ -93,7 +93,7 @@
 	if (!N)
 		return "The network is too large: no more than [COMPUTER_LAN_MAX_SEGMENTS] cable segments."
 	if (N.overloaded())
-		return "The network has [N.hosts.len] computers but room for [N.capacity()]. Add a powered network switch."
+		return N.fault_text()
 	return ""
 
 // Working machines on this network, in address order, this one included.

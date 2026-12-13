@@ -1247,6 +1247,11 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		if ("WINTER") return next_phase == "SPRING"
 	return FALSE
 
+// The lowest level the dry season dries (flooded ground, desert swamps). Most
+// maps keep the old rule, levels above 1, from when z 1 was underground; a land
+// whose surface is z 1 (Gaia) sets 1.
+/obj/map_metadata/var/season_dry_min_z = 2
+
 // Constant source profiles only, never executable configuration. Every fresh
 // filtered snapshot and mutation shares the current worker's budget/epoch.
 /// Replaces turfs of old_type with new_type in area_type for the season change. Returns FALSE if the work became stale.
@@ -1258,7 +1263,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		if (!season_candidate_valid(T, old_type))
 			continue
 		var/area/A = get_area(T)
-		if ((climate && A.climate != climate) || (upper_only && T.z <= 1))
+		if ((climate && A.climate != climate) || (upper_only && T.z < season_dry_min_z))
 			continue
 		T.ChangeTurf(new_type)
 	return season_worker_valid(epoch)
@@ -1518,21 +1523,21 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 					return
 				if (!season_candidate_valid(D, /turf/floor/beach/water/swamp))
 					continue
-				if (D.z > 1)
+				if (D.z >= season_dry_min_z)
 					D.ChangeTurf(/turf/floor/beach/drywater)
 			for (var/turf/floor/beach/water/deep/swamp/DS in get_area_turfs(/area/caribbean/nomads/desert, null, /turf/floor/beach/water/deep/swamp, src, epoch))
 				if (!season_work_pause(epoch, ++season_work))
 					return
 				if (!season_candidate_valid(DS, /turf/floor/beach/water/deep/swamp))
 					continue
-				if (DS.z > 1)
+				if (DS.z >= season_dry_min_z)
 					DS.ChangeTurf(/turf/floor/beach/drywater2)
 			for (var/turf/floor/beach/water/flooded/DF in season_world_candidates(/turf/floor/beach/water/flooded, epoch))
 				if (!season_work_pause(epoch, ++season_work))
 					return
 				if (!season_candidate_valid(DF, /turf/floor/beach/water/flooded))
 					continue
-				if (DF.z > 1)
+				if (DF.z >= season_dry_min_z)
 					DF.ChangeTurf(/turf/floor/dirt/flooded)
 		else if (next_phase == "SPRING")
 			season = "SPRING"

@@ -520,6 +520,7 @@ RECIPE: /material/electronics/,punch card assembler,/obj/structure/punch_assembl
 //*****************| ELECTRONICS RADIO & COMMUNICATION |***************************
 
 RECIPE: /material/electronics/,telephone,/obj/item/weapon/telephone,2,120,1,1,none,100,0,0,8,null
+RECIPE: /material/electronics/,telephone switchboard,/obj/item/weapon/telephone/switchboard,5,150,1,1,none,100,0,0,8,null
 RECIPE: /material/electronics/,radio transmitter,/obj/structure/radio/transmitter,6,150,1,1,none,105,0,0,8,null
 RECIPE: /material/electronics/,radio receiver,/obj/structure/radio,3,80,1,1,none,105,0,0,8,null
 RECIPE: /material/electronics/,2-way radio,/obj/structure/radio/transmitter_receiver,10,150,1,1,none,137,0,0,8,null
@@ -554,14 +555,18 @@ RECIPE: /material/electronics/,network interface card,/obj/item/computer_module/
 RECIPE: /material/electronics/,network switch,/obj/structure/data_switch,4,120,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,video terminal,/obj/structure/modular_computer/terminal,4,120,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,modem,/obj/structure/data_modem,3,100,1,1,none,160,0,0,8,null
+RECIPE: /material/electronics/,microwave link dish,/obj/structure/data_microwave,6,150,1,1,none,160,0,0,8,null
+RECIPE: /material/steel/,passive microwave reflector,/obj/structure/microwave_reflector,10,150,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,desktop computer,/obj/structure/modular_computer/desktop,6,150,1,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,laptop,/obj/structure/modular_computer/laptop,6,150,1,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,laptop battery,/obj/item/computer_module/battery,2,80,0,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,network router,/obj/structure/data_router,5,120,1,1,none,205,0,0,8,null
+RECIPE: /material/electronics/,backbone router,/obj/structure/data_router/backbone,8,150,1,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,wireless access point,/obj/structure/data_access_point,4,120,1,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,wireless network card,/obj/item/computer_module/network_card/wireless,2,80,0,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,region uplink,/obj/structure/data_uplink,8,150,1,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,satellite data dish,/obj/structure/data_dish,6,150,1,1,none,235,0,0,8,null
+RECIPE: /material/electronics/,mesh access point,/obj/structure/data_access_point/mesh,5,120,1,1,none,235,0,0,8,null
 RECIPE: /material/glass/,fibre data cable coil,/obj/item/stack/data_lan_cable/fibre,1,40,0,1,electrical,205,0,0,8,null
 RECIPE: /material/electronics/,microprocessor,/obj/item/computer_module/processor/microprocessor,4,80,0,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,hard drive,/obj/item/computer_module/storage/hard_drive,3,80,0,1,none,205,0,0,8,null
@@ -2781,6 +2786,16 @@ RECIPE: /material/iron/,lift car,/obj/structure/lift_platform/iron,12,200,1,1,co
 RECIPE: /material/iron/,steam lift engine,/obj/structure/lift_drive/steam,15,250,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,electric lift motor,/obj/structure/lift_drive/electric,10,250,1,1,construction,0,0,0,8,null
 RECIPE: /material/copper/,lift call button,/obj/structure/lift_call/button,2,40,1,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,trash chute,/obj/structure/chute_inlet,3,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,laundry chute,/obj/structure/chute_inlet/laundry,3,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,chute bin,/obj/structure/closet/crate/chute_bin,5,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,dumbwaiter,/obj/structure/closet/crate/dumbwaiter,4,100,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,iron trash chute,/obj/structure/chute_inlet/iron,3,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,iron chute bin,/obj/structure/closet/crate/chute_bin/iron,5,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,iron scaffolding,/obj/structure/loft_stairs/scaffold/iron,4,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/rope/,laundry hamper,/obj/structure/closet/crate/chute_bin/laundry,3,80,0,1,storage,0,0,0,8,null
+RECIPE: /material/bamboo/,laundry hamper,/obj/structure/closet/crate/chute_bin/laundry,4,80,0,1,storage,0,0,0,8,null
+RECIPE: /material/bamboo/,bamboo scaffolding,/obj/structure/loft_stairs/scaffold/bamboo,4,60,0,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,steam roller,/obj/structure/workshop_machine/steam_site/road_roller,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,slip scraper,/obj/structure/closet/crate/cart/slip_scraper,6,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/wood/,gun limber,/obj/structure/closet/crate/cart/limber,20,200,1,1,siege weapons,0,0,0,8,null
@@ -2814,6 +2829,7 @@ RECIPE: /material/wood/,roof support,/obj/structure/roof_support,2,30,1,1,constr
 RECIPE: /material/wood/,loft floor,/obj/structure/loft/built,2,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,loft stairs,/obj/structure/loft_stairs/built,4,50,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,loft wall,/obj/structure/loft/wall/built,3,60,1,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,wooden scaffolding,/obj/structure/loft_stairs/scaffold,4,60,0,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,wooden bollard,/obj/structure/bollard,2,40,1,1,fortifications,0,0,0,8,null
 RECIPE: /material/wood/,wooden corbel,/obj/structure/building_brace/corbel/wood,1,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,mine support,/obj/structure/mine_support,2,30,1,1,construction,0,0,0,8,null
@@ -3491,6 +3507,9 @@ RECIPE: /material/iron/,key,/obj/item/weapon/key,2,35,0,1,none,28,0,0,8,null
 
 RECIPE: /material/iron/,iron plate floor,/obj/covers/iron_plate,1,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,iron grating,/obj/covers/iron_grating,1,40,1,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,fire escape landing,/obj/structure/loft/built/fire_escape,4,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,fire escape stairs,/obj/structure/loft_stairs/built/fire_escape,6,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,drop ladder,/obj/structure/loft_stairs/built/fire_escape/drop_ladder,4,80,0,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,flagstone floor,/obj/covers/flagstone,1,20,1,1,floors,0,0,0,8,null
 RECIPE: /material/copper/,copper plate floor,/obj/covers/copper_plate,1,35,1,1,construction,0,0,0,8,null
 RECIPE: /material/bronze/,bronze tile floor,/obj/covers/bronze_plate,1,40,1,1,construction,0,0,0,8,null
@@ -3746,6 +3765,9 @@ RECIPE: /material/copper/,copper tank,/obj/structure/fluid_tank/plain,10,150,1,1
 RECIPE: /material/wood/,utility pole,/obj/structure/power_point/pole,6,100,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,waterwheel generator,/obj/structure/civ_generator/waterwheel,15,200,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,dynamo,/obj/structure/civ_generator/dynamo,12,200,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,alternator,/obj/structure/civ_generator/dynamo/alternator,12,200,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,motor-generator set,/obj/structure/civ_generator/power_converter,16,250,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,rotary converter,/obj/structure/civ_generator/power_converter/rotary,20,300,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null
@@ -3960,6 +3982,15 @@ RECIPE: /material/wood/soft/,pigeon loft,/obj/structure/pigeon_loft,6,75,1,1,pap
 // Powered cultivation
 RECIPE: /material/steel/,grow light,/obj/structure/lamp/grow_light,4,40,0,1,electrical,115,0,0,8,null
 RECIPE: /material/steel/,greenhouse climate controller,/obj/structure/lamp/grow_light/climate_controller,8,60,0,1,electrical,115,0,0,8,null
+
+// Air ducts, vent grilles and air units (hvac_ducts.dm)
+RECIPE: /material/iron/,air duct section,/obj/item/hvac_duct_section,2,40,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,air duct riser,/obj/item/hvac_duct_section/riser,2,50,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,crawlway duct section,/obj/item/hvac_duct_section/crawlway,4,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,crawlway riser,/obj/item/hvac_duct_section/crawlway/riser,5,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,vent grille,/obj/structure/hvac_vent,1,40,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,warm-air furnace,/obj/structure/hvac_unit/furnace,15,200,0,1,construction,0,0,0,8,null
+RECIPE: /material/steel/,air handler,/obj/structure/hvac_unit/air_handler,12,200,0,1,electrical,0,0,0,8,null
 
 // Postwar home appliances and music (postwar_home.dm)
 RECIPE: /material/steel/,air conditioner,/obj/structure/postwar_appliance/air_conditioner,10,150,1,1,electrical,130,0,0,8,null

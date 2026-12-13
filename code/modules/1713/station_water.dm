@@ -57,6 +57,9 @@
 	return wet ? "the aqueduct" : null
 
 /obj/structure/sink/feeds_station_water()
+	// A sink on the mains holds only what the pipes bring it.
+	if (on_mains())
+		return null
 	// Puddles are standing water, even though they reuse the sink type.
 	if (istype(src, /obj/structure/sink/puddle))
 		return null
@@ -76,6 +79,10 @@
 /// Returns the running water source feeding this structure, or null if it has none or holds no water.
 /obj/structure/proc/station_water_feed()
 	if (!water_capacity)
+		return null
+	// Household fixtures take water only from the mains (mains_fixtures.dm).
+	if (is_mains_fixture())
+		station_water_cue(FALSE)
 		return null
 	. = running_water_feed(src)
 	station_water_cue(!!.)

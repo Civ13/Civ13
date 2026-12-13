@@ -16,9 +16,9 @@
 //     people up there at a dense one (a shut door, a table, an engine);
 //   - a chest or crate only takes in, and lets out onto, its own storey
 //     (closets.dm), and what it lets out stays up there.
-// Connections need nothing more: a cable, pipe or shaft on a storey shares its
-// tile with the deck or room under it, so it joins whatever it would join on
-// that tile and the tiles beside it (power, torque, water, air).
+// Cables, pipes and shafts on a storey join only those of their own storey:
+// cable risers (cable_risers.dm), gear boxes and floor sleeves
+// (storey_plumbing.dm) join two storeys of a tile.
 // Floors and walls are not fittings: a storey has its own (loft floors and
 // loft walls). Masts and stairs are refused (storey_fitting_type).
 // A fitting keeps storey_fitting in a save and on a sea crossing, and takes
@@ -93,6 +93,9 @@
 	// A storey built on from the one below: its rules are storey_land_build_refusal's (storey_building.dm).
 	if (storey_built_piece_type(path) && user.loft_floor.room_for_fittings && !istype(user.loft_floor, /obj/structure/loft/below_deck))
 		return null
+	// The next scaffold section up: its rules are scaffold_build_refusal's (storey_scaffolding.dm).
+	if (ispath(path, /obj/structure/loft_stairs/scaffold) && user.loft_floor.room_for_fittings && !istype(user.loft_floor, /obj/structure/loft/below_deck))
+		return null
 	if (istype(user.loft_floor, /obj/structure/loft/below_deck))
 		return "That can't be built below deck. Lay below-deck planking for a floor; build the rest on deck."
 	return "You can't build that up here: build it downstairs."
@@ -101,6 +104,9 @@
 /proc/storey_fitting_settle(atom/O, mob/user)
 	// A storey's own floor, wall or stairs takes its builder's storey (storey_building.dm).
 	if (storey_piece_settle(O, user))
+		return
+	// A scaffold section: its frame on the builder's storey, its platform a storey up (storey_scaffolding.dm).
+	if (scaffold_settle(O, user))
 		return
 	// An item made up there is put down on its boards, not on the room below.
 	if (istype(O, /obj/item) && ismob(user) && user.loft_floor && isturf(O.loc))
@@ -179,6 +185,10 @@
 /proc/storey_fitting_edge_blocks(turf/here, turf/dest, storey)
 	if (!here || !dest)
 		return FALSE
+	// Off a siege tower deck only across its lowered bridge (siege_tower.dm).
+	var/tower_rule = siege_tower_edge_rule(here, dest, storey)
+	if (tower_rule)
+		return tower_rule > 0
 	var/way = get_dir(here, dest)
 	for (var/obj/S in here)
 		if (S.storey_fitting && S.storey_fitting == storey && S.density && (S.flags & ON_BORDER) && (S.dir & way))

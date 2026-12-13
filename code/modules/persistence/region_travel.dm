@@ -304,6 +304,10 @@ var/global/list/region_travel_carry_types = list(
 	var/list/divine = region_travel_divine()
 	if(divine)
 		P["divine"] = divine
+	// The lands whose cut of retired levels their spots follow (retired_level_cut.dm).
+	var/list/levels_cut = levels_cut_travel()
+	if(levels_cut)
+		P["levels_cut"] = levels_cut
 	// Accolade progress (accolades.dm): time played, seasons, time in the faction.
 	var/list/progress = accolade_progress_clean(accolade_progress)
 	if(progress.len)
@@ -745,6 +749,7 @@ var/global/list/region_travel_carry_types = list(
 		H.region_travel_restore_faith(P["faith"])
 	if(islist(P["divine"]))
 		H.region_travel_restore_divine(P["divine"])
+	H.levels_cut_arrive(P["levels_cut"]) // after finds, places, faith and altars are back
 	if(isnum(P["study_field_lock"]))
 		H.study_field_lock = P["study_field_lock"]
 	if(isnum(P["trade_lock"]))

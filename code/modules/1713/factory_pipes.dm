@@ -186,21 +186,33 @@ var/global/fluid_step_serial = 0
 	var/list/found = list()
 	if (!isturf(P.loc) || (!ignore_origin_state && !P.fluid_open()))
 		return found
+	// Only pipes on the same storey join side by side (storey_plumbing.dm).
+	var/storey = storey_of(P)
 	for (var/d in cardinal)
 		var/turf/T = get_step(P, d)
 		if (!T)
 			continue
 		for (var/obj/structure/fluid_pipe/N in T)
-			if (N.fluid_open() && !QDELETED(N))
+			if (N.fluid_open() && !QDELETED(N) && storey_of(N) == storey)
 				found += N
-	// Floor sleeves join pipes at the same spot on the next level, both ways.
+	// Floor sleeves join pipes at the same spot one storey up or down, both ways,
+	// or on the next native level from the ground.
 	var/turf/here = get_turf(P)
+	var/obj/structure/floor_sleeve/S = floor_sleeve_at(here, storey)
 	for (var/up in list(TRUE, FALSE))
+		if (floor_sleeve_storey_partner(S, up))
+			var/other = storey + (up ? 1 : -1)
+			for (var/obj/structure/fluid_pipe/N in here)
+				if (N != P && N.fluid_open() && !QDELETED(N) && storey_of(N) == other)
+					found += N
+			continue
+		if (storey)
+			continue
 		var/turf/T = floor_sleeve_link(here, up)
 		if (!T)
 			continue
 		for (var/obj/structure/fluid_pipe/N in T)
-			if (N.fluid_open() && !QDELETED(N))
+			if (N.fluid_open() && !QDELETED(N) && !storey_of(N))
 				found += N
 	return found
 
@@ -215,9 +227,10 @@ var/global/fluid_step_serial = 0
 		return state
 	state[3] = fluid_pipe_neighbours(P)
 	var/list/members = list()
+	var/storey = storey_of(P)
 	for (var/turf/T in list(P.loc) + P.fluid_adjacent_turfs())
 		for (var/obj/O in T)
-			if (!istype(O, /obj/structure/fluid_pipe) && !QDELETED(O) && O.fluid_pipe_joinable(P) && fluid_has_role(O))
+			if (!istype(O, /obj/structure/fluid_pipe) && !QDELETED(O) && storey_of(O) == storey && O.fluid_pipe_joinable(P) && fluid_has_role(O))
 				members |= O
 	state[4] = members
 	return state
@@ -504,11 +517,14 @@ var/global/fluid_step_serial = 0
 	var/list/dirs = list()
 	if (!fluid_open())
 		return dirs
+	var/storey = storey_of(src)
 	for (var/d in cardinal)
 		var/turf/T = get_step(src, d)
 		if (!T)
 			continue
 		for (var/obj/O in T)
+			if (storey_of(O) != storey)
+				continue
 			if (istype(O, /obj/structure/fluid_pipe))
 				var/obj/structure/fluid_pipe/P = O
 				if (P.fluid_open())

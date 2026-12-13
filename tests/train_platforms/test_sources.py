@@ -544,7 +544,7 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertIn('/obj/structure/closet/ice_house/reefer\n', stock)
         self.assertIn('/obj/structure/closet/ice_house/cold_locker\n', stock)
         self.assertIn('else if (istype(loc, /obj/structure/closet/ice_house))', food)
-        self.assertIn('decaytimer += IH.is_cold() ? 50 : 300', food)
+        self.assertIn('step = IH.is_cold() ? 50 : 300', food)
         self.assertNotIn('train_', food)
         self.assertIn('var/melt_after = slow_melt() ? ICE_HOUSE_MELT_SECONDS_UNDERGROUND : ICE_HOUSE_MELT_SECONDS', ice)
         self.assertIn('/obj/structure/closet/ice_house/proc/slow_melt()\n\treturn underground()', ice)
@@ -587,7 +587,8 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertIn('if (!P.braced)', crane)
         # The hoists share one reach hook; only the rail crane slings at a distance.
         self.assertIn('/obj/structure/workshop_machine/shear_legs/proc/sling_reach()\n\treturn 1', lifting)
-        self.assertEqual(lifting.count('!within_reach(src, dropping, sling_reach())'), 2)
+        # The drop, its recheck after the haul choice and after the landing spot pick.
+        self.assertEqual(lifting.count('!within_reach(src, dropping, sling_reach())'), 3)
         self.assertIn(rail + '/sling_reach()\n\treturn reach', crane)
         goods = (ROOT / 'code/modules/1713/train_goods.dm').read_text(encoding='utf-8')
         self.assertIn('return train_crane_swings(src, load, choices, mine.car_id, destination_checks)', crane)

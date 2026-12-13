@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '2c8ea76d4fa45a6aa62384a52c84da8c8d4f2dec'
+WIKI_REVIEWED_REVISION = '3b943ec67b84af2cb7ab8aa528ac121c1fc0c5f3'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -128,8 +128,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
     'guides/Guide_to_Knowing_People.md': ('64d10a570b98a8f2d874806a0d7e618106aa6e9e04a9de29c3ff3752464f0cff', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
-    'guides/Guide_to_Communications.md': ('e4b768329c6b74dda303fb09a378ba4ebb9c096dff1b0b145831be18ce2d96e7', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('6f0743d0dcd9f05c2ec37dfb59904757c0fa26681388d4758d79b1cfdd5b96cd', 'construction build building walls roof floor'),
+    'guides/Guide_to_Communications.md': ('5e4aed1e27c0083b27785baa1478c7db122cc25c7599ad63d3aa1d8881eadc8d', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
+    'guides/Guide_to_Construction.md': ('baa61378d8911600597f1bca64677ce26f1245e2965cc89c777734f3218b8561', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('3a57a2e63a23c2f52ee24ec9d668a49b7b921198c893784c263838d63937fc2a', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
     'guides/Guide_to_Cooking.md': ('195d957fbac69198549240c6b1991e5e1892c76e87cc5a5efaec9e429f520fcb', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
@@ -161,11 +161,11 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Research.md': ('89bec8a8c1f5102e9b053bb839942ed3b5fdc7f49fa3725aae0183f862edef3f', 'research unlock study technology research bench'),
     'guides/Guide_to_Resource_Extraction.md': ('f2823512fa2028f8943a73bc2d642dcd3b3286d9ef088c486004398f1410bacb', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('9f1e07cc1fbc8995c32d3b5256935a22ca5b2e34b2ace6c9c7e83ed0073387c9', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
-    'guides/Guide_to_Tanks.md': ('da89c6d4754ce555cb88c43181c687cf66fa8f0089ca2ac26d0bbfbc3d8a92c4', 'tank driving crew ammunition'),
+    'guides/Guide_to_Tanks.md': ('1bf0b1bf2bb9414c3f95285c986537ca6581debf705139a945dc80d4115978eb', 'tank driving crew ammunition'),
     'guides/Guide_to_Trains.md': ('cda6307839a5931d8291108396c3e0b2ea945deadcc9fc3f373368da644311c2', 'train trains railway track locomotive station switcher rails wagon'),
     'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
-    'guides/Guide_to_Trenches.md': ('faae39ab3b9fa8eac7f8e5b797d714c995c27939cc09f9481e277be91f23733f', 'trench trenches fortification sandbag dig shovel'),
+    'guides/Guide_to_Trenches.md': ('4e4b63a86b59c9cd881a501dee8e6b8eaf9cc9e78b45f7136b43116ec92f1004', 'trench trenches fortification sandbag dig shovel'),
     'guides/Guide_to_Gunsmithing.md': ('108c6a286ce65f5ff37a82c2dd070f56a8dddb8a6f80bca407b49bd1709cfa9f', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
     'guides/Guide_to_Weapons.md': ('80bd2cfd6c7291770d6fbcedfa650dce970bfc464cb99a85d8b00790e5a0b934', 'weapons gun reload ammunition'),
     'New_Player_Guide.md': ('3226a3bb3d953e5e1808b174afbaf2a82d6db2961e5004b838c0028a7bfdbf1c', 'new player beginner start first round basics'),
@@ -208,10 +208,10 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Chat.md': ('628334eaede3cb8fcc6ea8e06fa63866bdbf2a09bf479efcfba2e584d0af5750', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears flavor room description'),
     'guides/Guide_to_Factions.md': ('75c546cfa0ead9769b0bd791ccdf8e5f4104ebe6ed340aa5d40dce90a4f20658', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
     'guides/Guide_to_Companies.md': ('8f07a28b2786dc0cb614899b9a0c71da64db9a12f2002e39920fabb64652884f', 'company companies stock market shares shareholder stall stalls profits dividend business'),
-    'guides/Guide_to_Computers.md': ('c36f2b7a4a5917ae41f5abffdc6927e7ad2a34d89c9885c6bcbeaf92fee9c738', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
+    'guides/Guide_to_Computers.md': ('d9a9821e961dbaffa404b27d8d6a35ecc7e58a601612c5b1761aa6b130ea7be8', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),
     'guides/Guide_to_Flint.md': ('7ed155ab6e1da94bdc9e54cb948e434d59341d73325ba8f7d0107d5930c513ad', 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint'),
-    'guides/Guide_to_Floods.md': ('ef8732c45575535de5340ef2b9dbbcb67ae3244de2cb34ee6e8ca274cdfc5167', 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream'),
+    'guides/Guide_to_Floods.md': ('82776a18922ce15756846327208f4da963b2ccf0579b511c9917cf37bdd9879b', 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream'),
     'guides/Guide_to_HUD.md': ('24828d38555a19e0dffe4cb82d4de8f7366ce840e64059e1bc2603ffabdca9d9', 'hud interface scale bigger smaller resize move tiles lock reset widescreen side panel window hover names customize customizing layout status display mfd condition gear dirty context display travel room work dock remember place'),
     'guides/Guide_to_Industrial_Milling.md': ('db5b9a6e528406826983eebcf58de1f2e29268ebe03f87e27f75cf0e47c621c6', 'industrial milling ball mill stamp battery flotation concentrate tailings ore plant'),
     'guides/Guide_to_Integrated_Circuits.md': ('01d23f4d3db94d087115db903ee22978c4652a11237df23ec3056ad70d1d2d9f', 'integrated circuits circuit chip chips silicon wafer transistor microprocessor fabrication'),
@@ -1892,6 +1892,11 @@ class Bridge:
                     focus = entry['_focus'] = retrieval_terms(entry.get('headings', entry['topic']))
                 if focus and total:
                     total += 4 * len(words & focus) / len(focus)
+                # An entry that matches every word of a question of several words
+                # ("build", "steam" and "locomotive") beats one that matches fewer of
+                # them more often, all else near equal.
+                if len(words) > 1 and all(word in topic or word in aliases or word in body for word in words):
+                    total += 1
                 # Hints (at most 2) only order entries with equal question relevance.
                 scores[key] = 3 * total + min(2, len(hints & topic))
             return scores[key]

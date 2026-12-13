@@ -188,7 +188,7 @@ class OriginalNegativeControl(unittest.TestCase):
 class RefrigerationPowerContract(unittest.TestCase):
     def test_spoilage_reads_the_appliance_grant_not_supply(self):
         cases = (
-            ('code/modules/reagents/reagent_containers/food.dm', 'decaytimer += 75', 'decaytimer += 200'),
+            ('code/modules/reagents/reagent_containers/food.dm', 'step = 75', 'step = 200'),
             ('code/modules/materials/material_sheets.dm', 'decaytimer += 100', 'decaytimer += 300'),
             ('code/modules/organs/organ_uses.dm', '? 0.1 : 0.4', None),
         )

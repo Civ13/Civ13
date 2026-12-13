@@ -23,6 +23,8 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
     'loft_under_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
+    'hvac_next_crawl': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',
+    'hvac_next_bump': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',
     'loft_wall_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
     'rock_dark_keyed_at': 'declared var/tmp on humans (storey_rock_sight.dm), so never saved',
     'seeped_at': 'declared var/tmp on cave pools (storey_rock_caverns.dm), so never saved',
@@ -33,6 +35,7 @@ REVIEWED = {
     'resource_stamina_until': 'declared var/tmp on humans (weighted_stamina.dm), so never saved',
     'npc_loft_moved_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
     'npc_storey_failed_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
+    'decay_since': 'declared var/tmp on food (food.dm), so never saved; New() starts it at world.time',
     'civilization': 'regex hit on a comparison, not an assignment',
     'firing_until': 'declared var/tmp on module pods (orbit_pods.dm) and RCS jets (orbit_attitude.dm), so never saved',
     'last_key': 'declared var/tmp on module pods (orbit_pods.dm), so never saved',
@@ -40,6 +43,7 @@ REVIEWED = {
     'next_burst': 'declared var/tmp on the Huey (huey_assault.dm), which has should_save FALSE',
     'last_send': 'declared var/tmp on the circuit Network Port (network_port.dm); circuits are never saved',
     'island_unwelcome_since': 'declared var/tmp on humans (island_access.dm), so never saved',
+    'patch_deadline': 'declared var/tmp on the telephone switchboard (telephone_exchange.dm), so never saved',
     'next_usage': 'temporary produce basket cooldown, checked against its declaration below',
     'next_cutting': 'declared var/tmp on bushes (garden_design.dm), so never saved',
     'berry_regrow_remaining': 'saved duration, not a world.time stamp; the restart schedules a new deadline',

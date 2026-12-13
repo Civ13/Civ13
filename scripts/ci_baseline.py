@@ -386,6 +386,7 @@ SUITES = {
     'earthworking': {'files': ('tests/earthworking/test_sources.py',), 'paths': ('tests/earthworking/', 'code/modules/1713/earthworking_heavy.dm', 'tests/sprites/create_earthworking_tools.py', 'icons/obj/earthworking_tools.dmi', 'icons/mob/items/lefthand_earthworking.dmi', 'icons/mob/items/righthand_earthworking.dmi'), 'shared_paths': ('code/modules/1713/blast_quarry.dm', 'code/modules/1713/earthworks.dm', 'code/modules/1713/road_tamping.dm', 'config/crafting/material_recipes_global.txt')},
     'military_bridges': {'files': ('tests/military_bridges/test_sources.py',), 'paths': ('tests/military_bridges/', 'code/modules/1713/military_bridges.dm', 'tests/sprites/create_military_bridges.py', 'icons/obj/military_bridges.dmi'), 'shared_paths': ('code/modules/1713/bridges.dm', 'config/crafting/material_recipes_global.txt')},
     'air_defence': {'files': ('tests/air_defence/test_sources.py',), 'paths': ('tests/air_defence/', 'code/modules/1713/machinery/modular_vehicles/aircraft/air_defence.dm', 'tests/aircraft/air_defence.dm', 'tests/sprites/create_air_defence.py', 'icons/obj/air_defence.dmi'), 'shared_paths': ('code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_arming.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_damage.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_bailout.dm', 'config/crafting/material_recipes_global.txt', 'config/crafting/factory_recipes.txt')},
+    'radio_bands': {'files': ('tests/radio_bands/test_sources.py',), 'paths': ('tests/radio_bands/', 'code/modules/1713/radio_bands.dm'), 'shared_paths': ('code/modules/1713/radio.dm', 'code/game/mob/hear_say.dm', 'code/modules/1713/gem_science.dm')},
     'secure_comms': {'files': ('tests/secure_comms/test_sources.py',), 'paths': ('tests/secure_comms/', 'code/modules/1713/secure_comms.dm', 'tests/sprites/create_secure_comms.py', 'icons/obj/secure_comms.dmi'), 'shared_paths': ('code/modules/1713/radio.dm', 'code/game/mob/hear_say.dm', 'code/game/mob/living/say.dm', 'code/modules/1713/gem_science.dm', 'config/crafting/material_recipes_global.txt')},
     'hydro_power': {'files': ('tests/hydro_power/test_sources.py',), 'paths': ('tests/hydro_power/', 'code/modules/1713/machinery/hydro_power.dm', 'tests/river_flow/hydro_probe.dm', 'tests/sprites/create_hydro_power.py', 'icons/obj/hydro_power.dmi'), 'shared_paths': ('code/modules/1713/machinery/renewable_generation.dm', 'code/game/objects/items/stacks/stack.dm', 'code/game/objects/items/stacks/craft_guards.dm', 'code/game/turfs/floor_types.dm', 'config/crafting/material_recipes_global.txt')},
     'steam_power': {'files': ('tests/steam_power/test_sources.py',), 'paths': ('tests/steam_power/', 'code/modules/1713/machinery/steam_power.dm', 'code/modules/1713/machinery/steam_stations.dm', 'code/modules/1713/machinery/early_steam.dm', 'tests/sprites/create_steam_power.py', 'icons/obj/steam_power.dmi'), 'shared_paths': ('code/modules/1713/machinery/engines/external_combustion.dm', 'code/modules/1713/machinery/engines/heatsource.dm', 'code/modules/1713/contraptions.dm', 'config/crafting/material_recipes_global.txt')},
@@ -797,6 +798,17 @@ SUITES = {
             'code/game/objects/tile_occupancy.dm',
             'code/game/turfs/turf.dm',
             'config/crafting/material_recipes_global.txt')},
+    # Gaia's retired cave level cut from its map file: the old save's one-off move and its guard.
+    'retired_level_cut': {'files': ('tests/retired_level_cut/test_sources.py',),
+        'paths': ('tests/retired_level_cut/', 'code/modules/multiz/retired_level_cut.dm', 'docs/retired-level-cut.md',
+                  'scripts/windows/host/cut-retired-level.bat'), 'shared_paths': (
+            'maps/nomads/nomads_gaia.dmm',
+            'code/game/objects/map_metadata/nomads/nomads_gaia.dm',
+            'code/game/objects/map_metadata/_map_metadata.dm',
+            'code/modules/persistence/functions.dm',
+            'code/modules/persistence/saving.dm',
+            'code/modules/persistence/region_travel.dm',
+            'scripts/shard-group/underground_migration.py')},
     # Storeys in place of the upper building levels: rooftops, refusals, ladders, Climb Up.
     'storey_levels_retired': {'files': ('tests/storey_levels_retired/test_sources.py',),
         'paths': ('tests/storey_levels_retired/', 'code/modules/multiz/storey_levels_retired.dm'), 'shared_paths': (
@@ -896,6 +908,42 @@ SUITES = {
             'code/modules/1713/room_descriptions.dm',
             'code/modules/1713/room_descriptions_view.dm',
             'code/modules/multiz/loft_storeys.dm')},
+    # Air ducts, vent grilles, furnaces and air handlers; crawlable ducts.
+    'hvac_ducts': {'files': ('tests/hvac_ducts/test_sources.py',),
+        'paths': ('tests/hvac_ducts/', 'code/modules/1713/hvac_ducts.dm', 'icons/obj/hvac.dmi',
+            'tests/sprites/create_hvac.py')},
+    # Sinks, toilets, urinals, showers and tubs on the water mains and sewer.
+    'mains_fixtures': {'files': ('tests/mains_fixtures/test_sources.py',),
+        'paths': ('tests/mains_fixtures/', 'code/modules/1713/mains_fixtures.dm', 'docs/mains-fixtures.md'), 'shared_paths': (
+            'code/game/objects/structures/watercloset.dm', 'code/modules/1713/sewers.dm', 'code/modules/1713/aqueducts.dm',
+            'code/modules/1713/station_water.dm', 'code/modules/1713/floor_drains.dm', 'code/modules/1713/bathing.dm',
+            'code/game/mob/living/carbon/human/shit_piss.dm')},
+    # Trash chutes, laundry chutes and dumbwaiters between storeys.
+    'storey_chutes': {'files': ('tests/storey_chutes/test_sources.py',),
+        'paths': ('tests/storey_chutes/', 'code/modules/multiz/storey_chutes.dm', 'icons/obj/storey_chutes.dmi',
+            'tests/sprites/create_storey_chutes.py')},
+    # Climbable scaffolding: frames and platforms up the outside of a building.
+    'storey_scaffolding': {'files': ('tests/storey_scaffolding/test_sources.py',),
+        'paths': ('tests/storey_scaffolding/', 'code/modules/multiz/storey_scaffolding.dm', 'icons/obj/scaffolding.dmi',
+            'tests/sprites/create_scaffolding.py'), 'shared_paths': (
+            'code/game/objects/tile_occupancy.dm',
+            'code/modules/multiz/storey_fittings.dm',
+            'code/modules/multiz/storey_npcs.dm',
+            'code/modules/research_tree/research_node.dm',
+            'config/craft_needs.json',
+            'config/crafting/material_recipes_global.txt',
+            'civ13.dme')},
+    # Lifts through storeys and how many storeys each crane hauls.
+    'storey_lifts': {'files': ('tests/storey_lifts/test_sources.py',),
+        'paths': ('tests/storey_lifts/', 'code/modules/multiz/storey_lifts.dm'), 'shared_paths': (
+            'code/modules/multiz/lifts.dm',
+            'code/modules/multiz/storey_hoists.dm',
+            'code/modules/1713/lifting_machines.dm',
+            'code/modules/1713/power_cranes.dm')},
+    # Fire escapes: iron landings, stairs and drop ladders outside houses with storeys.
+    'storey_fire_escape': {'files': ('tests/storey_fire_escape/test_sources.py',),
+        'paths': ('tests/storey_fire_escape/', 'code/modules/multiz/storey_fire_escape.dm', 'icons/obj/fire_escape.dmi',
+            'tests/sprites/create_fire_escape.py')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (
@@ -2241,11 +2289,12 @@ SUITES = {
         'paths': ('tests/aqueducts/',), 'shared_paths': (
             'code/modules/1713/aqueducts.dm', 'icons/obj/aqueducts.dmi', 'tests/sprites/create_aqueducts.py',
             'code/modules/1713/mechanical_power.dm')},
-    # Siege engines and castle defences: source contracts (the native probe is tests/siege_engines/probe.dm).
+    # Siege engines and castle defences: source contracts (native probes tests/siege_engines/probe.dm, tests/siege_tower/run.py).
     'siege_engines': {'files': ('tests/siege_engines/test_source.py', 'tests/siege_engines/test_turret_autoload.py',
             'tests/siege_engines/test_tank_crew_hud.py'),
-        'paths': ('tests/siege_engines/',), 'shared_paths': (
-            'code/modules/1713/siege/siege_engines.dm', 'code/modules/1713/siege/catapult.dm',
+        'paths': ('tests/siege_engines/', 'tests/siege_tower/'), 'shared_paths': (
+            'code/modules/1713/siege/siege_engines.dm', 'code/modules/1713/siege/siege_tower.dm',
+            'code/modules/multiz/storey_fittings.dm', 'code/modules/1713/siege/castle_pour.dm', 'code/modules/1713/siege/catapult.dm',
             'code/modules/1713/siege/turret.dm', 'code/_onclick/hud/hud_tanks.dm', 'code/__defines/tank_crew.dm',
             'code/modules/1713/machinery/modular_vehicles/tank_crew_hud.dm', 'icons/mob/screen/tank.dmi',
             'tests/sprites/create_tank_crew_hud.py',

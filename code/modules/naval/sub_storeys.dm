@@ -278,6 +278,8 @@
 /obj/structure/loft/examine(mob/user)
 	. = ..()
 	storey_water_examine(user)
+	// A cable or pipe in a storey wall's chase (multiz/storey_wall_services.dm).
+	storey_wall_service_examine(user)
 	if (!hull_storey_hull_at(get_turf(src)))
 		return
 	if (blocks)
@@ -294,6 +296,9 @@
 		return TRUE
 	// A carpet or tiles over land storey boards come up first (multiz/storey_floor_finish.dm).
 	if (storey_floor_finish_attack(W, user))
+		return TRUE
+	// Chases for cables and pipes in a storey wall (multiz/storey_wall_services.dm).
+	if (storey_wall_service_attack(W, user))
 		return TRUE
 	return ..()
 

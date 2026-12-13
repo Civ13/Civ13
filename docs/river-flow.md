@@ -18,7 +18,7 @@ invalid files leave the water still.
 
 Sidecars are generated, then reviewed with an overview render:
 
-    python3 scripts/river_flow.py --map maps/nomads/nomads_gaia.dmm --z 2 --heights maps/heights/nomads_gaia.txt --out maps/heights/nomads_gaia.flow.txt
+    python3 scripts/river_flow.py --map maps/nomads/nomads_gaia.dmm --z 1 --heights maps/heights/nomads_gaia.txt --out maps/heights/nomads_gaia.flow.txt
     python3 scripts/river_flow.py --map maps/nomads/nomads_europe.dmm --z 1 --heights maps/heights/nomads_europe.txt --lake-depth 8 --out maps/heights/nomads_europe.flow.txt
     python3 scripts/river_flow.py --map maps/nomads/nomads_jungle.dmm --z 2 --heights maps/heights/nomads_jungle.txt --out maps/heights/nomads_jungle.flow.txt
     python3 scripts/river_flow.py --map maps/nomads/nomads_desert.dmm --z 2 --heights maps/heights/nomads_desert.txt --out maps/heights/nomads_desert.flow.txt

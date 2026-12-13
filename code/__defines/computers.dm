@@ -55,6 +55,16 @@
 // Networks one search crosses through routers, and hostnames a router's filter holds.
 #define COMPUTER_ROUTER_NETWORKS 8
 #define COMPUTER_ROUTER_FILTER_MAX 16
+// Copper data cable segments a network carries before the signal fades unless
+// a powered switch or router on it repeats it. Fibre segments do not count.
+#define COMPUTER_COPPER_RUN 100
+// Longest tunnel label a backbone router holds (backbone.dm).
+#define COMPUTER_TUNNEL_MAX 12
+// Microwave link dishes (microwave.dm): longest link, a dish's mast height in
+// terrain levels above its tile, and how tall natural rock stands to a beam.
+#define COMPUTER_MICROWAVE_RANGE 60
+#define COMPUTER_MICROWAVE_MAST 2
+#define COMPUTER_MICROWAVE_ROCK 3
 // Drive files whose names start with this are a site's pages.
 #define COMPUTER_WEB_PREFIX "WWW-"
 #define COMPUTER_MARKET_ADS 40
@@ -66,6 +76,23 @@
 // Tiles an access point reaches on its own level, and wireless machines it serves.
 #define COMPUTER_AP_RANGE 7
 #define COMPUTER_AP_CLIENTS 8
+// 2026 mesh access point: reach, clients, and the mesh hops it takes to find a cabled node.
+#define COMPUTER_MESH_RANGE 11
+#define COMPUTER_MESH_CLIENTS 16
+#define COMPUTER_MESH_HOPS 4
+// What a wireless signal loses on its way, on top of one per tile: each wall it
+// passes by material, a shut door, each storey floor between the two ends.
+// Natural rock stops it outright.
+#define COMPUTER_SIGNAL_LIGHT 1
+#define COMPUTER_SIGNAL_STONE 3
+#define COMPUTER_SIGNAL_METAL 5
+#define COMPUTER_SIGNAL_FLOOR 3
+#define COMPUTER_SIGNAL_BLOCKED 1000
+// Radio bounces: a signal walled off on the straight line may go round by open
+// tiles, losing one more for the reflection. Searched only for radios reaching
+// this far or less, so a cell tower's long reach never walks a big area.
+#define COMPUTER_SIGNAL_BOUNCE_LOSS 1
+#define COMPUTER_SIGNAL_BOUNCE_RANGE 12
 // Seconds of a smartphone's battery each thing done in its apps costs.
 #define COMPUTER_PHONE_ACTION_COST 5
 // Smart hub access levels (code/modules/1713/smart_home.dm), also read by the

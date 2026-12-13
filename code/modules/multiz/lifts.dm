@@ -129,6 +129,9 @@
 	z = multiz_level_above(here.z)
 	var/count = 0
 	while (z && count < LIFT_MAX_STOREYS)
+		// Where storeys replace the upper levels, the shaft goes up through storeys instead (storey_lifts.dm).
+		if (storeys_replace_levels() && storey_retired_level(z))
+			break
 		var/turf/U = lift_turf_on(here, z)
 		if (!lift_shaft_open(U) || !lift_stop_open(U))
 			break
@@ -277,6 +280,10 @@
 	if (best)
 		return best
 	return mover ? LIFT_DRIVE_MOVER : null
+
+/// Returns TRUE when drive (from best_drive) leaves the lift wound by hand.
+/obj/structure/lift_platform/proc/hand_wound(drive)
+	return drive_kind(drive) == LIFT_DRIVE_HAND
 
 /// Returns the kind of lift drive that drive represents.
 /obj/structure/lift_platform/proc/drive_kind(drive)
@@ -656,8 +663,9 @@
 		return
 	var/list/levels = storey_fitting ? list() : shaft_levels()
 	var/list/freight = freight_stops()
-	if (levels.len < 2 && !freight.len)
-		to_chat(user, SPAN_WARNING("There is no open shaft above or below \the [src]. Keep the shaft clear and open any floor hatches."))
+	var/list/storeys = storey_stops() // storey_lifts.dm
+	if (levels.len < 2 && !freight.len && !storeys.len)
+		to_chat(user, SPAN_WARNING("There is no open shaft above or below \the [src]. Keep the shaft clear and open any floor hatches; up through storeys, leave the floor over the lift unlaid and a landing beside it."))
 		return
 	var/list/choices = list()
 	for (var/z in levels)
@@ -671,11 +679,15 @@
 		var/label = "Storey [floor] shaft stop"
 		storey_choices[label] = floor
 		options += label
+	var/list/ride_choices = list()
+	storey_stop_choices(options, ride_choices)
 	options += "Cancel"
 	var/pick = WWinput(user, "Which stop?", "Lift", "Cancel", options)
 	if (!istext(pick) || QDELETED(src) || QDELETED(user) || !freight_operator(user))
 		return
-	if (pick in storey_choices)
+	if (pick in ride_choices)
+		storey_travel(user, ride_choices[pick], TRUE)
+	else if (pick in storey_choices)
 		freight_storey_travel(user, storey_choices[pick])
 	else if (pick in choices)
 		travel(user, choices[pick], TRUE)
@@ -686,9 +698,15 @@
 		return
 	var/list/levels = storey_fitting ? list() : shaft_levels()
 	var/list/freight = freight_stops()
+	var/list/storeys = storey_stops() // storey_lifts.dm
+	if (storeys.len)
+		var/list/names = list()
+		for (var/s in storeys)
+			names += storey_lift_stop_name(s)
+		to_chat(user, SPAN_NOTICE("It is at the [storey_lift_stop_name(storey_fitting)]. Its shaft stops at the [english_list(names)]."))
 	if (freight.len)
 		to_chat(user, SPAN_NOTICE("Clear shared shaft stops: [jointext(freight, ", ")]. Use iron rails on the car to fit a guide down to an excavated storey."))
-	if (levels.len < 2 && !freight.len)
+	if (levels.len < 2 && !freight.len && !storeys.len)
 		to_chat(user, SPAN_NOTICE("There is no open shaft above or below it."))
 	else if (levels.len >= 2)
 		to_chat(user, SPAN_NOTICE("Its shaft has [levels.len] stops; it is at the [storey_label(levels, z)]."))
@@ -769,6 +787,12 @@
 		playsound(src, 'sound/effects/deskbell.ogg', 50, TRUE)
 	if (!P)
 		to_chat(user, SPAN_WARNING("There is no lift in the shaft beside \the [src]."))
+		return
+	if (P.z == z && storey_of(P) == storey_of(src))
+		to_chat(user, SPAN_NOTICE("The lift is already here."))
+		return
+	// Up and down a shaft through storeys (storey_lifts.dm).
+	if (storey_call(user, P))
 		return
 	if (P.z == z)
 		to_chat(user, SPAN_NOTICE("The lift is already here."))

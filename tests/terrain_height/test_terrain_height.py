@@ -258,7 +258,7 @@ class Shading(unittest.TestCase):
         """Gaia's file comes from the design command: steep grades, but never more than the game counts."""
         maxx, maxy, levels = tool.read_heights(ROOT / 'maps/heights/nomads_gaia.txt')
         _, _, turfs = tool.read_dmm(ROOT / 'maps/nomads/nomads_gaia.dmm')
-        rows, turf_rows = levels[2], turfs[2]
+        rows, turf_rows = levels[1], turfs[1]
         self.assertTrue(json.loads((ROOT / 'maps/heights/nomads_gaia.design.json').read_text(encoding='utf-8'))['ridges'])
         walkable = [[not (t.startswith('/turf/wall') or 'water' in t) for t in row] for row in turf_rows]
         steps = [0] * int(tool.MAX_LEVEL * 2 + 1)  # by half levels

@@ -79,6 +79,7 @@
 				break
 		to_chat(user, "<span class='notice'>Pulling power (vehicles): <b>[pull]</b>.</span>")
 		to_chat(user, "<span class='notice'>Cable power output: <b>[power_text(maxpower)]</b>.</span>")
+		to_chat(user, "<span class='notice'>Generator: <b>[generator_current == POWER_AC ? "alternator (AC)" : "dynamo (DC)"]</b>. Right-click it to swap while it is stopped.</span>")
 		engine_torque_examine(user)
 /// Hook for turning the engine on. Does nothing by default.
 /obj/structure/engine/proc/turn_on()
@@ -100,7 +101,8 @@
 		for (var/obj/C in connections)
 			if (istype(C, /obj/structure/cable))
 				var/obj/structure/cable/CBL = C
-				if (CBL.powerflow > 0)
+				// An engine of the other current kind idles on this grid (power_current.dm).
+				if (CBL.powerflow > 0 && (src in CBL.rebuild_engines))
 					// Split shared cable demand between the contributing engines.
 					powerused += min(CBL.currentflow, CBL.powerflow) * maxpower / CBL.powerflow
 				continue

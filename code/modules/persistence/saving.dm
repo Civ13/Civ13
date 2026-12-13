@@ -296,6 +296,8 @@
 	if(visited) round_state["visited"] = visited
 	var/list/death_legacy = death_legacy_capture()
 	if(death_legacy) round_state["death_legacy"] = death_legacy
+	// A save on a map whose file lost its retired levels says so (multiz/retired_level_cut.dm).
+	if(map && map.cut_retired_levels) round_state["levels_cut"] = map.cut_retired_levels
 	round_state["saved_at"] = persistence_save_stamp()
 	if(fexists("map_saves/round.json") && !fdel("map_saves/round.json"))
 		throw EXCEPTION("Could not replace round state")

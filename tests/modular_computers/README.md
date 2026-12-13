@@ -34,3 +34,26 @@ Network Port reaching only ports on its own network, and a save round trip of
 the router's facing and filter, registry and site files, a folded laptop and
 the desktop. They do not cover
 the window in a real client or graphical acceptance.
+
+Wireless signal checks: the signal losing one a tile in the open, stone,
+wood and metal walls costing by material, a laptop at the edge dropping
+behind a wall, the signal bouncing round a lone wall but not a wall right
+across, natural rock stopping it, a storey floor costing it, cell towers
+clearing storeys above ground only, and the 2026 mesh access point (more
+reach and clients, carrying a cabled mesh point's network through up to
+four hops, the chain breaking when the middle point is unfastened).
+
+Copper and backbone checks: a copper run past a hundred segments fading
+without a repeater, a powered switch repeating it, fibre carrying the whole
+run, and the 2026 backbone router (no tunnel carries nothing, labels cleaned
+to capitals, networks behind the same tunnel on a fibre trunk reaching each
+other, another tunnel and the trunk's own machines staying apart, the
+router's filter applying to its tunnel, a router facing copper carrying
+nothing, unfastening it cutting the tunnel, and a save round trip of the
+tunnel label and facing).
+
+Microwave link checks: dishes not facing each other staying apart, two
+facing dishes with a clear line joining their networks, the masts clearing
+a built wall, natural rock blocking the beam, a passive reflector both dishes
+face bending the link round the rock, an unfastened reflector carrying
+nothing, the range limit, and a save round trip of a dish's facing and link.

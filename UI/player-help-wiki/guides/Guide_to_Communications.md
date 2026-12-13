@@ -112,6 +112,14 @@ do not speak the recorded language hear it garbled. A tape holds ten minutes
 of recording; examine a tape or the recorder to see how much is used. Write on
 a tape with a pen to label it.
 
+## Telephone switchboard
+
+A **telephone switchboard** (5 electronics, Utilities) is a manual exchange worked by an operator. Stand it within 2 tiles of a utility pole and fasten it with a wrench; it has its own number like a stationary phone, and it serves every phone on the same run of line. Examine it to see how many phones it serves.
+
+- A caller rings the switchboard's number. The operator picks up and asks who they want.
+- **Alt-click** the board, or use **Patch Through**, and type the number wanted. The board rings that phone while the caller holds; when it is picked up within 20 seconds, the two are connected and the operator's line is free for the next call.
+- The board puts through one call at a time. It refuses a busy phone, the caller's own number, or a number that is not on its lines.
+
 ## Telex
 
 A telex machine is a keyboard teleprinter that sends typed messages along the
@@ -157,6 +165,21 @@ number. Stay beside it while the page feeds through. The receiving machine
 prints a copy on one of its blank sheets, and you keep your original. The fax
 tells you if the other machine is out of paper or does not answer. Pages the
 printing press cannot copy cannot be faxed either.
+
+## Radio bands
+
+A two-way radio's frequency, in kHz, decides how far it carries and what it gets through. Use **Change** on the radio's panel to tune it. The panel shows the frequency and its band.
+
+| Band | Frequency | How it carries |
+| --- | --- | --- |
+| Longwave (AM) | below 300 kHz | Across the whole land, even through earth and rock |
+| Mediumwave (AM) | 300 kHz to 3 MHz | Across the whole land, but not from deep underground |
+| Shortwave (AM) | 3 to 30 MHz | Out to about 40 tiles, then a silent skip zone, then back again from about 80 tiles out |
+| VHF (FM) | 30 to 300 MHz | Line of sight, about 60 tiles. Hills and rock block it, each wall in the way shortens it a lot, and sets on higher storeys reach further |
+| UHF (FM) | 300 MHz to 3 GHz | Line of sight, about 30 tiles, but walls shorten it much less, so it works better through buildings |
+
+- **What each set can tune:** radio receivers and transmitters cover longwave and mediumwave (150 kHz to 3 MHz). Two-way radios, loudspeakers and portable radios reach shortwave (up to 30 MHz), and a crystal radio set hears up to 3 MHz. Walkie-talkies tune 2 to 88 MHz and start at 40 MHz (VHF). Radio headsets tune 30 MHz to 3 GHz and start at 446 MHz (UHF).
+- **Underground:** in a cave, or two or more storeys down in a cellar or rock gallery, every band except longwave only reaches sets within about 15 tiles along the tunnels. A shallow cellar is fine. A radio that can't get out also can't reach a long-range relay.
 
 ## Radio stations
 

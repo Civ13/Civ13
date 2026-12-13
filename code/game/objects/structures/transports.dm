@@ -941,6 +941,9 @@
 		moving = FALSE
 		stopmovementloop()
 		return FALSE
+	// Banks and slopes ahead (modular_vehicles/vehicle_ground.dm).
+	if (!terrain_grade_ok())
+		return FALSE
 	var/turf/T = get_turf(get_step(src,driver.dir))
 	var/area/A = get_area(T)
 	// Off a linked map edge the rider goes on (region_edge_motorbike.dm).

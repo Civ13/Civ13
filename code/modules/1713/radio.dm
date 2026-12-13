@@ -9,7 +9,7 @@
 	not_disassemblable = TRUE
 	density = FALSE
 	opacity = FALSE
-	var/freq = 150 //150 to 300
+	var/freq = 150 // kHz; its band decides how far it carries (radio_bands.dm)
 	var/receiver = TRUE
 	var/transmitter = FALSE
 	var/receiver_on = TRUE
@@ -163,7 +163,9 @@ var/global/FREQM = rand(101,120)
 	if (unpowered)
 		rows += list(panel_row("Power", "Off", "warn"))
 	else
-		rows += list(panel_row("Frequency", "[R:freq][R:multifreq ? "" : " kHz"]", buttons = list(panel_button("Change", "set_frequency"))))
+		rows += list(panel_row("Frequency", R:multifreq ? "[R:freq]" : radio_freq_text(R:freq), buttons = list(panel_button("Change", "set_frequency"))))
+		if (!R:multifreq)
+			rows += list(panel_row("Band", radio_band_text(R:freq), "muted"))
 		if (R:transmitter)
 			rows += list(panel_row("Transmitter", R:transmitter_on ? "On" : "Off", R:transmitter_on ? "good" : "muted", list(panel_button(R:transmitter_on ? "Turn off" : "Turn on", "transmitter"))))
 		if (R:receiver)
@@ -204,13 +206,14 @@ var/global/FREQM = rand(101,120)
 			return
 
 		else
-			var/input = player_input(user, "Choose the frequency to sintonize, in kHz: (150-300, no decimals)", null, null, "num", null, FALSE)
+			// Each set tunes its own era's bands (radio_bands.dm).
+			var/input = radio_tune_prompt(R, user)
 			if (!input || !radio_tuning_available(R, user))
 				return
-			R:freq = sanitize_integer(input, min=150, max=300, default=150)
+			R:freq = sanitize_integer(input, min=R:tune_min, max=R:tune_max, default=R:tune_min)
 			civ_radio_music?.box_changed(R)
-			to_chat(user, "Frequency set to [R:freq]kHz.")
-			R.desc = "Used to communicate with distant places. Set to [R:freq]kHz."
+			to_chat(user, "Frequency set to [radio_freq_text(R:freq)]: [radio_band_text(R:freq)].")
+			R.desc = "Used to communicate with distant places. Set to [radio_freq_text(R:freq)]."
 			R:do_html(user)
 			return
 
@@ -286,7 +289,9 @@ var/global/FREQM = rand(101,120)
 			continue
 		O.hear_radio(msg, verbage, speaker.default_language, speaker, R, R)
 	// other lands, through a keyed relay station (radio_relay.dm)
-	if (!radio_jammed(R))
+	// other lands need a set that reaches the surface (radio_underground.dm)
+	radio_underground_warn(R, speaker)
+	if (!radio_jammed(R) && radio_reaches_surface(R, R:freq))
 		civ_relay_outbound(R:freq, speaker, radio_scrambled_text(R, null, msg), verbage)
 	// strong sets make nearby rusty metal hum along (rusty_bolt.dm)
 	rusty_bolt_from_radio(R, msg, speaker)
@@ -501,7 +506,7 @@ var/global/FREQM = rand(101,120)
 	flammable = FALSE
 	density = FALSE
 	opacity = FALSE
-	var/freq = 150 //150 to 300
+	var/freq = 150 // kHz; its band decides how far it carries (radio_bands.dm)
 	var/receiver = TRUE
 	var/transmitter = TRUE
 	var/receiver_on = TRUE
@@ -584,7 +589,8 @@ var/global/FREQM = rand(101,120)
 //For modern radios worn on your chest
 /obj/item/weapon/radio/walkietalkie
 	name = "walkie-talkie radio"
-	desc = "Used to communicate with distant places. Set to 150kHz."
+	desc = "Used to communicate with distant places. Set to 40 MHz."
+	freq = 40000
 	icon = 'icons/obj/device.dmi'
 	icon_state = "walkietalkie"
 	item_state = "walkietalkie"
@@ -629,7 +635,8 @@ var/global/FREQM = rand(101,120)
 //message with ";". Use "Tune Headset" to change the frequency without taking it off.
 /obj/item/weapon/radio/walkietalkie/headset
 	name = "radio headset"
-	desc = "A lightweight radio headset worn on one ear. Start a message with ; to talk on it. Set to 150kHz."
+	desc = "A lightweight radio headset worn on one ear. Start a message with ; to talk on it. Set to 446 MHz."
+	freq = 446000
 	icon_state = "radio_headset"
 	item_state = "headset"
 	w_class = ITEM_SIZE_SMALL

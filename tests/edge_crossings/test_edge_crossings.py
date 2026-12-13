@@ -41,7 +41,7 @@ EXPECTED = {
     ('mediterranean', 'east', 'asia'), ('asia', 'west', 'mediterranean'),
     ('asia', 'south', 'oceania'), ('oceania', 'north', 'asia'),
 }
-SURFACE_Z = {'gaia': 2}
+SURFACE_Z = {'gaia': 1}
 
 
 def load_level(path, z):

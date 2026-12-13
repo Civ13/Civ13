@@ -7,7 +7,11 @@
       a portcullis several tiles wide, the drawbridge (down and up) and the
       murder hole.
   icons/obj/trebuchet.dmi (64x64): trebuchet0, trebuchet1, trebuchet_fire.
-  icons/obj/siege_tower.dmi (64x64): siege_tower, siege_tower_bridge.
+  icons/obj/siege_tower.dmi (64x64): siege_tower, siege_tower_bridge (the
+      whole three-storey tower, kept as the atlas picture) and the stacking
+      pieces of a tower built 2 to 6 storeys tall: siege_tower_base,
+      siege_tower_storey, siege_tower_top, siege_tower_top_open,
+      siege_tower_drop.
 
 The engines are small block models built facing north from fixed-colour
 blocks, turned to each direction and drawn in the 3/4 top-down view (a block's
@@ -21,11 +25,24 @@ The siege tower stands on the bottom-left 32x32 tile of its 64x64 cell and
 rises into the upper half; its drop bridge is seven pixels long so the west
 facing one still fits in the cell.
 
+A tall tower is the base state plus overlays, each drawn in its own cell at
+the base's position and lifted by the code: siege_tower_storey at pixel_y =
+TOWER_STEP * k for k = 1..n-1, siege_tower_top (bridge folded up) or
+siege_tower_top_open (bridge gone) at TOWER_STEP * (n-1), and siege_tower_drop
+(the lowered bridge, hinged at the deck on top of section s) at
+TOWER_STEP * s. No pixel_x. Add the overlays bottom to top with the drop
+last; only a north-facing drop goes in straight after storey s, before the
+sections and cap above it, because it lies behind them. `tower_stack()` is
+that rule.
+
 Run with Pillow to reproduce the sheets. `--check` verifies the committed
 sheets match and `--preview <png>` writes a 4x review sheet with every state,
 direction and frame labelled. `--runs <png>` writes a 4x sheet of assembled
 portcullis runs (one, three and five tiles wide, three tiles tall), closed and
-open, on the murder hole's stone floor. Released under Civ13 AGPL-3.0.
+open, on the murder hole's stone floor. `--towers <png>` writes a 3x sheet of
+assembled siege towers of 2, 4 and 6 storeys in each direction, and of the
+bridge lowered from a middle deck and from the top. A sheet that already
+matches is left untouched. Released under Civ13 AGPL-3.0.
 """
 import math
 import sys
@@ -978,7 +995,200 @@ def tower_states():
     return [
         ('siege_tower', four([siege_tower_model()], 64, 64, centre, 1, shift=TOWER_SHIFT), 0),
         ('siege_tower_bridge', four([siege_tower_model(True)], 64, 64, centre, 1, shift=TOWER_SHIFT), 0),
+    ] + tower_stack_states()
+
+
+# the stacking pieces of a tall tower
+
+TOWER_STEP = 14             # pixels (and blocks) of height per storey
+TOWER_Z0 = 6                # the ground storey stands on the chassis, z 6..19
+TOWER_PLANK = Mat(PALE, 1, 2, lambda x, y, z, face: 2 if x % 4 == 1 else (1 if noise(x, y, z, 61) < 30 else 0))
+M_RUNG = Mat(PALE, 2, 3)
+
+
+def tower_section(m, ground=False):
+    """One storey of walls, z 6..19: corner posts, a beam at foot and head,
+    hides between with a brace to each side of an arrow slit, the ladder up
+    the rear face and the deck that closes the top."""
+    z0, z1 = TOWER_Z0, TOWER_Z0 + TOWER_STEP - 1
+    hide, frame, dark, ladder = m.part(), m.part(), m.part(), m.part()
+    for z in range(z0, z1 + 1):
+        r = z - z0
+        for x in range(18):
+            for y in range(18):
+                edge_x, edge_y = x in (0, 17), y in (0, 17)
+                if not (edge_x or edge_y):
+                    continue
+                a = y if edge_x else x                # position along the wall
+                if (edge_x and edge_y) or (edge_x and y in (1, 16)) or (edge_y and x in (1, 16)):
+                    m.put(x, y, z, M_WOOD, frame)     # corner posts
+                elif r in (0, TOWER_STEP - 1):
+                    m.put(x, y, z, M_WOOD, frame)     # storey beams
+                elif y == 17 and ground and 6 <= a <= 11 and r <= 7:
+                    m.put(x, y, z, M_DARK if z % 2 else M_WOOD_D, dark)   # rear door
+                elif y == 17 and a in (7, 10):
+                    m.put(x, y, z, M_PALE, ladder)    # ladder rails
+                elif y == 17 and a in (8, 9):
+                    m.put(x, y, z, M_RUNG if r % 2 else M_DARK, ladder)
+                elif y != 17 and a in (8, 9) and 6 <= r <= 10:
+                    m.put(x, y, z, M_DARK, dark)      # arrow slit
+                elif y != 17 and r >= 1 and min(a, 17 - a) == 2 + (r - 1) // 3:
+                    m.put(x, y, z, M_WOOD_D, frame)   # braces leaning in to the head beam
+                else:
+                    m.put(x, y, z, M_HIDE, hide)
+    m.box(1, 1, z1, 16, 16, z1, M_DECK)
+
+
+def tower_base_model():
+    m = Model()
+    for x0 in (-2, 18):
+        for cy in (3, 14):
+            p = m.roll_x(x0, x0 + 1, cy, 3, 3.2, M_WOOD_D)
+            m.put(x0 if x0 < 0 else x0 + 1, cy, 3, M_IRON, p)
+    m.box(0, 0, 3, 17, 17, 5, M_WOOD)
+    tower_section(m, ground=True)
+    return m
+
+
+def tower_storey_model():
+    m = Model()
+    tower_section(m)
+    return m
+
+
+def tower_top_model(bridge=True):
+    """The fighting deck on the highest section: a hide parapet under a
+    timber rail, the gallows for the bridge ropes and the bridge folded up
+    in the gap of the front parapet (or the gap left open)."""
+    m = Model()
+    deck = TOWER_Z0 + TOWER_STEP - 1                  # 19, the section's own deck
+    rail = deck + 7
+    hide, frame = m.part(), m.part()
+    for z in range(deck, rail + 1):
+        for x in range(18):
+            for y in range(18):
+                edge_x, edge_y = x in (0, 17), y in (0, 17)
+                if not (edge_x or edge_y):
+                    continue
+                if z > deck and y == 0 and 1 < x < 16:
+                    continue                          # the bridge closes this side
+                if (edge_x and edge_y) or (edge_x and y in (1, 16)) or (edge_y and x in (1, 16)) \
+                        or z in (deck, rail):
+                    m.put(x, y, z, M_WOOD, frame)
+                else:
+                    m.put(x, y, z, M_HIDE, hide)
+    m.box(1, 1, deck, 16, 16, deck, M_DECK)
+    m.box(0, 0, deck + 1, 1, 1, deck + 13, M_WOOD)
+    m.box(16, 0, deck + 1, 17, 1, deck + 13, M_WOOD)
+    m.box(0, 0, deck + 14, 17, 1, deck + 14, M_WOOD_D)
+    if bridge:
+        p = m.box(2, 0, deck + 1, 15, 0, deck + 9, TOWER_PLANK)
+        m.box(2, 0, deck + 9, 15, 0, deck + 9, M_IRON, p)
+        m.box(2, 0, deck + 5, 15, 0, deck + 5, M_IRON, p)
+        for x in (2, 15):
+            m.beam((x, 0, deck + 10), (x, 0, deck + 13), M_ROPE, 1, 1, 1)
+    return m
+
+
+def tower_drop_model(d):
+    """The lowered bridge alone, level with the deck on top of a section,
+    its ropes running up to the wall above. Facing south the doorway it
+    leaves in that wall shows as well."""
+    m = Model()
+    deck = TOWER_Z0 + TOWER_STEP - 1
+    p = m.box(2, -7, deck, 15, -1, deck, TOWER_PLANK)
+    m.box(2, -7, deck, 15, -7, deck + 1, M_IRON, p)
+    m.box(2, -4, deck, 15, -4, deck, M_IRON, p)
+    if d == 'S':
+        m.box(2, 0, deck + 1, 15, 0, deck + 7, M_DARK)
+    for x in (2, 15):
+        m.beam((x, -6, deck + 1), (x, 0, deck + 13), M_ROPE, 1, 1, 1)
+    return m
+
+
+def tower_piece(model, floor=None):
+    """[[S, N, E, W]] of one stacking piece. floor is the piece's lowest
+    block: the outline under it is dropped so it sits on the piece below
+    without a line across the join."""
+    centre = (8.5, 8.5)
+    row = []
+    for d in DIRS:
+        im = render(model(d) if callable(model) else model, d, 64, 64, TOWER_SHIFT, centre, 1)
+        if floor is not None:
+            im.paste((0, 0, 0, 0), (0, TOWER_SHIFT[1] + 18 - floor, 64, 64))
+        row.append(im)
+    return [row]
+
+
+def tower_stack_states():
+    deck = TOWER_Z0 + TOWER_STEP - 1
+    return [
+        ('siege_tower_base', tower_piece(tower_base_model()), 0),
+        ('siege_tower_storey', tower_piece(tower_storey_model(), TOWER_Z0), 0),
+        ('siege_tower_top', tower_piece(tower_top_model(), deck), 0),
+        ('siege_tower_top_open', tower_piece(tower_top_model(False), deck), 0),
+        ('siege_tower_drop', tower_piece(tower_drop_model), 0),
     ]
+
+
+def tower_stack(storeys, drop=None, d='N'):
+    """[(state, pixel_y)] in the order the overlays go on, bottom first, for
+    a tower of this many storeys with the bridge down from deck `drop`."""
+    out = [('siege_tower_base', 0)]
+    bridge = ('siege_tower_drop', TOWER_STEP * drop) if drop else None
+    for k in range(1, storeys):
+        out.append(('siege_tower_storey', TOWER_STEP * k))
+        if bridge and d == 'N' and k == drop:
+            out.append(bridge)                        # behind everything above it
+    out.append(('siege_tower_top_open' if drop == storeys - 1 else 'siege_tower_top', TOWER_STEP * (storeys - 1)))
+    if bridge and d != 'N':
+        out.append(bridge)
+    return out
+
+
+def towers_preview(path, states, scale=3):
+    """Assembled towers at 3x on grass and trodden dirt: 2, 4 and 6 storeys
+    in each direction, then four storeys with the bridge down from deck 2
+    and from the top deck."""
+    icon = {name: frames[0] for name, frames, _ in states}
+    rows = [[(2, None), (4, None)], [(6, None)], [(4, 2), (4, 3)]]
+    pad, label, cellw = 6, 12, 64
+    lift = lambda n: TOWER_STEP * (n - 1)
+    heights = [64 + max(lift(n) for n, _ in row) for row in rows]
+    width = pad + 8 * (cellw * scale + pad)
+    height = pad + sum(label + h * scale + pad for h in heights)
+    out = Image.new('RGBA', (width, height), (24, 24, 24, 255))
+    draw = ImageDraw.Draw(out)
+    y = pad
+    for row, h in zip(rows, heights):
+        i = 0
+        for n, drop in row:
+            for di, d in enumerate(DIRS):
+                tile = Image.new('RGBA', (cellw, h))
+                for px in range(cellw):
+                    for py in range(h):
+                        v = noise(px, py, 0, 31)
+                        dirt = py >= h - 32 and noise(px // 5, py // 4, 0, 33) < 120
+                        base = (124, 104, 74) if dirt else (98, 122, 78)
+                        k = (v % 9) - 4
+                        tile.putpixel((px, py), tuple(c + k for c in base) + (255,))
+                d2 = ImageDraw.Draw(tile)
+                for gx in range(32, cellw, 32):
+                    d2.line((gx, 0, gx, h), fill=(88, 110, 70, 255))
+                for gy in range(h - 32, 0, -32):
+                    d2.line((0, gy, cellw, gy), fill=(88, 110, 70, 255))
+                for state, up in tower_stack(n, drop, d):
+                    tile.alpha_composite(icon[state][di], (0, h - 64 - up))
+                x = pad + i * (cellw * scale + pad)
+                what = '%d storeys %s' % (n, d)
+                if drop:
+                    what += ', bridge deck %d%s' % (drop, ' (top)' if drop == n - 1 else '')
+                draw.text((x, y), what, fill=(240, 240, 240, 255))
+                out.paste(tile.resize((cellw * scale, h * scale), Image.NEAREST), (x, y + label))
+                i += 1
+        y += label + h * scale + pad
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    out.save(path)
 
 
 # ------------------------------------------------------------------- sheets --
@@ -1123,12 +1333,17 @@ def main(argv):
         print('siege engine sheets match')
     else:
         for path, size, states in built:
+            if same(path, *build(size, states)):
+                print('unchanged %s (%d states)' % (path.relative_to(ROOT), len(states)))
+                continue
             write_dmi(path, *build(size, states))
             print('wrote %s (%d states)' % (path.relative_to(ROOT), len(states)))
     if '--preview' in argv:
         preview(argv[argv.index('--preview') + 1], built)
     if '--runs' in argv:
         runs_preview(argv[argv.index('--runs') + 1], built[0][2])
+    if '--towers' in argv:
+        towers_preview(argv[argv.index('--towers') + 1], built[2][2])
 
 
 if __name__ == '__main__':

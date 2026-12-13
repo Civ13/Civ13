@@ -81,9 +81,10 @@ class PlumbedToiletContract(unittest.TestCase):
 
     def test_well_draw_uses_plumbing_aware_scan(self):
         fill = body(TEXT, "/obj/structure/sink/attackby(obj/item/O as obj, mob/living/user as mob)")
-        draw = fill.split("else if (istype(src, /obj/structure/sink/well) || puddle)", 1)[1]
+        draw = fill.split("else if (istype(src, /obj/structure/sink/well) || puddle || (dirty && on_mains()))", 1)[1]
         draw = draw.split("RG.reagents.add_reagent(\"cholera\"", 1)[0]
-        self.assertIn("if (has_nearby_fecal_waste())", draw)
+        # Mains water is foul only when the aqueduct brought it foul (mains_fixtures.dm).
+        self.assertIn("if (!on_mains() && has_nearby_fecal_waste())", draw)
         self.assertNotIn("range(", draw)
 
     def test_scan_skips_compost_and_plumbed_tiles_only(self):

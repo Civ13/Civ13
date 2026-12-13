@@ -349,6 +349,31 @@
       "/obj/item/stack/material/copper": 4
     }
   },
+  "/obj/structure/civ_generator/dynamo/alternator": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2,
+      "/obj/item/machine_part/belt": 1,
+      "/obj/item/stack/material/copper": 4
+    }
+  },
+  "/obj/structure/civ_generator/power_converter": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 2,
+      "/obj/item/machine_part/bearing": 4,
+      "/obj/item/stack/material/copper": 8
+    }
+  },
+  "/obj/structure/civ_generator/power_converter/rotary": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2,
+      "/obj/item/stack/material/copper": 10
+    }
+  },
   "/obj/structure/workshop_machine/mover/electric_motor": {
     "tools": [],
     "inputs": {
@@ -1080,6 +1105,39 @@
     "inputs": {
       "/obj/item/armor_part/lames/metal": 5,
       "/obj/item/armor_part/rivets": 3
+    }
+  },
+  "/obj/structure/closet/crate/dumbwaiter": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 2,
+      "/obj/item/machine_part/bearing": 1
+    }
+  },
+  "/obj/structure/loft_stairs/built/fire_escape/drop_ladder": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/bearing": 1
+    }
+  },
+  "/obj/structure/hvac_unit/air_handler": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/bearing": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/belt": 1
+    }
+  },
+  "/obj/structure/loft_stairs/scaffold": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/loft_stairs/scaffold/bamboo": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
     }
   }
 }

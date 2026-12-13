@@ -138,5 +138,155 @@ var/vr_runtime_error = FALSE
 	qdel(SD)
 	vr_check(!floor_sleeve_link(up_t, FALSE) && !(FD in fluid_pipe_neighbours(FU)), "removing a sleeve parts the pipes")
 
+	vr_storey_plumbing()
+	vr_storey_wall_chases()
+
+/// Builds a loft floor on storey of T.
+/proc/vr_loft(turf/T, storey)
+	var/obj/structure/loft/L = new /obj/structure/loft(T)
+	L.storey = storey
+	return L
+
+/// Makes O a fitting of storey and returns it.
+/proc/vr_up(obj/O, storey)
+	if (storey)
+		O.storey_fitting_put(storey)
+	return O
+
+// Pipes on storeys of one tile row (plumbing_storeys.dm).
+/proc/vr_storey_plumbing()
+	// Factory pipes: storeys stay apart side by side and on one tile.
+	var/turf/A = locate(3, 15, 1)
+	var/turf/B = get_step(A, EAST)
+	vr_loft(A, 1)
+	vr_loft(B, 1)
+	vr_loft(A, 2)
+	var/obj/structure/fluid_pipe/G = new /obj/structure/fluid_pipe(A)
+	var/obj/structure/fluid_pipe/U1 = vr_up(new /obj/structure/fluid_pipe(A), 1)
+	var/obj/structure/fluid_pipe/U1B = vr_up(new /obj/structure/fluid_pipe(B), 1)
+	var/obj/structure/fluid_pipe/GB = new /obj/structure/fluid_pipe(B)
+	var/obj/structure/fluid_pipe/U2 = vr_up(new /obj/structure/fluid_pipe(A), 2)
+	var/list/n = fluid_pipe_neighbours(U1)
+	vr_check((U1B in n) && !(GB in n) && !(G in n) && !(U2 in n), "a storey's factory pipe joins only its own storey beside it, not the pipes under or over it")
+	vr_check((GB in fluid_pipe_neighbours(G)) && !(U1B in fluid_pipe_neighbours(G)), "a ground pipe joins only ground pipes beside it")
+	vr_check((EAST in U1.joined_dirs()) && (EAST in G.joined_dirs()) && !(EAST in U2.joined_dirs()), "each run draws joins only to its own storey")
+	var/obj/structure/floor_sleeve/S0 = new /obj/structure/floor_sleeve(A)
+	vr_check(!(U1 in fluid_pipe_neighbours(G)), "one sleeve alone joins no storeys")
+	vr_up(new /obj/structure/floor_sleeve(A), 1)
+	vr_check((U1 in fluid_pipe_neighbours(G)) && (G in fluid_pipe_neighbours(U1)), "a sleeve pair joins the factory pipes of two storeys both ways")
+	vr_check(!(U2 in fluid_pipe_neighbours(U1)), "the storey above stays apart without its own sleeve pair")
+	vr_up(new /obj/structure/floor_sleeve(A), 2)
+	vr_check((U2 in fluid_pipe_neighbours(U1)) && !(U2 in fluid_pipe_neighbours(G)), "a second pair carries the run one more storey, one storey at a time")
+	qdel(S0)
+	vr_check(!(U1 in fluid_pipe_neighbours(G)), "taking the lower sleeve away parts the ground and the first storey")
+	S0 = new /obj/structure/floor_sleeve(A)
+
+	// A tap upstairs takes from its own storey's network only.
+	var/turf/C = get_step(B, EAST)
+	vr_loft(C, 1)
+	var/obj/structure/water_tap/TG = new /obj/structure/water_tap(C)
+	var/obj/structure/water_tap/T1 = vr_up(new /obj/structure/water_tap(C), 1)
+	var/list/obs = fluid_pipe_observe(U1B)
+	vr_check((T1 in obs[4]) && !(TG in obs[4]), "an upstairs pipe serves the upstairs tap, not the one under it")
+	obs = fluid_pipe_observe(GB)
+	vr_check((TG in obs[4]) && !(T1 in obs[4]), "a ground pipe serves the ground tap, not the one over it")
+
+	// A stone cistern takes water from a pumped network.
+	var/obj/structure/reagent_dispensers/cistern/HC = new /obj/structure/reagent_dispensers/cistern(locate(3, 18, 1))
+	vr_check(HC.fluid_demand_tier() && HC.fluid_demand("water") > 0 && !HC.fluid_demand("fuel"), "a stone cistern takes only water from the pipes")
+
+	// Aqueduct water: storeys stay apart; it falls through a pair and rises only to its head.
+	var/turf/W0 = locate(12, 15, 1)
+	new /turf/floor/beach/water(locate(10, 15, 1))
+	var/obj/structure/aqueduct_intake/I = new /obj/structure/aqueduct_intake(locate(11, 15, 1))
+	var/obj/structure/aqueduct/pipe/P0 = new /obj/structure/aqueduct/pipe(W0)
+	vr_loft(W0, 1)
+	var/obj/structure/aqueduct/pipe/P1 = vr_up(new /obj/structure/aqueduct/pipe(W0), 1)
+	var/turf/W1 = get_step(W0, EAST)
+	vr_loft(W1, 1)
+	var/obj/structure/aqueduct/pipe/P1E = vr_up(new /obj/structure/aqueduct/pipe(W1), 1)
+	var/list/reached = aqueduct_walk(I)
+	vr_check(reached[P0] && !reached[P1] && !reached[P1E], "an intake's water stays on the ground without sleeves")
+	vr_check(aqueduct_piece_at(W0) == P0 && aqueduct_piece_at(W0, null, 1) == P1, "each storey of a tile has its own water pipe")
+	new /obj/structure/floor_sleeve(W0)
+	vr_up(new /obj/structure/floor_sleeve(W0), 1)
+	reached = aqueduct_walk(I)
+	vr_check(!reached[P1], "water from a low intake does not rise to a storey higher than it stands")
+	var/list/high = aqueduct_walk_from(I, terrain_height_at(W0) + STOREY_HEIGHT_LEVELS * 2, FALSE)
+	vr_check(high[P1] && high[P1E], "water standing high enough rises through the pair and runs along the storey")
+
+	// A header cistern upstairs feeds the storey's pipes and the floor below.
+	var/turf/H = locate(20, 15, 1)
+	var/turf/H1 = get_step(H, EAST)
+	var/turf/H2 = get_step(H1, EAST)
+	vr_loft(H, 1)
+	vr_loft(H1, 1)
+	var/obj/structure/reagent_dispensers/cistern/HDR = vr_up(new /obj/structure/reagent_dispensers/cistern(H), 1)
+	HDR.reagents.add_reagent("water", 1000)
+	var/obj/structure/aqueduct/pipe/HP1 = vr_up(new /obj/structure/aqueduct/pipe(H1), 1)
+	var/obj/structure/aqueduct/pipe/HP0 = new /obj/structure/aqueduct/pipe(H1)
+	var/obj/structure/sink/aqueduct_fountain/F0 = new /obj/structure/sink/aqueduct_fountain(H2)
+	vr_check(HDR in aqueduct_header_cisterns(), "a cistern holding water up on a storey is a header cistern")
+	new /obj/structure/floor_sleeve(H1)
+	vr_up(new /obj/structure/floor_sleeve(H1), 1)
+	aqueduct_flow_all()
+	vr_check(HP1.wet && HP0.wet, "the header cistern's water runs along its storey and down the sleeves")
+	vr_check(F0.volume > 0 && HDR.reagents.get_reagent_amount("water") < 1000, "the fountain below fills, paid for from the cistern")
+	vr_loft(locate(21, 14, 1), 1)
+	var/obj/structure/sink/aqueduct_fountain/F1 = vr_up(new /obj/structure/sink/aqueduct_fountain(locate(21, 14, 1)), 1)
+	var/obj/structure/floor_sleeve/HS0 = floor_sleeve_at(H1)
+	qdel(HS0)
+	var/ground_before = F0.volume
+	aqueduct_flow_all()
+	vr_check(F1.volume > 0, "a fountain on the storey fills from the storey's pipe")
+	vr_check(HP1.wet && !HP0.wet && F0.volume == ground_before, "without the lower sleeve the ground pipe and its fountain get nothing from upstairs")
+	HDR.reagents.clear_reagents()
+	vr_check(!(HDR in aqueduct_header_cisterns()), "an empty cistern feeds nothing")
+
 /proc/building_probe_never(obj/O)
 	return FALSE
+
+// Chases in a storey wall (storey_wall_services.dm).
+/proc/vr_storey_wall_chases()
+	var/turf/WT = locate(10, 2, 1)
+	var/turf/ST = get_step(WT, SOUTH)
+	var/turf/NT = get_step(WT, NORTH)
+	var/obj/structure/loft/wall/built/W = new /obj/structure/loft/wall/built(WT)
+	W.storey = 1
+	var/obj/structure/loft/floor_s = vr_loft(ST, 1)
+	vr_loft(NT, 1)
+	var/mob/living/human/H = new /mob/living/human(ST)
+	H.a_intent = I_HELP
+	var/obj/item/stack/cable_coil/coil = new /obj/item/stack/cable_coil(H)
+	coil.amount = 10
+	vr_check(W.storey_wall_takes_chase(), "a built storey wall takes a chase")
+	vr_check(W.storey_wall_service_attack(coil, H) && !W.storey_wall_cable() && coil.amount == 10, "from the ground a coil on a storey wall only explains")
+	H.loft_floor = floor_s
+	vr_check(W.storey_wall_service_attack(coil, H) && !W.storey_wall_cable() && coil.amount == 10, "a coil on an unchased storey wall only explains")
+	W.service_chase = TRUE
+	var/obj/structure/cable/up_s = vr_up(new /obj/structure/cable(ST), 1)
+	up_s.set_cable_shape(NORTH, SOUTH)
+	var/obj/structure/cable/up_n = vr_up(new /obj/structure/cable(NT), 1)
+	up_n.set_cable_shape(NORTH, SOUTH)
+	var/obj/structure/cable/ground = new /obj/structure/cable(NT)
+	ground.set_cable_shape(NORTH, SOUTH)
+	W.storey_wall_service_attack(coil, H)
+	var/obj/structure/cable/inside = W.storey_wall_cable()
+	vr_check(inside && storey_of(inside) == 1 && coil.amount == 9, "a coil feeds one cable through the storey wall, on its storey")
+	vr_check(inside && (up_s in inside.connections) && (up_n in inside.connections) && !(ground in inside.connections), "the cable in the storey wall joins the storey's cables on both sides, not the ground's")
+	W.storey_wall_service_attack(coil, H)
+	vr_check(coil.amount == 9, "only one cable fits in a storey wall's chase")
+	var/obj/structure/aqueduct/pipe/P = vr_up(new /obj/structure/aqueduct/pipe(ST), 1)
+	var/obj/structure/aqueduct/pipe/PN = vr_up(new /obj/structure/aqueduct/pipe(NT), 1)
+	W.storey_wall_move_pipe(P, WT)
+	vr_check(W.storey_wall_pipe() == P && storey_of(P) == 1, "the pipe slides into the storey wall and stays on its storey")
+	vr_check(aqueduct_piece_at(NT, null, 1) == PN && aqueduct_piece_at(WT, null, 1) == P, "the pipe in the storey wall sits next to the storey's pipe beyond it")
+	// A ground wall under it keeps to its own chase.
+	var/obj/covers/wood_wall/GW = new /obj/covers/wood_wall(WT)
+	GW.service_chase = TRUE
+	vr_check(!GW.service_cable() && !GW.service_pipe(), "the ground wall's chase does not claim the storey's cable or pipe")
+	qdel(GW)
+	vr_check(!QDELETED(inside) && !QDELETED(P), "a ground wall breaking leaves the storey wall's runs alone")
+	qdel(W)
+	vr_check(QDELETED(inside) && QDELETED(P), "a storey wall coming down snaps its cable and bursts its pipe")
+	vr_check(!QDELETED(up_s) && !QDELETED(up_n) && !QDELETED(ground) && !QDELETED(PN), "cables and pipes outside the storey wall survive")

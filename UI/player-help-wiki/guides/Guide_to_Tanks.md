@@ -245,6 +245,20 @@ Wheels bog down on soft ground: snow, mud, flooded ground, standing water and sa
 
 With **Mechanized Warfare**, the automobile workshop builds an armoured half-track. The vehicle designer also lets you put wheels on some corners and tracks on others.
 
+### Hills and slopes
+
+Cars, tanks, half-tracks and motorcycles feel the lie of the land, the way trains feel a grade.
+
+- **Uphill** slows you for every level you climb, and more when the vehicle is heavily loaded for its engine. A steep climb is much slower than a gentle one.
+- **Downhill** is a little quicker, but never runs away with you.
+- A climb too steep for the load stops the vehicle with a message. Unload some cargo or passengers, or find a gentler way up.
+- A **bank or drop of three levels** from one tile to the next is too steep for wheels, up or down. Tracks and half-tracks manage one level more.
+- Roads, floors, bridges and graded ground count as level.
+
+### Driving under buildings
+
+A vehicle drives on the ground floor. You can drive or park under an upper floor or a gallery. The upper floor, everything on it and anyone standing there are left alone: nothing up there is crushed, nobody up there is run over, and the floor does not ride off with a parked car. A wall, table or anything else on the ground floor still blocks the way as usual.
+
 ### Steam traction engine
 
 The **steam traction engine** is a road locomotive. The automobile workshop builds one, or you can assemble it by hand. It has no fuel tank: light the furnace beside the engine, then start it from the driver's wheel.

@@ -177,11 +177,13 @@ var/global/list/event_stash_registry = list()
 	for(var/atom/movable/AM in contents)
 		if(AM != H)
 			AM.forceMove(destination ? destination : loc)
+			food_keeping_changed_within(AM) // its food's clock runs again
 	if(H && destination)
 		H.forceMove(destination)
 		if(H.loc != destination)
 			// Movement is held (a level save): try again on the next call.
 			return FALSE
+		food_keeping_changed_within(H) // its food's clock runs again
 		H.event_return_spot_pending = (mode == EVENT_RETURN_SPOT && !H.client)
 		H.dir = SOUTH
 		log_game("Event: [owner_ckey]'s character [H.real_name] came back from [event_region] at [destination.x],[destination.y],[destination.z] ([mode]).")
@@ -251,6 +253,7 @@ var/global/list/event_stash_registry = list()
 	if(H.loc != S)
 		qdel(S)
 		return null
+	food_keeping_changed_within(H) // what it carries stops ageing (food_decay_step())
 	log_game("Event: [S.owner_ckey]'s character [H.real_name] is kept at [S.x],[S.y],[S.z] while they are at [event_id].")
 	return S
 
