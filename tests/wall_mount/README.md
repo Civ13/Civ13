@@ -12,18 +12,20 @@ checks `code/game/objects/structures/wall_mount.dm`:
 - a free-standing bench blocks its tile; the wall beside it is found, sides
   with no wall are refused, and nothing changes without a hammer in hand;
 - fixed to the wall it stops blocking the tile, is pushed back 10 pixels
-  toward the wall, stays usable from beside it and keeps its fixed state in
+  toward the wall (less where its picture leaves less clear margin, so it
+  never draws over the wall), stays usable from beside it and keeps its fixed state in
   the saved fields;
 - a wrench cannot unfasten it while it is on the wall; only one piece goes on
   each wall side of a tile;
 - taken down it blocks the tile again and a wrench works again; a loose piece
-  is fastened down when it goes on an east wall and shifts sideways;
+  is fastened down when it goes on an east wall; a full-width desk does not
+  move at all;
 - sinks, kitchen sinks, toilets, urinals and showers offer "Fix to Wall";
   wells, puddles, latrines, outhouses and tubs do not, nor do they show the
   inherited action;
 - a fixture built beside a wall turns its back to it and sits flush by the
   gap its own picture leaves (sink 14 px on side walls, kitchen sink 12,
-  toilet 3 on a north wall); a urinal refuses a south wall (it has no
+  toilet 1 on a south wall, measured with its lid raised); a urinal refuses a south wall (it has no
   north-facing picture);
 - a fixture placed with its back to a wall and no offset of its own settles
   against it; a mapped offset is left alone; one with no wall stays centred;

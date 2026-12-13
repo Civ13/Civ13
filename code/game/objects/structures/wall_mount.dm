@@ -9,9 +9,13 @@
 // State is two numbers on /obj/structure (wall_mountable, wall_mount_dir), so
 // the map object saver keeps it along with density and the pixel offset.
 //
+// How far a piece moves is measured from its own picture: furniture moves up
+// to 10 pixels but never past the clear margin on the wall's side, so a full
+// width desk or bench never draws over the wall (Val 2026-12-13).
+//
 // Plumbing fixtures (Val 2026-12-13): sinks, kitchen sinks, toilets, urinals
 // and showers turn their back to the wall and draw flush against it, by the
-// gap their own picture leaves on that side rather than the furniture offset.
+// whole gap their own picture leaves on that side.
 // Built beside a wall they go on it at once, the wall the builder faced first;
 // placed in a map or spawned with their back already to a wall and no offset
 // of their own, they settle against it. The hammer action takes them down too.
@@ -96,9 +100,19 @@ WALL_MOUNT_VERB(/obj/structure/shower)
 	if (!wall_mountable)
 		verbs -= list(/obj/structure/sink/verb/fix_to_wall, /obj/structure/toilet/verb/fix_to_wall, /obj/structure/shower/verb/fix_to_wall)
 
-/// Pixels src moves toward a wall on `side` when fixed to it.
+/// Pixels src moves toward a wall on `side` when fixed to it: furniture up to WALL_MOUNT_OFFSET but never past the
+/// clear margin its picture leaves on that side, so it never draws over the wall; a fixture all the way to its back.
 /obj/structure/proc/wall_mount_offset(side)
-	return WALL_MOUNT_OFFSET
+	var/gap = wall_mount_picture_gap(icon, wall_mount_picture_state(), dir, side)
+	return wall_fixture ? gap : min(WALL_MOUNT_OFFSET, gap)
+
+/// The icon state measured for the offset: the one that reaches furthest, where a piece changes its picture.
+/obj/structure/proc/wall_mount_picture_state()
+	return icon_state
+
+// A toilet's raised lid reaches the top of its picture: measure that one so the lid never covers the wall.
+/obj/structure/toilet/wall_mount_picture_state()
+	return "toilet10"
 
 /// TRUE when src can back onto a wall on `side` (a picture exists facing away from it).
 /obj/structure/proc/wall_mount_faces(side)
@@ -109,28 +123,30 @@ WALL_MOUNT_VERB(/obj/structure/shower)
 	if (wall_fixture)
 		set_dir(turn(side, 180))
 
-// Fixture offsets: the gap between the picture (icons/obj/watercloset.dmi,
-// facing away from the wall) and the wall's edge of the tile, so the back of
-// the fixture meets the wall. tests/wall_mount/test_wall_mount.py measures the
-// pictures and fails when these drift.
-/obj/structure/sink/wall_mount_offset(side)
-	return (side & (EAST|WEST)) ? 14 : 0
-
-/obj/structure/sink/kitchen/wall_mount_offset(side)
-	return (side & (EAST|WEST)) ? 12 : 0
-
-/obj/structure/toilet/wall_mount_offset(side)
-	return side == NORTH ? 3 : (side == SOUTH ? 1 : 0)
-
-/obj/structure/urinal/wall_mount_offset(side)
-	return 0
-
 // The urinal has no picture facing north, so it cannot hang on a south wall.
 /obj/structure/urinal/wall_mount_faces(side)
 	return side != SOUTH
 
-/obj/structure/shower/wall_mount_offset(side)
-	return 0
+/// Clear pixel rows or columns between a picture's drawn part and the tile edge on `side`; the full size for a blank picture.
+/// Only asked when a piece goes on a wall, and the scan stops at the first drawn line, so nothing is cached.
+/proc/wall_mount_picture_gap(icon_file, state, dir, side)
+	var/icon/picture = icon(icon_file, state, dir, 1)
+	var/width = picture.Width()
+	var/height = picture.Height()
+	var/across = (side & (EAST|WEST)) ? width : height
+	var/along = (side & (EAST|WEST)) ? height : width
+	var/gap = across
+	for (var/step in 0 to across - 1)
+		var/line = (side & (EAST|NORTH)) ? across - step : step + 1
+		var/drawn = FALSE
+		for (var/i in 1 to along)
+			if ((side & (EAST|WEST)) ? picture.GetPixel(line, i) : picture.GetPixel(i, line))
+				drawn = TRUE
+				break
+		if (drawn)
+			gap = step
+			break
+	return gap
 
 /// TRUE when turf T is a wall a piece can be fixed to: solid rock or wall turf, or a finished built wall.
 /proc/wall_mount_is_wall(turf/T)

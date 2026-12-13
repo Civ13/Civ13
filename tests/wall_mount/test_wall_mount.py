@@ -27,11 +27,11 @@ def proc(text, name):
 FIXTURES = ('/obj/structure/sink', '/obj/structure/toilet', '/obj/structure/urinal', '/obj/structure/shower')
 FREE_STANDING = ('/obj/structure/sink/puddle', '/obj/structure/sink/well', '/obj/structure/sink/aqueduct_fountain',
                  '/obj/structure/toilet/pit_latrine', '/obj/structure/toilet/outhouse', '/obj/structure/shower/bathtub')
-# Fixture offset procs by type: the icon state each draws and the offsets it returns for a wall on N/S/E/W.
+# Fixture pictures: the icon state each draws and the gap the probe expects for a wall on N/S/E/W.
 FIXTURE_OFFSETS = {
     '/obj/structure/sink': ('sink', {'N': 0, 'S': 0, 'E': 14, 'W': 14}),
     '/obj/structure/sink/kitchen': ('sink_alt', {'N': 0, 'S': 0, 'E': 12, 'W': 12}),
-    '/obj/structure/toilet': ('toilet00', {'N': 3, 'S': 1, 'E': 0, 'W': 0}),
+    '/obj/structure/toilet': ('toilet10', {'N': 0, 'S': 1, 'E': 0, 'W': 0}),
     '/obj/structure/urinal': ('urinal', {'N': 0, 'E': 0, 'W': 0}),
     '/obj/structure/shower': ('shower', {'N': 0, 'S': 0, 'E': 0, 'W': 0}),
 }
@@ -115,18 +115,23 @@ class WallMountTest(unittest.TestCase):
                      '/obj/structure/toilet/pit_latrine/New()', '/obj/structure/toilet/outhouse/New()'):
             self.assertIn('wall_mount_verb_check()', proc(closet, path), path)
 
-    def test_fixture_offsets_match_their_pictures(self):
+    def test_fixture_pictures_keep_the_probe_offsets(self):
+        # The game measures each picture at run time (wall_mount_picture_gap); the native probe
+        # expects these numbers, so a redrawn sprite fails here first with a clear message.
         frames, width, height = dmi_frames(ROOT / 'icons/obj/watercloset.dmi', {v[0] for v in FIXTURE_OFFSETS.values()})
         for path, (state, offsets) in FIXTURE_OFFSETS.items():
-            body = proc(self.source, f'{path}/wall_mount_offset(')
-            self.assertTrue(body, path)
             for wall, expected in offsets.items():
                 # A fixture on a wall faces away from it, so it draws the opposite direction's picture.
                 gap = picture_gap(frames[state][OPPOSITE[wall]], wall, width, height)
-                self.assertEqual(gap, expected, f'{path} on a {wall} wall: picture gap {gap}, offset {expected}')
-        # Urinal: no picture facing north, so no south wall.
+                self.assertEqual(gap, expected, f'{path} on a {wall} wall: picture gap {gap}, probe expects {expected}')
         self.assertIsNone(picture_gap(frames['urinal']['N'], 'S', width, height))
         self.assertIn('return side != SOUTH', proc(self.source, '/obj/structure/urinal/wall_mount_faces('))
+
+    def test_offset_never_passes_the_picture_margin(self):
+        body = proc(self.source, '/obj/structure/proc/wall_mount_offset(')
+        self.assertIn('wall_mount_picture_gap(icon, wall_mount_picture_state(), dir, side)', body)
+        self.assertIn('min(WALL_MOUNT_OFFSET, gap)', body)
+        self.assertIn('return "toilet10"', proc(self.source, '/obj/structure/toilet/wall_mount_picture_state('))
 
     def test_fixtures_back_onto_walls_when_built_or_placed(self):
         stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8')

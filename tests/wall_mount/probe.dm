@@ -106,7 +106,8 @@ var/wall_mount_runtime = null
 
 	B.wall_mount_apply(NORTH)
 	wall_mount_assert(B.wall_mount_dir == NORTH && !B.density && B.anchored, "fixed_state")
-	wall_mount_assert(B.pixel_y == 10 && B.pixel_x == 0, "pushed_back_to_wall")
+	// The tool bench picture leaves 7 clear rows at its top: it moves 7 px, not 10, so it never covers the wall.
+	wall_mount_assert(B.pixel_y == 7 && B.pixel_x == 0, "pushed_back_to_wall_without_overlap")
 	wall_mount_assert(spot.Enter(H), "walk_past_fixed_bench")
 	wall_mount_assert(B.can_use(H), "still_usable_beside")
 
@@ -128,12 +129,17 @@ var/wall_mount_runtime = null
 	wall_mount_assert(!spot.Enter(H), "taken_down_blocks_again")
 	wall_mount_assert(B.toggle_anchor(H) && !B.anchored, "wrench_works_again")
 
-	// A loose piece is fastened down when it goes on the wall; east and west walls push sideways.
+	// A loose piece is fastened down when it goes on the wall. The desk is full width, so on an east wall it does not move.
 	var/obj/structure/writing_desk/D = new(locate(11, 9, 1))
 	D.anchored = FALSE
 	wall_mount_assert(D.wall_mount_find_side(NORTH) == EAST, "finds_east_wall")
 	D.wall_mount_apply(EAST)
-	wall_mount_assert(D.anchored && D.pixel_x == 10 && D.pixel_y == 0, "east_wall_fastens_and_shifts")
+	wall_mount_assert(D.anchored && D.pixel_x == 0 && D.pixel_y == 0, "east_wall_fastens_full_width_stays")
+	D.wall_mount_release()
+	var/obj/structure/bookcase/NB = new(locate(8, 8, 1))
+	NB.wall_mount_apply(NORTH)
+	wall_mount_assert(NB.pixel_y == min(10, wall_mount_picture_gap(NB.icon, NB.icon_state, NB.dir, NORTH)), "bookcase_capped_by_picture")
+	qdel(NB)
 
 	// Plumbing fixtures: offered the action, back onto the wall and sit flush by their own picture.
 	for (var/path in list(/obj/structure/sink, /obj/structure/sink/kitchen, /obj/structure/toilet, /obj/structure/urinal, /obj/structure/shower))
@@ -167,11 +173,15 @@ var/wall_mount_runtime = null
 	var/obj/structure/sink/kitchen/KS = new(east_spot)
 	wall_mount_assert(wall_fixture_after_build(KS, H) && KS.dir == WEST && KS.pixel_x == 12, "kitchen_sink_east_wall_offset")
 	qdel(KS)
-	// A toilet on a north wall faces south and moves up 3 px; a urinal refuses a south wall.
+	// A toilet on a north wall faces south and stays put (its raised lid reaches the top); on a south wall it moves 1 px. A urinal refuses a south wall.
 	var/obj/structure/toilet/T = new(sink_spot)
 	wall_mount_assert(T.wall_mount_find_side(SOUTH) == NORTH, "toilet_finds_north")
 	T.wall_mount_apply(NORTH)
-	wall_mount_assert(T.dir == SOUTH && T.pixel_y == 3, "toilet_north_offset")
+	wall_mount_assert(T.dir == SOUTH && T.pixel_y == 0, "toilet_north_offset")
+	T.wall_mount_release()
+	T.loc = locate(8, 10, 1)
+	T.wall_mount_apply(SOUTH)
+	wall_mount_assert(T.dir == NORTH && T.pixel_y == -1, "toilet_south_offset")
 	qdel(T)
 	var/obj/structure/urinal/U = new(locate(8, 10, 1))
 	wall_mount_assert(U.wall_mount_refusal(SOUTH) && !U.wall_mount_find_side(), "urinal_no_south_wall")
