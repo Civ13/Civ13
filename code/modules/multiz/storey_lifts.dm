@@ -33,7 +33,7 @@
 // Pixels the car drifts the way it goes while it is wound.
 #define STOREY_LIFT_DRIFT 10
 // Pixels short of the new storey it glides in from, and the deciseconds it takes.
-#define STOREY_LIFT_ARRIVE 12
+#define STOREY_LIFT_ARRIVE 8
 #define STOREY_LIFT_SETTLE 5
 // Tiles within which a player has to be for the ride to be drawn.
 #define STOREY_LIFT_GLIDE_RANGE 12

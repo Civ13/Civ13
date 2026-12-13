@@ -245,7 +245,7 @@
 	if (up)
 		icon_state = "drop_ladder"
 		transform = null
-		animate(src, transform = drop_ladder_up_matrix(), time = DROP_LADDER_HAUL_TIME, easing = SINE_EASING | EASE_OUT)
+		animate(src, transform = drop_ladder_up_matrix(), time = DROP_LADDER_HAUL_TIME, easing = SINE_EASING | EASE_IN)
 		animate(icon_state = "drop_ladder_up", transform = null, time = 0)
 		return
 	icon_state = "drop_ladder"
