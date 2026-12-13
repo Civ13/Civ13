@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '3b943ec67b84af2cb7ab8aa528ac121c1fc0c5f3'
+WIKI_REVIEWED_REVISION = '4d8218b61cec6b42a897a2e3a124a2f885e45daa'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -143,7 +143,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Breeding_and_Genetics.md': ('ec7bc6981c2b7a39393fb50d5b276b2dae486f7a7f01820c028f85be3fec9208', 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation'),
     'guides/Guide_to_Farming.md': ('dc7447152d7658cab631b6ce44a4dcc493a5a1871751f54ed3e4ee33c0ad8abc', 'farming farm plant crops soil water frost mulch cloche'),
     'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
-    'guides/Guide_to_Hygiene.md': ('a9cf1f550169b59865cf6ad9d1b36588aef52924453cb03b734017bf367d6f60', 'hygiene clean washing soap detergent laundry'),
+    'guides/Guide_to_Hygiene.md': ('73151a0d0edf3255d3c651560189048e0d8b2092873699f966353de6195a72a1', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('45c6b116aff01a4dc02bfb84f7826c80570032b68275194b66818c54d8d4f9d5', 'leadership squad leader officer commander artillery coordinates'),
     'guides/Guide_to_Medical.md': ('3fc89f330a5839b7b0ac182142c2e94b4b79581a230e883c43ff5ee98e107bdb', 'medical heal injury wound surgery'),
     'guides/Guide_to_Treatments.md': ('35748974676a06a15df90e90f5f1f4bf97ba364addf6176d83d5afd9bd34ff71', 'treatment treatments ailment illness cure remedy first aid'),
@@ -211,7 +211,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Computers.md': ('d9a9821e961dbaffa404b27d8d6a35ecc7e58a601612c5b1761aa6b130ea7be8', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),
     'guides/Guide_to_Flint.md': ('7ed155ab6e1da94bdc9e54cb948e434d59341d73325ba8f7d0107d5930c513ad', 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint'),
-    'guides/Guide_to_Floods.md': ('82776a18922ce15756846327208f4da963b2ccf0579b511c9917cf37bdd9879b', 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream'),
+    'guides/Guide_to_Floods.md': ('c37083e90e8c024257a6bd717d866793db9242e7cbe5a882ef1f5e7e042cda2d', 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream'),
     'guides/Guide_to_HUD.md': ('24828d38555a19e0dffe4cb82d4de8f7366ce840e64059e1bc2603ffabdca9d9', 'hud interface scale bigger smaller resize move tiles lock reset widescreen side panel window hover names customize customizing layout status display mfd condition gear dirty context display travel room work dock remember place'),
     'guides/Guide_to_Industrial_Milling.md': ('db5b9a6e528406826983eebcf58de1f2e29268ebe03f87e27f75cf0e47c621c6', 'industrial milling ball mill stamp battery flotation concentrate tailings ore plant'),
     'guides/Guide_to_Integrated_Circuits.md': ('01d23f4d3db94d087115db903ee22978c4652a11237df23ec3056ad70d1d2d9f', 'integrated circuits circuit chip chips silicon wafer transistor microprocessor fabrication'),
