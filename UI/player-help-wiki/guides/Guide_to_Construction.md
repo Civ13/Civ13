@@ -125,6 +125,17 @@ A few more details about particular materials.
 
 - 10 units of water + 1 dirt pile = 1 clay
 
+### Cob and adobe
+
+Cob and adobe are earth walls made from clay and straw. They need no kiln and no tools. Click a pile of **straw** with a **clay** lump (1 clay + 1 straw) and choose what to make:
+
+- **Cob** is clay and straw trodden together and piled straight onto the wall. Use a heap in hand to lay the first lift, then add three more. Each lift has to firm up for about a minute and a half before the next goes on, and you can't lay cob in the rain under open sky. It is slow to raise, but it makes the warmest earth wall.
+- **Adobe bricks** come out wet. Leave them for about five minutes to dry; bricks left out in the rain stay wet. Dry bricks lay course after course with no waiting: use them in hand for the first course, then add three more.
+
+When the last lift or course goes on, you choose whether it stays a wall or becomes a doorway or a window.
+
+Both walls are heavy, so they even out the heat of the day and the cold of the night (see [Keeping a building warm](#keeping-a-building-warm)). They don't burn, but they are softer than stone against rams and shot. Bare earth weathers twice as fast as an ordinary earth wall. A coat of [limewash or paint](Guide_to_Homes.md) protects it while the coat lasts. Examining a bare wall reminds you of this.
+
 ### Concrete
 
 Concrete floors, roofs, pillars and bridge spans are built from **concrete blocks**, and concrete blocks come out of a **cement mixer**.
@@ -1420,13 +1431,20 @@ A roof keeps off the rain, but on its own it only breaks the wind, a few degrees
 
 **What the room is built from.** Each wall, door and window round the room counts:
 
-| Edge | Holds warmth |
-| --- | --- |
-| Caves and the map's own walls | Very well |
-| Earth, clay, adobe, sandbag and snow walls | Very well |
-| Stone, brick, thatch and hide walls | Well |
-| Wood and concrete walls; a closed door | Fairly well |
-| Bamboo and cloth walls; glass windows; metal walls | Poorly |
+| Edge | Holds warmth | Weight |
+| --- | --- | --- |
+| Caves and the map's own walls | Very well | Heavy |
+| Earth, clay, sod and sandbag walls | Very well | Heavy |
+| Cob walls | Very well | Heavy |
+| Snow and ice walls | Very well | Light |
+| Adobe walls | Well | Heaviest |
+| Thatch and hide walls | Well | Light |
+| Stone and brick walls | Fairly well | Heavy |
+| Concrete walls | Fairly well | Heavy |
+| Wood walls; a closed door | Fairly well | Light |
+| Bamboo and cloth walls; glass windows; metal walls | Poorly | Light |
+
+**Heavy and light walls.** Heavy walls (earth, cob, adobe, stone, brick, concrete) soak up the day's heat and give it back at night, so a room inside them stays much the same from morning to afternoon. Part of a heat wave or a blizzard stays outside too. Light walls (wood, thatch, metal, glass) follow the air outside, so the room is hot in the afternoon and cold before dawn. The price of heavy walls is that a fire takes more to warm the room. Adobe suits hot, dry lands with big swings between day and night. Cob is the warmer choice for cold lands. Stone is the strongest but needs a lining to be warm. **Judge This Room** says whether the walls are heavy or light.
 
 **Draughts.** An open door, an empty window frame, a missing wall or a roofed floor that runs straight out under the sky is a gap. A room with a gap is draughty and keeps only half its warmth. Close the door behind you.
 

@@ -773,7 +773,9 @@ SUITES = {
         'paths': ('tests/storey_reach/',), 'shared_paths': (
             'code/modules/multiz/loft_storeys.dm',
             'code/_helpers/game.dm',
-            'code/_onclick/adjacent.dm')},
+            'code/_onclick/adjacent.dm',
+            'code/game/objects/structures/religious.dm',
+            'code/game/mob/living/carbon/human/severe_disease.dm')},
     # Routes across storeys: Ctrl+click and walk_to plan up stairs, across lofts, through hatches.
     'storey_routes': {'files': ('tests/storey_routes/test_sources.py',),
         'paths': ('tests/storey_routes/', 'code/modules/multiz/storey_routes.dm'), 'shared_paths': (
@@ -913,10 +915,10 @@ SUITES = {
         'paths': ('tests/hvac_ducts/', 'code/modules/1713/hvac_ducts.dm', 'icons/obj/hvac.dmi',
             'tests/sprites/create_hvac.py')},
     # Water towers, sand filters, chlorinators, leach fields and sewage works.
-    'water_treatment': {'files': ('tests/water_treatment/test_sources.py',),
+    'water_treatment_works': {'files': ('tests/water_treatment/test_sources.py',),
         'paths': ('tests/water_treatment/', 'code/modules/1713/water_treatment.dm', 'docs/water-treatment.md',
             'icons/obj/water_treatment.dmi', 'icons/obj/water_tower.dmi', 'tests/sprites/create_water_treatment.py'), 'shared_paths': (
-            'code/modules/1713/aqueducts.dm', 'code/modules/1713/factory_pipes.dm', 'code/modules/1713/sewers.dm')},
+            'code/modules/1713/aqueducts.dm', 'code/modules/1713/factory_pipes.dm', 'code/modules/1713/sewers.dm', 'civ13.dme')},
     # Sinks, toilets, urinals, showers and tubs on the water mains and sewer.
     'mains_fixtures': {'files': ('tests/mains_fixtures/test_sources.py',),
         'paths': ('tests/mains_fixtures/', 'code/modules/1713/mains_fixtures.dm', 'docs/mains-fixtures.md'), 'shared_paths': (
@@ -3107,6 +3109,12 @@ SUITES = {
     'forbidden_patterns': {'files': ('tests/forbidden_patterns/test_forbidden_patterns.py',),
         'paths': ('tests/forbidden_patterns/', 'scripts/check_forbidden_patterns.py',
                   'tools/lint/forbidden_patterns_baseline.json'), 'shared_paths': ()},
+    # Scanner, rule and comparison contracts for scripts/check_player_text.py; stdlib only.
+    # The review of a change's own text is an advisory step of the baseline job,
+    # so game source changes do not select this suite.
+    'player_text': {'files': ('tests/player_text/test_player_text.py',),
+        'paths': ('tests/player_text/', 'scripts/check_player_text.py', 'tools/lint/player_text.json',
+                  'docs/player-text-check.md'), 'shared_paths': ()},
     # Dreamchecker output parsing and baseline ratchet; synthetic log, no download.
     'dreamchecker_lint': {'files': ('tests/dreamchecker_lint/test_dreamchecker_lint.py',),
         'paths': ('tests/dreamchecker_lint/', 'scripts/dreamchecker_lint.py', 'tools/lint/dreamchecker.json',
@@ -3739,6 +3747,10 @@ SUITES = {
         'paths': ('tests/log_wall_building/', 'code/game/objects/covers_types/log_wall_building.dm',
                   'code/game/objects/covers_types/cover_walltypes.dm', 'code/game/objects/building_insulation.dm',
                   'icons/obj/log_wall_build.dmi', 'tests/sprites/create_log_wall_build.py')},
+    'earth_building': {'files': ('tests/earth_building/test_earth_building.py',),
+        'paths': ('tests/earth_building/', 'code/modules/1713/earth_building.dm',
+                  'icons/obj/earth_building.dmi', 'tests/sprites/create_earth_building.py'),
+        'shared_paths': ('code/game/objects/building_insulation.dm', 'code/modules/1713/weather.dm')},
     'fire_smoke_breathing': {'files': ('tests/fire_smoke/test_breathing.py',),
         'paths': ('tests/fire_smoke/', 'code/modules/1713/fire_smoke.dm')},
     'firefighting': {'files': ('tests/firefighting/test_firefighting.py',),
@@ -3827,6 +3839,9 @@ SUITES = {
         'paths': ('tests/butter/', 'code/modules/1713/butter.dm', 'tests/sprites/create_butter.py')},
     'syrups': {'files': ('tests/syrups/test_syrups.py',),
         'paths': ('tests/syrups/', 'code/modules/1713/syrups.dm')},
+    'food_carriers': {'files': ('tests/food_carriers/test_food_carriers.py',),
+        'paths': ('tests/food_carriers/', 'code/modules/1713/food_carriers.dm',
+                  'icons/obj/food_carriers.dmi', 'tests/sprites/create_food_carriers.py')},
     'cooked_dishes': {'files': ('tests/cooked_dishes/test_cooked_dishes.py',),
         'paths': ('tests/cooked_dishes/', 'code/game/objects/structures/kitchen/cooked_dishes.dm',
                   'docs/cooked-dishes.md')},

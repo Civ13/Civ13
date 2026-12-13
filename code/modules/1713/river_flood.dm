@@ -397,6 +397,8 @@ var/global/next_river_flood_tick = 0
 		if (down[i])
 			incoming[down[i]] = (incoming[down[i]] || 0) + released
 	step_hollows()
+	// Pumps down in cellars and mines dug as storeys (flood_storey_cellars.dm).
+	storey_cellars_minute()
 	stages_changed()
 
 // Reach id of a tile (0 none) and the stage that floods it (null for none).

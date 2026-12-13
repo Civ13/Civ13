@@ -239,7 +239,6 @@
 /obj/item/weapon/photo id
 /obj/item/weapon/reagent_containers/food/drinks/clay/bigclaypot icon_state
 /obj/item/weapon/reagent_containers/food/drinks/clay/smallclaypot icon_state
-/obj/item/weapon/reagent_containers/food/snacks/frogegg icon_state
 /obj/item/weapon/reagent_containers/food/snacks/hardtack/hardtacknale icon_state
 /obj/item/weapon/reagent_containers/pill icon_state
 /obj/item/weapon/soap/deluxe desc
@@ -401,11 +400,10 @@
 /obj/item/weapon/hiddenstash/makarov item_state
 /obj/item/weapon/reagent_containers/food/drinks/clay/clayjug icon_state
 /obj/item/weapon/reagent_containers/food/drinks/clay/claypot icon_state
-/obj/item/weapon/reagent_containers/food/snacks/cheeseburger icon_state
+/obj/item/weapon/reagent_containers/food/snacks/donut icon_state
+/obj/item/weapon/reagent_containers/food/snacks/donut is_decorated
 /obj/item/weapon/reagent_containers/food/snacks/donut/berry icon_state
 /obj/item/weapon/reagent_containers/food/snacks/donut/berry is_decorated
-/obj/item/weapon/reagent_containers/food/snacks/donut/chocolate icon_state
-/obj/item/weapon/reagent_containers/food/snacks/donut/chocolate is_decorated
 /obj/item/weapon/reagent_containers/food/snacks/hardtack icon_state
 /obj/item/weapon/reagent_containers/food/snacks/hardtack/hardtacknbeer icon_state
 /obj/item/weapon/reagent_containers/food/snacks/hardtack/hardtacknopium icon_state

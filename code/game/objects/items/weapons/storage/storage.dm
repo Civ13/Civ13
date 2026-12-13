@@ -36,6 +36,7 @@
 	var/use_sound = "rustle"	//sound played when used. null for no sound.
 	var/base_icon = ""
 	var/list/startswith
+	var/food_keeping = 0 // decay step for food carried inside; 0 = ordinary carrying (food_carriers.dm)
 
 // Storage screen objects and viewers are rebuilt per runtime.  Skipping these
 // fields on import also preserves constructor-created controls from old saves.

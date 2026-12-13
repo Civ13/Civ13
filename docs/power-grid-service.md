@@ -90,3 +90,34 @@ MV and a hundredth again on HV, on top of the flat loss of non-copper metals.
 An idle grid loses nothing. The cable and the meter show the grid's tier and
 line loss. Concrete poles carry overhead wires up to twelve tiles; a wire is
 held to the shorter reach of its two poles.
+
+## Ratings and protection
+
+Every cable is rated for the power it carries (`machinery/power_protection.dm`):
+500 kW on LV, 10 MW on MV and 500 MW on HV, scaled by the metal's
+conductivity against copper (iron cable carries 85 kW). A grid is rated by its
+weakest cable, which the cable and the meter show along with the loading.
+
+When the grid's reserved demand passes the rating and nothing protects it,
+the weakest cable crackles and sparks; if the overload is still there five
+seconds later the cable burns through, and a quarter of the time it starts a
+fire. A fuse box, circuit breaker or isolator switch secured on a cable can
+open that cable, which then joins neither side. A fuse (10-500 kW) blows when
+the grid draws past its rating and is rewired with a cable coil. A breaker
+(50 kW-250 MW) trips the same way and is closed by hand. An isolator never
+trips; it opens and closes by hand to split a grid or make a section dead.
+When several devices on one grid are passed, only the lowest-set one opens.
+
+## Transmission
+
+High-voltage (HV) cable (`machinery/power_transmission.dm`, High Voltage
+Transmission node) loses a hundredth of MV's share per tile and is rated
+500 MW. It joins only HV cable, laid on the ground as a buried run or strung
+overhead between transmission pylons. A pylon stands on HV cable, strings
+lines from HV cable coil to another pylon up to 30 tiles away, carries no
+other tier and feeds no machines; wooden and concrete poles never carry HV.
+Pole hooks: `carries_tier()`, `span_coil_type()` and `span_rise()`.
+
+A substation transformer (99%, 5 MW) steps HV down to MV for a town; Alt-click
+while it is off steps a station's MV up onto the line. The mercury-arc
+rectifier (95%, 2 MW, one way only) turns a large AC supply into DC.

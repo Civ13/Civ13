@@ -1,8 +1,8 @@
 // AC/DC current fixture (tests/power_current/README.md). Run with
 // python3 tests/ecology_spawning/run_linux.py . tests/power_current/probe.dm 300
 /world
-	maxx = 40
-	maxy = 24
+	maxx = 72
+	maxy = 34
 	maxz = 1
 	turf = /turf/floor/plating
 	area = /area/caribbean
@@ -287,6 +287,197 @@ var/global/pc_failures = 0
 		var/obj/structure/power_point/pole/W1 = new(locate(14, 19, 1))
 		pc_check("concrete poles span twelve tiles", P1.span_ok(P2) ? 1 : 0, 1)
 		pc_check("concrete to wooden is held to eight", P1.span_ok(W1) ? 1 : 0, 0)
+
+		// Ratings: the weakest cable rates the grid.
+		var/obj/structure/cable/rate_cu = pc_cable(34, 2)
+		var/obj/structure/cable/rate_fe = new /obj/structure/cable(locate(36, 2, 1))
+		rate_fe.cable_color = "iron"
+		var/obj/structure/cable/rate_mv = pc_cable(38, 2, /obj/structure/cable/medium_voltage)
+		pc_check("copper LV cable is rated 500 kW", rate_cu.cable_rating(), 500)
+		pc_check("iron LV cable is rated at its conductivity", rate_fe.cable_rating(), 85)
+		pc_check("MV cable is rated 10 MW", rate_mv.cable_rating(), 10000)
+
+		// A fuse blows when the grid draws past it, and is rewired.
+		var/list/fuse_run = list()
+		for (var/x in 2 to 8)
+			fuse_run += pc_cable(x, 26)
+		var/obj/structure/engine/pc_tester/fuse_gen = new(locate(2, 26, 1))
+		fuse_gen.maxpower = 100
+		pc_attach(fuse_run[1], fuse_gen)
+		var/obj/structure/pc_lamp/fuse_lamp = new(locate(8, 26, 1))
+		fuse_lamp.powerneeded = 40
+		pc_attach(fuse_run[7], fuse_lamp)
+		var/obj/structure/power_protection/F = new(locate(5, 26, 1))
+		F.trip_rating = 25
+		F.anchored = TRUE
+		pc_check("fuse box secures on a cable", F.attach_cable() ? 1 : 0, 1)
+		var/obj/structure/cable/fuse_cable = fuse_run[4]
+		var/obj/structure/cable/fuse_far = fuse_run[7]
+		fuse_lamp.draw_cable_power()
+		pc_check("40 kW past a 25 kW fuse blows it", F.open ? 1 : 0, 1)
+		pc_check("blown fuse cuts its cable", fuse_cable.protection_open ? 1 : 0, 1)
+		pc_check("blown fuse shows blown", F.icon_state, "fuse_box_blown")
+		fuse_far.rebuild_supply()
+		pc_check("the load side of a blown fuse is dead", fuse_far.powerflow, 0)
+		F.open = FALSE
+		F.tripped = FALSE
+		F.trip_rating = 50
+		F.apply_state()
+		pc_check("rewired 50 kW fuse carries the lamp", fuse_lamp.draw_cable_power() ? 1 : 0, 1)
+		pc_check("rewired fuse holds", F.open ? 1 : 0, 0)
+
+		// An isolator never trips but splits the grid when opened by hand.
+		var/list/iso_run = list()
+		for (var/x in 2 to 6)
+			iso_run += pc_cable(x, 28)
+		var/obj/structure/engine/pc_tester/iso_gen = new(locate(2, 28, 1))
+		pc_attach(iso_run[1], iso_gen)
+		var/obj/structure/pc_lamp/iso_lamp = new(locate(6, 28, 1))
+		pc_attach(iso_run[5], iso_lamp)
+		var/obj/structure/power_protection/isolator/I = new(locate(4, 28, 1))
+		I.anchored = TRUE
+		I.attach_cable()
+		pc_check("lamp runs through a closed isolator", iso_lamp.draw_cable_power() ? 1 : 0, 1)
+		pc_check("isolator never trips by itself", I.open ? 1 : 0, 0)
+		var/obj/structure/cable/iso_near = iso_run[1]
+		var/obj/structure/cable/iso_far = iso_run[5]
+		pc_check("closed isolator is one grid", iso_near.component_id == iso_far.component_id ? 1 : 0, 1)
+		I.open = TRUE
+		I.apply_state()
+		pc_check("open isolator splits the grid", iso_near.component_id != iso_far.component_id ? 1 : 0, 1)
+		pc_check("open isolator shows open", I.icon_state, "isolator_open")
+
+		// A breaker holds under its setting and trips over it.
+		var/list/brk_run = list()
+		for (var/x in 2 to 7)
+			brk_run += pc_cable(x, 30)
+		var/obj/structure/engine/pc_tester/brk_gen = new(locate(2, 30, 1))
+		brk_gen.maxpower = 200
+		pc_attach(brk_run[1], brk_gen)
+		var/obj/structure/power_protection/breaker/B = new(locate(4, 30, 1))
+		B.trip_rating = 50
+		B.anchored = TRUE
+		B.attach_cable()
+		var/obj/structure/pc_lamp/brk_a = new(locate(6, 30, 1))
+		brk_a.powerneeded = 40
+		pc_attach(brk_run[5], brk_a)
+		brk_a.draw_cable_power()
+		pc_check("breaker holds under its setting", B.open ? 1 : 0, 0)
+		var/obj/structure/pc_lamp/brk_b = new(locate(7, 30, 1))
+		brk_b.powerneeded = 40
+		pc_attach(brk_run[6], brk_b)
+		brk_b.draw_cable_power()
+		pc_check("breaker trips past its setting", B.open ? 1 : 0, 1)
+		pc_check("tripped breaker shows tripped", B.icon_state, "breaker_tripped")
+
+		// Unprotected overload: sparks first, then the weakest cable burns out.
+		var/list/hot_run = list()
+		for (var/x in 2 to 6)
+			var/obj/structure/cable/hot = new /obj/structure/cable(locate(x, 32, 1))
+			hot.cable_color = "iron"
+			hot.link_end_neighbors()
+			hot_run += hot
+		var/obj/structure/engine/pc_tester/hot_gen = new(locate(2, 32, 1))
+		hot_gen.maxpower = 200
+		pc_attach(hot_run[1], hot_gen)
+		var/obj/structure/pc_lamp/hot_lamp = new(locate(6, 32, 1))
+		hot_lamp.powerneeded = 150
+		pc_attach(hot_run[5], hot_lamp)
+		hot_lamp.draw_cable_power()
+		var/obj/structure/cable/hot_end = hot_run[5]
+		pc_check("overloaded iron grid is rated 85 kW", hot_end.grid_rating, 85)
+		pc_check("overload starts the burn timer", hot_end.grid_overload_since > 0 ? 1 : 0, 1)
+		var/burned = 0
+		for (var/obj/structure/cable/hot in hot_run)
+			if (QDELETED(hot))
+				burned++
+		pc_check("nothing burns at once", burned, 0)
+		sleep(POWER_OVERLOAD_BURN_TIME + 1)
+		hot_lamp.draw_cable_power()
+		hot_end.rebuild_supply()
+		burned = 0
+		for (var/obj/structure/cable/hot in hot_run)
+			if (QDELETED(hot))
+				burned++
+		pc_check("a held overload burns out one cable", burned, 1)
+
+		// ---------------- transmission (power_transmission.dm), x 42 and up
+		var/obj/structure/cable/hv_a = pc_cable(42, 2, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/mv_b = pc_cable(43, 2, /obj/structure/cable/medium_voltage)
+		hv_a.rebuild_supply()
+		mv_b.rebuild_supply()
+		pc_check("HV cable never joins MV cable", hv_a.component_id != mv_b.component_id ? 1 : 0, 1)
+		pc_check("HV cable is rated 500 MW", hv_a.cable_rating(), 500000)
+		pc_check("HV cable salvages as an HV coil", cable_coil_type("hv"), /obj/item/stack/cable_coil/high_voltage)
+		// Two pylons 24 tiles apart carry one HV line.
+		var/obj/structure/cable/hv_left = pc_cable(42, 6, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/hv_right = pc_cable(72, 6, /obj/structure/cable/high_voltage)
+		var/obj/structure/engine/pc_tester/hv_gen = new(locate(72, 6, 1))
+		hv_gen.maxpower = 300
+		hv_gen.generator_current = POWER_AC
+		pc_attach(hv_right, hv_gen)
+		var/obj/structure/power_point/pole/pylon/PY1 = new(locate(42, 6, 1))
+		var/obj/structure/power_point/pole/pylon/PY2 = new(locate(72, 6, 1))
+		PY1.anchored = TRUE
+		PY1.attach_cable()
+		PY2.anchored = TRUE
+		PY2.attach_cable()
+		pc_check("pylons span thirty tiles", PY1.span_ok(PY2) ? 1 : 0, 1)
+		pc_check("HV line strung between pylons", PY1.link_span(PY2) ? 1 : 0, 1)
+		hv_left.rebuild_supply()
+		pc_check("the line makes one HV grid", hv_left.component_id == hv_right.component_id ? 1 : 0, 1)
+		pc_check("the far end carries the station's supply", hv_left.powerflow > 0 ? 1 : 0, 1)
+		pc_check("pylons string only HV coil", PY1.span_coil_type(), /obj/item/stack/cable_coil/high_voltage)
+		var/obj/structure/power_point/pole/wooden_on_hv = new(locate(44, 6, 1))
+		pc_check("a wooden pole cannot carry HV overhead", wooden_on_hv.carries_tier(POWER_TIER_HV) ? 1 : 0, 0)
+		pc_check("a pylon carries nothing but HV", PY1.carries_tier(POWER_TIER_MV) ? 1 : 0, 0)
+		var/obj/structure/pc_lamp/under_pylon = new(locate(43, 6, 1))
+		pc_check("a pylon feeds no machines", PY1.can_serve(under_pylon) ? 1 : 0, 0)
+		qdel(wooden_on_hv)
+		// A substation steps HV down to MV.
+		var/obj/structure/cable/sub_hv1 = pc_cable(48, 10, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/sub_hv2 = pc_cable(49, 10, /obj/structure/cable/high_voltage)
+		var/obj/structure/engine/pc_tester/sub_gen = new(locate(48, 10, 1))
+		sub_gen.maxpower = 300
+		sub_gen.generator_current = POWER_AC
+		pc_attach(sub_hv1, sub_gen)
+		var/obj/structure/civ_generator/power_converter/transformer/substation/SUB = new(locate(50, 10, 1))
+		SUB.set_dir(EAST)
+		SUB.anchored = TRUE
+		var/obj/structure/cable/sub_mv1 = pc_cable(50, 10, /obj/structure/cable/medium_voltage)
+		var/obj/structure/cable/sub_mv2 = pc_cable(51, 10, /obj/structure/cable/medium_voltage)
+		pc_attach(sub_mv1, SUB)
+		sub_hv2.rebuild_supply()
+		sub_mv2.rebuild_supply()
+		SUB.enabled = TRUE
+		SUB.settle_generation()
+		pc_check("substation has no complaint", SUB.status, "")
+		pc_check("substation puts power on the MV run", sub_mv2.powerflow > 0 ? 1 : 0, 1)
+		pc_check("the town's MV grid is AC", sub_mv2.grid_current, POWER_AC)
+		// A mercury-arc rectifier turns AC into DC.
+		var/obj/structure/cable/rec_in1 = pc_cable(54, 12)
+		var/obj/structure/cable/rec_in2 = pc_cable(55, 12)
+		var/obj/structure/engine/pc_tester/rec_gen = new(locate(54, 12, 1))
+		rec_gen.maxpower = 100
+		rec_gen.generator_current = POWER_AC
+		pc_attach(rec_in1, rec_gen)
+		var/obj/structure/civ_generator/power_converter/mercury_arc/MA = new(locate(56, 12, 1))
+		MA.set_dir(EAST)
+		MA.anchored = TRUE
+		var/obj/structure/cable/rec_out1 = pc_cable(56, 12)
+		var/obj/structure/cable/rec_out2 = pc_cable(57, 12)
+		pc_attach(rec_out1, MA)
+		var/obj/structure/pc_lamp/dc/dc_bath = new(locate(57, 12, 1))
+		pc_attach(rec_out2, dc_bath)
+		rec_in2.rebuild_supply()
+		MA.enabled = TRUE
+		MA.settle_generation()
+		pc_check("rectifier output grid is DC", rec_out2.grid_current, POWER_DC)
+		dc_bath.draw_cable_power()
+		sleep(11)
+		MA.settle_generation()
+		pc_check("a DC load runs on the rectifier", dc_bath.draw_cable_power() ? 1 : 0, 1)
+		pc_check("the rectifier only works one way", MA.reversible ? 1 : 0, 0)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++

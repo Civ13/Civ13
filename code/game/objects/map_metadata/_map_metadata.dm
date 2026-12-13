@@ -37,6 +37,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	simulated = FALSE
 	invisibility = 0
 	var/ID = null // MUST be text, or aspects will break
+	var/pins_zone_weather = FALSE // TRUE when the map script sets wet weather on its own areas (weather_zones_wet)
 	var/no_winner = "Neither side has captured the other side's base."
 	var/capture_objective_name = null // shared capture countdown: objective name, or null for "<defender> base"
 	var/capture_verb = "have" // shared capture countdown: "The <army> have captured..."

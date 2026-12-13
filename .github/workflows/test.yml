@@ -204,6 +204,21 @@ jobs:
           fi
           tail -n 3 .ci/baseline/forbidden_patterns.log >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+      - name: Review player-facing text this change adds
+        # Advisory annotations and job summary only; see docs/player-text-check.md.
+        if: always() && steps.baseline.outcome != 'skipped' && steps.baseline.outcome != ''
+        continue-on-error: true
+        env:
+          PLAYER_TEXT_BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.comparison_base || github.event.pull_request.base.sha || github.event.before || '' }}
+          BACKLOG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+        run: |
+          mkdir -p .ci/baseline
+          if [ -n "$PLAYER_TEXT_BASE" ] && [ "$PLAYER_TEXT_BASE" != "0000000000000000000000000000000000000000" ]; then
+            python3 -B scripts/check_player_text.py --base "$PLAYER_TEXT_BASE" --github --json .ci/baseline/player_text.json | tee .ci/baseline/player_text.log
+          fi
+          if [ "$BACKLOG" = "true" ]; then
+            python3 -B scripts/check_player_text.py --all --github --report .ci/baseline/player_text_backlog.md | tee -a .ci/baseline/player_text.log
+          fi
       - name: Retain offline commands, counts, logs and skips
         if: always() && steps.baseline.outcome != 'skipped' && steps.baseline.outcome != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -2887,6 +2902,13 @@ jobs:
           source "$PWD/BYOND/byond/bin/byondsetup"
           /usr/bin/python3 tests/decal_decay/run.py --byond-bin "$PWD/BYOND/byond/bin"
           /usr/bin/python3 tests/decal_decay/run.py --byond-bin "$PWD/BYOND/byond/bin" --baseline
+
+      - name: Verify weather events (storm boxes, cleanable cells, snowy tiles)
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/weather_events')
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          /usr/bin/python3 tests/weather_events/run.py --byond-bin "$PWD/BYOND/byond/bin"
 
       - name: Verify production food progression and seed-consumption negative control
         id: food_progression

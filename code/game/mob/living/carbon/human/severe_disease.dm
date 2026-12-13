@@ -219,7 +219,8 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 			chance = FLU_ADJACENT_CHANCE
 		else
 			if (!seen)
-				seen = dview(2, get_turf(src))
+				// Sees those up on a storey or down in a cellar too; the floor between was checked above.
+				seen = storey_dview(2, get_turf(src))
 			if (!(H in seen))
 				continue
 			chance = PLAGUE_NEARBY_CHANCE * (H.stat == DEAD ? 3 : 1)
@@ -249,8 +250,9 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 	if (world.time < last_flu_sneeze + FLU_SNEEZE_COOLDOWN)
 		return
 	last_flu_sneeze = world.time
-	for (var/mob/living/human/H in dview(2, get_turf(src)))
-		if (H == src)
+	for (var/mob/living/human/H in storey_dview(2, get_turf(src)))
+		// A sneeze stays on its own storey: a floor stops it (loft_storeys.dm).
+		if (H == src || storey_blocks(src, H))
 			continue
 		var/chance = FLU_SNEEZE_CHANCE * H.infection_chance_scale("flu")
 		if (istype(H.wear_mask, /obj/item/clothing/mask/sterile))

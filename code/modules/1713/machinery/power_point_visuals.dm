@@ -36,11 +36,15 @@
 		// arctan(x, y) is counterclockwise from east; Turn() is clockwise.
 		M.Turn(-arctan(dx, dy))
 		// Centre it midway between the two insulators.
-		M.Translate(dx / 2, dy / 2 + POWER_SPAN_RISE)
+		M.Translate(dx / 2, dy / 2 + span_rise())
 		I.transform = M
 		drawn += I
 	if (drawn.len)
 		span_images = drawn
 		overlays += span_images
+
+/// Returns the height of this pole's wire insulators above its tile centre, in pixels.
+/obj/structure/power_point/pole/proc/span_rise()
+	return POWER_SPAN_RISE
 
 #undef POWER_SPAN_RISE

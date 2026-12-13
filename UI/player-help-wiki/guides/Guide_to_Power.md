@@ -17,7 +17,7 @@ Output and demand are shown in kilowatts (kW) and stored energy in watt-hours (W
 
 ## Wind, water and solar generators
 
-These feed the cable grid from the weather instead of fuel. Build them outdoors under open sky; they produce nothing indoors.
+These feed the cable grid from the weather instead of fuel. Build them outdoors under open sky; they produce nothing indoors. A flat rooftop with nothing built over it counts as open sky, so wind chargers and photovoltaic panels work up there. A cellar or a mine does not, even under an open field.
 
 | Generator | Era and research | Built from | Peak output |
 | --- | --- | --- | --- |

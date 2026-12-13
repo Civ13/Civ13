@@ -408,6 +408,29 @@ class CellarTest(unittest.TestCase):
         self.assertIsNone(re.search(r'(?<![_\w])spawn\(', pumps))
         self.assertNotIn('in world', pumps)
 
+    def test_storey_cellar_wiring(self):
+        """Cellars dug as storeys; behaviour is in storey_cellar_probe.dm."""
+        storeys = (ROOT / 'code/modules/1713/flood_storey_cellars.dm').read_text(encoding='utf-8')
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\1713\\flood_storey_cellars.dm"', dme)
+        self.assertIsNone(re.search(r'(?<![_\w])spawn\(', storeys))
+        self.assertNotIn('in world', storeys)
+        self.assertIn('var/global/list/loft_stairs_all = null\n', storeys)
+        self.assertIn('LAZYADD(loft_stairs_all, src)', storeys)
+        self.assertIn('LAZYREMOVE(loft_stairs_all, src)', storeys)
+        for define in re.findall(r'(?m)^#define (\w+)', storeys):
+            self.assertIn('#undef ' + define + '\n', storeys)
+        water = (ROOT / 'code/modules/multiz/storey_water.dm').read_text(encoding='utf-8')
+        branch = water.index('if (storey < 0 && map && storey_dug_open(T, storey))')
+        self.assertIn('return F.storey_cellar_share(T, storey)', water[branch:])
+        # The dug-storey rule comes before the street's flood depth is asked.
+        self.assertLess(branch, water.index('var/depth = flood_depth_at(T)'))
+        self.assertIn('step_hollows()\n\t// Pumps down in cellars and mines dug as storeys (flood_storey_cellars.dm).\n\tstorey_cellars_minute()', MODULE)
+        cellars = (ROOT / 'code/modules/1713/flood_cellars.dm').read_text(encoding='utf-8')
+        self.assertIn('/datum/river_flood/proc/ground_seep_under(turf/S)', cellars)
+        pumps = (ROOT / 'code/modules/1713/flood_pumps.dm').read_text(encoding='utf-8')
+        self.assertIn('return F.storey_cellar_share(loc, storey_fitting, TRUE) > 0', pumps)
+
     def test_hand_pump_redraws_when_drainage_expires(self):
         spec = importlib.util.spec_from_file_location(
             'pump_source_adapter', ROOT / 'tests/save_movement/source_adapter.py')

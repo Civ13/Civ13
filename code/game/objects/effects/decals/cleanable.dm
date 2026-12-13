@@ -2,7 +2,6 @@
 	var/list/random_icon_states = list()
 	var/decay_timer = 0
 	var/tmp/decay_deadline = null
-	var/tmp/decay_index = 0
 /obj/effect/decal/cleanable/clean_blood(var/ignore = FALSE)
 	if (!ignore)
 		qdel(src)
@@ -14,10 +13,12 @@
 		icon_state = pick(random_icon_states)
 	..()
 	cleanables += src
+	cleanable_cell_file()
 	schedule_environment_decay()
 
 /obj/effect/decal/cleanable/Destroy()
 	unregister_decay()
+	cleanable_cell_unfile()
 	cleanables -= src
 	..()
 
@@ -30,15 +31,19 @@
 /obj/effect/decal/cleanable/persistence_runtime_var(key)
 	if (key == "decay_deadline" || key == "decay_index")
 		return TRUE
+	if (key == "cleanable_cell")
+		return TRUE
 	return ..()
 
 /obj/effect/decal/cleanable/after_load()
 	..()
 	unregister_decay()
+	cleanable_cell_file()
 	schedule_environment_decay()
 
 /obj/effect/decal/cleanable/Del()
 	unregister_decay()
+	cleanable_cell_unfile()
 	cleanables -= src
 	return ..()
 
@@ -57,19 +62,12 @@
 	var/deadline = world.time + delay
 	if (isnull(decay_deadline) || deadline < decay_deadline)
 		decay_deadline = deadline
-	if (!decay_index)
-		timed_cleanables += src
-		decay_index = timed_cleanables.len
+		timed_cleanable_queue().schedule(src, decay_deadline)
 
 /// Removes this decal from the list of decaying decals.
 /obj/effect/decal/cleanable/proc/unregister_decay()
-	if (!decay_index)
-		return
-	var/obj/effect/decal/cleanable/last = timed_cleanables[timed_cleanables.len]
-	timed_cleanables[decay_index] = last
-	last.decay_index = decay_index
-	timed_cleanables.Cut(timed_cleanables.len, timed_cleanables.len + 1)
-	decay_index = 0
+	if (timed_cleanables)
+		timed_cleanables.cancel(src)
 	decay_deadline = null
 
 /obj/effect/decal/cleanable/graffiti

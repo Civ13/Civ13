@@ -170,6 +170,8 @@
 
 RECIPE: /material/leaf/,thatch roofing,/obj/item/weapon/roofbuilder/leaves,2,45,0,1,none,0,0,0,8,null
 RECIPE: /material/leaf/,woven basket,/obj/structure/storage_container/basket,6,80,1,1,storage,0,0,0,8,null
+RECIPE: /material/leaf/,leaf food wrap,/obj/item/weapon/storage/food_carrier/leaf_wrap,1,20,0,1,storage,0,0,0,8,null
+RECIPE: /material/leaf/,lidded lunch basket,/obj/item/weapon/storage/food_carrier/lunch_basket,3,60,0,1,storage,0,0,0,8,null
 RECIPE: /material/leaf/,pit lining,/obj/item/weapon/storage_pit_lining,4,40,0,1,storage,0,0,0,8,null
 RECIPE: /material/leaf/,smoke bundle,/obj/item/weapon/smoke_bundle,2,30,0,1,tools,0,0,0,8,null
 RECIPE: /material/leaf/,skep,/obj/structure/kept_hive/skep,8,160,1,1,tools,0,0,0,8,null
@@ -324,6 +326,7 @@ RECIPE: /material/wood/,money changer's table,/obj/structure/closet/crate/money_
 RECIPE: /material/wood/,field drum,/obj/item/field_music/drum,4,100,0,1,none,0,0,0,8,null
 RECIPE: /material/wood/,fife,/obj/item/field_music/fife,1,60,0,1,none,0,0,0,8,null
 RECIPE: /material/brass/,bugle,/obj/item/field_music/bugle,3,100,0,1,none,0,0,0,8,null
+RECIPE: /material/brass/,tiffin carrier,/obj/item/weapon/storage/food_carrier/tiffin,2,120,0,1,storage,0,0,0,8,null
 RECIPE: /material/wood/,bank counter,/obj/structure/closet/crate/bank_counter,10,120,1,1,economy & production,24,0,0,8,null
 RECIPE: /material/wood/,gavel block,/obj/item/weapon/gavelblock,1,30,0,1,paper & printing,0,0,0,8,null
 RECIPE: /material/wood/,gavel hammer,/obj/item/weapon/gavelhammer,1,30,0,1,paper & printing,0,0,0,8,null
@@ -854,7 +857,9 @@ RECIPE: /material/steel/,layup table,/obj/structure/layup_table,10,240,1,1,produ
 
 RECIPE: /material/cloth/,small cloth sail,/obj/item/sail,15,125,0,1,none,0,0,22,8,null
 RECIPE: /material/cloth/,life ring,/obj/item/life_ring,4,80,0,1,none,0,0,0,8,null
+RECIPE: /material/cloth/,cloth food bundle,/obj/item/weapon/storage/food_carrier/cloth_bundle,1,30,0,1,storage,0,0,0,8,null
 RECIPE: /material/copper/,sea still,/obj/structure/sea_still,10,150,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/copper/,tiffin carrier,/obj/item/weapon/storage/food_carrier/tiffin,2,120,0,1,storage,0,0,0,8,null
 RECIPE: /material/cloth/,parachute pack,/obj/item/weapon/storage/backpack/paratrooper,12,180,0,1,none,0,0,0,8,null
 RECIPE: /material/cloth/,small rug warp,/obj/item/canvas/woven,2,40,0,1,none,0,0,0,8,null
 RECIPE: /material/cloth/,runner warp,/obj/item/canvas/woven/runner,3,50,0,1,none,0,0,0,8,null
@@ -1267,6 +1272,8 @@ RECIPE: /material/plastic/,dumpster,/obj/structure/closet/crate/dumpster,5,95,1,
 
 RECIPE: /material/plastic/,trash bag,/obj/item/weapon/storage/bag/trash,1,95,0,1,storage,150,0,0,8,null
 RECIPE: /material/plastic/,plastic bag,/obj/item/weapon/storage/bag/plasticbag,0.75,95,0,1,storage,150,0,0,8,null
+RECIPE: /material/plastic/,plastic lunch box,/obj/item/weapon/storage/food_carrier/plastic_box,0.75,40,0,1,storage,0,0,0,8,null
+RECIPE: /material/plastic/,insulated lunch bag,/obj/item/weapon/storage/food_carrier/cooler_bag,1.5,80,0,1,storage,0,0,0,8,null
 RECIPE: /material/plastic/,chip pack,/obj/item/weapon/storage/foodbox/chippack,0.4,35,0,1,storage,150,0,0,8,null
 
 //*****************| PLASTIC GAS MASKS |***************************
@@ -1663,6 +1670,7 @@ RECIPE: /material/clay/,water clock,/obj/structure/water_clock,4,120,1,1,constru
 RECIPE: /material/glass/,hourglass,/obj/item/hourglass,1,60,0,1,construction,0,0,0,8,null
 RECIPE: /material/glass/,terrarium,/obj/structure/frog_terrarium,4,120,1,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,strike-a-light pouch,/obj/item/clothing/accessory/storage/belt_pouch/fire_pouch/strike_a_light,1,40,0,1,none,0,0,0,8,null
+RECIPE: /material/iron/,tin lunch pail,/obj/item/weapon/storage/food_carrier/lunch_pail,1.5,90,0,1,storage,0,0,0,8,null
 RECIPE: /material/iron/,chatelaine,/obj/item/clothing/accessory/storage/chatelaine,2,60,0,1,none,0,0,0,8,null
 RECIPE: /material/iron/,tower clock,/obj/structure/tower_clock,15,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,hive tool,/obj/item/hive_tool,1,40,0,1,tools,0,0,0,8,null
@@ -1977,6 +1985,7 @@ RECIPE: /material/rope/,garrote,/obj/item/garrote,3,120,0,1,none,0,43,0,8,null
 RECIPE: /material/rope/,rope drive belt,/obj/item/machine_part/belt,3,60,0,1,machine parts,0,0,0,8,rope
 RECIPE: /material/rope/,grass carry net,/obj/item/weapon/storage/belt/carry_net,3,60,0,1,none,0,0,0,8,null
 RECIPE: /material/rope/,woven basket,/obj/structure/storage_container/basket,3,80,1,1,storage,0,0,0,8,null
+RECIPE: /material/rope/,lidded lunch basket,/obj/item/weapon/storage/food_carrier/lunch_basket,2,60,0,1,storage,0,0,0,8,null
 RECIPE: /material/rope/,neck cord,/obj/item/clothing/accessory/storage/lanyard,1,20,0,1,none,0,0,0,8,null
 RECIPE: /material/rope/,pistol lanyard,/obj/item/clothing/accessory/storage/lanyard/pistol,1,40,0,1,none,0,0,0,8,null
 
@@ -2218,6 +2227,8 @@ RECIPE: /material/tin/,box of oil paints,/obj/item/pigment/oil_paints,1,60,0,1,n
 RECIPE: /material/tin/,small tin pot,/obj/item/weapon/reagent_containers/glass/small_pot,3,120,0,1,none,0,0,0,8,null
 RECIPE: /material/tin/,dummy armor,/obj/item/weapon/dummy_armor,4,120,1,1,none,18,0,0,8,null
 RECIPE: /material/tin/,messtin,/obj/item/weapon/storage/ww2,8,180,0,1,none,115,110,0,8,null
+RECIPE: /material/tin/,tiffin carrier,/obj/item/weapon/storage/food_carrier/tiffin,2,120,0,1,storage,0,0,0,8,null
+RECIPE: /material/tin/,tin lunch pail,/obj/item/weapon/storage/food_carrier/lunch_pail,1.5,90,0,1,storage,0,0,0,8,null
 
 RECIPE: /material/tin/,large tin double doors,/obj/structure/simple_door/key_door/anyone/doubledoor/tin,5,100,1,1,none,18,0,0,8,null
 
@@ -2578,7 +2589,7 @@ RECIPE: /material/steel/,water tower,/obj/structure/fluid_tank/water_tower,20,30
 RECIPE: /material/steel/,chlorinator,/obj/structure/water_chlorinator,6,150,1,1,production,105,0,0,8,null
 RECIPE: /material/steel/,piped washing machine,/obj/machinery/washing_machine/piped,8,150,1,1,production,105,0,0,8,null
 RECIPE: /material/steel/,steel jerrycan,/obj/item/weapon/reagent_containers/glass/barrel/jerrycan,1,75,0,1,storage,120,0,0,8,null
-RECIPE: /material/steel/,lunchkit,/obj/item/weapon/storage/ww2/slunch,8,180,0,1,storage,115,130,0,8,null
+RECIPE: /material/steel/,lunchkit,/obj/item/weapon/storage/ww2/slunch,2,180,0,1,storage,115,130,0,8,null
 
 
 //*********************| STEEL ELECTRICAL & COMMUNICATION|**************************
@@ -2816,6 +2827,7 @@ RECIPE: /material/iron/,iron chute bin,/obj/structure/closet/crate/chute_bin/iro
 RECIPE: /material/iron/,iron scaffolding,/obj/structure/loft_stairs/scaffold/iron,4,80,0,1,construction,0,0,0,8,null
 RECIPE: /material/rope/,laundry hamper,/obj/structure/closet/crate/chute_bin/laundry,3,80,0,1,storage,0,0,0,8,null
 RECIPE: /material/bamboo/,laundry hamper,/obj/structure/closet/crate/chute_bin/laundry,4,80,0,1,storage,0,0,0,8,null
+RECIPE: /material/bamboo/,bento box,/obj/item/weapon/storage/food_carrier/bento,1.5,80,0,1,storage,0,0,0,8,null
 RECIPE: /material/bamboo/,bamboo scaffolding,/obj/structure/loft_stairs/scaffold/bamboo,4,60,0,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,steam roller,/obj/structure/workshop_machine/steam_site/road_roller,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,slip scraper,/obj/structure/closet/crate/cart/slip_scraper,6,150,1,1,logistics,0,0,0,8,null
@@ -3113,6 +3125,7 @@ RECIPE: /material/wood/soft/,primitive wood armor,/obj/item/clothing/suit/woodar
 //*********************| WOOD KITCHEN |**************************
 
 RECIPE: /material/wood/,wood mug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/wood,1,40,0,1,kitchen,0,0,0,8,null
+RECIPE: /material/wood/,bento box,/obj/item/weapon/storage/food_carrier/bento,1.5,80,0,1,storage,0,0,0,8,null
 RECIPE: /material/wood/,campfire,/obj/structure/oven/fireplace,4,140,1,1,kitchen,0,0,0,8,null
 RECIPE: /material/wood/,tiki torch,/obj/item/flashlight/tiki_torch,5,60,0,1,kitchen,0,0,0,8,null
 RECIPE: /material/wood/,wood bowl,/obj/item/kitchen/wood_bowl,1,40,0,1,kitchen,0,0,0,8,null
@@ -3120,6 +3133,8 @@ RECIPE: /material/wood/,wood pipe,/obj/item/clothing/mask/smokable/pipe,2,100,0,
 RECIPE: /material/wood/soft/,barrel,/obj/item/weapon/reagent_containers/glass/barrel,5,75,1,1,kitchen,19,0,0,8,null
 RECIPE: /material/wood/soft/,cutting board,/obj/structure/cutting_board,5,50,0,1,kitchen,20,0,0,8,null
 RECIPE: /material/wood/soft/,paper cup,/obj/item/weapon/reagent_containers/food/drinks/sillycup,1,30,0,1,kitchen,105,0,0,8,null
+RECIPE: /material/wood/soft/,bento box,/obj/item/weapon/storage/food_carrier/bento,1.5,80,0,1,storage,0,0,0,8,null
+RECIPE: /material/wood/soft/,paper lunch bag,/obj/item/weapon/storage/food_carrier/paper_bag,0.5,25,0,1,storage,0,0,0,8,null
 RECIPE: /material/wood/soft/,milk carton,/obj/item/weapon/reagent_containers/food/drinks/plastic/carton,2,30,0,1,kitchen,105,0,0,8,null
 RECIPE: /material/wood/soft/,food box,/obj/item/weapon/storage/foodbox,1.5,35,0,1,storage,90,0,0,8,null
 
@@ -3792,6 +3807,13 @@ RECIPE: /material/iron/,rotary converter,/obj/structure/civ_generator/power_conv
 RECIPE: /material/iron/,step-up transformer,/obj/structure/civ_generator/power_converter/transformer,25,300,1,1,none,105,0,0,8,null
 RECIPE: /material/copper/,medium-voltage cable coil (10m),/obj/item/stack/cable_coil/medium_voltage,3,50,0,1,electrical,105,0,0,8,null
 RECIPE: /material/concrete/,concrete pole,/obj/structure/power_point/pole/concrete,4,100,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,fuse box,/obj/structure/power_protection,2,40,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,circuit breaker,/obj/structure/power_protection/breaker,6,120,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,isolator switch,/obj/structure/power_protection/isolator,4,80,1,1,none,105,0,0,8,null
+RECIPE: /material/aluminium/,high-voltage cable coil (10m),/obj/item/stack/cable_coil/high_voltage,4,60,0,1,electrical,105,0,0,8,null
+RECIPE: /material/steel/,transmission pylon,/obj/structure/power_point/pole/pylon,12,200,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,substation transformer,/obj/structure/civ_generator/power_converter/transformer/substation,30,400,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,mercury-arc rectifier,/obj/structure/civ_generator/power_converter/mercury_arc,15,300,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null

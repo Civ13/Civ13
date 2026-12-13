@@ -71,6 +71,26 @@ On these lands a flushing toilet needs a drain, or it backs up onto the floor.
 - **Keep sewage away from wells.** A well fouls if an open ditch that carries waste runs within two tiles of it, if a cesspit holding waste is within two tiles, or if a drain empties into the water within four tiles. Covered stone drains do not foul anything along their length.
 - **Upstream and downstream.** On a river with a current, a drain only fouls wells and aqueduct intakes downstream of where it empties. Take your water above your own outfall.
 
+## Water in the house
+
+On these lands sinks, toilets, urinals, showers and baths only give the water the mains bring them, and what they use goes down the drain.
+
+- **Water in.** Build the fixture beside an [aqueduct](#aqueducts) channel or water pipe and it tops itself up about once a minute, or join it to a pumped pipe network (see [Factory Automation](Guide_to_Factory_Automation.md)). A bucket of water poured into a toilet, urinal, shower or bath also works. A river, well or other sink beside it does not count, and a sink no longer refills by itself.
+- **How much.** A sink holds 200 units and uses a little for each wash or drink. A toilet's cistern holds enough for three flushes, and a toilet with a dry cistern will not flush: the waste stays on the floor. A urinal flushes with a splash. A shower uses water the whole time it runs and stops when it runs dry. Examine a fixture to see how much it holds.
+- **Clean water.** Foul aqueduct water leaves a sink dirty, and so does a pipe network that draws from a dirty river. Drinking or filling from a dirty sink can make you ill, like a dirty well.
+- **Water out.** Lay a drain or floor drain beside the fixture, leading to a river, a lake, a cesspit or a septic tank. Washing water does not foul a river where the drain empties, but it does fill a cesspit or septic tank: about every 100 units counts like one flush of waste, so a house with a bath needs a bigger tank or more digging out. A sink or urinal with no drain spills onto the floor.
+
+## Water works and sewage works
+
+Bigger towns can store and clean their water and treat their sewage.
+
+- **Water tower** (20 steel, **Factories**). A big tank on legs for a pipe network that holds only water. Pumps fill it, and it keeps feeding the sinks, taps, toilets and showers on its pipes even while no pump runs. Examine it to see how full it is.
+- **Slow sand filter** (6 stone, **Sanitation**). Lay it in an aqueduct line like a channel. Foul water that runs through it comes out clean. Scum builds up on the sand while it filters foul water, and after a couple of hours of that it chokes and lets foul water through; scrape it with a shovel.
+- **Chlorinator** (6 steel, **Public Health**). Set it on a pipe network and charge it with chlorine or bleach, poured in or piped from a tank. It kills the germs a water intake draws from a dirty river, so the taps and sinks on that network give clean water while it has some left.
+- **Leach field** (3 stone, **Public Health**). Lay one or two beside a septic tank: the liquid soaks away through them and the tank digests faster, up to three times as fast. Keep wells away: while the tank holds waste, the ground within two tiles of a field fouls a well.
+- **Trickling filter** (8 stone bricks, **Germ Theory**). Build it beside the settling tank on the end of a drain. It slowly eats the sludge the tank catches, and even when the tank is full, what runs over it is treated and no longer fouls the river.
+- **Aeration basin** (8 concrete, **Utilities**). Does the same three times as fast. Lay a powered cable under it, and use it with an empty hand to start or stop its blowers.
+
 ## Pollution downstream
 
 What goes into a river travels with it. A drain that has carried waste lately, a body or carcass left in the water, and waste dropped in it all foul the stretch of river they lie in, and the water carries that filth down to the next stretch and the one after. Left alone, it clears within a quarter of an hour or so.
@@ -136,8 +156,11 @@ When a river runs low, the deep water along its banks falls far enough to wade. 
 - **Lifting water out.** A **shaduf** (4 wood, **Basic Agriculture**) or an **Archimedes screw** (8 wood and a shaft, **Irrigation**) on the edge of a flooded hollow, beside the ground outside it, lifts the pooled water out over the rim while you work it. The screw lifts three times as much as the shaduf. Set a screw beside a treadwheel, horse gin, mill wheel or windmill, or on a line shaft, and it turns on its own and drains the hollow while it is driven.
 - **Cisterns.** A **cistern** (10 stone, once your people know **Paved Infrastructure**) stores rainwater for the dry months. Rain falling on it runs in, and so does rain from every roofed tile within two tiles through the gutters, so build it beside your houses. Draw from it with a bucket. A pump can also fill it through a factory pipe. Set up on an upper floor, it feeds the water pipes beside it and the floors below; see [Construction](Guide_to_Construction.md#cables-and-pipes-through-walls-and-floors).
 - **River gauge.** Drive a **river gauge** (2 wood, **Basic Agriculture**) in within two tiles of the river and examine it to read how far the river stands below the top of its banks, and how high the last floods rose. Hang a **handbell** on the gauge to make it a **flood bell**: it rings for everyone nearby when the river rises close under the top of its banks, and rings again, louder, when the river tops them. Take the bell down with an empty hand.
-- **Cellars.** Floodwater standing on the ground over a cellar fills it: shallow water outside leaves it knee-deep, and water about knee-deep outside fills it to its ceiling. Anyone down there then has to get out or drown. Bailing and pumps can't keep it out, so dig cellars under high ground, away from the river.
-- **Cellar pumps.** A pump set on a gallery floor in the rock lifts out the water of a [flooded passage](Guide_to_Construction.md#galleries-in-the-rock) within its reach, a share each minute while it works:
+- **Cellars.** A cellar or mine takes floodwater two ways:
+  - **Seepage.** While the river stands high, water seeps through the ground into a cellar dug in earth near it, up to about knee-deep. Galleries cut in rock stay dry. Use a bucket or other open container on the cellar floor to bail out the tiles around you for about ten minutes; it seeps back while the river stays high.
+  - **Down the steps.** When floodwater covers the top of the cellar steps, a ladder or a shaft, it pours down and fills the cellar to its ceiling, a few tiles further every minute, and runs on down any steps that lead deeper. Anyone down there then has to get out or drown. Walls hold it back, and a cellar whose ways down all stay dry only seeps, even under a flooded street. You can't bail this water out. Once the flood above falls it soaks away, a tile a minute.
+  - Dig cellars under high ground, away from the river, and put the top of the steps where floodwater won't reach. Examine the cellar floor to see how deep the water stands.
+- **Cellar pumps.** A pump set on a cellar floor keeps the tiles within its reach on that storey dry while it works, against seepage and against water coming down the steps. Set on a gallery floor in the rock, it also lifts out the water of a [flooded passage](Guide_to_Construction.md#galleries-in-the-rock) within its reach, a share each minute:
   - **Lever pump** (6 iron, **Workshops**). Work the handle; it lifts water while you work it, from within three tiles.
   - **Steam mine pump** (12 iron, **Steam Power**). Feed it coal, charcoal or wood and start it; it lifts four times as much as the lever pump, from within seven tiles, until the fire burns out.
   - **Sump pump** (4 steel, **Utilities**). Lay a powered cable under it or run it from an outlet. It starts by itself when water comes in, and its battery keeps it pumping for an hour if the power fails in a storm.

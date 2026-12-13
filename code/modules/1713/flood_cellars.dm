@@ -129,6 +129,24 @@ var/global/list/cellar_pumps = list()
 	if (tunnel > . && (ignore_pumps || !cellar_pumped(T)))
 		. = tunnel
 
+// The groundwater part of seep_depth_at for a storey dug under surface tile S
+// on the flood level itself (flood_storey_cellars.dm): no level lies below.
+/// Returns how deep groundwater seeps into open earth under surface turf S, in levels, before pumps or bailing.
+/datum/river_flood/proc/ground_seep_under(turf/S)
+	if (!S || S.z != z_level || S.x < 1 || S.x > maxx || S.y < 1 || S.y > maxy)
+		return 0
+	// Shallows, swamp and coast water above seep in a little, whatever the river does.
+	if (underground_above(S) == "mud")
+		return MUD_SEEP
+	var/r = reach_at(S.x, S.y)
+	if (!r || stage[r] <= 0)
+		return 0
+	var/bank = effective_threshold(S)
+	if (isnull(bank))
+		return 0
+	var/gap = stage[r] - (bank - SEEP_REACH)
+	return gap > 0 ? min(SEEP_MAX, gap * 0.25) : 0
+
 // TRUE for an open floor below ground that water can stand on. Rock nobody
 // has dug into yet (/turf/sky/building/unformed) is not dense, but it is
 // solid: water neither stands in it nor runs through it.

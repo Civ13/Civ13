@@ -73,14 +73,16 @@ var/wt_runtime_error = FALSE
 
 	// A chlorinator kills germs from an intake.
 	var/obj/structure/water_chlorinator/CL = new /obj/structure/water_chlorinator(locate(4, 2, 1))
+	N.members = list(CL)
 	wt_check(!N.kill_germs(1), "an empty chlorinator kills nothing")
 	var/obj/item/weapon/reagent_containers/glass/bucket/B = new /obj/item/weapon/reagent_containers/glass/bucket(CL.loc)
 	B.reagents.add_reagent("bleach", 10)
 	B.reagents.add_reagent("water", 10)
 	CL.attackby(B, null)
 	wt_check(CL.charge() == 10 && B.reagents.get_reagent_amount("water") == 10 && CL.icon_state == "chlorinator_on", "bleach charges the chlorinator and the water stays in the bucket")
-	N.members = list(CL)
 	wt_check(N.kill_germs(1) && CL.charge() < 10, "a charged chlorinator kills germs and spends bleach ([CL.charge()])")
+	var/before = CL.charge()
+	wt_check(!CL.dose(before + 1) && CL.charge() == before, "a chlorinator short of a full dose spends nothing ([CL.charge()])")
 	wt_check(CL.fluid_demand("chlorine") > 0 && CL.fluid_demand("water") == 0, "a chlorinator takes chlorine from the pipes but no water")
 
 	// A slow sand filter cleans foul water until it chokes.

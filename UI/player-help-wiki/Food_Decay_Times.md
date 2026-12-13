@@ -1781,6 +1781,27 @@ product rules.
 </tr>
 </table>
 
+## Food carriers
+
+Food carriers are small containers for taking a meal with you. They hold only food, drinks, condiments, bowls and eating utensils. Food inside goes off more slowly than food in a pocket or backpack, but never as slowly as in a jar, cellar or fridge. Craft them from the material in hand (category <i>storage</i>) once you have the research listed.<br><br>
+<table class="sortable">
+<tr><th width=40></th><th>Carrier</th><th>Made from</th><th>Research</th><th>Space</th><th>Food keeps</th></tr>
+<tr><td><img src="images/food_carriers/leaf_wrap.png"></td><td><b>Leaf food wrap</b></td><td>1 leaf</td><td>Weaving</td><td>3</td><td>1.2x</td></tr>
+<tr><td><img src="images/food_carriers/cloth_bundle.png"></td><td><b>Cloth food bundle</b></td><td>1 cloth</td><td>Weaving</td><td>5</td><td>1.2x</td></tr>
+<tr><td><img src="images/food_carriers/lunch_basket.png"></td><td><b>Lidded lunch basket</b></td><td>2 rope or 3 leaves</td><td>Weaving</td><td>8</td><td>1.2x</td></tr>
+<tr><td><img src="images/food_carriers/bento.png"></td><td><b>Bento box</b></td><td>1.5 wood, soft wood or bamboo</td><td>Cooperage &amp; Containers</td><td>6</td><td>1.5x</td></tr>
+<tr><td><img src="images/food_carriers/tiffin.png"></td><td><b>Tiffin carrier</b></td><td>2 tin, brass or copper</td><td>Workshops</td><td>9</td><td>1.5x</td></tr>
+<tr><td><img src="images/food_carriers/paper_bag.png"></td><td><b>Paper lunch bag</b></td><td>0.5 soft wood</td><td>Factories</td><td>5</td><td>1.1x, tears after 20 fillings</td></tr>
+<tr><td><img src="images/food_carriers/lunch_pail.png"></td><td><b>Tin lunch pail</b></td><td>1.5 tin or iron</td><td>Factories</td><td>8</td><td>1.5x</td></tr>
+<tr><td></td><td><b>Lunch kit</b></td><td>2 steel</td><td>Assembly Line</td><td>12</td><td>1.5x</td></tr>
+<tr><td><img src="images/food_carriers/plastic_box.png"></td><td><b>Plastic lunch box</b></td><td>0.75 plastic</td><td>Industrial Plastics</td><td>6</td><td>2x</td></tr>
+<tr><td><img src="images/food_carriers/cooler_bag.png"></td><td><b>Insulated lunch bag</b></td><td>1.5 plastic</td><td>Synthetic Fabrics</td><td>9</td><td>2.4x</td></tr>
+</table>
+
+<small>"Food keeps" compares with food carried in a pocket or pack. Examine a carrier to see how long it keeps food. A paper bag also burns up in a fire and spills what it held.</small>
+
+<br>
+
 ## Canned food
 
 Any food product can be preserved in cans for long-term (infinite if sealed) storage. Canned food loses half satisfaction (or will be 1.5 times worse with negative satisfaction).<br><br>
@@ -1797,7 +1818,7 @@ After filling it with food cans must be sealed at canner<img src="images/canner.
 
 ## How decay really works?
 
-After creating a new food item, a food tick is triggered after 590-610 deciseconds. Each tick increases the decay timer by 600 (300 if the product not on the floor, 200 if it is in an unpowered fridge, 75 if it is on). If the container is a can, then the timer does not increase.
+After creating a new food item, a food tick is triggered after 590-610 deciseconds. Each tick increases the decay timer by 600 (300 if the product not on the floor, 275 to 125 in a [food carrier](#food-carriers), 200 if it is in an unpowered fridge, 75 if it is on). If the container is a can, then the timer does not increase.
 
 Food item that has a rotten variant, when the decay timer reaches more than half the time at the time the tick is checked, turns into its rotten version.
 
