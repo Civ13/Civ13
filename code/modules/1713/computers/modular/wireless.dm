@@ -355,6 +355,11 @@
 /obj/structure/data_access_point/mesh
 	name = "mesh access point"
 	desc = "A powered disc with hidden aerials. On data cable it works like any access point; off cable it carries the network of a cabled mesh point it can hear, through others like it."
+	icon = 'icons/obj/network_routing.dmi'
+	icon_state = "mesh_ap_off"
+
+/obj/structure/data_access_point/mesh/update_icon()
+	icon_state = working() ? "mesh_ap" : "mesh_ap_off"
 
 /obj/structure/data_access_point/mesh/base_range()
 	return COMPUTER_MESH_RANGE
