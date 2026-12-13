@@ -113,9 +113,9 @@
 				cooldown = world.time + 6 SECONDS
 				if (G.name == "gate")
 					playsound(G.loc, 'sound/effects/castle_gate.ogg', 100)
-					G.icon_state = "gate_closing"
+					flick("gate_closing", G)
+					G.icon_state = "gate0"
 					spawn(30)
-						G.icon_state = "gate0"
 						G.density = TRUE
 			else
 				user.visible_message("<span class='warning'>[user] opens the gates!</span>",
@@ -125,9 +125,9 @@
 				cooldown = world.time + 6 SECONDS
 				if (G.name == "gate")
 					playsound(G.loc, 'sound/effects/castle_gate.ogg', 100)
-					G.icon_state = "gate_opening"
+					flick("gate_opening", G)
+					G.icon_state = "gate1"
 					spawn(30)
-						G.icon_state = "gate1"
 						G.density = FALSE
 
 /obj/structure/gatecontrol/sandstone/attack_hand(var/mob/user as mob)
@@ -193,7 +193,9 @@
 		return FALSE
 	iron_grid_moving = TRUE
 	open = raise
-	icon_state = raise ? "gate_opening" : "gate_closing"
+	// The grid moves on each viewer's client once, then rests on the end still; it turns solid or passable when it gets there.
+	flick(raise ? "gate_opening" : "gate_closing", src)
+	icon_state = raise ? "gate1" : "gate0"
 	playsound(loc, 'sound/effects/castle_gate.ogg', 100)
 	addtimer(CALLBACK(src, PROC_REF(finish_iron_grid_motion), raise), 3 SECONDS)
 	return TRUE

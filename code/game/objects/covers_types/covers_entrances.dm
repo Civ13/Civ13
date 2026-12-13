@@ -20,11 +20,7 @@
 /obj/covers/saloon_door/Crossed(mob/living/human/M as mob )
 	if (ismob(M) && !isghost(M) && M.mob_size >= MOB_MEDIUM)
 		visible_message("[M] pushes \the [src].","You push \the [src]")
-		icon_state = "saloon_opening"
-		update_icon()
-		spawn(20)
-			icon_state = "saloon"
-			update_icon()
+		flick("saloon_opening", src)
 
 /* Doors - End*/
 
