@@ -145,7 +145,7 @@ var/global/list/room_storey_routes = null
 			if (!N || in_room[N])
 				continue
 			for (var/obj/structure/simple_door/door in N)
-				if (QDELETED(door) || door.storey_fitting != storey)
+				if (QDELETED(door) || door.storey_fitting != storey || door.cover_hidden)
 					continue
 				var/key = room_storey_exit_key(N, storey)
 				if (!exits[key])
