@@ -10,6 +10,27 @@
                  rising from the flue mouth of chimney_top, transparent
                  everywhere else. Laid over chimney_top while a fire burns
                  below.
+  chimney_breast_mask   (4 dirs): the silhouette of a chimney breast built
+                 against the wall behind it, pure white on nothing. The game
+                 draws the neighbouring wall's own picture through this mask,
+                 so the breast is made of whatever the wall is made of. The
+                 facing is the way the breast looks into the room: SOUTH
+                 stands on the tile's top edge (wall to the north), NORTH on
+                 the bottom edge, EAST on the left edge, WEST on the right.
+                 18px along the wall, centred, 12px out into the room.
+  chimney_breast_shade  (4 dirs): the translucent shading laid over that
+                 borrowed wall picture - a dark outline on every side but the
+                 wall's, a lit top face, the shadowed face toward the viewer,
+                 lit and shaded edges, and a soft shadow on the floor to the
+                 lower right. Only the outline is opaque.
+  chimney_breast_top    (4 dirs): the shade with a kerbed, sooty flue mouth
+                 in the breast's top face, for the storey with nothing built
+                 above.
+  chimney_breast_smoke  (4 dirs, 4 frames of 3 ticks, looping): thin grey
+                 wisps rising from that flue mouth, transparent elsewhere.
+  chimney_breast        (4 dirs): the whole breast in opaque fieldstone, for
+                 a wall with no picture to borrow.
+  chimney_breast_capped (4 dirs): the fieldstone breast with the flue mouth.
   hoist          (4 dirs): a timber hoist on an upper floor - a short post on
                  a sill with knee braces, a jib arm reaching out over the
                  edge, an iron pulley wheel at the arm's end and a rope with a
@@ -28,7 +49,9 @@ the viewer over its own post, and the NORTH arm runs away up the tile with
 the pulley bracketed on its right side so the rope shows.
 
 Run with Pillow to reproduce the sheet. `--check` verifies the committed sheet
-matches and `--preview <png>` writes a 4x labelled review sheet. Released
+matches, `--preview <png>` writes a 4x labelled review sheet and
+`--walls-preview <png>` shows the chimney breast against real wall tiles, cut
+and shaded the way the game composes it. Released
 under Civ13 AGPL-3.0.
 """
 import math
@@ -231,6 +254,174 @@ def chimney_smoke(frame):
     return im
 
 
+# ---------------------------------------------------------- chimney breast --
+
+BREAST_WIDE = 18                    # along the wall, centred on the tile
+BREAST_DEEP = 12                    # out from the wall into the room
+BREAST_FACE = 6                     # rows of the upright face turned to the viewer
+B0 = (SIZE - BREAST_WIDE) // 2      # 7
+B1 = B0 + BREAST_WIDE - 1           # 24
+# inclusive (x0, y0, x1, y1) of the breast, by facing
+BREAST_BOX = {'SOUTH': (B0, 0, B1, BREAST_DEEP - 1),
+              'NORTH': (B0, SIZE - BREAST_DEEP, B1, SIZE - 1),
+              'EAST': (0, B0, BREAST_DEEP - 1, B1),
+              'WEST': (SIZE - BREAST_DEEP, B0, SIZE - 1, B1)}
+# the side of the box that is the wall: no outline there, it joins the wall
+BREAST_WALL = {'SOUTH': (0, -1), 'NORTH': (0, 1), 'EAST': (-1, 0), 'WEST': (1, 0)}
+# inclusive box of the flue mouth with its kerb, in the top face
+BREAST_FLUE = {'SOUTH': (12, 1, 19, 4), 'NORTH': (12, 23, 19, 28),
+               'EAST': (3, 9, 8, 16), 'WEST': (23, 9, 28, 16)}
+BLACK, WHITE = (0, 0, 0), (255, 255, 255)
+
+
+def breast_in(d, x, y):
+    x0, y0, x1, y1 = BREAST_BOX[d]
+    return x0 <= x <= x1 and y0 <= y <= y1
+
+
+def breast_front(d, y):
+    """True on the upright face turned toward the viewer. A breast on the
+    south wall (NORTH) shows only its top."""
+    return d != 'NORTH' and y > BREAST_BOX[d][3] - BREAST_FACE
+
+
+def breast_edge(d, x, y):
+    """True on the outline: the rim of the box except along the wall."""
+    x0, y0, x1, y1 = BREAST_BOX[d]
+    wx, wy = BREAST_WALL[d]
+    return (x == x0 and wx != -1) or (x == x1 and wx != 1) or (y == y0 and wy != -1) or (y == y1 and wy != 1)
+
+
+def breast_flue_centre(d):
+    x0, y0, x1, y1 = BREAST_FLUE[d]
+    return ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+
+
+def breast_mask(d):
+    im = new()
+    x0, y0, x1, y1 = BREAST_BOX[d]
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            put(im, x, y, WHITE)
+    return im
+
+
+def breast_shade(d, capped=False):
+    """The shading alone, to lie over any wall's picture cut to the mask."""
+    im = new()
+    x0, y0, x1, y1 = BREAST_BOX[d]
+    wx, wy = BREAST_WALL[d]
+    for off, alpha in ((2, 34), (1, 72)):                       # the shadow on the floor, lower right
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if not breast_in(d, x + off, y + off):
+                    put(im, x + off, y + off, BLACK, alpha)
+    arris = y1 - BREAST_FACE + 1                                # first row of the upright face
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            if breast_edge(d, x, y):
+                put(im, x, y, OUT, 236)
+                continue
+            left = x == x0 + 1 and wx != -1                     # just inside the outline
+            right = x == x1 - 1 and wx != 1
+            if breast_front(d, y):
+                if y == arris:
+                    put(im, x, y, WHITE, 96)                    # the lit edge where top meets face
+                elif right:
+                    put(im, x, y, BLACK, 120)
+                elif left:
+                    put(im, x, y, BLACK, 40)
+                else:
+                    put(im, x, y, BLACK, 74 + (14 if y == y1 - 1 else 0))
+            else:                                               # the top face
+                top = y == y0 + 1 and wy != -1
+                bottom = y == y1 - 1 and wy != 1
+                if top or left:
+                    put(im, x, y, WHITE, 104)
+                elif right or bottom:
+                    put(im, x, y, BLACK, 58)
+                else:
+                    put(im, x, y, WHITE, 40)
+    if capped:
+        fx0, fy0, fx1, fy1 = BREAST_FLUE[d]
+        for y in range(fy0 - 1, fy1 + 2):                       # soot settled round the mouth
+            for x in range(fx0 - 1, fx1 + 2):
+                ring = x < fx0 or x > fx1 or y < fy0 or y > fy1
+                if ring and breast_in(d, x, y) and not breast_edge(d, x, y) and noise(x, y, 21) < 150:
+                    put(im, x, y, SOOT[1], 84)
+        for y in range(fy0, fy1 + 1):
+            for x in range(fx0, fx1 + 1):
+                if x in (fx0, fx1) and y in (fy0, fy1):
+                    put(im, x, y, BLACK, 96)                    # the kerb's rounded corners
+                elif y == fy0 or x == fx0:
+                    put(im, x, y, WHITE, 150)                   # the kerb, lit
+                elif y == fy1 or x == fx1:
+                    put(im, x, y, BLACK, 150)                   # the kerb, shaded
+                elif y == fy0 + 1 or x == fx0 + 1:
+                    put(im, x, y, SOOT[2])                      # the black throat under the lit kerb
+                else:
+                    put(im, x, y, SOOT[1] if noise(x, y, 22) < 190 else SOOT[0])
+    return im
+
+
+def breast_smoke(d, frame):
+    """The wisps of chimney_smoke, leaving this facing's flue mouth."""
+    im = new()
+    cx, cy = breast_flue_centre(d)
+    y0 = int(cy)
+    for strand, (side, phase, start) in enumerate(((-1.2, 0.0, 0), (1.2, 3.0, 1))):
+        for y in range(y0 - start, -1, -1):
+            rise = y0 - y
+            t = 2 * math.pi * (y + 2 * frame + phase) / 8.0
+            x = int(round(cx + side * min(1.0, rise / 3.0) + (0.5 + rise * 0.07) * math.sin(t) + rise * 0.15))
+            puff = 0.5 + 0.5 * math.cos(2 * math.pi * (y + 2 * frame + phase * 2 + strand * 3) / 8.0)
+            alpha = (200 - rise * 9) * (0.45 + 0.55 * puff)
+            if alpha < 24:
+                continue
+            put(im, x, y, SMOKE[0 if puff > 0.6 else 1], int(alpha))
+            if puff > 0.8 and rise > 2:
+                put(im, x + 1, y, SMOKE[2], int(alpha * 0.55))
+    return im
+
+
+def breast_stone(d, capped=False):
+    """The breast in fieldstone: coursed rubble on the upright face, broad
+    capping stones on the top, under the same shading."""
+    im = new()
+    x0, y0, x1, y1 = BREAST_BOX[d]
+    seed = 30 + DIRS.index(d)
+    for y in range(y0, y1 + 1):
+        if breast_front(d, y):
+            course, in_course = (y1 - 1 - y) // 3, (y1 - 1 - y) % 3     # two rows of stone on a mortar bed
+            size, bed = 4, in_course == 2 and y < y1 - 1
+        else:
+            course, in_course = 8 + (y - y0) // 6, (y - y0) % 6         # capping stones, six rows deep
+            size, bed = 6, in_course == 5 and not breast_front(d, y + 1) and y < y1 - 1
+        joints, x = [], x0 + 2 + noise(course, 7, seed) % size
+        while x < x1 - 1:
+            joints.append(x)
+            x += size + noise(course, x, seed + 1) % 4
+        for x in range(x0, x1 + 1):
+            if bed or x in joints:
+                c = MORTAR if breast_front(d, y) else STONE[5]
+            else:
+                left = max([x0 - 1] + [j for j in joints if j < x])
+                tone = 2 + noise(course, left, seed + 2) % 3            # each stone its own grey
+                if not breast_front(d, y):
+                    tone = min(tone + 1, 4)                             # the shading lifts the top again
+                if noise(x, y, seed + 3) < 30:
+                    tone += 1                                           # pitting
+                c = step(STONE, tone)
+            put(im, x, y, c)
+    im.alpha_composite(breast_shade(d, capped))
+    return im
+
+
+def breast(draw, *args):
+    """The four facings in BYOND order."""
+    return [draw(d, *args) for d in DIRS]
+
+
 # ------------------------------------------------------------------- hoist --
 
 def beam_h(im, x0, x1, y, mx):
@@ -417,6 +608,13 @@ def all_states():
         ('chimney_smoke', 1, SMOKE_FRAMES, SMOKE_DELAY, [chimney_smoke(f) for f in range(SMOKE_FRAMES)]),
         ('hoist', 4, 1, None, hoist()),
         ('hoist_load', 4, 1, None, hoist(loaded=True)),
+        ('chimney_breast_mask', 4, 1, None, breast(breast_mask)),
+        ('chimney_breast_shade', 4, 1, None, breast(breast_shade)),
+        ('chimney_breast_top', 4, 1, None, breast(breast_shade, True)),
+        ('chimney_breast_smoke', 4, SMOKE_FRAMES, SMOKE_DELAY,
+         [breast_smoke(d, f) for f in range(SMOKE_FRAMES) for d in DIRS]),
+        ('chimney_breast', 4, 1, None, breast(breast_stone)),
+        ('chimney_breast_capped', 4, 1, None, breast(breast_stone, True)),
     ]
 
 
@@ -469,6 +667,37 @@ def check_drawing(states):
             assert reach, '%s %s does not reach its edge' % (name, d)
     for a, b in zip(by['hoist'][4], by['hoist_load'][4]):
         assert a.tobytes() != b.tobytes()
+    for i, d in enumerate(DIRS):
+        mask, shade, top = (by['chimney_breast_' + n][4][i] for n in ('mask', 'shade', 'top'))
+        x0, y0, x1, y1 = BREAST_BOX[d]
+        assert mask.getbbox() == (x0, y0, x1 + 1, y1 + 1), 'breast mask %s is off its box' % d
+        wx, wy = BREAST_WALL[d]
+        assert (x0 if wx < 0 else x1 if wx > 0 else y0 if wy < 0 else y1) in (0, SIZE - 1), 'breast %s is off its wall' % d
+        fx, fy = breast_flue_centre(d)
+        assert breast_in(d, int(fx), int(fy)) and not breast_front(d, int(fy)), 'flue %s is off the top face' % d
+        for y in range(SIZE):
+            for x in range(SIZE):
+                inside = breast_in(d, x, y)
+                assert mask.getpixel((x, y)) == ((255, 255, 255, 255) if inside else (0, 0, 0, 0)), 'breast mask %s' % d
+                for name, im in (('shade', shade), ('top', top)):
+                    a = im.getpixel((x, y))[3]
+                    assert not inside or a, 'breast %s %s leaves a hole' % (name, d)
+                    assert inside or a < 128, 'breast %s %s is solid off the breast' % (name, d)
+                assert shade.getpixel((x, y))[3] < 255, 'breast shade %s hides the wall' % d
+                if not inside:
+                    assert shade.getpixel((x, y)) == top.getpixel((x, y))
+                for name in ('chimney_breast', 'chimney_breast_capped'):
+                    a = by[name][4][i].getpixel((x, y))[3]
+                    assert (a == 255) if inside else (a < 128), '%s %s is not solid on the mask' % (name, d)
+        assert shade.tobytes() != top.tobytes()
+        fx0, fy0, fx1, fy1 = BREAST_FLUE[d]
+        for f in range(SMOKE_FRAMES):
+            im = by['chimney_breast_smoke'][4][f * 4 + i]
+            assert im.getbbox(), 'no smoke %s' % d
+            for y in range(SIZE):
+                for x in range(SIZE):
+                    if im.getpixel((x, y))[3]:
+                        assert y <= fy and fx0 - 3 <= x <= fx1 + 5, 'breast smoke %s strays from the flue' % d
 
 
 def floor_tile(state):
@@ -499,8 +728,11 @@ def preview(path, states, scale=4):
     cells = []                                  # (caption, image)
     for name, dirs, frames, _, images in states:
         for i, im in enumerate(images):
-            if dirs > 1:
-                cap = '%s %s' % (name, DIRS[i])
+            short = name.replace('chimney_breast', 'breast')
+            if dirs > 1 and frames > 1:
+                cap = '%s %s f%d' % (short, DIRS[i % dirs][0], i // dirs + 1)
+            elif dirs > 1:
+                cap = '%s %s' % (short, DIRS[i])
             elif frames > 1:
                 cap = '%s f%d' % (name, i + 1)
             else:
@@ -509,11 +741,15 @@ def preview(path, states, scale=4):
     top = by['chimney_top'][4][0]
     for f, smoke in enumerate(by['chimney_smoke'][4]):
         cells.append(('top + smoke f%d' % (f + 1), over(top, smoke)))
+    for i, d in enumerate(DIRS):
+        cells.append(('capped + smoke %s' % d, over(by['chimney_breast_capped'][4][i], by['chimney_breast_smoke'][4][i])))
     cell, pad, label = SIZE * scale, 6, 12
     per_row = 7
     grid_rows = [cells[i:i + per_row] for i in range(0, len(cells), per_row)]
     width = pad + per_row * (cell + pad) + 2 * SIZE + 3 * pad
-    height = pad + len(backs) * (label + len(grid_rows) * (label + cell + pad)) + label + SIZE + 3 * pad
+    strip = (width - 2 * pad) // (SIZE + 2)       # 1x icons to a row
+    strip_rows = (len(cells) + strip - 1) // strip
+    height = pad + len(backs) * (label + len(grid_rows) * (label + cell + pad)) + label + strip_rows * (SIZE + 2) + 3 * pad
     out = Image.new('RGBA', (width, height), (24, 24, 24, 255))
     draw = ImageDraw.Draw(out)
     y = pad
@@ -542,7 +778,78 @@ def preview(path, states, scale=4):
     for i, (_, im) in enumerate(cells):
         tile = backs[0][1].copy()
         tile.alpha_composite(im)
-        out.paste(tile, (pad + i * (SIZE + 2), y))
+        out.paste(tile, (pad + (i % strip) * (SIZE + 2), y + (i // strip) * (SIZE + 2)))
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    out.save(path, format='PNG')
+
+
+def icon_tile(path, state):
+    """The first picture of a state in any 32px sheet of the repository."""
+    im = Image.open(path)
+    index = 0
+    for name, dirs, frames in re.findall(r'state = "(.*?)"\n\tdirs = (\d+)\n\tframes = (\d+)',
+                                         im.info.get('Description', '')):
+        if name == state:
+            cols = im.size[0] // SIZE
+            x, y = (index % cols) * SIZE, (index // cols) * SIZE
+            return im.convert('RGBA').crop((x, y, x + SIZE, y + SIZE))
+        index += int(dirs) * int(frames)
+    raise KeyError(state)
+
+
+def borrowed(wall, mask, shade):
+    """The breast as the game draws it: the wall's picture cut to the mask,
+    the shading over it."""
+    im = new()
+    im.paste(wall, (0, 0), mask)
+    out = new()
+    out.alpha_composite(shade)                  # the floor shadow lies under nothing else
+    cut = new()
+    cut.paste(im, (0, 0), mask)
+    cut.alpha_composite(Image.composite(shade, new(), mask))
+    out.paste(cut, (0, 0), mask)
+    return out
+
+
+def walls_preview(path, states, scale=3):
+    """Each facing on a 3x3 room corner at 3x: a run of real wall tiles from
+    walls.dmi on the side the breast backs onto, a wooden floor, and the
+    breast on the middle floor tile drawn the way the game composes it."""
+    by = {st[0]: st for st in states}
+    walls = ROOT / 'icons/turf/walls.dmi'
+    floor = floor_tile('wood') or Image.new('RGBA', (SIZE, SIZE), (124, 88, 56, 255))
+    rows = [('stone wall (b_stone_wall): mask + shade', 'b_stone_wall', 'shade', False),
+            ('stone brick wall (b_brick_stone_wall): mask + shade', 'b_brick_stone_wall', 'shade', False),
+            ('wood wall (b_wood_wall): mask + shade', 'b_wood_wall', 'shade', False),
+            ('log wall (log_wall): mask + shade', 'log_wall', 'shade', False),
+            ('stone brick wall, top storey: mask + top + smoke f1', 'b_brick_stone_wall', 'top', True),
+            ('no wall picture, top storey: chimney_breast_capped + smoke f1 (by a stone wall)', 'b_stone_wall', None, True)]
+    side = {'SOUTH': [(0, 0), (1, 0), (2, 0)], 'NORTH': [(0, 2), (1, 2), (2, 2)],
+            'EAST': [(0, 0), (0, 1), (0, 2)], 'WEST': [(2, 0), (2, 1), (2, 2)]}
+    scene, pad, label = 3 * SIZE * scale, 8, 14
+    out = Image.new('RGBA', (pad + 4 * (scene + pad), pad + len(rows) * (2 * label + scene + pad)), (24, 24, 24, 255))
+    draw = ImageDraw.Draw(out)
+    y = pad
+    for title, state, overlay, smoke in rows:
+        wall = icon_tile(walls, state)
+        draw.text((pad, y), title, fill=(240, 240, 240, 255))
+        y += label
+        for i, d in enumerate(DIRS):
+            x = pad + i * (scene + pad)
+            draw.text((x, y), 'facing %s' % d, fill=(200, 220, 160, 255))
+            room = Image.new('RGBA', (3 * SIZE, 3 * SIZE))
+            for ty in range(3):
+                for tx in range(3):
+                    room.paste(wall if (tx, ty) in side[d] else floor, (tx * SIZE, ty * SIZE))
+            if overlay:
+                piece = borrowed(wall, by['chimney_breast_mask'][4][i], by['chimney_breast_' + overlay][4][i])
+            else:
+                piece = by['chimney_breast_capped'][4][i]
+            if smoke:
+                piece = over(piece, by['chimney_breast_smoke'][4][i])
+            room.alpha_composite(piece, (SIZE, SIZE))
+            out.paste(room.resize((scene, scene), Image.NEAREST), (x, y + label))
+        y += label + scene + pad
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     out.save(path, format='PNG')
 
@@ -559,6 +866,8 @@ def main(argv):
         print('wrote %s (%d states)' % (SHEET.relative_to(ROOT), len(states)))
     if '--preview' in argv:
         preview(argv[argv.index('--preview') + 1], states)
+    if '--walls-preview' in argv:
+        walls_preview(argv[argv.index('--walls-preview') + 1], states)
 
 
 if __name__ == '__main__':
