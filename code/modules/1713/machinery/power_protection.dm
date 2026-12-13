@@ -123,6 +123,8 @@
 
 /obj/structure/power_protection/New()
 	..()
+	var/list/registry = power_protection_devices()
+	registry |= src
 	update_icon()
 
 /obj/structure/power_protection/update_icon()
@@ -191,6 +193,8 @@
 	attach_cable()
 
 /obj/structure/power_protection/Destroy()
+	var/list/registry = power_protection_devices()
+	registry -= src
 	detach_cable()
 	return ..()
 

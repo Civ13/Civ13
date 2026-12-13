@@ -1523,6 +1523,7 @@
 #include "code\modules\1713\machinery\cable_shapes.dm"
 #include "code\modules\1713\machinery\power_points.dm"
 #include "code\modules\1713\machinery\power_point_visuals.dm"
+#include "code\modules\1713\machinery\power_electronics.dm"
 #include "code\modules\1713\machinery\power_frequency.dm"
 #include "code\modules\1713\machinery\power_meter.dm"
 #include "code\modules\1713\machinery\power_conversion.dm"
