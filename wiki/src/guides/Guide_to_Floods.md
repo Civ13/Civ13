@@ -71,6 +71,15 @@ On these lands a flushing toilet needs a drain, or it backs up onto the floor.
 - **Keep sewage away from wells.** A well fouls if an open ditch that carries waste runs within two tiles of it, if a cesspit holding waste is within two tiles, or if a drain empties into the water within four tiles. Covered stone drains do not foul anything along their length.
 - **Upstream and downstream.** On a river with a current, a drain only fouls wells and aqueduct intakes downstream of where it empties. Take your water above your own outfall.
 
+## Water in the house
+
+On these lands sinks, toilets, urinals, showers and baths only give the water the mains bring them, and what they use goes down the drain.
+
+- **Water in.** Build the fixture beside an [aqueduct](#aqueducts) channel or water pipe and it tops itself up about once a minute, or join it to a pumped pipe network (see [Factory Automation](Guide_to_Factory_Automation.md)). A bucket of water poured into a toilet, urinal, shower or bath also works. A river, well or other sink beside it does not count, and a sink no longer refills by itself.
+- **How much.** A sink holds 200 units and uses a little for each wash or drink. A toilet's cistern holds enough for three flushes, and a toilet with a dry cistern will not flush: the waste stays on the floor. A urinal flushes with a splash. A shower uses water the whole time it runs and stops when it runs dry. Examine a fixture to see how much it holds.
+- **Clean water.** Foul aqueduct water leaves a sink dirty, and so does a pipe network that draws from a dirty river. Drinking or filling from a dirty sink can make you ill, like a dirty well.
+- **Water out.** Lay a drain or floor drain beside the fixture, leading to a river, a lake, a cesspit or a septic tank. Washing water does not foul a river where the drain empties, but it does fill a cesspit or septic tank: about every 100 units counts like one flush of waste, so a house with a bath needs a bigger tank or more digging out. A sink or urinal with no drain spills onto the floor.
+
 ## Pollution downstream
 
 What goes into a river travels with it. A drain that has carried waste lately, a body or carcass left in the water, and waste dropped in it all foul the stretch of river they lie in, and the water carries that filth down to the next stretch and the one after. Left alone, it clears within a quarter of an hour or so.
