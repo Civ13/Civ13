@@ -192,8 +192,9 @@
 
 /obj/item/weapon/storage/ww2/slunch
 	name = "lunch kit"
-	desc = "It's a lunch kit pressed from steel."
+	desc = "It's a lunch kit pressed from steel, with a lid that clips shut."
 	icon_state = "slunch"
 	item_state = "slunch"
 	max_storage_space = 12
+	food_keeping = 200 // keeps a carried meal like a tin lunch pail (food_carriers.dm)
 	w_class = ITEM_SIZE_SMALL
