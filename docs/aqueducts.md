@@ -41,6 +41,26 @@ piece is fed:
 - a **mill wheel** turns on the mill race for 90 seconds;
 - a clogged **sewer drain** is flushed clear.
 
+An intake gives its fountains, taps, baths, cisterns and mains fixtures 1200
+units a minute, a noria 800 (`minute_yield`). Each takes what it needs out of
+that - a bath 100 a minute to stay full, a full fountain nothing - in the order
+the water reaches them, so the ones nearest the intake fill first and the far
+end waits once the minute's water is spent. A piece reached by two intakes
+draws on both. Canals, mill races and drains use the passing water and cost
+nothing. Header cisterns are unchanged.
+
+On a map with river stages (`docs/river-flood.md`) the intake's yield follows
+its river (`river_yield_share`, `river_flood.dm`): all of it while the reach
+flows at 35% of an ordinary year's flow or more, half below that, a quarter
+under 20%. A river with no rain settles at half the ordinary flow times the
+season's factor, so it gives half through a summer or dry season until rain
+falls on its catchment, and a quarter when a heat wave sits over the catchment
+as well. Examining the intake says when the river is low and when it could not
+fill everything last minute. Water outside any reach, and every map without a
+flood sidecar, always gives the full yield. The same share scales what a
+factory pipe intake draws each step (`factory_pipes.dm`), and a hydraulic
+monitor will not run on a river in drought (`late_mining.dm`).
+
 A channel draws its branch toward an intake beside it and toward each of the
 fixtures above that it feeds from directly north, south, east or west
 (`aqueduct_joining_fixture_at`), and the matching half on the fixture's own
