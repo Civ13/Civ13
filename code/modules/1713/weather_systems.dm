@@ -395,10 +395,14 @@ var/global/weather_sample_zone_look = null
 		return
 	var/turf/T = get_turf(A)
 	var/area/place = T ? T.loc : null
+	// Up on a rooftop the sky is the area the roof was laid in (storey_sky.dm); the roofed tile's cached answer stays for those under it.
+	var/area/rooftop_sky = storey_rooftop_sky(A)
+	if (rooftop_sky)
+		place = rooftop_sky
 	// The zone's own weather is part of the key: a script may repaint it mid-tick.
-	if (T && T == weather_sample_turf && world.time == weather_sample_time && istype(place) && place.weather == weather_sample_zone_class && place.icon_state == weather_sample_zone_look)
+	else if (T && T == weather_sample_turf && world.time == weather_sample_time && istype(place) && place.weather == weather_sample_zone_class && place.icon_state == weather_sample_zone_look)
 		return
-	weather_sample_turf = T
+	weather_sample_turf = rooftop_sky ? null : T
 	weather_sample_time = world.time
 	weather_sample_class = WEATHER_NONE
 	weather_sample_look = ""

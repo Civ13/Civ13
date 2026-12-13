@@ -230,7 +230,11 @@ var/global/weather_tornado_cooldown_until = 0
 	var/scan_budget = TORNADO_STEP_BUDGET * 8
 	// Gather before moving anything, so a pushed atom cannot be acted on twice.
 	for (var/turf/T in block(locate(max(1, centre.x-radius), max(1, centre.y-radius), z), locate(min(world.maxx, centre.x+radius), min(world.maxy, centre.y+radius), z)))
-		if (!weather_tornado_land(T) || weather_tornado_sheltered(T, shelter))
+		if (!weather_tornado_land(T))
+			continue
+		// A sealed room shelters all but whoever is up on its rooftop (storey_sky.dm).
+		var/rooftop_only = weather_tornado_sheltered(T, shelter)
+		if (rooftop_only && (!length(loft_pieces) || !storey_roof_top_at(T)))
 			continue
 		var/list/v = gust(T, at)
 		if (!v)
@@ -243,6 +247,9 @@ var/global/weather_tornado_cooldown_until = 0
 			if (tile_budget-- <= 0 || --scan_budget < 0)
 				break
 			if (QDELETED(A) || (A in affected))
+				continue
+			// The wind does not reach a cellar or gallery under the tile.
+			if (rooftop_only ? !storey_open_rooftop(A) : (length(loft_pieces) && storey_of(A) < 0))
 				continue
 			if (isliving(A))
 				var/mob/living/L = A

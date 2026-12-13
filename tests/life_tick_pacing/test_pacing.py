@@ -376,7 +376,7 @@ class ObserverBuckets(unittest.TestCase):
 
     def test_animals_skip_the_surface_lookup_without_radiation(self):
         rad = body(ANIMAL, '/mob/living/simple_animal/handle_mutations_and_radiation(')
-        self.assertIn('if (global_radiation > 0 && z == multiz_top_z())', rad)
+        self.assertIn('if (global_radiation > 0 && z == multiz_top_z() && !ground_storey_of(src))', rad)
 
 
 FRESH = '(world.tick_usage-initial_tick_usage)'

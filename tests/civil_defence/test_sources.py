@@ -44,7 +44,7 @@ class Wiring(unittest.TestCase):
             self.assertIn('"%s"' % state, source)
 
     def test_hooks(self):
-        self.assertIn('if (z == multiz_top_z() && !civil_defence_air_clean(src))',
+        self.assertIn('if (z == multiz_top_z() && !ground_storey_of(src) && !civil_defence_air_clean(src))',
                       read('code/game/mob/living/carbon/human/human_helpers.dm'))
         self.assertIn('if (ismob(T) && civil_defence_air_clean(T))', read('code/modules/1713/radiation.dm'))
         self.assertIn('if (civil_defence_gas_blocked(src, target))', read('code/modules/reagents/Chemistry-Holder.dm'))

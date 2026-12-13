@@ -128,6 +128,7 @@ By design, d1 is the smallest direction and d2 is the highest
 	rebuild_supply()
 	to_chat(user, "Supply capacity: [power_text(powerflow)]. Reserved demand: [power_text(currentflow)]. Connected cables: [component_size].")
 	grid_current_examine(user)
+	grid_voltage_examine(user)
 	if (cable_shorted(src))
 		to_chat(user, "<span class='warning'>Bare cable on the open seabed shorts out in the sea and carries nothing. Lay subsea cable here.</span>")
 
@@ -323,8 +324,9 @@ By design, d1 is the smallest direction and d2 is the highest
 		return FALSE
 	if (power_point && power_point.powersource == C)
 		return power_point.power_point_serves(src)
-	// A machine takes power only from a cable on its own storey.
-	return get_dist(src, C) <= 1 && storey_of(src) == storey_of(C)
+	// A machine takes power only from a low-voltage cable on its own storey;
+	// higher tiers reach it only through a transformer (power_voltage.dm).
+	return get_dist(src, C) <= 1 && storey_of(src) == storey_of(C) && C.voltage_tier == POWER_TIER_LV
 
 // Scalar identities contain no cable references. Refresh from the live graph,
 // rather than retaining cached topology across disconnects or imports.
@@ -444,12 +446,12 @@ var/global/cable_identity_sequence = 0
 /// Adds this cable's connected neighbours that are not yet discovered to the pending list.
 /obj/structure/cable/proc/enqueue_grid_neighbors(list/pending, list/discovered)
 	for (var/obj/structure/cable/N in connections)
-		if (discovered[N] || !isturf(N.loc) || N.z != z || get_dist(src, N) > 1 || !(src in N.connections) || !same_wiring_domain(N))
+		if (discovered[N] || !isturf(N.loc) || N.z != z || get_dist(src, N) > 1 || !(src in N.connections) || !same_wiring_domain(N) || N.voltage_tier != voltage_tier)
 			continue
 		discovered[N] = TRUE
 		pending += N
 	for (var/obj/structure/cable/N in riser_links)
-		if (discovered[N] || !isturf(N.loc) || !N.riser_links || !(src in N.riser_links) || !same_wiring_domain(N, TRUE))
+		if (discovered[N] || !isturf(N.loc) || !N.riser_links || !(src in N.riser_links) || !same_wiring_domain(N, TRUE) || N.voltage_tier != voltage_tier)
 			continue
 		discovered[N] = TRUE
 		pending += N
@@ -517,6 +519,7 @@ var/global/cable_identity_sequence = 0
 	var/list/dc_engines = list()
 	var/list/restricted = null // consumer => cable, for consumers of one kind only
 	var/wire_loss = 0 // wire_materials.dm: cable that is not copper wastes supply
+	var/line_loss = 0 // power_voltage.dm: every cable loses with its length and the load
 	var/index = 1
 	var/identity = grid_identity()
 	while (index <= pending.len)
@@ -524,6 +527,7 @@ var/global/cable_identity_sequence = 0
 		cables[CB] = TRUE
 		if (cable_wire_materials[CB.cable_color])
 			wire_loss += cable_wire_loss(CB.cable_color)
+		line_loss += power_tier_loss(CB.voltage_tier)
 		identity = min(identity, CB.grid_identity())
 		if (!isturf(CB.loc))
 			continue
@@ -597,6 +601,10 @@ var/global/cable_identity_sequence = 0
 		demand -= C.power_consumers[consumer]
 		C.power_consumers -= consumer
 		consumer.powered = FALSE
+	// Resistive loss grows with the load: scale the line's loss by how much of
+	// the supply the reserved demand uses.
+	if (capacity > 0 && line_loss > 0)
+		wire_loss += line_loss * min(1, demand / capacity)
 	if (wire_loss > 0)
 		capacity = cable_delivered(capacity, wire_loss)
 	grid_wire_loss = wire_loss

@@ -51,6 +51,9 @@ var/global/list/cable_wire_loss_cache = list()
 // The coil a cut cable of this colour gives back.
 /// Returns the cable coil type for cable_color.
 /proc/cable_coil_type(cable_color)
+	var/tier_coil = cable_tier_coil_type(cable_color) // power_voltage.dm
+	if (tier_coil)
+		return tier_coil
 	return cable_wire_coils[cable_color] || /obj/item/stack/cable_coil
 
 /obj/structure/cable/var/tmp/grid_wire_loss = 0
