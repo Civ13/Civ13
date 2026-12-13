@@ -1,0 +1,249 @@
+// Electric light fixtures (light fixtures phase 4, Val 2026-12-13).
+//
+// An electric fixture feeds itself from a cable, which can be a hidden run
+// (hidden_runs.dm) so that no wire shows:
+// - a ceiling or floor light takes the cable on its own tile and storey: a
+//   ceiling run above it, a run under the floor, or a buried one;
+// - a wall light takes the cable in the wall chase behind it
+//   (building_services.dm), or one on its own tile.
+// It needs a working bulb of its kind. An empty hand works its switch. Switched
+// on, it checks its power on a timer: it goes dark when the grid can't feed it
+// and comes back on its own when power returns. Alt-click takes the bulb out
+// while it is switched off.
+
+#define ELECTRIC_LIGHT_CHECK (10 SECONDS)
+
+/obj/structure/light_fixture/electric
+	name = "electric light"
+	desc = "An electric light fed from a cable."
+	light_color = "#FFF1D6"
+	powerneeded = 1
+	/// The bulb type it takes: "lbulb" or "ltube" (/obj/item/lightbulb ltype).
+	var/bulb_type = "lbulb"
+	/// TRUE while a bulb is fitted.
+	var/bulb_fitted = TRUE
+	/// TRUE when the fitted bulb is broken.
+	var/bulb_broken = FALSE
+	/// TRUE when its switch is on; it shines while switched on and powered.
+	var/switched_on = FALSE
+
+/obj/structure/light_fixture/electric/persistence_runtime_var(key)
+	return key == "powersource" || key == "lit" || ..()
+
+/obj/structure/light_fixture/electric/after_load()
+	..()
+	if (switched_on)
+		switch_on()
+
+/obj/structure/light_fixture/electric/Destroy()
+	release_feed()
+	return ..()
+
+/obj/structure/light_fixture/electric/is_open_flame()
+	return FALSE
+
+/obj/structure/light_fixture/electric/update_icon()
+	if (!bulb_fitted || bulb_broken)
+		icon_state = "[base_state]_empty"
+	else if (lit)
+		icon_state = "[base_state]_on"
+	else
+		icon_state = base_state
+
+/// Returns the cable that feeds this fixture, or null: the wall chase behind a wall light, else a cable on its own tile and storey.
+/obj/structure/light_fixture/electric/proc/feed_cable()
+	var/my_storey = storey_of(src)
+	if (mount == "wall")
+		var/turf/W = get_step(src, dir)
+		for (var/obj/covers/C in W)
+			if (C.wall && C.service_chase)
+				var/obj/structure/cable/chase = C.service_cable()
+				if (chase)
+					return chase
+	for (var/obj/structure/cable/C in get_turf(src))
+		if (!QDELETED(C) && storey_of(C) == my_storey)
+			return C
+	return null
+
+/// Connects to the feeding cable. Returns it, or null when none reaches.
+/obj/structure/light_fixture/electric/proc/connect_feed()
+	var/obj/structure/cable/C = feed_cable()
+	if (powersource && powersource != C)
+		release_feed()
+	if (!C)
+		return null
+	powersource = C
+	if (!(src in C.connections))
+		C.connections += src
+	return C
+
+/// Lets go of the feeding cable and its power reservation.
+/obj/structure/light_fixture/electric/proc/release_feed()
+	if (!powersource)
+		return
+	var/obj/structure/cable/C = powersource
+	if (!QDELETED(C))
+		C.update_power(0, 1, src)
+		C.connections -= src
+	powersource = null
+
+/// TRUE when a working bulb is fitted and the feeding cable powers it.
+/obj/structure/light_fixture/electric/proc/power_ok()
+	if (!bulb_fitted || bulb_broken)
+		return FALSE
+	if (!connect_feed())
+		return FALSE
+	return draw_cable_power()
+
+/obj/structure/light_fixture/electric/has_fuel()
+	return power_ok()
+
+/// Turns the switch on and starts the power checks.
+/obj/structure/light_fixture/electric/proc/switch_on()
+	switched_on = TRUE
+	stop_burning()
+	burn_timer = addtimer(CALLBACK(src, PROC_REF(burn_tick)), ELECTRIC_LIGHT_CHECK, TIMER_STOPPABLE | TIMER_LOOP)
+	lit = power_ok()
+	update_fixture_light()
+
+/// Turns the switch off, stops the checks and frees the power.
+/obj/structure/light_fixture/electric/proc/switch_off()
+	switched_on = FALSE
+	lit = FALSE
+	stop_burning()
+	release_feed()
+	update_fixture_light()
+
+/obj/structure/light_fixture/electric/light_up()
+	switch_on()
+	return lit
+
+/obj/structure/light_fixture/electric/put_out()
+	switch_off()
+
+/obj/structure/light_fixture/electric/start_burning()
+	switch_on()
+
+// The power check: shine while powered, dark while not.
+/obj/structure/light_fixture/electric/burn_tick()
+	if (!switched_on)
+		stop_burning()
+		return
+	var/was_lit = lit
+	lit = power_ok()
+	if (lit != was_lit)
+		update_fixture_light()
+
+/obj/structure/light_fixture/electric/examine(mob/user)
+	..()
+	if (!bulb_fitted)
+		to_chat(user, "It has no [bulb_type == "ltube" ? "light tube" : "lightbulb"] in it.")
+	else if (bulb_broken)
+		to_chat(user, "Its [bulb_type == "ltube" ? "light tube" : "lightbulb"] is broken.")
+	var/obj/structure/cable/C = feed_cable()
+	if (!C)
+		to_chat(user, mount == "wall" ? "No cable reaches it: run one through the wall behind it or along its tile." : "No cable reaches it: run one along its tile, under the floor or through the ceiling above.")
+	to_chat(user, "It is switched [switched_on ? "on" : "off"][switched_on && !lit && C ? ", but gets no power" : ""].")
+
+/obj/structure/light_fixture/electric/attackby(obj/item/W, mob/user)
+	if (istype(W, /obj/item/lightbulb))
+		var/obj/item/lightbulb/L = W
+		if (bulb_fitted)
+			to_chat(user, SPAN_NOTICE("\The [src] already has a bulb. Switch it off and alt-click it to take the bulb out."))
+		else if (L.ltype != bulb_type)
+			to_chat(user, SPAN_WARNING("\The [L] doesn't fit \the [src]."))
+		else
+			bulb_fitted = TRUE
+			bulb_broken = L.broken
+			qdel(L)
+			to_chat(user, SPAN_NOTICE("You fit \the [L] into \the [src]."))
+			if (switched_on)
+				burn_tick()
+			update_icon()
+		return TRUE
+	if (isflamesource(W))
+		to_chat(user, SPAN_NOTICE("\The [src] is electric. An empty hand works its switch."))
+		return TRUE
+	return ..()
+
+/obj/structure/light_fixture/electric/attack_hand(mob/user)
+	if (switched_on)
+		switch_off()
+		user.visible_message(SPAN_NOTICE("[user] switches off \the [src]."), SPAN_NOTICE("You switch off \the [src]."))
+		return
+	switch_on()
+	if (lit)
+		user.visible_message(SPAN_NOTICE("[user] switches on \the [src]."), SPAN_NOTICE("You switch on \the [src]."))
+	else
+		to_chat(user, SPAN_WARNING("You switch on \the [src], but it stays dark: [!bulb_fitted ? "it has no bulb" : bulb_broken ? "its bulb is broken" : !feed_cable() ? "no cable reaches it" : "its cable has no power"]."))
+
+/obj/structure/light_fixture/electric/AltClick(mob/user)
+	if (!ishuman(user) || !Adjacent(user))
+		return ..()
+	if (switched_on)
+		to_chat(user, SPAN_WARNING("Switch \the [src] off first."))
+		return
+	if (!bulb_fitted)
+		to_chat(user, SPAN_NOTICE("\The [src] has no bulb in it."))
+		return
+	var/bulb_path = bulb_type == "ltube" ? (bulb_broken ? /obj/item/lightbulb/tube/broken : /obj/item/lightbulb/tube) : (bulb_broken ? /obj/item/lightbulb/broken : /obj/item/lightbulb)
+	var/obj/item/lightbulb/L = new bulb_path(get_turf(user))
+	user.put_in_hands(L)
+	bulb_fitted = FALSE
+	bulb_broken = FALSE
+	update_icon()
+	to_chat(user, SPAN_NOTICE("You take \the [L] out of \the [src]."))
+
+/obj/structure/light_fixture/electric/bullet_act(obj/item/projectile/P)
+	if (bulb_fitted && !bulb_broken && prob(50))
+		bulb_broken = TRUE
+		lit = FALSE
+		update_fixture_light()
+		visible_message(SPAN_WARNING("\The [src]'s bulb shatters!"))
+		playsound(src, 'sound/effects/hit_on_shattered_glass.ogg', 70, TRUE)
+	return ..()
+
+/obj/structure/light_fixture/electric/pendant
+	name = "ceiling pendant light"
+	desc = "A lightbulb under an enamelled shade, hung from the ceiling on its flex. It takes a lightbulb and is fed from a cable on its tile or in the ceiling above. An empty hand works its switch."
+	icon_state = "electric_pendant"
+	base_state = "electric_pendant"
+	mount = "ceiling"
+	lit_range = 7
+
+/obj/structure/light_fixture/electric/chandelier
+	name = "electric chandelier"
+	desc = "A brass chandelier with five lightbulbs in frosted glass tulips. It runs off one lightbulb fitting and is fed from a cable on its tile or in the ceiling above. An empty hand works its switch."
+	icon_state = "electric_chandelier"
+	base_state = "electric_chandelier"
+	mount = "ceiling"
+	lit_range = 9
+	powerneeded = 2
+
+/obj/structure/light_fixture/electric/tube_fitting
+	name = "fluorescent tube fitting"
+	desc = "A long metal fitting that holds a fluorescent light tube under the ceiling. It takes a light tube and is fed from a cable on its tile or in the ceiling above. An empty hand works its switch."
+	icon_state = "tube_fitting"
+	base_state = "tube_fitting"
+	mount = "ceiling"
+	lit_range = 8
+	bulb_type = "ltube"
+	light_color = "#EEF6FF"
+
+/obj/structure/light_fixture/electric/wall_sconce
+	name = "electric wall sconce"
+	desc = "A lightbulb in a glass shade on a wall bracket. It takes a lightbulb and is fed from the cable in the wall behind it. An empty hand works its switch."
+	icon_state = "electric_sconce"
+	base_state = "electric_sconce"
+	mount = "wall"
+	lit_range = 6
+
+/obj/structure/light_fixture/electric/standard_lamp
+	name = "electric standard lamp"
+	desc = "A tall floor lamp with a fabric shade over a lightbulb. It takes a lightbulb and is fed from a cable under the floor or along its tile. An empty hand works its switch."
+	icon_state = "electric_standard"
+	base_state = "electric_standard"
+	mount = "floor"
+	lit_range = 6
+
+#undef ELECTRIC_LIGHT_CHECK
