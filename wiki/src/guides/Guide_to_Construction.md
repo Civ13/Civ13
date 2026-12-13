@@ -1047,7 +1047,7 @@ A roof is also the floor of the storey above it. Each roof tile you build adds a
 
 - **Extending an upper floor:** craft a **floor cover** (2 wood), stand at the edge of an upper floor and click the open air beside you with it, or face that spot and use the cover in hand. The new floor gets a roof under it, so the walls and pillars below must be able to hold that roof, and the game tells you if they can't. A roof that has no floor above it yet takes the new floor as its own.
 - **Taking up a floor upstairs:** a hammer takes a finished floor, such as wood or stone, back up to the plain upper floor, and the ceiling below stays. Hammering the plain upper floor itself, or the roof under it from below, removes both, and anything on that tile falls. The game asks before it does that.
-- **Fire upstairs:** a burning finished floor burns down to the plain upper floor, not through the ceiling. The upper floor of a stone or concrete roof does not burn.
+- **Fire upstairs:** a fire burns on the storey where it starts, spreads along wooden upper floors and can climb through wooden boards to the storey above, but never downward. A burning finished floor burns down to the plain upper floor, not through the ceiling. The rooftop of a clay, stone or concrete roof does not burn and stops the fire. See [Fires upstairs and underground](Guide_to_Survival.md#fires-upstairs-and-underground).
 - **Living upstairs:** beds on an upper floor work for Sleep like beds on the ground, and hay bales can be stacked in an upstairs loft.
 
 How many storeys a land allows:
