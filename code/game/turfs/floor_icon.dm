@@ -64,6 +64,8 @@ var/list/flooring_cache = list()
 					overlays |= get_flooring_overlay("[flooring.icon_base]-edge-[SOUTHEAST]", "[flooring.icon_base]_edges", SOUTHEAST)
 				if ((has_border & SOUTH) && (has_border & WEST))
 					overlays |= get_flooring_overlay("[flooring.icon_base]-edge-[SOUTHWEST]", "[flooring.icon_base]_edges", SOUTHWEST)
+				if (has_border && flooring.icon == 'icons/turf/flooring/carpet.dmi')
+					carpet_turf_fringe(has_border)
 
 				if (flooring.flags & TURF_HAS_CORNERS)
 					if (!(has_border & NORTH))
