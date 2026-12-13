@@ -32,3 +32,34 @@ Mineral wool and foam board count half until plastered over.
 - With no paint, a plastered wall shows its plaster tone through the existing
   finish wash (`finish_overlay`). No new sprites.
 - `wall_plaster` saves with the cover.
+
+## Wallpaper and wall tiles
+
+Code: `code/modules/1713/wallpaper.dm`; sprites by Fable 5.2 in
+`icons/obj/wallpaper.dmi` (`tests/sprites/create_wallpaper.py`). Native probe:
+`python3 tests/ecology_spawning/run_linux.py . tests/wallpaper/probe.dm 300`.
+
+- Print a roll: use a pigment on a sheet of paper and pick a known pattern; the
+  roll takes the pigment's colour.
+- Paste: flour 1 + water 2 makes 3 wallpaper paste. Use the roll on an open
+  container with 5 paste.
+- Hang it on a plastered or timber wall (not on harm intent). A fresh roll can
+  go over old paper.
+- Tiles: 2 terracotta on a plastered or masonry wall (Glassworking): square,
+  metro or mosaic. A pigment tints the glaze.
+- Paper and tiles count as a finished wall for home comfort. Paint does not go
+  over them; a crowbar strips them before the plaster.
+- Peeling: when someone judges or sleeps in the room, paper checked more than
+  3 real days ago peels a stage if the room is damp (open, draughty, or
+  unheated in winter or the wet season). At stage 2 it no longer counts.
+- Patterns are masked to the wall's own icon with an alpha filter, so one sheet
+  fits every wall type.
+
+| Pattern | Research |
+| --- | --- |
+| Painted cloth, fleur-de-lis | Tailoring |
+| Damask, toile, chinoiserie, regency stripe | Printing Press |
+| Floral, trellis, leaf | Factories |
+| Art deco | Modern Construction |
+| Geometric | Industrial Plastics |
+| Vinyl | Synthetic Fabrics |

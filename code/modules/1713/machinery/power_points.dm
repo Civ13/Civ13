@@ -488,6 +488,7 @@ var/global/list/power_pole_span_start = list()
 	reach = 3
 	layer = 4.1
 	var/list/span_poles = list() // poles this one has a wire to; saved
+	var/pole_height = 1 // storeys its crossarm stands up, counted from the storey it stands on; saved
 	var/tmp/list/span_images = null
 
 /obj/structure/power_point/pole/secured
@@ -508,9 +509,53 @@ var/global/list/power_pole_span_start = list()
 /obj/structure/power_point/pole/proc/span_coil_type()
 	return /obj/item/stack/cable_coil
 
+/// Returns the most storeys tall this pole can be built.
+/obj/structure/power_point/pole/proc/max_pole_height()
+	return 2
+
+/// Returns the storey its overhead wires hang on: the one its crossarm reaches.
+/obj/structure/power_point/pole/proc/span_storey()
+	return storey_of(src) + clamp(pole_height, 1, max_pole_height()) - 1
+
 /// Returns TRUE when pole P is close enough to link with by wire.
 /obj/structure/power_point/pole/proc/span_ok(obj/structure/power_point/pole/P)
-	return istype(P) && P != src && !QDELETED(P) && P.z == z && get_dist(src, P) <= min(span_reach(), P.span_reach())
+	return istype(P) && P != src && !QDELETED(P) && P.z == z && get_dist(src, P) <= min(span_reach(), P.span_reach()) && abs(span_storey() - P.span_storey()) <= 1
+
+/// Sets how many storeys tall the pole stands, for user. Wires that no longer reach come down.
+/obj/structure/power_point/pole/proc/set_pole_height(height, mob/user)
+	height = clamp(round(height), 1, max_pole_height())
+	if (height == pole_height)
+		return FALSE
+	pole_height = height
+	for (var/obj/structure/power_point/pole/P in span_poles.Copy())
+		if (!span_ok(P))
+			unlink_spans()
+			span_poles -= P
+			P.span_poles -= src
+			P.relink_spans()
+			if (user)
+				to_chat(user, SPAN_WARNING("The wire to \the [P] no longer reaches and comes down."))
+	relink_spans()
+	return TRUE
+
+/obj/structure/power_point/pole/verb/set_height()
+	set name = "Set Pole Height"
+	set category = null
+	set src in view(1)
+	var/mob/living/human/H = usr
+	if (!istype(H) || H.incapacitated() || !within_reach(H, src))
+		return
+	if (anchored)
+		to_chat(H, SPAN_WARNING("Unfasten \the [src] first: it has to be raised or lowered on the ground."))
+		return
+	var/list/choices = list()
+	for (var/i in 1 to max_pole_height())
+		choices["[i] storey\s tall"] = i
+	var/choice = player_input(H, "How tall should \the [src] stand? Its overhead wires hang at its top, and join poles whose tops are within a storey of it.", "Pole height", null, "anything", choices, TRUE)
+	if (!choice || QDELETED(src) || !within_reach(H, src) || anchored)
+		return
+	set_pole_height(choices[choice], H)
+	to_chat(H, "\The [src] now stands [pole_height] storey\s tall.")
 
 // Joins this pole's cable to each partner's while both are in service.
 /// Rebuilds the wire links to nearby poles, dropping those out of range.
@@ -682,5 +727,6 @@ var/global/list/power_pole_span_start = list()
 
 /obj/structure/power_point/pole/examine(mob/user)
 	. = ..()
+	to_chat(user, "It stands [pole_height] storey\s tall[max_pole_height() > pole_height ? " (it can stand up to [max_pole_height()])" : ""]; its wires hang at that height.")
 	if (span_poles.len)
 		to_chat(user, "It carries [span_poles.len] overhead wire\s.")

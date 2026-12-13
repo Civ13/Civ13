@@ -31,9 +31,7 @@
 			H.set_face_dir()
 		H.prone = FALSE
 	H.update_posture_transform()
-	if (H.HUDneed.Find("m_intent"))
-		var/obj/screen/intent/I = H.HUDneed["m_intent"]
-		I.update_icon()
+	H.update_move_intent_hud()
 
 /// Agent request handler: changes the character's movement mode, intents and combat stance.
 /datum/agent_control/proc/agent_stance(datum/agent_character/C, list/req)

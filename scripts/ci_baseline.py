@@ -910,6 +910,17 @@ SUITES = {
             'code/game/objects/items/stacks/stack.dm',
             'code/modules/multiz/storey_fittings.dm',
             'code/modules/naval/sub_storeys.dm')},
+    # Trapdoors hidden under rugs and heavy furniture; Search the Floor finds them.
+    'hidden_trapdoors': {'files': ('tests/hidden_trapdoors/test_sources.py',),
+        'paths': ('tests/hidden_trapdoors/', 'code/game/objects/structures/trapdoor_covers.dm'), 'shared_paths': (
+            'code/game/objects/structures/trapdoors.dm',
+            'code/modules/1713/siege/castle_traps.dm',
+            'code/modules/1713/woven_art.dm',
+            'code/modules/1713/extra_floors.dm',
+            'code/modules/1713/mechanisms.dm',
+            'code/modules/1713/room_descriptions.dm',
+            'code/modules/1713/room_descriptions_storeys.dm',
+            'code/modules/agent_control/agent_characters.dm')},
     # Room descriptions per storey: lofts, cellars and decks as rooms with their own exits.
     'storey_rooms': {'files': ('tests/storey_rooms/test_sources.py',),
         'paths': ('tests/storey_rooms/', 'code/modules/1713/room_descriptions_storeys.dm'), 'shared_paths': (

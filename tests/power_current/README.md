@@ -58,5 +58,13 @@ reads DC and HV, lists its isolator and both stations (one feeding, one
 drawing), opens and closes the isolator remotely, still lists it while open,
 and refuses a switch on another grid.
 
+Wall mounting and pole heights: a fuse box goes on the wall beside it but not
+a side with no wall, hangs 24 pixels over the wall tile while secured on its
+cable and staying on its own tile, holds against a wrench and sits back on
+its tile when taken down. Wooden, concrete and pylon poles stand up to 2, 3
+and 4 storeys; a two-storey pole hangs its wires a storey up; tops a storey
+apart join and two storeys apart do not; heights are capped by kind; raising
+a wired pole two storeys drops the wire from both poles.
+
 Not covered: a connected client using the verbs, the once-a-second scheduler
 (the probe calls `settle_generation` itself) and save/load.

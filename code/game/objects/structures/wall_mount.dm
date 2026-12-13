@@ -92,12 +92,17 @@ WALL_MOUNT_VERB(/obj/structure/storage_container/parts_cabinet)
 			return "\The [S] is already fixed to that wall."
 	return null
 
+/// Returns how far, in pixels, src is pushed toward its wall when fixed to it.
+/obj/structure/proc/wall_mount_pixels()
+	return WALL_MOUNT_OFFSET
+
 /// Fixes src flat against the wall on `side`: it stops blocking the tile and draws pushed back against the wall.
 /obj/structure/proc/wall_mount_apply(side)
 	wall_mount_dir = side
 	density = FALSE
-	pixel_x = initial(pixel_x) + ((side & EAST) ? WALL_MOUNT_OFFSET : ((side & WEST) ? -WALL_MOUNT_OFFSET : 0))
-	pixel_y = initial(pixel_y) + ((side & NORTH) ? WALL_MOUNT_OFFSET : ((side & SOUTH) ? -WALL_MOUNT_OFFSET : 0))
+	var/offset = wall_mount_pixels()
+	pixel_x = initial(pixel_x) + ((side & EAST) ? offset : ((side & WEST) ? -offset : 0))
+	pixel_y = initial(pixel_y) + ((side & NORTH) ? offset : ((side & SOUTH) ? -offset : 0))
 	if (!anchored)
 		anchored = TRUE
 		anchor_toggled()

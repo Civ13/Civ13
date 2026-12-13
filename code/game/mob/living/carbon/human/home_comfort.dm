@@ -266,6 +266,8 @@ var/list/home_comfort_categories = list(
 				if (!C.wall)
 					continue
 				built_walls++
+				// Paper lifts in a damp room (wallpaper.dm).
+				C.wall_surface_weather(start)
 				if (C.home_finished())
 					finished_walls++
 				if (C.maxhealth > 0 && C.health < C.maxhealth * HOME_SOUND_SHARE)

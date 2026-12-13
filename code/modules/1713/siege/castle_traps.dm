@@ -88,6 +88,20 @@
 /obj/structure/castle_trapdoor/after_load()
 	..()
 	update_icon()
+	trapdoor_cover_refresh(src)
+
+/obj/structure/castle_trapdoor/New()
+	..()
+	trapdoor_cover_refresh(src)
+
+/obj/structure/castle_trapdoor/Destroy()
+	trapdoor_cover_clear_images(src)
+	return ..()
+
+// A rug over it hides it (trapdoor_covers.dm).
+/obj/structure/castle_trapdoor/Uncrossed(atom/movable/AM)
+	. = ..()
+	trapdoor_cover_refresh(src)
 
 /obj/structure/castle_trapdoor/update_icon()
 	icon_state = open ? "trapdoor_open" : "trapdoor_shut"
@@ -115,8 +129,11 @@
 /obj/structure/castle_trapdoor/proc/drop()
 	if (open)
 		return FALSE
+	// A rug over it drops with whoever stands on it (trapdoor_covers.dm).
+	trapdoor_cover_shed_rug(src)
 	open = TRUE
 	update_icon()
+	trapdoor_cover_refresh(src)
 	flick("trapdoor_dropping", src)
 	playsound(get_turf(src), 'sound/effects/thud.ogg', 70, TRUE)
 	visible_message(SPAN_DANGER("\The [src] drops open!"))
@@ -136,6 +153,7 @@
 		return FALSE
 	open = FALSE
 	update_icon()
+	trapdoor_cover_refresh(src)
 	playsound(get_turf(src), 'sound/effects/rollermove.ogg', 50, TRUE)
 	visible_message(SPAN_NOTICE("\The [src] swings shut."))
 	return TRUE
@@ -151,6 +169,7 @@
 
 /obj/structure/castle_trapdoor/Crossed(atom/movable/AM)
 	. = ..()
+	trapdoor_cover_crossed(src, AM)
 	if (open && isliving(AM) && !over_air())
 		trapdoor_catch(AM)
 

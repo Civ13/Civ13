@@ -92,17 +92,25 @@ In the **Restrain** stance, with grab intent, each click on the person you are h
 
 Each of the last three steps uses something from your free hand, belt or pockets and takes a couple of seconds; skip any you have nothing for. Then lead them by the grab, or click yourself to carry them over your shoulders. The Restrain stance never tightens a grab past a firm hold, so it can't choke anyone. If they break free, start again from the grab. Following an arrest through takes dexterity well above average or a Student rank in Grappling; without that, the grab works as usual.
 
-## Movement modes
+## Stance and speed
 
-Click the movement icon on your HUD, or press **.**, to cycle through the modes. **M** toggles between walking and running, **Shift+M** starts or stops a sprint, and **,** drops you prone or stands you back up.
+Your HUD has two movement buttons: one for your stance and one for your speed.
 
-| Mode | What it does |
+**Stance.** Click the stance button to go lower (stand, crouch, prone) and right-click it to get back up one step. **,** drops you prone or stands you up, and **Shift+,** crouches or stands you up.
+
+| Stance | What it does |
+| --- | --- |
+| **Stand** | You move at the speed you picked. |
+| **Crouch** | Slower, and your footsteps make no sound. |
+| **Prone** | You lie on your belly and crawl. You are silent and much harder to hit from more than three tiles away. |
+
+**Speed.** Click the speed button to go walk, run, sprint and back to walk, and right-click it to step back. **.** does the same as a click, **M** toggles between walking and running, and **Shift+M** starts or stops a sprint. Picking a speed while crouched or prone stands you up at that speed. When you crouch or go prone, the walk or run you had is kept for when you stand up again.
+
+| Speed | What it does |
 | --- | --- |
 | **Walk** | Normal pace and normal footstep noise. |
 | **Run** | Faster, but drains stamina, food and water more quickly. |
-| **Sprint** | The fastest pace, about a third faster than running, but it burns stamina four times as fast. You slow to a run when you are out of breath and can't sprint again until you have caught some of it back. The movement icon glows orange while you sprint. |
-| **Sneak** | Slower, and your footsteps make no sound. |
-| **Prone** | You crawl on the ground. You are silent and much harder to hit from more than three tiles away. |
+| **Sprint** | The fastest pace, about a third faster than running, but it burns stamina four times as fast. You slow to a run when you are out of breath and can't sprint again until you have caught some of it back. The speed button shows Sprint while you sprint. |
 
 When you take a defensive position, go prone. When you need to cross open ground quickly, run, and stop running before your stamina runs out. Save sprinting for short dashes.
 

@@ -155,9 +155,9 @@
 		if (want_open && (D.locked || D.door_barred() || (D.door_lock && D.door_lock.blocks())))
 			playsound(get_turf(D), 'sound/machines/door_locked.ogg', 50, TRUE)
 			return FALSE
-		// A trapdoor never opens under someone (trapdoors.dm); the castle drop
-		// trapdoor is the one made to.
-		if (want_open && D.is_trapdoor() && (locate(/mob/living) in D.loc))
+		// A trapdoor never opens under someone (trapdoors.dm), or under heavy
+		// furniture (trapdoor_covers.dm); the castle drop trapdoor is the one made to.
+		if (want_open && D.is_trapdoor() && ((locate(/mob/living) in D.loc) || trapdoor_heavy_cover(D)))
 			return FALSE
 		if (want_open)
 			D.Open()

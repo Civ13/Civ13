@@ -1,7 +1,7 @@
 # Lighting
 
 Before electricity, homes are lit by fire. Fat and oil lamps come first, then
-candle holders, chandeliers and sconces. All of these are built from the
+candle holders, chandeliers and sconces, then kerosene and gas lights. All of these are built from the
 **lighting** crafting category, and every era has something to hang from the
 ceiling, fix to a wall, stand on the floor or set on a table.
 
@@ -29,6 +29,16 @@ Oil fixtures are filled from an open container of lard, fat oil, olive oil or
 another plant oil. Most bronze and clay lamps also take kerosene. The rushlight
 burns only lard or fat oil. Pour the oil in, light the lamp, and it burns until the oil runs out.
 
+## Kerosene and gas
+
+Kerosene lamps have a glass chimney and burn kerosene longest. They also burn
+petroleum, turpentine and plant oils, and fill like any oil lamp.
+
+Gas lights burn town gas or natural gas from the nearest gas holder within 12
+tiles, the same supply as gas street lamps. Light them with a flame. They burn
+a little gas each minute and go out when the holder runs dry. Examine one to
+see how far away its gas holder is.
+
 ## Recipes
 
 | Light | Kind | Material | Research | Also needs |
@@ -47,8 +57,14 @@ burns only lard or fat oil. Pour the oil in, light the lamp, and it burns until 
 | Floor candelabrum | Floor, 5 candles | 5 brass | Fine Arts & Leisure | |
 | Crystal chandelier | Ceiling, 12 candles | 8 brass | Fine Arts & Leisure | 4 glass, 1 rope |
 | Mirrored sconce | Wall, 2 candles | 2 brass | Imperial Architecture | 1 glass |
+| Hanging kerosene lamp | Ceiling, kerosene | 3 iron | Factories | 1 glass |
+| Reflector wall lamp | Wall, kerosene | 2 iron | Factories | 1 glass |
+| Kerosene table lamp | Table, kerosene | 2 brass | Factories | 1 glass |
+| Gasolier | Ceiling, gas | 6 brass | Factories | 3 glass |
+| Gas wall bracket | Wall, gas | 2 brass | Factories | 1 glass |
+| Gas standard lamp | Floor, gas | 4 iron | Factories | 1 glass |
 
-The crystal chandelier throws the widest light of any of these. The mirrored
+The crystal chandelier throws the widest light of any of these, with the gasolier close behind. The mirrored
 sconce's glass makes two candles light more of the room.
 
 See also: [Making a Home](Guide_to_Homes.md), [Power & Batteries](Guide_to_Power.md).
