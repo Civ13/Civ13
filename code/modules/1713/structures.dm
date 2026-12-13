@@ -25,6 +25,7 @@
 	desc = "An old wooden fence."
 	icon = 'icons/obj/fence.dmi'
 	icon_state = "fence"
+	fence_join_style = "fence"
 	health = 16
 	hitsound = 'sound/effects/wooddoorhit.ogg'
 	flammable = TRUE
@@ -36,23 +37,21 @@
 			return
 	else
 		..()
-	if (health >= initial(health))
-		icon_state = "[initial(icon_state)]"
-	else if (health >= initial(health)*0.6)
-		icon_state = "[initial(icon_state)]2"
-	else if (health >= initial(health)*0.3)
-		icon_state = "[initial(icon_state)]3"
+	if (!QDELETED(src))
+		update_icon()
 
 /obj/structure/grille/fence/picket
 	name = "picket fence"
 	desc = "A traditional wooden fence."
 	icon_state = "picket"
+	fence_join_style = "picket"
 	health = 30
 
 /obj/structure/grille/fence/steel_picket
 	name = "metal fence"
 	desc = "A traditional metal fence."
 	icon_state = "steel_picket"
+	fence_join_style = "steel_picket"
 	health = 60
 	flammable = FALSE
 
@@ -115,6 +114,9 @@
 	desc = "A wrought iron fence."
 	icon = 'icons/obj/fence.dmi'
 	icon_state = "iron_fence"
+	fence_join_style = "iron_fence"
+	fence_join_ew_dirs = NORTH|SOUTH // its south and north pictures are the east-west run
+	fence_join_damage_states = FALSE
 	health = 70
 	hitsound = 'sound/weapons/blade_parry1.ogg'
 

@@ -37,12 +37,17 @@
 	// A gate opens by hand; open, people pass through.
 	var/gate = FALSE
 	var/gate_open = FALSE
+	// Draws joined pieces (<style>_mid and end posts) instead of one whole picture.
+	var/railing_joins = TRUE
+	// Pixel width of an end post; an outer corner post moves over by this much.
+	var/railing_post_width = 6
 
 /obj/structure/railing/built/stone
 	name = "stone balustrade"
 	desc = "A row of turned stone balusters under a stone coping along the edge of a floor."
 	icon_state = "stone"
 	railing_style = "stone"
+	railing_post_width = 7
 	material_name = "stone"
 	health = 300
 	maxhealth = 300
@@ -54,6 +59,7 @@
 	desc = "A row of turned sandstone balusters under a coping along the edge of a floor."
 	icon_state = "sandstone"
 	railing_style = "sandstone"
+	railing_post_width = 7
 	material_name = "sandstone"
 	health = 250
 	maxhealth = 250
@@ -65,6 +71,7 @@
 	desc = "A low brick wall with a stone coping along the edge of a floor."
 	icon_state = "brick"
 	railing_style = "brick"
+	railing_post_width = 7
 	material_name = "brick"
 	health = 300
 	maxhealth = 300
@@ -76,6 +83,7 @@
 	desc = "Thin iron bars under a forged handrail along the edge of a floor."
 	icon_state = "wrought_iron"
 	railing_style = "wrought_iron"
+	railing_post_width = 4
 	material_name = "iron"
 	health = 250
 	maxhealth = 250
@@ -86,6 +94,7 @@
 	desc = "A galvanised steel pipe handrail with a middle rail, bolted along the edge of a floor."
 	icon_state = "steel_pipe"
 	railing_style = "steel_pipe"
+	railing_post_width = 4
 	material_name = "steel"
 	health = 350
 	maxhealth = 350
@@ -96,6 +105,7 @@
 	desc = "Panes of thick glass between thin steel posts along the edge of a floor."
 	icon_state = "glass"
 	railing_style = "glass"
+	railing_post_width = 4
 	material_name = "glass"
 	health = 80
 	maxhealth = 80
@@ -107,13 +117,79 @@
 	anchored = TRUE
 	update_icon()
 
-// Each piece is drawn whole, with a post at each end, so neighbours join.
+// A railing joins its neighbours: the body (<style>_mid) runs to both tile
+// edges and a post stands at each end that does not carry straight on into a
+// railing or gate of the same style in the next tile. Where two railings meet
+// at a corner, on one tile or across a diagonal, only the north or south one
+// draws the corner post, so the corner reads as one railing. Gates are drawn
+// whole with their own posts; the railings beside them drop theirs.
 /obj/structure/railing/built/update_icon(UpdateNeighbors = TRUE)
 	overlays.Cut()
 	if (gate)
 		icon_state = gate_open ? "[railing_style]_gate_open" : "[railing_style]_gate"
-	else
+	else if (!railing_joins)
 		icon_state = railing_style
+	else
+		icon_state = "[railing_style]_mid"
+		railing_join_post(turn(dir, 90), "a")
+		railing_join_post(turn(dir, -90), "b")
+	if (UpdateNeighbors)
+		railing_join_update_around()
+
+/// Returns TRUE when R is a standing built railing of the same style this one joins.
+/obj/structure/railing/built/proc/railing_join_partner(obj/structure/railing/built/R)
+	return R && R != src && !QDELETED(R) && !R.broken && R.anchored && R.railing_style == railing_style
+
+/// Adds the end post on side `side` (end letter "a" or "b") unless the railing carries on there.
+/obj/structure/railing/built/proc/railing_join_post(side, end_letter)
+	var/upright = (dir & (NORTH|SOUTH))
+	// Straight on into the next tile: no post.
+	for (var/obj/structure/railing/built/R in get_step(src, side))
+		if (R.dir == dir && railing_join_partner(R))
+			return
+	// A corner on this tile: the north or south railing draws the post.
+	for (var/obj/structure/railing/built/R in loc)
+		if (R.dir == side && railing_join_partner(R))
+			if (upright)
+				railing_join_add_post(end_letter, 0)
+			return
+	// An outer corner with the railing on the diagonal tile: the north or
+	// south railing draws the post, moved over the head of the other one.
+	for (var/obj/structure/railing/built/R in get_step(src, side|dir))
+		if (R.dir == turn(side, 180) && railing_join_partner(R))
+			if (upright)
+				railing_join_add_post(end_letter, side == EAST ? railing_post_width : -railing_post_width)
+			return
+	railing_join_add_post(end_letter, 0)
+
+/// Adds an end post overlay, above every railing body on the tile.
+/obj/structure/railing/built/proc/railing_join_add_post(end_letter, offset_x)
+	var/image/I = image(icon = icon, icon_state = "[railing_style]_post_[end_letter]", dir = dir)
+	I.layer = layer + 0.01
+	I.pixel_x = offset_x
+	overlays += I
+
+/// Redraws the built railings on this tile and the tiles around it.
+/obj/structure/railing/built/proc/railing_join_update_around()
+	var/turf/T = get_turf(src)
+	if (!T)
+		return
+	for (var/obj/structure/railing/built/R in range(1, T))
+		if (R != src && !QDELETED(R))
+			R.update_icon(FALSE)
+
+/obj/structure/railing/built/set_dir(new_dir)
+	. = ..()
+	if (.)
+		update_icon()
+
+/obj/structure/railing/built/Destroy()
+	var/turf/T = get_turf(src)
+	. = ..()
+	if (T)
+		for (var/obj/structure/railing/built/R in range(1, T))
+			if (R != src && !QDELETED(R))
+				R.update_icon(FALSE)
 
 /obj/structure/railing/built/after_load()
 	..()

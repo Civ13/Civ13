@@ -34,7 +34,7 @@ class RepeatClickPayment(unittest.TestCase):
         declaration = '/obj/structure/grille/update_icon'
         appearance = proc('code/game/objects/structures/grille.dm', declaration)
         appearance = appearance.replace('initial(icon)', 'G.initial_sheet')
-        appearance = re.sub(r'\b(icon|icon_state|intact_icon_state|destroyed|restore_type_icon|swapped_custom_icon)\b',
+        appearance = re.sub(r'\b(icon|icon_state|intact_icon_state|destroyed|restore_type_icon|swapped_custom_icon|fence_join_style)\b',
                             r'G.\1', appearance)
         update_icon = adapter.project(declaration + '()\n' + appearance, declaration, 'G', {})
 
@@ -44,7 +44,8 @@ class RepeatClickPayment(unittest.TestCase):
                                        initial_health=initial_health, initial_sheet='intact.dmi',
                                        restore_type_icon=True, swapped_custom_icon=None,
                                        intact_icon_state='grille' if broken_type else initial_icon,
-                                       broken_type=broken_type, initial_density=not broken_type)
+                                       broken_type=broken_type, initial_density=not broken_type,
+                                       fence_join_style=None)
                        for value in destroyed]
             for grille in grilles:
                 grille.set_broken_opacity = lambda broken: None  # Native fence probe covers sight.

@@ -896,6 +896,7 @@
 #include "code\game\objects\structures\trapdoors.dm"
 #include "code\game\objects\structures\window_fittings.dm"
 #include "code\game\objects\structures\door_locks.dm"
+#include "code\game\objects\structures\fence_joins.dm"
 #include "code\game\objects\structures\filingcabinet.dm"
 #include "code\game\objects\structures\fitness.dm"
 #include "code\game\objects\structures\gladiator_control.dm"

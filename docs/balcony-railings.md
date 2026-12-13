@@ -24,6 +24,14 @@ and stay open-ended (era cap 8).
 
 ## Rules
 
+- Railings join their neighbours (`update_icon` in `railing_built.dm`): each
+  draws its body (`<style>_mid`) edge to edge, plus an end post
+  (`<style>_post_a` / `_post_b`) only where it does not carry straight on into
+  a railing or gate of the same style. At a corner, on one tile or across a
+  diagonal, only the north or south railing draws the shared post (moved by
+  `railing_post_width` over an outer corner). Gates are drawn whole. Ship
+  gunwales (`railing_joins = FALSE`) keep their whole pictures. Probe:
+  `tests/fence_joins/run.py`.
 - A railing is an `/obj/structure/railing` subtype, an `ON_BORDER` edge. It is
   built on the floor tile the builder stands on, along the side they face
   (`O.set_dir(user.dir)` in `produce_recipe`). It must stand on the floor, not
