@@ -1519,6 +1519,7 @@
 #include "code\modules\1713\machinery\power_meter.dm"
 #include "code\modules\1713\machinery\power_conversion.dm"
 #include "code\modules\1713\machinery\power_current.dm"
+#include "code\modules\1713\machinery\power_protection.dm"
 #include "code\modules\1713\machinery\power_voltage.dm"
 #include "code\modules\1713\machinery\cell.dm"
 #include "code\modules\1713\machinery\conveyor2.dm"

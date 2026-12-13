@@ -18,3 +18,10 @@
 // Loss scales with the grid's load (power_voltage.dm).
 #define POWER_LV_LOSS_PER_TILE 0.002
 #define POWER_TIER_LOSS_STEP 100 // each tier up loses a hundredth as much
+
+// Line ratings (machinery/power_protection.dm): what a copper cable of each
+// tier carries before it overheats, in kW. Other metals carry less.
+#define POWER_LV_RATING 500
+#define POWER_MV_RATING 10000
+#define POWER_HV_RATING 500000
+#define POWER_OVERLOAD_BURN_TIME 50 // deciseconds of overload before a cable burns out

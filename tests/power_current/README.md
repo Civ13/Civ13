@@ -26,5 +26,13 @@ refuses DC and names a wrong output tier. A loaded 30-tile LV line loses a
 few percent and an idle one nothing; MV loses a hundredth per tile. Concrete
 poles span twelve tiles, eight with a wooden pole.
 
+Ratings and protection: copper LV cable is rated 500 kW, iron 85 kW, MV
+10 MW. A 40 kW lamp blows a 25 kW fuse, the fuse cuts its cable and the load
+side goes dead, and a rewired 50 kW fuse carries the lamp. A closed isolator
+never trips and an open one splits the grid. A breaker holds at 40 kW under a
+50 kW setting and trips at 80 kW. An unprotected 150 kW load on iron cable
+starts the overload timer, burns nothing at once and burns out one cable once
+the overload is held.
+
 Not covered: a connected client using the verbs, the once-a-second scheduler
 (the probe calls `settle_generation` itself) and save/load.

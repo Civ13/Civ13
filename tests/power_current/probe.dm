@@ -2,7 +2,7 @@
 // python3 tests/ecology_spawning/run_linux.py . tests/power_current/probe.dm 300
 /world
 	maxx = 40
-	maxy = 24
+	maxy = 34
 	maxz = 1
 	turf = /turf/floor/plating
 	area = /area/caribbean
@@ -287,6 +287,119 @@ var/global/pc_failures = 0
 		var/obj/structure/power_point/pole/W1 = new(locate(14, 19, 1))
 		pc_check("concrete poles span twelve tiles", P1.span_ok(P2) ? 1 : 0, 1)
 		pc_check("concrete to wooden is held to eight", P1.span_ok(W1) ? 1 : 0, 0)
+
+		// Ratings: the weakest cable rates the grid.
+		var/obj/structure/cable/rate_cu = pc_cable(34, 2)
+		var/obj/structure/cable/rate_fe = new /obj/structure/cable(locate(36, 2, 1))
+		rate_fe.cable_color = "iron"
+		var/obj/structure/cable/rate_mv = pc_cable(38, 2, /obj/structure/cable/medium_voltage)
+		pc_check("copper LV cable is rated 500 kW", rate_cu.cable_rating(), 500)
+		pc_check("iron LV cable is rated at its conductivity", rate_fe.cable_rating(), 85)
+		pc_check("MV cable is rated 10 MW", rate_mv.cable_rating(), 10000)
+
+		// A fuse blows when the grid draws past it, and is rewired.
+		var/list/fuse_run = list()
+		for (var/x in 2 to 8)
+			fuse_run += pc_cable(x, 26)
+		var/obj/structure/engine/pc_tester/fuse_gen = new(locate(2, 26, 1))
+		fuse_gen.maxpower = 100
+		pc_attach(fuse_run[1], fuse_gen)
+		var/obj/structure/pc_lamp/fuse_lamp = new(locate(8, 26, 1))
+		fuse_lamp.powerneeded = 40
+		pc_attach(fuse_run[7], fuse_lamp)
+		var/obj/structure/power_protection/F = new(locate(5, 26, 1))
+		F.trip_rating = 25
+		F.anchored = TRUE
+		pc_check("fuse box secures on a cable", F.attach_cable() ? 1 : 0, 1)
+		var/obj/structure/cable/fuse_cable = fuse_run[4]
+		var/obj/structure/cable/fuse_far = fuse_run[7]
+		fuse_lamp.draw_cable_power()
+		pc_check("40 kW past a 25 kW fuse blows it", F.open ? 1 : 0, 1)
+		pc_check("blown fuse cuts its cable", fuse_cable.protection_open ? 1 : 0, 1)
+		pc_check("blown fuse shows blown", F.icon_state, "fuse_box_blown")
+		fuse_far.rebuild_supply()
+		pc_check("the load side of a blown fuse is dead", fuse_far.powerflow, 0)
+		F.open = FALSE
+		F.tripped = FALSE
+		F.trip_rating = 50
+		F.apply_state()
+		pc_check("rewired 50 kW fuse carries the lamp", fuse_lamp.draw_cable_power() ? 1 : 0, 1)
+		pc_check("rewired fuse holds", F.open ? 1 : 0, 0)
+
+		// An isolator never trips but splits the grid when opened by hand.
+		var/list/iso_run = list()
+		for (var/x in 2 to 6)
+			iso_run += pc_cable(x, 28)
+		var/obj/structure/engine/pc_tester/iso_gen = new(locate(2, 28, 1))
+		pc_attach(iso_run[1], iso_gen)
+		var/obj/structure/pc_lamp/iso_lamp = new(locate(6, 28, 1))
+		pc_attach(iso_run[5], iso_lamp)
+		var/obj/structure/power_protection/isolator/I = new(locate(4, 28, 1))
+		I.anchored = TRUE
+		I.attach_cable()
+		pc_check("lamp runs through a closed isolator", iso_lamp.draw_cable_power() ? 1 : 0, 1)
+		pc_check("isolator never trips by itself", I.open ? 1 : 0, 0)
+		var/obj/structure/cable/iso_near = iso_run[1]
+		var/obj/structure/cable/iso_far = iso_run[5]
+		pc_check("closed isolator is one grid", iso_near.component_id == iso_far.component_id ? 1 : 0, 1)
+		I.open = TRUE
+		I.apply_state()
+		pc_check("open isolator splits the grid", iso_near.component_id != iso_far.component_id ? 1 : 0, 1)
+		pc_check("open isolator shows open", I.icon_state, "isolator_open")
+
+		// A breaker holds under its setting and trips over it.
+		var/list/brk_run = list()
+		for (var/x in 2 to 7)
+			brk_run += pc_cable(x, 30)
+		var/obj/structure/engine/pc_tester/brk_gen = new(locate(2, 30, 1))
+		brk_gen.maxpower = 200
+		pc_attach(brk_run[1], brk_gen)
+		var/obj/structure/power_protection/breaker/B = new(locate(4, 30, 1))
+		B.trip_rating = 50
+		B.anchored = TRUE
+		B.attach_cable()
+		var/obj/structure/pc_lamp/brk_a = new(locate(6, 30, 1))
+		brk_a.powerneeded = 40
+		pc_attach(brk_run[5], brk_a)
+		brk_a.draw_cable_power()
+		pc_check("breaker holds under its setting", B.open ? 1 : 0, 0)
+		var/obj/structure/pc_lamp/brk_b = new(locate(7, 30, 1))
+		brk_b.powerneeded = 40
+		pc_attach(brk_run[6], brk_b)
+		brk_b.draw_cable_power()
+		pc_check("breaker trips past its setting", B.open ? 1 : 0, 1)
+		pc_check("tripped breaker shows tripped", B.icon_state, "breaker_tripped")
+
+		// Unprotected overload: sparks first, then the weakest cable burns out.
+		var/list/hot_run = list()
+		for (var/x in 2 to 6)
+			var/obj/structure/cable/hot = new /obj/structure/cable(locate(x, 32, 1))
+			hot.cable_color = "iron"
+			hot.link_end_neighbors()
+			hot_run += hot
+		var/obj/structure/engine/pc_tester/hot_gen = new(locate(2, 32, 1))
+		hot_gen.maxpower = 200
+		pc_attach(hot_run[1], hot_gen)
+		var/obj/structure/pc_lamp/hot_lamp = new(locate(6, 32, 1))
+		hot_lamp.powerneeded = 150
+		pc_attach(hot_run[5], hot_lamp)
+		hot_lamp.draw_cable_power()
+		var/obj/structure/cable/hot_end = hot_run[5]
+		pc_check("overloaded iron grid is rated 85 kW", hot_end.grid_rating, 85)
+		pc_check("overload starts the burn timer", hot_end.grid_overload_since > 0 ? 1 : 0, 1)
+		var/burned = 0
+		for (var/obj/structure/cable/hot in hot_run)
+			if (QDELETED(hot))
+				burned++
+		pc_check("nothing burns at once", burned, 0)
+		sleep(POWER_OVERLOAD_BURN_TIME + 1)
+		hot_lamp.draw_cable_power()
+		hot_end.rebuild_supply()
+		burned = 0
+		for (var/obj/structure/cable/hot in hot_run)
+			if (QDELETED(hot))
+				burned++
+		pc_check("a held overload burns out one cable", burned, 1)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++
