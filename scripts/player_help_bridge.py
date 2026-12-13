@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '865bee1fd7fe96197c047e696189a602715eb0e8'
+WIKI_REVIEWED_REVISION = '90ec2519ad297443681512d4150800998562a490'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -165,7 +165,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Trains.md': ('cda6307839a5931d8291108396c3e0b2ea945deadcc9fc3f373368da644311c2', 'train trains railway track locomotive station switcher rails wagon'),
     'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
-    'guides/Guide_to_Trenches.md': ('faae39ab3b9fa8eac7f8e5b797d714c995c27939cc09f9481e277be91f23733f', 'trench trenches fortification sandbag dig shovel'),
+    'guides/Guide_to_Trenches.md': ('4e4b63a86b59c9cd881a501dee8e6b8eaf9cc9e78b45f7136b43116ec92f1004', 'trench trenches fortification sandbag dig shovel'),
     'guides/Guide_to_Gunsmithing.md': ('108c6a286ce65f5ff37a82c2dd070f56a8dddb8a6f80bca407b49bd1709cfa9f', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
     'guides/Guide_to_Weapons.md': ('80bd2cfd6c7291770d6fbcedfa650dce970bfc464cb99a85d8b00790e5a0b934', 'weapons gun reload ammunition'),
     'New_Player_Guide.md': ('3226a3bb3d953e5e1808b174afbaf2a82d6db2961e5004b838c0028a7bfdbf1c', 'new player beginner start first round basics'),
