@@ -190,7 +190,7 @@
 /obj/item/weapon/geiger_counter/rad_act(var/severity)
 	radiation_count = severity*100 //to convert to mSv
 	var/backgroundrad = 0
-	if (global_radiation > 0 && loc.z == multiz_top_z())
+	if (global_radiation > 0 && loc.z == multiz_top_z() && !ground_storey_of(src)) // the earth over a cellar or gallery keeps fallout off (storey_sky.dm)
 		backgroundrad = global_radiation/1000
 	radiation_count = (radiation_count+backgroundrad)
 	last_pulse_time = world.time
@@ -255,7 +255,7 @@
 		radiation_count = 0
 		return
 	var/backgroundrad = 0
-	if (global_radiation > 0 && loc && loc.z == multiz_top_z())
+	if (global_radiation > 0 && loc && loc.z == multiz_top_z() && !ground_storey_of(src))
 		backgroundrad = global_radiation/1000
 	// Pulses repeat every second; a reading older than two seconds means the source is gone.
 	if (world.time - last_pulse_time > 20)

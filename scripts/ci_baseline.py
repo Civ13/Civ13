@@ -927,6 +927,18 @@ SUITES = {
     'storey_chutes': {'files': ('tests/storey_chutes/test_sources.py',),
         'paths': ('tests/storey_chutes/', 'code/modules/multiz/storey_chutes.dm', 'icons/obj/storey_chutes.dmi',
             'tests/sprites/create_storey_chutes.py')},
+    # Open sky by storey: rooftops are out of doors, cellars and galleries are not.
+    'storey_sky': {'files': ('tests/storey_sky/test_sources.py',),
+        'paths': ('tests/storey_sky/', 'code/modules/multiz/storey_sky.dm'), 'shared_paths': (
+            'code/modules/1713/weather_systems.dm', 'code/modules/1713/weather.dm',
+            'code/modules/1713/rain_gear.dm', 'code/modules/1713/weather_precip.dm',
+            'code/modules/1713/weather_instruments.dm', 'code/modules/1713/feels_like.dm',
+            'code/modules/1713/weather_tornado.dm', 'code/modules/1713/radiation.dm',
+            'code/modules/1713/machinery/modern_generation.dm',
+            'code/modules/1713/machinery/renewable_generation.dm',
+            'code/modules/1713/mechanical_power.dm',
+            'code/game/mob/living/carbon/human/human_helpers.dm',
+            'code/game/mob/living/simple_animal/simple_animal.dm')},
     # Climbable scaffolding: frames and platforms up the outside of a building.
     'storey_scaffolding': {'files': ('tests/storey_scaffolding/test_sources.py',),
         'paths': ('tests/storey_scaffolding/', 'code/modules/multiz/storey_scaffolding.dm', 'icons/obj/scaffolding.dmi',

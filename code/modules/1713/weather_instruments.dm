@@ -135,7 +135,12 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 /proc/weather_instrument_open(atom/A)
 	var/turf/T = get_turf(A)
 	var/area/place = T ? T.loc : null
-	return istype(place) && place.location == AREA_OUTSIDE && !(locate(/obj/roof) in T) && !under_canopy(T) && !storey_covered(A)
+	if (!istype(place))
+		return FALSE
+	// Up on a rooftop (storey_sky.dm).
+	if (storey_rooftop_sky(A))
+		return TRUE
+	return place.location == AREA_OUTSIDE && !(locate(/obj/roof) in T) && !under_canopy(T) && !storey_covered(A)
 
 // ---- the barometer, in hPa ------------------------------------
 
@@ -176,7 +181,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	var/feels = weather_feels_like_at(A)
 	if (isnull(feels) || abs(feels - temp) < 2)
 		return
-	var/list/parts = feels_like_parts(get_turf(A), temp)
+	var/list/parts = feels_like_parts(get_turf(A), temp, A)
 	var/why = "the sun"
 	if (parts[1])
 		why = "the wind"

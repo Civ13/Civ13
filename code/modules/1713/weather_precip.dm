@@ -204,11 +204,10 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 /proc/weather_hail_strike(mob/living/human/H, chance = WEATHER_HAIL_HURT_PROB)
 	if (!istype(H) || H.stat == DEAD)
 		return null
-	var/turf/T = get_turf(H)
-	var/area/A = T ? T.loc : null
-	if (!istype(A) || A.location != AREA_OUTSIDE)
+	// Not in a cellar or under a floor, and up on a rooftop too (storey_sky.dm).
+	if (!storey_open_sky(H))
 		return null
-	if (weather_precip_at(T) != "hail")
+	if (weather_precip_at(H) != "hail")
 		return null
 	if (weather_hail_proof(H))
 		if (prob(30))

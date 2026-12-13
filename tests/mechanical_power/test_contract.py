@@ -123,7 +123,7 @@ class MechanicalPower(unittest.TestCase):
         self.assertIn('/mob/living/simple_animal/cattle', SOURCE)
         self.assertIn('river_current_direction(T)', proc_body(SOURCE, BASE + '/mill_wheel/idle_reason()'))
         wind = proc_body(SOURCE, BASE + '/windmill/idle_reason()')
-        self.assertIn('A.location != AREA_OUTSIDE', wind)
+        self.assertIn('!storey_open_sky(src)', wind)
         self.assertIn('if (!wind_speed())', wind)
         self.assertIn('weather_wind_at(src)', proc_body(SOURCE, BASE + '/windmill/proc/wind_speed()'))
 
