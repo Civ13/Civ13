@@ -26,9 +26,9 @@ class BuildingStoreyTests(unittest.TestCase):
         self.assertIn('\tbuilding_levels = 10\n', gaia)
         budget = read('code/modules/multiz/world_z_budget.dm')
         self.assertIn('#define NEW_Z_ROOF_CEILING 10\n', budget)
-        # Gaia: its retired compiled cave and its surface, then ten building
-        # levels; it has no underground levels of its own any more.
-        self.assertLessEqual(500 * 350 * (2 + 10), 2100000)
+        # Gaia: its one surface level, then ten building levels; it has no
+        # underground levels of its own any more.
+        self.assertLessEqual(500 * 350 * (1 + 10), 2100000)
         # A single-level map: ten building levels, and a mine's four floors.
         self.assertIn('#define BUILDING_EXTRA_LEVELS 15\n', read('code/game/objects/building_levels.dm'))
 

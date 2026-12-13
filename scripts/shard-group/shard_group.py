@@ -95,7 +95,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
-                 'migrate-storeys', 'drop-upper-levels', 'records', 'accounts', 'add-regions', 'clear-travel-hold', 'diagnose', 'heal')
+                 'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'clear-travel-hold', 'diagnose', 'heal')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
 SEND_LANDINGS = ('shore', 'coords', 'arrival')
@@ -5875,7 +5875,7 @@ def main(argv=None):
     parser.add_argument('action', nargs='?', choices=GROUP_ACTIONS)
     parser.add_argument('--region')
     parser.add_argument('--confirm-region', help='fresh-world: type the exact selected region id')
-    parser.add_argument('--dry', action='store_true', help='migrate-storeys, drop-upper-levels: '
+    parser.add_argument('--dry', action='store_true', help='migrate-storeys, drop-upper-levels, cut-retired-level: '
                         'migrate a copy in memory and report only')
     parser.add_argument('--confirm-group', help='group-fresh-world: type the exact group id')
     parser.add_argument('--from', dest='source', help='adopt: the stopped standalone server folder')
@@ -5956,6 +5956,11 @@ def main(argv=None):
                 raise Refused('drop-upper-levels acts on one --region')
             [(_region, host)] = hosts(group, args.region)
             result = underground_migration.migrate(this, group, host, args.region, kind='drop_levels', dry=args.dry)
+        elif args.action == 'cut-retired-level':
+            if not args.region:
+                raise Refused('cut-retired-level acts on one --region')
+            [(_region, host)] = hosts(group, args.region)
+            result = underground_migration.migrate(this, group, host, args.region, kind='cut_retired_level', dry=args.dry)
         elif args.action == 'setup':
             result = setup(group, region_id=args.region)
         elif args.action == 'enrol':

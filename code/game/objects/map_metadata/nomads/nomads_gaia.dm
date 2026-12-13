@@ -5,8 +5,10 @@
 	sun_latitude = 45
 	world_longitude = -30 // world calendar time zone (world_calendar.dm)
 	world_region = "gaia" // its id in world_links (weather_shared.dm)
-	// z 1 is the retired cave: unformed rock nothing reaches (dug_underground.dm).
-	retired_cave_z = 1
+	// The surface is the only level. The retired cave level that lay under it
+	// as z 1 was cut from the map file; a save from before that is moved onto
+	// this map by the retired level cut (multiz/retired_level_cut.dm).
+	cut_retired_levels = 1
 	title = "Nomads (Gaia)"
 	lobby_icon = 'icons/lobby/gaia_volcano.dmi' // the volcano crater, with drifting embers
 	lobby_icon_wide = 'icons/lobby/gaia_volcano_wide.dmi'
@@ -19,14 +21,16 @@
 	storeys_replace_levels = TRUE
 	// Hills: per-tile heights for the surface (docs/terrain-height.md).
 	terrain_height_file = "maps/heights/nomads_gaia.txt"
-	// New nomads start at random on the surface (nomads_start.dm); level 1 is underground.
-	new_player_start_z = 2
-	// Ships, walkers, trains and admin sends arrive on the surface, not the
-	// level under it (ship_edge_crossing.dm, region_edge.dm).
-	edge_crossing_z = 2
+	// New nomads start at random on the surface, level 1 (nomads_start.dm).
+	new_player_start_z = 1
+	// Ships, walkers, trains and admin sends arrive on the surface
+	// (ship_edge_crossing.dm, region_edge.dm).
+	edge_crossing_z = 1
+	// The dry season dries flooded ground and desert swamps on the surface.
+	season_dry_min_z = 1
 	// A grove at the north mouth of the pass between the northern forests and
 	// the southern jungle, between the lake and the stream (grove_sites.dm).
-	grove_sites = list(list(419, 245, 2, 6))
+	grove_sites = list(list(419, 245, 1, 6))
 
 /obj/map_metadata/nomads/gaia/weather_policy_choices(list/possibilities)
 	var/list/choices = ..()

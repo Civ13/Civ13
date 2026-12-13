@@ -11,7 +11,7 @@ flood walls are in the sections below.
 A map whose height file is `maps/heights/example.txt` may have
 `maps/heights/example.flood.txt`, made from the map and its heights:
 
-    python3 scripts/river_flood.py --map maps/nomads/nomads_gaia.dmm --z 2 --heights maps/heights/nomads_gaia.txt --out maps/heights/nomads_gaia.flood.txt
+    python3 scripts/river_flood.py --map maps/nomads/nomads_gaia.dmm --z 1 --heights maps/heights/nomads_gaia.txt --out maps/heights/nomads_gaia.flood.txt
     python3 scripts/river_flood.py --map maps/nomads/nomads_europe.dmm --z 1 --heights maps/heights/nomads_europe.txt --out maps/heights/nomads_europe.flood.txt
     python3 scripts/river_flood.py --map maps/nomads/nomads_jungle.dmm --z 2 --heights maps/heights/nomads_jungle.txt --out maps/heights/nomads_jungle.flood.txt
     python3 scripts/river_flood.py --map maps/nomads/nomads_desert.dmm --z 2 --heights maps/heights/nomads_desert.txt --out maps/heights/nomads_desert.flood.txt

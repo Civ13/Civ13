@@ -73,7 +73,7 @@ class RiverFlowTest(unittest.TestCase):
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SIDECARS = {'nomads_gaia': 2, 'nomads_europe': 1, 'nomads_jungle': 2, 'nomads_desert': 2, 'nomads_asia': 1}
+SIDECARS = {'nomads_gaia': 1, 'nomads_europe': 1, 'nomads_jungle': 2, 'nomads_desert': 2, 'nomads_asia': 1}
 
 
 class CommittedSidecarTest(unittest.TestCase):

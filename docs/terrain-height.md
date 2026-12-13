@@ -3,7 +3,7 @@
 Optional per-tile hill levels for a map's ground. A step uphill costs extra
 move delay, a step downhill saves a little, and slopes are shaded so players
 can see them. It is off unless a map names a height file; every tile then
-reads height 0. Gaia's surface (z 2) uses `maps/heights/nomads_gaia.txt`, designed from its terrain by the tool's
+reads height 0. Gaia's surface (z 1) uses `maps/heights/nomads_gaia.txt`, designed from its terrain by the tool's
 `design` command with `maps/heights/nomads_gaia.design.json`. The Nomads
 maps of the other earth regions, Europe (z 1), Jungle (z 2), Desert (z 2) and
 Asia (z 1), have their own `maps/heights/nomads_<map>.txt` and
@@ -21,7 +21,7 @@ buildings; terrain height only shapes the ground within one z-level.
 ```
 civ13-terrain-heights 2
 size 500 350
-z 2
+z 1
 <350 rows, north row first, 500 characters each>
 ```
 
@@ -218,11 +218,11 @@ cave rock, rubble and tunnel shafts (docs/underground-excavation.md).
 
 `scripts/terrain_heights.py`:
 
-- `generate --map maps/nomads/nomads_gaia.dmm --z 2 --out maps/heights/nomads_gaia.txt [--seed N]`
+- `generate --map maps/nomads/nomads_gaia.dmm --z 1 --out maps/heights/nomads_gaia.txt [--seed N]`
   builds gentle heights from the turfs: water 0, beaches at most 1, rounded
   hills from smooth seeded noise on land that rises gently inland, and ridges
   near rock walls, with neighbouring tiles never more than 2 levels apart.
-- `design --map maps/nomads/nomads_gaia.dmm --z 2 --spec maps/heights/nomads_gaia.design.json --out maps/heights/nomads_gaia.txt`
+- `design --map maps/nomads/nomads_gaia.dmm --z 1 --spec maps/heights/nomads_gaia.design.json --out maps/heights/nomads_gaia.txt`
   builds heights that read the terrain, and is how Gaia's file is made. Rock
   walls, bare rock floors and lava are highland plateaus (level 8 at the edge,
   rising to 13, lava at 15). The land around a highland climbs steeply (3

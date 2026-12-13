@@ -1,6 +1,6 @@
 civ13-river-flood 2
 size 500 350
-z 2
+z 1
 reaches 125
 r 1 2 129 302 486 486 28
 r 2 4 114 292 410 896 81

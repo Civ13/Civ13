@@ -17,7 +17,7 @@ SPEC.loader.exec_module(flood)
 L = '/turf/floor/grass'
 F = '/turf/floor/beach/water'
 S = '/turf/floor/beach/water/deep/saltwater'
-SIDECARS = {'nomads_gaia': 2, 'nomads_europe': 1, 'nomads_jungle': 2, 'nomads_desert': 2, 'nomads_asia': 1}
+SIDECARS = {'nomads_gaia': 1, 'nomads_europe': 1, 'nomads_jungle': 2, 'nomads_desert': 2, 'nomads_asia': 1}
 MODULE = (ROOT / 'code/modules/1713/river_flood.dm').read_text(encoding='utf-8')
 
 

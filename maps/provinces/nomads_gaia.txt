@@ -1,6 +1,6 @@
 civ13-provinces 1
 size 500 350
-z 2
+z 1
 province 1 North Coast
 province 2 North-east Hills
 province 3 West Riverlands

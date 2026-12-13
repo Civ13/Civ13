@@ -34,7 +34,7 @@ a debug log, leaving the land without provinces.
 ## Making them
 
 ```
-python3 scripts/provinces.py --map maps/nomads/nomads_gaia.dmm --z 2 \
+python3 scripts/provinces.py --map maps/nomads/nomads_gaia.dmm --z 1 \
     --heights maps/heights/nomads_gaia.txt --flow maps/heights/nomads_gaia.flow.txt \
     --out maps/provinces/nomads_gaia.txt --render gaia.png
 ```

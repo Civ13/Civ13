@@ -1,4 +1,4 @@
-"""Offline tests for scripts/shard-group/underground_migration.py (migrate-storeys, drop-upper-levels)."""
+"""Offline tests for scripts/shard-group/underground_migration.py (migrate-storeys, drop-upper-levels, cut-retired-level)."""
 import importlib.util
 import json
 from pathlib import Path
@@ -87,6 +87,15 @@ class RegionMigrationTests(unittest.TestCase):
                 return 0
             if 'drop_upper_levels=dry' in argv:
                 (folder / 'storey_level_drop.json').write_text(json.dumps({'ok': 1, 'dry': 1, 'result': {'maxz_after': 5}}))
+                return 0
+            if 'cut_retired_level=dry' in argv:
+                (folder / 'retired_level_cut.json').write_text(json.dumps({'ok': 1, 'dry': 1, 'result': {'maxz_before': 2}}))
+                return 0
+            if 'cut_retired_level=1' in argv:
+                (saves / '1.sav').write_text('surface')
+                (saves / '3.sav').unlink()
+                (saves / 'save_complete.txt').write_text(NEW + '\n')
+                (folder / 'retired_level_cut.json').write_text(json.dumps({'ok': 1, 'result': {'maxz_before': 2}, 'stale_files_removed': 1}))
                 return 0
             if 'drop_upper_levels=1' in argv:
                 (saves / '3.sav').unlink()
@@ -210,6 +219,26 @@ class RegionMigrationTests(unittest.TestCase):
         self.assertEqual('upper level', (self.saves / '3.sav').read_text())
         self.assertFalse((self.host.state_dir / 'level-drop').exists())
 
+    def test_the_retired_level_cut_swaps_its_save_in(self):
+        report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
+                                   kind='cut_retired_level')
+        self.assertTrue(report['ok'])
+        self.assertIn('cut_retired_level=1', self.runs[0][0])
+        self.assertIn('validate_save=1', self.runs[1][0])
+        self.assertEqual('surface', (self.saves / '1.sav').read_text())
+        self.assertIn('retired-level-cut', report['backup'])
+        self.assertEqual('retired cave', (Path(report['backup']) / '1.sav').read_text())
+        self.assertFalse((self.region / 'map_saves.pre-cut-retired-level').exists())
+
+    def test_a_dry_retired_level_cut_reports_and_changes_nothing(self):
+        report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
+                                   kind='cut_retired_level', dry=True)
+        self.assertTrue(report['dry'])
+        self.assertIn('cut_retired_level=dry', self.runs[0][0])
+        self.assertEqual(1, len(self.runs))
+        self.assertEqual('retired cave', (self.saves / '1.sav').read_text())
+        self.assertFalse((self.host.state_dir / 'retired-level-cut').exists())
+
     def test_the_retired_cave_migrations_are_refused(self):
         for kind in ('underground', 'caves', 'drop_underground', 'sea'):
             for dry in (False, True):
@@ -266,11 +295,12 @@ class RegionMigrationTests(unittest.TestCase):
 
     def test_the_action_is_offered(self):
         self.assertIn('drop-upper-levels', shard_group.GROUP_ACTIONS)
+        self.assertIn('cut-retired-level', shard_group.GROUP_ACTIONS)
         self.assertIn('migrate-storeys', shard_group.GROUP_ACTIONS)
         # The underground, cave, underground level drop and sea migrations are retired.
         for action in ('migrate-underground', 'migrate-caves', 'drop-underground-levels', 'migrate-sea'):
             self.assertNotIn(action, shard_group.GROUP_ACTIONS)
-        self.assertEqual({'storeys', 'drop_levels'}, set(migration.KINDS))
+        self.assertEqual({'storeys', 'drop_levels', 'cut_retired_level'}, set(migration.KINDS))
         argv = migration.migration_argv(shard_group, self.group, 'region.dmb', 'migrate_storeys=1')
         self.assertIn('migrate_storeys=1', argv)
         self.assertNotIn('validate_save=1', argv)
