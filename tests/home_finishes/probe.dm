@@ -95,6 +95,32 @@ var/hf_runtime_error = FALSE
 	B.reagents.remove_reagent("paint", 17)
 	hf_check(!finish_container_color(B), "too little paint is no coat")
 
+	// Era paints (era_paints.dm): each lasts its own time and names itself.
+	var/obj/item/weapon/reagent_containers/glass/bucket/E = new(locate(10, 10, 1))
+	E.reagents.add_reagent("oil_paint", 10)
+	var/datum/reagent/paint/oil_kind = finish_container_paint(E)
+	hf_check(oil_kind && oil_kind.id == "oil_paint" && finish_container_color(E), "oil paint in a bucket counts as paint")
+	hf_check(era_paint_kind("oil_paint") == "oil" && era_paint_kind("distemper") == "distemper" && era_paint_kind("emulsion_paint") == "emulsion" && !era_paint_kind("paint"), "paint reagents map to finish kinds")
+	hf_check(era_paint_known(H, "paint") && !era_paint_known(H, "oil_paint"), "limewash needs no research, oil paint does")
+	var/datum/chemical_reaction/distemper/DR = new
+	var/datum/chemical_reaction/oil_paint/OR = new
+	var/datum/chemical_reaction/emulsion_paint/ER = new
+	hf_check(DR.required_reagents["milk"] && OR.required_reagents["linseed_oil"] && ER.required_reagents["latex"] && DR.required_reagents["paint"], "era paints mix from limewash with milk, linseed oil or latex")
+	var/obj/covers/wood_wall/hf_wall/OW = new(locate(8, 5, 1))
+	OW.finish_color = "#ffffff"
+	OW.finish_kind = "oil"
+	OW.finish_applied = world.realtime - (15 * 24 * 36000)
+	hf_check(!OW.finish_faded() && OW.finish_name() == "oil-painted", "oil paint outlasts two weeks ([OW.finish_name()])")
+	OW.finish_applied = world.realtime - (43 * 24 * 36000)
+	hf_check(OW.finish_faded(), "oil paint fades after six weeks")
+	OW.finish_kind = "emulsion"
+	hf_check(!OW.finish_faded() && OW.finish_name() == "painted", "emulsion still holds at six weeks")
+	OW.finish_applied = world.realtime - (92 * 24 * 36000)
+	hf_check(OW.finish_faded(), "emulsion fades after three months")
+	OW.finish_kind = "distemper"
+	OW.finish_applied = world.realtime - (15 * 24 * 36000)
+	hf_check(OW.finish_faded() && OW.finish_name() == "distempered", "distemper lasts two weeks like limewash")
+
 	// A finished room scores its walls.
 	var/area/here = get_area(locate(12, 12, 1))
 	here.location = AREA_INSIDE
