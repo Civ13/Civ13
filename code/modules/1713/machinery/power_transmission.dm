@@ -22,7 +22,7 @@
 /obj/item/stack/cable_coil/high_voltage
 	name = "high-voltage cable coil"
 	singular_name = "high-voltage cable piece"
-	desc = "A drum of heavy high-voltage conductor. Lay it like any cable, or string it between transmission pylons. It joins only high-voltage cable."
+	desc = "A drum of heavy high-voltage conductor. Lay it like any cable or string it between transmission pylons; it joins only high-voltage cable."
 	cable_color = "hv"
 	color = "#8a9098"
 	cable_type = /obj/structure/cable/high_voltage
@@ -31,7 +31,7 @@
 
 /obj/structure/power_point/pole/pylon
 	name = "transmission pylon"
-	desc = "A steel lattice tower carrying high-voltage lines on strings of insulators. Secure it on high-voltage cable with a wrench, then use a high-voltage cable coil on it and on another pylon up to thirty tiles away to string a line. It feeds no machines."
+	desc = "A steel lattice tower carrying high-voltage lines on strings of insulators. Secure it on high-voltage cable with a wrench, then use a high-voltage cable coil on it and on another pylon up to thirty tiles away to string a line. Pylons feed no machines, so step the power down at a substation first."
 	icon = 'icons/obj/power_pylon.dmi'
 	icon_state = "pylon"
 	base_state = ""
