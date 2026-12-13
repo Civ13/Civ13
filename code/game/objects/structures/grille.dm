@@ -26,6 +26,16 @@
 	intact_icon_state = icon_state
 	for (var/obj/structure/wild/W in get_turf(src))
 		qdel(W)
+	if (fence_join_style)
+		update_icon()
+		fence_join_update_around(get_turf(src))
+
+/obj/structure/grille/Destroy()
+	var/turf/T = get_turf(src)
+	var/joined = fence_join_style
+	. = ..()
+	if (joined)
+		fence_join_update_around(T)
 
 /obj/structure/grille/update_icon()
 	if (destroyed)
@@ -36,6 +46,8 @@
 				swapped_custom_icon = icon
 			icon = 'icons/obj/structures.dmi'
 		icon_state = "grille-b"
+		if (fence_join_style)
+			overlays.Cut()
 		return
 	if (restore_type_icon)
 		icon = initial(icon)
@@ -44,6 +56,8 @@
 		icon = swapped_custom_icon
 		swapped_custom_icon = null
 	icon_state = intact_icon_state
+	if (fence_join_style && fence_joins())
+		fence_join_draw()
 /*
 /obj/structure/grille/Bumped(atom/user)
 	if (ismob(user)) shock(user, 70)
@@ -200,6 +214,8 @@
 	. = ..()
 	if (destroyed)
 		set_broken_opacity(TRUE)
+	if (fence_join_style)
+		update_icon()
 
 /// Preserve the actual intact opacity, including map overrides, across repairs.
 /obj/structure/grille/proc/set_broken_opacity(broken)
@@ -234,6 +250,8 @@
 		PoolOrNew(/obj/item/stack/rods, get_turf(src))
 		density=0
 		update_icon()
+		if (fence_join_style)
+			fence_join_update_around(get_turf(src))
 
 // Used in mapping to avoid
 /obj/structure/grille/broken
