@@ -3,7 +3,7 @@
 The weather is a living sky. Air of different warmth, damp and pressure lies over the land, lows and highs drift across it with the wind, and storms travel with them. This guide explains how it all fits together, how to read what is coming, and which instruments each age can build to forecast it. For staying alive in it, see [Winter and Long Rounds](Guide_to_Survival.md).
 
 ```admonish info
-Weather happens wherever there is open sky. Under a roof and underground none of it reaches you, though you still feel the cold.
+Weather happens wherever there is open sky. Under a roof and underground none of it reaches you, though you still feel the cold. A flat rooftop with nothing built over it is open sky: rain, hail and the wind reach you up there. A cellar or a mine is underground even when it lies under an open field.
 ```
 
 ## Climate and seasons
