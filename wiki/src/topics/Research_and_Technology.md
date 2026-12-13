@@ -8,6 +8,7 @@ How a people moves from the Stone Age to the Digital Age, and the sciences and m
 - **[Books and Scholars](../guides/Guide_to_Books_and_Scholars.md)**: Persistent worlds: studying, writing research into books and teaching others.
 - **[Chemistry](../guides/Guide_to_Chemistry.md)**: Reagents, reactions and laboratory equipment.
 - **[Power & Batteries](../guides/Guide_to_Power.md)**: Batteries, generators, cable and running electrical machinery.
+- **[Electrical Grids](../guides/Guide_to_Electrical_Grids.md)**: AC and DC, voltage levels, pylons, fuses, frequency and wireless power.
 - **[Factory Automation](../guides/Guide_to_Factory_Automation.md)**: Belts, powered arms and fabricators that work unattended.
 - **[Mechanical Power](../guides/Guide_to_Mechanical_Power.md)**: Torque and power on shafts, engines and dynamos, and belts that run off a mill.
 - **[Steam & Nuclear Power](../guides/Guide_to_Steam_and_Nuclear_Power.md)**: Boilers, steam lines, turbines and nuclear reactors, from the graphite pile to naval reactors.
