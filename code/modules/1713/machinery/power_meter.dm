@@ -202,6 +202,8 @@ var/global/list/power_meters = list()
 		failure_rows += list(panel_row(device.name, power_text(failed[device]), "warn"))
 	rows += list(panel_row("Grid", "[powersource.component_size] cable section\s"))
 	rows += list(panel_row("Current", POWER_CURRENT_NAME(powersource.grid_current), powersource.grid_current ? "muted" : "warn"))
+	rows += list(panel_row("Voltage", power_tier_short(powersource.voltage_tier)))
+	rows += list(panel_row("Line loss", "[round(powersource.grid_wire_loss * 100, 0.1)]%", powersource.grid_wire_loss >= 0.1 ? "warn" : "muted"))
 	if (powersource.grid_mixed_idle > 0)
 		rows += list(panel_row("Idle (wrong current)", power_text(powersource.grid_mixed_idle), "warn"))
 	var/top = 1

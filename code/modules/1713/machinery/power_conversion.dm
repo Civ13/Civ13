@@ -26,6 +26,10 @@
 	var/rating = 50 // most it puts out, in kW
 	var/reversible = TRUE
 	var/base_state = "mg_set"
+	var/has_on_state = TRUE // its sprite has a running "_on" state
+	// Voltage tiers it joins (power_voltage.dm); converters work at low voltage.
+	var/input_tier = POWER_TIER_LV
+	var/output_tier = POWER_TIER_LV
 	var/tmp/last_output = 0
 	var/tmp/input_draw = 0
 	var/tmp/status = ""
@@ -50,7 +54,7 @@
 	return rating
 
 /obj/structure/civ_generator/power_converter/update_icon()
-	icon_state = (enabled && output_power > 0) ? "[base_state]_on" : base_state
+	icon_state = (has_on_state && enabled && output_power > 0) ? "[base_state]_on" : base_state
 
 /// Returns the cable this converter takes its input from: the one behind it, or null.
 /obj/structure/civ_generator/power_converter/proc/converter_input()
@@ -90,6 +94,10 @@
 		return "Its input grid has no source."
 	if (IN.grid_current != input_current)
 		return "Its input grid carries [power_current_text(IN.grid_current)]; it takes [power_current_text(input_current)]."
+	if (IN.voltage_tier != input_tier)
+		return "Its input cable is [power_tier_text(IN.voltage_tier)]; it takes [power_tier_text(input_tier)]."
+	if (powersource.voltage_tier != output_tier)
+		return "Its output cable is [power_tier_text(powersource.voltage_tier)]; it puts out [power_tier_text(output_tier)]."
 	return ""
 
 // What the output grid asks for beyond its other sources, what storage took
@@ -136,7 +144,10 @@
 
 /obj/structure/civ_generator/power_converter/examine(mob/user)
 	..()
-	to_chat(user, "It turns [power_current_text(input_current)] from the cable behind it into [power_current_text(power_current)] on the cable under it, at [round(efficiency * 100)]% efficiency, up to [power_text(rating)].")
+	if (input_current == power_current)
+		to_chat(user, "It turns [power_tier_text(input_tier)] from the cable behind it into [power_tier_text(output_tier)] on the cable under it, at [round(efficiency * 100)]% efficiency, up to [power_text(rating)].")
+	else
+		to_chat(user, "It turns [power_current_text(input_current)] from the cable behind it into [power_current_text(power_current)] on the cable under it, at [round(efficiency * 100)]% efficiency, up to [power_text(rating)].")
 	if (enabled)
 		to_chat(user, "Drawing [power_text(input_draw)], putting out [power_text(output_power)].")
 	if (status && status != "Switched off.")
@@ -146,7 +157,7 @@
 	if (!istype(user, /mob/living/human) || user.incapacitated() || !within_reach(user, src))
 		return
 	if (!reversible)
-		to_chat(user, "[src] only turns [power_current_text(input_current)] into [power_current_text(power_current)].")
+		to_chat(user, "[src] only works one way.")
 		return
 	if (enabled)
 		to_chat(user, SPAN_WARNING("Switch [src] off first."))
@@ -154,7 +165,13 @@
 	var/swap = input_current
 	input_current = power_current
 	power_current = swap
-	to_chat(user, "You swap the machines over: [src] now turns [power_current_text(input_current)] into [power_current_text(power_current)].")
+	swap = input_tier
+	input_tier = output_tier
+	output_tier = swap
+	if (input_current == power_current)
+		to_chat(user, "You reconnect the windings: [src] now turns [power_tier_text(input_tier)] into [power_tier_text(output_tier)].")
+	else
+		to_chat(user, "You swap the machines over: [src] now turns [power_current_text(input_current)] into [power_current_text(power_current)].")
 	if (powersource)
 		powersource.rebuild_supply()
 

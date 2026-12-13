@@ -1,8 +1,8 @@
 // AC/DC current fixture (tests/power_current/README.md). Run with
 // python3 tests/ecology_spawning/run_linux.py . tests/power_current/probe.dm 300
 /world
-	maxx = 14
-	maxy = 14
+	maxx = 40
+	maxy = 24
 	maxz = 1
 	turf = /turf/floor/plating
 	area = /area/caribbean
@@ -93,7 +93,7 @@ var/global/pc_failures = 0
 		ac_engine.generator_current = POWER_DC
 		a1.rebuild_supply()
 		pc_check("all-dynamo grid is DC", a3.grid_current, POWER_DC)
-		pc_check("both engines supply", a3.powerflow, 100)
+		pc_check("both engines supply (less a little line loss)", a3.powerflow >= 99.5 && a3.powerflow <= 100 ? 1 : 0, 1)
 		pc_check("nothing idle", a3.grid_mixed_idle, 0)
 		pc_check("DC-only load runs on DC", plating.draw_cable_power() ? 1 : 0, 1)
 		// Back to AC: the DC load loses its reservation at once.
@@ -192,6 +192,101 @@ var/global/pc_failures = 0
 		LI.output_until = world.time + 10
 		s1.rebuild_supply()
 		pc_check("lithium bank adds to the AC grid", s1.powerflow, 60)
+		// ---------------- voltage tiers (power_voltage.dm), row 14
+		var/obj/structure/cable/lv1 = pc_cable(2, 14)
+		var/obj/structure/cable/lv2 = pc_cable(3, 14)
+		var/obj/structure/engine/pc_tester/station = new(locate(2, 14, 1))
+		station.maxpower = 200
+		station.generator_current = POWER_AC
+		pc_attach(lv1, station)
+		var/obj/structure/civ_generator/power_converter/transformer/X = new(locate(4, 14, 1))
+		X.set_dir(EAST)
+		X.anchored = TRUE
+		var/obj/structure/cable/mv1 = pc_cable(4, 14, /obj/structure/cable/medium_voltage)
+		pc_attach(mv1, X)
+		var/list/mv = list(mv1)
+		for (var/x in 5 to 20)
+			mv += pc_cable(x, 14, /obj/structure/cable/medium_voltage)
+		var/obj/structure/cable/mv_end = mv[mv.len]
+		mv_end.rebuild_supply()
+		lv1.rebuild_supply()
+		pc_check("MV cable never joins LV cable end to end", lv2.component_id != mv1.component_id ? 1 : 0, 1)
+		pc_check("MV run is one grid", mv_end.component_id == mv1.component_id ? 1 : 0, 1)
+		var/obj/structure/pc_lamp/beside_mv = new(locate(20, 14, 1))
+		pc_attach(mv_end, beside_mv)
+		X.enabled = TRUE
+		X.settle_generation()
+		pc_check("transformer steps LV up onto the MV run", mv_end.powerflow > 0 ? 1 : 0, 1)
+		pc_check("MV grid is AC", mv_end.grid_current, POWER_AC)
+		pc_check("a machine cannot draw straight from MV cable", beside_mv.draw_cable_power() ? 1 : 0, 0)
+		pc_check("MV examine names the tier", mv_end.voltage_tier, POWER_TIER_MV)
+		// A distribution transformer on the MV run feeds machines in reach.
+		var/obj/structure/power_point/transformer/D = new(locate(18, 14, 1))
+		D.anchored = TRUE
+		pc_check("distribution transformer secures on MV cable", D.attach_cable() ? 1 : 0, 1)
+		var/obj/structure/pc_lamp/house = new(locate(18, 17, 1))
+		D.serve_nearby()
+		pc_check("distribution transformer serves the house", house.power_point == D ? 1 : 0, 1)
+		house.draw_cable_power()
+		sleep(11)
+		X.settle_generation()
+		pc_check("house runs on stepped-down MV", house.draw_cable_power() ? 1 : 0, 1)
+		pc_check("the MV grid carries the house's demand", mv_end.currentflow, 10)
+		// An outlet on MV cable feeds nothing.
+		var/obj/structure/power_point/outlet/O = new(locate(10, 14, 1))
+		O.anchored = TRUE
+		O.attach_cable()
+		var/obj/structure/pc_lamp/socket_lamp = new(locate(10, 15, 1))
+		O.serve_nearby()
+		pc_check("an outlet on MV cable feeds nothing", socket_lamp.draw_cable_power() ? 1 : 0, 0)
+		// DC cannot be transformed.
+		station.generator_current = POWER_DC
+		lv1.rebuild_supply()
+		sleep(11)
+		X.settle_generation()
+		pc_check("transformer refuses DC", X.output_power, 0)
+		station.generator_current = POWER_AC
+		lv1.rebuild_supply()
+		// A step-up whose output cable is LV says why.
+		var/obj/structure/civ_generator/power_converter/transformer/X2 = new(locate(4, 20, 1))
+		X2.set_dir(EAST)
+		X2.anchored = TRUE
+		var/obj/structure/cable/x2_in = pc_cable(3, 20)
+		var/obj/structure/cable/x2_out = pc_cable(4, 20)
+		var/obj/structure/engine/pc_tester/alt = new(locate(3, 20, 1))
+		alt.generator_current = POWER_AC
+		pc_attach(x2_in, alt)
+		pc_attach(x2_out, X2)
+		X2.enabled = TRUE
+		X2.settle_generation()
+		pc_check("step-up with LV output cable refuses", findtext(X2.status, "output cable") ? 1 : 0, 1)
+
+		// Line loss rises with length, load and falls with tier.
+		var/list/long_lv = list()
+		for (var/x in 2 to 31)
+			long_lv += pc_cable(x, 23)
+		var/obj/structure/cable/far_end = long_lv[long_lv.len]
+		var/obj/structure/engine/pc_tester/gen = new(locate(2, 23, 1))
+		gen.maxpower = 100
+		pc_attach(long_lv[1], gen)
+		var/obj/structure/pc_lamp/big = new(locate(31, 23, 1))
+		big.powerneeded = 80
+		pc_attach(far_end, big)
+		far_end.rebuild_supply()
+		pc_check("unloaded LV line loses nothing", far_end.grid_wire_loss, 0)
+		big.draw_cable_power()
+		far_end.rebuild_supply()
+		var/lv_loss = far_end.grid_wire_loss
+		pc_check("loaded 30-tile LV line loses a few percent", lv_loss > 0.03 && lv_loss < 0.06 ? 1 : 0, 1)
+		pc_check("loss comes off the supply", far_end.powerflow < 100 ? 1 : 0, 1)
+		pc_check("MV loses a hundredth of LV per tile", power_tier_loss(POWER_TIER_MV) * 100, power_tier_loss(POWER_TIER_LV))
+
+		// Concrete poles span twelve tiles; with a wooden pole, eight.
+		var/obj/structure/power_point/pole/concrete/P1 = new(locate(2, 18, 1))
+		var/obj/structure/power_point/pole/concrete/P2 = new(locate(14, 18, 1))
+		var/obj/structure/power_point/pole/W1 = new(locate(14, 19, 1))
+		pc_check("concrete poles span twelve tiles", P1.span_ok(P2) ? 1 : 0, 1)
+		pc_check("concrete to wooden is held to eight", P1.span_ok(W1) ? 1 : 0, 0)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++
