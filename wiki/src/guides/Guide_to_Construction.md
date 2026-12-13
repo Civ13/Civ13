@@ -1409,6 +1409,41 @@ A roof keeps off the rain, but on its own it only breaks the wind, a few degrees
 
 Thick walls work the other way in hot lands: a closed earth or stone room stays cooler than the open in a desert summer.
 
+### Air ducts and vents
+
+Ducts carry warm, cool or fresh air from one air unit to vent grilles in several rooms.
+
+| | Part | Materials | Research |
+| --- | --- | --- | --- |
+| <img src="../images/Air_duct_section.png"> | **Air duct section** | 2 iron | Steam Power |
+| <img src="../images/Air_duct_riser.png"> | **Air duct riser** | 2 iron | Steam Power |
+| <img src="../images/Crawlway_duct_section.png"> | **Crawlway duct section** | 4 iron | Steam Power |
+| <img src="../images/Crawlway_riser.png"> | **Crawlway riser** | 5 iron | Steam Power |
+| <img src="../images/Vent_grille.png"> | **Vent grille** | 1 iron | Steam Power |
+| <img src="../images/Warm-air_furnace.png"> | **Warm-air furnace** | 15 iron | Steam Power |
+| <img src="../images/Air_handler.png"> | **Air handler** | 12 steel, a bearing, a shaft and a belt | Automation |
+
+1. **Lay the ducts.** Use a duct section on your own tile or a tile beside you. It is laid there on the storey you stand on, and joins the ducts beside it on that storey. A section can go through a wall, but cutting the hole takes longer and is loud. A wrench takes a duct up again.
+2. **Climb storeys with risers.** A riser joins the duct on the same tile one storey up. Lay the riser, go up, and lay a duct on the same spot.
+3. **Fit vent grilles.** Build a grille on a duct tile, on the duct's own storey. A grille on the ground floor can also sit over a duct in the crawlspace or cellar right below it.
+4. **Stand an air unit on the duct.** Build it on a duct tile, on the duct's storey. It sends air out of the nearest grilles on its ducts.
+
+- **Warm-air furnace:** feed it wood, coal or other solid fuel and light it. It heats the rooms of the 6 nearest grilles. Click it with an empty hand to damp it down. It has no fan.
+- **Air handler:** runs on electricity, so drag an adjacent laid cable onto it or set it near a wall outlet. Click it to switch it on or off, and Alt-click it to turn the dial: **ventilate**, **heat**, **cool**, or **auto**, which holds rooms at about 21 C. It serves the 8 nearest grilles. Its fan also thins fire smoke and clears bad air from mines within three tiles of each grille it serves.
+
+Each grille warms or cools the room it opens into, on its own storey. One grille serves about twenty-five tiles of a well-insulated room, so a large or draughty room needs several. Examine a grille to see whether air is coming out of it, and use **Judge This Room** to see how much the grilles are doing.
+
+#### Crawling through ducts
+
+Crawlway ducts are big enough for a person.
+
+- **Getting in:** grilles start screwed in place. Loosen one over a crawlway with a screwdriver, then drag yourself onto it, or right-click it and use **Crawl Into Duct**.
+- **Moving:** the movement keys crawl along the crawlway ducts on that storey. The up and down buttons climb crawlway risers. Ordinary ducts are too narrow to crawl into.
+- **Getting out:** at a grille, crawl toward a side with no crawlway, or use **Climb Out of Duct**. You come out onto the grille's floor. A grille that is still screwed in can be kicked loose from inside, but it takes a few seconds and everyone nearby hears it.
+- Nobody sees you in a duct, but people nearby hear the ducts rattle now and then, less often if you sneak. Big packs and very large bodies don't fit, and you can't drag anything in with you. If the duct you're in is taken up or broken, you drop out onto its tile.
+
+Keep the grilles screwed in where you don't want visitors coming through your ducts.
+
 ## Floors
 
 No more sloshing or plodding through the mud and snow! Walk the
