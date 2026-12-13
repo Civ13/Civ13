@@ -1,4 +1,4 @@
-# AC/DC current on the cable grid
+# AC/DC current and voltage tiers on the cable grid
 
 ```
 bash scripts/cloud_byond_setup.sh   # once per container
@@ -17,6 +17,14 @@ demand, bills the feeding engine for output over efficiency, and stops with a
 reason when its input carries the wrong kind. A reversed motor-generator set
 turns DC into AC. A lead-acid bank idles and does not charge on an AC grid; a
 lithium-ion bank adds to it.
+
+Voltage tiers: MV cable never joins LV cable end to end; a step-up transformer
+puts an AC grid's power onto an MV run; a machine beside MV cable cannot draw;
+a distribution transformer on the MV run feeds a house in reach and the MV
+grid carries its demand; an outlet on MV feeds nothing; the transformer
+refuses DC and names a wrong output tier. A loaded 30-tile LV line loses a
+few percent and an idle one nothing; MV loses a hundredth per tile. Concrete
+poles span twelve tiles, eight with a wooden pole.
 
 Not covered: a connected client using the verbs, the once-a-second scheduler
 (the probe calls `settle_generation` itself) and save/load.
