@@ -93,7 +93,7 @@
 	if (!N)
 		return "The network is too large: no more than [COMPUTER_LAN_MAX_SEGMENTS] cable segments."
 	if (N.overloaded())
-		return "The network has [N.hosts.len] computers but room for [N.capacity()]. Add a powered network switch."
+		return N.fault_text()
 	return ""
 
 // Working machines on this network, in address order, this one included.

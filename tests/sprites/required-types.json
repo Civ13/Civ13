@@ -194,5 +194,6 @@
   "/obj/structure/earth_tube",
   "/obj/structure/ground_heat_pump",
   "/obj/structure/data_access_point/mesh",
-  "/obj/item/weapon/telephone/switchboard"
+  "/obj/item/weapon/telephone/switchboard",
+  "/obj/structure/data_router/backbone"
 ]

@@ -56,6 +56,8 @@ var/global/list/computer_lan_state = null
 	var/list/uplinks = null
 	// Satellite data dishes standing on this network's cable (satellite_data.dm).
 	var/list/dishes = null
+	// Copper (not fibre) cable segments: a long copper run needs a repeater.
+	var/copper = 0
 
 // Machines the network can carry: two on bare cable, else the powered ports.
 /// Returns the number of hosts this network's working switches can serve.
@@ -71,9 +73,32 @@ var/global/list/computer_lan_state = null
 /datum/data_network/proc/has_bridges()
 	return routers.len || modems.len || dishes.len
 
-/// Returns TRUE when this network has more hosts than its capacity.
+/// Returns TRUE when this network has more hosts than its capacity, or its copper run has faded.
 /datum/data_network/proc/overloaded()
-	return hosts.len > capacity()
+	return hosts.len > capacity() || faded()
+
+// Copper loses the signal over a long run: past COMPUTER_COPPER_RUN segments a
+// powered switch or router on the network must repeat it. Fibre carries the
+// whole network without one.
+/// Returns TRUE when the network's copper run is too long for its signal with no repeater.
+/datum/data_network/proc/faded()
+	if (copper <= COMPUTER_COPPER_RUN)
+		return FALSE
+	for (var/obj/structure/data_switch/W in switches)
+		if (!QDELETED(W) && W.working())
+			return FALSE
+	for (var/obj/structure/data_router/R in routers)
+		if (!QDELETED(R) && R.working())
+			return FALSE
+	return TRUE
+
+/// Returns text saying why the network carries no traffic, or an empty string.
+/datum/data_network/proc/fault_text()
+	if (faded())
+		return "The signal fades over [copper] copper cable segments. Add a powered network switch to repeat it, or lay fibre."
+	if (hosts.len > capacity())
+		return "The network has [hosts.len] computers but room for [capacity()]. Add a powered network switch."
+	return ""
 
 // Cabled machines, then the wireless ones its access points and cell towers
 // serve right now (wireless.dm). Worked out on each use: phones move.
@@ -108,6 +133,8 @@ var/global/list/computer_lan_state = null
 	var/list/keys = list()
 	for (var/obj/structure/data_lan_cable/S in component)
 		S.lan_network = N
+		if (!istype(S, /obj/structure/data_lan_cable/fibre))
+			N.copper++
 		for (var/obj/structure/modular_computer/M in S.loc)
 			var/obj/item/computer_module/network_card/card = M.network_card()
 			if (M.anchored && M.storey_fitting == S.storey_fitting && card && !card.wireless)

@@ -1410,6 +1410,7 @@
 #include "code\modules\1713\computers\computers_objects.dm"
 #include "code\modules\1713\computers\os.dm"
 #include "code\modules\1713\computers\programs.dm"
+#include "code\modules\1713\computers\modular\backbone.dm"
 #include "code\modules\1713\computers\modular\chassis.dm"
 #include "code\modules\1713\computers\modular\computer_ui.dm"
 #include "code\modules\1713\computers\modular\desktop.dm"

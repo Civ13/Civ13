@@ -1730,6 +1730,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/data_access_point" = "digital_computing",
 		"/obj/structure/data_uplink" = "digital_networks",
 		"/obj/structure/data_dish" = "digital_networks",
+		"/obj/structure/data_router/backbone" = "digital_networks",
 		"/obj/structure/data_access_point/mesh" = "digital_networks",
 		"/obj/item/computer_module/network_card/wireless" = "digital_computing",
 		"/obj/item/stack/data_lan_cable/fibre" = "digital_computing",

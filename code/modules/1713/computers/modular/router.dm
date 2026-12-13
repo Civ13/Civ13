@@ -142,7 +142,10 @@
 	. = list()
 	if (QDELETED(B))
 		return
-	if (istype(B, /obj/structure/data_router))
+	if (istype(B, /obj/structure/data_router/backbone))
+		var/obj/structure/data_router/backbone/K = B
+		. += K.tunnel_peers(N, from_host)
+	else if (istype(B, /obj/structure/data_router))
 		var/obj/structure/data_router/R = B
 		if (R.working() && R.passes(from_host) && R.other_side(N))
 			. += R.other_side(N)
