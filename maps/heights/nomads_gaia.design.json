@@ -1,5 +1,5 @@
 {
- "_comment": "Gaia (z 2) height design for scripts/terrain_heights.py design. Game coordinates: x east, y north, from 1. Rules not listed here come from DESIGN_DEFAULTS in the tool.",
+ "_comment": "Gaia (z 1) height design for scripts/terrain_heights.py design. Game coordinates: x east, y north, from 1. Rules not listed here come from DESIGN_DEFAULTS in the tool.",
  "seed": 13,
  "ridges": [
   {

@@ -1684,13 +1684,15 @@ var/global/world_save_notice_started = null
 	var/has_saved_at = islist(state) && ("saved_at" in state)
 	var/has_visited = islist(state) && ("visited" in state)
 	var/has_death_legacy = islist(state) && ("death_legacy" in state)
-	if(!islist(state) || state.len != (version == 2 ? 12 : 11) + has_elevation + has_level_links + has_debug_recovery + has_transfer + has_saved_at + has_visited + has_death_legacy || state["version"] != version || state["generation"] != marker || state["metadata"] != md5(file2text("map_saves/map.txt")) || state["map"] != map.ID || state["maxx"] != world.maxx || state["maxy"] != world.maxy || state["maxz"] != save_validation_maxz())
+	var/has_levels_cut = islist(state) && ("levels_cut" in state)
+	if(!islist(state) || state.len != (version == 2 ? 12 : 11) + has_levels_cut + has_elevation + has_level_links + has_debug_recovery + has_transfer + has_saved_at + has_visited + has_death_legacy || state["version"] != version || state["generation"] != marker || state["metadata"] != md5(file2text("map_saves/map.txt")) || state["map"] != map.ID || state["maxx"] != world.maxx || state["maxy"] != world.maxy || state["maxz"] != save_validation_maxz())
 		throw EXCEPTION("Round state does not match completed generation")
 	if(has_debug_recovery && !valid_debug_recovery_audit(state["debug_recovery"], marker)) throw EXCEPTION("Invalid debug recovery audit")
 	if(has_transfer && !valid_transfer_capture(state["transfer"])) throw EXCEPTION("Invalid transfer capture")
 	if(has_saved_at && !valid_persistence_save_stamp(state["saved_at"])) throw EXCEPTION("Invalid save time")
 	if(has_visited && !valid_visited_record(state["visited"], world.maxx, world.maxy, save_validation_maxz())) throw EXCEPTION("Invalid visited areas record")
 	if(has_death_legacy && !valid_death_legacy_record(state["death_legacy"])) throw EXCEPTION("Invalid death legacy record")
+	if(has_levels_cut && state["levels_cut"] != (map ? map.cut_retired_levels : 0)) throw EXCEPTION("Saved retired level cut does not match the map")
 	if(has_elevation)
 		elevation_profile_from_snapshot(state["elevation"], world.maxx, world.maxy, save_validation_maxz())
 	if(has_level_links) validate_level_link_rows(state["level_links"])
@@ -1969,6 +1971,9 @@ var/global/world_save_notice_started = null
 	if(!islist(R) || R["maxx"] != world.maxx || R["maxy"] != world.maxy)
 		throw EXCEPTION("Saved horizontal dimensions differ from the compiled map")
 	var/z = R["maxz"]
+	// A save from before a retired level was cut from the map file boots only
+	// for the cut itself (multiz/retired_level_cut.dm).
+	retired_level_cut_dimension_check(R)
 	if(z == world.maxz) return z // Matching saves need no expansion policy or allocator.
 	if(!isnum(z) || z != round(z) || z < world.maxz || z > BUILDING_MAX_Z || !compiled_maxz || z > compiled_maxz + BUILDING_EXTRA_LEVELS)
 		throw EXCEPTION("Saved level count exceeds the building expansion policy")

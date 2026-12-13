@@ -13,7 +13,7 @@ spill out of them. Rain pools there whatever the river does. Each hollow lists
 its spill level, its tiles' heights and its catchment (the land whose water
 runs into it, from the priority flood's drainage tree).
 
-    python3 scripts/river_flood.py --map maps/nomads/nomads_gaia.dmm --z 2 \\
+    python3 scripts/river_flood.py --map maps/nomads/nomads_gaia.dmm --z 1 \\
         --heights maps/heights/nomads_gaia.txt --out maps/heights/nomads_gaia.flood.txt
 """
 import argparse

@@ -24,7 +24,7 @@ LAND_MAPS = {
     'oceania': ('maps/nomads/nomads_earth_oceania.dmm', 1),
     'greenland': ('maps/nomads/nomads_earth_greenland.dmm', 1),
     'antarctica': ('maps/nomads/nomads_earth_antarctica.dmm', 1),
-    'gaia': ('maps/nomads/nomads_gaia.dmm', 2),
+    'gaia': ('maps/nomads/nomads_gaia.dmm', 1),
     'desert': ('maps/nomads/nomads_desert.dmm', 2),
     'jungle': ('maps/nomads/nomads_jungle.dmm', 2),
 }

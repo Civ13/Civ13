@@ -797,6 +797,17 @@ SUITES = {
             'code/game/objects/tile_occupancy.dm',
             'code/game/turfs/turf.dm',
             'config/crafting/material_recipes_global.txt')},
+    # Gaia's retired cave level cut from its map file: the old save's one-off move and its guard.
+    'retired_level_cut': {'files': ('tests/retired_level_cut/test_sources.py',),
+        'paths': ('tests/retired_level_cut/', 'code/modules/multiz/retired_level_cut.dm', 'docs/retired-level-cut.md',
+                  'scripts/windows/host/cut-retired-level.bat'), 'shared_paths': (
+            'maps/nomads/nomads_gaia.dmm',
+            'code/game/objects/map_metadata/nomads/nomads_gaia.dm',
+            'code/game/objects/map_metadata/_map_metadata.dm',
+            'code/modules/persistence/functions.dm',
+            'code/modules/persistence/saving.dm',
+            'code/modules/persistence/region_travel.dm',
+            'scripts/shard-group/underground_migration.py')},
     # Storeys in place of the upper building levels: rooftops, refusals, ladders, Climb Up.
     'storey_levels_retired': {'files': ('tests/storey_levels_retired/test_sources.py',),
         'paths': ('tests/storey_levels_retired/', 'code/modules/multiz/storey_levels_retired.dm'), 'shared_paths': (

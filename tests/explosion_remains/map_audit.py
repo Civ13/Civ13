@@ -23,7 +23,7 @@ EXPECTED = {
     'maps/1969/yeltsin.dmm': {1: False, 2: True, 3: True, 4: True},
     'maps/1943/pavlov_house.dmm': {1: False, 2: True},
     'maps/2013/capitol_hill.dmm': {1: False, 2: False, 3: True, 4: True},
-    'maps/nomads/nomads_gaia.dmm': {1: False, 2: False},
+    'maps/nomads/nomads_gaia.dmm': {1: False},
     'maps/1943/iwo_jima.dmm': {1: False, 2: False},
     'maps/1969/pepelsibirsk.dmm': {1: False, 2: False, 3: True},
 }

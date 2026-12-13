@@ -277,8 +277,8 @@ class GaiaSpawn(unittest.TestCase):
         self.assertIn('/obj/map_metadata/nomads/var/new_player_start_z = 0',start)
         self.assertIn('return new_player_start_z && istype(job, /datum/job/civilian/civnomad)',start)
         gaia=(ROOT/'code/game/objects/map_metadata/nomads/nomads_gaia.dm').read_text()
-        self.assertIn('new_player_start_z = 2',gaia)
-        f=Fixture(); f.env['new_player_start_z']=1  # a one-level map
+        self.assertIn('new_player_start_z = 1',gaia)
+        f=Fixture(); f.env['new_player_start_z']=1  # a one-level map, as Gaia is
         self.assertTrue(f.new_player_ground(tile(z=1)))
         self.assertFalse(f.new_player_ground(tile(z=2)))
 
@@ -303,12 +303,12 @@ class GaiaSpawn(unittest.TestCase):
         sys.path.insert(0,str(ROOT/'tools'))
         from mapmerge2.dmm import DMM
         m=DMM.from_file(str(ROOT/'maps/nomads/nomads_gaia.dmm'))
-        self.assertEqual(m.size.z,2)
+        self.assertEqual(m.size.z,1)
         areas=set()
         landmarks=0; outdoor=0
         for xyz,key in m.grid.items():
             entries=m.dictionary[key]
-            if xyz[2] != 2: continue
+            if xyz[2] != 1: continue
             if any('JoinLateCiv' in p for p in entries): landmarks+=1
             if any(p.startswith('/turf/floor/grass') or p.startswith('/turf/floor/winter') for p in entries):
                 outdoor+=1

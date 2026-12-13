@@ -290,10 +290,23 @@
 				map.zlevels_without_lighting -= z
 				if (dest)
 					map.zlevels_without_lighting |= dest
+	storey_level_drop_clear_levels(new_maxz)
 	world.maxz = new_maxz
 	underground_levels_refresh()
 	report["maxz_after"] = world.maxz
 	return new_maxz
+
+/// Before world.maxz drops: qdels the lighting on the levels above new_maxz. Lowering maxz with it still there
+/// hard-deletes the overlays one by one, which did not finish in 15 minutes on Gaia's surface; this takes about two.
+/proc/storey_level_drop_clear_levels(new_maxz)
+	for (var/z = new_maxz + 1 to world.maxz)
+		for (var/y = 1 to world.maxy)
+			for (var/x = 1 to world.maxx)
+				var/turf/T = locate(x, y, z)
+				for (var/atom/movable/AM in T)
+					if (istype(AM, /atom/movable/lighting_overlay) || istype(AM, /atom/movable/lighting_fullbright))
+						qdel(AM)
+			TICK_CHECK
 
 /// Deletes the save files of the levels above the new top, which the save no longer writes. Returns their names.
 /proc/storey_level_drop_stale_files()

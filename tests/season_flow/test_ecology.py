@@ -32,8 +32,8 @@ def project_proc(source, signature):
         "if (!season_candidate_valid(T, old_type))": "if not self.candidate(T, old_type):",
         "continue": "continue",
         "var/area/A = get_area(T)": "A = T.area",
-        "if ((climate && A.climate != climate) || (upper_only && T.z <= 1))":
-            "if (climate and A.climate != climate) or (upper_only and T.z <= 1):",
+        "if ((climate && A.climate != climate) || (upper_only && T.z < season_dry_min_z))":
+            "if (climate and A.climate != climate) or (upper_only and T.z < self.season_dry_min_z):",
         "T.ChangeTurf(new_type)": "T.replace(new_type)",
         "return season_worker_valid(epoch)": "return self.valid(epoch)",
         "for (var/list/change in changes)": "for change in changes:",
@@ -163,6 +163,7 @@ class Map:
     def __init__(self, world, source=None):
         self.world, self.epoch, self.retired, self.current = world, 1, False, True
         self.pauses, self.on_pause, self.season = [], None, "SPRING"
+        self.season_dry_min_z = 2  # the map default; a land surfaced at z 1 sets 1
         self.queue, self.busy, self.policy, self.seasons_on = [], False, None, True
         self.cancellations, self.completions, self.phase_calls = 0, 0, []
         text = source or (ROOT / META).read_text()
