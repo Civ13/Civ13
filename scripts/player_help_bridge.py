@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '2fe37cd0eecfb1a0a13d1f8321f55148c9038edc'
+WIKI_REVIEWED_REVISION = '865bee1fd7fe96197c047e696189a602715eb0e8'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -129,7 +129,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Knowing_People.md': ('64d10a570b98a8f2d874806a0d7e618106aa6e9e04a9de29c3ff3752464f0cff', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('e4b768329c6b74dda303fb09a378ba4ebb9c096dff1b0b145831be18ce2d96e7', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('227b1b12f82c19a1be782263576515e5431a7a21b13c606366a3a0ff64a2d323', 'construction build building walls roof floor'),
+    'guides/Guide_to_Construction.md': ('cdfbc400824bb8d9e29af261b7c395c783a741a2b62a2afaf32d51bd321c0742', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('3a57a2e63a23c2f52ee24ec9d668a49b7b921198c893784c263838d63937fc2a', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
     'guides/Guide_to_Cooking.md': ('195d957fbac69198549240c6b1991e5e1892c76e87cc5a5efaec9e429f520fcb', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
