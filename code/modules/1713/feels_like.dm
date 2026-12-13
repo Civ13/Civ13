@@ -118,12 +118,17 @@
 	return isnull(cloud) || cloud < 0.4
 
 // list(wind chill, heat index, sun) in degrees C on open ground at T for air
-// at temp_c, before clothing. All 0 under a roof.
-/// Returns a list of the wind chill, heat and sun adjustments for turf T at temp_c.
-/proc/feels_like_parts(turf/T, temp_c)
+// at temp_c, before clothing. All 0 under a roof. who is the person or thing
+// standing there: all 0 in a cellar or under a floor, and the open air again
+// up on the rooftop (storey_sky.dm).
+/// Returns a list of the wind chill, heat and sun adjustments for turf T at temp_c, for who stands there.
+/proc/feels_like_parts(turf/T, temp_c, atom/who = null)
 	. = list(0, 0, 0)
 	var/area/A = T ? T.loc : null
-	if (!istype(A) || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T))
+	if (!istype(A))
+		return
+	var/on_rooftop = who && storey_rooftop_sky(who)
+	if (!on_rooftop && (A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || (who && storey_covered(who))))
 		return
 	if (temp_c <= 10)
 		.[1] = feels_like_wind_chill(temp_c, weather_wind_ms_at(T))
@@ -141,8 +146,8 @@
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
-	var/temp = get_temp(T)
-	var/list/parts = feels_like_parts(T, temp)
+	var/temp = get_temp(A)
+	var/list/parts = feels_like_parts(T, temp, A)
 	return temp - parts[1] + parts[2] + parts[3]
 
 // ---- worn gear ------------------------------------------------
@@ -177,7 +182,7 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return loc_temp
-	var/list/parts = feels_like_parts(T, loc_temp)
+	var/list/parts = feels_like_parts(T, loc_temp, src)
 	if (!parts[1] && !parts[2] && !parts[3])
 		return air_conditioner_feels_like(T, loc_temp) // postwar_home.dm
 	var/chill = parts[1] * (1 - feels_like_wind_resist() / 100)

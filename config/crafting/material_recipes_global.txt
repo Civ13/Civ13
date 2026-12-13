@@ -263,6 +263,7 @@ RECIPE: /material/terracotta/,brick paving,/obj/covers/brick_paving,1,30,1,1,flo
 RECIPE: /material/concrete/,concrete floor,/obj/covers/concretefloor,1,15,1,1,none,103,0,0,8,null
 RECIPE: /material/concrete/,concrete ramp,/obj/covers/concretefloor/ramp,1,20,1,1,none,103,0,0,8,null
 RECIPE: /material/concrete/,septic tank,/obj/structure/sewer_piece/cesspit/septic,6,200,1,1,construction,0,0,0,8,null
+RECIPE: /material/concrete/,aeration basin,/obj/structure/sewage_works/aeration_basin,8,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/concrete/,concrete flood wall,/obj/structure/flood_wall/concrete,4,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/concrete/,concrete dam block,/obj/structure/hydro_dam,6,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/concrete/,spillway gate,/obj/structure/hydro_dam/spillway,6,200,1,1,construction,0,0,0,8,null
@@ -1641,6 +1642,7 @@ RECIPE: /material/stone/,pendant hone,/obj/item/clothing/accessory/pendant_hone,
 RECIPE: /material/stone/,stone fat lamp,/obj/item/flashlight/lantern/fat_lamp,1,60,0,1,none,0,0,0,8,null
 RECIPE: /material/stone/,stone drain,/obj/structure/sewer_piece/drain/stone,2,80,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,floor drain,/obj/structure/sewer_piece/drain/floor,1,60,1,1,construction,0,0,0,8,null
+RECIPE: /material/stone/,leach field,/obj/structure/septic_leach_field,3,100,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,stone plinth,/obj/structure/flood_platform/plinth,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,stone culvert,/obj/structure/culvert,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,retention pond,/obj/structure/retention_pond,6,150,1,1,construction,0,0,0,8,null
@@ -1649,6 +1651,7 @@ RECIPE: /material/stone/,aqueduct channel,/obj/structure/aqueduct/channel,2,80,1
 RECIPE: /material/stone/,aqueduct arches,/obj/structure/aqueduct/arch,5,160,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,qanat shaft,/obj/structure/aqueduct/qanat,3,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,aqueduct intake,/obj/structure/aqueduct_intake,4,120,1,1,construction,0,0,0,8,null
+RECIPE: /material/stone/,slow sand filter,/obj/structure/aqueduct/sand_filter,6,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,public fountain,/obj/structure/sink/aqueduct_fountain,6,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,public bath,/obj/structure/aqueduct_bath,4,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/clay/,clay water pipe,/obj/structure/aqueduct/pipe,1,60,1,1,construction,0,0,0,8,null
@@ -1818,6 +1821,7 @@ RECIPE: /material/stonebrick/,stone brick floor,/obj/covers/stonebrickfloor,1,25
 RECIPE: /material/stonebrick/,brick sewer,/obj/structure/sewer_piece/drain/brick,3,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/stonebrick/,brick flood wall,/obj/structure/flood_wall,4,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/stonebrick/,settling tank,/obj/structure/sewer_settling_tank,6,150,1,1,construction,0,0,0,8,null
+RECIPE: /material/stonebrick/,trickling filter,/obj/structure/sewage_works/trickling_filter,8,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/stonebrick/,stone brick archway,/obj/covers/stone_wall/brick/archway,6,140,1,1,none,35,0,0,8,null
 
 //*************| STONE WALL, DOORWAYS & FORTIFICATION CONSTRUCTIONS |***************
@@ -2555,6 +2559,8 @@ RECIPE: /material/steel/,pipe meter,/obj/structure/fluid_meter,2,100,1,1,product
 RECIPE: /material/steel/,water intake,/obj/structure/fluid_intake,4,100,1,1,production,105,0,0,8,null
 RECIPE: /material/steel/,water tap,/obj/structure/water_tap,3,100,1,1,production,105,0,0,8,null
 RECIPE: /material/steel/,piped shower,/obj/structure/shower/piped,5,120,1,1,production,105,0,0,8,null
+RECIPE: /material/steel/,water tower,/obj/structure/fluid_tank/water_tower,20,300,1,1,production,105,0,0,8,null
+RECIPE: /material/steel/,chlorinator,/obj/structure/water_chlorinator,6,150,1,1,production,105,0,0,8,null
 RECIPE: /material/steel/,piped washing machine,/obj/machinery/washing_machine/piped,8,150,1,1,production,105,0,0,8,null
 RECIPE: /material/steel/,steel jerrycan,/obj/item/weapon/reagent_containers/glass/barrel/jerrycan,1,75,0,1,storage,120,0,0,8,null
 RECIPE: /material/steel/,lunchkit,/obj/item/weapon/storage/ww2/slunch,8,180,0,1,storage,115,130,0,8,null

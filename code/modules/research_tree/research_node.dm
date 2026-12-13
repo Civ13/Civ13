@@ -1871,6 +1871,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/fluid_pipe/valve" = "factories",
 		"/obj/structure/fluid_pump" = "factories",
 		"/obj/structure/fluid_tank" = "factories",
+		"/obj/structure/fluid_tank/water_tower" = "factories",
 		"/obj/structure/fluid_vessel" = "factories",
 		"/obj/structure/fluid_intake" = "factories",
 		"/obj/structure/water_tap" = "factories",
@@ -2115,6 +2116,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/suit/storage/coat/fur/white" = "furriery",
 		// --- germ_theory (6) ---
 		"/obj/structure/sewer_settling_tank" = "germ_theory",
+		"/obj/structure/sewage_works/trickling_filter" = "germ_theory",
 		"/obj/item/weapon/reagent_containers/food/drinks/plastic/carton" = "germ_theory",
 		"/obj/structure/canner" = "germ_theory",
 		"/obj/structure/converter/acid_bath" = "germ_theory",
@@ -2876,6 +2878,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/printingpress" = "printing_currency",
 		// --- public_health (4) ---
 		"/obj/structure/sewer_piece/cesspit/septic" = "public_health",
+		"/obj/structure/septic_leach_field" = "public_health",
+		"/obj/structure/water_chlorinator" = "public_health",
 		"/obj/item/weapon/paper_bin/empty" = "public_health",
 		"/obj/item/weapon/storage/bag/trash" = "public_health",
 		"/obj/structure/closet/crate/dumpster" = "public_health",
@@ -3108,6 +3112,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/sink/kitchen" = "sanitation",
 		"/obj/structure/toilet" = "sanitation",
 		"/obj/structure/sewer_piece/drain/stone" = "sanitation",
+		"/obj/structure/aqueduct/sand_filter" = "sanitation",
 		"/obj/structure/sewer_piece/drain/floor" = "sanitation",
 		"/obj/structure/sewer_flap_gate" = "sanitation",
 		// --- siege_engines (9) ---
@@ -3451,6 +3456,7 @@ var/global/list/node_grid_col_cache = null
 		// --- utilities (11) ---
 		"/obj/structure/cellar_pump/sump" = "utilities",
 		"/obj/structure/sewer_pump/electric" = "utilities",
+		"/obj/structure/sewage_works/aeration_basin" = "utilities",
 		"/obj/item/lightbulb" = "utilities",
 		"/obj/item/lightbulb/tube" = "utilities",
 		"/obj/item/weapon/telephone" = "utilities",
