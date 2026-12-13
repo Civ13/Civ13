@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'b628f4ea6ac75d2afc720450df40020d3f42f659'
+WIKI_REVIEWED_REVISION = '72a7d30a3c7ef964907bb51c287e65e1ab79b73a'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -149,7 +149,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Medical.md': ('ab342bf758b5a893603ac8e73b3a33f8899a7dc7326753ac1ae864e676010fd1', 'medical heal injury wound surgery'),
     'guides/Guide_to_Treatments.md': ('35748974676a06a15df90e90f5f1f4bf97ba364addf6176d83d5afd9bd34ff71', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
-    'guides/Guide_to_Power.md': ('bad058f9e335a03a051d36dafb47039b1f82efe27e0cec5dd0bc95f093c821db', 'power battery batteries electricity generator'),
+    'guides/Guide_to_Power.md': ('56fc6f00332f7ce42c8f1db9a73ed7895793a7ed9ebf714f1c870469d36a6973', 'power battery batteries electricity generator'),
+    'guides/Guide_to_Electrical_Grids.md': ('83cb7e92b024ea5bc9e9f83bfb5d1a29865f81ed07a6549a9172a3ceddcfa0f4', 'electrical grid grids ac dc alternating direct current voltage transformer substation pylon pole fuse breaker isolator overload frequency synchroscope rectifier inverter hvdc rectenna inductive pad wireless power beam'),
     'guides/Guide_to_Steam_and_Nuclear_Power.md': ('c540060ebdf8c5115e1e5a8ab65c5012a014a8adccb9f3fee23189396091de71', 'steam boiler boilers feedwater condenser cooling tower turbine turbo-alternator geothermal beam engine atmospheric engine nuclear reactor reactors graphite pile uranium yellowcake fuel slug control rods scram meltdown spent fuel pool dry cask heavy water enrichment centrifuge naval reactor sealed core isotope'),
     'guides/Guide_to_Radiation.md': ('f18b1d5f897fd7b92b5971fcda33bd24655b70ed7d6323d500a71a7cad778844', 'radiation radioactive exposure'),
     'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
@@ -202,7 +203,7 @@ WIKI_REVIEWED_GUIDES = {
     'maps/Nomads_Maps.md': ('cddf02d9156f6d40b2c5b3de638e54db1f12b9d126256f285afc1a79255abedf', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
-    'guides_overview.md': ('e168857f5abfa30577476cddf1183082d6c32eb926449300755888adb3b50f9c', 'guides overview list of guides index'),
+    'guides_overview.md': ('c521ce20c4205e6e1b785491712aaa51a4b684f2bb59b91437b6aac4cb6643bc', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('62fdb22de7e8d46b6a2f11e1d39e36f4707257ed3856f89f7a6ec2a711404c86', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('8f6fb68511510b1e505770d5dba2539f1e714bc30a679a577d8eb4376b2ec7ab', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
