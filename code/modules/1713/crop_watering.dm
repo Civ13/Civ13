@@ -3,8 +3,10 @@
 // A full watering lasts a whole season in mild lands. Deserts, savannas and
 // semi-arid lands, a dry season and a heat wave each need one more watering a
 // season. Rain and monsoons count as a full watering. Fresh water or a filled
-// irrigation channel within two tiles, or a well holding water within three,
-// waters the crop for you.
+// irrigation channel within two tiles waters the crop for you. So does a well
+// within three tiles, out of the water it holds: every crop it waters takes
+// CROP_WELL_WATERING units a watering from it, so a big field can outrun a
+// well and, on the continents, the ground water under it (groundwater_basins.dm).
 //
 // A crop that runs out of water wilts rather than dying: it grows at a third
 // of its pace and every minute spent wilted costs part of its harvest, up to
@@ -15,6 +17,7 @@
 #define CROP_THIRST_MAX_LOSS 0.5
 #define CROP_THIRST_MINUTES_MAX 10
 #define CROP_WELL_RANGE 3
+#define CROP_WELL_WATERING 20 // units of well water one full watering of one crop takes
 
 /obj/structure/farming/plant
 	var/thirsty_minutes = 0 // growth minutes spent wilted, which cost harvest
@@ -78,6 +81,34 @@
 			return TRUE
 	return FALSE
 
+/// Returns the well water this crop takes in one growth minute in climate.
+/obj/structure/farming/plant/proc/crop_well_need(climate)
+	if (max_water <= 0)
+		return 0
+	var/need = CROP_WELL_WATERING * crop_waterings_per_season(climate) / crop_season_minutes()
+	return max(0, need - crop_gene_water_saved(need)) // bred hardiness (crop_genetics.dm)
+
+// A dug well is brought up to date first, so what the field takes seeps back
+// in from the ground water at the well's own pace.
+/// Takes amount of water for a crop on plot from a well in reach that holds that much. Returns TRUE when one gave it.
+/proc/crop_well_draw(turf/plot, amount)
+	if (!plot)
+		return FALSE
+	for (var/obj/structure/sink/well/W in range(CROP_WELL_RANGE, plot))
+		W.dug_settle()
+		if (W.volume <= 0 || W.volume < amount || W.heat_dried())
+			continue
+		W.volume -= max(0, amount)
+		return TRUE
+	return FALSE
+
+/// Returns TRUE when a well in reach watered this crop for the growth minute. A sown crop draws the well down; a wild plant only needs it to hold water.
+/obj/structure/farming/plant/proc/crop_well_step(climate)
+	var/turf/plot = get_turf(src)
+	if (wild || vstatic)
+		return crop_well_waters(plot)
+	return crop_well_draw(plot, crop_well_need(climate))
+
 /// Returns the lines that tell anyone looking how thirsty the crop is.
 /obj/structure/farming/plant/proc/crop_thirst_lines()
 	. = list()
@@ -85,6 +116,8 @@
 		return
 	if (crop_wilted())
 		. += SPAN_WARNING("It is wilting for lack of water. It grows slowly and loses part of its harvest until watered.")
+		if (locate(/obj/structure/sink/well) in range(CROP_WELL_RANGE, get_turf(src)))
+			. += SPAN_WARNING("The well nearby holds too little water for it.")
 	else if (thirsty_minutes > 0)
 		. += "It went thirsty for a while and will give a smaller harvest."
 
@@ -93,3 +126,4 @@
 #undef CROP_THIRST_MAX_LOSS
 #undef CROP_THIRST_MINUTES_MAX
 #undef CROP_WELL_RANGE
+#undef CROP_WELL_WATERING

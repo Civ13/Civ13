@@ -142,3 +142,61 @@ var/cw_runtime_error = FALSE
 	W.volume = W.max_volume
 	W.loc = locate(14, 4, 1)
 	cw_check(!farming_has_freshwater(well_plot), "a well four tiles away does not")
+
+	// The well waters the field out of the water it holds: 20 units a watering for each crop.
+	W.loc = locate(13, 4, 1)
+	var/obj/structure/farming/plant/wheat/drinker = new(well_plot)
+	drinker.max_water = 60
+	drinker.blight_proof = TRUE
+	drinker.gene_hardiness = 0
+	drinker.gene_flags = 0
+	drinker.water = 10
+	W.volume = 100
+	cw_check(cw_near(drinker.crop_well_need("temperate"), 20 / 90) && cw_near(drinker.crop_well_need("desert"), 40 / 90), "a crop takes 20 units of well water a watering ([drinker.crop_well_need("temperate")])")
+	drinker.water_proc()
+	cw_check(drinker.water == 60 && cw_near(W.volume, 100 - 20 / 90), "a well in reach waters the crop and loses that water ([W.volume])")
+	zone.climate = "desert"
+	W.volume = 100
+	drinker.water_proc()
+	cw_check(drinker.water == 60 && cw_near(W.volume, 100 - 40 / 90), "a desert crop takes twice as much from the well ([W.volume])")
+	zone.climate = "temperate"
+	// A well that holds less than the crop needs waters nothing.
+	W.volume = 0.1
+	drinker.water = 60
+	drinker.water_proc()
+	cw_check(cw_near(drinker.water, 60 - 60 / 90) && cw_near(W.volume, 0.1), "a well run nearly dry stops watering the field ([drinker.water])")
+	drinker.water = 0
+	lines = drinker.crop_thirst_lines()
+	cw_check(lines.len == 2 && findtext(lines[2], "well nearby holds too little"), "a crop wilting by a low well says why")
+	// Rain and open water come first and cost the well nothing.
+	W.volume = 100
+	zone.icon_state = "rain"
+	drinker.water = 10
+	drinker.water_proc()
+	cw_check(drinker.water == 60 && W.volume == 100, "rain waters the crop before the well is asked")
+	zone.icon_state = ""
+	var/turf/floor/channel = locate(10, 6, 1)
+	channel.irrigation = TRUE
+	channel.flooded = TRUE
+	drinker.water = 10
+	drinker.water_proc()
+	cw_check(drinker.water == 60 && W.volume == 100, "a filled channel waters the crop before the well is asked")
+	channel.irrigation = FALSE
+	channel.flooded = FALSE
+	// A wild plant only needs the well to hold water.
+	drinker.wild = TRUE
+	drinker.water = 10
+	drinker.water_proc()
+	cw_check(drinker.water == 60 && W.volume == 100, "a wild plant by a well takes nothing from it")
+	drinker.wild = FALSE
+	// Bred hardiness saves well water as it saves the crop's own.
+	drinker.gene_hardiness = 5
+	cw_check(drinker.crop_well_need("temperate") < 20 / 90 && drinker.crop_well_need("temperate") > 0, "a hardy crop takes less from the well ([drinker.crop_well_need("temperate")])")
+	drinker.gene_hardiness = 0
+	// Two wells: the first that holds enough gives the water.
+	var/obj/structure/sink/well/second = new(locate(8, 4, 1))
+	W.volume = 0
+	second.volume = 50
+	drinker.water = 10
+	drinker.water_proc()
+	cw_check(drinker.water == 60 && cw_near(second.volume, 50 - 20 / 90) && !W.volume, "an empty well leaves the watering to the next well in reach ([second.volume])")

@@ -35,6 +35,28 @@ class GroundwaterSources(unittest.TestCase):
         closet = read('code/game/objects/structures/watercloset.dm')
         self.assertIn('volume += ground_spring_flow(10)', closet)
 
+    def test_refill_follows_the_weather(self):
+        factor = BASINS[BASINS.index('/proc/groundwater_recharge_factor(bx, by)'):BASINS.index('/proc/groundwater_catch_up(')]
+        # A charted river's stage first; elsewhere the season, rain overhead and a heat wave.
+        self.assertLess(factor.index('F.reach_at(M.x, M.y)'), factor.index('river_flood_season_factor()'))
+        self.assertIn('1 + F.stage[reach] * GROUNDWATER_STAGE_SWING', factor)
+        self.assertIn('. += GROUNDWATER_RAIN_GAIN * intensity', factor)
+        self.assertIn('if (weather_heat_at(M))\n\t\t. *= 0.5', factor)
+        self.assertEqual(factor.count('clamp('), 2)
+        catch_up = BASINS[BASINS.index('/proc/groundwater_catch_up('):BASINS.index('/proc/groundwater_basin_at(')]
+        # Only the last hour follows the weather; a full basin asks nothing.
+        self.assertIn('if (!elapsed || B.stored >= B.capacity)\n\t\treturn', catch_up)
+        self.assertIn('min(elapsed, GROUNDWATER_WEATHER_HOURS * 36000)', catch_up)
+        self.assertIn('(weathered * factor + elapsed - weathered) / (GROUNDWATER_REFILL_HOURS * 36000)', catch_up)
+        for define in re.findall(r'(?m)^#define (\w+)', BASINS):
+            self.assertIn('#undef ' + define, BASINS)
+
+    def test_crop_wells_draw_the_basin(self):
+        crops = read('code/modules/1713/crop_watering.dm')
+        self.assertIn('W.dug_settle()', crops)
+        life = read('code/game/mob/living/carbon/human/human_life.dm')
+        self.assertIn('if (!groundwater_enabled() || season == SEASON_WINTER)', life)
+
     def test_auger_reports(self):
         self.assertIn('groundwater_text(T)', read('code/modules/1713/prospecting.dm'))
 
