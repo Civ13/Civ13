@@ -671,6 +671,47 @@ var/global/pc_failures = 0
 		pc_check("the isolator is closed", line_iso.open ? 1 : 0, 0)
 		var/obj/structure/power_protection/far_fuse = new(locate(70, 33, 1))
 		pc_check("panel refuses a switch on another grid", isnull(GP.mfd_order("GRID", "toggle", "\ref[far_fuse]", null, null)) ? 1 : 0, 0)
+
+		// ---------------- wall-mounted switchgear, x 58 and up, rows 31-33
+		new /turf/wall(locate(58, 33, 1))
+		var/obj/structure/cable/wm_cable = pc_cable(58, 32)
+		var/obj/structure/power_protection/WM = new(locate(58, 32, 1))
+		pc_check("a fuse box can go on the wall beside it", isnull(WM.wall_mount_refusal(NORTH)) ? 1 : 0, 1)
+		pc_check("not on a side with no wall", isnull(WM.wall_mount_refusal(EAST)) ? 1 : 0, 0)
+		WM.wall_mount_apply(NORTH)
+		pc_check("fixed to the wall it hangs over the wall tile", WM.pixel_y, 24)
+		pc_check("fixed to the wall it is secured on its cable", WM.in_service() ? 1 : 0, 1)
+		pc_check("it stays on the room's tile", WM.loc == wm_cable.loc ? 1 : 0, 1)
+		pc_check("a wrench cannot take it off the wall", WM.wall_mount_holds(null) ? 1 : 0, 1)
+		WM.wall_mount_release()
+		pc_check("taken down it sits on its tile again", WM.pixel_y, 0)
+		// ---------------- pole heights
+		var/obj/structure/power_point/pole/ph_w = new(locate(60, 31, 1))
+		var/obj/structure/power_point/pole/concrete/ph_c = new(locate(62, 31, 1))
+		var/obj/structure/power_point/pole/pylon/ph_p = new(locate(64, 31, 1))
+		pc_check("a wooden pole stands up to two storeys", ph_w.max_pole_height(), 2)
+		pc_check("a concrete pole stands up to three storeys", ph_c.max_pole_height(), 3)
+		pc_check("a pylon stands up to four storeys", ph_p.max_pole_height(), 4)
+		ph_w.set_pole_height(2)
+		pc_check("a two-storey pole hangs its wires one storey up", ph_w.span_storey(), 1)
+		pc_check("poles a storey apart in height still join", ph_w.span_ok(ph_c) ? 1 : 0, 1)
+		ph_c.set_pole_height(3)
+		ph_w.set_pole_height(1)
+		pc_check("poles two storeys apart in height do not", ph_w.span_ok(ph_c) ? 1 : 0, 0)
+		pc_check("a pole is never taller than its kind allows", ph_w.set_pole_height(9) && ph_w.pole_height == 2 ? 1 : 0, 1)
+		var/obj/structure/cable/ph_c1 = pc_cable(66, 31)
+		var/obj/structure/cable/ph_c2 = pc_cable(68, 31)
+		ph_c1.connections -= ph_c2
+		var/obj/structure/power_point/pole/concrete/ph_a = new(locate(66, 31, 1))
+		var/obj/structure/power_point/pole/concrete/ph_b = new(locate(68, 31, 1))
+		ph_a.anchored = TRUE
+		ph_a.attach_cable()
+		ph_b.anchored = TRUE
+		ph_b.attach_cable()
+		pc_check("two concrete poles wired", ph_a.link_span(ph_b) ? 1 : 0, 1)
+		ph_a.set_pole_height(3)
+		pc_check("raising a pole two storeys drops a wire that no longer reaches", length(ph_a.span_poles), 0)
+		pc_check("the other pole drops it too", length(ph_b.span_poles), 0)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++
