@@ -50,7 +50,7 @@
 	sleep(10)
 	var/objects = casing_objects() - base_objects
 	var/rss = casing_rss_kb() - base_rss
-	text2file("[mode]: casings=[count * per_tile] objects=[objects] rss_kb=[rss] abandonment_entries=[abandoned_items.len]", "casing_measure.txt")
+	text2file("[mode]: casings=[count * per_tile] objects=[objects] rss_kb=[rss] abandonment_entries=[abandoned_item_queue().count]", "casing_measure.txt")
 	del(world)
 /proc/casing_rss_kb()
 	// The fixture has no garbage process, so qdel parks deleted objects in

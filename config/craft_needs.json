@@ -373,6 +373,19 @@
       "/obj/item/stack/material/steel": 6
     }
   },
+  "/obj/structure/civ_generator/power_converter/transformer/substation": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 30
+    }
+  },
+  "/obj/structure/civ_generator/power_converter/mercury_arc": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 6,
+      "/obj/item/stack/material/copper": 8
+    }
+  },
   "/obj/structure/civ_generator/power_converter/rotary": {
     "tools": [],
     "inputs": {

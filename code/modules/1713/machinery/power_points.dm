@@ -500,6 +500,14 @@ var/global/list/power_pole_span_start = list()
 /obj/structure/power_point/pole/proc/span_reach()
 	return POWER_POLE_SPAN
 
+/// Returns TRUE when this pole may carry overhead wire for cable of the given tier.
+/obj/structure/power_point/pole/proc/carries_tier(tier)
+	return tier != POWER_TIER_HV
+
+/// Returns the coil type its overhead wires are strung from, and refunded as.
+/obj/structure/power_point/pole/proc/span_coil_type()
+	return /obj/item/stack/cable_coil
+
 /// Returns TRUE when pole P is close enough to link with by wire.
 /obj/structure/power_point/pole/proc/span_ok(obj/structure/power_point/pole/P)
 	return istype(P) && P != src && !QDELETED(P) && P.z == z && get_dist(src, P) <= min(span_reach(), P.span_reach())
@@ -516,7 +524,7 @@ var/global/list/power_pole_span_start = list()
 			continue
 		var/obj/structure/cable/A = powersource
 		var/obj/structure/cable/B = P.powersource
-		if (!A.same_wiring_domain(B))
+		if (!A.same_wiring_domain(B) || !carries_tier(A.voltage_tier) || !P.carries_tier(B.voltage_tier))
 			continue
 		if (!A.riser_links)
 			A.riser_links = list()
@@ -563,7 +571,8 @@ var/global/list/power_pole_span_start = list()
 		P.update_span_overlays()
 	span_poles.Cut()
 	if (refund && pieces && isturf(loc))
-		var/obj/item/stack/cable_coil/C = new(loc)
+		var/coil_type = span_coil_type()
+		var/obj/item/stack/cable_coil/C = new coil_type(loc)
 		C.amount = min(pieces, C.max_amount)
 		C.update_icon()
 	if (powersource)
@@ -642,6 +651,14 @@ var/global/list/power_pole_span_start = list()
 		if (!istype(H) || H.stat != CONSCIOUS || !within_reach(H, src))
 			return
 		var/obj/item/stack/cable_coil/CC = W
+		var/coil_type = span_coil_type()
+		if (!istype(CC, coil_type))
+			var/obj/item/stack/cable_coil/needed = coil_type
+			to_chat(user, "<span class='warning'>\The [src] carries only [initial(needed.name)] overhead.</span>")
+			return
+		if (!carries_tier(powersource.voltage_tier))
+			to_chat(user, "<span class='warning'>\The [src] cannot carry [power_tier_text(powersource.voltage_tier)] overhead.</span>")
+			return
 		var/obj/structure/power_point/pole/start = power_pole_span_start[H]
 		if (!start || start == src || QDELETED(start) || !start.in_service())
 			power_pole_span_start[H] = src

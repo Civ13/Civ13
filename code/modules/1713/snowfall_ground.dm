@@ -9,10 +9,15 @@ var/global/list/snowfall_ground = list()
 var/global/snowfall_ground_cursor = 1
 var/global/snowfall_ground_next = 0
 var/global/next_snowfall_ground_generation = 0
+// Tiles holding generated snow, so a dry sky checks only them for melting.
+// Lazy (global init limit).
+var/global/list/snowfall_snowy
+var/global/snowfall_snowy_cursor = 1
 
 /turf
 	var/weather_snow = 0 // Durable generated loose-snow units; authored snow uses available_snow.
 	var/tmp/snowfall_ground_index = 0
+	var/tmp/snowfall_snowy_index = 0
 	var/tmp/snowfall_ground_generation = 0
 	var/tmp/image/weather_snow_overlay = null
 
@@ -80,6 +85,42 @@ var/global/next_snowfall_ground_generation = 0
 		overlays += weather_snow_overlay
 	else
 		weather_snow_overlay = null
+	snowfall_snowy_update()
+
+/// Keeps this turf in the snowy list exactly while it holds generated snow.
+/turf/proc/snowfall_snowy_update()
+	if (weather_snow > 0 && snowfall_ground_index)
+		if (!snowfall_snowy_index)
+			if (!snowfall_snowy)
+				snowfall_snowy = list()
+			snowfall_snowy += src
+			snowfall_snowy_index = snowfall_snowy.len
+		return
+	if (!snowfall_snowy_index)
+		return
+	var/last_index = snowfall_snowy.len
+	var/turf/last_snowy = snowfall_snowy[last_index]
+	snowfall_snowy[snowfall_snowy_index] = last_snowy
+	last_snowy.snowfall_snowy_index = snowfall_snowy_index
+	snowfall_snowy.Cut(last_index, last_index + 1)
+	snowfall_snowy_index = 0
+
+/// Checks a batch of snow-covered tiles for melting while no weather is about anywhere.
+/proc/snowfall_ground_melt_pass()
+	if (!snowfall_snowy)
+		return
+	var/checks = min(SNOWFALL_GROUND_BATCH, snowfall_snowy.len)
+	while (checks-- > 0 && snowfall_snowy.len)
+		if (snowfall_snowy_cursor > snowfall_snowy.len)
+			snowfall_snowy_cursor = 1
+		var/turf/T = snowfall_snowy[snowfall_snowy_cursor]
+		var/index = snowfall_snowy_cursor
+		T.snowfall_ground_check(FALSE)
+		// A melted tile swaps the last one into its slot; look at that slot again.
+		if (T && T.snowfall_snowy_index == index)
+			snowfall_snowy_cursor++
+		if (world.tick_usage >= 20)
+			break
 
 /// Checks whether snow should settle on or melt from this turf, accumulating more when accumulate is TRUE.
 /turf/proc/snowfall_ground_check(accumulate = TRUE)
@@ -115,6 +156,7 @@ var/global/next_snowfall_ground_generation = 0
 	last_ground.snowfall_ground_index = snowfall_ground_index
 	snowfall_ground.Cut(last_index, last_index + 1)
 	snowfall_ground_index = 0
+	snowfall_snowy_update()
 
 // Native turf replacement calls Del; qdel cleanup may also pass Destroy.
 /turf/floor/Del()

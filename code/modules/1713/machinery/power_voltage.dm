@@ -45,6 +45,8 @@
 	switch (cable_color)
 		if ("mv")
 			return /obj/item/stack/cable_coil/medium_voltage
+		if ("hv")
+			return /obj/item/stack/cable_coil/high_voltage
 	return null
 
 /// Tells user the cable's tier and the grid's line loss.

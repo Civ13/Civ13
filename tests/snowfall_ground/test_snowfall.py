@@ -293,6 +293,8 @@ class SnowTests(unittest.TestCase):
             'if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required || world.time < snowfall_ground_next)': 'if g.blocked or g.now < g.next:',
             'return': 'return',
             'snowfall_ground_next = world.time + SNOWFALL_GROUND_INTERVAL': 'g.next = g.now + 20',
+            'if (!weather_anywhere())': 'if not g.weather:',
+            'snowfall_ground_melt_pass()': 'g.melts.append(g.now)',
             'var/checks = min(SNOWFALL_GROUND_BATCH, snowfall_ground.len)': 'checks = min(256, len(g.tiles))',
             'while (checks-- > 0 && snowfall_ground.len)': 'while checks > 0 and g.tiles:',
             'if (snowfall_ground_cursor > snowfall_ground.len)': 'if g.cursor > len(g.tiles):',
@@ -313,7 +315,7 @@ class SnowTests(unittest.TestCase):
         env = {}; exec('\n'.join(lines), env); run = env['execute']
         tiles = [Tile() for _ in range(600)]
         for index, t in enumerate(tiles, 1): t.index = index
-        g = NS(blocked=False, now=100, next=0, cursor=1, tiles=tiles, tick_usage=0)
+        g = NS(blocked=False, now=100, next=0, cursor=1, tiles=tiles, tick_usage=0, weather=True, melts=[])
         run(g); self.assertEqual(sum(t.weather_snow for t in tiles), 256)
         run(g); self.assertEqual(sum(t.weather_snow for t in tiles), 256, 'duplicate callback accrued again')
         g.now += 20; g.tick_usage = 20; run(g)
@@ -322,6 +324,10 @@ class SnowTests(unittest.TestCase):
         self.assertEqual(sum(t.weather_snow for t in tiles), 257)
         g.blocked = False; g.cursor = 1; tiles[0].current = False; run(g)
         self.assertEqual(tiles[0].weather_snow, 1, 'stale tile accrued')
+        # A dry sky sweeps only the snowy tiles for melting, never the registry.
+        before = sum(t.weather_snow for t in tiles)
+        g.now += 20; g.weather = False; run(g)
+        self.assertEqual((sum(t.weather_snow for t in tiles), g.melts), (before, [g.now]))
 
     def test_cold_without_snowfall_never_creates_snow(self):
         for icon in ('', 'rain2', 'sandstorm', 'monsoon'):
