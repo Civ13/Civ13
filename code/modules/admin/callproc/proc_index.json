@@ -18414,6 +18414,8 @@
 ":mine_damp_fan_near": ["turf/T, storey = 0", "Returns TRUE when an anchored mine fan on the same level (and storey) is close enough to clear the air at T."],
 ":mine_damp_holder": ["atom/A", "Returns the mob carrying A, or null if A is not held by a mob."],
 ":mine_damp_near": ["atom/A, reach", "Returns an associative list of damp kind to distance for clouds within reach of A."],
+":mine_damp_unwatch": ["obj/O", "Stops O watching for damp."],
+":mine_damp_watch": ["obj/O", "Watches for damp with O: it ticks now if damp already exists, otherwise from the first pocket."],
 ":mint_anvil_near": ["mob/user", "Returns an anvil within one tile of user, or null."],
 ":mint_coin_type": ["metal", "Returns the coin item type minted from the given metal."],
 ":mint_copper_count": ["list/supply", "Returns the total amount of copper in the supply list."],
