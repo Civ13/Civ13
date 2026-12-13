@@ -335,6 +335,14 @@ class RepositoryTests(unittest.TestCase):
         stale = [row['text'] for row in data['allow'] if MODULE.allow_key(row['text']) not in keys]
         self.assertEqual(stale, [], 'Remove allow entries whose text is gone')
 
+    def test_ci_step_is_advisory_and_survives_a_red_shard(self):
+        workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')
+        step = workflow.split('      - name: Review player-facing text this change adds\n', 1)[1].split('\n      - name: ', 1)[0]
+        self.assertIn("        if: always() && !cancelled()\n", step)
+        self.assertIn('        continue-on-error: true\n', step)
+        self.assertNotIn('steps.baseline.outcome', step)
+        self.assertIn('[ ! -f scripts/check_player_text.py ]', step)
+
     def test_every_rule_is_documented(self):
         text = (ROOT / 'docs/player-text-check.md').read_text(encoding='utf-8')
         for rule in MODULE.RULES:

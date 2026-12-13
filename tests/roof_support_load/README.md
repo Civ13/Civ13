@@ -9,6 +9,10 @@ cover, a roof read before its support, constructed roofs paired with an upper
 floor, and a second storey all still stand after the load. A roof saved without
 support still collapses, and a new roof next to a restored support is buildable.
 
+Collapse checks wait in the timed queue (`building_collapse.dm`). The probe has
+no master controller to run timers, so it calls `building_collapse_pass()` each
+tick itself and checks that every roof was queued and that the queue emptied.
+
 Roof visibility: roof overlays are client images. A restored body used to keep
 `roofs_removed = FALSE` from the client it had at save time, so a reconnecting
 player outdoors never received any roof images and every roof looked gone. The

@@ -136,7 +136,9 @@ up to ten new findings (mechanical ones first) and writes the full table to the
 job summary, followed by a folded list of every string the change adds or edits.
 On a push to master it also writes the backlog totals to the job
 summary and keeps `player_text_backlog.md` in the `ci-baseline` artifact for
-seven days. The step uses `continue-on-error`, so it cannot fail the run.
+seven days. The step uses `continue-on-error`, so it cannot fail the run. It
+reads the checkout alone, so it still runs when a test shard is red. On a
+branch that predates the check it prints a notice to merge master.
 
 A head that is attested locally skips the hosted `baseline` job and this step
 with it; the preflight covers those branches.

@@ -52,6 +52,7 @@ var/ch_runtime_error = FALSE
 		ch_shared_grid_checks()
 		ch_mixed_levels_checks()
 		ch_carrier_checks()
+		ch_breast_checks()
 	catch(var/exception/e)
 		ch_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = ch_failures, "runtime_error" = ch_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -172,3 +173,32 @@ var/ch_runtime_error = FALSE
 	ch_check(!near_drying_fire(H) && flue.chimney_heat() == 1, "dogging a scuttle blocks direct heat but not a built flue")
 	scuttle.sub_storey_set_lid(FALSE)
 	ch_check(near_drying_fire(H), "opening the scuttle again restores direct heat")
+
+/turf/ch_probe_wall
+	icon = 'icons/turf/walls.dmi'
+	icon_state = "b_brick_stone_wall"
+	density = TRUE
+	opacity = TRUE
+
+// Beside a wall a chimney is a breast built into it, drawn with that wall's picture.
+/proc/ch_breast_checks()
+	var/turf/wall = new /turf/ch_probe_wall(locate(2, 8, 2))
+	var/turf/spot = locate(2, 7, 2)
+	var/obj/structure/chimney/C = new(spot)
+	var/mob/living/human/ch_fixture/H = new(locate(2, 6, 2))
+	H.dir = NORTH
+	ch_check(wall_fixture_after_build(C, H), "a chimney built beside a wall goes on it")
+	ch_check(C.wall_mount_dir == NORTH && C.dir == SOUTH && !C.pixel_x && !C.pixel_y && !C.density, "it backs onto the north wall flush and leaves the floor free")
+	ch_check(C.icon_state == "chimney_breast_top" && C.underlays.len == 1, "a lone breast is capped and borrows the wall's picture")
+	var/image/face = C.underlays[1]
+	ch_check(face.icon == wall.icon && face.icon_state == "b_brick_stone_wall", "the borrowed picture is the brick wall's")
+	var/obj/structure/chimney/up = new(locate(2, 7, 3))
+	ch_check(up.wall_mount_dir == NORTH && up.dir == SOUTH, "the chimney stacked over it takes the same wall side")
+	ch_check(C.icon_state == "chimney_breast_shade" && up.icon_state == "chimney_breast_capped", "the lower breast is uncapped; the upper one, with no wall picture beside it, is fieldstone")
+	up.smoking = TRUE
+	up.update_icon()
+	ch_check(up.overlays.len == 1, "the top breast smokes")
+	C.wall_mount_release()
+	ch_check(!C.wall_mount_dir && C.icon_state == "chimney" && !C.underlays.len && C.density, "taken down it is a free column again")
+	var/obj/structure/chimney/free = new(locate(7, 2, 2))
+	ch_check(!wall_fixture_after_build(free, H) && free.icon_state == "chimney_top", "with no wall beside it a chimney stands free")
