@@ -14,7 +14,15 @@ Code: `code/modules/1713/home_finishes.dm`. Native probe:
 - **Fading.** A coat lasts two weeks of real time (`finish_applied` is
   `world.realtime`), then shows worn patches and no longer counts as finished
   walls for home comfort (`docs/home-comfort.md`). A fresh coat renews it.
-- **Saved.** `finish_color` and `finish_applied` save with the cover;
+- **Era paints** (`code/modules/1713/era_paints.dm`). Limewash mixed in an open
+  container becomes distemper with milk (2 paint + 1 milk, Stone Masonry), oil
+  paint with linseed oil (2 + 1, Fine Arts) or emulsion paint with latex and
+  water (2 + 1 + 1, Industrial Plastics). They are `/datum/reagent/paint`
+  subtypes, so pigments tint them and paint buckets mix too. Tint after mixing:
+  the mix comes out white. A coat records `finish_kind`; limewash and distemper
+  last two weeks, oil paint six weeks and emulsion thirteen weeks. Coating with an
+  era paint needs its research node.
+- **Saved.** `finish_color`, `finish_kind` and `finish_applied` save with the cover;
   `after_load` redraws it.
 
 The look is `finish_overlay()`, designed by Fable: one colour matrix on an image
