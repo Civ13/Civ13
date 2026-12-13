@@ -662,8 +662,12 @@ var/global/list/loft_treads = null
 		var/bit = rock ? rock_index_bit(storey) : -1
 		var/hi = rock_index_hi(bit)
 		var/mask = rock_index_mask(bit)
+		// A cellar window shows the ground outside it (storey_cellar_windows.dm).
+		var/list/through = rock ? null : cellar_window_seen_turfs(here, storey, half_x, half_y)
 		for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
 			if (T == here)
+				continue
+			if (through && through[T])
 				continue
 			if (rock ? !((hi ? (T.rock_dug_hi | T.rock_face_hi) : (T.rock_dug_lo | T.rock_face_lo)) & mask) : !loft_at(T, storey))
 				. += T

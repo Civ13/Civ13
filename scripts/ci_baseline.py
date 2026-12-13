@@ -4114,6 +4114,13 @@ SUITES = {
                   'icons/mob/screen/squad_camera_tile.dmi'),
         'shared_paths': ('code/modules/1713/cmss13_overwatch.dm', 'tests/cm_ports/probe.dm',
                          'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
+    'cellar_windows': {'files': ('tests/cellar_windows/test_sources.py',),
+        'paths': ('tests/cellar_windows/', 'code/modules/multiz/storey_cellar_windows.dm',
+            'icons/obj/cellar_window.dmi', 'tests/sprites/create_cellar_window.py'), 'shared_paths': (
+            'civ13.dme',
+            'config/crafting/material_recipes_global.txt',
+            'code/game/objects/tile_occupancy.dm',
+            'code/modules/multiz/loft_storeys.dm')},
     # Any production DM change can introduce a direct backing-turf write.
 }
 BASELINE_SHARDS = 3
