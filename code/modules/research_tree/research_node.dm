@@ -2247,6 +2247,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/closet/crate/chute_bin" = "sanitation",
 		"/obj/structure/closet/crate/chute_bin/iron" = "iron_smithing",
 		"/obj/structure/closet/crate/chute_bin/laundry" = "sanitation",
+		// fire escapes down the outside of houses with storeys (storey_fire_escape.dm)
+		"/obj/structure/loft/built/fire_escape" = "factories",
+		"/obj/structure/loft_stairs/built/fire_escape" = "factories",
+		"/obj/structure/loft_stairs/built/fire_escape/drop_ladder" = "factories",
 		"/obj/structure/workshop_machine/pile_driver" = "imperial_architecture",
 		"/obj/structure/sewer_piece/drain/brick" = "imperial_architecture",
 		"/obj/item/weapon/bridge_span/timber" = "imperial_architecture",

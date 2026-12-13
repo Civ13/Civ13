@@ -51,8 +51,18 @@ the sides may cross (`siege_can_fight`).
   winch only serves arched iron gates, it opens any mixed run first so one more
   pull can close every section. These gates do not gain portcullis crush damage.
 - **Murder hole** (3 stone): pour a container through it, or drop anything
-  else, onto the level below (or, on a single level, the tile it faces). The
+  else, onto the level below (cut in a storey's floor, onto the storey under it
+  on its own tile; on a single level with no storeys, the tile it faces). The
   level below shows through the hole. See "Pouring and dropping" below.
+
+**Storeys.** Anything poured or dropped from a storey (a wall walk, a deck, a
+murder hole in a storey floor, a boiling oil pot or machicolation built up
+there) falls until a floor catches it: the highest floor under the storey it
+came from on that tile (a lower walk, a siege tower's top deck), or the
+ground (`castle_pour_storey`). Only the people on that storey are hit, a stone
+stays lying where it was caught, and a slick is left only on the ground. A
+pot on the ground burns only the ground in front, not a loft over it.
+Probe: `tests/siege_tower/run.py` (`siege_tower_probe_pours`).
 
 Moats need no new object: dig a ditch next to the wall and flood it with the
 existing river and flood mechanics, then span it with a drawbridge.

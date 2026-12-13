@@ -1089,6 +1089,12 @@
       "/obj/item/machine_part/bearing": 1
     }
   },
+  "/obj/structure/loft_stairs/built/fire_escape/drop_ladder": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/bearing": 1
+    }
+  },
   "/obj/structure/hvac_unit/air_handler": {
     "tools": [],
     "inputs": {

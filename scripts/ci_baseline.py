@@ -922,6 +922,10 @@ SUITES = {
             'code/modules/multiz/storey_hoists.dm',
             'code/modules/1713/lifting_machines.dm',
             'code/modules/1713/power_cranes.dm')},
+    # Fire escapes: iron landings, stairs and drop ladders outside houses with storeys.
+    'storey_fire_escape': {'files': ('tests/storey_fire_escape/test_sources.py',),
+        'paths': ('tests/storey_fire_escape/', 'code/modules/multiz/storey_fire_escape.dm', 'icons/obj/fire_escape.dmi',
+            'tests/sprites/create_fire_escape.py')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (
@@ -2272,7 +2276,7 @@ SUITES = {
             'tests/siege_engines/test_tank_crew_hud.py'),
         'paths': ('tests/siege_engines/', 'tests/siege_tower/'), 'shared_paths': (
             'code/modules/1713/siege/siege_engines.dm', 'code/modules/1713/siege/siege_tower.dm',
-            'code/modules/multiz/storey_fittings.dm', 'code/modules/1713/siege/catapult.dm',
+            'code/modules/multiz/storey_fittings.dm', 'code/modules/1713/siege/castle_pour.dm', 'code/modules/1713/siege/catapult.dm',
             'code/modules/1713/siege/turret.dm', 'code/_onclick/hud/hud_tanks.dm', 'code/__defines/tank_crew.dm',
             'code/modules/1713/machinery/modular_vehicles/tank_crew_hud.dm', 'icons/mob/screen/tank.dmi',
             'tests/sprites/create_tank_crew_hud.py',

@@ -3502,6 +3502,9 @@ RECIPE: /material/iron/,key,/obj/item/weapon/key,2,35,0,1,none,28,0,0,8,null
 
 RECIPE: /material/iron/,iron plate floor,/obj/covers/iron_plate,1,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,iron grating,/obj/covers/iron_grating,1,40,1,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,fire escape landing,/obj/structure/loft/built/fire_escape,4,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,fire escape stairs,/obj/structure/loft_stairs/built/fire_escape,6,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,drop ladder,/obj/structure/loft_stairs/built/fire_escape/drop_ladder,4,80,0,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,flagstone floor,/obj/covers/flagstone,1,20,1,1,floors,0,0,0,8,null
 RECIPE: /material/copper/,copper plate floor,/obj/covers/copper_plate,1,35,1,1,construction,0,0,0,8,null
 RECIPE: /material/bronze/,bronze tile floor,/obj/covers/bronze_plate,1,40,1,1,construction,0,0,0,8,null
