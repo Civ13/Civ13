@@ -67,7 +67,7 @@ var/global/retired_level_cut_pending = FALSE
 		return z
 	return z > map.cut_retired_levels ? z - map.cut_retired_levels : z
 
-/// Returns list(prefix, land, x, y, z) for a "[kind:][land:]x,y,z" spot, or null. land is null for a spot with no land, or with a one-letter kind tag (t, m, f, b) only.
+/// Returns list(prefix, land, x, y, z) for an "x,y,z" spot, optionally led by "kind:" and "land:", or null. land is null for a spot with no land, or with a one-letter kind tag (t, m, f, b) only.
 /proc/retired_level_cut_parse(text)
 	if (!istext(text) || length(text) > 128)
 		return null
@@ -105,7 +105,7 @@ var/global/retired_level_cut_pending = FALSE
 		return TRUE
 	return map && land == map.world_region
 
-/// Returns a "[kind:][land:]x,y,z" spot in this land with its level moved by plan. Spots in other lands are left as they are.
+/// Returns an "x,y,z" spot (optionally led by "kind:" and "land:") in this land with its level moved by plan. Spots in other lands are left as they are.
 /proc/retired_level_cut_spot(text, list/plan, surface)
 	var/list/spot = retired_level_cut_parse(text)
 	if (!spot || !retired_level_cut_here(spot[2]))
@@ -166,7 +166,7 @@ var/global/retired_level_cut_pending = FALSE
 /proc/underground_drop_discardable(atom/movable/AM)
 	return istype(AM, /obj/roof) || istype(AM, /obj/effect) || istype(AM, /obj/covers)
 
-/// Moves the records the level removal does not know: spawn points, map records, ships, spots kept as text and the last spot of bodies. Fills report["records"].
+/// Moves the records the level removal does not know: spawn points, map records, ships, spots kept as text and the last spot of bodies. Fills the records entry of report.
 /proc/retired_level_cut_records(list/plan, surface, list/report)
 	var/list/counts = list()
 	// Spawn points (captured by the zone topology on every save).
