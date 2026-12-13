@@ -57,16 +57,32 @@
 			return id
 	return null
 
-// The nearest gas holder within reach of the mains holding a gas it burns, or null.
-/// Returns the nearest gas holder in range with enough gas for the lamp, or null.
-/obj/structure/gas_lamp/proc/mains_holder()
+/// Returns the nearest gas holder within reach of A's mains holding a gas a lamp burns, or null.
+/proc/gas_mains_holder(atom/A)
 	var/obj/structure/gas_holder/best = null
-	for (var/obj/structure/gas_holder/H in range(GAS_LAMP_MAINS, src))
+	for (var/obj/structure/gas_holder/H in range(GAS_LAMP_MAINS, A))
 		if (QDELETED(H) || !gas_lamp_fuel(H.reagents))
 			continue
-		if (!best || get_dist(src, H) < get_dist(src, best))
+		if (!best || get_dist(A, H) < get_dist(A, best))
 			best = H
 	return best
+
+/// Burns amount units of gas from the holder feeding A's mains. Returns TRUE when gas came.
+/proc/gas_mains_draw(atom/A, amount = GAS_LAMP_DRAW)
+	var/obj/structure/gas_holder/H = gas_mains_holder(A)
+	if (!H)
+		return FALSE
+	H.reagents.remove_reagent(gas_lamp_fuel(H.reagents), amount)
+	H.update_icon()
+	return TRUE
+
+/// The tiles a gas holder's mains reach.
+/proc/gas_mains_reach()
+	return GAS_LAMP_MAINS
+
+/// Returns the nearest gas holder in range with enough gas for the lamp, or null.
+/obj/structure/gas_lamp/proc/mains_holder()
+	return gas_mains_holder(src)
 
 /obj/structure/gas_lamp/attackby(obj/item/W, mob/user)
 	if (is_hot(W))
@@ -118,12 +134,7 @@
 // Burns one draw of gas from the mains; FALSE when none came.
 /// Draws one dose of gas from a nearby holder. Returns TRUE when it did.
 /obj/structure/gas_lamp/proc/draw_gas()
-	var/obj/structure/gas_holder/H = mains_holder()
-	if (!H)
-		return FALSE
-	H.reagents.remove_reagent(gas_lamp_fuel(H.reagents), GAS_LAMP_DRAW)
-	H.update_icon()
-	return TRUE
+	return gas_mains_draw(src)
 
 /// Burns one interval of gas, putting the lamp out when the supply runs dry.
 /obj/structure/gas_lamp/proc/burn_tick()
