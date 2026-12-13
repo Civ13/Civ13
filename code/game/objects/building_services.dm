@@ -12,12 +12,15 @@
 // What runs inside shows when the wall is examined. When the wall breaks, the
 // cable snaps and the pipe bursts.
 //
-// Floor sleeves carry pipes between levels, the way cable risers carry power.
-// Set one sleeve on a tile and another at the same spot on the level above or
-// below. Factory pipes on the two tiles join one network, both ways, since a
-// pump drives them. Aqueduct water and sewage only fall: a water pipe or drain
-// over a sleeve feeds the piece under the sleeve below, never the other way.
-// To lift water a level, pump it in a factory pipe or fill a cistern above.
+// Floor sleeves carry pipes between storeys, the way cable risers carry power.
+// Set one sleeve on a tile and another at the same spot on the storey above or
+// below. Pipes built up on a storey join only the pipes of their own storey
+// (storey_plumbing.dm), so a sleeve pair is the only way between floors.
+// Factory pipes on the two storeys join one network, both ways, since a pump
+// drives them. Aqueduct water falls through a pair, and rises through one only
+// where it stands as high as the storey above. Sewage only falls: a drain over
+// a sleeve feeds the piece under the sleeve below, never the other way. To
+// lift water higher, pump it in a factory pipe or fill a header cistern above.
 // Nothing is saved for the pairing; it is read from where the sleeves stand.
 
 #define SERVICE_CHASE_SOFT_TIME 60
@@ -38,14 +41,17 @@
 		return TRUE
 	return FALSE
 
-/// Returns the cable running through this cover's tile, or null.
+/// Returns the cable running through this cover's tile, on its storey, or null.
 /obj/covers/proc/service_cable()
-	return locate(/obj/structure/cable) in get_turf(src)
+	for (var/obj/structure/cable/C in get_turf(src))
+		if (!QDELETED(C) && storey_of(C) == storey_of(src))
+			return C
+	return null
 
-/// Returns the pipe running through this cover's tile, or null.
+/// Returns the pipe running through this cover's tile, on its storey, or null.
 /obj/covers/proc/service_pipe()
 	for (var/obj/O in get_turf(src))
-		if (building_service_pipe(O))
+		if (building_service_pipe(O) && storey_of(O) == storey_of(src))
 			return O
 	return null
 
@@ -167,11 +173,14 @@
 /obj/covers/Destroy()
 	if (wall && service_chase && isturf(loc))
 		var/turf/T = loc
+		var/storey = storey_of(src)
 		for (var/obj/structure/cable/C in T)
+			if (storey_of(C) != storey)
+				continue
 			visible_message(SPAN_WARNING("The cable inside \the [src] snaps!"))
 			qdel(C)
 		for (var/obj/structure/P in T)
-			if (!building_service_pipe(P))
+			if (!building_service_pipe(P) || storey_of(P) != storey)
 				continue
 			visible_message(SPAN_WARNING("\The [P] inside \the [src] bursts and spills!"))
 			qdel(P)
@@ -181,7 +190,7 @@
 
 /obj/structure/floor_sleeve
 	name = "floor sleeve"
-	desc = "A short lined shaft through the floor. Set another directly above or below to make a pipe connection. Sewer drains on built storeys need a sleeve at both ends and flow down only. On separate map levels, factory pipes join both ways and water pipes and drains only downwards."
+	desc = "A short lined shaft through the floor. Set another directly above or below to join the pipes of two storeys. Factory pipes join both ways. Water pipes carry water down, and up only as high as the water stands. Sewer drains need a sleeve at both ends and flow down only."
 	icon = 'icons/obj/floor_sleeves.dmi'
 	icon_state = "sleeve"
 	anchored = TRUE
@@ -227,7 +236,7 @@
 	if (floor_sleeve_storey_partner(src, FALSE) || (!storey_fitting && floor_sleeve_link(T, FALSE)))
 		ends += "the level below"
 	if (ends.len)
-		to_chat(user, SPAN_NOTICE("It meets a sleeve on [english_list(ends)]. A sewer stack needs a grate, drain or cesspit at each end."))
+		to_chat(user, SPAN_NOTICE("It meets a sleeve on [english_list(ends)]. Pipes of the same kind on both storeys of this tile join through it; a sewer stack needs a grate, drain or cesspit at each end."))
 	else
 		to_chat(user, SPAN_WARNING("No sleeve meets it on the level above or below."))
 

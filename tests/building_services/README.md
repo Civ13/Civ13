@@ -15,3 +15,12 @@ The probe world has two levels for floor sleeves. It checks that pipes on two
 levels join only through a pair of sleeves, that factory pipes join both ways,
 that aqueduct water and drain waste fall through a sleeve but never climb one,
 and that taking a sleeve away parts the pipes again.
+
+Storeys: factory pipes, water pipes, taps and fountains on a storey join only
+their own storey; a sleeve pair joins two storeys (factory pipes both ways,
+water down, and up only as high as the water stands); a stone cistern takes
+water from pumped pipes and, holding water up on a storey, feeds the pipes
+beside it and the floors below through sleeves, paying for what it fills. A
+built storey wall takes a chase from someone standing on its storey; the cable
+and pipe in it stay on that storey, join only that storey's runs, and are lost
+when the wall comes down, while a ground wall on the same tile keeps to its own.
