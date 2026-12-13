@@ -116,7 +116,8 @@ class LogWallTests(unittest.TestCase):
 
     def test_insulation_reads_chinking(self):
         text = (ROOT / 'code/game/objects/building_insulation.dm').read_text(encoding='utf-8')
-        self.assertIn('L.chinked ? 0.8 : 0.5', text)
+        # Chinking, or any plaster over the gaps (wall_layers.dm), seals a log wall.
+        self.assertIn('L.chinked || C.wall_plaster ? 0.8 : 0.5', text)
 
     def test_stage_sprites_are_the_committed_drawing(self):
         done = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_log_wall_build.py'), '--check'],

@@ -15,6 +15,11 @@
 		var/image/F = finish_overlay(finish_color, finish_faded())
 		if (F)
 			overlays += F
+	else if (wall_plaster)
+		// Bare plaster shows its own tone through the finish wash (wall_layers.dm).
+		var/image/P = finish_overlay(wall_plaster_color(wall_plaster), FALSE)
+		if (P)
+			overlays += P
 	overlays |= bullethole_overlays
 	if (moldy>0)
 		overlays += image(icon = 'icons/turf/walls.dmi', icon_state = "mold[moldy]", layer = src.layer+0.02)

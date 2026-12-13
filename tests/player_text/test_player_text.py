@@ -249,6 +249,23 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(text.count('[review] duplicate'), 1)
         self.assertIn('also at code/', text)
 
+    def test_every_new_string_is_listed_for_rereading(self):
+        self.write('code/old.dm', '/obj/b\n\tdesc = "A long plank of seasoned oak for building a ship hull."\n'
+                                  '/obj/g\n\tdesc = "A clean line of new text with nothing wrong in it."\n'
+                                  '/obj/h\n\tname = "oak plank"\n')
+        self.write('code/new.dm', '/obj/a\n\tdesc = "A iron chisel, for carving stone walls."\n')
+        status, text = self.run_check()
+        self.assertIn('0 new finding(s) in 2 changed DM file(s)', text)
+        self.assertIn('New or edited player-facing text in this change (1 string(s))', text)
+        self.assertIn('code/old.dm:4: A clean line of new text with nothing wrong in it.', text)
+        self.assertNotIn('code/new.dm:2', text)
+        self.assertNotIn('New or edited', self.run_check('--reread', '0')[1])
+        target = self.root / 'out.json'
+        self.run_check('--json', str(target))
+        self.assertEqual(json.loads(target.read_text(encoding='utf-8'))['added'],
+                         [{'path': 'code/old.dm', 'line': 4,
+                           'text': 'A clean line of new text with nothing wrong in it.'}])
+
     def test_fail_on_is_opt_in(self):
         self.write('code/new.dm', '/obj/d\n\tdesc = "An bolt with a sandstone tip. It is taken."\n')
         self.assertEqual(self.run_check()[0], 0)
@@ -268,6 +285,8 @@ class ComparisonTests(unittest.TestCase):
         written = summary.read_text(encoding='utf-8')
         self.assertIn('15 new finding(s)', written)
         self.assertIn('| `code/new.dm:2` | fix: article |', written)
+        self.assertIn('<details><summary>All 15 new or edited player-facing string(s), to reread</summary>', written)
+        self.assertIn('| `code/new.dm:30` | An bolt number 14 with a sandstone tip. |', written)
 
     def test_unknown_base_is_an_error_not_a_pass(self):
         out, err = io.StringIO(), io.StringIO()

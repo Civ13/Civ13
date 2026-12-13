@@ -45,7 +45,14 @@
 
 /obj/structure/civ_generator/power_converter/New()
 	..()
+	var/list/registry = power_converters()
+	registry |= src
 	update_icon()
+
+/obj/structure/civ_generator/power_converter/Destroy()
+	var/list/registry = power_converters()
+	registry -= src
+	return ..()
 
 /obj/structure/civ_generator/power_converter/persistence_runtime_var(key)
 	return (key in list("last_output", "input_draw", "status")) || ..()

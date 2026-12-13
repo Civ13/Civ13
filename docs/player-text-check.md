@@ -9,6 +9,25 @@ The check is advisory. It never fails a pull request or a master run. It exists
 so that weak text is seen when it is written, and so the existing backlog can be
 worked down from one report.
 
+## How weak text is caught
+
+A pattern can find "A iron chisel". It cannot tell a closing line that carries a
+fact from one written for effect, so this does not rely on a growing list of
+patterns. It works in three places instead:
+
+1. **When the text is written.** The rules below are the standard. Most player
+   text arrives in pull requests, so the author is the cheapest reviewer.
+2. **Before the push.** `python3 scripts/agent_preflight.py text` lists every
+   player-facing string the branch adds or edits, flagged or not. The author
+   rereads that list against the rules and says so in the PR's Verification
+   section. This is the step that catches tone.
+3. **In the pull request.** The `baseline` job puts the same list in its job
+   summary, so a reviewer can read all of a change's new player text in one
+   place without opening the diff.
+
+The patterns only do what patterns are good at: mechanical slips (`fix`), and a
+few prompts that say "reread this one" (`review`).
+
 ## Writing player text
 
 1. **Say each thing once.** Stop when the player knows what the thing is and
@@ -48,6 +67,12 @@ python3 scripts/check_player_text.py --all --report backlog.md   # the whole tre
 `python3 scripts/agent_preflight.py all` includes the first form. Read its
 output before you push: fix every `fix` finding in text you wrote, and reread
 every `review` finding against the list above.
+
+After the findings the default run prints every string the branch adds or edits
+(strings of four words or more; names and short labels are left out). Reread
+each one against the rules above, whether or not a rule flagged it, and write
+"Player text reread" with the number of strings in the PR's Verification
+section. `--reread <N>` sets how many are listed (default 40, 0 for none).
 
 Options: `--base <commit>` picks the comparison commit, `--json <file>` writes
 the findings for other tools, `--github` emits workflow annotations and a job
@@ -108,7 +133,8 @@ Fixing old text can break a test that pins the old words. Run
 The `baseline` job in `.github/workflows/test.yml` runs the check as an
 advisory step after the forbidden-pattern step. On a pull request it annotates
 up to ten new findings (mechanical ones first) and writes the full table to the
-job summary. On a push to master it also writes the backlog totals to the job
+job summary, followed by a folded list of every string the change adds or edits.
+On a push to master it also writes the backlog totals to the job
 summary and keeps `player_text_backlog.md` in the `ci-baseline` artifact for
 seven days. The step uses `continue-on-error`, so it cannot fail the run.
 
