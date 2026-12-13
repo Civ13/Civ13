@@ -24,7 +24,7 @@
 
 /obj/item/clothing/under/loincotton
 	name = "cotton loincloth"
-	desc = "An wrap of cotton loincloth, worn around the waist."
+	desc = "A wrap of cotton loincloth, worn around the waist."
 	icon_state = "loincloth1"
 	item_state = "loincloth1"
 
@@ -310,7 +310,7 @@
 
 /obj/item/clothing/mask/wooden/african
 	name = "black african wooden mask"
-	desc = "A african tribal wooden mask. Often used for ceremonial purposes"
+	desc = "An african tribal wooden mask. Often used for ceremonial purposes"
 	icon_state = "african1"
 	item_state = "african1"
 	flags_inv = BLOCKHAIR|BLOCKHEADHAIR
@@ -340,7 +340,7 @@
 
 /obj/item/clothing/head/chief_hat
 	name = "chief hat"
-	desc = "A hat made with with feathers. Worn by tribal leaders."
+	desc = "A hat made with feathers. Worn by tribal leaders."
 	icon_state = "chief_hat"
 	item_state = "chief_hat"
 	flags_inv = BLOCKHEADHAIR

@@ -64,7 +64,7 @@
 
 /obj/item/weapon/storage/firstaid/early
 	name = "medicine kit"
-	desc = "Contains some drugs and a antiseptic to help someone survive."
+	desc = "Contains some drugs and an antiseptic to help someone survive."
 	icon_state = "bezerk2"
 	item_state = "bezerk2"
 	slot_flags = SLOT_BACK | SLOT_BELT | SLOT_POCKET

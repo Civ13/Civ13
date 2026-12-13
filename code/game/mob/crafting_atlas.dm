@@ -353,7 +353,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 		return
 	viewer.client.atlas_last_request = world.time
 	if (!load_catalog())
-		to_chat(viewer, "The crafting reference is unavailable in this build.")
+		to_chat(viewer, "The crafting reference is unavailable.")
 		return
 	if (crafting_atlas_presenter && crafting_atlas_presenter.open(src, viewer, query, page, resource_id, legacy, era, processor, recipe_id))
 		return

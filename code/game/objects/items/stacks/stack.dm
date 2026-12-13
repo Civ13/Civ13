@@ -2223,6 +2223,7 @@
 			STR.update_icon()
 		O.set_dir(stairs_down ? stairs_down[2] : user.dir)
 		storey_fitting_settle(O, user) // storey_fittings.dm: furniture built on a loft or below deck
+		wall_fixture_after_build(O, user) // wall_mount.dm: sinks, toilets and outlets back onto the wall beside them
 		if (stairs_down)
 			user.visible_message(SPAN_NOTICE("[user] builds \a [O] down to the level below."), SPAN_NOTICE("You build \the [O] down through the opening. They climb back up to where you stand."))
 		if (istype(O, /obj/structure/vehicleparts/frame))

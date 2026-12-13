@@ -51,13 +51,13 @@ obj/item/weapon/gun/projectile/ancient/firelance
 
 obj/item/weapon/gun/projectile/ancient/handcannon
 	name = "handcannon"
-	desc = "A crude handcannon, consisting on a iron barrel with a wood stock attached."
+	desc = "A crude handcannon, consisting on an iron barrel with a wood stock attached."
 	icon_state = "handcannon"
 	item_state = "handcannon"
 
 obj/item/weapon/gun/projectile/ancient/arquebus
 	name = "arquebus"
-	desc = "A iron barrel attached to a wood stock, with a piece of metal in the middle to hold the arquebus still, increasing accuracy."
+	desc = "An iron barrel attached to a wood stock, with a piece of metal in the middle to hold the arquebus still, increasing accuracy."
 	icon_state = "arquebus"
 	item_state = "arquebus"
 	attachment_slots = ATTACH_IRONSIGHTS
@@ -75,7 +75,7 @@ obj/item/weapon/gun/projectile/ancient/matchlock
 
 obj/item/weapon/gun/projectile/ancient/jezailmatchlock
 	name = "Jezail matchlock musket"
-	desc = "A Arabic musket using the matchlock system, where lighted match acts as the fuse, activated by a trigger."
+	desc = "An Arabic musket using the matchlock system, where lighted match acts as the fuse, activated by a trigger."
 	icon_state = "matchlock"
 	item_state = "matchlock_jezail"
 	attachment_slots = ATTACH_IRONSIGHTS

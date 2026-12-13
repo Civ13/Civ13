@@ -188,7 +188,7 @@
 
 /obj/item/weapon/reagent_containers/glass/flamethrower/eins //until someone makes it so the eins is just a single item that you can fire and drop there will be a canister
 	name = "Einstossflammenwerfer 46 canister"
-	desc = "A eins single use flamethrower canister. put it on your back to use it with the hose."
+	desc = "An eins single use flamethrower canister. put it on your back to use it with the hose."
 	icon_state = "eins_back"
 	item_state = "eins_back"
 	slowdown = 0.2

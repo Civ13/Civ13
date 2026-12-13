@@ -34,7 +34,7 @@
 
 /obj/item/clothing/suit/armor/imperial/imperial_chestplate
 	name = "imperial chestplate"
-	desc = "An iron chestplate made in a imperial style, it is not wholly protective against bullets but allows more maneuverability to avoid them."
+	desc = "An iron chestplate made in an imperial style, it is not wholly protective against bullets but allows more maneuverability to avoid them."
 	icon_state = "imperial_breastplate"
 	item_state = "imperial_breastplate"
 	body_parts_covered = UPPER_TORSO|LOWER_TORSO
@@ -397,7 +397,7 @@
 
 /obj/item/clothing/accessory/storage/coinpouch/gator_wallet
 	name = "alligator scale wallet"
-	desc = "A exotic personal wallet decorated in alligator scale, where you can carry your coins and small objects."
+	desc = "An exotic personal wallet decorated in alligator scale, where you can carry your coins and small objects."
 	icon = 'icons/obj/storage.dmi'
 	icon_state = "gator_wallet"
 
@@ -1057,7 +1057,7 @@
 
 /obj/item/clothing/under/napoleonic/prussian
 	name = "napoleonic prussian soldier uniform"
-	desc = "A uniform of the prussian army. Often worn by professional troops it has a navy shirt with red and white leather shoulder epaulettes with a assortment of buttons."
+	desc = "A uniform of the prussian army. Often worn by professional troops it has a navy shirt with red and white leather shoulder epaulettes with an assortment of buttons."
 	icon_state = "nap_prussian_army"
 	item_state = "nap_prussian_army"
 
@@ -1137,7 +1137,7 @@
 
 /obj/item/clothing/head/helmet/napoleonic/dragoon
 	name = "dragoon helmet"
-	desc = "A bronze helmet with a impressive plume. It is often worn by napoleonic cavalry squadrons; though it is more for show it can still deflect harm."
+	desc = "A bronze helmet with an impressive plume. It is often worn by napoleonic cavalry squadrons; though it is more for show it can still deflect harm."
 	icon_state = "dragoon"
 	item_state = "dragoon"
 	body_parts_covered = HEAD|FACE
