@@ -1254,6 +1254,22 @@ A chute or a dumbwaiter runs straight down through the floors of one tile, so yo
 - **Dumbwaiters:** build a dumbwaiter hatch on each storey of the same tile. They share one small car on a rope, and only the hatch where the car is opens. Put things in, shut it, then Alt-click it (or use **Send Dumbwaiter**) to send the car to another hatch. Click a hatch where the car isn't to haul it there. Hauling takes longer the more storeys the car travels.
 - The car carries things, never people, and won't move while its hatch is open. Taking down the hatch that has the car spills what's in it, and the car moves to another hatch.
 
+#### Fire escapes
+
+A fire escape is an iron way down the outside of a house with upper storeys. None of its parts burn.
+
+| | Part | Made from | You need to know |
+| --- | --- | --- | --- |
+| <img src="../images/Fire_escape_landing.png"> | **Fire escape landing** | 4 iron | Factories |
+| <img src="../images/Fire_escape_stairs.png"> | **Fire escape stairs** | 6 iron | Factories |
+| <img src="../images/Drop_ladder.png"> | **Drop ladder** | 4 iron and a bearing | Factories |
+
+- **Landings:** a landing is an iron floor on a storey, outside the house. It can't go under a roof. Lay it from the ground (or from the landing under it) beside a wall, beside the storey's floor, or where iron stairs lead. The walls under it hold it up the same way they hold loft boards, so it falls if the wall that holds it is taken down. Landings are open to the sky, so you get rained on out there.
+- **Stairs:** build fire escape stairs from the ground or from a landing, facing the way they climb, and walk onto them to go up, just like loft stairs.
+- **Drop ladder:** hang it under the lowest landing, on the same tile. If you build it from the landing, it starts drawn up out of reach, so nobody on the ground can climb it. Someone on the landing clicks it to let it down, then stands on it and clicks again to climb down. Alt-click draws it back up from the landing. From the ground you can push a let-down ladder back up, but you can't pull a drawn-up one down. If you build it from the ground, it starts let down.
+- Get onto the fire escape from a storey through a door in its wall, or where the storey's floor runs out to a landing.
+- From a landing you can build more fire escape and set down furniture, but not loft floors or walls.
+
 #### Building out over water
 
 A wooden pier or trestle bridge can cross shallow water once you have a **pile driver** (14 wood, Imperial Architecture) and **timber pier spans** (8 wood each). Deep water needs steel or concrete spans. See [Bridges over water](Guide_to_Trains.md#bridges-over-water) for how to lay them.
