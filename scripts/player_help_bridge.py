@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '4d8218b61cec6b42a897a2e3a124a2f885e45daa'
+WIKI_REVIEWED_REVISION = '8850768ca78bf5b0a29cd27ab16d0f035fc91c67'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -145,12 +145,12 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('73151a0d0edf3255d3c651560189048e0d8b2092873699f966353de6195a72a1', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('45c6b116aff01a4dc02bfb84f7826c80570032b68275194b66818c54d8d4f9d5', 'leadership squad leader officer commander artillery coordinates'),
-    'guides/Guide_to_Medical.md': ('3fc89f330a5839b7b0ac182142c2e94b4b79581a230e883c43ff5ee98e107bdb', 'medical heal injury wound surgery'),
+    'guides/Guide_to_Medical.md': ('ab342bf758b5a893603ac8e73b3a33f8899a7dc7326753ac1ae864e676010fd1', 'medical heal injury wound surgery'),
     'guides/Guide_to_Treatments.md': ('35748974676a06a15df90e90f5f1f4bf97ba364addf6176d83d5afd9bd34ff71', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
-    'guides/Guide_to_Power.md': ('cef278b46724607a8199f748bf13d49a1359853358b04a530d30bff3789d72b6', 'power battery batteries electricity generator'),
+    'guides/Guide_to_Power.md': ('bad058f9e335a03a051d36dafb47039b1f82efe27e0cec5dd0bc95f093c821db', 'power battery batteries electricity generator'),
     'guides/Guide_to_Steam_and_Nuclear_Power.md': ('c540060ebdf8c5115e1e5a8ab65c5012a014a8adccb9f3fee23189396091de71', 'steam boiler boilers feedwater condenser cooling tower turbine turbo-alternator geothermal beam engine atmospheric engine nuclear reactor reactors graphite pile uranium yellowcake fuel slug control rods scram meltdown spent fuel pool dry cask heavy water enrichment centrifuge naval reactor sealed core isotope'),
-    'guides/Guide_to_Radiation.md': ('b175329e2bc64644a7213d78d399c25364417db38097472e9fef297d57c9df5d', 'radiation radioactive exposure'),
+    'guides/Guide_to_Radiation.md': ('f18b1d5f897fd7b92b5971fcda33bd24655b70ed7d6323d500a71a7cad778844', 'radiation radioactive exposure'),
     'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
     'guides/Guide_to_Wild_Animals.md': ('d6f98d4ee156b74e802ac6286258ff33f3ece825d4a493af1a8bff5099ffc4c2', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
     'guides/Guide_to_Hunting.md': ('504771ada20e72003224d512577d21f692bbcefaf219f328d6fcefda72e8c767', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
@@ -163,7 +163,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Survival.md': ('9f1e07cc1fbc8995c32d3b5256935a22ca5b2e34b2ace6c9c7e83ed0073387c9', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
     'guides/Guide_to_Tanks.md': ('1bf0b1bf2bb9414c3f95285c986537ca6581debf705139a945dc80d4115978eb', 'tank driving crew ammunition'),
     'guides/Guide_to_Trains.md': ('cda6307839a5931d8291108396c3e0b2ea945deadcc9fc3f373368da644311c2', 'train trains railway track locomotive station switcher rails wagon'),
-    'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
+    'guides/Guide_to_Weather.md': ('bdecbea5c46be965ab56a8c124fd3991b5db8b1cd5e406ca443c0c3842e135d6', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('4e4b63a86b59c9cd881a501dee8e6b8eaf9cc9e78b45f7136b43116ec92f1004', 'trench trenches fortification sandbag dig shovel'),
     'guides/Guide_to_Gunsmithing.md': ('108c6a286ce65f5ff37a82c2dd070f56a8dddb8a6f80bca407b49bd1709cfa9f', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),

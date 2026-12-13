@@ -773,7 +773,9 @@ SUITES = {
         'paths': ('tests/storey_reach/',), 'shared_paths': (
             'code/modules/multiz/loft_storeys.dm',
             'code/_helpers/game.dm',
-            'code/_onclick/adjacent.dm')},
+            'code/_onclick/adjacent.dm',
+            'code/game/objects/structures/religious.dm',
+            'code/game/mob/living/carbon/human/severe_disease.dm')},
     # Routes across storeys: Ctrl+click and walk_to plan up stairs, across lofts, through hatches.
     'storey_routes': {'files': ('tests/storey_routes/test_sources.py',),
         'paths': ('tests/storey_routes/', 'code/modules/multiz/storey_routes.dm'), 'shared_paths': (

@@ -86,5 +86,20 @@ class StoreyReachSources(unittest.TestCase):
         self.assertIn('!loft_walker_driven(H)', step_on)
         self.assertNotIn('!H.client', step_on)
 
+    def test_graves_and_contagion_keep_to_one_storey(self):
+        # Native checks: tests/storey_reach/grave_plague_probe.dm.
+        look = LOFT.split('/proc/storey_dview(range, atom/center)\n', 1)[1].split('\n/', 1)[0]
+        self.assertIn('length(loft_pieces) ? STOREY_LAST_LEVEL : FALSE', look)
+        grave = read('code/game/objects/structures/religious.dm')
+        takes = grave.split('/obj/structure/religious/grave/proc/grave_takes(atom/movable/A)\n', 1)[1].split('\n/', 1)[0]
+        self.assertIn('!length(loft_pieces) || storey_of(A) == storey_of(src)', takes)
+        cover = grave.split('/proc/cover_grave()', 1)[1].split('/proc/grave_takes(', 1)[0]
+        self.assertEqual(cover.count('grave_takes('), 5)
+        self.assertLess(cover.index('if (!grave_takes(L))'), cover.index('if (L.buckled || L.pinned.len)'))
+        disease = read('code/game/mob/living/carbon/human/severe_disease.dm')
+        self.assertEqual(disease.count('storey_dview(2, get_turf(src))'), 2)
+        sneeze = disease.split('/mob/living/human/proc/sneeze_flu()', 1)[1]
+        self.assertIn('H == src || storey_blocks(src, H)', sneeze)
+
 if __name__ == '__main__':
     unittest.main()

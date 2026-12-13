@@ -25,6 +25,8 @@ an emission in the area (uranium ore, for example). Overground,
 radiation is a sum of the global radiation values and current radiation
 emissions (these current emissions will also give you radiation burns).
 If you are under a roof, then the exposure will be reduced to 10%.
+A cellar or a mine dug under your land counts as underground, and standing
+up on a flat rooftop counts as being out in the open.
 
 Weather also plays a role, some weather conditions (like rain and
 storms) will increase the radiation being absorbed.

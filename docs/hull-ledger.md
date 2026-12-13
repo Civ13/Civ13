@@ -173,7 +173,8 @@ stand on (`hull_ledger_at()`, either deck). Ashore they are unchanged.
 
 `step_ledger()` calls `pump_bilge()` after the water comes in, so powered pumps
 run, and burn fuel or battery, only while the hull is awake. Their own
-`cellar_minute()` runs only on a flood cellar level and never aboard. The
+`cellar_minute()` runs only on a flood cellar level or a dug storey ashore
+and never aboard. The
 tiller counts the pumps on her deck.
 
 Use a cable coil on a fitted sump to lay its lead or connect it to the single
