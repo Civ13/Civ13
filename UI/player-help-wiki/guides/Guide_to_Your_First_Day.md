@@ -149,7 +149,7 @@ Any roofed area is shelter from rain, snow, cold and the desert sun. Watch the t
 
 - **Caves.** Roofed areas are darker inside. A cave is the fastest shelter, but check that nothing lives in it.
 - **Build a hut.** With Primitive Construction, put up **log walls** or **roof supports**, then hold a **wood roof builder** and use it in hand while facing each tile you want to roof. See [Construction](Guide_to_Construction.md).
-- **Dig down.** With Basic Toolmaking, make a **wooden spade** (3 logs), or a bone shovel: carve a bone shovel head from 2 bones, then use a wood handle on it while carrying sinew, rope or crude twine. Use it in hand and choose **Tunnel** to dig a hole to the level below. Use a **wooden ladder** (4 logs) on the hole so people can climb in and out instead of falling in. Underground, put up **mine supports** as you dig or the tunnel can cave in.
+- **Dig down.** With Basic Toolmaking, make a **wooden spade** (3 logs), or a bone shovel: carve a bone shovel head from 2 bones, then use a wood handle on it while carrying sinew, rope or crude twine. Use it in hand and choose **Cellar Steps** to dig steps down into a cellar, and **Widen Cellar** to dig it out (see [Cellars](Guide_to_Construction.md#cellars)). Under the cellars lies rock you cut into with a pickaxe; in soft rock, put up **mine supports** beside wide galleries or the roof can come down.
 - **Fire.** A **campfire** warms you within one tile, a **brazier** (Basic Furniture, stone) within three. Feed them wood, coal or charcoal.
 - **Clothes.** Skin animals for pelts, then study Weaving to make a fur coat, boots and hat. A fur coat helps in winter but won't save you in a blizzard: get under a roof.
 
