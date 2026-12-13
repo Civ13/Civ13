@@ -22,6 +22,8 @@
 	var/tmp/output_until = 0
 	var/tmp/last_tick = -1
 	var/tmp/retired = FALSE
+	var/tmp/lent_power = 0 // this second's output lent to a converter
+	var/tmp/lent_epoch = -1
 
 /obj/structure/battery/pile
 	name = "iron-copper voltaic-style pile"
@@ -55,6 +57,7 @@
 	energy_capacity = 48000
 	discharge_rate = 40
 	charge_rate = 40
+	power_current = POWER_FOLLOW // its own inverter and charger suit either kind
 
 /obj/structure/battery/New()
 	..()
@@ -117,6 +120,7 @@
 /obj/structure/battery/examine(mob/user)
 	..()
 	to_chat(user, "Energy: [energy_text(stored_energy)] of [energy_text(energy_capacity)]. Output limit: [power_text(discharge_rate)]. Mode: [mode].")
+	source_current_examine(user)
 	if (!assembled)
 		to_chat(user, "Fit a fired clay vase first.")
 	else if (!commissioned && rechargeable)
@@ -195,7 +199,19 @@
 
 /// Returns the power the battery can currently supply, or 0 when not discharging.
 /obj/structure/battery/proc/available_output()
-	return connected() && mode == "discharge" && world.time < output_until ? output_power : 0
+	if (!connected() || mode != "discharge" || world.time >= output_until)
+		return 0
+	return max(0, output_power - (lent_epoch == round(world.time / 10) ? lent_power : 0))
+
+/// Lends up to requested of this second's prepaid output to a converter. Returns the amount lent.
+/obj/structure/battery/proc/lend_output(requested)
+	var/epoch = round(world.time / 10)
+	if (lent_epoch != epoch)
+		lent_epoch = epoch
+		lent_power = 0
+	var/transfer = min(max(0, requested), available_output())
+	lent_power += transfer
+	return transfer
 
 /// Settles the battery's stored energy for the current second, once per second.
 /obj/structure/battery/proc/settle_tick()
@@ -214,7 +230,7 @@
 		output_power = min(discharge_rate, stored_energy)
 		stored_energy -= output_power
 		output_until = world.time + 10
-	else if (mode == "charge" && rechargeable)
+	else if (mode == "charge" && rechargeable && (supplied_current() == POWER_FOLLOW || !powersource.grid_current || powersource.grid_current == supplied_current()))
 		stored_energy += powersource.reserve_battery_charge(min(charge_rate, energy_capacity - stored_energy))
 	powersource.rebuild_supply()
 
@@ -258,12 +274,16 @@
 			CB.enqueue_grid_neighbors(pending, discovered)
 	return pending
 
-/// Reserves up to requested charge from batteries on this network. Returns the amount reserved.
-/obj/structure/cable/proc/reserve_battery_charge(requested)
+// Only sources of the grid's current kind lend (power_current.dm). A converter
+// (power_conversion.dm) may also borrow discharging storage: lend_storage.
+/// Reserves up to requested power from spare generation on this network. Returns the amount reserved.
+/obj/structure/cable/proc/reserve_battery_charge(requested, lend_storage = FALSE)
 	if (requested <= 0) return 0
 	var/epoch = round(world.time / 10)
+	var/kind = grid_current
 	var/list/engines = list()
 	var/list/generators = list()
+	var/list/storage = list()
 	var/list/loads = list()
 	var/available = 0
 	var/demand = 0
@@ -278,6 +298,7 @@
 				if (!isturf(OB.loc) || CB.z != OB.z || storey_blocks(CB, OB) || get_dist(CB, OB) > 1 || !CB.wiring_reaches(OB)) continue
 				var/obj/structure/engine/E = OB
 				if ((E in engines) || !(CB in E.connections) || !E.on || E.broken) continue
+				if (kind && E.supplied_current() != kind) continue
 				// Only single-port electrical generators can charge storage.
 				// Mechanical loads and separate cable ports have no shared budget.
 				var/ports = 0
@@ -296,9 +317,16 @@
 			else if (istype(OB, /obj/structure/civ_generator))
 				if (!isturf(OB.loc) || CB.z != OB.z || storey_blocks(CB, OB) || get_dist(CB, OB) > 1 || !CB.wiring_reaches(OB)) continue
 				var/obj/structure/civ_generator/G = OB
-				if (!(G in generators) && G.powersource == CB)
+				var/G_kind = G.supplied_current()
+				if (!(G in generators) && G.powersource == CB && (!kind || G_kind == kind || G_kind == POWER_FOLLOW))
 					generators += G
 					available += G.available_output()
+			else if (lend_storage && istype(OB, /obj/structure/battery))
+				var/obj/structure/battery/SB = OB
+				var/SB_kind = SB.supplied_current()
+				if (!(SB in storage) && SB.powersource == CB && isturf(SB.loc) && get_dist(CB, SB) == 0 && (!kind || SB_kind == kind || SB_kind == POWER_FOLLOW))
+					storage += SB
+					available += SB.available_output()
 			else if (!istype(OB, /obj/structure/cable) && !istype(OB, /obj/structure/battery) && OB.powersource == CB && OB.powerneeded > 0 && OB.cable_reach(CB) && !(OB in loads))
 				loads += OB
 				// Conservative reservation includes idle consumers.
@@ -315,4 +343,6 @@
 		remaining -= draw
 	for (var/obj/structure/civ_generator/G in generators)
 		remaining -= G.reserve_charge(remaining)
+	for (var/obj/structure/battery/SB in storage)
+		remaining -= SB.lend_output(remaining)
 	return transfer
