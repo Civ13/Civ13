@@ -235,6 +235,22 @@ var/mc_failures = 0
 	mc_check(computer_wireless_storey(L) == 1 && L.wireless_signal() == 7 - 2 - COMPUTER_SIGNAL_FLOOR && L.lan() == AP.data_radio_network(), "a storey up the floor costs the signal")
 	L.forceMove(locate(55, 6, 1))
 	mc_check(!L.lan(), "a storey up and further off the laptop drops")
+	// On a storey: its own walls by material and its shut doors; nothing from other storeys.
+	var/turf/up = locate(53, 9, 1)
+	var/obj/structure/loft/wall/built/wood_up = new(up)
+	wood_up.storey = 1
+	mc_check(computer_wireless_turf_cost(up, 1) == COMPUTER_SIGNAL_LIGHT && computer_wireless_turf_cost(up, 0) == 0, "a wooden loft wall costs only its own storey, and little")
+	qdel(wood_up)
+	var/obj/structure/loft/wall/built/stone/stone_up = new(up)
+	stone_up.storey = 1
+	mc_check(computer_wireless_turf_cost(up, 1) == COMPUTER_SIGNAL_STONE, "a stone loft wall costs as stone")
+	qdel(stone_up)
+	var/obj/structure/simple_door/door_up = new(up)
+	door_up.density = TRUE
+	door_up.storey_fitting = 1
+	mc_check(computer_wireless_turf_cost(up, 1) == COMPUTER_SIGNAL_LIGHT && computer_wireless_turf_cost(up, 0) == 0, "a shut door costs only on its own storey")
+	qdel(door_up)
+	mc_check(computer_wireless_turf_cost(up, -3) == COMPUTER_SIGNAL_BLOCKED && computer_wireless_turf_cost(up, -1) == COMPUTER_SIGNAL_BLOCKED, "undug ground below the surface stops the signal")
 	L.storey_fitting = 0
 	var/obj/structure/cell_tower/tower = new(locate(48, 2, 1))
 	mc_check(tower.data_radio_floor_cost(2) == 0 && tower.data_radio_floor_cost(-1) == COMPUTER_SIGNAL_FLOOR, "a cell tower clears the storeys above ground but not those below")

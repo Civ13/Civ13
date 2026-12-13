@@ -100,15 +100,23 @@
 /proc/computer_wireless_turf_cost(turf/T, storey)
 	if (!T || istype(T, /turf/wall/rockwall))
 		return COMPUTER_SIGNAL_BLOCKED
+	. = 0
 	if (storey)
-		// Up on a storey only that storey's own walls stand in the way.
+		// On a storey only that storey's own walls and doors stand in the way.
 		var/obj/structure/loft/L = loft_at(T, storey)
-		return L && L.blocks ? COMPUTER_SIGNAL_STONE : 0
+		if (storey < 0 && (!L || rock_face_at(T, storey)))
+			// Undug earth or rock below ground: nothing there has been dug out.
+			return COMPUTER_SIGNAL_BLOCKED
+		if (L && L.blocks)
+			. += L.wooden ? COMPUTER_SIGNAL_LIGHT : COMPUTER_SIGNAL_STONE
+		for (var/obj/structure/simple_door/D in T)
+			if (D.density && D.storey_fitting == storey)
+				. += COMPUTER_SIGNAL_LIGHT
+		return
 	if (istype(T, /turf/wall))
 		return COMPUTER_SIGNAL_METAL
-	. = 0
 	for (var/obj/O in T)
-		if (!O.density)
+		if (!O.density || O.storey_fitting)
 			continue
 		if (istype(O, /obj/covers))
 			var/obj/covers/C = O
