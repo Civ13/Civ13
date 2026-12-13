@@ -134,7 +134,7 @@ Cob and adobe are earth walls made from clay and straw. They need no kiln and no
 
 When the last lift or course goes on, you choose whether it stays a wall or becomes a doorway or a window.
 
-Both walls are heavy, so they even out the heat of the day and the cold of the night (see [Keeping a building warm](#keeping-a-building-warm)). They don't burn, but they are softer than stone against rams and shot. Bare earth weathers twice as fast as an ordinary earth wall. A coat of [limewash or paint](Guide_to_Homes.md) protects it while the coat lasts. Examining a bare wall reminds you of this.
+Both walls are heavy, so they even out the heat of the day and the cold of the night (see [Keeping a building warm](#keeping-a-building-warm)). They don't burn, but they are softer than stone against rams and shot. Bare earth weathers twice as fast as an ordinary earth wall. A coat of [limewash or paint](Guide_to_Homes.md) protects it while the coat lasts, and so does lime plaster. Examining a bare wall reminds you of this.
 
 ### Concrete
 
@@ -1452,7 +1452,8 @@ A roof keeps off the rain, but on its own it only breaks the wind, a few degrees
 
 **Making it warmer.**
 
-- **Line the walls.** Use 2 straw, cloth or wool on a built wall, not on Harm intent, to line it. Wool keeps in the most. A wall takes one lining, and examining it shows what it is lined with.
+- **Line the walls.** Use 2 of a lining material on a built wall, not on Harm intent, to line it. A wall takes one lining, and examining it shows what it is lined with. From least to most warmth: leaves (leaf matting), straw or cloth, pelts (fur), wool, fibreglass (mineral wool, needs Modern Construction) and plastic (foam board, needs Synthetic Fabrics). Mineral wool and foam board only do half their work until they are plastered over.
+- **Plaster the walls.** Use 2 clay (daub), 1 quicklime (lime plaster, needs Stone Masonry) or 1 particle board (wallboard, needs Modern Construction) on a built wall, not on Harm intent. Plaster keeps in a little more warmth, seals the gaps of an unchinked log wall, and gives a smooth face for paint, wallpaper or tiles (see **[Making a Home](Guide_to_Homes.md)**). Lime plaster also keeps the rain off cob and adobe. Line a wall before you plaster it: a crowbar, not on Harm intent, strips the plaster and anything on it.
 - **Curtains.** A closed curtain over a window keeps in more than glass alone, and one hung in a doorway or an empty frame stops most of the draught. An open curtain does not.
 - **Tapestries and floors.** A tapestry on a wall, and rugs, boards or carpet over most of the floor, help a little.
 
