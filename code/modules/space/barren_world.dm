@@ -73,8 +73,8 @@
 // instead of "Nomads (Temperate)". The id stays "barren" for saves and travel.
 /obj/map_metadata/nomads/barren
 	title = "Mars"
-	// z 1 is unformed rock that forms as it is dug (dug_underground.dm).
-	underground_compiled_z = 1
+	// z 1 is the retired cave: unformed rock nothing reaches (dug_underground.dm).
+	retired_cave_z = 1
 	// The surface (z 2) is the level walked over a linked edge (space_body_links.dm).
 	edge_crossing_z = 2
 	description = "A cold red world with thin, unbreathable air. Settlers live in sealed habitats and walk the surface in pressure suits."

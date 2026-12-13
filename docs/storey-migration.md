@@ -14,8 +14,8 @@ surface and finally remove the empty levels.
 ## What moves where
 
 `code/modules/multiz/storey_upper_migration.dm` counts the levels over the
-surface in climbing order (`multiz_column()`, skipping dug caves and the
-practice level): the first is storey 1, the next storey 2.
+surface in climbing order (`multiz_column()`, skipping any underground level
+and the practice level): the first is storey 1, the next storey 2.
 
 | On an upper level | Becomes, on the surface tile under it |
 | --- | --- |
@@ -83,8 +83,8 @@ removed.
 
 Once storeys replace the upper levels (`storeys_replace_levels`), the levels
 themselves go (`code/modules/multiz/storey_level_drop.dm`). BYOND only takes
-levels away from the top, and on Gaia the deep caves (z 5 to 7) were dug after
-the two upper levels (z 3 and 4), so the caves come down first:
+levels away from the top, so any level added after the upper levels comes down
+over them:
 
 1. the storey migration above runs first, in the same world;
 2. the upper levels must then hold nothing but open air (or a floor that broke
@@ -93,8 +93,7 @@ the two upper levels (z 3 and 4), so the caves come down first:
    report names it under `left_on_upper_levels`;
 3. every level above them moves down by the number of upper levels under it,
    cell by cell: the turf and its saved fields and zone, then everything on it.
-   Unformed rock stays unformed, and the bedrock corner that marks a cave level
-   moves with it, so the caves keep their depth order;
+   Unformed rock stays unformed;
 4. what remembers a level follows it: saved `..._z` fields and tiles kept in
    fields of objects (a ruin map's X, a depot job's spot), death records and the
    record of where players have been. A removed level points at the surface;
@@ -132,9 +131,8 @@ first.
   it; load it again and check every piece is on its storey.
 
 - `tests/storey_migration/level_drop.py`: the level removal on a real map: seed
-  a save with two upper levels and two dug caves over them, run it dry and for
-  real, validate, load it again and check the caves moved down with everything
-  in them.
+  a save with upper levels, run it dry and for real, validate, load it again
+  and check everything is where it should be.
 
 ```
 source <byond>/bin/byondsetup

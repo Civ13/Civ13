@@ -11,7 +11,7 @@
 
 /obj/map_metadata/tutorial
 	// The rooms stand on this map's own ground (practice_rooms.dm), so it keeps
-	// the default underground and building levels for trainees to dig and build.
+	// the default building levels and rock storeys for trainees to dig and build.
 	ID = MAP_TUTORIAL
 	title = "Tutorial"
 	description = "Guided practice rooms for new players."

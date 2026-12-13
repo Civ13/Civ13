@@ -5,8 +5,8 @@
 	sun_latitude = 45
 	world_longitude = -30 // world calendar time zone (world_calendar.dm)
 	world_region = "gaia" // its id in world_links (weather_shared.dm)
-	// z 1 is unformed rock that forms as it is dug (dug_underground.dm).
-	underground_compiled_z = 1
+	// z 1 is the retired cave: unformed rock nothing reaches (dug_underground.dm).
+	retired_cave_z = 1
 	title = "Nomads (Gaia)"
 	lobby_icon = 'icons/lobby/gaia_volcano.dmi' // the volcano crater, with drifting embers
 	lobby_icon_wide = 'icons/lobby/gaia_volcano_wide.dmi'

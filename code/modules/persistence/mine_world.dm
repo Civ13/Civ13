@@ -54,7 +54,6 @@ var/global/mine_world_admissions
 	description = "A small mine under a land, dug into rock nobody has worked before."
 	battle_name = "mine"
 	mission_start_message = "<big>Rock on every side. The way up is in the landing chamber.</big>"
-	dig_down_underground = TRUE
 	// The compiled level is the first floor; deeper floors are added as they are dug.
 	underground_compiled_z = 1
 	underground_depth = 1

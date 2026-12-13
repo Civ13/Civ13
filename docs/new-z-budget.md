@@ -1,35 +1,28 @@
 # Dynamic level allocation budget
 
-Mines deeper than a land's own levels are planned as separate small regions, not
-levels of the land's world ([deep mines plan](multi-depth-mining.md)). It is
-design-only and adds no allocation exception.
+Mines are separate small worlds, not levels of the land's world
+([deep mines](multi-depth-mining.md)). A land's own underground is rock storeys
+of its surface ([rock storeys](rock-storeys.md)), which add no level.
 
 Production refuses new native grid growth with an explicit `UNMEASURED`
-reason, before native allocation, with two exceptions. A map that opts into a
-dug underground (`dig_down_underground`, see `code/modules/multiz/dug_underground.dm`)
-may add, and restore, exactly one cave level below its single compiled level
-while the whole world stays within Gaia's measured live profile (500 x 350 x 2 =
-350,000 cells, `NEW_Z_MEASURED_CELLS`). A map that opts into open-air
-building levels (`building_levels = N`, see `code/modules/multiz/building_admission.dm`;
+reason, before native allocation, with two exceptions. A mine world
+(`underground_compiled_z`, see `code/modules/multiz/dug_underground.dm` and
+`code/modules/persistence/mine_world.dm`) may add, and restore, its deeper
+floors under its compiled first floor, up to its `underground_depth`. As
+unformed rock (about 14 bytes a cell until dug) they are left out of the
+charged cells and the total-cell ceiling (`underground_admitted`,
+`free_planes`) while a plane stays within `DUG_UNFORMED_MEASURED_CELLS`. A
+map that opts into open-air building levels (`building_levels = N`, see `code/modules/multiz/building_admission.dm`;
 Gaia, Europe, Asia, Jungle and Desert set 6, the storeys concrete walls carry;
 the Americas keep 4 for memory) may add, and restore, up to N roof-added levels, at most six, while
 the world stays within 1,400,000 cells (`NEW_Z_BUILDING_MEASURED_CELLS`, Gaia's
 500 x 350 x 8). A level is added only when a roof is built on the highest
 existing one, so the world grows only as high as something stands.
-A map may opt into both (Europe and Asia): the cave is then one more added
-level beside the building levels, wherever it falls among them, because BYOND
-only appends levels. The admission keeps Gaia's measured shape: the surface and
-the cave, the two full planes, must fit 350,000 cells, and every plane together
-must fit 1,400,000. The cave counts as a ground plane, so it does not use up
-one of the map's roof levels. `multiz_level_above` and `multiz_level_below`
-step over the cave, so storeys stack on the surface whatever their level
-numbers. `tests/building_levels/run.py --cave` and `--cave-first` run both
-orders in a fixture world. Measured 2026-11-15 on Linux 516.1688 with the
-full Europe map and no players (limit 3,072 MB): the standing level, then the
-cave (65 s to generate, +106 MB), then three more empty storeys (+7 MB); the
-six-level world saved in 70 s with a peak of 945 MB, and a restart restored
-all six levels with the cave at level 3 and a peak of 1,059 MB, with no runtime
-error. Built-up storeys and players were not measured.
+A mine's added floors count as ground planes (`ground_planes`), so they never
+use up a roof level, and a restore counts every floor the mine may have
+(`building_admitted`). Lands used to add one dug cave level under the same
+rule (Europe, measured 2026-11-15: +106 MB); that was retired with the cave
+levels.
 A one-level map with `building_level_standing` (the Americas regions) may also
 add, and restore, its one standing open-air level while the two planes stay
 within 2,100,000 cells (`NEW_Z_STANDING_MEASURED_CELLS`); nothing above that

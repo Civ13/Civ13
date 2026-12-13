@@ -15,9 +15,12 @@ are retired (see [What happens to the Phase 1 code](#what-happens-to-the-phase-1
 
 ## Why separate regions
 
-Every map with an underground already stacks four whole levels of unformed rock
-under its surface, added on first dig and saved sparse
-([underground-level.md](underground-level.md#deeper-levels)). Two gaps remain:
+When this was planned, every land with an underground stacked four whole
+levels of unformed rock under its surface, added on first dig and saved sparse.
+Those cave levels have since been retired: a land's underground is rock storeys
+([rock-storeys.md](rock-storeys.md)), and only mine worlds keep underground
+levels ([underground-level.md](underground-level.md#deeper-levels)). The two
+gaps the plan answered were:
 
 - Nothing goes below the fourth level. A fifth level on a land costs a whole
   native plane on a world that is already near its level budget
@@ -81,7 +84,7 @@ mine has, how big they are and which depths they count as.
 | Flavor | Entrance dug on | Floors | Depths | Floor size | Dig |
 | --- | --- | --- | --- | --- | --- |
 | Pit mine | Open surface ground of any land, outside buildings and roads | 2 | 1 to 2 | 64 x 64 | Short; Stone Age tools and timber |
-| Deep shaft | A gallery floor in the deepest rock storeys (storey -25 and deeper); or, while a land still has cave levels, its lowest level: its deepest underground level, or the surface of a land with none (the Americas) | 4 | the next four below that level | 96 x 96 | Long; a shaft head with a winding cage |
+| Deep shaft | A gallery floor in the deepest rock storeys (storey -25 and deeper) | 4 | depths 5 to 8 | 96 x 96 | Long; a shaft head with a winding cage |
 | Drift mine | Inside another mine only: dug sideways through the bedrock rim of one of its floors | 1 | the same depth as that floor | 128 x 128 | Medium; timber for the frame |
 
 - **A pit mine** is the cheap, early flavor: it lets a group work
@@ -89,13 +92,11 @@ mine has, how big they are and which depths they count as.
   gives lands without a cave (the Americas, and lands too big for one) shallow
   mining. Its depths are the shallow table, so copper, tin, iron, coal and
   flint, as in the land's own cave.
-- **A deep shaft** is the late, rich flavor. On Gaia and most lands it is dug
-  on the fourth underground level and its floors are depths 5 to 8. On the
-  Americas, whose lowest level is the surface, it gives depths 1 to 4. It can
-  never be dug where the land still has a level of its own below.
-  In the rock storeys (docs/rock-storeys.md, "Deep shaft") it is sunk from a
-  gallery at storey -25 or deeper, counts as depth 4 and gives depths 5 to 8;
-  its head is a fitting of that storey, and miners come back up onto it.
+- **A deep shaft** is the late, rich flavor. It is sunk in the rock storeys
+  (docs/rock-storeys.md, "Deep shaft") from a gallery at storey -25 or deeper,
+  counts as depth 4 and gives depths 5 to 8; its head is a fitting of that
+  storey, and miners come back up onto it. Before the cave levels were
+  retired it was dug on a land's lowest underground level.
 - **A drift mine** opens a side gallery from inside another mine (Val,
   2026-11-29): a mine floor's bedrock rim cannot be mined, so a drift dug
   through it leads to a new mine world at the same depth, with its own ore.
@@ -139,8 +140,8 @@ seed. A worked-out mine is left, allowed to collapse, and entered again.
   chamber and the way up in its middle, ringed by formed rock. The map
   metadata is `/obj/map_metadata/nomads/mine`, with the first floor as its
   compiled underground level, so its rock forms as it is dug and **Dig down**
-  adds the next floor under it, down to the flavor's floor count, as on any
-  land (`dug_underground.dm`).
+  adds the next floor under it, down to the flavor's floor count
+  (`dug_underground.dm`).
 - **Rock and ore** (`code/modules/persistence/mine_world.dm`). Pockets and
   veins come from the generation's seed (`underground_seed`), so each opening
   forms new rock. A floor's ore factor uses its true depth (`top_depth` plus

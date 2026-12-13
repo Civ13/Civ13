@@ -524,8 +524,15 @@
 		/*if (!(locate(/obj/roof/, (user.x,user.y,user.z-1)))
 			to_chat(user, "<span class='notice'>You try to dig, but something hard is underneath!</span>")
 			return*/ //TO DO TO STOP PEOPLE FROM DIGGING ITNO BUNKERS LATER, TAISLIN PLZ FIX K THX!
-		if (!(locate(/obj/structure/multiz/) in user.loc) && user.z == 1)
-			TB = locate(user.x,user.y,user.z+1)
+		// Levels come from the vertical column, so a retired cave or the
+		// map's floor is never dug into (multiz/dug_underground.dm).
+		var/below_z = multiz_level_below(user.z)
+		if (!(locate(/obj/structure/multiz/) in user.loc) && !below_z)
+			var/above_z = multiz_level_above(user.z)
+			if (!above_z)
+				to_chat(user, SPAN_NOTICE("You can't dig a tunnel here, the bedrock is right below."))
+				return
+			TB = locate(user.x,user.y,above_z)
 			for (var/obj/OB in TB)
 				if (istype(OB, /obj/covers) || OB.density == TRUE || istype(OB, /obj/structure/multiz) || istype(OB, /obj/structure/rails))
 					to_chat(user, SPAN_NOTICE("You can't dig up here, there is something blocking the way!"))
@@ -538,7 +545,7 @@
 			if (do_after(user, digging_tunnel_time, user.loc))
 				if (!TB.is_diggable)
 					return
-				new/obj/structure/multiz/ladder/ww2/tunneltop/pit(locate(user.x, user.y, user.z+1))
+				new/obj/structure/multiz/ladder/ww2/tunneltop/pit(TB)
 				user.visible_message("<span class='danger'>[user] finishes digging up!</span>", "<span class='notice'>You finish digging up.</span>")
 				excavation_shaft_spoil(user)
 				if (ishuman(user))
@@ -547,7 +554,7 @@
 					H.adaptStat("strength", 1)
 			return
 		if ((TB.is_diggable) && !(locate(/obj/structure/multiz/) in user.loc))
-			if (user.z <= 1)
+			if (!below_z)
 				to_chat(user, SPAN_NOTICE("You can't dig a tunnel here, the bedrock is right below."))
 				return
 			if (turf_is_above_ground(get_turf(user)))
@@ -561,7 +568,7 @@
 						return
 					// Unformed rock below (dug_underground.dm) forms first;
 					// solid stone stops the shaft.
-					var/turf/BL = dug_underground_form(get_turf(locate(user.x, user.y, user.z-1)))
+					var/turf/BL = dug_underground_form(get_turf(locate(user.x, user.y, below_z)))
 					if (BL?.quarry_hardness())
 						to_chat(user, SPAN_WARNING("A hard quarry band blocks the shaft. Try a nearby tile."))
 						return
@@ -571,7 +578,7 @@
 					new/obj/structure/multiz/ladder/ww2/tunneltop/pit(user.loc)
 					if (istype(BL, /turf/floor/dirt/underground) || dug_underground_unformed(BL))
 						BL.ChangeTurf(/turf/floor/dirt)
-					dug_underground_form_around(locate(user.x, user.y, user.z-1))
+					dug_underground_form_around(locate(user.x, user.y, below_z))
 					user.visible_message("<span class='danger'>[user] finishes digging the tunnel entrance.</span>", "<span class='danger'>You finish digging the tunnel entrance.</span>")
 					excavation_shaft_spoil(user)
 					if (ishuman(user))

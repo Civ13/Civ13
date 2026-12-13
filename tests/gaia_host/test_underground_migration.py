@@ -1,7 +1,6 @@
-"""Offline tests for scripts/shard-group/underground_migration.py (migrate-underground)."""
+"""Offline tests for scripts/shard-group/underground_migration.py (migrate-storeys, drop-upper-levels)."""
 import importlib.util
 import json
-import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -43,7 +42,7 @@ class FakeHost:
         return 1799
 
 
-class MigrateUndergroundTests(unittest.TestCase):
+class RegionMigrationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.base = Path(self.tmp.name)
@@ -52,7 +51,7 @@ class MigrateUndergroundTests(unittest.TestCase):
         self.region = self.base / 'regions' / 'gaia'
         self.saves = self.region / 'map_saves'
         self.saves.mkdir(parents=True)
-        for name, body in (('map.txt', 'meta'), ('1.sav', 'old cave'), ('2.sav', 'surface')):
+        for name, body in (('map.txt', 'meta'), ('1.sav', 'retired cave'), ('2.sav', 'surface'), ('3.sav', 'upper level')):
             (self.saves / name).write_text(body)
         (self.saves / 'save_complete.txt').write_text(OLD + '\n')
         (self.region / 'region.dmb').write_bytes(b'dmb')
@@ -71,7 +70,7 @@ class MigrateUndergroundTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def world(self, migrate_ok=True, validate_ok=True):
-        """A fake DreamDaemon: the migration rewrites level 1, the validator vouches for the files."""
+        """A fake DreamDaemon: the migration rewrites level 3, the validator vouches for the files."""
         def run(argv, folder, timeout):
             self.runs.append((argv, folder))
             saves = folder / 'map_saves'
@@ -79,36 +78,23 @@ class MigrateUndergroundTests(unittest.TestCase):
                 (folder / 'storey_migration.json').write_text(json.dumps({'ok': 1, 'dry': 1, 'result': {'floors': 4}}))
                 return 0
             if 'migrate_storeys=1' in argv:
-                (saves / '3.sav').write_text('empty sky')
-                (saves / 'save_complete.txt').write_text(NEW + '\n')
-                (folder / 'storey_migration.json').write_text(json.dumps({'ok': 1, 'result': {'floors': 4}}))
+                self.assertFalse((folder / 'config' / 'lifecycle-token.txt').exists())
+                if migrate_ok:
+                    (saves / '3.sav').write_text('empty sky')
+                    (saves / 'save_complete.txt').write_text(NEW + '\n')
+                report = {'ok': 1, 'result': {'floors': 4}} if migrate_ok else {'ok': 0, 'error': 'boom'}
+                (folder / 'storey_migration.json').write_text(json.dumps(report))
                 return 0
             if 'drop_upper_levels=dry' in argv:
                 (folder / 'storey_level_drop.json').write_text(json.dumps({'ok': 1, 'dry': 1, 'result': {'maxz_after': 5}}))
                 return 0
             if 'drop_upper_levels=1' in argv:
-                (saves / '3.sav').write_text('first deep cave')
+                (saves / '3.sav').unlink()
                 (saves / 'save_complete.txt').write_text(NEW + '\n')
-                (folder / 'storey_level_drop.json').write_text(json.dumps({'ok': 1, 'result': {'maxz_after': 5}}))
+                (folder / 'storey_level_drop.json').write_text(json.dumps({'ok': 1, 'result': {'maxz_after': 2}}))
                 return 0
-            for param, report_name in (('migrate_caves', 'cave_migration.json'),
-                                       ('drop_underground_levels', 'underground_level_drop.json')):
-                if param + '=dry' in argv:
-                    (folder / report_name).write_text(json.dumps({'ok': 1, 'dry': 1, 'result': {'param': param}}))
-                    return 0
-                if param + '=1' in argv:
-                    (saves / '1.sav').write_text(param + ' done')
-                    (saves / 'save_complete.txt').write_text(NEW + '\n')
-                    (folder / report_name).write_text(json.dumps({'ok': 1, 'result': {'param': param}}))
-                    return 0
-            if 'migrate_underground=1' in argv:
-                self.assertFalse((folder / 'config' / 'lifecycle-token.txt').exists())
-                if migrate_ok:
-                    (saves / '1.sav').write_text('unformed rock')
-                    (saves / 'save_complete.txt').write_text(NEW + '\n')
-                report = {'ok': 1, 'lifted': {'players': ['val'], 'items': 3}} if migrate_ok else {'ok': 0, 'error': 'boom'}
-                (folder / 'underground_migration.json').write_text(json.dumps(report))
-                return 0
+            # Retired migrations: nothing may run them any more.
+            self.assertFalse(any(word in arg for arg in argv for word in ('migrate_caves', 'migrate_underground', 'drop_underground_levels')))
             self.assertIn('validate_save=1', argv)
             files = {p.name: shard_group.file_md5(p) for p in saves.iterdir()
                      if p.name not in shard_group.VALIDATOR_SKIPPED_SAVES}
@@ -126,17 +112,19 @@ class MigrateUndergroundTests(unittest.TestCase):
     def test_migrates_validates_and_swaps_the_save_in(self):
         report = self.migrate()
         self.assertTrue(report['ok'])
+        self.assertEqual('storeys', report['kind'])
         self.assertEqual(NEW, report['generation'])
-        self.assertEqual(['val'], report['migration']['lifted']['players'])
-        self.assertEqual('unformed rock', (self.saves / '1.sav').read_text())
+        self.assertEqual('empty sky', (self.saves / '3.sav').read_text())
+        self.assertEqual('retired cave', (self.saves / '1.sav').read_text())
         self.assertEqual('full', json.loads((self.saves / 'validated.json').read_text())['kind'])
         backup = Path(report['backup'])
-        self.assertEqual('old cave', (backup / '1.sav').read_text())
+        self.assertEqual('upper level', (backup / '3.sav').read_text())
         self.assertTrue((backup / 'backup-receipt.json').exists())
         self.assertEqual(2, len(self.runs))
+        self.assertIn('migrate_storeys=1', self.runs[0][0])
         self.assertEqual('region.dmb', self.runs[0][0][self.runs[0][0].index('DreamDaemon') + 1])
         self.assertFalse((self.base / 'regions' / '.migration' / 'gaia').exists())
-        self.assertFalse((self.region / 'map_saves.pre-underground').exists())
+        self.assertFalse((self.region / 'map_saves.pre-storeys').exists())
 
     def test_a_migrated_save_that_lost_the_transfer_ledger_is_refused(self):
         ledger = {'generation': 'round-v2:old', 'effects': [], 'ledger_seq': 10}
@@ -144,12 +132,12 @@ class MigrateUndergroundTests(unittest.TestCase):
         inner = self.world()
 
         def run(argv, folder, timeout):
-            if 'migrate_underground=1' in argv:
+            if 'migrate_storeys=1' in argv:
                 (folder / 'map_saves' / 'round.json').write_text(json.dumps({}))
             return inner(argv, folder, timeout)
         with self.assertRaisesRegex(migration.Refused, 'lost the transfer ledger'):
             migration.migrate(shard_group, self.group, self.host, 'gaia', run=run, now=lambda: 0)
-        self.assertEqual('old cave', (self.saves / '1.sav').read_text())
+        self.assertEqual('upper level', (self.saves / '3.sav').read_text())
         # A migration that keeps it goes through.
         self.assertTrue(migration.migrate(shard_group, self.group, self.host, 'gaia', run=inner, now=lambda: 60)['ok'])
         self.assertEqual(ledger, json.loads((self.saves / 'round.json').read_text())['transfer'])
@@ -157,13 +145,13 @@ class MigrateUndergroundTests(unittest.TestCase):
     def test_a_failed_migration_leaves_the_region_alone(self):
         with self.assertRaisesRegex(shard_group.Refused, 'boom'):
             self.migrate(migrate_ok=False)
-        self.assertEqual('old cave', (self.saves / '1.sav').read_text())
+        self.assertEqual('upper level', (self.saves / '3.sav').read_text())
         self.assertEqual(1, len(self.runs))
 
     def test_a_save_that_does_not_validate_leaves_the_region_alone(self):
         with self.assertRaisesRegex(shard_group.Refused, 'did not validate'):
             self.migrate(validate_ok=False)
-        self.assertEqual('old cave', (self.saves / '1.sav').read_text())
+        self.assertEqual('upper level', (self.saves / '3.sav').read_text())
         self.assertFalse((self.saves / 'validated.json').exists())
 
     def test_refuses_a_running_busy_or_unsaved_region(self):
@@ -180,7 +168,6 @@ class MigrateUndergroundTests(unittest.TestCase):
         self.assertEqual([], self.runs)
 
     def test_the_storey_migration_swaps_its_save_in(self):
-        (self.saves / '3.sav').write_text('upper level')
         report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
                                    kind='storeys')
         self.assertTrue(report['ok'])
@@ -191,7 +178,6 @@ class MigrateUndergroundTests(unittest.TestCase):
         self.assertFalse((self.region / 'map_saves.pre-storeys').exists())
 
     def test_a_dry_storey_run_reports_and_changes_nothing(self):
-        (self.saves / '3.sav').write_text('upper level')
         report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
                                    kind='storeys', dry=True)
         self.assertTrue(report['dry'])
@@ -201,22 +187,22 @@ class MigrateUndergroundTests(unittest.TestCase):
         self.assertEqual('upper level', (self.saves / '3.sav').read_text())
         self.assertFalse((self.host.state_dir / 'storey-migration').exists())
         self.assertFalse((self.base / 'regions' / '.migration' / 'gaia').exists())
-        with self.assertRaisesRegex(shard_group.Refused, 'the underground migration has no dry run'):
-            migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0, dry=True)
+        # A dry run is the default kind's too.
+        self.assertTrue(migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
+                                          dry=True)['dry'])
 
     def test_the_level_removal_swaps_its_save_in(self):
-        (self.saves / '3.sav').write_text('upper level')
         report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
                                    kind='drop_levels')
         self.assertTrue(report['ok'])
-        self.assertEqual(5, report['migration']['result']['maxz_after'])
-        self.assertEqual('first deep cave', (self.saves / '3.sav').read_text())
+        self.assertEqual(2, report['migration']['result']['maxz_after'])
+        self.assertFalse((self.saves / '3.sav').exists())
+        self.assertEqual('retired cave', (self.saves / '1.sav').read_text())
         self.assertIn('level-drop', report['backup'])
         self.assertEqual('upper level', (Path(report['backup']) / '3.sav').read_text())
         self.assertFalse((self.region / 'map_saves.pre-drop-levels').exists())
 
     def test_a_dry_level_removal_reports_and_changes_nothing(self):
-        (self.saves / '3.sav').write_text('upper level')
         report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
                                    kind='drop_levels', dry=True)
         self.assertTrue(report['dry'])
@@ -224,30 +210,14 @@ class MigrateUndergroundTests(unittest.TestCase):
         self.assertEqual('upper level', (self.saves / '3.sav').read_text())
         self.assertFalse((self.host.state_dir / 'level-drop').exists())
 
-    def test_the_cave_and_underground_drop_swap_their_saves_in(self):
-        for kind, param, backup in (('caves', 'migrate_caves', 'cave-migration'),
-                                    ('drop_underground', 'drop_underground_levels', 'level-drop')):
-            before = (self.saves / '1.sav').read_text()
-            report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0, kind=kind)
-            self.assertTrue(report['ok'], kind)
-            self.assertEqual(param, report['migration']['result']['param'])
-            self.assertEqual(param + ' done', (self.saves / '1.sav').read_text())
-            self.assertIn(backup, report['backup'])
-            self.assertEqual(before, (Path(report['backup']) / '1.sav').read_text())
-            self.assertFalse((self.region / ('map_saves.pre-' + migration.KINDS[kind]['name'])).exists())
-            # The next one starts from the save this one made.
-            (self.saves / 'save_complete.txt').write_text(OLD + '\n')
-            shutil.rmtree(self.host.state_dir / backup)
-
-    def test_a_dry_cave_or_underground_drop_changes_nothing(self):
-        for kind, param in (('caves', 'migrate_caves'), ('drop_underground', 'drop_underground_levels')):
-            self.runs.clear()
-            report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
-                                       kind=kind, dry=True)
-            self.assertTrue(report['dry'], kind)
-            self.assertEqual([True], [param + '=dry' in argv for argv, _folder in self.runs])
-            self.assertEqual('old cave', (self.saves / '1.sav').read_text())
-            self.assertFalse((self.host.state_dir / migration.KINDS[kind]['backup']).exists())
+    def test_the_retired_cave_migrations_are_refused(self):
+        for kind in ('underground', 'caves', 'drop_underground', 'sea'):
+            for dry in (False, True):
+                with self.assertRaisesRegex(shard_group.Refused, 'unknown migration'):
+                    migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
+                                      kind=kind, dry=dry)
+        self.assertEqual([], self.runs)
+        self.assertEqual('retired cave', (self.saves / '1.sav').read_text())
 
     def stop_intent(self, generation=OLD):
         (self.saves / 'restart_intent.json').write_text(json.dumps(
@@ -255,7 +225,6 @@ class MigrateUndergroundTests(unittest.TestCase):
              'lifecycle_operation': 'ab', 'lifecycle_session': 'cd'}))
 
     def test_a_region_stopped_through_the_launcher_migrates_and_its_intent_is_retired(self):
-        (self.saves / '3.sav').write_text('upper level')
         self.stop_intent()
         dry = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
                                 kind='drop_levels', dry=True)
@@ -267,7 +236,7 @@ class MigrateUndergroundTests(unittest.TestCase):
                                    kind='drop_levels')
         self.assertTrue(report['ok'])
         self.assertEqual(NEW, report['generation'])
-        self.assertEqual('first deep cave', (self.saves / '3.sav').read_text())
+        self.assertFalse((self.saves / '3.sav').exists())
         # The intent named the old files; it goes with them and the next boot is a cold start.
         self.assertFalse((self.saves / 'restart_intent.json').exists())
         self.assertEqual(NEW, shard_group.save_generation(self.saves))
@@ -277,7 +246,7 @@ class MigrateUndergroundTests(unittest.TestCase):
         with self.assertRaisesRegex(shard_group.Refused, 'no completed save'):
             self.migrate()
         self.assertEqual([], self.runs)
-        self.assertEqual('old cave', (self.saves / '1.sav').read_text())
+        self.assertEqual('upper level', (self.saves / '3.sav').read_text())
 
     def test_the_region_is_held_while_it_migrates(self):
         held = []
@@ -298,15 +267,14 @@ class MigrateUndergroundTests(unittest.TestCase):
     def test_the_action_is_offered(self):
         self.assertIn('drop-upper-levels', shard_group.GROUP_ACTIONS)
         self.assertIn('migrate-storeys', shard_group.GROUP_ACTIONS)
-        self.assertIn('migrate-underground', shard_group.GROUP_ACTIONS)
-        for action in ('migrate-caves', 'drop-underground-levels'):
-            self.assertIn(action, shard_group.GROUP_ACTIONS)
-        self.assertNotIn('migrate-sea', shard_group.GROUP_ACTIONS)
-        self.assertNotIn('sea', migration.KINDS)
-        argv = migration.migration_argv(shard_group, self.group, 'region.dmb', 'migrate_underground=1')
-        self.assertIn('migrate_underground=1', argv)
+        # The underground, cave, underground level drop and sea migrations are retired.
+        for action in ('migrate-underground', 'migrate-caves', 'drop-underground-levels', 'migrate-sea'):
+            self.assertNotIn(action, shard_group.GROUP_ACTIONS)
+        self.assertEqual({'storeys', 'drop_levels'}, set(migration.KINDS))
+        argv = migration.migration_argv(shard_group, self.group, 'region.dmb', 'migrate_storeys=1')
+        self.assertIn('migrate_storeys=1', argv)
         self.assertNotIn('validate_save=1', argv)
-        self.assertIn('migrate_underground.log', argv)
+        self.assertIn('migrate_storeys.log', argv)
 
 
 if __name__ == '__main__':

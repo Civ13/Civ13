@@ -104,18 +104,25 @@ is never followed by growth, so an older save with fewer levels still loads.
 <verified-python> tests/building_levels/run.py --standing --negative-control standing-import --byond-bin <bin> --output <different-empty-directory>
 ```
 
-## Dug cave beside building levels
+## Underground floors beside building levels
 
-A dig-down map that also sets `building_levels` (Europe, Asia) has its cave and
-its open-air levels in whatever order they were added. `--cave` adds the
-standing level and then digs the cave, so the cave lies between the first and
-second storey; `--cave-first` digs first, as in a world saved before the map
-gained building levels. Both check the up/down links, the roof count, the
-save kind of each level and the production admission rules.
+Lands have no dug cave level any more: their underground is rock storeys, and
+the compiled cave of Gaia, Desert, Jungle and Mars is retired. Both modes first
+check that a land with a retired cave keeps it out of the level column, so the
+Tunnel and ant digs find no level under the surface and nothing digs a new one.
+They then run a map with a compiled first floor under its ground (as a mine's
+first floor is compiled) that also sets `building_levels`, so its added floors
+and its open-air levels lie in whatever order they were added. `--cave` adds
+the standing level and then digs the second floor, so that floor lies between
+the first and second storey; `--cave-first` digs first. Both check the up/down
+links, the roof count, the save kind of each level and the production
+admission rules. `cave-retired-column` puts the retired cave back in the
+column and must fail.
 
 ```
 <verified-python> tests/building_levels/run.py --cave --byond-bin <bin> --output <empty-directory>
 <verified-python> tests/building_levels/run.py --cave-first --byond-bin <bin> --output <different-empty-directory>
 <verified-python> tests/building_levels/run.py --cave --negative-control cave-step-over --byond-bin <bin> --output <different-empty-directory>
 <verified-python> tests/building_levels/run.py --cave --negative-control cave-roof-count --byond-bin <bin> --output <different-empty-directory>
+<verified-python> tests/building_levels/run.py --cave --negative-control cave-retired-column --byond-bin <bin> --output <different-empty-directory>
 ```

@@ -256,11 +256,9 @@
 	if (building_allocating_z || world_z_budget.active)
 		throw EXCEPTION("A level is being added; try again")
 
-// Shared by the upper level removal and the underground one
-// (storey_underground_drop.dm): levels is list("z" = TRUE) of the levels that
-// go; also_gone names levels that stay allocated but nobody reaches any more
-// (a map's compiled cave once its caves are retired), so what remembered them
-// points at the surface as for a removed level.
+// The upper level removal: levels is list("z" = TRUE) of the levels that go;
+// also_gone names levels that stay allocated but nobody reaches any more, so
+// what remembered them points at the surface as for a removed level.
 /// Removes levels from the world: moves every level above them down, points what remembered them at surface and lowers world.maxz.
 /proc/storey_level_drop_apply(list/levels, surface, list/report, list/also_gone = null)
 	if (!report["levels_moved"])

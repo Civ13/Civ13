@@ -175,19 +175,17 @@ var/global/list/region_edge_spans = list()
 	var/list/links = region_edge_links()
 	if (!links || !istype(T))
 		return null
-	// A tunnel out to the row inside its bedrock rim can lead on too.
-	var/inset = T.z != map.edge_crossing_z ? 1 : 0
-	if (inset && !region_edge_deep_depth(T))
+	// Edges are walked on the surface only: a land's underground is its rock storeys.
+	if (T.z != map.edge_crossing_z)
 		return null
 	var/side
-	if ((!outward || outward == SOUTH) && T.y == 1 + inset) side = "south"
-	else if ((!outward || outward == NORTH) && T.y == world.maxy - inset) side = "north"
-	else if ((!outward || outward == WEST) && T.x == 1 + inset) side = "west"
-	else if ((!outward || outward == EAST) && T.x == world.maxx - inset) side = "east"
+	if ((!outward || outward == SOUTH) && T.y == 1) side = "south"
+	else if ((!outward || outward == NORTH) && T.y == world.maxy) side = "north"
+	else if ((!outward || outward == WEST) && T.x == 1) side = "west"
+	else if ((!outward || outward == EAST) && T.x == world.maxx) side = "east"
 	if (!side || !links[side] || !region_edge_ground(T))
 		return null
-	var/along = region_edge_along(side, T)
-	if (inset ? !region_edge_deep_destination(side, along) : !region_edge_destination(side, along))
+	if (!region_edge_destination(side, region_edge_along(side, T)))
 		return null
 	return side
 
@@ -401,8 +399,7 @@ var/global/list/region_edge_spans = list()
 // Travels asynchronously so a region opening does not block the input loop.
 /mob/living/human/proc/region_edge_cross(side, turf/T, datum/agent_character/managed)
 	set waitfor = FALSE
-	var/depth = region_edge_deep_depth(T)
-	var/id = depth ? region_edge_deep_destination(side, region_edge_along(side, T)) : region_edge_destination(side, region_edge_along(side, T))
+	var/id = region_edge_destination(side, region_edge_along(side, T))
 	if (!id)
 		region_edge_asking = FALSE
 		return
@@ -413,9 +410,6 @@ var/global/list/region_edge_spans = list()
 		gate.managed_generation = managed.queue_generation
 		managed.managed_edge = gate
 	gate.crossing = list(side, region_edge_fraction(side, id, T), id)
-	// Underground the crossing carries its depth (region_edge_deep.dm).
-	if (depth)
-		gate.crossing = list(side, region_edge_deep_fraction(side, id, region_edge_along(side, T)), id, depth)
 	// The mount is recorded now and leaves only if its rider did.
 	var/mob/living/simple_animal/steed = riding_mob
 	gate.mount = region_edge_mount_record(src)
@@ -748,11 +742,8 @@ var/global/list/region_edge_spans = list()
 	var/id = incoming ? P["from"] : E[3]
 	if (!side || !istext(id))
 		return null
-	// Walked over underground: out into the tunnel at that depth, else on the surface.
-	if (E.len == 4)
-		var/turf/deep = region_edge_deep_arrival(side, id, E[2], E[4])
-		if (deep)
-			return deep
+	// A crossing that carries a depth (walked underground before the cave
+	// levels were retired) comes out on the surface like any other.
 	var/list/dry = region_edge_dry(side, id)
 	if (!dry)
 		return null

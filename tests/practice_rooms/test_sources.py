@@ -29,7 +29,7 @@ class PracticeRoomSourceTests(unittest.TestCase):
         self.assertIn('purpose == "practice" && practice_admitted(target_z)', budget)
         multiz = read('code/modules/multiz/dug_underground.dm')
         # The practice level is left out of the level column, so nothing climbs to or from it.
-        self.assertIn('if (z != practice_room_z && !(z in caves))', multiz)
+        self.assertIn('if (z != practice_room_z && !(z in caves) && !underground_retired_level(z))', multiz)
         self.assertIn('if (practice_room_z && z == practice_room_z)\n\t\treturn 0', multiz)
 
     def test_body_is_never_a_character(self):
@@ -143,12 +143,13 @@ class PracticeRoomSourceTests(unittest.TestCase):
         rooms = read('code/modules/1713/practice_rooms.dm')
         region = read('code/modules/1713/tutorial_region.dm')
         metadata = region.split('/obj/map_metadata/tutorial\n', 1)[1].split('\n/', 1)[0]
-        # The map keeps the default underground and building levels.
-        self.assertNotIn('dig_down_underground', metadata)
+        # The map keeps the default building levels. It has no underground
+        # level (only a mine has one), so nothing is dug below its plots.
         self.assertNotIn('building_levels', metadata)
+        self.assertNotIn('underground_compiled_z', metadata)
         self.assertIn('return tutorial_region_here() ? 1 : practice_room_z', rooms)
         self.assertIn('if (practice_room_z || tutorial_region_here())\n\t\treturn TRUE', rooms)
-        # A new underground level is walled to each plot before anything forms.
+        # A new underground level (a mine's floor) is walled to each plot before anything forms.
         create = read('code/modules/multiz/dug_underground.dm').split('/proc/underground_create(', 1)[1].split('\n/proc/', 1)[0]
         self.assertLess(create.index('underground_levels_refresh()'), create.index('practice_rooms.underground_added(target_z)'))
         # Every level is cleared when a plot opens or closes.

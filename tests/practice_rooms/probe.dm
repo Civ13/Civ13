@@ -212,7 +212,7 @@ var/global/practice_probe_runtime_error = FALSE
 	// The tutorial region's own plot, on the map's ground level: lesson rooms on
 	// one corridor line along the south, and two yards to dig and build in.
 	map = new /obj/map_metadata/tutorial/practice_probe
-	practice_probe_check("tutorial/levels_enabled", map.dig_down_underground && map.building_levels == 10 && underground_depth_limit() == 4 && R.room_z() == 1 && R.ensure_level() && !practice_room_z && world.maxz == 1)
+	practice_probe_check("tutorial/levels_enabled", map.building_levels == 10 && !underground_depth_limit() && R.room_z() == 1 && R.ensure_level() && !practice_room_z && world.maxz == 1)
 	var/list/TP = R.build_room(1)
 	var/list/TO = R.slot_origin(1)
 	var/list/TO2 = R.slot_origin(2)
@@ -297,26 +297,14 @@ var/global/practice_probe_runtime_error = FALSE
 	qdel(stranger)
 	TH.forceMove(get_step(t_desk, SOUTH))
 
-	// Digging: the map's own underground, walled to the plot by bedrock.
-	practice_probe_check("tutorial/dig_admitted", isnull(underground_dig_error(1)) && underground_create(1) && world.maxz == 2)
-	var/cave = underground_z_at(1)
-	var/turf/t_dug = locate(t_field[1] + 4, t_field[2] + 10, cave)
-	practice_probe_check("tutorial/underground_walled", cave == 2 && multiz_level_below(tz) == cave && istype(locate(TO[1], TO[2], cave), /turf/wall/rockwall/bedrock) && istype(locate(TO[1] + 63, TO[2] + 30, cave), /turf/wall/rockwall/bedrock) && istype(locate(TO[1] + 20, TO[2] + 61, cave), /turf/wall/rockwall/bedrock) && dug_underground_unformed(t_dug) && dug_underground_unformed(locate(TO2[1], TO2[2], cave)))
-	t_dug = dug_underground_form(t_dug)
-	t_dug = t_dug.ChangeTurf(/turf/floor/dirt)
-	dug_underground_form_around(t_dug)
-	new /obj/item/weapon/flint(t_dug)
-	var/turf/t_rim = locate(t_plot[1], t_field[2] + 10, cave)
-	t_rim = dug_underground_form(t_rim)
-	t_rim = t_rim.ChangeTurf(/turf/floor/dirt)
-	dug_underground_form_around(t_rim)
-	practice_probe_check("tutorial/tunnels_stay_inside", !dug_underground_unformed(t_dug) && istype(locate(TO[1], t_rim.y, cave), /turf/wall/rockwall/bedrock) && istype(locate(TO[1], t_rim.y + 1, cave), /turf/wall/rockwall/bedrock) && dug_underground_unformed(locate(TO[1] - 1, t_rim.y, cave)))
-	practice_probe_check("tutorial/deeper_levels", isnull(underground_dig_error(2)) && underground_create(2) && world.maxz == 3 && istype(locate(TO[1], TO[2], underground_z_at(2)), /turf/wall/rockwall/bedrock) && findtext(underground_dig_error(5), "bedrock"))
+	// Digging down: the map has no underground level (only a mine has one;
+	// a land's underground is rock storeys), so no level is added below.
+	practice_probe_check("tutorial/no_underground_level", findtext(underground_dig_error(1), "bedrock") && !underground_create(1) && world.maxz == 1 && !multiz_level_below(tz))
 
 	// Building up: the map's own open-air levels, held to the plot by the
 	// trainee's own reach.
-	practice_probe_check("tutorial/build_up_admitted", building_stack_room(tz) && building_allocate_level(world.maxz + 1) && world.maxz == 4 && multiz_level_above(tz) == 4 && building_levels_built() == 1)
-	var/air = 4
+	practice_probe_check("tutorial/build_up_admitted", building_stack_room(tz) && building_allocate_level(world.maxz + 1) && world.maxz == 2 && multiz_level_above(tz) == 2 && building_levels_built() == 1)
+	var/air = 2
 	var/turf/t_up = locate(px + 5, py + 20, air)
 	t_up = t_up.ChangeTurf(/turf/floor/wood)
 	new /obj/item/weapon/flint(t_up)
@@ -326,7 +314,7 @@ var/global/practice_probe_runtime_error = FALSE
 	t_beyond = t_beyond.ChangeTurf(/turf/floor/wood)
 	TH.forceMove(t_edge)
 	var/refused = !TH.Move(t_beyond, EAST)
-	practice_probe_check("tutorial/kept_to_plot", refused && TH.loc == t_edge && TS.may_stand(t_edge) && TS.may_stand(t_dug) && !TS.may_stand(t_beyond) && !TS.may_stand(locate(TO2[1] + 5, TO2[2] + 5, tz)))
+	practice_probe_check("tutorial/kept_to_plot", refused && TH.loc == t_edge && TS.may_stand(t_edge) && !TS.may_stand(t_beyond) && !TS.may_stand(locate(TO2[1] + 5, TO2[2] + 5, tz)))
 	TH.forceMove(get_step(t_desk, SOUTH))
 	// Plans peg out in either yard on any level, never across the rooms or the wall.
 	practice_probe_check("tutorial/plans_fit_yards", tutorial_workshop_footprint(TH, t_field[1], t_field[2], t_field[1] + 19, t_field[2] + 19, tz) && tutorial_workshop_footprint(TH, px, py, px + 19, py + 19, air) && tutorial_workshop_footprint(TH, px + 1, py + 1, px + 29, py + 40, tz) && !tutorial_workshop_footprint(TH, t_field[1], t_field[2] - 5, t_field[1] + 19, t_field[2] + 14, tz) && !tutorial_workshop_footprint(TH, t_plot[3] - 5, py, t_plot[3] + 1, py + 5, air) && !tutorial_workshop_footprint(TH, TO2[1] + 40, TO2[2] + 5, TO2[1] + 45, TO2[2] + 10, tz))
@@ -338,10 +326,8 @@ var/global/practice_probe_runtime_error = FALSE
 	// Switching at the desk empties both yards on every level and keeps the rest.
 	TS.props["workshop_selected"] = "Build a car or tank"
 	TS.clear_workshop(t_desk)
-	t_dug = locate(t_dug.x, t_dug.y, cave)
 	t_up = locate(t_up.x, t_up.y, air)
 	practice_probe_check("tutorial/switch_clears_yards", QDELETED(t_press) && !TS.props["workshop_selected"] && !QDELETED(t_desk) && !QDELETED(TH) && !QDELETED(t_board) && !QDELETED(t_stores[2]) && !QDELETED(t_stores[3]) && !(locate(/obj/item/ship_draught) in range(7, t_desk)) && istype(locate(px, py, tz), /turf/floor/plating/concrete))
-	practice_probe_check("tutorial/switch_fills_tunnels", dug_underground_unformed(t_dug) && !(locate(/obj/item) in t_dug) && istype(locate(TO[1], t_dug.y, cave), /turf/wall/rockwall/bedrock) && underground_depth_of(cave) == 1)
 	practice_probe_check("tutorial/switch_clears_storeys", istype(t_up, /turf/sky/building) && !(locate(/obj/item) in t_up) && istype(locate(t_beyond.x, t_beyond.y, air), /turf/floor/wood))
 	// Paper lesson: setup and completion stay on this plot and reset with the yard.
 	var/paper_text = TS.setup_workshop("paper")
@@ -419,11 +405,8 @@ var/global/practice_probe_runtime_error = FALSE
 		sub.forceMove(sub_air)
 	var/sub_air_refused = sub && !sub.practice_site()
 	if (sub)
-		sub.forceMove(locate(px + 9, py + 7, cave))
-	var/sub_cave_refused = sub && !sub.practice_site()
-	if (sub)
 		sub.forceMove(locate(px + 9, py + 7, tz))
-	practice_probe_check("workshop/submarine_ground_only", sub_ground_ok && sub_air_refused && sub_cave_refused)
+	practice_probe_check("workshop/submarine_ground_only", sub_ground_ok && sub_air_refused)
 	practice_probe_check("workshop/no_restock", isnull(TS.setup_workshop("water")) && TS.props["workshop_kind"] == "sub")
 	TS.clear_workshop(t_desk)
 	text = TS.setup_workshop("harbor")
@@ -455,7 +438,7 @@ var/global/practice_probe_runtime_error = FALSE
 	var/turf/centre = locate(px + 10, py + 10, tz)
 	practice_probe_check("workshop/station_stock", findtext(text, "swap hands, and unfold the airlock") && (locate(/obj/item/habitat_kit/workshop) in range(7, TH)) && (locate(/obj/item/habitat_kit/airlock) in range(7, TH)))
 	practice_probe_check("workshop/station_contained", centre && !habitat_module_refusal(centre, TH) && habitat_module_refusal(locate(t_shop[1] + 2, t_shop[2] + 7, tz), TH))
-	practice_probe_check("workshop/station_other_plot_refused", !tutorial_station_module_site(TH, locate(TO2[1] + 35, TO2[2] + 20, tz), 2) && !tutorial_station_module_site(null, centre, 2) && !tutorial_station_module_site(TH, locate(px + 10, py + 10, air), 2) && !tutorial_station_module_site(TH, locate(px + 10, py + 10, cave), 2) && !tutorial_station_module_site(TH, locate(t_field[1] + 5, t_field[2] + 5, tz), 2))
+	practice_probe_check("workshop/station_other_plot_refused", !tutorial_station_module_site(TH, locate(TO2[1] + 35, TO2[2] + 20, tz), 2) && !tutorial_station_module_site(null, centre, 2) && !tutorial_station_module_site(TH, locate(px + 10, py + 10, air), 2) && !tutorial_station_module_site(TH, locate(t_field[1] + 5, t_field[2] + 5, tz), 2))
 	var/obj/item/habitat_kit/workshop/kit = locate() in range(7, TH)
 	var/obj/item/habitat_kit/airlock/airlock_kit = locate() in range(7, TH)
 	TH.forceMove(centre)
@@ -513,17 +496,11 @@ var/global/practice_probe_runtime_error = FALSE
 		practice_probe_check("workshop/[habitat_lesson]_reset", QDELETED(lesson_core) && !TS.props["workshop_kind"])
 		TH.forceMove(get_step(t_desk, SOUTH))
 	// Leaving empties the whole plot on every level; the levels stay for the next trainee.
-	var/turf/t_under_camp = locate(TO[1] + 15, TO[2] + 5, cave)
-	t_under_camp = dug_underground_form(t_under_camp)
-	t_under_camp.ChangeTurf(/turf/floor/dirt)
+	var/turf/t_air_floor = locate(TO[1] + 15, TO[2] + 5, air)
+	t_air_floor = t_air_floor.ChangeTurf(/turf/floor/wood)
 	TS.end(null)
-	practice_probe_check("tutorial/room_closes", !R.sessions.len && world.maxz == 4 && !practice_room_z && QDELETED(t_desk) && QDELETED(t_stores[1]) && dug_underground_unformed(locate(TO[1] + 15, TO[2] + 5, cave)))
-	// The next trainee's plot is walled on the levels that already exist.
-	R.build_room(2)
-	practice_probe_check("tutorial/next_plot_walled", istype(locate(TO2[1], TO2[2], cave), /turf/wall/rockwall/bedrock) && istype(locate(TO2[1] + 63, TO2[2] + 61, underground_z_at(2)), /turf/wall/rockwall/bedrock) && dug_underground_unformed(locate(TO2[1] + 5, TO2[2] + 5, cave)))
-	R.wipe_room(2)
-
-	practice_probe_check("tutorial/more_rooms", R.capacity() == 24 && isnull(world_z_budget.error(world.maxz + 1, "roof")) && world_z_budget.building_admitted(building_base_maxz() + 14) && !world_z_budget.building_admitted(building_base_maxz() + 15))
+	practice_probe_check("tutorial/room_closes", !R.sessions.len && world.maxz == 2 && !practice_room_z && QDELETED(t_desk) && QDELETED(t_stores[1]) && istype(locate(TO[1] + 15, TO[2] + 5, air), /turf/sky/building))
+	practice_probe_check("tutorial/more_rooms", R.capacity() == 24 && isnull(world_z_budget.error(world.maxz + 1, "roof")) && world_z_budget.building_admitted(building_base_maxz() + 10) && !world_z_budget.building_admitted(building_base_maxz() + 11))
 	shard_group.region = "gaia"
 	shard_group.kind = "SURFACE"
 	shard_group.peers = list("tutorial" = list("name" = "Tutorial", "kind" = "TUTORIAL", "address" = "127.0.0.1:1760", "state" = "UP"))

@@ -23,7 +23,6 @@
 #define GATEWAY_POPULATION_MAX_AGE (3 MINUTES)
 
 /obj/map_metadata/gateway
-	dig_down_underground = FALSE
 	building_levels = 0
 	ID = MAP_GATEWAY
 	title = "Gateway"

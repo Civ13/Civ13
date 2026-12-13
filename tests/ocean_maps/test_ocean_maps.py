@@ -140,9 +140,12 @@ class OceanMapTests(unittest.TestCase):
     def test_metadata_is_cheap_and_registered(self):
         dm = (ROOT / 'code/game/objects/map_metadata/nomads/nomads_ocean.dm').read_text(encoding='utf-8')
         base = dm.split('/obj/map_metadata/nomads/ocean\n')[1].split('\n\n')[0]
-        for line in ('dig_down_underground = FALSE', 'building_levels = 0', 'ecology_wildlife_cap = 0',
+        for line in ('building_levels = 0', 'ecology_wildlife_cap = 0',
                      'wild_plant_cap = 0', 'new_player_start_z = 1'):
             self.assertIn(line, base)
+        # No map digs down to a cave level any more; open sea has no underground at all.
+        self.assertNotIn('dig_down_underground', dm)
+        self.assertNotIn('underground_compiled_z', base)
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
         self.assertIn('#include "code\\modules\\naval\\ocean_regions.dm"', dme)
         self.assertIn('#include "code\\game\\objects\\map_metadata\\nomads\\nomads_ocean.dm"', dme)

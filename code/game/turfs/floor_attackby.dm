@@ -914,10 +914,9 @@
 		return
 	var/turf/T = get_turf(src)
 	var/area/area_above = null
-	var/dug_z = dug_underground_z()
 	if (underground_added(z))
 		area_above = get_area(locate(x, y, underground_surface_z()))
-	else if (z==1 && world.maxz>=2 && !dug_z)
+	else if (z == 1 && building_base_maxz() >= 2)
 		area_above = get_area(get_turf(locate(x,y,z+1)))
 	// Independent ore rolls use the old table's marginal rates, not its conditional
 	// branch rates. Coal alone rises from 3% to 6%; see docs/mining-drop-balance.md.
@@ -1273,8 +1272,13 @@
 	if (user.ant && dug_underground_tunnel(user))
 		return
 	if (TO && user.ant && (TO.is_diggable) && !(locate(/obj/structure/multiz/) in user.loc))
-		if (user.z == 1)
-			var/turf/TB = locate(user.x,user.y,user.z+1)
+		var/below_z = multiz_level_below(user.z)
+		if (!below_z)
+			var/above_z = multiz_level_above(user.z)
+			if (!above_z)
+				to_chat(user, SPAN_NOTICE("You can't dig a tunnel here, there is no level to dig to."))
+				return
+			var/turf/TB = locate(user.x,user.y,above_z)
 			for (var/obj/OB in TB)
 				if (istype(OB, /obj/covers) || OB.density == TRUE || istype(OB, /obj/structure/multiz) || istype(OB, /obj/structure/rails))
 					to_chat(user, SPAN_NOTICE("You can't dig up here, there is something blocking the way!"))
@@ -1292,7 +1296,7 @@
 			if (do_after(user, digging_tunnel_time, user.loc))
 				if (!TB.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (locate(/obj/structure/multiz) in TB))
 					return // another digger finished this entrance during the wait
-				new/obj/structure/multiz/ladder/ww2/tunneltop/pit(locate(user.x, user.y, user.z+1))
+				new/obj/structure/multiz/ladder/ww2/tunneltop/pit(TB)
 				user.visible_message("<span class='danger'>[user] finishes digging the tunnel entrance.</span>", "<span class='danger'>You finish digging the tunnel entrance.</span>")
 				if (ishuman(user))
 					var/mob/living/human/H = user
@@ -1300,9 +1304,6 @@
 					H.adaptStat("strength", 1)
 			return
 		else
-			if (user.z <= 1)
-				to_chat(user, "<span class='notice'>You can't dig a tunnel here, the bedrock is right below.</span>")
-				return
 			if (turf_is_above_ground(get_turf(user)))
 				to_chat(user, SPAN_NOTICE("You can't dig a tunnel here, there is no earth below."))
 				return
@@ -1311,11 +1312,11 @@
 			digging_tunnel_time /= (user.getStatCoeff("crafting") * user.getStatCoeff("crafting"))
 			user.visible_message("<span class='danger'>[user] starts digging a tunnel entrance!</span>", "<span class='danger'>You start digging a tunnel entrance.</span>")
 			if (do_after(user, digging_tunnel_time, user.loc))
-				var/turf/below = locate(user.x, user.y, user.z-1)
+				var/turf/below = locate(user.x, user.y, below_z)
 				if (!TO.is_diggable || (locate(/obj/structure/multiz) in user.loc) || (below && (locate(/obj/structure/multiz) in below)))
 					return // another digger finished this entrance during the wait
 				new/obj/structure/multiz/ladder/ww2/tunneltop/pit(user.loc)
-				var/turf/BL = get_turf(locate(user.x, user.y, user.z-1))
+				var/turf/BL = get_turf(locate(user.x, user.y, below_z))
 				if (istype(BL, /turf/floor/dirt/underground))
 					BL.ChangeTurf(/turf/floor/dirt)
 				user.visible_message("<span class='danger'>[user] finishes digging the tunnel entrance.</span>", "<span class='danger'>You finish digging the tunnel entrance.</span>")

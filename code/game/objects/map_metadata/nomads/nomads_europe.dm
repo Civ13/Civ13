@@ -10,8 +10,7 @@
 	terrain_height_file = "maps/heights/nomads_europe.txt"
 	description = "Battle on the Nomads (Europe) map."
 	research_active = TRUE
-	dig_down_underground = TRUE
-	// Roofs may add up to four open-air levels beside the dug cave
+	// Roofs may add up to four open-air levels
 	// (building_admission.dm); the first stands from the start of the round so
 	// aircraft can fly.
 	building_levels = 10

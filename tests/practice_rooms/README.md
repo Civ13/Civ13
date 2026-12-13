@@ -23,14 +23,13 @@ The tutorial region (hand-made group) refuses Join, returns players to the
 mainland and builds its 64 x 62 plot on the map's own ground level: lesson
 rooms on one corridor line with every prop reachable on foot and the exit off
 the path, the office private to its trainee, and the two yards. The stores
-hand out full stacks to the plot's trainee only. The map's underground is
-admitted and each plot is walled by bedrock on every underground level, so
-tunnels and cave pockets stay inside; the building levels are admitted and the
+hand out full stacks to the plot's trainee only. The map has no underground
+level (only a mine has one), so digging down adds none; the building levels are admitted and the
 trainee cannot step off the plot on any level; plans fit either yard on any
 level and never cross the rooms or the wall. The press, airship, train (60
 tiles of track), ship (5 x 5 and 29 x 40 hulls) and rocket exercises fit the
-paved yard; switching at the desk clears both yards on every level (tunnels
-refill, storeys go, the pool drains, the track lifts) and keeps the rooms and
+paved yard; switching at the desk clears both yards on every level (storeys
+go, the pool drains, the track lifts) and keeps the rooms and
 stores; leaving clears the whole plot and keeps the levels; the map holds 24
 plots and admits its full stack of levels; and other regions' lobbies send
 players there only while it is up. No client joins: the lobby link, key

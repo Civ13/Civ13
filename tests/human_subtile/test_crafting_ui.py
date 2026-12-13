@@ -107,6 +107,21 @@ def restore_crafting_projection(path, source):
     elif path == FLOOR:
         # Dug pits: invert only the two exact tunnel construction changes.
         for current, previous in (
+            # Retired cave levels (d8d9d33): the ore roll reads the level above
+            # over the compiled ground, and the ant tunnel digs to the column's
+            # next level rather than to z +/- 1 (multiz_level_below/above).
+            ('\tvar/area/area_above = null\n\tif (underground_added(z))\n\t\tarea_above = get_area(locate(x, y, underground_surface_z()))\n\telse if (z == 1 && building_base_maxz() >= 2)\n',
+             '\tvar/area/area_above = null\n\tvar/dug_z = dug_underground_z()\n\tif (underground_added(z))\n\t\tarea_above = get_area(locate(x, y, underground_surface_z()))\n\telse if (z==1 && world.maxz>=2 && !dug_z)\n'),
+            ('\t\tvar/below_z = multiz_level_below(user.z)\n\t\tif (!below_z)\n\t\t\tvar/above_z = multiz_level_above(user.z)\n\t\t\tif (!above_z)\n\t\t\t\tto_chat(user, SPAN_NOTICE("You can\'t dig a tunnel here, there is no level to dig to."))\n\t\t\t\treturn\n\t\t\tvar/turf/TB = locate(user.x,user.y,above_z)\n',
+             '\t\tif (user.z == 1)\n\t\t\tvar/turf/TB = locate(user.x,user.y,user.z+1)\n'),
+            ('\t\t\t\tnew/obj/structure/multiz/ladder/ww2/tunneltop/pit(TB)\n',
+             '\t\t\t\tnew/obj/structure/multiz/ladder/ww2/tunneltop/pit(locate(user.x, user.y, user.z+1))\n'),
+            ('\t\telse\n\t\t\tif (turf_is_above_ground(get_turf(user)))\n',
+             '\t\telse\n\t\t\tif (user.z <= 1)\n\t\t\t\tto_chat(user, "<span class=\'notice\'>You can\'t dig a tunnel here, the bedrock is right below.</span>")\n\t\t\t\treturn\n\t\t\tif (turf_is_above_ground(get_turf(user)))\n'),
+            ('\t\t\t\tvar/turf/below = locate(user.x, user.y, below_z)\n',
+             '\t\t\t\tvar/turf/below = locate(user.x, user.y, user.z-1)\n'),
+            ('\t\t\t\tvar/turf/BL = get_turf(locate(user.x, user.y, below_z))\n',
+             '\t\t\t\tvar/turf/BL = get_turf(locate(user.x, user.y, user.z-1))\n'),
             # Power effort adjusts only the existing timed pickaxe actions.
             ('resource_power_delay(H, work_delay(H, 320, WORK_MINE, C), 6)',
              'work_delay(H, 320, WORK_MINE, C)'),

@@ -1,9 +1,10 @@
 # Rock storeys
 
 Rock storeys are the rock under a land, dug storey by storey with no z-level
-(`code/modules/multiz/storey_rock.dm`). They are phase 1 of the plan to replace
-the cave levels with underground storeys. Until the later phases are built and
-the caves are migrated, the cave z-levels and their tunnels stay as they are.
+(`code/modules/multiz/storey_rock.dm`). They replaced the cave levels: a land
+has no cave z-level any more, and its underground is rock storeys of the
+surface. Only a mine world still has underground levels
+([underground level](underground-level.md)).
 
 ## Depth
 
@@ -49,27 +50,22 @@ faces; every tile past them is blanked for them alone
 In the deepest rock, storey -25 and deeper (depth band 4), a miner can sink the
 head of a deep shaft (`code/modules/persistence/mine_heads.dm`) when the land's
 group runs mines (`shard_group.mines`). Use a pickaxe in hand on a gallery
-floor there and pick **Mine head** instead of **Cut steps**; a shovel's Dig >
-Tunnel offers it too while the land still has cave levels.
+floor there and pick **Mine head** instead of **Cut steps**.
 
 - **Site:** a gallery floor with no tunnel down, no standing water and nothing
   built on that storey, at least 30 tiles from any other deep head (spacing
   goes by depth, so a pit head on the ground over it does not count).
-- **Cost:** 10 wood planks in hand and a minute's dig, as on a cave level.
+- **Cost:** 10 wood planks in hand and a minute's dig.
 - **The head** is a fitting of its storey: drawn and reached only there, and it
   keeps its storey through a save.
 - **The mine:** the head counts as depth 4, so the shaft's floors are depths 5
-  to 8, the same mine world a deep shaft dug on a cave level leads to. The
-  coordinator's records are unchanged (`x`, `y`, `depth`).
+  to 8. The coordinator's records are as for any mine (`x`, `y`, `depth`).
 - **Coming back:** a miner coming up the shaft, a drift dug from it, or a trip
   down that was turned back comes out on the gallery by the head, on the same
   storey. With no gallery floor free near it, they come out on the ground over
   it. If the head is gone, the mine's record (its place and depth 4) finds the
   nearest gallery of band 4 there.
 - No pit mine is dug from a cellar or gallery; pits stay on the open ground.
-
-The old deep shaft from the land's lowest cave level keeps working until the
-levels are migrated.
 
 Test: `python3 tests/storey_mine_shaft/run.py --byond-bin <BYOND bin>`.
 
@@ -163,8 +159,8 @@ reservoir (about a third of it, by jitter).
 
 - Sign: examining a face over a pocket says gas hisses from its cracks.
 - Breaking any face calls `rock_gas_release`: a pocket always lets firedamp
-  out over the open gallery within 2 tiles; other rock lets damp out like the
-  cave levels (3% firedamp, 8% at a coal seam, 2% blackdamp, from the Early
+  out over the open gallery within 2 tiles; other rock lets damp out as
+  mine rock does (3% firedamp, 8% at a coal seam, 2% blackdamp, from the Early
   Modern age). A mine fan fitted on that storey within reach stops it.
 - Damps (`mine_damp.dm`) now carry a `storey`: they only choke, sense flames,
   show to safety lamps and canaries, and are swept by fans on their own storey.
@@ -606,109 +602,36 @@ same tile once a screwdriver opens the feedthrough on both
 (`data_storey_riser_partner`).
 
 Gaia's old sea layer on z1 is retired: its migration has run and its code is
-gone (below).
-
-## Original lower-world roadmap
-
-Migration of existing caves and the sea layer (Gaia first, with every build
-and sleeping character carried over).
+gone (see "Retired migrations" below).
 
 Test: `python3 tests/storey_rock/run.py --byond-bin <BYOND bin>`.
 
-## Moving the caves (migration slice 5a)
+## Retired migrations
 
-`storey_cave_migration.dm` moves what stands on the cave levels onto rock
-storeys of the surface, on a stopped copy of a region (`-params
-migrate_caves=1`, or `dry` to report without saving; report in
-`cave_migration.json`). Each underground level goes to the top storey of its
-rock band: depth 1 to storey -3, 2 to -9, 3 to -17, 4 to -25
-(`cave_migration_storey`).
+The cave levels and Gaia's sea layer were moved onto storeys by one-off
+migrations on a stopped copy of each region. All of them ran on every region
+in December 2026, and their code and host commands have been removed:
 
-- Every open cave cell becomes a gallery floor of that storey on the surface
-  tile over it. A floor laid on it keeps its look; cave water becomes an
-  underground pool, lava molten rock.
-- Built walls become storey walls, structures and machines fittings; items lie
-  on the floor, people and bodies wake on it, animals walk it.
-- A ladder, stairs or tunnel between the surface and a cave, or between two
-  caves, becomes a shaft on its tile: a floor on every storey between (cellar
-  floors in the earth, gallery floors in the rock) and a shaft ladder from each
-  storey to the next, taken with the up and down buttons.
-- Rock faces close in every gallery and shaft. Caverns stay shut until someone
-  breaks in. Undug rock is not moved: the seed makes it again.
-- A cell that can't move (under a wall of the land above, in the water column
-  of a sea or lake, too deep) is counted under `stuck`; people, items and
-  fixed things (beds, kilns, anvils, mine supports, crates) on it go to the
-  nearest moved cell of its level within 15 tiles, or up to clear ground.
-  A fixed thing with neither stays and is named under `left_behind`, so the
-  drop refuses until someone moves it. A person whose gallery a carried
-  fitting has just filled goes up to clear ground instead (`people_up`).
-  Cables join up where they land, as after the sea move.
-  Vehicles stay and are named. Gaia's sea layer is skipped (slice 5b, below).
-- Each item is put up on its storey before it lands, so a pile never folds into
-  a pile of another storey on the same tile. Anything a cell's own move drops
-  on it (planks from a floor taken up) follows to its gallery (`dropped_moved`).
-- A pile restored from a save keeps its saved amount: it does not merge on
-  creation, which used to fold it into any same-type pile on its tile at one
-  unit, whatever the storey.
+- `migrate-underground`: reset the old filled cave level of an old save to
+  unformed rock.
+- `migrate-caves` (slice 5a): moved everything on the cave levels onto the
+  rock storeys of the surface over it, depth 1 to storey -3, 2 to -9, 3 to
+  -17, 4 to -25. A ladder or tunnel between levels became a shaft with a
+  shaft ladder (`/obj/structure/loft_stairs/upper_ladder/shaft`) from each
+  storey to the next.
+- `migrate-sea` (slice 5b): moved dived hulls, seabed bases, wrecks, cable,
+  bells, submersibles and divers from Gaia's sea layer onto the water storeys
+  and closed the layer.
+- `drop-underground-levels` (slice 5c): removed the emptied cave levels added
+  over a compiled map and marked the land's caves retired on its surface
+  corner (`/obj/caves_retired_marker`, which now does nothing but load).
 
-The levels stay until the underground level drop removes them (slice 5c, below).
-
-Test: `python3 tests/storey_cave_migration/run.py --byond-bin <BYOND bin>`.
-
-## Moving the sea layer (migration slice 5b, retired)
-
-Gaia used to keep its sea on a level of its own (z1, the sea layer) under the
-surface. A one-off migration (`storey_sea_migration.dm`, run with `-params
-migrate_sea=1`) moved dived hulls, seabed bases, wrecks, cable, bells,
-submersibles and divers onto the water storeys of the surface over it and
-closed the layer. It has run, and the sea layer, its migration and the
-`migrate-sea` host action have been removed. What is left is the closed-sea
-marker in Gaia's save (`/turf/wall/rockwall/bedrock/sea_layer_closed`, now
-plain bedrock) and `sea_layer_z()`, which reads 0 on every live world.
-
-## Dropping the underground levels (migration slice 5c)
-
-`code/modules/multiz/storey_underground_drop.dm` removes a land's cave levels
-once 5a (and on Gaia 5b) emptied them, on a stopped copy of a region
-(`-params drop_underground_levels=1`, or `dry` to report without saving;
-report in `underground_level_drop.json`). The host runs it with
-`shard_group.py drop-underground-levels --region ID [--dry]`
-(`drop-underground-levels.bat`), after `migrate-caves` (on Gaia the sea
-migration has already run); backups go to `data\shard-host\level-drop\<time>`.
-
-- It refuses and changes nothing while the sea layer is open, while any cave
-  level holds a person, body, animal, item, structure, machine or vehicle,
-  or while an open cave cell has no gallery on its storey. The report names
-  what is left and where (`left_on_caves`). A roof, a decal, or a floor or
-  wall laid on a cell the cave migration could not move (under a wall or
-  water on the land above) goes with the level and is counted in
-  `discarded`.
-- Every cave level added over the compiled map (the deeper caves, the dug
-  cave of a single-level map) is removed: the levels above move down over it
-  and `world.maxz` drops, as in the upper level drop
-  (`storey_level_drop_apply`). Saved fields that held a removed level or one
-  of its tiles point at the surface.
-- A cave compiled into the map (z 1 under a z 2 surface on Gaia, Desert,
-  Jungle, Barren and the Moon) stays allocated, because the saved surface has
-  to stay on the level its map file puts it. Its cells go back to unformed
-  rock, which has no lighting and costs almost nothing in the save, and it
-  leaves the ladder column (`multiz_column`) and the underground levels, so
-  nothing reaches it. On Gaia that also leaves `sea_layer_z()` at 0 whatever
-  `sea_layer_surface_z` says, and the closed-sea marker, being bedrock, stays.
-- A saved marker on the surface corner (`/obj/caves_retired_marker`) sets
-  `underground_caves_retired` whenever it is built, at the drop or on a
-  restore: `underground_levels()` is empty, digging down finds only bedrock,
-  and no cave level is made at boot (`dug_underground_boot_try`) or by a
-  tunnel (`underground_create`). Rock storeys are the underground from then
-  on. A second run reports `already_retired`.
-
-Cutting the compiled cave out of the map files (byond-devtools `resize` and
-shifting every z reference down by one) waits for phase 6: a save made before
-it could not load on the new map, so it needs its own boot-time conversion.
-
-Tests: `python3 tests/storey_underground_drop/run.py --byond-bin <BYOND bin>`;
-on a real map, `python3 -B tests/storey_migration/underground_drop.py
---byond-bin <BYOND bin> --map maps/nomads/nomads_desert.dmm --output <dir>`
-(seed, a refused drop before the migration, `migrate_caves=1`, a dry drop,
-the drop, the outside validator and a restore that checks nothing comes
-back).
+What is left: a cave compiled into the map (z 1 under a z 2 surface on Gaia,
+Desert, Jungle and Mars, which the Moon inherits) stays allocated as a
+retired level (`retired_cave_z = 1`), because the saved surface has to stay
+on the level its map file puts it. Its cells are unformed rock, and it is not
+in the ladder column (`multiz_column`) or the underground levels, so nothing
+reaches it. Cutting it out of the map files is later work. On Gaia the
+closed-sea marker (`/turf/wall/rockwall/bedrock/sea_layer_closed`) is plain
+bedrock now. The host migrations still in use are `migrate-storeys` and
+`drop-upper-levels` ([storey migration](storey-migration.md)).

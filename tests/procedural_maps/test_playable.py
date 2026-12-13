@@ -246,8 +246,8 @@ class MoonSkinTests(unittest.TestCase):
         self.assertEqual(text, shipped.read_text(encoding="utf-8"))
 
     def test_shipped_maps_have_an_unformed_compiled_underground(self):
-        # z 1 is the compiled underground (underground_compiled_z): unformed
-        # rock in the cave area, with only the map metadata kept on its cell.
+        # z 1 is the retired compiled cave (retired_cave_z): unformed rock in
+        # the cave area, with only the map metadata kept on its cell.
         cave = playable.UNFORMED + "," + playable.CAVE_AREA
         for name, metadata in (("barren", playable.BARREN_METADATA), ("moon", playable.MOON_METADATA)):
             text = (Path(__file__).resolve().parents[2] / "maps" / "space" / (name + ".dmm")).read_text(encoding="utf-8")

@@ -21,11 +21,14 @@ STANDING = 'code/modules/multiz/standing_building_level.dm'
 STANDING_CONTROLS = {
     'standing-import': ('\tif (persistence_startup_recovery_status)\n\t\treturn FALSE\n', '', 'FAIL: startup import pending: wait'),
 }
-# Mutations of the dug cave source, run with --cave or --cave-first.
+# Mutations of the underground source, run with --cave or --cave-first.
 CAVE = 'code/modules/multiz/dug_underground.dm'
+COLUMN_RULE = '\t\tif (z != practice_room_z && !(z in caves) && !underground_retired_level(z))\n'
 CAVE_CONTROLS = {
-    'cave-step-over': ('\t\tif (z != practice_room_z && !(z in caves))\n', '\t\tif (z != practice_room_z)\n',
+    'cave-step-over': (COLUMN_RULE, '\t\tif (z != practice_room_z && !underground_retired_level(z))\n',
                        'FAIL: the open air lies over the surface'),
+    'cave-retired-column': (COLUMN_RULE, '\t\tif (z != practice_room_z && !(z in caves))\n',
+                            'FAIL: the retired cave is out of the column'),
     'cave-roof-count': ('\treturn base_z + underground_added_count()\n', '\treturn base_z\n', 'FAIL: storey 10 is within the roof limit'),
 }
 CONTROLS = {
@@ -94,9 +97,9 @@ def main():
     parser.add_argument('--allocation-interleave', action='store_true',
                         help='Diagnostic six-tick pause after native expansion; not unadapted timing')
     parser.add_argument('--cave', action='store_true',
-                        help='Dig-down cave beside building levels, standing level first')
+                        help='Underground floors beside building levels, standing level first')
     parser.add_argument('--cave-first', action='store_true',
-                        help='Dig-down cave beside building levels, cave dug first')
+                        help='Underground floors beside building levels, second floor dug first')
     args = parser.parse_args()
     cave = args.cave or args.cave_first
     if cave and (args.cave and args.cave_first or args.standing or args.lighting_gravity or args.lighting_roof
@@ -105,8 +108,8 @@ def main():
     if args.negative_control in CAVE_CONTROLS and not cave:
         parser.error('Cave controls run only with --cave or --cave-first')
     if args.negative_control == 'cave-step-over' and args.cave_first:
-        # With the cave directly over the surface the old rule gives the same answer.
-        parser.error('cave-step-over needs the cave between two open-air levels: use --cave')
+        # The control is checked with the added floor between two open-air levels.
+        parser.error('cave-step-over needs the added floor between two open-air levels: use --cave')
     if args.lighting_gravity and args.lighting_roof:
         parser.error('Choose one focused lighting probe')
     if args.standing and (args.lighting_gravity or args.lighting_roof or args.allocation_interleave):

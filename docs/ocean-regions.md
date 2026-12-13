@@ -30,9 +30,8 @@ ocean is one level of deep salt water and nothing else but:
   the edge and loose floes beyond;
 - breakers round each inset: an island land's waters inside the ocean.
 
-The metadata turns off everything a land has: no dug underground
-(`dig_down_underground`), no open-air levels (`building_levels = 0`), no wild
-plants or land animals.
+The metadata turns off everything a land has: no open-air levels
+(`building_levels = 0`), no wild plants or land animals.
 
 ## Memory
 

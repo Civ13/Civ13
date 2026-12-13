@@ -1,25 +1,42 @@
-// Dug underground: single-level maps that opt in (dig_down_underground) get a
-// cave level the first time someone digs a tunnel down from the surface.
-// BYOND only appends levels, so the cave is physically world.maxz + 1 while
-// it is logically below the surface (z 1). Ladders, digging and roofs ask the
-// helpers below for "up" and "down" instead of using z + 1 / z - 1.
-// A bedrock rim marks the level, so a restored world recognises it from its
-// saved turfs alone; zone persistence restores its cave area.
+// Underground levels: the floors of a mine world (persistence/mine_world.dm).
+// Lands have no cave levels any more: their underground is rock storeys of the
+// surface (storey_rock.dm, docs/rock-storeys.md), and the cave levels they had
+// were moved onto those storeys and removed (phase 6 of the underground
+// storeys plan). A mine's first floor is compiled into its map as unformed
+// rock; each deeper floor is added under it, physically world.maxz + 1, the
+// first time someone digs a tunnel down into it. Ladders, digging and roofs
+// ask the helpers below for "up" and "down" instead of using z + 1 / z - 1.
+// A bedrock rim marks an added floor, so a restored world recognises it from
+// its saved turfs alone.
 #define DUG_SURFACE_Z 1
 #define DUG_CAVE_NOISE_CELL 8
 
-// Every single-level map has an underground (docs/underground-level.md); a
-// map whose surface is not ground (open sea, orbit, a lobby) opts out.
-/obj/map_metadata/var/dig_down_underground = TRUE
-// A map compiled with its own underground level (Gaia, Desert, Jungle, Barren,
-// Moon: z 1 under a z 2 surface) names it here. Its map file holds unformed
-// rock there, which forms on demand like a dug cave (see below).
+// A mine world names its compiled first floor here. Its map file holds
+// unformed rock there, which forms on demand as it is dug (see below).
 /obj/map_metadata/var/underground_compiled_z = 0
-// Levels under the surface (docs/underground-level.md, "Deeper levels"): the
-// cave and the deeper ones under it. Each deeper level is one more plane of
-// unformed rock, added the first time someone digs down into it, and saved
-// sparse around that rock, so a depth nobody reaches costs a header.
+// How many floors a mine has: the compiled one and those added under it.
 /obj/map_metadata/var/underground_depth = 4
+// A land compiled with a cave level under its surface (Gaia, Desert, Jungle,
+// Mars and the Moon: z 1 under a z 2 surface) names it here. The cave is
+// retired: its cells are unformed rock and nothing reaches it (it is not in
+// the ladder column, multiz_column) until it is cut from the map file.
+/obj/map_metadata/var/retired_cave_z = 0
+
+// Saved on the surface corner of every land whose cave levels were removed
+// (the underground level drop, phase 5c). The drop is retired with the cave
+// code; the marker stays as a type so those saves load, and does nothing.
+/obj/caves_retired_marker
+	name = "caves retired"
+	desc = "The land's caves are rock storeys now."
+	icon = null
+	anchored = TRUE
+	density = FALSE
+	opacity = FALSE
+	invisibility = 101
+	mouse_opacity = 0
+
+/obj/caves_retired_marker/ex_act(severity)
+	return
 
 /turf/wall/rockwall/bedrock
 	name = "bedrock"
@@ -35,11 +52,7 @@
 /turf/wall/rockwall/bedrock/take_damage(dam)
 	return
 
-/// Returns TRUE when this map supports digging down to an underground level.
-/proc/dug_underground_supported()
-	return map && map.dig_down_underground && building_base_maxz() == DUG_SURFACE_Z && !underground_caves_retired
-
-// An unformed cave plane costs about 14 bytes a cell until it is dug (native
+// An unformed plane costs about 14 bytes a cell until it is dug (native
 // grid plus cave area: +6 MB and +8 MB on a 1020 x 1020 plane, 2026-11-16), so
 // it is admitted beside a surface up to the largest measured one, the
 // Americas (1132 x 920 and 848 x 1224); see DUG_UNFORMED_MEASURED_CELLS.
@@ -48,13 +61,13 @@
 /proc/dug_underground_fits()
 	return world.maxx * world.maxy <= DUG_UNFORMED_MEASURED_CELLS
 
-// The cave and the levels under it are the full levels a map may add below
-// its surface. Each is added alone, the next time someone digs below the
-// deepest one; a restore recreates saved ones through the building profile
-// (building_admission.dm), which counts every underground level the map may
-// have. Unformed rock costs about 14 bytes a cell, so the underground planes
-// are left out of the charged cells: a dig is admitted whenever the other
-// added planes still fit their measured profile.
+// A mine's deeper floors are the full levels it may add under its first.
+// Each is added alone, the next time someone digs below the deepest one; a
+// restore recreates saved ones through the building profile
+// (building_admission.dm), which counts every floor the mine may have.
+// Unformed rock costs about 14 bytes a cell, so the floors are left out of the
+// charged cells: a dig is admitted whenever the other added planes still fit
+// their measured profile.
 /datum/world_z_budget/underground_admitted(target_z)
 	var/limit = underground_depth_limit()
 	if (!limit || target_z != world.maxz + 1 || !dug_underground_fits())
@@ -89,7 +102,7 @@
 	return base_z + underground_added_count()
 
 // How many open-air building levels stand above the compiled map: every added
-// level but the dug cave and an open practice level.
+// level but a mine's added floors and an open practice level.
 /// Returns how many building levels have been built above the base levels.
 /proc/building_levels_built()
 	var/built = world.maxz - building_base_maxz() - underground_added_count()
@@ -97,27 +110,23 @@
 		built--
 	return max(built, 0)
 
-// The underground levels, shallowest first: the compiled one (if the map has
-// one), then the added ones in the order they were dug. A deeper level is only
+// The underground levels (a mine's floors), shallowest first: the compiled
+// one, then the added ones in the order they were dug. A deeper level is only
 // ever added under the deepest, so the added levels' z order is their depth
 // order, and a restore, which recreates levels in z order, keeps it. Each
 // added level carries a bedrock marker in its corner, so a restored world
 // recognises its underground from the saved cells alone. The answer is kept
 // (underground_live_levels, turf_changing.dm) while those markers stand.
 var/global/underground_live_maxz = 0
-// The empty answer once the caves are retired, kept so multiz_column's cache holds.
-var/global/list/underground_retired_none
+// The empty answer on every map but a mine, kept so multiz_column's cache holds.
+var/global/list/underground_none
 
 /// Returns the list of underground level z numbers, from shallowest to deepest.
 /proc/underground_levels()
-	if (!map)
-		return list()
-	// Once the caves are retired (storey_underground_drop.dm) the map has none,
-	// and its compiled cave level, if any, is no longer one.
-	if (underground_caves_retired)
-		if (!underground_retired_none)
-			underground_retired_none = list()
-		return underground_retired_none
+	if (!map || !map.underground_compiled_z)
+		if (!underground_none)
+			underground_none = list()
+		return underground_none
 	if (underground_live_maxz && underground_live_maxz == world.maxz && !building_allocating_z)
 		var/valid = TRUE
 		for (var/z in underground_live_levels)
@@ -126,9 +135,7 @@ var/global/list/underground_retired_none
 				break
 		if (valid)
 			return underground_live_levels
-	var/list/found = list()
-	if (map.underground_compiled_z)
-		found += map.underground_compiled_z
+	var/list/found = list(map.underground_compiled_z)
 	var/limit = underground_depth_limit()
 	for (var/z = building_base_maxz() + 1, z <= world.maxz && found.len < limit, z++)
 		if (z != building_allocating_z && istype(locate(1, 1, z), /turf/wall/rockwall/bedrock))
@@ -143,28 +150,26 @@ var/global/list/underground_retired_none
 	underground_live_maxz = 0
 	return underground_levels()
 
-// How many levels this map may have under its surface, or 0 for none.
+// How many floors this map may have underground: a mine's, or 0 for none.
 /// Returns the number of underground levels this map allows.
 /proc/underground_depth_limit()
-	if (!map || underground_caves_retired)
+	if (!map || !map.underground_compiled_z)
 		return 0
-	if (map.underground_compiled_z)
-		return max(1, map.underground_depth)
-	return dug_underground_supported() ? max(0, map.underground_depth) : 0
+	return max(1, map.underground_depth)
 
 // The underground levels added above the compiled map, and how many may be.
 /// Returns how many underground levels have been added beyond the compiled one.
 /proc/underground_added_count()
 	var/list/caves = underground_levels()
-	return caves.len - (map && map.underground_compiled_z && (map.underground_compiled_z in caves) ? 1 : 0)
+	return max(caves.len - 1, 0)
 
 /// Returns how many more underground levels can be added.
 /proc/underground_added_limit()
 	var/limit = underground_depth_limit()
-	return limit ? limit - (map.underground_compiled_z ? 1 : 0) : 0
+	return limit ? limit - 1 : 0
 
-// How deep z lies: 1 for the cave under the surface, 2 under that..., 0 when
-// z is not underground.
+// How deep z lies: 1 for a mine's first floor, 2 under that..., 0 when z is
+// not underground.
 /// Returns the underground depth of level z, or 0 if it is not underground.
 /proc/underground_depth_of(z)
 	if (!z)
@@ -172,8 +177,8 @@ var/global/list/underground_retired_none
 	var/list/caves = underground_levels()
 	return caves.Find(z)
 
-// TRUE for an underground level added above the compiled map: never a
-// building level, whatever its z.
+// TRUE for a mine floor added above the compiled map: never a building
+// level, whatever its z.
 /// Returns the depth of level z if it is an added underground level.
 /proc/underground_added(z)
 	return z > building_base_maxz() && underground_depth_of(z)
@@ -184,28 +189,17 @@ var/global/list/underground_retired_none
 	var/list/caves = underground_levels()
 	return depth >= 1 && depth <= caves.len ? caves[depth] : 0
 
-// The ground level straight over the underground (z 1, or Gaia's z 2).
+// The ground level: the lowest level of the column over any underground (z 1,
+// or z 2 over a retired compiled cave). A mine has no ground over its floors.
 /// Returns the z level of the surface above the underground levels.
 /proc/underground_surface_z()
 	var/list/caves = underground_levels()
-	var/list/column
-	if (!caves.len)
-		// A retired compiled cave stays under the surface but out of the column.
-		if (underground_caves_retired && map && map.underground_compiled_z)
-			column = multiz_column()
-			return column.len ? column[1] : DUG_SURFACE_Z
-		return DUG_SURFACE_Z
-	column = multiz_column()
+	var/list/column = multiz_column()
 	return column.len > caves.len ? column[caves.len + 1] : DUG_SURFACE_Z
 
-// The physical z of the dug cave (the first added underground level of a
-// single-level map), or 0.
-/// Returns the z level of the first dug underground level, or 0 if none.
-/proc/dug_underground_z()
-	if (!dug_underground_supported())
-		return 0
-	var/list/caves = underground_levels()
-	return caves.len ? caves[1] : 0
+/// Returns TRUE when level z is the map's retired compiled cave: it stays allocated but nothing reaches it.
+/proc/underground_retired_level(z)
+	return z && map && map.retired_cave_z && z == map.retired_cave_z
 
 // Every level from the deepest underground up to the highest open-air level,
 // in the order a ladder climbs them. BYOND only appends levels, so a level's
@@ -611,14 +605,8 @@ var/global/dug_underground_forming = FALSE
 		return "The ground is settling. Try again shortly."
 	return world_z_budget.error(world.maxz + 1, "underground")
 
-/// Returns the reason nobody can dig to the first underground level, or null if they can.
-/proc/dug_underground_error()
-	if (!dug_underground_supported())
-		return "There is only bedrock below."
-	return underground_dig_error(1)
-
-// Allocates the underground level at depth as unformed rock, under the
-// deepest one. Returns TRUE once it exists.
+// Allocates a mine's floor at depth as unformed rock, under the deepest one.
+// Returns TRUE once it exists.
 /// Creates the underground level at depth if it does not exist. Returns TRUE when it exists.
 /proc/underground_create(depth = 1)
 	if (underground_z_at(depth))
@@ -658,12 +646,6 @@ var/global/dug_underground_forming = FALSE
 	log_game("Underground level [depth] created at z [target_z] ([world.maxx]x[world.maxy]), unformed.")
 	return underground_z_at(depth) == target_z
 
-/// Creates the first underground level. Returns TRUE when it exists.
-/proc/dug_underground_create()
-	if (!dug_underground_supported())
-		return FALSE
-	return underground_create(1)
-
 // Restored worlds: the load regenerates unformed cells in the world's default
 // area, so the cave area is put back on them, and formed cells get the
 // lighting that startup did not build (it ran before the level existed).
@@ -691,39 +673,6 @@ var/global/dug_underground_forming = FALSE
 			caves.contents.Add(strays)
 		dug_underground_light_level(z)
 
-// Starts every world with its cave level (unformed rock costs about five
-// bytes a cell), after the startup import settles like the standing building
-// level: a restore recreates a saved cave itself, and adding a level while a
-// save waits to load would refuse that save. The standing open-air level waits
-// for this, so the cave is always the first added level.
-var/global/dug_underground_boot_done = FALSE
-
-/// Tries to set up the underground level at boot. Returns TRUE when done.
-/proc/dug_underground_boot_try()
-	if (!map)
-		return FALSE
-	underground_level_z() // A compiled underground starts forming at once.
-	if (!dug_underground_supported() || dug_underground_z())
-		dug_underground_boot_done = TRUE
-		return TRUE
-	if (!building_standing_ready())
-		return FALSE
-	if (!dug_underground_create())
-		world.log << "Underground level refused: [world_z_budget.last_error ? world_z_budget.last_error : dug_underground_error()]"
-	dug_underground_boot_done = TRUE
-	return TRUE
-
-/// Startup hook that begins setting up the dug underground level.
-/hook/startup/proc/dug_underground_level()
-	dug_underground_boot_loop()
-	return TRUE
-
-/// Retries underground setup every few seconds until it succeeds.
-/proc/dug_underground_boot_loop()
-	set waitfor = FALSE
-	while (!dug_underground_boot_try())
-		sleep(5 SECONDS)
-
 // Shoring a tunnel is craftsmanship (crafting, squared); the digging itself
 // is labour (work_speed.dm) with the shovel in hand.
 /// Returns how long user takes to dig, given base time and their crafting skill and tool.
@@ -738,10 +687,9 @@ var/global/dug_underground_boot_done = FALSE
 	user.adaptStat("crafting", 1)
 	user.adaptStat("strength", 1)
 
-// Tunnel digging on every map with an underground: from the surface down
-// into the cave, and from any underground level up, or down into the next
-// level while the map's depth allows. Returns TRUE when it handled the
-// request, FALSE to fall back to the older fixed-level tunnel code.
+// Tunnel digging in a mine: from any floor up, or down into the next floor
+// while the mine's depth allows. Returns TRUE when it handled the request,
+// FALSE to fall back to the older fixed-level tunnel code.
 /// Lets user start digging a tunnel from where they stand. Returns TRUE if it handled the action.
 /proc/dug_underground_tunnel(mob/living/human/user)
 	if (!istype(user) || !underground_depth_limit())
@@ -759,8 +707,6 @@ var/global/dug_underground_boot_done = FALSE
 		return TRUE
 	var/depth = underground_depth_of(here.z)
 	if (!depth)
-		if (here.z == underground_surface_z())
-			return dug_underground_tunnel_down(user, here, 1)
 		return FALSE
 	if (depth < underground_depth_limit())
 		var/way = WWinput(user, "Dig up to the level above, or down into the rock below?", "Tunnel", "Down", list("Down", "Up", "Cancel"))
@@ -898,15 +844,17 @@ var/global/dug_underground_boot_done = FALSE
 #undef DUG_POCKET_LIMIT
 
 // Admin > Debug: what every level holds, so staff can see how far play has
-// reached into the cave and the open-air levels (docs/underground-level.md).
+// reached into a mine's floors and the open-air levels.
 /// Returns the name used for level z in the level report.
 /proc/level_report_name(z)
 	if (z == practice_room_z)
 		return "practice rooms"
+	if (underground_retired_level(z))
+		return "retired cave (compiled)"
 	var/depth = underground_depth_of(z)
 	if (depth)
 		var/where = z > building_base_maxz() ? "added" : "compiled"
-		return depth == 1 ? "cave ([where])" : "underground [depth] ([where])"
+		return "mine floor [depth] ([where])"
 	if (z <= building_base_maxz())
 		return "ground"
 	return "open air"
@@ -927,7 +875,7 @@ var/global/dug_underground_boot_done = FALSE
 /client/proc/underground_level_report()
 	set category = "Debug"
 	set name = "Level Report"
-	set desc = "Formed cells on every level: the cave's dug rock and what stands on the open-air levels."
+	set desc = "Formed cells on every level: a mine's dug rock and what stands on the open-air levels."
 	if (!check_rights(R_DEBUG))
 		return
 	to_chat(src, "Counting [world.maxz] level(s) of [world.maxx] x [world.maxy]...")
