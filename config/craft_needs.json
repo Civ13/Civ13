@@ -1088,5 +1088,17 @@
       "/obj/item/stack/material/rope": 2,
       "/obj/item/machine_part/bearing": 1
     }
+  },
+  "/obj/structure/loft_stairs/scaffold": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/loft_stairs/scaffold/bamboo": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
+    }
   }
 }
