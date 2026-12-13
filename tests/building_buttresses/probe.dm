@@ -50,11 +50,11 @@ var/vr_runtime_error = FALSE
 /proc/vr_checks()
 	// A buttress against a stone wall: one storey more, and it faces the wall.
 	var/obj/covers/stone_wall/SW = new /obj/covers/stone_wall(locate(5, 5, 1))
-	vr_check(SW.building_support_tier() == 4, "a bare stone wall carries 4 storeys")
+	vr_check(SW.building_support_tier() == BUILDING_TIER_STONE, "a bare stone wall carries what stone does")
 	var/obj/structure/building_brace/B = new /obj/structure/building_brace(locate(5, 4, 1))
 	B.set_dir(NORTH)
 	vr_check(B.building_brace_wall() == SW, "the buttress braces the wall north of it")
-	vr_check(SW.building_support_tier() == 5, "a buttressed stone wall carries 5 storeys")
+	vr_check(SW.building_support_tier() == BUILDING_TIER_STONE + 1, "a buttressed stone wall carries a storey more")
 	vr_check(building_support_reach(SW) == 1, "a plain buttress does not widen the span")
 
 	// It turns to face a wall it can serve.
@@ -67,7 +67,7 @@ var/vr_runtime_error = FALSE
 	var/obj/covers/wood_wall/WW = new /obj/covers/wood_wall(locate(25, 5, 1))
 	var/obj/structure/building_brace/B3 = new /obj/structure/building_brace(locate(25, 4, 1))
 	B3.set_dir(NORTH)
-	vr_check(!B3.building_brace_wall() && WW.building_support_tier() == 2, "a buttress does nothing for a plank wall")
+	vr_check(!B3.building_brace_wall() && WW.building_support_tier() == BUILDING_TIER_WOOD, "a buttress does nothing for a plank wall")
 	vr_check(B3.brace_dismantle_check(null), "a buttress bracing nothing can come down")
 
 	// A flying buttress two tiles out: one storey more and a wider span.
@@ -75,14 +75,14 @@ var/vr_runtime_error = FALSE
 	var/obj/structure/building_brace/flying/F = new /obj/structure/building_brace/flying(locate(15, 3, 1))
 	F.set_dir(NORTH)
 	vr_check(F.building_brace_wall() == FW, "the flying buttress reaches a wall two tiles off")
-	vr_check(FW.building_support_tier() == 5 && building_support_reach(FW) == 2, "a flying buttress adds a storey and widens the span")
+	vr_check(FW.building_support_tier() == BUILDING_TIER_STONE + 1 && building_support_reach(FW) == 2, "a flying buttress adds a storey and widens the span")
 
 	// A corbel lets a wall hold a slab a tile further out, but adds no storey.
 	var/obj/covers/wood_wall/CW = new /obj/covers/wood_wall(locate(10, 5, 1))
 	var/obj/structure/building_brace/corbel/wood/C = new /obj/structure/building_brace/corbel/wood(locate(10, 4, 1))
 	C.set_dir(NORTH)
 	vr_check(!C.density, "people walk under a corbel")
-	vr_check(C.building_brace_wall() == CW && building_support_reach(CW) == 2 && CW.building_support_tier() == 2, "a corbel lets a plank wall carry an overhang")
+	vr_check(C.building_brace_wall() == CW && building_support_reach(CW) == 2 && CW.building_support_tier() == BUILDING_TIER_WOOD, "a corbel lets a plank wall carry an overhang")
 
 	// A blow that pushes the wall towards its buttress meets double resistance.
 	var/obj/covers/stone_wall/plain = new /obj/covers/stone_wall(locate(5, 10, 1))
@@ -101,9 +101,9 @@ var/vr_runtime_error = FALSE
 	var/turf/wall/TW = new /turf/wall(locate(28, 10, 1), "stone")
 	var/obj/structure/building_brace/B4 = new /obj/structure/building_brace(locate(28, 9, 1))
 	B4.set_dir(NORTH)
-	vr_check(TW.building_support_tier() == 5, "a buttressed mapped wall carries 5 storeys")
+	vr_check(TW.building_support_tier() == BUILDING_TIER_STONE + 1, "a buttressed mapped wall carries a storey more")
 
 	// Losing the buttress loses the bonus.
 	qdel(B)
-	vr_check(SW.building_support_tier() == 4, "a broken buttress no longer helps")
+	vr_check(SW.building_support_tier() == BUILDING_TIER_STONE, "a broken buttress no longer helps")
 	vr_check(is_structure_impact_part(F) && F.density, "a flying buttress pier is a solid building part")

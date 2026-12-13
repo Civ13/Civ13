@@ -606,6 +606,7 @@
 	name = "fence gate"
 	override_opacity = TRUE
 	opacity = FALSE
+	fence_join_update_around(get_turf(src))
 
 /obj/structure/simple_door/fence/picket
 	basic_icon = "picketfence"

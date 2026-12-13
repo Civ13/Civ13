@@ -13,10 +13,12 @@
 		icon_state = pick(random_icon_states)
 	..()
 	cleanables += src
+	cleanable_cell_file()
 	schedule_environment_decay()
 
 /obj/effect/decal/cleanable/Destroy()
 	unregister_decay()
+	cleanable_cell_unfile()
 	cleanables -= src
 	..()
 
@@ -29,15 +31,19 @@
 /obj/effect/decal/cleanable/persistence_runtime_var(key)
 	if (key == "decay_deadline" || key == "decay_index")
 		return TRUE
+	if (key == "cleanable_cell")
+		return TRUE
 	return ..()
 
 /obj/effect/decal/cleanable/after_load()
 	..()
 	unregister_decay()
+	cleanable_cell_file()
 	schedule_environment_decay()
 
 /obj/effect/decal/cleanable/Del()
 	unregister_decay()
+	cleanable_cell_unfile()
 	cleanables -= src
 	return ..()
 

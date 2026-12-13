@@ -22,8 +22,9 @@ merged and its full restart contract passes.
 A roof builder adds a linked floor on the level above. Floor covers placed over
 open air add the matching roof below. Ground-level floor finishes retain their
 existing behavior. Existing mapped roofs and tent canopies are not converted.
-Grounded wood supports permit two storeys, stone/clay four, concrete walls and pillars six, and
-metal eight; all supporting levels must have sufficient strength. Soft ground
+Grounded supports permit the storeys of their material (`code/__defines/building_tiers.dm`):
+light walls two, timber four, clay brick six, stone and brick ten, concrete walls and pillars
+twenty, and steel thirty-six; all supporting levels must have sufficient strength. Soft ground
 carries two storeys: taller buildings need their ground-floor supports on rock,
 mapped masonry or a stone, brick, concrete or metal floor. New roofs from the
 second storey up also need a support within one tile or two supports on

@@ -121,3 +121,23 @@ Pole hooks: `carries_tier()`, `span_coil_type()` and `span_rise()`.
 A substation transformer (99%, 5 MW) steps HV down to MV for a town; Alt-click
 while it is off steps a station's MV up onto the line. The mercury-arc
 rectifier (95%, 2 MW, one way only) turns a large AC supply into DC.
+
+## Frequency
+
+An AC grid has a frequency (`machinery/power_frequency.dm`), shown on the
+cable and the meter: 50 Hz less up to 0.5 Hz of governor droop at full load,
+plus a drift of a few hundredths of a hertz that differs from grid to grid.
+DC grids have none.
+
+When supply falls short (an engine stops, a line is cut), the spinning
+machines on the grid (engines and `civ_generator`s with `spinning`, which
+transformers, rectifiers, shore ports and interconnectors are not) carry a
+shortfall up to a tenth of their output for five seconds while the frequency
+sags. Running loads keep their share and new loads are refused. When the time
+runs out, or at once for a larger shortfall, under-frequency shedding drops
+ordinary loads, then priority loads, as before.
+
+A breaker or isolator that would join two live AC grids must be closed in
+step. A synchroscope secured on its tile shows both frequencies and how far
+apart the grids are; it reads in step within 20 degrees and 0.2 Hz. Closing
+out of step trips the device at once and wears the engines on both grids.

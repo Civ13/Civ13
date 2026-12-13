@@ -14,10 +14,11 @@
 /obj/covers
 	var/finish_color = null   // "#rrggbb" of the coat, or null when bare
 	var/finish_applied = 0    // world.realtime the coat went on
+	var/finish_kind = null    // null for limewash, else "distemper", "oil" or "emulsion" (era_paints.dm)
 
 /// Returns TRUE when the applied finish has worn off.
 /obj/covers/proc/finish_faded()
-	return finish_color && world.realtime - finish_applied > FINISH_LIFE
+	return finish_color && world.realtime - finish_applied > (finish_kind ? era_paint_life(finish_kind) : FINISH_LIFE)
 
 /obj/covers/home_finished()
 	return finish_color && !finish_faded()
@@ -38,6 +39,10 @@
 /obj/covers/proc/finish_name()
 	if (!finish_color)
 		return null
+	// Distemper, oil and emulsion name themselves (era_paints.dm).
+	var/era_name = era_paint_finish_name(finish_kind, wood && !wall)
+	if (era_name)
+		return era_name
 	if (finish_color == FINISH_LIME)
 		return (wood && !wall) ? "limed" : "limewashed"
 	return (wood && !wall) ? "stained" : "painted"
@@ -53,10 +58,16 @@
 // The colour of the paint in a container, or null if it holds too little.
 /// Returns the paint color of container C if it holds enough paint for a coat, otherwise null.
 /proc/finish_container_color(obj/item/weapon/reagent_containers/C, amount = FINISH_COAT)
-	if (!C || !C.reagents || !C.reagents.has_reagent("paint", amount))
+	var/datum/reagent/paint/P = finish_container_paint(C, amount)
+	return P ? (P.color || FINISH_LIME) : null
+
+/// Returns the paint reagent (limewash or an era paint) in container C with at least amount units, or null.
+/proc/finish_container_paint(obj/item/weapon/reagent_containers/C, amount = FINISH_COAT)
+	if (!C || !C.reagents)
 		return null
 	for (var/datum/reagent/paint/P in C.reagents.reagent_list)
-		return P.color || FINISH_LIME
+		if (P.volume >= amount)
+			return P
 	return null
 
 /// Applies the finish from container C to this cover for user. Returns TRUE on success.
@@ -66,17 +77,24 @@
 	var/colour = finish_container_color(C)
 	if (!colour)
 		return FALSE
+	var/datum/reagent/paint/kind = finish_container_paint(C)
+	if (!era_paint_known(user, kind.id))
+		to_chat(user, "<span class='warning'>You don't know how to work [kind.name] onto a wall.</span>")
+		return TRUE
 	if (!C.is_open_container())
 		to_chat(user, "<span class='warning'>Open \the [C] first.</span>")
 		return TRUE
 	user.visible_message("[user] starts coating \the [src].", "You start coating \the [src].")
 	if (!do_after(user, FINISH_TIME, src))
 		return TRUE
+	kind = finish_container_paint(C)
 	colour = finish_container_color(C)
-	if (!colour)
+	if (!colour || !kind)
 		return TRUE
-	C.reagents.remove_reagent("paint", FINISH_COAT)
+	var/kind_id = kind.id
+	C.reagents.remove_reagent(kind_id, FINISH_COAT)
 	finish_color = colour
+	finish_kind = era_paint_kind(kind_id)
 	finish_applied = world.realtime
 	update_icon()
 	to_chat(user, "<span class='notice'>\The [src] is [finish_name()].</span>")

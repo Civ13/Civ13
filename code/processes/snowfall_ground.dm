@@ -10,6 +10,9 @@
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required || world.time < snowfall_ground_next)
 		return
 	snowfall_ground_next = world.time + SNOWFALL_GROUND_INTERVAL
+	if (!weather_anywhere())
+		snowfall_ground_melt_pass()
+		return
 	var/checks = min(SNOWFALL_GROUND_BATCH, snowfall_ground.len)
 	while (checks-- > 0 && snowfall_ground.len)
 		if (snowfall_ground_cursor > snowfall_ground.len)

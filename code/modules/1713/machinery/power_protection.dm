@@ -219,6 +219,8 @@
 	if (!in_service())
 		to_chat(H, "Secure it on a cable first.")
 		return
+	if (open && !close_in_sync(H))
+		return
 	open = !open
 	tripped = FALSE
 	to_chat(H, "You [open ? "open" : "close"] \the [src].")

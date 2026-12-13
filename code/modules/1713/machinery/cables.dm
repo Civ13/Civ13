@@ -130,6 +130,7 @@ By design, d1 is the smallest direction and d2 is the highest
 	grid_current_examine(user)
 	grid_voltage_examine(user)
 	grid_rating_examine(user)
+	grid_frequency_examine(user)
 	if (cable_shorted(src))
 		to_chat(user, "<span class='warning'>Bare cable on the open seabed shorts out in the sea and carries nothing. Lay subsea cable here.</span>")
 
@@ -357,7 +358,7 @@ var/global/cable_identity_sequence = 0
 
 /obj/structure/cable/persistence_runtime_var(key)
 	// Leads are redrawn from the restored attachments (update_power_leads).
-	if (key in list("overlays", "grid_serial", "component_id", "component_size", "rebuild_visits", "rebuild_time", "rebuild_engines", "riser_links", "grid_wire_loss", "grid_denials", "component_denials", "grid_current", "grid_mixed_idle", "grid_storage_idle", "grid_rating", "grid_overload_since", "protection_open"))
+	if (key in list("overlays", "grid_serial", "component_id", "component_size", "rebuild_visits", "rebuild_time", "rebuild_engines", "riser_links", "grid_wire_loss", "grid_denials", "component_denials", "grid_current", "grid_mixed_idle", "grid_storage_idle", "grid_rating", "grid_overload_since", "protection_open", "grid_frequency", "grid_inertia", "grid_sag_since"))
 		return TRUE
 	return ..()
 
@@ -626,7 +627,11 @@ var/global/cable_identity_sequence = 0
 	grid_wire_loss = wire_loss
 	// A source or connection can go away between draws. Reconcile the live
 	// reservations immediately: standard loads go before priority loads.
-	if (demand > capacity)
+	// power_frequency.dm: spinning machines carry a small shortfall for a few
+	// seconds while an AC grid's frequency sags, before loads are shed.
+	var/inertia = current == POWER_AC ? power_grid_inertia(running_engines, generators) : 0
+	var/sag_since = current == POWER_AC ? power_grid_ride_through(demand, capacity, inertia) : 0
+	if (demand > capacity && !sag_since)
 		demand -= shed_grid_reservations(cables, demand - capacity, FALSE)
 		if (demand > capacity)
 			demand -= shed_grid_reservations(cables, demand - capacity, TRUE)
@@ -643,7 +648,8 @@ var/global/cable_identity_sequence = 0
 		var/shortage = request - (capacity - demand + reserved)
 		if (shortage > 0 && requester.grid_power_priority && request <= capacity && can_preempt_ordinary_loads(cables, shortage))
 			demand -= shed_grid_reservations(cables, shortage, FALSE, requester)
-		if (capacity > 0 && capacity - demand + reserved >= request)
+		// A load already running keeps its share while the frequency sags.
+		if (capacity > 0 && (capacity - demand + reserved >= request || (sag_since && reserved > 0 && reserved >= request)))
 			power_consumers[requester] = request
 			if (grid_denials)
 				grid_denials -= requester
@@ -668,6 +674,7 @@ var/global/cable_identity_sequence = 0
 			CB.grid_denials = null
 	if (!identity)
 		identity = grid_identity()
+	var/frequency = current == POWER_AC ? power_grid_frequency(identity, demand, capacity, inertia) : 0
 	for (var/obj/structure/cable/CB in cables)
 		CB.component_denials = denials
 		CB.currentflow = demand
@@ -682,6 +689,9 @@ var/global/cable_identity_sequence = 0
 		CB.grid_mixed_idle = mixed_idle
 		CB.grid_storage_idle = storage_idle
 		CB.grid_rating = rating
+		CB.grid_inertia = inertia
+		CB.grid_sag_since = sag_since
+		CB.grid_frequency = frequency
 	if (demand > 0 && (protections || (rating > 0 && demand > rating) || grid_overload_since))
 		power_grid_protect(cables, protections, demand, rating, weakest)
 	return requester ? accepted : capacity

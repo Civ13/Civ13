@@ -130,7 +130,7 @@
 	storey_plan_probe_assert(me[1] == 11 - S["ox"] && me[2] == S["oy"] - 11, "viewer_marked")
 	var/found_pillar = FALSE
 	for (var/list/sup in S["supports"])
-		if (sup[1] == 12 - S["ox"] && sup[2] == S["oy"] - 12 && sup[5] == 2 && sup[6] == 4)
+		if (sup[1] == 12 - S["ox"] && sup[2] == S["oy"] - 12 && sup[5] == 2 && sup[6] == BUILDING_TIER_STONE)
 			found_pillar = TRUE
 	storey_plan_probe_assert(found_pillar, "pillar_reach_ring")
 

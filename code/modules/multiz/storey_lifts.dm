@@ -19,11 +19,29 @@
 //     so the shaft serves every floor under the roof.
 // Nothing ticks. The car's floor is saved like any loft floor, so a car up in
 // its shaft is still there after a restart.
+//
+// The ride is drawn, for players nearby only: while the car is wound, it, its
+// floor and its riders drift the way it goes (pixel_z, one animate each), and
+// a rider's camera goes with them, so the world slides past. At the new storey
+// they glide in from the far side and settle. A ride that stops short eases
+// back. The drawing never changes where anything is.
 
-#define STOREY_LIFT_MAX 8
+// Storeys a car rides up or down its shaft from where it stands: every storey a house can have.
+#define STOREY_LIFT_MAX BUILDING_TIER_STEEL
 #define STOREY_LIFT_BLOCKED 0
 #define STOREY_LIFT_OPEN 1
 #define STOREY_LIFT_FLOOR 2
+// Pixels the car drifts the way it goes while it is wound.
+#define STOREY_LIFT_DRIFT 10
+// Pixels short of the new storey it glides in from, and the deciseconds it takes.
+#define STOREY_LIFT_ARRIVE 8
+#define STOREY_LIFT_SETTLE 5
+// Tiles within which a player has to be for the ride to be drawn.
+#define STOREY_LIFT_GLIDE_RANGE 12
+
+/obj/structure/lift_platform
+	// What the ride is drawing, while it is wound: atom = its pixel_z before the ride.
+	var/tmp/list/storey_glide_bases = null
 
 /obj/structure/loft/lift_car
 	name = "lift car"
@@ -178,32 +196,98 @@
 	var/turf/start = loc
 	moving = TRUE
 	visible_message(SPAN_NOTICE(hand_wound(drive) ? "[user] starts winding \the [src] [s > from ? "up" : "down"]." : "\The [src] starts to move [s > from ? "up" : "down"]."))
-	var/done = do_after(user, travel_time(drive, steps), rider ? src : user)
+	var/time = travel_time(drive, steps)
+	storey_glide_depart(list(src, storey_car_floor(from)) + riders(), s > from ? 1 : -1, time)
+	var/done = do_after(user, time, rider ? src : user)
 	if (D && !QDELETED(D))
 		D.run_icon(FALSE)
 	moving = FALSE
-	if (QDELETED(src) || QDELETED(user) || !done || loc != start || storey_fitting != from)
-		return FALSE
-	if (rider && !freight_operator(user))
+	if (QDELETED(src) || QDELETED(user) || !done || loc != start || storey_fitting != from || (rider && !freight_operator(user)))
+		storey_glide_settle(0)
 		return FALSE
 	return storey_finish_travel(user, s)
 
 /// Completes a ride to storey s after the wait, with a fresh look at the shaft and the load. Returns TRUE on arrival.
 /obj/structure/lift_platform/proc/storey_finish_travel(mob/living/user, s)
 	var/list/carried = riders()
+	var/from = storey_fitting
 	var/refusal = storey_load_refusal(carried)
 	if (refusal)
 		to_chat(user, SPAN_WARNING(refusal))
+		storey_glide_settle(0)
 		return FALSE
 	for (var/mob/living/M in loc)
 		if (!(M in carried) && storey_of(M) == s)
 			to_chat(user, SPAN_WARNING("[M] is standing in the way at the [storey_lift_stop_name(s)]."))
+			storey_glide_settle(0)
 			return FALSE
 	if (!(s in storey_stops()) || !storey_lift_arrive(s, carried))
 		to_chat(user, SPAN_WARNING("The shaft is blocked."))
+		storey_glide_settle(0)
 		return FALSE
+	storey_glide_settle(s > from ? 1 : -1, list(src, storey_car_floor(s)) + carried)
 	visible_message(SPAN_NOTICE("\The [src] stops at the [storey_lift_stop_name(s)]."))
 	return TRUE
+
+/// Returns TRUE when a player is within STOREY_LIFT_GLIDE_RANGE of T on its level, so a ride there is worth drawing.
+/proc/storey_lift_glide_watched(turf/T)
+	if (!T)
+		return FALSE
+	for (var/client/C in clients)
+		var/turf/there = get_turf(C.mob)
+		if (there && there.z == T.z && get_dist(T, there) <= STOREY_LIFT_GLIDE_RANGE)
+			return TRUE
+	return FALSE
+
+/// Returns the client whose camera rides along with A, or null (nobody playing it, or looking through a scope).
+/proc/storey_lift_glide_camera(atom/movable/A)
+	var/mob/living/human/H = A
+	if (!istype(H) || !H.client || H.looking || H.client.pixel_x || H.client.pixel_y)
+		return null
+	return H.client
+
+/// Starts what rides this lift (parts: the car, its floor, its riders) drifting up (way 1) or down (way -1) over time deciseconds while it is wound.
+/obj/structure/lift_platform/proc/storey_glide_depart(list/parts, way, time)
+	storey_glide_bases = null
+	if (storey_lift_glide_watched(get_turf(src)))
+		storey_glide_start(parts, way, time)
+
+/// Draws the drift of storey_glide_depart for whoever watches, keeping each part's pixel_z to put back.
+/obj/structure/lift_platform/proc/storey_glide_start(list/parts, way, time)
+	storey_glide_bases = list()
+	for (var/atom/movable/A in parts)
+		if (QDELETED(A) || (A in storey_glide_bases))
+			continue
+		storey_glide_bases[A] = A.pixel_z
+		animate(A, pixel_z = A.pixel_z + way * STOREY_LIFT_DRIFT, time = time, easing = SINE_EASING | EASE_IN)
+		var/client/C = storey_lift_glide_camera(A)
+		if (C)
+			animate(C, pixel_z = way * STOREY_LIFT_DRIFT, time = time, easing = SINE_EASING | EASE_IN)
+
+/// Ends the ride's drawing. Arrived up (way 1) or down (way -1), parts glide in from the far side and settle; otherwise everything eases back where it stood.
+/obj/structure/lift_platform/proc/storey_glide_settle(way, list/parts = null)
+	var/list/bases = storey_glide_bases
+	storey_glide_bases = null
+	if (!bases)
+		return
+	if (!way)
+		parts = list()
+	for (var/atom/movable/A in bases)
+		if (!QDELETED(A) && !(A in parts))
+			animate(A, pixel_z = bases[A], time = STOREY_LIFT_SETTLE, easing = SINE_EASING | EASE_OUT)
+			var/client/C = storey_lift_glide_camera(A)
+			if (C)
+				animate(C, pixel_z = 0, time = STOREY_LIFT_SETTLE, easing = SINE_EASING | EASE_OUT)
+	for (var/atom/movable/A in parts)
+		if (QDELETED(A))
+			continue
+		var/base = (A in bases) ? bases[A] : A.pixel_z
+		A.pixel_z = base - way * STOREY_LIFT_ARRIVE
+		animate(A, pixel_z = base, time = STOREY_LIFT_SETTLE, easing = SINE_EASING | EASE_OUT)
+		var/client/C = storey_lift_glide_camera(A)
+		if (C)
+			C.pixel_z = -way * STOREY_LIFT_ARRIVE
+			animate(C, pixel_z = 0, time = STOREY_LIFT_SETTLE, easing = SINE_EASING | EASE_OUT)
 
 /// Moves this lift and what rides it to storey s of its shaft, bringing the car's floor along. Returns FALSE (and leaves all as it was) when any of it can't go.
 /obj/structure/lift_platform/proc/storey_lift_arrive(s, list/carried)
@@ -260,3 +344,7 @@
 #undef STOREY_LIFT_BLOCKED
 #undef STOREY_LIFT_OPEN
 #undef STOREY_LIFT_FLOOR
+#undef STOREY_LIFT_DRIFT
+#undef STOREY_LIFT_ARRIVE
+#undef STOREY_LIFT_SETTLE
+#undef STOREY_LIFT_GLIDE_RANGE
