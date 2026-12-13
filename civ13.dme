@@ -1553,6 +1553,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\factory.dm"
 #include "code\modules\1713\machinery\modular_vehicles\car_workshop.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_keys.dm"
+#include "code\modules\1713\machinery\modular_vehicles\vehicle_ground.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_load.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_turn_out.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_weights.dm"
