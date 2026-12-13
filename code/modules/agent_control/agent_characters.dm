@@ -697,7 +697,10 @@
 	var/list/nearby = list()
 	if (here)
 		for (var/atom/movable/AM in view(radius, M))
-			if (AM == M || !isturf(AM.loc) || AM.invisibility > M.see_invisible || !AM.name || trapdoor_cover_hidden_from(AM, M))
+			if (AM == M || !isturf(AM.loc) || AM.invisibility > M.see_invisible || !AM.name)
+				continue
+			// A trapdoor hidden under a rug or furniture, unless it knows (trapdoor_covers.dm).
+			if (trapdoor_cover_hidden_from(AM, M))
 				continue
 			if (nearby.len >= 64)
 				break
