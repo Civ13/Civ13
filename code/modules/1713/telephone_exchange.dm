@@ -28,9 +28,10 @@
 	var/tmp/obj/item/weapon/telephone/patch_target = null
 	var/tmp/patch_deadline = 0
 
-/obj/item/weapon/telephone/switchboard/New()
+// Keeps the compiled description (examine shows the number), so a load never moves desc off its default.
+/obj/item/weapon/telephone/switchboard/new_phonenumber()
 	..()
-	desc = "A cabinet of jacks and patch cords. Callers on the phone lines beside it ring its number, [phonenumber], and the operator patches them through to a phone on any of those lines."
+	desc = initial(desc)
 
 /obj/item/weapon/telephone/switchboard/update_icon()
 	icon_state = (ringing || connected) ? "switchboard_lit" : "switchboard"
