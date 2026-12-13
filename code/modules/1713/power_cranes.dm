@@ -9,6 +9,9 @@
 #define POWER_CRANE_FACTOR 0.35
 #define POWER_CRANE_MIN_TIME 10
 #define TOWER_CRANE_FUEL_UNITS 5 // units of motor fuel a haul
+#define TOWER_CRANE_STOREYS 6    // storeys a tower crane hauls with no mast sections added
+#define TOWER_CRANE_MAST_MAX 4   // mast sections that can be built into it
+#define TOWER_CRANE_MAST_STEEL 5 // steel sheets a mast section
 
 // Hauls one unit of each solid fuel pays for.
 var/global/list/steam_crane_fuel_rates = list(
@@ -22,6 +25,7 @@ var/global/list/tower_crane_fuels = list("diesel", "biodiesel", "gasoline")
 	icon_state = "steam_crane"
 	base_state = "steam_crane"
 	reach = 4
+	storey_levels = 3
 	var/fuel = 0 // hauls it can still make
 	var/fuel_limit = 40
 	var/no_fuel_text = "has no steam. Load coal, charcoal or wood first."
@@ -94,6 +98,37 @@ var/global/list/tower_crane_fuels = list("diesel", "biodiesel", "gasoline")
 	fuel_limit = 60
 	no_fuel_text = "has an empty tank. Pour in diesel, biodiesel or gasoline first."
 	lift_levels = 3
+	storey_levels = TOWER_CRANE_STOREYS
+	var/mast_sections = 0 // each one lets it haul a storey higher
+
+/obj/structure/workshop_machine/shear_legs/crane/steam/tower/examine(mob/user, distance)
+	..(user, distance)
+	to_chat(user, SPAN_NOTICE("Its mast has [mast_sections] of [TOWER_CRANE_MAST_MAX] added sections: it raises or lowers a load up to [storey_levels] storeys. [mast_sections < TOWER_CRANE_MAST_MAX ? "Use [TOWER_CRANE_MAST_STEEL] steel sheets on it to climb the mast a section higher." : ""]"))
+
+/obj/structure/workshop_machine/shear_legs/crane/steam/tower/after_load()
+	..()
+	mast_sections = clamp(round(mast_sections), 0, TOWER_CRANE_MAST_MAX)
+	storey_levels = TOWER_CRANE_STOREYS + mast_sections
+
+/obj/structure/workshop_machine/shear_legs/crane/steam/tower/attackby(obj/item/I, mob/living/human/H)
+	if (!istype(H) || !istype(I, /obj/item/stack/material/steel))
+		return ..()
+	var/obj/item/stack/material/steel/S = I
+	if (mast_sections >= TOWER_CRANE_MAST_MAX)
+		to_chat(H, SPAN_WARNING("\The [src]'s mast is as tall as it can stand."))
+		return
+	if (busy)
+		to_chat(H, SPAN_WARNING("\The [src] is hauling a load."))
+		return
+	if (S.amount < TOWER_CRANE_MAST_STEEL)
+		to_chat(H, SPAN_WARNING("A mast section takes [TOWER_CRANE_MAST_STEEL] steel sheets."))
+		return
+	H.visible_message(SPAN_NOTICE("[H] starts bolting a new section into \the [src]'s mast."), SPAN_NOTICE("You start bolting a new section into \the [src]'s mast."))
+	if (!do_after(H, 80, src) || QDELETED(src) || QDELETED(S) || busy || mast_sections >= TOWER_CRANE_MAST_MAX || !within_reach(src, H) || !S.use(TOWER_CRANE_MAST_STEEL))
+		return
+	mast_sections++
+	storey_levels = TOWER_CRANE_STOREYS + mast_sections
+	H.visible_message(SPAN_NOTICE("[H] climbs \the [src]'s mast a section higher."), SPAN_NOTICE("The mast now lets \the [src] haul up to [storey_levels] storeys."))
 
 /obj/structure/workshop_machine/shear_legs/crane/steam/tower/take_fuel(obj/item/I, mob/living/human/H)
 	var/obj/item/weapon/reagent_containers/C = I
@@ -166,3 +201,6 @@ var/global/list/tower_crane_fuels = list("diesel", "biodiesel", "gasoline")
 #undef POWER_CRANE_FACTOR
 #undef POWER_CRANE_MIN_TIME
 #undef TOWER_CRANE_FUEL_UNITS
+#undef TOWER_CRANE_STOREYS
+#undef TOWER_CRANE_MAST_MAX
+#undef TOWER_CRANE_MAST_STEEL

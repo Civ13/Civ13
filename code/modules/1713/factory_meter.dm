@@ -34,7 +34,7 @@ var/global/list/fluid_meters = list()
 /// Returns the fluid network of the pipe on this tile, or null.
 /obj/structure/fluid_meter/proc/network()
 	for (var/obj/structure/fluid_pipe/P in loc)
-		if (P.network)
+		if (P.network && storey_of(P) == storey_of(src))
 			return P.network
 	return null
 

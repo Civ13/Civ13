@@ -166,6 +166,14 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 					TF.ChangeTurf (/turf/floor/dirt/flooded)
 				else if (istype(TF, /turf/floor/dirt/ploughed))
 					TF.ChangeTurf (/turf/floor/dirt)
+		// Banks, cliffs and climbs too steep for the load (vehicle_ground.dm).
+		var/grade_refusal = terrain_grade_refusal()
+		if (grade_refusal)
+			if (driver)
+				to_chat(driver, SPAN_WARNING(grade_refusal))
+			moving = FALSE
+			stopmovementloop()
+			return FALSE
 		for(var/obj/structure/vehicleparts/frame/FR in components)
 			var/turf/T = get_turf(get_step(FR.loc,dir))
 			var/area/A = get_area(T)
@@ -219,6 +227,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				if (GG.active)
 					GG.prime()
 			for(var/mob/living/L in TT)
+				// Nobody up on a building's storey or down in its cellar is hit (vehicle_ground.dm).
+				if (vehicle_ground_leaves(L, TT))
+					continue
 				var/protec = FALSE
 				for (var/obj/structure/vehicleparts/frame/FRR in L.loc)
 					protec = TRUE
@@ -255,6 +266,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				stopmovementloop()
 				return FALSE
 			for(var/obj/structure/O in T)
+				if (vehicle_ground_leaves(O, T))
+					continue
 				var/done = FALSE
 				for (var/obj/structure/vehicleparts/frame/FM in O.loc)
 					done = TRUE
@@ -295,7 +308,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			// nose before the first move has filled transporting.
 			if (!(locate(/obj/structure/vehicleparts/frame) in TT))
 				for(var/obj/item/I in TT)
-					if (!(I in transporting) && !istype(I, /obj/item/weapon/grenade))
+					if (!(I in transporting) && !istype(I, /obj/item/weapon/grenade) && !vehicle_ground_leaves(I, TT))
 						qdel(I)
 			for(var/obj/effect/fire/BO in T)
 				if (!(BO in transporting))
@@ -558,6 +571,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		var/turf/T = get_turf(F)
 		for (var/atom/movable/M in T)
 			if (M.loc != T || QDELETED(M) || !M.craft_cargo() || !M.modular_cargo_on(F) || !cargo_aboard_ok(M))
+				continue
+			// A building's storey over a parked vehicle, and what is on it, stays put (vehicle_ground.dm).
+			if (vehicle_ground_leaves(M, T))
 				continue
 			if (istype(M, /obj/item/weapon/grenade))
 				var/obj/item/weapon/grenade/G = M
@@ -884,6 +900,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			for (var/obj/O in T)
 				if (!(O in transporting) && !(O in components) && !(O in wheels))
 					if (istype(O, /obj/structure/cable) || istype(O, /obj/item/connector))
+						continue
+					if (vehicle_ground_leaves(O, T))
 						continue
 					if (ship && istype(O, /obj/item/weapon/reagent_containers/glass/barrel))
 						if (craft_barrel_footing(O) == T)

@@ -3,8 +3,9 @@
 // - A battering ram is pushed up to a gate, door or wall; its crew swing it
 //   together, and every crew member beside it adds to the blow.
 // - A ballista looses a heavy bolt straight down the line it faces.
-// - A siege tower is pushed against a wall; once its drop bridge is lowered,
-//   attackers cross over the wall from it.
+// - A siege tower (siege_tower.dm) is pushed against a wall; its decks are
+//   storeys climbed by ladder, and a drop bridge lowered from the deck level
+//   with the wall walk carries the attackers onto it.
 // - A trebuchet is a bigger, slower catapult (catapult.dm) for walls far off.
 // - A portcullis and a drawbridge are worked from a winch beside them; a
 //   murder hole over a gateway lets defenders pour and drop through it
@@ -14,8 +15,6 @@
 #define RAM_MAX_CREW 4
 #define RAM_SWING_TIME 30
 #define BALLISTA_RANGE 24
-#define TOWER_CROSS_TIME 20
-#define TOWER_BRIDGE_TIME 30
 
 // ---- shared ----------------------------------------------------------------
 
@@ -241,93 +240,7 @@
 	QDEL_NULL(loaded)
 	return ..()
 
-// ---- siege tower -----------------------------------------------------------------
-
-/obj/structure/siege_engine/tower
-	name = "siege tower"
-	desc = "A tall wheeled timber tower clad in wet hides. Push it against a wall, face it there and lower its drop bridge; then the attackers beside it cross over the wall, covered from the arrows on the far side."
-	icon = 'icons/obj/siege_tower.dmi'
-	icon_state = "siege_tower"
-	opacity = TRUE
-	layer = MOB_LAYER + 0.2
-	var/bridge = FALSE
-	var/tmp/busy = FALSE
-
-/obj/structure/siege_engine/tower/update_icon()
-	icon_state = bridge ? "siege_tower_bridge" : "siege_tower"
-
-/// Lowers or raises the tower's bridge according to state.
-/obj/structure/siege_engine/tower/proc/set_bridge(state)
-	if (bridge == state)
-		return
-	bridge = state
-	update_icon()
-
-/obj/structure/siege_engine/tower/Move()
-	. = ..()
-	if (.)
-		set_bridge(FALSE)
-
-/obj/structure/siege_engine/tower/siege_rotated()
-	set_bridge(FALSE)
-
-// The wall the bridge rests on, or null.
-/// Returns the siege wall in front of the tower, if any.
-/obj/structure/siege_engine/tower/proc/wall()
-	return siege_wall_at(get_step(src, dir))
-
-// Where a man crossing lands: the first clear tile beyond the wall.
-/// Returns the clear turf beyond the wall where the tower's bridge lands, or null.
-/obj/structure/siege_engine/tower/proc/landing()
-	var/turf/W = get_step(src, dir)
-	if (!W)
-		return null
-	var/turf/L = get_step(W, dir)
-	if (!L || L.density)
-		return null
-	for (var/atom/movable/AM in L)
-		if (AM.density && !ismob(AM))
-			return null
-	return L
-
-/obj/structure/siege_engine/tower/attack_hand(mob/living/user)
-	if (!ishuman(user) || !Adjacent(user))
-		return ..()
-	if (busy)
-		return
-	if (bridge && !wall())
-		set_bridge(FALSE)
-	if (!bridge)
-		if (!wall())
-			to_chat(user, SPAN_WARNING("There is no wall in front of \the [src] for its bridge. Push it against one and face it there."))
-			return
-		if (!siege_can_fight())
-			to_chat(user, SPAN_WARNING("You can't attack yet."))
-			return
-		busy = TRUE
-		user.visible_message(SPAN_WARNING("[user] lowers the drop bridge of \the [src]!"), SPAN_NOTICE("You lower the drop bridge."))
-		var/ok = do_after(user, TOWER_BRIDGE_TIME, src)
-		busy = FALSE
-		if (ok && !QDELETED(src) && wall())
-			set_bridge(TRUE)
-			playsound(get_turf(src), 'sound/weapons/smash.ogg', 70, TRUE)
-		return
-	cross(user)
-
-// Climb the tower and cross the bridge over the wall. Returns TRUE on landing.
-/// Lets user cross the tower's bridge onto the wall. Returns TRUE when they crossed.
-/obj/structure/siege_engine/tower/proc/cross(mob/living/human/user, skip_wait = FALSE)
-	var/turf/L = landing()
-	if (!L)
-		to_chat(user, SPAN_WARNING("There's nowhere clear to land beyond the wall."))
-		return FALSE
-	if (!skip_wait)
-		user.visible_message(SPAN_WARNING("[user] climbs \the [src]!"), SPAN_NOTICE("You climb \the [src] and run for the bridge."))
-		if (!do_after(user, TOWER_CROSS_TIME, src) || QDELETED(src) || !bridge || landing() != L)
-			return FALSE
-	user.forceMove(L)
-	user.visible_message(SPAN_DANGER("[user] leaps down from the siege tower's bridge!"))
-	return TRUE
+// The siege tower lives in siege_tower.dm.
 
 // ---- trebuchet ---------------------------------------------------------------------
 
@@ -559,8 +472,10 @@
 	below_view = V
 	vis_contents += V
 
-// The tile under the hole: the level below on a multi-level castle,
-// otherwise the gateway tile in front of it (the way it faces).
+// The tile under the hole: the level below on a multi-level castle; its own
+// tile when it is cut in a storey's floor (things fall to the storey under
+// it, castle_pour_storey); otherwise the gateway tile in front of it (the way
+// it faces).
 /// Returns the turf below the murder hole where things dropped land, or null.
 /obj/structure/murder_hole/proc/drop_turf()
 	var/turf/T = get_turf(src)
@@ -569,6 +484,8 @@
 	var/turf/below = GetBelow(T)
 	if (below)
 		return below
+	if (storey_of(src) > 0)
+		return T
 	return get_step(T, dir)
 
 /obj/structure/murder_hole/pour_target()
@@ -638,5 +555,3 @@
 #undef RAM_MAX_CREW
 #undef RAM_SWING_TIME
 #undef BALLISTA_RANGE
-#undef TOWER_CROSS_TIME
-#undef TOWER_BRIDGE_TIME

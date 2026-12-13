@@ -17,11 +17,27 @@ the sides may cross (`siege_can_fight`).
 - **Ballista** (25 wood, bolts 2 wood): fasten with a hammer, load a bolt and
   loose it. The bolt flies straight along the facing for up to 24 tiles, does
   90 damage and passes through two targets.
-- **Siege tower** (60 wood): push it against a wall and face it there. Lowering
-  the drop bridge takes 3 s; then anyone beside the tower climbs it and lands on
-  the first clear tile beyond the wall after 2 s. The tower is opaque, so the
-  defenders can't see who is massing behind it. Moving or turning it raises the
-  bridge.
+- **Siege tower** (60 wood; code `code/modules/1713/siege/siege_tower.dm`,
+  probe `python3 tests/siege_tower/run.py --byond-bin <BYOND bin>`): built
+  three storeys tall, the ground storey and two decks. Each deck is a storey of
+  the tower's own tile (`multiz/loft_storeys.dm`): a ladder up its back climbs
+  to the first deck (stand behind it and click it, or the up button), and
+  ladders inside go from deck to deck (up and down buttons). The decks and
+  ladders are rebuilt from `storeys` and never saved. 20 wood builds it up a
+  storey, up to six (not with anyone aboard, the bridge down, or a roof or
+  storey over it). Pushing it rolls the decks, crew and anything put down on
+  them along; something on a storey in the way or a roof stops it. Push it
+  against a wall and face it there; lowering the drop bridge takes 3 s. Where
+  the wall has a wall walk (a floor on top of it on some storey), the bridge
+  drops from the deck on that storey and the crew there walk straight across,
+  over any parapet; the wall walk must not be higher than the top deck. With
+  the bridge up nobody steps off a deck (`siege_tower_edge_rule`, called from
+  `storey_fitting_edge_blocks`). "Work Drop Bridge" raises it from the deck or
+  beside the tower (3 s), and defenders on the wall walk shove it off (5 s).
+  A wall with no wall walk works as before: anyone beside the tower climbs it
+  and lands on the first clear tile beyond the wall after 2 s. The tower is
+  opaque, so the defenders can't see who is massing behind it. Moving or
+  turning it raises the bridge.
 - **Trebuchet** (80 wood): a catapult with a 30 to 140 tile range, a bigger
   blast and a 6 s wind-up.
 - **Portcullis** (12 wood) and **drawbridge** (15 wood): castle gates that can't
@@ -35,8 +51,18 @@ the sides may cross (`siege_can_fight`).
   winch only serves arched iron gates, it opens any mixed run first so one more
   pull can close every section. These gates do not gain portcullis crush damage.
 - **Murder hole** (3 stone): pour a container through it, or drop anything
-  else, onto the level below (or, on a single level, the tile it faces). The
+  else, onto the level below (cut in a storey's floor, onto the storey under it
+  on its own tile; on a single level with no storeys, the tile it faces). The
   level below shows through the hole. See "Pouring and dropping" below.
+
+**Storeys.** Anything poured or dropped from a storey (a wall walk, a deck, a
+murder hole in a storey floor, a boiling oil pot or machicolation built up
+there) falls until a floor catches it: the highest floor under the storey it
+came from on that tile (a lower walk, a siege tower's top deck), or the
+ground (`castle_pour_storey`). Only the people on that storey are hit, a stone
+stays lying where it was caught, and a slick is left only on the ground. A
+pot on the ground burns only the ground in front, not a loft over it.
+Probe: `tests/siege_tower/run.py` (`siege_tower_probe_pours`).
 
 Moats need no new object: dig a ditch next to the wall and flood it with the
 existing river and flood mechanics, then span it with a drawbridge.

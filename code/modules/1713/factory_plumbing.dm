@@ -48,7 +48,7 @@
 	if (!QDELETED(src) && anchored && isturf(loc))
 		for (var/d in cardinal)
 			for (var/obj/structure/fluid_pipe/P in get_step(src, d))
-				if (!QDELETED(P) && P.fluid_open())
+				if (!QDELETED(P) && P.fluid_open() && storey_of(P) == storey_of(src))
 					dirs |= d
 					break
 	if (dirs == inlet_dirs)

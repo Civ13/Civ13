@@ -436,6 +436,8 @@
 		var/datum/building_room/cellar_room = building_room_at(get_turf(A))
 		// Earth tubes and heat pumps on this storey (ground_heat.dm).
 		loc_temp = ground_heat_room_temperature(cellar_room, loc_temp, mob_area.climate, storey_of_own(A))
+		// Vent grilles fed by air units (hvac_ducts.dm).
+		loc_temp = hvac_room_temperature(cellar_room, loc_temp, storey_of_own(A))
 		var/mob/living/human/cellar_human = A
 		var/cellar_flue = istype(cellar_human) ? cellar_human.life_flue_heat() : nearby_flue_heat(A)
 		var/cellar_heat = max(cellar_room?.heat_on_storey(storey_of(A)) || 0, clamp(cellar_flue / 4, 0, 1))
@@ -473,6 +475,8 @@
 						break
 		// Earth tubes and heat pumps even the room out (ground_heat.dm).
 		loc_temp = ground_heat_room_temperature(room, loc_temp, mob_area.climate)
+		// Vent grilles fed by air units (hvac_ducts.dm).
+		loc_temp = hvac_room_temperature(room, loc_temp, storey_of_own(A))
 	if (loc_temp < 22)
 		// A fire in the room warms it as far as the room can hold the heat.
 		// A human asks every Life tick; it remembers the answer for its tile and floor for 3 seconds.

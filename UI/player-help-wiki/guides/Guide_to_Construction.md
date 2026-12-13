@@ -1187,14 +1187,15 @@ What you pull comes with you between storeys when it makes sense:
 
 Shear legs move one unfastened object at a time between a storey and the one above or below it. The load travels through open air, so stand the legs beside the drop: on the ground against the building, or on the upper floor at its edge.
 
-- **Raise or lower:** pull the load next to the legs, then drag it onto them and choose **Raise it to the level above** or **Lower it to the level below**. To raise it, there must be open air over the load and a clear floor tile within 2 tiles of the legs upstairs. To lower it, there must be open air beside the legs with clear ground under it.
-- **Haul up from below:** click the legs with an **empty hand** and pick something lying below them. It lands on the nearest clear tile beside the legs.
+- **Raise or lower:** pull the load next to the legs, then drag it onto them and choose where it goes, such as **Raise it onto the storey above** or **Lower it to the ground**. To raise it, there must be open air over the load and a clear floor within 2 tiles of the legs on the storey above, such as a rooftop. To lower it, there must be open air beside the legs with a clear floor or ground under it.
+- **Pick the spot:** when more than one clear spot is in reach, you choose where the load is set down from a list of tiles counted from the legs, nearest first (for example "2 north, 1 east").
+- **Haul up from below:** up on a storey, click the legs with an **empty hand** and pick something lying below them under open air, then where to set it down.
 
 A haul takes 6 seconds, or 10 for one of the heavy objects above. Stay beside the legs until it finishes. Unfasten a machine with a wrench before you sling it. Light objects such as crates can be hoisted too.
 
 Fasten or unfasten the legs with a wrench, and hit them with a hammer on **Harm intent** to take them apart. The legs themselves can be dragged up stairs.
 
-A **treadwheel crane** hoists the same way but reaches **3 tiles**. It takes 16 wood plus a shaft, two bearings and a drive belt, and you need to know Imperial Architecture.
+A **treadwheel crane** hoists the same way but reaches **3 tiles** and moves a load up to **2 storeys** at once. It takes 16 wood plus a shaft, two bearings and a drive belt, and you need to know Imperial Architecture.
 
 <img src="../images/Treadwheel_crane.png">
 
@@ -1204,10 +1205,12 @@ Two later cranes carry their own engine. They only haul while they have fuel, ea
 
 | | Crane | Made from | Research | Reach | Fuel |
 | --- | --- | --- | --- | --- | --- |
-| <img src="../images/Steam_crane.png"> | **Steam crane** | 20 iron, 1 gear set, 1 shaft, 2 bearings | Steam Power | 4 tiles, one level up or down | coal, charcoal, wood, planks or bamboo used on the crane. One coal pays for 4 hauls, one charcoal for 3, one piece of wood for 1. It holds 40 hauls. |
-| <img src="../images/Tower_crane.png"> | **Tower crane** | 30 steel, 2 gear sets, 1 shaft, 2 bearings | Modern Construction | 6 tiles, up to **3 levels** up or down | diesel, biodiesel or gasoline poured from a container used on the crane. A haul burns 5 units. It holds 60 hauls. |
+| <img src="../images/Steam_crane.png"> | **Steam crane** | 20 iron, 1 gear set, 1 shaft, 2 bearings | Steam Power | 4 tiles, up to **3 storeys** up or down | coal, charcoal, wood, planks or bamboo used on the crane. One coal pays for 4 hauls, one charcoal for 3, one piece of wood for 1. It holds 40 hauls. |
+| <img src="../images/Tower_crane.png"> | **Tower crane** | 30 steel, 2 gear sets, 1 shaft, 2 bearings | Modern Construction | 6 tiles, up to **6 storeys** up or down, more with mast sections | diesel, biodiesel or gasoline poured from a container used on the crane. A haul burns 5 units. It holds 60 hauls. |
 
-With the tower crane, drag the load onto it and pick how many levels to raise or lower it. The load only travels through open air: every level it passes on the way up must be open above the load, and on the way down it follows a gap in the floors within reach of the crane. Examine either crane to see how many hauls of fuel it has left.
+Drag the load onto a crane and pick how many storeys to raise or lower it, then where to set it down. The load only travels through open air: every storey it passes on the way up must be open above the load, and on the way down it follows a gap in the floors within reach of the crane. A crane standing up on a storey can haul up anything lying on the storeys below it, or the ground, as far down as it reaches.
+
+The tower crane's mast can be built taller: use **5 steel sheets** on it to bolt in a mast section, which lets it haul one storey higher. It takes up to 4 sections, for 10 storeys. Examine a crane to see how many hauls of fuel it has left, and the tower crane to see how tall its mast is.
 
 #### Lifts
 
@@ -1222,14 +1225,50 @@ A lift carries you, and whatever stands on the platform with you, up and down a 
 | <img src="../images/Electric_lift_motor.png"> | **Electric lift motor** | 10 steel, a gear set, a shaft and 2 bushings | Electricity |
 | <img src="../images/Lift_call_button.png"> | **Lift call button** | 2 copper | Electricity |
 
-- **The shaft:** build the platform on the bottom storey and leave the same tile open on every storey above it. The platform stops at each storey the open column reaches. Laying a floor across the shaft cuts it off there. While the platform is at a stop, it counts as floor and you can walk over it.
-- **Riding:** stand on the platform and click it, then pick a stop. Everything loose on the platform rides with you. A wooden lift won't take anvils, furnaces, machines and the other loads that need shear legs; an iron **lift car** takes them.
+- **The shaft:** build the platform on the ground and leave the floor of that tile unlaid on every storey above it. The lift stops at each storey that has a landing floor beside the shaft. A floor laid across the shaft is its top. A rooftop over the shaft rises to the height of the rooftops beside it, so the lift reaches every floor under the roof.
+- **At a stop:** the car brings its floor with it, so you step straight off onto the landing, and others can step on. Where the car isn't, the open shaft is an edge that nobody can walk into.
+- **Riding:** stand on the platform and click it, then pick a stop. Everything loose on the platform rides with you. Animals don't ride up off the ground, and anyone sitting on the platform has to get up first. A wooden lift won't take anvils, furnaces, machines and the other loads that need shear legs; an iron **lift car** takes them.
 - **Winding:** on its own, a lift is wound by hand by whoever rides it, which takes 6 seconds a storey. A treadwheel, horse gin, mill wheel or windmill turning beside any stop of the shaft winds it faster.
 - **Steam lift engine:** set it beside any stop of the shaft, bolt it down with a wrench and load it with coal, charcoal or wood like a steam crane. Each storey travelled burns one haul of fuel, and it holds 40. The lift moves about three times faster than by hand.
 - **Electric lift motor:** set it beside any stop, bolt it down with a wrench and connect a powered cable to it. It draws power only while the lift moves, about a second a storey.
-- **Calling the lift:** put a **lift bell** or a **lift call button** beside the shaft on any storey and use it to bring the lift there. With an engine or a motor the lift comes on its own. A hand-wound lift can't: the bell rings, and whoever is on the platform has to wind it down to you.
+- **Calling the lift:** put a **lift bell** or a **lift call button** beside the shaft on any landing and use it to bring the lift there. With an engine or a motor the lift comes on its own. A hand-wound lift can't: the bell rings, and whoever is on the platform has to wind it down to you.
 
-Examine a lift to see how many stops its shaft has and what drives it, and a steam engine to see how much fuel it has left.
+Examine a lift to see which storey it is at, where its shaft stops and what drives it, and a steam engine to see how much fuel it has left.
+
+#### Chutes and dumbwaiters
+
+A chute or a dumbwaiter runs straight down through the floors of one tile, so you build its parts on different storeys of the same spot.
+
+| | Part | Made from | You need to know |
+| --- | --- | --- | --- |
+| <img src="../images/Trash_chute.png"> | **Trash chute** | 3 wood | Sanitation |
+| <img src="../images/Iron_trash_chute.png"> | **Iron trash chute** | 3 iron | Iron Smithing |
+| <img src="../images/Laundry_chute.png"> | **Laundry chute** | 3 wood | Sanitation |
+| <img src="../images/Chute_bin.png"> | **Chute bin** | 5 wood | Sanitation |
+| <img src="../images/Iron_chute_bin.png"> | **Iron chute bin** | 5 iron | Iron Smithing |
+| <img src="../images/Laundry_hamper.png"> | **Laundry hamper** | 3 rope or 4 bamboo | Sanitation |
+| <img src="../images/Dumbwaiter.png"> | **Dumbwaiter** | 4 wood, 2 rope and a bearing | Imperial Architecture |
+
+- **Chutes:** build the chute hatch on an upper storey and click it with something in your hand to drop it down. A trash chute drops into the nearest chute bin below it on the same tile. A laundry chute drops into the nearest laundry hamper below it, and only takes clothes, towels and bedsheets. Neither takes anything bigger than a normal-sized item, or anything with a creature in it.
+- **No bin, or a full one:** if the bin below is open or full, things land on the floor beside it. With no bin at all, they fall to the lowest floor under the hatch: the ground floor, or a cellar. Examine a hatch to see where it leads.
+- **Dumbwaiters:** build a dumbwaiter hatch on each storey of the same tile. They share one small car on a rope, and only the hatch where the car is opens. Put things in, shut it, then Alt-click it (or use **Send Dumbwaiter**) to send the car to another hatch. Click a hatch where the car isn't to haul it there. Hauling takes longer the more storeys the car travels.
+- The car carries things, never people, and won't move while its hatch is open. Taking down the hatch that has the car spills what's in it, and the car moves to another hatch.
+
+#### Fire escapes
+
+A fire escape is an iron way down the outside of a house with upper storeys. None of its parts burn.
+
+| | Part | Made from | You need to know |
+| --- | --- | --- | --- |
+| <img src="../images/Fire_escape_landing.png"> | **Fire escape landing** | 4 iron | Factories |
+| <img src="../images/Fire_escape_stairs.png"> | **Fire escape stairs** | 6 iron | Factories |
+| <img src="../images/Drop_ladder.png"> | **Drop ladder** | 4 iron and a bearing | Factories |
+
+- **Landings:** a landing is an iron floor on a storey, outside the house. It can't go under a roof. Lay it from the ground (or from the landing under it) beside a wall, beside the storey's floor, or where iron stairs lead. The walls under it hold it up the same way they hold loft boards, so it falls if the wall that holds it is taken down. Landings are open to the sky, so you get rained on out there.
+- **Stairs:** build fire escape stairs from the ground or from a landing, facing the way they climb, and walk onto them to go up, just like loft stairs.
+- **Drop ladder:** hang it under the lowest landing, on the same tile. If you build it from the landing, it starts drawn up out of reach, so nobody on the ground can climb it. Someone on the landing clicks it to let it down, then stands on it and clicks again to climb down. Alt-click draws it back up from the landing. From the ground you can push a let-down ladder back up, but you can't pull a drawn-up one down. If you build it from the ground, it starts let down.
+- Get onto the fire escape from a storey through a door in its wall, or where the storey's floor runs out to a landing.
+- From a landing you can build more fire escape and set down furniture, but not loft floors or walls.
 
 #### Building out over water
 
@@ -1345,7 +1384,18 @@ A built wall can carry one power cable and one pipe inside it.
 
 Examine the wall to see what runs through it. When the wall breaks, the cable snaps and the pipe bursts.
 
-**Through floors.** A **floor sleeve** (1 clay, Irrigation) lets pipes cross between storeys. Set one sleeve on a tile and another at the same spot on the level above or below, and the pipes on the two tiles join. Factory pipes join both ways, since a pump drives them. Aqueduct water and drains only run downhill: a water pipe or drain over a sleeve feeds the one under the sleeve below, never the other way. To bring water up a storey, pump it through factory pipes or fill a cistern upstairs. A **floor drain** lets spilt water and slops run down to the drains; see [Sewers](Guide_to_Floods.md#sewers). Power already crosses between storeys through cable risers; see the [Guide to Power](Guide_to_Power.md).
+Upstairs walls take a chase the same way. Stand on that storey beside the wall to cut it, run the cable or push in the pipe. What runs through an upstairs wall belongs to that storey, and a wall on the floor below keeps to its own chase.
+
+**Each storey has its own pipes.** Water pipes, factory pipes, taps, showers, tanks and fountains built upstairs join only the pipes and fittings on their own storey, never the ones on the floor above or below, even on the same tile. Cables work the same way.
+
+**Through floors.** A **floor sleeve** (1 clay, Irrigation) joins the pipes of two storeys. Set one sleeve on a tile and another at the same spot on the storey above or below, and the pipes of the same kind on that tile join. Each pair joins one storey to the next, so a pipe up three floors needs a pair at every floor.
+- **Factory pipes** join both ways, since a pump drives them. Pump water up to a tap or a piped shower on any floor.
+- **Water pipes** from an aqueduct carry water down through a sleeve pair, and up only as high as the water stands. Water from an intake on a hill can reach the upper floors of a house below it; water from a river intake at the same height as the house stays on the ground.
+- **Drains** only carry waste down. A floor drain upstairs needs a sleeve at both ends and a drain under the lower sleeve; see [Sewers](Guide_to_Floods.md#sewers).
+
+**Header cistern.** A stone **cistern** set up on an upper floor feeds the water pipes beside it on that floor, and through sleeve pairs the floors below, as long as it holds water. Each fountain, bath or cistern it fills draws on it. Fill it with buckets, with rain (on a roof or from the roofs around it), or by pumping water up a factory pipe beside it. A cistern on the ground does not feed pipes.
+
+Power crosses between storeys through cable risers; see the [Guide to Power](Guide_to_Power.md).
 
 ## Keeping a building warm
 
@@ -1378,6 +1428,41 @@ A roof keeps off the rain, but on its own it only breaks the wind, a few degrees
 **Heat pumps.** A **ground-source heat pump** (20 steel, Automation) runs a loop of pipe through the same steady earth and holds a room at about 21 C in any season. It needs power: drag an adjacent laid cable onto it, and click it to switch it on or off. One pump serves about forty tiles of a well-insulated room; a draughty or poorly walled room needs more. Like an earth tube, it must stand on the ground floor or in a cellar, and only works for its own storey. **Judge This Room** tells you how much the room's tubes and pumps are doing.
 
 Thick walls work the other way in hot lands: a closed earth or stone room stays cooler than the open in a desert summer.
+
+### Air ducts and vents
+
+Ducts carry warm, cool or fresh air from one air unit to vent grilles in several rooms.
+
+| | Part | Materials | Research |
+| --- | --- | --- | --- |
+| <img src="../images/Air_duct_section.png"> | **Air duct section** | 2 iron | Steam Power |
+| <img src="../images/Air_duct_riser.png"> | **Air duct riser** | 2 iron | Steam Power |
+| <img src="../images/Crawlway_duct_section.png"> | **Crawlway duct section** | 4 iron | Steam Power |
+| <img src="../images/Crawlway_riser.png"> | **Crawlway riser** | 5 iron | Steam Power |
+| <img src="../images/Vent_grille.png"> | **Vent grille** | 1 iron | Steam Power |
+| <img src="../images/Warm-air_furnace.png"> | **Warm-air furnace** | 15 iron | Steam Power |
+| <img src="../images/Air_handler.png"> | **Air handler** | 12 steel, a bearing, a shaft and a belt | Automation |
+
+1. **Lay the ducts.** Use a duct section on your own tile or a tile beside you. It is laid there on the storey you stand on, and joins the ducts beside it on that storey. A section can go through a wall, but cutting the hole takes longer and is loud. A wrench takes a duct up again.
+2. **Climb storeys with risers.** A riser joins the duct on the same tile one storey up. Lay the riser, go up, and lay a duct on the same spot.
+3. **Fit vent grilles.** Build a grille on a duct tile, on the duct's own storey. A grille on the ground floor can also sit over a duct in the crawlspace or cellar right below it.
+4. **Stand an air unit on the duct.** Build it on a duct tile, on the duct's storey. It sends air out of the nearest grilles on its ducts.
+
+- **Warm-air furnace:** feed it wood, coal or other solid fuel and light it. It heats the rooms of the 6 nearest grilles. Click it with an empty hand to damp it down. It has no fan.
+- **Air handler:** runs on electricity, so drag an adjacent laid cable onto it or set it near a wall outlet. Click it to switch it on or off, and Alt-click it to turn the dial: **ventilate**, **heat**, **cool**, or **auto**, which holds rooms at about 21 C. It serves the 8 nearest grilles. Its fan also thins fire smoke and clears bad air from mines within three tiles of each grille it serves.
+
+Each grille warms or cools the room it opens into, on its own storey. One grille serves about twenty-five tiles of a well-insulated room, so a large or draughty room needs several. Examine a grille to see whether air is coming out of it, and use **Judge This Room** to see how much the grilles are doing.
+
+#### Crawling through ducts
+
+Crawlway ducts are big enough for a person.
+
+- **Getting in:** grilles start screwed in place. Loosen one over a crawlway with a screwdriver, then drag yourself onto it, or right-click it and use **Crawl Into Duct**.
+- **Moving:** the movement keys crawl along the crawlway ducts on that storey. The up and down buttons climb crawlway risers. Ordinary ducts are too narrow to crawl into.
+- **Getting out:** at a grille, crawl toward a side with no crawlway, or use **Climb Out of Duct**. You come out onto the grille's floor. A grille that is still screwed in can be kicked loose from inside, but it takes a few seconds and everyone nearby hears it.
+- Nobody sees you in a duct, but people nearby hear the ducts rattle now and then, less often if you sneak. Big packs and very large bodies don't fit, and you can't drag anything in with you. If the duct you're in is taken up or broken, you drop out onto its tile.
+
+Keep the grilles screwed in where you don't want visitors coming through your ducts.
 
 ## Floors
 

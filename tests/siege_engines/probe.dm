@@ -85,7 +85,13 @@ var/sg_runtime_error = FALSE
 	sg_check(T.wall() == W, "a tower faced at a wall finds it")
 	sg_check(T.landing() == locate(13, 2, 1), "the landing is the clear tile beyond the wall")
 	T.set_bridge(TRUE)
-	sg_check(T.icon_state == "siege_tower_bridge", "a lowered bridge shows")
+	var/drop_shown = FALSE
+	for (var/A in T.overlays)
+		var/image/copy = new
+		copy.appearance = A
+		if (copy.icon_state == "siege_tower_drop")
+			drop_shown = TRUE
+	sg_check(T.icon_state == "siege_tower_base" && drop_shown, "a lowered bridge shows")
 	var/mob/living/simple_animal/sheep/C = new /mob/living/simple_animal/sheep(locate(10, 2, 1))
 	sg_check(T.cross(C, TRUE) && C.loc == locate(13, 2, 1), "a man crosses the bridge over the wall")
 	T.Move(locate(11, 1, 1))
