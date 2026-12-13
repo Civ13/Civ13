@@ -896,6 +896,10 @@ SUITES = {
             'code/modules/1713/room_descriptions.dm',
             'code/modules/1713/room_descriptions_view.dm',
             'code/modules/multiz/loft_storeys.dm')},
+    # Air ducts, vent grilles, furnaces and air handlers; crawlable ducts.
+    'hvac_ducts': {'files': ('tests/hvac_ducts/test_sources.py',),
+        'paths': ('tests/hvac_ducts/', 'code/modules/1713/hvac_ducts.dm', 'icons/obj/hvac.dmi',
+            'tests/sprites/create_hvac.py')},
     # Trash chutes, laundry chutes and dumbwaiters between storeys.
     'storey_chutes': {'files': ('tests/storey_chutes/test_sources.py',),
         'paths': ('tests/storey_chutes/', 'code/modules/multiz/storey_chutes.dm', 'icons/obj/storey_chutes.dmi',

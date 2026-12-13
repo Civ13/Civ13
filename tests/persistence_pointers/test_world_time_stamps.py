@@ -23,6 +23,8 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
     'loft_under_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
+    'hvac_next_crawl': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',
+    'hvac_next_bump': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',
     'loft_wall_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
     'rock_dark_keyed_at': 'declared var/tmp on humans (storey_rock_sight.dm), so never saved',
     'seeped_at': 'declared var/tmp on cave pools (storey_rock_caverns.dm), so never saved',

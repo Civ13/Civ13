@@ -457,6 +457,12 @@
 		move_delay = world.time + 1
 		sub.relaymove(mob, direct)
 		return
+	// Crawling in an air duct, the keys crawl along it (hvac_ducts.dm).
+	if (istype(mob.loc, /obj/structure/hvac_duct))
+		var/obj/structure/hvac_duct/duct = mob.loc
+		move_delay = world.time + 1
+		duct.relaymove(mob, direct)
+		return
 	// A body left between whole pixels would refuse every input; snap it back.
 	if (ishuman(mob))
 		var/mob/living/human/fraction_actor = mob
