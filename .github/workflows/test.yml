@@ -206,13 +206,18 @@ jobs:
           exit "$status"
       - name: Review player-facing text this change adds
         # Advisory annotations and job summary only; see docs/player-text-check.md.
-        if: always() && steps.baseline.outcome != 'skipped' && steps.baseline.outcome != ''
+        # It reads the checkout alone, so a red shard above does not skip it.
+        if: always() && !cancelled()
         continue-on-error: true
         env:
           PLAYER_TEXT_BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.comparison_base || github.event.pull_request.base.sha || github.event.before || '' }}
           BACKLOG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
         run: |
           mkdir -p .ci/baseline
+          if [ ! -f scripts/check_player_text.py ]; then
+            echo '::notice title=player text::This branch predates the player text review. Merge master to get it.'
+            exit 0
+          fi
           if [ -n "$PLAYER_TEXT_BASE" ] && [ "$PLAYER_TEXT_BASE" != "0000000000000000000000000000000000000000" ]; then
             python3 -B scripts/check_player_text.py --base "$PLAYER_TEXT_BASE" --github --json .ci/baseline/player_text.json | tee .ci/baseline/player_text.log
           fi

@@ -130,9 +130,26 @@
 	var/m = 1
 	if (map.ID == MAP_NOMADS_DESERT || weather_heat_at(src)) // dry heat and sun
 		m = 2.2
+	else
+		m = survival_dry_land_water_m()
 	if (species && bodytemperature >= species.body_temperature + 3) // overheated, too much clothing or near a fire
 		m *= 1.5
 	return m
+
+// On the continents the land sets the thirst: out under the sky in a desert
+// or a semi-arid land, outside winter, the dry air takes more water.
+/// Returns the thirst multiplier of the dry land this person is out in: 1 anywhere else.
+/mob/living/human/proc/survival_dry_land_water_m()
+	if (!groundwater_enabled() || season == SEASON_WINTER) // groundwater_basins.dm
+		return 1
+	var/area/A = get_area(src)
+	if (!A || A.location != AREA_OUTSIDE || storey_of(src) < 0) // loft_storeys.dm
+		return 1
+	if (A.climate == "desert")
+		return 1.8
+	if (A.climate == "semiarid")
+		return 1.4
+	return 1
 
 /mob/living/human/proc/survival_idle_multiplier()
 	var/now = survival_metabolism_time()

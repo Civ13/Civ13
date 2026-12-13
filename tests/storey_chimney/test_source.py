@@ -23,7 +23,15 @@ def dmi_states(path):
 
 class StoreyChimneySource(unittest.TestCase):
     def test_states(self):
-        self.assertTrue({'chimney', 'chimney_top', 'chimney_smoke'} <= dmi_states('icons/obj/storey_fittings.dmi'))
+        self.assertTrue({'chimney', 'chimney_top', 'chimney_smoke', 'chimney_breast_mask', 'chimney_breast_shade',
+                         'chimney_breast_top', 'chimney_breast_smoke', 'chimney_breast', 'chimney_breast_capped'}
+                        <= dmi_states('icons/obj/storey_fittings.dmi'))
+
+    def test_breast_borrows_the_wall(self):
+        source = read('code/game/objects/storey_chimney.dm')
+        self.assertIn('wall_mountable = TRUE\n\twall_fixture = TRUE', source)
+        self.assertIn('filter(type = "alpha", icon = icon(icon, "chimney_breast_mask", dir))', source)
+        self.assertIn('chimney_match_below()', source)
 
     def test_sheet_matches_generator(self):
         result = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_storey_fittings.py'), '--check'],
