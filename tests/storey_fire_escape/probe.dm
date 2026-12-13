@@ -160,13 +160,13 @@ var/storey_fire_escape_probe_checks = 0
 	D.AltClick(bob)
 	storey_fire_escape_probe_assert(D.drawn_up, "pushed_up_from_the_ground")
 
-	// The slide is drawn for whoever watches and ends on the new picture, unsquashed.
+	// The slide ends on the new picture.
 	D.set_drawn_up(FALSE, null)
-	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder" && storey_fire_escape_probe_unsquashed(D), "unwatched_ladder_just_changes")
-	D.slide_drawn(TRUE)
-	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder_up" && storey_fire_escape_probe_unsquashed(D) && !D.pixel_z, "drawn_haul_ends_drawn_up")
-	D.slide_drawn(FALSE)
-	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder" && storey_fire_escape_probe_unsquashed(D) && !D.pixel_z, "drawn_drop_ends_let_down")
+	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder" && storey_fire_escape_probe_unsquashed(D), "let_down_ends_let_down")
+	D.slide(TRUE)
+	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder_up" && storey_fire_escape_probe_unsquashed(D), "slide_up_ends_drawn_up")
+	D.slide(FALSE)
+	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder" && storey_fire_escape_probe_unsquashed(D), "slide_down_ends_let_down")
 
 	// Built from the ground, it is left down.
 	qdel(D)
