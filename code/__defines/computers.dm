@@ -55,6 +55,11 @@
 // Networks one search crosses through routers, and hostnames a router's filter holds.
 #define COMPUTER_ROUTER_NETWORKS 8
 #define COMPUTER_ROUTER_FILTER_MAX 16
+// Copper data cable segments a network carries before the signal fades unless
+// a powered switch or router on it repeats it. Fibre segments do not count.
+#define COMPUTER_COPPER_RUN 100
+// Longest tunnel label a backbone router holds (backbone.dm).
+#define COMPUTER_TUNNEL_MAX 12
 // Drive files whose names start with this are a site's pages.
 #define COMPUTER_WEB_PREFIX "WWW-"
 #define COMPUTER_MARKET_ADS 40

@@ -280,6 +280,73 @@ var/mc_failures = 0
 	qdel(L)
 	qdel(AP)
 
+// Copper runs fade without a repeater; backbone routers carry private tunnels over a fibre trunk.
+/proc/mc_backbone_tests()
+	for (var/x = 20 to 120)
+		var/obj/structure/data_lan_cable/S = new(locate(x, 1, 1))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/F1 = mc_lan_computer(20, /obj/structure/modular_computer, TRUE, 1)
+	var/obj/structure/modular_computer/F2 = mc_lan_computer(22, /obj/structure/modular_computer, TRUE, 1)
+	mc_check(F1.lan().copper == 101 && F1.lan().faded() && findtext(F1.lan_fault(), "fades over 101 copper") && !F1.lan_peers().len, "a copper run past a hundred segments fades without a repeater")
+	var/obj/structure/data_switch/rep = new(locate(70, 1, 1))
+	mc_power(rep)
+	mc_check(!F1.lan().faded() && F1.lan_fault() == "" && F1.lan_peers().len == 2, "a powered switch repeats the signal")
+	qdel(rep)
+	for (var/x = 20 to 120)
+		var/obj/structure/data_lan_cable/S = locate(/obj/structure/data_lan_cable) in locate(x, 1, 1)
+		qdel(S)
+		var/obj/structure/data_lan_cable/fibre/G = new(locate(x, 1, 1))
+		G.port_mask = EAST|WEST
+	computer_lan_changed()
+	mc_check(F1.lan().copper == 0 && !F1.lan().faded() && F1.lan_peers().len == 2, "fibre carries the whole run with no repeater")
+	qdel(F1)
+	qdel(F2)
+	// Trunk of fibre on row 8 (x 60-70); access networks on row 7 below it.
+	for (var/x = 60 to 70)
+		var/obj/structure/data_lan_cable/fibre/T = new(locate(x, 8, 1))
+		T.port_mask = EAST|WEST
+	for (var/x in list(60, 61, 65, 66, 69, 70))
+		var/obj/structure/data_lan_cable/S = new(locate(x, 7, 1))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/CA = mc_lan_computer(60, /obj/structure/modular_computer, TRUE, 7)
+	var/obj/structure/modular_computer/CB = mc_lan_computer(66, /obj/structure/modular_computer, TRUE, 7)
+	var/obj/structure/modular_computer/CC = mc_lan_computer(70, /obj/structure/modular_computer, TRUE, 7)
+	var/obj/structure/modular_computer/CT = mc_lan_computer(63, /obj/structure/modular_computer, TRUE, 8)
+	CA.network_card().hostname = "REDA"
+	CB.network_card().hostname = "REDB"
+	CC.network_card().hostname = "BLUE"
+	CT.network_card().hostname = "CORE"
+	var/obj/structure/data_router/backbone/BA = new(locate(61, 7, 1))
+	var/obj/structure/data_router/backbone/BB = new(locate(65, 7, 1))
+	var/obj/structure/data_router/backbone/BC = new(locate(69, 7, 1))
+	for (var/obj/structure/data_router/backbone/K in list(BA, BB, BC))
+		K.set_dir(NORTH)
+		mc_power(K)
+	mc_check(BA.on_fibre() && !BA.working() && !CA.lan_find("REDB"), "a backbone router with no tunnel carries nothing")
+	mc_check(BA.set_tunnel("red") == "\The [BA] now carries tunnel RED." && BB.set_tunnel("RED") && BC.set_tunnel("blue"), "tunnel labels are cleaned to capitals")
+	mc_check(BA.working() && CA.lan_find("REDB") == CB && CB.lan_find("REDA") == CA, "networks behind the same tunnel reach each other")
+	mc_check(!CA.lan_find("BLUE") && !CC.lan_find("REDA"), "another tunnel on the same trunk stays apart")
+	mc_check(!CA.lan_find("CORE") && !CT.lan_find("REDA") && CT.reachable_peers().len == 1, "the trunk's own machines never see into a tunnel")
+	BA.set_filter("nobody")
+	mc_check(!CA.lan_find("REDB"), "the backbone router's filter applies to its tunnel")
+	BA.set_filter("")
+	var/obj/structure/data_lan_cable/fibre/under = locate(/obj/structure/data_lan_cable/fibre) in locate(65, 8, 1)
+	qdel(under)
+	var/obj/structure/data_lan_cable/copper = new(locate(65, 8, 1))
+	copper.port_mask = EAST|WEST
+	computer_lan_changed()
+	mc_check(!BB.on_fibre() && !BB.working() && !CA.lan_find("REDB"), "a backbone router facing copper carries no tunnel")
+	qdel(copper)
+	var/obj/structure/data_lan_cable/fibre/back = new(locate(65, 8, 1))
+	back.port_mask = EAST|WEST
+	computer_lan_changed()
+	BB.anchored = FALSE
+	computer_lan_changed()
+	mc_check(!CA.lan_find("REDB"), "unfastening a backbone router cuts its tunnel")
+	BB.anchored = TRUE
+	computer_lan_changed()
+	mc_check(CA.lan_find("REDB") == CB, "fastening it again restores the tunnel")
+
 /proc/mc_wireless_tests()
 	for (var/x = 3 to 6)
 		var/obj/structure/data_lan_cable/S = new(locate(x, 3, 1))
@@ -689,6 +756,7 @@ var/mc_failures = 0
 		mc_site_tests()
 		mc_wireless_tests()
 		mc_wireless_signal_tests()
+		mc_backbone_tests()
 		mc_modem_tests()
 		mc_uplink_tests()
 		mc_satellite_tests()
@@ -735,6 +803,8 @@ var/mc_failures = 0
 		mc_check(RM && RM.number == 1111 && !RM.peer && (RM in computer_modems()), "a modem keeps its number but not its call")
 		var/obj/structure/data_dish/RDish = locate(/obj/structure/data_dish) in locate(2, 11, 2)
 		mc_check(RDish && (RDish in computer_lan_table("dishes")) && RDish.linked_dishes().len == 1, "dishes and relay satellites survive and link again")
+		var/obj/structure/data_router/backbone/RBB = locate(/obj/structure/data_router/backbone) in locate(61, 7, 1)
+		mc_check(RBB && RBB.tunnel == "RED" && RBB.dir == NORTH, "a backbone router keeps its tunnel and facing")
 		var/obj/structure/data_access_point/RAP = locate(/obj/structure/data_access_point) in locate(6, 3, 1)
 		mc_check(RAP && (RAP in computer_lan_table("radios")) && (locate(/obj/structure/cell_tower) in locate(5, 3, 1)), "access points and cell towers survive and register again")
 	catch (var/exception/e)

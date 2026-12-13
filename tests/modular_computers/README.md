@@ -42,3 +42,12 @@ across, natural rock stopping it, a storey floor costing it, cell towers
 clearing storeys above ground only, and the 2026 mesh access point (more
 reach and clients, carrying a cabled mesh point's network through up to
 four hops, the chain breaking when the middle point is unfastened).
+
+Copper and backbone checks: a copper run past a hundred segments fading
+without a repeater, a powered switch repeating it, fibre carrying the whole
+run, and the 2026 backbone router (no tunnel carries nothing, labels cleaned
+to capitals, networks behind the same tunnel on a fibre trunk reaching each
+other, another tunnel and the trunk's own machines staying apart, the
+router's filter applying to its tunnel, a router facing copper carrying
+nothing, unfastening it cutting the tunnel, and a save round trip of the
+tunnel label and facing).
