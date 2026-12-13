@@ -1,8 +1,8 @@
 // ============================================================
 // Water in habitat modules (underwater bases, step 2)
 // ------------------------------------------------------------
-// A habitat module unfolded on the seabed (the sea layer, seabed.dm) remembers
-// the depth zone it stands in. Under water a breach does not vent the air as
+// A habitat module unfolded down the water storeys (storey_sea_habitats.dm)
+// remembers the depth zone it stands in. Under water a breach does not vent the air as
 // it does into vacuum: the sea pushes in, the air pocket shrinks and its
 // pressure rises, the way a submarine compartment floods
 // (submarine/flooding_controller.dm). Each module keeps its water as one
@@ -214,46 +214,11 @@
 		return min(target, level + step)
 	return max(target, level - step)
 
-// A free seabed tile just outside the hull, for a diver leaving the pool.
-/// Returns a free sea turf at the exit range around the moon pool, or null.
+// A free tile of open water just outside the hull, for a diver leaving the pool.
+/// Returns a free open water turf at the exit range around the moon pool, or null.
 /obj/structure/habitat_core/moon_pool/proc/dive_exit()
-	return find_dive_exit()
-
-// Craft can restrict the search without changing the first clear exit for swimmers.
-/obj/structure/habitat_core/moon_pool/proc/find_dive_exit(max_depth = null)
-	var/r = HABITAT_WATER_EXIT_RANGE
-	if (storey_fitting)
-		return habitat_storey_dive_exit(src, r)
-	for (var/turf/T in block(locate(max(1, x - r), max(1, y - r), z), locate(min(world.maxx, x + r), min(world.maxy, y + r), z)))
-		if (max(abs(T.x - x), abs(T.y - y)) != r || !sea_layer_cell(T) || T.density)
-			continue
-		if (!isnull(max_depth) && sea_zone_of(T) > max_depth)
-			continue
-		var/blocked = FALSE
-		for (var/atom/movable/A in T)
-			if (A.density)
-				blocked = TRUE
-				break
-		if (!blocked)
-			return T
-	return null
-
-// A free floor tile inside, for a diver coming up through the pool.
-/// Returns a free interior floor turf for a diver entering the moon pool, or null.
-/obj/structure/habitat_core/moon_pool/proc/dive_entry()
-	if (storey_fitting)
-		return habitat_storey_dive_entry(src)
-	for (var/turf/floor/habitat/T in interior())
-		if (T == get_turf(src))
-			continue
-		var/blocked = FALSE
-		for (var/atom/movable/A in T)
-			if (A.density)
-				blocked = TRUE
-				break
-		if (!blocked)
-			return T
-	return null
+	// Only a module down the water storeys stands in the sea (storey_sea_habitats.dm).
+	return storey_fitting ? habitat_storey_dive_exit(src, HABITAT_WATER_EXIT_RANGE) : null
 
 /obj/structure/habitat_core/moon_pool/attack_hand(mob/user as mob)
 	var/mob/living/human/H = user
@@ -272,33 +237,7 @@
 	out = dive_exit()
 	if (!out || !H.can_walk_seabed() || !in_range(src, H))
 		return
-	if (storey_fitting)
-		habitat_storey_swim_out(src, H, out)
-		return
-	H.forceMove(out)
-	H.visible_message(SPAN_NOTICE("[H] swims out from under the module."))
-
-// A diver outside a moon pool module comes up through its pool by working the
-// hull beside it.
-/turf/wall/habitat_shell/attack_hand(mob/user as mob)
-	var/obj/structure/habitat_core/moon_pool/P = habitat_ring_core(src)
-	var/mob/living/human/H = user
-	if (!istype(P) || !istype(H) || !P.submerged() || !sea_layer_cell(get_turf(H)))
-		return ..()
-	if (!H.can_walk_seabed())
-		return ..()
-	var/turf/in_tile = P.dive_entry()
-	if (!in_tile)
-		to_chat(H, SPAN_WARNING("The moon pool is blocked from above."))
-		return
-	to_chat(H, SPAN_NOTICE("You swim under the module and up into its moon pool..."))
-	if (!do_after(H, HABITAT_MOON_POOL_DIVE_TIME, src))
-		return
-	in_tile = P.dive_entry()
-	if (!in_tile || !in_range(src, H))
-		return
-	H.forceMove(in_tile)
-	H.visible_message(SPAN_NOTICE("[H] surfaces in the moon pool."))
+	habitat_storey_swim_out(src, H, out)
 
 /obj/item/habitat_kit/moon_pool
 	name = "moon pool module kit"

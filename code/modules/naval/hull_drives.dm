@@ -246,9 +246,7 @@
 				break
 	var/datum/craft_body/built/B = L?.craft?.body
 	if (!istype(B))
-		// A pressure hull admits sea water through its own lock-out cycle,
-		// not just because it is operating at depth.
-		return sea_layer_cell(T) && !T.iscovered() && !submarine_at(T)
+		return FALSE
 	if (L.depth_disabled && hull_depth_underwater(T) && !sunken_hull_pressure_sheltered(T))
 		return TRUE
 	if (T.z == B.upper_z() || T.z == B.top_z())

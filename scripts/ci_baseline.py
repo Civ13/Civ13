@@ -3239,8 +3239,7 @@ SUITES = {
     'atlas_habitats': {'files': ('tests/atlas_habitats/test_habitats.py',), 'paths': (
         'tests/atlas_habitats/', 'scripts/atlas/habitats.py', 'scripts/atlas/hazards.json'),
         'shared_paths': ('scripts/atlas/facts.py', 'code/modules/ecology/ecology_spawning.dm',
-                         'code/modules/ecology/wild_herbs.dm',
-                         'code/modules/1713/machinery/modular_vehicles/ships/sea_life.dm')},
+                         'code/modules/ecology/wild_herbs.dm')},
     # Admin-only atlas list stays out of public atlas outputs; source contracts only.
     'atlas_admin_only': {'files': ('tests/atlas_admin_only/test_admin_only.py',), 'paths': (
         'tests/atlas_admin_only/', 'scripts/atlas/admin_only.py', 'code/game/mob/crafting_atlas_admin.dm'),

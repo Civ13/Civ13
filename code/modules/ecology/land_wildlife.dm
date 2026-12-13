@@ -128,13 +128,10 @@
 /datum/on_demand_population/land_wildlife/kind_key(datum/on_demand_kind/K)
 	return K.name
 
-// Living players and Ada characters on ground levels (not the seabed or a practice room).
+// Living players and Ada characters on ground levels (not a practice room).
 /datum/on_demand_population/land_wildlife/visitor_at(mob/living/M)
 	var/turf/T = get_turf(M)
 	if (!T || T.z == practice_room_z)
-		return null
-	var/sea_z = sea_layer_z()
-	if (sea_z && T.z == sea_z)
 		return null
 	return T
 
@@ -224,7 +221,7 @@
 /proc/land_wildlife_adoptable(mob/living/simple_animal/A)
 	if (!ecology_wild_animal(A) || A.buckled || A.tame_trust > 0 || A.name != initial(A.name))
 		return FALSE
-	if (istype(A, /mob/living/simple_animal/hostile/human) || istype(A, /mob/living/simple_animal/sea))
+	if (istype(A, /mob/living/simple_animal/hostile/human))
 		return FALSE
 	if (A.domesticable && !A.wild)
 		return FALSE

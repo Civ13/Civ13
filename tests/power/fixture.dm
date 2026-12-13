@@ -62,9 +62,6 @@ world
 	var/cable_color = "red"
 	var/obj/structure/vehicleparts/frame/wiring_frame
 /obj/structure/cable/subsea
-/proc/cable_shorted_at(turf/T)
-	// The fixture's floor has no seawater or submerged wiring.
-	return FALSE
 /proc/isemptylist(list/L)
 	return !L.len
 /proc/check(label, actual, expected)

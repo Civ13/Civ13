@@ -126,7 +126,7 @@ class UpDownButtons(unittest.TestCase):
         self.assertIn('return free_dive()', floors)
         diving = (ROOT / 'code/modules/1713/machinery/modular_vehicles/ships/free_diving.dm').read_text()
         self.assertIn('\tsurface_from_seabed()\n', diving)  # the Surface verb
-        self.assertIn('free_dive_target(T)', diving)
+        self.assertIn('var/storey_offer = sea_storey_updown_offer(direction)', diving)
         dme = (ROOT / 'civ13.dme').read_text()
         self.assertIn('updown_buttons.dm', dme)
         self.assertIn('floor_buttons.dm', dme)

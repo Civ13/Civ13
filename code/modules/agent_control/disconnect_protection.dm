@@ -152,7 +152,7 @@
 	var/mob/living/human/H = body
 	if (!T || T.z != H.z || T.x <= 1 || T.x >= world.maxx || T.y <= 1 || T.y >= world.maxy)
 		return FALSE
-	if (!persistence_character_turf_safe(T, H) || click_route_hazard_turf(T) || sea_layer_cell(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T))
+	if (!persistence_character_turf_safe(T, H) || click_route_hazard_turf(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T))
 		return FALSE
 	return !(locate(/obj/structure/barbwire) in T)
 
@@ -290,7 +290,7 @@
 	if (persistence_admission_blocked() || persistence_join_held() || train_escrow_account_held(owner))
 		return FALSE
 	var/turf/T = get_turf(H)
-	return isturf(H.loc) && T && !agent_deep_water(T) && !sea_layer_cell(T)
+	return isturf(H.loc) && T && !agent_deep_water(T)
 
 /// Records a candidate at verified client teardown. The grace and eligibility are checked before use.
 /datum/agent_control/proc/record_disconnect_protection(mob/living/human/H, account, owner, linked_id)

@@ -40,16 +40,6 @@ var/global/map_storage/map_storage = new
 /mob/living/simple_animal/pigeon
 	var/pigeon_home_id
 /mob/living/simple_animal/unique_boss
-/mob/living/simple_animal/sea
-/mob/living/simple_animal/sea/shoal
-/mob/living/simple_animal/sea/mystery
-/datum/on_demand_kind/sea
-	var/path
-/datum/on_demand_kind/sea/New(_path)
-	path = _path
-var/global/list/sea_life_table = null
-/proc/sea_life_species()
-	return list(new /datum/on_demand_kind/sea(/mob/living/simple_animal/sea/shoal))
 /datum/ecology_spawner/proc/species_for_type(path)
 	return path == /mob/living/simple_animal/deer
 var/global/datum/ecology_spawner/ecology_spawner = new
@@ -128,8 +118,6 @@ var/global/list/failures = list()
 	played.key = "player"
 	check(!map_storage.save_skips_wildlife(played), "a player's animal is kept")
 	check(!map_storage.save_skips_wildlife(new /mob/living/simple_animal/unique_boss(far)), "an animal no spawner repopulates is kept")
-	check(map_storage.save_skips_wildlife(new /mob/living/simple_animal/sea/shoal(far)), "spawned sea life where nobody has been is left out")
-	check(!map_storage.save_skips_wildlife(new /mob/living/simple_animal/sea/mystery(far)), "sea life outside the spawn table is kept")
 	var/before = map_storage.saving_skipped_wildlife.len
 	var/mob/living/simple_animal/deer/temporary = new(locate(40, 20, 2))
 	temporary.on_demand_transient = TRUE

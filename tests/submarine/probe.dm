@@ -1,5 +1,7 @@
-// Player submarines: the sea layer under deep ocean, diving, surfacing,
-// submerged movement, the periscope, contacts and the submarine pen.
+// Player submarines: diving down the water storeys, surfacing, submerged
+// movement, the periscope, contacts and the submarine pen. Lock-out hatches,
+// the escape trunk and tubes onto the water at her storey are in
+// tests/naval_carrier/sea_storey_dive_probe.dm.
 /world
 	hub = ""
 	hub_password = ""
@@ -14,7 +16,7 @@
 		return ..()
 	return FALSE
 /obj/map_metadata/submarine_probe
-	sea_layer_surface_z = 2
+	building_levels = TRUE
 /obj/map_metadata/submarine_probe/New()
 	return
 /mob/living/submarine_probe/New()
@@ -22,8 +24,6 @@
 // A diver sealed in a diving suit (the fixture cannot build a full human).
 /mob/living/submarine_probe/diver/can_walk_seabed()
 	return TRUE
-/obj/covers/submarine_probe_raft
-	name = "probe raft"
 #include "assembly.dm"
 #include "sheet.dm"
 var/submarine_failures = 0
@@ -78,25 +78,16 @@ var/submarine_runtime_error = FALSE
 	tube.anchored = TRUE
 	tube.dir = turn(S.dir, 90)
 	submarine_check(tube.sub_boat() == S && tube.fire_dir() == S.dir, "a tube in a submarine fires along her heading, not the way it was trained")
-	var/turf/ahead = get_step(get_turf(bow), S.dir)
-	var/turf/surface = locate(ahead.x, ahead.y, 2)
-	submarine_check(tube.muzzle() == surface, "submerged, she fires from periscope depth onto the surface above her bow")
-	var/obj/covers/submarine_probe_raft/tube_raft = new(surface)
-	submarine_check(tube.muzzle() == ahead, "with something floating there the torpedo runs along the sea layer")
-	qdel(tube_raft)
 	tube.loaded = /obj/structure/naval_mine/torpedo
 	submarine_check(!tube.fire_problem(), "a loaded bow tube may fire")
 	submarine_check(findtext(tube.tube_lock_refusal(), "torpedo in it"), "a diver cannot use a loaded tube")
 	tube.loaded = null
-	submarine_check(!tube.tube_lock_refusal() && tube.tube_exit() == ahead, "an empty tube lets a diver out onto the seabed ahead of her bow")
+	submarine_check(!tube.tube_lock_refusal(), "an empty tube lets a diver out")
 	tube.diver_in_tube = TRUE
 	tube.loaded = /obj/structure/naval_mine/torpedo
 	submarine_check(findtext(tube.fire_problem(), "Someone is in"), "the tube cannot fire with a diver in it")
 	tube.diver_in_tube = FALSE
 	tube.loaded = null
-	var/mob/living/submarine_probe/diver/outside = new(ahead)
-	submarine_check(tube.tube_knock(outside) && !tube.tube_knock(outside), "a diver at a shut outer door hammers for the crew, once every few seconds")
-	qdel(outside)
 	var/obj/structure/torpedo_tube/aft_tube = new(get_turf(aft))
 	aft_tube.anchored = TRUE
 	aft_tube.loaded = /obj/structure/naval_mine/torpedo
@@ -106,7 +97,7 @@ var/submarine_runtime_error = FALSE
 
 /proc/submarine_checks()
 	// Surface (z2): land at x 1-3, shallows at x 4, deep ocean from x 5.
-	// Below (z1): solid rock, with an old tunnel dug at x 25-27, y 3.
+	// Below (z1): solid rock.
 	for (var/x = 1, x <= world.maxx, x++)
 		for (var/y = 1, y <= world.maxy, y++)
 			var/turf/S = locate(x, y, 2)
@@ -118,49 +109,7 @@ var/submarine_runtime_error = FALSE
 				S.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
 			var/turf/B = locate(x, y, 1)
 			B.ChangeTurf(/turf/wall/rockwall)
-	for (var/x = 25, x <= 27, x++)
-		locate(x, 3, 1).ChangeTurf(/turf/floor/dirt)
-
-	// The sea layer opens only under open ocean, keeping a rock shell.
-	submarine_check(sea_layer_z() == 1, "the sea layer lies on the level below the surface")
-	var/opened = sea_layer_build(2, 1)
-	submarine_check(opened > 300, "rock under the open ocean opens to the sea ([opened] cells)")
-	submarine_check(sea_layer_cell(locate(15, 15, 1)), "a cell under open ocean is sea")
-	submarine_check(submarine_turf(2, 15, 1).type == /turf/wall/rockwall, "rock under land stays rock")
-	submarine_check(submarine_turf(5, 15, 1).type == /turf/wall/rockwall && sea_layer_cell(locate(6, 15, 1)), "a rock shell stays under the coast, sea starts one tile out")
-	submarine_check(submarine_turf(24, 4, 1).type == /turf/wall/rockwall && submarine_turf(26, 4, 1).type == /turf/wall/rockwall && submarine_turf(26, 3, 1).type == /turf/floor/dirt, "an old tunnel keeps its rock shell and is not flooded")
-	submarine_check(submarine_turf(1, 1, 1).type == /turf/wall/rockwall, "the map corner under land stays rock")
-	submarine_check(sea_layer_build(2, 1) == 0, "a second pass changes nothing")
-
-	// Depth zones by distance from the nearest rock.
-	var/marked = seabed_zone_pass(1)
-	submarine_check(seabed_zones_ready && marked == opened, "every sea cell gets a depth zone ([marked] of [opened])")
-	var/zone_total = 0
-	for (var/n in seabed_zone_counts)
-		zone_total += n
-	submarine_check(zone_total == marked, "the zone counts add up ([json_encode(seabed_zone_counts)])")
-	submarine_check(sea_zone_of(locate(6, 15, 1)) == SEA_ZONE_SHELF && sea_zone_of(locate(11, 15, 1)) == SEA_ZONE_SHELF, "the six cells off the coast are the shelf")
-	submarine_check(sea_zone_of(locate(12, 15, 1)) == SEA_ZONE_OPEN && sea_zone_of(locate(14, 15, 1)) == SEA_ZONE_OPEN, "farther out is open water")
-	submarine_check(sea_zone_of(locate(22, 22, 1)) == SEA_ZONE_DEEP, "far from any rock is the deep")
-	submarine_check(sea_zone_of(locate(26, 6, 1)) == SEA_ZONE_SHELF, "the water around an old tunnel's rock is shelf again")
-	submarine_check(!sea_zone_of(locate(2, 15, 1)), "rock has no depth zone")
-	var/turf/open_sea = locate(15, 15, 1)
-	submarine_check(!open_sea.outside_air_breathable() && open_sea.outside_ambient_c() == 8, "open sea has no air and is cold (got [open_sea.outside_ambient_c()])")
-	submarine_check(locate(7, 15, 1).outside_ambient_c() == 14 && locate(22, 22, 1).outside_ambient_c() == 4, "the deep is colder than the shelf")
-
-	// After a save load the pass waits for the world to settle first.
-	sea_layer_ready_at = 0
-	submarine_check(!sea_layer_settled() && sea_layer_ready_at == world.time, "the pass waits once the world is first seen ready")
-	sea_layer_ready_at = world.time - 30 SECONDS
-	submarine_check(!sea_layer_settled(), "the pass still waits half a minute after the world is ready")
-	sea_layer_ready_at = world.time - 61 SECONDS
-	submarine_check(sea_layer_settled(), "the pass starts a minute after the world is ready")
-
-	// Nobody walks or swims into the sea layer.
-	var/mob/living/submarine_probe/swimmer = new(locate(26, 3, 1))
-	var/turf/sea = locate(15, 15, 1)
-	submarine_check(!sea.CanPass(swimmer, sea), "a mob cannot enter open sea")
-	submarine_check(!submarine_turf(5, 15, 2).CanPass(swimmer, submarine_turf(5, 15, 2)), "deep water on the surface still blocks a mob (unchanged)")
+	submarine_check(sea_storey_diving_on() && sea_storey_seabed_cell(locate(15, 15, 2)) && !sea_storey_seabed_cell(locate(4, 15, 2)), "the open ocean has water storeys under it, the shallows none")
 
 	// A submarine builds as a working ship: 15 hull frames, wheel, station, engine.
 	var/obj/structure/vehicleparts/axis/ship/submarine/S = build_submarine(locate(10, 10, 2), "probe boat")
@@ -201,72 +150,38 @@ var/submarine_runtime_error = FALSE
 	// Crew and cargo aboard.
 	var/mob/living/submarine_probe/crew = new(locate(13, 13, 2))
 	var/obj/structure/closet/crate/cargo = new(locate(13, 12, 2))
-	submarine_check(submarine_turf(15, 15, 1).CanPass(crew, submarine_turf(15, 15, 1)) == FALSE, "the sea refuses a mob with no hull over it")
 
 	// Diving.
 	S.moving = TRUE
 	submarine_check(findtext(S.depth_refusal(TRUE), "stop"), "a moving boat must stop before it dives")
 	S.moving = FALSE
-	var/obj/covers/submarine_probe_raft/raft = new(locate(13, 14, 2))
 	submarine_check(!S.depth_refusal(TRUE), "a stopped boat over open sea may dive")
 	submarine_check(!S.change_depth(TRUE), "the boat dives")
-	submarine_check(S.submerged && submarine_frames_z(S, 1), "every hull frame is on the sea layer")
-	submarine_check(crew.z == 1 && cargo.z == 1 && station.z == 1 && W.z == 1 && S.engine.z == 1, "crew, cargo and machinery go down with the boat")
-	var/turf/crew_here = get_turf(crew)
-	submarine_check(crew_here.CanPass(crew, crew_here), "inside the hull the crew can move")
-	submarine_check(!submarine_turf(15, 13, 1).CanPass(crew, crew_here), "the crew cannot leave a submerged boat")
-
-	// Divers: the open sea lets them through, but never straight in or out of a boat.
+	submarine_check(S.submerged && S.dive_storey == -1 && submarine_frames_z(S, 2), "she dives to periscope depth on her own level")
+	submarine_check(crew.aloft_in == S && cargo.aloft_in == S && station.z == 2 && W.z == 2 && S.engine.z == 2, "crew, cargo and machinery go down with the boat")
 	var/turf/hull_air = get_turf(crew)
-	submarine_check(hull_air.outside_air_breathable() && isnull(hull_air.outside_ambient_c()), "inside the hull there is air")
-	var/mob/living/submarine_probe/diver/diver = new(locate(20, 20, 1))
-	submarine_check(locate(21, 20, 1).CanPass(diver, locate(21, 20, 1)), "a diver walks the open seabed")
-	var/mob/living/submarine_probe/diver/inside = new(locate(12, 12, 1))
-	submarine_check(!locate(11, 12, 1).CanPass(inside, locate(11, 12, 1)), "a diver cannot step out of a submerged boat past the lock-out hatch")
-	diver.forceMove(locate(11, 12, 1))
-	submarine_check(!locate(12, 12, 1).CanPass(diver, locate(12, 12, 1)), "a diver cannot step into a submerged boat past the lock-out hatch")
-	var/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/starboard = locate() in locate(12, 12, 1)
-	var/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/port = locate() in locate(14, 12, 1)
-	submarine_check(starboard && starboard.boat() == S && port && port.boat() == S, "both side hatches are lock-out hatches of this boat")
-	submarine_check(port && port.lockout_exit() == locate(15, 12, 1), "the port hatch opens onto the seabed beside it")
-	locate(15, 12, 1).ChangeTurf(/turf/wall/rockwall)
-	submarine_check(port && !port.lockout_exit(), "rock against the hull keeps the hatch shut")
-	locate(15, 12, 1).ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
+	submarine_check(hull_air.CanPass(crew, hull_air), "inside the hull the crew can move")
+	submarine_check(hull_air.outside_air_breathable(crew) && isnull(hull_air.outside_ambient_c(crew)), "inside the hull there is air")
+	var/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/port = locate() in locate(14, 12, 2)
+	submarine_check(port && port.boat() == S, "her side hatch is a lock-out hatch of this boat")
 
-	// Hatch security and the escape trunk (docs/vessel-entries.md).
-	submarine_check(port && !port.outer_dogged && !port.lock_in_refusal(), "a new boat's outer hatch is free to open from the seabed")
+	// Hatch security (docs/vessel-entries.md).
+	submarine_check(port && !port.outer_dogged && !port.lock_in_refusal(), "a new boat's outer hatch is free to open from the water")
 	port.set_dogged(TRUE)
 	submarine_check(port.outer_dogged && findtext(port.lock_in_refusal(), "dogged shut"), "a hatch dogged from inside refuses a diver outside")
-	var/mob/living/submarine_probe/diver/knocker = new(locate(15, 12, 1))
-	submarine_check(port.knock(knocker) && !port.knock(knocker), "hammering on a dogged hatch reaches the crew, once every few seconds")
-	qdel(knocker)
 	port.set_dogged(FALSE)
 	submarine_check(!port.outer_dogged && !port.lock_in_refusal(), "freeing the outer hatch lets divers in again")
-	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/trunk_exit = locate(15, 12, 1)
-	var/was_zone = trunk_exit.depth_zone
-	trunk_exit.depth_zone = SEA_ZONE_SHELF
-	submarine_check(!port.escape_refusal() && port.escape_surface() == locate(15, 12, 2), "on the shelf the escape trunk opens for a free ascent to the surface above the hatch")
-	trunk_exit.depth_zone = SEA_ZONE_OPEN
-	submarine_check(!port.escape_refusal(), "a free ascent from open water is allowed")
-	trunk_exit.depth_zone = SEA_ZONE_DEEP
-	submarine_check(findtext(port.escape_refusal(), "too deep"), "the deep is too deep for a free ascent")
-	trunk_exit.depth_zone = SEA_ZONE_SHELF
-	var/obj/covers/submarine_probe_raft/trunk_raft = new(locate(15, 12, 2))
-	submarine_check(findtext(port.escape_refusal(), "floats on the water"), "something floating above the hatch blocks a free ascent")
-	qdel(trunk_raft)
-	trunk_exit.depth_zone = was_zone
-	var/obj/item/weapon/shoring_kit/dropped = new(locate(20, 22, 1))
-	locate(20, 22, 1).Entered(dropped)
-	qdel(inside)
 
 	// Hull air: the crew breathe one ledger; the blowers spend the air bank.
+	// Who is aboard is counted as she moves; she has not moved since the crew came aboard.
+	S.add_transporting()
 	submarine_check(S.hull_volume() == 15 && S.air_bank == 6000 && S.air_breathers() == 1, "the hull holds 15 tiles of air, a full bank and one breather (got [S.hull_volume()], [S.air_bank], [S.air_breathers()])")
 	S.air_step(2000)
 	submarine_check(S.hull_air.breathable() && S.air_bank < 6000, "half an hour submerged: the blowers keep the air fresh from the bank ([S.air_report()])")
 	S.air_bank = 0
 	S.air_step(5000)
 	submarine_check(!S.hull_air.breathable() && findtext(S.air_report(), "NOT BREATHABLE"), "with the bank empty the air goes stale ([S.air_report()])")
-	submarine_check(!hull_air.outside_air_breathable(), "stale hull air cannot be breathed")
+	submarine_check(!hull_air.outside_air_breathable(crew), "stale hull air cannot be breathed")
 	submarine_check(!S.blow_chamber(), "an empty bank cannot blow the lock-out chamber")
 	S.air_bank = 100
 	submarine_check(S.blow_chamber() && S.air_bank == 40, "blowing the chamber dry costs 60 bank air")
@@ -279,7 +194,7 @@ var/submarine_runtime_error = FALSE
 	submarine_check(S.floodlight_source == W && W.light_range == 7, "the floodlights shine from the bow")
 	S.systems_step(100)
 	submarine_check(S.battery == 5300, "the floodlights drain the battery while submerged (got [S.battery])")
-	S.hull_rating = SEA_ZONE_SHELF
+	S.hull_rating = 0
 	S.hull_pressure_step(100)
 	submarine_check(S.hull_leaks == 1, "deeper than its rating the hull springs a leak")
 	S.hull_rating = SEA_ZONE_OPEN
@@ -291,7 +206,7 @@ var/submarine_runtime_error = FALSE
 	S.air_step(100)
 	submarine_check(leak_cost > (bank_before - S.air_bank), "a leaking hull costs the air bank more ([leak_cost] vs [bank_before - S.air_bank])")
 	var/list/sonar = S.sonar_lines()
-	submarine_check(findtext(sonar[1], "open water") && findtext(sonar[2], "west"), "a sonar ping reports the depth and the rock to the west ([jointext(sonar, " | ")])")
+	submarine_check(findtext(sonar[1], sea_zone_name(sea_zone_for_storey(-1))) && length(sonar) >= 2, "a sonar ping reports her storey's depth and what lies around ([jointext(sonar, " | ")])")
 	S.battery = 2
 	S.systems_step(1)
 	submarine_check(S.battery == 1 && S.floodlight_source == W && W.light_range == 7 && W.light, "the floodlights stay on while a submerged step leaves charge")
@@ -310,18 +225,9 @@ var/submarine_runtime_error = FALSE
 	S.battery = 5400
 	S.set_floodlights(FALSE)
 	submarine_check(S.change_depth(TRUE) == "The boat is already submerged.", "a second dive is refused")
-	var/turf/boat_here = get_turf(S)
-	submarine_check(S.periscope_turf() == locate(boat_here.x, boat_here.y, 2), "the periscope looks at the surface straight above")
+	submarine_check(S.periscope_turf() == S.boat_turf(), "the periscope looks at the surface over her, on her own level")
 
-	// Surfacing is refused under anything floating.
-	submarine_check(findtext(S.depth_refusal(FALSE), "probe raft"), "the boat cannot surface under a raft")
-	qdel(raft)
-	submarine_check(!S.depth_refusal(FALSE), "with the raft gone it may surface")
-	var/turf/above_bow = submarine_turf(12, 10, 2)
-	var/obj/structure/vehicle/raft/real_raft = new(above_bow)
-	submarine_check(findtext(S.depth_refusal(FALSE), "[real_raft.name]"), "a moored raft above blocks surfacing too")
-	qdel(real_raft)
-	submarine_check(!S.depth_refusal(FALSE), "with both gone it may surface")
+	submarine_check(!S.depth_refusal(FALSE), "with nothing over her she may surface")
 	submarine_tube_checks(S)
 
 	// Contacts: ships and aircraft on the surface, submerged boats by sonar.
@@ -346,17 +252,17 @@ var/submarine_runtime_error = FALSE
 	S.currentspeed = 1
 	var/front = submarine_front_y(S)
 	submarine_check(S.do_vehicle_check() && S.do_move(), "the submerged boat moves through open sea")
-	submarine_check(submarine_front_y(S) == front - 1 && submarine_frames_z(S, 1) && crew.z == 1, "it moves a tile south on the sea layer with its crew")
-	var/turf/ahead = locate(13, submarine_front_y(S) - 1, 1)
-	ahead.ChangeTurf(/turf/wall/rockwall)
-	submarine_check(!S.do_vehicle_check() && !S.moving, "rock ahead stops the boat")
-	ahead.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
+	submarine_check(submarine_front_y(S) == front - 1 && submarine_frames_z(S, 2) && crew.aloft_in == S, "it moves a tile south under the water with its crew")
+	var/turf/ahead = locate(13, submarine_front_y(S) - 1, 2)
+	ahead.ChangeTurf(/turf/floor/dirt)
+	submarine_check(!S.do_vehicle_check() && !S.moving, "land ahead stops the boat")
+	ahead.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
 	E.on = FALSE
 
 	// Surfacing brings everyone back up.
 	S.moving = FALSE
 	submarine_check(!S.change_depth(FALSE), "the boat surfaces")
-	submarine_check(!S.submerged && submarine_frames_z(S, 2) && crew.z == 2 && cargo.z == 2, "the boat, crew and cargo are back on the surface")
+	submarine_check(!S.submerged && !S.dive_storey && submarine_frames_z(S, 2) && !crew.aloft_in && !cargo.aloft_in, "the boat, crew and cargo are back on the surface")
 	S.air_step(10)
 	submarine_check(S.hull_air.breathable() && !S.hull_air.co2 && S.air_bank == 500 && S.air_breathable(), "on the surface the hatches air the boat out and the compressor refills the bank ([S.air_report()])")
 	S.battery = 0
@@ -365,7 +271,7 @@ var/submarine_runtime_error = FALSE
 
 	// Diving needs open sea under every frame: not beside the coast.
 	var/obj/structure/vehicleparts/axis/ship/submarine/coaster = build_submarine(locate(2, 20, 2), "coaster")
-	submarine_check(coaster && findtext(coaster.depth_refusal(TRUE), "seabed"), "a boat by the coast cannot dive ([coaster ? coaster.depth_refusal(TRUE) : "none"])")
+	submarine_check(coaster && coaster.depth_refusal(TRUE), "a boat by the coast cannot dive ([coaster ? coaster.depth_refusal(TRUE) : "none"])")
 
 	// Research and the submarine pen.
 	if (!research_nodes.len)
@@ -391,8 +297,6 @@ var/submarine_runtime_error = FALSE
 	for (var/helmet_type in list(/obj/item/clothing/head/pressure_helmet/diving, /obj/item/clothing/head/pressure_helmet/diving/hard))
 		var/obj/item/clothing/head/held = new helmet_type(locate(1, 1, 2))
 		submarine_check((held.item_state_slots[slot_l_hand_str] in icon_states(held.item_icons[slot_l_hand_str])) && (held.item_state_slots[slot_r_hand_str] in icon_states(held.item_icons[slot_r_hand_str])), "[helmet_type] held in a hand uses a state the hand sheets have")
-	sleep(70)
-	submarine_check(!QDELETED(dropped) && get_turf(dropped) == locate(20, 22, 1), "things dropped on the seabed stay there")
 	var/obj/structure/car_workshop/submarine_pen/pen = new(locate(3, 23, 2))
 	submarine_check(pen.model_size("Scout submarine") == 5 && pen.costs("Scout submarine")["steel"] == 90 && pen.model_size("Explorer submarine") == 7 && pen.costs("Explorer submarine")["steel"] == 140 && pen.largest_model_size() == 5 && !pen.allowed(null), "the pen builds the Scout and the Explorer, after Submarines research, and fits where a Scout does")
 	submarine_check(!pen.complete_assembly("Scout submarine"), "an empty pen builds nothing")
@@ -472,12 +376,10 @@ var/submarine_runtime_error = FALSE
 
 // Anti-submarine gear (code/modules/naval/anti_submarine.dm): a hydrophone on
 // the shore hears the submerged boat, a depth charge over her springs leaks.
-var/list/submarine_depth_blasts = list()
-/obj/effect/depth_charge_sinking/blast_at(turf/B)
-	submarine_depth_blasts += B
-
 /proc/submarine_asw_checks(obj/structure/vehicleparts/axis/ship/submarine/S, obj/structure/vehicleparts/axis/ship/submarine/other)
 	var/turf/boat = get_turf(S)
+	// Below periscope depth, clear of what runs just under the surface.
+	S.dive_storey = -2
 	var/obj/structure/hydrophone/phone = new(locate(3, boat.y, 2))
 	submarine_check(findtext(phone.listen_problem(), "Bolt"), "an unbolted hydrophone hears nothing")
 	phone.anchored = TRUE
@@ -508,19 +410,17 @@ var/list/submarine_depth_blasts = list()
 	// Depth charges.
 	var/turf/above = locate(boat.x, boat.y, 2)
 	submarine_check(findtext(depth_charge_drop_problem(locate(2, 2, 2)), "open water"), "a depth charge only goes over onto water")
-	submarine_check(!depth_charge_drop_problem(above), "it goes in over open sea above the boat")
+	submarine_check(!depth_charge_drop_problem(above), "it goes in over open sea above the boat ([depth_charge_drop_problem(above)])")
 	S.hull_leaks = 0
 	other.hull_leaks = 0
 	var/obj/effect/depth_charge_sinking/charge = new(above, FALSE)
 	var/shaken = charge.burst()
 	submarine_check(shaken == 1 && S.hull_leaks >= 3 && !other.hull_leaks, "a charge right over her springs her leaks and leaves the far boat alone (shook [shaken], leaks [S.hull_leaks]/[other.hull_leaks])")
-	submarine_check(submarine_depth_blasts.len == 1 && submarine_depth_blasts[1] == locate(boat.x, boat.y, 1), "the burst is on the sea layer below, not on the surface")
 	S.hull_leaks = 0
 	var/obj/effect/depth_charge_sinking/wide = new(locate(boat.x + 6, boat.y, 2), FALSE)
 	submarine_check(!wide.burst() && !S.hull_leaks, "a charge six tiles wide does her no harm")
 	var/obj/effect/depth_charge_sinking/shallow = new(locate(4, boat.y, 2), FALSE)
-	var/blasts = submarine_depth_blasts.len
-	submarine_check(!shallow.burst() && submarine_depth_blasts.len == blasts, "over the shallows a charge only throws up water")
+	submarine_check(!shallow.burst(), "over the shallows a charge only throws up water")
 
 	// The stern rack rolls its charges onto the sea past the hull.
 	var/obj/structure/depth_charge_rack/rack = new(locate(5, boat.y, 2))
@@ -540,6 +440,7 @@ var/list/submarine_depth_blasts = list()
 	qdel(rack)
 	S.hull_leaks = 0
 	other.hull_leaks = 0
+	S.dive_storey = -1
 
 /proc/submarine_run()
 	try

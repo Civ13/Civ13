@@ -75,20 +75,6 @@ var/global/list/tower_crane_fuels = list("diesel", "biodiesel", "gasoline")
 		return
 	return ..()
 
-// A powered crane can lift a detached waterlogged engine through one open
-// column of seawater. Normal loads still require the original open-air route.
-/obj/structure/workshop_machine/shear_legs/crane/steam/haul_below_column(turf/source)
-	if (!sea_layer_cell(source))
-		return ..()
-	var/turf/surface = locate(source.x, source.y, z)
-	return sea_layer_open_surface(surface) && !surface.iscovered() && !(locate(/obj/roof) in surface)
-
-/obj/structure/workshop_machine/shear_legs/crane/steam/haul_below_load(obj/load, turf/source)
-	if (!sea_layer_cell(source))
-		return ..()
-	var/obj/structure/engine/E = load
-	return istype(E) && E.waterlogged && !E.anchored && !E.fueltank && !length(E.connections) && !(locate(/obj/roof) in source)
-
 // The engine winds: one haul of fuel, a fraction of the hand time.
 /obj/structure/workshop_machine/shear_legs/crane/steam/driven_time(base_time)
 	if (fuel < 1)

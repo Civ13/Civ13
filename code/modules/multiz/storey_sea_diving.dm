@@ -4,8 +4,8 @@
 // (storey_sea_columns.dm). A swimmer dives from the surface one storey at a
 // time, swims about on the storey they reached and walks the seabed at the
 // bottom; Swim Up takes them up a storey and Surface all the way. Breath,
-// scuba sets, diving bells and sealed suits work as they do on the sea layer
-// (free_diving.dm, scuba.dm, seabed.dm), with the depth zone taken from the
+// scuba sets, diving bells and sealed suits work as free_diving.dm, scuba.dm
+// and seabed.dm describe, with the depth zone taken from the
 // storey the diver is on: a diver three storeys down over the abyss is only as
 // deep as the shelf.
 //
@@ -13,9 +13,6 @@
 // (or the seabed) under the diver and on the tile they swim to, taken up again
 // a little after everyone has left it. Pieces are never saved; a diver who
 // logs out comes back up at the surface.
-//
-// Maps with Gaia's sea layer (sea_layer.dm) keep diving to that layer instead
-// until migration moves it onto these storeys.
 
 // Seconds a free diver takes to go down or up one storey.
 #define SEA_STOREY_DIVE_TIME (2 SECONDS)
@@ -25,15 +22,15 @@
 #define SEA_STOREY_SURFACE_EACH (1 SECONDS)
 // How long a piece of water stays after everyone left it.
 #define SEA_STOREY_PIECE_LINGER (30 SECONDS)
-// Breath lost on a breathless kick to the surface, and suit wear per zone too deep, as on the sea layer.
+// Breath lost on a breathless kick to the surface, and suit wear per zone too deep.
 #define SEA_STOREY_SPENT_OXYLOSS 20
 #define SEA_STOREY_CRUSH_WEAR 4
 
 /obj/map_metadata/var/storey_diving = TRUE
 
-/// Returns TRUE when divers on this map go down the water storeys (no sea layer to dive to instead).
+/// Returns TRUE when divers on this map go down the water storeys.
 /proc/sea_storey_diving_on()
-	return map && map.storey_diving && !sea_layer_z()
+	return map && map.storey_diving
 
 //////// The water ////////
 

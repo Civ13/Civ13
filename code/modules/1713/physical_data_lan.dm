@@ -15,32 +15,6 @@
 		return TRUE
 	return sealed && istype(T, /turf/floor/beach/water) && !T.density
 
-/// Returns TRUE when H can reach T on the seabed to lay or work cable.
-/proc/civ_data_lan_reach_seabed(mob/living/human/H, turf/T)
-	if (!sea_layer_cell(T))
-		return TRUE
-	var/turf/from = H.loc
-	return !T.iscovered() && sea_layer_cell(from) && !from.iscovered() && H.can_walk_seabed() && H.seabed_zone_allowed(T)
-
-// Only the map's real surface/seabed pair can host a vertical feedthrough.
-/// Returns the seabed tile that a cable riser at T connects to, or null if none.
-/proc/civ_data_lan_riser_tile(turf/T)
-	if (!T || T.iscovered() || !map || !map.sea_layer_surface_z)
-		return null
-	var/surface = map.sea_layer_surface_z
-	var/below = multiz_level_below(surface)
-	if (!below || below == surface || multiz_level_above(below) != surface)
-		return null
-	if (T.z == surface && sea_layer_open_surface(T))
-		var/turf/B = locate(T.x, T.y, below)
-		if (sea_layer_cell(B) && !B.iscovered())
-			return B
-	if (T.z == below && sea_layer_cell(T))
-		var/turf/S = locate(T.x, T.y, surface)
-		if (sea_layer_open_surface(S) && !S.iscovered())
-			return S
-	return null
-
 /// Returns TRUE when H and target are valid and no save or load is in progress, so data cable work may proceed.
 /proc/civ_data_lan_ready(mob/living/human/H, atom/target)
 	return !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && istype(H) && !QDELETED(H) && target && !QDELETED(target) && H.stat == CONSCIOUS && H.can_use_hands() && isturf(H.loc) && H.z == target.z && within_reach(H, target)
@@ -80,9 +54,6 @@
 	var/obj/structure/data_lan_cable/existing = civ_data_lan_at(T, lay_storey)
 	if (!civ_data_lan_site_at(T, sealed, lay_storey) || existing)
 		to_chat(H, "That tile cannot take this cable. Use sealed cable in water, and only one segment per tile.")
-		return
-	if (!civ_data_lan_reach_seabed(H, T))
-		to_chat(H, "Enter the open water and reach the installation site with existing diving equipment or technique.")
 		return
 	if (!use(1))
 		return
@@ -135,15 +106,10 @@
 /obj/structure/data_lan_cable/proc/data_riser_neighbor()
 	if (!istype(src, /obj/structure/data_lan_cable/sealed) || !vertical_feed || !valid_segment())
 		return null
-	var/obj/structure/data_lan_cable/sealed/N = null
 	// On the water storeys the surface and the bottom share a tile (multiz/storey_data_lan.dm).
-	if (sea_storey_diving_on())
-		N = data_storey_riser_partner()
-	else
-		var/turf/T = civ_data_lan_riser_tile(loc)
-		if (!T)
-			return null
-		N = locate(/obj/structure/data_lan_cable/sealed) in T
+	if (!sea_storey_diving_on())
+		return null
+	var/obj/structure/data_lan_cable/sealed/N = data_storey_riser_partner()
 	if (!N || !N.vertical_feed || !N.valid_segment())
 		return null
 	return N
@@ -182,7 +148,7 @@
 
 /obj/structure/data_lan_cable/attackby(obj/item/W, mob/user, params)
 	var/mob/living/human/H = user
-	if (!civ_data_lan_ready(H, src) || !H.item_is_in_hands(W) || !isturf(loc) || !civ_data_lan_reach_seabed(H, loc))
+	if (!civ_data_lan_ready(H, src) || !H.item_is_in_hands(W) || !isturf(loc))
 		return
 	if (istype(src, /obj/structure/data_lan_cable/sealed) && is_tool(W, TOOL_SCREWDRIVER))
 		if (!vertical_feed && !data_riser_site())

@@ -3,8 +3,9 @@
 // bases plan)
 // ------------------------------------------------------------
 // A dived hull (hull_diving.dm) docks where a watertight door on her edge
-// stands right against a hatch in the hull of a dry base module on the
-// seabed (space/habitat_modules.dm). The collar between them is sealed:
+// stands right against a hatch in the hull of a dry base module down the
+// water storeys (multiz/storey_sea_habitats.dm). The collar between them is
+// sealed:
 //
 // - her compartment stays sealed with that door open while the module's
 //   hatch is shut, or open onto the module's dry air;
@@ -24,30 +25,11 @@
 		return null
 	if ((T.x != N.x) && (T.y != N.y))
 		return null
-	// A module down the water storeys (multiz/storey_sea_habitats.dm).
-	if (!istype(N, /turf/floor/habitat))
-		return sea_storey_diving_on() ? hull_dock_module_storey(T, N, storey) : null
-	// The door and the hatch meet on one storey (sub_storeys.dm): her door
-	// built on that deck of hers, the hatch on that storey of the module.
-	var/obj/structure/simple_door/habitat_hatch/H = null
-	for (var/obj/structure/simple_door/habitat_hatch/each in N)
-		if (!QDELETED(each) && each.storey_fitting == storey)
-			H = each
-			break
-	if (!H)
+	// Only a module down the water storeys (multiz/storey_sea_habitats.dm)
+	// stands in the sea: one built on turfs never does.
+	if (istype(N, /turf/floor/habitat) || !sea_storey_diving_on())
 		return null
-	var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D = null
-	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/each in T)
-		if (!QDELETED(each) && each.loc == T && each.storey_fitting == storey)
-			D = each
-			break
-	if (!D)
-		return null
-	var/turf/floor/habitat/F = N
-	var/obj/structure/habitat_core/C = F.habitat_core()
-	if (!C || QDELETED(C) || !C.submerged() || C.flooded())
-		return null
-	return C
+	return hull_dock_module_storey(T, N, storey)
 
 // TRUE when the edge of her deck tile T onto N, outside her hull, is a
 // docking collar (hull_pressure.dm).
@@ -83,14 +65,3 @@
 	if (hull_pressure_barrier(beyond))
 		return TRUE
 	return L.pressure_room_intact(beyond)
-
-// TRUE when a step from a base's hatch onto her deck tile dest goes through a
-// docking collar into her sealed compartment (sea_layer.dm).
-/// Returns TRUE when a step from a habitat turf into a dived hull's docked room is allowed.
-/proc/hull_docked_step(turf/from, turf/dest)
-	if (!from || !dest || !istype(from, /turf/floor/habitat))
-		return FALSE
-	var/datum/hull_ledger/L = hull_ledger_at(dest)
-	if (!L || !L.dived || !L.pressure_docked_edge(dest, from))
-		return FALSE
-	return L.pressure_room_intact(dest)

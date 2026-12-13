@@ -67,12 +67,12 @@ walk between and step off.
   row. Submarine sheets have it as fitting **T**; a tube anywhere else on a
   sheet is an error. Hand assembly bolts it down with the other fittings.
 - A tube in a submarine fires along her heading, whichever way it was
-  trained. Submerged she fires from periscope depth: the torpedo runs on the
-  surface above her bow, or along the sea layer when something floats
-  there, where it can strike another submerged boat.
+  trained. Submerged she fires from periscope depth: the torpedo runs just
+  under the surface above her bow; dived deeper it runs along her storey,
+  where it can strike another submerged boat (`torpedo_storeys.dm`).
 - **Diver lock-out:** from inside a submerged boat the tube's menu offers
   Fire, Lock out through the tube (a sealed diver, 20 seconds, empty tube
-  only, out onto the seabed ahead of her bow) and Open / Shut the outer door
+  only, out into the open water at her storey ahead of her bow) and Open / Shut the outer door
   for divers. A diver can come back in only through an open outer door and an
   empty tube: 20 seconds with bank air, 40 seconds pumped by hand. The door
   shuts behind them. At a shut door a diver hammers for the crew.

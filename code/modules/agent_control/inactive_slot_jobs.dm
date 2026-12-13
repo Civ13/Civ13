@@ -346,7 +346,7 @@
 
 /proc/inactive_flint_site(mob/living/human/H, turf/T)
 	var/area/A = get_area(T)
-	if (!A || A.location != AREA_OUTSIDE || istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava) || sea_layer_cell(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T))
+	if (!A || A.location != AREA_OUTSIDE || istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T))
 		return FALSE
 	var/datum/province_map/P = map.province_map()
 	var/holder = province_holder_of(P?.char_at(T.x, T.y))

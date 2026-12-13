@@ -10,12 +10,13 @@ From the 1713-1899 gap audit: before Submarines (1903) the only diving was one h
 
 ## Diving bell (20 bronze, Wagons & Ships, 1713)
 
-- Click it while it floats on the open sea over a seabed with nothing on it to lower it (5 s). The
-  seabed must be the shelf or open water. Swimmers on its tile ride it down as free divers.
+- Click it while it floats on open deep water to lower it (5 s) to the bottom storey of its tile
+  (`sea_storey_bell_lower` in `code/modules/multiz/storey_sea_diving.dm`). The bottom must be the
+  shelf or open water. Swimmers on its tile ride it down as free divers.
 - On the seabed it holds 10 minutes of one diver's breathing. A free diver standing in it breathes
   its air instead of their held breath. Anyone within 3 tiles of a bell with air may work as deep as
   the bell lies (open water), whatever their swimming skill.
-- A diver beside it hauls it back up when the water above is clear; at the surface it fills again.
+- A diver beside it hauls it back up when nothing floats on the water above it; at the surface it fills again.
   A cranked air pump within reach tops it up where it lies.
 
 ## Air pump and air hose (Naval Mines, 1873)

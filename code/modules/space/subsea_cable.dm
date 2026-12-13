@@ -8,7 +8,7 @@
 // seabed by a diver, and it joins ordinary cable end to end.
 //
 // Where a run reaches open sea, a subsea cable laid on the surface and one
-// on the seabed straight below join by themselves, the way a sealed data
+// on the bottom of the water storeys under it join by themselves, the way a sealed data
 // cable's feedthrough does (physical_data_lan.dm). Nothing about that link is
 // saved: each end finds the other when it is laid or loaded.
 //
@@ -33,16 +33,11 @@
 // Most cable tiles a landing station's survey walks.
 #define SUBSEA_SURVEY_LIMIT 2048
 
-// TRUE where bare cable shorts out: open seabed, not under a vessel's frame.
-/// Returns TRUE when T is uncovered sea layer water where a cable would short.
-/proc/cable_shorted_at(turf/T)
-	return istype(T, /turf/floor/beach/water/deep/saltwater/underwater/sea_layer) && !T.iscovered()
-
-/// Returns TRUE when cable C shorts out where it lies: bare cable on the sea layer's open seabed or in the water storeys (storey_sea_works.dm). Subsea cable never does.
+/// Returns TRUE when cable C shorts out where it lies: bare cable in the water storeys (storey_sea_works.dm). Subsea cable never does.
 /proc/cable_shorted(obj/structure/cable/C)
 	if (istype(C, /obj/structure/cable/subsea))
 		return FALSE
-	return cable_shorted_at(C.loc) || storey_in_open_water(C)
+	return storey_in_open_water(C)
 
 // Called once a coil has laid C (cables_types.dm). A landing station on the
 // tile takes it into its junction.
@@ -93,16 +88,13 @@
 	update_icon()
 	feed_link()
 
-// The tile straight above or below where the run passes between open sea
-// and the seabed, or null.
+// The tile where the run passes between open sea and the seabed, or null.
 /// Returns the turf where this cable feeds the data riser, or null when not on a turf.
 /obj/structure/cable/subsea/proc/feed_tile()
-	if (!isturf(loc))
-		return null
 	// On the water storeys the surface and the bottom are the same tile (storey_sea_works.dm).
-	if (sea_storey_diving_on())
-		return sea_storey_seabed_cell(loc)
-	return civ_data_lan_riser_tile(loc)
+	if (!isturf(loc) || !sea_storey_diving_on())
+		return null
+	return sea_storey_seabed_cell(loc)
 
 // Joins this cable to the subsea cable on its feed tile, both ways.
 /// Links this cable to other subsea cables on its riser tile. Returns TRUE when it joined any.
@@ -231,20 +223,14 @@
 /// Returns the seabed turf under surface turf T, or null when T is not open sea surface.
 /proc/subsea_seabed_under(turf/T)
 	// On the water storeys the bottom lies under the same tile (storey_sea_works.dm).
-	if (sea_storey_diving_on())
-		return sea_storey_seabed_cell(T)
-	var/z = sea_layer_z()
-	if (!T || !z || !map || T.z != map.sea_layer_surface_z || !sea_layer_open_surface(T))
-		return null
-	var/turf/B = locate(T.x, T.y, z)
-	return sea_layer_cell(B) ? B : null
+	return sea_storey_diving_on() ? sea_storey_seabed_cell(T) : null
 
 // Called when a hull's anchor is called down (craft/under_way.dm): each of
 // her anchors that falls on subsea cable cuts it.
 /// Drops the anchor of craft C onto the seabed, snagging any cable below. Returns the number of cables snagged.
 /proc/subsea_cable_anchor_drop(datum/craft/C)
 	. = 0
-	if (!C || !sea_layer_z())
+	if (!C || !sea_storey_diving_on())
 		return
 	for (var/obj/structure/hull_anchor/A in hull_anchors)
 		var/turf/T = get_turf(A)

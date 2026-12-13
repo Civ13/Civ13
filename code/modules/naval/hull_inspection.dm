@@ -323,8 +323,6 @@
 			var/obj/covers/P = tiller.hull_plank(TRUE)
 			if (!P)
 				return "nothing to bail"
-			if (sea_layer_cell(get_turf(P)))
-				return "a pump: a submerged hull is pumped, not bailed"
 			if (!empty_bucket())
 				return "an empty bucket"
 		if ("caulk")

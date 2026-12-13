@@ -21,7 +21,6 @@
 
 #define SEABED_WORKS_BUOY_RANGE 8
 #define SEABED_WORKS_LINE_TIME (10 SECONDS)
-#define SEABED_WORKS_LINE_REACH 4
 
 // Material kind = list(stack type, label), the kinds a plan can cost.
 /// Returns the static table of materials used by seabed works.
@@ -47,49 +46,15 @@
 // TRUE when the buoy floats on open sea with seabed (or a base) below it.
 /// Returns TRUE when the buoy floats over open seabed or a base marked by it.
 /obj/structure/buoy/marker/proc/over_seabed()
-	var/turf/T = get_turf(src)
 	// Down the water storeys, over deep water (storey_sea_works.dm).
-	if (sea_storey_diving_on())
-		return !!sea_storey_seabed_cell(T)
-	if (!T || !sea_layer_open_surface(T))
-		return FALSE
-	var/z = sea_layer_z()
-	if (!z || T.z != map.sea_layer_surface_z)
-		return FALSE
-	// Over open seabed, or over the base it marked.
-	var/turf/below = locate(T.x, T.y, z)
-	return sea_layer_cell(below) || istype(below, /turf/floor/habitat) || istype(below, /turf/wall/habitat_shell)
+	return sea_storey_diving_on() && !!sea_storey_seabed_cell(get_turf(src))
 
 /obj/structure/buoy/marker/examine(mob/user)
 	..()
-	var/turf/T = get_turf(src)
-	if (over_seabed() && sea_storey_diving_on())
+	if (over_seabed())
 		to_chat(user, SPAN_NOTICE(line_storeys_text()))
-	else if (over_seabed())
-		var/turf/below = locate(T.x, T.y, sea_layer_z())
-		to_chat(user, SPAN_NOTICE(sea_layer_cell(below) ? "It marks [sea_zone_name(sea_zone_of(below))] below." : "Its line runs down to a base on the seabed."))
 	else
 		to_chat(user, SPAN_NOTICE("Float it on open sea to mark a site on the seabed."))
-
-// A free seabed tile near the foot of the line, or null.
-/// Returns a free seabed turf near the buoy where a line can be anchored, or null.
-/obj/structure/buoy/marker/proc/line_foot()
-	var/turf/T = get_turf(src)
-	if (!over_seabed())
-		return null
-	var/turf/below = locate(T.x, T.y, sea_layer_z())
-	for (var/r = 0, r <= SEABED_WORKS_LINE_REACH, r++)
-		for (var/turf/S in range(r, below))
-			if (get_dist(S, below) != r || !sea_layer_cell(S) || S.density)
-				continue
-			var/blocked = FALSE
-			for (var/atom/movable/A in S)
-				if (A.density)
-					blocked = TRUE
-					break
-			if (!blocked)
-				return S
-	return null
 
 // A diver beside the buoy climbs down its line to the seabed.
 /obj/structure/buoy/marker/attack_hand(mob/living/human/user)
@@ -99,24 +64,7 @@
 		to_chat(user, SPAN_WARNING("You need a sealed diving suit with air to go down the line."))
 		return
 	// Down the water storeys to the bottom of its own tile (storey_sea_works.dm).
-	if (sea_storey_diving_on())
-		line_down_storeys(user, SEABED_WORKS_LINE_TIME)
-		return
-	var/turf/foot = line_foot()
-	if (!foot)
-		to_chat(user, SPAN_WARNING("The seabed at the foot of the line is blocked."))
-		return
-	if (!user.seabed_zone_allowed(foot))
-		to_chat(user, SPAN_WARNING("The seabed below is deeper than you can free dive."))
-		return
-	user.visible_message(SPAN_NOTICE("[user] takes hold of the buoy's line and starts down."))
-	if (!do_after(user, SEABED_WORKS_LINE_TIME, src))
-		return
-	foot = line_foot()
-	if (!foot || !in_range(src, user) || !user.can_walk_seabed())
-		return
-	user.forceMove(foot)
-	to_chat(user, SPAN_NOTICE("You reach the seabed in [sea_zone_name(sea_zone_of(foot))]."))
+	line_down_storeys(user, SEABED_WORKS_LINE_TIME)
 
 // ---------------------------------------------------------------- the office
 
@@ -222,7 +170,7 @@
 /obj/structure/seabed_works/proc/start_refusal(mob/living/human/user, new_party)
 	if (!map || map.ordinal_age < ORBIT_MIN_AGE)
 		return "Underwater bases can be built from 1969."
-	if (!sea_layer_z() && !sea_storey_diving_on())
+	if (!sea_storey_diving_on())
 		return "This land has no seabed to build on."
 	if (!new_party)
 		return "You have no party to build for."
@@ -350,7 +298,7 @@
 	var/datum/seabase_plan/D = plan()
 	var/turf/T = get_turf(B)
 	// Down the water storeys the base is founded on the bottom under the buoy (storey_sea_habitats.dm).
-	var/result = sea_storey_diving_on() ? seabase_storey_found(D, T, user) : seabase_found(D, locate(T.x, T.y, sea_layer_z()), user)
+	var/result = seabase_storey_found(D, T, user)
 	qdel(D)
 	if (istext(result))
 		to_chat(user, SPAN_WARNING(result))
@@ -362,51 +310,6 @@
 	return result
 
 // ---------------------------------------------------------------- founding
-
-// Why plan D cannot be founded centred on seabed tile centre, or null.
-/// Returns the reason seabase plan D cannot be founded at centre, or null when it can.
-/proc/seabase_site_refusal(datum/seabase_plan/D, turf/centre)
-	if (!D || length(D.problems()))
-		return "The base plan cannot be built as drawn."
-	if (!sea_layer_cell(centre))
-		return "There is no open seabed under the buoy."
-	var/zone = sea_zone_of(centre)
-	if (zone > D.hull_rating)
-		return "The seabed under the buoy is [sea_zone_name(zone)], deeper than her hull is built for ([sea_zone_name(D.hull_rating)]). Move the buoy or raise her hull rating."
-	for (var/at in D.cells)
-		var/list/xy = splittext(at, ",")
-		var/turf/C = station_plan_turf(centre, text2num(xy[1]), text2num(xy[2]))
-		if (!C)
-			return "The base would run off the edge of the seabed."
-		if (habitat_module_refusal(C, null))
-			return "Something on the seabed is in the way of her [seabase_plan_pieces()[D.cells[at]]["name"]]."
-		for (var/turf/S in range(2, C))
-			if (!sea_layer_cell(S) && !habitat_shared_hull(S))
-				return "Her [seabase_plan_pieces()[D.cells[at]]["name"]] would stand on rock; the whole base must stand on open seabed."
-			if (sea_zone_of(S) > D.hull_rating)
-				return "Part of the base would stand in [sea_zone_name(sea_zone_of(S))], deeper than her hull is built for."
-	return null
-
-// Builds plan D centred on seabed tile centre. Returns the command core, or
-// the reason it cannot be built (nothing is built then).
-/// Founds seabase plan D at centre. Returns the refusal reason when the site is not acceptable.
-/proc/seabase_found(datum/seabase_plan/D, turf/centre, mob/builder)
-	var/reason = seabase_site_refusal(D, centre)
-	if (reason)
-		return reason
-	var/list/hops = D.hops()
-	var/obj/structure/habitat_core/command = null
-	// Nearest the command module first, so each docks to those built.
-	for (var/at in hops)
-		var/list/xy = splittext(at, ",")
-		var/list/P = seabase_plan_pieces()[D.cells[at]]
-		var/turf/T = station_plan_turf(centre, text2num(xy[1]), text2num(xy[2]))
-		var/obj/structure/habitat_core/C = habitat_unfold(T, P["kind"], P["core"], D.outer_dir(at) || SOUTH, D.cells[at] != "C", builder)
-		C.hull_rating = D.hull_rating
-		if (D.cells[at] == "C")
-			command = C
-	seabase_fit_command(command, builder)
-	return command
 
 // The command module's machines: bunks and a crate (the "station" layout),
 // then life support along the north row and a bilge pump and fuel cell on
@@ -440,4 +343,3 @@
 
 #undef SEABED_WORKS_BUOY_RANGE
 #undef SEABED_WORKS_LINE_TIME
-#undef SEABED_WORKS_LINE_REACH

@@ -1,7 +1,8 @@
 # On-demand populations
 
-Code: `code/modules/ecology/on_demand_spawning.dm`. First user: seabed sea life
-(`code/modules/1713/machinery/modular_vehicles/ships/sea_life.dm`).
+Code: `code/modules/ecology/on_demand_spawning.dm`. Users: land wildlife
+(`land_wildlife.dm`), surface sea life (`naval/sea_surface_life.dm`), whales
+(`naval/whaling.dm`) and cave fauna (`multiz/storey_cave_fauna.dm`).
 
 Some animals cost too much to keep as a standing population. An on-demand
 population exists only around **visitors**, the players who could meet it.
@@ -44,7 +45,7 @@ and override:
 Every concrete subtype (one with `mob_root` set) runs automatically; there is
 nothing to register. `on_demand_population(path)` returns the running
 instance, and a test can call `cycle(list_of_turfs)` on it to stand in for
-visitors (see `tests/submarine/sea_life_probe.dm`).
+visitors (see `tests/whaling/probe.dm`).
 
 ## Land wildlife
 
@@ -56,7 +57,7 @@ longer tops up a standing map-wide population. `/datum/on_demand_population/land
 uses the ecology species table instead: kinds whose biome is at the visitor or
 at the edge of the ring, each capped at the species' habitat-sized target and
 the map's `ecology_wildlife_cap`. Visitors are living players and Ada
-characters off the seabed and out of practice rooms. Sites follow the usual
+characters out of practice rooms. Sites follow the usual
 habitat rules, stay out of busy (settled) heatmap cells and away from crowds.
 Herds start 18-30 tiles from a visitor, and additional members can scatter up to
 three tiles farther. The visitor's share of 12 counts animals within 33 tiles.

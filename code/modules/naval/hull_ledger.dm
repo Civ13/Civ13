@@ -838,8 +838,6 @@ var/global/hull_ledger_timer_off = FALSE
 	var/datum/craft/C = plank ? craft_at(plank) : null
 	if (!C || !C.ledger)
 		return "that is not a hull afloat"
-	if (sea_layer_cell(plank))
-		return "use a pump to move water out of a submerged hull"
 	if (!C.body.contains(get_turf(H)))
 		return "stand on her deck to bail her"
 	if (H.stat || H.lying || H.restrained())

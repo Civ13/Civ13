@@ -328,16 +328,16 @@ var/naval_runtime_error = FALSE
 	return record
 
 /proc/probe_ocean_landings(list/wired_record)
-	// A blocked surface must not send a surface ship into the sea below it.
+	// A blocked surface must not send a surface ship into deep water on a level below it.
 	for (var/x = 1, x <= world.maxx; x++)
 		for (var/y = 1, y <= world.maxy; y++)
 			var/turf/below = locate(x, y, 1)
 			var/turf/surface = locate(x, y, 2)
-			below.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
+			below.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
 			surface.ChangeTurf(/turf/wall/rockwall)
 	var/list/hull = list(list(0, 0), list(1, 0), list(0, 1))
-	naval_check(sea_crossing_water(locate(world.maxx - 4, 5, 1)), "the lower sea layer would pass the deep-water check")
-	naval_check(!sea_crossing_anchorage(hull, list(EAST)), "fallback anchoring cannot build a surface ship on the lower sea layer")
+	naval_check(sea_crossing_water(locate(world.maxx - 4, 5, 1)), "deep water on the lower level would pass the deep-water check")
+	naval_check(!sea_crossing_anchorage(hull, list(EAST)), "fallback anchoring cannot build a surface ship on the lower level")
 	// Only one surface footprint is open, and something stands in it.
 	// Preflight must not commit to a lower or flattened hull.
 	for (var/x = 7, x <= 9, x++)

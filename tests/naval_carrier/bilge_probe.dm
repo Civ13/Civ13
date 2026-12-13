@@ -286,21 +286,14 @@ var/naval_runtime_error = FALSE
 	naval_check(!QDELETED(mate) && mate.z == 2 && mate.x == 25 && !QDELETED(carpenter) && !QDELETED(pail) && !QDELETED(chest) && !QDELETED(timber), "the same crew and cargo are preserved")
 	var/turf/was_deck = locate(26, 36, 2)
 	naval_check(craft_at(was_deck) == cog_tiller.craft && (H in hull_ledgers), "the existing hull retains its ledger and occupancy")
-	var/datum/craft_body/built/cog_body = cog_tiller.body()
-	for (var/turf/cog_surface in cog_body.cells())
-		var/turf/cog_seabed = locate(cog_surface.x, cog_surface.y, 1)
-		cog_seabed.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
-	var/obj/structure/probe_rock/blocker = new(locate(27, 38, 1))
-	naval_check(!H.step_hull_depth() && cog_tiller.z == 2 && chest.z == 2, "one blocked destination prevents the whole descent")
-	qdel(blocker)
-	naval_check(H.step_hull_depth() && cog_tiller.z == 1 && chest.z == 1 && mate.z == 1 && cog_tiller.craft == G, "the complete ship, crew and cargo descend as the same objects")
+	naval_check(!H.step_hull_depth() && cog_tiller.z == 2 && chest.z == 2 && H.depth_blocked, "where no water storeys are dived she stays waterlogged where she is")
 	cog_tiller.before_save()
 	var/list/saved_hull = json_decode(cog_tiller.hull_state)
 	var/list/saved_depth = saved_hull["ledger"]
 	naval_check(saved_depth["depth_disabled"] && saved_depth["water"] >= 119, "the existing tiller saves depth disablement and bilge")
 	H.holes = 0 // Assume an outside repair for this traversal-only fixture.
 	H.remove_water(H.capacity())
-	naval_check(H.step_hull_depth() && cog_tiller.z == 2 && mate.z == 2 && chest.z == 2 && !H.depth_disabled, "a patched and pumped hull refloats with contents intact")
+	naval_check(H.step_hull_depth() && cog_tiller.z == 2 && mate.z == 2 && chest.z == 2 && !H.depth_disabled, "a patched and pumped hull floats again with contents intact")
 
 
 	// ---- Grounding in the shallows ----
@@ -1186,12 +1179,10 @@ var/naval_runtime_error = FALSE
 	for (var/i = 1 to 8)
 		new /obj/structure/closet/crate(locate(46 + (i % 3), 34 + round(i / 3), 2))
 	naval_check(!sea_cargo_loose(box) && sea_cargo_loose(locate(/obj/structure/closet/crate) in locate(47, 35, 2)), "a bolted strongbox is no loose cargo, a crate is")
-	var/surface_was = map.sea_layer_surface_z
-	map.sea_layer_surface_z = 0
 	naval_check(!length(L.release_cargo()), "where she cannot go down nothing breaks free")
-	map.sea_layer_surface_z = 2
+	map.storey_diving = TRUE
 	var/list/freed = L.release_cargo()
-	map.sea_layer_surface_z = surface_was
+	map.storey_diving = FALSE
 	naval_check(freed.len == 2, "a quarter of her eight crates breaks free ([freed.len])")
 	var/obj/structure/flotsam/cargo/F = freed.len ? freed[1] : null
 	naval_check(F && is_open_sea(F.loc) && !C.body.contains(F.loc) && (locate(/obj/structure/closet/crate) in F), "each floats on the open sea beside her with its crate")
@@ -2097,7 +2088,7 @@ var/naval_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/naval_probe
-		// This fixture models Gaia's sea layer; the water storeys have their own probes (sea_storey_dive_probe.dm).
+		// Hulls here founder in place; the water storeys have their own probes (sea_storey_dive_probe.dm).
 		map.storey_diving = FALSE
 		naval_check(!world.port, "fixture has no listening port")
 	catch(var/exception/e)

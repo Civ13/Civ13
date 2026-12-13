@@ -116,7 +116,7 @@ var/global/datum/ship_client_probe/ship_client_probe = new
 // Open sea on the surface: a real one if Gaia has a clear stretch, else a
 // patch of the surface turned to deep saltwater.
 /datum/ship_client_probe/proc/find_sea()
-	var/z = map.sea_layer_surface_z || 2
+	var/z = 2
 	var/work = 0
 	for(var/x = 30, x <= world.maxx - 30, x += 15)
 		for(var/y = 30, y <= world.maxy - 30, y += 15)

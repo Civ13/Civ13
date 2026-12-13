@@ -14,7 +14,6 @@
 	return FALSE
 /obj/map_metadata/storey_telecom_fixture
 	building_levels = TRUE
-	sea_layer_surface_z = 0
 /obj/map_metadata/storey_telecom_fixture/New()
 	return
 

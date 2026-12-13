@@ -17,14 +17,12 @@
 	building_level_standing = TRUE
 	// Houses go up in storeys of the surface, not new levels (multiz/storey_levels_retired.dm).
 	storeys_replace_levels = TRUE
-	// The rock under Gaia's deep ocean (level 1) opens to the sea for submarines.
-	sea_layer_surface_z = 2
 	// Hills: per-tile heights for the surface (docs/terrain-height.md).
 	terrain_height_file = "maps/heights/nomads_gaia.txt"
 	// New nomads start at random on the surface (nomads_start.dm); level 1 is underground.
 	new_player_start_z = 2
 	// Ships, walkers, trains and admin sends arrive on the surface, not the
-	// sea layer under it (ship_edge_crossing.dm, region_edge.dm).
+	// level under it (ship_edge_crossing.dm, region_edge.dm).
 	edge_crossing_z = 2
 	// A grove at the north mouth of the pass between the northern forests and
 	// the southern jungle, between the lake and the stream (grove_sites.dm).

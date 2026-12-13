@@ -16,7 +16,7 @@
 // /datum/on_demand_kind or a subtype. Every concrete subtype (mob_root set)
 // runs from the ecology spawner through on_demand_cycle_all(); a test can call
 // cycle(visitors) on its own instance with a list of turfs.
-// Seabed sea life (ships/sea_life.dm) is the first user.
+// Surface sea life (naval/sea_surface_life.dm) and whales (naval/whaling.dm) use it.
 
 /datum/on_demand_kind
 	var/name

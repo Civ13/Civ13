@@ -32,7 +32,6 @@
 	return SEA_ZONE_OPEN
 
 /obj/map_metadata/sea_storey_dive_probe_fixture
-	sea_layer_surface_z = 0
 	building_levels = TRUE
 /obj/map_metadata/sea_storey_dive_probe_fixture/New()
 	return
@@ -80,7 +79,7 @@ var/sea_storey_dive_runtime_error = FALSE
 	initialize_persistence_zones()
 	map_storage.record_compiled_dimensions()
 	hull_ledger_timer_off = TRUE
-	sea_storey_dive_check(sea_storey_diving_on() && !sea_layer_z(), "no sea layer: hulls dive down the water storeys")
+	sea_storey_dive_check(sea_storey_diving_on(), "hulls dive down the water storeys")
 
 // A 5x5 steel hull far out (x 30-34): every tile plated and under a concrete
 // slab, the rim watertight bulkheads round a 3x3 compartment.

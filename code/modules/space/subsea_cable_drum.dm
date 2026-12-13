@@ -38,17 +38,10 @@
 	var/tmp/turf/run_start = null
 
 // The seabed straight below the drum, or null away from open sea.
-/// Returns the seabed turf below the drum on the sea layer, or null if there is none.
+/// Returns the seabed turf below the drum, or null if there is none.
 /obj/structure/subsea_cable_drum/proc/seabed_below()
-	var/turf/T = get_turf(src)
 	// On the water storeys the bottom lies under the same tile (storey_sea_works.dm).
-	if (sea_storey_diving_on())
-		return sea_storey_seabed_cell(T)
-	var/z = sea_layer_z()
-	if (!T || !z || T.z != map.sea_layer_surface_z)
-		return null
-	var/turf/B = locate(T.x, T.y, z)
-	return sea_layer_cell(B) ? B : null
+	return sea_storey_diving_on() ? sea_storey_seabed_cell(get_turf(src)) : null
 
 // Why the drum cannot pay out now, or null.
 /// Returns the reason the drum cannot pay out cable now, or null when it can.
@@ -106,13 +99,13 @@
 	C.cable_laid(null)
 	return C
 
-/// Returns the storey a piece of the run lies on at N: the bottom storey on the water storeys, 0 on the sea layer.
+/// Returns the storey a piece of the run lies on at N: the bottom storey on the water storeys, else 0.
 /obj/structure/subsea_cable_drum/proc/lay_storey(turf/N)
 	return sea_storey_diving_on() ? sea_seabed_storey(N) : 0
 
 /// Returns TRUE when N is open seabed the run may cross.
 /obj/structure/subsea_cable_drum/proc/seabed_cell(turf/N)
-	return sea_storey_diving_on() ? !!sea_storey_seabed_cell(N) : sea_layer_cell(N)
+	return sea_storey_diving_on() && !!sea_storey_seabed_cell(N)
 
 // Points the run's newest piece along d, laying the run's first piece if
 // there is none yet. FALSE when the run cannot go that way.

@@ -1,20 +1,19 @@
 // ============================================================
 // Anti-submarine warfare (docs/anti-submarine-warfare.md)
 // ------------------------------------------------------------
-// A submerged submarine sits on the sea layer under the ocean, out of reach
-// of everything on the surface. Two pieces of 1943 gear let a surface ship
-// hunt her:
+// A submerged submarine lies down the water storeys under the ocean, out of
+// reach of everything on the surface (torpedo_storeys.dm). Two pieces of 1943
+// gear let a surface ship hunt her:
 //
 //   - The hydrophone set listens for her. A running boat is heard out to
 //     HYDROPHONE_RANGE tiles, a stopped one only close by; the operator gets
 //     a bearing and a rough range, never her name.
 //   - The depth charge is rolled over the side onto open sea, by hand or
-//     from a stern rack. It sinks and goes off DEPTH_CHARGE_FUSE later on the
-//     sea layer straight below. A submerged boat with a hull section within
+//     from a stern rack. It sinks and goes off DEPTH_CHARGE_FUSE later in the
+//     water straight below. A submerged boat with a hull section within
 //     DEPTH_CHARGE_REACH tiles of the burst takes the same blow as a mine
-//     under her keel (sprung frames and leaks); one right under it takes an
-//     extra leak. Over shallows, with no sea layer below, it only throws up
-//     a column of water.
+//     under her keel (sprung frames and leaks). Where nothing dives, it only
+//     throws up a column of water.
 //
 // Both are Magnetic Mines & Degaussing research (1943). Nothing ticks: a
 // charge is one timer, the hydrophone works only while someone listens.
@@ -89,17 +88,6 @@
 	playsound(T, 'sound/effects/watersplash.ogg', 50, TRUE)
 	return new /obj/effect/depth_charge_sinking(T, timed)
 
-// The sea layer cell straight under surface turf T, or null.
-/// Returns the sea floor turf under T where a depth charge detonates, or null if there is none.
-/proc/depth_charge_depth_turf(turf/T)
-	if (!T)
-		return null
-	var/below_z = multiz_level_below(T.z)
-	if (!below_z)
-		return null
-	var/turf/B = locate(T.x, T.y, below_z)
-	return sea_layer_cell(B) ? B : null
-
 // The sinking charge: nothing to see but where it went in. It is not saved;
 // a charge in the water when the world stops never goes off.
 /obj/effect/depth_charge_sinking
@@ -137,39 +125,6 @@
 	// Down the water storeys: it bursts in the water column under T (torpedo_storeys.dm).
 	if (sea_storey_diving_on())
 		return depth_charge_storey_burst(T, DEPTH_CHARGE_REACH)
-	var/turf/B = depth_charge_depth_turf(T)
-	if (!B)
-		return
-	for (var/obj/structure/vehicleparts/axis/ship/submarine/S in player_submarines.Copy())
-		if (QDELETED(S) || !S.submerged)
-			continue
-		var/turf/here = S.boat_turf()
-		if (!here || here.z != B.z || get_dist(here, B) > DEPTH_CHARGE_REACH + 4)
-			continue
-		var/turf/hit = null
-		var/best = INFINITY
-		for (var/obj/structure/vehicleparts/frame/F in S.frames())
-			var/d = get_dist(F, B)
-			if (d < best)
-				best = d
-				hit = get_turf(F)
-		if (!hit || best > DEPTH_CHARGE_REACH)
-			continue
-		S.crew_message(SPAN_DANGER(best ? "A depth charge goes off close aboard! The whole hull rings." : "A depth charge goes off right against the hull!"))
-		var/datum/craft/C = craft_of_axis(S)
-		if (C && C.body)
-			C.body.mine_damage(hit)
-		else
-			S.spring_leaks(2)
-		if (!best)
-			S.spring_leaks(1)
-		.++
-	blast_at(B)
-
-// The burst stays under water: nothing on the surface is caught in it.
-/// Explodes the depth charge at turf B.
-/obj/effect/depth_charge_sinking/proc/blast_at(turf/B)
-	explosion(B, -1, 0, 2, 0, z_transfer = 0, create_smoke = FALSE)
 
 // ---- The stern rack ----
 
@@ -317,22 +272,6 @@
 	// Down the water storeys: boats dived on this level (torpedo_storeys.dm).
 	if (sea_storey_diving_on())
 		return hydrophone_storey_lines(here, HYDROPHONE_RANGE, HYDROPHONE_QUIET_RANGE)
-	var/below_z = multiz_level_below(here.z)
-	if (!below_z)
-		return
-	var/turf/under = locate(here.x, here.y, below_z)
-	for (var/obj/structure/vehicleparts/axis/ship/submarine/S in player_submarines)
-		if (QDELETED(S) || !S.submerged)
-			continue
-		var/turf/T = S.boat_turf()
-		if (!T || T.z != below_z)
-			continue
-		var/d = get_dist(T, under)
-		var/running = S.moving && S.engine && S.engine.on
-		if (d > (running ? HYDROPHONE_RANGE : HYDROPHONE_QUIET_RANGE))
-			continue
-		var/range_text = d <= HYDROPHONE_QUIET_RANGE ? "close, about [max(1, d)] tiles" : "about [round(d, 5)] tiles"
-		. += running ? "Screws: a submerged boat [submarine_bearing(under, T)], [range_text], running." : "Machinery: a stopped boat [submarine_bearing(under, T)], [range_text]."
 
 /obj/structure/hydrophone/attack_hand(mob/living/human/H)
 	if (!istype(H))

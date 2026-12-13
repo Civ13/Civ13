@@ -183,4 +183,4 @@ if __name__ == '__main__':
         living = read('code/game/mob/living/living.dm')
         self.assertIn('!persistence_load_holds_life())\n\t\t\t\tLife()', living)
         drowning = proc_body(read('code/game/mob/living/carbon/human/human_helpers.dm'), '/mob/living/human/proc/handle_drowning()')
-        self.assertLess(drowning.index('if (!T)'), drowning.index('sea_layer_cell(T)'))
+        self.assertLess(drowning.index('if (!T)'), drowning.index('submerged_built_hull_deck(T)'))

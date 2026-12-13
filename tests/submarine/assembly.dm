@@ -73,8 +73,8 @@
 	submarine_check(station.anchored && station.boat() == A && battery.anchored && battery.boat() == A && findtext(battery.reading(A), "attery"), "the station and the gauges are bolted down and read the boat")
 	submarine_check(A.maxdist == 5 && A.speedlist[1] == 16, "it turns in a 5x5 square at the Scout's speed")
 
-	// It dives and surfaces like a pen-built boat, and is not taken apart under the sea.
-	submarine_check(isnull(A.change_depth(TRUE)) && A.submerged && submarine_frames_z(A, 1), "the hand-built boat dives")
+	// It dives and surfaces like a pen-built boat, and is not taken apart under the water.
+	submarine_check(isnull(A.change_depth(TRUE)) && A.submerged && A.dive_storey == -1 && submarine_frames_z(A, 2), "the hand-built boat dives, staying on her level")
 	submarine_check(A.take_apart_refusal(null) == "she must be on the surface", "a submerged boat is not taken apart")
 	submarine_check(isnull(A.change_depth(FALSE)) && !A.submerged && submarine_frames_z(A, 2), "and surfaces")
 	submarine_check(A.do_matrix(A.dir, TURN_LEFT(A.dir), "left") && submarine_span(A, "x") == 5 && submarine_span(A, "y") == 3, "it turns inside its square")

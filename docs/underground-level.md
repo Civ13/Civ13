@@ -182,8 +182,8 @@ Gaia, Desert, Jungle, Barren and the Moon compile their underground as z 1
 `/area/caribbean/admin` and the map metadata object keep their cells): the same unformed
 rock, as a compiled subtype with no constructor work and no lighting
 (`lighting_never`). `underground_level_z()` returns the compiled level when a
-map has one and the dug level otherwise, so forming, entry refusal and the
-sea layer's rock checks treat both alike. Anything that does arrive on an
+map has one and the dug level otherwise, so forming and entry refusal treat
+both alike. Anything that does arrive on an
 unformed cell (not during a save) forms it as dirt first.
 
 The compiled level saves as kind `ground`; its baseline is the unformed

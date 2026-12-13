@@ -1,12 +1,12 @@
-// Player submarines: a steel ship that dives into the sea layer (sea_layer.dm).
+// Player submarines: a steel ship that dives down the water storeys
+// (submarine_storeys.dm).
 //
 // On the surface a submarine is an ordinary engine-driven ship: it steers
 // from its ship wheel, sails over any water and comes alongside piers, where
 // its crew walk on and off through the open hatches amidships and carry crates
-// aboard. Submerged, the whole boat, crew and cargo drop to the level below,
-// where it can go only where the ocean above is open: the coast, islands and
-// shallows are rock down there. Divers leave a submerged boat only through
-// the lock-out hatches (seabed.dm).
+// aboard. Submerged, the whole boat, crew and cargo go down the water storeys
+// under her, where she goes only as deep as the water. Divers leave a
+// submerged boat only through the lock-out hatches (seabed.dm).
 //
 // Two models share one rounded hull: the 3x5 Scout and the 3x7 Explorer
 // (submarine_layouts). Bow to stern: the helm under a glass bow, the ballast
@@ -91,27 +91,8 @@ var/global/list/submarine_stripe_paints = list(
 	for (var/mob/living/M in transporting)
 		to_chat(M, text)
 
-// What would stop the boat taking up target_z under (or over) its frames, or
-// null. Submerging needs open sea under every frame; surfacing needs open
-// ocean over every frame with nothing floating or built there.
-/// Returns what blocks the boat from moving to target_z (diving or surfacing), or null if clear.
-/obj/structure/vehicleparts/axis/ship/submarine/proc/level_blocker(target_z, diving)
-	for (var/obj/structure/vehicleparts/frame/F in frames())
-		var/turf/T = locate(F.x, F.y, target_z)
-		if (!T)
-			return "the edge of the world"
-		if (diving ? !sea_layer_cell(T) : !sea_layer_open_surface(T))
-			return diving ? "the seabed: the water here is too shallow" : "the coast: there is no open water above"
-		if (T.density)
-			return T
-		for (var/obj/O in T)
-			if (O == src || (O in transporting) || (O in components))
-				continue
-			if (istype(O, /obj/covers) || istype(O, /obj/structure/vehicleparts) || istype(O, /obj/structure/vehicle) || O.density)
-				return O
-	return null
-
-// Moves the whole boat and everything aboard straight to target_z.
+// Moves the whole boat and everything aboard straight to target_z (the shared
+// level shift, shift_vehicle_level; tests/aircraft/level_shift.dm drives it).
 /// Moves the whole submarine to z level target_z.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/shift_level(target_z)
 	return shift_vehicle_level(target_z)
@@ -126,16 +107,10 @@ var/global/list/submarine_stripe_paints = list(
 	var/turf/here = boat_turf()
 	if (!here)
 		return "The boat is not in the water."
-	// No sea layer here: down the water storeys under her (submarine_storeys.dm).
+	// Down the water storeys under her (submarine_storeys.dm).
 	if (diving ? sea_storey_diving_on() : dive_storey < 0)
 		return storey_depth_refusal(diving)
-	var/target = diving ? multiz_level_below(here.z) : multiz_level_above(here.z)
-	if (!target || (diving && target != sea_layer_z()))
-		return diving ? "There is no deep sea to dive into here." : "There is no surface above."
-	var/hit = level_blocker(target, diving)
-	if (hit)
-		return diving ? "The boat can't dive here: [hit] is below." : "The boat can't surface here: [hit] is above."
-	return null
+	return diving ? "There is no deep sea to dive into here." : "There is no surface above."
 
 // Floods or blows the ballast tanks at once. Returns null on success, or why not.
 /// Dives or surfaces the boat. Returns a refusal text on failure.
@@ -143,14 +118,9 @@ var/global/list/submarine_stripe_paints = list(
 	var/reason = depth_refusal(diving)
 	if (reason)
 		return reason
-	var/turf/here = boat_turf()
-	var/target = diving ? multiz_level_below(here.z) : multiz_level_above(here.z)
-	// Square on her tiles first: the level change moves whole tiles.
+	// Square on her tiles first.
 	vehicle_offset_settle()
-	if (diving ? sea_storey_diving_on() : dive_storey < 0)
-		storey_change_depth(diving) // submarine_storeys.dm: she stays on her level
-	else if (!shift_level(target))
-		return "The ballast tanks jam. Try again."
+	storey_change_depth(diving) // submarine_storeys.dm: she stays on her level
 	submerged = diving
 	update_boat_lights()
 	if (submerged)
@@ -176,7 +146,7 @@ var/global/list/submarine_stripe_paints = list(
 		return FALSE
 	return TRUE
 
-// Submerged, the sea layer ends where the ocean above does: a clear message
+// Submerged, her water storey ends where the water does: a clear message
 // instead of ramming the rock.
 /obj/structure/vehicleparts/axis/ship/submarine/do_vehicle_check()
 	if (submerged && !anchor && battery <= 0)
@@ -188,7 +158,7 @@ var/global/list/submarine_stripe_paints = list(
 		var/m_dir = reverse ? OPPOSITE_DIR(dir) : dir
 		for (var/obj/structure/vehicleparts/frame/F in frames())
 			var/turf/T = get_step(get_turf(F), m_dir)
-			if (dive_storey < 0 ? storey_step_refusal(T) : !sea_layer_cell(T))
+			if (storey_step_refusal(T))
 				visible_message(SPAN_WARNING("\The [src]'s sonar pings off the seabed rising ahead. It stops."))
 				moving = FALSE
 				stopmovementloop()
@@ -213,13 +183,8 @@ var/global/list/submarine_stripe_paints = list(
 
 /// Returns the turf a periscope looks from, or null if there is none.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/periscope_turf()
-	var/turf/here = boat_turf()
-	if (!here)
-		return null
-	if (!submerged || dive_storey < 0) // on the water storeys the surface is her own level
-		return here
-	var/up = multiz_level_above(here.z)
-	return up ? locate(here.x, here.y, up) : null
+	// On the water storeys the surface is her own level (submarine_storeys.dm).
+	return boat_turf()
 
 /// Lets user look through the periscope at station while submerged. Returns FALSE if they cannot.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/raise_periscope(mob/user, obj/structure/vehicleparts/sub_station/station)
@@ -885,7 +850,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 	return null
 
 /obj/structure/car_workshop/submarine_pen/bay_floor(turf/T)
-	return istype(T, /turf/floor/beach/water/deep/saltwater) && !sea_layer_cell(T) && !T.density
+	return istype(T, /turf/floor/beach/water/deep/saltwater) && !T.density
 
 /obj/structure/car_workshop/submarine_pen/build_refusal(mob/living/human/H, turf/origin)
 	. = ..()

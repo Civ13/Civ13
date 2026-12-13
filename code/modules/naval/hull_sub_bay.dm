@@ -50,7 +50,7 @@
 	if (storey)
 		if (!sea_storey_is_water(T, storey) || sea_dived_holds_storey(T, storey))
 			return FALSE
-	else if (dived ? !sea_layer_cell(T) : (!istype(T, /turf/floor/beach/water) || sea_layer_cell(T)))
+	else if (dived || !istype(T, /turf/floor/beach/water))
 		return FALSE
 	for (var/atom/movable/A in T)
 		if (A.density && storey_of(A) == storey)

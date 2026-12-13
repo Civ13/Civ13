@@ -88,7 +88,7 @@
 	if (!S || !uz)
 		return null
 	var/turf/U = locate(S.x, S.y, uz)
-	if (!U || !(building_open_turf(U) || (sea_layer_cell(S) && (sea_layer_cell(U) || sea_layer_open_surface(U)))))
+	if (!U || !building_open_turf(U))
 		return null
 	for (var/obj/covers/C in U)
 		var/obj/roof/R = C.building_roof()
@@ -169,9 +169,6 @@
 // null. Only open air with nothing built or standing in it will do.
 /// Returns the reason an upper deck tile may not be placed on D, or null when it may.
 /datum/craft_body/built/proc/upper_tile_refusal(turf/D)
-	// A dived submarine's upper deck rides awash (naval/hull_diving.dm).
-	if (craft?.ledger)
-		return craft.ledger.dived_upper_refusal(D)
 	return built_hull_upper_refusal(D)
 
 // The same for any tile, so a ship built from a crossing record can ask it

@@ -60,6 +60,7 @@ REVIEWED = {
     'storey_water_warned_at': 'declared var/tmp on humans (storey_water.dm), so never saved',
     'ground_edge_refused_at': 'declared var/tmp on vehicle axes (ground_crossing.dm), so never saved',
     'bite_next': 'declared var/tmp on sharks (sea_surface_life.dm); surface sea life is never saved',
+    'flee_until': 'declared var/tmp on surface sea life (sea_surface_life.dm) and whales (whaling.dm), which are never saved',
     'body_motion_until': 'declared var/tmp on humans (body_motion.dm), so never saved',
     'divine_challenge_until': 'declared var/tmp on humans (divine_holy_war.dm), so never saved',
     'divine_avatar_until': 'declared var/tmp on humans (divine_avatar.dm); avatars are dismissed before every save',

@@ -27,7 +27,6 @@
 	return
 
 /obj/map_metadata/sub_storeys_probe_fixture
-	sea_layer_surface_z = 3
 	building_levels = TRUE
 /obj/map_metadata/sub_storeys_probe_fixture/New()
 	return
@@ -69,13 +68,9 @@ var/sub_storeys_runtime_error = FALSE
 	var/area/caribbean/nomads/semiarid/base = new
 	for (var/turf/T in world)
 		base.contents += T
-		T.ChangeTurf(T.z <= 2 ? /turf/floor/beach/water/deep/saltwater/underwater/sea_layer : (T.z == 3 ? /turf/floor/beach/water/deep/saltwater : /turf/sky/building), FALSE, FALSE)
+		T.ChangeTurf(T.z <= 2 ? /turf/wall/rockwall : (T.z == 3 ? /turf/floor/beach/water/deep/saltwater : /turf/sky/building), FALSE, FALSE)
 	initialize_persistence_zones()
 	map_storage.record_compiled_dimensions()
-	seabed_zone_pass(1)
-	seabed_zone_pass(2)
-	for (var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S in block(locate(1, 1, 2), locate(world.maxx, world.maxy, 2)))
-		S.depth_zone = SEA_ZONE_OPEN
 	hull_ledger_timer_off = TRUE
 
 /proc/sub_storeys_count_keys(list/rooms, storey)
@@ -230,9 +225,9 @@ var/sub_storeys_runtime_error = FALSE
 
 	// ---- Diving with her storeys ----
 	var/why = L.dive()
-	sub_storeys_check(isnull(why) && L.dived && B.z == 2, "she dives ([why])")
-	var/turf/down_mid = locate(5, 5, 2)
-	var/turf/down_hold = locate(6, 4, 2)
+	sub_storeys_check(isnull(why) && L.dived && L.dive_storey == -1 && B.z == 3, "she dives down the water storeys on her own level ([why])")
+	var/turf/down_mid = locate(5, 5, 3)
+	var/turf/down_hold = locate(6, 4, 3)
 	sub_storeys_check(loft_at(down_mid, 1) && loft_at(down_mid, 1).pressure_tight && loft_at(down_hold, -1), "her upper deck and hold go down with her, plating and all")
 	sub_storeys_check(L.pressure_air && isnum(L.pressure_air[L.pressure_key(down_mid, 1)]) && isnum(L.pressure_air[L.pressure_key(down_hold, -1)]), "each storey's rooms start with air")
 	// ---- Each storey breathes its own room ----
@@ -245,7 +240,7 @@ var/sub_storeys_runtime_error = FALSE
 			L.pressure_air[key] = 0
 	sub_storeys_check(!sunken_hull_pressure_breath(down_mid, FALSE, 1) && sunken_hull_pressure_sheltered(down_mid, 1) && sunken_hull_pressure_breath(down_mid, FALSE, 0), "with the scuttle shut, her upper deck's air runs out on its own")
 	sub_storeys_check(!down_mid.outside_air_breathable(up_crew) && down_mid.outside_air_breathable(deck_crew), "the crew up there run short, the crew on deck do not")
-	var/obj/structure/loft/corner = loft_at(locate(4, 6, 2), 1)
+	var/obj/structure/loft/corner = loft_at(locate(4, 6, 3), 1)
 	corner.overhead_sealed = FALSE
 	L.pressure_mapped_at = -1
 	sub_storeys_check(!sunken_hull_pressure_sheltered(down_mid, 1) && sunken_hull_pressure_breath(down_mid, FALSE, 0), "an open deckhead floods her upper deck, but not her deck under the shut scuttle")
@@ -338,7 +333,7 @@ var/sub_storeys_runtime_error = FALSE
 	L.step_storey_water(10)
 	sub_storeys_check(L.storey_water_at(down_mid, 1) >= STOREY_WATER_FULL && storey_water_share(down_mid, 2) >= STOREY_WATER_FULL && findtext(storey_water_text(1), "ceiling"), "and fill to the deckhead")
 	sub_storeys_check(sunken_hull_pressure_breath(down_mid, FALSE, 0), "her main deck under the dogged scuttle stays dry and breathing")
-	var/obj/structure/hull_bulkhead/patch = new(locate(3, 5, 2))
+	var/obj/structure/hull_bulkhead/patch = new(locate(3, 5, 3))
 	patch.storey_fitting_put(1)
 	L.pressure_mapped_at = -1
 	sub_storeys_check(L.pressure_room_intact(down_mid, 1) && isnull(L.pressure_room_air(down_mid, 1)), "walled in again, a room full of water is sealed but holds no air")
@@ -367,6 +362,7 @@ var/sub_storeys_runtime_error = FALSE
 	var/turf/scope_at = get_turf(scope)
 	sub_storeys_check(isnull(scope.scope_refusal(null)) && scope.scope_view() == locate(scope_at.x, scope_at.y, 3) && scope.scope_view(NORTH) == locate(scope_at.x, scope_at.y + 3, 3), "dived, it looks at the surface straight above her, and trains ahead ([scope.scope_refusal(null)])")
 	var/mob/living/human/sub_storeys_probe/looker = new(scope_at)
+	aloft_mark(looker, L.craft) // came aboard down here
 	sub_storeys_check(findtext(scope.scope_refusal(looker), "eyepiece"), "it is worked only from the deck it stands on")
 	looker.loft_floor = loft_at(scope_at, 2)
 	sub_storeys_check(isnull(scope.scope_refusal(looker)), "standing on her highest deck beside it, the crew can look ([scope.scope_refusal(looker)])")

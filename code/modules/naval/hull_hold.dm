@@ -13,7 +13,6 @@
 
 /obj/covers
 	var/hold_origin = null       // A floor of a hull's hold: the turf type it hollowed out, as text.
-	var/hold_sea_zone = 0         // Physical seabed depth restored with that turf, if any.
 
 // The space a hull's hold stands in.
 /turf/floor/plating/ship_hold
@@ -45,19 +44,10 @@
 	var/path = istext(origin) ? text2path(origin) : origin
 	return ispath(path, /turf) ? path : /turf/wall/rockwall
 
-/// Returns the sea depth zone of T, or 0 if it is not sea layer terrain.
-/proc/hull_hold_terrain_zone(turf/T)
-	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S = T
-	return istype(S) ? S.depth_zone : 0
-
-// Restore the ground under a hold and its existing seabed depth. Keep this
-// paired with the cover: a changed turf is otherwise recreated as shelf.
-/// Changes T back to its original terrain path and restores its sea zone.
-/proc/hull_restore_hold_terrain(turf/T, path, sea_zone)
-	T = T.ChangeTurf(path)
-	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S = T
-	if (istype(S))
-		S.depth_zone = sea_zone
+// Restores the ground under a hold.
+/// Changes T back to its original terrain path.
+/proc/hull_restore_hold_terrain(turf/T, path)
+	T.ChangeTurf(path)
 
 // Hollows T and lays a hold floor of path on it. Returns the floor, or null
 // when T is not ground a hold may be hollowed out of.
@@ -66,11 +56,9 @@
 	if (!T || !hull_hold_ground(T))
 		return null
 	var/origin = "[T.type]"
-	var/sea_zone = hull_hold_terrain_zone(T)
 	T.ChangeTurf(/turf/floor/plating/ship_hold)
 	var/obj/covers/C = new path(T)
 	C.hold_origin = origin
-	C.hold_sea_zone = sea_zone
 	return C
 
 // The level her hold lies on: none now, her hold is under her deck.
@@ -95,9 +83,8 @@
 		if (!C)
 			continue
 		var/path = hull_hold_origin_path(C.hold_origin)
-		var/zone = C.hold_sea_zone
 		below_deck_raise_hold(L, S)
-		hull_restore_hold_terrain(L, path, zone)
+		hull_restore_hold_terrain(L, path)
 		.++
 
 // The tile below hull tile S when it is part of her hold.
@@ -162,20 +149,20 @@
 // Hollows the tiles her hold arrives on and gives back the ground of those it
 // left. lower_old and lower_new are her hold tiles before and after the move,
 // in offset order; the floors have not moved yet. Returns origin, which
-// after_hold_move() needs: turf -> the ground type and sea zone it had.
+// after_hold_move() needs: turf -> the ground type it had, as text.
 /// Records the original terrain of the hold cells before the hull moves. Returns the origin lookup.
 /datum/craft_body/built/proc/before_hold_move(list/lower_old, list/lower_new)
 	. = list()
 	var/list/origin = .
 	for (var/turf/S in lower_old)
 		var/obj/covers/C = hull_hold_cover(S)
-		origin[S] = list(C ? C.hold_origin : "[/turf/wall/rockwall]", C ? C.hold_sea_zone : 0)
+		origin[S] = C ? C.hold_origin : "[/turf/wall/rockwall]"
 	var/old_bulk = wall_bulk_placement
 	wall_bulk_placement = TRUE
 	for (var/turf/D in lower_new)
 		if (!isnull(origin[D]))
 			continue
-		origin[D] = list("[D.type]", hull_hold_terrain_zone(D))
+		origin[D] = "[D.type]"
 		D.ChangeTurf(/turf/floor/plating/ship_hold)
 	wall_bulk_placement = old_bulk
 
@@ -191,14 +178,11 @@
 		kept[D] = TRUE
 		var/obj/covers/C = hull_hold_cover(D)
 		if (C)
-			var/list/ground = origin[D]
-			C.hold_origin = ground[1]
-			C.hold_sea_zone = ground[2]
+			C.hold_origin = origin[D]
 	var/old_bulk = wall_bulk_placement
 	wall_bulk_placement = TRUE
 	for (var/turf/S in lower_old)
 		if (kept[S])
 			continue
-		var/list/ground = origin[S]
-		hull_restore_hold_terrain(S, hull_hold_origin_path(ground[1]), ground[2])
+		hull_restore_hold_terrain(S, hull_hold_origin_path(origin[S]))
 	wall_bulk_placement = old_bulk

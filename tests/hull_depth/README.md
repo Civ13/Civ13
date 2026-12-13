@@ -52,12 +52,12 @@ breach, repair and refloat code without saving or reloading. This mode checks
 whether the same crew, hull, hold and cargo make it back to the surface; it
 does not establish persistence.
 
-The writer builds and sinks a small commissioned ship with main/upper crew
-and nested hold cargo. It checks that an obstruction leaves every deck in
-place and that descent preserves the ship and its deck relationships. It
-uses the normal game ticker to write a save. Only that synthetic generation
+The writer builds and sinks a small commissioned ship with crew and nested
+hold cargo over deep water with water storeys under it. It checks that she
+settles on the bottom of the water storeys on her own level with her crew
+and hold cargo aboard. It uses the normal game ticker to write a save. Only that synthetic generation
 is copied into the reader's fresh directory and process. The reader verifies
 identity, footprint, depth, water and cargo/crew persistence, then opens a
-breach, shows the breach prevents refloat, patches and refloats the same hull,
-and writes another generation. No graphical or live server evidence is
+breach, shows the breach prevents refloat, patches and refloats the same hull
+storey by storey, and writes another generation. No graphical or live server evidence is
 implied. Keep both process logs and the guard proof with any reported result.

@@ -1,19 +1,18 @@
 // ============================================================
 // Seabed works on the water storeys (oceans 2b, slice 4a)
 // ------------------------------------------------------------
-// On lands with no sea layer the seabed is the bottom water storey of a
-// tile (sea_seabed_storey, storey_sea_columns.dm). The lines that the sea
-// layer keeps one level down lie there instead:
+// The seabed is the bottom water storey of a tile (sea_seabed_storey,
+// storey_sea_columns.dm):
 //
 // - What lies in the water storeys under a ship stays where it is as she
 //   sails over it: divers, the water itself, things on the bottom and cable
 //   laid there. Only what stands on her own decks rides along.
-// - Bare cable in the water shorts out, as it does on the sea layer's seabed.
+// - Bare cable in the water shorts out.
 //   A diver lays cable only on the bottom, not in open water. Cables on the
 //   bottom of neighbouring tiles meet even where the bottom drops a storey
 //   between them.
 // - A subsea cable laid on the surface of deep water feeds the one on the
-//   bottom of the same tile, the way the sea layer's riser does.
+//   bottom of the same tile.
 // - The cable drum pays out onto the bottom storey under her, and a dropped
 //   anchor or a dragged trawl snags cable lying there.
 // - A marker buoy's line runs down to the bottom of its own tile: a diver in
