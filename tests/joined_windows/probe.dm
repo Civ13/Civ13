@@ -96,6 +96,18 @@ var/list/joined_window_probe_notes = list()
 	qdel(W2)
 	joined_window_probe_assert(F2.icon_state == "new_brick_winframe8", "frame drops the join to a removed wall")
 
+	// Glass used on a frame glazes it into the same family and height.
+	var/obj/item/stack/material/glass/sheets = new(H, 5, FALSE)
+	H.r_hand = sheets
+	H.hand = FALSE
+	H.a_intent = I_HELP
+	F2.attackby(sheets, H)
+	var/obj/structure/window/classic/joined/brick/G2b = joined_window_probe_at(7, 10, /obj/structure/window/classic/joined/brick)
+	joined_window_probe_assert(G2b && G2b.icon_state == "new_brick_window8", "glass glazes a joined frame")
+	joined_window_probe_assert(!joined_window_probe_at(7, 10, /obj/structure/window_frame), "the frame goes when glazed")
+	joined_window_probe_assert(sheets.amount == 2, "glazing takes 3 sheets")
+	H.r_hand = null
+
 	// North-south run of stone brick; faces are east and west.
 	new /obj/covers/stone_wall/brick(locate(12, 5, 1))
 	var/obj/structure/window_frame/joined/stonebrick/S1 = new(locate(12, 6, 1))
@@ -138,6 +150,10 @@ var/list/joined_window_probe_notes = list()
 	walker.lying = TRUE
 	joined_window_probe_assert(LF.CanPass(walker, get_turf(LF)), "lying people crawl through a low frame")
 	joined_window_probe_assert(!HF.CanPass(walker, get_turf(HF)), "a high frame stays out of reach lying down")
+	var/obj/covers/east_wall = joined_window_probe_at(6, 15, /obj/covers/brick_wall)
+	joined_window_probe_assert(east_wall.icon_state == "new_brick8", "wall joins a low frame")
+	qdel(LF)
+	joined_window_probe_assert(east_wall.icon_state == "new_brick0", "wall drops the join to a removed frame")
 	var/obj/structure/window/classic/joined/brick/HG = HF.glaze()
 	qdel(HF)
 	joined_window_probe_assert(HG.icon_state == "new_brick_window_high12" && HG.window_height == "high", "glazing keeps the height")

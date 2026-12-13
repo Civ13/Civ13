@@ -207,7 +207,9 @@
 		if (!T)
 			continue
 		for (var/atom/movable/part in T)
-			if (joined_window_family(part))
+			if (QDELETED(part))
+				continue
+			if (joined_window_family(part) || (istype(part, /obj/covers) && part:wall))
 				part.check_relatives(1, 0)
 
 /// Tells user what a high or low window means.
@@ -243,7 +245,9 @@
 		return W.amount
 	return 1
 
-/// Fits a sill to A on the face user stands on, paid from material. Returns the face, or 0.
+/// Takes one piece of material for a sill on the face of A that user stands on,
+/// after a short wait. Returns that face, or 0. It does not set the sill: the
+/// caller applies the face with set_sill().
 /proc/joined_window_fit_sill(atom/A, obj/item/material, mob/user)
 	var/face = joined_window_face_towards(A, user)
 	if (!face)
@@ -251,6 +255,9 @@
 		return 0
 	to_chat(user, SPAN_NOTICE("You start fitting a windowsill..."))
 	if (!do_after(user, 30, A) || QDELETED(A))
+		return 0
+	if (A:sill_dir)
+		to_chat(user, SPAN_WARNING("\The [A] already has a windowsill."))
 		return 0
 	if (!joined_window_pay(material, user, 1))
 		return 0
@@ -308,7 +315,8 @@
 	sill_dir = face
 	joined_window_draw_sill(src, family, sill_dir)
 
-/// Replaces this frame with its glazed window, keeping the sill. Returns the window.
+/// Builds this frame's glazed window on its tile, keeping the height and sill, and
+/// returns it. The frame stays: the caller deletes it.
 /obj/structure/window_frame/joined/proc/glaze()
 	var/obj/structure/window/classic/joined/W = new glazed_type(get_turf(src), window_height)
 	W.set_sill(sill_dir)
@@ -340,6 +348,8 @@
 		if (!sill_dir && !window_height)
 			options.Insert(2, "Fit a windowsill")
 		var/choice = WWinput(user, "What do you want to do with the window opening?", "Window", "Cancel", options)
+		if (QDELETED(src) || !within_reach(src, user))
+			return
 		if (choice == "Fill in the opening")
 			fill_in(W, user)
 		else if (choice == "Fit a windowsill" && !sill_dir && !window_height)
@@ -347,9 +357,34 @@
 			if (face)
 				set_sill(face)
 		return
-	if (sill_dir && !is_tool(W, TOOL_HAMMER) && !is_tool(W, TOOL_CROWBAR) && !istype(W, /obj/item/stack/material/glass) && joined_window_place_on_sill(src, sill_dir, W, user))
+	if (istype(W, /obj/item/stack/material/glass))
+		glaze_with(W, user)
+		return
+	if (sill_dir && !is_tool(W, TOOL_HAMMER) && !is_tool(W, TOOL_CROWBAR) && joined_window_face_towards(src, user) == sill_dir && joined_window_place_on_sill(src, sill_dir, W, user))
 		return
 	..()
+
+/// Glazes the frame with 3 sheets of glass held by user, keeping its family, height and sill.
+/obj/structure/window_frame/joined/proc/glaze_with(obj/item/stack/material/glass/S, mob/user)
+	if (locate(/obj/structure/simple_door/key_door/anyone/casement) in loc)
+		to_chat(user, SPAN_WARNING("The frame already holds a casement. Take it down before fitting a fixed pane."))
+		return
+	if (S.amount < 3)
+		to_chat(user, SPAN_WARNING("You need at least 3 sheets of glass."))
+		return
+	visible_message(SPAN_NOTICE("[user] starts to add glass to the window frame..."))
+	if (!do_after(user, 50, src))
+		return
+	if (QDELETED(src) || QDELETED(S) || S.loc != user)
+		return
+	if ((locate(/obj/structure/window) in loc) || (locate(/obj/structure/simple_door/key_door/anyone/casement) in loc))
+		to_chat(user, SPAN_WARNING("The frame is no longer empty. You keep the glass."))
+		return
+	if (!S.use(3))
+		return
+	glaze()
+	visible_message(SPAN_NOTICE("[user] adds glass to the window frame."))
+	qdel(src)
 
 /// Fills the opening back into a wall of its family with one piece of material.
 /obj/structure/window_frame/joined/proc/fill_in(obj/item/W, mob/user)
@@ -360,6 +395,10 @@
 	to_chat(user, SPAN_NOTICE("You start filling in the window opening..."))
 	if (!do_after(user, 50, src) || QDELETED(src))
 		return
+	for (var/obj/structure/simple_door/D in loc)
+		if (D.is_window_door())
+			to_chat(user, SPAN_WARNING("Take \the [D] down before filling in the opening."))
+			return
 	if (!joined_window_pay(W, user, 1))
 		to_chat(user, SPAN_WARNING("You need one [joined_window_fill_name(fill_stack)]."))
 		return
@@ -466,10 +505,13 @@
 			return
 	var/list/heights = joined_window_heights()
 	var/pick = WWinput(user, "How high should the window be?", "Cut Window Opening", "Middle window", heights + "Cancel")
-	if (!(pick in heights) || QDELETED(C) || user.get_active_hand() != tool)
+	if (!(pick in heights) || QDELETED(C) || user.get_active_hand() != tool || !within_reach(C, user))
 		return
 	user.visible_message(SPAN_NOTICE("[user] starts cutting a window into \the [C]."), SPAN_NOTICE("You start cutting a window into \the [C]..."))
 	if (!do_after(user, 80, C) || QDELETED(C) || user.get_active_hand() != tool)
+		return
+	if (joined_window_at_corner(C))
+		to_chat(user, SPAN_WARNING("The wall has become a corner. Corners take no windows."))
 		return
 	var/turf/site = get_turf(C)
 	var/obj/structure/window_frame/joined/F = new frame_type(site, heights[pick])

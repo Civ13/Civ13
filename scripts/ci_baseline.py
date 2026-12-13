@@ -4109,6 +4109,7 @@ SUITES = {
             'icons/obj/windows_joined.dmi', 'tests/sprites/create_joined_windows.py'), 'shared_paths': (
             'civ13.dme',
             'icons/turf/walls.dmi',
+            'tools/dmi/',
             'code/game/objects/covers_types/cover_walltypes.dm',
             'code/game/objects/covers_types/covers_buildable.dm')},
 }
