@@ -141,7 +141,7 @@
 	slowdown = 0.4
 
 /obj/item/weapon/shield/nomads/aspis/owl
-	name = "aspis with image of a owl"
+	name = "aspis with image of an owl"
 	desc = "A round, slightly curved greek shield, with the colors and symbol of it's city-state."
 	icon_state = "owl_shield"
 	item_state = "owl_shield"

@@ -47,6 +47,26 @@ var/gw_runtime_error = FALSE
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = gw_failures, "runtime_error" = gw_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
+/// Returns the share an empty basin B gains in an hour of the weather now.
+/proc/gw_hour_refill(obj/structure/groundwater_basin/B, turf/T)
+	B.stored = 0
+	B.stamped_at = world.realtime - 36000
+	return groundwater_share_at(T)
+
+// One reach over the whole 80x80 world.
+/proc/gw_flood_text()
+	var/list/lines = list("civ13-river-flood 2", "size 80 80", "z 1", "reaches 1", "r 1 0 40 40 6400 6400 80")
+	var/labels = ""
+	var/thresholds = ""
+	for (var/i in 1 to 80)
+		labels += "01"
+		thresholds += "1"
+	for (var/r in 1 to 80)
+		lines += labels
+	for (var/r in 1 to 80)
+		lines += thresholds
+	return jointext(lines, "\n")
+
 /proc/groundwater_probe_run()
 	var/turf/T = locate(10, 10, 1)
 	var/turf/far = locate(50, 50, 1)
@@ -82,6 +102,59 @@ var/gw_runtime_error = FALSE
 	B.stamped_at = world.realtime - 18 * 36000
 	gw_check(abs(groundwater_share_at(T) - 0.5) < 0.02, "basin_refills_with_time ([groundwater_share_at(T)])")
 
+	// The weather of the last hour sets the pace: a dry season or a low river slows it, a wet season, rain or a high river hurries it.
+	var/kept_season = season
+	season = SEASON_FALL
+	gw_check(groundwater_recharge_factor(0, 0) == 1, "ordinary_weather_refills_at_the_plain_rate ([groundwater_recharge_factor(0, 0)])")
+	var/plain_hour = gw_hour_refill(B, T)
+	season = SEASON_DRY
+	var/dry_hour = gw_hour_refill(B, T)
+	gw_check(abs(groundwater_recharge_factor(0, 0) - 0.6) < 0.01 && dry_hour > 0 && dry_hour < plain_hour * 0.75, "dry_season_slows_the_refill ([dry_hour] against [plain_hour])")
+	B.stored = B.capacity * 0.5
+	gw_check(findtext(groundwater_text(T), "refilling slowly"), "auger_tells_of_a_slow_refill")
+	B.stored = B.capacity
+	gw_check(!findtext(groundwater_text(T), "refilling"), "a_full_basin_says_nothing_of_refilling")
+	season = SEASON_WET
+	var/wet_hour = gw_hour_refill(B, T)
+	gw_check(abs(groundwater_recharge_factor(0, 0) - 1.3) < 0.01 && wet_hour > plain_hour * 1.15, "wet_season_hurries_the_refill ([wet_hour] against [plain_hour])")
+	season = SEASON_FALL
+	var/area/sky = get_area(T)
+	weather = WEATHER_WET
+	sky.weather = WEATHER_WET
+	sky.icon_state = "rain2"
+	sky.weather_intensity = 2
+	gw_check(abs(groundwater_recharge_factor(0, 0) - 1.8) < 0.01, "rain_overhead_hurries_the_refill ([groundwater_recharge_factor(0, 0)])")
+	B.stored = B.capacity * 0.5
+	gw_check(findtext(groundwater_text(T), "refilling fast"), "auger_tells_of_a_fast_refill")
+	sky.icon_state = "snow2"
+	gw_check(groundwater_recharge_factor(0, 0) == 1, "snow_adds_nothing_until_it_melts")
+	// Only the last hour follows the weather: half a refill time still fills about half.
+	sky.icon_state = "rain2"
+	B.stored = 0
+	B.stamped_at = world.realtime - 18 * 36000
+	var/long_share = groundwater_share_at(T)
+	gw_check(long_share > 0.5 && long_share < 0.56, "a_long_unread_spell_refills_at_the_plain_rate ([long_share])")
+	// Beside a charted river the river's stage sets the pace, whatever falls overhead.
+	map.river_flood_cache = river_flood_parse(gw_flood_text(), 80, 80, 1)
+	map.river_flood_loaded = TRUE
+	var/datum/river_flood/F = map.river_flood()
+	gw_check(F && !F.error && F.reach_at(17, 17) == 1, "probe_river_loads")
+	F.stage[1] = -1
+	gw_check(abs(groundwater_recharge_factor(0, 0) - 0.5) < 0.01, "low_river_slows_the_refill ([groundwater_recharge_factor(0, 0)])")
+	F.stage[1] = 2
+	gw_check(abs(groundwater_recharge_factor(0, 0) - 2) < 0.01, "high_river_hurries_the_refill ([groundwater_recharge_factor(0, 0)])")
+	F.stage[1] = -1.5
+	gw_check(abs(groundwater_recharge_factor(0, 0) - 0.25) < 0.01, "a_river_at_its_lowest_still_lets_a_little_in")
+	F.stage[1] = 3
+	gw_check(abs(groundwater_recharge_factor(0, 0) - 2.5) < 0.01, "a_flood_refills_at_the_cap")
+	map.river_flood_cache = null
+	weather = WEATHER_NONE
+	sky.weather = WEATHER_NONE
+	sky.icon_state = ""
+	sky.weather_intensity = 1
+	gw_check(groundwater_recharge_factor(0, 0) == 1, "weather_cleared_for_the_rest_of_the_probe")
+	season = kept_season
+
 	// A dug well's seepage comes out of the basin.
 	B.stored = B.capacity
 	B.stamped_at = world.realtime
@@ -97,6 +170,34 @@ var/gw_runtime_error = FALSE
 	W.dug_settled_at = world.time - 6000
 	W.dug_settle()
 	gw_check(!W.volume, "empty_basin_fills_no_well")
+
+	// A field by a dug well takes its water from the well, and the well's seepage takes it from the basin.
+	B.stored = B.capacity
+	B.stamped_at = world.realtime
+	var/turf/floor/dirt/ploughed/plot = new(locate(16, 15, 1))
+	var/obj/structure/farming/plant/wheat/crop = new(plot)
+	W.dug_settled_at = world.time - 6000
+	W.dug_settle()
+	var/full_well = W.volume
+	crop.max_water = 60
+	crop.water = 10
+	crop.blight_proof = TRUE
+	crop.gene_hardiness = 0
+	crop.gene_flags = 0
+	var/need = crop.crop_well_need("temperate")
+	crop.water_proc()
+	gw_check(crop.water == 60 && need > 0 && abs(full_well - W.volume - need) < 0.01, "a_field_draws_down_its_dug_well ([full_well - W.volume] of [need])")
+	before = B.stored
+	W.dug_settled_at = world.time - 600
+	W.dug_settle()
+	gw_check(abs(W.volume - full_well) < 0.01 && abs(before - B.stored - need) < 0.05, "the_well_takes_it_back_from_the_basin ([before - B.stored])")
+	B.stored = 0
+	W.volume = 0
+	W.dug_settled_at = world.time - 6000
+	crop.water = 60
+	crop.water_proc()
+	gw_check(crop.water < 60 && !W.volume, "a_drained_basin_leaves_the_field_to_dry ([crop.water])")
+	qdel(crop)
 
 	// The prospector's auger reads the table and the basin.
 	B.stored = B.capacity * 0.5

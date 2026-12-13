@@ -135,6 +135,7 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(rules('An bolt with a sandstone tip.'), ['article'])
         for fine in ('A unique uniform for a European user.', 'An hour with an honest SMG gunner.',
                      'A one-handed axe and an MRE ration.', 'A Union pin for an iron worker.',
+                     'The seed is an F1 hybrid in a USSR helmet.', 'Joins list A and list B into one list.',
                      f'You hold a {MODULE.PLACEHOLDER} and an {MODULE.PLACEHOLDER} now.'):
             self.assertEqual(rules(fine), [], fine)
 
@@ -144,6 +145,7 @@ class RuleTests(unittest.TestCase):
         for fine in ('BWAAAAARK BWAK BWAK BWAK!', 'They had had enough of that that day.',
                      'hah hah hah hah, baka ne', 'Combines inputs with AND, OR or XOR as set.'):
             self.assertEqual(rules(fine, doubled_word_ok=['had', 'that']), [], fine)
+        self.assertEqual(rules('<big>Area Capture</big><br>Capture the Senate to gain points for your team.'), [])
 
     def test_missing_space(self):
         self.assertEqual(rules('The Soviets hold the hill.The Mujahideen take the station!'), ['missing_space'])
@@ -330,7 +332,7 @@ class RepositoryTests(unittest.TestCase):
     def test_allow_entries_still_match_text_in_the_tree(self):
         keys = {row.key for rows in self.tree.values() for row in rows}
         data = json.loads(CONFIG.read_text(encoding='utf-8'))
-        stale = [row['text'] for row in data['allow'] if MODULE.key_of(row['text']) not in keys]
+        stale = [row['text'] for row in data['allow'] if MODULE.allow_key(row['text']) not in keys]
         self.assertEqual(stale, [], 'Remove allow entries whose text is gone')
 
     def test_every_rule_is_documented(self):

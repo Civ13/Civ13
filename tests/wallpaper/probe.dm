@@ -67,6 +67,7 @@ var/wp_runtime_error = FALSE
 	// Paste and pasting a roll.
 	var/datum/chemical_reaction/wallpaper_paste/PR = new
 	wp_check(PR.required_reagents["flour"] && PR.required_reagents["water"] && PR.result == "wallpaper_paste", "paste mixes from flour and water")
+	wp_check(PR.inhibitors["enzyme"], "paste does not form in a wheat beer brew (flour, water and enzyme)")
 	var/obj/item/weapon/reagent_containers/glass/bucket/B = new(locate(10, 10, 1))
 	var/obj/item/wallpaper_roll/R = new(locate(10, 10, 1))
 	R.pattern = "damask"

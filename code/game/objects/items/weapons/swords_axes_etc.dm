@@ -31,7 +31,7 @@
 
 /obj/item/weapon/melee/mace
 	name = "iron mace"
-	desc = "A iron mace, good for breaking bones and armor."
+	desc = "An iron mace, good for breaking bones and armor."
 	icon = 'icons/obj/weapons.dmi'
 	icon_state = "mace"
 	item_state = "mace"
@@ -43,7 +43,7 @@
 
 /obj/item/weapon/melee/mace/kanabo
 	name = "iron kanabo"
-	desc = "A iron kanabo, this large blunt weapon of japanese origin pulps its victims under its weight & form."
+	desc = "An iron kanabo, this large blunt weapon of japanese origin pulps its victims under its weight & form."
 	icon = 'icons/obj/weapons.dmi'
 	icon_state = "kanabo"
 	item_state = "kanabo"
@@ -55,7 +55,7 @@
 
 /obj/item/weapon/melee/mace/mauler
 	name = "heavy mauler"
-	desc = "A intimidatingly large morningstar, could easily pulverize any person; let alone one head to toe in armor."
+	desc = "An intimidatingly large morningstar, could easily pulverize any person; let alone one head to toe in armor."
 	icon = 'icons/obj/weapons.dmi'
 	icon_state = "maul"
 	item_state = "mauler1"

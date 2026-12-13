@@ -489,7 +489,7 @@
 
 /obj/item/clothing/head/helmet/hatchigane
 	name = "hatchigane headband"
-	desc = "A armored leather headband of japanese design, it wears away petty attacks but will not withstand heavy blows."
+	desc = "An armored leather headband of japanese design, it wears away petty attacks but will not withstand heavy blows."
 	icon_state = "hatchigane"
 	item_state = "hatchigane"
 	body_parts_covered = HEAD
@@ -498,7 +498,7 @@
 
 /obj/item/clothing/head/helmet/khepresh
 	name = "khepresh war crown"
-	desc = "A ornate egyptian war crown made of leather and gold. It is not as protective as bronze or iron, but practical for protecting your majesty."
+	desc = "An ornate egyptian war crown made of leather and gold. It is not as protective as bronze or iron, but practical for protecting your majesty."
 	icon_state = "khepresh"
 	item_state = "khepresh"
 	body_parts_covered = HEAD
@@ -539,7 +539,7 @@
 
 /obj/item/clothing/head/helmet/egyptian/nomads
 	name = "egyptian war headdress"
-	desc = "A bronze egyptian headdress, with a exposed face to relieve the wearer of heat."
+	desc = "A bronze egyptian headdress, with an exposed face to relieve the wearer of heat."
 	icon_state = "egyptian_bronze_headdress"
 	item_state = "egyptian_bronze_headdress"
 	body_parts_covered = HEAD|EYES
@@ -603,7 +603,7 @@
 
 /obj/item/clothing/head/pharoah
 	name = "pharaoh headdress"
-	desc = "A ornate, golden headdress."
+	desc = "An ornate, golden headdress."
 	icon_state = "pharoah_headdress"
 	item_state = "pharoah_headdress"
 	flags_inv = BLOCKHEADHAIR
@@ -625,7 +625,7 @@
 
 /obj/item/clothing/head/hedjet
 	name = "hedjet crown"
-	desc = "A egyptian crown made from cloth. It is often worn by pharoahs ruling over the floodplains." //historically the northern pharoahs nearer to the nile delta
+	desc = "An egyptian crown made from cloth. It is often worn by pharoahs ruling over the floodplains." //historically the northern pharoahs nearer to the nile delta
 	icon_state = "hedjet"
 	item_state = "hedjet"
 	flags_inv = BLOCKHEADHAIR
@@ -724,7 +724,7 @@
 
 /obj/item/clothing/head/gatorpelt
 	name = "alligator pelt headcover"
-	desc = "A alligator pelt turned into a headcover."
+	desc = "An alligator pelt turned into a headcover."
 	icon_state = "gatorpelt"
 	item_state = "gatorpelt"
 	flags_inv = BLOCKHEADHAIR
@@ -1185,7 +1185,7 @@
 
 /obj/item/clothing/head/helmet/yellow_ninja
 	name = "yellow ninja headband"
-	desc = "A armored leather headband of japanese design, wearing it makes you feel faster and the urge to flail your arms behind you as you run."
+	desc = "An armored leather headband of japanese design, wearing it makes you feel faster and the urge to flail your arms behind you as you run."
 	icon_state = "yellow_ninja"
 	item_state = "yellow_ninja"
 	body_parts_covered = HEAD

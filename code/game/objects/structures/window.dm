@@ -527,7 +527,7 @@
 /obj/structure/window_frame/portholefull
 	icon_state = "metal_porthole_fullframe"
 	name = "full metal porthole frame"
-	desc = "A large metal porthole with a empty space for glass."
+	desc = "A large metal porthole with an empty space for glass."
 	health = 500
 	flammable = FALSE
 	stucco_window = FALSE
@@ -541,7 +541,7 @@
 /obj/structure/window_frame/oriental
 	icon_state = "oriental_windownew_frame"
 	name = "oriental window frame"
-	desc = "A east-oriental style window, minus the window."
+	desc = "An east-oriental style window, minus the window."
 	stucco_window = FALSE
 
 /obj/structure/window_frame/bamboo
@@ -553,7 +553,7 @@
 /obj/structure/window_frame/clay
 	icon_state = "clay_windownew_frame"
 	name = "clay window frame"
-	desc = "A empty hole within the clay wall with no glass."
+	desc = "An empty hole within the clay wall with no glass."
 	health = 80
 	flammable = FALSE
 	stucco_window = FALSE
@@ -561,7 +561,7 @@
 /obj/structure/window_frame/redearth
 	icon_state = "red_earthwindownew_frame"
 	name = "red earthen window frame"
-	desc = "A empty three panelled red earthen window frame with no glass."
+	desc = "An empty three panelled red earthen window frame with no glass."
 	health = 120
 	flammable = FALSE
 	stucco_window = FALSE
@@ -569,7 +569,7 @@
 /obj/structure/window_frame/villa
 	icon_state = "villa_windownew_frame"
 	name = "villa window frame"
-	desc = "A elegant roman villa window frame."
+	desc = "An elegant roman villa window frame."
 	health = 250
 	flammable = FALSE
 	stucco_window = FALSE
@@ -577,7 +577,7 @@
 /obj/structure/window_frame/villafull
 	icon_state = "villa_windownew_fullframe"
 	name = "villa full window frame"
-	desc = "A elegant large roman villa window frame."
+	desc = "An elegant large roman villa window frame."
 	health = 250
 	flammable = FALSE
 	stucco_window = FALSE
@@ -856,7 +856,7 @@
 	icon_state = "oriental_windownew"
 	basestate = "oriental_windownew"
 	name = "oriental window"
-	desc = "A east-oriental style window."
+	desc = "An east-oriental style window."
 
 /obj/structure/window/classic/bamboo
 	icon_state = "bamboo_windownew"
@@ -888,7 +888,7 @@
 	icon_state = "villa_windownew"
 	basestate = "villa_windownew"
 	name = "villa window"
-	desc = "A elegant roman villa window."
+	desc = "An elegant roman villa window."
 	maximal_heat = T0C + 1600
 	damage_per_fire_tick = 1.0
 	health = 200
@@ -898,7 +898,7 @@
 	icon_state = "villa_windownew_full"
 	basestate = "villa_windownew_full"
 	name = "full villa window"
-	desc = "A elegant large roman villa full-window."
+	desc = "An elegant large roman villa full-window."
 	maximal_heat = T0C + 1600
 	damage_per_fire_tick = 1.0
 	health = 200

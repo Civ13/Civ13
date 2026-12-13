@@ -414,6 +414,26 @@
       "/obj/item/stack/material/glass": 2
     }
   },
+  "/obj/structure/inductive_pad": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 2
+    }
+  },
+  "/obj/structure/power_beam_transmitter": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 8,
+      "/obj/item/stack/material/copper": 10
+    }
+  },
+  "/obj/structure/civ_generator/power_converter/rectenna": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 6,
+      "/obj/item/stack/material/copper": 8
+    }
+  },
   "/obj/structure/civ_generator/power_converter/rotary": {
     "tools": [],
     "inputs": {
@@ -1255,6 +1275,40 @@
     "tools": [],
     "inputs": {
       "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/structure/light_fixture/electric/pendant": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1,
+      "/obj/item/stack/material/copper": 1
+    }
+  },
+  "/obj/structure/light_fixture/electric/chandelier": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 5,
+      "/obj/item/stack/material/copper": 2
+    }
+  },
+  "/obj/structure/light_fixture/electric/wall_sconce": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1,
+      "/obj/item/stack/material/copper": 1
+    }
+  },
+  "/obj/structure/light_fixture/electric/standard_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/cloth": 1,
+      "/obj/item/stack/material/copper": 1
+    }
+  },
+  "/obj/structure/light_fixture/electric/tube_fitting": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 1
     }
   }
 }

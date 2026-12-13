@@ -209,7 +209,7 @@ All eras are accepted, preferably store them in relevant sections with appropria
 
 /obj/item/clothing/mask/bossjaw
 	name = "'rite nasty boss jawpiece"
-	desc = "A chunk of crude metal crafted into the shape of a orcish jaw, cements status amongst brutes making them appear larger."
+	desc = "A chunk of crude metal crafted into the shape of an orcish jaw, cements status amongst brutes making them appear larger."
 	icon_state = "bossjaw"
 	item_state = "bossjaw"
 	body_parts_covered = FACE
@@ -321,7 +321,7 @@ All eras are accepted, preferably store them in relevant sections with appropria
 
 /obj/item/clothing/accessory/storage/coinpouch/lizard_wallet 	//inherits from (/modules/1713/apparel_imperial.dm)
 	name = "lizard scale wallet"
-	desc = "A exotic personal wallet decorated in lizard scale, where you can carry your coins and small objects."
+	desc = "An exotic personal wallet decorated in lizard scale, where you can carry your coins and small objects."
 	icon = 'icons/obj/storage.dmi'
 	icon_state = "lizard_wallet"
 
@@ -329,7 +329,7 @@ All eras are accepted, preferably store them in relevant sections with appropria
 
 /obj/item/clothing/head/mystic
 	name = "mystic hood"
-	desc = "A ominous cream hood, it conceals the face almost fully."
+	desc = "An ominous cream hood, it conceals the face almost fully."
 	icon_state = "mystic"
 	item_state = "mystic"
 

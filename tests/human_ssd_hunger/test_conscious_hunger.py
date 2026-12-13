@@ -14,6 +14,8 @@ SPEC.loader.exec_module(ADAPTER)
 LIFE = ROOT / 'code/game/mob/living/carbon/human/human_life.dm'
 # Heat waves are local weather systems now: weather_heat_at(src) answers for the mob's tile.
 HEAT = [False]
+# Dry lands on the continents (survival_dry_land_water_m): the multiplier the land gives.
+DRY_LAND = [1]
 BASE = 0.27 * 0.32
 CALORIES = (ROOT / 'code/__defines/calories.dm').read_text(encoding='utf-8')
 
@@ -40,6 +42,7 @@ def helpers(body_temperature=310.15):
     """Project the production workload and climate helpers with one body temperature."""
     species = SimpleNamespace(body_temperature=310.15)
     env = {'MAP_NOMADS_DESERT': 2, 'src': None, 'weather_heat_at': lambda who: HEAT[0],
+           'survival_dry_land_water_m': lambda: DRY_LAND[0],
            'species': species, 'bodytemperature': body_temperature}
     food = helper('survival_work_food_m', 'workload', dict(env))
     env['survival_work_food_m'] = food
@@ -165,7 +168,33 @@ class ConsciousHungerTests(unittest.TestCase):
             self.assertAlmostEqual(climate_water(desert), 2.2 * hot_water, msg=body)
             HEAT[0] = True
             self.assertAlmostEqual(climate_water(normal), 2.2 * hot_water, msg=body)
+            # A dry land on a continent makes its own thirst; a desert map or a heat wave still counts once.
+            HEAT[0] = False
+            DRY_LAND[0] = 1.8
+            self.assertAlmostEqual(climate_water(normal), 1.8 * hot_water, msg=body)
+            self.assertAlmostEqual(climate_water(desert), 2.2 * hot_water, msg=body)
+            HEAT[0] = True
+            self.assertAlmostEqual(climate_water(normal), 2.2 * hot_water, msg=body)
+            DRY_LAND[0] = 1
         HEAT[0] = False
+
+    def test_dry_lands_on_the_continents_make_thirst(self):
+        outside, inside = 1, 0
+        def dry(climate, continent=True, season='SUMMER', location=outside, storey=0):
+            area = SimpleNamespace(climate=climate, location=location)
+            env = {'groundwater_enabled': lambda: continent, 'season': season, 'SEASON_WINTER': 'WINTER', 'src': None,
+                   'get_area': lambda who: area, 'AREA_OUTSIDE': outside, 'storey_of': lambda who: storey}
+            return helper('survival_dry_land_water_m', '', env)()
+        self.assertEqual(dry('desert'), 1.8)
+        self.assertEqual(dry('semiarid'), 1.4)
+        for climate in ('temperate', 'savanna', 'jungle', 'tundra'):
+            self.assertEqual(dry(climate), 1, climate)
+        # Round maps and other lands without ground water basins keep their thirst.
+        self.assertEqual(dry('desert', continent=False), 1)
+        self.assertEqual(dry('desert', season='WINTER'), 1)
+        self.assertEqual(dry('desert', location=inside), 1)
+        self.assertEqual(dry('desert', storey=-1), 1)
+        self.assertEqual(dry('desert', storey=2), 1.8)
 
     def test_weather_negative_control(self):
         source = LIFE.read_text(encoding='utf-8')

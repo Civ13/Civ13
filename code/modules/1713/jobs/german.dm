@@ -1129,7 +1129,7 @@
 	var/obj/item/clothing/accessory/storage/webbing/ww1/german/ww2/mg34/webbing = new /obj/item/clothing/accessory/storage/webbing/ww1/german/ww2/mg34(null)
 	uniform.attackby(webbing, H)
 	give_random_name(H)
-	H.add_note("Role", "You are a <b>[title]</b>, a machine gunner of the Wehrmacht forces.Provide suppressing fire, support your comrades, and follow your <b>Sergeant's</b> orders!")
+	H.add_note("Role", "You are a <b>[title]</b>, a machine gunner of the Wehrmacht forces. Provide suppressing fire, support your comrades, and follow your <b>Sergeant's</b> orders!")
 	apply_job_stats(H)
 
 
@@ -1298,7 +1298,7 @@
 		var/obj/item/clothing/accessory/storage/webbing/ww1/german/ww2/stg/webbing = new /obj/item/clothing/accessory/storage/webbing/ww1/german/ww2/stg(null)
 		uniform.attackby(webbing, H)
 	give_random_name(H)
-	H.add_note("Role", "You are a <b>[title]</b>, a Anti tank Assistant of the Wermacht,Your job is to Provide Anti tank Ammo and Cover to the Anti tank Rifleman and take over if he dies,Follow your <b>Sergeant's</b> orders!")
+	H.add_note("Role", "You are a <b>[title]</b>, an Anti tank Assistant of the Wermacht. Your job is to Provide Anti tank Ammo and Cover to the Anti tank Rifleman and take over if he dies. Follow your <b>Sergeant's</b> orders!")
 	apply_job_stats(H)
 
 	return TRUE

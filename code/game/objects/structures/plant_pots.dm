@@ -140,7 +140,7 @@
 
 	if (choice == "Small Fruit Tree")
 		S.icon_state = "[planttype]a"
-		S.desc = "A pot with a ornamental fruit tree."
+		S.desc = "A pot with an ornamental fruit tree."
 
 	if (choice == "Bonsai Tree")
 		S.icon_state = "[planttype]h"
@@ -162,7 +162,7 @@
 
 	if (choice == "Thin Stemmmed House Plant")
 		S.icon_state = "[planttype]n"
-		S.desc = "A pot with a ordinary thin stemmed house plant."
+		S.desc = "A pot with an ordinary thin stemmed house plant."
 
 	if (choice == "Leafy Creeper")
 		S.icon_state = "[planttype]i"
@@ -188,7 +188,7 @@
 
 	if (choice == "Exotic Jungle Plant Flower Bouquet")
 		S.icon_state = "[planttype][exotic_bouquet_suffix]"
-		S.desc = "A pot with a exotic bouquet of jungle flowers."
+		S.desc = "A pot with an exotic bouquet of jungle flowers."
 
 	if (choice == "Titan-Anum Corpse Flower")
 		S.icon_state = "[planttype]j"
@@ -269,7 +269,7 @@
 
 					if (choice2 == "Thick Stemmed House Plant")
 						S.icon_state = "[planttype]o"
-						S.desc = "A pot with a ordinary thick stemmed house plant."
+						S.desc = "A pot with an ordinary thick stemmed house plant."
 
 					S.filled = TRUE
 					return
@@ -371,7 +371,7 @@
 
 					if (choice2 == "Apple Topiary Bush")
 						S.icon_state = "[planttype]applebush"
-						S.desc = "A pot with a topiary bush in the shape of a apple."
+						S.desc = "A pot with a topiary bush in the shape of an apple."
 
 					if (choice2 == "Large Jungle Bush")
 						S.icon_state = "[planttype]q"

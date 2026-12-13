@@ -30,7 +30,7 @@
 
 /obj/covers/wood_wall/oriental/doorway
 	name = "oriental doorway"
-	desc = "A east-oriental style doorway."
+	desc = "An east-oriental style doorway."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "oriental-door"
 	density = FALSE
@@ -73,7 +73,7 @@
 
 /obj/covers/sandstone_wall/egyptian/archway
 	name = "egyptian archway"
-	desc = "A egyptian style sandstone archway."
+	desc = "An egyptian style sandstone archway."
 	icon_state = "egyptian_archway"
 	base_icon_state = "egyptian_archway"
 	adjusts = FALSE
@@ -100,7 +100,7 @@
 
 /obj/covers/marble_wall/grecian/archway
 	name = "grecian archway"
-	desc = "A impressive grecian archway."
+	desc = "An impressive grecian archway."
 	icon_state = "grecian_archway"
 	base_icon_state = "grecian_archway"
 	adjusts = FALSE
@@ -109,7 +109,7 @@
 
 /obj/covers/marble_wall/grecian/archway/modern
 	name = "grand marble archway"
-	desc = "A impressive marble archway."
+	desc = "An impressive marble archway."
 
 /obj/covers/stone_wall/brick/archway
 	name = "stone brick archway"

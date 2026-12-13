@@ -2265,6 +2265,11 @@ RECIPE: /material/brass/,kerosene table lamp,/obj/item/flashlight/lantern/kerose
 RECIPE: /material/brass/,gasolier,/obj/structure/light_fixture/gas/gasolier,6,180,1,1,lighting,0,0,0,8,null
 RECIPE: /material/brass/,gas wall bracket,/obj/structure/light_fixture/gas/gas_bracket,2,90,0,1,lighting,0,0,0,8,null
 RECIPE: /material/iron/,gas standard lamp,/obj/structure/light_fixture/gas/gas_standard,4,120,1,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,ceiling pendant light,/obj/structure/light_fixture/electric/pendant,2,60,1,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,electric chandelier,/obj/structure/light_fixture/electric/chandelier,6,180,1,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,electric wall sconce,/obj/structure/light_fixture/electric/wall_sconce,2,60,0,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,electric standard lamp,/obj/structure/light_fixture/electric/standard_lamp,3,90,1,1,lighting,0,0,0,8,null
+RECIPE: /material/steel/,fluorescent tube fitting,/obj/structure/light_fixture/electric/tube_fitting,2,60,1,1,lighting,0,0,0,8,null
 RECIPE: /material/copper/,small copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_small,3,90,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,large copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_large,5,120,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,rendering kettle,/obj/structure/reagent_dispensers/rendering_kettle,10,200,1,1,production,0,0,0,8,null
@@ -3826,6 +3831,9 @@ RECIPE: /material/steel/,inverter,/obj/structure/civ_generator/power_converter/i
 RECIPE: /material/steel/,HVDC converter station,/obj/structure/civ_generator/power_converter/hvdc_station,40,600,1,1,none,105,0,0,8,null
 RECIPE: /material/copper/,subsea HVDC cable (10m),/obj/item/stack/cable_coil/subsea/high_voltage,6,80,0,1,electrical,105,0,0,8,null
 RECIPE: /material/steel/,grid control panel,/obj/structure/grid_panel,8,200,1,1,none,105,0,0,8,null
+RECIPE: /material/copper/,inductive charging pad,/obj/structure/inductive_pad,4,150,1,1,none,105,0,0,8,null
+RECIPE: /material/aluminium/,microwave power transmitter,/obj/structure/power_beam_transmitter,12,300,1,1,none,105,0,0,8,null
+RECIPE: /material/aluminium/,rectenna,/obj/structure/civ_generator/power_converter/rectenna,10,300,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null

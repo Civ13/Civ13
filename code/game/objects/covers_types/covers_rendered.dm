@@ -37,7 +37,7 @@
 			var/obj/covers/clay_wall/redearth/S = new /obj/covers/clay_wall/redearth(loc)
 			S.wall_build_materials = wall_build_materials
 			qdel(src)
-			var/choice = WWinput(user, "What type of wall?","Red Earth Walls Walls","Normal",list("Red Earth Bordered Wall","Red Earth Smooth Wall","Red Earth Wall","Red Earth Pillared Wall"))
+			var/choice = WWinput(user, "What type of wall?","Red Earth Walls","Normal",list("Red Earth Bordered Wall","Red Earth Smooth Wall","Red Earth Wall","Red Earth Pillared Wall"))
 			if (choice == "Red Earth Bordered Wall")
 				return
 			else if (choice == "Red Earth Smooth Wall")
@@ -105,8 +105,8 @@
 	icon_state = "villa_wall_l_relief_gladiator"
 
 /obj/covers/stone_wall/classic/villa/relief/aquila
-	name = "villa wall relief of a aquila"
-	desc = "A roman style villa wall with a chiselled relief of a aquila."
+	name = "villa wall relief of an aquila"
+	desc = "A roman style villa wall with a chiselled relief of an aquila."
 	icon_state = "villa_wall_l_relief_aquila"
 
 /obj/covers/stone_wall/classic/villa/relief/greek
@@ -155,8 +155,8 @@
 			else if (choice == "Villa Wall With Aquila Relief")
 				S.icon_state = "villa_wall_l_relief_aquila"
 				base_icon_state = icon_state
-				S.name = "villa wall relief of a aquila"
-				S.desc = "A roman style villa wall with a chiselled relief of a aquila."
+				S.name = "villa wall relief of an aquila"
+				S.desc = "A roman style villa wall with a chiselled relief of an aquila."
 			else if (choice == "Villa Wall With Hoplite Relief")
 				S.icon_state = "villa_wall_l_relief_greek"
 				base_icon_state = icon_state

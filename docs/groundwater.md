@@ -14,7 +14,24 @@ seeded 0.5-1.5. An untouched basin is full and stored nowhere.
 - **Drawdown.** `well_water_table` adds up to 4 spits as the basin empties, so
   a shallow well goes dry before a deep one. Below 20% of capacity springs
   stop running.
-- **Refill.** Lazy, by real time: an empty basin is full again after 36 hours.
+- **Refill.** Lazy, by real time: an empty basin is full again after 36 hours
+  of ordinary weather. The weather now counts for the last hour before each
+  read (`groundwater_recharge_factor`, 0.25 to 2.5 times the plain rate):
+  where a charted river (`docs/river-flood.md`) runs past the middle of the
+  basin, `1 + stage * 0.5`, so a low river halves the refill and a flood more
+  than doubles it; elsewhere the season (1.3 wet, 1.2 spring, 0.8 winter, 0.6
+  summer or dry), plus 0.4 per point of rain overhead, halved under a heat
+  wave. Snow adds nothing until it melts into the rivers.
+- **Fields.** A crop watered by a well takes 20 units a watering from the
+  well (`crop_well_draw` in `crop_watering.dm`): one watering a season in mild
+  lands, more in dry lands, dry seasons and heat waves. A dug well gets that
+  back from its basin at its own pace, so a big field on wells draws the basin
+  down. Open fresh water, a filled channel and rain water a crop for nothing
+  and are asked first. A wilting crop beside a well says the well is too low.
+- **Thirst.** On the continents, out under the sky in a desert a person's
+  thirst runs 1.8 times as fast and in a semi-arid land 1.4 times, outside
+  winter (`survival_dry_land_water_m`). Indoors, below ground and on round
+  maps nothing changes; a heat wave or the desert map still gives 2.2.
 - **Signs and prospecting.** A spring over a drawn basin says it runs weakly or
   has stopped. The prospector's auger reports the water table depth and how
   plentiful and drawn down the ground water is.

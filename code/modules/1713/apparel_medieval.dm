@@ -146,7 +146,7 @@
 
 /obj/item/clothing/head/phrigian_hat/doge
 	name = "doge hat"
-	desc = "A ornate knob ended hat banded in gold of the ancient phrigian design. Often worn by republic rulers over many petty merchantile aristocrats."
+	desc = "An ornate knob ended hat banded in gold of the ancient phrigian design. Often worn by republic rulers over many petty merchantile aristocrats."
 	icon_state = "doge"
 	item_state = "doge"
 
@@ -490,19 +490,19 @@
 
 /obj/item/clothing/under/landschneckt
 	name = "green landschneckt uniform"
-	desc = "A ornate and bright uniform often worn by elite mercenaries & central european troops during the 15th century."
+	desc = "An ornate and bright uniform often worn by elite mercenaries & central european troops during the 15th century."
 	icon_state = "landschneckt"
 	item_state = "landschneckt"
 
 /obj/item/clothing/under/landschneckt/blue
 	name = "blue landschneckt uniform"
-	desc = "A ornate and bright uniform often worn by elite mercenaries & central european troops during the 15th century."
+	desc = "An ornate and bright uniform often worn by elite mercenaries & central european troops during the 15th century."
 	icon_state = "b_landschneckt"
 	item_state = "b_landschneckt"
 
 /obj/item/clothing/under/landschneckt/red
 	name = "red landschneckt uniform"
-	desc = "A ornate and bright uniform often worn by elite mercenaries & central european troops during the 15th century."
+	desc = "An ornate and bright uniform often worn by elite mercenaries & central european troops during the 15th century."
 	icon_state = "r_landschneckt"
 	item_state = "r_landschneckt"
 
@@ -637,7 +637,7 @@
 
 /obj/item/clothing/suit/armor/medieval/emirate
 	name = "emirate armor"
-	desc = "A loosely fitting but protective suit of armor to wrap around the body & tunic for a emirate lord"
+	desc = "A loosely fitting but protective suit of armor to wrap around the body & tunic for an emirate lord"
 	icon_state = "emir_armor"
 	item_state = "emir_armor"
 	body_parts_covered = UPPER_TORSO|LOWER_TORSO|LEGS|ARMS
@@ -1018,7 +1018,7 @@
 
 /obj/item/clothing/head/helmet/leather_skullcap
 	name = "leather skullcap helmet"
-	desc = "A iron studded leather helmet. Often used by raiders or bands of mercenaries."
+	desc = "An iron studded leather helmet. Often used by raiders or bands of mercenaries."
 	icon_state = "leather_skullcap_helmet"
 	item_state = "leather_skullcap_helmet"
 	body_parts_covered = HEAD
@@ -1105,7 +1105,7 @@
 
 /obj/item/clothing/head/helmet/medieval/nomads/longarab
 	name = "long arabic helmet"
-	desc = "An long conical iron helmet, in arabic style, with side protections for the face. Often worn by arabic soldiers"
+	desc = "A long conical iron helmet, in arabic style, with side protections for the face. Often worn by arabic soldiers"
 	icon_state = "arabw_helmet"
 	item_state = "arabw_helmet"
 	body_parts_covered = HEAD|FACE
@@ -1115,7 +1115,7 @@
 
 /obj/item/clothing/head/helmet/medieval/nomads/longarab/female
 	name = "feminine long arabic helmet"
-	desc = "An long conical iron helmet, in arabic style, with side protections for the face. Often worn by arabic princesses"
+	desc = "A long conical iron helmet, in arabic style, with side protections for the face. Often worn by arabic princesses"
 	icon_state = "arabw_helmet1"
 	item_state = "arabw_helmet1"
 	body_parts_covered = HEAD|FACE
@@ -1492,7 +1492,7 @@
 
 /obj/item/clothing/head/helmet/medieval/imperial_chinese
 	name = "imperial chinese helmet"
-	desc = "A iron helmet with a quilted neck covering and a decorative red plume, made in a imperial chinese style. "
+	desc = "An iron helmet with a quilted neck covering and a decorative red plume, made in an imperial chinese style. "
 	icon_state = "imperial_chinese"
 	item_state = "imperial_chinese"
 	body_parts_covered = HEAD|FACE
@@ -1860,7 +1860,7 @@
 
 /obj/item/clothing/head/helmet/samurai/lord/brown
 	name = "samurai lord helmet"
-	desc = "A impressionable & thick metal helmet with a jaw protective plate built in of japanese origin. Typically worn by feudal warriors."
+	desc = "An impressionable & thick metal helmet with a jaw protective plate built in of japanese origin. Typically worn by feudal warriors."
 	icon_state = "samurai_lord3"
 	item_state = "samurai_lord3"
 	armor = list(melee = 70, arrow = 90, gun = 10, energy = 15, bomb = 60, bio = 20, rad = FALSE)
@@ -1977,7 +1977,7 @@ obj/item/clothing/head/helmet/samurai/black
 
 /obj/item/clothing/head/helmet/samurai/lord/red
 	name = "red samurai lord helmet"
-	desc = "A impressionable & thick metal helmet with a jaw protective plate built in of japanese origin. Typically worn by feudal warriors."
+	desc = "An impressionable & thick metal helmet with a jaw protective plate built in of japanese origin. Typically worn by feudal warriors."
 	icon_state = "samurai_lord1"
 	item_state = "samurai_lord1"
 	var/toggled = FALSE
@@ -2009,7 +2009,7 @@ obj/item/clothing/head/helmet/samurai/black
 
 /obj/item/clothing/head/helmet/samurai/lord/blue
 	name = "blue samurai lord helmet"
-	desc = "A impressionable & thick metal helmet with a jaw protective plate built in of japanese origin. Typically worn by feudal warriors."
+	desc = "An impressionable & thick metal helmet with a jaw protective plate built in of japanese origin. Typically worn by feudal warriors."
 	icon_state = "samurai_lord2"
 	item_state = "samurai_lord2"
 	var/toggled = FALSE
@@ -2041,7 +2041,7 @@ obj/item/clothing/head/helmet/samurai/black
 
 /obj/item/clothing/head/helmet/samurai/lord/black
 	name = "black samurai lord helmet"
-	desc = "A impressionable & thick metal helmet with a jaw protective plate built in of japanese origin. Typically worn by feudal warriors."
+	desc = "An impressionable & thick metal helmet with a jaw protective plate built in of japanese origin. Typically worn by feudal warriors."
 	icon_state = "samurai_lord4"
 	item_state = "samurai_lord4"
 	var/toggled = FALSE
@@ -2142,7 +2142,7 @@ obj/item/clothing/head/helmet/samurai/black
 
 /obj/item/clothing/head/helmet/medieval/saint
 	name = "saint helmet"
-	desc = "The thick helmet of those chosen of divinity, a angelic halo hangs overhead."
+	desc = "The thick helmet of those chosen of divinity, an angelic halo hangs overhead."
 	icon_state = "crusader_saint"
 	item_state = "crusader_saint"
 	flags_inv = BLOCKHAIR

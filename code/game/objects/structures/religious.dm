@@ -116,7 +116,7 @@ obj/structure/religious/monument
 
 /obj/structure/religious/monument/megalith
 	name = "monumental stone megalith"
-	desc = "A enormous rough stone megalith planted into the ground."
+	desc = "An enormous rough stone megalith planted into the ground."
 	icon_state = "megalith_bottom"
 
 	New()
@@ -238,7 +238,7 @@ obj/structure/religious/monument
 
 /obj/structure/religious/monument/cultist/outsider
 	name = "monumental ominous statue of the outsider"
-	desc = "A statue of a extra-dimensional creature, it is baffling to look with strange physiology for dramatic effect."
+	desc = "A statue of an extra-dimensional creature, it is baffling to look with strange physiology for dramatic effect."
 	icon_state = "outsider_bottom"
 
 	New()
@@ -252,7 +252,7 @@ obj/structure/religious/monument
 
 /obj/structure/religious/monument/cultist/sauron
 	name = "monumental ominous statue of the ruler"
-	desc = "A statue of a tall armored figure, sceptre clutched firmly in hand, it radiates a area of uneasyness and authority."
+	desc = "A statue of a tall armored figure, sceptre clutched firmly in hand, it radiates an area of uneasyness and authority."
 	icon_state = "sauron_bottom"
 
 	New()
@@ -266,7 +266,7 @@ obj/structure/religious/monument
 
 /obj/structure/religious/monument/cultist/sauron/reverse //for mapping
 	name = "monumental ominous statue of the ruler"
-	desc = "A statue of a tall armored figure, sceptre clutched firmly in hand, it radiates a area of uneasyness and authority."
+	desc = "A statue of a tall armored figure, sceptre clutched firmly in hand, it radiates an area of uneasyness and authority."
 	icon_state = "reverse_sauron_bottom"
 
 	New()
@@ -281,13 +281,13 @@ obj/structure/religious/monument
 /obj/structure/religious/monument/cultist/sauron/examine(var/mob/living/L)
 	if (L.original_job_title == "Orc tribesman")
 		name = "monumental ominous statue of morgoth"
-		desc = "A statue of a the dark lord morgoth, sceptre clutched firmly in hand, it cuts a impressive fiugure of authority."
+		desc = "A statue of a the dark lord morgoth, sceptre clutched firmly in hand, it cuts an impressive fiugure of authority."
 	..()
 
 /obj/structure/religious/monument/cultist/sauron/reverse/examine(var/mob/living/L)
 	if (L.original_job_title == "Orc tribesman")
 		name = "monumental ominous statue of morgoth"
-		desc = "A statue of a the dark lord morgoth, sceptre clutched firmly in hand, it cuts a impressive fiugure of authority."
+		desc = "A statue of a the dark lord morgoth, sceptre clutched firmly in hand, it cuts an impressive fiugure of authority."
 	..()
 
 /obj/structure/religious/monument/monk
@@ -307,7 +307,7 @@ obj/structure/religious/monument
 
 /obj/structure/religious/monument/monk/quangshi
 	name = "monumental stone buddha"
-	desc = "This large stone statue of bhudda, it extrubes a exceptional feeling of tranqulity and harmonious nature."
+	desc = "This large stone statue of bhudda, it extrubes an exceptional feeling of tranqulity and harmonious nature."
 	icon_state = "quangshi_bottom"
 
 	New()
@@ -336,7 +336,7 @@ obj/structure/religious/monument
 
 /obj/structure/religious/monument/priesthood/saint
 	name = "monumental saint statue"
-	desc = "A enormous stone statue of a angellic saint, with a sword firmly gripped in hand."
+	desc = "An enormous stone statue of an angellic saint, with a sword firmly gripped in hand."
 	icon_state = "saint_bottom"
 	religion = "none"
 
@@ -366,7 +366,7 @@ obj/structure/religious/monument
 
 /obj/structure/religious/monument/shaman/ape
 	name = "monumental statue of a giant ape"
-	desc = "A enormous stone statue of a fearsome ape, it is beating its chest furiously."
+	desc = "An enormous stone statue of a fearsome ape, it is beating its chest furiously."
 	icon_state = "great_ape_bottom"
 	religion = "none"
 
@@ -381,7 +381,7 @@ obj/structure/religious/monument
 
 /obj/structure/religious/monument/shaman/ape/examine(var/mob/living/L)
 	if (L.original_job_title == "Gorilla tribesman")
-		desc = "A enormous stone statue of a fearsome ape, it is a exemplar specimen of our kind, a real adonis."
+		desc = "An enormous stone statue of a fearsome ape, it is an exemplar specimen of our kind, a real adonis."
 	..()
 
 /*-Religious Monuments*/
