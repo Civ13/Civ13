@@ -124,7 +124,7 @@
 
 /// TRUE when this NPC can go up and down S: animals take stairs and steps, not ladders or hatches.
 /mob/living/simple_animal/proc/npc_storey_can_take(obj/structure/loft_stairs/S)
-	return !istype(S, /obj/structure/loft_stairs/hatch) && !istype(S, /obj/structure/loft_stairs/folding) && !istype(S, /obj/structure/loft_stairs/deck_ladder) && !istype(S, /obj/structure/loft_stairs/upper_ladder)
+	return !istype(S, /obj/structure/loft_stairs/hatch) && !istype(S, /obj/structure/loft_stairs/folding) && !istype(S, /obj/structure/loft_stairs/deck_ladder) && !istype(S, /obj/structure/loft_stairs/upper_ladder) && !istype(S, /obj/structure/loft_stairs/scaffold)
 
 /mob/living/simple_animal/hostile/human/npc_storey_can_take(obj/structure/loft_stairs/S)
 	return TRUE
