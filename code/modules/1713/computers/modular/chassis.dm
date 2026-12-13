@@ -188,6 +188,9 @@
 	to_chat(user, parts.len ? "Fitted: [english_list(parts)]." : "No parts are fitted.")
 	if (case_open)
 		to_chat(user, "The case is open.")
+	if (wireless_card())
+		var/strength = wireless_strength_text()
+		to_chat(user, strength != "" ? strength : "Its wireless card has no signal here.")
 
 /// Refreshes any open interface windows for this computer.
 /obj/structure/modular_computer/proc/refresh_windows()
