@@ -28,6 +28,7 @@
 
 /obj/structure/toilet/New()
 	..()
+	wall_mount_verb_check() // wall_mount.dm
 	update_icon()
 
 // The lid roll is first-spawn only, so a load keeps the saved lid.
@@ -180,6 +181,7 @@
 
 /obj/structure/toilet/pit_latrine/New()
 	open = TRUE
+	wall_mount_verb_check() // wall_mount.dm (this New skips the toilet's)
 
 /obj/structure/toilet/pit_latrine/attack_hand(mob/living/user as mob)
 	if (cistern)
@@ -214,6 +216,7 @@
 
 /obj/structure/toilet/outhouse/New()
 	open = FALSE
+	wall_mount_verb_check() // wall_mount.dm (this New skips the toilet's)
 
 /obj/structure/toilet/outhouse/attack_hand(mob/living/user as mob)
 	if(!cistern)
@@ -331,6 +334,7 @@
 
 /obj/structure/shower/New()
 	..()
+	wall_mount_verb_check() // wall_mount.dm
 	create_reagents(50)
 	processing_objects += src
 
@@ -764,6 +768,7 @@
 
 /obj/structure/sink/New()
 	..()
+	wall_mount_verb_check() // wall_mount.dm
 	refill()
 
 /// Refills the sink's water volume over time.
