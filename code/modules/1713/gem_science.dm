@@ -391,17 +391,17 @@
 	if (istype(W, /obj/item/quartz_crystal_unit) && ishuman(user) && transmitter)
 		var/mob/living/human/H = user
 		if (crystal_freq)
-			to_chat(H, SPAN_NOTICE("\The [src] already holds a crystal for [crystal_freq]kHz."))
+			to_chat(H, SPAN_NOTICE("\The [src] already holds a crystal for [radio_freq_text(crystal_freq)]."))
 			return
 		if (!crafting_node_allowed_or_warn(H, "assembly_line"))
 			return
-		var/input = player_input(H, "Which frequency should the crystal hold? (150-300 kHz)", null, null, "num", null, FALSE)
+		var/input = player_input(H, "Which frequency should the crystal hold, in kHz? ([radio_freq_text(tune_min)] - [radio_freq_text(tune_max)])", null, null, "num", null, FALSE)
 		if (!input || QDELETED(W) || W.loc != H || !H.Adjacent(src))
 			return
-		crystal_freq = sanitize_integer(input, min = 150, max = 300, default = 150)
+		crystal_freq = sanitize_integer(input, min = tune_min, max = tune_max, default = tune_min)
 		H.drop_from_inventory(W)
 		qdel(W)
-		to_chat(H, SPAN_NOTICE("You fit the crystal. \The [src] now also listens on [crystal_freq]kHz."))
+		to_chat(H, SPAN_NOTICE("You fit the crystal. \The [src] now also listens on [radio_freq_text(crystal_freq)]."))
 		return
 	..()
 
@@ -417,7 +417,7 @@
 /obj/item/weapon/radio/examine(mob/user)
 	..()
 	if (crystal_freq)
-		to_chat(user, "A quartz crystal holds it to [crystal_freq]kHz as well.")
+		to_chat(user, "A quartz crystal holds it to [radio_freq_text(crystal_freq)] as well.")
 
 /obj/item
 	var/quartz_movement = FALSE // a quartz oscillator keeps its time (1969)

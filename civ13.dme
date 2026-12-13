@@ -1220,6 +1220,7 @@
 #include "code\modules\1713\punishment.dm"
 #include "code\modules\1713\radiation.dm"
 #include "code\modules\1713\radio.dm"
+#include "code\modules\1713\radio_bands.dm"
 #include "code\modules\1713\rail_network.dm"
 #include "code\modules\1713\rail_plan.dm"
 #include "code\modules\1713\rail_designer.dm"

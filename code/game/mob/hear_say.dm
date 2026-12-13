@@ -200,6 +200,9 @@
 	if (origin && destination && origin != destination && !isghost(src))
 		if (radio_jammed(origin) || radio_jammed(destination))
 			return
+		// The band decides how far it carries and what it gets through (radio_bands.dm).
+		if (radio_band_blocked(origin, destination))
+			return
 		message = radio_scrambled_text(origin, destination, message)
 
 	message = capitalize(message)
