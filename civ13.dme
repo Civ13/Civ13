@@ -1351,6 +1351,7 @@
 #include "code\modules\1713\weather_policy.dm"
 #include "code\modules\1713\weather_precip.dm"
 #include "code\modules\1713\waterworks_designer.dm"
+#include "code\modules\1713\water_treatment.dm"
 #include "code\modules\1713\waterworks_plan.dm"
 #include "code\modules\1713\weather_systems.dm"
 #include "code\modules\1713\weather_tornado.dm"

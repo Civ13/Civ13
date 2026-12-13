@@ -505,7 +505,8 @@ var/global/list/sewer_pumps = list()
 		// fouls the water below unless a settling tank catches it first.
 		if (foul && (isnull(C.outfall.outfall_flood_level()) || C.outfall.pump()))
 			var/obj/structure/sewer_settling_tank/S = C.outfall.settling_tank()
-			if (!S || !S.take_sludge())
+			// A sewage works treats what a full tank lets over (water_treatment.dm).
+			if (!S || (!S.take_sludge() && !S.treats_overflow()))
 				C.outfall.last_waste = world.time
 	else
 		C.pit.take_waste()
@@ -680,11 +681,13 @@ var/global/list/sewer_pumps = list()
 	if (waste <= 0)
 		digested_at = world.realtime
 		return
-	var/loads = round((world.realtime - digested_at) / SEPTIC_DIGEST_TIME)
+	// Leach fields beside it speed it up (water_treatment.dm).
+	var/per = SEPTIC_DIGEST_TIME / digest_speed()
+	var/loads = round((world.realtime - digested_at) / per)
 	if (loads <= 0)
 		return
 	waste = max(0, waste - loads)
-	digested_at += loads * SEPTIC_DIGEST_TIME
+	digested_at += loads * per
 	sewer_update_icon()
 
 /obj/structure/sewer_piece/cesspit/septic/is_full()
@@ -719,6 +722,7 @@ var/global/list/sewer_pumps = list()
 // Catches one load of waste: FALSE when it is full and the waste runs through.
 /// Adds one load of sludge to the tank. Returns FALSE when it is full.
 /obj/structure/sewer_settling_tank/proc/take_sludge()
+	sewage_digest() // a sewage works beside it eats the sludge (water_treatment.dm)
 	if (sludge >= SETTLING_CAPACITY)
 		return FALSE
 	sludge++
@@ -726,6 +730,7 @@ var/global/list/sewer_pumps = list()
 	return TRUE
 
 /obj/structure/sewer_settling_tank/examine(mob/user, distance = -1)
+	sewage_digest()
 	. = ..()
 	if (!. || !within_reach(src, user, 2))
 		return
@@ -921,7 +926,8 @@ var/global/list/sewer_pump_fuel_rates = list(
 		var/r = P.foul_range()
 		if (r && storey_of(P) == storey_of(A) && get_dist(P, A) <= r && P.recently_fouled() && P.fouls_toward(A))
 			return TRUE
-	return FALSE
+	// A leach field beside a working septic tank (water_treatment.dm).
+	return leach_field_fouls_near(A)
 
 // ---- fixtures ------------------------------------------------------------
 
