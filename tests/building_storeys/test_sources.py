@@ -76,14 +76,16 @@ class BuildingStoreyTests(unittest.TestCase):
                 self.assertEqual(heights[2], 'z %d' % base)
                 self.assertLessEqual(width * height * (base + 10), 2100000)
 
-    def test_concrete_walls_carry_six_storeys(self):
+    def test_concrete_walls_carry_what_concrete_does(self):
         levels = read('code/game/objects/building_levels.dm')
         tier = body(levels, '/obj/covers/cement_wall/building_support_tier()')
-        self.assertIn('return 6 + building_brace_tier_bonus(src)', tier)
+        self.assertIn('return BUILDING_TIER_CONCRETE + building_brace_tier_bonus(src)', tier)
+        concrete = re.search(r'#define BUILDING_TIER_CONCRETE (\d+)', read('code/__defines/building_tiers.dm'))
+        self.assertGreaterEqual(int(concrete.group(1)), 6)
         self.assertIn('if (!wall || incomplete || health <= 0', tier)
         walls = read('code/game/objects/covers_types/covers_buildable.dm')
         self.assertIn('/obj/covers/cement_wall\n', walls)
-        # Six storeys need six levels on every land that is not memory-bound.
+        # A land that builds on real levels still wants six of them where it is not memory-bound.
         ceiling = re.search(r'#define NEW_Z_ROOF_CEILING (\d+)', read('code/modules/multiz/world_z_budget.dm'))
         self.assertGreaterEqual(int(ceiling.group(1)), 6)
 

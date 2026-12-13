@@ -70,17 +70,17 @@ class FireEscapeSeams(unittest.TestCase):
         self.assertEqual(CODE.count('flammable = FALSE'), 2)
         self.assertNotIn('flammable = TRUE', CODE)
 
-    def test_ladder_slide_is_drawn_cheaply(self):
-        # Drawn only near players, on transform only (no bounce), ending on the new picture.
+    def test_ladder_slide_is_a_flick(self):
+        # One-shot client flicks of drawn in-between frames, no transform squash or bounce.
         slide = CODE.split('/proc/slide(up)', 1)[1]
-        self.assertIn('storey_lift_glide_watched(T)', slide)
-        self.assertNotIn('vis_contents', CODE)
-        self.assertNotIn('loop =', CODE)
-        self.assertNotIn('pixel_z =', slide)
-        self.assertIn('animate(icon_state = "drop_ladder_up", transform = null, time = 0)', slide)
+        self.assertIn('flick(up ? "drop_ladder_raising" : "drop_ladder_lowering", src)', slide)
+        self.assertLess(slide.index('update_icon()'), slide.index('flick('))
+        for banned in ('animate(', 'transform', 'vis_contents', 'pixel_z'):
+            self.assertNotIn(banned, slide)
         set_up = CODE.split('/proc/set_drawn_up(', 1)[1].split('\n/', 1)[0]
         self.assertIn('slide(up)', set_up)
-        self.assertNotIn('update_icon()', set_up)
+        states = dmi_states('icons/obj/fire_escape.dmi')
+        self.assertTrue({'drop_ladder_lowering', 'drop_ladder_raising'} <= states)
 
     def test_sprites_exist(self):
         used = set(re.findall(r'icon_state = "([^"]+)"', CODE)) | {'drop_ladder', 'drop_ladder_up'}

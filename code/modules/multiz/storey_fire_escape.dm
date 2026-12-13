@@ -7,7 +7,7 @@
 //     A landing is a storey floor open to the sky, so the people on it are out
 //     in the weather. Like loft boards it rests on the walls under it
 //     (storey_support.dm): a wall of the storey below within reach holds it,
-//     and wood carries no more than two storeys.
+//     and each material carries only so many storeys (code/__defines/building_tiers.dm).
 //   - Iron stairs (/obj/structure/loft_stairs/built/fire_escape): a flight from
 //     the ground or from a landing up to the next landing, built and climbed
 //     like loft stairs.
@@ -69,7 +69,7 @@
 	if (!storey_floor_reachable(T, up, from) && !storey_fire_escape_beside_house(T, up))
 		return "A landing is bolted to a house: lay it beside a wall, beside a storey's floor, or where iron stairs lead."
 	if (storey_support_error(T, up))
-		return "Nothing would hold the landing up there. Lay it beside a wall that stands up to the storey under it: wood carries two storeys, stone or clay four."
+		return "Nothing would hold the landing up there. Lay it beside a wall that stands up to the storey under it and is strong enough for the height. [building_tier_summary()]"
 	return null
 
 /// Returns TRUE when a wall, or a floor or wall of storey, stands beside T to bolt a landing of that storey to.
@@ -133,6 +133,30 @@
 /obj/structure/loft/built/fire_escape/examine(mob/user)
 	. = ..()
 	to_chat(user, SPAN_NOTICE("From here you can build iron stairs up to the next landing, another landing beside the wall, or a drop ladder down to the ground."))
+	var/obj/structure/loft_stairs/built/fire_escape/drop_ladder/D = hung_ladder()
+	if (D)
+		to_chat(user, SPAN_NOTICE(D.drawn_up ? "A drop ladder is drawn up under it. Standing here, click the landing to let it down." : "A drop ladder hangs from it to the ground. Standing here, click the landing to climb down, or Alt-click it to draw the ladder up."))
+
+// The ladder hangs under the landing's own tile and is drawn under its floor, so
+// from up here the landing takes the clicks and passes them on to the ladder.
+/// Returns the drop ladder hung under this landing, or null.
+/obj/structure/loft/built/fire_escape/proc/hung_ladder()
+	for (var/obj/structure/loft_stairs/built/fire_escape/drop_ladder/D in loc)
+		if (!QDELETED(D) && D.storey == storey)
+			return D
+	return null
+
+/obj/structure/loft/built/fire_escape/attack_hand(mob/user)
+	var/obj/structure/loft_stairs/built/fire_escape/drop_ladder/D = hung_ladder()
+	if (D && D.on_its_landing(user))
+		return D.attack_hand(user)
+	return ..()
+
+/obj/structure/loft/built/fire_escape/AltClick(mob/user)
+	var/obj/structure/loft_stairs/built/fire_escape/drop_ladder/D = hung_ladder()
+	if (D && D.on_its_landing(user))
+		return D.AltClick(user)
+	return ..()
 
 /obj/structure/loft_stairs/built/fire_escape
 	name = "iron stairs"
@@ -162,12 +186,12 @@
 	return drawn_up ? "The ladder is drawn up out of reach. Someone on the landing has to let it down." : null
 
 /obj/structure/loft_stairs/built/fire_escape/drop_ladder/descent_refusal(mob/living/human/H)
-	return drawn_up ? "The ladder is drawn up. Click it to let it down." : null
+	return drawn_up ? "The ladder is drawn up. Click the landing you stand on to let it down." : null
 
 /obj/structure/loft_stairs/built/fire_escape/drop_ladder/examine(mob/user)
 	. = ..()
 	if (drawn_up)
-		to_chat(user, SPAN_NOTICE("It is drawn up out of reach. From the landing, click it to let it down."))
+		to_chat(user, SPAN_NOTICE("It is drawn up out of reach. Standing on the landing over it, click the landing to let it down."))
 	else
 		to_chat(user, SPAN_NOTICE("It is let down to the ground. Stand on it and click it to climb. Alt-click it to draw it up."))
 
@@ -219,39 +243,11 @@
 			user.visible_message(SPAN_NOTICE("A drop ladder slides down from the fire escape with a clang."), SPAN_NOTICE("You knock the catch loose and the ladder slides down to the ground."))
 	return TRUE
 
-// The ladder is drawn sliding: let down, it runs out of the catch to the ground,
-// quickening as it drops, and stops dead on the ground; drawn up, it rides up into the
-// catch. One animate on transform, no bounce, squashing the full ladder towards the head of
-// the tile, the height of the drawn-up picture.
-#define DROP_LADDER_UP_SCALE 0.34
-#define DROP_LADDER_DROP_TIME 3
-#define DROP_LADDER_HAUL_TIME 5
-
-/// Returns the transform that draws the let-down ladder squashed into the head of its tile, as high as the drawn-up picture.
-/proc/drop_ladder_up_matrix()
-	return matrix(1, 0, 0, 0, DROP_LADDER_UP_SCALE, (1 - DROP_LADDER_UP_SCALE) * world.icon_size / 2)
-
-/// Draws this ladder sliding down (up FALSE) or up into its catch (up TRUE), for players nearby; anywhere else it just changes.
+// The ladder is drawn sliding: let down, it runs out of the catch and stops
+// dead on the ground; drawn up, it rides up into the catch. Each is a one-shot
+// flick of in-between frames (drop_ladder_lowering, drop_ladder_raising), played
+// by the client, before the still picture.
+/// Shows this ladder sliding down (up FALSE) or up into its catch (up TRUE), ending on its new picture.
 /obj/structure/loft_stairs/built/fire_escape/drop_ladder/proc/slide(up)
-	var/turf/T = get_turf(src)
-	if (!T || !storey_lift_glide_watched(T))
-		transform = null
-		update_icon()
-		return
-	slide_drawn(up)
-
-/// Draws the slide of slide() for whoever watches; the ladder ends on its new picture, unsquashed.
-/obj/structure/loft_stairs/built/fire_escape/drop_ladder/proc/slide_drawn(up)
-	if (up)
-		icon_state = "drop_ladder"
-		transform = null
-		animate(src, transform = drop_ladder_up_matrix(), time = DROP_LADDER_HAUL_TIME, easing = SINE_EASING | EASE_IN)
-		animate(icon_state = "drop_ladder_up", transform = null, time = 0)
-		return
-	icon_state = "drop_ladder"
-	transform = drop_ladder_up_matrix()
-	animate(src, transform = null, time = DROP_LADDER_DROP_TIME, easing = QUAD_EASING | EASE_IN)
-
-#undef DROP_LADDER_UP_SCALE
-#undef DROP_LADDER_DROP_TIME
-#undef DROP_LADDER_HAUL_TIME
+	update_icon()
+	flick(up ? "drop_ladder_raising" : "drop_ladder_lowering", src)

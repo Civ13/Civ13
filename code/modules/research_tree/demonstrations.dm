@@ -574,6 +574,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 
 /obj/structure/after_load()
 	..()
+	if (hidden_run)
+		hidden_run_loaded() // hidden_runs.dm
 	if (storey_fitting)
 		storey_fitting_loaded() // storey_fittings.dm
 	if (experimental_node)

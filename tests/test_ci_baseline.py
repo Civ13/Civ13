@@ -1468,7 +1468,7 @@ class BaselinePolicyTests(unittest.TestCase):
         self.assertEqual(self.selected(['code/processes/research_tree.dm']),
                          {'policy', 'bootstrap', 'progress', 'movement_save_inventory', 'dismantle_refunds', 'research'})
         self.assertEqual(self.selected(['code/processes/_process.dm']),
-                         {'policy', 'bootstrap', 'progress', 'movement_save_inventory', 'dismantle_refunds', 'research', 'ping', 'time_of_day_progress', 'cleanables_scheduler', 'life_tick_pacing', 'object_interval_dispatch'})
+                         {'policy', 'bootstrap', 'progress', 'movement_save_inventory', 'dismantle_refunds', 'research', 'ping', 'time_of_day_progress', 'life_tick_pacing', 'object_interval_dispatch'})
         self.assertIn('year', self.selected(['code/setup.dm']))
 
     def test_ping_source_dependencies_match_its_actual_registered_test_reads(self):

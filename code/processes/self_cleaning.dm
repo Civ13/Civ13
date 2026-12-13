@@ -35,16 +35,20 @@ var/global/list/cleanable_cells
 			cleanable_cells -= cleanable_cell
 	cleanable_cell = null
 
-// A decal moved to another tile is filed again under its new cell.
+// A decal moved to another tile is filed again under its new cell, and may
+// start a pile there (cleanable_piles.dm).
 /obj/effect/decal/cleanable/Move()
 	. = ..()
-	if (. && cleanable_cell)
-		cleanable_cell_file()
+	if (. && !QDELETED(src))
+		if (cleanable_cell)
+			cleanable_cell_file()
+		cleanable_pile_note()
 
 /obj/effect/decal/cleanable/forceMove(atom/destination, special_event)
 	. = ..()
 	if (. && !QDELETED(src))
 		cleanable_cell_file()
+		cleanable_pile_note()
 
 /// Returns the decals filed in cells that a storm box touches, on every level, each once.
 /proc/cleanables_under_storms()

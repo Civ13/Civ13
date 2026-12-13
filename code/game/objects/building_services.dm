@@ -39,6 +39,9 @@
 		return TRUE
 	if (istype(O, /obj/structure/sewer_piece) && !istype(O, /obj/structure/sewer_piece/drain) && !istype(O, /obj/structure/sewer_piece/cesspit))
 		return TRUE
+	// Covered drains run through a wall too, so a sink's drain need not cross the floor.
+	if (istype(O, /obj/structure/sewer_piece/drain/stone) || istype(O, /obj/structure/sewer_piece/drain/brick))
+		return TRUE
 	return FALSE
 
 /// Returns the cable running through this cover's tile, on its storey, or null.
@@ -62,6 +65,9 @@
 	// Straw, cloth or wool lines the wall against the cold (building_insulation.dm).
 	if (user.a_intent != I_HARM && building_lining_kind(W))
 		building_line_wall(W, user)
+		return TRUE
+	// Plaster over the lining, or a crowbar to strip it (wall_layers.dm).
+	if (wall_layer_attackby(W, user))
 		return TRUE
 	if (!service_chase)
 		if ((is_tool(W, TOOL_CHISEL) || is_tool(W, TOOL_PICKAXE)) && user.a_intent != I_HARM)
@@ -155,6 +161,9 @@
 	..()
 	if (wall && insulation_lining)
 		to_chat(user, "<span class='notice'>It is lined with [insulation_lining] against the cold.</span>")
+	var/layer_text = wall ? wall_layer_examine() : null
+	if (layer_text)
+		to_chat(user, "<span class='notice'>[layer_text]</span>")
 	if (!wall || !service_chase)
 		return
 	var/obj/structure/cable/C = service_cable()

@@ -99,10 +99,10 @@ var/storey_building_probe_checks = 0
 	var/obj/structure/loft/wall/built/W = storey_building_probe_build(12, 10, /obj/structure/loft/wall/built, ann)
 	storey_building_probe_assert(W.storey == 1 && W.blocks && W.invisibility == storey_hide_level(1) && W.ghost, "wall_on_anns_storey")
 	storey_building_probe_assert(findtext(storey_building_probe_refusal(12, 10, /obj/structure/loft/wall/built, ann), "already"), "one_wall_per_tile")
-	storey_building_probe_assert(W.building_support_tier() == 2 && storey_structural_at(locate(12, 10, 1), 1) == F1, "wooden_wall_tier")
+	storey_building_probe_assert(W.building_support_tier() == BUILDING_TIER_WOOD && storey_structural_at(locate(12, 10, 1), 1) == F1, "wooden_wall_tier")
 	var/obj/structure/loft/wall/built/stone/stone_wall = new(locate(20, 20, 1))
 	stone_wall.storey = 1
-	storey_building_probe_assert(stone_wall.building_support_tier() == 4 && !stone_wall.wooden, "stone_wall_tier")
+	storey_building_probe_assert(stone_wall.building_support_tier() == BUILDING_TIER_STONE && !stone_wall.wooden, "stone_wall_tier")
 	qdel(stone_wall)
 	storey_building_probe_assert(ann.loft_step(EAST) && ann.loft_floor == F1b, "ann_walks_out_of_the_wall")
 	storey_building_probe_assert(!ann.loft_step(WEST) && ann.loft_floor == F1b, "the_wall_blocks_her")

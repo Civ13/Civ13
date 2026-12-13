@@ -386,6 +386,34 @@
       "/obj/item/stack/material/copper": 8
     }
   },
+  "/obj/structure/civ_generator/power_converter/solid_state_rectifier": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 2,
+      "/obj/item/stack/material/copper": 6
+    }
+  },
+  "/obj/structure/civ_generator/power_converter/inverter": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 3,
+      "/obj/item/stack/material/copper": 4
+    }
+  },
+  "/obj/structure/civ_generator/power_converter/hvdc_station": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 10,
+      "/obj/item/stack/material/copper": 40
+    }
+  },
+  "/obj/structure/grid_panel": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 4,
+      "/obj/item/stack/material/glass": 2
+    }
+  },
   "/obj/structure/civ_generator/power_converter/rotary": {
     "tools": [],
     "inputs": {
@@ -1158,6 +1186,39 @@
     "tools": [],
     "inputs": {
       "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/light_fixture/hanging_fat_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/light_fixture/hanging_bronze_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/light_fixture/candle_wheel": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/light_fixture/crystal_chandelier": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 4,
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/light_fixture/mirror_sconce": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
     }
   }
 }

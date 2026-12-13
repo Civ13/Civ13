@@ -2244,6 +2244,21 @@ RECIPE: /material/tin/,beer can,/obj/item/weapon/reagent_containers/food/drinks/
 //*********************************************************
 
 RECIPE: /material/copper/,copper lamp,/obj/item/flashlight/lantern/copper,3,55,0,1,none,0,0,0,8,null
+//**| LIGHT FIXTURES (light_fixtures.dm): ceiling, wall, floor and table lights by era |**
+RECIPE: /material/stone/,hanging fat lamp,/obj/structure/light_fixture/hanging_fat_lamp,2,60,1,1,lighting,0,0,0,8,null
+RECIPE: /material/clay/,clay oil lamp,/obj/item/flashlight/lantern/clay_oil_lamp,1,30,0,1,lighting,0,0,0,8,null
+RECIPE: /material/clay/,wall lamp bracket,/obj/structure/light_fixture/wall_oil_lamp,2,60,0,1,lighting,0,0,0,8,null
+RECIPE: /material/bronze/,hanging bronze lamp,/obj/structure/light_fixture/hanging_bronze_lamp,4,90,1,1,lighting,0,0,0,8,null
+RECIPE: /material/bronze/,bronze lampstand,/obj/structure/light_fixture/bronze_lampstand,5,90,1,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,rushlight,/obj/item/flashlight/lantern/rushlight,1,20,0,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,candlestick,/obj/item/candle_holder,1,30,0,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,candle sconce,/obj/structure/light_fixture/candle_sconce,1,45,0,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,pricket stand,/obj/structure/light_fixture/pricket_stand,3,60,1,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,iron candle wheel,/obj/structure/light_fixture/candle_wheel,4,90,1,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,brass candelabrum,/obj/item/candle_holder/brass_candelabrum,3,60,0,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,floor candelabrum,/obj/structure/light_fixture/floor_candelabrum,5,120,1,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,crystal chandelier,/obj/structure/light_fixture/crystal_chandelier,8,180,1,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,mirrored sconce,/obj/structure/light_fixture/mirror_sconce,2,90,0,1,lighting,0,0,0,8,null
 RECIPE: /material/copper/,small copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_small,3,90,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,large copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_large,5,120,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,rendering kettle,/obj/structure/reagent_dispensers/rendering_kettle,10,200,1,1,production,0,0,0,8,null
@@ -3795,10 +3810,16 @@ RECIPE: /material/concrete/,concrete pole,/obj/structure/power_point/pole/concre
 RECIPE: /material/iron/,fuse box,/obj/structure/power_protection,2,40,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,circuit breaker,/obj/structure/power_protection/breaker,6,120,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,isolator switch,/obj/structure/power_protection/isolator,4,80,1,1,none,105,0,0,8,null
+RECIPE: /material/brass/,synchroscope,/obj/structure/synchroscope,4,80,1,1,none,105,0,0,8,null
 RECIPE: /material/aluminium/,high-voltage cable coil (10m),/obj/item/stack/cable_coil/high_voltage,4,60,0,1,electrical,105,0,0,8,null
 RECIPE: /material/steel/,transmission pylon,/obj/structure/power_point/pole/pylon,12,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,substation transformer,/obj/structure/civ_generator/power_converter/transformer/substation,30,400,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,mercury-arc rectifier,/obj/structure/civ_generator/power_converter/mercury_arc,15,300,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,solid-state rectifier,/obj/structure/civ_generator/power_converter/solid_state_rectifier,8,200,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,inverter,/obj/structure/civ_generator/power_converter/inverter,6,200,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,HVDC converter station,/obj/structure/civ_generator/power_converter/hvdc_station,40,600,1,1,none,105,0,0,8,null
+RECIPE: /material/copper/,subsea HVDC cable (10m),/obj/item/stack/cable_coil/subsea/high_voltage,6,80,0,1,electrical,105,0,0,8,null
+RECIPE: /material/steel/,grid control panel,/obj/structure/grid_panel,8,200,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null

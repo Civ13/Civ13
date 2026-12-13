@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hand-placed 32px wrought-iron fire escape, icons/obj/fire_escape.dmi.
 
-Four 32x32 states, no animation:
+Six 32x32 states; the two ladder slides are played once with flick():
 
   landing         one direction. The open iron platform of an upper storey,
                   seen from above: flat bars running east-west with open gaps
@@ -22,12 +22,36 @@ Four 32x32 states, no animation:
   drop_ladder     one direction. The counterweighted drop ladder let down to
                   the ground: two rails and rungs the full height of the tile,
                   a bracket bar with a sheave wheel across the head and the
-                  cable running over it to a small iron counterweight hanging
-                  at the right.
+                  cable running over it to a small iron counterweight drawn up
+                  under the sheave at the right.
   drop_ladder_up  one direction. The same ladder drawn up out of reach: only
-                  its bottom rungs and feet hang in the top third of the tile,
-                  held by a hooked catch at the left; the rest of the tile is
-                  empty.
+                  its bottom rung and feet hang in the top third of the tile,
+                  behind the same bracket bar and sheave, held by a hooked
+                  catch at the left. Its ladder is the foot of drop_ladder
+                  moved up 21px, pixel for pixel, so the two are one ladder.
+                  The counterweight has gone the other way: it hangs low at
+                  the right edge on a long cable. Nothing else is below the
+                  top third.
+  drop_ladder_lowering
+                  one direction, 4 frames of 1,1,0.5,0.5 ds, loop = 1. The
+                  ladder slides down out of the catch, quickening: rails,
+                  rungs and feet come down behind the fixed head bracket 2, 7,
+                  13 and 19px of the 21px run, the bottom rung leading, while
+                  the catch lifts clear and the counterweight climbs its cable
+                  toward the sheave. The last frame is 2px short of
+                  drop_ladder; no bounce.
+  drop_ladder_raising
+                  one direction, 5 frames of 1 ds, loop = 1. The way back,
+                  slow at first: the ladder rides up 1, 3, 7, 12 and 18px
+                  behind the head bracket, the counterweight sinks, and the
+                  catch comes back down to take it. The last frame is 3px
+                  short of drop_ladder_up.
+
+Every ladder picture is drawn in layers: the ladder, the catch, the fixed head
+bracket and sheave, then the cable and counterweight. The weight moves against
+the ladder on a scaled run, 17px for the ladder's 21px (rounded to the pixel),
+because an equal 21px would take it out of the bottom of the tile or up into
+the sheave.
 
 Every pixel is placed by this script from the fixed palettes below (Pillow
 only); no external or generated artwork. The painted iron ramp is sampled from
@@ -40,9 +64,13 @@ writes the same bytes.
   python3 tests/sprites/create_fire_escape.py                  write the sheet
   python3 tests/sprites/create_fire_escape.py --check          verify the committed sheet
   python3 tests/sprites/create_fire_escape.py --preview <png>  also write a labelled review sheet
+  python3 tests/sprites/create_fire_escape.py --motion <dir>   also write drop_ladder_frames.gif (the two
+                                                               slides at their real delays, 4x) and
+                                                               drop_ladder_frames_sheet.png (every frame)
 
 Released under Civ13 AGPL-3.0.
 """
+import re
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, PngImagePlugin
@@ -260,13 +288,24 @@ def feet(im, y):
         rect(im, x0, y, x0 + 3, y, IRON[3])
 
 
-def drop_ladder():
-    im = new()
-    ladder_rails(im, 4, 29)
+LADDER_RUN = 21                 # px the ladder travels between drawn up and let down
+CABLE_X = 27
+HEAD_ROWS = 6                   # the head bracket and sheave fill rows 0 .. 5 in every ladder picture
+WEIGHT_HIGH, WEIGHT_LOW = 7, 24  # top row of the counterweight: ladder let down, ladder drawn up
+WEIGHT_RUN = WEIGHT_LOW - WEIGHT_HIGH
+
+
+def ladder_layer(im, short):
+    """The ladder itself (rails, rungs, feet), short px above its place on the ground."""
+    ladder_rails(im, 4 - short, 29 - short)
     for y in range(8, 29, 5):
-        rung(im, y)
-    feet(im, 30)
-    # head bracket with the sheave and the counterweight on its cable
+        if y - short + 2 >= 0:
+            rung(im, y - short)
+    feet(im, 30 - short)
+
+
+def head_gear(im):
+    """The head bracket and its sheave wheel, bolted to the landing: the ladder slides behind them."""
     rect(im, 7, 1, 28, 4, OUT)
     rect(im, 8, 2, 27, 2, IRON[1])
     rect(im, 8, 3, 27, 3, IRON[4])
@@ -278,59 +317,117 @@ def drop_ladder():
     put(im, 24, 2, IRON[0])
     rect(im, 25, 2, 26, 3, IRON[6])
     put(im, 27, 4, IRON[5])
-    for y in range(6, 14):                     # cable
-        put(im, 27, y, IRON[2] if y % 2 else IRON[4])
-    rect(im, 25, 14, 29, 21, OUT)              # counterweight
-    rect(im, 26, 15, 28, 20, IRON[4])
-    rect(im, 26, 15, 26, 20, IRON[2])
-    rect(im, 26, 15, 28, 15, IRON[1])
-    put(im, 28, 20, IRON[6])
-    put(im, 27, 14, IRON[3])                   # its eye
+
+
+def weight_top(short):
+    """Top row of the counterweight while the ladder is short px above the ground.
+
+    The weight goes the other way to the ladder: up under the sheave when the
+    ladder is down, low on a long cable when the ladder is up. Its run is
+    scaled, WEIGHT_RUN px for the ladder's LADDER_RUN, so that the weight stays
+    inside the tile at the bottom and clear of the sheave at the top.
+    """
+    return WEIGHT_HIGH + (short * WEIGHT_RUN * 2 + LADDER_RUN) // (LADDER_RUN * 2)
+
+
+def weight_layer(im, top):
+    """The cable from the sheave down to the counterweight, whose top row is top."""
+    for y in range(HEAD_ROWS, top):
+        put(im, CABLE_X, y, IRON[2] if y % 2 else IRON[4])
+    rect(im, 25, top, 29, top + 7, OUT)
+    rect(im, 26, top + 1, 28, top + 6, IRON[4])
+    rect(im, 26, top + 1, 26, top + 6, IRON[2])
+    rect(im, 26, top + 1, 28, top + 1, IRON[1])
+    put(im, 28, top + 6, IRON[6])
+    put(im, CABLE_X, top, IRON[3])             # its eye
+
+
+def catch(im, lift=0):
+    """The hooked catch from the landing, under the lower rung's left end; lift px raised clear."""
+    rect(im, 5, 0, 7, 6 - lift, OUT)
+    rect(im, 6, 0, 6, 5 - lift, IRON[2])
+    rect(im, 5, 6 - lift, 10, 9 - lift, OUT)
+    rect(im, 6, 7 - lift, 9, 7 - lift, IRON[1])
+    put(im, 9, 6 - lift, IRON[0])
+    rect(im, 6, 8 - lift, 9, 8 - lift, IRON[5])
+
+
+def ladder_picture(short, lift=None):
+    """One ladder picture: the ladder short px above the ground, drawn in separate layers.
+
+    The ladder slides as one piece, so rails, rungs and feet keep their
+    spacing. The catch comes next, then the head bracket and sheave, which never
+    move and stand in front of both, and last the cable and the counterweight at
+    weight_top(short). lift is how far the catch is raised clear of the ladder,
+    None when it is out of sight.
+    """
+    im = new()
+    ladder_layer(im, short)
+    if lift is not None:
+        catch(im, lift)
+    head_gear(im)
+    weight_layer(im, weight_top(short))
     return im
+
+
+def drop_ladder():
+    return ladder_picture(0)
 
 
 def drop_ladder_up():
-    im = new()
-    ladder_rails(im, 0, 8)
-    rung(im, 1)
-    rung(im, 6)
-    feet(im, 9)
-    # hooked catch from the landing, under the lower rung's left end
-    rect(im, 5, 0, 7, 6, OUT)
-    rect(im, 6, 0, 6, 5, IRON[2])
-    rect(im, 5, 6, 10, 9, OUT)
-    rect(im, 6, 7, 9, 7, IRON[1])
-    put(im, 9, 6, IRON[0])
-    rect(im, 6, 8, 9, 8, IRON[5])
-    # the cable drawn down at the right, the weight is out of sight below the landing
-    for y in range(0, 5):
-        put(im, 27, y, IRON[2] if y % 2 else IRON[4])
-    rect(im, 26, 5, 28, 6, OUT)
-    put(im, 27, 5, IRON[3])
-    return im
+    return ladder_picture(LADDER_RUN, 0)
+
+
+def ladder_slide(short, lift=None):
+    """One frame of a slide; see ladder_picture."""
+    return ladder_picture(short, lift)
+
+
+# (px short of the ground, catch lift or None, delay in ds) for each frame
+LOWERING = [(19, 0, 1), (14, 3, 1), (8, 7, 0.5), (2, None, 0.5)]
+RAISING = [(1, None, 1), (3, None, 1), (7, 7, 1), (12, 3, 1), (18, 0, 1)]
+
+
+def slide_state(name, steps):
+    return (name, [[ladder_slide(short, lift)] for short, lift, _ in steps], [delay for _, _, delay in steps])
 
 
 # ----------------------------------------------------------------------- sheet
 
 def all_states():
-    """(name, [one image per direction]) in sheet order; four dirs are S, N, E, W."""
+    """(name, frames, delays) in sheet order.
+
+    frames is a list of frames, each a list with one image per direction (four
+    dirs are S, N, E, W). delays is None for a still state, else the delay of
+    each frame in deciseconds; an animated state plays once (loop = 1).
+    """
     return [
-        ('landing', [landing()]),
-        ('stairs', [stairs_ns(False), stairs_ns(True), stairs_east(), stairs_west()]),
-        ('drop_ladder', [drop_ladder()]),
-        ('drop_ladder_up', [drop_ladder_up()]),
+        ('landing', [[landing()]], None),
+        ('stairs', [[stairs_ns(False), stairs_ns(True), stairs_east(), stairs_west()]], None),
+        ('drop_ladder', [[drop_ladder()]], None),
+        ('drop_ladder_up', [[drop_ladder_up()]], None),
+        slide_state('drop_ladder_lowering', LOWERING),
+        slide_state('drop_ladder_raising', RAISING),
     ]
 
 
+def stills(states):
+    """{name: [one image per direction]} of the first frame of every state."""
+    return {name: frames[0] for name, frames, _ in states}
+
+
 def build(states):
-    frames = [im for _, dirs in states for im in dirs]
-    rows = (len(frames) + COLS - 1) // COLS
+    # a DMI lays a state out frame by frame, every direction of a frame together
+    cells = [im for _, frames, _ in states for dirs in frames for im in dirs]
+    rows = (len(cells) + COLS - 1) // COLS
     sheet = Image.new('RGBA', (COLS * SIZE, rows * SIZE))
-    for i, im in enumerate(frames):
+    for i, im in enumerate(cells):
         sheet.paste(im, ((i % COLS) * SIZE, (i // COLS) * SIZE))
     text = '# BEGIN DMI\nversion = 4.0\n\twidth = %d\n\theight = %d\n' % (SIZE, SIZE)
-    for name, dirs in states:
-        text += 'state = "%s"\n\tdirs = %d\n\tframes = 1\n' % (name, len(dirs))
+    for name, frames, delays in states:
+        text += 'state = "%s"\n\tdirs = %d\n\tframes = %d\n' % (name, len(frames[0]), len(frames))
+        if delays:
+            text += '\tdelay = %s\n\tloop = 1\n' % ','.join('%g' % d for d in delays)
     text += '# END DMI\n'
     return sheet, text
 
@@ -352,9 +449,13 @@ def same(path, sheet, text):
 def check_drawing(states):
     problems = []
     seen = {}
-    for name, dirs in states:
-        for d, im in enumerate(dirs):
-            label = '%s[%d]' % (name, d)
+    for name, frames, delays in states:
+        if len({len(dirs) for dirs in frames}) != 1 or (delays is None) != (len(frames) == 1) or len(delays or [0]) != len(frames):
+            problems.append('%s: frames, directions and delays do not agree' % name)
+        if delays and any(d <= 0 or d * 2 != int(d * 2) for d in delays):
+            problems.append('%s: a delay is not a positive multiple of the 0.5 ds tick' % name)
+        for f, im in enumerate(im for dirs in frames for im in dirs):
+            label = '%s[%d]' % (name, f)
             alpha = im.getchannel('A')
             if set(alpha.tobytes()) - {0, 255, SHADOW[3]}:
                 problems.append('%s: unexpected alpha' % label)
@@ -365,7 +466,7 @@ def check_drawing(states):
             if raw in seen:
                 problems.append('%s: identical to %s' % (label, seen[raw]))
             seen[raw] = label
-    by_name = dict(states)
+    by_name = stills(states)
     deck = by_name['landing'][0]
     px = deck.load()
     if any(px[0, y] != px[16, y] or px[31, y] != px[15, y] for y in range(SIZE)):
@@ -373,12 +474,85 @@ def check_drawing(states):
     solid = sum(1 for a in deck.getchannel('A').tobytes() if a == 255)
     if not 500 <= solid <= 900:
         problems.append('landing: %d solid pixels, should read as an open floor' % solid)
-    up = by_name['drop_ladder_up'][0].getchannel('A').getbbox()
-    if up[3] > 11:
-        problems.append('drop_ladder_up: reaches row %d' % (up[3] - 1))
+    # drawn up, the ladder keeps to the top third; only the cable and the weight hang below, at the right edge
+    up = by_name['drop_ladder_up'][0].getchannel('A')
+    reach = up.crop((0, 0, 25, SIZE)).getbbox()
+    if reach[3] > 11:
+        problems.append('drop_ladder_up: the ladder reaches row %d' % (reach[3] - 1))
+    low = up.crop((0, 11, SIZE, SIZE)).getbbox()
+    if not low or low[0] < 25 or low[2] > 30:
+        problems.append('drop_ladder_up: something other than the cable and weight hangs below the top third')
     down = by_name['drop_ladder'][0].getchannel('A').getbbox()
     if down[1] > 1 or down[3] < 31:
         problems.append('drop_ladder: does not run the height of the tile')
+    problems += check_slides(states)
+    return problems
+
+
+def ladder_body(im):
+    """The rails, rungs and feet columns of a ladder picture, row by row."""
+    return [tuple(im.getpixel((x, y)) for x in range(11, 23)) for y in range(SIZE)]
+
+
+def measured_weight(im):
+    """Top row of the counterweight as drawn: the first row under the head gear that is wider than the cable."""
+    for y in range(HEAD_ROWS, SIZE):
+        if im.getpixel((25, y))[3]:
+            return y
+    return None
+
+
+def check_slides(states):
+    """The two slides are one ladder moving one way, between the two still pictures."""
+    problems = []
+    still = stills(states)
+    down_im, up_im = still['drop_ladder'][0], still['drop_ladder_up'][0]
+    down, up = ladder_body(down_im), ladder_body(up_im)
+    # the head bracket stands in front of the ladder in rows 0 .. HEAD_ROWS - 1, so the ladder is compared below it
+    if up[HEAD_ROWS:SIZE - LADDER_RUN] != down[HEAD_ROWS + LADDER_RUN:]:
+        problems.append('drop_ladder_up: its ladder is not the foot of drop_ladder moved up %dpx' % LADDER_RUN)
+    head = lambda im: im.crop((7, 1, 29, HEAD_ROWS - 1)).tobytes()
+    sheave = lambda im: im.crop((23, 0, 29, HEAD_ROWS)).tobytes()
+    weight = lambda im, top: im.crop((25, top, 30, top + 8)).tobytes()
+    high, low = measured_weight(down_im), measured_weight(up_im)
+    if (high, low) != (WEIGHT_HIGH, WEIGHT_LOW) or low + 7 > SIZE - 1 or high < HEAD_ROWS + 1:
+        problems.append('counterweight: not up under the sheave when the ladder is down and low when it is up')
+    elif weight(down_im, high) != weight(up_im, low):
+        problems.append('counterweight: not the same weight in the two still pictures')
+    if head(down_im) != head(up_im) or sheave(down_im) != sheave(up_im):
+        problems.append('drop_ladder_up: its head bracket and sheave are not those of drop_ladder')
+    for (name, frames, delays), steps, total in zip(states[-2:], (LOWERING, RAISING), (3, 5)):
+        lowering = name.endswith('lowering')
+        shorts = [short for short, _, _ in steps]
+        if shorts != sorted(shorts, reverse=lowering) or len(set(shorts)) != len(shorts):
+            problems.append('%s: the ladder does not keep moving one way' % name)
+        if not all(0 < short < LADDER_RUN for short in shorts):
+            problems.append('%s: a frame is no nearer than a still picture' % name)
+        if sum(delays) != total:
+            problems.append('%s: plays for %g ds, not %g' % (name, sum(delays), total))
+        ends = (LADDER_RUN - shorts[0], shorts[-1]) if lowering else (shorts[0], LADDER_RUN - shorts[-1])
+        if max(ends) > 3:
+            problems.append('%s: starts or ends more than 3px from its still picture' % name)
+        tops = [measured_weight(dirs[0]) for dirs in frames]
+        # the weight goes against the ladder: it rises while the ladder lowers, and never stops or turns back
+        if None in tops or tops != sorted(tops, reverse=lowering) or len(set(tops)) != len(tops):
+            problems.append('%s: the counterweight does not keep moving against the ladder' % name)
+        elif not all(high < top < low for top in tops):
+            problems.append('%s: the counterweight leaves its run between the still pictures' % name)
+        else:
+            w_ends = (low - tops[0], tops[-1] - high) if lowering else (tops[0] - high, low - tops[-1])
+            if max(w_ends) > 3:
+                problems.append('%s: the counterweight starts or ends more than 3px from its still picture' % name)
+        for dirs, short, top in zip(frames, shorts, tops):
+            im = dirs[0]
+            if ladder_body(im)[HEAD_ROWS:SIZE - short] != down[HEAD_ROWS + short:]:
+                problems.append('%s: the frame %dpx short is not drop_ladder moved up' % (name, short))
+            if head(im) != head(down_im) or sheave(im) != sheave(down_im):
+                problems.append('%s: the head bracket or sheave moves in the frame %dpx short' % (name, short))
+            if top is not None and weight(im, top) != weight(down_im, high):
+                problems.append('%s: the counterweight changes in the frame %dpx short' % (name, short))
+            if any(not im.getpixel((CABLE_X, y))[3] for y in range(HEAD_ROWS, top or 0)):
+                problems.append('%s: the cable does not reach the weight in the frame %dpx short' % (name, short))
     return problems
 
 
@@ -390,9 +564,11 @@ def preview(path, states):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     cells = []
-    for name, dirs in states:
-        for d, im in enumerate(dirs):
-            cells.append((name + (' ' + 'SNEW'[d] if len(dirs) > 1 else ''), im))
+    for name, frames, delays in states:
+        for f, dirs in enumerate(frames):
+            for d, im in enumerate(dirs):
+                label = name.replace('drop_ladder_', '') + ' %d' % (f + 1) if delays else name
+                cells.append((label + (' ' + 'SNEW'[d] if len(dirs) > 1 else ''), im))
     big, label, gap = 4, 14, 8
     cell = SIZE * big + gap
     low = gap + SIZE * big + label + gap
@@ -410,7 +586,7 @@ def preview(path, states):
         draw.text((x, gap + SIZE * big + 1), name, fill=(20, 28, 20))
         sheet.paste(on(im), (gap + i * (SIZE + 2), low))
     # a joined run at 2x: three landings over a ladder, stairs at one end
-    by_name = dict(states)
+    by_name = stills(states)
     scene = Image.new('RGBA', (SIZE * 4, SIZE * 2), BACKDROP + (255,))
     for i in range(3):
         scene.alpha_composite(by_name['landing'][0], (i * SIZE, 0))
@@ -418,8 +594,102 @@ def preview(path, states):
     scene.alpha_composite(by_name['drop_ladder'][0], (0, SIZE))
     scene.alpha_composite(by_name['drop_ladder_up'][0], (SIZE, SIZE))
     scene.alpha_composite(by_name['stairs'][1], (2 * SIZE, SIZE))
-    sheet.paste(scene.convert('RGB').resize((SIZE * 8, SIZE * 4), Image.NEAREST), (gap + 9 * (SIZE + 2), low))
+    sheet.paste(scene.convert('RGB').resize((SIZE * 8, SIZE * 4), Image.NEAREST), (gap + (len(cells) + 1) * (SIZE + 2), low))
     sheet.save(path)
+
+
+# ---------------------------------------------------------------------- motion
+
+GROUND = ('icons/turf/floors.dmi', 'cobble_horizontal')
+INK, DIM, BACK = (225, 225, 225), (150, 150, 150), (24, 24, 28)
+UP_HOLD, DOWN_HOLD, END_HOLD = 10, 15, 5      # ds the still pictures are held in the GIF
+
+
+def sheet_state(rel, wanted):
+    """The first frame of a one-size DMI's state."""
+    im = Image.open(ROOT / rel)
+    text = im.info['Description']
+    w, h = int(re.search(r'width = (\d+)', text).group(1)), int(re.search(r'height = (\d+)', text).group(1))
+    at = 0
+    for name, body in re.findall(r'state = "(.*?)"\n((?:\t.*\n)*)', text):
+        if name == wanted:
+            x, y = (at % (im.width // w)) * w, (at // (im.width // w)) * h
+            return im.convert('RGBA').crop((x, y, x + w, y + h))
+        at += int(re.search(r'dirs = (\d+)', body).group(1)) * int(re.search(r'frames = (\d+)', body).group(1))
+    raise KeyError(wanted)
+
+
+def motion_views(ladder, deck, ground):
+    """The ladder's tile with a tile of ground each side: seen from the ground, and from the landing over it.
+
+    The ladder (layer 2.4) hangs under the landing (the loft floor, layer 9) on
+    the same tile, so from the landing it shows through the open bars, the
+    storey below dimmed.
+    """
+    below = Image.new('RGBA', (SIZE * 3, SIZE))
+    for i in range(3):
+        below.alpha_composite(ground, (i * SIZE, 0))
+    below.alpha_composite(ladder, (SIZE, 0))
+    above = Image.eval(below.convert('RGB'), lambda v: int(v * 0.6)).convert('RGBA')
+    for i in range(3):
+        above.alpha_composite(deck, (i * SIZE, 0))
+    return below, above
+
+
+def motion(folder, states):
+    """drop_ladder_frames.gif and drop_ladder_frames_sheet.png: the slides between the two still ladders."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    still = stills(states)
+    anim = {name: (frames, delays) for name, frames, delays in states if delays}
+    ground = sheet_state(*GROUND)
+    deck = still['landing'][0]
+    shots = [('drop_ladder_up', 'drawn up', still['drop_ladder_up'][0], UP_HOLD)]
+    for name, hold_name, hold_note, hold in (('drop_ladder_lowering', 'drop_ladder', 'let down', DOWN_HOLD),
+                                             ('drop_ladder_raising', 'drop_ladder_up', 'drawn up', END_HOLD)):
+        frames, delays = anim[name]
+        for f, (dirs, delay) in enumerate(zip(frames, delays)):
+            shots.append((name, 'frame %d of %d, %g ds' % (f + 1, len(frames), delay), dirs[0], delay))
+        shots.append((hold_name, hold_note, still[hold_name][0], hold))
+    big = 4
+    pad, label = 8, 14
+    wide, high = SIZE * 3 * big, SIZE * big
+    pages = []
+    for name, note, ladder, _ in shots:
+        page = Image.new('RGB', (pad * 3 + wide * 2, pad * 2 + label * 3 + high), BACK)
+        draw = ImageDraw.Draw(page)
+        for i, (view, title) in enumerate(zip(motion_views(ladder, deck, ground), ('From the ground', 'From the landing over it'))):
+            x = pad + i * (wide + pad)
+            draw.text((x, pad), title, fill=DIM)
+            page.paste(view.convert('RGB').resize((wide, high), Image.NEAREST), (x, pad + label))
+        draw.text((pad, pad + label + high + 4), '%s: %s' % (name, note), fill=INK)
+        draw.text((pad, pad + label * 2 + high + 4), 'flick() once between the two still states; real frame delays', fill=DIM)
+        pages.append(page)
+    palette = Image.new('RGB', (pages[0].width, pages[0].height * len(pages)))
+    for i, page in enumerate(pages):
+        palette.paste(page, (0, i * page.height))
+    palette = palette.quantize(255, method=Image.MEDIANCUT, dither=Image.NONE)
+    pages = [page.quantize(palette=palette, dither=Image.NONE) for page in pages]
+    pages[0].save(folder / 'drop_ladder_frames.gif', save_all=True, append_images=pages[1:],
+                  duration=[int(ds * 100) for _, _, _, ds in shots], loop=0, optimize=False, disposal=1)
+    # the contact sheet: every frame once, in the order it plays
+    cells = shots[:-1]
+    cell = SIZE * big + pad
+    sheet = Image.new('RGB', (pad + len(cells) * cell, pad * 2 + label * 4 + high * 2 + SIZE + pad * 2), BACK)
+    draw = ImageDraw.Draw(sheet)
+    for i, (name, note, ladder, _) in enumerate(cells):
+        x = pad + i * cell
+        moving = name in anim
+        draw.text((x, pad), '%s %s' % (name.replace('drop_ladder_', ''), note.split(' ')[1]) if moving else name, fill=INK)
+        draw.text((x, pad + label), note.split(', ')[1] if moving else 'still state', fill=DIM)
+        below, above = motion_views(ladder, deck, ground)
+        for row, view in enumerate((below, above)):
+            tile = view.crop((SIZE, 0, SIZE * 2, SIZE)).convert('RGB')
+            sheet.paste(tile.resize((SIZE * big, SIZE * big), Image.NEAREST), (x, pad + label * 2 + row * (high + pad)))
+            if row == 0:
+                sheet.paste(tile, (x, pad * 3 + label * 2 + high * 2 + label))
+    draw.text((pad, pad * 3 + label * 2 + high * 2), 'top: from the ground   middle: from the landing over it   bottom: 1x', fill=DIM)
+    sheet.save(folder / 'drop_ladder_frames_sheet.png')
 
 
 def main(argv):
@@ -443,6 +713,10 @@ def main(argv):
         out = argv[argv.index('--preview') + 1]
         preview(out, states)
         print('wrote %s' % out)
+    if '--motion' in argv:
+        out = argv[argv.index('--motion') + 1]
+        motion(out, states)
+        print('wrote %s/drop_ladder_frames.gif and drop_ladder_frames_sheet.png' % out.rstrip('/'))
     return 0
 
 

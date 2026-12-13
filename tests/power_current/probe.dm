@@ -478,6 +478,199 @@ var/global/pc_failures = 0
 		MA.settle_generation()
 		pc_check("a DC load runs on the rectifier", dc_bath.draw_cable_power() ? 1 : 0, 1)
 		pc_check("the rectifier only works one way", MA.reversible ? 1 : 0, 0)
+
+		// ---------------- frequency (power_frequency.dm), x 42 and up, rows 16-22
+		var/list/hz_run = list()
+		for (var/x in 42 to 45)
+			hz_run += pc_cable(x, 16)
+		var/obj/structure/engine/pc_tester/hz_gen = new(locate(42, 16, 1))
+		hz_gen.maxpower = 100
+		hz_gen.generator_current = POWER_AC
+		pc_attach(hz_run[1], hz_gen)
+		var/obj/structure/pc_lamp/hz_lamp = new(locate(45, 16, 1))
+		hz_lamp.powerneeded = 60
+		pc_attach(hz_run[4], hz_lamp)
+		var/obj/structure/cable/hz_end = hz_run[4]
+		hz_lamp.draw_cable_power()
+		pc_check("an AC grid at 60% load runs just under 50 Hz", hz_end.grid_frequency > 49.6 && hz_end.grid_frequency < 49.8 ? 1 : 0, 1)
+		pc_check("the engine counts as spinning", hz_end.grid_inertia, 100)
+		var/obj/structure/cable/hz_dc = pc_cable(42, 22)
+		var/obj/structure/engine/pc_tester/hz_dc_gen = new(locate(42, 22, 1))
+		pc_attach(hz_dc, hz_dc_gen)
+		hz_dc.rebuild_supply()
+		pc_check("a DC grid has no frequency", hz_dc.grid_frequency, 0)
+		pc_check("a transformer is not spinning", X.spinning ? 1 : 0, 0)
+		// A small shortfall: the frequency sags and the load rides through.
+		hz_gen.maxpower = 57
+		hz_end.rebuild_supply()
+		pc_check("a small shortfall starts a sag", hz_end.grid_sag_since > 0 ? 1 : 0, 1)
+		pc_check("the frequency sags below droop", hz_end.grid_frequency < 49.5 ? 1 : 0, 1)
+		pc_check("the load rides through at first", hz_end.currentflow, 60)
+		pc_check("a running load keeps its share while sagging", hz_lamp.draw_cable_power() ? 1 : 0, 1)
+		sleep(52)
+		pc_check("under-frequency shedding drops the load after the ride-through", hz_end.currentflow, 0)
+		pc_check("the sag clears once shed", hz_end.grid_sag_since, 0)
+		// A large shortfall sheds at once.
+		var/list/hz2 = list()
+		for (var/x in 48 to 50)
+			hz2 += pc_cable(x, 16)
+		var/obj/structure/engine/pc_tester/hz2_gen = new(locate(48, 16, 1))
+		hz2_gen.maxpower = 100
+		hz2_gen.generator_current = POWER_AC
+		pc_attach(hz2[1], hz2_gen)
+		var/obj/structure/pc_lamp/hz2_lamp = new(locate(50, 16, 1))
+		hz2_lamp.powerneeded = 60
+		pc_attach(hz2[3], hz2_lamp)
+		hz2_lamp.draw_cable_power()
+		hz2_gen.maxpower = 30
+		var/obj/structure/cable/hz2_end = hz2[3]
+		hz2_end.rebuild_supply()
+		pc_check("a large shortfall sheds at once", hz2_end.currentflow, 0)
+		// Synchronising two live AC grids across an open breaker.
+		var/list/sync_run = list()
+		for (var/x in 42 to 48)
+			sync_run += pc_cable(x, 20)
+		var/obj/structure/engine/pc_tester/sync_a = new(locate(42, 20, 1))
+		sync_a.generator_current = POWER_AC
+		pc_attach(sync_run[1], sync_a)
+		var/obj/structure/engine/pc_tester/sync_b = new(locate(48, 20, 1))
+		sync_b.generator_current = POWER_AC
+		pc_attach(sync_run[7], sync_b)
+		var/obj/structure/power_protection/breaker/SB = new(locate(45, 20, 1))
+		SB.anchored = TRUE
+		SB.attach_cable()
+		SB.open = TRUE
+		SB.apply_state()
+		var/obj/structure/synchroscope/scope = new(locate(45, 20, 1))
+		scope.anchored = TRUE
+		pc_check("synchroscope reads the breaker on its tile", scope.watched_device() == SB ? 1 : 0, 1)
+		var/list/sides = SB.sync_sides()
+		pc_check("an open breaker between two live AC grids has two sides", length(sides), 2)
+		var/obj/structure/cable/side_a = sync_run[3]
+		var/obj/structure/cable/side_b = sync_run[5]
+		side_b.grid_frequency = side_a.grid_frequency
+		side_b.component_id = side_a.component_id + 360
+		scope.update_icon()
+		pc_check("matched grids are in step", power_in_sync(side_a, side_b) ? 1 : 0, 1)
+		pc_check("synchroscope shows in step", scope.icon_state, "synchroscope_sync")
+		pc_check("closing in step is allowed", SB.close_in_sync(null) ? 1 : 0, 1)
+		side_b.component_id = side_a.component_id + 180
+		scope.update_icon()
+		pc_check("half a turn apart is out of step", power_in_sync(side_a, side_b) ? 1 : 0, 0)
+		pc_check("synchroscope shows the needle turning", scope.icon_state, "synchroscope_on")
+		pc_check("closing out of step trips the breaker", SB.close_in_sync(null) ? 1 : 0, 0)
+		pc_check("an out-of-step close is marked tripped", SB.tripped ? 1 : 0, 1)
+		SB.open = FALSE
+		SB.apply_state()
+		pc_check("a closed breaker joins the grids", side_a.component_id == side_b.component_id ? 1 : 0, 1)
+
+		// ---------------- power electronics (power_electronics.dm), x 42 and up, rows 24-30
+		var/obj/structure/cable/inv_in1 = pc_cable(42, 24)
+		var/obj/structure/cable/inv_in2 = pc_cable(43, 24)
+		var/obj/structure/engine/pc_tester/inv_gen = new(locate(42, 24, 1))
+		inv_gen.maxpower = 100
+		pc_attach(inv_in1, inv_gen)
+		var/obj/structure/civ_generator/power_converter/inverter/INV = new(locate(44, 24, 1))
+		INV.set_dir(EAST)
+		INV.anchored = TRUE
+		var/obj/structure/cable/inv_out1 = pc_cable(44, 24)
+		var/obj/structure/cable/inv_out2 = pc_cable(45, 24)
+		pc_attach(inv_out1, INV)
+		var/obj/structure/pc_lamp/inv_lamp = new(locate(45, 24, 1))
+		pc_attach(inv_out2, inv_lamp)
+		inv_in2.rebuild_supply()
+		INV.enabled = TRUE
+		INV.settle_generation()
+		pc_check("inverter has no complaint", INV.status, "")
+		pc_check("inverter output grid is AC", inv_out2.grid_current, POWER_AC)
+		inv_lamp.draw_cable_power()
+		sleep(11)
+		INV.settle_generation()
+		pc_check("a lamp runs on the inverter", inv_lamp.draw_cable_power() ? 1 : 0, 1)
+		pc_check("an inverter gives the grid no spinning mass", inv_out2.grid_inertia, 0)
+		var/obj/structure/cable/ssr_in1 = pc_cable(42, 26)
+		var/obj/structure/cable/ssr_in2 = pc_cable(43, 26)
+		var/obj/structure/engine/pc_tester/ssr_gen = new(locate(42, 26, 1))
+		ssr_gen.maxpower = 100
+		ssr_gen.generator_current = POWER_AC
+		pc_attach(ssr_in1, ssr_gen)
+		var/obj/structure/civ_generator/power_converter/solid_state_rectifier/SSR = new(locate(44, 26, 1))
+		SSR.set_dir(EAST)
+		SSR.anchored = TRUE
+		var/obj/structure/cable/ssr_out1 = pc_cable(44, 26)
+		var/obj/structure/cable/ssr_out2 = pc_cable(45, 26)
+		pc_attach(ssr_out1, SSR)
+		ssr_in2.rebuild_supply()
+		SSR.enabled = TRUE
+		SSR.settle_generation()
+		pc_check("solid-state rectifier puts out DC", ssr_out2.grid_current, POWER_DC)
+		pc_check("solid-state rectifier delivers power", ssr_out2.powerflow > 0 ? 1 : 0, 1)
+		// An HVDC link between two AC grids, part of it subsea cable.
+		var/obj/structure/cable/ac_a1 = pc_cable(42, 28, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/ac_a2 = pc_cable(43, 28, /obj/structure/cable/high_voltage)
+		var/obj/structure/engine/pc_tester/link_gen = new(locate(42, 28, 1))
+		link_gen.maxpower = 500
+		link_gen.generator_current = POWER_AC
+		pc_attach(ac_a1, link_gen)
+		var/obj/structure/civ_generator/power_converter/hvdc_station/S1 = new(locate(44, 28, 1))
+		S1.set_dir(EAST)
+		S1.anchored = TRUE
+		var/list/dc_line = list()
+		for (var/x in 44 to 55)
+			dc_line += pc_cable(x, 28, x == 50 ? /obj/structure/cable/subsea/high_voltage : /obj/structure/cable/high_voltage)
+		pc_attach(dc_line[1], S1)
+		var/obj/structure/civ_generator/power_converter/hvdc_station/S2 = new(locate(56, 28, 1))
+		S2.set_dir(EAST)
+		S2.anchored = TRUE
+		S2.input_current = POWER_DC
+		S2.power_current = POWER_AC
+		var/obj/structure/cable/ac_b1 = pc_cable(56, 28, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/ac_b2 = pc_cable(57, 28, /obj/structure/cable/high_voltage)
+		pc_attach(ac_b1, S2)
+		var/obj/structure/cable/line_mid = dc_line[7]
+		var/obj/structure/cable/line_end = dc_line[12]
+		ac_a2.rebuild_supply()
+		line_end.rebuild_supply()
+		pc_check("subsea HVDC cable joins the HV line", line_mid.component_id == line_end.component_id ? 1 : 0, 1)
+		pc_check("subsea HVDC cable salvages as its own coil", cable_coil_type("subsea_hv"), /obj/item/stack/cable_coil/subsea/high_voltage)
+		S1.enabled = TRUE
+		S1.settle_generation()
+		pc_check("the sending station puts the line on DC", line_end.grid_current, POWER_DC)
+		S2.enabled = TRUE
+		S2.settle_generation()
+		pc_check("the receiving station has no complaint", S2.status, "")
+		pc_check("the receiving station feeds the far AC grid", ac_b2.powerflow > 0 ? 1 : 0, 1)
+		pc_check("the far grid is AC", ac_b2.grid_current, POWER_AC)
+		// A grid control panel on the line.
+		var/obj/structure/power_protection/isolator/line_iso = new(locate(52, 28, 1))
+		line_iso.anchored = TRUE
+		line_iso.attach_cable()
+		var/obj/structure/grid_panel/GP = new(locate(48, 28, 1))
+		GP.anchored = TRUE
+		var/list/panel_read = GP.mfd_reading("GRID", null, null)
+		pc_check("panel reads a DC line", panel_read["current"], "DC")
+		pc_check("panel reads the HV tier", panel_read["tier"], "HV")
+		var/list/R_devices = panel_read["devices"]
+		pc_check("panel lists the line's isolator", length(R_devices), 1)
+		var/list/R_conv = panel_read["converters"]
+		var/ins = 0
+		var/outs = 0
+		for (var/list/row in R_conv)
+			if (row["side"] == "in")
+				ins++
+			else
+				outs++
+		pc_check("panel sees the sending station feeding the line", ins, 1)
+		pc_check("panel sees the receiving station drawing from it", outs, 1)
+		pc_check("panel opens the isolator remotely", isnull(GP.mfd_order("GRID", "toggle", "\ref[line_iso]", null, null)) ? 1 : 0, 1)
+		pc_check("the isolator is open", line_iso.open ? 1 : 0, 1)
+		panel_read = GP.mfd_reading("GRID", null, null)
+		R_devices = panel_read["devices"]
+		pc_check("an open isolator still borders the panel's grid", length(R_devices), 1)
+		pc_check("panel closes it again", isnull(GP.mfd_order("GRID", "toggle", "\ref[line_iso]", null, null)) ? 1 : 0, 1)
+		pc_check("the isolator is closed", line_iso.open ? 1 : 0, 0)
+		var/obj/structure/power_protection/far_fuse = new(locate(70, 33, 1))
+		pc_check("panel refuses a switch on another grid", isnull(GP.mfd_order("GRID", "toggle", "\ref[far_fuse]", null, null)) ? 1 : 0, 0)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++

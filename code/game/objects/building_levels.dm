@@ -106,46 +106,89 @@ var/building_compiled_maxz = 0
 	return 0
 
 /obj/structure/roof_support/building_support_tier()
-	return health > 0 && !gc_destroyed && !gcDestroyed ? 2 : 0
+	return health > 0 && !gc_destroyed && !gcDestroyed ? BUILDING_TIER_WOOD : 0
 
 /obj/structure/roof_support/admin/building_support_tier()
-	return !gc_destroyed && !gcDestroyed ? 8 : 0
+	return !gc_destroyed && !gcDestroyed ? BUILDING_TIER_STEEL : 0
 
 /obj/structure/mine_support/stone/building_support_tier()
-	return health > 0 && !gc_destroyed && !gcDestroyed ? 4 : 0
+	return health > 0 && !gc_destroyed && !gcDestroyed ? BUILDING_TIER_STONE : 0
 
 /obj/structure/mine_support/stone/concrete/building_support_tier()
-	return health > 0 && !gc_destroyed && !gcDestroyed ? 6 : 0
+	return health > 0 && !gc_destroyed && !gcDestroyed ? BUILDING_TIER_CONCRETE : 0
 
 /obj/covers/building_support_tier()
 	if (!wall || incomplete || health <= 0 || gc_destroyed || gcDestroyed)
 		return 0
 	switch (lowertext(material))
 		if ("steel", "iron")
-			return 8
+			return BUILDING_TIER_STEEL
 		if ("concrete")
-			return 6 + building_brace_tier_bonus(src)
+			return BUILDING_TIER_CONCRETE + building_brace_tier_bonus(src)
 		if ("stone")
-			return 4 + building_brace_tier_bonus(src)
+			return BUILDING_TIER_STONE + building_brace_tier_bonus(src)
 		if ("clay")
-			return 4
-	return 2
+			return BUILDING_TIER_CLAY
+		if ("wood")
+			return building_light_wall() ? BUILDING_TIER_LIGHT : BUILDING_TIER_WOOD
+	return BUILDING_TIER_LIGHT
+
+/// Returns TRUE when this wooden wall is a screen, not a frame: straw, cloth, paper, bamboo or board, which carries no more than earth does.
+/obj/covers/proc/building_light_wall()
+	return FALSE
+
+/obj/covers/straw_wall/building_light_wall()
+	return TRUE
+
+/obj/covers/tent/building_light_wall()
+	return TRUE
+
+/obj/covers/divider_wall/building_light_wall()
+	return TRUE
+
+/obj/covers/wood_wall/bamboo/building_light_wall()
+	return TRUE
+
+/obj/covers/wood_wall/shoji/building_light_wall()
+	return TRUE
+
+/obj/covers/wood_wall/shoji_divider/building_light_wall()
+	return TRUE
+
+/obj/covers/wood_wall/particle_board/building_light_wall()
+	return TRUE
+
+/obj/covers/snow_wall/building_light_wall()
+	return TRUE
 
 /obj/covers/vault/building_support_tier()
-	return health > 0 && !gc_destroyed && !gcDestroyed ? 6 : 0
+	return health > 0 && !gc_destroyed && !gcDestroyed ? BUILDING_TIER_CONCRETE : 0
+
+/// Mud brick: its material reads "Stone" for slits and salvage, but sun-dried clay carries less than cut stone.
+/obj/covers/clay_wall/building_support_tier()
+	if (!wall || incomplete || health <= 0 || gc_destroyed || gcDestroyed)
+		return 0
+	return BUILDING_TIER_CLAY + building_brace_tier_bonus(src)
+
+/// Metal panelling on a steel frame.
+/obj/covers/metal/building_support_tier()
+	if (!wall || incomplete || health <= 0 || gc_destroyed || gcDestroyed)
+		return 0
+	return BUILDING_TIER_STEEL
 
 /// A concrete wall is cast from cement bricks. Its material reads "Stone" for
 /// slits and salvage, but it carries what a concrete pillar carries.
 /obj/covers/cement_wall/building_support_tier()
 	if (!wall || incomplete || health <= 0 || gc_destroyed || gcDestroyed)
 		return 0
-	return 6 + building_brace_tier_bonus(src)
+	return BUILDING_TIER_CONCRETE + building_brace_tier_bonus(src)
 
 /turf/wall/building_support_tier()
-	return 4 + building_brace_tier_bonus(src)
+	return BUILDING_TIER_STONE + building_brace_tier_bonus(src)
 
+/// A door stands in a timber frame, whatever the wall beside it is made of.
 /obj/structure/simple_door/building_support_tier()
-	return !gc_destroyed && !gcDestroyed ? 2 : 0
+	return !gc_destroyed && !gcDestroyed ? BUILDING_TIER_WOOD : 0
 
 /obj/covers
 	var/building_pair_id
@@ -233,6 +276,10 @@ var/global/building_assume_founded = FALSE
 /// Storeys the ground under a ground-floor support carries.
 /proc/building_ground_strength(atom/A)
 	return building_assume_founded || building_founded(A) ? BUILDING_GROUND_STRENGTH : BUILDING_UNFOUNDED_STOREYS
+
+/// Returns the sentence that tells a builder how many storeys each material carries.
+/proc/building_tier_summary()
+	return "Straw, cloth, bamboo and earth walls carry [BUILDING_TIER_LIGHT] storeys, timber [BUILDING_TIER_WOOD], clay brick [BUILDING_TIER_CLAY], stone and brick [BUILDING_TIER_STONE], concrete [BUILDING_TIER_CONCRETE] and steel [BUILDING_TIER_STEEL]."
 
 /// Returns the ordinal name of storey number h.
 /proc/building_storey_name(h)
@@ -400,7 +447,7 @@ var/global/building_assume_founded = FALSE
 			return "This roof would cover the [building_storey_name(founded[1])] storey, but the ground-floor walls or pillars stand on soft ground, which holds only two storeys. Supports on rock or on a stone, brick or concrete floor hold more. Lay that floor first, then build the wall or pillar on it."
 		if (!building_open_turf(T))
 			return "Nothing holds a roof up here. [building_support_hint(T)]"
-		return "This roof needs grounded walls or pillars of a sufficient tier. Wood supports two storeys, stone four, concrete walls and pillars six and metal eight. Above two storeys the ground-floor supports must stand on rock or on a stone, brick or concrete floor. [building_support_hint(T)]"
+		return "This roof needs grounded walls or pillars of a sufficient tier. [building_tier_summary()] Above two storeys the ground-floor supports must stand on rock or on a stone, brick or concrete floor. [building_support_hint(T)]"
 	var/h = info[1]
 	var/near = FALSE
 	var/uncarried = FALSE

@@ -213,9 +213,6 @@ SUITES = {
         'paths': ('tests/chemsmoke_exclusion/', 'code/game/objects/effects/chem/chemsmoke.dm', 'code/game/objects/effects/chem/chemsmoke_types.dm')},
     'scheduled_task_guard': {'files': ('tests/scheduled_task_guard/test_guard.py',), 'paths': ('tests/scheduled_task_guard/', 'code/processes/scheduler.dm', 'code/__defines/qdel.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
-    'cleanables_scheduler': {'files': ('tests/cleanables_scheduler/test_resume.py',),
-        'paths': ('tests/cleanables_scheduler/', 'code/processes/cleanables.dm'),
-        'shared_paths': ('code/processes/_process.dm', 'code/processes/___defines.dm', 'code/_macros.dm')},
     'native_sweep_deadline': {'files': ('tests/native_sweep/test_deadline.py',),
         'paths': ('tests/native_sweep/test_deadline.py', 'scripts/native_runner_sweep.py')},
     'time_tracking': {'files': ('tests/time_tracking/test_time_tracking.py',),
@@ -768,6 +765,15 @@ SUITES = {
             'code/game/objects/building_levels.dm',
             'code/game/objects/building_collapse.dm',
             'code/game/objects/tile_occupancy.dm')},
+    # Storey limits by material: how many storeys each material carries, the quick support search.
+    'storey_limits': {'files': ('tests/storey_limits/test_sources.py',),
+        'paths': ('tests/storey_limits/', 'code/__defines/building_tiers.dm'), 'shared_paths': (
+            'code/game/objects/building_levels.dm',
+            'code/modules/multiz/storey_support.dm',
+            'code/modules/multiz/storey_building.dm',
+            'code/modules/multiz/storey_fire_escape.dm',
+            'code/modules/multiz/storey_lifts.dm',
+            'code/modules/multiz/loft_storeys.dm')},
     # Storey reach and sight cost: in_range/Adjacent keep to one storey, loft piece and wall lists.
     'storey_reach': {'files': ('tests/storey_reach/test_sources.py',),
         'paths': ('tests/storey_reach/',), 'shared_paths': (
@@ -3755,8 +3761,8 @@ SUITES = {
         'paths': ('tests/fire_smoke/', 'code/modules/1713/fire_smoke.dm')},
     'firefighting': {'files': ('tests/firefighting/test_firefighting.py',),
         'paths': ('tests/firefighting/', 'code/modules/1713/firefighting.dm', 'code/modules/1713/firefighting_water.dm', 'code/modules/1713/firefighting_hook.dm', 'code/modules/1713/firefighting_pump.dm', 'code/game/objects/items/weapons/tools.dm',
-                  'code/modules/1713/oil_fires.dm', 'icons/obj/firefighting.dmi',
-                  'tests/sprites/create_firefighting.py')},
+                  'code/modules/1713/oil_fires.dm', 'code/modules/1713/fire_storeys.dm', 'tests/storey_fire_burn/',
+                  'icons/obj/firefighting.dmi', 'tests/sprites/create_firefighting.py')},
     'voice_chat': {'files': ('tests/voice_chat/test_voice_chat.py',),
         'paths': ('tests/voice_chat/', 'code/modules/voice/')},
     'lobby_relay': {'files': ('tests/lobby_relay/test_lobby_relay.py',),

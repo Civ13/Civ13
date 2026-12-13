@@ -121,3 +121,42 @@ Pole hooks: `carries_tier()`, `span_coil_type()` and `span_rise()`.
 A substation transformer (99%, 5 MW) steps HV down to MV for a town; Alt-click
 while it is off steps a station's MV up onto the line. The mercury-arc
 rectifier (95%, 2 MW, one way only) turns a large AC supply into DC.
+
+## Frequency
+
+An AC grid has a frequency (`machinery/power_frequency.dm`), shown on the
+cable and the meter: 50 Hz less up to 0.5 Hz of governor droop at full load,
+plus a drift of a few hundredths of a hertz that differs from grid to grid.
+DC grids have none.
+
+When supply falls short (an engine stops, a line is cut), the spinning
+machines on the grid (engines and `civ_generator`s with `spinning`, which
+transformers, rectifiers, shore ports and interconnectors are not) carry a
+shortfall up to a tenth of their output for five seconds while the frequency
+sags. Running loads keep their share and new loads are refused. When the time
+runs out, or at once for a larger shortfall, under-frequency shedding drops
+ordinary loads, then priority loads, as before.
+
+A breaker or isolator that would join two live AC grids must be closed in
+step. A synchroscope secured on its tile shows both frequencies and how far
+apart the grids are; it reads in step within 20 degrees and 0.2 Hz. Closing
+out of step trips the device at once and wears the engines on both grids.
+
+## Power electronics
+
+The Power Electronics node (`machinery/power_electronics.dm`; Electronic
+Computing + High Voltage Transmission) adds static converters, none of them
+spinning, so they add no ride-through to an AC grid: the solid-state rectifier
+(AC to DC, 97%, 1 MW), the inverter (DC to AC, 95%, 500 kW) and the HVDC
+converter station (AC HV to DC HV, 98.5%, 50 MW; Alt-click while off to
+receive). Two stations and a DC line between them join AC grids that are not
+in step. Subsea HVDC cable is a high-voltage subsea cable for such a line
+across water.
+
+A grid control panel secured on a cable opens the shared display (kind
+"grid", page GRID): the grid's current, tier, frequency, supply, demand,
+rating, loss and warnings, every fuse, breaker and isolator on or bordering
+the grid (open ones with a synchroscope reading), and every converter feeding
+or drawing from it. Its toggle order opens or closes a breaker or isolator,
+closing through the same in-step check as a hand. Devices and converters are
+found through `power_protection_devices()` and `power_converters()`.
