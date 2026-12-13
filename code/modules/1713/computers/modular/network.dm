@@ -158,6 +158,10 @@ var/global/list/computer_lan_state = null
 		for (var/obj/structure/data_dish/D in S.loc)
 			if (D.anchored && D.storey_fitting == S.storey_fitting)
 				N.dishes += D
+		// Microwave link dishes bridge like satellite dishes (microwave.dm).
+		for (var/obj/structure/data_microwave/D in S.loc)
+			if (D.anchored && D.storey_fitting == S.storey_fitting)
+				N.dishes += D
 		for (var/side in list(NORTH, SOUTH, EAST, WEST))
 			for (var/obj/structure/data_router/R in get_step(S, side))
 				if (R.anchored && R.storey_fitting == S.storey_fitting && get_step(R, R.dir) == S.loc)

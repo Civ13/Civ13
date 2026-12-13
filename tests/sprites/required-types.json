@@ -195,5 +195,7 @@
   "/obj/structure/ground_heat_pump",
   "/obj/structure/data_access_point/mesh",
   "/obj/item/weapon/telephone/switchboard",
-  "/obj/structure/data_router/backbone"
+  "/obj/structure/data_router/backbone",
+  "/obj/structure/data_microwave",
+  "/obj/structure/microwave_reflector"
 ]
