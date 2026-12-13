@@ -1838,6 +1838,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/power_protection" = "electricity",
 		"/obj/structure/power_protection/breaker" = "electricity",
 		"/obj/structure/power_protection/isolator" = "electricity",
+		"/obj/structure/synchroscope" = "electricity",
 		"/obj/item/stack/cable_coil/high_voltage" = "hv_transmission",
 		"/obj/structure/power_point/pole/pylon" = "hv_transmission",
 		"/obj/structure/civ_generator/power_converter/transformer/substation" = "hv_transmission",
