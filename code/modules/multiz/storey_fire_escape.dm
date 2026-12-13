@@ -219,39 +219,11 @@
 			user.visible_message(SPAN_NOTICE("A drop ladder slides down from the fire escape with a clang."), SPAN_NOTICE("You knock the catch loose and the ladder slides down to the ground."))
 	return TRUE
 
-// The ladder is drawn sliding: let down, it runs out of the catch to the ground,
-// quickening as it drops, and stops dead on the ground; drawn up, it rides up into the
-// catch. One animate on transform, no bounce, squashing the full ladder towards the head of
-// the tile, the height of the drawn-up picture.
-#define DROP_LADDER_UP_SCALE 0.34
-#define DROP_LADDER_DROP_TIME 3
-#define DROP_LADDER_HAUL_TIME 5
-
-/// Returns the transform that draws the let-down ladder squashed into the head of its tile, as high as the drawn-up picture.
-/proc/drop_ladder_up_matrix()
-	return matrix(1, 0, 0, 0, DROP_LADDER_UP_SCALE, (1 - DROP_LADDER_UP_SCALE) * world.icon_size / 2)
-
-/// Draws this ladder sliding down (up FALSE) or up into its catch (up TRUE), for players nearby; anywhere else it just changes.
+// The ladder is drawn sliding: let down, it runs out of the catch and stops
+// dead on the ground; drawn up, it rides up into the catch. Each is a one-shot
+// flick of in-between frames (drop_ladder_lowering, drop_ladder_raising), played
+// by the client, before the still picture.
+/// Shows this ladder sliding down (up FALSE) or up into its catch (up TRUE), ending on its new picture.
 /obj/structure/loft_stairs/built/fire_escape/drop_ladder/proc/slide(up)
-	var/turf/T = get_turf(src)
-	if (!T || !storey_lift_glide_watched(T))
-		transform = null
-		update_icon()
-		return
-	slide_drawn(up)
-
-/// Draws the slide of slide() for whoever watches; the ladder ends on its new picture, unsquashed.
-/obj/structure/loft_stairs/built/fire_escape/drop_ladder/proc/slide_drawn(up)
-	if (up)
-		icon_state = "drop_ladder"
-		transform = null
-		animate(src, transform = drop_ladder_up_matrix(), time = DROP_LADDER_HAUL_TIME, easing = SINE_EASING | EASE_IN)
-		animate(icon_state = "drop_ladder_up", transform = null, time = 0)
-		return
-	icon_state = "drop_ladder"
-	transform = drop_ladder_up_matrix()
-	animate(src, transform = null, time = DROP_LADDER_DROP_TIME, easing = QUAD_EASING | EASE_IN)
-
-#undef DROP_LADDER_UP_SCALE
-#undef DROP_LADDER_DROP_TIME
-#undef DROP_LADDER_HAUL_TIME
+	update_icon()
+	flick(up ? "drop_ladder_raising" : "drop_ladder_lowering", src)
