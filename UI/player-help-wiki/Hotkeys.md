@@ -45,14 +45,15 @@ This is a list of hotkeys for when the game is on **Hotkey Mode**. Use **Tab** t
 | 9 | Quick-cast spell 9 |
 | J, CTRL+J | Change Gun Mode (Aim/Fire) |
 | L, CTRL+L | Attack in facing direction |
-| M | Toggle run/walk |
-| SHIFT+M | Toggle sprinting |
+| M | Toggle run/walk (stands you up if crouched or prone) |
+| SHIFT+M | Toggle sprinting (stands you up if crouched or prone) |
 | N | Change Tactic (Aim/Rush/Charge/Defense) |
 | U | Change Secondary Attack (Bite/Jump/Kick) |
 | V | Change Defense (Parry/Dodge) |
 | Y | Activate held object |
-| . | Cycle movement mode |
-| , | Prone/Rest |
+| . | Cycle speed (walk, run, sprint) |
+| , | Go prone / stand up |
+| SHIFT+, | Crouch / stand up |
 | Insert | Cycle intents (right) |
 | Delete | Stop Pulling |
 | O | OOC chat |
@@ -87,4 +88,4 @@ While you write a message in the Say window (**T**), a speech bubble shows over 
 
 ## Changing keys
 
-You can rebind prone, aiming mode, sights, the storage keys, resist (**Ctrl+B** in both modes), going up or down a level (unbound at first) and other action keys through **OOC > Keybindings** or the **Keybindings** menu. Hotkey Mode and typing mode keep separate key sets. You can unbind a key, restore one action, or restore all defaults. Reserved keys and keys already in use are refused, and typing-mode bindings need Ctrl or Ctrl+Shift. Your keys are saved with your account.
+You can rebind prone, crouch, aiming mode, sights, the storage keys, resist (**Ctrl+B** in both modes), going up or down a level (unbound at first) and other action keys through **OOC > Keybindings** or the **Keybindings** menu. Hotkey Mode and typing mode keep separate key sets. You can unbind a key, restore one action, or restore all defaults. Reserved keys and keys already in use are refused, and typing-mode bindings need Ctrl or Ctrl+Shift. Your keys are saved with your account.
