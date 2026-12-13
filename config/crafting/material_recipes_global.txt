@@ -3774,6 +3774,9 @@ RECIPE: /material/iron/,dynamo,/obj/structure/civ_generator/dynamo,12,200,1,1,no
 RECIPE: /material/iron/,alternator,/obj/structure/civ_generator/dynamo/alternator,12,200,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,motor-generator set,/obj/structure/civ_generator/power_converter,16,250,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,rotary converter,/obj/structure/civ_generator/power_converter/rotary,20,300,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,step-up transformer,/obj/structure/civ_generator/power_converter/transformer,25,300,1,1,none,105,0,0,8,null
+RECIPE: /material/copper/,medium-voltage cable coil (10m),/obj/item/stack/cable_coil/medium_voltage,3,50,0,1,electrical,105,0,0,8,null
+RECIPE: /material/concrete/,concrete pole,/obj/structure/power_point/pole/concrete,4,100,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null

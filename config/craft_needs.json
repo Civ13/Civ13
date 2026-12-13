@@ -366,6 +366,13 @@
       "/obj/item/stack/material/copper": 8
     }
   },
+  "/obj/structure/civ_generator/power_converter/transformer": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 12,
+      "/obj/item/stack/material/steel": 6
+    }
+  },
   "/obj/structure/civ_generator/power_converter/rotary": {
     "tools": [],
     "inputs": {
