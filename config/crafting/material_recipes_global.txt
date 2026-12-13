@@ -3815,6 +3815,11 @@ RECIPE: /material/aluminium/,high-voltage cable coil (10m),/obj/item/stack/cable
 RECIPE: /material/steel/,transmission pylon,/obj/structure/power_point/pole/pylon,12,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,substation transformer,/obj/structure/civ_generator/power_converter/transformer/substation,30,400,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,mercury-arc rectifier,/obj/structure/civ_generator/power_converter/mercury_arc,15,300,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,solid-state rectifier,/obj/structure/civ_generator/power_converter/solid_state_rectifier,8,200,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,inverter,/obj/structure/civ_generator/power_converter/inverter,6,200,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,HVDC converter station,/obj/structure/civ_generator/power_converter/hvdc_station,40,600,1,1,none,105,0,0,8,null
+RECIPE: /material/copper/,subsea HVDC cable (10m),/obj/item/stack/cable_coil/subsea/high_voltage,6,80,0,1,electrical,105,0,0,8,null
+RECIPE: /material/steel/,grid control panel,/obj/structure/grid_panel,8,200,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null

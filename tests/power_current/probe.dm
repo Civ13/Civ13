@@ -563,6 +563,114 @@ var/global/pc_failures = 0
 		SB.open = FALSE
 		SB.apply_state()
 		pc_check("a closed breaker joins the grids", side_a.component_id == side_b.component_id ? 1 : 0, 1)
+
+		// ---------------- power electronics (power_electronics.dm), x 42 and up, rows 24-30
+		var/obj/structure/cable/inv_in1 = pc_cable(42, 24)
+		var/obj/structure/cable/inv_in2 = pc_cable(43, 24)
+		var/obj/structure/engine/pc_tester/inv_gen = new(locate(42, 24, 1))
+		inv_gen.maxpower = 100
+		pc_attach(inv_in1, inv_gen)
+		var/obj/structure/civ_generator/power_converter/inverter/INV = new(locate(44, 24, 1))
+		INV.set_dir(EAST)
+		INV.anchored = TRUE
+		var/obj/structure/cable/inv_out1 = pc_cable(44, 24)
+		var/obj/structure/cable/inv_out2 = pc_cable(45, 24)
+		pc_attach(inv_out1, INV)
+		var/obj/structure/pc_lamp/inv_lamp = new(locate(45, 24, 1))
+		pc_attach(inv_out2, inv_lamp)
+		inv_in2.rebuild_supply()
+		INV.enabled = TRUE
+		INV.settle_generation()
+		pc_check("inverter has no complaint", INV.status, "")
+		pc_check("inverter output grid is AC", inv_out2.grid_current, POWER_AC)
+		inv_lamp.draw_cable_power()
+		sleep(11)
+		INV.settle_generation()
+		pc_check("a lamp runs on the inverter", inv_lamp.draw_cable_power() ? 1 : 0, 1)
+		pc_check("an inverter gives the grid no spinning mass", inv_out2.grid_inertia, 0)
+		var/obj/structure/cable/ssr_in1 = pc_cable(42, 26)
+		var/obj/structure/cable/ssr_in2 = pc_cable(43, 26)
+		var/obj/structure/engine/pc_tester/ssr_gen = new(locate(42, 26, 1))
+		ssr_gen.maxpower = 100
+		ssr_gen.generator_current = POWER_AC
+		pc_attach(ssr_in1, ssr_gen)
+		var/obj/structure/civ_generator/power_converter/solid_state_rectifier/SSR = new(locate(44, 26, 1))
+		SSR.set_dir(EAST)
+		SSR.anchored = TRUE
+		var/obj/structure/cable/ssr_out1 = pc_cable(44, 26)
+		var/obj/structure/cable/ssr_out2 = pc_cable(45, 26)
+		pc_attach(ssr_out1, SSR)
+		ssr_in2.rebuild_supply()
+		SSR.enabled = TRUE
+		SSR.settle_generation()
+		pc_check("solid-state rectifier puts out DC", ssr_out2.grid_current, POWER_DC)
+		pc_check("solid-state rectifier delivers power", ssr_out2.powerflow > 0 ? 1 : 0, 1)
+		// An HVDC link between two AC grids, part of it subsea cable.
+		var/obj/structure/cable/ac_a1 = pc_cable(42, 28, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/ac_a2 = pc_cable(43, 28, /obj/structure/cable/high_voltage)
+		var/obj/structure/engine/pc_tester/link_gen = new(locate(42, 28, 1))
+		link_gen.maxpower = 500
+		link_gen.generator_current = POWER_AC
+		pc_attach(ac_a1, link_gen)
+		var/obj/structure/civ_generator/power_converter/hvdc_station/S1 = new(locate(44, 28, 1))
+		S1.set_dir(EAST)
+		S1.anchored = TRUE
+		var/list/dc_line = list()
+		for (var/x in 44 to 55)
+			dc_line += pc_cable(x, 28, x == 50 ? /obj/structure/cable/subsea/high_voltage : /obj/structure/cable/high_voltage)
+		pc_attach(dc_line[1], S1)
+		var/obj/structure/civ_generator/power_converter/hvdc_station/S2 = new(locate(56, 28, 1))
+		S2.set_dir(EAST)
+		S2.anchored = TRUE
+		S2.input_current = POWER_DC
+		S2.power_current = POWER_AC
+		var/obj/structure/cable/ac_b1 = pc_cable(56, 28, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/ac_b2 = pc_cable(57, 28, /obj/structure/cable/high_voltage)
+		pc_attach(ac_b1, S2)
+		var/obj/structure/cable/line_mid = dc_line[7]
+		var/obj/structure/cable/line_end = dc_line[12]
+		ac_a2.rebuild_supply()
+		line_end.rebuild_supply()
+		pc_check("subsea HVDC cable joins the HV line", line_mid.component_id == line_end.component_id ? 1 : 0, 1)
+		pc_check("subsea HVDC cable salvages as its own coil", cable_coil_type("subsea_hv"), /obj/item/stack/cable_coil/subsea/high_voltage)
+		S1.enabled = TRUE
+		S1.settle_generation()
+		pc_check("the sending station puts the line on DC", line_end.grid_current, POWER_DC)
+		S2.enabled = TRUE
+		S2.settle_generation()
+		pc_check("the receiving station has no complaint", S2.status, "")
+		pc_check("the receiving station feeds the far AC grid", ac_b2.powerflow > 0 ? 1 : 0, 1)
+		pc_check("the far grid is AC", ac_b2.grid_current, POWER_AC)
+		// A grid control panel on the line.
+		var/obj/structure/power_protection/isolator/line_iso = new(locate(52, 28, 1))
+		line_iso.anchored = TRUE
+		line_iso.attach_cable()
+		var/obj/structure/grid_panel/GP = new(locate(48, 28, 1))
+		GP.anchored = TRUE
+		var/list/panel_read = GP.mfd_reading("GRID", null, null)
+		pc_check("panel reads a DC line", panel_read["current"], "DC")
+		pc_check("panel reads the HV tier", panel_read["tier"], "HV")
+		var/list/R_devices = panel_read["devices"]
+		pc_check("panel lists the line's isolator", length(R_devices), 1)
+		var/list/R_conv = panel_read["converters"]
+		var/ins = 0
+		var/outs = 0
+		for (var/list/row in R_conv)
+			if (row["side"] == "in")
+				ins++
+			else
+				outs++
+		pc_check("panel sees the sending station feeding the line", ins, 1)
+		pc_check("panel sees the receiving station drawing from it", outs, 1)
+		pc_check("panel opens the isolator remotely", isnull(GP.mfd_order("GRID", "toggle", "\ref[line_iso]", null, null)) ? 1 : 0, 1)
+		pc_check("the isolator is open", line_iso.open ? 1 : 0, 1)
+		panel_read = GP.mfd_reading("GRID", null, null)
+		R_devices = panel_read["devices"]
+		pc_check("an open isolator still borders the panel's grid", length(R_devices), 1)
+		pc_check("panel closes it again", isnull(GP.mfd_order("GRID", "toggle", "\ref[line_iso]", null, null)) ? 1 : 0, 1)
+		pc_check("the isolator is closed", line_iso.open ? 1 : 0, 0)
+		var/obj/structure/power_protection/far_fuse = new(locate(70, 33, 1))
+		pc_check("panel refuses a switch on another grid", isnull(GP.mfd_order("GRID", "toggle", "\ref[far_fuse]", null, null)) ? 1 : 0, 0)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++

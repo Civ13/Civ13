@@ -50,5 +50,13 @@ live AC grids a synchroscope reads two sides, shows in step and allows the
 close for matched grids, and shows the needle turning and trips the breaker
 for grids half a turn apart; closing it joins the grids.
 
+Power electronics: an inverter runs an AC lamp from a DC engine and gives the
+grid no spinning mass; a solid-state rectifier puts out DC. An HVDC link,
+with a subsea HVDC tile in its line, carries a sending station's DC to a
+receiving station that feeds a far AC grid. A grid control panel on the line
+reads DC and HV, lists its isolator and both stations (one feeding, one
+drawing), opens and closes the isolator remotely, still lists it while open,
+and refuses a switch on another grid.
+
 Not covered: a connected client using the verbs, the once-a-second scheduler
 (the probe calls `settle_generation` itself) and save/load.
