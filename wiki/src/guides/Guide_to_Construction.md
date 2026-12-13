@@ -61,7 +61,7 @@ Hold a blank design sheet with a pen, pencil or pigment in your other hand, use 
 
 **Tracing a building.** With a blank design sheet and a pen, choose **Trace the building around me** while you stand on the ground floor of a building. After a few seconds the sheet holds the 20 by 20 tiles around you, north at the top, drawn as the nearest plan parts. You only draw what you can walk to and what stands beside it, so a closed door or a window stops you: trace a house from inside to get its rooms. To add a storey or the cellar, stand in it and choose **Trace the storey I stand on**. Standing up on a loft traces it as a loft storey. **Forget the site** lets you trace somewhere else.
 
-A wall on the plan stands for every wall of its strength. A timber wall is any wall that carries two storeys, such as a log, plank, bamboo, straw or earth wall. A stone wall is any that carries four, such as stone, brick, clay, sandstone or marble. The **Figures** panel counts the parts and gives rough materials from one usual recipe for each, so treat it as a guide.
+A wall on the plan stands for every wall of its kind. A timber wall is any wooden wall, such as a log or plank wall, and timber carries four storeys. A bamboo, straw or earth wall is drawn as a timber wall too, but carries only two. A stone wall is any masonry wall: stone, brick, sandstone and marble carry ten storeys and clay brick six. The **Figures** panel counts the parts and gives rough materials from one usual recipe for each, so treat it as a guide.
 
 **Checks.** The panel on the right judges the drawing as you draw. Click a check to ring its tiles on the sheet; the window steps to the storey it is about.
 
@@ -1074,17 +1074,19 @@ How high a building may go depends on its weakest support:
 
 | Supports | Carry up to |
 | --- | --- |
-| Wood, bamboo, straw, earth and tent walls, wooden and Nordic roof supports, doors | 2 storeys |
-| Stone, brick, clay, sandstone and marble walls, stone pillars, columns | 4 storeys |
-| Concrete walls (cement bricks) and concrete pillars | 6 storeys |
+| Straw, bamboo, paper, cloth, particle board, earth and snow walls, and tents | 2 storeys |
+| Timber walls such as log and plank walls, wooden and Nordic roof supports, doors | 4 storeys |
+| Clay brick walls | 6 storeys |
+| Stone, brick, sandstone and marble walls, stone pillars, columns | 10 storeys |
+| Concrete walls (cement bricks) and concrete pillars | 20 storeys |
 
 - **Foundations:** a third storey or higher needs ground-floor supports that stand on rock or on a stone, brick, marble, sandstone, slate, concrete or steel floor. Lay that floor first, then build the wall or pillar on it. Supports on soil, sand, grass or a wood floor carry two storeys at most, whatever they are made of: a fortress brick wall built straight on grass still stops at two.
 - **Supports above supports:** a wall or pillar on an upper floor only counts when a support strong enough for that storey stands on the floor below it, on the same tile or right next to it, all the way down to the ground. A stone wall above a wooden one is only as strong as the wood.
 - **Spans:** from the second storey up, a single distant pillar is not enough. Each new roof tile needs a wall or pillar right next to it, or supports within reach on two different sides. Ground-floor roofs keep the plain rule shown in the image above.
 
-A sound four-storey house therefore starts with a stone floor, has stone walls or pillars on every storey standing over the ones below, and has no room wider than its pillars can hold from two sides.
+A sound four-storey timber house therefore starts with a stone floor, has timber walls or roof supports on every storey standing over the ones below, and has no room wider than its supports can hold from two sides. A stone house goes up to ten storeys the same way.
 
-A concrete tower goes up to six storeys the same way: lay a concrete or stone floor under every ground-floor wall and pillar, build concrete walls from cement bricks or concrete pillars on every storey, each one over the support below it, and roof every storey, wall tiles included. Every storey must be concrete all the way down: a concrete wall standing on a stone storey is only as strong as the stone. The roof of the sixth storey leaves a walkable roof terrace on top.
+A concrete tower goes up to twenty storeys the same way: lay a concrete or stone floor under every ground-floor wall and pillar, build concrete walls from cement bricks or concrete pillars on every storey, each one over the support below it, and roof every storey, wall tiles included. Every storey must be concrete all the way down: a concrete wall standing on a stone storey is only as strong as the stone. The roof of the top storey leaves a walkable roof terrace on top. On a Nomads land, carry the upper storeys on concrete pillars, since ordinary walls can't be built up there. On other maps the ten levels above the ground are the limit, whatever the supports carry.
 
 **Adding a foundation to a standing house:** put a wooden roof support inside first so nothing falls, then take down one ground-floor wall at a time with a hammer, lay a stone or brick floor on that tile and rebuild the wall on it. Taking away a ground-floor wall, pillar or stone floor makes every storey above it check its support again, and any storey that the rest of the house can't carry comes down.
 
@@ -1108,9 +1110,9 @@ A loft is a raised floor inside a roofed room, such as a sleeping loft, a galler
 
 - **Loft stairs** (4 wood, Primitive Construction): build them inside the room facing the way they should climb. Leave the tile they climb toward free, and don't put them under a loft floor, since there is no headroom there.
 - **Loft floor** (2 wood, Primitive Construction): stand on the tile the stairs lead to and build it over your head. Lay more boards one tile at a time, each beside boards already laid. Every loft tile needs a roof over it.
-- **Holding it up:** loft boards follow the same rules as a roof. A wall, roof support or pillar on the floor below must be close enough to hold them: a wall holds the boards next to it, a stone pillar two tiles out and a wooden roof support three. The supports also count toward the storey limit, with wood carrying two storeys and stone or clay four. A pillar built up on the loft holds what is above it, but only as strongly as the supports under the loft.
+- **Holding it up:** loft boards follow the same rules as a roof. A wall, roof support or pillar on the floor below must be close enough to hold them: a wall holds the boards next to it, a stone pillar two tiles out and a wooden roof support three. The supports also count toward the storey limit: timber carries four storeys, clay brick six and stone ten. A pillar built up on the loft holds what is above it, but only as strongly as the supports under the loft.
 - **Built into a hill:** where the ground just outside a loft tile rises as high as the loft, the hillside holds that tile up like a foundation.
-- **Loft walls** (3 wood, Primitive Construction) and **stone loft walls** (4 stone, Stone Masonry): stand up on the loft and build them where you stand, then step out of the way. Nobody up there walks through them, and they hold up a floor laid over them the way a wall downstairs does: wood carries two storeys and stone four.
+- **Loft walls** (3 wood, Primitive Construction) and **stone loft walls** (4 stone, Stone Masonry): stand up on the loft and build them where you stand, then step out of the way. Nobody up there walks through them, and they hold up a floor laid over them the way a wall downstairs does: wood carries four storeys and stone ten.
 - **Carpets and tiles upstairs:** stand on the loft boards and build a carpet, terracotta tile or laid floor there as you would on the ground. It is laid over the boards under you and uses the usual material. A tile takes one finish at a time. To change it, click the boards with a hammer to pry the finish up and get the whole stack back. Walls, cellars and the decks of boats don't take a finish.
 - **Higher storeys:** build loft stairs while standing on the loft to climb to the next storey, then lay its floor where the stairs lead, one tile at a time beside boards already laid. Each storey needs supports on the storey below it that are strong enough for the height.
 - **Walking in from a hill:** where a loft is level with the hill beside it, walk straight off the hill onto the loft, and off the loft's edge back onto the hill.
