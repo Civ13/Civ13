@@ -15,6 +15,7 @@
 	name = "wind generator"
 	desc = "Turns the wind into electricity for the cable grid. Needs open sky and room from other rotors."
 	icon = 'icons/obj/renewable_power.dmi'
+	power_current = POWER_DC // a charger's dynamo; utility turbines are alternators
 	var/peak_output = 0
 	var/base_state = ""
 
@@ -78,6 +79,7 @@
 	base_state = "wind_turbine"
 	min_age = 8
 	peak_output = 45
+	power_current = POWER_AC
 
 /obj/structure/civ_generator/wind/turbine/wind_fraction(speed)
 	switch (speed)
@@ -96,6 +98,7 @@
 	icon = 'icons/obj/renewable_power.dmi'
 	icon_state = "waterwheel"
 	min_age = 5
+	power_current = POWER_DC
 
 /obj/structure/civ_generator/waterwheel/rated_output()
 	if (!isturf(loc) || !river_current_direction(loc))

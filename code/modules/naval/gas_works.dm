@@ -220,6 +220,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 		if (n >= 1)
 			held += "[round(n)] units of [gas_name(id)]"
 	to_chat(user, SPAN_NOTICE(held.len ? "It holds [english_list(held)]. Fill a gasbag or pipe it away." : "It holds no gas yet."))
+	consumer_current_examine(user)
 
 /obj/structure/gas_works/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/reagent_containers/gas_vessel))
@@ -296,6 +297,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 	base_state = "electrolysis_tank"
 	icon_state = "electrolysis_tank"
 	powerneeded = 4
+	power_current_need = POWER_DC // electrolysis needs direct current
 	water_capacity = 120
 
 /obj/structure/gas_works/electrolysis_tank/work()

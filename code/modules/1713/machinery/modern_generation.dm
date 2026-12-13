@@ -135,6 +135,7 @@ var/global/list/civ_generators = list()
 /obj/structure/civ_generator/examine(mob/user)
 	..()
 	to_chat(user, "Generator: [enabled ? "enabled" : "off"]. Available output: [power_text(available_output())]. Maximum: [power_text(rated_output())].")
+	source_current_examine(user)
 
 /obj/structure/civ_generator/attack_hand(mob/user)
 	if (!registered || !connected() || !operating_era_allowed())
@@ -206,6 +207,7 @@ var/global/list/civ_generators = list()
 	desc = "Controls an integrated photovoltaic array. Outdoor daylight supplies the cable grid; storage must be charged before night."
 	icon = 'icons/obj/computers.dmi'
 	icon_state = "solar_screen"
+	power_current = POWER_DC
 	var/peak_output = 30
 
 // Share of the sun an orbit generator still catches; station wings lose it as the station turns (orbit_attitude.dm).
