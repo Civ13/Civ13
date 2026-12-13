@@ -3109,6 +3109,12 @@ SUITES = {
     'forbidden_patterns': {'files': ('tests/forbidden_patterns/test_forbidden_patterns.py',),
         'paths': ('tests/forbidden_patterns/', 'scripts/check_forbidden_patterns.py',
                   'tools/lint/forbidden_patterns_baseline.json'), 'shared_paths': ()},
+    # Scanner, rule and comparison contracts for scripts/check_player_text.py; stdlib only.
+    # The review of a change's own text is an advisory step of the baseline job,
+    # so game source changes do not select this suite.
+    'player_text': {'files': ('tests/player_text/test_player_text.py',),
+        'paths': ('tests/player_text/', 'scripts/check_player_text.py', 'tools/lint/player_text.json',
+                  'docs/player-text-check.md'), 'shared_paths': ()},
     # Dreamchecker output parsing and baseline ratchet; synthetic log, no download.
     'dreamchecker_lint': {'files': ('tests/dreamchecker_lint/test_dreamchecker_lint.py',),
         'paths': ('tests/dreamchecker_lint/', 'scripts/dreamchecker_lint.py', 'tools/lint/dreamchecker.json',
