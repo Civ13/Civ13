@@ -44,7 +44,7 @@
 			return "U"
 		if (C.wall)
 			var/tier = C.building_support_tier() - building_brace_tier_bonus(C)
-			return tier >= 6 ? "C" : (tier >= 4 ? "S" : "T")
+			return tier >= BUILDING_TIER_CONCRETE ? "C" : (tier >= BUILDING_TIER_CLAY ? "S" : "T")
 	for (var/obj/structure/multiz/ladder/L in T)
 		return "H"
 	return null

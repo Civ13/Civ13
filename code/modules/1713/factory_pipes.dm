@@ -168,7 +168,7 @@ var/global/fluid_step_serial = 0
 						continue
 					// A charged chlorinator kills germs where they come in (water_treatment.dm).
 					if (id == "cholera" && kill_germs(amount))
-						R.remove_reagent(id, reagent.volume, exact = TRUE)
+						R.remove_reagent(id, amount, exact = TRUE)
 						continue
 					var/data = R.get_data(id)
 					var/is_toxin = istype(reagent, /datum/reagent/toxin)

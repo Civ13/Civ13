@@ -7,7 +7,7 @@
 //     A landing is a storey floor open to the sky, so the people on it are out
 //     in the weather. Like loft boards it rests on the walls under it
 //     (storey_support.dm): a wall of the storey below within reach holds it,
-//     and wood carries no more than two storeys.
+//     and each material carries only so many storeys (code/__defines/building_tiers.dm).
 //   - Iron stairs (/obj/structure/loft_stairs/built/fire_escape): a flight from
 //     the ground or from a landing up to the next landing, built and climbed
 //     like loft stairs.
@@ -69,7 +69,7 @@
 	if (!storey_floor_reachable(T, up, from) && !storey_fire_escape_beside_house(T, up))
 		return "A landing is bolted to a house: lay it beside a wall, beside a storey's floor, or where iron stairs lead."
 	if (storey_support_error(T, up))
-		return "Nothing would hold the landing up there. Lay it beside a wall that stands up to the storey under it: wood carries two storeys, stone or clay four."
+		return "Nothing would hold the landing up there. Lay it beside a wall that stands up to the storey under it and is strong enough for the height. [building_tier_summary()]"
 	return null
 
 /// Returns TRUE when a wall, or a floor or wall of storey, stands beside T to bolt a landing of that storey to.
@@ -210,7 +210,7 @@
 					to_chat(user, SPAN_WARNING("Someone is on the ladder."))
 				return FALSE
 	drawn_up = up
-	update_icon()
+	slide(up)
 	playsound(loc, 'sound/effects/clang.ogg', up ? 30 : 50, TRUE)
 	if (user)
 		if (up)
@@ -218,3 +218,40 @@
 		else
 			user.visible_message(SPAN_NOTICE("A drop ladder slides down from the fire escape with a clang."), SPAN_NOTICE("You knock the catch loose and the ladder slides down to the ground."))
 	return TRUE
+
+// The ladder is drawn sliding: let down, it runs out of the catch to the ground,
+// quickening as it drops, and stops dead on the ground; drawn up, it rides up into the
+// catch. One animate on transform, no bounce, squashing the full ladder towards the head of
+// the tile, the height of the drawn-up picture.
+#define DROP_LADDER_UP_SCALE 0.34
+#define DROP_LADDER_DROP_TIME 3
+#define DROP_LADDER_HAUL_TIME 5
+
+/// Returns the transform that draws the let-down ladder squashed into the head of its tile, as high as the drawn-up picture.
+/proc/drop_ladder_up_matrix()
+	return matrix(1, 0, 0, 0, DROP_LADDER_UP_SCALE, (1 - DROP_LADDER_UP_SCALE) * world.icon_size / 2)
+
+/// Draws this ladder sliding down (up FALSE) or up into its catch (up TRUE), for players nearby; anywhere else it just changes.
+/obj/structure/loft_stairs/built/fire_escape/drop_ladder/proc/slide(up)
+	var/turf/T = get_turf(src)
+	if (!T || !storey_lift_glide_watched(T))
+		transform = null
+		update_icon()
+		return
+	slide_drawn(up)
+
+/// Draws the slide of slide() for whoever watches; the ladder ends on its new picture, unsquashed.
+/obj/structure/loft_stairs/built/fire_escape/drop_ladder/proc/slide_drawn(up)
+	if (up)
+		icon_state = "drop_ladder"
+		transform = null
+		animate(src, transform = drop_ladder_up_matrix(), time = DROP_LADDER_HAUL_TIME, easing = SINE_EASING | EASE_IN)
+		animate(icon_state = "drop_ladder_up", transform = null, time = 0)
+		return
+	icon_state = "drop_ladder"
+	transform = drop_ladder_up_matrix()
+	animate(src, transform = null, time = DROP_LADDER_DROP_TIME, easing = QUAD_EASING | EASE_IN)
+
+#undef DROP_LADDER_UP_SCALE
+#undef DROP_LADDER_DROP_TIME
+#undef DROP_LADDER_HAUL_TIME

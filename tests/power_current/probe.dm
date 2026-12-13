@@ -478,6 +478,91 @@ var/global/pc_failures = 0
 		MA.settle_generation()
 		pc_check("a DC load runs on the rectifier", dc_bath.draw_cable_power() ? 1 : 0, 1)
 		pc_check("the rectifier only works one way", MA.reversible ? 1 : 0, 0)
+
+		// ---------------- frequency (power_frequency.dm), x 42 and up, rows 16-22
+		var/list/hz_run = list()
+		for (var/x in 42 to 45)
+			hz_run += pc_cable(x, 16)
+		var/obj/structure/engine/pc_tester/hz_gen = new(locate(42, 16, 1))
+		hz_gen.maxpower = 100
+		hz_gen.generator_current = POWER_AC
+		pc_attach(hz_run[1], hz_gen)
+		var/obj/structure/pc_lamp/hz_lamp = new(locate(45, 16, 1))
+		hz_lamp.powerneeded = 60
+		pc_attach(hz_run[4], hz_lamp)
+		var/obj/structure/cable/hz_end = hz_run[4]
+		hz_lamp.draw_cable_power()
+		pc_check("an AC grid at 60% load runs just under 50 Hz", hz_end.grid_frequency > 49.6 && hz_end.grid_frequency < 49.8 ? 1 : 0, 1)
+		pc_check("the engine counts as spinning", hz_end.grid_inertia, 100)
+		var/obj/structure/cable/hz_dc = pc_cable(42, 22)
+		var/obj/structure/engine/pc_tester/hz_dc_gen = new(locate(42, 22, 1))
+		pc_attach(hz_dc, hz_dc_gen)
+		hz_dc.rebuild_supply()
+		pc_check("a DC grid has no frequency", hz_dc.grid_frequency, 0)
+		pc_check("a transformer is not spinning", X.spinning ? 1 : 0, 0)
+		// A small shortfall: the frequency sags and the load rides through.
+		hz_gen.maxpower = 57
+		hz_end.rebuild_supply()
+		pc_check("a small shortfall starts a sag", hz_end.grid_sag_since > 0 ? 1 : 0, 1)
+		pc_check("the frequency sags below droop", hz_end.grid_frequency < 49.5 ? 1 : 0, 1)
+		pc_check("the load rides through at first", hz_end.currentflow, 60)
+		pc_check("a running load keeps its share while sagging", hz_lamp.draw_cable_power() ? 1 : 0, 1)
+		sleep(52)
+		pc_check("under-frequency shedding drops the load after the ride-through", hz_end.currentflow, 0)
+		pc_check("the sag clears once shed", hz_end.grid_sag_since, 0)
+		// A large shortfall sheds at once.
+		var/list/hz2 = list()
+		for (var/x in 48 to 50)
+			hz2 += pc_cable(x, 16)
+		var/obj/structure/engine/pc_tester/hz2_gen = new(locate(48, 16, 1))
+		hz2_gen.maxpower = 100
+		hz2_gen.generator_current = POWER_AC
+		pc_attach(hz2[1], hz2_gen)
+		var/obj/structure/pc_lamp/hz2_lamp = new(locate(50, 16, 1))
+		hz2_lamp.powerneeded = 60
+		pc_attach(hz2[3], hz2_lamp)
+		hz2_lamp.draw_cable_power()
+		hz2_gen.maxpower = 30
+		var/obj/structure/cable/hz2_end = hz2[3]
+		hz2_end.rebuild_supply()
+		pc_check("a large shortfall sheds at once", hz2_end.currentflow, 0)
+		// Synchronising two live AC grids across an open breaker.
+		var/list/sync_run = list()
+		for (var/x in 42 to 48)
+			sync_run += pc_cable(x, 20)
+		var/obj/structure/engine/pc_tester/sync_a = new(locate(42, 20, 1))
+		sync_a.generator_current = POWER_AC
+		pc_attach(sync_run[1], sync_a)
+		var/obj/structure/engine/pc_tester/sync_b = new(locate(48, 20, 1))
+		sync_b.generator_current = POWER_AC
+		pc_attach(sync_run[7], sync_b)
+		var/obj/structure/power_protection/breaker/SB = new(locate(45, 20, 1))
+		SB.anchored = TRUE
+		SB.attach_cable()
+		SB.open = TRUE
+		SB.apply_state()
+		var/obj/structure/synchroscope/scope = new(locate(45, 20, 1))
+		scope.anchored = TRUE
+		pc_check("synchroscope reads the breaker on its tile", scope.watched_device() == SB ? 1 : 0, 1)
+		var/list/sides = SB.sync_sides()
+		pc_check("an open breaker between two live AC grids has two sides", length(sides), 2)
+		var/obj/structure/cable/side_a = sync_run[3]
+		var/obj/structure/cable/side_b = sync_run[5]
+		side_b.grid_frequency = side_a.grid_frequency
+		side_b.component_id = side_a.component_id + 360
+		scope.update_icon()
+		pc_check("matched grids are in step", power_in_sync(side_a, side_b) ? 1 : 0, 1)
+		pc_check("synchroscope shows in step", scope.icon_state, "synchroscope_sync")
+		pc_check("closing in step is allowed", SB.close_in_sync(null) ? 1 : 0, 1)
+		side_b.component_id = side_a.component_id + 180
+		scope.update_icon()
+		pc_check("half a turn apart is out of step", power_in_sync(side_a, side_b) ? 1 : 0, 0)
+		pc_check("synchroscope shows the needle turning", scope.icon_state, "synchroscope_on")
+		pc_check("closing out of step trips the breaker", SB.close_in_sync(null) ? 1 : 0, 0)
+		pc_check("an out-of-step close is marked tripped", SB.tripped ? 1 : 0, 1)
+		SB.open = FALSE
+		SB.apply_state()
+		pc_check("a closed breaker joins the grids", side_a.component_id == side_b.component_id ? 1 : 0, 1)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++

@@ -29,6 +29,7 @@
 	icon_state = "gunwale"
 	railing_style = "gunwale"
 	material_name = "wood"
+	railing_joins = FALSE // drawn whole from ship_edges.dmi
 	health = 120
 	maxhealth = 120
 

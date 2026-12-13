@@ -150,6 +150,12 @@ Please contact me on #coderbus IRC. ~Carn x
 	var/tmp/overlays_flush_queued = FALSE
 	// Fire and water state last drawn by life_water_refresh().
 	var/tmp/life_water_state = null
+	// Which way a body lying down shows (posture_display_sync()): null while
+	// upright, SOUTH (face up) resting or knocked down, NORTH (belly down) prone.
+	var/tmp/posture_drawn_dir = null
+	// The side a prone head leads to (EAST or WEST), or for a body lying face
+	// up the way it faced before lying down; it faces this way again on standing.
+	var/tmp/posture_side = EAST
 
 /mob/living/human/proc/queue_overlay_redraw()
 	// A body deleted before a deferred redraw ran has nothing left to draw.
@@ -218,7 +224,7 @@ Please contact me on #coderbus IRC. ~Carn x
 /mob/living/human/proc/posture_transform()
 	var/matrix/M = matrix()
 	if ((lying || prone) && !species.prone_icon) //Only rotate them if we're not drawing a specific icon for being prone.
-		M.Turn((prone && !lying && dir == WEST) ? -90 : 90)
+		M.Turn((prone && posture_side == WEST) ? -90 : 90)
 		M.Scale(size_multiplier)
 		M.Translate(1,-6)
 	else if (size_multiplier != 1)
@@ -231,6 +237,7 @@ Please contact me on #coderbus IRC. ~Carn x
 // the same posture, or re-aimed at a changed one. A turn into or out of lying
 // plays the eased fall or stand-up where a player can see it.
 /mob/living/human/proc/update_posture_transform()
+	posture_display_sync()
 	if (client && client.directional_cover_tile && client.directional_cover_low != !!(prone || lying))
 		update_directional_cover()
 	var/matrix/rest = posture_transform()
@@ -247,6 +254,35 @@ Please contact me on #coderbus IRC. ~Carn x
 		animate(src, transform = rest, time = 1, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 		return
 	transform = rest
+
+// A body lying down shows its front, face up, when resting or knocked down,
+// and its back, belly down, when prone; the turn in posture_transform() lays
+// either one on its side with the head toward posture_side. Clothing and held
+// items are overlays, so they follow the same facing. A facing set while lying
+// (a key, a click, a step) only picks the head side, and standing up faces the
+// body that way again.
+/mob/living/human/proc/posture_display_sync()
+	if (!body_motion_turned())
+		if (posture_drawn_dir)
+			if (dir == posture_drawn_dir)
+				dir = posture_side
+			posture_drawn_dir = null
+		return
+	var/shown = prone ? NORTH : SOUTH
+	var/turned_to = (!posture_drawn_dir || (dir != posture_drawn_dir && dir != shown)) ? dir : 0
+	if (turned_to)
+		if (!prone)
+			posture_side = turned_to
+		else if (turned_to & WEST)
+			posture_side = WEST
+		else if (turned_to & EAST)
+			posture_side = EAST
+	// A prone head leads east or west; straight north or south keeps its side.
+	if (prone && posture_side != EAST && posture_side != WEST)
+		posture_side = prone_facing_dir(posture_side)
+	posture_drawn_dir = shown
+	if (dir != shown)
+		dir = shown
 
 // Facing changes (examine, point, tables) keep a prone body east/west and
 // redraw its turn at once instead of waiting for the next icon update.

@@ -768,6 +768,15 @@ SUITES = {
             'code/game/objects/building_levels.dm',
             'code/game/objects/building_collapse.dm',
             'code/game/objects/tile_occupancy.dm')},
+    # Storey limits by material: how many storeys each material carries, the quick support search.
+    'storey_limits': {'files': ('tests/storey_limits/test_sources.py',),
+        'paths': ('tests/storey_limits/', 'code/__defines/building_tiers.dm'), 'shared_paths': (
+            'code/game/objects/building_levels.dm',
+            'code/modules/multiz/storey_support.dm',
+            'code/modules/multiz/storey_building.dm',
+            'code/modules/multiz/storey_fire_escape.dm',
+            'code/modules/multiz/storey_lifts.dm',
+            'code/modules/multiz/loft_storeys.dm')},
     # Storey reach and sight cost: in_range/Adjacent keep to one storey, loft piece and wall lists.
     'storey_reach': {'files': ('tests/storey_reach/test_sources.py',),
         'paths': ('tests/storey_reach/',), 'shared_paths': (
@@ -915,10 +924,10 @@ SUITES = {
         'paths': ('tests/hvac_ducts/', 'code/modules/1713/hvac_ducts.dm', 'icons/obj/hvac.dmi',
             'tests/sprites/create_hvac.py')},
     # Water towers, sand filters, chlorinators, leach fields and sewage works.
-    'water_treatment': {'files': ('tests/water_treatment/test_sources.py',),
+    'water_treatment_works': {'files': ('tests/water_treatment/test_sources.py',),
         'paths': ('tests/water_treatment/', 'code/modules/1713/water_treatment.dm', 'docs/water-treatment.md',
             'icons/obj/water_treatment.dmi', 'icons/obj/water_tower.dmi', 'tests/sprites/create_water_treatment.py'), 'shared_paths': (
-            'code/modules/1713/aqueducts.dm', 'code/modules/1713/factory_pipes.dm', 'code/modules/1713/sewers.dm')},
+            'code/modules/1713/aqueducts.dm', 'code/modules/1713/factory_pipes.dm', 'code/modules/1713/sewers.dm', 'civ13.dme')},
     # Sinks, toilets, urinals, showers and tubs on the water mains and sewer.
     'mains_fixtures': {'files': ('tests/mains_fixtures/test_sources.py',),
         'paths': ('tests/mains_fixtures/', 'code/modules/1713/mains_fixtures.dm', 'docs/mains-fixtures.md'), 'shared_paths': (

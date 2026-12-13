@@ -566,13 +566,21 @@
 	scrambling = TRUE
 	lying = TRUE
 	facing_dir = dir
-	if (dir == NORTH || dir == NORTHWEST || dir == NORTHEAST || dir == WEST)
+	// The head leads an east or west crawl; a crawl north or south keeps its side.
+	var/crawl_dir = get_dir(src, F)
+	if (crawl_dir & WEST)
 		dir = WEST
-	else
+	else if (crawl_dir & EAST)
 		dir = EAST
+	else if (ishuman(src))
+		var/mob/living/human/side_human = src
+		dir = side_human.posture_drawn_dir ? side_human.posture_side : prone_facing_dir(dir)
+	else
+		dir = prone_facing_dir(dir)
 	var/prone_delay = get_prone_delay()
 	if (ishuman(src))
 		var/mob/living/human/crawling_human = src
+		crawling_human.update_posture_transform()
 		crawling_human.body_motion_crawl(prone_delay)
 		try
 			if (crawling_human.human_subtile_crawl_move(F, prone_delay, "prone"))

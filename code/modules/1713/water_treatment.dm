@@ -105,12 +105,15 @@
 /obj/structure/water_chlorinator/proc/charge()
 	return reagents ? reagents.get_reagent_amount("chlorine") + reagents.get_reagent_amount("bleach") : 0
 
-/// Spends amount of chlorine or bleach. Returns FALSE when it holds none.
+/// Spends amount of chlorine and bleach together. Returns FALSE, spending nothing, when it holds less than amount.
 /obj/structure/water_chlorinator/proc/dose(amount)
-	if (charge() <= 0)
+	if (amount <= 0 || charge() < amount)
 		return FALSE
-	var/id = reagents.get_reagent_amount("chlorine") > 0 ? "chlorine" : "bleach"
-	reagents.remove_reagent(id, min(amount, reagents.get_reagent_amount(id)))
+	for (var/id in list("chlorine", "bleach"))
+		var/part = min(amount, reagents.get_reagent_amount(id))
+		if (part > 0)
+			reagents.remove_reagent(id, part)
+			amount -= part
 	update_icon()
 	return TRUE
 
@@ -246,7 +249,10 @@
 		return null
 	for (var/d in cardinal)
 		for (var/obj/structure/sewer_piece/cesspit/septic/S in get_step(T, d))
-			if (!QDELETED(S) && storey_of(S) == storey_of(src) && S.waste > 0)
+			if (QDELETED(S) || storey_of(S) != storey_of(src))
+				continue
+			S.digest() // count what digested away before asking
+			if (S.waste > 0)
 				return S
 	return null
 
@@ -311,7 +317,7 @@
 		return null
 	for (var/turf/N in list(T) + floor_drain_cardinals(T))
 		for (var/obj/structure/sewer_settling_tank/S in N)
-			if (!QDELETED(S))
+			if (!QDELETED(S) && storey_of(S) == storey_of(src))
 				return S
 	return null
 
@@ -344,10 +350,37 @@
 /obj/structure/sewage_works/aeration_basin/working()
 	return on && draw_cable_power()
 
+// Gives back its share of the grid while the blowers stand still.
+/// Releases the basin's power reservation on its cable.
+/obj/structure/sewage_works/aeration_basin/proc/release_power()
+	var/need = powerneeded
+	powerneeded = 0
+	draw_cable_power()
+	powerneeded = need
+
+/obj/structure/sewage_works/aeration_basin/attackby(obj/item/I, mob/living/user)
+	if (!istype(I, /obj/item/stack/cable_coil))
+		return ..()
+	if (powersource)
+		to_chat(user, SPAN_WARNING("There's already a cable connected to \the [src]."))
+		return TRUE
+	var/obj/item/stack/cable_coil/CC = I
+	var/obj/structure/cable/C = CC.place_turf(get_turf(src), user, turn(get_dir(user, src), 180))
+	if (!C)
+		return TRUE
+	powersource = C
+	C.connections |= src
+	C.rebuild_supply()
+	update_icon()
+	to_chat(user, SPAN_NOTICE("You connect the cable to \the [src]."))
+	return TRUE
+
 /obj/structure/sewage_works/aeration_basin/attack_hand(mob/living/user)
 	if (!istype(user))
 		return ..()
 	on = !on
+	if (!on)
+		release_power()
 	update_icon()
 	user.visible_message(SPAN_NOTICE("[user] [on ? "starts" : "stops"] the blowers on \the [src]."), SPAN_NOTICE("You [on ? "start" : "stop"] the blowers.[on && !working() ? " Nothing happens: it needs a powered cable under it." : ""]"))
 
@@ -361,7 +394,7 @@
 	var/obj/structure/sewage_works/best = null
 	for (var/turf/N in list(T) + floor_drain_cardinals(T))
 		for (var/obj/structure/sewage_works/W in N)
-			if (!QDELETED(W) && W.working() && (!best || W.digest_rate > best.digest_rate))
+			if (!QDELETED(W) && storey_of(W) == storey_of(src) && W.working() && (!best || W.digest_rate > best.digest_rate))
 				best = W
 	return best
 

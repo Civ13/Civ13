@@ -41,5 +41,14 @@ carry nothing else and feed no machines. A substation puts an HV station's
 power onto an AC MV run, and a mercury-arc rectifier runs a DC load from an
 AC grid and works only one way.
 
+Frequency: an AC grid at 60% load runs just under 50 Hz and counts its engine
+as spinning; a DC grid has no frequency and a transformer is not spinning. A
+small shortfall sags the frequency below droop and the load rides through
+(and may redraw) until shedding drops it five seconds later and the sag
+clears; a large shortfall sheds at once. Across an open breaker between two
+live AC grids a synchroscope reads two sides, shows in step and allows the
+close for matched grids, and shows the needle turning and trips the breaker
+for grids half a turn apart; closing it joins the grids.
+
 Not covered: a connected client using the verbs, the once-a-second scheduler
 (the probe calls `settle_generation` itself) and save/load.
