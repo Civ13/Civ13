@@ -47,11 +47,22 @@ z 2 setting to z 1, and run `cut-retired-level` on each region that runs them.
      repository spots, the last spot of bodies, finds and remembered places,
      faith tiles, offering graves, named room exits and the graves of the
      dead;
+   - renames the zones made from the map file (`map:` + type + first cell)
+     to the names the cut file gives them, one level of cells lower
+     (`retired_level_cut_zone_ids`, `result.zone_ids_moved` in the report).
+     Without it every later boot retires the map file's areas and uses
+     restored copies;
    - saves one level, removes `2.sav` and writes `retired_level_cut.json`;
 4. the same copy boots with `-params validate_save=1`;
 5. only when both pass is the new save swapped in.
 
 `dry` does it all in memory on a private copy and prints the report.
+
+A roof that falls or goes up moves its cell between areas with
+`area_take_turf` (`code/game/area/areas.dm`), never `new type(turf)`: BYOND's
+`new` puts the cell in the first area of that type, even one a restore has
+retired, and a save then refuses with "Retired zone cannot be captured". The
+first live cut on 2026-12-13 failed on that.
 
 ## Records kept outside the land's save
 
