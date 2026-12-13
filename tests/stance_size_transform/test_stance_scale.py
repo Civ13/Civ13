@@ -62,8 +62,16 @@ class StanceTransformTest(unittest.TestCase):
         )
 
     def test_prone_west_turn_matches_crawl(self):
+        # Prone bodies show their back (NORTH) and turn toward the head side;
+        # resting bodies show their front (SOUTH) and always turn the same way.
         body = helper_body(read(HELPER_FILE))
-        self.assertRegex(body, r'M\.Turn\(\(prone && !lying && dir == WEST\) \? -90 : 90\)')
+        self.assertRegex(body, r'M\.Turn\(\(prone && posture_side == WEST\) \? -90 : 90\)')
+        text = read(HELPER_FILE)
+        sync = text.split('/mob/living/human/proc/posture_display_sync()')[1].split('\n/')[0]
+        self.assertIn('var/shown = prone ? NORTH : SOUTH', sync)
+        self.assertIn('posture_display_sync()', text.split('/mob/living/human/proc/update_posture_transform()')[1].split('\n/')[0])
+        crawl = read('code/game/mob/living/carbon/human/body_motion.dm')
+        self.assertIn('var/forward = (prone && posture_side == WEST) ? -1 : 1', crawl)
 
     def test_no_stance_matrix_outside_helper(self):
         for rel in CALLERS:
@@ -71,7 +79,7 @@ class StanceTransformTest(unittest.TestCase):
 
     def test_every_stance_path_applies_helper(self):
         expected = {
-            'code/_onclick/click.dm': 1,
+            'code/_onclick/click.dm': 2,
             'code/_onclick/hud/base_screen_objects.dm': 2,
             'code/game/mob/mob_movement.dm': 4,
             'code/game/mob/living/carbon/human/inventory.dm': 3,
