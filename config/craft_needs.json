@@ -1094,5 +1094,13 @@
     "inputs": {
       "/obj/item/machine_part/bearing": 1
     }
+  },
+  "/obj/structure/hvac_unit/air_handler": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/bearing": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/belt": 1
+    }
   }
 }
