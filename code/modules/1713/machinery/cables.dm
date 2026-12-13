@@ -127,6 +127,7 @@ By design, d1 is the smallest direction and d2 is the highest
 	. = ..()
 	rebuild_supply()
 	to_chat(user, "Supply capacity: [power_text(powerflow)]. Reserved demand: [power_text(currentflow)]. Connected cables: [component_size].")
+	grid_current_examine(user)
 	if (cable_shorted(src))
 		to_chat(user, "<span class='warning'>Bare cable on the open seabed shorts out in the sea and carries nothing. Lay subsea cable here.</span>")
 
@@ -353,7 +354,7 @@ var/global/cable_identity_sequence = 0
 
 /obj/structure/cable/persistence_runtime_var(key)
 	// Leads are redrawn from the restored attachments (update_power_leads).
-	if (key in list("overlays", "grid_serial", "component_id", "component_size", "rebuild_visits", "rebuild_time", "rebuild_engines", "riser_links", "grid_wire_loss", "grid_denials", "component_denials"))
+	if (key in list("overlays", "grid_serial", "component_id", "component_size", "rebuild_visits", "rebuild_time", "rebuild_engines", "riser_links", "grid_wire_loss", "grid_denials", "component_denials", "grid_current", "grid_mixed_idle", "grid_storage_idle"))
 		return TRUE
 	return ..()
 
@@ -502,11 +503,19 @@ var/global/cable_identity_sequence = 0
 	var/list/discovered = list()
 	discovered[src] = TRUE
 	var/list/engines = list()
-	var/list/running_engines = list()
 	var/list/batteries = list()
 	var/list/generators = list()
 	var/capacity = 0
 	var/demand = 0
+	// power_current.dm: live output by current kind; only the grid's kind counts.
+	var/ac_capacity = 0
+	var/dc_capacity = 0
+	var/storage_capacity = 0 // DC storage, idle on an AC grid
+	var/follow_capacity = 0 // sources that adopt either kind
+	var/present = 0 // kinds connected at all, live or not
+	var/list/ac_engines = list()
+	var/list/dc_engines = list()
+	var/list/restricted = null // consumer => cable, for consumers of one kind only
 	var/wire_loss = 0 // wire_materials.dm: cable that is not copper wastes supply
 	var/index = 1
 	var/identity = grid_identity()
@@ -530,6 +539,10 @@ var/global/cable_identity_sequence = 0
 				CB.power_consumers -= consumer
 			else
 				demand += CB.power_consumers[consumer]
+				if (consumer.power_current_need != POWER_ANY)
+					if (!restricted)
+						restricted = list()
+					restricted[consumer] = CB
 		for (var/obj/OB in CB.connections)
 			if (!isturf(OB.loc) || get_dist(CB, OB) > 1 || CB.z != OB.z || !CB.wiring_reaches(OB) || storey_of(OB) != storey_of(CB))
 				continue
@@ -539,21 +552,51 @@ var/global/cable_identity_sequence = 0
 				var/obj/structure/engine/EN = OB
 				if (!(EN in engines) && (CB in EN.connections))
 					engines += EN
+					var/kind = EN.supplied_current()
+					present |= kind
 					if (EN.on && !EN.broken && EN.maxpower > 0)
 						var/charging = EN.battery_charge_epoch == round(world.time / 10) ? EN.battery_charge_power : 0
-						capacity += max(0, EN.maxpower - charging)
-						running_engines += EN
+						if (kind == POWER_AC)
+							ac_capacity += max(0, EN.maxpower - charging)
+							ac_engines += EN
+						else
+							dc_capacity += max(0, EN.maxpower - charging)
+							dc_engines += EN
 			else if (istype(OB, /obj/structure/civ_generator))
 				var/obj/structure/civ_generator/G = OB
 				if (!(G in generators) && G.powersource == CB)
 					generators += G
-					capacity += G.available_output()
+					var/kind = G.supplied_current()
+					present |= kind
+					switch (kind)
+						if (POWER_AC)
+							ac_capacity += G.available_output()
+						if (POWER_DC)
+							dc_capacity += G.available_output()
+						else
+							follow_capacity += G.available_output()
 			else if (istype(OB, /obj/structure/battery))
 				var/obj/structure/battery/B = OB
 				if (!(B in batteries) && B.powersource == CB)
 					batteries += B
-					capacity += B.available_output()
+					if (B.supplied_current() == POWER_DC)
+						storage_capacity += B.available_output()
+					else
+						follow_capacity += B.available_output()
 		CB.enqueue_grid_neighbors(pending, discovered)
+	var/current = power_grid_current(ac_capacity, dc_capacity, storage_capacity, follow_capacity, present, grid_current)
+	var/list/running_engines = current == POWER_AC ? ac_engines : dc_engines
+	var/mixed_idle = current == POWER_AC ? dc_capacity : ac_capacity
+	var/storage_idle = current == POWER_AC ? storage_capacity : 0
+	capacity = (current == POWER_AC ? ac_capacity : dc_capacity) + (current == POWER_AC ? 0 : storage_capacity) + follow_capacity
+	// Consumers of one kind lose their reservations on a grid of the other.
+	for (var/obj/consumer in restricted)
+		if (consumer.runs_on_current(current))
+			continue
+		var/obj/structure/cable/C = restricted[consumer]
+		demand -= C.power_consumers[consumer]
+		C.power_consumers -= consumer
+		consumer.powered = FALSE
 	if (wire_loss > 0)
 		capacity = cable_delivered(capacity, wire_loss)
 	grid_wire_loss = wire_loss
@@ -564,7 +607,14 @@ var/global/cable_identity_sequence = 0
 		if (demand > capacity)
 			demand -= shed_grid_reservations(cables, demand - capacity, TRUE)
 	var/accepted = FALSE
-	if (requester)
+	if (requester && !requester.runs_on_current(current))
+		// The wrong kind of current: refused, but not a shortage to shed for.
+		demand -= power_consumers[requester]
+		power_consumers -= requester
+		if (grid_denials)
+			grid_denials -= requester
+		requester.powered = FALSE
+	else if (requester)
 		var/reserved = power_consumers[requester]
 		var/shortage = request - (capacity - demand + reserved)
 		if (shortage > 0 && requester.grid_power_priority && request <= capacity && can_preempt_ordinary_loads(cables, shortage))
@@ -602,6 +652,9 @@ var/global/cable_identity_sequence = 0
 		CB.rebuild_visits = cables.len
 		CB.rebuild_time = world.time
 		CB.rebuild_engines = running_engines
+		CB.grid_current = current
+		CB.grid_mixed_idle = mixed_idle
+		CB.grid_storage_idle = storage_idle
 	return requester ? accepted : capacity
 
 // Reservations are keyed by the consumer, so repeated checks are idempotent.
@@ -637,7 +690,7 @@ var/global/cable_identity_sequence = 0
 	// traverse at least once a second, so many consumers on one grid no longer
 	// each walk the whole component every check. Anything else, including an
 	// overloaded or unpowered component, takes the full traversal.
-	if (powersource.power_consumers[src] == powerneeded && powersource.rebuild_time >= 0 && world.time - powersource.rebuild_time < 10 && powersource.powerflow > 0 && powersource.currentflow <= powersource.powerflow && powersource.reservation_engines_running())
+	if (powersource.power_consumers[src] == powerneeded && runs_on_current(powersource.grid_current) && powersource.rebuild_time >= 0 && world.time - powersource.rebuild_time < 10 && powersource.powerflow > 0 && powersource.currentflow <= powersource.powerflow && powersource.reservation_engines_running())
 		grid_power_request_until = world.time + 50 // renew recent-demand telemetry on the fast path, too
 		return TRUE
 	// Validate capacity and publish the reservation atomically in one traversal.

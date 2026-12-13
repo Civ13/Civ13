@@ -46,6 +46,7 @@ var/global/list/subsea_interconnectors
 	desc = "A shore station for a subsea cable run to the edge of the world, into another land's waters. Keyed to the same link as a station there, it trades the power each grid can spare."
 	icon = 'icons/obj/computers.dmi'
 	icon_state = "power_screen"
+	power_current = POWER_FOLLOW // it trades whatever its grid carries
 	not_movable = TRUE
 	flammable = FALSE
 	// Shared with a station in the other land: 1 to 16 of a-z, 0-9, - and _.
