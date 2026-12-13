@@ -2,7 +2,7 @@
 // python3 tests/ecology_spawning/run_linux.py . tests/power_current/probe.dm 300
 /world
 	maxx = 72
-	maxy = 34
+	maxy = 40
 	maxz = 1
 	turf = /turf/floor/plating
 	area = /area/caribbean
@@ -712,6 +712,79 @@ var/global/pc_failures = 0
 		ph_a.set_pole_height(3)
 		pc_check("raising a pole two storeys drops a wire that no longer reaches", length(ph_a.span_poles), 0)
 		pc_check("the other pole drops it too", length(ph_b.span_poles), 0)
+
+		// ---------------- wireless power (power_wireless.dm), rows 36-38
+		var/obj/structure/cable/pad_cable = pc_cable(2, 36)
+		var/obj/structure/engine/pc_tester/pad_gen = new(locate(2, 36, 1))
+		pad_gen.maxpower = 100
+		pad_gen.generator_current = POWER_AC
+		pc_attach(pad_cable, pad_gen)
+		var/obj/structure/inductive_pad/PAD = new(locate(2, 36, 1))
+		PAD.anchored = TRUE
+		pc_check("charging pad secures on its cable", PAD.attach_cable() ? 1 : 0, 1)
+		var/obj/item/weapon/cell/flat = new(locate(2, 36, 1))
+		flat.charge = 0
+		var/obj/item/computer_module/battery/lap = new(locate(2, 36, 1))
+		lap.charge = 0
+		pc_check("the pad finds both batteries", length(PAD.pad_targets()), 2)
+		pc_check("the pad starts charging", PAD.start_charging() ? 1 : 0, 1)
+		pc_check("a cell on the pad gains charge", flat.charge > 0 ? 1 : 0, 1)
+		pc_check("a laptop battery on the pad gains charge", lap.charge, 1)
+		pc_check("the charging pad shows lit", PAD.icon_state, "inductive_pad_on")
+		pc_check("the pad draws from the grid while charging", pad_cable.currentflow, 5)
+		flat.charge = flat.maxcharge
+		lap.charge = lap.max_charge
+		sleep(45)
+		pc_check("the pad stops once all is full", PAD.charging ? 1 : 0, 0)
+		pc_check("and drops its draw", pad_cable.currentflow, 0)
+		// A microwave power beam across twenty tiles.
+		var/obj/structure/cable/tx_c1 = pc_cable(9, 38)
+		var/obj/structure/cable/tx_c2 = pc_cable(10, 38)
+		var/obj/structure/engine/pc_tester/tx_gen = new(locate(9, 38, 1))
+		tx_gen.maxpower = 200
+		tx_gen.generator_current = POWER_AC
+		pc_attach(tx_c1, tx_gen)
+		var/obj/structure/power_beam_transmitter/TX = new(locate(10, 38, 1))
+		TX.set_dir(EAST)
+		TX.anchored = TRUE
+		var/obj/structure/civ_generator/power_converter/rectenna/RX = new(locate(30, 38, 1))
+		RX.set_dir(WEST)
+		RX.anchored = TRUE
+		var/obj/structure/cable/rx_c1 = pc_cable(30, 38)
+		var/obj/structure/cable/rx_c2 = pc_cable(31, 38)
+		pc_attach(rx_c1, RX)
+		var/obj/structure/pc_lamp/dc/beam_lamp = new(locate(31, 38, 1))
+		pc_attach(rx_c2, beam_lamp)
+		tx_c2.rebuild_supply()
+		RX.enabled = TRUE
+		RX.settle_generation()
+		pc_check("the rectenna finds the transmitter", RX.status, "")
+		pc_check("twenty tiles of beam deliver 70%", round(RX.efficiency, 0.01), 0.7)
+		pc_check("the rectenna feeds DC into its grid", rx_c2.grid_current, POWER_DC)
+		pc_check("the transmitter shows beaming", TX.icon_state, "power_beam_transmitter_on")
+		beam_lamp.draw_cable_power()
+		sleep(11)
+		RX.settle_generation()
+		pc_check("a lamp runs on beamed power", beam_lamp.draw_cable_power() ? 1 : 0, 1)
+		pc_check("the transmitter's grid pays for it", tx_gen.battery_charge_power > 0 || tx_c2.powerflow < 200 ? 1 : 0, 1)
+		if (!config)
+			config = new
+		if (!movementMachine)
+			movementMachine = new
+		if (!length(all_species))
+			makeDatumRefLists()
+		var/mob/living/human/walker = new(locate(20, 38, 1))
+		var/burn_before = walker.getBurnLoss()
+		sleep(11)
+		RX.settle_generation()
+		pc_check("someone in the beam stops it", RX.status, "Someone is standing in the beam.")
+		pc_check("someone in the beam is burnt", walker.getBurnLoss() > burn_before ? 1 : 0, 1)
+		walker.forceMove(locate(20, 37, 1))
+		new /turf/wall(locate(20, 38, 1))
+		sleep(11)
+		RX.settle_generation()
+		pc_check("a wall blocks the beam", findtext(RX.status, "No microwave") ? 1 : 0, 1)
+		pc_check("a rectenna turned away finds nothing", (RX.set_dir(NORTH) || TRUE) && !RX.beam_partner() ? 1 : 0, 1)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++
