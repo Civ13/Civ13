@@ -1159,6 +1159,7 @@
 #include "code\modules\1713\liminal\liminal_round.dm"
 #include "code\modules\1713\location_blurb.dm"
 #include "code\modules\1713\mags_fallout.dm"
+#include "code\modules\1713\mains_fixtures.dm"
 #include "code\modules\1713\marketplace.dm"
 #include "code\modules\1713\medical.dm"
 #include "code\modules\1713\modern_items.dm"

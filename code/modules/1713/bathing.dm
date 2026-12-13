@@ -5,9 +5,10 @@
 //   of drinking it at half the chance. Soap still takes you to 250.
 // - A sponge bath from a bucket (30 water or more) raises you to 175 at most.
 // - Every tub and shower washes to 200 (250 with soap). On Persistence maps
-//   it holds water in a tank (station_water.dm): turning it on takes a
-//   tubful (100; bronze and steel 80, the big tubs twice that) unless it is
-//   fed by running water or a pipe. Pour water in with a bucket.
+//   it holds water from the mains (mains_fixtures.dm): filling a tub takes a
+//   tubful (100; bronze and steel 80, the big tubs twice that), and a shower
+//   uses water every tick it runs. Aqueducts and pipes fill it; pour water in
+//   with a bucket.
 // - Reaching 200 from below gives "freshly bathed" (+3 mood), at most once
 //   every 20 minutes.
 
@@ -85,7 +86,7 @@
 	return water_capacity && map && map.persistence
 
 /obj/structure/shower/attack_hand(mob/M)
-	if (!on && needs_tank_water() && !station_take_water(M))
+	if (!on && needs_tank_water() && !shower_start_water(M))
 		return
 	return ..()
 

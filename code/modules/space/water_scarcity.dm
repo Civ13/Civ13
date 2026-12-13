@@ -28,14 +28,14 @@
 	volume = kept
 
 /obj/structure/shower/attack_hand(mob/M as mob)
-	if (!on && barren_world() && !istype(src, /obj/structure/shower/piped))
+	if (!on && barren_world() && !istype(src, /obj/structure/shower/piped) && !on_mains())
 		to_chat(M, SPAN_WARNING("Nothing comes out of \the [src]. There is no ground water here; use a piped shower."))
 		return
 	return ..()
 
 // A shower left running from before stops on a barren world.
 /obj/structure/shower/process()
-	if (on && barren_world() && !istype(src, /obj/structure/shower/piped))
+	if (on && barren_world() && !istype(src, /obj/structure/shower/piped) && !on_mains())
 		on = FALSE
 		update_icon()
 		return

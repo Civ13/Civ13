@@ -94,6 +94,7 @@ var/sewer_runtime_error = FALSE
 	F.drain_hollows()
 	sewer_check(abs(F.hollow_volume[1] - 2) < 0.001 && world.time < outfall.full_until, "a third inlet runs the outfall full ([F.hollow_volume[1]])")
 	var/obj/structure/toilet/T = new /obj/structure/toilet(locate(7, 5, 1))
+	T.water_store = 100000 // a cistern that never runs dry (tests/mains_fixtures covers flushing water)
 	sewer_check(!T.flush_waste(s2_poo(T.loc)) && !sewer_last_backflow, "a sewer running full in a storm backs the toilet up")
 	for (var/obj/item/weapon/reagent_containers/food/snacks/poo/P in T.loc)
 		qdel(P)
