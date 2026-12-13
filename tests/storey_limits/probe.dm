@@ -99,6 +99,8 @@ var/storey_limits_probe_checks = 0
 
 	// Every kind of support carries what its material does.
 	var/list/expected = list(
+		/obj/covers/jail/woodjail = BUILDING_TIER_BARS,
+		/obj/covers/jail/steeljail = BUILDING_TIER_BARS,
 		/obj/covers/straw_wall = BUILDING_TIER_LIGHT,
 		/obj/covers/tent = BUILDING_TIER_LIGHT,
 		/obj/covers/divider_wall = BUILDING_TIER_LIGHT,
@@ -115,7 +117,6 @@ var/storey_limits_probe_checks = 0
 		/obj/covers/wood_wall/medieval = BUILDING_TIER_WOOD,
 		/obj/covers/wood_wall/nordic = BUILDING_TIER_WOOD,
 		/obj/covers/wood_wall/oriental = BUILDING_TIER_WOOD,
-		/obj/covers/jail/woodjail = BUILDING_TIER_WOOD,
 		/obj/structure/roof_support = BUILDING_TIER_WOOD,
 		/obj/structure/simple_door/key_door/anyone/wood = BUILDING_TIER_WOOD,
 		/obj/structure/window_frame = BUILDING_TIER_WOOD,
@@ -141,7 +142,6 @@ var/storey_limits_probe_checks = 0
 		/obj/covers/vault = BUILDING_TIER_CONCRETE,
 		/obj/structure/mine_support/stone/concrete = BUILDING_TIER_CONCRETE,
 		/obj/covers/metal = BUILDING_TIER_STEEL,
-		/obj/covers/jail/steeljail = BUILDING_TIER_STEEL,
 		/obj/structure/roof_support/admin = BUILDING_TIER_STEEL)
 	for (var/path in expected)
 		var/tier = storey_limits_probe_tier(path)
@@ -201,6 +201,23 @@ var/storey_limits_probe_checks = 0
 	storey_limits_probe_assert(!storey_limits_probe_holds(soft, BUILDING_UNFOUNDED_STOREYS + 1), "soft_ground_stops_stone_at_two")
 	new /obj/covers/cobblestone(soft)
 	storey_limits_probe_assert(storey_limits_probe_holds(soft, 5), "a_stone_floor_under_the_wall_is_a_foundation")
+
+	// Jail bars keep the roof over a cell up and carry no storey above it, wood and steel alike.
+	storey_limits_probe_assert(BUILDING_TIER_BARS == 1 && BUILDING_TIER_BARS < BUILDING_TIER_LIGHT, "bars_carry_one_slab")
+	var/cell_x = 3
+	for (var/bars_path in list(/obj/covers/jail/woodjail, /obj/covers/jail/steeljail))
+		var/turf/cell = locate(cell_x, 22, 1)
+		cell_x += 6
+		storey_limits_probe_tower(cell, bars_path, /obj/structure/loft/wall/built/stone, 2)
+		var/list/cell_roof = building_slab_info(cell, list())
+		storey_limits_probe_assert(cell_roof && cell_roof[1] == 1 && cell_roof[2] == BUILDING_TIER_BARS, "bars_hold_the_roof_over_the_cell_[bars_path]")
+		storey_limits_probe_assert(!building_design_error(cell), "a_roof_may_be_built_on_bars_[bars_path]")
+		storey_limits_probe_assert(storey_limits_probe_holds(cell, 1), "bars_hold_the_floor_laid_as_that_roof_[bars_path]")
+		storey_limits_probe_assert(!storey_limits_probe_holds(cell, 2), "a_stone_wall_over_bars_carries_no_second_storey_[bars_path]")
+		// A real wall beside the bars, carried up a storey, holds the storey above the cell.
+		var/turf/beside = locate(cell.x + 1, 22, 1)
+		storey_limits_probe_tower(beside, /obj/covers/stone_wall, /obj/structure/loft/wall/built/stone, 1)
+		storey_limits_probe_assert(storey_limits_probe_holds(cell, 2), "a_wall_beside_the_bars_carries_the_storey_above_[bars_path]")
 
 	// A wide house: the quick search and the full one agree on every tile of every
 	// storey, held or not. Stone walls round a 7 by 7 room, a timber post in the

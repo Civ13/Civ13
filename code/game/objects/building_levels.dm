@@ -183,6 +183,13 @@ var/building_compiled_maxz = 0
 		return 0
 	return BUILDING_TIER_CONCRETE + building_brace_tier_bonus(src)
 
+/// Jail bars are a grille, not a wall: they keep the roof over a cell up, whatever
+/// they are made of, and a storey above it needs a wall, post or pillar of its own.
+/obj/covers/jail/building_support_tier()
+	if (!wall || incomplete || health <= 0 || gc_destroyed || gcDestroyed)
+		return 0
+	return BUILDING_TIER_BARS
+
 /turf/wall/building_support_tier()
 	return BUILDING_TIER_STONE + building_brace_tier_bonus(src)
 
