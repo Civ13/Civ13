@@ -1146,5 +1146,38 @@
     "inputs": {
       "/obj/item/stack/material/rope": 1
     }
+  },
+  "/obj/structure/light_fixture/hanging_fat_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/light_fixture/hanging_bronze_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/light_fixture/candle_wheel": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/light_fixture/crystal_chandelier": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 4,
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/light_fixture/mirror_sconce": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
   }
 }
