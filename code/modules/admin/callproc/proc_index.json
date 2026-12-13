@@ -11084,6 +11084,7 @@
 "/obj/structure/loft:sub_storey_plate_job": ["mob/user", "Returns what plating user would lay on this piece next (\"floor\", \"overhead\" or \"wall\"), or a refusal text prefixed with \"!\"."],
 "/obj/structure/loft_stairs/below_deck:hatch_view_show": ["", "Makes or redraws the picture of this hatch that the people below see."],
 "/obj/structure/loft_stairs/folding:set_folded": ["fold, mob/living/human/user", "Folds these stairs up into the ceiling (fold TRUE) or lets them down, for user. Returns TRUE if they moved."],
+"/obj/structure/loft_stairs/scaffold:scaffold_animal_refusal": ["mob/living/M", "Returns why M, an animal, can't take scaffold frame S, or null."],
 "/obj/structure/loft_stairs/scaffold:scaffold_dismantle_refusal": ["", "Returns why a hammer can't take this section down now, or null."],
 "/obj/structure/loft_stairs:climb_refusal": ["mob/living/human/H", "Returns why H cannot take these stairs now beyond the usual checks, or null."],
 "/obj/structure/loft_stairs:descent_refusal": ["mob/living/human/H", "Returns why H, at the top, cannot take these stairs back down now, or null."],
