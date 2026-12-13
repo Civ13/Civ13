@@ -198,7 +198,7 @@
 	var/obj/structure/heavy = trapdoor_heavy_cover(D)
 	var/below = user && D.door_side_of(user) == DOWN
 	if (heavy)
-		return below ? "Something heavy sits on \the [D]. It won't budge." : "\The [heavy] stands on \the [D]. Move it off first."
+		return below ? "Something heavy on top holds \the [D] shut." : "\The [heavy] stands on \the [D]. Move it off first."
 	if (!below)
 		var/obj/structure/R = trapdoor_rug_cover(D)
 		if (R)
