@@ -157,8 +157,15 @@ There are a few ways to provide the crops with water:
     except for saltwater. Accepted freshwater within two tiles keeps crops watered; empty channels do not water them. Mushrooms do not require watering.
 
   - Dig or build a **well** next to the field. A well that holds water
-    keeps every crop within three tiles of it watered. A dry or empty well
-    does not.
+    keeps every crop within three tiles of it watered, out of the water it
+    holds: each full watering of one crop costs the well about as much as
+    two drinks. A few rows cost a well next to nothing. A big field in dry
+    country can empty a well faster than it refills, and on the continents
+    it lowers the [ground water](Guide_to_Your_First_Day.md#digging-a-well)
+    under the whole neighbourhood. Rain, and fresh water or a filled channel
+    within two tiles, water the crop first and cost the well nothing. A dry
+    or empty well waters nothing, and a wilting crop beside a well tells
+    you when the well holds too little.
     
   - Dig a flooded trench from the nearest fresh water to irrigate remote
     fields. Use a suitable shovel and complete **Field Defenses** for the
