@@ -243,6 +243,24 @@ var/list/storey_flames_log = list()
 	flames_check(!!storey_fire_at(crawl, 0), "a fire under the floorboards comes up into the room")
 	flames_check(!!storey_fire_at(locate(3, 2, 1), -1), "and runs along under the boards")
 
+	// ---- a rooftop burns like its roof ----
+	flames_clear()
+	var/turf/top_wood = locate(2, 10, 1)
+	var/turf/top_clay = locate(3, 10, 1)
+	new /obj/roof(top_wood)
+	new /obj/roof/clay(top_clay)
+	for (var/turf/top_turf in list(top_wood, top_clay))
+		var/obj/structure/loft/built/roof_top/top_piece = new(top_turf)
+		top_piece.storey = 1
+		top_piece.hide_level = storey_hide_level(1)
+		top_piece.invisibility = top_piece.hide_level
+	flames_check(storey_fire_can_catch(top_wood, 1), "the rooftop of a wooden roof carries a fire")
+	flames_check(!storey_fire_can_catch(top_clay, 1), "the rooftop of a clay roof is a firebreak")
+	var/obj/effect/fire/on_clay = new(top_clay, 1)
+	flames_check(!QDELETED(on_clay) && on_clay.storey_fitting == 1, "a fire can still be lit on a clay rooftop")
+	for (var/obj/roof/top_roof in world)
+		qdel(top_roof)
+
 	// ---- no storeys at all: as before ----
 	flames_clear()
 	for (var/obj/structure/loft/P in world)

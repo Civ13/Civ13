@@ -20562,6 +20562,7 @@
 ":storey_fall_crush": ["obj/O, turf/T, landing", "O, heavy, falls through T's floor to storey landing: whoever stands under it there is crushed."],
 ":storey_fall_landing": ["turf/T, storey", "Returns the storey something falling from storey on T comes to rest on: the next floor down, or the ground (0)."],
 ":storey_fire_at": ["turf/T, level", "Returns the fire burning on storey level of T, or null."],
+":storey_fire_boards": ["obj/structure/loft/floor, turf/T", "Returns TRUE when floor, the floor of a storey on T, is wood that carries a fire. A rooftop burns like the roof it is the top of."],
 ":storey_fire_can_catch": ["turf/T, storey", "Returns TRUE when a spreading fire can catch on storey of T: unburnt wooden boards with no fire on them."],
 ":storey_fire_decal_level": ["obj/effect/decal/D", "Returns the storey the floor decal D lies on, 0 for the ground."],
 ":storey_fire_escape_beside_house": ["turf/T, storey", "Returns TRUE when a wall, or a floor or wall of storey, stands beside T to bolt a landing of that storey to."],

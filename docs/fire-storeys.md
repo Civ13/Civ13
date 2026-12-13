@@ -31,7 +31,9 @@ for it like for a table built up there.
   through wooden boards over it. A ground fire climbs the same way. A fire
   under a crawlspace's boards or a wooden deck comes up; a cellar or gallery
   fire stays down. Never downward. A wall of the storey, a stone, earth or
-  metal floor and a shut rated fire door on that storey stop it.
+  metal floor and a shut rated fire door on that storey stop it. A rooftop
+  (`roof_top`) carries fire only when the roof under it is `flammable`
+  (`storey_fire_boards`).
 - **Spent boards.** A floor tile that has burnt does not catch from a
   spreading fire for ten minutes (`storey_fire_spent`, not saved), so a fire
   sweeps a floor once. Lighting it by hand still works. This bounds how long a

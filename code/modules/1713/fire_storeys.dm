@@ -12,8 +12,9 @@
 //   next floor down; in solid earth or open water there is no fire at all.
 // - It spreads along the wooden boards of its own storey to the four tiles
 //   beside it, as a ground fire does across a wooden floor. Stone, earth, rock
-//   and metal floors do not carry it, a wall of the storey stops it, and so
-//   does a shut, rated fire door on that storey.
+//   and metal floors do not carry it, nor does the rooftop of a roof that
+//   does not burn. A wall of the storey stops it, and so does a shut, rated
+//   fire door on that storey.
 // - It climbs: a fire under wooden boards can set the storey over it alight.
 //   Stone floors, and the earth over a cellar, hold it down. It does not
 //   spread downward.
@@ -106,10 +107,18 @@ var/global/list/storey_fire_spent = null
 			return F
 	return null
 
+/// Returns TRUE when floor, the floor of a storey on T, is wood that carries a fire. A rooftop burns like the roof it is the top of.
+/proc/storey_fire_boards(obj/structure/loft/floor, turf/T)
+	if (!floor || !floor.wooden || floor.earth_bound)
+		return FALSE
+	if (istype(floor, /obj/structure/loft/built/roof_top))
+		var/obj/roof/R = locate(/obj/roof) in T
+		return R ? R.flammable : FALSE
+	return TRUE
+
 /// Returns TRUE when a spreading fire can catch on storey of T: unburnt wooden boards with no fire on them.
 /proc/storey_fire_can_catch(turf/T, storey)
-	var/obj/structure/loft/floor = storey_fire_floor(T, storey)
-	if (!floor || !floor.wooden || floor.earth_bound)
+	if (!storey_fire_boards(storey_fire_floor(T, storey), T))
 		return FALSE
 	return !storey_fire_is_spent(T, storey) && !storey_fire_at(T, storey)
 
@@ -157,8 +166,7 @@ var/global/list/storey_fire_spent = null
 	var/up = level + 1
 	if (level < 0)
 		// The boards over a crawlspace or a deck below are its own piece; earth and rock hold the fire down.
-		var/obj/structure/loft/over = storey_fire_floor(T, level)
-		if (!over || !over.wooden || over.earth_bound)
+		if (!storey_fire_boards(storey_fire_floor(T, level), T))
 			return
 		if (!up)
 			if (!storey_fire_at(T, 0))
