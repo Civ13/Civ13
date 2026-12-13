@@ -2781,6 +2781,14 @@ RECIPE: /material/iron/,lift car,/obj/structure/lift_platform/iron,12,200,1,1,co
 RECIPE: /material/iron/,steam lift engine,/obj/structure/lift_drive/steam,15,250,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,electric lift motor,/obj/structure/lift_drive/electric,10,250,1,1,construction,0,0,0,8,null
 RECIPE: /material/copper/,lift call button,/obj/structure/lift_call/button,2,40,1,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,trash chute,/obj/structure/chute_inlet,3,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,laundry chute,/obj/structure/chute_inlet/laundry,3,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,chute bin,/obj/structure/closet/crate/chute_bin,5,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,dumbwaiter,/obj/structure/closet/crate/dumbwaiter,4,100,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,iron trash chute,/obj/structure/chute_inlet/iron,3,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,iron chute bin,/obj/structure/closet/crate/chute_bin/iron,5,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/rope/,laundry hamper,/obj/structure/closet/crate/chute_bin/laundry,3,80,0,1,storage,0,0,0,8,null
+RECIPE: /material/bamboo/,laundry hamper,/obj/structure/closet/crate/chute_bin/laundry,4,80,0,1,storage,0,0,0,8,null
 RECIPE: /material/iron/,steam roller,/obj/structure/workshop_machine/steam_site/road_roller,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,slip scraper,/obj/structure/closet/crate/cart/slip_scraper,6,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/wood/,gun limber,/obj/structure/closet/crate/cart/limber,20,200,1,1,siege weapons,0,0,0,8,null

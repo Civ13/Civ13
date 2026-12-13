@@ -896,6 +896,10 @@ SUITES = {
             'code/modules/1713/room_descriptions.dm',
             'code/modules/1713/room_descriptions_view.dm',
             'code/modules/multiz/loft_storeys.dm')},
+    # Trash chutes, laundry chutes and dumbwaiters between storeys.
+    'storey_chutes': {'files': ('tests/storey_chutes/test_sources.py',),
+        'paths': ('tests/storey_chutes/', 'code/modules/multiz/storey_chutes.dm', 'icons/obj/storey_chutes.dmi',
+            'tests/sprites/create_storey_chutes.py')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (

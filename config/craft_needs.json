@@ -1081,5 +1081,12 @@
       "/obj/item/armor_part/lames/metal": 5,
       "/obj/item/armor_part/rivets": 3
     }
+  },
+  "/obj/structure/closet/crate/dumbwaiter": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 2,
+      "/obj/item/machine_part/bearing": 1
+    }
   }
 }
