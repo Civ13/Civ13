@@ -146,17 +146,20 @@ var/storey_fire_escape_probe_checks = 0
 	D.attack_hand(bob)
 	storey_fire_escape_probe_assert(D.drawn_up, "ground_cant_pull_it_down")
 
-	// Ann lets it down, steps aside, and Bob climbs it.
-	D.attack_hand(ann)
+	// Ann lets it down by clicking the landing she stands on, steps aside, and Bob climbs it.
+	var/obj/structure/loft/built/fire_escape/over = ann.loft_floor
+	storey_fire_escape_probe_assert(istype(over) && over.hung_ladder() == D, "landing_knows_its_ladder")
+	over.attack_hand(ann)
 	storey_fire_escape_probe_assert(!D.drawn_up && D.icon_state == "drop_ladder", "landing_lets_it_down")
 	ann.loft_board(L2)
 	storey_fire_escape_probe_assert(bob.loft_climb(D) && bob.loft_floor == L1, "bob_climbs_the_ladder")
-	D.AltClick(bob)
+	L1.AltClick(bob)
 	storey_fire_escape_probe_assert(D.drawn_up, "drawn_up_after_him")
 	storey_fire_escape_probe_assert(findtext(D.descent_refusal(bob), "drawn up"), "drawn_up_ladder_wont_take_him_down")
-	D.attack_hand(bob)
+	L1.attack_hand(bob)
 	storey_fire_escape_probe_assert(!D.drawn_up, "let_down_again")
-	storey_fire_escape_probe_assert(bob.loft_descend(D) && !bob.loft_floor && bob.loc == D.loc, "bob_climbs_down")
+	L1.attack_hand(bob)
+	storey_fire_escape_probe_assert(!bob.loft_floor && bob.loc == D.loc, "landing_click_climbs_down")
 	D.AltClick(bob)
 	storey_fire_escape_probe_assert(D.drawn_up, "pushed_up_from_the_ground")
 

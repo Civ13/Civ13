@@ -11156,6 +11156,7 @@
 "/obj/structure/liminal_gate:release": ["", "Opens the gate, making it passable. Returns FALSE if it is already open."],
 "/obj/structure/loft/below_deck:below_deck_dark_show": ["", "Makes this tile's dark shade if it has none, on the planking's own tile."],
 "/obj/structure/loft/below_deck:set_lit": ["lit", "Darkens this tile for the people below, or lifts the dark when lit is TRUE."],
+"/obj/structure/loft/built/fire_escape:hung_ladder": ["", "Returns the drop ladder hung under this landing, or null."],
 "/obj/structure/loft/cellar/rock:rock_floor_on": ["new_storey", "Puts this new gallery floor on storey: drawn for that storey only, and marked dug for sight (storey_rock_index.dm)."],
 "/obj/structure/loft:drops_items_when_gone": ["", "Returns TRUE when loose things on this floor fall once the last floor of its storey on the tile goes."],
 "/obj/structure/loft:habitat_piece_on": ["new_storey", "Puts this piece on storey of its tile."],
