@@ -45,7 +45,10 @@
 	return POWER_PYLON_SPAN
 
 /obj/structure/power_point/pole/pylon/span_rise()
-	return POWER_PYLON_RISE
+	return POWER_PYLON_RISE + (pole_height - 1) * 16
+
+/obj/structure/power_point/pole/pylon/max_pole_height()
+	return 4
 
 /obj/structure/power_point/pole/pylon/carries_tier(tier)
 	return tier == POWER_TIER_HV

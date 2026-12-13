@@ -21,7 +21,8 @@
 	return finish_color && world.realtime - finish_applied > (finish_kind ? era_paint_life(finish_kind) : FINISH_LIFE)
 
 /obj/covers/home_finished()
-	return finish_color && !finish_faded()
+	// Wallpaper and wall tiles count too (wallpaper.dm).
+	return (finish_color && !finish_faded()) || wall_surface_finished()
 
 // Which covers take a coat: every built wall, and laid floors that are not
 // roads, bridges, carpets, thatch or mats.
@@ -77,6 +78,9 @@
 	var/colour = finish_container_color(C)
 	if (!colour)
 		return FALSE
+	if (wall_surface)
+		to_chat(user, "<span class='warning'>Paint won't take over \the [src]'s [wall_surface == "tiles" ? "tiles" : "paper"]. Strip it with a crowbar first.</span>")
+		return TRUE
 	var/datum/reagent/paint/kind = finish_container_paint(C)
 	if (!era_paint_known(user, kind.id))
 		to_chat(user, "<span class='warning'>You don't know how to work [kind.name] onto a wall.</span>")
@@ -130,6 +134,13 @@
 
 // A pigment stirred into limewash tints all of it.
 /obj/item/pigment/afterattack(atom/target, mob/user, proximity_flag, params)
+	// A pigment prints wallpaper on paper and colours a tiled wall's glaze (wallpaper.dm).
+	if (proximity_flag && istype(target, /obj/item/weapon/paper) && wallpaper_print_roll(src, target, user))
+		return TRUE
+	if (proximity_flag && istype(target, /obj/covers))
+		var/obj/covers/tiled = target
+		if (tiled.wall_tint_tiles(src, user))
+			return TRUE
 	if (!proximity_flag || !istype(target, /obj/item/weapon/reagent_containers) || !finish_container_color(target, 1))
 		return ..()
 	if (pigment_uses <= 0 || !pigment_colors.len)

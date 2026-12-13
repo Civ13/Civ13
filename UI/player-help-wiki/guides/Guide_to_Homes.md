@@ -9,7 +9,7 @@ A room is the roofed space around you, closed in by walls, doors and windows. Ea
 | Comfort | What counts |
 | --- | --- |
 | A covered floor | Wood, stone, marble, tiles, carpet, woven rugs or mosaics over at least half the floor |
-| Finished walls | At least half the walls limewashed or painted (see below) |
+| Finished walls | At least half the walls limewashed, painted, papered or tiled (see below) |
 | A light | A lamp, lantern, brazier, torch stand or fireplace |
 | A bed, a seat and a table | All three; a bedroll is not a bed |
 | A work of art | A painting, a tapestry, a woven rug, a glazed or painted pot set down, a statue, a figurine set down, a mosaic, a stained glass window, clipped topiary, a flower bed in bloom or rock art, in the room or on its walls |
@@ -48,7 +48,7 @@ Each floor of a house is good for something:
 
 ## Upkeep
 
-Keep the room clean and the walls in repair, and renew the wash on the walls now and then. Rubbish, stains, cracked walls and things left lying about each cost the room a point until you deal with them. Walls weather over the years and can be repaired with their building material (see **[Construction](Guide_to_Construction.md)**).
+Keep the room clean and the walls in repair, renew the paint on the walls now and then, and keep papered rooms dry. Rubbish, stains, cracked walls and things left lying about each cost the room a point until you deal with them. Walls weather over the years and can be repaired with their building material (see **[Construction](Guide_to_Construction.md)**).
 
 ## Limewash, paint and stain
 
@@ -59,7 +59,44 @@ Keep the room clean and the walls in repair, and renew the wash on the walls now
 
 On walls and stone floors it is a wash or paint. On wooden floors it soaks in as a stain, and plain limewash gives limed, pale wood. Roads, bridges, carpets, thatch and mats cannot be coated.
 
-A coat lasts about two weeks. After that it looks worn and patchy, and the walls no longer count as finished until you give them a fresh coat.
+A coat of limewash lasts about two weeks. After that it looks worn and patchy, and the walls no longer count as finished until you give them a fresh coat.
+
+### Better paints
+
+Stir limewash with other things to make paints that last longer. Each is coloured with a pigment the same way, and goes on 5 units to a wall or floor:
+
+| Paint | Mix | Research | Lasts |
+| --- | --- | --- | --- |
+| Distemper | 2 limewash, 1 milk | Stone Masonry | About two weeks |
+| Oil paint | 2 limewash, 1 linseed oil | Fine Arts & Leisure | About six weeks |
+| Emulsion | 2 limewash, 1 latex, 1 water | Industrial Plastics | About three months |
+
+Examining a wall names its paint. Walls can be plastered first for a smooth face (see **[Keeping a building warm](Guide_to_Construction.md#keeping-a-building-warm)**); with no paint, plaster shows its own colour.
+
+## Wallpaper and wall tiles
+
+**Wallpaper.**
+
+1. Use a **pigment** on a sheet of paper and choose a pattern to print a roll of wallpaper in that colour.
+2. Mix wallpaper paste: stir flour into twice as much water in a bucket or pot (2 units of flour in 4 of water makes 6 paste). Use the roll on an open container holding at least 5 paste.
+3. Use the pasted roll on a plastered or wooden wall, not on Harm intent.
+
+The patterns you can print depend on what you know:
+
+| Patterns | Research |
+| --- | --- |
+| Painted cloth, fleur-de-lis | Tailoring |
+| Damask, toile, chinoiserie, regency stripe | Printing Press |
+| Floral, trellis, leaf | Factories |
+| Art deco | Modern Construction |
+| Geometric | Industrial Plastics |
+| Vinyl | Synthetic Fabrics |
+
+A papered wall counts as finished. Paper does not like damp: in a draughty room, one open to the weather, or an unheated room in winter or the wet season, it starts to peel after a few days and then peels badly. Badly peeling paper no longer counts. Hang a fresh roll over it, and keep the room closed and heated.
+
+**Wall tiles.** With Glassworking, use 2 terracotta on a plastered or stone, brick or earth wall, not on Harm intent, and choose square, metro or small mosaic tiles. Tiles count as finished, never peel and never wear out. Use a pigment on a tiled wall to colour the glaze.
+
+Paint does not go over paper or tiles. A crowbar, not on Harm intent, strips paper or tiles off a wall, and a second go strips the plaster underneath.
 
 ## Dyed furniture and curtains
 

@@ -4,6 +4,8 @@
 // Height of the pole-top insulator above the icon centre, in pixels: the
 // wire row of icons/obj/power_distribution.dmi "utility_pole" is 26 up the tile.
 #define POWER_SPAN_RISE 10
+// How much higher the wire hangs for each storey a pole stands taller, in pixels.
+#define POWER_SPAN_STOREY_RISE 16
 
 // Draws one wire to each partner in span_poles. A pair is drawn once, by the
 // pole whose reference sorts first, so two poles never stack the same wire.
@@ -45,6 +47,7 @@
 
 /// Returns the height of this pole's wire insulators above its tile centre, in pixels.
 /obj/structure/power_point/pole/proc/span_rise()
-	return POWER_SPAN_RISE
+	return POWER_SPAN_RISE + (pole_height - 1) * POWER_SPAN_STOREY_RISE
 
 #undef POWER_SPAN_RISE
+#undef POWER_SPAN_STOREY_RISE

@@ -164,6 +164,9 @@
 	var/layer_text = wall ? wall_layer_examine() : null
 	if (layer_text)
 		to_chat(user, "<span class='notice'>[layer_text]</span>")
+	var/surface_text = wall ? wall_surface_examine() : null
+	if (surface_text)
+		to_chat(user, "<span class='notice'>[surface_text]</span>")
 	if (!wall || !service_chase)
 		return
 	var/obj/structure/cable/C = service_cable()

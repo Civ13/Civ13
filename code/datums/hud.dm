@@ -52,6 +52,8 @@
 		"mode" = 				list("type" = /obj/screen/mode,	   "loc" = "16,5"),
 		"secondary attack" = 	list("type" = /obj/screen/kick_jump_bite,	   "loc" = "16,4"),
 		"m_intent" = 			list("type" = /obj/screen/mov_intent, "loc" = "16,3"),
+		// Stand / crouch / prone (stance_speed.dm); the speed button is "m_intent".
+		"stance" = 				list("type" = /obj/screen/stance,	 "loc" = "-2,9"),
 		"throw" = 				list("type" = /obj/screen/HUDthrow,   "loc" = "16,2"),
 		"pull" = 				list("type" = /obj/screen/pull,	   "loc" = "16,2"),
 		"drop" = 				list("type" = /obj/screen/drop,	   "loc" = "16,2"),
@@ -133,6 +135,8 @@
 		"drop" = 				list("type" = /obj/screen/drop,	   "loc" = "14,2"),
 		"resist" = 				list("type" = /obj/screen/resist,	 "loc" = "14,2"),
 		"m_intent" = 			list("type" = /obj/screen/mov_intent, "loc" = "14,1"),
+		// Stand / crouch / prone (stance_speed.dm); the speed button is "m_intent".
+		"stance" = 				list("type" = /obj/screen/stance,	 "loc" = "10,2"),
 		"secondary attack" = 	list("type" = /obj/screen/kick_jump_bite,	   "loc" = "11,1"),
 		"mode" = 				list("type" = /obj/screen/mode,	   "loc" = "10,1"),
 		"tactic" = 				list("type" = /obj/screen/tactic,	 "loc" = "9,1"),
@@ -235,6 +239,8 @@
 		"harm" = 				list("type" = /obj/screen/fastintent/harm,	 "loc" = "EAST-2,SOUTH:2"),
 		"grab" = 				list("type" = /obj/screen/fastintent/grab,	 "loc" = "EAST-2,SOUTH:2"),
 		"m_intent" = 			list("type" = /obj/screen/mov_intent, "loc" = "EAST,SOUTH+3:26"),
+		// Stand / crouch / prone (stance_speed.dm); the speed button is "m_intent".
+		"stance" = 				list("type" = /obj/screen/stance,	 "loc" = "EAST-1,SOUTH+4:26"),
 		"damage zone" = 		list("type" = /obj/screen/zone_sel3,   "loc" = "EAST,SOUTH:2", "icon" = 'icons/mob/screen/zone_sel_console.dmi'),
 		"tactic" = 				list("type" = /obj/screen/tactic,	 "loc" = "EAST-3,SOUTH+1:2"),
 		"combat stance" = 		list("type" = /obj/screen/combat_stance,	 "loc" = "EAST-1,SOUTH:2"),
@@ -320,6 +326,8 @@
 		"throw"	   = list("type" = /obj/screen/HUDthrow,   "loc" = "13,1"),
 		"pull"		= list("type" = /obj/screen/pull,	   "loc" = "13,1"),
 		"m_intent"	= list("type" = /obj/screen/mov_intent, "loc" = "14,1"),
+		// Stand / crouch / prone (stance_speed.dm); the speed button is "m_intent".
+		"stance"		= list("type" = /obj/screen/stance,	 "loc" = "14,2"),
 		"secondary attack"   = list("type" = /obj/screen/kick_jump_bite,	   "loc" = "11,1"),
 		"mode"		= list("type" = /obj/screen/mode,	   "loc" = "10,1"),
 		"tactic"	  = list("type" = /obj/screen/tactic,	 "loc" = "9,1"),
@@ -402,6 +410,8 @@
 		"throw"	   = list("type" = /obj/screen/HUDthrow,   "loc" = "12,1"),
 		"pull"		= list("type" = /obj/screen/pull,	   "loc" = "12,1"),
 		"m_intent"	= list("type" = /obj/screen/mov_intent, "loc" = "14,1"),
+		// Stand / crouch / prone (stance_speed.dm); the speed button is "m_intent".
+		"stance"		= list("type" = /obj/screen/stance,	 "loc" = "14,2"),
 		"secondary attack"   = list("type" = /obj/screen/kick_jump_bite,	   "loc" = "11,1"),
 		"mode"		= list("type" = /obj/screen/mode,	   "loc" = "10,1"),
 		"tactic"	  = list("type" = /obj/screen/tactic,	 "loc" = "9,1"),
