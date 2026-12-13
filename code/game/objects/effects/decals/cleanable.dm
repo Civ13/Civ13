@@ -14,6 +14,8 @@
 	..()
 	cleanables += src
 	cleanable_cell_file()
+	if (!restoring)
+		cleanable_pile_note()
 	schedule_environment_decay()
 
 /obj/effect/decal/cleanable/Destroy()
@@ -39,6 +41,7 @@
 	..()
 	unregister_decay()
 	cleanable_cell_file()
+	cleanable_pile_note()
 	schedule_environment_decay()
 
 /obj/effect/decal/cleanable/Del()

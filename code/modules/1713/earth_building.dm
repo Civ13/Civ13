@@ -196,21 +196,22 @@
 /obj/covers/adobe_wall/seasonal_construction_lifetime()
 	return wall && !incomplete ? EARTH_WALL_SEASONS : 0
 
+// Lime plaster (wall_layers.dm) keeps the rain off as well as a coat does.
 /obj/covers/cob_wall/seasonal_construction_rate()
-	return ..() * (home_finished() ? 1 : 2)
+	return ..() * (home_finished() || wall_plaster == "lime" ? 1 : 2)
 
 /obj/covers/adobe_wall/seasonal_construction_rate()
-	return ..() * (home_finished() ? 1 : 2)
+	return ..() * (home_finished() || wall_plaster == "lime" ? 1 : 2)
 
 /obj/covers/cob_wall/examine(mob/user)
 	..()
-	if (!incomplete && !home_finished())
-		to_chat(user, SPAN_NOTICE("The bare earth weathers quickly. A coat of limewash would protect it."))
+	if (!incomplete && !home_finished() && wall_plaster != "lime")
+		to_chat(user, SPAN_NOTICE("The bare earth weathers quickly. Limewash or lime plaster would protect it."))
 
 /obj/covers/adobe_wall/examine(mob/user)
 	..()
-	if (!incomplete && !home_finished())
-		to_chat(user, SPAN_NOTICE("The bare earth weathers quickly. A coat of limewash would protect it."))
+	if (!incomplete && !home_finished() && wall_plaster != "lime")
+		to_chat(user, SPAN_NOTICE("The bare earth weathers quickly. Limewash or lime plaster would protect it."))
 
 /// Asks user what the finished earth wall W becomes: a wall, a doorway or a window.
 /proc/earth_wall_finish_shape(obj/covers/W, mob/user, doorway_type, window_type)

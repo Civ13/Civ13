@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Preview the drawn lift ride and the drop ladder slide as GIFs.
+"""Preview the drawn lift ride as a GIF.
 
 Plays the motion of storey_lifts.dm (storey_glide_start / storey_glide_settle)
-and storey_fire_escape.dm (slide_drawn) with the numbers read from their
-#defines, the same easings, and the game's own sprites, sampled at display
+with the numbers read from its #defines, the same easings, and the game's own sprites, sampled at display
 scale. It is a preview for art review, not a Dream Seeker capture: storeys are
 shown the way the code describes them (one tile, the other storey hidden).
 
     python3 tests/storey_lifts/render_motion.py OUT_DIR
 
-Writes lift_ride.gif, lift_ride_sheet.png, drop_ladder.gif and
-drop_ladder_sheet.png. Pillow only; nothing is random, so a rerun writes the
+Writes lift_ride.gif and lift_ride_sheet.png. The drop ladder's slide is drawn
+frames: tests/sprites/create_fire_escape.py --motion OUT_DIR previews it. Pillow only; nothing is random, so a rerun writes the
 same pictures.
 """
 import math
@@ -22,7 +21,6 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 LIFTS = (ROOT / 'code/modules/multiz/storey_lifts.dm').read_text()
-ESCAPE = (ROOT / 'code/modules/multiz/storey_fire_escape.dm').read_text()
 
 TILE = 32
 SCALE = 4
@@ -39,10 +37,6 @@ def define(source, name):
 DRIFT = define(LIFTS, 'STOREY_LIFT_DRIFT')
 ARRIVE = define(LIFTS, 'STOREY_LIFT_ARRIVE')
 SETTLE = define(LIFTS, 'STOREY_LIFT_SETTLE')
-UP_SCALE = define(ESCAPE, 'DROP_LADDER_UP_SCALE')
-DROP_TIME = define(ESCAPE, 'DROP_LADDER_DROP_TIME')
-HAUL_TIME = define(ESCAPE, 'DROP_LADDER_HAUL_TIME')
-JOLT = 0.0  # no landing jolt: the ladder stops dead (slide_drawn, Val 2026-12-13)
 
 
 def sine_in(u):
@@ -51,10 +45,6 @@ def sine_in(u):
 
 def sine_out(u):
     return math.sin(u * math.pi / 2)
-
-
-def quad_in(u):
-    return u * u
 
 
 def state(sheet_path, name, direction=0):
@@ -223,96 +213,10 @@ def lift_ride(out):
     return total
 
 
-# -------------------------------------------------------------- drop ladder
-
-LADDER_UP_HOLD = 10.0
-LADDER_DOWN_HOLD = 15.0
-LADDER_END_HOLD = 5.0
-
-
-def ladder_pose(t):
-    """Returns (icon_state, vertical scale, pixel_z) of the ladder at t ds."""
-    if t < LADDER_UP_HOLD:
-        return 'drop_ladder_up', 1.0, 0.0
-    t -= LADDER_UP_HOLD
-    if t < DROP_TIME:
-        return 'drop_ladder', UP_SCALE + (1 - UP_SCALE) * quad_in(t / DROP_TIME), 0.0
-    t -= DROP_TIME
-    if t < JOLT:
-        return 'drop_ladder', 1.0, -t / JOLT
-    if t < 2 * JOLT:
-        return 'drop_ladder', 1.0, -(2 * JOLT - t) / JOLT
-    t -= 2 * JOLT
-    if t < LADDER_DOWN_HOLD:
-        return 'drop_ladder', 1.0, 0.0
-    t -= LADDER_DOWN_HOLD
-    if t < HAUL_TIME:
-        return 'drop_ladder', 1 - (1 - UP_SCALE) * sine_in(t / HAUL_TIME), 0.0
-    return 'drop_ladder_up', 1.0, 0.0
-
-
-def squashed(img, scale):
-    """The sprite at display scale, squashed towards the head of its tile (drop_ladder_up_matrix)."""
-    size = TILE * SCALE
-    out = Image.new('RGBA', (size, size))
-    out.alpha_composite(img.resize((size, max(1, round(size * scale))), Image.NEAREST))
-    return out
-
-
-def drop_ladder(out):
-    ground = floor(state('icons/turf/floors.dmi', 'cobble_horizontal'), 5, 5)
-    above = floor(state('icons/turf/floors.dmi', 'cobble_horizontal'), 5, 5)
-    above = Image.eval(above, lambda v: int(v * 0.55)).convert('RGBA')
-    landing = big(state('icons/obj/fire_escape.dmi', 'landing'))
-    for x in range(-1, 4):
-        put(above, landing, x, 1)
-    sprites = {name: big(state('icons/obj/fire_escape.dmi', name)) for name in ('drop_ladder', 'drop_ladder_up')}
-    labels = ('From the ground', 'From the landing over it')
-    total = LADDER_UP_HOLD + DROP_TIME + 2 * JOLT + LADDER_DOWN_HOLD + HAUL_TIME + LADDER_END_HOLD
-    frames = []
-    t = 0.0
-    while t < total - 1e-6:
-        name, scale, z = ladder_pose(t)
-        ladder = squashed(sprites[name], scale)
-        panels = []
-        for base in (ground, above):
-            world = base.copy()
-            put(world, ladder, 1, 1, z)
-            panels.append(view(world))
-        down = LADDER_UP_HOLD
-        haul = down + DROP_TIME + 2 * JOLT + LADDER_DOWN_HOLD
-        if t < down:
-            note = 'drawn up'
-        elif t < down + DROP_TIME:
-            note = f'let down: {DROP_TIME / 10:g} s, quad ease-in'
-        elif t < down + DROP_TIME + 2 * JOLT:
-            note = 'lands: 1 px jolt, 0.1 s down and 0.1 s back'
-        elif t < haul:
-            note = 'let down'
-        elif t < haul + HAUL_TIME:
-            note = f'hauled up: {HAUL_TIME / 10:g} s, sine ease-in'
-        else:
-            note = 'drawn up'
-        frames.append(layout(panels, labels, t, note))
-        t += FRAME_DS
-    save(frames, out / 'drop_ladder.gif')
-    at = lambda ds: int(round(ds / FRAME_DS))
-    down = LADDER_UP_HOLD
-    haul = down + DROP_TIME + 2 * JOLT + LADDER_DOWN_HOLD
-    sheet_of(frames,
-        [0, at(down), at(down + DROP_TIME * 2 / 3), at(down + DROP_TIME + JOLT), at(down + DROP_TIME + 2 * JOLT),
-            at(haul + HAUL_TIME * 0.6), at(haul + HAUL_TIME) - 1, at(haul + HAUL_TIME)],
-        ['drawn up', 'let go: full ladder, squashed', 'two thirds of the drop', 'landed: stops dead', 'let down',
-            'hauling: three fifths of the time', 'last frame of the haul', 'drawn up: the picture changes'],
-        out / 'drop_ladder_sheet.png')
-    return total
-
-
 def main():
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     print('lift_ride.gif', lift_ride(out) * 100, 'ms')
-    print('drop_ladder.gif', drop_ladder(out) * 100, 'ms')
 
 
 if __name__ == '__main__':

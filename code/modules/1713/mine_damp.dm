@@ -112,7 +112,8 @@ var/global/list/mine_fans = null
 		// Only what is on the damp's own storey of the tile.
 		if (storey_of(A) != storey)
 			continue
-		if (isflamesource(A))
+		// A torch, a lamp without gauze, or a fire burning in the gallery (fire_storeys.dm).
+		if (isflamesource(A) || istype(A, /obj/effect/fire))
 			return TRUE
 		if (ishuman(A))
 			var/mob/living/human/H = A
