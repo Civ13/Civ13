@@ -161,6 +161,7 @@ var/storey_fire_escape_probe_checks = 0
 	storey_fire_escape_probe_assert(D.drawn_up, "pushed_up_from_the_ground")
 
 	// The slide ends on the new picture.
+	bob.forceMove(locate(13, 10, 1))
 	D.set_drawn_up(FALSE, null)
 	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder" && storey_fire_escape_probe_unsquashed(D), "let_down_ends_let_down")
 	D.set_drawn_up(TRUE, null)
