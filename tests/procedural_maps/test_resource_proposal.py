@@ -13,6 +13,8 @@ ROOT=Path(__file__).resolve().parents[2]
 CURRENT_FRAGMENT_SUCCESSORS={
     'var/flint_amount = 5':'var/tmp/datum/resource_stock/flint_stock = null // five flints',
     'flint_amount--':'stock.take()',
+    # Felling moved into finish_felling(), whose log_yield() still returns 7.
+    'dropwood.amount = 7':'finish_felling()',
 }
 
 
