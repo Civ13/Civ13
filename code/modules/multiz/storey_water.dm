@@ -12,6 +12,9 @@
 // - A storey of a building on land: a crawlspace fills with any floodwater
 //   (full at waist-deep), a loft once the flood stands higher than a storey
 //   (STOREY_HEIGHT_LEVELS) for each storey above the ground.
+// - A cellar or mine dug into the ground: groundwater seepage and floodwater
+//   poured down its steps (1713/flood_storey_cellars.dm), less what bailing
+//   and pumps keep out.
 //
 // The share is 0 (dry) to 1 (filled to the ceiling). Someone on a storey
 // wades from STOREY_WATER_WET and runs out of air at STOREY_WATER_FULL.
@@ -39,6 +42,13 @@
 		if (storey < 0)
 			return below_deck_flood_share(T, storey)
 		return L.storey_water_at(T, storey)
+	// A cellar or mine dug into the ground takes water only by seepage and down
+	// its steps (1713/flood_storey_cellars.dm): the earth round it keeps the
+	// flood on the street out.
+	if (storey < 0 && map && storey_dug_open(T, storey))
+		var/datum/river_flood/F = map.river_flood()
+		if (F && T.z == F.z_level)
+			return F.storey_cellar_share(T, storey)
 	var/depth = flood_depth_at(T)
 	if (depth <= 0)
 		return 0
