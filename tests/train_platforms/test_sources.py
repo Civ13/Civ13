@@ -544,7 +544,7 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertIn('/obj/structure/closet/ice_house/reefer\n', stock)
         self.assertIn('/obj/structure/closet/ice_house/cold_locker\n', stock)
         self.assertIn('else if (istype(loc, /obj/structure/closet/ice_house))', food)
-        self.assertIn('decaytimer += IH.is_cold() ? 50 : 300', food)
+        self.assertIn('step = IH.is_cold() ? 50 : 300', food)
         self.assertNotIn('train_', food)
         self.assertIn('var/melt_after = slow_melt() ? ICE_HOUSE_MELT_SECONDS_UNDERGROUND : ICE_HOUSE_MELT_SECONDS', ice)
         self.assertIn('/obj/structure/closet/ice_house/proc/slow_melt()\n\treturn underground()', ice)

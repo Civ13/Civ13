@@ -67,10 +67,10 @@ def main():
             source = source.replace(original, generated[suffix].name)
         if args.probe in ('storage', 'cutting'):
             food = (root / 'code/modules/reagents/reagent_containers/food.dm').read_text(encoding='utf-8')
-            wait = 'spawn(rand(590,610))'
+            wait = '#define FOOD_DECAY_MINUTE 600 // world time between age charges'
             if food.count(wait) != 1:
                 raise RuntimeError('Food wait marker changed')
-            food = food.replace(wait, 'spawn(2)')
+            food = food.replace(wait, '#define FOOD_DECAY_MINUTE 2')
             if args.can_negative_control:
                 guard = 'else // Closed cans already returned above; opened cans age like ordinary storage.'
                 if food.count(guard) != 1:

@@ -26,7 +26,7 @@ class SmallAncientSource(unittest.TestCase):
 
     def test_kiln_and_ice_house_hooks(self):
         self.assertIn('CT.fire_tablet()', read('code/game/objects/structures/kitchen/oven.dm'))
-        self.assertIn('decaytimer += IH.is_cold() ? 50 : 300', read('code/modules/reagents/reagent_containers/food.dm'))
+        self.assertIn('step = IH.is_cold() ? 50 : 300', read('code/modules/reagents/reagent_containers/food.dm'))
 
     def test_recipes_are_researched(self):
         recipes = read('config/crafting/material_recipes_global.txt')

@@ -66,13 +66,13 @@
 	reference.decaytimer = 80000
 	food_check(world.time == start, "restore and reference fit within one scheduler tick")
 	sleep(25)
-	var/first_restored = released.decaytimer - 80000
-	var/first_reference = reference.decaytimer - 80000
+	var/first_restored = released.food_age() - 80000
+	var/first_reference = reference.food_age() - 80000
 	world.log << "DECAY_RATE first restored=[first_restored] reference=[first_reference]"
 	food_check(first_restored == 600 && first_reference == 600, "first sample observes one age charge in each item")
 	sleep(20)
-	var/second_restored = released.decaytimer - 80000
-	var/second_reference = reference.decaytimer - 80000
+	var/second_restored = released.food_age() - 80000
+	var/second_reference = reference.food_age() - 80000
 	world.log << "DECAY_RATE second restored=[second_restored] reference=[second_reference]"
 	food_check(second_reference == 1200, "reference observes two ordinary age charges")
 	food_check(second_restored == second_reference, "restored rack food ages at the single ordinary rate")
