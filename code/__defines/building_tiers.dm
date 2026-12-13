@@ -8,6 +8,7 @@
 // tenements of ten, early reinforced concrete of twenty, and steel frames as
 // far as storeys can be drawn. On a map whose buildings still go up as real
 // levels the level budget (map.building_levels) stops a building first.
+#define BUILDING_TIER_BARS 1       /// jail bars: the roof over a cell and no storey above it
 #define BUILDING_TIER_LIGHT 2      /// straw, cloth, paper, bamboo, earth and snow walls
 #define BUILDING_TIER_WOOD 4       /// timber walls, wooden beams, doors
 #define BUILDING_TIER_CLAY 6       /// mud brick and clay block
