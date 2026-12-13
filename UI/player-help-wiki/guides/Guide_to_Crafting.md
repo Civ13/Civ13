@@ -726,6 +726,15 @@ side of a tile takes one piece. A wrench cannot unfasten a fixed piece: choose
 **Fix to Wall** again with a hammer to take it down, and it stands on the floor
 as before.
 
+A fixed piece sits back against the wall but never over it: a full-width desk
+or bench stays where it is and only stops blocking the tile.
+
+Sinks, kitchen sinks, toilets, urinals and showers go on the wall by
+themselves. Build one beside a wall, facing that wall, and it turns its back to
+the wall and sits flush against it. A urinal cannot go on a wall to its south.
+**Fix to Wall** with a hammer takes one down or puts it back. Wells, puddles,
+latrines, outhouses and baths stand free.
+
 ### Parts cabinet
 
 A wooden cabinet of small labelled drawers for crafting parts: gear sets,
