@@ -128,7 +128,7 @@ class SoilRecoveryWake(unittest.TestCase):
 
     def test_only_depleted_soil_is_registered(self):
         self.assertIn('if (soil_nutrition >= max_soil_nutrition)\n\t\treturn', self.schedule)
-        self.assertIn('soil_recovery_pending += src', self.schedule)
+        self.assertIn('soil_recovery_queue().schedule(src, soil_recovery_deadline)', self.schedule)
         self.assertIn('if (soil_nutrition >= max_soil_nutrition)\n\t\tsoil_recovery_unregister()', self.recover)
 
     def test_first_wait_is_spread_and_later_waits_keep_the_period(self):

@@ -285,6 +285,44 @@ so Gaia's level 1 or a dug cave) is the cellar level, cached as
 Cellar water is drawn like floodwater when a player is on the cellar level.
 Nothing ticks.
 
+## Cellars on storeys
+
+`flood_storey_cellars.dm`. On a land with one level there is no cellar level:
+a cellar is a storey dug under its own tiles and a mine is rock storeys under
+that (docs/rock-storeys.md). `storey_water_share()` asks
+`storey_cellar_share()` for a dug storey (an `earth_bound` floor piece that
+is not a wall) on the flood level, and gets the share of it under water, 0 to
+1. A storey is 1.5 levels of water high, so the old depths carry over.
+
+- Seepage: as above, from the bank of the ground tile over the cellar
+  (`ground_seep_under()`), at most 0.45 levels, a share of 0.3 (knee). It
+  seeps into every earth storey; rock storeys take none.
+- Pouring: floodwater standing at the head of a way down (cellar steps, rock
+  steps or a shaft ladder: any `/obj/structure/loft_stairs` leading down
+  into a dug storey, listed in `loft_stairs_all`) pours down it. From the
+  foot of each pouring way down the water reaches 3 more tiles of the open
+  storey a minute, up to 30 and at most 400 tiles, roof-high (1) except for
+  a waist-deep edge (0.5). Undug earth, rock and storey walls stop it. A
+  flooded storey pours on down any steps that lead deeper in the same pass.
+  When the head runs dry the reach shrinks a tile a minute. Worked out at
+  most once a minute, on demand, and unsaved (`storey_pour_update`).
+- A cellar with no flooded way down only seeps, even under a flooded street.
+  A crawlspace under a floor is not dug into the earth and still fills with
+  the flood over it.
+- Bailing: an open container used on a seeping cellar floor keeps that tile
+  and the 8 around it dry on that storey for 10 minutes (`storey_bailed`,
+  unsaved). It does nothing against poured floodwater.
+- Pumps: a `cellar_pumps` entry keeps the tiles within its `cellar_reach` on
+  its own storey (`storey_fitting`) dry while it works.
+  `storey_cellars_minute()`, called from `step_minute()`, runs
+  `cellar_minute()` for the pumps on dug storeys, so a steam pump burns its
+  fuel and a sump pump's float switch feels the water there. A pump beside a
+  flooded rock passage is run by the passage step instead
+  (docs/rock-storeys.md).
+- People on a flooded storey wade from a share of 0.25 and run out of air at
+  the roof (`storey_water_tick`). The water is not drawn yet: examine the
+  floor to see how deep it stands.
+
 ## Pumps
 
 `flood_pumps.dm`. Cellar pumps are `cellar_pumps` entries on the cellar level;
@@ -299,7 +337,8 @@ switched) so depth lookups stay cheap.
   (same fuel table as the steam sewer pump).
 - **Sump pump** (4 steel, Utilities), reach 3, 15 power from a cable or an
   outlet. Its float switch runs it only while `seep_depth_at(T, TRUE)` (the
-  depth as if nothing pumped) is above 0. On mains it charges its battery
+  depth as if nothing pumped; `storey_cellar_share(T, storey, TRUE)` on a
+  dug storey) is above 0. On mains it charges its battery
   5 minutes a minute up to 60; without power it runs a minute of battery a
   minute.
 - **Windmill pump** (12 wood, Watermills): a water lift on a hollow's edge
@@ -400,5 +439,6 @@ tiles around you, blue where the water is now).
     python3 tests/ecology_spawning/run_linux.py . tests/sewers/s3_probe.dm
     python3 tests/ecology_spawning/run_linux.py . tests/river_flow/defences_probe.dm
     python3 tests/ecology_spawning/run_linux.py . tests/river_flow/cellar_probe.dm
+    python3 tests/ecology_spawning/run_linux.py . tests/river_flow/storey_cellar_probe.dm
     python3 tests/ecology_spawning/run_linux.py . tests/river_flow/works_probe.dm
     python3 tests/durable_map_migration/run.py --byond-bin <dir>
