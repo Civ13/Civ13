@@ -36,6 +36,7 @@ var/global/list/scholar_node_disciplines = scholar_node_disciplines_table()
 	"glassworking" = "natural_science",
 	"optics_instruments" = "natural_science",
 	"electricity" = "natural_science",
+	"hv_transmission" = "natural_science",
 	"combustion" = "natural_science",
 	"nuclear_power" = "natural_science",
 	"atomic_piles" = "natural_science",

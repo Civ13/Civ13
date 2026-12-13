@@ -107,3 +107,17 @@ the grid draws past its rating and is rewired with a cable coil. A breaker
 (50 kW-250 MW) trips the same way and is closed by hand. An isolator never
 trips; it opens and closes by hand to split a grid or make a section dead.
 When several devices on one grid are passed, only the lowest-set one opens.
+
+## Transmission
+
+High-voltage (HV) cable (`machinery/power_transmission.dm`, High Voltage
+Transmission node) loses a hundredth of MV's share per tile and is rated
+500 MW. It joins only HV cable, laid on the ground as a buried run or strung
+overhead between transmission pylons. A pylon stands on HV cable, strings
+lines from HV cable coil to another pylon up to 30 tiles away, carries no
+other tier and feeds no machines; wooden and concrete poles never carry HV.
+Pole hooks: `carries_tier()`, `span_coil_type()` and `span_rise()`.
+
+A substation transformer (99%, 5 MW) steps HV down to MV for a town; Alt-click
+while it is off steps a station's MV up onto the line. The mercury-arc
+rectifier (95%, 2 MW, one way only) turns a large AC supply into DC.

@@ -305,6 +305,8 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("alloys", "Alloys", "Industrial", 270, 4, RESEARCH_MODE_ANALYSIS, list("steelmaking"), 5))
 	// Hall-Heroult (1886) and Bayer (1888): aluminium from bauxite (aluminium.dm).
 	register_research_node(new /datum/research_node("aluminium_refining", "Aluminium Refining", "Industrial", 305, 4, RESEARCH_MODE_ANALYSIS, list("electricity","alloys"), 5))
+	// Long-distance lines (1900s): steel pylons, aluminium conductor, substations.
+	register_research_node(new /datum/research_node("hv_transmission", "High Voltage Transmission", "Industrial", 320, 5, RESEARCH_MODE_ANALYSIS, list("electricity","steelmaking"), 6))
 	// Chobham-type armour (1970s): ceramic tiles bonded to aramid (composite_armour.dm).
 	register_research_node(new /datum/research_node("composite_armour", "Composite Armour", "Military", 420, 7, RESEARCH_MODE_ANALYSIS, list("modern_armor","mechanized_war"), 8))
 	// Chemical cells precede electrical power distribution: Galvanic Cells are
@@ -1836,6 +1838,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/power_protection" = "electricity",
 		"/obj/structure/power_protection/breaker" = "electricity",
 		"/obj/structure/power_protection/isolator" = "electricity",
+		"/obj/item/stack/cable_coil/high_voltage" = "hv_transmission",
+		"/obj/structure/power_point/pole/pylon" = "hv_transmission",
+		"/obj/structure/civ_generator/power_converter/transformer/substation" = "hv_transmission",
+		"/obj/structure/civ_generator/power_converter/mercury_arc" = "hv_transmission",
 		"/obj/structure/workshop_machine/mover/electric_motor" = "electricity",
 		"/obj/structure/closet/crate/shipping_container" = "automation",
 		"/obj/structure/container_crane" = "automation",
