@@ -1467,6 +1467,9 @@ var/list/coefflist = list()
 		process_static_roofs() // show or hide roofs on the step, not the next Life()
 		update_directional_cover()
 		room_description_step() // room_descriptions.dm
+	// A step turns the body; lying down it keeps showing front or back.
+	if (posture_drawn_dir && dir != posture_drawn_dir)
+		update_posture_transform()
 	if (human_subtile_pulse)
 		return .
 	if (subtile_pull_ownership.owners[src])
