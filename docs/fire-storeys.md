@@ -45,6 +45,6 @@ for it like for a table built up there.
   storey. Pump jets and extinguishers put out every fire on the tiles they
   reach, whatever the storey.
 
-Not built: burning floors and walls (structural fire), smoke on a closed
-storey (smoke stays on the ground storey, `fire_smoke.dm`), and sight of an
-upstairs fire from the street beyond its light.
+Not built: burning floors and walls (structural fire), smoke from a fire off
+the ground storey (smoke is kept on the ground storey, `fire_smoke.dm`), and
+sight of an upstairs fire from the street beyond its light.

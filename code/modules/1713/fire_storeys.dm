@@ -25,7 +25,8 @@
 // - The roof burns only from the top storey of its tile.
 // Not built: the floors and walls of a storey have no burning state, so they
 // are scorched and stand (structural fire needs a fire save format first).
-// Smoke is still kept on the ground storey (fire_smoke.dm).
+// Smoke is still kept on the ground storey (fire_smoke.dm): a fire on another
+// storey makes none.
 // ============================================================
 
 #define STOREY_FIRE_SIDE_CHANCE 21
@@ -168,13 +169,6 @@ var/global/list/storey_fire_spent = null
 		return
 	if (storey_fire_can_catch(T, up))
 		fire_spread_to(T, up)
-
-/obj/effect/fire/examine(mob/user)
-	. = ..()
-	if (storey_fitting && length(loft_pieces))
-		var/obj/structure/loft/floor = storey_fire_floor(get_turf(src), storey_fitting)
-		if (floor && floor.wooden && !floor.earth_bound)
-			to_chat(user, SPAN_WARNING("It is spreading along the boards."))
 
 #undef STOREY_FIRE_SIDE_CHANCE
 #undef STOREY_FIRE_CLIMB_CHANCE
