@@ -17113,6 +17113,8 @@
 ":fluid_rebuild_valve_runs": ["obj/structure/fluid_pipe/valve/V", "Rebuilds only the runs around valve V. Returns FALSE when it cannot."],
 ":fluid_refresh_inlets_around": ["turf/T", "Refreshes the pipe inlets of the fixtures on the four tiles around T."],
 ":fluid_weak_observations": ["list/targets", "Returns a list of weak references to the objects in targets."],
+":food_carrier_keeping_text": ["step", "Player text for how much longer food keeps at step than when simply carried."],
+":food_carrier_step": ["atom/where", "The decay step a carrier gives food directly inside it, or 0 when where is not a food carrier."],
 ":food_keeping_changed": ["atom/holder", "Something about holder's keeping changed (power, cold, a seal, a lid): food directly inside it, or in its storage, measures its decay again."],
 ":food_keeping_changed_within": ["atom/A, depth = 0", "Food anywhere inside A (a character taken out of play, a crate) measures its decay again: what keeps it changed for everything A carries."],
 ":food_toxin_amounts": ["datum/reagents/R", "Returns a list of toxin amounts in holder R."],
