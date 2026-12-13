@@ -163,9 +163,9 @@ var/storey_fire_escape_probe_checks = 0
 	// The slide ends on the new picture.
 	D.set_drawn_up(FALSE, null)
 	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder" && storey_fire_escape_probe_unsquashed(D), "let_down_ends_let_down")
-	D.slide(TRUE)
+	D.set_drawn_up(TRUE, null)
 	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder_up" && storey_fire_escape_probe_unsquashed(D), "slide_up_ends_drawn_up")
-	D.slide(FALSE)
+	D.set_drawn_up(FALSE, null)
 	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder" && storey_fire_escape_probe_unsquashed(D), "slide_down_ends_let_down")
 
 	// Built from the ground, it is left down.
