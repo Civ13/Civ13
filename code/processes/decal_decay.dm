@@ -1,6 +1,13 @@
 #define DECAL_DECAY_BATCH 256
-var/global/list/timed_cleanables = list()
-var/global/timed_cleanable_cursor = 1
+/// Decals that disappear at a deadline, filed by when they fall due
+/// (code/datums/deadline_queue.dm). A pass takes only the due ones.
+var/global/datum/deadline_queue/timed_cleanables
+
+/// The timed decal queue, made on first use.
+/proc/timed_cleanable_queue()
+	if (!timed_cleanables)
+		timed_cleanables = new /datum/deadline_queue(1)
+	return timed_cleanables
 
 /process/decal_decay/setup()
 	name = "timed decal decay"
@@ -11,18 +18,15 @@ var/global/timed_cleanable_cursor = 1
 	processes.decal_decay = src
 
 /process/decal_decay/fire()
-	var/checks = min(DECAL_DECAY_BATCH, timed_cleanables.len)
-	while (checks-- > 0 && timed_cleanables.len)
-		if (timed_cleanable_cursor > timed_cleanables.len)
-			timed_cleanable_cursor = 1
-		var/obj/effect/decal/cleanable/C = timed_cleanables[timed_cleanable_cursor]
-		var/index = timed_cleanable_cursor
+	if (!timed_cleanables || !timed_cleanables.count)
+		return
+	for (var/obj/effect/decal/cleanable/C in timed_cleanables.pop_due(world.time, DECAL_DECAY_BATCH))
 		if (C.gcDestroyed)
-			C.unregister_decay()
-		else if (!isnull(C.decay_deadline) && world.time >= C.decay_deadline)
+			continue
+		if (!isnull(C.decay_deadline) && world.time >= C.decay_deadline)
 			qdel(C)
-		if (C && C.decay_index == index)
-			timed_cleanable_cursor++
+		else if (!isnull(C.decay_deadline))
+			timed_cleanables.schedule(C, C.decay_deadline)
 
 /process/decal_decay/reset_current_list()
 	return // No copied candidate list or per-decal sleeping callback.
