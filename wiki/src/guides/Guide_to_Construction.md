@@ -1161,7 +1161,7 @@ Cellars go two storeys down. Under them lies solid rock, and you dig it with a *
 
 A balcony is an upper floor that reaches out past its walls: put a [corbel](#pillars-buttresses-and-corbels) under the wall's edge and the wall holds a floor one tile further out. Walking off its edge is a hard fall, so put a railing along it.
 
-**To build a railing, stand on the floor next to the edge and face the drop**, then pick it from the material's crafting menu under **railings**. It runs along that side of the tile you stand on. Each side of a tile takes one railing. Build two on a corner tile, facing each way, to turn the corner.
+**To build a railing, stand on the floor next to the edge and face the drop**, then pick it from the material's crafting menu under **railings**. It runs along that side of the tile you stand on. Each side of a tile takes one railing. Build two on a corner tile, facing each way, to turn the corner. Railings of the same kind side by side join into one run, with posts only at its ends and corners; a gate in the run keeps its own posts.
 
 | Railing | Made from | Research |
 | --- | --- | --- |
@@ -2220,8 +2220,10 @@ Sandbags, jersey barriers, rock and sandstone barricades, palisades, stone and b
 
 <u><b>Fences</b></u>
 
-The appearance of the **primitive wood** and **picket wood** fences is slightly
-random and may differ from the icons below.
+**Primitive wood**, **picket wood**, **metal picket** and **wrought iron** fences
+join up with the fences next to them and with fence gates, so a line of fence is
+one continuous run and corners, T-junctions and crossings connect. A fence on
+its own runs the way you faced when you built it, as in the icons below.
 
 <table>
 <tbody>
