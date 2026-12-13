@@ -1231,6 +1231,25 @@ A lift carries you, and whatever stands on the platform with you, up and down a 
 
 Examine a lift to see how many stops its shaft has and what drives it, and a steam engine to see how much fuel it has left.
 
+#### Chutes and dumbwaiters
+
+A chute or a dumbwaiter runs straight down through the floors of one tile, so you build its parts on different storeys of the same spot.
+
+| | Part | Made from | You need to know |
+| --- | --- | --- | --- |
+| <img src="../images/Trash_chute.png"> | **Trash chute** | 3 wood | Sanitation |
+| <img src="../images/Iron_trash_chute.png"> | **Iron trash chute** | 3 iron | Iron Smithing |
+| <img src="../images/Laundry_chute.png"> | **Laundry chute** | 3 wood | Sanitation |
+| <img src="../images/Chute_bin.png"> | **Chute bin** | 5 wood | Sanitation |
+| <img src="../images/Iron_chute_bin.png"> | **Iron chute bin** | 5 iron | Iron Smithing |
+| <img src="../images/Laundry_hamper.png"> | **Laundry hamper** | 3 rope or 4 bamboo | Sanitation |
+| <img src="../images/Dumbwaiter.png"> | **Dumbwaiter** | 4 wood, 2 rope and a bearing | Imperial Architecture |
+
+- **Chutes:** build the chute hatch on an upper storey and click it with something in your hand to drop it down. A trash chute drops into the nearest chute bin below it on the same tile. A laundry chute drops into the nearest laundry hamper below it, and only takes clothes, towels and bedsheets. Neither takes anything bigger than a normal-sized item, or anything with a creature in it.
+- **No bin, or a full one:** if the bin below is open or full, things land on the floor beside it. With no bin at all, they fall to the lowest floor under the hatch: the ground floor, or a cellar. Examine a hatch to see where it leads.
+- **Dumbwaiters:** build a dumbwaiter hatch on each storey of the same tile. They share one small car on a rope, and only the hatch where the car is opens. Put things in, shut it, then Alt-click it (or use **Send Dumbwaiter**) to send the car to another hatch. Click a hatch where the car isn't to haul it there. Hauling takes longer the more storeys the car travels.
+- The car carries things, never people, and won't move while its hatch is open. Taking down the hatch that has the car spills what's in it, and the car moves to another hatch.
+
 #### Building out over water
 
 A wooden pier or trestle bridge can cross shallow water once you have a **pile driver** (14 wood, Imperial Architecture) and **timber pier spans** (8 wood each). Deep water needs steel or concrete spans. See [Bridges over water](Guide_to_Trains.md#bridges-over-water) for how to lay them.
