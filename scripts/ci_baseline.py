@@ -2324,7 +2324,7 @@ SUITES = {
             'code/modules/1713/machinery/modular_vehicles/tank_crew_hud.dm', 'icons/mob/screen/tank.dmi',
             'tests/sprites/create_tank_crew_hud.py',
             'code/modules/1713/siege/portcullis_runs.dm', 'code/game/objects/controls.dm',
-            'icons/obj/doors/material_doors.dmi', 'icons/obj/siege_engines.dmi', 'icons/obj/trebuchet.dmi', 'icons/obj/siege_tower.dmi',
+            'icons/obj/doors/material_doors.dmi', 'icons/obj/siege_engines.dmi', 'icons/obj/trebuchet.dmi', 'icons/obj/catapult.dmi', 'icons/obj/siege_tower.dmi',
             'tests/sprites/create_siege_engines.py')},
     # Crop genetics (selection, landraces, Mendel crosses, blight, hybrids, mutation, gene lab): source contracts (native probe tests/crop_genetics/probe.dm).
     'crop_genetics': {'files': ('tests/crop_genetics/test_source.py',),
