@@ -209,6 +209,16 @@ A fire burns its tile for a short while, hurts and ignites anyone standing in it
 
 Stand beside the fire, never in it, and work along the edge that is moving toward what you want to save.
 
+### Fires upstairs and underground
+
+A fire burns on the storey where it starts. A fire on an upper floor burns the people and things up there and leaves the room below alone, and a fire on the ground does not burn what stands on the floor above it. You only see and fight a fire from its own storey: go up or down to it with your beater, bucket or blanket. Pump jets and extinguisher bursts put out the fires on every storey of the tiles they reach.
+
+- **Wooden floors carry it:** a fire upstairs spreads along wooden upper floors, and any fire can climb through wooden boards to the storey above. It never spreads downward.
+- **Firebreaks:** a wall of that storey, a shut [fire door](Guide_to_Construction.md#fire-doors) on that storey, an iron fire escape and the rooftop of a clay, stone, glass or concrete roof all stop it. Loft boards burn whatever the roof over them is made of.
+- **Burnt boards:** a stretch of upper floor that has just burnt does not catch again from a spreading fire for about ten minutes, so a fire sweeps a floor once.
+- **Cellars and mines:** a fire in a dug cellar or a mine gallery stays down there, since earth and rock do not carry it up. It still sets off firedamp on its storey (see [Bad air](Guide_to_Mines.md#bad-air)). Under a crawlspace's boards or a ship's wooden deck it can come up through the wood.
+- **Rain and floods:** rain only reaches a fire with open sky over its storey. A cellar that floods puts out the fire in it.
+
 ## Smoke signals
 
 A lit campfire or fire pit under the open sky can send smoke signals. Hold leather or cloth and click the burning fire: one piece burns away and a column of smoke rises over the fire for a few seconds. Everyone awake and outdoors on the same level within 300 tiles is told which way the smoke is and roughly how far, from close by to very far off. People indoors do not see it, and a fire under a roof cannot send one. A fire on a roof is seen 100 tiles further for each storey it stands above the ground, and people outdoors on the ground below see it as well. After each signal the fire needs about half a minute before the next. Anyone can read the smoke, friend or foe, so agree on what your signals mean beforehand. The fire tells you whether anyone was outdoors to see your signal, and examining a lit fire under the open sky reminds you how to send one.

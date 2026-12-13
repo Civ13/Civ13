@@ -1047,7 +1047,7 @@ A roof is also the floor of the storey above it. Each roof tile you build adds a
 
 - **Extending an upper floor:** craft a **floor cover** (2 wood), stand at the edge of an upper floor and click the open air beside you with it, or face that spot and use the cover in hand. The new floor gets a roof under it, so the walls and pillars below must be able to hold that roof, and the game tells you if they can't. A roof that has no floor above it yet takes the new floor as its own.
 - **Taking up a floor upstairs:** a hammer takes a finished floor, such as wood or stone, back up to the plain upper floor, and the ceiling below stays. Hammering the plain upper floor itself, or the roof under it from below, removes both, and anything on that tile falls. The game asks before it does that.
-- **Fire upstairs:** a burning finished floor burns down to the plain upper floor, not through the ceiling. The upper floor of a stone or concrete roof does not burn.
+- **Fire upstairs:** a fire burns on the storey where it starts, spreads along wooden upper floors and can climb through wooden boards to the storey above, but never downward. A burning finished floor burns down to the plain upper floor, not through the ceiling. The rooftop of a clay, stone or concrete roof does not burn and stops the fire. See [Fires upstairs and underground](Guide_to_Survival.md#fires-upstairs-and-underground).
 - **Living upstairs:** beds on an upper floor work for Sleep like beds on the ground, and hay bales can be stacked in an upstairs loft.
 
 How many storeys a land allows:
@@ -1296,7 +1296,7 @@ A fire escape is an iron way down the outside of a house with upper storeys. Non
 
 - **Landings:** a landing is an iron floor on a storey, outside the house. It can't go under a roof. Lay it from the ground (or from the landing under it) beside a wall, beside the storey's floor, or where iron stairs lead. The walls under it hold it up the same way they hold loft boards, so it falls if the wall that holds it is taken down. Landings are open to the sky, so you get rained on out there.
 - **Stairs:** build fire escape stairs from the ground or from a landing, facing the way they climb, and walk onto them to go up, just like loft stairs.
-- **Drop ladder:** hang it under the lowest landing, on the same tile. If you build it from the landing, it starts drawn up out of reach, so nobody on the ground can climb it. Someone on the landing clicks it to let it down, then stands on it and clicks again to climb down. Alt-click draws it back up from the landing. From the ground you can push a let-down ladder back up, but you can't pull a drawn-up one down. If you build it from the ground, it starts let down.
+- **Drop ladder:** hang it under the lowest landing, on the same tile. If you build it from the landing, it starts drawn up out of reach, so nobody on the ground can climb it. Standing on the landing over it, click the landing to let the ladder down, and click again to climb down. Alt-click the landing to draw the ladder back up. From the ground you can push a let-down ladder back up, but you can't pull a drawn-up one down. If you build it from the ground, it starts let down.
 - Get onto the fire escape from a storey through a door in its wall, or where the storey's floor runs out to a landing.
 - From a landing you can build more fire escape and set down furniture, but not loft floors or walls.
 
