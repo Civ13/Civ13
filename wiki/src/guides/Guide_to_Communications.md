@@ -112,6 +112,14 @@ do not speak the recorded language hear it garbled. A tape holds ten minutes
 of recording; examine a tape or the recorder to see how much is used. Write on
 a tape with a pen to label it.
 
+## Telephone switchboard
+
+A **telephone switchboard** (5 electronics, Utilities) is a manual exchange worked by an operator. Stand it within 2 tiles of a utility pole and fasten it with a wrench; it has its own number like a stationary phone, and it serves every phone on the same run of line. Examine it to see how many phones it serves.
+
+- A caller rings the switchboard's number. The operator picks up and asks who they want.
+- **Alt-click** the board, or use **Patch Through**, and type the number wanted. The board rings that phone while the caller holds; when it is picked up within 20 seconds, the two are connected and the operator's line is free for the next call.
+- The board puts through one call at a time. It refuses a busy phone, the caller's own number, or a number that is not on its lines.
+
 ## Telex
 
 A telex machine is a keyboard teleprinter that sends typed messages along the
