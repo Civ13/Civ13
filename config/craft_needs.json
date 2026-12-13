@@ -1192,5 +1192,41 @@
     "inputs": {
       "/obj/item/stack/material/glass": 1
     }
+  },
+  "/obj/structure/light_fixture/kerosene_pendant": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/structure/light_fixture/kerosene_wall_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/item/flashlight/lantern/kerosene_table_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/structure/light_fixture/gas/gasolier": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 3
+    }
+  },
+  "/obj/structure/light_fixture/gas/gas_bracket": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/structure/light_fixture/gas/gas_standard": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1
+    }
   }
 }

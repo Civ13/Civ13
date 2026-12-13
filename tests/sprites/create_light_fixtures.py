@@ -7,15 +7,19 @@ stone/fat tones follow icons/obj/fat_lights.dmi.
 
 State names: "X" is unlit with candles or oil in it, "X_on" is lit (a short
 flicker loop with a warm glow), "X_empty" is a candle holder with no candles.
+The 19th-century kerosene and gas lights have no "_empty" state; a gas flame
+burns steadier and whiter than a candle, with a blue base.
 
   ceiling (1 dir, all pixels in the top rows so a person below stays clickable)
-    hanging_fat_lamp, hanging_bronze_lamp, candle_wheel, crystal_chandelier
+    hanging_fat_lamp, hanging_bronze_lamp, candle_wheel, crystal_chandelier,
+    kerosene_pendant, gasolier
   wall (4 dirs in BYOND order S, N, E, W; the dir is the side the wall is on)
-    wall_oil_lamp, candle_sconce, mirror_sconce
+    wall_oil_lamp, candle_sconce, mirror_sconce, kerosene_wall_lamp, gas_bracket
   floor (1 dir)
-    bronze_lampstand, pricket_stand, floor_candelabrum
+    bronze_lampstand, pricket_stand, floor_candelabrum, gas_standard
   table / handheld (1 dir)
-    clay_oil_lamp, rushlight, candlestick, brass_candelabrum
+    clay_oil_lamp, rushlight, candlestick, brass_candelabrum,
+    kerosene_table_lamp
 
 Run with Pillow to rebuild the sheet. `--check` verifies the committed sheet,
 `--preview <png>` writes an enlarged labelled review sheet. Released under
@@ -59,6 +63,14 @@ CORE, LYEL, YEL, ORG = (255, 244, 196), (255, 231, 145), (255, 220, 94), (250, 1
 BLUE = (145, 197, 255)
 GLOW = (255, 196, 96)
 FLICKER = [1.0, 0.78, 0.9]
+ENAMEL = [(150, 156, 166), (200, 204, 210), (234, 236, 236), (255, 255, 255)]
+TIN = [(104, 112, 122), (156, 166, 176), (204, 212, 220), (246, 250, 252)]
+FROST = [(150, 166, 178), (198, 210, 218), (232, 240, 242)]     # shade, body, light
+FROST_LIT = [(250, 208, 132), (255, 236, 178), (255, 250, 224)]
+GAS_CORE, GAS_BASE = (255, 255, 244), (168, 206, 255)
+GAS_GLOW = (255, 216, 140)
+GAS_FLICKER = [1.0, 0.93, 0.97]
+GLASS_EDGE = (84, 120, 150)      # the side of a chimney in front of bright metal
 
 
 def X(d, s):
@@ -75,6 +87,7 @@ class Art:
         self.hot = set()       # flame pixels, never tinted
         self.flames = []       # (x, y, radius, alpha)
         self.drops = []
+        self.gas = False       # a steady, whiter gas glow
 
     # ---- primitives
     def p(self, x, y, c):
@@ -198,11 +211,51 @@ class Art:
             self.p(x, y0 if y1 > y0 else y1, DROP[2])
         self.drops.append((x, y0))
 
+    # ---- glass and gas
+    def glaze(self, x, y, c):
+        """Glass in front of whatever is already drawn at (x, y)."""
+        old = self.px.get((x, y))
+        if old is None or old[:3] == OUT or old[3] < 255:
+            self.p(x, y, c)
+        else:
+            n, t = (GLASS_EDGE, 0.5) if c == GLASS else (c[:3], c[3] / 255.0 * 0.6)
+            self.p(x, y, tuple(int(round(o + (v - o) * t)) for o, v in zip(old[:3], n)))
+
+    def gas_light(self, cells, cx, cy, radius, alpha):
+        """Frosted glass (pixel: 0 shade, 1 body, 2 light) around a gas flame
+        whose blue base is at (cx, cy); a list for cx is a two-pixel flame."""
+        pal = FROST_LIT if self.on else FROST
+        for (x, y), k in cells.items():
+            self.p(x, y, pal[k])
+        if not self.on:
+            return
+        self.gas = True
+        cols = cx if isinstance(cx, list) else [cx]
+        tip = (self.frame + len(self.flames)) % FRAMES == 1
+        for x in cols:
+            self.p(x, cy, GAS_BASE)
+            self.p(x, cy - 1, GAS_CORE)
+        self.p(cols[0], cy - 2, GAS_CORE if not tip else pal[2])
+        self.hot.update(cells)
+        self.flames.append((sum(cols) / len(cols), cy - 1.0, radius, alpha))
+
+    def tulip(self, x0, x1, y0, y1):
+        """A frosted glass tulip shade, open at the top, its foot on row y1."""
+        cells = {}
+        for y in range(y0, y1 + 1):
+            lo, hi = (x0 + 1, x1 - 1) if y == y1 else (x0, x1)
+            for x in range(lo, hi + 1):
+                cells[x, y] = 2 if x == lo or y == y0 else 0 if x == hi else 1
+            cells[hi, y] = 0
+        mid = (x0 + x1) // 2
+        self.gas_light(cells, [mid, mid + 1] if (x1 - x0) % 2 else mid, y1 - 1, 5.0, 112)
+
     # ---- finish
     def image(self, max_row=SIZE - 1):
         im = Image.new('RGBA', (SIZE, SIZE))
         out = im.load()
-        flick = FLICKER[self.frame]
+        flick = (GAS_FLICKER if self.gas else FLICKER)[self.frame]
+        glow = GAS_GLOW if self.gas else GLOW
         for (x, y), c in self.px.items():
             if y > max_row:
                 raise ValueError('pixel below row %d' % max_row)
@@ -225,9 +278,9 @@ class Art:
                 c = self.px.get((x, y))
                 if c is None:
                     if best >= 10:
-                        out[x, y] = GLOW + (int(best),)
+                        out[x, y] = glow + (int(best),)
                 elif best > 0.03 and c[:3] != OUT and c[:3] not in WAX:
-                    out[x, y] = tuple(int(round(v + (g - v) * best)) for v, g in zip(c[:3], GLOW)) + (c[3],)
+                    out[x, y] = tuple(int(round(v + (g - v) * best)) for v, g in zip(c[:3], glow)) + (c[3],)
         return im
 
 
@@ -663,6 +716,230 @@ def brass_candelabrum(a):
     a.light(X(6, 1), 11, 14, w=2)
 
 
+# ------------------------------------------------- kerosene and gas (1800s)
+
+def lamp_chimney(a, y0, y1, bulge=()):
+    """A glass chimney over the middle of the tile, wider on the `bulge` rows."""
+    for y in range(y0, y1 + 1):
+        w = 3 if y in bulge else 2
+        a.glaze(X(w, -1), y, GLASS)
+        a.glaze(X(w, 1), y, GLASS)
+        for dd in range(1, w):
+            a.glaze(X(dd, -1), y, GLASS_DIM)
+            a.glaze(X(dd, 1), y, GLASS_DIM)
+    a.glaze(X(2, -1), y0 + 1, (240, 250, 255, 210))
+    a.glaze(X(2, -1), y0 + 2, (240, 250, 255, 210))
+
+
+def burner(a, y):
+    """A brass kerosene burner with its wick-winder knob on the right."""
+    a.shaded(14, 17, y, BRASS, 2)
+    a.p(18, y, BRASS[1])
+    a.p(19, y, BRASS[3])
+
+
+def kerosene_pendant(a):
+    """Industrial: a hanging kerosene lamp under a wide white enamel shade."""
+    a.h(14, 17, 1, ENAMEL[2])              # the shade
+    a.h(14, 15, 1, ENAMEL[3])
+    a.shaded(11, 20, 2, ENAMEL, 2)
+    a.h(12, 15, 2, ENAMEL[3])
+    a.shaded(8, 23, 3, ENAMEL, 2)
+    a.h(9, 13, 3, ENAMEL[3])
+    a.shaded(5, 26, 4, ENAMEL, 1)
+    a.h(6, 11, 4, ENAMEL[2])
+    burner(a, 8)
+    a.shaded(11, 20, 9, BRASS, 2)          # the font
+    a.h(12, 14, 9, BRASS[3])
+    a.shaded(11, 20, 10, BRASS, 1)
+    a.h(13, 18, 11, BRASS[0])
+    a.outline()
+    for s in (-1, 1):                      # the wire harp that carries the font
+        a.v(X(6, s), 5, 8, BRASS[1 if s < 0 else 0])
+        a.p(X(6, s), 5, BRASS[3 if s < 0 else 1])
+    a.zigzag(0, 0, [BRASS[3], BRASS[1]])
+    lamp_chimney(a, 5, 7)
+    a.oil_flame(15, 7, big=True)
+
+
+def kerosene_wall_lamp(a, d):
+    """Industrial: a kerosene lamp in an iron bracket with a tin reflector."""
+    if d == 'N':
+        half = {1: 2, 2: 4, 3: 5, 4: 5, 5: 5, 6: 5, 7: 5, 8: 5, 9: 4, 10: 2}
+        for y, w in half.items():          # the reflector disc
+            a.symh(1, w, y, TIN[2])
+            inner = min(half.get(y - 1, 0), half.get(y + 1, 0))
+            for dd in range(1, w + 1):
+                if dd == w or dd > inner:
+                    a.p(X(dd, -1), y, TIN[2 if y < 6 else 1])
+                    a.p(X(dd, 1), y, TIN[1 if y < 6 else 0])
+        for x, y in ((12, 3), (13, 3), (12, 4), (13, 2), (12, 5)):
+            a.p(x, y, TIN[3])
+        for x, y in ((19, 7), (19, 8), (18, 8), (18, 9)):
+            a.p(x, y, TIN[1])
+        if a.on:                           # the flame mirrored in the tin
+            for x, y, c in ((12, 6, LYEL), (12, 7, CORE), (19, 6, LYEL), (19, 7, CORE)):
+                a.p(x, y, c)
+                a.hot.add((x, y))
+        burner(a, 10)
+        a.shaded(12, 19, 11, BRASS, 2)     # the font
+        a.h(13, 14, 11, BRASS[3])
+        a.shaded(11, 20, 12, BRASS, 1)
+        a.shaded(12, 19, 13, BRASS, 1)
+        a.h(13, 18, 14, IRON[1])           # the bracket ring
+        a.h(13, 14, 14, IRON[2])
+        a.h(15, 16, 15, IRON[0])
+        a.outline()
+        lamp_chimney(a, 3, 9)
+        a.oil_flame(15, 9, big=True)
+    elif d == 'S':
+        a.h(10, 21, 30, TIN[2])            # the rim of the reflector
+        a.h(10, 13, 30, TIN[3])
+        a.h(10, 21, 31, TIN[0])
+        burner(a, 27)
+        a.shaded(11, 20, 28, BRASS, 2)     # the font
+        a.h(12, 14, 28, BRASS[3])
+        a.shaded(12, 19, 29, BRASS, 1)
+        a.outline()
+        lamp_chimney(a, 21, 26, bulge=(24, 25))
+        a.oil_flame(15, 26, big=True)
+    else:
+        a.v(31, 12, 19, IRON[0])           # wall plate, arm and brace
+        a.h(22, 30, 15, IRON[2])
+        a.h(22, 23, 15, IRON[3])
+        for i in range(3):
+            a.p(28 + i, 16 + i, IRON[1])
+        a.v(28, 3, 11, TIN[2])             # the reflector seen edge on
+        a.v(29, 2, 12, TIN[0])
+        a.p(28, 3, TIN[3])
+        a.p(27, 3, TIN[2])
+        a.p(27, 11, TIN[1])
+        a.v(29, 13, 14, IRON[1])
+        a.h(23, 25, 11, BRASS[2])          # burner, knob away from the wall
+        a.p(22, 11, BRASS[1])
+        a.p(21, 11, BRASS[3])
+        a.shaded(22, 26, 12, BRASS, 2)     # the font
+        a.shaded(21, 27, 13, BRASS, 1)
+        a.p(22, 13, BRASS[3])
+        a.shaded(22, 26, 14, BRASS, 1)
+        a.outline()
+        chimney(a, 24, 5, 10)
+        if a.on:
+            a.p(27, 7, CORE)
+            a.p(27, 8, LYEL)
+            a.hot.update(((27, 7), (27, 8)))
+        a.oil_flame(24, 10)
+
+
+def kerosene_table_lamp(a):
+    """Industrial: a brass font on a short pedestal under a tall glass chimney."""
+    a.shaded(11, 20, 25, BRASS, 1)         # foot
+    a.shaded(12, 19, 24, BRASS, 2)
+    shaft(a, BRASS, 22, 23, knops=(22,))
+    a.shaded(12, 19, 18, BRASS, 2)         # the font
+    a.h(13, 15, 18, BRASS[3])
+    a.shaded(11, 20, 19, BRASS, 2)
+    a.shaded(11, 20, 20, BRASS, 1)
+    a.h(13, 18, 21, BRASS[0])
+    burner(a, 17)
+    a.outline()
+    lamp_chimney(a, 8, 16, bulge=(13, 14, 15))
+    a.oil_flame(15, 16, big=True)
+
+
+def gasolier(a):
+    """Industrial: a brass gas chandelier with three frosted tulip shades."""
+    a.h(14, 17, 0, BRASS[1])               # ceiling rose and gas pipe
+    shaft(a, BRASS, 1, 6, knops=(3, 6))
+    for s in (-1, 1):                      # the swept arms
+        pal = BRASS[2] if s < 0 else BRASS[1]
+        a.p(X(3, s), 7, pal)
+        a.p(X(4, s), 8, pal)
+        a.h(X(5, s), X(10, s), 9, pal)
+        a.p(X(11, s), 8, pal)
+        a.h(X(10, s), X(12, s), 7, BRASS[2])       # the burner cup
+        a.p(X(12 if s < 0 else 10, s), 7, BRASS[3])
+    a.h(14, 17, 11, BRASS[2])              # the near arm's cup
+    a.p(14, 11, BRASS[3])
+    a.p(17, 11, BRASS[0])
+    a.tulip(X(13, -1), X(9, -1), 3, 6)
+    a.tulip(13, 18, 7, 10)
+    a.tulip(X(9, 1), X(13, 1), 3, 6)
+    a.outline()
+
+
+def gas_bracket(a, d):
+    """Industrial: a jointed brass gas arm with one frosted tulip shade."""
+    if d == 'N':
+        a.h(10, 11, 9, BRASS[2])           # the wall rose
+        a.shaded(9, 12, 10, BRASS, 2)
+        a.shaded(9, 12, 11, BRASS, 1)
+        a.h(10, 11, 12, BRASS[0])
+        a.p(10, 10, BRASS[3])
+        a.h(13, 20, 11, BRASS[1])          # the arm and its joint
+        a.v(15, 10, 12, BRASS[3])
+        a.v(16, 10, 12, BRASS[1])
+        a.v(20, 10, 11, BRASS[2])          # the elbow, with the tap under it
+        a.v(21, 10, 11, BRASS[0])
+        a.p(18, 12, BRASS[1])
+        a.h(17, 19, 13, BRASS[2])
+        a.h(19, 22, 9, BRASS[2])           # the burner cup
+        a.p(19, 9, BRASS[3])
+        a.tulip(18, 23, 4, 8)
+        a.outline()
+    elif d == 'S':
+        a.h(13, 18, 31, BRASS[0])          # top edge of the wall rose
+        a.h(13, 18, 30, BRASS[2])
+        a.h(14, 15, 30, BRASS[3])
+        a.v(15, 28, 29, BRASS[2])          # the arm and its joint
+        a.v(16, 28, 29, BRASS[0])
+        a.p(14, 28, BRASS[3])
+        a.p(17, 28, BRASS[1])
+        a.h(14, 17, 27, BRASS[2])          # the burner cup
+        a.p(14, 27, BRASS[3])
+        a.tulip(13, 18, 22, 26)
+        a.outline()
+    else:
+        a.v(30, 9, 15, BRASS[2])           # the wall rose seen edge on
+        a.v(31, 8, 16, BRASS[0])
+        a.p(30, 9, BRASS[3])
+        a.h(22, 29, 12, BRASS[1])          # the arm and its joint
+        a.v(26, 11, 13, BRASS[3])
+        a.v(27, 11, 13, BRASS[1])
+        a.p(22, 11, BRASS[2])              # the elbow, with the tap under the arm
+        a.p(24, 13, BRASS[1])
+        a.h(23, 25, 14, BRASS[2])
+        a.h(21, 23, 10, BRASS[2])          # the burner cup
+        a.p(21, 10, BRASS[3])
+        a.tulip(20, 24, 5, 9)
+        a.outline()
+
+
+def gas_standard(a):
+    """Industrial: a fluted cast-iron gas column with a frosted glass globe."""
+    a.shaded(9, 22, 30, IRON, 1)           # the round base
+    a.shaded(10, 21, 29, IRON, 2)
+    a.h(11, 14, 29, IRON[3])
+    a.shaded(12, 19, 28, IRON, 1)
+    flutes = [IRON[2], IRON[3], IRON[1], IRON[0]]
+    for i, c in enumerate(flutes):         # the fluted column
+        a.v(14 + i, 13, 27, c)
+    for y in (13, 20, 27):                 # capital, ring and plinth
+        a.shaded(13, 18, y, IRON, 2)
+    a.h(14, 17, 12, IRON[1])
+    a.shaded(13, 18, 11, BRASS, 2)         # the gallery that holds the globe
+    a.shaded(14, 17, 10, BRASS, 1)
+    half = {2: 2, 3: 3, 4: 4, 5: 4, 6: 4, 7: 4, 8: 3, 9: 2}
+    cells = {}
+    for y, w in half.items():
+        for x in range(X(w, -1), X(w, 1) + 1):
+            cells[x, y] = 0 if x >= 18 or y == 9 else 1
+    for x, y in ((14, 2), (13, 3), (14, 3), (12, 4), (13, 4), (12, 5), (13, 5)):
+        cells[x, y] = 2
+    a.gas_light(cells, [15, 16], 8, 6.5, 120)
+    a.outline()
+
+
 # name: (draw, has an "_empty" state, wall light, row limit)
 FIXTURES = {
     'hanging_fat_lamp': (hanging_fat_lamp, False, False, CEILING_ROWS),
@@ -679,6 +956,12 @@ FIXTURES = {
     'rushlight': (rushlight, False, False, SIZE),
     'candlestick': (candlestick, True, False, SIZE),
     'brass_candelabrum': (brass_candelabrum, True, False, SIZE),
+    'kerosene_pendant': (kerosene_pendant, False, False, CEILING_ROWS),
+    'kerosene_wall_lamp': (kerosene_wall_lamp, False, True, SIZE),
+    'kerosene_table_lamp': (kerosene_table_lamp, False, False, SIZE),
+    'gasolier': (gasolier, False, False, CEILING_ROWS),
+    'gas_bracket': (gas_bracket, False, True, SIZE),
+    'gas_standard': (gas_standard, False, False, SIZE),
 }
 DIRS = ['S', 'N', 'E', 'W']     # BYOND order for a 4-direction state
 
@@ -770,6 +1053,9 @@ def write_preview(path, states, scale=4):
         ('WALL', ['wall_oil_lamp']), ('WALL', ['candle_sconce']), ('WALL', ['mirror_sconce']),
         ('FLOOR', ['bronze_lampstand', 'pricket_stand', 'floor_candelabrum']),
         ('TABLE / HANDHELD', ['clay_oil_lamp', 'rushlight', 'candlestick', 'brass_candelabrum']),
+        ('CEILING (1800s)', ['kerosene_pendant', 'gasolier']),
+        ('WALL (1800s)', ['kerosene_wall_lamp']), ('WALL (1800s)', ['gas_bracket']),
+        ('FLOOR, TABLE / HANDHELD (1800s)', ['gas_standard', 'kerosene_table_lamp']),
     ]
     row_h = label + 14 + tile + pad
     width = 12 * (tile + pad) + pad
