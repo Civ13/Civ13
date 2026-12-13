@@ -77,25 +77,35 @@
 		from = next
 	return blast_band(dist, dev, heavy, light)
 
+// storey: the storey of the tile the flames are on (fire_storeys.dm); left
+// out, that of whoever set them. They burn the creatures of that storey only.
 /// Sets creatures on target on fire, burning them for damage, and creates a fire lasting duration seconds.
-/proc/ignite_turf(turf/target, duration, damage)
+/proc/ignite_turf(turf/target, duration, damage, storey = null)
+	var/obj/effect/fire/F = new /obj/effect/fire(target, storey)
+	if (QDELETED(F))
+		return // solid earth, a wall of the storey or open water: nothing burns
 	for (var/mob/living/HM in target)
+		if (!fire_reaches(HM, F))
+			continue
 		HM.adjustBurnLoss(damage)
 		HM.fire_stacks += rand(1,3)
 		HM.IgniteMob()
-	var/obj/effect/fire/F = new /obj/effect/fire(target)
 	F.timer = duration * 10 // So it's in seconds
 	return
 
 /// Like ignite_turf, but the effects only happen with some chance.
-/proc/ignite_turf_lowchance(turf/target, duration, damage)
+/proc/ignite_turf_lowchance(turf/target, duration, damage, storey = null)
+	if (isnull(storey))
+		storey = storey_fire_lit_from(target)
 	for (var/mob/living/HM in target)
+		if (length(loft_pieces) && storey_of(HM) != storey)
+			continue
 		HM.adjustBurnLoss(damage)
 		if (prob(30))
 			HM.fire_stacks += rand(1)
 		HM.IgniteMob()
 	if (prob(30))
-		var/obj/effect/fire/F = new /obj/effect/fire(target)
+		var/obj/effect/fire/F = new /obj/effect/fire(target, storey)
 		F.timer = duration * 10 // So it's in seconds
 	return
 

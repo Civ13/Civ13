@@ -120,12 +120,12 @@
 		to_chat(user, SPAN_NOTICE("It is fire-rated for [round(fire_rating_left / 600)] minutes[fire_link_holding ? ", held open by a fusible link" : ""]."))
 
 // A tile fire can't spread onto: a shut, rated fire door.
-/// Returns TRUE when turf T holds a fire rated door that blocks fire.
-/proc/fire_blocked_at(turf/T)
+/// Returns TRUE when turf T holds a fire rated door on storey (0 the ground) that blocks fire.
+/proc/fire_blocked_at(turf/T, storey = 0)
 	if (!T)
 		return FALSE
 	for (var/obj/structure/simple_door/D in T)
-		if (D.fire_door_rated())
+		if (D.fire_door_rated() && (!length(loft_pieces) || storey_of(D) == storey))
 			return TRUE
 	return FALSE
 
@@ -165,7 +165,11 @@
 // Fire nearby: links within two tiles melt, rated doors next to it spend rating.
 /// Applies fire exposure to the doors within range of fire F.
 /proc/fire_nearby_doors(obj/effect/fire/F)
+	var/storeys = length(loft_pieces)
 	for (var/obj/structure/simple_door/D in range(2, F))
+		// A door on another storey of the building is out of the heat (fire_storeys.dm).
+		if (storeys && storey_of(D) != F.storey_fitting)
+			continue
 		if (D.fire_link_holding)
 			D.fire_link_melt()
 		if (get_dist(D, F) <= 1)
