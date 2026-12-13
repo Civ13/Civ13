@@ -54,7 +54,10 @@ class PowerCranes(unittest.TestCase):
     def test_a_powered_crane_is_the_shear_legs_hoist(self):
         # The haul itself, its checks and its single wait stay in lifting_machines.dm.
         self.assertNotIn('/haul(', SOURCE)
-        self.assertNotIn('do_after', SOURCE)
+        # The only other wait is bolting a mast section into the tower crane.
+        mast = SOURCE.split('/tower/attackby(obj/item/I, mob/living/human/H)', 1)[1].split('\n\n', 1)[0]
+        self.assertEqual(SOURCE.count('do_after'), mast.count('do_after'))
+        self.assertEqual(mast.count('do_after'), 1)
         self.assertIn('driven_time(needs_hoist(load) ? heavy_time : haul_time)', LIFTING)
         self.assertIn('reach = 4', proc_body('\n' + STEAM + '\n'))
         self.assertIn('reach = 6', proc_body('\n' + TOWER + '\n'))
