@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "roots": [
+    "code"
+  ],
+  "exclude_paths": [
+    "code/modules/admin/",
+    "code/unit_tests/"
+  ],
+  "exclude_contexts": [
+    "\\bEXCEPTION\\(",
+    "\\bCRASH\\(",
+    "\\bASSERT\\(",
+    "\\bstack_trace\\(",
+    "\\blog_\\w+\\(",
+    "\\bmessage_admins\\(",
+    "\\bmsg_admin\\w*\\(",
+    "\\bworld\\.log\\s*<<",
+    "\\bto_world_log\\(",
+    "\\btesting\\(",
+    "\\bagent_fail\\(",
+    "(?<![\\w.])fail\\(",
+    "\\bR\\.(?:error|warning|note)\\(",
+    "\\bfindtext\\w*\\(",
+    "\\berrors\\s*\\+=",
+    "\\bproblem\\s*="
+  ],
+  "min_words": 4,
+  "duplicate_min_words": 8,
+  "closer_max_words": 5,
+  "restated_overlap": 0.75,
+  "doubled_word_ok": [
+    "had",
+    "that",
+    "ha",
+    "no",
+    "so",
+    "very",
+    "bye",
+    "now",
+    "there",
+    "knock",
+    "yes",
+    "oh",
+    "ho",
+    "tick",
+    "boom",
+    "far",
+    "long",
+    "really",
+    "wait",
+    "hush",
+    "easy",
+    "steady"
+  ],
+  "phrases": [
+    {
+      "rule": "dev_voice",
+      "pattern": "\\b(?:placeholder|TODO|FIXME|WIP|not (?:yet )?implemented|unimplemented|in this build|coming soon)\\b",
+      "note": "Words about the state of the code, not the game world."
+    },
+    {
+      "rule": "antithesis",
+      "pattern": "\\b(?:not|isn't|aren't|wasn't) (?:just|only|merely|simply)\\b|\\bmore than just\\b|\\bno mere\\b|\\bno ordinary\\b|;\\s+(?:this|it|that|these|they)\\s+(?:is|are|does|do|will|can)(?:\\s+not|n't)\\b",
+      "note": "Contrast framing that explains what a thing is not."
+    },
+    {
+      "rule": "antithesis",
+      "pattern": ",\\s+not\\s+[^.!?;:,]{1,40}[.!]$",
+      "only_last_sentence": true,
+      "note": "A closing '..., not Y.' tail."
+    },
+    {
+      "rule": "stock_phrase",
+      "pattern": "\\b(?:it is worth noting|worth noting|keep in mind|bear in mind|in other words|simply put|put simply|as the name (?:suggests|implies)|exactly what it says|a testament to|plays a (?:crucial|vital|key) role|look no further|at the end of the day|it(?:'s| is) important to|needless to say|rest assured|make no mistake|quite literally|plain and simple|pure and simple|simple as that|nothing more,? nothing less|no more,? no less|that is all there is)\\b",
+      "note": "Filler that carries no game information."
+    }
+  ],
+  "allow": [
+    {
+      "text": "Replaces each numbered placeholder in a list's Format text with that entry: %1 with the first, %2 with the second, and so on. A placeholder with no entry behind it is left as it is written.",
+      "rules": [
+        "dev_voice"
+      ],
+      "reason": "A format placeholder is the thing this circuit component works on."
+    },
+    {
+      "text": "Replaces each named placeholder in an associative list's Format text with the value under that key: %Name with the entry kept under Name. A key the list does not hold is left as it is written.",
+      "rules": [
+        "dev_voice"
+      ],
+      "reason": "A format placeholder is the thing this circuit component works on."
+    },
+    {
+      "text": "A pie containing sweet sweet love... or apple.",
+      "rules": [
+        "doubled_word"
+      ],
+      "reason": "Deliberate emphasis in a joke description."
+    },
+    {
+      "text": "You turn into a Goblin, gobbel gobbel!",
+      "rules": [
+        "doubled_word"
+      ],
+      "reason": "Goblin noise."
+    },
+    {
+      "text": "Happy happy joy joy!",
+      "rules": [
+        "doubled_word"
+      ],
+      "reason": "Song lyric."
+    }
+  ],
+  "restated_max_words": 10
+}

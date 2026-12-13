@@ -2,9 +2,11 @@
 #define FALSE 0
 var/list/grass_turf_list = list()
 var/list/water_turf_list = list()
-var/list/timed_cleanables = list()
-var/list/abandoned_items = list()
-var/list/corpse_decay_candidates = list()
+/datum/deadline_queue
+	var/count = 0
+var/datum/deadline_queue/timed_cleanables = new
+var/datum/deadline_queue/abandoned_items = new
+var/datum/deadline_queue/corpse_decay_candidates = new
 var/pooled_count = 0
 var/datum/test_processes/processes = new
 var/failures = 0
@@ -70,9 +72,9 @@ var/parent_destroys = 0
 	var/datum/owner = new
 	grass_turf_list += owner
 	water_turf_list.len = 2
-	timed_cleanables.len = 3
-	abandoned_items.len = 4
-	corpse_decay_candidates.len = 5
+	timed_cleanables.count = 3
+	abandoned_items.count = 4
+	corpse_decay_candidates.count = 5
 	pooled_count = 6
 	processes.garbage.destroyed.len = 8
 	processes.garbage.queue_high_water = 9

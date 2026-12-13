@@ -295,6 +295,14 @@ def patterns(args):
     return subprocess.run(command, cwd=ROOT).returncode
 
 
+def text(args):
+    """Player-facing text this branch adds or edits; advisory, never fails the preflight."""
+    command = [sys.executable, '-B', str(ROOT / 'scripts/check_player_text.py'), '--base', args.base]
+    if subprocess.run(command, cwd=ROOT).returncode:
+        print('Player text review did not run to completion; see the message above.')
+    return 0
+
+
 # Extra initialised globals the compile check adds: probes declare their own
 # globals, so a branch that only just fits breaks every probe build in CI.
 HEADROOM_ENTRIES = 1000
@@ -370,8 +378,9 @@ def main():
     p.add_argument('--write', action='store_true')
     p = sub.add_parser('patterns', help='Forbidden source patterns (spawn, in world, untyped WWinput results)')
     p.add_argument('--write', action='store_true', help='Record lowered counts in the baseline')
+    sub.add_parser('text', help='Review player-facing text this branch adds (advisory)')
     sub.add_parser('compile', help='Compile with global-initialiser headroom (skipped without a compiler)')
-    p = sub.add_parser('all', help='pins, generated, patterns, all suites and compile')
+    p = sub.add_parser('all', help='pins, generated, patterns, player text, all suites and compile')
     p.add_argument('--write', action='store_true')
     args = parser.parse_args()
     if args.command == 'all':
@@ -382,10 +391,12 @@ def main():
         print()
         status = patterns(args) or status
         print()
+        text(args)
+        print()
         status = suites(args) or status
         print()
         return compile_check(args) or status
-    return {'pins': pins, 'generated': generated, 'patterns': patterns, 'suites': suites,
+    return {'pins': pins, 'generated': generated, 'patterns': patterns, 'text': text, 'suites': suites,
             'wiki-pins': wiki_pins, 'compile': compile_check}[args.command](args)
 
 

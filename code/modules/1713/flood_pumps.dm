@@ -230,6 +230,9 @@ var/global/list/windmill_pumps = list()
 /// Returns TRUE when water is seeping into the cellar at the sump's location.
 /obj/structure/cellar_pump/sump/proc/water_coming_in()
 	var/datum/river_flood/F = map ? map.river_flood() : null
+	// In a cellar or mine dug as storeys (flood_storey_cellars.dm).
+	if (F && storey_fitting < 0 && z == F.z_level)
+		return F.storey_cellar_share(loc, storey_fitting, TRUE) > 0
 	return F && z == F.cellar_z() && F.seep_depth_at(loc, TRUE) > 0
 
 /// Releases the power the sump pump was drawing.

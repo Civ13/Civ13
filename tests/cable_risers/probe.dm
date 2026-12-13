@@ -218,7 +218,9 @@ var/global/riser_failures = 0
 		storage.mode = "discharge"
 		storage.stored_energy = 100
 		storage.settle_tick()
-		riser_check("battery discharge crosses the same two risers", top.rebuild_supply(), 40)
+		// Copper cable loses a little with load (power_voltage.dm): within 0.5 kW.
+		var/discharged = top.rebuild_supply()
+		riser_check("battery discharge crosses the same two risers", discharged >= 39.5 && discharged <= 40 ? 1 : 0, 1)
 		riser_check("battery discharge is not a charging source across risers", top.reserve_battery_charge(40), 0)
 		riser_check_bulb_removal()
 		riser_check_modular_power()

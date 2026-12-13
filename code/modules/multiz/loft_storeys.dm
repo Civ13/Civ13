@@ -1511,6 +1511,15 @@ var/global/list/loft_treads = null
 		return FALSE
 	return !storey_connected(A, B)
 
+// dview() for effect checks: the people and things of a storey are drawn at
+// their storey's level and a plain dview() sees none of them, so an effect
+// that asks who is in sight never found two people up on one floor or down in
+// one cellar. This sees every storey; the caller checks the floor between
+// with storey_blocks().
+/// Returns what is in line of sight within range of center, people and things on every storey included.
+/proc/storey_dview(range, atom/center)
+	return dview(range, center, length(loft_pieces) ? STOREY_LAST_LEVEL : FALSE)
+
 /// loft_reach_blocked with a message to the user.
 /proc/loft_reach_refused(mob/user, atom/A)
 	if (!loft_reach_blocked(user, A))

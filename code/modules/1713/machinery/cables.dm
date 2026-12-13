@@ -128,13 +128,15 @@ By design, d1 is the smallest direction and d2 is the highest
 	rebuild_supply()
 	to_chat(user, "Supply capacity: [power_text(powerflow)]. Reserved demand: [power_text(currentflow)]. Connected cables: [component_size].")
 	grid_current_examine(user)
+	grid_voltage_examine(user)
+	grid_rating_examine(user)
 	if (cable_shorted(src))
 		to_chat(user, "<span class='warning'>Bare cable on the open seabed shorts out in the sea and carries nothing. Lay subsea cable here.</span>")
 
 // FALSE while the cable carries nothing (subsea_cable.dm).
 /// Returns TRUE when the cable is not shorted out and so carries power.
 /obj/structure/cable/proc/conducts()
-	return (!wiring_frame || mounted_axis()) && !cable_shorted(src)
+	return (!wiring_frame || mounted_axis()) && !cable_shorted(src) && !protection_open
 
 
 ///////////////////////////////////
@@ -323,8 +325,9 @@ By design, d1 is the smallest direction and d2 is the highest
 		return FALSE
 	if (power_point && power_point.powersource == C)
 		return power_point.power_point_serves(src)
-	// A machine takes power only from a cable on its own storey.
-	return get_dist(src, C) <= 1 && storey_of(src) == storey_of(C)
+	// A machine takes power only from a low-voltage cable on its own storey;
+	// higher tiers reach it only through a transformer (power_voltage.dm).
+	return get_dist(src, C) <= 1 && storey_of(src) == storey_of(C) && C.voltage_tier == POWER_TIER_LV
 
 // Scalar identities contain no cable references. Refresh from the live graph,
 // rather than retaining cached topology across disconnects or imports.
@@ -354,7 +357,7 @@ var/global/cable_identity_sequence = 0
 
 /obj/structure/cable/persistence_runtime_var(key)
 	// Leads are redrawn from the restored attachments (update_power_leads).
-	if (key in list("overlays", "grid_serial", "component_id", "component_size", "rebuild_visits", "rebuild_time", "rebuild_engines", "riser_links", "grid_wire_loss", "grid_denials", "component_denials", "grid_current", "grid_mixed_idle", "grid_storage_idle"))
+	if (key in list("overlays", "grid_serial", "component_id", "component_size", "rebuild_visits", "rebuild_time", "rebuild_engines", "riser_links", "grid_wire_loss", "grid_denials", "component_denials", "grid_current", "grid_mixed_idle", "grid_storage_idle", "grid_rating", "grid_overload_since", "protection_open"))
 		return TRUE
 	return ..()
 
@@ -444,12 +447,12 @@ var/global/cable_identity_sequence = 0
 /// Adds this cable's connected neighbours that are not yet discovered to the pending list.
 /obj/structure/cable/proc/enqueue_grid_neighbors(list/pending, list/discovered)
 	for (var/obj/structure/cable/N in connections)
-		if (discovered[N] || !isturf(N.loc) || N.z != z || get_dist(src, N) > 1 || !(src in N.connections) || !same_wiring_domain(N))
+		if (discovered[N] || !isturf(N.loc) || N.z != z || get_dist(src, N) > 1 || !(src in N.connections) || !same_wiring_domain(N) || N.voltage_tier != voltage_tier)
 			continue
 		discovered[N] = TRUE
 		pending += N
 	for (var/obj/structure/cable/N in riser_links)
-		if (discovered[N] || !isturf(N.loc) || !N.riser_links || !(src in N.riser_links) || !same_wiring_domain(N, TRUE))
+		if (discovered[N] || !isturf(N.loc) || !N.riser_links || !(src in N.riser_links) || !same_wiring_domain(N, TRUE) || N.voltage_tier != voltage_tier)
 			continue
 		discovered[N] = TRUE
 		pending += N
@@ -516,15 +519,20 @@ var/global/cable_identity_sequence = 0
 	var/list/ac_engines = list()
 	var/list/dc_engines = list()
 	var/list/restricted = null // consumer => cable, for consumers of one kind only
+	// power_protection.dm: the weakest cable rates the grid; devices may trip.
+	var/rating = 0
+	var/obj/structure/cable/weakest = null
+	var/list/protections = null
 	var/wire_loss = 0 // wire_materials.dm: cable that is not copper wastes supply
+	var/line_loss = 0 // power_voltage.dm: every cable loses with its length and the load
 	var/index = 1
-	var/identity = grid_identity()
+	var/identity = 0 // the lowest identity among cables that conduct
 	while (index <= pending.len)
 		var/obj/structure/cable/CB = pending[index++]
 		cables[CB] = TRUE
 		if (cable_wire_materials[CB.cable_color])
 			wire_loss += cable_wire_loss(CB.cable_color)
-		identity = min(identity, CB.grid_identity())
+		line_loss += power_tier_loss(CB.voltage_tier)
 		if (!isturf(CB.loc))
 			continue
 		// Bare cable on the open seabed shorts out, and a cut subsea cable
@@ -534,6 +542,12 @@ var/global/cable_identity_sequence = 0
 				consumer.powered = FALSE
 			CB.power_consumers.Cut()
 			continue
+		// A cut cable joins neither side, so it never merges their identities.
+		identity = identity ? min(identity, CB.grid_identity()) : CB.grid_identity()
+		var/cable_rating = CB.cable_rating()
+		if (!weakest || cable_rating < rating)
+			rating = cable_rating
+			weakest = CB
 		for (var/obj/consumer in CB.power_consumers.Copy())
 			if (consumer.powersource != CB || !(consumer in CB.connections) || !consumer.cable_reach(CB))
 				CB.power_consumers -= consumer
@@ -548,6 +562,12 @@ var/global/cable_identity_sequence = 0
 				continue
 			if (istype(OB, /obj/structure/cable))
 				continue
+			else if (istype(OB, /obj/structure/power_protection))
+				var/obj/structure/power_protection/PD = OB
+				if (PD.powersource == CB)
+					if (!protections)
+						protections = list()
+					protections |= PD
 			else if (istype(OB, /obj/structure/engine))
 				var/obj/structure/engine/EN = OB
 				if (!(EN in engines) && (CB in EN.connections))
@@ -597,6 +617,10 @@ var/global/cable_identity_sequence = 0
 		demand -= C.power_consumers[consumer]
 		C.power_consumers -= consumer
 		consumer.powered = FALSE
+	// Resistive loss grows with the load: scale the line's loss by how much of
+	// the supply the reserved demand uses.
+	if (capacity > 0 && line_loss > 0)
+		wire_loss += line_loss * min(1, demand / capacity)
 	if (wire_loss > 0)
 		capacity = cable_delivered(capacity, wire_loss)
 	grid_wire_loss = wire_loss
@@ -642,6 +666,8 @@ var/global/cable_identity_sequence = 0
 			denials[consumer] = TRUE
 		if (!CB.grid_denials.len)
 			CB.grid_denials = null
+	if (!identity)
+		identity = grid_identity()
 	for (var/obj/structure/cable/CB in cables)
 		CB.component_denials = denials
 		CB.currentflow = demand
@@ -655,6 +681,9 @@ var/global/cable_identity_sequence = 0
 		CB.grid_current = current
 		CB.grid_mixed_idle = mixed_idle
 		CB.grid_storage_idle = storage_idle
+		CB.grid_rating = rating
+	if (demand > 0 && (protections || (rating > 0 && demand > rating) || grid_overload_since))
+		power_grid_protect(cables, protections, demand, rating, weakest)
 	return requester ? accepted : capacity
 
 // Reservations are keyed by the consumer, so repeated checks are idempotent.

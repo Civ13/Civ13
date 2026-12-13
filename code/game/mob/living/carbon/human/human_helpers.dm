@@ -372,9 +372,8 @@
 	get_rads_from_equipment()
 
 	if (global_radiation > 125)
-		var/area/A = get_area(src)
 		var/multiplier = 0.7
-		if (A.location == 1)
+		if (storey_open_sky(src)) // storey_sky.dm
 			if (global_radiation >= 300)
 				switch(weather_at(src))
 					if (WEATHER_NONE)
@@ -385,7 +384,8 @@
 						multiplier = 2
 					if (WEATHER_SMOG)
 						multiplier = 1
-		if (z == multiz_top_z() && !civil_defence_air_clean(src)) // a running air filter's sealed room (civil_defence.dm)
+		// The earth over a cellar or gallery keeps fallout off (storey_sky.dm); so does a running air filter's sealed room (civil_defence.dm).
+		if (z == multiz_top_z() && !ground_storey_of(src) && !civil_defence_air_clean(src))
 			rad_act((global_radiation/1000)*multiplier)
 	if(radiation > 0)
 		radiation -= 0.05

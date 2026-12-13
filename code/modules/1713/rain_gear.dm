@@ -432,12 +432,12 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return 0
-	// Roofed tiles answer WEATHER_NONE.
-	if (weather_at(T) != WEATHER_WET)
+	// Roofed tiles answer WEATHER_NONE, but not to whoever is up on the rooftop (storey_sky.dm).
+	if (weather_at(src) != WEATHER_WET)
 		return 0
 	if (under_canopy(T) || storey_covered(src))
 		return 0
-	switch (weather_look_at(T))
+	switch (weather_look_at(src))
 		if ("rain1")
 			return 1
 		if ("rain", "rain2")

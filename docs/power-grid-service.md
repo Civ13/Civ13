@@ -70,3 +70,40 @@ that times its efficiency. The motor-generator set (85%, 50 kW) runs either
 way (Alt-click to swap); the rotary converter (90%, 200 kW) turns AC into DC.
 
 Fixture: `tests/power_current/` (README has the command).
+
+## Voltage
+
+Cable has a voltage tier (`machinery/power_voltage.dm`): ordinary cable is low
+voltage (LV), medium-voltage (MV) cable has its own coil, and high voltage (HV)
+comes with transmission. Cables of different tiers never join, end to end or
+over an overhead wire. Machines draw only from LV cable, or from MV cable
+through a distribution transformer, which steps it down for the machines in
+its reach; outlets and poles on MV cable feed nothing.
+
+A step-up transformer is a converter (98%, 500 kW) whose two sides carry AC at
+different tiers: LV in, MV out as built; Alt-click while it is off to step
+down. Direct current cannot be transformed.
+
+Every cable tile loses a share of the supply in proportion to the grid's load
+(resistive loss): 0.2% per LV copper tile at full load, a hundredth of that on
+MV and a hundredth again on HV, on top of the flat loss of non-copper metals.
+An idle grid loses nothing. The cable and the meter show the grid's tier and
+line loss. Concrete poles carry overhead wires up to twelve tiles; a wire is
+held to the shorter reach of its two poles.
+
+## Ratings and protection
+
+Every cable is rated for the power it carries (`machinery/power_protection.dm`):
+500 kW on LV, 10 MW on MV and 500 MW on HV, scaled by the metal's
+conductivity against copper (iron cable carries 85 kW). A grid is rated by its
+weakest cable, which the cable and the meter show along with the loading.
+
+When the grid's reserved demand passes the rating and nothing protects it,
+the weakest cable crackles and sparks; if the overload is still there five
+seconds later the cable burns through, and a quarter of the time it starts a
+fire. A fuse box, circuit breaker or isolator switch secured on a cable can
+open that cable, which then joins neither side. A fuse (10-500 kW) blows when
+the grid draws past its rating and is rewired with a cable coil. A breaker
+(50 kW-250 MW) trips the same way and is closed by hand. An isolator never
+trips; it opens and closes by hand to split a grid or make a section dead.
+When several devices on one grid are passed, only the lowest-set one opens.

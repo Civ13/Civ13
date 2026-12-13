@@ -21,6 +21,17 @@
 // - A tapestry hung on a wall, and rugs or boards over most of the floor,
 //   add a little.
 //
+// Thermal mass: heavy walls (cob, adobe, stone, concrete, earth) soak up the
+// day's heat and give it back at night, so they take most of the day and night
+// swing (climate_daily_offset) and part of a heat wave or blizzard out of the
+// room. Light walls (timber, thatch, metal, glass) follow the air outside. The
+// price of mass is that a fire takes more to warm the room.
+//
+// So each material trades off: cob is warm and heavy but slow to raise and
+// weathers bare; adobe is the heaviest and quick to lay but insulates less;
+// stone is strongest and heavy but cold without a lining; timber is quick and
+// fairly warm but light and burns.
+//
 // Each room is surveyed when someone in it first asks, and the answer is kept
 // for BUILDING_ROOM_KEEP, so nothing scans the map on a timer.
 
@@ -37,6 +48,10 @@
 /// What a closed curtain adds over glazing that already seals the room.
 #define BUILDING_GLAZED_CURTAIN_BONUS 0.2
 #define BUILDING_LINING_COST 2
+/// Share of a fire's warmth the heaviest walls soak up instead of the room.
+#define BUILDING_MASS_HEAT_SOAK 0.3
+/// Share of a heat wave or blizzard the heaviest walls keep out.
+#define BUILDING_MASS_WEATHER_SHARE 0.5
 
 var/global/list/building_room_of = list()
 
@@ -51,6 +66,8 @@ var/global/list/building_room_of = list()
 	/// How far the room's fires lift it towards 22 C, 0 to 1.
 	var/heat = 0
 	var/list/heat_by_storey
+	/// Average thermal mass over the room's edge, 0 (light) to 1 (heavy).
+	var/thermal_mass = 0
 
 /// Returns the part of the surveyed room warmth supplied on this floor.
 /datum/building_room/proc/heat_on_storey(storey)
@@ -63,6 +80,10 @@ var/global/list/building_room_of = list()
 /// Returns the room's insulation, halved when the room is draughty.
 /datum/building_room/proc/effective_insulation()
 	return draughty ? insulation / 2 : insulation
+
+/// Returns the room's thermal mass, less when draughts bypass the walls.
+/datum/building_room/proc/effective_mass()
+	return draughty ? thermal_mass * 0.75 : thermal_mass
 
 /// The room around T, surveyed or remembered, or null when T is not inside a room.
 /proc/building_room_at(turf/T)
@@ -93,6 +114,7 @@ var/global/list/building_room_of = list()
 	seen[start] = TRUE
 	turfs += start
 	var/total = 0
+	var/mass = 0
 	var/i = 1
 	while (i <= turfs.len && turfs.len < BUILDING_ROOM_LIMIT)
 		var/turf/T = turfs[i]
@@ -106,6 +128,8 @@ var/global/list/building_room_of = list()
 				var/value = building_insulation_edge(N, T, dir)
 				R.edges++
 				total += value
+				if (value > 0)
+					mass += building_thermal_mass_edge(N)
 				if (value <= 0)
 					R.gaps++
 			else if (home_turf_inside(N))
@@ -117,6 +141,7 @@ var/global/list/building_room_of = list()
 				R.edges++
 				R.gaps++
 	R.insulation = R.edges ? total / R.edges : 0
+	R.thermal_mass = R.edges ? mass / R.edges : 0
 	// Rugs, boards or carpet over most of the floor keep a little more in.
 	var/covered = 0
 	for (var/turf/F in turfs)
@@ -179,6 +204,65 @@ var/global/list/building_room_of = list()
 	// An empty window frame or doorway, closed only by a curtain if anything.
 	return curtained ? BUILDING_CURTAIN_VALUE : 0
 
+/// How much heat what stands on edge tile N stores, 0 (light) to 1 (heavy).
+/proc/building_thermal_mass_edge(turf/N)
+	if (!N)
+		return 0
+	if (N.density)
+		if (istype(N, /turf/wall/rockwall))
+			return 1
+		return 0.6
+	for (var/obj/structure/simple_door/D in N)
+		if (D.door_seals_room())
+			return building_thermal_mass_material(D.material ? D.material.name : "wood") * 0.5
+	for (var/obj/covers/C in N)
+		if (C.wall)
+			if (C.incomplete)
+				return 0.2
+			if (istype(C, /obj/covers/wood_wall/log))
+				return 0.35
+			return building_thermal_mass_material(C.material)
+	for (var/obj/structure/window/W in N)
+		if (istype(W, /obj/structure/window/barrier))
+			return building_thermal_mass_material(W.structure_impact_material() || "dirt")
+		return 0.05
+	return 0
+
+/// Returns the thermal mass of material name, 0 (light) to 1 (heavy).
+/proc/building_thermal_mass_material(name)
+	switch (lowertext("[name]"))
+		if ("adobe")
+			return 0.85
+		if ("cob")
+			return 0.8
+		if ("concrete", "cement", "reinforced concrete")
+			return 0.8
+		if ("stone", "brick", "sandstone", "marble", "granite", "basalt", "limestone", "rock")
+			return 0.75
+		if ("dirt", "earth", "clay", "mud", "sandbag", "turf")
+			return 0.7
+		if ("snow", "ice")
+			return 0.3
+		if ("wood")
+			return 0.2
+		if ("steel", "iron", "metal", "aluminium", "bronze", "copper", "lead")
+			return 0.15
+		if ("thatch", "straw", "hide", "leather", "bamboo", "cloth", "canvas", "paper", "glass")
+			return 0.05
+	return 0.4
+
+/// Degrees the room's walls take off the outside air at A: most of the day
+/// and night swing and part of the weather's push, by how heavy they are.
+/proc/building_room_mass_offset(datum/building_room/R, atom/A, area/where)
+	if (!R || !where)
+		return 0
+	var/mass = R.effective_mass()
+	if (mass <= 0)
+		return 0
+	var/clouded = weather_intensity_at(A) > 0
+	var/swing = climate_daily_offset(where.climate, time_of_day, clouded)
+	return (swing + climate_weather_offset(A) * BUILDING_MASS_WEATHER_SHARE) * mass
+
 /// Whether a tapestry hangs on T facing dir.
 /proc/building_tapestry_on(turf/T, dir)
 	for (var/obj/structure/painting_frame/F in T)
@@ -228,12 +312,16 @@ var/global/list/building_room_of = list()
 /// Returns the insulation value of material name.
 /proc/building_insulation_material(name)
 	switch (lowertext("[name]"))
-		if ("dirt", "earth", "clay", "adobe", "mud", "cob", "sandbag", "snow", "ice", "turf")
+		if ("dirt", "earth", "clay", "mud", "sandbag", "snow", "ice", "turf")
 			return 0.9
+		if ("cob")
+			return 0.85
+		if ("adobe")
+			return 0.75
 		if ("thatch", "straw", "hide", "leather")
 			return 0.75
 		if ("stone", "brick", "sandstone", "marble", "granite", "basalt", "limestone", "rock")
-			return 0.8
+			return 0.7
 		if ("wood")
 			return 0.7
 		if ("concrete", "cement", "reinforced concrete")
@@ -271,6 +359,8 @@ var/global/list/building_room_of = list()
 /// Returns how warm the room R is, from 0 to 1, from the heat sources inside it.
 /proc/building_room_heat(datum/building_room/R)
 	var/scale = BUILDING_HEAT_TILES * R.effective_insulation() / max(1, R.turfs.len)
+	// Heavy walls soak up part of the fire before the room warms.
+	scale *= 1 - BUILDING_MASS_HEAT_SOAK * R.effective_mass()
 	var/power = 0
 	R.heat_by_storey = null
 	for (var/turf/T in R.turfs)
@@ -305,6 +395,11 @@ var/global/list/building_room_of = list()
 	if (R.draughty)
 		text += ", and draughty: [R.gaps == 1 ? "a gap" : "[R.gaps] gaps"] in its walls, an open door or an empty window let the warmth out"
 	text += "."
+	var/mass = R.effective_mass()
+	if (mass >= 0.6)
+		text += " Its heavy walls even out the heat of the day and the cold of the night."
+	else if (mass <= 0.25)
+		text += " Its light walls follow the heat of the day and the cold of the night."
 	var/heat = R.heat_on_storey(storey)
 	if (heat >= 1)
 		text += " Its fire keeps it warm."
@@ -322,3 +417,5 @@ var/global/list/building_room_of = list()
 #undef BUILDING_CURTAIN_VALUE
 #undef BUILDING_GLAZED_CURTAIN_BONUS
 #undef BUILDING_LINING_COST
+#undef BUILDING_MASS_HEAT_SOAK
+#undef BUILDING_MASS_WEATHER_SHARE

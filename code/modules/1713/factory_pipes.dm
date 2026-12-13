@@ -130,10 +130,11 @@ var/global/fluid_step_serial = 0
 // Move up to the pumped rate from lower-tier suppliers to higher-tier demanders.
 /// Moves fluid between suppliers and consumers for one step. Returns the amount moved.
 /datum/fluid_network/proc/network_step()
-	last_moved = 0
+	// Water towers feed sinks by gravity, pump or no pump (water_treatment.dm).
+	last_moved = water_tower_step()
 	var/budget = pumped_rate()
 	if (budget <= 0)
-		return 0
+		return last_moved
 	var/list/suppliers = list()
 	var/list/demanders = list()
 	for (var/obj/O in members)
@@ -144,7 +145,7 @@ var/global/fluid_step_serial = 0
 		if (O.fluid_demand_tier())
 			demanders += O
 	if (!suppliers.len || !demanders.len)
-		return 0
+		return last_moved
 	// Rotate the starting supplier so equal sources share the work.
 	rotation = (rotation % suppliers.len) + 1
 	var/list/ordered = suppliers.Copy(rotation) + suppliers.Copy(1, rotation)
@@ -164,6 +165,10 @@ var/global/fluid_step_serial = 0
 						continue
 					var/amount = min(budget, reagent.volume, D.fluid_demand(id))
 					if (amount <= 0)
+						continue
+					// A charged chlorinator kills germs where they come in (water_treatment.dm).
+					if (id == "cholera" && kill_germs(amount))
+						R.remove_reagent(id, reagent.volume, exact = TRUE)
 						continue
 					var/data = R.get_data(id)
 					var/is_toxin = istype(reagent, /datum/reagent/toxin)
@@ -732,7 +737,7 @@ var/global/fluid_step_serial = 0
 
 /obj/structure/fluid_tank/examine(mob/user, distance)
 	..(user, distance)
-	to_chat(user, SPAN_NOTICE("It holds [round(reagents.total_volume)] of [FLUID_TANK_VOLUME] units[reagents.total_volume ? ", mostly [reagents.get_master_reagent_name()]" : ""]."))
+	to_chat(user, SPAN_NOTICE("It holds [round(reagents.total_volume)] of [reagents.maximum_volume] units[reagents.total_volume ? ", mostly [reagents.get_master_reagent_name()]" : ""]."))
 	if (filter_reagent)
 		var/datum/reagent/R = chemical_reagents_list[filter_reagent]
 		to_chat(user, SPAN_NOTICE("It only takes [R ? R.name : filter_reagent]."))

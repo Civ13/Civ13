@@ -118,7 +118,7 @@ var/global/list/power_point_dirty_turfs
 
 // The cable hook: a served machine reaches this point's cable from its reach.
 /obj/structure/power_point/power_point_serves(obj/O)
-	return in_service() && O.power_point == src && O.z == z && !storey_blocks(src, O) && get_dist(src, O) <= reach && powersource.matches_wiring_mount(modular_wiring_frame(O.loc))
+	return in_service() && (powersource.voltage_tier == POWER_TIER_LV || steps_down_from(powersource.voltage_tier)) && O.power_point == src && O.z == z && !storey_blocks(src, O) && get_dist(src, O) <= reach && powersource.matches_wiring_mount(modular_wiring_frame(O.loc))
 
 /// Returns TRUE when this object has its own cable next to it.
 /obj/proc/power_point_has_direct_cable()
@@ -294,6 +294,7 @@ var/global/list/power_point_dirty_turfs
 	if (!in_service())
 		to_chat(user, "It is not connected. Secure it on a cable with a wrench.")
 		return
+	voltage_examine(user)
 	var/live = 0
 	for (var/obj/O in served)
 		if (O.power_point == src && O.powersource == powersource)
@@ -495,9 +496,13 @@ var/global/list/power_pole_span_start = list()
 /obj/structure/power_point/pole/persistence_runtime_var(key)
 	return key == "span_images" || ..()
 
+/// Returns the longest overhead wire this pole carries, in tiles.
+/obj/structure/power_point/pole/proc/span_reach()
+	return POWER_POLE_SPAN
+
 /// Returns TRUE when pole P is close enough to link with by wire.
 /obj/structure/power_point/pole/proc/span_ok(obj/structure/power_point/pole/P)
-	return istype(P) && P != src && !QDELETED(P) && P.z == z && get_dist(src, P) <= POWER_POLE_SPAN
+	return istype(P) && P != src && !QDELETED(P) && P.z == z && get_dist(src, P) <= min(span_reach(), P.span_reach())
 
 // Joins this pole's cable to each partner's while both are in service.
 /// Rebuilds the wire links to nearby poles, dropping those out of range.
@@ -570,7 +575,7 @@ var/global/list/power_pole_span_start = list()
 /// Wires this pole to pole P for user. Returns FALSE if too far, already linked or full.
 /obj/structure/power_point/pole/proc/link_span(obj/structure/power_point/pole/P, mob/user)
 	if (!span_ok(P))
-		to_chat(user, "<span class='warning'>That pole is too far: an overhead wire spans at most [POWER_POLE_SPAN] tiles.</span>")
+		to_chat(user, "<span class='warning'>That pole is too far: an overhead wire spans at most [min(span_reach(), P.span_reach())] tiles.</span>")
 		return FALSE
 	if (P in span_poles)
 		to_chat(user, "<span class='warning'>These poles are already wired together.</span>")
@@ -640,11 +645,11 @@ var/global/list/power_pole_span_start = list()
 		var/obj/structure/power_point/pole/start = power_pole_span_start[H]
 		if (!start || start == src || QDELETED(start) || !start.in_service())
 			power_pole_span_start[H] = src
-			to_chat(user, "<span class='notice'>You tie a wire to \the [src]. Use the coil on another secured pole within [POWER_POLE_SPAN] tiles to string it.</span>")
+			to_chat(user, "<span class='notice'>You tie a wire to \the [src]. Use the coil on another secured pole within [span_reach()] tiles to string it.</span>")
 			return
 		var/length = max(1, get_dist(start, src))
 		if (!start.span_ok(src))
-			to_chat(user, "<span class='warning'>The other pole is too far: an overhead wire spans at most [POWER_POLE_SPAN] tiles.</span>")
+			to_chat(user, "<span class='warning'>The other pole is too far: an overhead wire spans at most [min(span_reach(), start.span_reach())] tiles.</span>")
 			power_pole_span_start -= H
 			return
 		if (CC.amount < length)

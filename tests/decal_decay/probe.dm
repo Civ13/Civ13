@@ -49,11 +49,11 @@
 #endif
 		qdel(expired)
 #ifndef DECAL_BASELINE
-		decal_assert(!timed_cleanables.len, "expired registry released")
+		decal_assert(!timed_cleanables.count, "expired registry released")
 		var/obj/effect/decal/cleanable/decay_probe/fresh = new(locate(1,1,1))
 		var/deadline = fresh.decay_deadline
 		fresh.do_decay()
-		decal_assert(timed_cleanables.len == 1 && fresh.decay_deadline == deadline, "duplicate scheduling neither grows registry nor extends lifetime")
+		decal_assert(timed_cleanables.count == 1 && fresh.decay_deadline == deadline, "duplicate scheduling neither grows registry nor extends lifetime")
 		P.fire()
 		decal_assert(!fresh.gcDestroyed, "unexpired decal survives")
 		var/savefile/F = new("decal-save.sav")
@@ -67,16 +67,16 @@
 		map_storage.clear_bookkeeping()
 		var/obj/effect/decal/cleanable/decay_probe/restored = map_storage.Load_Entry(F, ref, null, locate(2,1,1))
 		restored.after_load()
-		decal_assert(restored.decay_index > 0 && restored.decay_index != 999999 && restored.decay_deadline >= world.time + 30, "restore ignores stale slots and grants existing lifetime")
+		decal_assert(timed_cleanables.holds(restored) && restored.decay_deadline >= world.time + 30, "restore ignores stale slots and grants existing lifetime")
 		map_storage.clear_bookkeeping()
 		qdel(restored); qdel(fresh)
 		var/obj/effect/decal/cleanable/raw = new(locate(1,1,1))
 		raw.schedule_decay(30)
 		del(raw)
-		decal_assert(!timed_cleanables.len, "raw Del releases timed registry")
+		decal_assert(!timed_cleanables.count, "raw Del releases timed registry")
 		var/obj/effect/decal/cleanable/blood/B = new(locate(3,1,1))
 		decal_assert((B in cleanables) && (B in processing_objects) && (B in global.blood), "blood joins existing registries")
-		B.decay_deadline = world.time
+		B.schedule_decay(0)
 		P.fire()
 		decal_assert(B.gcDestroyed && !(B in cleanables) && !(B in processing_objects) && !(B in global.blood), "blood expiry releases subtype registries")
 		var/turf/floor/beach/water/W = new(locate(4,1,1))
@@ -88,11 +88,11 @@
 		for (var/cycle = 1, cycle <= 20, cycle++)
 			for (var/n = 1, n <= 1024, n++)
 				var/obj/effect/decal/cleanable/decay_probe/C = new(locate(1,1,1))
-				C.decay_deadline = world.time
+				C.schedule_decay(0)
 			P.fire()
-			decal_assert(timed_cleanables.len == 768, "sweep is capped at256")
+			decal_assert(timed_cleanables.count == 768, "sweep is capped at256")
 			P.fire(); P.fire(); P.fire()
-			decal_assert(!timed_cleanables.len && !cleanables.len, "repeated disposal releases both registries")
+			decal_assert(!timed_cleanables.count && !cleanables.len, "repeated disposal releases both registries")
 			sleep(1)
 
 		probe_blood_footprints(locate(3,1,1))

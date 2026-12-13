@@ -218,6 +218,12 @@
 	qdel(src)
 	return TRUE
 
+/// Loose manure next needs a look when its four ground hours run out.
+/obj/item/weapon/reagent_containers/food/snacks/poo/animal/abandonment_next_check(now)
+	. = ..()
+	if (!restoring && isturf(loc))
+		. = min(., now + MANURE_GROUND_LIFETIME - manure_ground_age)
+
 /obj/item/weapon/reagent_containers/food/snacks/poo/animal/before_save()
 	..()
 	// Only fold in elapsed time. The scheduler, not the serializer, disposes it.

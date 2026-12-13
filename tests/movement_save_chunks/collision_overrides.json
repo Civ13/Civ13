@@ -418,6 +418,21 @@
       ]
     },
     {
+      "path": "code/modules/1713/earth_building.dm",
+      "declarations": [
+        {
+          "owner": "",
+          "declaration": "/obj/covers/cob_wall/incomplete/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)",
+          "sha256_body": "3ba8fa4ba52f961e609b158499aa31f9dfea7f678f00a943d36886852f314a9f"
+        },
+        {
+          "owner": "",
+          "declaration": "/obj/covers/adobe_wall/incomplete/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)",
+          "sha256_body": "9f5e5c4223739236da5babefb8b362a3644dffe9c99f1068faa3e3a7eafe196d"
+        }
+      ]
+    },
+    {
       "path": "code/modules/1713/extraction/container_keys.dm",
       "declarations": [
         {

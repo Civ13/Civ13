@@ -392,8 +392,8 @@ var/global/list/horse_gin_animals = list(
 /obj/structure/workshop_machine/mover/windmill/idle_reason()
 	if (braked)
 		return "Its brake is set. Use it to release the brake."
-	var/area/A = get_area(src)
-	if (!A || A.location != AREA_OUTSIDE)
+	// Out of doors, on a rooftop, and not in a cellar or under a floor (storey_sky.dm).
+	if (!storey_open_sky(src))
 		return "It needs open sky to catch the wind."
 	if (!wind_speed())
 		return "The air is calm and the sails hang still."

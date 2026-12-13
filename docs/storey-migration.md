@@ -157,3 +157,34 @@ only (`code/modules/multiz/storey_levels_retired.dm`):
   through a roof), and Climb Up on a wall lands on the storey over it.
 
 Probe: `python3 tests/storey_levels_retired/run.py --byond-bin <byond>/bin`.
+
+### Under the open sky
+
+The roof turns its tile's area into a roofed one, so "is this out of doors" is asked of the
+person or thing and not of the tile (`code/modules/multiz/storey_sky.dm`):
+
+- `storey_open_sky(A)`: out of doors with no storey over it, or up on a rooftop with nothing
+  built over it. A cellar, a rock gallery and the room under a floor are not.
+- `storey_rooftop_sky(A)`: the outdoor area the roof was laid in, for whoever is up on it.
+  Rain, snow, the air temperature, wind chill, hail, weather instruments, solar panels,
+  wind generators and windmills all use it, and a tornado takes whoever is up on the roof
+  of a sealed house.
+- Under an open field the earth keeps the weather off: no wind chill, hail or tornado in a
+  cellar or gallery, no output from a solar panel or rotor built down there, and no
+  fallout (`ground_storey_of()`), as on the old underground level.
+
+Probe: `python3 tests/ecology_spawning/run_linux.py . tests/storey_sky/rooftop_probe.dm`.
+
+### What shares a tile
+
+A cellar, a ground floor and an upper floor can all stand on one tile, so "everything on
+this tile" is too wide for anything that acts on one floor:
+
+- Filling a grave takes only what lies on the grave's own storey
+  (`/obj/structure/religious/grave/proc/grave_takes()`). Whoever stands in the cellar under
+  it or on the floor over it stays where they are, and a seat down there does not refuse
+  the fill.
+- Plague and a flu sneeze find people with `storey_dview()`, which sees every storey
+  (`dview()` sees nobody on one), and `storey_blocks()` keeps both to one floor.
+
+Probe: `python3 tests/ecology_spawning/run_linux.py . tests/storey_reach/grave_plague_probe.dm`.
