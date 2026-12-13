@@ -1892,6 +1892,11 @@ class Bridge:
                     focus = entry['_focus'] = retrieval_terms(entry.get('headings', entry['topic']))
                 if focus and total:
                     total += 4 * len(words & focus) / len(focus)
+                # An entry that matches every word of a question of several words
+                # ("build", "steam" and "locomotive") beats one that matches fewer of
+                # them more often, all else near equal.
+                if len(words) > 1 and all(word in topic or word in aliases or word in body for word in words):
+                    total += 1
                 # Hints (at most 2) only order entries with equal question relevance.
                 scores[key] = 3 * total + min(2, len(hints & topic))
             return scores[key]
