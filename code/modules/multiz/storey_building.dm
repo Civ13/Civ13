@@ -45,6 +45,9 @@
 /proc/storey_land_build_refusal(turf/T, new_type, mob/user = null)
 	if (!T || !storey_built_piece_type(new_type))
 		return null
+	// Landings and drop ladders, and anything built from a landing (storey_fire_escape.dm).
+	if (storey_fire_escape_decides(new_type, user))
+		return storey_fire_escape_build_refusal(T, new_type, user)
 	if (below_deck_hull_at(T))
 		return "On a ship, lay below-deck planking or build a roof over her deck for an upper deck."
 	if (T.density)
@@ -101,6 +104,8 @@
 /proc/storey_piece_settle(atom/O, mob/user)
 	if (!O || !storey_built_piece_type(O.type))
 		return FALSE
+	if (storey_fire_escape_settle(O, user)) // storey_fire_escape.dm: a drop ladder
+		return TRUE
 	var/from = ismob(user) ? max(0, storey_of(user)) : 0
 	if (istype(O, /obj/structure/loft_stairs))
 		var/obj/structure/loft_stairs/S = O
