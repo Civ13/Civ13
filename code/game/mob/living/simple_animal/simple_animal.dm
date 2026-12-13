@@ -860,7 +860,7 @@
 
 /mob/living/simple_animal/handle_mutations_and_radiation()
 	// rad_act() ignores a dose of zero, so skip finding the surface level.
-	if (global_radiation > 0 && z == multiz_top_z())
+	if (global_radiation > 0 && z == multiz_top_z() && !ground_storey_of(src)) // storey_sky.dm
 		rad_act((global_radiation/1000))
 	if (radiation < 0)
 		radiation = 0

@@ -214,8 +214,8 @@ var/global/list/civ_generators = list()
 	return 1
 
 /obj/structure/civ_generator/solar/rated_output()
-	var/area/A = get_area(src)
-	if (!A || A.location != AREA_OUTSIDE)
+	// Out of doors, on a rooftop, and not in a cellar or under a floor (storey_sky.dm).
+	if (!storey_open_sky(src))
 		return 0
 	// In orbit the sun follows the orbital day, with no weather (orbit_station.dm).
 	if (orbit_world())
@@ -232,7 +232,7 @@ var/global/list/civ_generators = list()
 		if (WEATHER_WET) fraction *= 0.5
 		if (WEATHER_SMOG) fraction *= 0.35
 		if (WEATHER_EXTREME) fraction *= 0.1
-	fraction *= barren_solar_factor(A) // dust storms on the barren surface
+	fraction *= barren_solar_factor(storey_rooftop_sky(src) || get_area(src)) // dust storms on the barren surface
 	return round(peak_output * fraction)
 
 // Stack recipe guard: generators need their era, research and crafting skill 105.
