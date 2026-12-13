@@ -48,6 +48,10 @@ For the saved Codex Cloud checkout, see [Codex Cloud setup and debugging](CODEX.
   eagerly initialised global list. Follow `civ13-global-init-limit`.
 - Lint with `dreamchecker` when relevant (`SpacemanDMM.toml`). Keep existing
   formatting, use "-" instead of em dashes, and preserve unrelated work.
+- Text a player reads (descriptions, chat lines, menus, briefings) says each
+  thing once in plain words, with no closing one-liner and no developer
+  wording. Follow [player text](docs/player-text-check.md) and read
+  `python3 scripts/agent_preflight.py text` before pushing.
 - `code/_compile_options.dm` controls test/debug flags. Compiled outputs, logs and
   runtime `data/` stay out of commits.
 - Art, sprites, animations and UI layout follow `civ13-art-and-ui`: reuse
