@@ -1364,7 +1364,18 @@ A built wall can carry one power cable and one pipe inside it.
 
 Examine the wall to see what runs through it. When the wall breaks, the cable snaps and the pipe bursts.
 
-**Through floors.** A **floor sleeve** (1 clay, Irrigation) lets pipes cross between storeys. Set one sleeve on a tile and another at the same spot on the level above or below, and the pipes on the two tiles join. Factory pipes join both ways, since a pump drives them. Aqueduct water and drains only run downhill: a water pipe or drain over a sleeve feeds the one under the sleeve below, never the other way. To bring water up a storey, pump it through factory pipes or fill a cistern upstairs. A **floor drain** lets spilt water and slops run down to the drains; see [Sewers](Guide_to_Floods.md#sewers). Power already crosses between storeys through cable risers; see the [Guide to Power](Guide_to_Power.md).
+Upstairs walls take a chase the same way. Stand on that storey beside the wall to cut it, run the cable or push in the pipe. What runs through an upstairs wall belongs to that storey, and a wall on the floor below keeps to its own chase.
+
+**Each storey has its own pipes.** Water pipes, factory pipes, taps, showers, tanks and fountains built upstairs join only the pipes and fittings on their own storey, never the ones on the floor above or below, even on the same tile. Cables work the same way.
+
+**Through floors.** A **floor sleeve** (1 clay, Irrigation) joins the pipes of two storeys. Set one sleeve on a tile and another at the same spot on the storey above or below, and the pipes of the same kind on that tile join. Each pair joins one storey to the next, so a pipe up three floors needs a pair at every floor.
+- **Factory pipes** join both ways, since a pump drives them. Pump water up to a tap or a piped shower on any floor.
+- **Water pipes** from an aqueduct carry water down through a sleeve pair, and up only as high as the water stands. Water from an intake on a hill can reach the upper floors of a house below it; water from a river intake at the same height as the house stays on the ground.
+- **Drains** only carry waste down. A floor drain upstairs needs a sleeve at both ends and a drain under the lower sleeve; see [Sewers](Guide_to_Floods.md#sewers).
+
+**Header cistern.** A stone **cistern** set up on an upper floor feeds the water pipes beside it on that floor, and through sleeve pairs the floors below, as long as it holds water. Each fountain, bath or cistern it fills draws on it. Fill it with buckets, with rain (on a roof or from the roofs around it), or by pumping water up a factory pipe beside it. A cistern on the ground does not feed pipes.
+
+Power crosses between storeys through cable risers; see the [Guide to Power](Guide_to_Power.md).
 
 ## Keeping a building warm
 
