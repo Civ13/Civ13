@@ -472,8 +472,10 @@
 	below_view = V
 	vis_contents += V
 
-// The tile under the hole: the level below on a multi-level castle,
-// otherwise the gateway tile in front of it (the way it faces).
+// The tile under the hole: the level below on a multi-level castle; its own
+// tile when it is cut in a storey's floor (things fall to the storey under
+// it, castle_pour_storey); otherwise the gateway tile in front of it (the way
+// it faces).
 /// Returns the turf below the murder hole where things dropped land, or null.
 /obj/structure/murder_hole/proc/drop_turf()
 	var/turf/T = get_turf(src)
@@ -482,6 +484,8 @@
 	var/turf/below = GetBelow(T)
 	if (below)
 		return below
+	if (storey_of(src) > 0)
+		return T
 	return get_step(T, dir)
 
 /obj/structure/murder_hole/pour_target()

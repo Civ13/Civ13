@@ -2261,7 +2261,7 @@ SUITES = {
             'tests/siege_engines/test_tank_crew_hud.py'),
         'paths': ('tests/siege_engines/', 'tests/siege_tower/'), 'shared_paths': (
             'code/modules/1713/siege/siege_engines.dm', 'code/modules/1713/siege/siege_tower.dm',
-            'code/modules/multiz/storey_fittings.dm', 'code/modules/1713/siege/catapult.dm',
+            'code/modules/multiz/storey_fittings.dm', 'code/modules/1713/siege/castle_pour.dm', 'code/modules/1713/siege/catapult.dm',
             'code/modules/1713/siege/turret.dm', 'code/_onclick/hud/hud_tanks.dm', 'code/__defines/tank_crew.dm',
             'code/modules/1713/machinery/modular_vehicles/tank_crew_hud.dm', 'icons/mob/screen/tank.dmi',
             'tests/sprites/create_tank_crew_hud.py',
