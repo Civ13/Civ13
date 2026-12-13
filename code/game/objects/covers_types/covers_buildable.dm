@@ -464,7 +464,7 @@
 		to_chat(user, "You start adding bricks to the wall...")
 		if (do_after(user, 20, src) && W)
 			to_chat(user, "You finish adding bricks to the wall, completing it.")
-			var/choice = WWinput(user, "What type of wall?","Brick Walls","Wall",list("Wall","Window"))
+			var/choice = WWinput(user, "What type of wall?","Brick Walls","Wall",list("Wall","Window","High Window","Low Window"))
 			// A lagged repeat click must not finish this wall a second time.
 			if (QDELETED(src) || QDELETED(W) || W.loc != user)
 				return
@@ -473,9 +473,9 @@
 				finished.wall_build_materials = wall_build_materials
 				qdel(src)
 				return
-			else if (choice == "Window")
+			else if (choice == "Window" || choice == "High Window" || choice == "Low Window")
 				W.loose_pile_use(1)
-				new /obj/structure/window_frame/joined/brick(loc)
+				new /obj/structure/window_frame/joined/brick(loc, choice == "High Window" ? "high" : (choice == "Low Window" ? "low" : ""))
 				qdel(src)
 				return
 	..()

@@ -8,6 +8,12 @@
 // empty frame can be filled back in with the wall's material. Either kind can
 // take a windowsill on one face; a sill is a shelf that holds items.
 //
+// Windows come at three heights (window_height). Middle windows are the
+// ordinary kind. High windows sit just under the ceiling: they let light and
+// sight through, but nobody climbs through them and they take no sill. Low
+// windows sit at the floor: an empty one is crawled through, lying down, and
+// they take no sill either. Corners, tees and crosses take no window at all.
+//
 // The family is the wall's base_icon_state, so walls join any window of their
 // family through /obj/covers/can_join_with.
 
@@ -30,6 +36,8 @@
 	var/fill_stack = /obj/item/stack/material/woodplank
 	/// The face the windowsill sticks out from, or 0 for none.
 	var/sill_dir = 0
+	/// "" for a middle window, "high" under the ceiling, "low" at the floor.
+	var/window_height = ""
 
 /obj/structure/window_frame/joined/brick
 	name = "brick window frame"
@@ -65,6 +73,7 @@
 	var/frame_type = /obj/structure/window_frame/joined
 	var/fill_stack = /obj/item/stack/material/woodplank
 	var/sill_dir = 0
+	var/window_height = ""
 
 /obj/structure/window/classic/joined/brick
 	name = "brick wall window"
@@ -177,6 +186,18 @@
 			I.pixel_y = 4
 		A.overlays += I
 
+/// The icon state prefix for kind ("winframe" or "window") of family at window_height.
+/proc/joined_window_state(family, kind, window_height)
+	return window_height ? "[family]_[kind]_[window_height]" : "[family]_[kind]"
+
+/// The heights a window can be cut or built at, as menu labels to window_height values.
+/proc/joined_window_heights()
+	return list("Middle window" = "", "High window, under the ceiling" = "high", "Low window, at the floor" = "low")
+
+/// Gives A its height's name, such as "high brick window frame".
+/proc/joined_window_name(atom/A, window_height)
+	A.name = window_height ? "[window_height] [initial(A.name)]" : initial(A.name)
+
 /// Rejoins every joined-window neighbour of site to the walls and windows still there.
 /proc/joined_window_refresh_around(turf/site)
 	if (!site)
@@ -188,6 +209,13 @@
 		for (var/atom/movable/part in T)
 			if (joined_window_family(part))
 				part.check_relatives(1, 0)
+
+/// Tells user what a high or low window means.
+/proc/joined_window_height_note(mob/user, window_height)
+	if (window_height == "high")
+		to_chat(user, SPAN_NOTICE("It sits high under the ceiling, out of reach."))
+	else if (window_height == "low")
+		to_chat(user, SPAN_NOTICE("It sits low at the floor. You would have to crawl to get through an empty one."))
 
 /// The display name of a fill material, for messages.
 /proc/joined_window_fill_name(path)
@@ -256,7 +284,10 @@
 
 // ---- Frames --------------------------------------------------------------
 
-/obj/structure/window_frame/joined/New()
+/obj/structure/window_frame/joined/New(loc, new_height = null)
+	if (!isnull(new_height))
+		window_height = new_height
+	joined_window_name(src, window_height)
 	..()
 	check_relatives(1, 1)
 	joined_window_draw_sill(src, family, sill_dir)
@@ -267,7 +298,7 @@
 	joined_window_refresh_around(site)
 
 /obj/structure/window_frame/joined/check_relatives(var/update_self = FALSE, var/update_others = FALSE)
-	join_neighbours(src, TRUE, "[family]_winframe", update_self, update_others)
+	join_neighbours(src, TRUE, joined_window_state(family, "winframe", window_height), update_self, update_others)
 
 /obj/structure/window_frame/joined/can_join_with(var/atom/W)
 	return joined_window_joins(family, W)
@@ -279,26 +310,39 @@
 
 /// Replaces this frame with its glazed window, keeping the sill. Returns the window.
 /obj/structure/window_frame/joined/proc/glaze()
-	var/obj/structure/window/classic/joined/W = new glazed_type(get_turf(src))
+	var/obj/structure/window/classic/joined/W = new glazed_type(get_turf(src), window_height)
 	W.set_sill(sill_dir)
 	return W
 
 /obj/structure/window_frame/joined/examine(mob/user)
 	. = ..()
+	joined_window_height_note(user, window_height)
 	if (sill_dir)
 		to_chat(user, SPAN_NOTICE("It has a windowsill you can put things on."))
+	else if (window_height)
+		to_chat(user, SPAN_NOTICE("You could fill the opening in with one [joined_window_fill_name(fill_stack)]."))
 	else
 		to_chat(user, SPAN_NOTICE("You could fit a windowsill with one [joined_window_fill_name(fill_stack)], or fill the opening in with it."))
+
+// A high opening is out of reach, and a low one is crawled through lying down.
+/obj/structure/window_frame/joined/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
+	if (window_height == "high" && ismob(mover))
+		return FALSE
+	if (window_height == "low" && ismob(mover))
+		var/mob/M = mover
+		if (!(M.lying || M.resting || M.prone))
+			return FALSE
+	return ..()
 
 /obj/structure/window_frame/joined/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, fill_stack))
 		var/list/options = list("Fill in the opening", "Cancel")
-		if (!sill_dir)
+		if (!sill_dir && !window_height)
 			options.Insert(2, "Fit a windowsill")
 		var/choice = WWinput(user, "What do you want to do with the window opening?", "Window", "Cancel", options)
 		if (choice == "Fill in the opening")
 			fill_in(W, user)
-		else if (choice == "Fit a windowsill" && !sill_dir)
+		else if (choice == "Fit a windowsill" && !sill_dir && !window_height)
 			var/face = joined_window_fit_sill(src, W, user)
 			if (face)
 				set_sill(face)
@@ -328,7 +372,11 @@
 
 // ---- Glazed windows --------------------------------------------------------
 
-/obj/structure/window/classic/joined/New()
+/obj/structure/window/classic/joined/New(loc, new_height = null)
+	if (!isnull(new_height))
+		window_height = new_height
+	basestate = joined_window_state(family, "window", window_height)
+	joined_window_name(src, window_height)
 	..()
 	check_relatives(1, 1)
 
@@ -352,8 +400,11 @@
 
 /obj/structure/window/classic/joined/examine(mob/user)
 	. = ..()
+	joined_window_height_note(user, window_height)
 	if (sill_dir)
 		to_chat(user, SPAN_NOTICE("It has a windowsill you can put things on."))
+	else if (window_height)
+		to_chat(user, SPAN_NOTICE("A crowbar takes the glass out."))
 	else
 		to_chat(user, SPAN_NOTICE("You could fit a windowsill with one [joined_window_fill_name(fill_stack)]. A crowbar takes the glass out."))
 
@@ -364,7 +415,7 @@
 	glassed = FALSE // the frame below replaces the generic one
 	..(display_message)
 	if (site)
-		var/obj/structure/window_frame/joined/F = new frame(site)
+		var/obj/structure/window_frame/joined/F = new frame(site, window_height)
 		F.set_sill(keep_sill)
 
 /obj/structure/window/classic/joined/attackby(obj/item/W as obj, mob/user as mob)
@@ -376,13 +427,13 @@
 		var/turf/site = get_turf(src)
 		var/obj/item/stack/material/glass/G = new /obj/item/stack/material/glass(site)
 		G.amount = 3
-		var/obj/structure/window_frame/joined/F = new frame_type(site)
+		var/obj/structure/window_frame/joined/F = new frame_type(site, window_height)
 		F.set_sill(sill_dir)
 		to_chat(user, SPAN_NOTICE("You take the glass out, leaving an empty frame."))
 		glassed = FALSE
 		qdel(src)
 		return
-	if (istype(W, fill_stack) && !sill_dir)
+	if (istype(W, fill_stack) && !sill_dir && !window_height)
 		var/face = joined_window_fit_sill(src, W, user)
 		if (face && !QDELETED(src))
 			set_sill(face)
@@ -413,11 +464,15 @@
 		if (O != C && (istype(O, /obj/structure/window) || istype(O, /obj/structure/window_frame) || istype(O, /obj/structure/simple_door)))
 			to_chat(user, SPAN_WARNING("Something already fills that part of the wall."))
 			return
+	var/list/heights = joined_window_heights()
+	var/pick = WWinput(user, "How high should the window be?", "Cut Window Opening", "Middle window", heights + "Cancel")
+	if (!(pick in heights) || QDELETED(C) || user.get_active_hand() != tool)
+		return
 	user.visible_message(SPAN_NOTICE("[user] starts cutting a window into \the [C]."), SPAN_NOTICE("You start cutting a window into \the [C]..."))
 	if (!do_after(user, 80, C) || QDELETED(C) || user.get_active_hand() != tool)
 		return
 	var/turf/site = get_turf(C)
-	var/obj/structure/window_frame/joined/F = new frame_type(site)
+	var/obj/structure/window_frame/joined/F = new frame_type(site, heights[pick])
 	new F.fill_stack(site)
 	user.visible_message(SPAN_NOTICE("[user] cuts a window opening into the wall."), SPAN_NOTICE("You cut a window opening into the wall."))
 	qdel(C)

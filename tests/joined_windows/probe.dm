@@ -123,6 +123,28 @@ var/list/joined_window_probe_notes = list()
 	joined_window_probe_assert(P.loc == get_turf(G2), "item put on the sill")
 	joined_window_probe_assert(P.pixel_x == 10 && P.layer > G2.layer, "item drawn on the east sill")
 
+	// Heights: a high frame stops everyone, a low one lets only the lying through.
+	new /obj/covers/brick_wall(locate(3, 15, 1))
+	var/obj/structure/window_frame/joined/brick/HF = new(locate(4, 15, 1), "high")
+	var/obj/structure/window_frame/joined/brick/LF = new(locate(5, 15, 1), "low")
+	new /obj/covers/brick_wall(locate(6, 15, 1))
+	joined_window_probe_notes["heights"] = "[HF.icon_state] [LF.icon_state] [HF.name]"
+	joined_window_probe_assert(HF.icon_state == "new_brick_winframe_high12", "high frame state")
+	joined_window_probe_assert(LF.icon_state == "new_brick_winframe_low12", "low frame state")
+	joined_window_probe_assert(HF.name == "high brick window frame", "high frame name")
+	var/mob/living/human/walker = new(locate(4, 14, 1))
+	joined_window_probe_assert(!HF.CanPass(walker, get_turf(HF)), "nobody climbs a high frame")
+	joined_window_probe_assert(!LF.CanPass(walker, get_turf(LF)), "standing people don't fit a low frame")
+	walker.lying = TRUE
+	joined_window_probe_assert(LF.CanPass(walker, get_turf(LF)), "lying people crawl through a low frame")
+	joined_window_probe_assert(!HF.CanPass(walker, get_turf(HF)), "a high frame stays out of reach lying down")
+	var/obj/structure/window/classic/joined/brick/HG = HF.glaze()
+	qdel(HF)
+	joined_window_probe_assert(HG.icon_state == "new_brick_window_high12" && HG.window_height == "high", "glazing keeps the height")
+	HG.shatter(FALSE)
+	var/obj/structure/window_frame/joined/brick/HF2 = joined_window_probe_at(4, 15, /obj/structure/window_frame/joined/brick)
+	joined_window_probe_assert(HF2 && HF2.window_height == "high" && HF2.icon_state == "new_brick_winframe_high12", "breaking keeps the height")
+
 	// Wall family helpers.
 	joined_window_probe_assert(joined_window_frame_for("woodwall") == /obj/structure/window_frame/joined, "plank family")
 	joined_window_probe_assert(joined_window_frame_for("new_brick") == /obj/structure/window_frame/joined/brick, "brick family")

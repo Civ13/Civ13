@@ -8,15 +8,23 @@ opening cut down to sill height and seen from above.
 
 States, for each family in FAMILIES (the wall's icon state prefix):
 
-  {fam}_winframe{0..15}  empty timber frame in the opening, see-through
-  {fam}_window{0..15}    the same opening glazed
-  {fam}_sill{1,2,4,8}    overlay: a sill shelf on the north, south, east
-                         or west face of the tile (BYOND dir values)
+  {fam}_winframe{0..15}       empty timber frame in the opening, see-through
+  {fam}_window{0..15}         the same opening glazed
+  {fam}_winframe_high{0..15}  empty frame of a high window under the wall top
+  {fam}_window_high{0..15}    the high window glazed
+  {fam}_winframe_low{0..15}   empty frame of a low window at the floor
+  {fam}_window_low{0..15}     the low window glazed
+  {fam}_sill{1,2,4,8}         overlay: a sill shelf on the north, south, east
+                              or west face of the tile (BYOND dir values);
+                              middle windows only
+
+The unsuffixed states are the middle height. A window comes at three heights
+(HEIGHTS): middle, high and low.
 
 The number on a window state is the junction mask of the joined cardinal
 neighbours (NORTH=1, SOUTH=2, EAST=4, WEST=8), the same as the wall's.
 
-How a tile is cut (see opening()):
+How a middle tile is cut (see opening()):
   - east-west run: the wall top between the two jambs becomes the glazing
     band (rows 2-10), the inner sill lies below it (rows 11-15) and the
     wall face carries on under the sill. Rows 0-1, the far edge of the
@@ -25,12 +33,25 @@ How a tile is cut (see opening()):
     band (columns 12-19) with an inner sill on both faces.
   - corners, tees and crosses (a north or south arm plus an east or west
     arm) take no window: the state is the wall tile unchanged, and the game
-    refuses to cut a window there.
+    refuses to cut a window there. This holds for every height.
+
+The other heights use the same span along the wall and leave the rest of the
+wall tile as it is, with no sill:
+  - high, east-west run: a slim glazing strip on rows 1-5, hugging the far
+    edge of the wall top; the near half of the wall top and the whole face
+    stay solid.
+  - high, north-south run: a slim strip down the centre of the wall top
+    (columns 14-17), with solid wall top either side.
+  - low, east-west run: the wall top carries through solid and the opening
+    sits at the foot of the wall face (rows 23-30), just above the floor.
+  - low, north-south run: the wall top carries through solid and a slot
+    sits at the foot of each face (columns 1-5 and 26-30).
 
 Usage:
   python3 tests/sprites/create_joined_windows.py            write the sheet
   python3 tests/sprites/create_joined_windows.py --check    verify the committed sheet
   python3 tests/sprites/create_joined_windows.py --preview out.png [--masks masks.png]
+                                                    [--heights heights.png]
 """
 import argparse
 import os
@@ -73,6 +94,18 @@ EW_SILL_TOP, EW_SILL_BOTTOM = 11, 15
 NS_STILE_W, NS_STILE_E = 12, 19
 NS_SILL_W = (8, 11)
 NS_SILL_E = (20, 23)
+
+# Window heights. "" is the middle one, whose states carry no suffix.
+HEIGHTS = ("", "high", "low")
+EW_HIGH = (1, 5)            # rows, on the far edge of the wall top
+EW_LOW = (23, 30)           # rows, at the foot of the wall face
+NS_HIGH = (14, 17)          # columns, the centre of the wall top
+NS_LOW = ((1, 5), (26, 30))  # columns, the foot of the west and east face
+
+
+def state_name(fam, kind, height, mask):
+    """kind: 'window' or 'winframe'; height: one of HEIGHTS."""
+    return f"{fam}_{kind}_{height}{mask}" if height else f"{fam}_{kind}{mask}"
 
 
 def opening(mask):
@@ -210,19 +243,61 @@ def cut_ns(im, fam, mask, ra, rb, glazed):
             px[x, y] = sill_grain(fam, c, y)
 
 
+def cut_box(im, x0, y0, x1, y1, along_x, glazed):
+    """A framed opening x0..x1 by y0..y1 with no sill. The pane runs along
+    x when along_x, else along y. The far and left frame edges are dark, the
+    near and right ones lit, as in the middle windows."""
+    px = im.load()
+    for x in range(x0, x1 + 1):
+        px[x, y0] = FRAME_DARK
+        px[x, y1] = FRAME
+    for y in range(y0, y1 + 1):
+        px[x0, y] = FRAME_DARK
+        px[x1, y] = FRAME
+    px[x1, y0] = FRAME_DARK
+    w, h = x1 - x0 - 1, y1 - y0 - 1
+    length, depth = (w, h) if along_x else (h, w)
+    cells = []
+    for x in range(x0 + 1, x1):
+        for y in range(y0 + 1, y1):
+            i, j = (x - x0 - 1, y - y0 - 1) if along_x else (y - y0 - 1, x - x0 - 1)
+            cells.append((x, y, i, j, length, depth))
+    paint_pane(px, cells, glazed)
+    if glazed and length >= 12:
+        if along_x:
+            mid = (x0 + x1) // 2
+            for y in range(y0 + 1, y1):
+                px[mid, y] = FRAME_DARK
+                px[mid + 1, y] = FRAME
+        else:
+            mid = (y0 + y1) // 2
+            for x in range(x0 + 1, x1):
+                px[x, mid] = FRAME_DARK
+                px[x, mid + 1] = FRAME
+
+
 def is_corner(mask):
     return bool(mask & (N | S)) and bool(mask & (E | W))
 
 
-def build_window(wall, fam, mask, glazed):
+def build_window(wall, fam, mask, glazed, height=""):
     im = wall.copy()
     if is_corner(mask):
         return im
     kind, a, b = opening(mask)
-    if kind == "ew":
-        cut_ew(im, fam, a, b, glazed)
+    if height == "":
+        if kind == "ew":
+            cut_ew(im, fam, a, b, glazed)
+        else:
+            cut_ns(im, fam, mask, a, b, glazed)
+    elif kind == "ew":
+        y0, y1 = EW_HIGH if height == "high" else EW_LOW
+        cut_box(im, a, y0, b, y1, True, glazed)
+    elif height == "high":
+        cut_box(im, NS_HIGH[0], a, NS_HIGH[1], b, False, glazed)
     else:
-        cut_ns(im, fam, mask, a, b, glazed)
+        for x0, x1 in NS_LOW:
+            cut_box(im, x0, a, x1, b, False, glazed)
     return im
 
 
@@ -271,10 +346,11 @@ def build_states():
     states = []
     for fam in FAMILIES:
         base = [walls.get_state(f"{fam}{m}").frames[0].convert("RGBA") for m in range(16)]
-        for m in range(16):
-            states.append((f"{fam}_winframe{m}", build_window(base[m], fam, m, False)))
-        for m in range(16):
-            states.append((f"{fam}_window{m}", build_window(base[m], fam, m, True)))
+        for height in HEIGHTS:
+            for kind in ("winframe", "window"):
+                for m in range(16):
+                    states.append((state_name(fam, kind, height, m),
+                                   build_window(base[m], fam, m, kind == "window", height)))
         for d in SILL_DIRS:
             states.append((f"{fam}_sill{d}", build_sill(fam, d)))
     return states
@@ -334,11 +410,13 @@ class Art:
         return self.floors.get_state(f"grass{(x * 3 + y * 5) % 4}").frames[0].convert("RGBA")
 
 
-def render_scene(art, fam, rows, sills=None, old=None):
+def render_scene(art, fam, rows, sills=None, old=None, heights=None):
     """rows: strings of '.' grass, ',' wood floor, 'W' wall, 'G' window,
     'F' empty frame, 'O' old-style window (on wood floor). A lower-case
-    'g'/'f' is a window or frame standing on grass. sills: {(x, y): dir}."""
+    'g'/'f' is a window or frame standing on grass. sills: {(x, y): dir}.
+    heights: {(x, y): 'high' or 'low'} for windows not at middle height."""
     sills = sills or {}
+    heights = heights or {}
     h, w = len(rows), len(rows[0])
     out = Image.new("RGBA", (w * TILE, h * TILE), (0, 0, 0, 255))
     solid = "WGFgf"
@@ -360,10 +438,9 @@ def render_scene(art, fam, rows, sills=None, old=None):
                     | (E if at(x + 1, y) in solid else 0) | (W if at(x - 1, y) in solid else 0))
             if ch == "W":
                 im = art.wall(fam, mask)
-            elif ch in "Gg":
-                im = art.new[f"{fam}_window{mask}"]
             else:
-                im = art.new[f"{fam}_winframe{mask}"]
+                kind = "window" if ch in "Gg" else "winframe"
+                im = art.new[state_name(fam, kind, heights.get((x, y), ""), mask)]
             out.alpha_composite(im, (x * TILE, y * TILE))
             if (x, y) in sills:
                 out.alpha_composite(art.new[f"{fam}_sill{sills[(x, y)]}"], (x * TILE, y * TILE))
@@ -448,12 +525,13 @@ def masks_preview(path):
     art = Art()
     rows = []
     for fam in FAMILIES:
-        for kind in ("window", "winframe"):
-            strip = Image.new("RGBA", (16 * (TILE + 2), TILE), (0, 0, 0, 0))
-            for m in range(16):
-                strip.alpha_composite(art.floor(",", m, 0), (m * (TILE + 2), 0))
-                strip.alpha_composite(art.new[f"{fam}_{kind}{m}"], (m * (TILE + 2), 0))
-            rows.append((f"{fam}_{kind}0..15", [("", strip)]))
+        for height in HEIGHTS:
+            for kind in ("window", "winframe"):
+                strip = Image.new("RGBA", (16 * (TILE + 2), TILE), (0, 0, 0, 0))
+                for m in range(16):
+                    strip.alpha_composite(art.floor(",", m, 0), (m * (TILE + 2), 0))
+                    strip.alpha_composite(art.new[state_name(fam, kind, height, m)], (m * (TILE + 2), 0))
+                rows.append((state_name(fam, kind, height, "0..15"), [("", strip)]))
         strip = Image.new("RGBA", (4 * (TILE + 2), TILE), (0, 0, 0, 0))
         for i, d in enumerate(SILL_DIRS):
             strip.alpha_composite(art.floor(",", i, 0), (i * (TILE + 2), 0))
@@ -463,15 +541,69 @@ def masks_preview(path):
     print("wrote", path)
 
 
+def heights_preview(path):
+    """Per family: wall, high, middle, low, wall in an east-west and a
+    north-south run, glazed and as empty frames, each window labelled."""
+    art = Art()
+    order = ("high", "", "low")
+    small = font(15)
+    rows = []
+    actual = []
+    for fam in FAMILIES:
+        cells = []
+        for ch, what in (("G", "glazed"), ("F", "empty frames")):
+            ew = render_scene(art, fam, [".......", ".W" + ch * 3 + "W.", ",,,,,,,"],
+                              heights={(2 + i, 1): h for i, h in enumerate(order)})
+            ns = render_scene(art, fam, ["..W,", "..%s," % ch, "..%s," % ch, "..%s," % ch, "..W,"],
+                              heights={(2, 1 + i): h for i, h in enumerate(order)})
+            actual += [ew, ns]
+            for im, spots in ((ew, [((2 + i) * TILE * SCALE + 8, 8) for i in range(3)]),
+                              (ns, [(8, (1 + i) * TILE * SCALE + 8) for i in range(3)])):
+                big = im.resize((im.width * SCALE, im.height * SCALE), Image.NEAREST)
+                draw = ImageDraw.Draw(big)
+                for (x, y), h in zip(spots, order):
+                    draw.text((x, y), h or "middle", fill=(255, 255, 255, 255), font=small,
+                              stroke_width=2, stroke_fill=(0, 0, 0, 255))
+                cells.append((big, im.width))
+        # labelled_rows scales by SCALE, so place the already scaled images by hand.
+        rows.append((fam, cells))
+    pad, gap = 16, 24
+    width = pad * 2 + max(sum(big.width for big, _ in cells) + gap * (len(cells) - 1) for _, cells in rows)
+    height = pad + 34 + sum(34 + max(big.height for big, _ in cells) + gap for _, cells in rows) + 5 * TILE + 40
+    sheet = Image.new("RGBA", (width, height), (38, 40, 44, 255))
+    draw = ImageDraw.Draw(sheet)
+    draw.text((pad, pad), "Window heights: high, middle, low (4x) - east-west and north-south runs, glazed then empty frames",
+              fill=(240, 240, 240, 255), font=font(22))
+    y = pad + 34
+    for fam, cells in rows:
+        draw.text((pad, y), fam, fill=(255, 214, 130, 255), font=font(22))
+        y += 34
+        x = pad
+        for big, _ in cells:
+            sheet.alpha_composite(big, (x, y))
+            x += big.width + gap
+        y += max(big.height for big, _ in cells) + gap
+    draw.text((pad, y), "1x", fill=(200, 200, 200, 255), font=small)
+    x = pad + 30
+    for im in actual:
+        sheet.alpha_composite(im, (x, y))
+        x += im.width + 12
+    sheet.convert("RGB").save(path)
+    print("wrote", path)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="verify the committed sheet")
     ap.add_argument("--preview", metavar="PNG", help="write a labelled 4x review sheet")
     ap.add_argument("--masks", metavar="PNG", help="write a 4x sheet of every state")
+    ap.add_argument("--heights", metavar="PNG", help="write a 4x sheet comparing the three window heights")
     args = ap.parse_args()
     if args.check:
         return check()
-    if args.preview or args.masks:
+    if args.preview or args.masks or args.heights:
+        if args.heights:
+            heights_preview(args.heights)
         if args.preview:
             preview(args.preview)
         if args.masks:

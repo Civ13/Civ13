@@ -32,6 +32,9 @@ class JoinedWindowSources(unittest.TestCase):
             for mask in range(16):
                 self.assertIn(f'{fam}_winframe{mask}', names)
                 self.assertIn(f'{fam}_window{mask}', names)
+                for height in ('high', 'low'):
+                    self.assertIn(f'{fam}_winframe_{height}{mask}', names)
+                    self.assertIn(f'{fam}_window_{height}{mask}', names)
             for face in (1, 2, 4, 8):
                 self.assertIn(f'{fam}_sill{face}', names)
 
@@ -54,7 +57,8 @@ class JoinedWindowSources(unittest.TestCase):
 
     def test_brick_wall_window_choice_builds_joined_frame(self):
         source = read('code/game/objects/covers_types/covers_buildable.dm')
-        self.assertIn('new /obj/structure/window_frame/joined/brick(loc)', source)
+        self.assertIn('new /obj/structure/window_frame/joined/brick(loc, ', source)
+        self.assertIn('"High Window","Low Window"', source)
         self.assertNotIn('"Full Window"', source)
 
     def test_cut_refuses_corners_and_filled_tiles(self):
@@ -67,8 +71,17 @@ class JoinedWindowSources(unittest.TestCase):
 
     def test_shatter_and_crowbar_keep_the_family_and_sill(self):
         source = SOURCE.read_text(encoding='utf-8')
-        self.assertEqual(len(re.findall(r'new frame(?:_type)?\(site\)', source)), 3)
+        self.assertEqual(len(re.findall(r'new frame(?:_type)?\(site, (?:window_height|heights\[pick\])\)', source)), 3)
         self.assertGreaterEqual(source.count('F.set_sill('), 2)
+
+
+    def test_heights_keep_through_glazing_and_breaking(self):
+        source = SOURCE.read_text(encoding='utf-8')
+        self.assertIn('new glazed_type(get_turf(src), window_height)', source)
+        self.assertIn('if (window_height == "high" && ismob(mover))', source)
+        self.assertIn('if (!(M.lying || M.resting || M.prone))', source)
+        # High and low windows take no sill.
+        self.assertIn('if (istype(W, fill_stack) && !sill_dir && !window_height)', source)
 
 
 if __name__ == '__main__':
