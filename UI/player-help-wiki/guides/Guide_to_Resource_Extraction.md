@@ -91,32 +91,22 @@ On the North and South America and Asia lands, the ground left behind once a mou
 
 ## Digging down
 
-Every land with ground under it has four underground levels of solid rock beneath the surface. To get to the first, stand on diggable ground with a shovel in hand, use the shovel (click it in your hand) and pick **Tunnel**. After about 20 seconds (faster with strength and crafting skill) you break through into the rock below and a tunnel entrance leads down.
+Under every land lie two storeys of earth and then solid rock, and you dig down into them storey by storey. Dig **Cellar Steps** with a shovel to go down into the earth (see [Cellars](Guide_to_Construction.md#cellars)). From the floor of the second cellar storey, a **pickaxe** cuts **rock steps** down into the rock, one storey at a time, and you break out the **rock faces** around you for stone and ore (see [Galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock)). The deepest storey you can reach is the 33rd under the ground.
 
-Underground, pick **Tunnel** again and choose **Down** to dig a shaft into the next level, or **Up** to dig back toward the level above. Each level down takes about 10 seconds longer to break into than the one above it, and the fourth level is the deepest. Every level has its own rock, veins and natural caves, so a find on one level says nothing about the level below.
+A shovel's **Tunnel** goes down only where there is a level below to dig into, as between the floors of a [mine](Guide_to_Mines.md). Under a land there is no level below, so cut steps instead.
 
-The deeper you go, the richer the ores, though each one still needs the age it normally needs:
+The deeper you dig, the richer the ores, though each one still needs the age it normally needs:
 
-| Level | Richer in |
+| Storeys under the ground | Richer in |
 | --- | --- |
-| First | The ordinary mix of ores, flint and bauxite |
-| Second | Iron, copper, tin, calamine and lead, and twice as much coal |
-| Third | Silver, gold, gemstones, diamonds and uranium, and sulphur and saltpetre |
-| Fourth | The richest silver and gold, the most diamonds, gemstones and uranium, and more nickel, cobalt, chromite, cinnabar and obsidian |
+| 3rd to 8th | The ordinary mix of ores, flint and bauxite |
+| 9th to 16th | Iron, copper, tin, calamine and lead, and twice as much coal |
+| 17th to 24th | Silver, gold, gemstones, diamonds and uranium, and sulphur and saltpetre |
+| 25th and deeper | The richest silver and gold, the most diamonds, gemstones and uranium, and more nickel, cobalt, chromite, cinnabar and obsidian |
 
-Flint and bauxite lie near the top: there is less bauxite on every level below the first, and no flint below the second.
+Flint and bauxite lie near the top: there is less bauxite below the eighth storey, and no flint below the sixteenth. The beds the rock lies in change what you find too (see [Galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock)). From the 25th storey down you can sink the head of a [deep shaft](Guide_to_Mines.md), whose floors reach deeper and richer rock still.
 
-Down there the rock opens up only where you dig: each tile you mine or dig out shows the rock around it, and now and then you break into a natural cave. What lies under a tile depends on what is on the surface above it:
-
-| Above | Below |
-| --- | --- |
-| Dry ground | Ordinary cave rock to mine or dig |
-| A deep lake or river | Wet rock. Breaking it lets the water pour into your tunnel. |
-| Shallows, swamp or coast water | Wet earth that slowly seeps water into the tunnel |
-| The sea | Solid seabed rock |
-| Lava | Searing hot rock that cannot be dug and burns anyone who touches it |
-
-Only the first level feels the water above it; the deeper levels lie under its rock, so lakes, rivers and shallows do not reach them. The sea floor and lava go all the way down. A tunnel down stops when it hits solid stone or hot rock, and you cannot dig up into water or lava; the game tells you why, so try another spot. Pack a flooding tunnel with dirt to stop the water (see [Filling tunnels back in](#filling-tunnels-back-in)).
+The rock opens up only where you dig: each face you break shows the rock around it, and now and then you break into a natural cavern. Shallow water and lava on the land above stop your digging, and under the sea and deep lakes and rivers you can dig only in the rock below the bottom. [Galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock) tells you how to read the rock faces before you break them.
 
 ## Blasting rock
 
@@ -127,7 +117,8 @@ exposed floors, spent clusters, or loose debris. Stay clear of the game's
 ordinary blast damage. The wall rolls its source geology once. Part of a
 multi-unit ore find comes loose, and the rest stays in the cluster as
 **ore-bearing rubble**. Deeper rock gives more building stone, not more ore
-rolls.
+rolls. A charge leaves the rock faces of a gallery under a land as they are, so
+blast mountain rock or the rock of a mine.
 
 Use a **pickaxe** on a cluster to break off up to **five units** at a time.
 Inspect the cluster to see what's left. Clear the output from the floor if
@@ -138,20 +129,20 @@ stone crusher or stamp mill to recover one unit of that ore per chunk. The
 rubble keeps the same ore when you carry it to another region. Sandstone and
 marble use their own ordinary crafting routes.
 
-Some dry underground pockets have **hard quarry rock**. Pickaxes and shovels
-cannot open these walls. Ordinary blasting charges open shallow hard bands
-on the first two cave levels. On the third and fourth cave levels, **deep
-quarry rock** needs a **reinforced quarry charge**, unlocked by **Deep
-Quarrying** after Ore Dressing. Both charges still need gunpowder to use.
+Some dry pockets on the floors of a [mine](Guide_to_Mines.md) have **hard
+quarry rock**. Pickaxes and shovels cannot open these walls. Ordinary blasting
+charges open shallow hard bands on a mine's first two floors. On the third and
+fourth floors of a deep shaft, **deep quarry rock** needs a **reinforced quarry
+charge**, unlocked by **Deep Quarrying** after Ore Dressing. Both charges still need gunpowder to use.
 The stronger charge reaches
 harder rock, not farther. Examine the wall before using a charge.
 
 For the same stone roll, shallow hard bands leave one-third more stone
 than blasting ordinary rock; deep bands leave about two-thirds more.
 The bands are pockets: use ordinary rock or an open pocket to dig around
-one if you are only trying to reach the next cave level.
+one if you are only trying to reach the next floor.
 
-At the **deepest cave level**, a reinforced quarry charge set on a clear,
+On a mine's **last floor**, a reinforced quarry charge set on a clear,
 exposed dirt floor can loosen a fresh layer of rock beneath it when the blast
 opens no nearby wall. It leaves one quarry cluster of **20 plain stone** and
 no ore; it does not dig a shaft or change the floor. Mine the cluster out and
@@ -168,7 +159,7 @@ needing a charge.
 
 Dirt piles make dirt walls and barricades, turn into clay with water, and fill graded ground back up. On the surface you scoop them from dirt ground with a shovel or cut them out of a hill. Underground there is more:
 
-- **Dig out cave rock:** use a shovel on a soft cave rock wall. After about 30 seconds (faster with strength and a better shovel) the wall is dug out and leaves **2 dirt piles**; sandy rock also leaves a sand pile. You get no stone or ore this way, so use a pickaxe when you want those. The new floor can still be scooped for more dirt.
+- **Dig out cave rock:** use a shovel on a soft cave rock wall in a mountain or a mine (the rock faces of a gallery need a pickaxe). After about 30 seconds (faster with strength and a better shovel) the wall is dug out and leaves **2 dirt piles**; sandy rock also leaves a sand pile. You get no stone or ore this way, so use a pickaxe when you want those. The new floor can still be scooped for more dirt.
 - **Clear rubble:** use a shovel on cave-in rubble to clear it in about 12 seconds for **1 dirt pile**.
 - **Dig a tunnel:** when you finish digging a tunnel down or up with a shovel, the earth from the shaft is left as **2 dirt piles** at your feet.
 
@@ -179,7 +170,7 @@ Frozen rock is too hard for a shovel; break it with a pickaxe. A dug-out tunnel 
 - **Close a hole:** use a dirt pile on a tunnel entrance or dug hole. Each pile takes a couple of seconds and four piles close it for good. Examine the hole to see how many piles it still needs; the count is kept across saves. If a wooden ladder is fitted, you get it back when the hole closes.
 - **Pack a tunnel:** below ground, hold a shovel on help or grab intent with a dirt pile in your other hand (or lying on the tile) and use the shovel on an open tunnel floor next to you. After about 6 seconds the tile is packed solid with earth. The tile must be empty of people and objects, and a hole right above it must be closed first. Packed earth can be dug out again for its one dirt pile.
 
-Groundwater cannot seep into packed earth, so packing a tunnel that runs under a river stops it flooding there. See [Floods](Guide_to_Floods.md).
+Water cannot stand on packed earth, so a packed tile stays dry.
 
 ## Stone crushing
 
@@ -235,7 +226,7 @@ Some rock deep under the ground holds pockets of natural gas (see [Galleries in 
 The **offshore drilling rig** itself costs **45 steel**.
 
 1. **Survey.** Stop and anchor your boat, then use the survey kit on the water beside you (or use it in hand to check the tile you face). The report says how rich the oil field is, whether the tile is on the buildable shelf, and whether the field has already been pumped dry. Seabed fields are thin, good or rich; not every stretch of sea holds oil.
-2. **Lower the platform.** From the same anchored boat, use the platform kit on a shelf tile that has oil. Platforms only go on the continental shelf near land, not in the deep ocean. On lands other than Gaia the shelf is where the bottom lies two to four storeys down, and the survey report also says how deep the bottom is.
+2. **Lower the platform.** From the same anchored boat, use the platform kit on a shelf tile that has oil. Platforms only go on the continental shelf near land, not in the deep ocean. The shelf is where the bottom lies two to four storeys down, and the survey report also says how deep the bottom is.
 3. **Build the rig.** Step onto the platform and build the rig there. Run a cable to it, then load a clean barrel or an offshore oil tank. A rig on a platform holds **4 power** on its grid while it pumps.
 4. **Pump.** A thin field gives **10 petroleum**, a good one **20** and a rich one **30** every two minutes. Each field holds **10,000 units per level of richness** and does not refill. Rigs on the same field share it, so more rigs drain it faster. Examine a rig to see how much oil is left and why it has stopped: no platform, no power, a full or dirty tank, a dry field, or severe weather. Storms only pause a rig; it starts again when the weather clears.
 

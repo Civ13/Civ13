@@ -1,6 +1,6 @@
 # Gaia
 
-Gaia is the authored Nomads map named **Nomads (Gaia)**. Its surface is **z=2**; **z=1** is the underground layer. The underground is solid rock that opens up as you dig (see [Digging down](../guides/Guide_to_Resource_Extraction.md#digging-down)); the map images below were drawn before that and show older caves.
+Gaia is the authored Nomads map named **Nomads (Gaia)**. Its surface is **z=2**, where everyone plays. **z=1** is an underground layer compiled into the map file that players do not reach; the map images below show it as drawn. The rock under Gaia is dug storey by storey from a cellar, as under every land (see [Digging down](../guides/Guide_to_Resource_Extraction.md#digging-down)).
 
 Gaia is the mainland of the persistent worlds, one of the [regions of the world](../regions/Regions.md). **New characters start here**, and a character who dies without a bed in another land starts again here. It is not in the round map vote.
 
@@ -30,10 +30,6 @@ Full-resolution layers: <a href="https://github.com/civ13/civ13-wiki/releases/do
 </figcaption>
 </figure>
 
-## What Gaia has that the Americas do not
-
-- **A seabed under the deep ocean**, so [submarines](../guides/Guide_to_Boats.md#submarines) can dive, and [aircraft carriers](../guides/Guide_to_Aircraft_Carriers.md) and freighters with a hold below the waterline can be built.
-
 ## Hills
 
 Gaia's surface has hills. Soft lines on the ground follow each height level: where the lines sit close together the slope is steep, and where there are none the ground is flat. Light comes from the sun, so slopes facing it are a warm, lighter colour and those facing away are darker, and higher ground casts a shadow away from the sun: long at dawn and dusk, short at noon (see [The sun and shadows](../guides/Guide_to_Survival.md#the-sun-and-shadows)). Water and beaches are not shaded.
@@ -44,7 +40,7 @@ Walking speed on slopes, tripping, sight lines, bullet drop, tamping paths, grad
 
 ## Rivers and floods
 
-Gaia's rivers rise after long rain and in the spring thaw, and spill onto the low ground beside them, as on the Americas. Cellars and mines near a rising river seep water. See [Rivers & Floods](../guides/Guide_to_Floods.md).
+Gaia's rivers rise after long rain and in the spring thaw, and spill onto the low ground beside them, as on the Americas. Floodwater standing over a cellar fills it. See [Rivers & Floods](../guides/Guide_to_Floods.md).
 
 ## Weather
 
