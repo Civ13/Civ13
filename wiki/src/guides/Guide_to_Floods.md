@@ -80,6 +80,17 @@ On these lands sinks, toilets, urinals, showers and baths only give the water th
 - **Clean water.** Foul aqueduct water leaves a sink dirty, and so does a pipe network that draws from a dirty river. Drinking or filling from a dirty sink can make you ill, like a dirty well.
 - **Water out.** Lay a drain or floor drain beside the fixture, leading to a river, a lake, a cesspit or a septic tank. Washing water does not foul a river where the drain empties, but it does fill a cesspit or septic tank: about every 100 units counts like one flush of waste, so a house with a bath needs a bigger tank or more digging out. A sink or urinal with no drain spills onto the floor.
 
+## Water works and sewage works
+
+Bigger towns can store and clean their water and treat their sewage.
+
+- **Water tower** (20 steel, **Factories**). A big tank on legs for a pipe network that holds only water. Pumps fill it, and it keeps feeding the sinks, taps, toilets and showers on its pipes even while no pump runs. Examine it to see how full it is.
+- **Slow sand filter** (6 stone, **Sanitation**). Lay it in an aqueduct line like a channel. Foul water that runs through it comes out clean. Scum builds up on the sand while it filters foul water, and after a couple of hours of that it chokes and lets foul water through; scrape it with a shovel.
+- **Chlorinator** (6 steel, **Public Health**). Set it on a pipe network and charge it with chlorine or bleach, poured in or piped from a tank. It kills the germs a water intake draws from a dirty river, so the taps and sinks on that network give clean water while it has some left.
+- **Leach field** (3 stone, **Public Health**). Lay one or two beside a septic tank: the liquid soaks away through them and the tank digests faster, up to three times as fast. Keep wells away: while the tank holds waste, the ground within two tiles of a field fouls a well.
+- **Trickling filter** (8 stone bricks, **Germ Theory**). Build it beside the settling tank on the end of a drain. It slowly eats the sludge the tank catches, and even when the tank is full, what runs over it is treated and no longer fouls the river.
+- **Aeration basin** (8 concrete, **Utilities**). Does the same three times as fast. Lay a powered cable under it, and use it with an empty hand to start or stop its blowers.
+
 ## Pollution downstream
 
 What goes into a river travels with it. A drain that has carried waste lately, a body or carcass left in the water, and waste dropped in it all foul the stretch of river they lie in, and the water carries that filth down to the next stretch and the one after. Left alone, it clears within a quarter of an hour or so.
