@@ -904,6 +904,13 @@ SUITES = {
     'storey_chutes': {'files': ('tests/storey_chutes/test_sources.py',),
         'paths': ('tests/storey_chutes/', 'code/modules/multiz/storey_chutes.dm', 'icons/obj/storey_chutes.dmi',
             'tests/sprites/create_storey_chutes.py')},
+    # Lifts through storeys and how many storeys each crane hauls.
+    'storey_lifts': {'files': ('tests/storey_lifts/test_sources.py',),
+        'paths': ('tests/storey_lifts/', 'code/modules/multiz/storey_lifts.dm'), 'shared_paths': (
+            'code/modules/multiz/lifts.dm',
+            'code/modules/multiz/storey_hoists.dm',
+            'code/modules/1713/lifting_machines.dm',
+            'code/modules/1713/power_cranes.dm')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (

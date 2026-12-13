@@ -154,6 +154,7 @@ var/global/list/wheeled_load_types = list(
 	icon_state = "shear_legs"
 	var/reach = 2 // tiles from the legs a load can land or be picked up below
 	var/lift_levels = 1
+	var/storey_levels = 1 // storeys it raises or lowers a load at once (multiz/storey_hoists.dm)
 	var/haul_time = 60
 	var/heavy_time = 100 // a hoist-only load
 	var/base_state = "shear_legs"
@@ -302,7 +303,11 @@ var/global/list/wheeled_load_types = list(
 		return
 	var/list/to_storey = choices[choice]
 	if (islist(to_storey)) // a storey of this level (multiz/storey_hoists.dm)
-		haul(user, dropping, to_storey[1], to_storey[2])
+		var/s = to_storey[2]
+		var/turf/spot = storey_pick_landing(user, dropping, to_storey[1], s, storey_of(dropping))
+		if (!spot || busy || !hauler_ready(user) || sling_problem(dropping) || !within_reach(src, dropping, sling_reach()))
+			return
+		haul(user, dropping, spot, s)
 		return
 	haul(user, dropping, choices[choice], null, destination_checks[choice])
 
@@ -387,3 +392,4 @@ var/global/list/wheeled_load_types = list(
 	icon_state = "treadwheel_crane"
 	base_state = "treadwheel_crane"
 	reach = 3
+	storey_levels = 2
