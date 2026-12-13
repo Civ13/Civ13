@@ -48,10 +48,10 @@
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/tomato/open_food = new(opened)
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/tomato/floor_food = new(T)
 	sleep(7)
-	food_check(closed_food.decaytimer == 0, "sealed can pauses food age")
-	food_check(open_food.decaytimer >= 300, "opened can accumulates food age")
-	food_check(floor_food.decaytimer > open_food.decaytimer, "floor food ages faster than opened-can storage")
-	var/age_before = open_food.decaytimer
+	food_check(closed_food.food_age() == 0, "sealed can pauses food age")
+	food_check(open_food.food_age() >= 300, "opened can accumulates food age")
+	food_check(floor_food.food_age() > open_food.food_age(), "floor food ages faster than opened-can storage")
+	var/age_before = open_food.food_age()
 	var/savefile/F = new("food_storage.sav")
 	F["/format_version"] << 2
 	map_storage.clear_bookkeeping()
@@ -61,7 +61,7 @@
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/tomato/restored = map_storage.Load_Entry(F, ref, starting_loc = opened)
 	food_check(restored && restored.decaytimer == age_before, "native food entry retains accumulated age")
 	sleep(5)
-	food_check(restored.decaytimer > age_before, "restored opened-can food continues aging")
+	food_check(restored.food_age() > age_before, "restored opened-can food continues aging")
 	text2file("PASS: sealed/opened can aging and native food age restoration", "food_result.txt")
 	del(world)
 

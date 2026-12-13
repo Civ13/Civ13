@@ -757,7 +757,9 @@
 		if (istype(W, /obj/item/weapon/reagent_containers/food))
 			var/obj/item/weapon/reagent_containers/food/D = W
 			D.name = "[D.name]ON_DEHYDRATOR[is_rotated ? "_ROTATED_" : "_STRAIGHT_"]DECAY_[num2text(D.decay, 8, 10)]POS_[num2text(pos[1]+(pos[2]-1)*4, 1, 16)]TIMER_00000000"
+			D.food_age() // charge its age so far before the rack pauses it
 			D.decay = 0 //stop decaying when on dehydrator
+			D.food_decay()
 		else
 			W.name = "[W.name]ON_DEHYDRATOR[is_rotated ? "_ROTATED_" : "_STRAIGHT_"]DECAY_[num2text(0, 8, 10)]POS_[num2text(pos[1]+(pos[2]-1)*4, 1, 16)]TIMER_00000000"
 	W.mouse_opacity = initial(W.mouse_opacity) // a save drop hid the encoded name from hover
@@ -937,7 +939,7 @@
 	if (!istype(input, /obj/item/weapon/reagent_containers/food))
 		return TRUE
 	var/obj/item/weapon/reagent_containers/food/F = input
-	if (F.rotten || !isnum(F.decaytimer))
+	if (F.rotten || !isnum(F.food_age()))
 		return FALSE
 	var/marker = findtext(F.name, "DECAY_")
 	if (!marker)
@@ -1002,7 +1004,8 @@
 								if (input_meat.salted_meat)
 									output_meat.mark_salted_meat()
 							if (original_decay > 0 && output_food.decay > 0)
-								output_food.decaytimer = max(output_food.decaytimer, input_food.decaytimer * output_food.decay / original_decay)
+								output_food.decaytimer = max(output_food.food_age(), input_food.food_age() * output_food.decay / original_decay)
+								output_food.food_decay()
 						var/obj/item/I_s = slots[pos[1]][pos[2]]
 						is_rotated = !!findtext(I_s.name, "_ROTATED_")
 						sizeHV = split_size(I_s.dry_size, is_rotated)
@@ -2344,6 +2347,7 @@
 		if (!open)
 			open = TRUE
 			update_icon()
+			food_keeping_changed(src) // opened food starts to age
 			to_chat(H, "You open \the [src].")
 		return
 	..()

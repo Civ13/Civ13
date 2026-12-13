@@ -10,9 +10,11 @@
 /obj/item/weapon/reagent_containers/food/snacks/proc/mark_salted_meat()
 	salted_meat = TRUE
 	var/multiplier = istype(src, /obj/item/weapon/reagent_containers/food/snacks/driedmeat) ? 4 : 2
+	food_age()
 	decay *= multiplier
 	decaytimer *= multiplier
 	name = "salted [name]"
+	food_decay()
 
 /// Returns TRUE when the food is a kind of meat that can be salted.
 /obj/item/weapon/reagent_containers/food/snacks/proc/can_salt_meat()
@@ -21,16 +23,19 @@
 // A disabled decay limit has no meaningful age fraction to transfer.
 /// Returns TRUE when the meat is fresh enough to be cut into preserved pieces.
 /obj/item/weapon/reagent_containers/food/snacks/proc/can_cut_preserved_meat()
+	food_age()
 	return !rotten && decay > 0 && decaytimer < decay && (!rots || decaytimer < decay / 2)
 
 /// Sets up cutlet from this meat, carrying over its salting and age, split into pieces.
 /obj/item/weapon/reagent_containers/food/snacks/proc/prepare_meat_cutlet(obj/item/weapon/reagent_containers/food/snacks/rawcutlet/cutlet, pieces = 2)
+	food_age()
 	if (salted_meat)
 		cutlet.mark_salted_meat()
 	// Cutting must not turn an aged slab into fresh preservable food.
 	cutlet.decaytimer = decaytimer * cutlet.decay / decay
 	if (cutlet.rots && cutlet.decaytimer >= cutlet.decay / 2)
 		cutlet.rot()
+	cutlet.food_decay()
 	// The pieces share the slab's germs and toxins evenly, so cutting neither
 	// loses nor multiplies them (#6938); only cooking kills germs.
 	if (reagents && cutlet.reagents && pieces > 0)
@@ -49,6 +54,7 @@
 	if (salted_meat)
 		to_chat(user, SPAN_WARNING("\The [src] is already salted."))
 		return
+	food_age()
 	if (rotten || decay <= 0 || decaytimer >= decay || (rots && decaytimer >= decay / 2))
 		to_chat(user, SPAN_WARNING("\The [src] is too spoiled to preserve."))
 		return

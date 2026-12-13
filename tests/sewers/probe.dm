@@ -51,6 +51,7 @@ var/sewer_runtime_error = FALSE
 
 /proc/sewer_checks()
 	var/obj/structure/toilet/T = new /obj/structure/toilet(locate(2, 3, 1))
+	T.water_store = 100000 // a cistern that never runs dry (tests/mains_fixtures covers flushing water)
 
 	// Off a persistence map plumbing still carries waste away by itself.
 	map.persistence = FALSE

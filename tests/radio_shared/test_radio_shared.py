@@ -28,6 +28,12 @@ def normalise(text):
     text = text.replace(' || !radio_tuning_available(R, user)', '')
     # Storey-aware reach (loft_storeys.dm) replaced the raw range check.
     text = text.replace('if (!in_range(R, user))', 'if (!locate(user) in range(1,R))')
+    # Radio bands (radio_bands.dm): each set tunes its own era's range and the
+    # messages name the band; the prompt and clamp are otherwise unchanged.
+    text = text.replace('var/input = radio_tune_prompt(R, user)', 'var/input = player_input(user, "Choose the frequency to sintonize, in kHz: (150-300, no decimals)", null, null, "num", null, FALSE)')
+    text = text.replace('min=R:tune_min, max=R:tune_max, default=R:tune_min', 'min=150, max=300, default=150')
+    text = text.replace('to_chat(user, "Frequency set to [radio_freq_text(R:freq)]: [radio_band_text(R:freq)].")', 'to_chat(user, "Frequency set to [R:freq]kHz.")')
+    text = text.replace('Set to [radio_freq_text(R:freq)]."', 'Set to [R:freq]kHz."')
     # Box music invalidation is independent of the existing radio controls.
     text = text.replace('\t\t\tciv_radio_music?.box_changed(R)\n', '')
     lines = []
@@ -35,8 +41,9 @@ def normalise(text):
         line = re.sub(r'//.*', '', line).rstrip()
         if not line.strip() or line.strip() == 'var/mob/user = usr':
             continue
-        # Jammed sets send nothing abroad and scrambled ones send warble (secure_comms.dm).
-        if line.strip() == 'if (!radio_jammed(R))':
+        # Jammed sets send nothing abroad and scrambled ones send warble (secure_comms.dm);
+        # a set deep underground on a band that cannot get out sends nothing either (radio_bands.dm).
+        if line.strip() in ('if (!radio_jammed(R))', 'if (!radio_jammed(R) && radio_reaches_surface(R, R:freq))', 'radio_underground_warn(R, speaker)'):
             continue
         line = line.replace('radio_scrambled_text(R, null, msg)', 'msg').replace('\t\tciv_relay_outbound', '\tciv_relay_outbound')
         # The rusty bolt hook (rusty_bolt.dm) was added after the freeze.
@@ -76,7 +83,7 @@ class RadioShared(unittest.TestCase):
         self.assertEqual(errors(self.source), [])
 
     def test_detects_changed_frequency_bounds(self):
-        altered = self.source.replace('min=150, max=300', 'min=100, max=300', 1)
+        altered = self.source.replace('min=R:tune_min, max=R:tune_max', 'min=100, max=R:tune_max', 1)
         self.assertTrue(errors(altered))
 
     def test_both_prompt_paths_require_current_access_before_writing(self):
@@ -86,7 +93,7 @@ class RadioShared(unittest.TestCase):
             self.assertIn(token, helper)
         topic = body(self.source, '/proc/radio_topic(')
         for prompt, write in (('WWinput(', 'R:freq = input'),
-                              ('player_input(', 'R:freq = sanitize_integer(')):
+                              ('radio_tune_prompt(', 'R:freq = sanitize_integer(')):
             after_prompt = topic[topic.index(prompt):topic.index(write)]
             self.assertIn('!radio_tuning_available(R, user)', after_prompt)
             self.assertIn('return', after_prompt)

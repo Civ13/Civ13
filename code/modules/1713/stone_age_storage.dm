@@ -346,6 +346,7 @@
 		water_sample_rate = 0
 		processing_objects -= src
 		update_icon()
+		food_keeping_changed(src) // dried out: it keeps food like a plain jar
 	else
 		water_tick = now
 		water_sample_rate = evaporation_rate()
@@ -387,11 +388,14 @@
 	if (amount <= 0)
 		return FALSE
 	RC.reagents.remove_reagent("water", amount)
+	var/was_dry = water <= 0
 	water = min(ZEER_WATER_MAX, water + amount)
 	water_tick = world.time
 	water_sample_rate = evaporation_rate()
 	processing_objects |= src
 	update_icon()
+	if (was_dry)
+		food_keeping_changed(src)
 	user.visible_message(SPAN_NOTICE("[user] pours water into the sand of \the [src]."), SPAN_NOTICE("You soak the sand of \the [src] with [amount] units of water."))
 	return TRUE
 

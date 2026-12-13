@@ -808,14 +808,15 @@ var/global/event_probe_lose_arrival_ack = FALSE
 	var/obj/item/weapon/reagent_containers/food/snacks/meat/outside = new(outside_pack)
 	for(var/obj/item/weapon/reagent_containers/food/snacks/meat/M in list(held, packed, outside))
 		M.decaytimer = M.decay - 1
+		M.food_decay() // an age written by hand is measured again
 	var/obj/structure/event_stash/S = event_stash_character(H, "packer", "fair", "spot")
 	event_regions_probe_assert(S && H.loc == S && H.back == pack && H.r_hand == held, "stashed_with_worn_pack_and_held_food")
 
 	// Wait past the maximum delay of one real food decay tick.
 	sleep(630)
 	event_regions_probe_assert(QDELETED(outside), "food_in_unattended_pack_expired")
-	event_regions_probe_assert(!QDELETED(held) && held.loc == H && held.decaytimer == held.decay - 1, "held_food_clock_paused")
-	event_regions_probe_assert(!QDELETED(packed) && packed.loc == pack && packed.decaytimer == packed.decay - 1, "packed_food_clock_paused")
+	event_regions_probe_assert(!QDELETED(held) && held.loc == H && held.food_age() == held.decay - 1, "held_food_clock_paused")
+	event_regions_probe_assert(!QDELETED(packed) && packed.loc == pack && packed.food_age() == packed.decay - 1, "packed_food_clock_paused")
 	event_regions_probe_assert(S.release("spot") && H.back == pack && H.r_hand == held && packed.loc == pack, "returned_with_same_food_and_pack")
 	sleep(630)
 	event_regions_probe_assert(QDELETED(held) && QDELETED(packed), "held_and_packed_food_resume_decay")

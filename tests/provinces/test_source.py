@@ -437,6 +437,24 @@ class Ranks(unittest.TestCase):
         self.assertNotIn('spawn(', text)
         self.assertNotIn(' in world', text)
 
+    def test_storeys_count_as_the_floor_above(self):
+        """A one-level storeys land has no level above a gate, so the watchtower and the
+        murder hole are found on the storeys. tests/provinces/town_rank_storeys_probe.dm runs it."""
+        text = self.text()
+        tower = text.split('/proc/province_watchtower(', 1)[1].split('\n/proc/', 1)[0]
+        self.assertIn('multiz_level_above(G.z)', tower)
+        self.assertIn('if (!length(loft_pieces))', tower)
+        self.assertIn('province_roofed_storey(T)', tower)
+        roofed = text.split('/proc/province_roofed_storey(', 1)[1].split('\n/proc/', 1)[0]
+        self.assertIn('if (!province_indoors(T))', roofed)
+        self.assertIn('istype(L, /obj/structure/loft/built/roof_top)', roofed)
+        gates = text.split('/proc/province_strong_gates(', 1)[1].split('\n/proc/', 1)[0]
+        self.assertIn('storey_of(M) > 0', gates)
+        self.assertIn('multiz_level_above(G.z)', gates)
+        for name in ('province_ring_door', 'province_ring_wall'):
+            self.assertIn('O.storey_fitting', text.split(f'/proc/{name}(', 1)[1].split('\n/proc/', 1)[0])
+        self.assertTrue((ROOT / 'tests/provinces/town_rank_storeys_probe.dm').exists())
+
     def test_ring_never_leaves_the_settlement(self):
         ring = self.text().split('/proc/province_ring(', 1)[1].split('\n/proc/', 1)[0]
         self.assertIn('> RANK_SETTLEMENT)\n\t\t\t\treturn result', ring)

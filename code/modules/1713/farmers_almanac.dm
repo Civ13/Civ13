@@ -187,6 +187,7 @@ var/global/list/farmers_almanac_harvest_cache = null
 	// These nullspace samples are read and retired in the same tick. Do not
 	// keep a live item in the cache or let its scheduled decay advance.
 	sample.decay = 0
+	sample.food_decay()
 	qdel(sample)
 	return result
 
