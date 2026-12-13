@@ -150,7 +150,7 @@ class WikiGuideTests(unittest.TestCase):
                         'medical severe illness treatment penicillin',
                         'Continuous appropriate treatment pauses deterioration and cures the illness after three minutes.',
                         'How do I treat severe illness?'),
-            'Construction': ('0c037b8ed4c1855e24168582a371e28aa9d51a60ffcb3be251254d620db16e5b',
+            'Construction': ('f3dfa8540692b962a4aec43e3babb278a83bd88c6aced127e69804bf6deaff6a',
                              'construction trench digging save',
                              'Partial trench digging and filling progress survives world saves, alongside trench layout and contents.',
                              'Does trench digging progress survive world saves?'),
