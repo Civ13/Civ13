@@ -73,6 +73,9 @@ class Food(NS):
         multiplier = 4 if path_is(self.type, FOOD + 'driedmeat') else 2
         self.salted_meat = True; self.decay *= multiplier; self.decaytimer *= multiplier
     def rot(self): self.rotten = True
+    # Projected food holds an up-to-date age, so reading it charges nothing.
+    def food_age(self): return self.decaytimer
+    def food_decay(self): pass
     def recalculate_bitesize(self):
         # Mirrors snacks/recalculate_bitesize(): fills only unset values.
         if not self.biteamount:
@@ -417,7 +420,7 @@ class CuttingBoard(unittest.TestCase):
         self.assertIn('load_contents = 1', save_source)
         decay = (ROOT / 'code/modules/reagents/reagent_containers/food.dm').read_text()
         self.assertIn('isturf(loc) || istype(loc, /obj/structure/cutting_board)', decay)
-        self.assertIn('decaytimer += 600', decay.split('istype(loc, /obj/structure/cutting_board)', 1)[1].split('else ', 1)[0])
+        self.assertIn('step = 600', decay.split('istype(loc, /obj/structure/cutting_board)', 1)[1].split('else ', 1)[0])
 
 
 if __name__ == '__main__':

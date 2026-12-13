@@ -41,10 +41,13 @@ class FertilizerNoDecayTests(unittest.TestCase):
     def test_decay_loop_skips_any_fertilizer(self):
         new_proc = FOOD.split("/obj/item/weapon/reagent_containers/food/New()", 1)[1].split("\n/", 1)[0]
         self.assertIn("if (decay > 0 && fertilizer_value <= 0)", new_proc)
-        loop = FOOD.split("/proc/food_decay(", 1)[1]
+        loop = FOOD.split("/proc/food_decay_wake(", 1)[1]
         first_check = loop.index("if (decay == 0 || fertilizer_value > 0)")
-        self.assertLess(first_check, loop.index("decaytimer +="))
+        self.assertLess(first_check, loop.index("food_decay_settle()"))
         self.assertLess(first_check, loop.index("qdel(src)"))
+        # Charging age is guarded too, so fertilizer read through food_age() never ages.
+        settle = FOOD.split("/proc/food_decay_settle()", 1)[1].split("\n/", 1)[0]
+        self.assertLess(settle.index("if (decay > 0 && fertilizer_value <= 0 && decay_step > 0)"), settle.index("decaytimer +="))
 
     def test_animals_do_not_pile_up_endless_manure(self):
         proc = AI.split("/mob/living/simple_animal/proc/drop_manure()", 1)[1].split("\n/", 1)[0]

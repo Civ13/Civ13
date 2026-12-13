@@ -20,8 +20,15 @@
 	if (powerneeded > 0)
 		processing_objects |= src
 
+/obj/structure/closet/fridge
+	var/tmp/was_cold = null // refrigeration_powered() at the last tick; food measures again when it flips
+
 // Reserve the refrigerator's load once per object tick, not once per stored item.
 /obj/structure/closet/fridge/process()
+	var/cold = refrigeration_powered()
+	if (cold != was_cold)
+		was_cold = cold
+		food_keeping_changed(src)
 	if (!powersource)
 		return
 	if (!anchored || powerneeded <= 0)
