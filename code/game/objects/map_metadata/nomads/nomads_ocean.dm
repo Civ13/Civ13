@@ -10,7 +10,6 @@
 	mission_start_message = "<big>Open water in every direction. Sail on to the coasts beyond the horizon.</big>"
 	research_active = TRUE
 	// Nothing grows and nothing is dug, built upward or raised in hills here.
-	dig_down_underground = FALSE
 	building_levels = 0
 	ecology_wildlife_cap = 0
 	wild_plant_cap = 0

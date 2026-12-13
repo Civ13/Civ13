@@ -511,3 +511,14 @@ var/global/storey_migration_holding = FALSE
 
 /obj/structure/loft_stairs/upper_ladder/top_turf()
 	return lean_dir ? get_step(src, lean_dir) : get_turf(src)
+
+// A ladder down a shaft cut through the storeys, from one storey to the one
+// under it on the same tile: where a ladder or tunnel used to go down to the
+// old cave levels (the cave migration laid them), or a freight shaft guide
+// (lifts.dm).
+/obj/structure/loft_stairs/upper_ladder/shaft
+	name = "shaft ladder"
+	desc = "A ladder fixed down a shaft cut through the rock, from one storey to the one below. Use the up and down buttons on it."
+	icon_state = "ladderdown"
+	not_disassemblable = TRUE
+	no_floor_text = "It leads down into solid rock."

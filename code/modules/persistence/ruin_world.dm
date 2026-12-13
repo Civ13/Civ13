@@ -31,7 +31,6 @@
 	description = "Old rooms under the ground, under a stair dug where a treasure map's X was."
 	battle_name = "buried ruin"
 	mission_start_message = "<big>Old stone on every side. The way up is in the arrival room.</big>"
-	dig_down_underground = FALSE
 
 /obj/map_metadata/nomads/mine/ruin/New()
 	..()

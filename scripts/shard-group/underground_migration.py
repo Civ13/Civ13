@@ -1,18 +1,21 @@
-"""One-off migration of a stopped region's save to the unformed underground level.
+"""One-off migrations of a stopped region's save, run by shard_group.py.
 
-Gaia, Desert, Jungle, Barren and the Moon used to ship a filled cave level at z 1
-(docs/underground-level.md). `shard_group.py migrate-underground --region ID` turns a
-stopped region's save over to the new level:
+`shard_group.py migrate-storeys --region ID` moves what stands on a region's upper
+building levels down onto storeys of the surface
+(code/modules/multiz/storey_upper_migration.dm). `shard_group.py drop-upper-levels
+--region ID` removes the upper building levels once storeys replace them
+(code/modules/multiz/storey_level_drop.dm): the world runs the storey migration,
+lowers world.maxz and saves. Each one:
 
-1. refuse unless the region is stopped (or cold), idle, built and has a completed save;
-2. back the save up to <state_dir>/underground-migration/<stamp> (never pruned);
-3. copy the build, helpers, config and save into <group root>/.migration/<ID> and boot
-   it with -params migrate_underground=1: the world lifts people, loose objects and
-   crates to the surface, turns the old level into unformed rock, saves and ends
-   (code/modules/multiz/underground_migration.dm);
-4. boot the same copy with -params validate_save=1 (the outside save validator);
-5. only when both report ok, swap the migrated save (with its validated.json) into the
+1. refuses unless the region is stopped (or cold), idle, built and has a completed save;
+2. backs the save up under <state_dir>/<backup>/<stamp> (never pruned);
+3. copies the build, helpers, config and save into <group root>/.migration/<ID> and
+   boots it with the kind's -params flag: the world migrates, saves and ends;
+4. boots the same copy with -params validate_save=1 (the outside save validator);
+5. only when both report ok, swaps the migrated save (with its validated.json) into the
    region. The old save stays in the backup.
+
+--dry migrates a copy in memory and reports without saving or touching the region.
 
 A region saved and stopped through the launcher keeps the stop's restart intent
 (map_saves/restart_intent.json) for its next boot. When that intent names the
@@ -24,27 +27,9 @@ means a save or handover is still pending, and the migration refuses.
 Run it after Update has built the region on the latest master, and start the region
 afterwards as usual.
 
-`shard_group.py migrate-storeys --region ID` runs the same steps for the storey
-migration (code/modules/multiz/storey_upper_migration.dm): the world moves what
-stands on the upper building levels down onto storeys of the surface. Add --dry to
-migrate a copy in memory and report without saving or touching the region.
-
-`shard_group.py drop-upper-levels --region ID` removes the upper building levels
-once storeys replace them (code/modules/multiz/storey_level_drop.dm): the world runs
-the storey migration, moves the cave levels above the upper levels down, lowers
-world.maxz and saves. --dry does it all in memory and reports.
-
-Once a land's caves are on storeys, two more do the same steps
-(docs/rock-storeys.md), in this order and each with --dry:
-
-- `migrate-caves --region ID` moves everything on the cave levels onto rock storeys
-  of the surface (code/modules/multiz/storey_cave_migration.dm);
-- `drop-underground-levels --region ID` removes the cave levels added over the map,
-  retires the compiled cave and stops new cave levels; it refuses while the cave
-  migration has left anything down there (code/modules/multiz/storey_underground_drop.dm).
-
-The sea migration that moved Gaia's sea layer onto the water storeys has run and
-was retired (docs/rock-storeys.md, "Moving the sea layer").
+The underground, cave, underground level drop and sea migrations that moved the
+lands onto rock and water storeys have run on every region and were retired
+(docs/rock-storeys.md).
 """
 import json
 import os
@@ -62,19 +47,11 @@ MIGRATION_TIMEOUT_SECONDS = 3 * 3600  # Gaia: load, migrate and save, on a slow 
 # What each kind of migration passes the world, the report it writes and where the
 # region's save is kept while the migrated one is swapped in.
 KINDS = {
-    'underground': {'param': 'migrate_underground=1', 'report': 'underground_migration.json',
-                    'backup': 'underground-migration', 'name': 'underground'},
     'storeys': {'param': 'migrate_storeys=1', 'report': 'storey_migration.json',
                 'backup': 'storey-migration', 'name': 'storeys'},
     'drop_levels': {'param': 'drop_upper_levels=1', 'report': 'storey_level_drop.json',
                     'backup': 'level-drop', 'name': 'drop-levels'},
-    'caves': {'param': 'migrate_caves=1', 'report': 'cave_migration.json',
-              'backup': 'cave-migration', 'name': 'caves'},
-    'drop_underground': {'param': 'drop_underground_levels=1', 'report': 'underground_level_drop.json',
-                         'backup': 'level-drop', 'name': 'drop-underground'},
 }
-# The kinds that can migrate a copy in memory and only report.
-DRY_KINDS = ('storeys', 'drop_levels', 'caves', 'drop_underground')
 
 
 def migration_argv(this, group, dmb, params):
@@ -165,7 +142,7 @@ def transfer_state(saves):
     return state.get('transfer') if isinstance(state, dict) else None
 
 
-def swap_in(saves, migrated, generation, kind='underground'):
+def swap_in(saves, migrated, generation, kind='storeys'):
     """Replace saves with migrated, keeping the old files beside it until the swap is done."""
     old = saves.with_name('map_saves.pre-' + KINDS[kind]['name'])
     if old.exists():
@@ -179,18 +156,17 @@ def swap_in(saves, migrated, generation, kind='underground'):
     shutil.rmtree(old)
 
 
-def migrate(this, group, host, region_id, run=run_world, now=time.time, kind='underground', dry=False):
+def migrate(this, group, host, region_id, run=run_world, now=time.time, kind='storeys', dry=False):
     """The whole migration for one stopped region. Returns its report.
 
-    dry (every kind but underground): migrate a copy in memory and report; nothing is saved or swapped.
+    dry: migrate a copy in memory and report; nothing is saved or swapped.
 
     The region's action lock is held throughout, so the launcher (or a watchdog or
     traveller start) cannot start the region in the middle: Gaia, 2026-12-09, was
     started while its level removal ran and the swap was refused.
     """
-    spec = KINDS[kind]
-    if dry and kind not in DRY_KINDS:
-        raise Refused('the underground migration has no dry run')
+    if kind not in KINDS:
+        raise Refused('unknown migration %r' % kind)
     check_stopped(host)
     operation = secrets.token_hex(16)
     host.state_dir.mkdir(parents=True, exist_ok=True)

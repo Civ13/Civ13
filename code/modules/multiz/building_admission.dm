@@ -30,9 +30,9 @@
 /datum/world_z_budget/building_admitted(target_z)
 	if (!map || !map.building_levels)
 		return FALSE
-	// The underground levels (dug_underground.dm) are added levels beside the
+	// A mine's added floors (dug_underground.dm) are added levels beside the
 	// building levels, wherever they lie among them. A restore cannot tell
-	// them apart until their cells load, so every one the map may add counts,
+	// them apart until their cells load, so every one the mine may add counts,
 	// and as unformed rock none of them is charged cells.
 	var/caves = underground_added_limit()
 	if (target_z > building_base_maxz() + min(map.building_levels, initial(roof_limit)) + caves)
