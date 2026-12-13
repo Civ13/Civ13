@@ -322,6 +322,8 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 			var/generation = I:playback_generation + 1
 			I:playback_generation = generation
 			I:playing = TRUE
+			if (istype(I, /obj/structure/piano))
+				processing_objects |= I // piano.dm: stops the song when its player walks away
 			spawn() instrument_playsong(I, generation)
 
 		else if (href_list["newline"])
