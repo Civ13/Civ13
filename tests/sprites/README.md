@@ -192,6 +192,10 @@ listing was retained. These limits are not waived by a green workflow.
 
 `create_context_display_button.py` owns the `context_display` HUD key (a small display on its stand with three lines of readings) in the same three sheets, drawn the same way. Rerun `python3 tools/hud-skin/build_console_style.py` afterwards. `--check` verifies the committed sheets, `--preview <png>` writes a review sheet that also shows the ConsoleStyle tile.
 
+`create_posture_buttons.py` owns the stance button states `posture_stand`, `posture_crouch` and `posture_prone` in the same three sheets. Each reuses the sheet's own `walking`, `stealth` and `proning` figure with the arrows taken off, a relettered caption and a three-step level mark; the source states are not changed. Rerun `python3 tools/hud-skin/build_console_style.py` afterwards. `--check` verifies the committed sheets, `--preview <png>` writes a review sheet with the speed button states beside them.
+
+`create_sprint_arrows.py` owns the arrows of the speed button's `sprinting` state in the same three sheets: three a side, so the button counts walking, running and sprinting as one, two and three arrows. It redraws only the two arrow strips in each sheet's own arrow shape and ink (every frame of the litewebStyle pulse); the caption, the figure and every other state stay as they are. Rerun `python3 tools/hud-skin/build_console_style.py` afterwards. `--check` verifies the committed sheets, `--preview <png>` writes a review sheet of the three speed states in all four styles.
+
 `create_clay_lime_fire.py` owns `icons/obj/workshop_machines.dmi`: the potter's wheel, bellows, brick mould bench, lime kiln and quicklime. `--check` verifies the committed sheet, `--preview <png>` writes a review sheet on grass, stone, snow and night.
 
 `create_charcoal_clamp.py` owns `icons/obj/charcoal_clamp.dmi`: the empty charcoal clamp hearth, the hearth stacked with logs and the earth-covered clamp smouldering (four-frame smoke loop). `--check` verifies the committed sheet, `--preview <png>` writes a review sheet on grass and dark ground, `--gif <path>` writes the burning loop.

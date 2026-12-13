@@ -29,6 +29,7 @@
 		"drop"		= list("type" = /obj/screen/drop,	   "loc" = ui_drop),
 		"resist"	  = list("type" = /obj/screen/resist,	 "loc" = ui_resist),
 		"m_intent"	= list("type" = /obj/screen/mov_intent, "loc" = ui_m_intent),
+		"stance"	= list("type" = /obj/screen/stance, "loc" = ui_stance),
 		"secondary attack"   = list("type" = /obj/screen/kick_jump_bite,	   "loc" = ui_secondary_attack),
 		"mode"		= list("type" = /obj/screen/mode,	   "loc" = ui_mode),
 		"tactic"	  = list("type" = /obj/screen/tactic,	 "loc" = ui_tactic),
