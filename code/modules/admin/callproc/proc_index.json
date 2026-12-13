@@ -6596,6 +6596,7 @@
 "/obj/covers/clay_wall:building_support_tier": ["", "Mud brick: its material reads \"Stone\" for slits and salvage, but sun-dried clay carries less than cut stone."],
 "/obj/covers/iron_grating:drain_muck": ["", "Removes drainable muck from the grating's turf."],
 "/obj/covers/iron_grating:drains": ["obj/effect/decal/cleanable/C", "Returns TRUE when cleanable C is the kind of muck the grating drains away."],
+"/obj/covers/jail:building_support_tier": ["", "Jail bars are a grille, not a wall: they keep the roof over a cell up, whatever they are made of, and a storey above it needs a wall, post or pillar of its own."],
 "/obj/covers/metal:building_support_tier": ["", "Metal panelling on a steel frame."],
 "/obj/covers/repairedfloor/crows_nest:nest_mast": ["", "Returns the mast under this crow's nest platform, or null."],
 "/obj/covers/repairedfloor/rope:develop": ["var/obj/norigin", "Sets up the rope floor from the object norigin, copying its direction and opening any barrier on the tile."],
