@@ -463,6 +463,34 @@ var/global/weather_sample_zone_look = null
 /proc/weather_anywhere()
 	return weather_storm_count || weather == WEATHER_WET || weather == WEATHER_EXTREME
 
+// Zone weather wets every outdoor area at once, so callers that react to rain
+// fall back to their whole registry while it lasts.
+/// Returns TRUE when map-wide zone weather is wet or a map pins wet zones of its own.
+/proc/weather_zones_wet()
+	return weather == WEATHER_WET || weather == WEATHER_EXTREME || (map && map.pins_zone_weather)
+
+// Tile boxes, list(x1, y1, x2, y2), that the storms could be raining on now:
+// strength_at() is 0 beyond 1.1 radii of a storm's centre. Callers react only
+// to what lies inside them, never sweeping the whole map.
+/// Returns the clamped tile boxes under every live storm, on any level.
+/proc/weather_storm_boxes()
+	. = list()
+	if (!weather_storm_count)
+		return
+	for (var/datum/weather_system/S in weather_systems)
+		if (S.kind != WEATHER_SYSTEM_STORM || S.power() <= 0)
+			continue
+		var/cx = S.centre_x()
+		var/cy = S.centre_y()
+		var/rx = S.radius_x * 1.1 + 1
+		var/ry = S.radius_y * 1.1 + 1
+		var/x1 = max(1, round(cx - rx))
+		var/y1 = max(1, round(cy - ry))
+		var/x2 = min(world.maxx, round(cx + rx) + 1)
+		var/y2 = min(world.maxy, round(cy + ry) + 1)
+		if (x1 <= x2 && y1 <= y2)
+			. += list(list(x1, y1, x2, y2))
+
 // ---- the sky, each weather tick -----------------------------
 
 /// Moves every weather system one step, ends spent ones and updates vanes and instruments.

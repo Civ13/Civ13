@@ -426,7 +426,7 @@ var/global/list/persistence_type_var_names = list()
 /turf/persistence_runtime_var(key)
 	if (key == "area_change_owner")
 		return TRUE
-	if (key == "snowfall_ground_index" || key == "snowfall_ground_generation" || key == "weather_snow_overlay")
+	if (key == "snowfall_ground_index" || key == "snowfall_ground_generation" || key == "weather_snow_overlay" || key == "snowfall_snowy_index")
 		return TRUE
 	if (key == "pickaxe_mining_owner" || key == "mining_in_progress")
 		return TRUE

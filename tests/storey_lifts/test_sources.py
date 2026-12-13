@@ -50,6 +50,20 @@ class StoreyLiftsSources(unittest.TestCase):
         self.assertLess(arrive.index('storey_load_transfer(ordered, T, from, s)'), arrive.index('qdel(old)'))
         self.assertIn('if (fresh)\n\t\t\tqdel(fresh)', arrive)
 
+    def test_ride_is_drawn_cheaply(self):
+        # One animate per part on pixel_z, only near players, never per step and never vis_contents.
+        self.assertIn('if (storey_lift_glide_watched(get_turf(src)))', STOREY_LIFTS)
+        self.assertNotIn('vis_contents', STOREY_LIFTS)
+        self.assertNotIn('loop =', STOREY_LIFTS)
+        for call in STOREY_LIFTS.split('animate(')[1:]:
+            self.assertTrue(call.split(',', 1)[1].lstrip().startswith('pixel_z ='), call[:60])
+        travel = STOREY_LIFTS.split('/proc/storey_travel(', 1)[1].split('/proc/storey_finish_travel(', 1)[0]
+        self.assertLess(travel.index('storey_glide_depart('), travel.index('do_after('))
+        self.assertIn('storey_glide_settle(0)', travel)
+        finish = STOREY_LIFTS.split('/proc/storey_finish_travel(', 1)[1].split('/proc/storey_lift_glide_watched(', 1)[0]
+        self.assertLess(finish.index('storey_lift_arrive(s, carried)'), finish.index('storey_glide_settle(s > from ? 1 : -1'))
+        self.assertEqual(finish.count('storey_glide_settle(0)'), 3)
+
     def test_crane_storey_heights(self):
         self.assertIn('var/storey_levels = 1', LIFTING)
         self.assertIn('storey_levels = 2', LIFTING)
