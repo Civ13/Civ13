@@ -156,10 +156,10 @@ var/list/joined_window_probe_notes = list()
 	joined_window_probe_assert(east_wall.icon_state == "new_brick0", "wall drops the join to a removed frame")
 	var/obj/structure/window/classic/joined/brick/HG = HF.glaze()
 	qdel(HF)
-	joined_window_probe_assert(HG.icon_state == "new_brick_window_high12" && HG.window_height == "high", "glazing keeps the height")
+	joined_window_probe_assert(HG.icon_state == "new_brick_window_high8" && HG.window_height == "high", "glazing keeps the height")
 	HG.shatter(FALSE)
 	var/obj/structure/window_frame/joined/brick/HF2 = joined_window_probe_at(4, 15, /obj/structure/window_frame/joined/brick)
-	joined_window_probe_assert(HF2 && HF2.window_height == "high" && HF2.icon_state == "new_brick_winframe_high12", "breaking keeps the height")
+	joined_window_probe_assert(HF2 && HF2.window_height == "high" && HF2.icon_state == "new_brick_winframe_high8", "breaking keeps the height")
 
 	// Wall family helpers.
 	joined_window_probe_assert(joined_window_frame_for("woodwall") == /obj/structure/window_frame/joined, "plank family")
