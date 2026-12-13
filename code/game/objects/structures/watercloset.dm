@@ -81,6 +81,9 @@
 /obj/structure/toilet/attackby(obj/item/I as obj, mob/living/user as mob)
 	if (latrine_waste_tool(I, user))
 		return TRUE
+	// Water poured into the cistern of a toilet on the mains (mains_fixtures.dm).
+	if (on_mains() && station_water_pour(I, user))
+		return TRUE
 	if (is_tool(I, TOOL_HAMMER) && !istype(src, /obj/structure/toilet/pit_latrine))
 		user.visible_message("<span class='warning'>[user] starts to deconstruct \the [src].</span>", "<span class='warning'>You start to deconstruct \the [src].</span>", "<span class='warning'>You hear the sound of some ratchetting nearby.</span>")
 		playsound(src, 'sound/items/Ratchet.ogg', 100, TRUE)
@@ -294,6 +297,8 @@
 	not_disassemblable = FALSE
 
 /obj/structure/urinal/attackby(obj/item/I, mob/user)
+	if (on_mains() && station_water_pour(I, user))
+		return TRUE
 	if(istype(I, /obj/item/weapon/grab))
 		var/obj/item/weapon/grab/G = I
 		if(isliving(G.affecting))
@@ -699,6 +704,9 @@
 
 /obj/structure/shower/process()
 	if (!on) return
+	// A shower on the mains uses water while it runs (mains_fixtures.dm).
+	if (!shower_mains_tick())
+		return
 
 	for (var/thing in loc)
 		var/atom/movable/AM = thing
@@ -760,6 +768,10 @@
 
 /// Refills the sink's water volume over time.
 /obj/structure/sink/proc/refill()
+	// A sink on the mains fills only from its pipes (mains_fixtures.dm).
+	if (on_mains())
+		volume = min(volume, mains_capacity())
+		return
 	if (!well_pauses_recharge() && volume < max_volume)
 		if (volume < max_volume)
 			// A natural spring runs from its groundwater basin (groundwater_basins.dm).
@@ -796,6 +808,11 @@
 		thing.reagents.splash(src, reagents.total_volume)
 		thing.reagents.clear_reagents()
 		thing.update_icon()
+	else if (thing && thing.reagents)
+		// Tipped down the drain of a sink on the mains (mains_fixtures.dm).
+		mains_discharge(thing.reagents.total_volume)
+		thing.reagents.clear_reagents()
+		thing.update_icon()
 
 /obj/structure/sink/attack_hand(mob/user as mob)
 
@@ -824,8 +841,9 @@
 				if (watertype == "irradiated_water")
 					H.rad_act(5)
 				else
-					if (istype(src, /obj/structure/sink/puddle))
+					if (istype(src, /obj/structure/sink/puddle) || (dirty && on_mains()))
 						H.catch_dirty_water_illness(15)
+				mains_sink_drink()
 				if (H.water < 0)
 					H.water += rand(40,50)
 				H.water += 75
@@ -856,6 +874,7 @@
 		return
 
 	user.clean_blood()
+	mains_sink_wash()
 	if (ishuman(user))
 		user:update_inv_gloves()
 	for (var/mob/V in viewers(src, null))
@@ -894,8 +913,9 @@
 				RG.reagents.add_reagent("food_poisoning", min(1, dose), accepted_amount = accepted)
 				contaminant = accepted["amount"]
 				RG.note_food_toxin("puddle water (1 in 10 fill roll)")
-		else if (istype(src, /obj/structure/sink/well) || puddle)
-			if (has_nearby_fecal_waste())
+		else if (istype(src, /obj/structure/sink/well) || puddle || (dirty && on_mains()))
+			// Mains water is foul only when the aqueduct brought it foul.
+			if (!on_mains() && has_nearby_fecal_waste())
 				dirty = TRUE
 			if (istype(src, /obj/structure/sink/well))
 				var/obj/structure/sink/well/W = src
@@ -905,7 +925,7 @@
 			if (dirty || (puddle && prob(15)))
 				RG.reagents.add_reagent("cholera", dose * 0.05, accepted_amount = accepted)
 				contaminant = accepted["amount"]
-				RG.note_food_toxin(dirty ? "unboiled water from a dirty [name] (fecal waste nearby) at ([x],[y],[z])" : "unboiled puddle water (15% fill roll) at ([x],[y],[z])")
+				RG.note_food_toxin(dirty ? (on_mains() ? "foul aqueduct water from a [name] at ([x],[y],[z])" : "unboiled water from a dirty [name] (fecal waste nearby) at ([x],[y],[z])") : "unboiled puddle water (15% fill roll) at ([x],[y],[z])")
 		accepted["amount"] = 0
 		var/brine_salt = 0
 		if (!QDELETED(RG) && RG.reagents)
@@ -958,6 +978,7 @@
 		return
 
 	O.clean_blood()
+	mains_sink_wash()
 	if (istype(O, /obj/item/clothing))
 		var/obj/item/clothing/C = O
 		C.hand_wash(user)
@@ -990,6 +1011,7 @@
 	if (istype(H,/obj/item/weapon/reagent_containers/glass) || istype(H,/obj/item/weapon/reagent_containers/food/drinks))
 		var/obj/item/weapon/reagent_containers/O = user.get_active_hand()
 		if (O.reagents && O.reagents.total_volume)
+			mains_discharge(O.reagents.total_volume)
 			O.reagents.clear_reagents()
 			to_chat(user, SPAN_NOTICE("You empty the [O] into the [src]."))
 

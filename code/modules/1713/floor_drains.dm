@@ -231,7 +231,11 @@
 /// Called when the bath is turned off, spilling the bathwater when not contained.
 /obj/structure/shower/proc/bath_water_turned_off()
 	drips_until = world.time + BATH_DRIP_TIME
-	if (!bath_water_applies() || !istype(src, /obj/structure/shower/bathtub) || bath_water_contained())
+	if (!bath_water_applies() || !istype(src, /obj/structure/shower/bathtub))
+		return
+	if (bath_water_contained())
+		// The tubful goes down the sewer (mains_fixtures.dm).
+		mains_discharge(water_per_use, FALSE)
 		return
 	var/turf/T = bath_spill_turf()
 	if (T && bath_water_puddle(T, 2, storey_of(src)))

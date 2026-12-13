@@ -191,8 +191,10 @@
 
 /obj/item/weapon/reagent_containers/food/snacks/butter/mark_salted_meat()
 	salted_meat = TRUE
+	food_age()
 	decay *= SALTED_BUTTER_KEEPING
 	decaytimer *= SALTED_BUTTER_KEEPING
+	food_decay()
 	name = "salted butter"
 	icon_state = "butter_salted"
 
@@ -207,7 +209,7 @@
 	if (rotten)
 		to_chat(user, SPAN_WARNING("\The [src] is rancid."))
 		return FALSE
-	if (S.rotten || (S.decay > 0 && S.decaytimer >= S.decay))
+	if (S.rotten || (S.decay > 0 && S.food_age() >= S.decay))
 		to_chat(user, SPAN_WARNING("The bread has already spoiled."))
 		return FALSE
 	if (!reagents || reagents.get_reagent_amount("butter") < 1)
@@ -223,7 +225,8 @@
 		S.loft_item_copy_to(BB)
 	// Butter is a topping, not a way to preserve the bread.
 	if (S.decay > 0)
-		BB.decaytimer = max(0, BB.decay - (S.decay - S.decaytimer))
+		BB.decaytimer = max(0, BB.decay - (S.decay - S.food_age()))
+		BB.food_decay()
 	S.transfer_reagents_to_spread(BB.reagents, BUTTER_PER_SPREAD)
 	var/spread = min(BUTTER_PER_SPREAD, reagents.get_reagent_amount("butter"))
 	reagents.remove_reagent("butter", spread)
@@ -258,7 +261,7 @@
 /proc/crock_can_pot(obj/item/weapon/reagent_containers/food/snacks/S)
 	if (!istype(S) || istype(S, /obj/item/weapon/reagent_containers/food/snacks/grown) || istype(S, /obj/item/weapon/reagent_containers/food/snacks/butter))
 		return FALSE
-	if (S.potted || S.raw || S.rotten || S.decay <= 0 || S.decaytimer >= S.decay)
+	if (S.potted || S.raw || S.rotten || S.decay <= 0 || S.food_age() >= S.decay)
 		return FALSE
 	if (S.rots && S.decaytimer >= S.decay / 2)
 		return FALSE

@@ -25,7 +25,7 @@
 // Exact types only: subtype-specific state cannot be inferred from a type name.
 /// Returns TRUE when food is a valid, fresh, unrotten item that can be processed on a cutting board.
 /proc/cutting_board_food_is_safe(obj/item/weapon/reagent_containers/food/snacks/food)
-	return istype(food) && !QDELETED(food) && cutting_board_recipe(food.type) && !food.rotten && food.decay > 0 && food.decaytimer < food.decay && (!food.rots || food.decaytimer < food.decay / 2) && food.reagents && food.reagents.total_volume <= 50 && !food.contents.len && cutting_board_reagents_can_split(food)
+	return istype(food) && !QDELETED(food) && cutting_board_recipe(food.type) && !food.rotten && food.decay > 0 && food.food_age() < food.decay && (!food.rots || food.decaytimer < food.decay / 2) && food.reagents && food.reagents.total_volume <= 50 && !food.contents.len && cutting_board_reagents_can_split(food)
 
 // Bites left in a snack: mood and radiation apply once per bite, so they scale with this.
 /// Returns how many bites remain in food, at least 1.
@@ -49,7 +49,8 @@
 	food.reagents.trans_to_holder(output.reagents, food.reagents.total_volume / remaining)
 	if (food.salted_meat)
 		output.mark_salted_meat()
-	output.decaytimer = food.decaytimer * output.decay / food.decay
+	output.decaytimer = food.food_age() * output.decay / food.decay
+	output.food_decay()
 	output.raw = food.raw
 	output.roasted = food.roasted
 	output.boiled = food.boiled

@@ -109,7 +109,8 @@ var/global/list/station_dishes = null
 	D.food_toxin_origin = S.food_toxin_origin
 	D.salted_meat = S.salted_meat
 	if (S.decay > 0 && D.decay > 0)
-		D.decaytimer = S.decaytimer * D.decay / S.decay
+		D.decaytimer = S.food_age() * D.decay / S.decay
+		D.food_decay()
 	contents += D
 	consume_processed_item(I)
 	return TRUE

@@ -488,9 +488,11 @@ var/global/list/sewer_pumps = list()
 // Where waste put in at turf T goes: an outfall drain, a cesspit with room,
 // or null. Every open ditch the waste passes, and the outfall, are marked as
 // carrying it, and now and then a drain silts up. sewer_last_backflow tells
-// whether a river pushing back up an outfall stopped it.
-/// Carries waste from a fixture, grate or turf through its own sewer, returning the receiver or null.
-/proc/sewer_carry_waste(atom/entry)
+// whether a river pushing back up an outfall stopped it. A load of washing
+// water (foul FALSE, mains_fixtures.dm) fills a cesspit like waste does but
+// fouls no outfall or ditch.
+/// Carries waste from a fixture, grate or turf through its own sewer, returning the receiver or null. foul FALSE carries washing water.
+/proc/sewer_carry_waste(atom/entry, foul = TRUE)
 	sewer_last_backflow = FALSE
 	var/datum/sewer_carry/C = new
 	var/list/previous = sewer_walk(sewer_entry_pieces(entry), CALLBACK(C, /datum/sewer_carry/proc/visit))
@@ -501,7 +503,7 @@ var/global/list/sewer_pumps = list()
 	if (C.outfall)
 		// Waste a pump lifts over a flood, or that runs out over dry ground,
 		// fouls the water below unless a settling tank catches it first.
-		if (isnull(C.outfall.outfall_flood_level()) || C.outfall.pump())
+		if (foul && (isnull(C.outfall.outfall_flood_level()) || C.outfall.pump()))
 			var/obj/structure/sewer_settling_tank/S = C.outfall.settling_tank()
 			if (!S || !S.take_sludge())
 				C.outfall.last_waste = world.time
@@ -513,7 +515,7 @@ var/global/list/sewer_pumps = list()
 		var/obj/structure/sewer_piece/drain/D = piece
 		if (istype(D))
 			drains += D
-			if (D.open_channel)
+			if (foul && D.open_channel)
 				D.last_waste = world.time
 		var/obj/structure/sewer_piece/parent = previous[piece]
 		if (parent == piece)
@@ -936,6 +938,11 @@ var/global/list/sewer_pump_fuel_rates = list(
 // the fixture backs up and V is left on the floor.
 /// Flushes item V down the toilet. Returns TRUE when it went down the drain.
 /obj/structure/toilet/proc/flush_waste(obj/item/V)
+	// A toilet on the mains needs water in its cistern (mains_fixtures.dm).
+	if (!mains_draw(water_per_use))
+		V.forceMove(get_turf(src))
+		visible_message(SPAN_WARNING("\The [src] will not flush: its cistern is dry."))
+		return FALSE
 	if (!sewers_apply() || sewer_carry_waste(src))
 		qdel(V)
 		return TRUE
@@ -950,6 +957,8 @@ var/global/list/sewer_pump_fuel_rates = list(
 	. = ..()
 	if (. && is_plumbed() && sewers_apply() && within_reach(src, user, 2) && !drains_away())
 		to_chat(user, SPAN_WARNING("No drain runs from it. Lay a drain from it to a river, a lake or a cesspit."))
+	if (. && on_mains() && within_reach(src, user, 2))
+		to_chat(user, mains_water() < water_per_use ? SPAN_WARNING("Its cistern is dry. Run an aqueduct channel or water pipe beside it, pipe it to a pumped network, or pour water in.") : SPAN_NOTICE("Its cistern holds [round(mains_water())] of [mains_capacity()] units of water, enough to flush [round(mains_water() / water_per_use)] time\s."))
 	if (.)
 		latrine_examine(user)
 
