@@ -34,6 +34,9 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	// A tool softer than what it cuts is slow and wears (tool_wear.dm).
 	if (tool_meets_work(src, A, user))
 		return TRUE
+	// A crowbar, shovel or hammer hides a cable or pipe, or opens hidden ones (hidden_runs.dm).
+	if (hidden_runs_attackby(src, A, user))
+		return TRUE
 	if (isturf(A))
 		resolved = src.resolve_attack_turf(A, user, icon_x, icon_y)
 		if (resolved)
