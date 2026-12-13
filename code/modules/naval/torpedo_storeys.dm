@@ -2,8 +2,8 @@
 // Torpedoes and anti-submarine gear down the water storeys
 // (ocean depths slice 3c; docs/rock-storeys.md, "Submarines on the water storeys")
 // ------------------------------------------------------------
-// On a land with no sea layer (sea_storey_diving_on) a submarine dives down
-// the water storeys on her own level instead of to a level below:
+// Where storey diving is on (sea_storey_diving_on) a submarine dives down the
+// water storeys on her own level:
 //
 // - A torpedo fired from a submarine dived deeper than periscope depth runs at
 //   her storey (run_storey) and strikes only a hull lying at that storey.

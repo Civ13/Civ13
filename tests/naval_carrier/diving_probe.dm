@@ -1,5 +1,7 @@
 // Large submarines from the slipway (code/modules/naval/hull_diving.dm, step 6
-// of the underwater bases plan), on a synthetic open sea with no clients.
+// of the underwater bases plan), diving down the water storeys of a synthetic
+// open sea with no clients. Docking to a module and the submersible bay down
+// there are in sea_storey_dive_probe.dm.
 /world
 	hub = ""
 	hub_password = ""
@@ -25,7 +27,6 @@
 	return
 
 /obj/map_metadata/diving_probe_fixture
-	sea_layer_surface_z = 3
 	building_levels = TRUE
 /obj/map_metadata/diving_probe_fixture/New()
 	return
@@ -67,13 +68,11 @@ var/diving_runtime_error = FALSE
 	var/area/caribbean/nomads/semiarid/base = new
 	for (var/turf/T in world)
 		base.contents += T
-		T.ChangeTurf(T.z <= 2 ? /turf/floor/beach/water/deep/saltwater/underwater/sea_layer : (T.z == 3 ? /turf/floor/beach/water/deep/saltwater : /turf/sky/building), FALSE, FALSE)
+		T.ChangeTurf(T.z <= 2 ? /turf/wall/rockwall : (T.z == 3 ? /turf/floor/beach/water/deep/saltwater : /turf/sky/building), FALSE, FALSE)
 	initialize_persistence_zones()
 	map_storage.record_compiled_dimensions()
-	seabed_zone_pass(1)
-	seabed_zone_pass(2)
 	hull_ledger_timer_off = TRUE
-	diving_probe_check(multiz_level_below(3) == 2 && multiz_level_below(2) == 1 && sea_layer_cell(locate(4, 4, 2)) && sea_layer_open_surface(locate(4, 4, 3)) && building_open_turf(locate(4, 4, 4)) && seabed_zones_ready, "synthetic navigable shelf exists under the hull")
+	diving_probe_check(sea_storey_diving_on() && sea_storey_seabed_cell(locate(4, 4, 3)) && building_open_turf(locate(4, 4, 4)), "deep water storeys lie under the hull")
 
 
 
@@ -102,87 +101,6 @@ var/diving_runtime_error = FALSE
 	diving_probe_check(isnull(H.commission("Diving test", NORTH)) && H.craft && H.craft.ledger, "a sealed steel hull commissions")
 	return H
 
-// Docks her east door (8,5) to a lone seabed airlock whose outer hatch
-// (9,5) faces it (code/modules/naval/hull_docking.dm).
-/proc/diving_probe_docking(datum/hull_ledger/L)
-	var/obj/structure/habitat_core/airlock/A = habitat_unfold(locate(11, 5, 2), "airlock", /obj/structure/habitat_core/airlock, WEST)
-	A.hull_rating = SEA_ZONE_DEEP
-	var/turf/collar = locate(9, 5, 2)
-	var/turf/door_tile = locate(8, 5, 2)
-	var/turf/inside = locate(6, 5, 2)
-	var/obj/structure/simple_door/habitat_hatch/hatch = locate() in collar
-	var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D = locate() in door_tile
-	diving_probe_check(hatch && D && A.submerged() && A.breaches() == 0 && !A.flooded(), "a dry seabed airlock stands with its outer hatch against her shut door")
-	diving_probe_check(hull_dock_module(door_tile, collar) == A && L.pressure_docked_edge(door_tile, collar), "her door and the hatch make a docking collar")
-	// Door and hatch must stand on the same storey (sub_storeys.dm).
-	D.storey_fitting = 1
-	diving_probe_check(!hull_dock_module(door_tile, collar) && !L.pressure_docked_edge(door_tile, collar) && !L.pressure_docked_edge(door_tile, collar, 1), "a door on her upper deck makes no collar with a hatch at the seabed")
-	hatch.storey_fitting = 1
-	diving_probe_check(hull_dock_module(door_tile, collar, 1) == A && L.pressure_docked_edge(door_tile, collar, 1), "with the hatch on that storey too, they make a collar on her upper deck")
-	D.storey_fitting = 0
-	hatch.storey_fitting = 0
-	hatch.density = FALSE
-	diving_probe_check(A.breaches() == 0, "the hatch opens onto her shut door without a breach")
-	D.state = TRUE
-	D.door_opened()
-	diving_probe_check(L.pressure_room_intact(inside) && L.pressure_room_intact(door_tile) && sunken_hull_pressure_breath(inside), "with both open her compartment stays sealed and breathable")
-	diving_probe_check(A.breaches() == 0, "and the module takes no water through the collar")
-	var/mob/living/human/crew = new(collar)
-	// The door animation timer never runs here: open its way as it would.
-	D.density = FALSE
-	diving_probe_check(!crew.can_walk_seabed() && door_tile.Enter(crew), "unsuited crew step aboard from the base")
-	crew.loc = door_tile
-	diving_probe_check(inside.Enter(crew) || sunken_hull_pressure_same_shelter(door_tile, inside), "and on into her compartment")
-	diving_probe_check(!hull_docked_step(locate(10, 5, 2), door_tile), "only the collar's hatch leads aboard")
-	hatch.density = TRUE
-	L.pressure_mapped_at = -1
-	diving_probe_check(L.pressure_room_intact(inside), "with the hatch shut again her open door is still sealed")
-	A.set_water(A.max_water())
-	L.pressure_mapped_at = -1
-	diving_probe_check(A.flooded() && !hull_dock_module(door_tile, collar) && !L.pressure_room_intact(inside), "a flooded module is no collar: her open door lets the sea in")
-	A.set_water(0)
-	D.density = TRUE
-	D.state = FALSE
-	D.door_closed()
-	L.pressure_mapped_at = -1
-	diving_probe_check(L.pressure_room_intact(inside), "shutting her door seals her again")
-	hatch.density = FALSE
-	var/turf/east = locate(13, 5, 2)
-	east = east.ChangeTurf(/turf/floor/habitat, FALSE, FALSE)
-	var/obj/structure/simple_door/habitat_hatch/plain = new(east)
-	plain.density = FALSE
-	diving_probe_check(!habitat_hatch_docked_hull(plain.loc, A) && A.breaches() == 1, "a hatch open to the sea with no submarine there is a breach")
-	qdel(plain)
-	locate(13, 5, 2).ChangeTurf(/turf/wall/habitat_shell, FALSE, FALSE)
-	hatch.density = TRUE
-	qdel(crew)
-
-// A submersible bay on her deck (code/modules/naval/hull_sub_bay.dm): a
-// personal submersible docks while she is dived and goes where she goes.
-/proc/diving_probe_sub_bay(datum/hull_ledger/L)
-	var/datum/craft_body/built/B = L.craft.body
-	var/obj/structure/hull_sub_bay/bay = new(locate(6, 6, 2))
-	diving_probe_check(bay.ledger() == L && bay.dived() && submersible_bay_site(bay) == get_turf(bay), "a bay on her deck takes a submersible while she is dived")
-	var/obj/structure/submersible/S = new(locate(3, 5, 2))
-	diving_probe_check(S.submerged() && S.bay_near() == bay, "a submersible close by on the seabed finds her bay")
-	diving_probe_check(S.dock_into(bay) && S.docked == bay && get_turf(S) == get_turf(bay) && submersible_in_bay(bay) == S && !S.submerged(), "it docks into her bay and its hatch can open")
-	var/turf/hatch_out = S.exit_turf()
-	diving_probe_check(hatch_out && craft_at(hatch_out) == L.craft, "its crew climb out onto her deck")
-	var/obj/structure/submersible/S2 = new(locate(3, 4, 2))
-	diving_probe_check(S2.dock_refusal(bay) == "The bay already holds a submersible." && S2.bay_near() != bay, "her bay holds one submersible")
-	qdel(S2)
-	// Her box corner is (4, 3) since she moved along the seabed.
-	diving_probe_check(B.move_to(3, 3, B.dir) && bay.x == 5 && get_turf(S) == get_turf(bay) && S.docked == bay, "she carries the docked submersible when she moves ([B.last_refusal])")
-	var/turf/out = bay.submersible_launch_site()
-	diving_probe_check(out && sea_layer_cell(out) && !craft_at(out) && get_dist(out, bay) <= 3, "her bay launches onto clear seabed beside her")
-	diving_probe_check(S.undock() && !S.docked && S.submerged() && !submersible_in_bay(bay), "the submersible launches back out into the sea")
-	diving_probe_check(B.move_to(4, 3, B.dir), "she moves back ([B.last_refusal])")
-	qdel(S)
-	qdel(bay)
-	var/obj/structure/hull_sub_bay/loose = new(locate(1, 1, 2))
-	diving_probe_check(!loose.ledger() && !submersible_bay_site(loose) && !loose.submersible_launch_site(), "a bay off any hull serves nothing")
-	qdel(loose)
-
 // The surface leg must round-trip the fitted station and its real power lead.
 /proc/diving_probe_crossing(obj/structure/hull_tiller/H, obj/structure/hull_dive_station/station)
 	initialize_chemical_reagents()
@@ -204,8 +122,6 @@ var/diving_runtime_error = FALSE
 	if (!record)
 		return
 	var/turf/pivot = locate(18, 6, 3)
-	for (var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/T in block(locate(15, 3, 2), locate(21, 9, 2)))
-		T.depth_zone = SEA_ZONE_OPEN
 	var/list/wire = json_decode(json_encode(record))
 	var/obj/structure/hull_tiller/received = sea_crossing_build(wire, pivot, "diving-probe")
 	var/datum/hull_ledger/arrived = received?.craft?.ledger
@@ -231,9 +147,6 @@ var/diving_runtime_error = FALSE
 
 /proc/diving_probe()
 	diving_probe_world()
-	// The seabed under her is open water out to x 8, the deep beyond.
-	for (var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S in block(locate(1, 1, 2), locate(world.maxx, world.maxy, 2)))
-		S.depth_zone = S.x <= 8 ? SEA_ZONE_OPEN : SEA_ZONE_DEEP
 	var/obj/structure/hull_tiller/H = diving_probe_hull()
 	var/datum/craft/C = H.craft
 	var/datum/craft_body/built/B = C.body
@@ -245,9 +158,6 @@ var/diving_runtime_error = FALSE
 	new /obj/structure/hull_ballast(locate(6, 6, 3))
 	diving_probe_check(L.ballast() == 40 && L.submersible(), "one tank trims her 25 tiles")
 	diving_probe_check(isnull(L.unsealed_tile()), "every tile of her deck is inside a sealed compartment or a bulkhead")
-	L.dive_rating = SEA_ZONE_SHELF
-	diving_probe_check(findtext(L.dive_refusal(), "deeper than her hull"), "a shelf hull cannot dive over open water ([L.dive_refusal()])")
-	L.dive_rating = SEA_ZONE_OPEN
 	L.add_water(L.capacity() * 0.30, L.capacity())
 	diving_probe_check(findtext(L.dive_refusal(), "bilge"), "she must be pumped out to dive ([L.dive_refusal()])")
 	L.water = 0
@@ -261,18 +171,13 @@ var/diving_runtime_error = FALSE
 	var/mob/living/human/diving_probe/diver = new(locate(4, 5, 3))
 	diving_probe_check(station.mfd_usable(diver) && !station.mfd_usable(null), "who stands at the station may watch")
 	var/list/DR = station.mfd_reading("DIVE", diver, null)
-	diving_probe_check(!DR["dived"] && DR["station"] && DR["ballast"] == 40 && DR["tiles"] == 25 && DR["zone"] == "open water" && DR["rating"] == "open water" && isnull(DR["refusal"]) && isnull(DR["unsealed"]) && DR["air_bank"] == L.air_bank, "DIVE reads her trimmed, sealed and ready over open water ([json_encode(DR)])")
+	diving_probe_check(!DR["dived"] && DR["station"] && DR["ballast"] == 40 && DR["tiles"] == 25 && isnull(DR["zone"]) && !DR["storey"] && DR["rating"] == "open water" && isnull(DR["refusal"]) && isnull(DR["unsealed"]) && DR["air_bank"] == L.air_bank, "DIVE reads her trimmed, sealed and ready on the surface ([json_encode(DR)])")
 	var/list/dk = DR["controls"]
 	diving_probe_check(dk && dk.len == 1 && dk[1] == "Dive", "the station's key is Dive")
 	var/list/TR = H.mfd_reading("DIVE", diver, null)
 	diving_probe_check(TR["ballast"] == 40 && !length(TR["controls"]), "the tiller reads DIVE but has no diving keys")
 	var/datum/vehicle_mfd/view = new
 	diving_probe_check(station.mfd_order("DIVE", "control", "Surface", diver, view) == "That valve is not to hand just now." && !L.dived, "a valve that is not to hand does nothing")
-	L.dive_rating = SEA_ZONE_SHELF
-	DR = station.mfd_reading("DIVE", diver, null)
-	diving_probe_check(DR["too_deep"] && findtext(DR["refusal"], "deeper"), "DIVE says when the water is deeper than her rating")
-	diving_probe_check(findtext(station.mfd_order("DIVE", "control", "Dive", diver, view), "deeper") && !L.dived, "and the Dive key gives the board's own refusal")
-	L.dive_rating = SEA_ZONE_OPEN
 
 	var/surfaced_speed = C.max_speed()
 	// The frame checks who may work it before an order reaches the station;
@@ -281,27 +186,24 @@ var/diving_runtime_error = FALSE
 	var/dove = station.mfd_order("DIVE", "control", "Dive", diver, view)
 	diving_probe_check(isnull(dove) && L.dived, "she dives from the display ([dove])")
 	DR = station.mfd_reading("DIVE", diver, null)
-	diving_probe_check(DR["dived"] && length(DR["rooms"]) && DR["controls"][1] == "Surface" && DR["zone"] == "open water", "dived, DIVE reads her compartments' air and offers Surface ([json_encode(DR)])")
+	diving_probe_check(DR["dived"] && length(DR["rooms"]) && ("Surface" in DR["controls"]) && DR["storey"] == -1 && DR["zone"] == sea_zone_name(sea_zone_for_storey(-1)), "dived, DIVE reads her compartments' air, her storey's water and offers Surface ([json_encode(DR)])")
 	qdel(diver)
-	diving_probe_check(B.z == 2 && H.z == 2 && station.z == 2 && L.dived && L.depth_disabled, "diving takes her decks down onto the sea layer")
+	diving_probe_check(B.z == 3 && H.z == 3 && station.z == 3 && L.dived && L.depth_disabled && L.dive_storey == -1 && C.sea_dived(), "diving takes her down the water storeys on her own level")
 	diving_probe_check(length(L.pressure_air) && L.air_bank == HULL_AIR_BANK_MAX, "her compartment holds air and her bank is full")
-	var/turf/inside = locate(5, 4, 2)
+	var/turf/inside = locate(5, 4, 3)
 	diving_probe_check(sunken_hull_pressure_sheltered(inside) && sunken_hull_pressure_breath(inside), "her crew breathe in the sealed compartment")
 	diving_probe_check(C.max_speed() == min(surfaced_speed, VESSEL_SPEED_HALF), "dived she makes way at half ahead at most")
 	C.set_speed(VESSEL_SPEED_SLOW)
 	diving_probe_check(C.speed == VESSEL_SPEED_SLOW, "dived she answers a ring for way")
 	C.set_speed(VESSEL_SPEED_STOP)
-	diving_probe_check(B.move_to(4, 3, B.dir) && B.px == 6 && B.z == 2, "she moves along the seabed ([B.last_refusal])")
-	diving_probe_check(!B.can_move_to(5, 3, B.dir) && findtext(B.last_refusal, "deeper than her hull"), "she will not go into water deeper than her rating ([B.last_refusal])")
+	diving_probe_check(B.move_to(4, 3, B.dir) && B.px == 6 && B.z == 3, "she makes way under the water ([B.last_refusal])")
 	C.last_refusal = null
 	C.order_turn(WEST)
 	diving_probe_check(C.last_refusal != "she sits on the bottom", "dived she may be ordered to turn ([C.last_refusal])")
 	C.turning_to = null
 	diving_probe_check(findtext(H.crossing_refusal(null), "Surface her"), "she must surface before leaving the map")
-	diving_probe_docking(L)
-	diving_probe_sub_bay(L)
 	L.step_ledger(30)
-	diving_probe_check(B.z == 2 && L.dived && L.depth_disabled, "a ledger step leaves her holding her trim, not sinking")
+	diving_probe_check(B.z == 3 && L.dive_storey == -1 && L.dived && L.depth_disabled, "a ledger step leaves her holding her trim, not sinking")
 
 	for (var/key in L.pressure_air)
 		L.pressure_air[key] = 5
@@ -328,7 +230,7 @@ var/diving_runtime_error = FALSE
 	diving_probe_check(findtext(L.surface_refusal(), "air bank"), "with too little air she cannot blow her tanks ([L.surface_refusal()])")
 	L.air_bank = HULL_AIR_BANK_MAX
 	diving_probe_check(isnull(L.surface()), "she surfaces")
-	diving_probe_check(B.z == 3 && !L.dived && !L.depth_disabled && !length(L.pressure_air) && L.air_bank == HULL_AIR_BANK_MAX - 25, "blowing her tanks brings her up and spends a breath per tile")
+	diving_probe_check(B.z == 3 && !L.dive_storey && !C.sea_dived() && !L.dived && !L.depth_disabled && !length(L.pressure_air) && L.air_bank == HULL_AIR_BANK_MAX - 25, "blowing her tanks brings her up and spends a breath per tile")
 	diving_probe_check(C.max_speed() == surfaced_speed, "surfaced she makes the way she made before")
 	diving_probe_check(isnull(L.dive_refusal()) && findtext(L.dive_text(), "ballast"), "her board reports her tanks and air")
 

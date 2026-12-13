@@ -392,7 +392,7 @@ on the turf (`sea_seabed_cache`, runtime only).
 
 - Deep salt water goes by 4-way distance to the nearest tile that is not deep
   water (ice counts as water, so freezing never moves the bottom), on the same
-  rings as the sea layer's zones (`SEA_ZONE_*_MAX`): shelf -2 to -4,
+  rings as the sea depth zones (`SEA_ZONE_*_MAX`): shelf -2 to -4,
   open water -5 to -12, the deep -13 to -24, the abyss -25 to -33 (bottoming out
   48 tiles from land). The land's seeded noise moves the bottom up to 2 storeys
   either way for banks, seamounts and trenches; never shallower than -2.
@@ -407,9 +407,8 @@ on the turf (`sea_seabed_cache`, runtime only).
 
 ### Divers on the water storeys
 
-`code/modules/multiz/storey_sea_diving.dm` (slice 2), on maps without a sea
-layer (`sea_storey_diving_on`: `map.storey_diving` and no open sea layer;
-Gaia's closes when it migrates, below).
+`code/modules/multiz/storey_sea_diving.dm` (slice 2), on maps with
+`map.storey_diving` on (`sea_storey_diving_on`).
 
 - Dive (verb or HUD down) from deep water takes a swimmer one storey down at a
   time; Swim Up (HUD up) one storey up; Surface all the way.
@@ -418,7 +417,7 @@ Gaia's closes when it migrates, below).
   (`sea_storey_piece`, hooked in `loft_step`), taken up 30 s after it is empty,
   never saved (`should_save = FALSE`). Sight through the water is `peek_sight`:
   5 tiles to -2, 3 to -6, 2 deeper. Rock sight stays for earth-bound floors only.
-- Breath, scuba, diving bells and sealed suits reuse the sea-layer code
+- Breath, scuba, diving bells and sealed suits use the diving code
   (`free_diving`, `swim_to_surface`, `handle_drowning`); the zone is the diver's
   own storey (`sea_zone_for_storey`), so free divers reach -4 (shelf) or -12
   with skill 200, scuba or a bell, and only sealed suits go deeper, wearing past
@@ -497,15 +496,14 @@ sealed compartments) dives down the water storeys and stays on her level.
   opens onto the water storey under her lowest deck (`pool_storey`): a personal
   submersible docks up into it from that storey and launches down out of it,
   someone aboard drops through it into the water, and a diver under it climbs
-  back in. On the sea layer it works as a submersible bay while she is afloat.
+  back in.
 
 Probe: `tests/naval_carrier/sea_storey_dive_probe.dm`.
 
 ### Seabed lines on the water storeys
 
-Slice 4a (`code/modules/multiz/storey_sea_works.dm`) puts the works that the
-sea layer keeps one level down on the bottom storey of each tile
-(`sea_seabed_storey`):
+Slice 4a (`code/modules/multiz/storey_sea_works.dm`) puts the seabed works on
+the bottom storey of each tile (`sea_seabed_storey`):
 
 - What lies in the water storeys under a ship is not her cargo
   (`storey_in_open_water`, from `craft_cargo`): divers, the water pieces,
@@ -541,7 +539,7 @@ sea layer keeps one level down on the bottom storey of each tile
 ### Habitat modules on the water storeys
 
 Slice 4b-1 (`code/modules/multiz/storey_sea_habitats.dm`). A diver in the
-water on a land with no sea layer uses a habitat module kit where they swim
+water uses a habitat module kit where they swim
 (`habitat_storey_kit_here`, from the kit's `attack_self`). The module unfolds
 on that storey as storey pieces, not turf changes
 (`habitat_storey_unfold`): habitat floor pieces (`/obj/structure/loft/habitat`)
@@ -553,7 +551,7 @@ is laid where a module piece stands. A kit unfolded near a module on the same
 storey snaps to dock to it (`habitat_storey_site`), with a hatch in the shared
 wall.
 
-The core keeps its ledger as on the sea layer. Its ring, hatches, breathers,
+The core keeps its own ledger of air and water. Its ring, hatches, breathers,
 machines and pumps are the pieces and fittings of its storey (`ring_hull_at`,
 `hatch_at`, `on_module` in `habitat_modules.dm`), and it docks only to a
 module on the same storey. A missing hull piece is a breach and lets the sea
@@ -568,7 +566,7 @@ Slice 4b-3 docks craft to a module. A submarine dived on the water storeys
 docks where a watertight door on the edge of her main deck stands against a
 module's hatch, with her main deck on the module's storey
 (`hull_dock_module_storey`, reached from `hull_dock_module` in
-`naval/hull_docking.dm`). The collar is sealed as on the sea layer: her
+`naval/hull_docking.dm`). The collar is sealed: her
 compartment and the module's open hatch hold. Her crew step through while
 the door and the hatch are both open (`habitat_storey_dock_cross`, from
 `sea_dived_step` and `loft_step`). Lower decks don't dock. A module is in
@@ -607,7 +605,8 @@ cable on the surface of deep water to the sealed cable on the bottom of the
 same tile once a screwdriver opens the feedthrough on both
 (`data_storey_riser_partner`).
 
-Gaia's sea layer keeps working beside this until its migration (below).
+Gaia's old sea layer on z1 is retired: its migration has run and its code is
+gone (below).
 
 ## Original lower-world roadmap
 
@@ -656,36 +655,16 @@ The levels stay until the underground level drop removes them (slice 5c, below).
 
 Test: `python3 tests/storey_cave_migration/run.py --byond-bin <BYOND bin>`.
 
-## Moving the sea layer (migration slice 5b)
+## Moving the sea layer (migration slice 5b, retired)
 
-`code/modules/multiz/storey_sea_migration.dm` moves what Gaia keeps on its
-sea layer (z1) onto the water storeys of the surface over it, once, on a
-restored world. Start the server with `-params migrate_sea=dry` to rehearse
-or `-params migrate_sea=1` to move and save; either writes
-`sea_migration.json` in the game folder and shuts the world down.
-
-- Dived hulls come up to the surface, then dive again onto the storeys
-  (`sea_storey_dive`); a wreck founders onto the bottom. Frame submarines
-  surface and dive again with `change_depth`.
-- Each seabed base moves whole to one storey: the deepest bottom storey over
-  any of its tiles, so the base keeps a flat floor. Habitat floor and walls
-  are laid there; the core keeps its air and machines, fittings and people
-  stand on the new floors.
-- Wrecks, plunder, subsea and data cable, cable drums, diving bells and
-  submersibles go to the bottom storey of their tile (a submersible to the
-  deepest storey with room); cable is linked again afterwards. Divers go
-  into the water on the bottom near where they were. Bodies go ashore,
-  because storey water does not keep bodies. Sea life is dropped.
-- When everything is placed the layer is closed: the closed-sea marker
-  (`/turf/wall/rockwall/bedrock/sea_layer_closed`) goes in its corner, so
-  `sea_layer_z()` reads 0 and `sea_storey_diving_on()` holds, and the moved
-  cells are filled with rock.
-- The run refuses, names what it cannot place in `cannot_place`, and saves
-  nothing when anything is left, for example a raft or vehicle part on a
-  sea cell, or a base over tiles with no water. A hull or submarine that
-  surfaced but cannot dive again stays afloat and is listed under `afloat`.
-
-Test: `python3 tests/storey_sea_migration/run.py --byond-bin <BYOND bin>`.
+Gaia used to keep its sea on a level of its own (z1, the sea layer) under the
+surface. A one-off migration (`storey_sea_migration.dm`, run with `-params
+migrate_sea=1`) moved dived hulls, seabed bases, wrecks, cable, bells,
+submersibles and divers onto the water storeys of the surface over it and
+closed the layer. It has run, and the sea layer, its migration and the
+`migrate-sea` host action have been removed. What is left is the closed-sea
+marker in Gaia's save (`/turf/wall/rockwall/bedrock/sea_layer_closed`, now
+plain bedrock) and `sea_layer_z()`, which reads 0 on every live world.
 
 ## Dropping the underground levels (migration slice 5c)
 
@@ -694,8 +673,8 @@ once 5a (and on Gaia 5b) emptied them, on a stopped copy of a region
 (`-params drop_underground_levels=1`, or `dry` to report without saving;
 report in `underground_level_drop.json`). The host runs it with
 `shard_group.py drop-underground-levels --region ID [--dry]`
-(`drop-underground-levels.bat`), after `migrate-caves` and, on Gaia,
-`migrate-sea`; backups go to `data\shard-host\level-drop\<time>`.
+(`drop-underground-levels.bat`), after `migrate-caves` (on Gaia the sea
+migration has already run); backups go to `data\shard-host\level-drop\<time>`.
 
 - It refuses and changes nothing while the sea layer is open, while any cave
   level holds a person, body, animal, item, structure, machine or vehicle,

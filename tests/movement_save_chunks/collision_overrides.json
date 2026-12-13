@@ -358,7 +358,7 @@
         {
           "owner": "",
           "declaration": "/turf/floor/beach/water/deep/CanPass(atom/movable/mover)",
-          "sha256_body": "39ec8fc39656c631b878997e483276b86f6ba859542297dad2447e6e1e9b8a80"
+          "sha256_body": "f509c0c803aad84b4b459f6668027d25474c40ef8f4a1899e33c80a01c6ff12c"
         }
       ]
     },
@@ -484,16 +484,6 @@
           "owner": "",
           "declaration": "/obj/structure/vehicleparts/frame/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)",
           "sha256_body": "38bead479b2917cb1a8c688e1ca6c932a05337cbc2fa8ac0bb26eb8da6522329"
-        }
-      ]
-    },
-    {
-      "path": "code/modules/1713/machinery/modular_vehicles/ships/sea_layer.dm",
-      "declarations": [
-        {
-          "owner": "",
-          "declaration": "/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/CanPass(atom/movable/mover)",
-          "sha256_body": "39f0300f03c6e54bf9d643f7c142f393b0ef1a99b0bf5aad882e7de914c5fa33"
         }
       ]
     },

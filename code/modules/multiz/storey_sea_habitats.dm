@@ -1,7 +1,7 @@
 // ============================================================
 // Habitat modules on the water storeys (oceans 2b, slice 4b-1)
 // ------------------------------------------------------------
-// On lands with no sea layer the seabed is the bottom water storey of each
+// The seabed is the bottom water storey of each
 // tile (storey_sea_columns.dm). A diver on the bottom unfolds a habitat
 // module kit there as storey pieces instead of turf changes
 // (space/habitat_modules.dm keeps the module itself):
@@ -11,7 +11,7 @@
 //   fittings of that storey. The water there is shut out: no water piece is
 //   laid where a piece of the module stands. Every tile must be open water
 //   at that storey, clear of other pieces and of anyone but the diver.
-// - The core keeps its ledger as on the sea layer. Its ring, hatches,
+// - The core keeps its ledger as any module does. Its ring, hatches,
 //   breathers, machines and pumps are the pieces and fittings of its storey
 //   (ring_hull_at, hatch_at, on_module). It docks only to a module on the
 //   same storey.
@@ -99,7 +99,7 @@
 			return C
 	return null
 
-/// Returns the core of the module whose floor piece of storey stands on T, or null (as /turf/floor/habitat/habitat_core does on the sea layer).
+/// Returns the core of the module whose floor piece of storey stands on T, or null (as /turf/floor/habitat/habitat_core does for a turf module).
 /proc/habitat_storey_core_for(turf/T, storey)
 	if (!T || !storey)
 		return null
@@ -136,7 +136,7 @@
 
 //////// Unfolding ////////
 
-/// Returns TRUE when user may unfold a module kit on the water storeys: on the bottom of a land with no sea layer.
+/// Returns TRUE when user may unfold a module kit on the water storeys: on the bottom of the water storeys.
 /proc/habitat_storey_kit_here(mob/user)
 	var/obj/structure/loft/sea_water/W = sea_storey_under(user)
 	return W && sea_storey_diving_on()
@@ -464,7 +464,7 @@
 // A submarine dived on the water storeys (naval/hull_sea_storeys.dm) docks
 // where a watertight door on the edge of her main deck stands against a
 // module's hatch, with her main deck on the module's storey. The collar is
-// sealed as on the sea layer (naval/hull_docking.dm), and her crew step
+// sealed as hull_docking.dm describes, and her crew step
 // through it while the door and the hatch are both open.
 
 /// Returns the module down the water storeys whose hatch on N meets the watertight door of her own storey on T, while she lies dived with that deck on the module's storey; else null.

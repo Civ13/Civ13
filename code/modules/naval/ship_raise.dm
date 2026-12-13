@@ -17,7 +17,7 @@
 /datum/admins/proc/raise_ship_to_surface()
 	set category = "Admin"
 	set name = "Raise Ship to Surface"
-	set desc = "Move a ship that lies below the surface (in the sea layer or a lower level) up to open water on the surface, with her crew and cargo."
+	set desc = "Move a ship that lies below the surface (on a lower level) up to open water on the surface, with her crew and cargo."
 	if(!check_rights(R_ADMIN)) return
 	var/mob/requester = usr
 	if(!requester || !requester.client) return

@@ -91,7 +91,7 @@ class MigrateUndergroundTests(unittest.TestCase):
                 (saves / 'save_complete.txt').write_text(NEW + '\n')
                 (folder / 'storey_level_drop.json').write_text(json.dumps({'ok': 1, 'result': {'maxz_after': 5}}))
                 return 0
-            for param, report_name in (('migrate_caves', 'cave_migration.json'), ('migrate_sea', 'sea_migration.json'),
+            for param, report_name in (('migrate_caves', 'cave_migration.json'),
                                        ('drop_underground_levels', 'underground_level_drop.json')):
                 if param + '=dry' in argv:
                     (folder / report_name).write_text(json.dumps({'ok': 1, 'dry': 1, 'result': {'param': param}}))
@@ -224,8 +224,8 @@ class MigrateUndergroundTests(unittest.TestCase):
         self.assertEqual('upper level', (self.saves / '3.sav').read_text())
         self.assertFalse((self.host.state_dir / 'level-drop').exists())
 
-    def test_the_cave_sea_and_underground_drop_swap_their_saves_in(self):
-        for kind, param, backup in (('caves', 'migrate_caves', 'cave-migration'), ('sea', 'migrate_sea', 'sea-migration'),
+    def test_the_cave_and_underground_drop_swap_their_saves_in(self):
+        for kind, param, backup in (('caves', 'migrate_caves', 'cave-migration'),
                                     ('drop_underground', 'drop_underground_levels', 'level-drop')):
             before = (self.saves / '1.sav').read_text()
             report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0, kind=kind)
@@ -239,8 +239,8 @@ class MigrateUndergroundTests(unittest.TestCase):
             (self.saves / 'save_complete.txt').write_text(OLD + '\n')
             shutil.rmtree(self.host.state_dir / backup)
 
-    def test_a_dry_cave_sea_or_underground_drop_changes_nothing(self):
-        for kind, param in (('caves', 'migrate_caves'), ('sea', 'migrate_sea'), ('drop_underground', 'drop_underground_levels')):
+    def test_a_dry_cave_or_underground_drop_changes_nothing(self):
+        for kind, param in (('caves', 'migrate_caves'), ('drop_underground', 'drop_underground_levels')):
             self.runs.clear()
             report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
                                        kind=kind, dry=True)
@@ -299,8 +299,10 @@ class MigrateUndergroundTests(unittest.TestCase):
         self.assertIn('drop-upper-levels', shard_group.GROUP_ACTIONS)
         self.assertIn('migrate-storeys', shard_group.GROUP_ACTIONS)
         self.assertIn('migrate-underground', shard_group.GROUP_ACTIONS)
-        for action in ('migrate-caves', 'migrate-sea', 'drop-underground-levels'):
+        for action in ('migrate-caves', 'drop-underground-levels'):
             self.assertIn(action, shard_group.GROUP_ACTIONS)
+        self.assertNotIn('migrate-sea', shard_group.GROUP_ACTIONS)
+        self.assertNotIn('sea', migration.KINDS)
         argv = migration.migration_argv(shard_group, self.group, 'region.dmb', 'migrate_underground=1')
         self.assertIn('migrate_underground=1', argv)
         self.assertNotIn('validate_save=1', argv)

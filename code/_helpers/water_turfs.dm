@@ -5,7 +5,7 @@
 // - is_liquid_water(): water that is not frozen.
 // - is_open_water(): liquid water or a flooded trench, the tiles boats float
 //   on and people wade in.
-// - is_open_sea(): the surface of deep salt water, not the sea layer below it.
+// - is_open_sea(): the surface of deep salt water, not underwater turf.
 
 /// Returns TRUE when T is liquid water, not ice.
 /proc/is_liquid_water(turf/T)
@@ -19,8 +19,6 @@
 /proc/sea_wildlife_in_water(atom/movable/M, turf/T)
 	if (istype(M, /mob/living/simple_animal/sea_surface))
 		return is_open_sea(T)
-	if (istype(M, /mob/living/simple_animal/sea))
-		return sea_layer_cell(T)
 	return FALSE
 
 /// Returns TRUE when T is deep open sea water that is not underwater.

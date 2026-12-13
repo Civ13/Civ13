@@ -2,9 +2,9 @@
 // The personal submersible on the water storeys (ocean depths slice 3b;
 // docs/rock-storeys.md, "Submarines on the water storeys")
 // ------------------------------------------------------------
-// On a land without the sea layer (sea_storey_diving_on, storey_sea_diving.dm)
-// the personal submersible (personal_submersible.dm) dives down the water
-// storeys under it (storey_sea_columns.dm) instead of onto the sea layer. It
+// Where storey diving is on (sea_storey_diving_on, storey_sea_diving.dm) the
+// personal submersible (personal_submersible.dm) dives down the water storeys
+// under it (storey_sea_columns.dm). It
 // stays on its level as a fitting of the storey it is on (storey_fitting,
 // storey_fittings.dm): drawn there, apart from the surface and the other
 // storeys, and saved with it.

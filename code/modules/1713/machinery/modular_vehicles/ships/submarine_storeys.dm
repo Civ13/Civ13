@@ -2,7 +2,7 @@
 // Frame-built submarines on the water storeys (ocean depths slice 3b;
 // docs/rock-storeys.md, "Submarines on the water storeys")
 // ------------------------------------------------------------
-// On a land without the sea layer (sea_storey_diving_on, storey_sea_diving.dm)
+// On a land with storey diving (sea_storey_diving_on, storey_sea_diving.dm)
 // the Scout and the Explorer (submarine.dm) dive down the water storeys under
 // her (storey_sea_columns.dm) and stay on their level, as a built hull does
 // (naval/hull_sea_storeys.dm):
@@ -17,13 +17,13 @@
 //   ice, as deep as her hull is rated; nothing on the tiles under her is hit,
 //   crushed or carried (moves_apart). A dived hull or another boat at her
 //   storey is in her way; nobody swims onto the water over her.
-// - The periscope looks at the surface straight above her; the lock-out
-//   hatches stay shut down here for now (they open onto the sea layer only).
+// - The periscope looks at the surface straight above her; divers leave and
+//   board through her lock-out hatches onto her storey's water.
 // - She saves her storey; on load what is on her frames goes back aboard.
 // ============================================================
 
 /obj/structure/vehicleparts/axis/ship/submarine
-	// Her storey down the water storeys: 0 on the surface (or on the sea layer).
+	// Her storey down the water storeys: 0 on the surface.
 	var/dive_storey = 0
 	// Her frames and everything on them while she is down the water storeys.
 	var/tmp/list/aloft_aboard = null
@@ -173,7 +173,7 @@
 /obj/structure/vehicleparts/axis/ship/submarine/after_load()
 	. = ..()
 	if (dive_storey < 0)
-		if (!submerged || sea_layer_z())
+		if (!submerged)
 			dive_storey = 0
 		else
 			addtimer(CALLBACK(src, PROC_REF(storey_board)), 1)

@@ -94,9 +94,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 
 /// Returns TRUE when the bell is on the seabed.
 /obj/structure/diving_bell/proc/on_seabed()
-	if (storey_fitting < 0)
-		return TRUE // down the water storeys, on the bottom storey (storey_sea_diving.dm)
-	return sea_layer_cell(get_turf(src)) ? TRUE : FALSE
+	return storey_fitting < 0 // down the water storeys, on the bottom storey (storey_sea_diving.dm)
 
 /// Returns text describing how much air the bell holds.
 /obj/structure/diving_bell/proc/air_text()
@@ -119,62 +117,30 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 /obj/structure/diving_bell/proc/lower_refusal()
 	if (on_seabed())
 		return "it is already on the seabed"
-	if (sea_storey_diving_on())
-		return sea_storey_bell_lower_refusal(src) // storey_sea_diving.dm
-	var/turf/B = free_dive_target(get_turf(src))
-	if (!B)
+	if (!sea_storey_diving_on())
 		return "it must float on the open sea, over a seabed with nothing on it"
-	if (sea_zone_of(B) > SEA_ZONE_OPEN)
-		return "the seabed here is too deep for a bell's line"
-	return null
+	return sea_storey_bell_lower_refusal(src) // storey_sea_diving.dm
 
 // Sends it down, with the swimmers beside it. TRUE once down.
 /// Lowers the bell to the seabed. Returns FALSE when it cannot.
 /obj/structure/diving_bell/proc/lower()
 	if (lower_refusal())
 		return FALSE
-	if (sea_storey_diving_on())
-		return sea_storey_bell_lower(src) // storey_sea_diving.dm
-	var/turf/T = get_turf(src)
-	var/turf/B = free_dive_target(T)
-	// A save can refuse a cross-level move after the lowering action starts.
-	if (!B || !forceMove(B) || loc != B)
-		return FALSE
-	for (var/mob/living/human/H in T)
-		if (H.stat || H.buckled || H.seabed_diving_rating())
-			continue
-		if (!H.forceMove(B) || H.loc != B)
-			continue
-		H.free_diving = TRUE
-		H.swim_breath = H.swim_breath_max()
-		to_chat(H, SPAN_NOTICE("You ride the bell down to the seabed. Breathe in it; work near it."))
-	return TRUE
+	return sea_storey_bell_lower(src) // storey_sea_diving.dm
 
 /// Returns the reason the bell cannot be raised, or null when it can.
 /obj/structure/diving_bell/proc/raise_refusal()
 	if (!on_seabed())
 		return "it is not on the seabed"
 	var/turf/T = get_turf(src)
-	if (storey_fitting < 0)
-		return T.iscovered() ? "something floats on the water above it" : null
-	var/turf/up = locate(T.x, T.y, multiz_level_above(T.z))
-	if (!sea_layer_open_surface(up) || up.iscovered())
-		return "something floats on the water above it"
-	return null
+	return T.iscovered() ? "something floats on the water above it" : null
 
 // Hauls it up. At the surface it fills with fresh air.
 /// Raises the bell to the surface and refills its air. Returns FALSE when it cannot.
 /obj/structure/diving_bell/proc/raise()
 	if (raise_refusal())
 		return FALSE
-	if (storey_fitting < 0)
-		storey_fitting_put(0)
-		air = BELL_AIR_MAX
-		return TRUE
-	var/turf/T = get_turf(src)
-	var/turf/destination = locate(T.x, T.y, multiz_level_above(T.z))
-	if (!destination || !forceMove(destination) || loc != destination)
-		return FALSE
+	storey_fitting_put(0)
 	air = BELL_AIR_MAX
 	return TRUE
 

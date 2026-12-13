@@ -37,10 +37,8 @@
 
 /// Returns the surface turf the periscope sees, trained to look_dir (0: overhead), or null.
 /obj/structure/hull_periscope/proc/scope_view(look_dir = 0)
-	var/turf/T = get_turf(src)
-	if (!T || !map || !map.sea_layer_surface_z)
-		return null
-	var/turf/up = locate(T.x, T.y, map.sea_layer_surface_z)
+	// Down the water storeys she stays on her level: the surface over her is her own tile (hull_sea_storeys.dm).
+	var/turf/up = get_turf(src)
 	if (!up || !look_dir)
 		return up
 	var/turf/far = up

@@ -14,11 +14,12 @@
 //   go down with her; rooms above her main deck that are not sealed flood.
 //   An old hold on the level under her is refused.
 //
-// Diving moves her decks one level down onto the sea layer, the way a
-// foundering hull goes down (hull_depth.dm), but under control. A dived hull
-// is depth_disabled, so her compartments, breathing, crew movement and wet
-// engines follow the same rules as a sunken one, and dived marks that she is
-// trimmed: she still makes way (at most half ahead, on her motors) and turns.
+// Diving takes her down the water storeys under her (hull_sea_storeys.dm),
+// the way a foundering hull goes down (hull_depth.dm), but under control. A
+// dived hull is depth_disabled, so her compartments, breathing, crew movement
+// and wet engines follow the same rules as a sunken one, and dived marks that
+// she is trimmed: she still makes way (at most half ahead, on her motors) and
+// turns.
 //
 // Her air bank tops up her sealed compartments while she is down. It fills
 // on the surface, and under water only from a cabled, powered diving station.
@@ -31,8 +32,6 @@
 // ============================================================
 
 #define HULL_BALLAST_TILES 40
-// Breaths a powered diving station adds to her bank every ledger step.
-#define HULL_AIR_BANK_POWERED 10
 // Compartment cells are topped up when they fall below this many breaths.
 #define HULL_AIR_TOP_UP_BELOW 20
 #define HULL_DIVE_MAX_FILL 0.20
@@ -126,24 +125,11 @@
 	. = moon_pool_refusal() // hull_moon_pool.dm: an open well floods her
 	if (.)
 		return
-	if (sea_storey_diving_on())
-		. = sea_storey_dive_refusal(main) // hull_sea_storeys.dm: down the water storeys
-		if (!.)
-			var/list/open = unsealed_spot()
-			if (open)
-				return "Her hull is not sealed at [sub_storey_spot_text(open)]: every tile of her main deck and the decks under it must be inside a plated, roofed compartment with its watertight doors shut. Plate the deck over her main deck with steel."
-		return
-	var/z = sea_layer_z()
-	if (!z || B.z != map.sea_layer_surface_z)
+	if (!sea_storey_diving_on())
 		return "She can dive only on the open sea."
-	for (var/turf/T in main)
-		if (!sea_layer_open_surface(T))
-			return "She can dive only on the open sea, clear of the shallows."
-		var/turf/below = locate(T.x, T.y, z)
-		if (!sea_layer_cell(below))
-			return "There is no open water under her to dive into."
-		if (sea_zone_of(below) > dive_rating)
-			return "The water here is deeper than her hull is built for. She is rated for [sea_zone_name(dive_rating)] at most."
+	. = sea_storey_dive_refusal(main) // hull_sea_storeys.dm: down the water storeys
+	if (.)
+		return
 	var/list/open = unsealed_spot()
 	if (open)
 		return "Her hull is not sealed at [sub_storey_spot_text(open)]: every tile of her main deck and the decks under it must be inside a plated, roofed compartment with its watertight doors shut. Plate the deck over her main deck with steel."
@@ -155,22 +141,7 @@
 	var/why = dive_refusal()
 	if (why)
 		return why
-	if (sea_storey_diving_on())
-		return sea_storey_dive() // hull_sea_storeys.dm
-	var/datum/craft_body/built/B = craft.body
-	// On the surface her compressors fill the bank before she goes down.
-	air_bank = HULL_AIR_BANK_MAX
-	var/speed = craft.speed
-	craft.set_speed(VESSEL_SPEED_STOP)
-	if (!B.shift_foundering_level(sea_layer_z(), FALSE))
-		if (speed > 0)
-			craft.set_speed(speed)
-		return "Something below is in her way."
-	depth_disabled = TRUE
-	dived = TRUE
-	pressure_prepare_descent()
-	craft.crew_message(SPAN_NOTICE("The [craft.name] floods her ballast tanks and dives. Ring ahead to make way on her motors."))
-	return null
+	return sea_storey_dive() // hull_sea_storeys.dm
 
 // Air it takes to blow her tanks.
 /// Returns the air it costs to blow the hull's ballast tanks and surface.
@@ -198,46 +169,17 @@
 	var/why = surface_refusal()
 	if (why)
 		return why
-	if (dive_storey)
-		return sea_storey_surface() // hull_sea_storeys.dm
-	var/datum/craft_body/built/B = craft.body
-	var/speed = craft.speed
-	craft.set_speed(VESSEL_SPEED_STOP)
-	if (!B.shift_foundering_level(multiz_level_above(B.z), TRUE))
-		if (speed > 0)
-			craft.set_speed(speed)
-		return "Something above is in her way."
-	air_bank -= blow_cost()
-	dived = FALSE
-	depth_disabled = FALSE
-	pressure_clear()
-	craft.crew_message(SPAN_NOTICE("The [craft.name] blows her tanks and breaks the surface."))
-	return null
+	return sea_storey_surface() // hull_sea_storeys.dm
 
 // One ledger step while she is dived (hull_ledger.dm).
 /// Advances a dived hull by the given seconds: checks it is still submerged, and handles flooding and air.
 /datum/hull_ledger/proc/step_dive(seconds)
 	if (dive_storey)
 		return sea_step_dive(seconds) // hull_sea_storeys.dm
-	var/datum/craft_body/built/B = craft ? craft.body : null
-	if (!istype(B) || !B.placed())
-		return
-	var/turf/at = depth_reference_cell(B)
-	// Raised some other way: she is a surface ship again.
-	if (!at || !hull_depth_underwater(at))
-		dived = FALSE
-		depth_disabled = FALSE
-		pressure_clear()
-		return
-	if (fill() >= HULL_DIVE_FOUNDER_FILL)
-		dived = FALSE
-		craft.set_speed(VESSEL_SPEED_STOP)
-		craft.crew_message(SPAN_DANGER("The [craft.name] is too heavy with water to hold her trim and settles on the bottom. Patch and pump her out to raise her."))
-		return
-	var/obj/structure/hull_dive_station/S = dive_station()
-	if (S && S.has_power())
-		air_bank = min(HULL_AIR_BANK_MAX, air_bank + HULL_AIR_BANK_POWERED)
-	top_up_air()
+	// Dived with no storey under her: raised some other way, she is a surface ship again.
+	dived = FALSE
+	depth_disabled = FALSE
+	pressure_clear()
 
 // Refills her sealed, dry compartments from the bank.
 /// Tops up the air of the pressure rooms from the hull's air bank.
@@ -259,29 +201,7 @@
 // Why a dived hull cannot take seabed tile D (craft/built_body.dm), or null.
 /// Returns the reason tile D is unfit for a dived hull, such as water too deep, or null.
 /datum/hull_ledger/proc/dived_tile_refusal(turf/D)
-	if (dive_storey)
-		return sea_dived_tile_refusal(D) // hull_sea_storeys.dm
-	if (!dived || !sea_layer_cell(D))
-		return null
-	if (sea_zone_of(D) > dive_rating)
-		return "water deeper than her hull is built for at [D.x],[D.y]"
-	return null
-
-// A dived hull's deck above rides awash on the surface: open sea takes it.
-/// Returns the reason the upper deck at D cannot fit when dived, or null when it can.
-/datum/hull_ledger/proc/dived_upper_refusal(turf/D)
-	if (!dived || !sea_layer_open_surface(D))
-		return built_hull_upper_refusal(D)
-	for (var/obj/covers/C in D)
-		if (C.loc == D)
-			return "a floor in the way of her upper deck at [D.x],[D.y]"
-	var/datum/craft/other = craft_holding(D)
-	if (other && other != craft)
-		return "another ship over her at [D.x],[D.y]"
-	for (var/atom/movable/M in D)
-		if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D))
-			return "[M.name] in the way of her upper deck at [D.x],[D.y]"
-	return null
+	return dive_storey ? sea_dived_tile_refusal(D) : null // hull_sea_storeys.dm
 
 /// Returns the keys of her diving board: Dive or Surface, and down the water storeys (hull_sea_storeys.dm) Deeper and Rise too.
 /datum/hull_ledger/proc/dive_controls()
@@ -342,16 +262,10 @@
 		"founder_fill" = HULL_DIVE_FOUNDER_FILL,
 		"holes" = holes,
 		"lost_trim" = depth_disabled && !dived)
-	// The water under her: where she lies when dived, else straight below.
+	// The water she lies in: her storey's down the water storeys (hull_sea_storeys.dm).
 	var/zone = 0
-	if (istype(B) && B.placed())
-		var/turf/at = depth_reference_cell(B)
-		if (dive_storey) // hull_sea_storeys.dm: her storey's water
-			zone = sea_zone_for_storey(dive_storey)
-		else if (at && dived)
-			zone = sea_zone_of(at)
-		else if (at && sea_layer_z())
-			zone = sea_zone_of(locate(at.x, at.y, sea_layer_z()))
+	if (dive_storey && istype(B) && B.placed())
+		zone = sea_zone_for_storey(dive_storey)
 	R["zone"] = zone ? sea_zone_name(zone) : null
 	R["storey"] = dive_storey
 	R["too_deep"] = zone > dive_rating
@@ -471,7 +385,6 @@
 		to_chat(H, SPAN_WARNING(why))
 
 #undef HULL_BALLAST_TILES
-#undef HULL_AIR_BANK_POWERED
 #undef HULL_AIR_TOP_UP_BELOW
 #undef HULL_DIVE_MAX_FILL
 #undef HULL_DIVE_FOUNDER_FILL

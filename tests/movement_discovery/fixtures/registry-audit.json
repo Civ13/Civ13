@@ -167,11 +167,6 @@
       "\tfor (var/mob/living/L in living_complex_animal_list)"
     ],
     [
-      "code/modules/1713/machinery/modular_vehicles/ships/sea_life.dm",
-      "/proc/sea_life_cycle()",
-      "\tfor (var/mob/living/simple_animal/sea/A in living_mob_list)"
-    ],
-    [
       "code/modules/1713/voting.dm",
       "/obj/structure/voting/proc/find_roles()",
       "\tfor(var/mob/living/human/H in living_mob_list)"

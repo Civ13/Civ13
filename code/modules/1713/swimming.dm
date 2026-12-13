@@ -32,8 +32,7 @@
 #define SWIM_REST 4 // a life tick out of deep water: 25 seconds to recover
 #define SWIM_SKILL_MIN 100
 #define SWIM_SKILL_MAX 250
-// Deep water costs 20 ds a step; skill divides it, never below this.
-#define SWIM_DEEP_STEP 20
+// Skill divides the cost of a step in deep water, never below this.
 #define SWIM_STEP_FLOOR 8
 // Training: one lesson per this many tiles not among the last few crossed.
 #define SWIM_TRAIN_TILES 10
@@ -108,7 +107,7 @@
 	for (var/turf/floor/F in range(SWIM_WASH_RANGE, here))
 		// Straight-line distance: get_dist would call a far corner as near as the beach ahead.
 		var/d = (F.x - here.x) ** 2 + (F.y - here.y) ** 2
-		if (d >= best_dist || F.density || istype(F, /turf/floor/beach/water/deep) || sea_layer_cell(F))
+		if (d >= best_dist || F.density || istype(F, /turf/floor/beach/water/deep))
 			continue
 		if (flood_band_at(F) == FLOOD_BAND_DEEP || is_blocked_turf(F))
 			continue
@@ -152,7 +151,7 @@
 
 // TRUE where the swimming skill sets the step cost: open deep water.
 /mob/living/human/proc/swim_skill_applies(turf/T)
-	return istype(T, /turf/floor/beach/water/deep) && !sea_layer_cell(T) && !T.iscovered() && !river_ford_at(T)
+	return istype(T, /turf/floor/beach/water/deep) && !T.iscovered() && !river_ford_at(T)
 
 // The step cost of water F for this person, footwear included.
 /mob/living/human/proc/water_step_delay(turf/floor/F)
@@ -163,15 +162,9 @@
 	if (swim_skill_applies(F))
 		// Never slower than an unskilled swimmer, never faster than the floor.
 		. = min(., max(SWIM_STEP_FLOOR, . * SWIM_SKILL_MIN / swimming_skill()))
-	else if (free_diving && sea_layer_cell(F) && !F.iscovered())
-		// A free diver swims the seabed no faster than the surface.
-		. = SWIM_DEEP_STEP * footwear_terrain_mult(src, "wade")
-		. = min(., max(SWIM_STEP_FLOOR, . * SWIM_SKILL_MIN / swimming_skill()))
 
 // The kind of water a swim is in, for the first-swim lesson.
 /proc/swim_water_kind(turf/T)
-	if (sea_layer_cell(T))
-		return "dive"
 	if (weather_wind_at(T) >= 3)
 		return "storm"
 	if (!istype(T, /turf/floor/beach/water))
@@ -272,7 +265,6 @@
 #undef SWIM_REST
 #undef SWIM_SKILL_MIN
 #undef SWIM_SKILL_MAX
-#undef SWIM_DEEP_STEP
 #undef SWIM_STEP_FLOOR
 #undef SWIM_TRAIN_TILES
 #undef SWIM_RECENT_TILES

@@ -645,16 +645,16 @@ var/global/list/ecology_species_table = null
 		total += counts[S]
 		if (S.target > 0 || counts[S] > 0)
 			notes += "[S.name] [counts[S]]/[S.target][(S in no_site) ? " (no quiet habitat found)" : ""]"
-	// On-demand populations, such as sea life (on_demand_spawning.dm), keep
-	// their own caps and tables.
-	var/sea_spawned = on_demand_cycle_all()
-	spawned += sea_spawned
+	// On-demand populations (on_demand_spawning.dm) keep their own caps and
+	// tables.
+	var/on_demand_spawned = on_demand_cycle_all()
+	spawned += on_demand_spawned
 	spawned_total += spawned
 	// Mice live in burrows, not as free-roaming herds (mouse_nests.dm).
 	var/burrow_report = mouse_burrow_cycle()
 	var/datum/on_demand_population/land = on_demand ? on_demand_population(/datum/on_demand_population/land_wildlife) : null
 	var/land_text = land ? "On demand: [land.last_report]. " : ""
-	last_report = "[land_text][total]/[total_target] wild animals, +[spawned - sea_spawned] this cycle: [jointext(notes, ", ")]. Sea: [sea_life_last_report]. [burrow_report]"
+	last_report = "[land_text][total]/[total_target] wild animals, +[spawned - on_demand_spawned] this cycle: [jointext(notes, ", ")]. [burrow_report]"
 	return spawned
 
 // Far from every player, wild animals live at a slower pace: the mob process

@@ -2,11 +2,10 @@
 // Submarines on the water storeys (ocean depths slice 3a;
 // docs/rock-storeys.md, "Submarines on the water storeys")
 // ------------------------------------------------------------
-// On a land without the sea layer (sea_storey_diving_on, storey_sea_diving.dm)
+// On a land with storey diving (sea_storey_diving_on, storey_sea_diving.dm)
 // a commissioned hull built to dive (hull_diving.dm) goes down the water
-// storeys of the sea under her (storey_sea_columns.dm) instead of moving onto
-// a sea layer level. She stays on her level, as an airship stays on hers in
-// the sky storey (air_hull_sky.dm):
+// storeys of the sea under her (storey_sea_columns.dm). She stays on her
+// level, as an airship stays on hers in the sky storey (air_hull_sky.dm):
 //
 // - Diving takes her to periscope depth, one storey down. From the diving
 //   station she goes deeper a storey at a time, rises, or surfaces. She goes
@@ -18,8 +17,8 @@
 // - What is aboard is drawn at the hide level of her storey: nobody on the
 //   surface sees her, her crew see all of her, and a diver down at her depth
 //   sees her go by.
-// - She makes way under the surface on her motors, as on the sea layer, under
-//   ice and past nobody: a ship over her, or anyone in the water over her
+// - She makes way under the surface on her motors, under ice and past
+//   nobody: a ship over her, or anyone in the water over her
 //   deck, is in her way, and nobody swims onto the water over her.
 // - Her compartments, air bank, breathing and wet engines keep the rules of a
 //   dived hull; the water's depth zone is her storey's (sea_zone_for_storey).
@@ -33,7 +32,7 @@
 //   once the save is in.
 // ============================================================
 
-// Mirrors of hull_diving.dm's file-local tunings.
+// Tunings of a dive down the water storeys (the founder fill mirrors hull_diving.dm's).
 #define HULL_DIVE_FOUNDER_FILL_SEA 0.80
 #define HULL_AIR_BANK_POWERED_SEA 10
 #define HULL_REFLOAT_FILL_SEA 0.40

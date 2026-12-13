@@ -145,7 +145,7 @@
 	if (!at)
 		return
 	// Down the water storeys, over deep water (storey_sea_works.dm).
-	if (sea_storey_diving_on() ? !sea_storey_seabed_cell(at) : (!sea_layer_z() || !map || at.z != map.sea_layer_surface_z))
+	if (!sea_storey_diving_on() || !sea_storey_seabed_cell(at))
 		return
 	var/list/loose = list()
 	var/hold = B.lower_z()

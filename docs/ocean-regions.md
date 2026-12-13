@@ -32,7 +32,7 @@ ocean is one level of deep salt water and nothing else but:
 
 The metadata turns off everything a land has: no dug underground
 (`dig_down_underground`), no open-air levels (`building_levels = 0`), no wild
-plants or land animals. Sea life keeps its own cap.
+plants or land animals.
 
 ## Memory
 
@@ -121,8 +121,7 @@ near it, a bunk on it is kept as home, or a mooring post that takes ships makes
 a harbour of it (up to `SEA_KEPT_CAP`, 4, per ocean). Nothing rises or goes
 under during a world save.
 
-Sea life exists only around players down in the sea and keeps its own cap
-(`sea_life_cap` in the metadata). Someone who
+Someone who
 logs out at sea stays aboard and wakes there, as anywhere else.
 
 A ship nobody has been aboard for a week (awake, asleep or logged out) and that
@@ -251,14 +250,14 @@ location with a navigable, bounded seabed directly below open, ordinary
 saltwater, not a route through breakers or a boat's hull.
 
 The metadata marks the compiled second plane as below the first. There is no
-runtime allocation, cave digging, sea conversion sweep or new dive verb.
-Existing `Dive`, `Surface` and the corresponding HUD actions resolve the
-same x/y via the existing multiz links. The authored cells use the standard
-sea-layer turf and its default shelf depth; breath and fatigue, scuba and
-sealed-suit handling, and obstruction checks remain where they already live.
-This fixture does not opt into the map-wide simulation that populates the
-submarine sea layer. It adds no extractable petroleum, no crossings and no
-new production charter or region settings.
+runtime allocation, cave digging or new dive verb. The authored cells use the
+old sea-layer turf (`/turf/floor/beach/water/deep/saltwater/underwater/sea_layer`,
+kept for this fixture) and its default shelf depth. The fixture predates
+diving down the water storeys: `Dive` used to reach the second plane through
+the sea layer's dive path, which was retired with Gaia's sea layer, so `Dive`
+here now goes down the water storeys like anywhere else and the authored
+plane is no longer reached by diving. It adds no extractable petroleum, no
+crossings and no new production charter or region settings.
 
 Regenerate just the fixture with `python3 -B tools/ocean_maps/reef_fixture.py`.
 A full-size 600 × 600 Indian map would still allocate 360,000 additional turf

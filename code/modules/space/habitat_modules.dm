@@ -546,8 +546,6 @@ var/global/list/habitat_cores = list()
 /proc/habitat_unfold(turf/centre, kind, core_type = /obj/structure/habitat_core, outer_dir = SOUTH, furnish = TRUE, mob/builder)
 	var/r = HABITAT_MODULE_RADIUS
 	var/z = centre.z
-	// On the seabed the module remembers its depth zone (habitat_water.dm).
-	var/zone = sea_zone_of(centre)
 	var/list/docked_dirs = list()
 	for (var/dir in cardinal)
 		var/turf/far = centre
@@ -567,7 +565,6 @@ var/global/list/habitat_cores = list()
 	var/obj/structure/habitat_core/C = new core_type(centre)
 	C.kind = kind
 	C.name = "[kind] core"
-	C.sea_zone = zone
 	C.fill_fresh()
 	if (kind == "airlock")
 		var/outer = length(docked_dirs) ? turn(docked_dirs[1], 180) : outer_dir

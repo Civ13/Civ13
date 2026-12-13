@@ -132,12 +132,11 @@
 	riser_check("a frame removed alone detaches its cable and consumer", mount && !load.wiring_frame && !L.powersource && !L.draw_cable_power(), TRUE)
 	E.on = FALSE
 
+// She dives down the water storeys under her and stays on her level.
 /proc/riser_submarine_power(mob/living/human/H)
-	map.sea_layer_surface_z = 3
 	for (var/x in 22 to 31)
 		for (var/y in 1 to 7)
 			new /turf/floor/beach/water/deep/saltwater(locate(x, y, 3))
-			new /turf/floor/beach/water/deep/saltwater/underwater/sea_layer(locate(x, y, 2))
 	var/obj/structure/vehicleparts/axis/ship/submarine/S = build_submarine(locate(24, 2, 3))
 	var/obj/structure/engine/internal/E = S?.engine
 	if (!E)
@@ -155,18 +154,14 @@
 	E.fueltank.reagents.add_reagent(E.fuels[1], 100, safety = TRUE)
 	E.turn_on(H)
 	riser_check("running submarine engine powers its lamp at the surface", L.draw_cable_power() && load.powerflow == E.maxpower, TRUE)
-	var/obj/structure/cable/seabed = riser_cable(load.x, load.y, 2)
-	var/turf/below = get_turf(seabed)
 	S.moving = TRUE
 	riser_check("refused dive keeps the original circuit on the surface", !!S.change_depth(TRUE) && L.z == 3 && L.powersource == load && L.draw_cable_power(), TRUE)
 	S.moving = FALSE
 	var/refusal = S.change_depth(TRUE)
-	riser_check("ballast dive carries the same powered circuit below ([refusal])", !refusal && S.submerged && L.z == 2 && load.mounted_axis() == S && L.powersource == load && L.draw_cable_power(), TRUE)
-	riser_check("cable on the seabed stays separate", seabed.loc == below && !seabed.rebuild_supply(), TRUE)
+	riser_check("ballast dive carries the same powered circuit below ([refusal])", !refusal && S.submerged && L.z == 3 && storey_of(L) < 0 && load.mounted_axis() == S && L.powersource == load && L.draw_cable_power(), TRUE)
 	refusal = S.change_depth(FALSE)
-	riser_check("surfacing carries the same circuit back up ([refusal])", !refusal && !S.submerged && L.z == 3 && L.powersource == load && L.draw_cable_power(), TRUE)
+	riser_check("surfacing carries the same circuit back up ([refusal])", !refusal && !S.submerged && L.z == 3 && !storey_of(L) && L.powersource == load && L.draw_cable_power(), TRUE)
 	E.on = FALSE
-	map.sea_layer_surface_z = 0
 
 /proc/riser_hand_vertical(mob/living/human/H)
 	var/turf/lower = locate(20, 4, 1)

@@ -9,13 +9,12 @@
 // (moon_pool_refusal, called by dive_refusal). A dived submarine docks a
 // submersible in a submersible bay instead.
 //
-// On a land with no sea layer (sea_storey_diving_on) it opens onto the water
+// Where storey diving is on (sea_storey_diving_on) it opens onto the water
 // storey under her lowest deck:
 // - A personal submersible on that storey close by docks up into it and rides
 //   with her; launched, it drops out under her onto that storey.
 // - Someone aboard drops through it into the water, as a dive from the surface
 //   (storey_sea_diving.dm), and a diver swimming up under it climbs back in.
-// On the sea layer (Gaia) it serves as a submersible bay while she is afloat.
 // ============================================================
 
 /obj/structure/hull_sub_bay/moon_pool

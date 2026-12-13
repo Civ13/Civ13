@@ -9,7 +9,6 @@ EXTERNAL = (ENGINES / 'external_combustion.dm').read_text()
 INTERNAL = (ENGINES / 'internal_combustion.dm').read_text()
 DRIVES = (ROOT / 'code/modules/naval/hull_drives.dm').read_text()
 LIFT = (ROOT / 'code/modules/1713/lifting_machines.dm').read_text()
-CRANES = (ROOT / 'code/modules/1713/power_cranes.dm').read_text()
 
 
 def proc(source, header):
@@ -33,7 +32,7 @@ class Waterlogging(unittest.TestCase):
 
     def test_immersion_does_not_equate_to_every_engine_flooding(self):
         exposure = proc(DRIVES, '/proc/ship_engine_wet(')
-        self.assertIn('!submarine_at(T)', exposure)
+        self.assertIn('if (!istype(B))\n\t\treturn FALSE', exposure)
         self.assertIn('L.depth_disabled && hull_depth_underwater(T) && !sunken_hull_pressure_sheltered(T)', exposure)
         self.assertNotIn('locate(/obj/roof)', exposure)
         self.assertIn('L.water_at(T) >= cap * HULL_ENGINE_FLOOD_SHARE', exposure)
@@ -53,12 +52,7 @@ class Waterlogging(unittest.TestCase):
         for source, kind in ((EXTERNAL, 'external'), (INTERNAL, 'internal')):
             self.assertIn('if (!ship_engine_start_allowed(user))', proc(source, f'/engine/{kind}/turn_on('))
 
-    def test_crane_admission_and_commit_recheck_open_water_and_detached_engine(self):
-        water = proc(CRANES, '/steam/haul_below_column(')
-        self.assertIn('if (!sea_layer_cell(source))\n\t\treturn ..()', water)
-        self.assertIn('sea_layer_open_surface(surface) && !surface.iscovered()', water)
-        load = proc(CRANES, '/steam/haul_below_load(')
-        self.assertIn('E.waterlogged && !E.anchored && !E.fueltank && !length(E.connections)', load)
+    def test_crane_commit_rechecks_the_route(self):
         haul = proc(LIFT, '/proc/haul(mob/living/human/')
         self.assertEqual(haul.count('haul_route_valid(load, destination)'), 2)
         self.assertIn('!ledge_landing_clear(destination)', haul)

@@ -104,9 +104,8 @@
 // The depth zone the boat lies in now (0 on the surface).
 /// Returns the sea depth zone the boat is in, or 0 on the surface.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/boat_zone()
-	if (submerged && dive_storey < 0) // down the water storeys (submarine_storeys.dm)
-		return sea_zone_for_storey(dive_storey)
-	return submerged ? sea_zone_of(boat_turf()) : 0
+	// Down the water storeys (submarine_storeys.dm).
+	return (submerged && dive_storey < 0) ? sea_zone_for_storey(dive_storey) : 0
 
 /// Applies hull pressure stress for seconds if the boat is deeper than its hull rating, possibly springing a leak.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/hull_pressure_step(seconds)
@@ -163,8 +162,8 @@
 	var/turf/at = T
 	while (. < range)
 		at = get_step(at, d)
-		// Down the water storeys, open water at that storey (storey_sea_columns.dm).
-		if (storey < 0 ? !sea_storey_is_water(at, storey) : !sea_layer_cell(at))
+		// Open water at that storey down the water storeys (storey_sea_columns.dm).
+		if (storey >= 0 || !sea_storey_is_water(at, storey))
 			return
 		.++
 
@@ -193,8 +192,6 @@
 		to_chat(user, SPAN_WARNING("The battery is too low for a ping."))
 		return FALSE
 	battery_draw(SUB_BATTERY_PING)
-	// Every animal in range hears it (sea_life.dm).
-	sea_noise(boat_turf(), SUB_SONAR_RANGE)
 	crew_message(SPAN_NOTICE("<b>PING.</b> [user] sends a sonar pulse:"))
 	for (var/line in sonar_lines())
 		crew_message(line)

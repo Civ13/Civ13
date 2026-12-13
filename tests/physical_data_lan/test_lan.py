@@ -132,46 +132,10 @@ class PhysicalLANTests(unittest.TestCase):
         self.assertEqual(costs[path]['inputs']['/obj/item/stack/material/plastic'], 1)
         self.assertIn('"' + path + '" = "electronic_computing"', (ROOT / 'code/modules/research_tree/research_node.dm').read_text())
 
-    def test_vertical_tile_pair_matches_only_open_ocean_and_actual_seabed(self):
-        class Tile:
-            def __init__(self, x, y, z, kind):
-                self.x, self.y, self.z, self.kind = x, y, z, kind
-                self.covered = False
-
-            def iscovered(self):
-                return self.covered
-
-        surface = Tile(5, 2, 1, 'ocean')
-        seabed = Tile(5, 2, 9, 'seabed')
-        other = Tile(6, 2, 9, 'seabed')
-        slots = {(t.x, t.y, t.z): t for t in (surface, seabed, other)}
-        env = dict(map=SimpleNamespace(sea_layer_surface_z=1),
-                   multiz_level_below=lambda z: 9 if z == 1 else 0,
-                   multiz_level_above=lambda z: 1 if z == 9 else 0,
-                   locate=lambda x, y, z: slots.get((x, y, z)),
-                   sea_layer_open_surface=lambda t: t is not None and t.kind == 'ocean',
-                   sea_layer_cell=lambda t: t is not None and t.kind == 'seabed')
-        paired = adapter.project(SOURCE, '/proc/civ_data_lan_riser_tile', 'T', env)
-        self.assertIs(paired(surface), seabed)
-        self.assertIs(paired(seabed), surface)
-        self.assertIsNone(paired(other))
-        seabed.covered = True
-        self.assertIsNone(paired(surface))
-        self.assertIsNone(paired(seabed))
-        seabed.covered = False
-        seabed.kind = 'rock'
-        self.assertIsNone(paired(surface))
-        self.assertIsNone(paired(seabed))
-        seabed.kind = 'seabed'
-        env['multiz_level_above'] = lambda z: 0
-        self.assertIsNone(paired(surface))
-        self.assertIsNone(paired(seabed))
-
     def test_riser_requires_two_enabled_sealed_live_segments(self):
         transformed = SOURCE.replace('istype(src, /obj/structure/data_lan_cable/sealed)', 'src.sealed')
         transformed = transformed.replace('!vertical_feed || !valid_segment()', '!src.vertical_feed || !src.valid_segment()')
-        transformed = transformed.replace('civ_data_lan_riser_tile(loc)', 'civ_data_lan_riser_tile(src.loc)')
-        transformed = transformed.replace('locate(/obj/structure/data_lan_cable/sealed) in T', 'T.segment if T.segment.sealed else None')
+        transformed = transformed.replace('data_storey_riser_partner()', 'data_storey_riser_partner(src)')
         far = Segment((3, 1, 9), 15)
         far.sealed = True
         far.vertical_feed = True
@@ -181,8 +145,9 @@ class PhysicalLANTests(unittest.TestCase):
         near.loc = SimpleNamespace(partner=SimpleNamespace(segment=far))
         neighbor = adapter.project(
             transformed, '/obj/structure/data_lan_cable/proc/data_riser_neighbor',
-            'src', {'civ_data_lan_riser_tile': lambda t: t.partner,
-                    'sea_storey_diving_on': lambda: False})
+            'src', {'data_storey_riser_partner': lambda s: (
+                        s.loc.partner.segment if s.loc.partner and s.loc.partner.segment.sealed else None),
+                    'sea_storey_diving_on': lambda: True})
         self.assertIs(neighbor(near), far)
         for part, key in ((near, 'vertical_feed'), (far, 'vertical_feed'),
                           (near, 'sealed'), (far, 'sealed'), (far, 'live')):

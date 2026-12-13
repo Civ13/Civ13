@@ -14,7 +14,7 @@
 		return ..()
 	return FALSE
 /obj/map_metadata/bell_probe
-	sea_layer_surface_z = 2
+	building_levels = TRUE
 /obj/map_metadata/bell_probe/New()
 	map = src
 /mob/living/human/bell_probe
@@ -49,10 +49,10 @@ var/bell_p_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		movementMachine = new
 		new /obj/map_metadata/bell_probe
-		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
-			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
+		// Grass to x 11, the sea east of it down the water storeys; open air above.
+		for (var/turf/T in world)
+			T.ChangeTurf(T.z == 2 ? /turf/sky/building : (T.x <= 11 ? /turf/floor/grass : /turf/floor/beach/water/deep/saltwater), FALSE, FALSE)
 		bell_p_checks()
-		bell_p_save_movement()
 	catch(var/exception/e)
 		bell_p_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = bell_p_failures, "runtime_error" = bell_p_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -82,12 +82,11 @@ var/bell_p_runtime_error = FALSE
 
 /proc/bell_p_checks()
 	var/mob/living/human/bell_probe/D = bell_p_person("Ada Diver", "ada", 10)
-	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S = locate(15, 15, 1)
-	S.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer, FALSE, FALSE)
-	S = locate(15, 15, 1)
+	var/turf/S = locate(15, 15, 1)
 	var/obj/structure/diving_bell/B = new(S)
 	bell_p_check(B in diving_bells, "a bell is on the bell list")
-	bell_p_check(B.on_seabed() && diving_bell_at(S) == B, "a bell on the sea layer is on the seabed")
+	var/why = B.lower_refusal()
+	bell_p_check(isnull(why) && B.lower() && B.on_seabed() && diving_bell_at(S, B.storey_fitting) == B && !diving_bell_at(S, 0), "a bell lowered down the water storeys is on the seabed ([why])")
 	bell_p_check(diving_bell_near(locate(17, 17, 1)) == B && !diving_bell_near(locate(19, 15, 1)), "divers within three tiles work from the bell")
 	var/air = B.air
 	bell_p_check(B.breathe() && B.air == air - 1, "a diver in the bell breathes its air")
@@ -96,6 +95,10 @@ var/bell_p_runtime_error = FALSE
 	var/obj/structure/diving_bell/Dry = new(locate(5, 5, 1))
 	bell_p_check(!Dry.on_seabed() && !Dry.breathe(), "a bell out of the water gives no air")
 	bell_p_check(Dry.lower_refusal() && B.lower_refusal(), "a bell can't go down from dry land or the seabed")
+	B.air = 10
+	bell_p_check(isnull(B.raise_refusal()) && B.raise() && !B.storey_fitting && !B.on_seabed() && B.air == initial(B.air), "a bell hauled up fills with fresh air")
+	B.lower()
+	B.air = 0
 
 	var/obj/structure/diving_air_pump/P = new(locate(14, 14, 1))
 	var/obj/item/pressure_tank/air_hose/H = new(get_turf(D))
@@ -116,34 +119,3 @@ var/bell_p_runtime_error = FALSE
 	bell_p_check(!H.pump && !Far.pump, "a destroyed pump lets its hoses go")
 	qdel(B)
 	bell_p_check(!(B in diving_bells), "a destroyed bell leaves the list")
-
-// A save can begin during the timed bell action. Call the production completion
-// methods under the owned save lock, then retry through the same paths.
-/proc/bell_p_save_movement()
-	var/turf/floor/beach/water/deep/saltwater/surface = locate(20, 20, 2)
-	surface = surface.ChangeTurf(/turf/floor/beach/water/deep/saltwater, FALSE, FALSE)
-	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/bottom = locate(20, 20, 1)
-	bottom = bottom.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer, FALSE, FALSE)
-	bottom.depth_zone = SEA_ZONE_SHELF
-	var/obj/structure/diving_bell/B = new(surface)
-	var/mob/living/human/bell_probe/H = new(surface)
-	H.stat = CONSCIOUS
-	H.free_diving = FALSE
-	H.swim_breath = 17
-	B.air = 90
-	bell_p_check(free_dive_target(surface) == bottom && !B.lower_refusal(), "the bell is in valid open water before the save")
-	var/datum/persistence_world_operation/operation = new
-	operation.kind = "save"
-	persistence_active_operation = operation
-	bell_p_check(persistence_save_active() && !persistence_movement_allowed(B, bottom), "the owned save bars cross-level movement")
-	bell_p_check(!B.lower(), "blocked lowering reports failure")
-	bell_p_check(B.loc == surface && H.loc == surface && !H.free_diving && H.swim_breath == 17 && B.air == 90, "refused descent leaves bell, diver and air unchanged")
-	persistence_active_operation = null
-	bell_p_check(B.lower() && B.loc == bottom && H.loc == bottom && H.free_diving && B.air == 90, "retry lowers both bell and diver without refilling")
-	B.air = 42
-	bell_p_check(!B.raise_refusal(), "the bell has an open route to the surface")
-	persistence_active_operation = operation
-	bell_p_check(!B.raise() && B.loc == bottom && B.air == 42, "blocked raising reports failure without refilling underwater")
-	persistence_active_operation = null
-	bell_p_check(B.raise() && B.loc == surface && H.loc == bottom && B.air == initial(B.air), "raising succeeds and refills only on the surface")
-	qdel(operation)

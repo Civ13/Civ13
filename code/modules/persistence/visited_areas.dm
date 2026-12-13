@@ -3,7 +3,7 @@
 // valid_visited_record in functions.dm). Every few seconds each player's
 // character marks the chunk it stands in and the eight around it, which covers
 // what it can see. The save leaves out wild animals in chunks no player has
-// visited; the ecology and sea life spawners repopulate them (Val, 2026-11-13:
+// visited; the ecology spawners repopulate them (Val, 2026-11-13:
 // wildlife only, terrain and builds are always saved).
 
 // z -> one TRUE/null per chunk, row by row.
@@ -117,9 +117,4 @@ var/global/persistence_visited_running = FALSE
 	return TRUE
 
 /proc/wildlife_repopulated(path)
-	if(ispath(path, /mob/living/simple_animal/sea))
-		if(!sea_life_table) sea_life_table = sea_life_species()
-		for(var/datum/on_demand_kind/sea/S in sea_life_table)
-			if(S.path == path) return TRUE
-		return FALSE
 	return ecology_spawner && ecology_spawner.species_for_type(path)

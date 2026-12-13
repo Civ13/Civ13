@@ -35,7 +35,7 @@
 	return FALSE
 
 // Open salt water a whale can swim in: deep, salty, not under a hull and not
-// the sea layer below the surface.
+// underwater turf.
 /// Returns TRUE when T is open deep salt water that is not covered.
 /proc/whale_water(turf/T)
 	return istype(T, /turf/floor/beach/water/deep) && !istype(T, /turf/floor/beach/water/deep/saltwater/underwater) && T:salty && !T.iscovered()

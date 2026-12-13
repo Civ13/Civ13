@@ -69,15 +69,12 @@ under cover and those on another deck stay with the ship. The angled wash
 shows the roll without rotating the tile map or changing hatch positions.
 
 A hull that loses buoyancy is stopped and cannot cross, refit or recommission.
-It uses existing linked sea levels, moving its complete supported footprint,
-crew, fittings and cargo together. A hold can descend with her when its entire
-floor fits in a second linked sea level below the new main deck. The same hold
-floors and their contents move, and the area they left returns to its prior
-terrain. A blocked or missing destination means no change of level; the hull
-and loot stay where they were. Grapples, boats in cradles and unsupported
-geometry still block vertical movement. No seabed is excavated and no new
-z-level is allocated for an individual ship. Gaia currently generates one
-sea layer, so ships with holds there stay waterlogged where they lost buoyancy.
+Over deep water with water storeys under it she founders down them on her own
+level and settles on the bottom with her crew, fittings, hold and cargo aboard
+(`sea_storey_founder`; `docs/rock-storeys.md`, "Seabed lines on the water
+storeys"). No seabed is excavated and no new z-level is allocated for an
+individual ship. Where no water storeys are dived she stays waterlogged where
+she lost buoyancy.
 
 Divers can enter a submerged built hull with normal dive equipment and depth
 limits. To leave a hold through an open cargo hatch, stand directly below
@@ -476,8 +473,8 @@ Probe: `floating_home_checks()` in `tests/naval_carrier/bilge_probe.dm`.
 
 Code: `code/modules/naval/plunder.dm` (pirate-age sailing, phase 1).
 
-- **Floating cargo.** When `sink()` takes a hull's buoyancy on the sea-layer
-  surface level, `release_cargo()` frees part of her loose cargo (unanchored
+- **Floating cargo.** When `sink()` takes a hull's buoyancy over deep water
+  with water storeys under it, `release_cargo()` frees part of her loose cargo (unanchored
   crates, large crates, barrels and items on her deck and in her hold): a
   quarter of it, at least one piece and at most six. Each piece floats in a
   `/obj/structure/flotsam/cargo` on open sea within four tiles. It is saved,

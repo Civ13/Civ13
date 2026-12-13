@@ -37,13 +37,15 @@ Local source tests exercise routing; native UI/save-load acceptance is separate.
 ## Underwater work
 
 Sealed cable is passive and does not provide power. Lay it across a map's
-water tiles to connect dry, powered shore terminals. It can also be placed
-and serviced on the open seabed level when it exists: reach the segment from
-open seabed water using the game's existing free-diving depth limits or
-applicable sealed diving suit. Wet and dry sections normally connect at adjacent tiles on the same level.
+water tiles to connect dry, powered shore terminals. Under deep water it is
+laid and serviced on the bottom storey of the tile, where a diver reaches it
+within the usual free-diving depth limits or in a sealed diving suit
+(`civ_data_lan_lay_storey`; `docs/rock-storeys.md`). Wet and dry sections
+normally connect at adjacent tiles on the same level and storey.
 For a vertical feedthrough, lay two sealed segments at exactly the same x/y,
-one on open deep saltwater and one directly below on the map's actual open
-seabed. Use a screwdriver on **both** segments to enable their feedthroughs.
+one on the surface of deep saltwater and one on the bottom storey under it.
+Use a screwdriver on **both** segments to enable their feedthroughs
+(`data_storey_riser_partner`).
 Examine them to check whether they are connected. A blocked or missing partner,
 a cut, or toggling either end off disconnects the pair. A complete path can
 descend from shore, travel along the seabed, and rise at a second pair. Do not

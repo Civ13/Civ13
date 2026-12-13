@@ -14,7 +14,6 @@
 	building_levels = 0
 	ecology_wildlife_cap = 0
 	wild_plant_cap = 0
-	sea_life_cap = 60
 	new_player_start_z = 1
 	// The ocean id in the world links table.
 	var/ocean = null
@@ -59,7 +58,6 @@
 	sun_latitude = 78
 	world_longitude = 0 // world calendar time zone (world_calendar.dm)
 	world_region = "arctic" // its id in world_links (weather_shared.dm)
-	sea_life_cap = 30
 
 /obj/map_metadata/nomads/ocean/southern
 	ID = MAP_NOMADS_OCEAN_SOUTHERN
@@ -68,4 +66,3 @@
 	sun_latitude = -60
 	world_longitude = 0 // world calendar time zone (world_calendar.dm)
 	world_region = "southern" // its id in world_links (weather_shared.dm)
-	sea_life_cap = 40

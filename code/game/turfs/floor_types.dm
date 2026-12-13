@@ -422,7 +422,7 @@
 			var/mob/living/human/H = mover
 			if(istype(H.wear_suit, /obj/item/clothing/suit/lifejacket))
 				return TRUE
-			// A sealed diver swims; the sea layer has its own rules.
+			// A sealed diver swims.
 			if (H.seabed_diving_rating())
 				return TRUE
 			// Anyone else swims until they tire (swimming.dm).

@@ -1,6 +1,6 @@
 // The aircraft carrier: a turf-built vessel (vessel.dm) of three decks on
 // three stacked levels. The hangar deck lies below the waterline on the level
-// under the surface (Gaia's cave level, the sea layer), the flight deck is the
+// under the surface (Gaia's cave level), the flight deck is the
 // surface level and the island stands on the open-air level above.
 //
 // Ship coordinates: u runs stern (0) to bow (39), v port (0) to starboard (8).

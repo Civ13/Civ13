@@ -34,20 +34,6 @@
    ]
   },
   {
-   "type": "/turf/floor/beach/water/deep/saltwater/underwater/sea_layer",
-   "hazard": "There is no air down here: you need a sealed diving suit with an air bottle. Each suit is only rated for some depths, and deeper water crushes it.",
-   "evidence": [
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/seabed.dm",
-     "The sea crushes \\the [S] in and water floods your helmet!"
-    ],
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/seabed.dm",
-     "/mob/living/human/proc/seabed_diving_rating()"
-    ]
-   ]
-  },
-  {
    "type": "/turf/floor/broken_floor",
    "hazard": "Nothing to stand on: anyone who steps in falls to the level below and is hurt by the landing, unless something covers the hole.",
    "evidence": [
@@ -148,90 +134,6 @@
     [
      "code/game/mob/living/simple_animal/hostile/mosquitoes.dm",
      "if (weather_anywhere() && weather_look_at(src) != \"\")"
-    ]
-   ]
-  },
-  {
-   "type": "/mob/living/simple_animal/sea/drift_jelly",
-   "hazard": "Its threads burn any diver who touches it or swims beside it. A hard diving suit is too thick for them.",
-   "evidence": [
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_life.dm",
-     "/mob/living/simple_animal/sea/drift_jelly/proc/sting(mob/living/M)"
-    ],
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_life.dm",
-     "istype(H.wear_suit, /obj/item/clothing/suit/pressure_suit/diving/hard)"
-    ]
-   ]
-  },
-  {
-   "type": "/mob/living/simple_animal/sea/reef_eel",
-   "hazard": "Waits in a rock crevice and bites divers who swim close.",
-   "evidence": [
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_life.dm",
-     "waits in a crevice and snaps at whatever swims too close"
-    ],
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_life.dm",
-     "sea_bite(L, rand(melee_damage_lower, melee_damage_upper))"
-    ]
-   ]
-  },
-  {
-   "type": "/mob/living/simple_animal/sea/predator/hunter_shark",
-   "hazard": "Hunts in packs: circles divers and bites one who is alone or bleeding. A sonar ping draws it in.",
-   "evidence": [
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
-     "/mob/living/simple_animal/sea/predator/hunter_shark/proc/pick_prey()"
-    ],
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
-     "if ((bleeding || sea_diver_alone(M)) && d < strike_d)"
-    ]
-   ]
-  },
-  {
-   "type": "/mob/living/simple_animal/sea/predator/great/deep_ray",
-   "hazard": "Lashes divers who carry a lit lamp or come near its home, and rams submarines that show floodlights or ping, springing leaks. It leaves a boat alone after two rams or once she goes dark and quiet.",
-   "evidence": [
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
-     "/mob/living/simple_animal/sea/predator/great/deep_ray/proc/lit_diver()"
-    ],
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
-     "if (sea_hull_ram(target_hull, T, src))"
-    ],
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
-     "#define SEA_RAM_PER_ENCOUNTER 2"
-    ]
-   ]
-  },
-  {
-   "type": "/mob/living/simple_animal/sea/predator/great/abyssal_hunter",
-   "hazard": "Attacks any diver it sees in the abyss and rams lit or noisy submarines, springing leaks.",
-   "evidence": [
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
-     "prey = sea_nearest_diver(8)"
-    ],
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
-     "if (sea_hull_ram(target_hull, T, src))"
-    ]
-   ]
-  },
-  {
-   "type": "/mob/living/simple_animal/sea/predator/bone_crab",
-   "hazard": "Nips divers who stand still beside it.",
-   "evidence": [
-    [
-     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
-     "/mob/living/simple_animal/sea/predator/bone_crab/proc/still_diver()"
     ]
    ]
   }

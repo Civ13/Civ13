@@ -307,13 +307,12 @@ class ShipEdgeCrossingTests(unittest.TestCase):
                 self.assertIn(map_type, meta)
                 settings = {}
                 while map_type:
-                    for setting, level in re.findall(r'\b(edge_crossing_z|new_player_start_z|sea_layer_surface_z) = (\d+)', meta.get(map_type, '')):
+                    for setting, level in re.findall(r'\b(edge_crossing_z|new_player_start_z) = (\d+)', meta.get(map_type, '')):
                         settings.setdefault(setting, int(level))
                     map_type = map_type.rsplit('/', 1)[0]
                 self.assertEqual(settings['edge_crossing_z'], z)
-                for key in ('new_player_start_z', 'sea_layer_surface_z'):
-                    if settings.get(key):
-                        self.assertEqual(settings[key], z)
+                if settings.get('new_player_start_z'):
+                    self.assertEqual(settings['new_player_start_z'], z)
                 levels = re.findall(r'^\(1,1,(\d+)\) = ', source, re.M)
                 for level in map(int, levels):
                     rows = load_level(path, level)

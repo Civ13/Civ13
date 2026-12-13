@@ -1,22 +1,19 @@
 // The seabed: divers, depth zones and the submarine's lock-out hatch.
 //
-// The sea layer (sea_layer.dm) is open water over the seabed. A person may
-// walk it only sealed in a diving suit: the suit, its helmet and an air
-// bottle with air in it (pressure_suits.dm does the sealing, breathing and
-// wear). Out here the water stands in for vacuum through the outside
-// exposure hooks (outside_exposure.dm): there is nothing to breathe, and the
-// cold depends on how deep the water is.
+// Under deep water the water storeys (storey_sea_columns.dm,
+// storey_sea_diving.dm) are open water down to the seabed. A person may walk
+// the seabed sealed in a diving suit: the suit, its helmet and an air bottle
+// with air in it (pressure_suits.dm does the sealing, breathing and wear).
 //
-// Depth comes from distance to the nearest rock, worked out once a round
-// after the sea layer pass: the shelf near the coast, then open water, the
-// deep and the abyss far from any land. A suit is built for a zone; deeper
+// Depth zones run from the shelf near the coast through open water and the
+// deep to the abyss far from any land; down the water storeys the zone is the
+// diver's storey's (sea_zone_for_storey). A suit is built for a zone; deeper
 // than that the water squeezes it until it tears, and a torn suit floods.
 //
 // Divers leave and board a submerged submarine only through a lock-out
 // hatch amidships (the boat's side hatch sections), which floods or pumps dry
 // first. A diver who cannot get back can drop the suit's weights and swim up
-// to the open sea straight above, where the suit keeps them afloat while the
-// bottle lasts.
+// to the surface, where the suit keeps them afloat while the bottle lasts.
 //
 // The crew can dog the outer hatch shut from inside: a dogged hatch keeps out
 // anyone on the seabed, who can only hammer on it for the crew to hear. Whoever
@@ -32,7 +29,6 @@
 // Suit integrity lost per life tick for each zone deeper than its rating.
 #define SEABED_CRUSH_WEAR 4
 #define SEABED_LOCKOUT_TIME (5 SECONDS)
-#define SEABED_ASCENT_TIME (15 SECONDS)
 #define SEABED_REFILL_TIME (3 SECONDS)
 #define SEABED_HAND_PUMP_TIME (20 SECONDS)
 #define SEABED_DOG_TIME (2 SECONDS)
@@ -42,14 +38,6 @@
 #define SEABED_ESCAPE_OXYLOSS_OPEN 45
 #define SEABED_ESCAPE_BRUTE_OPEN 10
 
-var/global/seabed_zones_ready = FALSE
-// Cells of each zone after the last pass, for admins and tests.
-var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
-
-// Runtime only: worked out again every round. 0 until the pass reaches it,
-// which reads as the shelf.
-/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/var/depth_zone = 0
-
 /proc/sea_zone_for_distance(distance)
 	if (distance <= SEA_ZONE_SHELF_MAX)
 		return SEA_ZONE_SHELF
@@ -58,12 +46,6 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	if (distance <= SEA_ZONE_DEEP_MAX)
 		return SEA_ZONE_DEEP
 	return SEA_ZONE_ABYSS
-
-/proc/sea_zone_of(turf/T)
-	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S = T
-	if (!istype(S))
-		return 0
-	return S.depth_zone || SEA_ZONE_SHELF
 
 /proc/sea_zone_name(zone)
 	switch (zone)
@@ -87,75 +69,10 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 			return 4
 	return 2
 
-// Marks every sea cell on level z with its depth zone, by distance (4-way)
-// from the nearest cell that is not sea. Works ring by ring outward from the
-// rock and yields in bounded batches. Returns the cells marked.
-/proc/seabed_zone_pass(z)
-	. = 0
-	if (!z)
-		return
-	seabed_zones_ready = FALSE
-	var/list/counts = list(0, 0, 0, 0)
-	var/list/frontier = list()
-	var/work = 0
-	for (var/y = 1, y <= world.maxy, y++)
-		for (var/x = 1, x <= world.maxx, x++)
-			var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S = locate(x, y, z)
-			if (istype(S))
-				S.depth_zone = 0
-			if (environment_sweep_pause(++work))
-				work = 0
-	for (var/y = 1, y <= world.maxy, y++)
-		for (var/x = 1, x <= world.maxx, x++)
-			var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S = locate(x, y, z)
-			if (istype(S))
-				for (var/d in cardinal)
-					var/turf/N = get_step(S, d)
-					if (N && !sea_layer_cell(N))
-						S.depth_zone = SEA_ZONE_SHELF
-						frontier += S
-						break
-			if (environment_sweep_pause(++work))
-				work = 0
-	var/distance = 1
-	while (frontier.len)
-		var/zone = sea_zone_for_distance(distance)
-		counts[zone] += frontier.len
-		. += frontier.len
-		var/next_zone = sea_zone_for_distance(distance + 1)
-		var/list/next = list()
-		for (var/turf/S in frontier)
-			for (var/d in cardinal)
-				var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/N = get_step(S, d)
-				if (istype(N) && !N.depth_zone)
-					N.depth_zone = next_zone
-					next += N
-			if (environment_sweep_pause(++work))
-				work = 0
-		frontier = next
-		distance++
-	seabed_zone_counts = counts
-	seabed_zones_ready = TRUE
-
 // ---- The water ----
 
-// Aboard a submarine the crew breathe its hull air (submarine_air.dm).
-// On a storey of a dived hull, breather breathes the room of their storey (naval/sub_storeys.dm).
-/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/outside_air_breathable(mob/breather = null)
-	if (!iscovered())
-		return FALSE
-	var/obj/structure/vehicleparts/axis/ship/submarine/B = submarine_at(src)
-	if (B)
-		return B.air_breathable()
-	return !submerged_built_hull_deck(src) || sunken_hull_pressure_breath(src, FALSE, breather ? storey_of_own(breather) : 0)
-
-/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/outside_ambient_c(mob/breather = null)
-	if (iscovered() && (!submerged_built_hull_deck(src) || sunken_hull_pressure_sheltered(src, breather ? storey_of_own(breather) : 0)))
-		return null
-	return sea_zone_temperature_c(sea_zone_of(src))
-
-// The hold interior is represented by a carved plating turf, but the
-// surrounding water and depth come from the saved sea-layer origin.
+// The hold interior is represented by a carved plating turf; on a sunken
+// hull its air and cold come from her rooms and her depth.
 /turf/floor/plating/ship_hold/outside_air_breathable()
 	return submerged_built_hull_deck(src) ? sunken_hull_pressure_breath(src) : ..()
 
@@ -163,15 +80,6 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	if (submerged_built_hull_deck(src) && !sunken_hull_pressure_sheltered(src))
 		return sea_zone_temperature_c(hull_depth_zone(src))
 	return ..()
-
-// Whatever is dropped down here comes to rest on the seabed.
-/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/check_sinking(atom/movable/A)
-	return
-
-/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/examine(mob/user)
-	..()
-	if (!iscovered())
-		to_chat(user, SPAN_NOTICE("This is [sea_zone_name(sea_zone_of(src))]."))
 
 // ---- Divers ----
 
@@ -193,15 +101,15 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 // One life tick out on the seabed: depth news and the squeeze on a suit
 // that is not built for this deep.
 /mob/living/human/proc/seabed_exposure_step(turf/T)
-	// Down the water storeys instead of on the sea layer (storey_sea_diving.dm).
+	// Down the water storeys (storey_sea_diving.dm).
 	if (sea_storey_under(src))
 		sea_storey_exposure_step()
 		return
 	if (sheltering_cabin())
 		seabed_last_zone = 0
 		return
-	var/submerged_hull = submerged_built_hull_deck(T)
-	if (stat == DEAD || (!submerged_hull && (!sea_layer_cell(T) || T.iscovered())) || (submerged_hull && sunken_hull_pressure_sheltered(T, storey_of_own(src))))
+	// On the deck of a sunken hull, outside her sheltered rooms.
+	if (stat == DEAD || !submerged_built_hull_deck(T) || sunken_hull_pressure_sheltered(T, storey_of_own(src)))
 		seabed_last_zone = 0
 		return
 	var/zone = hull_depth_zone(T)
@@ -221,27 +129,6 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 		to_chat(src, SPAN_DANGER("The sea crushes \the [S] in and water floods your helmet!"))
 	else if (prob(30))
 		to_chat(src, SPAN_WARNING("\The [S] groans under the weight of the water. It is not built for [sea_zone_name(zone)]."))
-
-// Drops the weights and swims up to the open sea straight above.
-/mob/living/human/proc/seabed_ascend()
-	var/turf/T = get_turf(src)
-	if (!sea_layer_cell(T) || (T.iscovered() && !submerged_built_hull_deck(T)))
-		to_chat(src, SPAN_WARNING("You are not out on the seabed."))
-		return FALSE
-	var/turf/up = locate(T.x, T.y, multiz_level_above(T.z))
-	if (!sea_layer_open_surface(up) || up.iscovered())
-		to_chat(src, SPAN_WARNING("Something floats on the water above you. Swim clear of it first."))
-		return FALSE
-	visible_message(SPAN_NOTICE("[src] drops a pair of lead weights and kicks for the surface."))
-	if (!do_after(src, SEABED_ASCENT_TIME, src))
-		return FALSE
-	T = get_turf(src)
-	up = sea_layer_cell(T) ? locate(T.x, T.y, multiz_level_above(T.z)) : null
-	if (!sea_layer_open_surface(up) || up.iscovered())
-		return FALSE
-	forceMove(up)
-	to_chat(src, SPAN_NOTICE("You break the surface. The suit keeps you afloat while your air lasts: find a boat or the shore."))
-	return TRUE
 
 // ---- Diving gear ----
 
@@ -264,7 +151,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	var/mob/living/human/H = usr
 	if (!istype(H) || H.wear_suit != src || H.stat || H.restrained())
 		return
-	H.seabed_ascend()
+	H.surface_from_seabed()
 
 /obj/item/clothing/head/pressure_helmet/diving
 	name = "diving helmet"
@@ -327,27 +214,13 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 		return null
 	return B
 
-// The open seabed cell the outer hatch opens onto, or null.
-/// Returns the open sea turf outside the hatch where a diver exits, or null if blocked.
+// The open water the outer hatch opens onto, or null.
+/// Returns the open water turf outside the hatch where a diver exits, or null if blocked.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/lockout_exit()
-	var/turf/here = get_turf(src)
-	if (!here)
-		return null
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
-	if (B && B.storey_dived())
-		return storey_lockout_exit() // submarine_storeys.dm: onto her water storey
-	for (var/d in cardinal)
-		var/turf/N = get_step(here, d)
-		if (!sea_layer_cell(N) || N.iscovered() || N.density)
-			continue
-		var/blocked = FALSE
-		for (var/atom/movable/A in N)
-			if (A.density)
-				blocked = TRUE
-				break
-		if (!blocked)
-			return N
-	return null
+	if (!get_turf(src) || !B || !B.storey_dived())
+		return null
+	return storey_lockout_exit() // submarine_storeys.dm: onto her water storey
 
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/attack_hand(mob/living/human/user)
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
@@ -377,9 +250,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 /// Returns the sea zone a free ascent through the hatch starts from.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/escape_zone()
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
-	if (B && B.storey_dived())
-		return sea_zone_for_storey(B.dive_storey)
-	return sea_zone_of(lockout_exit())
+	return (B && B.storey_dived()) ? sea_zone_for_storey(B.dive_storey) : 0
 
 /// Returns TRUE when user outside can reach the outer hatch: beside it, or swimming beside it at her storey.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/lock_in_reach(mob/living/human/user)
@@ -447,24 +318,13 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	var/turf/exit = lockout_exit()
 	if (!exit)
 		return "Rock or wreckage presses against the outer hatch."
-	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
-	if (B && B.storey_dived())
-		return storey_escape_refusal(exit) // submarine_storeys.dm
-	if (sea_zone_of(exit) > SEA_ZONE_OPEN)
-		return "The boat lies too deep for a free ascent: the sea would kill you on the way up. Wait for rescue, or go out in a suit built for this depth."
-	var/turf/up = locate(exit.x, exit.y, multiz_level_above(exit.z))
-	if (!sea_layer_open_surface(up) || up.iscovered())
-		return "Something floats on the water above the hatch."
-	return null
+	return storey_escape_refusal(exit) // submarine_storeys.dm
 
-// The surface cell a free ascent comes up in.
+// The surface cell a free ascent comes up in: the hatch's exit tile, at the
+// top of the water.
 /// Returns the surface turf above the hatch exit, or null.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/escape_surface()
-	var/turf/exit = lockout_exit()
-	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
-	if (B && B.storey_dived())
-		return exit // the same tile, at the top of the water
-	return exit ? locate(exit.x, exit.y, multiz_level_above(exit.z)) : null
+	return lockout_exit()
 
 // The escape trunk: floods the chamber and lets a crew member without a suit
 // make a free ascent to the surface.
@@ -514,11 +374,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 		return FALSE
 	if (outer_dogged)
 		set_dogged(FALSE)
-	if (B.storey_dived())
-		return storey_lock_out(user, exit) // submarine_storeys.dm: into her water storey
-	user.forceMove(exit)
-	to_chat(user, SPAN_NOTICE("The outer hatch swings open and you step out onto the seabed."))
-	return TRUE
+	return storey_lock_out(user, exit) // submarine_storeys.dm: into her water storey
 
 // Lets a diver in from the seabed and blows the chamber dry with bank air,
 // or pumps it out by hand when the bank is short.
@@ -549,7 +405,6 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 
 #undef SEABED_CRUSH_WEAR
 #undef SEABED_LOCKOUT_TIME
-#undef SEABED_ASCENT_TIME
 #undef SEABED_REFILL_TIME
 #undef SEABED_HAND_PUMP_TIME
 #undef SEABED_DOG_TIME

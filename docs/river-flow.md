@@ -110,22 +110,21 @@ direction per tile is cached in the lazy list `rip_shore_cache`. Checks are in
 
 ## Free diving
 
-A swimmer in the open sea over the sea layer may **Dive** (IC verb) to the
-seabed straight below on one held breath, the same pool the swimming skill
-sets (10 s at 100, 60 s at 250; code/modules/1713/machinery/modular_vehicles/ships/free_diving.dm).
-The dive takes 2 s and two seconds of breath; it needs a rested swimmer
-(tiredness under 80, breath at least half full). `free_diving` makes
-`can_walk_seabed()` true, and the sea layer's `CanPass` asks
-`seabed_zone_allowed()`: the shelf for anyone, open water from skill 200, the
-deep and the abyss only for sealed suits. On the seabed the diver swims at
-the surface swimming speed (20 ds a step divided by skill, floor 8), not the
-3 ds a suit walks, and `outside_exposure_step` leaves the breathing to
-`free_dive_tick`. **Surface** takes 3 s from the shelf and 6 s from open
-water, spending breath on the way. When the breath runs out the diver is
-forced up with 20 oxygen damage, or drowns in place at 10 a second under a
-hull; anyone unconscious down there drowns. Each dive trains swimming like
-surface water (the seabed is its own kind for the first-swim lesson), open
-water 1.5x. Suited divers may use Dive too, and Surface drops their weights.
+A swimmer in deep open water may **Dive** (IC verb or HUD down) down the water
+storeys under them on one held breath, the same pool the swimming skill sets
+(10 s at 100, 60 s at 250; code/modules/1713/machinery/modular_vehicles/ships/free_diving.dm
+and code/modules/multiz/storey_sea_diving.dm, see `docs/rock-storeys.md`,
+"Divers on the water storeys"). Each storey down takes 2 s and two seconds of
+breath; the first needs a rested swimmer (tiredness under 80, breath at least
+half full). How deep a free diver may go comes from the zone of the storey
+(`free_dive_zone_limit`): the shelf for anyone, open water from skill 200, a
+scuba set or a diving bell, the deep and the abyss only for sealed suits.
+`outside_exposure_step` leaves the breathing to `free_dive_tick`. **Surface**
+takes at least 3 s, a second a storey, spending breath on the way. When the
+breath runs out the diver is forced up with 20 oxygen damage, or drowns in
+place at 10 a second under a hull; anyone unconscious down there drowns. Each
+dive trains swimming. Suited divers may use Dive too, and Surface drops their
+weights.
 
     python3 tests/ecology_spawning/run_linux.py . tests/river_flow/dive_probe.dm
 

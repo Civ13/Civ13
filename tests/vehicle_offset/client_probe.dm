@@ -107,7 +107,7 @@ var/global/datum/vehicle_client_probe/vehicle_client_probe = new
 	return T
 
 /datum/vehicle_client_probe/proc/surface_z()
-	return map.sea_layer_surface_z || 2
+	return 2
 
 /datum/vehicle_client_probe/proc/take_body(turf/T)
 	if(headless)

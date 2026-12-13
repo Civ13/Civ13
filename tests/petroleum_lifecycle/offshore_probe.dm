@@ -185,7 +185,6 @@ var/offshore_runtime_error = FALSE
 	offshore_check(R.fluid_supply_holder() == buffer.reagents, "pipes still use the original wellhead tank")
 	qdel(R)
 	map = new /obj/map_metadata/offshore_probe
-	map.sea_layer_surface_z = 0
 	// The shore-distance rule is for maps that dive no storeys.
 	map.storey_diving = FALSE
 	var/turf/near = new /turf/floor/beach/water/deep/saltwater(locate(10, 4, 1))

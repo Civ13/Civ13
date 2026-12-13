@@ -3,9 +3,8 @@
 // ------------------------------------------------------------
 // A torpedo tube fitted in a submarine's bow sections (sheet fitting "T")
 // fires along her heading, not the way it was trained on deck. Submerged she
-// fires from periscope depth: the torpedo runs on the surface straight above
-// her bow, or along the sea layer when something floats there, where it can
-// strike another submerged boat.
+// fires from periscope depth: the torpedo runs just under the surface straight
+// above her bow (torpedo_storeys.dm has the deeper runs).
 //
 // The tube is also a way out for a diver: an empty tube floods and a sealed
 // diver squeezes out of its muzzle onto the seabed. It is slow, one diver at
@@ -111,12 +110,7 @@
 	var/turf/T = B ? sub_bow_cell(B) : null
 	if (T && B.storey_dived())
 		return tube_storey_exit(B, T) // torpedo_storeys.dm: open water at her storey
-	if (!T || !sea_layer_cell(T) || T.iscovered() || T.density)
-		return null
-	for (var/atom/movable/A in T)
-		if (A.density)
-			return null
-	return T
+	return null
 
 // Why a diver cannot use the tube now, or null.
 /// Returns why nobody can lock through the tube now, or null.

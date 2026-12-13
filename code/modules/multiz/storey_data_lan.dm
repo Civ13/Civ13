@@ -6,13 +6,13 @@
 // only the data cable of its own storey, and terminals, computers, modems and
 // routers plug into the cable of the storey they stand on.
 //
-// On lands with no sea layer the seabed is the bottom water storey of a tile
+// The seabed is the bottom water storey of a tile
 // (storey_sea_columns.dm). Sealed data cable goes under the water only on
 // the bottom, where a diver lays it, and bottom pieces of neighbouring tiles
 // meet even where the bottom drops a storey between them. The data riser
 // joins the sealed cable on the surface of deep water to the sealed cable on
 // the bottom of the same tile, once a screwdriver opens the feedthrough on
-// both, the way the sea layer's riser joins the surface to the seabed below.
+// both.
 // ============================================================
 
 /// Returns TRUE when storey of T is dry floor that takes data cable: the ground for storey 0, or a storey's own floor with room for fittings.
@@ -74,9 +74,7 @@
 /obj/structure/data_lan_cable/proc/data_riser_site()
 	if (!isturf(loc))
 		return FALSE
-	if (!sea_storey_diving_on())
-		return !!civ_data_lan_riser_tile(loc)
-	return !isnull(data_storey_riser_other())
+	return sea_storey_diving_on() && !isnull(data_storey_riser_other())
 
 /// On the water storeys: returns the storey at the other end of this cable's riser (the bottom for a piece on the surface, the surface for one on the bottom), or null.
 /obj/structure/data_lan_cable/proc/data_storey_riser_other()

@@ -59,9 +59,6 @@
 			return "the hull is [S.width] by [S.height] sections; the [plan] is drawn [SUBMARINE_ASSEMBLY_BEAM] sections wide and [wanted] long"
 	else if (beam != SUBMARINE_ASSEMBLY_BEAM || !submarine_class_for_length(length))
 		return "the hull is [S.width] by [S.height] sections; a submarine is [SUBMARINE_ASSEMBLY_BEAM] sections wide and 5 (a Scout) or 7 (an Explorer) long, or as long as the submarine sheet given to her controls"
-	for (var/obj/structure/vehicleparts/frame/F in S.frames)
-		if (sea_layer_cell(get_turf(F)))
-			return "a submarine is put together on the surface, not under the sea"
 	return null
 
 // Turns each surveyed section into its piece of the pen's plan for this

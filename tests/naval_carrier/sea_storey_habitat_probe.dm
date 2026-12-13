@@ -32,7 +32,6 @@
 	return SEA_ZONE_OPEN
 
 /obj/map_metadata/sea_storey_hab_probe_fixture
-	sea_layer_surface_z = 0
 	building_levels = TRUE
 /obj/map_metadata/sea_storey_hab_probe_fixture/New()
 	return
@@ -80,7 +79,7 @@ var/sea_storey_hab_runtime_error = FALSE
 	initialize_persistence_zones()
 	map_storage.record_compiled_dimensions()
 	hull_ledger_timer_off = TRUE
-	sea_storey_hab_check(sea_storey_diving_on() && !sea_layer_z(), "no sea layer: hulls dive down the water storeys")
+	sea_storey_hab_check(sea_storey_diving_on(), "hulls dive down the water storeys")
 
 
 /// Returns a diver of type path put in the water at storey of T.

@@ -1,8 +1,7 @@
 // Holds for hulls already afloat (code/modules/naval/berth_refit_hold.dm): a
 // hull refitted at a berth to a draught with a hold gets that hold laid under
 // her deck from the tiller, floors first and then the hatches; a gangway on a
-// hull with a deck above runs its gangplank over water; foundering carries
-// her hold with her.
+// hull with a deck above runs its gangplank over water.
 /world
 	hub = ""
 	hub_password = ""
@@ -212,40 +211,9 @@ var/naval_runtime_error = FALSE
 	naval_check(!C.gangplank_refusal() && !way.planks.len && C.docking && C.turning_to && !C.order_turn(C.body.heading()), "losing the landing preserves the docking hold")
 	naval_check(C.finish_dock() && C.berth == landing_quay && !C.docking && !C.turning_to, "arrival releases the docking hold")
 
-// Foundering a level down takes her hold, a storey of her own tiles, with her.
-/proc/hold_depth_checks()
-	for (var/x = 48 to 53)
-		for (var/y = 43 to 47)
-			var/turf/bottom = locate(x, y, 1)
-			bottom.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
-			var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/middle = locate(x, y, 2)
-			middle.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
-			middle.depth_zone = SEA_ZONE_OPEN
-			var/turf/surface = locate(x, y, 3)
-			surface.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
-			var/obj/covers/repairedfloor/ship/deck = new(surface)
-			deck.updateturf()
-
-	var/obj/structure/hull_tiller/T = new(locate(48, 43, 3))
-	naval_check(isnull(T.commission("Sounder Hold", EAST)) && T.craft, "depth fixture has a commissioned hull")
-	if (!T.craft)
-		return
-	var/obj/structure/loft/below_deck/hold/hold_floor = below_deck_hold_lay(locate(50, 44, 3))
-	var/datum/craft_body/built/body = T.craft.body
-	var/obj/structure/closet/crate/chest = new(locate(50, 44, 3))
-	chest.storey_fitting_put(-1)
-	var/obj/item/stack/material/wood/manifest = new(chest)
-	var/mob/living/human/naval_probe/inside = new(locate(50, 44, 3))
-	inside.loft_floor = hold_floor
-	inside.loft_hide_from_below()
-	naval_check(hold_floor && body.lower_tile_count() == 1, "she has a hold of one tile")
-	naval_check(body.shift_foundering_level(2, FALSE) && body.z == 2 && T.z == 2 && hold_floor.z == 2 && chest.z == 2 && storey_of(chest) == -1 && inside.z == 2 && storey_of(inside) == -1 && manifest.loc == chest, "main deck, hold, occupants and nested cargo descend as one")
-	naval_check(body.shift_foundering_level(3, TRUE) && body.z == 3 && T.z == 3 && hold_floor.z == 3 && chest.z == 3 && storey_of(chest) == -1 && inside.z == 3 && manifest.loc == chest, "refloat brings her back with her hold and its crew and cargo")
-
 /proc/naval_run()
 	try
 		naval_checks()
-		hold_depth_checks()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

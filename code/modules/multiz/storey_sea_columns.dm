@@ -8,13 +8,10 @@
 // goes down into it.
 //
 // How deep: deep salt water goes by distance to the nearest tile that is not
-// deep water, the same rings the sea layer's zones use (seabed.dm), so the
-// coast shelves off into open water, the deep and the abyss far out. The
-// land's seeded noise moves the bottom up or down a little for banks,
-// seamounts and trenches. Deep lakes and rivers go down one to three storeys.
-//
-// Gaia's sea layer (sea_layer.dm) keeps working beside this until migration
-// moves what lies on it onto these storeys (phase 2b, slice 5).
+// deep water, so the coast shelves off into open water, the deep and the
+// abyss far out. The land's seeded noise moves the bottom up or down a little
+// for banks, seamounts and trenches. Deep lakes and rivers go down one to three
+// storeys.
 
 // Storeys of the seabed at the near and far edge of each zone.
 #define SEA_SHELF_TOP -2
@@ -37,7 +34,7 @@
 // otherwise the seabed storey (negative).
 /turf/var/tmp/sea_seabed_cache = 0
 
-/// Returns TRUE when T is deep water on the surface that has a water column under it (not the sea layer's own water).
+/// Returns TRUE when T is deep water on the surface that has a water column under it.
 /proc/sea_column_water(turf/T)
 	if (istype(T, /turf/floor/beach/water/ice/deep) || istype(T, /turf/floor/beach/water/ice/salty/deep))
 		return TRUE // frozen over, but the column under the ice is the same
@@ -51,7 +48,7 @@
 /proc/sea_distance_water(turf/T)
 	return sea_column_water(T)
 
-/// Returns how many 4-way steps T lies from the nearest tile on its level that is not water (sea_distance_water), up to SEA_ABYSS_FAR. The same rings as the sea layer's zones (seabed_zone_pass).
+/// Returns how many 4-way steps T lies from the nearest tile on its level that is not water (sea_distance_water), up to SEA_ABYSS_FAR.
 /proc/sea_land_distance(turf/T)
 	for (var/r in 1 to SEA_ABYSS_FAR)
 		for (var/dx in -r to r)
