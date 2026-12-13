@@ -169,8 +169,11 @@
 			return
 		user.drop_from_inventory(W)
 		qdel(W)
+		var/was_cold = is_cold()
 		cold += added
 		start_melting()
+		if (!was_cold)
+			food_keeping_changed(src)
 		to_chat(user, SPAN_NOTICE("You pack \the [W] into \the [src]."))
 		return
 	return ..()
@@ -223,6 +226,8 @@
 	if (get_temp(src) <= 0)
 		return
 	cold = max(0, cold - 1)
+	if (cold <= 0)
+		food_keeping_changed(src) // melted out: food ages like ordinary storage again
 
 // ---- cut ice -----------------------------------------------------------------------
 

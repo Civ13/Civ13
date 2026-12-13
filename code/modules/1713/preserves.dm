@@ -238,6 +238,7 @@
 	S.desc = "[S.desc] It has been pickled in vinegar and salt, and will keep."
 	S.decay = 0
 	S.decaytimer = 0
+	S.food_decay() // paused for good
 	S.rots = FALSE
 	S.satisfaction = max(S.satisfaction, 4)
 	if (S.reagents)
@@ -286,7 +287,7 @@
 	if (!is_open_container())
 		to_chat(user, SPAN_WARNING("Take the cover off \the [src] first."))
 		return FALSE
-	if (B.rotten || (B.decay > 0 && B.decaytimer >= B.decay))
+	if (B.rotten || (B.decay > 0 && B.food_age() >= B.decay))
 		to_chat(user, SPAN_WARNING("The bread has already spoiled."))
 		return FALSE
 	if (reagents.get_reagent_amount("jam") < JAM_PER_TOAST)
@@ -303,7 +304,8 @@
 		B.loft_item_copy_to(J)
 	// A topping cannot extend the bread's remaining shelf life.
 	if (B.decay > 0)
-		J.decaytimer = max(0, J.decay - (B.decay - B.decaytimer))
+		J.decaytimer = max(0, J.decay - (B.decay - B.food_age()))
+		J.food_decay()
 	// The toast keeps whatever was in the slice (bread left after bites, anything
 	// added with a dropper) on top of its own jam layer (#6283).
 	B.transfer_reagents_to_spread(J.reagents, J.reagents.total_volume)

@@ -717,7 +717,8 @@
 		return
 	var/obj/item/weapon/reagent_containers/food/snacks/sausage/sausage = new /obj/item/weapon/reagent_containers/food/snacks/sausage(user.loc)
 	if (mince.decay > 0)
-		sausage.decaytimer = mince.decaytimer * sausage.decay / mince.decay
+		sausage.decaytimer = mince.food_age() * sausage.decay / mince.decay
+		sausage.food_decay()
 	// Set its rotten appearance before replacing the default contents with the mince.
 	if (mince.rotten)
 		sausage.rot()

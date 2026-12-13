@@ -26,8 +26,7 @@ class CoolCellarsSource(unittest.TestCase):
 
     def test_food_hook(self):
         food = read('code/modules/reagents/reagent_containers/food.dm')
-        self.assertIn('var/decay_before = decaytimer', food)
-        self.assertIn('cool_cellar_decay_step(src, decaytimer - decay_before)', food)
+        self.assertIn('return cool_cellar_decay_step(src, step)', food)
 
 
 if __name__ == '__main__':

@@ -432,7 +432,7 @@
 			counts[I.name] = (counts[I.name] || 0) + 1
 			if (istype(I, /obj/item/weapon/reagent_containers/food))
 				var/obj/item/weapon/reagent_containers/food/F = I
-				if (F.rotten || (F.decay > 0 && F.decaytimer >= F.decay * 0.75))
+				if (F.rotten || (F.decay > 0 && F.food_age() >= F.decay * 0.75))
 					spoiling |= F.name
 		if (!counts.len)
 			parts += "[capitalize(S.smart_label)] is empty."

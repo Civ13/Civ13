@@ -707,6 +707,7 @@ var/global/list/civil_defence_filters
 			to_chat(user, SPAN_WARNING("Pack some food or water into \the [src] first."))
 		return FALSE
 	sealed = TRUE
+	food_keeping_changed(src)
 	if (user)
 		to_chat(user, SPAN_NOTICE("You seal \the [src]. What is sealed in it will not spoil."))
 	return TRUE
@@ -749,7 +750,7 @@ var/global/list/civil_defence_filters
 	new /obj/item/weapon/reagent_containers/food/drinks/can/water(src)
 	new /obj/item/weapon/reagent_containers/food/drinks/can/water(src)
 
-// TRUE when food in A keeps: A is a sealed ration box. Hooked from food_decay().
+// TRUE when food in A keeps: A is a sealed ration box. Hooked from food_decay_step().
 /// Returns TRUE when A is a civil defence ration pack that is still sealed.
 /proc/civil_defence_rations_keep(atom/A)
 	var/obj/item/civil_defence_rations/R = A
