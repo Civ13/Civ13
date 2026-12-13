@@ -53,6 +53,24 @@
 	initial_health = health
 	density = FALSE
 	opacity = FALSE
+	trapdoor_cover_refresh(src)
+
+/obj/structure/simple_door/key_door/anyone/trapdoor/after_load()
+	..()
+	trapdoor_cover_refresh(src)
+
+/obj/structure/simple_door/key_door/anyone/trapdoor/Destroy()
+	trapdoor_cover_clear_images(src)
+	return ..()
+
+// A rug or heavy furniture over it hides it (trapdoor_covers.dm).
+/obj/structure/simple_door/key_door/anyone/trapdoor/Crossed(atom/movable/AM)
+	. = ..()
+	trapdoor_cover_crossed(src, AM)
+
+/obj/structure/simple_door/key_door/anyone/trapdoor/Uncrossed(atom/movable/AM)
+	. = ..()
+	trapdoor_cover_refresh(src)
 
 // ---- finding trapdoors ----------------------------------------------------------
 
@@ -89,6 +107,7 @@
 	opacity = FALSE
 	..()
 	update_fitting_overlays()
+	trapdoor_cover_refresh(src)
 	trapdoor_recheck_loose_cargo(loc)
 
 // Opening and dismantling remove support without moving the cargo. Replay the
@@ -107,6 +126,13 @@
 	opacity = FALSE
 	..()
 	update_fitting_overlays()
+	trapdoor_cover_refresh(src)
+
+// A rug over it slides off and drops through as it opens (trapdoor_covers.dm).
+/obj/structure/simple_door/key_door/anyone/trapdoor/Open()
+	trapdoor_cover_shed_rug(src)
+	..()
+	trapdoor_cover_refresh(src)
 
 // Opening it under someone would drop them, so it stays shut while anyone
 // stands on it.
@@ -115,6 +141,13 @@
 		if (user)
 			to_chat(user, SPAN_WARNING((user.loc == loc) ? "You are standing on \the [src]. Step off it first." : "Someone is standing on \the [src]."))
 		return FALSE
+	// Heavy furniture holds it shut; from above, a rug must come off first (trapdoor_covers.dm).
+	if (!state)
+		var/cover_refusal = trapdoor_cover_open_refusal(src, user)
+		if (cover_refusal)
+			if (user)
+				to_chat(user, SPAN_WARNING(cover_refusal))
+			return FALSE
 	return ..()
 
 /// Returns TRUE when someone stands on trapdoor D: on its tile, and on its storey when it is laid over stairs between storeys.

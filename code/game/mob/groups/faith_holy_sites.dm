@@ -67,7 +67,7 @@ var/global/list/faith_site_markers = null
 // The faith's look on the altar once the registry can be read (religions.dm).
 /obj/structure/altar/proc/faith_altar_dress(list/look)
 	name = "[religion]'s altar"
-	desc = "This is a altar dedicated to the [religion] religion."
+	desc = "This is an altar dedicated to the [religion] religion."
 	var/image/overc = image("icon" = icon, "icon_state" = "thin_banner_1")
 	overc.color = look["color2"]
 	overlays += overc

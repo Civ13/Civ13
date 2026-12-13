@@ -74,6 +74,7 @@
 	id = "wallpaper_paste"
 	result = "wallpaper_paste"
 	required_reagents = list("flour" = 1, "water" = 2)
+	inhibitors = list("enzyme" = 1) // leaves flour, water and enzyme to brew wheat beer
 	result_amount = 3
 
 /obj/item/wallpaper_roll

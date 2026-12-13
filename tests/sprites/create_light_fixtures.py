@@ -8,15 +8,20 @@ stone/fat tones follow icons/obj/fat_lights.dmi.
 State names: "X" is unlit with candles or oil in it, "X_on" is lit (a short
 flicker loop with a warm glow), "X_empty" is a candle holder with no candles.
 The 19th-century kerosene and gas lights have no "_empty" state; a gas flame
-burns steadier and whiter than a candle, with a blue base.
+burns steadier and whiter than a candle, with a blue base. The 20th-century
+electric lights are steady, so their "X_on" is a single frame with a cooler
+white glow, and their "X_empty" has no bulb or tube fitted.
 
   ceiling (1 dir, all pixels in the top rows so a person below stays clickable)
     hanging_fat_lamp, hanging_bronze_lamp, candle_wheel, crystal_chandelier,
-    kerosene_pendant, gasolier
+    kerosene_pendant, gasolier, electric_pendant, electric_chandelier,
+    tube_fitting
   wall (4 dirs in BYOND order S, N, E, W; the dir is the side the wall is on)
-    wall_oil_lamp, candle_sconce, mirror_sconce, kerosene_wall_lamp, gas_bracket
+    wall_oil_lamp, candle_sconce, mirror_sconce, kerosene_wall_lamp, gas_bracket,
+    electric_sconce
   floor (1 dir)
-    bronze_lampstand, pricket_stand, floor_candelabrum, gas_standard
+    bronze_lampstand, pricket_stand, floor_candelabrum, gas_standard,
+    electric_standard
   table / handheld (1 dir)
     clay_oil_lamp, rushlight, candlestick, brass_candelabrum,
     kerosene_table_lamp
@@ -71,6 +76,18 @@ GAS_CORE, GAS_BASE = (255, 255, 244), (168, 206, 255)
 GAS_GLOW = (255, 216, 140)
 GAS_FLICKER = [1.0, 0.93, 0.97]
 GLASS_EDGE = (84, 120, 150)      # the side of a chimney in front of bright metal
+BULB = [(132, 150, 166), (204, 220, 230), (246, 250, 252)]      # shade, body, light
+BULB_LIT = [(255, 238, 176), (255, 252, 232), (255, 255, 255)]
+ELEC_FROST_LIT = [(236, 220, 172), (255, 246, 212), (255, 255, 244)]
+ELEC_GLOW = (255, 244, 212)      # a steady cool-warm white, not flame orange
+TUBE = [(160, 170, 182), (222, 228, 234), (250, 252, 252)]
+TUBE_LIT = [(170, 208, 255), (226, 242, 255), (255, 255, 255)]
+TUBE_GLOW = (198, 226, 255)
+GREEN = [(20, 66, 50), (34, 100, 74), (58, 138, 102), (132, 196, 160)]
+FLEX = [(66, 46, 34), (112, 84, 58)]
+CREAM = [(170, 142, 100), (208, 186, 144), (234, 218, 182), (248, 240, 214)]
+CREAM_LIT = [(236, 184, 108), (255, 222, 150), (255, 240, 192), (255, 252, 228)]
+SOCKET = (36, 26, 24)            # the dark mouth of an empty lampholder
 
 
 def X(d, s):
@@ -88,6 +105,7 @@ class Art:
         self.flames = []       # (x, y, radius, alpha)
         self.drops = []
         self.gas = False       # a steady, whiter gas glow
+        self.glow = None       # an electric light's own glow colour
 
     # ---- primitives
     def p(self, x, y, c):
@@ -250,12 +268,49 @@ class Art:
         mid = (x0 + x1) // 2
         self.gas_light(cells, [mid, mid + 1] if (x1 - x0) % 2 else mid, y1 - 1, 5.0, 112)
 
+    # ---- electric
+    def bulb(self, x, y, halves, radius, alpha):
+        """A glass bulb around columns x and x + 1, halves[i] wide each side on
+        row y + i. Nothing is drawn when no bulb is fitted."""
+        if not self.candles:
+            return
+        pal = BULB_LIT if self.on else BULB
+        last = len(halves) - 1
+        for i, w in enumerate(halves):
+            lo, hi = x + 1 - w, x + w
+            for xx in range(lo, hi + 1):
+                k = 2 if xx == lo else 0 if xx == hi or (i == last and last) else 1
+                self.p(xx, y + i, pal[k])
+                if self.on:
+                    self.hot.add((xx, y + i))
+        if not self.on and len(halves) > 2:
+            self.p(x, y + 1, BULB[2])          # the glint on a clear bulb
+            self.p(x + 1, y + 1, BULB[0])      # and the filament behind it
+        if self.on:
+            self.glow = ELEC_GLOW
+            self.flames.append((x + 0.5, y + last / 2.0, radius, alpha))
+
+    def bell(self, x, y, halves):
+        """A frosted glass shade around columns x and x + 1 that opens downward;
+        with no bulb its mouth is dark."""
+        pal = ELEC_FROST_LIT if self.on else FROST
+        last = len(halves) - 1
+        for i, w in enumerate(halves):
+            lo, hi = x + 1 - w, x + w
+            for xx in range(lo, hi + 1):
+                k = 2 if xx == lo or (i == 0 and xx < hi) else 0 if xx == hi or i == last else 1
+                self.p(xx, y + i, pal[k])
+                if self.on:
+                    self.hot.add((xx, y + i))
+        if not self.candles:
+            self.h(x, x + 1, y + last, SOCKET)
+
     # ---- finish
     def image(self, max_row=SIZE - 1):
         im = Image.new('RGBA', (SIZE, SIZE))
         out = im.load()
         flick = (GAS_FLICKER if self.gas else FLICKER)[self.frame]
-        glow = GAS_GLOW if self.gas else GLOW
+        glow = self.glow or (GAS_GLOW if self.gas else GLOW)
         for (x, y), c in self.px.items():
             if y > max_row:
                 raise ValueError('pixel below row %d' % max_row)
@@ -940,6 +995,181 @@ def gas_standard(a):
     a.outline()
 
 
+# --------------------------------------------------------- electric (1900s)
+
+def electric_pendant(a):
+    """Modern: a green enamel coolie shade on a twisted flex over a pear bulb."""
+    a.zigzag(0, 2, [FLEX[1], FLEX[0]])
+    a.h(14, 17, 3, GREEN[2])               # the shade
+    a.h(14, 15, 3, GREEN[3])
+    a.shaded(11, 20, 4, GREEN, 2)
+    a.h(12, 14, 4, GREEN[3])
+    a.shaded(8, 23, 5, GREEN, 1)
+    a.h(9, 12, 5, GREEN[3])
+    a.shaded(5, 26, 6, GREEN, 1)
+    a.h(6, 10, 6, GREEN[2])
+    a.h(8, 23, 7, ENAMEL[0 if not a.on else 2])    # its white inside, in shadow
+    a.h(8, 12, 7, ENAMEL[1 if not a.on else 3])
+    a.h(14, 17, 7, BRASS[1])               # the lampholder
+    a.h(15, 16, 8, BRASS[2])
+    a.p(15, 8, BRASS[3])
+    if not a.candles:
+        a.h(15, 16, 9, SOCKET)
+    a.bulb(15, 9, [2, 3, 2], 6.0, 128)
+    a.outline()
+
+
+def electric_chandelier(a):
+    """Modern: a brass electrolier, five arms with a bulb in a frosted tulip each."""
+    a.h(13, 18, 0, BRASS[1])               # ceiling rose and stem
+    a.h(14, 15, 0, BRASS[3])
+    shaft(a, BRASS, 1, 7, knops=(1, 5))
+    lamps = [(1, 1, 3), (7, 3, 5), (13, 5, 7)]     # (distance out, arm row, cup row)
+    for s in (-1, 1):
+        for d, arm, cup in lamps[:2]:
+            pal = BRASS[2] if s < 0 else BRASS[1]
+            a.h(X(3, s), X(d + 1 if d > 1 else 12, s), arm, pal)
+        a.p(X(12, s), 2, BRASS[2 if s < 0 else 1])     # the outer arm turns down
+        a.p(X(3, s), 1, BRASS[2 if s < 0 else 1])
+    spots = [(X(14, -1), 3), (X(9, -1), 5), (15, 7), (X(8, 1), 5), (X(13, 1), 3)]
+    for x, cup in spots:
+        a.h(x - 1, x + 2, cup, BRASS[2])   # the cup that holds the tulip
+        a.p(x - 1, cup, BRASS[3])
+        a.p(x + 2, cup, BRASS[0])
+        a.bell(x, cup + 1, [1, 2, 2])
+        a.bulb(x, cup + 4, [1], 3.6, 110)
+    a.outline()
+
+
+def tube_fitting(a):
+    """Modern: a white enamel batten with a fluorescent tube between two holders."""
+    for x in (8, 23):                      # the ceiling fixings
+        a.p(x - 1, 0, TIN[1])
+        a.p(x, 0, TIN[0])
+    a.h(1, 30, 1, ENAMEL[3])               # the batten that houses the choke
+    a.shaded(1, 30, 2, ENAMEL, 1)
+    a.h(13, 18, 1, ENAMEL[1])              # the starter's cover plate
+    a.p(15, 1, TIN[0])
+    for s in (-1, 1):                      # the two tube holders
+        a.v(X(14, s), 3, 9, TIN[2] if s < 0 else TIN[1])
+        a.v(X(13, s), 3, 9, TIN[1] if s < 0 else TIN[0])
+        if not a.candles:
+            a.v(X(12, s), 6, 8, TIN[0])    # the empty lampholder and its pin slot
+            a.p(X(12, s), 7, SOCKET)
+    if a.candles:
+        pal = TUBE_LIT if a.on else TUBE
+        a.h(4, 27, 6, pal[1 if a.on else 2])
+        a.h(4, 27, 7, pal[2 if a.on else 1])
+        a.h(4, 27, 8, pal[1 if a.on else 0])
+        for x in (4, 27):                  # the end caps
+            a.v(x, 6, 8, TIN[3 if x == 4 else 1])
+        for x in (5, 26):                  # the dark ends of the tube's coating
+            a.v(x, 6, 8, pal[0])
+        if a.on:
+            a.glow = TUBE_GLOW
+            for x in range(5, 27):
+                for y in range(6, 9):
+                    a.hot.add((x, y))
+            for x in range(6, 27, 2):
+                a.flames.append((x, 7.0, 6.5, 170))
+    a.outline()
+
+
+def electric_sconce(a, d):
+    """Modern: a brass wall plate and swan-neck arm, a bulb in a frosted shade."""
+    if d == 'N':
+        a.h(14, 17, 1, BRASS[2])           # the wall plate
+        for y in range(2, 14):
+            a.shaded(13, 18, y, BRASS, 1)
+        a.v(13, 2, 13, BRASS[2])
+        a.h(14, 17, 14, BRASS[0])
+        a.p(14, 2, BRASS[3])               # its screws
+        a.p(17, 13, BRASS[3])
+        a.h(14, 17, 4, BRASS[2])           # the arm, end on, and the lampholder
+        a.h(14, 15, 4, BRASS[3])
+        a.h(14, 17, 5, BRASS[1])
+        a.p(14, 5, BRASS[3])
+        a.bell(15, 6, [2, 3, 4, 4])
+        if not a.candles:
+            a.h(15, 16, 10, BRASS[0])
+        a.bulb(15, 10, [2, 1], 5.0, 130)
+        a.outline()
+    elif d == 'S':
+        a.h(13, 18, 31, BRASS[0])          # top edge of the wall plate
+        a.h(13, 18, 30, BRASS[2])
+        a.h(14, 15, 30, BRASS[3])
+        a.v(15, 19, 29, BRASS[2])          # the arm rising over the shade
+        a.v(16, 19, 29, BRASS[0])
+        a.h(14, 17, 20, BRASS[2])          # the lampholder
+        a.p(14, 20, BRASS[3])
+        a.p(17, 20, BRASS[0])
+        a.bell(15, 21, [2, 3, 4, 4])
+        if not a.candles:
+            a.h(15, 16, 25, BRASS[0])
+        a.bulb(15, 25, [2, 1], 5.0, 130)
+        a.outline()
+    else:
+        a.v(30, 5, 16, BRASS[2])           # the wall plate seen edge on
+        a.v(31, 4, 17, BRASS[0])
+        a.p(30, 5, BRASS[3])
+        a.h(26, 29, 7, BRASS[1])           # the swan-neck arm
+        a.h(24, 26, 6, BRASS[2])
+        a.p(24, 6, BRASS[3])
+        a.v(23, 7, 8, BRASS[2])
+        a.v(24, 7, 8, BRASS[0])
+        a.h(22, 25, 9, BRASS[2])           # the lampholder
+        a.p(22, 9, BRASS[3])
+        a.p(25, 9, BRASS[0])
+        a.bell(23, 10, [2, 3, 4, 4])
+        if not a.candles:
+            a.h(23, 24, 14, BRASS[0])
+        a.bulb(23, 14, [2, 1], 5.0, 130)
+        a.outline()
+
+
+def electric_standard(a):
+    """Modern: a slim brass standard lamp with a cream fabric drum shade."""
+    a.shaded(10, 21, 30, BRASS, 1)         # the round base
+    a.shaded(11, 20, 29, BRASS, 2)
+    a.h(12, 14, 29, BRASS[3])
+    a.shaded(13, 18, 28, BRASS, 1)
+    shaft(a, BRASS, 14, 27, knops=(20, 27))
+    a.h(14, 17, 13, BRASS[1])              # the lampholder under the shade
+    a.h(14, 15, 13, BRASS[3])
+    pal = CREAM_LIT if a.on else CREAM
+    inside = (255, 246, 214) if a.on else (92, 72, 54)
+    cells = {}
+    for y in range(3, 13):                 # the drum, a little wider at the foot
+        w = 6 if y < 6 else 7
+        for x in range(X(w, -1), X(w, 1) + 1):
+            t = (x - X(w, -1)) / float(2 * w - 1)
+            if a.on:                       # brightest where the bulb is behind
+                k = 3 if 0.3 < t < 0.7 and 5 <= y <= 9 else 2 if 0.14 < t < 0.86 else 1
+            else:
+                k = 3 if 0.1 < t < 0.3 else 2 if t < 0.6 else 1 if t < 0.86 else 0
+            cells[x, y] = pal[k]
+    for x in range(X(6, -1), X(6, 1) + 1):         # the trim bands
+        cells[x, 3] = pal[2 if x < 16 else 1] if not a.on else pal[1]
+    for x in range(X(7, -1), X(7, 1) + 1):
+        cells[x, 12] = pal[0] if not a.on or x in (X(7, -1), X(7, 1)) else pal[1]
+    for x in range(X(5, -1), X(5, 1) + 1):         # the open top: far rim, inside
+        cells[x, 1] = pal[1]
+    for x in range(X(6, -1), X(6, 1) + 1):
+        cells[x, 2] = inside
+    for xy, c in cells.items():
+        a.p(xy[0], xy[1], c)
+    if a.on:
+        a.hot.update(cells)
+    if a.candles:                          # the crown of the bulb in the opening
+        a.bulb(15, 1, [1, 2], 5.0, 110)
+    else:
+        a.h(15, 16, 2, BRASS[2])
+        a.p(16, 2, BRASS[0])
+    if a.on:                               # the light that spills under the shade
+        a.flames.append((15.5, 14.5, 9.5, 160))
+    a.outline()
+
+
 # name: (draw, has an "_empty" state, wall light, row limit)
 FIXTURES = {
     'hanging_fat_lamp': (hanging_fat_lamp, False, False, CEILING_ROWS),
@@ -962,7 +1192,14 @@ FIXTURES = {
     'gasolier': (gasolier, False, False, CEILING_ROWS),
     'gas_bracket': (gas_bracket, False, True, SIZE),
     'gas_standard': (gas_standard, False, False, SIZE),
+    'electric_pendant': (electric_pendant, True, False, CEILING_ROWS),
+    'electric_chandelier': (electric_chandelier, True, False, CEILING_ROWS),
+    'tube_fitting': (tube_fitting, True, False, CEILING_ROWS),
+    'electric_sconce': (electric_sconce, True, True, SIZE),
+    'electric_standard': (electric_standard, True, False, SIZE),
 }
+STEADY = {'electric_pendant', 'electric_chandelier', 'tube_fitting', 'electric_sconce',
+          'electric_standard'}      # electric light: "_on" is one frame
 DIRS = ['S', 'N', 'E', 'W']     # BYOND order for a 4-direction state
 
 
@@ -983,7 +1220,7 @@ def build():
     for name, (_, empty, wall, _) in FIXTURES.items():
         modes = [('', 'off'), ('_on', 'on')] + ([('_empty', 'empty')] if empty else [])
         for suffix, mode in modes:
-            frames = FRAMES if mode == 'on' else 1
+            frames = FRAMES if mode == 'on' and name not in STEADY else 1
             dirs = DIRS if wall else [None]
             images = [draw(name, mode, f, d) for f in range(frames) for d in dirs]
             states.append((name + suffix, len(dirs), frames, images))
@@ -1056,6 +1293,9 @@ def write_preview(path, states, scale=4):
         ('CEILING (1800s)', ['kerosene_pendant', 'gasolier']),
         ('WALL (1800s)', ['kerosene_wall_lamp']), ('WALL (1800s)', ['gas_bracket']),
         ('FLOOR, TABLE / HANDHELD (1800s)', ['gas_standard', 'kerosene_table_lamp']),
+        ('CEILING (1900s)', ['electric_pendant', 'electric_chandelier', 'tube_fitting']),
+        ('WALL (1900s)', ['electric_sconce']),
+        ('FLOOR (1900s)', ['electric_standard']),
     ]
     row_h = label + 14 + tile + pad
     width = 12 * (tile + pad) + pad

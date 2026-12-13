@@ -865,7 +865,7 @@
 
 /obj/item/clothing/under/ww2/japuni_navy
 	name = "japanese naval uniform"
-	desc = "A imperial japanese navy uniform."
+	desc = "An imperial japanese navy uniform."
 	icon_state = "ww2_japuni_navy"
 	item_state = "ww2_japuni_navy"
 	var/rolled = FALSE
@@ -3039,7 +3039,7 @@ obj/item/clothing/accessory/storage/webbing/ww1/ww2/stormgroup/Scout
 
 /obj/item/clothing/suit/storage/coat/ww2/expensivecoat
 	name = "fancy  coat"
-	desc = "A expensive coat made from wool and leather."
+	desc = "An expensive coat made from wool and leather."
 	icon_state = "expensivecoat"
 	item_state = "expensivecoat"
 	body_parts_covered = UPPER_TORSO||ARMS

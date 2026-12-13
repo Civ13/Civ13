@@ -50,12 +50,12 @@
 
 /mob/living/simple_animal/hostile/gorilla/gigantopithecus/bigfoot
 	name = "bigfoot"
-	desc =  "A elusive creatures of myth, long believed to be surviving members of a dying race."
+	desc =  "Elusive creatures of myth, long believed to be surviving members of a dying race."
 	behaviour = "scared"
 
 /mob/living/simple_animal/hostile/gorilla/gigantopithecus/yeti
 	name = "yeti"
-	desc =  "A elusive creatures of myth, you would be lucky to have never encountered its predatory appetite."
+	desc =  "An elusive creature of myth, you would be lucky to have never encountered its predatory appetite."
 	icon_state = "yeti"
 	icon_living = "yeti"
 	icon_dead = "yeti_dead"

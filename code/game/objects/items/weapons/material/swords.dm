@@ -615,7 +615,7 @@ obj/item/weapon/material/sword/rapier/iron
 //////////////////////////////////GAME OF THRONES////////////////////////////////////////
 /obj/item/weapon/material/sword/longclaw
 	name = "longclaw"
-	desc = "The Longclaw is a ancestral Valyrian steel bastard sword from the house of mormont."
+	desc = "The Longclaw is an ancestral Valyrian steel bastard sword from the house of mormont."
 	icon_state = "longclaw"
 	item_state = "longsword"
 	throw_speed = 2

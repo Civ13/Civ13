@@ -201,7 +201,7 @@
 
 /obj/item/weapon/material/shovel/trench/foldable/etool
 	name = "foldable entrenching tool"
-	desc = "A foldable shovel used for digging dirt and moving dirt. It can be also as a improvised hatchet."
+	desc = "A foldable shovel used for digging dirt and moving dirt. It can be also as an improvised hatchet."
 	icon_state = "etool"
 	usespeed = 0.8
 	chopping_speed = 3.1
@@ -454,7 +454,7 @@
 /obj/item/weapon/chisel/metal
 	name = "iron chisel"
 	tool_material = "iron"
-	desc = "A iron chisel, for carving stone walls."
+	desc = "An iron chisel, for carving stone walls."
 	icon = 'icons/obj/items.dmi'
 	icon_state = "chisel_metal"
 	force = 2.25

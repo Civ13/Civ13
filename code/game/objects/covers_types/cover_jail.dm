@@ -70,7 +70,7 @@
 
 /obj/covers/jail/woodjail
 	name = "wood jail bars"
-	desc = "To keep prisoners in."
+	desc = "To keep prisoners in. Bars hold up the roof over a cell, but no storey above it."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "woodjail"
 	passable = TRUE
@@ -90,7 +90,7 @@
 
 /obj/covers/jail/steeljail
 	name = "steel jail bars"
-	desc = "To keep prisoners in better."
+	desc = "To keep prisoners in better. Bars hold up the roof over a cell, but no storey above it."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "steeljail"
 	passable = TRUE

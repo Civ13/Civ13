@@ -604,7 +604,7 @@
 
 /obj/item/stack/sausagecasing
 	name = "Sausage Casing"
-	desc = "A casing made from a animals stomach to hold meat."
+	desc = "A casing made from an animal's stomach to hold meat."
 	icon = 'icons/obj/complex_foods.dmi'
 	icon_state = "sausage_casing"
 	force = 0
