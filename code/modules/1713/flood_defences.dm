@@ -361,7 +361,7 @@
 
 /obj/structure/reagent_dispensers/cistern
 	name = "cistern"
-	desc = "A stone tank lined with lime plaster to hold water. Rain falling on it, and on the roofs around it through their gutters, runs in and keeps for the dry months. Draw from it with a bucket."
+	desc = "A stone tank lined with lime plaster to hold water. Rain falling on it, and on the roofs around it through their gutters, runs in and keeps for the dry months. Draw from it with a bucket. Set up on an upper storey, it feeds the water pipes beside it on that storey and on the storeys below."
 	icon = 'icons/obj/flood_defences.dmi'
 	icon_state = "cistern0"
 	anchored = TRUE
@@ -381,15 +381,18 @@
 	..()
 	last_collection_tick = world.time
 	processing_objects |= src
+	LAZYDISTINCTADD(aqueduct_cisterns, src)
 	cistern_update_icon()
 
 /obj/structure/reagent_dispensers/cistern/on_runtime_spawn()
 	..()
 	processing_objects |= src
+	LAZYDISTINCTADD(aqueduct_cisterns, src)
 	cistern_update_icon()
 
 /obj/structure/reagent_dispensers/cistern/Destroy()
 	processing_objects -= src
+	LAZYREMOVE(aqueduct_cisterns, src)
 	return ..()
 
 /// Updates the cistern icon to match how full it is.

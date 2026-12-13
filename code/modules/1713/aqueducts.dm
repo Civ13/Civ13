@@ -17,6 +17,14 @@
 // intake on fouled water, fouls the water from there on, and every fountain
 // below gives foul water. Breaking a piece cuts everything below it.
 //
+// Pieces and fixtures built up on a storey (storey_fittings.dm) join only the
+// pieces and fixtures of their own storey. A floor sleeve pair
+// (building_services.dm) carries the water one storey down, and up one only
+// where the water stands as high as that storey: it never climbs above the
+// level it came in at. To get water higher, pump it in a factory pipe, or fill
+// a header cistern up there; a cistern holding water on a storey feeds the
+// pipes beside it from its own height (aqueduct_header_cisterns).
+//
 // The network is walked once a minute from each intake, at most
 // AQUEDUCT_WALK_LIMIT pieces, so a town's water costs a few hundred steps a
 // minute and nothing in between.
@@ -33,6 +41,8 @@ var/global/aqueduct_revision = 0
 var/global/list/aqueduct_intakes = list()
 var/global/list/aqueduct_wet_pieces = list()
 var/global/aqueduct_last_flow = -600
+// Every stone cistern, lazily made: those up on a storey are header cisterns.
+var/global/list/aqueduct_cisterns
 
 // ---- pieces ---------------------------------------------------------------
 
@@ -91,10 +101,11 @@ var/global/aqueduct_last_flow = -600
 	overlays.Cut()
 	var/junction = 0
 	var/turf/T = get_turf(src)
+	var/storey = storey_of(src)
 	if (T)
 		for (var/d in cardinal)
 			var/turf/N = get_step(T, d)
-			if (aqueduct_piece_at(N) || aqueduct_joining_fixture_at(N))
+			if (aqueduct_piece_at(N, null, storey) || aqueduct_joining_fixture_at(N, storey))
 				junction |= d
 	if (junction_icon)
 		icon_state = "[junction_prefix][junction]"
@@ -107,7 +118,7 @@ var/global/aqueduct_last_flow = -600
 	// even when the fixture lies lower than the channel (a sewer drain).
 	if (junction_icon && T)
 		for (var/d in cardinal)
-			var/obj/structure/S = (junction & d) ? aqueduct_joining_fixture_at(get_step(T, d)) : null
+			var/obj/structure/S = (junction & d) ? aqueduct_joining_fixture_at(get_step(T, d), storey) : null
 			if (!S)
 				continue
 			var/back = turn(d, 180)
@@ -133,8 +144,8 @@ var/global/aqueduct_last_flow = -600
 		// cardinal pieces (aqueduct_walk), so they never draw one.
 		for (var/d in list(NORTHEAST, SOUTHEAST, NORTHWEST, SOUTHWEST))
 			var/turf/F = get_step(T, d)
-			var/obj/structure/S = aqueduct_joining_fixture_at(F)
-			if (!S || istype(S, /obj/structure/aqueduct_intake) || (wet ? aqueduct_wet_side_joined(F) : aqueduct_side_joined(F)))
+			var/obj/structure/S = aqueduct_joining_fixture_at(F, storey)
+			if (!S || istype(S, /obj/structure/aqueduct_intake) || (wet ? aqueduct_wet_side_joined(F, storey) : aqueduct_side_joined(F, null, storey)))
 				continue
 			var/joint = (d == NORTHEAST || d == SOUTHWEST) ? 5 : 6
 			aqueduct_add_diagonal_part("[junction_prefix]_diag[d]", "water_diag[d]", layer, 0, 0)
@@ -172,7 +183,7 @@ var/global/aqueduct_last_flow = -600
 	var/refresh_joins = FALSE
 	if (flow_changed && junction_icon && T)
 		for (var/d in cardinal)
-			if (aqueduct_joining_fixture_at(get_step(T, d)))
+			if (aqueduct_joining_fixture_at(get_step(T, d), storey_of(src)))
 				refresh_joins = TRUE
 				break
 	if (refresh_joins)
@@ -185,16 +196,17 @@ var/global/aqueduct_last_flow = -600
 // or null if the water can't enter it.
 /// Returns the water level the aqueduct carries onward from level.
 /obj/structure/aqueduct/proc/carry_level(level)
-	return aqueduct_route_level(get_turf(src), level, raised, underground)
+	return aqueduct_route_level(get_turf(src), level, raised, underground, storey_of(src))
 
 /// Returns the water level an aqueduct would have at turf T, or null when the terrain is too high.
-/proc/aqueduct_route_level(turf/T, level, raised, underground)
-	var/h = terrain_height_at(T)
-	if (underground)
+/// Up on a storey the piece stands STOREY_HEIGHT_LEVELS a storey above the ground, and even a pipe takes only water that stands that high.
+/proc/aqueduct_route_level(turf/T, level, raised, underground, storey = 0)
+	var/h = terrain_height_at(T) + STOREY_HEIGHT_LEVELS * max(0, storey)
+	if (underground && storey <= 0)
 		return level
 	if (h > level)
 		return null
-	return raised ? level : h
+	return (raised || underground) ? level : h
 
 // Something lying in the channel that fouls the water from here on.
 /// Returns TRUE when the aqueduct is fouled, such as by a corpse on it.
@@ -202,11 +214,12 @@ var/global/aqueduct_last_flow = -600
 	var/turf/T = get_turf(src)
 	if (!T)
 		return FALSE
+	var/storey = storey_of(src)
 	for (var/mob/living/L in T)
-		if (L.stat == DEAD)
+		if (L.stat == DEAD && storey_of(L) == storey)
 			return TRUE
 	for (var/obj/item/weapon/reagent_containers/food/snacks/poo/P in T)
-		if (!istype(P, /obj/item/weapon/reagent_containers/food/snacks/poo/fertilizer))
+		if (!istype(P, /obj/item/weapon/reagent_containers/food/snacks/poo/fertilizer) && storey_of(P) == storey)
 			return TRUE
 	return FALSE
 
@@ -271,60 +284,83 @@ var/global/aqueduct_last_flow = -600
 	junction_prefix = "pipe_lead"
 	lead_chance = 25
 
-/// Returns the aqueduct piece on turf T other than except, or null.
-/proc/aqueduct_piece_at(turf/T, obj/structure/aqueduct/except)
+/// Returns the aqueduct piece on storey of turf T (the ground by default) other than except, or null.
+/proc/aqueduct_piece_at(turf/T, obj/structure/aqueduct/except, storey = 0)
 	if (!T)
 		return null
 	for (var/obj/structure/aqueduct/P in T)
-		if (P != except && !QDELETED(P))
+		if (P != except && !QDELETED(P) && storey_of(P) == storey)
 			return P
 	return null
 
-/// Returns TRUE when an aqueduct piece other than except lies directly north, south, east or west of T.
-/proc/aqueduct_side_joined(turf/T, obj/structure/aqueduct/except)
+/// Returns TRUE when an aqueduct piece other than except lies directly north, south, east or west of T, on storey.
+/proc/aqueduct_side_joined(turf/T, obj/structure/aqueduct/except, storey = 0)
 	for (var/d in cardinal)
-		if (aqueduct_piece_at(get_step(T, d), except))
+		if (aqueduct_piece_at(get_step(T, d), except, storey))
 			return TRUE
 	return FALSE
 
 // Don't let an unlit or invisible side-on arm hide visible flowing water.
-/proc/aqueduct_wet_side_joined(turf/T)
+/proc/aqueduct_wet_side_joined(turf/T, storey = 0)
 	for (var/d in cardinal)
-		var/obj/structure/aqueduct/P = aqueduct_piece_at(get_step(T, d))
+		var/obj/structure/aqueduct/P = aqueduct_piece_at(get_step(T, d), null, storey)
 		if (P && P.wet && P.junction_icon)
 			return TRUE
 	return FALSE
+
+/// Returns the aqueduct piece one storey up (up TRUE) or down from P through a floor sleeve pair on its tile, or a ground piece on a separate native level, or null.
+/proc/aqueduct_sleeve_piece(obj/structure/aqueduct/P, up)
+	var/turf/T = get_turf(P)
+	if (!T)
+		return null
+	var/storey = storey_of(P)
+	if (floor_sleeve_storey_partner(floor_sleeve_at(T, storey), up))
+		return aqueduct_piece_at(T, null, storey + (up ? 1 : -1))
+	// Between separate native levels water only ever falls.
+	if (!storey && !up)
+		return aqueduct_piece_at(floor_sleeve_link(T, FALSE))
+	return null
 
 /// Refreshes the aqueduct pieces around T: its eight neighbours, and the ring of any fixture beside T, whose corner arms depend on side-on joins.
 /proc/aqueduct_update_around(turf/T, obj/structure/aqueduct/except)
 	if (!T)
 		return
+	// Every storey: a tile can carry a piece on the ground and others up on its storeys.
 	var/list/done = list()
 	for (var/turf/N in range(1, T))
-		var/obj/structure/aqueduct/P = aqueduct_piece_at(N, except)
-		if (P && !(P in done))
-			done += P
-			P.aqueduct_update_icon()
-		if (N == T || !aqueduct_joining_fixture_at(N))
-			continue
-		for (var/turf/R in range(1, N))
-			P = aqueduct_piece_at(R, except)
-			if (P && !(P in done))
+		for (var/obj/structure/aqueduct/P in N)
+			if (P != except && !QDELETED(P) && !(P in done))
 				done += P
 				P.aqueduct_update_icon()
+		if (N == T || !aqueduct_any_fixture_at(N))
+			continue
+		for (var/turf/R in range(1, N))
+			for (var/obj/structure/aqueduct/P in R)
+				if (P != except && !QDELETED(P) && !(P in done))
+					done += P
+					P.aqueduct_update_icon()
 
 // An intake feeds the channel beside it and a wet channel feeds the fixtures
 // beside it (aqueduct_feed), so the channel draws its branch toward them:
 // a junction arm for a cardinal neighbour, a corner arm and joint for a
 // diagonal one (aqueduct_update_icon).
-/// Returns the intake or fixture the aqueduct feeds on T, or null.
-/proc/aqueduct_joining_fixture_at(turf/T)
+/// Returns the intake or fixture the aqueduct feeds on storey of T (the ground by default), or null.
+/proc/aqueduct_joining_fixture_at(turf/T, storey = 0)
 	if (!T)
 		return null
 	for (var/obj/structure/S in T)
-		if (!QDELETED(S) && S.aqueduct_joins())
+		if (!QDELETED(S) && S.aqueduct_joins() && storey_of(S) == storey)
 			return S
 	return null
+
+/// Returns TRUE when T holds an intake or fixture an aqueduct feeds, on any storey.
+/proc/aqueduct_any_fixture_at(turf/T)
+	if (!T)
+		return FALSE
+	for (var/obj/structure/S in T)
+		if (!QDELETED(S) && S.aqueduct_joins())
+			return TRUE
+	return FALSE
 
 /// Returns TRUE when aqueduct channels beside this structure draw a branch to it.
 /obj/structure/proc/aqueduct_joins()
@@ -479,13 +515,17 @@ var/global/aqueduct_last_flow = -600
 		var/list/mine = I.idle_reason() ? list() : aqueduct_walk(I)
 		I.last_reached = mine.len
 		I.flow_icon()
+		aqueduct_merge_reached(reached, mine)
+	// Header cisterns up on a storey feed only what no intake reaches, and pay
+	// for every fixture they fill out of what they hold.
+	var/list/header_of = list()
+	var/list/headers = aqueduct_header_cisterns()
+	for (var/obj/structure/reagent_dispensers/cistern/C in headers)
+		var/list/mine = aqueduct_walk_from(C, atom_height(C), FALSE)
 		for (var/obj/structure/aqueduct/P in mine)
-			var/list/state = mine[P]
-			var/list/known = reached[P]
-			if (!known)
-				reached[P] = state
-			else
-				reached[P] = list(max(known[1], state[1]), known[2] || state[2])
+			if (!reached[P])
+				header_of[P] = C
+		aqueduct_merge_reached(reached, mine)
 	for (var/obj/structure/aqueduct/P in aqueduct_wet_pieces)
 		if (!(P in reached))
 			P.set_wet(FALSE, FALSE, 0)
@@ -493,14 +533,46 @@ var/global/aqueduct_last_flow = -600
 	var/list/fed = list()
 	for (var/obj/structure/aqueduct/P in reached)
 		var/list/state = reached[P]
+		var/obj/structure/reagent_dispensers/cistern/header = header_of[P]
 		P.set_wet(TRUE, state[2], state[1])
 		aqueduct_wet_pieces += P
+		var/storey = storey_of(P)
 		for (var/atom/A in range(1, P))
 			if (A in fed)
 				continue
+			// Only what stands on the piece's own storey; ground under a storey's pipe stays dry.
+			if (isturf(A) ? storey : (!isobj(A) || storey_of(A) != storey))
+				continue
+			if (header)
+				// A header never fills itself or another header.
+				if (A in headers)
+					continue
+				if (!header.reagents || header.reagents.get_reagent_amount("water") < AQUEDUCT_FEED)
+					break
 			if (aqueduct_feed(A, P))
 				fed += A
+				if (header)
+					header.reagents.remove_reagent("water", AQUEDUCT_FEED)
 	return reached
+
+/// Adds the pieces of one walk to reached, keeping the higher level and any foulness.
+/proc/aqueduct_merge_reached(list/reached, list/mine)
+	for (var/obj/structure/aqueduct/P in mine)
+		var/list/state = mine[P]
+		var/list/known = reached[P]
+		if (!known)
+			reached[P] = state
+		else
+			reached[P] = list(max(known[1], state[1]), known[2] || state[2])
+
+/// Returns the stone cisterns up on a storey that hold enough water to feed the aqueduct pipes beside them.
+/proc/aqueduct_header_cisterns()
+	. = list()
+	for (var/obj/structure/reagent_dispensers/cistern/C in aqueduct_cisterns)
+		if (QDELETED(C) || !isturf(C.loc) || storey_of(C) <= 0)
+			continue
+		if (C.reagents && C.reagents.get_reagent_amount("water") >= AQUEDUCT_FEED)
+			. += C
 
 /// Hook to update the intake's flow icon. Does nothing by default.
 /obj/structure/aqueduct_intake/proc/flow_icon()
@@ -540,15 +612,18 @@ var/global/aqueduct_last_flow = -600
 // piece the water reaches.
 /// Walks the aqueduct network from intake I and returns the pieces its water reaches.
 /proc/aqueduct_walk(obj/structure/aqueduct_intake/I)
+	return aqueduct_walk_from(I, I.head_level(), I.source_fouled())
+
+/// Walks the aqueduct network from source S (an intake or a header cistern), water starting at level head, and returns the pieces it reaches.
+/proc/aqueduct_walk_from(obj/structure/S, head, start_foul)
 	. = list()
-	var/turf/start = get_turf(I)
+	var/turf/start = get_turf(S)
 	if (!start)
 		return
-	var/head = I.head_level()
-	var/start_foul = I.source_fouled()
+	var/start_storey = storey_of(S)
 	var/list/queue = list()
 	for (var/d in cardinal)
-		var/obj/structure/aqueduct/P = aqueduct_piece_at(get_step(start, d))
+		var/obj/structure/aqueduct/P = aqueduct_piece_at(get_step(start, d), null, start_storey)
 		if (P)
 			queue += P
 			queue[P] = list(head, start_foul)
@@ -567,18 +642,24 @@ var/global/aqueduct_last_flow = -600
 			continue
 		.[P] = list(level, is_foul)
 		var/turf/T = get_turf(P)
+		var/storey = storey_of(P)
 		for (var/d in cardinal)
-			var/obj/structure/aqueduct/N = aqueduct_piece_at(get_step(T, d))
+			var/obj/structure/aqueduct/N = aqueduct_piece_at(get_step(T, d), null, storey)
 			if (N && !(N in queue))
 				queue += N
 				queue[N] = list(level, is_foul)
 		// Water falls through a floor sleeve to the piece under it, with head
-		// enough to enter it; it never climbs one.
-		var/turf/below = floor_sleeve_link(T, FALSE)
-		var/obj/structure/aqueduct/D = aqueduct_piece_at(below)
+		// enough to enter it.
+		var/obj/structure/aqueduct/D = aqueduct_sleeve_piece(P, FALSE)
 		if (D && !(D in queue))
 			queue += D
-			queue[D] = list(max(level, terrain_height_at(below)), is_foul)
+			queue[D] = list(max(level, atom_height(D)), is_foul)
+		// It rises through one only to a storey no higher than it stands
+		// (carry_level turns it back otherwise).
+		var/obj/structure/aqueduct/U = aqueduct_sleeve_piece(P, TRUE)
+		if (U && !(U in queue))
+			queue += U
+			queue[U] = list(level, is_foul)
 
 // Feed what stands next to a wet piece. Returns TRUE if A took water.
 /// Feeds water from aqueduct piece P into A, such as a trench, fountain or bath.
@@ -649,7 +730,7 @@ var/global/aqueduct_last_flow = -600
 	dirty = is_foul
 	if (prob(25))
 		for (var/obj/structure/aqueduct/pipe/lead/LP in range(1, src))
-			if (LP.wet)
+			if (LP.wet && storey_of(LP) == storey_of(src))
 				lead = min(10, lead + 1)
 				break
 	volume = min(max_volume, volume + AQUEDUCT_FEED)

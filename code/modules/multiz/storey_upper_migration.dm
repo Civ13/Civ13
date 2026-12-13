@@ -233,6 +233,7 @@ var/global/storey_migration_holding = FALSE
 			for (var/obj/covers/C in walls)
 				var/obj/structure/loft/W = storey_migration_piece(G, storey_migration_hard(C) ? /obj/structure/loft/wall/built/stone : /obj/structure/loft/wall/built, storey, C)
 				W.name = C.name
+				W.service_chase = C.service_chase
 				report["walls"]++
 			// What stood up there comes down first: a wall taken away takes the cables and pipes in it.
 			for (var/atom/movable/AM in rest)

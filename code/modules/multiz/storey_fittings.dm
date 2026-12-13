@@ -16,9 +16,9 @@
 //     people up there at a dense one (a shut door, a table, an engine);
 //   - a chest or crate only takes in, and lets out onto, its own storey
 //     (closets.dm), and what it lets out stays up there.
-// Connections need nothing more: a cable, pipe or shaft on a storey shares its
-// tile with the deck or room under it, so it joins whatever it would join on
-// that tile and the tiles beside it (power, torque, water, air).
+// Cables, pipes and shafts on a storey join only those of their own storey:
+// cable risers (cable_risers.dm), gear boxes and floor sleeves
+// (storey_plumbing.dm) join two storeys of a tile.
 // Floors and walls are not fittings: a storey has its own (loft floors and
 // loft walls). Masts and stairs are refused (storey_fitting_type).
 // A fitting keeps storey_fitting in a save and on a sea crossing, and takes
