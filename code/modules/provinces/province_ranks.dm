@@ -161,6 +161,9 @@ var/global/list/province_rank_checks = list()
 /// Returns the door or gate object on turf N, or null.
 /proc/province_ring_door(turf/N)
 	for (var/obj/O in N)
+		// A door up on a storey or down in a cellar is no gate in the ring (storey_fittings.dm).
+		if (O.storey_fitting)
+			continue
 		if (istype(O, /obj/structure/simple_door) || istype(O, /obj/structure/castle_gate))
 			return O
 	return null
@@ -170,7 +173,7 @@ var/global/list/province_rank_checks = list()
 	if (N.density)
 		return N
 	for (var/obj/O in N)
-		if (!O.density)
+		if (!O.density || O.storey_fitting)
 			continue
 		if (istype(O, /obj/structure/window/barrier/railing) || istype(O, /obj/structure/barricade/velvet_rope))
 			continue
@@ -248,19 +251,39 @@ var/global/list/province_rank_checks = list()
 	result["paved"] = paved
 	return result
 
-// A roofed upper floor within RANK_WATCHTOWER_RANGE of one of the gates.
+// A roofed upper floor within RANK_WATCHTOWER_RANGE of one of the gates: a
+// roofed floor on the level above where the map has one, or a storey floor
+// under a roof on the gate's own level (loft_storeys.dm), which is all a land
+// of storeys has.
 /// Returns TRUE when a watchtower stands within range of one of the gates.
 /proc/province_watchtower(list/gates)
 	for (var/turf/G in gates)
 		var/up = multiz_level_above(G.z)
-		if (!up)
+		if (up)
+			for (var/turf/T in block(locate(max(1, G.x - RANK_WATCHTOWER_RANGE), max(1, G.y - RANK_WATCHTOWER_RANGE), up), locate(min(world.maxx, G.x + RANK_WATCHTOWER_RANGE), min(world.maxy, G.y + RANK_WATCHTOWER_RANGE), up)))
+				if (istype(T, /turf/floor) && !building_open_turf(T) && province_indoors(T))
+					return TRUE
+		if (!length(loft_pieces))
 			continue
-		for (var/turf/T in block(locate(max(1, G.x - RANK_WATCHTOWER_RANGE), max(1, G.y - RANK_WATCHTOWER_RANGE), up), locate(min(world.maxx, G.x + RANK_WATCHTOWER_RANGE), min(world.maxy, G.y + RANK_WATCHTOWER_RANGE), up)))
-			if (istype(T, /turf/floor) && !building_open_turf(T) && province_indoors(T))
+		for (var/turf/T in block(locate(max(1, G.x - RANK_WATCHTOWER_RANGE), max(1, G.y - RANK_WATCHTOWER_RANGE), G.z), locate(min(world.maxx, G.x + RANK_WATCHTOWER_RANGE), min(world.maxy, G.y + RANK_WATCHTOWER_RANGE), G.z)))
+			if (province_roofed_storey(T))
 				return TRUE
 	return FALSE
 
-// Gates with a portcullis on or beside them, or a murder hole above.
+// A storey floor over the ground of T with a roof over it. The walkable top
+// of the roof itself is not a room, and neither is a ship's deck.
+/// Returns TRUE when T holds an upper storey floor under a roof.
+/proc/province_roofed_storey(turf/T)
+	if (!province_indoors(T))
+		return FALSE
+	for (var/obj/structure/loft/L in T)
+		if (QDELETED(L) || L.storey < 1 || L.blocks || istype(L, /obj/structure/loft/built/roof_top))
+			continue
+		return !below_deck_hull_at(T)
+	return FALSE
+
+// Gates with a portcullis on or beside them, or a murder hole above: on the
+// level above, or cut in the floor of a storey over the gateway.
 /// Returns how many of the gates are strengthened, for example by a portcullis.
 /proc/province_strong_gates(list/gates)
 	var/count = 0
@@ -269,6 +292,12 @@ var/global/list/province_rank_checks = list()
 		for (var/turf/T in range(1, G))
 			if (locate(/obj/structure/castle_gate/portcullis) in T)
 				strong = TRUE
+				break
+			for (var/obj/structure/murder_hole/M in T)
+				if (storey_of(M) > 0)
+					strong = TRUE
+					break
+			if (strong)
 				break
 		var/up = multiz_level_above(G.z)
 		if (!strong && up)
