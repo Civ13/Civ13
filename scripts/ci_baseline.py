@@ -911,6 +911,10 @@ SUITES = {
             'code/modules/multiz/storey_hoists.dm',
             'code/modules/1713/lifting_machines.dm',
             'code/modules/1713/power_cranes.dm')},
+    # Fire escapes: iron landings, stairs and drop ladders outside houses with storeys.
+    'storey_fire_escape': {'files': ('tests/storey_fire_escape/test_sources.py',),
+        'paths': ('tests/storey_fire_escape/', 'code/modules/multiz/storey_fire_escape.dm', 'icons/obj/fire_escape.dmi',
+            'tests/sprites/create_fire_escape.py')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (
