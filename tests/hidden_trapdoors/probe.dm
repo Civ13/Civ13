@@ -80,7 +80,8 @@ var/hidden_trapdoors_runtime = null
 	top.target = bottom
 	var/mob/living/human/above = hidden_trapdoors_actor(4, 5, 2, "Above")
 	var/mob/living/human/below = hidden_trapdoors_actor(4, 5, 1, "Below")
-	var/mob/living/human/stranger = hidden_trapdoors_actor(6, 6, 2, "Stranger")
+	// Out of sight below while the rug goes down.
+	var/mob/living/human/stranger = hidden_trapdoors_actor(10, 10, 1, "Stranger")
 
 	var/obj/structure/simple_door/key_door/anyone/trapdoor/TD = new(well)
 	TD.inner_dir = 0
@@ -92,6 +93,8 @@ var/hidden_trapdoors_runtime = null
 	hidden_trapdoors_assert(TD.cover_hidden && TD.alpha == 0 && TD.mouse_opacity == 0, "rug_hides")
 	hidden_trapdoors_assert(trapdoor_cover_of(TD) == rug, "rug_is_the_cover")
 	hidden_trapdoors_assert(!edge_open_air(well), "hidden_is_still_floor")
+	hidden_trapdoors_assert(trapdoor_cover_knows(TD, above) && !trapdoor_cover_hidden_from(TD, above), "witness_knows")
+	stranger.forceMove(locate(6, 6, 2))
 	hidden_trapdoors_assert(trapdoor_cover_hidden_from(TD, stranger), "stranger_does_not_know")
 
 	// Walking across it never gives it away.
