@@ -21,6 +21,12 @@ description: Rules and review steps for Civ13 art, sprites, icons, animations, v
 
 - Attach a preview image of new or changed sprites to the PR when it is cheap
   to make.
+- Worn sprites: check every direction on the base body before pushing, and
+  the EAST and WEST side views most of all. The near arm must show as a whole
+  sleeve from shoulder to wrist over the body's side arm, and the hands must
+  stay visible (or be covered by the gloves) in all four directions; side
+  views that chop the arm at the torso edge or hide the hand are a common
+  mistake. Put all four directions in the preview.
 - The `Sprite review` workflow (`scripts/sprite_review.py`, byond-devtools
   `icon-diff`) posts before | after | heatmap pictures for every changed `.dmi`.
   Locally:
