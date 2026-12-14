@@ -14,6 +14,7 @@
 	ecology_wildlife_cap = 0
 	wild_plant_cap = 0
 	new_player_start_z = 1
+	season_dry_min_z = 1
 	// The ocean id in the world links table.
 	var/ocean = null
 

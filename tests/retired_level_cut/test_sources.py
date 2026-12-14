@@ -64,6 +64,35 @@ class RetiredLevelCutTests(unittest.TestCase):
         self.assertNotIn('retired_cave_z', barren)
         self.assertNotIn('retired_cave_z', read('code/modules/space/moon_world.dm'))
 
+    def test_the_rail_yard_holds_the_yard_alone(self):
+        sys.path.insert(0, str(ROOT))
+        from tools.rail_yard import yard
+        cells, width, height = yard.layout(96, 4)
+        self.assertEqual({z for (_, _, z) in cells}, {1})
+        self.assertIn('cut_retired_levels = 1', cells[(1, 1, 1)])
+        self.assertIn('season_dry_min_z = 1', cells[(1, 1, 1)])
+        self.assertFalse(any('/turf/wall/indestructable,' in c and '/area/caribbean/void' in c for c in cells.values()))
+
+    def test_every_region_map_is_its_surface_alone(self):
+        # The persistent world's region maps (docs/expedition-slots.md for the
+        # free slot): one compiled level, and the lands dry their z 1 surface.
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from mapmerge2.dmm import DMM
+        maps = ['nomads/nomads_gaia', 'nomads/nomads_americas_north', 'nomads/nomads_americas_south',
+                'space/barren', 'space/moon', 'space/orbit', 'special/tutorial', 'special/gateway',
+                'expedition/slot'] + ['nomads/nomads_earth_' + n for n in (
+                    'europe', 'africa', 'asia', 'oceania', 'greenland', 'antarctica', 'mediterranean')] + [
+                'nomads/nomads_ocean_' + n for n in ('atlantic', 'pacific', 'indian', 'arctic', 'southern')]
+        for name in maps:
+            self.assertEqual(DMM.from_file(str(ROOT / ('maps/%s.dmm' % name))).size.z, 1, name)
+        for path, count in (('code/game/objects/map_metadata/nomads/nomads_earth.dm', 7),
+                            ('code/game/objects/map_metadata/nomads/nomads_americas.dm', 2),
+                            ('code/game/objects/map_metadata/nomads/nomads_ocean.dm', 1),
+                            ('code/game/objects/map_metadata/nomads/nomads_gaia.dm', 1),
+                            ('code/modules/persistence/expedition_land.dm', 1),
+                            ('code/modules/space/barren_world.dm', 1)):
+            self.assertEqual(read(path).count('\tseason_dry_min_z = 1\n'), count, path)
+
     def test_an_old_save_boots_only_for_the_cut(self):
         functions = read('code/modules/persistence/functions.dm')
         target = body(functions, '/map_storage/proc/saved_dimension_target()')

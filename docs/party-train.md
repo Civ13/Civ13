@@ -41,7 +41,9 @@ Code: `code/modules/persistence/party_train.dm`. Tests:
   `python3 -m tools.rail_yard --berths 96 --columns 4 --out yard.dmm`.
   The default 96 berths make a 151x227 map, about the size of a generated
   surface region; up to 162 berths fit in 6 columns (225x254). The tool
-  refuses layouts over 255 tiles on a side.
+  refuses layouts over 255 tiles on a side. The map has one level; its map
+  object sets `cut_retired_levels = 1` because version 1 of the tool laid a
+  sealed bedrock level under the yard (docs/retired-level-cut.md).
 - Each **berth** is a numbered platform marker beside a three-car walk-in
   train: a locomotive cab, a common car with tables and racks, and a sleeper
   with ten beds and crates. Carriage walls are indestructible and the doors

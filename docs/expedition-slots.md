@@ -14,7 +14,7 @@ operator can also give a slot a land by hand.
   "transfer_port": 1831, "map": "maps/expedition/slot.dmm" }
 ```
 
-`map` is the placeholder a free slot compiles: open sea over bedrock, 32 x 32.
+`map` is the placeholder a free slot compiles: open sea on one level, 32 x 32.
 A slot cannot be the mainland or the relay gate, and no region may be called
 `expeditions` (the slots keep their lands in that folder of the group root).
 The plan proposes four slots, `far1` to `far4`; the group limit is 32 regions.

@@ -25,6 +25,7 @@
 	ecology_wildlife_cap = 570
 	wild_plant_cap = 315
 	new_player_start_z = 1
+	season_dry_min_z = 1
 	// The standing open-air level aircraft fly on, and nine storeys above it (building_admission.dm).
 	building_levels = 10
 	building_level_standing = TRUE
@@ -46,6 +47,7 @@
 	ecology_wildlife_cap = 600
 	wild_plant_cap = 350
 	new_player_start_z = 1
+	season_dry_min_z = 1
 	building_levels = 10
 	building_level_standing = TRUE
 	mountain_seams = TRUE
@@ -63,6 +65,7 @@
 	ecology_wildlife_cap = 1000
 	wild_plant_cap = 545
 	new_player_start_z = 1
+	season_dry_min_z = 1
 	building_levels = 10
 	building_level_standing = TRUE
 	mountain_seams = TRUE
@@ -84,6 +87,7 @@
 	ecology_wildlife_cap = 860
 	wild_plant_cap = 475
 	new_player_start_z = 1
+	season_dry_min_z = 1
 	building_levels = 10
 	building_level_standing = TRUE
 	mountain_seams = TRUE
@@ -102,6 +106,7 @@
 	wild_plant_cap = 250
 	// Sea all round: reached by ship and plane only (sea_lanes.dm).
 	new_player_start_z = 1
+	season_dry_min_z = 1
 	building_levels = 10
 	building_level_standing = TRUE
 	mountain_seams = TRUE
@@ -120,6 +125,7 @@
 	wild_plant_cap = 150
 	// Sea all round: reached by ship and plane only (sea_lanes.dm).
 	new_player_start_z = 1
+	season_dry_min_z = 1
 	building_levels = 10
 	building_level_standing = TRUE
 	mountain_seams = TRUE
@@ -138,6 +144,7 @@
 	wild_plant_cap = 100
 	// Sea all round: reached by ship and plane only (sea_lanes.dm).
 	new_player_start_z = 1
+	season_dry_min_z = 1
 	building_levels = 10
 	building_level_standing = TRUE
 	mountain_seams = TRUE
