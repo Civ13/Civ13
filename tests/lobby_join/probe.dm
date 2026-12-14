@@ -161,7 +161,9 @@ var/import_held = FALSE
 	return uppertext(copytext(text, 1, 2)) + copytext(text, 2)
 /proc/picker_option(name, value)
 	return list("name" = name, "value" = value)
-/proc/pick_option(mob/new_player/player, message, title, list/rows, default_value)
+/datum/picker_details/job_loadout/New(list/jobs)
+	return
+/proc/pick_option(mob/new_player/player, message, title, list/rows, default_value, classic_message, datum/picker_details/details)
 	return WWinput(player, message, title, default_value, rows)
 
 /proc/WWinput(mob/new_player/player, message, title, default_value, list/choices)

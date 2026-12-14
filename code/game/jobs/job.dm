@@ -40,6 +40,12 @@
 	// equip_loadout(H) where the plain equip_to_slot_or_del() lines used to be.
 	var/list/job_loadout = null
 
+	// FALSE for a role whose equip() changes the round itself (shirt numbers,
+	// event lists), so the lobby never tries its kit on a preview body.
+	var/loadout_preview = TRUE
+	// Built previews by look, see job_preview.dm. Never saved.
+	var/tmp/list/loadout_previews = null
+
 /// Gives H a random name based on their species and gender.
 /datum/job/proc/give_random_name(var/mob/living/human/H)
 	H.name = H.species.get_random_english_name(H.gender)

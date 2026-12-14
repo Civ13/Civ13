@@ -26,7 +26,8 @@
 
 /// Adds H to the list of Caesars on the Ides of March map.
 /proc/ides_add_caesar(mob/living/human/H)
-	if (map && map.ID == MAP_IDES_OF_MARCH)
+	// The lobby's preview body (job_preview.dm) is never a Caesar.
+	if (map && map.ID == MAP_IDES_OF_MARCH && !istype(H, /mob/living/human/dummy))
 		var/obj/map_metadata/ides_of_march/IM = map
 		IM.caesars |= H
 

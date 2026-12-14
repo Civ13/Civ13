@@ -242,6 +242,7 @@
 #include "code\game\dna\dna2.dm"
 #include "code\game\dna\dna2_helpers.dm"
 #include "code\game\jobs\job.dm"
+#include "code\game\jobs\job_preview.dm"
 #include "code\game\jobs\job_controller.dm"
 #include "code\game\mob\animations.dm"
 #include "code\game\mob\bloody_hands.dm"

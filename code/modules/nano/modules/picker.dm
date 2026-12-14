@@ -9,6 +9,9 @@
 #define PICKER_IMAGE_BATCH 48
 #define PICKER_ROW_HEIGHT 84
 #define PICKER_MAX_HEIGHT 680
+// A picker with a side pane opens wide enough for the list and the pane.
+#define PICKER_DETAIL_WIDTH 860
+#define PICKER_DETAIL_HEIGHT 720
 
 // Picture file names already sent to this client, by icon file and state.
 /client/var/tmp/list/pick_icon_cache
@@ -28,6 +31,20 @@
 /// Returns a layered picture source for picker_option().
 /proc/picker_layers(list/layers)
 	return list("layers" = layers)
+
+// A side pane for a picker whose choices need more than a row: clicking a row
+// shows what detail_for() returns for it, and a button in the pane answers.
+// detail_for() returns a list with any of: "views" (list of list("label",
+// "sprites"), the sprites stacked bottom first, each list(icon, icon state,
+// dir, "#rrggbb" tint or null, pixel x, pixel y)), "notes" and "chips" (lists of text),
+// "groups" (list of list("title", "items"), each item list("name", "count",
+// "icon" = list(icon file, icon state, "#rrggbb" tint or null))) and "confirm"
+// (the button's text). Text is shown as text.
+/datum/picker_details
+
+/// Returns the side pane's contents for option as shown to user, or null.
+/datum/picker_details/proc/detail_for(mob/user, list/option)
+	return null
 
 /// Returns TRUE when value is a plain "#rrggbb" colour.
 /proc/picker_swatch_valid(value)
@@ -88,6 +105,28 @@
 	C.pick_icon_cache[key] = filename
 	return filename
 
+// One facing of a sprite for a side pane's figure. An icon built at run time
+// has no file name, so it is known by its contents.
+/// Returns the picture file name for one facing of an icon state as sent to C, or "".
+/proc/picker_facing_image(client/C, icon_file, state, dir, list/budget)
+	if (!C || !icon_file || !istext(state))
+		return ""
+	var/named = "[icon_file]"
+	var/key = "[length(named) ? named : md5(icon_file)]|[state]|[dir]"
+	if (!islist(C.pick_icon_cache))
+		C.pick_icon_cache = list()
+	var/known = C.pick_icon_cache[key]
+	if (known)
+		return known
+	if (budget[1] <= 0)
+		budget[2] = TRUE
+		return ""
+	budget[1]--
+	var/filename = "pick_[md5(key)].png"
+	C << browse_rsc(icon(icon_file, state, dir, 1), filename)
+	C.pick_icon_cache[key] = filename
+	return filename
+
 /// Returns TRUE when source is a picker_layers() stack.
 /proc/picker_is_layered(source)
 	return islist(source) && islist(source["layers"])
@@ -112,19 +151,84 @@
 	var/list/options
 	// 1-based index of the option marked as the usual choice, or 0.
 	var/default_index = 0
+	// The side pane's source, or null for a plain picker, and the row it shows.
+	var/datum/picker_details/details
+	var/shown_index = 0
 
-/datum/nano_module/prompt/picker/New(mob/_owner, _message, _title, list/_options, _default)
+/datum/nano_module/prompt/picker/New(mob/_owner, _message, _title, list/_options, _default, datum/picker_details/_details)
 	..(_owner, _message, _title, null)
 	options = islist(_options) ? _options : list()
+	details = _details
 	for (var/i in 1 to length(options))
 		var/list/O = options[i]
 		if (!isnull(_default) && (O["name"] == _default || O["value"] == _default))
 			default_index = i
 			break
+	if (details)
+		shown_index = default_index
+		// Without a usual choice the pane starts on the first row that can be picked.
+		for (var/i in 1 to length(options))
+			if (shown_index)
+				break
+			var/list/O = options[i]
+			if (!O["disabled"])
+				shown_index = i
+		if (!shown_index && length(options))
+			shown_index = 1
 
 /datum/nano_module/prompt/picker/Destroy()
 	. = ..()
 	options = null
+	details = null
+
+// Item pictures go through picker_image(), so each is sent once per client.
+/// Returns the side pane's data for the shown row, or null when there is no pane.
+/datum/nano_module/prompt/picker/proc/detail_data(client/C, list/budget)
+	if (!details || shown_index < 1 || shown_index > length(options))
+		return null
+	var/list/found = details.detail_for(owner, options[shown_index])
+	if (!islist(found))
+		found = list()
+	var/list/views = list()
+	for (var/list/view in found["views"])
+		var/list/layers = list()
+		for (var/list/sprite in view["sprites"])
+			if (length(sprite) < 6)
+				continue
+			layers += list(list(
+				"image" = picker_facing_image(C, sprite[1], sprite[2], sprite[3], budget),
+				"tint" = picker_swatch_valid(sprite[4]) ? lowertext(sprite[4]) : "",
+				"x" = isnum(sprite[5]) ? sprite[5] : 0,
+				"y" = isnum(sprite[6]) ? sprite[6] : 0))
+		views += list(list("label" = html_encode("[view["label"]]"), "layers" = layers))
+	var/list/notes = list()
+	for (var/note in found["notes"])
+		notes += html_encode("[note]")
+	var/list/chips = list()
+	for (var/chip in found["chips"])
+		chips += html_encode("[chip]")
+	var/list/groups = list()
+	for (var/list/group in found["groups"])
+		var/list/items = list()
+		for (var/list/item in group["items"])
+			var/list/source = item["icon"]
+			var/tint = islist(source) && length(source) >= 3 ? source[3] : null
+			var/tinted = picker_swatch_valid(tint) && lowertext(tint) != "#ffffff"
+			items += list(list(
+				"name" = html_encode("[item["name"]]"),
+				"count" = isnum(item["count"]) ? item["count"] : 1,
+				"image" = tinted ? "" : picker_image(C, source, budget),
+				"layers" = tinted ? picker_layer_rows(C, picker_layers(list(source)), budget) : list()))
+		groups += list(list("title" = html_encode("[group["title"]]"), "items" = items))
+	return list("id" = shown_index, "views" = views, "notes" = notes, "chips" = chips, "groups" = groups,
+		"confirm" = html_encode(found["confirm"] ? "[found["confirm"]]" : "Choose"))
+
+/// Shows the row at index in the side pane. Returns TRUE if valid.
+/datum/nano_module/prompt/picker/proc/show_detail(index)
+	if (finished || !details || !isnum(index) || index != round(index) || index < 1 || index > length(options))
+		return FALSE
+	shown_index = index
+	return TRUE
 
 /datum/nano_module/prompt/picker/prompt_data()
 	var/list/rows = list()
@@ -148,13 +252,14 @@
 			"swatches" = swatches,
 			"image" = picker_is_layered(O["icon"]) ? "" : picker_image(C, O["icon"], budget),
 			"layers" = picker_layer_rows(C, O["icon"], budget)))
-	return list("message" = html_encode(message), "options" = rows, "usual" = default_index, "more_images" = budget[2] ? 1 : 0)
+	var/list/detail = detail_data(C, budget)
+	return list("message" = html_encode(message), "options" = rows, "usual" = default_index, "detail" = detail, "more_images" = budget[2] ? 1 : 0)
 
 /datum/nano_module/prompt/picker/open()
 	if (finished || !owner || !owner.client)
 		return FALSE
 	var/height = min(PICKER_MAX_HEIGHT, 130 + PICKER_ROW_HEIGHT * max(2, length(options)))
-	ui = new /datum/nanoui/tgui/prompt/picker(owner, src, "picker", "picker.tmpl", title, 470, height, _state = prompt_state)
+	ui = new /datum/nanoui/tgui/prompt/picker(owner, src, "picker", "picker.tmpl", title, details ? PICKER_DETAIL_WIDTH : 470, details ? PICKER_DETAIL_HEIGHT : height, _state = prompt_state)
 	ui.prompt = src
 	ui.set_initial_data(prompt_data())
 	ui.set_auto_update(FALSE)
@@ -178,14 +283,17 @@
 /datum/nanoui/tgui/prompt/picker
 
 /datum/nanoui/tgui/prompt/picker/allowed_actions()
-	return list("answer", "images")
+	return list("answer", "images", "detail")
 
 // The parent Topic has already checked owner, window, generation, status and
-// the allowed action. "images" sends the next batch of pictures.
+// the allowed action. "images" sends the next batch of pictures; "detail"
+// shows another row in the side pane.
 /datum/nanoui/tgui/prompt/picker/consume_topic(href, list/href_list)
-	if (href_list["images"])
+	if (href_list["images"] || href_list["detail"])
 		if (prompt && !prompt.finished && !plain_page && frontend_ready && frontend_acknowledged && status == STATUS_INTERACTIVE && usr == user)
-			update()
+			var/datum/nano_module/prompt/picker/picker = prompt
+			if (href_list["images"] || (istype(picker) && picker.show_detail(text2num(href_list["detail"]))))
+				update()
 		return TRUE
 	return ..()
 
@@ -193,8 +301,9 @@
 // choice. The result is the option's value (its name when it has none), or null
 // when the player cancels, closes the window, leaves, or does not answer.
 // classic_message can supply details that the browser shows in the rows.
+// details adds a side pane: a row is then shown there first and picked with the pane's button.
 /// Asks user to pick one of options in an icon picker window. Returns the picked value, or null.
-/proc/pick_option(mob/user, message, title, list/options, default, classic_message)
+/proc/pick_option(mob/user, message, title, list/options, default, classic_message, datum/picker_details/details)
 	if (!ismob(user) || !length(options))
 		return null
 	if (!title)
@@ -206,7 +315,7 @@
 		var/datum/nano_module/prompt/picker/old = C.open_pickers[title]
 		if (old)
 			old.finish(null)
-		var/datum/nano_module/prompt/picker/picker = new(user, message, title, options, default)
+		var/datum/nano_module/prompt/picker/picker = new(user, message, title, options, default, details)
 		C.open_pickers[title] = picker
 		picker.open()
 		var/index = picker.wait()
@@ -242,3 +351,5 @@
 #undef PICKER_IMAGE_BATCH
 #undef PICKER_ROW_HEIGHT
 #undef PICKER_MAX_HEIGHT
+#undef PICKER_DETAIL_WIDTH
+#undef PICKER_DETAIL_HEIGHT

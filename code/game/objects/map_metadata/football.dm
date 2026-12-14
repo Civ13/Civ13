@@ -241,6 +241,7 @@
 ///////////////////////////////////////////////////
 /mob/living/human/var/team = null
 /datum/job/civilian/football_red
+	loadout_preview = FALSE // equip() hands out the team's shirt numbers
 	title = "Unga Bunga United"
 	en_meaning = ""
 	rank_abbreviation = ""
@@ -303,6 +304,7 @@
 
 
 /datum/job/civilian/football_blue
+	loadout_preview = FALSE // equip() hands out the team's shirt numbers
 	title = "Chad Town Football Club"
 	en_meaning = ""
 	rank_abbreviation = ""

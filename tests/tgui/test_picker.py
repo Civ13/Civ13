@@ -24,7 +24,7 @@ class PickerContract(unittest.TestCase):
         choose = section(PICKER, '/datum/nano_module/prompt/picker/choose(index)', '/datum/nanoui/tgui/prompt/picker')
         for guard in ('finished', '!isnum(index)', 'index != round(index)', 'index < 0', 'index > length(options)', 'if (O["disabled"])'):
             self.assertLess(choose.index(guard), choose.index('finish(index)'))
-        self.assertIn('/datum/nanoui/tgui/prompt/picker/allowed_actions()\n\treturn list("answer", "images")', PICKER)
+        self.assertIn('/datum/nanoui/tgui/prompt/picker/allowed_actions()\n\treturn list("answer", "images", "detail")', PICKER)
         consume = section(PICKER, '/datum/nanoui/tgui/prompt/picker/consume_topic', '/proc/pick_option(')
         for guard in ('!prompt.finished', '!plain_page', 'frontend_acknowledged', 'status == STATUS_INTERACTIVE', 'usr == user'):
             self.assertLess(consume.index(guard), consume.index('update()'))
@@ -35,7 +35,7 @@ class PickerContract(unittest.TestCase):
         self.assertIn('var/fell_back = picker.fell_back', pick)
         fallback = 'WWinput(user, isnull(classic_message) ? message : classic_message, title, default_name, names)'
         self.assertLess(pick.index('qdel(picker)'), pick.index(fallback))
-        self.assertIn('new(user, message, title, options, default)', pick)
+        self.assertIn('new(user, message, title, options, default, details)', pick)
         # Options that cannot be picked never reach the classic list.
         classic = pick[pick.index('// The classic list'):]
         self.assertLess(classic.index('if (O["disabled"])\n\t\t\tcontinue'), classic.index('names += O["name"]'))
@@ -61,6 +61,62 @@ class PickerContract(unittest.TestCase):
         for name in ('PICKER_IMAGE_BATCH', 'PICKER_ROW_HEIGHT', 'PICKER_MAX_HEIGHT'):
             self.assertIn(f'#define {name} ', PICKER)
             self.assertIn(f'#undef {name}', PICKER)
+
+    def test_side_pane_is_optional_checked_and_escaped(self):
+        # A picker without a details source sends no pane and refuses the action.
+        data = section(PICKER, '/datum/nano_module/prompt/picker/proc/detail_data(', '/datum/nano_module/prompt/picker/proc/show_detail(')
+        self.assertIn('if (!details || shown_index < 1 || shown_index > length(options))\n\t\treturn null', data)
+        for field in ('"[view["label"]]"', '"[note]"', '"[chip]"', '"[item["name"]]"', '"[group["title"]]"'):
+            self.assertIn(f'html_encode({field})', data)
+        self.assertIn('picker_facing_image(C, sprite[1], sprite[2], sprite[3], budget)', data)
+        show = section(PICKER, '/datum/nano_module/prompt/picker/proc/show_detail(index)', '/datum/nano_module/prompt/picker/prompt_data()')
+        for guard in ('finished', '!details', '!isnum(index)', 'index != round(index)', 'index < 1', 'index > length(options)'):
+            self.assertLess(show.index(guard), show.index('shown_index = index'))
+        # Showing a row never answers: only choose() finishes the prompt.
+        self.assertNotIn('finish(', show)
+        consume = section(PICKER, '/datum/nanoui/tgui/prompt/picker/consume_topic', '/proc/pick_option(')
+        self.assertLess(consume.index('usr == user'), consume.index('picker.show_detail(text2num(href_list["detail"]))'))
+        facing = section(PICKER, '/proc/picker_facing_image(', '/proc/picker_is_layered(')
+        self.assertLess(facing.index('C.pick_icon_cache[key]'), facing.index('browse_rsc('))
+        self.assertLess(facing.index('if (budget[1] <= 0)'), facing.index('browse_rsc('))
+
+    def test_lobby_roles_use_the_side_pane_and_previews_cannot_change_the_round(self):
+        helpers = (ROOT / 'code/game/mob/new_player/late_choices_helpers.dm').read_text()
+        self.assertIn('pick_option(src, message, "Join round", late_join_rows(join_jobs), details = new /datum/picker_details/job_loadout(join_jobs))', helpers)
+        # The picked title is still checked against the admitted roles after the window.
+        window = section(helpers, 'var/selected_job = pick_option(', 'lobby_join_selected = selected_job')
+        self.assertIn('!(selected_job in join_jobs) || !lobby_join_admission_current()', window)
+        preview = (ROOT / 'code/game/jobs/job_preview.dm').read_text()
+        self.assertIn('#include "code\\game\\jobs\\job_preview.dm"', (ROOT / 'civ13.dme').read_text())
+        build = section(preview, '/datum/job/proc/build_loadout_preview(', '/datum/job/proc/loadout_preview_for(')
+        self.assertIn('new(null)', build)
+        self.assertLess(build.index('try'), build.index('equip(H)'))
+        self.assertLess(build.index('equip(H)'), build.index('map.faction1_squad_leaders[squad] = held1'))
+        self.assertLess(build.index('job_preview_sprites(H'), build.index('qdel(H)'))
+        self.assertNotIn('getFlatIcon', build)
+        self.assertNotIn('sleep(', preview)
+        self.assertNotIn('spawn(', preview)
+        cached = section(preview, '/datum/job/proc/loadout_preview_for(', '/datum/picker_details/job_loadout')
+        self.assertLess(cached.index('if (!loadout_preview)\n\t\treturn null'), cached.index('build_loadout_preview(look)'))
+        self.assertIn('JOB_PREVIEW_LOOKS', cached)
+        # A role whose equip() writes to the map's own state must opt out or be guarded.
+        for path, marker in (('code/game/objects/map_metadata/football.dm', 'loadout_preview = FALSE'),
+                             ('code/game/objects/map_metadata/liminal_facility.dm', 'loadout_preview = FALSE'),
+                             ('code/modules/1713/jobs/ides_of_march.dm', '!istype(H, /mob/living/human/dummy)')):
+            self.assertIn(marker, (ROOT / path).read_text())
+        writes = re.compile(r'^\t+(?:map|FM|GD|IM|MC|MR)\.[\w\[\]"]+ *(?:[-+|]?=|\.(?:Add|Cut|Remove)\()', re.M)
+        known = {'faction1_squad_leaders[squad]', 'faction2_squad_leaders[squad]'}
+        for path in sorted((ROOT / 'code').rglob('*.dm')):
+            text = path.read_text(encoding='latin-1')
+            for match in re.finditer(r'^(/datum/job/[\w/]+)/equip\(.*\n((?:[\t ].*\n|\n)*)', text, re.M):
+                for write in writes.finditer(match.group(2)):
+                    target = write.group(0).strip().split('.', 1)[1].split(' ')[0]
+                    if target in known:
+                        continue
+                    owner = match.group(1)
+                    opted_out = any(re.search(rf'^{re.escape(owner.rsplit("/", up)[0] if up else owner)}\n(?:\t.*\n)*?\tloadout_preview = FALSE', text, re.M)
+                                    for up in range(0, 3))
+                    self.assertTrue(opted_out, f'{owner}/equip writes {target} in {path.name}: set loadout_preview = FALSE or guard it')
 
     def test_knapping_uses_the_picker(self):
         for path, station in (('code/modules/1713/flint_mining.dm', 'flint knapping'),
