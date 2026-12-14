@@ -163,6 +163,31 @@ var/mix_runtime_error = FALSE
 		H.stat = CONSCIOUS
 	mix_check(H.getOxyLoss() >= 15, "nitrox in the deep brings an oxygen fit ([H.getOxyLoss()])")
 	H.adjustOxyLoss(-200)
+	// The atmospheric diving suit: rated for the abyss, one atmosphere inside.
+	var/obj/item/clothing/suit/pressure_suit/diving/atmospheric/ads = new
+	var/obj/item/clothing/head/pressure_helmet/diving/atmospheric/dome = new
+	var/obj/item/pressure_tank/diving/bottle = new
+	mix_check(ads.depth_rating == SEA_ZONE_ABYSS && ads.one_atmosphere && ads.has_heater && ads.heater_charge == 7200, "the atmospheric suit is rated for the abyss with a charged heater")
+	H.wear_mask = null
+	H.wear_suit = ads
+	H.head = dome
+	H.back = bottle
+	mix_check(H.pressure_suit_sealed() && H.seabed_diving_rating() == SEA_ZONE_ABYSS && !H.scuba_ready(), "sealed in it, the diver is rated for the abyss")
+	H.slurring = 0
+	for (var/i = 1, i <= 200, i++)
+		H.dive_gas_step(SEA_ZONE_ABYSS)
+	mix_check(!H.slurring && !H.getOxyLoss(), "plain air at one atmosphere brings no narcosis in the abyss")
+	var/obj/item/clothing/suit/pressure_suit/diving/hard/hard = new
+	H.wear_suit = hard
+	for (var/i = 1, i <= 200 && !H.slurring, i++)
+		H.dive_gas_step(SEA_ZONE_DEEP)
+	mix_check(H.slurring > 0, "a hard dive suit on air in the deep does bring narcosis")
+	H.wear_suit = null
+	H.head = null
+	H.back = scuba_set
+	H.wear_mask = mask
+	H.slurring = 0
+	H.adjustOxyLoss(-200)
 	H.nitrogen_load = 0
 	H.helium_load = 0
 	H.free_diving = FALSE

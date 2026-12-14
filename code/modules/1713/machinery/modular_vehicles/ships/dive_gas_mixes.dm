@@ -69,6 +69,34 @@
 	. = ..()
 	set_gas_mix(gas_mix)
 
+// ---- The atmospheric diving suit ----
+// A hard suit that keeps one atmosphere inside: rated for the abyss, and
+// whatever its wearer breathes acts as it would at the surface.
+
+/obj/item/clothing/suit/pressure_suit
+	// TRUE for a suit that holds one atmosphere inside: no narcosis or oxygen fits.
+	var/one_atmosphere = FALSE
+
+/obj/item/clothing/suit/pressure_suit/diving/atmospheric
+	name = "atmospheric diving suit"
+	desc = "A jointed cast-aluminium suit that keeps one atmosphere inside however deep it goes. Sealed with its domed helmet and an air bottle it walks the seabed down to the abyss, and the air inside stays plain air. A battery runs its heater. It is very heavy and slow."
+	icon_state = "atmospheric_dive_suit"
+	item_state = "atmospheric_dive_suit"
+	depth_rating = SEA_ZONE_ABYSS
+	one_atmosphere = TRUE
+	has_heater = TRUE
+	heater_charge = 7200 // a full battery (SUIT_HEATER_SECONDS, pressure_suits.dm)
+	slowdown = 4
+	armor = list(melee = 40, arrow = 30, gun = 15, energy = 5, bomb = 40, bio = 100, rad = 40)
+
+/obj/item/clothing/head/pressure_helmet/diving/atmospheric
+	name = "atmospheric diving helmet"
+	desc = "A thick aluminium dome with four small ports and twin lamps. It bolts onto an atmospheric diving suit. Use it in hand to switch the lamps."
+	icon_state = "atmospheric_dive_helmet"
+	item_state = "atmospheric_dive_helmet"
+	brightness_on = 7
+	armor = list(melee = 40, arrow = 30, gun = 15, energy = 5, bomb = 40, bio = 100, rad = 40)
+
 // ---- What the mix does to the diver ----
 
 /// Returns what this human breathes under the water: the mix in the scuba set or suit tank on their back, or null.
@@ -84,6 +112,9 @@
 		return
 	var/mix = dive_breathing_mix()
 	if (!mix || mix == DIVE_MIX_HELITROX)
+		return
+	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
+	if (istype(S) && S.one_atmosphere && pressure_suit_sealed())
 		return
 	if (mix == DIVE_MIX_NITROX && prob(OXYGEN_FIT_CHANCE))
 		visible_message(SPAN_DANGER("[src] convulses violently!"), SPAN_DANGER("Bright lights flash before your eyes and your body jerks out of control! The nitrox is poisoning you this deep."))
