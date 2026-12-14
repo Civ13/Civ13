@@ -99,12 +99,14 @@
 	if (!open)
 		open = TRUE
 		tripped = FALSE
+		hand_switched()
 		apply_state()
 		return null
 	if (!close_in_sync(user))
 		return "\The [src] closed out of step and tripped open again."
 	open = FALSE
 	tripped = FALSE
+	hand_switched()
 	apply_state()
 	return null
 
