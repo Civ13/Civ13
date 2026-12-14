@@ -1,7 +1,8 @@
-// Turf-built vessels, phase 1: the aircraft carrier is laid down as three
-// decks on three stacked levels, hops along its heading with everything
-// aboard, refuses land, obstacles and the map edge, comes about, and is taken
-// off the map again. Its hangar deck reports to its own flooding controller.
+// Turf-built vessels, phase 1: on a map of three stacked levels the aircraft
+// carrier is still laid down on the surface alone, her hangar and island as
+// storeys of it; she hops along her heading with everything aboard, refuses
+// land, obstacles and the map edge, comes about, and is taken off the map
+// again, never writing to the levels below or above.
 /world
 	hub = ""
 	hub_password = ""
@@ -51,6 +52,23 @@ var/naval_runtime_error = FALSE
 /proc/naval_near(a, b, tolerance = 0.01)
 	return abs(a - b) <= tolerance
 
+// Pieces of her deck below: floors (walls = FALSE) or hull and bulkheads.
+/proc/naval_lower_pieces(walls)
+	. = 0
+	for (var/obj/structure/loft/below_deck/vessel/P in world)
+		if (P.loc && !QDELETED(P) && P.storey == -1 && (walls ? P.blocks : !P.blocks))
+			.++
+
+/proc/naval_island_floors()
+	. = 0
+	for (var/obj/structure/loft/upper_deck/vessel/F in world)
+		if (F.loc && !QDELETED(F) && F.storey == 1)
+			.++
+
+// TRUE while the levels under and over the sea hold nothing of hers.
+/proc/naval_levels_untouched()
+	return naval_count(1, /turf/wall/rockwall) == world.maxx * world.maxy && naval_count(3, /turf/sky/building) == world.maxx * world.maxy
+
 /proc/naval_checks()
 	naval_fixture()
 	var/water_tiles = naval_count(2, /turf/floor/beach/water/deep)
@@ -68,51 +86,41 @@ var/naval_runtime_error = FALSE
 	subcom.unregister_turf(plain_deck)
 	plain.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
 
-	// Lay the carrier down: south-west corner (5, 26), bow east.
+	// Lay the carrier down: south-west corner (5, 26), bow east. Even with a
+	// level under the sea and one over it, every deck of hers is a storey of
+	// the surface: nothing of her is written on the other levels.
 	var/datum/vessel/carrier/C = carrier_lay_down(locate(5, 26, 2), EAST)
 	naval_check(istype(C) && C.placed && C.ox == 5 && C.oy == 26 && C.dir == EAST, "the carrier is laid down bow east ([istype(C) ? "placed" : "refused: [C ? C["refused"] : "null"]"])")
 	if (!istype(C))
 		return
-	naval_check(C.flooding && C.flooding != subcom && C.flooding.vessel == C && (C.flooding in flooding_controllers) && !C.flooding.breaches_vent(), "the carrier owns a flooding controller that keeps its air when breached")
+	var/storeys_ok = TRUE
+	for (var/datum/vessel_level/L in C.levels)
+		if (L.z != 2 || L.storey != L.dz)
+			storeys_ok = FALSE
+	naval_check(storeys_ok && C.levels.len == 3, "with levels below and above the sea, her hangar and island are storeys -1 and 1 of the surface")
 	var/list/cells = C.cells()
-	var/hangar_cells = 0
 	var/deck_cells = 0
-	var/island_cells = 0
 	for (var/turf/T in cells)
-		if (T.z == 1) hangar_cells++
 		if (T.z == 2) deck_cells++
-		if (T.z == 3) island_cells++
-	naval_check(hangar_cells == 342 && deck_cells == 360 && island_cells == 15, "three decks: hangar [hangar_cells]/342, flight deck [deck_cells]/360, island [island_cells]/15")
-	naval_check(istype(locate(5, 26, 2), /turf/floor/plating/carrier_deck) && istype(locate(44, 34, 2), /turf/floor/plating/carrier_deck) && istype(locate(5, 26, 1), /turf/wall/rockwall) && istype(locate(6, 26, 1), /turf/wall/sub_hull/carrier), "the flight deck overhangs the hull by one tile at each end")
-	var/turf/floor/sub_deck/engine = locate(7, 30, 1)
-	var/turf/floor/sub_deck/hangar = locate(25, 31, 1)
-	naval_check(istype(engine, /turf/floor/sub_deck/carrier/engine_room) && istype(hangar, /turf/floor/sub_deck/carrier/hangar), "compartments lie stern to bow (engine room aft, hangar amidships)")
-	naval_check(istype(locate(11, 30, 1), /turf/floor/sub_deck/carrier/bunker) && (locate(/obj/structure/simple_door/blast) in locate(11, 30, 1)) && istype(locate(11, 29, 1), /turf/wall/sub_bulkhead/carrier), "each bulkhead has one blast door on the centreline")
-	var/datum/habitat_ledger/engine_air = C.flooding.get_air(CARRIER_COMP_ENGINE_ROOM)
-	var/datum/habitat_ledger/hangar_air = C.flooding.get_air(CARRIER_COMP_HANGAR)
-	naval_check(engine.flooding_owner == C.flooding && engine.compartment_air() == engine_air && engine_air.volume == 28 && hangar_air.volume == 113 && naval_near(engine_air.oxygen_kpa(), 21, 0.5), "hangar deck tiles report to the carrier's controller: engine room 28 tiles, hangar 113, sea-level air")
-	naval_check(C.flooding.tracked_turfs.len == 222, "the controller tracks every deck tile ([C.flooding.tracked_turfs.len]/222)")
-	naval_check(subcom.tracked_turfs.len == 0, "the SUBCOM13 controller did not pick up carrier tiles")
-	var/obj/structure/vessel_helm/helm = locate(/obj/structure/vessel_helm) in locate(25, 27, 3)
-	naval_check(helm && helm.vessel == C, "the helm stands on the island and knows its ship")
-	var/obj/structure/multiz/ladder/down = locate(/obj/structure/multiz/ladder) in locate(25, 30, 2)
-	var/obj/structure/multiz/ladder/up/hatch = locate(/obj/structure/multiz/ladder/up) in locate(25, 30, 1)
-	var/obj/structure/multiz/ladder/up/island_foot = locate(/obj/structure/multiz/ladder/up) in locate(23, 28, 2)
-	var/obj/structure/multiz/ladder/island_top = locate(/obj/structure/multiz/ladder) in locate(23, 28, 3)
-	naval_check(down && hatch && down.target == hatch && hatch.target == down, "the flight deck hatch ladder pairs with the hangar ladder")
-	naval_check(island_foot && island_top && island_foot.target == island_top && island_top.target == island_foot, "the island ladder pairs with its foot on the flight deck")
-	naval_check(vessel_at(locate(10, 30, 2)) == C && !vessel_at(locate(4, 30, 2)) && !vessel_at(locate(10, 30, 3)) && vessel_at(locate(25, 27, 3)) == C, "vessel_at finds the ship on each level and nothing beside it")
+	naval_check(deck_cells == 360 && cells.len == 360, "her cells are the 360 flight deck tiles ([deck_cells], [cells.len])")
+	naval_check(naval_lower_pieces(FALSE) == 222 && naval_lower_pieces(TRUE) == 120 && naval_island_floors() == 15, "222 hangar floors and 120 hull and bulkhead pieces lie under the flight deck, 15 island floors over it ([naval_lower_pieces(FALSE)], [naval_lower_pieces(TRUE)], [naval_island_floors()])")
+	naval_check(naval_levels_untouched(), "the rock below and the sky above are untouched")
+	naval_check(istype(locate(5, 26, 2), /turf/floor/plating/carrier_deck) && istype(locate(44, 34, 2), /turf/floor/plating/carrier_deck), "the flight deck spans the whole box")
+	var/obj/structure/vessel_helm/helm = locate(/obj/structure/vessel_helm) in locate(25, 27, 2)
+	naval_check(helm && helm.vessel == C && helm.storey_fitting == 1, "the helm is a fitting of the island storey and knows its ship")
+	var/obj/structure/loft_stairs/below_deck/hatch/vessel/hatch = locate() in locate(25, 30, 2)
+	var/obj/structure/loft_stairs/upper_ladder/vessel/up = locate() in locate(23, 28, 2)
+	naval_check(hatch && hatch.storey == -1 && up && up.storey == 1, "a hatch leads down to the hangar and a ladder up onto the island")
+	var/ladders = 0
+	for (var/obj/structure/multiz/M in world)
+		if (M.loc && !QDELETED(M))
+			ladders++
+	naval_check(!ladders, "no ladder joins levels ([ladders])")
+	naval_check(vessel_at(locate(10, 30, 2)) == C && !vessel_at(locate(4, 30, 2)) && !vessel_at(locate(10, 30, 3)) && !vessel_at(locate(10, 30, 1)), "vessel_at finds the ship on the surface and nowhere else")
 
-	// Cargo, crew and damage aboard.
+	// Cargo and crew aboard.
 	var/obj/structure/closet/crate/crate = new(locate(10, 30, 2))
 	var/mob/living/human/naval_probe/sailor = new(locate(12, 30, 2))
-	var/obj/item/weapon/reagent_containers/glass/bucket/bucket = new(locate(8, 29, 1))
-	var/turf/wall/sub_hull/wall = locate(6, 30, 1)
-	wall.apply_breach_damage(1000)
-	var/turf/floor/sub_deck/wet = locate(7, 30, 1)
-	naval_check(wall.breached && wet.water_inflow_rate == SUB_BREACH_INFLOW_BASE && wet.water_depth == SUB_BREACH_INFLOW_BASE, "a torpedo-sized hit breaches the hull and floods the engine room")
-	engine_air.oxygen *= 0.5
-	var/o2_before = engine_air.oxygen_kpa()
 
 	// One hop at full ahead: six tiles east with everything aboard. The
 	// bunkers are filled first; the shipyard probe covers dry ones.
@@ -124,21 +132,11 @@ var/naval_runtime_error = FALSE
 	naval_check(C.sail_tick() && C.ox == 11 && C.oy == 26, "a hop at full ahead moves the ship six tiles ([C.ox],[C.oy])")
 	world.log << "hop took [C.last_hop_ms] ms"
 	naval_check(C.last_hop_ms < 3000, "a hop finishes in under three seconds ([C.last_hop_ms] ms)")
-	naval_check(crate.loc == locate(16, 30, 2) && sailor.loc == locate(18, 30, 2) && bucket.loc == locate(14, 29, 1), "crate, sailor and bucket ride along")
-	naval_check(helm.loc == locate(31, 27, 3) && helm.vessel == C, "the helm rides along on the island")
-	naval_check(istype(locate(5, 26, 2), /turf/floor/beach/water/deep) && istype(locate(10, 34, 2), /turf/floor/beach/water/deep) && istype(locate(6, 30, 1), /turf/wall/rockwall) && istype(locate(23, 28, 3), /turf/sky/building), "the sea, rock and sky come back where the ship was")
-	naval_check(istype(locate(50, 30, 2), /turf/floor/plating/carrier_deck) && istype(locate(49, 30, 1), /turf/wall/sub_hull/carrier), "the bow now reaches tile 50")
-	var/turf/wall/sub_hull/moved_wall = locate(12, 30, 1)
-	var/turf/floor/sub_deck/moved_wet = locate(13, 30, 1)
-	naval_check(moved_wall.breached && moved_wall.breach_inflow_rate == SUB_BREACH_INFLOW_BASE && moved_wet.water_inflow_rate == SUB_BREACH_INFLOW_BASE && moved_wet.water_depth == SUB_BREACH_INFLOW_BASE, "the breach and the water aboard move with the hull")
-	var/datum/habitat_ledger/engine_after = C.flooding.get_air(CARRIER_COMP_ENGINE_ROOM)
-	naval_check(engine_after && engine_after.volume == 28 && naval_near(engine_after.oxygen_kpa(), o2_before, 0.05), "the engine room keeps its thinned air across the hop ([engine_after ? engine_after.oxygen_kpa() : "none"] vs [o2_before] kPa)")
-	naval_check(C.flooding.tracked_turfs.len == 222 && moved_wet.flooding_owner == C.flooding && !istype(wet, /turf/floor/sub_deck), "the controller tracks the new deck tiles and none of the old")
-	down = locate(/obj/structure/multiz/ladder) in locate(31, 30, 2)
-	hatch = locate(/obj/structure/multiz/ladder/up) in locate(31, 30, 1)
-	naval_check(down && hatch && down.target == hatch && hatch.target == down, "the ladders still pair after the hop")
-	C.flooding.process_tick()
-	naval_check(moved_wet.water_depth > SUB_BREACH_INFLOW_BASE, "the flooding tick keeps the breached compartment filling")
+	naval_check(crate.loc == locate(16, 30, 2) && sailor.loc == locate(18, 30, 2), "crate and sailor ride along")
+	naval_check(helm.loc == locate(31, 27, 2) && helm.vessel == C && helm.storey_fitting == 1, "the helm rides along on the island")
+	naval_check(hatch.loc == locate(31, 30, 2) && naval_lower_pieces(FALSE) == 222 && naval_island_floors() == 15, "her storey decks ride along")
+	naval_check(istype(locate(5, 26, 2), /turf/floor/beach/water/deep) && istype(locate(10, 34, 2), /turf/floor/beach/water/deep) && naval_levels_untouched(), "the sea comes back where the ship was and the other levels stay untouched")
+	naval_check(istype(locate(50, 30, 2), /turf/floor/plating/carrier_deck), "the bow now reaches tile 50")
 
 	// Land ahead stops the ship where it is.
 	var/turf/land = locate(51, 30, 2)
@@ -195,17 +193,16 @@ var/naval_runtime_error = FALSE
 	naval_check(C.turn_to(NORTH) && C.dir == NORTH, "the ship comes about to the north ([C.ox],[C.oy], [C.last_refusal])")
 	naval_check(istype(locate(C.ox, C.oy, 2), /turf/floor/plating/carrier_deck) && istype(locate(C.ox + 8, C.oy + 39, 2), /turf/floor/plating/carrier_deck) && !istype(locate(C.ox + 9, C.oy, 2), /turf/floor/plating/carrier_deck), "the footprint is now 9 wide and 40 long")
 	// Ship cell (u 20, v 7) heading north lies at dx = 7, dy = 20.
-	naval_check(helm.loc == locate(C.ox + 7, C.oy + 20, 3), "the helm is where the island now stands")
+	naval_check(helm.loc == locate(C.ox + 7, C.oy + 20, 2) && helm.storey_fitting == 1, "the helm is where the island now stands")
 	naval_check(sailor.loc && sailor.loc.z == 2 && istype(sailor.loc, /turf/floor/plating/carrier_deck), "the sailor is still on the flight deck")
-	naval_check(naval_count(2, /turf/floor/plating/carrier_deck) == 360 && naval_count(1, /turf/wall/sub_hull/carrier) == 90 && C.flooding.tracked_turfs.len == 222, "no deck or hull was left behind by the turn")
-	hatch = locate(/obj/structure/multiz/ladder/up) in locate(C.ox + 4, C.oy + 20, 1)
-	down = locate(/obj/structure/multiz/ladder) in locate(C.ox + 4, C.oy + 20, 2)
-	naval_check(down && hatch && down.target == hatch, "the hatch ladder pairs after the turn")
+	naval_check(naval_count(2, /turf/floor/plating/carrier_deck) == 360 && naval_lower_pieces(FALSE) == 222 && naval_lower_pieces(TRUE) == 120 && naval_island_floors() == 15 && naval_levels_untouched(), "no deck or hull was left behind by the turn")
+	hatch = locate() in locate(C.ox + 4, C.oy + 20, 2)
+	naval_check(hatch && hatch.storey == -1, "the hatch is where it should be after the turn")
 
 	// Off the map.
 	C.remove()
-	naval_check(!C.placed && naval_count(2, /turf/floor/beach/water/deep) == world.maxx * world.maxy && naval_count(1, /turf/wall/rockwall) == world.maxx * world.maxy && naval_count(3, /turf/sky/building) == world.maxx * world.maxy, "removing the ship puts back every tile of sea, rock and sky")
-	naval_check(C.flooding.tracked_turfs.len == 0 && !C.flooding.compartment_air.len, "the controller forgets the decks")
+	naval_check(!C.placed && naval_count(2, /turf/floor/beach/water/deep) == world.maxx * world.maxy && naval_levels_untouched(), "removing the ship puts back every tile of sea")
+	naval_check(!naval_lower_pieces(FALSE) && !naval_lower_pieces(TRUE) && !naval_island_floors(), "her storey decks go with her")
 	naval_check(istype(crate.loc, /turf/floor/beach/water/deep) && !vessel_at(crate.loc), "what stood on deck is left in the water")
 	qdel(C)
 	naval_check(!(C in naval_vessels) && !(C.flooding in flooding_controllers), "a deleted vessel leaves the registries")

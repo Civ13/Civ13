@@ -100,12 +100,9 @@ of the purified element), copper and electronics, and builds the sheet's
 sections one at a time in the sheet's frame, each onto a floor tile beside
 it, then one booster section per strap-on booster. A launch stand placed beside a launch pad takes the same sheet and
 mounts the sections bottom-up, refusing any section out of order. Every
-`ROCKET_STOREY_SECTIONS` sections make a storey: storey 2 and up mount from
-the level above the stand (open sky over it), so upper sections are hauled
-up with shear legs or a tower crane (`hoist_only_types`). Where houses go up
-in storeys instead of levels (`storeys_replace_levels`, every Nomads land),
-or there is no level above, the rocket rises through the storeys of the
-stand's own tile instead (`rocket_stand/storey_column`): rocket storey n
+`ROCKET_STOREY_SECTIONS` sections make a storey. On every map the rocket
+rises through the storeys of the stand's own tile
+(`rocket_stand/storey_column`), never onto the levels above: rocket storey n
 mounts from building storey n - 1, from a floor of that storey beside the
 stand (scaffolding or a loft), with nothing built over the stand up to it.
 A hoist sets the section on that floor (`storey_hoists.dm`), the body of each

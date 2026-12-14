@@ -1,9 +1,5 @@
-// The carrier's elevators when her hangar deck is a storey under her flight
-// deck (vessel_lower_storeys.dm).
-//
-// With the hangar on a level of its own, an elevator moves its load to the
-// same tiles one level down or up (carrier.dm). With the hangar as a storey
-// the platform stays on the flight deck's tiles:
+// The carrier's elevators. Her hangar deck is a storey under her flight deck
+// (vessel_lower_storeys.dm), so the platform stays on the flight deck's tiles:
 //   - crew, loose cargo and movable gear on the platform change storey where
 //     they stand: down from the flight deck, or up from the hangar;
 //   - an aircraft is struck below: it leaves the flight deck and is kept in
@@ -31,16 +27,14 @@
 	if (!islist(stored_vehicles))
 		stored_vehicles = list()
 
-/// Returns her hangar deck when it is a storey under her flight deck, or null when it lies on a level of its own.
+/// Returns her hangar deck, the storey under her flight deck, or null when the lever is on no ship.
 /obj/structure/vessel_lever/elevator/proc/storey_hangar()
 	var/datum/vessel/V = ship()
 	return V ? V.lower_storey_level() : null
 
 /// Returns TRUE when this lever lowers the platform (it stands on the flight deck), FALSE when it raises it.
 /obj/structure/vessel_lever/elevator/proc/lowers()
-	if (storey_hangar())
-		return storey_fitting >= 0
-	return istype(get_turf(src), /turf/floor/plating/carrier_deck)
+	return storey_fitting >= 0
 
 /// Returns the lever of this elevator that stands on the flight deck: the one that keeps its books.
 /obj/structure/vessel_lever/elevator/proc/deck_lever()

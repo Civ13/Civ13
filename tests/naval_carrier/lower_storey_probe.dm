@@ -124,7 +124,6 @@ var/naval_runtime_error = FALSE
 	// cell (u, v) is world tile (10 + v, 10 + u), as in flight_deck_probe.dm.
 	// The elevator platforms lie at x 11-14, y 24-27 and y 36-39 with their
 	// levers at (12, 28) and (12, 35); the ladder to the hangar is at (14, 30).
-	naval_check(vessel_storey_lower_decks(1) && vessel_storey_decks(1), "with no level under or over the sea, her other decks are storeys")
 	var/datum/vessel/carrier/C = carrier_lay_down(locate(10, 10, 1), NORTH)
 	naval_check(istype(C) && C.placed, "the carrier is laid down on a sea of one level ([istype(C) ? "placed" : "refused: [C ? C["refused"] : "null"]"])")
 	if (!istype(C))

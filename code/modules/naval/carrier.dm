@@ -506,14 +506,6 @@
 		if (T.z == here.z && (istype(T, /turf/floor/plating/carrier_deck/elevator) || istype(T, /turf/floor/sub_deck/carrier/hangar/elevator)))
 			. += T
 
-// The level the platform moves to: down from the flight deck, up from the hangar.
-/// Returns the z level the elevator platform would move to.
-/obj/structure/vessel_lever/elevator/proc/target_z()
-	var/turf/here = get_turf(src)
-	if (!here)
-		return 0
-	return istype(here, /turf/floor/plating/carrier_deck) ? multiz_level_below(here.z) : multiz_level_above(here.z)
-
 /obj/structure/vessel_lever/elevator/examine(mob/user)
 	..()
 	to_chat(user, lowers() ? "This lever lowers the platform to the hangar." : "This lever raises the platform to the flight deck.")
@@ -530,64 +522,12 @@
 		to_chat(H, SPAN_WARNING(result))
 
 // Moves the platform's load. Returns null when done, else the reason it stayed.
-/// Runs the elevator for user, moving its platform to the other deck. Returns a refusal text on failure.
+// Her hangar is always a storey under her flight deck (carrier_storey_hangar.dm).
+/// Runs the elevator for user, moving its platform's load to the other deck. Returns a refusal text on failure.
 /obj/structure/vessel_lever/elevator/proc/operate(mob/user)
 	if (busy)
 		return "The elevator is already moving."
-	// Her hangar is a storey under her flight deck: nothing changes level (carrier_storey_hangar.dm).
-	if (storey_hangar())
-		return operate_storey(user)
-	var/list/tiles = platform()
-	if (!tiles.len)
-		return "The lever is not connected to a platform."
-	var/to_z = target_z()
-	if (!to_z)
-		return "There is no deck to move the platform to."
-	var/turf/here = get_turf(src)
-	var/list/aircraft = list()
-	var/list/loose = list()
-	for (var/turf/T in tiles)
-		for (var/atom/movable/M in T)
-			if (M.loc != T || QDELETED(M) || !M.craft_cargo())
-				continue
-			if (istype(M, /obj/structure/vehicleparts/frame))
-				var/obj/structure/vehicleparts/frame/F = M
-				var/obj/structure/vehicleparts/axis/aircraft/A = F.axis
-				if (!istype(A))
-					return "[F.name] is not an aircraft; only aircraft, crew and cargo ride the elevator."
-				aircraft |= A
-				continue
-			if (istype(M, /obj/structure/vehicleparts))
-				continue
-			loose += M
-	for (var/obj/structure/vehicleparts/axis/aircraft/A in aircraft)
-		if (A.airborne() || A.moving)
-			return "[A.name] must be parked before the elevator moves."
-		for (var/obj/structure/vehicleparts/frame/F in A.frames())
-			if (!(get_turf(F) in tiles))
-				return "[A.name] is not fully on the platform."
-		var/hit = A.clear_at_level(to_z)
-		if (hit)
-			return "[hit] is in the way of [A.name] on the other deck."
-	for (var/atom/movable/M in loose)
-		var/turf/D = locate(M.x, M.y, to_z)
-		if (!D || D.density)
-			return "The other deck is blocked under [M.name]."
-	busy = TRUE
-	for (var/obj/structure/vehicleparts/axis/aircraft/A in aircraft)
-		A.aircraft_shift(to_z)
-	for (var/atom/movable/M in loose)
-		if (QDELETED(M) || M.z != here.z)
-			continue
-		M.forceMove(locate(M.x, M.y, to_z))
-	busy = FALSE
-	var/down = to_z < here.z
-	for (var/turf/T in tiles)
-		T.visible_message(SPAN_NOTICE("The elevator platform [down ? "sinks to the hangar" : "rises to the flight deck"]."))
-		break
-	if (user)
-		to_chat(user, SPAN_NOTICE("You pull the lever and the platform [down ? "sinks to the hangar" : "rises to the flight deck"] with [aircraft.len] aircraft and [loose.len] other thing\s on it."))
-	return null
+	return operate_storey(user)
 
 #undef VESSEL_ELEVATOR_REACH
 

@@ -314,7 +314,8 @@ var/global/list/deck_berths = list()
 		if (T.density)
 			return "the cradle is not clear at [T.x], [T.y]"
 		for (var/atom/movable/M in T)
-			if (M.loc != T || M == src || ismob(M))
+			// What stands on another storey of the deck (a blast door in the hangar below) is not in the cradle.
+			if (M.loc != T || M == src || ismob(M) || storey_of(M) != storey_of(src))
 				continue
 			if (istype(M, /obj/structure/vehicleparts))
 				return "another vehicle stands in the cradle"

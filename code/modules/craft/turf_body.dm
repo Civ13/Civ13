@@ -14,11 +14,9 @@
 // Every level a turf body moves between shares one area, so areas are left
 // alone.
 //
-// A body can have decks: an offset may carry a third number, the deck it is
-// on counted from the main deck (1 above, -1 below). Deck d of a body on
-// level z lies on the level d links above or below z (multiz_level_above,
-// multiz_level_below; on an orbit world the plane registry). Every deck moves
-// in the same step, and a place without a level for each deck refuses her.
+// A body lies on one level. Her other decks are storeys over and under her
+// tiles (a spacecraft's: orbit_decks.dm), carried with her like any cargo;
+// no deck of hers lies on another level.
 // ============================================================
 
 /datum/craft_body/turfs
@@ -26,9 +24,8 @@
 	var/z = 0
 	var/px = 0                    // The pivot.
 	var/py = 0
-	var/list/offsets = list()     // list(dx, dy) or list(dx, dy, deck) from the pivot, one per tile.
-	var/tmp/list/offset_index = list() // "dx,dy,deck" -> TRUE, for contains().
-	var/tmp/list/deck_levels = list() // "deck" -> the level that deck lies on now.
+	var/list/offsets = list()     // list(dx, dy) from the pivot, one per tile.
+	var/tmp/list/offset_index = list() // "dx,dy" -> TRUE, for contains().
 	var/tmp/moving = FALSE
 	var/open_turf = null          // What she stands in and leaves behind her.
 
@@ -38,61 +35,21 @@
 /datum/craft_body/turfs/placed()
 	return z > 0 && offsets.len > 0
 
-/// Sets the hull's cell offsets and rebuilds the offset index and deck levels.
+/// Sets the hull's cell offsets and rebuilds the offset index.
 /datum/craft_body/turfs/proc/set_offsets(list/new_offsets)
 	offsets = new_offsets
 	offset_index = list()
 	for (var/list/O in offsets)
-		offset_index["[O[1]],[O[2]],[craft_offset_deck(O)]"] = TRUE
-	deck_levels = (z && stack_levels(z)) || list()
+		offset_index["[O[1]],[O[2]]"] = TRUE
 
-// The deck an offset is on: 0 for the main deck.
-/// Returns the deck number of an offset entry, or 0 when it has none.
-/proc/craft_offset_deck(list/O)
-	return O.len >= 3 ? O[3] : 0
-
-// Every deck she has.
-/// Returns the distinct deck numbers used by the hull's offsets.
-/datum/craft_body/turfs/proc/decks()
-	. = list()
-	for (var/list/O in offsets)
-		var/d = craft_offset_deck(O)
-		if (!(d in .))
-			. += d
-
-/// Returns how many decks the hull has, at least 1.
+/// Returns how many decks the hull has: 1, her tiles (subtypes count their storeys).
 /datum/craft_body/turfs/proc/deck_count()
-	return max(1, length(decks()))
-
-// The level deck lies on when her main deck is on level, or 0 when there is
-// no level there.
-/// Returns the z level that lies deck decks above or below level, or null when there is none.
-/datum/craft_body/turfs/proc/stack_level(level, deck)
-	while (deck > 0 && level)
-		level = multiz_level_above(level)
-		deck--
-	while (deck < 0 && level)
-		level = multiz_level_below(level)
-		deck++
-	return level
-
-// "deck" = level for every deck with her main deck on level, or null with
-// last_refusal set when a deck has no level to lie on.
-/// Returns the z levels of every deck of the hull when sitting at level, keyed by deck number.
-/datum/craft_body/turfs/proc/stack_levels(level)
-	. = list("0" = level)
-	for (var/d in decks())
-		var/at = stack_level(level, d)
-		if (!at)
-			last_refusal = "there is no level [d > 0 ? "above" : "below"] for her [d > 0 ? "upper" : "lower"] deck"
-			return null
-		.["[d]"] = at
+	return 1
 
 // The turf of an offset where she lies now, or null.
 /// Returns the turf under offset entry O at the hull's current position, or null.
 /datum/craft_body/turfs/proc/offset_turf(list/O)
-	var/level = deck_levels["[craft_offset_deck(O)]"]
-	return level ? locate(px + O[1], py + O[2], level) : null
+	return z ? locate(px + O[1], py + O[2], z) : null
 
 /datum/craft_body/turfs/cells()
 	. = list()
@@ -109,10 +66,7 @@
 /datum/craft_body/turfs/contains(turf/T)
 	if (!T || !placed())
 		return FALSE
-	for (var/d in deck_levels)
-		if (deck_levels[d] == T.z && offset_index["[T.x - px],[T.y - py],[d]"])
-			return TRUE
-	return FALSE
+	return T.z == z && offset_index["[T.x - px],[T.y - py]"]
 
 // The box around the hull: list(min dx, min dy, max dx, max dy).
 /// Returns the bounding box of the hull's offsets as min x, min y, max x, max y.
@@ -148,8 +102,6 @@
 /datum/craft_body/turfs/proc/ready_refusal()
 	if (!placed())
 		return "she has no hull"
-	if (length(deck_levels) < length(decks()))
-		return "her decks no longer lie over one another"
 	return null
 
 // Why a tile the hull does not already cover cannot take it, or null.
@@ -173,10 +125,9 @@
 			return "[M.name] in the way at [D.x],[D.y]"
 	return null
 
-// Plans a move that puts the box corner at (x, y) on a level, her other
-// decks on the levels linked to it. Returns list(new px, new py, destination
-// turfs in offset order, deck levels), or null with last_refusal set. Writes
-// nothing.
+// Plans a move that puts the box corner at (x, y) on a level. Returns
+// list(new px, new py, destination turfs in offset order), or null with
+// last_refusal set. Writes nothing.
 /// Plans moving the hull to x, y, level and returns the plan, or null with last_refusal set.
 /datum/craft_body/turfs/proc/plan(x, y, level)
 	var/why = ready_refusal()
@@ -186,12 +137,9 @@
 	var/list/B = box()
 	var/nx = x - B[1]
 	var/ny = y - B[2]
-	var/list/levels = stack_levels(level)
-	if (!levels)
-		return null
 	var/list/dest = list()
 	for (var/list/O in offsets)
-		var/turf/D = locate(nx + O[1], ny + O[2], levels["[craft_offset_deck(O)]"])
+		var/turf/D = locate(nx + O[1], ny + O[2], level)
 		if (!D)
 			last_refusal = "the edge of the world"
 			return null
@@ -201,7 +149,7 @@
 				last_refusal = why
 				return null
 		dest += D
-	return list(nx, ny, dest, levels)
+	return list(nx, ny, dest)
 
 /datum/craft_body/turfs/can_move_to(x, y, heading)
 	return !isnull(plan(x, y, z))
@@ -285,7 +233,6 @@
 		px = P[1]
 		py = P[2]
 		z = level
-		deck_levels = P[4]
 	catch (var/exception/e)
 		moving = FALSE
 		craft_rigid_settle(carry)

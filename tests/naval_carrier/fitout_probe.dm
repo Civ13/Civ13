@@ -61,8 +61,7 @@ var/naval_runtime_error = FALSE
 
 // Fills every tile of a compartment to the flooded mark.
 /proc/naval_flood(datum/vessel/V, cid)
-	for (var/turf/floor/sub_deck/T in V.flooding.compartment_turfs[cid])
-		T.add_water(200)
+	V.lower_add_water(cid, 200)
 
 /proc/naval_fuel(obj/structure/vehicleparts/axis/aircraft/A)
 	var/obj/structure/engine/internal/E = A.engine
@@ -98,14 +97,20 @@ var/naval_runtime_error = FALSE
 			return line
 	return null
 
+/proc/naval_storey_fittings(path, storey)
+	. = 0
+	for (var/obj/structure/S in world)
+		if (S.loc && !QDELETED(S) && istype(S, path) && S.storey_fitting == storey)
+			.++
+
 /proc/naval_checks()
 	naval_fixture()
 	// Bow south with the south-west corner at (10, 10): ship cell (u, v) is
 	// world tile (18 - v, 49 - u). The bow is at y 10, the catapult track
 	// (u 35-38, v 1-3) at x 15-17, y 11-14 with its lever at (16, 15), the
 	// gun tubs at the four corners of the box, the deck lights along x 10
-	// and x 18, and the island at x 10-12, y 27-31 on the level above with
-	// the radar at (11, 27, 3) and searchlights at (10, 27, 3) and (10, 31, 3).
+	// and x 18, and the island at x 10-12, y 27-31 as storey 1 with the
+	// radar at (11, 27) and searchlights at (10, 27) and (10, 31).
 	// The light plane is built facing south, so it faces the bow.
 	var/datum/vessel/carrier/C = carrier_lay_down(locate(10, 10, 2), SOUTH)
 	naval_check(istype(C) && C.placed, "the carrier is laid down bow south")
@@ -124,13 +129,13 @@ var/naval_runtime_error = FALSE
 	naval_check(tubs == 4 && naval_count(2, /turf/floor/plating/carrier_deck/gun_tub) == 4, "a gun tub stands at each corner of the deck; it is no runway and the crash barrier keeps planes off it")
 	var/obj/structure/vessel_lever/catapult/lever = locate(/obj/structure/vessel_lever/catapult) in locate(16, 15, 2)
 	naval_check(lever && lever.ship() == C && lever.track().len == 12, "the catapult lever beside the track serves all twelve tiles")
-	naval_check(naval_count_objects(2, /obj/structure/vessel_lever/elevator) == 2 && naval_count_objects(1, /obj/structure/vessel_lever/elevator) == 2, "the elevator levers are still on both decks")
+	naval_check(naval_storey_fittings(/obj/structure/vessel_lever/elevator, 0) == 2 && naval_storey_fittings(/obj/structure/vessel_lever/elevator, -1) == 2, "the elevator levers are still on both decks")
 
 	// Island fittings.
-	var/obj/structure/vessel_radar/radar = locate(/obj/structure/vessel_radar) in locate(11, 27, 3)
-	naval_check(radar && radar.ship() == C, "the radar set stands on the island")
-	naval_check(naval_count_objects(3, /obj/structure/searchlight) == 2 && (locate(/obj/structure/searchlight) in locate(10, 27, 3)) && (locate(/obj/structure/searchlight) in locate(10, 31, 3)), "two searchlights stand at the island's corners")
-	naval_check(locate(/obj/structure/vessel_helm) in locate(11, 29, 3), "the wheel is between them")
+	var/obj/structure/vessel_radar/radar = locate(/obj/structure/vessel_radar) in locate(11, 27, 2)
+	naval_check(radar && radar.ship() == C && radar.storey_fitting == 1, "the radar set stands on the island")
+	naval_check(naval_storey_fittings(/obj/structure/searchlight, 1) == 2 && (locate(/obj/structure/searchlight) in locate(10, 27, 2)) && (locate(/obj/structure/searchlight) in locate(10, 31, 2)), "two searchlights stand at the island's corners")
+	naval_check(locate(/obj/structure/vessel_helm) in locate(11, 29, 2), "the wheel is between them")
 
 	// Deck lights.
 	naval_check(naval_count_objects(2, /obj/structure/lamp/lamp_small/alwayson/deck) == 16 && naval_lit_lights(2) == 16, "sixteen deck lights line the deck edges and are lit")
@@ -165,7 +170,7 @@ var/naval_runtime_error = FALSE
 	if (!world.time)
 		sleep(1)
 	refusal = lever.launch(null)
-	naval_check(isnull(refusal) && A.airborne() && A.flight_state == AIRCRAFT_LOW && naval_frames_in(A, 2, 15, 17, 10, 14) && A.aloft_on_surface(), "the catapult throws the plane into the sky over the bow without a deck roll")
+	naval_check(isnull(refusal) && A.airborne() && A.flight_state == AIRCRAFT_LOW && naval_frames_in(A, 2, 15, 17, 10, 14) && A.aloft_on_surface(), "the catapult throws the plane into the sky over the bow without a deck roll ([refusal])")
 	naval_check(A.currentspeed == A.speeds && A.moving && !lever.busy, "it flies off at full speed and the catapult is ready again (gear [A.currentspeed] of [A.speeds], moving [A.moving], busy [lever.busy], state [A.flight_state], time [world.time], loop [A.lastmovementloop])")
 	naval_check(track.aircraft_runway() && lever.launch(null) == "There is no aircraft on the catapult.", "the track is clear for the next plane: the one just thrown flies over it")
 	A.moving = FALSE
@@ -182,7 +187,7 @@ var/naval_runtime_error = FALSE
 	naval_check(istype(O) && vessel_line && findtext(vessel_line, "bow to the east") && findtext(vessel_line, "stopped"), "a second carrier shows as a stopped vessel with its heading: [vessel_line]")
 	naval_check(ship_line && findtext(ship_line, "tiles") && findtext(ship_line, "stopped"), "a ship's rudder axis shows as a ship: [ship_line]")
 	naval_check(lines.len == 3, "three contacts in all")
-	var/obj/structure/vessel_radar/other = locate(/obj/structure/vessel_radar) in locate(52, 21, 3)
+	var/obj/structure/vessel_radar/other = locate(/obj/structure/vessel_radar) in locate(52, 21, 2)
 	var/list/other_lines = other ? other.contacts() : list()
 	var/our_line = naval_has_line(other_lines, "Vessel: ")
 	var/other_vessels = 0
@@ -200,13 +205,13 @@ var/naval_runtime_error = FALSE
 
 	// Fittings go down with the ship.
 	O.sink()
-	naval_check(QDELETED(O) && naval_count_objects(2, /obj/structure/vessel_lever) == 3 && naval_count_objects(3, /obj/structure/vessel_radar) == 1, "scuttling the other carrier takes her fittings and leaves this ship's")
+	naval_check(QDELETED(O) && naval_count_objects(2, /obj/structure/vessel_lever) == 5 && naval_count_objects(2, /obj/structure/vessel_radar) == 1, "scuttling the other carrier takes her fittings and leaves this ship's")
 	naval_flood(C, CARRIER_COMP_ENGINE_ROOM)
 	naval_flood(C, CARRIER_COMP_BUNKER)
 	naval_flood(C, CARRIER_COMP_QUARTERS)
-	C.flooding.process_tick()
+	C.damage_tick()
 	naval_check(QDELETED(C) && naval_count(2, /turf/floor/plating/carrier_deck) == 0, "three flooded compartments sink her")
-	naval_check(naval_count_objects(2, /obj/structure/lamp/lamp_small/alwayson/deck) == 0 && naval_count_objects(3, /obj/structure/vessel_radar) == 0 && naval_count_objects(3, /obj/structure/searchlight) == 0 && naval_count_objects(2, /obj/structure/vessel_lever) == 0 && naval_count_objects(1, /obj/structure/vessel_lever) == 0, "the lights, radar, searchlights and levers go down with her")
+	naval_check(naval_count_objects(2, /obj/structure/lamp/lamp_small/alwayson/deck) == 0 && naval_count_objects(2, /obj/structure/vessel_radar) == 0 && naval_count_objects(2, /obj/structure/searchlight) == 0 && naval_count_objects(2, /obj/structure/vessel_lever) == 0, "the lights, radar, searchlights and levers go down with her")
 /proc/naval_run()
 	try
 		naval_checks()

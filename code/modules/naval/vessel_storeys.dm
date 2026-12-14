@@ -2,10 +2,8 @@
 // (docs/storey-migration.md, "Aircraft carriers").
 //
 // A vessel's deck above its surface deck (the carrier's island) used to lie
-// on the open-air level above the sea. On a map whose houses go up in storeys
-// (storeys_replace_levels), or wherever there is no level above, it is a
-// storey of the surface deck instead, like a built hull's upper deck
-// (hull_storeys.dm):
+// on the open-air level above the sea. On every map it is a storey of the
+// surface deck instead, like a built hull's upper deck (hull_storeys.dm):
 //   - each of its cells is a floor of its storey on the surface deck cell
 //     under it, and what stands there (the helm, the radar set, the
 //     searchlights) is a fitting of that storey;
@@ -13,13 +11,6 @@
 //     onto that storey on the same tile;
 //   - all of it is on the ship's own tiles, so it hops, turns and is saved with
 //     her as any other cargo does; removing the ship takes it away.
-
-/// Returns TRUE when a vessel based on level z lays its upper decks as storeys of z.
-/proc/vessel_storey_decks(z)
-	if (storeys_replace_levels())
-		return TRUE
-	var/up = multiz_level_above(z)
-	return !up || underground_depth_of(up)
 
 // The floor of a vessel's storey deck.
 /obj/structure/loft/upper_deck/vessel

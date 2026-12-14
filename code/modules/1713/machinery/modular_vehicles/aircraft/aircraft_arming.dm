@@ -79,9 +79,11 @@
 		going_off = FALSE
 		return FALSE
 	T.visible_message(SPAN_DANGER("\The [src] bursts!"))
-	// Lift it off the deck first so the blast does not find it again.
+	// The blast keeps the storey the bomb lies on (a carrier's magazine below
+	// her flight deck): explosion() reads it now and goes off later, by when
+	// the bomb is lifted off the deck so the blast does not find it again.
+	explosion(storey_of(src) ? src : T, 1, 2, 4, 3, sound = 'sound/weapons/Explosives/Dynamite.ogg')
 	forceMove(null)
-	explosion(T, 1, 2, 4, 3, sound = 'sound/weapons/Explosives/Dynamite.ogg')
 	qdel(src)
 	return TRUE
 
@@ -120,8 +122,12 @@
 		return
 	var/turf/T = get_turf(src)
 	var/list/stored = bombs()
+	var/storey = storey_of(src)
 	for (var/obj/item/weapon/aircraft_bomb/B in stored)
 		B.forceMove(T)
+		// They spill onto the rack's own storey (a magazine below deck).
+		if (storey)
+			B.loft_item_put_up(storey)
 	for (var/obj/item/weapon/aircraft_bomb/B in stored)
 		if (!QDELETED(B))
 			B.ex_act(severity)
