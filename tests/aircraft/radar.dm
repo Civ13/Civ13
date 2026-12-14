@@ -58,7 +58,7 @@ var/radar_probe_power = TRUE
 		qdel(AM)
 
 // The scope picture (code/modules/1713/radar_scope.dm). R stands at 10, 10 and
-// has swept three times with near at 10, 40 and far at 20, 60.
+// has swept three times with near at 10, 40 and far at 20, 60 (one sweep fewer for far).
 /proc/radar_probe_blip(list/picture, name)
 	for (var/list/blip in picture["c"])
 		if (blip[5] == name)
@@ -70,6 +70,7 @@ var/radar_probe_power = TRUE
 	far.name = "far plane"
 	far.flight_state = AIRCRAFT_CRUISE
 	far.dir = EAST
+	R.scope_record(R.radar_contacts()) // the scope shows what a sweep saw
 	var/list/picture = R.scope_data(null)
 	var/list/blips = picture["c"]
 	var/list/near_blip = radar_probe_blip(picture, "near plane")
@@ -80,13 +81,13 @@ var/radar_probe_power = TRUE
 	aircraft_check(near_blip && !near_blip[6] && findtext(near_blip[7], "30 tiles north"), "a contact carries the scope's readout and is not marked ours for a stranger")
 	var/list/near_track = near_blip ? near_blip[8] : list()
 	var/list/far_track = far_blip ? far_blip[8] : list()
-	aircraft_check(near_track.len == 8 && far_track.len == 6, "each contact has one track point for every sweep it was seen on")
+	aircraft_check(near_track.len == 10 && far_track.len == 8, "each contact has one track point for every sweep it was seen on")
 
 	far.forceMove(locate(19, 58, 2))
 	R.scope_record(R.radar_contacts())
 	far_blip = radar_probe_blip(R.scope_data(null), "far plane")
 	far_track = far_blip ? far_blip[8] : list()
-	aircraft_check(far_blip && far_blip[1] == 9 && far_blip[2] == 48 && far_track.len == 8 && far_track[1] == 10 && far_track[2] == 50, "a contact that moves draws a track from where it was")
+	aircraft_check(far_blip && far_blip[1] == 9 && far_blip[2] == 48 && far_track.len == 10 && far_track[1] == 10 && far_track[2] == 50, "a contact that moves draws a track from where it was")
 	for (var/i in 1 to 30)
 		R.scope_record(R.radar_contacts())
 	far_blip = radar_probe_blip(R.scope_data(null), "far plane")
@@ -121,6 +122,16 @@ var/radar_probe_power = TRUE
 		qdel(C)
 		C.loc = null
 	aircraft_check(R.scope_runways().len == before, "a runway that is lifted leaves the scope")
+
+	// The blip and its readout come from the same sweep, even when the aircraft has moved since.
+	far.forceMove(locate(15, 20, 2))
+	far.dir = SOUTH
+	far_blip = radar_probe_blip(R.scope_data(null), "far plane")
+	aircraft_check(far_blip && far_blip[1] == 9 && far_blip[2] == 48 && far_blip[3] == EAST && findtext(far_blip[7], "48 tiles") && findtext(far_blip[7], "heading east"), "between sweeps the blip and its readout both stay where the last sweep saw the aircraft")
+	var/obj/structure/radar_station/second = new(locate(11, 10, 1))
+	aircraft_check(second.scope_window() != R.scope_window() && !findtext(R.scope_window(), "\["), "each station has a scope window of its own")
+	second.loc = null
+	qdel(second)
 
 	var/page = R.scope_page(null, terrain)
 	aircraft_check(findtext(page, "<canvas") && findtext(page, "far plane"), "the scope page carries the picture")

@@ -11872,6 +11872,7 @@
 "/obj/structure/radar_station:scope_shut": ["", "Closes every open scope window and forgets the tracks."],
 "/obj/structure/radar_station:scope_terrain_text": ["", "Returns the terrain text of the scope's square, sampling it when it is stale."],
 "/obj/structure/radar_station:scope_text": ["mob/living/human/H", "Returns the text of what the radar scope shows to H."],
+"/obj/structure/radar_station:scope_window": ["", "Returns the name of this station's scope window."],
 "/obj/structure/radar_station:switch_off": ["mob/user, reason", "Switches the radar off and releases its power, telling nearby players the reason."],
 "/obj/structure/radar_station:switch_on": ["mob/user, quiet = FALSE", "Switches the radar on if it can draw power. Returns TRUE when it is on."],
 "/obj/structure/radio:broadcast": ["var/msg, var/mob/living/human/speaker, var/verbage = \"says\"", "Broadcasts msg from speaker over this radio using the given verbage."],

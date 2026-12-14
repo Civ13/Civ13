@@ -19,11 +19,11 @@
 #define RADAR_TERRAIN_SWEEPS 120 // sweeps before the ground is sampled again (ten minutes)
 #define RADAR_SCOPE_CELLS (RADAR_RANGE * 2 + 1)
 #define RADAR_SCOPE_PX 5 // canvas pixels per tile
-#define RADAR_SCOPE_WINDOW "radarscope"
 
 /obj/structure/radar_station
 	var/tmp/list/scope_viewers // humans with the scope window open
 	var/tmp/list/scope_tracks // aircraft = flat list of the x, y it was seen at, oldest first
+	var/tmp/list/scope_seen // aircraft = list(heading, high) as the last sweep saw it
 	var/tmp/list/scope_terrain // list(terrain text, sweep it was sampled on, x, y, z of the mast then)
 	var/tmp/sweep_count = 0
 
@@ -35,6 +35,7 @@
 	var/turf/here = get_turf(src)
 	var/list/old = scope_tracks
 	scope_tracks = list()
+	scope_seen = list()
 	if (!here)
 		return
 	for (var/obj/structure/vehicleparts/axis/aircraft/A in contacts)
@@ -49,6 +50,7 @@
 		if (track.len > RADAR_TRACK_POINTS * 2)
 			track.Cut(1, track.len - RADAR_TRACK_POINTS * 2 + 1)
 		scope_tracks[A] = track
+		scope_seen[A] = list(A.dir, A.flight_state == AIRCRAFT_CRUISE ? 1 : 0)
 
 // The ground in the square the array covers, one cartography character per
 // tile, rows from the south. Buildings and floors read as open ground.
@@ -85,7 +87,10 @@
 			continue
 		var/list/far_end = A.world_coords(1, 0)
 		var/list/threshold = A.world_coords(A.length, 0)
-		if (!scope_near(far_end[1], far_end[2], 0) && !scope_near(threshold[1], threshold[2], 0))
+		// Runways lie along the grid, so the strip crosses the square when their spans overlap.
+		if (min(far_end[1], threshold[1]) > here.x + RADAR_RANGE || max(far_end[1], threshold[1]) < here.x - RADAR_RANGE)
+			continue
+		if (min(far_end[2], threshold[2]) > here.y + RADAR_RANGE || max(far_end[2], threshold[2]) < here.y - RADAR_RANGE)
 			continue
 		. += list(list(far_end[1] - here.x, far_end[2] - here.y, threshold[1] - here.x, threshold[2] - here.y, A.width, aircraft_runway_number(A.landing_dir())))
 
@@ -111,7 +116,8 @@
 	return here && abs(x - here.x) <= RADAR_RANGE + margin && abs(y - here.y) <= RADAR_RANGE + margin
 
 // Each contact as list(x, y, heading, high, name, ours, readout, track), with
-// x and y in tiles from the mast.
+// x and y in tiles from the mast. Everything is as the last sweep saw it, so
+// the blip and its readout always agree.
 /// Returns the contacts the scope draws for a reader of the given party.
 /obj/structure/radar_station/proc/scope_contacts(list/contacts, party)
 	. = list()
@@ -120,11 +126,15 @@
 		return
 	for (var/obj/structure/vehicleparts/axis/aircraft/A in contacts)
 		var/list/track = scope_tracks ? scope_tracks[A] : null
-		if (!track || track.len < 2)
+		var/list/seen = scope_seen ? scope_seen[A] : null
+		if (!track || track.len < 2 || !seen)
 			continue
+		var/dx = track[track.len - 1]
+		var/dy = track[track.len]
 		var/datum/craft/vehicle/C = A.craft
 		var/ours = (party && C && !QDELETED(C) && C.register && C.register.party == party) ? 1 : 0
-		. += list(list(track[track.len - 1], track[track.len], A.dir, A.flight_state == AIRCRAFT_CRUISE ? 1 : 0, sea_contact_name(A, null), ours, radar_contact_line(A, contacts[A], party), track))
+		var/readout = "[sea_contact_name(A, party)]: [max(abs(dx), abs(dy))] tiles [submarine_bearing(here, locate(here.x + dx, here.y + dy, here.z))], heading [dir2text(seen[1])], [seen[2] ? "high" : "low"]."
+		. += list(list(dx, dy, seen[1], seen[2], sea_contact_name(A, null), ours, readout, track))
 
 // c = contacts, r = runways, i = ILS beams, a = the alarm lamp is lit.
 /// Returns the scope's picture for reader H as a list ready for JSON.
@@ -132,6 +142,12 @@
 	if (!contacts)
 		contacts = radar_contacts()
 	return list("c" = scope_contacts(contacts, radar_party(H)), "r" = runways || scope_runways(), "i" = beams || scope_beams(), "a" = alarm > 0 ? 1 : 0)
+
+// Each station has a window of its own, so one going off never closes another's.
+/// Returns the name of this station's scope window.
+/obj/structure/radar_station/proc/scope_window()
+	var/id = "\ref[src]"
+	return "radarscope[copytext(id, 2, length(id))]"
 
 /// Returns TRUE while H can read the scope: beside the running station and able to act.
 /obj/structure/radar_station/proc/scope_readable(mob/living/human/H)
@@ -148,8 +164,8 @@
 	LAZYINITLIST(scope_viewers)
 	scope_viewers |= H
 	var/edge = RADAR_SCOPE_CELLS * RADAR_SCOPE_PX
-	show_browse(H, scope_page(H, terrain), "window=[RADAR_SCOPE_WINDOW];size=[edge + 36]x[edge + 190]")
-	onclose(H, RADAR_SCOPE_WINDOW, src)
+	show_browse(H, scope_page(H, terrain), "window=[scope_window()];size=[edge + 36]x[edge + 190]")
+	onclose(H, scope_window(), src)
 	return TRUE
 
 // Sends this sweep's picture to everyone still at the scope and closes it for
@@ -164,17 +180,18 @@
 		if (!scope_readable(H))
 			scope_viewers -= H
 			if (H && H.client)
-				show_browse(H, null, "window=[RADAR_SCOPE_WINDOW]")
+				show_browse(H, null, "window=[scope_window()]")
 			continue
-		H << output(list2params(list("\ref[src]", json_encode(scope_data(H, contacts, runways, beams)))), "[RADAR_SCOPE_WINDOW].browser:upd")
+		H << output(list2params(list("\ref[src]", json_encode(scope_data(H, contacts, runways, beams)))), "[scope_window()].browser:upd")
 
 /// Closes every open scope window and forgets the tracks.
 /obj/structure/radar_station/proc/scope_shut()
 	scope_tracks = null
+	scope_seen = null
 	if (scope_viewers)
 		for (var/mob/living/human/H in scope_viewers)
 			if (H.client)
-				show_browse(H, null, "window=[RADAR_SCOPE_WINDOW]")
+				show_browse(H, null, "window=[scope_window()]")
 	scope_viewers = null
 
 /obj/structure/radar_station/Topic(href, href_list)
@@ -273,4 +290,3 @@ list();draw();setInterval(draw,80);
 #undef RADAR_TERRAIN_SWEEPS
 #undef RADAR_SCOPE_CELLS
 #undef RADAR_SCOPE_PX
-#undef RADAR_SCOPE_WINDOW
