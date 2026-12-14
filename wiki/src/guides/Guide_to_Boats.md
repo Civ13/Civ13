@@ -603,7 +603,7 @@ Bigger ships are built on a **slipway**: a berth on the shore where the crew add
 
 1. Craft a **slipway** (20 planks, in the vehicle parts section) on the shore, **facing the water**. The ground in front of it is the berth: the ship is built there with her stern at the slipway and her bow towards the sea. Use a **wrench** on an empty slipway to turn it.
 2. The berth can be sand, grass, any other floor, shallow water or a dug trench. It must be clear of walls and solid objects.
-3. Click the slipway and choose **Lay the keel** of the ship you want. It refuses with a reason if the berth is blocked, your faction lacks the research, or there is no **open deep water** straight ahead for the finished ship to float in. The freighter also needs a level below the sea for her hold, which Gaia has.
+3. Click the slipway and choose **Lay the keel** of the ship you want. It refuses with a reason if the berth is blocked, your faction lacks the research, or there is no **open deep water** straight ahead for the finished ship to float in.
 
 ### Building her
 
