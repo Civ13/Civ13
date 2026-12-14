@@ -2213,6 +2213,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/time_fuse" = "field_artillery",
 		"/obj/item/weapon/blasting_machine" = "electricity",
 		"/obj/item/weapon/blasting_machine/radio" = "mechanized_war",
+		"/obj/structure/closet/crate/powder_magazine" = "gunpowder",
 		"/obj/item/weapon/gun/projectile/ancient/arquebus" = "gunpowder",
 		"/obj/item/weapon/gun/projectile/ancient/firelance" = "gunpowder",
 		"/obj/item/weapon/gun/projectile/ancient/handcannon" = "gunpowder",

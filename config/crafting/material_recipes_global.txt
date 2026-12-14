@@ -2990,6 +2990,7 @@ RECIPE: /material/copper/,blasting cap,/obj/item/weapon/blasting_cap,1,20,0,1,we
 RECIPE: /material/brass/,time fuse,/obj/item/weapon/time_fuse,2,40,0,1,weapons,0,95,0,8,null
 RECIPE: /material/wood/,blasting machine,/obj/item/weapon/blasting_machine,3,40,0,1,weapons,0,100,0,8,null
 RECIPE: /material/plastic/,radio detonator,/obj/item/weapon/blasting_machine/radio,2,40,0,1,weapons,0,120,0,8,null
+RECIPE: /material/iron/,powder magazine,/obj/structure/closet/crate/powder_magazine,8,60,1,1,weapons,0,40,0,8,null
 
 RECIPE: /material/wood/,punji sticks trap,/obj/item/weapon/punji_sticks,4,70,0,1,weapons,0,0,0,8,null
 RECIPE: /material/wood/,pit cover,/obj/item/weapon/pit_cover,3,40,0,1,weapons,0,0,0,8,null
