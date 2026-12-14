@@ -89,6 +89,7 @@
 /obj/structure/proc/hide_run(kind)
 	hidden_run = kind
 	hidden_run_loaded()
+	hidden_run_changed()
 	return TRUE
 
 /// Shows piece P again.
@@ -96,6 +97,11 @@
 	hidden_run = ""
 	alpha = initial(alpha)
 	mouse_opacity = initial(mouse_opacity)
+	hidden_run_changed()
+
+/// Hook: called after this run is hidden or shown again.
+/obj/structure/proc/hidden_run_changed()
+	return
 
 /// Applies the hidden look after a load or a change.
 /obj/structure/proc/hidden_run_loaded()
