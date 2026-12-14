@@ -19,6 +19,10 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 /mob/living/proc/dental_speech(message)
 	return message
 
+/// Returns the speech verb as the gas this mob breathes changes it; the verb itself when it changes nothing.
+/mob/living/proc/speech_gas_verb(verb)
+	return verb
+
 /// Applies speech problems to message and returns the result with the speech verb, keeping radio prefixes.
 /mob/living/proc/handle_speech_problems(var/message, var/verb)
 
@@ -43,6 +47,10 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 		message = lisp(message, lisp)
 		speech_problem_flag = TRUE
 	message = dental_speech(message) // gaps in the teeth (dentistry.dm)
+	var/gas_verb = speech_gas_verb(verb) // helium voice (saturation_diving.dm)
+	if (gas_verb != verb)
+		verb = gas_verb
+		speech_problem_flag = TRUE
 
 	returns[1] = prefix + message
 	returns[2] = verb

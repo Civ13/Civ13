@@ -37,6 +37,7 @@
 #define SCUBA_HELIUM_RELEASE 1.5 // helium let go a second in open water or on the shelf
 #define SCUBA_HELIUM_SAFE 30 // helium a diver can surface with unharmed
 #define SCUBA_DEEP_STOP_MAX 90
+#define SCUBA_HELIUM_HELIOX 2 // heliox: more helium, no nitrogen
 
 /mob/living/human
 	var/tmp/nitrogen_load = 0
@@ -120,7 +121,10 @@
 	var/zone = dive_zone(T)
 	var/obj/item/pressure_tank/A = back
 	var/mix = breathing && istype(A) ? A.gas_mix : DIVE_MIX_AIR
-	scuba_helium_step(zone, breathing && mix == DIVE_MIX_HELITROX)
+	// Saturated divers already hold all the gas they can (saturation_diving.dm).
+	if (saturation_zone)
+		return
+	scuba_helium_step(zone, breathing && (mix == DIVE_MIX_HELITROX || mix == DIVE_MIX_HELIOX), mix == DIVE_MIX_HELIOX ? SCUBA_HELIUM_HELIOX : SCUBA_HELIUM_DEEP)
 	if (zone >= SEA_ZONE_OPEN)
 		if (!breathing)
 			return
@@ -129,6 +133,8 @@
 			rate = SCUBA_NITROGEN_NITROX
 		else if (mix == DIVE_MIX_HELITROX)
 			rate = SCUBA_NITROGEN_HELITROX
+		else if (mix == DIVE_MIX_HELIOX)
+			rate = 0
 		nitrogen_load = min(SCUBA_NITROGEN_MAX, nitrogen_load + rate)
 		if (before < SCUBA_BENDS_SAFE && nitrogen_load >= SCUBA_BENDS_SAFE)
 			to_chat(src, SPAN_WARNING("You have been down long enough to need a safety stop: come up slowly, or rest on the shelf first."))
@@ -139,12 +145,12 @@
 
 // Helium builds breathing helitrox in the deep and leaves in open water or on the shelf.
 /// Updates this human's helium load for one step in zone, loading it when breathing helitrox there.
-/mob/living/human/proc/scuba_helium_step(zone, helitrox)
+/mob/living/human/proc/scuba_helium_step(zone, helitrox, rate = SCUBA_HELIUM_DEEP)
 	var/before = helium_load
 	if (zone >= SEA_ZONE_DEEP)
 		if (!helitrox)
 			return
-		helium_load = min(SCUBA_NITROGEN_MAX, helium_load + SCUBA_HELIUM_DEEP)
+		helium_load = min(SCUBA_NITROGEN_MAX, helium_load + rate)
 		if (before < SCUBA_HELIUM_SAFE && helium_load >= SCUBA_HELIUM_SAFE)
 			to_chat(src, SPAN_WARNING("The helium is building up in you: on the way back, stop in open water before the shelf."))
 	else if (helium_load > 0)
@@ -236,3 +242,4 @@
 #undef SCUBA_HELIUM_RELEASE
 #undef SCUBA_HELIUM_SAFE
 #undef SCUBA_DEEP_STOP_MAX
+#undef SCUBA_HELIUM_HELIOX

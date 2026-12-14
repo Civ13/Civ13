@@ -94,7 +94,7 @@
 	if (!pressure_suit_sealed())
 		return 0
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
-	return S.depth_rating
+	return max(S.depth_rating, saturation_zone) // saturated divers: any suit holds at their depth (saturation_diving.dm)
 
 /mob/living/human/var/tmp/seabed_last_zone = 0
 
@@ -123,7 +123,7 @@
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
 	if (!istype(S) || S.integrity <= 0)
 		return
-	var/over = zone - S.depth_rating
+	var/over = zone - seabed_diving_rating()
 	if (over <= 0)
 		return
 	if (S.wear_down(SEABED_CRUSH_WEAR * over))

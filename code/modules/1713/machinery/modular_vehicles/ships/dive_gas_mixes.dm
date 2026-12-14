@@ -24,6 +24,8 @@
 // Gas units a full tank of each mix takes from the panel.
 #define BLEND_NITROX_OXYGEN 20
 #define BLEND_HELITROX_HELIUM 40
+#define BLEND_HELIOX_HELIUM 60
+#define BLEND_HELIOX_OXYGEN 5
 // Chance a second, in the deep, of a narcosis turn and of an oxygen fit on nitrox.
 #define NARCOSIS_CHANCE 12
 #define OXYGEN_FIT_CHANCE 3
@@ -35,11 +37,13 @@
 			return "nitrox"
 		if (DIVE_MIX_HELITROX)
 			return "helitrox"
+		if (DIVE_MIX_HELIOX)
+			return "heliox"
 	return "air"
 
 /// Returns the deepest sea zone a scuba diver breathing mix can go down to.
 /proc/dive_mix_scuba_zone(mix)
-	return mix == DIVE_MIX_HELITROX ? SEA_ZONE_DEEP : SEA_ZONE_OPEN
+	return mix == DIVE_MIX_HELITROX || mix == DIVE_MIX_HELIOX ? SEA_ZONE_DEEP : SEA_ZONE_OPEN
 
 // ---- Tanks ----
 
@@ -111,7 +115,7 @@
 	if (stat || zone < SEA_ZONE_DEEP)
 		return
 	var/mix = dive_breathing_mix()
-	if (!mix || mix == DIVE_MIX_HELITROX)
+	if (!mix || mix == DIVE_MIX_HELITROX || mix == DIVE_MIX_HELIOX)
 		return
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
 	if (istype(S) && S.one_atmosphere && pressure_suit_sealed())
@@ -168,10 +172,12 @@
 			return list(BLEND_NITROX_OXYGEN, 0)
 		if (DIVE_MIX_HELITROX)
 			return list(0, BLEND_HELITROX_HELIUM)
+		if (DIVE_MIX_HELIOX)
+			return list(BLEND_HELIOX_OXYGEN, BLEND_HELIOX_HELIUM)
 	return list(0, 0)
 
 /obj/structure/gas_blending_panel/attack_hand(mob/user)
-	var/list/order = list(DIVE_MIX_AIR, DIVE_MIX_NITROX, DIVE_MIX_HELITROX)
+	var/list/order = list(DIVE_MIX_AIR, DIVE_MIX_NITROX, DIVE_MIX_HELITROX, DIVE_MIX_HELIOX)
 	var/at = order.Find(mix)
 	mix = order[at % length(order) + 1]
 	to_chat(user, SPAN_NOTICE("You turn the valves to [dive_mix_name(mix)]."))
@@ -209,7 +215,7 @@
 	var/oxygen = cost[1] * fraction
 	var/helium = cost[2] * fraction
 	if (reagents.get_reagent_amount("oxygen") < oxygen || reagents.get_reagent_amount("helium") < helium)
-		to_chat(user, SPAN_WARNING("\The [src] does not hold enough [oxygen ? "oxygen" : "helium"] for [dive_mix_name(mix)]."))
+		to_chat(user, SPAN_WARNING("\The [src] does not hold enough [reagents.get_reagent_amount("helium") < helium ? "helium" : "oxygen"] for [dive_mix_name(mix)]."))
 		return FALSE
 	if (!draw_cable_power())
 		to_chat(user, SPAN_WARNING("\The [src] has no power for its compressor."))
@@ -235,5 +241,7 @@
 #undef BLEND_PANEL_VOLUME
 #undef BLEND_NITROX_OXYGEN
 #undef BLEND_HELITROX_HELIUM
+#undef BLEND_HELIOX_HELIUM
+#undef BLEND_HELIOX_OXYGEN
 #undef NARCOSIS_CHANCE
 #undef OXYGEN_FIT_CHANCE

@@ -4,7 +4,7 @@ icons/obj/gas_works.dmi, 32x32: the items "gasbag", "gasbag_full",
 "cylinder_empty", "cylinder_hydrogen", "cylinder_helium", "cylinder_oxygen"
 and "gas_hose", and the machines "hydrogen_generator", "electrolysis_tank"
 and "water_gas_retort" (each with an "_on" state), "helium_separator",
-"gas_compressor" and "gas_blending_panel".
+"gas_compressor", "gas_blending_panel" and "saturation_chamber".
 
 icons/obj/gas_holder.dmi, 64x64: "gas_holder", "gas_holder_low" and
 "gas_holder_high", a gasometer whose bell sits at half height, sunk or risen.
@@ -619,6 +619,84 @@ def gas_blending_panel():
     return im
 
 
+# --- saturation chamber -----------------------------------------------------
+
+CHAMBER_SHELL = ((10, STEEL), (12, STEEL_LIGHT), (14, (146, 150, 158, 255)), (19, STEEL), (24, STEEL_DARK),
+                 (25, IRON_MID))
+
+
+def pipe_stub(d, x, y0, y1, light, body):
+    """Short two-pixel pipe standing on a fitting, capped at the top."""
+    d.rectangle((x - 1, y0, x + 2, y1), fill=STEEL_LINE)
+    d.line((x, y0 + 1, x, y1), fill=light)
+    d.line((x + 1, y0 + 1, x + 1, y1), fill=body)
+
+
+def saturation_chamber():
+    """Deck decompression chamber: a steel pressure cylinder lying on two
+    cradles, its dogged door and viewport on the near end, gauges and a small
+    helium and oxygen manifold on top."""
+    im = blank()
+    d = ImageDraw.Draw(im)
+    # Cradles and their foot plates.
+    for x in (12, 21):
+        d.rectangle((x, 23, x + 5, 29), fill=IRON_MID, outline=STEEL_LINE)
+        d.line((x + 1, 24, x + 1, 28), fill=IRON)
+        d.rectangle((x - 1, 29, x + 6, 30), fill=IRON_DARK, outline=STEEL_LINE)
+        d.line((x, 29, x + 5, 29), fill=IRON)
+        d.point((x + 1, 29), fill=IRON_LIGHT)
+    # Shell: lit along the top, rounded off at the far end.
+    far = {}
+    for y in range(9, 27):
+        t = (y - 17.5) / 8.5
+        far[y] = round(24.5 + 4.5 * max(0.0, 1 - t * t) ** 0.5)
+        tone = next((c for limit, c in CHAMBER_SHELL if y <= limit), IRON_MID)
+        d.line((8, y, far[y], y), fill=STEEL_LINE if y in (9, 26) else tone)
+        d.point((far[y], y), fill=STEEL_LINE)
+    for y in (10, 25):
+        d.line((far[y - 1 if y == 10 else y + 1] + 1, y, far[y], y), fill=STEEL_LINE)
+    # Two riveted hoops following the curve of the shell.
+    for back in (5, 10):
+        for y in range(10, 26):
+            x = far[y] - back
+            d.point((x, y), fill=STEEL_DARK if y < 20 else IRON_DARK)
+            if y % 3 == 0:
+                d.point((x - 1, y), fill=STEEL_LIGHT if y < 20 else STEEL)
+    # Near end: flange, then the round door held by six dogs.
+    d.ellipse((2, 9, 13, 26), fill=(146, 150, 158, 255), outline=STEEL_LINE)
+    d.arc((3, 10, 12, 25), 150, 300, fill=STEEL_LIGHT)
+    d.arc((3, 10, 12, 25), 330, 120, fill=STEEL_DARK)
+    d.ellipse((4, 11, 11, 24), fill=STEEL, outline=IRON_DARK)
+    d.line((5, 14, 5, 20), fill=STEEL_LIGHT)
+    d.line((6, 12, 8, 12), fill=STEEL_LIGHT)
+    d.line((10, 15, 10, 21), fill=STEEL_DARK)
+    d.line((7, 23, 9, 23), fill=STEEL_DARK)
+    for x, y in ((7, 10), (7, 25), (3, 14), (3, 20), (11, 14), (11, 20)):
+        d.point((x, y), fill=IRON_LIGHT)
+        d.point((x + 1, y), fill=STEEL_LINE)
+    # Viewport in the door: brass ring, dark glass with a glint.
+    d.rectangle((6, 15, 9, 19), fill=BRASS_DARK)
+    points(d, STEEL, (6, 15), (9, 15), (6, 19), (9, 19))
+    points(d, BRASS, (7, 15), (6, 16), (6, 17))
+    d.rectangle((7, 16, 8, 18), fill=WATER_DARK)
+    d.point((7, 16), fill=WATER_LIGHT)
+    d.point((8, 18), fill=(34, 64, 96, 255))
+    d.line((7, 21, 8, 21), fill=IRON_DARK)
+    d.point((7, 21), fill=IRON_LIGHT)
+    # Gauges on top: chamber depth and oxygen.
+    for x in (10, 16):
+        d.line((x + 2, 7, x + 2, 8), fill=BRASS_DARK)
+    gauge(d, 10, 2, (-1, -1))
+    gauge(d, 16, 2, (1, 0))
+    # Manifold: a brass block with the helium and oxygen supply stubs.
+    d.rectangle((22, 5, 28, 7), fill=BRASS, outline=BRASS_DARK)
+    d.line((23, 6, 25, 6), fill=BRASS_LIGHT)
+    d.rectangle((24, 8, 25, 8), fill=BRASS_DARK)
+    pipe_stub(d, 23, 1, 4, (168, 120, 80, 255), BAND_HELIUM)
+    pipe_stub(d, 26, 1, 4, (255, 255, 255, 255), (196, 198, 198, 255))
+    return im
+
+
 # --- gas holder -------------------------------------------------------------
 
 HOLDER_CX = 31.5
@@ -765,7 +843,7 @@ def gas_holder(state):
 WORKS_STATES = ('gasbag', 'gasbag_full', 'cylinder_empty', 'cylinder_hydrogen', 'cylinder_helium',
                 'cylinder_oxygen', 'gas_hose', 'hydrogen_generator', 'hydrogen_generator_on',
                 'electrolysis_tank', 'electrolysis_tank_on', 'water_gas_retort', 'water_gas_retort_on',
-                'helium_separator', 'gas_compressor', 'gas_blending_panel')
+                'helium_separator', 'gas_compressor', 'gas_blending_panel', 'saturation_chamber')
 HOLDER_STATES = ('gas_holder', 'gas_holder_low', 'gas_holder_high')
 WORKS_COLUMNS = 5
 
@@ -788,7 +866,7 @@ def sheets():
     works = [gasbag(False), gasbag(True), cylinder(None), cylinder(BAND_HYDROGEN), cylinder(BAND_HELIUM),
              cylinder(BAND_OXYGEN), gas_hose(), hydrogen_generator(False), hydrogen_generator(True),
              electrolysis_tank(False), electrolysis_tank(True), water_gas_retort(False), water_gas_retort(True),
-             helium_separator(), gas_compressor(), gas_blending_panel()]
+             helium_separator(), gas_compressor(), gas_blending_panel(), saturation_chamber()]
     holders = [gas_holder(state) for state in HOLDER_STATES]
     return ((WORKS, sheet_of(works, 32, WORKS_COLUMNS), description(32, WORKS_STATES)),
             (HOLDER, sheet_of(holders, 64, len(holders)), description(64, HOLDER_STATES)))
