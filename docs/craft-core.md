@@ -295,20 +295,21 @@ when it cannot, and an external engine's heat source is its fuel.
 ## Plane pools
 
 `craft/plane_pool.dm`. `orbit_pool()` is the pool of an orbit world, over the
-plane registry. Besides claiming and releasing planes it:
+lot registry: orbit is one level cut into square lots (`orbit_world.dm`), and
+the pool's "planes" are lot numbers. Besides claiming and releasing lots it:
 
-- empties a plane: `clear(z)` deletes everything on it and puts the base turf
-  and area back, and `clear_refusal(z)` says why it will not (a character
-  there, awake, asleep or logged out, or a bunk kept as home).
-  `release(z, TRUE)` empties first and keeps the plane when it cannot;
-- shares a plane in slots: with a `slot_size`, `claim_slot(owner, z)` hands
-  out squares of a plane (`slot_box(n)`), one per owner, kept in the registry's
-  `slot_owners`;
-- caps loaded sites: owners named `site:...` hold one plane each and at most
+- empties a lot: `clear(lot)` deletes everything in it and puts vacuum back,
+  and `clear_refusal(lot)` says why it will not (a character there, awake,
+  asleep or logged out, or a bunk kept as home). `release(lot, TRUE)` empties
+  first and keeps the lot when it cannot;
+- shares a lot in slots: with a `slot_size`, `claim_slot(owner, lot)` hands
+  out squares of a lot (`slot_box(lot, n)`, in level coordinates), one per
+  owner, kept in the registry's `slot_owners`;
+- caps loaded sites: owners named `site:...` hold one lot each and at most
   `site_cap` together;
 - can be paused: `set_paused()` is kept in the registry's `pool_paused` and
   stops pool claims. Admins flip it with Server > Toggle Orbit Site Loading.
-  Stations claim their own decks and sectors through `orbit_claim_plane()` and
+  Stations claim their own lots and sectors through `orbit_claim_lot()` and
   are not paused.
 
 ## Wiring aboard
@@ -343,8 +344,10 @@ subtype answers `chart()`.
 
 `space/orbit_chart.dm` is the first steered chart: `orbit_chart()` on an orbit
 world, 100 squares across with the arrival beacon in the middle and a station
-token for every party that owns a plane, at a spot the plane registry keeps in
-`chart_spots`. `/obj/structure/chart_helm/orbit` steers a spacecraft on it
+token for every party whose station owns a lot, at the chart square over its
+first lot (kept in the registry's `chart_spots`). A chart square is a patch of
+the orbit level (`orbit_chart_tiles()` tiles across), so the chart is a map of
+the level itself. `/obj/structure/chart_helm/orbit` steers a spacecraft on it
 (below). A console subtype adds its own orders with `extra_orders()` and
 `extra_order()`, and `ordered()` is called before any order is carried out.
 
@@ -394,13 +397,13 @@ cover with `tile_refusal()`; `ready_refusal()` is where a subtype says the
 hull cannot move as built. It does not turn, and it assumes the levels it
 moves between share one area. An offset may carry a third number, its deck
 counted from the main deck; deck d lies on the level `stack_level()` finds d
-links above or below the main deck (`multiz_level_above/below`, the plane
-registry on an orbit world), and every deck moves in the same step. A place
-with no level for one of her decks refuses her.
+links above or below the main deck (`multiz_level_above/below`), and every
+deck moves in the same step. A place with no level for one of her decks
+refuses her. Spacecraft no longer use this: their decks are storeys (below).
 
 `space/spacecraft.dm`: a spacecraft is the habitat module an orbital helm
 stands in, every module docked to it and every deck joined to them through a
-node shaft (a node whose deck hatch has a node beyond it on the linked plane),
+node shaft (a node whose deck hatch has a node beyond it a storey up or down),
 up to `SPACECRAFT_MAX_MODULES` (5) on a deck, `SPACECRAFT_MAX_TOTAL_MODULES`
 (12) in all and `SPACECRAFT_MAX_DECKS` (4) decks. The helm reads the hull
 again (`survey()`) each time it is used, so modules docked or folded later
@@ -408,31 +411,32 @@ are picked up; too many modules or decks, decks that do not lie over one
 another, a hull built into a module that is not docked to her, a second helm
 or a region gate aboard keep her from flying, and the console says why.
 
-A node module kit on an open deck hatch aboard her builds a deck on the
-plane linked there, or on a berth plane (owned by `SPACECRAFT_BERTHS`, never
-a station's) lent and linked for it; a ship builds decks only while lying
-off a place. A station never grows a deck onto a berth plane a ship is using. The helm holds the propellant
-(rocket propellant poured in, `SPACECRAFT_TANK` 120) and is her one drive.
+Her decks are storeys of her main deck (`orbit_decks.dm`): loft floor and
+wall pieces, with each deck module's core, hatches and furniture as storey
+fittings. A node module kit on an open deck hatch aboard her builds a deck a
+storey up or down, and every module on a deck stands right over or under a
+module of the deck toward the main one, so her decks never reach past her
+main deck. Her hull, the tiles she moves and the space she needs, is the main
+deck's footprint; the deck pieces ride with her as cargo. A ship builds decks
+only while lying off a place. The helm holds the propellant (rocket
+propellant poured in, `SPACECRAFT_TANK` 120) and is her one drive.
 
 - Lying off a place her token is pinned to that place's token. Which place
-  is read from the plane her hull is on (`lies_at()`): the arrival beacon, a
-  station, or nothing in the lanes.
+  is read from the lot her hull is in (`lies_at()`): the arrival beacon, a
+  station, a loaded site, or nothing in the lanes.
 - A burn or a course calls `depart()`: she is given a slot of the lanes
-  (planes owned by `transit`, 32-tile slots, claimed past the pool's pause
-  like a station's own planes) and shifted there. A ship with decks holds the
-  same slot on each plane of a stack of linked lanes planes (slot owners
-  `ship:id#deck`), and the stack grows as needed. `spacecraft_lanes_sweep()`
-  frees the slots of ships that are gone.
-- `arrived()` calls `arrive()`: the station token under her names the level,
+  (lots owned by `transit`, 32-tile slots, one per ship, claimed past the
+  pool's pause like a station's own lots) and shifted there with all her
+  decks. `spacecraft_lanes_sweep()` frees the slots of ships that are gone
+  and gives back lanes lots left empty.
+- `arrived()` calls `arrive()`: the token under her names the lot,
   `spacecraft_welcome()` asks whether her party (the party of whoever last
   gave an order) owns the station or one of its docking ports welcomes it,
-  and `berth_on()` finds clear space nearest the middle of the plane with two
-  tiles free all round on every deck. Where the place has no plane above or
-  below for a deck, `spacecraft_berth_decks()` lends a berth plane linked
-  there; `spacecraft_berths_sweep()` gives back berth planes left as open
-  space. Refused, she holds off in the lanes.
+  and `berth_on()` finds clear space nearest the middle of the lot with two
+  tiles free all round. Refused, she holds off in the lanes.
 - "Thrusters" at the helm moves her up to 8 tiles, one every half second, a
-  unit of propellant a tile, only while she lies off a place.
+  unit of propellant a tile, only while she lies off a place, and never past
+  the edge of the lot she lies in (`berth_lot`).
 
 The orbital helm has a recipe (electronics, with the other spaceflight
 fittings). No orbit region runs yet, so the probes are what exercises this.
@@ -440,13 +444,14 @@ fittings). No orbit region runs yet, so the probes are what exercises this.
 ## Encounter sites in orbit
 
 `space/orbit_sites.dm`: `/datum/chart_site/orbit` is a place on the orbit
-chart that is built on a pool plane when a spacecraft reaches it. A fresh
+chart that is built in a pool lot, the free lot nearest its chart spot, when
+a spacecraft reaches it. A fresh
 chart seeds `ORBIT_SITE_DERELICTS` (5) derelicts and `ORBIT_SITE_FIELDS` (3)
 asteroid fields, at least 10 squares from the beacon and 7 from each other
 and from stations.
 
-- `load()` claims a plane as `site:<id>` through the pool, so the site cap
-  (4) and the admin pause apply, and calls `build(z)`. A ship that reaches a
+- `load()` claims a lot as `site:<id>` through the pool, so the site cap
+  (4) and the admin pause apply, and calls `build(lot)`. A ship that reaches a
   site that cannot load holds off in the lanes.
 - A derelict is one to three dead habitat modules rolled from the site's
   seed: no air, the cold of space, one hole in the hull, salvage crates
@@ -457,13 +462,13 @@ and from stations.
   place, with fresh rock each time it loads.
 - A loaded site is looked at every `ORBIT_SITE_LOOK` (5 minutes). Two looks
   in a row with no ship there and nothing `clear_refusal()` protects (a
-  character, a bunk kept as home) empty the plane and give it back. A
+  character, a bunk kept as home) empty the lot and give it back. A
   derelict that was visited is then removed and another is seeded elsewhere;
   a field stays on the chart.
 - `contacts_of()` on the orbit chart always lists the beacon and stations.
   A site is listed inside sensor range and from then on (`charted`).
 - The registry saves the sites as one text (`site_state`): place, seed,
-  charted, visited and the plane each loaded site holds.
+  charted, visited and the lot each loaded site holds.
 
 ## Sea chart and harbours
 

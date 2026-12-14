@@ -81,7 +81,7 @@ that way. Hard docking needs the pod at rest, square to a cardinal heading
   recorded in its ground station, and with an orbit world in the shard group
   it also flies up as a freight payload with a `satellite` field and no cargo
   (`orbit_satellite_send_up()`, `orbit_freight.dm`). It arrives as
-  `/obj/structure/orbit_satellite` on the arrival plane, facing 180 degrees
+  `/obj/structure/orbit_satellite` in the arrival lot, facing 180 degrees
   (the world below). Survey orbiters stay ground-only.
 - It points while its heading is within 20 degrees of 180 and it is not
   spinning. The orbit world's shard status carries `satellites` (id and
@@ -104,7 +104,7 @@ that way. Hard docking needs the pod at rest, square to a cardinal heading
   plain numbers per party, next to `altitudes`), stepped with the hazard
   clock in `orbit_upkeep_step()` (`orbit_attitude.dm`).
 - Knocks (`orbit_attitude_knock()`): a capsule docking at a berth (6), each
-  reboost burn (8), a pod released or hard docked on the station's plane
+  reboost burn (8), a pod released or hard docked in the station's lot
   (4), debris through the hull (12), each in degrees per minute either way.
 - Hold (on by default; switched only with the steward's "Attitude hold"
   button): powered control moment gyroscopes (2013) take off 6 deg/min of
@@ -133,7 +133,7 @@ that way. Hard docking needs the pod at rest, square to a cardinal heading
 player reads a craft's turn from the sky behind it.
 
 - **Reference** (`orbit_sky_reference()`): clamped to a pod, the pod's
-  heading and the way it drifts; on a station's plane, the station's attitude
+  heading and the way it drifts; in a station's lot, the station's attitude
   error as a heading; anywhere else on the orbit world (out in open space),
   0. Off the orbit world there is no sky.
 - **Backdrop**: stars and sun turn against the reference heading (a craft
@@ -142,7 +142,7 @@ player reads a craft's turn from the sky behind it.
   turned, so the sun sets behind it when the turn carries it down there. The
   sun shows only while `orbit_sunlit()`.
 - **Compass**: at the top middle of the screen while clamped to a pod or on a
-  station's plane. North on the dial is north on the map (for a station, its
+  station's lot. North on the dial is north on the map (for a station, its
   proper facing); the red needle is the heading and the green arrow the way a
   pod drifts (hidden under 1 px/s). It hides with the other controls while
   looking into the distance.
@@ -158,7 +158,7 @@ player reads a craft's turn from the sky behind it.
   lighting treat it as they treated the space tile. A client without a sky
   sees the plain space tile as before. Anything drawn on a vacuum turf itself
   (a turf overlay) is hidden under the sky.
-- **Past the edge of a plane**: there are no turfs there, and near an edge
+- **Past the edge of the map**: there are no turfs there, and near an edge
   (or with the map turned, wherever an edge came into the picture) that part
   of the pane was black: a strip along the side, a wedge past the limb (seen
   in Dream Seeker, 2026-12-07). Two things made it black, and each alone is
@@ -169,8 +169,8 @@ player reads a craft's turn from the sky behind it.
   That rule keeps unseen turfs black; past the edge it blacked the sky out
   whatever the mask held, which is why carrying only the vacuum outward (the
   first try) changed nothing on the screen. A client with a sky therefore
-  holds two images a side on every edge turf of the plane its eye is on
-  (`orbit_sky_edge_images()`, made once a plane), each a tile wide and 40
+  holds two images a side on every edge turf of the level its eye is on
+  (`orbit_sky_edge_images()`, made once a level), each a tile wide and 40
   tiles outward (a 40-tile square at a corner), with no mouse:
   - black on `SPACE_PLANE`, which is part of the mask;
   - on the light-only plane, the cell a lighting overlay draws over open

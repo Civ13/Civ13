@@ -5,9 +5,9 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 64
-	maxy = 64
-	maxz = 12
+	maxx = 192
+	maxy = 192
+	maxz = 1
 	turf = /turf/floor/space/orbit
 	area = /area/caribbean/nomads/orbit
 	visibility = 0
@@ -15,6 +15,8 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/nomads/orbit/probe
+	lot_size = 64
 /obj/map_metadata/nomads/orbit/probe/New()
 	return
 /mob/living/human/naval_probe/New()
@@ -34,9 +36,10 @@ var/naval_runtime_error = FALSE
 	anchored = TRUE
 	density = TRUE
 
-/proc/probe_count(z, path)
+// Turfs of path in lot.
+/proc/probe_count(lot, path)
 	. = 0
-	for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
+	for (var/turf/T in block(orbit_lot_turf(lot, 1, 1), orbit_lot_turf(lot, orbit_lot_size(), orbit_lot_size())))
 		if (istype(T, path))
 			.++
 
@@ -57,11 +60,11 @@ var/naval_runtime_error = FALSE
 	for (var/datum/spacecraft_plan/E in spacecraft_plan_examples())
 		var/datum/spacecraft_plan/back = spacecraft_plan_from_code(E.to_code())
 		naval_check(!length(E.problems()) && back && back.to_code() == E.to_code() && back.name == E.name, "the [E.name] has no errors and reads back from its code ([E.to_code()]) [probe_errors(E)]")
-	var/datum/spacecraft_plan/F = spacecraft_plan_from_decks("freighter", list(list("SNS", ".A."), list("QNG", ".H.")))
+	var/datum/spacecraft_plan/F = spacecraft_plan_from_decks("freighter", list(list("SNS", "...", "..."), list("QNG", ".H.", ".A.")))
 	naval_check(F.module_count() == 8 && F.used_decks().len == 2 && F.bridge_deck() == 2 && F.joined().len == 8 && !F.open_shafts().len, "a two-deck plan joins its decks through a node over a node")
 	naval_check(F.bunks() == 4 && F.steel() == 60 * 5 + 70 * 2 + 50, "she has four bunks and her kits cost [F.steel()] steel")
 	naval_check(findtext(F.kits_text(), "2 node module kits") && findtext(F.kits_text(), "1 airlock module kit"), "her kits are listed ([F.kits_text()])")
-	naval_check(F.outer_dir(spacecraft_plan_key(1, 3, 3)) == SOUTH, "her airlock's outer hatch faces away from its module")
+	naval_check(F.outer_dir(F.piece_cells("A")[1]) == SOUTH, "her airlock's outer hatch faces away from its module")
 	naval_check(isnull(spacecraft_plan_from_code("C13CRAFT/1/bad/1,9,1,H")) && isnull(spacecraft_plan_from_code("C13CRAFT/1/bad/5,1,1,H")) && isnull(spacecraft_plan_from_code("C13CRAFT/1/bad/1,1,1,Z")) && isnull(spacecraft_plan_from_code("C13CRAFT/1/bad/1,1,1,H;1,1,1,Q")), "codes off the grid, past four decks, with an unknown piece or a slot twice are refused")
 	naval_check(draught_kinds["CRAFT"] && design_code_kind_name("CRAFT") == "a spacecraft plan", "the sheet knows the kind")
 
@@ -84,23 +87,27 @@ var/naval_runtime_error = FALSE
 	qdel(R)
 
 	// ---- Building her to plan at the helm ----
-	var/alpha = orbit_claim_plane("station:civ:gaia:Alpha")
-	habitat_unfold(locate(30, 30, alpha), "quarters")
-	var/obj/structure/chart_helm/orbit/helm = new(locate(29, 29, alpha))
+	var/alpha = orbit_claim_lot("station:civ:gaia:Alpha")
+	habitat_unfold(orbit_lot_turf(alpha, 30, 30), "quarters")
+	var/obj/structure/chart_helm/orbit/helm = new(orbit_lot_turf(alpha, 29, 29))
 	helm.helm_token()
-	var/mob/living/human/naval_probe/builder = new(locate(31, 29, alpha))
+	var/mob/living/human/naval_probe/builder = new(orbit_lot_turf(alpha, 31, 29))
 	var/list/todo = list()
 	var/list/use = list()
 	var/why = helm.plan_build_refusal(F, builder, todo, use)
 	naval_check(findtext(why, "needs") && findtext(why, "node module kit"), "with no kits aboard she cannot be built ([why])")
-	var/obj/structure/closet/crate/crate = new(locate(31, 31, alpha))
+	var/obj/structure/closet/crate/crate = new(orbit_lot_turf(alpha, 31, 31))
 	for (var/path in list(/obj/item/habitat_kit/storage, /obj/item/habitat_kit/storage, /obj/item/habitat_kit/node, /obj/item/habitat_kit/node, /obj/item/habitat_kit/airlock, /obj/item/habitat_kit, /obj/item/habitat_kit/greenhouse))
 		new path(crate)
 	why = helm.build_to_plan(F, builder)
 	var/datum/craft_body/turfs/spacecraft/B = helm.ship.body
-	var/below = orbit_plane_link(alpha, "down")
 	naval_check(isnull(why) && B.cores.len == 8 && B.deck_count() == 2 && !length(B.fault), "with the kits in a crate aboard she is built to plan: 8 modules on 2 decks ([why] [B.fault])")
-	naval_check(below && orbit_plane_owner(below) == SPACECRAFT_BERTHS && locate(/obj/structure/habitat_core/airlock) in locate(30, 30, below), "her lower deck is on a berth plane below the station, her airlock where the plan puts it")
+	var/lower = 0
+	for (var/obj/structure/habitat_core/core in B.cores)
+		if (core.storey_fitting == -1)
+			lower++
+	var/obj/structure/habitat_core/airlock/her_airlock = locate() in B.cores
+	naval_check(lower == 3 && her_airlock && !her_airlock.storey_fitting && orbit_lot_of(her_airlock) == alpha && her_airlock.y == 30 - HABITAT_MODULE_SPACING, "her lower deck is a storey under her main deck, her airlock on the main deck south of the bridge as the plan puts it")
 	naval_check(!(locate(/obj/item/habitat_kit) in crate), "every kit was used")
 
 	// ---- Her plan's figures against the ship herself (spacecraft_figures.dm) ----
@@ -128,7 +135,7 @@ var/naval_runtime_error = FALSE
 	helm.thrust_dir = NORTH
 	helm.thrust_left = 1
 	var/moved = helm.thrust_one()
-	naval_check(moved && helm.propellant == 3 - spacecraft_thruster_tile_burn() && F.thruster_tiles() == spacecraft_tank_units(), "a tile on her thrusters takes what her plan reckons on ([helm.propellant] left of 3)")
+	naval_check(moved && helm.propellant == 3 - spacecraft_thruster_tile_burn() && F.thruster_tiles() == spacecraft_tank_units(), "a tile on her thrusters takes what her plan reckons on ([helm.propellant] left of 3, [helm.ship.body:last_refusal])")
 	helm.thrust_dir = SOUTH
 	helm.thrust_left = 1
 	helm.thrust_one()
@@ -151,15 +158,15 @@ var/naval_runtime_error = FALSE
 
 	// ---- A plan that does not fit ----
 	var/datum/spacecraft_plan/wide = spacecraft_plan_from_decks("cutter", list(list(".Q.", "SHA")))
-	new /obj/structure/probe_rock(locate(26, 30, alpha))
-	var/obj/structure/habitat_core/lone = habitat_unfold(locate(30, 50, alpha), "quarters")
-	var/obj/structure/chart_helm/orbit/helm2 = new(locate(29, 49, alpha))
+	new /obj/structure/probe_rock(orbit_lot_turf(alpha, 26, 30))
+	var/obj/structure/habitat_core/lone = habitat_unfold(orbit_lot_turf(alpha, 30, 50), "quarters")
+	var/obj/structure/chart_helm/orbit/helm2 = new(orbit_lot_turf(alpha, 29, 49))
 	helm2.helm_token()
-	var/obj/structure/closet/crate/crate2 = new(locate(31, 51, alpha))
+	var/obj/structure/closet/crate/crate2 = new(orbit_lot_turf(alpha, 31, 51))
 	for (var/path in list(/obj/item/habitat_kit, /obj/item/habitat_kit/storage, /obj/item/habitat_kit/airlock))
 		new path(crate2)
 	why = helm2.build_to_plan(wide, builder)
-	naval_check(isnull(why) && helm2.ship.body:cores.len == 4 && lone.z == alpha, "a one-deck cutter is built around a lone bridge ([why])")
+	naval_check(isnull(why) && helm2.ship.body:cores.len == 4 && orbit_lot_of(lone) == alpha, "a one-deck cutter is built around a lone bridge ([why])")
 /proc/naval_run()
 	try
 		naval_checks()

@@ -6,9 +6,9 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 64
-	maxy = 64
-	maxz = 6
+	maxx = 192
+	maxy = 192
+	maxz = 1
 	turf = /turf/floor/space/orbit
 	area = /area/caribbean/nomads/orbit
 	visibility = 0
@@ -16,6 +16,8 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/nomads/orbit/probe
+	lot_size = 64
 /obj/map_metadata/nomads/orbit/probe/New()
 	return
 /mob/living/human/naval_probe/New()
@@ -54,9 +56,9 @@ var/naval_runtime_error = FALSE
 	// Parties are the ones a crew came up with (persistence/party_train.dm).
 	shard_group.enabled = TRUE
 	shard_group.kind = "ORBIT"
-	var/alpha = orbit_claim_plane("station:civ:gaia:Alpha")
-	var/beta = orbit_claim_plane("station:civ:gaia:Beta")
-	naval_check(alpha == 2 && beta == 3, "two stations hold planes 2 and 3")
+	var/alpha = orbit_claim_lot("station:civ:gaia:Alpha")
+	var/beta = orbit_claim_lot("station:civ:gaia:Beta")
+	naval_check(alpha == 1 && beta == 2, "two stations hold lots 1 and 2")
 
 	// ---- The sums ----
 	var/list/sol = docking_view_solution(0, 0, 3, 0, 10, 0)
@@ -69,18 +71,18 @@ var/naval_runtime_error = FALSE
 
 	// ---- A pod and its sites ----
 	var/party = "civ:gaia:Alpha"
-	var/obj/structure/habitat_core/C = habitat_unfold(locate(20, 20, alpha), "workshop")
-	var/mob/living/human/naval_probe/H = new(locate(30, 26, alpha))
+	var/obj/structure/habitat_core/C = habitat_unfold(orbit_lot_turf(alpha, 20, 20), "workshop")
+	var/mob/living/human/naval_probe/H = new(orbit_lot_turf(alpha, 30, 26))
 	H.party_train_party = party
-	var/mob/living/human/naval_probe/O = new(locate(40, 26, alpha))
+	var/mob/living/human/naval_probe/O = new(orbit_lot_turf(alpha, 40, 26))
 	O.party_train_party = "civ:gaia:Beta"
-	var/obj/structure/orbit_pod/P = new(locate(30, 23, alpha))
+	var/obj/structure/orbit_pod/P = new(orbit_lot_turf(alpha, 30, 23))
 	P.party = party
 	naval_check(C && P, "a module and a pod near it")
 	var/list/sites = P.docking_sites()
 	var/list/first = length(sites) ? sites[1] : list("", "", null, 0)
 	naval_check(length(sites) == 4 && first[1] == "24,20" && first[4] == EAST && findtext(first[2], "workshop module, east side"), "a lone module offers a site on each side, the nearest first ([length(sites)], [first[1]], [first[2]])")
-	var/obj/structure/probe_rock/rock = new(locate(20, 26, alpha))
+	var/obj/structure/probe_rock/rock = new(orbit_lot_turf(alpha, 20, 26))
 	naval_check(length(P.docking_sites()) == 3, "a site with something in the way is not offered")
 	qdel(rock)
 
@@ -111,7 +113,7 @@ var/naval_runtime_error = FALSE
 
 	// ---- The lamps ----
 	P.orbit_body_drift.stop_dead()
-	P.loc = locate(24, 20, alpha)
+	P.loc = orbit_lot_turf(alpha, 24, 20)
 	R = P.docking_reading(H)
 	T = R["target"]
 	naval_check(T["id"] == "24,20" && T["dx"] == 0 && T["dy"] == 0 && T["range"] == 0, "on its site the offsets read nothing")
@@ -120,10 +122,10 @@ var/naval_runtime_error = FALSE
 	R = P.docking_reading(H)
 	naval_check(probe_lamp(R, "SQUARE") == 0 && R["square"] == -30 && !isnull(P.dock_refusal(H)), "off square, the lamp is dark and the error reads -30")
 	P.set_orbit_heading(0)
-	H.forceMove(locate(26, 21, alpha))
+	H.forceMove(orbit_lot_turf(alpha, 26, 21))
 	R = P.docking_reading(H)
 	naval_check(probe_lamp(R, "CLEAR") == 0 && findtext("[P.dock_refusal(H)]", "hull"), "someone standing where the hull unfolds darkens the last lamp")
-	H.forceMove(locate(30, 26, alpha))
+	H.forceMove(orbit_lot_turf(alpha, 30, 26))
 
 	// ---- The context display (code/modules/mfd/context_mfd.dm) ----
 	naval_check(P.mfd_kind() == "spacecraft" && isnull(P.mfd_pages(H)) && !length(P.mfd_reading("DOCK", H, null)), "a pod out of reach shows no DOCK page")
@@ -139,12 +141,12 @@ var/naval_runtime_error = FALSE
 	H.buckled = null
 
 	// ---- The scope ----
-	var/list/rows = docking_view_scan(locate(24, 20, alpha), 4, null)
+	var/list/rows = docking_view_scan(orbit_lot_turf(alpha, 24, 20), 4, null)
 	naval_check(length(rows) == 9 && length(rows[1]) == 9 && rows[5] == "__#      " && rows[3] == "###      " && rows[1] == "         ", "the scope's picture reads deck, hull and open space, north first ('[length(rows) >= 5 ? rows[5] : ""]')")
-	var/list/bodies = docking_view_bodies(locate(20, 20, alpha), 8, null)
+	var/list/bodies = docking_view_bodies(orbit_lot_turf(alpha, 20, 20), 8, null)
 	var/list/body = length(bodies) ? bodies[1] : list("", 0, 0, 0)
 	naval_check(length(bodies) == 1 && body[1] == "pod" && body[2] == 128 && body[3] == 0, "a pod near is sent apart, by pixels from the centre")
-	naval_check(!length(docking_view_bodies(locate(20, 20, alpha), 8, P)), "the viewer's own pod is left out")
+	naval_check(!length(docking_view_bodies(orbit_lot_turf(alpha, 20, 20), 8, P)), "the viewer's own pod is left out")
 
 	// ---- Orders ----
 	var/datum/docking_view/V = new
@@ -152,7 +154,7 @@ var/naval_runtime_error = FALSE
 	V.pod = P
 	naval_check(!V.usable(), "a view with nobody at a window is not usable")
 	var/list/kept = V.reading()
-	var/obj/structure/probe_rock/late = new(locate(20, 26, alpha))
+	var/obj/structure/probe_rock/late = new(orbit_lot_turf(alpha, 20, 26))
 	naval_check(length(kept["targets"]) == 4 && length(V.reading()["targets"]) == 4 && length(V.reading(TRUE)["targets"]) == 3, "the view looks for sites again only with each picture of the scope")
 	qdel(late)
 	V.reading(TRUE)
@@ -178,16 +180,16 @@ var/naval_runtime_error = FALSE
 	qdel(V)
 
 	// ---- A spacecraft: hatches and ports ----
-	var/obj/structure/habitat_core/airlock/dock = habitat_unfold(locate(40, 40, beta), "airlock", /obj/structure/habitat_core/airlock, WEST)
-	var/obj/structure/docking_port/port = new(locate(38, 40, beta))
+	var/obj/structure/habitat_core/airlock/dock = habitat_unfold(orbit_lot_turf(beta, 40, 40), "airlock", /obj/structure/habitat_core/airlock, WEST)
+	var/obj/structure/docking_port/port = new(orbit_lot_turf(beta, 38, 40))
 	naval_check(dock && port.outward() == WEST && docking_view_port_way(port) == WEST, "a station airlock with a port on its outer hatch")
-	var/obj/structure/habitat_core/Q = habitat_unfold(locate(20, 40, beta), "quarters")
-	var/obj/structure/habitat_core/A = habitat_unfold(locate(24, 40, beta), "airlock", /obj/structure/habitat_core/airlock, EAST)
-	var/obj/structure/chart_helm/orbit/helm = new(locate(20, 39, beta))
+	var/obj/structure/habitat_core/Q = habitat_unfold(orbit_lot_turf(beta, 20, 40), "quarters")
+	var/obj/structure/habitat_core/A = habitat_unfold(orbit_lot_turf(beta, 24, 40), "airlock", /obj/structure/habitat_core/airlock, EAST)
+	var/obj/structure/chart_helm/orbit/helm = new(orbit_lot_turf(beta, 20, 39))
 	naval_check(Q && A && helm.helm_token() && helm.ship, "a ship of two modules lies off the station")
 	helm.party = party
 	helm.propellant = 60
-	var/mob/living/human/naval_probe/crew = new(locate(21, 39, beta))
+	var/mob/living/human/naval_probe/crew = new(orbit_lot_turf(beta, 21, 39))
 	crew.party_train_party = party
 	var/list/hatches = helm.docking_hatches()
 	var/list/hatch = length(hatches) ? hatches[1] : list("", "", null, 0)
@@ -195,7 +197,7 @@ var/naval_runtime_error = FALSE
 	var/list/ports = helm.docking_ports_near()
 	var/list/near = length(ports) ? ports[1] : list("", "", null, 0, null)
 	var/turf/mate = near[3]
-	naval_check(length(ports) == 1 && near[5] == port && mate && mate.x == 37 && mate.y == 40 && near[4] == EAST, "the port is listed with the tile her hatch must stand on and the way it must face")
+	naval_check(length(ports) == 1 && near[5] == port && mate && mate == orbit_lot_turf(beta, 37, 40) && near[4] == EAST, "the port is listed with the tile her hatch must stand on and the way it must face")
 	R = helm.docking_reading(crew)
 	T = R["target"]
 	naval_check(R["kind"] == "ship" && R["tank"] == 120 && R["propellant"] == 60 && T && T["dx"] == 11 && T["dy"] == 0 && T["range"] == 11 && T["welcome"] == 0, "she reads 11 m to run, to a port shut to her")
@@ -239,7 +241,8 @@ var/naval_runtime_error = FALSE
 	naval_check(R["radius"] == 16 && copytext(row, 17, 19) == "OD" && copytext(row, 16, 17) == "o" && copytext(row, 19, 20) == "_", "the scope is centred on her hatch, hard against the port ('[copytext(row, 14, 21)]')")
 	var/list/at = R["at"]
 	var/list/sc = R["sc"]
-	naval_check(at[1] == 37 && at[2] == 40 && sc[1] == 37 && sc[2] == 40 && R["helm"][1] == -6 && R["helm"][2] == -1, "and the reading says where its picture was taken")
+	var/turf/pictured = orbit_lot_turf(beta, 37, 40)
+	naval_check(at[1] == pictured.x && at[2] == pictured.y && sc[1] == pictured.x && sc[2] == pictured.y && R["helm"][1] == -6 && R["helm"][2] == -1, "and the reading says where its picture was taken")
 	naval_check(!port.outward() && docking_view_port_way(port) == WEST, "the port still knows its way out with her hull against it")
 	helm.thrust_left = 1
 	helm.thrust_dir = EAST
@@ -260,17 +263,17 @@ var/naval_runtime_error = FALSE
 	qdel(W)
 
 	// ---- Readings for the window's pictures (tests/orbit_world/README.md) ----
-	var/obj/structure/habitat_core/C2 = habitat_unfold(locate(16, 20, alpha), "quarters")
-	var/obj/structure/orbit_pod/other = new(locate(31, 12, alpha))
+	var/obj/structure/habitat_core/C2 = habitat_unfold(orbit_lot_turf(alpha, 16, 20), "quarters")
+	var/obj/structure/orbit_pod/other = new(orbit_lot_turf(alpha, 31, 12))
 	other.set_orbit_heading(40)
 	V = new
 	V.viewer = H
 	V.pod = P
 	P.orbit_body_drift.stop_dead()
-	P.loc = locate(24, 20, alpha)
+	P.loc = orbit_lot_turf(alpha, 24, 20)
 	P.set_orbit_heading(90)
 	text2file(json_encode(V.reading(TRUE)), "reading_pod_ready.json")
-	P.loc = locate(31, 24, alpha)
+	P.loc = orbit_lot_turf(alpha, 31, 24)
 	P.set_orbit_heading(290)
 	P.propellant = 7.4
 	P.orbit_body_drift.push(26, 262)

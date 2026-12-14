@@ -91,6 +91,19 @@
 /datum/plane_pool/proc/release(z, clear = FALSE)
 	return FALSE
 
+// ---- Geometry ----
+
+// The tiles of plane z: list(x1, y1, x2, y2, level). A plane is a whole
+// level unless a pool cuts levels into lots (the orbit pool).
+/// Returns the box of tiles plane z covers as list(x1, y1, x2, y2, level).
+/datum/plane_pool/proc/plane_box(z)
+	return list(1, 1, world.maxx, world.maxy, z)
+
+/// Returns every turf of plane z.
+/datum/plane_pool/proc/plane_turfs(z)
+	var/list/B = plane_box(z)
+	return block(locate(B[1], B[2], B[5]), locate(B[3], B[4], B[5]))
+
 // ---- Clearing ----
 
 // What an emptied plane is made of, or null to leave its turfs alone.
@@ -109,7 +122,7 @@
 /datum/plane_pool/proc/clear_refusal(z)
 	if (!(z in all_planes()))
 		return "that is not one of this pool's planes"
-	for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
+	for (var/turf/T in plane_turfs(z))
 		for (var/atom/movable/A in T)
 			var/mob/living/human/H = A
 			if (istype(H) && (H.stat != DEAD || H.client))
@@ -127,7 +140,7 @@
 		return FALSE
 	var/base = base_turf(z)
 	var/area/home = base_area(z)
-	for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
+	for (var/turf/T in plane_turfs(z))
 		for (var/atom/movable/A in T)
 			if (isobserver(A) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
 				continue
@@ -147,19 +160,28 @@
 /datum/plane_pool/proc/slot_table()
 	return slot_owners
 
+/// Returns the width and height of one plane in tiles, as list(width, height).
+/datum/plane_pool/proc/plane_size()
+	return list(world.maxx, world.maxy)
+
 /// Returns how many slots one plane holds.
 /datum/plane_pool/proc/slot_count()
-	return slot_size > 0 ? round(world.maxx / slot_size) * round(world.maxy / slot_size) : 0
+	if (slot_size <= 0)
+		return 0
+	var/list/size = plane_size()
+	return round(size[1] / slot_size) * round(size[2] / slot_size)
 
-// The tiles of slot n: list(x1, y1, x2, y2), or null.
-/// Returns the box of coordinates covered by slot n, or null for an invalid slot.
-/datum/plane_pool/proc/slot_box(n)
+// The tiles of slot n of plane z: list(x1, y1, x2, y2, level), or null.
+/// Returns the box of tiles covered by slot n of plane z as list(x1, y1, x2, y2, level), or null for an invalid slot.
+/datum/plane_pool/proc/slot_box(z, n)
 	if (!isnum(n) || n < 1 || n > slot_count())
 		return null
-	var/across = round(world.maxx / slot_size)
+	var/list/B = plane_box(z)
+	var/list/size = plane_size()
+	var/across = round(size[1] / slot_size)
 	var/column = (n - 1) % across
 	var/row = round((n - 1) / across)
-	return list(column * slot_size + 1, row * slot_size + 1, (column + 1) * slot_size, (row + 1) * slot_size)
+	return list(B[1] + column * slot_size, B[2] + row * slot_size, B[1] + (column + 1) * slot_size - 1, B[2] + (row + 1) * slot_size - 1, B[5])
 
 /// Returns the owner of slot n on plane z, or null when it is free.
 /datum/plane_pool/proc/slot_owner(z, n)
@@ -215,10 +237,11 @@
 	table -= "[z]:[n]"
 	return TRUE
 
-// The pool of an orbit world: the plane registry (space/orbit_world.dm),
-// which also keeps the slot table and the pause switch across restarts.
+// The pool of an orbit world: its "planes" are the lots of the lot registry
+// (space/orbit_world.dm), which also keeps the slot table and the pause
+// switch across restarts. A lot holds four 32 x 32 slots (the transit lanes).
 /datum/plane_pool/orbit
-	name = "orbit plane pool"
+	name = "orbit lot pool"
 	site_cap = 4
 	slot_size = 32
 
@@ -226,23 +249,37 @@
 	. = list()
 	if (!orbit_get_registry())
 		return
-	for (var/z = 2, z <= world.maxz, z++)
-		. += z
+	var/arrival = orbit_arrival_lot()
+	for (var/lot = 1, lot <= orbit_lot_count(), lot++)
+		if (lot != arrival)
+			. += lot
 
 /datum/plane_pool/orbit/free_planes()
-	return orbit_free_planes()
+	return orbit_free_lots()
 
 /datum/plane_pool/orbit/planes_of(owner)
-	return orbit_owned_planes(owner)
+	return orbit_owned_lots(owner)
 
 /datum/plane_pool/orbit/owner_of(z)
-	return orbit_plane_owner(z)
+	return orbit_lot_owner(z)
 
 /datum/plane_pool/orbit/quota(owner)
-	// A loaded site holds one plane; the cap on sites is site_cap.
+	// A loaded site holds one lot; the cap on sites is site_cap.
 	if (istext(owner) && findtext(owner, "site:") == 1)
 		return 1
-	return orbit_station_plane_quota()
+	if (istext(owner) && findtext(owner, "station:") == 1)
+		return orbit_station_lot_quota()
+	return 0
+
+/datum/plane_pool/orbit/plane_box(z)
+	var/list/B = orbit_lot_box(z)
+	return B ? (B + 1) : list(1, 1, 1, 1, 1)
+
+/datum/plane_pool/orbit/plane_turfs(z)
+	return orbit_lot_turfs(z)
+
+/datum/plane_pool/orbit/plane_size()
+	return list(orbit_lot_size(), orbit_lot_size())
 
 /datum/plane_pool/orbit/is_paused()
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
@@ -268,22 +305,22 @@
 /datum/plane_pool/orbit/base_area(z)
 	return locate(/area/caribbean/nomads/orbit)
 
-/datum/plane_pool/orbit/claim(owner)
+/datum/plane_pool/orbit/claim(owner, near = 0)
 	if (claim_refusal(owner))
 		return 0
-	return orbit_claim_plane(owner)
+	return orbit_claim_lot(owner, near)
 
 /datum/plane_pool/orbit/release(z, clear = FALSE)
 	if (clear && !src.clear(z))
 		return FALSE
-	. = orbit_release_plane(z)
+	. = orbit_release_lot(z)
 	if (.)
 		forget_slots(z)
 
 var/global/datum/plane_pool/orbit/orbit_pool_made = null
 
 // The pool of this orbit world, or null off an orbit world.
-/// Returns the orbit plane pool, creating it on first use, or null when there is no orbit world.
+/// Returns the orbit lot pool, creating it on first use, or null when there is no orbit world.
 /proc/orbit_pool()
 	if (!orbit_world())
 		return null

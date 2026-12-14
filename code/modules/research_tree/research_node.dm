@@ -1672,7 +1672,6 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/habitat_kit/node" = "orbital_flight",
 		"/obj/item/sector_beacon" = "orbital_flight",
 		"/obj/structure/telecom/relay/station" = "electricity",
-		"/obj/item/connector/riser/coupler" = "orbital_flight",
 		"/obj/structure/orbit_thruster" = "orbital_flight",
 		"/obj/structure/orbit_rcs_jets" = "orbital_flight",
 		"/obj/structure/orbit_gyroscope" = "orbital_flight",
