@@ -95,15 +95,16 @@ var/naval_runtime_error = FALSE
 	naval_check(!second.clear_footprint("Aircraft carrier, bow east") && !second.complete_assembly("Aircraft carrier, bow east") && second.stock["steel"] == 450 && naval_vessels.len == 1, "a second office whose sea is under the first ship lays nothing down")
 
 	// Bunkers: a dry ship will not sail; pouring takes only fuel oil.
-	var/obj/structure/vessel_bunker/valve = locate(/obj/structure/vessel_bunker) in locate(12, 32, 1)
-	var/obj/structure/vessel_helm/helm = locate(/obj/structure/vessel_helm) in locate(25, 27, 3)
-	naval_check(valve && istype(valve.loc, /turf/floor/sub_deck/carrier/bunker) && valve.ship() == C && helm && helm.vessel == C, "the bunker filling point stands in the fuel bunker and the helm on the island")
+	var/obj/structure/vessel_bunker/valve = locate(/obj/structure/vessel_bunker) in locate(12, 32, 2)
+	var/obj/structure/vessel_helm/helm = locate(/obj/structure/vessel_helm) in locate(25, 27, 2)
+	var/obj/structure/loft/below_deck/vessel/bunker_floor = valve ? vessel_lower_floor_at(get_turf(valve), -1) : null
+	naval_check(valve && valve.storey_fitting == -1 && bunker_floor && bunker_floor.compartment_id == CARRIER_COMP_BUNKER && valve.ship() == C && helm && helm.vessel == C && helm.storey_fitting == 1, "the bunker filling point stands in the fuel bunker below and the helm on the island above")
 	C.set_anchor(FALSE)
 	C.set_speed(VESSEL_SPEED_FULL)
 	C.stop_sailing()
 	naval_check(!C.sail_tick() && C.ox == 5 && C.speed == VESSEL_SPEED_STOP && findtext(C.last_refusal, "dry"), "with dry bunkers a hop stops the ship ([C.last_refusal])")
-	var/mob/living/human/naval_probe/stoker = new(locate(13, 32, 1))
-	var/obj/item/weapon/reagent_containers/glass/barrel/barrel = new(locate(13, 32, 1))
+	var/mob/living/human/naval_probe/stoker = new(locate(13, 32, 2))
+	var/obj/item/weapon/reagent_containers/glass/barrel/barrel = new(locate(13, 32, 2))
 	barrel.reagents.add_reagent("diesel", 150, safety = TRUE)
 	barrel.reagents.add_reagent("water", 50, safety = TRUE)
 	valve.attackby(barrel, stoker)
@@ -129,32 +130,38 @@ var/naval_runtime_error = FALSE
 	naval_check(findtext(chart, "Ahead: cave wall, 4 tiles ahead"), "the chart warns of rock four tiles off the bow ([chart])")
 
 	// Saving: the helm keeps the ship's state; a load rebuilds the vessel
-	// over the decks that came back as turfs.
+	// over the flight deck that came back as turfs and the storey decks that
+	// came back with it.
 	C.fuel = 300
 	C.anchored = FALSE
 	helm.before_save()
 	naval_check(length(helm.vessel_state) > 100 && findtext(helm.vessel_state, "\"fuel\":300"), "before a save the helm records the ship's state")
 	var/turf/deck = locate(30, 30, 2)
-	var/turf/floor/sub_deck/hangar = locate(35, 30, 1)
-	var/datum/flooding_controller/old_controller = C.flooding
 	qdel(C)
-	naval_check(!vessel_at(deck) && !naval_vessels.len && istype(deck, /turf/floor/plating/carrier_deck) && hangar.flooding_owner == old_controller, "with the vessel gone the decks are still on the map and orphaned")
+	naval_check(!vessel_at(deck) && !naval_vessels.len && istype(deck, /turf/floor/plating/carrier_deck) && naval_lower_floors() == 222, "with the vessel gone the decks are still on the map and orphaned")
 	helm.after_load()
 	var/datum/vessel/carrier/R = helm.vessel
 	naval_check(istype(R) && R != C && R.placed && R.ox == 23 && R.oy == 26 && R.dir == EAST && R.base_z == 2 && R.fuel == 300 && !R.anchored, "after a load the helm rebuilds the carrier where it was, with its fuel")
 	if (!istype(R))
 		return
-	naval_check(vessel_at(deck) == R && vessel_at(hangar) == R && hangar.flooding_owner == R.flooding && R.flooding.tracked_turfs.len == 222 && !(hangar in old_controller.tracked_turfs), "the decks are the rebuilt ship's again and its controller tracks every deck tile ([R.flooding.tracked_turfs.len])")
-	var/datum/habitat_ledger/hangar_air = R.flooding.get_air(CARRIER_COMP_HANGAR)
-	naval_check(hangar_air && hangar_air.volume == 113 && hangar_air.oxygen_kpa() > 20, "the hangar breathes sea-level air again (113 tiles)")
+	var/datum/vessel_level/low = R.lower_storey_level()
+	var/list/parts = R.lower_storey_parts()
+	var/list/count = parts["count"]
+	naval_check(vessel_at(deck) == R && low && low.storey == -1 && naval_lower_floors() == 222 && count[CARRIER_COMP_HANGAR] == 113, "the decks are the rebuilt ship's again, her hangar a storey of 113 floors and no second one laid ([naval_lower_floors()])")
 	naval_check(!R.hop_timer, "a stopped ship does not sail by itself after a load")
 	helm.after_load()
 	naval_check(helm.vessel == R && naval_vessels.len == 1, "a second load does not build a second ship")
 	R.set_speed(VESSEL_SPEED_SLOW)
 	R.stop_sailing()
-	naval_check(R.sail_tick() && R.ox == 25 && istype(locate(23, 30, 2), /turf/floor/beach/water/deep) && istype(locate(24, 30, 1), /turf/wall/rockwall) && istype(locate(64, 30, 2), /turf/floor/plating/carrier_deck), "the rebuilt ship hops and puts the sea and rock back where it was")
+	naval_check(R.sail_tick() && R.ox == 25 && istype(locate(23, 30, 2), /turf/floor/beach/water/deep) && istype(locate(64, 30, 2), /turf/floor/plating/carrier_deck) && naval_count(1, /turf/wall/rockwall) == world.maxx * world.maxy, "the rebuilt ship hops and puts the sea back where it was; the rock below was never touched")
 	R.remove()
-	naval_check(naval_count(2, /turf/floor/plating/carrier_deck) == 0 && naval_count(1, /turf/floor/sub_deck/carrier) == 0, "removing the rebuilt ship restores every tile")
+	naval_check(naval_count(2, /turf/floor/plating/carrier_deck) == 0 && !naval_lower_floors(), "removing the rebuilt ship restores every tile and takes her hangar with her")
+
+/proc/naval_lower_floors()
+	. = 0
+	for (var/obj/structure/loft/below_deck/vessel/P in world)
+		if (P.loc && !QDELETED(P) && P.storey == -1 && !P.blocks)
+			.++
 
 /proc/naval_run()
 	try

@@ -4171,6 +4171,9 @@ SUITES = {
             'code/game/objects/structures/iv_drip.dm',
             'code/game/objects/structures/optable.dm',
             'code/modules/1713/punishment.dm')},
+    'conveyor_idle': {'files': ('tests/conveyor_idle/test_sources.py',),
+        'paths': ('tests/conveyor_idle/',), 'shared_paths': (
+            'code/modules/1713/machinery/conveyor2.dm',)},
     'weather_hidden_tiles': {'files': ('tests/weather_hidden_tiles/test_sources.py',),
         'paths': ('tests/weather_hidden_tiles/', 'code/modules/visibility/los_presenter.dm'), 'shared_paths': (
             'code/modules/multiz/loft_storeys.dm',

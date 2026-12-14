@@ -218,6 +218,15 @@ var/global/storey_plan_epoch = 0
 			var/list/E = entries[clamp(shown, 1, entries.len)]
 			plan_sheet.open_house_designer(owner, E["plan"] || 1)
 			return null
+		if ("fish_cable", "fish_pipe")
+			// Fishing a run through a wall of the storey stood on (storey_plan_fish.dm).
+			if (shown != S["here"])
+				return "Fish runs through the walls of the storey you stand on: show that one."
+			var/turf/T = storey_plan_tile(S, shown, value)
+			var/atom/W = T ? service_wall_at(T, entries[shown]["s"]) : null
+			if (!W)
+				return "Pick a built wall on the plan to fish a run through."
+			return order == "fish_cable" ? storey_fish_cable(owner, W) : storey_fish_pipe(owner, W)
 		if ("inspect")
 			var/list/xy = splittext("[value]", ",")
 			if (xy.len != 2)
@@ -226,6 +235,22 @@ var/global/storey_plan_epoch = 0
 				return storey_plan_sheet_text(S, shown, text2num(xy[1]), text2num(xy[2]), storey_plan_sheet_of(owner))
 			return storey_plan_inspect(S, shown, text2num(xy[1]), text2num(xy[2]), page)
 	return "Nothing answers."
+
+/// The turf at "col,row" of entry n of snapshot S, or null.
+/proc/storey_plan_tile(list/S, n, value)
+	var/list/xy = splittext("[value]", ",")
+	if (xy.len != 2)
+		return null
+	var/col = text2num(xy[1])
+	var/row = text2num(xy[2])
+	var/list/entries = S["storeys"]
+	if (!isnum(col) || !isnum(row) || col < 0 || row < 0 || col >= S["w"] || row >= S["h"] || n < 1 || n > entries.len)
+		return null
+	var/list/E = entries[n]
+	var/list/F = E["f"]
+	if (copytext(F[row + 1], col + 1, col + 2) == " ")
+		return null
+	return locate(S["ox"] + col, S["oy"] - row, E["z"])
 
 /// Returns the snapshot for the owner as they stand now, taking a new one when it is out of date.
 /obj/storey_plan_survey/proc/storey_plan_current()
@@ -458,7 +483,7 @@ var/global/storey_plan_epoch = 0
 //   g (grade): " " not a floor that is held up, "g" held with a storey or more
 //              to spare, "a" held at its limit, "r" sagging or held by nothing,
 //              "n" held by a hull or as laid
-//   v (services): " " none, "c" cable, "s" line shaft, cable risers "u" up,
+//   v (services): " " none, "c" cable, "p" pipe, "s" line shaft, cable risers "u" up,
 //              "d" down, "b" both ways, "!" joined to nothing; gear boxes "U"
 //              up, "D" down, "B" both, "?" meshing with nothing
 //   a (water):   " " no floor, "0" dry, "1" a few inches, "2" knee-deep,
@@ -534,7 +559,7 @@ var/global/storey_plan_epoch = 0
 	// The room of a building level: stairs or a ladder down.
 	return piece == "v"
 
-/// The services key of storey s on T: risers and gear boxes first, then shafts, then cables.
+/// The services key of storey s on T: risers and gear boxes first, then shafts, then cables, then pipes.
 /proc/storey_plan_service_key(turf/T, s)
 	for (var/obj/item/connector/riser/R in T)
 		if (!R.anchored || QDELETED(R) || storey_of(R) != s)
@@ -550,6 +575,9 @@ var/global/storey_plan_epoch = 0
 	for (var/obj/structure/cable/C in T)
 		if (!QDELETED(C) && storey_of(C) == s)
 			return "c"
+	for (var/obj/structure/O in T)
+		if (!QDELETED(O) && storey_of(O) == s && building_service_pipe(O))
+			return "p"
 	return " "
 
 /// up, down, both or none as A's partners lie above or below it.
@@ -838,7 +866,8 @@ var/global/storey_plan_epoch = 0
 		if ("WATER")
 			return storey_water_text(storey_plan_water_share(T, s)) || "It is dry."
 		if ("SERVICES")
-			return storey_plan_service_text(T, s)
+			var/wall = storey_plan_wall_text(T, s) // storey_plan_fish.dm
+			return wall ? "[wall][storey_plan_service_key(T, s) == "c" || storey_plan_service_key(T, s) == "p" ? "" : " [storey_plan_service_text(T, s)]"]" : storey_plan_service_text(T, s)
 		if ("EXITS", "PLAN")
 			return storey_plan_piece_text(T, s, E, col, row)
 	var/list/memo = storey_plan_memo()
@@ -886,6 +915,8 @@ var/global/storey_plan_epoch = 0
 			return "A line shaft runs here."
 		if ("c")
 			return "A cable runs here."
+		if ("p")
+			return "A pipe runs here."
 	return "Nothing runs here."
 
 /// What stands on storey s on T, in words, for PLAN and EXITS.

@@ -20,7 +20,7 @@ HELPERS = 'code/game/mob/living/carbon/human/human_helpers.dm'
 CONTROLS = {
     'viewer': ('\tif (roofs_client != viewer)\n\t\troofs_client = viewer\n\t\troofs_removed = TRUE\n', '',
                'FAIL: reconnected viewer outdoors sees restored roofs'),
-    'building': ('\t\telse\n\t\t\twant = roof_building_images(where)\n', '',
+    'building': ('\t\t\twant = roof_building_images(where, cover_out = cover)\n', '',
                  'FAIL: indoor viewer hides only its building'),
 }
 

@@ -152,3 +152,31 @@
 	roof_load_check(!H.roofs_hidden[annex.roof_overlay], "a removed roof leaves the hidden building")
 	H.sync_static_roofs(viewer, images, FALSE, locate(1,1,1))
 	roof_load_check(images.len == roofs_list.len && !H.roofs_hidden, "stepping outside shows every roof again ([images.len]/[roofs_list.len])")
+	roof_cave_check(H, viewer, images, west, east, other)
+
+// A room dug into a mountain: natural cave cover (an indoor area with no
+// built roof) joins the roofs built around its mouth, so they hide together.
+/proc/roof_cave_check(mob/living/human/H, datum/viewer, list/images, obj/roof/west, obj/roof/east, obj/roof/other)
+	var/area/caribbean/void/caves/cave = locate(/area/caribbean/void/caves)
+	if (!cave) cave = new /area/caribbean/void/caves
+	var/area/outside = get_area(locate(1,1,1))
+	for (var/y in 2 to 4)
+		ChangeArea(locate(3,y,1), cave)
+	roof_load_check(roof_natural_cover(locate(3,3,1)) && !roof_natural_cover(locate(1,1,1)), "cave tiles count as natural cover")
+	// Two tiles into the cave, beside no built roof: the roofs at the mouth (3,5 and 2,5) still hide.
+	H.sync_static_roofs(viewer, images, TRUE, locate(3,3,1))
+	roof_load_check(!(west.roof_overlay in images) && !(east.roof_overlay in images) && (other.roof_overlay in images), "deep in a cave the roof at its mouth is hidden ([images.len]/[roofs_list.len])")
+	var/list/held = H.roofs_hidden
+	H.sync_static_roofs(viewer, images, TRUE, locate(3,2,1))
+	roof_load_check(H.roofs_hidden == held && H.roofs_hidden_cover && H.roofs_hidden_cover[locate(3,2,1)], "walking inside the cave keeps the same hidden roof")
+	var/obj/roof/annex = new /obj/roof/wood(locate(4,3,1))
+	roof_load_check(roof_joins_hidden(annex, H.roofs_hidden, H.roofs_hidden_cover) && !roof_joins_hidden(other, H.roofs_hidden, H.roofs_hidden_cover), "a roof built beside the cave joins the hidden building")
+	qdel(annex)
+	new /obj/covers/wood_wall(locate(3,4,1))
+	roof_load_check(!roof_natural_cover(locate(3,4,1)), "a built wall closes the cave")
+	H.sync_static_roofs(viewer, images, FALSE, locate(1,1,1))
+	roof_load_check(images.len == roofs_list.len && !H.roofs_hidden && !H.roofs_hidden_cover, "leaving the cave shows every roof again ([images.len]/[roofs_list.len])")
+	for (var/obj/covers/C in locate(3,4,1))
+		qdel(C)
+	for (var/y in 2 to 4)
+		ChangeArea(locate(3,y,1), outside)

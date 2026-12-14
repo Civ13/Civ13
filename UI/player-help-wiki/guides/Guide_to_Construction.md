@@ -104,7 +104,7 @@ Use **IC > Building Plan** inside a building to open a display of it, one storey
 | --- | --- |
 | **PLAN** | The storey drawn with the house plan's symbols, the storey below it faint, and where you stand. |
 | **SUPPORT** | Each floor tile green when it can carry more, amber at its limit and red when it sags or nothing holds it, with the walls and pillars that hold it and how far they reach. |
-| **SERVICES** | Cables, line shafts, cable risers and gear boxes, each riser and gear box marked with the storey it joins. One joined to nothing is a fault. |
+| **SERVICES** | Cables, pipes, line shafts, cable risers and gear boxes, each riser and gear box marked with the storey it joins. One joined to nothing is a fault. Click a wall near you to [fish a cable or pipe through it](#fishing-from-the-building-plan). |
 | **WATER** | The water standing on each floor. Chest-deep or worse is a fault. |
 | **EXITS** | Stairs, hatches, ladders, doors and steps out onto a hill. A storey with no way down to the ground is a fault. |
 | **SHEET** | Hold a house plan that is pegged out or traced here: each tile it asks for is marked built, partly built or not yet. Click a tile to see what is built and what is still wanted. |
@@ -1418,6 +1418,15 @@ A built wall can carry one power cable and one pipe inside it.
 Examine the wall to see what runs through it. When the wall breaks, the cable snaps and the pipe bursts.
 
 Upstairs walls take a chase the same way. Stand on that storey beside the wall to cut it, run the cable or push in the pipe. What runs through an upstairs wall belongs to that storey, and a wall on the floor below keeps to its own chase.
+
+### Fishing from the building plan
+
+You can also do all of this from the **[building plan display](#the-building-plan-display)** without holding anything. Open **SERVICES**, click a built wall on the storey you stand on, no more than 3 tiles away, and press **FISH CABLE** (C) or **FISH PIPE** (P). The tools can be anywhere on you: in your hands, on your belt, in a pocket or in a bag. The answer shows in the tile box when the work is done.
+
+- If the wall has no chase yet, one is cut first with the chisel or pickaxe you carry.
+- **FISH CABLE** feeds a cable from a coil you carry. It runs toward what waits on each side of the wall: a cable pointing at it, a cable in the next wall, or a wall outlet or switchgear on the other side. With nothing waiting it runs straight across.
+- If a wall outlet or switchgear beside the wall has no cable under it, a short cable is laid under it from the same coil and it is connected. If you also carry a wrench, a loose outlet is secured as well. Appliances then plug into the outlet as usual.
+- **FISH PIPE** needs a wrench. It works the water pipe, factory pipe or sewer pipe beside the wall into the chase.
 
 **Each storey has its own pipes.** Water pipes, factory pipes, taps, showers, tanks and fountains built upstairs join only the pipes and fittings on their own storey, never the ones on the floor above or below, even on the same tile. Cables work the same way.
 

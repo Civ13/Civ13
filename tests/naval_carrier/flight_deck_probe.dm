@@ -2,7 +2,8 @@
 // plane takes off along it, a parked plane rides a hop, a landing on the
 // arresting wires stops on the spot, the crash barrier keeps a rolling plane
 // on the deck, and the elevators move aircraft and cargo between the hangar
-// and the flight deck.
+// and the flight deck. The fixture keeps a level under and over the sea; the
+// carrier's hangar and island are still storeys of the surface.
 /world
 	hub = ""
 	hub_password = ""
@@ -108,7 +109,7 @@ var/naval_runtime_error = FALSE
 	// cell (u, v) is world tile (10 + v, 10 + u). The deck runs from y 10
 	// (stern) to y 49 (bow), the wires lie at y 16-19, the elevator platforms
 	// at x 11-14, y 24-27 and y 36-39 with their levers at (12, 28) and
-	// (12, 35), and the island stands at x 16-18, y 28-32 on the level above.
+	// (12, 35), and the island stands at x 16-18, y 28-32 as storey 1.
 	// The light plane is three frames wide in a 4x4 turning square: built at
 	// (11, y) it stands on x 12-14.
 	var/datum/vessel/carrier/C = carrier_lay_down(locate(10, 10, 2), NORTH)
@@ -116,18 +117,29 @@ var/naval_runtime_error = FALSE
 	if (!istype(C))
 		return
 	naval_check(naval_count(2, /turf/floor/plating/carrier_deck) == 360 && naval_count(2, /turf/floor/plating/carrier_deck/wires) == 36 && naval_count(2, /turf/floor/plating/carrier_deck/elevator) == 32, "the flight deck has 360 tiles, 36 of arresting wires and 32 of elevator platform")
-	naval_check(naval_count(1, /turf/floor/sub_deck/carrier/hangar) == 113 && naval_count(1, /turf/floor/sub_deck/carrier/hangar/elevator) == 32, "the hangar keeps 113 deck tiles, 32 of them elevator floor")
-	naval_check(naval_count_objects(2, /obj/structure/vessel_lever/elevator) == 2 && naval_count_objects(1, /obj/structure/vessel_lever/elevator) == 2, "each elevator has a lever on the flight deck and one in the hangar")
-	naval_check(istype(locate(12, 17, 2), /turf/floor/plating/carrier_deck/wires) && istype(locate(11, 24, 2), /turf/floor/plating/carrier_deck/elevator) && istype(locate(14, 39, 1), /turf/floor/sub_deck/carrier/hangar/elevator) && (locate(/obj/structure/vessel_lever/elevator) in locate(12, 28, 2)) && (locate(/obj/structure/vessel_lever/elevator) in locate(12, 35, 1)), "wires, platforms and levers lie where the plan puts them")
-	var/obj/structure/vessel_lever/elevator/L1 = locate(/obj/structure/vessel_lever/elevator) in locate(12, 28, 2)
-	var/obj/structure/vessel_lever/elevator/L1_hangar = locate(/obj/structure/vessel_lever/elevator) in locate(12, 28, 1)
-	var/obj/structure/vessel_lever/elevator/L2 = locate(/obj/structure/vessel_lever/elevator) in locate(12, 35, 2)
-	naval_check(L1 && L1.vessel == C && L1.platform().len == 16 && L2 && L2.platform().len == 16 && (L1.platform() & L2.platform()).len == 0 && L1_hangar && L1_hangar.platform().len == 16, "each lever serves its own 16-tile platform")
-	naval_check(L1.target_z() == 1 && L1_hangar.target_z() == 2, "the deck lever goes down to the hangar and the hangar lever up to the deck")
+	var/hangar_floors = 0
+	for (var/obj/structure/loft/below_deck/vessel/F in world)
+		if (F.loc && !QDELETED(F) && !F.blocks && F.storey == -1 && F.compartment_id == CARRIER_COMP_HANGAR)
+			hangar_floors++
+	naval_check(hangar_floors == 113 && naval_count(1, /turf/wall/rockwall) == world.maxx * world.maxy, "the hangar is 113 floors of storey -1 under the flight deck; the rock below is untouched ([hangar_floors])")
+	var/obj/structure/vessel_lever/elevator/L1 = null
+	var/obj/structure/vessel_lever/elevator/L1_hangar = null
+	for (var/obj/structure/vessel_lever/elevator/E in locate(12, 28, 2))
+		if (E.storey_fitting < 0)
+			L1_hangar = E
+		else
+			L1 = E
+	var/obj/structure/vessel_lever/elevator/L2 = null
+	for (var/obj/structure/vessel_lever/elevator/E in locate(12, 35, 2))
+		if (E.storey_fitting >= 0)
+			L2 = E
+	naval_check(istype(locate(12, 17, 2), /turf/floor/plating/carrier_deck/wires) && istype(locate(11, 24, 2), /turf/floor/plating/carrier_deck/elevator) && L1 && L2 && L1_hangar, "wires, platforms and levers lie where the plan puts them")
+	naval_check(L1.vessel == C && L1.platform().len == 16 && L2.platform().len == 16 && (L1.platform() & L2.platform()).len == 0 && L1_hangar.platform().len == 16, "each lever serves its own 16-tile platform")
+	naval_check(L1.lowers() && !L1_hangar.lowers() && L1_hangar.deck_lever() == L1, "the deck lever lowers to the hangar and the hangar lever raises to the deck")
 
 	// The deck is a runway; the island deck and the sea are not.
 	naval_check(aircraft_runway_at(locate(12, 20, 2)) && aircraft_runway_at(locate(12, 17, 2)) && aircraft_runway_at(locate(12, 25, 2)), "deck, wires and elevator tiles count as runway")
-	naval_check(!aircraft_runway_at(locate(17, 30, 3)) && !aircraft_runway_at(locate(30, 30, 2)) && !aircraft_runway_at(locate(12, 20, 1)), "the island deck, the sea and the hangar floor do not")
+	naval_check(!aircraft_runway_at(locate(30, 30, 2)) && !aircraft_runway_at(locate(12, 20, 1)), "the sea and the rock below do not")
 
 	// A light plane takes off along the deck.
 	var/mob/living/human/naval_probe/pilot = new(locate(30, 5, 2))
@@ -135,7 +147,7 @@ var/naval_runtime_error = FALSE
 	naval_check(istype(A) && A.frames().len == 12 && A.on_runway(), "a light plane built on the deck stands on runway")
 	naval_fuel(A)
 	var/rolled = naval_roll(A, A.takeoff_roll + 2)
-	naval_check(A.airborne() && A.flight_state == AIRCRAFT_LOW && rolled == A.takeoff_roll && naval_frames_in(A, 2, 11, 14, 32, 35) && A.aloft_on_surface(), "a full-throttle roll of [A.takeoff_roll] deck tiles lifts it into the sky over the ship")
+	naval_check(A.airborne() && A.flight_state == AIRCRAFT_LOW && rolled == A.takeoff_roll && naval_frames_in(A, 2, 11, 14, 32, 35) && A.aloft_on_surface(), "a full-throttle roll of [A.takeoff_roll] deck tiles lifts it into the sky over the ship (air [A.airborne()] state [A.flight_state] rolled [rolled] aloft [A.aloft_on_surface()] at [A.x],[A.y],[A.z] front [naval_front_y(A)])")
 
 	// A parked plane and a crate ride a hop; the plane in the air does not.
 	var/obj/structure/vehicleparts/axis/aircraft/P = build_light_plane(locate(11, 20, 2))
@@ -179,36 +191,40 @@ var/naval_runtime_error = FALSE
 	A.moving = FALSE
 	A.currentspeed = 0
 
-	// The elevator takes a plane and a crate down to the hangar and back up.
+	// The elevator strikes a plane below and brings it back up; a crate on the
+	// platform goes down to the hangar storey and back.
 	A.aircraft_shift(2, 0, 24 - naval_front_y(A))
-	var/obj/structure/closet/crate/load = new(locate(13, 25, 2))
 	naval_check(naval_frames_on(A, /turf/floor/plating/carrier_deck/elevator), "the plane is parked on the forward elevator")
-	var/refusal = L1.operate(pilot)
-	naval_check(!refusal && naval_frames_in(A, 1, 11, 14, 24, 27) && naval_frames_on(A, /turf/floor/sub_deck/carrier/hangar/elevator) && load.loc == locate(13, 25, 1), "the deck lever lowers the plane and the crate to the hangar ([refusal])")
-	naval_check(A.loc && istype(A.loc, /obj/structure/vehicleparts/frame) && A.flight_z() == 1 && !A.airborne(), "the plane's controls ride down inside the airframe")
-	refusal = L1_hangar.operate(pilot)
-	naval_check(!refusal && naval_frames_in(A, 2, 11, 14, 24, 27) && load.loc == locate(13, 25, 2), "the hangar lever lifts them back to the flight deck ([refusal])")
-
-	// Refusals: a plane half on the platform, a blocked hangar, a moving plane.
-	A.aircraft_shift(2, 0, 1)
-	refusal = L1.operate(pilot)
-	naval_check(refusal && naval_frames_in(A, 2, 11, 14, 25, 28), "a plane half on the platform keeps the elevator still ([refusal])")
-	A.aircraft_shift(2, 0, -1)
-	var/obj/structure/naval_probe_wall/block = new(locate(12, 24, 1))
-	refusal = L1.operate(pilot)
-	naval_check(refusal && naval_frames_in(A, 2, 11, 14, 24, 27) && load.z == 2, "a blocked hangar floor keeps the elevator still ([refusal])")
-	qdel(block)
 	A.moving = TRUE
-	refusal = L1.operate(pilot)
+	var/refusal = L1.operate(pilot)
 	naval_check(refusal && naval_frames_in(A, 2, 11, 14, 24, 27), "a plane still rolling keeps the elevator still ([refusal])")
 	A.moving = FALSE
+	A.currentspeed = 0
+	A.engine.on = FALSE
+	qdel(crate)
+	var/label = vehicle_storage_label(A)
+	refusal = L1.operate(pilot)
+	naval_check(!refusal && L1.stored_vehicles.len == 1, "the deck lever strikes the plane below ([refusal])")
+	refusal = L1_hangar.operate(pilot)
+	var/obj/structure/vehicleparts/axis/aircraft/B = null
+	for (var/obj/structure/vehicleparts/frame/F in locate(13, 25, 2))
+		B = F.axis
+	naval_check(!refusal && !L1.stored_vehicles.len && istype(B) && naval_frames_in(B, 2, 11, 14, 24, 27) && vehicle_storage_label(B) == label, "the hangar lever brings it back up onto the platform where it stood ([refusal])")
+	if (B)
+		B.aircraft_shift(2, 0, 1)
+		refusal = L1.operate(pilot)
+		naval_check(refusal && naval_frames_in(B, 2, 11, 14, 25, 28), "a plane half on the platform keeps the elevator still ([refusal])")
+		B.aircraft_shift(2, 0, 20)
+	var/obj/structure/closet/crate/load = new(locate(13, 25, 2))
+	refusal = L1.operate(pilot)
+	naval_check(!refusal && load.storey_fitting == -1 && load.z == 2, "the deck lever lowers a crate to the hangar storey ([refusal])")
+	refusal = L1_hangar.operate(pilot)
+	naval_check(!refusal && !load.storey_fitting, "the hangar lever lifts it back ([refusal])")
 	naval_check(!QDELETED(L2) && L2.loc == locate(12, 35, 2), "the plane that took off over the after lever left it standing")
-	refusal = L2.operate(pilot)
-	naval_check(!refusal && load.z == 2, "an empty elevator moves without complaint ([refusal])")
 
 	// Removal puts the sea back under wires and platforms too.
 	C.remove()
-	naval_check(naval_count(2, /turf/floor/plating/carrier_deck) == 0 && naval_count(1, /turf/floor/sub_deck/carrier/hangar/elevator) == 0 && istype(locate(12, 17, 2), /turf/floor/beach/water/deep), "removing the ship restores the sea under wires and platforms")
+	naval_check(naval_count(2, /turf/floor/plating/carrier_deck) == 0 && istype(locate(12, 17, 2), /turf/floor/beach/water/deep), "removing the ship restores the sea under wires and platforms")
 
 /proc/naval_run()
 	try

@@ -193,10 +193,13 @@
 //   round them, and a dashed square for each pillar or beam that reaches
 //   two tiles or more.
 // - SERVICES: the plan with its walls faint and what runs through the storey
-//   bright: cables as yellow lines, line shafts as pale bars, a ring for a
-//   cable riser and a square for a gear box, each with an arrow for the
-//   storey it joins (up, down or both). One that joins nothing is red, with
-//   "!" or "?" and a red frame.
+//   bright: cables as yellow lines, pipes as blue bars, line shafts as pale
+//   bars, a ring for a cable riser and a square for a gear box, each with an
+//   arrow for the storey it joins (up, down or both). One that joins nothing
+//   is red, with "!" or "?" and a red frame. A built wall of the storey stood
+//   on, once clicked, offers FISH CABLE (C) and FISH PIPE (P) in the TILE box
+//   (storey_plan_fish.dm): the answer comes back into that box when the work
+//   is done, which can take a while when a chase is cut first.
 // - WATER: each floor tinted by the water standing on it: dry neutral, then
 //   deepening blues for a few inches, knee-deep and chest-deep, and a pale
 //   hatched tile with a white frame where it is full to the ceiling. The key
@@ -886,6 +889,9 @@ button.dis u,button.dis:hover u{color:#35626c}
 .bt1 small{color:#4f8f9a;font-size:10px}
 .bt2{font-size:10px;letter-spacing:1px;margin-top:2px;white-space:nowrap;overflow:hidden}
 .bt3{font-size:11px;line-height:13px;margin-top:4px;color:#9fe8f0}
+.bfk{display:flex;margin:5px -4px 0 0}
+.bfk button{flex:1 1 0;display:flex;align-items:center;box-sizing:border-box;height:26px;padding:0 6px;margin:0 4px 0 0;font-size:10px;letter-spacing:1px}
+.bfk button u{order:2;margin-left:auto;text-decoration:none;color:#4f8f9a}
 #bp_ksec{overflow:hidden}
 .bl{display:flex;align-items:center;height:17px;white-space:nowrap;font-size:10px;letter-spacing:1px;color:#4f8f9a;overflow:hidden}
 .bl canvas{flex:0 0 16px;width:16px;height:16px;margin-right:7px}
@@ -3756,7 +3762,7 @@ var PSTAT={HEALTH:healthSay,NEEDS:needsSay,GEAR:gearSay,CONDITIONS:condSay};
 // One body serves the six pages: it is moved into the page that shows. The rows
 // of the storeys come only when they change, so the last ones are kept here.
 // The symbols are the house designer's (house_designer.dm), on dark glass.
-var BLD={storeys:null,supports:null,shown:0,size:'',sel:null,ask:0,said:'',geo:null,E:null,page:''};
+var BLD={storeys:null,supports:null,shown:0,size:'',sel:null,ask:0,askw:4000,said:'',geo:null,E:null,page:'',here:0};
 var BINK='#04090c',BLIGHT='#e7dcc0';
 var BWALL={T:'#8a5a2b',S:'#77726a',C:'#b5b2a8',X:'#5f5145',N:'#8a5a2b',M:'#77726a',D:'#c98f4e',B:'#77726a',F:'#77726a',K:'#77726a',W:'#8a5a2b'};
 var BFLOOR={n:'#14221b',w:'#4d3b22',s:'#3c4144',c:'#565a5b',e:'#33291f',k:'#261f19'};
@@ -3768,10 +3774,10 @@ var BGR={g:['#1d5a34',C.green,'HELD, ROOM TO SPARE'],a:['#8a6a1c',C.amber,'HELD 
 // what a click asks of a tile, by page
 var BASK={PLAN:'what stands on it',SUPPORT:'what holds it up',SERVICES:'what runs through it',WATER:'how deep the water stands',EXITS:'what way off it is',SHEET:'what the sheet wants on it'};
 // services: cables and their risers, line shafts and their gear boxes
-var BSV={cable:'#ffd84a',shaft:'#c3cdd1',floor:'#12303a'};
-var BVN={c:'cable',s:'line shaft',u:'cable riser',d:'cable riser',b:'cable riser','!':'cable riser',U:'gear box',D:'gear box',B:'gear box','?':'gear box'};
+var BSV={cable:'#ffd84a',shaft:'#c3cdd1',pipe:'#5fb4f0',floor:'#12303a'};
+var BVN={c:'cable',p:'pipe',s:'line shaft',u:'cable riser',d:'cable riser',b:'cable riser','!':'cable riser',U:'gear box',D:'gear box',B:'gear box','?':'gear box'};
 var BVJ={u:'JOINS THE STOREY ABOVE',d:'JOINS THE STOREY BELOW',b:'JOINS ABOVE AND BELOW','!':'JOINED TO NOTHING',U:'DRIVES THE STOREY ABOVE',D:'DRIVES THE STOREY BELOW',B:'DRIVES ABOVE AND BELOW','?':'MESHES WITH NOTHING'};
-var BVK={c:'CABLE',s:'LINE SHAFT',u:'RISER, JOINS ABOVE',d:'RISER, JOINS BELOW',b:'RISER, JOINS BOTH','!':'RISER, JOINS NOTHING',U:'GEAR BOX, ABOVE',D:'GEAR BOX, BELOW',B:'GEAR BOX, BOTH','?':'GEAR BOX, NO PARTNER'};
+var BVK={c:'CABLE',p:'PIPE',s:'LINE SHAFT',u:'RISER, JOINS ABOVE',d:'RISER, JOINS BELOW',b:'RISER, JOINS BOTH','!':'RISER, JOINS NOTHING',U:'GEAR BOX, ABOVE',D:'GEAR BOX, BELOW',B:'GEAR BOX, BOTH','?':'GEAR BOX, NO PARTNER'};
 // water: the floor's tint, the colour of its words, the words (storey_water_text's bands)
 var BWA={'0':['#20282b',C.dim,'DRY'],'1':['#143e5a','#6fbcf5','A FEW INCHES'],'2':['#1c5f9c','#6fbcf5','KNEE-DEEP'],'3':['#2f8fe6',C.red,'CHEST-DEEP'],'4':['#b4e6ff',C.red,'FULL TO THE CEILING']};
 // exits: what a way is, said under its name
@@ -3863,21 +3869,25 @@ c=q.ox+s[0]*k+k/2;r=q.oy+s[1]*k+k/2;n=Math.max(3,k*0.12);g.beginPath();g.moveTo(
 g.restore();}
 function bCab(v){return v=='c'||v=='u'||v=='d'||v=='b'||v=='!';}
 function bSha(v){return v=='s'||v=='U'||v=='D'||v=='B'||v=='?';}
+function bPip(v){return v=='p';}
+// A run of pipe: a blue bar with a dark bore.
+function bPSeg(g,x0,y0,x1,y1,k){var lw=Math.max(3,Math.round(k*0.14));g.save();g.lineCap='butt';g.strokeStyle=BSV.pipe;g.lineWidth=lw;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
+if(lw>=4){g.strokeStyle=BINK;g.lineWidth=Math.max(1,Math.round(lw/3));g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();}g.restore();}
 // A run of cable or line shaft from x0,y0 to x1,y1 on tiles k a side: a shaft is a pale bar with a dark core.
 function bSeg(g,cab,x0,y0,x1,y1,k){var lw=cab?Math.max(2,Math.round(k/11)):Math.max(3,Math.round(k*0.2));g.save();g.lineCap='butt';
 g.strokeStyle=cab?BSV.cable:BSV.shaft;g.lineWidth=lw;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
 if(!cab&&lw>=3){g.strokeStyle=BINK;g.lineWidth=1;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();}
 g.restore();}
 // What runs through a tile: toward each neighbour of its own sort, or a short piece of it alone.
-function bRun(g,V,c,r,px,py,k){var v=bch(V,c,r),D=[[0,-1],[1,0],[0,1],[-1,0]],i,n=0,cab=bCab(v),is=cab?bCab:bSha,cx=px+Math.round(k/2),cy=py+Math.round(k/2),lw;
-if(!cab&&!bSha(v))return;
-for(i=0;i<4;i++)if(is(bch(V,c+D[i][0],r+D[i][1]))){n++;bSeg(g,cab,cx,cy,D[i][0]?(D[i][0]>0?px+k:px):cx,D[i][1]?(D[i][1]>0?py+k:py):cy,k);}
-if(!n)bSeg(g,cab,px+Math.round(k*0.2),cy,px+k-Math.round(k*0.2),cy,k);
+function bRun(g,V,c,r,px,py,k){var v=bch(V,c,r),D=[[0,-1],[1,0],[0,1],[-1,0]],i,n=0,cab=bCab(v),pip=bPip(v),is=cab?bCab:pip?bPip:bSha,cx=px+Math.round(k/2),cy=py+Math.round(k/2),lw,seg=pip?function(a,b,x,y){bPSeg(g,a,b,x,y,k);}:function(a,b,x,y){bSeg(g,cab,a,b,x,y,k);};
+if(!cab&&!pip&&!bSha(v))return;
+for(i=0;i<4;i++)if(is(bch(V,c+D[i][0],r+D[i][1]))){n++;seg(cx,cy,D[i][0]?(D[i][0]>0?px+k:px):cx,D[i][1]?(D[i][1]>0?py+k:py):cy);}
+if(!n)seg(px+Math.round(k*0.2),cy,px+k-Math.round(k*0.2),cy);
 if(cab){lw=Math.max(2,Math.round(k/11));g.fillStyle=BSV.cable;g.fillRect(cx-lw/2,cy-lw/2,lw,lw);}}
 function bTri(g,cx,tip,base,hw){g.beginPath();g.moveTo(cx,tip);g.lineTo(cx-hw,base);g.lineTo(cx+hw,base);g.closePath();g.fill();}
 // A cable riser (a ring) or a gear box (a square) with the storeys it joins: up, down, both, or in red none.
 function bSvSym(g,v,px,py,k){var ring=bCab(v),bad=v=='!'||v=='?',col=bad?C.red:ring?BSV.cable:BSV.shaft,cx=px+k/2,cy=py+k/2,m=Math.round(k*0.16),upw=v=='u'||v=='U'||v=='b'||v=='B',dn=v=='d'||v=='D'||v=='b'||v=='B';
-if(v=='c'||v=='s'||(!ring&&!bSha(v)))return;
+if(v=='c'||v=='s'||v=='p'||(!ring&&!bSha(v)))return;
 g.save();g.fillStyle=bad?'#3a0f0b':BINK;g.strokeStyle=col;g.lineWidth=Math.max(1.5,k/14);g.beginPath();
 if(ring)g.arc(cx,cy,k*0.36,0,Math.PI*2);else g.rect(px+m+0.5,py+m+0.5,k-2*m-1,k-2*m-1);
 g.fill();g.stroke();g.fillStyle=col;
@@ -3946,7 +3956,7 @@ for(i=1;i<w;i++){g.moveTo(ox+i*k+0.5,oy);g.lineTo(ox+i*k+0.5,oy+h*k);}for(i=1;i<
 g.strokeStyle=C.ring;g.strokeRect(ox-0.5,oy-0.5,w*k+1,h*k+1);
 if(sup&&hs.length)bRings(g,hs,q,E.f);
 if(svc){for(r=0;r<h;r++)for(c=0;c<w;c++)bRun(g,E.v,c,r,ox+c*k,oy+r*k,k);
-for(r=0;r<h;r++)for(c=0;c<w;c++){v=bch(E.v,c,r);if(v==' '||v=='c'||v=='s')continue;px=ox+c*k;py=oy+r*k;bSvSym(g,v,px,py,k);
+for(r=0;r<h;r++)for(c=0;c<w;c++){v=bch(E.v,c,r);if(v==' '||v=='c'||v=='s'||v=='p')continue;px=ox+c*k;py=oy+r*k;bSvSym(g,v,px,py,k);
 if(v=='!'||v=='?'){g.strokeStyle=C.red;g.lineWidth=2;g.strokeRect(px+1,py+1,k-2,k-2);}}}
 if(she&&E.ps instanceof Array)for(r=0;r<h;r++)for(c=0;c<w;c++){v=bch(E.ps,c,r);if(!own(BSH,v))continue;px=ox+c*k;py=oy+r*k;
 bSheetMark(g,v,px,py,k);bPlanned(g,E.pp,c,r,px,py,k,v=='+'?0:v=='~'?0.75:0.45);}
@@ -3972,11 +3982,16 @@ else if(pg=='EXITS'){if(bch(E.x,s[0],s[1])=='h'){t1='STEP ONTO THE HILL';t2='A W
 else{G=own(BGR,bch(E.g,s[0],s[1]));if(G){t2=G[2];c2=G[1];}}
 h='<div class="bt1">'+(t1||up(p!=' '?own(BPN,p)||'':f!=' '?own(BFN,f)||'':'nothing here')+(p!=' '&&f!=' '&&f!='o'?' <small>ON '+up(own(BFN,f)||'')+'</small>':''))+'</div>';
 if(t2)h+='<div class="bt2" style="color:'+c2+'">'+t2+'</div>';
+if(bFishable(pg,p))h+='<div class="bfk"><button id="bp_fc" onclick="bFish(\'fish_cable\')" title="Fish a cable through this wall from a coil you carry, cutting a chase first if it has none: C"><u>C</u>FISH CABLE</button><button id="bp_fp" onclick="bFish(\'fish_pipe\')" title="Work the pipe beside this wall into it with a wrench you carry, cutting a chase first if it has none: P"><u>P</u>FISH PIPE</button></div>';
 h+='<div class="bt3">'+esc(BLD.said||'')+'</div>';
 put('bp_tile',h);
 }
 // The answer to a tile asked about stays in the TILE box after the status line lets it go.
-function bSaid(t){if(R.kind!='building'||!BLD.ask||!t)return;if(new Date().getTime()-BLD.ask<4000){BLD.said=String(t);bTile();}BLD.ask=0;}
+function bSaid(t){if(R.kind!='building'||!BLD.ask||!t)return;if(new Date().getTime()-BLD.ask<BLD.askw){BLD.said=String(t);bTile();}BLD.ask=0;BLD.askw=4000;}
+// A built wall of the storey stood on, picked on SERVICES: a cable or a pipe can be fished through it.
+function bFishable(pg,p){return pg=='SERVICES'&&bKind(p)=='wall'&&p!='X'&&BLD.shown==BLD.here&&!!BLD.sel;}
+// Fishing takes a while (a chase first, then the run): its answer may come long after the click.
+function bFish(o){var s=BLD.sel;if(!s||!bFishable(BLD.page,bch(BLD.E&&BLD.E.p,s[0],s[1])))return;BLD.said='Working on the wall...';BLD.ask=new Date().getTime();BLD.askw=40000;bTile();go(o,s[0]+','+s[1]);flash(o=='fish_cable'?'bp_fc':'bp_fp');}
 function bClick(e){e=e||window.event;var q=BLD.geo,cv=$('bp_cv');if(!q||R.kind!='building')return;
 var b=cv.getBoundingClientRect(),c=Math.floor((e.clientX-b.left-q.ox)/q.k),r=Math.floor((e.clientY-b.top-q.oy)/q.k);
 if(c<0||r<0||c>=q.w||r>=q.h)return;
@@ -3988,7 +4003,7 @@ for(i=0;i<hs.length;i++)if(Number(hs[i][4])>=2)far=true;
 if(hs.length)it.push(['u','','IN REACH OF A SUPPORT']);
 if(far)it.push(['d','','A PILLAR OR BEAM']);
 if(!hs.length)note=(Number(E.s)||0)<0||!(Number(E.lv)||0)&&!(Number(E.s)||0)?'The ground carries this storey.':'No support is seen under this storey.';}
-else if(pg=='SERVICES'){vs=E.v instanceof Array?E.v.join(''):'';order='csudb!UDB?';
+else if(pg=='SERVICES'){vs=E.v instanceof Array?E.v.join(''):'';order='cpsudb!UDB?';
 for(i=0;i<order.length;i++){c=order.charAt(i);if(vs.indexOf(c)>=0)it.push(['v',c,BVK[c]]);}
 if(!it.length)note='Nothing runs through this storey.';
 // a short key keeps the faults: they go first
@@ -4014,7 +4029,7 @@ if(note)h+='<div class="hint" style="margin-top:3px">'+note+'</div>';
 if(PUT.bp_key===h)return;put('bp_key',h);
 for(i=0;i<it.length;i++){var g=$('bpk'+i).getContext('2d'),t=it[i][0];c=it[i][1];g.fillStyle=t=='p'||t=='m'||t=='b'?'#0d1c24':t=='v'||t=='w'||t=='h'||t=='q'?BSV.floor:C.bg;g.fillRect(0,0,16,16);
 if(t=='q')bSheetMark(g,c,0,0,16);else
-if(t=='v'){if(c=='c'||c=='s')bSeg(g,c=='c',0,8,16,8,16);else bSvSym(g,c,0,0,16);}
+if(t=='v'){if(c=='c'||c=='s')bSeg(g,c=='c',0,8,16,8,16);else if(c=='p')bPSeg(g,0,8,16,8,16);else bSvSym(g,c,0,0,16);}
 else if(t=='a')bWater(g,c,0,0,16);
 else if(t=='h'){bStep(g,0,0,16,[0,-1]);}
 else if(t=='w'){bPiece(g,c,0,0,16,true,0,[0,-1]);bWayMark(g,c,0,0,16);}
@@ -4037,6 +4052,7 @@ var fby=d.faults_by&&own(d.faults_by,pg);
 var S=BLD.storeys||[],names=d.names||[],faults=fby instanceof Array?fby:d.faults||[],n=Number(d.storey)||1,here=Number(d.here)||0,E=d.none?null:S[n-1]||null,size=d.w+'x'+d.h;
 if(E&&!(E.f instanceof Array&&E.p instanceof Array))E=null;
 if(BLD.shown!=n||BLD.size!=size||!E){BLD.shown=n;BLD.size=size;BLD.sel=null;BLD.said='';BLD.ask=0;}
+BLD.here=here;
 BLD.E=E;
 // what shows faint under it: the storey below, or over a storey under the floor the ground floor's walls
 var G=null,over=false,bad=E?(pg=='EXITS'?(E.noexit?1:0):Number(faults[n-1])||0):0;
@@ -4045,7 +4061,7 @@ else if((Number(E.s)||0)>0||(Number(E.lv)||0)>0)G=S[n-2]||null;}
 if(G&&!(G.f instanceof Array&&G.p instanceof Array))G=null;
 var hs=E&&sup?bHolders(E):[];
 var slim=$('bp_main').clientWidth<520;
-var sub={SUPPORT:'WHAT HOLDS IT UP',SERVICES:'CABLES AND SHAFTS',WATER:'STANDING WATER',EXITS:'WAYS OFF IT'};
+var sub={SUPPORT:'WHAT HOLDS IT UP',SERVICES:'CABLES, PIPES AND SHAFTS',WATER:'STANDING WATER',EXITS:'WAYS OFF IT'};
 // the sheet and the plan storey it shows here; a long name gives way to the storey alone
 if(pg=='SHEET'&&E&&d.sheet){var ps=E.plan===undefined||E.plan===null?'':up(E.plan_name||'storey '+E.plan);
 sub.SHEET=!ps?'THE PLAN DOES NOT REACH THIS STOREY':(String(d.sheet).length+ps.length>Math.floor(($('bp_main').clientWidth-200)/8.8)-String(names[n-1]||'').length-5?'PLAN':up(d.sheet))+', '+ps;}
@@ -4057,7 +4073,7 @@ if(warn.style.display!=(won?'':'none'))warn.style.display=won?'':'none';
 if(cv.title!=ask)cv.title=ask;
 put('bp_list',h||'<div class="hint" style="margin:0 0 4px 0">No storey to list.</div>');
 // a short window or a tall building: the tile box shrinks, then the key gives way to the list, then the list scrolls
-$('bp_tile').style.height=(Hs<400?56:108)+'px';
+$('bp_tile').style.height=((Hs<400?56:108)+(BLD.sel&&E&&bFishable(pg,bch(E.p,BLD.sel[0],BLD.sel[1]))?(Hs<400?32:44):0))+'px';
 var avail=Hs-($('bp_ssec').offsetHeight-list.offsetHeight+6)-($('bp_tsec').offsetHeight+6)-(won?warn.offsetHeight+6:0),need=Math.max(1,names.length)*23,keyOn=avail-need>=56;
 ksec.style.display=keyOn?'':'none';list.style.maxHeight=Math.max(46,keyOn?need:avail)+'px';
 if(was!==h&&list.scrollHeight>list.clientHeight){on=(names.length-n)*23;if(on<list.scrollTop||on+21>list.scrollTop+list.clientHeight)list.scrollTop=Math.max(0,on-Math.floor(list.clientHeight/2)+10);}
@@ -4071,7 +4087,7 @@ if(E&&keyOn&&(pg!='SHEET'||d.sheet))bKey(E,G,over,pg,hs,n==here);else put('bp_ke
 function bSay(d){
 if(d.none)return String(d.none);
 if(R.page=='SUPPORT')return 'Floors by how they are held: green with a storey to spare, amber at the limit, red sagging or held by nothing. Lit tiles are within reach of the supports under this storey.';
-if(R.page=='SERVICES')return 'Cables are yellow lines and line shafts pale bars. A ring is a cable riser, a square a gear box, its arrow the storey it joins. Red joins nothing.';
+if(R.page=='SERVICES')return 'Cables are yellow lines, pipes blue and line shafts pale bars. A ring is a cable riser, a square a gear box, its arrow the storey it joins. Red joins nothing. Click a wall near you to fish a cable or pipe through it.';
 if(R.page=='WATER')return 'Floors by the water standing on them, from dry through deepening blue to full to the ceiling. Click a tile to ask how deep it stands.';
 if(R.page=='SHEET')return d.sheet?'The house plan in your hand against what stands here: green is built as planned, amber partly, a dashed frame not yet. Click a tile to ask what is still wanted.':'Hold a pegged-out or traced house plan to check it against the building.';
 if(R.page=='EXITS')return 'The ways off this storey in green, the rest faint: ways up and down, stairs, ladders, doors and steps onto the hill beside. Folded stairs are amber.';
@@ -4540,7 +4556,8 @@ else if(R.kind=='hull'&&SHOWN=='hull/CHART'&&k==66){used=true;var bc=hasCtl('Mak
 else if(R.kind=='airship'&&SHOWN=='airship/HELM'){var ao=asKey(k);if(ao!==null){used=true;var ai=ao?hasCtl(ao):-1;if(ai>=0&&!e.repeat){go('control',ao);for(i=0;i<4;i++)if(TEL[i]==ao)flash('ast'+i);flash('ask'+ai);}}}
 else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++)if(FKEYS[i][0]==k){used=true;if(R.d&&R.d.pilot&&!e.repeat){fly(FKEYS[i][1]);flash('fk_'+FKEYS[i][1]);}break;}}
 else if(R.kind=='train'&&SHOWN=='train/TRAIN'&&(k==37||k==39)){used=true;tpage(TPG+(k==39?1:-1));}
-else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':k==84?'trace':k==68?'designer':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}}
+else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':k==84?'trace':k==68?'designer':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}
+else if((k==67||k==80)&&BLD.sel&&BLD.E&&bFishable(BLD.page,bch(BLD.E.p,BLD.sel[0],BLD.sel[1]))){used=true;if(!e.repeat)bFish(k==67?'fish_cable':'fish_pipe');}}
 else if(R.kind=='room'&&SHOWN=='room/ROOM'&&(k==76||k==66)){used=true;if(!e.repeat)rmKey(k==76?'around':'plan');}
 else if(R.kind=='travel'&&SHOWN=='travel/TRAVEL'&&(k==88||k==70||k==82)){used=true;if(!e.repeat){if(k==88)tvStop();else if(k==70)tvForget();else tvRemember();}}
 else if(R.kind=='work'&&SHOWN=='work/WORK'&&k==79){used=true;if(!e.repeat)wkOpen();}

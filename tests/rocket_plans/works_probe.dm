@@ -1,8 +1,10 @@
 // Building a rocket (code/modules/space/rocket_works.dm, docs/rocket-plans.md):
 // the rocket works builds a sheet's sections from its stock, in order and
 // in the sheet's frame; the launch stand mounts them in order, refuses the
-// wrong section, mounts upper storeys only from the level above (where a
-// crane would set them) and raises the rocket's body there; the finished
+// wrong section, mounts upper storeys only from a floor of that storey
+// beside it (where a hoist would set them), never from the levels above even
+// where the map has them, and raises the rocket's body as storeys of the
+// stand's own tile; the finished
 // rocket takes the sheet's propellant and seats, carries the launch planner,
 // flies only to orbit, and takes its storeys and sections with it.
 /world
@@ -39,7 +41,8 @@ var/rw_runtime_error = FALSE
 /proc/rw_checks()
 	if (!research_nodes.len)
 		build_research_tree()
-	// The column over the stand is open sky on both levels above.
+	// The map has open sky on both levels above the stand; the rocket never
+	// uses them.
 	new /turf/sky/building(locate(10, 10, 2))
 	new /turf/sky/building(locate(10, 10, 3))
 	var/obj/structure/region_gate/trail_marker/launch_pad/pad = new(locate(11, 10, 1))
@@ -94,27 +97,28 @@ var/rw_runtime_error = FALSE
 	steel_engine.condition = 10
 	rw_check(findtext(stand.mount_refusal(null, steel_engine), "too worn"), "a worn section is refused")
 	qdel(steel_engine)
+	var/obj/structure/loft/beside1 = new /obj/structure/loft(beside)
+	beside1.storey = 1
+	var/obj/structure/loft/beside2 = new /obj/structure/loft(beside)
+	beside2.storey = 2
 	var/mounted = 0
 	for (var/i in 1 to D.stack.len)
 		var/obj/structure/rocket_section/S = sections[i]
-		var/storey = rocket_storey_of(D, i)
-		var/turf/column = stand.storey_turf(storey)
-		if (storey > 1)
+		var/s = stand.column_storey(rocket_storey_of(D, i))
+		S.forceMove(beside)
+		if (s > 0)
 			// Left on the ground, an upper storey's section is refused.
-			S.forceMove(beside)
 			if (!stand.mount_refusal(null, S))
-				rw_check(FALSE, "section [i] on storey [storey] mounts from the ground")
-			S.forceMove(locate(column.x - 1, column.y, column.z))
-		else
-			S.forceMove(beside)
+				rw_check(FALSE, "section [i] on storey [s] mounts from the ground")
+			S.storey_fitting_put(s)
 		if (stand.mount(null, S))
 			mounted++
 		else
 			rw_check(FALSE, "section [i] mounts: [stand.mount_refusal(null, S)]")
 	rw_check(mounted == D.stack.len, "every section mounts in order across three storeys")
-	rw_check(stand.storey_turf(2).z == 2 && stand.storey_turf(3).z == 3, "storeys 2 and 3 mount from the levels above")
-	rw_check(locate(/obj/structure/rocket_storey) in locate(10, 10, 2), "the rocket rises through the level above")
-	rw_check(locate(/obj/structure/rocket_storey) in locate(10, 10, 3), "and the one above that")
+	rw_check(stand.storey_column() && stand.storey_turf(2) == get_turf(stand) && stand.storey_turf(3) == get_turf(stand), "with levels above, storeys 2 and 3 still mount over the stand's own tile")
+	rw_check(rocket_storey_at(get_turf(stand), 1) && rocket_storey_at(get_turf(stand), 2), "the rocket's body rises as storeys 1 and 2 of the stand's tile")
+	rw_check(!(locate(/obj/structure/rocket_storey) in locate(10, 10, 2)) && !(locate(/obj/structure/rocket_storey) in locate(10, 10, 3)), "nothing of it stands on the levels above")
 	var/obj/structure/crewed_lander/modular_rocket/R = stand.rocket()
 	rw_check(R && R.complete(), "the stack is a finished rocket on the stand's tile")
 	rw_check(R.propellant_needed == D.propellant_units() && R.seats == 3, "it takes the sheet's propellant ([R.propellant_needed]) and seats three")
@@ -124,7 +128,7 @@ var/rw_runtime_error = FALSE
 
 	// Taking the top section down and putting it back.
 	var/obj/structure/rocket_section/top = stand.take_down(null)
-	rw_check(top && top.z == 3 && !R.complete(), "the top section comes down onto the platform of its storey")
+	rw_check(top && top.loc == beside && storey_of(top) == 2 && !R.complete(), "the top section comes down onto the floor of its storey")
 	rw_check(stand.mount(null, top) && R.complete(), "and goes back up")
 
 	// ---- Boosters and titanium frames ----
@@ -164,12 +168,13 @@ var/rw_runtime_error = FALSE
 	rw_check(findtext(stand2.mount_refusal(null, b1), "bottom engine"), "a booster waits for the bottom engine")
 	rw_check(stand2.mount(null, built2[1]), "the bottom engine mounts")
 	rw_check(stand2.mount(null, b1), "then a booster straps on beside it: [stand2.mount_refusal(null, b1)]")
-	new /turf/sky/building(locate(5, 16, 2))
+	var/obj/structure/loft/side2 = new /obj/structure/loft(locate(4, 16, 1))
+	side2.storey = 1
 	for (var/i in 2 to B.stack.len)
-		var/turf/col2 = stand2.storey_turf(rocket_storey_of(B, i))
+		var/s2 = stand2.column_storey(rocket_storey_of(B, i))
 		var/obj/structure/rocket_section/S2 = built2[i]
-		if (col2.z != stand2.z)
-			S2.forceMove(locate(col2.x - 1, col2.y, col2.z))
+		if (s2 > 0)
+			S2.storey_fitting_put(s2)
 		if (!stand2.mount(null, S2))
 			rw_check(FALSE, "section [i] mounts: [stand2.mount_refusal(null, built2[i])]")
 	var/obj/structure/crewed_lander/modular_rocket/R2 = stand2.rocket()
@@ -186,16 +191,16 @@ var/rw_runtime_error = FALSE
 
 	// The rocket leaves with its storeys and sections.
 	qdel(R)
-	rw_check(!(locate(/obj/structure/rocket_storey) in locate(10, 10, 2)) && !(locate(/obj/structure/rocket_storey) in locate(10, 10, 3)), "a launched rocket takes its storeys with it")
+	rw_check(!rocket_storey_at(locate(10, 10, 1), 1) && !rocket_storey_at(locate(10, 10, 1), 2), "a launched rocket takes its storeys with it")
 	var/left = 0
 	for (var/obj/structure/rocket_section/S in world)
 		if (!QDELETED(S))
 			left++
 	rw_check(!left, "and its sections ([left] left)")
 
-	// With no level above, every storey mounts from the ground.
+	// On the top level too, every storey rises over the stand's own tile.
 	var/obj/structure/rocket_stand/low = new(locate(15, 15, 3))
-	rw_check(low.storey_turf(3) == locate(15, 15, 3), "on the top level every storey mounts from the stand's own level")
+	rw_check(low.storey_turf(3) == locate(15, 15, 3), "on the top level every storey rises over the stand's own tile")
 
 	// ---- A storey column (every Nomads land: storeys stand in for levels) ----
 	map.storeys_replace_levels = TRUE

@@ -136,8 +136,8 @@ var/process/explosion/naval_explosions
 
 	// The carrier lies bow north with its south-west corner at (10, 10):
 	// ship cell (u, v) is world tile (10 + v, 10 + u). The magazine is the
-	// hangar deck compartment at u 31-32, with its racks at (11, 42, 1) and
-	// (13, 42, 1) and hull walls at x 10 and x 18. The light plane is built
+	// compartment at u 31-32 of her hangar storey, with its racks at (11, 42)
+	// and (13, 42) and hull pieces at x 10 and x 18. The light plane is built
 	// facing south: at (11, 30) its nose row is y 30 on x 12-14 and its tail
 	// row y 33.
 	var/datum/vessel/carrier/C = carrier_lay_down(locate(10, 10, 2), NORTH)
@@ -145,10 +145,13 @@ var/process/explosion/naval_explosions
 	if (!istype(C))
 		return
 	C.bunker(C.fuel_capacity)
-	var/obj/structure/shellrack/bombs/rack = locate(/obj/structure/shellrack/bombs) in locate(11, 42, 1)
-	var/obj/structure/shellrack/bombs/rack2 = locate(/obj/structure/shellrack/bombs) in locate(13, 42, 1)
-	naval_check(rack && rack2 && naval_count_objects(1, /obj/structure/shellrack/bombs) == 2 && istype(rack.loc, /turf/floor/sub_deck/carrier/magazine) && rack.bombs().len == 0, "two empty bomb racks stand in the magazine")
-	naval_check(naval_count(1, /turf/floor/sub_deck/carrier/magazine) == 15, "the magazine keeps its fifteen deck tiles")
+	var/obj/structure/shellrack/bombs/rack = locate(/obj/structure/shellrack/bombs) in locate(11, 42, 2)
+	var/obj/structure/shellrack/bombs/rack2 = locate(/obj/structure/shellrack/bombs) in locate(13, 42, 2)
+	var/obj/structure/loft/below_deck/vessel/rack_floor = rack ? vessel_lower_floor_at(get_turf(rack), -1) : null
+	naval_check(rack && rack2 && rack.storey_fitting == -1 && rack2.storey_fitting == -1 && rack_floor && rack_floor.compartment_id == CARRIER_COMP_MAGAZINE && rack.bombs().len == 0, "two empty bomb racks stand in the magazine below")
+	var/list/parts = C.lower_storey_parts()
+	var/list/count = parts["count"]
+	naval_check(count[CARRIER_COMP_MAGAZINE] == 15, "the magazine keeps its fifteen floors ([count[CARRIER_COMP_MAGAZINE]])")
 
 	// Filling a casing.
 	var/mob/living/human/naval_probe/pilot = new(locate(16, 36, 2))
@@ -235,12 +238,12 @@ var/process/explosion/naval_explosions
 	var/obj/item/weapon/aircraft_bomb/empty_stored = new(rack.storage)
 	rack.update_icon()
 	naval_check(rack.bombs().len == 2 && rack.icon_state == "shellrack2", "two bombs are racked in the magazine")
-	var/turf/wall/sub_hull/hull = locate(10, 42, 1)
+	var/obj/structure/loft/below_deck/vessel/hull/hull = locate() in locate(10, 42, 2)
 	var/integrity = hull.hull_integrity
 	rack.ex_act(2)
-	naval_check(QDELETED(stored) && rack.bombs().len == 0 && (QDELETED(empty_stored) || empty_stored.loc == locate(11, 42, 1)), "a heavy blast on the rack sets off the filled bomb and empties the rack")
-	naval_check(hull.hull_integrity < integrity && istype(locate(10, 42, 1), /turf/wall/sub_hull/carrier), "the hull beside the magazine takes the blast ([integrity] to [hull.hull_integrity])")
-	naval_check(!QDELETED(rack) || naval_count_objects(1, /obj/structure/shellrack/bombs) >= 1, "the other rack still stands")
+	naval_check(QDELETED(stored) && rack.bombs().len == 0 && (QDELETED(empty_stored) || empty_stored.loc == locate(11, 42, 2)), "a heavy blast on the rack sets off the filled bomb and empties the rack")
+	naval_check(hull.hull_integrity < integrity && !QDELETED(hull), "the hull beside the magazine takes the blast ([integrity] to [hull.hull_integrity])")
+	naval_check(!QDELETED(rack2), "the other rack still stands")
 	rack2.ex_act(2)
 	naval_check(!QDELETED(rack2) && rack2.bombs().len == 0, "an empty rack shrugs off the blast")
 
