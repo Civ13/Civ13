@@ -88,14 +88,12 @@
 // The module the steward stands in, or the nearest within three tiles.
 /// Returns the habitat core under the steward, or the nearest one within three tiles.
 /obj/structure/smart_hub/steward/proc/home_core()
-	var/turf/floor/habitat/F = get_turf(src)
-	if (istype(F))
-		var/obj/structure/habitat_core/C = F.habitat_core()
-		if (C)
-			return C
+	var/obj/structure/habitat_core/home = habitat_core_of(src)
+	if (home)
+		return home
 	var/obj/structure/habitat_core/best = null
 	for (var/obj/structure/habitat_core/C in range(3, src))
-		if (!QDELETED(C) && (!best || get_dist(src, C) < get_dist(src, best)))
+		if (!QDELETED(C) && C.storey_fitting == storey_of(src) && (!best || get_dist(src, C) < get_dist(src, best)))
 			best = C
 	return best
 
@@ -112,7 +110,7 @@
 		var/obj/structure/habitat_core/C = found[i]
 		i++
 		for (var/turf/T in C.ring())
-			if (!(locate(/obj/structure/simple_door/habitat_hatch) in T))
+			if (!C.hatch_at(T))
 				continue
 			var/obj/structure/habitat_core/N = C.neighbour_through(T)
 			if (N && !(N in found))
@@ -129,31 +127,29 @@
 						found += N
 	return found
 
-// The levels the station's modules stand on, the steward's own first.
-/// Returns the z levels (decks) the station's modules occupy.
+// The storeys the station's modules stand on (space/orbit_decks.dm), the
+// steward's own first.
+/// Returns the storeys (decks) the station's modules occupy.
 /obj/structure/smart_hub/steward/proc/station_decks()
-	. = list(z)
+	. = list(storey_of(src))
 	for (var/obj/structure/habitat_core/C in station_cores())
-		. |= C.z
+		. |= C.storey_fitting
 
-// Everything of type within range of the steward's x and y on every deck.
+// Everything of type within range of the steward on every deck.
 /// Returns all live atoms of the given type within distance of the steward on every station deck.
 /obj/structure/smart_hub/steward/proc/deck_scan(type, distance)
 	. = list()
-	for (var/level in station_decks())
-		var/turf/T = level == z ? get_turf(src) : locate(x, y, level)
-		if (!T)
-			continue
-		for (var/atom/A in range(distance, T))
-			if (istype(A, type) && !QDELETED(A))
-				. += A
+	var/list/decks = station_decks()
+	for (var/atom/A in range(distance, get_turf(src)))
+		if (istype(A, type) && !QDELETED(A) && (storey_of(A) in decks))
+			. += A
 
 // Devices on another deck reach the steward when a cable riser joins their
 // grid to its own.
 /obj/structure/smart_hub/steward/reaches(obj/structure/D)
-	if (!D || QDELETED(D) || D.z == z)
+	if (!D || QDELETED(D) || storey_of(D) == storey_of(src))
 		return ..()
-	if (!D.anchored || !isturf(D.loc) || !(D.z in station_decks()))
+	if (!D.anchored || !isturf(D.loc) || D.z != z || !(storey_of(D) in station_decks()))
 		return FALSE
 	if (smart_read_only_kind(D.smart_kind()))
 		return FALSE
@@ -179,8 +175,8 @@
 
 /// Returns a display name for module number index of core C, noting if it is on another deck.
 /obj/structure/smart_hub/steward/proc/module_name(index, obj/structure/habitat_core/C)
-	if (C.z != z)
-		var/deck = C.z > z ? "above" : "below"
+	if (C.storey_fitting != storey_of(src))
+		var/deck = C.storey_fitting > storey_of(src) ? "above" : "below"
 		return "module [index] ([C.kind], deck [deck])"
 	return "module [index] ([C.kind])"
 
@@ -188,7 +184,7 @@
 /obj/structure/smart_hub/steward/proc/module_hatches(obj/structure/habitat_core/C)
 	. = list()
 	for (var/turf/T in C.ring())
-		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
+		var/obj/structure/simple_door/habitat_hatch/H = C.hatch_at(T)
 		if (H && !QDELETED(H))
 			. += H
 

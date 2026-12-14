@@ -62,26 +62,35 @@ var/global/list/habitat_cores = list()
 // The core whose air this floor shares: the one beside it, or, on a hatch
 // tile between two modules, either neighbour (an open hatch mixes them).
 /// Returns the habitat core structure serving this floor, or null.
+// A deck module over this one (space/orbit_decks.dm) is not this turf's.
 /turf/floor/habitat/proc/habitat_core()
 	for (var/obj/structure/habitat_core/C in range(1, src))
-		if (!QDELETED(C))
+		if (!QDELETED(C) && !C.storey_fitting)
 			return C
 	for (var/obj/structure/habitat_core/C in range(HABITAT_MODULE_RADIUS, src))
-		if (!QDELETED(C) && (C.x == x || C.y == y))
+		if (!QDELETED(C) && !C.storey_fitting && (C.x == x || C.y == y))
 			return C
 	return null
 
 // A flooded module (habitat_water.dm) cannot be breathed and is as cold as
 // the sea around it.
-/turf/floor/habitat/outside_air_breathable()
-	var/obj/structure/habitat_core/C = habitat_core()
+// Someone on a deck over or under it (space/orbit_decks.dm) is in that
+// deck's module instead.
+/turf/floor/habitat/outside_air_breathable(mob/breather = null)
+	var/obj/structure/habitat_core/C = breather_core(breather)
 	return C ? (C.air().breathable() && !C.flooded()) : FALSE
 
-/turf/floor/habitat/outside_ambient_c()
-	var/obj/structure/habitat_core/C = habitat_core()
+/turf/floor/habitat/outside_ambient_c(mob/breather = null)
+	var/obj/structure/habitat_core/C = breather_core(breather)
 	if (!C)
 		return barren_ambient_c()
 	return C.flooded() ? C.outside_c() : C.air().temperature
+
+/// Returns the module breather is in here: this turf's, or a deck module's when they stand on a deck.
+/turf/floor/habitat/proc/breather_core(mob/breather)
+	if (breather && storey_of(breather))
+		return habitat_core_of(breather)
+	return habitat_core()
 
 /// Returns the tiles between the cores of two docked modules.
 /proc/habitat_module_pitch()

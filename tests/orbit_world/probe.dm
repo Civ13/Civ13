@@ -1,9 +1,9 @@
-// Orbit world fixture (tests/orbit_world/run.py): plane registry, deck and
-// edge links, multiz helpers, seams, sparse save kind and the shard kind.
+// Orbit world fixture (tests/orbit_world/run.py): the lot registry on one
+// level, lot geometry, the sparse save kind and the shard kind.
 /world
-	maxx = 8
-	maxy = 8
-	maxz = 5
+	maxx = 24
+	maxy = 16
+	maxz = 1
 	turf = /turf/floor/space/orbit
 	area = /area/caribbean/nomads/orbit
 	hub = ""
@@ -14,8 +14,77 @@
 		return ..()
 	return FALSE
 
+/obj/map_metadata/nomads/orbit/orbit_tester
+	lot_size = 8
+
 /obj/map_metadata/nomads/orbit/orbit_tester/New()
 	return
+
+// Lays the orbit level out as across by down lots of size tiles, with an
+// empty registry in the new arrival lot. Sections that need room call it.
+/proc/probe_orbit_layout(size, across, down)
+	var/obj/map_metadata/nomads/orbit/M = map
+	M.lot_size = size
+	world.maxx = size * across
+	world.maxy = size * down
+	var/obj/structure/orbit_registry/R = orbit_get_registry()
+	R.owners = list()
+	R.chart_spots = list()
+	R.slot_owners = list()
+	R.forceMove(orbit_lot_turf(orbit_arrival_lot(), 1, 1))
+	return orbit_get_registry()
+
+// The lots of the first sections' stations, used again further on.
+var/global/probe_project_lot = 0
+var/global/probe_deck_lot = 0
+var/global/probe_modern_lot = 0
+
+// Frees every lot the probe filled to make orbit full.
+/proc/probe_release_fillers()
+	var/obj/structure/orbit_registry/R = orbit_get_registry()
+	for (var/key in R.owners.Copy())
+		if (findtext("[R.owners[key]]", "filler:") == 1)
+			R.owners -= key
+
+// Where A stands inside its lot, as "x,y".
+/proc/lxy(atom/A)
+	var/turf/T = get_turf(A)
+	return T ? "[orbit_lot_x(T)],[orbit_lot_y(T)]" : "none"
+
+// The turf at x, y counted from 1 inside lot.
+/proc/lt(lot, x, y)
+	return orbit_lot_turf(lot, x, y)
+
+// The last lot that belongs to a station, or 0.
+/proc/probe_station_lot()
+	. = 0
+	for (var/lot in 1 to orbit_lot_count())
+		if (orbit_station_party(lot))
+			. = lot
+
+// A tile two in from a side of lot that borders another owner or the map's edge.
+/proc/probe_edge_turf(lot)
+	var/list/sides = orbit_lot_neighbours(lot)
+	var/size = orbit_lot_size()
+	var/middle = round(size / 2)
+	for (var/side in list("west", "east", "south", "north"))
+		var/next = sides[side]
+		if (next && orbit_lot_owner(next) == orbit_lot_owner(lot))
+			continue
+		switch (side)
+			if ("west")
+				return lt(lot, 2, middle)
+			if ("east")
+				return lt(lot, size - 1, middle)
+			if ("south")
+				return lt(lot, middle, 2)
+			if ("north")
+				return lt(lot, middle, size - 1)
+	return null
+
+// A vacuum tile in the arrival lot, on no station.
+/proc/probe_off_station()
+	return lt(orbit_arrival_lot(), orbit_lot_size() - 3, orbit_lot_size() - 3)
 
 /mob/orbit_tester/New()
 	return
@@ -41,6 +110,10 @@
 /mob/living/human/eva_tester/regenerate_icons()
 	return
 
+// Testers have no species to slow them; climbing between decks asks.
+/mob/living/human/eva_tester/movement_delay()
+	return 1
+
 var/global/orbit_failures = 0
 /proc/orbit_check(label, actual, expected)
 	world.log << "ORBIT CHECK [label]: [actual] expected [expected] [actual == expected ? "PASS" : "FAIL"]"
@@ -60,134 +133,124 @@ var/global/orbit_failures = 0
 		GLOB.stat_set_event = new
 		GLOB.name_set_event = new
 		orbit_check("not an orbit world yet", orbit_world() ? 1 : 0, 0)
-		orbit_check("plain multiz above off orbit", multiz_level_above(1), 2)
 		map = new /obj/map_metadata/nomads/orbit/orbit_tester
 		orbit_check("orbit world", orbit_world() ? 1 : 0, 1)
 		var/obj/structure/orbit_registry/R = orbit_get_registry()
-		orbit_check("registry made on plane 1", R && R.z == 1 ? 1 : 0, 1)
-		orbit_check("arrival plane owned", orbit_plane_owner(1), "arrival")
-		orbit_check("four free planes", length(orbit_free_planes()), 4)
-		orbit_check("unlinked planes have no level above", multiz_level_above(2), 0)
+		orbit_check("a 24 by 16 level is three by two lots of 8, the arrival lot in the middle", "[orbit_lots_across()]x[orbit_lots_down()]|[orbit_lot_count()]|[orbit_arrival_lot()]|[jointext(orbit_lot_box(5), ",")]", "3x2|6|5|9,9,16,16")
+		orbit_check("registry made at the arrival lot's corner", R && R.loc == lt(5, 1, 1) ? 1 : 0, 1)
+		orbit_check("arrival lot owned", orbit_lot_owner(5), "arrival")
+		orbit_check("five free lots, nearest the arrival lot first", jointext(orbit_free_lots(), ","), "1,2,3,4,6")
+		orbit_check("a turf knows its lot and where in it", "[orbit_lot_of(locate(10, 12, 1))]|[orbit_lot_x(locate(10, 12, 1))],[orbit_lot_y(locate(10, 12, 1))]|[orbit_lot_of(locate(24, 16, 1))]", "5|2,4|6")
+		var/list/sides = orbit_lot_neighbours(5)
+		orbit_check("a lot's neighbours by side", "[sides["north"]]|[sides["east"]]|[sides["south"]]|[sides["west"]]", "|6|2|4")
+		orbit_check("no levels above or below on one level", "[multiz_level_above(1)]|[multiz_level_below(1)]", "0|0")
 
-		var/a = orbit_claim_plane("civ:gaia:Alpha")
-		var/b = orbit_claim_plane("civ:gaia:Alpha")
-		var/c = orbit_claim_plane("civ:gaia:Beta")
-		orbit_check("claims take the lowest free planes", "[a],[b],[c]", "2,3,4")
-		orbit_check("arrival cannot be claimed by name", orbit_claim_plane("arrival"), 0)
-		orbit_check("one plane left", length(orbit_free_planes()), 1)
-		orbit_check("owned planes", length(orbit_owned_planes("civ:gaia:Alpha")), 2)
+		var/a = orbit_claim_lot("civ:gaia:Alpha")
+		var/b = orbit_claim_lot("civ:gaia:Alpha")
+		var/c = orbit_claim_lot("civ:gaia:Beta")
+		orbit_check("claims take the lots nearest the arrival lot", "[a],[b],[c]", "1,2,3")
+		orbit_check("arrival cannot be claimed by name", orbit_claim_lot("arrival"), 0)
+		orbit_check("two lots left", length(orbit_free_lots()), 2)
+		orbit_check("owned lots", length(orbit_owned_lots("civ:gaia:Alpha")), 2)
+		orbit_check("a claim near a lot takes the free lot nearest it", orbit_claim_lot("civ:gaia:Delta", 3), 6)
+		orbit_release_lot(6)
+		orbit_check("a lot claimed by name when free", orbit_claim_lot("civ:gaia:Delta", 4), 4)
+		orbit_release_lot(4)
 
-		orbit_check("link decks", orbit_link_planes(a, "up", b) ? 1 : 0, 1)
-		orbit_check("multiz above follows the graph", multiz_level_above(a), b)
-		orbit_check("multiz below follows the graph", multiz_level_below(b), a)
-		orbit_check("no level below the bottom deck", multiz_level_below(a), 0)
-		orbit_check("a taken side refuses another link", orbit_link_planes(a, "up", c) ? 1 : 0, 0)
-		orbit_check("link a sector east", orbit_link_planes(b, "east", c) ? 1 : 0, 1)
-		orbit_check("east link is two way", orbit_plane_link(c, "west"), b)
-		orbit_check("bad direction refused", orbit_link_planes(a, "sideways", c) ? 1 : 0, 0)
-
-		// Seam: an item dropped on the east edge of b arrives inside c's west edge.
-		var/obj/item/I = new /obj/item(locate(7, 4, b))
-		I.Move(locate(8, 4, b))
-		orbit_check("seam moves to the neighbour plane", I.z, c)
-		orbit_check("seam lands one tile inside", I.x, 2)
-		var/obj/item/J = new /obj/item(locate(2, 5, a))
-		J.Move(locate(1, 5, a))
-		orbit_check("unlinked edge keeps the item", J.z == a && J.x == 1 ? 1 : 0, 1)
-
-		// Ladders pair through the graph.
-		var/obj/structure/multiz/ladder/up/LU = new(locate(4, 4, a))
-		var/obj/structure/multiz/ladder/LT = new(locate(4, 4, b))
-		LU.find_target()
-		orbit_check("ladder pairs across linked decks", LU.target == LT ? 1 : 0, 1)
-
-		// Saves: plane 1 in full, every other plane sparse against vacuum.
-		orbit_check("arrival plane saves in full", isnull(map_storage.sparse_level_kind(1)) ? 1 : 0, 1)
-		orbit_check("other planes save sparse", map_storage.sparse_level_kind(3), "orbit")
-		orbit_check("vacuum baseline", map_storage.sparse_baseline_turf("orbit", 3), /turf/floor/space/orbit)
-		orbit_check("registry fields are plain", R.links["[a]:up"], b)
+		// Saves: the whole level sparse against vacuum, with no lighting kept on vacuum.
+		orbit_check("the orbit level saves sparse", map_storage.sparse_level_kind(1), "orbit")
+		orbit_check("vacuum baseline", map_storage.sparse_baseline_turf("orbit", 1), /turf/floor/space/orbit)
+		orbit_check("registry fields are plain", R.owners["[a]"], "civ:gaia:Alpha")
 		orbit_check("durable profile listed", (/obj/map_metadata/nomads/orbit in durable_nomads_profiles()) ? 1 : 0, 1)
-		orbit_check("vacuum is unbreathable", locate(3, 3, 1).outside_air_breathable() ? 1 : 0, 0)
+		var/turf/vacuum = locate(3, 3, 1)
+		orbit_check("vacuum is unbreathable and has no lighting of its own", "[vacuum.outside_air_breathable() ? 1 : 0]|[vacuum.lighting_never ? 1 : 0]|[vacuum.lighting_overlay ? 1 : 0]", "0|1|0")
 
-		// Release cuts every link and frees the plane.
-		orbit_check("release", orbit_release_plane(b) ? 1 : 0, 1)
-		orbit_check("released plane free", orbit_plane_owner(b) ? 1 : 0, 0)
-		orbit_check("release cut the deck link", multiz_level_above(a), 0)
-		orbit_check("release cut the sector link", orbit_plane_link(c, "west"), 0)
-		orbit_check("arrival plane cannot be released", orbit_release_plane(1) ? 1 : 0, 0)
+		// Release frees the lot; the arrival lot is never released.
+		orbit_check("release", orbit_release_lot(b) ? 1 : 0, 1)
+		orbit_check("released lot free", orbit_lot_owner(b) ? 1 : 0, 0)
+		orbit_check("arrival lot cannot be released", orbit_release_lot(5) ? 1 : 0, 0)
+		orbit_release_lot(a)
+		orbit_release_lot(c)
+		a = orbit_claim_lot("station:civ:gaia:Alpha")
+		c = orbit_claim_lot("station:civ:gaia:Beta")
 
 		// The orbit chart (orbit_chart.dm): a station token for every party
-		// that owns a plane, at a spot the registry keeps.
+		// that owns a lot, at the chart square of its first lot.
 		var/datum/chart/orbit/OC = orbit_chart()
 		orbit_check("the orbit chart is steered, the beacon in its middle", OC ? "[OC.mode]|[OC.arrival.x],[OC.arrival.y]|[OC.arrival.name]" : "none", "steered|50,50|arrival beacon")
 		orbit_check("one station token per party", OC.stations.len, 2)
-		var/datum/chart_token/station/SA = orbit_chart_station("civ:gaia:Alpha")
-		var/datum/chart_token/station/SB = orbit_chart_station("civ:gaia:Beta")
+		var/datum/chart_token/station/SA = orbit_chart_station("station:civ:gaia:Alpha")
+		var/datum/chart_token/station/SB = orbit_chart_station("station:civ:gaia:Beta")
 		orbit_check("a station is named for its party", SA ? SA.name : "none", "Alpha station")
-		orbit_check("its spot is kept in the registry", R.chart_spots["civ:gaia:Alpha"], "[SA.x],[SA.y]")
-		orbit_check("stations lie apart and off the beacon", (chart_distance(SA.x, SA.y, SB.x, SB.y) > 5 && chart_distance(SA.x, SA.y, 50, 50) > 5 && chart_distance(SB.x, SB.y, 50, 50) > 5) ? 1 : 0, 1)
+		orbit_check("its spot is kept in the registry", R.chart_spots["station:civ:gaia:Alpha"], "[SA.x],[SA.y]")
+		var/list/square = orbit_chart_square(orbit_lot_centre(a))
+		orbit_check("its spot is the chart square of its lot", "[SA.x],[SA.y]", "[square[1]],[square[2]]")
+		orbit_check("stations lie apart", (SA.x != SB.x || SA.y != SB.y) ? 1 : 0, 1)
 		orbit_check("a station answers its neighbour from anywhere on the chart", (SB in OC.contacts_of(SA)) ? 1 : 0, 1)
 		var/spot_was = "[SA.x],[SA.y]|[SB.x],[SB.y]"
 		qdel(OC)
 		OC = orbit_chart()
-		SA = orbit_chart_station("civ:gaia:Alpha")
-		SB = orbit_chart_station("civ:gaia:Beta")
+		SA = orbit_chart_station("station:civ:gaia:Alpha")
+		SB = orbit_chart_station("station:civ:gaia:Beta")
 		orbit_check("a chart made again puts the stations where they were", "[SA.x],[SA.y]|[SB.x],[SB.y]", spot_was)
-		var/gamma = orbit_claim_plane("civ:gaia:Gamma")
+		var/gamma = orbit_claim_lot("station:civ:gaia:Gamma")
 		orbit_chart()
-		var/datum/chart_token/station/SG = orbit_chart_station("civ:gaia:Gamma")
-		orbit_check("a new party's first plane charts a third station", "[OC.stations.len]|[SG ? SG.name : "none"]", "3|Gamma station")
-		orbit_check("the third station is clear of the others", (SG && chart_distance(SG.x, SG.y, SA.x, SA.y) > 5 && chart_distance(SG.x, SG.y, SB.x, SB.y) > 5) ? 1 : 0, 1)
-		orbit_release_plane(gamma)
+		var/datum/chart_token/station/SG = orbit_chart_station("station:civ:gaia:Gamma")
+		orbit_check("a new party's first lot charts a third station", "[OC.stations.len]|[SG ? SG.name : "none"]", "3|Gamma station")
+		orbit_check("a capsule's or the lanes' lot charts no station", (orbit_claim_lot("transit") && orbit_chart() && OC.stations.len == 3) ? 1 : 0, 1)
+		orbit_release_lot(orbit_owned_lots("transit")[1])
+		orbit_release_lot(gamma)
 		orbit_chart()
-		orbit_check("a party with no plane left has no station", "[OC.stations.len]|[isnull(R.chart_spots["civ:gaia:Gamma"]) ? 1 : 0]|[QDELETED(SG) ? 1 : 0]", "2|1|1")
+		orbit_check("a party with no lot left has no station", "[OC.stations.len]|[isnull(R.chart_spots["station:civ:gaia:Gamma"]) ? 1 : 0]|[QDELETED(SG) ? 1 : 0]", "2|1|1")
 		var/obj/structure/chart_helm/orbit/OH = new(locate(3, 3, 1))
 		var/datum/chart_token/OT = OH.helm_token()
 		orbit_check("an orbital helm outside a habitat module steers nothing (spacecraft_probe.dm)", OT ? "[OT.x],[OT.y]" : "none", "none")
 		qdel(OH)
 
-		// The plane pool (craft/plane_pool.dm): a cap on loaded sites, the
-		// pause switch, slots of a shared plane and emptying a plane.
+		// The lot pool (craft/plane_pool.dm): a cap on loaded sites, the
+		// pause switch, slots of a shared lot and emptying a lot.
 		var/datum/plane_pool/orbit/pool = orbit_pool()
-		orbit_check("the orbit pool is one pool over the registry's planes", "[pool == orbit_pool() ? 1 : 0]|[length(pool.all_planes())]|[length(pool.free_planes())]", "1|4|2")
+		orbit_check("the orbit pool is one pool over the registry's lots", "[pool == orbit_pool() ? 1 : 0]|[length(pool.all_planes())]|[length(pool.free_planes())]", "1|5|3")
 		pool.site_cap = 1
 		var/wreck = pool.claim("site:wreck")
-		orbit_check("a site takes the lowest free plane", "[wreck]|[pool.owner_of(wreck)]|[length(pool.site_planes())]", "3|site:wreck|1")
-		orbit_check("a site holds one plane", pool.claim_refusal("site:wreck"), "that owner already holds 1 planes")
-		orbit_check("sites share a cap so stations keep their share", "[pool.claim_refusal("site:hulk")]|[pool.claim("site:hulk")]|[isnull(pool.claim_refusal("civ:gaia:Beta")) ? 1 : 0]", "every encounter plane is in use|0|1")
+		orbit_check("a site takes the free lot nearest the arrival lot", "[wreck]|[pool.owner_of(wreck)]|[length(pool.site_planes())]", "3|site:wreck|1")
+		orbit_check("a site holds one lot", pool.claim_refusal("site:wreck"), "that owner already holds 1 planes")
+		orbit_check("sites share a cap so stations keep their share", "[pool.claim_refusal("site:hulk")]|[pool.claim("site:hulk")]|[isnull(pool.claim_refusal("station:civ:gaia:Beta")) ? 1 : 0]", "every encounter plane is in use|0|1")
 		pool.set_paused(TRUE)
-		orbit_check("the pause switch is kept in the registry and stops pool claims", "[R.pool_paused]|[pool.claim_refusal("civ:gaia:Beta")]", "1|loading is paused")
-		orbit_check("a paused pool still lets a station claim its own plane", orbit_claim_plane("civ:gaia:Beta") ? 1 : 0, 1)
+		orbit_check("the pause switch is kept in the registry and stops pool claims", "[R.pool_paused]|[pool.claim_refusal("station:civ:gaia:Beta")]", "1|loading is paused")
+		var/beta_more = orbit_claim_lot("station:civ:gaia:Beta")
+		orbit_check("a paused pool still lets a station claim its own lot", beta_more ? 1 : 0, 1)
 		pool.set_paused(FALSE)
-		orbit_release_plane(5)
+		orbit_release_lot(beta_more)
 		pool.slot_size = 4
-		orbit_check("an 8 by 8 plane has four slots of 4", "[pool.slot_count()]|[jointext(pool.slot_box(1), ",")]|[jointext(pool.slot_box(4), ",")]|[isnull(pool.slot_box(5)) ? 1 : 0]", "4|1,1,4,4|5,5,8,8|1")
+		orbit_check("an 8 by 8 lot has four slots of 4, in level coordinates", "[pool.slot_count()]|[jointext(pool.slot_box(wreck, 1), ",")]|[jointext(pool.slot_box(wreck, 4), ",")]|[isnull(pool.slot_box(wreck, 5)) ? 1 : 0]", "4|17,1,20,4,1|21,5,24,8,1|1")
 		var/first_slot = pool.claim_slot("craft:one", wreck)
 		var/second_slot = pool.claim_slot("craft:two", wreck)
 		orbit_check("crafts take the lowest free slots", "[first_slot],[second_slot]|[pool.slot_owner(wreck, 2)]|[jointext(pool.slot_of("craft:two"), ",")]", "1,2|craft:two|3,2")
-		orbit_check("an owner holds one slot, and the table is the registry's", "[pool.claim_slot("craft:one", wreck)]|[R.slot_owners["3:1"]]", "0|craft:one")
+		orbit_check("an owner holds one slot, and the table is the registry's", "[pool.claim_slot("craft:one", wreck)]|[R.slot_owners["[wreck]:1"]]", "0|craft:one")
 		orbit_check("a slot is given back", "[pool.release_slot(wreck, 1) ? 1 : 0]|[pool.release_slot(wreck, 1) ? 1 : 0]|[isnull(pool.slot_of("craft:one")) ? 1 : 0]|[pool.claim_slot("craft:three", wreck)]", "1|0|1|1")
-		// Emptying a plane.
-		var/turf/site_floor = locate(4, 4, wreck)
+		// Emptying a lot.
+		var/turf/site_floor = lt(wreck, 4, 4)
 		site_floor.ChangeTurf(/turf/floor/plating)
 		new /obj/item/stack/material/steel(site_floor)
-		var/obj/structure/bed/site_bunk = new(locate(5, 4, wreck))
+		var/obj/structure/bed/site_bunk = new(lt(wreck, 5, 4))
 		site_bunk.persistence_bed_owner_ckey = "someone"
-		orbit_check("a plane where somebody keeps a bunk as home is not emptied", "[pool.clear_refusal(wreck)]|[pool.clear(wreck) ? 1 : 0]|[pool.release(wreck, TRUE) ? 1 : 0]", "someone keeps a bunk there as home|0|0")
+		orbit_check("a lot where somebody keeps a bunk as home is not emptied", "[pool.clear_refusal(wreck)]|[pool.clear(wreck) ? 1 : 0]|[pool.release(wreck, TRUE) ? 1 : 0]", "someone keeps a bunk there as home|0|0")
 		site_bunk.persistence_bed_owner_ckey = null
-		var/mob/living/human/eva_tester/sleeper = new(locate(6, 4, wreck))
+		var/mob/living/human/eva_tester/sleeper = new(lt(wreck, 6, 4))
 		sleeper.real_name = "Sleeper"
-		orbit_check("nor one with a character on it", "[pool.clear_refusal(wreck)]|[orbit_plane_owner(wreck)]", "Sleeper is there|site:wreck")
+		orbit_check("nor one with a character on it", "[pool.clear_refusal(wreck)]|[orbit_lot_owner(wreck)]", "Sleeper is there|site:wreck")
 		qdel(sleeper)
-		orbit_check("the arrival plane is not the pool's to empty", pool.clear_refusal(1), "that is not one of this pool's planes")
-		orbit_check("an unclaimed bunk, a floor and cargo are cleared away", "[orbit_plane_empty(wreck) ? 1 : 0]|[pool.release(wreck, TRUE) ? 1 : 0]|[orbit_plane_empty(wreck) ? 1 : 0]|[orbit_plane_owner(wreck) ? 1 : 0]", "0|1|1|0")
+		orbit_check("the arrival lot is not the pool's to empty", pool.clear_refusal(5), "that is not one of this pool's planes")
+		orbit_check("an unclaimed bunk, a floor and cargo are cleared away", "[orbit_lot_empty(wreck) ? 1 : 0]|[pool.release(wreck, TRUE) ? 1 : 0]|[orbit_lot_empty(wreck) ? 1 : 0]|[orbit_lot_owner(wreck) ? 1 : 0]", "0|1|1|0")
+		orbit_check("a cleared vacuum tile builds no lighting", site_floor.lighting_overlay ? 1 : 0, 0)
 		orbit_check("its slots go with it", "[length(R.slot_owners)]|[isnull(pool.slot_of("craft:two")) ? 1 : 0]", "0|1")
 		pool.slot_size = initial(pool.slot_size)
 		pool.site_cap = initial(pool.site_cap)
+		orbit_release_lot(a)
+		orbit_release_lot(c)
+		orbit_chart()
 
-		// The ladders stood on planes the capsules will claim.
-		qdel(LU)
-		qdel(LT)
 		orbit_flight_checks()
 		orbit_eva_checks()
 		orbit_station_checks()
@@ -303,17 +366,18 @@ var/global/orbit_failures = 0
 	var/turf/at = space_flight_arrival_turf(P, TRUE)
 	var/obj/structure/landed_lander/capsule/C = space_landed_lander("gaia-1-1")
 	orbit_check("capsule built", istype(C) && get_turf(C) == at ? 1 : 0, 1)
-	orbit_check("capsule claims the lowest free plane", at && at.z, 3)
-	orbit_check("capsule in the middle", at ? "[at.x],[at.y]" : "none", "4,4")
-	orbit_check("plane owned by the capsule", orbit_plane_owner(3), "capsule:gaia-1-1")
+	var/capsule_lot = orbit_lot_of(at)
+	orbit_check("capsule claims the free lot nearest the arrival lot", capsule_lot, 1)
+	orbit_check("capsule in the middle", at ? "[orbit_lot_x(at)],[orbit_lot_y(at)]" : "none", "4,4")
+	orbit_check("lot owned by the capsule", orbit_lot_owner(1), "capsule:gaia-1-1")
 	orbit_check("the crew join one capsule", space_flight_arrival_turf(P, TRUE) == at ? 1 : 0, 1)
 	var/decks = 0
 	for (var/turf/floor/lander_deck/D in range(1, at))
 		decks++
 	var/obj/structure/bed/lander_bunk/bunk = locate() in range(1, at)
 	orbit_check("capsule deck and bunk", decks == 9 && bunk ? 1 : 0, 1)
-	orbit_check("cabin breathable", locate(5, 5, 3).outside_air_breathable() ? 1 : 0, 1)
-	orbit_check("vacuum outside the cabin", locate(6, 6, 3).outside_air_breathable() ? 1 : 0, 0)
+	orbit_check("cabin breathable", lt(1, 5, 5).outside_air_breathable() ? 1 : 0, 1)
+	orbit_check("vacuum outside the cabin", lt(1, 6, 6).outside_air_breathable() ? 1 : 0, 0)
 	orbit_check("capsule cools to vacuum", C.ambient_c(), -100)
 	orbit_check("capsule deorbits with nobody aboard", isnull(C.deorbit_refusal(null)) ? 1 : 0, 1)
 	bunk.persistence_bed_owner_ckey = "someone"
@@ -321,29 +385,32 @@ var/global/orbit_failures = 0
 	bunk.persistence_bed_owner_ckey = null
 	C.spend()
 	orbit_check("spent capsule gone", QDELETED(C) && !space_landed_lander("gaia-1-1") ? 1 : 0, 1)
-	orbit_check("deck back to vacuum", istype(locate(4, 4, 3), /turf/floor/space/orbit) && istype(locate(5, 5, 3), /turf/floor/space/orbit) ? 1 : 0, 1)
-	orbit_check("bunk removed", (locate(/obj/structure/bed/lander_bunk) in range(1, locate(4, 4, 3))) ? 1 : 0, 0)
-	orbit_check("empty plane released", orbit_plane_owner(3) ? 1 : 0, 0)
+	orbit_check("deck back to vacuum", istype(lt(1, 4, 4), /turf/floor/space/orbit) && istype(lt(1, 5, 5), /turf/floor/space/orbit) ? 1 : 0, 1)
+	orbit_check("bunk removed", (locate(/obj/structure/bed/lander_bunk) in range(1, lt(1, 4, 4))) ? 1 : 0, 0)
+	orbit_check("empty lot released", orbit_lot_owner(1) ? 1 : 0, 0)
 
-	// A plane with something left on it stays claimed.
+	// A lot with something left on it stays claimed.
 	var/turf/second = space_flight_arrival_turf(list("lander" = "gaia-1-2", "orbit" = 1), TRUE)
 	var/obj/structure/landed_lander/capsule/C2 = space_landed_lander("gaia-1-2")
-	new /obj/item(locate(6, 6, second.z))
+	var/second_lot = orbit_lot_of(second)
+	new /obj/item(lt(second_lot, 6, 6))
 	C2.spend()
-	orbit_check("a plane with a leftover stays claimed", orbit_plane_owner(second.z), "capsule:gaia-1-2")
-	orbit_release_plane(second.z)
+	orbit_check("a lot with a leftover stays claimed", orbit_lot_owner(second_lot), "capsule:gaia-1-2")
+	orbit_release_lot(second_lot)
 
-	// With every plane taken, the capsule shares the arrival plane.
-	while (orbit_claim_plane("filler:[length(orbit_free_planes())]"))
+	// With every lot taken, the capsule shares the arrival lot.
+	while (orbit_claim_lot("filler:[length(orbit_free_lots())]"))
 		continue
-	orbit_check("pool empty", length(orbit_free_planes()), 0)
+	orbit_check("pool empty", length(orbit_free_lots()), 0)
 	var/turf/shared = space_flight_arrival_turf(list("lander" = "gaia-1-3", "orbit" = 1), TRUE)
 	var/obj/structure/landed_lander/capsule/C3 = space_landed_lander("gaia-1-3")
-	orbit_check("full orbit uses the arrival plane", shared && shared.z, 1)
-	orbit_check("arrival-plane capsule owns no plane", C3 && isnull(C3.plane_owner) ? 1 : 0, 1)
-	orbit_check("capsule site keeps clear of the edges", shared && shared.x >= 3 && shared.y >= 3 && shared.x <= 6 && shared.y <= 6 ? 1 : 0, 1)
+	orbit_check("full orbit uses the arrival lot", orbit_lot_of(shared), 5)
+	orbit_check("arrival-lot capsule owns no lot", C3 && isnull(C3.lot_owner) ? 1 : 0, 1)
+	orbit_check("capsule site keeps clear of the lot's edges", shared && orbit_lot_x(shared) >= 3 && orbit_lot_y(shared) >= 3 && orbit_lot_x(shared) <= 6 && orbit_lot_y(shared) <= 6 ? 1 : 0, 1)
 	C3.spend()
-	orbit_check("the arrival plane is never released", orbit_plane_owner(1), "arrival")
+	orbit_check("the arrival lot is never released", orbit_lot_owner(5), "arrival")
+	for (var/lot in 1 to 6)
+		orbit_release_lot(lot)
 	var/obj/structure/region_gate/capsule_hatch/hatch = new(locate(2, 6, 1))
 	hatch.pending_flight = list("lander" = "gaia-1-3", "return" = 1)
 	orbit_check("hatch carries the flight home", hatch.travel_extra(null)["return"], 1)
@@ -353,71 +420,64 @@ var/global/orbit_failures = 0
 // EVA (orbit_eva.dm): handholds, push-off and drift, seams, unlinked edges and
 // the safety tether. The drift loop needs clients, so steps are driven here.
 /proc/orbit_eva_checks()
-	for (var/z in 2 to 5)
-		orbit_release_plane(z)
-	var/east = orbit_claim_plane("eva")
-	var/west = orbit_claim_plane("eva")
-	orbit_check("eva planes", "[east],[west]", "2,3")
-	orbit_link_planes(east, "east", west)
-	for (var/z in 2 to 3)
-		for (var/turf/T in block(locate(1, 1, z), locate(8, 8, z)))
-			for (var/obj/O in T)
+	for (var/turf/T in block(locate(1, 9, 1), locate(24, 16, 1)))
+		for (var/obj/O in T)
+			if (!istype(O, /obj/structure/orbit_registry))
 				qdel(O)
-	var/obj/structure/orbit_truss/truss = new(locate(2, 4, east))
-	orbit_check("truss is a handhold", locate(3, 4, east).orbit_handhold() ? 1 : 0, 1)
-	orbit_check("open space has none", locate(4, 4, east).orbit_handhold() ? 1 : 0, 0)
+	var/obj/structure/orbit_truss/truss = new(locate(2, 12, 1))
+	orbit_check("truss is a handhold", locate(3, 12, 1).orbit_handhold() ? 1 : 0, 1)
+	orbit_check("open space has none", locate(4, 12, 1).orbit_handhold() ? 1 : 0, 0)
 	orbit_check("truss gated", get_recipe_node_req("/obj/structure/orbit_truss"), "orbital_flight")
 	orbit_check("tether gated", get_recipe_node_req("/obj/item/eva_tether"), "orbital_flight")
 
-	var/mob/living/human/eva_tester/H = new(locate(3, 4, east))
+	var/mob/living/human/eva_tester/H = new(locate(3, 12, 1))
 	H.m_intent = "stealth"
-	H.Move(locate(4, 4, east), EAST)
+	H.Move(locate(4, 12, 1), EAST)
 	orbit_check("pushing off from a handhold drifts", orbit_drifters[H], EAST)
 	var/turf/here = H.loc
-	orbit_check("no steering while drifting", here.Exit(H, locate(4, 5, east)) ? 1 : 0, 0)
+	orbit_check("no steering while drifting", here.Exit(H, locate(4, 13, 1)) ? 1 : 0, 0)
 	orbit_drift_step(H)
-	orbit_check("drift moves one tile", "[H.x],[H.y],[H.z]", "5,4,[east]")
+	orbit_check("drift moves one tile", "[H.x],[H.y],[H.z]", "5,12,1")
+	for (var/i in 1 to 4)
+		orbit_drift_step(H)
+	orbit_check("drift carries on into the next lot", "[H.x],[H.y]|[orbit_lot_of(H)]", "9,12|5")
+	orbit_check("still drifting", orbit_drifters[H], EAST)
+	new /obj/structure/orbit_truss(locate(12, 12, 1))
 	orbit_drift_step(H)
 	orbit_drift_step(H)
-	orbit_drift_step(H)
-	orbit_check("drift crosses a linked edge", "[H.x],[H.y],[H.z]", "2,4,[west]")
-	orbit_check("still drifting after the seam", orbit_drifters[H], EAST)
-	new /obj/structure/orbit_truss(locate(5, 4, west))
-	orbit_drift_step(H)
-	orbit_drift_step(H)
-	orbit_check("drifter catches hold", isnull(orbit_drifters[H]) && H.x == 4 ? 1 : 0, 1)
-	for (var/obj/structure/orbit_truss/T in locate(5, 4, west))
+	orbit_check("drifter catches hold", isnull(orbit_drifters[H]) && H.x == 11 ? 1 : 0, 1)
+	for (var/obj/structure/orbit_truss/T in locate(12, 12, 1))
 		qdel(T)
 
 	orbit_start_drift(H, EAST)
-	for (var/i in 1 to 6)
+	for (var/i in 1 to 16)
 		orbit_drift_step(H)
-	orbit_check("unlinked edge stops the drift", isnull(orbit_drifters[H]) && H.x == 8 && H.z == west ? 1 : 0, 1)
+	orbit_check("the map's edge stops the drift", isnull(orbit_drifters[H]) && H.x == 24 ? 1 : 0, 1)
 	here = H.loc
-	orbit_check("lost at the edge", here.Exit(H, locate(7, 4, west)) ? 1 : 0, 0)
+	orbit_check("lost at the edge", here.Exit(H, locate(23, 12, 1)) ? 1 : 0, 0)
 	orbit_check("no push-off from the edge", orbit_drifters[H] ? 1 : 0, 0)
 
-	H.forceMove(locate(4, 6, west))
+	H.forceMove(locate(12, 14, 1))
 	orbit_stop_drift(H)
 	here = H.loc
-	orbit_check("restored floater pushes off again", here.Exit(H, locate(4, 7, west)) ? 1 : 0, 0)
+	orbit_check("restored floater pushes off again", here.Exit(H, locate(12, 15, 1)) ? 1 : 0, 0)
 	orbit_check("push-off direction", orbit_drifters[H], NORTH)
 	orbit_stop_drift(H)
 
 	var/obj/item/eva_tether/tether = new(H)
-	H.forceMove(locate(3, 4, east))
+	H.forceMove(locate(3, 12, 1))
 	tether.attack_self(H)
 	orbit_check("tether clips to the truss", tether.anchor == get_turf(truss) ? 1 : 0, 1)
 	orbit_check("tether anchor not saved", tether.persistence_runtime_var("anchor") ? 1 : 0, 1)
 	tether.reach = 2
-	H.Move(locate(4, 4, east), EAST)
+	H.Move(locate(4, 12, 1), EAST)
 	orbit_drift_step(H)
 	orbit_check("taut tether pulls back", "[H.x],[orbit_drifters[H] ? orbit_drifters[H] : 0]", "3,0")
-	H.forceMove(locate(4, 4, east))
+	H.forceMove(locate(4, 12, 1))
 	orbit_stop_drift(H)
 	here = H.loc
-	orbit_check("haul along the tether", here.Exit(H, locate(3, 4, east)) ? 1 : 0, 1)
-	orbit_check("no pushing away on the tether", here.Exit(H, locate(5, 4, east)) ? 1 : 0, 0)
+	orbit_check("haul along the tether", here.Exit(H, locate(3, 12, 1)) ? 1 : 0, 1)
+	orbit_check("no pushing away on the tether", here.Exit(H, locate(5, 12, 1)) ? 1 : 0, 0)
 	orbit_stop_drift(H)
 	tether.attack_self(H)
 	orbit_check("tether unclips", tether.anchor ? 1 : 0, 0)
@@ -439,19 +499,19 @@ var/global/orbit_failures = 0
 	orbit_check("orbit ambient", space_world_base_ambient_c(), -100)
 	orbit_check("no dust storms in orbit", space_world_has_dust_storms() ? 1 : 0, 0)
 
-	var/z = orbit_claim_plane("station")
-	orbit_check("station plane", z, 4)
-	var/obj/structure/civ_generator/solar/wing/W = new(locate(7, 7, z))
+	var/lot = orbit_claim_lot("station")
+	orbit_check("station lot", lot, 1)
+	var/obj/structure/civ_generator/solar/wing/W = new(lt(lot, 7, 7))
 	orbit_check("solar wing in sunlight", W.rated_output(), 20)
 	R.sunlit = 0
 	orbit_check("solar wing in shadow", W.rated_output(), 0)
-	var/obj/structure/civ_generator/solar/panel/P = new(locate(7, 6, z))
+	var/obj/structure/civ_generator/solar/panel/P = new(lt(lot, 7, 6))
 	orbit_check("any panel follows the orbital day", P.rated_output(), 0)
 	R.sunlit = 1
 	orbit_check("panel in orbital sunlight", P.rated_output(), P.peak_output)
 	qdel(W)
 	qdel(P)
-	var/obj/structure/civ_generator/fuel_cell/F = new(locate(7, 7, z))
+	var/obj/structure/civ_generator/fuel_cell/F = new(lt(lot, 7, 7))
 	orbit_check("dry fuel cell gives nothing", F.rated_output(), 0)
 	F.hydrogen = 10
 	orbit_check("fuel cell needs oxygen too", F.rated_output(), 0)
@@ -467,16 +527,16 @@ var/global/orbit_failures = 0
 	orbit_module_heat(L, 10)
 	orbit_check("no sun in shadow", L.temperature, 21.5)
 	R.sunlit = 1
-	var/obj/structure/life_support/heater/heater = new(locate(7, 7, z))
+	var/obj/structure/life_support/heater/heater = new(lt(lot, 7, 7))
 	orbit_machine_heat(L, heater, 10)
 	orbit_check("working machines warm a module", round(L.temperature, 0.01), 21.9)
-	var/obj/structure/life_support/radiator/rad = new(locate(7, 6, z))
+	var/obj/structure/life_support/radiator/rad = new(lt(lot, 7, 6))
 	orbit_check("radiator idle without power", rad.work(L, 10) ? 1 : 0, 0)
 	orbit_check("radiators add no heat", orbit_machine_heat(L, rad, 10) ? 1 : 0, 0)
 	qdel(heater)
 	qdel(rad)
 
-	var/obj/structure/habitat_core/C = habitat_unfold(locate(4, 4, z), "orbital workshop")
+	var/obj/structure/habitat_core/C = habitat_unfold(lt(lot, 4, 4), "orbital workshop")
 	var/bunks = 0
 	for (var/obj/structure/bed/lander_bunk/B in range(1, C))
 		bunks++
@@ -537,95 +597,94 @@ var/global/orbit_failures = 0
 	shard_group.kind = "ORBIT"
 
 	map.ordinal_age = 7
-	// A bigger plane for the station layout.
-	world.maxx = 28
-	world.maxy = 28
-	for (var/z in 2 to 5)
-		orbit_release_plane(z)
+	// Lots big enough for the station layout.
+	probe_orbit_layout(32, 4, 4)
 	var/turf/at = party_train_arrival_turf(list("party" = party, "from" = "gaia"))
 	var/obj/structure/region_gate/station_hatch/hatch = orbit_station_hatch(party)
 	orbit_check("first arrival founds the station", hatch && at == hatch.loc ? 1 : 0, 1)
-	var/z = at ? at.z : 0
-	orbit_check("station plane", z, 2)
-	orbit_check("plane owned by the party", orbit_station_party(z), party)
+	var/lot = orbit_lot_of(at)
+	probe_project_lot = lot
+	orbit_check("station lot", lot && lot != orbit_arrival_lot() ? 1 : 0, 1)
+	orbit_check("lot owned by the party", orbit_station_party(lot), party)
 	orbit_check("hatch leads home", hatch && hatch.home_region, "gaia")
-	orbit_check("station modules", length(orbit_station_modules(z)), 4)
+	orbit_check("station modules", length(orbit_station_modules(lot)), 4)
 	var/sealed = 0
 	var/list/kinds = list()
-	for (var/obj/structure/habitat_core/C in orbit_station_modules(z))
+	for (var/obj/structure/habitat_core/C in orbit_station_modules(lot))
 		kinds += C.kind
 		if (!C.breaches())
 			sealed++
 	orbit_check("station sealed", sealed, 4)
 	orbit_check("1969 workshop hub, quarters and airlock", ("station" in kinds) && ("quarters" in kinds) && ("airlock" in kinds) ? 1 : 0, 1)
-	var/obj/structure/habitat_core/hub = locate() in locate(14, 14, z)
+	var/obj/structure/habitat_core/hub = locate() in lt(lot, 16, 16)
 	orbit_check("workshop hub in the middle", hub ? hub.kind : "none", "station")
-	orbit_check("quarters docked east", (locate(/obj/structure/habitat_core) in locate(18, 14, z)) && (locate(/obj/structure/simple_door/habitat_hatch) in locate(16, 14, z)) ? 1 : 0, 1)
-	orbit_check("bunks in the quarters", length(orbit_find_all(/obj/structure/bed/lander_bunk, z, 16, 12, 20, 16)), 2)
-	orbit_check("airlock docked south", (locate(/obj/structure/habitat_core/airlock) in locate(14, 10, z)) && (locate(/obj/structure/simple_door/habitat_hatch) in locate(14, 8, z)) ? 1 : 0, 1)
-	orbit_check("life support in the hub", length(orbit_find_all(/obj/structure/life_support, z, 13, 15, 15, 15)), 3)
-	orbit_check("hub doorways clear", orbit_blocked(locate(15, 14, z)) || orbit_blocked(locate(14, 13, z)) ? 1 : 0, 0)
-	orbit_check("porch truss outside the outer hatch", (locate(/obj/structure/orbit_truss) in locate(14, 7, z)) ? 1 : 0, 1)
-	orbit_check("wings on the cross boom", (locate(/obj/structure/civ_generator/solar/wing) in locate(11, 5, z)) && (locate(/obj/structure/civ_generator/solar/wing) in locate(17, 5, z)) ? 1 : 0, 1)
-	orbit_check("boom is a handhold", (locate(/obj/structure/orbit_truss) in locate(12, 5, z)) && (locate(/obj/structure/orbit_truss) in locate(16, 5, z)) ? 1 : 0, 1)
-	orbit_check("thruster at the aft end of the keel", (locate(/obj/structure/orbit_thruster) in locate(14, 2, z)) ? 1 : 0, 1)
+	orbit_check("quarters docked east", (locate(/obj/structure/habitat_core) in lt(lot, 20, 16)) && (locate(/obj/structure/simple_door/habitat_hatch) in lt(lot, 18, 16)) ? 1 : 0, 1)
+	orbit_check("bunks in the quarters", length(orbit_find_all(/obj/structure/bed/lander_bunk, lot, 18, 14, 22, 18)), 2)
+	orbit_check("airlock docked south", (locate(/obj/structure/habitat_core/airlock) in lt(lot, 16, 12)) && (locate(/obj/structure/simple_door/habitat_hatch) in lt(lot, 16, 10)) ? 1 : 0, 1)
+	orbit_check("life support in the hub", length(orbit_find_all(/obj/structure/life_support, lot, 15, 17, 17, 17)), 3)
+	orbit_check("hub doorways clear", orbit_blocked(lt(lot, 17, 16)) || orbit_blocked(lt(lot, 16, 15)) ? 1 : 0, 0)
+	orbit_check("porch truss outside the outer hatch", (locate(/obj/structure/orbit_truss) in lt(lot, 16, 9)) ? 1 : 0, 1)
+	orbit_check("wings on the cross boom", (locate(/obj/structure/civ_generator/solar/wing) in lt(lot, 13, 7)) && (locate(/obj/structure/civ_generator/solar/wing) in lt(lot, 19, 7)) ? 1 : 0, 1)
+	orbit_check("boom is a handhold", (locate(/obj/structure/orbit_truss) in lt(lot, 14, 7)) && (locate(/obj/structure/orbit_truss) in lt(lot, 18, 7)) ? 1 : 0, 1)
+	orbit_check("thruster at the aft end of the keel", (locate(/obj/structure/orbit_thruster) in lt(lot, 16, 4)) ? 1 : 0, 1)
 	var/keel_holds = 0
-	for (var/y = 7, y >= 2, y--)
-		var/turf/K = locate(14, y, z)
+	for (var/y = 9, y >= 4, y--)
+		var/turf/K = lt(lot, 16, y)
 		if (K.orbit_hold_point(null))
 			keel_holds++
 	orbit_check("every keel tile is a hold point", keel_holds, 6)
-	orbit_check("nothing outside is out of reach", orbit_unreachable_hardware(z), 0)
+	orbit_check("nothing outside is out of reach", orbit_unreachable_hardware(lot), 0)
 	var/wings = 0
 	for (var/obj/structure/civ_generator/solar/wing/W in world)
-		if (W.z != z)
+		if (orbit_lot_of(W) != lot)
 			continue
 		W.settle_generation()
 		if (W.output_power == 20)
 			wings++
 	orbit_check("two wings cabled and generating", wings, 2)
-	var/obj/structure/life_support/heater/heater = orbit_find_on(/obj/structure/life_support/heater, z)
+	var/obj/structure/life_support/heater/heater = orbit_find_on(/obj/structure/life_support/heater, lot)
 	orbit_check("heater on the station grid", heater && heater.has_power() ? 1 : 0, 1)
-	var/obj/structure/life_support/scrubber/scrubber = orbit_find_on(/obj/structure/life_support/scrubber, z)
+	var/obj/structure/life_support/scrubber/scrubber = orbit_find_on(/obj/structure/life_support/scrubber, lot)
 	orbit_check("scrubber on the station grid", scrubber && scrubber.has_power() ? 1 : 0, 1)
-	var/obj/structure/civ_generator/fuel_cell/F = orbit_find_on(/obj/structure/civ_generator/fuel_cell, z)
+	var/obj/structure/civ_generator/fuel_cell/F = orbit_find_on(/obj/structure/civ_generator/fuel_cell, lot)
 	orbit_check("fuel cell fuelled and off", F ? "[F.hydrogen],[F.oxygen],[F.enabled]" : "none", "200,200,0")
-	var/obj/structure/closet/crate/crate = orbit_find_on(/obj/structure/closet/crate, z)
+	var/obj/structure/closet/crate/crate = orbit_find_on(/obj/structure/closet/crate, lot)
 	orbit_check("supplies stowed", crate && (locate(/obj/item/clothing/suit/pressure_suit) in crate) && (locate(/obj/item/habitat_sealant) in crate) ? 1 : 0, 1)
 	orbit_check("later members board at the hatch", party_train_arrival_turf(list("party" = party, "from" = "gaia")) == at ? 1 : 0, 1)
-	orbit_check("one plane per station", length(orbit_station_planes(party)), 1)
+	orbit_check("one lot per station", length(orbit_station_lots(party)), 1)
 	orbit_check("hatch trip is the party's", hatch.travel_party(null), party)
 	hatch.closed_reason()
 	orbit_check("hatch flies home", hatch.destination, "gaia")
 
-	var/obj/structure/orbit_console/console = orbit_find_on(/obj/structure/orbit_console, z)
-	orbit_check("console, crate and hatch in the workshop", console && console.x == 15 && console.y == 13 && crate.x == 13 && crate.y == 13 && hatch.x == 14 && hatch.y == 13 ? 1 : 0, 1)
+	var/obj/structure/orbit_console/console = orbit_find_on(/obj/structure/orbit_console, lot)
+	orbit_check("console, crate and hatch in the workshop", console && console.loc == lt(lot, 17, 15) && crate.loc == lt(lot, 15, 15) && hatch.loc == lt(lot, 16, 15) ? 1 : 0, 1)
 	orbit_check("console reports the owner", console && findtext(jointext(console.status_lines(), " "), "Station of Alpha") ? 1 : 0, 1)
-	var/mob/living/human/eva_tester/H = new(locate(1, 12, z))
+	var/mob/living/human/eva_tester/H = new(locate(1, at.y - 2, 1))
 	H.m_intent = "stealth"
 	human_mob_list |= H
 	orbit_stop_drift(H)
-	orbit_check("lost at an unlinked edge", (H in orbit_lost_drifters()) ? 1 : 0, 1)
+	orbit_check("lost at the map's edge", (H in orbit_lost_drifters()) ? 1 : 0, 1)
 	orbit_check("console recovers the drifter", console.recover(H) ? 1 : 0, 1)
 	orbit_check("recovered aboard", istype(H.loc, /turf/floor/habitat) && get_dist(H, console) <= 1 ? 1 : 0, 1)
 	orbit_check("no longer lost", (H in orbit_lost_drifters()) ? 1 : 0, 0)
 	human_mob_list -= H
 	qdel(H)
 
-	while (orbit_claim_plane("filler:[length(orbit_free_planes())]"))
+	while (orbit_claim_lot("filler:[length(orbit_free_lots())]"))
 		continue
 	orbit_check("a full orbit founds no station", isnull(orbit_station_arrival_turf(list("party" = "civ:gaia:Beta", "from" = "gaia"))) ? 1 : 0, 1)
+	probe_release_fillers()
 
-/proc/orbit_find_on(type, z)
+/proc/orbit_find_on(type, lot)
 	for (var/atom/movable/A in world)
-		if (istype(A, type) && A.z == z)
+		if (istype(A, type) && isturf(A.loc) && orbit_lot_of(A) == lot)
 			return A
 	return null
 
-// Every instance of path on plane z inside the box, inclusive.
-/proc/orbit_find_all(path, z, x1, y1, x2, y2)
+// Every instance of path in lot inside the box of lot coordinates, inclusive.
+/proc/orbit_find_all(path, lot, x1, y1, x2, y2)
 	var/list/found = list()
-	for (var/turf/T in block(locate(x1, y1, z), locate(x2, y2, z)))
+	for (var/turf/T in block(lt(lot, x1, y1), lt(lot, x2, y2)))
 		for (var/atom/A in T)
 			if (istype(A, path))
 				found += A
@@ -640,12 +699,12 @@ var/global/orbit_failures = 0
 			return TRUE
 	return FALSE
 
-// Outside hardware on plane z with no hold point within reach of the tiles
+// Outside hardware in lot with no hold point within reach of the tiles
 // beside it, which a suited crew member could only reach by drifting.
-/proc/orbit_unreachable_hardware(z)
+/proc/orbit_unreachable_hardware(lot)
 	. = 0
 	for (var/obj/structure/O in world)
-		if (O.z != z || !istype(O.loc, /turf/floor/space/orbit) || istype(O, /obj/structure/orbit_truss) || istype(O, /obj/structure/cable))
+		if (!isturf(O.loc) || orbit_lot_of(O) != lot || !istype(O.loc, /turf/floor/space/orbit) || istype(O, /obj/structure/orbit_truss) || istype(O, /obj/structure/cable))
 			continue
 		var/reachable = FALSE
 		for (var/turf/T in orange(1, O))
@@ -713,35 +772,32 @@ var/global/orbit_failures = 0
 // RCS steps, rams, hard docking, party checks, folding back and re-docking.
 /proc/orbit_pod_checks()
 	var/party = "civ:gaia:Alpha"
-	for (var/p in 2 to 5)
-		orbit_release_plane(p)
-	orbit_claim_plane("keep")
-	var/z = orbit_claim_plane(orbit_station_owner(party))
-	orbit_check("pod plane", z, 3)
-	var/obj/structure/habitat_core/C = habitat_unfold(locate(8, 12, z), "workshop")
-	var/mob/living/human/eva_tester/H = new(locate(14, 12, z))
+	var/lot = orbit_claim_lot(orbit_station_owner(party))
+	orbit_check("pod lot is the station's second", length(orbit_station_lots(party)), 2)
+	var/obj/structure/habitat_core/C = habitat_unfold(lt(lot, 8, 12), "workshop")
+	var/mob/living/human/eva_tester/H = new(lt(lot, 14, 12))
 	H.m_intent = "stealth"
 	H.party_train_party = party
 	H.dir = EAST
-	var/mob/living/human/eva_tester/O = new(locate(20, 20, z))
+	var/mob/living/human/eva_tester/O = new(lt(lot, 20, 20))
 	O.m_intent = "stealth"
 	O.party_train_party = "civ:gaia:Beta"
 
-	orbit_check("no room near a hull", orbit_pod_blocker(locate(12, 13, z), null), "hull")
-	orbit_check("no room at the edge", orbit_pod_blocker(locate(3, 12, z), null), "edge")
+	orbit_check("no room near a hull", orbit_pod_blocker(lt(lot, 12, 13), null), "hull")
+	orbit_check("no room at the edge", orbit_pod_blocker(probe_edge_turf(lot), null), "edge")
 	var/obj/item/habitat_kit/K = new(H)
 	var/obj/structure/orbit_pod/P = orbit_pod_release(K, H)
-	orbit_check("kit released as a pod ahead", P ? "[P.x],[P.y]" : "none", "17,12")
+	orbit_check("kit released as a pod ahead", lxy(P), "17,12")
 	orbit_check("kit used up", QDELETED(K) ? 1 : 0, 1)
 	orbit_check("pod answers to the party", P.party, party)
 	orbit_check("pod kind", P.name, "quarters module pod")
-	orbit_check("no second pod overlapping", orbit_pod_blocker(locate(19, 12, z), null), "pod")
+	orbit_check("no second pod overlapping", orbit_pod_blocker(lt(lot, 19, 12), null), "pod")
 	orbit_check("outsiders cannot steer", findtext("[P.burn_refusal(O)]", "Alpha") ? 1 : 0, 1)
 	orbit_check("members can steer", isnull(P.burn_refusal(H)) ? 1 : 0, 1)
 	orbit_check("not lined up yet", P.dock_core() ? 1 : 0, 0)
 	for (var/i in 1 to 5)
 		P.move_one(WEST)
-	orbit_check("steered to the docking site", "[P.x],[P.y]", "12,12")
+	orbit_check("steered to the docking site", lxy(P), "12,12")
 	orbit_check("a whole-tile move costs nothing", P.propellant, 20)
 	orbit_check("lined up with the module", P.dock_core() == C ? 1 : 0, 1)
 	orbit_check("a ram stops the pod", P.move_one(WEST) ? 1 : 0, 0)
@@ -760,12 +816,12 @@ var/global/orbit_failures = 0
 	P.set_orbit_heading(90)
 	orbit_check("outsiders cannot dock", findtext("[P.dock_refusal(O)]", "Alpha") ? 1 : 0, 1)
 	orbit_check("stand clear of the new hull", findtext("[P.dock_refusal(H)]", "hull") ? 1 : 0, 1)
-	H.forceMove(locate(13, 12, z))
+	H.forceMove(lt(lot, 13, 12))
 	orbit_check("ready to dock", isnull(P.dock_refusal(H)) ? 1 : 0, 1)
 	var/obj/structure/habitat_core/D = P.hard_dock(H)
-	orbit_check("hard dock unfolds the module", D && D.x == 12 && D.y == 12 ? 1 : 0, 1)
+	orbit_check("hard dock unfolds the module", D && lxy(D) == "12,12" ? 1 : 0, 1)
 	orbit_check("pod gone", QDELETED(P) ? 1 : 0, 1)
-	orbit_check("shared hatch", (locate(/obj/structure/simple_door/habitat_hatch) in locate(10, 12, z)) ? 1 : 0, 1)
+	orbit_check("shared hatch", (locate(/obj/structure/simple_door/habitat_hatch) in lt(lot, 10, 12)) ? 1 : 0, 1)
 	orbit_check("both modules sealed", "[C.breaches()],[D.breaches()]", "0,0")
 	var/bunks = 0
 	for (var/obj/structure/bed/lander_bunk/B in range(1, D))
@@ -773,15 +829,15 @@ var/global/orbit_failures = 0
 	orbit_check("a kit pod is furnished", bunks, 2)
 	orbit_check("fresh air aboard", round(D.air().pressure_kpa()), 100)
 
-	var/obj/structure/simple_door/habitat_hatch/hatch = locate() in locate(10, 12, z)
+	var/obj/structure/simple_door/habitat_hatch/hatch = locate() in lt(lot, 10, 12)
 	hatch.density = FALSE
 	orbit_check("fold refused with a hatch open", findtext("[D.fold_refusal(H)]", "hatch") ? 1 : 0, 1)
 	hatch.density = TRUE
-	O.forceMove(locate(11, 13, z))
+	O.forceMove(lt(lot, 11, 13))
 	orbit_check("fold refused with someone else inside", findtext("[D.fold_refusal(H)]", "Everyone") ? 1 : 0, 1)
 	orbit_check("outsiders cannot fold", findtext("[D.fold_refusal(O)]", "Alpha") ? 1 : 0, 1)
-	O.forceMove(locate(20, 20, z))
-	var/obj/structure/cable/wire = new(locate(13, 13, z))
+	O.forceMove(lt(lot, 20, 20))
+	var/obj/structure/cable/wire = new(lt(lot, 13, 13))
 	orbit_check("fold refused with cables inside", findtext("[D.fold_refusal(H)]", "cables") ? 1 : 0, 1)
 	qdel(wire)
 	var/obj/structure/bed/lander_bunk/bunk = locate() in range(1, D)
@@ -792,16 +848,16 @@ var/global/orbit_failures = 0
 	D.air().oxygen = 500
 	D.store_air()
 	var/obj/structure/orbit_pod/F = D.fold(H)
-	orbit_check("folded into a pod", F && F.x == 12 && F.y == 12 ? 1 : 0, 1)
+	orbit_check("folded into a pod", F && lxy(F) == "12,12" ? 1 : 0, 1)
 	orbit_check("folded pod carries its furniture", length(F.contents), 2)
 	orbit_check("folded pod keeps its air", F.air_oxygen, 500)
 	orbit_check("folded pod is the station's", F.party, party)
 	orbit_check("module gone", QDELETED(D) ? 1 : 0, 1)
-	orbit_check("site open to vacuum", istype(locate(12, 12, z), /turf/floor/space/orbit) && istype(locate(14, 12, z), /turf/floor/space/orbit) ? 1 : 0, 1)
-	orbit_check("shared wall sealed", istype(locate(10, 12, z), /turf/wall/habitat_shell) && !(locate(/obj/structure/simple_door/habitat_hatch) in locate(10, 12, z)) ? 1 : 0, 1)
+	orbit_check("site open to vacuum", istype(lt(lot, 12, 12), /turf/floor/space/orbit) && istype(lt(lot, 14, 12), /turf/floor/space/orbit) ? 1 : 0, 1)
+	orbit_check("shared wall sealed", istype(lt(lot, 10, 12), /turf/wall/habitat_shell) && !(locate(/obj/structure/simple_door/habitat_hatch) in lt(lot, 10, 12)) ? 1 : 0, 1)
 	orbit_check("old module still sealed", C.breaches(), 0)
 
-	H.forceMove(locate(13, 12, z))
+	H.forceMove(lt(lot, 13, 12))
 	orbit_check("folded pod docks again", isnull(F.dock_refusal(H)) ? 1 : 0, 1)
 	var/obj/structure/habitat_core/E = F.hard_dock(H)
 	bunks = 0
@@ -811,15 +867,15 @@ var/global/orbit_failures = 0
 	orbit_check("re-docked with its air", E.air().oxygen, 500)
 	orbit_check("re-docked sealed", E.breaches(), 0)
 
-	var/obj/structure/orbit_console/console = new(locate(8, 13, z))
-	H.forceMove(locate(20, 6, z))
+	var/obj/structure/orbit_console/console = new(lt(lot, 8, 13))
+	H.forceMove(lt(lot, 20, 6))
 	H.dir = WEST
 	var/obj/item/habitat_kit/K2 = new(H)
 	var/obj/structure/orbit_pod/P2 = orbit_pod_release(K2, H)
 	orbit_check("second pod released", P2 ? 1 : 0, 1)
 	orbit_check("console steers member pods", length(console.steerable_pods(H)), 1)
 	orbit_check("console steers none for outsiders", length(console.steerable_pods(O)), 0)
-	var/obj/structure/smart_hub/steward/pod_steward = new(locate(8, 12, z))
+	var/obj/structure/smart_hub/steward/pod_steward = new(lt(lot, 8, 12))
 	orbit_check("the station steward steers member pods", length(pod_steward.station_pods(H)), 1)
 	orbit_check("the station steward steers none for outsiders", length(pod_steward.station_pods(O)), 0)
 	orbit_check("the station steward never steers by voice", findtext(pod_steward.station_command(H, SMART_RESIDENT, list("steer", "pod"), "steer pod", FALSE), "button press") ? 1 : 0, 1)
@@ -851,13 +907,13 @@ var/global/orbit_failures = 0
 	P2.orbit_body_drift.stop_dead()
 	P2.unbuckle_mob()
 	orbit_check("letting go frees the rider", !H.buckled && !(H in P2.orbit_body_drift.carried) ? 1 : 0, 1)
-	var/turf/floor/space/orbit/rim = locate(P2.x + 3, P2.y, z)
+	var/turf/floor/space/orbit/rim = locate(P2.x + 3, P2.y, P2.z)
 	H.forceMove(rim)
-	orbit_check("the pod hull is a handhold", locate(P2.x + 2, P2.y + 2, z).orbit_hold_point(H) ? 1 : 0, 1)
-	orbit_check("magboots refuse a step off every handhold", !rim.Exit(H, locate(P2.x + 4, P2.y, z)) && !orbit_drifters[H] ? 1 : 0, 1)
-	orbit_check("but walk along the hull", rim.Exit(H, locate(P2.x + 3, P2.y + 1, z)) ? 1 : 0, 1)
+	orbit_check("the pod hull is a handhold", locate(P2.x + 2, P2.y + 2, P2.z).orbit_hold_point(H) ? 1 : 0, 1)
+	orbit_check("magboots refuse a step off every handhold", !rim.Exit(H, locate(P2.x + 4, P2.y, P2.z)) && !orbit_drifters[H] ? 1 : 0, 1)
+	orbit_check("but walk along the hull", rim.Exit(H, locate(P2.x + 3, P2.y + 1, P2.z)) ? 1 : 0, 1)
 	boots.magpulse = FALSE
-	orbit_check("without the mag-pulse a step off is allowed", rim.Exit(H, locate(P2.x + 4, P2.y, z)) ? 1 : 0, 1)
+	orbit_check("without the mag-pulse a step off is allowed", rim.Exit(H, locate(P2.x + 4, P2.y, P2.z)) ? 1 : 0, 1)
 	qdel(H)
 	qdel(O)
 
@@ -865,20 +921,17 @@ var/global/orbit_failures = 0
 // shared air through open hatches, refusals and power risers.
 /proc/orbit_deck_checks()
 	var/party = "civ:gaia:Alpha"
-	for (var/p in 2 to 5)
-		orbit_release_plane(p)
-	orbit_claim_plane("keep")
-	orbit_claim_plane("keep")
-	var/z = orbit_claim_plane(orbit_station_owner(party))
-	orbit_check("deck station plane", z, 4)
-	var/obj/structure/habitat_core/node/N = habitat_unfold(locate(12, 12, z), "node", /obj/structure/habitat_core/node)
+	var/lot = orbit_claim_lot(orbit_station_owner(party))
+	probe_deck_lot = lot
+	orbit_check("deck station lot is the station's third", length(orbit_station_lots(party)), 3)
+	var/obj/structure/habitat_core/node/N = habitat_unfold(lt(lot, 12, 12), "node", /obj/structure/habitat_core/node)
 	var/obj/structure/deck_hatch/hatch = N.deck_hatch()
-	orbit_check("node has a deck hatch", hatch ? "[hatch.x],[hatch.y]" : "none", "13,11")
+	orbit_check("node has a deck hatch", hatch ? lxy(hatch) : "none", "13,11")
 	orbit_check("node sealed with the hatch shut", N.breaches(), 0)
-	var/mob/living/human/eva_tester/H = new(locate(12, 13, z))
+	var/mob/living/human/eva_tester/H = new(lt(lot, 12, 13))
 	H.m_intent = "stealth"
 	H.party_train_party = party
-	var/mob/living/human/eva_tester/O = new(locate(11, 13, z))
+	var/mob/living/human/eva_tester/O = new(lt(lot, 11, 13))
 	O.m_intent = "stealth"
 	O.party_train_party = "civ:gaia:Beta"
 	orbit_check("a deck needs the hatch open", findtext("[orbit_deck_refusal(hatch, "up", H)]", "Open") ? 1 : 0, 1)
@@ -886,15 +939,15 @@ var/global/orbit_failures = 0
 	orbit_check("an open hatch to nothing is a breach", N.breaches(), 1)
 	orbit_check("outsiders cannot build decks", findtext("[orbit_deck_refusal(hatch, "up", O)]", "Alpha") ? 1 : 0, 1)
 	orbit_check("members can build a deck", isnull(orbit_deck_refusal(hatch, "up", H)) ? 1 : 0, 1)
-	O.forceMove(locate(20, 20, z))
+	O.forceMove(lt(lot, 20, 20))
 	var/obj/structure/habitat_core/node/U = orbit_add_deck(hatch, "up")
-	orbit_check("new deck node", U ? "[U.x],[U.y],[U.z]" : "none", "12,12,5")
-	orbit_check("deck linked up", orbit_plane_link(z, "up"), 5)
-	orbit_check("multiz follows the deck", multiz_level_above(z), 5)
-	orbit_check("deck owned by the station", orbit_station_party(5), party)
+	orbit_check("the new deck's node stands over the node, a storey up", U ? "[lxy(U)]|[U.z]|[U.storey_fitting]" : "none", "12,12|1|1")
+	orbit_check("its floor and hull are pieces of that storey", (habitat_storey_floor_at(lt(lot, 11, 12), 1) && habitat_storey_wall_at(lt(lot, 10, 12), 1)) ? 1 : 0, 1)
+	orbit_check("the main deck under it is untouched", (istype(lt(lot, 11, 12), /turf/floor/habitat) && istype(lt(lot, 10, 12), /turf/wall/habitat_shell)) ? 1 : 0, 1)
+	orbit_check("the deck is the station's lot still", orbit_station_party(U), party)
 	var/obj/structure/deck_hatch/upper = U.deck_hatch()
-	orbit_check("hatches pair through the shaft", hatch.partner("up") == upper && upper.partner("down") == hatch ? 1 : 0, 1)
-	orbit_check("a hatch shut above seals the shaft", N.breaches(), 0)
+	orbit_check("hatches pair through the shaft", upper && hatch.partner("up") == upper && upper.partner("down") == hatch && upper.storey_fitting == 1 ? 1 : 0, 1)
+	orbit_check("a hatch shut above seals the shaft", "[N.breaches()],[U.breaches()]", "0,0")
 	orbit_check("climbing needs both hatches open", findtext("[hatch.climb(H, "up")]", "both") ? 1 : 0, 1)
 	var/datum/habitat_ledger/below = N.air()
 	below.oxygen = 0
@@ -906,19 +959,51 @@ var/global/orbit_failures = 0
 	N.step_air(2, 0)
 	orbit_check("air mixes between decks", N.air().oxygen > 50 ? 1 : 0, 1)
 	orbit_check("both decks sealed", "[N.breaches()],[U.breaches()]", "0,0")
+	// Through the shaft: up onto the deck's floor at the hatch, and back.
+	orbit_check("up through the shaft", H.orbit_deck_move(1, get_turf(upper)) && storey_of(H) == 1 && H.loc == get_turf(upper) && habitat_core_of(H) == U ? 1 : 0, 1)
+	orbit_check("the node below counts only its own deck", (H in N.breathers_list()) ? 1 : 0, 0)
+	orbit_check("down through the shaft", H.orbit_deck_move(0, get_turf(hatch)) && storey_of(H) == 0 && habitat_core_of(H) == N ? 1 : 0, 1)
 	orbit_check("one deck each way", findtext("[orbit_deck_refusal(hatch, "up", H)]", "already") ? 1 : 0, 1)
-	orbit_check("no free plane for another deck", findtext("[orbit_deck_refusal(hatch, "down", H)]", "taken") ? 1 : 0, 1)
-	orbit_check("fold refused with the deck hatch open", findtext("[N.fold_refusal(H)]", "deck hatch") ? 1 : 0, 1)
-	hatch.open = FALSE
-	orbit_check("fold refused while a deck is joined", findtext("[N.fold_refusal(H)]", "joined") ? 1 : 0, 1)
-	var/obj/structure/orbit_console/console = new(locate(11, 12, z))
-	orbit_check("console reports every deck", findtext(jointext(console.status_lines(), " "), "(plane 5)") ? 1 : 0, 1)
-	var/obj/item/connector/riser/R1 = new(locate(11, 13, z))
-	var/obj/item/connector/riser/R2 = new(locate(11, 13, 5))
+	orbit_check("a deck may go down too", isnull(orbit_deck_refusal(hatch, "down", H)) ? 1 : 0, 1)
+	orbit_check("decks stop three up", findtext("[orbit_deck_refusal_at(lt(lot, 12, 12), 4, "node", H)]", "at most 3") ? 1 : 0, 1)
+	orbit_check("a deck module needs a module under it", findtext("[orbit_deck_refusal_at(lt(lot, 16, 12), 1, "quarters", H)]", "right over") ? 1 : 0, 1)
+	var/obj/structure/habitat_core/quarters = habitat_unfold(lt(lot, 16, 12), "quarters")
+	orbit_check("airlocks stay on the main deck", findtext("[orbit_deck_refusal_at(lt(lot, 16, 12), 1, "airlock", H)]", "main deck") ? 1 : 0, 1)
+	// A kit unfolded up on the deck docks beside its module, over the quarters below.
+	H.orbit_deck_move(1, get_turf(upper))
+	var/turf/site = orbit_deck_site(get_turf(H), 1)
+	orbit_check("a kit on the deck docks beside its module", site ? lxy(site) : "none", "16,12")
+	orbit_check("and may unfold there", isnull(orbit_deck_refusal_at(site, 1, "storage", H)) ? 1 : 0, 1)
+	var/obj/structure/habitat_core/Q = orbit_deck_unfold(site, 1, "storage")
+	orbit_check("the deck module docks with a hatch on its storey", (Q && habitat_storey_hatch_at(lt(lot, 14, 12), 1)) ? 1 : 0, 1)
+	orbit_check("both deck modules sealed", "[U.breaches()],[Q.breaches()]", "0,0")
+	var/crates = 0
+	for (var/obj/structure/closet/crate/crate in range(1, Q))
+		if (storey_of(crate) == 1)
+			crates++
+	orbit_check("its furniture stands on its storey", crates, 2)
+	orbit_check("the module under the deck will not fold", findtext("[quarters.fold_refusal(H)]", "stands on this one") ? 1 : 0, 1)
+	orbit_check("nor the node under the shaft", findtext("[N.fold_refusal(H)]", "stands on this one") ? 1 : 0, 1)
+	H.forceMove(lt(lot, 16, 13))
+	H.orbit_deck_move(1, lt(lot, 16, 13))
+	orbit_check("a deck module folds", isnull(Q.fold_refusal(H)) ? 1 : 0, 1)
+	var/obj/item/habitat_kit/packed = Q.deck_fold(H)
+	orbit_check("back into its kit, its crates packed inside", packed ? "[packed.kind]|[packed.packed]|[length(packed.contents)]" : "none", "storage|1|2")
+	orbit_check("its floor is gone and its neighbour's wall closes the gap", (!habitat_storey_floor_at(lt(lot, 16, 12), 1) && habitat_storey_wall_at(lt(lot, 14, 12), 1) && !habitat_storey_hatch_at(lt(lot, 14, 12), 1)) ? 1 : 0, 1)
+	orbit_check("the deck it joined is sealed", U.breaches(), 0)
+	orbit_check("whoever folded it steps down to the deck below", "[storey_of(H)]|[habitat_core_of(H) == quarters ? 1 : 0]", "0|1")
+	qdel(packed)
+	var/obj/structure/orbit_console/console = new(lt(lot, 11, 12))
+	orbit_check("console reports every deck", findtext(jointext(console.status_lines(), " "), "Node module (deck +1)") ? 1 : 0, 1)
+	var/obj/item/connector/riser/R1 = new(lt(lot, 11, 13))
+	var/obj/item/connector/riser/R2 = new(lt(lot, 11, 13))
+	R2.loft_item_put_up(1)
 	R1.anchored = TRUE
 	R2.anchored = TRUE
 	orbit_check("risers carry power between decks", (R2 in R1.riser_partners()) ? 1 : 0, 1)
 	orbit_check("node kit gated", get_recipe_node_req("/obj/item/habitat_kit/node"), "orbital_flight")
+	hatch.open = FALSE
+	upper.open = FALSE
 	qdel(H)
 	qdel(O)
 
@@ -927,7 +1012,7 @@ var/global/orbit_failures = 0
 /proc/orbit_upkeep_checks()
 	var/party = "civ:gaia:Alpha"
 	orbit_check("stations listed", ("[party]" in orbit_station_parties()) ? 1 : 0, 1)
-	var/obj/structure/orbit_thruster/starter = orbit_find_on(/obj/structure/orbit_thruster, 2)
+	var/obj/structure/orbit_thruster/starter = orbit_find_on(/obj/structure/orbit_thruster, probe_project_lot)
 	orbit_check("starter station has a fuelled thruster", starter ? starter.propellant : 0, 60)
 	orbit_set_station_altitude(party, 400)
 	orbit_upkeep_step(600, FALSE)
@@ -935,7 +1020,7 @@ var/global/orbit_failures = 0
 	orbit_check("high orbit band", orbit_altitude_band(orbit_station_altitude(party)), "high")
 	barren_hazards_step(60, FALSE)
 	orbit_check("hazard clock drives decay", round(orbit_station_altitude(party), 0.01), 394.52)
-	var/obj/structure/habitat_core/node/N = locate() in locate(12, 12, 4)
+	var/obj/structure/habitat_core/node/N = locate() in lt(probe_deck_lot, 12, 12)
 	orbit_set_station_altitude(party, 260)
 	var/before = N.air().temperature
 	orbit_upkeep_step(60, FALSE)
@@ -954,13 +1039,13 @@ var/global/orbit_failures = 0
 	orbit_set_station_altitude(party, 999)
 	orbit_check("orbit ceiling", orbit_station_altitude(party), 420)
 
-	var/mob/living/human/eva_tester/H = new(locate(20, 21, 4))
+	var/mob/living/human/eva_tester/H = new(lt(probe_deck_lot, 20, 21))
 	H.m_intent = "stealth"
 	H.party_train_party = party
-	var/mob/living/human/eva_tester/O = new(locate(21, 21, 4))
+	var/mob/living/human/eva_tester/O = new(lt(probe_deck_lot, 21, 21))
 	O.m_intent = "stealth"
 	O.party_train_party = "civ:gaia:Beta"
-	var/obj/structure/orbit_thruster/T = new(locate(20, 20, 4))
+	var/obj/structure/orbit_thruster/T = new(lt(probe_deck_lot, 20, 20))
 	orbit_set_station_altitude(party, 300)
 	orbit_check("thruster needs propellant", findtext("[T.reboost_refusal(H)]", "propellant") ? 1 : 0, 1)
 	T.propellant = 40
@@ -973,7 +1058,7 @@ var/global/orbit_failures = 0
 	orbit_check("reboost stops at the ceiling", T.reboost(), 420)
 	T.propellant = 40
 	orbit_check("no reboost above the ceiling", findtext("[T.reboost_refusal(H)]", "high") ? 1 : 0, 1)
-	var/obj/structure/orbit_console/console = new(locate(22, 22, 4))
+	var/obj/structure/orbit_console/console = new(lt(probe_deck_lot, 22, 22))
 	orbit_set_station_altitude(party, 240)
 	orbit_check("console shows altitude and drag", findtext(jointext(console.status_lines(), " "), "Altitude 240 km, in drag") ? 1 : 0, 1)
 	orbit_check("thruster gated", get_recipe_node_req("/obj/structure/orbit_thruster"), "orbital_flight")
@@ -1001,12 +1086,12 @@ var/global/orbit_failures = 0
 	orbit_set_attitude(party, 18, 0)
 	orbit_check("past 15 degrees off it is badly off", orbit_attitude_bad(party) ? 1 : 0, 1)
 	orbit_check("but a station with nothing fitted keeps its berths open", isnull(orbit_attitude_docking_refusal(party)) ? 1 : 0, 1)
-	var/obj/structure/orbit_rcs_jets/J = new(locate(19, 20, 4))
+	var/obj/structure/orbit_rcs_jets/J = new(lt(probe_deck_lot, 19, 20))
 	orbit_check("with gear fitted, being badly off turns docking away", findtext("[orbit_attitude_docking_refusal(party)]", "18 degrees off its facing") ? 1 : 0, 1)
 	orbit_check("a fast spin alone is badly off too", "[orbit_set_attitude(party, 2, 12) && orbit_attitude_bad(party) ? 1 : 0]", "1")
 	orbit_set_attitude(party, 18, 0)
-	var/obj/structure/civ_generator/solar/wing/W = new(locate(7, 7, 4))
-	var/obj/structure/civ_generator/solar/wing/tracking/TW = new(locate(7, 8, 4))
+	var/obj/structure/civ_generator/solar/wing/W = new(lt(probe_deck_lot, 7, 7))
+	var/obj/structure/civ_generator/solar/wing/tracking/TW = new(lt(probe_deck_lot, 7, 8))
 	orbit_check("a fixed wing loses the sun with the error, a tracking array keeps it", "[round(W.rated_output(), 0.01)]|[TW.rated_output()]", "19.02|35")
 	orbit_set_attitude(party, 60, 0)
 	orbit_check("a tracking array loses it past 45 degrees", "[round(TW.rated_output(), 0.01)]", "33.81")
@@ -1027,12 +1112,12 @@ var/global/orbit_failures = 0
 	orbit_check("and bring it back to its facing", "[orbit_attitude_error(party)]|[orbit_attitude_rate(party)]|[orbit_attitude_bad(party) ? 1 : 0]|[round(J.propellant, 0.1)]", "0|0|0|7.6")
 	J.propellant = 0
 
-	var/obj/structure/orbit_gyroscope/G = new(locate(19, 19, 4))
+	var/obj/structure/orbit_gyroscope/G = new(lt(probe_deck_lot, 19, 19))
 	orbit_set_attitude(party, 10, 12)
 	orbit_upkeep_step(1, FALSE)
 	orbit_check("an unpowered gyroscope does nothing, so it settles by itself", "[round(orbit_attitude_error(party), 0.1)]|[round(orbit_attitude_rate(party), 0.1)]", "10.2|11")
 	qdel(G)
-	var/obj/structure/orbit_gyroscope/probe_spun/GS = new(locate(19, 19, 4))
+	var/obj/structure/orbit_gyroscope/probe_spun/GS = new(lt(probe_deck_lot, 19, 19))
 	orbit_set_attitude(party, 10, 12)
 	orbit_upkeep_step(1, FALSE)
 	orbit_check("a spun-up gyroscope damps and turns back for free", "[round(orbit_attitude_error(party), 0.1)]|[round(orbit_attitude_rate(party), 0.1)]", "9.7|6")
@@ -1041,10 +1126,10 @@ var/global/orbit_failures = 0
 	orbit_check("with the hold off the gear stands idle", "[round(orbit_attitude_error(party), 0.1)]|[round(orbit_attitude_rate(party), 0.1)]", "9.8|5")
 	orbit_check("a knock sets it turning faster or slower by its size", abs(orbit_attitude_knock(party, 8, "the probe") - 5), 8)
 
-	var/mob/living/human/eva_tester/H = new(locate(20, 21, 4))
+	var/mob/living/human/eva_tester/H = new(lt(probe_deck_lot, 20, 21))
 	H.m_intent = "stealth"
 	H.party_train_party = party
-	var/obj/structure/smart_hub/steward/S = new(locate(8, 12, 4))
+	var/obj/structure/smart_hub/steward/S = new(lt(probe_deck_lot, 8, 12))
 	orbit_set_attitude(party, 20, 0)
 	orbit_check("the steward reports the attitude by voice", findtext("[S.station_command(H, SMART_RESIDENT, list("attitude"), "attitude", FALSE)]", "20 degrees off its facing") ? 1 : 0, 1)
 	orbit_check("but never switches the hold by voice", findtext("[S.station_command(H, SMART_RESIDENT, list("attitude", "hold", "on"), "attitude hold on", FALSE)]", "steward console") ? 1 : 0, 1)
@@ -1119,7 +1204,7 @@ var/global/orbit_failures = 0
 		qdel(part)
 	orbit_check("no part of the sky or compass makes a border, in any view or moved in", sky_borders, 0)
 	orbit_check("border sums: tile numbers, edge words and plain tiles", "[jointext(orbit_sky_spill("CENTER-7,CENTER-7", 480, 480, "21x15"), ",")]|[jointext(orbit_sky_spill("EAST,NORTH-1:-6", 64, 64, "21x15"), ",")]|[jointext(orbit_sky_spill("20:5,15", 96, 32, "21x15"), ",")]|[jointext(orbit_sky_spill("WEST:300,SOUTH+2", 32, 32, "21x15"), ",")]", "0,0|1,0|1,0|0,0")
-	H.forceMove(locate(20, 21, 4))
+	H.forceMove(lt(probe_deck_lot, 20, 21))
 	orbit_set_attitude(party, 18.4, 0)
 	orbit_check("on a station the sky turns by its attitude error", orbit_sky_ref_text(H), "station|18|none")
 	orbit_set_attitude(party, -20, 0)
@@ -1227,7 +1312,7 @@ var/global/orbit_failures = 0
 	P.unbuckle_mob()
 	orbit_sky_step(sky, null, H, "21x15", TRUE)
 	orbit_check("letting go squares the sky and drops the compass", "[sky.mode]|[sky.heading]|[sky.compass_on ? 1 : 0]|[sky.drift.alpha]|[orbit_sky_matrix_text(sky.stars.transform)]", "eva|0|0|0|2,0,0,0,2,0")
-	H.forceMove(locate(20, 21, 4))
+	H.forceMove(lt(probe_deck_lot, 20, 21))
 	orbit_set_attitude(party, 12, 0)
 	orbit_sky_step(sky, null, H, "21x15", TRUE)
 	orbit_check("aboard a station the compass is back, without a drift", "[sky.mode]|[sky.heading]|[sky.compass_on ? 1 : 0]|[sky.drift.alpha]", "station|12|1|0")
@@ -1248,58 +1333,48 @@ var/global/orbit_failures = 0
 // the extra node and greenhouse, six reboost burns and a node kit.
 /proc/orbit_modern_checks()
 	var/party = "civ:gaia:Gamma"
-	world.maxx = 32
-	world.maxy = 32
-	for (var/p in 2 to 5)
-		orbit_release_plane(p)
-	for (var/p in 2 to 4)
-		orbit_claim_plane("keep")
-	for (var/turf/T in block(locate(1, 1, 5), locate(world.maxx, world.maxy, 5)))
-		for (var/obj/O in T)
-			if (!istype(O, /obj/effect))
-				qdel(O)
-		if (!istype(T, /turf/floor/space/orbit))
-			T.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
 	map.ordinal_age = 8
 	var/turf/at = party_train_arrival_turf(list("party" = party, "from" = "gaia"))
-	orbit_check("2013 station founded", at ? at.z : 0, 5)
+	var/lot = orbit_lot_of(at)
+	probe_modern_lot = lot
+	orbit_check("2013 station founded on its own lot", orbit_station_party(lot), party)
 	var/sealed = 0
 	var/list/kinds = list()
-	for (var/obj/structure/habitat_core/C in orbit_station_modules(5))
+	for (var/obj/structure/habitat_core/C in orbit_station_modules(lot))
 		kinds += C.kind
 		if (!C.breaches())
 			sealed++
 	orbit_check("2013 modules", length(kinds), 6)
 	orbit_check("2013 modules sealed", sealed, 6)
 	orbit_check("2013 node, greenhouse and quarters", ("node" in kinds) && ("greenhouse" in kinds) && ("quarters" in kinds) ? 1 : 0, 1)
-	var/obj/structure/habitat_core/node/hub = locate() in locate(16, 16, 5)
+	var/obj/structure/habitat_core/node/hub = locate() in lt(lot, 16, 16)
 	orbit_check("node hub in the middle", hub ? 1 : 0, 1)
 	orbit_check("hub deck hatch free", hub && hub.deck_hatch() && !orbit_blocked(hub.deck_hatch().loc) ? 1 : 0, 1)
-	orbit_check("hub doorways clear", orbit_blocked(locate(15, 16, 5)) || orbit_blocked(locate(17, 16, 5)) || orbit_blocked(locate(16, 15, 5)) || orbit_blocked(locate(16, 17, 5)) ? 1 : 0, 0)
-	orbit_check("life support in the hub corners", length(orbit_find_all(/obj/structure/life_support, 5, 15, 15, 17, 17)), 3)
-	orbit_check("arms on four sides", (locate(/obj/structure/habitat_core) in locate(20, 16, 5)) && (locate(/obj/structure/habitat_core) in locate(12, 16, 5)) && (locate(/obj/structure/habitat_core) in locate(16, 20, 5)) && (locate(/obj/structure/habitat_core/airlock) in locate(16, 12, 5)) ? 1 : 0, 1)
-	orbit_check("2013 hatch home in the workshop", at ? "[at.x],[at.y]" : "none", "20,15")
-	orbit_check("bench, crate and console in the workshop", (locate(/obj/structure/table) in locate(20, 17, 5)) && (locate(/obj/structure/closet/crate) in locate(19, 15, 5)) && (locate(/obj/structure/orbit_console) in locate(21, 15, 5)) ? 1 : 0, 1)
-	orbit_check("2013 keel", (locate(/obj/structure/orbit_truss) in locate(16, 9, 5)) && (locate(/obj/structure/civ_generator/isotope) in locate(16, 6, 5)) && (locate(/obj/structure/civ_generator/fuel_cell) in locate(16, 5, 5)) && (locate(/obj/structure/orbit_thruster) in locate(16, 4, 5)) ? 1 : 0, 1)
-	orbit_check("2013 nothing outside is out of reach", orbit_unreachable_hardware(5), 0)
+	orbit_check("hub doorways clear", orbit_blocked(lt(lot, 15, 16)) || orbit_blocked(lt(lot, 17, 16)) || orbit_blocked(lt(lot, 16, 15)) || orbit_blocked(lt(lot, 16, 17)) ? 1 : 0, 0)
+	orbit_check("life support in the hub corners", length(orbit_find_all(/obj/structure/life_support, lot, 15, 15, 17, 17)), 3)
+	orbit_check("arms on four sides", (locate(/obj/structure/habitat_core) in lt(lot, 20, 16)) && (locate(/obj/structure/habitat_core) in lt(lot, 12, 16)) && (locate(/obj/structure/habitat_core) in lt(lot, 16, 20)) && (locate(/obj/structure/habitat_core/airlock) in lt(lot, 16, 12)) ? 1 : 0, 1)
+	orbit_check("2013 hatch home in the workshop", lxy(at), "20,15")
+	orbit_check("bench, crate and console in the workshop", (locate(/obj/structure/table) in lt(lot, 20, 17)) && (locate(/obj/structure/closet/crate) in lt(lot, 19, 15)) && (locate(/obj/structure/orbit_console) in lt(lot, 21, 15)) ? 1 : 0, 1)
+	orbit_check("2013 keel", (locate(/obj/structure/orbit_truss) in lt(lot, 16, 9)) && (locate(/obj/structure/civ_generator/isotope) in lt(lot, 16, 6)) && (locate(/obj/structure/civ_generator/fuel_cell) in lt(lot, 16, 5)) && (locate(/obj/structure/orbit_thruster) in lt(lot, 16, 4)) ? 1 : 0, 1)
+	orbit_check("2013 nothing outside is out of reach", orbit_unreachable_hardware(lot), 0)
 	var/arrays = 0
 	for (var/obj/structure/civ_generator/solar/wing/tracking/W in world)
-		if (W.z != 5)
+		if (orbit_lot_of(W) != lot)
 			continue
 		W.settle_generation()
 		if (W.output_power == 35)
 			arrays++
 	orbit_check("two tracking arrays generating", arrays, 2)
-	var/obj/structure/civ_generator/isotope/I = orbit_find_on(/obj/structure/civ_generator/isotope, 5)
+	var/obj/structure/civ_generator/isotope/I = orbit_find_on(/obj/structure/civ_generator/isotope, lot)
 	I.settle_generation()
 	orbit_check("isotope generator on the grid", I ? I.output_power : 0, 10)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	R.sunlit = 0
 	orbit_check("isotope generator ignores the shade", I.rated_output(), 10)
 	R.sunlit = 1
-	var/obj/structure/orbit_thruster/T = orbit_find_on(/obj/structure/orbit_thruster, 5)
+	var/obj/structure/orbit_thruster/T = orbit_find_on(/obj/structure/orbit_thruster, lot)
 	orbit_check("six reboost burns", T ? T.propellant : 0, 120)
-	var/obj/structure/closet/crate/crate = orbit_find_on(/obj/structure/closet/crate, 5)
+	var/obj/structure/closet/crate/crate = orbit_find_on(/obj/structure/closet/crate, probe_modern_lot)
 	orbit_check("node kit in the crate", crate && (locate(/obj/item/habitat_kit/node) in crate) ? 1 : 0, 1)
 	orbit_check("tracking array gated", get_recipe_node_req("/obj/structure/civ_generator/solar/wing/tracking"), "orbital_flight")
 	orbit_check("isotope generator gated", get_recipe_node_req("/obj/structure/civ_generator/isotope"), "orbital_flight")
@@ -1309,9 +1384,9 @@ var/global/orbit_failures = 0
 // Wear (orbit_wear.dm): scrubber sorbent and its cartridge, panel wear in
 // sunlight only, its cap and output loss, glass repairs, starter spares.
 /proc/orbit_wear_checks()
-	var/mob/living/human/eva_tester/H = new(locate(3, 3, 5))
+	var/mob/living/human/eva_tester/H = new(lt(probe_modern_lot, 3, 3))
 	H.m_intent = "stealth"
-	var/obj/structure/life_support/scrubber/S = new(locate(3, 4, 5))
+	var/obj/structure/life_support/scrubber/S = new(lt(probe_modern_lot, 3, 4))
 	orbit_check("fresh sorbent bed", S.sorbent, 100)
 	orbit_sorbent_use(S, 100)
 	orbit_check("scrubbing wears the bed", S.sorbent, 90)
@@ -1322,7 +1397,7 @@ var/global/orbit_failures = 0
 	var/obj/item/sorbent_cartridge/cart = new(H)
 	S.attackby(cart, H)
 	orbit_check("a cartridge refills the bed", "[S.sorbent],[QDELETED(cart) ? 1 : 0]", "100,1")
-	var/obj/structure/civ_generator/solar/wing/tracking/W = orbit_find_on(/obj/structure/civ_generator/solar/wing/tracking, 5)
+	var/obj/structure/civ_generator/solar/wing/tracking/W = orbit_find_on(/obj/structure/civ_generator/solar/wing/tracking, probe_modern_lot)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	R.sunlit = 1
 	W.wear = 0
@@ -1339,7 +1414,7 @@ var/global/orbit_failures = 0
 	var/obj/item/stack/material/glass/G = new(H, 2)
 	W.attackby(G, H)
 	orbit_check("glass replaces cells", W.wear, 25)
-	var/obj/structure/closet/crate/crate = orbit_find_on(/obj/structure/closet/crate, 5)
+	var/obj/structure/closet/crate/crate = orbit_find_on(/obj/structure/closet/crate, probe_modern_lot)
 	var/carts = 0
 	for (var/obj/item/sorbent_cartridge/C in crate)
 		carts++
@@ -1347,62 +1422,52 @@ var/global/orbit_failures = 0
 	orbit_check("cartridge gated", get_recipe_node_req("/obj/item/sorbent_cartridge"), "life_support")
 	qdel(H)
 
-// Sectors (orbit_sectors.dm): the 2026 gate, reach, party, claiming and
-// linking a sector, the quota, seam margins for modules and pods, and edge
-// couplers joining cables across the seam.
-/proc/orbit_sector_cable(x, y, z)
-	var/obj/structure/cable/C = new(locate(x, y, z))
-	C.d1 = 0
-	C.d2 = WEST
-	return C
-
+// Sectors (orbit_sectors.dm): the 2026 gate, reach, party, claiming the lot
+// beside the station's, the quota, and modules across the line between a
+// station's own lots but never into someone else's.
 /proc/orbit_sector_checks()
 	var/party = "civ:gaia:Gamma"
-	orbit_release_plane(4)
-	var/mob/living/human/eva_tester/H = new(locate(16, world.maxy - 2, 5))
+	var/lot = probe_modern_lot
+	var/size = orbit_lot_size()
+	var/mob/living/human/eva_tester/H = new(lt(lot, 16, size - 2))
 	H.m_intent = "stealth"
 	H.party_train_party = party
-	var/mob/living/human/eva_tester/O = new(locate(17, world.maxy - 2, 5))
+	var/mob/living/human/eva_tester/O = new(lt(lot, 17, size - 2))
 	O.m_intent = "stealth"
 	O.party_train_party = "civ:gaia:Beta"
 	var/turf/edge = H.loc
 	orbit_check("nearest edge", orbit_sector_side(edge), "north")
-	orbit_check("no edge from the middle", orbit_sector_side(locate(16, 16, 5)) ? 1 : 0, 0)
+	orbit_check("no edge from the middle", orbit_sector_side(lt(lot, 16, 16)) ? 1 : 0, 0)
 	map.ordinal_age = 8
 	orbit_check("no sectors before 2026", findtext("[orbit_sector_refusal(edge, "north", H)]", "2026") ? 1 : 0, 1)
 	map.ordinal_age = 9
 	orbit_check("outsiders cannot claim", findtext("[orbit_sector_refusal(edge, "north", O)]", "Gamma") ? 1 : 0, 1)
-	orbit_check("too far from the edge", findtext("[orbit_sector_refusal(locate(16, 16, 5), null, H)]", "edge") ? 1 : 0, 1)
+	orbit_check("too far from the edge", findtext("[orbit_sector_refusal(lt(lot, 16, 16), null, H)]", "edge") ? 1 : 0, 1)
 	orbit_check("members can claim", isnull(orbit_sector_refusal(edge, "north", H)) ? 1 : 0, 1)
-	var/obj/item/connector/riser/coupler/K1 = new(locate(16, world.maxy - 1, 5))
-	K1.anchored = TRUE
-	var/obj/structure/cable/A = orbit_sector_cable(16, world.maxy - 1, 5)
-	K1.connect_cables()
-	var/level = orbit_add_sector(5, "north")
-	orbit_check("sector claimed", level, 4)
-	orbit_check("sector linked both ways", "[orbit_plane_link(5, "north")],[orbit_plane_link(4, "south")]", "4,5")
-	orbit_check("sector owned by the station", orbit_station_party(4), party)
+	var/north = orbit_lot_neighbours(lot)["north"]
+	var/sector = orbit_add_sector(lot, "north")
+	orbit_check("the sector is the lot to the north", sector && sector == north ? 1 : 0, 1)
+	orbit_check("sector owned by the station", orbit_station_party(sector), party)
 	orbit_check("one sector per side", findtext("[orbit_sector_refusal(edge, "north", H)]", "already") ? 1 : 0, 1)
-	var/turf/across = locate(16, world.maxy, 5)
-	orbit_check("the seam leads into the sector", across.orbit_seam_destination() == locate(16, 2, 4) ? 1 : 0, 1)
-	var/obj/structure/cable/B = orbit_sector_cable(16, 2, 4)
-	var/obj/item/connector/riser/coupler/K2 = new(locate(16, 2, 4))
-	K2.anchored = TRUE
-	K2.connect_cables()
-	orbit_check("couplers pair across the seam", (K1 in K2.riser_partners()) && (K2 in K1.riser_partners()) ? 1 : 0, 1)
-	orbit_check("cables join across the seam", (A.riser_links && (B in A.riser_links)) ? 1 : 0, 1)
-	var/obj/item/connector/riser/coupler/K3 = new(locate(16, 3, 4))
-	K3.anchored = TRUE
-	orbit_check("a coupler off the seam has no partner", length(K3.riser_partners()), 0)
-	var/obj/item/connector/riser/V = new(locate(16, 2, 5))
-	V.anchored = TRUE
-	orbit_check("plain risers ignore couplers", (K2 in V.riser_partners()) ? 1 : 0, 0)
-	orbit_check("modules keep clear of the seam", findtext("[habitat_module_refusal(locate(16, 4, 4), null)]", "seam") ? 1 : 0, 1)
-	orbit_check("modules fit inside the margin", isnull(habitat_module_refusal(locate(16, 6, 4), null)) ? 1 : 0, 1)
-	orbit_check("pods keep clear of the seam", orbit_pod_blocker(locate(16, 4, 4), null), "edge")
-	orbit_check("no free plane for another sector", findtext("[orbit_sector_refusal(locate(world.maxx - 2, 16, 5), "east", H)]", "taken") ? 1 : 0, 1)
+	orbit_check("a module may stand across the line into the station's own sector", "[habitat_module_refusal(lt(lot, 8, size), null)]", "")
+	orbit_check("but not into space nobody holds", findtext("[habitat_module_refusal(lt(lot, size, 16), null)]", "edge of this lot") ? 1 : 0, 1)
+	orbit_check("pods keep out of space nobody holds too", orbit_pod_blocker(lt(lot, size, 16), null), "edge")
+	var/list/more = list()
+	while (length(orbit_station_lots(party)) < ORBIT_STATION_LOT_QUOTA)
+		var/extra = orbit_claim_lot(orbit_station_owner(party))
+		if (!extra)
+			break
+		more += extra
+	var/list/beside = orbit_lot_neighbours(lot)
+	var/side = null
+	for (var/candidate in list("east", "west", "south"))
+		if (beside[candidate] && !orbit_lot_owner(beside[candidate]))
+			side = candidate
+			break
+	orbit_check("no more than six lots", side ? (findtext("[orbit_sector_refusal(edge, side, H)]", "6 sectors") ? 1 : 0) : 1, 1)
+	for (var/extra in more)
+		orbit_release_lot(extra)
 	orbit_check("beacon gated", get_recipe_node_req("/obj/item/sector_beacon"), "orbital_flight")
-	orbit_check("coupler gated", get_recipe_node_req("/obj/item/connector/riser/coupler"), "orbital_flight")
 	map.ordinal_age = 7
 	qdel(H)
 	qdel(O)
@@ -1457,46 +1522,46 @@ var/global/orbit_failures = 0
 // and a sector beacon in the crate.
 /proc/orbit_two_deck_checks()
 	var/party = "civ:gaia:Delta"
-	world.maxx = 32
-	world.maxy = 32
-	for (var/p in 2 to 5)
-		orbit_release_plane(p)
-	for (var/p in 2 to 3)
-		orbit_claim_plane("keep")
-	for (var/p in 4 to 5)
-		for (var/turf/T in block(locate(1, 1, p), locate(world.maxx, world.maxy, p)))
-			for (var/obj/O in T)
-				if (!istype(O, /obj/effect))
-					qdel(O)
-			if (!istype(T, /turf/floor/space/orbit))
-				T.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
 	map.ordinal_age = 9
 	var/turf/at = party_train_arrival_turf(list("party" = party, "from" = "gaia"))
-	orbit_check("2026 station founded", at ? at.z : 0, 4)
-	orbit_check("2026 station has two decks", length(orbit_station_planes(party)), 2)
-	orbit_check("upper deck linked above", orbit_plane_link(4, "up"), 5)
+	var/lot = orbit_lot_of(at)
+	orbit_check("2026 station founded", orbit_station_party(lot), party)
+	orbit_check("2026 station's two decks share one lot", length(orbit_station_lots(party)), 1)
 	var/kinds = list()
 	var/sealed = 0
-	for (var/obj/structure/habitat_core/C in orbit_station_modules(5))
+	for (var/obj/structure/habitat_core/C in orbit_station_modules(lot))
+		if (C.storey_fitting != 1)
+			continue
 		kinds += C.kind
 		if (!C.breaches())
 			sealed++
 	orbit_check("upper deck modules", length(kinds), 3)
 	orbit_check("upper deck sealed", sealed, 3)
 	orbit_check("upper deck has quarters and storage", ("quarters" in kinds) && ("storage" in kinds) ? 1 : 0, 1)
-	var/obj/structure/habitat_core/node/N = locate(/obj/structure/habitat_core/node) in locate(16, 16, 4)
+	var/obj/structure/habitat_core/node/N = orbit_deck_core_on(lt(lot, 16, 16), 0)
 	var/obj/structure/deck_hatch/H = N ? N.deck_hatch() : null
 	orbit_check("lower hub sealed with its hatch open", N ? N.breaches() : -1, 0)
 	orbit_check("deck hatches open and joined", H && H.open && H.partner("up") && H.partner("up").open ? 1 : 0, 1)
-	var/obj/item/connector/riser/R = locate() in locate(16, 16, 5)
+	var/obj/item/connector/riser/R = null
+	for (var/obj/item/connector/riser/candidate in lt(lot, 16, 16))
+		if (storey_of(candidate) == 1)
+			R = candidate
 	orbit_check("upper deck powered through a riser", R && length(R.riser_partners()) ? 1 : 0, 1)
-	var/obj/structure/cable/up_cable = locate() in locate(16, 16, 5)
-	var/obj/structure/cable/down_cable = locate() in locate(16, 16, 4)
+	var/obj/structure/cable/up_cable = null
+	var/obj/structure/cable/down_cable = null
+	for (var/obj/structure/cable/cable in lt(lot, 16, 16))
+		if (cable.storey_fitting == 1)
+			up_cable = cable
+		else if (!cable.storey_fitting)
+			down_cable = cable
 	orbit_check("upper cables join the lower spine", up_cable && down_cable && up_cable.riser_links && (down_cable in up_cable.riser_links) ? 1 : 0, 1)
-	var/obj/structure/life_support/scrubber/S = locate() in locate(15, 15, 5)
-	orbit_check("upper scrubber cabled", S && S.powersource ? 1 : 0, 1)
+	var/obj/structure/life_support/scrubber/S = null
+	for (var/obj/structure/life_support/scrubber/candidate in lt(lot, 15, 15))
+		if (candidate.storey_fitting == 1)
+			S = candidate
+	orbit_check("upper scrubber cabled on its own deck", S && S.powersource && S.powersource.storey_fitting == 1 ? 1 : 0, 1)
 	// The station steward on the lower hub watches both decks (station_steward.dm).
-	var/obj/structure/smart_hub/steward/steward = new(locate(16, 16, 4))
+	var/obj/structure/smart_hub/steward/steward = new(lt(lot, 16, 16))
 	steward.powersource = down_cable
 	down_cable.connections |= steward
 	steward.owner_ckey = "owner"
@@ -1504,14 +1569,14 @@ var/global/orbit_failures = 0
 	S.draw_cable_power()
 	var/upper_modules = 0
 	for (var/obj/structure/habitat_core/C in steward.station_cores())
-		if (C.z == 5)
+		if (C.storey_fitting == 1)
 			upper_modules++
 	orbit_check("the steward finds the modules on the deck above", upper_modules, 3)
-	orbit_check("the steward watches both decks", jointext(steward.station_decks(), ","), "4,5")
+	orbit_check("the steward watches both decks", jointext(steward.station_decks(), ","), "0,1")
 	orbit_check("the steward reaches the upper scrubber through the riser", steward.reaches(S) && (S in steward.pairable()) ? 1 : 0, 1)
 	orbit_check("the module list names the deck above", findtext(steward.module_report(), "deck above") ? 1 : 0, 1)
 	qdel(steward)
-	var/obj/structure/closet/crate/crate = orbit_find_on(/obj/structure/closet/crate, 4)
+	var/obj/structure/closet/crate/crate = orbit_find_on(/obj/structure/closet/crate, lot)
 	orbit_check("sector beacon in the crate", crate && (locate(/obj/item/sector_beacon) in crate) ? 1 : 0, 1)
 	map.ordinal_age = 7
 
@@ -1635,9 +1700,9 @@ var/global/orbit_failures = 0
 	orbit_check("unknown goods refused", orbit_freight_decode(orbit_freight_payload("x", party, locate(7, 3, 1), list(list("/obj/item/weapon/gun/energy", 1)), null)) ? 1 : 0, 0)
 
 	// Arrival beside the hatch, and a refused flight back where it left.
-	var/before = length(orbit_find_all(/obj/structure/closet/crate, hatch.z, hatch.x - 1, hatch.y - 1, hatch.x + 1, hatch.y + 1))
+	var/before = length(orbit_find_all(/obj/structure/closet/crate, orbit_lot_of(hatch), orbit_lot_x(hatch) - 1, orbit_lot_y(hatch) - 1, orbit_lot_x(hatch) + 1, orbit_lot_y(hatch) + 1))
 	orbit_freight_arrive(list(payload), TRUE)
-	var/list/crates = orbit_find_all(/obj/structure/closet/crate, hatch.z, hatch.x - 1, hatch.y - 1, hatch.x + 1, hatch.y + 1)
+	var/list/crates = orbit_find_all(/obj/structure/closet/crate, orbit_lot_of(hatch), orbit_lot_x(hatch) - 1, orbit_lot_y(hatch) - 1, orbit_lot_x(hatch) + 1, orbit_lot_y(hatch) + 1)
 	orbit_check("freight lands beside the station hatch", length(crates) - before, 1)
 	var/obj/structure/closet/crate/delivered = null
 	for (var/obj/structure/closet/crate/C in crates)
@@ -1730,12 +1795,12 @@ var/global/orbit_failures = 0
 	var/list/P = length(agent.sent) ? orbit_freight_decode(agent.sent[1]) : null
 	orbit_check("escrowed freight payload", P ? "[P["id"] == fid ? 1 : 0],[P["party"]],[length(P["cargo"])]" : "null", "1,[party],2")
 	var/obj/structure/region_gate/station_hatch/hatch = orbit_station_hatch(party)
-	var/before = hatch ? length(orbit_find_all(/obj/structure/closet/crate, hatch.z, hatch.x - 1, hatch.y - 1, hatch.x + 1, hatch.y + 1)) : 0
+	var/before = hatch ? length(orbit_find_all(/obj/structure/closet/crate, orbit_lot_of(hatch), orbit_lot_x(hatch) - 1, orbit_lot_y(hatch) - 1, orbit_lot_x(hatch) + 1, orbit_lot_y(hatch) + 1)) : 0
 	agent.poll_once()
 	orbit_check("poll routes freight to an import", ("/import" in agent.paths) ? 1 : 0, 1)
 	orbit_check("escrow and import are both fast", jointext(agent.fast, ","), "1,1")
 	orbit_check("import recorded", ("probe-in:credit" in agent.applied) ? 1 : 0, 1)
-	var/list/crates = hatch ? orbit_find_all(/obj/structure/closet/crate, hatch.z, hatch.x - 1, hatch.y - 1, hatch.x + 1, hatch.y + 1) : list()
+	var/list/crates = hatch ? orbit_find_all(/obj/structure/closet/crate, orbit_lot_of(hatch), orbit_lot_x(hatch) - 1, orbit_lot_y(hatch) - 1, orbit_lot_x(hatch) + 1, orbit_lot_y(hatch) + 1) : list()
 	orbit_check("flown freight lands beside the hatch", length(crates) - before, 1)
 	var/obj/structure/closet/crate/landed = null
 	for (var/obj/structure/closet/crate/C in crates)
@@ -2171,11 +2236,12 @@ var/global/orbit_failures = 0
 	orbit_check("a docking flight is well formed", space_flight_payload_ok(list("lander" = "dock-1", "orbit" = 1, "port" = port.port_id)) ? 1 : 0, 1)
 	orbit_check("only a flight to orbit docks", space_flight_payload_ok(list("lander" = "dock-1", "return" = 1, "port" = port.port_id)) ? 1 : 0, 0)
 	orbit_check("a bad port id is refused", space_flight_payload_ok(list("lander" = "dock-1", "orbit" = 1, "port" = "../x")) ? 1 : 0, 0)
-	var/plane_owner = orbit_plane_owner(port.z)
+	var/port_lot = orbit_lot_of(port)
+	var/lot_owner = orbit_lot_owner(port_lot)
 	var/turf/at = orbit_capsule_arrival_turf(list("lander" = "dock-1", "orbit" = 1, "port" = port.port_id))
 	orbit_check("the capsule docks at the berth", at && at == port.berth_turf() ? 1 : 0, 1)
 	var/obj/structure/landed_lander/capsule/C = space_landed_lander("dock-1")
-	orbit_check("the station keeps its plane", orbit_plane_owner(port.z), plane_owner)
+	orbit_check("the station keeps its lot", orbit_lot_owner(port_lot), lot_owner)
 	orbit_check("its deck touches the hatch", istype(get_step(port.loc, port.outward()), /turf/floor/lander_deck) ? 1 : 0, 1)
 	orbit_check("the berth is taken", port.berth_free() ? 1 : 0, 0)
 	orbit_check("a taken berth is not advertised", findtext(json_encode(orbit_docking_advertisements()), port.port_id) ? 1 : 0, 0)
@@ -2205,7 +2271,7 @@ var/global/orbit_failures = 0
 	if (H && C)
 		C.spend()
 	orbit_check("a spent capsule frees the berth", port.berth_free() ? 1 : 0, 1)
-	orbit_check("and leaves the station's plane", orbit_plane_owner(port.z), plane_owner)
+	orbit_check("and leaves the station's lot", orbit_lot_owner(port_lot), lot_owner)
 	port.welcome = "owners"
 
 // A port whose owners count as online when crew is set.
@@ -2215,25 +2281,14 @@ var/global/orbit_failures = 0
 /obj/structure/docking_port/probe_crew/crew_aboard()
 	return crew
 
-// Station visits (orbit_docking.dm): ports belong to their plane's station,
+// Station visits (orbit_docking.dm): ports belong to their lot's station,
 // who may dock, ferrying across and home again, and parcels.
 /proc/orbit_docking_checks()
 	var/host = "civ:gaia:Delta"
 	var/visitor = "civ:gaia:Echo"
 	map.ordinal_age = 8
-	// The fixture pool is small: free a plane the deck checks held back.
-	for (var/p in 2 to world.maxz)
-		if (orbit_plane_owner(p) == "keep")
-			orbit_release_plane(p)
-			for (var/turf/T in block(locate(1, 1, p), locate(world.maxx, world.maxy, p)))
-				for (var/obj/O in T)
-					if (!istype(O, /obj/effect))
-						qdel(O)
-				if (!istype(T, /turf/floor/space/orbit))
-					T.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
-			break
 	var/turf/echo_at = party_train_arrival_turf(list("party" = visitor, "from" = "gaia"))
-	if (!echo_at || orbit_station_party(echo_at.z) != visitor)
+	if (!echo_at || orbit_station_party(echo_at) != visitor)
 		visitor = null
 	orbit_check("two stations to visit between", visitor ? 1 : 0, 1)
 	if (!visitor)
@@ -2244,7 +2299,7 @@ var/global/orbit_failures = 0
 	var/obj/structure/docking_port/probe_crew/A = new(orbit_freight_beside(get_turf(HA)))
 	var/obj/structure/docking_port/B = new(orbit_freight_beside(get_turf(HB)))
 	orbit_check("ports belong to their stations", "[A.owner()]|[B.owner()]", "[host]|[visitor]")
-	var/obj/structure/docking_port/stray = new(locate(3, 3, 1))
+	var/obj/structure/docking_port/stray = new(probe_off_station())
 	orbit_check("a port off any station is idle", stray.owner() ? 1 : 0, 0)
 	qdel(stray)
 	var/mob/living/human/eva_tester/V = new(get_turf(B))
@@ -2263,10 +2318,10 @@ var/global/orbit_failures = 0
 	var/label = "Station of [party_train_party_name(host)]"
 	orbit_check("guest station offered", (label in B.ferry_choices(visitor)) ? 1 : 0, 1)
 	orbit_check("ferry across", "[B.cross(V, label)]", "")
-	orbit_check("visitor aboard the host station", V.z, A.z)
+	orbit_check("visitor aboard the host station", orbit_station_party(V), host)
 	orbit_check("way home offered", ("Home: your station" in A.ferry_choices(visitor)) ? 1 : 0, 1)
 	orbit_check("ferry home", "[A.cross(V, "Home: your station")]", "")
-	orbit_check("visitor home again", V.z, B.z)
+	orbit_check("visitor home again", orbit_station_party(V), visitor)
 
 	// Boarding raids: only while some of the owners are online.
 	A.welcome = "owners"
@@ -2278,7 +2333,7 @@ var/global/orbit_failures = 0
 	A.crew = TRUE
 	orbit_check("boarding offered while the owners are aboard", (raid_label in B.ferry_choices(visitor, TRUE)) ? 1 : 0, 1)
 	orbit_check("raiders board by force", "[B.cross(V, raid_label, TRUE)]", "")
-	orbit_check("raider aboard the host station", V.z, A.z)
+	orbit_check("raider aboard the host station", orbit_station_party(V), host)
 	orbit_check("raider can still ferry home", ("Home: your station" in A.ferry_choices(visitor)) ? 1 : 0, 1)
 	A.cross(V, "Home: your station")
 	A.crew = FALSE
@@ -2317,20 +2372,17 @@ var/global/orbit_failures = 0
 // Zero-g manufacturing (orbit_lab.dm): where the lab works, feeding, batches,
 // programmes and the empty-world pause.
 /proc/orbit_lab_checks()
-	var/obj/structure/zero_g_lab/stray = new(locate(3, 3, 1))
+	var/obj/structure/zero_g_lab/stray = new(probe_off_station())
 	orbit_check("lab refuses outside a module", findtext("[stray.work_refusal()]", "habitat") ? 1 : 0, 1)
 	qdel(stray)
-	var/z = 0
-	for (var/p in 2 to world.maxz)
-		if (orbit_station_party(p))
-			z = p
-	orbit_check("a station plane for the lab", z ? 1 : 0, 1)
-	if (!z)
+	var/lot = probe_station_lot()
+	orbit_check("a station lot for the lab", lot ? 1 : 0, 1)
+	if (!lot)
 		return
-	var/turf/centre = locate(world.maxx - 5, world.maxy - 5, z)
+	var/turf/centre = lt(lot, orbit_lot_size() - 5, orbit_lot_size() - 5)
 	var/obj/structure/habitat_core/C = habitat_unfold(centre, "laboratory")
 	orbit_check("lab module sealed", C.breaches(), 0)
-	var/obj/structure/zero_g_lab/probe_powered/L = new(locate(centre.x + 1, centre.y, z))
+	var/obj/structure/zero_g_lab/probe_powered/L = new(locate(centre.x + 1, centre.y, centre.z))
 	orbit_check("lab gated", get_recipe_node_req("/obj/structure/zero_g_lab"), "orbital_flight")
 	orbit_check("lab wants a cable", findtext("[L.work_refusal()]", "cable") ? 1 : 0, 1)
 	var/obj/structure/cable/wire = new(get_turf(L))
@@ -2390,16 +2442,13 @@ var/global/orbit_failures = 0
 // Station defences (orbit_defences.dm): armour plates soak strikes, turrets
 // shoot them down and slow forced dockings.
 /proc/orbit_defence_checks()
-	var/z = 0
-	for (var/p in 2 to world.maxz)
-		if (orbit_station_party(p))
-			z = p
-	if (!z)
-		orbit_check("a station plane for defences", 0, 1)
+	var/lot = probe_station_lot()
+	if (!lot)
+		orbit_check("a station lot for defences", 0, 1)
 		return
-	var/turf/centre = locate(world.maxx - 5, 6, z)
+	var/turf/centre = lt(lot, orbit_lot_size() - 5, 6)
 	var/obj/structure/habitat_core/C = habitat_unfold(centre, "armoury")
-	var/mob/living/human/eva_tester/H = new(locate(centre.x, centre.y + 1, z))
+	var/mob/living/human/eva_tester/H = new(locate(centre.x, centre.y + 1, centre.z))
 	H.m_intent = "stealth"
 	for (var/i in 1 to 4)
 		var/obj/item/hull_plate/P = new(get_turf(H))
@@ -2409,7 +2458,7 @@ var/global/orbit_failures = 0
 	orbit_check("armour soaks a strike", barren_meteor_strike(C) ? 1 : 0, 0)
 	orbit_check("a plate used up", C.armour, 2)
 	orbit_check("hull still sealed", C.breaches(), 0)
-	var/obj/structure/point_defence/probe_ready/D = new(locate(centre.x - 4, centre.y, z))
+	var/obj/structure/point_defence/probe_ready/D = new(locate(centre.x - 4, centre.y, centre.z))
 	D.intercept_chance = 100
 	orbit_check("turret shoots the strike down", barren_meteor_strike(C) ? 1 : 0, 0)
 	orbit_check("turret spares the armour", C.armour, 2)
@@ -2419,12 +2468,12 @@ var/global/orbit_failures = 0
 	orbit_check("armour gone after two more", C.armour, 0)
 	orbit_check("the next strike holes the hull", barren_meteor_strike(C) ? 1 : 0, 1)
 	orbit_check("breached", C.breaches() > 0 ? 1 : 0, 1)
-	var/obj/structure/docking_port/port = new(locate(centre.x - 3, centre.y + 2, z))
+	var/obj/structure/docking_port/port = new(locate(centre.x - 3, centre.y + 2, centre.z))
 	orbit_check("one turret slows a boarding", orbit_point_defence_delay(port), 150)
-	var/obj/structure/point_defence/probe_ready/D2 = new(locate(centre.x - 3, centre.y - 2, z))
-	var/obj/structure/point_defence/probe_ready/D3 = new(locate(centre.x - 2, centre.y - 2, z))
+	var/obj/structure/point_defence/probe_ready/D2 = new(locate(centre.x - 3, centre.y - 2, centre.z))
+	var/obj/structure/point_defence/probe_ready/D3 = new(locate(centre.x - 2, centre.y - 2, centre.z))
 	orbit_check("two turrets count at most", orbit_point_defence_delay(port), 300)
-	var/obj/structure/point_defence/plain = new(locate(3, 3, z))
+	var/obj/structure/point_defence/plain = new(lt(lot, 3, 3))
 	orbit_check("an uncabled turret is not ready", plain.ready() ? 1 : 0, 0)
 	for (var/path in list("/obj/item/hull_plate", "/obj/structure/point_defence"))
 		orbit_check("[path] gated", get_recipe_node_req(path), "orbital_flight")
@@ -2433,19 +2482,16 @@ var/global/orbit_failures = 0
 
 // Asteroid mining (orbit_asteroids.dm): arrival, drift, tethering and mining.
 /proc/orbit_asteroid_checks()
-	var/z = 0
-	for (var/p in 2 to world.maxz)
-		if (orbit_station_party(p))
-			z = p
-	if (!z)
-		orbit_check("a station plane for asteroids", 0, 1)
+	var/lot = probe_station_lot()
+	if (!lot)
+		orbit_check("a station lot for asteroids", 0, 1)
 		return
-	var/obj/structure/orbit_asteroid/A = orbit_asteroid_arrive(z)
+	var/obj/structure/orbit_asteroid/A = orbit_asteroid_arrive(lot)
 	orbit_check("an asteroid arrives in open space", A && istype(A.loc, /turf/floor/space/orbit) ? 1 : 0, 1)
 	if (!A)
 		return
 	orbit_check("it carries ore", A.lumps_left() >= 20 ? 1 : 0, 1)
-	orbit_check("it is counted on its plane", (A in orbit_asteroids_on(z)) ? 1 : 0, 1)
+	orbit_check("it is counted on its lot", (A in orbit_asteroids_on(lot)) ? 1 : 0, 1)
 	orbit_asteroid_step(600, FALSE)
 	orbit_check("still drifting after ten minutes", QDELETED(A) ? 0 : 1, 1)
 	orbit_check("drift counted down", A.drift_left, 1200)
@@ -2470,7 +2516,7 @@ var/global/orbit_failures = 0
 		A.mine_once(get_turf(H))
 		swings++
 	orbit_check("worked out and crumbled", QDELETED(A) ? 1 : 0, 1)
-	var/obj/structure/orbit_asteroid/B = orbit_asteroid_arrive(z)
+	var/obj/structure/orbit_asteroid/B = orbit_asteroid_arrive(lot)
 	orbit_asteroid_step(1800, FALSE)
 	orbit_check("an untethered asteroid drifts on", QDELETED(B) ? 1 : 0, 1)
 	for (var/obj/item/stack/ore/O in get_turf(H))
@@ -2483,20 +2529,17 @@ var/global/orbit_failures = 0
 // Orbital refinery (orbit_refinery.dm): where it works, ore it takes, steel
 // and ingots per batch, belts feeding it, and no fuel.
 /proc/orbit_refinery_checks()
-	var/obj/structure/zero_g_lab/refinery/stray = new(locate(3, 3, 1))
+	var/obj/structure/zero_g_lab/refinery/stray = new(probe_off_station())
 	orbit_check("refinery refuses outside a module", findtext("[stray.work_refusal()]", "habitat") ? 1 : 0, 1)
 	qdel(stray)
-	var/z = 0
-	for (var/p in 2 to world.maxz)
-		if (orbit_station_party(p))
-			z = p
-	orbit_check("a station plane for the refinery", z ? 1 : 0, 1)
-	if (!z)
+	var/lot = probe_station_lot()
+	orbit_check("a station lot for the refinery", lot ? 1 : 0, 1)
+	if (!lot)
 		return
-	var/turf/centre = locate(world.maxx - 12, world.maxy - 5, z)
+	var/turf/centre = lt(lot, orbit_lot_size() - 12, orbit_lot_size() - 5)
 	var/obj/structure/habitat_core/C = habitat_unfold(centre, "laboratory")
 	orbit_check("refinery module sealed", C.breaches(), 0)
-	var/obj/structure/zero_g_lab/refinery/probe_powered/R = new(locate(centre.x + 1, centre.y, z))
+	var/obj/structure/zero_g_lab/refinery/probe_powered/R = new(locate(centre.x + 1, centre.y, centre.z))
 	orbit_check("refinery gated", get_recipe_node_req("/obj/structure/zero_g_lab/refinery"), "orbital_flight")
 	orbit_check("refinery wants a cable", findtext("[R.work_refusal()]", "cable") ? 1 : 0, 1)
 	var/obj/structure/cable/wire = new(get_turf(R))
@@ -2578,7 +2621,7 @@ var/global/orbit_failures = 0
 			return list("ok" = 1, "result" = list("state" = body["state"]))
 	return list("ok" = 1, "result" = list())
 
-// Orbital artillery (orbit_artillery.dm): the battery on a station plane, its
+// Orbital artillery (orbit_artillery.dm): the battery on a station lot, its
 // refusals and salvo, then the target world taking the strike: a spotter's
 // mark, the spy satellite's view, warnings and the impact.
 /proc/orbit_artillery_checks()
@@ -2597,22 +2640,19 @@ var/global/orbit_failures = 0
 		"gaia" = list("name" = "Gaia", "kind" = "MAINLAND", "state" = "UP"),
 		"railyard" = list("name" = "Rail Yard", "kind" = "RAILYARD", "state" = "UP"),
 		"moon" = list("name" = "Moon", "kind" = "BARREN", "state" = "ASLEEP"))
-	var/obj/structure/orbital_battery/stray = new(locate(3, 3, 1))
+	var/obj/structure/orbital_battery/stray = new(probe_off_station())
 	orbit_check("battery refuses off a station", findtext("[stray.mount_refusal(null)]", "station") ? 1 : 0, 1)
 	qdel(stray)
-	var/z = 0
-	for (var/p in 2 to world.maxz)
-		if (orbit_station_party(p))
-			z = p
-	orbit_check("a station plane for the battery", z ? 1 : 0, 1)
-	if (!z)
+	var/lot = probe_station_lot()
+	orbit_check("a station lot for the battery", lot ? 1 : 0, 1)
+	if (!lot)
 		transfer_bridge = real_bridge
 		shard_group.peers = real_peers
 		shard_group.region = real_region
 		shard_group.enabled = real_enabled
 		return
-	var/party = orbit_station_party(z)
-	var/obj/structure/orbital_battery/B = new(locate(world.maxx - 20, world.maxy - 5, z))
+	var/party = orbit_station_party(lot)
+	var/obj/structure/orbital_battery/B = new(lt(lot, orbit_lot_size() - 20, orbit_lot_size() - 5))
 	orbit_check("battery gated", get_recipe_node_req("/obj/structure/orbital_battery"), "orbital_flight")
 	orbit_check("shells gated", get_recipe_node_req("/obj/item/orbital_shell"), "orbital_flight")
 	orbit_check("designator gated", get_recipe_node_req("/obj/item/weapon/attachment/scope/adjustable/binoculars/binoculars/rangefinder/target_designator"), "orbital_flight")
@@ -2818,44 +2858,37 @@ var/global/orbit_failures = 0
 	qdel(sheet)
 	qdel(office)
 
-	// Founded from the plan on a free plane.
-	world.maxx = 56
-	world.maxy = 56
-	for (var/p in 2 to 5)
-		orbit_release_plane(p)
-	for (var/p in 2 to 4)
-		orbit_claim_plane("keep")
-	for (var/turf/T in block(locate(1, 1, 5), locate(world.maxx, world.maxy, 5)))
-		for (var/obj/O in T)
-			if (!istype(O, /obj/effect))
-				qdel(O)
-		if (!istype(T, /turf/floor/space/orbit))
-			T.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
+	// Founded from the plan in a free lot: lots of 64 so the whole plan fits,
+	// the lots over the earlier sections' tiles held back.
+	probe_orbit_layout(64, 4, 4)
+	for (var/kept in list(1, 2, 5, 6))
+		orbit_claim_lot("keep", kept)
 	var/party = "civ:gaia:Planned"
 	var/turf/at = party_train_arrival_turf(list("party" = party, "from" = "gaia", "station_plan" = big.to_code()))
-	orbit_check("a plan founds the station", at ? at.z : 0, 5)
+	var/plan_lot = at ? orbit_lot_of(at) : 0
+	orbit_check("a plan founds the station in the free lot nearest the arrival lot", "[plan_lot]|[orbit_station_party(plan_lot)]", "7|[party]")
 	var/list/kinds = list()
 	var/sealed = 0
-	for (var/obj/structure/habitat_core/M in orbit_station_modules(5))
+	for (var/obj/structure/habitat_core/M in orbit_station_modules(plan_lot))
 		kinds += M.kind
 		if (!M.breaches())
 			sealed++
 	orbit_check("every module of the plan is built", length(kinds), big.module_count())
 	orbit_check("and sealed", sealed, big.module_count())
-	orbit_check("her command module and keel", (locate(/obj/structure/orbit_console) in orange(2, at)) && orbit_find_on(/obj/structure/orbit_thruster, 5) && orbit_find_on(/obj/structure/civ_generator/fuel_cell, 5) ? 1 : 0, 1)
-	orbit_check("plan station: nothing outside is out of reach", orbit_unreachable_hardware(5), 0)
+	orbit_check("her command module and keel", (locate(/obj/structure/orbit_console) in orange(2, at)) && orbit_find_on(/obj/structure/orbit_thruster, plan_lot) && orbit_find_on(/obj/structure/civ_generator/fuel_cell, plan_lot) ? 1 : 0, 1)
+	orbit_check("plan station: nothing outside is out of reach", orbit_unreachable_hardware(plan_lot), 0)
 	var/wings = 0
 	for (var/obj/structure/civ_generator/solar/wing/W in world)
-		if (W.z != 5)
+		if (orbit_lot_of(W) != plan_lot)
 			continue
 		W.settle_generation()
 		if (W.output_power > 0)
 			wings++
 	orbit_check("plan station: both wings generating", wings, 2)
-	var/obj/structure/life_support/heater/heater = orbit_find_on(/obj/structure/life_support/heater, 5)
-	var/obj/structure/life_support/scrubber/scrubber = orbit_find_on(/obj/structure/life_support/scrubber, 5)
+	var/obj/structure/life_support/heater/heater = orbit_find_on(/obj/structure/life_support/heater, plan_lot)
+	var/obj/structure/life_support/scrubber/scrubber = orbit_find_on(/obj/structure/life_support/scrubber, plan_lot)
 	orbit_check("plan station: life support on the grid", heater && heater.has_power() && scrubber && scrubber.has_power() ? 1 : 0, 1)
-	var/survey = station_plan_survey(5)
+	var/survey = station_plan_survey(plan_lot)
 	var/datum/station_plan/drawn = istext(survey) ? null : survey
 	orbit_check("her plan drawn at the console matches", drawn ? jointext(orbit_plan_relative(drawn), " ") : survey, jointext(orbit_plan_relative(big), " "))
 	orbit_check("later members board at her hatch", party_train_arrival_turf(list("party" = party, "from" = "gaia", "station_plan" = big.to_code())) == at ? 1 : 0, 1)
@@ -2987,7 +3020,8 @@ var/global/orbit_failures = 0
 	orbit_check("a click the client read on the turned picture is left alone", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, seen, 336, 304)), "client|16,14|14,16|[seen.type]@16,14|0")
 	orbit_check("the client mode never moves a click", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "client", 0, 0, flat, 336, 304)), "flat|16,14|14,16|[flat.type]@14,16|0")
 	orbit_check("at the middle both readings agree and nothing moves", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, eye, 336, 240)), "same|14,14|14,14|[eye.type]@14,14|0")
-	orbit_check("a click matching neither reading is left alone", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, locate(5, 5, 1), 336, 304)), "neither|16,14|14,16|[eye.type]@5,5|0")
+	var/turf/far_off = probe_off_station()
+	orbit_check("a click matching neither reading is left alone", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, far_off, 336, 304)), "neither|16,14|14,16|[eye.type]@[far_off.x],[far_off.y]|0")
 	var/obj/item/clothing/shoes/magboots/boots = new(seen)
 	orbit_check("a moved click goes to the top thing on the tile", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, flat, 336, 304)), "flat|16,14|14,16|[boots.type]@16,14|1")
 	orbit_check("the server mode remaps even a click the client got right", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "server", 0, 0, seen, 336, 304)), "client|16,14|14,16|[boots.type]@16,14|1")
@@ -3002,7 +3036,7 @@ var/global/orbit_failures = 0
 	P.step_y = -3
 	var/list/pod_at = orbit_map_turn_pod_offset(locate(17, 13, 1), P)
 	var/list/pod_followed = orbit_map_turn_pod_offset(locate(18, 13, 1), P, 5, -3)
-	var/list/pod_far = orbit_map_turn_pod_offset(locate(18, 13, 2), P)
+	var/list/pod_far = orbit_map_turn_pod_offset(null, P)
 	orbit_check("a pod is drawn its tile and its drift offset from the eye", "[pod_at[1]],[pod_at[2]]|[pod_followed[1]],[pod_followed[2]]|[pod_far[1]],[pod_far[2]]", "37,-3|0,0|0,0")
 	var/list/no_pod = orbit_map_turn_pod_offset(eye, null)
 	orbit_check("with no pod the map turns about the middle", "[no_pod[1]],[no_pod[2]]", "0,0")

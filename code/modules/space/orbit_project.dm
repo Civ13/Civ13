@@ -323,21 +323,33 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		return null
 	var/obj/structure/region_gate/station_hatch/hatch = orbit_station_hatch(party)
 	if (!hatch)
-		var/lot = orbit_claim_lot(orbit_station_owner(party), orbit_station_lot_choice())
-		if (!lot)
-			message_admins("Orbit station: every lot is taken; [html_encode(party_train_party_name(party))] arrived without a station.")
-			return null
-		// A station plan (station_plan.dm), else the starter layout.
-		var/datum/station_plan/D = istext(P["station_plan"]) ? station_plan_from_code(P["station_plan"]) : null
-		if (D)
-			hatch = orbit_found_station_plan(party, lot, D)
+		// A free lot can still hold drifting junk that leaves no room to
+		// build: such lots are held aside while the next nearest is tried.
+		var/near = orbit_station_lot_choice()
+		var/list/unfit = list()
+		var/lot = 0
+		for (var/attempt in 1 to 4)
+			lot = orbit_claim_lot(orbit_station_owner(party), near)
+			if (!lot)
+				break
+			// A station plan (station_plan.dm), else the starter layout.
+			var/datum/station_plan/D = istext(P["station_plan"]) ? station_plan_from_code(P["station_plan"]) : null
+			if (D)
+				hatch = orbit_found_station_plan(party, lot, D)
+				if (!hatch)
+					log_game("Orbit station: the plan [D.name] of [party] did not fit lot [lot]; trying the starter station.")
+				qdel(D)
 			if (!hatch)
-				log_game("Orbit station: the plan [D.name] of [party] did not fit lot [lot]; the starter station was built.")
-			qdel(D)
-		if (!hatch)
-			hatch = orbit_found_station(party, lot)
-		if (!hatch)
+				hatch = orbit_found_station(party, lot)
+			if (hatch)
+				break
 			orbit_release_lot(lot)
+			if (orbit_claim_lot("unfit:[party]", lot))
+				unfit += lot
+		for (var/held in unfit)
+			orbit_release_lot(held)
+		if (!hatch)
+			message_admins("Orbit station: no free lot had room; [html_encode(party_train_party_name(party))] arrived without a station.")
 			return null
 		log_game("Orbit station: [party] founded its station in lot [lot].")
 	var/from = P["from"]
