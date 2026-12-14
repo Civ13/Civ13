@@ -10,17 +10,6 @@
 	not_movable = FALSE
 	not_disassemblable = TRUE
 
-/obj/structure/optable/New()
-	..()
-	processing_objects += src
-
-/obj/structure/optable/Del()
-	processing_objects -= src
-	..()
-
-//	spawn(100) //Wont the MC just call this process() before and at the 10 second mark anyway?
-//		process()
-
 /obj/structure/optable/ex_act(severity)
 
 	switch(severity)
@@ -67,9 +56,6 @@
 			return TRUE
 	src.victim = null
 	return FALSE
-
-/obj/structure/optable/process()
-	check_victim()
 
 /// Puts C on the table, as done by user. Returns FALSE when not allowed.
 /obj/structure/optable/proc/take_victim(mob/living/human/C, mob/living/human/user as mob)

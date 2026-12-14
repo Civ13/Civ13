@@ -28,8 +28,26 @@
 
 /obj/structure/pot/New()
 	..()
-	processing_objects += src
 	reagents = new /datum/reagents(100, src)
+	pot_wake()
+
+/// Returns TRUE while the pot has work each tick: only boiling ingredients do.
+/obj/structure/pot/proc/pot_busy()
+	return state == STATE_BOILING
+
+/// Puts a busy pot on the object loop; an idle pot stays off it.
+/obj/structure/pot/proc/pot_wake()
+	if (pot_busy() && !QDELETED(src))
+		processing_objects |= src
+
+/obj/structure/pot/process_interval(configured_seconds)
+	if (!pot_busy())
+		return PROCESS_KILL
+	return ..()
+
+/obj/structure/pot/after_load()
+	..()
+	pot_wake()
 
 /obj/structure/pot/Del()
 	processing_objects -= src
@@ -37,6 +55,7 @@
 
 /obj/structure/pot/update_icon()
 	icon_state = "[state][base_state]"
+	pot_wake() // every change of state redraws the pot
 
 // Pours as much of I's reagents as the pot has room for; anything that doesn't fit stays in I.
 /// Pours the reagents of item I into the pot for H, within its free volume.

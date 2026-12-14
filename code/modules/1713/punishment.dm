@@ -11,7 +11,16 @@
 
 /obj/structure/noose/New()
 	..()
-	processing_objects |= src
+	punishment_wake()
+
+/obj/structure/noose/after_load()
+	..()
+	punishment_wake()
+
+/// Puts the noose on the object loop while someone is held in it.
+/obj/structure/noose/proc/punishment_wake()
+	if (hanging && !QDELETED(src))
+		processing_objects |= src
 
 /obj/structure/noose/Del()
 	processing_objects -= src
@@ -28,7 +37,9 @@
 	return process_interval(2)
 
 /obj/structure/noose/process_interval(configured_seconds = 2)
-	return fire(configured_seconds)
+	fire(configured_seconds)
+	if (!hanging)
+		return PROCESS_KILL // the empty pass above cleared it; nothing to do until the next hanging
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
 /// Carries out the noose on the person hanging from it, or clears it when empty.
@@ -84,6 +95,7 @@
 			if (!target.persistence_set_loc(get_turf(src))) return FALSE
 			visible_message("<span class = 'danger'>[hangman] hangs [target == hangman ? "themselves" : target]!</span>")
 			hanging = target
+			punishment_wake()
 			target.dir = SOUTH
 			fire()
 			target.anchored = TRUE
@@ -124,7 +136,16 @@
 
 /obj/structure/gallows/New()
 	..()
-	processing_objects |= src
+	punishment_wake()
+
+/obj/structure/gallows/after_load()
+	..()
+	punishment_wake()
+
+/// Puts the gallows on the object loop while someone is held in it.
+/obj/structure/gallows/proc/punishment_wake()
+	if (hanging && !QDELETED(src))
+		processing_objects |= src
 
 /obj/structure/gallows/Del()
 	processing_objects -= src
@@ -141,7 +162,9 @@
 	return process_interval(2)
 
 /obj/structure/gallows/process_interval(configured_seconds = 2)
-	return fire(configured_seconds)
+	fire(configured_seconds)
+	if (!hanging)
+		return PROCESS_KILL // the empty pass above cleared it; nothing to do until the next hanging
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
 /// Carries out the gallows on the person hanging from it, or clears it when empty.
@@ -208,6 +231,7 @@
 				if (!target.persistence_set_loc(get_turf(src))) return FALSE
 				visible_message("<span class = 'danger'>[hangman] hangs [target == hangman ? "themselves" : target]!</span>")
 				hanging = target
+				punishment_wake()
 				target.dir = SOUTH
 				fire()
 				spawn(10)
@@ -302,7 +326,16 @@
 
 /obj/structure/cross/New()
 	..()
-	processing_objects |= src
+	punishment_wake()
+
+/obj/structure/cross/after_load()
+	..()
+	punishment_wake()
+
+/// Puts the cross on the object loop while someone is held in it.
+/obj/structure/cross/proc/punishment_wake()
+	if (hanging && !QDELETED(src))
+		processing_objects |= src
 
 /obj/structure/cross/Del()
 	processing_objects -= src
@@ -317,6 +350,8 @@
 
 /obj/structure/cross/process()
 	fire()
+	if (!hanging)
+		return PROCESS_KILL // the empty pass above cleared it
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
 /// Carries out the cross on the person bound to it, or clears it when empty.
@@ -350,6 +385,7 @@
 			if (!target.persistence_set_loc(get_turf(src))) return FALSE
 			visible_message("<span class = 'danger'>[hangman] nails [target == hangman ? "themselves" : target] to the cross!</span>")
 			hanging = target
+			punishment_wake()
 			target.dir = SOUTH
 			var/dam_zone = list("l_foot", "r_foot", "l_hand", "r_hand")
 			for (var/organ_p in dam_zone)
@@ -402,7 +438,16 @@
 		hoverlay = icon(icon=src.icon, icon_state="pillory_handoverlay")
 /obj/structure/pillory/New()
 	..()
-	processing_objects |= src
+	punishment_wake()
+
+/obj/structure/pillory/after_load()
+	..()
+	punishment_wake()
+
+/// Puts the pillory on the object loop while someone is held in it.
+/obj/structure/pillory/proc/punishment_wake()
+	if (hanging && !QDELETED(src))
+		processing_objects |= src
 
 /obj/structure/pillory/Del()
 	processing_objects -= src
@@ -417,6 +462,8 @@
 
 /obj/structure/pillory/process()
 	fire()
+	if (!hanging)
+		return PROCESS_KILL // the empty pass above cleared it
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
 /// Carries out the pillory on the person held in it, or clears it when empty.
@@ -449,6 +496,7 @@
 			if (!target.persistence_set_loc(get_turf(src))) return FALSE
 			visible_message("<span class = 'danger'>[hangman] places [target == hangman ? "themselves" : target] in the pollory!</span>")
 			hanging = target
+			punishment_wake()
 			target.dir = SOUTH
 			spawn(10)
 				target.update_icons()
@@ -520,7 +568,16 @@
 		hoverlay = icon(icon=src.icon, icon_state="post_execution_rope")
 /obj/structure/post_execution/New()
 	..()
-	processing_objects |= src
+	punishment_wake()
+
+/obj/structure/post_execution/after_load()
+	..()
+	punishment_wake()
+
+/// Puts the post execution on the object loop while someone is held in it.
+/obj/structure/post_execution/proc/punishment_wake()
+	if (hanging && !QDELETED(src))
+		processing_objects |= src
 
 /obj/structure/post_execution/Del()
 	processing_objects -= src
@@ -535,6 +592,8 @@
 
 /obj/structure/post_execution/process()
 	fire()
+	if (!hanging)
+		return PROCESS_KILL // the empty pass above cleared it
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
 /// Carries out the execution post on the person bound to it, or clears it when empty.
@@ -567,6 +626,7 @@
 			if (!target.persistence_set_loc(get_turf(src))) return FALSE
 			visible_message("<span class = 'danger'>[hangman] ties [target == hangman ? "themselves" : target] to the post!</span>")
 			hanging = target
+			punishment_wake()
 			target.dir = NORTH
 			spawn(10)
 				target.update_icons()

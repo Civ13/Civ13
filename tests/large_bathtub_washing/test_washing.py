@@ -83,8 +83,9 @@ class BathtubMistLifecycle(unittest.TestCase):
             source_adapter.FIELDS += (
                 'overlays', 'mymist', 'mist_timer', 'loc', 'on', 'ismist', 'watertemp',
                 'temperature_settings', 'add_water_overlays', 'refresh_bathing_mist',
-                'cancel_bathing_mist_timer', 'clear_bathing_mist',
+                'cancel_bathing_mist_timer', 'clear_bathing_mist', 'shower_wake',
             )
+            tub.shower_wake = lambda: None  # object-loop wake; not part of the mist contract
             tub.add_water_overlays = lambda: events.append(('water_overlays',))
             for proc in ('refresh_bathing_mist', 'cancel_bathing_mist_timer',
                          'begin_bathing_mist', 'end_bathing_mist', 'clear_bathing_mist'):
