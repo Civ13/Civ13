@@ -5,16 +5,20 @@
 #define ORBIT_ALTITUDE_START 400
 #define ORBIT_REBOOST_COST 20
 
-/// Orbit stations (orbit_world.dm)
-#define ORBIT_STATION_PLANE_QUOTA 6
-/// The owner of planes lent to spacecraft decks where a place has no plane
-/// above or below for them (spacecraft.dm). Not a station.
-#define SPACECRAFT_BERTHS "berths"
+/// Orbit stations (orbit_world.dm): the most lots one station may hold.
+#define ORBIT_STATION_LOT_QUOTA 6
+/// The side of an orbit lot in tiles on the real map (orbit_world.dm). 25 x
+/// 25 lots fill the 2000 x 2000 orbit level.
+#define ORBIT_LOT_SIZE 80
 /// A spacecraft's size (spacecraft.dm): the most modules on one deck, on all
 /// her decks together, and the most decks.
 #define SPACECRAFT_MAX_MODULES 5
 #define SPACECRAFT_MAX_TOTAL_MODULES 12
 #define SPACECRAFT_MAX_DECKS 4
+/// How many decks (storeys) a station or spacecraft may have above and below
+/// its main deck (orbit_decks.dm, spacecraft_plan_checks.dm).
+#define ORBIT_DECKS_UP 3
+#define ORBIT_DECKS_DOWN 2
 /// Spacecraft plans (spacecraft_plan.dm): each deck a square grid of slots
 /// this many each way, one module pitch apart.
 #define SPACECRAFT_PLAN_SIDE 5
@@ -83,9 +87,6 @@
 #define ORBIT_KNOCK_REBOOST 8
 #define ORBIT_KNOCK_POD 4
 #define ORBIT_KNOCK_DEBRIS 12
-
-// The orbit world's arrival plane (orbit_world.dm, orbit_satellites.dm).
-#define ORBIT_ARRIVAL_PLANE 1
 
 // Free heading and drift in orbit (space/orbit_drift.dm). Speeds are pixels
 // per second; spins and turns degrees per second.

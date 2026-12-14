@@ -593,7 +593,7 @@ var/global/list/space_cargo_stacks = list(
 	travel_hold_end(held)
 
 // A flight to orbit: dock at a free berth that welcomes the crew, or (while
-// a plane is free) fly a capsule of their own (orbital_flight.dm).
+// a lot is free) fly a capsule of their own (orbital_flight.dm).
 /// Asks H which station berth or open orbit to fly to, then launches into orbit.
 /obj/structure/crewed_lander/proc/orbit_launch_prompt(mob/living/human/H, obj/structure/region_gate/trail_marker/launch_pad/pad, region)
 	var/party = party_train_party_of(H)
@@ -605,7 +605,7 @@ var/global/list/space_cargo_stacks = list(
 	if (!space_flight_orbit_full(region))
 		options += open
 	if (!options.len)
-		to_chat(H, SPAN_WARNING("No station in [pad.destination_name()] has a free docking port for you, and every plane is taken."))
+		to_chat(H, SPAN_WARNING("No station in [pad.destination_name()] has a free docking port for you, and there is no free space left there."))
 		return
 	var/choice = player_input(H, "Where should the capsule go in [pad.destination_name()]? Everyone strapped in flies, with what they wear and carry. A capsule shelters you for a few hours; docked at a station port, its crew walk aboard through the hatch.", "Launch", null, "anything", options, TRUE)
 	if (!choice || QDELETED(src) || !H.client || !in_range(src, H))
@@ -620,7 +620,7 @@ var/global/list/space_cargo_stacks = list(
 		if (!orbit_docking_berth_listed(region, port, party_train_party_of(H)))
 			reason = "That docking port is no longer free. Choose another."
 	else if (!reason && space_flight_orbit_full(region))
-		reason = "Every plane in [pad.destination_name()] is taken; choose a free docking port."
+		reason = "There is no free space left in [pad.destination_name()]; choose a free docking port."
 	if (!reason)
 		launch_port = port
 		reason = launch(pad, null, null, H)

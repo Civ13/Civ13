@@ -3,9 +3,9 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 64
-	maxy = 64
-	maxz = 6
+	maxx = 192
+	maxy = 192
+	maxz = 1
 	turf = /turf/floor/space/orbit
 	area = /area/caribbean/nomads/orbit
 	visibility = 0
@@ -13,6 +13,8 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/nomads/orbit/probe
+	lot_size = 64
 /obj/map_metadata/nomads/orbit/probe/New()
 	return
 /mob/living/human/naval_probe/New()
@@ -47,10 +49,10 @@ var/naval_runtime_error = FALSE
 	return 0
 
 /proc/naval_checks()
-	var/alpha = orbit_claim_plane("station:civ:gaia:Alpha")
-	var/obj/structure/habitat_core/Q = habitat_unfold(locate(20, 20, alpha), "quarters")
-	habitat_unfold(locate(24, 20, alpha), "airlock", /obj/structure/habitat_core/airlock, EAST)
-	var/obj/structure/chart_helm/orbit/helm = new(locate(20, 19, alpha))
+	var/alpha = orbit_claim_lot("station:civ:gaia:Alpha")
+	var/obj/structure/habitat_core/Q = habitat_unfold(orbit_lot_turf(alpha, 20, 20), "quarters")
+	habitat_unfold(orbit_lot_turf(alpha, 24, 20), "airlock", /obj/structure/habitat_core/airlock, EAST)
+	var/obj/structure/chart_helm/orbit/helm = new(orbit_lot_turf(alpha, 20, 19))
 	naval_check(helm.helm_token() && helm.ship, "the ship is made")
 	naval_check(helm.thruster_condition == 100 && helm.thruster_burn_factor() == 1, "new thrusters burn at the plain rate")
 	naval_check(helm.upkeep_cores().len == 2, "the window sees her two modules")
@@ -72,7 +74,7 @@ var/naval_runtime_error = FALSE
 	naval_check(findtext(helm.read_text(), "Thrusters: 0%"), "the console shows the thrusters")
 	naval_check(isnull(helm.thruster_refit_refusal()), "lying off a station they can be refitted")
 	var/list/job = helm.parse_spacecraft_job("thrusters")
-	var/mob/living/human/naval_probe/crew = new(locate(21, 19, alpha))
+	var/mob/living/human/naval_probe/crew = new(orbit_lot_turf(alpha, 21, 19))
 	var/datum/vehicle_jobs/spacecraft/J = new(crew, null, helm)
 	naval_check(J.missing(job) == "2 steel sheets", "a refit names the steel it needs ([J.missing(job)])")
 	var/obj/item/stack/material/steel/S = new(get_turf(Q))
@@ -80,7 +82,7 @@ var/naval_runtime_error = FALSE
 	naval_check(J.missing(job) == "a welder", "then a welder ([J.missing(job)])")
 
 	// A breach and a hatch.
-	var/turf/hit = locate(Q.x, Q.y + 2, alpha)
+	var/turf/hit = locate(Q.x, Q.y + 2, 1)
 	hit.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
 	naval_check(Q.breaches() >= 1 && (hit in spacecraft_breach_tiles(Q)), "a punched-out hull tile is a breach to seal")
 	var/list/seal = helm.parse_spacecraft_job("seal:[hit.x]:[hit.y]")
@@ -91,7 +93,7 @@ var/naval_runtime_error = FALSE
 	naval_check(J.inside_beside(hit) && istype(J.inside_beside(hit), /turf/floor/habitat), "the breach is sealed from inside")
 	crew.loc = J.inside_beside(hit)
 	naval_check(J.do_job(seal) && istype(hit, /turf/wall/habitat_shell), "the seal job closes the breach")
-	var/obj/structure/simple_door/habitat_hatch/D = locate() in locate(Q.x + 2, Q.y, alpha)
+	var/obj/structure/simple_door/habitat_hatch/D = locate() in locate(Q.x + 2, Q.y, 1)
 	naval_check(D, "the docked modules share a hatch")
 	if (D)
 		D.health = D.initial_health / 2
@@ -100,12 +102,12 @@ var/naval_runtime_error = FALSE
 		naval_check(J.missing(list("hatch", D, null)) == "a welder", "welding it wants a welder")
 
 	// Life support.
-	var/obj/structure/life_support/scrubber/scrub = new(locate(Q.x - 1, Q.y + 1, alpha))
+	var/obj/structure/life_support/scrubber/scrub = new(locate(Q.x - 1, Q.y + 1, 1))
 	scrub.sorbent = 20
 	naval_check(scrub in spacecraft_scrubbers(Q), "the module's scrubber is listed")
 	naval_check(J.missing(list("sorbent", scrub, null)) == "a sorbent cartridge", "a spent bed wants a cartridge")
-	new /obj/item/sorbent_cartridge(locate(Q.x - 1, Q.y, alpha))
-	crew.loc = locate(Q.x - 1, Q.y, alpha)
+	new /obj/item/sorbent_cartridge(locate(Q.x - 1, Q.y, 1))
+	crew.loc = locate(Q.x - 1, Q.y, 1)
 	naval_check(J.do_job(list("sorbent", scrub, null)) && scrub.sorbent == 100, "the cartridge job refills the bed")
 	sec = helm.spacecraft_sections(crew)
 	naval_check(sec.len == 4, "the window still draws with work in hand")

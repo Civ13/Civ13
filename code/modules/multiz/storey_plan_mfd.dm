@@ -537,7 +537,7 @@ var/global/storey_plan_epoch = 0
 /// The services key of storey s on T: risers and gear boxes first, then shafts, then cables.
 /proc/storey_plan_service_key(turf/T, s)
 	for (var/obj/item/connector/riser/R in T)
-		if (!R.anchored || QDELETED(R) || istype(R, /obj/item/connector/riser/coupler) || storey_of(R) != s)
+		if (!R.anchored || QDELETED(R) || storey_of(R) != s)
 			continue
 		return storey_plan_link_key(R, R.riser_partners(), "u", "d", "b", "!")
 	for (var/obj/structure/workshop_machine/transmission/gear_box/B in T)

@@ -174,7 +174,7 @@
 	var/obj/structure/orbit_pod/P = M.buckled
 	if (istype(P))
 		return list("mode" = "pod", "heading" = orbit_heading_normal(P.orbit_heading), "drift" = orbit_sky_drift_heading(P.orbit_body_drift))
-	var/party = orbit_station_party(T.z)
+	var/party = orbit_station_party(T)
 	if (party)
 		return list("mode" = "station", "heading" = orbit_heading_normal(orbit_attitude_error(party)), "drift" = null)
 	return list("mode" = "eva", "heading" = 0, "drift" = null)

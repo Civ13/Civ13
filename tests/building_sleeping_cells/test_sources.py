@@ -50,9 +50,10 @@ class SleepingCellTests(unittest.TestCase):
         # An unlit zone still clears overlays for every cell.
         self.assertIn('\t\t\t\telse T.lighting_clear_overlay()\n', restore)
 
-    def test_sparse_save_fast_path_is_building_only_and_checks_the_cell(self):
+    def test_sparse_save_fast_path_is_building_and_orbit_only_and_checks_the_cell(self):
         saving = read('code/modules/persistence/saving.dm')
-        self.assertIn('var/cell_asleep = sparse_kind == "building" ? text2path("/proc/building_cell_asleep") : null', saving)
+        # Building levels and bare orbit vacuum (space/orbit_world.dm) only.
+        self.assertIn('var/cell_asleep = sparse_kind == "building" ? text2path("/proc/building_cell_asleep") : (sparse_kind == "orbit" ? text2path("/proc/orbit_cell_bare") : null)', saving)
         line = next(l for l in saving.splitlines() if 'call(cell_asleep)(T)' in l)
         for needed in ('T.type == sparse_turf', 'T.loc == sparse_area', '!T.contents.len',
                        '|| sparse_baseline_cell(T, sparse_turf, sparse_area)'):

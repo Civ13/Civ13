@@ -13,7 +13,7 @@
 //   and frequent hull breaches. Nothing is ever deleted; crews can always
 //   reboost or patch.
 //
-// A reboost thruster on the station's plane burns rocket propellant to climb
+// A reboost thruster on the station burns rocket propellant to climb
 // back up, to at most 420 km. Only the station's party can fire it.
 // ============================================================
 
@@ -87,12 +87,12 @@
 			parties += party
 	return parties
 
-/// Sends message to everyone on party's station planes.
+/// Sends message to everyone in party's station lots.
 /proc/orbit_station_announce(party, message)
-	var/list/planes = orbit_station_planes(party)
+	var/list/lots = orbit_station_lots(party)
 	for (var/client/C in clients)
 		var/mob/living/human/H = C.mob
-		if (istype(H) && (H.z in planes))
+		if (istype(H) && (orbit_lot_of(H) in lots))
 			to_chat(H, message)
 
 // ---------------------------------------------------------------- upkeep
@@ -134,8 +134,8 @@
 	if (!heat)
 		return FALSE
 	var/list/modules = list()
-	for (var/level in orbit_station_planes(party))
-		modules += orbit_station_modules(level)
+	for (var/lot in orbit_station_lots(party))
+		modules += orbit_station_modules(lot)
 	for (var/obj/structure/habitat_core/C in modules)
 		var/datum/habitat_ledger/L = C.air()
 		L.temperature += heat * seconds
@@ -160,7 +160,7 @@
 /obj/structure/orbit_thruster/examine(mob/user)
 	..()
 	to_chat(user, SPAN_NOTICE("Propellant: [round(propellant)]/[ORBIT_THRUSTER_TANK]. Each burn takes [ORBIT_REBOOST_COST] and climbs [ORBIT_REBOOST_KM] km."))
-	var/party = orbit_station_party(z)
+	var/party = orbit_station_party(src)
 	if (party)
 		to_chat(user, SPAN_NOTICE("The station is at [round(orbit_station_altitude(party))] km."))
 
@@ -179,7 +179,7 @@
 // Null when user may fire it now, otherwise why not.
 /// Returns a text reason user cannot use the thruster to reboost the station now, or null.
 /obj/structure/orbit_thruster/proc/reboost_refusal(mob/user)
-	var/party = orbit_station_party(z)
+	var/party = orbit_station_party(src)
 	if (!orbit_world() || !party)
 		return "\The [src] can only lift a station in orbit."
 	if (user && !party_train_may_board(user, party))
@@ -193,7 +193,7 @@
 // Burns once. Returns the new altitude, or 0.
 /// Burns propellant to raise the station's altitude. Returns the new altitude, or 0 when it cannot.
 /obj/structure/orbit_thruster/proc/reboost()
-	var/party = orbit_station_party(z)
+	var/party = orbit_station_party(src)
 	if (!party || propellant < ORBIT_REBOOST_COST)
 		return 0
 	var/before = orbit_station_altitude(party)

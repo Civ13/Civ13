@@ -192,7 +192,9 @@
 		// A sleeping open-air cell of a building level (building_lighting.dm) was
 		// never constructed or woken, so it is the baseline without the field
 		// comparison that cost an empty Gaia level several seconds per save.
-		var/cell_asleep = sparse_kind == "building" ? text2path("/proc/building_cell_asleep") : null
+		// Bare orbit vacuum (space/orbit_world.dm) is the baseline the same way:
+		// the orbit level is four million cells, nearly all of them untouched.
+		var/cell_asleep = sparse_kind == "building" ? text2path("/proc/building_cell_asleep") : (sparse_kind == "orbit" ? text2path("/proc/orbit_cell_bare") : null)
 		// Plain cells (functions.dm): empty ground turfs whose saved fields are
 		// scalars go into a run-length grid of templates instead of full entries.
 		// Without zone export (fixtures) templates carry no zone.

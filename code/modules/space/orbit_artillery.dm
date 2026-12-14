@@ -151,7 +151,7 @@ var/global/orbit_artillery_busy = FALSE
 /obj/structure/orbital_battery/proc/mount_refusal(mob/user)
 	if (!orbit_world())
 		return "It only works in orbit."
-	var/owner = orbit_station_party(z)
+	var/owner = orbit_station_party(src)
 	if (!owner)
 		return "It must stand on a station."
 	if (user && ishuman(user) && party_train_party_of(user) != owner)
@@ -230,7 +230,7 @@ var/global/orbit_artillery_busy = FALSE
 		return reason
 	if (tx < 1 || ty < 1 || tx > 1000 || ty > 1000)
 		return "Those coordinates are off the map."
-	var/party = orbit_station_party(z)
+	var/party = orbit_station_party(src)
 	var/list/envelope = list("target" = region, "mode" = mode, "party" = party, "station" = copytext(name, 1, 33),
 		"ckey" = (user && user.ckey) ? user.ckey : "-", "x" = tx, "y" = ty, "z" = 0, "shells" = ORBIT_ARTILLERY_SALVO)
 	// A lost prepare response never dispatches anything and does not spend ammo.
@@ -245,7 +245,7 @@ var/global/orbit_artillery_busy = FALSE
 	reason = fire_refusal(user, mode, region)
 	if (reason)
 		return reason
-	if (orbit_station_party(z) != party)
+	if (orbit_station_party(src) != party)
 		return "The station crew changed before the salvo was committed."
 	shells -= ORBIT_ARTILLERY_SALVO
 	cooldown = mode == "spotter" ? ORBIT_ARTILLERY_SPOTTER_COOLDOWN : ORBIT_ARTILLERY_IMAGERY_COOLDOWN

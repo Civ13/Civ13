@@ -57,14 +57,14 @@ not flown. The office's `requirements()` become the plan's costs, and the
 plan (`plan_code`, saved) rides with every member in the `station_plan`
 payload field (`travel_extra`, whitelisted and length-checked in
 `region_travel.dm`). The first arrival founds the station from it
-(`orbit_found_station_plan`): the middle slot on the middle of the plane,
+(`orbit_found_station_plan`): the middle slot on the middle of a free lot,
 modules unfolded nearest the command module first, the cable along the hatches
 from the command module to the keel airlock and out along the keel, and the
 keel as in the starter: the porch 7 tiles out, the solar boom at 9 (7 wide),
 the isotope generator (from 2013) at 10, the fuel cell at 11 and the reboost
 thruster at 12. Each docking airlock gets a docking port on its outer hatch
 (`orbit_station_docking_port()`), and its berth must be clear vacuum. A plan
-that does not fit the plane is logged and the starter
+that does not fit the lot is logged and the starter
 station is built instead.
 
 ## The drawing window

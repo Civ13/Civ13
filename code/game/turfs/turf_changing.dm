@@ -21,6 +21,8 @@ var/global/list/underground_live_levels = list()
 	var/was_liquid_water = is_liquid_water(src)
 	var/old_opacity = opacity
 	var/old_dynamic_lighting = dynamic_lighting
+	// Unlit fill (orbit vacuum, unformed rock) has no overlay to hand on.
+	var/old_lighting_never = lighting_never
 	var/list/old_affecting_lights = affecting_lights
 	var/old_lighting_overlay = lighting_overlay
 	// Turf refs are positional: after the replacement src is the new turf, so
@@ -84,6 +86,11 @@ var/global/list/underground_live_levels = list()
 			lighting_build_overlay()
 		else
 			lighting_clear_overlay()
+	else if (old_lighting_never != lighting_never && created_lighting_corners_and_overlays)
+		if (lighting_never)
+			lighting_clear_overlay()
+		else if (!lighting_overlay && !(map && (z in map.zlevels_without_lighting)))
+			lighting_build_overlay()
 
 	fix_broken_daylights()
 	update_icon()
