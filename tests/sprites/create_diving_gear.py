@@ -1,5 +1,6 @@
 """Hand-placed 32px diving gear: diving dress, copper diving helmet, hard dive
-suit and helmet, twin air bottles, and the scuba kit (dive mask, swim fins,
+suit and helmet, the one-atmosphere (atmospheric) diving suit and its domed
+helmet, twin air bottles, and the scuba kit (dive mask, swim fins,
 single-cylinder scuba set). The bottles and the scuba set also have nitrox
 (yellow band, green edges) and helitrox (brown over white band) item icons;
 their worn art is the plain set's. Every pixel is placed by this script from a
@@ -38,6 +39,10 @@ ACC, ACC2 = (232, 150, 40), (178, 104, 24)
 G = [(188, 240, 244), (110, 200, 214), (58, 146, 170), (34, 98, 124)]
 YEL = (240, 208, 64)
 LENS = (255, 244, 176)
+# cast aluminium, rotary joint rings and safety yellow of the atmospheric suit
+A = [(242, 245, 248), (208, 214, 222), (166, 174, 186), (120, 128, 142), OUT]
+J = [(92, 100, 112), (56, 62, 74), (36, 42, 52)]
+Y = [(252, 232, 120), YEL, (186, 150, 34), (130, 100, 24), OUT]
 
 
 class Frame:
@@ -410,6 +415,156 @@ def hard_helmet_side():
     return f
 
 
+# ---------------------------------------------------------------- atmospheric diving suit
+
+def joint(f, y, x0, x1):
+    """A dark rotary joint ring across a limb, lit from the left."""
+    f.h(y, x0, x1, J[1]); f.put(x0, y, J[0]); f.put(x1, y, J[2])
+
+
+def claw(f, x0, y0, flip=False):
+    """Two-jaw manipulator, five pixels wide, hanging below a wrist joint."""
+    rows = ('#####', '##.##', '#...#', '.#.#.')
+    for dy, row in enumerate(rows):
+        for dx, ch in enumerate(row):
+            if ch == '#':
+                lit = dx if not flip else 4 - dx
+                f.put(x0 + dx, y0 + dy, L[1] if lit == 1 and dy < 2 else L[2] if lit < 3 else L[3])
+    for dx in (0, 4):
+        f.put(x0 + dx, y0, L[4]); f.put(x0 + dx, y0 + 2, L[4])
+    f.pts(L[4], (x0 + 1, y0 + 3), (x0 + 3, y0 + 3))
+
+
+def atmo_front(back=False):
+    f = Frame()
+    # segmented legs on rotary joints, hip yoke
+    f.part({22: (8, 22)}, A)
+    f.part(sym({y: (8, 14) for y in range(22, 29)}), A)
+    f.h(22, 9, 21, A[2]); f.pts(A[1], (9, 22), (10, 22), (11, 22)); f.pts(A[3], (20, 22), (21, 22))
+    f.pts(A[4], (15, 23), (15, 24))
+    for x0 in (9, 17):
+        joint(f, 24, x0, x0 + 4); joint(f, 27, x0, x0 + 4)
+    # ball boots with dark soles
+    f.part(sym({28: (7, 14), 29: (6, 14), 30: (6, 14), 31: (6, 14)}), A)
+    f.h(31, 7, 13, J[1]); f.h(31, 17, 23, J[1]); f.pts(J[0], (7, 31), (17, 31))
+    if not back:
+        both(f, Y[1], (8, 30), (9, 30)); f.pts(Y[2], (9, 30), (22, 30), (21, 30))
+    # bulbous cast body
+    body = {10: (11, 19), 11: (9, 21), 12: (7, 23), 13: (6, 24), 14: (6, 24), 15: (6, 24), 16: (6, 24),
+            17: (6, 24), 18: (6, 24), 19: (6, 24), 20: (7, 23), 21: (8, 22)}
+    f.ball(body, A, 11.0, 13.5, (3.2, 7.0, 10.6))
+    # waist: yellow band over the rotary joint
+    f.h(19, 7, 23, Y[1]); f.h(19, 7, 11, Y[0]); f.h(19, 19, 23, Y[2])
+    joint(f, 20, 8, 22)
+    # shoulder balls and segmented arms
+    f.part(sym({11: (5, 8), 12: (3, 7), 13: (2, 6), 14: (2, 6), 15: (2, 6), 16: (2, 6), 17: (2, 6), 18: (2, 6),
+                19: (2, 6), 20: (2, 6), 21: (2, 6)}), A)
+    f.pts(A[0], (4, 12), (3, 13)); f.pts(A[1], (5, 12), (26, 12), (25, 12)); f.pts(A[2], (24, 13))
+    for x0 in (3, 25):
+        joint(f, 15, x0, x0 + 2); joint(f, 18, x0, x0 + 2); joint(f, 21, x0, x0 + 2)
+    claw(f, 2, 22); claw(f, 24, 22, True)
+    if not back:
+        # chest control box and lifting eyes
+        f.part({13: (12, 18), 14: (12, 18), 15: (12, 18), 16: (12, 18)}, L, 'flat')
+        f.h(14, 13, 17, L[2]); f.h(15, 13, 17, L[3])
+        f.pts(G[1], (13, 14)); f.pts(G[2], (14, 14)); f.pts(ACC, (16, 14)); f.pts(Y[1], (17, 15)); f.pts(L[1], (13, 15), (15, 15))
+        f.pts(J[1], (9, 13), (21, 13)); f.pts(A[0], (9, 14))
+    else:
+        # life-support pack
+        f.part({12: (11, 19), 13: (10, 20), 14: (10, 20), 15: (10, 20), 16: (10, 20), 17: (10, 20), 18: (11, 19)}, Y)
+        f.h(15, 12, 18, Y[3]); f.pts(Y[4], (15, 13), (15, 14), (15, 16), (15, 17))
+        f.pts(L[1], (12, 13), (17, 13)); f.pts(L[3], (13, 13), (18, 13))
+    # neck ring
+    f.h(10, 12, 18, J[1]); f.pts(J[0], (12, 10), (13, 10)); f.put(18, 10, J[2])
+    return f
+
+
+def atmo_side():
+    f = Frame()
+    # life-support pack on the back
+    f.part({12: (5, 8), 13: (4, 8), 14: (4, 8), 15: (4, 8), 16: (4, 8), 17: (4, 8), 18: (5, 8)}, Y)
+    f.h(15, 5, 7, Y[3])
+    # leg and boot
+    f.part({y: (11, 18) for y in range(21, 29)}, A)
+    joint(f, 24, 12, 17); joint(f, 27, 12, 17)
+    f.part({28: (11, 19), 29: (11, 21), 30: (11, 22), 31: (11, 22)}, A)
+    f.h(31, 12, 21, J[1]); f.put(12, 31, J[0]); f.pts(Y[1], (19, 30), (20, 30)); f.put(21, 30, Y[2])
+    # body
+    body = {10: (12, 18), 11: (10, 20), 12: (8, 22), 13: (7, 23), 14: (7, 23), 15: (7, 23), 16: (7, 23),
+            17: (7, 23), 18: (7, 23), 19: (7, 23), 20: (8, 22), 21: (9, 21)}
+    f.ball(body, A, 12.0, 13.5, (3.2, 7.0, 10.6))
+    f.h(19, 8, 22, Y[1]); f.h(19, 8, 11, Y[0]); f.h(19, 19, 22, Y[2])
+    joint(f, 20, 9, 21)
+    # chest control box seen edge-on
+    f.part({13: (23, 24), 14: (23, 25), 15: (23, 25), 16: (23, 24)}, L, 'flat')
+    f.pts(L[1], (23, 14)); f.pts(G[2], (24, 14)); f.pts(ACC, (24, 15)); f.pts(L[2], (23, 15))
+    # shoulder ball, arm and manipulator
+    f.part({11: (13, 17), 12: (12, 18), 13: (12, 18), 14: (12, 18), 15: (13, 17), 16: (13, 17), 17: (13, 17),
+            18: (13, 17), 19: (13, 17), 20: (13, 17), 21: (13, 17)}, A)
+    f.pts(A[0], (14, 12), (13, 13)); f.pts(A[1], (15, 12))
+    joint(f, 15, 14, 16); joint(f, 18, 14, 16); joint(f, 21, 14, 16)
+    claw(f, 13, 22)
+    f.h(10, 13, 17, J[1]); f.put(13, 10, J[0]); f.put(17, 10, J[2])
+    return f
+
+
+def port(f, x, y, w=3):
+    """A small round viewport: dark bezel round glass w wide and two high, top-left glass pixel at x, y."""
+    f.h(y - 1, x, x + w - 1, J[1]); f.h(y + 2, x, x + w - 1, J[2])
+    f.v(x - 1, y, y + 1, J[1]); f.v(x + w, y, y + 1, J[2])
+    f.put(x, y - 1, J[0]); f.put(x - 1, y, J[0])
+    for i in range(w):
+        f.put(x + i, y, G[1] if i < w - 1 else G[2])
+        f.put(x + i, y + 1, G[2] if i == 0 else G[3])
+    f.put(x, y, G[0])
+
+
+def atmo_collar(f, x0, x1):
+    f.part({10: (x0, x1), 11: (x0, x1), 12: (x0, x1)}, A, 'flat')
+    f.h(10, x0 + 1, x1 - 1, Y[1]); f.h(10, x0 + 1, x0 + 5, Y[0]); f.h(10, x1 - 4, x1 - 1, Y[2])
+    f.h(11, x0 + 1, x1 - 1, J[1]); f.put(x0 + 1, 11, J[0])
+    for x in range(x0 + 2, x1, 3):           # clamp bolts
+        f.put(x, 11, A[2])
+    f.h(12, x0, x1, A[4])
+
+
+def atmo_helmet_front(back=False):
+    f = Frame()
+    f.ball({0: (12, 18), 1: (10, 20), 2: (9, 21), 3: (8, 22), 4: (7, 23), 5: (7, 23), 6: (7, 23), 7: (7, 23),
+            8: (7, 23), 9: (8, 22)}, A, 11.0, 2.5, (3.0, 6.6, 10.2))
+    atmo_collar(f, 8, 22)
+    # twin lamps on brackets at the sides of the dome
+    for x in (5, 25):
+        f.part({6: (x - 1, x + 1), 7: (x - 1, x + 1), 8: (x - 1, x + 1)}, L, 'flat')
+        f.put(x, 7, LENS if not back else L[2])
+        f.put(x, 9, L[4])
+    if back:
+        # casting seam, lifting eye, hinge and the umbilical socket
+        f.v(15, 1, 8, A[3]); f.pts(J[1], (15, 0), (14, 0), (16, 0)); f.pts(L[1], (15, 1))
+        f.h(6, 9, 21, A[3]); f.pts(A[2], (9, 6), (10, 6))
+        f.part({7: (13, 17), 8: (13, 17), 9: (13, 17)}, L, 'flat'); f.pts(J[1], (15, 8)); f.pts(L[0], (14, 8))
+        return f
+    both(f, YEL, (5, 6))
+    # four small round viewports: crown, two cheeks, front
+    port(f, 14, 1); port(f, 9, 4); port(f, 19, 4); port(f, 14, 6)
+    return f
+
+
+def atmo_helmet_side():
+    f = Frame()
+    f.ball({0: (12, 19), 1: (10, 21), 2: (9, 22), 3: (8, 23), 4: (8, 24), 5: (8, 24), 6: (8, 24), 7: (8, 24),
+            8: (8, 24), 9: (9, 23)}, A, 12.0, 2.5, (3.0, 6.6, 10.2))
+    atmo_collar(f, 9, 23)
+    # cheek viewport full on, front and crown viewports foreshortened
+    port(f, 14, 3); port(f, 22, 6, 2); port(f, 18, 1, 2)
+    # near lamp pointing ahead
+    f.part({6: (13, 18), 7: (12, 19), 8: (12, 19), 9: (13, 18)}, L, 'flat')
+    f.pts(L[0], (13, 7), (14, 7)); f.h(8, 13, 17, L[2]); f.pts(LENS, (18, 7)); f.pts(YEL, (18, 8))
+    # casting seam and hinge at the back
+    f.v(10, 3, 8, A[3]); f.pts(J[1], (9, 5), (9, 6))
+    return f
+
+
 # ---------------------------------------------------------------- air bottles
 
 def bottles_back():
@@ -738,6 +893,9 @@ WORN = {
     'dive_mask': [mask_front(), mask_front(True), mask_side(), mask_side().mirror()],
     'swim_fins': [fins_front(), fins_front(True), fins_side(), fins_side().mirror()],
     'scuba_set': [scuba_front(), scuba_back(), scuba_side(), scuba_side().mirror()],
+    'atmospheric_dive_suit': [atmo_front(), atmo_front(True), atmo_side(), atmo_side().mirror()],
+    'atmospheric_dive_helmet': [atmo_helmet_front(), atmo_helmet_front(True), atmo_helmet_side(),
+                                atmo_helmet_side().mirror()],
 }
 ITEMS = {
     'diving_dress': folded(WORN['diving_dress'][0]),
@@ -752,6 +910,8 @@ ITEMS = {
     'scuba_set_helitrox': scuba_item('helitrox'),
     'diving_bottles_nitrox': bottles_item('nitrox'),
     'diving_bottles_helitrox': bottles_item('helitrox'),
+    'atmospheric_dive_suit': folded(WORN['atmospheric_dive_suit'][0]),
+    'atmospheric_dive_helmet': WORN['atmospheric_dive_helmet'][0].shift(0, 9),
 }
 
 
@@ -798,7 +958,7 @@ def base_body(direction):
 def write_preview(path, scale=6):
     """Review sheet: each outfit worn on the base body in four directions, then the item icons."""
     outfits = (('diving_dress', 'diving_bottles', 'diving_helmet'), ('hard_dive_suit', 'diving_bottles', 'hard_dive_helmet'),
-               ('swim_fins', 'scuba_set', 'dive_mask'))
+               ('swim_fins', 'scuba_set', 'dive_mask'), ('atmospheric_dive_suit', 'atmospheric_dive_helmet'))
     cell = 32 * scale
     cols = 5
     item_rows = (len(ITEMS) + cols - 1) // cols
