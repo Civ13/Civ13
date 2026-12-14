@@ -51,8 +51,8 @@ var/radar_scene_runtime_error = FALSE
 		if (T && !istype(T, /turf/floor/beach/water))
 			new /turf/floor/plating/road(T)
 
-/proc/radar_scene_aircraft(name, party, x, y, heading, state)
-	var/obj/structure/vehicleparts/axis/aircraft/A = new(locate(x, y, 1))
+/proc/radar_scene_aircraft(name, party, x, y, heading, state, path = /obj/structure/vehicleparts/axis/aircraft/light_plane)
+	var/obj/structure/vehicleparts/axis/aircraft/A = new path(locate(x, y, 1))
 	A.name = name
 	A.dir = heading
 	A.flight_state = state
@@ -64,6 +64,24 @@ var/radar_scene_runtime_error = FALSE
 		A.craft = C
 	airborne_aircraft |= A
 	return A
+
+// Fits a transponder in a one-frame airframe on A's tile, flying at height.
+// radar_scene_move() keeps the frame under A: the scope places a contact by its frames.
+/proc/radar_scene_transponder(obj/structure/vehicleparts/axis/aircraft/A, height)
+	var/obj/structure/vehicleparts/frame/car/aircraft/F = new(get_turf(A))
+	F.axis = A
+	A.components += F
+	new /obj/item/aircraft_transponder(F)
+	A.altitude = height
+	// Flying at full throttle: the ground speed the tag reads.
+	A.moving = TRUE
+	A.currentspeed = 5
+	A.vehicle_m_delay = 2.5
+
+/proc/radar_scene_move(obj/structure/vehicleparts/axis/aircraft/A, x, y)
+	A.forceMove(locate(x, y, 1))
+	for (var/obj/structure/vehicleparts/frame/F in A.frames())
+		F.forceMove(locate(x, y, 1))
 
 /proc/radar_scene_run()
 	try
@@ -104,15 +122,23 @@ var/radar_scene_runtime_error = FALSE
 		var/obj/structure/radar_station/R = new(locate(75, 75, 1))
 		radar_scene_check(R.switch_on(null), "the station switches on")
 		var/obj/structure/vehicleparts/axis/aircraft/ours = radar_scene_aircraft("Kestrel", "scene", 96, 134, SOUTH, AIRCRAFT_LOW)
-		var/obj/structure/vehicleparts/axis/aircraft/other = radar_scene_aircraft("Grey Heron", "elsewhere", 18, 70, EAST, AIRCRAFT_CRUISE)
+		var/obj/structure/vehicleparts/axis/aircraft/other = radar_scene_aircraft("Grey Heron", "elsewhere", 18, 70, EAST, AIRCRAFT_CRUISE, /obj/structure/vehicleparts/axis/aircraft/jet_fighter)
 		var/obj/structure/vehicleparts/axis/aircraft/stray = radar_scene_aircraft("light plane", null, 104, 17, NORTH, AIRCRAFT_LOW)
+		// The stray has no transponder: a bare blip.
+		radar_scene_transponder(ours, 7)
+		radar_scene_transponder(other, 22)
 		for (var/i in 1 to 12)
-			ours.forceMove(locate(96 - round(i * 0.9), 134 - i * 2, 1))
-			other.forceMove(locate(18 + i * 3, 70 + round(i / 4), 1))
+			radar_scene_move(ours, 96 - round(i * 0.9), 134 - i * 2)
+			radar_scene_move(other, 18 + i * 3, 70 + round(i / 4))
 			stray.forceMove(locate(i < 4 ? 104 - i : 101, 17 + i * 2, 1))
 			R.scope_record(R.radar_contacts())
 		var/list/picture = R.scope_data(null)
 		radar_scene_check(length(picture["c"]) == 3, "three aircraft are on the scope")
+		var/tags = 0
+		for (var/list/blip in picture["c"])
+			if (blip[9])
+				tags++
+		radar_scene_check(tags == 2, "the two with transponders carry data tags and the stray is a bare blip")
 		radar_scene_check(length(picture["r"]) == 4, "both runways show for each landing heading")
 		radar_scene_check(length(picture["i"]) == 1, "the localizer's beam shows")
 		var/page = R.scope_page(null, R.scope_terrain_text())

@@ -5,9 +5,11 @@
 // Reading the scope of a running station (radar_station.dm) opens a window
 // with the ground for RADAR_RANGE tiles around the mast (water, rock and
 // roads only: buildings are not drawn), every runway and powered ILS
-// localizer beam in that square, and each aircraft in the air as a blip with
-// a name tag, its heading, whether it flies high or low, and the track it has
-// flown while on the scope. The picture changes once a sweep.
+// localizer beam in that square, and each aircraft in the air with the track
+// it has flown while on the scope. An aircraft with a transponder
+// (aircraft_transponder.dm) is drawn by its heading with a data tag: its name,
+// type, height and ground speed, green when it is ours. One without is a bare
+// blip. The picture changes once a sweep.
 //
 // Cost: nothing runs unless someone has the window open, apart from one short
 // track list per contact each sweep. The ground is sampled once when a scope
@@ -23,7 +25,7 @@
 /obj/structure/radar_station
 	var/tmp/list/scope_viewers // humans with the scope window open
 	var/tmp/list/scope_tracks // aircraft = flat list of the x, y it was seen at, oldest first
-	var/tmp/list/scope_seen // aircraft = list(heading, high) as the last sweep saw it
+	var/tmp/list/scope_seen // aircraft = list(heading, high, transponder reply or null) as the last sweep saw it
 	var/tmp/list/scope_terrain // list(terrain text, sweep it was sampled on, x, y, z of the mast then)
 	var/tmp/sweep_count = 0
 
@@ -50,7 +52,7 @@
 		if (track.len > RADAR_TRACK_POINTS * 2)
 			track.Cut(1, track.len - RADAR_TRACK_POINTS * 2 + 1)
 		scope_tracks[A] = track
-		scope_seen[A] = list(A.dir, A.flight_state == AIRCRAFT_CRUISE ? 1 : 0)
+		scope_seen[A] = list(A.dir, A.flight_state == AIRCRAFT_CRUISE ? 1 : 0, A.transponder_reply())
 
 // The ground in the square the array covers, one cartography character per
 // tile, rows from the south. Buildings and floors read as open ground.
@@ -115,9 +117,11 @@
 	var/turf/here = get_turf(src)
 	return here && abs(x - here.x) <= RADAR_RANGE + margin && abs(y - here.y) <= RADAR_RANGE + margin
 
-// Each contact as list(x, y, heading, high, name, ours, readout, track), with
-// x and y in tiles from the mast. Everything is as the last sweep saw it, so
-// the blip and its readout always agree.
+// Each contact as list(x, y, heading, high, name, ours, readout, track, tag),
+// with x and y in tiles from the mast. tag is the transponder's
+// list(type, height, speed); a contact without one has a null tag, no name,
+// and is never marked ours. Everything is as the last sweep saw it, so the
+// blip and its readout always agree.
 /// Returns the contacts the scope draws for a reader of the given party.
 /obj/structure/radar_station/proc/scope_contacts(list/contacts, party)
 	. = list()
@@ -131,10 +135,11 @@
 			continue
 		var/dx = track[track.len - 1]
 		var/dy = track[track.len]
+		var/list/reply = seen[3]
 		var/datum/craft/vehicle/C = A.craft
-		var/ours = (party && C && !QDELETED(C) && C.register && C.register.party == party) ? 1 : 0
-		var/readout = "[sea_contact_name(A, party)]: [max(abs(dx), abs(dy))] tiles [submarine_bearing(here, locate(here.x + dx, here.y + dy, here.z))], heading [dir2text(seen[1])], [seen[2] ? "high" : "low"]."
-		. += list(list(dx, dy, seen[1], seen[2], sea_contact_name(A, null), ours, readout, track))
+		var/ours = (reply && party && C && !QDELETED(C) && C.register && C.register.party == party) ? 1 : 0
+		var/readout = radar_readout(reply ? sea_contact_name(A, party) : "unidentified aircraft", max(abs(dx), abs(dy)), submarine_bearing(here, locate(here.x + dx, here.y + dy, here.z)), seen[1], seen[2], reply)
+		. += list(list(dx, dy, seen[1], reply ? seen[2] : 0, reply ? sea_contact_name(A, null) : "", ours, readout, track, reply))
 
 // c = contacts, r = runways, i = ILS beams, a = the alarm lamp is lit.
 /// Returns the scope's picture for reader H as a list ready for JSON.
@@ -209,10 +214,10 @@
 	html += "canvas{display:block;outline:1px solid #3a3d44}"
 	html += "#key{margin:8px 0 6px;color:#8f96a1}"
 	html += ".k{display:inline-block;width:14px;height:4px;margin:0 5px 2px 12px;vertical-align:middle}.k.f{margin-left:0}"
-	html += "#list div{padding:2px 0 2px 8px;margin-bottom:2px;border-left:4px solid #e2a63a}#list div.o{border-left-color:#2fd16a}"
+	html += "#list div{padding:2px 0 2px 8px;margin-bottom:2px;border-left:4px solid #e2a63a}#list div.o{border-left-color:#2fd16a}#list div.u{border-left-color:#9aa1ab}"
 	html += "</style></head><body>"
 	html += "<canvas id='m' width='[edge]' height='[edge]'></canvas>"
-	html += "<div id='key'><span class='k f' style='background:#2fd16a'></span>ours<span class='k' style='background:#e2a63a'></span>other aircraft"
+	html += "<div id='key'><span class='k f' style='background:#2fd16a'></span>ours<span class='k' style='background:#e2a63a'></span>other aircraft<span class='k' style='background:#9aa1ab'></span>no transponder"
 	html += "<span class='k' style='background:#eceef2'></span>runway<span class='k' style='background:#5fb4e6'></span>ILS beam</div>"
 	html += "<div id='list'></div><script>"
 	html += "var REF='\ref[src]',N=[RADAR_SCOPE_CELLS],K=[RADAR_SCOPE_PX],R=[RADAR_RANGE],SWEEP=[RADAR_SWEEP * 100],"
@@ -255,17 +260,20 @@ g.beginPath();g.moveTo(px(r[0]),py(r[1]));g.lineTo(px(r[2]),py(r[3]));g.stroke()
 dx=r[2]-r[0];dy=r[3]-r[1];n=Math.sqrt(dx*dx+dy*dy)||1;g.fillStyle='#aeb4bf';g.fillText(r[5],px(r[2]+dx/n*3.2),py(r[3]+dy/n*3.2));}
 g.restore();}
 function mast(){var x=px(0),y=py(0);g.strokeStyle='rgba(236,238,242,0.75)';g.lineWidth=1;g.beginPath();g.arc(x,y,5,0,7);g.moveTo(x-9,y);g.lineTo(x+9,y);g.moveTo(x,y-9);g.lineTo(x,y+9);g.stroke();}
-function track(c){var t=c[7],n=t.length/2,i;if(n<2)return;g.lineWidth=1.5;g.lineCap='round';
-for(i=1;i<n;i++){g.strokeStyle=c[5]?'rgba(47,209,106,'+(0.15+0.75*i/(n-1))+')':'rgba(226,166,58,'+(0.15+0.75*i/(n-1))+')';
+function track(c){var t=c[7],n=t.length/2,i,rgb=!c[8]?'154,161,171':c[5]?'47,209,106':'226,166,58';if(n<2)return;g.lineWidth=1.5;g.lineCap='round';
+for(i=1;i<n;i++){g.strokeStyle='rgba('+rgb+','+(0.15+0.75*i/(n-1))+')';
 g.beginPath();g.moveTo(px(t[i*2-2]),py(t[i*2-1]));g.lineTo(px(t[i*2]),py(t[i*2+1]));g.stroke();}}
-function plane(c){g.save();g.translate(px(c[0]),py(c[1]));g.rotate(TURN[c[2]]||0);g.shadowColor='rgba(255,255,255,0.9)';g.shadowBlur=7;g.fillStyle='#ffffff';
+// Without a transponder the scope shows only a return: a bare blip.
+function blip(c){g.save();g.shadowColor='rgba(255,255,255,0.8)';g.shadowBlur=6;g.fillStyle='#eceef2';g.beginPath();g.arc(px(c[0]),py(c[1]),4,0,7);g.fill();g.restore();}
+function plane(c){if(!c[8]){blip(c);return;}g.save();g.translate(px(c[0]),py(c[1]));g.rotate(TURN[c[2]]||0);g.shadowColor='rgba(255,255,255,0.9)';g.shadowBlur=7;g.fillStyle='#ffffff';
 g.beginPath();g.moveTo(0,-10);g.lineTo(1.6,-7);g.lineTo(1.6,-2.5);g.lineTo(10,2);g.lineTo(10,4);g.lineTo(1.6,1.5);g.lineTo(1.2,7);g.lineTo(4.5,9.5);g.lineTo(4.5,11);g.lineTo(0,9.6);
 g.lineTo(-4.5,11);g.lineTo(-4.5,9.5);g.lineTo(-1.2,7);g.lineTo(-1.6,1.5);g.lineTo(-10,4);g.lineTo(-10,2);g.lineTo(-1.6,-2.5);g.lineTo(-1.6,-7);g.closePath();g.fill();g.restore();}
-function tag(c){var x=px(c[0]),y=py(c[1]),l2=(c[3]?'HIGH':'LOW')+'  '+(HEAD[c[2]]||''),w,h=32,tx,ty;
-g.font='bold 12px Verdana,sans-serif';w=g.measureText(c[4]).width;g.font='bold 10px Verdana,sans-serif';w=Math.max(w,g.measureText(l2).width)+14;
+// The data tag: name, then type, then height and ground speed in tiles a second.
+function tag(c){if(!c[8])return;var x=px(c[0]),y=py(c[1]),X=c[8],l2=String(X[0]).toUpperCase()+'  '+(HEAD[c[2]]||''),l3='ALT '+X[1]+(c[3]?' HIGH':'')+'  SPD '+X[2],w,h=46,tx,ty;
+g.font='bold 12px Verdana,sans-serif';w=g.measureText(c[4]).width;g.font='bold 10px Verdana,sans-serif';w=Math.max(w,g.measureText(l2).width,g.measureText(l3).width)+14;
 tx=x+18;if(tx+w>E-4)tx=x-18-w;ty=Math.max(4,Math.min(E-h-4,y-h/2-4));
 g.fillStyle=c[5]?OURS:OTHER;g.fillRect(tx,ty,w,h);g.fillStyle='#10161a';g.textAlign='left';g.textBaseline='top';
-g.font='bold 12px Verdana,sans-serif';g.fillText(c[4],tx+7,ty+4);g.font='bold 10px Verdana,sans-serif';g.fillText(l2,tx+7,ty+19);}
+g.font='bold 12px Verdana,sans-serif';g.fillText(c[4],tx+7,ty+4);g.font='bold 10px Verdana,sans-serif';g.fillText(l2,tx+7,ty+19);g.fillText(l3,tx+7,ty+32);}
 function sweep(){var a=(new Date().getTime()%SWEEP)/SWEEP*Math.PI*2,x=px(0),y=py(0),L=E*1.5,i,b;
 for(i=0;i<30;i++){b=a-i*0.018;g.fillStyle='rgba(120,230,160,'+(0.13*(1-i/30))+')';g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(b)*L,y-Math.cos(b)*L);g.lineTo(x+Math.sin(b-0.019)*L,y-Math.cos(b-0.019)*L);g.closePath();g.fill();}
 g.strokeStyle='rgba(150,240,180,0.35)';g.lineWidth=1.5;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(a)*L,y-Math.cos(a)*L);g.stroke();}
@@ -281,7 +289,7 @@ function draw(){var i;g.drawImage(bg,0,0);beams();runways();mast();sweep();
 for(i=0;i<D.c.length;i++)track(D.c[i]);for(i=0;i<D.c.length;i++)plane(D.c[i]);for(i=0;i<D.c.length;i++)tag(D.c[i]);hud();}
 function list(){var L=document.getElementById('list'),i,d;while(L.firstChild)L.removeChild(L.firstChild);
 if(!D.c.length){L.appendChild(el('span','No aircraft within '+R+' tiles.'));return;}
-for(i=0;i<D.c.length;i++){d=el('div',D.c[i][6]);if(D.c[i][5])d.className='o';L.appendChild(d);}}
+for(i=0;i<D.c.length;i++){d=el('div',D.c[i][6]);if(!D.c[i][8])d.className='u';else if(D.c[i][5])d.className='o';L.appendChild(d);}}
 function upd(ref,s){if(ref!=REF)return;try{D=JSON.parse(s);}catch(e){return;}list();draw();}
 list();draw();setInterval(draw,80);
 "}

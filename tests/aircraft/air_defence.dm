@@ -85,6 +85,21 @@
 	crew.put_in_active_hand(F)
 	aircraft_check(cockpit.fitting_attackby(F, crew) && D.charges == 8, "a road flare reloads the fitted dispenser")
 
+	// The transponder (aircraft_transponder.dm): one per aircraft, in any section.
+	aircraft_check(!A.transponder() && isnull(A.transponder_reply()), "a new plane has no transponder and tells a radar nothing")
+	var/obj/item/aircraft_transponder/X = new(get_turf(cockpit))
+	crew.put_in_active_hand(X)
+	aircraft_check(wing.fitting_attackby(X, crew) && X.loc == wing && A.transponder() == X, "a transponder fits to any section")
+	var/list/reply = A.transponder_reply()
+	aircraft_check(reply && reply[1] == "light plane" && reply[2] == 0 && reply[3] == 0, "parked, it answers with her type, no height and no speed")
+	var/obj/item/aircraft_transponder/X2 = new(get_turf(cockpit))
+	crew.put_in_active_hand(X2)
+	aircraft_check(cockpit.fitting_attackby(X2, crew) && X2.loc != cockpit && A.transponder() == X, "a second transponder will not fit")
+	var/obj/structure/vehicleparts/axis/aircraft/airframe/hand_built = new(locate(1, 1, 1))
+	aircraft_check(hand_built.transponder_type() == "light plane", "a hand-built plane reports the shape it was built in, not its controls")
+	hand_built.loc = null
+	qdel(hand_built)
+
 	var/obj/item/ejection_seat/seat = new(get_turf(cockpit))
 	crew.put_in_active_hand(seat)
 	aircraft_check(cockpit.fitting_attackby(seat, crew) && seat.loc == cockpit, "an ejection seat fits to the cockpit")
@@ -94,6 +109,6 @@
 	// Off the map at once: the fixture has no garbage collector to clear them.
 	airborne_aircraft -= near
 	airborne_aircraft -= far
-	for (var/atom/movable/AM in list(near, far, S, R, L, L2, gunner, crew, B, flask))
+	for (var/atom/movable/AM in list(near, far, S, R, L, L2, gunner, crew, B, flask, X2))
 		AM.loc = null
 		qdel(AM)
