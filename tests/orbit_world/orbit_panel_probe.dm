@@ -4,9 +4,9 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 64
-	maxy = 64
-	maxz = 6
+	maxx = 192
+	maxy = 192
+	maxz = 1
 	turf = /turf/floor/space/orbit
 	area = /area/caribbean/nomads/orbit
 	visibility = 0
@@ -14,6 +14,8 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/nomads/orbit/probe
+	lot_size = 64
 /obj/map_metadata/nomads/orbit/probe/New()
 	return
 /mob/living/human/naval_probe/New()
@@ -53,23 +55,23 @@ var/naval_runtime_error = FALSE
 /proc/naval_checks()
 	shard_group.enabled = TRUE
 	shard_group.kind = "ORBIT"
-	var/alpha = orbit_claim_plane("station:civ:gaia:Alpha")
+	var/alpha = orbit_claim_lot("station:civ:gaia:Alpha")
 	var/party = "civ:gaia:Alpha"
-	naval_check(alpha == 2, "a station plane")
+	naval_check(alpha == 1, "a station lot")
 
 	// ---- Nobody at a station ----
-	var/mob/living/human/naval_probe/ann = probe_person(locate(30, 30, alpha), party)
+	var/mob/living/human/naval_probe/ann = probe_person(orbit_lot_turf(alpha, 30, 30), party)
 	ann.hud_used.watch_orbit_station(ann)
 	naval_check(isnull(orbit_panel_station(ann)) && !ann.hud_used.orbit_panel.len, "floating in open space puts up no panel")
 
 	// ---- The helm ----
-	var/obj/structure/habitat_core/Q = habitat_unfold(locate(20, 40, alpha), "quarters")
-	var/obj/structure/habitat_core/A = habitat_unfold(locate(24, 40, alpha), "airlock", /obj/structure/habitat_core/airlock, EAST)
-	var/obj/structure/chart_helm/orbit/helm = new(locate(20, 39, alpha))
+	var/obj/structure/habitat_core/Q = habitat_unfold(orbit_lot_turf(alpha, 20, 40), "quarters")
+	var/obj/structure/habitat_core/A = habitat_unfold(orbit_lot_turf(alpha, 24, 40), "airlock", /obj/structure/habitat_core/airlock, EAST)
+	var/obj/structure/chart_helm/orbit/helm = new(orbit_lot_turf(alpha, 20, 39))
 	naval_check(Q && A && helm.helm_token() && helm.ship, "a ship of two modules")
 	helm.party = party
 	helm.propellant = 60
-	ann.forceMove(locate(21, 39, alpha))
+	ann.forceMove(orbit_lot_turf(alpha, 21, 39))
 	ann.dir = EAST
 	naval_check(isnull(orbit_panel_station(ann)), "beside the helm with her back to it, no panel")
 	ann.dir = WEST
@@ -87,8 +89,8 @@ var/naval_runtime_error = FALSE
 	naval_check(quad.shown_overlays == "thrusters_0", "sound thrusters show green")
 
 	// ---- A port to read against ----
-	var/obj/structure/habitat_core/airlock/dock = habitat_unfold(locate(40, 40, alpha), "airlock", /obj/structure/habitat_core/airlock, WEST)
-	var/obj/structure/docking_port/port = new(locate(38, 40, alpha))
+	var/obj/structure/habitat_core/airlock/dock = habitat_unfold(orbit_lot_turf(alpha, 40, 40), "airlock", /obj/structure/habitat_core/airlock, WEST)
+	var/obj/structure/docking_port/port = new(orbit_lot_turf(alpha, 38, 40))
 	naval_check(dock && port, "a station airlock with a port")
 	ann.hud_used.refresh_orbit_panel()
 	naval_check(findtext(range_tile.maptext, ">11<") && findtext(notes.maptext, "11 E  0 N") && findtext(notes.maptext, "NOT LINED UP") && lamp.shown_overlays == "dock_1", "the port reads 11 m east, not lined up, with most lamps lit ([lamp.shown_overlays])")
@@ -113,19 +115,19 @@ var/naval_runtime_error = FALSE
 	naval_check(helm.thruster_state() == 2, "and nearly spent thrusters read as failing")
 
 	// ---- Leaving the helm ----
-	var/mob/living/human/naval_probe/bob = probe_person(locate(21, 41, alpha), "civ:gaia:Beta")
+	var/mob/living/human/naval_probe/bob = probe_person(orbit_lot_turf(alpha, 21, 41), "civ:gaia:Beta")
 	usr = bob
 	var/obj/screen/orbit_panel/control/east = probe_tile(ann, /obj/screen/orbit_panel/control/thrust/east)
 	naval_check(isnull(east.worked_craft()), "nobody else can press her tiles")
-	ann.forceMove(locate(22, 41, alpha))
+	ann.forceMove(orbit_lot_turf(alpha, 22, 41))
 	usr = ann
 	naval_check(isnull(east.worked_craft()), "nor can she, once she has stepped away")
 	ann.hud_used.watch_orbit_station(ann)
 	naval_check(!ann.hud_used.orbit_panel.len && isnull(ann.hud_used.orbit_panel_craft) && QDELETED(east), "and the panel comes down")
 
 	// ---- A pod ----
-	var/obj/structure/habitat_core/C = habitat_unfold(locate(20, 20, alpha), "workshop")
-	var/obj/structure/orbit_pod/P = new(locate(30, 23, alpha))
+	var/obj/structure/habitat_core/C = habitat_unfold(orbit_lot_turf(alpha, 20, 20), "workshop")
+	var/obj/structure/orbit_pod/P = new(orbit_lot_turf(alpha, 30, 23))
 	P.party = party
 	ann.forceMove(get_turf(P))
 	ann.buckled = P
@@ -155,11 +157,11 @@ var/naval_runtime_error = FALSE
 	ann.hud_used.refresh_orbit_panel()
 	naval_check(compass.shown_overlays == "head_4", "turned east, her nose points east ([compass.shown_overlays])")
 	P.orbit_body_drift.stop_dead()
-	P.loc = locate(24, 20, alpha)
+	P.loc = orbit_lot_turf(alpha, 24, 20)
 	ann.forceMove(get_turf(P))
 	P.buckled_mob = null
 	ann.buckled = null
-	ann.forceMove(locate(30, 30, alpha))
+	ann.forceMove(orbit_lot_turf(alpha, 30, 30))
 	var/list/R = orbit_panel_reading("pod", P, ann)
 	naval_check(R["dock"] == 2 && !length(R["fault"]), "on its site with nobody clamped on, the reading is ready to dock")
 	P.propellant = 0

@@ -58,6 +58,7 @@ var/global/list/spacecraft_helms = list()
 	var/obj/structure/chart_helm/orbit/helm
 	var/list/cores = list()
 	var/list/core_decks = list()  // core = the deck it is on (0 is the helm's).
+	var/tmp/deck_tiles = 0        // Tiles of her other decks, which weigh like hull.
 	var/fault = ""                // Why she cannot fly as she is built.
 	var/tmp/berth_lot = 0         // The lot she is being fitted into, while berth_on() looks.
 
@@ -182,6 +183,12 @@ var/global/list/spacecraft_helms = list()
 		if (!C.storey_fitting)
 			centres += list(list(C.x - px, C.y - py, 0))
 	set_offsets(spacecraft_footprint(centres))
+	// Her other decks weigh what the same modules would on her main deck.
+	var/list/deck_centres = list()
+	for (var/obj/structure/habitat_core/C in found)
+		if (C.storey_fitting)
+			deck_centres += list(list(C.x - px, C.y - py, C.storey_fitting))
+	deck_tiles = length(spacecraft_footprint(deck_centres))
 	for (var/deck in per_deck)
 		if (per_deck[deck] > SPACECRAFT_MAX_MODULES)
 			fault = "she is [per_deck[deck]] modules on one deck, and more than [SPACECRAFT_MAX_MODULES] is a station, not a ship"
@@ -209,11 +216,23 @@ var/global/list/spacecraft_helms = list()
 				fault = "a gate aboard is fixed where it stands"
 				return
 
+// Her decks, counted from the main deck: storeys of her modules
+// (orbit_decks.dm), not offsets of her hull, which is her main deck alone.
+/// Returns the list of deck numbers her modules stand on, 0 being the main deck.
+/datum/craft_body/turfs/spacecraft/proc/module_decks()
+	. = list(0)
+	for (var/obj/structure/habitat_core/C in core_decks)
+		if (!(core_decks[C] in .))
+			. += core_decks[C]
+
+/datum/craft_body/turfs/spacecraft/deck_count()
+	return length(module_decks())
+
 // Her decks below and above the helm's: list(below, above).
 /// Returns the number of decks below and above the bridge as a two-entry list.
 /datum/craft_body/turfs/spacecraft/proc/deck_reach()
 	. = list(0, 0)
-	for (var/d in decks())
+	for (var/d in module_decks())
 		.[1] = max(.[1], -d)
 		.[2] = max(.[2], d)
 
@@ -262,16 +281,14 @@ var/global/list/spacecraft_helms = list()
 					continue
 				if (!plan(x, y, middle.z))
 					continue
+				// Her decks stand over her main deck, so its footprint is all
+				// the room she needs.
 				var/clear = TRUE
-				for (var/deck in decks())
-					var/deck_level = stack_level(middle.z, deck)
-					for (var/turf/T in block(locate(max(box[1], x - c), max(box[2], y - c), deck_level), locate(min(box[3], x + w - 1 + c), min(box[4], y + h - 1 + c), deck_level)))
-						if (contains(T))
-							continue
-						if (blocker(T))
-							clear = FALSE
-							break
-					if (!clear)
+				for (var/turf/T in block(locate(max(box[1], x - c), max(box[2], y - c), middle.z), locate(min(box[3], x + w - 1 + c), min(box[4], y + h - 1 + c), middle.z)))
+					if (contains(T))
+						continue
+					if (blocker(T))
+						clear = FALSE
 						break
 				if (clear)
 					. = list(x, y, middle.z)
@@ -496,6 +513,7 @@ var/global/list/spacecraft_helms = list()
 	else
 		B = ship.body
 		B.survey(C)
+	ship.structure_weight = B.deck_tiles
 	fault = B.fault
 	return ship
 

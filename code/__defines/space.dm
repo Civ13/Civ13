@@ -15,6 +15,10 @@
 #define SPACECRAFT_MAX_MODULES 5
 #define SPACECRAFT_MAX_TOTAL_MODULES 12
 #define SPACECRAFT_MAX_DECKS 4
+/// How many decks (storeys) a station or spacecraft may have above and below
+/// its main deck (orbit_decks.dm, spacecraft_plan_checks.dm).
+#define ORBIT_DECKS_UP 3
+#define ORBIT_DECKS_DOWN 2
 /// Spacecraft plans (spacecraft_plan.dm): each deck a square grid of slots
 /// this many each way, one module pitch apart.
 #define SPACECRAFT_PLAN_SIDE 5

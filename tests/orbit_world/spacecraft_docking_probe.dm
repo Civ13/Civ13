@@ -5,9 +5,9 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 64
-	maxy = 64
-	maxz = 6
+	maxx = 192
+	maxy = 192
+	maxz = 1
 	turf = /turf/floor/space/orbit
 	area = /area/caribbean/nomads/orbit
 	visibility = 0
@@ -15,6 +15,8 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/nomads/orbit/probe
+	lot_size = 64
 /obj/map_metadata/nomads/orbit/probe/New()
 	return
 /mob/living/human/naval_probe/New()
@@ -33,23 +35,23 @@ var/naval_runtime_error = FALSE
 	// Parties are the ones a crew came up with (persistence/party_train.dm).
 	shard_group.enabled = TRUE
 	shard_group.kind = "ORBIT"
-	var/alpha = orbit_claim_plane("station:civ:gaia:Alpha")
-	var/beta = orbit_claim_plane("station:civ:gaia:Beta")
-	naval_check(alpha == 2 && beta == 3, "two stations hold planes 2 and 3")
+	var/alpha = orbit_claim_lot("station:civ:gaia:Alpha")
+	var/beta = orbit_claim_lot("station:civ:gaia:Beta")
+	naval_check(alpha == 1 && beta == 2, "two stations hold lots 1 and 2")
 	var/party = "civ:gaia:Alpha"
 
 	// ---- A station port and a ship lying off it ----
-	var/obj/structure/habitat_core/airlock/dock = habitat_unfold(locate(40, 40, beta), "airlock", /obj/structure/habitat_core/airlock, WEST)
-	var/obj/structure/docking_port/port = new(locate(38, 40, beta))
-	var/obj/structure/habitat_core/Q = habitat_unfold(locate(20, 40, beta), "quarters")
-	var/obj/structure/habitat_core/A = habitat_unfold(locate(24, 40, beta), "airlock", /obj/structure/habitat_core/airlock, EAST)
-	var/obj/structure/chart_helm/orbit/helm = new(locate(20, 39, beta))
+	var/obj/structure/habitat_core/airlock/dock = habitat_unfold(orbit_lot_turf(beta, 40, 40), "airlock", /obj/structure/habitat_core/airlock, WEST)
+	var/obj/structure/docking_port/port = new(orbit_lot_turf(beta, 38, 40))
+	var/obj/structure/habitat_core/Q = habitat_unfold(orbit_lot_turf(beta, 20, 40), "quarters")
+	var/obj/structure/habitat_core/A = habitat_unfold(orbit_lot_turf(beta, 24, 40), "airlock", /obj/structure/habitat_core/airlock, EAST)
+	var/obj/structure/chart_helm/orbit/helm = new(orbit_lot_turf(beta, 20, 39))
 	naval_check(dock && Q && A && helm.helm_token() && helm.ship && port.owner() == "civ:gaia:Beta", "a ship of two modules lies off another party's station")
 	helm.party = party
 	helm.propellant = 60
-	var/mob/living/human/naval_probe/crew = new(locate(21, 39, beta))
+	var/mob/living/human/naval_probe/crew = new(orbit_lot_turf(beta, 21, 39))
 	crew.party_train_party = party
-	var/mob/living/human/naval_probe/owner = new(locate(40, 41, beta))
+	var/mob/living/human/naval_probe/owner = new(orbit_lot_turf(beta, 40, 41))
 	owner.party_train_party = "civ:gaia:Beta"
 	naval_check(!port.mated_hatch() && !port.hard_docked() && !helm.dock_candidate() && !length(helm.docked_ports()), "off the port there is nothing to latch")
 	naval_check(findtext(helm.hard_dock(crew), "none of her hatches"), "and a hard dock is refused for want of a port")
@@ -62,8 +64,8 @@ var/naval_runtime_error = FALSE
 		helm.thrust_dir = EAST
 		if (helm.thrust_one())
 			moved++
-	var/obj/structure/simple_door/habitat_hatch/hers = locate() in locate(37, 40, beta)
-	var/obj/structure/simple_door/habitat_hatch/theirs = locate() in locate(38, 40, beta)
+	var/obj/structure/simple_door/habitat_hatch/hers = locate() in orbit_lot_turf(beta, 37, 40)
+	var/obj/structure/simple_door/habitat_hatch/theirs = locate() in orbit_lot_turf(beta, 38, 40)
 	naval_check(moved == 11 && hers && theirs && port.mated_hatch() == hers && helm.dock_candidate() == port, "run in, her hatch lies against the port's ([moved])")
 	naval_check("Hard dock" in helm.extra_orders(crew), "her helm offers the hard dock")
 	naval_check(findtext(helm.hard_dock(crew), "does not welcome") && !port.latched, "a port shut to her party refuses the latch")
@@ -129,7 +131,7 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(helm.hard_dock(crew)), "docked once more")
 	port.barred_inside = TRUE
 	naval_check(port.bar_side(crew) == "outside" && isnull(port.bar_side(owner)), "the port still knows its sides with her hull against it")
-	crew.loc = locate(39, 40, beta)
+	crew.loc = orbit_lot_turf(beta, 39, 40)
 	naval_check(port.bar_side(crew) == "inside" && !port.CanPass(crew, get_turf(hers)), "barred from inside, nobody crosses out to the ship")
 	port.barred_inside = FALSE
 	naval_check(port.CanPass(crew, get_turf(hers)), "unbarred, the way is open")

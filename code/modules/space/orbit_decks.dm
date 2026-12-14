@@ -28,9 +28,6 @@
 // ============================================================
 
 #define ORBIT_DECK_CLIMB_DELAY 10
-// How many decks a station or spacecraft may have above and below its main deck.
-#define ORBIT_DECKS_UP 3
-#define ORBIT_DECKS_DOWN 2
 
 /obj/item/habitat_kit/node
 	name = "node module kit"
@@ -485,5 +482,3 @@
 	qdel(K)
 
 #undef ORBIT_DECK_CLIMB_DELAY
-#undef ORBIT_DECKS_UP
-#undef ORBIT_DECKS_DOWN

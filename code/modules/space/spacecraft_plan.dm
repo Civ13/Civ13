@@ -305,15 +305,17 @@
 		".Q.",
 		"SHA",
 	)))
-	// A freighter: a working deck under a living deck, joined by a shaft.
+	// A freighter: a store deck under a living deck, joined by a shaft.
 	. += spacecraft_plan_from_decks("freighter", list(
 		list(
 			"SNS",
-			".A.",
+			"...",
+			"...",
 		),
 		list(
 			"QNG",
 			".H.",
+			".A.",
 		),
 	))
 
