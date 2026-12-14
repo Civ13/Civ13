@@ -34,3 +34,11 @@
 // datums per level (about 2,200 on Gaia's level 1 and 5,200 on level 2, 2026-11-13).
 /obj/item/stack/material/persistence_runtime_var(key)
 	return key == "recipes" || ..()
+
+// The same list on the material itself. A saved item's material (a stack's,
+// a weapon's, a chair's padding) is written whole with its level, and its
+// recipes came along: every recipe datum the material had built. Gaia's
+// 2026-12-09 save held tens of thousands. get_recipes_civs() builds the list
+// again on use.
+/material/persistence_runtime_var(key)
+	return key == "recipes" || ..()

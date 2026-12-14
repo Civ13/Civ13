@@ -184,6 +184,12 @@
 	var/down = ground_z()
 	if (!down)
 		return FALSE
+	// Saved in flight on its own level: the link to who and what was aboard is
+	// not saved (aloft_in), so board them again first. Otherwise a set-down
+	// beside the spot leaves the crew and cargo standing where it was, and its
+	// own load counts as an obstacle under it.
+	if (airborne() && flies_on_own_level())
+		aloft_board_restored()
 	// Straight down where that is clear; else the nearest clear ground, as a
 	// hard landing; with nothing clear nearby it comes down where it is.
 	var/list/offset = clear_footprint_offset(down)

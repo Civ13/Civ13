@@ -95,6 +95,17 @@ var/global/list/sky_air_hulls
 		if (!QDELETED(M) && isturf(M.loc) && B.contains(M.loc))
 			aloft_mark(M, src)
 
+/// Back up in the sky storey after a load: boards again only what was aboard when the save was made (aloft_saved_aboard), not a house or anything else standing under her deck. A save made before that mark existed boards everything on her deck, as before.
+/datum/craft/air/proc/sky_board_restored()
+	var/datum/craft_body/built/air/B = body
+	if (!istype(B) || !B.placed())
+		return
+	var/list/aboard = aloft_restore_aboard(B.cells())
+	if (aboard)
+		sky_board_only(aboard)
+	else
+		sky_board()
+
 /// Lets everything aboard down onto the ground storey. Returns what was aboard, as a set.
 /datum/craft/air/proc/sky_disembark()
 	. = list()
