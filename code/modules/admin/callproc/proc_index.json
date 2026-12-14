@@ -16569,6 +16569,8 @@
 ":controlled_reaction_paths": ["", "Returns the list of reaction types that need a controlled reaction site."],
 ":controlled_reaction_site": ["datum/reagents/holder, needs_heat = FALSE", "Returns TRUE when holder is at a valid controlled reaction site, optionally one that supplies heat."],
 ":convert_to_textminute": ["displaytime", "Converts displaytime in ticks to rough text such as around 3 minutes."],
+":conveyor_belts": ["", "Returns every conveyor belt in the world."],
+":conveyor_switches": ["", "Returns every conveyor switch in the world."],
 ":cool_cellar_temperature": ["season_temp, atom/A = null", "Returns the temperature inside a cool cellar given the outside season_temp. On a ground storey (A given) it is the storey's ground temperature instead."],
 ":copylist": ["var/list/L", "Returns a copy of list L, or an empty list if L is not a list."],
 ":copytext_preserve_html": ["var/text, var/first, var/last", "alternative copytext() for encoded text, doesn't break html entities (&#34; and other)"],
