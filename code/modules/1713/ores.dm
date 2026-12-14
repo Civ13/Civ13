@@ -376,8 +376,7 @@
 				if (kit_wait(H, timera))
 					// One ore per use: the kit holds 5 units, so the rest of the stack stays.
 					if (ET.reagents.total_volume <= 0 && !QDELETED(src) && use(1))
-						ET.reagents.add_reagent("potassium",2.5)
-						ET.reagents.add_reagent("nitrogen",2.5)
+						ET.reagents.add_reagent("saltpeter",5)
 						ET.update_icon()
 						if (!QDELETED(src))
 							update_icon()

@@ -776,27 +776,6 @@ datum/admins/proc/print_chemical_reactions()
 	result_amount = 2
 /* Grenade reactions */
 
-/datum/chemical_reaction/explosion_potassium
-	name = "Explosion"
-	id = "explosion_potassium"
-	result = null
-	required_reagents = list("water" = 1, "potassium" = 1)
-	result_amount = 2
-	mix_message = null
-
-/datum/chemical_reaction/explosion_potassium/on_reaction(var/datum/reagents/holder, var/created_volume)
-	var/exloc = get_turf(holder.my_atom)
-	var/datum/effect/effect/system/reagents_explosion/e = new()
-	e.set_up(round (created_volume/10, TRUE), exloc, FALSE, FALSE)
-	for (var/mob/living/L in exloc)
-		e.amount *= 0.5
-		if (L.stat != DEAD)
-			if (e.amount >= 6)
-				L.crush()
-			e.amount *= 1.5
-	e.start()
-	holder.clear_reagents()
-
 /datum/chemical_reaction/nitroglycerin
 	name = "Nitroglycerin"
 	id = "nitroglycerin"
@@ -844,29 +823,15 @@ datum/admins/proc/print_chemical_reactions()
 	result_amount = 3
 	log_is_important = TRUE
 
+// Fresh powder mixed near an open flame flashes off.
 /datum/chemical_reaction/gunpowder/on_reaction(var/datum/reagents/holder, var/created_volume)
-	var/exloc = get_turf(holder.my_atom)
+	if (!reaction_flame_nearby(holder))
+		return
+	var/turf/exloc = get_turf(holder.my_atom)
 	var/datum/effect/effect/system/reagents_explosion/e = new()
-	e.set_up(round (created_volume/4, TRUE), exloc, FALSE, FALSE)
-	var/obj/item/flashlight/torch/T
-	var/obj/item/weapon/flame/F
-	for(T in range(2,src))
-		if (T.on == TRUE)
-			e.start()
-			holder.clear_reagents()
-		break
-	for(F in range(2,src))
-		if (F.lit == TRUE)
-			e.start()
-			holder.clear_reagents()
-		break
-	var/mob/living/human/H
-	for(H in range(2,src))
-		var/obj/item/clothing/mask/smokable/C
-		if ((istype(H.wear_mask,/obj/item/clothing/mask/smokable)) && C.lit == TRUE)
-			e.start()
-			holder.clear_reagents()
-		break
+	e.set_up(min(12, round(created_volume/4, TRUE)), exloc, FALSE, FALSE)
+	e.start()
+	holder.clear_reagents()
 
 /datum/chemical_reaction/gunpowder_charcoal
 	name = "Gunpowder"
@@ -878,16 +843,16 @@ datum/admins/proc/print_chemical_reactions()
 
 /datum/chemical_reaction/saltpeter_urine
 	name = "Saltpeter"
-	id = "potassium"
-	result = "potassium"
+	id = "saltpeter"
+	result = "saltpeter"
 	required_reagents = list("poo" = 2, "urine" = 1)
 	result_amount = 1
 	log_is_important = TRUE
 
 /datum/chemical_reaction/saltpeter_fertilizer
 	name = "Saltpeter"
-	id = "potassium"
-	result = "potassium"
+	id = "saltpeter"
+	result = "saltpeter"
 	required_reagents = list("fertilizer" = 2, "urine" = 1)
 	result_amount = 1
 	log_is_important = TRUE
