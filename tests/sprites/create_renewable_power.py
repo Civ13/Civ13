@@ -1,4 +1,5 @@
-"""Original hand-placed 32px wind, solar and waterwheel generator sprites, no external or generated artwork.
+"""Original hand-placed 32px wind and waterwheel generator sprites, no external or generated artwork.
+The solar generators are in icons/obj/solar_panels.dmi (create_solar_panels.py).
 Run with Pillow to reproduce icons/obj/renewable_power.dmi; released under Civ13 AGPL-3.0.
 """
 import math
@@ -50,27 +51,6 @@ def wind_turbine(angle):
     d.rectangle((14, 7, 20, 10), fill='#f3f5f7', outline='#8f969d')
     rotor(d, (14, 9), 3, 9, angle, '#fbfcfd', '#a3aab1')
     d.ellipse((12, 7, 16, 11), fill='#d9dde1', outline='#8f969d')
-    return im
-
-
-def solar_panel():
-    """Framed photovoltaic module tilted toward the sun on a steel stand."""
-    im = Image.new('RGBA', (SIZE, SIZE))
-    d = ImageDraw.Draw(im)
-    d.line([(9, 29), (9, 21)], fill='#5d6166', width=2)
-    d.line([(23, 29), (23, 15)], fill='#5d6166', width=2)
-    d.line([(9, 29), (23, 29)], fill='#4a4d52')
-    panel = [(3, 22), (27, 22), (30, 9), (6, 9)]
-    d.polygon(panel, fill='#1f3463', outline='#b9c0c7')
-    # Cell grid follows the panel's slant.
-    for i in range(1, 4):
-        t = i / 4
-        d.line([(3 + 24 * t, 22), (6 + 24 * t, 9)], fill='#7f95c4')
-    for i in range(1, 3):
-        t = i / 3
-        y = 22 - 13 * t
-        d.line([(3 + 3 * t + 1, y), (27 + 3 * t - 1, y)], fill='#7f95c4')
-    d.line([(8, 11), (14, 11)], fill='#c9d6f2')
     return im
 
 
@@ -176,7 +156,6 @@ def main():
         ('wind_charger_on', [wind_charger(a) for a in (0, 15, 30, 45)]),
         ('wind_turbine', [wind_turbine(-90)]),
         ('wind_turbine_on', [wind_turbine(-90 + a) for a in (0, 30, 60, 90)]),
-        ('solar_panel', [solar_panel()]),
         ('waterwheel', [waterwheel_dirs(0)]),
         ('waterwheel_on', [waterwheel_dirs(i * 11.25, i) for i in range(4)]),
     ]

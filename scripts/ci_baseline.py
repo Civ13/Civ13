@@ -3318,6 +3318,12 @@ SUITES = {
         'tests/sprites/test_slipway_sheet.py', 'tests/sprites/create_slipway.py', 'icons/obj/slipway.dmi'),
         'shared_paths': ('code/modules/naval/slipway.dm', 'code/modules/naval/slipway_draught.dm',
             'tests/sprites/create_clay_lime_fire.py')},
+    # The solar generator sheet matches its generator and each solar generator draws its own state.
+    'solar_panel_sheet': {'files': ('tests/sprites/test_solar_panel_sheet.py',), 'paths': (
+        'tests/sprites/test_solar_panel_sheet.py', 'tests/sprites/create_solar_panels.py', 'icons/obj/solar_panels.dmi',
+        'icons/obj/renewable_power.dmi', 'tests/sprites/create_renewable_power.py'),
+        'shared_paths': ('code/modules/1713/machinery/modern_generation.dm',
+            'code/modules/1713/machinery/renewable_generation.dm', 'code/modules/space/orbit_station.dm')},
     # Read-only Examine navigation source contracts; no DM runtime is launched.
     'atlas_examine': {'files': ('tests/test_atlas_examine.py',), 'paths': (
         'tests/test_atlas_examine.py', 'code/game/mob/crafting_atlas_examine.dm'),
