@@ -64,30 +64,56 @@ def sides(front, back, side):
     return [front, back, side, side.mirror()]
 
 
+# The base body's hand pixels (r_human.dmi). Coats stop at the wrist and leave
+# these open, the way the coats in icons/mob/suit.dmi do; gloves cover them.
+HANDS_FRONT = [(x, y) for y in (18, 19, 20) for x in (7, 8, 9, 10, 20, 21, 22, 23)] + [(8, 21), (9, 21), (21, 21), (22, 21)]
+# side view, facing east: the near hand hangs at the back, the far one shows ahead of the hip
+HAND_NEAR = [(x, y) for y in (18, 19, 20) for x in (12, 13, 14, 15)] + [(13, 21), (14, 21)]
+HAND_FAR = [(20, 18), (20, 19), (20, 20)]
+
+
+def side_sleeve(f, ramp, edge):
+    """The near sleeve in side view, over the base body's arm (x 11-14, y 11-17)
+    and one pixel fuller, from the shoulder to the wrist."""
+    f.part({12: (11, 14), 13: (10, 15), 14: (10, 15), 15: (10, 15), 16: (10, 15), 17: (10, 15)}, ramp)
+    f.v(15, 13, 17, edge)                      # front seam, against the chest
+    f.pts(edge, (11, 12), (14, 12))
+
+
+def hand_gap(f, ramp, rim):
+    """Open the near hand's place below the cuff and shade the cloth round it."""
+    for p in HAND_NEAR:
+        f.px.pop(p, None)
+    for p in ((11, 18), (11, 19), (11, 20), (16, 18), (16, 19), (16, 20), (12, 21), (15, 21), (13, 22), (14, 22)):
+        if p in f.px and f.px[p] != ramp[4]:
+            f.put(p[0], p[1], rim)
+
+
 # ---------------------------------------------------------------- polar suit
 
 def polar_front(back=False):
     f = Frame()
-    # legs, puffy to the ankle
-    f.part({22: (10, 20), 23: (10, 20)} | {y: [(10, 14), (16, 20)] for y in range(24, 29)}, O)
-    # body
-    f.part({11: (11, 19)} | {y: (9, 21) for y in range(12, 23)}, O)
+    # body, drawn in at the hips where the hands hang, and legs puffy to the ankle
+    f.part({11: (11, 19)} | {y: (9, 21) for y in range(12, 18)} | {y: (11, 19) for y in range(18, 22)}
+           | {22: (10, 20), 23: (10, 20)} | {y: [(10, 14), (16, 20)] for y in range(24, 29)}, O)
     # sleeves
     for mirror in (False, True):
         g = Frame()
-        g.part({12: (7, 9), 13: (6, 9), 14: (5, 9), 15: (5, 9), 16: (5, 9), 17: (5, 9), 18: (5, 9), 19: (6, 9)}, O,
+        # shoulder to wrist; the hand hangs below the cuff
+        g.part({12: (7, 9), 13: (6, 9), 14: (5, 9), 15: (5, 9), 16: (5, 9), 17: (6, 9)}, O,
                'rl' if mirror else 'lr')
         g.h(13, 7, 8, GR[1]); g.pts(GR[0], (7, 13)); g.h(14, 6, 8, GR[2]); g.pts(GR[0], (6, 14))   # shoulder panel
-        g.h(16, 6, 8, O[3])                                                                      # baffle
-        g.h(19, 6, 9, GR[3]); g.pts(GR[1], (7, 19))                                              # knit cuff
+        g.h(15, 6, 8, O[3])                                                                      # baffle
+        g.h(17, 6, 9, GR[3]); g.pts(GR[1], (7, 17))                                              # knit cuff
         f.px.update((flip(g) if mirror else g).px)
     # shoulder yoke in reflective grey
     f.h(12, 10, 20, GR[2]); f.h(13, 10, 20, GR[1]); f.pts(GR[0], (10, 13), (11, 13), (12, 13), (19, 13))
     f.pts(GR[4], (9, 12), (21, 12)); f.h(14, 10, 20, GR[3])
     # quilted baffles across the body
-    for y in (17, 20):
-        f.h(y, 10, 20, O[3]); f.h(y + 1, 10, 13, O[0])
-    f.v(10, 15, 16, O[0]); f.v(20, 15, 21, O[3])
+    f.h(17, 10, 20, O[3]); f.h(20, 12, 18, O[3])
+    for y in (18, 21):
+        f.h(y, 12, 13, O[0])
+    f.v(10, 15, 16, O[0]); f.v(20, 15, 16, O[3])
     f.h(23, 11, 19, O[3])
     # knee panels and leg baffles
     for x0 in (11, 17):
@@ -133,13 +159,18 @@ def polar_side():
     for y in (17, 20):
         f.h(y, 11, 19, O[3])
     f.v(19, 15, 21, O[3]); f.v(20, 13, 22, O[4])
+    for p in HAND_FAR:                                   # the far hand shows ahead of the hip
+        f.px.pop(p, None)
+    f.v(19, 18, 20, O[4])
     f.h(25, 13, 17, GR[1]); f.h(26, 13, 17, GR[2]); f.pts(GR[0], (13, 25)); f.h(28, 13, 17, O[3])
     f.h(23, 13, 17, O[3])
-    # sleeve
-    f.part({13: (13, 17), 14: (12, 17), 15: (12, 17), 16: (12, 17), 17: (12, 17), 18: (12, 17), 19: (13, 17)}, O)
-    f.h(13, 14, 16, GR[1]); f.h(14, 13, 16, GR[2]); f.pts(GR[0], (13, 14), (14, 13))
-    f.h(16, 13, 16, O[3]); f.h(19, 13, 16, GR[3]); f.pts(GR[1], (14, 19))
-    f.v(17, 14, 18, O[3]); f.pts(GR[3], (13, 13), (17, 13), (12, 14))      # the sleeve lies against the body
+    # near sleeve, shoulder to wrist, with the hand below the knit cuff
+    side_sleeve(f, O, O[3])
+    f.h(12, 12, 13, GR[2]); f.h(13, 11, 14, GR[1]); f.h(14, 11, 14, GR[2]); f.pts(GR[0], (11, 13), (12, 13), (11, 14))
+    f.pts(GR[4], (15, 13), (15, 14)); f.v(15, 15, 16, O[4])                 # the sleeve stands clear of the chest
+    f.h(15, 11, 14, O[3]); f.pts(O[0], (11, 16), (12, 16))                  # baffle
+    f.h(17, 11, 14, GR[3]); f.pts(GR[1], (12, 17)); f.pts(GR[4], (15, 17))  # knit cuff
+    hand_gap(f, O, O[3])
     # hood, the face looking out past the ruff
     f.ball({1: (13, 17), 2: (11, 19), 3: (10, 20), 4: (10, 20), 5: (10, 19), 6: (10, 19), 7: (10, 19), 8: (10, 19),
             9: (10, 20), 10: (11, 20), 11: (12, 19)}, O, 12.5, 3.0, (1.8, 4.0, 6.5))
@@ -174,8 +205,8 @@ def mittens_front(back=False):
 
 def mittens_side():
     f = Frame()
-    mitt(f, 12, 18)
-    # far hand swinging ahead of the body
+    mitt(f, 11, 18)                                  # over the near hand (x 12-15), a pixel fuller behind
+    # far hand ahead of the hip
     f.pts(O[2], (20, 18)); f.pts(BK[2], (20, 19), (20, 20)); f.pts(BK[4], (20, 21), (21, 19), (21, 20))
     return f
 
@@ -219,23 +250,21 @@ def glint(f, points, mask=None):
 def proximity_front(back=False):
     f = Frame()
     # skirt to the shins
-    f.part({y: (9, 21) for y in range(20, 24)} | {24: (8, 22), 25: (8, 22), 26: (8, 22), 27: (8, 22), 28: (8, 22)}, SV)
-    f.part({11: (11, 19)} | {y: (9, 21) for y in range(12, 22)}, SV)
-    for y in range(20, 23):
-        f.put(9, y, SV[4]); f.put(21, y, SV[4])
-    f.h(20, 10, 20, SV[2]); f.h(21, 10, 20, SV[1])
+    f.part({11: (11, 19)} | {y: (9, 21) for y in range(12, 18)} | {y: (11, 19) for y in range(18, 22)}   # in at the hands
+           | {22: (9, 21), 23: (9, 21), 24: (8, 22), 25: (8, 22), 26: (8, 22), 27: (8, 22), 28: (8, 22)}, SV)
+    f.h(20, 12, 18, SV[2]); f.h(21, 12, 18, SV[1])
     for mirror in (False, True):
         g = Frame()
-        g.part({12: (7, 9), 13: (6, 9), 14: (5, 9), 15: (5, 9), 16: (5, 9), 17: (5, 9), 18: (5, 9), 19: (5, 9),
-                20: (5, 9)}, SV, 'rl' if mirror else 'lr')
-        g.h(16, 6, 8, SV[3]); g.pts(SV[0], (6, 14), (6, 15), (7, 17), (7, 18))    # crumpled foil
-        g.h(19, 6, 8, GD[1]); g.pts(GD[0], (6, 19)); g.pts(GD[2], (8, 19))        # leather cuff
+        # shoulder to wrist; the hand hangs below the cuff
+        g.part({12: (7, 9), 13: (6, 9), 14: (5, 9), 15: (5, 9), 16: (5, 9), 17: (5, 9)}, SV, 'rl' if mirror else 'lr')
+        g.h(15, 6, 8, SV[3]); g.pts(SV[0], (6, 13), (6, 14), (7, 16))             # crumpled foil
+        g.h(17, 6, 8, GD[1]); g.pts(GD[0], (6, 17)); g.pts(GD[2], (8, 17)); g.pts(GD[3], (5, 17), (9, 17))   # leather cuff
         f.px.update((flip(g) if mirror else g).px)
     # hard-edged foil folds: bright streaks beside dark creases
-    for x, y0, y1 in ((10, 13, 19), (12, 22, 27), (18, 15, 18)):
+    for x, y0, y1 in ((10, 13, 16), (12, 18, 19), (12, 22, 27), (18, 15, 18)):
         f.v(x, y0, y1, SV[0])
-    f.pts(GLINT, (10, 14), (10, 15), (10, 16), (12, 23), (12, 24), (18, 16), (18, 17), (11, 13), (6, 14), (7, 17), (23, 17))
-    for x, y0, y1 in ((11, 16, 19), (13, 23, 27), (20, 13, 19), (19, 22, 27), (9, 25, 27)):
+    f.pts(GLINT, (10, 14), (10, 15), (10, 16), (12, 23), (12, 24), (18, 16), (18, 17), (11, 13), (6, 14), (7, 16), (23, 16))
+    for x, y0, y1 in ((11, 15, 16), (13, 18, 19), (13, 23, 27), (20, 13, 16), (19, 23, 27), (9, 25, 27)):
         f.v(x, y0, y1, SV[3])
     f.pts(SV[3], (12, 14), (13, 15), (18, 20), (17, 21), (11, 24), (10, 25))
     f.pts(GLINT, (17, 14), (18, 13), (20, 24), (21, 25), (10, 23))
@@ -269,11 +298,11 @@ def proximity_side():
     f.h(27, 11, 19, GD[1]); f.h(28, 11, 19, GD[2]); f.pts(GD[0], (11, 27), (12, 27)); f.pts(GD[3], (10, 27), (20, 27), (10, 28), (20, 28))
     f.h(11, 13, 17, GD[1]); f.pts(GD[0], (13, 11)); f.pts(GD[3], (12, 11), (18, 11)); f.h(12, 12, 18, SV[1])
     f.pts(SV[0], (12, 12), (13, 12))
-    f.part({13: (13, 17), 14: (12, 17), 15: (12, 17), 16: (12, 17), 17: (12, 17), 18: (12, 17), 19: (12, 17),
-            20: (13, 17)}, SV)
-    f.pts(GLINT, (13, 14), (13, 15), (14, 17), (14, 18)); f.h(16, 13, 16, SV[3])
-    f.v(17, 14, 19, SV[3]); f.pts(SV[3], (13, 13), (17, 13), (12, 14), (14, 13), (15, 13), (16, 13))
-    f.h(19, 13, 16, GD[1]); f.pts(GD[0], (13, 19)); f.pts(GD[2], (16, 19))
+    # near sleeve, shoulder to wrist, with the hand below the leather cuff
+    side_sleeve(f, SV, SV[3])
+    f.pts(GLINT, (11, 13), (11, 14), (12, 16)); f.h(15, 11, 14, SV[3]); f.pts(SV[1], (12, 12), (13, 12))
+    f.h(17, 11, 14, GD[1]); f.pts(GD[0], (11, 17)); f.pts(GD[2], (14, 17)); f.pts(GD[3], (10, 17), (15, 17))
+    hand_gap(f, SV, SV[3])
     return f
 
 
@@ -340,16 +369,17 @@ def pocket(f, x0, y0, w=3, h=3):
 
 def vest_front(back=False):
     f = Frame()
+    # the chest panel stops short of the arms; below the wrists it is as narrow as the hips, clear of the hands
     f.part({11: [(11, 13), (17, 19)], 12: [(11, 13), (17, 19)], 13: (10, 20), 14: (10, 20), 15: (10, 20), 16: (10, 20),
-            17: (10, 20), 18: (10, 20), 19: (10, 20), 20: (10, 20), 21: (10, 20)}, BL)
+            17: (10, 20), 18: (11, 19), 19: (11, 19), 20: (11, 19), 21: (11, 19)}, BL)
     if back:
         f.h(12, 11, 19, BL[2]); f.h(11, 12, 18, BL[2]); f.pts(BL[4], (11, 11), (19, 11), (12, 11), (18, 11))
         f.h(11, 13, 17, BL[4]); f.h(12, 12, 18, BL[1]); f.pts(BL[4], (11, 12), (19, 12))
-        pocket(f, 11, 14, 4, 3); pocket(f, 16, 14, 4, 3); pocket(f, 11, 18, 4, 3); pocket(f, 16, 18, 4, 3)
+        pocket(f, 11, 14, 4, 3); pocket(f, 16, 14, 4, 3); pocket(f, 12, 18, 3, 3); pocket(f, 16, 18, 3, 3)
         f.h(17, 11, 19, BL[3])
         return f
     f.pts(BL[4], (14, 13), (16, 13), (15, 14)); f.px.pop((15, 13), None)           # open neck
-    pocket(f, 11, 15); pocket(f, 17, 15); pocket(f, 11, 18); pocket(f, 17, 18)
+    pocket(f, 11, 15); pocket(f, 17, 15); pocket(f, 12, 18, 2, 3); pocket(f, 17, 18, 2, 3)
     f.v(15, 15, 20, ZIP); f.pts(GR[0], (15, 15)); f.v(14, 15, 20, BL[0]); f.v(16, 15, 20, BL[3])
     f.h(21, 11, 19, BL[3])
     return f
@@ -357,14 +387,16 @@ def vest_front(back=False):
 
 def vest_side():
     f = Frame()
-    f.part({11: (14, 16), 12: (13, 17), 13: (12, 18), 14: (12, 18), 15: (12, 18), 16: (12, 18), 17: (12, 18),
-            18: (12, 18), 19: (12, 18), 20: (12, 18), 21: (12, 18)}, BL)
-    # armhole
-    for p in ((14, 13), (15, 13), (16, 13), (14, 14), (15, 14), (16, 14), (15, 15)):
-        f.px.pop(p, None)
-    f.pts(BL[4], (13, 13), (17, 13), (13, 14), (17, 14), (14, 15), (16, 15), (15, 16))
-    pocket(f, 13, 17, 5, 4)
-    f.v(18, 14, 21, ZIP)
+    # Sleeveless: the near arm (x 11-14) and its hand (x 12-15, y 18-21) hang
+    # in front of the vest's side, so the vest shows only ahead of them, with
+    # its strap over the shoulder.
+    f.part({11: (12, 16), 12: (15, 19), 13: (15, 20), 14: (15, 20), 15: (15, 20), 16: (15, 20), 17: (15, 20),
+            18: (16, 19), 19: (16, 19), 20: (16, 19), 21: (15, 19)}, BL)
+    f.h(11, 13, 15, BL[1]); f.pts(BL[0], (13, 11))          # shoulder strap
+    f.v(15, 12, 17, BL[4])                                  # armhole edge behind the arm
+    pocket(f, 16, 14, 3, 3)
+    f.h(18, 17, 18, BL[2]); f.h(19, 17, 18, ICE[0]); f.h(20, 17, 18, ICE[1])    # lower pocket, cut by the hand
+    f.v(19, 13, 20, ZIP)
     return f
 
 
