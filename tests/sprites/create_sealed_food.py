@@ -12,8 +12,9 @@ It rewrites icons/obj/sealed_food.dmi (32x32, one direction, one frame) with
 these states, in this order:
 
 - blank: fully transparent; the pack shows the sealed food as an underlay.
-- vacuum_film: overlay for any food sprite - a clear bag shrunk tight, with
-  crimped heat-seal strips top and bottom, sheen streaks and corner wrinkles.
+- vacuum_film: overlay for any food sprite - a clear bag filling the whole
+  tile, with crimped heat-seal strips top and bottom, sheen streaks and corner
+  wrinkles.
 - wax_coat: overlay for a food sprite already tinted golden - glossy
   highlights, a faint amber rim and wax beads along the bottom.
 - vacuum_roll: a roll of ribbed clear bags on a cardboard core, one end loose.
@@ -57,8 +58,10 @@ def art(x, y, rows, pal):
 
 
 # -------------------------------------------------------------- vacuum film
-# 22 x 20 at 5, 6. The bag's sides pull in where the air has gone; the middle
-# is left clear so the food shows through.
+# 32 x 30 at 0, 1: the bag fills the tile edge to edge, so any 32px food sprite
+# under it sits wholly inside. The seal strips take the top and bottom rows;
+# sheen and wrinkles stay in the corners and the middle is left clear so the
+# food shows through.
 FILM_PAL = {
     'o': '#9fb6c8a0',                      # bag edge
     's': '#eef6fbb4', 'r': '#a9bfd0c8',    # heat-seal ribs
@@ -68,26 +71,36 @@ FILM_PAL = {
     'w': '#7f97aa50',                      # wrinkle
 }
 FILM = [
-    '.oooooooooooooooooooo.',
-    'osrsrsrsrsrsrsrsrsrsro',
-    'osrsrsrsrsrsrsrsrsrsro',
-    'oeeeeeeeeeeeeeeeeeeeeo',
-    'off...H.g.........wffo',
-    'off..H.g.........w.ffo',
-    '.of.H.g.........w..fo.',
-    '.ofH.g.............fo.',
-    '.of.g..............fo.',
-    '.of................fo.',
-    '.of................fo.',
-    '.of..............g.fo.',
-    '.of.w...........gH.fo.',
-    '.ofw...........gH..fo.',
-    'offw..............wffo',
-    'ofw.......w......w.ffo',
-    'oeeeeeeeeeeeeeeeeeeeeo',
-    'osrsrsrsrsrsrsrsrsrsro',
-    'osrsrsrsrsrsrsrsrsrsro',
-    '.oooooooooooooooooooo.',
+    '.oooooooooooooooooooooooooooooo.',
+    'osrsrsrsrsrsrsrsrsrsrsrsrsrsrsro',
+    'osrsrsrsrsrsrsrsrsrsrsrsrsrsrsro',
+    'oeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeo',
+    'off....H.g................w.w.fo',
+    'off...H.g..................w.wfo',
+    'of...H.g....................w.fo',
+    'of..H.g......................wfo',
+    'of.H.g........................fo',
+    'ofH.g.........................fo',
+    'of.g..........................fo',
+    'ofg...........................fo',
+    'of............................fo',
+    'of............................fo',
+    'of............................fo',
+    'of............................fo',
+    'of............................fo',
+    'of............................fo',
+    'of...........................gfo',
+    'of..........................g.fo',
+    'of.........................g.Hfo',
+    'ofw.......................g.H.fo',
+    'of.w.....................g.H..fo',
+    'ofw.w...................g.H...fo',
+    'of.w.w.................g.H...ffo',
+    'ofw.w.w.......w.......g.H...fffo',
+    'oeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeo',
+    'osrsrsrsrsrsrsrsrsrsrsrsrsrsrsro',
+    'osrsrsrsrsrsrsrsrsrsrsrsrsrsrsro',
+    '.oooooooooooooooooooooooooooooo.',
 ]
 
 # ----------------------------------------------------------------- wax coat
@@ -204,7 +217,7 @@ def sealer_on():
 def build():
     return [
         ('blank', Image.new('RGBA', (S, S))),
-        ('vacuum_film', art(5, 6, FILM, FILM_PAL)),
+        ('vacuum_film', art(0, 1, FILM, FILM_PAL)),
         ('wax_coat', art(10, 10, WAX, WAX_PAL)),
         ('vacuum_roll', art(8, 11, ROLL, ROLL_PAL)),
         ('vacuum_sealer', art(3, 12, SEALER, SEALER_PAL)),
@@ -257,43 +270,75 @@ def checker(size, cell=8):
     return im
 
 
+def head_film():
+    """The committed vacuum_film state, for the preview's before/after only."""
+    import io
+    import subprocess
+    try:
+        data = subprocess.run(['git', 'show', 'HEAD:' + DMI], cwd=ROOT, capture_output=True,
+                              check=True).stdout
+        im = Image.open(io.BytesIO(data))
+        names = re.findall(r'state = "(.*?)"', im.info['Description'])
+        i = names.index('vacuum_film')
+        cols = im.width // S
+        x, y = (i % cols) * S, (i // cols) * S
+        return im.convert('RGBA').crop((x, y, x + S, y + S))
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError):
+        return None
+
+
+FILM_FOODS = ('sausage', 'baguette', 'bread', 'meatstake', 'pizzamargherita', 'plaincake',
+              'kabob', 'cheesewheel')
+
+
 def preview(states, out):
     """Review sheet of the actual sprite pixels at 4x and 1x; not a gameplay screenshot."""
     z, pad = 4, 14
     by_name = dict(states)
+    film = by_name['vacuum_film']
     cells = [(name, frame) for name, frame in states]
+    old = head_film()
+    if old is not None and old.tobytes() != film.tobytes():
+        for label, bag in (('before: sausage', old), ('after: sausage', film)):
+            im = food_icon('sausage')
+            im.alpha_composite(bag)
+            cells.append((label, im))
     row2 = []
-    for food in ('meatstake', 'cheesewheel', 'bread', 'sausage'):
+    for food in FILM_FOODS:
         im = food_icon(food)
-        im.alpha_composite(by_name['vacuum_film'])
-        row2.append(('film + ' + food, im))
+        im.alpha_composite(film)
+        row2.append(('film + ' + food[:11], im))
+    row3 = []
     for food in ('cheesewheel', 'cheesewedge', 'sausage'):
         im = tinted(food_icon(food), WAX_TINT)
         im.alpha_composite(by_name['wax_coat'])
-        row2.append(('wax + ' + food, im))
+        row3.append(('wax + ' + food, im))
+    rows = (cells, row2, row3)
     cell_w = S * z + pad
     row_h = S * z + 22
-    width = cell_w * max(len(cells), len(row2)) + pad
-    img = Image.new('RGBA', (width, 30 + row_h * 2 + S + 30), (58, 62, 66, 255))
+    strip = max(len(cells) - 1, len(row2) + len(row3)) * (3 * (S + 2) + 8)
+    width = max(cell_w * max(len(row) for row in rows), strip) + pad * 2
+    img = Image.new('RGBA', (width, 30 + row_h * len(rows) + (S + 6) * 2 + 24),
+                    (58, 62, 66, 255))
     d = ImageDraw.Draw(img)
     d.text((pad, 8), 'States in %s at 4x; overlays over existing food icons; then 1x' % DMI,
            fill='white')
-    for r, row in enumerate((cells, row2)):
+    for r, row in enumerate(rows):
         y = 30 + r * row_h
         for i, (name, frame) in enumerate(row):
             x = pad + i * cell_w
             d.text((x, y), name, fill=(235, 235, 220))
             img.paste(checker(S * z), (x, y + 14))
             img.alpha_composite(frame.resize((S * z, S * z), Image.NEAREST), (x, y + 14))
-    y = 30 + row_h * 2 + 8
     grounds = [(232, 232, 226), (150, 112, 72), (44, 46, 52)]
-    x = pad
-    for name, frame in cells[1:] + row2:
-        for colour in grounds:
-            d.rectangle((x, y, x + S - 1, y + S - 1), fill=colour + (255,))
-            img.alpha_composite(frame, (x, y))
-            x += S + 2
-        x += 8
+    for r, row in enumerate((cells[1:], row2 + row3)):
+        x, y = pad, 30 + row_h * len(rows) + 8 + r * (S + 6)
+        for name, frame in row:
+            for colour in grounds:
+                d.rectangle((x, y, x + S - 1, y + S - 1), fill=colour + (255,))
+                img.alpha_composite(frame, (x, y))
+                x += S + 2
+            x += 8
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     img.save(out)
 
