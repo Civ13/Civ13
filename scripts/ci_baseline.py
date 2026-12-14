@@ -3859,6 +3859,8 @@ SUITES = {
     'food_carriers': {'files': ('tests/food_carriers/test_food_carriers.py',),
         'paths': ('tests/food_carriers/', 'code/modules/1713/food_carriers.dm',
                   'icons/obj/food_carriers.dmi', 'tests/sprites/create_food_carriers.py')},
+    'clean_tableware': {'files': ('tests/clean_tableware/test_clean_tableware.py',),
+        'paths': ('tests/clean_tableware/', 'code/modules/1713/clean_tableware.dm')},
     'cooked_dishes': {'files': ('tests/cooked_dishes/test_cooked_dishes.py',),
         'paths': ('tests/cooked_dishes/', 'code/game/objects/structures/kitchen/cooked_dishes.dm',
                   'docs/cooked-dishes.md')},

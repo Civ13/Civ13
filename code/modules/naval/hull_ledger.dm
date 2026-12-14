@@ -698,6 +698,8 @@ var/global/hull_ledger_timer_off = FALSE
 /turf/floor/beach/water/attackby(obj/item/C as obj, mob/user as mob)
 	if (hull_patch_attack(C, user, src))
 		return TRUE
+	if (wash_tableware_in_water(C, user, src)) // clean_tableware.dm
+		return TRUE
 	return ..()
 
 // ---- Foundering ----

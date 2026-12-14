@@ -31,6 +31,25 @@ dirty water), and either kind gives food poisoning at 5%, scaled by
 `infection_chance_scale()`. Examining someone within 2 tiles shows filthy
 hands.
 
+## Clean tableware (`code/modules/1713/clean_tableware.dm`)
+
+Bowls, plates, trays and eating cutlery (forks, spoons, chopsticks) carry a
+saved `dirty_dish` mark. A dish comes back dirty when the food served in it is
+finished or spoils; cutlery turns dirty when it scoops from a piece of food and
+stays usable for the rest of that piece. Every wash that calls `clean_blood()`
+on the item clears it (sink, piped tap, washbasin, dishwasher), and so does
+fresh water with help intent (2 seconds).
+
+- Food served in a dish: ladled into a bowl from a pot, or any snack that is
+  not raw and needs no slicing, clicked with an empty plate, tray or bowl. The
+  food records whether the dish was dirty.
+- Clean cutlery scooping from food in a clean dish: +3 mood ("eating from clean
+  dishes"), at most once every 20 minutes. The bite never touches the hands, so
+  dirty hands do not roll.
+- A dish dirty from an earlier meal, or cutlery dirty from another piece of
+  food: food poisoning at 5% once per meal, scaled by `infection_chance_scale()`.
+  Eating by hand from a dirty dish rolls the same way.
+
 ## Bathing (`code/modules/1713/bathing.dm`)
 
 | Way to wash | Water | Time | Reaches |

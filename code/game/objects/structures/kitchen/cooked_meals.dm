@@ -122,7 +122,7 @@
 	M.meal_quality = meal_quality
 	M.non_vegetarian = meal_has_meat
 	M.name = meal_quality == 3 ? "seasoned hearty stew" : (meal_quality == 2 ? "hearty stew" : "vegetable potage")
-	M.trash = I.type
+	M.take_serving_dish(I) // clean_tableware.dm
 	if (istype(I, /obj/item/kitchen/snack_bowl))
 		M.icon_state = "stew"
 	// Divide the remaining pool, then debit it. The final bowl gets the remainder.
