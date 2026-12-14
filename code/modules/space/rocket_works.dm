@@ -141,8 +141,10 @@
 	return null
 
 // The upper storeys of a stack: the rocket's body on the levels above its
-// stand, where those storeys' sections are mounted. Never used by hand
-// except to drop a section onto it.
+// stand, or, where storeys stand in for levels (rocket_stand/storey_column),
+// a fitting of each storey over the stand's own tile. Those storeys'
+// sections are mounted there. Never used by hand except to drop a section
+// onto it.
 /obj/structure/rocket_storey
 	name = "rocket"
 	desc = "The upper storeys of a rocket on its launch stand. Drag the next section here to mount it."
@@ -159,6 +161,9 @@
 /// Returns the rocket stand below this storey, or null.
 /obj/structure/rocket_storey/proc/stand()
 	var/turf/T = get_turf(src)
+	// A storey of the stand's own tile.
+	if (storey_fitting)
+		return T ? locate(/obj/structure/rocket_stand) in T : null
 	var/level = T ? T.z : 0
 	for (var/i in 1 to ROCKET_PLAN_MAX_SECTIONS)
 		level = multiz_level_below(level)
@@ -452,10 +457,33 @@
 			height++
 	return max(1, ceil(height / ROCKET_STOREY_SECTIONS))
 
+// Where houses go up in storeys instead of levels (storeys_replace_levels),
+// or there is no level above, the rocket rises through the storeys of the
+// stand's own tile: storey n of the rocket is building storey n - 1 there,
+// and its sections are hoisted onto a floor of that storey beside it.
+/// Returns TRUE when the rocket column over this stand is made of storeys of its own tile.
+/obj/structure/rocket_stand/proc/storey_column()
+	return storeys_replace_levels() || !multiz_level_above(z)
+
+/// Returns the building storey that rocket storey n mounts from: 0 on levels, n - 1 in a storey column.
+/obj/structure/rocket_stand/proc/column_storey(n)
+	return storey_column() ? max(0, n - 1) : 0
+
+/// Returns the rocket storey fitting of storey s on T, or null.
+/proc/rocket_storey_at(turf/T, s)
+	if (!T)
+		return null
+	for (var/obj/structure/rocket_storey/top in T)
+		if (!QDELETED(top) && top.storey_fitting == s)
+			return top
+	return null
+
 // The turf of the column over the stand where storey n mounts: the level
-// n - 1 above the stand, or the highest the world has.
+// n - 1 above the stand, or the stand's own tile in a storey column.
 /// Returns the turf of storey n in the rocket column above the stand.
 /obj/structure/rocket_stand/proc/storey_turf(n)
+	if (storey_column())
+		return get_turf(src)
 	var/level = z
 	for (var/k = 2, k <= n, k++)
 		var/up = multiz_level_above(level)
@@ -494,16 +522,25 @@
 	if (reason)
 		qdel(D)
 		return reason
-	var/turf/column = storey_turf(rocket_storey_of(D, i))
+	var/n = rocket_storey_of(D, i)
+	var/turf/column = storey_turf(n)
+	var/s = column_storey(n)
 	qdel(D)
 	if (!column)
 		return "There is no room above \the [src] for that storey."
 	if (column.z != z)
 		if (!(locate(/obj/structure/rocket_storey) in column) && !edge_open_air(column))
 			return "The rocket rises through the sky over \the [src]; the tile above it on that level must be open."
-	if (S.z != column.z || get_dist(S, column) > 1)
-		return column.z == z ? "Bring \the [S] beside \the [src]." : "That section belongs on a higher storey: hoist it to a platform beside the rocket on the level above and mount it from there."
-	if (user && (user.z != column.z || !within_reach(user, S) || user.incapacitated()))
+	// In a storey column: open air over the stand up to that storey, no floor or roof built over it.
+	if (s > 0 && !rocket_storey_at(column, s) && !storey_hoist_column_open(column, 0, s))
+		return "The rocket rises through the open air over \the [src]; nothing may be built over it up to storey [s]."
+	if (S.z != column.z || get_dist(S, column) > 1 || storey_of(S) != s)
+		if (column.z == z && !s)
+			return "Bring \the [S] beside \the [src]."
+		if (s)
+			return "That section belongs on storey [s]: hoist it onto a floor beside the rocket at that height and mount it from there."
+		return "That section belongs on a higher storey: hoist it to a platform beside the rocket on the level above and mount it from there."
+	if (user && (user.z != column.z || !within_reach(user, S) || storey_of(user) != s || user.incapacitated()))
 		return "Stand beside \the [S] to mount it."
 	if (S.anchored || S.pulledby && S.pulledby != user)
 		return "Someone else is holding \the [S]."
@@ -565,14 +602,23 @@
 		R.plan_code = plan_code
 	if (S.pulledby)
 		S.pulledby.stop_pulling()
+	// Hoisted up to a storey beside the column: inside the rocket it is on no storey.
+	if (S.storey_fitting)
+		S.storey_fitting_put(0)
 	S.forceMove(R)
 	if (S.piece == "B")
 		if (user)
 			user.visible_message(SPAN_NOTICE("[user] straps \the [S] on beside the first stage ([R.boosters_mounted().len]/[D.boosters] boosters)."))
 	else
 		var/list/have = R.sections()
-		var/turf/column = storey_turf(rocket_storey_of(D, have.len))
-		if (column && column.z != z && !(locate(/obj/structure/rocket_storey) in column))
+		var/n = rocket_storey_of(D, have.len)
+		var/turf/column = storey_turf(n)
+		var/s = column_storey(n)
+		if (column && s > 0)
+			if (!rocket_storey_at(column, s))
+				var/obj/structure/rocket_storey/top = new(column)
+				top.storey_fitting_put(s)
+		else if (column && column.z != z && !(locate(/obj/structure/rocket_storey) in column))
 			new /obj/structure/rocket_storey(column)
 		if (user)
 			user.visible_message(SPAN_NOTICE("[user] mounts \the [S] on the rocket ([have.len]/[D.stack.len])."))
@@ -626,7 +672,12 @@
 		options["Take off a booster"] = "booster"
 	var/next = have.len < D.stack.len ? D.stack[have.len + 1] : null
 	var/list/P = next ? rocket_plan_pieces()[next] : null
-	var/text = "[D.name]: [have.len]/[D.stack.len] pieces mounted.[P ? " Next: [P["name"]], on storey [rocket_storey_of(D, have.len + 1)]." : (strapped >= D.boosters ? " It is complete." : "")]"
+	var/where = ""
+	if (P)
+		var/n = rocket_storey_of(D, have.len + 1)
+		var/s = column_storey(n)
+		where = storey_column() ? (s ? "from storey [s] beside the rocket" : "from the ground") : "on storey [n]"
+	var/text = "[D.name]: [have.len]/[D.stack.len] pieces mounted.[P ? " Next: [P["name"]], [where]." : (strapped >= D.boosters ? " It is complete." : "")]"
 	if (D.boosters)
 		text += " Boosters: [strapped]/[D.boosters] strapped on beside the first stage."
 	var/choice = WWinput(H, text, name, "Cancel", options + list("Cancel"))
@@ -683,26 +734,40 @@
 		qdel(D)
 		return null
 	var/obj/structure/rocket_section/S = have[have.len]
-	var/turf/column = storey_turf(rocket_storey_of(D, have.len))
+	var/n = rocket_storey_of(D, have.len)
+	var/turf/column = storey_turf(n)
+	var/s = column_storey(n)
 	var/turf/drop = null
 	for (var/d in cardinal)
 		var/turf/T = get_step(column, d)
-		if (T && !T.density && ledge_landing_clear(T))
+		if (!T || T.density)
+			continue
+		// In a storey column it comes down onto a floor of its storey beside the rocket.
+		if (s > 0 ? storey_hoist_landing_clear(T, s, S) : ledge_landing_clear(T))
 			drop = T
 			break
 	if (!drop)
-		to_chat(H, SPAN_WARNING("There is no clear platform beside the rocket on that level to set the section down on."))
+		to_chat(H, SPAN_WARNING(s > 0 ? "There is no clear floor beside the rocket on storey [s] to set the section down on." : "There is no clear platform beside the rocket on that level to set the section down on."))
 		qdel(D)
 		return null
 	S.forceMove(drop)
+	if (s > 0)
+		S.storey_fitting_put(s)
 	if (have.len == 1)
 		qdel(R)
 	else
-		var/turf/above = storey_turf(rocket_storey_of(D, have.len - 1))
-		if (column.z != z && above != column)
-			var/obj/structure/rocket_storey/top = locate() in column
-			if (top)
-				qdel(top)
+		var/n_below = rocket_storey_of(D, have.len - 1)
+		if (s > 0)
+			if (column_storey(n_below) != s)
+				var/obj/structure/rocket_storey/top = rocket_storey_at(column, s)
+				if (top)
+					qdel(top)
+		else
+			var/turf/above = storey_turf(n_below)
+			if (column.z != z && above != column)
+				var/obj/structure/rocket_storey/top = locate() in column
+				if (top)
+					qdel(top)
 		R.refresh()
 	to_chat(H, SPAN_NOTICE("You take \the [S] down from the rocket."))
 	qdel(D)
@@ -727,6 +792,9 @@
 	var/obj/structure/rocket_stand/S = locate() in get_turf(src)
 	if (S)
 		var/turf/T = get_turf(S)
+		// The storeys of a storey column, on the stand's own tile.
+		for (var/obj/structure/rocket_storey/top in T)
+			qdel(top)
 		var/level = T.z
 		for (var/k in 1 to ROCKET_PLAN_MAX_SECTIONS)
 			level = multiz_level_above(level)

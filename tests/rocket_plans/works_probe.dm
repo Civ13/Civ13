@@ -197,6 +197,66 @@ var/rw_runtime_error = FALSE
 	var/obj/structure/rocket_stand/low = new(locate(15, 15, 3))
 	rw_check(low.storey_turf(3) == locate(15, 15, 3), "on the top level every storey mounts from the stand's own level")
 
+	// ---- A storey column (every Nomads land: storeys stand in for levels) ----
+	map.storeys_replace_levels = TRUE
+	new /obj/structure/region_gate/trail_marker/launch_pad(locate(16, 4, 1))
+	var/obj/structure/rocket_stand/col = new(locate(15, 4, 1))
+	var/turf/stand_turf = get_turf(col)
+	rw_check(col.storey_column() && col.storey_turf(3) == stand_turf && col.column_storey(1) == 0 && col.column_storey(3) == 2, "where storeys replace levels the rocket rises through the storeys of the stand's tile")
+	col.plan_code = code
+	var/obj/structure/rocket_works/W3 = new(locate(3, 18, 1))
+	W3.order_code = code
+	for (var/key in rocket_works_stock_types())
+		W3.stock[key] = 400
+	var/list/sections3 = list()
+	for (var/i in 1 to D.stack.len)
+		var/obj/structure/rocket_section/S = W3.build_next(null)
+		if (!S)
+			break
+		sections3 += S
+		S.forceMove(locate(1, 2, 1))
+	var/turf/side = locate(14, 4, 1)
+	var/obj/structure/loft/floor1 = new /obj/structure/loft(side)
+	floor1.storey = 1
+	var/obj/structure/loft/floor2 = new /obj/structure/loft(side)
+	floor2.storey = 2
+	var/mounted3 = 0
+	var/checked_ground = FALSE
+	var/checked_roof = FALSE
+	for (var/i in 1 to sections3.len)
+		var/obj/structure/rocket_section/S = sections3[i]
+		var/s = col.column_storey(rocket_storey_of(D, i))
+		S.forceMove(side)
+		if (s > 0)
+			if (!checked_ground)
+				checked_ground = TRUE
+				rw_check(findtext(col.mount_refusal(null, S), "storey [s]"), "an upper section left on the ground is sent up to its storey ([col.mount_refusal(null, S)])")
+			if (!checked_roof)
+				checked_roof = TRUE
+				var/obj/structure/loft/over = new /obj/structure/loft(stand_turf)
+				over.storey = s
+				S.storey_fitting_put(s)
+				rw_check(findtext(col.mount_refusal(null, S), "open air"), "a floor built over the stand stops the rocket rising ([col.mount_refusal(null, S)])")
+				qdel(over)
+			S.storey_fitting_put(s)
+		if (col.mount(null, S))
+			mounted3++
+		else
+			rw_check(FALSE, "storey column section [i] mounts: [col.mount_refusal(null, S)]")
+	rw_check(mounted3 == sections3.len, "every section mounts up the storey column ([mounted3]/[sections3.len])")
+	var/obj/structure/rocket_storey/up1 = rocket_storey_at(stand_turf, 1)
+	var/obj/structure/rocket_storey/up2 = rocket_storey_at(stand_turf, 2)
+	rw_check(up1 && up2 && up1.invisibility == storey_hide_level(1), "the rocket's body stands on storeys 1 and 2 of the stand's tile")
+	rw_check(up2 && up2.stand() == col, "a body storey finds its stand on its own tile")
+	var/obj/structure/crewed_lander/modular_rocket/R3 = col.rocket()
+	rw_check(R3 && R3.complete(), "the storey column stacks a finished rocket")
+	var/obj/structure/rocket_section/top3 = col.take_down(null)
+	rw_check(top3 && top3.loc == side && storey_of(top3) == 2 && !R3.complete(), "the top section comes down onto the floor of its storey")
+	rw_check(col.mount(null, top3) && R3.complete() && !top3.storey_fitting, "and goes back up")
+	qdel(R3)
+	rw_check(!rocket_storey_at(stand_turf, 1) && !rocket_storey_at(stand_turf, 2), "a launched rocket takes its body storeys with it")
+	map.storeys_replace_levels = FALSE
+
 /proc/rw_run()
 	try
 		rw_checks()
