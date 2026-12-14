@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'b928f3aa7c419bdf306366bef4f588e22cb0cc31'
+WIKI_REVIEWED_REVISION = '799f0d083cb411b1c815bc18cfef01641261ee7e'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -129,9 +129,9 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Knowing_People.md': ('64d10a570b98a8f2d874806a0d7e618106aa6e9e04a9de29c3ff3752464f0cff', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('5e4aed1e27c0083b27785baa1478c7db122cc25c7599ad63d3aa1d8881eadc8d', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('1c78f6dd880d88035d2960c582a1b712055ebc75c2a66956107bf590ae1f32d6', 'construction build building walls roof floor'),
+    'guides/Guide_to_Construction.md': ('5fdae329f52bc320316debbef5d3136fdc53ca123f6fbc1ac90ac094a0f15661', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('968efbb3de6ab011ace618547af2e99ef2826d53b332111d762a1e05abc6df13', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
-    'guides/Guide_to_Lighting.md': ('62fa14b5e159641c0fa7102d4d61285f3f500f0d8e91c08b0e797fe6a25aa09d', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
+    'guides/Guide_to_Lighting.md': ('ab6fb4e7f243472afbed265742b87f17d71426ba0616e815f103745832cd2431', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
     'guides/Guide_to_Cooking.md': ('195d957fbac69198549240c6b1991e5e1892c76e87cc5a5efaec9e429f520fcb', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),

@@ -1797,8 +1797,9 @@ RECIPE: /material/stone/,runway,/obj/covers/roads/modern/runway,1,0,1,1,roads,12
 //*************| STONE 'STATUE' & WINDOWS |***************
 
 RECIPE: /material/stone/,stone statue,/obj/structure/religious/statue,15,250,1,1,religious & decoration,10,0,0,8,stone
-RECIPE: /material/stone/,stone window,/obj/structure/window_frame/stone,5,140,1,1,construction,18,0,0,8,null
-RECIPE: /material/stone/,full stone window,/obj/structure/window_frame/stonefull,5,140,1,1,construction,18,0,0,8,null
+RECIPE: /material/stone/,stone window,/obj/structure/window_frame/joined/stonebrick,5,140,1,1,construction,18,0,0,8,null
+RECIPE: /material/stone/,high stone window,/obj/structure/window_frame/joined/stonebrick/high,5,140,1,1,construction,18,0,0,8,null
+RECIPE: /material/stone/,low stone window,/obj/structure/window_frame/joined/stonebrick/low,5,140,1,1,construction,18,0,0,8,null
 
 //*************| STONE PRODUCTION BUILDINGS & ECONOMY |***************
 
@@ -2021,6 +2022,8 @@ RECIPE: /material/glass/,small lightbulb frame,/obj/structure/lamp/lamp_small,2,
 RECIPE: /material/glass/,light tube frame,/obj/structure/lamp/lamp_big,3,55,0,1,electrical,115,0,0,8,null
 RECIPE: /material/glass/,light tube,/obj/item/lightbulb/tube,1,55,0,1,electrical,115,0,0,8,null
 RECIPE: /material/glass/,lightbulb,/obj/item/lightbulb,2,55,0,1,electrical,115,0,0,8,null
+RECIPE: /material/electronics/,LED bulb,/obj/item/lightbulb/led,1,55,0,1,electrical,235,0,0,8,null
+RECIPE: /material/electronics/,LED tube,/obj/item/lightbulb/tube/led,1,55,0,1,electrical,235,0,0,8,null
 
 //*************| GLASS CHEMISTRY |***************
 
@@ -2269,8 +2272,13 @@ RECIPE: /material/iron/,gas standard lamp,/obj/structure/light_fixture/gas/gas_s
 RECIPE: /material/iron/,ceiling pendant light,/obj/structure/light_fixture/electric/pendant,2,60,1,1,lighting,0,0,0,8,null
 RECIPE: /material/brass/,electric chandelier,/obj/structure/light_fixture/electric/chandelier,6,180,1,1,lighting,0,0,0,8,null
 RECIPE: /material/brass/,electric wall sconce,/obj/structure/light_fixture/electric/wall_sconce,2,60,0,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,light switch,/obj/structure/light_switch,1,30,0,1,lighting,0,0,0,8,null
 RECIPE: /material/iron/,electric standard lamp,/obj/structure/light_fixture/electric/standard_lamp,3,90,1,1,lighting,0,0,0,8,null
 RECIPE: /material/steel/,fluorescent tube fitting,/obj/structure/light_fixture/electric/tube_fitting,2,60,1,1,lighting,0,0,0,8,null
+RECIPE: /material/plastic/,LED ceiling panel,/obj/structure/light_fixture/electric/led/panel,2,60,1,1,lighting,0,0,0,8,null
+RECIPE: /material/plastic/,LED downlight,/obj/structure/light_fixture/electric/led/downlight,1,45,1,1,lighting,0,0,0,8,null
+RECIPE: /material/plastic/,LED wall light,/obj/structure/light_fixture/electric/led/wall_light,1,45,0,1,lighting,0,0,0,8,null
+RECIPE: /material/steel/,LED street lamp,/obj/structure/light_fixture/electric/led/street_lamp,4,120,1,1,lighting,0,0,0,8,null
 RECIPE: /material/copper/,small copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_small,3,90,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,large copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_large,5,120,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,rendering kettle,/obj/structure/reagent_dispensers/rendering_kettle,10,200,1,1,production,0,0,0,8,null
@@ -2915,7 +2923,9 @@ RECIPE: /material/wood/soft/,wood stairs,/obj/covers/wood/stairs,2,35,1,1,constr
 RECIPE: /material/wood/soft/,timber ramp,/obj/covers/wood/ramp,2,35,1,1,construction,18,0,0,8,null
 RECIPE: /material/wood/soft/,fancy wood floor,/obj/covers/fancywood,1.5,25,1,1,construction,42,0,0,8,null
 
-RECIPE: /material/wood/soft/,window,/obj/structure/window_frame,5,80,1,1,construction,18,0,0,8,null
+RECIPE: /material/wood/soft/,window,/obj/structure/window_frame/joined,5,80,1,1,construction,18,0,0,8,null
+RECIPE: /material/wood/soft/,high window,/obj/structure/window_frame/joined/high,5,80,1,1,construction,18,0,0,8,null
+RECIPE: /material/wood/soft/,low window,/obj/structure/window_frame/joined/low,5,80,1,1,construction,18,0,0,8,null
 
 RECIPE: /material/wood/,straw wall,/obj/covers/straw_wall,1,90,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,log wall,/obj/covers/wood_wall/log_build,1,40,1,1,construction,25,0,0,8,null

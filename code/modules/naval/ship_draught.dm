@@ -74,7 +74,7 @@
 	"P" = list("name" = "hand bilge pump", "path" = /obj/structure/cellar_pump/lever, "cost" = list("iron" = 6), "load" = 0.5, "decks" = TRUE),
 	"W" = list("name" = "plank wall", "path" = /obj/covers/wood_wall/adjustable, "cost" = list("wood" = 2, "planks" = 4), "load" = 0.3, "decks" = TRUE, "carries" = 1),
 	"D" = list("name" = "door", "path" = /obj/structure/simple_door/key_door/anyone/wood, "cost" = list("wood" = 5), "load" = 0.5, "turns" = TRUE, "decks" = TRUE),
-	"G" = list("name" = "window", "path" = /obj/structure/window_frame, "cost" = list("wood" = 5), "load" = 0.1, "decks" = TRUE),
+	"G" = list("name" = "window", "path" = /obj/structure/window_frame/joined, "cost" = list("wood" = 5), "load" = 0.1, "decks" = TRUE),
 	"C" = list("name" = "wood crate", "path" = /obj/structure/closet/crate/empty, "cost" = list("wood" = 5), "load" = 0.5, "decks" = TRUE),
 	"B" = list("name" = "bed", "path" = /obj/structure/bed/wood, "cost" = list("wood" = 4), "load" = 0.1, "decks" = TRUE),
 	// Everything else a built hull takes aboard and works afloat.

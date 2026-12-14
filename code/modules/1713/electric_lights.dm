@@ -10,8 +10,14 @@
 // on, it checks its power on a timer: it goes dark when the grid can't feed it
 // and comes back on its own when power returns. Alt-click takes the bulb out
 // while it is switched off.
+//
+// LED lights (phase 5, Consumer Electronics): an LED bulb or tube fits the same
+// socket as the old kind and draws a quarter of the power, with a whiter light.
+// The LED fixtures come with LEDs fitted.
 
 #define ELECTRIC_LIGHT_CHECK (10 SECONDS)
+#define LED_POWER_FACTOR 0.25
+#define LED_LIGHT_COLOR "#F4F8FF"
 
 /obj/structure/light_fixture/electric
 	name = "electric light"
@@ -26,12 +32,19 @@
 	var/bulb_broken = FALSE
 	/// TRUE when its switch is on; it shines while switched on and powered.
 	var/switched_on = FALSE
+	/// TRUE when the fitted bulb or tube is an LED.
+	var/bulb_led = FALSE
+
+/obj/structure/light_fixture/electric/New()
+	..()
+	apply_bulb_kind()
 
 /obj/structure/light_fixture/electric/persistence_runtime_var(key)
 	return key == "powersource" || key == "lit" || ..()
 
 /obj/structure/light_fixture/electric/after_load()
 	..()
+	apply_bulb_kind()
 	if (switched_on)
 		switch_on()
 
@@ -49,6 +62,19 @@
 		icon_state = "[base_state]_on"
 	else
 		icon_state = base_state
+
+/// Sets its power need and light colour for the kind of bulb fitted: an LED draws a quarter of the power.
+/obj/structure/light_fixture/electric/proc/apply_bulb_kind()
+	if (bulb_fitted && bulb_led)
+		powerneeded = initial(powerneeded) * LED_POWER_FACTOR
+		light_color = LED_LIGHT_COLOR
+	else
+		powerneeded = initial(powerneeded)
+		light_color = initial(light_color)
+
+/// Returns the bulb or tube name for messages.
+/obj/structure/light_fixture/electric/proc/bulb_name()
+	return "[bulb_led ? "LED " : ""][bulb_type == "ltube" ? "light tube" : "lightbulb"]"
 
 /// Returns the cable that feeds this fixture, or null: the wall chase behind a wall light, else a cable on its own tile and storey.
 /obj/structure/light_fixture/electric/proc/feed_cable()
@@ -90,6 +116,7 @@
 /// TRUE when a working bulb is fitted and the feeding cable powers it.
 /obj/structure/light_fixture/electric/proc/power_ok()
 	if (!bulb_fitted || bulb_broken)
+		release_feed()
 		return FALSE
 	if (!connect_feed())
 		return FALSE
@@ -139,7 +166,9 @@
 	if (!bulb_fitted)
 		to_chat(user, "It has no [bulb_type == "ltube" ? "light tube" : "lightbulb"] in it.")
 	else if (bulb_broken)
-		to_chat(user, "Its [bulb_type == "ltube" ? "light tube" : "lightbulb"] is broken.")
+		to_chat(user, "Its [bulb_name()] is broken.")
+	else if (bulb_led)
+		to_chat(user, "It has an [bulb_name()] in it.")
 	var/obj/structure/cable/C = feed_cable()
 	if (!C)
 		to_chat(user, mount == "wall" ? "No cable reaches it: run one through the wall behind it or along its tile." : "No cable reaches it: run one along its tile, under the floor or through the ceiling above.")
@@ -155,6 +184,8 @@
 		else
 			bulb_fitted = TRUE
 			bulb_broken = L.broken
+			bulb_led = L.led
+			apply_bulb_kind()
 			qdel(L)
 			to_chat(user, SPAN_NOTICE("You fit \the [L] into \the [src]."))
 			if (switched_on)
@@ -186,11 +217,17 @@
 	if (!bulb_fitted)
 		to_chat(user, SPAN_NOTICE("\The [src] has no bulb in it."))
 		return
-	var/bulb_path = bulb_type == "ltube" ? (bulb_broken ? /obj/item/lightbulb/tube/broken : /obj/item/lightbulb/tube) : (bulb_broken ? /obj/item/lightbulb/broken : /obj/item/lightbulb)
+	var/bulb_path
+	if (bulb_type == "ltube")
+		bulb_path = bulb_broken ? /obj/item/lightbulb/tube/broken : (bulb_led ? /obj/item/lightbulb/tube/led : /obj/item/lightbulb/tube)
+	else
+		bulb_path = bulb_broken ? /obj/item/lightbulb/broken : (bulb_led ? /obj/item/lightbulb/led : /obj/item/lightbulb)
 	var/obj/item/lightbulb/L = new bulb_path(get_turf(user))
 	user.put_in_hands(L)
 	bulb_fitted = FALSE
 	bulb_broken = FALSE
+	bulb_led = FALSE
+	apply_bulb_kind()
 	update_icon()
 	to_chat(user, SPAN_NOTICE("You take \the [L] out of \the [src]."))
 
@@ -198,6 +235,7 @@
 	if (bulb_fitted && !bulb_broken && prob(50))
 		bulb_broken = TRUE
 		lit = FALSE
+		release_feed()
 		update_fixture_light()
 		visible_message(SPAN_WARNING("\The [src]'s bulb shatters!"))
 		playsound(src, 'sound/effects/hit_on_shattered_glass.ogg', 70, TRUE)
@@ -246,4 +284,59 @@
 	mount = "floor"
 	lit_range = 6
 
+// LED bulbs and tubes (Consumer Electronics).
+/obj/item/lightbulb/led
+	name = "LED bulb"
+	desc = "A lightbulb with LEDs under a frosted dome. It fits an ordinary lightbulb socket and draws a quarter of the power."
+	icon = 'icons/obj/light_fixtures.dmi'
+	icon_state = "led_bulb"
+	led = TRUE
+
+/obj/item/lightbulb/tube/led
+	name = "LED tube"
+	desc = "A light tube lined with LEDs. It fits an ordinary light tube fitting and draws a quarter of the power."
+	icon = 'icons/obj/light_fixtures.dmi'
+	icon_state = "led_tube"
+	led = TRUE
+
+// LED fixtures (Consumer Electronics): they come with LEDs fitted.
+/obj/structure/light_fixture/electric/led
+	bulb_led = TRUE
+
+/obj/structure/light_fixture/electric/led/panel
+	name = "LED ceiling panel"
+	desc = "A flat square panel set into the ceiling, lit by an LED tube behind a white diffuser. It is fed from a cable on its tile or in the ceiling above. An empty hand works its switch."
+	icon_state = "led_panel"
+	base_state = "led_panel"
+	mount = "ceiling"
+	lit_range = 9
+	bulb_type = "ltube"
+
+/obj/structure/light_fixture/electric/led/downlight
+	name = "LED downlight"
+	desc = "A small round light set flush into the ceiling, with an LED bulb behind its lens. It is fed from a cable on its tile or in the ceiling above. An empty hand works its switch."
+	icon_state = "led_downlight"
+	base_state = "led_downlight"
+	mount = "ceiling"
+	lit_range = 7
+
+/obj/structure/light_fixture/electric/led/wall_light
+	name = "LED wall light"
+	desc = "A slim wall light that throws an LED bulb's light up and down the wall. It is fed from the cable in the wall behind it. An empty hand works its switch."
+	icon_state = "led_wall_light"
+	base_state = "led_wall_light"
+	mount = "wall"
+	lit_range = 7
+
+/obj/structure/light_fixture/electric/led/street_lamp
+	name = "LED street lamp"
+	desc = "A slender steel post with a flat LED head that lights the street around it. It is fed from a cable buried under its tile or run along it. An empty hand works its switch."
+	icon_state = "led_street_lamp"
+	base_state = "led_street_lamp"
+	mount = "floor"
+	lit_range = 9
+	powerneeded = 2
+
 #undef ELECTRIC_LIGHT_CHECK
+#undef LED_POWER_FACTOR
+#undef LED_LIGHT_COLOR

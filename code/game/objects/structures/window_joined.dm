@@ -61,6 +61,19 @@
 	glazed_type = /obj/structure/window/classic/joined/stonebrick
 	fill_stack = /obj/item/stack/material/stonebrick
 
+// Built high or low from a recipe.
+/obj/structure/window_frame/joined/high
+	window_height = "high"
+
+/obj/structure/window_frame/joined/low
+	window_height = "low"
+
+/obj/structure/window_frame/joined/stonebrick/high
+	window_height = "high"
+
+/obj/structure/window_frame/joined/stonebrick/low
+	window_height = "low"
+
 /obj/structure/window/classic/joined
 	name = "plank wall window"
 	desc = "A glazed window through a plank wall."
@@ -202,6 +215,8 @@
 /proc/joined_window_refresh_around(turf/site)
 	if (!site)
 		return
+	for (var/obj/structure/simple_door/D in site)
+		D.window_door_restyle()
 	for (var/checkdir in cardinal)
 		var/turf/T = get_step(site, checkdir)
 		if (!T)
@@ -306,6 +321,7 @@
 
 /obj/structure/window_frame/joined/check_relatives(var/update_self = FALSE, var/update_others = FALSE)
 	join_neighbours(src, TRUE, joined_window_state(family, "winframe", window_height), update_self, update_others)
+	joined_window_restyle_fittings(src)
 
 /obj/structure/window_frame/joined/can_join_with(var/atom/W)
 	return joined_window_joins(family, W)
@@ -426,6 +442,7 @@
 
 /obj/structure/window/classic/joined/check_relatives(var/update_self = FALSE, var/update_others = FALSE)
 	join_neighbours(src, TRUE, basestate, update_self, update_others)
+	joined_window_restyle_fittings(src)
 
 /obj/structure/window/classic/joined/can_join_with(var/atom/W)
 	return joined_window_joins(family, W)
@@ -536,3 +553,71 @@
 	set category = null
 	set src in oview(1)
 	joined_window_cut(src, usr)
+
+// ---- Casements and shutters ----------------------------------------------
+// A casement or shutters standing in a joined window take the art drawn for
+// its opening (icons/obj/doors/window_fittings_joined.dmi): one state per
+// kind, height and join mask, with the fitting's inside face as its dir.
+
+/// The joined window frame or glazed window on T, or null.
+/proc/joined_window_on(turf/T)
+	if (!T)
+		return null
+	for (var/obj/structure/window_frame/joined/F in T)
+		if (!QDELETED(F))
+			return F
+	for (var/obj/structure/window/classic/joined/G in T)
+		if (!QDELETED(G))
+			return G
+	return null
+
+/// The join mask at the end of A's icon state.
+/proc/joined_window_mask(atom/A)
+	var/s = "[A.icon_state]"
+	var/i = length(s)
+	while (i > 0)
+		var/c = text2ascii(s, i)
+		if (c < 48 || c > 57)
+			break
+		i--
+	return text2num(copytext(s, i + 1)) || 0
+
+/// Redraws the window fittings on A's tile after A's join mask changed.
+/proc/joined_window_restyle_fittings(atom/A)
+	var/turf/T = get_turf(A)
+	if (!T)
+		return
+	for (var/obj/structure/simple_door/D in T)
+		D.window_door_restyle()
+
+/// Why user can't climb through the casement C in a joined window, or null if they can.
+/proc/joined_window_climb_refusal(obj/structure/simple_door/C, mob/living/user)
+	var/atom/W = joined_window_on(get_turf(C))
+	if (!W)
+		return null
+	var/window_height = W:window_height
+	if (window_height == "high")
+		return "The window is too high up to climb through."
+	if (window_height == "low" && !(user.lying || user.resting || user.prone))
+		return "The window is down at the floor. Lie down to crawl through it."
+	return null
+
+/// Picks the art for this window fitting from the window it stands in. Doors that are not window fittings are left alone.
+/obj/structure/simple_door/proc/window_door_restyle()
+	if (!is_window_door())
+		return
+	var/kind = initial(icon_state)
+	var/atom/W = joined_window_on(get_turf(src))
+	var/mask = W ? joined_window_mask(W) : 0
+	if (W && !((mask & (NORTH|SOUTH)) && (mask & (EAST|WEST))))
+		var/window_height = W:window_height
+		icon = 'icons/obj/doors/window_fittings_joined.dmi'
+		basic_icon = "[kind][window_height ? "_[window_height]" : ""][mask]"
+		var/face = inner_dir
+		if (!(face in cardinal))
+			face = joined_window_runs_north_south(W) ? EAST : SOUTH
+		set_dir(face)
+	else
+		icon = initial(icon)
+		basic_icon = kind
+	update_icon()
