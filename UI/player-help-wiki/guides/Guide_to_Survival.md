@@ -37,6 +37,20 @@ Out of doors you feel more than the air's temperature, and your body warms or co
 
 When the wind, humid heat or sun is getting to you, you are told so, and what would help. A thermometer still reads the air itself.
 
+### Gear for extreme cold and heat
+
+With Synthetic Fabrics knowledge you can sew gear for the harshest climates:
+
+| Item | Made from | Worn |
+| --- | --- | --- |
+| Polar expedition suit | 8 nylon and 3 wool cloth | over clothing, hood included |
+| Polar mittens | 2 nylon and 1 wool cloth | on the hands |
+| Insulated polar boots | 4 rubber and 1 wool cloth | on the feet |
+| Cooling vest | 3 nylon and 2 plastic | attached to your uniform |
+
+- **Polar gear.** Ordinary clothing can keep off at most 90% of the cold, however many layers you wear. Polar gear keeps off most of what gets through: in the full set of suit, mittens and boots you lose heat about ten times more slowly than in a good coat. Its shell keeps out the wind and most of the wet, so rain and snow hardly weaken it. The suit traps your body heat once the air is above about 5 C, and in warm weather you overheat in it and get thirsty fast. Take it off indoors.
+- **Cooling vest.** When the heat you feel is above 27 C, its ice packs take up to 12 C off, but never below 24 C. Full packs last about 30 minutes of heat; examine the vest to see how much is left. Click it with a block of ice to refill it completely, or with a snow pile for about 10 minutes. Worn in frost, the packs slowly freeze again.
+
 ## Storms
 
 For how lows, highs, wind and fog work together, see [Weather and Climate](Guide_to_Weather.md).
@@ -205,6 +219,7 @@ A fire burns its tile for a short while, hurts and ignites anyone standing in it
 - **Fire hose reel**: a hose drum built from 10 steel and a shaft with Machined Tools knowledge. Build it right beside a sink or a well, which is where its water comes from; a puddle or a dried-up sink will not do. Take the nozzle and spray exactly as with the hand pump engine. The hose reaches seven tiles from the reel, and it keeps spraying for as long as the sink or well has water.
 - **Steam fire engine**: built from 25 iron, 2 wheels and a shaft with Steam Power knowledge. Stoke its firebox with coal, charcoal or wood (a full firebox keeps steam up for about 20 minutes); with the firebox cold it does not pump. Fill its tub (800 units) by bucket or stand it beside an open fire hydrant, take the nozzle and spray as with the hand pump. Its jets land up to eight tiles away and its hose reaches six tiles from the engine.
 - **Fire hydrant**: an iron standpipe built from 8 iron with Steam Power knowledge. Click it to open or shut the valve. Built beside running water (a river, a filled aqueduct, a tap, a fountain or a sink) it never runs dry; otherwise it holds up to 600 units that pumped water pipes can fill. A steam fire engine or fire hose reel standing beside an open hydrant draws its water there.
+- **Fire proximity suit and hood**: an aluminized coat made from 6 nylon and 3 aluminium, and a hood with a gold visor made from 3 nylon, 1 aluminium and 1 glass, both with Synthetic Fabrics knowledge. Worn together they keep the heat of even the fiercest fire off your head, body, arms and legs, so you can work right at the flames. Your hands and feet are still exposed unless you protect them.
 - **Fire extinguisher**: made from 7 steel with Machined Tools knowledge, and empty until you fill it with water at a sink or well. Hold it with your other hand free and click toward the fire: each burst puts out every fire and every burning person or animal on the three tiles in front of you, and walls stop it. A full one holds twelve bursts; examine it to see how many are left.
 
 Stand beside the fire, never in it, and work along the edge that is moving toward what you want to save.
