@@ -472,11 +472,14 @@
 	// Indoors: the roof images of the building the body stands in, which the
 	// viewer does not hold (image = TRUE). Never saved.
 	var/tmp/list/roofs_hidden
+	// Indoors: the naturally covered turfs (caves) joined to that building,
+	// turf = TRUE (roof_building_images). Never saved.
+	var/tmp/list/roofs_hidden_cover
 
 // Roof images live in the client's image list, which a reconnect or a world
 // load starts empty. The flag alone would be restored from the save.
 /mob/living/human/persistence_runtime_var(key)
-	return key == "roofs_removed" || key == "roofs_client" || key == "roofs_hidden" || key == "character_picker_waking" || ..()
+	return key == "roofs_removed" || key == "roofs_client" || key == "roofs_hidden" || key == "roofs_hidden_cover" || key == "character_picker_waking" || ..()
 
 /client/var/tmp/list/turret_images_shown
 
@@ -613,7 +616,9 @@
 
 // viewer owns the images list. Outdoors it holds every roof image; indoors it
 // holds every roof except the building the body stands in (roofs_hidden), so
-// other buildings keep their roofs. Indoors with no turf hides every roof.
+// other buildings keep their roofs. A building joins through natural cave
+// cover too, so roofs built around a room dug into a mountain hide with it.
+// Indoors with no turf hides every roof.
 // A new or reconnected client has no roof images yet, even when a world load
 // restored roofs_removed from an older client.
 /// Shows or hides the static roof images for viewer, depending on whether they are inside at where.
@@ -625,16 +630,20 @@
 		images |= roofs_list
 		roofs_removed = FALSE
 		roofs_hidden = null
+		roofs_hidden_cover = null
 	var/list/want = null
+	var/list/cover = null
 	if (inside)
 		if (!where)
 			want = list()
 			for (var/image/I in roofs_list)
 				want[I] = TRUE
-		else if (roofs_hidden && roof_building_holds(roofs_hidden, where))
+		else if ((roofs_hidden || roofs_hidden_cover) && roof_building_holds(roofs_hidden, where, roofs_hidden_cover))
 			return
 		else
-			want = roof_building_images(where)
+			cover = list()
+			want = roof_building_images(where, cover_out = cover)
+	roofs_hidden_cover = length(cover) ? cover : null
 	if (!want && !roofs_hidden)
 		return
 	if (roofs_hidden)

@@ -291,7 +291,9 @@
 	for (var/mob/living/human/H in human_mob_list)
 		if (!H.client || H.client != H.roofs_client || H.roofs_removed)
 			continue
-		if (H.roofs_hidden && roof_joins_hidden(src, H.roofs_hidden))
+		if ((H.roofs_hidden || H.roofs_hidden_cover) && roof_joins_hidden(src, H.roofs_hidden, H.roofs_hidden_cover))
+			if (!H.roofs_hidden)
+				H.roofs_hidden = list()
 			H.roofs_hidden[roof_overlay] = TRUE
 		else
 			H.client.images += roof_overlay
@@ -324,17 +326,35 @@
 		sun_wall_geometry_changed(site)
 		storey_shadow_refresh_around(site) // multiz/storey_exterior.dm
 
+// Natural cover (a cave or mountain area the map made indoors) is not built
+// over, so it has no /obj/roof to join through. A room dug into a mountain
+// with roofs built around its mouth is still one building: the flood crosses
+// open naturally covered tiles within ROOF_COVER_REACH of where it started.
+#define ROOF_COVER_REACH 10
+
+/// Returns TRUE when T is an open tile under natural cover: an indoor area with no built roof.
+/proc/roof_natural_cover(turf/T)
+	if (!T || T.density || (locate(/obj/roof) in T))
+		return FALSE
+	for (var/obj/covers/C in T) // a built wall in the cave closes it off
+		if (C.density)
+			return FALSE
+	var/area/A = T.loc
+	return A && A.location == AREA_INSIDE
+
 // The roof images of one building: every roof joined to the one over start
 // (or, with none there, over a neighbouring tile) through roofed cardinal
-// neighbours. Associative, image = TRUE. Bounded by limit turfs.
+// neighbours and open naturally covered tiles near start. Associative,
+// image = TRUE. Bounded by limit turfs. cover_out, when given, gets the
+// naturally covered turfs crossed (turf = TRUE).
 /// Returns the roof overlay images of the connected building roof starting at start, up to limit tiles.
-/proc/roof_building_images(turf/start, limit = 4096)
+/proc/roof_building_images(turf/start, limit = 4096, list/cover_out = null)
 	. = list()
 	if (!start)
 		return
 	var/list/queue = list()
 	var/list/seen = list()
-	if (locate(/obj/roof) in start)
+	if ((locate(/obj/roof) in start) || roof_natural_cover(start))
 		queue += start
 		seen[start] = TRUE
 	else
@@ -346,26 +366,41 @@
 	var/i = 1
 	while (i <= queue.len)
 		var/turf/T = queue[i++]
+		var/roofed = FALSE
 		for (var/obj/roof/R in T)
+			roofed = TRUE
 			if (R.roof_overlay)
 				.[R.roof_overlay] = TRUE
+		if (!roofed && cover_out)
+			cover_out[T] = TRUE
 		if (queue.len >= limit)
 			continue
 		for (var/d in cardinal)
 			var/turf/N = get_step(T, d)
-			if (N && !seen[N] && (locate(/obj/roof) in N))
+			if (!N || seen[N])
+				continue
+			if (locate(/obj/roof) in N)
+				queue += N
+				seen[N] = TRUE
+			else if (abs(N.x - start.x) <= ROOF_COVER_REACH && abs(N.y - start.y) <= ROOF_COVER_REACH && roof_natural_cover(N))
 				queue += N
 				seen[N] = TRUE
 
+#undef ROOF_COVER_REACH
+
 // Whether the body at T is still under (or beside) the hidden building.
-/// Returns TRUE when turf T has a roof whose overlay is in the hidden list.
-/proc/roof_building_holds(list/hidden, turf/T)
+/// Returns TRUE when turf T has a roof whose overlay is in the hidden list, or is naturally covered ground in cover.
+/proc/roof_building_holds(list/hidden, turf/T, list/cover = null)
 	var/found = FALSE
 	for (var/obj/roof/R in T)
 		found = TRUE
-		if (hidden[R.roof_overlay])
+		if (hidden && hidden[R.roof_overlay])
 			return TRUE
 	if (found)
+		return FALSE
+	if (cover && cover[T])
+		return TRUE
+	if (!hidden)
 		return FALSE
 	for (var/d in cardinal)
 		for (var/obj/roof/R in get_step(T, d))
@@ -374,11 +409,18 @@
 	return FALSE
 
 // Whether a new roof touches a building whose roof a viewer has hidden.
-/// Returns TRUE when roof R touches a neighbouring roof whose overlay is in the hidden list.
-/proc/roof_joins_hidden(obj/roof/R, list/hidden)
+/// Returns TRUE when roof R touches a neighbouring roof whose overlay is in the hidden list, or naturally covered ground in cover.
+/proc/roof_joins_hidden(obj/roof/R, list/hidden, list/cover = null)
+	if (cover && cover[R.loc])
+		return TRUE
 	for (var/d in cardinal)
-		for (var/obj/roof/N in get_step(R, d))
-			if (hidden[N.roof_overlay])
+		var/turf/N = get_step(R, d)
+		if (cover && cover[N])
+			return TRUE
+		if (!hidden)
+			continue
+		for (var/obj/roof/NR in N)
+			if (hidden[NR.roof_overlay])
 				return TRUE
 	return FALSE
 

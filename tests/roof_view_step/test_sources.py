@@ -48,8 +48,8 @@ class RoofViewStep(unittest.TestCase):
 
     def test_same_building_is_cheap(self):
         body = proc(HELPERS, '/mob/living/human/proc/sync_static_roofs(')
-        held = body.index('roof_building_holds(roofs_hidden, where)')
-        self.assertLess(held, body.index('roof_building_images(where)'))
+        held = body.index('roof_building_holds(roofs_hidden, where, roofs_hidden_cover)')
+        self.assertLess(held, body.index('roof_building_images(where, cover_out = cover)'))
         self.assertIn('\t\t\treturn\n', body[held:])
 
     def test_indoors_hides_only_its_building(self):
@@ -57,6 +57,15 @@ class RoofViewStep(unittest.TestCase):
         self.assertIn('images |= roofs_hidden', body)
         self.assertIn('images -= want', body)
         self.assertNotIn('images -= roofs_list', body)
+
+    def test_building_joins_through_natural_cover(self):
+        roofs = (ROOT / 'code/game/objects/roof_stuff.dm').read_text(encoding='utf-8')
+        body = proc(roofs, '/proc/roof_building_images(')
+        self.assertIn('roof_natural_cover(N)', body)
+        self.assertIn('ROOF_COVER_REACH', body)
+        cover = proc(roofs, '/proc/roof_natural_cover(')
+        self.assertIn('A.location == AREA_INSIDE', cover)
+        self.assertIn('T.density', cover)
 
 if __name__ == '__main__':
     unittest.main()
