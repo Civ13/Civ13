@@ -145,7 +145,9 @@ class RuleTests(unittest.TestCase):
         for fine in ('BWAAAAARK BWAK BWAK BWAK!', 'They had had enough of that that day.',
                      'hah hah hah hah, baka ne', 'Combines inputs with AND, OR or XOR as set.'):
             self.assertEqual(rules(fine, doubled_word_ok=['had', 'that']), [], fine)
-        self.assertEqual(rules('<big>Area Capture</big><br>Capture the Senate to gain points for your team.'), [])
+        heading = MODULE.clean('<big>Area Capture</big><br>Capture the Senate to gain points for your team.')
+        self.assertIn('Capture\n', heading)
+        self.assertEqual(rules(heading), [])
 
     def test_missing_space(self):
         self.assertEqual(rules('The Soviets hold the hill.The Mujahideen take the station!'), ['missing_space'])
