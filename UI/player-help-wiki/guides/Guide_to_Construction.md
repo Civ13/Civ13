@@ -1074,6 +1074,7 @@ How high a building may go depends on its weakest support:
 
 | Supports | Carry up to |
 | --- | --- |
+| Jail bars, wood or steel | 1 storey: the roof over a cell and nothing above it |
 | Straw, bamboo, paper, cloth, particle board, earth and snow walls, and tents | 2 storeys |
 | Timber walls such as log and plank walls, wooden and Nordic roof supports, doors | 4 storeys |
 | Clay brick walls | 6 storeys |

@@ -120,6 +120,10 @@ Water reaches the pieces about once a minute, and everything beside a wet piece 
 - A **mill wheel** beside a channel turns as a mill race, even away from a river.
 - A clogged **sewer drain** beside a channel is flushed clear.
 
+**An intake only brings so much water.** Each minute an intake brings enough to fill six fountains by a third, and a noria enough for four. Fountains, taps, baths, cisterns and plumbed fixtures take what they need out of that in the order the water reaches them: the ones nearest the intake fill first, and the far end of a long line waits its turn. A full fountain takes nothing, a bath takes a little every minute to stay full, and mill races, canals and drains cost nothing. A second intake on the same line adds its water.
+
+**A low river brings less.** Where rivers rise and fall, a river with no rain runs low through a summer or a dry season, and an intake on it then brings half its usual water. In a drought, when a heat wave sits over the river's country as well, it brings a quarter. Rain on the river brings it back. Examine the intake: it says when the river is low, and when it could not fill everything along its channels. Build a cistern or two while the river is high, and put the fountains people need most nearest the intake.
+
 Keep bodies and waste out of the channels. Anything rotting in a piece fouls all the water below it, and foul water from a fountain or bath can make people ill until the channel is cleaned. Breaking any piece cuts off the water to everything below it, so guard the line in a war.
 
 ### Planning waterworks on paper

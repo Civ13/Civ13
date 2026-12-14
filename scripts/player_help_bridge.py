@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '16b9edaf44a46663d90e03b2673dbeea9b16f533'
+WIKI_REVIEWED_REVISION = '7c5999421ce8f938bce7274317e6cd706e717a3a'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -129,7 +129,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Knowing_People.md': ('64d10a570b98a8f2d874806a0d7e618106aa6e9e04a9de29c3ff3752464f0cff', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('5e4aed1e27c0083b27785baa1478c7db122cc25c7599ad63d3aa1d8881eadc8d', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('bae02462557e355cfe5032576f8cb3edad62f4a68ff6c1f8df656130bb4206be', 'construction build building walls roof floor'),
+    'guides/Guide_to_Construction.md': ('94bd8d041a48394e8ce074e2ea61510d15b21e8ca52f6400fe8fa9266548ea71', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('968efbb3de6ab011ace618547af2e99ef2826d53b332111d762a1e05abc6df13', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Lighting.md': ('379d4b75e18f8c67ec9ca716959000ca8b76b23903a9cd07bc4e712f6536cf71', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
@@ -140,7 +140,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Ship_Damage_Control.md': ('2693d6b232e66f93836c08400f7d433c56007605e77c9f4f375cbe815e2085a6', 'ship damage control leak hull holed flooding bilge pump bail caulk patch watertight doors tiller'),
     'guides/Guide_to_Smart_Homes.md': ('1a50a368692f8a16e016555362d283ba70736f8108bf594994e6242e470dc167', 'smart home hub speaker lights plugs locks sensors steward voice automation'),
     'guides/Guide_to_Mechanical_Power.md': ('ec1c20159e5dad9a34c7a2cfd276f6cfc6e6fbb7f2d54e9b223fbff1c68a6f2f', 'mechanical power torque shaft shafts line shaft mill wheel windmill treadwheel horse gin belt pulley dynamo electric motor stall stalled gauge bucket elevator canvas belt geared arm newton metres'),
-    'guides/Guide_to_Factory_Automation.md': ('a39b55cedaeeacf0a890a3a3ea05b3ba3ea972d7db93d21164a874b55a000d49', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
+    'guides/Guide_to_Factory_Automation.md': ('da52dfcd3cb86599584b74d36f9f0e126670a66cf00fcb9a979b09303f89d541', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Breeding_and_Genetics.md': ('ec7bc6981c2b7a39393fb50d5b276b2dae486f7a7f01820c028f85be3fec9208', 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation'),
     'guides/Guide_to_Farming.md': ('ed57c14038db08cd07ea7f87ef3cb9f6d5cc3c79b7584b2eea6d3d7e0258ca3c', 'farming farm plant crops soil water frost mulch cloche'),
     'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
@@ -213,9 +213,9 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Computers.md': ('d9a9821e961dbaffa404b27d8d6a35ecc7e58a601612c5b1761aa6b130ea7be8', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),
     'guides/Guide_to_Flint.md': ('7ed155ab6e1da94bdc9e54cb948e434d59341d73325ba8f7d0107d5930c513ad', 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint'),
-    'guides/Guide_to_Floods.md': ('4bbd8a9e9f247d0c72219ea7dc9fce192aefa0310dea10da484ac04eeede1ae4', 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream'),
+    'guides/Guide_to_Floods.md': ('e9aeaa292cf0ff548abd422aeca47229cb28e4254955047410d26daaf58ffd34', 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream'),
     'guides/Guide_to_HUD.md': ('24828d38555a19e0dffe4cb82d4de8f7366ce840e64059e1bc2603ffabdca9d9', 'hud interface scale bigger smaller resize move tiles lock reset widescreen side panel window hover names customize customizing layout status display mfd condition gear dirty context display travel room work dock remember place'),
-    'guides/Guide_to_Industrial_Milling.md': ('db5b9a6e528406826983eebcf58de1f2e29268ebe03f87e27f75cf0e47c621c6', 'industrial milling ball mill stamp battery flotation concentrate tailings ore plant'),
+    'guides/Guide_to_Industrial_Milling.md': ('f5f8fb6f6e0c623cc5ccdf621b568d1412c65258296aa86c92468dcdf9e52310', 'industrial milling ball mill stamp battery flotation concentrate tailings ore plant'),
     'guides/Guide_to_Integrated_Circuits.md': ('01d23f4d3db94d087115db903ee22978c4652a11237df23ec3056ad70d1d2d9f', 'integrated circuits circuit chip chips silicon wafer transistor microprocessor fabrication'),
     'guides/Guide_to_Levers_and_Mechanisms.md': ('a207a4c0fd4ca3d0cf9d229864f3c89526b6c62f22f2529d084b5df23590287d', 'lever levers mechanism mechanisms pressure plate linkage drawbridge trap door gate winch pulley signal'),
     'guides/Guide_to_Map_Making.md': ('e4bb22a8e7ce6c5d2c96162e1f507f657b153adc6563f5f1477e3f63d982e738', 'map maps cartography cartographer sketch sketching blank map draw copy chart survey'),
