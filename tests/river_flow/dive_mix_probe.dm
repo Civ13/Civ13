@@ -29,6 +29,10 @@
 	return
 /mob/living/human/dive_mix_probe/update_inv_wear_mask(update_icons = 1)
 	return
+/mob/living/human/dive_mix_probe/update_inv_wear_suit(update_icons = 1)
+	return
+/mob/living/human/dive_mix_probe/update_inv_back(update_icons = 1)
+	return
 /mob/living/human/dive_mix_probe/New()
 	species = new /datum/species/human
 	return
@@ -210,6 +214,8 @@ var/mix_runtime_error = FALSE
 	P.attack_hand(H)
 	mix_check(P.mix == DIVE_MIX_HELITROX, "an empty hand turns it to helitrox")
 	P.attack_hand(H)
+	mix_check(P.mix == DIVE_MIX_HELIOX, "then to heliox")
+	P.attack_hand(H)
 	mix_check(P.mix == DIVE_MIX_AIR, "and on round to air")
 	var/list/nitrox_cost = P.mix_cost(DIVE_MIX_NITROX)
 	var/list/helitrox_cost = P.mix_cost(DIVE_MIX_HELITROX)
@@ -218,3 +224,51 @@ var/mix_runtime_error = FALSE
 	var/obj/item/pressure_tank/suit_tank = new
 	mix_check(!P.fill(suit_tank, H), "a space suit tank does not fit the panel")
 	mix_check(!P.fill(scuba_set, H) && scuba_set.gas_mix == DIVE_MIX_NITROX, "without power the panel fills nothing")
+
+	// Heliox (saturation_diving.dm): helium and no nitrogen for a scuba diver who is not saturated.
+	var/list/heliox_cost = P.mix_cost(DIVE_MIX_HELIOX)
+	mix_check(heliox_cost[1] == 5 && heliox_cost[2] == 60, "a full heliox fill costs 5 oxygen and 60 helium")
+	scuba_set.set_gas_mix(DIVE_MIX_HELIOX)
+	scuba_set.air_seconds = 1800
+	mix_check(scuba_set.name == "scuba set (heliox)" && H.free_dive_zone_limit() == SEA_ZONE_DEEP, "a heliox set takes scuba to the deep")
+	mix_put(H, far_top, -13)
+	H.free_diving = TRUE
+	H.swim_breath = -1
+	for (var/i = 1, i <= 10, i++)
+		H.handle_drowning()
+	mix_check(H.helium_load == 20 && !H.nitrogen_load, "ten seconds in the deep on heliox: 20 helium and no nitrogen ([H.helium_load] [H.nitrogen_load])")
+	mix_check(H.speech_gas_verb("says") in list("squeaks", "chirps"), "heliox makes the voice squeak")
+	// Saturated: no loads, any sealed suit holds at their depth.
+	H.helium_load = 0
+	H.saturation_zone = SEA_ZONE_ABYSS
+	for (var/i = 1, i <= 10, i++)
+		H.handle_drowning()
+	mix_check(!H.helium_load && !H.nitrogen_load && H.saturation_zone == SEA_ZONE_ABYSS, "a saturated diver in the sea builds no loads and stays saturated")
+	var/obj/item/clothing/suit/pressure_suit/diving/dress = new
+	var/obj/item/clothing/head/pressure_helmet/diving/brass = new
+	var/obj/item/pressure_tank/diving/sat_bottle = new
+	H.wear_mask = null
+	H.wear_suit = dress
+	H.head = brass
+	H.back = sat_bottle
+	mix_check(H.seabed_diving_rating() == SEA_ZONE_ABYSS, "saturated at the abyss, a diving dress holds there")
+	H.saturation_zone = 0
+	mix_check(H.seabed_diving_rating() == SEA_ZONE_SHELF, "out of saturation it is back to the shelf")
+	mix_check(H.speech_gas_verb("says") == "says", "plain air leaves the voice alone")
+	// Coming up out of saturation anywhere but at depth blows the diver apart.
+	H.saturation_zone = SEA_ZONE_DEEP
+	H.free_diving = FALSE
+	mix_put(H, locate(2, 10, 1))
+	H.bends = 0
+	H.handle_drowning()
+	mix_check(!H.saturation_zone && H.bends >= 195, "a saturated diver on dry land gets the bends at once ([H.bends])")
+	H.bends = 0
+	H.stat = CONSCIOUS
+	// The chamber only works in a base on the seabed.
+	var/obj/structure/saturation_chamber/C = new(locate(2, 12, 1))
+	mix_check(!C.depth_zone() && !C.press_down(H) && !H.saturation_zone, "a saturation chamber on land presses nobody down")
+	he = new
+	he.reagents.add_reagent("helium", 50)
+	C.attackby(he, H)
+	mix_check(C.reagents.get_reagent_amount("helium") == 50, "helium empties into the chamber")
+	mix_check(saturation_decompress_time(SEA_ZONE_DEEP) == 1200 && saturation_decompress_time(SEA_ZONE_ABYSS) == 2400, "decompression takes two minutes from the deep and four from the abyss")

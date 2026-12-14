@@ -128,6 +128,7 @@
 #define DIVE_MIX_AIR "air"
 #define DIVE_MIX_NITROX "nitrox"
 #define DIVE_MIX_HELITROX "helitrox"
+#define DIVE_MIX_HELIOX "heliox"
 
 /// Lock-out air cost (submarine_air.dm)
 /// Bank air spent blowing the lock-out chamber dry.

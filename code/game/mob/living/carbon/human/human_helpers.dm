@@ -647,6 +647,8 @@
 	var/water_overlay = FALSE
 /// Handles drowning and breath holding for this human, including decompression sickness.
 /mob/living/human/proc/handle_drowning()
+	if (saturation_zone)
+		saturation_tick() // saturation divers must stay at depth (saturation_diving.dm)
 	if (bends)
 		bends_tick() // decompression sickness (scuba.dm)
 	var/turf/T = get_turf(src)

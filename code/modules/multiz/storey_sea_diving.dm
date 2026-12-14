@@ -325,7 +325,7 @@
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
 	if (!istype(S) || !pressure_suit_sealed() || S.integrity <= 0)
 		return
-	var/over = zone - S.depth_rating
+	var/over = zone - seabed_diving_rating()
 	if (over <= 0)
 		return
 	if (S.wear_down(SEA_STOREY_CRUSH_WEAR * over))

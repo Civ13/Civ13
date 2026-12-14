@@ -2,8 +2,8 @@
 suit and helmet, the one-atmosphere (atmospheric) diving suit and its domed
 helmet, twin air bottles, and the scuba kit (dive mask, swim fins,
 single-cylinder scuba set). The bottles and the scuba set also have nitrox
-(yellow band, green edges) and helitrox (brown over white band) item icons;
-their worn art is the plain set's. Every pixel is placed by this script from a
+(yellow band, green edges), helitrox (brown over white band) and heliox
+(brown and white quarters) item icons; their worn art is the plain set's. Every pixel is placed by this script from a
 fixed palette (Pillow only); no external or generated artwork. The steel, glass
 and orange accent shades are the submarine hull palette, so the hard suit reads
 as part of the same kit.
@@ -610,14 +610,17 @@ NX_G = [(96, 190, 92), (52, 146, 62), (30, 98, 44)]
 NX_Y = [(252, 232, 120), YEL, (186, 150, 34)]
 HE_B = [(170, 112, 62), (132, 84, 44), (90, 56, 30)]
 O2_W = [(250, 250, 246), (224, 226, 224), (164, 170, 176)]
-MIX_BANDS = {'nitrox': (NX_G, NX_Y, NX_Y, NX_G), 'helitrox': (HE_B, HE_B, O2_W, O2_W)}
+MIX_BANDS = {'nitrox': (NX_G, NX_Y, NX_Y, NX_G), 'helitrox': (HE_B, HE_B, O2_W, O2_W),
+             'heliox': ((HE_B, O2_W), (HE_B, O2_W), (O2_W, HE_B), (O2_W, HE_B))}
 
 
 def mix_band(f, mix, x0, x1, y0):
-    """Four-row breathing mix band across a cylinder from x0 to x1, top row y0."""
-    for row, ramp in enumerate(MIX_BANDS[mix]):
+    """Four-row breathing mix band across a cylinder from x0 to x1, top row y0.
+    A row given as a pair of ramps is split down the middle (heliox quarters)."""
+    for row, ramps in enumerate(MIX_BANDS[mix]):
         for x in range(x0, x1 + 1):
             t = (x - x0 + 0.5) / (x1 - x0 + 1)
+            ramp = ramps if isinstance(ramps, list) else ramps[0] if t < 0.5 else ramps[1]
             f.put(x, y0 + row, ramp[0] if t < 0.3 else ramp[1] if t < 0.7 else ramp[2])
 
 
@@ -910,6 +913,8 @@ ITEMS = {
     'scuba_set_helitrox': scuba_item('helitrox'),
     'diving_bottles_nitrox': bottles_item('nitrox'),
     'diving_bottles_helitrox': bottles_item('helitrox'),
+    'scuba_set_heliox': scuba_item('heliox'),
+    'diving_bottles_heliox': bottles_item('heliox'),
     'atmospheric_dive_suit': folded(WORN['atmospheric_dive_suit'][0]),
     'atmospheric_dive_helmet': WORN['atmospheric_dive_helmet'][0].shift(0, 9),
 }
