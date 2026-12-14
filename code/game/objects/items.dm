@@ -89,6 +89,7 @@
 	maxhealth = health
 	if (!istype(src, /obj/item/ammo_casing))
 		register_abandoned_item()
+	storey_made_settle() // storey_world_queries.dm: made up on a storey, it stays there
 
 /obj/item/equipped()
 	reset_abandonment()

@@ -37,6 +37,15 @@
 /mob/living/human/storey_lookups_probe/human_subtile_authority(client/owner)
 	return TRUE
 
+/mob/living/human/storey_lookups_probe/proc/probe_bleed()
+	return new /obj/effect/decal/cleanable/blood(loc)
+
+/obj/structure/storey_lookups_probe_maker
+	anchored = TRUE
+
+/obj/structure/storey_lookups_probe_maker/proc/probe_make()
+	return new /obj/item/weapon/paper(loc)
+
 var/storey_lookups_probe_checks = 0
 
 /proc/storey_lookups_probe_assert(ok, label)
@@ -128,11 +137,49 @@ var/storey_lookups_probe_checks = 0
 	wire.storey_fitting = 0
 	storey_lookups_probe_assert(storey_locate(/obj/structure/cable, PT, ground_table) == wire, "ground_cable_under_ground_table")
 
+/proc/storey_lookups_probe_gaps()
+	// A machine up on the loft puts what it makes on the loft; one on the ground, on the ground.
+	var/turf/MT = locate(9, 11, 1)
+	var/obj/structure/storey_lookups_probe_maker/up_maker = new(MT)
+	up_maker.storey_fitting_put(1)
+	var/obj/item/made_up = up_maker.probe_make()
+	storey_lookups_probe_assert(storey_of(made_up) == 1, "loft_machine_output_on_the_loft")
+	var/obj/structure/storey_lookups_probe_maker/down_maker = new(MT)
+	var/obj/item/made_down = down_maker.probe_make()
+	storey_lookups_probe_assert(storey_of(made_down) == 0, "ground_machine_output_on_the_ground")
+
+	// Blood from someone up on the loft stays on the loft; from someone below, on the ground.
+	var/mob/living/human/storey_lookups_probe/bleeder = storey_lookups_probe_actor(10, 11)
+	bleeder.loft_board(loft_at(locate(10, 11, 1), 1))
+	var/obj/effect/decal/cleanable/up_blood = bleeder.probe_bleed()
+	storey_lookups_probe_assert(storey_of(up_blood) == 1 && up_blood.invisibility == loft_at(locate(10, 11, 1), 1).hide_level, "loft_blood_on_the_loft")
+	bleeder.loft_leave(null, "moved")
+	var/obj/effect/decal/cleanable/down_blood = bleeder.probe_bleed()
+	storey_lookups_probe_assert(storey_of(down_blood) == 0, "ground_blood_on_the_ground")
+	storey_lookups_probe_assert(!same_storey(up_blood, bleeder) && same_storey(down_blood, bleeder), "blood_storeys_apart")
+
+	// A heap on the ground is not the one a casing from up on the loft joins.
+	var/turf/HT = locate(11, 11, 1)
+	var/obj/item/weapon/paper/ground_sheet = new(HT)
+	var/obj/item/weapon/paper/loft_sheet = new(HT)
+	loft_sheet.loft_item_put_up(1)
+	var/list/up_items = list()
+	for (var/obj/item/I in storey_contents(HT, loft_sheet))
+		up_items += I
+	storey_lookups_probe_assert((loft_sheet in up_items) && !(ground_sheet in up_items), "heap_search_on_own_storey")
+
+	// Build markers on the ground ignore a door built up on the loft.
+	var/turf/DT = locate(12, 11, 1)
+	var/obj/structure/simple_door/loft_door = new(DT)
+	loft_door.storey_fitting_put(1)
+	storey_lookups_probe_assert(!build_marker_built("door", DT, 0), "ground_marker_ignores_loft_door")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
 	try
 		storey_lookups_probe_run()
+		storey_lookups_probe_gaps()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] [probe_error.file]:[probe_error.line]"
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")

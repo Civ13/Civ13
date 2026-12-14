@@ -151,7 +151,7 @@
 		if (!piece)
 			return null
 		if (ispath(new_type, /obj/structure/simple_door) && wall_piece_is_opening(piece))
-			for (var/obj/structure/simple_door/D in T)
+			for (var/obj/structure/simple_door/D in storey_contents(T, piece))
 				if (!QDELETED(D))
 					return "There is already \a [D] here."
 			return null

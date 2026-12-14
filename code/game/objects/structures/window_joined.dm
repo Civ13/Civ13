@@ -587,7 +587,7 @@
 	var/turf/T = get_turf(A)
 	if (!T)
 		return
-	for (var/obj/structure/simple_door/D in T)
+	for (var/obj/structure/simple_door/D in storey_contents(T, A))
 		D.window_door_restyle()
 
 /// Why user can't climb through the casement C in a joined window, or null if they can.

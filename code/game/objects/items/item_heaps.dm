@@ -22,9 +22,9 @@
 	return null
 
 // The heap on T that item could join, or null.
-/// Finds another item on turf T that this item can heap with, or null.
-/obj/item/proc/heap_find(turf/T)
-	for (var/obj/item/H in T)
+/// Finds another item on turf T on who's storey (this item's by default) that this item can heap with, or null.
+/obj/item/proc/heap_find(turf/T, atom/who = src)
+	for (var/obj/item/H in storey_contents(T, who))
 		if (H != src && !QDELETED(H) && H.heap_matches(src))
 			return H
 	return null
