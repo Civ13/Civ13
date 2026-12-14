@@ -9,8 +9,8 @@ For each added, changed, renamed or deleted map between base and head it writes 
 and, with --byond, <out>/<map>.z<N>.png for each changed level (before | after | changed tiles,
 at most 64x64 tiles around the changes) and the unknown types and undefined vars the change adds.
 The type tree comes from one `DreamMaker -o civ13.dme` of the checked-out tree, so run it with head
-checked out. Exits 1 only when a map at head cannot be read (a broken map file); everything else
-is for review. The map-review workflow runs this on pull requests; run it locally the same way.
+checked out. Exits 1 only when a map at head cannot be read (a broken map file); a map past the
+reviewer's cell cap is noted instead. Everything else is for review. The map-review workflow runs this on pull requests; run it locally the same way.
 """
 
 import argparse
@@ -130,6 +130,10 @@ def review(base, head, devtools, out, byond=None, dme="civ13.dme", node="node"):
                     continue
                 code, summary, err = tools.run("summary", "--root", str(ROOT), "--map", new)
                 if code != 0 or not summary:
+                    if "Cell limit exceeded" in err:
+                        # The reviewer caps how many cells it reads; a bigger map is valid, just not pictured.
+                        lines.append(f"- **{label}** ({kind}): too many tiles for the map reviewer, so no summary, pictures or lint")
+                        continue
                     broken += 1
                     lines.append(f"- **{label}** ({kind}): could not be read: {err[:300]}")
                     continue
