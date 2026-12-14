@@ -406,17 +406,9 @@
 // deck has no plane linked there.
 /// Returns the turf for plan cell at, relative to the bridge core and its cell, following deck levels.
 /proc/spacecraft_plan_turf(obj/structure/habitat_core/bridge, list/bridge_at, list/at)
-	var/level = bridge.z
-	var/dl = at[1] - bridge_at[1]
-	while (dl > 0 && level)
-		level = orbit_plane_link(level, "up")
-		dl--
-	while (dl < 0 && level)
-		level = orbit_plane_link(level, "down")
-		dl++
-	if (!level)
-		return null
-	return locate(bridge.x + (at[2] - bridge_at[2]) * HABITAT_MODULE_SPACING, bridge.y - (at[3] - bridge_at[3]) * HABITAT_MODULE_SPACING, level)
+	if (at[1] != bridge_at[1])
+		return null // DECKS-AS-STOREYS: other decks go on storeys.
+	return locate(bridge.x + (at[2] - bridge_at[2]) * HABITAT_MODULE_SPACING, bridge.y - (at[3] - bridge_at[3]) * HABITAT_MODULE_SPACING, bridge.z)
 
 // Module kits user can build with: in hand, on her floors and in crates aboard.
 /// Returns the habitat kits in user's hands and aboard the ship.
@@ -457,18 +449,8 @@
 	var/list/decks = D.used_decks()
 	var/below = bridge_at[1] - decks[1]
 	var/above = decks[decks.len] - bridge_at[1]
-	// Her decks, where she has none yet, need planes over or under hers.
-	var/list/lent = list()
-	for (var/direction in list("down", "up"))
-		var/at = bridge.z
-		for (var/i in 1 to (direction == "up" ? above : below))
-			var/next = orbit_plane_link(at, direction)
-			if (!next)
-				lent += "[direction]"
-				break
-			at = next
-	if (lent.len && length(orbit_free_planes()) < lent.len)
-		return "There is no plane free for her new decks."
+	if (below || above)
+		return "Decks above or below her bridge can't be built yet."
 	var/list/pool = kits_aboard(user)
 	for (var/at in D.joined())
 		var/key = D.cells[at]
@@ -517,15 +499,9 @@
 		return
 	var/obj/structure/habitat_core/bridge = spacecraft_core_at(get_turf(src))
 	var/list/bridge_at = spacecraft_plan_where(D.piece_cells("H")[1])
-	var/list/decks = D.used_decks()
-	var/why = spacecraft_berth_decks(bridge.z, bridge_at[1] - decks[1], decks[decks.len] - bridge_at[1])
-	if (why)
-		return "[capitalize(why)]."
-	// Check the lent decks too before anything unfolds.
 	for (var/at in todo)
 		var/turf/T = spacecraft_plan_turf(bridge, bridge_at, spacecraft_plan_where(at))
 		if (!T || habitat_module_refusal(T, null))
-			spacecraft_berths_sweep()
 			return "Her [spacecraft_plan_pieces()[D.cells[at]]["name"]] cannot go where the plan puts it."
 	for (var/at in todo)
 		var/list/P = spacecraft_plan_pieces()[D.cells[at]]

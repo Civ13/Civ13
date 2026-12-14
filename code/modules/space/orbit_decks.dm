@@ -59,13 +59,11 @@
 	return (N && !QDELETED(N)) ? N : null
 
 // The deck hatch of the node at the same spot on the deck in direction
-// ("up" or "down"), or null.
+// ("up" or "down"), or null. The orbit map has one level; decks above and
+// below are storeys (not built yet), so for now no hatch has a partner.
 /// Returns the hatch on the deck above or below in direction, or null.
 /obj/structure/deck_hatch/proc/partner(direction)
-	var/level = orbit_plane_link(z, direction)
-	var/turf/T = level ? locate(x, y, level) : null
-	var/obj/structure/deck_hatch/H = T ? locate() in T : null
-	return (H && !QDELETED(H) && H.core()) ? H : null
+	return null
 
 /// Returns a map of directions to the linked hatches above and below.
 /obj/structure/deck_hatch/proc/partners()
@@ -190,97 +188,16 @@
 // ---------------------------------------------------------------- new decks
 
 // Null when a deck may be built from hatch H in direction, otherwise why not.
-// A station grows onto a plane it claims. A spacecraft (spacecraft.dm) grows
-// onto the plane linked there, or a berth plane lent to her, so building her
-// decks never spends a station's planes.
+// Decks above and below are storeys on the one orbit level; until they are
+// built, every new deck is refused.
 /// Returns text explaining why a deck cannot be built through hatch H in direction by user, or null when it can.
 /proc/orbit_deck_refusal(obj/structure/deck_hatch/H, direction, mob/user)
 	if (!orbit_world())
 		return "Decks are only built in orbit."
-	var/obj/structure/chart_helm/orbit/ship = spacecraft_carrying(get_turf(H))
-	var/party = orbit_station_party(H.z)
-	if (!ship && !party)
-		return "Only a station's plane or a spacecraft can grow new decks."
-	if (!ship && user && !party_train_may_board(user, party))
-		return "This station belongs to [party_train_party_name(party)]."
-	if (ship && ship.in_lanes())
-		return "Build her new decks while she lies off a station or the arrival beacon."
-	if (!H.open)
-		return "Open the deck hatch first."
-	if (H.partner(direction))
-		return "A deck already lies [direction] from here."
-	var/beyond = orbit_plane_link(H.z, direction)
-	if (beyond && orbit_plane_owner(beyond) == SPACECRAFT_BERTHS)
-		spacecraft_berths_sweep()
-		beyond = orbit_plane_link(H.z, direction)
-	// A station's decks stand only on its own planes.
-	if (beyond && !ship && orbit_plane_owner(beyond) != orbit_station_owner(party))
-		return orbit_plane_owner(beyond) == SPACECRAFT_BERTHS ? "A ship's deck lies [direction] of the station. Wait until she leaves." : "Another plane lies [direction] of this one."
-	if (!beyond)
-		if (!ship && length(orbit_station_planes(party)) >= ORBIT_STATION_PLANE_QUOTA)
-			return "The station already has [ORBIT_STATION_PLANE_QUOTA] decks and sectors, the most one party may hold."
-		if (!length(orbit_free_planes()))
-			return "Every plane in orbit is taken."
-	if (persistence_save_active())
-		return "The world is saving. Try again in a moment."
-	return null
-
-// Unfolds a node at the same spot on the deck in direction: the plane linked
-// there, or one claimed for the station (or lent to the ship) and linked.
-// Returns the new node, or null.
-/// Adds a deck above or below hatch H in direction, claiming a plane if needed. Returns the new deck, or null.
-/proc/orbit_add_deck(obj/structure/deck_hatch/H, direction)
-	var/obj/structure/chart_helm/orbit/ship = spacecraft_carrying(get_turf(H))
-	var/party = orbit_station_party(H.z)
-	var/obj/structure/habitat_core/node/N = H.core()
-	if ((!party && !ship) || !N)
-		return null
-	var/level = orbit_plane_link(H.z, direction)
-	var/claimed = FALSE
-	if (!level)
-		level = orbit_claim_plane(ship ? SPACECRAFT_BERTHS : orbit_station_owner(party))
-		if (!level)
-			return null
-		if (!orbit_link_planes(H.z, direction, level))
-			orbit_release_plane(level)
-			return null
-		claimed = TRUE
-	var/turf/centre = locate(N.x, N.y, level)
-	if (habitat_module_refusal(centre, null))
-		if (claimed)
-			orbit_unlink_plane(H.z, direction)
-			orbit_release_plane(level)
-		return null
-	var/obj/structure/habitat_core/node/made = habitat_unfold(centre, "node", /obj/structure/habitat_core/node)
-	log_game("Orbit [ship ? "spacecraft [ship.ship_name || ship.ship_id]" : "station: [party]"] added a deck [direction] (plane [level]) from plane [H.z].")
-	return made
+	return "New decks can't be built here yet."
 
 /// Asks user whether to build a new deck up or down through hatch H with kit K, and builds it.
 /proc/orbit_build_deck(obj/structure/deck_hatch/H, obj/item/habitat_kit/node/K, mob/user)
-	var/list/choices = list()
-	for (var/direction in list("up", "down"))
-		if (!H.partner(direction))
-			choices += "Build a deck [direction]"
-	if (!choices.len)
-		to_chat(user, SPAN_WARNING("Decks already lie both above and below this one."))
-		return
-	var/choice = WWinput(user, "Build a new deck through this hatch with \the [K]?", "New deck", "Cancel", choices + "Cancel")
-	if (!choice || choice == "Cancel")
-		return
-	var/direction = choice == "Build a deck up" ? "up" : "down"
-	var/reason = orbit_deck_refusal(H, direction, user)
+	var/reason = orbit_deck_refusal(H, "up", user)
 	if (reason)
 		to_chat(user, SPAN_WARNING(reason))
-		return
-	to_chat(user, SPAN_NOTICE("You pass the folded node through the hatch and start bolting it in place..."))
-	if (!do_after(user, 100, H) || QDELETED(K) || K.loc != user)
-		return
-	reason = orbit_deck_refusal(H, direction, user)
-	if (reason)
-		to_chat(user, SPAN_WARNING(reason))
-		return
-	if (!orbit_add_deck(H, direction))
-		to_chat(user, SPAN_WARNING("There is no room for a node on the new deck."))
-		return
-	user.visible_message(SPAN_NOTICE("[user] builds a new deck [direction] through \the [H]."))
-	qdel(K)

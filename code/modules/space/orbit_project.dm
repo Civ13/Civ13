@@ -8,16 +8,16 @@
 // board it to their station.
 //
 // The station is founded by the first member to arrive: it claims a free
-// plane (owner "station:<party>"), and builds the starter layout in the
+// lot (owner "station:<party>"), and builds the starter layout in the
 // middle (see "layout" below): a hub with the life support, a workshop with
 // the console, a crate of supplies and the return hatch home, quarters, an
 // airlock, and a keel of truss and cable carrying the solar wings, the fuel
 // cell and the reboost thruster.
-// Later arrivals come aboard at the hatch. When every plane is taken the
+// Later arrivals come aboard at the hatch. When every lot is taken the
 // office refuses before launch, unless the party already has its station.
 //
-// The station registry is the plane registry (orbit_world.dm): a station is
-// the planes its party owns. The orbit console reads it for status and lists
+// The station registry is the lot registry (orbit_world.dm): a station is
+// the lots its party owns. The orbit console reads it for status and lists
 // the lost drifters it can recover (orbit_eva.dm).
 // ============================================================
 
@@ -34,31 +34,32 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	"copper" = list(/obj/item/stack/material/copper, 40, "copper"),
 	"electronics" = list(/obj/item/stack/material/electronics, 60, "electronics"))
 
-/// Returns the plane owner key for the station of party.
+/// Returns the lot owner key for the station of party.
 /proc/orbit_station_owner(party)
 	return "station:[party]"
 
-// The planes a party's station stands on, lowest first.
-/// Returns the planes owned by the station of party.
-/proc/orbit_station_planes(party)
+// The lots a party's station stands on, lowest first.
+/// Returns the lots owned by the station of party.
+/proc/orbit_station_lots(party)
 	if (!party_train_valid_party(party))
 		return list()
-	return orbit_owned_planes(orbit_station_owner(party))
+	return orbit_owned_lots(orbit_station_owner(party))
 
-// The party whose station owns plane z, or null.
-/// Returns the party whose station owns plane z, or null.
-/proc/orbit_station_party(z)
-	var/owner = orbit_plane_owner(z)
+// where: a lot number, or anything standing in orbit.
+/// Returns the party whose station owns the lot where lies (a lot number or an atom), or null.
+/proc/orbit_station_party(where)
+	var/lot = isnum(where) ? where : orbit_lot_of(where)
+	var/owner = orbit_lot_owner(lot)
 	if (!istext(owner) || findtext(owner, "station:") != 1)
 		return null
 	return copytext(owner, 9)
 
-// The habitat modules of the station on plane z (console API).
-/// Returns the habitat cores on plane z.
-/proc/orbit_station_modules(z)
+// The habitat modules in a lot, on every storey (console API).
+/// Returns the habitat cores in lot.
+/proc/orbit_station_modules(lot)
 	var/list/found = list()
 	for (var/obj/structure/habitat_core/C in habitat_cores)
-		if (!QDELETED(C) && C.z == z)
+		if (!QDELETED(C) && isturf(C.loc) && orbit_lot_of(C) == lot)
 			found += C
 	return found
 
@@ -76,7 +77,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	var/list/delivered = list()
 	var/completed = FALSE
 	var/completed_at = null // realtime text, for players and logs
-	// Someone has flown up, so the party holds a station plane.
+	// Someone has flown up, so the party holds a station lot.
 	var/boarded = FALSE
 	// The station plan it builds (space/station_plan.dm), as a design code,
 	// or "" for the starter station.
@@ -144,7 +145,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		return "The station is ready, but it needs a launch pad set for orbit within [ORBIT_PROJECT_PAD_RANGE] tiles of the office."
 	destination = P.destination
 	if (!boarded && space_flight_orbit_full(destination))
-		return "Every plane in [destination_name()] is taken. Wait until one is freed."
+		return "Every lot in [destination_name()] is taken. Wait until one is freed."
 	return ..()
 
 /obj/structure/region_gate/launch_complex/depart(mob/living/human/H)
@@ -313,7 +314,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 // ---------------------------------------------------------------- arrival
 
 // Where a station trip arrives on an orbit world: the party's return hatch,
-// founding the station on a free plane first. Null when it cannot be built
+// founding the station on a free lot first. Null when it cannot be built
 // (the traveller then arrives at the arrival point). Never sleeps.
 /// Returns the turf where an arrival for the station in payload P appears, founding the station if needed.
 /proc/orbit_station_arrival_turf(list/P)
@@ -322,23 +323,23 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		return null
 	var/obj/structure/region_gate/station_hatch/hatch = orbit_station_hatch(party)
 	if (!hatch)
-		var/z = orbit_claim_plane(orbit_station_owner(party))
-		if (!z)
-			message_admins("Orbit station: every plane is taken; [html_encode(party_train_party_name(party))] arrived without a station.")
+		var/lot = orbit_claim_lot(orbit_station_owner(party), orbit_station_lot_choice())
+		if (!lot)
+			message_admins("Orbit station: every lot is taken; [html_encode(party_train_party_name(party))] arrived without a station.")
 			return null
 		// A station plan (station_plan.dm), else the starter layout.
 		var/datum/station_plan/D = istext(P["station_plan"]) ? station_plan_from_code(P["station_plan"]) : null
 		if (D)
-			hatch = orbit_found_station_plan(party, z, D)
+			hatch = orbit_found_station_plan(party, lot, D)
 			if (!hatch)
-				log_game("Orbit station: the plan [D.name] of [party] did not fit plane [z]; the starter station was built.")
+				log_game("Orbit station: the plan [D.name] of [party] did not fit lot [lot]; the starter station was built.")
 			qdel(D)
 		if (!hatch)
-			hatch = orbit_found_station(party, z)
+			hatch = orbit_found_station(party, lot)
 		if (!hatch)
-			orbit_release_plane(z)
+			orbit_release_lot(lot)
 			return null
-		log_game("Orbit station: [party] founded its station on plane [z].")
+		log_game("Orbit station: [party] founded its station in lot [lot].")
 	var/from = P["from"]
 	if (istext(from) && shard_group.enabled && (from in shard_group.peers))
 		hatch.home_region = from
@@ -444,7 +445,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		if (!taken)
 			new /obj/structure/orbit_truss(T)
 
-// Builds the station layout around the middle of plane z and returns the
+// Builds the station layout around the middle of lot and returns the
 // return capsule hatch, or null when the layout does not fit. The 1969 layout
 // is a workshop hub, quarters east and an airlock south, with a keel below
 // carrying two fixed solar wings on a cross boom, a fuelled fuel cell and the
@@ -453,16 +454,18 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 // north and the airlock south; tracking arrays replace the wings and a
 // radioisotope generator joins the keel, with six reboost burns and a node
 // module kit in the crate.
-// From 2026 a second deck above the hub (orbit_found_upper_deck) and a
-// sector beacon in the crate.
-/// Builds the starter station of party on plane z.
-/proc/orbit_found_station(party, z)
+// From 2026 a sector beacon in the crate.
+/// Builds the starter station of party in lot.
+/proc/orbit_found_station(party, lot)
 	var/modern = map && map.ordinal_age >= 8
-	var/cx = round(world.maxx / 2)
-	var/cy = round(world.maxy / 2)
+	var/turf/centre = orbit_lot_centre(lot)
+	if (!centre)
+		return null
+	var/cx = centre.x
+	var/cy = centre.y
+	var/z = centre.z
 	var/s = HABITAT_MODULE_SPACING
 	var/r = HABITAT_MODULE_RADIUS
-	var/turf/centre = locate(cx, cy, z)
 	// Module centres by role; the hub comes first so the others dock to it.
 	// The docking airlock at the end of the east arm, its berth beyond it.
 	var/list/modules = list("hub" = centre, "workshop" = locate(cx + s, cy, z), "airlock" = locate(cx, cy - s, z), "docking" = locate(cx + 2 * s, cy, z))
@@ -470,11 +473,11 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		modules["greenhouse"] = locate(cx - s, cy, z)
 		modules["quarters"] = locate(cx, cy + s, z)
 	var/low = cy - ORBIT_KEEL_AFT
-	if (low < 2 || cx - ORBIT_KEEL_BOOM_REACH < 2 || !orbit_capsule_site_clear(cx + 3 * s, cy, z))
+	if (!orbit_lot_inside(locate(cx - ORBIT_KEEL_BOOM_REACH, low, z), lot, 1) || !orbit_capsule_site_clear(locate(cx + 3 * s, cy, z)))
 		return null
 	for (var/role in modules)
 		var/turf/at = modules[role]
-		if (!at || at.x - r < 2 || at.y - r < 2 || at.x + r > world.maxx - 1 || at.y + r > world.maxy - 1 || habitat_module_refusal(at, null))
+		if (!at || !orbit_lot_inside(locate(at.x - r, at.y - r, z), lot, 1) || !orbit_lot_inside(locate(at.x + r, at.y + r, z), lot, 1) || habitat_module_refusal(at, null))
 			return null
 	// The hub: a node from 2013 (deck hatch south-east of the core), else the
 	// workshop itself. Life support sits in its free corners.
@@ -550,55 +553,11 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	new /obj/structure/orbit_console(locate(wx + 1, wy - 1, z))
 	var/obj/structure/region_gate/station_hatch/hatch = new(locate(wx, wy - 1, z))
 	hatch.party = party
-	// From 2026 the station launches two decks tall, with a sector beacon for
-	// growing outward (orbit_sectors.dm).
+	// From 2026 the station launches with a sector beacon for growing outward
+	// (orbit_sectors.dm).
 	if (map.ordinal_age >= ORBIT_TWO_DECK_AGE && istype(hub, /obj/structure/habitat_core/node))
 		new /obj/item/sector_beacon(crate)
-		orbit_found_upper_deck(hub)
 	return hatch
-
-// The 2026 upper deck: a node above the hub with quarters west and storage
-// east, its own life support in the node's corners, and power from the deck
-// below through a cable riser on the core tile of both nodes. Both deck
-// hatches start open, so the decks share air and the crew can climb. Skipped
-// (returning null) when no plane is free or the deck does not fit.
-/// Founds an upper deck above hub if it has a deck hatch and no deck above.
-/proc/orbit_found_upper_deck(obj/structure/habitat_core/node/hub)
-	var/obj/structure/deck_hatch/below = hub.deck_hatch()
-	if (!below || orbit_plane_link(hub.z, "up"))
-		return null
-	var/level = orbit_claim_plane(orbit_plane_owner(hub.z))
-	if (!level)
-		return null
-	if (!orbit_link_planes(hub.z, "up", level))
-		orbit_release_plane(level)
-		return null
-	var/cx = hub.x
-	var/cy = hub.y
-	var/s = HABITAT_MODULE_SPACING
-	for (var/turf/at in list(locate(cx, cy, level), locate(cx - s, cy, level), locate(cx + s, cy, level)))
-		if (!at || habitat_module_refusal(at, null))
-			orbit_unlink_plane(hub.z, "up")
-			orbit_release_plane(level)
-			return null
-	var/obj/structure/habitat_core/node/upper = habitat_unfold(locate(cx, cy, level), "node", /obj/structure/habitat_core/node, SOUTH, FALSE)
-	habitat_unfold(locate(cx - s, cy, level), "quarters")
-	habitat_unfold(locate(cx + s, cy, level), "storage")
-	orbit_station_cable_run(cx, cy + 1, cx, cy - 1, level)
-	orbit_station_cable_run(cx - 1, cy + 1, cx + 1, cy + 1, level)
-	orbit_station_place(/obj/structure/life_support/heater, cx - 1, cy + 1, level)
-	orbit_station_place(/obj/structure/life_support/radiator, cx + 1, cy + 1, level)
-	orbit_station_cable_run(cx - 1, cy - 1, cx, cy - 1, level)
-	orbit_station_place(/obj/structure/life_support/scrubber, cx - 1, cy - 1, level)
-	for (var/plane in list(hub.z, level))
-		var/obj/item/connector/riser/R = new(locate(cx, cy, plane))
-		R.anchored = TRUE
-		R.connect_cables()
-	var/obj/structure/deck_hatch/above = upper.deck_hatch()
-	for (var/obj/structure/deck_hatch/D in list(below, above))
-		D.open = TRUE
-		D.icon_state = "ladderup"
-	return upper
 
 #undef ORBIT_KEEL_PORCH
 #undef ORBIT_KEEL_BOOM
@@ -650,9 +609,9 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 
 // ---------------------------------------------------------------- console
 
-// A person lost at an unlinked plane edge: on vacuum at the edge, out of reach
+// A person lost at the edge of the map: on vacuum at the edge, out of reach
 // of anything, and not drifting (orbit_eva.dm).
-/// Returns the humans adrift at the edge of the orbit plane with nothing to hold.
+/// Returns the humans adrift at the edge of the orbit map with nothing to hold.
 /proc/orbit_lost_drifters()
 	var/list/lost = list()
 	if (!orbit_world())
@@ -661,7 +620,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		var/turf/floor/space/orbit/T = H.loc
 		if (QDELETED(H) || H.stat == DEAD || !istype(T) || orbit_drifters[H])
 			continue
-		if (T.orbit_edge_side() && !T.orbit_seam_destination() && !T.orbit_handhold(H))
+		if (T.orbit_edge_side() && !T.orbit_handhold(H))
 			lost += H
 	return lost
 
@@ -680,20 +639,21 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	if (!orbit_world())
 		lines += "No orbit to watch from here."
 		return lines
-	var/party = orbit_station_party(z)
-	lines += party ? "Station of [party_train_party_name(party)]." : "No party owns this plane."
+	var/party = orbit_station_party(src)
+	lines += party ? "Station of [party_train_party_name(party)]." : "No party owns this stretch of space."
 	lines += orbit_sunlit() ? "In sunlight for another [orbit_day_left()] seconds." : "In shadow for another [orbit_day_left()] seconds."
 	if (party)
 		var/km = orbit_station_altitude(party)
 		var/band = orbit_altitude_band(km)
 		lines += "Altitude [round(km)] km[band == "high" ? "" : (band == "low" ? ", sinking: reboost soon" : (band == "drag" ? ", in drag: reboost now" : ", skimming the atmosphere: reboost now"))]."
-	// Every deck of the station (orbit_decks.dm), or just this plane.
-	var/list/planes = party ? orbit_station_planes(party) : list(z)
-	for (var/level in planes)
-		for (var/obj/structure/habitat_core/C in orbit_station_modules(level))
+	// Every module of the station on every deck (orbit_decks.dm), or just this lot's.
+	var/list/lots = party ? orbit_station_lots(party) : list(orbit_lot_of(src))
+	for (var/lot in lots)
+		for (var/obj/structure/habitat_core/C in orbit_station_modules(lot))
 			var/datum/habitat_ledger/L = C.air()
 			var/holes = C.breaches()
-			lines += "[capitalize(C.kind)] module[planes.len > 1 ? " (plane [level])" : ""]: [round(L.pressure_kpa())] kPa, [round(L.temperature)] C[holes ? ", [holes] breach[holes == 1 ? "" : "es"]" : ""]."
+			var/deck = storey_of(C)
+			lines += "[capitalize(C.kind)] module[deck ? " (deck [deck > 0 ? "+[deck]" : "[deck]"])" : ""]: [round(L.pressure_kpa())] kPa, [round(L.temperature)] C[holes ? ", [holes] breach[holes == 1 ? "" : "es"]" : ""]."
 	return lines
 
 /obj/structure/orbit_console/examine(mob/user)
@@ -706,7 +666,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 /obj/structure/orbit_console/proc/recovery_refusal(mob/user)
 	if (!orbit_world())
 		return "There is nothing to recover here."
-	var/party = orbit_station_party(z)
+	var/party = orbit_station_party(src)
 	if (party && !party_train_may_board(user, party))
 		return "The console is locked to [party_train_party_name(party)]."
 	return null
@@ -760,7 +720,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		return
 	var/list/names = list()
 	for (var/mob/living/human/H in lost)
-		names["[H.real_name] (plane [H.z])"] = H
+		names["[H.real_name] ([H.x], [H.y])"] = H
 	var/choice = WWinput(user, "Someone has drifted out of reach. Bring them back?", "Orbit console", "Cancel", names + "Cancel")
 	if (!choice || choice == "Cancel" || !names[choice])
 		return

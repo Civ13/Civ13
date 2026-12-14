@@ -168,7 +168,7 @@
 	if (.)
 		return
 	P.latched = TRUE
-	orbit_attitude_knock_plane(P.z, ORBIT_KNOCK_POD, "a ship hard docking")
+	orbit_attitude_knock_at(P, ORBIT_KNOCK_POD, "a ship hard docking")
 	tell_crew(SPAN_NOTICE("The docking collar latches: the [ship ? ship.name : "ship"] is hard docked. Open both hatches to walk across."))
 	if (user)
 		log_game("Docking port: [key_name(user)] hard docked a ship at [P.x],[P.y],[P.z].")

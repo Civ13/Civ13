@@ -127,7 +127,7 @@
 /proc/orbit_attitude_geared(party)
 	if (!istext(party))
 		return FALSE
-	for (var/level in orbit_station_planes(party))
+	for (var/level in orbit_station_lots(party))
 		if (length(orbit_attitude_gear_on(level)))
 			return TRUE
 	return FALSE
@@ -158,9 +158,9 @@
 		orbit_station_announce(party, orbit_attitude_warning(TRUE))
 	return orbit_attitude_rate(party)
 
-/// Knocks the station that owns plane z, if any.
-/proc/orbit_attitude_knock_plane(z, amount, why = null)
-	var/party = orbit_station_party(z)
+/// Knocks the station whose lot where lies in (an atom or a lot number), if any.
+/proc/orbit_attitude_knock_at(where, amount, why = null)
+	var/party = orbit_station_party(where)
 	if (party)
 		return orbit_attitude_knock(party, amount, why)
 	return 0
@@ -173,22 +173,22 @@
 
 // ---------------------------------------------------------------- hold
 
-/// Returns the attitude gear of the given type on party's station planes.
+/// Returns the attitude gear of the given type in party's station lots.
 /proc/orbit_attitude_gear(party, type)
 	. = list()
-	for (var/level in orbit_station_planes(party))
+	for (var/level in orbit_station_lots(party))
 		for (var/obj/structure/S in orbit_attitude_gear_on(level))
 			if (istype(S, type) && !QDELETED(S))
 				. += S
 
-/// Returns every attitude gear structure on plane z.
-/proc/orbit_attitude_gear_on(z)
+/// Returns every attitude gear structure in lot.
+/proc/orbit_attitude_gear_on(lot)
 	. = list()
 	for (var/obj/structure/orbit_rcs_jets/J in orbit_rcs_jets)
-		if (J.z == z)
+		if (orbit_lot_of(J) == lot)
 			. += J
 	for (var/obj/structure/orbit_gyroscope/G in orbit_gyroscopes)
-		if (G.z == z)
+		if (orbit_lot_of(G) == lot)
 			. += G
 
 /// Moves value toward zero by up to amount. Returns the new value.
@@ -296,10 +296,10 @@
 
 // Solar wings in orbit lose the sun as the station turns (modern_generation.dm calls this).
 /obj/structure/civ_generator/solar/wing/orbit_sun_share()
-	return orbit_attitude_sun_share(orbit_station_party(z), FALSE)
+	return orbit_attitude_sun_share(orbit_station_party(src), FALSE)
 
 /obj/structure/civ_generator/solar/wing/tracking/orbit_sun_share()
-	return orbit_attitude_sun_share(orbit_station_party(z), TRUE)
+	return orbit_attitude_sun_share(orbit_station_party(src), TRUE)
 
 // ---------------------------------------------------------------- gear
 
@@ -330,7 +330,7 @@ var/global/list/orbit_gyroscopes = null
 /obj/structure/orbit_rcs_jets/examine(mob/user)
 	..()
 	to_chat(user, SPAN_NOTICE("Propellant: [round(propellant)]/[ORBIT_JETS_TANK]."))
-	var/party = orbit_station_party(z)
+	var/party = orbit_station_party(src)
 	if (party)
 		to_chat(user, SPAN_NOTICE(orbit_attitude_report(party)))
 
@@ -391,7 +391,7 @@ var/global/list/orbit_gyroscopes = null
 		to_chat(user, SPAN_WARNING("Its control electronics are beyond this age."))
 	else
 		to_chat(user, SPAN_NOTICE(spinning() ? "Its flywheel hums, spun up." : "Its flywheel is still. Cable it to a grid with [ORBIT_GYRO_POWER] power to spare."))
-	var/party = orbit_station_party(z)
+	var/party = orbit_station_party(src)
 	if (party)
 		to_chat(user, SPAN_NOTICE(orbit_attitude_report(party)))
 

@@ -1,7 +1,7 @@
 // ============================================================
 // Asteroid mining (orbital stations, stage E)
 // ------------------------------------------------------------
-// Now and then a small asteroid drifts into a station's plane, out in open
+// Now and then a small asteroid drifts into a station's lot, out in open
 // space. Crews go out on EVA to it:
 //
 // - Clip a safety tether to it to hold it beside the station; an untethered
@@ -11,7 +11,7 @@
 //   worked out and crumbles.
 //
 // Asteroids only arrive while someone is online (the hazard clock), at most
-// two on a station's planes at once. Ore left and drift left are plain saved
+// two in a station's lots at once. Ore left and drift left are plain saved
 // numbers; nothing here is a world.time stamp.
 // ============================================================
 
@@ -133,23 +133,23 @@ var/global/list/orbit_asteroid_ores = orbit_asteroid_ores_table()
 	qdel(src)
 	return TRUE
 
-// Asteroids on plane z.
-/// Returns the asteroids on z level z.
-/proc/orbit_asteroids_on(z)
+// Asteroids in lot.
+/// Returns the asteroids in lot.
+/proc/orbit_asteroids_on(lot)
 	var/list/found = list()
 	for (var/obj/structure/orbit_asteroid/A in orbit_asteroids)
-		if (!QDELETED(A) && A.z == z)
+		if (!QDELETED(A) && orbit_lot_of(A) == lot)
 			found += A
 	return found
 
-// Puts a fresh asteroid on a clear orbit tile of plane z. Returns it, or null.
-/// Spawns a filled asteroid at a random clear spot on z level z. Returns it, or null.
-/proc/orbit_asteroid_arrive(z)
-	if (!z || z > world.maxz)
+// Puts a fresh asteroid on a clear orbit tile of lot. Returns it, or null.
+/// Spawns a filled asteroid at a random clear spot in lot. Returns it, or null.
+/proc/orbit_asteroid_arrive(lot)
+	if (!orbit_valid_lot(lot))
 		return null
 	var/m = ORBIT_ASTEROID_MARGIN
 	for (var/i in 1 to 20)
-		var/turf/T = locate(rand(m, world.maxx - m), rand(m, world.maxy - m), z)
+		var/turf/T = orbit_lot_turf(lot, rand(m, orbit_lot_size() - m), rand(m, orbit_lot_size() - m))
 		if (!istype(T, /turf/floor/space/orbit) || length(T.contents))
 			continue
 		var/obj/structure/orbit_asteroid/A = new(T)
@@ -159,7 +159,7 @@ var/global/list/orbit_asteroid_ores = orbit_asteroid_ores_table()
 
 // One hazard step (orbit_upkeep.dm): drift asteroids on and, when roll is
 // TRUE, maybe bring one to each station.
-/// Drifts every asteroid over seconds and, when roll is set, may bring new asteroids to station planes.
+/// Drifts every asteroid over seconds and, when roll is set, may bring new asteroids to station lots.
 /proc/orbit_asteroid_step(seconds, roll = TRUE)
 	for (var/obj/structure/orbit_asteroid/A in orbit_asteroids.Copy())
 		if (!QDELETED(A))
@@ -167,15 +167,15 @@ var/global/list/orbit_asteroid_ores = orbit_asteroid_ores_table()
 	if (!roll)
 		return
 	for (var/party in orbit_station_parties())
-		var/list/planes = orbit_station_planes(party)
-		if (!length(planes))
+		var/list/lots = orbit_station_lots(party)
+		if (!length(lots))
 			continue
 		var/count = 0
-		for (var/p in planes)
+		for (var/p in lots)
 			count += length(orbit_asteroids_on(p))
 		if (count >= ORBIT_ASTEROID_MAX || !prob(ORBIT_ASTEROID_CHANCE * seconds / 60))
 			continue
-		var/obj/structure/orbit_asteroid/A = orbit_asteroid_arrive(pick(planes))
+		var/obj/structure/orbit_asteroid/A = orbit_asteroid_arrive(pick(lots))
 		if (A)
 			orbit_station_announce(party, SPAN_NOTICE("Radar picks up a small asteroid drifting past the station. Tether it before it is gone."))
 

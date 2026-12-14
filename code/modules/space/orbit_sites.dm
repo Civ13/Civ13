@@ -2,7 +2,7 @@
 // Encounter sites in orbit (docs/craft-core.md)
 // ------------------------------------------------------------
 // A site is a place on the orbit chart (orbit_chart.dm) that is built on a
-// plane of the plane pool (craft/plane_pool.dm) when a spacecraft
+// lot of the lot pool (craft/plane_pool.dm), at its own place on the map, when a spacecraft
 // (spacecraft.dm) reaches it, and taken away again some minutes after the
 // last ship and the last person have left. At most the pool's site_cap are
 // loaded at once, and an admin can pause loading.
@@ -17,7 +17,7 @@
 //
 // A ship's sensors find a site from ORBIT_CHART_SENSOR_RANGE squares; once
 // found it stays charted. Stations and the arrival beacon are always
-// charted. The sites and what is loaded where are saved by the plane
+// charted. The sites and what is loaded where are saved by the lot
 // registry as one text. Nothing here stores world.time.
 // ============================================================
 
@@ -58,7 +58,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 /datum/chart_site/orbit
 	var/id = ""
 	var/seed = 1
-	var/level = 0                 // The plane it is built on while loaded.
+	var/level = 0                 // The lot it is built in while loaded.
 	var/charted = FALSE           // Some ship has found it.
 	var/visited = FALSE           // Some ship has lain off it.
 	var/tmp/idle = 0
@@ -78,13 +78,13 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 		chart = null
 	return ..()
 
-/// Returns the plane owner key for this site.
+/// Returns the lot owner key for this site.
 /datum/chart_site/orbit/proc/owner()
 	return "site:[id]"
 
-// Builds the site on its plane.
-/// Builds the site's contents on plane z. Overridden by subtypes.
-/datum/chart_site/orbit/proc/build(z)
+// Builds the site in its lot.
+/// Builds the site's contents in lot. Overridden by subtypes.
+/datum/chart_site/orbit/proc/build(lot)
 	return
 
 // TRUE when what is left of the site is not worth keeping on the chart.
@@ -92,9 +92,9 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 /datum/chart_site/orbit/proc/spent()
 	return FALSE
 
-// Loads the site onto a free plane. Returns null when it is there, else why
-// it is not.
-/// Loads the site onto a free plane and builds it. Returns a refusal text on failure, or null on success.
+// Loads the site into the free lot at (or nearest) its place on the chart.
+// Returns null when it is there, else why it is not.
+/// Loads the site into a free lot near its chart place and builds it. Returns a refusal text on failure, or null on success.
 /datum/chart_site/orbit/proc/load()
 	if (loaded)
 		return null
@@ -104,20 +104,20 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	var/refusal = pool.claim_refusal(owner())
 	if (refusal)
 		return refusal
-	var/z = pool.claim(owner())
-	if (!z)
-		return "every plane is taken"
-	level = z
+	var/lot = pool.claim(owner(), orbit_chart_lot(x, y))
+	if (!lot)
+		return "every lot is taken"
+	level = lot
 	loaded = TRUE
-	build(z)
+	build(lot)
 	watch()
 	return null
 
 // A spacecraft lying off the site.
-/// Returns the spacecraft helm at this site's plane, or null.
+/// Returns the spacecraft helm in this site's lot, or null.
 /datum/chart_site/orbit/proc/ship_here()
 	for (var/obj/structure/chart_helm/orbit/H in spacecraft_helms)
-		if (!QDELETED(H) && isturf(H.loc) && H.z == level)
+		if (!QDELETED(H) && isturf(H.loc) && orbit_lot_of(H) == level)
 			return H
 	return null
 
@@ -127,9 +127,9 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	var/datum/plane_pool/orbit/pool = orbit_pool()
 	return pool && !pool.clear_refusal(level)
 
-// Takes the site away: its plane is emptied and given back. FALSE when it
+// Takes the site away: its lot is emptied and given back. FALSE when it
 // cannot be.
-/// Unloads the site and releases its plane when it can be unloaded. Returns TRUE when unloaded.
+/// Unloads the site and releases its lot when it can be unloaded. Returns TRUE when unloaded.
 /datum/chart_site/orbit/proc/unload()
 	if (!can_unload())
 		return FALSE
@@ -180,11 +180,15 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 /datum/chart_site/orbit/derelict/spent()
 	return TRUE
 
-/datum/chart_site/orbit/derelict/build(z)
+/datum/chart_site/orbit/derelict/build(lot)
 	var/datum/sea_dice/dice = new(seed)
 	var/modules = dice.cast(3)
-	var/cx = round(world.maxx / 2) - (modules - 1) * round(HABITAT_MODULE_SPACING / 2)
-	var/cy = round(world.maxy / 2)
+	var/turf/middle = orbit_lot_centre(lot)
+	if (!middle)
+		return
+	var/z = middle.z
+	var/cx = middle.x - (modules - 1) * round(HABITAT_MODULE_SPACING / 2)
+	var/cy = middle.y
 	var/list/kinds = list("quarters", "workshop", "storage", "greenhouse")
 	var/list/cores = list()
 	for (var/i = 0, i < modules, i++)
@@ -243,11 +247,15 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 
 /datum/chart_site/orbit/field
 
-/datum/chart_site/orbit/field/build(z)
+/datum/chart_site/orbit/field/build(lot)
 	var/datum/sea_dice/dice = new(seed + rand(0, 999))
-	var/mx = round(world.maxx / 2)
-	var/my = round(world.maxy / 2)
-	var/reach = round(min(world.maxx, world.maxy) / 2) - 6
+	var/turf/middle = orbit_lot_centre(lot)
+	if (!middle)
+		return
+	var/z = middle.z
+	var/mx = middle.x
+	var/my = middle.y
+	var/reach = round(orbit_lot_size() / 2) - 6
 	for (var/n = 6 + dice.cast(5), n > 0, n--)
 		// A ring round the middle, so a ship has room to lie among them.
 		var/dx = dice.cast(reach * 2 + 1) - reach - 1
@@ -398,9 +406,9 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 		S.seed = isnum(one["seed"]) ? one["seed"] : 1
 		S.charted = one["charted"] ? TRUE : FALSE
 		S.visited = one["visited"] ? TRUE : FALSE
-		// Still loaded only if the registry still gives it that plane.
+		// Still loaded only if the registry still gives it that lot.
 		var/z = one["level"]
-		if (isnum(z) && orbit_plane_owner(z) == S.owner())
+		if (isnum(z) && orbit_lot_owner(z) == S.owner())
 			S.level = z
 			S.loaded = TRUE
 		S.chart = src

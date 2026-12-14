@@ -61,8 +61,44 @@ var/global/datum/chart/orbit/orbit_chart_made = null
 	var/angle = n * 137.5
 	return list(round(middle + sin(angle) * radius), round(middle + cos(angle) * radius))
 
-// Makes the station tokens match the plane registry: one for every party
-// that owns a plane, none for a party that owns none.
+// ---------------------------------------------------------------- chart and map
+
+// The chart is the orbit map seen from afar (orbit_world.dm): each chart
+// square is a square of orbit_chart_tiles() tiles a side.
+/// Returns how many tiles a side one chart square covers on the orbit map.
+/proc/orbit_chart_tiles()
+	return max(1, round(world.maxx / ORBIT_CHART_SIZE))
+
+/// Returns the turf in the middle of chart square cx, cy.
+/proc/orbit_chart_turf(cx, cy)
+	var/n = orbit_chart_tiles()
+	return locate(clamp(round((cx - 0.5) * n), 1, world.maxx), clamp(round((cy - 0.5) * n), 1, world.maxy), 1)
+
+/// Returns the lot under chart square cx, cy, or 0.
+/proc/orbit_chart_lot(cx, cy)
+	return orbit_lot_of(orbit_chart_turf(cx, cy))
+
+/// Returns the chart square list(x, y) turf or atom A lies under.
+/proc/orbit_chart_square(atom/A)
+	var/turf/T = get_turf(A)
+	if (!T)
+		return null
+	var/n = orbit_chart_tiles()
+	return list(clamp(round((T.x - 1) / n) + 1, 1, ORBIT_CHART_SIZE), clamp(round((T.y - 1) / n) + 1, 1, ORBIT_CHART_SIZE))
+
+// The lot a new station is founded in: the free lot nearest the next spot of
+// the spiral out from the beacon, so stations lie well apart.
+/// Returns the lot the next new station should take, or 0 for any.
+/proc/orbit_station_lot_choice()
+	var/obj/structure/orbit_registry/R = orbit_get_registry()
+	if (!R)
+		return 0
+	var/list/spot = orbit_chart_spot(length(R.chart_spots) + 1)
+	return orbit_chart_lot(spot[1], spot[2])
+
+// Makes the station tokens match the lot registry: one for every party
+// that holds a lot, none for a party that holds none. A station's token lies
+// over the middle of its first lot.
 /// Syncs the chart tokens with the stations in the registry. Returns 0 when there is no registry.
 /datum/chart/orbit/proc/sync_stations()
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
@@ -79,8 +115,8 @@ var/global/datum/chart/orbit/orbit_chart_made = null
 	var/list/owners = list()
 	for (var/key in R.owners)
 		var/owner = R.owners[key]
-		// The lanes, berth planes and loaded sites hold planes but are not stations.
-		if (istext(owner) && length(owner) && owner != "arrival" && owner != "transit" && owner != SPACECRAFT_BERTHS && findtext(owner, "site:") != 1)
+		// Only stations: not the lanes, capsules or loaded sites.
+		if (istext(owner) && findtext(owner, "station:") == 1)
 			owners |= owner
 	for (var/owner in stations.Copy())
 		if (!(owner in owners))
@@ -94,15 +130,9 @@ var/global/datum/chart/orbit/orbit_chart_made = null
 			T.owner = owner
 			stations[owner] = T
 		T.name = "[party_train_party_name(owner)] station"
-		var/list/spot = null
-		var/saved = R.chart_spots[owner]
-		if (istext(saved))
-			var/list/parts = splittext(saved, ",")
-			if (parts.len == 2 && in_bounds(text2num(parts[1]), text2num(parts[2])))
-				spot = list(text2num(parts[1]), text2num(parts[2]))
-		if (!spot)
-			spot = orbit_chart_spot(R.chart_spots.len + 1)
-			R.chart_spots[owner] = "[spot[1]],[spot[2]]"
+		var/list/lots = orbit_owned_lots(owner)
+		var/list/spot = orbit_chart_square(orbit_lot_centre(lots[1]))
+		R.chart_spots[owner] = "[spot[1]],[spot[2]]"
 		if (T.chart != src || T.x != spot[1] || T.y != spot[2])
 			add_token(T, spot[1], spot[2])
 	return stations.len
@@ -113,9 +143,9 @@ var/global/datum/chart/orbit/orbit_chart_made = null
 	var/datum/chart/orbit/C = orbit_chart()
 	return C ? C.stations[owner] : null
 
-// The token of whatever holds a plane: the arrival beacon, a station, or
-// a loaded site (orbit_sites.dm), or null for the lanes and for a plane
-// nobody holds.
+// The token of whatever holds a lot: the arrival beacon, a station, or a
+// loaded site (orbit_sites.dm), or null for the lanes and for a lot nobody
+// holds.
 /// Returns the chart token for owner, which may be the arrival beacon, a site or a station.
 /datum/chart/orbit/proc/place_of_owner(owner)
 	if (owner == "arrival")

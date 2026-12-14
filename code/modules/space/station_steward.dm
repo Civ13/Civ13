@@ -217,7 +217,7 @@
 	if (power && power["discharging"] && power["minutes"] < STEWARD_BATTERY_WARN_MINUTES)
 		.["power"] = "the batteries have about [round(power["minutes"])] minutes left"
 	// Turned off its facing (orbit_attitude.dm).
-	var/party = orbit_station_party(z)
+	var/party = orbit_station_party(src)
 	if (party && orbit_attitude_bad(party))
 		.["attitude"] = "the station is [round(abs(orbit_attitude_error(party)))] degrees off its facing[orbit_attitude_hold(party) ? "" : " with the attitude hold off"]"
 
@@ -313,7 +313,7 @@
 	if (("attitude" in kept) || ("facing" in kept) || ("spin" in kept) || ("spinning" in kept))
 		if (level < SMART_RESIDENT)
 			return "Only the crew can hear the attitude readings."
-		return orbit_attitude_report(orbit_station_party(z))
+		return orbit_attitude_report(orbit_station_party(src))
 	if (("altitude" in kept) || ("orbit" in kept) || ("height" in kept))
 		return altitude_report()
 	return null
@@ -407,7 +407,7 @@
 
 /// Returns the steward's spoken report of the station's orbital altitude.
 /obj/structure/smart_hub/steward/proc/altitude_report()
-	var/party = orbit_station_party(z)
+	var/party = orbit_station_party(src)
 	if (!party)
 		return "This station is not in orbit."
 	return "The station is at [round(orbit_station_altitude(party))] km."
@@ -598,7 +598,7 @@
 
 /// Shows H the station's attitude and lets them switch its attitude hold.
 /obj/structure/smart_hub/steward/proc/attitude_console(mob/living/human/H)
-	var/party = orbit_station_party(z)
+	var/party = orbit_station_party(src)
 	if (!party)
 		to_chat(H, "This station is not in orbit.")
 		return

@@ -40,14 +40,14 @@
 		if (!T)
 			continue
 		for (var/obj/item/connector/riser/R in T)
-			if (R == src || !R.anchored || QDELETED(R) || istype(R, /obj/item/connector/riser/coupler))
+			if (R == src || !R.anchored || QDELETED(R))
 				continue
 			if (wiring_frame ? (R.wiring_frame && R.wiring_frame.axis == wiring_frame.axis) : !R.wiring_frame)
 				partners |= R
 	// The storey over or under it on its own tile.
 	var/own_storey = storey_of(src)
 	for (var/obj/item/connector/riser/R in loc)
-		if (R == src || !R.anchored || QDELETED(R) || istype(R, /obj/item/connector/riser/coupler) || abs(storey_of(R) - own_storey) != 1)
+		if (R == src || !R.anchored || QDELETED(R) || abs(storey_of(R) - own_storey) != 1)
 			continue
 		if (R.wiring_frame == wiring_frame)
 			partners |= R

@@ -209,11 +209,12 @@
 // Every satellite in this orbit (lazy: the global initialiser is full).
 var/global/list/orbit_satellites = null
 
-/// Returns a clear open-space turf on the arrival plane for a new satellite, or null.
+/// Returns a clear open-space turf in the arrival lot for a new satellite, or null.
 /proc/orbit_satellite_site()
-	var/z = ORBIT_ARRIVAL_PLANE
+	var/lot = orbit_arrival_lot()
+	var/size = orbit_lot_size()
 	for (var/i in 1 to 40)
-		var/turf/T = locate(rand(8, world.maxx - 8), rand(8, world.maxy - 8), z)
+		var/turf/T = orbit_lot_turf(lot, rand(8, size - 8), rand(8, size - 8))
 		if (!istype(T, /turf/floor/space/orbit) || !orbit_clear_of_seams(T, 2))
 			continue
 		var/clear = TRUE
