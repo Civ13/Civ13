@@ -628,6 +628,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/cell/standard" = "emergency_medicine",
 		"/obj/item/weapon/reagent_containers/syringe/autoinjector" = "emergency_medicine",
 		"/obj/item/bodybag" = "emergency_medicine",
+		"/obj/item/organ/heart/artificial" = "emergency_medicine",
+		"/obj/item/organ/kidneys/artificial" = "emergency_medicine",
+		"/obj/item/organ/cochlear_implant" = "emergency_medicine",
+		"/obj/item/organ/eyes/retinal_implant" = "emergency_medicine",
 		"/obj/item/weapon/reagent_containers/glass/fertilizer_sack" = "soil_science",
 		"/obj/item/weapon/reagent_containers/glass/farm_chemical/herbicide" = "soil_science",
 		"/obj/item/weapon/reagent_containers/glass/farm_chemical/pesticide" = "crop_breeding",
@@ -2550,6 +2554,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/dental_braces" = "modern_medicine",
 		"/obj/item/weapon/toothpaste" = "modern_medicine",
 		"/obj/item/weapon/prosthesis/arm_jointed" = "modern_medicine",
+		"/obj/item/organ/pacemaker" = "modern_medicine",
 		// --- monuments (17) ---
 		"/obj/item/weapon/material/bust" = "monuments",
 		"/obj/item/weapon/material/hippocratic" = "monuments",
@@ -3331,6 +3336,7 @@ var/global/list/node_grid_col_cache = null
 		// --- surgical_theory (7) ---
 		"/obj/item/dentures/bone" = "surgical_theory",
 		"/obj/item/dentures/human" = "surgical_theory",
+		"/obj/item/organ/eyes/glass" = "surgical_theory",
 		"/obj/item/weapon/surgery/dental_pick" = "surgical_theory",
 		"/obj/item/weapon/doctor_handbook" = "surgical_theory",
 		"/obj/item/weapon/surgery/surgicaldrill" = "surgical_theory",

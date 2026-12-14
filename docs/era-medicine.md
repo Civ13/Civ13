@@ -304,6 +304,26 @@ A bedside machine disconnects when the patient leaves the bed or its side,
 and switches off when its power fails. Nothing is saved running: a loaded
 machine comes back switched off. Verified by `tests/late_medicine/`.
 
+## Artificial organs
+
+Devices made to replace failed organs, by era (`code/modules/medicine/artificial_organs.dm`).
+Each is crafted, then placed with the ordinary transplant surgery: open the
+body, take out the failed organ, and place the device in the empty place. A
+pacemaker and a cochlear implant go in beside the natural organs.
+
+| Device | Research | Made from | Effect |
+| --- | --- | --- | --- |
+| Glass eyes | Surgical Theory | 1 glass | Fill empty sockets; no sight. |
+| Pacemaker | Modern Medicine | 2 electronics | A damaged heart pumps one step better (broken 70% to 80%, bruised 80% to full) and never runs slow. Needs a natural heart. |
+| Cochlear implant | Emergency Medicine | 2 electronics | Lifts lasting deafness from blasts and loud noise; the Deaf trait stays. |
+| Retinal implant | Emergency Medicine | 3 electronics | Sight back after the eyes are lost, always a little blurry. |
+| Artificial heart | Emergency Medicine | 8 plastic | Pumps at a steady 90%; drugs do not change its rate. |
+| Artificial kidneys | Emergency Medicine | 6 plastic | Replace failed kidneys; sturdier than natural ones. |
+
+Devices are never rejected, never spoil and are not cleared away when left on
+the ground, but they do not heal on their own. Verified by
+`tests/artificial_organs/` (offline wiring and a native probe).
+
 ## Open questions for Val
 
 - Phase 3 isolation and Phase 4 operating rooms change disease spread and

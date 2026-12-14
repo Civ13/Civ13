@@ -46,7 +46,7 @@
 	return ..()
 
 /obj/item/organ/proc/organ_check()
-	if (!src)
+	if (!src || artificial) // devices are not cleared away (artificial_organs.dm)
 		return
 	if (!loc || isturf(loc))
 		spawn(3000)
@@ -124,6 +124,8 @@
 	if (status & ORGAN_DEAD)
 		return
 
+	if (!owner && artificial) // a loose device has nothing to spoil (artificial_organs.dm)
+		return
 	if (!owner)
 		var/sealed = is_sealed()
 		var/datum/reagent/blood/B = locate(/datum/reagent/blood) in reagents.reagent_list
@@ -300,10 +302,10 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 	if (affected) affected.internal_organs -= src
 
 	loc = get_turf(owner)
-	if (!(status & ORGAN_DEAD)) // a dead organ has nothing left to spoil
+	if (!(status & ORGAN_DEAD) && !artificial) // a dead organ or a device has nothing to spoil
 		processing_objects |= src
 	rejecting = null
-	if (reagents)
+	if (reagents && !artificial)
 		var/datum/reagent/blood/organ_blood = locate(/datum/reagent/blood) in reagents.reagent_list
 		if (!organ_blood || !organ_blood.data["blood_DNA"])
 			owner.vessel.trans_to(src, 5, TRUE, TRUE)
@@ -406,7 +408,7 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 /obj/item/organ/proc/recover_internal_damage()
 	if (!owner || loc != owner || !(src in owner.internal_organs) || owner.stat == DEAD || owner.inducedSSD)
 		return
-	if (damage <= 0 || damage >= max_damage || (status & (ORGAN_DEAD | ORGAN_CUT_AWAY)) || rejecting)
+	if (damage <= 0 || damage >= max_damage || (status & (ORGAN_DEAD | ORGAN_CUT_AWAY)) || rejecting || artificial)
 		return
 	// Active infection and dangerous cold need stabilizing before tissue repairs.
 	if (germ_level >= INFECTION_LEVEL_ONE || owner.bodytemperature < 170)
