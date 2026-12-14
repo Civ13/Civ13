@@ -6,7 +6,7 @@
     "material_recipes_camp.txt": 236,
     "material_recipes_carib.txt": 1298,
     "material_recipes_crustacean.txt": 1353,
-    "material_recipes_global.txt": 3045,
+    "material_recipes_global.txt": 3046,
     "material_recipes_gorilla.txt": 1312,
     "material_recipes_kwai.txt": 213,
     "material_recipes_pygmy.txt": 1292,
@@ -89,7 +89,7 @@
     "vehicle parts": 183,
     "wall coverings & stucco": 6,
     "weapon accessories": 87,
-    "weapons": 232
+    "weapons": 233
   },
   "audited_on": "2026-10-29",
   "existing_furniture_candidates": 545,
@@ -128,6 +128,6 @@
   ],
   "reviewed_follow_on_families": 14,
   "reviewed_legacy_bedroll_rows": 11,
-  "current_furniture_candidates": 604,
+  "current_furniture_candidates": 605,
   "reviewed_legacy_canopy_rows": 12
 }

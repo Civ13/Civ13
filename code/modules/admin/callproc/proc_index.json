@@ -20699,6 +20699,7 @@
 ":ship_raise_surface_z": ["", "Returns the surface level that ships should lie on."],
 ":ship_same_tile_fixture": ["path", "Returns TRUE when path is a fixture type that may be built on the same tile as a ship deck."],
 ":shipyard_models_table": ["", "Returns the table of shipyard vessel models, each with its vessel type and heading."],
+":shock_burst": ["datum/reagents/R", "Sets off shock-sensitive fillers of SHOCK_BURST_UNITS or more in R. Returns TRUE if one went off."],
 ":shot_lands_in_water": ["turf/T", "Returns TRUE when a shot landing on turf T falls into open water rather than a ship."],
 ":show_browse": ["target, html, options", "Sends html to target as a browser window, and records it for agent-controlled characters."],
 ":show_global_battle_report": ["var/shower, var/private = FALSE", "Builds and shows the battle report to shower, or to everyone unless private is set."],

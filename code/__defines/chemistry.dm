@@ -41,3 +41,7 @@
 #define C4_FILL_UNITS 30
 /// Cap compound units that fill one blasting cap.
 #define BLASTING_CAP_UNITS 2
+/// Units of a shock-sensitive filler that go off when thrown.
+#define SHOCK_BURST_UNITS 5
+/// How long a soaked charge stays too damp to light.
+#define CHARGE_DAMP_TIME (5 MINUTES)

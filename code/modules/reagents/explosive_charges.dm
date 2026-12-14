@@ -30,6 +30,22 @@
 	var/datum/reagent/R = chemical_reagents_list ? chemical_reagents_list[id] : null
 	return R ? R.needs_cap : FALSE
 
+/// Sets off shock-sensitive fillers of SHOCK_BURST_UNITS or more in R. Returns TRUE if one went off.
+/proc/shock_burst(datum/reagents/R)
+	if (!R)
+		return FALSE
+	for (var/datum/reagent/RG in R.reagent_list)
+		if (RG.shock_sensitive && RG.volume >= SHOCK_BURST_UNITS)
+			filler_flash(R, RG.id)
+			return TRUE
+	return FALSE
+
+// A thrown container of nitroglycerin or cap compound goes off when it lands.
+/obj/item/weapon/reagent_containers/throw_impact(atom/hit_atom, speed)
+	..()
+	if (!QDELETED(src) && reagents)
+		shock_burst(reagents)
+
 /// Returns TRUE when reagent id is an incendiary filler.
 /proc/filler_is_incendiary(id)
 	var/datum/reagent/R = chemical_reagents_list ? chemical_reagents_list[id] : null
@@ -87,10 +103,23 @@
 	var/capped = FALSE
 	/// Has a clockwork time fuse.
 	var/time_fused = FALSE
+	/// Wetted powder will not light until this world.time.
+	var/tmp/damp_until = 0
 	var/tmp/atom/planted_on = null
 
 /obj/item/weapon/grenade/charge/persistence_runtime_var(key)
-	return key == "planted_on" || ..()
+	return key == "planted_on" || key == "damp_until" || ..()
+
+// A charge packed with a shock-sensitive filler goes off when it lands.
+/obj/item/weapon/grenade/charge/throw_impact(atom/hit_atom, speed)
+	..()
+	if (QDELETED(src) || active || !filler_id || filler_units < SHOCK_BURST_UNITS)
+		return
+	var/datum/reagent/R = chemical_reagents_list ? chemical_reagents_list[filler_id] : null
+	if (R && R.shock_sensitive)
+		active = TRUE
+		visible_message(SPAN_DANGER("\The [src] goes off as it lands!"))
+		prime()
 
 /obj/item/weapon/grenade/charge/examine(mob/user)
 	. = ..()
@@ -107,6 +136,8 @@
 		to_chat(user, "This filler only goes off from a blasting cap.")
 	if (time_fused)
 		to_chat(user, "A time fuse is fitted. Use it in hand to set it.")
+	if (world.time < damp_until)
+		to_chat(user, "It is damp.")
 	if (anchored)
 		to_chat(user, "It is set in place.")
 
@@ -129,6 +160,11 @@
 	if (active)
 		return TRUE
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
+		if (W.reagents.has_reagent("water") && !strongest_filler(W.reagents, 0, takes_fire))
+			W.reagents.remove_reagent("water", min(5, W.reagents.get_reagent_amount("water")))
+			damp_until = world.time + CHARGE_DAMP_TIME
+			to_chat(user, SPAN_NOTICE("You soak \the [src]. It needs a few minutes to dry before it lights."))
+			return TRUE
 		fill_from(W, user)
 		return TRUE
 	if (istype(W, /obj/item/weapon/blasting_cap))
@@ -187,6 +223,9 @@
 		return FALSE
 	if (needs_wick && !wicked)
 		to_chat(user, SPAN_WARNING("\The [src] has no wick."))
+		return FALSE
+	if (world.time < damp_until)
+		to_chat(user, SPAN_WARNING("\The [src] is too damp to light."))
 		return FALSE
 	if (user)
 		user.visible_message(SPAN_DANGER("[user] lights \the [src]!"), SPAN_DANGER("You light \the [src]! [det_time/10] seconds!"))
@@ -492,3 +531,16 @@
 	name = "radio detonator"
 	desc = "A handheld transmitter. Touch it to capped charges to pair them, then press the button to fire every paired charge in range."
 	reach = 30
+
+// ---- storage --------------------------------------------------------------
+
+// A lined, banked chest that keeps its contents through all but a direct hit.
+/obj/structure/closet/crate/powder_magazine
+	name = "powder magazine"
+	desc = "A heavy iron-lined chest for powder and charges. Only a direct blast gets through to what is inside."
+	storagecap = 15
+
+/obj/structure/closet/crate/powder_magazine/ex_act(severity)
+	if (severity <= 1)
+		return ..()
+	return

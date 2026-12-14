@@ -200,3 +200,21 @@ class Initiators(unittest.TestCase):
     def test_time_fuse_clamped(self):
         body = proc(CHARGES, '/obj/item/weapon/grenade/charge/attack_self(mob/user)')
         self.assertIn('Clamp(round(seconds), 5, 300)', body)
+
+
+class Stability(unittest.TestCase):
+    def test_thrown_shock_sensitive_bursts(self):
+        self.assertIn('/obj/item/weapon/reagent_containers/throw_impact(atom/hit_atom, speed)', CHARGES)
+        self.assertIn('/obj/item/weapon/grenade/charge/throw_impact(atom/hit_atom, speed)', CHARGES)
+        self.assertIn('RG.volume >= SHOCK_BURST_UNITS', proc(CHARGES, '/proc/shock_burst(datum/reagents/R)'))
+        self.assertIn('#define SHOCK_BURST_UNITS', DEFINES)
+
+    def test_damp_charges_will_not_light(self):
+        body = proc(CHARGES, '/obj/item/weapon/grenade/charge/proc/light(mob/user)')
+        self.assertIn('world.time < damp_until', body)
+        self.assertIn('key == "damp_until"', CHARGES)
+
+    def test_powder_magazine(self):
+        self.assertIn('/obj/structure/closet/crate/powder_magazine/ex_act(severity)', CHARGES)
+        self.assertEqual(RECIPES_TXT.count(',/obj/structure/closet/crate/powder_magazine,'), 1)
+        self.assertIn('"/obj/structure/closet/crate/powder_magazine" = "gunpowder"', RESEARCH)
