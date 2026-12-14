@@ -46,9 +46,22 @@
 /obj/structure/battery/supplied_current()
 	return power_current
 
+// A plug-in adapter (power_strips.dm) lets a one-kind appliance run on the
+// other kind, drawing a tenth more while it does. Saved with the appliance.
+/obj/var/power_adapter = FALSE
+
 /// Returns TRUE when this consumer runs on current of the given kind (0: no source yet).
 /obj/proc/runs_on_current(kind)
-	return !kind || (power_current_need & kind)
+	return !kind || (power_current_need & kind) || power_adapter
+
+/// Returns the power this consumer reserves on its cable: its need, plus the adapter's loss on the wrong current.
+/obj/proc/cable_power_need()
+	if (!power_adapter || powerneeded <= 0)
+		return powerneeded
+	var/obj/structure/cable/C = powersource
+	if (!istype(C) || !C.grid_current || (power_current_need & C.grid_current))
+		return powerneeded
+	return round(powerneeded * POWER_ADAPTER_DRAW, 0.01)
 
 /// Returns a player-facing name for a current kind.
 /proc/power_current_text(kind)
@@ -90,10 +103,13 @@
 /obj/proc/consumer_current_examine(mob/user)
 	if (power_current_need == POWER_ANY)
 		return
+	if (power_adapter)
+		to_chat(user, "Runs on [power_current_text(power_current_need)], with a plug-in adapter fitted for [power_current_text(power_current_need == POWER_DC ? POWER_AC : POWER_DC)].")
+		return
 	to_chat(user, "Runs on [power_current_text(power_current_need)] only.")
 	var/obj/structure/cable/C = powersource
 	if (istype(C) && C.grid_current && !runs_on_current(C.grid_current))
-		to_chat(user, SPAN_WARNING("Its grid carries [power_current_text(C.grid_current)]. It needs a converter between it and the grid."))
+		to_chat(user, SPAN_WARNING("Its grid carries [power_current_text(C.grid_current)]. Fit a plug-in adapter to it, or join it to the grid through a converter."))
 
 /// Tells user what current a cable's grid carries and what sits idle.
 /obj/structure/cable/proc/grid_current_examine(mob/user)

@@ -212,3 +212,20 @@ daylight switch (copper 3, Consumer Electronics) is on from Evening until Early
 Morning. Automatic switches act from `apply_time_of_day_effects()` when the time
 of day changes and when secured; switching one by hand holds it until the next
 change.
+
+## Power strips and adapters
+
+A power strip (`machinery/power_strips.dm`) is a power point with no cable of
+its own: secured within reach of another power point (outlet, pole,
+distribution transformer; never another strip), it takes that point's cable
+and serves machines within 1 tile. Its switch releases them. A secured strip
+claims the machines beside it in `power_point/can_serve()`
+(`power_strip_claims()`), so switched off they stay off rather than falling
+back to the outlet. `in_service()` only re-checks the remembered feed;
+`find_feed()` searches on secure, switch-on and load.
+
+A plug-in adapter sets `power_adapter` on an appliance whose
+`power_current_need` is one kind: `runs_on_current()` then accepts either, and
+`cable_power_need()` reserves 1.1 times its need while the grid carries the
+other kind. Appliances that run on either kind take no adapter, so nothing
+already built changes.

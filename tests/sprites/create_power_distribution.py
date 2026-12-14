@@ -1,6 +1,17 @@
-"""Original hand-placed 32px wall outlet, utility pole and overhead span sprites, no external or generated artwork.
+"""Original hand-placed 32px wall outlet, utility pole, overhead span, power strip and power adapter sprites,
+no external or generated artwork.
 Run with Pillow to reproduce icons/obj/power_distribution.dmi; released under Civ13 AGPL-3.0.
 
+States, in sheet order (new ones are appended so the earlier frames never move):
+  wall_outlet, wall_outlet_live   four directions, the side of the tile the wall is on
+  utility_pole, utility_pole_live
+  span                            one tile of overhead wire, stretched and turned in code
+  power_strip                     floor power strip, switched on but not fed (lamp dark)
+  power_strip_live                switched on and fed (lamp lit)
+  power_strip_off                 switched off (rocker the other way, lamp dark)
+  power_adapter                   plug-in mains adapter brick, an inventory item
+
+`--check` verifies the committed sheet without writing it.
 `--preview DIR` also renders review sheets (sprite-preview.png, span-preview.png) into DIR.
 """
 import math
@@ -29,6 +40,10 @@ LAMP = '#ffb43c'
 LAMP_GLOW = '#ffe08a'
 LAMP_OFF = '#5a3b1c'
 WIRE = '#2b2b2b'
+# Moulded casing of the power adapter, between the iron edge and the iron face.
+CASE = '#34373b'
+CASE_LIGHT = '#5a5d62'
+CASE_FRONT = '#2c2f33'
 
 # The wire is drawn through this row of the pole (26 pixels up the tile).
 INSULATOR_ROW = 6
@@ -124,6 +139,76 @@ def span():
     return im
 
 
+def power_strip(switched_on, live):
+    """Floor power strip seen from above and slightly from the front.
+
+    A pale moulded block with a rocker switch and pilot lamp at the left end, four
+    two-pin sockets in a row, and a cord from the left end to a plug by the west edge.
+    The raised (bright) half of the rocker is on the left when on, on the right when off.
+    """
+    im = Image.new('RGBA', (SIZE, SIZE))
+    d = ImageDraw.Draw(im)
+    # Block: top face lit along the back edge, a shaded front side below it.
+    d.rectangle((7, 13, 28, 21), fill=PORCELAIN, outline=IRON_EDGE)
+    d.line([(8, 14), (27, 14)], fill=GLINT)
+    d.line([(8, 19), (27, 19)], fill=PORCELAIN_SHADE)
+    d.line([(8, 20), (27, 20)], fill=PORCELAIN_SHADE)
+    # Rocker switch in a dark well: the half that stands up catches the light.
+    d.rectangle((9, 15, 12, 18), fill=IRON_EDGE)
+    up = 9 if switched_on else 11
+    d.rectangle((up, 15, up + 1, 18), fill=IRON_LIGHT)
+    d.line([(up, 15), (up + 1, 15)], fill=GLINT)
+    d.line([(20 - up, 18), (21 - up, 18)], fill=IRON)
+    # Pilot lamp beside the switch.
+    d.rectangle((14, 16, 15, 17), fill=LAMP if live else LAMP_OFF)
+    if live:
+        d.point((14, 16), fill=LAMP_GLOW)
+    # Four round-pin sockets, each a pair of holes in a shallow recess.
+    for x in (17, 20, 23, 26):
+        d.line([(x, 15), (x, 18)], fill=PORCELAIN_SHADE)
+        d.point((x, 16), fill=IRON_EDGE)
+        d.point((x, 18), fill=IRON_EDGE)
+    # Cord from the switch end, sagging toward the west edge, and its two-pin plug.
+    d.line([(5, 17), (6, 17)], fill=WIRE)
+    d.line([(4, 18), (4, 20)], fill=WIRE)
+    d.point((3, 21), fill=WIRE)
+    d.rectangle((1, 22, 5, 25), fill=IRON, outline=IRON_EDGE)
+    d.line([(2, 23), (4, 23)], fill=IRON_MID)
+    for x in (2, 4):
+        d.point((x, 26), fill=IRON_LIGHT)
+        d.point((x, 27), fill=IRON_MID)
+    return im
+
+
+def power_adapter():
+    """Plug-in mains adapter: a dark moulded brick with two pins, a label and a low-voltage lead."""
+    im = Image.new('RGBA', (SIZE, SIZE))
+    d = ImageDraw.Draw(im)
+    # Two flat pins standing out of the back edge.
+    for x in (13, 18):
+        d.point((x, 9), fill=GLINT)
+        d.point((x, 10), fill=IRON_LIGHT)
+    # Brick: top face, lit back edge and left side, darker front side.
+    d.rectangle((11, 11, 20, 20), fill=CASE, outline=IRON_EDGE)
+    d.line([(12, 12), (19, 12)], fill=CASE_LIGHT)
+    d.line([(12, 13), (12, 17)], fill=IRON)
+    d.line([(12, 18), (19, 18)], fill=IRON_EDGE)
+    d.line([(12, 19), (19, 19)], fill=CASE_FRONT)
+    # Paper rating label with a line of print.
+    d.rectangle((14, 14, 18, 15), fill=PORCELAIN)
+    d.line([(15, 15), (17, 15)], fill=PORCELAIN_SHADE)
+    # Vent slots under the label.
+    for x in (14, 16, 18):
+        d.point((x, 17), fill=IRON_EDGE)
+    # Low-voltage lead from the front, curling to a barrel plug.
+    d.line([(16, 21), (16, 22)], fill=WIRE)
+    d.line([(17, 23), (19, 23)], fill=WIRE)
+    d.point((20, 22), fill=WIRE)
+    d.line([(21, 20), (21, 21)], fill=IRON_MID)
+    d.point((21, 19), fill=GLINT)
+    return im
+
+
 def build_states():
     return [
         ('wall_outlet', [wall_outlet_dirs(False)]),
@@ -131,6 +216,11 @@ def build_states():
         ('utility_pole', [utility_pole(False)]),
         ('utility_pole_live', [utility_pole(True)]),
         ('span', [span()]),
+        # Appended after the original states so their frames keep their place.
+        ('power_strip', [power_strip(True, False)]),
+        ('power_strip_live', [power_strip(True, True)]),
+        ('power_strip_off', [power_strip(False, False)]),
+        ('power_adapter', [power_adapter()]),
     ]
 
 
@@ -147,9 +237,18 @@ def main():
         dirs = 4 if isinstance(group[0], list) else 1
         text += f'state = "{name}"\n\tdirs = {dirs}\n\tframes = {len(group)}\n'
     text += '# END DMI\n'
+    target = ROOT / 'icons/obj/power_distribution.dmi'
+    if '--check' in sys.argv:
+        with Image.open(target) as committed:
+            same = (committed.info.get('Description') == text and committed.size == sheet.size
+                    and committed.convert('RGBA').tobytes() == sheet.tobytes())
+        print(f'{target.relative_to(ROOT)}: {"matches the generator" if same else "DIFFERS from the generator"}')
+        if not same:
+            sys.exit(1)
+        return
     meta = PngImagePlugin.PngInfo()
     meta.add_text('Description', text, zip=True)
-    sheet.save(ROOT / 'icons/obj/power_distribution.dmi', format='PNG', pnginfo=meta)
+    sheet.save(target, format='PNG', pnginfo=meta)
     if '--preview' in sys.argv:
         out = Path(sys.argv[sys.argv.index('--preview') + 1])
         out.mkdir(parents=True, exist_ok=True)
