@@ -527,6 +527,9 @@
 // aircraft_arming.dm).
 /// Handles fitting a flare dispenser or ejection seat W onto the frame by H. Returns TRUE when handled.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/air_defence_fitting_attackby(obj/item/W, mob/living/human/H)
+	// The transponder fits the same way (aircraft_transponder.dm).
+	if (transponder_fitting_attackby(W, H))
+		return TRUE
 	var/obj/structure/vehicleparts/axis/aircraft/A = axis
 	if (istype(W, /obj/item/flare_dispenser) || istype(W, /obj/item/ejection_seat))
 		if (istype(W, /obj/item/flare_dispenser) && istype(A) && A.flare_dispenser())
