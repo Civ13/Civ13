@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'd58bf856e31868b3f0fa65c50da71d97906456c6'
+WIKI_REVIEWED_REVISION = '1b7e078608afe15f60be29f51c4b52f3c41b897f'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -149,8 +149,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Medical.md': ('b3f8c0617572d4352049298a5b88d20c4b54f6038ced7bea82497f85197bd717', 'medical heal injury wound surgery'),
     'guides/Guide_to_Treatments.md': ('4bfe3b2bc341abce62c4b8bc51c05214682dd6c01e43ec255ca780ac2f97ba43', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
-    'guides/Guide_to_Power.md': ('5b3737f2853067aa0d24ccf6db51d5b0854464f95c9a724a5d461bbb6b5b3625', 'power battery batteries electricity generator'),
-    'guides/Guide_to_Electrical_Grids.md': ('ec04f14d650feb7c90055d0394c0576d565e5bd31bb26bcdac3d367c1b4fb0a2', 'electrical grid grids ac dc alternating direct current voltage transformer substation pylon pole fuse breaker isolator overload frequency synchroscope rectifier inverter hvdc rectenna inductive pad wireless power beam line switch time switch daylight switch power strip plug-in adapter'),
+    'guides/Guide_to_Power.md': ('68c842d27fc9dbb39598cd2009f83e3efac3767feb7a29da8314f09496d35bda', 'power battery batteries electricity generator'),
+    'guides/Guide_to_Electrical_Grids.md': ('2ff45b7794de3dcf3de32b0b6eb448406131383fb5b94f6ce137deab2008fc33', 'electrical grid grids ac dc alternating direct current voltage transformer substation pylon pole fuse breaker isolator overload frequency synchroscope rectifier inverter hvdc rectenna inductive pad wireless power beam line switch time switch daylight switch power strip plug-in adapter'),
     'guides/Guide_to_Steam_and_Nuclear_Power.md': ('c540060ebdf8c5115e1e5a8ab65c5012a014a8adccb9f3fee23189396091de71', 'steam boiler boilers feedwater condenser cooling tower turbine turbo-alternator geothermal beam engine atmospheric engine nuclear reactor reactors graphite pile uranium yellowcake fuel slug control rods scram meltdown spent fuel pool dry cask heavy water enrichment centrifuge naval reactor sealed core isotope'),
     'guides/Guide_to_Radiation.md': ('487e851530ec5c784934e403b9695eb8fc87f3f0dd97cfa68d482549b1318f8a', 'radiation radioactive exposure'),
     'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
