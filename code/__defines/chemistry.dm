@@ -39,3 +39,5 @@
 #define REAGENT_STIR_TIME (10 SECONDS)
 /// Plastic explosive units that fill one C4 wrapper.
 #define C4_FILL_UNITS 30
+/// Cap compound units that fill one blasting cap.
+#define BLASTING_CAP_UNITS 2

@@ -172,3 +172,31 @@ class Charges(unittest.TestCase):
     def test_charges_lit_by_flame_and_logged(self):
         self.assertIn('isflamesource(W)', CHARGES)
         self.assertIn('log_game(', CHARGES)
+
+
+class Initiators(unittest.TestCase):
+    def test_high_explosives_need_a_cap(self):
+        for rid in ('picric_acid', 'tnt', 'ammonium_nitrate', 'amatol', 'plastic_explosive', 'anfo'):
+            block = EXPL[EXPL.index('id = "%s"' % rid):]
+            self.assertIn('needs_cap = TRUE', block[:700], rid)
+        body = proc(CHARGES, '/obj/item/weapon/grenade/charge/prime()')
+        self.assertIn('filler_needs_cap(filler_id) && !capped', body)
+
+    def test_initiators_craftable_and_gated(self):
+        for path in ('/obj/item/weapon/blasting_cap', '/obj/item/weapon/time_fuse',
+                     '/obj/item/weapon/blasting_machine', '/obj/item/weapon/blasting_machine/radio'):
+            self.assertEqual(RECIPES_TXT.count(',' + path + ','), 1, path)
+            self.assertIn('"%s" = "' % path, RESEARCH, path)
+
+    def test_wire_reach_and_logging(self):
+        body = proc(CHARGES, '/obj/item/weapon/blasting_machine/attack_self(mob/user)')
+        self.assertIn('get_dist(here, T) > reach', body)
+        self.assertIn('T.z != here.z', body)
+        self.assertIn('log_game(', body)
+
+    def test_sympathetic_detonation(self):
+        self.assertIn('/obj/item/weapon/grenade/charge/ex_act(severity)', CHARGES)
+
+    def test_time_fuse_clamped(self):
+        body = proc(CHARGES, '/obj/item/weapon/grenade/charge/attack_self(mob/user)')
+        self.assertIn('Clamp(round(seconds), 5, 300)', body)
