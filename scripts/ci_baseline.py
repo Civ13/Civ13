@@ -4163,6 +4163,11 @@ SUITES = {
             'tools/dmi/',
             'code/game/objects/covers_types/cover_walltypes.dm',
             'code/game/objects/covers_types/covers_buildable.dm')},
+    'weather_hidden_tiles': {'files': ('tests/weather_hidden_tiles/test_sources.py',),
+        'paths': ('tests/weather_hidden_tiles/', 'code/modules/visibility/los_presenter.dm'), 'shared_paths': (
+            'code/modules/multiz/loft_storeys.dm',
+            'code/modules/1713/weather_chunks.dm',
+            'code/_onclick/hud/plane_master.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
