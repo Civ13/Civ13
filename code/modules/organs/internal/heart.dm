@@ -43,6 +43,7 @@
 		var/chem_pulse = owner.chem_effects[CE_PULSE]
 		if (chem_pulse)
 			pulse = Clamp(pulse + chem_pulse, PULSE_SLOW, PULSE_2FAST)
+		pulse = paced_pulse(pulse)
 
 /obj/item/organ/heart/proc/handle_heartbeat()
 	if (pulse >= PULSE_2FAST || owner.shock_stage >= 10)
@@ -69,10 +70,7 @@
 	blood_volume *= efficiency
 	// Damaged heart virtually reduces the blood volume, as the blood isn't
 	// being pumped properly anymore.
-	if (is_broken())
-		blood_volume *= 0.7
-	else if (is_bruised())
-		blood_volume *= 0.8
+	blood_volume *= damage_pump_factor() // a pacemaker eases this (artificial_organs.dm)
 
 	//Effects of bloodloss
 	switch(blood_volume)

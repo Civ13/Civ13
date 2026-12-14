@@ -13,15 +13,14 @@
 //
 // A safety tether clipped to a handhold stops a drift at its reach (seven
 // tiles) and pulls the drifter back to it, and lets them haul themselves
-// along it. Drifting across a linked plane edge carries on into the next
-// plane (and unclips any tether). Drifting into an unlinked edge stops the
-// drifter there, out of reach of anything: they stay until rescued or until
-// their air runs out.
+// along it. Drifting to the edge of the orbit map stops the drifter there,
+// out of reach of anything: they stay until rescued or until their air runs
+// out.
 //
 // Drifting is a short process-local loop, never saved: it stops while the
 // world is empty and wakes on the next move. A person restored mid-drift is
-// still and can push off again in any direction, unless they are lost at an
-// unlinked edge. Nothing here is a world.time stamp.
+// still and can push off again in any direction, unless they are lost at the
+// map's edge. Nothing here is a world.time stamp.
 // ============================================================
 
 #define ORBIT_DRIFT_DELAY 4
@@ -165,7 +164,7 @@ var/global/list/orbit_eva_notices = list()
 		orbit_drift_wake()
 		return FALSE
 	// Still, with nothing in reach (restored mid-drift): push off again,
-	// unless lost at a plane edge.
+	// unless lost at the map's edge.
 	if (orbit_edge_side())
 		orbit_eva_notice(H, "<span class='danger'>There is nothing within reach to hold or push against.</span>")
 		return FALSE

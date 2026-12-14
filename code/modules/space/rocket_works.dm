@@ -913,7 +913,7 @@
 	if (!.)
 		var/list/peer = shard_group && shard_group.peers[destination]
 		if (space_flight_orbit_full(destination) && !(islist(peer) && length(peer["docking_ports"])))
-			. = "Every plane in [region_trail_name(destination)] is taken and no station has a free docking port. Wait until one is freed."
+			. = "There is no free space in [region_trail_name(destination)] and no station has a free docking port. Wait until one is freed."
 	qdel(D)
 
 /obj/structure/crewed_lander/modular_rocket/flight_extras(list/flight)

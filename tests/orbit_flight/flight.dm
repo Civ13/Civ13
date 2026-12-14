@@ -295,14 +295,14 @@ var/global/datum/orbit_flight_test/orbit_flight_test = new
 	require(hatch, "no return hatch for [party]")
 	for (var/mob/living/human/H in crew)
 		require(get_turf(H) == get_turf(hatch), "[H.persistence_owner_ckey] arrived at [H.x],[H.y],[H.z], not the hatch")
-	pass("crew_aboard", list("party" = party, "plane" = hatch.z))
+	pass("crew_aboard", list("party" = party, "lot" = orbit_lot_of(hatch)))
 
 	phase = "station"
-	var/z = hatch.z
+	var/lot = orbit_lot_of(hatch)
 	var/datum/station_plan/D = hub_plan()
 	var/list/kinds = list()
 	var/sealed = 0
-	for (var/obj/structure/habitat_core/M in orbit_station_modules(z))
+	for (var/obj/structure/habitat_core/M in orbit_station_modules(lot))
 		kinds += M.kind
 		if (!M.breaches())
 			sealed++
@@ -310,14 +310,14 @@ var/global/datum/orbit_flight_test/orbit_flight_test = new
 	require(sealed == length(kinds), "[length(kinds) - sealed] modules are breached")
 	var/obj/structure/orbit_console/console = locate() in orange(2, hatch)
 	require(console, "no console beside the hatch")
-	var/survey = station_plan_survey(z)
+	var/survey = station_plan_survey(lot)
 	require(!istext(survey), "the console survey failed: [survey]")
 	var/datum/station_plan/drawn = survey
 	var/want = jointext(relative(D), " ")
 	var/got = jointext(relative(drawn), " ")
 	require(got == want, "the station is [got], the plan is [want]")
 	require(hatch.home_region == "gaia", "the hatch leads to [hatch.home_region]")
-	pass("station_from_plan", list("plane" = z, "modules" = kinds, "layout" = got))
+	pass("station_from_plan", list("lot" = lot, "modules" = kinds, "layout" = got))
 
 	phase = "way_home"
 	require(!hatch.closed_reason(), "the hatch is closed: [hatch.closed_reason()]")
@@ -335,7 +335,7 @@ var/global/datum/orbit_flight_test/orbit_flight_test = new
 		require(result == "departed", "[key] did not leave: [result]")
 		departed++
 	pass("left_for_home", list("crew" = departed))
-	// The station stays on its plane for the next flight.
+	// The station stays in its lot for the next flight.
 	require(orbit_station_hatch(party) == hatch, "the station went with the crew")
 	pass("station_kept")
 
@@ -348,7 +348,7 @@ var/global/datum/orbit_flight_test/orbit_flight_test = new
 			port = P
 	require(port, "no capsule docked at a port of [party]")
 	require(get_turf(pilot) == port.berth_turf(), "the pilot arrived at [pilot.x],[pilot.y],[pilot.z], not the berth")
-	require(pilot.z == hatch.z, "the capsule is not on the station's plane")
+	require(orbit_station_party(pilot) == party, "the capsule is not in the station's lot")
 	require(istype(get_step(port.loc, port.outward()), /turf/floor/lander_deck), "the capsule's deck does not touch the hatch")
 	var/obj/structure/habitat_core/lock = locate() in get_step(get_step(port.loc, turn(port.outward(), 180)), turn(port.outward(), 180))
 	require(lock && !lock.breaches(), "the docking airlock is breached")

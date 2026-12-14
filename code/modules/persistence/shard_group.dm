@@ -309,7 +309,7 @@ var/global/datum/shard_group/shard_group = new
 		.["free_berths"] = party_train_free_berths()
 	// Launch offices ask before founding a station (space/orbit_world.dm).
 	if(kind == "ORBIT")
-		.["free_planes"] = length(orbit_free_planes())
+		.["free_planes"] = length(orbit_free_lots())
 		// Rockets pick a free berth before they launch (space/orbit_docking.dm).
 		.["docking_ports"] = orbit_docking_advertisements()
 		// Ground stations drop satellites that swung off pointing (space/orbit_satellites.dm).

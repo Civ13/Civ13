@@ -1352,6 +1352,56 @@
       "/obj/item/stack/material/copper": 1
     }
   },
+  "/obj/structure/room_climate/electric_heater": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 2
+    }
+  },
+  "/obj/structure/room_climate/oil_radiator": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 1
+    }
+  },
+  "/obj/structure/room_climate/storage_heater": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 2
+    }
+  },
+  "/obj/structure/room_climate/window_ac": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 2,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 1
+    }
+  },
+  "/obj/structure/room_climate/split_indoor": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 1,
+      "/obj/item/stack/material/electronics": 1,
+      "/obj/item/machine_part/bearing": 1
+    }
+  },
+  "/obj/structure/split_outdoor_unit": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 2,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 1,
+      "/obj/item/stack/material/electronics": 1
+    }
+  },
+  "/obj/structure/room_thermostat": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 1,
+      "/obj/item/machine_part/spring": 1
+    }
+  },
   "/obj/item/portable_generator/hand_crank": {
     "tools": [],
     "inputs": {
