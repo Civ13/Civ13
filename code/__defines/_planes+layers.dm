@@ -82,3 +82,7 @@ What is the naming convention for planes or layers?
 /// turns - images for that client only, over the vacuum and under floors and everything on the game plane. It has
 /// no plane master, so it never turns; nothing else is drawn here.
 #define ORBIT_POD_UPRIGHT_PLANE -2
+
+/// Ceiling light fixtures (light_fixtures.dm): drawn over people walking under them, and see-through so they read as overhead.
+#define LIGHT_FIXTURE_CEILING_LAYER 5
+#define LIGHT_FIXTURE_CEILING_ALPHA 170

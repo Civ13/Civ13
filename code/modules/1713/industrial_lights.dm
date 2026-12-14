@@ -22,6 +22,8 @@
 	icon_state = "kerosene_pendant"
 	base_state = "kerosene_pendant"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	lit_range = 7
 	max_fuel = 7200
 	light_color = "#F4C77E"
@@ -120,6 +122,8 @@
 	icon_state = "gasolier"
 	base_state = "gasolier"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	lit_range = 8
 	gas_draw = 1
 
