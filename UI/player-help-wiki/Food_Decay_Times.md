@@ -1802,6 +1802,23 @@ Food carriers are small containers for taking a meal with you. They hold only fo
 
 <br>
 
+## Sealed food
+
+Sealing a piece of food keeps air off it, so it goes off more slowly wherever you keep it. The seal stacks with storage: a sealed piece in a fridge or freezer keeps longer than one in a pocket. Rotten food, food that never spoils and large food cannot be sealed. Use a sealed piece in hand to open it; the seal is used up.<br><br>
+<table class="sortable">
+<tr><th width=40></th><th>Seal</th><th>How</th><th>Research</th><th>Food keeps</th></tr>
+<tr><td></td><td><b>Wax-sealed</b></td><td>Use a piece of food on a cake of beeswax (or the wax on the food). One cake seals 3 pieces.</td><td>None, only beeswax</td><td>2x</td></tr>
+<tr><td><img src="images/sealed_food/vacuum_sealer.png"></td><td><b>Vacuum-sealed</b></td><td>Use a piece of food on a vacuum sealer that is cabled to power and loaded with vacuum bags. Each seal uses one bag.</td><td>Industrial Plastics</td><td>4x</td></tr>
+</table>
+
+<small>"Food keeps" compares with the same food unsealed in the same place. Examine a sealed piece to see how long it keeps.</small><br><br>
+
+Craft these from plastic in hand (category <i>storage</i>):<br>
+<img src="images/sealed_food/vacuum_sealer.png"> <b>Vacuum sealer</b>: 3 plastic. Connect it with a cable coil to a powered cable. It draws power only while sealing.<br>
+<img src="images/sealed_food/vacuum_roll.png"> <b>Roll of vacuum bags</b>: 0.5 plastic, 10 bags. Use it on the sealer to load it.<br>
+
+<br>
+
 ## Canned food
 
 Any food product can be preserved in cans for long-term (infinite if sealed) storage. Canned food loses half satisfaction (or will be 1.5 times worse with negative satisfaction).<br><br>
