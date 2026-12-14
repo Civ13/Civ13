@@ -8,27 +8,36 @@ what the code does so far and the rules later steps must keep.
 
 - **Orbit is its own region**, shard kind `ORBIT`. It is never the mainland,
   and trail markers never offer it. It is reached only by rocket.
-- **The planes are compiled, not grown.** `maps/space/orbit.dmm` is 24 planes
-  of 64 x 64 vacuum (98,304 cells). Nothing resizes the world at runtime, so
-  `world_z_budget` and its 32-level and 8-added-level limits are not involved.
-- **The plane registry hands out planes** (`code/modules/space/orbit_world.dm`).
-  Plane 1 is the arrival plane, owned by `arrival`, and is never released. A
-  station owner holds at most 6 planes. Planes link `up`, `down`, `north`,
-  `east`, `south` and `west`, always both ways.
-- **Levels follow the graph.** On an orbit world, `multiz_level_above()` and
-  `multiz_level_below()` answer from the registry, so ladders, stairs and
-  cable risers follow the deck links.
-- **Edges are seams.** Something unanchored that steps onto an edge turf with a
-  linked neighbour on that side arrives one tile inside the matching edge of
-  the neighbour. BYOND does not draw across z, so the seam is visible.
-- **Saves.** Plane 1 saves in full and holds the registry. Every other plane
-  saves sparsely against vacuum (sparse kind `orbit`), so an empty plane costs
-  almost nothing. The registry's fields are text keys with number or text
-  values, so nothing cross-level is saved.
+- **One level, cut into lots** (Val, 2026-12-14; it replaced the 24 linked
+  planes). `maps/space/orbit.dmm` is one 2000 x 2000 level of vacuum, cut
+  into lots of `ORBIT_LOT_SIZE` (80) tiles, 25 x 25 of them
+  (`code/modules/space/orbit_world.dm`). Nothing resizes the world at
+  runtime. Vacuum turfs set `lighting_never`, so the empty level builds no
+  lighting overlays (a lit 1000 x 1000 vacuum cost about 500 MB more).
+- **The lot registry hands out lots.** The middle lot is the arrival lot,
+  owned by `arrival`, holds the registry and is never released. Claims take
+  the free lot nearest the arrival lot (by rings, then lot number), or one
+  asked for by number. A station owner holds at most
+  `ORBIT_STATION_LOT_QUOTA` (6) lots.
+- **The chart is the map.** The orbit chart's 100 x 100 squares each cover
+  `orbit_chart_tiles()` tiles of the level (20 on the live map), so a
+  station's chart spot is where its first lot lies, and a new station is
+  founded in the free lot nearest the next spot of a spiral out from the
+  beacon.
+- **Edges.** Pods and modules may cross a lot line only into another lot of
+  the same owner; EVA drifting crosses lot lines freely and stops at the
+  map's edge.
+- **Decks are storeys.** A station's or spacecraft's decks are storeys over
+  and under its main deck (`orbit_decks.dm`), at most `ORBIT_DECKS_UP` (3)
+  above and `ORBIT_DECKS_DOWN` (2) below, and every deck module stands right
+  over or under a module of the deck toward the main one.
+- **Saves.** The level saves sparsely against vacuum (sparse kind `orbit`),
+  so empty lots cost almost nothing. The registry's fields are text keys
+  with number or text values.
 - **Durable profile.** `/obj/map_metadata/nomads/orbit` is listed in
   `durable_nomads_profiles()`.
-- The region describes `free_planes` to its peers, so a launch office can
-  refuse before launching into a full orbit.
+- The region describes its free lots to its peers (the `free_planes` key),
+  so a launch office can refuse before launching into a full orbit.
 
 ## Built
 
@@ -61,6 +70,7 @@ what the code does so far and the rules later steps must keep.
 | 21 | Orbital artillery: a battery on the party's station fires three-shell salvos at an awake ground world through the agents (`/strike/send`); the target lands it on a spotter's painted mark (30 s warning, 10 min cooldown) or on what the party's spy satellite sees outdoors (60 s, 20 min), or it burns up | `code/modules/space/orbit_artillery.dm`, `tools/transfer_storage/radio.py` |
 | 20 | Orbital refinery: electric furnace in a sealed, cabled module smelts asteroid iron into steel (2:1) and copper, silver and gold ore into ingots, no fuel, belt ports | `code/modules/space/orbit_refinery.dm` |
 | 12c | Methane-oxygen fuel: methane and methalox chemistry, methalox plant (ice plus CO2 from Martian air or a module's air), reusable booster wears half as much on methalox, one fuel per tank | `code/modules/space/methalox.dm`, `lander.dm`, `orbit_reusable.dm` |
+| One level | One level (2026-12-14): the 24 planes become one 2000 x 2000 level cut into 80-tile lots; stations, capsules, sites and the lanes claim lots, the chart square is the map position, decks are storeys over the main deck, sectors are the next lot, couplers retired, vacuum unlit | `orbit_world.dm`, `orbit_decks.dm`, `orbit_sectors.dm`, `spacecraft.dm`, `maps/space/orbit.dmm` |
 
 ## Next
 
@@ -77,18 +87,18 @@ breaches and strikes).
 - **The two-stage rocket** is a crewed lander subtype: 3 seats, 10 cargo
   items, 600 units of propellant, gated on Orbital Flight (after Crewed
   Flight). It flies only to orbit, and a lander cannot reach orbit. It refuses
-  to launch when the orbit region last reported no free plane.
+  to launch when the orbit region last reported no free lot.
 - **The capsule** is built by the first arrival of a flight. It claims the
-  lowest free plane (owner `capsule:<flight id>`) and sits in its middle; when
-  every plane is taken it shares the arrival plane at a clear spot away from
-  the edges. It is a landed lander subtype: a 3 x 3 sealed deck, about three
+  free lot nearest the arrival lot (owner `capsule:<flight id>`) and sits in
+  its middle; when every lot is taken it shares the arrival lot at a clear
+  spot away from its edges. It is a landed lander subtype: a 3 x 3 sealed deck, about three
   hours of air and power, one claimable bunk, vacuum cold outside and no dust
   storms.
 - **Deorbit.** Crew strap in on the capsule's tile and deorbit; they travel
   home to the mainland as a flight home. A capsule
   will not deorbit while someone else is in its cabin or keeps its bunk as
   home. The capsule is then spent: its deck turns back to vacuum, its bunk
-  goes, and its plane is released only when nothing else stands on it.
+  goes, and its lot is released only when nothing else stands on it.
 - **Landing home beside a pad.** A flight home sets down on a clear tile
   beside a launch pad on the mainland: first a pad set to fly back to the
   world the crew left, then any other pad. The first arrival picks the spot
@@ -99,7 +109,7 @@ breaches and strikes).
   down near its crew as before, so beside the pad too. Docking a capsule to a
   station is step 22.
 
-The arrival plane's `JoinLateCiv` landmark is a fallback for travellers who
+The arrival lot's `JoinLateCiv` landmark is a fallback for travellers who
 arrive with no capsule. A live orbit region still needs Val's rollout step.
 
 ## EVA in orbit
@@ -107,18 +117,17 @@ arrive with no capsule. A live orbit region still needs Val's rollout step.
 - **Handholds.** On vacuum a person moves freely only while something to hold
   is within one tile: any ground that is not vacuum (a capsule deck, a
   habitat floor or hull), a truss, or any anchored or solid structure.
-  Ordinary ladders already link decks through the plane registry.
 - **Drift.** Stepping away from the last handhold pushes off: the person
   drifts on in that direction one tile every 0.4 seconds, cannot steer, and
   stops when a handhold comes within reach or something blocks them. A drift
-  across a linked plane edge carries on into the next plane.
-- **Lost drifters.** A drift into an unlinked edge stops there with nothing in
+  crosses lot lines freely.
+- **Lost drifters.** A drift into the map's edge stops there with nothing in
   reach. The drifter stays until recovered or until their air runs out
   (recovery from an orbit console comes with the station step).
 - **Truss** (2 steel) is an anchored open frame to hold. The **safety tether**
   (1 steel, belt or hand) clips to a handhold within reach. Clipped, a drift
   stops at seven tiles and pulls back to the clip, and the wearer can haul
-  themselves back toward it. Crossing a plane edge unclips it. Both are gated
+  themselves back toward it. Both are gated
   on Orbital Flight.
 - Drifting is a process-local loop: it never saves, stops while the world is
   empty and wakes on the next move. A tether's clip is not saved either. A
@@ -153,10 +162,10 @@ arrive with no capsule. A live orbit region still needs Val's rollout step.
   the party train. Built within 3 tiles of a launch pad approved for an orbit
   region, from 1969, a party starts it and delivers 180 steel, 40 glass, 40
   copper and 60 electronics. One project per party. Members then fly up from
-  the office; it refuses when orbit has no free plane, unless the party has
+  the office; it refuses when orbit has no free lot, unless the party has
   already flown up.
 - **The station** is founded by the first member to arrive: it claims a free
-  plane (owner `station:<party>`) and builds the starter layout in the middle:
+  lot (owner `station:<party>`) and builds the starter layout in the middle:
   a hub with arms and a keel. The hub holds the heater, scrubber and radiator
   in its corners, so with the hatches open it serves every arm one hop away,
   and its doorway tiles stay clear. The workshop arm holds a bench, the orbit
@@ -177,21 +186,22 @@ arrive with no capsule. A live orbit region still needs Val's rollout step.
   radioisotope generator joins the keel, the thruster holds six burns and the
   crate adds a node module kit. The deliveries are the same.
 - **The return capsule hatch** takes members home to their office, like a
-  train berth. The station is the plane its party owns in the plane registry;
+  train berth. The station is the lots its party owns in the lot registry;
   members keep their party in orbit as they do in the rail yard. Later members
-  arrive at the hatch; if no plane is free, they arrive at the orbit's arrival
-  point.
+  arrive at the hatch; if no lot is free, they arrive at the orbit's arrival
+  point. A free lot with debris in the way is set aside and the next nearest
+  is tried.
 - **The orbit console** (20 electronics, Orbital Flight) shows the owner, the
   orbital day and each module's pressure, temperature and breaches, and
-  recovers lost drifters: anyone stuck at an unlinked plane edge is reeled in
-  beside it after 10 seconds. A console on a station plane only lets that
+  recovers lost drifters: anyone stuck at the map's edge is reeled in
+  beside it after 10 seconds. A console on a station's lot only lets that
   party recover.
-- **From 2026** the station launches two decks tall. A second node sits
-  above the hub with quarters west and storage east, its own heater,
+- **From 2026** the station launches two decks tall. A second node sits a
+  storey above the hub with quarters west and storage east, over the hub's
+  arms, its own heater,
   radiator and scrubber in the node's corners, and power from the deck below
   through a cable riser on both cores. Both deck hatches start open, so the
-  decks share air. The crate adds a sector beacon. When no second plane is
-  free, the station launches with one deck.
+  decks share air. The crate adds a sector beacon.
 
 ## 2013 hardware
 
@@ -219,7 +229,8 @@ arrive with no capsule. A live orbit region still needs Val's rollout step.
 - **Pods.** In orbit, using a module kit asks whether to unfold it where you
   stand or release it as a pod. A pod appears three tiles ahead of you and
   answers to your party. It has a 5 x 5 footprint (the module it becomes),
-  which it checks itself: it keeps two tiles off the plane edge, out of other
+  which it checks itself: it keeps two tiles off the edge of its lot (unless
+  the next lot is its party's too), out of other
   pods' footprints and off any hull or solid object.
 - **RCS.** A pod moves one tile at a time on rocket propellant, up to 8 tiles
   per burn, steered from the pod itself or from an orbit console within 12
@@ -238,7 +249,7 @@ arrive with no capsule. A live orbit region still needs Val's rollout step.
   and air go into the pod; the neighbour keeps the shared wall, sealed. A
   folded pod has an empty RCS tank and does not get new furniture when it
   docks again.
-- **Parties.** On a station plane only that station's party may steer, dock
+- **Parties.** On a station's lot only that station's party may steer, dock
   or fold. A released pod answers only to the party that released it.
 
 ## Decks
@@ -246,14 +257,19 @@ arrive with no capsule. A live orbit region still needs Val's rollout step.
 - **Node module kit** (70 steel, Orbital Flight): a module with a deck hatch
   in its floor, south-east of the core.
 - **A new deck.** Open a node's deck hatch and use a node module kit on it.
-  This claims a free plane for the station's party, links it above or below
-  in the plane registry and unfolds a node there at the same spot. Only the
-  station's party can do it, and the station quota of 6 planes holds.
-- **The shaft.** Two nodes at the same spot on linked decks join through
+  This unfolds a node a storey above or below at the same spot. Decks grow
+  outward from the main deck, at most 3 above and 2 below, and only the
+  station's party can build them.
+- **Deck modules.** A module kit used on an upper or lower deck unfolds
+  there, but only right over or under a module of the deck toward the main
+  one, so a station's decks never reach past its main deck and nobody on a
+  deck stands over open space. Airlocks belong on the main deck. A deck
+  module folds back into a kit only when nothing rests on it.
+- **The shaft.** Two nodes at the same spot on decks next to each other join through
   their deck hatches. People climb through while both are open, and the two
   modules share their air like modules behind an open side hatch. An open
   deck hatch with nothing beyond it is a breach.
-- **Power** crosses decks with cable risers, which follow the same links.
+- **Power** crosses decks with cable risers.
 - **Folding** a node needs its deck hatch shut and no deck joined through it.
 - The orbit console reports the modules on every deck of its station.
 
@@ -283,22 +299,17 @@ arrive with no capsule. A live orbit region still needs Val's rollout step.
 
 ## Sectors
 
-- **Sectors open in 2026** (age 9). A sector is another plane linked at a
-  cardinal edge of a station plane, on the same deck. The station quota of
-  6 planes counts decks and sectors together.
+- **Sectors open in 2026** (age 9). A sector is the lot beside a station's
+  lot, north, east, south or west. The station quota of 6 lots counts its
+  first lot and its sectors together.
 - **Sector beacon** (15 electronics, Orbital Flight): stand within 4 tiles
-  of an unlinked edge of your party's plane and use it. After a short setup
-  it claims a free plane, links it there and is used up. Outsiders, a full
-  quota, a full pool and a running save refuse it.
-- **Crossing.** Walking or drifting off a linked edge arrives one tile
-  inside the matching edge of the sector (the existing seams).
-- **Edge coupler** (4 copper, Orbital Flight): a cable riser for seams.
-  Secure one on a cable one tile inside a linked edge, and another at the
-  matching spot across the seam, and the cables on both tiles share one
-  grid. Couplers already in place join when the sector is claimed. Plain
-  risers ignore couplers.
-- **Seam margins.** In orbit, modules and pods keep two tiles clear of every
-  edge, so nothing stands on a seam or on the tile where travellers arrive.
+  of an edge of your party's lot that faces a free lot and use it. After a
+  short setup it claims that lot and is used up. Outsiders, a full quota, a
+  lot already taken and a running save refuse it.
+- **One space.** A station's lots are one stretch of the level: people walk
+  and cables run across the line, and modules and pods may stand across it.
+  Modules and pods keep two tiles clear of any lot line that faces someone
+  else's lot or open space nobody holds. Edge couplers are retired.
 
 ## Reusable launch
 
@@ -383,7 +394,7 @@ arrive with no capsule. A live orbit region still needs Val's rollout step.
 ## Station visits
 
 - **Docking port** (30 steel, Orbital Flight), from 2013 (age 8). It
-  belongs to the station whose plane it stands on (`orbit_station_party`),
+  belongs to the station whose lot it stands on (`orbit_station_party`),
   so nothing about ownership is saved but the welcome mode and guest list
   (up to 10 parties).
 - **Ferry.** From any port a player ferries (5 seconds) to another
@@ -415,12 +426,12 @@ and either side can bar it.
   station party and name, who it welcomes and its guests, 24 at most. Other
   worlds clean it with `orbit_docking_clean_advertisements()`.
 - **Launch.** A rocket or crew ship pointed at orbit offers the free berths
-  that welcome the crew's party, and open orbit while a plane is free. A full
+  that welcome the crew's party, and open orbit while a lot is free. A full
   orbit with a free berth still launches. The chosen port rides as the
   `port` payload field (whitelisted, orbit flights only); a berth no longer
   advertised refuses the launch.
 - **Docking.** The capsule is built at the berth with its deck against the
-  hatch, on the station's plane (no plane claimed). An open outer hatch onto
+  hatch, in the station's lot (no lot claimed). An open outer hatch onto
   a docked capsule's deck counts as sealed. A berth taken meanwhile sends the
   capsule to open orbit. Deorbiting spends the capsule and frees the berth.
 - **Bars.** Standing beside the port, the station side may bar it from
@@ -441,8 +452,8 @@ and either side can bar it.
 ## Asteroid mining
 
 - On each hazard step with a roll, a station with fewer than two asteroids on
-  its planes has a 4% chance per minute of one arriving on a clear orbit
-  tile at least 4 tiles from the edge (`orbit_asteroid_step` from
+  its lots has a 4% chance per minute of one arriving on a clear orbit
+  tile at least 4 tiles from the lot's edge (`orbit_asteroid_step` from
   `orbit_upkeep_step`); its crew is told.
 - An untethered asteroid drifts on after 1800 hazard-clock seconds (saved
   `drift_left`); a safety tether used on it holds it for good.
@@ -487,7 +498,7 @@ and either side can bar it.
 ## Orbital artillery
 
 - **Orbital battery** (60 electronics, Orbital Flight). It works only on a
-  station plane of the user's party (`orbit_station_party`) while cabled, and
+  station lot of the user's party (`orbit_station_party`) while cabled, and
   holds up to six **orbital shells** (15 steel each). A salvo fires three.
 - The crew picks an awake ground world (peers in state UP, not orbit, the
   Rail Yard, TDM or raid worlds), how to aim, and X and Y. The strike goes to
@@ -511,11 +522,11 @@ and either side can bar it.
 ## Tests
 
 `python3 tests/orbit_world/run.py --byond-bin <pinned bin> --output <empty directory>`
-checks the registry, claims and quotas, deck and sector links, the multiz
-helpers, seams, ladder pairing, the sparse save kind, the durable profile,
-release, orbital flight (rocket, capsule arrival, deorbit refusals and
-spending) and EVA (handholds, push-off, drift across a seam, catching hold, an
-unlinked edge, the tether's pull, haul and clip) and station hardware (the
+checks the lot registry, claims and quotas, lot geometry, the chart, the lot
+pool, the sparse save kind, the durable profile, release, orbital flight
+(rocket, capsule arrival, deorbit refusals and spending) and EVA (handholds,
+push-off, drift across lot lines, catching hold, the map's edge, the tether's
+pull, haul and clip) and station hardware (the
 orbital day, solar and fuel cell output, module heat, radiators, the
 workshop's furnishing and debris breaches) and starter stations (office
 placement, era and delivery, full-orbit refusal, founding, power, supplies,

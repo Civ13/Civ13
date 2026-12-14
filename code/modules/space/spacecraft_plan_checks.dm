@@ -60,6 +60,39 @@
 	if (loose.len)
 		R.error("[loose.len] module\s [loose.len == 1 ? "is" : "are"] not joined to the bridge: a module docks beside another, north, south, east or west, and a deck joins the next through a node over a node.", loose)
 
+// Decks off the bridge's deck are storeys of her (orbit_decks.dm): each
+// module stands right over or under one on the deck toward the bridge's,
+// within the decks a ship may have, and airlocks open only from the bridge's.
+/datum/design_check/spacecraft_plan/decks
+	order = 35
+
+/datum/design_check/spacecraft_plan/decks/plan_check(datum/spacecraft_plan/D, datum/design_report/R)
+	var/main = D.bridge_deck()
+	if (!main)
+		return
+	var/list/too_far = list()
+	var/list/hanging = list()
+	var/list/airlocks = list()
+	for (var/at in D.cells)
+		var/list/W = spacecraft_plan_where(at)
+		var/storey = W[1] - main
+		if (!storey)
+			continue
+		if (storey > ORBIT_DECKS_UP || storey < -ORBIT_DECKS_DOWN)
+			too_far += at
+			continue
+		if (D.cells[at] == "A")
+			airlocks += at
+		var/toward = W[1] + (storey > 0 ? -1 : 1)
+		if (!D.cells[spacecraft_plan_key(toward, W[2], W[3])])
+			hanging += at
+	if (too_far.len)
+		R.error("A ship has at most [ORBIT_DECKS_UP] decks above her bridge's deck and [ORBIT_DECKS_DOWN] below it.", too_far)
+	if (airlocks.len)
+		R.error("Airlocks belong on the bridge's deck, where they open to space.", airlocks, "A")
+	if (hanging.len)
+		R.error("[hanging.len] module\s [hanging.len == 1 ? "has" : "have"] nothing under or over [hanging.len == 1 ? "it" : "them"]: a module on another deck stands right over or under a module of the deck toward the bridge's.", hanging)
+
 // A way out.
 /datum/design_check/spacecraft_plan/airlock
 	order = 40
@@ -93,6 +126,6 @@
 		"W" = list("what" = "A workshop module with a workbench.", "use" = "Room to craft and repair aboard.", "how" = "A workshop module kit (60 steel, Sealed Habitats)."),
 		"S" = list("what" = "A storage module with two crates.", "use" = "Carries cargo, ore and spares, and keeps the module kits her helm builds with.", "how" = "A storage module kit (60 steel, Sealed Habitats)."),
 		"N" = list("what" = "A node module with a deck hatch in its floor.", "use" = "A node over or under another node joins two decks: climb between them, and with both hatches open the decks share air.", "how" = "A node module kit (70 steel, Orbital Flight). Place nodes in the same slot on decks next to each other."),
-		"A" = list("what" = "An airlock with an inner and an outer hatch.", "use" = "Her way out on EVA and in from outside. Pump it down before opening the outer hatch.", "how" = "An airlock module kit (50 steel, Sealed Habitats). Its outer hatch faces away from the one module it docks to."),
+		"A" = list("what" = "An airlock with an inner and an outer hatch.", "use" = "Her way out on EVA and in from outside. Pump it down before opening the outer hatch.", "how" = "An airlock module kit (50 steel, Sealed Habitats), on the bridge's deck. Its outer hatch faces away from the one module it docks to."),
 		"x" = list("what" = "The eraser.", "use" = "Clears a slot to open space.", "how" = "Click a slot. Undo brings it back."),
 	)

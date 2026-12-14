@@ -180,11 +180,11 @@ var/global/list/orbit_pods = list()
 // ---------------------------------------------------------------- control
 
 // Null when user may steer, dock or fold here, otherwise why not.
-/// Returns text saying why user may not use a pod of party on plane z, or null.
-/proc/orbit_pod_party_refusal(mob/user, party, z)
-	var/station = orbit_station_party(z)
+/// Returns text saying why user may not use a pod of party at where, or null.
+/proc/orbit_pod_party_refusal(mob/user, party, atom/where)
+	var/station = orbit_station_party(where)
 	if (station && !party_train_may_board(user, station))
-		return "This plane belongs to [party_train_party_name(station)]."
+		return "This space belongs to [party_train_party_name(station)]."
 	if (party && !party_train_may_board(user, party))
 		return "This pod answers only to [party_train_party_name(party)]."
 	return null
@@ -193,7 +193,7 @@ var/global/list/orbit_pods = list()
 /obj/structure/orbit_pod/proc/burn_refusal(mob/user)
 	if (!orbit_world())
 		return "\The [src] can only fly in orbit."
-	. = orbit_pod_party_refusal(user, party, z)
+	. = orbit_pod_party_refusal(user, party, src)
 	if (.)
 		return
 	if (integrity <= 0)
@@ -279,7 +279,7 @@ var/global/list/orbit_pods = list()
 /obj/structure/orbit_pod/orbit_drift_bumped(dir, speed)
 	var/turf/T = get_step(src, dir)
 	if (orbit_pod_blocker(T, src) == "edge")
-		visible_message(SPAN_WARNING("\The [src] stops short of the edge of the plane."))
+		visible_message(SPAN_WARNING("\The [src] stops short of the edge of this stretch of space."))
 		return
 	// A satellite in the way takes the knock (orbit_satellites.dm).
 	for (var/obj/structure/orbit_satellite/S in range(3, src))
@@ -355,7 +355,7 @@ var/global/list/orbit_pods = list()
 		return "Get closer to \the [src] first."
 	if (H.buckled || H.restrained() || H.stat)
 		return "You can't do that now."
-	return orbit_pod_party_refusal(H, party, z)
+	return orbit_pod_party_refusal(H, party, src)
 
 /// Clamps H onto the pod's hull to ride and fly it. Returns TRUE when clamped.
 /obj/structure/orbit_pod/proc/clamp_on(mob/living/human/H)
@@ -434,7 +434,7 @@ var/global/list/orbit_pods = list()
 /obj/structure/orbit_pod/proc/dock_refusal(mob/user)
 	if (!orbit_world())
 		return "\The [src] can only dock in orbit."
-	. = orbit_pod_party_refusal(user, party, z)
+	. = orbit_pod_party_refusal(user, party, src)
 	if (.)
 		return
 	if (under_way())
@@ -449,7 +449,7 @@ var/global/list/orbit_pods = list()
 		return "The world is saving. Try again in a moment."
 	if (!dock_core())
 		return "\The [src] is not lined up with a module. Steer it so its centre sits four tiles straight out from a module's core."
-	. = orbit_attitude_docking_refusal(orbit_station_party(z)) // orbit_attitude.dm
+	. = orbit_attitude_docking_refusal(orbit_station_party(src)) // orbit_attitude.dm
 	if (.)
 		return
 	return habitat_module_refusal(get_turf(src), user)
@@ -463,7 +463,7 @@ var/global/list/orbit_pods = list()
 	lamps += list(list("SQUARE", orbit_heading_cardinal(orbit_heading) ? 1 : 0, "Turn it to face north, east, south or west."))
 	lamps += list(list("ON TILE", (orbit_body_drift && orbit_body_drift.off_square() > ORBIT_POD_DOCK_SLACK) ? 0 : 1, "It sits between tiles: nudge it square."))
 	lamps += list(list("LINED UP", dock_core() ? 1 : 0, "Its centre must sit four metres straight out from a module's core."))
-	var/turned = orbit_attitude_docking_refusal(orbit_station_party(z)) // orbit_attitude.dm
+	var/turned = orbit_attitude_docking_refusal(orbit_station_party(src)) // orbit_attitude.dm
 	lamps += list(list("STEADY", turned ? 0 : 1, turned || ""))
 	var/blocked = dock_core() ? habitat_module_refusal(get_turf(src), user) : null
 	lamps += list(list("CLEAR", blocked ? 0 : 1, blocked || ""))
@@ -504,7 +504,7 @@ var/global/list/orbit_pods = list()
 		C.air_temperature = air_temperature
 	orbit_pod_unpack(src, C)
 	log_game("Orbit pod: [user ? key_name(user) : "nobody"] docked a [kind] pod at [C.x],[C.y],[C.z].")
-	orbit_attitude_knock_plane(C.z, ORBIT_KNOCK_POD, "a pod hard docking")
+	orbit_attitude_knock_at(C, ORBIT_KNOCK_POD, "a pod hard docking")
 	qdel(src)
 	return C
 
@@ -618,13 +618,13 @@ var/global/list/orbit_pods = list()
 	var/turf/T = orbit_pod_release_site(user)
 	var/blocker = orbit_pod_blocker(T, null)
 	if (blocker)
-		to_chat(user, SPAN_WARNING(blocker == "edge" ? "There is no room before the edge of the plane. Face open space." : "Something is in the way. Face open space with five clear tiles across, a few tiles out."))
+		to_chat(user, SPAN_WARNING(blocker == "edge" ? "There is no room before the edge of this stretch of space. Face open space." : "Something is in the way. Face open space with five clear tiles across, a few tiles out."))
 		return null
 	var/obj/structure/orbit_pod/P = new(T)
 	P.set_kind(K.kind, K.core_type)
 	P.party = party_train_party_of(user)
 	log_game("Orbit pod: [key_name(user)] released a [K.kind] pod at [T.x],[T.y],[T.z].")
-	orbit_attitude_knock_plane(T.z, ORBIT_KNOCK_POD, "a pod release")
+	orbit_attitude_knock_at(T, ORBIT_KNOCK_POD, "a pod release")
 	user.visible_message(SPAN_NOTICE("[user] releases \a [P] into open space."))
 	qdel(K)
 	return P
@@ -649,22 +649,29 @@ var/global/list/orbit_pods = list()
 /obj/structure/habitat_core/proc/fold_refusal(mob/user)
 	if (!orbit_world())
 		return "Modules only fold back into pods in orbit."
-	. = orbit_pod_party_refusal(user, null, z)
+	. = orbit_pod_party_refusal(user, null, src)
 	if (.)
 		return
 	if (persistence_save_active())
 		return "The world is saving. Try again in a moment."
+	// A module on the next deck out stands on this one (orbit_decks.dm).
+	var/obj/structure/habitat_core/resting = deck_module_resting()
+	if (resting)
+		return "\The [resting.kind] module on the deck [storey_of(resting) > storey_fitting ? "above" : "below"] stands on this one. Fold it first."
 	for (var/turf/T in ring())
-		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
+		var/obj/structure/simple_door/habitat_hatch/H = hatch_at(T)
 		if (H && !QDELETED(H) && H.is_open())
 			return "Shut every hatch first."
-		if (locate(/obj/structure/cable) in T)
-			return "Take up the cables through the hull first."
+		for (var/obj/structure/cable/cable in T)
+			if (on_module(cable))
+				return "Take up the cables through the hull first."
 	for (var/turf/T in interior())
 		for (var/mob/living/M in T)
-			if (M != user && M.stat != DEAD)
+			if (M != user && M.stat != DEAD && on_module(M))
 				return "Everyone else must leave the module first."
 		for (var/obj/O in T)
+			if (!on_module(O))
+				continue
 			if (istype(O, /obj/structure/cable))
 				return "Take up the cables inside first."
 			if (istype(O, /obj/structure/region_gate) || (O != src && istype(O, /obj/structure/habitat_core)))
@@ -689,7 +696,7 @@ var/global/list/orbit_pods = list()
 	P.air_temperature = air_temperature
 	P.propellant = 0
 	P.set_orbit_heading(0)
-	P.party = orbit_station_party(z) || (user ? party_train_party_of(user) : null)
+	P.party = orbit_station_party(src) || (user ? party_train_party_of(user) : null)
 	for (var/turf/T in interior())
 		for (var/obj/O in T)
 			if (O == src || O == P || istype(O, /obj/effect))
@@ -712,9 +719,11 @@ var/global/list/orbit_pods = list()
 
 // Another core whose hull ring T belongs to.
 /// Returns another habitat core whose ring includes turf T, or null.
+/// Only cores on self's storey count (the main deck when self is null).
 /proc/orbit_other_ring_core(turf/T, obj/structure/habitat_core/self)
+	var/storey = self ? self.storey_fitting : 0
 	for (var/obj/structure/habitat_core/C in range(HABITAT_MODULE_RADIUS, T))
-		if (C != self && !QDELETED(C) && max(abs(C.x - T.x), abs(C.y - T.y)) == HABITAT_MODULE_RADIUS)
+		if (C != self && !QDELETED(C) && C.storey_fitting == storey && max(abs(C.x - T.x), abs(C.y - T.y)) == HABITAT_MODULE_RADIUS)
 			return C
 	return null
 
@@ -724,6 +733,20 @@ var/global/list/orbit_pods = list()
 	var/reason = fold_refusal(user)
 	if (reason)
 		to_chat(user, SPAN_WARNING(reason))
+		return
+	// A module on a deck folds into its kit (orbit_decks.dm).
+	if (storey_fitting)
+		if (WWinput(user, "Fold this [kind] module back into its kit? Its furniture and machines are packed inside.", "Fold module", "Cancel", list("Fold", "Cancel")) != "Fold")
+			return
+		to_chat(user, SPAN_NOTICE("You start unbolting the module and packing it down..."))
+		if (!do_after(user, ORBIT_POD_FOLD_DELAY, src))
+			return
+		reason = fold_refusal(user)
+		if (reason)
+			to_chat(user, SPAN_WARNING(reason))
+			return
+		var/obj/item/habitat_kit/K = deck_fold(user)
+		user.visible_message(SPAN_NOTICE("[user] folds the module into \a [K]."))
 		return
 	var/warn = (user in breathers_list()) ? " You will be left in open space where you stand." : ""
 	if (WWinput(user, "Fold this [kind] module back into a pod?[warn]", "Fold module", "Cancel", list("Fold", "Cancel")) != "Fold")
@@ -743,12 +766,13 @@ var/global/list/orbit_pods = list()
 	var/list/found = list()
 	for (var/turf/T in interior())
 		for (var/mob/living/M in T)
-			found += M
+			if (on_module(M))
+				found += M
 	return found
 
 // ---------------------------------------------------------------- console
 
-// Pods a console on this plane can steer, by name.
+// Pods near a console that it can steer, by name.
 /// Returns a map of names to pods that user can steer from this console.
 /obj/structure/orbit_console/proc/steerable_pods(mob/user)
 	var/list/found = list()

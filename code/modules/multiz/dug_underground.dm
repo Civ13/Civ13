@@ -232,9 +232,6 @@ var/global/multiz_column_practice = 0
 /proc/multiz_level_below(z)
 	if (practice_room_z && z == practice_room_z)
 		return 0
-	// An orbit world's decks are linked planes (space/orbit_world.dm).
-	if (orbit_world())
-		return orbit_plane_link(z, "down")
 	var/list/column = multiz_column()
 	var/i = column.Find(z)
 	return i > 1 ? column[i - 1] : 0
@@ -243,8 +240,6 @@ var/global/multiz_column_practice = 0
 /proc/multiz_level_above(z)
 	if (practice_room_z && z == practice_room_z)
 		return 0
-	if (orbit_world())
-		return orbit_plane_link(z, "up")
 	var/list/column = multiz_column()
 	var/i = column.Find(z)
 	return i && i < column.len ? column[i + 1] : 0

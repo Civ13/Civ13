@@ -1,13 +1,13 @@
 // Encounter sites in orbit (code/modules/space/orbit_sites.dm,
 // docs/craft-core.md): derelicts and asteroid fields on the orbit chart that
-// are built on a plane of the pool when a spacecraft reaches them and taken
+// are built in a lot of the pool when a spacecraft reaches them and taken
 // away when everyone has left.
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 64
-	maxy = 64
-	maxz = 8
+	maxx = 192
+	maxy = 192
+	maxz = 1
 	turf = /turf/floor/space/orbit
 	area = /area/caribbean/nomads/orbit
 	visibility = 0
@@ -15,6 +15,8 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/nomads/orbit/probe
+	lot_size = 64
 /obj/map_metadata/nomads/orbit/probe/New()
 	return
 /mob/living/human/naval_probe/New()
@@ -34,9 +36,10 @@ var/naval_runtime_error = FALSE
 	anchored = TRUE
 	density = TRUE
 
-/proc/probe_count(z, path)
+// Turfs of path in lot.
+/proc/probe_count(lot, path)
 	. = 0
-	for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
+	for (var/turf/T in block(orbit_lot_turf(lot, 1, 1), orbit_lot_turf(lot, orbit_lot_size(), orbit_lot_size())))
 		if (istype(T, path))
 			.++
 
@@ -48,15 +51,15 @@ var/naval_runtime_error = FALSE
 			return i
 	return 0
 
-/proc/probe_cores(z)
+/proc/probe_cores(lot)
 	. = list()
 	for (var/obj/structure/habitat_core/C in habitat_cores)
-		if (!QDELETED(C) && C.z == z)
+		if (!QDELETED(C) && orbit_lot_of(C) == lot)
 			. += C
 
 /proc/naval_checks()
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
-	var/alpha = orbit_claim_plane("station:civ:gaia:Alpha")
+	var/alpha = orbit_claim_lot("station:civ:gaia:Alpha")
 	var/datum/chart/orbit/C = orbit_chart()
 	var/datum/plane_pool/orbit/pool = orbit_pool()
 	var/list/derelicts = list()
@@ -69,11 +72,11 @@ var/naval_runtime_error = FALSE
 			fields += S
 		if (chart_distance(S.x, S.y, 50, 50) < 10 || S.loaded || !S.token || S.token.x != S.x)
 			apart = FALSE
-	naval_check(R && alpha == 2 && derelicts.len == 5 && fields.len == 3 && apart, "a fresh orbit chart has five derelicts and three asteroid fields, clear of the beacon and not built ([derelicts.len], [fields.len])")
-	naval_check(C == orbit_chart() && C.sites.len == 8 && length(orbit_free_planes()) == 6, "asking for the chart again makes no more, and no plane is held for them")
+	naval_check(R && alpha == 1 && derelicts.len == 5 && fields.len == 3 && apart, "a fresh orbit chart has five derelicts and three asteroid fields, clear of the beacon and not built ([derelicts.len], [fields.len])")
+	naval_check(C == orbit_chart() && C.sites.len == 8 && length(orbit_free_lots()) == 7, "asking for the chart again makes no more, and no lot is held for them")
 
-	habitat_unfold(locate(20, 20, alpha), "quarters")
-	var/obj/structure/chart_helm/orbit/helm = new(locate(20, 19, alpha))
+	habitat_unfold(orbit_lot_turf(alpha, 20, 20), "quarters")
+	var/obj/structure/chart_helm/orbit/helm = new(orbit_lot_turf(alpha, 20, 19))
 	helm.propellant = 120
 	helm.set_ship_name("Kestrel")
 	var/datum/chart_token/T = helm.helm_token()
@@ -103,7 +106,7 @@ var/naval_runtime_error = FALSE
 	probe_passage(helm)
 	var/dz = D.level
 	var/list/dead = probe_cores(dz)
-	naval_check(D.loaded && D.visited && dz > 0 && orbit_plane_owner(dz) == "site:[D.id]" && helm.z == dz && helm.lies_at() == D.token && isnull(pool.slot_of(helm.ship_id)), "reaching it builds it on a plane of its own and she lies off it ([helm.z])")
+	naval_check(D.loaded && D.visited && dz > 0 && orbit_lot_owner(dz) == "site:[D.id]" && orbit_lot_of(helm) == dz && helm.lies_at() == D.token && isnull(pool.slot_of(helm.ship_id)), "reaching it builds it in a lot of its own and she lies off it ([orbit_lot_of(helm)])")
 	var/breaches = 0
 	var/airless = TRUE
 	var/crates = 0
@@ -134,7 +137,7 @@ var/naval_runtime_error = FALSE
 	var/derelict_name = D.name
 	naval_check(T.lay_course(F.x, F.y, F.name) && helm.in_lanes(), "she leaves for an asteroid field she has charted")
 	naval_check(D.can_unload() && !D.look() && D.loaded, "the derelict is still there at the first look after she has gone")
-	naval_check(D.look() && QDELETED(D) && !orbit_plane_owner(dz) && !probe_count(dz, /turf/wall/habitat_shell) && !length(probe_cores(dz)), "at the second it is taken away and its plane is free and empty")
+	naval_check(D.look() && QDELETED(D) && !orbit_lot_owner(dz) && !probe_count(dz, /turf/wall/habitat_shell) && !length(probe_cores(dz)), "at the second it is taken away and its lot is free and empty")
 	var/count = 0
 	var/again = FALSE
 	for (var/datum/chart_site/orbit/derelict/one in C.sites)
@@ -147,7 +150,7 @@ var/naval_runtime_error = FALSE
 	probe_passage(helm)
 	var/fz = F.level
 	var/rocks = length(orbit_asteroids_on(fz))
-	naval_check(F.loaded && helm.z == fz && rocks >= 3, "reaching the field builds it: [rocks] asteroids")
+	naval_check(F.loaded && orbit_lot_of(helm) == fz && rocks >= 3, "reaching the field builds it: [rocks] asteroids")
 	var/held = TRUE
 	for (var/obj/structure/orbit_asteroid/rock in orbit_asteroids_on(fz))
 		if (!rock.tethered || rock.lumps_left() < 1 || B.contains(get_turf(rock)))
@@ -155,14 +158,14 @@ var/naval_runtime_error = FALSE
 	naval_check(held, "each holds ore, keeps its place and is clear of her hull")
 
 	// ---- Someone left behind keeps it ----
-	var/mob/living/human/naval_probe/castaway = new(locate(5, 5, fz))
+	var/mob/living/human/naval_probe/castaway = new(orbit_lot_turf(fz, 5, 5))
 	castaway.real_name = "Castaway"
 	naval_check(T.lay_course(C.arrival.x, C.arrival.y, "arrival beacon") && helm.in_lanes(), "she sails for the beacon and leaves someone behind")
 	naval_check(!F.can_unload() && !F.look() && !F.look() && F.loaded, "the field stays while someone is there")
 	qdel(castaway)
-	naval_check(!F.look() && F.look() && !F.loaded && !QDELETED(F) && (F in C.sites) && !length(orbit_asteroids_on(fz)) && !orbit_plane_owner(fz), "with nobody there it is taken away after two looks, and stays on the chart")
+	naval_check(!F.look() && F.look() && !F.loaded && !QDELETED(F) && (F in C.sites) && !length(orbit_asteroids_on(fz)) && !orbit_lot_owner(fz), "with nobody there it is taken away after two looks, and stays on the chart")
 	probe_passage(helm)
-	naval_check(helm.z == 1, "she is home at the beacon")
+	naval_check(orbit_lot_of(helm) == orbit_arrival_lot(), "she is home at the beacon")
 
 	// ---- The cap, the pause and a restart ----
 	pool.site_cap = 1
@@ -178,7 +181,7 @@ var/naval_runtime_error = FALSE
 	probe_passage(helm)
 	naval_check(helm.in_lanes() && !other.loaded && T.x == other.x, "a ship that reaches a site she cannot have holds off in the lanes")
 	pool.set_paused(FALSE)
-	naval_check(helm.arrive() && other.loaded && helm.z == other.level, "and closes it when loading is allowed again")
+	naval_check(helm.arrive() && other.loaded && orbit_lot_of(helm) == other.level, "and closes it when loading is allowed again")
 	R.before_save()
 	var/text = R.site_state
 	var/f_id = F.id

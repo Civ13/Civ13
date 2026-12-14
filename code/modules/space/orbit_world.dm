@@ -1,24 +1,25 @@
 // ============================================================
-// Orbit world skeleton (orbital stations, stage A, inactive)
+// Orbit world (orbital stations)
 // ------------------------------------------------------------
 // An orbit region (shard kind ORBIT, docs/orbital-stations-plan.md) is its
-// own world: a compiled pool of small vacuum planes (maps/space/orbit.dmm,
-// 64 x 64 x 24). Nothing grows the world at runtime; the plane registry
-// hands planes out and records how they link: up and down (decks) and at
-// the four edges (sectors). Plane 1 is the arrival plane and is never
-// released.
+// own world: one large level of vacuum (maps/space/orbit.dmm, 2000 x 2000).
+// Decks go up and down as storeys, never as levels.
 //
-// multiz_level_above/below answer from the registry on an orbit world, so
-// ladders, cable risers and anything else that follows them use the plane
-// graph. Walking onto the edge of a plane with a linked neighbour on that
-// side moves the walker to the matching edge of the neighbour.
+// The level is cut into a grid of square lots (orbit_lot_size() tiles a
+// side, ORBIT_LOT_SIZE on the real map). The lot registry hands lots out:
+// a station, a capsule, a loaded encounter site or the transit lanes each
+// hold whole lots. The arrival lot in the middle of the map is never
+// released. The orbit chart (orbit_chart.dm) is the same map seen from
+// afar: a chart square is orbit_chart_tiles() tiles, so a station's place
+// on the chart is its place on the map.
 //
-// Every plane but the first saves sparsely against vacuum (sparse kind
-// "orbit", persistence/functions.dm). The registry is an ordinary saved
-// object on plane 1 whose fields are plain text and numbers.
+// Open vacuum has no dynamic lighting (lighting_never): the sky
+// (orbit_sky.dm) draws it, and a million lit vacuum tiles would cost about
+// 500 MB and three minutes of startup on a 32-bit server.
 //
-// No orbit content (launches, stations, modules) exists yet, and no live
-// region uses this map.
+// The level saves sparsely against vacuum (sparse kind "orbit",
+// persistence/functions.dm). The registry is an ordinary saved object in
+// the arrival lot whose fields are plain text and numbers.
 // ============================================================
 
 // Orbit stations: code/__defines/space.dm
@@ -35,6 +36,7 @@
 	name = "vacuum"
 	desc = "Open space. Nothing to stand on and nothing to breathe."
 	is_diggable = FALSE
+	lighting_never = TRUE
 	// Under every other plane, so a client's turning sky (orbit_sky.dm) can
 	// stand in for it; without one the space tile is drawn as usual.
 	plane = SPACE_PLANE
@@ -42,10 +44,10 @@
 /turf/floor/space/orbit/outside_air_breathable()
 	return FALSE
 
-// The station plane quota, for code compiled before this file.
-/// Returns how many planes each station may claim.
-/proc/orbit_station_plane_quota()
-	return ORBIT_STATION_PLANE_QUOTA
+// The station lot quota, for code compiled before this file.
+/// Returns how many lots each station may claim.
+/proc/orbit_station_lot_quota()
+	return ORBIT_STATION_LOT_QUOTA
 
 // The cold of open space, for code compiled before this file.
 /// Returns the ambient temperature in Celsius of open space.
@@ -71,15 +73,115 @@
 	mission_start_message = "<big>Open space above the world. Crews live in sealed stations they launch, dock and keep alive themselves.</big>"
 	valid_weather_types = list(WEATHER_NONE)
 	ambience = list()
+	// The side of a lot in tiles (orbit_lot_size()); fixtures use smaller lots.
+	var/lot_size = ORBIT_LOT_SIZE
+
+// ---------------------------------------------------------------- lots
+
+// The side of a lot in tiles. The real map uses ORBIT_LOT_SIZE; a fixture's
+// map settings may use smaller lots.
+/// Returns the side of an orbit lot in tiles.
+/proc/orbit_lot_size()
+	var/obj/map_metadata/nomads/orbit/M = map
+	if (istype(M) && isnum(M.lot_size) && M.lot_size >= 8)
+		return M.lot_size
+	return ORBIT_LOT_SIZE
+
+/// Returns how many lots fit across the orbit level.
+/proc/orbit_lots_across()
+	return max(1, round(world.maxx / orbit_lot_size()))
+
+/// Returns how many lots fit down the orbit level.
+/proc/orbit_lots_down()
+	return max(1, round(world.maxy / orbit_lot_size()))
+
+/// Returns how many lots the orbit level holds.
+/proc/orbit_lot_count()
+	return orbit_lots_across() * orbit_lots_down()
+
+/// Returns TRUE when lot is a valid lot number.
+/proc/orbit_valid_lot(lot)
+	return isnum(lot) && lot == round(lot) && lot >= 1 && lot <= orbit_lot_count()
+
+// Lots count from the south-west corner, row by row.
+/// Returns the lot at grid column i and row j (from 0), or 0 off the grid.
+/proc/orbit_lot_at_grid(i, j)
+	if (!isnum(i) || !isnum(j) || i < 0 || j < 0 || i >= orbit_lots_across() || j >= orbit_lots_down())
+		return 0
+	return 1 + i + j * orbit_lots_across()
+
+/// Returns list(column, row) of lot, from 0.
+/proc/orbit_lot_grid(lot)
+	return list((lot - 1) % orbit_lots_across(), round((lot - 1) / orbit_lots_across()))
+
+/// Returns the tiles of lot as list(x1, y1, x2, y2), or null for an invalid lot.
+/proc/orbit_lot_box(lot)
+	if (!orbit_valid_lot(lot))
+		return null
+	var/size = orbit_lot_size()
+	var/list/g = orbit_lot_grid(lot)
+	return list(g[1] * size + 1, g[2] * size + 1, (g[1] + 1) * size, (g[2] + 1) * size)
+
+// x and y count from 1 at the lot's south-west corner.
+/// Returns the turf at x, y inside lot, or null outside it.
+/proc/orbit_lot_turf(lot, x, y)
+	var/list/box = orbit_lot_box(lot)
+	if (!box || !isnum(x) || !isnum(y) || x < 1 || y < 1 || x > orbit_lot_size() || y > orbit_lot_size())
+		return null
+	return locate(box[1] + x - 1, box[2] + y - 1, 1)
+
+/// Returns every turf of lot.
+/proc/orbit_lot_turfs(lot)
+	var/list/box = orbit_lot_box(lot)
+	if (!box)
+		return list()
+	return block(locate(box[1], box[2], 1), locate(box[3], box[4], 1))
+
+/// Returns the turf in the middle of lot, or null.
+/proc/orbit_lot_centre(lot)
+	var/half = round(orbit_lot_size() / 2)
+	return orbit_lot_turf(lot, half, half)
+
+/// Returns the lot that turf or atom A lies in, or 0.
+/proc/orbit_lot_of(atom/A)
+	var/turf/T = get_turf(A)
+	if (!T || !orbit_world())
+		return 0
+	var/size = orbit_lot_size()
+	return orbit_lot_at_grid(round((T.x - 1) / size), round((T.y - 1) / size))
+
+/// Returns the x of turf T counted from 1 inside its lot.
+/proc/orbit_lot_x(turf/T)
+	return T ? (T.x - 1) % orbit_lot_size() + 1 : 0
+
+/// Returns the y of turf T counted from 1 inside its lot.
+/proc/orbit_lot_y(turf/T)
+	return T ? (T.y - 1) % orbit_lot_size() + 1 : 0
+
+// The lot in the middle of the map: the arrival beacon's.
+/// Returns the arrival lot.
+/proc/orbit_arrival_lot()
+	return orbit_lot_at_grid(round(orbit_lots_across() / 2), round(orbit_lots_down() / 2)) || 1
+
+/// Returns the lots beside lot to the north, east, south and west, keyed by side.
+/proc/orbit_lot_neighbours(lot)
+	. = list()
+	if (!orbit_valid_lot(lot))
+		return
+	var/list/g = orbit_lot_grid(lot)
+	var/list/steps = list("north" = list(0, 1), "east" = list(1, 0), "south" = list(0, -1), "west" = list(-1, 0))
+	for (var/side in steps)
+		var/list/d = steps[side]
+		var/other = orbit_lot_at_grid(g[1] + d[1], g[2] + d[2])
+		if (other)
+			.[side] = other
 
 // ---------------------------------------------------------------- registry
 
 var/global/obj/structure/orbit_registry/orbit_registry = null
-var/global/list/orbit_directions = list("up" = UP, "down" = DOWN, "north" = NORTH, "east" = EAST, "south" = SOUTH, "west" = WEST)
-var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "south", "south" = "north", "east" = "west", "west" = "east")
 
-// One per orbit world, on plane 1. Saved fields are text keys with number or
-// text values only: links["z:dir"] = linked z, owners["z"] = owner id.
+// One per orbit world, in the arrival lot. Saved fields are text keys with
+// number or text values only: owners["lot"] = owner id.
 /obj/structure/orbit_registry
 	name = "orbit registry"
 	invisibility = 101
@@ -88,13 +190,12 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 	opacity = FALSE
 	not_movable = TRUE
 	not_disassemblable = TRUE
-	var/list/links = list()
 	var/list/owners = list()
 	// Where each party's station lies on the orbit chart (orbit_chart.dm):
 	// chart_spots[owner id] = "x,y".
 	var/list/chart_spots = list()
-	// The plane pool (craft/plane_pool.dm): who holds which slot of a shared
-	// plane, slot_owners["z:n"] = owner id, and the admin switch that stops
+	// The lot pool (craft/plane_pool.dm): who holds which slot of a shared
+	// lot, slot_owners["lot:n"] = owner id, and the admin switch that stops
 	// sites being loaded (1 or 0).
 	var/list/slot_owners = list()
 	var/pool_paused = 0
@@ -115,155 +216,129 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 /obj/structure/orbit_registry/ex_act(severity)
 	return
 
-/// Returns the orbit registry that stores plane links and owners, creating it if needed, or null outside orbit.
+/// Returns the orbit registry that stores lot owners, creating it if needed, or null outside orbit.
 /proc/orbit_get_registry()
 	if (!orbit_world())
 		return null
 	if (!orbit_registry || QDELETED(orbit_registry))
-		var/turf/T = locate(1, 1, ORBIT_ARRIVAL_PLANE)
+		var/turf/T = orbit_lot_turf(orbit_arrival_lot(), 1, 1)
 		if (!T)
 			return null
 		orbit_registry = locate(/obj/structure/orbit_registry) in T
 		if (!orbit_registry)
 			orbit_registry = new /obj/structure/orbit_registry(T)
-	if (!islist(orbit_registry.links))
-		orbit_registry.links = list()
 	if (!islist(orbit_registry.owners))
 		orbit_registry.owners = list()
 	if (!islist(orbit_registry.chart_spots))
 		orbit_registry.chart_spots = list()
 	if (!islist(orbit_registry.slot_owners))
 		orbit_registry.slot_owners = list()
-	orbit_registry.owners["[ORBIT_ARRIVAL_PLANE]"] = "arrival"
+	orbit_registry.owners["[orbit_arrival_lot()]"] = "arrival"
 	return orbit_registry
 
-/// Returns TRUE when z is a valid plane number.
-/proc/orbit_valid_plane(z)
-	return isnum(z) && z == round(z) && z >= 1 && z <= world.maxz
-
-/// Returns TRUE when direction is a known plane link direction.
-/proc/orbit_valid_direction(direction)
-	return istext(direction) && !isnull(orbit_directions[direction])
-
-// The plane linked to z on that side ("up", "down", "north", ...), or 0.
-/// Returns the plane linked to z in direction, or 0.
-/proc/orbit_plane_link(z, direction)
+/// Returns the owner key of lot, or null when it is free.
+/proc/orbit_lot_owner(lot)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
-	if (!R || !orbit_valid_plane(z) || !orbit_valid_direction(direction))
-		return 0
-	var/target = R.links["[z]:[direction]"]
-	return orbit_valid_plane(target) ? target : 0
-
-// Links two planes both ways. Refuses a side already linked elsewhere.
-/// Links plane z to other in direction, and back the other way. Returns TRUE when linked.
-/proc/orbit_link_planes(z, direction, other)
-	var/obj/structure/orbit_registry/R = orbit_get_registry()
-	if (!R || !orbit_valid_plane(z) || !orbit_valid_plane(other) || z == other || !orbit_valid_direction(direction))
-		return FALSE
-	var/back = orbit_opposites[direction]
-	var/current = orbit_plane_link(z, direction)
-	var/current_back = orbit_plane_link(other, back)
-	if ((current && current != other) || (current_back && current_back != z))
-		return FALSE
-	R.links["[z]:[direction]"] = other
-	R.links["[other]:[back]"] = z
-	return TRUE
-
-/// Removes the link of plane z in direction, and the link back. Returns TRUE when done.
-/proc/orbit_unlink_plane(z, direction)
-	var/obj/structure/orbit_registry/R = orbit_get_registry()
-	if (!R || !orbit_valid_plane(z) || !orbit_valid_direction(direction))
-		return FALSE
-	var/other = orbit_plane_link(z, direction)
-	R.links -= "[z]:[direction]"
-	if (other)
-		R.links -= "[other]:[orbit_opposites[direction]]"
-	return TRUE
-
-/// Returns the owner key of plane z, or null when it is free.
-/proc/orbit_plane_owner(z)
-	var/obj/structure/orbit_registry/R = orbit_get_registry()
-	if (!R || !orbit_valid_plane(z))
+	if (!R || !orbit_valid_lot(lot))
 		return null
-	var/owner = R.owners["[z]"]
+	var/owner = R.owners["[lot]"]
 	return istext(owner) && length(owner) ? owner : null
 
-/// Returns the list of free planes.
-/proc/orbit_free_planes()
+/// Returns the list of free lots, nearest the arrival lot first.
+/proc/orbit_free_lots()
 	var/list/free = list()
 	if (!orbit_get_registry())
 		return free
-	for (var/z = ORBIT_ARRIVAL_PLANE + 1, z <= world.maxz, z++)
-		if (!orbit_plane_owner(z))
-			free += z
+	var/list/middle = orbit_lot_grid(orbit_arrival_lot())
+	var/list/by_ring = list()
+	for (var/lot = 1, lot <= orbit_lot_count(), lot++)
+		if (orbit_lot_owner(lot))
+			continue
+		var/list/g = orbit_lot_grid(lot)
+		var/ring = max(abs(g[1] - middle[1]), abs(g[2] - middle[2]))
+		if (!by_ring["[ring]"])
+			by_ring["[ring]"] = list()
+		by_ring["[ring]"] += lot
+	for (var/ring = 0, ring <= max(orbit_lots_across(), orbit_lots_down()), ring++)
+		if (by_ring["[ring]"])
+			free += by_ring["[ring]"]
 	return free
 
-/// Returns the list of planes owned by owner.
-/proc/orbit_owned_planes(owner)
+/// Returns the list of lots owned by owner.
+/proc/orbit_owned_lots(owner)
 	var/list/owned = list()
-	if (!istext(owner) || !orbit_get_registry())
+	var/obj/structure/orbit_registry/R = orbit_get_registry()
+	if (!istext(owner) || !R)
 		return owned
-	for (var/z = ORBIT_ARRIVAL_PLANE + 1, z <= world.maxz, z++)
-		if (orbit_plane_owner(z) == owner)
-			owned += z
-	return owned
+	for (var/key in R.owners)
+		if (R.owners[key] == owner)
+			var/lot = text2num(key)
+			if (orbit_valid_lot(lot))
+				owned += lot
+	return sortList(owned)
 
-// Takes the lowest free plane for owner, or 0 when the pool is empty or the
-// owner already holds its quota. Linking it to the owner's other planes is
-// the caller's choice (orbit_link_planes).
-/// Gives the first free plane to owner within their quota. Returns the plane, or 0.
-/proc/orbit_claim_plane(owner)
+// Gives owner a free lot, or 0 when none is free or the owner already holds
+// its quota. near: a lot to stay close to (a station's next lot sits beside
+// its first; a site's lot holds its chart spot). Without one the lot nearest
+// the arrival lot is taken.
+/// Gives a free lot to owner within their quota, near lot near when given. Returns the lot, or 0.
+/proc/orbit_claim_lot(owner, near = 0)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !istext(owner) || !length(owner) || owner == "arrival")
 		return 0
-	if (length(orbit_owned_planes(owner)) >= ORBIT_STATION_PLANE_QUOTA)
+	if (findtext(owner, "station:") == 1 && length(orbit_owned_lots(owner)) >= ORBIT_STATION_LOT_QUOTA)
 		return 0
-	var/list/free = orbit_free_planes()
-	if (!free.len)
-		return 0
-	var/z = free[1]
-	R.owners["[z]"] = owner
-	return z
+	var/lot = orbit_valid_lot(near) && !orbit_lot_owner(near) ? near : 0
+	if (!lot)
+		var/list/free = orbit_free_lots()
+		if (!free.len)
+			return 0
+		lot = free[1]
+		if (orbit_valid_lot(near))
+			var/list/at = orbit_lot_grid(near)
+			var/best = -1
+			for (var/candidate in free)
+				var/list/g = orbit_lot_grid(candidate)
+				var/d = max(abs(g[1] - at[1]), abs(g[2] - at[2]))
+				if (best < 0 || d < best)
+					best = d
+					lot = candidate
+	R.owners["[lot]"] = owner
+	return lot
 
-// Frees a plane and cuts every link to it. Clearing what stands on it is
-// separate: orbit_pool().release(z, TRUE) empties it first
-// (craft/plane_pool.dm).
-/// Frees plane z and removes its links. Returns TRUE when released.
-/proc/orbit_release_plane(z)
+// Frees a lot. Clearing what stands on it is separate: orbit_pool().release(lot, TRUE)
+// empties it first (craft/plane_pool.dm).
+/// Frees lot. Returns TRUE when released.
+/proc/orbit_release_lot(lot)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
-	if (!R || !orbit_valid_plane(z) || z == ORBIT_ARRIVAL_PLANE)
+	if (!R || !orbit_valid_lot(lot) || lot == orbit_arrival_lot())
 		return FALSE
-	for (var/direction in orbit_directions)
-		orbit_unlink_plane(z, direction)
-	R.owners -= "[z]"
+	R.owners -= "[lot]"
 	return TRUE
 
-// ---------------------------------------------------------------- seams
+// TRUE when nothing but vacuum and passing effects is left on lot.
+/// Returns TRUE when lot is open space with nothing on it but ghosts and effects.
+/proc/orbit_lot_empty(lot)
+	if (!orbit_valid_lot(lot))
+		return FALSE
+	for (var/turf/T in orbit_lot_turfs(lot))
+		if (!istype(T, /turf/floor/space/orbit))
+			return FALSE
+		for (var/atom/movable/A in T)
+			if (isobserver(A) || istype(A, /obj/effect) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
+				continue
+			return FALSE
+	return TRUE
 
-// The side of the plane edge this turf is on, or null.
+// ---------------------------------------------------------------- edges
+
+// The side of the map edge this turf is on, or null. Nothing lies past it.
 /// Returns the map edge side (north, south, east or west) this turf is on, or null.
 /turf/proc/orbit_edge_side()
 	if (y >= world.maxy) return "north"
 	if (y <= 1) return "south"
 	if (x >= world.maxx) return "east"
 	if (x <= 1) return "west"
-	return null
-
-// Where something stepping onto this edge turf arrives: one tile inside the
-// matching edge of the linked plane, so it does not cross straight back.
-/// Returns the turf on the linked plane that this edge turf leads to, or null.
-/turf/proc/orbit_seam_destination()
-	var/side = orbit_edge_side()
-	if (!side)
-		return null
-	var/other = orbit_plane_link(z, side)
-	if (!other)
-		return null
-	switch (side)
-		if ("north") return locate(x, 2, other)
-		if ("south") return locate(x, world.maxy - 1, other)
-		if ("east") return locate(2, y, other)
-		if ("west") return locate(world.maxx - 1, y, other)
 	return null
 
 /turf/floor/space/orbit/Entered(atom/movable/A, atom/old_loc)
@@ -274,9 +349,21 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 		return
 	if (A.anchored)
 		return
-	var/turf/destination = orbit_seam_destination()
-	if (destination && persistence_movement_allowed(A, destination))
-		A.forceMove(destination)
-		return
 	if (ishuman(A))
 		orbit_eva_entered(A, old_loc)
+
+// A vacuum cell nobody touched, for the sparse save (persistence/saving.dm
+// checks the type, the area and that nothing stands on it first).
+/// Returns TRUE when vacuum turf T is untouched and can be regenerated on load.
+/proc/orbit_cell_bare(turf/T)
+	return !T.persistence_export_frame
+
+// TRUE when turf T lies in lot, at least margin tiles in from its edges.
+/// Returns TRUE when T is inside lot with margin tiles to spare from its edges.
+/proc/orbit_lot_inside(turf/T, lot, margin = 0)
+	if (!T || !lot || orbit_lot_of(T) != lot)
+		return FALSE
+	var/lx = orbit_lot_x(T)
+	var/ly = orbit_lot_y(T)
+	var/size = orbit_lot_size()
+	return lx > margin && ly > margin && lx <= size - margin && ly <= size - margin

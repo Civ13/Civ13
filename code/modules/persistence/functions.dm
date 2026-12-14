@@ -2071,9 +2071,9 @@ var/global/world_save_notice_started = null
 		var/override = sparse_level_override["[z]"]
 		if(override == "ground") return "ground"
 		return override ? "fixture" : null
-	// Orbit planes are compiled vacuum; the arrival plane holds the registry.
+	// The orbit level is compiled vacuum (space/orbit_world.dm).
 	var/orbit = text2path("/proc/orbit_world")
-	if(orbit && call(orbit)()) return z > 1 ? "orbit" : null
+	if(orbit && call(orbit)()) return "orbit"
 	// A dug cave level (multiz/dug_underground.dm) is unformed rock, the same
 	// native fill as open air, around the cells players reached.
 	if(z <= building_base_maxz()) return "ground"

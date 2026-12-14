@@ -7,15 +7,15 @@
 // launch pad. Orbit needs no survey map, and opens from 1969 (Cold War, age 7).
 //
 // The crew arrive in an orbital capsule: the first arrival of a flight claims
-// a free plane for it and builds it in the middle; when every plane is taken
-// it is built at a clear spot on the arrival plane. Like a landed lander, the
+// a free lot for it and builds it in the middle; when every lot is taken it
+// is built at a clear spot in the arrival lot. Like a landed lander, the
 // capsule is a 3x3 sealed deck around a life-support core with a few hours of
 // air and power and one claimable bunk, so orbit can be made home at once.
 //
 // To come home, the crew strap in on the capsule's tile and deorbit. They
 // travel to the mainland like any returning flight (a "return" payload) and
 // the capsule is spent: its deck goes back to vacuum, its bunk goes, and its
-// plane is released when nothing else stands on it. A capsule will not
+// lot is released when nothing else stands on it. A capsule will not
 // deorbit while someone else is left in its cabin or keeps its bunk as home.
 //
 // Nothing here is a world.time stamp, and the capsule ticks only while the
@@ -36,8 +36,9 @@
 	var/list/peer = shard_group.peers[id]
 	return islist(peer) && peer["kind"] == "ORBIT" && map && map.ordinal_age >= ORBIT_MIN_AGE
 
-// TRUE when the orbit region last said it has no free plane.
-/// Returns TRUE when the orbit server id has no free planes.
+// TRUE when the orbit region last said it has no free lot (its status still
+// calls them "free_planes").
+/// Returns TRUE when the orbit server id has no free lots.
 /proc/space_flight_orbit_full(id)
 	var/list/peer = shard_group && shard_group.peers[id]
 	return islist(peer) && isnum(peer["free_planes"]) && peer["free_planes"] <= 0
@@ -58,7 +59,7 @@
 	// A rocket may still dock at a station's free port (orbit_docking.dm).
 	var/list/peer = shard_group && shard_group.peers[destination]
 	if (space_flight_orbit_full(destination) && !(islist(peer) && length(peer["docking_ports"])))
-		return "Every plane in [region_trail_name(destination)] is taken and no station has a free docking port. Wait until one is freed."
+		return "There is no free space left in [region_trail_name(destination)] and no station has a free docking port. Wait until some is freed."
 	return null
 
 // ---------------------------------------------------------------- capsule
@@ -68,9 +69,9 @@
 	desc = "A three-seat capsule in orbit. Its core keeps the small cabin around it sealed, warm and breathable for a few hours. Strap in on its tile and deorbit to fly home; the capsule is spent."
 	lift_seats = ORBIT_ROCKET_SEATS
 	lift_word = "deorbit"
-	// The registry owner of the plane this capsule claimed, or null on the
-	// arrival plane. Plain text, as every registry field.
-	var/plane_owner = null
+	// The registry owner of the lot this capsule claimed, or null in the
+	// arrival lot. Plain text, as every registry field.
+	var/lot_owner = null
 	// A modular rocket's capsule record (rocket_reuse.dm), or null for a
 	// capsule that is spent on the way home.
 	var/list/recovery = null
@@ -93,15 +94,14 @@
 /obj/structure/landed_lander/capsule/spent_turf()
 	return /turf/floor/space/orbit
 
-// The plane is released when nothing else stands on it.
+// The lot is released when nothing else stands on it.
 /obj/structure/landed_lander/capsule/spend()
-	var/turf/center = get_turf(src)
-	var/plane = center ? center.z : 0
-	var/owner = plane_owner
+	var/lot = orbit_lot_of(src)
+	var/owner = lot_owner
 	..()
-	if (owner && plane && orbit_plane_owner(plane) == owner && orbit_plane_empty(plane))
-		orbit_release_plane(plane)
-		log_game("Orbital flight: plane [plane] released after its capsule was spent.")
+	if (owner && lot && orbit_lot_owner(lot) == owner && orbit_lot_empty(lot))
+		orbit_release_lot(lot)
+		log_game("Orbital flight: lot [lot] released after its capsule was spent.")
 
 // ---------------------------------------------------------------- hatch
 
@@ -128,45 +128,37 @@
 
 // ---------------------------------------------------------------- arrival
 
-// TRUE when nothing but vacuum and passing effects is left on plane z.
-/// Returns TRUE when plane z is open space with nothing on it but ghosts and effects.
-/proc/orbit_plane_empty(z)
-	if (!orbit_valid_plane(z))
+// TRUE when a capsule deck centred on T lies on open vacuum, inside its lot
+// and clear of the lot's edges.
+/// Returns TRUE when a capsule can be placed at turf T in open space.
+/proc/orbit_capsule_site_clear(turf/T)
+	if (!T)
 		return FALSE
-	for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
-		if (!istype(T, /turf/floor/space/orbit))
-			return FALSE
-		for (var/atom/movable/A in T)
-			if (isobserver(A) || istype(A, /obj/effect) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
-				continue
-			return FALSE
-	return TRUE
-
-// TRUE when a capsule deck centred on x,y,z lies on open vacuum, clear of the
-// edge seams.
-/// Returns TRUE when a capsule can be placed at x, y, z in open space.
-/proc/orbit_capsule_site_clear(x, y, z)
-	if (x - LANDER_DECK_RADIUS < 2 || y - LANDER_DECK_RADIUS < 2 || x + LANDER_DECK_RADIUS > world.maxx - 1 || y + LANDER_DECK_RADIUS > world.maxy - 1)
+	var/lx = orbit_lot_x(T)
+	var/ly = orbit_lot_y(T)
+	var/size = orbit_lot_size()
+	if (lx - LANDER_DECK_RADIUS < 2 || ly - LANDER_DECK_RADIUS < 2 || lx + LANDER_DECK_RADIUS > size - 1 || ly + LANDER_DECK_RADIUS > size - 1)
 		return FALSE
-	if (!space_deck_clear(x, y, z))
+	if (!space_deck_clear(T.x, T.y, T.z))
 		return FALSE
-	for (var/turf/T in block(locate(x - LANDER_DECK_RADIUS, y - LANDER_DECK_RADIUS, z), locate(x + LANDER_DECK_RADIUS, y + LANDER_DECK_RADIUS, z)))
-		if (!istype(T, /turf/floor/space/orbit))
+	for (var/turf/D in block(locate(T.x - LANDER_DECK_RADIUS, T.y - LANDER_DECK_RADIUS, T.z), locate(T.x + LANDER_DECK_RADIUS, T.y + LANDER_DECK_RADIUS, T.z)))
+		if (!istype(D, /turf/floor/space/orbit))
 			return FALSE
 	return TRUE
 
-// The clear capsule site on plane z nearest its middle, or null.
-/// Returns the open space turf nearest the centre of plane z where a capsule can land, or null.
-/proc/orbit_capsule_site(z)
-	var/cx = round(world.maxx / 2)
-	var/cy = round(world.maxy / 2)
-	for (var/r = 0, r <= max(world.maxx, world.maxy), r++)
-		for (var/y = cy - r, y <= cy + r, y++)
-			for (var/x = cx - r, x <= cx + r, x++)
-				if (max(abs(x - cx), abs(y - cy)) != r)
+// The clear capsule site in lot nearest its middle, or null.
+/// Returns the open space turf nearest the centre of lot where a capsule can land, or null.
+/proc/orbit_capsule_site(lot)
+	var/size = orbit_lot_size()
+	var/c = round(size / 2)
+	for (var/r = 0, r <= size, r++)
+		for (var/y = c - r, y <= c + r, y++)
+			for (var/x = c - r, x <= c + r, x++)
+				if (max(abs(x - c), abs(y - c)) != r)
 					continue
-				if (orbit_capsule_site_clear(x, y, z))
-					return locate(x, y, z)
+				var/turf/T = orbit_lot_turf(lot, x, y)
+				if (orbit_capsule_site_clear(T))
+					return T
 	return null
 
 // Where an arriving crew member of a flight to orbit appears: their capsule,
@@ -200,22 +192,22 @@
 	if (istext(P["port"]))
 		log_game("Orbital flight: capsule [P["lander"]] found port [P["port"]] [turned_away ? "on a station turned off its facing" : "gone or taken"] and flew to open orbit.")
 	var/owner = "capsule:[P["lander"]]"
-	var/plane = orbit_claim_plane(owner)
-	var/turf/T = plane ? orbit_capsule_site(plane) : null
+	var/lot = orbit_claim_lot(owner)
+	var/turf/T = lot ? orbit_capsule_site(lot) : null
 	if (!T)
-		if (plane)
-			orbit_release_plane(plane)
+		if (lot)
+			orbit_release_lot(lot)
 		owner = null
-		T = orbit_capsule_site(ORBIT_ARRIVAL_PLANE)
+		T = orbit_capsule_site(orbit_arrival_lot())
 	if (!T)
 		return null
 	var/obj/structure/landed_lander/capsule/C = new(T)
 	C.lander_id = P["lander"]
-	C.plane_owner = owner
+	C.lot_owner = owner
 	if (space_flight_seats_ok(P["seats"]))
 		C.lift_seats = P["seats"]
 	if (islist(P["capsule"]))
 		C.recovery = P["capsule"]
 	C.deploy()
-	log_game("Orbital flight: capsule [C.lander_id] arrived at [T.x],[T.y],[T.z][owner ? " on its own plane" : " on the arrival plane"].")
+	log_game("Orbital flight: capsule [C.lander_id] arrived at [T.x],[T.y],[T.z][owner ? " in its own lot" : " in the arrival lot"].")
 	return T
