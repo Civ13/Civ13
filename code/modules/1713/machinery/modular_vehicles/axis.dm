@@ -228,7 +228,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 					GG.prime()
 			for(var/mob/living/L in TT)
 				// Nobody up on a building's storey or down in its cellar is hit (vehicle_ground.dm).
-				if (vehicle_ground_leaves(L, TT))
+				if (vehicle_ground_leaves(L, TT, src))
 					continue
 				var/protec = FALSE
 				for (var/obj/structure/vehicleparts/frame/FRR in L.loc)
@@ -266,7 +266,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				stopmovementloop()
 				return FALSE
 			for(var/obj/structure/O in T)
-				if (vehicle_ground_leaves(O, T))
+				if (vehicle_ground_leaves(O, T, src))
 					continue
 				var/done = FALSE
 				for (var/obj/structure/vehicleparts/frame/FM in O.loc)
@@ -308,7 +308,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			// nose before the first move has filled transporting.
 			if (!(locate(/obj/structure/vehicleparts/frame) in TT))
 				for(var/obj/item/I in TT)
-					if (!(I in transporting) && !istype(I, /obj/item/weapon/grenade) && !vehicle_ground_leaves(I, TT))
+					if (!(I in transporting) && !istype(I, /obj/item/weapon/grenade) && !vehicle_ground_leaves(I, TT, src))
 						qdel(I)
 			for(var/obj/effect/fire/BO in T)
 				if (!(BO in transporting))
@@ -573,7 +573,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			if (M.loc != T || QDELETED(M) || !M.craft_cargo() || !M.modular_cargo_on(F) || !cargo_aboard_ok(M))
 				continue
 			// A building's storey over a parked vehicle, and what is on it, stays put (vehicle_ground.dm).
-			if (vehicle_ground_leaves(M, T))
+			if (vehicle_ground_leaves(M, T, src))
 				continue
 			if (istype(M, /obj/item/weapon/grenade))
 				var/obj/item/weapon/grenade/G = M
@@ -901,7 +901,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				if (!(O in transporting) && !(O in components) && !(O in wheels))
 					if (istype(O, /obj/structure/cable) || istype(O, /obj/item/connector))
 						continue
-					if (vehicle_ground_leaves(O, T))
+					if (vehicle_ground_leaves(O, T, src))
 						continue
 					if (ship && istype(O, /obj/item/weapon/reagent_containers/glass/barrel))
 						if (craft_barrel_footing(O) == T)
