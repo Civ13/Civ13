@@ -21847,7 +21847,7 @@
 ":vehicle_figure_time": ["seconds", "Returns seconds as words: seconds under two minutes, else minutes."],
 ":vehicle_fitting_refusal": ["atom/at, mob/user", "Returns the reason a fitting at the given place is refused for user, or null when it is allowed."],
 ":vehicle_grade_factor": ["rise, load = 1", "Returns the step delay multiplier for climbing rise levels with load factor load."],
-":vehicle_ground_leaves": ["atom/movable/A, turf/T", "Returns TRUE when a land vehicle on the ground must leave A on turf T alone: it is on a building's storey above or below the ground, or part of one."],
+":vehicle_ground_leaves": ["atom/movable/A, turf/T, obj/structure/vehicleparts/axis/V = null", "Returns TRUE when vehicle V on the ground must leave A on turf T alone: it is on a building's storey above or below the ground, or part of one. What rides aloft aboard V itself (an aircraft's sky storey) is never left behind."],
 ":vehicle_ground_wear": ["turf/T", "Returns how many times faster than firm ground the ground under T wears running gear."],
 ":vehicle_hull_stats": ["hull", "Returns the stat multipliers of the named hull material."],
 ":vehicle_key_binding_valid": ["id, generation", "Returns TRUE when id and generation form a valid key binding."],

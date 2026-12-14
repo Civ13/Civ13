@@ -35,9 +35,11 @@
 		return FALSE
 	return istype(P, /obj/structure/loft/below_deck) || istype(P, /obj/structure/loft/upper_deck) || istype(P, /obj/structure/loft_stairs/below_deck) || istype(P, /obj/structure/loft_stairs/deck_ladder)
 
-/// Returns TRUE when a land vehicle on the ground must leave A on turf T alone: it is on a building's storey above or below the ground, or part of one.
-/proc/vehicle_ground_leaves(atom/movable/A, turf/T)
+/// Returns TRUE when vehicle V on the ground must leave A on turf T alone: it is on a building's storey above or below the ground, or part of one. What rides aloft aboard V itself (an aircraft's sky storey) is never left behind.
+/proc/vehicle_ground_leaves(atom/movable/A, turf/T, obj/structure/vehicleparts/axis/V = null)
 	if (!A)
+		return FALSE
+	if (V && A.aloft_in == V)
 		return FALSE
 	if (istype(A, /obj/structure/loft) || istype(A, /obj/structure/loft_stairs))
 		return !vehicle_storey_piece(A)
