@@ -37,7 +37,8 @@ Civ13 (2026-11-12), pixel by pixel from a fixed palette by
 under the same terms as the rest of Civ13's art. The gas mix cylinders
 (`scuba_set_nitrox`, `scuba_set_helitrox`, `diving_bottles_nitrox`,
 `diving_bottles_helitrox`) and the atmospheric diving suit and helmet
-(`atmospheric_dive_suit`, `atmospheric_dive_helmet`, item and worn), 2026-12-14,
+(`atmospheric_dive_suit`, `atmospheric_dive_helmet`, item and worn), the heliox
+cylinders and the `dive_computer` item, 2026-12-14,
 were added by the same script.
 
 ## Rain gear

@@ -1,7 +1,7 @@
 """Hand-placed 32px diving gear: diving dress, copper diving helmet, hard dive
 suit and helmet, the one-atmosphere (atmospheric) diving suit and its domed
 helmet, twin air bottles, and the scuba kit (dive mask, swim fins,
-single-cylinder scuba set). The bottles and the scuba set also have nitrox
+single-cylinder scuba set) and the dive computer (item icon only). The bottles and the scuba set also have nitrox
 (yellow band, green edges), helitrox (brown over white band) and heliox
 (brown and white quarters) item icons; their worn art is the plain set's. Every pixel is placed by this script from a
 fixed palette (Pillow only); no external or generated artwork. The steel, glass
@@ -43,6 +43,8 @@ LENS = (255, 244, 176)
 A = [(242, 245, 248), (208, 214, 222), (166, 174, 186), (120, 128, 142), OUT]
 J = [(92, 100, 112), (56, 62, 74), (36, 42, 52)]
 Y = [(252, 232, 120), YEL, (186, 150, 34), (130, 100, 24), OUT]
+# dive computer screen: lit edge, backlight, shaded edge, dark segments
+LCD = [(196, 232, 150), (150, 204, 116), (108, 164, 92), (24, 48, 34)]
 
 
 class Frame:
@@ -881,6 +883,41 @@ def scuba_item(mix=None):
     return f
 
 
+def dive_computer():
+    """Diver's wrist computer: a chunky dark console in a yellow bezel on a
+    rubber strap, its lit screen showing a two-digit depth."""
+    f = Frame()
+    # rubber strap, buckle end up, holed tail down
+    f.part({y: (12, 19) for y in range(1, 31)}, R)
+    f.part({1: (12, 19), 2: (11, 20), 3: (11, 20)}, L, 'flat')
+    f.h(2, 12, 19, L[1]); f.pts(L[0], (12, 2), (13, 2)); f.pts(L[3], (15, 2), (16, 2), (19, 2))
+    for y in (5, 7):
+        f.h(y, 13, 18, R[3])
+    for y in (24, 26, 28):
+        f.pts(R[4], (15, y), (16, y))
+    # yellow bezel with the push buttons on its right side
+    f.part({8: (9, 22), 9: (7, 24), 10: (6, 25), 11: (6, 25), 12: (6, 25), 13: (6, 25), 14: (6, 25), 15: (6, 25),
+            16: (6, 25), 17: (6, 25), 18: (6, 25), 19: (6, 25), 20: (6, 25), 21: (7, 24), 22: (9, 22)}, Y)
+    for y in (12, 17):
+        f.pts(OUT, (26, y), (27, y), (26, y + 2), (27, y + 2), (28, y + 1)); f.pts(ACC, (26, y + 1)); f.pts(ACC2, (27, y + 1))
+    # dark body inside the bezel
+    for y in range(11, 20):
+        f.h(y, 9, 22, R[3])
+    f.h(11, 9, 22, R[4]); f.h(19, 9, 22, R[4]); f.v(9, 11, 19, R[4]); f.v(22, 11, 19, R[4])
+    # lit screen
+    for y in range(12, 19):
+        f.h(y, 10, 21, LCD[1])
+    f.h(12, 10, 21, LCD[0]); f.v(10, 12, 18, LCD[0]); f.h(18, 11, 21, LCD[2]); f.v(21, 13, 18, LCD[2])
+    # depth digits "18" and a column of bar segments
+    for x0, digit in ((12, ('.#.', '##.', '.#.', '.#.', '###')), (16, ('###', '#.#', '###', '#.#', '###'))):
+        for dy, row in enumerate(digit):
+            for dx, ch in enumerate(row):
+                if ch == '#':
+                    f.put(x0 + dx, 13 + dy, LCD[3])
+    f.pts(LCD[3], (20, 13), (20, 15), (20, 17))
+    return f
+
+
 def folded(suit):
     """Item icon for a suit: the front view with an open collar."""
     f = suit.shift(0, -4)
@@ -917,6 +954,7 @@ ITEMS = {
     'diving_bottles_heliox': bottles_item('heliox'),
     'atmospheric_dive_suit': folded(WORN['atmospheric_dive_suit'][0]),
     'atmospheric_dive_helmet': WORN['atmospheric_dive_helmet'][0].shift(0, 9),
+    'dive_computer': dive_computer(),
 }
 
 

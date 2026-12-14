@@ -4,7 +4,8 @@ icons/obj/gas_works.dmi, 32x32: the items "gasbag", "gasbag_full",
 "cylinder_empty", "cylinder_hydrogen", "cylinder_helium", "cylinder_oxygen"
 and "gas_hose", and the machines "hydrogen_generator", "electrolysis_tank"
 and "water_gas_retort" (each with an "_on" state), "helium_separator",
-"gas_compressor", "gas_blending_panel" and "saturation_chamber".
+"gas_compressor", "gas_blending_panel", "saturation_chamber" and
+"recompression_chamber".
 
 icons/obj/gas_holder.dmi, 64x64: "gas_holder", "gas_holder_low" and
 "gas_holder_high", a gasometer whose bell sits at half height, sunk or risen.
@@ -697,6 +698,91 @@ def saturation_chamber():
     return im
 
 
+# --- recompression chamber --------------------------------------------------
+
+MEDICAL_WHITE = (240, 240, 236, 255)
+MEDICAL_SHADE = (196, 200, 204, 255)
+MEDICAL_DARK = (150, 156, 164, 255)
+MEDICAL_RED = (204, 40, 36, 255)
+MEDICAL_RED_DARK = (140, 26, 28, 255)
+LAMP_GREEN = (120, 220, 110, 255)
+
+
+def recompression_chamber():
+    """Medical recompression chamber: a short one-person steel tube on a
+    skid, hatch and viewport on the near end, a white band with a red cross
+    round the shell, a pressure gauge on top, and an electric compressor box
+    with its cable at the far end."""
+    im = blank()
+    d = ImageDraw.Draw(im)
+    # Skid: one long runner with turned-up ends, two saddles under the tube.
+    d.rectangle((1, 27, 30, 30), fill=IRON_DARK, outline=STEEL_LINE)
+    d.line((2, 28, 29, 28), fill=IRON)
+    points(d, IRON_LIGHT, (3, 28), (12, 28), (21, 28), (28, 28))
+    points(d, CLEAR, (1, 27), (30, 27), (1, 30), (30, 30))
+    for x in (6, 16):
+        d.rectangle((x, 24, x + 3, 27), fill=IRON_MID, outline=STEEL_LINE)
+        d.point((x + 1, 26), fill=IRON)
+    # Compressor box behind the tube's far end: slots, a lamp and a switch.
+    d.rectangle((23, 15, 29, 27), fill=IRON, outline=STEEL_LINE)
+    d.line((24, 16, 28, 16), fill=IRON_LIGHT)
+    d.line((24, 17, 24, 26), fill=(126, 128, 134, 255))
+    d.line((28, 17, 28, 26), fill=IRON_MID)
+    for y in (18, 20, 22):
+        d.line((25, y, 27, y), fill=IRON_DARK)
+    d.point((27, 25), fill=LAMP_GREEN)
+    d.point((25, 25), fill=NEEDLE)
+    d.line((25, 24, 27, 24), fill=IRON_MID)
+    # Delivery pipe from the box over to the shell.
+    pipe_run(d, ((26, 14), (26, 11), (19, 11), (19, 13)))
+    d.rectangle((25, 14, 28, 14), fill=BRASS_DARK)
+    d.point((25, 14), fill=BRASS)
+    # Power cable stub trailing off the box.
+    for x, y in ((30, 23), (31, 24), (31, 25), (31, 26)):
+        d.point((x, y), fill=RUBBER_LINE)
+    d.point((30, 22), fill=COPPER)
+    # Shell: shorter and slimmer than the saturation chamber's.
+    far = {}
+    for y in range(11, 26):
+        t = (y - 18) / 7.0
+        far[y] = round(18.5 + 3.5 * max(0.0, 1 - t * t) ** 0.5)
+        tone = STEEL if y <= 12 else STEEL_LIGHT if y <= 13 else (146, 150, 158, 255) if y <= 15 else \
+            STEEL if y <= 19 else STEEL_DARK if y <= 23 else IRON_MID
+        d.line((6, y, far[y], y), fill=STEEL_LINE if y in (11, 25) else tone)
+        d.point((far[y], y), fill=STEEL_LINE)
+    for y in (12, 24):
+        d.line((far[y - 1 if y == 12 else y + 1] + 1, y, far[y], y), fill=STEEL_LINE)
+    for y in range(13, 24):
+        d.point((far[y] - 2, y), fill=STEEL_DARK if y < 20 else IRON_DARK)
+    # Medical band right round the shell, with its red cross.
+    for y in range(12, 25):
+        tone = MEDICAL_WHITE if y <= 16 else MEDICAL_SHADE if y <= 21 else MEDICAL_DARK
+        d.line((11, y, 18, y), fill=tone)
+    d.line((11, 12, 11, 24), fill=MEDICAL_DARK)
+    d.rectangle((14, 15, 15, 20), fill=MEDICAL_RED)
+    d.rectangle((12, 17, 17, 18), fill=MEDICAL_RED)
+    points(d, MEDICAL_RED_DARK, (15, 19), (15, 20), (14, 20), (16, 18), (17, 18))
+    # Near end: flange and the round hatch on four dogs.
+    d.ellipse((2, 11, 10, 25), fill=(146, 150, 158, 255), outline=STEEL_LINE)
+    d.arc((3, 12, 9, 24), 150, 300, fill=STEEL_LIGHT)
+    d.arc((3, 12, 9, 24), 330, 120, fill=STEEL_DARK)
+    d.ellipse((4, 13, 8, 23), fill=STEEL, outline=IRON_DARK)
+    d.line((5, 15, 5, 17), fill=STEEL_LIGHT)
+    for x, y in ((6, 12), (6, 24), (3, 18), (9, 18)):
+        d.point((x, y), fill=IRON_LIGHT)
+    # Viewport in the hatch and the locking handle under it.
+    d.rectangle((5, 16, 7, 19), fill=BRASS_DARK)
+    points(d, BRASS, (5, 16), (6, 16), (5, 17))
+    d.rectangle((6, 17, 6, 18), fill=WATER_DARK)
+    d.point((6, 17), fill=WATER_LIGHT)
+    d.line((5, 21, 7, 21), fill=IRON_DARK)
+    d.point((5, 21), fill=IRON_LIGHT)
+    # Pressure gauge on top.
+    d.line((14, 9, 14, 10), fill=BRASS_DARK)
+    gauge(d, 12, 4, (1, -1))
+    return im
+
+
 # --- gas holder -------------------------------------------------------------
 
 HOLDER_CX = 31.5
@@ -843,7 +929,8 @@ def gas_holder(state):
 WORKS_STATES = ('gasbag', 'gasbag_full', 'cylinder_empty', 'cylinder_hydrogen', 'cylinder_helium',
                 'cylinder_oxygen', 'gas_hose', 'hydrogen_generator', 'hydrogen_generator_on',
                 'electrolysis_tank', 'electrolysis_tank_on', 'water_gas_retort', 'water_gas_retort_on',
-                'helium_separator', 'gas_compressor', 'gas_blending_panel', 'saturation_chamber')
+                'helium_separator', 'gas_compressor', 'gas_blending_panel', 'saturation_chamber',
+                'recompression_chamber')
 HOLDER_STATES = ('gas_holder', 'gas_holder_low', 'gas_holder_high')
 WORKS_COLUMNS = 5
 
@@ -866,7 +953,8 @@ def sheets():
     works = [gasbag(False), gasbag(True), cylinder(None), cylinder(BAND_HYDROGEN), cylinder(BAND_HELIUM),
              cylinder(BAND_OXYGEN), gas_hose(), hydrogen_generator(False), hydrogen_generator(True),
              electrolysis_tank(False), electrolysis_tank(True), water_gas_retort(False), water_gas_retort(True),
-             helium_separator(), gas_compressor(), gas_blending_panel(), saturation_chamber()]
+             helium_separator(), gas_compressor(), gas_blending_panel(), saturation_chamber(),
+             recompression_chamber()]
     holders = [gas_holder(state) for state in HOLDER_STATES]
     return ((WORKS, sheet_of(works, 32, WORKS_COLUMNS), description(32, WORKS_STATES)),
             (HOLDER, sheet_of(holders, 64, len(holders)), description(64, HOLDER_STATES)))

@@ -272,3 +272,24 @@ var/mix_runtime_error = FALSE
 	C.attackby(he, H)
 	mix_check(C.reagents.get_reagent_amount("helium") == 50, "helium empties into the chamber")
 	mix_check(saturation_decompress_time(SEA_ZONE_DEEP) == 1200 && saturation_decompress_time(SEA_ZONE_ABYSS) == 2400, "decompression takes two minutes from the deep and four from the abyss")
+
+	// The recompression chamber (recompression.dm) needs power and cures the bends.
+	var/obj/structure/recompression_chamber/R = new(locate(3, 12, 1))
+	H.bends = 50
+	mix_check(!R.treat(H, H) && H.bends == 50, "an unpowered recompression chamber treats nobody")
+	mix_check(recompression_time(40) == 200 && recompression_time(200) == 1000, "treatment takes 20 seconds at least, half a second a point of bends")
+	H.saturation_zone = SEA_ZONE_DEEP
+	mix_check(!R.treat(H, H), "it will not take a saturated diver")
+	H.saturation_zone = 0
+	H.bends = 0
+	// The dive computer.
+	H.back = scuba_set
+	scuba_set.set_gas_mix(DIVE_MIX_NITROX)
+	H.nitrogen_load = 70
+	var/list/lines = H.dive_computer_lines()
+	mix_check(length(lines) >= 3 && findtext(lines[1], "surface") && findtext(lines[2], "nitrox") && findtext(lines[3], "Safety stop"), "the dive computer reads depth, gas and stops ([jointext(lines, " | ")])")
+	H.nitrogen_load = 0
+	H.saturation_zone = SEA_ZONE_ABYSS
+	lines = H.dive_computer_lines()
+	mix_check(findtext(lines[3], "Saturated at the abyss"), "and says when you are saturated")
+	H.saturation_zone = 0
