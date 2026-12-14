@@ -229,3 +229,21 @@ A plug-in adapter sets `power_adapter` on an appliance whose
 `cable_power_need()` reserves 1.1 times its need while the grid carries the
 other kind. Appliances that run on either kind take no adapter, so nothing
 already built changes.
+
+## Portable generators
+
+`machinery/portable_generators.dm` adds three carried generators: a hand-crank
+dynamo (DC, 1 kW while cranked, min age 5, `electricity`), a petrol generator
+(AC, 5 kW, 10 L tank burning 1 L an hour, min age 6, `combustion`) and a
+folding solar kit (DC, 3 kW peak, solar `rated_output()`, min age 8,
+`automation`). Each is crafted as an `/obj/item/portable_generator` and gated
+like the generator it sets down into (`civ_generation_built_type()`).
+
+Used in hand, the item becomes its `civ_generator` on the tile in front. It
+joins the cable there (`restored_port_cable()`) or lays its own one-tile lead
+(`portable_lead`, removed on pack-up), and opens built-in sockets: a hidden
+`power_point/portable_socket` with reach 1 on the same cable, so machines
+beside it run with no extra wiring and a power strip can plug into it. The
+socket's `owner` is runtime-only; the generator relinks after a load and an
+orphaned socket deletes itself. Dragging the generator onto yourself packs it
+up, carrying fuel back into the item.
