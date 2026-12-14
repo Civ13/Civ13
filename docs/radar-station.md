@@ -9,4 +9,8 @@ From 1943 (Powered Flight), a radar station can be built from 25 steel. It is a 
 - **Early warning:** the array sweeps every 5 seconds. An aircraft that was not on the last sweep pings the station and tells everyone within sight of it. The red lamp blinks for two sweeps.
 - **Saving:** only whether it is on is saved. The sweep starts again after a load.
 
+![The radar scope with three aircraft, two runways and an ILS beam](assets/radar-scope.png)
+
+The picture above is the scope page the game built for the staged scene in `tests/aircraft/radar_scope_scene.dm`, drawn by Chromium rather than Dream Seeker.
+
 Tests: `tests/aircraft/radar.dm` in the aircraft probe. `tests/aircraft/radar_scope_scene.dm` stages a small land and writes the scope page the game builds for it (see `tests/aircraft/README.md`).
