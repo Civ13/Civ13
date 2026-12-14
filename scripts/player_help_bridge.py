@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '7a2002f2fd6b6fe1c3982252c9af4fb8fd29ec10'
+WIKI_REVIEWED_REVISION = '1b3564b5b3df510f511ff7d443b96dc03cfe867d'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -146,8 +146,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('6a9f81ba5757f21cd36b61c88af4a73675cedb18c41646acec620d569c8a785f', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('45c6b116aff01a4dc02bfb84f7826c80570032b68275194b66818c54d8d4f9d5', 'leadership squad leader officer commander artillery coordinates'),
-    'guides/Guide_to_Medical.md': ('ab342bf758b5a893603ac8e73b3a33f8899a7dc7326753ac1ae864e676010fd1', 'medical heal injury wound surgery'),
-    'guides/Guide_to_Treatments.md': ('35748974676a06a15df90e90f5f1f4bf97ba364addf6176d83d5afd9bd34ff71', 'treatment treatments ailment illness cure remedy first aid'),
+    'guides/Guide_to_Medical.md': ('b3f8c0617572d4352049298a5b88d20c4b54f6038ced7bea82497f85197bd717', 'medical heal injury wound surgery'),
+    'guides/Guide_to_Treatments.md': ('4bfe3b2bc341abce62c4b8bc51c05214682dd6c01e43ec255ca780ac2f97ba43', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('5b3737f2853067aa0d24ccf6db51d5b0854464f95c9a724a5d461bbb6b5b3625', 'power battery batteries electricity generator'),
     'guides/Guide_to_Electrical_Grids.md': ('ec04f14d650feb7c90055d0394c0576d565e5bd31bb26bcdac3d367c1b4fb0a2', 'electrical grid grids ac dc alternating direct current voltage transformer substation pylon pole fuse breaker isolator overload frequency synchroscope rectifier inverter hvdc rectenna inductive pad wireless power beam line switch time switch daylight switch power strip plug-in adapter'),
@@ -195,7 +195,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Your_First_Day.md': ('c9e4809fa116eae96bb5804dc309487a7dd0834f89c5a8bdf889700d44bd4407', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
     'guides/Guide_to_Paperwork.md': ('43e59726dac210069edc4358c74becfebe44698a902fc181bb384147bca8ed9b', 'paper paperwork writing write pen book sign signature stamp'),
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
-    'Food_Decay_Times.md': ('3f893b16930cc363eb7a513f24327ac599484e62d903d1163e527272c271e5b8', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
+    'Food_Decay_Times.md': ('b9734a06d28532e43c4a4eba75cc15d25e33ed9dd562d172fa2ec74dfdf43033', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
     'Miscellaneous_Crafting.md': ('cddb3e9f787ae59b394fc6cfdb77fdb3b43293cf5467c86ce4ba391c2ceefae7', 'miscellaneous crafting misc items dress dresses dressmaking tailoring tailor tailored sew sewing pattern patterns design clothes shirt gown cloak sleeves collar dye dyes wool linen fabric book hat hats headwear beret veil gloves boots shoes belt sash backpack satchel quiver bandolier restyle alteration alter candle candles'),
     'maps/The_Americas.md': ('b9c992e3790e12a1afaadeaad7b594cfd952bf20c8356c56409e236c5e78fbe6', 'americas america north south isthmus mainland persistent map world hills tamping grading rammer'),
     'regions/Regions.md': ('266df949e04278cee05b57fd89c0e73abe1fbbd83021be95370e23fff1abbc01', 'regions region lands land worlds world europe africa asia oceania greenland antarctica continents travel climate peoples'),
