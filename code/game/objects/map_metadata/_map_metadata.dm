@@ -1249,8 +1249,8 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	return FALSE
 
 // The lowest level the dry season dries (flooded ground, desert swamps). Most
-// maps keep the old rule, levels above 1, from when z 1 was underground; a land
-// whose surface is z 1 (Gaia) sets 1.
+// maps keep the old rule, levels above 1, from when z 1 was underground; every
+// region land of the persistent world has its surface at z 1 and sets 1.
 /obj/map_metadata/var/season_dry_min_z = 2
 
 // Constant source profiles only, never executable configuration. Every fresh

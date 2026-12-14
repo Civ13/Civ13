@@ -24,6 +24,7 @@
 	ecology_wildlife_cap = 1000
 	wild_plant_cap = 550
 	new_player_start_z = 1
+	season_dry_min_z = 1
 	// The standing open-air level aircraft fly on, and nine storeys above it (building_admission.dm).
 	// Each of these million-cell planes adds about 130 MiB to a reload once built.
 	building_levels = 10
@@ -46,6 +47,7 @@
 	ecology_wildlife_cap = 1200
 	wild_plant_cap = 650
 	new_player_start_z = 1
+	season_dry_min_z = 1
 	// The standing open-air level aircraft fly on, and nine storeys above it (building_admission.dm).
 	// Each of these million-cell planes adds about 130 MiB to a reload once built.
 	building_levels = 10

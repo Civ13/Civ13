@@ -18,6 +18,7 @@ var/global/list/expedition_land_info = null
 	mission_start_message = "<big>A land across the sea. Whoever came here came by ship.</big>"
 	// A land's map is its surface alone (tools/procedural_maps/land.py); its
 	// underground is rock storeys of the surface (storey_rock.dm).
+	season_dry_min_z = 1
 
 /obj/map_metadata/nomads/expedition/New()
 	..()
