@@ -1,15 +1,37 @@
-"""Original scripted 32px art for the artificial organs and implants.
+"""Scripted 32px art for the artificial organs and implants.
 
-Every pixel comes from the fixed palette and the character grids placed in
-this file; there is no external, traced or generated artwork. The items are
-drawn small and centred, at the scale of the natural organs in
-icons/obj/surgery.dmi ("heart-on", "kidneys", "eyes"), so they read as the
-same family. Released under Civ13's AGPL-3.0 licence. Run with Pillow from
-the repository root:
+It writes icons/obj/artificial_organs.dmi (32x32, loose items, dirs = 1).
+Run with Pillow from the repository root:
 
     python3 tests/sprites/create_artificial_organs.py [--check] [--preview sheet.png]
 
-It writes icons/obj/artificial_organs.dmi (32x32, loose items, dirs = 1):
+Three states are adapted from /tg/station 13's cybernetic organs, which
+belong to the same family as the natural heart and kidneys in
+icons/obj/surgery.dmi. Their pixels are read from
+tests/sprites/sources/tgstation_organs.dmi, an unchanged copy of tgstation
+`icons/obj/medical/organs/organs.dmi` (master, fetched 2026-12-14, SHA-256
+966c5caf0fb46d573628915f5f0322f7d7c2ac6ee466e202f9056ce8e4b56c8c, checked on
+every run). That art is by the /tg/station 13 contributors under CC BY-SA
+3.0, and these three states stay under CC BY-SA 3.0 (ShareAlike); see
+icons/obj/ATTRIBUTION.md.
+
+- artificial_heart: tgstation `heart-c-on`, all 4 frames with its delays
+  (4,2,4,2) - a small sealed metal pump with a turning status window and a
+  blue and a red blood port. Changed: a 5px dark grey driveline cable is
+  added, leaving the bottom between the ports.
+- artificial_heart_off: tgstation `heart-c-off`. Changed: the same driveline
+  is added and the status window is blacked out, so a stopped heart can be
+  told from a running one in a still picture.
+- artificial_kidneys: tgstation `kidneys-c`, unchanged pixel for pixel - a
+  pair of grey filter units with pale tubes between them and a blue and a
+  red port on each outer side.
+
+The other four states are original: every pixel comes from the fixed palette
+and the character grids placed in this file, with no external, traced or
+generated artwork, under the same terms as the rest of Civ13's art.
+tgstation has no pacemaker or glass eye, and its `ears-c` (a whole
+mechanical ear) and `eyes_cyber` (robot eyeballs trailing wires) are not the
+real devices these two implants are.
 
 - glass_eyes: a pair of hand-blown glass eyes of the 1500s-1800s - white
   glass globes with a painted blue iris, a dark pupil and a glossy highlight.
@@ -21,21 +43,13 @@ It writes icons/obj/artificial_organs.dmi (32x32, loose items, dirs = 1):
   a spiral tip.
 - retinal_implant: a tiny electrode array chip with gold contacts on a thin
   gold ribbon cable that runs to a small round titanium receiver.
-- artificial_heart: a total artificial heart - two rounded pale polymer
-  ventricle chambers showing a blush of blood through the plastic, four
-  short metal valve connectors on top and a driveline tube leaving the
-  bottom.
-- artificial_heart_off: the same heart stopped - dull grey plastic, no
-  blush, tarnished connectors.
-- artificial_kidneys: a pair of compact bean-shaped implantable kidney units
-  in pale polymer with a titanium cap, each with a blue and a red tube port
-  on its inner side.
 
 --check verifies the committed sheet against this script, --preview writes
-an 8x review sheet of every state beside the natural heart, kidneys and
+an 8x review sheet of every frame beside the natural heart, kidneys and
 eyes. To change the look, edit this script and rerun it; do not hand-edit
 the DMI.
 """
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -47,6 +61,9 @@ S = 32
 COLS = 4
 DMI = 'icons/obj/artificial_organs.dmi'
 NATURAL = 'icons/obj/surgery.dmi'
+# unchanged copy of tgstation icons/obj/medical/organs/organs.dmi (CC BY-SA 3.0)
+TG = 'tests/sprites/sources/tgstation_organs.dmi'
+TG_SHA256 = '966c5caf0fb46d573628915f5f0322f7d7c2ac6ee466e202f9056ce8e4b56c8c'
 
 PAL = {
     # shared dark outline
@@ -64,21 +81,7 @@ PAL = {
     'S': '#e3dccb', 's': '#b9b19d', 'k': '#8c8573', 'K': '#55595f',
     # retinal array: dark substrate, gold contacts, gold ribbon
     'd': '#2f3b46', 'G': '#f0c64a', 'r': '#d9a233', 'R': '#a87620',
-    # pale polymer of the heart and kidneys, its blush and shade
-    'P': '#efe6d6', 'p': '#fbf7ee', 'q': '#d3c6b0', 'Q': '#a99c86', 'O': '#6f6657',
-    'b': '#e9a9a0', 'B': '#d67f78',
-    # driveline tube, port tubes
-    'D': '#7d8a95', 'E': '#56616b', 'a': '#5d86c2', 'A': '#c2564e',
 }
-
-# the stopped heart: the same characters in dull, darker colours
-OFF = dict(PAL, **{
-    'P': '#a9a79d', 'p': '#c2c0b6', 'q': '#8a887f', 'Q': '#6a6962', 'O': '#45443f',
-    'b': '#9a978d', 'B': '#84827a',
-    'T': '#8b8f92', 't': '#a6aaad', 'M': '#6e7377', 'm': '#50555a', 'n': '#3b3f44',
-    'D': '#5c6369', 'E': '#40464c',
-})
-
 
 def grid(x0, y0, rows, pal=PAL):
     """Place a character grid with its top-left cell at (x0, y0); '.' is clear."""
@@ -86,7 +89,7 @@ def grid(x0, y0, rows, pal=PAL):
     for dy, row in enumerate(rows):
         for dx, ch in enumerate(row):
             if ch != '.':
-                im.putpixel((x0 + dx, y0 + dy), tuple(bytes.fromhex(pal[ch][1:])) + (255,))
+                im.putpixel((x0 + dx, y0 + dy), rgba(pal[ch]))
     return im
 
 
@@ -162,68 +165,77 @@ def retinal_implant():
     ])
 
 
-HEART = (9, 8, [
-    '.mT.mT...mT.mT.',
-    '.mM.mM...mM.mM.',
-    '.OOOOOO.OOOOOO.',
-    'OpPPPPqOpPPPPqO',
-    'OpPbbPqOpPbbPqO',
-    'OPbBBbqOPbBBbqO',
-    'OPbBBbqOPbBBbqO',
-    '.OPbbqQOqPbbQO.',
-    '.OqPqqQOqqqqQO.',
-    '..OqqQODOqqQO..',
-    '...OOO.D.OOO...',
-    '.......D.......',
-    '.......DE......',
-    '........DD.....',
-    '..........D....',
-])
+def tg_states():
+    """{state: ([frames], [delays])} of the tgstation source sheet."""
+    data = (ROOT / TG).read_bytes()
+    if hashlib.sha256(data).hexdigest() != TG_SHA256:
+        sys.exit('%s is not the recorded tgstation organs.dmi' % TG)
+    im = Image.open(ROOT / TG)
+    text = im.info['Description']
+    im = im.convert('RGBA')
+    cols, out, i = im.width // S, {}, 0
+    for part in re.split(r'^state = ', text, flags=re.M)[1:]:
+        name = re.match(r'"(.*)"', part).group(1)
+        dirs = int(re.search(r'\bdirs = (\d+)', part).group(1))
+        count = int(re.search(r'\bframes = (\d+)', part).group(1))
+        delay = re.search(r'\bdelay = ([\d.,]+)', part)
+        if dirs == 1 and name not in out:
+            frames = [im.crop(((n % cols) * S, (n // cols) * S, (n % cols + 1) * S, (n // cols + 1) * S))
+                      for n in range(i, i + count)]
+            out[name] = (frames, delay.group(1).split(',') if delay else [])
+        i += dirs * count
+    return out
 
 
-def artificial_heart():
-    return grid(*HEART)
+# the driveline added to the tgstation heart, in two greys of its own palette
+DRIVELINE = (((16, 20), '#4e4c55'), ((16, 21), '#4e4c55'), ((17, 22), '#4e4c55'),
+             ((18, 22), '#353535'), ((19, 23), '#353535'))
+# heart-c-off status window colours -> blacked out
+WINDOW_OFF = {'#6d6d7a': '#353535', '#939393': '#4e4c55'}
 
 
-def artificial_heart_off():
-    return grid(*HEART, pal=OFF)
+def rgba(colour):
+    return tuple(bytes.fromhex(colour[1:])) + (255,)
 
 
-def artificial_kidneys():
-    return grid(8, 11, [
-        '..mmmm....mmmm..',
-        '.mtTTMm..mtTTMm.',
-        'OpPPPqO..OpPPPqO',
-        'OPPPqO....OPPPqO',
-        'OPPqOaa..aaOPPqO',
-        'OPPqOAA..AAOPPqO',
-        'OPPPqO....OPPPqO',
-        'OPPPqqO..OPPPqqO',
-        '.OqqqQO..OqqqQO.',
-        '..OOOO....OOOO..',
-    ])
+def tg_heart(frame, off=False):
+    frame = frame.copy()
+    if off:
+        swap = {rgba(a): rgba(b) for a, b in WINDOW_OFF.items()}
+        for y in range(15, 18):
+            for x in range(15, 18):
+                frame.putpixel((x, y), swap[frame.getpixel((x, y))])
+    for xy, colour in DRIVELINE:
+        assert frame.getpixel(xy)[3] == 0
+        frame.putpixel(xy, rgba(colour))
+    return frame
 
 
 def states():
-    """[(state, frame)] in sheet order."""
+    """[(state, [frames], [delays])] in sheet order."""
+    tg = tg_states()
+    beat, delays = tg['heart-c-on']
     return [
-        ('glass_eyes', glass_eyes()),
-        ('pacemaker', pacemaker()),
-        ('cochlear_implant', cochlear_implant()),
-        ('retinal_implant', retinal_implant()),
-        ('artificial_heart', artificial_heart()),
-        ('artificial_heart_off', artificial_heart_off()),
-        ('artificial_kidneys', artificial_kidneys()),
+        ('glass_eyes', [glass_eyes()], []),
+        ('pacemaker', [pacemaker()], []),
+        ('cochlear_implant', [cochlear_implant()], []),
+        ('retinal_implant', [retinal_implant()], []),
+        ('artificial_heart', [tg_heart(f) for f in beat], delays),
+        ('artificial_heart_off', [tg_heart(tg['heart-c-off'][0][0], off=True)], []),
+        ('artificial_kidneys', [tg['kidneys-c'][0][0]], []),
     ]
 
 
 def write_sheet(path, sts):
-    sheet = Image.new('RGBA', (COLS * S, -(-len(sts) // COLS) * S))
-    for i, (_, f) in enumerate(sts):
+    cells = [f for _, frames, _ in sts for f in frames]
+    sheet = Image.new('RGBA', (COLS * S, -(-len(cells) // COLS) * S))
+    for i, f in enumerate(cells):
         sheet.paste(f, ((i % COLS) * S, (i // COLS) * S))
     text = '# BEGIN DMI\nversion = 4.0\n\twidth = 32\n\theight = 32\n'
-    for name, _ in sts:
-        text += 'state = "%s"\n\tdirs = 1\n\tframes = 1\n' % name
+    for name, frames, delays in sts:
+        text += 'state = "%s"\n\tdirs = 1\n\tframes = %d\n' % (name, len(frames))
+        if delays:
+            text += '\tdelay = %s\n' % ','.join(delays)
     text += '# END DMI\n'
     meta = PngImagePlugin.PngInfo()
     meta.add_text('Description', text, zip=True)
@@ -244,9 +256,11 @@ def read_states(rel):
 
 
 def preview(out, z=8, pad=10):
-    """Every state at 8x and 1x, with the natural organs beside them; not a screenshot."""
+    """Every frame at 8x and 1x, with the natural organs beside them; not a screenshot."""
     natural = read_states(NATURAL)
-    cells = states() + [('%s (natural)' % n, natural[n]) for n in ('heart-on', 'kidneys', 'eyes')]
+    cells = [(n if len(fs) == 1 else '%s %d/%d' % (n, k + 1, len(fs)), f)
+             for n, fs, _ in states() for k, f in enumerate(fs)]
+    cells += [('%s (natural)' % n, natural[n]) for n in ('heart-on', 'kidneys', 'eyes')]
     per_row = 4
     cell_w, cell_h = S * z + pad, 16 + S * z + 4 + S + pad
     img = Image.new('RGBA', (pad + per_row * cell_w, pad + -(-len(cells) // per_row) * cell_h), (58, 52, 46, 255))

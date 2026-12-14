@@ -1,5 +1,5 @@
 // Fitted prostheses and artificial organs travel with a character between
-// regions, so a trip never takes off a hook or a pegleg or swaps an artificial
+// regions and survive an admin revive, so a trip never takes off a hook or a pegleg or swaps an artificial
 // heart back for a natural one. Cleaned on both sides: an entry the
 // destination does not know is dropped, never the character.
 // Payload field "fitted" = list("limbs" = list(limb tag = prosthesis type),
@@ -74,15 +74,23 @@
 	if (organs.len)
 		.["organs"] = organs
 
-// Called after region_travel_restore_limbs(), once lost limbs are off again.
-/// Fits the travelled prostheses and devices in F to this fresh body.
-/mob/living/human/proc/region_travel_restore_fitted(list/F)
+// Called after region_travel_restore_limbs(), once lost limbs are off again,
+// and from revive() after the body is rebuilt (rebuilt = TRUE): a regrown limb
+// comes off again so the prosthesis stays, and devices come back undamaged.
+/// Fits the prostheses and devices in F to this fresh body.
+/mob/living/human/proc/region_travel_restore_fitted(list/F, rebuilt = FALSE)
 	F = region_travel_fitted_clean(F)
 	var/list/limbs = F["limbs"]
 	for (var/tag in limbs)
 		var/obj/item/organ/external/E = organs_by_name[tag]
 		if (E && !E.is_stump())
-			continue // the limb is whole here; nothing to fit
+			if (!rebuilt)
+				continue // the limb is whole here; nothing to fit
+			E.removed(null)
+			qdel(E)
+			E = organs_by_name[tag]
+			if (E && !E.is_stump())
+				continue
 		if (!E)
 			E = new /obj/item/organ/external/stump/prosthetic(src, FALSE, tag)
 			if (organs_by_name[tag] != E)
@@ -92,7 +100,7 @@
 	var/list/organs = F["organs"]
 	var/list/devices = region_travel_device_types()
 	for (var/key in organs)
-		region_travel_fit_device(devices[key], organs[key])
+		region_travel_fit_device(devices[key], rebuilt ? 0 : organs[key])
 	if (limbs && limbs.len)
 		update_mutations(1)
 

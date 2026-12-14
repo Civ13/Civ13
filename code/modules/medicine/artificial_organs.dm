@@ -170,7 +170,7 @@
 
 /obj/item/organ/heart/artificial
 	name = "artificial heart"
-	desc = "Two polymer pumping chambers with metal valves and a driveline, made to replace a failed heart. It beats at one steady rate."
+	desc = "A sealed metal pump with a blue and a red blood port and a driveline, made to replace a failed heart. It beats at one steady rate."
 	icon = 'icons/obj/artificial_organs.dmi'
 	icon_state = "artificial_heart"
 	dead_icon = "artificial_heart_off"

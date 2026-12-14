@@ -5431,7 +5431,7 @@
 "/mob/living/human:region_travel_fit_device": ["path, damage", "Places a new device of path in this body, in place of the organ it replaces, with the given damage."],
 "/mob/living/human:region_travel_fitted": ["", "Returns this character's fitted prostheses and devices for a trip, or null when there are none."],
 "/mob/living/human:region_travel_pack_recognition": ["list/P", "Adds the identity token and memory of people to a travel payload, so both cross with the character."],
-"/mob/living/human:region_travel_restore_fitted": ["list/F", "Fits the travelled prostheses and devices in F to this fresh body."],
+"/mob/living/human:region_travel_restore_fitted": ["list/F, rebuilt = FALSE", "Fits the prostheses and devices in F to this fresh body."],
 "/mob/living/human:region_travel_restore_recognition": ["list/P", "Restores the identity token and memory of people from a travel payload. Cleaned, never refused."],
 "/mob/living/human:release_protected_sleep_buckle": ["", "Unbuckles this human from a seat so protected sleep can proceed. Returns TRUE when they are free."],
 "/mob/living/human:release_self_brace": ["which_hand, quiet = FALSE", "Lets go of the limb braced by which_hand, telling the mob unless quiet."],

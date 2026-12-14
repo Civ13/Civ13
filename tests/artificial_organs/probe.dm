@@ -22,6 +22,11 @@
 /mob/living/human/organ_probe/New()
 	icon_update = FALSE
 	return
+// No icons in the probe: the revive check only reads organs.
+/mob/living/human/organ_probe/regenerate_appearance()
+	return
+/mob/living/human/organ_probe/update_mutations(update_icons = 1)
+	return
 var/organ_failures = 0
 var/organ_runtime_error = FALSE
 /proc/organ_check_result(condition, label)
@@ -49,6 +54,7 @@ var/organ_runtime_error = FALSE
 		organ_eye_checks()
 		organ_device_checks()
 		organ_travel_checks()
+		organ_revive_checks()
 	catch(var/exception/e)
 		organ_check_result(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = organ_failures, "runtime_error" = organ_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -212,3 +218,30 @@ var/organ_runtime_error = FALSE
 	organ_check_result(istype(R.internal_organs_by_name["heart"], /obj/item/organ/heart/artificial) && R.stat != DEAD, "an artificial heart replaces the vital heart without killing")
 	var/mob/living/human/organ_probe/plain = organ_patient(locate(14, 15, 1))
 	organ_check_result(!plain.region_travel_fitted(), "a body with nothing fitted packs nothing")
+
+/proc/organ_revive_checks()
+	var/mob/living/human/organ_probe/P = organ_patient(locate(2, 18, 1))
+	P.species.create_organs(P)
+	if (!P.ingested)
+		P.ingested = new /datum/reagents/metabolism(1000, P, CHEM_INGEST)
+	if (!P.touching)
+		P.touching = new /datum/reagents/metabolism(1000, P, CHEM_TOUCH)
+	if (!P.bloodstr)
+		P.bloodstr = P.reagents
+	organ_check_result(P.organs_by_name["l_hand"] && P.internal_organs_by_name["heart"], "the probe body has a full set of organs")
+	var/obj/item/organ/external/hand = P.organs_by_name["l_hand"]
+	hand.removed(null)
+	qdel(hand)
+	var/obj/item/organ/external/stump = P.prosthesis_free_stump("l_hand")
+	stump.prosthesis = TRUE
+	stump.prosthesis_type = "hook"
+	P.region_travel_fit_device(/obj/item/organ/heart/artificial, 10)
+	P.region_travel_fit_device(/obj/item/organ/cochlear_implant, 0)
+	organ_check_result(istype(P.internal_organs_by_name["heart"], /obj/item/organ/heart/artificial), "an artificial heart is fitted before the revive")
+	P.revive(TRUE)
+	var/obj/item/organ/heart/artificial/H = P.internal_organs_by_name["heart"]
+	organ_check_result(istype(H) && H.damage == 0, "an admin revive keeps the artificial heart, repaired ([H ? H.type : "none"], [H ? H.damage : "-"])")
+	organ_check_result(istype(P.internal_organs_by_name["cochlear_implant"], /obj/item/organ/cochlear_implant), "it keeps the cochlear implant")
+	var/obj/item/organ/external/after = P.organs_by_name["l_hand"]
+	organ_check_result(after && after.is_stump() && after.prosthesis && after.prosthesis_type == "hook", "it keeps the hook instead of regrowing the hand")
+	organ_check_result(P.organs_by_name["r_hand"] && !P.organs_by_name["r_hand"].is_stump(), "the other hand is still whole")
