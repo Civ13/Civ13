@@ -242,7 +242,7 @@ var/global/list/airborne_aircraft = list()
 			return C
 	for (var/obj/structure/S in T)
 		// What stands on a storey under the ground or under a deck is not in her way.
-		if (!S.density || S.storey_fitting < 0 || (S in transporting) || (S in components) || S == src)
+		if (!S.density || S.storey_fitting < 0 || (S in transporting) || (S in components) || S == src || S.aloft_in == src)
 			continue
 		if (istype(S, /obj/structure/vehicleparts/frame))
 			var/obj/structure/vehicleparts/frame/F = S

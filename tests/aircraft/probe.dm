@@ -948,9 +948,11 @@ var/aircraft_runtime_error = FALSE
 #include "crossing_recovery.dm"
 #include "crossing_models.dm"
 #include "sky_combat.dm"
+#include "restore_aboard.dm"
 
 /proc/aircraft_run()
 	try
+		aircraft_restore_aboard_checks()
 		level_shift_checks()
 		aircraft_taxi_checks()
 		aircraft_weight_checks()

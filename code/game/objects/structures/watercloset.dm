@@ -336,7 +336,18 @@
 	..()
 	wall_mount_verb_check() // wall_mount.dm
 	create_reagents(50)
-	processing_objects += src
+	shower_wake()
+
+/// Puts a running shower back on the object loop; an idle one stays off it.
+/obj/structure/shower/proc/shower_wake()
+	if (on && !QDELETED(src))
+		processing_objects |= src
+
+// Only a running shower (or a filled tub) has anything to do each tick.
+/obj/structure/shower/process_interval(configured_seconds)
+	if (!on)
+		return PROCESS_KILL
+	return ..()
 
 // The mist and its timers died with the old world; rebuild water and mist from on.
 /obj/structure/shower/after_load()
@@ -384,6 +395,7 @@
 
 /obj/structure/shower/bathtub/update_icon()
 	overlays.Cut()
+	shower_wake() // every change to on redraws the tub
 	if (on)
 		add_water_overlays()
 	refresh_bathing_mist(/obj/effect/mist/bathtub)
@@ -554,6 +566,7 @@
 
 /obj/structure/shower/update_icon()
 	overlays.Cut()
+	shower_wake() // every change to on redraws the shower
 	if (on)
 		overlays += image('icons/obj/watercloset.dmi', src, "water", MOB_LAYER + 1, dir)
 	refresh_bathing_mist(/obj/effect/mist)

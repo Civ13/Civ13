@@ -140,6 +140,7 @@ var/vr_runtime_error = FALSE
 
 	vr_storey_plumbing()
 	vr_storey_wall_chases()
+	vr_fish_runs()
 
 /// Builds a loft floor on storey of T.
 /proc/vr_loft(turf/T, storey)
@@ -290,3 +291,63 @@ var/vr_runtime_error = FALSE
 	qdel(W)
 	vr_check(QDELETED(inside) && QDELETED(P), "a storey wall coming down snaps its cable and bursts its pipe")
 	vr_check(!QDELETED(up_s) && !QDELETED(up_n) && !QDELETED(ground) && !QDELETED(PN), "cables and pipes outside the storey wall survive")
+
+/// The first item path whose tool flags include flag.
+/proc/vr_tool_path(flag)
+	for (var/path in typesof(/obj/item))
+		var/obj/item/I = path
+		if (initial(I.tool_flags) & flag)
+			return path
+	return null
+
+// Fishing cables and pipes from the building plan (storey_plan_fish.dm).
+/proc/vr_fish_runs()
+	var/mob/living/human/F = new /mob/living/human(locate(8, 16, 1))
+	F.a_intent = I_HELP
+	var/obj/item/stack/cable_coil/coil = new /obj/item/stack/cable_coil(F)
+	coil.amount = 10
+	var/obj/covers/wood_wall/W = new /obj/covers/wood_wall(locate(6, 17, 1))
+	vr_check(service_wall_at(locate(6, 17, 1), 0) == W && !service_wall_at(locate(7, 17, 1), 0), "a built wall is found for fishing, open floor is not")
+	vr_check(findtext(storey_plan_wall_text(get_turf(W), 0), "No chase"), "the plan says the wall has no chase yet")
+	vr_check(findtext(storey_fish_cable(F, W), "chisel"), "fishing without a chisel or pickaxe asks for one")
+	vr_check(!W.service_chase && coil.amount == 10, "nothing changes when the tool is missing")
+	var/chisel_path = vr_tool_path(TOOL_CHISEL)
+	var/obj/item/chisel = new chisel_path(F)
+	// A cable to the east points at the wall; an outlet stands on the west side facing it.
+	var/obj/structure/cable/east = new /obj/structure/cable(locate(7, 17, 1))
+	east.set_cable_shape(EAST, WEST)
+	var/obj/structure/power_point/outlet/O = new /obj/structure/power_point/outlet(locate(5, 17, 1))
+	O.dir = EAST
+	var/answer = storey_fish_cable(F, W)
+	var/obj/structure/cable/inside = W.service_cable()
+	vr_check(W.service_chase, "fishing cut the chase with the chisel carried [answer]")
+	vr_check(inside && (EAST in inside.cable_ends()) && (WEST in inside.cable_ends()), "the fished cable runs between the cable and the outlet")
+	vr_check(inside && (east in inside.connections), "the fished cable joins the cable beside the wall")
+	var/obj/structure/cable/lead = null
+	for (var/obj/structure/cable/C in locate(5, 17, 1))
+		lead = C
+	vr_check(lead && (lead in inside.connections) && coil.amount == 8, "a lead is laid under the outlet from the same coil")
+	vr_check(!O.anchored && findtext(answer, "wrench"), "an outlet is not fixed down without a wrench, and the answer says so")
+	vr_check(findtext(storey_fish_cable(F, W), "already"), "a second cable does not fit the chase")
+	// With a wrench the outlet is fixed down and joined.
+	var/wrench_path = vr_tool_path(TOOL_WRENCH)
+	var/obj/item/wrench = new wrench_path(F)
+	var/obj/covers/wood_wall/W2 = new /obj/covers/wood_wall(locate(10, 17, 1))
+	W2.service_chase = TRUE
+	var/obj/structure/power_point/outlet/O2 = new /obj/structure/power_point/outlet(locate(10, 16, 1))
+	O2.dir = NORTH
+	answer = storey_fish_cable(F, W2)
+	var/obj/structure/cable/inside2 = W2.service_cable()
+	vr_check(inside2 && (SOUTH in inside2.cable_ends()) && O2.anchored && O2.in_service(), "with a wrench carried the outlet is fixed down and fed [answer]")
+	// Too far, or another storey, is refused.
+	var/obj/covers/wood_wall/far = new /obj/covers/wood_wall(locate(20, 17, 1))
+	vr_check(findtext(storey_fish_cable(F, far), "too far") && !far.service_chase, "a wall beyond reach is refused")
+	// A pipe beside a wall is worked into it.
+	var/obj/covers/wood_wall/W3 = new /obj/covers/wood_wall(locate(8, 18, 1))
+	var/obj/structure/aqueduct/pipe/P = new /obj/structure/aqueduct/pipe(locate(9, 18, 1))
+	answer = storey_fish_pipe(F, W3)
+	vr_check(W3.service_chase && W3.service_pipe() == P, "fishing a pipe cuts the chase and works the pipe beside it in [answer]")
+	vr_check(storey_plan_service_key(get_turf(W3), 0) == "p", "the plan shows the pipe in the wall")
+	vr_check(findtext(storey_plan_wall_text(get_turf(W3), 0), "in the chase"), "the plan says what runs in the chase")
+	qdel(chisel)
+	qdel(wrench)

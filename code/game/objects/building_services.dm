@@ -94,10 +94,18 @@
 	user.visible_message(SPAN_NOTICE("[user] starts cutting a chase into \the [src]."), SPAN_NOTICE("You start cutting a chase into \the [src] for cables and pipes."))
 	if (!do_after(user, hard ? SERVICE_CHASE_HARD_TIME : SERVICE_CHASE_SOFT_TIME, src) || QDELETED(src) || service_chase)
 		return
+	open_service_chase()
+	user.visible_message(SPAN_NOTICE("[user] cuts a chase into \the [src]."), SPAN_NOTICE("You cut a chase into \the [src]. A cable coil or a pipe beside it can now go inside."))
+
+/// Opens the chase: the wall loses a tenth of its strength.
+/obj/covers/proc/open_service_chase()
 	service_chase = TRUE
 	maxhealth = max(1, round(maxhealth * 0.9))
 	health = min(health, maxhealth)
-	user.visible_message(SPAN_NOTICE("[user] cuts a chase into \the [src]."), SPAN_NOTICE("You cut a chase into \the [src]. A cable coil or a pipe beside it can now go inside."))
+
+/// Deciseconds to cut a chase into this wall.
+/obj/covers/proc/service_chase_time()
+	return building_service_hard_wall(src) ? SERVICE_CHASE_HARD_TIME : SERVICE_CHASE_SOFT_TIME
 
 /// Runs cable from coil through this wall for user, who must stand straight in front of it.
 /obj/covers/proc/fit_service_cable(obj/item/stack/cable_coil/coil, mob/living/user)
@@ -110,13 +118,7 @@
 		return
 	if (coil.amount < 1)
 		return
-	var/obj/structure/cable/C = new /obj/structure/cable(get_turf(src))
-	C.color = coil.color
-	C.cable_color = coil.cable_color
-	C.set_cable_shape(dirn, cable_reverse_dir(dirn))
-	C.add_fingerprint(user)
-	C.link_end_neighbors(user)
-	C.rebuild_supply()
+	service_wall_lay_cable(src, dirn, cable_reverse_dir(dirn), coil, user) // storey_plan_fish.dm
 	coil.use(1)
 	user.visible_message(SPAN_NOTICE("[user] feeds a cable through \the [src]."), SPAN_NOTICE("You feed a cable through the chase in \the [src]."))
 

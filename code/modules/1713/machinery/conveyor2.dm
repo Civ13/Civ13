@@ -1,6 +1,23 @@
 //conveyor2 is pretty much like the original, except it supports corners, but not diverters.
 //note that corner pieces transfer stuff clockwise when running forward, and anti-clockwise backwards.
 
+// Belts and switches find each other through these lists, not the object loop.
+// A belt is on the object loop only while it runs; switches never are.
+var/list/conveyor_belt_registry = null
+var/list/conveyor_switch_registry = null
+
+/// Returns every conveyor belt in the world.
+/proc/conveyor_belts()
+	if (!conveyor_belt_registry)
+		conveyor_belt_registry = list()
+	return conveyor_belt_registry
+
+/// Returns every conveyor switch in the world.
+/proc/conveyor_switches()
+	if (!conveyor_switch_registry)
+		conveyor_switch_registry = list()
+	return conveyor_switch_registry
+
 /obj/machinery/conveyor
 	icon = 'icons/obj/recycling.dmi'
 	icon_state = "conveyor0"
@@ -21,7 +38,8 @@
 
 /obj/machinery/conveyor/New(loc, newdir, on = 0)
 	..()
-	processing_objects += src
+	conveyor_belts()
+	conveyor_belt_registry |= src
 	if(newdir)
 		set_dir(newdir)
 
@@ -53,6 +71,7 @@
 
 /obj/machinery/conveyor/Destroy()
 	processing_objects -= src
+	LAZYREMOVE(conveyor_belt_registry, src)
 	..()
 
 /// Sets the belt's movement direction from its operating state.
@@ -65,6 +84,11 @@
 		operating = 0
 		movedir = 0
 	update()
+	// Only a running belt has anything to move each tick.
+	if (movedir && !QDELETED(src))
+		processing_objects |= src
+	else
+		processing_objects -= src
 
 // A belt placed on a line takes the run state of its linked switch. Linked
 // switches share one position, so the first one found speaks for the line.
@@ -72,7 +96,7 @@
 /obj/machinery/conveyor/proc/sync_with_switch()
 	if(!id)
 		return
-	for(var/obj/machinery/conveyor_switch/S in processing_objects)
+	for(var/obj/machinery/conveyor_switch/S in conveyor_switches())
 		if(S.id == id)
 			operating = S.position
 			setmove()
@@ -85,6 +109,12 @@
 		operating = 0
 		return
 	icon_state = "conveyor[operating]"
+
+// A stopped or broken belt leaves the object loop; setmove() brings it back.
+/obj/machinery/conveyor/process_interval(configured_seconds)
+	if (!operating || !movedir)
+		return PROCESS_KILL
+	return ..()
 
 	// machine process
 	// move items to the target location
@@ -201,26 +231,30 @@
 
 /obj/machinery/conveyor_switch/New(loc, newid)
 	..(loc)
-	processing_objects += src
+	conveyor_switches()
+	conveyor_switch_registry |= src
 	if(!id)
 		id = newid
 	update()
 
-	spawn(5)		// allow map load
-		conveyors = list()
-		for(var/obj/machinery/conveyor/C in processing_objects)
-			if(C.id == id)
-				conveyors += C
+	spawn(5)		// allow map load, then put the line in the switch's position
+		if (!QDELETED(src))
+			process()
+
+/obj/machinery/conveyor_switch/Destroy()
+	LAZYREMOVE(conveyor_switch_registry, src)
+	return ..()
 
 // update the icon depending on the position
 
-// A reloaded switch reapplies its saved position to its belts on the next tick.
+// A reloaded switch reapplies its saved position to its belts once the load settles.
 /obj/machinery/conveyor_switch/after_load()
 	. = ..()
 	if(position != 1 && position != -1)
 		position = 0
 	operated = 1
 	update()
+	addtimer(CALLBACK(src, PROC_REF(process)), 5)
 
 /// Updates the switch's icon from its position.
 /obj/machinery/conveyor_switch/proc/update()
@@ -233,8 +267,8 @@
 		icon_state = "switch-off"
 
 
-// timed process
-// if the switch changed, update the linked conveyors
+// Applies a pending change of position to the linked belts. Called when the
+// switch is flipped, placed or reloaded; switches are not on the object loop.
 
 /obj/machinery/conveyor_switch/process()
 	if(!operated)
@@ -242,7 +276,7 @@
 	operated = 0
 	// refresh by id to include newly constructed conveyors
 	conveyors = list()
-	for(var/obj/machinery/conveyor/C in processing_objects)
+	for(var/obj/machinery/conveyor/C in conveyor_belts())
 		if(C.id == id)
 			conveyors += C
 	for(var/obj/machinery/conveyor/C in conveyors)
@@ -271,10 +305,11 @@
 	update()
 
 	// find any switches with same id as this one, and set their positions to match us
-	for(var/obj/machinery/conveyor_switch/S in processing_objects)
+	for(var/obj/machinery/conveyor_switch/S in conveyor_switches())
 		if(S.id == src.id)
 			S.position = position
 			S.update()
+	process() // the belts follow at once
 
 
 /obj/machinery/conveyor_switch/attackby(obj/item/I, mob/user, params)
@@ -307,10 +342,11 @@
 	update()
 
 	// find any switches with same id as this one, and set their positions to match us
-	for(var/obj/machinery/conveyor_switch/S in processing_objects)
+	for(var/obj/machinery/conveyor_switch/S in conveyor_switches())
 		if(S.id == src.id)
 			S.position = position
 			S.update()
+	process() // the belts follow at once
 
 
 //

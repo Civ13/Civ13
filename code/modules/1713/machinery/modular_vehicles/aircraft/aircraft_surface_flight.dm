@@ -26,6 +26,11 @@
 
 // The carrier M is aboard in the sky storey, or null.
 /atom/movable/var/tmp/aloft_in = null
+// Saved twin of aloft_in: TRUE while M is aboard an aircraft or a crewed
+// airship in the sky. The carrier link itself is not saved, so a carrier
+// restored in the sky boards again only what carries this mark
+// (aloft_restore_aboard), never the ground under it.
+/atom/movable/var/aloft_saved_aboard = FALSE
 
 /// Returns TRUE when anything at all flies in the sky storey or over the open air, so storey checks cannot be skipped.
 /proc/aloft_any()
@@ -174,13 +179,19 @@
 	if (M.aloft_in && M.aloft_in != A)
 		aloft_unmark(M)
 	M.aloft_in = A
+	// Only aircraft and crewed airships restore their aboard in the sky after a
+	// load; a pedal airship comes down and a submarine has its own restore.
+	M.aloft_saved_aboard = istype(A, /obj/structure/vehicleparts/axis/aircraft) || istype(A, /datum/craft/air)
 	var/list/aboard = aloft_carrier_list(A, TRUE)
 	aboard |= M
 	aloft_draw(M)
 
 /// Clears M's mark: back on the ground storey, drawn as it normally is.
 /proc/aloft_unmark(atom/movable/M)
-	if (!M || !M.aloft_in)
+	if (!M)
+		return
+	M.aloft_saved_aboard = FALSE
+	if (!M.aloft_in)
 		return
 	var/list/aboard = aloft_carrier_list(M.aloft_in)
 	var/was_sea = sea_dived_carrier(M.aloft_in)
@@ -206,6 +217,25 @@
 	// Up off the ground the airframe redraws (a rotor over its mast spins up).
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		F.update_icon()
+
+/// What stands on turfs and was saved aboard a carrier in the sky (aloft_saved_aboard): what a carrier restored up there boards again. Null when nothing there carries the mark, as in a save made before it existed.
+/proc/aloft_restore_aboard(list/turfs)
+	var/list/aboard = null
+	for (var/turf/T in turfs)
+		for (var/atom/movable/M in T)
+			if (M.aloft_saved_aboard && M.loc == T && !QDELETED(M))
+				LAZYADD(aboard, M)
+	return aboard
+
+/// After a load in flight: boards again what was aboard when the save was made, but not the ground under the airframe. A save without the marks boards only the airframe's own parts.
+/obj/structure/vehicleparts/axis/aircraft/proc/aloft_board_restored()
+	var/list/turfs = list()
+	for (var/obj/structure/vehicleparts/frame/F in frames())
+		turfs |= get_turf(F)
+	var/list/aboard = aloft_restore_aboard(turfs)
+	aloft_board_only = aboard ? aboard : list()
+	aloft_board()
+	aloft_board_only = null
 
 /// On landing, a crash or breaking up: everything aboard is back on the ground storey.
 /obj/structure/vehicleparts/axis/aircraft/proc/aloft_disembark()

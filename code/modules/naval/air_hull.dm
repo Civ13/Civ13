@@ -1395,7 +1395,7 @@ var/global/list/air_hull_crafts = list()
 	craft.anchored = TRUE
 	if (B.sky)
 		B.sky = FALSE
-		addtimer(CALLBACK(craft, TYPE_PROC_REF(/datum/craft/air, sky_board)), 1)
+		addtimer(CALLBACK(craft, TYPE_PROC_REF(/datum/craft/air, sky_board_restored)), 1)
 	craft.update_views()
 
 /// Returns a text status line for the airship: deck size, lift, speed, heading and engines.

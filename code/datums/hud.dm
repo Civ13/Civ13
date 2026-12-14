@@ -240,7 +240,7 @@
 		"grab" = 				list("type" = /obj/screen/fastintent/grab,	 "loc" = "EAST-2,SOUTH:2"),
 		"m_intent" = 			list("type" = /obj/screen/mov_intent, "loc" = "EAST,SOUTH+3:26"),
 		// Stand / crouch / prone (stance_speed.dm); the speed button is "m_intent".
-		"stance" = 				list("type" = /obj/screen/stance,	 "loc" = "EAST-1,SOUTH+4:26"),
+		"stance" = 				list("type" = /obj/screen/stance,	 "loc" = "EAST-1,SOUTH+3:26"),
 		"damage zone" = 		list("type" = /obj/screen/zone_sel3,   "loc" = "EAST,SOUTH:2", "icon" = 'icons/mob/screen/zone_sel_console.dmi'),
 		"tactic" = 				list("type" = /obj/screen/tactic,	 "loc" = "EAST-3,SOUTH+1:2"),
 		"combat stance" = 		list("type" = /obj/screen/combat_stance,	 "loc" = "EAST-1,SOUTH:2"),
@@ -255,7 +255,7 @@
 		"toggle inventory" = 	list("type" = /obj/screen/toggle_inventory,	   "loc" = "WEST:2,SOUTH:2"),
 		"craft" = 				list("type" = /obj/screen/craft,	   "loc" = "WEST+2:2,SOUTH:2"),
 		// Opens the Context Display (mfd/context_mfd.dm).
-		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "EAST-1,SOUTH+3:26"),
+		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "EAST-1,SOUTH+4:26"),
 		// Movement stack up the right edge, a gap above the eye button: walk /
 		// run ("m_intent", in the action corner list above), tap step, then down
 		// and up a level. Fighting stays around the body part selector.

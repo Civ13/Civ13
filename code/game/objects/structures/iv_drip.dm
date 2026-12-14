@@ -10,7 +10,6 @@
 
 /obj/structure/iv_drip/New()
 	..()
-	processing_objects += src
 
 /obj/structure/iv_drip/Del()
 	processing_objects -= src
@@ -93,6 +92,21 @@
 /obj/structure/iv_drip/proc/set_attached_patient(mob/living/human/patient)
 	attached = patient
 	update_icon()
+	iv_drip_wake()
+
+/// Puts a drip with a patient on the object loop; an unattached drip does nothing each tick.
+/obj/structure/iv_drip/proc/iv_drip_wake()
+	if (attached && !QDELETED(src))
+		processing_objects |= src
+
+/obj/structure/iv_drip/process_interval(configured_seconds)
+	if (!attached)
+		return PROCESS_KILL
+	return ..()
+
+/obj/structure/iv_drip/after_load()
+	..()
+	iv_drip_wake()
 
 /obj/structure/iv_drip/process()
 

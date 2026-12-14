@@ -11,6 +11,11 @@
 //
 // Reading the scope opens its picture (radar_scope.dm): the ground around the
 // mast, the runways and every contact with the track it has flown.
+//
+// Only an aircraft with a transponder (aircraft_transponder.dm) gives its
+// name, type, height and speed, and only then can the scope tell whose it is.
+// Any other contact reads as an unidentified aircraft: where it is and which
+// way it flies.
 
 #define RADAR_POWER 40
 #define RADAR_ALARM_SWEEPS 2 // how many sweeps the lamp stays lit after a new contact
@@ -87,7 +92,24 @@
 	var/turf/here = get_turf(src)
 	var/turf/T = get_turf(A)
 	var/turf/ground = locate(T.x, T.y, here.z)
-	return "[sea_contact_name(A, party)]: [distance] tiles [submarine_bearing(here, ground)], heading [dir2text(A.dir)], [A.flight_state == AIRCRAFT_CRUISE ? "high" : "low"]."
+	return radar_readout(radar_contact_name(A, party), distance, submarine_bearing(here, ground), A.dir, A.flight_state == AIRCRAFT_CRUISE, A.transponder_reply())
+
+// A contact names itself only through its transponder.
+/// Returns the name the radar gives aircraft A for a reader of party.
+/obj/structure/radar_station/proc/radar_contact_name(obj/structure/vehicleparts/axis/aircraft/A, party)
+	return A.transponder() ? sea_contact_name(A, party) : "unidentified aircraft"
+
+// reply is the transponder's list(type, height, speed), or null without one:
+// then neither height nor speed is known.
+/// Returns one scope line for a contact from what the radar saw of it.
+/obj/structure/radar_station/proc/radar_readout(name, distance, bearing, heading, high, list/reply)
+	var/line = "[capitalize(name)]"
+	if (reply)
+		line += ", [reply[1]]"
+	line += ": [distance] tiles [bearing], heading [dir2text(heading)]"
+	if (reply)
+		line += ", [high ? "high" : "low"] at height [reply[2]], [reply[3]] tiles/s"
+	return "[line]."
 
 // The party whose craft are marked as ours: the reader's faction.
 /// Returns the party H belongs to, or null.
@@ -191,7 +213,7 @@
 	var/turf/ground = locate(T.x, T.y, here.z)
 	playsound(here, 'sound/machines/ping.ogg', 40, TRUE)
 	for (var/mob/living/human/H in view(7, here))
-		to_chat(H, SPAN_WARNING("\The [src] buzzes: new aircraft, [sea_contact_name(A, radar_party(H))], [distance] tiles [submarine_bearing(here, ground)]."))
+		to_chat(H, SPAN_WARNING("\The [src] buzzes: new aircraft, [radar_contact_name(A, radar_party(H))], [distance] tiles [submarine_bearing(here, ground)]."))
 
 /obj/structure/radar_station/attack_hand(mob/living/human/H)
 	if (!istype(H))

@@ -4163,6 +4163,17 @@ SUITES = {
             'tools/dmi/',
             'code/game/objects/covers_types/cover_walltypes.dm',
             'code/game/objects/covers_types/covers_buildable.dm')},
+    'idle_fixture_wake': {'files': ('tests/idle_fixture_wake/test_wake_sources.py',),
+        'paths': ('tests/idle_fixture_wake/',), 'shared_paths': (
+            'code/game/objects/structures/watercloset.dm',
+            'code/game/objects/structures/kitchen/pot.dm',
+            'code/modules/1713/field_kitchen.dm',
+            'code/game/objects/structures/iv_drip.dm',
+            'code/game/objects/structures/optable.dm',
+            'code/modules/1713/punishment.dm')},
+    'conveyor_idle': {'files': ('tests/conveyor_idle/test_sources.py',),
+        'paths': ('tests/conveyor_idle/',), 'shared_paths': (
+            'code/modules/1713/machinery/conveyor2.dm',)},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

@@ -697,11 +697,20 @@ var/global/datum/air_hull_probe/air_hull_probe = new
 	expect(findtext(H.hull_state, "\"sky\""), "her save does not say she flies in the sky storey")
 	var/datum/craft/air/old = H.craft
 	H.craft = null
+	var/list/was_aboard = old.aloft_aboard ? old.aloft_aboard.Copy() : list()
+	expect(B.aloft_saved_aboard && G.aloft_saved_aboard, "her crew are not saved as aboard")
 	old.sky_disembark()
+	// What was aboard keeps its saved mark through the save and load; someone
+	// on the ground under her deck has none and must stay on the ground.
+	for(var/atom/movable/M in was_aboard)
+		M.aloft_saved_aboard = TRUE
+	var/mob/living/human/air_hull_actor/below = new(sky(g, 3, 0, g.z))
 	H.after_load()
 	var/datum/craft/air/R = H.craft
 	sleep(3)
 	expect(R && R != old && R.in_sky_storey() && B.aloft_in == R && G.aloft_in == R, "a restored save did not put her back aloft")
+	expect(!below.aloft_in && !aloft_aboard(below), "a restored save took the person under her deck up with her")
+	below.loc = null
 	// Back to the old craft, as the rest of the leg drives it.
 	if(R)
 		R.sky_disembark()
