@@ -2174,13 +2174,32 @@ and additional details.**
 <b>Sandstone</b></td>
 <td><img src="../images/window_sandstone_full.png" title="5 sandstone"></td><td>
 <b>Full sandstone</b></td>
-<td><img src="../images/window_brick.png" title="Built like a brick wall - choose Window while building (check Walls section)"></td><td>
-<b>Brick</b></td>
-<td><img src="../images/window_brick_full.png" title="Built like a brick wall - choose Full Window while building (check Walls section)"></td><td>
-<b>Full brick</b></td>
 </tr>
 </tbody>
 </table>
+
+### Windows set in a wall
+
+Plank, brick and stone brick walls take windows that are part of the wall itself. The window keeps the wall's own brickwork or planking and joins the wall on either side, so a row of them reads as one wall. Corners, and tiles where three or four walls meet, take no windows.
+
+There are three heights:
+
+- **Middle:** at chest height. It can take a windowsill. An empty frame can be climbed through.
+- **High:** under the ceiling. Nobody can climb through it, even when it is empty.
+- **Low:** at the floor. You can only get through an empty one by crawling: lie down or go prone first.
+
+All three let you see through, and they hold up a roof like a wall does.
+
+**Making one:**
+
+- **Cut it into a finished wall.** Right-click a straight run of wall next to you and choose **Cut Window Opening**. A plank wall needs a hatchet or knife in your hand; a brick or stone brick wall needs a chisel or pickaxe. Pick the height, and you get one plank or brick back.
+- **Build it into a brick wall.** When the last course of a brick wall goes on, choose **Window**, **High Window** or **Low Window**.
+
+**Using it:**
+
+- **Glaze it:** click the empty frame with 3 glass sheets. A crowbar takes the glass out again. A broken pane leaves the empty frame.
+- **Windowsill:** stand on the side you want it and click a middle window with one plank (plank walls) or one brick or stone brick. Put things on the sill by clicking it with them on Help intent.
+- **Fill it back in:** click the empty frame with one plank or brick and choose **Fill in the opening**. Take down any casement first. You get the sill back.
 
 ### Opening windows and shutters
 
