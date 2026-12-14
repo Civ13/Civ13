@@ -13,6 +13,7 @@
 	// The rooms stand on this map's own ground (practice_rooms.dm), so it keeps
 	// the default building levels and rock storeys for trainees to dig and build.
 	ID = MAP_TUTORIAL
+	season_dry_min_z = 1
 	title = "Tutorial"
 	description = "Guided practice rooms for new players."
 	lobby_icon = "icons/lobby/football.png"

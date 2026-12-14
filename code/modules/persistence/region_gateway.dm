@@ -24,6 +24,7 @@
 
 /obj/map_metadata/gateway
 	building_levels = 0
+	season_dry_min_z = 1
 	ID = MAP_GATEWAY
 	title = "Gateway"
 	description = "The way in: every player is sent on to their land."
