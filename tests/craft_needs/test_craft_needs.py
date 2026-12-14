@@ -35,6 +35,7 @@ OTHER_STACKS = {
     '/obj/item/stack/hay': 'code/modules/1713/hay.dm',
     '/obj/item/stack/teeth': 'code/modules/organs/organ_external.dm',
     '/obj/item/stack/grass_cuttings': 'code/modules/1713/animal_harvest.dm',
+    '/obj/item/stack/material/aluminium': 'code/modules/1713/aluminium.dm',
 }
 LOOSE_INPUTS = {
     '/obj/item/dentures/porcelain': 'code/modules/1713/dentistry.dm',

@@ -465,6 +465,10 @@ var/global/list/human_face_icon_cache = list()
 		if (update_icons)   update_icons()
 		return
 	if (wear_suit)
+		// Suits with a built-in hood, such as the polar suit (extreme_weather_gear.dm).
+		if (wear_suit.flags_inv & BLOCKHAIR)
+			if (update_icons)   update_icons()
+			return
 		if (istype(wear_suit, /obj/item/clothing/suit/storage/coat/fur))
 			var/obj/item/clothing/suit/storage/coat/fur/F = wear_suit
 			if (F.hood == TRUE)
