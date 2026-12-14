@@ -2463,6 +2463,7 @@
 #include "code\modules\reagents\drug_classes.dm"
 #include "code\modules\reagents\drug_refining.dm"
 #include "code\modules\reagents\feedstock_ores.dm"
+#include "code\modules\reagents\explosive_charges.dm"
 #include "code\modules\reagents\explosives_chemistry.dm"
 #include "code\modules\reagents\feedstock_routes.dm"
 #include "code\modules\reagents\poison_coatings.dm"

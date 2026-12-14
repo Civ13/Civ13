@@ -37,3 +37,5 @@
 #define REAGENT_BENCH_BOIL_C 100 /// a secured beaker on a heated reaction bench
 #define REAGENT_HEAT_ACTION_TIME (3 SECONDS)
 #define REAGENT_STIR_TIME (10 SECONDS)
+/// Plastic explosive units that fill one C4 wrapper.
+#define C4_FILL_UNITS 30

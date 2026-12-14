@@ -355,8 +355,9 @@
 		return
 	else if (state == 0 && istype(W, /obj/item/weapon/reagent_containers))
 		var/obj/item/weapon/reagent_containers/RG = W
-		if (RG.reagents.has_reagent("nitroglycerin",2))
-			RG.reagents.remove_reagent("nitroglycerin",2)
+		var/filler = RG.reagents.has_reagent("dynamite_paste",2) ? "dynamite_paste" : (RG.reagents.has_reagent("nitroglycerin",2) ? "nitroglycerin" : null)
+		if (filler)
+			RG.reagents.remove_reagent(filler,2)
 			to_chat(user, "You fill \the [src] with the explosive charge.")
 			state = 1
 			name = "filled dynamite stick"

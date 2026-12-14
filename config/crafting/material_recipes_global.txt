@@ -2979,6 +2979,13 @@ RECIPE: /material/wood/soft/,female outhouse,/obj/structure/toilet/outhouse/fema
 //*********************| WOOD WEAPONS |**************************
 
 RECIPE: /material/wood/,empty dynamite stick,/obj/item/weapon/grenade/dynamite,1,30,0,1,weapons,0,92,0,8,null
+RECIPE: /material/clay/,thunderclap bomb,/obj/item/weapon/grenade/charge/thunderclap,2,30,0,1,weapons,0,40,0,8,null
+RECIPE: /material/iron/,grenado,/obj/item/weapon/grenade/charge/grenado,2,40,0,1,weapons,0,50,0,8,null
+RECIPE: /material/iron/,petard,/obj/item/weapon/grenade/charge/petard,6,60,0,1,weapons,0,60,0,8,null
+RECIPE: /material/cloth/,satchel charge,/obj/item/weapon/grenade/charge/satchel,3,40,0,1,weapons,0,90,0,8,null
+RECIPE: /material/steel/,bangalore torpedo,/obj/item/weapon/grenade/charge/bangalore,4,60,0,1,weapons,0,92,0,8,null
+RECIPE: /material/steel/,shaped charge,/obj/item/weapon/grenade/charge/shaped,3,60,0,1,weapons,0,110,0,8,null
+RECIPE: /material/plastic/,empty C4 wrapper,/obj/item/weapon/c4_wrapper,1,30,0,1,weapons,0,120,0,8,null
 
 RECIPE: /material/wood/,punji sticks trap,/obj/item/weapon/punji_sticks,4,70,0,1,weapons,0,0,0,8,null
 RECIPE: /material/wood/,pit cover,/obj/item/weapon/pit_cover,3,40,0,1,weapons,0,0,0,8,null
