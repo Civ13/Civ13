@@ -313,7 +313,7 @@
 			O.powersource = end
 			O.attach_cable()
 			O.serve_nearby()
-		return O.in_service() ? "\the [O]" : "the cable under \the [O] (fix it down with a wrench)"
+		return O.in_service() ? "\the [O]" : "the cable under \the [O] (secure it with a wrench)"
 	var/obj/structure/power_protection/P = fitting
 	if (P.anchored && !P.in_service())
 		P.powersource = end
