@@ -148,7 +148,7 @@
 /datum/craft_body/turfs/proc/ready_refusal()
 	if (!placed())
 		return "she has no hull"
-	if (length(deck_levels) < deck_count())
+	if (length(deck_levels) < length(decks()))
 		return "her decks no longer lie over one another"
 	return null
 
