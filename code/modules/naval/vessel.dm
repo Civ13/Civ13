@@ -243,6 +243,11 @@ var/global/list/naval_vessels = list()
 			L.z = z
 			L.storey = L.dz
 			continue
+		// A deck below her surface deck is a storey under it where storeys stand in for levels, or no level lies below (vessel_lower_storeys.dm).
+		if (L.dz < 0 && vessel_storey_lower_decks(z))
+			L.z = z
+			L.storey = L.dz
+			continue
 		var/lz = L.dz ? (L.dz > 0 ? multiz_level_above(z) : multiz_level_below(z)) : z
 		if (!lz)
 			last_refusal = "no level [L.dz > 0 ? "above" : "below"] the surface for deck [L.dz]"
@@ -720,17 +725,18 @@ var/global/list/naval_vessels = list()
 /// Returns the list of compartment ids of the vessel.
 /datum/vessel/proc/compartments()
 	. = list()
-	if (!flooding)
-		return
-	for (var/cid in flooding.compartment_turfs)
-		if (cid)
-			. += cid
+	if (flooding)
+		for (var/cid in flooding.compartment_turfs)
+			if (cid)
+				. += cid
+	// Those of a deck below laid as a storey (vessel_lower_storeys.dm).
+	. |= lower_compartments()
 
 /// Returns how many compartments are flooded.
 /datum/vessel/proc/flooded_compartments()
 	. = 0
 	for (var/cid in compartments())
-		if (flooding.is_compartment_flooded(cid))
+		if ((flooding && flooding.is_compartment_flooded(cid)) || lower_compartment_flooded(cid))
 			.++
 
 /// Returns how many flooded compartments sink the vessel.
@@ -743,6 +749,7 @@ var/global/list/naval_vessels = list()
 /datum/vessel/proc/damage_tick()
 	if (!placed || sunk)
 		return
+	lower_flood_tick()
 	var/flooded = flooded_compartments()
 	var/cap = max(VESSEL_SPEED_STOP, top_speed - flooded)
 	if (cap != max_speed)
@@ -771,6 +778,10 @@ var/global/list/naval_vessels = list()
 	sunk = TRUE
 	crew_message(SPAN_DANGER("<b>Abandon ship!</b> [capitalize(name)] is going down!"))
 	stop_sailing()
+	// Whoever is on a deck below laid as a storey comes up to her surface deck first.
+	for (var/datum/vessel_level/L in levels)
+		if (L.storey < 0)
+			empty_lower_storey_deck(L)
 	var/list/surface = list()
 	var/list/swimmers = list()
 	for (var/turf/T in cells())
@@ -905,6 +916,8 @@ var/global/list/naval_vessels = list()
 			originals[key] = "[L.originals[key]]"
 		decks += list(list("dz" = L.dz, "storey" = L.storey, "originals" = originals))
 	state["decks"] = decks
+	if (length(lower_water))
+		state["lower_water"] = lower_water
 	return json_encode(state)
 
 // Rebuilds a placed vessel from save_state() text over decks that are already
@@ -945,7 +958,19 @@ var/global/list/naval_vessels = list()
 				var/original = text2path(originals[key])
 				if (original)
 					L.originals[key] = original
+	var/list/lower_water = state["lower_water"]
+	if (islist(lower_water) && lower_water.len)
+		V.lower_water = lower_water
 	V.placed = TRUE
+	// A deck whose level is no longer in the world (the level was retired, retired_level_cut.dm) comes back as a storey of her surface deck.
+	for (var/datum/vessel_level/L in V.levels)
+		if (L.storey || !L.dz || (L.z >= 1 && L.z <= world.maxz))
+			continue
+		L.z = V.base_z
+		L.storey = L.dz
+		L.originals = list()
+		if (!V.storey_deck_laid(L))
+			V.lay_storey_deck(L)
 	// The deck tiles registered with whatever controller they found while
 	// loading; they are the ship's now.
 	for (var/turf/floor/sub_deck/T in V.deck_turfs())

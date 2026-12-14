@@ -19,7 +19,8 @@ with no solid object on them and no other berth or ship across them.
 
 A keel is only laid when the ship could float somewhere ahead: sliding along
 the post's facing by up to her length plus `SLIPWAY_RUN` (12) tiles, her whole
-footprint (and her hold, on the level below) must be open deep water. A berth
+footprint must be open deep water (and, where the map has a level below, her
+hold there must be rock or deep water). A berth
 that already lies in deep water launches in place.
 
 ## Designs, stages and pieces

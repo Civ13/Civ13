@@ -108,6 +108,23 @@ turfs are listed under `left_on_upper_levels`); the storey migration leaves
 carrier decks alone. The catapult throws planes into the sky storey and the
 radar and sea chart see planes flying there.
 
+A deck below a turf-built vessel's surface deck (`naval/vessel_lower_storeys.dm`)
+is a storey under that deck on such a map, or wherever there is no level
+below: the carrier's hangar deck, and the hold of a slipway freighter or
+cruiser until she is turned into a built hull, which takes it over as her own
+hold. Its floors, hull and bulkheads are storey pieces carried with the ship,
+its blast doors, levers and racks fittings of that storey, and the ladder a
+deck hatch. Water is kept per compartment on the vessel (`lower_water`, saved
+with her) at the turf carrier's rates: breaches are shored and welded, and
+flooded compartments slow and sink her as before. The carrier's elevators
+(`naval/carrier_storey_hangar.dm`) carry crew and cargo between the storeys
+and strike parked aircraft below as packed records on the flight deck lever,
+three to an elevator; an aircraft struck below cannot be boarded or serviced
+until it is brought back up. A vessel restored with a deck on a level that no
+longer exists gets that deck laid again as a storey, empty. Where a real
+level lies below (maps that keep their levels), the deck is built on it as
+turfs, as before.
+
 A map with `storeys_replace_levels` no longer adds a standing upper level at
 startup (`standing_building_level.dm`), so the levels do not come back.
 

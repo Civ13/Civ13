@@ -23,7 +23,8 @@
 #define SLIPWAY_ENGINE_CC 9000
 
 // TRUE for a vessel this file can turn into a built hull: a deck at the sea's
-// surface and at most a hold on the level below, afloat on open water.
+// surface and at most a hold below it (on the level below, or laid as a storey
+// under her deck, vessel_lower_storeys.dm), afloat on open water.
 /// Returns TRUE when this placed vessel can be converted into a built hull.
 /datum/vessel/proc/hull_convertible()
 	if (!placed)
@@ -32,7 +33,7 @@
 	for (var/datum/vessel_level/L in levels)
 		if (L.dz == 0)
 			surface = TRUE
-		else if (L.dz != -1 || L.z != multiz_level_below(base_z))
+		else if (L.dz != -1 || (L.storey ? L.storey != -1 : L.z != multiz_level_below(base_z)))
 			return FALSE
 	if (!surface)
 		return FALSE
@@ -93,7 +94,16 @@
 				helm_at = T
 		for (var/obj/structure/vessel_mast/M in T)
 			mast_at += T
-	if (!helm_at || !deck.len || deck.len > BUILT_HULL_MAX_TILES || deck.len + hold.len > BUILT_HULL_MAX_DECK_TILES)
+	// A hold laid as a storey under her deck stands on her deck tiles already.
+	var/datum/vessel_level/low = V.lower_storey_level()
+	var/hold_tiles = hold.len
+	if (low)
+		for (var/turf/T in deck)
+			if (vessel_lower_floor_at(T, low.storey))
+				hold_tiles++
+			for (var/obj/structure/vessel_bunker/B in T)
+				bunker_at = T
+	if (!helm_at || !deck.len || deck.len > BUILT_HULL_MAX_TILES || deck.len + hold_tiles > BUILT_HULL_MAX_DECK_TILES)
 		return null
 	var/hull_name = V.name
 	var/heading = V.dir
@@ -112,6 +122,9 @@
 			qdel(M)
 		for (var/obj/structure/vessel_bunker/B in T)
 			qdel(B)
+	// A storey hold becomes her built hull's hold where it lies, before the
+	// vessel that carried it goes.
+	var/list/storey_hold = low ? V.lower_storey_to_hold(low) : list()
 	// Her turfs go back to what they were; what stood on them stays.
 	V.remove()
 	qdel(V)
@@ -132,8 +145,9 @@
 	for (var/turf/T in mast_at)
 		var/obj/structure/vehicleparts/movement/sail/premade/S = new(T)
 		S.anchored = TRUE
-	if (bunker_at && hold_deck[bunker_at])
-		bunker_at = hold_deck[bunker_at]
+	if (bunker_at)
+		bunker_at = hold_deck[bunker_at] || ((bunker_at in storey_hold) ? bunker_at : null)
+	if (bunker_at)
 		var/obj/structure/engine/internal/diesel/E = new(bunker_at)
 		E.storey_fitting_put(-1)
 		E.enginesize = SLIPWAY_ENGINE_CC
@@ -157,7 +171,7 @@
 	if (register)
 		register.name = hull_name
 		tiller.craft.register = register
-	log_game("Slipway hull: [hull_name] at [helm_at.x],[helm_at.y],[helm_at.z] now sails as a built hull ([deck.len] tiles, [hold.len] of hold).")
+	log_game("Slipway hull: [hull_name] at [helm_at.x],[helm_at.y],[helm_at.z] now sails as a built hull ([deck.len] tiles, [hold_tiles] of hold).")
 	return tiller
 
 // After a load, a slipway ship restored as a turf-built vessel is turned into

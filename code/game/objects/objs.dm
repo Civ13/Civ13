@@ -241,6 +241,9 @@
 
 /// Hides the object (under flooring) or shows it again.
 /obj/proc/hide(var/hide)
+	// What stands on a storey is hidden by its storey's own level, not by flooring: the turf changing under it leaves that be (multiz/loft_storeys.dm).
+	if (storey_from_hide_level(invisibility))
+		return
 	invisibility = hide ? INVISIBILITY_MAXIMUM : initial(invisibility)
 
 /// Whether the object sits under the floor (level 1).

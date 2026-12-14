@@ -165,6 +165,19 @@ var/naval_runtime_error = FALSE
 	var/list/harbours = R["harbours"]
 	naval_check(harbours.len == 1 && harbours[1]["dx"] == -22 && harbours[1]["dy"] == 10 && !isnull(harbours[1]["takes"]), "the mooring post is charted with whether it would take her ([json_encode(harbours)])")
 	naval_check(R["controls"] && ("Make for a berth" in R["controls"]), "CHART has a key to make for a berth")
+	// An aircraft flying over in the sky storey of her own level is charted too.
+	var/obj/structure/vehicleparts/axis/aircraft/plane = new(locate(40, 8, tiller.z))
+	plane.name = "scout plane"
+	plane.flight_state = AIRCRAFT_LOW
+	airborne_aircraft |= plane
+	var/list/RA = tiller.mfd_reading("CHART", ann, null)
+	var/list/flier = null
+	for (var/list/M in RA["contacts"])
+		if (M["kind"] == "aircraft")
+			flier = M
+	naval_check(plane.aloft_on_surface() && flier && flier["dx"] == -2 && flier["dy"] == -2 && flier["state"] == "low", "an aircraft flying over on her own level is charted ([json_encode(RA["contacts"])])")
+	airborne_aircraft -= plane
+	qdel(plane)
 	naval_check(tiller.mfd_order("CHART", "control", "Slow ahead", ann, view) == "That order is not to hand at the helm." && C.speed == VESSEL_SPEED_STOP, "CHART keys give no helm orders")
 	qdel(view)
 	qdel(post)

@@ -279,7 +279,8 @@ var/global/list/submarine_stripe_paints = list(
 			var/turf/T = get_turf(A)
 			if (!T || abs(T.x - surface.x) > SUBMARINE_PERISCOPE_RANGE || abs(T.y - surface.y) > SUBMARINE_PERISCOPE_RANGE)
 				continue
-			if (multiz_level_below(T.z) != surface.z)
+			// Flying in the sky storey over the surface level (aircraft_surface_flight.dm), or over an open-air level above it.
+			if (multiz_level_below(T.z) != surface.z && !(T.z == surface.z && A.aloft_on_surface()))
 				continue
 			. += "Aircraft: [A.name], [get_dist(locate(T.x, T.y, surface.z), surface)] tiles [submarine_bearing(surface, locate(T.x, T.y, surface.z))], heading [dir2text(A.dir)]."
 

@@ -30,7 +30,10 @@
 
 /// Returns TRUE when storey piece P belongs to a vehicle (her upper deck, the decks, cabins and ladders below her deck), so it rides with her.
 /proc/vehicle_storey_piece(obj/structure/P)
-	return istype(P, /obj/structure/loft/below_deck) || istype(P, /obj/structure/loft/upper_deck) || istype(P, /obj/structure/loft_stairs/below_deck) || istype(P, /obj/structure/loft_stairs/deck_ladder) || istype(P, /obj/structure/loft_stairs/upper_ladder/vessel)
+	// The island and the decks below of a ship built of turfs are hers, not those of a plane or truck on her deck (vessel_lower_storeys.dm).
+	if (vessel_storey_piece(P))
+		return FALSE
+	return istype(P, /obj/structure/loft/below_deck) || istype(P, /obj/structure/loft/upper_deck) || istype(P, /obj/structure/loft_stairs/below_deck) || istype(P, /obj/structure/loft_stairs/deck_ladder)
 
 /// Returns TRUE when a land vehicle on the ground must leave A on turf T alone: it is on a building's storey above or below the ground, or part of one.
 /proc/vehicle_ground_leaves(atom/movable/A, turf/T)

@@ -42,6 +42,9 @@
 /proc/vehicle_storage_ground(atom/movable/O)
 	if (istype(O, /obj/covers))
 		return !O.density
+	// The island and the decks below of the ship she stands on, and who and what is on them (vessel_lower_storeys.dm).
+	if (vessel_storey_apart(O))
+		return TRUE
 	return istype(O, /obj/effect/decal/cleanable)
 
 /// Returns the list of turfs forming the storage bay of structure S.
