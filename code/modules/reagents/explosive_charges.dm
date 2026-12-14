@@ -289,9 +289,7 @@
 	if (filler_needs_cap(filler_id) && !capped && severity > 1)
 		return ..()
 	active = TRUE
-	spawn(rand(1, 4))
-		if (!QDELETED(src))
-			prime()
+	addtimer(CALLBACK(src, PROC_REF(prime)), rand(1, 4))
 
 /obj/item/weapon/grenade/charge/thunderclap
 	name = "thunderclap bomb"
@@ -480,12 +478,15 @@
 		if (C.remote_fire(user))
 			fired++
 	icon_state = "detonator_active"
-	spawn(10)
-		icon_state = initial(icon_state)
+	addtimer(CALLBACK(src, PROC_REF(reset_icon)), 1 SECOND)
 	user.visible_message(SPAN_DANGER("[user] presses down \the [src]!"))
 	log_game("[key_name(user)] fired [fired] wired charge(s) with [src] at ([x],[y],[z])")
 	if (!fired)
 		to_chat(user, SPAN_WARNING("Nothing goes off. The wired charges are out of reach."))
+
+/// Puts the plunger back up.
+/obj/item/weapon/blasting_machine/proc/reset_icon()
+	icon_state = initial(icon_state)
 
 /obj/item/weapon/blasting_machine/radio
 	name = "radio detonator"

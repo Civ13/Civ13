@@ -7695,6 +7695,7 @@
 "/obj/item/weapon/bedsheet:spend_blanket": ["mob/user", "Uses up the blanket's wetness or may burn it up. Returns TRUE when it was destroyed."],
 "/obj/item/weapon/bedsheet:try_soak_blanket": ["atom/A, mob/user", "Tries to soak the blanket in target A. Returns TRUE when it was soaked."],
 "/obj/item/weapon/beeswax:make_sealing_wax": ["obj/item/weapon/reagent_containers/glass/G, mob/user", "Makes sealing wax from pitch in container G for user. Returns TRUE when handled."],
+"/obj/item/weapon/blasting_machine:reset_icon": ["", "Puts the plunger back up."],
 "/obj/item/weapon/book/node_book:refresh_node_title": ["", "Updates the manual's name from its node id. Returns FALSE when the node id is invalid."],
 "/obj/item/weapon/book/research:has_read": ["mob/M", "Returns TRUE when mob M has already read this research book."],
 "/obj/item/weapon/book:add_cipher_reader": ["mob/living/human/H", "Adds H to the book's list of readers."],
