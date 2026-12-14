@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '7c5999421ce8f938bce7274317e6cd706e717a3a'
+WIKI_REVIEWED_REVISION = '079ff1df8d1b83e19a5473cdc17bb1915f8410d2'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -131,7 +131,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Communications.md': ('5e4aed1e27c0083b27785baa1478c7db122cc25c7599ad63d3aa1d8881eadc8d', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
     'guides/Guide_to_Construction.md': ('94bd8d041a48394e8ce074e2ea61510d15b21e8ca52f6400fe8fa9266548ea71', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('968efbb3de6ab011ace618547af2e99ef2826d53b332111d762a1e05abc6df13', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
-    'guides/Guide_to_Lighting.md': ('379d4b75e18f8c67ec9ca716959000ca8b76b23903a9cd07bc4e712f6536cf71', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
+    'guides/Guide_to_Lighting.md': ('62fa14b5e159641c0fa7102d4d61285f3f500f0d8e91c08b0e797fe6a25aa09d', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
     'guides/Guide_to_Cooking.md': ('195d957fbac69198549240c6b1991e5e1892c76e87cc5a5efaec9e429f520fcb', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
