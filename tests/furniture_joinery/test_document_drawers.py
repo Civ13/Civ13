@@ -68,7 +68,7 @@ class DocumentDrawers(unittest.TestCase):
         actor.transfer_held_item_to=transfer
         env=dict(istype=istype,is_fileable_document=predicate,
                  wall_mount_holds=lambda user:bool(cabinet.wall_mount_dir and cabinet.anchored),
-                 to_chat=lambda *a:None,playsound=lambda *a:None,sleep=lambda *a:None,
+                 to_chat=lambda *a:None,playsound=lambda *a:None,sleep=lambda *a:None,flick=lambda state,obj:calls.append('flick'),
                  QDELETED=lambda obj:False,initial=lambda state:'chestdrawer',updateUsrDialog=lambda:calls.append('refresh'),fixture_chat=lambda success:calls.append('filed' if success else 'other chat'))
         action,_=compile_body(body,'/obj/structure/filingcabinet/attackby(', 'self,P,user',env,('loc','icon_state','anchored'))
         for kind in ('paper','paper/subtype','paper_bundle','paper_bundle/subtype','folder','folder/subtype','hammer','cloth'):
@@ -78,6 +78,7 @@ class DocumentDrawers(unittest.TestCase):
         self.assertNotIn('floor drop',calls)
         self.assertEqual(calls.count('attempt'),6)
         self.assertEqual(calls.count('filed'),6)
+        self.assertEqual(calls.count('flick'),6)
         actor.refuse=True
         refused=NS(type='/obj/item/weapon/paper',loc=actor)
         calls.clear()
