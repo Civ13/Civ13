@@ -4,7 +4,8 @@
 // Checks that a crafted device belongs to nobody, that the pacemaker eases a
 // damaged heart and lifts a slow pulse, the artificial heart's fixed rate,
 // the cochlear implant's cure for lasting deafness, glass and retinal eyes,
-// and that devices neither heal, spoil nor get cleared away.
+// that devices neither heal, spoil nor get cleared away, and that fitted
+// prostheses and devices come through a region trip (region_travel_fitted.dm).
 /world
 	hub = ""
 	hub_password = ""
@@ -47,6 +48,7 @@ var/organ_runtime_error = FALSE
 		organ_cochlear_checks()
 		organ_eye_checks()
 		organ_device_checks()
+		organ_travel_checks()
 	catch(var/exception/e)
 		organ_check_result(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = organ_failures, "runtime_error" = organ_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -169,3 +171,44 @@ var/organ_runtime_error = FALSE
 	organ_check_result(K.damage == before, "a loose device does not spoil ([before] to [K.damage])")
 	var/datum/reagent/blood/B = K.reagents ? locate(/datum/reagent/blood) in K.reagents.reagent_list : null
 	organ_check_result(!B, "a removed device carries no blood to reject a new owner")
+
+/proc/organ_travel_checks()
+	var/mob/living/human/organ_probe/P = organ_patient(locate(2, 15, 1))
+	new /obj/item/organ/external/arm(P)
+	new /obj/item/organ/external/groin(P)
+	organ_fit(P, new /obj/item/organ/heart(null))
+	organ_fit(P, new /obj/item/organ/pacemaker(null))
+	var/obj/item/organ/kidneys/artificial/K = organ_fit(P, new /obj/item/organ/kidneys/artificial(null))
+	K.damage = 7
+	var/obj/item/organ/external/hand_stump = P.prosthesis_free_stump("l_hand")
+	organ_check_result(hand_stump && hand_stump.is_stump(), "a lost left hand leaves a stump to fit")
+	hand_stump.prosthesis = TRUE
+	hand_stump.prosthesis_type = "hook"
+	var/list/fitted = json_decode(json_encode(P.region_travel_fitted()))
+	organ_check_result(fitted && fitted["limbs"] && fitted["limbs"]["l_hand"] == "hook", "the hook is packed for the trip ([json_encode(fitted)])")
+	organ_check_result(fitted && fitted["organs"] && fitted["organs"]["pacemaker"] == 0 && fitted["organs"]["artificial_kidneys"] == 7, "the pacemaker and the kidneys with their damage are packed")
+	fitted["organs"]["made_up_device"] = 3
+	fitted["limbs"]["head"] = "hook"
+	var/list/clean = region_travel_fitted_clean(fitted)
+	organ_check_result(!clean["organs"]["made_up_device"] && !clean["limbs"]["head"], "unknown devices and limbs are dropped, not the character")
+	var/mob/living/human/organ_probe/Q = organ_patient(locate(6, 15, 1))
+	new /obj/item/organ/external/arm(Q)
+	new /obj/item/organ/external/groin(Q)
+	var/obj/item/organ/heart/natural_heart = organ_fit(Q, new /obj/item/organ/heart(null))
+	organ_fit(Q, new /obj/item/organ/kidneys(null))
+	Q.region_travel_restore_fitted(fitted)
+	var/obj/item/organ/external/hand = Q.organs_by_name["l_hand"]
+	organ_check_result(hand && hand.is_stump() && hand.prosthesis && hand.prosthesis_type == "hook", "the arrival has the hook on a left wrist stump")
+	organ_check_result(Q.prosthetic_grip("l_hand") == "hook", "and it grips as a hook")
+	var/obj/item/organ/pacemaker/pm = Q.internal_organs_by_name["pacemaker"]
+	organ_check_result(istype(pm) && pm.owner == Q && (pm in Q.internal_organs), "the pacemaker is fitted on arrival")
+	organ_check_result(Q.internal_organs_by_name["heart"] == natural_heart, "the natural heart it paces stays")
+	var/obj/item/organ/kidneys/artificial/K2 = Q.internal_organs_by_name["kidneys"]
+	organ_check_result(istype(K2) && K2.damage == 7, "the artificial kidneys replace the natural ones, damage kept")
+	organ_check_result(Q.stat != DEAD, "fitting devices on arrival never kills")
+	var/mob/living/human/organ_probe/R = organ_patient(locate(10, 15, 1))
+	organ_fit(R, new /obj/item/organ/heart(null))
+	R.region_travel_restore_fitted(list("organs" = list("artificial_heart" = 0)))
+	organ_check_result(istype(R.internal_organs_by_name["heart"], /obj/item/organ/heart/artificial) && R.stat != DEAD, "an artificial heart replaces the vital heart without killing")
+	var/mob/living/human/organ_probe/plain = organ_patient(locate(14, 15, 1))
+	organ_check_result(!plain.region_travel_fitted(), "a body with nothing fitted packs nothing")

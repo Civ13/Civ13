@@ -321,7 +321,9 @@ pacemaker and a cochlear implant go in beside the natural organs.
 | Artificial kidneys | Emergency Medicine | 6 plastic | Replace failed kidneys; sturdier than natural ones. |
 
 Devices are never rejected, never spoil and are not cleared away when left on
-the ground, but they do not heal on their own. Verified by
+the ground, but they do not heal on their own. Fitted devices and prostheses
+travel with the character between regions (`region_travel_fitted.dm`, payload
+field `fitted`); a destination drops any it does not know. Verified by
 `tests/artificial_organs/` (offline wiring and a native probe).
 
 ## Open questions for Val
