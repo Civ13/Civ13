@@ -2398,6 +2398,9 @@ SUITES = {
     # Cool cellars: source contracts (native probe tests/cool_cellars/probe.dm).
     'cool_cellars': {'files': ('tests/cool_cellars/test_source.py',),
         'paths': ('tests/cool_cellars/',), 'shared_paths': ('code/modules/1713/cool_cellars.dm',)},
+    # Temperature-driven food keeping: source contracts (native probe tests/food_temperature/probe.dm).
+    'food_temperature': {'files': ('tests/food_temperature/test_source.py',),
+        'paths': ('tests/food_temperature/', 'code/modules/1713/food_temperature.dm')},
     # Animal fat as light fuel, the grease horn and the stone fat lamp: source contracts (native probe tests/fat_lights/probe.dm).
     'fat_lights': {'files': ('tests/fat_lights/test_source.py',),
         'paths': ('tests/fat_lights/',), 'shared_paths': (

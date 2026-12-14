@@ -1,13 +1,12 @@
 // Cool cellars: the earth keeps a room underground at a steady, cool
 // temperature. Weather never reaches it and the seasons only move it a little,
-// so food keeps longer down there and it is the coolest place in summer.
+// so food keeps longer down there (food_temperature.dm reads the temperature)
+// and it is the coolest place in summer.
 // A fire in the room still warms it (get_temp in weather.dm).
 
 #define CELLAR_TEMPERATURE 12      // degrees C the earth holds a cellar at
 #define CELLAR_SEASON_SHARE 0.15   // how much of the surface season reaches it
 #define CELLAR_WARMEST 18          // even under a desert a cellar stays below this
-#define CELLAR_DECAY_SHARE 0.6     // food ages this much as fast in a cellar
-#define CELLAR_DECAY_FLOOR 60      // but never as slowly as a cold ice house (50)
 
 // Ground storeys: dug cellars and rock galleries under a tile (storey_cellars.dm,
 // storey_rock.dm). The first storey down still feels a little of the season;
@@ -75,19 +74,9 @@
 		return round(mean + hot, 1)
 	return round(mean + (GROUND_STEADY_DEEPEST - storey) * GROUND_WARMING_PER_STOREY + hot, 1)
 
-// One food decay step, slowed when the food sits in a cellar. Steps that are
-// already as slow as a freezer stay as they are.
-/// Returns the decay step for food, slowed when it is in a cool cellar.
-/proc/cool_cellar_decay_step(atom/food, step)
-	if (step <= CELLAR_DECAY_FLOOR || !turf_in_cool_cellar(food))
-		return step
-	return max(CELLAR_DECAY_FLOOR, round(step * CELLAR_DECAY_SHARE))
-
 #undef CELLAR_TEMPERATURE
 #undef CELLAR_SEASON_SHARE
 #undef CELLAR_WARMEST
-#undef CELLAR_DECAY_SHARE
-#undef CELLAR_DECAY_FLOOR
 #undef GROUND_SHALLOW_SEASON_SHARE
 #undef GROUND_STEADY_DEEPEST
 #undef GROUND_WARMING_PER_STOREY

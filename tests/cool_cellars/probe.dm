@@ -71,11 +71,10 @@ var/cc_runtime_error = FALSE
 	season = "WINTER"
 	cc_check(get_temp(down) >= 0, "get_temp underground in winter is above freezing ([get_temp(down)])")
 
-	// Food: slower in a cellar, never slower than a cold ice house.
+	// Food keeps by the cellar's temperature (food_temperature.dm): cooler
+	// than a mild room, so slower than on the floor, never past a freezer.
 	var/obj/item/weapon/reagent_containers/food/snacks/S = new(down)
-	cc_check(cool_cellar_decay_step(S, 600) == 360, "loose food in a cellar ages at 60%")
-	cc_check(cool_cellar_decay_step(S, 300) == 180, "stored food in a cellar ages at 60%")
-	cc_check(cool_cellar_decay_step(S, 75) == 60, "a fridge in a cellar is not better than an ice house")
-	cc_check(cool_cellar_decay_step(S, 50) == 50, "a cold ice house step is unchanged")
-	S.loc = up
-	cc_check(cool_cellar_decay_step(S, 600) == 600, "food on the surface ages as before")
+	S.decay = 0 // no scheduled wakes during the probe
+	var/cellar_step = food_temperature_step(S, 600)
+	cc_check(cellar_step < 600 && cellar_step >= 50, "loose food in a cellar ages slower than on the floor ([cellar_step])")
+	cc_check(food_temperature_step(S, 50, TRUE) == 50, "a cold ice house step is unchanged")

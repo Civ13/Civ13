@@ -52,7 +52,7 @@ class SealedFoodTest(unittest.TestCase):
         self.assertIn('P.sealed_recheck()', food)
         # The old branches keep reading loc, now the place being asked about.
         self.assertIn('if (civil_defence_rations_keep(loc))', food)
-        self.assertIn('return cool_cellar_decay_step(src, step)', food)
+        self.assertIn('return food_temperature_step(src, step, own_cold)', food)
 
     def test_slows_never_stops(self):
         source = read(SOURCE)
