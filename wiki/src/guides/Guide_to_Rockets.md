@@ -74,7 +74,7 @@ The biggest rocket is not always best: six boosters still will not reach the Moo
 1. Build a **rocket works** (60 electronics). Use your rocket sheet on it to give it the order, then stock it with steel, copper and electronics and your frame's material (aluminium or fiberglass sheets, or titanium poured in from a container). Use it to build the next section. Each one comes out beside it, in order, and the menu shows what the next piece costs. The boosters come out last.
 2. Build a **launch pad** (40 steel), and a **launch stand** (40 steel) beside it. Give the stand the same sheet.
 3. Drag each section onto the stand, bottom first. The stand refuses a section that is out of order.
-4. Every four sections make a storey. From the second storey up, the next sections must be mounted from the level above the stand. Lift them up with **shear legs** or a **tower crane**, and keep the space over the stand open. On a land without enough levels, the top storeys mount from the highest level.
+4. Every four sections make a storey of the rocket. The first storey mounts from the ground. Each storey after that mounts from the next floor up beside the stand: the second from a first-floor loft or scaffold, the third from the floor above that. Hoist each section onto that floor with **shear legs** or a **crane**, and mount it from there. Nothing may be built over the stand itself.
 5. Strap each booster on from the stand's own level by dragging it onto the stand. Boosters go on beside the first stage, any time after the bottom engine is mounted.
 6. When the last section and every booster are on, the stack is a finished rocket. Fill it with propellant and examine it to see its launch planner.
 
