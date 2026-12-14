@@ -13,7 +13,7 @@
 //
 // A launch complex office (orbit_project.dm) given a plan builds that
 // station instead of the starter layout: the plan rides with the first
-// member who flies up and the station is founded from it on a free plane.
+// member who flies up and the station is founded from it in a free lot.
 // "Draw her plan" at an orbit console draws a station on a blank sheet, and
 // the station designer (station_designer.dm) is the window a plan is drawn in.
 //
@@ -368,13 +368,13 @@
 
 // ---- Drawing a station ----
 
-// The plan of the station on plane z, or the reason it cannot be drawn. Her
+// The plan of the station in lot, or the reason it cannot be drawn. Her
 // command module is the one holding the return hatch.
-/// Reads the station built on level z back into a station plan. Returns the plan or null.
-/proc/station_plan_survey(z)
+/// Reads the station built in lot back into a station plan. Returns the plan or null.
+/proc/station_plan_survey(lot)
 	var/obj/structure/habitat_core/command = null
 	for (var/obj/structure/region_gate/station_hatch/hatch in region_gates)
-		if (hatch.z == z && !QDELETED(hatch))
+		if (!QDELETED(hatch) && isturf(hatch.loc) && orbit_lot_of(hatch) == lot)
 			command = spacecraft_core_at(get_turf(hatch))
 			break
 	if (!command)
@@ -387,7 +387,10 @@
 	var/max_c = 0
 	var/min_r = 0
 	var/max_r = 0
-	for (var/obj/structure/habitat_core/C in orbit_station_modules(z))
+	var/z = command.z
+	for (var/obj/structure/habitat_core/C in orbit_station_modules(lot))
+		if (storey_of(C) != storey_of(command))
+			continue
 		var/dx = C.x - command.x
 		var/dy = C.y - command.y
 		if (dx % s || dy % s)
@@ -406,7 +409,7 @@
 	var/left = 1 - min_c + round((STATION_PLAN_SIDE - (max_c - min_c + 1)) / 2)
 	var/top = 1 - min_r + round((STATION_PLAN_SIDE - (max_r - min_r + 1)) / 2)
 	var/datum/station_plan/D = new
-	D.name = station_plan_clean_name(orbit_station_party(z) ? "[party_train_party_name(orbit_station_party(z))] station" : "space station")
+	D.name = station_plan_clean_name(orbit_station_party(lot) ? "[party_train_party_name(orbit_station_party(lot))] station" : "space station")
 	for (var/list/F in found)
 		D.set_piece(F[1] + left, F[2] + top, F[3])
 	// The airlock with truss outside it carries the keel.
@@ -448,7 +451,7 @@
 	var/mob/living/human/H = user
 	if (!istype(H) || !recipe_blank_paper(W))
 		return ..()
-	var/survey = station_plan_survey(z)
+	var/survey = station_plan_survey(orbit_lot_of(src))
 	if (istext(survey))
 		to_chat(H, SPAN_WARNING(survey))
 		return TRUE
@@ -489,19 +492,20 @@
 		return list()
 	return orbit_station_cable_run(A.x, A.y, B.x, B.y, A.z)
 
-// Builds plan D in the middle of plane z for party, returning the return
-// hatch, or null with nothing left half built when it does not fit there.
-/// Founds the station of plan D for party on level z. Returns null when the plan has problems.
-/proc/orbit_found_station_plan(party, z, datum/station_plan/D)
+// Builds plan D in the middle of lot for party, returning the return hatch,
+// or null with nothing left half built when it does not fit there.
+/// Founds the station of plan D for party in lot. Returns null when the plan has problems.
+/proc/orbit_found_station_plan(party, lot, datum/station_plan/D)
 	if (!D || length(D.problems()))
 		return null
-	var/turf/centre = locate(round(world.maxx / 2), round(world.maxy / 2), z)
+	var/turf/centre = orbit_lot_centre(lot)
 	if (!centre)
 		return null
+	var/z = centre.z
 	var/keel = D.keel_dir()
 	var/list/K = splittext(D.piece_cells("K")[1], ",")
 	var/turf/keel_lock = station_plan_turf(centre, text2num(K[1]), text2num(K[2]))
-	// Every module and the whole keel must fit clear on the plane.
+	// Every module and the whole keel must fit clear in the lot.
 	var/list/order = D.joined()
 	for (var/at in order)
 		var/list/xy = splittext(at, ",")
@@ -513,14 +517,14 @@
 	for (var/berth in berths)
 		var/list/xy = splittext(berth, ",")
 		var/turf/B = station_plan_turf(centre, text2num(xy[1]), text2num(xy[2]))
-		if (!B || !orbit_capsule_site_clear(B.x, B.y, z))
+		if (!B || !orbit_capsule_site_clear(B))
 			return null
 	var/turf/aft = station_plan_offset(keel_lock, keel, STATION_KEEL_AFT)
-	if (!aft || aft.x < 3 || aft.y < 3 || aft.x > world.maxx - 2 || aft.y > world.maxy - 2)
+	if (!orbit_lot_inside(aft, lot, 2))
 		return null
 	for (var/side in list(-STATION_KEEL_BOOM_REACH, STATION_KEEL_BOOM_REACH))
 		var/turf/tip = station_plan_offset(keel_lock, keel, STATION_KEEL_BOOM, side)
-		if (!tip || tip.x < 3 || tip.y < 3 || tip.x > world.maxx - 2 || tip.y > world.maxy - 2)
+		if (!orbit_lot_inside(tip, lot, 2))
 			return null
 	var/modern = map && map.ordinal_age >= 8
 	// The modules, nearest the command module first, so each docks to those built.
@@ -599,7 +603,7 @@
 		var/dir = D.outer_dir(at)
 		if (P && dir)
 			orbit_station_docking_port(get_turf(P), dir)
-	log_game("Orbit station: [party] founded the [D.name] from a plan on plane [z] ([D.module_count()] modules).")
+	log_game("Orbit station: [party] founded the [D.name] from a plan in lot [lot] ([D.module_count()] modules).")
 	return hatch
 
 // The cores from the command module to the keel airlock, one hatch at a time.

@@ -5,205 +5,38 @@ python3 tests/orbit_world/run.py --byond-bin <pinned bin> --output <empty direct
 ```
 
 Builds the full game source without maps or startup, adds `probe.dm` and runs
-it headless on an 8 x 8 x 5 vacuum world with the orbit map settings. It
-checks the plane registry (made on plane 1, arrival plane owned and never
-released), claims taking the lowest free plane, links both ways and refusing
-a side already taken, `multiz_level_above/below` following deck links, a
-seam moving an item to one tile inside the linked neighbour and leaving it at
-an unlinked edge, ladders pairing across linked decks, the sparse save kind
-(`orbit` for every plane but the first, with a vacuum baseline), the durable
-profile, and release cutting every link.
+it headless on a vacuum world with the orbit map settings, as one level cut
+into lots (the fixture uses lots of 8, then grows the level to 4 x 4 lots of
+32 for the station sections and 4 x 4 lots of 64 for a station plan).
 
-It also checks orbital flight (`code/modules/space/orbital_flight.dm`): orbit
-opens in 1969, a launch pad may lead to it and a trail never does, a trail never leaves its world (no trail from Earth to the Moon or Mars, an old one sends nobody, a Moon trail joins only Moon lands), a player sets a pad for the Moon with no admin, the
-two-stage rocket (3 seats, 10 cargo, 600 propellant) flies only to orbit and
-refuses a full orbit while a lander cannot reach it, the Orbital Flight node
-gates the rocket, orbit payloads are well formed, a refused flight builds
-nothing, the first arrival claims the lowest free plane and builds the capsule
-in its middle and the rest of the crew join it, the 3 x 3 deck is breathable
-inside and vacuum outside, a home bunk held by someone not aboard keeps the
-capsule from deorbiting, a spent capsule turns its deck back to vacuum,
-removes its bunk and releases an empty plane but keeps one with something
-left on it, a full orbit puts the capsule on the arrival plane clear of the
-edges, and the deorbit hatch carries a flight home and catches no arrivals.
+It checks, in order:
 
-It also checks EVA (`code/modules/space/orbit_eva.dm`): a truss is a handhold
-and open space is not, both EVA recipes are gated on Orbital Flight, stepping
-off a handhold drifts and refuses steering, a drift crosses a linked edge and
-catches hold near a truss, an unlinked edge stops a drifter who then cannot
-push off, a still floater away from the edges pushes off again, and the safety
-tether clips to a truss, is not saved, pulls a drifter back at its reach, lets
-the wearer haul toward the clip but not push away, and unclips.
-
-It also checks the station hardware (`code/modules/space/orbit_station.dm`):
-the orbital day turns at sunset and sunrise and repairs a bad count, orbit is
--100 C with no dust storms, the solar wing and any panel follow the orbital
-day, the fuel cell needs both hydrogen and oxygen, sunlight and working
-machines warm a module and radiators add none, an unpowered radiator idles,
-the orbital workshop unfolds sealed with two bunks, a table and a crate,
-debris breaches it to vacuum and the breach can be patched, and all four
-recipes are gated on Orbital Flight.
-
-It also checks starter stations (`code/modules/space/orbit_project.dm`): the
-launch complex office needs an approved orbit pad and 1969, allows one project
-per party, completes on delivery, refuses a full orbit until the party has
-boarded, and is where members land coming home; the first arrival founds the
-station on a free plane with three sealed modules (the workshop hub in the
-middle, quarters docked east with two bunks, the airlock south), the heater,
-scrubber and radiator on the hub's grid with its doorways clear, a porch
-truss outside the outer hatch, two generating solar wings on a truss cross
-boom, a fuelled fuel cell and the thruster at the aft end of a keel whose
-every tile is a hold point, the console, crate and return hatch in the
-workshop and stowed supplies; later members board at the hatch, which flies
-home; the console names the owner and recovers a drifter lost at an unlinked
-edge; and a full orbit founds nothing. The world grows to 28 x 28 for the
-station layout.
-
-Last, it checks Moon gear (`code/modules/space/lander.dm`): a lander keeps a
-150-unit ascent reserve and a rocket none, only a full tank is a sortie, the
-`sortie` payload flag is 1 and only rides a landing flight, a landed lander
-without the reserve cannot lift off and one with it can, a spent lander turns
-its deck back to regolith, and the lunar kit flies in the hold, is gated on
-Crewed Flight and unpacks two suits and four tanks.
-
-Then module pods (`code/modules/space/orbit_pods.dm`): a kit released as a pod
-lands three tiles ahead and answers to the party; footprints refuse hulls,
-plane edges and other pods; outsiders cannot steer, dock or fold; each step
-costs propellant; a ram stops and damages the pod; one burn at a time; a hard
-dock unfolds a furnished, sealed module with a shared hatch; folding refuses
-an open hatch, someone else inside, cables or a homed bunk; a fold keeps the
-furniture and air, seals the neighbour's wall and opens the site; the folded
-pod docks again without new furniture; and the console steers member pods
-only.
-
-Last come decks (`code/modules/space/orbit_decks.dm`): a node's deck hatch,
-an open hatch to nothing as a breach, outsiders refused, a deck built above
-on a station plane and linked in the registry, the hatches pairing, no air
-through a shut hatch and shared air through an open shaft, one deck each way,
-no deck without a free plane, node fold refusals, the console reporting every
-deck, and cable risers pairing across the deck link.
-
-Then upkeep (`code/modules/space/orbit_upkeep.dm`): the starter station's
-fuelled thruster, decay with play and through the hazard clock, no heat in
-low orbit, drag and skim heating, the floor and ceiling, thruster refusals
-for no propellant, outsiders and the ceiling, a reboost and its cost, and the
-console's altitude line.
-
-Then the 2013 layout on a 32 x 32 world: five sealed modules with the node
-hub in the middle (its deck hatch and doorways clear, life support in its
-corners) and the workshop, greenhouse, quarters and airlock on its four
-sides, the return hatch, bench, crate and console in the workshop, two
-tracking arrays generating 35 PU, the radioisotope generator on the keel
-grid and steady in the shade, the fuel cell and thruster aft, six reboost
-burns, a node kit in the crate, recipe gates, and no isotope power before
-2013.
-
-Then wear (`code/modules/space/orbit_wear.dm`): a scrubber using up its
-sorbent and stopping when empty, a cartridge refilling it, two spare
-cartridges in the starter crate, solar wings wearing only in sunlight down to
-half output, a glass repair, and the cartridge recipe gate.
-
-Then sectors (`code/modules/space/orbit_sectors.dm`): the nearest edge and
-reach, the 2026 gate, outsiders, claiming and linking a sector both ways,
-one sector per side, the seam into it, edge couplers pairing and joining
-cables across the seam, plain risers ignoring couplers, seam margins for
-modules and pods, a full pool, and the recipe gates.
-
-Then reusable launch (`code/modules/space/orbit_reusable.dm`): the 2026
-gate, eight seats and the `seats` flight field and its bounds, the booster
-landing back worn and empty, a worn booster refusing to fly, steel
-refurbishment, the recipe gate, and an eight-seat capsule in orbit.
-
-Then the 2026 starter station: two decks linked up, the upper deck's three
-sealed modules, open and joined deck hatches with the lower hub still
-sealed, the riser joining the upper cables to the lower spine, and a sector
-beacon in the crate.
-
-Then the wider network (`code/modules/space/orbit_network.dm`): a station
-pad offering the Moon and home but never orbit, a lander flying from orbit
-to the Moon, the Moon flying up to orbit, and the transceiver's own dish.
-
-Last, methalox (`code/modules/space/methalox.dm`) and the cargo freighter
-(`code/modules/space/orbit_freight.dm`): the methane and methalox
-reactions, the booster taking methalox and wearing half as much, one fuel
-per tank, a lander refusing methalox, the plant's CO2 (none in open orbit,
-a module's air, too little for a batch, a batch scrubbing it), the 2013
-gate, the recipe gates, freight payloads and their bounds, a crate landing
-beside the party's station hatch with its cargo, a refused flight coming
-back where it left, and journal replays of a departure and a return.
-A stand-in agent (`/datum/transfer_bridge/probe_agent`) then answers the
-real bridge's requests: a freighter launches from a station pad through a
-fast escrow, the bridge's poll routes the pending freight transfer to a
-fast import, the crate lands beside the party's hatch with its cargo, and a
-recorded import is not taken twice. The agent side of the same flight
-(fast freight, pending kinds, replay after a crash, random faults) is in
-`tests/transfer_storage/test_journal.py`.
-
-Then satellites (`code/modules/space/satellites.dm`): launches from a Gaia pad
-pointed at orbit, the payload, fuel and era refusals, the ground station's
-weather report, one satellite of a kind, the comms link standing in for a
-relay's antenna, GPS fixes and bearings, a ground station being required,
-and a survey orbiter mapping the whole Moon for a mission console. Raids:
-the first launch claims a station, GPS serves only its owners, others cannot
-launch to it, a raider cuts a satellite's link, only the owners reacquire it,
-and then a raider takes the station over. A spy satellite's imagery shows
-other parties' stations, launch pads, vehicles and people outdoors by
-16-tile square, leaves out the owner's own people and sees nothing indoors.
-
-Then station visits (`code/modules/space/orbit_docking.dm`): ports belonging
-to their plane's station, the 2013 gate, who may dock, guests, ferrying
-across and home, boarding raids only while the owners are aboard, parcels
-for the owners and refused for strangers, and an open port.
-
-Then zero-g manufacturing (`code/modules/space/orbit_lab.dm`): the lab's
-refusals (outside a module, uncabled, breached), loading and refusing
-feedstock, one batch per thirty steps for each programme, and no work while
-nobody is online.
-
-Then the orbital refinery (`code/modules/space/orbit_refinery.dm`): the same
-refusals, iron and gold ore loaded by hand and by belt, ice and coal
-refused, iron smelted two lumps to a steel sheet, gold one to one, belts
-taking its metal, and a lone lump of iron waiting for another.
-
-Then orbital artillery (`code/modules/space/orbit_artillery.dm`): the battery
-refusing off a station, uncabled, without shells, for a stranger and on a
-sleeping or closed world; spotter and imagery salvos, their shells and
-cooldowns and the strike they send; then the target side: no mark, a fresh
-and a faded mark, imagery needing the party's own spy satellite and an
-outdoor spot, a strike arriving through the inbox with its warning, the
-salvo landing at the end within a tile, and a garbled strike burning up.
-
-Then station defences (`code/modules/space/orbit_defences.dm`): armour
-plates soaking strikes, a turret shooting them down, the hull holed once the
-plates are gone, and turrets slowing a forced docking.
-
-Then asteroid mining (`code/modules/space/orbit_asteroids.dm`): an
-asteroid arriving with ore, drifting, held by a tether, mined out until it
-crumbles, and an untethered one drifting on.
-
-Last, freight routes (`code/modules/space/orbit_freight_routes.dm`): a
-dispatcher idle until set up, loading the freighter at its pad from a crate,
-waiting for propellant and for a sleeping world, a paused route, and a launch
-with nobody at the pad flown for the route's party.
-
-Not covered: a real save and restore of an orbit world, connected clients,
-seams crossed by players, the drift loop itself (it needs clients; the probe
-drives each step, and each pod step), and a full launch and deorbit through the transfer
-agent (the travel path is the existing crewed-flight one).
-
-It also checks the orbit chart (`code/modules/space/orbit_chart.dm`): a
-steered chart with the arrival beacon in the middle, one station token per
-party that owns a plane, named for the party and kept at a spot saved in the
-registry, stations lying apart, a chart made again finding the same spots, a
-new party charting a new station, a party with no plane left losing its token,
-and an orbital helm outside a habitat module steering nothing.
-
-It also checks the plane pool (`code/modules/craft/plane_pool.dm`): one pool
-over the registry's planes, a site taking one plane, the cap sites share, the
-pause switch kept in the registry and leaving station claims alone, slots of a
-shared plane claimed lowest first and kept in the registry, and a plane that
-is not emptied while a bunk is kept as home or a character is on it, then
-emptied, released and its slots forgotten.
+- **Lots** (`orbit_world.dm`): the registry made at the arrival lot's corner,
+  the arrival lot owned and never released, claims taking the free lot
+  nearest the arrival lot or one asked for, the station quota, a turf's lot
+  and place in it, lot neighbours, the sparse save kind with no lighting on
+  vacuum, the durable profile and release.
+- **The chart and the pool** (`orbit_chart.dm`, `craft/plane_pool.dm`): one
+  station token per station party at the chart square over its first lot,
+  kept in the registry and put back by a new chart, nothing charted for
+  capsules or the lanes; the site cap, the pause, slots of a lot in level
+  coordinates and emptying a lot (refused for a homed bunk or a character).
+- **Orbital flight and EVA** (`orbital_flight.dm`, `orbit_eva.dm`): rockets,
+  the capsule in the free lot nearest the arrival lot, deorbit refusals and
+  spending, handholds, push-off and drift across lot lines, catching hold,
+  the map's edge, and the tether.
+- **Stations** (`orbit_station.dm`, `orbit_project.dm`, `station_plan.dm`):
+  hardware, the launch office, the 1969, 2013 and 2026 starters founded in a
+  lot (the 2026 second deck a storey over the hub, with risers and both
+  hatches open), a cluttered free lot passed over for the next, pods and
+  docking, decks as storeys (a deck module only over a module of the deck
+  toward the main one, no airlocks on decks, folding refused while something
+  rests on a module), upkeep, attitude, the sky and its edge images, the map
+  turn prototype, wear, sectors as the next lot (modules across the line into
+  the station's own lot, not into a lot nobody holds), reusable launch,
+  networks, freight, satellites and GPS, rocket berths and station visits,
+  the lab, refinery, artillery, defences, asteroids in a station's lot, and a
+  station founded from a plan.
 
 ## Spacecraft
 
@@ -211,13 +44,13 @@ emptied, released and its slots forgotten.
 python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/spacecraft_probe.dm 300
 ```
 
-`spacecraft_probe.dm` runs on a 64 x 64 x 6 vacuum world and checks
+`spacecraft_probe.dm` runs on a 192 x 192 vacuum level of 64-tile lots and checks
 spacecraft (`code/modules/space/spacecraft.dm`, `code/modules/craft/turf_body.dm`):
 a helm in open space steers nothing, a helm in a module makes one ship of it
 and the module docked to it, a second helm aboard is refused, a dry tank
 keeps her where she is, thrusters move walls, floors, hatch, core, air, cargo
 and crew a tile at a time for a unit of propellant each and stop short of
-something in the way, a course takes her into a slot of the lanes and leaves
+something in the way, a course takes her into a slot of the lanes' lot and leaves
 nothing behind, the lanes are not charted as a station, her token crosses the
 chart burning propellant, a station that does not welcome her party leaves
 her holding off, a welcoming docking port lets her in clear of the station's
@@ -230,20 +63,17 @@ arrival beacon takes anyone, and six modules are refused as a station.
 python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/multideck_ship_probe.dm 300
 ```
 
-`multideck_ship_probe.dm` runs on a 64 x 64 x 12 vacuum world and checks
-multi-deck spacecraft (multi-deck vehicles plan, Phase 6): a node in her hull
-is not a fault, a node kit on her open deck hatch builds a deck on a berth
-plane lent above the station without spending the station's planes, the deck
-and a module docked to it join her (2 decks, 4 modules, 90 tiles), she is
-found from either deck, berth planes are not charted, her decks share air
-through the shaft, thrusters move both decks with crew and cargo and stop at
-a rock beside the upper deck, the lanes stack two planes for her and her
-upper deck holds the same slot above, the station and berth plane are left
-empty and the berth plane is given back, a one-deck ship still shares the
-lanes, arriving at a station with no deck above lends her a berth plane and
-frees both slots, a station cannot grow a deck onto a plane lent to a ship,
-a restart finds her decks again, five decks or six modules on one deck are
-refused and four decks fly.
+`multideck_ship_probe.dm` runs on a 192 x 192 vacuum level of 64-tile lots
+and checks multi-deck spacecraft: a node in her hull is not a fault, a node
+kit on her open deck hatch builds a deck a storey over her node without
+spending the station's lots, a module on that deck must stand over one of
+hers, the deck and the module on it join her (2 decks, 4 modules, her hull
+still the 45 tiles of her main deck), her decks share air through the shaft,
+thrusters move both decks with crew and cargo and stop at a rock, the lanes
+take both decks and leave the station empty, a one-deck ship still shares
+the lanes, she arrives with her decks one over the other and frees her slot,
+a restart finds her decks again, at most three decks grow above, five decks
+or six modules on one deck are refused and four decks fly.
 
 ## Spacecraft plans
 
@@ -258,7 +88,7 @@ node joins two decks, bunks, steel and kits are counted, malformed codes are
 refused, each check fires (no bridge, two bridges, a loose deck, a node with
 no node over it, six modules on a deck, no airlock as a warning), the
 freighter is refused with no kits and built to plan from a crate of kits with
-its lower deck on a lent berth plane, a built ship says so, the helm draws
+its lower deck a storey under her, a built ship says so, the helm draws
 her plan back, and a one-deck cutter is built around a lone bridge. The
 plan's flight figures (`spacecraft_figures.dm`) are compared with the built
 freighter: tiles of hull against her mass, her engine's push, a measured burn
@@ -272,11 +102,11 @@ speed and stops twice on a tank.
 python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/sites_probe.dm 300
 ```
 
-`sites_probe.dm` runs on a 64 x 64 x 8 vacuum world and checks encounter
+`sites_probe.dm` runs on a 192 x 192 vacuum level of 64-tile lots and checks encounter
 sites (`code/modules/space/orbit_sites.dm`): a fresh chart has five derelicts
-and three asteroid fields clear of the beacon and holding no plane, the
+and three asteroid fields clear of the beacon and holding no lot, the
 beacon answers from anywhere while a site is found only within sensor range
-and then stays charted, a site is built on a plane of its own when a ship
+and then stays charted, a site is built in a lot of its own when a ship
 reaches it, a derelict is one to three dead modules, breached and airless,
 with salvage in crates, the ship lies clear of it, a site stays while a ship
 or a person is there and is taken away at the second look with nobody there,
@@ -301,8 +131,8 @@ It also checks rocket berths (`code/modules/space/orbit_docking.dm`): the
 starter station's docking airlock port has a free berth beyond its outer
 hatch, free berths are advertised and survive the trip while forged entries
 are dropped, a closed port is offered only to its owners and an open one to
-anyone, docking flights are well formed, a capsule docks at the berth on the
-station's own plane with its deck against the hatch (the hatch counts as
+anyone, docking flights are well formed, a capsule docks at the berth in the
+station's own lot with its deck against the hatch (the hatch counts as
 sealed), a taken berth is not advertised and a second rocket flies its own
 capsule, bars from inside and outside block only their side, and a spent
 capsule frees the berth. Station plans need a docking airlock with a clear
@@ -343,7 +173,7 @@ moves and stops at rest, and deleting the body drops its drift.
 
 It also checks satellites in orbit (`orbit_satellites.dm`): a satellite flies
 as freight with no cargo while an unknown kind or an empty hold is refused,
-it arrives on the arrival plane facing the world and pointing, the same
+it arrives in the arrival lot facing the world and pointing, the same
 flight arriving twice builds one, the orbit world advertises it, a knock sets
 it spinning off pointing, an RCS correction burns propellant, brakes the
 drift and turns it back while an empty tank cannot, a navigation satellite
@@ -363,7 +193,7 @@ switch the hold by voice and warns when it is badly off.
 
 `orbit_sky_checks()` in the main probe checks the turning sky
 (`orbit_sky.dm`): the sky stands square in open space and beside a pod, turns
-by a station's attitude error on its plane (either way round) and by a pod's
+by a station's attitude error in its lot (either way round) and by a pod's
 heading once clamped on, a drifting pod shows its drift direction while a
 crawl shows none, the sky is enlarged in whole steps to cover the view, the
 stars turn against the heading, the sun is carried round the middle of the
@@ -377,9 +207,9 @@ For coverage it checks that the stars, the limb and the body under it reach
 every edge of the 21x15 and 15x15 views at 0, 45 and 90 degrees and of five
 views at every heading (which the limb's sprite alone does not for 35x25),
 that the body is an underlay of the limb one sprite down, and that the edge
-images which carry vacuum past a plane's edge are one a side of every edge
+images which carry vacuum past the map's edge are one a side of every edge
 turf (three at a corner), black on the vacuum's plane with no mouse, made
-once, and cover every tile within 17 of the plane from the nearest edge turf;
+once, and cover every tile within 17 of the map from the nearest edge turf;
 that each has a cell on the light-only plane beside it (which is black
 wherever nothing covers it) of the same reach, holding the daylight a
 lighting overlay has over unlit open ground with full alpha; and that the
@@ -444,7 +274,7 @@ python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/docking_view_pro
 pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin <pinned bin> -Probe tests/orbit_world/docking_view_probe.dm
 ```
 
-`docking_view_probe.dm` runs on a 64 x 64 x 6 vacuum world and checks the
+`docking_view_probe.dm` runs on a 192 x 192 vacuum level of 64-tile lots and checks the
 docking view (`code/modules/space/docking_view.dm`, `docs/docking-view.md`):
 the range and closing-speed sums and the error to a square heading; the free
 docking sites a pod is offered, nearest first, and its reading against the

@@ -121,7 +121,7 @@
 	if (!T)
 		return null
 	var/storey = storey_of(A)
-	if (storey < 0 && habitat_storey_floor_at(T, storey))
+	if (storey && habitat_storey_floor_at(T, storey))
 		return habitat_storey_core_for(T, storey)
 	if (istype(T, /turf/floor/habitat))
 		var/turf/floor/habitat/F = T
@@ -204,7 +204,7 @@
 	return null
 
 /// Builds a habitat module of kind around centre on storey: floor and hull pieces, a core, hatches and furniture as fittings of that storey. Returns the core.
-/proc/habitat_storey_unfold(turf/centre, storey, kind, core_type = /obj/structure/habitat_core, outer_dir = SOUTH, furnish = TRUE, mob/builder)
+/proc/habitat_storey_unfold(turf/centre, storey, kind, core_type = /obj/structure/habitat_core, outer_dir = SOUTH, furnish = TRUE, mob/builder, floor_type = /obj/structure/loft/habitat, wall_type = /obj/structure/loft/wall/habitat)
 	var/r = HABITAT_STOREY_RADIUS
 	var/z = centre.z
 	var/pitch = habitat_module_pitch()
@@ -220,7 +220,7 @@
 		var/on_ring = abs(T.x - centre.x) == r || abs(T.y - centre.y) == r
 		if (on_ring && habitat_storey_shared_hull(T, storey))
 			continue
-		var/obj/structure/loft/P = on_ring ? new /obj/structure/loft/wall/habitat(T) : new /obj/structure/loft/habitat(T)
+		var/obj/structure/loft/P = on_ring ? new wall_type(T) : new floor_type(T)
 		P.habitat_piece_on(storey)
 		// The water there is shut out: whoever swam in it stands on the new floor.
 		var/obj/structure/loft/sea_water/W = null
@@ -238,18 +238,19 @@
 				before[A] = TRUE
 	// A hatch in the middle of each shared wall.
 	for (var/dir in docked_dirs)
-		habitat_storey_place_hatch(get_step(get_step(centre, dir), dir), storey)
+		habitat_storey_place_hatch(get_step(get_step(centre, dir), dir), storey, floor_type)
 	var/obj/structure/habitat_core/C = new core_type(centre)
 	C.storey_fitting_put(storey)
 	C.kind = kind
 	C.name = "[kind] core"
-	C.sea_zone = sea_zone_for_storey(storey)
+	// A deck of an orbital station or spacecraft is no water storey (space/orbit_decks.dm).
+	C.sea_zone = orbit_world() ? 0 : sea_zone_for_storey(storey)
 	C.fill_fresh()
 	if (kind == "airlock")
 		var/outer = length(docked_dirs) ? turn(docked_dirs[1], 180) : outer_dir
 		if (!(outer in cardinal))
 			outer = SOUTH
-		habitat_storey_place_hatch(get_step(get_step(centre, outer), outer), storey)
+		habitat_storey_place_hatch(get_step(get_step(centre, outer), outer), storey, floor_type)
 	if (furnish)
 		habitat_furnish(C, kind, builder)
 		// What it brought stands on its storey.
@@ -287,7 +288,7 @@
 	return C
 
 /// Makes the hull piece of storey on T a hatch: a floor piece with a habitat hatch fitted on it.
-/proc/habitat_storey_place_hatch(turf/T, storey)
+/proc/habitat_storey_place_hatch(turf/T, storey, floor_type = /obj/structure/loft/habitat)
 	if (!T || habitat_storey_hatch_at(T, storey))
 		return
 	var/obj/structure/loft/wall/habitat/W = habitat_storey_wall_at(T, storey)
@@ -295,7 +296,7 @@
 		qdel(W)
 	var/obj/structure/loft/habitat/F = habitat_storey_floor_at(T, storey)
 	if (!F)
-		F = new(T)
+		F = new floor_type(T)
 		F.habitat_piece_on(storey)
 	var/obj/structure/simple_door/habitat_hatch/H = new(T)
 	H.storey_fitting_put(storey)
