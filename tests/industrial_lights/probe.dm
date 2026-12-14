@@ -91,5 +91,6 @@ var/global/il_failures = 0
 	catch (var/exception/ex)
 		world.log << "INDUSTRIAL LIGHT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		il_failures++
-	text2file("[il_failures ? "FAIL" : "PASS"]: industrial light failures=[il_failures]", "result.txt")
+	world.log << "failures=[il_failures]"
+	text2file(il_failures ? "FAIL [il_failures] failures" : "PASS", "result.txt")
 	shutdown()

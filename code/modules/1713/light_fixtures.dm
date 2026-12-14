@@ -17,7 +17,6 @@
 
 #define LIGHT_FIXTURE_TICK (60 SECONDS)
 #define LIGHT_FIXTURE_TICK_SECONDS 60
-#define LIGHT_FIXTURE_CEILING_LAYER 5
 
 ///////////////////////
 // SHARED CANDLE CODE //
@@ -152,6 +151,7 @@
 	..()
 	if (mount == "ceiling")
 		layer = LIGHT_FIXTURE_CEILING_LAYER
+		alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	if (mount != "floor")
 		not_movable = TRUE // hung up: a hammer takes it down, a wrench does nothing
 	update_icon()
@@ -331,6 +331,8 @@
 	icon_state = "hanging_fat_lamp"
 	base_state = "hanging_fat_lamp"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	lit_range = 4
 	max_fuel = 3600
 	refuel_reagents = list("lard" = 180, "fat_oil" = 360, "olive_oil" = 360, "cornoil" = 360, "sunflower_oil" = 360, "linseed_oil" = 360)
@@ -345,6 +347,8 @@
 	icon_state = "hanging_bronze_lamp"
 	base_state = "hanging_bronze_lamp"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	lit_range = 6
 	max_fuel = 5400
 	refuel_reagents = list("olive_oil" = 240, "fat_oil" = 240, "cornoil" = 240, "sunflower_oil" = 240, "linseed_oil" = 240, "kerosene" = 360, "lard" = 120)
@@ -379,6 +383,8 @@
 	icon_state = "candle_wheel_empty"
 	base_state = "candle_wheel"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	candle_slots = 6
 	lit_range = 7
 
@@ -410,6 +416,8 @@
 	icon_state = "crystal_chandelier_empty"
 	base_state = "crystal_chandelier"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	candle_slots = 12
 	lit_range = 9
 	light_color = "#F2C27A"
@@ -628,4 +636,3 @@
 
 #undef LIGHT_FIXTURE_TICK
 #undef LIGHT_FIXTURE_TICK_SECONDS
-#undef LIGHT_FIXTURE_CEILING_LAYER

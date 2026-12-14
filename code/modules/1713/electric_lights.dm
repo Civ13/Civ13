@@ -247,6 +247,8 @@
 	icon_state = "electric_pendant"
 	base_state = "electric_pendant"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	lit_range = 7
 
 /obj/structure/light_fixture/electric/chandelier
@@ -255,6 +257,8 @@
 	icon_state = "electric_chandelier"
 	base_state = "electric_chandelier"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	lit_range = 9
 	powerneeded = 2
 
@@ -264,6 +268,8 @@
 	icon_state = "tube_fitting"
 	base_state = "tube_fitting"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	lit_range = 8
 	bulb_type = "ltube"
 	light_color = "#EEF6FF"
@@ -309,6 +315,8 @@
 	icon_state = "led_panel"
 	base_state = "led_panel"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	lit_range = 9
 	bulb_type = "ltube"
 
@@ -318,6 +326,8 @@
 	icon_state = "led_downlight"
 	base_state = "led_downlight"
 	mount = "ceiling"
+	layer = LIGHT_FIXTURE_CEILING_LAYER
+	alpha = LIGHT_FIXTURE_CEILING_ALPHA
 	lit_range = 7
 
 /obj/structure/light_fixture/electric/led/wall_light

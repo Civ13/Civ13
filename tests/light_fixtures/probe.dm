@@ -47,6 +47,12 @@ var/global/lf_failures = 0
 		// Candle fixture: candles go in, light up, burn down and leave stubs.
 		var/obj/structure/light_fixture/crystal_chandelier/CH = new(locate(3, 3, 1))
 		lf_check("ceiling light draws above people", CH.layer > MOB_LAYER ? 1 : 0, 1)
+		lf_check("ceiling light is see-through", CH.alpha, LIGHT_FIXTURE_CEILING_ALPHA)
+		lf_check("ceiling layer is set on the type, not only at run time", initial(CH.layer) > MOB_LAYER ? 1 : 0, 1)
+		var/obj/structure/light_fixture/electric/led/panel/LP = new(locate(9, 9, 1))
+		lf_check("electric ceiling light is see-through", LP.alpha, LIGHT_FIXTURE_CEILING_ALPHA)
+		var/obj/structure/light_fixture/electric/wall_sconce/WS = new(locate(9, 8, 1))
+		lf_check("wall light stays solid", WS.alpha, 255)
 		lf_check("ceiling light cannot be wrenched loose", CH.not_movable ? 1 : 0, 1)
 		lf_check("empty chandelier sprite", CH.icon_state, "crystal_chandelier_empty")
 		lf_check("no candles, no light", CH.light_up() ? 1 : 0, 0)
@@ -132,5 +138,6 @@ var/global/lf_failures = 0
 	catch (var/exception/ex)
 		world.log << "LIGHT FIXTURE EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		lf_failures++
-	text2file("[lf_failures ? "FAIL" : "PASS"]: light fixture failures=[lf_failures]", "result.txt")
+	world.log << "failures=[lf_failures]"
+	text2file(lf_failures ? "FAIL [lf_failures] failures" : "PASS", "result.txt")
 	shutdown()
