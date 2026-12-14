@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '8436d16803038f626d530418a7868d2e0488d3dc'
+WIKI_REVIEWED_REVISION = '64e7f4e68d087b91171593cda5ec05c48e1a9101'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -130,10 +130,10 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('5e4aed1e27c0083b27785baa1478c7db122cc25c7599ad63d3aa1d8881eadc8d', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
     'guides/Guide_to_Construction.md': ('024ead2d3861c8bffcc6f427c3ebb8a70d058b042b8538a1c78e0540d31138f4', 'construction build building walls roof floor'),
-    'guides/Guide_to_Homes.md': ('968efbb3de6ab011ace618547af2e99ef2826d53b332111d762a1e05abc6df13', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
+    'guides/Guide_to_Homes.md': ('b9e28ef2f83d2a1a39054ac6ba0aa2e6f829d0f4a2bf346c64e5583c0b6af68a', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Lighting.md': ('ab6fb4e7f243472afbed265742b87f17d71426ba0616e815f103745832cd2431', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
-    'guides/Guide_to_Cooking.md': ('195d957fbac69198549240c6b1991e5e1892c76e87cc5a5efaec9e429f520fcb', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
+    'guides/Guide_to_Cooking.md': ('3d8fb34bf3cefbe3caae3632b9638fdeb7f379fdc63b70a6ec1032d5a9418d5b', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Mines.md': ('9cf878eeb787b64b3d4d1e942dfe8c92c6007d6ba2859291a359a05b1e79bb70', 'mine mines mining mine head pit mine deep shaft ore veins dig cave in'),
     'guides/Guide_to_Room_Descriptions.md': ('c6b5c7799f0a3d4bc335f508ab4aea276ddcccf4c325599ed398adca7e81bddb', 'room rooms describe description look around flavor flavour name detail details'),
@@ -195,7 +195,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Your_First_Day.md': ('c9e4809fa116eae96bb5804dc309487a7dd0834f89c5a8bdf889700d44bd4407', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
     'guides/Guide_to_Paperwork.md': ('43e59726dac210069edc4358c74becfebe44698a902fc181bb384147bca8ed9b', 'paper paperwork writing write pen book sign signature stamp'),
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
-    'Food_Decay_Times.md': ('b9734a06d28532e43c4a4eba75cc15d25e33ed9dd562d172fa2ec74dfdf43033', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
+    'Food_Decay_Times.md': ('71d5433df35613e0270bc8f12220000d2031e201f543ffd5fe22c54ca29614d4', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
     'Miscellaneous_Crafting.md': ('cddb3e9f787ae59b394fc6cfdb77fdb3b43293cf5467c86ce4ba391c2ceefae7', 'miscellaneous crafting misc items dress dresses dressmaking tailoring tailor tailored sew sewing pattern patterns design clothes shirt gown cloak sleeves collar dye dyes wool linen fabric book hat hats headwear beret veil gloves boots shoes belt sash backpack satchel quiver bandolier restyle alteration alter candle candles'),
     'maps/The_Americas.md': ('b9c992e3790e12a1afaadeaad7b594cfd952bf20c8356c56409e236c5e78fbe6', 'americas america north south isthmus mainland persistent map world hills tamping grading rammer'),
     'regions/Regions.md': ('266df949e04278cee05b57fd89c0e73abe1fbbd83021be95370e23fff1abbc01', 'regions region lands land worlds world europe africa asia oceania greenland antarctica continents travel climate peoples'),

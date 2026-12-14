@@ -1783,7 +1783,7 @@ product rules.
 
 ## Food carriers
 
-Food carriers are small containers for taking a meal with you. They hold only food, drinks, condiments, bowls and eating utensils. Food inside goes off more slowly than food in a pocket or backpack, but never as slowly as in a jar, cellar or fridge. Craft them from the material in hand (category <i>storage</i>) once you have the research listed.<br><br>
+Food carriers are small containers for taking a meal with you. They hold only food, drinks, condiments, bowls and eating utensils. Food inside goes off more slowly than food in a pocket or backpack, but never as slowly as in a jar or fridge. Craft them from the material in hand (category <i>storage</i>) once you have the research listed.<br><br>
 <table class="sortable">
 <tr><th width=40></th><th>Carrier</th><th>Made from</th><th>Research</th><th>Space</th><th>Food keeps</th></tr>
 <tr><td><img src="images/food_carriers/leaf_wrap.png"></td><td><b>Leaf food wrap</b></td><td>1 leaf</td><td>Weaving</td><td>3</td><td>1.2x</td></tr>
@@ -1819,6 +1819,26 @@ Craft these from plastic in hand (category <i>storage</i>):<br>
 
 <br>
 
+## Temperature
+
+Food keeps longer where it is cool and spoils faster where it is hot. This works on top of where you keep it: on the floor, in a backpack, a jar, a food carrier or an unpowered fridge. A powered fridge, a freezer and an ice house packed with snow or ice make their own cold, so the air around them does not matter.<br><br>
+<table>
+<tr><th>Air around the food</th><th>Food keeps</th></tr>
+<tr><td>0 °C or colder</td><td>Frozen: as long as in a freezer</td></tr>
+<tr><td>About 5 °C</td><td>About 3x longer</td></tr>
+<tr><td>About 10 °C</td><td>2x longer</td></tr>
+<tr><td>About 15 °C</td><td>About 1.4x longer</td></tr>
+<tr><td>About 20 °C</td><td>Normal</td></tr>
+<tr><td>About 25 °C</td><td>About 1.4x faster</td></tr>
+<tr><td>30 °C or hotter</td><td>2x faster</td></tr>
+</table>
+<br>
+Examine a piece of food to see if it is frozen. It thaws and starts ageing again once it warms up.<br><br>
+<b>Cellars</b>: the ground holds a steady temperature all year. A cellar two or more storeys down stays at the land's average temperature, day and night, summer and winter. The first storey down still feels a little of the season, and deep rock gets slowly warmer. In temperate lands that makes a cellar a good root cellar. In taiga and tundra it freezes food. In deserts, savanna and jungle a cellar barely helps, so use zeer pots, salting, drying or sealing there.<br><br>
+<b>Rooms and weather</b>: food left outside in a freezing winter keeps frozen, and food left out at midday in a hot summer spoils fast. An unheated room in winter works as a larder. A fire, a heater or an air conditioner changes the room's temperature, and the food in it keeps accordingly.<br>
+
+<br>
+
 ## Canned food
 
 Any food product can be preserved in cans for long-term (infinite if sealed) storage. Canned food loses half satisfaction (or will be 1.5 times worse with negative satisfaction).<br><br>
@@ -1835,7 +1855,7 @@ After filling it with food cans must be sealed at canner<img src="images/canner.
 
 ## How decay really works?
 
-After creating a new food item, a food tick is triggered after 590-610 deciseconds. Each tick increases the decay timer by 600 (300 if the product not on the floor, 275 to 125 in a [food carrier](#food-carriers), 200 if it is in an unpowered fridge, 75 if it is on). If the container is a can, then the timer does not increase.
+After creating a new food item, a food tick is triggered after 590-610 deciseconds. Each tick increases the decay timer by 600 (300 if the product not on the floor, 275 to 125 in a [food carrier](#food-carriers), 200 if it is in an unpowered fridge, 75 if it is on, 50 in a freezer). Except in a powered fridge, a freezer or a cold ice house, that amount is then scaled by the [temperature](#temperature) around the food: halved for every 10 °C below 20 °C, up to doubled in heat, and 50 when frozen. If the container is a can, then the timer does not increase.
 
 Food item that has a rotten variant, when the decay timer reaches more than half the time at the time the tick is checked, turns into its rotten version.
 
