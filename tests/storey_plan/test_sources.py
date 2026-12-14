@@ -75,6 +75,17 @@ class StoreyPlanSources(unittest.TestCase):
         # TRACE is dim while a storey other than the viewer's shows.
         self.assertIn("cls('bp_trace',!E||n!=here)", PAGE)
 
+    def test_fish_keys(self):
+        # SERVICES offers fishing on a wall of the storey stood on; the survey answers both orders.
+        self.assertIn('if ("fish_cable", "fish_pipe")', PLAN)
+        self.assertIn('return order == "fish_cable" ? storey_fish_cable(owner, W) : storey_fish_pipe(owner, W)', PLAN)
+        self.assertIn("function bFishable(pg,p){return pg=='SERVICES'&&bKind(p)=='wall'&&p!='X'&&BLD.shown==BLD.here&&!!BLD.sel;}", PAGE)
+        self.assertIn('onclick="bFish(\\\'fish_cable\\\')"', PAGE)
+        self.assertIn("bFish(k==67?'fish_cable':'fish_pipe')", PAGE)
+        # Pipes have their own key on the services rows.
+        self.assertIn('return "p"', PLAN)
+        self.assertIn("order='cpsudb!UDB?'", PAGE)
+
 
 if __name__ == '__main__':
     unittest.main()
