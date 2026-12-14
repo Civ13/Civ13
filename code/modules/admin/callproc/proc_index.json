@@ -11175,6 +11175,8 @@
 "/obj/structure/lift_platform:storey_travel": ["mob/living/user, s, rider = TRUE", "Starts a ride of this lift to storey s for user (its rider, or whoever called it). Returns TRUE when it got there."],
 "/obj/structure/lift_platform:travel": ["mob/living/user, z, rider = TRUE", "Starts a trip of the platform to level z for user. Returns FALSE if it cannot go."],
 "/obj/structure/lift_platform:travel_time": ["drive, storeys", "Returns how long a trip of storeys takes with the given drive."],
+"/obj/structure/light_fixture/electric:apply_bulb_kind": ["", "Sets its power need and light colour for the kind of bulb fitted: an LED draws a quarter of the power."],
+"/obj/structure/light_fixture/electric:bulb_name": ["", "Returns the bulb or tube name for messages."],
 "/obj/structure/light_fixture/electric:connect_feed": ["", "Connects to the feeding cable. Returns it, or null when none reaches."],
 "/obj/structure/light_fixture/electric:feed_cable": ["", "Returns the cable that feeds this fixture, or null: the wall chase behind a wall light, else a cable on its own tile and storey."],
 "/obj/structure/light_fixture/electric:power_ok": ["", "TRUE when a working bulb is fitted and the feeding cable powers it."],

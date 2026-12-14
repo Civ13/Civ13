@@ -176,6 +176,8 @@
 	opacity = FALSE
 	var/broken = FALSE
 	var/ltype = "lbulb"
+	/// TRUE for an LED bulb or tube: it fits the same socket and draws a quarter of the power in an electric light fixture (electric_lights.dm).
+	var/led = FALSE
 	flags = CONDUCT
 
 /obj/item/lightbulb/broken

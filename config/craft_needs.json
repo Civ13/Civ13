@@ -1316,5 +1316,34 @@
     "inputs": {
       "/obj/item/stack/material/copper": 1
     }
+  },
+  "/obj/structure/light_fixture/electric/led/panel": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 1,
+      "/obj/item/stack/material/copper": 1
+    }
+  },
+  "/obj/structure/light_fixture/electric/led/downlight": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 1,
+      "/obj/item/stack/material/copper": 1
+    }
+  },
+  "/obj/structure/light_fixture/electric/led/wall_light": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 1,
+      "/obj/item/stack/material/copper": 1
+    }
+  },
+  "/obj/structure/light_fixture/electric/led/street_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/electronics": 1,
+      "/obj/item/stack/material/copper": 2,
+      "/obj/item/stack/material/glass": 1
+    }
   }
 }
