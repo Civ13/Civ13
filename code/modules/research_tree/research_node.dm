@@ -2284,6 +2284,14 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/hvac_vent" = "steam_power",
 		"/obj/structure/hvac_unit/furnace" = "steam_power",
 		"/obj/structure/hvac_unit/air_handler" = "automation",
+		// electric room heating and air conditioning (room_climate.dm)
+		"/obj/structure/room_climate/electric_heater" = "electricity",
+		"/obj/structure/room_climate/oil_radiator" = "electricity",
+		"/obj/structure/room_thermostat" = "electricity",
+		"/obj/structure/room_climate/storage_heater" = "automation",
+		"/obj/structure/room_climate/window_ac" = "automation",
+		"/obj/structure/room_climate/split_indoor" = "power_electronics",
+		"/obj/structure/split_outdoor_unit" = "power_electronics",
 		// chutes and dumbwaiters between storeys (storey_chutes.dm)
 		"/obj/structure/closet/crate/dumbwaiter" = "imperial_architecture",
 		"/obj/structure/chute_inlet" = "sanitation",
