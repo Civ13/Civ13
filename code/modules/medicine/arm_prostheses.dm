@@ -59,6 +59,15 @@
 			return list("left arm", ARM_LEFT, "chest", "left elbow", "left shoulder", 60)
 		if ("r_arm")
 			return list("right arm", ARM_RIGHT, "chest", "right elbow", "right shoulder", 60)
+		// Leg and foot stumps are made only when a fitted leg comes back from a trip.
+		if ("l_leg")
+			return list("left leg", LEG_LEFT, "groin", "left knee", "left hip", 60)
+		if ("r_leg")
+			return list("right leg", LEG_RIGHT, "groin", "right knee", "right hip", 60)
+		if ("l_foot")
+			return list("left foot", FOOT_LEFT, "l_leg", "left ankle", "left ankle", 60)
+		if ("r_foot")
+			return list("right foot", FOOT_RIGHT, "r_leg", "right ankle", "right ankle", 60)
 	return null
 
 // The stump of a lost hand, or of a lost arm, with nothing fitted yet; makes
