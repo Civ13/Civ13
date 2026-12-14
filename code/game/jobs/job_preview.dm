@@ -13,6 +13,7 @@
 
 /// The throwaway body a role's starting kit is tried on. It never has a place on the map.
 /mob/living/human/dummy/job_preview
+	should_save = FALSE
 
 // The parts of a player's saved appearance that a role's kit is drawn on. Null
 // when the round or the player asks for a random body.
