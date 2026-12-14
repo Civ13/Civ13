@@ -2474,6 +2474,8 @@ RECIPE: /material/plastic/,swim fins,/obj/item/clothing/shoes/swim_fins,3,120,0,
 RECIPE: /material/steel/,scuba set,/obj/item/pressure_tank/scuba,6,150,0,1,none,150,0,0,8,null
 RECIPE: /material/steel/,gas blending panel,/obj/structure/gas_blending_panel,15,200,1,1,production,150,0,0,8,null
 RECIPE: /material/steel/,saturation chamber,/obj/structure/saturation_chamber,40,300,1,1,production,150,0,0,8,null
+RECIPE: /material/steel/,recompression chamber,/obj/structure/recompression_chamber,25,250,1,1,production,150,0,0,8,null
+RECIPE: /material/electronics/,dive computer,/obj/item/dive_computer,2,100,0,1,none,150,0,0,8,null
 RECIPE: /material/aluminium/,atmospheric diving suit,/obj/item/clothing/suit/pressure_suit/diving/atmospheric,30,300,0,1,none,150,0,0,8,null
 RECIPE: /material/aluminium/,atmospheric diving helmet,/obj/item/clothing/head/pressure_helmet/diving/atmospheric,12,200,0,1,none,150,0,0,8,null
 RECIPE: /material/steel/,mountaineering boots,/obj/item/clothing/shoes/weather/climbing_boots,4,100,0,1,none,0,0,0,8,null

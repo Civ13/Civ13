@@ -453,7 +453,8 @@ var/global/list/node_grid_col_cache = null
 	// Scuba Diving (1940s aqualung) unlocks the dive mask, swim fins and scuba set.
 	register_research_node(new /datum/research_node("scuba_diving", "Scuba Diving", "Industrial", 305, 5, RESEARCH_MODE_ANALYSIS, list("submarines"), 6))
 	// Mixed-Gas Diving (1960s nitrox and helium mixes) unlocks the gas blending
-	// panel that fills dive tanks with nitrox or helitrox (ships/dive_gas_mixes.dm).
+	// panel that fills dive tanks with nitrox or helitrox (ships/dive_gas_mixes.dm)
+	// and the recompression chamber that cures the bends (ships/recompression.dm).
 	register_research_node(new /datum/research_node("mixed_gas_diving", "Mixed-Gas Diving", "Industrial", 340, 6, RESEARCH_MODE_ANALYSIS, list("scuba_diving","utilities"), 7))
 	// Atmospheric Diving Suits (1970s one-atmosphere hard suits) unlock the
 	// abyss-rated atmospheric diving suit and helmet (ships/dive_gas_mixes.dm).
@@ -1180,6 +1181,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/pressure_tank/scuba" = "scuba_diving",
 		"/obj/structure/gas_blending_panel" = "mixed_gas_diving",
 		"/obj/structure/saturation_chamber" = "saturation_diving",
+		"/obj/structure/recompression_chamber" = "mixed_gas_diving",
+		"/obj/item/dive_computer" = "electronic_computing",
 		"/obj/item/clothing/suit/pressure_suit/diving/atmospheric" = "atmospheric_diving",
 		"/obj/item/clothing/head/pressure_helmet/diving/atmospheric" = "atmospheric_diving",
 		"/obj/item/sub_hull_plating" = "naval_aviation",
