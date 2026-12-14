@@ -482,13 +482,16 @@ var/global/list/wild_bee_nests = list()
 
 /obj/item/weapon/beeswax
 	name = "beeswax"
-	desc = "A golden cake of rendered beeswax. Dip a rope wick into it to make a candle, or melt it with pitch for sealing wax."
+	desc = "A golden cake of rendered beeswax. Dip a rope wick into it to make a candle, melt it with pitch for sealing wax, or work it over food to seal it from the air."
 	icon = 'icons/farming/wild_bees.dmi'
 	icon_state = "beeswax"
 	w_class = ITEM_SIZE_TINY
 	flammable = TRUE
 
 /obj/item/weapon/beeswax/attackby(obj/item/W, mob/user)
+	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks) && user.a_intent != I_HARM)
+		wax_seal_food(W, src, user) // sealed_food.dm
+		return TRUE
 	if (treatable_cloth(W) && ishuman(user) && user.a_intent != I_HARM)
 		return cloth_wax(W, src, user)
 	if (istype(W, /obj/item/weapon/reagent_containers/glass) && W.reagents && W.reagents.get_reagent_amount("pitch") > 0)

@@ -3,9 +3,19 @@
 
 var/global/list/civ_generators = list()
 
+// A portable generator is crafted as its carried item (portable_generators.dm)
+// and gated like the generator it sets down into.
+/// Returns the generator type a crafted result_type stands for: the deployed type of a portable generator item, else result_type itself.
+/proc/civ_generation_built_type(result_type)
+	if (ispath(result_type, /obj/item/portable_generator))
+		var/obj/item/portable_generator/I = result_type
+		return initial(I.deploy_type)
+	return result_type
+
 // Earliest map age for a generator type; renewables set their own min_age.
 /// Returns the minimum map age needed to build the generator type result_type.
 /proc/civ_generation_min_age(result_type)
+	result_type = civ_generation_built_type(result_type)
 	if (ispath(result_type, /obj/structure/civ_generator))
 		var/obj/structure/civ_generator/G = result_type
 		return initial(G.min_age)
@@ -26,15 +36,17 @@ var/global/list/civ_generators = list()
 
 /// Returns TRUE when this generation type is available under the map's progression rules.
 /proc/civ_generation_era(result_type)
+	result_type = civ_generation_built_type(result_type)
 	return !(ispath(result_type, /obj/structure/civ_generator) || ispath(result_type, /obj/structure/reactor_fuel_processor)) || civ_generation_research_only(result_type) || (map && map.ordinal_age >= civ_generation_min_age(result_type))
 
 /// Returns TRUE when H may build the generation structure result_type.
 /proc/civ_generation_can_build(mob/living/human/H, result_type)
-	if (!(ispath(result_type, /obj/structure/civ_generator) || ispath(result_type, /obj/structure/reactor_fuel_processor)))
+	var/built_type = civ_generation_built_type(result_type)
+	if (!(ispath(built_type, /obj/structure/civ_generator) || ispath(built_type, /obj/structure/reactor_fuel_processor)))
 		return TRUE
 	if (H && H.stat == CONSCIOUS && H.getStat("crafting") >= 105 && demonstration_kit_allowed(H, "[result_type]"))
 		return TRUE // a crude experimental build for a demonstration (demonstrations.dm)
-	return H && H.stat == CONSCIOUS && civ_generation_era(result_type) && H.getStat("crafting") >= 105 && crafting_node_allowed(H, get_recipe_node_req("[result_type]"))
+	return H && H.stat == CONSCIOUS && civ_generation_era(built_type) && H.getStat("crafting") >= 105 && crafting_node_allowed(H, get_recipe_node_req("[result_type]"))
 
 /obj/structure/civ_generator
 	name = "electrical generator"
