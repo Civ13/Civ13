@@ -361,7 +361,7 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 	if (istype(I, /obj/item/stack/ore/sulphur))
 		return "sulfur"
 	if (istype(I, /obj/item/stack/ore/saltpeter))
-		return "potassium"
+		return "saltpeter"
 	if (istype(I, /obj/item/stack/ore/coal) || istype(I, /obj/item/stack/ore/charcoal))
 		return "carbon"
 	return null

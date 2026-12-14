@@ -19892,6 +19892,7 @@
 ":random_decimal": ["var/low, var/high", "Returns a random number between low and high with two decimal places."],
 ":random_zero_point_traits": ["datum/trait_random_source/random_source = null", "Picks a random set of traits whose costs add up to zero, or returns null if that is not possible."],
 ":rangefinder_report": ["mob/H, turf/T", "Returns the rangefinder message giving the distance, bearing and coordinates from H to turf T."],
+":reaction_flame_nearby": ["datum/reagents/holder, dist = 2", "Returns TRUE when an open flame burns within dist tiles of holder's container, held or worn ones included."],
 ":reactor_heat_sink_capacity": ["obj/O", "Returns the kW of heat object O can take from a reactor next to it."],
 ":read_aloud_listener": ["mob/living/human/L, mob/living/human/reader, node_id", "Returns TRUE when L can learn node_id by hearing reader read it aloud."],
 ":reagent_is_acid": ["id", "Returns TRUE when the reagent id is an acid."],
