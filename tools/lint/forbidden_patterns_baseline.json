@@ -376,7 +376,7 @@
       "code/modules/projectiles/projectile/cannon.dm": 4,
       "code/modules/projectiles/targeting/targeting_overlay.dm": 1,
       "code/modules/reagents/Chemistry-Machinery.dm": 5,
-      "code/modules/reagents/Chemistry-Recipes.dm": 2,
+      "code/modules/reagents/Chemistry-Recipes.dm": 1,
       "code/modules/reagents/reagent_containers/food.dm": 1,
       "code/modules/reagents/reagent_containers/food/drinks.dm": 1,
       "code/modules/reagents/reagent_containers/food/drinks/bottle.dm": 2,
