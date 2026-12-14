@@ -130,5 +130,6 @@ var/global/led_failures = 0
 	catch (var/exception/ex)
 		world.log << "LED LIGHT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		led_failures++
-	text2file("[led_failures ? "FAIL" : "PASS"]: LED light failures=[led_failures]", "result.txt")
+	world.log << "failures=[led_failures]"
+	text2file(led_failures ? "FAIL [led_failures] failures" : "PASS", "result.txt")
 	shutdown()

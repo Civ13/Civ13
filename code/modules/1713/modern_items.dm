@@ -18,6 +18,8 @@
 	layer = 3.95
 	var/brightness_color = null
 	var/lamp_inside = TRUE
+	/// TRUE when the fitted bulb is an LED bulb or tube, so it comes back out as one.
+	var/lamp_led = FALSE
 	var/lamp_broken = FALSE
 	var/ltype = "lbulb"
 /obj/structure/lamp/New()
@@ -40,6 +42,7 @@
 		var/obj/item/lightbulb/L = W
 		if (!L.broken && L.ltype == ltype)
 			to_chat(user, "You put the lightbulb in.")
+			lamp_led = L.led
 			qdel(W)
 			lamp_inside = TRUE
 			lamp_broken = FALSE
@@ -210,10 +213,15 @@
 		else
 			to_chat(user, "You remove the lightbulb.")
 			lamp_inside = FALSE
-			var/obj/item/lightbulb/LP = new/obj/item/lightbulb
-			LP.ltype = ltype
-			LP.icon_state = "[ltype]"
-			LP.update_icon()
+			var/bulb_path = /obj/item/lightbulb
+			if (lamp_led)
+				bulb_path = ltype == "ltube" ? /obj/item/lightbulb/tube/led : /obj/item/lightbulb/led
+			lamp_led = FALSE
+			var/obj/item/lightbulb/LP = new bulb_path
+			if (!LP.led)
+				LP.ltype = ltype
+				LP.icon_state = "[ltype]"
+				LP.update_icon()
 			user.put_in_active_hand(LP)
 		icon_state = "[base_icon]_empty"
 		update_icon()

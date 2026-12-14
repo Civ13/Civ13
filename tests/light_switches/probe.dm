@@ -91,5 +91,6 @@ var/global/ls_failures = 0
 	catch (var/exception/ex)
 		world.log << "LIGHT SWITCH EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		ls_failures++
-	text2file("[ls_failures ? "FAIL" : "PASS"]: light switch failures=[ls_failures]", "result.txt")
+	world.log << "failures=[ls_failures]"
+	text2file(ls_failures ? "FAIL [ls_failures] failures" : "PASS", "result.txt")
 	shutdown()

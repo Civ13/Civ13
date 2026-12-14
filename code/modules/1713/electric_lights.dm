@@ -116,6 +116,7 @@
 /// TRUE when a working bulb is fitted and the feeding cable powers it.
 /obj/structure/light_fixture/electric/proc/power_ok()
 	if (!bulb_fitted || bulb_broken)
+		release_feed()
 		return FALSE
 	if (!connect_feed())
 		return FALSE
@@ -234,6 +235,7 @@
 	if (bulb_fitted && !bulb_broken && prob(50))
 		bulb_broken = TRUE
 		lit = FALSE
+		release_feed()
 		update_fixture_light()
 		visible_message(SPAN_WARNING("\The [src]'s bulb shatters!"))
 		playsound(src, 'sound/effects/hit_on_shattered_glass.ogg', 70, TRUE)
