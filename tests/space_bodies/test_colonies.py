@@ -80,7 +80,8 @@ class GameContracts(unittest.TestCase):
         self.assertIn('#include "code\\modules\\space\\space_body_links.dm"', DME)
 
     def test_barren_surface_is_walked(self):
-        self.assertIn('edge_crossing_z = 2', BARREN)
+        self.assertIn('edge_crossing_z = 1', BARREN)
+        self.assertIn('cut_retired_levels = 1', BARREN)
 
 
 if __name__ == '__main__':

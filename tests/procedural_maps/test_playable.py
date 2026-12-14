@@ -204,7 +204,7 @@ class MoonSkinTests(unittest.TestCase):
         cls.folder.mkdir()
         cls.doc = bundle(barren_surface_preset("moon-t", 64, 80), cls.folder)
         cls.text, cls.report = playable.build(cls.folder, skin="moon")
-        _, cls.parsed, _ = parse_classic(cls.text)
+        _, cls.parsed, _ = parse_classic(cls.text, (1,))
 
     @classmethod
     def tearDownClass(cls):
@@ -219,7 +219,7 @@ class MoonSkinTests(unittest.TestCase):
         seen = set()
         for y, row in enumerate(cells):
             for x, c in enumerate(row):
-                atoms = self.parsed[(x + 1, y + 1, 2)].split(",")
+                atoms = self.parsed[(x + 1, y + 1, 1)].split(",")
                 self.assertEqual(playable.MOON_AREA, atoms[-1])
                 turf = [a for a in atoms if a.startswith("/turf/")][0]
                 if c["water"] in {"LAKE", "SEA"}:
@@ -245,18 +245,17 @@ class MoonSkinTests(unittest.TestCase):
             text, _ = playable.build(folder, skin="moon")
         self.assertEqual(text, shipped.read_text(encoding="utf-8"))
 
-    def test_shipped_maps_have_an_unformed_compiled_underground(self):
-        # z 1 is the retired compiled cave (retired_cave_z): unformed rock in
-        # the cave area, with only the map metadata kept on its cell.
-        cave = playable.UNFORMED + "," + playable.CAVE_AREA
+    def test_shipped_barren_maps_hold_the_surface_alone(self):
+        # Their retired cave level was cut (cut_retired_levels,
+        # docs/retired-level-cut.md): one level, the map metadata on the
+        # surface's south west corner, and no unformed rock left.
         for name, metadata in (("barren", playable.BARREN_METADATA), ("moon", playable.MOON_METADATA)):
             text = (Path(__file__).resolve().parents[2] / "maps" / "space" / (name + ".dmm")).read_text(encoding="utf-8")
-            _, layout, _ = playable.parse_classic(text)
-            underground = [recipe for (x, y, z), recipe in layout.items() if z == 1]
-            kept = [r for r in underground if r != cave]
-            self.assertEqual(1, len(kept), name)
-            self.assertTrue(kept[0].startswith(metadata + "{"), name)
-            self.assertTrue(kept[0].endswith("}," + cave), name)
+            _, layout, dims = parse_classic(text, (1,))
+            self.assertEqual([1], sorted(z for _, _, z in dims), name)
+            self.assertTrue(any(atom.startswith(metadata + "{") for atom in layout[(1, 1, 1)].split(",")), name)
+            self.assertFalse(any(playable.UNFORMED in recipe for recipe in layout.values()), name)
+            self.assertNotIn(" 2 ", " " + text.split('elevation_regions_text = "')[1].split('"')[0].replace("|", " | ") + " ", name)
 
     def test_shipped_barren_map_is_the_barren_0_world(self):
         shipped = Path(__file__).resolve().parents[2] / "maps" / "space" / "barren.dmm"
@@ -379,7 +378,7 @@ class BarrenSkinTests(unittest.TestCase):
         cls.folder.mkdir()
         cls.doc = bundle(barren_surface_preset("barren-t", 64, 80), cls.folder)
         cls.text, cls.report = playable.build(cls.folder, skin="barren")
-        _, cls.parsed, _ = parse_classic(cls.text)
+        _, cls.parsed, _ = parse_classic(cls.text, (1,))
         cls.cave = root / "cavern"
         cls.cave.mkdir()
         bundle(cavern_config(), cls.cave)
@@ -412,7 +411,7 @@ class BarrenSkinTests(unittest.TestCase):
         seen = set()
         for y, row in enumerate(cells):
             for x, c in enumerate(row):
-                atoms = self.parsed[(x + 1, y + 1, 2)].split(",")
+                atoms = self.parsed[(x + 1, y + 1, 1)].split(",")
                 self.assertEqual(playable.BARREN_AREA, atoms[-1])
                 turf = [a for a in atoms if a.startswith("/turf/")]
                 self.assertEqual(1, len(turf))
@@ -443,15 +442,14 @@ class BarrenSkinTests(unittest.TestCase):
                  if c["resource"] == "STONE" and [x, y, "SURFACE"] not in self.doc["starts"]]
         self.assertTrue(stone)
         for x, y in stone:
-            self.assertTrue(self.parsed[(x + 1, y + 1, 2)].startswith(playable.ROCK + ","))
+            self.assertTrue(self.parsed[(x + 1, y + 1, 1)].startswith(playable.ROCK + ","))
         self.assertEqual(len(stone), self.report["supplies"][playable.ROCK])
 
-    def test_starts_and_reserve_plane_are_kept(self):
+    def test_starts_are_kept_on_the_one_level(self):
         for x, y, layer in self.doc["starts"]:
-            self.assertIn('name = "JoinLateCiv"', self.parsed[(x + 1, y + 1, 2)])
-        for (x, y, z), recipe in self.parsed.items():
-            if z == 1:
-                self.assertTrue(recipe.endswith("/area/caribbean/void/caves"), recipe)
+            self.assertIn('name = "JoinLateCiv"', self.parsed[(x + 1, y + 1, 1)])
+        self.assertEqual({1}, {z for _, _, z in self.parsed})
+        self.assertFalse(any(recipe.endswith("/area/caribbean/void/caves") for recipe in self.parsed.values()))
 
     def test_barren_types_are_checked_and_bad_skins_refused(self):
         self.assertTrue(playable.verify_types(skin="barren"))

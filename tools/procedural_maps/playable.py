@@ -392,6 +392,20 @@ def apply_elevation(layout, profile, metadata=METADATA):
     return keys[0]
 
 
+def surface_only(layout):
+    """The surface level (z 2) moved down to z 1, the level under it dropped;
+    the map metadata moves onto the surface's south west corner."""
+    if not any(METADATA in recipe.split(",") for (x, y, z), recipe in layout.items() if z == 1):
+        raise ValueError("PLAYABLE_METADATA")
+    surface = {(x, y, 1): recipe for (x, y, z), recipe in layout.items() if z == 2}
+    if any(METADATA in recipe.split(",") for recipe in surface.values()):
+        raise ValueError("PLAYABLE_METADATA")
+    atoms = surface[(1, 1, 1)].split(",")
+    turf = next(i for i, atom in enumerate(atoms) if atom.startswith("/turf/"))
+    surface[(1, 1, 1)] = ",".join(atoms[:turf] + [METADATA] + atoms[turf:])
+    return surface
+
+
 def write_text(doc, layout, levels=(1, 2)):
     recipes = sorted(set(layout.values()))
     alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -420,11 +434,19 @@ def build(folder, catalog_root=None, lapse=DEFAULT_LAPSE, skin="native"):
     verify_types(catalog_root, skin)
     doc = read_json(folder / "map.ir.json")
     layout, counts = playable_layout(doc, skin)
-    profile = elevation_profile(doc, lapse)
+    if skin in BARREN_FAMILY:
+        # Barren worlds compile the surface alone, as z 1 (cut_retired_levels,
+        # docs/retired-level-cut.md): their old cave level is cut.
+        layout = surface_only(layout)
+        levels = (1,)
+        profile = elevation_profile(doc, lapse, levels={"SURFACE": 1})
+    else:
+        levels = (1, 2)
+        profile = elevation_profile(doc, lapse)
     apply_elevation(layout, profile, BARREN_FAMILY[skin][4] if skin in BARREN_FAMILY else METADATA)
-    text = write_text(doc, layout)
-    _, parsed, dims = parse_classic(text)
-    if parsed != layout or sorted(dims) != [[doc["width"], doc["height"], 1], [doc["width"], doc["height"], 2]]:
+    text = write_text(doc, layout, levels)
+    _, parsed, dims = parse_classic(text, levels)
+    if parsed != layout or sorted(dims) != [[doc["width"], doc["height"], z] for z in levels]:
         raise ValueError("PLAYABLE_LAYOUT_MISMATCH")
     report = {
         "schema": "civ13-playable-map/1",

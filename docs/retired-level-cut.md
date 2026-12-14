@@ -6,10 +6,18 @@ retired z 1: unformed rock that nothing reaches. On 2026-12-13 that level was
 cut from `maps/nomads/nomads_gaia.dmm`. Gaia's surface is now z 1, and the
 world has one compiled level plus any building levels it adds.
 
-Desert, Jungle and Mars (which the Moon inherits) still have their retired
-cave at z 1 under a z 2 surface (`retired_cave_z = 1`). They can follow the
-same way: set `cut_retired_levels`, cut the level from the file, move every
-z 2 setting to z 1, and run `cut-retired-level` on each region that runs them.
+Mars and the Moon followed on 2026-12-14: `maps/space/barren.dmm` and
+`maps/space/moon.dmm` are generated with the surface alone at z 1
+(`surface_only` in `tools/procedural_maps/playable.py`; the elevation rows
+name z 1), `/obj/map_metadata/nomads/barren` sets `cut_retired_levels = 1`,
+`edge_crossing_z = 1` and `season_dry_min_z = 1`, and the colony edge check
+reads z 1 (`tools/space_bodies/colonies.py`). The live Mars save needs
+`cut-retired-level.bat barren`; the Moon has no save yet.
+
+Desert and Jungle still have their retired cave at z 1 under a z 2 surface
+(`retired_cave_z = 1`). No region runs them. They can follow the same way: set
+`cut_retired_levels`, cut the level from the file, move every z 2 setting to
+z 1, and run `cut-retired-level` on each region that runs them.
 
 ## What changed in the code
 
