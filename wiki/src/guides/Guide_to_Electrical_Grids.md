@@ -102,7 +102,7 @@ Switching a time or daylight switch by hand holds it until the next change of th
 
 ## Power strips
 
-A **power strip** (Electricity, 2 copper) plugs into a wall outlet, pole or distribution transformer within that point's reach. Set it down and secure it with a wrench. Machines on the tiles around it plug into it, and clicking it switches them all on or off at once. Switched off, those machines stay off rather than drawing from the outlet. A strip cannot plug into another strip.
+A **power strip** (Electricity, 2 copper) plugs into a wall outlet, pole or distribution transformer within that point's reach. Set it down and secure it with a wrench. Machines on the tiles around it plug into it, and clicking it switches them all on or off at once. Switched off, those machines stay off rather than drawing from the outlet. A strip cannot plug into another strip. It can also plug into the sockets of a [portable generator](Guide_to_Power.md#portable-generators).
 
 ## AC frequency
 
