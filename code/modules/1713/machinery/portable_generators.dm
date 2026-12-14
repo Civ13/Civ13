@@ -77,14 +77,14 @@
 
 /obj/item/portable_generator/hand_crank
 	name = "hand-crank generator"
-	desc = "A small dynamo in an iron-bound box, with a folding crank. Set it down and turn the handle: it gives a little direct current for as long as someone keeps cranking. Use it in hand to set it down in front of you."
+	desc = "A small dynamo in an iron-bound box, with a folding crank. Use it in hand to set it down in front of you, then turn the handle: it gives a little direct current for as long as someone keeps cranking."
 	icon_state = "crank_item"
 	slot_flags = SLOT_BACK
 	deploy_type = /obj/structure/civ_generator/portable_crank
 
 /obj/item/portable_generator/petrol
 	name = "portable petrol generator"
-	desc = "A small gasoline engine and alternator in a tubular frame with a carry handle. Fill it with gasoline, set it down and pull the cord: it gives alternating current for about ten hours on a full tank. Use it in hand to set it down in front of you."
+	desc = "A small gasoline engine and alternator in a tubular frame with a carry handle. Fill it with gasoline, use it in hand to set it down in front of you and pull the cord: it gives alternating current for about ten hours on a full tank."
 	icon_state = "petrol_item"
 	w_class = ITEM_SIZE_HUGE
 	deploy_type = /obj/structure/civ_generator/portable_petrol
@@ -96,7 +96,7 @@
 
 /obj/item/portable_generator/solar
 	name = "folding solar kit"
-	desc = "Three solar modules that fold shut like a briefcase, with a small controller and sockets. Unfold it out of doors and it gives a little direct current in daylight. Use it in hand to set it down in front of you."
+	desc = "Three solar modules that fold shut like a briefcase, with a small controller and sockets. Use it in hand to unfold it in front of you, out of doors: it gives a little direct current in daylight."
 	icon_state = "solar_item"
 	slot_flags = SLOT_BACK
 	deploy_type = /obj/structure/civ_generator/solar/folding
