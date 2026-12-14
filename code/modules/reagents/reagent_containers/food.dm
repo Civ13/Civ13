@@ -148,6 +148,14 @@
 
 /// The age one minute adds where the food sits now; 0 while it is kept from ageing.
 /obj/item/weapon/reagent_containers/food/proc/food_decay_step()
+	if (istype(loc, /obj/item/sealed_food)) // wax or vacuum sealed: slower wherever the pack is (sealed_food.dm)
+		var/obj/item/sealed_food/P = loc
+		return P.sealed_step(food_decay_step_at(P.loc))
+	return food_decay_step_at(loc)
+
+/// The age one minute adds when the food sits in loc. The argument shadows the
+/// food's own loc, so a sealed pack can ask about the place the pack is in.
+/obj/item/weapon/reagent_containers/food/proc/food_decay_step_at(atom/loc)
 	if (istype(loc, /obj/structure/vending))
 		return 0
 	// Carried by a character kept away during an event (region_event.dm): its clock is stopped.
@@ -222,6 +230,8 @@
 		for (var/obj/item/weapon/reagent_containers/food/F in place)
 			if (F.decay > 0)
 				F.food_decay_recheck()
+		for (var/obj/item/sealed_food/P in place) // sealed packs keep at a share of the place's step
+			P.sealed_recheck()
 
 /// Food anywhere inside A (a character taken out of play, a crate) measures
 /// its decay again: what keeps it changed for everything A carries.

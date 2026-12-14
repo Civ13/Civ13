@@ -2826,6 +2826,7 @@
 #include "code\modules\1713\kept_hives.dm"
 #include "code\modules\1713\bee_gear.dm"
 #include "code\modules\1713\pollination.dm"
+#include "code\modules\1713\sealed_food.dm"
 #include "code\modules\1713\sealing_wax.dm"
 #include "code\modules\1713\secure_comms.dm"
 #include "code\modules\1713\mead.dm"
