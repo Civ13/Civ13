@@ -20,7 +20,10 @@ it. Version 2 writes the yard alone at z 1, and the map object carries
 `{cut_retired_levels = 1; season_dry_min_z = 1}`. Regenerated with the same
 berths and columns, the yard is identical tile for tile to the old z 2. The
 live map lives outside the repository (the `RAILYARD` region's `map`), so it is
-regenerated in place before `cut-retired-level.bat railyard`.
+regenerated in place before `cut-retired-level.bat railyard`. Regenerate it
+before railyard is staged or updated at this revision: the host keys a staged
+build on the revision, not on the external map, so a build staged earlier keeps
+the old two-level yard and the dry cut refuses it (`cut_retired_levels = 0`).
 
 Desert and Jungle still have their retired cave at z 1 under a z 2 surface
 (`retired_cave_z = 1`). No region runs them. They can follow the same way: set
