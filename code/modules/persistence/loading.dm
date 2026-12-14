@@ -1693,6 +1693,8 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 // Assumed resident set when the process memory cannot be read (no trusted
 // shell): a running world is rarely smaller, so the plan errs toward low-memory.
 #define PERSISTENCE_UNKNOWN_RESIDENT_MB 1024
+// Saved bytes per turf assumed for a level with no save on disk yet.
+#define PERSISTENCE_UNSAVED_TURF_BYTES 290
 
 /map_storage
 	var/datum/level_segment_writer/saving_segments
@@ -1797,18 +1799,31 @@ var/global/persistence_memory_probe_error
 	return length(digits) ? text2num(digits) : null
 
 // Bytes a full single-file save of the largest level would hold, from the
-// current generation on disk (index plus any segments of that level).
+// current generation on disk (index plus any segments of that level). A level
+// with nothing on disk yet (a fresh world or a newly added level) is estimated
+// from its turf count; counting it as empty let a fresh 2000x2000 level pick
+// the full-file save and run the 32-bit process out of memory.
 /proc/persistence_largest_level_bytes(directory = "map_saves/")
 	var/largest = 0
 	for(var/z = 1, z <= world.maxz, z++)
 		var/total = 0
-		if(fexists("[directory][z].sav")) total += length(file("[directory][z].sav"))
+		var/found = FALSE
+		if(fexists("[directory][z].sav"))
+			found = TRUE
+			total += length(file("[directory][z].sav"))
 		for(var/name in level_segment_files(directory, z))
+			found = TRUE
 			// A level stream is never materialised as a savefile tree.
 			if(name == "[z].stream.sav") continue
 			total += length(file("[directory][name]"))
+		if(!found) total = persistence_unsaved_level_bytes()
 		largest = max(largest, total)
 	return largest
+
+// Expected full-file size of a level that has never been saved. Measured on
+// flat orbit: about 290 bytes per vacuum turf, the cheapest turf there is.
+/proc/persistence_unsaved_level_bytes()
+	return world.maxx * world.maxy * PERSISTENCE_UNSAVED_TURF_BYTES
 
 // Decides once per world operation. "always" forces the low-memory path; a
 // positive limit enables it when the resident set plus the projected tree of
@@ -2343,6 +2358,7 @@ var/global/persistence_memory_probe_error
 #undef PERSISTENCE_SEGMENT_CACHE_NORMAL
 #undef PERSISTENCE_SAVEFILE_MEMORY_FACTOR
 #undef PERSISTENCE_UNKNOWN_RESIDENT_MB
+#undef PERSISTENCE_UNSAVED_TURF_BYTES
 
 // Unsaved cells of a sparse ground level held the baseline turf with every
 // saved field at its default; constructors may have changed some (random

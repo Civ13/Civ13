@@ -67,6 +67,23 @@ var/global/roundtrip_capture_failure = FALSE
 	map_storage.clear_bookkeeping()
 	qdel(original)
 	qdel(restored)
+// A level with nothing on disk is estimated from its turf count, never as 0:
+// a fresh big level otherwise picked the full-file save and ran out of memory.
+/proc/check_unsaved_level_estimate()
+	var/directory = "estimate_probe/"
+	var/estimate = persistence_unsaved_level_bytes()
+	check(estimate == world.maxx * world.maxy * 290, "unsaved level estimate is not 290 bytes per turf")
+	check(persistence_largest_level_bytes(directory) == estimate, "a level with no save counted as [persistence_largest_level_bytes(directory)] bytes")
+	// A saved level is measured from its file; the unsaved level 2 still counts.
+	text2file("x", "[directory]1.sav")
+	check(persistence_largest_level_bytes(directory) == estimate, "an unsaved level beside a small saved one was not estimated")
+	var/big = ""
+	for(var/i = 1, i <= estimate + 10, i++)
+		big += "x"
+	fdel("[directory]1.sav")
+	text2file(big, "[directory]1.sav")
+	check(persistence_largest_level_bytes(directory) == length(file("[directory]1.sav")), "a saved level larger than the estimate was not measured from disk")
+	fdel(directory)
 /world/OpenPort(port)
 	return ..("none")
 /world/New()
@@ -88,6 +105,7 @@ var/global/roundtrip_capture_failure = FALSE
 		check_save_transfers()
 		check_save_identity_and_snapshot()
 		check_value_format_2()
+		check_unsaved_level_estimate()
 		if(world.params["large"])
 			world.maxx = 500
 			world.maxy = 500
