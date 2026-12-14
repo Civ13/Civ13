@@ -11,6 +11,7 @@
 
 #define RECOMPRESSION_SECONDS_PER_BENDS 0.5 // treatment time a point of bends
 #define RECOMPRESSION_MIN_TIME (20 SECONDS)
+#define RECOMPRESSION_CHECK_STEP (5 SECONDS) // how often patient and power are checked
 #define DIVE_COMPUTER_NITROGEN_SAFE 60 // SCUBA_BENDS_SAFE in scuba.dm
 #define DIVE_COMPUTER_HELIUM_SAFE 30 // SCUBA_HELIUM_SAFE in scuba.dm
 
@@ -68,13 +69,24 @@
 	treating = TRUE
 	var/time = recompression_time(patient.bends)
 	user.visible_message(SPAN_NOTICE("[user] seals [patient == user ? "themselves" : patient] into \the [src] and starts the compressor."), SPAN_NOTICE("The chamber hisses up to pressure. The treatment takes about [round(time / 10)] seconds."))
-	var/ok = do_after(user, time, src)
-	// The compressor must still have power at the end, and the patient must still be in the chamber.
-	var/powered = ok && draw_cable_power()
+	// Run in short stretches: the patient must stay in the chamber and the
+	// compressor must keep its power the whole time.
+	var/ok = TRUE
+	var/powered = TRUE
+	var/left = time
+	while (left > 0)
+		var/step = min(left, RECOMPRESSION_CHECK_STEP)
+		if (!do_after(user, step, src) || QDELETED(patient) || get_dist(patient, src) > 1)
+			ok = FALSE
+			break
+		if (!draw_cable_power())
+			powered = FALSE
+			break
+		left -= step
 	treating = FALSE
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
-	if (!ok || QDELETED(patient) || get_dist(patient, src) > 1)
+	if (!ok)
 		return FALSE
 	if (!powered)
 		to_chat(user, SPAN_WARNING("\The [src] lost power and the treatment stopped."))
@@ -136,5 +148,6 @@
 
 #undef RECOMPRESSION_SECONDS_PER_BENDS
 #undef RECOMPRESSION_MIN_TIME
+#undef RECOMPRESSION_CHECK_STEP
 #undef DIVE_COMPUTER_NITROGEN_SAFE
 #undef DIVE_COMPUTER_HELIUM_SAFE
