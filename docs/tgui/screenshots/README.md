@@ -30,6 +30,7 @@ artifact on every tgui change; refresh the committed copy after a visible change
 | Factory monitor | `panel.tmpl` | 680 x 658 | [panel-readings.png](panel-readings.png) |
 | Prompt | `prompt.tmpl` | 420 x 240 | [prompt.png](prompt.png) |
 | Knapping (icon picker) | `picker.tmpl` | 470 x 550 | [picker.png](picker.png) |
+| Join round (icon picker with a side pane) | `picker.tmpl` | 860 x 720 | [picker-roles.png](picker-roles.png) |
 | Vending | `vending_machine2.tmpl` | 540 x 600 | [vending.png](vending.png) |
 | Recruitment | `recruitment_station.tmpl` | 520 x 961 | [recruitment.png](recruitment.png) |
 | Crafting | `crafting_window.tmpl` | 940 x 694 | [crafting.png](crafting.png) |
@@ -50,3 +51,7 @@ artifact on every tgui change; refresh the committed copy after a visible change
 | Character Setup, traits | `character_setup.tmpl` | 860 x 913 | [character-setup-traits.png](character-setup-traits.png) |
 | Character Setup, settings | `character_setup.tmpl` | 860 x 913 | [character-setup-settings.png](character-setup-settings.png) |
 | Spawn (admin) | `spawn_menu.tmpl` | 640 x 640 | [spawn-menu.png](spawn-menu.png) |
+
+`picker-roles.png` was captured on 2026-12-14 from the production bundle with the
+sprites and gear that `tests/tgui/role_picker_probe.dm` built on the pinned engine
+for the Russian Army Sergeant role; the role list and counts beside it are invented.
