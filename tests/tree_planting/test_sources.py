@@ -212,23 +212,28 @@ class Trees(unittest.TestCase):
         code = adapter.compile_proc(proc(FARM, '/obj/structure/farming/plant/proc/water_proc()'), water=True)
         plant = adapter.entity('/obj/structure/farming/plant/tree')
         # Drain is stubbed at 15 a minute; a dry crop wilts instead of dying, and rain is a full watering.
-        for weather, nearby, initial, expected, death, thirsty in (
-                ('', False, 80, 65, None, 0), ('', False, 1, 0, None, 1),
-                ('', True, 1, 80, None, 0), ('rain', True, 1, 80, None, 0),
-                ('rain', False, 1, 80, None, 0), ('rain', False, 75, 80, None, 0),
-                ('snow_storm', True, 80, 80, 'frozen', 0),
-                ('sandstorm', True, 80, 80, 'destroyed', 0)):
+        # Open water and rain are asked before a well; only a well that waters the crop is drawn on (crop_watering.dm).
+        for weather, nearby, initial, expected, death, thirsty, well, well_asked in (
+                ('', False, 80, 65, None, 0, False, 1), ('', False, 1, 0, None, 1, False, 1),
+                ('', True, 1, 80, None, 0, True, 0), ('rain', True, 1, 80, None, 0, True, 0),
+                ('rain', False, 1, 80, None, 0, True, 0), ('rain', False, 75, 80, None, 0, False, 0),
+                ('', False, 1, 80, None, 0, True, 1),
+                ('snow_storm', True, 80, 80, 'frozen', 0, True, 0),
+                ('sandstorm', True, 80, 80, 'destroyed', 0, True, 0)):
             thirst = []
+            asked = []
             state = dict(src=plant, loc=plant, area=State(icon_state=weather, climate='temperate'),
                          water=initial, max_water=80, winter_hardy=False, stage=6, death=None,
                          frost_plant_step=lambda: False, flood_plant_step=lambda: False,
                          crop_blight_step=lambda: False, crop_gene_water_saved=lambda _: 0,
-                         get_turf=lambda p: p, farming_has_freshwater=lambda _: nearby,
+                         get_turf=lambda p: p, farming_surface_freshwater=lambda _: nearby,
+                         crop_well_step=lambda climate: (asked.append(climate), well)[1],
                          weather_look_at=lambda _: weather, weather_heat_at=lambda _: False,
                          crop_water_drain=lambda climate: 15, max=max,
                          crop_thirst_step=lambda: thirst.append(True))
             result = adapter.execute(code, **state)
             self.assertEqual((result[1], result[3], len(thirst)), (expected, death, thirsty))
+            self.assertEqual(len(asked), well_asked, (weather, nearby, well))
 
     def test_shared_admission_production_predicates(self):
         body = proc(FARM, '/proc/tree_planting_error(')

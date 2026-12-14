@@ -58,6 +58,25 @@ class CropWateringSource(unittest.TestCase):
         fresh = proc(FARMING, '/proc/farming_has_freshwater(turf/plot)')
         self.assertIn('if (crop_well_waters(plot))', fresh)
         self.assertIn('#define CROP_WELL_RANGE 3', SRC)
+        self.assertIn('return farming_surface_freshwater(plot)', fresh)
+
+    def test_a_well_waters_out_of_what_it_holds(self):
+        # Open water and rain come first and are free; only then is a well asked, and it pays.
+        surface = WATER.index('if (farming_surface_freshwater(get_turf(src)))')
+        rain = WATER.index('if (findtext(falling, "rain") || falling == "monsoon")')
+        well = WATER.index('if (crop_well_step(A.climate))')
+        self.assertLess(surface, rain)
+        self.assertLess(rain, well)
+        self.assertLess(well, WATER.index('crop_water_drain(A.climate)'))
+        self.assertNotIn('farming_has_freshwater', WATER)
+        self.assertIn('#define CROP_WELL_WATERING 20', SRC)
+        need = proc(SRC, '/obj/structure/farming/plant/proc/crop_well_need(climate)')
+        self.assertIn('CROP_WELL_WATERING * crop_waterings_per_season(climate) / crop_season_minutes()', need)
+        draw = proc(SRC, '/proc/crop_well_draw(turf/plot, amount)')
+        self.assertLess(draw.index('W.dug_settle()'), draw.index('W.volume -= max(0, amount)'))
+        self.assertIn('W.volume < amount || W.heat_dried()', draw)
+        step = proc(SRC, '/obj/structure/farming/plant/proc/crop_well_step(climate)')
+        self.assertIn('if (wild || vstatic)\n\t\treturn crop_well_waters(plot)', step)
 
     def test_file_local_defines_are_undefined(self):
         for name in re.findall(r'(?m)^#define (\w+)', SRC):

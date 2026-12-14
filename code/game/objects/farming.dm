@@ -1284,6 +1284,12 @@
 		return FALSE
 	if (crop_well_waters(plot))
 		return TRUE
+	return farming_surface_freshwater(plot)
+
+/// Returns TRUE when liquid fresh water or a filled irrigation channel lies within two tiles of plot.
+/proc/farming_surface_freshwater(turf/plot)
+	if (!plot)
+		return FALSE
 	for (var/turf/floor/source in range(2, plot))
 		if (source.salty || istype(source, /turf/floor/beach/water/coastwater))
 			continue
@@ -1320,12 +1326,18 @@
 		set_dead("destroyed")
 		return
 
-	if (farming_has_freshwater(get_turf(src)))
+	// Open fresh water or a filled channel within two tiles waters the crop for nothing.
+	if (farming_surface_freshwater(get_turf(src)))
 		water = max_water
 		return
 
 	// Rain counts as a full watering.
 	if (findtext(falling, "rain") || falling == "monsoon")
+		water = max_water
+		return
+
+	// A well within three tiles waters it out of the water the well holds (crop_watering.dm).
+	if (crop_well_step(A.climate))
 		water = max_water
 		return
 
