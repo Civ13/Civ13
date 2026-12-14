@@ -45,3 +45,7 @@
 #define SHOCK_BURST_UNITS 5
 /// How long a soaked charge stays too damp to light.
 #define CHARGE_DAMP_TIME (5 MINUTES)
+/// Filler units a hand grenade holds; bigger charges need a verified account on persistent worlds.
+#define CHARGE_GRENADE_UNITS 15
+/// Charges one blasting machine or radio detonator can fire.
+#define MAX_WIRED_CHARGES 8

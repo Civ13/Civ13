@@ -35,6 +35,8 @@
 
 	if (istype(target, /obj/item/weapon/storage) || istype(target, /obj/item/clothing/accessory/storage) || istype(target, /obj/item/clothing/under))
 		return
+	if (!explosive_use_allowed(user, src))
+		return
 
 	to_chat(user, "Planting explosives...")
 	user.do_attack_animation(target)
