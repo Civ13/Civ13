@@ -3,8 +3,8 @@
 icons/obj/gas_works.dmi, 32x32: the items "gasbag", "gasbag_full",
 "cylinder_empty", "cylinder_hydrogen", "cylinder_helium", "cylinder_oxygen"
 and "gas_hose", and the machines "hydrogen_generator", "electrolysis_tank"
-and "water_gas_retort" (each with an "_on" state), "helium_separator" and
-"gas_compressor".
+and "water_gas_retort" (each with an "_on" state), "helium_separator",
+"gas_compressor" and "gas_blending_panel".
 
 icons/obj/gas_holder.dmi, 64x64: "gas_holder", "gas_holder_low" and
 "gas_holder_high", a gasometer whose bell sits at half height, sunk or risen.
@@ -536,6 +536,89 @@ def gas_compressor():
     return im
 
 
+# --- gas blending panel -----------------------------------------------------
+
+def handwheel(d, x, y):
+    """Five-pixel iron valve wheel on a brass spindle; (x, y) is its top left."""
+    d.ellipse((x, y, x + 4, y + 4), outline=IRON_DARK)
+    points(d, IRON_LIGHT, (x + 1, y), (x + 2, y), (x, y + 1))
+    points(d, IRON_MID, (x + 2, y + 1), (x + 1, y + 2), (x + 3, y + 2), (x + 2, y + 3))
+    d.point((x + 2, y + 2), fill=BRASS)
+
+
+def hose_stub(d, x, y0, y1, band):
+    """Short two-pixel hose hanging from a valve to a brass coupling."""
+    light = tuple(min(255, c + 36) for c in band[:3]) + (255,)
+    dark = tuple(int(c * 0.68) for c in band[:3]) + (255,)
+    d.rectangle((x - 1, y0, x + 2, y1), fill=STEEL_LINE)
+    d.line((x, y0, x, y1), fill=light if band != BAND_OXYGEN else (255, 255, 255, 255))
+    d.line((x + 1, y0, x + 1, y1), fill=band if band != BAND_OXYGEN else (196, 198, 198, 255))
+    d.point((x + 1, y1), fill=dark)
+    d.rectangle((x - 1, y1 + 1, x + 2, y1 + 3), fill=BRASS, outline=BRASS_DARK)
+    d.point((x, y1 + 1), fill=BRASS_LIGHT)
+
+
+def gas_blending_panel():
+    """Steel gauge board on two legs: an oxygen and a helium inlet, each with
+    its gauge, valve wheel and hose, a mix gauge between them, and a small
+    electric booster pump at the foot."""
+    im = blank()
+    d = ImageDraw.Draw(im)
+    # Legs and the floor rail.
+    for x in (4, 26):
+        d.rectangle((x, 19, x + 2, 29), fill=IRON, outline=STEEL_LINE)
+        d.line((x + 1, 20, x + 1, 28), fill=IRON_LIGHT if x == 4 else IRON_MID)
+    d.rectangle((2, 29, 30, 30), fill=IRON_DARK, outline=STEEL_LINE)
+    d.line((3, 29, 29, 29), fill=IRON)
+    for x in (5, 27):
+        d.point((x, 29), fill=IRON_LIGHT)
+    # The board, lit from the upper left, a rivet in each corner.
+    d.rectangle((3, 2, 29, 19), fill=STEEL, outline=STEEL_LINE)
+    d.line((4, 3, 28, 3), fill=STEEL_LIGHT)
+    d.line((4, 4, 4, 18), fill=STEEL_LIGHT)
+    d.line((28, 4, 28, 18), fill=STEEL_DARK)
+    d.line((5, 18, 28, 18), fill=STEEL_DARK)
+    points(d, STEEL_DARK, (5, 4), (27, 4), (5, 17), (27, 17))
+    # Brass manifold: a rail between the two valves, a riser to the mix gauge.
+    d.line((9, 13, 23, 13), fill=BRASS)
+    d.line((9, 14, 23, 14), fill=BRASS_DARK)
+    d.line((12, 13, 14, 13), fill=BRASS_LIGHT)
+    d.rectangle((16, 10, 17, 17), fill=BRASS)
+    d.line((17, 10, 17, 17), fill=BRASS_DARK)
+    # Gauges: oxygen, mix, helium.
+    gauge(d, 6, 5, (-1, -1))
+    gauge(d, 14, 5, (0, -1))
+    gauge(d, 22, 5, (1, -1))
+    for x in (8, 24):
+        d.line((x, 10, x, 11), fill=BRASS_DARK)
+    # Colour tabs over the inlet gauges, matching the cylinder bands.
+    d.line((7, 3, 9, 3), fill=BAND_OXYGEN)
+    d.line((23, 3, 25, 3), fill=BAND_HELIUM)
+    # Valve wheels and the hose under each.
+    handwheel(d, 6, 12)
+    handwheel(d, 22, 12)
+    hose_stub(d, 9, 20, 23, BAND_OXYGEN)
+    hose_stub(d, 21, 20, 23, BAND_HELIUM)
+    d.line((8, 17, 8, 19), fill=BRASS_DARK)
+    d.line((24, 17, 24, 19), fill=BRASS_DARK)
+    d.line((8, 19, 9, 19), fill=BRASS_DARK)
+    d.line((22, 19, 24, 19), fill=BRASS_DARK)
+    # Electric booster pump: iron case, cooling slots, a lamp and its cable.
+    d.rectangle((12, 20, 19, 28), fill=IRON, outline=STEEL_LINE)
+    d.line((13, 21, 18, 21), fill=IRON_LIGHT)
+    d.line((13, 22, 13, 27), fill=(126, 128, 134, 255))
+    d.line((18, 22, 18, 27), fill=IRON_MID)
+    for y in (23, 25):
+        d.line((14, y, 17, y), fill=IRON_DARK)
+    d.point((17, 27), fill=(120, 220, 110, 255))
+    d.point((14, 27), fill=NEEDLE)
+    d.rectangle((16, 18, 17, 19), fill=BRASS_DARK)
+    d.point((16, 18), fill=BRASS)
+    for x, y in ((20, 26), (21, 27), (22, 28), (23, 28), (24, 28)):
+        d.point((x, y), fill=RUBBER_LINE)
+    return im
+
+
 # --- gas holder -------------------------------------------------------------
 
 HOLDER_CX = 31.5
@@ -682,7 +765,7 @@ def gas_holder(state):
 WORKS_STATES = ('gasbag', 'gasbag_full', 'cylinder_empty', 'cylinder_hydrogen', 'cylinder_helium',
                 'cylinder_oxygen', 'gas_hose', 'hydrogen_generator', 'hydrogen_generator_on',
                 'electrolysis_tank', 'electrolysis_tank_on', 'water_gas_retort', 'water_gas_retort_on',
-                'helium_separator', 'gas_compressor')
+                'helium_separator', 'gas_compressor', 'gas_blending_panel')
 HOLDER_STATES = ('gas_holder', 'gas_holder_low', 'gas_holder_high')
 WORKS_COLUMNS = 5
 
@@ -705,7 +788,7 @@ def sheets():
     works = [gasbag(False), gasbag(True), cylinder(None), cylinder(BAND_HYDROGEN), cylinder(BAND_HELIUM),
              cylinder(BAND_OXYGEN), gas_hose(), hydrogen_generator(False), hydrogen_generator(True),
              electrolysis_tank(False), electrolysis_tank(True), water_gas_retort(False), water_gas_retort(True),
-             helium_separator(), gas_compressor()]
+             helium_separator(), gas_compressor(), gas_blending_panel()]
     holders = [gas_holder(state) for state in HOLDER_STATES]
     return ((WORKS, sheet_of(works, 32, WORKS_COLUMNS), description(32, WORKS_STATES)),
             (HOLDER, sheet_of(holders, 64, len(holders)), description(64, HOLDER_STATES)))

@@ -101,11 +101,18 @@
 /obj/item/pressure_tank/proc/refill_need()
 	return max(0, SUIT_TANK_SECONDS - air_seconds) * HABITAT_BREATH_PER_SECOND
 
+/// Returns the share of a full tank this tank is missing, from 0 to 1.
+/obj/item/pressure_tank/proc/missing_fraction()
+	return clamp((SUIT_TANK_SECONDS - air_seconds) / SUIT_TANK_SECONDS, 0, 1)
+
 // Adds air bought with this much oxygen; returns the oxygen used.
 /// Refills the tank from the given oxygen. Returns the amount used.
 /obj/item/pressure_tank/proc/refill(oxygen)
 	var/used = min(max(0, oxygen), refill_need())
 	air_seconds = min(SUIT_TANK_SECONDS, air_seconds + used / HABITAT_BREATH_PER_SECOND)
+	// Plain air turns a mixed tank back into air (dive_gas_mixes.dm).
+	if (used > 0 && gas_mix != DIVE_MIX_AIR)
+		set_gas_mix(DIVE_MIX_AIR)
 	return used
 
 /obj/item/pressure_suit_patch

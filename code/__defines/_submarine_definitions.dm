@@ -124,6 +124,11 @@
 #define SEA_ZONE_OPEN_MAX 16
 #define SEA_ZONE_DEEP_MAX 32
 
+// Diver breathing mixes (ships/dive_gas_mixes.dm). Saved on tanks: never rename.
+#define DIVE_MIX_AIR "air"
+#define DIVE_MIX_NITROX "nitrox"
+#define DIVE_MIX_HELITROX "helitrox"
+
 /// Lock-out air cost (submarine_air.dm)
 /// Bank air spent blowing the lock-out chamber dry.
 #define SUB_AIR_LOCKIN_COST 60

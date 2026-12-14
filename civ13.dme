@@ -1637,6 +1637,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\ships\sea_layer.dm"
 #include "code\modules\1713\machinery\modular_vehicles\ships\submarine_air.dm"
 #include "code\modules\1713\machinery\modular_vehicles\ships\seabed.dm"
+#include "code\modules\1713\machinery\modular_vehicles\ships\dive_gas_mixes.dm"
 #include "code\modules\1713\machinery\modular_vehicles\ships\free_diving.dm"
 #include "code\modules\1713\diving_bell.dm"
 #include "code\modules\1713\machinery\modular_vehicles\ships\scuba.dm"

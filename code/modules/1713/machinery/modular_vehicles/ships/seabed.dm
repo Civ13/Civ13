@@ -119,6 +119,7 @@
 		else
 			to_chat(src, SPAN_NOTICE("You are out on the seabed, in [sea_zone_name(zone)]."))
 		seabed_last_zone = zone
+	dive_gas_step(zone) // narcosis and oxygen fits (dive_gas_mixes.dm)
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
 	if (!istype(S) || S.integrity <= 0)
 		return
