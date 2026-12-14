@@ -38,7 +38,7 @@ class Saltpeter(unittest.TestCase):
             self.assertIn('result = "saltpeter"', body[:200])
 
     def test_every_powder_takes_saltpeter(self):
-        for path in ('gunpowder', 'gunpowder_charcoal', 'nitrocellulose', 'nitroglycerin', 'guncotton', 'chemsmoke'):
+        for path in ('gunpowder', 'gunpowder_charcoal', 'nitrocellulose', 'guncotton', 'chemsmoke'):
             self.assertIn('/datum/chemical_reaction/' + path + '/saltpeter\n', EXPL)
 
     def test_no_water_potassium_blast(self):
@@ -103,3 +103,30 @@ class Temperature(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Fillers(unittest.TestCase):
+    def test_nitroglycerin_needs_acid_cold_and_stirring(self):
+        body = RECIPES[RECIPES.index('/datum/chemical_reaction/nitroglycerin\n'):]
+        body = body[:body.index('\n/datum/', 1)]
+        self.assertIn('"nitric_acid" = 2', body)
+        self.assertIn('needs_stirring = TRUE', body)
+        self.assertIn('max_temp_c = 30', body)
+        self.assertNotIn('"potassium"', body)
+
+    def test_fillers_have_strength(self):
+        for rid in ('corned_powder', 'dynamite_paste', 'fulminate', 'picric_acid', 'tnt',
+                    'ammonium_nitrate', 'amatol', 'plastic_explosive', 'anfo'):
+            block = EXPL[EXPL.index('id = "%s"' % rid):]
+            self.assertIn('blast_strength =', block[:600], rid)
+            self.assertIn('/datum/chemical_reaction/%s\n' % rid, EXPL)
+
+    def test_incendiaries(self):
+        for rid in ('pitch_fire', 'thermite'):
+            block = EXPL[EXPL.index('id = "%s"' % rid):]
+            self.assertIn('incendiary = TRUE', block[:600], rid)
+
+    def test_flash_capped(self):
+        body = EXPL[EXPL.index('/proc/filler_flash('):]
+        self.assertIn('min(cap', body[:800])
+

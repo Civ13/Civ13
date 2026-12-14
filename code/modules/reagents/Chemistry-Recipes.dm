@@ -780,21 +780,18 @@ datum/admins/proc/print_chemical_reactions()
 	result_amount = 2
 /* Grenade reactions */
 
+// Glycerol nitrated in nitric acid over sulphuric acid, stirred and kept
+// cool. Warmer than 30 degrees it goes off (explosives_chemistry.dm).
 /datum/chemical_reaction/nitroglycerin
 	name = "Nitroglycerin"
 	id = "nitroglycerin"
 	result = "nitroglycerin"
-	required_reagents = list("glycerol" = 1, "potassium" = 1)
+	required_reagents = list("glycerol" = 1, "nitric_acid" = 2)
+	catalysts = list("sacid" = 2)
+	needs_stirring = TRUE
+	max_temp_c = 30
 	result_amount = 2
 	log_is_important = TRUE
-
-/datum/chemical_reaction/nitroglycerin/on_reaction(var/datum/reagents/holder, var/created_volume)
-	var/exloc = get_turf(holder.my_atom)
-	if (created_volume >= 20)
-		for (var/mob/living/human/H in range(exloc,3))
-			to_chat(H, "<big><span class = 'red'>The reagent begins to combust violenty, uh oh...</span></big>")
-		spawn(30)
-		explosion(exloc, 0, 1, 2, 6)
 
 /datum/chemical_reaction/nitrocellulose
 	name = "Nitrocellulose"
