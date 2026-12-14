@@ -571,7 +571,7 @@ obj/structure/religious/monument
 /// Fills in the grave. Returns FALSE when an occupant is buckled or pinned.
 /obj/structure/religious/grave/proc/cover_grave()
 	// The grave can't carry a seat or pin with its occupant. Refuse before moving anything.
-	for (var/mob/living/L in loc)
+	for (var/mob/living/L in storey_contents(loc, src))
 		if (!grave_takes(L))
 			continue
 		if (L.buckled || L.pinned.len)
@@ -580,15 +580,15 @@ obj/structure/religious/monument
 	icon_state = "grave_filled"
 	name = "grave"
 	desc = "A grave."
-	for (var/obj/structure/religious/remains/RMN in src.loc)
+	for (var/obj/structure/religious/remains/RMN in storey_contents(src.loc, src))
 		if (!grave_takes(RMN))
 			continue
 		RMN.forceMove(src)
-	for (var/obj/item/IT in src.loc)
+	for (var/obj/item/IT in storey_contents(src.loc, src))
 		if (!grave_takes(IT))
 			continue
 		IT.forceMove(src)
-	for (var/mob/living/ML in src.loc)
+	for (var/mob/living/ML in storey_contents(src.loc, src))
 		if (!grave_takes(ML))
 			continue
 		if (istype(ML, /mob/living/human))
@@ -598,7 +598,7 @@ obj/structure/religious/monument
 		else
 			ML.stat = DEAD
 			ML.forceMove(src)
-	for (var/obj/structure/closet/coffin/CF in src.loc)
+	for (var/obj/structure/closet/coffin/CF in storey_contents(src.loc, src))
 		if (!grave_takes(CF))
 			continue
 		CF.forceMove(src)

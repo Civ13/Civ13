@@ -822,7 +822,8 @@ class GuardTests(unittest.TestCase):
 class OperatingTableOccupancyTests(unittest.TestCase):
     def test_lying_patient_is_detected_even_after_a_standing_person(self):
         source = read('code/game/objects/structures/optable.dm')
-        env = {'typed_iter': lambda values, kind: [m for m in values if m.human]}
+        env = {'typed_iter': lambda values, kind: [m for m in values if m.human],
+               'storey_contents': lambda place, who: place}  # No lofts in this fixture.
         check = project(source, '/obj/structure/optable/proc/check_victim', 'src', env, True)
         standing = NS(human=True, lying=False)
         patient = NS(human=True, lying=True)
@@ -838,7 +839,8 @@ class OperatingTableOccupancyTests(unittest.TestCase):
     def test_table_occupancy_guard_uses_refreshed_patient(self):
         source = read('code/game/objects/structures/optable.dm')
         env = {'typed_iter': lambda values, kind: [m for m in values if m.human],
-               'get_turf': lambda obj: obj.loc, 'to_chat': lambda *args: None, 'usr': None}
+               'get_turf': lambda obj: obj.loc, 'to_chat': lambda *args: None, 'usr': None,
+               'storey_contents': lambda place, who: place}
         check = project(source, '/obj/structure/optable/proc/check_victim', 'src', env, True)
         table = NS(loc=[], victim=None)
         env['check_victim'] = lambda: check(table)

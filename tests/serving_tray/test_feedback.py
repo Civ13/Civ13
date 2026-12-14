@@ -67,7 +67,7 @@ class TraySpillTest(unittest.TestCase):
             '\t\t\tscatter_spilled_item(I)\n', attack)
         self.assertRegex(dropped, r'\n\tif \(ismob\(loc\)\)[^\n]*\n\t\treturn\n')
         self.assertIn(
-            '\tfor (var/obj/structure/table/T in loc)\n'
+            '\tfor (var/obj/structure/table/T in storey_contents(loc, src))\n'
             '\t\tfoundtable = TRUE\n', dropped)
         self.assertIn(
             '\toverlays.Cut()\n\n'

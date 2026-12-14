@@ -142,7 +142,7 @@
 /obj/structure/grid_panel/proc/panel_cable()
 	if (!anchored || !isturf(loc))
 		return null
-	for (var/obj/structure/cable/C in loc)
+	for (var/obj/structure/cable/C in storey_contents(loc, src))
 		if (!QDELETED(C) && C.conducts())
 			return C
 	return null
@@ -250,7 +250,7 @@
 /obj/structure/grid_panel/attackby(obj/item/W, mob/user)
 	var/mob/living/human/H = user
 	if (is_tool(W, TOOL_WRENCH) && istype(H) && !H.incapacitated() && within_reach(H, src))
-		if (!anchored && !(locate(/obj/structure/cable) in loc))
+		if (!anchored && !(storey_locate(/obj/structure/cable, loc, src)))
 			to_chat(H, "It needs a cable under it.")
 			return
 		anchored = !anchored

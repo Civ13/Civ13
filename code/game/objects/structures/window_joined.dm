@@ -382,7 +382,7 @@
 
 /// Glazes the frame with 3 sheets of glass held by user, keeping its family, height and sill.
 /obj/structure/window_frame/joined/proc/glaze_with(obj/item/stack/material/glass/S, mob/user)
-	if (locate(/obj/structure/simple_door/key_door/anyone/casement) in loc)
+	if (storey_locate(/obj/structure/simple_door/key_door/anyone/casement, loc, src))
 		to_chat(user, SPAN_WARNING("The frame already holds a casement. Take it down before fitting a fixed pane."))
 		return
 	if (S.amount < 3)
@@ -393,7 +393,7 @@
 		return
 	if (QDELETED(src) || QDELETED(S) || S.loc != user)
 		return
-	if ((locate(/obj/structure/window) in loc) || (locate(/obj/structure/simple_door/key_door/anyone/casement) in loc))
+	if ((storey_locate(/obj/structure/window, loc, src)) || (storey_locate(/obj/structure/simple_door/key_door/anyone/casement, loc, src)))
 		to_chat(user, SPAN_WARNING("The frame is no longer empty. You keep the glass."))
 		return
 	if (!S.use(3))
@@ -404,14 +404,14 @@
 
 /// Fills the opening back into a wall of its family with one piece of material.
 /obj/structure/window_frame/joined/proc/fill_in(obj/item/W, mob/user)
-	for (var/obj/structure/simple_door/D in loc)
+	for (var/obj/structure/simple_door/D in storey_contents(loc, src))
 		if (D.is_window_door())
 			to_chat(user, SPAN_WARNING("Take \the [D] down before filling in the opening."))
 			return
 	to_chat(user, SPAN_NOTICE("You start filling in the window opening..."))
 	if (!do_after(user, 50, src) || QDELETED(src))
 		return
-	for (var/obj/structure/simple_door/D in loc)
+	for (var/obj/structure/simple_door/D in storey_contents(loc, src))
 		if (D.is_window_door())
 			to_chat(user, SPAN_WARNING("Take \the [D] down before filling in the opening."))
 			return

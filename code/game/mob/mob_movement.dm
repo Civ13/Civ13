@@ -690,7 +690,7 @@
 		return
 
 	if (mob_is_living)
-		for (var/obj/structure/window_frame/W in mob.loc)
+		for (var/obj/structure/window_frame/W in storey_contents(mob.loc, mob))
 			mob.visible_message(SPAN_WARNING("[mob] starts climbing through the window frame."), SPAN_WARNING("You start climbing through the window frame."))
 			mob.canmove = FALSE
 			var/oloc = mob.loc
@@ -1120,7 +1120,7 @@
 				//Step on nerds in our way
 				if (mob_is_human)
 					if (H.a_intent == I_HARM)
-						for (var/mob/living/L in mob.loc)
+						for (var/mob/living/L in storey_contents(mob.loc, mob))
 							if (L.lying && L != H && !istype(L, /mob/living/simple_animal/mosquito)) // you could step on yourself, this fixes it - Kachnov
 								H.visible_message("<span class = 'danger'>[H] steps on [L]!</span>")
 								playsound(mob.loc, 'sound/effects/gore/fallsmash.ogg', 35, TRUE)
@@ -1134,7 +1134,7 @@
 //								sleep(STOMP_TIME)
 								break
 					else
-						for (var/mob/living/L in mob.loc)
+						for (var/mob/living/L in storey_contents(mob.loc, mob))
 							if (L.lying && L != H)
 								H.visible_message("<span class = 'warning'>[H] steps over \the [L].</span>", "<span class = 'warning'>You step over \the [L].</span>", "You hear a step.")
 

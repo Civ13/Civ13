@@ -58,7 +58,7 @@
 	spawn(400)
 		var/done = FALSE
 		var/msg_sent = FALSE
-		for (var/obj/item/weapon/reagent_containers/food/FD in src.loc)
+		for (var/obj/item/weapon/reagent_containers/food/FD in storey_contents(src.loc, src))
 			if (msg_sent == FALSE)
 				visible_message("The ants eat \the [FD]!")
 				msg_sent = TRUE

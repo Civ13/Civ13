@@ -150,7 +150,7 @@
 	if (!isturf(loc))
 		return
 
-	for (var/obj/item/I in loc)
+	for (var/obj/item/I in storey_contents(loc, src))
 		if ( I != src && !I.anchored && !istype(I, /obj/item/clothing/under) && !istype(I, /obj/item/clothing/suit) && !istype(I, /obj/item/projectile) )
 			var/add = carry_weight(I)
 			if (calc_carry() + add >= max_carry)
@@ -166,7 +166,7 @@
 		return
 
 	var/foundtable = FALSE
-	for (var/obj/structure/table/T in loc)
+	for (var/obj/structure/table/T in storey_contents(loc, src))
 		foundtable = TRUE
 		break
 

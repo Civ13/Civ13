@@ -72,7 +72,7 @@
 		clear_crop()
 	// The cable laid on the tray's own tile is still there; rejoin it.
 	if (anchored && isturf(loc))
-		for (var/obj/structure/cable/C in loc)
+		for (var/obj/structure/cable/C in storey_contents(loc, src))
 			powersource = C
 			C.connections |= src
 			break

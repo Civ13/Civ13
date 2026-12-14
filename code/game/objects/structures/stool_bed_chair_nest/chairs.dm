@@ -177,7 +177,7 @@
 		occupant.buckled = src
 		if (occupant && (loc != occupant.loc))
 			if (propelled)
-				for (var/mob/O in loc)
+				for (var/mob/O in storey_contents(loc, src))
 					if (O != occupant)
 						Bump(O)
 			else

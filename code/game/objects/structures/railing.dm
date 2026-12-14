@@ -89,7 +89,7 @@
 	var/Rturn = turn(dir, -90)
 	var/Lturn = turn(dir, 90)
 
-	for (var/obj/structure/railing/R in loc)
+	for (var/obj/structure/railing/R in storey_contents(loc, src))
 		if ((R.dir == Lturn) && R.anchored)
 			//LeftSide[1] = TRUE
 			check |= 32

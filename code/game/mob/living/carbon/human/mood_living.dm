@@ -131,7 +131,7 @@
 			. = max(., LIVING_BEDROLL)
 		else
 			. = max(., B.padding_material ? LIVING_BED + LIVING_PADDING : LIVING_BED)
-	if (. && locate(/obj/item/weapon/bedsheet) in T)
+	if (. && storey_locate(/obj/item/weapon/bedsheet, T, src))
 		. += LIVING_SHEET
 
 /mob/living/human/proc/sleep_comfort_name()

@@ -178,7 +178,7 @@
 /// Opens the generator's built-in sockets on its tile.
 /obj/structure/civ_generator/proc/portable_open_socket()
 	if (!portable_socket || QDELETED(portable_socket))
-		portable_socket = locate(/obj/structure/power_point/portable_socket) in loc
+		portable_socket = storey_locate(/obj/structure/power_point/portable_socket, loc, src)
 	if (!portable_socket)
 		portable_socket = new /obj/structure/power_point/portable_socket(loc)
 	var/obj/structure/power_point/portable_socket/S = portable_socket
@@ -192,7 +192,7 @@
 
 /// Closes the sockets: the machines on them lose this generator.
 /obj/structure/civ_generator/proc/portable_close_socket()
-	for (var/obj/structure/power_point/portable_socket/S in loc)
+	for (var/obj/structure/power_point/portable_socket/S in storey_contents(loc, src))
 		if (!S.owner || S.owner == src)
 			S.owner = null
 			qdel(S)

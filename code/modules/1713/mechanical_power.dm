@@ -298,7 +298,7 @@
 	drive_torque = 600
 
 /obj/structure/workshop_machine/mover/treadwheel/idle_reason()
-	for (var/mob/living/human/H in loc)
+	for (var/mob/living/human/H in storey_contents(loc, src))
 		if (!H.stat && !H.lying && !H.restrained())
 			return null
 	return "Nobody is treading it. Someone has to stand inside the wheel."

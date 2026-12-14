@@ -148,7 +148,7 @@
 		if (R.dir == dir && railing_join_partner(R))
 			return
 	// A corner on this tile: the north or south railing draws the post.
-	for (var/obj/structure/railing/built/R in loc)
+	for (var/obj/structure/railing/built/R in storey_contents(loc, src))
 		if (R.dir == side && railing_join_partner(R))
 			if (upright)
 				railing_join_add_post(end_letter, 0)

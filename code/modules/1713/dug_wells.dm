@@ -1211,7 +1211,7 @@
 /datum/craft_guard/well_fitting/refusal(mob/living/human/H, datum/stack_recipe/R, phase)
 	if (!ispath(R.result_type, /obj/structure/well_fitting))
 		return null
-	if (locate(/obj/structure/sink/well) in get_turf(H))
+	if (storey_locate(/obj/structure/sink/well, get_turf(H), H))
 		return null
 	return phase == CRAFT_GUARD_START ? "<span class='warning'>Build this standing on a lined well.</span>" : ""
 

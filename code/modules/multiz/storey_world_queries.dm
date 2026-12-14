@@ -21,3 +21,13 @@
 	if (!length(loft_pieces))
 		return TRUE
 	return storey_of(A) == storey_of(who)
+
+/// Returns what is on T on who's storey (storey_of), for a for-in loop over a tile; T itself while the world has no loft pieces.
+/proc/storey_contents(turf/T, atom/who)
+	if (!T || !length(loft_pieces))
+		return T
+	. = list()
+	var/own = storey_of(who)
+	for (var/atom/movable/A in T)
+		if (storey_of(A) == own)
+			. += A

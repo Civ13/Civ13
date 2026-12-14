@@ -369,7 +369,7 @@ var/global/list/nomads_fire_callbacks = list()
 		qdel(src)
 		return
 
-	for (var/mob/living/L in src.loc)
+	for (var/mob/living/L in storey_contents(src.loc, src))
 		if (!fire_reaches(L, src))
 			continue
 		L.adjustBurnLoss(rand(20, 40))

@@ -1716,14 +1716,14 @@
 	else if (recipe.result_type == /obj/structure/noose)
 		var/structurecheck = 0
 
-		for (var/obj/structure/structure in get_turf(H))
+		for (var/obj/structure/structure in storey_contents(get_turf(H), H))
 			if ((structure.density && !structure.low) || istype(structure, /obj/structure/bed))
 				if (!(structure.flags & ON_BORDER))
 					structurecheck = 2
 			else if (structurecheck == 0)
 				structurecheck = 1
 		if (structurecheck != 2)
-			for (var/obj/item/weapon/stool/stool in get_turf(H))
+			for (var/obj/item/weapon/stool/stool in storey_contents(get_turf(H), H))
 				structurecheck = 2
 
 		var/area/H_area = get_area(H)
@@ -1839,7 +1839,7 @@
 		produced = 4
 	// A well takes the place of the puddle it is built over; a dug hole is taken over by the lining (dug_wells.dm).
 	if (ispath(recipe.result_type, /obj/structure/sink/well))
-		for (var/obj/structure/sink/puddle/P in get_turf(H))
+		for (var/obj/structure/sink/puddle/P in storey_contents(get_turf(H), H))
 			if (!P.dug_depth)
 				qdel(P)
 	var/inpt = 50
@@ -1870,7 +1870,7 @@
 			return
 	if (recipe.result_type == /obj/structure/barbwire)
 		var/barbwire_amount = 0
-		for (var/obj/structure/barbwire/B in get_turf(user))
+		for (var/obj/structure/barbwire/B in storey_contents(get_turf(user), user))
 			barbwire_amount++
 		if (barbwire_amount >= 2)
 			to_chat(H, SPAN_WARNING("You cannot build more barbwire here."))

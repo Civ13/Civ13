@@ -697,7 +697,7 @@
 				new /obj/structure/window_frame/villafull(loc)
 				qdel(W)
 				qdel(src)
-	if (istype(W, /obj/item/stack/material/glass) && (locate(/obj/structure/simple_door/key_door/anyone/casement) in loc))
+	if (istype(W, /obj/item/stack/material/glass) && (storey_locate(/obj/structure/simple_door/key_door/anyone/casement, loc, src)))
 		to_chat(user, SPAN_WARNING("The frame already holds a casement. Take it down before fitting a fixed pane."))
 		return
 	if (istype(W, /obj/item/stack/material/glass))
@@ -707,7 +707,7 @@
 			if (do_after(user, 50, src))
 				if (QDELETED(src) || QDELETED(S) || S.loc != user)
 					return
-				if ((locate(/obj/structure/window) in loc) || (locate(/obj/structure/simple_door/key_door/anyone/casement) in loc))
+				if ((storey_locate(/obj/structure/window, loc, src)) || (storey_locate(/obj/structure/simple_door/key_door/anyone/casement, loc, src)))
 					to_chat(user, SPAN_WARNING("The frame is no longer empty. You keep the glass."))
 					return
 				if (!S.use(3))

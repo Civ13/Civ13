@@ -62,7 +62,7 @@
 
 /// Returns TRUE when someone is lying on the table.
 /obj/structure/optable/proc/check_victim()
-	for (var/mob/living/human/M in loc)
+	for (var/mob/living/human/M in storey_contents(loc, src))
 		if (M.lying)
 			return TRUE
 	src.victim = null

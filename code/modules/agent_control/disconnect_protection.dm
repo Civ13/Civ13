@@ -54,7 +54,7 @@
 	if (QDELETED(H) || H.client || H.persistence_owner_ckey != owner || !isturf(H.loc))
 		return null
 	var/obj/structure/bed/assigned
-	for (var/obj/structure/bed/B in H.loc)
+	for (var/obj/structure/bed/B in storey_contents(H.loc, H))
 		if (B.persistence_bed_owner_ckey == owner && !QDELETED(B))
 			if (assigned)
 				return null

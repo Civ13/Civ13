@@ -1310,7 +1310,7 @@
 		if (istype(holder.master_item, /obj/structure/dehydrator))
 			return FALSE
 	if (isturf(loc))
-		for (var/obj/structure/dehydrator/rack in loc)
+		for (var/obj/structure/dehydrator/rack in storey_contents(loc, src))
 			if (dehydrator_claimable_by(rack))
 				return FALSE
 	return TRUE

@@ -254,7 +254,7 @@ var/global/list/power_point_dirty_turfs
 			playsound(loc, 'sound/items/Ratchet.ogg', 100, TRUE)
 			to_chat(user, "<span class='notice'>You unfasten \the [src]; the machines around it lose its power.</span>")
 			return
-		if (!isturf(loc) || !(locate(/obj/structure/cable) in loc))
+		if (!isturf(loc) || !(storey_locate(/obj/structure/cable, loc, src)))
 			to_chat(user, "<span class='warning'>Lay a cable under \the [src] first.</span>")
 			return
 		anchored = TRUE

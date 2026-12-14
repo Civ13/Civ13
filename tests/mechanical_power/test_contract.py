@@ -114,7 +114,7 @@ class MechanicalPower(unittest.TestCase):
 
     def test_each_mover_names_what_turns_it(self):
         tread = proc_body(SOURCE, BASE + '/treadwheel/idle_reason()')
-        self.assertIn('for (var/mob/living/human/H in loc)', tread)
+        self.assertIn('for (var/mob/living/human/H in storey_contents(loc, src))', tread)
         self.assertIn('!H.stat && !H.lying && !H.restrained()', tread)
         self.assertIn('density = FALSE', type_block(BASE + '/treadwheel'))
         gin = proc_body(SOURCE, BASE + '/horse_gin/idle_reason()')

@@ -488,7 +488,7 @@ class ClassicCrateClose(unittest.TestCase):
                 self.assertEqual(turf.contents, [blocked_structure] + loose_items[moved:])
 
         large = A.extract(source, '/obj/structure/closet/crate/large/close')
-        self.assertIn('for (var/obj/structure/S in loc)', large)
+        self.assertIn('for (var/obj/structure/S in storey_contents(loc, src))', large)
         self.assertIn('S.forceMove(src)', large)
 
 

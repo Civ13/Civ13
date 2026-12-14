@@ -29,7 +29,7 @@
 		return
 	var/turf/T = get_step(mob, mob.dir)
 	var/mob/living/target = null
-	for(var/mob/living/L in T)
+	for(var/mob/living/L in storey_contents(T, mob))
 		if(L.stat != DEAD)
 			target = L
 			break

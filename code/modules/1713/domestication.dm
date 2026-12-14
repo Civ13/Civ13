@@ -59,7 +59,7 @@
 	if (!domesticable || wild || !isturf(loc))
 		return
 	var/family = domestic_family()
-	for (var/mob/living/simple_animal/A in loc)
+	for (var/mob/living/simple_animal/A in storey_contents(loc, src))
 		if (A != src && A.wild && A.stat != DEAD && A.domestic_family() == family)
 			make_wild()
 			return
