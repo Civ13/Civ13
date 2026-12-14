@@ -2146,8 +2146,6 @@ and additional details.**
 <table>
 <tbody>
 <tr>
-<td><img src="../images/window.png" title="5 wood"></td><td>
-<b>Wood</b></td>
 <td><img src="../images/window_medieval.png" title="4 wood on a wall frame (check Walls section)"></td><td>
 <b>Medieval</b></td>
 <td><img src="../images/window_shoji.png" title="1 paper sheet on a wall frame (check Walls section)"></td><td>
@@ -2156,10 +2154,6 @@ and additional details.**
 <b>Bamboo</b></td>
 <td><img src="../images/window_oriental.png" title="4 wood on a bamboo wall frame (check Walls section)"></td><td>
 <b>Oriental</b></td>
-<td><img src="../images/window_stone.png" title="5 stone"></td><td>
-<b>Stone</b></td>
-<td><img src="../images/window_stone_full.png" title="5 stone"></td><td>
-<b>Full stone</b></td>
 <td><img src="../images/window_villa.png" title="1 roman stucco on a stone window frame"></td><td>
 <b>Villa</b></td>
 </tr>
@@ -2194,18 +2188,20 @@ All three let you see through, and they hold up a roof like a wall does.
 
 - **Cut it into a finished wall.** Right-click a straight run of wall next to you and choose **Cut Window Opening**. A plank wall needs a hatchet or knife in your hand; a brick or stone brick wall needs a chisel or pickaxe. Pick the height, and you get one plank or brick back.
 - **Build it into a brick wall.** When the last course of a brick wall goes on, choose **Window**, **High Window** or **Low Window**.
+- **Craft a frame.** The **window** recipe (5 wood, Primitive Construction) makes a plank window frame, and the **stone window** recipe (5 stone, Stone Masonry) makes a stone brick one. Each also comes as a **high** and a **low** window. Place it in the wall run.
 
 **Using it:**
 
 - **Glaze it:** click the empty frame with 3 glass sheets. A crowbar takes the glass out again. A broken pane leaves the empty frame.
 - **Windowsill:** stand on the side you want it and click a middle window with one plank (plank walls) or one brick or stone brick. Put things on the sill by clicking it with them on Help intent.
 - **Fill it back in:** click the empty frame with one plank or brick and choose **Fill in the opening**. Take down any casement first. You get the sill back.
+- **Casements and shutters** fit these windows at every height (see below). You can't climb through a high casement, and you have to lie down to get through a low one.
 
 ### Opening windows and shutters
 
 | Item | Made from | Research | Goes on |
 | --- | --- | --- | --- |
-| Casement window | 4 glass | Glassworking | An empty plain, metal, stone, sandstone, marble or red sandstone frame |
+| Casement window | 4 glass | Glassworking | An empty plain, metal, stone, sandstone, marble or red sandstone frame, or an empty frame set in a wall |
 | Wooden shutters | 4 wood | Primitive Construction | Any window frame |
 | Iron shutters | 4 iron | Iron Smithing | Any window frame |
 
