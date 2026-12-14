@@ -81,6 +81,8 @@
 /datum/reagent/var/incendiary = FALSE
 // Goes off from a knock, a drop or a bullet (phase 5).
 /datum/reagent/var/shock_sensitive = FALSE
+/// Only goes off from a blasting cap, never a bare wick or flame.
+/datum/reagent/var/needs_cap = FALSE
 
 /datum/reagent/gunpowder
 	blast_strength = 1
@@ -205,6 +207,7 @@
 	reagent_state = SOLID
 	color = "#F2D21A"
 	blast_strength = 3.5
+	needs_cap = TRUE
 
 /datum/chemical_reaction/picric_acid
 	name = "Picric acid (benzene, nitric acid, heated)"
@@ -223,6 +226,7 @@
 	reagent_state = SOLID
 	color = "#E8D890"
 	blast_strength = 4
+	needs_cap = TRUE
 
 /datum/chemical_reaction/tnt
 	name = "TNT (toluene, nitric acid, heated)"
@@ -242,6 +246,7 @@
 	reagent_state = SOLID
 	color = "#F5F5F0"
 	blast_strength = 1
+	needs_cap = TRUE
 
 /datum/chemical_reaction/ammonium_nitrate
 	name = "Ammonium nitrate (ammonia, nitric acid)"
@@ -259,6 +264,7 @@
 	reagent_state = SOLID
 	color = "#D8CFA0"
 	blast_strength = 3.5
+	needs_cap = TRUE
 
 /datum/chemical_reaction/amatol
 	name = "Amatol (TNT, ammonium nitrate)"
@@ -294,6 +300,7 @@
 	reagent_state = SOLID
 	color = "#E6E2D2"
 	blast_strength = 5
+	needs_cap = TRUE
 
 /datum/chemical_reaction/plastic_explosive
 	name = "Plastic explosive (TNT, butyl rubber, diesel)"
@@ -312,6 +319,7 @@
 	reagent_state = SOLID
 	color = "#E8DCC0"
 	blast_strength = 2.5
+	needs_cap = TRUE
 
 /datum/chemical_reaction/anfo
 	name = "ANFO (ammonium nitrate, diesel)"

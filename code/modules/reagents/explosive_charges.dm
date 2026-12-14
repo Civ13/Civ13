@@ -25,6 +25,11 @@
 	var/datum/reagent/R = chemical_reagents_list ? chemical_reagents_list[id] : null
 	return R ? R.blast_strength : 0
 
+/// Returns TRUE when reagent id only goes off from a blasting cap.
+/proc/filler_needs_cap(id)
+	var/datum/reagent/R = chemical_reagents_list ? chemical_reagents_list[id] : null
+	return R ? R.needs_cap : FALSE
+
 /// Returns TRUE when reagent id is an incendiary filler.
 /proc/filler_is_incendiary(id)
 	var/datum/reagent/R = chemical_reagents_list ? chemical_reagents_list[id] : null
@@ -78,6 +83,10 @@
 	var/needs_wick = TRUE
 	/// Icon state while the wick burns.
 	var/lit_state = null
+	/// Has a blasting cap. High explosives only go off from one.
+	var/capped = FALSE
+	/// Has a clockwork time fuse.
+	var/time_fused = FALSE
 	var/tmp/atom/planted_on = null
 
 /obj/item/weapon/grenade/charge/persistence_runtime_var(key)
@@ -90,20 +99,56 @@
 		return
 	var/datum/reagent/R = chemical_reagents_list ? chemical_reagents_list[filler_id] : null
 	to_chat(user, "It is packed with [round(filler_units)] of [capacity] units of [R ? lowertext(R.name) : filler_id].")
-	if (needs_wick && !wicked)
+	if (needs_wick && !wicked && !time_fused)
 		to_chat(user, "It has no wick yet. Add a length of rope.")
+	if (capped)
+		to_chat(user, "A blasting cap is pressed into it.")
+	else if (filler_needs_cap(filler_id))
+		to_chat(user, "This filler only goes off from a blasting cap.")
+	if (time_fused)
+		to_chat(user, "A time fuse is fitted. Use it in hand to set it.")
 	if (anchored)
 		to_chat(user, "It is set in place.")
 
 /obj/item/weapon/grenade/charge/attack_self(mob/user)
-	// Lit with a flame, never by hand.
-	return
+	// Lit with a flame. Only a time fuse is set by hand.
+	if (!time_fused || active)
+		return
+	if (!filler_id || filler_units <= 0)
+		to_chat(user, SPAN_WARNING("\The [src] is empty."))
+		return
+	var/seconds = WWinput(user, "Set the time fuse in seconds.", "Time fuse", 30, "num")
+	if (!isnum(seconds) || user.get_active_hand() != src || active)
+		return
+	det_time = Clamp(round(seconds), 5, 300) * 10
+	to_chat(user, SPAN_DANGER("You set the time fuse for [det_time/10] seconds."))
+	activate(user)
+	icon_state = lit_state ? lit_state : initial(icon_state)
 
 /obj/item/weapon/grenade/charge/attackby(obj/item/W, mob/user)
 	if (active)
 		return TRUE
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
 		fill_from(W, user)
+		return TRUE
+	if (istype(W, /obj/item/weapon/blasting_cap))
+		var/obj/item/weapon/blasting_cap/C = W
+		if (capped)
+			to_chat(user, SPAN_WARNING("\The [src] already has a blasting cap."))
+		else if (!C.filled)
+			to_chat(user, SPAN_WARNING("Fill \the [C] with cap compound first."))
+		else
+			capped = TRUE
+			qdel(C)
+			to_chat(user, SPAN_NOTICE("You press the blasting cap into \the [src]."))
+		return TRUE
+	if (istype(W, /obj/item/weapon/time_fuse))
+		if (time_fused)
+			to_chat(user, SPAN_WARNING("\The [src] already has a time fuse."))
+		else
+			time_fused = TRUE
+			qdel(W)
+			to_chat(user, SPAN_NOTICE("You fit the time fuse to \the [src]."))
 		return TRUE
 	if (needs_wick && !wicked && istype(W, /obj/item/stack/material/rope))
 		var/obj/item/stack/material/rope/R = W
@@ -203,6 +248,12 @@
 		charge_fire(T, filler_units >= capacity ? 2 : 1)
 		qdel(src)
 		return
+	if (filler_needs_cap(filler_id) && !capped)
+		visible_message(SPAN_WARNING("\The [src] fizzles. The filler needs a blasting cap to go off."))
+		active = FALSE
+		icon_state = initial(icon_state)
+		wicked = FALSE
+		return
 	var/power = blast_power()
 	if (shaped && planted_on && !QDELETED(planted_on) && get_dist(T, planted_on) <= 1)
 		planted_on.ex_act(1.0)
@@ -220,6 +271,27 @@
 		playsound(T, explosion_sound, 100, TRUE)
 	charge_blast(T, power)
 	qdel(src)
+
+/// Fires the charge from a blasting machine or radio detonator. Returns TRUE if it went off.
+/obj/item/weapon/grenade/charge/proc/remote_fire(mob/user)
+	if (!capped || !filler_id || active)
+		return FALSE
+	active = TRUE
+	if (user)
+		firer = user
+	prime(user)
+	return TRUE
+
+// A blast nearby sets off a packed charge.
+/obj/item/weapon/grenade/charge/ex_act(severity)
+	if (!filler_id || filler_units <= 0 || active || QDELETED(src))
+		return ..()
+	if (filler_needs_cap(filler_id) && !capped && severity > 1)
+		return ..()
+	active = TRUE
+	spawn(rand(1, 4))
+		if (!QDELETED(src))
+			prime()
 
 /obj/item/weapon/grenade/charge/thunderclap
 	name = "thunderclap bomb"
@@ -319,3 +391,103 @@
 			user.put_in_hands(C)
 		return TRUE
 	return ..()
+
+// ---- initiators -----------------------------------------------------------
+
+/obj/item/weapon/blasting_cap
+	name = "blasting cap"
+	desc = "A small copper tube for cap compound. Pressed into a charge, it sets off high explosives that a wick alone cannot."
+	icon = 'icons/obj/grenade.dmi'
+	icon_state = "casing"
+	w_class = ITEM_SIZE_TINY
+	var/filled = FALSE
+
+/obj/item/weapon/blasting_cap/examine(mob/user)
+	. = ..()
+	to_chat(user, filled ? "It is filled with cap compound." : "It is empty.")
+
+/obj/item/weapon/blasting_cap/attackby(obj/item/W, mob/user)
+	if (!filled && istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
+		if (!W.reagents.has_reagent("fulminate", BLASTING_CAP_UNITS))
+			to_chat(user, SPAN_WARNING("You need [BLASTING_CAP_UNITS] units of cap compound."))
+			return TRUE
+		W.reagents.remove_reagent("fulminate", BLASTING_CAP_UNITS)
+		filled = TRUE
+		to_chat(user, SPAN_NOTICE("You fill \the [src] with cap compound."))
+		return TRUE
+	return ..()
+
+/obj/item/weapon/blasting_cap/ex_act(severity)
+	if (filled)
+		qdel(src)
+		return
+	return ..()
+
+/obj/item/weapon/time_fuse
+	name = "time fuse"
+	desc = "A clockwork timer that fires a charge after a set delay."
+	icon = 'icons/obj/grenade.dmi'
+	icon_state = "detonator"
+	w_class = ITEM_SIZE_SMALL
+
+/obj/item/weapon/blasting_machine
+	name = "blasting machine"
+	desc = "A plunger box with a wire reel. Touch it to capped charges to wire them, then press the plunger in hand to fire every wired charge in reach."
+	icon = 'icons/obj/grenade.dmi'
+	icon_state = "detonator"
+	w_class = ITEM_SIZE_NORMAL
+	/// Tiles the wire reaches.
+	var/reach = 10
+	var/list/wired = null
+
+/obj/item/weapon/blasting_machine/persistence_runtime_var(key)
+	return key == "wired" || ..()
+
+/obj/item/weapon/blasting_machine/examine(mob/user)
+	. = ..()
+	to_chat(user, "[LAZYLEN(wired)] charge(s) are wired to it. It reaches [reach] tiles.")
+
+/obj/item/weapon/blasting_machine/afterattack(atom/target, mob/user, proximity)
+	if (!proximity || !istype(target, /obj/item/weapon/grenade/charge))
+		return ..()
+	var/obj/item/weapon/grenade/charge/C = target
+	if (!C.capped)
+		to_chat(user, SPAN_WARNING("\The [C] needs a blasting cap first."))
+		return TRUE
+	LAZYINITLIST(wired)
+	if (C in wired)
+		wired -= C
+		to_chat(user, SPAN_NOTICE("You unhook \the [C]."))
+		return TRUE
+	wired += C
+	to_chat(user, SPAN_NOTICE("You wire \the [C] to \the [src]."))
+	return TRUE
+
+/obj/item/weapon/blasting_machine/attack_self(mob/user)
+	if (!LAZYLEN(wired))
+		to_chat(user, SPAN_WARNING("Nothing is wired to \the [src]."))
+		return
+	var/turf/here = get_turf(src)
+	var/fired = 0
+	for (var/obj/item/weapon/grenade/charge/C in wired.Copy())
+		if (QDELETED(C))
+			wired -= C
+			continue
+		var/turf/T = get_turf(C)
+		if (!T || !here || T.z != here.z || get_dist(here, T) > reach)
+			continue
+		wired -= C
+		if (C.remote_fire(user))
+			fired++
+	icon_state = "detonator_active"
+	spawn(10)
+		icon_state = initial(icon_state)
+	user.visible_message(SPAN_DANGER("[user] presses down \the [src]!"))
+	log_game("[key_name(user)] fired [fired] wired charge(s) with [src] at ([x],[y],[z])")
+	if (!fired)
+		to_chat(user, SPAN_WARNING("Nothing goes off. The wired charges are out of reach."))
+
+/obj/item/weapon/blasting_machine/radio
+	name = "radio detonator"
+	desc = "A handheld transmitter. Touch it to capped charges to pair them, then press the button to fire every paired charge in range."
+	reach = 30
