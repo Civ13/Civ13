@@ -300,13 +300,16 @@
 	to_chat(user, SPAN_NOTICE("You fill \the [src] with [lowertext(result[2])]."))
 	return result[1]
 
-// Ceiling lights need a roof or ceiling over the builder; wall lights need a
-// wall in front of the builder, which becomes the wall they hang on.
+// Ceiling lights need a roof or ceiling over the builder; wall lights and
+// light switches need a wall in front of the builder, which becomes the wall
+// they hang on.
 /datum/craft_guard/light_fixture_mount
 	order = 90
 	after_wait = TRUE
 
 /datum/craft_guard/light_fixture_mount/refusal(mob/living/human/H, datum/stack_recipe/R, phase)
+	if (ispath(R.result_type, /obj/structure/light_switch) && phase != CRAFT_GUARD_MENU) // light_switches.dm
+		return wall_mount_is_wall(get_step(get_turf(H), H.dir)) ? null : "Face the wall you want to put it on."
 	if (!ispath(R.result_type, /obj/structure/light_fixture) || phase == CRAFT_GUARD_MENU)
 		return null
 	var/obj/structure/light_fixture/F = R.result_type

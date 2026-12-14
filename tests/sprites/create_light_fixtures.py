@@ -10,21 +10,32 @@ flicker loop with a warm glow), "X_empty" is a candle holder with no candles.
 The 19th-century kerosene and gas lights have no "_empty" state; a gas flame
 burns steadier and whiter than a candle, with a blue base. The 20th-century
 electric lights are steady, so their "X_on" is a single frame with a cooler
-white glow, and their "X_empty" has no bulb or tube fitted.
+white glow, and their "X_empty" has no bulb or tube fitted. The 21st-century
+LED lights are steady too, with a cool white glow and plain white and grey
+steel bodies; their "X_empty" has no LED module fitted. The spare LED bulb and
+tube are items with a single state. The wall light switch has no glow and no
+"_empty": "light_switch" has its toggle down (off), "light_switch_on" has it up
+with a small lit indicator. Its plate sits at the tile edge facing its wall, at
+the same spot as wall_outlet in icons/obj/power_distribution.dmi, so the game's
+pixel offsets put outlets and switches in line on a wall face.
 
   ceiling (1 dir, all pixels in the top rows so a person below stays clickable)
     hanging_fat_lamp, hanging_bronze_lamp, candle_wheel, crystal_chandelier,
     kerosene_pendant, gasolier, electric_pendant, electric_chandelier,
-    tube_fitting
+    tube_fitting, led_panel, led_downlight
   wall (4 dirs in BYOND order S, N, E, W; the dir is the side the wall is on)
     wall_oil_lamp, candle_sconce, mirror_sconce, kerosene_wall_lamp, gas_bracket,
-    electric_sconce
+    electric_sconce, led_wall_light
+  wall switch (4 dirs as above; "X" off and "X_on" only, one frame, no glow)
+    light_switch
   floor (1 dir)
     bronze_lampstand, pricket_stand, floor_candelabrum, gas_standard,
-    electric_standard
+    electric_standard, led_street_lamp
   table / handheld (1 dir)
     clay_oil_lamp, rushlight, candlestick, brass_candelabrum,
     kerosene_table_lamp
+  items (1 dir, one state each, no "_on" or "_empty")
+    led_bulb, led_tube
 
 Run with Pillow to rebuild the sheet. `--check` verifies the committed sheet,
 `--preview <png>` writes an enlarged labelled review sheet. Released under
@@ -88,6 +99,12 @@ FLEX = [(66, 46, 34), (112, 84, 58)]
 CREAM = [(170, 142, 100), (208, 186, 144), (234, 218, 182), (248, 240, 214)]
 CREAM_LIT = [(236, 184, 108), (255, 222, 150), (255, 240, 192), (255, 252, 228)]
 SOCKET = (36, 26, 24)            # the dark mouth of an empty lampholder
+STEEL = [(84, 90, 100), (124, 132, 144), (166, 174, 186), (210, 216, 226)]
+LED_LENS = [(168, 178, 192), (212, 220, 230), (240, 244, 250)]  # shade, body, light
+LED_LIT = [(208, 226, 255), (244, 248, 255), (255, 255, 255)]
+LED_GLOW = (244, 248, 255)       # cool white, cooler than a filament bulb
+LED_CHIP = (238, 204, 92)        # the yellow phosphor of an unlit LED
+RECESS = [(24, 26, 32), (46, 50, 60)]      # an open ceiling recess, deep and near
 
 
 def X(d, s):
@@ -1169,6 +1186,205 @@ def electric_standard(a):
         a.flames.append((15.5, 14.5, 9.5, 160))
     a.outline()
 
+# ------------------------------------------------------------------ LED
+def led_cells(a, cells, flames):
+    """An LED lens or diffuser (pixel: 0 shade, 1 body, 2 light); with no module
+    fitted the opening is dark."""
+    pal = LED_LIT if a.on else LED_LENS
+    for (x, y), k in cells.items():
+        a.p(x, y, pal[k] if a.candles else RECESS[0])
+    if a.on:
+        a.glow = LED_GLOW
+        a.hot.update(cells)
+        a.flames.extend(flames)
+
+
+def led_panel(a):
+    """2020s: a flat square panel recessed in the ceiling, a white diffuser."""
+    x0, x1, y0, y1 = 7, 24, 1, 10
+    a.h(x0, x1, y0, ENAMEL[3])             # the white frame
+    a.h(x0, x1, y1, ENAMEL[1])
+    a.v(x0, y0, y1, ENAMEL[3])
+    a.v(x1, y0, y1, ENAMEL[1])
+    a.p(x0, y1, ENAMEL[2])
+    a.p(x1, y0, ENAMEL[2])
+    cells = {}
+    for y in range(y0 + 1, y1):
+        for x in range(x0 + 1, x1):
+            if a.on:
+                edge = x in (x0 + 1, x1 - 1) or y in (y0 + 1, y1 - 1)
+                cells[x, y] = 1 if edge else 2
+            else:                          # the frame's shadow, then a soft sheen
+                k = 0 if y == y0 + 1 or x == x0 + 1 else 1
+                if k and 3 <= (x - x0) + (y - y0) * 2 - 8 <= 5:
+                    k = 2
+                cells[x, y] = k
+    led_cells(a, cells, [(x, 6.5, 9.5, 190) for x in range(x0 + 1, x1, 2)])
+    if not a.candles:
+        a.h(x0 + 1, x1 - 1, y1 - 1, RECESS[1])     # the far side of the recess
+        a.h(x0 + 1, x1 - 1, y1 - 2, RECESS[1])
+        a.h(14, 17, 5, ENAMEL[1])          # the driver plug left hanging
+        a.h(14, 15, 5, ENAMEL[2])
+        a.v(18, 3, 5, STEEL[1])
+        for x in (x0 + 2, x1 - 2):         # the spring clips
+            a.p(x, 3, STEEL[2])
+    a.outline()
+
+
+def led_downlight(a):
+    """2020s: a small round downlight flush in the ceiling, a lens in a white rim."""
+    rim = [(13, 18), (11, 20), (10, 21), (10, 21), (10, 21), (10, 21), (11, 20), (13, 18)]
+    lens = {2: (14, 17), 3: (12, 19), 4: (12, 19), 5: (12, 19), 6: (12, 19), 7: (14, 17)}
+    for i, (lo, hi) in enumerate(rim):
+        a.shaded(lo, hi, 1 + i, ENAMEL, 2 if i < 4 else 1)
+    cells = {}
+    for y, (lo, hi) in lens.items():
+        for x in range(lo, hi + 1):
+            if a.on:
+                cells[x, y] = 2 if lo < x < hi and 2 < y < 7 else 1
+            else:
+                cells[x, y] = 0 if y == 2 or x == lo else 2 if y == 7 or x == hi else 1
+    led_cells(a, cells, [(15.5, 5.0, 10.5, 215)])
+    if a.candles and not a.on:
+        for x, y in ((15, 4), (16, 4), (15, 5), (16, 5)):      # the LED chip
+            a.p(x, y, LED_CHIP)
+        a.p(13, 3, LED_LENS[2])            # a glint on the lens
+    if not a.candles:
+        a.h(13, 18, 6, RECESS[1])
+        a.h(14, 17, 7, RECESS[1])
+        a.h(15, 16, 4, ENAMEL[1])          # the plug for the module
+        a.p(15, 4, ENAMEL[2])
+        a.p(17, 3, STEEL[1])
+    a.outline()
+
+
+def led_wall_light(a, d):
+    """2020s: a slim brushed-steel wall light that shines up and down the wall."""
+    if d == 'E':
+        a.v(31, 7, 14, STEEL[0])           # the wall plate seen edge on
+        a.v(30, 8, 13, STEEL[1])
+        for x, k in ((26, 3), (27, 2), (28, 2), (29, 1)):
+            a.v(x, 6, 15, STEEL[k])
+        a.h(26, 29, 15, STEEL[1])
+        a.p(26, 6, STEEL[3])
+        ends, xs = (5, 16), (27, 28)
+    else:
+        top = 4 if d == 'N' else 21
+        for y in range(top, top + 8):
+            a.shaded(13, 18, y, STEEL, 2)
+        a.h(14, 17, top + 7, STEEL[1])
+        a.p(18, top + 7, STEEL[0])
+        ends, xs = (top - 1, top + 8), (14, 17)
+    cells = {}
+    for y in ends:
+        for x in range(xs[0], xs[1] + 1):
+            cells[x, y] = 2 if a.on else 1 if x < xs[1] else 0
+    mid = (xs[0] + xs[1]) / 2.0
+    led_cells(a, cells, [(mid, ends[0] - 2.0, 7.0, 200), (mid, ends[1] + 2.0, 7.0, 200)])
+    a.outline()
+
+
+def led_street_lamp(a):
+    """2020s: a slender grey steel post, a flat LED head on a short arm."""
+    a.shaded(12, 19, 30, STEEL, 1)         # the base plate and its collar
+    a.shaded(13, 18, 29, STEEL, 2)
+    a.h(14, 17, 28, STEEL[1])
+    a.p(14, 28, STEEL[2])
+    a.v(15, 4, 27, STEEL[2])               # the post
+    a.v(16, 4, 27, STEEL[0])
+    a.p(15, 3, STEEL[2])
+    for y in (10, 18):                     # a highlight down its length
+        a.v(15, y, y + 4, STEEL[3])
+    a.h(16, 19, 2, STEEL[2])               # the arm
+    a.h(16, 19, 3, STEEL[1])
+    a.h(20, 28, 1, STEEL[3])               # the head
+    a.h(20, 28, 2, STEEL[2])
+    a.h(20, 28, 3, STEEL[1])
+    a.p(28, 1, STEEL[2])
+    a.v(28, 2, 3, STEEL[0])
+    a.p(20, 4, STEEL[1])
+    a.p(28, 4, STEEL[0])
+    cells = {(x, 4): (2 if a.on else 1 if x < 26 else 0) for x in range(21, 28)}
+    led_cells(a, cells, [(x, 6.0, 9.0, 190) for x in (22, 24, 26)])
+    a.outline()
+
+
+def led_bulb(a):
+    """2020s: a spare LED bulb, a frosted dome and white neck on a screw cap."""
+    dome = [(14, 17), (13, 18), (12, 19), (12, 19), (12, 19), (12, 19), (13, 18)]
+    for i, (lo, hi) in enumerate(dome):
+        for x in range(lo, hi + 1):
+            k = 0 if x >= hi - (1 if 1 < i else 0) or i == 6 else 2 if x <= lo + 1 or i == 0 else 1
+            a.p(x, 9 + i, LED_LIT[2] if k == 2 else LED_LENS[k + 1 if k else 0])
+    a.h(13, 15, 11, LED_LIT[2])            # the glint on the dome
+    a.p(13, 12, LED_LIT[2])
+    a.h(13, 18, 15, LED_LENS[0])           # the seam under the dome
+    a.shaded(13, 18, 16, ENAMEL, 1)        # the plastic neck
+    a.shaded(14, 17, 17, ENAMEL, 1)
+    for y in (18, 19, 20):                 # the screw cap and its thread
+        a.shaded(14, 17, y, TIN, 2 if y != 19 else 1)
+    a.h(15, 16, 21, TIN[0])                # the contact
+    a.outline()
+
+
+def led_tube(a):
+    """2020s: a spare LED tube lying aslant, its row of LEDs showing."""
+    a.p(24, 5, TIN[1])                     # the pins and end caps
+    a.h(23, 25, 6, TIN[2])
+    a.h(22, 26, 7, TIN[2])
+    a.p(22, 7, TIN[3])
+    a.p(26, 7, TIN[0])
+    for y in range(8, 23):
+        x = 29 - y
+        for i, c in enumerate((LED_LIT[2], LED_LENS[2], LED_LENS[2], LED_LENS[1], LED_LENS[0])):
+            a.p(x + i, y, c)
+        if y % 2 == 1:
+            a.p(x + 2, y, LED_CHIP)
+    a.h(6, 10, 23, TIN[2])
+    a.p(6, 23, TIN[3])
+    a.p(10, 23, TIN[0])
+    a.h(5, 9, 24, TIN[1])
+    a.h(6, 8, 25, TIN[1])
+    a.p(7, 26, TIN[0])
+    a.outline()
+
+
+def light_switch(a, d):
+    """1900s on: a cream wall plate with a dark toggle, down for off, up for on.
+    Placed like wall_outlet: centred on the edge of the tile that faces the wall."""
+    up = a.on
+    lamp = (255, 150, 60)                  # the indicator, lit only when on
+    if d in ('N', 'S'):
+        top = 2 if d == 'N' else 24        # the plate face is rows top..top + 6
+        for y in range(top, top + 7):
+            a.p(14, y, CREAM[3])
+            a.h(15, 16, y, CREAM[2])
+            a.p(17, y, CREAM[1])
+        a.h(14, 16, top, CREAM[3])
+        a.h(15, 17, top + 6, CREAM[1])
+        a.outline()
+        a.h(15, 16, top + 1, CREAM[0])     # the slot the toggle travels in
+        a.h(15, 16, top + 4, CREAM[0])
+        t = top + (1 if up else 3)
+        a.p(15, t, IRON[2])                # the toggle
+        a.p(16, t, IRON[1])
+        a.h(15, 16, t + 1, IRON[0])
+        a.p(15, top + 5, lamp if up else CREAM[0])
+    else:
+        for y in range(12, 19):            # the plate seen side-on, three wide
+            a.p(27, y, CREAM[3])
+            a.p(28, y, CREAM[2])
+            a.p(29, y, CREAM[1])
+        a.h(27, 28, 12, CREAM[3])
+        a.h(28, 29, 18, CREAM[1])
+        a.outline()
+        a.p(28, 13, CREAM[0])
+        a.p(28, 16, CREAM[0])
+        t = 13 if up else 15
+        a.p(28, t, IRON[2])
+        a.p(28, t + 1, IRON[0])
+        a.p(28, 17, lamp if up else CREAM[0])
+
 
 # name: (draw, has an "_empty" state, wall light, row limit)
 FIXTURES = {
@@ -1197,9 +1413,19 @@ FIXTURES = {
     'tube_fitting': (tube_fitting, True, False, CEILING_ROWS),
     'electric_sconce': (electric_sconce, True, True, SIZE),
     'electric_standard': (electric_standard, True, False, SIZE),
+    'led_panel': (led_panel, True, False, CEILING_ROWS),
+    'led_downlight': (led_downlight, True, False, CEILING_ROWS),
+    'led_wall_light': (led_wall_light, True, True, SIZE),
+    'led_street_lamp': (led_street_lamp, True, False, SIZE),
+    'led_bulb': (led_bulb, False, False, SIZE),
+    'led_tube': (led_tube, False, False, SIZE),
+    'light_switch': (light_switch, False, True, SIZE),
 }
 STEADY = {'electric_pendant', 'electric_chandelier', 'tube_fitting', 'electric_sconce',
-          'electric_standard'}      # electric light: "_on" is one frame
+          'electric_standard', 'led_panel', 'led_downlight', 'led_wall_light',
+          'led_street_lamp',        # electric light: "_on" is one frame
+          'light_switch'}           # a switch does not flicker either
+ITEMS = {'led_bulb', 'led_tube'}    # spare parts: one state, never lit
 DIRS = ['S', 'N', 'E', 'W']     # BYOND order for a 4-direction state
 
 
@@ -1218,7 +1444,8 @@ def build():
     """[(state, dirs, frames, [image, ...] in sheet order)]."""
     states = []
     for name, (_, empty, wall, _) in FIXTURES.items():
-        modes = [('', 'off'), ('_on', 'on')] + ([('_empty', 'empty')] if empty else [])
+        modes = [('', 'off')] if name in ITEMS else [('', 'off'), ('_on', 'on')]
+        modes += [('_empty', 'empty')] if empty else []
         for suffix, mode in modes:
             frames = FRAMES if mode == 'on' and name not in STEADY else 1
             dirs = DIRS if wall else [None]
@@ -1296,6 +1523,10 @@ def write_preview(path, states, scale=4):
         ('CEILING (1900s)', ['electric_pendant', 'electric_chandelier', 'tube_fitting']),
         ('WALL (1900s)', ['electric_sconce']),
         ('FLOOR (1900s)', ['electric_standard']),
+        ('CEILING, FLOOR (2020s LED)', ['led_panel', 'led_downlight', 'led_street_lamp']),
+        ('WALL (2020s LED)', ['led_wall_light']),
+        ('ITEMS (2020s LED)', ['led_bulb', 'led_tube']),
+        ('WALL SWITCH (down = off, up = on)', ['light_switch']),
     ]
     row_h = label + 14 + tile + pad
     width = 12 * (tile + pad) + pad
