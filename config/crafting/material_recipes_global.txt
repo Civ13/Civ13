@@ -4074,6 +4074,15 @@ RECIPE: /material/iron/,vent grille,/obj/structure/hvac_vent,1,40,0,1,constructi
 RECIPE: /material/iron/,warm-air furnace,/obj/structure/hvac_unit/furnace,15,200,0,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,air handler,/obj/structure/hvac_unit/air_handler,12,200,0,1,electrical,0,0,0,8,null
 
+// Electric room heating and air conditioning (room_climate.dm)
+RECIPE: /material/steel/,electric heater,/obj/structure/room_climate/electric_heater,4,60,0,1,electrical,0,0,0,8,null
+RECIPE: /material/steel/,oil-filled radiator,/obj/structure/room_climate/oil_radiator,6,80,0,1,electrical,0,0,0,8,null
+RECIPE: /material/steel/,storage heater,/obj/structure/room_climate/storage_heater,8,120,0,1,electrical,0,0,0,8,null
+RECIPE: /material/steel/,window air conditioner,/obj/structure/room_climate/window_ac,8,150,0,1,electrical,0,0,0,8,null
+RECIPE: /material/plastic/,split heat pump wall unit,/obj/structure/room_climate/split_indoor,4,120,0,1,electrical,0,0,0,8,null
+RECIPE: /material/steel/,split heat pump outdoor unit,/obj/structure/split_outdoor_unit,8,150,1,1,electrical,0,0,0,8,null
+RECIPE: /material/steel/,room thermostat,/obj/structure/room_thermostat,1,40,0,1,electrical,0,0,0,8,null
+
 // Postwar home appliances and music (postwar_home.dm)
 RECIPE: /material/steel/,air conditioner,/obj/structure/postwar_appliance/air_conditioner,10,150,1,1,electrical,130,0,0,8,null
 RECIPE: /material/steel/,ground-source heat pump,/obj/structure/ground_heat_pump,20,300,1,1,electrical,130,0,0,8,null

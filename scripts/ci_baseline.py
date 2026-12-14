@@ -931,6 +931,10 @@ SUITES = {
     'hvac_ducts': {'files': ('tests/hvac_ducts/test_sources.py',),
         'paths': ('tests/hvac_ducts/', 'code/modules/1713/hvac_ducts.dm', 'icons/obj/hvac.dmi',
             'tests/sprites/create_hvac.py')},
+    # Electric heaters, storage heaters, window and split air conditioning, room thermostats.
+    'room_climate': {'files': ('tests/room_climate/test_sources.py',),
+        'paths': ('tests/room_climate/', 'code/modules/1713/room_climate.dm', 'icons/obj/room_climate.dmi',
+            'tests/sprites/create_room_climate.py')},
     # Water towers, sand filters, chlorinators, leach fields and sewage works.
     'water_treatment_works': {'files': ('tests/water_treatment/test_sources.py',),
         'paths': ('tests/water_treatment/', 'code/modules/1713/water_treatment.dm', 'docs/water-treatment.md',
