@@ -19,6 +19,7 @@
 #define POWER_LV_LOSS_PER_TILE 0.002
 #define POWER_TIER_LOSS_STEP 100 // each tier up loses a hundredth as much
 #define POWER_DC_LINE_LOSS_FACTOR 0.7 // direct current has no reactive or skin loss
+#define POWER_ADAPTER_DRAW 1.1 // a plug-in adapter on the wrong current wastes a tenth
 
 // Line ratings (machinery/power_protection.dm): what a copper cable of each
 // tier carries before it overheats, in kW. Other metals carry less.

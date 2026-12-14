@@ -729,11 +729,12 @@ var/global/cable_identity_sequence = 0
 	// traverse at least once a second, so many consumers on one grid no longer
 	// each walk the whole component every check. Anything else, including an
 	// overloaded or unpowered component, takes the full traversal.
-	if (powersource.power_consumers[src] == powerneeded && runs_on_current(powersource.grid_current) && powersource.rebuild_time >= 0 && world.time - powersource.rebuild_time < 10 && powersource.powerflow > 0 && powersource.currentflow <= powersource.powerflow && powersource.reservation_engines_running())
+	var/need = cable_power_need() // power_current.dm: an adapter's loss
+	if (powersource.power_consumers[src] == need && runs_on_current(powersource.grid_current) && powersource.rebuild_time >= 0 && world.time - powersource.rebuild_time < 10 && powersource.powerflow > 0 && powersource.currentflow <= powersource.powerflow && powersource.reservation_engines_running())
 		grid_power_request_until = world.time + 50 // renew recent-demand telemetry on the fast path, too
 		return TRUE
 	// Validate capacity and publish the reservation atomically in one traversal.
-	return powersource.rebuild_supply(src, powerneeded)
+	return powersource.rebuild_supply(src, need)
 
 // Engines can be switched off by code that never notifies the grid, so the
 // fast path still sees a cut engine at once instead of up to a second late.

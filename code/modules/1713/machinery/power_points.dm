@@ -114,7 +114,7 @@ var/global/list/power_point_dirty_turfs
 
 /// Returns TRUE when O is a machine that needs power and this point can serve it.
 /obj/structure/power_point/proc/can_serve(obj/O)
-	return O && O != src && !istype(O, /obj/structure/power_point) && O.powerneeded > 0 && isturf(O.loc) && O.z == z && !storey_blocks(src, O) && get_dist(src, O) <= reach && powersource?.matches_wiring_mount(modular_wiring_frame(O.loc)) && line_clear(O)
+	return O && O != src && !istype(O, /obj/structure/power_point) && O.powerneeded > 0 && isturf(O.loc) && O.z == z && !storey_blocks(src, O) && get_dist(src, O) <= reach && powersource?.matches_wiring_mount(modular_wiring_frame(O.loc)) && line_clear(O) && !power_strip_claims(O, src)
 
 // The cable hook: a served machine reaches this point's cable from its reach.
 /obj/structure/power_point/power_point_serves(obj/O)

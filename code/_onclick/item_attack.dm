@@ -49,6 +49,9 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	// oil greases its moving parts (machine_slots.dm).
 	if (machine_click_maintain(src, A, user))
 		return TRUE
+	// A plug-in adapter fits an appliance that runs on one current only (power_strips.dm).
+	if (power_adapter_attackby(src, A, user))
+		return TRUE
 	resolved = A.attackby(src, user, icon_x, icon_y)
 	if (resolved)
 		return TRUE
