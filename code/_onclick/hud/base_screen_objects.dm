@@ -1048,8 +1048,8 @@
 //-----------------------mov_intent END------------------------------
 //-----------------------stance------------------------------
 // Stance only: standing, crouched, prone (stance_speed.dm). Left-click lowers
-// the body one level, right-click raises it; the speed button beside it picks
-// walk, run or sprint.
+// the body one level and stands it back up from prone, right-click raises it;
+// the speed button beside it picks walk, run or sprint.
 /obj/screen/stance
 	name = "stance"
 
@@ -1061,7 +1061,12 @@
 	if (!istype(C) || C.stat == DEAD)
 		return
 	var/list/P = params2list(params)
-	C.step_stance(P["right"] ? -1 : 1)
+	if (P["right"])
+		C.step_stance(-1)
+	else if (C.current_stance() == "prone")
+		C.set_stance("stand")
+	else
+		C.step_stance(1)
 	update_icon()
 	return TRUE
 
