@@ -1,7 +1,8 @@
 # Lighting
 
 Before electricity, homes are lit by fire. Fat and oil lamps come first, then
-candle holders, chandeliers and sconces, then kerosene and gas lights. All of these are built from the
+candle holders, chandeliers and sconces, then kerosene and gas lights, and
+finally electric lights. All of these are built from the
 **lighting** crafting category, and every era has something to hang from the
 ceiling, fix to a wall, stand on the floor or set on a table.
 
@@ -26,8 +27,10 @@ Click a dark fixture with an empty hand to take a candle out. Click a lit one to
 put it out. Alt-click a candlestick or candelabrum to take a candle out of it.
 
 Oil fixtures are filled from an open container of lard, fat oil, olive oil or
-another plant oil. Most bronze and clay lamps also take kerosene. The rushlight
-burns only lard or fat oil. Pour the oil in, light the lamp, and it burns until the oil runs out.
+another plant oil. Most bronze and clay lamps also take kerosene. A rushlight is
+fatted with lard, fat oil or plant oil. Its grass cuttings come from cutting
+grass with a sharp knife or flint; the cut ground grows grass again in spring
+unless a floor, road, roof or building is put over it. Pour the oil in, light the lamp, and it burns until the oil runs out.
 
 ## Kerosene and gas
 
@@ -39,6 +42,32 @@ tiles, the same supply as gas street lamps. Light them with a flame. They burn
 a little gas each minute and go out when the holder runs dry. Examine one to
 see how far away its gas holder is.
 
+## Electric lights
+
+Electric lights take a lightbulb, or a light tube for the tube fitting. Each
+one draws power from the cable on its own tile: a cable run through the
+ceiling above, under the floor or buried in the ground all count. A wall light
+can also use the cable running through the wall behind it. That way no wire
+has to show in the room.
+
+Use an empty hand on the light to switch it on or off. If the grid can't
+supply it, it stays dark while switched on and comes back on by itself when
+power returns. Alt-click a light that is switched off to take its bulb out.
+
+## Hiding cables and pipes
+
+On help intent, a tool hides a cable or pipe on your tile:
+
+- **Crowbar:** lifts a built floor (wood, stone or any upper storey) and lays it underneath.
+- **Shovel:** buries it in open ground such as dirt, grass or sand. This is how street lamps are fed.
+- **Hammer:** runs a cable through the ceiling. This only works indoors or under a roof, and only for cables.
+
+Hidden cables and pipes keep working, and nobody can see, click or cut them.
+Use the same tool on the tile again to open them up. To see the hidden runs
+near you for 30 seconds, use **Trace hidden runs** with a cable coil or wire
+cutters in hand. Covered stone and brick drains can also run through a wall
+chase, so a sink's drain doesn't have to cross the floor.
+
 ## Recipes
 
 | Light | Kind | Material | Research | Also needs |
@@ -48,7 +77,7 @@ see how far away its gas holder is.
 | Wall lamp bracket | Wall, oil | 2 clay | Pottery & Cookware | |
 | Hanging bronze lamp | Ceiling, oil | 4 bronze | Bronze Working | 1 rope |
 | Bronze lampstand | Floor, oil | 5 bronze | Bronze Working | |
-| Rushlight | Carried | 1 iron | Workshops | |
+| Rushlight | Carried, fat | 1 wood | Primitive Construction | 2 grass cuttings |
 | Candlestick | Table, 1 candle | 1 iron | Workshops | |
 | Candle sconce | Wall, 1 candle | 1 iron | Workshops | |
 | Pricket stand | Floor, 3 candles | 3 iron | Workshops | |
@@ -63,6 +92,11 @@ see how far away its gas holder is.
 | Gasolier | Ceiling, gas | 6 brass | Factories | 3 glass |
 | Gas wall bracket | Wall, gas | 2 brass | Factories | 1 glass |
 | Gas standard lamp | Floor, gas | 4 iron | Factories | 1 glass |
+| Ceiling pendant light | Ceiling, electric | 2 iron | Utilities | 1 glass, 1 copper |
+| Electric chandelier | Ceiling, electric | 6 brass | Utilities | 5 glass, 2 copper |
+| Electric wall sconce | Wall, electric | 2 brass | Utilities | 1 glass, 1 copper |
+| Electric standard lamp | Floor, electric | 3 iron | Utilities | 1 cloth, 1 copper |
+| Fluorescent tube fitting | Ceiling, electric | 2 steel | Modern Construction | 1 copper |
 
 The crystal chandelier throws the widest light of any of these, with the gasolier close behind. The mirrored
 sconce's glass makes two candles light more of the room.
