@@ -25,7 +25,7 @@ The bench, dispenser and burner are offered in global and Carib catalogs through
 
 ## Elements from ore
 
-An empty extraction kit also purifies ore into its element. Use the kit on a stack of iron ore (or sponge or pig iron), silver, gold, copper, tin, calamine, lead, uranium, coal, charcoal, sulphur, saltpeter or bauxite. Each use takes **one** ore from the stack and fills the kit with **5 units**. Saltpeter gives 2.5 potassium and 2.5 nitrogen. The rest of the stack stays, so empty the kit and use it again for more.
+An empty extraction kit also purifies ore into its element. Use the kit on a stack of iron ore (or sponge or pig iron), silver, gold, copper, tin, calamine, lead, uranium, coal, charcoal, sulphur, saltpeter or bauxite. Each use takes **one** ore from the stack and fills the kit with **5 units**. Saltpeter ore gives 5 units of saltpeter (see [Saltpeter](#saltpeter)). The rest of the stack stays, so empty the kit and use it again for more.
 
 ## Elements from water, salt and lime
 
@@ -119,6 +119,45 @@ Strip bark from a willow tree with a knife and steep one strip in an open contai
 
 **Penicillin** (10 enzyme + 1 acetone makes 5) mixes in any beaker, and a powered reaction vessel can also run it as a recipe to brew it in bulk. **Prontosil (sulfa)** is a heated bench recipe: select it with 1 benzene, 1 sulphuric acid and 1 ammonia while the laboratory burner heats the bench beaker to get 2 prontosil, or run it in a reaction vessel. It does not form in a loose beaker. See the [Guide to Medical](Guide_to_Medical.md#wound-infections) for what each one treats.
 
+## Temperature and stirring
+
+Every container has a temperature. Examine it to see whether it feels cold, warm or hot. It drifts back to room temperature on its own, losing half the difference every minute.
+
+- **Heat** a container by holding it over an open flame (campfire, brazier, oven, furnace, lit torch) on **grab** intent. Each go takes 3 seconds and warms it by 25 °C, up to 250 °C. A beaker on a heated reaction bench sits at a boil (100 °C).
+- **Cool** a container by holding it against snow, ice, a block of ice or open water on **grab** intent. Each go cools it by 15 °C, down to 0 °C.
+- **Stir** an open glass container by using a stirring rod or a spoon on it. Stirring lasts 10 seconds, so add the last ingredient and stir straight away. A stirring rod is made from 1 glass (Apothecary).
+
+Some reactions only run when the mixture is warm enough or stirred. Some have a safe upper limit: past it, most mixtures froth and boil over and lose half of each ingredient. Nitroglycerin bursts instead.
+
+## Saltpeter
+
+Saltpeter is its own reagent. Get it from saltpeter ore with an extraction kit, by putting saltpeter ore into an open barrel (3 units per ore), or by mixing 2 dung (or fertiliser) with 1 urine. It replaces potassium in gunpowder, guncotton, nitrocellulose and chemsmoke, and those recipes still accept potassium. To get potassium from saltpeter, select **Potassium (saltpeter, heated)** on a heated reaction bench: 2 saltpeter makes 1 potassium.
+
+Water and potassium no longer explode on contact. Gunpowder only goes off when an open flame is within two tiles as it forms, such as a torch, a lit match, a cigarette or a campfire.
+
+## Explosives and incendiaries
+
+The fillers below are mixtures that you pack into bombs and charges. The [Guide to Explosives](Guide_to_Explosives.md) covers the casings, fuses and detonators.
+
+| Filler | Ingredients | Conditions | Makes |
+| --- | --- | --- | --- |
+| Corned powder | 3 gunpowder, 1 water | Stirred, 40 to 120 °C. Hotter and it flashes off. | 3 |
+| Pitch fire | 2 pitch, 1 fat oil | At least 60 °C | 3 |
+| Nitroglycerin | 1 glycerol, 2 nitric acid, with 2 sulphuric acid present | Stirred, 30 °C or below. Warmer and it bursts. | 2 |
+| Dynamite paste | 2 nitroglycerin, 1 ash | Stirred | 3 |
+| Cap compound | 1 mercury, 2 nitric acid, 2 ethanol | Stirred | 1 |
+| Picric acid | 1 benzene, 3 nitric acid, with 2 sulphuric acid present | At least 60 °C | 2 |
+| TNT | 1 toluene, 3 nitric acid, with 2 sulphuric acid present | 80 to 150 °C | 2 |
+| Ammonium nitrate | 1 ammonia, 1 nitric acid | None | 2 |
+| Amatol | 1 TNT, 1 ammonium nitrate | At least 80 °C | 2 |
+| ANFO | 6 ammonium nitrate, 1 diesel | None | 7 |
+| Plastic explosive | 3 TNT, 1 butyl rubber, 1 diesel | Stirred, at least 60 °C | 4 |
+| Thermite | 2 aluminium, 1 iron, 1 oxygen | None | 3 |
+
+No research is needed to mix any of them. The casings that use them are gated in the tech tree.
+
+Nitroglycerin and cap compound are shock-sensitive. A thrown container holding 5 or more units bursts where it lands.
+
 ## Additional chemical reactions
 
 This table does not list every bench recipe. Use the workflows above and the recipe menu for selected reactions. **Ctrl-F** searches this page.
@@ -169,16 +208,15 @@ This table does not list every bench recipe. Use the workflows above and the rec
 | Citalopram |  1u. mindbreaker 1u. carbon | none | none | 3 | citalopram |
 | Paroxetine |  1u. mindbreaker 1u. acetone | none | none | 3 | paroxetine |
 | Lysergic acid diethylamide |  1u. enzyme 1u. diethylamine | none | none | 2 | mindbreaker |
-| Explosion |  1u. water 1u. potassium | none | none | 2 | explosion_potassium |
-| Nitroglycerin |  1u. glycerol 1u. potassium | none | none | 2 | nitroglycerin |
+| Nitroglycerin |  1u. glycerol 2u. nitric_acid |  2u. sacid | none | 2 | nitroglycerin |
 | Nitrocellulose (explodes) |  1u. cotton 1u. potassium | none |  1u. sacid | 2 | nitrocellulose |
 | Guncotton |  2u. cotton 1u. potassium |  5u. sacid | none | 2 | guncotton |
 | Guncotton |  2u. cotton 1u. nitric_acid | none | none | 2 | guncotton |
 | Smokeless powder |  2u. guncotton 1u. ethanol | none | none | 3 | smokeless_powder |
 | Gunpowder |  1u. sulfur 1u. carbon 1u. potassium | none | none | 3 | gunpowder |
 | Gunpowder |  1u. sulfur 1u. charcoal 1u. potassium | none | none | 3 | gunpowder |
-| Saltpeter |  2u. poo 1u. urine | none | none | 1 | potassium |
-| Saltpeter |  2u. fertilizer 1u. urine | none | none | 1 | potassium |
+| Saltpeter |  2u. poo 1u. urine | none | none | 1 | saltpeter |
+| Saltpeter |  2u. fertilizer 1u. urine | none | none | 1 | saltpeter |
 | Napalm |  1u. gasoline 1u. cotton | none | none | 1 | napalm |
 | Chemsmoke |  1u. potassium 1u. sugar 1u. phosphorus | none | none | 0.4 | chemsmoke |
 | Hexachloroetane |  6u. chlorine 2u. carbon | none | none | 10 | hexachloroetane |

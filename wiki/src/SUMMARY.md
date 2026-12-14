@@ -116,6 +116,7 @@
     - [Weapons](guides/Guide_to_Weapons.md)
     - [Armor](guides/Guide_to_Armor.md)
     - [Making Guns](guides/Guide_to_Gunsmithing.md)
+    - [Explosives](guides/Guide_to_Explosives.md)
     - [Leading a Squad](guides/Guide_to_Leadership.md)
     - [Nomad Raiders & Caravans](guides/Guide_to_Nomad_Visitors.md)
     - [Entity Lists](entities.md)
