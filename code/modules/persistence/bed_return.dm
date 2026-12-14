@@ -97,16 +97,18 @@
 	if(istype(T, /turf/floor/beach/water) && !persistence_deck_over_water(T)) return FALSE
 	return TRUE
 
-/proc/persistence_character_turf_safe(turf/T, mob/living/human/H)
+/proc/persistence_character_turf_safe(turf/T, mob/living/human/H, storey = null)
 	if(!persistence_character_floor_usable(T)) return FALSE
 	for(var/atom/movable/A in T)
 		// A modular ship's frame is the floor a character stands on, not an obstacle.
 		if(istype(A, /obj/structure/vehicleparts/frame)) continue
+		// Given a storey, only what is on that storey of the tile is in the way.
+		if(!isnull(storey) && storey_of(A) != storey) continue
 		if(A != H && (A.density || istype(A, /mob/living))) return FALSE
 	return TRUE
 
 /obj/structure/bed/proc/valid_character_bed(mob/living/human/H)
-	return !gc_destroyed && !gcDestroyed && anchored && buckle_lying && isturf(loc) && !sleep_occupant(H) && persistence_character_turf_safe(loc, H)
+	return !gc_destroyed && !gcDestroyed && anchored && buckle_lying && isturf(loc) && !sleep_occupant(H) && persistence_character_turf_safe(loc, H, storey_of(src))
 
 // Someone other than H actually lying in this bed. A one-sided buckled_mob left
 // behind by a save/load, a deleted body or a body that has left the tile is not.
@@ -138,6 +140,7 @@
 	if(!client) return FALSE
 	var/found = FALSE
 	for(var/obj/structure/bed/B in get_turf(src))
+		if(!same_storey(B, src)) continue
 		if(!B.assigned_to_other(client.owner_key())) return FALSE
 		found = TRUE
 	return found
@@ -149,7 +152,7 @@
 	var/where = null
 	for(var/obj/structure/bed/B in world)
 		if(B.persistence_bed_owner_ckey != client.owner_key()) continue
-		if(get_turf(B) != T) return "elsewhere"
+		if(get_turf(B) != T || !same_storey(B, src)) return "elsewhere"
 		where = "here"
 	return where
 
@@ -158,6 +161,7 @@
 	if(!client || !isturf(loc)) return null
 	var/obj/structure/bed/free
 	for(var/obj/structure/bed/B in loc)
+		if(!same_storey(B, src)) continue
 		if(!B.valid_sleep_bed(src)) continue
 		if(B.persistence_bed_owner_ckey == client.owner_key()) return B
 		if(!B.persistence_bed_owner_ckey && !free) free = B
@@ -172,6 +176,7 @@
 	var/obj/structure/bed/bed = saved_sleep_bed()
 	if(!bed)
 		for(var/obj/structure/bed/B in loc)
+			if(!same_storey(B, src)) continue
 			if(B.assigned_to_other(client.owner_key())) return "This bed is assigned to someone else. Sleep in an unassigned bed or your own."
 			if(B.sleep_occupant(src)) return "Someone else is lying in this bed."
 			if(!B.anchored || !B.buckle_lying) return "This bed is not fastened to the floor. Use a stationary bed."
@@ -234,7 +239,7 @@
 	if(H.event_return_spot_pending && persistence_character_turf_safe(fallback, H)) return fallback
 	var/obj/structure/bed/bed = persistence_assigned_return_bed(H.persistence_owner_ckey)
 	if(bed && bed.valid_character_bed(H)) return get_turf(bed)
-	if(persistence_character_turf_safe(fallback, H)) return fallback
+	if(persistence_character_turf_safe(fallback, H, storey_of(H))) return fallback
 	// Old sleep-zone residents retain their existing, validated return position.
 	if(H.inducedSSD)
 		fallback = locate(H.lastx, H.lasty, H.lastz)
@@ -277,12 +282,12 @@
 	if(!destination) return FALSE
 	if(H.loc != destination)
 		if(!H.release_protected_sleep_buckle() || character_recovery_unready()) return FALSE
-		if(!H || !destination || !persistence_character_turf_safe(destination, H)) return FALSE
-		H.forceMove(destination)
 		// A bed built up on a loft: wake on its storey, as on its z (storey_relocation.dm).
 		var/bed_storey = storey_bed_return_storey(H, destination)
+		if(!H || !destination || !persistence_character_turf_safe(destination, H, bed_storey)) return FALSE
+		H.forceMove(destination)
 		if(bed_storey) H.loft_wake_on(bed_storey)
-	if(!H || H.loc != destination || !persistence_character_turf_safe(destination, H) || character_recovery_unready()) return FALSE
+	if(!H || H.loc != destination || !persistence_character_turf_safe(destination, H, storey_of(H)) || character_recovery_unready()) return FALSE
 	return TRUE
 
 /map_storage/proc/local_character_bodies(account)

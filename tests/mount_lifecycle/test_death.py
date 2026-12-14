@@ -122,7 +122,8 @@ def character_return(human, *, pending=True, protected=False, ready=True):
         is_protected_sleep_location=lambda _: protected, isturf=lambda value: isinstance(value, Turf),
         istype=lambda value, kind: getattr(value, 'kind', '').startswith(kind),
         character_return_turf=lambda actor: actor.loc,
-        persistence_character_turf_safe=lambda *_: True)
+        persistence_character_turf_safe=lambda *_: True,
+        storey_of=lambda atom: 0)  # No lofts in this fixture.
     source = re.sub(r'(istype\([^,\n]+, )(/[\w/]+)', r'\1"\2"', RETURN.read_text())
     return project(source, declaration, 'H', env)(human)
 

@@ -15,3 +15,9 @@
 		if (istype(A, type) && !QDELETED(A) && storey_of(A) == own)
 			return A
 	return null
+
+/// TRUE when A stands on the same storey of its tile as who: a bed in a loft above or a cellar below is not the one beside them.
+/proc/same_storey(atom/A, atom/who)
+	if (!length(loft_pieces))
+		return TRUE
+	return storey_of(A) == storey_of(who)

@@ -199,6 +199,9 @@ class ReturnFixture:
         self.env['persistence_round_active'] = lambda: True
         self.env['persistence_retire_starter_kit'] = lambda *args: None  # Native fixture checks the milestone file.
         self.env['storey_bed_return_storey'] = lambda *args: 0  # No lofts in this fixture.
+        self.env['storey_of'] = lambda atom: 0
+        self.env['same_storey'] = lambda atom, who: True
+        self.env['isnull'] = lambda value: value is None
         self.env['accolade_meet_mob'] = lambda *args: False  # lifetime accolades (accolades.dm)
         self.env['justice_exile_refusal'] = lambda *args: None  # court exile (faction_binding.dm)
         # Mirrors tile_floor_cover (tile_occupancy.dm): a low, non-wall cover on the tile.
@@ -206,7 +209,7 @@ class ReturnFixture:
                                                        and not getattr(A, 'wall', False)), None)
         self.env['persistence_deck_over_water'] = self.proc('/proc/persistence_deck_over_water', 'T')
         self.env['persistence_character_floor_usable'] = self.proc('/proc/persistence_character_floor_usable', 'T')
-        self.env['persistence_character_turf_safe'] = self.proc('/proc/persistence_character_turf_safe', 'T, H')
+        self.env['persistence_character_turf_safe'] = self.proc('/proc/persistence_character_turf_safe', 'T, H, storey=None')
         self.env['persistence_assigned_return_bed'] = self.proc('/proc/persistence_assigned_return_bed', 'owner')
         self.wire_bed(self.bed)
         self.store = NS(dimension_recovery_required=False, dimension_budget_hold=False,

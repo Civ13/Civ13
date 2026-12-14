@@ -192,7 +192,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	if(!owner || stat == DEAD || !inducedSSD || sleeping <= 0 || !isturf(loc))
 		return null
 	for(var/obj/structure/bed/B in loc)
-		if(B.persistence_bed_owner_ckey == owner && (!buckled || buckled == B) && B.valid_sleep_bed(src))
+		if(B.persistence_bed_owner_ckey == owner && (!buckled || buckled == B) && same_storey(B, src) && B.valid_sleep_bed(src))
 			return B
 	return null
 
@@ -204,7 +204,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	if(!inducedSSD || !isturf(loc))
 		return FALSE
 	for(var/obj/structure/bed/B in loc)
-		if(B.persistence_bed_owner_ckey == owner)
+		if(B.persistence_bed_owner_ckey == owner && same_storey(B, src))
 			return TRUE
 	return FALSE
 
