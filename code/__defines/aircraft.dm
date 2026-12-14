@@ -44,6 +44,12 @@
 /// The autopilot captures an approach's course within this many tiles of its centreline.
 #define ILS_CAPTURE_WIDTH 6
 
+// Radar station (code/modules/1713/radar_station.dm, radar_scope.dm).
+/// How far the array sees aircraft, in tiles from the mast.
+#define RADAR_RANGE 60
+/// Time between sweeps of the array.
+#define RADAR_SWEEP (5 SECONDS)
+
 // Flight on the surface level (aircraft/aircraft_surface_flight.dm).
 /// The storey of everything aboard an airborne aircraft flying on the surface
 /// level: above every storey a building can have (storey_out_of_reach).
