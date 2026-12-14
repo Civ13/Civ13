@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'ecdf0249f16eb6e029043438335df67f10ecab70'
+WIKI_REVIEWED_REVISION = '552e229962a1a8b8e31bc73812bb2433812c2c0c'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -152,7 +152,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Power.md': ('5b3737f2853067aa0d24ccf6db51d5b0854464f95c9a724a5d461bbb6b5b3625', 'power battery batteries electricity generator'),
     'guides/Guide_to_Electrical_Grids.md': ('ec04f14d650feb7c90055d0394c0576d565e5bd31bb26bcdac3d367c1b4fb0a2', 'electrical grid grids ac dc alternating direct current voltage transformer substation pylon pole fuse breaker isolator overload frequency synchroscope rectifier inverter hvdc rectenna inductive pad wireless power beam line switch time switch daylight switch power strip plug-in adapter'),
     'guides/Guide_to_Steam_and_Nuclear_Power.md': ('c540060ebdf8c5115e1e5a8ab65c5012a014a8adccb9f3fee23189396091de71', 'steam boiler boilers feedwater condenser cooling tower turbine turbo-alternator geothermal beam engine atmospheric engine nuclear reactor reactors graphite pile uranium yellowcake fuel slug control rods scram meltdown spent fuel pool dry cask heavy water enrichment centrifuge naval reactor sealed core isotope'),
-    'guides/Guide_to_Radiation.md': ('f18b1d5f897fd7b92b5971fcda33bd24655b70ed7d6323d500a71a7cad778844', 'radiation radioactive exposure'),
+    'guides/Guide_to_Radiation.md': ('487e851530ec5c784934e403b9695eb8fc87f3f0dd97cfa68d482549b1318f8a', 'radiation radioactive exposure'),
     'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
     'guides/Guide_to_Wild_Animals.md': ('d6f98d4ee156b74e802ac6286258ff33f3ece825d4a493af1a8bff5099ffc4c2', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
     'guides/Guide_to_Hunting.md': ('504771ada20e72003224d512577d21f692bbcefaf219f328d6fcefda72e8c767', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
