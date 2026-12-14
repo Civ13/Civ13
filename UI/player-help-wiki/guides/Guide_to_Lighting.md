@@ -1,8 +1,8 @@
 # Lighting
 
 Before electricity, homes are lit by fire. Fat and oil lamps come first, then
-candle holders, chandeliers and sconces, then kerosene and gas lights, and
-finally electric lights. All of these are built from the
+candle holders, chandeliers and sconces, then kerosene and gas lights, then
+electric lights and finally LED lights. All of these are built from the
 **lighting** crafting category, and every era has something to hang from the
 ceiling, fix to a wall, stand on the floor or set on a table.
 
@@ -54,6 +54,24 @@ Use an empty hand on the light to switch it on or off. If the grid can't
 supply it, it stays dark while switched on and comes back on by itself when
 power returns. Alt-click a light that is switched off to take its bulb out.
 
+### Light switches
+
+A light switch is crafted while facing a wall and sits on that wall. Flipping
+it works every electric light in its room on the same floor; outdoors, it works
+the electric lights within five tiles. If any of those lights is on, the switch
+turns them all off, otherwise it turns them all on, so two switches in one room
+(say at the top and bottom of a stair) always agree. Each light still has its
+own switch.
+
+### LED lights
+
+After Consumer Electronics, LED bulbs and LED tubes can be made from
+electronics. They fit the same sockets as ordinary bulbs and tubes, use a
+quarter of the power and give a whiter light, so one generator can light four
+times as many rooms. The LED ceiling panel, LED downlight, LED wall light and
+LED street lamp come with LEDs already fitted. A street lamp takes its power
+from a cable buried under its tile, so no wire shows along the street.
+
 ## Hiding cables and pipes
 
 On help intent, a tool hides a cable or pipe on your tile:
@@ -97,6 +115,11 @@ chase, so a sink's drain doesn't have to cross the floor.
 | Electric wall sconce | Wall, electric | 2 brass | Utilities | 1 glass, 1 copper |
 | Electric standard lamp | Floor, electric | 3 iron | Utilities | 1 cloth, 1 copper |
 | Fluorescent tube fitting | Ceiling, electric | 2 steel | Modern Construction | 1 copper |
+| LED ceiling panel | Ceiling, electric | 2 plastic | Consumer Electronics | 1 electronics, 1 copper |
+| LED downlight | Ceiling, electric | 1 plastic | Consumer Electronics | 1 electronics, 1 copper |
+| LED wall light | Wall, electric | 1 plastic | Consumer Electronics | 1 electronics, 1 copper |
+| LED street lamp | Floor, electric | 4 steel | Consumer Electronics | 1 electronics, 2 copper, 1 glass |
+| Light switch | Wall | 1 brass | Utilities | 1 copper |
 
 The crystal chandelier throws the widest light of any of these, with the gasolier close behind. The mirrored
 sconce's glass makes two candles light more of the room.
