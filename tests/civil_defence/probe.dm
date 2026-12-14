@@ -76,7 +76,9 @@ var/civil_probe_power = TRUE
 	civil_siren_cases()
 	civil_blast_door_cases()
 	civil_hatch_cases()
+	civil_hatch_storey_cases()
 	civil_filter_cases()
+	civil_filter_storey_cases()
 	civil_ration_cases()
 
 // ---- Siren ----
@@ -182,6 +184,67 @@ var/civil_probe_power = TRUE
 		AM.loc = null
 		qdel(AM)
 
+// ---- Shelter hatch over a dug storey ----
+
+// z1 is the lowest level: nothing lies under it, as on a land with one level.
+// The shelter under a hatch there is a cellar dug as a storey of its tile.
+/proc/civil_hatch_storey_cases()
+	var/turf/T = locate(50, 5, 1)
+	var/turf/beside = locate(50, 6, 1)
+	var/obj/structure/multiz/ladder/shelter_hatch/top = new(T)
+	var/mob/living/human/up = civil_human(beside)
+	var/mob/living/human/other = civil_human(beside)
+	civil_check(top.shelter_on_storeys() && !top.shelter_shaft() && !top.shelter_ladder_below(), "on the lowest level a hatch goes to a storey of its tile, and has no ladder over solid earth")
+	top.attack_hand(up)
+	civil_check(top.open && findtext(top.shelter_refusal(up), "Dig a cellar"), "opened over solid earth, it asks for a cellar under it")
+	civil_check(!shelter_hatch_pass(up, top) && up.loc == beside && !up.loft_floor, "and nobody climbs down it")
+	civil_check(!storey_tunnel_at(T) && !storey_cellar_dig_refusal(T, -1), "a cellar may be dug under the hatch ([storey_cellar_dig_refusal(T, -1)])")
+	var/obj/structure/multiz/ladder/plain = new(locate(52, 5, 1))
+	civil_check(storey_tunnel_at(plain.loc) == plain, "an ordinary ladder still counts as a tunnel through its tile")
+	plain.loc = null
+	qdel(plain)
+
+	var/obj/structure/loft/cellar/C = storey_cellar_lay(T, -1)
+	var/obj/structure/shelter_ladder/L = locate() in T
+	civil_check(L && L.storey_fitting == -1 && L.shelter_top() == top && L.invisibility == C.hide_level, "digging the cellar under it sets up its ladder on the cellar floor")
+	civil_check(top.shelter_ladder_below() == L, "the hatch finds that ladder and makes no second one")
+	civil_check(!top.shelter_refusal(up), "open over a cellar, it can be climbed")
+	civil_check(shelter_hatch_pass(up, top) && up.loc == T && up.loft_floor == C && ground_storey_of(up) == -1, "climbing down it reaches the cellar under it")
+	civil_check(top.shelter_under(up) && !top.shelter_under(other), "the person in the cellar stands under it, the one on the ground does not")
+
+	up.a_intent = I_GRAB
+	L.attack_hand(up)
+	civil_check(!top.open && top.bolted, "from the cellar, grab intent on the ladder pulls the hatch shut and bolts it")
+	top.attack_hand(other)
+	civil_check(!top.open && findtext(top.shelter_refusal(other), "bolted"), "bolted, it won't open from above")
+	L.attack_hand(up)
+	civil_check(!top.open && !top.bolted, "grab intent again draws the bolt")
+	up.a_intent = I_HELP
+	top.bolted = TRUE
+	L.attack_hand(up)
+	civil_check(top.open && !top.bolted, "a hand on the ladder draws the bolt and opens the hatch")
+	civil_check(shelter_hatch_pass(up, top) && up.loc == T && !up.loft_floor, "climbing the ladder comes back out onto the ground")
+
+	// A wall built in the cellar under a second hatch leaves no room for a ladder.
+	var/turf/walled = locate(54, 5, 1)
+	var/obj/structure/multiz/ladder/shelter_hatch/second = new(walled)
+	var/obj/structure/loft/cellar/W = storey_cellar_lay(walled, -1)
+	civil_check(second.shelter_ladder_below(), "a second hatch gets its own ladder")
+	W.blocks = TRUE
+	second.open = TRUE
+	civil_check(!second.shelter_floor_below() && findtext(second.shelter_refusal(other), "Dig a cellar"), "with the storey under it walled up it can't be climbed")
+	W.blocks = FALSE
+
+	top.loc = T
+	qdel(top)
+	civil_check(QDELETED(L), "the ladder goes with its hatch")
+	L = locate() in walled
+	civil_check(L && findtext(second.desc, "ladder") && L.shelter_top() == second, "the other hatch keeps its ladder")
+	for (var/atom/movable/AM in list(up, other, second, L, C, W))
+		if (!QDELETED(AM))
+			AM.loc = null
+			qdel(AM)
+
 // ---- Air filter ----
 
 // A 3x3 room at (6..8, 6..8) on z3 with a blast door in its north wall.
@@ -264,6 +327,67 @@ var/civil_probe_power = TRUE
 	for (var/atom/movable/AM in list(G, F, D, inside, outside))
 		AM.loc = null
 		qdel(AM)
+
+// ---- Air filter in a dug shelter ----
+
+// On the lowest level: a cellar dug under (60..64, 5), a shelter hatch over
+// its west end, a blast door built in the cellar at (63, 5) and cellar steps
+// down from (65, 5) to its east end. The filter stands in the cellar at (61, 5).
+/proc/civil_filter_storey_cases()
+	var/list/dug = list()
+	for (var/x in 60 to 64)
+		dug += storey_cellar_lay(locate(x, 5, 1), -1)
+	var/obj/structure/multiz/ladder/shelter_hatch/top = new(locate(60, 5, 1))
+	var/obj/structure/shelter_ladder/L = top.shelter_ladder_below()
+	var/obj/structure/simple_door/key_door/anyone/blast_door/D = new(locate(63, 5, 1))
+	D.storey_fitting_put(-1)
+	var/obj/structure/loft_stairs/cellar/steps = new(locate(65, 5, 1))
+	steps.dir = WEST
+	var/obj/structure/air_filter/F = new(locate(61, 5, 1))
+	F.storey_fitting_put(-1)
+	var/mob/living/human/inside = civil_human(locate(62, 5, 1))
+	inside.loft_board(dug[3])
+	var/mob/living/human/beyond = civil_human(locate(64, 5, 1))
+	beyond.loft_board(dug[5])
+	var/mob/living/human/above = civil_human(locate(62, 5, 1))
+
+	civil_check(L && F.filter_dug_storey() == -1 && steps.top_turf() == locate(64, 5, 1), "the filter stands in a dug cellar with a hatch and steps")
+	civil_check(F.filter_switch_on(null) && F.clean_dug && F.clean_turfs && F.clean_turfs.len == 3, "under a shut hatch and behind a shut blast door it keeps the 3 dug tiles ([F.clean_turfs ? F.clean_turfs.len : "unsealed"])")
+	civil_check(civil_defence_air_clean(inside) && !civil_defence_air_clean(beyond) && !civil_defence_air_clean(above), "the air is clean in the shelter, not past its door and not on the ground over it")
+	inside.radiation = 0
+	above.radiation = 0
+	radiation_pulse(locate(62, 8, 1), 20, 1000, 1, FALSE, TRUE)
+	civil_check(inside.radiation == 0 && above.radiation > 0, "a radiation pulse reaches the ground over the shelter, not the people in it")
+
+	top.shelter_set_open(TRUE, null)
+	F.process()
+	civil_check(!F.clean_turfs && !civil_defence_air_clean(inside), "an open hatch unseals the shelter")
+	top.shelter_set_open(FALSE, null)
+	F.process()
+	civil_check(F.clean_turfs && F.clean_turfs.len == 3, "shut again, it is sealed")
+	D.state = TRUE
+	F.process()
+	civil_check(!F.clean_turfs, "with the blast door open the cellar steps let the outside air in")
+	steps.loc = null
+	F.process()
+	civil_check(F.clean_turfs && F.clean_turfs.len == 5 && civil_defence_air_clean(beyond), "with no way up left, the whole 5-tile cellar is one sealed room")
+	steps.loc = locate(65, 5, 1)
+	var/obj/structure/multiz/ladder/mouth = new(locate(62, 5, 1))
+	mouth.storey_fitting_put(-1)
+	D.state = FALSE
+	F.process()
+	civil_check(!F.clean_turfs, "a tunnel mouth in the shelter unseals it")
+	mouth.loc = null
+	qdel(mouth)
+	F.process()
+	civil_check(F.clean_turfs && F.clean_turfs.len == 3, "with the tunnel gone it is sealed again")
+	F.filter_switch_off(null, null)
+	civil_check(!civil_defence_air_clean(inside), "switched off, it cleans nothing")
+
+	for (var/atom/movable/AM in list(F, D, steps, top, L, inside, beyond, above) + dug)
+		if (!QDELETED(AM))
+			AM.loc = null
+			qdel(AM)
 
 // ---- Ration box ----
 

@@ -51,6 +51,17 @@ class Wiring(unittest.TestCase):
         self.assertIn('istype(R.my_atom, /obj/effect/effect/smoke/chem)', read(SOURCE))
         self.assertIn('if (civil_defence_rations_keep(loc))', read('code/modules/reagents/reagent_containers/food.dm'))
 
+    def test_hatch_on_storeys_hooks(self):
+        # A land with no level below keeps its shelter under the hatch as a storey.
+        source = read(SOURCE)
+        cellars = read('code/modules/multiz/storey_cellars.dm')
+        self.assertIn('/obj/structure/multiz/ladder/shelter_hatch/shelter_on_storeys()\n\treturn !multiz_level_below(z)', source)
+        self.assertIn('if (!M.shelter_on_storeys())', cellars)
+        self.assertIn('shelter_hatch_floor_dug(T, storey)', cellars)
+        # The ladder under it is not a second /obj/structure/multiz: two on one tile delete each other.
+        self.assertIn('\n/obj/structure/shelter_ladder\n', source)
+        self.assertNotIn('/obj/structure/multiz/shelter_ladder', source)
+
     def test_siren_uses_radar_contacts_and_existing_sound(self):
         source = read(SOURCE)
         self.assertIn('R.radar_contacts()', source)
