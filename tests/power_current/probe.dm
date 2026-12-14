@@ -280,6 +280,15 @@ var/global/pc_failures = 0
 		pc_check("loaded 30-tile LV line loses a few percent", lv_loss > 0.03 && lv_loss < 0.06 ? 1 : 0, 1)
 		pc_check("loss comes off the supply", far_end.powerflow < 100 ? 1 : 0, 1)
 		pc_check("MV loses a hundredth of LV per tile", power_tier_loss(POWER_TIER_MV) * 100, power_tier_loss(POWER_TIER_LV))
+		pc_check("the test line carries DC", far_end.grid_current, POWER_DC)
+		gen.generator_current = POWER_AC
+		far_end.rebuild_supply()
+		big.draw_cable_power()
+		far_end.rebuild_supply()
+		pc_check("the same line now carries AC", far_end.grid_current, POWER_AC)
+		pc_check("DC loses seven tenths of AC on the same line", round(lv_loss / far_end.grid_wire_loss, 0.01), 0.7)
+		gen.generator_current = POWER_DC
+		far_end.rebuild_supply()
 
 		// Concrete poles span twelve tiles; with a wooden pole, eight.
 		var/obj/structure/power_point/pole/concrete/P1 = new(locate(2, 18, 1))
