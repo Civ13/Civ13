@@ -54,6 +54,7 @@
 				return
 			var/food_name = loaded
 			reagents.trans_to_mob(M, reagents.total_volume, CHEM_INGEST)
+			meal_bite_eaten(M) // clean_tableware.dm
 			M.visible_message("<span class='notice'>\The [user] eats some [food_name] from \the [src].</span>")
 		else
 			user.visible_message("<span class='warning'>\The [user] begins to feed \the [M]!</span>")
@@ -63,6 +64,7 @@
 				return
 			var/food_name = loaded
 			reagents.trans_to_mob(M, reagents.total_volume, CHEM_INGEST)
+			meal_bite_eaten(M) // clean_tableware.dm
 			M.visible_message("<span class='notice'>\The [user] feeds some [food_name] to \the [M] with \the [src].</span>")
 			// Past capacity it still goes down, but it comes back up.
 			if (M.is_overfed())

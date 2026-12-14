@@ -10,6 +10,10 @@
 //
 // Every tile of cable loses a little of the supply, more as the grid's load
 // rises (resistive loss): POWER_LV_LOSS_PER_TILE at full load on LV copper.
+// Direct current loses less of it on the same cable than alternating current
+// (no reactive or skin loss), but only AC steps up through a transformer: AC
+// goes further by changing voltage, DC goes further on a given line, which is
+// what makes HVDC links (power_electronics.dm) worth their converter stations.
 
 /obj/structure/cable/var/voltage_tier = POWER_TIER_LV
 
@@ -21,6 +25,10 @@
 		if (POWER_TIER_HV)
 			return POWER_LV_LOSS_PER_TILE / (POWER_TIER_LOSS_STEP * POWER_TIER_LOSS_STEP)
 	return POWER_LV_LOSS_PER_TILE
+
+/// Returns the share of a line's AC loss that a grid carrying current kind loses.
+/proc/power_current_line_factor(kind)
+	return kind == POWER_DC ? POWER_DC_LINE_LOSS_FACTOR : 1
 
 /// Returns a player-facing name for a voltage tier.
 /proc/power_tier_text(tier)

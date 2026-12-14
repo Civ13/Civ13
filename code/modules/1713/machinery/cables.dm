@@ -621,7 +621,7 @@ var/global/cable_identity_sequence = 0
 	// Resistive loss grows with the load: scale the line's loss by how much of
 	// the supply the reserved demand uses.
 	if (capacity > 0 && line_loss > 0)
-		wire_loss += line_loss * min(1, demand / capacity)
+		wire_loss += line_loss * power_current_line_factor(current) * min(1, demand / capacity)
 	if (wire_loss > 0)
 		capacity = cable_delivered(capacity, wire_loss)
 	grid_wire_loss = wire_loss

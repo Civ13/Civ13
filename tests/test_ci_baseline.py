@@ -289,6 +289,16 @@ class BaselinePolicyTests(unittest.TestCase):
             self.assertIn(name, self.selected([path]))
         self.assertNotIn(name, self.selected(['README.md']))
 
+    def test_joined_windows_suite_is_bounded_and_selected(self):
+        name = 'joined_windows'
+        suite = ci.SUITES[name]
+        self.assertEqual(suite['files'], ('tests/joined_windows/test_sources.py',))
+        for path in suite['files'] + suite['paths'] + suite['shared_paths']:
+            self.assertIn(name, self.selected([path]))
+        # Shared DMI helpers owned by other suites still select this one.
+        self.assertIn(name, self.selected(['tools/dmi/__init__.py']))
+        self.assertNotIn(name, self.selected(['README.md']))
+
     def test_fireman_carry_suite_is_bounded_and_not_silently_omitted(self):
         name = 'fireman_carry'
         suite = ci.SUITES[name]

@@ -1130,6 +1130,7 @@ A cellar is a room dug into the earth under the ground, with no separate undergr
 - **Widen Cellar** (shovel): standing in the cellar, face the earth you want to dig out and use the shovel to hollow out that tile.
 - **Deeper cellars:** dig Cellar Steps again from the cellar floor to dig a cellar one storey deeper.
 - **Inside:** you see only the cellar itself; the earth around it is dark. Nobody above can see into it. The dirt you dig out is heaped on the cellar floor.
+- **Cellar windows** (3 glass, needs Glassworking): in a cellar one storey down, stand at the edge of the cellar, face the earth wall and build a cellar window from glass. It sits high in the wall, level with the ground outside. From anywhere in the cellar you see out through it along the ground, in a strip that widens away from the window, until a wall or anything else that blocks sight stops the view. The ground tile outside shows a small window well with a grate. People outside can't see in. Deeper cellars are too far down for a window.
 - **Tunnels:** on a map with built-in levels below the ground, a tunnel down to them can only be dug from the lowest storey of a tile, so over a cellar you dig it from the cellar floor. You can't dig a cellar on a tile with a tunnel through it; fill the tunnel in first. A tunnel dug up from below into a tile with a cellar comes out in the cellar.
 - **Temperature:** weather never reaches a cellar. The first storey down sits near the land's average temperature for the year, a little colder in winter and a little warmer in summer. From the second storey down, the earth holds the land's yearly average day and night, all year round. A fire or heater still warms the room.
 
@@ -2145,8 +2146,6 @@ and additional details.**
 <table>
 <tbody>
 <tr>
-<td><img src="../images/window.png" title="5 wood"></td><td>
-<b>Wood</b></td>
 <td><img src="../images/window_medieval.png" title="4 wood on a wall frame (check Walls section)"></td><td>
 <b>Medieval</b></td>
 <td><img src="../images/window_shoji.png" title="1 paper sheet on a wall frame (check Walls section)"></td><td>
@@ -2155,10 +2154,6 @@ and additional details.**
 <b>Bamboo</b></td>
 <td><img src="../images/window_oriental.png" title="4 wood on a bamboo wall frame (check Walls section)"></td><td>
 <b>Oriental</b></td>
-<td><img src="../images/window_stone.png" title="5 stone"></td><td>
-<b>Stone</b></td>
-<td><img src="../images/window_stone_full.png" title="5 stone"></td><td>
-<b>Full stone</b></td>
 <td><img src="../images/window_villa.png" title="1 roman stucco on a stone window frame"></td><td>
 <b>Villa</b></td>
 </tr>
@@ -2173,19 +2168,40 @@ and additional details.**
 <b>Sandstone</b></td>
 <td><img src="../images/window_sandstone_full.png" title="5 sandstone"></td><td>
 <b>Full sandstone</b></td>
-<td><img src="../images/window_brick.png" title="Built like a brick wall - choose Window while building (check Walls section)"></td><td>
-<b>Brick</b></td>
-<td><img src="../images/window_brick_full.png" title="Built like a brick wall - choose Full Window while building (check Walls section)"></td><td>
-<b>Full brick</b></td>
 </tr>
 </tbody>
 </table>
+
+### Windows set in a wall
+
+Plank, brick and stone brick walls take windows that are part of the wall itself. The window keeps the wall's own brickwork or planking and joins the wall on either side, so a row of them reads as one wall. Corners, and tiles where three or four walls meet, take no windows.
+
+There are three heights:
+
+- **Middle:** at chest height. It can take a windowsill. An empty frame can be climbed through.
+- **High:** under the ceiling. Nobody can climb through it, even when it is empty.
+- **Low:** at the floor. You can only get through an empty one by crawling: lie down or go prone first.
+
+All three let you see through, and they hold up a roof like a wall does.
+
+**Making one:**
+
+- **Cut it into a finished wall.** Right-click a straight run of wall next to you and choose **Cut Window Opening**. A plank wall needs a hatchet or knife in your hand; a brick or stone brick wall needs a chisel or pickaxe. Pick the height, and you get one plank or brick back.
+- **Build it into a brick wall.** When the last course of a brick wall goes on, choose **Window**, **High Window** or **Low Window**.
+- **Craft a frame.** The **window** recipe (5 wood, Primitive Construction) makes a plank window frame, and the **stone window** recipe (5 stone, Stone Masonry) makes a stone brick one. Each also comes as a **high** and a **low** window. Place it in the wall run.
+
+**Using it:**
+
+- **Glaze it:** click the empty frame with 3 glass sheets. A crowbar takes the glass out again. A broken pane leaves the empty frame.
+- **Windowsill:** stand on the side you want it and click a middle window with one plank (plank walls) or one brick or stone brick. Put things on the sill by clicking it with them on Help intent.
+- **Fill it back in:** click the empty frame with one plank or brick and choose **Fill in the opening**. Take down any casement first. You get the sill back.
+- **Casements and shutters** fit these windows at every height (see below). You can't climb through a high casement, and you have to lie down to get through a low one.
 
 ### Opening windows and shutters
 
 | Item | Made from | Research | Goes on |
 | --- | --- | --- | --- |
-| Casement window | 4 glass | Glassworking | An empty plain, metal, stone, sandstone, marble or red sandstone frame |
+| Casement window | 4 glass | Glassworking | An empty plain, metal, stone, sandstone, marble or red sandstone frame, or an empty frame set in a wall |
 | Wooden shutters | 4 wood | Primitive Construction | Any window frame |
 | Iron shutters | 4 iron | Iron Smithing | Any window frame |
 

@@ -116,6 +116,7 @@
 	if (ishuman(H) && H.dirty_hands && !hands_rolled)
 		hands_rolled = TRUE
 		H.dirty_hands_bite(src)
+	dirty_dish_hand_bite(H) // clean_tableware.dm
 	return ..()
 
 /// Rolls illness chances when eating food with dirty hands.

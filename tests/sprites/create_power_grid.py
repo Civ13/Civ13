@@ -21,6 +21,10 @@ States (1 direction unless noted):
   step_up_transformer, substation, concrete_pole.
   fuse_box / fuse_box_blown, breaker / breaker_open / breaker_tripped,
   isolator / isolator_open.
+  fuse_box_flush / _blown, breaker_flush / _open / _tripped,
+  isolator_flush / _open: the same devices fixed to a wall with the feed
+      cable hidden - no post, ground conduit, feet, legs or floor shadow;
+      a backboard, wall lugs or a bolted rail instead.
   mercury_arc_rectifier / _on (4 frames), synchroscope / _on (8 frames, the
       pointer turns and the lamps dim as it passes the top) / synchroscope_sync
       (pointer held at the top, lamps dark, green pilot lit).
@@ -757,15 +761,29 @@ def concrete_pole():
 
 # ------------------------------------------------------ protection devices
 
-def fuse_box(blown=False):
+def fuse_box(blown=False, flush=False):
+    """flush: fixed to a wall with its feed hidden - a timber backboard
+    screwed to the wall and a cable gland on the hood, instead of the post
+    and the conduits down to the ground."""
     f = Canvas()
-    # timber post and a steel conduit down to the ground
-    f.rect(15, 19, 17, 29, TIMBER[2])
-    f.vline(15, 19, 29, TIMBER[1])
-    f.vline(17, 19, 29, TIMBER[3])
-    f.vline(12, 19, 29, STEEL[1])
-    f.vline(20, 19, 29, STEEL[2])
-    f.pts(CAST[2], (12, 24), (20, 24))
+    if flush:
+        # timber backboard, a brass screw in each lower corner
+        f.rect(7, 6, 24, 21, TIMBER[2])
+        f.vline(24, 6, 21, TIMBER[3])
+        f.hline(7, 24, 21, TIMBER[4])
+        f.hline(9, 23, 19, TIMBER[1])
+        f.pts(BRASS[1], (9, 20), (22, 20))
+        # cable gland on the hood: the feed comes out of the wall behind
+        f.rect(19, 2, 20, 3, STEEL[1])
+        f.vline(20, 2, 3, STEEL[2])
+    else:
+        # timber post and a steel conduit down to the ground
+        f.rect(15, 19, 17, 29, TIMBER[2])
+        f.vline(15, 19, 29, TIMBER[1])
+        f.vline(17, 19, 29, TIMBER[3])
+        f.vline(12, 19, 29, STEEL[1])
+        f.vline(20, 19, 29, STEEL[2])
+        f.pts(CAST[2], (12, 24), (20, 24))
     # cast box with a rain hood, door swung open to the left
     f.hline(8, 23, 4, BLACK[0])
     f.hline(8, 23, 5, BLACK[2])
@@ -801,24 +819,40 @@ def fuse_box(blown=False):
             f.blend(x, y, soot)
         for x, y in ((15, 2), (16, 2), (16, 1), (17, 2), (14, 2)):
             f.blend(x, y, (24, 20, 18, 110))
-    f.shadow(11, 30, 22, 30)
+    if not flush:
+        f.shadow(11, 30, 22, 30)
     return f
 
 
-def breaker(mode='closed'):
+def breaker(mode='closed', flush=False):
     """mode: closed (lever up, white bar in the window), open (lever down,
-    green flag) or tripped (lever fallen to the middle, red flag)."""
+    green flag) or tripped (lever fallen to the middle, red flag).
+    flush: fixed to a wall with its feed hidden - four steel wall lugs and
+    one cable gland on top, instead of the two conduits and the feet."""
     f = Canvas()
-    # conduits in at the top
-    for x in (10, 20):
-        f.rect(x, 1, x + 1, 3, STEEL[1])
-        f.vline(x + 1, 1, 3, STEEL[2])
+    if flush:
+        # one short cable gland on top
+        f.rect(15, 1, 16, 2, STEEL[1])
+        f.vline(16, 1, 2, STEEL[2])
+        # wall lugs, a screw in each
+        for x in (5, 25):
+            for y in (7, 24):
+                f.rect(x, y, x + 1, y + 2, STEEL[1])
+                f.hline(x, x + 1, y, STEEL[0])
+                f.hline(x, x + 1, y + 2, STEEL[2])
+                f.put(x if x < 16 else x + 1, y + 1, CAST[3])
+    else:
+        # conduits in at the top
+        for x in (10, 20):
+            f.rect(x, 1, x + 1, 3, STEEL[1])
+            f.vline(x + 1, 1, 3, STEEL[2])
     # cabinet on feet, top seen from above
     f.rect(7, 3, 24, 4, BLACK[0])
     f.hline(7, 24, 4, BLACK[1])
     box(f, 7, 5, 24, 28, BLACK)
-    f.rect(8, 29, 10, 30, CAST[3])
-    f.rect(21, 29, 23, 30, CAST[3])
+    if not flush:
+        f.rect(8, 29, 10, 30, CAST[3])
+        f.rect(21, 29, 23, 30, CAST[3])
     # door panel and its hinges
     f.rect(9, 7, 22, 26, BLACK[2])
     f.hline(9, 22, 7, BLACK[1])
@@ -854,19 +888,30 @@ def breaker(mode='closed'):
     f.hline(13, 18, ky + 2, knob[2])
     f.put(13, ky + 1, knob[0])
     f.outline()
-    f.shadow(8, 31, 25, 31)
+    if not flush:
+        f.shadow(8, 31, 25, 31)
     return f
 
 
-def isolator(opened=False):
+def isolator(opened=False, flush=False):
+    """flush: fixed to a wall with its feed hidden - the base channel is
+    a rail bolted to the wall, with no legs and no line stubs to the tile
+    edges."""
     f = Canvas()
     # steel base channel on two legs
     f.rect(3, 26, 28, 27, STEEL[1])
     f.hline(3, 28, 26, STEEL[0])
     f.hline(3, 28, 27, STEEL[2])
-    for x in (5, 25):
-        f.rect(x, 28, x + 1, 30, CAST[1])
-        f.vline(x + 1, 28, 30, CAST[2])
+    if flush:
+        # a deeper wall rail, bolted through at each end
+        f.hline(3, 28, 27, STEEL[1])
+        f.hline(3, 28, 28, STEEL[2])
+        f.pts(CAST[3], (4, 27), (27, 27))
+        f.pts(CAST[2], (15, 27), (16, 27))
+    else:
+        for x in (5, 25):
+            f.rect(x, 28, x + 1, 30, CAST[1])
+            f.vline(x + 1, 28, 30, CAST[2])
     # two brown post insulators with steel caps
     for x0 in (5, 22):
         for y in range(15, 26):
@@ -899,6 +944,8 @@ def isolator(opened=False):
         f.put(18, 1, PIT)
         f.put(24, 11, PIT)
     f.outline()
+    if flush:
+        return f
     # line stubs to the tile edges
     f.hline(0, 4, 13, WIRE)
     f.hline(27, 31, 13, WIRE)
@@ -1603,6 +1650,14 @@ def states():
         ('power_beam_transmitter_on', 4, None, [power_beam_transmitter(d, True) for d in range(4)]),
         ('rectenna', 4, None, [rectenna(d) for d in range(4)]),
         ('rectenna_on', 4, None, [rectenna(d, True) for d in range(4)]),
+        # wall-hung protection devices; appended so no earlier frame moves
+        ('fuse_box_flush', 1, None, [fuse_box(flush=True)]),
+        ('fuse_box_flush_blown', 1, None, [fuse_box(True, flush=True)]),
+        ('breaker_flush', 1, None, [breaker('closed', flush=True)]),
+        ('breaker_flush_open', 1, None, [breaker('open', flush=True)]),
+        ('breaker_flush_tripped', 1, None, [breaker('tripped', flush=True)]),
+        ('isolator_flush', 1, None, [isolator(flush=True)]),
+        ('isolator_flush_open', 1, None, [isolator(True, flush=True)]),
     ]
     return st
 

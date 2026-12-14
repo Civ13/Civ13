@@ -280,6 +280,15 @@ var/global/pc_failures = 0
 		pc_check("loaded 30-tile LV line loses a few percent", lv_loss > 0.03 && lv_loss < 0.06 ? 1 : 0, 1)
 		pc_check("loss comes off the supply", far_end.powerflow < 100 ? 1 : 0, 1)
 		pc_check("MV loses a hundredth of LV per tile", power_tier_loss(POWER_TIER_MV) * 100, power_tier_loss(POWER_TIER_LV))
+		pc_check("the test line carries DC", far_end.grid_current, POWER_DC)
+		gen.generator_current = POWER_AC
+		far_end.rebuild_supply()
+		big.draw_cable_power()
+		far_end.rebuild_supply()
+		pc_check("the same line now carries AC", far_end.grid_current, POWER_AC)
+		pc_check("DC loses seven tenths of AC on the same line", round(lv_loss / far_end.grid_wire_loss, 0.01), 0.7)
+		gen.generator_current = POWER_DC
+		far_end.rebuild_supply()
 
 		// Concrete poles span twelve tiles; with a wooden pole, eight.
 		var/obj/structure/power_point/pole/concrete/P1 = new(locate(2, 18, 1))
@@ -683,8 +692,22 @@ var/global/pc_failures = 0
 		pc_check("fixed to the wall it is secured on its cable", WM.in_service() ? 1 : 0, 1)
 		pc_check("it stays on the room's tile", WM.loc == wm_cable.loc ? 1 : 0, 1)
 		pc_check("a wrench cannot take it off the wall", WM.wall_mount_holds(null) ? 1 : 0, 1)
+		pc_check("with its feed in the open it shows the conduit", WM.icon_state == "fuse_box" ? 1 : 0, 1)
+		wm_cable.hide_run("floor")
+		pc_check("with its feed under the floor it hangs flush", WM.icon_state == "fuse_box_flush" ? 1 : 0, 1)
+		WM.open = TRUE
+		WM.update_icon()
+		pc_check("a blown flush fuse box keeps the flush look", WM.icon_state == "fuse_box_flush_blown" ? 1 : 0, 1)
+		WM.open = FALSE
+		wm_cable.reveal_run()
+		pc_check("the feed shown again brings the conduit back", WM.icon_state == "fuse_box" ? 1 : 0, 1)
+		wm_cable.hide_run("floor")
 		WM.wall_mount_release()
 		pc_check("taken down it sits on its tile again", WM.pixel_y, 0)
+		pc_check("standing on the floor it shows the conduit", WM.icon_state == "fuse_box" ? 1 : 0, 1)
+		wm_cable.reveal_run()
+		for (var/st in list("fuse_box_flush", "fuse_box_flush_blown", "breaker_flush", "breaker_flush_open", "breaker_flush_tripped", "isolator_flush", "isolator_flush_open"))
+			pc_check("the sheet has [st]", (st in icon_states('icons/obj/power_grid.dmi')) ? 1 : 0, 1)
 		// ---------------- pole heights
 		var/obj/structure/power_point/pole/ph_w = new(locate(60, 31, 1))
 		var/obj/structure/power_point/pole/concrete/ph_c = new(locate(62, 31, 1))

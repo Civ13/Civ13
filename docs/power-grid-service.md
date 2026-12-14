@@ -87,7 +87,15 @@ down. Direct current cannot be transformed.
 Every cable tile loses a share of the supply in proportion to the grid's load
 (resistive loss): 0.2% per LV copper tile at full load, a hundredth of that on
 MV and a hundredth again on HV, on top of the flat loss of non-copper metals.
-An idle grid loses nothing. The cable and the meter show the grid's tier and
+A DC grid loses seven tenths of that (`POWER_DC_LINE_LOSS_FACTOR`: no reactive
+or skin loss). An idle grid loses nothing.
+
+Choosing AC or DC: AC steps up through transformers, so it reaches MV and HV
+and goes furthest for the least loss; it also carries a frequency that sags
+under overload and must be matched when grids are joined. DC loses less on any
+one line, takes plain batteries, cells and solar straight onto the grid, has
+no frequency to keep, and runs electrolysis; before power electronics it stays
+on LV. HVDC (`power_electronics.dm`) is the late answer for the longest runs. The cable and the meter show the grid's tier and
 line loss. Concrete poles carry overhead wires up to twelve tiles; a wire is
 held to the shorter reach of its two poles.
 

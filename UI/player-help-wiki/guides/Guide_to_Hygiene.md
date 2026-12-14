@@ -16,6 +16,14 @@ Butchering, using the toilet and picking up dung leave your hands dirty. Gloves 
 
 The first bite of each meal with dirty hands can give you food poisoning, and hands that touched waste can give you cholera or worms. Wash your hands first: use a sink or tap, click any fresh water with an empty hand on **Help intent**, or target a hand and click yourself with a bucket of clean water. Any wash at a bath or shower cleans your hands too.
 
+## Clean dishes and cutlery
+
+Bowls, plates, trays, forks, spoons and chopsticks get dirty after a meal. A dish is dirty once the food in it is eaten or goes bad. A fork, spoon or chopsticks get dirty when they scoop food, but stay fine for the rest of that piece. Examine one to see if it is dirty. Wash it at a sink, tap, washbasin or dishwasher, or hold it and click fresh water on **Help intent**.
+
+To serve food, click cooked food with an empty plate, tray or bowl. Food that needs slicing has to be sliced first. Stew ladled from a pot goes into the bowl you hold. You get the dish back when the food is gone.
+
+Eating with clean cutlery from food in a clean dish lifts your mood, at most once every 20 minutes. The food never touches your hands, so dirty hands don't matter. Eating from a dish or with cutlery left dirty from an earlier meal can give you food poisoning.
+
 ## Washing one part of the body
 
 The body part you target says what you mean to do. On **Help intent**, target any part and:

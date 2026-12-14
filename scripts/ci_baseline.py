@@ -3859,6 +3859,8 @@ SUITES = {
     'food_carriers': {'files': ('tests/food_carriers/test_food_carriers.py',),
         'paths': ('tests/food_carriers/', 'code/modules/1713/food_carriers.dm',
                   'icons/obj/food_carriers.dmi', 'tests/sprites/create_food_carriers.py')},
+    'clean_tableware': {'files': ('tests/clean_tableware/test_clean_tableware.py',),
+        'paths': ('tests/clean_tableware/', 'code/modules/1713/clean_tableware.dm')},
     'cooked_dishes': {'files': ('tests/cooked_dishes/test_cooked_dishes.py',),
         'paths': ('tests/cooked_dishes/', 'code/game/objects/structures/kitchen/cooked_dishes.dm',
                   'docs/cooked-dishes.md')},
@@ -4122,6 +4124,17 @@ SUITES = {
             'code/game/objects/tile_occupancy.dm',
             'code/modules/multiz/loft_storeys.dm')},
     # Any production DM change can introduce a direct backing-turf write.
+    'joined_windows': {'files': ('tests/joined_windows/test_sources.py',),
+        'paths': ('tests/joined_windows/', 'code/game/objects/structures/window_joined.dm',
+            'icons/obj/windows_joined.dmi', 'tests/sprites/create_joined_windows.py',
+            'icons/obj/doors/window_fittings_joined.dmi', 'tests/sprites/create_joined_window_fittings.py'), 'shared_paths': (
+            'code/game/objects/structures/window_fittings.dm',
+            'code/game/objects/structures/door_fittings.dm',
+            'civ13.dme',
+            'icons/turf/walls.dmi',
+            'tools/dmi/',
+            'code/game/objects/covers_types/cover_walltypes.dm',
+            'code/game/objects/covers_types/covers_buildable.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
