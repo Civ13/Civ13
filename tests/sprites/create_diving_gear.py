@@ -1,6 +1,8 @@
 """Hand-placed 32px diving gear: diving dress, copper diving helmet, hard dive
 suit and helmet, twin air bottles, and the scuba kit (dive mask, swim fins,
-single-cylinder scuba set). Every pixel is placed by this script from a
+single-cylinder scuba set). The bottles and the scuba set also have nitrox
+(yellow band, green edges) and helitrox (brown over white band) item icons;
+their worn art is the plain set's. Every pixel is placed by this script from a
 fixed palette (Pillow only); no external or generated artwork. The steel, glass
 and orange accent shades are the submarine hull palette, so the hard suit reads
 as part of the same kit.
@@ -448,7 +450,23 @@ def bottles_side():
 
 # ---------------------------------------------------------------- item icons
 
-def bottles_item():
+# breathing mix bands, each lit, mid, shaded: nitrox green and yellow, helium brown, oxygen white
+NX_G = [(96, 190, 92), (52, 146, 62), (30, 98, 44)]
+NX_Y = [(252, 232, 120), YEL, (186, 150, 34)]
+HE_B = [(170, 112, 62), (132, 84, 44), (90, 56, 30)]
+O2_W = [(250, 250, 246), (224, 226, 224), (164, 170, 176)]
+MIX_BANDS = {'nitrox': (NX_G, NX_Y, NX_Y, NX_G), 'helitrox': (HE_B, HE_B, O2_W, O2_W)}
+
+
+def mix_band(f, mix, x0, x1, y0):
+    """Four-row breathing mix band across a cylinder from x0 to x1, top row y0."""
+    for row, ramp in enumerate(MIX_BANDS[mix]):
+        for x in range(x0, x1 + 1):
+            t = (x - x0 + 0.5) / (x1 - x0 + 1)
+            f.put(x, y0 + row, ramp[0] if t < 0.3 else ramp[1] if t < 0.7 else ramp[2])
+
+
+def bottles_item(mix=None):
     f = Frame()
     for x0, ramp in ((9, L), (16, L)):
         rows = {8: (x0 + 2, x0 + 4), 9: (x0 + 1, x0 + 5)}
@@ -457,6 +475,8 @@ def bottles_item():
         f.part(rows, ramp)
         f.h(13, x0 + 1, x0 + 5, ACC2); f.h(13, x0 + 1, x0 + 2, ACC); f.h(14, x0 + 1, x0 + 5, ACC2)
         f.h(14, x0 + 1, x0 + 2, ACC)
+        if mix:
+            mix_band(f, mix, x0 + 1, x0 + 5, 12)
         f.part({5: (x0 + 2, x0 + 4), 6: (x0 + 2, x0 + 4), 7: (x0 + 2, x0 + 4)}, B, 'flat')
         f.put(x0 + 3, 6, B[1])
     f.part({5: (11, 20), 6: (11, 20)}, B, 'flat'); f.h(5, 12, 19, B[2]); f.h(6, 12, 19, B[3]); f.pts(B[0], (12, 5), (13, 5))
@@ -665,7 +685,7 @@ def scuba_side():
     return f
 
 
-def scuba_item():
+def scuba_item(mix=None):
     f = Frame()
     # harness webbing hanging off the cam bands
     for (x, y) in ((23, 12), (24, 13), (25, 14), (25, 15), (25, 16), (25, 17), (25, 18), (25, 19), (24, 20), (23, 21)):
@@ -677,6 +697,8 @@ def scuba_item():
     rows[29] = (14, 21)
     f.part(rows, L)
     f.h(11, 14, 21, YEL); f.h(12, 14, 21, YEL); f.pts(ACC2, (19, 11), (20, 11), (21, 11), (19, 12), (20, 12), (21, 12))
+    if mix:
+        mix_band(f, mix, 14, 21, 11)
     for y in (15, 22):                                        # cam bands
         f.h(y, 13, 22, R[4]); f.h(y, 14, 21, R[2]); f.pts(R[0], (14, y), (15, y)); f.pts(R[1], (16, y))
         f.pts(L[1], (18, y)); f.pts(L[3], (19, y))
@@ -726,6 +748,10 @@ ITEMS = {
     'dive_mask': mask_item(),
     'swim_fins': fins_item(),
     'scuba_set': scuba_item(),
+    'scuba_set_nitrox': scuba_item('nitrox'),
+    'scuba_set_helitrox': scuba_item('helitrox'),
+    'diving_bottles_nitrox': bottles_item('nitrox'),
+    'diving_bottles_helitrox': bottles_item('helitrox'),
 }
 
 

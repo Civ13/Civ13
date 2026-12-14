@@ -19,7 +19,8 @@
 /// Returns the deepest sea zone this human can free dive to.
 /mob/living/human/proc/free_dive_zone_limit()
 	if (scuba_ready())
-		return SEA_ZONE_OPEN // breathing from a scuba set (scuba.dm)
+		var/obj/item/pressure_tank/A = back
+		return dive_mix_scuba_zone(A.gas_mix) // breathing from a scuba set (scuba.dm, dive_gas_mixes.dm)
 	if (diving_bell_near(get_turf(src)))
 		return SEA_ZONE_OPEN // working from a diving bell (diving_bell.dm)
 	return swimming_skill() >= FREE_DIVE_OPEN_SKILL ? SEA_ZONE_OPEN : SEA_ZONE_SHELF
@@ -81,7 +82,7 @@
 		swim_refill_breath()
 		swim_train(T)
 		return
-	if (nitrogen_load > 0)
+	if (nitrogen_load > 0 || helium_load > 0)
 		scuba_nitrogen_step(T, FALSE)
 	// Standing in a diving bell: breathe its air (diving_bell.dm).
 	var/obj/structure/diving_bell/bell = diving_bell_at(T, sea_storey_under(src) ? storey_of(src) : null)

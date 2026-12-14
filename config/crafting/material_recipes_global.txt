@@ -2472,6 +2472,7 @@ RECIPE: /material/steel/,hard dive helmet,/obj/item/clothing/head/pressure_helme
 RECIPE: /material/glass/,dive mask,/obj/item/clothing/mask/dive_mask,2,120,0,1,clothing,150,0,0,8,null
 RECIPE: /material/plastic/,swim fins,/obj/item/clothing/shoes/swim_fins,3,120,0,1,clothing,150,0,0,8,null
 RECIPE: /material/steel/,scuba set,/obj/item/pressure_tank/scuba,6,150,0,1,none,150,0,0,8,null
+RECIPE: /material/steel/,gas blending panel,/obj/structure/gas_blending_panel,15,200,1,1,production,150,0,0,8,null
 RECIPE: /material/steel/,mountaineering boots,/obj/item/clothing/shoes/weather/climbing_boots,4,100,0,1,none,0,0,0,8,null
 RECIPE: /material/steel/,deep hull plating,/obj/item/sub_hull_plating,30,300,0,1,vehicle parts,150,0,0,8,null
 RECIPE: /material/steel/,personal submersible,/obj/structure/submersible,40,400,1,1,vehicle parts,150,0,0,8,null

@@ -141,7 +141,7 @@
 	if (!sea_storey_is_water(T, storey))
 		return "The bottom is right below you."
 	if (!seabed_diving_rating() && sea_zone_for_storey(storey) > free_dive_zone_limit())
-		return sea_zone_for_storey(storey) == SEA_ZONE_OPEN ? "You can't go deeper on one breath. Open water needs a strong swimmer, a scuba set or a diving bell." : "Only a sealed diving suit goes this deep."
+		return sea_zone_for_storey(storey) == SEA_ZONE_OPEN ? "You can't go deeper on one breath. Open water needs a strong swimmer, a scuba set or a diving bell." : (sea_zone_for_storey(storey) == SEA_ZONE_DEEP ? "Only a sealed diving suit or a scuba set on helitrox goes this deep." : "Only a sealed diving suit goes this deep.")
 	if (!sea_storey_piece(T, storey))
 		return "Something blocks the way down."
 	return null
@@ -274,7 +274,7 @@
 	loft_leave(null, "moved")
 	free_diving = FALSE
 	if (after_safety_stop)
-		nitrogen_load = 0
+		scuba_stops_made()
 	scuba_surfaced()
 	if (forced)
 		adjustOxyLoss(SEA_STOREY_SPENT_OXYLOSS)
@@ -321,6 +321,7 @@
 		if (seabed_last_zone && zone > seabed_last_zone)
 			to_chat(src, SPAN_WARNING("The water presses harder: you are as deep as [sea_zone_name(zone)] now."))
 		seabed_last_zone = zone
+	dive_gas_step(zone) // narcosis and oxygen fits (dive_gas_mixes.dm)
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
 	if (!istype(S) || !pressure_suit_sealed() || S.integrity <= 0)
 		return

@@ -320,7 +320,7 @@ class Wiring(unittest.TestCase):
 
 HULL_SHA = 'ed7edae72e27c45242096ac66b84cdff2c93a782108946bc64e6d355d45561e9'
 CELL_SHA = '5a4c45b76e58bb7c0369edd7d2abeb92f2b8053b2e2b2820da863fb260dd48cd'
-WORKS_SHA = 'c7f25e50bae3088b453d5c519161c996cc2a0376ab6422634142da753b0a0ca1'
+WORKS_SHA = '3baed9be6aa68ea57dbf0ecbf786d1923b8695d8dcedd9af470622090add84ca'
 HOLDER_SHA = 'be79e56eeac19f57206496a6e39c58107ae956cf4b43588ee13c3e44b4e54b5f'
 
 if __name__ == '__main__':
