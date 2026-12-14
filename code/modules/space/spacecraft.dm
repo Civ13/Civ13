@@ -40,12 +40,13 @@
 var/global/list/spacecraft_helms = list()
 
 // The core of the module whose floor T is, or null.
-/// Returns the habitat core near turf T, or null when T is not habitat floor.
-/proc/spacecraft_core_at(turf/T)
+// storey: the deck (orbit_decks.dm), 0 for the main deck.
+/// Returns the habitat core near turf T on storey, or null when T is not habitat floor.
+/proc/spacecraft_core_at(turf/T, storey = 0)
 	if (!istype(T, /turf/floor/habitat))
 		return null
 	for (var/obj/structure/habitat_core/C in range(HABITAT_MODULE_RADIUS - 1, T))
-		if (!QDELETED(C))
+		if (!QDELETED(C) && C.storey_fitting == storey)
 			return C
 	return null
 
@@ -141,9 +142,11 @@ var/global/list/spacecraft_helms = list()
 			var/turf/far = get_turf(C)
 			for (var/i in 1 to HABITAT_MODULE_SPACING)
 				far = far ? get_step(far, d) : null
-			var/obj/structure/habitat_core/N = far ? (locate(/obj/structure/habitat_core) in far) : null
-			if (N && !QDELETED(N))
-				next[N] = deck_of[C]
+			if (!far)
+				continue
+			for (var/obj/structure/habitat_core/N in far)
+				if (!QDELETED(N) && N.storey_fitting == C.storey_fitting)
+					next[N] = deck_of[C]
 		// A node shaft joins the deck beyond it (orbit_decks.dm).
 		var/obj/structure/habitat_core/node/node = C
 		var/obj/structure/deck_hatch/hatch = istype(node) ? node.deck_hatch() : null
@@ -164,6 +167,9 @@ var/global/list/spacecraft_helms = list()
 	z = start.z
 	px = start.x
 	py = start.y
+	// Her decks are storeys over and under her main deck (orbit_decks.dm),
+	// standing within its footprint: the hull she moves is the main deck's
+	// tiles, and her decks ride on them.
 	var/list/centres = list()
 	var/list/per_deck = list()
 	var/low = 0
@@ -173,7 +179,8 @@ var/global/list/spacecraft_helms = list()
 		low = min(low, deck)
 		high = max(high, deck)
 		per_deck["[deck]"] = (per_deck["[deck]"] || 0) + 1
-		centres += list(list(C.x - px, C.y - py, deck))
+		if (!C.storey_fitting)
+			centres += list(list(C.x - px, C.y - py, 0))
 	set_offsets(spacecraft_footprint(centres))
 	for (var/deck in per_deck)
 		if (per_deck[deck] > SPACECRAFT_MAX_MODULES)
@@ -186,8 +193,11 @@ var/global/list/spacecraft_helms = list()
 		fault = "she has [high - low + 1] decks, and a ship has at most [SPACECRAFT_MAX_DECKS]"
 		return
 	for (var/obj/structure/habitat_core/C in found)
-		if (C.z != stack_level(z, deck_of[C]))
+		if (C.z != z || C.storey_fitting - start.storey_fitting != deck_of[C])
 			fault = "her decks do not lie one over another"
+			return
+		if (C.storey_fitting && !orbit_deck_core_on(get_turf(C), orbit_deck_toward_main(C.storey_fitting)))
+			fault = "a module on her [C.storey_fitting > 0 ? "upper" : "lower"] deck has nothing under it"
 			return
 		for (var/turf/T in C.ring())
 			var/obj/structure/habitat_core/other = orbit_other_ring_core(T, C)
@@ -459,7 +469,7 @@ var/global/list/spacecraft_helms = list()
 // saying why there is none.
 /obj/structure/chart_helm/orbit/helm_craft()
 	var/turf/here = get_turf(src)
-	var/obj/structure/habitat_core/C = isturf(loc) ? spacecraft_core_at(here) : null
+	var/obj/structure/habitat_core/C = isturf(loc) ? spacecraft_core_at(here, storey_of(src)) : null
 	if (!C || !orbit_world())
 		fault = "It must stand on the floor of a habitat module in orbit."
 		drop_ship()

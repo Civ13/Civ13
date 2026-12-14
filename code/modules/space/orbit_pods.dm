@@ -654,17 +654,24 @@ var/global/list/orbit_pods = list()
 		return
 	if (persistence_save_active())
 		return "The world is saving. Try again in a moment."
+	// A module on the next deck out stands on this one (orbit_decks.dm).
+	var/obj/structure/habitat_core/resting = deck_module_resting()
+	if (resting)
+		return "\The [resting.kind] module on the deck [storey_of(resting) > storey_fitting ? "above" : "below"] stands on this one. Fold it first."
 	for (var/turf/T in ring())
-		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
+		var/obj/structure/simple_door/habitat_hatch/H = hatch_at(T)
 		if (H && !QDELETED(H) && H.is_open())
 			return "Shut every hatch first."
-		if (locate(/obj/structure/cable) in T)
-			return "Take up the cables through the hull first."
+		for (var/obj/structure/cable/cable in T)
+			if (on_module(cable))
+				return "Take up the cables through the hull first."
 	for (var/turf/T in interior())
 		for (var/mob/living/M in T)
-			if (M != user && M.stat != DEAD)
+			if (M != user && M.stat != DEAD && on_module(M))
 				return "Everyone else must leave the module first."
 		for (var/obj/O in T)
+			if (!on_module(O))
+				continue
 			if (istype(O, /obj/structure/cable))
 				return "Take up the cables inside first."
 			if (istype(O, /obj/structure/region_gate) || (O != src && istype(O, /obj/structure/habitat_core)))
@@ -712,9 +719,11 @@ var/global/list/orbit_pods = list()
 
 // Another core whose hull ring T belongs to.
 /// Returns another habitat core whose ring includes turf T, or null.
+/// Only cores on self's storey count (the main deck when self is null).
 /proc/orbit_other_ring_core(turf/T, obj/structure/habitat_core/self)
+	var/storey = self ? self.storey_fitting : 0
 	for (var/obj/structure/habitat_core/C in range(HABITAT_MODULE_RADIUS, T))
-		if (C != self && !QDELETED(C) && max(abs(C.x - T.x), abs(C.y - T.y)) == HABITAT_MODULE_RADIUS)
+		if (C != self && !QDELETED(C) && C.storey_fitting == storey && max(abs(C.x - T.x), abs(C.y - T.y)) == HABITAT_MODULE_RADIUS)
 			return C
 	return null
 
@@ -724,6 +733,20 @@ var/global/list/orbit_pods = list()
 	var/reason = fold_refusal(user)
 	if (reason)
 		to_chat(user, SPAN_WARNING(reason))
+		return
+	// A module on a deck folds into its kit (orbit_decks.dm).
+	if (storey_fitting)
+		if (WWinput(user, "Fold this [kind] module back into its kit? Its furniture and machines are packed inside.", "Fold module", "Cancel", list("Fold", "Cancel")) != "Fold")
+			return
+		to_chat(user, SPAN_NOTICE("You start unbolting the module and packing it down..."))
+		if (!do_after(user, ORBIT_POD_FOLD_DELAY, src))
+			return
+		reason = fold_refusal(user)
+		if (reason)
+			to_chat(user, SPAN_WARNING(reason))
+			return
+		var/obj/item/habitat_kit/K = deck_fold(user)
+		user.visible_message(SPAN_NOTICE("[user] folds the module into \a [K]."))
 		return
 	var/warn = (user in breathers_list()) ? " You will be left in open space where you stand." : ""
 	if (WWinput(user, "Fold this [kind] module back into a pod?[warn]", "Fold module", "Cancel", list("Fold", "Cancel")) != "Fold")
@@ -743,7 +766,8 @@ var/global/list/orbit_pods = list()
 	var/list/found = list()
 	for (var/turf/T in interior())
 		for (var/mob/living/M in T)
-			found += M
+			if (on_module(M))
+				found += M
 	return found
 
 // ---------------------------------------------------------------- console

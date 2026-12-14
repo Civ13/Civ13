@@ -264,9 +264,9 @@ var/global/list/habitat_cores = list()
 		return habitat_storey_hatch_at(T, storey_fitting)
 	return locate(/obj/structure/simple_door/habitat_hatch) in T
 
-/// Returns TRUE when A is in the module: on its storey when it stands on a water storey.
+/// Returns TRUE when A is in the module: on the module's own storey, so a deck built above or below it (space/orbit_decks.dm) is not.
 /obj/structure/habitat_core/proc/on_module(atom/A)
-	return !storey_fitting || storey_of(A) == storey_fitting
+	return storey_of(A) == storey_fitting
 
 /// Returns the number of living people inside the module.
 /obj/structure/habitat_core/proc/breathers()
@@ -416,6 +416,9 @@ var/global/list/habitat_cores = list()
 	w_class = ITEM_SIZE_HUGE
 	var/kind = "quarters"
 	var/core_type = /obj/structure/habitat_core
+	// Folded from a deck module: its furniture and machines are inside, so it
+	// is not furnished again when it unfolds (space/orbit_decks.dm).
+	var/packed = FALSE
 
 /obj/item/habitat_kit/greenhouse
 	name = "greenhouse module kit"
@@ -503,6 +506,10 @@ var/global/list/habitat_cores = list()
 /obj/item/habitat_kit/attack_self(mob/user as mob)
 	if (!ishuman(user) || !isturf(user.loc))
 		return
+	// On a deck of an orbital station or spacecraft it joins that deck (orbit_decks.dm).
+	if (orbit_world() && storey_of(user))
+		orbit_deck_kit_unfold(src, user)
+		return
 	// In orbit it may go out as a pod instead (orbit_pods.dm).
 	if (orbit_kit_offer_pod(src, user))
 		return
@@ -532,9 +539,10 @@ var/global/list/habitat_cores = list()
 	if (reason)
 		to_chat(user, SPAN_WARNING(reason))
 		return
-	var/obj/structure/habitat_core/C = habitat_unfold(centre, kind, core_type, user.dir, builder = user)
+	var/obj/structure/habitat_core/C = habitat_unfold(centre, kind, core_type, user.dir, !packed, user)
 	if (!C)
 		return
+	habitat_kit_unpack(src, C)
 	log_game("Habitat: [key_name(user)] unfolded a [kind] module at [C.x],[C.y],[C.z].")
 	user.visible_message(SPAN_NOTICE("[user] unfolds \a [kind] module."))
 	qdel(src)
@@ -576,6 +584,24 @@ var/global/list/habitat_cores = list()
 	if (istype(C, /obj/structure/habitat_core/node))
 		orbit_place_deck_hatch(C)
 	return C
+
+// Lays a packed kit's furniture and machines out in its new module, one to a
+// floor tile around the core, on the module's storey.
+/// Unpacks the contents of kit K into habitat core C.
+/proc/habitat_kit_unpack(obj/item/habitat_kit/K, obj/structure/habitat_core/C)
+	if (!K || !C || !length(K.contents))
+		return
+	var/list/slots = list()
+	for (var/turf/T in C.interior())
+		if (T != get_turf(C))
+			slots += T
+	var/i = 0
+	for (var/atom/movable/A in K.contents)
+		A.forceMove(slots.len ? slots[(i % slots.len) + 1] : get_turf(C))
+		i++
+		var/obj/O = A
+		if (C.storey_fitting && istype(O) && (istype(O, /obj/structure) || istype(O, /obj/machinery)))
+			O.storey_fitting_put(C.storey_fitting)
 
 /// Places a hatch door on turf T if none is there.
 /proc/habitat_place_hatch(turf/T)

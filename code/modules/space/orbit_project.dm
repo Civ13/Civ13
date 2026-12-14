@@ -354,15 +354,18 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 
 // A cable piece on T running dir (NORTH: vertical, EAST: horizontal).
 /// Lays a cable piece on T running in direction and links it to neighbouring cables.
-/proc/orbit_station_cable(turf/T, direction)
+// storey: the deck it is laid on (orbit_decks.dm).
+/proc/orbit_station_cable(turf/T, direction, storey = 0)
 	var/obj/structure/cable/C = new(T)
+	if (storey)
+		C.storey_fitting_put(storey)
 	C.cable_color = "yellow"
 	C.d1 = 0
 	C.d2 = direction
 	C.tiledir = (direction == NORTH || direction == SOUTH) ? "vertical" : "horizontal"
 	C.update_icon()
 	for (var/obj/structure/cable/N in range(1, C))
-		if (N != C && N.tiledir == C.tiledir && N.cable_color == C.cable_color && ((C.tiledir == "vertical" && N.x == C.x) || (C.tiledir == "horizontal" && N.y == C.y)))
+		if (N != C && N.storey_fitting == storey && N.tiledir == C.tiledir && N.cable_color == C.cable_color && ((C.tiledir == "vertical" && N.x == C.x) || (C.tiledir == "horizontal" && N.y == C.y)))
 			N.connections |= C
 			C.connections |= N
 	return C
@@ -405,7 +408,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 // A straight cable run between two turfs on one row or column, returning the
 // pieces laid. Crossings get a junction connector.
 /// Lays a straight run of cable between two points on z. Returns the list of cables laid.
-/proc/orbit_station_cable_run(x1, y1, x2, y2, z)
+/proc/orbit_station_cable_run(x1, y1, x2, y2, z, storey = 0)
 	var/list/laid = list()
 	var/direction = (x1 == x2) ? NORTH : EAST
 	for (var/x = min(x1, x2), x <= max(x1, x2), x++)
@@ -413,24 +416,36 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 			var/turf/T = locate(x, y, z)
 			if (!T)
 				continue
-			var/crossing = locate(/obj/structure/cable) in T
-			laid += orbit_station_cable(T, direction)
-			if (crossing && !(locate(/obj/item/connector) in T))
+			var/crossing = FALSE
+			for (var/obj/structure/cable/old in T)
+				if (old.storey_fitting == storey)
+					crossing = TRUE
+			var/joined = FALSE
+			for (var/obj/item/connector/old in T)
+				if (storey_of(old) == storey)
+					joined = TRUE
+			laid += orbit_station_cable(T, direction, storey)
+			if (crossing && !joined)
 				var/obj/item/connector/junction = new(T)
+				if (storey)
+					junction.loft_item_put_up(storey)
 				junction.anchored = TRUE
 				junction.connect_cables()
 	return laid
 
 // Places a piece of hardware on x,y and wires it to the cable there, if any.
 /// Creates an object of type path at x, y, z and attaches it to any cable there. Returns it, or null.
-/proc/orbit_station_place(path, x, y, z)
+/proc/orbit_station_place(path, x, y, z, storey = 0)
 	var/turf/T = locate(x, y, z)
 	if (!T)
 		return null
 	var/obj/O = new path(T)
+	if (storey)
+		O.storey_fitting_put(storey)
 	for (var/obj/structure/cable/C in T)
-		orbit_station_attach(O, C)
-		break
+		if (C.storey_fitting == storey)
+			orbit_station_attach(O, C)
+			break
 	return O
 
 // A truss on every listed turf that holds no hardware yet.
@@ -454,7 +469,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 // north and the airlock south; tracking arrays replace the wings and a
 // radioisotope generator joins the keel, with six reboost burns and a node
 // module kit in the crate.
-// From 2026 a sector beacon in the crate.
+// From 2026 a second deck over the hub and a sector beacon in the crate.
 /// Builds the starter station of party in lot.
 /proc/orbit_found_station(party, lot)
 	var/modern = map && map.ordinal_age >= 8
@@ -553,11 +568,54 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	new /obj/structure/orbit_console(locate(wx + 1, wy - 1, z))
 	var/obj/structure/region_gate/station_hatch/hatch = new(locate(wx, wy - 1, z))
 	hatch.party = party
-	// From 2026 the station launches with a sector beacon for growing outward
-	// (orbit_sectors.dm).
+	// From 2026 the station launches with a second deck and a sector beacon
+	// for growing outward (orbit_sectors.dm).
 	if (map.ordinal_age >= ORBIT_TWO_DECK_AGE && istype(hub, /obj/structure/habitat_core/node))
 		new /obj/item/sector_beacon(crate)
+		orbit_found_upper_deck(hub)
 	return hatch
+
+// The 2026 upper deck (orbit_decks.dm): a node over the hub with quarters
+// over the greenhouse to the west and storage over the workshop to the east,
+// its own life support in the node's corners, and power from the deck below
+// through a cable riser on the core tile of both nodes. Both deck hatches
+// start open, so the decks share air and the crew can climb.
+/// Builds the starter station's upper deck over hub. Returns its node, or null.
+/proc/orbit_found_upper_deck(obj/structure/habitat_core/node/hub)
+	var/obj/structure/deck_hatch/below = hub.deck_hatch()
+	var/turf/centre = get_turf(hub)
+	if (!below || !centre)
+		return null
+	var/cx = hub.x
+	var/cy = hub.y
+	var/z = hub.z
+	var/s = HABITAT_MODULE_SPACING
+	if (orbit_deck_refusal_at(centre, 1, "node", null))
+		return null
+	var/obj/structure/habitat_core/node/upper = orbit_deck_unfold(centre, 1, "node", /obj/structure/habitat_core/node, FALSE)
+	if (!upper)
+		return null
+	for (var/list/side in list(list(-s, "quarters"), list(s, "storage")))
+		var/turf/at = locate(cx + side[1], cy, z)
+		if (!orbit_deck_refusal_at(at, 1, side[2], null))
+			orbit_deck_unfold(at, 1, side[2])
+	orbit_station_cable_run(cx, cy + 1, cx, cy - 1, z, 1)
+	orbit_station_cable_run(cx - 1, cy + 1, cx + 1, cy + 1, z, 1)
+	orbit_station_cable_run(cx - 1, cy - 1, cx, cy - 1, z, 1)
+	orbit_station_place(/obj/structure/life_support/heater, cx - 1, cy + 1, z, 1)
+	orbit_station_place(/obj/structure/life_support/radiator, cx + 1, cy + 1, z, 1)
+	orbit_station_place(/obj/structure/life_support/scrubber, cx - 1, cy - 1, z, 1)
+	for (var/storey in list(0, 1))
+		var/obj/item/connector/riser/R = new(centre)
+		if (storey)
+			R.loft_item_put_up(storey)
+		R.anchored = TRUE
+		R.connect_cables()
+	var/obj/structure/deck_hatch/above = upper.deck_hatch()
+	for (var/obj/structure/deck_hatch/D in list(below, above))
+		D.open = TRUE
+		D.icon_state = "ladderup"
+	return upper
 
 #undef ORBIT_KEEL_PORCH
 #undef ORBIT_KEEL_BOOM

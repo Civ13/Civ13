@@ -366,7 +366,7 @@
 	if (!S)
 		return fault
 	var/datum/craft_body/turfs/spacecraft/B = S.body
-	var/obj/structure/habitat_core/bridge = spacecraft_core_at(get_turf(src))
+	var/obj/structure/habitat_core/bridge = spacecraft_core_at(get_turf(src), storey_of(src))
 	var/s = HABITAT_MODULE_SPACING
 	var/list/found = list()
 	var/min_c = 0
@@ -402,13 +402,26 @@
 		D.set_piece(F[1] - min_d + 1, F[2] + left, F[3] + top, F[4])
 	return D
 
-// The turf of a plan cell when the bridge is core bridge, or null when the
-// deck has no plane linked there.
+// The turf of a plan cell when the bridge is core bridge. Her other decks
+// are storeys of the same tiles (spacecraft_plan_storey()).
 /// Returns the turf for plan cell at, relative to the bridge core and its cell, following deck levels.
 /proc/spacecraft_plan_turf(obj/structure/habitat_core/bridge, list/bridge_at, list/at)
-	if (at[1] != bridge_at[1])
-		return null // DECKS-AS-STOREYS: other decks go on storeys.
 	return locate(bridge.x + (at[2] - bridge_at[2]) * HABITAT_MODULE_SPACING, bridge.y - (at[3] - bridge_at[3]) * HABITAT_MODULE_SPACING, bridge.z)
+
+// The storey of a plan cell when the bridge is core bridge (orbit_decks.dm).
+/// Returns the storey plan cell at lies on, relative to the bridge core and its cell.
+/proc/spacecraft_plan_storey(obj/structure/habitat_core/bridge, list/bridge_at, list/at)
+	return bridge.storey_fitting + at[1] - bridge_at[1]
+
+// TRUE when plan D has a module under (or over) the cell where on the deck
+// toward her main deck, so a deck module there will have something to stand on.
+/// Returns TRUE when plan D holds a module at the same spot as where on the deck toward the main deck.
+/proc/spacecraft_plan_supported(datum/spacecraft_plan/D, list/where, list/bridge_at, bridge_storey = 0)
+	var/storey = bridge_storey + where[1] - bridge_at[1]
+	if (!storey)
+		return TRUE
+	var/toward = where[1] + (storey > 0 ? -1 : 1)
+	return !!D.piece(toward, where[2], where[3])
 
 // Module kits user can build with: in hand, on her floors and in crates aboard.
 /// Returns the habitat kits in user's hands and aboard the ship.
@@ -444,13 +457,8 @@
 		return "Wait until her thrusters stop."
 	if (persistence_save_active())
 		return "The world is saving. Try again in a moment."
-	var/obj/structure/habitat_core/bridge = spacecraft_core_at(get_turf(src))
+	var/obj/structure/habitat_core/bridge = spacecraft_core_at(get_turf(src), storey_of(src))
 	var/list/bridge_at = spacecraft_plan_where(D.piece_cells("H")[1])
-	var/list/decks = D.used_decks()
-	var/below = bridge_at[1] - decks[1]
-	var/above = decks[decks.len] - bridge_at[1]
-	if (below || above)
-		return "Decks above or below her bridge can't be built yet."
 	var/list/pool = kits_aboard(user)
 	for (var/at in D.joined())
 		var/key = D.cells[at]
@@ -459,16 +467,15 @@
 		var/list/where = spacecraft_plan_where(at)
 		var/list/P = spacecraft_plan_pieces()[key]
 		var/turf/T = spacecraft_plan_turf(bridge, bridge_at, where)
-		var/obj/structure/habitat_core/C = T ? (locate(/obj/structure/habitat_core) in T) : null
+		var/storey = spacecraft_plan_storey(bridge, bridge_at, where)
+		var/obj/structure/habitat_core/C = orbit_deck_core_on(T, storey)
 		if (C)
 			if (spacecraft_plan_piece_of(C) != key)
 				return "A [C.kind] module stands where her plan has a [P["name"]] (deck [where[1]], [where[2]],[where[3]])."
 			continue
-		// A deck yet to be lent a plane is open space: checked when it is.
-		if (T)
-			var/why = habitat_module_refusal(T, null)
-			if (why)
-				return "Her [P["name"]] on deck [where[1]] cannot go where the plan puts it: [lowertext(copytext(why, 1, 2))][copytext(why, 2)]"
+		var/why = storey ? orbit_deck_refusal_at(T, storey, P["kind"], null, spacecraft_plan_supported(D, where, bridge_at, bridge.storey_fitting)) : habitat_module_refusal(T, null)
+		if (why)
+			return "Her [P["name"]] on deck [where[1]] cannot go where the plan puts it: [lowertext(copytext(why, 1, 2))][copytext(why, 2)]"
 		var/obj/item/habitat_kit/kit = null
 		for (var/obj/item/habitat_kit/K in pool)
 			if (K.type == P["kit"])
@@ -497,17 +504,25 @@
 	. = plan_build_refusal(D, user, todo, use)
 	if (.)
 		return
-	var/obj/structure/habitat_core/bridge = spacecraft_core_at(get_turf(src))
+	var/obj/structure/habitat_core/bridge = spacecraft_core_at(get_turf(src), storey_of(src))
 	var/list/bridge_at = spacecraft_plan_where(D.piece_cells("H")[1])
-	for (var/at in todo)
-		var/turf/T = spacecraft_plan_turf(bridge, bridge_at, spacecraft_plan_where(at))
-		if (!T || habitat_module_refusal(T, null))
-			return "Her [spacecraft_plan_pieces()[D.cells[at]]["name"]] cannot go where the plan puts it."
-	for (var/at in todo)
+	// The main deck first, then outward, so every deck module has what it stands on.
+	var/list/order = list()
+	for (var/step = 0, step <= SPACECRAFT_MAX_DECKS, step++)
+		for (var/at in todo)
+			if (abs(spacecraft_plan_storey(bridge, bridge_at, spacecraft_plan_where(at))) == step)
+				order += at
+	for (var/at in order)
 		var/list/P = spacecraft_plan_pieces()[D.cells[at]]
-		var/turf/T = spacecraft_plan_turf(bridge, bridge_at, spacecraft_plan_where(at))
+		var/list/where = spacecraft_plan_where(at)
+		var/turf/T = spacecraft_plan_turf(bridge, bridge_at, where)
+		var/storey = spacecraft_plan_storey(bridge, bridge_at, where)
 		var/obj/item/habitat_kit/kit = use[at]
-		if (!habitat_unfold(T, P["kind"], P["core"], D.outer_dir(at), builder = user))
+		var/why = storey ? orbit_deck_refusal_at(T, storey, P["kind"], null) : habitat_module_refusal(T, null)
+		if (why)
+			continue
+		var/obj/structure/habitat_core/made = storey ? orbit_deck_unfold(T, storey, P["kind"], P["core"], TRUE, user) : habitat_unfold(T, P["kind"], P["core"], D.outer_dir(at), builder = user)
+		if (!made)
 			continue
 		if (kit)
 			if (ismob(kit.loc))
