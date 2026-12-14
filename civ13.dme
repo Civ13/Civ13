@@ -2202,6 +2202,7 @@
 #include "code\modules\multiz\storey_plan_mfd.dm"
 #include "code\modules\multiz\storey_support.dm"
 #include "code\modules\multiz\storey_building.dm"
+#include "code\modules\multiz\storey_cellar_windows.dm"
 #include "code\modules\multiz\storey_cellars.dm"
 #include "code\modules\multiz\storey_chutes.dm"
 #include "code\modules\multiz\storey_scaffolding.dm"

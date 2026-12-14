@@ -2843,6 +2843,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/door_feature/door_chime" = "bronze_working",
 		// opening windows and shutters (window_fittings.dm)
 		"/obj/structure/simple_door/key_door/anyone/casement" = "glassworking",
+		"/obj/structure/cellar_window" = "glassworking",
 		"/obj/structure/simple_door/key_door/anyone/window_shutters" = "primitive_construction",
 		"/obj/structure/simple_door/key_door/anyone/window_shutters/iron" = "iron_smithing",
 		// trapdoors and hatches (trapdoors.dm)
