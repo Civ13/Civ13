@@ -75,7 +75,7 @@ class RetiredLevelCutTests(unittest.TestCase):
 
     def test_every_region_map_is_its_surface_alone(self):
         # The persistent world's region maps (docs/expedition-slots.md for the
-        # free slot): one compiled level, and the lands dry their z 1 surface.
+        # free slot): one compiled level, and every region dries its z 1 surface.
         sys.path.insert(0, str(ROOT / 'tools'))
         from mapmerge2.dmm import DMM
         maps = ['nomads/nomads_gaia', 'nomads/nomads_americas_north', 'nomads/nomads_americas_south',
@@ -90,7 +90,10 @@ class RetiredLevelCutTests(unittest.TestCase):
                             ('code/game/objects/map_metadata/nomads/nomads_ocean.dm', 1),
                             ('code/game/objects/map_metadata/nomads/nomads_gaia.dm', 1),
                             ('code/modules/persistence/expedition_land.dm', 1),
-                            ('code/modules/space/barren_world.dm', 1)):
+                            ('code/modules/space/barren_world.dm', 1),
+                            ('code/modules/space/orbit_world.dm', 1),
+                            ('code/modules/1713/tutorial_region.dm', 1),
+                            ('code/modules/persistence/region_gateway.dm', 1)):
             self.assertEqual(read(path).count('\tseason_dry_min_z = 1\n'), count, path)
 
     def test_an_old_save_boots_only_for_the_cut(self):
