@@ -687,6 +687,7 @@
 
 	loc_temp = canopy_shelter_temperature(exposure_turf, loc_temp)
 	loc_temp = umbrella_shade_temperature(loc_temp)
+	loc_temp = extreme_gear_felt_c(loc_temp) // extreme_weather_gear.dm
 	if (loc_temp < 22)
 		for (var/obj/structure/bed/bedroll/BRL in src.loc)
 			if (BRL.used == TRUE && BRL.buckled_mob == src)
@@ -715,7 +716,7 @@
 	//Body temperature adjusts depending on surrounding atmosphere based on your thermal protection (convection)
 	var/temp_adj = 0
 	if ((loc_temp < bodytemperature-20) || (loc_temp < bodytemperature-12 && (ant || lizard))) //Under 17 degrees = uncomfortable without clothing
-		var/thermal_protection = get_cold_protection(loc_temp) //This returns a 0 - 1 value, which corresponds to the percentage of protection based on what you're wearing and what you're exposed to.
+		var/thermal_protection = polar_cold_protection(get_cold_protection(loc_temp)) // extreme_weather_gear.dm. This returns a 0 - 1 value, which corresponds to the percentage of protection based on what you're wearing and what you're exposed to.
 		if (thermal_protection < 1)
 			// One Life call is nominally one second. Body heat loss needs minutes,
 			// not the atmospheric divisor shared with organ fever calculations.

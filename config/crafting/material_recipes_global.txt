@@ -843,6 +843,11 @@ RECIPE: /material/nylon/,foldable canopy,/obj/item/weapon/tent,3,75,0,1,furnitur
 RECIPE: /material/nylon/,customizable poncho,/obj/item/clothing/suit/storage/jacket/custom/poncho,2,100,0,1,jackets & vests,0,0,57,8,null
 RECIPE: /material/nylon/,folding umbrella,/obj/item/weapon/umbrella/nylon,2,60,0,1,none,0,0,0,8,null
 RECIPE: /material/nylon/,rope,/obj/item/stack/material/rope,1,10,0,1,none,0,0,0,8,null
+RECIPE: /material/nylon/,polar expedition suit,/obj/item/clothing/suit/storage/polar_suit,8,200,0,1,jackets & vests,0,0,0,8,null
+RECIPE: /material/nylon/,polar mittens,/obj/item/clothing/gloves/polar_mittens,2,60,0,1,gloves,0,0,0,8,null
+RECIPE: /material/nylon/,fire proximity suit,/obj/item/clothing/suit/fire_proximity,6,200,0,1,jackets & vests,0,0,0,8,null
+RECIPE: /material/nylon/,fire proximity hood,/obj/item/clothing/head/fire_proximity_hood,3,100,0,1,hats,0,0,0,8,null
+RECIPE: /material/nylon/,cooling vest,/obj/item/clothing/accessory/cooling_vest,3,80,0,1,jackets & vests,0,0,0,8,null
 RECIPE: /material/fiberglass/,white hardhat,/obj/item/clothing/head/helmet/modern/hardhat,2,100,0,1,none,108,0,0,8,null
 RECIPE: /material/fiberglass/,yellow hardhat,/obj/item/clothing/head/helmet/modern/hardhat/yellow,2,100,0,1,none,108,0,0,8,null
 RECIPE: /material/fiberglass/,orange hardhat,/obj/item/clothing/head/helmet/modern/hardhat/orange,2,100,0,1,none,108,0,0,8,null
@@ -3987,6 +3992,7 @@ RECIPE: /material/steel/,broad-spectrum herbicide jug,/obj/item/weapon/reagent_c
 RECIPE: /material/steel/,crop duster hopper,/obj/item/crop_duster_hopper,10,200,0,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/plastic/,rubber boots,/obj/item/clothing/shoes/weather/rubber_boots,3,60,0,1,foot wear,0,0,0,8,null
 RECIPE: /material/rubber/,rubber boots,/obj/item/clothing/shoes/weather/rubber_boots,3,60,0,1,foot wear,0,0,0,8,null
+RECIPE: /material/rubber/,insulated polar boots,/obj/item/clothing/shoes/polar_boots,4,90,0,1,foot wear,0,0,0,8,null
 RECIPE: /material/plastic/,retention lanyard,/obj/item/clothing/accessory/storage/lanyard/retention,1,40,0,1,none,0,0,0,8,null
 RECIPE: /material/steel/,foldable mortar,/obj/item/weapon/foldable/generic,20,400,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,mortar shell,/obj/item/cannon_ball/mortar_shell,6,120,0,1,ammunition,0,0,0,8,null
