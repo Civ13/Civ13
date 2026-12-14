@@ -347,6 +347,8 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		return TRUE
 	if (serve_on_dish(W, user)) // clean_tableware.dm
 		return TRUE
+	if (seal_food_attackby(W, user)) // sealed_food.dm: dip in beeswax
+		return TRUE
 	var/obj/item/weapon/material/kitchen/utensil/U = W
 	// Edged forks and chopsticks scoop food; knives still slice it.
 	if (W.edge && !(istype(U) && U.scoop_food))

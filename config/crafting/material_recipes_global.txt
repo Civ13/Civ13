@@ -843,6 +843,11 @@ RECIPE: /material/nylon/,foldable canopy,/obj/item/weapon/tent,3,75,0,1,furnitur
 RECIPE: /material/nylon/,customizable poncho,/obj/item/clothing/suit/storage/jacket/custom/poncho,2,100,0,1,jackets & vests,0,0,57,8,null
 RECIPE: /material/nylon/,folding umbrella,/obj/item/weapon/umbrella/nylon,2,60,0,1,none,0,0,0,8,null
 RECIPE: /material/nylon/,rope,/obj/item/stack/material/rope,1,10,0,1,none,0,0,0,8,null
+RECIPE: /material/nylon/,polar expedition suit,/obj/item/clothing/suit/storage/polar_suit,8,200,0,1,jackets & vests,0,0,0,8,null
+RECIPE: /material/nylon/,polar mittens,/obj/item/clothing/gloves/polar_mittens,2,60,0,1,gloves,0,0,0,8,null
+RECIPE: /material/nylon/,fire proximity suit,/obj/item/clothing/suit/fire_proximity,6,200,0,1,jackets & vests,0,0,0,8,null
+RECIPE: /material/nylon/,fire proximity hood,/obj/item/clothing/head/fire_proximity_hood,3,100,0,1,hats,0,0,0,8,null
+RECIPE: /material/nylon/,cooling vest,/obj/item/clothing/accessory/cooling_vest,3,80,0,1,jackets & vests,0,0,0,8,null
 RECIPE: /material/fiberglass/,white hardhat,/obj/item/clothing/head/helmet/modern/hardhat,2,100,0,1,none,108,0,0,8,null
 RECIPE: /material/fiberglass/,yellow hardhat,/obj/item/clothing/head/helmet/modern/hardhat/yellow,2,100,0,1,none,108,0,0,8,null
 RECIPE: /material/fiberglass/,orange hardhat,/obj/item/clothing/head/helmet/modern/hardhat/orange,2,100,0,1,none,108,0,0,8,null
@@ -1273,6 +1278,8 @@ RECIPE: /material/plastic/,trash bag,/obj/item/weapon/storage/bag/trash,1,95,0,1
 RECIPE: /material/plastic/,plastic bag,/obj/item/weapon/storage/bag/plasticbag,0.75,95,0,1,storage,150,0,0,8,null
 RECIPE: /material/plastic/,plastic lunch box,/obj/item/weapon/storage/food_carrier/plastic_box,0.75,40,0,1,storage,0,0,0,8,null
 RECIPE: /material/plastic/,insulated lunch bag,/obj/item/weapon/storage/food_carrier/cooler_bag,1.5,80,0,1,storage,0,0,0,8,null
+RECIPE: /material/plastic/,vacuum sealer,/obj/structure/vacuum_sealer,3,120,1,1,storage,0,0,0,8,null
+RECIPE: /material/plastic/,roll of vacuum bags,/obj/item/vacuum_bag_roll,0.5,40,0,1,storage,0,0,0,8,null
 RECIPE: /material/plastic/,chip pack,/obj/item/weapon/storage/foodbox/chippack,0.4,35,0,1,storage,150,0,0,8,null
 
 //*****************| PLASTIC GAS MASKS |***************************
@@ -1667,6 +1674,7 @@ RECIPE: /material/bronze/,water tap,/obj/structure/sink/aqueduct_fountain/tap,2,
 RECIPE: /material/stone/,sundial,/obj/structure/sundial,3,100,1,1,construction,0,0,0,8,null
 RECIPE: /material/clay/,water clock,/obj/structure/water_clock,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/glass/,hourglass,/obj/item/hourglass,1,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/glass/,glass eyes,/obj/item/organ/eyes/glass,1,80,0,1,medical,0,0,0,8,null
 RECIPE: /material/glass/,terrarium,/obj/structure/frog_terrarium,4,120,1,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,strike-a-light pouch,/obj/item/clothing/accessory/storage/belt_pouch/fire_pouch/strike_a_light,1,40,0,1,none,0,0,0,8,null
 RECIPE: /material/iron/,tin lunch pail,/obj/item/weapon/storage/food_carrier/lunch_pail,1.5,90,0,1,storage,0,0,0,8,null
@@ -3251,6 +3259,8 @@ RECIPE: /material/wood/,wooden hook,/obj/item/weapon/prosthesis/hook_wood,2,80,0
 RECIPE: /material/wood/,wooden arm,/obj/item/weapon/prosthesis/arm_wood,6,120,0,1,medical,0,0,18,8,null
 RECIPE: /material/iron/,iron hook,/obj/item/weapon/prosthesis/hook,2,80,0,1,medical,0,0,18,8,null
 RECIPE: /material/plastic/,jointed arm,/obj/item/weapon/prosthesis/arm_jointed,6,150,0,1,medical,0,0,18,8,null
+RECIPE: /material/plastic/,artificial heart,/obj/item/organ/heart/artificial,8,200,0,1,medical,0,0,18,8,null
+RECIPE: /material/plastic/,artificial kidneys,/obj/item/organ/kidneys/artificial,6,180,0,1,medical,0,0,18,8,null
 RECIPE: /material/wood/,wooden splint,/obj/item/stack/medical/splint/wooden,2,60,0,1,medical,0,0,0,8,null
 RECIPE: /material/wood/,anatomy table,/obj/structure/table/wood/anatomy,4,90,1,1,medical,0,0,0,8,null
 RECIPE: /material/wood/soft/,doctor handbook,/obj/item/weapon/doctor_handbook,12,210,0,1,medical,33,0,48,8,null
@@ -3954,6 +3964,9 @@ RECIPE: /material/electronics/,X-ray machine,/obj/structure/late_medicine/xray,8
 RECIPE: /material/electronics/,ventilator,/obj/structure/late_medicine/bedside/ventilator,6,200,1,1,medical,0,0,0,8,null
 RECIPE: /material/electronics/,dialysis machine,/obj/structure/late_medicine/bedside/dialysis,6,200,1,1,medical,0,0,0,8,null
 RECIPE: /material/electronics/,chemo pump,/obj/structure/late_medicine/bedside/chemo_pump,4,120,1,1,medical,0,0,0,8,null
+RECIPE: /material/electronics/,pacemaker,/obj/item/organ/pacemaker,2,120,0,1,medical,0,0,0,8,null
+RECIPE: /material/electronics/,cochlear implant,/obj/item/organ/cochlear_implant,2,120,0,1,medical,0,0,0,8,null
+RECIPE: /material/electronics/,retinal implant,/obj/item/organ/eyes/retinal_implant,3,150,0,1,medical,0,0,0,8,null
 RECIPE: /material/electronics/,medical analyzer,/obj/item/weapon/medical_analyzer,3,150,0,1,medical,0,0,0,8,null
 RECIPE: /material/electronics/,standard power cell,/obj/item/weapon/cell/standard,2,90,0,1,medical,0,0,0,8,null
 RECIPE: /material/plastic/,autoinjector,/obj/item/weapon/reagent_containers/syringe/autoinjector,1,45,0,1,medical,0,0,0,8,null
@@ -3977,6 +3990,7 @@ RECIPE: /material/steel/,broad-spectrum herbicide jug,/obj/item/weapon/reagent_c
 RECIPE: /material/steel/,crop duster hopper,/obj/item/crop_duster_hopper,10,200,0,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/plastic/,rubber boots,/obj/item/clothing/shoes/weather/rubber_boots,3,60,0,1,foot wear,0,0,0,8,null
 RECIPE: /material/rubber/,rubber boots,/obj/item/clothing/shoes/weather/rubber_boots,3,60,0,1,foot wear,0,0,0,8,null
+RECIPE: /material/rubber/,insulated polar boots,/obj/item/clothing/shoes/polar_boots,4,90,0,1,foot wear,0,0,0,8,null
 RECIPE: /material/plastic/,retention lanyard,/obj/item/clothing/accessory/storage/lanyard/retention,1,40,0,1,none,0,0,0,8,null
 RECIPE: /material/steel/,foldable mortar,/obj/item/weapon/foldable/generic,20,400,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,mortar shell,/obj/item/cannon_ball/mortar_shell,6,120,0,1,ammunition,0,0,0,8,null
@@ -4073,6 +4087,15 @@ RECIPE: /material/iron/,crawlway riser,/obj/item/hvac_duct_section/crawlway/rise
 RECIPE: /material/iron/,vent grille,/obj/structure/hvac_vent,1,40,0,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,warm-air furnace,/obj/structure/hvac_unit/furnace,15,200,0,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,air handler,/obj/structure/hvac_unit/air_handler,12,200,0,1,electrical,0,0,0,8,null
+
+// Electric room heating and air conditioning (room_climate.dm)
+RECIPE: /material/steel/,electric heater,/obj/structure/room_climate/electric_heater,4,60,0,1,electrical,0,0,0,8,null
+RECIPE: /material/steel/,oil-filled radiator,/obj/structure/room_climate/oil_radiator,6,80,0,1,electrical,0,0,0,8,null
+RECIPE: /material/steel/,storage heater,/obj/structure/room_climate/storage_heater,8,120,0,1,electrical,0,0,0,8,null
+RECIPE: /material/steel/,window air conditioner,/obj/structure/room_climate/window_ac,8,150,0,1,electrical,0,0,0,8,null
+RECIPE: /material/plastic/,split heat pump wall unit,/obj/structure/room_climate/split_indoor,4,120,0,1,electrical,0,0,0,8,null
+RECIPE: /material/steel/,split heat pump outdoor unit,/obj/structure/split_outdoor_unit,8,150,1,1,electrical,0,0,0,8,null
+RECIPE: /material/steel/,room thermostat,/obj/structure/room_thermostat,1,40,0,1,electrical,0,0,0,8,null
 
 // Postwar home appliances and music (postwar_home.dm)
 RECIPE: /material/steel/,air conditioner,/obj/structure/postwar_appliance/air_conditioner,10,150,1,1,electrical,130,0,0,8,null
