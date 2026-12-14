@@ -68,7 +68,7 @@
 	force = WEAPON_FORCE_WEAK
 	throwforce = WEAPON_FORCE_WEAK
 
-/obj/item/weapon/cob_mix/New()
+/obj/item/weapon/cob_mix/on_runtime_spawn()
 	..()
 	icon_state = pick("cob", "cob2", "cob3")
 

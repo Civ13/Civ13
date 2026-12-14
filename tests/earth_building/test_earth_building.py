@@ -3,8 +3,6 @@ native probe: python3 tests/ecology_spawning/run_linux.py . tests/earth_building
 """
 from pathlib import Path
 import re
-import subprocess
-import sys
 import unittest
 import zlib
 
@@ -62,12 +60,24 @@ class EarthBuildingTests(unittest.TestCase):
         weather = (ROOT / 'code/modules/1713/weather.dm').read_text(encoding='utf-8')
         self.assertIn('building_room_mass_offset(room, A, mob_area)', weather)
 
-    def test_sprite_generator_reproduces(self):
-        result = subprocess.run([sys.executable, '-I', str(ROOT / 'tests/sprites/create_earth_building.py'), '--check'],
-                                cwd=ROOT, capture_output=True, text=True)
-        if 'No module named' in result.stderr:
-            self.skipTest('Pillow is not installed')
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+    def test_sprite_sheet_states(self):
+        # Pillow-free: read the DMI's zTXt "Description" chunk directly. The
+        # generator's byte-for-byte --check runs in the sprite-review job.
+        data = (ROOT / 'icons/obj/earth_building.dmi').read_bytes()
+        self.assertEqual(data[:8], b'\x89PNG\r\n\x1a\n')
+        pos, text = 8, ''
+        while pos < len(data):
+            length = int.from_bytes(data[pos:pos + 4], 'big')
+            kind = data[pos + 4:pos + 8]
+            body = data[pos + 8:pos + 8 + length]
+            if kind == b'zTXt' and body.startswith(b'Description\x00'):
+                text = zlib.decompress(body[len(b'Description') + 2:]).decode('utf-8')
+            pos += 12 + length
+        states = set(re.findall(r'state = "([^"]+)"', text))
+        dm = (ROOT / 'code/modules/1713/earth_building.dm').read_text(encoding='utf-8')
+        used = set(re.findall(r'icon_state = "([^"\[]+)"', dm)) | {'cob2', 'cob3'}
+        used |= {f'{w}_wall_inc{n}' for w in ('cob', 'adobe') for n in range(1, 4)}
+        self.assertFalse(used - states, sorted(used - states))
 
 
 if __name__ == '__main__':
