@@ -292,4 +292,21 @@ var/mix_runtime_error = FALSE
 	H.saturation_zone = SEA_ZONE_ABYSS
 	lines = H.dive_computer_lines()
 	mix_check(findtext(lines[3], "Saturated at the abyss"), "and says when you are saturated")
+	H.bends = 10
+	lines = H.dive_computer_lines()
+	mix_check(findtext(jointext(lines, " "), "bends"), "and still warns of the bends when saturated ([jointext(lines, " | ")])")
+	H.bends = 0
 	H.saturation_zone = 0
+	H.nitrogen_load = 30
+	lines = H.dive_computer_lines()
+	mix_check(findtext(lines[3], "No stops needed"), "a load you can surface with owes no stop ([jointext(lines, " | ")])")
+	H.nitrogen_load = 0
+	scuba_set.air_seconds = 1800
+	lines = H.dive_computer_lines()
+	mix_check(findtext(lines[2], "about 30 minute"), "a sealed suit breathes a tank second a second ([lines[2]])")
+	var/worn_suit = H.wear_suit
+	H.wear_suit = null
+	var/expected = round(1800 / H.scuba_air_rate() / 60)
+	lines = H.dive_computer_lines()
+	mix_check(expected < 30 && findtext(lines[2], "about [expected] minute"), "scuba minutes follow the diver's breathing rate ([lines[2]], expected [expected])")
+	H.wear_suit = worn_suit

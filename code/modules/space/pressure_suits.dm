@@ -238,6 +238,11 @@
 /proc/pressure_crossed(before, after, threshold)
 	return before > threshold && after <= threshold
 
+/// Returns the tank seconds this human's sealed suit uses a second, more when it leaks.
+/mob/living/human/proc/pressure_suit_air_rate()
+	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
+	return istype(S) && S.integrity <= SUIT_LEAKY_INTEGRITY ? SUIT_LEAK_MULTIPLIER : 1
+
 // One breath from the tank while sealed outside.
 /// Uses up seconds of air from the suit's tank, with more lost through a leaky suit. Returns FALSE when no suit is worn.
 /mob/living/human/proc/pressure_suit_breathe(seconds = SUIT_LIFE_SECONDS)
@@ -245,9 +250,7 @@
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
 	if (!istype(A) || !istype(S))
 		return FALSE
-	var/used = seconds
-	if (S.integrity <= SUIT_LEAKY_INTEGRITY)
-		used *= SUIT_LEAK_MULTIPLIER
+	var/used = seconds * pressure_suit_air_rate()
 	var/before = A.air_seconds
 	A.air_seconds = max(0, A.air_seconds - used)
 	if (A.air_seconds <= 0)

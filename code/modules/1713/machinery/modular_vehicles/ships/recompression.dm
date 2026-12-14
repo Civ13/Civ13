@@ -11,6 +11,8 @@
 
 #define RECOMPRESSION_SECONDS_PER_BENDS 0.5 // treatment time a point of bends
 #define RECOMPRESSION_MIN_TIME (20 SECONDS)
+#define DIVE_COMPUTER_NITROGEN_SAFE 60 // SCUBA_BENDS_SAFE in scuba.dm
+#define DIVE_COMPUTER_HELIUM_SAFE 30 // SCUBA_HELIUM_SAFE in scuba.dm
 
 /obj/structure/recompression_chamber
 	name = "recompression chamber"
@@ -23,6 +25,7 @@
 	not_movable = FALSE
 	not_disassemblable = FALSE
 	powerneeded = 2
+	var/tmp/treating = FALSE // a treatment is running
 
 /obj/structure/recompression_chamber/Destroy()
 	if (powersource)
@@ -56,15 +59,25 @@
 	if (patient.bends <= 0)
 		to_chat(user, SPAN_NOTICE("[patient == user ? "You have" : "[patient] has"] no bends to treat."))
 		return FALSE
+	if (treating)
+		to_chat(user, SPAN_WARNING("\The [src] is already treating someone."))
+		return FALSE
 	if (!draw_cable_power())
 		to_chat(user, SPAN_WARNING("\The [src] has no power for its compressor."))
 		return FALSE
+	treating = TRUE
 	var/time = recompression_time(patient.bends)
 	user.visible_message(SPAN_NOTICE("[user] seals [patient == user ? "themselves" : patient] into \the [src] and starts the compressor."), SPAN_NOTICE("The chamber hisses up to pressure. The treatment takes about [round(time / 10)] seconds."))
 	var/ok = do_after(user, time, src)
+	// The compressor must still have power at the end, and the patient must still be in the chamber.
+	var/powered = ok && draw_cable_power()
+	treating = FALSE
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
-	if (!ok || QDELETED(patient))
+	if (!ok || QDELETED(patient) || get_dist(patient, src) > 1)
+		return FALSE
+	if (!powered)
+		to_chat(user, SPAN_WARNING("\The [src] lost power and the treatment stopped."))
 		return FALSE
 	patient.bends = 0
 	to_chat(patient, SPAN_NOTICE("The pressure eases off slowly. The ache in your joints is gone."))
@@ -90,6 +103,10 @@
 /mob/living/human/proc/dive_computer_lines()
 	. = list()
 	var/zone = dive_zone(get_turf(src))
+	if (!zone)
+		var/obj/structure/habitat_core/C = habitat_core_of(src)
+		if (C && C.submerged())
+			zone = C.sea_zone
 	var/obj/structure/loft/sea_water/W = sea_storey_under(src)
 	if (W)
 		. += "Depth: [-W.storey] storey\s, [sea_zone_name(zone)]."
@@ -99,20 +116,25 @@
 		. += "Depth: at the surface."
 	var/obj/item/pressure_tank/A = back
 	if (istype(A))
-		. += "Gas: [dive_mix_name(A.gas_mix)], about [round(A.air_seconds / 60)] minute\s left."
+		var/rate = istype(wear_suit, /obj/item/clothing/suit/pressure_suit) ? pressure_suit_air_rate() : scuba_air_rate()
+		. += "Gas: [dive_mix_name(A.gas_mix)], about [round(A.air_seconds / rate / 60)] minute\s left."
 	else
 		. += "Gas: no tank on your back."
 	if (saturation_zone)
 		. += "Saturated at [sea_zone_name(saturation_zone)]. Decompress in a saturation chamber to go home."
-		return
-	if (helium_load > 0)
-		. += "Deep stop: wait in open water until the helium clears ([round(helium_load)] load)."
-	if (nitrogen_load > 0)
-		. += "Safety stop: rest on the shelf or ascend slowly ([round(nitrogen_load)] load)."
-	if (!helium_load && !nitrogen_load)
-		. += "No stops needed."
+	else
+		var/helium_stop = helium_load > DIVE_COMPUTER_HELIUM_SAFE
+		var/nitrogen_stop = nitrogen_load > DIVE_COMPUTER_NITROGEN_SAFE
+		if (helium_stop)
+			. += "Deep stop: wait in open water until the helium clears ([round(helium_load)] load)."
+		if (nitrogen_stop)
+			. += "Safety stop: rest on the shelf or ascend slowly ([round(nitrogen_load)] load)."
+		if (!helium_stop && !nitrogen_stop)
+			. += "No stops needed."
 	if (bends > 0)
 		. += "Warning: you have the bends."
 
 #undef RECOMPRESSION_SECONDS_PER_BENDS
 #undef RECOMPRESSION_MIN_TIME
+#undef DIVE_COMPUTER_NITROGEN_SAFE
+#undef DIVE_COMPUTER_HELIUM_SAFE

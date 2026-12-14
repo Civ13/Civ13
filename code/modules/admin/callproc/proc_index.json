@@ -5361,6 +5361,7 @@
 "/mob/living/human:practise_martial_forms_verb": ["", "Verb that drills your martial school's forms alone.", "Practise martial forms"],
 "/mob/living/human:practise_scholarship": ["obj/item/tool", "Starts or stops scholarly practice with tool. Returns TRUE when the tool is a practice tool."],
 "/mob/living/human:press_updown": ["direction", "Handles pressing up or down in direction, subject to the click cooldown."],
+"/mob/living/human:pressure_suit_air_rate": ["", "Returns the tank seconds this human's sealed suit uses a second, more when it leaks."],
 "/mob/living/human:pressure_suit_breathe": ["seconds = SUIT_LIFE_SECONDS", "Uses up seconds of air from the suit's tank, with more lost through a leaky suit. Returns FALSE when no suit is worn."],
 "/mob/living/human:pressure_suit_sealed": ["", "Returns TRUE when this human wears a sound pressure suit, helmet and a tank with air."],
 "/mob/living/human:pressure_suit_temperature_c": ["ambient", "Returns the temperature inside the suit given the ambient temperature, draining the heater."],
