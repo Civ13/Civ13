@@ -1470,6 +1470,28 @@ A roof keeps off the rain, but on its own it only breaks the wind, a few degrees
 
 Thick walls work the other way in hot lands: a closed earth or stone room stays cooler than the open in a desert summer.
 
+### Electric heating and air conditioning
+
+Electric heaters and air conditioners warm or cool the whole room they stand in, on any storey. They all run on electricity: drag an adjacent laid cable onto one or set it near a wall outlet, then click it to switch it on or off. A wrench fastens or loosens one.
+
+| | Unit | Materials | Research | Does |
+| --- | --- | --- | --- | --- |
+| <img src="../images/Electric_heater.png"> | **Electric heater** | 4 steel, 2 copper | Electricity | Heats about 12 tiles |
+| <img src="../images/Oil-filled_radiator.png"> | **Oil-filled radiator** | 6 steel, 1 copper | Electricity | Heats about 16 tiles |
+| <img src="../images/Room_thermostat.png"> | **Room thermostat** | 1 steel, 1 copper, a spring | Electricity | Sets the room's temperature |
+| <img src="../images/Storage_heater.png"> | **Storage heater** | 8 steel, 2 copper | Automation | Heats about 20 tiles from stored heat |
+| <img src="../images/Window_air_conditioner.png"> | **Window air conditioner** | 8 steel, 2 copper, a shaft and a bearing | Automation | Cools about 20 tiles |
+| <img src="../images/Split_heat_pump_wall_unit.png"> | **Split heat pump wall unit** | 4 plastic, 1 copper, 1 electronics, a bearing | Power Electronics | Heats or cools about 30 tiles |
+| <img src="../images/Split_heat_pump_outdoor_unit.png"> | **Split heat pump outdoor unit** | 8 steel, 2 copper, 1 electronics, a shaft and a bearing | Power Electronics | Serves up to two wall units |
+
+The tile counts are for a well-insulated room. A draughty or poorly walled room needs more units. **Judge This Room** says whether the room's electric heating and cooling are big enough.
+
+- **Room thermostat:** fix it to a wall and click it to set a temperature from 10 to 30 C. The electric heaters and air conditioners in its room heat or cool towards it. Without a thermostat they hold the room at 21 C.
+- **Storage heater:** it hangs on a wall. From dusk until morning it draws power to heat its bricks. Through the day it gives that heat out without drawing any power, until the bricks go cold in the afternoon. Examine it to see how full it is.
+- **Window air conditioner:** fix it with a hammer to an outside wall or window that has open air beyond it, or it has nowhere to blow the heat. It runs on AC power. On a DC grid it needs a plug-in adapter (see **[Electrical Grids](Guide_to_Electrical_Grids.md)**).
+- **Split heat pump:** fix the wall unit to a wall indoors and stand the outdoor unit in the open air, within eight tiles of it. Alt-click the wall unit to make it heat, cool, or do either as needed. It heats less as the air outside gets colder: half as much at -15 C, and nothing at -25 C or colder.
+- The electric heater, oil-filled radiator and storage heater can be paired at a smart hub as heaters (see **[Smart Homes](Guide_to_Smart_Homes.md)**).
+
 ### Air ducts and vents
 
 Ducts carry warm, cool or fresh air from one air unit to vent grilles in several rooms.
