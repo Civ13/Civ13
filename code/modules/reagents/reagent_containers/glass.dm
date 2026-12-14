@@ -49,6 +49,9 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 		return
 	if (reagents && reagents.reagent_list.len)
 		to_chat(user, SPAN_NOTICE("It contains [reagents.total_volume] units of liquid."))
+		var/feel = reagents.temperature_word()
+		if (feel)
+			to_chat(user, SPAN_NOTICE("It feels [feel]."))
 	else
 		to_chat(user, SPAN_NOTICE("It is empty."))
 	spark_warning(user)
@@ -76,6 +79,8 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 /obj/item/weapon/reagent_containers/glass/attack_turf(turf/attacked, mob/user, icon_x, icon_y)
 	// Bailing out a flooded cellar (flood_cellars.dm).
 	if (try_bail(attacked, user))
+		return TRUE
+	if (reagent_heat_or_cool(src, attacked, user)) // reaction_temperature.dm
 		return TRUE
 	if (!(istype(src,/obj/item/weapon/reagent_containers/glass/fire_extinguisher)))
 		if (is_open_container())
@@ -107,6 +112,8 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 	return TRUE //open container attack will resolved anyway
 
 /obj/item/weapon/reagent_containers/glass/attack_obj(obj/attacked, mob/user, icon_x, icon_y)
+	if (reagent_heat_or_cool(src, attacked, user)) // reaction_temperature.dm
+		return TRUE
 	if (poison_coat_from_container(src, attacked, user)) // poison_coatings.dm
 		return TRUE
 	for (var/type in not_resolved_in_attackby_objects) //Old code artefact. TO DO TODO: resolve these objects attackby procedures (they must return TRUE for interrupt attack chain)
@@ -1199,5 +1206,7 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 	if (istype(M, /obj/item/weapon/reagent_containers))
 		var/obj/item/weapon/reagent_containers/RG = M
 		to_chat(user, "<font color='yellow'><big><b>Reagents detected:</b></big></font>")
+		if (RG.reagents)
+			to_chat(user, "<font color='yellow'><i>Temperature: [round(RG.reagents.temperature_c())] degrees Celsius</i></font>")
 		for(var/i=1 to RG.reagents.reagent_list.len)
 			to_chat(user, "<font color='yellow'><i><b>[RG.reagents.reagent_list[i].name]: </b>[RG.reagents.reagent_list[i].volume] units</i></font>")

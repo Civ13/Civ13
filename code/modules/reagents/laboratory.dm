@@ -391,6 +391,7 @@ var/global/list/controlled_reactions_by_id = null
 		return FALSE
 	reagents.remove_reagent("pethanol", 1)
 	bench.heated_until = world.time + 1 MINUTE
+	bench.collector.reagents.set_temperature_c(REAGENT_BENCH_BOIL_C)
 	return TRUE
 
 /obj/item/weapon/laboratory_burner/attackby(obj/item/W, mob/user)

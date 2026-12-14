@@ -126,6 +126,9 @@
 
 		// First, identify all reactions that can actually happen and find the highest priority tier available
 		for (var/datum/chemical_reaction/C in eligible_reactions)
+			// Too hot for this mixture: it runs away instead (reaction_temperature.dm).
+			if (C.check_runaway(src))
+				continue
 			if (C.can_happen(src))
 				if (C.priority > max_priority)
 					max_priority = C.priority
