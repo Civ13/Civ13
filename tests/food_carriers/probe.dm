@@ -100,3 +100,8 @@ var/carrier_runtime_error = FALSE
 	P.handle_item_insertion(M2, TRUE)
 	carrier_check(QDELETED(P), "the bag tears on its last use")
 	carrier_check(M1.loc == T && M2.loc == T, "a torn bag spills its food on the ground")
+
+// Hold the air at a mild 20 C so the checks see each place's own step
+// (food_temperature.dm scales it by temperature).
+/obj/item/weapon/reagent_containers/food/food_keeping_temperature()
+	return 20

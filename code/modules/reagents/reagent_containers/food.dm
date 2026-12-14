@@ -168,17 +168,21 @@
 	if (civil_defence_rations_keep(loc)) // a sealed ration box (civil_defence.dm)
 		return 0
 	var/step = 0
+	var/own_cold = FALSE // the place makes its own cold, whatever the air (food_temperature.dm)
 	if (istype(loc, /obj/structure/closet/fridge))
 		var/obj/structure/closet/fridge/F = loc
 		if (F.refrigeration_powered())
 			step = 75 //much slower
+			own_cold = TRUE
 		else
 			step = 200 //unpowered fridge still better, than storage container
 	else if (istype(loc, /obj/structure/closet/ice_house))
 		var/obj/structure/closet/ice_house/IH = loc
 		step = IH.is_cold() ? 50 : 300 // packed with snow it keeps food like a freezer
+		own_cold = IH.is_cold()
 	else if (istype(loc, /obj/structure/closet/crate/freezer))
 		step = 50 //to be readjusted according to gameplay, since freezers don't require power
+		own_cold = TRUE
 	else if (istype(loc, /obj/item/weapon/storage/internal))
 		step = storage_food_decay_step(loc) // a jar or pit keeps food longer (stone_age_storage.dm)
 	else if (food_carrier_step(loc) > 0)
@@ -189,7 +193,7 @@
 		step = 600
 	else // Closed cans already returned above; opened cans age like ordinary storage.
 		step = 300
-	return cool_cellar_decay_step(src, step) // a cellar keeps food cool (cool_cellars.dm)
+	return food_temperature_step(src, step, own_cold) // cool air keeps food, heat spoils it (food_temperature.dm)
 
 // Loaded fields arrive after New() scheduled the default food: measure the saved age.
 /obj/item/weapon/reagent_containers/food/after_load()

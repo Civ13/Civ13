@@ -24,9 +24,12 @@ class CoolCellarsSource(unittest.TestCase):
         # The cellar answer is taken before the weather changes it.
         self.assertLess(weather.index('turf_in_cool_cellar(A)'), weather.index('var/local_weather = weather_at(A)'))
 
-    def test_food_hook(self):
+    def test_food_reads_temperature(self):
+        # Cellars keep food through their temperature (food_temperature.dm),
+        # not a flat bonus of their own.
         food = read('code/modules/reagents/reagent_containers/food.dm')
-        self.assertIn('return cool_cellar_decay_step(src, step)', food)
+        self.assertIn('return food_temperature_step(src, step, own_cold)', food)
+        self.assertNotIn('cool_cellar_decay_step', read('code/modules/1713/cool_cellars.dm'))
 
 
 if __name__ == '__main__':

@@ -38,6 +38,7 @@ REVIEWED = {
     'npc_loft_moved_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
     'npc_storey_failed_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
     'decay_since': 'declared var/tmp on food (food.dm), so never saved; New() starts it at world.time',
+    'decay_temp_at': 'declared var/tmp on food (food_temperature.dm), so never saved; a reload measures again',
     'civilization': 'regex hit on a comparison, not an assignment',
     'firing_until': 'declared var/tmp on module pods (orbit_pods.dm) and RCS jets (orbit_attitude.dm), so never saved',
     'last_key': 'declared var/tmp on module pods (orbit_pods.dm), so never saved',

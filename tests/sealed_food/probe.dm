@@ -102,3 +102,8 @@ var/sealed_runtime_error = FALSE
 	qdel(S)
 	qdel(R)
 	qdel(M)
+
+// Hold the air at a mild 20 C so the checks see each place's own step
+// (food_temperature.dm scales it by temperature).
+/obj/item/weapon/reagent_containers/food/food_keeping_temperature()
+	return 20

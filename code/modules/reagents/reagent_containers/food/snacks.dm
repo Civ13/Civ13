@@ -313,6 +313,8 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 			to_chat(user, "<span class='notice'>[diet_summary]</span>")
 	dish_examine(user) // cooked_dishes.dm
 	served_dish_examine(user) // clean_tableware.dm
+	if (decay > 0 && food_frozen()) // food_temperature.dm
+		to_chat(user, "<span class='notice'>It is frozen hard.</span>")
 	if (rotten && isturf(loc))
 		to_chat(user, "<span class='warning'>Flies buzz around it.</span>")
 	if (rodent_fouled)
