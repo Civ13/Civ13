@@ -24,3 +24,12 @@ beside it and the floors below through sleeves, paying for what it fills. A
 built storey wall takes a chase from someone standing on its storey; the cable
 and pipe in it stay on that storey, join only that storey's runs, and are lost
 when the wall comes down, while a ground wall on the same tile keeps to its own.
+
+Fishing from the building plan (`code/modules/multiz/storey_plan_fish.dm`):
+a wall is found for fishing and open floor is not; with no chisel or pickaxe
+carried nothing happens; with one carried the chase is cut and a cable is fed
+through between the cable beside the wall and a wall outlet on the other side,
+a lead is laid under the outlet from the same coil, the outlet is fixed down
+and fed only when a wrench is carried, a second cable does not fit, a wall out
+of reach is refused, and a pipe beside a wall is worked into it and shows on
+the plan's SERVICES rows as "p".

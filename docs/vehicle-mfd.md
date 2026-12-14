@@ -176,9 +176,15 @@ personal display.
   limit) or red (sagging or held by nothing), from `storey_support_info` and,
   on a building level, `building_slab_info` of the slab under it. Supports are
   drawn with their reach.
-- SERVICES: cables, line shafts, cable risers and gear boxes, each riser and
-  gear box marked with the storey it joins (`riser_partners()`,
-  `linked_parts()`); one joined to nothing is a fault.
+- SERVICES: cables, pipes, line shafts, cable risers and gear boxes, each
+  riser and gear box marked with the storey it joins (`riser_partners()`,
+  `linked_parts()`); one joined to nothing is a fault. A built wall of the
+  storey stood on, within 3 tiles, can be fished from the TILE box
+  (`storey_plan_fish.dm`): FISH CABLE (C) and FISH PIPE (P) cut the chase
+  first if needed, with tools taken from anywhere on the character. The cable
+  picks its ends from what waits on each side (a cable end, an outlet or
+  switchgear), lays a hidden lead under an outlet or switchgear standing
+  there, and joins it; the pipe works the pipe piece beside the wall in.
 - WATER: each floor by the water standing on it (`storey_water_share`, and the
   flood depth for the ground floor), in the bands of `storey_water_text`;
   chest-deep or worse is a fault.

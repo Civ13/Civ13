@@ -2215,6 +2215,7 @@
 #include "code\modules\multiz\storey_fittings.dm"
 #include "code\modules\multiz\storey_hearing.dm"
 #include "code\modules\multiz\storey_npcs.dm"
+#include "code\modules\multiz\storey_plan_fish.dm"
 #include "code\modules\multiz\storey_plan_mfd.dm"
 #include "code\modules\multiz\storey_support.dm"
 #include "code\modules\multiz\storey_building.dm"
