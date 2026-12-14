@@ -120,9 +120,25 @@
 		I.layer = A.layer
 		I.alpha = 255
 		I.color = "#000000"
+		// Weather is drawn on the lighting plane, over the turf's own plane,
+		// so the black alone would leave rain and snow falling on a tile the
+		// viewer cannot see. This piece of the roof mask cuts it away there.
+		I.overlays += los_weather_cut()
 	// A blank override keeps the real atom's interaction identity, but removes
 	// its icon and all nested appearances for this viewer only.
 	return I
+
+/// Returns the shared piece of the weather roof mask laid over a hidden tile.
+/proc/los_weather_cut()
+	var/static/image/cut
+	if(!cut)
+		cut = image('icons/effects/weather_roof.dmi', icon_state = "roof")
+		cut.plane = WEATHER_ROOF_PLANE
+		cut.alpha = 255
+		cut.color = null
+		cut.mouse_opacity = 0
+		cut.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
+	return cut
 
 // Native fallback still needs an allowed per-client copy: /atom inherits
 // TILE_BOUND, which would otherwise clip an admitted overhanging canopy.

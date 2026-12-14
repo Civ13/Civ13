@@ -733,6 +733,8 @@ var/global/list/loft_treads = null
 		blank.color = "#000000"
 		blank.mouse_opacity = 0
 		blank.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
+		// Keeps the rain and snow off the blanked tile too (los_presenter.dm).
+		blank.overlays += los_weather_cut()
 		loft_wall_blanks[T] = blank
 		client.images += blank
 
