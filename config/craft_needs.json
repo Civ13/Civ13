@@ -1345,5 +1345,11 @@
       "/obj/item/stack/material/copper": 2,
       "/obj/item/stack/material/glass": 1
     }
+  },
+  "/obj/structure/light_switch": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 1
+    }
   }
 }

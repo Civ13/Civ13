@@ -13,7 +13,11 @@ electric lights are steady, so their "X_on" is a single frame with a cooler
 white glow, and their "X_empty" has no bulb or tube fitted. The 21st-century
 LED lights are steady too, with a cool white glow and plain white and grey
 steel bodies; their "X_empty" has no LED module fitted. The spare LED bulb and
-tube are items with a single state.
+tube are items with a single state. The wall light switch has no glow and no
+"_empty": "light_switch" has its toggle down (off), "light_switch_on" has it up
+with a small lit indicator. Its plate sits at the tile edge facing its wall, at
+the same spot as wall_outlet in icons/obj/power_distribution.dmi, so the game's
+pixel offsets put outlets and switches in line on a wall face.
 
   ceiling (1 dir, all pixels in the top rows so a person below stays clickable)
     hanging_fat_lamp, hanging_bronze_lamp, candle_wheel, crystal_chandelier,
@@ -22,6 +26,8 @@ tube are items with a single state.
   wall (4 dirs in BYOND order S, N, E, W; the dir is the side the wall is on)
     wall_oil_lamp, candle_sconce, mirror_sconce, kerosene_wall_lamp, gas_bracket,
     electric_sconce, led_wall_light
+  wall switch (4 dirs as above; "X" off and "X_on" only, one frame, no glow)
+    light_switch
   floor (1 dir)
     bronze_lampstand, pricket_stand, floor_candelabrum, gas_standard,
     electric_standard, led_street_lamp
@@ -1343,6 +1349,43 @@ def led_tube(a):
     a.outline()
 
 
+def light_switch(a, d):
+    """1900s on: a cream wall plate with a dark toggle, down for off, up for on.
+    Placed like wall_outlet: centred on the edge of the tile that faces the wall."""
+    up = a.on
+    lamp = (255, 150, 60)                  # the indicator, lit only when on
+    if d in ('N', 'S'):
+        top = 2 if d == 'N' else 24        # the plate face is rows top..top + 6
+        for y in range(top, top + 7):
+            a.p(14, y, CREAM[3])
+            a.h(15, 16, y, CREAM[2])
+            a.p(17, y, CREAM[1])
+        a.h(14, 16, top, CREAM[3])
+        a.h(15, 17, top + 6, CREAM[1])
+        a.outline()
+        a.h(15, 16, top + 1, CREAM[0])     # the slot the toggle travels in
+        a.h(15, 16, top + 4, CREAM[0])
+        t = top + (1 if up else 3)
+        a.p(15, t, IRON[2])                # the toggle
+        a.p(16, t, IRON[1])
+        a.h(15, 16, t + 1, IRON[0])
+        a.p(15, top + 5, lamp if up else CREAM[0])
+    else:
+        for y in range(12, 19):            # the plate seen side-on, three wide
+            a.p(27, y, CREAM[3])
+            a.p(28, y, CREAM[2])
+            a.p(29, y, CREAM[1])
+        a.h(27, 28, 12, CREAM[3])
+        a.h(28, 29, 18, CREAM[1])
+        a.outline()
+        a.p(28, 13, CREAM[0])
+        a.p(28, 16, CREAM[0])
+        t = 13 if up else 15
+        a.p(28, t, IRON[2])
+        a.p(28, t + 1, IRON[0])
+        a.p(28, 17, lamp if up else CREAM[0])
+
+
 # name: (draw, has an "_empty" state, wall light, row limit)
 FIXTURES = {
     'hanging_fat_lamp': (hanging_fat_lamp, False, False, CEILING_ROWS),
@@ -1376,10 +1419,12 @@ FIXTURES = {
     'led_street_lamp': (led_street_lamp, True, False, SIZE),
     'led_bulb': (led_bulb, False, False, SIZE),
     'led_tube': (led_tube, False, False, SIZE),
+    'light_switch': (light_switch, False, True, SIZE),
 }
 STEADY = {'electric_pendant', 'electric_chandelier', 'tube_fitting', 'electric_sconce',
           'electric_standard', 'led_panel', 'led_downlight', 'led_wall_light',
-          'led_street_lamp'}        # electric light: "_on" is one frame
+          'led_street_lamp',        # electric light: "_on" is one frame
+          'light_switch'}           # a switch does not flicker either
 ITEMS = {'led_bulb', 'led_tube'}    # spare parts: one state, never lit
 DIRS = ['S', 'N', 'E', 'W']     # BYOND order for a 4-direction state
 
@@ -1481,6 +1526,7 @@ def write_preview(path, states, scale=4):
         ('CEILING, FLOOR (2020s LED)', ['led_panel', 'led_downlight', 'led_street_lamp']),
         ('WALL (2020s LED)', ['led_wall_light']),
         ('ITEMS (2020s LED)', ['led_bulb', 'led_tube']),
+        ('WALL SWITCH (down = off, up = on)', ['light_switch']),
     ]
     row_h = label + 14 + tile + pad
     width = 12 * (tile + pad) + pad

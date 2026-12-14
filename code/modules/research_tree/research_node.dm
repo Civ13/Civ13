@@ -3709,6 +3709,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/light_fixture/electric/chandelier" = "utilities",
 		"/obj/structure/light_fixture/electric/wall_sconce" = "utilities",
 		"/obj/structure/light_fixture/electric/standard_lamp" = "utilities",
+		"/obj/structure/light_switch" = "utilities",
 		"/obj/structure/light_fixture/electric/tube_fitting" = "modern_construction",
 		"/obj/structure/light_fixture/electric/led/panel" = "consumer_electronics",
 		"/obj/structure/light_fixture/electric/led/downlight" = "consumer_electronics",

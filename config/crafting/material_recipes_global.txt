@@ -2271,6 +2271,7 @@ RECIPE: /material/iron/,gas standard lamp,/obj/structure/light_fixture/gas/gas_s
 RECIPE: /material/iron/,ceiling pendant light,/obj/structure/light_fixture/electric/pendant,2,60,1,1,lighting,0,0,0,8,null
 RECIPE: /material/brass/,electric chandelier,/obj/structure/light_fixture/electric/chandelier,6,180,1,1,lighting,0,0,0,8,null
 RECIPE: /material/brass/,electric wall sconce,/obj/structure/light_fixture/electric/wall_sconce,2,60,0,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,light switch,/obj/structure/light_switch,1,30,0,1,lighting,0,0,0,8,null
 RECIPE: /material/iron/,electric standard lamp,/obj/structure/light_fixture/electric/standard_lamp,3,90,1,1,lighting,0,0,0,8,null
 RECIPE: /material/steel/,fluorescent tube fitting,/obj/structure/light_fixture/electric/tube_fitting,2,60,1,1,lighting,0,0,0,8,null
 RECIPE: /material/plastic/,LED ceiling panel,/obj/structure/light_fixture/electric/led/panel,2,60,1,1,lighting,0,0,0,8,null
