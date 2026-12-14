@@ -40,13 +40,13 @@ var/global/list/civ_generators = list()
 	return !(ispath(result_type, /obj/structure/civ_generator) || ispath(result_type, /obj/structure/reactor_fuel_processor)) || civ_generation_research_only(result_type) || (map && map.ordinal_age >= civ_generation_min_age(result_type))
 
 /// Returns TRUE when H may build the generation structure result_type.
-/proc/civ_generation_can_build(mob/living/human/H, recipe_type)
-	var/result_type = civ_generation_built_type(recipe_type)
-	if (!(ispath(result_type, /obj/structure/civ_generator) || ispath(result_type, /obj/structure/reactor_fuel_processor)))
+/proc/civ_generation_can_build(mob/living/human/H, result_type)
+	var/built_type = civ_generation_built_type(result_type)
+	if (!(ispath(built_type, /obj/structure/civ_generator) || ispath(built_type, /obj/structure/reactor_fuel_processor)))
 		return TRUE
-	if (H && H.stat == CONSCIOUS && H.getStat("crafting") >= 105 && demonstration_kit_allowed(H, "[recipe_type]"))
+	if (H && H.stat == CONSCIOUS && H.getStat("crafting") >= 105 && demonstration_kit_allowed(H, "[result_type]"))
 		return TRUE // a crude experimental build for a demonstration (demonstrations.dm)
-	return H && H.stat == CONSCIOUS && civ_generation_era(result_type) && H.getStat("crafting") >= 105 && crafting_node_allowed(H, get_recipe_node_req("[recipe_type]"))
+	return H && H.stat == CONSCIOUS && civ_generation_era(built_type) && H.getStat("crafting") >= 105 && crafting_node_allowed(H, get_recipe_node_req("[result_type]"))
 
 /obj/structure/civ_generator
 	name = "electrical generator"
