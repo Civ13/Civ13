@@ -4,6 +4,18 @@ Team combat scenarios give factions an objective on a particular map. Read the l
 
 On the TDM server you wait between rounds in the [TDM Barracks](TDM_Barracks.md), and join each battle from there.
 
+## Choosing a role
+
+On a map with roles, **Join** opens a list of the roles you can take, each with its side, how many players have it now and how many slots are filled. Type in the search box to narrow a long list.
+
+Click a role to look at it before you commit:
+
+- Your own character is shown in that role's starting kit. Use **Front** and **Back** to turn it around.
+- **Worn** and **Carried** list what you spawn with, and what is packed inside your pouches, pack and pockets.
+- The role's briefing and the skills it is good or poor at are shown beside the figure.
+
+Some kits vary a little between spawns, such as the boots or jacket. Press **Join as** at the bottom to take the role. A role with no free slot can still be looked at, but not joined.
+
 ## Your first deployment
 
 1. Check your faction, role and objective before spawning.
