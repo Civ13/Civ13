@@ -168,9 +168,10 @@
 		clear_rested_learning_sleep()
 		grant_common_knowledge() // knowledge_spread.dm: catch up on what is common now
 	var/turf/sleep_turf = get_turf(src)
+	var/sleep_storey = storey_of(src)
 	var/found = FALSE
 	for (var/obj/structure/bed/B in sleep_turf)
-		if (B)
+		if (B && same_storey(B, src))
 			found = TRUE
 	if (!found)
 		to_chat(src, SPAN_RED("You need to be over a bed."))
@@ -206,7 +207,7 @@
 		if (registered_bed_sleep)
 			if (!sleeping_client || client != sleeping_client || sleeping_client.mob != src)
 				return
-			if (get_turf(src) != sleep_turf)
+			if (get_turf(src) != sleep_turf || storey_of(src) != sleep_storey)
 				to_chat(src, SPAN_NOTICE("You are no longer at the bed where you started. Use Sleep again."))
 				return
 		to_chat(src, SPAN_NOTICE("You will start sleeping in " + sleep_delay_text + "."))
@@ -218,7 +219,7 @@
 			else
 				found = FALSE
 				for (var/obj/structure/bed/B in get_turf(src))
-					if (B)
+					if (B && same_storey(B, src))
 						found = TRUE
 				if (!found)
 					to_chat(src, SPAN_RED("You need to be over a bed."))

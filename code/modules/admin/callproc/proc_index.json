@@ -20269,6 +20269,7 @@
 ":salt_rock_chance": ["turf/surface, depth", "Returns the weight of a rock salt seam in the rock of storey under surface: only over a salt bed, in depth band 1."],
 ":same_scope": ["list/A, list/B", "Returns TRUE when scopes A and B are the same."],
 ":same_side": ["mob/living/human/A, mob/living/human/B", "Returns TRUE when A and B are different mobs on the same side."],
+":same_storey": ["atom/A, atom/who", "TRUE when A stands on the same storey of its tile as who: a bed in a loft above or a cellar below is not the one beside them."],
 ":sanitize": ["var/input, var/max_length = MAX_MESSAGE_LEN, var/encode = TRUE, var/trim = TRUE, var/extra = TRUE", "Used for preprocessing entered text"],
 ":sanitizeName": ["var/input, var/max_length = MAX_NAME_LEN, var/allow_numbers = FALSE", "Filters out undesirable characters from names"],
 ":sanitizeSQL": ["var/input as text, var/max_length = MAX_MESSAGE_LEN", "Returns input with characters unsafe for SQL removed and truncated to max_length."],

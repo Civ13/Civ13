@@ -51,7 +51,7 @@
 	if (!isturf(loc))
 		return FALSE
 	for (var/obj/structure/bed/B in loc)
-		if (!QDELETED(B) && !istype(B, /obj/structure/bed/chair) && !istype(B, /obj/structure/bed/bedroll))
+		if (!QDELETED(B) && !istype(B, /obj/structure/bed/chair) && !istype(B, /obj/structure/bed/bedroll) && same_storey(B, src))
 			return TRUE
 	return FALSE
 
@@ -125,7 +125,7 @@
 	if (!T)
 		return
 	for (var/obj/structure/bed/B in T)
-		if (istype(B, /obj/structure/bed/chair))
+		if (istype(B, /obj/structure/bed/chair) || !same_storey(B, src))
 			continue
 		if (istype(B, /obj/structure/bed/bedroll))
 			. = max(., LIVING_BEDROLL)

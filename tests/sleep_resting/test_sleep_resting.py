@@ -90,6 +90,7 @@ class Harness:
             cls={'/obj/structure/bed':Bed,'/obj/item/clothing':Clothing}[path]
             return [v for v in values if isinstance(v,cls)]
         self.env=dict(FLAGS, world=self.world, sleep=sleep, isnull=lambda v:v is None,
+            storey_of=lambda atom:0, same_storey=lambda atom,who:True,  # No lofts in this fixture.
             istype=lambda value,kind:isinstance(value,kind), MINING_CONTEXT_TYPE=type('Mining',(),{}),
             LEASE_TYPE=type('Lease',(),{}), new_progressbar=bar, qdel=lambda v:setattr(v,'deleted',True),
             agent_handover_in_progress=lambda user:None,

@@ -26,7 +26,7 @@
 	if (!isturf(loc) || !offline_sleep_protection_map_allowed() || !offline_sleep_province_owned())
 		return FALSE
 	for (var/obj/structure/bed/B in loc)
-		if (B.anchored && B.buckle_lying)
+		if (B.anchored && B.buckle_lying && same_storey(B, src))
 			return TRUE
 	return FALSE
 
