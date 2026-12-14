@@ -233,26 +233,15 @@ var/global/list/naval_vessels = list()
 		return FALSE
 	return relocate(x, y, heading)
 
-// Gives each deck its level around surface level z.
-/// Assigns each vessel level its world z relative to base level z. Returns FALSE when a level is missing.
+// Gives each deck its place around surface level z: the surface deck lies on
+// z, and every deck above or below it is a storey of z (vessel_storeys.dm,
+// vessel_lower_storeys.dm). No vessel lays a deck on another level.
+/// Assigns each vessel level its world z and storey around base level z. Returns TRUE.
 /datum/vessel/proc/assign_levels(z)
 	base_z = z
 	for (var/datum/vessel_level/L in levels)
-		L.storey = 0
-		if (L.dz > 0 && vessel_storey_decks(z))
-			L.z = z
-			L.storey = L.dz
-			continue
-		// A deck below her surface deck is a storey under it where storeys stand in for levels, or no level lies below (vessel_lower_storeys.dm).
-		if (L.dz < 0 && vessel_storey_lower_decks(z))
-			L.z = z
-			L.storey = L.dz
-			continue
-		var/lz = L.dz ? (L.dz > 0 ? multiz_level_above(z) : multiz_level_below(z)) : z
-		if (!lz)
-			last_refusal = "no level [L.dz > 0 ? "above" : "below"] the surface for deck [L.dz]"
-			return FALSE
-		L.z = lz
+		L.z = z
+		L.storey = L.dz
 	return TRUE
 
 // Whether an unplaced ship could be laid down with its box corner at (x, y)
@@ -962,9 +951,9 @@ var/global/list/naval_vessels = list()
 	if (islist(lower_water) && lower_water.len)
 		V.lower_water = lower_water
 	V.placed = TRUE
-	// A deck whose level is no longer in the world (the level was retired, retired_level_cut.dm) comes back as a storey of her surface deck.
+	// A deck saved on a level of its own (from before vessels kept every deck as a storey) comes back as a storey of her surface deck.
 	for (var/datum/vessel_level/L in V.levels)
-		if (L.storey || !L.dz || (L.z >= 1 && L.z <= world.maxz))
+		if (L.storey || !L.dz)
 			continue
 		L.z = V.base_z
 		L.storey = L.dz

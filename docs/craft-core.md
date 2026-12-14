@@ -395,11 +395,9 @@ place, on the same level or another, inside one rigid carry, and leaves
 `open_turf` behind. `plan()` checks every tile the hull does not already
 cover with `tile_refusal()`; `ready_refusal()` is where a subtype says the
 hull cannot move as built. It does not turn, and it assumes the levels it
-moves between share one area. An offset may carry a third number, its deck
-counted from the main deck; deck d lies on the level `stack_level()` finds d
-links above or below the main deck (`multiz_level_above/below`), and every
-deck moves in the same step. A place with no level for one of her decks
-refuses her. Spacecraft no longer use this: their decks are storeys (below).
+moves between share one area. A body lies on one level: offsets are
+`list(dx, dy)` only, and any other deck is a storey over or under her tiles
+(spacecraft decks, below).
 
 `space/spacecraft.dm`: a spacecraft is the habitat module an orbital helm
 stands in, every module docked to it and every deck joined to them through a

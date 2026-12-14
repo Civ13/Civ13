@@ -57,9 +57,8 @@ var/naval_runtime_error = FALSE
 
 /proc/naval_checks()
 	naval_fixture()
-	naval_check(vessel_storey_decks(2), "with no level above the sea, upper decks are storeys")
 	var/datum/vessel/carrier/C = carrier_lay_down(locate(5, 26, 2), EAST)
-	naval_check(istype(C) && C.placed, "the carrier is laid down with no level above ([istype(C) ? "placed" : "refused: [C ? C["refused"] : "null"]"])")
+	naval_check(istype(C) && C.placed, "the carrier is laid down ([istype(C) ? "placed" : "refused: [C ? C["refused"] : "null"]"])")
 	if (!istype(C))
 		return
 	var/datum/vessel_level/island = null
@@ -71,7 +70,7 @@ var/naval_runtime_error = FALSE
 	var/deck_cells = 0
 	for (var/turf/T in cells)
 		if (T.z == 2) deck_cells++
-	naval_check(deck_cells == 360 && cells.len == 360 + 342, "cells are the flight deck and the hangar only ([deck_cells], [cells.len])")
+	naval_check(deck_cells == 360 && cells.len == 360, "her cells are the flight deck alone: the hangar under it is a storey too ([deck_cells], [cells.len])")
 	naval_check(island_floors() == 15, "15 island deck floors on storey 1 ([island_floors()])")
 	var/obj/structure/vessel_helm/helm = locate(/obj/structure/vessel_helm) in locate(25, 27, 2)
 	naval_check(helm && helm.vessel == C && helm.storey_fitting == 1 && storey_of(helm) == 1, "the helm is a fitting of storey 1 over the flight deck and knows its ship")

@@ -2,10 +2,9 @@
 // (docs/storey-migration.md, "Aircraft carriers").
 //
 // A vessel's deck under her surface deck (the carrier's hangar deck, a
-// freighter's hold) used to lie on the level under the sea. On a map whose
-// houses go up in storeys (storeys_replace_levels), or wherever there is no
-// level below, it is a storey under her surface deck instead, like a built
-// hull's hold (below_deck.dm):
+// freighter's hold) used to lie on the level under the sea. On every map it
+// is a storey under her surface deck instead, like a built hull's hold
+// (below_deck.dm):
 //   - each floor cell is a floor of that storey on the surface cell over it,
 //     named for its compartment; each hull or bulkhead cell is a wall piece
 //     nobody below walks or sees through;
@@ -40,10 +39,6 @@
 /datum/vessel/var/list/lower_water = null
 // Her hull pieces, bulkhead pieces, blast doors and floor counts below, found once: see lower_storey_parts().
 /datum/vessel/var/tmp/list/lower_parts = null
-
-/// Returns TRUE when a vessel based on level z lays its decks below the surface as storeys of z.
-/proc/vessel_storey_lower_decks(z)
-	return storeys_replace_levels() || !multiz_level_below(z)
 
 /// Returns TRUE when P is a floor, wall, hatch or ladder of a turf-built vessel's storey deck.
 /proc/vessel_storey_piece(atom/P)
