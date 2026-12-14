@@ -1,7 +1,6 @@
 """Rail-yard region map for party trains (docs/party-train.md).
 
-Writes a two-level .dmm: solid ground below, and on the surface an arrival
-platform plus rows of numbered berths. Each berth is a platform with its
+Writes a one-level .dmm: an arrival platform plus rows of numbered berths. Each berth is a platform with its
 berth marker, a three-car walk-in train (locomotive cab, common car, sleeper)
 behind it with party-only doors and indestructible carriage walls, and a
 running line behind the train. Berths are laid out in columns joined by
@@ -15,7 +14,7 @@ import math
 import re
 from pathlib import Path
 
-VERSION = 'civ13-rail-yard/1'
+VERSION = 'civ13-rail-yard/2'
 MAX_SIDE = 255  # keep the world small enough to save quickly and stay in memory
 
 BERTH_WIDTH = 34  # platform, train and margins of one berth, west to east
@@ -26,14 +25,16 @@ TOP_MARGIN = 3
 
 AREA = '/area/caribbean/nomads/rail_yard'
 TRAIN_AREA = '/area/caribbean/nomads/rail_yard/train'
-UNDER_AREA = '/area/caribbean/void/caves'
 METADATA = '/obj/map_metadata/nomads'
+# Version 1 laid a sealed bedrock level under the yard; it was cut from the
+# file (docs/retired-level-cut.md), so the map object says so and the dry
+# season dries the yard's one level.
+METADATA_ATOM = METADATA + '{cut_retired_levels = 1; season_dry_min_z = 1}'
 
 GROUND = '/turf/floor/dirt'
 CONCRETE = '/turf/floor/plating/concrete'
 FLOOR = '/turf/floor/wood'
 WALL = '/turf/wall/indestructable/party_train'
-BEDROCK = '/turf/wall/indestructable'
 RAIL = '/obj/structure/rails/regular/horizontal'
 START = '/obj/effect/landmark{icon_state = "x3"; name = "JoinLateCiv"}'
 
@@ -44,9 +45,7 @@ SOURCES = {
     WALL: 'code/modules/persistence/party_train.dm',
     '/obj/structure/region_gate/rail_berth': 'code/modules/persistence/party_train.dm',
     '/obj/structure/simple_door/party_train': 'code/modules/persistence/party_train.dm',
-    UNDER_AREA: 'code/game/area/caribbean.dm',
     METADATA: 'code/game/objects/map_metadata/nomads/nomads.dm',
-    BEDROCK: 'code/game/turfs/wall_types.dm',
     RAIL: 'code/modules/1713/trains.dm',
     '/obj/structure/bed': 'code/game/objects/structures/stool_bed_chair_nest/bed.dm',
     '/obj/structure/bed/chair': 'code/game/objects/structures/stool_bed_chair_nest/chairs.dm',
@@ -105,24 +104,22 @@ def layout(berths, columns, physical_routes=False):
     cells = {}
     for x in range(1, width + 1):
         for y in range(1, height + 1):
-            cells[(x, y, 1)] = tile(BEDROCK, area=UNDER_AREA)
             # Roads, the arrival platform and berth platforms are concrete; the rest is ground.
-            cells[(x, y, 2)] = tile(CONCRETE if y <= ARRIVAL_HEIGHT or (x - 1) % (BERTH_WIDTH + ROAD) < ROAD else GROUND)
-    cells[(1, 1, 1)] = tile(METADATA, BEDROCK, area=UNDER_AREA)
+            cells[(x, y, 1)] = tile(CONCRETE if y <= ARRIVAL_HEIGHT or (x - 1) % (BERTH_WIDTH + ROAD) < ROAD else GROUND)
     # Arrival points for travellers without a train, in the middle of the arrival platform.
     middle = width // 2
     for dx in range(-3, 3):
-        cells[(middle + dx, ARRIVAL_HEIGHT // 2, 2)] = tile(START, CONCRETE)
+        cells[(middle + dx, ARRIVAL_HEIGHT // 2, 1)] = tile(START, CONCRETE)
     for n in range(1, berths + 1):
         ox, oy = berth_origin(n, columns)
         # Platform (south) row, the full berth width so it meets both roads.
         for dx in range(BERTH_WIDTH):
-            cells[(ox + dx, oy + 1, 2)] = tile(CONCRETE)
-        cells[(ox + 2, oy + 1, 2)] = tile('/obj/structure/region_gate/rail_berth{berth = %d; name = "berth %d"}' % (n, n), CONCRETE)
+            cells[(ox + dx, oy + 1, 1)] = tile(CONCRETE)
+        cells[(ox + 2, oy + 1, 1)] = tile('/obj/structure/region_gate/rail_berth{berth = %d; name = "berth %d"}' % (n, n), CONCRETE)
         # Train: TRAIN's last row sits just north of the platform.
         for row, line in enumerate(reversed(TRAIN)):
             for col, key in enumerate(line):
-                at = (ox + 2 + col, oy + 2 + row, 2)
+                at = (ox + 2 + col, oy + 2 + row, 1)
                 if key == '#':
                     cells[at] = tile(WALL, area=TRAIN_AREA)
                 elif key == 'D':
@@ -133,9 +130,11 @@ def layout(berths, columns, physical_routes=False):
                     cells[at] = tile(FLOOR, area=TRAIN_AREA)
         # Running line behind the train.
         for dx in range(1, BERTH_WIDTH - 1):
-            cells[(ox + dx, oy + 2 + len(TRAIN), 2)] = tile(RAIL, GROUND)
+            cells[(ox + dx, oy + 2 + len(TRAIN), 1)] = tile(RAIL, GROUND)
     if physical_routes:
         add_physical_routes(cells, width, height, berths, columns)
+    # The map object stands on the yard's south west corner (a road).
+    cells[(1, 1, 1)] = tile(METADATA_ATOM, cells[(1, 1, 1)].split(',')[0])
     return cells, width, height
 
 
@@ -158,12 +157,12 @@ def add_physical_routes(cells, width, height, berths, columns):
         if not 1 < y < height:
             raise ValueError('physical route lacks north/south deck clearance')
         for x in range(1, width + 1):
-            at = (x, y, 2)
+            at = (x, y, 1)
             if cells[at] not in plain:
                 raise ValueError('physical route would replace an existing object at %r' % (at,))
             for side in (-1, 1):
-                if cells[(x, y + side, 2)] not in traversable:
-                    raise ValueError('physical route deck is obstructed at %r' % ((x, y + side, 2),))
+                if cells[(x, y + side, 1)] not in traversable:
+                    raise ValueError('physical route deck is obstructed at %r' % ((x, y + side, 1),))
             additions[at] = tile(RAIL, GROUND)
     # Validate everything before changing a single cell.
     cells.update(additions)
@@ -182,11 +181,10 @@ def write_text(cells, width, height):
     keys = {recipe: key(i) for i, recipe in enumerate(recipes)}
     lines = ['// Generated rail yard (%s). Rebuild it with python3 -m tools.rail_yard; do not edit by hand.' % VERSION]
     lines.extend('"%s" = (%s)' % (keys[r], r) for r in recipes)
-    for z in (1, 2):
-        lines.extend(['', '(1,1,%d) = {"' % z])
-        for y in range(height, 0, -1):
-            lines.append(''.join(keys[cells[(x, y, z)]] for x in range(1, width + 1)))
-        lines.append('"}')
+    lines.extend(['', '(1,1,1) = {"'])
+    for y in range(height, 0, -1):
+        lines.append(''.join(keys[cells[(x, y, 1)]] for x in range(1, width + 1)))
+    lines.append('"}')
     return '\n'.join(lines) + '\n'
 
 

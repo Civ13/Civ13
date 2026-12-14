@@ -64,6 +64,15 @@ class RetiredLevelCutTests(unittest.TestCase):
         self.assertNotIn('retired_cave_z', barren)
         self.assertNotIn('retired_cave_z', read('code/modules/space/moon_world.dm'))
 
+    def test_the_rail_yard_holds_the_yard_alone(self):
+        sys.path.insert(0, str(ROOT))
+        from tools.rail_yard import yard
+        cells, width, height = yard.layout(96, 4)
+        self.assertEqual({z for (_, _, z) in cells}, {1})
+        self.assertIn('cut_retired_levels = 1', cells[(1, 1, 1)])
+        self.assertIn('season_dry_min_z = 1', cells[(1, 1, 1)])
+        self.assertFalse(any('/turf/wall/indestructable,' in c and '/area/caribbean/void' in c for c in cells.values()))
+
     def test_an_old_save_boots_only_for_the_cut(self):
         functions = read('code/modules/persistence/functions.dm')
         target = body(functions, '/map_storage/proc/saved_dimension_target()')

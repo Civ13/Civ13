@@ -237,8 +237,12 @@ class RailYardTests(unittest.TestCase):
     def test_rail_yard_text_round_trips(self):
         cells, width, height = yard.layout(2, 1)
         text = yard.write_text(cells, width, height)
-        self.assertEqual(text.count('(1,1,'), 2)
-        rows = text.split('(1,1,2) = {"\n')[1].split('\n"}')[0].split('\n')
+        # One level: the yard alone, with the map object on its corner.
+        self.assertEqual(text.count('(1,1,'), 1)
+        self.assertIn(yard.METADATA_ATOM, cells[(1, 1, 1)])
+        self.assertIn('cut_retired_levels = 1', yard.METADATA_ATOM)
+        self.assertNotIn('/area/caribbean/void/caves', text)
+        rows = text.split('(1,1,1) = {"\n')[1].split('\n"}')[0].split('\n')
         self.assertEqual(len(rows), height)
         self.assertEqual({len(r) for r in rows}, {width * len(text.split('"')[1])})
 

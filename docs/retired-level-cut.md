@@ -14,6 +14,14 @@ name z 1), `/obj/map_metadata/nomads/barren` sets `cut_retired_levels = 1`,
 reads z 1 (`tools/space_bodies/colonies.py`). The live Mars save needs
 `cut-retired-level.bat barren`; the Moon has no save yet.
 
+The rail yard followed the same day. Version 1 of `tools/rail_yard` laid
+151x227 of indestructible bedrock under the yard, with only the map object on
+it. Version 2 writes the yard alone at z 1, and the map object carries
+`{cut_retired_levels = 1; season_dry_min_z = 1}`. Regenerated with the same
+berths and columns, the yard is identical tile for tile to the old z 2. The
+live map lives outside the repository (the `RAILYARD` region's `map`), so it is
+regenerated in place before `cut-retired-level.bat railyard`.
+
 Desert and Jungle still have their retired cave at z 1 under a z 2 surface
 (`retired_cave_z = 1`). No region runs them. They can follow the same way: set
 `cut_retired_levels`, cut the level from the file, move every z 2 setting to
