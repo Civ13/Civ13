@@ -25,3 +25,15 @@
 #define CE_SPEEDBOOST "gofast" // I.E; Pervitin, Hyperzine.
 #define CE_PULSE	  "xcardic" // Manages heart-rate (increase/decrease)
 #define CE_NOPULSE	"heartstop" // Registers no pulse for the heartbeat.
+
+// Container temperature (reaction_temperature.dm), in degrees Celsius.
+#define REAGENT_ROOM_TEMP_C 20
+#define REAGENT_MIN_TEMP_C -40
+#define REAGENT_MAX_TEMP_C 400
+#define REAGENT_TEMP_HALF_LIFE (1 MINUTE) /// a container loses half its difference from room temperature in this time
+#define REAGENT_HEAT_STEP_C 25 /// one hold over a flame
+#define REAGENT_COOL_STEP_C 15 /// one hold against snow, ice or water
+#define REAGENT_FLAME_LIMIT_C 250 /// the hottest a held container gets over a flame
+#define REAGENT_BENCH_BOIL_C 100 /// a secured beaker on a heated reaction bench
+#define REAGENT_HEAT_ACTION_TIME (3 SECONDS)
+#define REAGENT_STIR_TIME (10 SECONDS)

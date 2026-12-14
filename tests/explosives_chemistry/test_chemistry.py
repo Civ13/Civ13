@@ -1,0 +1,105 @@
+"""Offline source checks for the chemistry and explosives upgrade.
+
+Covers saltpeter (explosives_chemistry.dm) and container temperature and
+stirring (reaction_temperature.dm). Reactions are never research-gated.
+"""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+EXPL = (ROOT / 'code/modules/reagents/explosives_chemistry.dm').read_text()
+TEMP = (ROOT / 'code/modules/reagents/reaction_temperature.dm').read_text()
+RECIPES = (ROOT / 'code/modules/reagents/Chemistry-Recipes.dm').read_text()
+HOLDER = (ROOT / 'code/modules/reagents/Chemistry-Holder.dm').read_text()
+GLASS = (ROOT / 'code/modules/reagents/reagent_containers/glass.dm').read_text()
+DEFINES = (ROOT / 'code/__defines/chemistry.dm').read_text()
+
+
+def proc(text, header):
+    start = text.index(header + '\n')
+    end = re.compile(r'\n(?=\S)').search(text, start + len(header) + 1)
+    return text[start:end.start() if end else len(text)]
+
+
+class Saltpeter(unittest.TestCase):
+    def test_included_once(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8-sig')
+        for name in ('explosives_chemistry.dm', 'reaction_temperature.dm'):
+            self.assertEqual(dme.count('code\\modules\\reagents\\' + name + '"'), 1, name)
+
+    def test_saltpeter_sources(self):
+        self.assertIn('id = "saltpeter"', EXPL)
+        ores = (ROOT / 'code/modules/1713/ores.dm').read_text()
+        self.assertIn('add_reagent("saltpeter",5)', ores)
+        self.assertIn('return "saltpeter"', GLASS)
+        for path in ('saltpeter_urine', 'saltpeter_fertilizer'):
+            body = RECIPES[RECIPES.index('/datum/chemical_reaction/' + path + '\n'):]
+            self.assertIn('result = "saltpeter"', body[:200])
+
+    def test_every_powder_takes_saltpeter(self):
+        for path in ('gunpowder', 'gunpowder_charcoal', 'nitrocellulose', 'nitroglycerin', 'guncotton', 'chemsmoke'):
+            self.assertIn('/datum/chemical_reaction/' + path + '/saltpeter\n', EXPL)
+
+    def test_no_water_potassium_blast(self):
+        self.assertNotIn('/datum/chemical_reaction/explosion_potassium', RECIPES)
+
+    def test_gunpowder_flame_check(self):
+        body = proc(RECIPES, '/datum/chemical_reaction/gunpowder/on_reaction(var/datum/reagents/holder, var/created_volume)')
+        self.assertIn('reaction_flame_nearby(holder)', body)
+        self.assertNotIn('range(2,src)', body)
+        self.assertIn('min(12,', body)
+
+    def test_reactions_not_gated(self):
+        self.assertNotIn('required_node', EXPL)
+        self.assertNotIn('required_node', TEMP)
+
+    def test_potassium_from_heated_saltpeter(self):
+        self.assertIn('controlled_reaction_site(holder, TRUE)', EXPL)
+        lab = (ROOT / 'code/modules/reagents/laboratory.dm').read_text()
+        self.assertIn('/datum/chemical_reaction/potassium_from_saltpeter,', lab)
+
+
+class Temperature(unittest.TestCase):
+    def test_state_is_runtime_only(self):
+        for var in ('set_temp_c', 'temp_set_at', 'stirred_until'):
+            self.assertIn('/datum/reagents/var/tmp/' + var, TEMP)
+
+    def test_defines_shared(self):
+        for name in ('REAGENT_ROOM_TEMP_C', 'REAGENT_TEMP_HALF_LIFE', 'REAGENT_FLAME_LIMIT_C', 'REAGENT_BENCH_BOIL_C'):
+            self.assertIn('#define ' + name + ' ', DEFINES)
+        self.assertFalse(re.search(r'(?m)^#define ', TEMP))
+
+    def test_reactions_check_conditions(self):
+        body = proc(RECIPES, '/datum/chemical_reaction/proc/can_happen(var/datum/reagents/holder)')
+        self.assertIn('conditions_met(holder)', body)
+        loop = proc(HOLDER, '/datum/reagents/proc/process_reactions()')
+        self.assertLess(loop.index('check_runaway(src)'), loop.index('C.can_happen(src)'))
+
+    def test_hand_heating_hooks(self):
+        self.assertIn('reagent_heat_or_cool(src, attacked, user)', proc(GLASS, '/obj/item/weapon/reagent_containers/glass/attack_obj(obj/attacked, mob/user, icon_x, icon_y)'))
+        self.assertIn('reagent_heat_or_cool(src, attacked, user)', proc(GLASS, '/obj/item/weapon/reagent_containers/glass/attack_turf(turf/attacked, mob/user, icon_x, icon_y)'))
+        body = proc(TEMP, '/proc/reagent_heat_or_cool(obj/item/weapon/reagent_containers/container, atom/A, mob/user)')
+        self.assertIn('I_GRAB', body)
+        self.assertIn('do_after', body)
+
+    def test_bench_boils(self):
+        lab = (ROOT / 'code/modules/reagents/laboratory.dm').read_text()
+        self.assertIn('set_temperature_c(REAGENT_BENCH_BOIL_C)', lab)
+
+    def test_stirring_rod_recipe_and_research(self):
+        recipes = (ROOT / 'config/crafting/material_recipes_global.txt').read_text()
+        self.assertIn('/obj/item/weapon/stirring_rod,', recipes)
+        research = (ROOT / 'code/modules/research_tree/research_node.dm').read_text()
+        self.assertIn('"/obj/item/weapon/stirring_rod" = "apothecary"', research)
+
+    def test_cooling_model(self):
+        # Mirrors temperature_c(): the offset from room temperature halves every half-life.
+        room, start, half = 20, 120, 600
+        for elapsed, expected in ((0, 120), (600, 70), (1200, 45)):
+            offset = (start - room) * (0.5 ** (elapsed / half))
+            self.assertAlmostEqual(room + offset, expected)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -36,6 +36,10 @@ class Reaction:
     def __init__(self, label, priority, can=True, outcome=False, replace=None):
         self.label, self.priority, self.can, self.outcome, self.replace = label, priority, can, outcome, replace
 
+    def check_runaway(self, holder):
+        # Overheating mixtures (reaction_temperature.dm) are covered by tests/explosives_chemistry.
+        return False
+
     def can_happen(self, holder):
         holder.trace.append(("can", self.label))
         return self.can

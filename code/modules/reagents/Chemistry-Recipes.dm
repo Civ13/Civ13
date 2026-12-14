@@ -145,6 +145,10 @@ datum/admins/proc/print_chemical_reactions()
 	if (holder.has_any_reagent(inhibitors))
 		return FALSE
 
+	// temperature and stirring (reaction_temperature.dm)
+	if (!conditions_met(holder))
+		return FALSE
+
 	return TRUE
 
 /datum/chemical_reaction/proc/calc_reaction_progress(var/datum/reagents/holder, var/reaction_limit)

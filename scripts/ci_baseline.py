@@ -4042,6 +4042,14 @@ SUITES = {
         'code/__defines/_planes+layers.dm', 'code/_onclick/hud/hud.dm', 'code/game/mob/living/living_hud.dm',
         'code/modules/admin/verbs/admin_spectate.dm', 'code/game/mob/living/carbon/human/human.dm',
         'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
+    # Chemistry and explosives upgrade: saltpeter, container temperature, stirring.
+    'explosives_chemistry': {'files': ('tests/explosives_chemistry/test_chemistry.py',),
+        'paths': ('tests/explosives_chemistry/', 'code/modules/reagents/explosives_chemistry.dm',
+            'code/modules/reagents/reaction_temperature.dm'), 'shared_paths': (
+        'code/modules/reagents/Chemistry-Recipes.dm', 'code/modules/reagents/Chemistry-Holder.dm',
+        'code/modules/reagents/reagent_containers/glass.dm', 'code/modules/reagents/laboratory.dm',
+        'code/__defines/chemistry.dm', 'code/modules/1713/ores.dm', 'config/crafting/material_recipes_global.txt',
+        'code/modules/research_tree/research_node.dm', 'civ13.dme')},
     # Raw chemical feedstocks: brine cell, gasbag pours into the bench, calcium from quicklime.
     'chemical_feedstocks': {'files': ('tests/chemical_feedstocks/test_feedstocks.py',),
         'paths': ('tests/chemical_feedstocks/', 'code/modules/reagents/feedstock_routes.dm', 'code/modules/reagents/feedstock_ores.dm',

@@ -1058,6 +1058,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/reagent_containers/glass/beaker" = "apothecary",
 		"/obj/item/weapon/reagent_containers/glass/beaker/large" = "apothecary",
 		"/obj/item/weapon/reagent_containers/glass/beaker/vial" = "apothecary",
+		"/obj/item/weapon/stirring_rod" = "apothecary",
 		"/obj/item/weapon/reagent_containers/glass/extraction_kit" = "apothecary",
 		"/obj/item/weapon/reagent_containers/pill/cocaine" = "apothecary",
 		"/obj/structure/lab_distillery" = "apothecary",
