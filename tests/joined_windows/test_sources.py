@@ -43,6 +43,37 @@ class JoinedWindowSources(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_fittings_sheet_has_every_state(self):
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from dmi import Dmi
+        sheet = Dmi.from_file(str(ROOT / 'icons/obj/doors/window_fittings_joined.dmi'))
+        states = {state.name: state for state in sheet.states}
+        for kind in ('casement', 'shutters_wood', 'shutters_iron'):
+            for height in ('', '_high', '_low'):
+                for mask in (0, 1, 2, 3, 4, 8, 12):
+                    for suffix in ('', 'open', 'opening', 'closing'):
+                        name = f'{kind}{height}{mask}{suffix}'
+                        self.assertIn(name, states)
+                        self.assertEqual(states[name].dirs, 4, name)
+
+    def test_fittings_sheet_matches_generator(self):
+        result = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_joined_window_fittings.py'), '--check'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_fittings_and_recipes_use_joined_windows(self):
+        fittings = read('code/game/objects/structures/window_fittings.dm')
+        self.assertIn('istype(frame, /obj/structure/window_frame/joined)', fittings)
+        self.assertIn('joined_window_climb_refusal(src, user)', fittings)
+        self.assertIn('window_door_restyle()', read('code/game/objects/structures/door_fittings.dm'))
+        recipes = read('config/crafting/material_recipes_global.txt')
+        for path in ('/obj/structure/window_frame/joined,', '/obj/structure/window_frame/joined/high,',
+                     '/obj/structure/window_frame/joined/low,', '/obj/structure/window_frame/joined/stonebrick,',
+                     '/obj/structure/window_frame/joined/stonebrick/high,', '/obj/structure/window_frame/joined/stonebrick/low,'):
+            self.assertIn(path, recipes)
+        self.assertNotIn(',/obj/structure/window_frame,', recipes)
+        self.assertNotIn(',/obj/structure/window_frame/stone,', recipes)
+
     def test_families_name_their_walls(self):
         source = SOURCE.read_text(encoding='utf-8')
         for fam, wall in (('woodwall', '/obj/covers/wood_wall/adjustable'),

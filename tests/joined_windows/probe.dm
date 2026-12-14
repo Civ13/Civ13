@@ -166,6 +166,32 @@ var/list/joined_window_probe_notes = list()
 	joined_window_probe_assert(joined_window_frame_for("new_brick") == /obj/structure/window_frame/joined/brick, "brick family")
 	joined_window_probe_assert(isnull(joined_window_frame_for("roman")), "no joined window for other walls")
 
+	// Casements and shutters take the joined art; recipe subtypes keep their height.
+	new /obj/covers/brick_wall(locate(3, 18, 1))
+	var/obj/structure/window_frame/joined/brick/CF = new(locate(4, 18, 1))
+	var/obj/structure/window_frame/joined/brick/CH = new(locate(5, 18, 1), "high")
+	new /obj/covers/brick_wall(locate(6, 18, 1))
+	joined_window_probe_assert(isnull(window_door_build_refusal(get_turf(CF), /obj/structure/simple_door/key_door/anyone/casement)), "a casement fits a joined frame")
+	var/obj/structure/simple_door/key_door/anyone/casement/C1 = new(get_turf(CF))
+	joined_window_probe_notes["casement"] = "[C1.icon] [C1.basic_icon] [C1.icon_state] [C1.dir]"
+	joined_window_probe_assert(C1.basic_icon == "casement12" && C1.icon == 'icons/obj/doors/window_fittings_joined.dmi', "casement takes the joined art")
+	joined_window_probe_assert(C1.dir == SOUTH, "casement faces south until its inside is chosen")
+	C1.inner_dir = NORTH
+	C1.window_door_restyle()
+	joined_window_probe_assert(C1.dir == NORTH, "casement turns to its inside")
+	var/obj/structure/simple_door/key_door/anyone/window_shutters/SH1 = new(get_turf(CH))
+	joined_window_probe_assert(SH1.basic_icon == "shutters_wood_high12", "shutters take the high art")
+	var/obj/structure/simple_door/key_door/anyone/casement/C2 = new(get_turf(CH))
+	var/mob/living/human/climber = new(locate(5, 17, 1))
+	joined_window_probe_assert(joined_window_climb_refusal(C2, climber), "nobody climbs through a high casement")
+	joined_window_probe_assert(isnull(joined_window_climb_refusal(C1, climber)), "a middle casement can be climbed")
+	qdel(CF)
+	joined_window_probe_assert(C1.icon == initial(C1.icon) && C1.basic_icon == "casement", "casement falls back without a joined window")
+	var/obj/structure/window_frame/joined/stonebrick/low/RL = new(locate(10, 18, 1))
+	joined_window_probe_assert(RL.window_height == "low" && RL.icon_state == "new_stonebrick_winframe_low0", "recipe low frame")
+	var/obj/structure/window_frame/joined/high/RH = new(locate(12, 18, 1))
+	joined_window_probe_assert(RH.window_height == "high" && RH.icon_state == "woodwall_winframe_high0", "recipe high frame")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
