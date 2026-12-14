@@ -32,7 +32,12 @@ rocket takes the sheet's propellant and seats, carries the planner, flies
 only to orbit and takes its storeys and sections with it. A titanium sheet
 with boosters is built stack first, boosters last, from poured titanium and
 steel; boosters strap on only after the bottom engine, the rocket is
-complete only with all of them, and one comes off again.
+complete only with all of them, and one comes off again. Where storeys
+replace levels the stand stacks up the storeys of its own tile: an upper
+section is mounted from a floor of its storey beside the stand, a floor over
+the stand stops it, the body stands on storeys 1 and 2, the top section
+comes down onto its storey's floor and goes back up, and a launched rocket
+takes its body storeys with it.
 
     python3 tests/ecology_spawning/run_linux.py . tests/rocket_plans/works_probe.dm 300
 

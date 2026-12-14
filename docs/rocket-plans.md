@@ -102,8 +102,15 @@ it, then one booster section per strap-on booster. A launch stand placed beside 
 mounts the sections bottom-up, refusing any section out of order. Every
 `ROCKET_STOREY_SECTIONS` sections make a storey: storey 2 and up mount from
 the level above the stand (open sky over it), so upper sections are hauled
-up with shear legs or a tower crane (`hoist_only_types`). Where the world
-has fewer levels, the remaining storeys mount from the highest level.
+up with shear legs or a tower crane (`hoist_only_types`). Where houses go up
+in storeys instead of levels (`storeys_replace_levels`, every Nomads land),
+or there is no level above, the rocket rises through the storeys of the
+stand's own tile instead (`rocket_stand/storey_column`): rocket storey n
+mounts from building storey n - 1, from a floor of that storey beside the
+stand (scaffolding or a loft), with nothing built over the stand up to it.
+A hoist sets the section on that floor (`storey_hoists.dm`), the body of each
+storey above the ground is a `rocket_storey` fitting of its storey, and a
+section taken down comes back onto a floor of its storey.
 Boosters strap on from the stand's own level once the bottom engine is
 mounted, in any order with the rest of the stack, and come off again before
 the bottom engine can. A rocket is complete with every stack section and
