@@ -96,7 +96,7 @@ Each of the last three steps uses something from your free hand, belt or pockets
 
 Your HUD has two movement buttons: one for your stance and one for your speed.
 
-**Stance.** Click the stance button to go lower (stand, crouch, prone) and right-click it to get back up one step. **,** drops you prone or stands you up, and **Shift+,** crouches or stands you up.
+**Stance.** Click the stance button to go lower (stand, crouch, prone); clicking it while prone stands you straight up. Right-click it to get back up one step. **,** drops you prone or stands you up, and **Shift+,** crouches or stands you up.
 
 | Stance | What it does |
 | --- | --- |
