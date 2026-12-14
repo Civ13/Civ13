@@ -32,6 +32,10 @@
 	..()
 	reagents.maximum_volume = FIELD_KITCHEN_VOLUME
 
+// A lit firebox burns fuel and has to notice when it goes out.
+/obj/structure/pot/field_kitchen/pot_busy()
+	return burning || ..()
+
 // Three portions for every five ingredients.
 /obj/structure/pot/field_kitchen/meal_batch(count)
 	return clamp(round(count / 5) * 3, 3, FIELD_KITCHEN_PORTIONS)

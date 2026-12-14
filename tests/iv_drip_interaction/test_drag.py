@@ -64,7 +64,7 @@ class IVDragTests(unittest.TestCase):
         try:
             source_adapter.FIELDS += ('attached', 'update_icon', 'can_reach_patient', 'beaker',
                                       'CanMouseDrop', 'Adjacent', 'mode', 'is_at_floor_level',
-                                      'set_attached_patient')
+                                      'set_attached_patient', 'iv_drip_wake')
             terrain = (ROOT / 'code/modules/visibility/los_terrain.dm').read_text()
             for name in ('los_up_tree', 'los_on_vehicle_deck'):
                 env[name] = source_adapter.project(terrain, '/proc/' + name, 'M', env)
@@ -121,6 +121,7 @@ class IVDragTests(unittest.TestCase):
         drip = SimpleNamespace(attached=attached, z=1, loc=self.floor, beaker=object(), mode=True,
                                icon_patients=[])
         drip.update_icon = lambda: drip.icon_patients.append(drip.attached)
+        drip.iv_drip_wake = lambda: None  # object-loop wake only
         drip.set_attached_patient = lambda patient: self.set_patient(drip, patient)
         drip.is_at_floor_level = lambda person: self.at_floor_level(drip, person)
         drip.can_reach_patient = lambda patient: self.reach(drip, patient)
