@@ -130,3 +130,45 @@ class Fillers(unittest.TestCase):
         body = EXPL[EXPL.index('/proc/filler_flash('):]
         self.assertIn('min(cap', body[:800])
 
+
+
+CHARGES = (ROOT / 'code/modules/reagents/explosive_charges.dm').read_text()
+RECIPES_TXT = (ROOT / 'config/crafting/material_recipes_global.txt').read_text()
+RESEARCH = (ROOT / 'code/modules/research_tree/research_node.dm').read_text()
+
+
+class Charges(unittest.TestCase):
+    PATHS = ('/obj/item/weapon/grenade/charge/thunderclap', '/obj/item/weapon/grenade/charge/grenado',
+             '/obj/item/weapon/grenade/charge/petard', '/obj/item/weapon/grenade/charge/satchel',
+             '/obj/item/weapon/grenade/charge/bangalore', '/obj/item/weapon/grenade/charge/shaped',
+             '/obj/item/weapon/c4_wrapper')
+
+    def test_included(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8-sig')
+        self.assertEqual(dme.count('code\\modules\\reagents\\explosive_charges.dm"'), 1)
+
+    def test_casings_craftable_and_gated(self):
+        for path in self.PATHS:
+            self.assertEqual(RECIPES_TXT.count(',' + path + ','), 1, path)
+            self.assertIn('"%s" = "' % path, RESEARCH, path)
+
+    def test_blast_capped(self):
+        body = proc(CHARGES, '/obj/item/weapon/grenade/charge/proc/blast_power()')
+        self.assertIn('min(blast_cap,', body)
+
+    def test_c4_is_vendor_item(self):
+        self.assertIn('new /obj/item/weapon/plastique/c4', CHARGES.replace('var/obj/item/weapon/plastique/c4/C = new(', 'new /obj/item/weapon/plastique/c4'))
+        self.assertIn('"plastic_explosive", C4_FILL_UNITS', CHARGES)
+        self.assertIn('#define C4_FILL_UNITS', DEFINES)
+
+    def test_dynamite_takes_paste(self):
+        grenade = (ROOT / 'code/game/objects/items/weapons/grenades/grenade.dm').read_text()
+        self.assertIn('"dynamite_paste"', grenade)
+
+    def test_fire_pot_takes_pitch(self):
+        pot = (ROOT / 'code/modules/1713/greek_fire.dm').read_text()
+        self.assertIn('"pitch_fire"', pot)
+
+    def test_charges_lit_by_flame_and_logged(self):
+        self.assertIn('isflamesource(W)', CHARGES)
+        self.assertIn('log_game(', CHARGES)

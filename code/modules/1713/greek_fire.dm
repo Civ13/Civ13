@@ -107,28 +107,33 @@
 
 /obj/item/weapon/greek_fire_pot/examine(mob/user)
 	. = ..()
-	var/held = round(reagents.get_reagent_amount("greek_fire"))
-	to_chat(user, held >= GREEK_FIRE_POT_UNITS ? "It is full of Greek fire[lit ? ", and its wick is burning!" : "."]" : "It holds [held] of [GREEK_FIRE_POT_UNITS] units of Greek fire.")
+	var/held = round(fire_pot_fuel())
+	to_chat(user, held >= GREEK_FIRE_POT_UNITS ? "It is full of liquid fire[lit ? ", and its wick is burning!" : "."]" : "It holds [held] of [GREEK_FIRE_POT_UNITS] units of liquid fire.")
 
 /obj/item/weapon/greek_fire_pot/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
 		if (lit)
 			return TRUE
-		var/amount = min(W.reagents.get_reagent_amount("greek_fire"), reagents.get_free_space())
+		var/fuel = W.reagents.has_reagent("greek_fire") ? "greek_fire" : "pitch_fire"
+		var/amount = min(W.reagents.get_reagent_amount(fuel), reagents.get_free_space())
 		if (amount <= 0)
-			to_chat(user, SPAN_WARNING(reagents.get_free_space() <= 0 ? "\The [src] is full." : "Only Greek fire goes in \the [src]."))
+			to_chat(user, SPAN_WARNING(reagents.get_free_space() <= 0 ? "\The [src] is full." : "Only Greek fire or pitch fire goes in \the [src]."))
 			return TRUE
-		W.reagents.remove_reagent("greek_fire", amount)
-		reagents.add_reagent("greek_fire", amount)
-		to_chat(user, SPAN_NOTICE("You fill \the [src] with [round(amount)] units of Greek fire."))
+		W.reagents.remove_reagent(fuel, amount)
+		reagents.add_reagent(fuel, amount)
+		to_chat(user, SPAN_NOTICE("You fill \the [src] with [round(amount)] units of liquid fire."))
 		return TRUE
 	if (is_hot(W) && !lit)
-		if (reagents.get_reagent_amount("greek_fire") < GREEK_FIRE_POT_UNITS)
-			to_chat(user, SPAN_WARNING("Fill \the [src] with Greek fire first."))
+		if (fire_pot_fuel() < GREEK_FIRE_POT_UNITS)
+			to_chat(user, SPAN_WARNING("Fill \the [src] with liquid fire first."))
 			return TRUE
 		light(user)
 		return TRUE
 	return ..()
+
+/// Returns the units of Greek fire and pitch fire in the pot.
+/obj/item/weapon/greek_fire_pot/proc/fire_pot_fuel()
+	return reagents.get_reagent_amount("greek_fire") + reagents.get_reagent_amount("pitch_fire")
 
 /// Lights the pot's wick and starts its fuse for user.
 /obj/item/weapon/greek_fire_pot/proc/light(mob/user)
@@ -155,7 +160,7 @@
 		fuse_timer = null
 	var/turf/T = get_turf(src)
 	var/burned = 0
-	if (T && reagents.get_reagent_amount("greek_fire") > 0)
+	if (T && fire_pot_fuel() > 0)
 		visible_message(SPAN_DANGER("\The [src] bursts into a sheet of fire!"))
 		playsound(T, 'sound/effects/glassbr1.ogg', 60, TRUE)
 		for (var/turf/F in range(1, T))
