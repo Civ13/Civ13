@@ -178,7 +178,7 @@ Each hide costs **5 tannin**, plus **5 water** if the hide has not been washed y
 
 Pipes move liquids and gases between machines. There is no separate gas pipe: hydrogen, helium and oxygen travel through the same pipes, pumps and valves as water or oil. A pipe network does nothing until a **powered pump** on it is switched on, or a hand pump on it is being worked; then, every two seconds, machines that want a liquid or gas pull it from machines that offer it.
 
-- **Sources** offer liquid or gas: oil wells, water intakes (set beside open water), refinery output, barrel stations set to drain, steel barrels fitted to a pipe, and the hydrogen generator, electrolysis tank, water-gas retort and helium separator.
+- **Sources** offer liquid or gas: oil wells, water intakes (set beside open water; on a [river running low](Guide_to_Floods.md#aqueducts) an intake draws half as much, and a quarter in a drought), refinery output, barrel stations set to drain, steel barrels fitted to a pipe, and the hydrogen generator, electrolysis tank, water-gas retort and helium separator.
 - **Holding tanks** store liquid or gas, and a **gas holder** stores a large amount of one gas. Hold a container and use **Set Tank Filter** to keep a tank to one reagent. Tanks never feed other tanks.
 - **Sinks** take liquid or gas: gas compressors, fabricators set to a recipe that takes liquids, refinery feed, engine fuel tanks, barrel stations set to fill, bottlers, reaction vessels, the automatic tablet press, water taps, piped showers and piped washing machines.
 - A **pipe valve** splits the network in two while closed. Click it to open or close it.
