@@ -131,14 +131,36 @@
 	update_icon()
 
 /obj/structure/power_protection/update_icon()
+	// Fixed to a wall with its feed out of sight, the device hangs flush with
+	// no conduit running down to the floor (Val 2026-12-14).
+	var/state = wall_flush() ? "[base_state]_flush" : base_state
 	if (!open)
-		icon_state = base_state
+		icon_state = state
 	else if (istype(src, /obj/structure/power_protection/breaker))
-		icon_state = tripped ? "[base_state]_tripped" : "[base_state]_open"
+		icon_state = tripped ? "[state]_tripped" : "[state]_open"
 	else if (istype(src, /obj/structure/power_protection/isolator))
-		icon_state = "[base_state]_open"
+		icon_state = "[state]_open"
 	else
-		icon_state = "[base_state]_blown"
+		icon_state = "[state]_blown"
+
+/// TRUE when the device is fixed to a wall and its feed cable is hidden: under the floor, along the ceiling, or in a chase in that wall.
+/obj/structure/power_protection/proc/wall_flush()
+	if (!wall_mount_dir || !isturf(loc))
+		return FALSE
+	var/obj/structure/cable/C = powersource
+	if (C && !QDELETED(C) && C.hidden_run)
+		return TRUE
+	var/turf/W = get_step(loc, wall_mount_dir)
+	if (!W)
+		return FALSE
+	for (var/obj/covers/K in W)
+		if (K.wall && K.service_chase && K.service_cable())
+			return TRUE
+	return FALSE
+
+/obj/structure/cable/hidden_run_changed()
+	for (var/obj/structure/power_protection/P in loc)
+		P.update_icon()
 
 /// Returns TRUE when the device is secured on the cable on its tile.
 /obj/structure/power_protection/proc/in_service()
@@ -196,6 +218,7 @@
 	if (wall_mount_dir)
 		layer = POWER_PROTECTION_WALL_LAYER
 	attach_cable()
+	update_icon()
 
 /obj/structure/power_protection/Destroy()
 	var/list/registry = power_protection_devices()
@@ -297,6 +320,7 @@
 /obj/structure/power_protection/wall_mount_release()
 	..()
 	layer = initial(layer)
+	update_icon()
 
 /// Rebuilds the grids of the cables joined to this one: after this cable stops or starts carrying, each side is its own grid.
 /obj/structure/cable/proc/rebuild_neighbor_grids()
