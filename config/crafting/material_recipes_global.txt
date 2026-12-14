@@ -1684,6 +1684,7 @@ RECIPE: /material/iron/,lighthouse beacon,/obj/structure/lighthouse_beacon,4,150
 RECIPE: /material/bronze/,reflector lighthouse lamp,/obj/structure/lighthouse_beacon/reflector,6,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/glass/,lantern room glazing,/obj/structure/lighthouse_lantern,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/glass/,casement window,/obj/structure/simple_door/key_door/anyone/casement,4,60,1,1,construction,0,0,0,8,null
+RECIPE: /material/glass/,cellar window,/obj/structure/cellar_window,3,60,0,0,construction,0,0,0,8,null
 RECIPE: /material/glass/,glass cartoon,/obj/item/canvas/stained_glass,3,60,0,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/stone/,pound lock,/obj/structure/canal_lock,12,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,dock gate,/obj/structure/canal_lock/dock_gate,24,300,1,1,construction,0,0,0,8,null
@@ -2259,6 +2260,17 @@ RECIPE: /material/brass/,brass candelabrum,/obj/item/candle_holder/brass_candela
 RECIPE: /material/brass/,floor candelabrum,/obj/structure/light_fixture/floor_candelabrum,5,120,1,1,lighting,0,0,0,8,null
 RECIPE: /material/brass/,crystal chandelier,/obj/structure/light_fixture/crystal_chandelier,8,180,1,1,lighting,0,0,0,8,null
 RECIPE: /material/brass/,mirrored sconce,/obj/structure/light_fixture/mirror_sconce,2,90,0,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,hanging kerosene lamp,/obj/structure/light_fixture/kerosene_pendant,3,90,1,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,reflector wall lamp,/obj/structure/light_fixture/kerosene_wall_lamp,2,60,0,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,kerosene table lamp,/obj/item/flashlight/lantern/kerosene_table_lamp,2,60,0,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,gasolier,/obj/structure/light_fixture/gas/gasolier,6,180,1,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,gas wall bracket,/obj/structure/light_fixture/gas/gas_bracket,2,90,0,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,gas standard lamp,/obj/structure/light_fixture/gas/gas_standard,4,120,1,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,ceiling pendant light,/obj/structure/light_fixture/electric/pendant,2,60,1,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,electric chandelier,/obj/structure/light_fixture/electric/chandelier,6,180,1,1,lighting,0,0,0,8,null
+RECIPE: /material/brass/,electric wall sconce,/obj/structure/light_fixture/electric/wall_sconce,2,60,0,1,lighting,0,0,0,8,null
+RECIPE: /material/iron/,electric standard lamp,/obj/structure/light_fixture/electric/standard_lamp,3,90,1,1,lighting,0,0,0,8,null
+RECIPE: /material/steel/,fluorescent tube fitting,/obj/structure/light_fixture/electric/tube_fitting,2,60,1,1,lighting,0,0,0,8,null
 RECIPE: /material/copper/,small copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_small,3,90,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,large copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_large,5,120,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,rendering kettle,/obj/structure/reagent_dispensers/rendering_kettle,10,200,1,1,production,0,0,0,8,null
@@ -3815,6 +3827,14 @@ RECIPE: /material/aluminium/,high-voltage cable coil (10m),/obj/item/stack/cable
 RECIPE: /material/steel/,transmission pylon,/obj/structure/power_point/pole/pylon,12,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,substation transformer,/obj/structure/civ_generator/power_converter/transformer/substation,30,400,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,mercury-arc rectifier,/obj/structure/civ_generator/power_converter/mercury_arc,15,300,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,solid-state rectifier,/obj/structure/civ_generator/power_converter/solid_state_rectifier,8,200,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,inverter,/obj/structure/civ_generator/power_converter/inverter,6,200,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,HVDC converter station,/obj/structure/civ_generator/power_converter/hvdc_station,40,600,1,1,none,105,0,0,8,null
+RECIPE: /material/copper/,subsea HVDC cable (10m),/obj/item/stack/cable_coil/subsea/high_voltage,6,80,0,1,electrical,105,0,0,8,null
+RECIPE: /material/steel/,grid control panel,/obj/structure/grid_panel,8,200,1,1,none,105,0,0,8,null
+RECIPE: /material/copper/,inductive charging pad,/obj/structure/inductive_pad,4,150,1,1,none,105,0,0,8,null
+RECIPE: /material/aluminium/,microwave power transmitter,/obj/structure/power_beam_transmitter,12,300,1,1,none,105,0,0,8,null
+RECIPE: /material/aluminium/,rectenna,/obj/structure/civ_generator/power_converter/rectenna,10,300,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null

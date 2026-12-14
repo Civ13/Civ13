@@ -642,7 +642,7 @@
 
 	equip_loadout(H)
 
-	H.add_note("Role", "You are a <b>Inkeeper</b>. Your job is to build an Inn or Tavern to supply the Colonists with wine and food!")
+	H.add_note("Role", "You are an <b>Inkeeper</b>. Your job is to build an Inn or Tavern to supply the Colonists with wine and food!")
 	apply_job_stats(H)
 	H.equip_to_slot_or_del(new /obj/item/clothing/accessory/storage/coinpouch(H),  slot_wear_id)
 	return TRUE
@@ -1357,7 +1357,7 @@
 
 	equip_loadout(H)
 
-	H.add_note("Role", "You are a <b>Inkeeper</b>. Your job is to build an Inn or Tavern to supply the Colonists with wine and food!")
+	H.add_note("Role", "You are an <b>Inkeeper</b>. Your job is to build an Inn or Tavern to supply the Colonists with wine and food!")
 	apply_job_stats(H)
 	H.equip_to_slot_or_del(new /obj/item/clothing/accessory/storage/coinpouch(H),  slot_wear_id)
 	return TRUE
@@ -2073,7 +2073,7 @@
 
 	equip_loadout(H)
 
-	H.add_note("Role", "You are a <b>Inkeeper</b>. Your job is to build an Inn or Tavern to supply the Colonists with wine and food!")
+	H.add_note("Role", "You are an <b>Inkeeper</b>. Your job is to build an Inn or Tavern to supply the Colonists with wine and food!")
 	apply_job_stats(H)
 	H.equip_to_slot_or_del(new /obj/item/clothing/accessory/storage/coinpouch(H),  slot_wear_id)
 	return TRUE
@@ -2790,7 +2790,7 @@
 
 	equip_loadout(H)
 
-	H.add_note("Role", "You are a <b>Inkeeper</b>. Your job is to build an Inn or Tavern to supply the Colonists with wine and food!")
+	H.add_note("Role", "You are an <b>Inkeeper</b>. Your job is to build an Inn or Tavern to supply the Colonists with wine and food!")
 	apply_job_stats(H)
 	H.equip_to_slot_or_del(new /obj/item/clothing/accessory/storage/coinpouch(H),  slot_wear_id)
 	return TRUE

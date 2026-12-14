@@ -275,10 +275,9 @@
 
 		for(var/obj/structure/gate/GATES in A)
 			playsound(GATES, 'sound/effects/castle_gate.ogg', 100)
-			GATES.icon_state = "s_gate_closing"
+			flick("s_gate_closing", GATES)
+			GATES.icon_state = "s_gate0"
 			GATES.density = TRUE
-			spawn(30)
-				GATES.icon_state = "s_gate0"
 		for(var/obj/structure/simple_door/key_door/ancient/roman/DOORS in A)
 			if (DOORS.state)
 				DOORS.density = TRUE
@@ -304,10 +303,9 @@
 				WINNER = GLAD
 		for(var/obj/structure/gate/GATES in A)
 			playsound(GATES, 'sound/effects/castle_gate.ogg', 100)
-			GATES.icon_state = "s_gate_opening"
+			flick("s_gate_opening", GATES)
+			GATES.icon_state = "s_gate1"
 			GATES.density = FALSE
-			spawn(30)
-				GATES.icon_state = "s_gate1"
 		combat_running = 0
 		if (!WINNER)
 			return
@@ -371,10 +369,9 @@
 
 		for(var/obj/structure/gate/GATES in A)
 			playsound(GATES, 'sound/effects/castle_gate.ogg', 100)
-			GATES.icon_state = "s_gate_opening"
+			flick("s_gate_opening", GATES)
+			GATES.icon_state = "s_gate1"
 			GATES.density = FALSE
-			spawn(30)
-				GATES.icon_state = "s_gate1"
 		combat_running = 0
 		switch(arena)
 			if ("Arena I")

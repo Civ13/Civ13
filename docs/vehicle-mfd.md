@@ -329,6 +329,28 @@ by weakref.
 
 It never shows a real name the character has not learned.
 
+## Grid control panel
+
+`/obj/structure/grid_panel`, kind `grid`, one page, GRID: a power station's
+operator console for one electrical grid. The reading carries `current`
+(`AC`, `DC` or empty for a dead grid), `tier` (`LV`, `MV`, `HV`), `supply`,
+`demand`, `rating` (the weakest cable, 0 when unknown) and `idle` in kW,
+`loss` in percent, `frequency` in Hz (0 on DC or a dead grid), the flags
+`sagging` and `overload`, and two lists. `devices` are the fuses, breakers
+and isolators on or bordering the grid: `id`, `name`, `kind` (`fuse`,
+`breaker`, `isolator`), `open`, `tripped`, `setting` (kW), `switchable`,
+`dir`, `dist` and `sync` (null, or `a` and `b` in Hz, `angle` from -180 to
+180 and `ok`). `converters` are the machines feeding it or fed by it: `name`,
+`side` (`in` feeds this grid, `out` draws from it), `output`, `input`,
+`rating`, `status` (empty when running).
+
+The page draws the current, tier and frequency (amber while `sagging`), the
+demand against the supply and the cable rating, the warnings, the devices as
+one-line symbols with a synchroscope for an open one that has `sync`, and the
+converters with their load against their rating. The one order is `toggle`
+with a device's `id`, sent by the OPEN or CLOSE key of a `switchable` device;
+the source refuses a fuse.
+
 ## Tests
 
 `tests/train_platforms/test_cab_mfd.py` (sources and the page) and the

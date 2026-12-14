@@ -153,7 +153,7 @@
 /datum/reagent/surfactant // Foam precursor
 	name = "Azosurfactant"
 	id = "surfactant"
-	description = "A isocyanate liquid that forms a foam when mixed with water."
+	description = "An isocyanate liquid that forms a foam when mixed with water."
 	taste_description = "metal"
 	reagent_state = LIQUID
 	color = "#9E6B38"
@@ -161,7 +161,7 @@
 /datum/reagent/foaming_agent // Metal foaming agent. This is lithium hydride. Add other recipes (e.g. LiH + H2O -> LiOH + H2) eventually.
 	name = "Foaming agent"
 	id = "foaming_agent"
-	description = "A agent that yields metallic foam when mixed with light metal and a strong acid."
+	description = "An agent that yields metallic foam when mixed with light metal and a strong acid."
 	taste_description = "metal"
 	reagent_state = SOLID
 	color = "#664B63"

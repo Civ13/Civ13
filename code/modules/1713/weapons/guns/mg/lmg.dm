@@ -437,7 +437,7 @@
 ////////////////////////////Breda 30/////////////////////////////////////////
 /obj/item/weapon/gun/projectile/automatic/breda30
 	name = "Breda 30"
-	desc = "The Fucile Mitragliatore Breda modello 30 is a Italian light machinegun that entered service in 1930. The design of the gun is rather impractical and often makes for long reload times. Chambered in 6.5x52mm Carcano."
+	desc = "The Fucile Mitragliatore Breda modello 30 is an Italian light machinegun that entered service in 1930. The design of the gun is rather impractical and often makes for long reload times. Chambered in 6.5x52mm Carcano."
 	icon_state = "breda30"
 	item_state = "mg34"
 	base_icon = "breda30"

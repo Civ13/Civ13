@@ -47,6 +47,8 @@ From then on, stamped gold-bearing quartz and silver-bearing ore come out as ama
 3. Use **Turn Nozzle** to aim it at an uncovered dirt or sand tile.
 4. Work it with an empty hand.
 
+The jet needs a river with water to spare. It will not run while the river is in drought: wait for rain to bring the river back up.
+
 The jet tears that tile down into **6 loads of pay dirt** in one go. The land pays a heavy price for it.
 
 - <img src="../images/Stripped_bank.png"> The tile becomes a **stripped bank** of bare gravel. Nothing grows on it, and it never gives pay dirt or anything else again.

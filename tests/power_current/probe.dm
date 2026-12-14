@@ -2,7 +2,7 @@
 // python3 tests/ecology_spawning/run_linux.py . tests/power_current/probe.dm 300
 /world
 	maxx = 72
-	maxy = 34
+	maxy = 40
 	maxz = 1
 	turf = /turf/floor/plating
 	area = /area/caribbean
@@ -563,6 +563,228 @@ var/global/pc_failures = 0
 		SB.open = FALSE
 		SB.apply_state()
 		pc_check("a closed breaker joins the grids", side_a.component_id == side_b.component_id ? 1 : 0, 1)
+
+		// ---------------- power electronics (power_electronics.dm), x 42 and up, rows 24-30
+		var/obj/structure/cable/inv_in1 = pc_cable(42, 24)
+		var/obj/structure/cable/inv_in2 = pc_cable(43, 24)
+		var/obj/structure/engine/pc_tester/inv_gen = new(locate(42, 24, 1))
+		inv_gen.maxpower = 100
+		pc_attach(inv_in1, inv_gen)
+		var/obj/structure/civ_generator/power_converter/inverter/INV = new(locate(44, 24, 1))
+		INV.set_dir(EAST)
+		INV.anchored = TRUE
+		var/obj/structure/cable/inv_out1 = pc_cable(44, 24)
+		var/obj/structure/cable/inv_out2 = pc_cable(45, 24)
+		pc_attach(inv_out1, INV)
+		var/obj/structure/pc_lamp/inv_lamp = new(locate(45, 24, 1))
+		pc_attach(inv_out2, inv_lamp)
+		inv_in2.rebuild_supply()
+		INV.enabled = TRUE
+		INV.settle_generation()
+		pc_check("inverter has no complaint", INV.status, "")
+		pc_check("inverter output grid is AC", inv_out2.grid_current, POWER_AC)
+		inv_lamp.draw_cable_power()
+		sleep(11)
+		INV.settle_generation()
+		pc_check("a lamp runs on the inverter", inv_lamp.draw_cable_power() ? 1 : 0, 1)
+		pc_check("an inverter gives the grid no spinning mass", inv_out2.grid_inertia, 0)
+		var/obj/structure/cable/ssr_in1 = pc_cable(42, 26)
+		var/obj/structure/cable/ssr_in2 = pc_cable(43, 26)
+		var/obj/structure/engine/pc_tester/ssr_gen = new(locate(42, 26, 1))
+		ssr_gen.maxpower = 100
+		ssr_gen.generator_current = POWER_AC
+		pc_attach(ssr_in1, ssr_gen)
+		var/obj/structure/civ_generator/power_converter/solid_state_rectifier/SSR = new(locate(44, 26, 1))
+		SSR.set_dir(EAST)
+		SSR.anchored = TRUE
+		var/obj/structure/cable/ssr_out1 = pc_cable(44, 26)
+		var/obj/structure/cable/ssr_out2 = pc_cable(45, 26)
+		pc_attach(ssr_out1, SSR)
+		ssr_in2.rebuild_supply()
+		SSR.enabled = TRUE
+		SSR.settle_generation()
+		pc_check("solid-state rectifier puts out DC", ssr_out2.grid_current, POWER_DC)
+		pc_check("solid-state rectifier delivers power", ssr_out2.powerflow > 0 ? 1 : 0, 1)
+		// An HVDC link between two AC grids, part of it subsea cable.
+		var/obj/structure/cable/ac_a1 = pc_cable(42, 28, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/ac_a2 = pc_cable(43, 28, /obj/structure/cable/high_voltage)
+		var/obj/structure/engine/pc_tester/link_gen = new(locate(42, 28, 1))
+		link_gen.maxpower = 500
+		link_gen.generator_current = POWER_AC
+		pc_attach(ac_a1, link_gen)
+		var/obj/structure/civ_generator/power_converter/hvdc_station/S1 = new(locate(44, 28, 1))
+		S1.set_dir(EAST)
+		S1.anchored = TRUE
+		var/list/dc_line = list()
+		for (var/x in 44 to 55)
+			dc_line += pc_cable(x, 28, x == 50 ? /obj/structure/cable/subsea/high_voltage : /obj/structure/cable/high_voltage)
+		pc_attach(dc_line[1], S1)
+		var/obj/structure/civ_generator/power_converter/hvdc_station/S2 = new(locate(56, 28, 1))
+		S2.set_dir(EAST)
+		S2.anchored = TRUE
+		S2.input_current = POWER_DC
+		S2.power_current = POWER_AC
+		var/obj/structure/cable/ac_b1 = pc_cable(56, 28, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/ac_b2 = pc_cable(57, 28, /obj/structure/cable/high_voltage)
+		pc_attach(ac_b1, S2)
+		var/obj/structure/cable/line_mid = dc_line[7]
+		var/obj/structure/cable/line_end = dc_line[12]
+		ac_a2.rebuild_supply()
+		line_end.rebuild_supply()
+		pc_check("subsea HVDC cable joins the HV line", line_mid.component_id == line_end.component_id ? 1 : 0, 1)
+		pc_check("subsea HVDC cable salvages as its own coil", cable_coil_type("subsea_hv"), /obj/item/stack/cable_coil/subsea/high_voltage)
+		S1.enabled = TRUE
+		S1.settle_generation()
+		pc_check("the sending station puts the line on DC", line_end.grid_current, POWER_DC)
+		S2.enabled = TRUE
+		S2.settle_generation()
+		pc_check("the receiving station has no complaint", S2.status, "")
+		pc_check("the receiving station feeds the far AC grid", ac_b2.powerflow > 0 ? 1 : 0, 1)
+		pc_check("the far grid is AC", ac_b2.grid_current, POWER_AC)
+		// A grid control panel on the line.
+		var/obj/structure/power_protection/isolator/line_iso = new(locate(52, 28, 1))
+		line_iso.anchored = TRUE
+		line_iso.attach_cable()
+		var/obj/structure/grid_panel/GP = new(locate(48, 28, 1))
+		GP.anchored = TRUE
+		var/list/panel_read = GP.mfd_reading("GRID", null, null)
+		pc_check("panel reads a DC line", panel_read["current"], "DC")
+		pc_check("panel reads the HV tier", panel_read["tier"], "HV")
+		var/list/R_devices = panel_read["devices"]
+		pc_check("panel lists the line's isolator", length(R_devices), 1)
+		var/list/R_conv = panel_read["converters"]
+		var/ins = 0
+		var/outs = 0
+		for (var/list/row in R_conv)
+			if (row["side"] == "in")
+				ins++
+			else
+				outs++
+		pc_check("panel sees the sending station feeding the line", ins, 1)
+		pc_check("panel sees the receiving station drawing from it", outs, 1)
+		pc_check("panel opens the isolator remotely", isnull(GP.mfd_order("GRID", "toggle", "\ref[line_iso]", null, null)) ? 1 : 0, 1)
+		pc_check("the isolator is open", line_iso.open ? 1 : 0, 1)
+		panel_read = GP.mfd_reading("GRID", null, null)
+		R_devices = panel_read["devices"]
+		pc_check("an open isolator still borders the panel's grid", length(R_devices), 1)
+		pc_check("panel closes it again", isnull(GP.mfd_order("GRID", "toggle", "\ref[line_iso]", null, null)) ? 1 : 0, 1)
+		pc_check("the isolator is closed", line_iso.open ? 1 : 0, 0)
+		var/obj/structure/power_protection/far_fuse = new(locate(70, 33, 1))
+		pc_check("panel refuses a switch on another grid", isnull(GP.mfd_order("GRID", "toggle", "\ref[far_fuse]", null, null)) ? 1 : 0, 0)
+
+		// ---------------- wall-mounted switchgear, x 58 and up, rows 31-33
+		new /turf/wall(locate(58, 33, 1))
+		var/obj/structure/cable/wm_cable = pc_cable(58, 32)
+		var/obj/structure/power_protection/WM = new(locate(58, 32, 1))
+		pc_check("a fuse box can go on the wall beside it", isnull(WM.wall_mount_refusal(NORTH)) ? 1 : 0, 1)
+		pc_check("not on a side with no wall", isnull(WM.wall_mount_refusal(EAST)) ? 1 : 0, 0)
+		WM.wall_mount_apply(NORTH)
+		pc_check("fixed to the wall it hangs over the wall tile", WM.pixel_y, 24)
+		pc_check("fixed to the wall it is secured on its cable", WM.in_service() ? 1 : 0, 1)
+		pc_check("it stays on the room's tile", WM.loc == wm_cable.loc ? 1 : 0, 1)
+		pc_check("a wrench cannot take it off the wall", WM.wall_mount_holds(null) ? 1 : 0, 1)
+		WM.wall_mount_release()
+		pc_check("taken down it sits on its tile again", WM.pixel_y, 0)
+		// ---------------- pole heights
+		var/obj/structure/power_point/pole/ph_w = new(locate(60, 31, 1))
+		var/obj/structure/power_point/pole/concrete/ph_c = new(locate(62, 31, 1))
+		var/obj/structure/power_point/pole/pylon/ph_p = new(locate(64, 31, 1))
+		pc_check("a wooden pole stands up to two storeys", ph_w.max_pole_height(), 2)
+		pc_check("a concrete pole stands up to three storeys", ph_c.max_pole_height(), 3)
+		pc_check("a pylon stands up to four storeys", ph_p.max_pole_height(), 4)
+		ph_w.set_pole_height(2)
+		pc_check("a two-storey pole hangs its wires one storey up", ph_w.span_storey(), 1)
+		pc_check("poles a storey apart in height still join", ph_w.span_ok(ph_c) ? 1 : 0, 1)
+		ph_c.set_pole_height(3)
+		ph_w.set_pole_height(1)
+		pc_check("poles two storeys apart in height do not", ph_w.span_ok(ph_c) ? 1 : 0, 0)
+		pc_check("a pole is never taller than its kind allows", ph_w.set_pole_height(9) && ph_w.pole_height == 2 ? 1 : 0, 1)
+		var/obj/structure/cable/ph_c1 = pc_cable(66, 31)
+		var/obj/structure/cable/ph_c2 = pc_cable(68, 31)
+		ph_c1.connections -= ph_c2
+		var/obj/structure/power_point/pole/concrete/ph_a = new(locate(66, 31, 1))
+		var/obj/structure/power_point/pole/concrete/ph_b = new(locate(68, 31, 1))
+		ph_a.anchored = TRUE
+		ph_a.attach_cable()
+		ph_b.anchored = TRUE
+		ph_b.attach_cable()
+		pc_check("two concrete poles wired", ph_a.link_span(ph_b) ? 1 : 0, 1)
+		ph_a.set_pole_height(3)
+		pc_check("raising a pole two storeys drops a wire that no longer reaches", length(ph_a.span_poles), 0)
+		pc_check("the other pole drops it too", length(ph_b.span_poles), 0)
+
+		// ---------------- wireless power (power_wireless.dm), rows 36-38
+		var/obj/structure/cable/pad_cable = pc_cable(2, 36)
+		var/obj/structure/engine/pc_tester/pad_gen = new(locate(2, 36, 1))
+		pad_gen.maxpower = 100
+		pad_gen.generator_current = POWER_AC
+		pc_attach(pad_cable, pad_gen)
+		var/obj/structure/inductive_pad/PAD = new(locate(2, 36, 1))
+		PAD.anchored = TRUE
+		pc_check("charging pad secures on its cable", PAD.attach_cable() ? 1 : 0, 1)
+		var/obj/item/weapon/cell/flat = new(locate(2, 36, 1))
+		flat.charge = 0
+		var/obj/item/computer_module/battery/lap = new(locate(2, 36, 1))
+		lap.charge = 0
+		pc_check("the pad finds both batteries", length(PAD.pad_targets()), 2)
+		pc_check("the pad starts charging", PAD.start_charging() ? 1 : 0, 1)
+		pc_check("a cell on the pad gains charge", flat.charge > 0 ? 1 : 0, 1)
+		pc_check("a laptop battery on the pad gains charge", lap.charge, 1)
+		pc_check("the charging pad shows lit", PAD.icon_state, "inductive_pad_on")
+		pc_check("the pad draws from the grid while charging", pad_cable.currentflow, 5)
+		flat.charge = flat.maxcharge
+		lap.charge = lap.max_charge
+		sleep(45)
+		pc_check("the pad stops once all is full", PAD.charging ? 1 : 0, 0)
+		pc_check("and drops its draw", pad_cable.currentflow, 0)
+		// A microwave power beam across twenty tiles.
+		var/obj/structure/cable/tx_c1 = pc_cable(9, 38)
+		var/obj/structure/cable/tx_c2 = pc_cable(10, 38)
+		var/obj/structure/engine/pc_tester/tx_gen = new(locate(9, 38, 1))
+		tx_gen.maxpower = 200
+		tx_gen.generator_current = POWER_AC
+		pc_attach(tx_c1, tx_gen)
+		var/obj/structure/power_beam_transmitter/TX = new(locate(10, 38, 1))
+		TX.set_dir(EAST)
+		TX.anchored = TRUE
+		var/obj/structure/civ_generator/power_converter/rectenna/RX = new(locate(30, 38, 1))
+		RX.set_dir(WEST)
+		RX.anchored = TRUE
+		var/obj/structure/cable/rx_c1 = pc_cable(30, 38)
+		var/obj/structure/cable/rx_c2 = pc_cable(31, 38)
+		pc_attach(rx_c1, RX)
+		var/obj/structure/pc_lamp/dc/beam_lamp = new(locate(31, 38, 1))
+		pc_attach(rx_c2, beam_lamp)
+		tx_c2.rebuild_supply()
+		RX.enabled = TRUE
+		RX.settle_generation()
+		pc_check("the rectenna finds the transmitter", RX.status, "")
+		pc_check("twenty tiles of beam deliver 70%", round(RX.efficiency, 0.01), 0.7)
+		pc_check("the rectenna feeds DC into its grid", rx_c2.grid_current, POWER_DC)
+		pc_check("the transmitter shows beaming", TX.icon_state, "power_beam_transmitter_on")
+		beam_lamp.draw_cable_power()
+		sleep(11)
+		RX.settle_generation()
+		pc_check("a lamp runs on beamed power", beam_lamp.draw_cable_power() ? 1 : 0, 1)
+		pc_check("the transmitter's grid pays for it", tx_gen.battery_charge_power > 0 || tx_c2.powerflow < 200 ? 1 : 0, 1)
+		if (!config)
+			config = new
+		if (!movementMachine)
+			movementMachine = new
+		if (!length(all_species))
+			makeDatumRefLists()
+		var/mob/living/human/walker = new(locate(20, 38, 1))
+		var/burn_before = walker.getBurnLoss()
+		sleep(11)
+		RX.settle_generation()
+		pc_check("someone in the beam stops it", RX.status, "Someone is standing in the beam.")
+		pc_check("someone in the beam is burnt", walker.getBurnLoss() > burn_before ? 1 : 0, 1)
+		walker.forceMove(locate(20, 37, 1))
+		new /turf/wall(locate(20, 38, 1))
+		sleep(11)
+		RX.settle_generation()
+		pc_check("a wall blocks the beam", findtext(RX.status, "No microwave") ? 1 : 0, 1)
+		pc_check("a rectenna turned away finds nothing", (RX.set_dir(NORTH) || TRUE) && !RX.beam_partner() ? 1 : 0, 1)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++

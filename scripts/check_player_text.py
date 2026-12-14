@@ -214,17 +214,22 @@ def key_of(text):
     return ' '.join(word.lower() for word in re.findall(r"[A-Za-z0-9']+|" + PLACEHOLDER, text))
 
 
+def allow_key(text):
+    """Key of an allowlist text, where [...] stands for an embedded expression as in the report."""
+    return key_of(text.replace('[...]', PLACEHOLDER))
+
+
 def show(text):
     return re.sub(r'\s+', ' ', text.replace(PLACEHOLDER, '[...]')).strip()
 
 
 ARTICLE = re.compile(
     r"\b[Aa] (?=[aeiouAEIOU])(?!(?:(?i:uni|use|usa|usu|ute|uti|ura|uro|eu|ewe|one|once|unanim|ubiq|ukr|ukul"
-    r"|utop|ouija|oaxac)|u-|US\b|UK\b|UN\b|U\b|UH)\w*)[A-Za-z][\w'-]*"
+    r"|utop|ouija|oaxac)|u-|US\b|UK\b|UN\b|USSR\b|U\b|UH|and\b|or\b)\w*)[A-Za-z][\w'-]*"
     r"|\b[Aa]n (?=[bcdfgjklmnpqrstvwyzBCDFGJKLMNPQRSTVWYZ])(?!(?:hour|honest|honor|honour|heir|herb"
     r"|[A-Z]{2,}|[FHLMNRSX]\b|[fhlmnrsx]\b|MP|SS|NCO|RPG|SMG|LMG|HMG|FN|RV|NKVD|SdKfz|M\d|MG|MRE|SKS|NVA|LZ"
-    r"|FAL|STG|StG|HK|L\d|R\d|S\d|X-)\w*)[A-Za-z][\w'-]*")
-DOUBLED = re.compile(r"\b([A-Za-z]{2,})\s+\1\b")
+    r"|FAL|STG|StG|HK|[FHLMNRSX]\d|X-)\w*)[A-Za-z][\w'-]*")
+DOUBLED = re.compile(r"\b([A-Za-z]{2,})[ \t]+\1\b")
 MISSING_SPACE = re.compile(r"[a-z]{2}[.!?,;:][A-Z][a-z]{2}")
 DASH = re.compile(r'[\u2014\u2013]')
 CLOSER_START = re.compile(
@@ -279,7 +284,7 @@ class Config:
             if not row.get('reason'):
                 raise ValueError('player_text.json allow entries need a reason')
             for rule in row.get('rules', ('*',)):
-                self.allow[key_of(row['text'])].add(rule)
+                self.allow[allow_key(row['text'])].add(rule)
 
     def allowed(self, key, rule):
         rules = self.allow.get(key)
@@ -299,7 +304,7 @@ def review(text, config):
     for match in DOUBLED.finditer(text):
         word = match.group(1)
         # Chants and animal noises repeat on purpose: skip shouted words and runs of three.
-        if word.isupper() or len(re.findall(r'\b' + word + r'\s+' + word + r'\b', text)) >= 2:
+        if word.isupper() or len(re.findall(r'\b' + word + r'[ \t]+' + word + r'\b', text)) >= 2:
             continue
         if word.lower() not in config.doubled_ok:
             found.append(('doubled_word', match.group()))
@@ -435,8 +440,9 @@ def changed_sources(root, base, config):
 def new_findings(root, base, config):
     """Findings in changed files that the same files did not already have at base.
 
-    Returns (findings, changed file count) or None when base cannot be read.
-    A finding is (path, line, rule, matched, text, note).
+    Returns (findings, changed file count, added) or None when base cannot be read.
+    A finding is (path, line, rule, matched, text, note). added is every reviewed
+    string the change adds or edits, flagged or not, for the reread list.
     """
     changed = changed_sources(root, base, config)
     if changed is None:
@@ -477,7 +483,13 @@ def new_findings(root, base, config):
                 note = f'also at {places[0][0]}:{places[0][1]}{extra}'
                 findings.append((row.path, row.line, 'duplicate', '', row.text, note))
     findings.sort(key=lambda row: (RULES[row[2]][0] != 'fix', row[0], row[1], row[2]))
-    return findings, len(now)
+    seen = set()
+    fresh = []
+    for row in sorted(added, key=lambda row: (row.path, row.line)):
+        if row.key not in seen:
+            seen.add(row.key)
+            fresh.append(row)
+    return findings, len(now), fresh
 
 
 def all_findings(tree):
@@ -509,12 +521,40 @@ def escape_cell(value):
     return value.replace('|', '\\|').replace('`', "'")
 
 
-def markdown_new(findings, files, base):
+def clip(text, width):
+    shown = show(text)
+    return shown if len(shown) <= width else shown[:width - 3] + '...'
+
+
+def reread_list(added, limit):
+    """Plain list of every string a change adds or edits, for the author to reread."""
+    if not added:
+        return []
+    lines = ['', f'New or edited player-facing text in this change ({len(added)} string(s)). '
+                 'Reread each against docs/player-text-check.md:']
+    lines += [f'  {row.path}:{row.line}: {clip(row.text, 240)}' for row in added[:limit]]
+    if len(added) > limit:
+        lines.append(f'  ... {len(added) - limit} more; pass --reread {len(added)} to list them all.')
+    return lines
+
+
+def markdown_reread(added, cap=150):
+    if not added:
+        return []
+    lines = ['', f'<details><summary>All {len(added)} new or edited player-facing string(s), to reread</summary>', '',
+             '| Where | Text |', '| --- | --- |']
+    lines += [f'| `{row.path}:{row.line}` | {escape_cell(clip(row.text, 400))} |' for row in added[:cap]]
+    if len(added) > cap:
+        lines += ['', f'{len(added) - cap} more not shown.']
+    return lines + ['', '</details>']
+
+
+def markdown_new(findings, files, base, added=()):
     fix, nudge = tier_counts(findings)
     lines = ['### Player-facing text', '']
     if not findings:
         lines.append(f'No new findings in {files} changed DM file(s).')
-        return '\n'.join(lines) + '\n'
+        return '\n'.join(lines + markdown_reread(added)) + '\n'
     lines += [f'{len(findings)} new finding(s) in text this change adds or edits: {fix} to fix, {nudge} to reread. '
               'Advisory only; nothing here fails the run. See docs/player-text-check.md.', '',
               '| Where | Rule | Text | Why |', '| --- | --- | --- | --- |']
@@ -527,7 +567,7 @@ def markdown_new(findings, files, base):
     if len(findings) > 60:
         lines += ['', f'{len(findings) - 60} more not shown; run `python3 scripts/check_player_text.py --base {base}` '
                       'locally for the full list.']
-    return '\n'.join(lines) + '\n'
+    return '\n'.join(lines + markdown_reread(added)) + '\n'
 
 
 def markdown_backlog(tree, findings, config, limit, head):
@@ -617,6 +657,8 @@ def main(argv=None):
     parser.add_argument('--fail-on', choices=('never', 'fix', 'any'), default='never',
                         help='Exit 1 on new findings of this tier (default never: advisory)')
     parser.add_argument('--limit', type=int, default=40, help='Examples per rule in a backlog report')
+    parser.add_argument('--reread', type=int, default=40, metavar='N',
+                        help='List up to N new or edited strings for rereading (default 40, 0 for none)')
     parser.add_argument('--root', type=Path, default=ROOT)
     parser.add_argument('--config', type=Path, default=None)
     args = parser.parse_args(argv)
@@ -656,7 +698,7 @@ def main(argv=None):
         if result is None:
             print(f'Player text: cannot compare with {args.base}; fetch it or pass --base <commit>.', file=sys.stderr)
             return 2
-        findings, files = result
+        findings, files, added = result
         new = findings
         fix, nudge = tier_counts(findings)
         for row in findings:
@@ -665,7 +707,10 @@ def main(argv=None):
               f'({fix} to fix, {nudge} to reread).')
         if findings:
             print('Advisory. Rules and the allowlist: docs/player-text-check.md, tools/lint/player_text.json.')
-        summary = report = markdown_new(findings, files, base[:12])
+        if args.reread > 0:
+            for line in reread_list(added, args.reread):
+                print(line)
+        summary = report = markdown_new(findings, files, base[:12], added)
         if args.github:
             annotate(findings)
     if args.report and report is not None:
@@ -676,7 +721,10 @@ def main(argv=None):
         rows = [dict(path=path, line=line, rule=rule, tier=RULES[rule][0], match=show(matched), text=show(text),
                      note=note, id=hashlib.sha1(f'{rule}\0{key_of(text)}'.encode()).hexdigest()[:16])
                 for path, line, rule, matched, text, note in findings]
-        args.json_path.write_text(json.dumps(dict(findings=rows), indent=1) + '\n', encoding='utf-8')
+        payload = dict(findings=rows)
+        if not (args.all or args.paths):
+            payload['added'] = [dict(path=row.path, line=row.line, text=show(row.text)) for row in added]
+        args.json_path.write_text(json.dumps(payload, indent=1) + '\n', encoding='utf-8')
     if args.github and summary is not None and os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as handle:
             handle.write(summary + '\n')

@@ -376,7 +376,7 @@
 
 /obj/item/weapon/gun/projectile/revolver/graysonfito12
 	name = "Mckellen M12"
-	desc = "A expensive revolver made by Mckellen."
+	desc = "An expensive revolver made by Mckellen."
 	icon_state = "graysonfito"
 	base_icon = "graysonfito"
 	w_class = ITEM_SIZE_SMALL

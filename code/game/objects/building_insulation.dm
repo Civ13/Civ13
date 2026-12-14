@@ -193,10 +193,11 @@ var/global/list/building_room_of = list()
 				return 0.3
 			// Log walls (log_wall_building.dm): thick and tight once chinked,
 			// draughty through the gaps until then.
+			// Linings and plaster (wall_layers.dm) add to what the wall is made of.
 			if (istype(C, /obj/covers/wood_wall/log))
 				var/obj/covers/wood_wall/log/L = C
-				return (L.chinked ? 0.8 : 0.5) + building_lining_bonus(C.insulation_lining)
-			return building_insulation_material(C.material) + building_lining_bonus(C.insulation_lining)
+				return (L.chinked || C.wall_plaster ? 0.8 : 0.5) + C.wall_layer_bonus()
+			return building_insulation_material(C.material) + C.wall_layer_bonus()
 	for (var/obj/structure/window/W in N)
 		if (istype(W, /obj/structure/window/barrier))
 			return building_insulation_material(W.structure_impact_material() || "dirt")
@@ -282,15 +283,31 @@ var/global/list/building_room_of = list()
 		return "wool"
 	if (istype(W, /obj/item/stack/material/cloth))
 		return "cloth"
+	if (istype(W, /obj/item/stack/material/leaf))
+		return "leaf matting"
+	if (istype(W, /obj/item/stack/material/pelt))
+		return "fur"
+	if (istype(W, /obj/item/stack/material/fiberglass))
+		return "mineral wool"
+	if (istype(W, /obj/item/stack/material/plastic))
+		return "foam board"
 	return null
 
 /// Returns the insulation bonus of lining kind.
 /proc/building_lining_bonus(kind)
 	switch (kind)
+		if ("leaf matting")
+			return 0.1
 		if ("straw", "cloth")
 			return 0.15
+		if ("fur")
+			return 0.2
 		if ("wool")
 			return 0.25
+		if ("mineral wool")
+			return 0.35
+		if ("foam board")
+			return 0.4
 	return 0
 
 /// Lines this wall with the stack S for user, adding insulation.
@@ -298,6 +315,13 @@ var/global/list/building_room_of = list()
 	var/kind = building_lining_kind(S)
 	if (insulation_lining)
 		to_chat(user, SPAN_WARNING("\The [src] is already lined with [insulation_lining]."))
+		return
+	if (wall_plaster)
+		to_chat(user, SPAN_WARNING("Strip the plaster off \the [src] with a crowbar before you line it."))
+		return
+	var/node = wall_lining_node(kind)
+	if (node && !research_node_known(user, node))
+		to_chat(user, SPAN_WARNING("You don't know how to line a wall with that."))
 		return
 	if (S.amount < BUILDING_LINING_COST)
 		to_chat(user, SPAN_WARNING("You need [BUILDING_LINING_COST] [S.name] to line \the [src]."))

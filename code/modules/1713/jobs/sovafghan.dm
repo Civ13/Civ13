@@ -695,7 +695,7 @@
 	H.g_facial = hex2num(copytext(hex_hair, 4, 6))
 	H.b_facial = hex2num(copytext(hex_hair, 6, 8))
 
-	H.add_note("Role", "You are an member of the DRA Government, manage the region in cooperation with the Soviets!")
+	H.add_note("Role", "You are a member of the DRA Government, manage the region in cooperation with the Soviets!")
 	apply_job_stats(H)
 	return TRUE
 

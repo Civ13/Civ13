@@ -18,6 +18,16 @@
 		var/image/F = finish_overlay(finish_color, finish_faded())
 		if (F)
 			overlays += F
+	else if (wall_surface)
+		// Wallpaper or tiles, masked to the wall's shape (wallpaper.dm).
+		var/list/surface = wall_surface_overlays()
+		if (surface)
+			overlays += surface
+	else if (wall_plaster)
+		// Bare plaster shows its own tone through the finish wash (wall_layers.dm).
+		var/image/P = finish_overlay(wall_plaster_color(wall_plaster), FALSE)
+		if (P)
+			overlays += P
 	overlays |= bullethole_overlays
 	if (moldy>0)
 		overlays += image(icon = 'icons/turf/walls.dmi', icon_state = "mold[moldy]", layer = src.layer+0.02)
@@ -141,14 +151,14 @@
 
 /obj/covers/wood_wall/medieval/y/r
 	name = "medieval wall crossbeam"
-	desc = "A dark-ages wall with an slanted support."
+	desc = "A dark-ages wall with a slanted support."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "medieval_wall_y1"
 	health = 335
 
 /obj/covers/wood_wall/medieval/y/l
 	name = "medieval wall crossbeam"
-	desc = "A dark-ages wall with an slanted support."
+	desc = "A dark-ages wall with a slanted support."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "medieval_wall_y2"
 	health = 335
@@ -163,7 +173,7 @@
 
 /obj/covers/wood_wall/oriental
 	name = "oriental wall"
-	desc = "A east-oriental style wall."
+	desc = "An east-oriental style wall."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "oriental"
 	health = 330
@@ -176,7 +186,7 @@
 
 /obj/covers/wood_wall/oriental/doorway
 	name = "oriental doorway"
-	desc = "A east-oriental style doorway."
+	desc = "An east-oriental style doorway."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "oriental-door"
 	density = FALSE

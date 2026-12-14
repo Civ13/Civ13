@@ -13,7 +13,8 @@ uncovered dirt or sand tile and work it (6 s). The tile becomes
 `/turf/floor/gravel/stripped` and drops 6 pay dirt of its district grade at once.
 Gravel fails `can_sift_resources()`, so it never gives pay dirt or sifted
 resources again. Each strip adds 2 foul load to the river reach beside the
-monitor (`river_foul_dump`), or ground pollution off the river.
+monitor (`river_foul_dump`), or ground pollution off the river. It will not run
+while its river is in drought (`river_yield_share`, `river_flood.dm`).
 
 ## Cyanide vat (8 wood)
 

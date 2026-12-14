@@ -135,6 +135,7 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(rules('An bolt with a sandstone tip.'), ['article'])
         for fine in ('A unique uniform for a European user.', 'An hour with an honest SMG gunner.',
                      'A one-handed axe and an MRE ration.', 'A Union pin for an iron worker.',
+                     'The seed is an F1 hybrid in a USSR helmet.', 'Joins list A and list B into one list.',
                      f'You hold a {MODULE.PLACEHOLDER} and an {MODULE.PLACEHOLDER} now.'):
             self.assertEqual(rules(fine), [], fine)
 
@@ -144,6 +145,9 @@ class RuleTests(unittest.TestCase):
         for fine in ('BWAAAAARK BWAK BWAK BWAK!', 'They had had enough of that that day.',
                      'hah hah hah hah, baka ne', 'Combines inputs with AND, OR or XOR as set.'):
             self.assertEqual(rules(fine, doubled_word_ok=['had', 'that']), [], fine)
+        heading = MODULE.clean('<big>Area Capture</big><br>Capture the Senate to gain points for your team.')
+        self.assertIn('Capture\n', heading)
+        self.assertEqual(rules(heading), [])
 
     def test_missing_space(self):
         self.assertEqual(rules('The Soviets hold the hill.The Mujahideen take the station!'), ['missing_space'])
@@ -249,6 +253,23 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(text.count('[review] duplicate'), 1)
         self.assertIn('also at code/', text)
 
+    def test_every_new_string_is_listed_for_rereading(self):
+        self.write('code/old.dm', '/obj/b\n\tdesc = "A long plank of seasoned oak for building a ship hull."\n'
+                                  '/obj/g\n\tdesc = "A clean line of new text with nothing wrong in it."\n'
+                                  '/obj/h\n\tname = "oak plank"\n')
+        self.write('code/new.dm', '/obj/a\n\tdesc = "A iron chisel, for carving stone walls."\n')
+        status, text = self.run_check()
+        self.assertIn('0 new finding(s) in 2 changed DM file(s)', text)
+        self.assertIn('New or edited player-facing text in this change (1 string(s))', text)
+        self.assertIn('code/old.dm:4: A clean line of new text with nothing wrong in it.', text)
+        self.assertNotIn('code/new.dm:2', text)
+        self.assertNotIn('New or edited', self.run_check('--reread', '0')[1])
+        target = self.root / 'out.json'
+        self.run_check('--json', str(target))
+        self.assertEqual(json.loads(target.read_text(encoding='utf-8'))['added'],
+                         [{'path': 'code/old.dm', 'line': 4,
+                           'text': 'A clean line of new text with nothing wrong in it.'}])
+
     def test_fail_on_is_opt_in(self):
         self.write('code/new.dm', '/obj/d\n\tdesc = "An bolt with a sandstone tip. It is taken."\n')
         self.assertEqual(self.run_check()[0], 0)
@@ -268,6 +289,8 @@ class ComparisonTests(unittest.TestCase):
         written = summary.read_text(encoding='utf-8')
         self.assertIn('15 new finding(s)', written)
         self.assertIn('| `code/new.dm:2` | fix: article |', written)
+        self.assertIn('<details><summary>All 15 new or edited player-facing string(s), to reread</summary>', written)
+        self.assertIn('| `code/new.dm:30` | An bolt number 14 with a sandstone tip. |', written)
 
     def test_unknown_base_is_an_error_not_a_pass(self):
         out, err = io.StringIO(), io.StringIO()
@@ -311,8 +334,16 @@ class RepositoryTests(unittest.TestCase):
     def test_allow_entries_still_match_text_in_the_tree(self):
         keys = {row.key for rows in self.tree.values() for row in rows}
         data = json.loads(CONFIG.read_text(encoding='utf-8'))
-        stale = [row['text'] for row in data['allow'] if MODULE.key_of(row['text']) not in keys]
+        stale = [row['text'] for row in data['allow'] if MODULE.allow_key(row['text']) not in keys]
         self.assertEqual(stale, [], 'Remove allow entries whose text is gone')
+
+    def test_ci_step_is_advisory_and_survives_a_red_shard(self):
+        workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')
+        step = workflow.split('      - name: Review player-facing text this change adds\n', 1)[1].split('\n      - name: ', 1)[0]
+        self.assertIn("        if: always() && !cancelled()\n", step)
+        self.assertIn('        continue-on-error: true\n', step)
+        self.assertNotIn('steps.baseline.outcome', step)
+        self.assertIn('[ ! -f scripts/check_player_text.py ]', step)
 
     def test_every_rule_is_documented(self):
         text = (ROOT / 'docs/player-text-check.md').read_text(encoding='utf-8')

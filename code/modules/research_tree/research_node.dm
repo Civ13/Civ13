@@ -353,6 +353,8 @@ var/global/list/node_grid_col_cache = null
 	// Electronic Computing (1969): transistor minicomputers with a command-line
 	// OS, tape drives, diskettes and line printers (modular computers plan).
 	register_research_node(new /datum/research_node("electronic_computing", "Electronic Computing", "Industrial", 380, 6, RESEARCH_MODE_ANALYSIS, list("automation","electricity"), 7))
+	// Thyristors and transistors (1960s): static converters, HVDC links, control rooms.
+	register_research_node(new /datum/research_node("power_electronics", "Power Electronics", "Industrial", 400, 6, RESEARCH_MODE_ANALYSIS, list("electronic_computing","hv_transmission"), 7))
 	register_research_node(new /datum/research_node("digital_computing", "Digital Computing", "Industrial", 510, 7, RESEARCH_MODE_PROTOTYPE, list("automation","electricity","electronic_computing"), 8, /obj/item/camera/coldwar))
 	// Capstone into the Digital Age (2026). Prototype: a mobile phone (gated on
 	// digital_computing, era8, so it is always buildable before this node).
@@ -1843,6 +1845,14 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/power_point/pole/pylon" = "hv_transmission",
 		"/obj/structure/civ_generator/power_converter/transformer/substation" = "hv_transmission",
 		"/obj/structure/civ_generator/power_converter/mercury_arc" = "hv_transmission",
+		"/obj/structure/civ_generator/power_converter/solid_state_rectifier" = "power_electronics",
+		"/obj/structure/civ_generator/power_converter/inverter" = "power_electronics",
+		"/obj/structure/civ_generator/power_converter/hvdc_station" = "power_electronics",
+		"/obj/item/stack/cable_coil/subsea/high_voltage" = "power_electronics",
+		"/obj/structure/grid_panel" = "power_electronics",
+		"/obj/structure/inductive_pad" = "consumer_electronics",
+		"/obj/structure/power_beam_transmitter" = "orbital_flight",
+		"/obj/structure/civ_generator/power_converter/rectenna" = "orbital_flight",
 		"/obj/structure/workshop_machine/mover/electric_motor" = "electricity",
 		"/obj/structure/closet/crate/shipping_container" = "automation",
 		"/obj/structure/container_crane" = "automation",
@@ -2833,6 +2843,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/door_feature/door_chime" = "bronze_working",
 		// opening windows and shutters (window_fittings.dm)
 		"/obj/structure/simple_door/key_door/anyone/casement" = "glassworking",
+		"/obj/structure/cellar_window" = "glassworking",
 		"/obj/structure/simple_door/key_door/anyone/window_shutters" = "primitive_construction",
 		"/obj/structure/simple_door/key_door/anyone/window_shutters/iron" = "iron_smithing",
 		// trapdoors and hatches (trapdoors.dm)
@@ -3688,6 +3699,17 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/light_fixture/floor_candelabrum" = "fine_arts",
 		"/obj/structure/light_fixture/crystal_chandelier" = "fine_arts",
 		"/obj/structure/light_fixture/mirror_sconce" = "imperial_architecture",
+		"/obj/structure/light_fixture/kerosene_pendant" = "factories",
+		"/obj/structure/light_fixture/kerosene_wall_lamp" = "factories",
+		"/obj/item/flashlight/lantern/kerosene_table_lamp" = "factories",
+		"/obj/structure/light_fixture/gas/gasolier" = "factories",
+		"/obj/structure/light_fixture/gas/gas_bracket" = "factories",
+		"/obj/structure/light_fixture/gas/gas_standard" = "factories",
+		"/obj/structure/light_fixture/electric/pendant" = "utilities",
+		"/obj/structure/light_fixture/electric/chandelier" = "utilities",
+		"/obj/structure/light_fixture/electric/wall_sconce" = "utilities",
+		"/obj/structure/light_fixture/electric/standard_lamp" = "utilities",
+		"/obj/structure/light_fixture/electric/tube_fitting" = "modern_construction",
 		"/obj/item/weapon/storage/belt/keychain" = "workshops",
 		"/obj/item/weapon/storage/toolbox" = "workshops",
 		"/obj/item/weapon/storage/toolbox/blue" = "workshops",

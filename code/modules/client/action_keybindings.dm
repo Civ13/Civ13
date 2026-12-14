@@ -6,11 +6,12 @@
 	if(!catalog)
 		catalog = list(
 			"prone" = list("Prone / stand", "m-intent-prone", list(), list(",")),
+			"crouch" = list("Crouch / stand", "m-intent-crouch", list(), list("SHIFT+,")),
 			"aim" = list("Toggle aiming mode", "toggle-gun-mode", list(), list("J", "CTRL+J")),
 			"sights" = list("Use sights / drone / tank gun", "on-press-spacebar", list("Space"), list("Space")),
 			"run" = list("Toggle running", "m-intent-run", list(), list("M")),
 			"sprint" = list("Toggle sprinting", "m-intent-sprint", list(), list("SHIFT+M")),
-			"movement" = list("Cycle movement mode", "m-intent-change", list(), list(".")),
+			"movement" = list("Cycle speed (walk, run, sprint)", "m-intent-change", list(), list(".")),
 			"defense" = list("Cycle defense intent", "defense-intent-change", list(), list("V")),
 			"secondary" = list("Cycle secondary intent", "secondary-intent-change", list(), list("U")),
 			"tactics" = list("Cycle tactics", "tactic-intent", list(), list("N")),
@@ -34,7 +35,7 @@
 // (for example prone on K) is kept instead of failing validation and resetting.
 /// Returns the actions that yield to other key handling instead of consuming the key.
 /proc/action_keybinding_yielding()
-	return list("storage", "storage_back", "storage_belt", "storage_clothing", "resist", "craft", "sprint")
+	return list("storage", "storage_back", "storage_belt", "storage_clothing", "resist", "craft", "sprint", "crouch")
 
 // Held actions: one key per mode, with a press macro and a matching KEY+UP
 // release macro (skin IDs held_<action>_1 and held_<action>_1_up). They use

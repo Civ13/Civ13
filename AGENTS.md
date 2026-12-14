@@ -50,8 +50,9 @@ For the saved Codex Cloud checkout, see [Codex Cloud setup and debugging](CODEX.
   formatting, use "-" instead of em dashes, and preserve unrelated work.
 - Text a player reads (descriptions, chat lines, menus, briefings) says each
   thing once in plain words, with no closing one-liner and no developer
-  wording. Follow [player text](docs/player-text-check.md) and read
-  `python3 scripts/agent_preflight.py text` before pushing.
+  wording. Follow [player text](docs/player-text-check.md). Before pushing,
+  run `python3 scripts/agent_preflight.py text`, reread every string it lists
+  against that page, and note "Player text reread" in the PR's Verification.
 - `code/_compile_options.dm` controls test/debug flags. Compiled outputs, logs and
   runtime `data/` stay out of commits.
 - Art, sprites, animations and UI layout follow `civ13-art-and-ui`: reuse

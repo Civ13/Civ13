@@ -58,6 +58,16 @@ class AqueductSource(unittest.TestCase):
         self.assertIn('#define AQUEDUCT_WALK_LIMIT', SRC)
         self.assertIn('while (queue.len && steps < AQUEDUCT_WALK_LIMIT)', SRC)
         self.assertIn('if (world.time - aqueduct_last_flow < 550)', SRC)
+        # What an intake feeds comes out of its water for the minute, and that follows the river.
+        flood = (ROOT / 'code/modules/1713/river_flood.dm').read_text(encoding='utf-8')
+        self.assertIn('/proc/river_yield_share(turf/W)', flood)
+        self.assertIn('return round(full_yield() * river_yield_share(water_turf()))', SRC)
+        self.assertIn('I.yield_left = mine.len ? I.minute_yield() : 0', SRC)
+        self.assertIn('payer.yield_left -= aqueduct_fed_units', SRC)
+        pipes = (ROOT / 'code/modules/1713/factory_pipes.dm').read_text(encoding='utf-8')
+        self.assertIn('min(reagents.get_free_space(), FLUID_INTAKE_RATE * river_yield_share(W))', pipes)
+        mining = (ROOT / 'code/modules/1713/late_mining.dm').read_text(encoding='utf-8')
+        self.assertIn('if (river_yield_share(water_feed()) < 0.5)', mining)
         # Fountains only fill from the aqueduct.
         self.assertIn('/obj/structure/sink/aqueduct_fountain/refill()\n\treturn', SRC)
 

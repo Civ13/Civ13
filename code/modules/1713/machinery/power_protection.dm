@@ -10,6 +10,8 @@
 // An isolator switch only opens and closes by hand.
 
 #define POWER_BURNOUT_FIRE_CHANCE 25
+#define POWER_PROTECTION_WALL_OFFSET 24 // pixels onto the wall tile
+#define POWER_PROTECTION_WALL_LAYER 4.15
 
 // Published on every cable of the grid by rebuild_supply(). Runtime only.
 /obj/structure/cable/var/tmp/grid_rating = 0
@@ -86,7 +88,7 @@
 
 /obj/structure/power_protection
 	name = "fuse box"
-	desc = "A box holding a fuse in the cable under it. When the grid draws more than the fuse is rated for, the fuse wire melts and cuts the cable there. Secure it on a cable with a wrench. Alt-click to choose the fuse's rating; use a cable coil on a blown fuse to rewire it."
+	desc = "A box holding a fuse in the cable under it. When the grid draws more than the fuse is rated for, the fuse wire melts and cuts the cable there. Secure it on a cable with a wrench, or fix it to a wall beside the cable with a hammer. Alt-click to choose the fuse's rating; use a cable coil on a blown fuse to rewire it."
 	icon = 'icons/obj/power_grid.dmi'
 	icon_state = "fuse_box"
 	anchored = FALSE
@@ -101,6 +103,7 @@
 	var/hand_switch = FALSE // opens and closes by hand
 	var/trip_rating = 50
 	var/list/settings = list(10, 25, 50, 100, 250, 500)
+	wall_mountable = TRUE
 
 /obj/structure/power_protection/breaker
 	name = "circuit breaker"
@@ -123,6 +126,8 @@
 
 /obj/structure/power_protection/New()
 	..()
+	var/list/registry = power_protection_devices()
+	registry |= src
 	update_icon()
 
 /obj/structure/power_protection/update_icon()
@@ -188,9 +193,13 @@
 /obj/structure/power_protection/after_load()
 	..()
 	powersource = null
+	if (wall_mount_dir)
+		layer = POWER_PROTECTION_WALL_LAYER
 	attach_cable()
 
 /obj/structure/power_protection/Destroy()
+	var/list/registry = power_protection_devices()
+	registry -= src
 	detach_cable()
 	return ..()
 
@@ -200,6 +209,8 @@
 	if (. && loc != previous)
 		detach_cable()
 		anchored = FALSE
+		if (wall_mount_dir)
+			wall_mount_release()
 
 /obj/structure/power_protection/examine(mob/user)
 	..()
@@ -241,6 +252,8 @@
 	if (!istype(H) || H.incapacitated() || !within_reach(H, src))
 		return
 	if (is_tool(W, TOOL_WRENCH))
+		if (wall_mount_holds(H))
+			return
 		if (anchored)
 			detach_cable()
 			anchored = FALSE
@@ -264,6 +277,27 @@
 		return
 	return ..()
 
+// Fixed to a wall (wall_mount.dm), a device hangs over the wall tile beside
+// its cable. It stays on the room's tile, so only someone who can see into the
+// room sees it: from outside, the wall hides it.
+/obj/structure/power_protection/verb/fix_to_wall()
+	set name = "Fix to Wall"
+	set category = null
+	set src in view(1)
+	wall_mount_toggle(usr)
+
+/obj/structure/power_protection/wall_mount_pixels()
+	return POWER_PROTECTION_WALL_OFFSET
+
+/obj/structure/power_protection/wall_mount_apply(side)
+	..()
+	layer = POWER_PROTECTION_WALL_LAYER
+	attach_cable()
+
+/obj/structure/power_protection/wall_mount_release()
+	..()
+	layer = initial(layer)
+
 /// Rebuilds the grids of the cables joined to this one: after this cable stops or starts carrying, each side is its own grid.
 /obj/structure/cable/proc/rebuild_neighbor_grids()
 	for (var/obj/structure/cable/N in connections)
@@ -274,3 +308,5 @@
 			N.rebuild_supply()
 
 #undef POWER_BURNOUT_FIRE_CHANCE
+#undef POWER_PROTECTION_WALL_OFFSET
+#undef POWER_PROTECTION_WALL_LAYER

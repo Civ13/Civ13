@@ -46,6 +46,7 @@ nanoui is used to open and update nano browser uis
 	var/show_map = FALSE
 	// initial data, containing the full data structure, must be sent to the ui (the data structure cannot be extended later on)
 	var/list/initial_data[0]
+	var/tmp/last_push_digest = null // md5 of the last update sent, so an unchanged refresh is not sent again
 	// set to TRUE to update the ui automatically every master_controller tick
 	var/is_auto_updating = FALSE
 	// the current status/visibility of the ui
@@ -428,6 +429,7 @@ nanoui is used to open and update nano browser uis
 	if (status == STATUS_CLOSE)
 		return
 
+	last_push_digest = null // a fresh page holds only its initial data
 	user << browse(get_html(), "window=[window_id];[window_size][window_options]")
 	winset(user, "mapwindow.map", "focus=true") // return keyboard focus to map
 	on_close_winset()
@@ -492,7 +494,13 @@ nanoui is used to open and update nano browser uis
 
 //	to_chat(user, list2json_usecache(send_data))// used for debugging //NANO DEBUG HOOK
 
-	user << output(list2params(list(strip_improper(json_encode(send_data)))),"[window_id].browser:receiveUpdateData")
+	var/json = strip_improper(json_encode(send_data))
+	// An automatic refresh that changes nothing is not sent again; a forced push always is.
+	var/digest = md5(json)
+	if (digest == last_push_digest && !force_push)
+		return
+	last_push_digest = digest
+	user << output(list2params(list(json)),"[window_id].browser:receiveUpdateData")
 
  /**
   * This Topic() proc is called whenever a user clicks on a link within a Nano UI

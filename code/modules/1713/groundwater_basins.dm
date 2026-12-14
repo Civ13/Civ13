@@ -12,7 +12,9 @@
 //   neighbour's shallow well goes dry while a deep one still holds water.
 // - Below GROUNDWATER_SPRING_FAILS of its capacity, its springs stop running.
 // - Rain and rivers refill it slowly: an empty basin is full again after about
-//   GROUNDWATER_REFILL_HOURS of real time.
+//   GROUNDWATER_REFILL_HOURS of real time in ordinary weather. A river running
+//   high or rain overhead refills it faster; a low river, a dry season or a
+//   heat wave slower (groundwater_recharge_factor).
 //
 // So heavy drawing (many wells, hand pumps, a busy town) is felt by everyone
 // on the basin. A prospector's auger and a well digger can read the table.
@@ -23,7 +25,12 @@
 
 #define GROUNDWATER_CELL 32
 #define GROUNDWATER_CAPACITY 60000      // units a temperate basin holds
-#define GROUNDWATER_REFILL_HOURS 36     // hours of real time to refill an empty basin
+#define GROUNDWATER_REFILL_HOURS 36     // hours of real time to refill an empty basin in ordinary weather
+#define GROUNDWATER_WEATHER_HOURS 1     // hours of real time the weather now is taken to have lasted
+#define GROUNDWATER_STAGE_SWING 0.5     // change in the refill rate per level of river stage
+#define GROUNDWATER_RAIN_GAIN 0.4       // added to the refill rate per point of rain overhead
+#define GROUNDWATER_RECHARGE_MIN 0.25
+#define GROUNDWATER_RECHARGE_MAX 2.5
 #define GROUNDWATER_DRAWDOWN 4          // spits the table sinks under an empty basin
 #define GROUNDWATER_SPRING_FAILS 0.2    // share below which springs stop running
 #define GROUNDWATER_SALT 7717
@@ -42,9 +49,13 @@
 		return null
 	return locate(1 + bx * GROUNDWATER_CELL, 1 + by * GROUNDWATER_CELL, underground_surface_z()) // dug_underground.dm
 
+/// Returns the turf in the middle of basin bx, by on the surface level.
+/proc/groundwater_middle(bx, by)
+	return locate(min(world.maxx, 1 + bx * GROUNDWATER_CELL + GROUNDWATER_CELL / 2), min(world.maxy, 1 + by * GROUNDWATER_CELL + GROUNDWATER_CELL / 2), underground_surface_z())
+
 /// Returns the units basin bx, by holds when full: by the climate at its middle and the map seed.
 /proc/groundwater_layout_capacity(bx, by)
-	var/turf/M = locate(min(world.maxx, 1 + bx * GROUNDWATER_CELL + GROUNDWATER_CELL / 2), min(world.maxy, 1 + by * GROUNDWATER_CELL + GROUNDWATER_CELL / 2), underground_surface_z())
+	var/turf/M = groundwater_middle(bx, by)
 	var/area/A = M ? get_area(M) : null
 	var/factor = 1
 	switch (A ? A.climate : null)
@@ -99,13 +110,44 @@
 	B.stamped_at = world.realtime
 	return B
 
+// Rain and rivers refill a basin. Where a charted river (river_flood.dm) runs
+// past its middle, the river's stage sets the pace: it already gathers the
+// rain, the snowmelt and the season over its catchment. Elsewhere the season,
+// rain overhead and a heat wave do.
+/// Returns how fast basin bx, by is refilling now against ordinary weather: 1 is the plain rate.
+/proc/groundwater_recharge_factor(bx, by)
+	var/turf/M = groundwater_middle(bx, by)
+	if (!M)
+		return 1
+	var/datum/river_flood/F = map ? map.river_flood() : null
+	if (F && M.z == F.z_level && M.x <= F.maxx && M.y <= F.maxy)
+		var/reach = F.reach_at(M.x, M.y)
+		if (reach)
+			return clamp(1 + F.stage[reach] * GROUNDWATER_STAGE_SWING, GROUNDWATER_RECHARGE_MIN, GROUNDWATER_RECHARGE_MAX)
+	. = river_flood_season_factor()
+	if (weather_anywhere())
+		var/look = weather_look_at(M)
+		var/intensity = weather_intensity_at(M)
+		if (intensity && (findtext(look, "rain") || look == "monsoon"))
+			. += GROUNDWATER_RAIN_GAIN * intensity
+	if (weather_heat_at(M))
+		. *= 0.5
+	return clamp(., GROUNDWATER_RECHARGE_MIN, GROUNDWATER_RECHARGE_MAX)
+
+// The weather now counts for the last GROUNDWATER_WEATHER_HOURS at most: a
+// basin nobody has read for days refills at the plain rate for the rest.
 /// Refills basin B for the real time since it was last brought up to date.
 /proc/groundwater_catch_up(obj/structure/groundwater_basin/B)
 	if (!B || B.capacity <= 0)
 		return
 	var/elapsed = max(0, world.realtime - B.stamped_at)
 	B.stamped_at = world.realtime
-	B.stored = min(B.capacity, B.stored + B.capacity * elapsed / (GROUNDWATER_REFILL_HOURS * 36000))
+	if (!elapsed || B.stored >= B.capacity)
+		return
+	var/weathered = min(elapsed, GROUNDWATER_WEATHER_HOURS * 36000)
+	var/turf/anchor = get_turf(B)
+	var/factor = anchor ? groundwater_recharge_factor(groundwater_cell(anchor.x), groundwater_cell(anchor.y)) : 1
+	B.stored = min(B.capacity, B.stored + B.capacity * (weathered * factor + elapsed - weathered) / (GROUNDWATER_REFILL_HOURS * 36000))
 
 /// Returns the record of the basin under T without creating one, brought up to date, or null.
 /proc/groundwater_basin_at(turf/T)
@@ -152,7 +194,13 @@
 	var/size = capacity >= GROUNDWATER_CAPACITY ? "plentiful" : (capacity >= GROUNDWATER_CAPACITY * 0.6 ? "fair" : "scarce")
 	var/share = groundwater_share_at(T)
 	var/state = share >= 0.9 ? "full" : (share >= 0.6 ? "somewhat drawn down" : (share >= GROUNDWATER_SPRING_FAILS ? "badly drawn down" : "nearly drained"))
-	return "Ground water hereabouts is [size], and [state]."
+	. = "Ground water hereabouts is [size], and [state]."
+	if (share < 0.9)
+		var/factor = groundwater_recharge_factor(bx, by)
+		if (factor >= 1.4)
+			. += " It is refilling fast in this wet weather."
+		else if (factor <= 0.7)
+			. += " It is refilling slowly in this dry weather."
 
 // ---- springs ----------------------------------------------------------------
 
@@ -189,6 +237,11 @@
 #undef GROUNDWATER_CELL
 #undef GROUNDWATER_CAPACITY
 #undef GROUNDWATER_REFILL_HOURS
+#undef GROUNDWATER_WEATHER_HOURS
+#undef GROUNDWATER_STAGE_SWING
+#undef GROUNDWATER_RAIN_GAIN
+#undef GROUNDWATER_RECHARGE_MIN
+#undef GROUNDWATER_RECHARGE_MAX
 #undef GROUNDWATER_DRAWDOWN
 #undef GROUNDWATER_SPRING_FAILS
 #undef GROUNDWATER_SALT

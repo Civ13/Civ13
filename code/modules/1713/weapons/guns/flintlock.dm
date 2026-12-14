@@ -261,7 +261,7 @@
 /obj/item/weapon/gun/projectile/flintlock/blunderbuss
 	stat = "heavy"
 	name = "Blunderbuss"
-	desc = "A enlarged version of the musketoon, it can fire bigger bullets. Useless at long range."
+	desc = "An enlarged version of the musketoon, it can fire bigger bullets. Useless at long range."
 	icon_state = "blunderbuss"
 	item_state = "blunderbuss"
 	shake_strength = 4
@@ -358,7 +358,7 @@
 /obj/item/weapon/gun/projectile/flintlock/blunderbuss/pistol
 	stat = "heavy"
 	name = "Blunderbuss Pistol"
-	desc = "A enlarged version of the musketoon, it can fire bigger bullets. This one has been designed so it can be used with one hand. Useless at medium range."
+	desc = "An enlarged version of the musketoon, it can fire bigger bullets. This one has been designed so it can be used with one hand. Useless at medium range."
 	icon_state = "flintlock_blunderbusspistol"
 	item_state = "pistol"
 	shake_strength = 5

@@ -34,6 +34,15 @@
 #define NORIA_LIFT 2
 // Units of water an intake sends to each fountain and cistern a minute.
 #define AQUEDUCT_FEED 200
+// Units of water an intake gives the fountains, baths, cisterns and mains
+// fixtures along its channels each minute when its river runs at an ordinary
+// flow; a noria's pots lift less. A low river gives a share of it
+// (river_yield_share, river_flood.dm). Canals, mill races and drains take the
+// passing water and cost nothing.
+#define AQUEDUCT_INTAKE_YIELD 1200
+#define AQUEDUCT_NORIA_YIELD 800
+// Units a public bath takes each minute to stay full.
+#define AQUEDUCT_BATH_FEED 100
 #define AQUEDUCT_FOUNTAIN_CAPACITY 600
 #define AQUEDUCT_FOUL_COLOR "#8a6a3a"
 
@@ -41,6 +50,9 @@ var/global/aqueduct_revision = 0
 var/global/list/aqueduct_intakes = list()
 var/global/list/aqueduct_wet_pieces = list()
 var/global/aqueduct_last_flow = -600
+// Set by aqueduct_feed(): the units the fixture just took, or -1 when it went
+// without because its intake had nothing left to give this minute.
+var/global/aqueduct_fed_units = 0
 // Every stone cistern, lazily made: those up on a storey are header cisterns.
 var/global/list/aqueduct_cisterns
 
@@ -416,9 +428,12 @@ var/global/list/aqueduct_cisterns
 	var/tmp/flow_seconds = 0
 	var/tmp/last_flow_tick = 0
 	var/tmp/last_reached = 0
+	// Water left to give this minute, and whether a fixture went without last minute.
+	var/tmp/yield_left = 0
+	var/tmp/ran_short = FALSE
 
 /obj/structure/aqueduct_intake/persistence_runtime_var(key)
-	return (key in list("flow_seconds", "last_flow_tick", "last_reached")) || ..()
+	return (key in list("flow_seconds", "last_flow_tick", "last_reached", "yield_left", "ran_short")) || ..()
 
 /obj/structure/aqueduct_intake/New()
 	..()
@@ -486,6 +501,14 @@ var/global/list/aqueduct_cisterns
 		return TRUE
 	return (sewers_apply() && sewer_fouls_near(W)) || river_fouled_at(W)
 
+/// Returns the units of water the intake gives its fixtures in a minute at an ordinary river flow.
+/obj/structure/aqueduct_intake/proc/full_yield()
+	return AQUEDUCT_INTAKE_YIELD
+
+/// Returns the units of water the intake gives its fixtures this minute, less when its river runs low.
+/obj/structure/aqueduct_intake/proc/minute_yield()
+	return round(full_yield() * river_yield_share(water_turf()))
+
 /obj/structure/aqueduct_intake/process_interval(configured_seconds = 2)
 	if (QDELETED(src) || !isturf(loc))
 		return PROCESS_KILL
@@ -509,12 +532,22 @@ var/global/list/aqueduct_cisterns
 /proc/aqueduct_flow_all()
 	aqueduct_last_flow = world.time
 	var/list/reached = list()
+	// The intakes whose water reaches each piece, nearest the head of the list first.
+	var/list/intakes_of = list()
 	for (var/obj/structure/aqueduct_intake/I in aqueduct_intakes)
 		if (QDELETED(I) || !isturf(I.loc))
 			continue
 		var/list/mine = I.idle_reason() ? list() : aqueduct_walk(I)
 		I.last_reached = mine.len
+		I.yield_left = mine.len ? I.minute_yield() : 0
+		I.ran_short = FALSE
 		I.flow_icon()
+		for (var/obj/structure/aqueduct/P in mine)
+			var/list/known = intakes_of[P]
+			if (known)
+				known += I
+			else
+				intakes_of[P] = list(I)
 		aqueduct_merge_reached(reached, mine)
 	// Header cisterns up on a storey feed only what no intake reaches, and pay
 	// for every fixture they fill out of what they hold.
@@ -534,6 +567,10 @@ var/global/list/aqueduct_cisterns
 	for (var/obj/structure/aqueduct/P in reached)
 		var/list/state = reached[P]
 		var/obj/structure/reagent_dispensers/cistern/header = header_of[P]
+		// What an intake feeds comes out of that intake's water for the minute:
+		// the fixtures nearest the intake fill first, and the rest go without
+		// once it is spent.
+		var/list/sources = header ? null : intakes_of[P]
 		P.set_wet(TRUE, state[2], state[1])
 		aqueduct_wet_pieces += P
 		var/storey = storey_of(P)
@@ -549,11 +586,25 @@ var/global/list/aqueduct_cisterns
 					continue
 				if (!header.reagents || header.reagents.get_reagent_amount("water") < AQUEDUCT_FEED)
 					break
-			if (aqueduct_feed(A, P))
+			var/obj/structure/aqueduct_intake/payer = sources ? aqueduct_paying_intake(sources) : null
+			aqueduct_fed_units = 0
+			if (aqueduct_feed(A, P, sources ? (payer ? min(AQUEDUCT_FEED, payer.yield_left) : 0) : AQUEDUCT_FEED))
 				fed += A
 				if (header)
 					header.reagents.remove_reagent("water", AQUEDUCT_FEED)
+				else if (payer)
+					payer.yield_left -= aqueduct_fed_units
+			else if (aqueduct_fed_units < 0)
+				for (var/obj/structure/aqueduct_intake/I in sources)
+					I.ran_short = TRUE
 	return reached
+
+/// Returns the first intake in sources with water left to give this minute, or null.
+/proc/aqueduct_paying_intake(list/sources)
+	for (var/obj/structure/aqueduct_intake/I in sources)
+		if (I.yield_left > 0)
+			return I
+	return null
 
 /// Adds the pieces of one walk to reached, keeping the higher level and any foulness.
 /proc/aqueduct_merge_reached(list/reached, list/mine)
@@ -587,6 +638,11 @@ var/global/list/aqueduct_cisterns
 		to_chat(user, SPAN_WARNING(why))
 	else
 		to_chat(user, SPAN_NOTICE("Water runs in[source_fouled() ? ", brown and foul" : ""]. Last it reached [last_reached] piece\s of channel."))
+		var/low = river_yield_text(water_turf()) // river_flood.dm
+		if (low)
+			to_chat(user, SPAN_WARNING(low))
+		if (ran_short)
+			to_chat(user, SPAN_WARNING("It did not bring enough water for every fountain, bath, cistern and fixture along its channels this last minute. Those nearest the intake fill first."))
 
 /obj/structure/aqueduct_intake/noria
 	name = "noria"
@@ -601,6 +657,9 @@ var/global/list/aqueduct_cisterns
 	if (!river_current_direction(water_turf()))
 		return "The water beside it doesn't flow. A noria needs a river's current to turn it."
 	return null
+
+/obj/structure/aqueduct_intake/noria/full_yield()
+	return AQUEDUCT_NORIA_YIELD
 
 /obj/structure/aqueduct_intake/noria/head_level()
 	return ..() + NORIA_LIFT
@@ -663,8 +722,11 @@ var/global/list/aqueduct_cisterns
 			queue[U] = list(level, is_foul)
 
 // Feed what stands next to a wet piece. Returns TRUE if A took water.
-/// Feeds water from aqueduct piece P into A, such as a trench, fountain or bath.
-/proc/aqueduct_feed(atom/A, obj/structure/aqueduct/P)
+// limit is the most a fountain, bath, cistern or mains fixture may take; at 0
+// they go without. aqueduct_fed_units tells the caller what was taken.
+/// Feeds water from aqueduct piece P into A, such as a trench, fountain or bath, giving a metered fixture at most limit units.
+/proc/aqueduct_feed(atom/A, obj/structure/aqueduct/P, limit = AQUEDUCT_FEED)
+	aqueduct_fed_units = 0
 	// A dry canal cut beside the channel floods, if it lies no higher than the water.
 	if (istype(A, /turf/floor/trench))
 		var/turf/floor/trench/TR = A
@@ -672,16 +734,27 @@ var/global/list/aqueduct_cisterns
 		return TRUE
 	if (istype(A, /obj/structure/sink/aqueduct_fountain))
 		var/obj/structure/sink/aqueduct_fountain/F = A
-		F.fed_minute(P.foul)
+		if (limit <= 0)
+			aqueduct_fed_units = -1
+			return FALSE
+		aqueduct_fed_units = F.fed_minute(P.foul, limit)
 		return TRUE
 	if (istype(A, /obj/structure/aqueduct_bath))
 		var/obj/structure/aqueduct_bath/BA = A
+		if (limit <= 0)
+			aqueduct_fed_units = -1
+			return FALSE
 		BA.fed_minute(P.foul)
+		aqueduct_fed_units = min(limit, AQUEDUCT_BATH_FEED)
 		return TRUE
 	if (istype(A, /obj/structure/reagent_dispensers/cistern))
 		var/obj/structure/reagent_dispensers/cistern/C = A
 		if (C.reagents && C.reagents.total_volume < C.reagents.maximum_volume)
-			C.reagents.add_reagent("water", min(AQUEDUCT_FEED, C.reagents.maximum_volume - C.reagents.total_volume))
+			if (limit <= 0)
+				aqueduct_fed_units = -1
+				return FALSE
+			aqueduct_fed_units = min(AQUEDUCT_FEED, limit, C.reagents.maximum_volume - C.reagents.total_volume)
+			C.reagents.add_reagent("water", aqueduct_fed_units)
 		return TRUE
 	if (istype(A, /obj/structure/workshop_machine/mover/mill_wheel))
 		var/obj/structure/workshop_machine/mover/mill_wheel/M = A
@@ -695,7 +768,14 @@ var/global/list/aqueduct_cisterns
 	// Sinks, toilets, urinals, showers and tubs on the mains (mains_fixtures.dm).
 	if (istype(A, /obj/structure))
 		var/obj/structure/S = A
-		return S.mains_aqueduct_feed(P.foul)
+		if (limit <= 0)
+			if (S.on_mains() && S.mains_water() < S.mains_capacity())
+				aqueduct_fed_units = -1
+			return FALSE
+		var/held = S.mains_water()
+		. = S.mains_aqueduct_feed(P.foul)
+		aqueduct_fed_units = max(0, S.mains_water() - held)
+		return
 	return FALSE
 
 // ---- mill race --------------------------------------------------------------
@@ -729,8 +809,8 @@ var/global/list/aqueduct_cisterns
 /obj/structure/sink/aqueduct_fountain/refill()
 	return
 
-/// Records that the fountain was fed this minute, with foul water if is_foul.
-/obj/structure/sink/aqueduct_fountain/proc/fed_minute(is_foul)
+/// Records that the fountain was fed this minute, with foul water if is_foul, and returns the units it took, at most limit.
+/obj/structure/sink/aqueduct_fountain/proc/fed_minute(is_foul, limit = AQUEDUCT_FEED)
 	last_fed = world.time
 	dirty = is_foul
 	if (prob(25))
@@ -738,7 +818,8 @@ var/global/list/aqueduct_cisterns
 			if (LP.wet && storey_of(LP) == storey_of(src))
 				lead = min(10, lead + 1)
 				break
-	volume = min(max_volume, volume + AQUEDUCT_FEED)
+	. = max(0, min(AQUEDUCT_FEED, limit, max_volume - volume))
+	volume += .
 	update_icon()
 
 /obj/structure/sink/aqueduct_fountain/update_icon()
@@ -913,4 +994,7 @@ var/global/list/aqueduct_cisterns
 		to_chat(user, SPAN_NOTICE("It is full of [dirty ? "foul, brown" : (warm() ? "warm" : "cool")] water."))
 
 #undef AQUEDUCT_FEED
+#undef AQUEDUCT_INTAKE_YIELD
+#undef AQUEDUCT_NORIA_YIELD
+#undef AQUEDUCT_BATH_FEED
 #undef AQUEDUCT_FOUNTAIN_CAPACITY

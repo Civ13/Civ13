@@ -910,6 +910,17 @@ SUITES = {
             'code/game/objects/items/stacks/stack.dm',
             'code/modules/multiz/storey_fittings.dm',
             'code/modules/naval/sub_storeys.dm')},
+    # Trapdoors hidden under rugs and heavy furniture; Search the Floor finds them.
+    'hidden_trapdoors': {'files': ('tests/hidden_trapdoors/test_sources.py',),
+        'paths': ('tests/hidden_trapdoors/', 'code/game/objects/structures/trapdoor_covers.dm'), 'shared_paths': (
+            'code/game/objects/structures/trapdoors.dm',
+            'code/modules/1713/siege/castle_traps.dm',
+            'code/modules/1713/woven_art.dm',
+            'code/modules/1713/extra_floors.dm',
+            'code/modules/1713/mechanisms.dm',
+            'code/modules/1713/room_descriptions.dm',
+            'code/modules/1713/room_descriptions_storeys.dm',
+            'code/modules/agent_control/agent_characters.dm')},
     # Room descriptions per storey: lofts, cellars and decks as rooms with their own exits.
     'storey_rooms': {'files': ('tests/storey_rooms/test_sources.py',),
         'paths': ('tests/storey_rooms/', 'code/modules/1713/room_descriptions_storeys.dm'), 'shared_paths': (
@@ -2324,7 +2335,7 @@ SUITES = {
             'code/modules/1713/machinery/modular_vehicles/tank_crew_hud.dm', 'icons/mob/screen/tank.dmi',
             'tests/sprites/create_tank_crew_hud.py',
             'code/modules/1713/siege/portcullis_runs.dm', 'code/game/objects/controls.dm',
-            'icons/obj/doors/material_doors.dmi', 'icons/obj/siege_engines.dmi', 'icons/obj/trebuchet.dmi', 'icons/obj/siege_tower.dmi',
+            'icons/obj/doors/material_doors.dmi', 'icons/obj/siege_engines.dmi', 'icons/obj/trebuchet.dmi', 'icons/obj/catapult.dmi', 'icons/obj/siege_tower.dmi',
             'tests/sprites/create_siege_engines.py')},
     # Crop genetics (selection, landraces, Mendel crosses, blight, hybrids, mutation, gene lab): source contracts (native probe tests/crop_genetics/probe.dm).
     'crop_genetics': {'files': ('tests/crop_genetics/test_source.py',),
@@ -4103,6 +4114,13 @@ SUITES = {
                   'icons/mob/screen/squad_camera_tile.dmi'),
         'shared_paths': ('code/modules/1713/cmss13_overwatch.dm', 'tests/cm_ports/probe.dm',
                          'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
+    'cellar_windows': {'files': ('tests/cellar_windows/test_sources.py',),
+        'paths': ('tests/cellar_windows/', 'code/modules/multiz/storey_cellar_windows.dm',
+            'icons/obj/cellar_window.dmi', 'tests/sprites/create_cellar_window.py'), 'shared_paths': (
+            'civ13.dme',
+            'config/crafting/material_recipes_global.txt',
+            'code/game/objects/tile_occupancy.dm',
+            'code/modules/multiz/loft_storeys.dm')},
     # Any production DM change can introduce a direct backing-turf write.
     'joined_windows': {'files': ('tests/joined_windows/test_sources.py',),
         'paths': ('tests/joined_windows/', 'code/game/objects/structures/window_joined.dm',

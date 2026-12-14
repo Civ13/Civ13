@@ -172,6 +172,7 @@
     {"id": "", "key": "F3", "command": ".me", "disabled": false},
     {"id": "", "key": "F12", "command": "ChangeHUD", "disabled": false},
     {"id": "", "key": ",", "command": "m-intent-prone", "disabled": false},
+    {"id": "", "key": "SHIFT+,", "command": "m-intent-crouch", "disabled": false},
     {"id": "", "key": "ALT+North", "command": ".fine-offset-start 1", "disabled": false},
     {"id": "", "key": "ALT+North+UP", "command": ".fine-offset-stop 1", "disabled": false},
     {"id": "", "key": "ALT+South", "command": ".fine-offset-start 2", "disabled": false},

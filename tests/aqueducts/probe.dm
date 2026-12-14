@@ -3,8 +3,8 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 12
-	maxy = 8
+	maxx = 14
+	maxy = 12
 	maxz = 1
 	turf = /turf/floor/dirt
 	area = /area
@@ -45,6 +45,24 @@ var/aq_runtime_error = FALSE
 /datum/terrain_heights/aqueduct_probe/at(x, y, z)
 	var/h = heights["[x],[y]"]
 	return h ? h : 0
+
+// A flood sidecar with one reach over the whole probe map (river_flood.dm).
+/proc/aq_flood_text()
+	var/list/lines = list("civ13-river-flood 2", "size [world.maxx] [world.maxy]", "z 1", "reaches 1", "r 1 0 7 6 [world.maxx * world.maxy] [world.maxx * world.maxy] 2")
+	var/label = ""
+	var/threshold = ""
+	for (var/x in 1 to world.maxx)
+		label += "01"
+		threshold += "1"
+	for (var/pass in 1 to 2)
+		for (var/y in 1 to world.maxy)
+			lines += pass == 1 ? label : threshold
+	return jointext(lines, "\n")
+
+// Sets the probe river's flow as a share of an ordinary year's.
+/proc/aq_river_flow(share)
+	var/datum/river_flood/F = map.river_flood()
+	F.flow[1] = F.upstream[1] * 0.04 * share
 
 /proc/aq_flow()
 	aqueduct_last_flow = -1000
@@ -182,5 +200,99 @@ var/aq_runtime_error = FALSE
 	aq_flow()
 	BA.last_fed = world.time - 4000
 	aq_check(!BA.has_water() && BA.icon_state == "bath", "a bath cut off from the water drains")
+
+	aq_yield_checks()
+
+// What an intake gives follows its river, and the fixtures along its channels share it.
+/proc/aq_yield_checks()
+	var/turf/water = locate(1, 10, 1)
+	new /turf/floor/beach/water(water)
+	aq_check(river_yield_share(water) == 1 && !river_yield_text(water), "water on a map with no river model always gives all it has")
+	var/obj/structure/aqueduct_intake/I = new /obj/structure/aqueduct_intake(locate(2, 10, 1))
+	var/list/fountains = list()
+	for (var/x in 3 to 10)
+		new /obj/structure/aqueduct/channel(locate(x, 10, 1))
+		fountains += new /obj/structure/sink/aqueduct_fountain(locate(x, 11, 1))
+	var/obj/structure/sink/aqueduct_fountain/near = fountains[1]
+	var/obj/structure/sink/aqueduct_fountain/far = fountains[8]
+	var/obj/structure/workshop_machine/mover/mill_wheel/M = new /obj/structure/workshop_machine/mover/mill_wheel(locate(10, 9, 1))
+	aq_check(I.minute_yield() == 1200, "an intake on an ordinary river gives 1200 units a minute ([I.minute_yield()])")
+	aq_flow()
+	aq_check(near.volume == 200 && far.volume == 0 && I.yield_left == 0 && I.ran_short, "the fountains nearest the intake fill first and the far ones wait ([near.volume], [far.volume], [I.yield_left])")
+	var/total = 0
+	for (var/obj/structure/sink/aqueduct_fountain/F in fountains)
+		total += F.volume
+	aq_check(total == 1200, "a minute's fill never comes to more than the intake gave ([total])")
+	aq_check(!M.idle_reason(), "a mill race still turns its wheel when the fountains took all the water")
+	for (var/i in 1 to 5)
+		aq_flow()
+	aq_check(near.volume == 600 && far.volume == 600 && !I.ran_short, "full fountains take nothing, so the water reaches the far end in a few minutes ([near.volume], [far.volume])")
+
+	// The river model: a low river gives half, a drought a quarter.
+	map.river_flood_cache = river_flood_parse(aq_flood_text(), world.maxx, world.maxy, 1)
+	map.river_flood_loaded = TRUE
+	var/datum/river_flood/RF = map.river_flood()
+	aq_check(RF && !RF.error && RF.reach_at(1, 10) == 1, "the probe river loads ([RF ? RF.error : "none"])")
+	aq_river_flow(0.5)
+	aq_check(river_yield_share(water) == 1 && I.minute_yield() == 1200, "a river at its ordinary dry-weather flow gives all its water")
+	aq_river_flow(0.3)
+	aq_check(river_yield_share(water) == 0.5 && I.minute_yield() == 600 && findtext(river_yield_text(water), "half"), "a river running low gives half ([river_yield_share(water)])")
+	aq_river_flow(0.15)
+	aq_check(river_yield_share(water) == 0.25 && I.minute_yield() == 300 && findtext(river_yield_text(water), "quarter"), "a river in drought gives a quarter ([river_yield_share(water)])")
+	for (var/obj/structure/sink/aqueduct_fountain/F in fountains)
+		F.volume = 0
+	aq_flow()
+	total = 0
+	for (var/obj/structure/sink/aqueduct_fountain/F in fountains)
+		total += F.volume
+	aq_check(total == 300 && near.volume == 200 && I.ran_short, "in a drought the same channel fills a quarter as much ([total], [near.volume])")
+	aq_river_flow(2)
+	aq_check(river_yield_share(water) == 1, "a river in flood gives no more than all its water")
+
+	// A noria lifts less than an intake; a second intake on the channel adds its water.
+	var/obj/structure/aqueduct_intake/noria/N = new /obj/structure/aqueduct_intake/noria(locate(2, 12, 1))
+	aq_check(N.full_yield() == 800, "a noria gives 800 units a minute ([N.full_yield()])")
+	qdel(N)
+	new /turf/floor/beach/water(locate(12, 10, 1))
+	var/obj/structure/aqueduct_intake/I2 = new /obj/structure/aqueduct_intake(locate(11, 10, 1))
+	for (var/obj/structure/sink/aqueduct_fountain/F in fountains)
+		F.volume = 0
+	aq_flow()
+	total = 0
+	for (var/obj/structure/sink/aqueduct_fountain/F in fountains)
+		total += F.volume
+	aq_check(total == 1600 && !I.ran_short && !I2.ran_short, "two intakes on one channel fill what one could not ([total])")
+
+	// A bath costs water every minute; a cistern takes only what the intake has left.
+	qdel(I2)
+	for (var/obj/structure/sink/aqueduct_fountain/F in fountains)
+		qdel(F)
+	var/obj/structure/aqueduct_bath/BA = new /obj/structure/aqueduct_bath(locate(3, 9, 1))
+	var/obj/structure/reagent_dispensers/cistern/C = new /obj/structure/reagent_dispensers/cistern(locate(4, 9, 1))
+	C.reagents.clear_reagents()
+	aq_river_flow(0.15)
+	aq_flow()
+	aq_check(BA.has_water() && C.reagents.total_volume == 200 && I.yield_left == 0, "a bath takes 100 units a minute and a cistern the rest ([C.reagents.total_volume], [I.yield_left])")
+	var/obj/structure/aqueduct/SP = locate(/obj/structure/aqueduct) in locate(3, 10, 1)
+	aqueduct_feed(BA, SP, 0)
+	aq_check(aqueduct_fed_units == -1, "a fixture offered no water says it went without")
+	aq_check(aqueduct_feed(M, SP, 0) && aqueduct_fed_units == 0, "a mill race costs the intake nothing")
+
+	// A pipe intake and a hydraulic monitor on the same river follow it too.
+	var/obj/structure/fluid_intake/FI = new /obj/structure/fluid_intake(locate(1, 9, 1))
+	FI.draw_water()
+	aq_check(abs(FI.reagents.total_volume - 2.5) < 0.01, "a pipe intake on a river in drought draws a quarter of its rate ([FI.reagents.total_volume])")
+	FI.reagents.clear_reagents()
+	aq_river_flow(0.5)
+	FI.draw_water()
+	aq_check(abs(FI.reagents.total_volume - 10) < 0.01, "a pipe intake on an ordinary river draws its full rate ([FI.reagents.total_volume])")
+	var/obj/structure/hydraulic_monitor/HM = new /obj/structure/hydraulic_monitor(locate(1, 11, 1))
+	HM.anchored = TRUE
+	aq_check(!findtext(HM.monitor_refusal(), "drought"), "a monitor on an ordinary river is not held up by the water ([HM.monitor_refusal()])")
+	aq_river_flow(0.3)
+	aq_check(!findtext(HM.monitor_refusal(), "drought"), "a monitor still runs on a river that is only low")
+	aq_river_flow(0.15)
+	aq_check(findtext(HM.monitor_refusal(), "drought"), "a monitor will not run on a river in drought ([HM.monitor_refusal()])")
+	map.river_flood_cache = null
 
 #include "../visible_connections/render.dm"

@@ -443,7 +443,7 @@ var/global/list/firearm_field_slots = list(FIREARM_SLOT_FEED, FIREARM_SLOT_FURNI
 		list("id" = "nambu/barrel/8mm", "family" = "nambu", "slot" = FIREARM_SLOT_BARREL, "name" = "Nambu barrel (8mm Nambu)",
 			"desc" = "A 8mm Nambu barrel for a Nambu pistol. Pair it with a 8mm Nambu magazine well.", "icon_state" = "Pistol Barrel", "caliber" = "c8mmnambu"),
 		list("id" = "nambu/feed/8mm", "family" = "nambu", "slot" = FIREARM_SLOT_FEED, "name" = "Nambu magazine well (8mm Nambu)",
-			"desc" = "A magazine well for 8mm Nambu Nambu magazines.", "icon_state" = "External Magazine_unloaded",
+			"desc" = "A magazine well for 8mm Nambu magazines.", "icon_state" = "External Magazine_unloaded",
 			"caliber" = "c8mmnambu", "good_mags" = list(/obj/item/ammo_magazine/c8mmnambu, /obj/item/ammo_magazine/c8mmnambu/empty), "ammo_type" = /obj/item/ammo_casing/c8mmnambu),
 		list("id" = "nambu/furniture/grip", "family" = "nambu", "slot" = FIREARM_SLOT_FURNITURE, "name" = "Nambu grip",
 			"desc" = "A wooden Nambu grip.", "icon_state" = "Pistol Grip", "ergonomics" = 1),

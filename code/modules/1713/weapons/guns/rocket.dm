@@ -604,7 +604,7 @@
 
 /obj/item/ammo_casing/rocket/atgm
 	name = "HEAT ATGM rocket"
-	desc = "A High-Explosive, anti-vehicular (HEAT) guided missile warhead and propeller designed to be fired from a ATGM system."
+	desc = "A High-Explosive, anti-vehicular (HEAT) guided missile warhead and propeller designed to be fired from an ATGM system."
 	icon_state = "atgmAP"
 	projectile_type = /obj/item/projectile/shell/missile/atgm/heat
 

@@ -5,6 +5,14 @@
 // kitchen is the warm room in winter. Nothing is saved but the chimney; the
 // heat is worked out when a room's warmth is asked for.
 //
+// Beside a wall (Val 2026-12-13) a chimney is a breast built into that wall,
+// not a pillar in the room: built there it backs onto the wall like a plumbing
+// fixture (wall_mount.dm) and draws the wall's own picture through the breast
+// mask under its shading, so it is brick by a brick wall and logs by a log
+// wall. A chimney stacked over a breast takes the same wall side. With no wall
+// picture to borrow it is fieldstone; with no wall at all it stands free as a
+// column, as before.
+//
 // Art: icons/obj/storey_fittings.dmi, drawn by Fable with
 // tests/sprites/create_storey_fittings.py.
 
@@ -14,7 +22,7 @@
 
 /obj/structure/chimney
 	name = "chimney"
-	desc = "A stone flue rising through the floor. Built over a hearth, it carries the fire's warmth up into the rooms above."
+	desc = "A stone flue rising through the floor, built into the wall beside it where there is one. Built over a hearth, it carries the fire's warmth up into the rooms above."
 	icon = 'icons/obj/storey_fittings.dmi'
 	icon_state = "chimney_top"
 	anchored = TRUE
@@ -22,6 +30,8 @@
 	opacity = FALSE
 	not_movable = TRUE
 	not_disassemblable = FALSE
+	wall_mountable = TRUE
+	wall_fixture = TRUE
 	var/tmp/smoking = FALSE
 	var/tmp/smoke_seconds = 0
 
@@ -101,8 +111,46 @@
 /obj/structure/chimney/proc/is_top()
 	return !chimney_neighbour(1)
 
+// The breast pictures meet the tile edge on the wall's side, so the chimney does not move.
+/obj/structure/chimney/wall_mount_pixels(side)
+	return 0
+
+/obj/structure/chimney/wall_mount_apply(side)
+	..()
+	update_icon()
+
+/obj/structure/chimney/wall_mount_release()
+	..()
+	update_icon()
+
+/// Built over a chimney that is a wall breast: this one goes on the same wall side, storey walls or not.
+/obj/structure/chimney/proc/chimney_match_below()
+	if (wall_mount_dir || !isturf(loc))
+		return FALSE
+	var/obj/structure/chimney/lower = chimney_neighbour(-1)
+	if (!lower || !lower.wall_mount_dir)
+		return FALSE
+	for (var/obj/structure/S in loc)
+		if (S != src && S.wall_mount_dir == lower.wall_mount_dir && storey_of_own(S) == storey_of_own(src))
+			return FALSE
+	wall_mount_apply(lower.wall_mount_dir)
+	return TRUE
+
+/// The wall whose picture the breast borrows: a finished built wall on the wall side, else a solid wall turf there.
+/obj/structure/chimney/proc/chimney_wall_picture()
+	var/turf/T = wall_mount_dir && isturf(loc) ? get_step(loc, wall_mount_dir) : null
+	if (!T)
+		return null
+	for (var/obj/covers/C in T)
+		if (C.wall && !C.incomplete && C.health > 0 && C.icon && C.icon_state)
+			return C
+	if (T.density && T.icon && T.icon_state)
+		return T
+	return null
+
 /// Updates whether this chimney is smoking and registers it for processing if it is the top one.
 /obj/structure/chimney/proc/chimney_refresh()
+	chimney_match_below()
 	if (is_top())
 		processing_objects |= src
 		smoking = chimney_heat() > 0
@@ -113,9 +161,28 @@
 
 /obj/structure/chimney/update_icon()
 	overlays.Cut()
-	icon_state = is_top() ? "chimney_top" : "chimney"
+	underlays.Cut()
+	var/top = is_top()
+	if (!wall_mount_dir)
+		icon_state = top ? "chimney_top" : "chimney"
+		if (smoking)
+			overlays += image(icon, "chimney_smoke")
+		return
+	var/atom/wall = chimney_wall_picture()
+	if (wall)
+		// The wall's own picture, cut to the breast, under the shading.
+		var/image/face = image(wall.icon, wall.icon_state, dir = wall.dir)
+		face.filters = filter(type = "alpha", icon = icon(icon, "chimney_breast_mask", dir))
+		underlays += face
+		icon_state = top ? "chimney_breast_top" : "chimney_breast_shade"
+	else
+		icon_state = top ? "chimney_breast_capped" : "chimney_breast"
 	if (smoking)
-		overlays += image(icon, "chimney_smoke")
+		// On a north wall the mouth is at the tile's top edge: borrow the plume drawn for the south-wall breast, lifted onto it.
+		var/image/smoke = image(icon, "chimney_breast_smoke", dir = dir == SOUTH ? NORTH : dir)
+		if (dir == SOUTH)
+			smoke.pixel_y = 23
+		overlays += smoke
 
 /// Heat the fire below sends up into this chimney's room.
 /obj/structure/chimney/proc/chimney_heat(depth = 0)

@@ -76,6 +76,7 @@ class SiegeSource(unittest.TestCase):
         self.assertIn('PROC_REF(finish_iron_grid_motion), raise), 3 SECONDS', transition)
         self.assertIn('iron_grid_moving = FALSE', transition)
         self.assertIn('density = !raise', transition)
+        self.assertIn('flick(raise ? "gate_opening" : "gate_closing", src)', transition)
         self.assertTrue({'gate_opening', 'gate_closing', 'gate1', 'gate0'} <=
                         dmi_states('icons/obj/doors/material_doors.dmi'))
         self.assertNotIn('crush_under', transition)
@@ -100,7 +101,8 @@ class SiegeSource(unittest.TestCase):
         cat = (ROOT / 'code/modules/1713/siege/catapult.dm').read_text(encoding='utf-8')
         self.assertIn('angle = Clamp(angle, min_range, max_range)', cat)
         self.assertIn('explosion(target, blast[1], blast[2], blast[3], 0)', cat)
-        self.assertIn('icon_state = "[state_prefix]_fire"', cat)
+        self.assertIn('flick("[state_prefix]_fire", src)', cat)
+        self.assertNotIn('icon_state = "[state_prefix]_fire"', cat)
         self.assertNotIn('Clamp(angle, 5, 80)', cat)
         self.assertIn('siege_can_fight()', SRC)
 

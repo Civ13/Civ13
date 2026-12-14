@@ -47,6 +47,8 @@
 			return /obj/item/stack/cable_coil/medium_voltage
 		if ("hv")
 			return /obj/item/stack/cable_coil/high_voltage
+		if ("subsea_hv")
+			return /obj/item/stack/cable_coil/subsea/high_voltage
 	return null
 
 /// Tells user the cable's tier and the grid's line loss.
@@ -120,3 +122,6 @@
 
 /obj/structure/power_point/pole/concrete/span_reach()
 	return 12
+
+/obj/structure/power_point/pole/concrete/max_pole_height()
+	return 3

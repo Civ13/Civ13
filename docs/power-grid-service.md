@@ -141,3 +141,52 @@ A breaker or isolator that would join two live AC grids must be closed in
 step. A synchroscope secured on its tile shows both frequencies and how far
 apart the grids are; it reads in step within 20 degrees and 0.2 Hz. Closing
 out of step trips the device at once and wears the engines on both grids.
+
+## Power electronics
+
+The Power Electronics node (`machinery/power_electronics.dm`; Electronic
+Computing + High Voltage Transmission) adds static converters, none of them
+spinning, so they add no ride-through to an AC grid: the solid-state rectifier
+(AC to DC, 97%, 1 MW), the inverter (DC to AC, 95%, 500 kW) and the HVDC
+converter station (AC HV to DC HV, 98.5%, 50 MW; Alt-click while off to
+receive). Two stations and a DC line between them join AC grids that are not
+in step. Subsea HVDC cable is a high-voltage subsea cable for such a line
+across water.
+
+A grid control panel secured on a cable opens the shared display (kind
+"grid", page GRID): the grid's current, tier, frequency, supply, demand,
+rating, loss and warnings, every fuse, breaker and isolator on or bordering
+the grid (open ones with a synchroscope reading), and every converter feeding
+or drawing from it. Its toggle order opens or closes a breaker or isolator,
+closing through the same in-step check as a hand. Devices and converters are
+found through `power_protection_devices()` and `power_converters()`.
+
+## Wall mounting and pole heights
+
+Fuse boxes, circuit breakers and isolator switches can be fixed to a wall
+beside their cable with a hammer ("Fix to Wall", `wall_mount.dm`). They hang
+24 pixels over the wall tile but stay on the room's tile, so the wall hides
+them from outside; a wrench cannot unfasten them until they are taken down.
+`wall_mount_pixels()` lets a type choose its own offset.
+
+Poles have a height in storeys (`pole_height`, "Set Pole Height" while
+unfastened): wooden up to 2, concrete up to 3, pylons up to 4. Wires hang at
+the top storey (`span_storey()`: the storey the pole stands on plus its height
+less one) and join poles whose tops are within a storey of each other;
+changing the height takes down wires that no longer reach.
+
+## Wireless power
+
+`machinery/power_wireless.dm`. No broadcast power. An inductive charging pad
+(Consumer Electronics) secured on a cable charges what lies on its own tile -
+power cells, laptop batteries inside anything there, and the battery of an
+electric rover whose frame is over it - drawing 5 kW at 90% while anything
+needs charge. It starts when an item is laid on it or it is clicked, and stops
+and drops its draw once everything is full or the power fails.
+
+A microwave power transmitter (Orbital Flight) on one grid and a rectenna on
+another, facing each other on one level within 60 tiles with a clear line of
+sight (`computer_microwave_clear`, dishes one level above the ground), act as
+a converter: AC in, DC out, 500 kW, 85% next to each other falling to 40% at
+full range. Walls, rock and hills block the beam. A living thing standing in
+the beam stops it, and is burnt if the beam was on.
