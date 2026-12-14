@@ -322,6 +322,9 @@ var/global/list/region_travel_carry_types = list(
 	// body arrives hurt exactly where it was; the totals above stay for older readers.
 	var/list/limbs = region_travel_limbs()
 	if(limbs.len) P["limbs"] = limbs
+	// Fitted prostheses and artificial organs (region_travel_fitted.dm).
+	var/list/fitted = region_travel_fitted()
+	if(fitted) P["fitted"] = fitted
 	var/tox = clamp(round(getToxLoss()), 0, 200)
 	if(tox) P["tox"] = tox
 	// Every trip says where it left from: a raid trip (region_raid.dm) goes
@@ -409,6 +412,9 @@ var/global/list/region_travel_carry_types = list(
 	if("condition" in P)
 		if(!islist(P["condition"])) return null
 		P["condition"] = region_travel_condition_clean(P["condition"])
+	if("fitted" in P)
+		if(!islist(P["fitted"])) return null
+		P["fitted"] = region_travel_fitted_clean(P["fitted"])
 	for(var/field in list("faith", "divine"))
 		if((field in P) && !islist(P[field])) return null
 	if("faith" in P)
@@ -796,6 +802,9 @@ var/global/list/region_travel_carry_types = list(
 			burn = round(burn * scale)
 		if(brute || burn)
 			H.take_overall_damage(brute, burn, FALSE, FALSE, "travel")
+	// After lost limbs are off again, so a fitted stump has its place.
+	if(islist(P["fitted"]))
+		H.region_travel_restore_fitted(P["fitted"])
 	if(P["tox"])
 		H.setToxLoss(P["tox"])
 	// Dressed from the skin out: a uniform goes on before a suit over it, and

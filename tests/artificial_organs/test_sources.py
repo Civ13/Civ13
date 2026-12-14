@@ -76,6 +76,19 @@ class Wiring(unittest.TestCase):
         self.assertIn('owner.sdisabilities &= ~DEAF', cochlear)
         self.assertNotIn('Deaf', cochlear.replace('// The Deaf trait', ''))
 
+    def test_fitted_travel(self):
+        self.assertIn('#include "code\\modules\\persistence\\region_travel_fitted.dm"', read('civ13.dme'))
+        travel = read('code/modules/persistence/region_travel.dm')
+        self.assertIn('var/list/fitted = region_travel_fitted()', travel)
+        self.assertIn('P["fitted"] = region_travel_fitted_clean(P["fitted"])', travel)
+        restore = travel.index('H.region_travel_restore_fitted(P["fitted"])')
+        self.assertGreater(restore, travel.index('H.region_travel_restore_limbs(P["limbs"])'))
+        fitted = read('code/modules/persistence/region_travel_fitted.dm')
+        for path in DEVICES:
+            self.assertIn(path, block(fitted, '/proc/region_travel_device_types()'))
+        # A vital organ is swapped without removed(), which would kill the body.
+        self.assertNotIn('old.removed(', fitted)
+
     def test_matrix_lists_them(self):
         matrix = json.loads(read('code/modules/medicine/treatment_matrix.json'))
         organ = next(a for a in matrix['ailments'] if a['id'] == 'organ_damage')
