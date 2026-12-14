@@ -68,7 +68,13 @@
 
 /// Returns the tunnel opening down or up through T, or null.
 /proc/storey_tunnel_at(turf/T)
-	return T ? locate(/obj/structure/multiz) in T : null
+	if (!T)
+		return null
+	for (var/obj/structure/multiz/M in T)
+		// A shelter hatch on a land with no level below goes down to the cellar itself (civil_defence.dm).
+		if (!M.shelter_on_storeys())
+			return M
+	return null
 
 /// Returns why a cellar on storey cannot be dug out on T, or null.
 /proc/storey_cellar_dig_refusal(turf/T, storey)
@@ -133,6 +139,7 @@
 	C.storey = storey
 	C.hide_level = storey_hide_level(storey)
 	C.invisibility = C.hide_level
+	shelter_hatch_floor_dug(T, storey) // civil_defence.dm: the ladder of a shelter hatch over it
 	return C
 
 /// Digs cellar steps down from where user stands, toward the way they face. Returns TRUE when dug.

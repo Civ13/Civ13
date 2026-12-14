@@ -14,14 +14,21 @@
 // - Shelter hatch: a steel hatch in the ground over a ladder to the level
 //   below. The ladder under it is set up the first time someone uses it, on
 //   clear ground below (a dug cellar or shelter). From below it can be
-//   bolted, and then nobody opens it from above.
+//   bolted, and then nobody opens it from above. On a land with no level
+//   under it, the hatch goes down to the cellar dug under its own tile, a
+//   storey of that tile: its ladder stands on the cellar floor, and climbing
+//   moves between the ground and that storey.
 // - Air filter: in a sealed room it keeps the air clean while it runs, on
 //   power from the grid or on hand-cranked running time. Nobody in its room
 //   takes fallout (global radiation) or radiation from a radiation pulse,
 //   and chemical gas clouds do not reach them. A sealed room is the tiles
 //   reachable from the filter, without passing a wall, a window, a shut
 //   blast door or a shut fire door, numbering at most FILTER_ROOM_TILES and
-//   none of them open to the sky. Ordinary doors are not airtight.
+//   none of them open to the sky. Ordinary doors are not airtight. A filter
+//   set up in a dug cellar or rock gallery keeps the dug room: its tiles on
+//   that storey, closed by a shut blast door, fire door or window built down
+//   there. Steps or a ladder up to the ground, an open shelter hatch or a
+//   tunnel mouth in the room unseals it.
 // - Civil-defence ration box: a tin carton. Pack it with up to
 //   RATION_BOX_CAPACITY food and drink items and seal it: nothing sealed in it
 //   spoils. Opening it tears it and hands back what was packed.
@@ -322,6 +329,8 @@ var/global/list/civil_defence_filters
 // The ladder under it, set up on clear ground below when there is none yet.
 /// Returns the ladder shaft below the shelter hatch, creating it if the ground below is clear, or null.
 /obj/structure/multiz/ladder/shelter_hatch/proc/shelter_shaft()
+	if (shelter_on_storeys())
+		return null
 	if (find_target())
 		return target
 	var/turf/T = paired_turf()
@@ -352,6 +361,12 @@ var/global/list/civil_defence_filters
 /obj/structure/multiz/ladder/shelter_hatch/proc/shelter_refusal(mob/M)
 	if (!open)
 		return bolted ? "\The [src] is bolted shut." : "\The [src] is shut."
+	if (shelter_on_storeys())
+		if (!shelter_floor_below())
+			return "Nothing is dug out under \the [src]. Dig a cellar out under it for its ladder."
+		if (!loft_walkable(get_turf(src), M, storey_fitting - 1))
+			return "Something blocks the foot of the ladder under \the [src]."
+		return null
 	if (!shelter_shaft())
 		return "There is no clear ground below \the [src] for its ladder."
 	return null
@@ -361,6 +376,9 @@ var/global/list/civil_defence_filters
 /proc/shelter_hatch_pass(mob/M, obj/structure/multiz/P)
 	if (!M || !P)
 		return FALSE
+	var/obj/structure/multiz/ladder/shelter_hatch/hatch = P
+	if (istype(hatch) && hatch.shelter_on_storeys())
+		return hatch.shelter_storey_pass(M)
 	var/destination_z = P.istop ? multiz_level_below(P.z) : multiz_level_above(P.z)
 	var/turf/destination = destination_z ? locate(P.x, P.y, destination_z) : null
 	if (!destination || !persistence_movement_allowed(M, destination) || (M.pulling && !persistence_movement_allowed(M.pulling, destination)))
@@ -381,7 +399,10 @@ var/global/list/civil_defence_filters
 			to_chat(M, SPAN_WARNING("\The [src] won't budge: it is bolted from below."))
 			return
 		shelter_set_open(TRUE, M)
-		shelter_shaft()
+		if (shelter_on_storeys())
+			shelter_ladder_below()
+		else
+			shelter_shaft()
 		return
 	if (M.a_intent == I_GRAB || M.a_intent == I_HARM)
 		shelter_set_open(FALSE, M)
@@ -400,10 +421,167 @@ var/global/list/civil_defence_filters
 /obj/structure/multiz/ladder/shelter_hatch/examine(mob/user)
 	..()
 	to_chat(user, SPAN_NOTICE("It is [open ? "open. Use grab intent to pull it shut" : (bolted ? "shut and bolted from below" : "shut")]."))
+	if (shelter_on_storeys() && !shelter_floor_below())
+		to_chat(user, SPAN_NOTICE("Nothing is dug out under it yet. Dig a cellar out under it for its ladder."))
 
 /obj/structure/multiz/ladder/shelter_hatch/ex_act(severity)
 	if (severity == 1 && prob(25))
 		qdel(src)
+
+// ---- Shelter hatch over a dug storey ----
+// A land with no level under it keeps its shelters as storeys of the hatch's
+// own tile (storey_cellars.dm). There the hatch needs no second level: its
+// ladder is a fitting of the cellar under it, and the two find each other on
+// the tile. A map with a level below keeps the ladder on that level.
+
+/// Returns TRUE when this piece is a shelter hatch that goes down to a storey of its own tile, not to a level below.
+/obj/structure/multiz/proc/shelter_on_storeys()
+	return FALSE
+
+/obj/structure/multiz/ladder/shelter_hatch/shelter_on_storeys()
+	return !multiz_level_below(z)
+
+/obj/structure/multiz/ladder/shelter_hatch/on_runtime_spawn()
+	..()
+	if (shelter_on_storeys())
+		shelter_ladder_below()
+
+/obj/structure/multiz/ladder/shelter_hatch/Destroy()
+	if (isturf(loc))
+		for (var/obj/structure/shelter_ladder/L in loc)
+			if (L.storey_fitting == storey_fitting - 1)
+				qdel(L)
+	return ..()
+
+/// Returns the dug floor under the hatch for its ladder to stand on, or null.
+/obj/structure/multiz/ladder/shelter_hatch/proc/shelter_floor_below()
+	var/obj/structure/loft/floor = null
+	for (var/obj/structure/loft/L in get_turf(src))
+		if (QDELETED(L) || L.storey != storey_fitting - 1)
+			continue
+		if (L.blocks || !L.earth_bound)
+			return null
+		floor = L
+	return floor
+
+// The ladder on the dug floor under the hatch, set up when there is none yet.
+/// Returns the shelter ladder on the storey under the hatch, creating it if a floor is dug there, or null.
+/obj/structure/multiz/ladder/shelter_hatch/proc/shelter_ladder_below()
+	var/turf/T = get_turf(src)
+	if (!T || !shelter_on_storeys())
+		return null
+	for (var/obj/structure/shelter_ladder/L in T)
+		if (!QDELETED(L) && L.storey_fitting == storey_fitting - 1)
+			return L
+	if (!shelter_floor_below())
+		return null
+	var/obj/structure/shelter_ladder/made = new(T)
+	made.storey_fitting_put(storey_fitting - 1)
+	return made
+
+/// Returns TRUE when M stands on the dug storey right under this hatch.
+/obj/structure/multiz/ladder/shelter_hatch/proc/shelter_under(mob/M)
+	return ismob(M) && M.loc == loc && shelter_on_storeys() && storey_of_own(M) == storey_fitting - 1
+
+/// Takes H through the hatch between its own storey and the dug storey under its tile. Returns TRUE when H went.
+/obj/structure/multiz/ladder/shelter_hatch/proc/shelter_storey_pass(mob/living/human/H)
+	var/turf/T = get_turf(src)
+	if (!istype(H) || !T || H.z != T.z || !persistence_movement_allowed(H, T))
+		return FALSE
+	if (shelter_under(H))
+		// Up and out: onto the ground, or the floor the hatch is set in.
+		if (storey_fitting)
+			var/obj/structure/loft/top = loft_walkable(T, H, storey_fitting)
+			if (!top)
+				return FALSE
+			H.loft_board(top)
+		else
+			H.loft_leave(T)
+	else
+		if (storey_of_own(H) != storey_fitting || get_dist(H, T) > 1 || !shelter_floor_below())
+			return FALSE
+		var/obj/structure/loft/floor = loft_walkable(T, H, storey_fitting - 1)
+		if (!floor)
+			return FALSE
+		shelter_ladder_below()
+		H.loft_board(floor)
+	for (var/obj/item/I in H)
+		I.update_light()
+	playsound(T, 'sound/effects/ladder.ogg', 50, TRUE, -1)
+	return TRUE
+
+/// Throws or draws the bolt for M under the hatch, pulling it shut first. Returns TRUE when it ends up bolted.
+/obj/structure/multiz/ladder/shelter_hatch/proc/shelter_bolt_toggle(mob/M, atom/at)
+	if (open)
+		shelter_set_open(FALSE, M)
+	bolted = !bolted
+	playsound(get_turf(at || src), 'sound/effects/door_lock_unlock.ogg', 50, TRUE)
+	if (M)
+		to_chat(M, SPAN_NOTICE(bolted ? "You throw the bolt on \the [src]." : "You draw the bolt on \the [src]."))
+	return bolted
+
+// The ladder on the dug storey under a shelter hatch: the hatch is worked
+// from it as from the ladder on a level below.
+/obj/structure/shelter_ladder
+	name = "shelter ladder"
+	desc = "A steel ladder up to a shelter hatch. Use grab intent on it to bolt or unbolt the hatch."
+	icon = 'icons/obj/stairs.dmi'
+	icon_state = "ladderup"
+	anchored = TRUE
+	density = FALSE
+	opacity = FALSE
+	layer = 2.4
+	not_movable = TRUE
+	not_disassemblable = TRUE
+
+/// Returns the shelter hatch over this ladder, or null.
+/obj/structure/shelter_ladder/proc/shelter_top()
+	for (var/obj/structure/multiz/ladder/shelter_hatch/top in get_turf(src))
+		if (!QDELETED(top) && top.storey_fitting == storey_fitting + 1)
+			return top
+	return null
+
+// From below: grab intent shuts the hatch and throws the bolt, or draws it;
+// a hand opens the hatch (drawing the bolt) or climbs up.
+/obj/structure/shelter_ladder/attack_hand(mob/M)
+	if (!ishuman(M) || M.restrained())
+		return
+	var/obj/structure/multiz/ladder/shelter_hatch/top = shelter_top()
+	if (!top)
+		to_chat(M, SPAN_WARNING("\The [src] leads nowhere."))
+		return
+	if (M.a_intent == I_GRAB)
+		top.shelter_bolt_toggle(M, src)
+		return
+	if (!top.open)
+		top.bolted = FALSE
+		top.shelter_set_open(TRUE, M)
+		return
+	if (!top.shelter_under(M))
+		to_chat(M, SPAN_WARNING("Stand at the foot of \the [src] to climb it."))
+		return
+	if (ladder_refuses_load(M))
+		return
+	M.visible_message(SPAN_NOTICE("[M] starts to climb up \the [src]."))
+	if (!do_after(M, 10, src) || QDELETED(src) || QDELETED(top) || !top.open || !top.shelter_under(M) || ladder_refuses_load(M))
+		return
+	shelter_hatch_pass(M, top)
+
+/obj/structure/shelter_ladder/attackby(obj/item/W, mob/user)
+	attack_hand(user)
+
+/obj/structure/shelter_ladder/ex_act(severity)
+	return
+
+// A cellar dug out under a shelter hatch gets the hatch's ladder. Called from
+// storey_cellar_lay() (storey_cellars.dm).
+/// Sets up the ladder of a shelter hatch on T once storey is dug out under it.
+/proc/shelter_hatch_floor_dug(turf/T, storey)
+	if (!T)
+		return
+	for (var/obj/structure/multiz/ladder/shelter_hatch/top in T)
+		if (top.storey_fitting == storey + 1)
+			top.shelter_ladder_below()
 
 // The ladder under the hatch.
 /obj/structure/multiz/ladder/up/shelter_hatch
@@ -451,13 +629,7 @@ var/global/list/civil_defence_filters
 
 /// Bolts or unbolts the shelter hatch top for M.
 /obj/structure/multiz/ladder/up/shelter_hatch/proc/shelter_toggle_bolt(obj/structure/multiz/ladder/shelter_hatch/top, mob/M)
-	if (top.open)
-		top.shelter_set_open(FALSE, M)
-	top.bolted = !top.bolted
-	playsound(get_turf(src), 'sound/effects/door_lock_unlock.ogg', 50, TRUE)
-	if (M)
-		to_chat(M, SPAN_NOTICE(top.bolted ? "You throw the bolt on \the [top]." : "You draw the bolt on \the [top]."))
-	return top.bolted
+	return top.shelter_bolt_toggle(M, src)
 
 // ---- Air filter ----
 
@@ -472,7 +644,8 @@ var/global/list/civil_defence_filters
 	powerneeded = 0
 	var/on = FALSE
 	var/crank_seconds = 0 // running time wound up by hand
-	var/tmp/list/clean_turfs // the sealed room it keeps clean, as turf = TRUE
+	var/tmp/list/clean_turfs // the sealed room it keeps clean, as turf = TRUE (a dug room: as civil_defence_storey_key() = TRUE)
+	var/tmp/clean_dug = FALSE // TRUE when clean_turfs is a room dug under the ground
 
 /obj/structure/air_filter/Destroy()
 	filter_switch_off(null, null)
@@ -557,8 +730,12 @@ var/global/list/civil_defence_filters
 /// Returns the connected room around the filter, or null.
 /obj/structure/air_filter/proc/filter_room()
 	var/turf/start = get_turf(src)
+	clean_dug = FALSE
 	if (!start)
 		return null
+	if (filter_dug_storey())
+		clean_dug = TRUE
+		return filter_room_dug(start, storey_fitting)
 	var/list/room = list()
 	room[start] = TRUE
 	var/list/queue = list(start)
@@ -577,6 +754,45 @@ var/global/list/civil_defence_filters
 				return null
 			room[N] = TRUE
 			queue += N
+	return room
+
+// The storey of the dug cellar or rock gallery the filter stands in, or 0 on
+// the ground, up on a storey or below a ship's deck.
+/// Returns the storey this filter stands on when that is dug under the ground, otherwise 0.
+/obj/structure/air_filter/proc/filter_dug_storey()
+	if (storey_fitting >= 0)
+		return 0
+	var/obj/structure/loft/floor = loft_at(get_turf(src), storey_fitting)
+	return (floor && floor.earth_bound) ? storey_fitting : 0
+
+// The sealed room around a filter under the ground: the dug tiles reachable
+// from it, as civil_defence_storey_key() = TRUE. Null when a way up to the
+// ground or a tunnel stands open in it, or it is larger than FILTER_ROOM_TILES.
+/// Returns the connected dug room around start on storey, or null.
+/obj/structure/air_filter/proc/filter_room_dug(turf/start, storey)
+	var/list/room = list()
+	room[civil_defence_storey_key(start, storey)] = TRUE
+	var/list/queue = list(start, storey)
+	var/i = 1
+	while (i < queue.len)
+		var/list/ways = civil_defence_storey_ways(queue[i], queue[i + 1])
+		i += 2
+		if (!ways)
+			return null
+		for (var/n = 1, n < ways.len, n += 2)
+			var/turf/N = ways[n]
+			var/to_storey = ways[n + 1]
+			// Out onto the ground, or up into a house: the open air.
+			if (to_storey >= 0)
+				return null
+			var/key = civil_defence_storey_key(N, to_storey)
+			if (room[key] || civil_defence_storey_seals(N, to_storey))
+				continue
+			if (room.len >= FILTER_ROOM_TILES)
+				return null
+			room[key] = TRUE
+			queue += N
+			queue += to_storey
 	return room
 
 /obj/structure/air_filter/attack_hand(mob/living/human/H)
@@ -615,6 +831,8 @@ var/global/list/civil_defence_filters
 		to_chat(user, SPAN_NOTICE("It is off[crank_seconds > 0 ? ", with [round(crank_seconds / 60, 0.1)] minutes wound up on the crank" : ""]."))
 	else if (clean_turfs)
 		to_chat(user, SPAN_NOTICE("It is keeping the air of a sealed room of [clean_turfs.len] tiles clean."))
+	else if (filter_dug_storey())
+		to_chat(user, SPAN_WARNING("It runs, but its room is not sealed: shut the shelter hatch, and close off any steps, ladders or tunnels out of it with a blast or fire door down here."))
 	else
 		to_chat(user, SPAN_WARNING("It runs, but its room is not sealed: close it with walls, windows and blast or fire doors, under a roof."))
 
@@ -637,8 +855,72 @@ var/global/list/civil_defence_filters
 			return TRUE
 	return FALSE
 
+/// Returns the name of tile T on storey in a dug room's list.
+/proc/civil_defence_storey_key(turf/T, storey)
+	return "[T.x],[T.y],[T.z],[storey]"
+
+// TRUE when the dug tile T closes a room's air on storey: a shut blast door or
+// fire door, or a window, built down there.
+/// Returns TRUE when a fitting of storey on T is sealed against the air beyond it.
+/proc/civil_defence_storey_seals(turf/T, storey)
+	for (var/obj/structure/O in T)
+		if (O.storey_fitting != storey)
+			continue
+		if (istype(O, /obj/structure/simple_door))
+			var/obj/structure/simple_door/D = O
+			if (!D.state && (istype(D, /obj/structure/simple_door/key_door/anyone/blast_door) || D.is_fire_door()))
+				return TRUE
+		else if (istype(O, /obj/structure/window) && !istype(O, /obj/structure/window/barrier) && O.density)
+			return TRUE
+	return FALSE
+
+// Where the air of dug tile T on storey goes: the dug tiles beside it, and
+// the far end of any steps, stairs or ladder there, as a flat list of turf,
+// storey pairs. An open shelter hatch over it leads up to the hatch's storey.
+// Null when a tunnel mouth opens on it.
+/// Returns the tiles the air of T on storey reaches, as turf, storey pairs, or null when a tunnel opens there.
+/proc/civil_defence_storey_ways(turf/T, storey)
+	. = list()
+	for (var/obj/structure/multiz/M in T)
+		if (M.shelter_on_storeys())
+			var/obj/structure/multiz/ladder/shelter_hatch/hatch = M
+			if (hatch.open && hatch.storey_fitting == storey + 1)
+				. += T
+				. += storey + 1
+		else if (M.storey_fitting == storey)
+			return null
+	for (var/obj/structure/loft_stairs/S in T)
+		if (S.from_storey == storey)
+			. += S.top_turf()
+			. += S.storey
+		else if (S.storey == storey && S.top_turf() == T)
+			. += T
+			. += S.from_storey
+	for (var/d in cardinal)
+		var/turf/N = get_step(T, d)
+		if (!N)
+			continue
+		// Steps on the next tile that come down, or up, to this one.
+		for (var/obj/structure/loft_stairs/S in N)
+			if (S.storey == storey && S.top_turf() == T)
+				. += N
+				. += S.from_storey
+		var/dug = FALSE
+		for (var/obj/structure/loft/L in N)
+			if (QDELETED(L) || L.storey != storey)
+				continue
+			if (L.blocks)
+				dug = FALSE
+				break
+			dug = TRUE
+		if (dug)
+			. += N
+			. += storey
+
 // TRUE when A stands in a room an air filter keeps clean. Hooked from fallout
-// (handle_mutations_and_radiation) and radiation_pulse.
+// (handle_mutations_and_radiation) and radiation_pulse. A room on the ground
+// covers the storeys of its tiles; a room dug under the ground is its own
+// storey's tiles.
 /// Returns TRUE when the air at A is protected by civil defence filters.
 /proc/civil_defence_air_clean(atom/A)
 	if (!civil_defence_filters || !civil_defence_filters.len)
@@ -646,8 +928,16 @@ var/global/list/civil_defence_filters
 	var/turf/T = get_turf(A)
 	if (!T)
 		return FALSE
+	var/key = null
 	for (var/obj/structure/air_filter/F in civil_defence_filters)
-		if (F.on && F.clean_turfs && F.clean_turfs[T])
+		if (!F.on || !F.clean_turfs)
+			continue
+		if (F.clean_dug)
+			if (!key)
+				key = civil_defence_storey_key(T, storey_of(A))
+			if (F.clean_turfs[key])
+				return TRUE
+		else if (F.clean_turfs[T])
 			return TRUE
 	return FALSE
 
