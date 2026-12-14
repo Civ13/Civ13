@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '0a71e667a7c8a518d0b2c51c5dee28a66b777eb5'
+WIKI_REVIEWED_REVISION = '174609fefe70a55a8b97bf6155db4bd2913b688f'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -124,12 +124,12 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Chemistry.md': ('f8a00925c951a832e8105858eff20ae5157eeaa987268ea7d25913732caab667', 'chemistry chemicals reactions reagents'),
     'guides/Guide_to_Drugs.md': ('e9808a197e9c418291d5bce335ab6c065cdfd5e8889984f78aeff8f648589b71', 'drugs opium tobacco cocaine addiction overdose'),
     'guides/Guide_to_Poisons.md': ('ba7a1544a303e0e3040583331c757824ad8b593f6224ca6573e3bc56f229bdc3', 'poison poisons poisoned venom antivenom hemlock wolfsbane aconite nightshade foxglove death cap curare strychnine arsenic cyanide rat coating coated blade arrow dart antidote swab residue spores snake hook snake box milk milking terrarium frog frogs castor ricin'),
-    'guides/Guide_to_Combat.md': ('bfd7224666d6acec383f2ed404561ead8c2d73fcd4aada44fb391f8ed941dacd', 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort'),
+    'guides/Guide_to_Combat.md': ('197598daa451194ea74607f87e0c1263fe9b98103c7f7c3096052886cf502590', 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort'),
     'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
     'guides/Guide_to_Knowing_People.md': ('64d10a570b98a8f2d874806a0d7e618106aa6e9e04a9de29c3ff3752464f0cff', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('5e4aed1e27c0083b27785baa1478c7db122cc25c7599ad63d3aa1d8881eadc8d', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('024ead2d3861c8bffcc6f427c3ebb8a70d058b042b8538a1c78e0540d31138f4', 'construction build building walls roof floor'),
+    'guides/Guide_to_Construction.md': ('44f73841ab3fdb995d4fde588b734b00e39a3412a9fd550c58933a809f0434cb', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('b9e28ef2f83d2a1a39054ac6ba0aa2e6f829d0f4a2bf346c64e5583c0b6af68a', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Lighting.md': ('ab6fb4e7f243472afbed265742b87f17d71426ba0616e815f103745832cd2431', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
