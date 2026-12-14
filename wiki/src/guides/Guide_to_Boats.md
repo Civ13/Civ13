@@ -509,7 +509,9 @@ The top row is the diving dress with the diving helmet. The second row is the ha
 
 A diving dress is only built for the shelf. Deeper than that it groans, loses integrity every few seconds, and finally tears, and then you drown. Patch a worn suit with a suit patch kit.
 
-To go deeper, build a **hard dive suit** (20 steel) and a **hard dive helmet** (10 steel). Both need **Naval Aviation** research. The suit is built for the deep and takes hits better, and the helmet has a brighter lamp, but the suit is heavy and slow. The abyss is still too deep for it.
+To go deeper, build a **hard dive suit** (20 steel) and a **hard dive helmet** (10 steel). Both need **Naval Aviation** research. The suit is built for the deep and takes hits better, and the helmet has a brighter lamp, but the suit is heavy and slow. The abyss is too deep for it.
+
+For the abyss, build an **atmospheric diving suit** (30 aluminium) and an **atmospheric diving helmet** (12 aluminium), from **Atmospheric Diving Suits** research (it needs Scuba Diving and Aluminium Refining). It is a jointed metal shell that keeps the air inside at surface pressure however deep you go, so it walks the seabed all the way down to the abyss and whatever bottle you wear never makes you giddy. A battery runs its heater. It is the heaviest and slowest suit of all.
 
 **Air.** A full bottle lasts about 30 minutes. A badly worn suit leaks and empties the bottle three times faster.
 
@@ -548,6 +550,8 @@ Wear the mask and a scuba set with air in it, then **Dive** from the open sea as
 
 Short dives and dives on the shelf never give you the bends.
 
+A **recompression chamber** (25 steel, Mixed-Gas Diving research) cures the bends in minutes. Cable it to power and use it with an empty hand to treat yourself, or the person you are pulling. A **dive computer** (2 electronics, Electronic Computing research) shows your depth, your gas and how long it lasts, and the stops you owe when you use it in hand.
+
 ### Gas mixes
 
 **Mixed-Gas Diving** research (it needs Scuba Diving and Utilities) unlocks the **gas blending panel** (15 steel). It fills a scuba set or a diving air bottle with a mix instead of plain air:
@@ -557,7 +561,18 @@ Short dives and dives on the shelf never give you the bends.
 
 Breathing plain air or nitrox in the deep, for example in a hard dive suit with an ordinary air bottle, makes you giddy: odd thoughts, slurred words and a stumble now and then. It wears off as soon as you rise or breathe helitrox.
 
-**Using the panel.** Make oxygen and helium at the gas works and carry them over in gas cylinders or gasbags. Use them on the panel to empty them into it, and cable it to power. Use the panel with an empty hand to choose air, nitrox or helitrox, then use a scuba set or diving air bottle on it to fill it. A full nitrox fill takes 20 oxygen and a full helitrox fill 40 helium. A tank holding another mix is emptied and filled fresh. The tank's name shows its mix, and a coloured band marks it: yellow and green for nitrox, brown and white for helitrox. Topping a mixed tank up with plain air anywhere else turns it back into air.
+**Using the panel.** Make oxygen and helium at the gas works and carry them over in gas cylinders or gasbags. Use them on the panel to empty them into it, and cable it to power. Use the panel with an empty hand to choose air, nitrox, helitrox or heliox, then use a scuba set or diving air bottle on it to fill it. A full nitrox fill takes 20 oxygen, a full helitrox fill 40 helium and a full heliox fill 60 helium and 5 oxygen. A tank holding another mix is emptied and filled fresh. The tank's name shows its mix, and a coloured band marks it: yellow and green for nitrox, brown over white for helitrox, brown and white quarters for heliox. Topping a mixed tank up with plain air anywhere else turns it back into air.
+
+**Heliox** is oxygen and helium with no nitrogen. A scuba diver on heliox reaches the deep like on helitrox, with more helium to clear on the way up. It makes your voice squeak. It is the gas saturation divers breathe.
+
+### Saturation diving
+
+**Saturation Diving** research (it needs Mixed-Gas Diving) unlocks the **saturation chamber** (40 steel). Build it inside a base module on the seabed in the deep or the abyss, and empty helium and oxygen into it from gas cylinders or gasbags.
+
+- Use the chamber with an empty hand to be pressed down to the base's depth. It takes a minute and 30 helium.
+- Saturated, you work the water outside at that depth in **any sealed suit**, even a diving dress, and you never need a stop on the way back to the base. Breathe heliox out there: air or nitrox still make you giddy or give you fits in the deep. Your voice squeaks while you are saturated.
+- You must stay down: in the sea or in a base on the seabed. Coming up any other way brings on the worst case of the bends.
+- To go home, use the chamber again. Decompression takes two minutes from the deep and four from the abyss.
 
 ### Diving down through the sea
 
