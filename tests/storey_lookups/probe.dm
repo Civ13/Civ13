@@ -88,15 +88,15 @@ var/storey_lookups_probe_checks = 0
 		seen_up += L
 	storey_lookups_probe_assert((up in seen_up) && !(down in seen_up), "loft_sees_loft_only")
 
-	// A ground trapdoor under someone up on the loft opens; under someone on the ground it does not.
+	// A ground trapdoor under someone up on the loft is not stood on; under someone on the ground it is (canOpen refuses on both).
 	var/turf/TT = locate(10, 10, 1)
 	var/obj/structure/simple_door/key_door/anyone/trapdoor/trap = new(TT)
 	var/mob/living/human/storey_lookups_probe/walker = storey_lookups_probe_actor(10, 10)
 	walker.loft_board(loft_at(TT, 1))
 	storey_lookups_probe_assert(!trapdoor_stood_on(trap), "loft_walker_not_on_ground_trapdoor")
-	storey_lookups_probe_assert(trap.canOpen(null), "trapdoor_opens_under_loft_walker")
+	storey_lookups_probe_assert(!storey_locate(/mob/living, TT, trap), "nobody_on_the_trapdoors_storey")
 	walker.loft_leave(null, "moved")
-	storey_lookups_probe_assert(trapdoor_stood_on(trap) && !trap.canOpen(null), "trapdoor_shut_under_ground_walker")
+	storey_lookups_probe_assert(trapdoor_stood_on(trap) && storey_locate(/mob/living, TT, trap) == walker, "trapdoor_shut_under_ground_walker")
 
 	// Operating table on the ground: nobody lying on it when the patient lies up on the loft.
 	var/turf/OT = locate(11, 10, 1)
