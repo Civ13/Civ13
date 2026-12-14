@@ -1438,5 +1438,32 @@
     "inputs": {
       "/obj/item/stack/material/plastic": 2
     }
+  },
+  "/obj/item/portable_generator/hand_crank": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 1,
+      "/obj/item/stack/material/copper": 2
+    }
+  },
+  "/obj/item/portable_generator/petrol": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2,
+      "/obj/item/machine_part/spring": 1,
+      "/obj/item/stack/material/copper": 3
+    }
+  },
+  "/obj/item/portable_generator/solar": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 2,
+      "/obj/item/stack/material/copper": 1
+    }
   }
 }

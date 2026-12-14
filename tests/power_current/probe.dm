@@ -814,6 +814,49 @@ var/global/pc_failures = 0
 		pc_check("an either-current appliance takes no adapter", ps_lamp.power_adapter ? 1 : 0, 0)
 		for (var/st in list("power_strip", "power_strip_live", "power_strip_off", "power_adapter"))
 			pc_check("the sheet has [st]", (st in icon_states('icons/obj/power_distribution.dmi')) ? 1 : 0, 1)
+		// ---------------- portable generators (portable_generators.dm), x 56-66 rows 2-6
+		var/obj/structure/pc_lamp/pg_lamp = new(locate(57, 3, 1))
+		pg_lamp.powerneeded = 2 // a few lamps, well inside 5 kW
+		var/obj/structure/civ_generator/portable_petrol/PG = new(locate(58, 3, 1))
+		PG.fuel = 10
+		pc_check("set down on bare floor it joins no cable", PG.portable_set_up(null) ? 1 : 0, 0)
+		pc_check("so it runs out its own lead", PG.portable_lead && PG.powersource ? 1 : 0, 1)
+		pc_check("and opens its sockets", PG.portable_socket && PG.portable_socket.in_service() ? 1 : 0, 1)
+		pc_check("the lamp beside it plugs into the sockets", pg_lamp.power_point == PG.portable_socket ? 1 : 0, 1)
+		PG.enabled = TRUE
+		PG.settle_generation()
+		pc_check("a petrol generator gives AC", PG.powersource.grid_current, POWER_AC)
+		pc_check("the lamp runs from the generator", pg_lamp.draw_cable_power() ? 1 : 0, 1)
+		pc_check("it burns gasoline while it works", PG.fuel < 10 ? 1 : 0, 1)
+		pc_check("a running petrol generator shows running", PG.icon_state, "petrol_on")
+		PG.fuel = 0
+		sleep(11)
+		PG.settle_generation()
+		pc_check("with an empty tank it gives nothing", PG.output_power, 0)
+		var/obj/structure/cable/pg_c = pc_cable(62, 3)
+		var/obj/structure/civ_generator/portable_crank/PC = new(locate(62, 3, 1))
+		pc_check("set down on a cable it joins that cable", PC.portable_set_up(null) ? 1 : 0, 1)
+		pc_check("and lays no lead of its own", PC.portable_lead ? 1 : 0, 0)
+		pc_check("joined to that cable", PC.powersource == pg_c ? 1 : 0, 1)
+		pc_check("a crank generator gives nothing until cranked", PC.rated_output(), 0)
+		PC.enabled = TRUE
+		PC.cranked_until = world.time + 150
+		pc_check("cranked, it gives a kilowatt", PC.rated_output(), 1)
+		PC.settle_generation()
+		pc_check("a crank generator gives DC", pg_c.grid_current, POWER_DC)
+		var/obj/structure/power_point/portable_socket/pg_sock = PC.portable_socket
+		qdel(PC)
+		pc_check("its sockets go with the generator", QDELETED(pg_sock) ? 1 : 0, 1)
+		var/obj/structure/civ_generator/solar/folding/PF = new(locate(65, 5, 1))
+		PF.portable_set_up(null)
+		time_of_day = "Midday"
+		pc_check("a folding solar kit gives power at midday", PF.rated_output() > 0 && PF.rated_output() <= 3 ? 1 : 0, 1)
+		time_of_day = "Night"
+		pc_check("and nothing at night", PF.rated_output(), 0)
+		pc_check("a crafted kit is gated as the generator it sets down into", civ_generation_built_type(/obj/item/portable_generator/petrol), /obj/structure/civ_generator/portable_petrol)
+		pc_check("the petrol kit needs the petrol generator's age", civ_generation_min_age(/obj/item/portable_generator/petrol), 6)
+		for (var/st in list("crank_item", "crank", "crank_on", "petrol_item", "petrol", "petrol_on", "solar_item", "solar", "solar_on"))
+			pc_check("the sheet has [st]", (st in icon_states('icons/obj/portable_generators.dmi')) ? 1 : 0, 1)
 		// ---------------- pole heights
 		var/obj/structure/power_point/pole/ph_w = new(locate(60, 31, 1))
 		var/obj/structure/power_point/pole/concrete/ph_c = new(locate(62, 31, 1))
@@ -914,6 +957,17 @@ var/global/pc_failures = 0
 		RX.settle_generation()
 		pc_check("a wall blocks the beam", findtext(RX.status, "No microwave") ? 1 : 0, 1)
 		pc_check("a rectenna turned away finds nothing", (RX.set_dir(NORTH) || TRUE) && !RX.beam_partner() ? 1 : 0, 1)
+		var/mob/living/human/packer = new(locate(57, 4, 1))
+		var/obj/structure/cable/pg_lead = PG.powersource
+		PG.fuel = 4
+		PG.portable_pack_up(packer)
+		var/obj/item/portable_generator/petrol/pg_item = locate() in packer
+		if (!pg_item)
+			pg_item = locate() in locate(58, 3, 1)
+		pc_check("packing up gives back the petrol kit", pg_item ? 1 : 0, 1)
+		pc_check("its fuel goes with it", pg_item ? round(pg_item.fuel) : -1, 4)
+		pc_check("its own lead is coiled up", QDELETED(pg_lead) ? 1 : 0, 1)
+		pc_check("the lamp loses it", pg_lamp.power_point ? 1 : 0, 0)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++

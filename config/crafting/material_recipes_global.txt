@@ -3846,6 +3846,9 @@ RECIPE: /material/brass/,time switch,/obj/structure/power_protection/line_switch
 RECIPE: /material/copper/,daylight switch,/obj/structure/power_protection/line_switch/daylight_switch,3,100,1,1,none,105,0,0,8,null
 RECIPE: /material/copper/,power strip,/obj/structure/power_point/power_strip,2,60,1,1,none,105,0,0,8,null
 RECIPE: /material/copper/,plug-in adapter,/obj/item/power_adapter,1,40,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,hand-crank generator,/obj/item/portable_generator/hand_crank,4,100,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,portable petrol generator,/obj/item/portable_generator/petrol,8,150,1,1,none,105,0,0,8,null
+RECIPE: /material/electronics/,folding solar kit,/obj/item/portable_generator/solar,6,120,1,1,none,105,0,0,8,null
 RECIPE: /material/brass/,synchroscope,/obj/structure/synchroscope,4,80,1,1,none,105,0,0,8,null
 RECIPE: /material/aluminium/,high-voltage cable coil (10m),/obj/item/stack/cable_coil/high_voltage,4,60,0,1,electrical,105,0,0,8,null
 RECIPE: /material/steel/,transmission pylon,/obj/structure/power_point/pole/pylon,12,200,1,1,none,105,0,0,8,null
