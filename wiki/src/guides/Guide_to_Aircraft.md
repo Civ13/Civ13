@@ -22,6 +22,7 @@ Two light planes on a runway, nose to the east.
 | Helicopter | 80 aluminium, 34 steel, 12 glass, 8 cloth, 20 cable, 4 unattached wheels (its skids) | Built at the hangar, after Rotorcraft | Built at the hangar |
 | Early helicopter | 30 aluminium, 20 steel, 8 glass, 10 cloth, 12 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Radar station | 25 steel | Powered Flight | None |
+| Aircraft transponder | 3 electronics | Aviation & Rocketry | None |
 | ILS localizer | 10 electronics | Powered Flight | Industrial 126 |
 | ILS glide slope antenna | 8 electronics | Powered Flight | Industrial 126 |
 | Aircraft bomb casing | 8 steel | Powered Flight | Industrial 126 |
@@ -95,13 +96,17 @@ After **Rotorcraft** the hangar also builds a **UH-1 helicopter**. It is 3 tiles
 
 A **radar station** is a lattice mast with a turning array and an operator's cabinet.
 - **Building and power:** craft it from 25 steel after Powered Flight, and wire it to a powered cable. Use it to switch it on. While it runs it draws 40 power.
-- **The scope:** use the station again to read the scope or switch it off. The scope lists every aircraft in the air within **60 tiles** of the mast, with its name, distance, bearing and heading and whether it flies high or low. Your own registered aircraft are marked as yours.
-- **The radar picture:** reading the scope also opens a window with a dark map of the land for 60 tiles around the mast, north up. It shows water, rock and roads, but not buildings. Runways are white lines with their numbers at each end, and the beam of each powered [ILS localizer](#instrument-landing-ils) is a dashed blue line. Each aircraft is a blip pointing the way it flies, with a tag giving its name, **HIGH** or **LOW** and its heading, and a line showing where it has flown over the last two minutes. Your own registered aircraft are green and all others amber. The picture updates every 5 seconds and closes when you step away or the station goes off.
+- **The scope:** use the station again to read the scope or switch it off. The scope lists every aircraft in the air within **60 tiles** of the mast, with its distance, bearing and heading. An aircraft with a [transponder](#transponder) also gives its name, type, height and speed, and your own registered aircraft are marked as yours. Any other aircraft is listed as an **unidentified aircraft**.
+- **The radar picture:** reading the scope also opens a window with a dark map of the land for 60 tiles around the mast, north up. It shows water, rock and roads, but not buildings. Runways are white lines with their numbers at each end, and the beam of each powered [ILS localizer](#instrument-landing-ils) is a dashed blue line. Each aircraft has a line showing where it has flown over the last two minutes. An aircraft with a transponder points the way it flies and has a tag giving its name, its type and heading, its height (**ALT**, with **HIGH** when cruising) and its ground speed in tiles a second (**SPD**). Your own registered aircraft are green and all others amber. An aircraft without a transponder is a plain grey dot with no tag, and you cannot tell whose it is. The picture updates every 5 seconds and closes when you step away or the station goes off.
 - **Warnings:** each new contact makes the station ping and warns everyone in sight of it. The red lamp blinks for a while.
 - **Power cuts:** if the power fails, the station switches itself off.
 - **Moving it:** a wrench bolts it down or unbolts it while it is off.
 
-![The radar picture: a dark map with lakes, roads and two runways, an ILS beam, and three aircraft with name tags and the tracks they have flown](../images/civ13-radar-scope.png)
+### Transponder
+
+An **aircraft transponder** (3 electronics, **Aviation & Rocketry**) is a small radio box. Use it on any section of a plane or helicopter to fit it; each aircraft takes one. It answers every radar sweep with the aircraft's type, height and speed, so radar shows its full tag. A plane you built by hand shows as a light plane, twin-engine plane or jet, by its shape.
+
+![The radar picture: a dark map with lakes, roads and two runways, an ILS beam, two aircraft with transponder tags and a third shown as a plain dot, with the tracks they have flown](../images/civ13-radar-scope.png)
 
 ## Designing your own plane
 
