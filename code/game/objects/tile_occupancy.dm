@@ -134,6 +134,8 @@
 	var/scaffold = scaffold_build_refusal(T, new_type, user) // multiz/storey_scaffolding.dm
 	if (scaffold)
 		return scaffold
+	if (ispath(new_type, /obj/structure/cellar_window))
+		return cellar_window_build_refusal(T, user) // multiz/storey_cellar_windows.dm
 	var/loft = storey_land_build_refusal(T, new_type, user) // multiz/storey_building.dm
 	if (loft)
 		return loft
