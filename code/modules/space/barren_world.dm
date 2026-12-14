@@ -73,10 +73,14 @@
 // instead of "Nomads (Temperate)". The id stays "barren" for saves and travel.
 /obj/map_metadata/nomads/barren
 	title = "Mars"
-	// z 1 is the retired cave: unformed rock nothing reaches (dug_underground.dm).
-	retired_cave_z = 1
-	// The surface (z 2) is the level walked over a linked edge (space_body_links.dm).
-	edge_crossing_z = 2
+	// The surface is the only level. The retired cave level that lay under it
+	// as z 1 was cut from the map file; a save from before that is moved onto
+	// this map by the retired level cut (multiz/retired_level_cut.dm). The Moon
+	// inherits this.
+	cut_retired_levels = 1
+	// The surface (z 1) is the level walked over a linked edge (space_body_links.dm).
+	edge_crossing_z = 1
+	season_dry_min_z = 1
 	description = "A cold red world with thin, unbreathable air. Settlers live in sealed habitats and walk the surface in pressure suits."
 	battle_name = "settlement of Mars"
 	mission_start_message = "<big>A cold red world with thin, unbreathable air. Settlers who land here live in sealed habitats and walk the surface in pressure suits.</big>"

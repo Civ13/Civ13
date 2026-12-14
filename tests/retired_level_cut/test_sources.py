@@ -48,6 +48,22 @@ class RetiredLevelCutTests(unittest.TestCase):
         self.assertEqual(meta.count('.z >= season_dry_min_z)'), 3)
         self.assertNotIn('season_dry_min_z = 1', read('code/game/objects/map_metadata/nomads/nomads_desert.dm'))
 
+    def test_mars_and_the_moon_hold_the_surface_alone(self):
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from mapmerge2.dmm import DMM
+        for name, metadata in (('barren', '/obj/map_metadata/nomads/barren'), ('moon', '/obj/map_metadata/nomads/barren/moon')):
+            m = DMM.from_file(str(ROOT / ('maps/space/%s.dmm' % name)))
+            self.assertEqual(m.size.z, 1, name)
+            corner = m.dictionary[m.grid[(1, 1, 1)]]
+            self.assertTrue(any(p.startswith(metadata + '{') or p == metadata for p in corner), name)
+            self.assertFalse(any(p.startswith('/turf/sky/building/unformed') for key in set(m.grid.values())
+                                 for p in m.dictionary[key]), name)
+        barren = read('code/modules/space/barren_world.dm')
+        for line in ('\tcut_retired_levels = 1\n', '\tedge_crossing_z = 1\n', '\tseason_dry_min_z = 1\n'):
+            self.assertIn(line, barren)
+        self.assertNotIn('retired_cave_z', barren)
+        self.assertNotIn('retired_cave_z', read('code/modules/space/moon_world.dm'))
+
     def test_an_old_save_boots_only_for_the_cut(self):
         functions = read('code/modules/persistence/functions.dm')
         target = body(functions, '/map_storage/proc/saved_dimension_target()')

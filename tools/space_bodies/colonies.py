@@ -29,7 +29,7 @@ SIDES = {'north': 'south', 'south': 'north', 'east': 'west', 'west': 'east'}
 COAST = {'north': 'N', 'south': 'S', 'east': 'E', 'west': 'W'}
 ID = re.compile(r'^[a-z][a-z0-9_]{0,31}$')
 # The level walked over at an edge on generated barren maps (z 1 is rock).
-SURFACE_Z = 2
+SURFACE_Z = 1  # barren-family maps hold the surface alone (docs/retired-level-cut.md)
 # Open ground a linked stretch needs on each side, as a share of its tiles.
 MIN_OPEN_SHARE = 0.5
 MIN_OPEN_TILES = 8

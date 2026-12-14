@@ -153,13 +153,13 @@ Breaches are not saved; the restore finds them again with
 
 ## Retired compiled caves
 
-Desert, Jungle and Mars (the Moon inherits Mars) were compiled with a cave at
-z 1 under a z 2 surface. That level stays allocated as a retired cave
-(`retired_cave_z = 1`), because the saved surface has to stay on the level its
-map file puts it: unformed rock that nothing reaches, left out of
-`underground_levels()` and `multiz_column()`. Gaia had one too until
-2026-12-13, when its empty z 1 was cut from the map file and its surface became
-z 1 (docs/retired-level-cut.md).
+Desert and Jungle were compiled with a cave at z 1 under a z 2 surface. That
+level stays allocated as a retired cave (`retired_cave_z = 1`), because the
+saved surface has to stay on the level its map file puts it: unformed rock
+that nothing reaches, left out of `underground_levels()` and
+`multiz_column()`. Gaia had one too until 2026-12-13, and Mars and the Moon
+until 2026-12-14, when their empty z 1 was cut from the map file and their
+surface became z 1 (docs/retired-level-cut.md).
 
 Other maps:
 
