@@ -167,7 +167,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 /// Replaces a finished or expired bowl of food with its empty serving bowl.
 /obj/item/weapon/reagent_containers/food/snacks/proc/return_food_bowl()
 	var/bowl_type = trash
-	if (!ispath(bowl_type, /obj/item/kitchen/wood_bowl) && !ispath(bowl_type, /obj/item/kitchen/snack_bowl))
+	if (!serving_dish_path(bowl_type)) // clean_tableware.dm
 		return FALSE
 	if (QDELETED(src))
 		return TRUE
@@ -184,6 +184,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 	if (!place || QDELETED(place))
 		return TRUE
 	var/obj/item/B = new bowl_type(place)
+	dirty_returned_dish(B) // clean_tableware.dm
 	if (isturf(place) && !holder)
 		B.pixel_x = offset_x
 		B.pixel_y = offset_y
@@ -311,6 +312,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		if (diet_summary)
 			to_chat(user, "<span class='notice'>[diet_summary]</span>")
 	dish_examine(user) // cooked_dishes.dm
+	served_dish_examine(user) // clean_tableware.dm
 	if (rotten && isturf(loc))
 		to_chat(user, "<span class='warning'>Flies buzz around it.</span>")
 	if (rodent_fouled)
@@ -342,6 +344,8 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		..() // -> item/attackby()
 		return
 	if (dish_attackby(W, user)) // cooked_dishes.dm: seasoning and garnish
+		return TRUE
+	if (serve_on_dish(W, user)) // clean_tableware.dm
 		return TRUE
 	var/obj/item/weapon/material/kitchen/utensil/U = W
 	// Edged forks and chopsticks scoop food; knives still slice it.
@@ -382,6 +386,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 			"<span class='notice'>You scoop up some [src] with \the [U]!</span>" \
 		)
 		bitecount++
+		utensil_scooped(U) // clean_tableware.dm
 		if (U.reagents.total_volume > 0)
 			U.loaded = "[src]"
 			U.loaded_non_vegetarian = non_vegetarian

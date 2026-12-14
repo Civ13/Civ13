@@ -1148,6 +1148,7 @@
 #include "code\modules\1713\fiatcurrency.dm"
 #include "code\modules\1713\flying_objects.dm"
 #include "code\modules\1713\food_carriers.dm"
+#include "code\modules\1713\clean_tableware.dm"
 #include "code\modules\1713\football.dm"
 #include "code\modules\1713\forensics.dm"
 #include "code\modules\1713\fingerprint_register.dm"

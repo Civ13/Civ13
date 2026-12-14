@@ -153,7 +153,7 @@
 		if (H.l_hand != I && H.r_hand != I)
 			return
 		var/obj/item/weapon/reagent_containers/food/snacks/stew_wood/w_stew = new
-		w_stew.trash = I.type
+		w_stew.take_serving_dish(I) // clean_tableware.dm
 		if (istype(I, /obj/item/kitchen/snack_bowl))
 			w_stew.icon_state = "stew"
 		if (stew_desc)
