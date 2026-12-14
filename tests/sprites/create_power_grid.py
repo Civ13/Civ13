@@ -25,6 +25,14 @@ States (1 direction unless noted):
   isolator_flush / _open: the same devices fixed to a wall with the feed
       cable hidden - no post, ground conduit, feet, legs or floor shadow;
       a backboard, wall lugs or a bolted rail instead.
+  line_switch, time_switch, daylight_switch, each with _off, _flush and
+  _flush_off: switches that sit in a cable run. The plain state is closed
+      (amber pilot lit), _off is open (pilot dark). The line switch has one
+      big handle on a brass dial plate (up = on, level to the right = off);
+      the time switch a clock dial with a red and a blue tappet and a small
+      lever under it; the daylight switch a clear dome over its cell and a
+      relay window. Standing forms have one steel conduit to a floor flange;
+      _flush forms hang on a timber pattress or steel wall lugs instead.
   mercury_arc_rectifier / _on (4 frames), synchroscope / _on (8 frames, the
       pointer turns and the lamps dim as it passes the top) / synchroscope_sync
       (pointer held at the top, lamps dark, green pilot lit).
@@ -953,6 +961,168 @@ def isolator(opened=False, flush=False):
     return f
 
 
+# ------------------------------------------------------ cable-run switches
+
+def switch_conduit(f, y0):
+    """The standing mount of the cable-run switches: one steel conduit from
+    the box down to a cast floor flange."""
+    f.rect(15, y0, 16, 28, STEEL[1])
+    f.vline(16, y0, 28, STEEL[2])
+    f.pts(CAST[2], (15, 25), (16, 25))
+    f.hline(14, 17, 29, CAST[1])
+    f.put(17, 29, CAST[2])
+
+
+def wall_lugs(f, xs, ys):
+    """Steel fixing lugs behind a wall-hung box, a screw in each."""
+    for x in xs:
+        for y in ys:
+            f.rect(x, y, x + 1, y + 2, STEEL[1])
+            f.hline(x, x + 1, y, STEEL[0])
+            f.hline(x, x + 1, y + 2, STEEL[2])
+            f.put(x if x < 16 else x + 1, y + 1, CAST[3])
+
+
+def disc(f, cx, cy, r, pal):
+    """A round face lit from the upper left: pal is light, mid, shade."""
+    for y in range(int(cy - r), int(cy + r) + 2):
+        for x in range(int(cx - r), int(cx + r) + 2):
+            if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                t = ((x - cx) + (y - cy)) / (2 * r)
+                f.put(x, y, pal[0] if t < -0.3 else pal[2] if t > 0.3 else pal[1])
+
+
+def pilot(f, x, y, lit, w=2):
+    """A w x 2 amber pilot jewel: lit while the circuit is closed."""
+    for i in range(w):
+        f.put(x + i, y, (AMBER[0] if i == 0 else AMBER[1]) if lit else AMBER[2])
+        f.put(x + i, y + 1, AMBER[1] if lit else DARK)
+    if not lit:
+        f.put(x, y, CAST[1])
+
+
+def line_switch(on=True, flush=False):
+    """A hand switch in a cable run: a cast box, a brass dial plate and one
+    big handle. on: handle up, pilot lit. off: handle swung out level to the
+    right, pilot dark.
+    flush: on a timber pattress screwed to the wall, no conduit."""
+    f = Canvas()
+    if flush:
+        f.rect(8, 5, 23, 23, TIMBER[2])
+        f.hline(8, 23, 5, TIMBER[1])
+        f.vline(23, 5, 23, TIMBER[3])
+        f.hline(8, 23, 23, TIMBER[4])
+        f.pts(BRASS[1], (9, 6), (22, 6), (9, 22), (22, 22))
+    else:
+        switch_conduit(f, 22)
+    f.hline(10, 21, 7, BLACK[0])
+    box(f, 10, 8, 21, 21, BLACK)
+    # brass dial plate, an "on" mark at the top and an "off" mark on the right
+    disc(f, 15.5, 13.5, 4.2, BRASS)
+    f.pts(WHITE, (15, 9), (16, 9))
+    f.pts(LIME[1], (20, 13), (20, 14))
+    pilot(f, 15, 19, on)
+    # handle: a steel arm from the hub to a black grip clear of the box
+    if on:
+        f.rect(15, 5, 16, 13, STEEL[1])
+        f.vline(15, 5, 13, STEEL[0])
+        f.rect(14, 2, 17, 5, SLATE[1])
+        f.hline(14, 17, 2, SLATE[0])
+        f.vline(14, 2, 5, SLATE[0])
+        f.hline(15, 17, 5, SLATE[2])
+    else:
+        f.rect(16, 13, 23, 14, STEEL[1])
+        f.hline(16, 23, 13, STEEL[0])
+        f.rect(23, 12, 26, 15, SLATE[1])
+        f.hline(23, 26, 12, SLATE[0])
+        f.vline(23, 12, 15, SLATE[0])
+        f.hline(24, 26, 15, SLATE[2])
+    # hub
+    f.rect(15, 13, 16, 14, CAST[1])
+    f.put(15, 13, CAST[0])
+    f.outline()
+    if not flush:
+        f.shadow(12, 30, 20, 30)
+    return f
+
+
+def time_switch(on=True, flush=False):
+    """A clockwork time switch: a cast box with a round dial in a brass
+    bezel, a red "on" and a blue "off" tappet on the rim, and a small lever
+    under the dial. on: lever to the right, pilot lit.
+    flush: on four wall lugs, no conduit."""
+    f = Canvas()
+    if flush:
+        wall_lugs(f, (7, 23), (7, 17))
+    else:
+        switch_conduit(f, 22)
+    f.hline(9, 22, 4, BLACK[0])
+    box(f, 9, 5, 22, 21, BLACK)
+    disc(f, 15.5, 11.5, 6.1, BRASS)
+    disc(f, 15.5, 11.5, 4.6, [FACE[0], FACE[0], FACE[1]])
+    # hour marks, one hand, the hub
+    f.pts(DARK, (15, 7), (16, 7), (11, 11), (11, 12), (20, 11), (20, 12), (15, 16), (16, 16))
+    f.line(15, 11, 18, 9, DARK)
+    f.rect(15, 11, 16, 12, BRASS[2])
+    f.put(15, 11, BRASS[0])
+    # tappets clipped on the rim
+    f.pts(RED[0], (11, 7), (12, 6))
+    f.put(11, 6, RED[1])
+    f.pts(BLUE[0], (19, 6), (20, 7))
+    f.put(20, 6, BLUE[1])
+    # lever in its slot, pilot beside it
+    f.hline(11, 16, 19, DARK)
+    kx = 15 if on else 11
+    f.rect(kx, 18, kx + 1, 20, STEEL[1])
+    f.hline(kx, kx + 1, 18, POLISH)
+    f.hline(kx, kx + 1, 20, STEEL[2])
+    pilot(f, 18, 19, on, 3)
+    f.outline()
+    if not flush:
+        f.shadow(12, 30, 20, 30)
+    return f
+
+
+GLASS = [POLISH, (190, 226, 250, 255), (140, 186, 228, 255), (96, 142, 196, 255)]
+
+
+def daylight_switch(on=True, flush=False):
+    """A photocell switch: a small enamel box with a clear dome over the
+    cell on top and a relay window on the front. on: the relay bar bridges
+    its contacts and the pilot is lit.
+    flush: on two wall lugs, no conduit."""
+    f = Canvas()
+    if flush:
+        wall_lugs(f, (9, 21), (14,))
+    else:
+        switch_conduit(f, 21)
+    # dome: glass over a dark cell with its copper track
+    for y, x0, x1 in ((4, 14, 17), (5, 13, 18), (6, 12, 19), (7, 12, 19), (8, 12, 19), (9, 12, 19)):
+        for x in range(x0, x1 + 1):
+            t = (x - 12) / 7 + (y - 4) / 14
+            f.put(x, y, GLASS[1] if t < 0.5 else GLASS[2] if t < 0.95 else GLASS[3])
+    f.pts(GLASS[0], (14, 5), (13, 6), (13, 7))
+    f.rect(14, 7, 17, 9, CAST[2])
+    f.pts(COPPER[0], (14, 7), (15, 8), (16, 7), (17, 8))
+    f.pts(COPPER[1], (14, 9), (16, 9))
+    # steel collar and the enamel box
+    f.hline(11, 20, 10, STEEL[0])
+    f.put(20, 10, STEEL[2])
+    box(f, 11, 11, 20, 20, CAB)
+    # relay window: two brass contacts and the copper bar
+    f.rect(13, 13, 18, 15, DARK)
+    f.pts(BRASS[0], (13, 14), (18, 14))
+    if on:
+        f.hline(14, 17, 14, COPPER[0])
+    else:
+        f.pts(COPPER[1], (14, 14), (15, 13), (16, 13))
+    pilot(f, 14, 17, on, 4)
+    f.outline()
+    if not flush:
+        f.shadow(12, 30, 20, 30)
+    return f
+
+
 # ------------------------------------------------- mercury arc rectifier
 
 BULB_HALF = (3, 5, 6, 7, 8, 8, 8, 8, 8, 8, 7, 7, 6, 5, 5, 4, 4, 4, 5, 5, 5, 4, 3)    # rows 2..24
@@ -1658,6 +1828,19 @@ def states():
         ('breaker_flush_tripped', 1, None, [breaker('tripped', flush=True)]),
         ('isolator_flush', 1, None, [isolator(flush=True)]),
         ('isolator_flush_open', 1, None, [isolator(True, flush=True)]),
+        # cable-run switches (on = closed); appended so no earlier frame moves
+        ('line_switch', 1, None, [line_switch()]),
+        ('line_switch_off', 1, None, [line_switch(False)]),
+        ('line_switch_flush', 1, None, [line_switch(flush=True)]),
+        ('line_switch_flush_off', 1, None, [line_switch(False, flush=True)]),
+        ('time_switch', 1, None, [time_switch()]),
+        ('time_switch_off', 1, None, [time_switch(False)]),
+        ('time_switch_flush', 1, None, [time_switch(flush=True)]),
+        ('time_switch_flush_off', 1, None, [time_switch(False, flush=True)]),
+        ('daylight_switch', 1, None, [daylight_switch()]),
+        ('daylight_switch_off', 1, None, [daylight_switch(False)]),
+        ('daylight_switch_flush', 1, None, [daylight_switch(flush=True)]),
+        ('daylight_switch_flush_off', 1, None, [daylight_switch(False, flush=True)]),
     ]
     return st
 

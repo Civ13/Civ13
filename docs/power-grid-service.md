@@ -198,3 +198,17 @@ sight (`computer_microwave_clear`, dishes one level above the ground), act as
 a converter: AC in, DC out, 500 kW, 85% next to each other falling to 40% at
 full range. Walls, rock and hills block the beam. A living thing standing in
 the beam stops it, and is burnt if the beam was on.
+
+## Switches
+
+Switches on cable runs (`machinery/power_switches.dm`) are protection devices
+that never trip: while off, the cable on their tile carries nothing and
+everything beyond goes dead. They secure on a cable with a wrench or fix to a
+wall like a fuse box (flush states when the feed is hidden), and the grid
+control panel lists and works them. The line switch (copper 2, Electricity)
+works by hand. The time switch (brass 4, Electricity) is on during the times of
+day set on its dial (Alt-click; Evening, Night and Dark Night as built). The
+daylight switch (copper 3, Consumer Electronics) is on from Evening until Early
+Morning. Automatic switches act from `apply_time_of_day_effects()` when the time
+of day changes and when secured; switching one by hand holds it until the next
+change.

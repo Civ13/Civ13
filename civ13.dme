@@ -1536,6 +1536,7 @@
 #include "code\modules\1713\machinery\power_conversion.dm"
 #include "code\modules\1713\machinery\power_current.dm"
 #include "code\modules\1713\machinery\power_protection.dm"
+#include "code\modules\1713\machinery\power_switches.dm"
 #include "code\modules\1713\machinery\power_transmission.dm"
 #include "code\modules\1713\machinery\power_voltage.dm"
 #include "code\modules\1713\machinery\power_wireless.dm"

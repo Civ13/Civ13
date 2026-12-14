@@ -134,14 +134,25 @@
 	// Fixed to a wall with its feed out of sight, the device hangs flush with
 	// no conduit running down to the floor (Val 2026-12-14).
 	var/state = wall_flush() ? "[base_state]_flush" : base_state
-	if (!open)
-		icon_state = state
-	else if (istype(src, /obj/structure/power_protection/breaker))
-		icon_state = tripped ? "[state]_tripped" : "[state]_open"
-	else if (istype(src, /obj/structure/power_protection/isolator))
-		icon_state = "[state]_open"
-	else
-		icon_state = "[state]_blown"
+	icon_state = open ? "[state][open_state_suffix()]" : state
+
+/// What the user is told after switching the device by hand.
+/obj/structure/power_protection/proc/hand_switch_message()
+	return "You [open ? "open" : "close"] \the [src]."
+
+/// Hook: called after the device is opened or closed by hand.
+/obj/structure/power_protection/proc/hand_switched()
+	return
+
+/// The icon state suffix for the device while it is open.
+/obj/structure/power_protection/proc/open_state_suffix()
+	return "_blown"
+
+/obj/structure/power_protection/breaker/open_state_suffix()
+	return tripped ? "_tripped" : "_open"
+
+/obj/structure/power_protection/isolator/open_state_suffix()
+	return "_open"
 
 /// TRUE when the device is fixed to a wall and its feed cable is hidden: under the floor, along the ceiling, or in a chase in that wall.
 /obj/structure/power_protection/proc/wall_flush()
@@ -257,7 +268,8 @@
 		return
 	open = !open
 	tripped = FALSE
-	to_chat(H, "You [open ? "open" : "close"] \the [src].")
+	to_chat(H, hand_switch_message())
+	hand_switched()
 	apply_state()
 
 /obj/structure/power_protection/AltClick(mob/user)
