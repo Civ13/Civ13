@@ -1353,8 +1353,9 @@ RECIPE: /material/stone/,smooth modern road,/obj/covers/roads/modern,1,0,1,1,roa
 //*************| STONE 'STATUE' & WINDOWS |***************
 
 RECIPE: /material/stone/,stone statue,/obj/structure/religious/statue,15,250,1,1,religious & decoration,10,0,0,8,stone
-RECIPE: /material/stone/,stone window,/obj/structure/window_frame/stone,5,140,1,1,construction,18,0,0,8,null
-RECIPE: /material/stone/,full stone window,/obj/structure/window_frame/stonefull,5,140,1,1,construction,18,0,0,8,null
+RECIPE: /material/stone/,stone window,/obj/structure/window_frame/joined/stonebrick,5,140,1,1,construction,18,0,0,8,null
+RECIPE: /material/stone/,high stone window,/obj/structure/window_frame/joined/stonebrick/high,5,140,1,1,construction,18,0,0,8,null
+RECIPE: /material/stone/,low stone window,/obj/structure/window_frame/joined/stonebrick/low,5,140,1,1,construction,18,0,0,8,null
 
 //*************| STONE PRODUCTION BUILDINGS & ECONOMY |***************
 
@@ -2024,7 +2025,9 @@ RECIPE: /material/wood/,wood floor,/obj/covers/wood,1,25,1,1,construction,18,0,0
 RECIPE: /material/wood/,wood stairs,/obj/covers/wood/stairs,2,35,1,1,construction,18,0,0,8,null
 RECIPE: /material/wood/,fancy wood floor,/obj/covers/fancywood,1.5,25,1,1,construction,102,0,0,8,null
 
-RECIPE: /material/wood/,window,/obj/structure/window_frame,5,80,1,1,construction,18,0,0,8,null
+RECIPE: /material/wood/,window,/obj/structure/window_frame/joined,5,80,1,1,construction,18,0,0,8,null
+RECIPE: /material/wood/,high window,/obj/structure/window_frame/joined/high,5,80,1,1,construction,18,0,0,8,null
+RECIPE: /material/wood/,low window,/obj/structure/window_frame/joined/low,5,80,1,1,construction,18,0,0,8,null
 
 RECIPE: /material/wood/,straw wall,/obj/covers/straw_wall,1,90,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,log wall,/obj/covers/wood_wall/log,6,90,1,1,construction,25,0,0,8,null

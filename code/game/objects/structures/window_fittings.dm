@@ -53,12 +53,14 @@
 	health = 80
 	initial_health = health
 	opacity = FALSE
+	window_door_restyle()
 
 /obj/structure/simple_door/key_door/anyone/window_shutters/New(_loc, _material = null)
 	..(_loc, initial(material))
 	basic_icon = initial(icon_state)
 	health = (initial(material) == "iron") ? 250 : 120
 	initial_health = health
+	window_door_restyle()
 
 // Windows don't swing open when someone walks into them.
 /obj/structure/simple_door/key_door/anyone/window_shutters/Bumped(atom/user)
@@ -94,6 +96,10 @@
 /// Lets user climb through the casement. Returns TRUE on success.
 /obj/structure/simple_door/key_door/anyone/casement/proc/window_climb_through(mob/living/human/user)
 	if (!istype(user) || user.incapacitated() || user.restrained() || user.buckled)
+		return FALSE
+	var/refusal = joined_window_climb_refusal(src, user)
+	if (refusal)
+		to_chat(user, SPAN_WARNING(refusal))
 		return FALSE
 	var/side = door_side_of(user)
 	var/turf/from = get_turf(user)
@@ -142,7 +148,7 @@
 			return "\The [glass] is a fixed pane. A casement goes in an empty window frame."
 		if (!frame)
 			return "A casement goes in an empty window frame."
-		if (!(frame.type in casement_frame_types))
+		if (!(frame.type in casement_frame_types) && !istype(frame, /obj/structure/window_frame/joined))
 			return "\The [frame] has the wrong shape of opening for a casement. Shutters will fit it."
 		return null
 	if (!frame && !istype(glass, /obj/structure/window/classic))

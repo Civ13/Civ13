@@ -30,7 +30,7 @@
 	for (var/obj/structure/simple_door/D in T)
 		return "D"
 	for (var/obj/structure/window_frame/W in T)
-		return istype(W, /obj/structure/window_frame/stone) || istype(W, /obj/structure/window_frame/stonefull) ? "M" : "N"
+		return istype(W, /obj/structure/window_frame/stone) || istype(W, /obj/structure/window_frame/stonefull) || istype(W, /obj/structure/window_frame/joined/brick) || istype(W, /obj/structure/window_frame/joined/stonebrick) ? "M" : "N"
 	for (var/obj/structure/roof_support/R in T)
 		return "R"
 	for (var/obj/structure/mine_support/M in T)

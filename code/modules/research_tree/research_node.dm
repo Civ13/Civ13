@@ -2876,6 +2876,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/wallframe" = "primitive_construction",
 		"/obj/structure/wallframe/bamboo" = "primitive_construction",
 		"/obj/structure/window_frame" = "primitive_construction",
+		"/obj/structure/window_frame/joined" = "primitive_construction",
+		"/obj/structure/window_frame/joined/high" = "primitive_construction",
+		"/obj/structure/window_frame/joined/low" = "primitive_construction",
 		// --- printing_currency (22) ---
 		"/obj/item/clothing/accessory/storage/passport" = "printing_currency",
 		"/obj/item/weapon/paper/official" = "printing_currency",
@@ -3309,6 +3312,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/window_frame/sandstone" = "stone_masonry",
 		"/obj/structure/window_frame/sandstonefull" = "stone_masonry",
 		"/obj/structure/window_frame/stone" = "stone_masonry",
+		"/obj/structure/window_frame/joined/stonebrick" = "stone_masonry",
+		"/obj/structure/window_frame/joined/stonebrick/high" = "stone_masonry",
+		"/obj/structure/window_frame/joined/stonebrick/low" = "stone_masonry",
 		"/obj/structure/window_frame/stonefull" = "stone_masonry",
 		// --- surgical_theory (7) ---
 		"/obj/item/dentures/bone" = "surgical_theory",

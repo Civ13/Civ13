@@ -4124,7 +4124,10 @@ SUITES = {
     # Any production DM change can introduce a direct backing-turf write.
     'joined_windows': {'files': ('tests/joined_windows/test_sources.py',),
         'paths': ('tests/joined_windows/', 'code/game/objects/structures/window_joined.dm',
-            'icons/obj/windows_joined.dmi', 'tests/sprites/create_joined_windows.py'), 'shared_paths': (
+            'icons/obj/windows_joined.dmi', 'tests/sprites/create_joined_windows.py',
+            'icons/obj/doors/window_fittings_joined.dmi', 'tests/sprites/create_joined_window_fittings.py'), 'shared_paths': (
+            'code/game/objects/structures/window_fittings.dm',
+            'code/game/objects/structures/door_fittings.dm',
             'civ13.dme',
             'icons/turf/walls.dmi',
             'tools/dmi/',

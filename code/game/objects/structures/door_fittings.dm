@@ -138,6 +138,7 @@
 	if (QDELETED(src) || !(choice in labels))
 		return
 	inner_dir = labels[choice]
+	window_door_restyle()
 	to_chat(user, SPAN_NOTICE(door_facing_text(user)))
 	door_show_inside(user)
 
