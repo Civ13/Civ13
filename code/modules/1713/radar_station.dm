@@ -8,10 +8,11 @@
 // tells everyone standing by it. When the grid fails it switches itself off.
 //
 // Only `on` is saved; the sweep starts again after a load. Nothing sleeps.
+//
+// Reading the scope opens its picture (radar_scope.dm): the ground around the
+// mast, the runways and every contact with the track it has flown.
 
-#define RADAR_RANGE 60
 #define RADAR_POWER 40
-#define RADAR_SWEEP (5 SECONDS)
 #define RADAR_ALARM_SWEEPS 2 // how many sweeps the lamp stays lit after a new contact
 
 /obj/structure/radar_station
@@ -31,6 +32,7 @@
 /obj/structure/radar_station/Destroy()
 	on = FALSE
 	known_contacts = null
+	scope_shut()
 	if (powersource)
 		powerneeded = 0
 		draw_cable_power()
@@ -122,9 +124,11 @@
 		return FALSE
 	on = TRUE
 	known_contacts = list()
-	for (var/A in radar_contacts())
+	var/list/contacts = radar_contacts()
+	for (var/A in contacts)
 		known_contacts += A
 	alarm = 0
+	scope_record(contacts)
 	update_icon()
 	if (user && !quiet)
 		user.visible_message(SPAN_NOTICE("[user] switches \the [src] on. The array starts to turn."))
@@ -140,6 +144,7 @@
 	on = FALSE
 	alarm = 0
 	known_contacts = null
+	scope_shut()
 	powerneeded = 0
 	draw_cable_power()
 	update_icon()
@@ -173,6 +178,8 @@
 	else if (alarm > 0)
 		alarm--
 	update_icon()
+	scope_record(contacts)
+	scope_push(contacts)
 	addtimer(CALLBACK(src, PROC_REF(radar_sweep)), RADAR_SWEEP)
 
 /// Announces aircraft A at the given distance to players near the radar.
@@ -199,6 +206,7 @@
 		switch_off(H)
 		return
 	to_chat(H, SPAN_NOTICE(scope_text(H)))
+	scope_open(H)
 
 /obj/structure/radar_station/attackby(obj/item/W, mob/user)
 	if (is_tool(W, TOOL_WRENCH))
@@ -213,7 +221,5 @@
 	..()
 	to_chat(user, SPAN_NOTICE("It is [on ? "on, drawing [RADAR_POWER] power" : "off"][anchored ? "" : " and not bolted down"]."))
 
-#undef RADAR_RANGE
 #undef RADAR_POWER
-#undef RADAR_SWEEP
 #undef RADAR_ALARM_SWEEPS

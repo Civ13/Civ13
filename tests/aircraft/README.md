@@ -22,6 +22,16 @@ server's render graph, not what Dream Seeker draws:
 python3 tests/ecology_spawning/run_linux.py . tests/aircraft/shadow_lifetime.dm 240
 ```
 
+The radar scope scene stages a 150 by 150 land with lakes, a river, roads, two
+runways, a powered localizer and three aircraft that have flown for a minute,
+checks the picture and writes the page the game builds for it to
+`radar_scope_page.html` beside `result.json`. Open that file in a browser to
+see the scope as a player's window draws it:
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/aircraft/radar_scope_scene.dm
+```
+
 Production sources run in the shared resource-extraction constructor fixture with ordinary game startup disabled. The fixture world has a plain ground level (z1) with a runway and an open-air level above it (z2), standing in for Gaia's surface and its standing building level.
 
 The probe covers phases 1 and 2 of modular aircraft (`code/modules/1713/machinery/modular_vehicles/aircraft/`):
@@ -90,7 +100,7 @@ workflow or runtime entry point is added.
 
 The new cases have been source-reviewed only; pinned compilation and native
 execution are not established by adding this fixture.
-- **Radar station (`radar.dm`, `radar_station.dm`):** a new station is off and will not switch on without power; powered, it turns its array and an aircraft already in range raises no alarm; an aircraft 30 tiles off shows on the scope with its distance and bearing; a new contact lights the alarm lamp, which goes out after two quiet sweeps; with nothing in the air the scope reads clear; when the power fails the station switches itself off.
+- **Radar station (`radar.dm`, `radar_station.dm`):** a new station is off and will not switch on without power; powered, it turns its array and an aircraft already in range raises no alarm; an aircraft 30 tiles off shows on the scope with its distance and bearing; a new contact lights the alarm lamp, which goes out after two quiet sweeps; with nothing in the air the scope reads clear; when the power fails the station switches itself off. The scope picture (`radar_scope.dm`): each contact is placed in tiles from the mast with its name, heading and high or low, and is not marked ours for a stranger; a contact gains one track point a sweep, keeps the last 24 and loses its track when it leaves the scope; the ground is sampled for the whole 121 by 121 square, blank off the map, and kept between readings; a runway strip shows once for each landing heading from its far end to its threshold and leaves when lifted; the page carries the picture; switching off forgets the tracks.
 - **Jet fighter (`aircraft_jet.dm`):** the hangar offers it in a 5x5 square with Aviation & Rocketry; it builds twenty frames with the pilot's seat alone and a 16 / 32 tile roll; both engines are turbojets with their own tanks and run together; both show their running state and both nozzles glow, going dark when they stop; in the air it steps faster than a propeller plane with the same engine pace.
 - **Early helicopter (`r4.dm`, `helicopter_r4.dm`):** Aviation & Rocketry builds it in a 5x5 square; it has fifteen frames, two seats side by side, four wheels and a gasoline aero engine with its tank under the rotor mast; every section draws its own art; it spools up and lifts straight off with its own rotor turning; its piston engine climbs one level a step at most, and the rotor droops at full collective.
 - **Air defence (`air_defence.dm`):** a shoulder launcher reaches an aircraft 10 tiles off but not one 40 off, a launcher emplacement reaches both nearest first, and nothing targets itself; a hit tears 100 into the airframe, a miss does nothing and flares draw a missile off; an empty launcher refuses, a loaded one fires once at an aircraft in reach; the emplacement needs a missile on a rail and a running radar station within reach; a wing is a hardpoint carrying one store (a nitroglycerin-charged rocket pod here), rockets and flares need the air, a road flare reloads the fitted dispenser, and an ejection seat fires once and lands its pilot softly.
