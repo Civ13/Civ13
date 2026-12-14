@@ -69,6 +69,7 @@
 /mob/living/human/corpse/ww2_soviet_mg real_name
 /mob/living/human/corpse/ww2_soviet_sl real_name
 /mob/living/human/dummy real_name
+/mob/living/human/dummy/job_preview real_name
 /mob/living/simple_animal/chicken body_color
 /mob/living/simple_animal/chicken icon_dead
 /mob/living/simple_animal/chicken icon_living
