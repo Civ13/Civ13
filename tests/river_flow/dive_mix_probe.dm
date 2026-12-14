@@ -304,6 +304,11 @@ var/mix_runtime_error = FALSE
 	scuba_set.air_seconds = 1800
 	lines = H.dive_computer_lines()
 	mix_check(findtext(lines[2], "about 30 minute"), "a sealed suit breathes a tank second a second ([lines[2]])")
+	var/worn_helmet = H.head
+	H.head = null
+	lines = H.dive_computer_lines()
+	mix_check(findtext(lines[2], "about 10 minute"), "an unsealed suit over a scuba set breathes at the scuba rate ([lines[2]])")
+	H.head = worn_helmet
 	var/worn_suit = H.wear_suit
 	H.wear_suit = null
 	var/expected = round(1800 / H.scuba_air_rate() / 60)

@@ -128,7 +128,7 @@
 		. += "Depth: at the surface."
 	var/obj/item/pressure_tank/A = back
 	if (istype(A))
-		var/rate = istype(wear_suit, /obj/item/clothing/suit/pressure_suit) ? pressure_suit_air_rate() : scuba_air_rate()
+		var/rate = pressure_suit_sealed() ? pressure_suit_air_rate() : scuba_air_rate()
 		. += "Gas: [dive_mix_name(A.gas_mix)], about [round(A.air_seconds / rate / 60)] minute\s left."
 	else
 		. += "Gas: no tank on your back."
