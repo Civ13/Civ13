@@ -20,6 +20,16 @@
 			best_id = RG.id
 	return best_id
 
+/// TRUE when user may set off a large charge or a remote initiator. On persistent
+/// worlds that needs a Discord-verified account; warns the user otherwise.
+/proc/explosive_use_allowed(mob/user, atom/what)
+	if (!user || !user.client || !map || !map.persistence)
+		return TRUE
+	if (account_verified(user.ckey))
+		return TRUE
+	to_chat(user, SPAN_WARNING("Only Discord-verified accounts can use [what ? "\the [what]" : "large charges"] here. Use the Verify Discord verb to link your account."))
+	return FALSE
+
 /// Returns the blast_strength of reagent id, or 0.
 /proc/filler_strength(id)
 	var/datum/reagent/R = chemical_reagents_list ? chemical_reagents_list[id] : null
@@ -148,6 +158,8 @@
 	if (!filler_id || filler_units <= 0)
 		to_chat(user, SPAN_WARNING("\The [src] is empty."))
 		return
+	if (!explosive_use_allowed(user, src))
+		return
 	var/seconds = WWinput(user, "Set the time fuse in seconds.", "Time fuse", 30, "num")
 	if (!isnum(seconds) || user.get_active_hand() != src || active)
 		return
@@ -218,6 +230,8 @@
 
 /// Lights the wick, logging who did it.
 /obj/item/weapon/grenade/charge/proc/light(mob/user)
+	if (is_large() && !explosive_use_allowed(user, src))
+		return FALSE
 	if (!filler_id || filler_units <= 0)
 		to_chat(user, SPAN_WARNING("\The [src] is empty."))
 		return FALSE
@@ -245,6 +259,8 @@
 	if (!filler_id)
 		to_chat(user, SPAN_WARNING("Fill \the [src] first."))
 		return TRUE
+	if (!explosive_use_allowed(user, src))
+		return TRUE
 	var/turf/here = get_turf(user)
 	if (!here)
 		return TRUE
@@ -268,6 +284,10 @@
 	else if (anchored)
 		return
 	return ..()
+
+/// TRUE when the casing is bigger than a hand grenade.
+/obj/item/weapon/grenade/charge/proc/is_large()
+	return capacity > CHARGE_GRENADE_UNITS
 
 /// Returns the blast power this charge gives.
 /obj/item/weapon/grenade/charge/proc/blast_power()
@@ -415,6 +435,8 @@
 
 /obj/item/weapon/c4_wrapper/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
+		if (!explosive_use_allowed(user, src))
+			return TRUE
 		if (!W.reagents.has_reagent("plastic_explosive", C4_FILL_UNITS))
 			to_chat(user, SPAN_WARNING("You need [C4_FILL_UNITS] units of plastic explosive to fill \the [src]."))
 			return TRUE
@@ -496,6 +518,11 @@
 		wired -= C
 		to_chat(user, SPAN_NOTICE("You unhook \the [C]."))
 		return TRUE
+	if (!explosive_use_allowed(user, src))
+		return TRUE
+	if (wired.len >= MAX_WIRED_CHARGES)
+		to_chat(user, SPAN_WARNING("\The [src] takes at most [MAX_WIRED_CHARGES] charges."))
+		return TRUE
 	wired += C
 	to_chat(user, SPAN_NOTICE("You wire \the [C] to \the [src]."))
 	return TRUE
@@ -503,6 +530,8 @@
 /obj/item/weapon/blasting_machine/attack_self(mob/user)
 	if (!LAZYLEN(wired))
 		to_chat(user, SPAN_WARNING("Nothing is wired to \the [src]."))
+		return
+	if (!explosive_use_allowed(user, src))
 		return
 	var/turf/here = get_turf(src)
 	var/fired = 0
@@ -520,6 +549,8 @@
 	addtimer(CALLBACK(src, PROC_REF(reset_icon)), 1 SECOND)
 	user.visible_message(SPAN_DANGER("[user] presses down \the [src]!"))
 	log_game("[key_name(user)] fired [fired] wired charge(s) with [src] at ([x],[y],[z])")
+	if (fired)
+		message_admins("[key_name(user)] fired [fired] wired charge(s) with [src] at ([x],[y],[z] - <A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[x];Y=[y];Z=[z]'>JMP</a>)", key_name(user))
 	if (!fired)
 		to_chat(user, SPAN_WARNING("Nothing goes off. The wired charges are out of reach."))
 

@@ -218,3 +218,26 @@ class Stability(unittest.TestCase):
         self.assertIn('/obj/structure/closet/crate/powder_magazine/ex_act(severity)', CHARGES)
         self.assertEqual(RECIPES_TXT.count(',/obj/structure/closet/crate/powder_magazine,'), 1)
         self.assertIn('"/obj/structure/closet/crate/powder_magazine" = "gunpowder"', RESEARCH)
+
+
+class VerifiedGate(unittest.TestCase):
+    def test_gate_only_on_persistent_worlds(self):
+        body = proc(CHARGES, '/proc/explosive_use_allowed(mob/user, atom/what)')
+        self.assertIn('map.persistence', body)
+        self.assertIn('account_verified(user.ckey)', body)
+
+    def test_gated_actions(self):
+        for header in ('/obj/item/weapon/grenade/charge/proc/light(mob/user)',
+                       '/obj/item/weapon/grenade/charge/attack_self(mob/user)',
+                       '/obj/item/weapon/blasting_machine/attack_self(mob/user)',
+                       '/obj/item/weapon/c4_wrapper/attackby(obj/item/W, mob/user)'):
+            self.assertIn('explosive_use_allowed(user, src)', proc(CHARGES, header), header)
+        plast = (ROOT / 'code/game/objects/items/weapons/explosives.dm').read_text()
+        self.assertIn('explosive_use_allowed(user, src)', plast)
+
+    def test_grenade_sized_charges_stay_open(self):
+        self.assertIn('capacity > CHARGE_GRENADE_UNITS', CHARGES)
+        self.assertIn('#define CHARGE_GRENADE_UNITS 15', DEFINES)
+
+    def test_wired_charges_capped(self):
+        self.assertIn('wired.len >= MAX_WIRED_CHARGES', CHARGES)
