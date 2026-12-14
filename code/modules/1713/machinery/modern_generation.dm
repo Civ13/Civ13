@@ -205,10 +205,16 @@ var/global/list/civ_generators = list()
 /obj/structure/civ_generator/solar
 	name = "solar array controller"
 	desc = "Controls an integrated photovoltaic array. Outdoor daylight supplies the cable grid; storage must be charged before night."
-	icon = 'icons/obj/computers.dmi'
-	icon_state = "solar_screen"
+	icon = 'icons/obj/solar_panels.dmi' // tests/sprites/create_solar_panels.py
+	icon_state = "solar_array"
 	power_current = POWER_DC
 	var/peak_output = 30
+
+// Saves written before the solar sheet may carry the old sprite names.
+/obj/structure/civ_generator/solar/after_load()
+	..()
+	icon = initial(icon)
+	icon_state = initial(icon_state)
 
 // Share of the sun an orbit generator still catches; station wings lose it as the station turns (orbit_attitude.dm).
 /// Returns the share (0 to 1) of its peak output this solar generator gets in orbit sunlight.

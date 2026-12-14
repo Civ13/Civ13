@@ -90,7 +90,7 @@ SPRITES = {
     # /obj/structure/orbit_truss
     'keel_truss': {'layers': [(STRUCTURES, 'grille', 2, 0)], 'outline': True},
     # /obj/structure/civ_generator/solar/wing
-    'keel_wing': {'layers': [('icons/obj/renewable_power.dmi', 'solar_panel', 2, 0)], 'outline': True},
+    'keel_wing': {'layers': [('icons/obj/solar_panels.dmi', 'solar_wing', 2, 0)], 'outline': True},
     # /obj/structure/orbit_thruster
     'keel_thruster': {'layers': [('icons/obj/decals_wider.dmi', 'rocket', 2, 0)], 'fit': True, 'outline': True},
 }

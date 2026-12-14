@@ -125,8 +125,7 @@ var/global/orbit_day_last_advance = -1
 /obj/structure/civ_generator/solar/wing
 	name = "fixed solar wing"
 	desc = "A rigid wing of photovoltaic cells on a short boom. In orbit it charges the grid only while the station is in sunlight."
-	icon = 'icons/obj/renewable_power.dmi'
-	icon_state = "solar_panel"
+	icon_state = "solar_wing"
 	min_age = 7
 	peak_output = 20
 
@@ -141,6 +140,7 @@ var/global/orbit_day_last_advance = -1
 /obj/structure/civ_generator/solar/wing/tracking
 	name = "tracking solar array"
 	desc = "Two wide photovoltaic wings on a gimbal that keeps them square to the sun. In orbit it charges the grid only while the station is in sunlight."
+	icon_state = "solar_wing_tracking"
 	min_age = 8
 	peak_output = 35
 

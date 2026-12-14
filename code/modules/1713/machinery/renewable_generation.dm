@@ -6,7 +6,6 @@
 /obj/structure/civ_generator/solar/panel
 	name = "photovoltaic panel"
 	desc = "A single framed photovoltaic module on a steel stand. Outdoor daylight supplies a little power to the cable grid; nothing at night."
-	icon = 'icons/obj/renewable_power.dmi'
 	icon_state = "solar_panel"
 	min_age = 7
 	peak_output = 10

@@ -7,8 +7,8 @@ to enable generation. Cut the cable before unfastening it with a wrench.
 
 Clear midday output is 30 PU. Morning and evening output is lower; wet, smog
 and extreme weather reduce it further. Indoors, night and unknown time labels
-produce no output. Charge accumulators during daylight for later use. The
-existing solar_screen DMI state represents the controller.
+produce no output. Charge accumulators during daylight for later use. Its
+sprite is `solar_array` in `icons/obj/solar_panels.dmi`.
 
 One shared scheduler supports at most 128 registered generators. Output expires
 after one second; delayed processing does not backfill missed generation.
