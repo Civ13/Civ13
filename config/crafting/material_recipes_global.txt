@@ -1274,6 +1274,8 @@ RECIPE: /material/plastic/,trash bag,/obj/item/weapon/storage/bag/trash,1,95,0,1
 RECIPE: /material/plastic/,plastic bag,/obj/item/weapon/storage/bag/plasticbag,0.75,95,0,1,storage,150,0,0,8,null
 RECIPE: /material/plastic/,plastic lunch box,/obj/item/weapon/storage/food_carrier/plastic_box,0.75,40,0,1,storage,0,0,0,8,null
 RECIPE: /material/plastic/,insulated lunch bag,/obj/item/weapon/storage/food_carrier/cooler_bag,1.5,80,0,1,storage,0,0,0,8,null
+RECIPE: /material/plastic/,vacuum sealer,/obj/structure/vacuum_sealer,3,120,1,1,storage,0,0,0,8,null
+RECIPE: /material/plastic/,roll of vacuum bags,/obj/item/vacuum_bag_roll,0.5,40,0,1,storage,0,0,0,8,null
 RECIPE: /material/plastic/,chip pack,/obj/item/weapon/storage/foodbox/chippack,0.4,35,0,1,storage,150,0,0,8,null
 
 //*****************| PLASTIC GAS MASKS |***************************
