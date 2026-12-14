@@ -52,6 +52,23 @@ A **dynamo** turns the drive of a mill wheel, windmill or engine shaft into powe
 
 A **turbo-alternator** turns boiler steam into up to 200 kW of cable power, and boilers can be fired by furnaces, geothermal wells or nuclear reactors. See [Steam & Nuclear Power](Guide_to_Steam_and_Nuclear_Power.md).
 
+## Portable generators
+
+A portable generator is carried like any other item and gives power wherever you set it down, so a new camp or workshop can run a few machines before it has a proper grid. All three need a crafting skill of 105.
+
+| Generator | Era and research | Built from | Output |
+| --- | --- | --- | --- |
+| Hand-crank generator | Early Modern, Electricity | 4 iron, a gear, a shaft, a bearing, 2 copper | 1 kW DC while someone cranks it |
+| Portable petrol generator | WW2, Combustion Engine | 8 steel, a shaft, 2 bearings, a spring, 3 copper, a wrench | 5 kW AC, about 10 hours on a full tank |
+| Folding solar kit | Modern, Automation | 6 electronics, 2 glass, 1 copper | 3 kW DC at midday under open sky, nothing at night |
+
+- **Set it down:** use it in hand and it goes on the tile in front of you. If a cable lies there it joins that cable; otherwise it lays its own short lead.
+- **Sockets:** machines on the tiles right next to it plug into its sockets with no wiring. You can also plug a [power strip](Guide_to_Electrical_Grids.md#power-strips) into it, or run cable on from its tile to feed more of the grid.
+- **Hand crank:** click it to turn the handle. Each turn keeps it going for 15 seconds, up to a minute ahead, and cranking makes you a little hungry.
+- **Petrol:** pour gasoline into it from any container, as an item or set down. The tank holds 10 litres and it burns about a litre an hour. Click it to pull the cord and again to stop it.
+- **Folding solar kit:** click it to switch it on. It follows the same daylight, weather and open-sky rules as the photovoltaic panel.
+- **Pack it up:** drag it onto yourself. Its lead and sockets go with it, and the petrol stays in the tank.
+
 ## Connect and operate
 
 1. Assemble and commission the battery. Use a wrench to secure it.

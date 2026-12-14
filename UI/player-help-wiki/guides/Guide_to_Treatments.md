@@ -231,13 +231,19 @@ works.
 
 - **Signs:** Pain inside the body after a heavy blow or wound.
 - **First aid:** Rest. Viable organs heal slowly on their own.
-- **Limits:** A destroyed organ does not heal; it must be replaced.
+- **Limits:** A destroyed organ does not heal; it must be replaced by a donor organ or a device. Devices do not heal on their own either.
 
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Bed rest | helps organs recover | from the start |
 | An X-ray machine | shows which organ is hurt and any shrapnel | Modern Medicine (1969) |
 | Surgery | repairs damaged organs | Field Surgery (313 B.C.) |
+| Glass eyes | fill empty eye sockets; they give no sight | Surgical Theory (1713) |
+| A pacemaker | helps a damaged heart pump and keeps it from running slow | Modern Medicine (1969) |
+| An artificial heart | replaces a failed heart; never rejected | Emergency Medicine (2013) |
+| Artificial kidneys | replace failed kidneys; never rejected | Emergency Medicine (2013) |
+| A retinal implant | gives blurry sight back after the eyes are lost | Emergency Medicine (2013) |
+| A cochlear implant | gives back hearing lost for good to blasts | Emergency Medicine (2013) |
 
 #### Tooth decay and lost teeth
 

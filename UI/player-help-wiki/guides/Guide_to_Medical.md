@@ -692,6 +692,21 @@ A surgeon with a medical skill of at least 150 fits a prosthesis by using it on 
 
 A hook holds tools and weapons, but it cannot grip a gun, surgical tools, a pen or a syringe. A jointed arm ends in a working hand that holds anything. A hook needs the arm above it: someone who lost the whole arm needs a wooden or jointed arm.
 
+### Artificial organs
+
+An artificial organ is fitted like a donor organ (see [Organ removal](#organ-removal)): open the body, take out the failed organ, and place the device in the empty place. A pacemaker and a cochlear implant go in beside the natural organs, so nothing has to come out for them.
+
+| Device | Research | Made from | What it does |
+| --- | --- | --- | --- |
+| Glass eyes | Surgical Theory | 1 glass | Fill empty eye sockets. They look like eyes but give no sight. |
+| Pacemaker | Modern Medicine | 2 electronics | Placed in the chest beside a damaged natural heart. A broken heart pumps 80% instead of 70%, a bruised one pumps fully, and the pulse never runs slow. |
+| Cochlear implant | Emergency Medicine | 2 electronics | Placed in the head. Gives back hearing lost for good to blasts and loud noise. It does not help someone born deaf. |
+| Retinal implant | Emergency Medicine | 3 electronics | Placed where the eyes were. Gives back sight, always a little blurry. |
+| Artificial heart | Emergency Medicine | 8 plastic | Replaces the heart. It pumps at a steady 90%, and drugs do not speed it up or slow it down. |
+| Artificial kidneys | Emergency Medicine | 6 plastic | Replace the kidneys, and take more damage before they fail. |
+
+The body never rejects a device, whatever the blood type, and a device does not spoil, so it can be made ahead and stored. A device does not heal on its own: treat its damage in surgery as you would a natural organ, or replace it.
+
 ### Shrapnel removal
 
 - Scalpel
