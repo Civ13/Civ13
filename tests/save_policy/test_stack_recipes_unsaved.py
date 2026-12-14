@@ -14,6 +14,12 @@ class StackRecipesUnsaved(unittest.TestCase):
         text = (ROOT / 'code/modules/persistence/derived_assets.dm').read_text(encoding='utf-8')
         self.assertIn('/obj/item/stack/material/persistence_runtime_var(key)\n\treturn key == "recipes" || ..()', text)
 
+    def test_recipes_are_a_runtime_field_of_materials(self):
+        # A saved item writes its /material datum whole; its recipe list came
+        # along. tests/save_policy/material_recipes_probe.dm checks it natively.
+        text = (ROOT / 'code/modules/persistence/derived_assets.dm').read_text(encoding='utf-8')
+        self.assertIn('/material/persistence_runtime_var(key)\n\treturn key == "recipes" || ..()', text)
+
     def test_new_and_the_recipe_list_rebuild_them(self):
         text = (ROOT / 'code/modules/materials/material_sheets.dm').read_text(encoding='utf-8')
         new = text[text.index('/obj/item/stack/material/New()'):]
