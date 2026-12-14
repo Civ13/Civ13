@@ -19375,6 +19375,7 @@
 ":power_beam_height": ["atom/A", "Returns the height of a ground-level dish's beam above the level's zero."],
 ":power_beam_transmitters": ["", "Returns the static list of power beam transmitters."],
 ":power_converters": ["", "Returns the static list of power converters in the world."],
+":power_current_line_factor": ["kind", "Returns the share of a line's AC loss that a grid carrying current kind loses."],
 ":power_current_text": ["kind", "Returns a player-facing name for a current kind."],
 ":power_grid_current": ["ac_capacity, dc_capacity, storage_capacity, follow_capacity, present, previous = 0", "Returns the current kind a grid carries from its live output by kind and the kinds connected."],
 ":power_grid_frequency": ["identity, demand, capacity, inertia", "Returns the frequency of an AC grid with this load, in Hz, or 0 when it is dead."],
