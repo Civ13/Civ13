@@ -12,7 +12,18 @@ Examine any cable to read its grid's current, voltage, line loss, rating, loadin
 
 An engine's generator is a dynamo (DC) unless you change it. With the engine off, right-click it and choose **Swap Generator (AC/DC)**. Examine an engine or generator to see what it gives.
 
-Most machines run on either kind. The **electroplating bath**, **electrolysis tank** and **chlor-alkali brine cell** need DC.
+Most machines run on either kind. The **electroplating bath**, **electrolysis tank** and **chlor-alkali brine cell** need DC. A **plug-in adapter** (Electricity, 1 copper) used on one of them lets it run on AC as well. It draws a tenth more power while it runs on the other kind, and stays fitted.
+
+### Choosing AC or DC
+
+| | AC | DC |
+| --- | --- | --- |
+| Distance | Steps up through transformers to medium and high voltage, which lose a hundredth and a ten-thousandth as much | Stays on low voltage until Power Electronics, but loses only seven tenths as much as AC on the same cable |
+| Storage | Lead-acid batteries need an inverter or motor-generator set | Batteries, cells and solar panels feed it directly |
+| Stability | Has a frequency that sags under overload, and grids must be in step to join | No frequency to keep |
+| Machines | Everything that runs on either kind | Also electrolysis and electroplating |
+
+AC wins for long lines from one big plant. DC suits a small battery or solar setup, a workshop with electrolysis, or, late on, an HVDC link for the longest runs.
 
 When AC and DC sources share one grid, the grid takes the kind with more live output. The smaller side stands idle and is not used. Nothing is damaged, and examine says which sources are idle. A lead-acid accumulator stores DC: it does not charge or discharge on an AC grid. A lithium-ion bank works on either.
 
@@ -75,7 +86,23 @@ All three devices sit on a cable and cut it there when open. Secure one on a cab
 
 When several devices on one grid would trip, only the one with the lowest setting opens.
 
-Fuse boxes, breakers and isolators can be **fixed to a wall** beside their cable: hold a hammer, right-click the device and choose **Fix to Wall**. The device hangs on the wall and stays on its cable. It can only be seen from inside the room, and a wrench cannot unfasten it until it is taken down the same way.
+Fuse boxes, breakers and isolators can be **fixed to a wall** beside their cable: hold a hammer, right-click the device and choose **Fix to Wall**. The device hangs on the wall and stays on its cable. It can only be seen from inside the room, and a wrench cannot unfasten it until it is taken down the same way. Once the cable feeding it is hidden under the floor, along the ceiling or in a chase in that wall, it hangs flush with no conduit down to the floor.
+
+## Switches
+
+Switches sit in a cable run like a fuse box and never trip. While a switch is off, everything fed through it goes dead: lights, outlets, pumps or machines. Secure one on a cable with a wrench, or fix it to a wall beside the cable. The [grid control panel](#power-electronics) lists and works them too.
+
+| Switch | Research | Built from | How it works |
+| --- | --- | --- | --- |
+| Line switch | Electricity | 2 copper | Click it to switch on or off |
+| Time switch | Electricity | 4 brass | On during the times of day set on its dial: Alt-click to pick them. As built it is on in the evening and at night |
+| Daylight switch | Consumer Electronics | 3 copper | On from dusk until morning, for street lamps and yard lights |
+
+Switching a time or daylight switch by hand holds it until the next change of the time of day. To work all the lights in one room without wiring, use a light switch instead (see [Light switches](Guide_to_Lighting.md#light-switches)).
+
+## Power strips
+
+A **power strip** (Electricity, 2 copper) plugs into a wall outlet, pole or distribution transformer within that point's reach. Set it down and secure it with a wrench. Machines on the tiles around it plug into it, and clicking it switches them all on or off at once. Switched off, those machines stay off rather than drawing from the outlet. A strip cannot plug into another strip.
 
 ## AC frequency
 
@@ -134,7 +161,8 @@ The rectenna turns the beam into DC, up to 500 kW. It delivers 85% when the two 
 
 ## Troubleshooting
 
-- **A machine says the grid carries the wrong current:** it needs DC (or AC). Feed it through a converter, or swap the engine's generator.
+- **A machine says the grid carries the wrong current:** it needs DC (or AC). Fit a plug-in adapter to it, feed it through a converter, or swap the engine's generator.
+- **Machines beside a power strip have no power:** check that the strip is switched on and that a wall outlet on a live cable is in reach of it.
 - **Batteries idle on an AC grid:** lead-acid accumulators are DC. Put them on a DC grid, and feed an AC grid from them through an inverter or motor-generator set.
 - **A converter or transformer does nothing:** examine it. It names the problem: switched off, no input cable behind it, input and output on one grid, wrong current, or the wrong voltage on one side.
 - **A machine beside MV or HV cable has no power:** machines draw only from low voltage. Use a distribution transformer on MV, or a substation first on HV.
