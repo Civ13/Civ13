@@ -539,7 +539,7 @@ Diving teaches swimming too, open water more than the shelf.
 
 The third row is the scuba kit: dive mask, scuba set and swim fins.
 
-Wear the mask and a scuba set with air in it, then **Dive** from the open sea as a free diver would. You breathe from the set, so there is no breath to hold, and you can reach **open water** at any skill. The deep still needs a hard dive suit. A full set lasts about 10 minutes, longer for a good swimmer who breathes calmly (about 14 minutes at swimming skill 200). If it runs dry you are back to holding your breath.
+Wear the mask and a scuba set with air in it, then **Dive** from the open sea as a free diver would. You breathe from the set, so there is no breath to hold, and you can reach **open water** at any skill. The deep needs a hard dive suit or a set filled with helitrox (see Gas mixes below). A full set lasts about 10 minutes, longer for a good swimmer who breathes calmly (about 14 minutes at swimming skill 200). If it runs dry you are back to holding your breath.
 
 **The bends.** Breathing compressed air in open water builds up in your body. Coming straight up after a long dive out there gives you **the bends**: aching joints, failing strength, harm to the body, and after a bad case your legs give way. It can kill if you ignore it. Lying down helps it pass. To avoid it:
 
@@ -548,13 +548,24 @@ Wear the mask and a scuba set with air in it, then **Dive** from the open sea as
 
 Short dives and dives on the shelf never give you the bends.
 
+### Gas mixes
+
+**Mixed-Gas Diving** research (it needs Scuba Diving and Utilities) unlocks the **gas blending panel** (15 steel). It fills a scuba set or a diving air bottle with a mix instead of plain air:
+
+- **Nitrox** builds up in your body half as fast as air in open water, so you can stay twice as long before you need a safety stop. Do not take it into the deep: the extra oxygen can give you a fit there, and you choke on the water.
+- **Helitrox** lets a scuba diver go down into **the deep**. It keeps your head clear down there, but the deep loads your body with helium. On the way back, stop in **open water** first (a deep stop) and then on the shelf. **Ascend Slowly** makes both stops for you. Coming straight up with helium in you gives you the bends just like nitrogen.
+
+Breathing plain air or nitrox in the deep, for example in a hard dive suit with an ordinary air bottle, makes you giddy: odd thoughts, slurred words and a stumble now and then. It wears off as soon as you rise or breathe helitrox.
+
+**Using the panel.** Make oxygen and helium at the gas works and carry them over in gas cylinders or gasbags. Use them on the panel to empty them into it, and cable it to power. Use the panel with an empty hand to choose air, nitrox or helitrox, then use a scuba set or diving air bottle on it to fill it. A full nitrox fill takes 20 oxygen and a full helitrox fill 40 helium. A tank holding another mix is emptied and filled fresh. The tank's name shows its mix, and a coloured band marks it: yellow and green for nitrox, brown and white for helitrox. Topping a mixed tank up with plain air anywhere else turns it back into air.
+
 ### Diving down through the sea
 
 The sea goes down storey by storey to its bottom, and you dive down through the water:
 
 - **Dive** (IC tab or the HUD down arrow) from deep water takes you one storey down. **Swim Up** (the HUD up arrow) takes you one storey up, and **Surface** brings you all the way up.
 - The farther from shore, the deeper the bottom. Near land it is two to four storeys down (the shelf); farther out it is open water down to about twelve storeys, then the deep and the abyss. Lakes are only a storey or three deep.
-- Free divers reach the shelf. Open water needs a swimming skill of 200, a scuba set or a diving bell. Below that only sealed suits go, and they wear past their rating.
+- Free divers reach the shelf. Open water needs a swimming skill of 200, a scuba set or a diving bell. The deep needs a sealed suit or a scuba set on helitrox. Sealed suits wear past their rating.
 - You see only a few tiles through the water: about five near the surface and less the deeper you go.
 - Anything you let go of under the water sinks to the bottom of its tile.
 - Ice closes the surface. Cut a hole in it to come up through.
