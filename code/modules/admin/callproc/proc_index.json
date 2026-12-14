@@ -17309,6 +17309,7 @@
 ":field_study_targets": ["mob/living/human/H", "Returns a list of nearby things H can study in the field, mapped to their research node ids."],
 ":figurehead_carvings_table": ["", "Returns the table of figurehead carvings with their icon files and states."],
 ":file2list": ["filename, seperator=\"\\n\"", "Splits the text of a file at separator and returns them in a list."],
+":filler_flash": ["datum/reagents/holder, reagent_id, units_per_blast = 3, cap = 12", "Blows holder's container up with blast amount scaled from reagent_id's units, capped at cap."],
 ":find_book_ok": ["obj/item/weapon/book/B", "Returns TRUE when book B can hold find records (any book but the tree book)."],
 ":find_cID": ["var/current = \"ckey\", var/currentvar = null", "Returns the computer ID recorded with the given ckey, ip or other identifier."],
 ":find_ckey": ["var/current = \"ip\", var/currentvar = null", "Returns the ckey recorded with the given ip, computer ID or other identifier."],
