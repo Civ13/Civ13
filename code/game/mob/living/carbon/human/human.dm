@@ -656,9 +656,12 @@ var/list/coefflist = list()
 		vessel.add_reagent("blood",species.blood_volume-vessel.total_volume)
 		fixblood()
 
-	// Fix up all organs.
-	// This will ignore any prosthetics in the prefs currently.
+	// Fix up all organs. Fitted prostheses and artificial organs are kept
+	// through the rebuild (region_travel_fitted.dm), repaired.
+	var/list/fitted = region_travel_fitted()
 	species.create_organs(src)
+	if (fitted)
+		region_travel_restore_fitted(fitted, TRUE)
 
 	never_set_faction_huds = TRUE
 	losebreath = FALSE

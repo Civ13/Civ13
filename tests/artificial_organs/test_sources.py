@@ -89,6 +89,14 @@ class Wiring(unittest.TestCase):
         # A vital organ is swapped without removed(), which would kill the body.
         self.assertNotIn('old.removed(', fitted)
 
+    def test_admin_revive_keeps_fitted(self):
+        revive = block(read('code/game/mob/living/carbon/human/human.dm'), '/mob/living/human/revive(')
+        keep = revive.index('var/list/fitted = region_travel_fitted()')
+        rebuild = revive.index('species.create_organs(src)')
+        refit = revive.index('region_travel_restore_fitted(fitted, TRUE)')
+        self.assertLess(keep, rebuild)
+        self.assertLess(rebuild, refit)
+
     def test_matrix_lists_them(self):
         matrix = json.loads(read('code/modules/medicine/treatment_matrix.json'))
         organ = next(a for a in matrix['ailments'] if a['id'] == 'organ_damage')
