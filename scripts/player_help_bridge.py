@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '931cc0886212204bc2291cdb3ed8f90eb999856e'
+WIKI_REVIEWED_REVISION = '762905f5b7787e4d0ebf85bc4ca3fe64ad0dd4fd'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -231,7 +231,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Resins_and_Fabrics.md': ('c53bb2ddb96ca835f5169abd6ce82bd1544782585b489e5a66db7af94d8693e7', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
     'guides/Guide_to_Space_Stations.md': ('705dc357bbbad38a17c6c0672d40691eab29c643d7b398ed3041a622cd386f38', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
     'guides/Guide_to_Underwater_Bases.md': ('dcdbb8a6c9327a068e4852b16a898fa15c85660ea9464a9e3dea1cd7142b6d97', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station'),
-    'guides/Guide_to_Rockets.md': ('b43a7f08ad4a310143992cd07b571d3381e6839ed32540bce32eb0c5d87e17c4', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
+    'guides/Guide_to_Rockets.md': ('6d6a9d672cf64792347bef9c49f8a26b32c78632fab0664d5fa6550d59870403', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Vehicle_Maintenance.md': ('4a74c030aab794245fc4e498dac07c2c132b969905c31e30426b2dd29b4f782f', 'vehicle maintenance repair repairs fix mend worn wear broken wheel wheels tyre tire tyres track tracks jack jacks battery crank headlight headlights car door window windshield panel fuel leak snow chains mud tyre run-flat grousers armour plate turret gun mount inspect vehicle inspect airship inspect train inspect ship inspect spacecraft inspect lander landing gear propeller rotor canopy airscrew bicycle motorcycle carriage thrusters lander legs engine bell'),
     'guides/Guide_to_Tool_Materials.md': ('274bb87ac2bc1363f9917679d0357cb024567b02c7b8b4f58fdbd003f92aa3a4', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks grease greasing castor oil'),
     'guides/Guide_to_Repairs_and_Wear.md': ('c3177a8fe42af0cd7c3d5fbaa5409f4b31a89f8c2b1ef4ef1b2fc372e9686953', 'repair repairs wear worn fix mend spare spares part parts replace fit fitting grease greasing lashing re-lash rehaft handle head joint joints peg pegs re-peg dowel refit retrofit engine action feed stoppage jam lames rings rivets lacing'),
