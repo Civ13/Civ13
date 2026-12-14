@@ -1,14 +1,14 @@
 // Multi-deck spacecraft (multi-deck vehicles plan, Phase 6;
-// code/modules/space/spacecraft.dm, code/modules/craft/turf_body.dm): a node
-// shaft joins a deck above or below to a ship, her decks move in one step on
-// her thrusters, in the lanes they hold the same slot on stacked planes, and
-// where she arrives she is lent a berth plane for a deck the place lacks.
+// code/modules/space/spacecraft.dm, orbit_decks.dm): a node shaft grows a
+// deck a storey over or under a ship, modules on it stand over her own, her
+// decks move in one step on her thrusters and go with her into the lanes and
+// to wherever she arrives.
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 64
-	maxy = 64
-	maxz = 12
+	maxx = 192
+	maxy = 192
+	maxz = 1
 	turf = /turf/floor/space/orbit
 	area = /area/caribbean/nomads/orbit
 	visibility = 0
@@ -16,10 +16,14 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/nomads/orbit/probe
+	lot_size = 64
 /obj/map_metadata/nomads/orbit/probe/New()
 	return
 /mob/living/human/naval_probe/New()
 	return
+/mob/living/human/naval_probe/movement_delay()
+	return 1
 var/naval_failures = 0
 var/naval_runtime_error = FALSE
 /proc/naval_check(condition, label)
@@ -35,10 +39,18 @@ var/naval_runtime_error = FALSE
 	anchored = TRUE
 	density = TRUE
 
-/proc/probe_count(z, path)
+// Turfs of path in lot.
+/proc/probe_count(lot, path)
 	. = 0
-	for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
+	for (var/turf/T in block(orbit_lot_turf(lot, 1, 1), orbit_lot_turf(lot, orbit_lot_size(), orbit_lot_size())))
 		if (istype(T, path))
+			.++
+
+// Deck floor pieces in lot.
+/proc/probe_deck_floors(lot)
+	. = 0
+	for (var/turf/T in block(orbit_lot_turf(lot, 1, 1), orbit_lot_turf(lot, orbit_lot_size(), orbit_lot_size())))
+		for (var/obj/structure/loft/habitat/orbit/F in T)
 			.++
 
 // Steps the chart until the ship has left the lanes or her token lies still.
@@ -49,21 +61,21 @@ var/naval_runtime_error = FALSE
 			return i
 	return 0
 
-/proc/probe_hull(z)
-	return probe_count(z, /turf/wall/habitat_shell) + probe_count(z, /turf/floor/habitat)
+/proc/probe_hull(lot)
+	return probe_count(lot, /turf/wall/habitat_shell) + probe_count(lot, /turf/floor/habitat)
 
 /proc/naval_checks()
-	var/alpha = orbit_claim_plane("station:civ:gaia:Alpha")
-	var/beta = orbit_claim_plane("station:civ:gaia:Beta")
-	naval_check(alpha == 2 && beta == 3, "two stations hold planes 2 and 3")
+	var/alpha = orbit_claim_lot("station:civ:gaia:Alpha")
+	var/beta = orbit_claim_lot("station:civ:gaia:Beta")
+	naval_check(alpha == 1 && beta == 2, "two stations hold lots 1 and 2")
 	var/datum/chart/orbit/C = orbit_chart()
 	var/datum/chart_token/station/SB = orbit_chart_station("station:civ:gaia:Beta")
 	var/datum/plane_pool/orbit/pool = orbit_pool()
 
-	// ---- A ship with a node grows a deck on a berth plane ----
-	var/obj/structure/habitat_core/node/N = habitat_unfold(locate(20, 20, alpha), "node", /obj/structure/habitat_core/node)
-	var/obj/structure/habitat_core/Q = habitat_unfold(locate(24, 20, alpha), "quarters")
-	var/obj/structure/chart_helm/orbit/helm = new(locate(19, 19, alpha))
+	// ---- A ship with a node grows a deck a storey over her ----
+	var/obj/structure/habitat_core/node/N = habitat_unfold(orbit_lot_turf(alpha, 20, 20), "node", /obj/structure/habitat_core/node)
+	var/obj/structure/habitat_core/Q = habitat_unfold(orbit_lot_turf(alpha, 24, 20), "quarters")
+	var/obj/structure/chart_helm/orbit/helm = new(orbit_lot_turf(alpha, 19, 19))
 	helm.helm_token()
 	var/datum/craft_body/turfs/spacecraft/B = helm.ship ? helm.ship.body : null
 	naval_check(B && !length(B.fault) && B.deck_count() == 1 && B.tile_count() == 45, "a node in her hull is no longer a fault ([B ? B.fault : "no ship"])")
@@ -72,21 +84,23 @@ var/naval_runtime_error = FALSE
 	H.open = TRUE
 	naval_check(spacecraft_carrying(get_turf(H)) == helm && isnull(orbit_deck_refusal(H, "up", null)), "an open hatch aboard her may grow a deck")
 	var/obj/structure/habitat_core/node/upper = orbit_add_deck(H, "up")
-	var/berth = orbit_plane_link(alpha, "up")
-	naval_check(upper && upper.z == berth && upper.x == 20 && upper.y == 20 && orbit_plane_owner(berth) == SPACECRAFT_BERTHS, "the new deck is on a berth plane lent above the station, not one of the station's ([berth])")
-	naval_check(!length(orbit_station_planes("civ:gaia:Alpha")) || orbit_station_planes("civ:gaia:Alpha").len == 1, "the station's planes are unchanged")
+	naval_check(upper && upper.storey_fitting == 1 && get_turf(upper) == get_turf(N) && orbit_lot_of(upper) == alpha, "the new deck is a storey over her node, where the node is")
+	naval_check(length(orbit_station_lots("civ:gaia:Alpha")) == 1, "the station's lots are unchanged")
 	var/obj/structure/deck_hatch/UH = upper.deck_hatch()
 	UH.open = TRUE
-	var/obj/structure/habitat_core/S = habitat_unfold(locate(16, 20, berth), "storage")
-	var/obj/structure/closet/crate/crate = new(locate(17, 20, berth))
-	var/mob/living/human/naval_probe/crew = new(locate(19, 21, berth))
+	naval_check(findtext(orbit_deck_refusal_at(orbit_lot_turf(alpha, 16, 20), 1, "storage", null), "right over"), "a module on her upper deck may not hang over open space")
+	var/obj/structure/habitat_core/S = orbit_deck_unfold(get_turf(Q), 1, "storage")
+	var/obj/structure/closet/crate/crate = new(orbit_lot_turf(alpha, 25, 20))
+	crate.storey_fitting_put(1)
+	var/mob/living/human/naval_probe/crew = new(get_turf(upper))
+	naval_check(S && crew.orbit_deck_move(1, orbit_lot_turf(alpha, 21, 21)) && storey_of(crew) == 1, "a storage module stands over her quarters, and her crew climbs up")
 	helm.helm_token()
 	B = helm.ship.body
-	naval_check(!length(B.fault) && B.deck_count() == 2 && B.cores.len == 4 && B.tile_count() == 90 && B.core_decks[upper] == 1 && B.core_decks[S] == 1, "the deck and the module docked to it join her: 2 decks, 4 modules, 90 tiles ([B.fault])")
-	naval_check(craft_at(locate(16, 20, berth)) == helm.ship && craft_at(locate(24, 20, alpha)) == helm.ship && !craft_at(locate(24, 20, berth)), "she is found from either deck and not from the space beside her upper deck")
+	naval_check(!length(B.fault) && B.deck_count() == 2 && B.cores.len == 4 && B.tile_count() == 45 && B.core_decks[upper] == 1 && B.core_decks[S] == 1, "the deck and the module on it join her: 2 decks, 4 modules, her hull still the 45 tiles of her main deck ([B.fault])")
+	naval_check(craft_at(orbit_lot_turf(alpha, 24, 20)) == helm.ship && !craft_at(orbit_lot_turf(alpha, 16, 20)), "she is found from her hull and not from the space beside it")
 	naval_check(findtext(helm.read_text(), "Decks: 2"), "the console counts her decks")
 	orbit_chart()
-	naval_check(C.stations.len == 2 && isnull(orbit_chart_station(SPACECRAFT_BERTHS)), "a berth plane is not charted as a station")
+	naval_check(C.stations.len == 2, "her decks chart nothing")
 	naval_check(UH.partner("down") == H && length(upper.deck_neighbours()), "her decks share air through the open shaft")
 
 	// ---- Thrusters move both decks ----
@@ -97,57 +111,48 @@ var/naval_runtime_error = FALSE
 		if (!helm.thrust_one())
 			break
 		moved++
-	naval_check(moved == 2 && N.x == 22 && Q.x == 26 && upper.x == 22 && upper.z == berth && S.x == 18 && crate.x == 19 && crew.x == 21 && crew.z == berth, "both decks move two tiles east with what stands on them")
-	naval_check(probe_hull(alpha) == 45 && probe_hull(berth) == 45 && istype(locate(14, 20, berth), /turf/floor/space/orbit), "space closes behind her on both decks")
+	naval_check(moved == 2 && N.x == 22 && Q.x == 26 && upper.x == 22 && upper.storey_fitting == 1 && S.x == 26 && crate.x == 27 && crate.storey_fitting == 1 && crew.x == 23 && storey_of(crew) == 1, "both decks move two tiles east with what stands on them")
+	naval_check(probe_hull(alpha) == 45 && !(locate(/obj/structure/loft/habitat/orbit) in orbit_lot_turf(alpha, 18, 20)) && (locate(/obj/structure/loft/habitat/orbit) in orbit_lot_turf(alpha, 27, 20)), "space closes behind her and her upper deck's floor is over her hull")
 	naval_check(UH.partner("down") == H, "her shaft still lines up")
-	var/obj/structure/probe_rock/rock = new(locate(25, 21, berth))
+	var/obj/structure/probe_rock/rock = new(orbit_lot_turf(alpha, 29, 21))
 	helm.thrust(EAST, 3)
-	naval_check(!helm.thrust_one() && N.x == 22 && findtext(B.last_refusal, "probe rock"), "a rock beside her upper deck stops her ([B.last_refusal])")
+	naval_check(!helm.thrust_one() && N.x == 22 && findtext(B.last_refusal, "probe rock"), "a rock beside her stops her ([B.last_refusal])")
 	qdel(rock)
 
-	// ---- The lanes stack for her decks ----
+	// ---- The lanes ----
 	var/datum/chart_token/T = helm.helm_token()
 	naval_check(T.lay_course(SB.x, SB.y, "Beta station") && helm.in_lanes(), "a course takes her into the lanes")
-	var/lanes = helm.z
-	var/lanes_up = orbit_plane_link(lanes, "up")
+	var/lanes = orbit_lot_of(helm)
 	var/list/slot = pool.slot_of(helm.ship_id)
-	naval_check(orbit_plane_owner(lanes) == "transit" && lanes_up && orbit_plane_owner(lanes_up) == "transit", "her decks are on two stacked lanes planes ([lanes], [lanes_up])")
-	naval_check(slot && pool.slot_owner(lanes_up, slot[2]) == "[helm.ship_id]#1", "her upper deck holds the same slot above")
-	naval_check(upper.z == lanes_up && S.z == lanes_up && crew.z == lanes_up && crate.z == lanes_up && N.z == lanes && Q.z == lanes, "both decks, crew and cargo went with her")
-	naval_check(!probe_hull(alpha) && isnull(orbit_plane_owner(berth)) && !orbit_plane_link(alpha, "up"), "the station is empty behind her and the berth plane is given back")
+	naval_check(orbit_lot_owner(lanes) == "transit" && slot && slot[1] == lanes, "she holds a slot in the lanes' lot ([lanes])")
+	naval_check(orbit_lot_of(upper) == lanes && upper.storey_fitting == 1 && orbit_lot_of(S) == lanes && orbit_lot_of(crew) == lanes && storey_of(crew) == 1 && orbit_lot_of(crate) == lanes && crate.storey_fitting == 1 && orbit_lot_of(Q) == lanes, "both decks, crew and cargo went with her")
+	naval_check(!probe_hull(alpha) && !probe_deck_floors(alpha), "the station is empty behind her")
 
 	// ---- A single-deck ship shares the lanes ----
-	var/obj/structure/habitat_core/solo = habitat_unfold(locate(40, 40, alpha), "quarters")
-	var/obj/structure/chart_helm/orbit/helm2 = new(locate(40, 39, alpha))
+	var/obj/structure/habitat_core/solo = habitat_unfold(orbit_lot_turf(alpha, 40, 40), "quarters")
+	var/obj/structure/chart_helm/orbit/helm2 = new(orbit_lot_turf(alpha, 40, 39))
 	helm2.propellant = 30
 	helm2.helm_token()
-	naval_check(isnull(helm2.depart()) && helm2.in_lanes() && solo.z == helm2.z, "a ship of one deck still leaves for the lanes")
+	naval_check(isnull(helm2.depart()) && helm2.in_lanes() && orbit_lot_of(solo) == orbit_lot_of(helm2), "a ship of one deck still leaves for the lanes")
 	var/list/slot2 = pool.slot_of(helm2.ship_id)
 	naval_check(slot2 && !(slot2[1] == slot[1] && slot2[2] == slot[2]), "in a slot of her own")
 
-	// ---- Arriving lends a berth plane above ----
+	// ---- Arriving ----
 	probe_passage(helm)
-	var/obj/structure/habitat_core/station = habitat_unfold(locate(33, 33, beta), "station")
-	var/obj/structure/docking_port/port = new(locate(33, 34, beta))
+	var/obj/structure/habitat_core/station = habitat_unfold(orbit_lot_turf(beta, 33, 33), "station")
+	var/obj/structure/docking_port/port = new(orbit_lot_turf(beta, 33, 34))
 	port.welcome = "everyone"
 	helm.party = "civ:gaia:Alpha"
 	var/arrived = helm.arrive()
-	var/beta_up = orbit_plane_link(beta, "up")
-	naval_check(arrived && helm.z == beta && beta_up && orbit_plane_owner(beta_up) == SPACECRAFT_BERTHS && upper.z == beta_up && crew.z == beta_up, "welcomed at a station with no deck above, she is lent a berth plane for her upper deck ([B.last_refusal])")
-	naval_check(isnull(pool.slot_of(helm.ship_id)) && !pool.slot_owner(lanes_up, slot[2]), "and gives back the slots of both her decks")
-	naval_check(probe_hull(beta) == 45 + 25 && probe_hull(beta_up) == 45 && !station.breaches() && N.x == upper.x && N.y == upper.y, "she lies off the station with her decks one over the other")
-
-	// ---- A station deck refuses a berth plane in use ----
-	var/obj/structure/habitat_core/node/SN = habitat_unfold(locate(48, 48, beta), "node", /obj/structure/habitat_core/node)
-	var/obj/structure/deck_hatch/SH = SN.deck_hatch()
-	SH.open = TRUE
-	naval_check(!spacecraft_carrying(get_turf(SH)) && findtext(orbit_deck_refusal(SH, "up", null), "Wait until she leaves"), "a station node under a plane lent to a ship cannot grow a deck onto it")
+	naval_check(arrived && orbit_lot_of(helm) == beta && orbit_lot_of(upper) == beta && upper.storey_fitting == 1 && storey_of(crew) == 1, "welcomed, she lies off the station with her upper deck over her ([B.last_refusal])")
+	naval_check(isnull(pool.slot_of(helm.ship_id)), "and gives back her slot")
+	naval_check(probe_hull(beta) == 45 + 25 && probe_deck_floors(beta) && !station.breaches() && N.x == upper.x && N.y == upper.y, "she lies off the station with her decks one over the other")
 
 	// ---- A restart ----
 	helm.drop_ship()
 	helm.helm_token()
 	B = helm.ship.body
-	naval_check(B.deck_count() == 2 && B.tile_count() == 90 && !length(B.fault), "her decks are found again from the helm where she lies")
+	naval_check(B.deck_count() == 2 && B.tile_count() == 45 && !length(B.fault), "her decks are found again from the helm where she lies")
 
 	// ---- Rules ----
 	var/obj/structure/habitat_core/node/top = orbit_add_deck(UH, "up")
@@ -158,17 +163,21 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/deck_hatch/T2H = top2 ? top2.deck_hatch() : null
 	if (T2H)
 		T2H.open = TRUE
-	var/obj/structure/habitat_core/node/top3 = T2H ? orbit_add_deck(T2H, "up") : null
+	naval_check(top2 && T2H && findtext(orbit_deck_refusal(T2H, "up", null), "at most 3 decks above"), "a ship grows at most three decks above her main deck")
+	var/obj/structure/habitat_core/node/below = orbit_add_deck(H, "down")
+	var/obj/structure/deck_hatch/BH = below ? below.deck_hatch() : null
+	if (BH)
+		BH.open = TRUE
 	helm.helm_token()
 	B = helm.ship.body
-	naval_check(top3 && B.deck_count() == 5 && findtext(B.fault, "at most 4") && findtext(helm.depart(), "at most 4"), "five decks are too many to fly ([B.fault])")
-	if (top3)
-		qdel(top3)
+	naval_check(below && B.deck_count() == 5 && findtext(B.fault, "at most 4") && findtext(helm.depart(), "at most 4"), "five decks are too many to fly ([B.fault])")
+	if (below)
+		qdel(below)
 	helm.helm_token()
 	B = helm.ship.body
 	naval_check(B.deck_count() == 4 && !length(B.fault), "four decks fly ([B.fault])")
-	for (var/i = 1, i <= 5, i++)
-		habitat_unfold(locate(upper.x, upper.y + 4 * i, upper.z), "storage")
+	for (var/i = 1, i <= 4, i++)
+		habitat_unfold(locate(N.x, N.y - HABITAT_MODULE_SPACING * i, N.z), "storage")
 	helm.helm_token()
 	B = helm.ship.body
 	naval_check(findtext(B.fault, "on one deck") && findtext(B.fault, "a station, not a ship"), "six modules on one deck are a station ([B.fault])")

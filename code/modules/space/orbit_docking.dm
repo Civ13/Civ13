@@ -95,7 +95,7 @@ var/global/list/orbit_docking_ports = list()
 // The party whose station this port belongs to, or null.
 /// Returns the party that owns the station this port stands on, or null.
 /obj/structure/docking_port/proc/owner()
-	return isturf(loc) ? orbit_station_party(z) : null
+	return isturf(loc) ? orbit_station_party(src) : null
 
 // TRUE when party may dock here.
 /// Returns TRUE when the port welcomes the given party.
@@ -276,7 +276,7 @@ var/global/list/orbit_docking_ports = list()
 	if (QDELETED(src) || !owner())
 		return FALSE
 	var/turf/B = berth_turf()
-	return B && orbit_capsule_site_clear(B.x, B.y, B.z)
+	return B && orbit_capsule_site_clear(B)
 
 // The capsule docked here, or null.
 /// Returns the capsule docked at the port's berth, or null.
@@ -505,7 +505,7 @@ var/global/list/orbit_docking_ports = list()
 	if (forced)
 		var/list/targets = ferry_choices(party_train_party_of(user), TRUE)
 		var/turf/T = targets[pick]
-		var/target = T ? orbit_station_party(T.z) : null
+		var/target = T ? orbit_station_party(T) : null
 		var/obj/structure/docking_port/P = T ? (locate(/obj/structure/docking_port) in T) : null
 		extra = orbit_point_defence_delay(P)
 		if (extra)
