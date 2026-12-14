@@ -607,7 +607,7 @@
 
 /obj/item/flashlight/lantern/rushlight
 	name = "rushlight"
-	desc = "A peeled rush dipped in fat, held in an iron nip on a wooden block. A cheap, short-lived light; dip it in fat again to keep it going."
+	desc = "A peeled rush dipped in fat, held in a split-stick nip on a wooden block. It gives a small, short-lived light. Dip it in fat or plant oil again to keep it going."
 	icon = 'icons/obj/light_fixtures.dmi'
 	icon_state = "rushlight"
 	on_state = "rushlight_on"
@@ -621,7 +621,7 @@
 	max_fuel = 1200
 	turn_on_sound = 'sound/effects/woodhit.ogg'
 	empty_message = "has burnt down to the nip"
-	refuel_reagents = list("lard" = 120, "fat_oil" = 240)
+	refuel_reagents = list("lard" = 120, "fat_oil" = 240, "olive_oil" = 180, "sunflower_oil" = 180, "linseed_oil" = 180, "cornoil" = 180)
 
 #undef LIGHT_FIXTURE_TICK
 #undef LIGHT_FIXTURE_TICK_SECONDS

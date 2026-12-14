@@ -57,7 +57,7 @@ var/global/snowfall_snowy_cursor = 1
 
 /// Returns TRUE when this turf is dirt or grass and so can hold fallen snow.
 /turf/proc/snowfall_ground_eligible()
-	return type == /turf/floor/dirt || type == /turf/floor/grass
+	return type == /turf/floor/dirt || type == /turf/floor/dirt/cut_grass || type == /turf/floor/grass
 
 /// Returns TRUE when this turf is outdoors, uncovered and open to snowfall.
 /turf/proc/snowfall_ground_exposed()

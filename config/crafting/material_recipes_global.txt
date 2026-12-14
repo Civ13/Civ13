@@ -2250,7 +2250,7 @@ RECIPE: /material/clay/,clay oil lamp,/obj/item/flashlight/lantern/clay_oil_lamp
 RECIPE: /material/clay/,wall lamp bracket,/obj/structure/light_fixture/wall_oil_lamp,2,60,0,1,lighting,0,0,0,8,null
 RECIPE: /material/bronze/,hanging bronze lamp,/obj/structure/light_fixture/hanging_bronze_lamp,4,90,1,1,lighting,0,0,0,8,null
 RECIPE: /material/bronze/,bronze lampstand,/obj/structure/light_fixture/bronze_lampstand,5,90,1,1,lighting,0,0,0,8,null
-RECIPE: /material/iron/,rushlight,/obj/item/flashlight/lantern/rushlight,1,20,0,1,lighting,0,0,0,8,null
+RECIPE: /material/wood/,rushlight,/obj/item/flashlight/lantern/rushlight,1,20,0,1,lighting,0,0,0,8,null
 RECIPE: /material/iron/,candlestick,/obj/item/candle_holder,1,30,0,1,lighting,0,0,0,8,null
 RECIPE: /material/iron/,candle sconce,/obj/structure/light_fixture/candle_sconce,1,45,0,1,lighting,0,0,0,8,null
 RECIPE: /material/iron/,pricket stand,/obj/structure/light_fixture/pricket_stand,3,60,1,1,lighting,0,0,0,8,null

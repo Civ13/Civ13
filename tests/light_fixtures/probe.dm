@@ -107,6 +107,11 @@ var/global/lf_failures = 0
 		lf_check("candlestick still lit", CS.lit ? 1 : 0, 1)
 		CS.put_out()
 
+		// Rushlight: a cheap early light fatted with lard or plant oil.
+		var/obj/item/flashlight/lantern/rushlight/RL = new(locate(9, 3, 1))
+		lf_check("rushlight takes plant oil", RL.refuel_reagents["olive_oil"], 180)
+		lf_check("rushlight takes lard", RL.refuel_reagents["lard"], 120)
+
 		// Build guards: ceiling needs a roof, wall needs a wall in front.
 		var/mob/lf_builder/H = new(locate(5, 8, 1))
 		H.dir = NORTH
