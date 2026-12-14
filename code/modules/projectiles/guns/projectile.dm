@@ -289,13 +289,17 @@
 		qdel(C)
 		return
 	if (!C.BB)
-		var/obj/item/H = C.heap_find(T)
+		var/obj/item/H = C.heap_find(T, src)
 		if (H)
 			if (H.heap_count < CASINGS_PER_TILE)
 				H.heap_add(1)
 			qdel(C)
 			return
 	C.loc = T
+	// Fired up on a storey, the casing falls on that storey's floor.
+	var/storey = storey_of(src)
+	if (storey && loft_at(T, storey))
+		C.loft_item_put_up(storey)
 	C.randomrotation()
 
 // Called only after a casing transfer into the internal loaded list.

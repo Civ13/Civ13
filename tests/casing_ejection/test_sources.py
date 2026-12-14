@@ -28,7 +28,7 @@ class CasingEjectionSources(unittest.TestCase):
         proc = body(read('code/modules/projectiles/guns/projectile.dm'),
                     '/obj/item/weapon/gun/projectile/proc/drop_casing(')
         spent = proc.index('if (!C.BB)')
-        self.assertLess(spent, proc.index('C.heap_find(T)', spent))
+        self.assertLess(spent, proc.index('C.heap_find(T, src)', spent))
         self.assertIn('if (H.heap_count < CASINGS_PER_TILE)', proc)
         self.assertRegex(read('code/__defines/gun.dm'), r'#define CASINGS_PER_TILE \d+')
 

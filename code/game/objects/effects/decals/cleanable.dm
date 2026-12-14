@@ -15,6 +15,7 @@
 	cleanables += src
 	cleanable_cell_file()
 	if (!restoring)
+		storey_made_settle() // storey_world_queries.dm: made up on a storey, it stays there
 		cleanable_pile_note()
 	schedule_environment_decay()
 
@@ -30,6 +31,12 @@
 		schedule_decay(decay_timer)
 
 // Legacy custom saves export tmp vars unless explicitly excluded.
+// A decal up on a storey keeps its storey in a save.
+/obj/effect/decal/cleanable/get_saved_vars()
+	. = ..()
+	if (storey_fitting)
+		. |= "storey_fitting"
+
 /obj/effect/decal/cleanable/persistence_runtime_var(key)
 	if (key == "decay_deadline" || key == "decay_index")
 		return TRUE
@@ -39,6 +46,8 @@
 
 /obj/effect/decal/cleanable/after_load()
 	..()
+	if (storey_fitting)
+		storey_fitting_loaded()
 	unregister_decay()
 	cleanable_cell_file()
 	cleanable_pile_note()

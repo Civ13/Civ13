@@ -222,7 +222,7 @@ class FireOnStoreys(unittest.TestCase):
         self.assertLess(work.index('if (level)\n\t\t// The ground under a storey does not burn with it.'), work.index('//burn floors'))
         # The storey code reads the fire's storey like any fitting's.
         lofts = (ROOT / 'code/modules/multiz/loft_storeys.dm').read_text(encoding='utf-8')
-        self.assertIn('istype(A, /obj/effect/flooding) || istype(A, /obj/effect/fire))', lofts)
+        self.assertIn('istype(A, /obj/effect/flooding) || istype(A, /obj/effect/fire) || istype(A, /obj/effect/decal/cleanable))', lofts)
         for needed in ('/proc/storey_fire_floor(turf/T, storey)', '/proc/storey_fire_can_catch(turf/T, storey)',
                        '/obj/effect/fire/proc/storey_fire_spread()', 'storey_fire_mark_spent(T, storey)',
                        '!floor.wooden || floor.earth_bound'):

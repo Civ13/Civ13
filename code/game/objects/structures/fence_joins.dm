@@ -37,10 +37,10 @@
 	var/turf/T = get_step(src, direction)
 	if (!T)
 		return FALSE
-	for (var/obj/structure/grille/G in T)
+	for (var/obj/structure/grille/G in storey_contents(T, src))
 		if (G != src && G.fence_joins())
 			return TRUE
-	for (var/obj/structure/simple_door/fence/D in T)
+	for (var/obj/structure/simple_door/fence/D in storey_contents(T, src))
 		if (QDELETED(D))
 			continue
 		// A gate joins along the line it is hung on.

@@ -88,11 +88,11 @@
 				if (C.wall && !C.incomplete && !QDELETED(C))
 					return TRUE
 		if ("door")
-			return (locate(/obj/structure/simple_door) in T) ? TRUE : FALSE
+			return storey_locate_at(/obj/structure/simple_door, T, 0) ? TRUE : FALSE
 		if ("window")
-			return ((locate(/obj/structure/window_frame) in T) || (locate(/obj/structure/window) in T)) ? TRUE : FALSE
+			return (storey_locate_at(/obj/structure/window_frame, T, 0) || storey_locate_at(/obj/structure/window, T, 0)) ? TRUE : FALSE
 		if ("pillar")
-			return ((locate(/obj/structure/roof_support) in T) || (locate(/obj/structure/mine_support) in T)) ? TRUE : FALSE
+			return (storey_locate_at(/obj/structure/roof_support, T, 0) || storey_locate_at(/obj/structure/mine_support, T, 0)) ? TRUE : FALSE
 		if ("stairs")
 			for (var/obj/covers/C in T)
 				if (C.stairs && !QDELETED(C))
