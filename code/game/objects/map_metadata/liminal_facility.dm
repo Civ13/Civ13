@@ -176,6 +176,7 @@
 	return TRUE
 
 /datum/job/civilian/liminal_surveyor
+	loadout_preview = FALSE // equip() issues kit through the facility's era policy
 	title = "Facility Surveyor"
 	spawn_location = "JoinLateLiminal"
 	allowed_maps = list(MAP_LIMINAL_FACILITY)

@@ -116,6 +116,20 @@ add('picker-colours', 'picker.tmpl', { message: 'Choose a dye for the sleeves. L
   { id: 3, name: 'madder red', swatches: ['#a8342c'] },
   { id: 4, name: 'woad blue', swatches: ['#3e5a86'] },
 ] }, 'Dye', [470, 466]);
+// The side pane: a click shows a row there, the pane's button answers. The game sends the figure's sprites as files.
+add('picker-roles', 'picker.tmpl', { message: 'Choose an available role. Round duration: 12 minutes. Autobalance: 4 Northmark 3 Southreach.', usual: 0, options: [
+  { id: 1, name: 'Northmark Sergeant', desc: '', details: ['Northmark', '1 active', '1/2 slots filled'], swatches: ['#4a6a4a'] },
+  { id: 2, name: 'Northmark Rifleman', desc: '', details: ['Northmark', '3 active'], swatches: ['#4a6a4a'] },
+  { id: 3, name: 'Northmark Corpsman', desc: '', details: ['Northmark', '0 active', '0/2 slots filled'], swatches: ['#4a6a4a'] },
+  { id: 4, name: 'Southreach Marksman', desc: 'Scharfschutze', details: ['Southreach', '1 active', '1/1 slots filled'], swatches: ['#6a4a3a'], why: 'Every slot is filled' },
+], detail: { id: 1, confirm: 'Join as Northmark Sergeant',
+  views: [{ label: 'Front', layers: [] }, { label: 'Back', layers: [] }],
+  notes: ['You are a Northmark Sergeant. Lead your squad across the river and hold the mill.'],
+  chips: ['Rifle: good', 'Pistol: good', 'Machinegun: low'],
+  groups: [
+    { title: 'Worn', items: [{ name: 'steel helmet' }, { name: 'field tunic' }, { name: 'leather gloves' }, { name: 'marching boots' }] },
+    { title: 'Carried', items: [{ name: 'service rifle' }, { name: 'sidearm' }, { name: 'ammunition pouches' }, { name: 'field radio' }] },
+    { title: 'In the ammunition pouches', items: [{ name: 'rifle magazine', count: 4 }, { name: 'bandage', count: 2 }] }] } }, 'Join round', [860, 720]);
 add('vending', 'vending_machine2.tmpl', { company: 'Dawnward Trading', moneyin: 12, currency_name: 'silver', currency_short: 'sp', mode: 0, products: [{ key: 1, name: 'Bread loaf', price: 2, amount: 8 }, { key: 2, name: 'Iron hatchet', price: 14, amount: 1 }, { key: 3, name: 'Linen shirt', price: 6, amount: 0 }] });
 add('recruitment', 'recruitment_station.tmpl', {
   station: 1, bound: 1, supported: 1, faction: 'Dawnward Guild', motto: 'Build together, discover together', summary: 'Open to anyone who speaks Common and has Crafting 3.', expiry_days: 3, can_unbind: 1, can_review: 1,

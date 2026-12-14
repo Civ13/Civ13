@@ -316,7 +316,8 @@
 		message += " Autobalance: [autobalance]."
 	if (length(unavailable_sides))
 		message += " No roles available for [english_list(unavailable_sides)]."
-	var/selected_job = pick_option(src, message, "Join round", late_join_rows(join_jobs))
+	// The side pane shows each role's character in its starting kit (job_preview.dm).
+	var/selected_job = pick_option(src, message, "Join round", late_join_rows(join_jobs), details = new /datum/picker_details/job_loadout(join_jobs))
 	if (!selected_job || !(selected_job in join_jobs) || !lobby_join_admission_current() || join_mode != lobby_join_mode())
 		return FALSE
 	// Rerun admission and rebuild the filtered titles after the yielding prompt.

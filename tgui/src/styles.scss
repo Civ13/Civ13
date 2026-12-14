@@ -287,9 +287,39 @@ button.rs-row-main { cursor: pointer; }
 .pick-text strong { font-size: 14px; }
 .pick-desc { font-size: 12.5px; line-height: 1.35; color: var(--civ-dim); overflow-wrap: anywhere; }
 .pick-details { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-.pick-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding: 6px 0; background: var(--civ-bg); }
+.pick-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 0; background: var(--civ-bg); }
 .pick-cancel { font: inherit; color: var(--civ-text); background: var(--civ-chip); border: 1px solid var(--civ-line); border-radius: 3px; padding: 5px 16px; cursor: pointer; }
 .pick-cancel:hover:not(:disabled) { border-color: var(--civ-accent); }
+.pick-wide { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-auto-rows: min-content; column-gap: 12px; align-items: start; }
+.pick-wide > .pick-message, .pick-wide > .pick-foot { grid-column: 1 / -1; }
+.pick-wide > .pick-search, .pick-wide > .pick-list, .pick-wide > .kit-hint { grid-column: 1; }
+.pick-wide .pick-row-off { cursor: pointer; }
+.pick-wide .pick-row-compact .pick-text { flex-direction: column; align-items: flex-start; gap: 2px; }
+.pick-row-shown, .pick-row-shown:hover:not(:disabled) { background: #4a3b22; border-color: var(--civ-highlight); }
+.pick-pane { grid-column: 2; grid-row: 2 / span 3; position: sticky; top: 8px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 175px); overflow-y: auto; padding: 10px 12px; background: var(--civ-panel); border: 1px solid var(--civ-line); border-radius: 4px; }
+.pick-pane h2 { margin: 0; font-size: 17px; color: var(--civ-highlight); overflow-wrap: anywhere; }
+.pick-pane h3 { margin: 0 0 3px; font-size: 12px; font-weight: normal; text-transform: uppercase; letter-spacing: .06em; color: var(--civ-dim); }
+.pick-pane p { margin: 0; }
+.pick-pane-waiting { opacity: .7; }
+.pick-note { font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.pick-figure { display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--civ-bg); border: 1px solid var(--civ-line-soft); border-radius: 4px; }
+.pick-figure-stack { position: relative; flex: none; display: block; overflow: hidden; }
+.pick-figure-stack img { display: block; image-rendering: pixelated; }
+.pick-sides { flex: none; display: flex; flex-direction: column; gap: 4px; }
+.pick-brief { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.pick-sides button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px 6px 3px; font: inherit; font-size: 11px; color: var(--civ-dim); background: var(--civ-panel); border: 1px solid var(--civ-line-soft); border-radius: 3px; cursor: pointer; }
+.pick-sides button:hover, .pick-sides button:focus-visible { border-color: var(--civ-accent); }
+.pick-sides .pick-side-on { color: var(--civ-text); border-color: var(--civ-highlight); }
+.pick-group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 3px 8px; margin: 0; padding: 0; list-style: none; }
+.pick-group li { display: flex; align-items: center; gap: 6px; min-height: 36px; min-width: 0; font-size: 13px; }
+.pick-group li > span:not(.pick-pic) { min-width: 0; overflow-wrap: anywhere; }
+.pick-group .pick-pic { width: 36px; height: 36px; }
+.pick-group .pick-pic img, .pick-group .pick-stack { width: 32px; height: 32px; }
+.pick-group .pick-layer, .pick-group .pick-tint { background-size: 32px 32px; mask-size: 32px 32px; -webkit-mask-size: 32px 32px; }
+.pick-count { flex: none; color: var(--civ-dim); }
+.pick-go { font: inherit; font-weight: bold; color: var(--civ-bg); background: var(--civ-accent); border: 1px solid var(--civ-accent); border-radius: 3px; padding: 6px 18px; cursor: pointer; }
+.pick-go:hover:not(:disabled) { background: var(--civ-highlight); border-color: var(--civ-highlight); }
+.pick-go:disabled { opacity: .5; cursor: default; }
 
 // Crafting window: recipe list on the left, the selected recipe's card on the right.
 .craft { display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 80px); min-height: 420px; }

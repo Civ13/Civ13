@@ -99,6 +99,16 @@ if (!picked || !still_in_reach(user))
 - A dyed or layered picture is `picker_layers(list(list(icon file, icon state,
   "#rrggbb" or null), ...))`, bottom layer first. The window stacks and tints
   the plain sprites, so never build an icon at run time for a picker row.
+- A choice that needs more than a row gets a side pane: pass
+  `details = <a /datum/picker_details>` and return the pane's contents from
+  its `detail_for(user, option)`. A click then shows the row in the pane and
+  the button in the window's foot answers. The pane can hold figures (stacks
+  of sprites, front and back), notes, chips and grouped things with counts;
+  the comment above `/datum/picker_details` lists the fields. The lobby role
+  picker uses it (`code/game/jobs/job_preview.dm`): each role shows the
+  character in its starting kit, the kit itself, its briefing and its strong
+  and weak stats. Never flatten a dressed body with `getFlatIcon()` for a
+  pane; send the sprites and let the window stack them.
 - Names must be unique within one call. Recheck range and state after the
   call returns, as after any `input()`.
 - A browser that cannot run the modern screen, and an agent-controlled
@@ -106,6 +116,9 @@ if (!picked || !still_in_reach(user))
 - Keep plain prompts for yes/no questions and typed text or numbers.
 - `python3 tests/ecology_spawning/run_linux.py . tests/tgui/picker_probe.dm`
   checks the picker on the real engine without a client.
+- `python3 tests/ecology_spawning/run_linux.py . tests/tgui/role_picker_probe.dm`
+  does the same for the side pane and the role previews, and checks that the
+  stacked sprites give the same picture as the game's own flattened body.
 
 ### Second choice: a screen of its own
 
