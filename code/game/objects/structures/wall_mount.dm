@@ -186,7 +186,7 @@ WALL_MOUNT_VERB(/obj/structure/shower)
 		return "There is no wall on that side to fix \the [src] to."
 	if (!wall_mount_faces(side))
 		return "\The [src] cannot back onto that wall."
-	for (var/obj/structure/S in loc)
+	for (var/obj/structure/S in storey_contents(loc, src))
 		if (S != src && S.wall_mount_dir == side)
 			return "\The [S] is already fixed to that wall."
 	return null

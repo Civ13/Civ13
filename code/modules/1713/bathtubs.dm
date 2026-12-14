@@ -65,7 +65,7 @@
 		if (T.density)
 			continue
 		var/taken = FALSE
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in storey_contents(T, M))
 			if (L != M)
 				taken = TRUE
 				break

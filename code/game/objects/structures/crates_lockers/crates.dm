@@ -134,7 +134,7 @@
 /obj/structure/closet/crate/large/close()
 	. = ..()
 	if (.)//we can hold up to one large item
-		for (var/obj/structure/S in loc)
+		for (var/obj/structure/S in storey_contents(loc, src))
 			if (S == src)
 				continue
 			if (!S.anchored)

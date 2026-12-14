@@ -112,7 +112,7 @@
 		return FALSE
 	if (late_medicine_in_bed(H))
 		return TRUE
-	return H.lying && isturf(H.loc) && (locate(/obj/structure/table) in H.loc)
+	return H.lying && isturf(H.loc) && (storey_locate(/obj/structure/table, H.loc, H))
 
 /// Returns the patient in position for the X-ray, or null.
 /obj/structure/late_medicine/xray/proc/patient()

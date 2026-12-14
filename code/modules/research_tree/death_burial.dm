@@ -127,10 +127,10 @@
 
 // Before a grave is filled: the earth will not take a desecrated body.
 /obj/structure/religious/grave/proc/burial_refuses()
-	for (var/mob/living/human/H in loc)
+	for (var/mob/living/human/H in storey_contents(loc, src))
 		if (H.body_unburiable())
 			return TRUE
-	for (var/obj/structure/closet/coffin/C in loc)
+	for (var/obj/structure/closet/coffin/C in storey_contents(loc, src))
 		for (var/mob/living/human/H in C)
 			if (H.body_unburiable())
 				return TRUE

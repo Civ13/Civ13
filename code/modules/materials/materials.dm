@@ -120,7 +120,7 @@ var/list/material/name_to_material
 	target_stack.use(1)
 	var/obj/item/stack/S = new rod_product(get_turf(user))
 	S.add_fingerprint(user)
-	for(var/obj/item/stack/T in get_turf(user))
+	for(var/obj/item/stack/T in storey_contents(get_turf(user), user))
 		if(T == src)
 			T.merge(src)
 

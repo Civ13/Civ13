@@ -113,7 +113,7 @@
 	// A stowed inlet cannot use the normal turf lookup. Keep only a lead
 	// still recorded by its own frame's cable, and keep the inlet idle.
 	if (!powersource && anchored && istype(src, /obj/structure/civ_generator/shore_port/inlet) && istype(loc, /obj/structure/boathouse_stored_tile) && wiring_frame?.loc == loc)
-		for (var/obj/structure/cable/C in loc)
+		for (var/obj/structure/cable/C in storey_contents(loc, src))
 			if (C.wiring_frame == wiring_frame && (src in C.connections))
 				powersource = C
 				break

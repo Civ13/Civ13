@@ -157,7 +157,7 @@
 			return FALSE
 		// A trapdoor never opens under someone (trapdoors.dm), or under heavy
 		// furniture (trapdoor_covers.dm); the castle drop trapdoor is the one made to.
-		if (want_open && D.is_trapdoor() && ((locate(/mob/living) in D.loc) || trapdoor_heavy_cover(D)))
+		if (want_open && D.is_trapdoor() && ((storey_locate(/mob/living, D.loc, D)) || trapdoor_heavy_cover(D)))
 			return FALSE
 		if (want_open)
 			D.Open()
@@ -605,7 +605,7 @@
 	update_icon()
 	playsound(get_turf(src), 'sound/effects/thud.ogg', 70, TRUE)
 	visible_message(SPAN_DANGER("Stones crash down from \the [src]!"))
-	for (var/mob/living/L in get_turf(src))
+	for (var/mob/living/L in storey_contents(get_turf(src), src))
 		if (L.stat == DEAD || isobserver(L))
 			continue
 		if (ishuman(L))

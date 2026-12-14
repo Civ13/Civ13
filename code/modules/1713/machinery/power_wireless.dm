@@ -218,7 +218,7 @@
 /obj/structure/power_beam_transmitter/proc/beam_cable()
 	if (!anchored || !isturf(loc))
 		return null
-	for (var/obj/structure/cable/C in loc)
+	for (var/obj/structure/cable/C in storey_contents(loc, src))
 		if (!QDELETED(C) && C.conducts())
 			return C
 	return null
@@ -228,7 +228,7 @@
 	if (!istype(H) || H.incapacitated() || !within_reach(H, src))
 		return
 	if (is_tool(W, TOOL_WRENCH))
-		if (!anchored && !(locate(/obj/structure/cable) in loc))
+		if (!anchored && !(storey_locate(/obj/structure/cable, loc, src)))
 			to_chat(H, "It needs a cable under it.")
 			return
 		toggle_anchor(H)

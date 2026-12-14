@@ -243,7 +243,7 @@
 /// Moves mobs on the outhouse tile inside, up to its capacity, given stored_units already inside.
 /obj/structure/toilet/outhouse/proc/store_mobs(var/stored_units)
 	var/added_units = FALSE
-	for (var/mob/living/M in loc)
+	for (var/mob/living/M in storey_contents(loc, src))
 		if (M.buckled || M.pinned.len)
 			continue
 		if (stored_units + added_units + M.mob_size > storage_capacity)

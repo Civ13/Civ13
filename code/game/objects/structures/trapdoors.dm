@@ -137,7 +137,7 @@
 // Opening it under someone would drop them, so it stays shut while anyone
 // stands on it.
 /obj/structure/simple_door/key_door/anyone/trapdoor/canOpen(mob/user)
-	if (!state && (locate(/mob/living) in loc) && trapdoor_stood_on(src))
+	if (!state && (storey_locate(/mob/living, loc, src)) && trapdoor_stood_on(src))
 		if (user)
 			to_chat(user, SPAN_WARNING((user.loc == loc) ? "You are standing on \the [src]. Step off it first." : "Someone is standing on \the [src]."))
 		return FALSE

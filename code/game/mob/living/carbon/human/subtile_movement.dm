@@ -505,7 +505,7 @@
 			return FALSE
 		if (map && map.check_caribbean_block(src, T))
 			return FALSE
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in storey_contents(T, src))
 			if (M != src && M.density && !swap_passable(M))
 				return FALSE
 	return TRUE

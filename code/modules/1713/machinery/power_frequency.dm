@@ -153,7 +153,7 @@
 /obj/structure/synchroscope/proc/watched_device()
 	if (!anchored || !isturf(loc))
 		return null
-	for (var/obj/structure/power_protection/D in loc)
+	for (var/obj/structure/power_protection/D in storey_contents(loc, src))
 		if (D.hand_switch)
 			return D
 	return null

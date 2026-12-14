@@ -523,7 +523,7 @@
 // not crap_inside: that flag is only set for mobs with a client and can stay
 // TRUE after a logout or restart, which sent every later poo into nullspace.
 /mob/living/human/proc/excrement_target_mob()
-	for (var/mob/living/L in loc)
+	for (var/mob/living/L in storey_contents(loc, src))
 		if (L != src)
 			return L
 	return null

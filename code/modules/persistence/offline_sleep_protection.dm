@@ -65,7 +65,7 @@
 /obj/structure/bed/proc/offline_sleeper_here()
 	if (!isturf(loc))
 		return null
-	for (var/mob/living/human/H in loc)
+	for (var/mob/living/human/H in storey_contents(loc, src))
 		if (H.offline_sleep_protected())
 			return H
 	return null

@@ -170,7 +170,7 @@
 	return FALSE
 
 /obj/structure/cable/hidden_run_changed()
-	for (var/obj/structure/power_protection/P in loc)
+	for (var/obj/structure/power_protection/P in storey_contents(loc, src))
 		P.update_icon()
 
 /// Returns TRUE when the device is secured on the cable on its tile.

@@ -58,7 +58,7 @@
 				to_chat(user, SPAN_NOTICE("Remove the cables first."))
 				return
 		if (istype(src, /obj/structure/table)) // Convoluted way of not allowing to pull flipped tables onto other flipped tables to bypass barrier stacking checks during same turf flipping.
-			for (var/obj/structure/table/T in get_turf(src))
+			for (var/obj/structure/table/T in storey_contents(get_turf(src), src))
 				if (T != src && T.anchored)
 					to_chat(user, SPAN_WARNING("You can't anchor \the [src] here, there's already \a [T] anchored here."))
 					return
@@ -361,7 +361,7 @@
 		to_chat(M, SPAN_DANGER("You topple as you are shaken off \the [src]!"))
 		climbers.Cut(1,2)
 
-	for (var/mob/living/M in get_turf(src))
+	for (var/mob/living/M in storey_contents(get_turf(src), src))
 		if (M.lying) return //No spamming this on people.
 
 		M.Weaken(3)

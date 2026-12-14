@@ -215,7 +215,7 @@
 			var/dir_sum = FALSE
 			for (var/direction in list(1,2,4,8,5,6,9,10))
 				var/skip_sum = FALSE
-				for (var/obj/structure/window/W in loc)
+				for (var/obj/structure/window/W in storey_contents(loc, src))
 					if (W.dir == direction) //So smooth tables don't go smooth through windows
 						skip_sum = TRUE
 						continue

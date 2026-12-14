@@ -151,7 +151,7 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 		return null
 	var/needed = arcane_bless_costs[clamp(I.arcane_bless_tier + 1, 1, ARCANE_BLESS_MAX)]
 	var/list/picked = list()
-	for (var/obj/item/S in altar.loc)
+	for (var/obj/item/S in storey_contents(altar.loc, altar))
 		if (needed <= 0)
 			break
 		if (S == I || S.anchored || QDELETED(S) || S.magic_repo_id)

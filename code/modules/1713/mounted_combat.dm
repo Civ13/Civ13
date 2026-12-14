@@ -159,7 +159,7 @@
 		var/turf/T = get_step(user, d)
 		if (!T)
 			continue
-		for (var/mob/living/human/N in T)
+		for (var/mob/living/human/N in storey_contents(T, user))
 			if (N == user || N.dir != user.dir || N.stat != CONSCIOUS || N.lying)
 				continue
 			if (istype(N.l_hand, /obj/item/weapon/shield) || istype(N.r_hand, /obj/item/weapon/shield))

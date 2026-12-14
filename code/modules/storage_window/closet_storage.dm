@@ -169,7 +169,7 @@
 	if (!closet_window_user(src, H))
 		// Without the window: the old quick sweep of the tile.
 		var/swept = 0
-		for (var/obj/item/I in get_turf(src))
+		for (var/obj/item/I in storey_contents(get_turf(src), src))
 			if (I.anchored || !closet_has_room(src, I, H, TRUE))
 				continue
 			I.forceMove(src)
@@ -180,7 +180,7 @@
 	closet_window_show(H, src)
 	var/datum/storage_window/W = H.storage_window
 	var/queued = 0
-	for (var/obj/item/I in get_turf(src))
+	for (var/obj/item/I in storey_contents(get_turf(src), src))
 		if (I.anchored)
 			continue
 		if (W.enqueue(I, "near", src, FALSE))

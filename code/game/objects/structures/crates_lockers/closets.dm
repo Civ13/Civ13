@@ -97,7 +97,7 @@
 
 /// Returns TRUE when the closet can be closed, which it cannot with another closet on its turf.
 /obj/structure/closet/proc/can_close()
-	for (var/obj/structure/closet/closet in get_turf(src))
+	for (var/obj/structure/closet/closet in storey_contents(get_turf(src), src))
 		if (closet != src)
 			return FALSE
 	return TRUE

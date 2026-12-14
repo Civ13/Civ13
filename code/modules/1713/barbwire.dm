@@ -9,7 +9,7 @@
 
 /obj/structure/barbwire/New()
 	..()
-	for(var/mob/living/human/H in get_turf(src))
+	for(var/mob/living/human/H in storey_contents(get_turf(src), src))
 		H.immune_to_barbwire = src
 	return
 
@@ -116,7 +116,7 @@
 
 /obj/item/stack/material/barbwire/attack_self(mob/user as mob)
 	var/mob/living/human/H = user
-	for (var/obj/structure/barbwire/B in get_turf(H))
+	for (var/obj/structure/barbwire/B in storey_contents(get_turf(H), H))
 		to_chat(H, SPAN_WARNING("There's already some barbed wire here."))
 		return
 	..()
