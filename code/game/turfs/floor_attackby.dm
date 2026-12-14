@@ -53,7 +53,7 @@
 	busy = FALSE
 	if (has_snow_cover() || !completed || !grass_cutting_actor_connected(user) || user.stat != CONSCIOUS || QDELETED(tool) || tool.loc != user || !grass_cutting_blade(tool) || get_dist(user, src) > 1 || !istype(src, /turf/floor/grass))
 		return
-	change_the_turf()
+	cut_to_ground() // grass_regrowth.dm
 	new /obj/item/stack/grass_cuttings(get_turf(user), 2)
 	to_chat(user, SPAN_NOTICE("You gather two portions of grass cuttings."))
 

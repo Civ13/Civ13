@@ -1288,6 +1288,22 @@
       "count": 4,
       "class": "legacy-unreviewed",
       "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/grass_regrowth.dm",
+      "scope": "/turf/floor/grass/proc/cut_to_ground",
+      "source": "ChangeTurf(/turf/floor/dirt/cut_grass)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Cutting grass for cuttings bares the physical ground tile the cutter stands next to; grass is ground terrain, never a storey floor. Verified by tests/grass_regrowth."
+    },
+    {
+      "path": "code/game/turfs/grass_regrowth.dm",
+      "scope": "/turf/floor/dirt/cut_grass/proc/spring_regrow",
+      "source": "ChangeTurf(/turf/floor/grass)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Spring regrowth turns bare cut ground back into grass only when no cover, roof or dense structure stands on the tile. Verified by tests/grass_regrowth."
     }
   ]
 }

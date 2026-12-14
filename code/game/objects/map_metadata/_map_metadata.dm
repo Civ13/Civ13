@@ -1656,6 +1656,14 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			if (prob(40))
 				D.ChangeTurf(/turf/floor/grass)
 
+	// Cut grass grows back unless something is built over it (grass_regrowth.dm).
+	for (var/turf/floor/dirt/cut_grass/CG in season_world_candidates(/turf/floor/dirt/cut_grass, epoch))
+		if (!season_work_pause(epoch, ++season_work))
+			return
+		if (!season_candidate_valid(CG, /turf/floor/dirt/cut_grass))
+			continue
+		CG.spring_regrow()
+
 	for (var/obj/structure/window/barrier/snowwall/SW1 in season_world_candidates(/obj/structure/window/barrier/snowwall, epoch))
 		if (!season_work_pause(epoch, ++season_work))
 			return

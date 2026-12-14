@@ -1010,6 +1010,7 @@
 #include "code\game\turfs\floor_damage.dm"
 #include "code\game\turfs\floor_icon.dm"
 #include "code\game\turfs\floor_types.dm"
+#include "code\game\turfs\grass_regrowth.dm"
 #include "code\game\turfs\turf.dm"
 #include "code\game\turfs\turf_changing.dm"
 #include "code\game\turfs\turf_flick_animations.dm"

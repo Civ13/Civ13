@@ -1208,6 +1208,12 @@
       "/obj/item/stack/material/rope": 1
     }
   },
+  "/obj/item/flashlight/lantern/rushlight": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/grass_cuttings": 2
+    }
+  },
   "/obj/structure/light_fixture/hanging_fat_lamp": {
     "tools": [],
     "inputs": {
