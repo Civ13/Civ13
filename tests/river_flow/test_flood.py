@@ -531,7 +531,7 @@ class DugWellsTest(unittest.TestCase):
                                                                                   '/obj/item/machine_part/shaft': 1})
         wells = (ROOT / 'code/modules/1713/dug_wells.dm').read_text(encoding='utf-8')
         self.assertIn('/datum/craft_guard/well_fitting/refusal(', wells)
-        self.assertIn('if (locate(/obj/structure/sink/well) in get_turf(H))', wells)
+        self.assertIn('if (storey_locate(/obj/structure/sink/well, get_turf(H), H))', wells)
         # every well can be taken apart: fitting, lining, then the hole
         self.assertIn('if (is_tool(O, TOOL_HAMMER))\n\t\twell_break(user)', wells)
         self.assertIn('if (dug_lined())', wells)

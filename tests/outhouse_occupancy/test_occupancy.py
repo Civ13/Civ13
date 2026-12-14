@@ -43,7 +43,7 @@ def machine(source=SOURCE):
     end = source.index(boundary, start)
     next_proc = source.index('\n/obj/structure/toilet/outhouse/AltClick', end)
     door_source = source[:end] + source[next_proc:]
-    env = {'typed_iter': lambda place, kind: iter(place), 'EYE_PERSPECTIVE': 1,
+    env = {'typed_iter': lambda place, kind: iter(place), 'storey_contents': lambda place, who: place, 'EYE_PERSPECTIVE': 1,
            'MOB_PERSPECTIVE': 0}
     fields = source_adapter.FIELDS
     try:

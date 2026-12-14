@@ -19,7 +19,7 @@
 	if (!istype(user.loc,/turf)) return FALSE
 
 	if (locate(/obj/structure/grille, user.loc))
-		for (var/obj/structure/grille/G in storey_contents(user.loc, user))
+		for (var/obj/structure/grille/G in user.loc)
 			if (G.destroyed)
 				if (!use(1))
 					return TRUE
@@ -40,7 +40,7 @@
 		if (!do_after(usr, 10))
 			in_use = FALSE
 			return
-		if (storey_locate(/obj/structure/grille, usr.loc, usr))
+		if (locate(/obj/structure/grille) in usr.loc)
 			to_chat(usr, "<span class='warning'>There is already a grille here.</span>")
 			in_use = FALSE
 			return

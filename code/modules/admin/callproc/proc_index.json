@@ -20981,6 +20981,7 @@
 ":storey_cellar_widen_refusal": ["mob/living/human/user", "Returns why user, in a cellar, cannot dig it out to the tile they face, or null."],
 ":storey_column_open": ["turf/T, low, high", "Returns TRUE when every floor between storeys low and high is open on T."],
 ":storey_connected": ["atom/A, atom/B", "Returns TRUE when A and B are connected like adjacent z-levels: the same storey, either is loft stairs (they belong to both ends), or the floors between their storeys are open where A or B stands. Turfs are the ground of every storey. Range is left to the caller."],
+":storey_contents": ["turf/T, atom/who", "Returns what is on T on who's storey (storey_of), for a for-in loop over a tile; T itself while the world has no loft pieces."],
 ":storey_count_at": ["turf/T", "Returns how many storeys stand on T over the ground, counting the ground floor: 1 with no loft. Ships' decks are left out."],
 ":storey_covered": ["atom/A", "Returns TRUE when a storey above A's own covers it on A's tile."],
 ":storey_deck_piece": ["turf/T, storey", "Returns the floor piece (not a wall) of storey on T, else any piece of that storey, or null."],
