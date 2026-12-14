@@ -341,7 +341,7 @@ var/global/orbit_failures = 0
 	orbit_check("a lander cannot reach orbit", findtext(lander.vehicle_refusal("orbit"), "cannot reach orbit") ? 1 : 0, 1)
 	orbit_check("a lander still flies to the Moon", isnull(lander.vehicle_refusal("moon")) ? 1 : 0, 1)
 	shard_group.peers["orbit"]["free_planes"] = 0
-	orbit_check("a full orbit refuses the rocket", findtext(rocket.vehicle_refusal("orbit"), "taken") ? 1 : 0, 1)
+	orbit_check("a full orbit refuses the rocket", findtext(rocket.vehicle_refusal("orbit"), "no free space") ? 1 : 0, 1)
 	shard_group.peers["orbit"]["free_planes"] = 3
 	if (!length(recipe_node_requirements))
 		build_research_tree()
@@ -581,7 +581,7 @@ var/global/orbit_failures = 0
 	office.complete(null)
 	orbit_check("project complete", office.completed ? 1 : 0, 1)
 	shard_group.peers["orbit"]["free_planes"] = 0
-	orbit_check("full orbit refuses before launch", findtext(office.closed_reason(), "taken") ? 1 : 0, 1)
+	orbit_check("full orbit refuses before launch", findtext(office.closed_reason(), "no free space") ? 1 : 0, 1)
 	office.boarded = TRUE
 	orbit_check("a boarded party may fly to its station", findtext(office.closed_reason(), "taken") ? 1 : 0, 0)
 	orbit_check("office leads to orbit", office.destination, "orbit")
@@ -1450,7 +1450,7 @@ var/global/orbit_failures = 0
 	orbit_check("sector owned by the station", orbit_station_party(sector), party)
 	orbit_check("one sector per side", findtext("[orbit_sector_refusal(edge, "north", H)]", "already") ? 1 : 0, 1)
 	orbit_check("a module may stand across the line into the station's own sector", "[habitat_module_refusal(lt(lot, 8, size), null)]", "")
-	orbit_check("but not into space nobody holds", findtext("[habitat_module_refusal(lt(lot, size, 16), null)]", "edge of this lot") ? 1 : 0, 1)
+	orbit_check("but not into space nobody holds", findtext("[habitat_module_refusal(lt(lot, size, 16), null)]", "edge of this stretch of space") ? 1 : 0, 1)
 	orbit_check("pods keep out of space nobody holds too", orbit_pod_blocker(lt(lot, size, 16), null), "edge")
 	var/list/more = list()
 	while (length(orbit_station_lots(party)) < ORBIT_STATION_LOT_QUOTA)

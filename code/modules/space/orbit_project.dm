@@ -145,7 +145,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		return "The station is ready, but it needs a launch pad set for orbit within [ORBIT_PROJECT_PAD_RANGE] tiles of the office."
 	destination = P.destination
 	if (!boarded && space_flight_orbit_full(destination))
-		return "Every lot in [destination_name()] is taken. Wait until one is freed."
+		return "There is no free space left in [destination_name()]. Wait until some is freed."
 	return ..()
 
 /obj/structure/region_gate/launch_complex/depart(mob/living/human/H)

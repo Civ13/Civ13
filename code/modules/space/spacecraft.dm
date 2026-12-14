@@ -246,7 +246,7 @@ var/global/list/spacecraft_helms = list()
 /datum/craft_body/turfs/spacecraft/tile_refusal(turf/D)
 	var/lot = berth_lot || orbit_lot_of(origin())
 	if (lot && !orbit_lot_inside(D, lot, 1))
-		return "the edge of her lot"
+		return "the edge of the space she lies in"
 	return ..()
 
 // Clear space for her in a lot, nearest its middle: list(x, y, level) for

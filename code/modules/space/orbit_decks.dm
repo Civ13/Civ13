@@ -271,7 +271,7 @@
 	if (kind == "airlock" || kind == "moon pool")
 		return "Airlocks belong on the main deck, where they open to space."
 	if (!orbit_clear_of_seams(centre, HABITAT_MODULE_RADIUS))
-		return "The module would cross the edge of this lot into the next."
+		return "The module would cross the edge of this stretch of space."
 	if (orbit_deck_core_on(centre, storey))
 		return "A module already stands here."
 	if (!assume_support && !orbit_deck_core_on(centre, orbit_deck_toward_main(storey)))

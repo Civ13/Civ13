@@ -106,7 +106,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 		return refusal
 	var/lot = pool.claim(owner(), orbit_chart_lot(x, y))
 	if (!lot)
-		return "every lot is taken"
+		return "there is no free space for it"
 	level = lot
 	loaded = TRUE
 	build(lot)

@@ -279,7 +279,7 @@ var/global/list/orbit_pods = list()
 /obj/structure/orbit_pod/orbit_drift_bumped(dir, speed)
 	var/turf/T = get_step(src, dir)
 	if (orbit_pod_blocker(T, src) == "edge")
-		visible_message(SPAN_WARNING("\The [src] stops short of the edge of this lot."))
+		visible_message(SPAN_WARNING("\The [src] stops short of the edge of this stretch of space."))
 		return
 	// A satellite in the way takes the knock (orbit_satellites.dm).
 	for (var/obj/structure/orbit_satellite/S in range(3, src))
@@ -618,7 +618,7 @@ var/global/list/orbit_pods = list()
 	var/turf/T = orbit_pod_release_site(user)
 	var/blocker = orbit_pod_blocker(T, null)
 	if (blocker)
-		to_chat(user, SPAN_WARNING(blocker == "edge" ? "There is no room before the edge of this lot. Face open space." : "Something is in the way. Face open space with five clear tiles across, a few tiles out."))
+		to_chat(user, SPAN_WARNING(blocker == "edge" ? "There is no room before the edge of this stretch of space. Face open space." : "Something is in the way. Face open space with five clear tiles across, a few tiles out."))
 		return null
 	var/obj/structure/orbit_pod/P = new(T)
 	P.set_kind(K.kind, K.core_type)

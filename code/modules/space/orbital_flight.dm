@@ -59,7 +59,7 @@
 	// A rocket may still dock at a station's free port (orbit_docking.dm).
 	var/list/peer = shard_group && shard_group.peers[destination]
 	if (space_flight_orbit_full(destination) && !(islist(peer) && length(peer["docking_ports"])))
-		return "Every lot in [region_trail_name(destination)] is taken and no station has a free docking port. Wait until one is freed."
+		return "There is no free space left in [region_trail_name(destination)] and no station has a free docking port. Wait until some is freed."
 	return null
 
 // ---------------------------------------------------------------- capsule
