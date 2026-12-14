@@ -28,6 +28,11 @@
 // Levels a reach's high-water mark fades each minute, so flood marks show the
 // last few years' floods rather than the highest ever.
 #define RIVER_FLOOD_MARK_FADE 0.005
+// Flow, as a share of an ordinary year's, under which a river gives intakes half
+// their water, and under which it gives a quarter (river_yield_share). A river
+// with no rain settles at half the ordinary flow times the season's factor.
+#define RIVER_YIELD_LOW_FLOW 0.35
+#define RIVER_YIELD_DROUGHT_FLOW 0.2
 // Deciseconds between river ticks.
 #define RIVER_FLOOD_TICK 600
 
@@ -432,6 +437,38 @@ var/global/next_river_flood_tick = 0
 	// Flood bells on river gauges (flood_extras.dm).
 	river_gauge_bells_minute()
 
+// Share of its usual water a river gives to what draws on it at W: an aqueduct
+// intake or noria (aqueducts.dm), a pipe intake (factory_pipes.dm) or a
+// hydraulic monitor (late_mining.dm). All of it at an ordinary flow, half when
+// the river runs low, as it does through a summer or dry season without rain,
+// and a quarter in a drought. Water outside any reach, and every map without a
+// flood sidecar, always gives all of it.
+/// Returns the share of its usual water the river at W gives to intakes: 1, 0.5 or 0.25.
+/proc/river_yield_share(turf/W)
+	if (!W || !map)
+		return 1
+	var/datum/river_flood/F = map.river_flood()
+	if (!F || W.z != F.z_level || W.x < 1 || W.x > F.maxx || W.y < 1 || W.y > F.maxy)
+		return 1
+	var/r = F.reach_at(W.x, W.y)
+	if (!r)
+		return 1
+	var/ratio = F.flow_ratio(r)
+	if (ratio >= RIVER_YIELD_LOW_FLOW)
+		return 1
+	if (ratio >= RIVER_YIELD_DROUGHT_FLOW)
+		return 0.5
+	return 0.25
+
+/// Returns a line telling how low the river at W runs for what draws on it, or null at an ordinary flow.
+/proc/river_yield_text(turf/W)
+	var/share = river_yield_share(W)
+	if (share >= 1)
+		return null
+	if (share >= 0.5)
+		return "The river is running low, so it gives about half its usual water."
+	return "The river is in drought, so it gives about a quarter of its usual water."
+
 // Stage of the reach a tile belongs to, in levels above normal (0 without a sidecar).
 /// Returns the current water stage of the river reach at T, or 0 if none.
 /proc/river_stage_at(turf/T)
@@ -485,3 +522,6 @@ var/global/next_river_flood_tick = 0
 	if (F.peak[r] <= threshold)
 		return 0
 	return max(0, F.peak[r] - terrain_height_at(T))
+
+#undef RIVER_YIELD_LOW_FLOW
+#undef RIVER_YIELD_DROUGHT_FLOW

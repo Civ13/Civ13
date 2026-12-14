@@ -214,17 +214,22 @@ def key_of(text):
     return ' '.join(word.lower() for word in re.findall(r"[A-Za-z0-9']+|" + PLACEHOLDER, text))
 
 
+def allow_key(text):
+    """Key of an allowlist text, where [...] stands for an embedded expression as in the report."""
+    return key_of(text.replace('[...]', PLACEHOLDER))
+
+
 def show(text):
     return re.sub(r'\s+', ' ', text.replace(PLACEHOLDER, '[...]')).strip()
 
 
 ARTICLE = re.compile(
     r"\b[Aa] (?=[aeiouAEIOU])(?!(?:(?i:uni|use|usa|usu|ute|uti|ura|uro|eu|ewe|one|once|unanim|ubiq|ukr|ukul"
-    r"|utop|ouija|oaxac)|u-|US\b|UK\b|UN\b|U\b|UH)\w*)[A-Za-z][\w'-]*"
+    r"|utop|ouija|oaxac)|u-|US\b|UK\b|UN\b|USSR\b|U\b|UH|and\b|or\b)\w*)[A-Za-z][\w'-]*"
     r"|\b[Aa]n (?=[bcdfgjklmnpqrstvwyzBCDFGJKLMNPQRSTVWYZ])(?!(?:hour|honest|honor|honour|heir|herb"
     r"|[A-Z]{2,}|[FHLMNRSX]\b|[fhlmnrsx]\b|MP|SS|NCO|RPG|SMG|LMG|HMG|FN|RV|NKVD|SdKfz|M\d|MG|MRE|SKS|NVA|LZ"
-    r"|FAL|STG|StG|HK|L\d|R\d|S\d|X-)\w*)[A-Za-z][\w'-]*")
-DOUBLED = re.compile(r"\b([A-Za-z]{2,})\s+\1\b")
+    r"|FAL|STG|StG|HK|[FHLMNRSX]\d|X-)\w*)[A-Za-z][\w'-]*")
+DOUBLED = re.compile(r"\b([A-Za-z]{2,})[ \t]+\1\b")
 MISSING_SPACE = re.compile(r"[a-z]{2}[.!?,;:][A-Z][a-z]{2}")
 DASH = re.compile(r'[\u2014\u2013]')
 CLOSER_START = re.compile(
@@ -279,7 +284,7 @@ class Config:
             if not row.get('reason'):
                 raise ValueError('player_text.json allow entries need a reason')
             for rule in row.get('rules', ('*',)):
-                self.allow[key_of(row['text'])].add(rule)
+                self.allow[allow_key(row['text'])].add(rule)
 
     def allowed(self, key, rule):
         rules = self.allow.get(key)
@@ -299,7 +304,7 @@ def review(text, config):
     for match in DOUBLED.finditer(text):
         word = match.group(1)
         # Chants and animal noises repeat on purpose: skip shouted words and runs of three.
-        if word.isupper() or len(re.findall(r'\b' + word + r'\s+' + word + r'\b', text)) >= 2:
+        if word.isupper() or len(re.findall(r'\b' + word + r'[ \t]+' + word + r'\b', text)) >= 2:
             continue
         if word.lower() not in config.doubled_ok:
             found.append(('doubled_word', match.group()))

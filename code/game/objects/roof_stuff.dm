@@ -685,24 +685,24 @@
 
 /obj/structure/mine_support/stone/obsidian
 	name = "obsidian pillar"
-	desc = "A obsidian pillar that can support roofs and mine shafts."
+	desc = "An obsidian pillar that can support roofs and mine shafts."
 	icon_state = "obsidian_support_st1"
 
 /* Ionic Pillars*/
 
 /obj/structure/mine_support/stone/ionic
 	name = "ionic column"
-	desc = "An marble ionic-style column that can support roofs and mine shafts."
+	desc = "A marble ionic-style column that can support roofs and mine shafts."
 	icon_state = "column_ionic"
 
 /obj/structure/mine_support/stone/ionic/rock
 	name = "stone ionic column"
-	desc = "An stone ionic-style column that can support roofs and mine shafts."
+	desc = "A stone ionic-style column that can support roofs and mine shafts."
 	icon_state = "stone_column_ionic"
 
 /obj/structure/mine_support/stone/ionic/sandstone
 	name = "sandstone ionic column"
-	desc = "An sandstone ionic-style column that can support roofs and mine shafts."
+	desc = "A sandstone ionic-style column that can support roofs and mine shafts."
 	icon_state = "sandstone_column_ionic"
 
 /obj/structure/mine_support/stone/ionic/obsidian
@@ -714,17 +714,17 @@
 
 /obj/structure/mine_support/stone/solomonic
 	name = "solomonic column"
-	desc = "An solomonic-style column that can support roofs and mine shafts."
+	desc = "A solomonic-style column that can support roofs and mine shafts."
 	icon_state = "column_solomonic1"
 
 /obj/structure/mine_support/stone/solomonic/rock
 	name = "stone solomonic column"
-	desc = "An stone solomonic-style column that can support roofs and mine shafts."
+	desc = "A stone solomonic-style column that can support roofs and mine shafts."
 	icon_state = "stone_column_solomonic1"
 
 /obj/structure/mine_support/stone/solomonic/sandstone
 	name = "sandstone solomonic column"
-	desc = "An sandstone solomonic-style column that can support roofs and mine shafts."
+	desc = "A sandstone solomonic-style column that can support roofs and mine shafts."
 	icon_state = "sandstone_column_solomonic1"
 
 /obj/structure/mine_support/stone/solomonic/obsidian
@@ -734,17 +734,17 @@
 
 /obj/structure/mine_support/stone/solomonic/thick
 	name = "solomonic column"
-	desc = "An solomonic-style column that can support roofs and mine shafts."
+	desc = "A solomonic-style column that can support roofs and mine shafts."
 	icon_state = "column_solomonic2"
 
 /obj/structure/mine_support/stone/solomonic/thick/rock
 	name = "stone solomonic column"
-	desc = "An stone solomonic-style column that can support roofs and mine shafts."
+	desc = "A stone solomonic-style column that can support roofs and mine shafts."
 	icon_state = "stone_column_solomonic2"
 
 /obj/structure/mine_support/stone/solomonic/thick/sandstone
 	name = "sandstone solomonic column"
-	desc = "An sandstone solomonic-style column that can support roofs and mine shafts."
+	desc = "A sandstone solomonic-style column that can support roofs and mine shafts."
 	icon_state = "sandstone_column_solomonic2"
 
 /obj/structure/mine_support/stone/solomonic/thick/obsidian
@@ -761,12 +761,12 @@
 
 /obj/structure/mine_support/stone/aztec/marble
 	name = "marble aztec column"
-	desc = "An marble aztec-style column that can support roofs and mine shafts."
+	desc = "A marble aztec-style column that can support roofs and mine shafts."
 	icon_state = "marble_aztec_pillar"
 
 /obj/structure/mine_support/stone/aztec/sandstone
 	name = "sandstone aztec column"
-	desc = "An sandstone aztec-style column that can support roofs and mine shafts."
+	desc = "A sandstone aztec-style column that can support roofs and mine shafts."
 	icon_state = "sandstone_aztec_pillar"
 
 /obj/structure/mine_support/stone/aztec/obsidian

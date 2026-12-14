@@ -39,7 +39,7 @@
 
 	give_random_name(H)
 	H.f_style = "Shaved"
-	H.add_note("Role", "You are a <b>Elder</b> of a Carib tribe. Organize your <b>Tribesmen</b> and take out the invaders!")
+	H.add_note("Role", "You are an <b>Elder</b> of a Carib tribe. Organize your <b>Tribesmen</b> and take out the invaders!")
 	apply_job_stats(H)
 
 

@@ -29,8 +29,8 @@
 	wireless = TRUE
 	var/image/dooroverlay
 	var/open = TRUE
-	var/opening = FALSE
-	var/closing = FALSE
+	// The door is swinging: the overlay plays its one-shot opening or closing frames (an overlay can't be flicked).
+	var/tmp/door_moving = FALSE
 	New()
 		..()
 		dooroverlay = image(icon=src.icon, icon_state="boothdoor_open", layer=8)
@@ -39,16 +39,10 @@
 	update_icon()
 		..()
 		overlays.Cut()
-		if (opening)
-			dooroverlay.icon_state = "phonebooth_opening"
-			opening = FALSE
-		else if (closing)
-			dooroverlay.icon_state = "phonebooth_closing"
-			closing = FALSE
-		else if (open)
-			dooroverlay.icon_state = "boothdoor_open"
+		if (door_moving)
+			dooroverlay.icon_state = open ? "boothdoor_opening" : "boothdoor_closing"
 		else
-			dooroverlay.icon_state = "boothdoor_closed"
+			dooroverlay.icon_state = open ? "boothdoor_open" : "boothdoor_closed"
 		overlays += dooroverlay
 /obj/item/weapon/telephone/public/verb/open()
 	set category = null
@@ -56,22 +50,14 @@
 	set desc = "Open/Close the Booth."
 
 	set src in view(1)
-	if (!ishuman(usr))
+	if (!ishuman(usr) || door_moving)
 		return
 	open = !open
-	if (open)
-		closing = TRUE
-		opening = FALSE
-		playsound(loc, 'sound/machines/door_open.ogg', 100, TRUE)
-		dooroverlay.icon_state = "phonebooth_opening"
-	else
-		closing = FALSE
-		opening = TRUE
-		playsound(loc, 'sound/machines/door_close.ogg', 100, TRUE)
-		dooroverlay.icon_state = "phonebooth_closing"
+	door_moving = TRUE
+	playsound(loc, open ? 'sound/machines/door_open.ogg' : 'sound/machines/door_close.ogg', 100, TRUE)
+	update_icon()
 	spawn(10)
-		closing = FALSE
-		opening = FALSE
+		door_moving = FALSE
 		update_icon()
 /obj/item/weapon/telephone/verb/name_telephone()
 	set category = null

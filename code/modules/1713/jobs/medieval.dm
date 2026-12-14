@@ -1622,7 +1622,7 @@
 
 	equip_loadout(H)
 
-	H.add_note("Role", "You are a <b>Inkeeper</b>. Your job is to run an Inn and house tired customers!")
+	H.add_note("Role", "You are an <b>Inkeeper</b>. Your job is to run an Inn and house tired customers!")
 	apply_job_stats(H)
 	return TRUE
 

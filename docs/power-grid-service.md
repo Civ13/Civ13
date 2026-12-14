@@ -174,3 +174,19 @@ unfastened): wooden up to 2, concrete up to 3, pylons up to 4. Wires hang at
 the top storey (`span_storey()`: the storey the pole stands on plus its height
 less one) and join poles whose tops are within a storey of each other;
 changing the height takes down wires that no longer reach.
+
+## Wireless power
+
+`machinery/power_wireless.dm`. No broadcast power. An inductive charging pad
+(Consumer Electronics) secured on a cable charges what lies on its own tile -
+power cells, laptop batteries inside anything there, and the battery of an
+electric rover whose frame is over it - drawing 5 kW at 90% while anything
+needs charge. It starts when an item is laid on it or it is clicked, and stops
+and drops its draw once everything is full or the power fails.
+
+A microwave power transmitter (Orbital Flight) on one grid and a rectenna on
+another, facing each other on one level within 60 tiles with a clear line of
+sight (`computer_microwave_clear`, dishes one level above the ground), act as
+a converter: AC in, DC out, 500 kW, 85% next to each other falling to 40% at
+full range. Walls, rock and hills block the beam. A living thing standing in
+the beam stops it, and is burnt if the beam was on.

@@ -300,7 +300,7 @@
 
 /obj/item/clothing/under/saloondress
 	name = "saloon dress outfit"
-	desc = "A eye catching dress often worn by frontier damsels looking to drum up business."
+	desc = "An eye catching dress often worn by frontier damsels looking to drum up business."
 	icon_state = "dress_saloon"
 	item_state = "dress_saloon"
 

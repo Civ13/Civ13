@@ -31,7 +31,7 @@
 
 /obj/item/clothing/suit/hawaiian/orange
 	name = "orange hawaiian shirt."
-	desc = "A brightly patterned and gaudy hawaiian shirt. It has a orange hue"
+	desc = "A brightly patterned and gaudy hawaiian shirt. It has an orange hue"
 	icon_state = "hawaiian_orange"
 	item_state = "hawaiian_orange"
 

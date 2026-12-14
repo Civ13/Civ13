@@ -208,11 +208,10 @@
 			qdel(firing_ball)
 			loaded = null
 			projectile_slot_revision++
-			icon_state = "[state_prefix]_fire"
+			// The throw plays once on each viewer's client, then rests on the unloaded arm.
+			icon_state = "[state_prefix]0"
 			update_icon()
-			spawn(10)
-				icon_state = "[state_prefix][loaded ? 1 : 0]"
-				update_icon()
+			flick("[state_prefix]_fire", src)
 			var/list/old_valid_targets = list()
 
 			spawn (0)

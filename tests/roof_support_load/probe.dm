@@ -22,6 +22,13 @@
 	text2file("FAIL: runtime [e] on [e.file]:[e.line]", "roof_result.txt")
 	del(world)
 	sleep(1)
+// Collapse checks wait in the timed queue (building_collapse.dm). Normal startup is
+// off here, so no master controller runs its timers: drive the queue by hand, as
+// the game's timer would, for the given number of ticks.
+/proc/roof_load_settle(ticks)
+	for(var/i in 1 to ticks)
+		sleep(1)
+		building_collapse_pass()
 /proc/roof_load_roofs()
 	var/list/result = list()
 	for(var/obj/roof/R in world)
@@ -69,7 +76,9 @@
 	new /obj/roof/wood(locate(11,5,2))
 	roof_load_check(building_supported_height(locate(11,5,2)) == 2, "second storey is supported through the paired floor ([building_supported_height(locate(11,5,2))])")
 	var/list/before = roof_load_roofs()
-	sleep(60)
+	roof_load_check(building_collapse_pending() >= before.len, "every new roof waits for its support check ([building_collapse_pending()]/[before.len])")
+	roof_load_settle(60)
+	roof_load_check(!building_collapse_pending(), "the support checks ran before saving ([building_collapse_pending()] left)")
 	var/list/settled = roof_load_roofs()
 	roof_load_check(settled.len == before.len, "supported roofs stand before saving ([settled.len]/[before.len])")
 	// Saved without any support: its constructor check is still pending.
@@ -81,7 +90,9 @@
 	var/list/loaded = roof_load_roofs()
 	roof_load_check(loaded.len == before.len + 1, "every roof is restored ([loaded.len]/[before.len + 1])")
 	roof_view_check() // before the collapse wait: the view does not depend on it
-	sleep(80)
+	roof_load_check(building_collapse_pending() >= loaded.len, "every restored roof waits for its support check ([building_collapse_pending()]/[loaded.len])")
+	roof_load_settle(80)
+	roof_load_check(!building_collapse_pending(), "the support checks ran after the load ([building_collapse_pending()] left)")
 	var/list/after = roof_load_roofs()
 	roof_load_check(!after["12,1,1"], "unsupported restored roof collapses")
 	for(var/key in before)

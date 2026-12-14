@@ -234,7 +234,7 @@
 
 /obj/item/weapon/gun/projectile/submachinegun/ermaemp
 	name = "Erma-Emp"
-	desc = "A very early German submachinegun produced by the ERMA factory with an wooden stock, chambered in 9mm Luger."
+	desc = "A very early German submachinegun produced by the ERMA factory with a wooden stock, chambered in 9mm Luger."
 	icon_state = "ermaemp"
 	item_state = "ermaemp"
 	base_icon = "ermaemp"
@@ -393,7 +393,7 @@
 
 /obj/item/weapon/gun/projectile/submachinegun/skorpion
 	name = "Skorpion"
-	desc = "An Czechoslovak machinepistol chambered in 9mm Parabellum."
+	desc = "A Czechoslovak machinepistol chambered in 9mm Parabellum."
 	icon_state = "skorpion"
 	item_state = "skorpion"
 	base_icon = "skorpion"
@@ -1494,7 +1494,7 @@
 
 /obj/item/weapon/gun/projectile/submachinegun/m2carbine
 	name = "M2 carbine"
-	desc = "An American Selective fire carbine using 7.62x33mm (Rimless.30 Carbine) ammunition in a external magazine."
+	desc = "An American Selective fire carbine using 7.62x33mm (Rimless.30 Carbine) ammunition in an external magazine."
 	icon_state = "mcar"
 	item_state = "mcar"
 	base_icon = "mcar"

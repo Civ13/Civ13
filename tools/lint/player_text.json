@@ -111,6 +111,27 @@
         "doubled_word"
       ],
       "reason": "Song lyric."
+    },
+    {
+      "text": "[...] PLACEHOLDER Use the 'Notes' verb in the 'IC' tab to re-open this window.",
+      "rules": [
+        "dev_voice"
+      ],
+      "reason": "PLACEHOLDER is a template token that the notes window replaces before a player sees it."
+    },
+    {
+      "text": "legacy revolver with a placeholder test cartridge",
+      "rules": [
+        "dev_voice"
+      ],
+      "reason": "Internal reason field read by the firearm coverage tests, never shown to players."
+    },
+    {
+      "text": "placeholder, contact a dev.",
+      "rules": [
+        "dev_voice"
+      ],
+      "reason": "Description of the abstract portrait base type, which is never placed in a map."
     }
   ],
   "restated_max_words": 10

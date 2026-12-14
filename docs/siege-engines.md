@@ -1,8 +1,8 @@
 # Siege engines and castle defences
 
 Code: `code/modules/1713/siege/siege_engines.dm` (the trebuchet extends
-`catapult.dm`). Art: `icons/obj/siege_engines.dmi`, `icons/obj/trebuchet.dmi`
-and `icons/obj/siege_tower.dmi` from `tests/sprites/create_siege_engines.py`.
+`catapult.dm`). Art: `icons/obj/siege_engines.dmi`, `icons/obj/trebuchet.dmi`,
+`icons/obj/catapult.dmi` and `icons/obj/siege_tower.dmi` from `tests/sprites/create_siege_engines.py`.
 Probe: `tests/siege_engines/probe.dm`.
 
 Siege Engines (313 B.C.) unlocks the ram, the ballista and its bolts, and the

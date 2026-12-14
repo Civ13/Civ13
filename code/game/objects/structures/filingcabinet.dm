@@ -49,9 +49,7 @@
 		if (!istype(holder) || !holder.transfer_held_item_to(P, src) || QDELETED(src))
 			return
 		to_chat(user, "<span class='notice'>You put [P] in [src].</span>")
-		icon_state = "[initial(icon_state)]-open"
-		sleep(5)
-		icon_state = initial(icon_state)
+		flick("[initial(icon_state)]-file", src)
 		updateUsrDialog()
 	else if (istype(P, /obj/item/weapon/wrench))
 		if (wall_mount_holds(user))

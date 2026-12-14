@@ -86,6 +86,9 @@
 		return "Fasten \the [src] down with a wrench first."
 	if (!water_feed())
 		return "\The [src] needs fresh river water right beside it."
+	// A river in drought cannot feed the jet (river_yield_share, river_flood.dm).
+	if (river_yield_share(water_feed()) < 0.5)
+		return "The river is in drought and too low to feed \the [src]'s jet. Wait for rain to bring it back up."
 	if (mechanical_drive_factor(src) >= 1)
 		return "Nothing is turning the pump: set a mill wheel, treadwheel, horse gin or windmill beside \the [src]."
 	var/turf/T = get_step(src, dir)

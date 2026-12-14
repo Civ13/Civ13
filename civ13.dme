@@ -1536,6 +1536,7 @@
 #include "code\modules\1713\machinery\power_protection.dm"
 #include "code\modules\1713\machinery\power_transmission.dm"
 #include "code\modules\1713\machinery\power_voltage.dm"
+#include "code\modules\1713\machinery\power_wireless.dm"
 #include "code\modules\1713\machinery\cell.dm"
 #include "code\modules\1713\machinery\conveyor2.dm"
 #include "code\modules\1713\machinery\vehicles.dm"

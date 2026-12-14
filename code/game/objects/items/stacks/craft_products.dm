@@ -150,7 +150,7 @@ var/global/list/craft_products = null
 	prompts = list(
 		list("field" = "west", "kind" = "text", "question" = "Add a West sign? Leave empty to not add one.", "title" = "Signpost", "default" = "", "can_cancel" = TRUE),
 		list("field" = "north", "kind" = "text", "question" = "Add a North sign? Leave empty to not add one.", "title" = "Signpost", "default" = "", "can_cancel" = TRUE),
-		list("field" = "east", "kind" = "text", "question" = "Add a East sign? Leave empty to not add one.", "title" = "Signpost", "default" = "", "can_cancel" = TRUE),
+		list("field" = "east", "kind" = "text", "question" = "Add an East sign? Leave empty to not add one.", "title" = "Signpost", "default" = "", "can_cancel" = TRUE),
 		list("field" = "south", "kind" = "text", "question" = "Add a South sign? Leave empty to not add one.", "title" = "Signpost", "default" = "", "can_cancel" = TRUE),
 	)
 

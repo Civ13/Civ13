@@ -1,5 +1,5 @@
-"""Hand-placed sprites for the siege engines that stand beside the catapult
-(icons/obj/catapult.dmi), in its timber, iron and rope colours:
+"""Hand-placed sprites for the siege engines, in the timber, iron and rope
+colours of the first catapult sheet:
 
   icons/obj/siege_engines.dmi (32x32): the battering ram and its swing, the
       ballista (unloaded and loaded), its loose bolt and the bolt in flight,
@@ -7,6 +7,10 @@
       a portcullis several tiles wide, the drawbridge (down and up) and the
       murder hole.
   icons/obj/trebuchet.dmi (64x64): trebuchet0, trebuchet1, trebuchet_fire.
+  icons/obj/catapult.dmi (64x64): catapult0, catapult1, catapult_fire. A
+      mangonel, lower and narrower than the trebuchet: one arm set in a
+      twisted rope bundle, a cup at its end, a padded crossbar that stops it
+      and a windlass at the rear, on four solid wheels.
   icons/obj/siege_tower.dmi (64x64): siege_tower, siege_tower_bridge (the
       whole three-storey tower, kept as the atlas picture) and the stacking
       pieces of a tower built 2 to 6 storeys tall: siege_tower_base,
@@ -24,6 +28,11 @@ only); no external or generated artwork.
 The siege tower stands on the bottom-left 32x32 tile of its 64x64 cell and
 rises into the upper half; its drop bridge is seven pixels long so the west
 facing one still fits in the cell.
+
+The catapult and trebuchet code shows <name>1 when loaded, flicks <name>_fire
+(16 frames of 0.4 ds, loop 1) for a throw and rests on <name>0. Frame 1 of
+_fire is <name>1 and the last frame is one step of the arm from <name>0;
+`--check` asserts the first.
 
 A tall tower is the base state plus overlays, each drawn in its own cell at
 the base's position and lifted by the code: siege_tower_storey at pixel_y =
@@ -53,6 +62,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ENGINES = ROOT / 'icons/obj/siege_engines.dmi'
 TREBUCHET = ROOT / 'icons/obj/trebuchet.dmi'
 TOWER = ROOT / 'icons/obj/siege_tower.dmi'
+CATAPULT = ROOT / 'icons/obj/catapult.dmi'
 
 DIRS = ('S', 'N', 'E', 'W')          # BYOND order inside a DMI
 
@@ -925,6 +935,132 @@ def trebuchet_states():
     ]
 
 
+# ----------------------------------------------------------------- catapult --
+
+CAT_PIVOT = (26, 6)           # y, z of the rope bundle the arm is set in
+CAT_ARM = 23                  # pivot to the middle of the cup
+CAT_REST = 6                  # arm angle wound down, as arm_point measures it
+CAT_STOP = 78                 # arm angle against the crossbar
+
+
+def cat_point(r, deg):
+    """A point r along the catapult arm at angle deg: 0 lies level to the
+    rear, 90 stands up. Heights are halved, as for the trebuchet."""
+    a = math.radians(deg)
+    return CAT_PIVOT[0] + r * math.cos(a), CAT_PIVOT[1] + 0.5 * r * math.sin(a)
+
+
+def skein_tex(x, y, z, face):
+    """The twist of the rope bundle: strands slanting across it."""
+    return (0, 0, 2)[(x + y - z) % 3]
+
+
+M_SKEIN = Mat(ROPE, 0, 1, skein_tex, edge=False)
+M_CUP = Mat(WOOD, 5, 6, edge=False)
+
+
+def catapult_model(deg=CAT_REST, stone=None, rope=False):
+    """A mangonel: a low wheeled frame, one throwing arm set in a twisted
+    rope bundle across the frame, a cup at its end, a padded crossbar on two
+    braced posts that stops the arm, and a windlass at the rear to wind it
+    down. `stone` is the (y, z) of the stone or None; `rope` draws the
+    winding rope from the windlass to the arm."""
+    m = Model()
+    py, pz = CAT_PIVOT
+    # four solid wheels on iron hubs
+    for x0, hub in ((13, 13), (48, 50)):
+        for cy in (17, 46):
+            p = m.roll_x(x0, x0 + 2, cy, 3, 3.4, M_WOOD_D)
+            m.box(hub, cy - 1, 3, hub, cy, 4, M_IRON, p)
+    # side sills and the cross timbers between them
+    for x in (16, 44):
+        m.box(x, 11, 3, x + 3, 52, 5, M_WOOD)
+    m.box(16, 11, 3, 47, 14, 5, M_WOOD)
+    m.box(16, 49, 3, 47, 52, 5, M_WOOD)
+    m.box(20, 35, 3, 43, 37, 4, M_WOOD_D)
+    # the rope bundle, in iron collars on the cheeks of the frame
+    for x in (16, 44):
+        m.box(x, py - 4, 6, x + 3, py + 4, 8, M_WOOD_D)
+    m.roll_x(20, 43, py, pz, 2.3, M_SKEIN)
+    for x0, x1, end in ((14, 15, 14), (48, 49, 49)):
+        p = m.roll_x(x0, x1, py, pz, 3.2, M_IRON)
+        m.roll_x(end, end, py, pz, 1.5, M_SKEIN, p)             # the bundle's end in its collar
+    # posts, braces and the crossbar the arm strikes
+    for x in (16, 45):
+        m.box(x, py - 3, 6, x + 2, py - 1, 16, M_WOOD)
+        m.beam((x + 1, 12, 6), (x + 1, py - 4, 14), M_WOOD, 3, 2, 2)
+        m.beam((x + 1, py + 11, 6), (x + 1, py, 12), M_WOOD_D, 3, 2, 2)
+    p = m.box(15, py - 3, 14, 48, py - 1, 17, M_WOOD)
+    for x in (15, 48):
+        m.box(x, py - 3, 14, x, py - 1, 17, M_IRON, p)
+    m.box(26, py, 13, 37, py, 17, M_HIDE)                       # the pad
+    for x in (28, 35):
+        m.box(x, py, 13, x, py, 17, M_ROPE)
+    # windlass at the rear, with its handspikes
+    for x in (16, 44):
+        m.box(x, 44, 6, x + 3, 47, 8, M_WOOD_D)
+    p = m.roll_x(14, 49, 45.5, 8, 1.6, M_WOOD_D)
+    m.roll_x(28, 35, 45.5, 8, 2.1, M_COIL)
+    for x in (14, 49):
+        m.box(x, 45, 6, x, 46, 11, M_WOOD)
+    # the arm and its cup
+    ty, tz = cat_point(CAT_ARM, deg)
+    ny, nz = cat_point(CAT_ARM - 5, deg)
+    fy, fz = cat_point(-3, deg)
+    arm = m.beam((31.5, fy, fz + 1), (31.5, ny, nz + 1), M_PALE, 4, 3, 2)
+    for r in (4, 11):
+        by, bz = cat_point(r, deg)
+        m.beam((31.5, by, bz + 1), (31.5, by, bz + 1), M_IRON, 4, 2, 2, arm)
+    cy, cz = int(round(ty)), int(round(tz))
+    cup = m.box(28, cy - 3, cz, 35, cy + 3, cz + 2, M_WOOD)
+    m.box(29, cy - 4, cz, 34, cy + 4, cz + 2, M_WOOD, cup)
+    m.box(27, cy - 2, cz, 36, cy + 2, cz + 2, M_WOOD, cup)
+    m.box(29, cy - 2, cz + 2, 34, cy + 2, cz + 2, M_CUP, cup)   # the hollow
+    m.box(30, cy - 3, cz + 2, 33, cy + 3, cz + 2, M_CUP, cup)
+    for x in (27, 36):
+        m.box(x, cy - 2, cz + 1, x, cy + 2, cz + 1, M_IRON, cup)
+    if rope:
+        for x in (31, 32):
+            m.beam((x, ny - 1, nz + 3), (x, 45, 10), M_ROPE, 1, 1, 1)
+    if stone:
+        qy, qz = int(round(stone[0])), int(round(stone[1]))
+        p = m.box(30, qy - 2, qz + 2, 33, qy + 1, qz + 4, M_STONE)
+        m.box(31, qy - 1, qz + 5, 32, qy, qz + 5, Mat(STONE, 0, 3), p)
+        m.box(31, qy - 3, qz + 2, 32, qy + 2, qz + 4, M_STONE, p)
+        m.box(29, qy - 1, qz + 2, 34, qy, qz + 4, M_STONE, p)
+    return m
+
+
+# arm angle per frame of the throw: up to the crossbar, a shudder against it,
+# then wound back down
+CAT_SWING = (6, 24, 48, 70, 78, 74, 78, 78, 70, 60, 50, 40, 31, 23, 16, 10)
+CAT_RELEASE = 3               # the last frame with the stone in the cup
+
+
+def catapult_pose(i):
+    """(arm angle, stone (y, z) or None, winding rope) for frame i."""
+    deg = CAT_SWING[i]
+    if i <= CAT_RELEASE:
+        return deg, cat_point(CAT_ARM, deg), i == 0
+    k = i - CAT_RELEASE
+    ry, rz = cat_point(CAT_ARM, CAT_SWING[CAT_RELEASE])
+    stone = (ry - 15 * k, rz + 3 + 2 * k) if k <= 2 else None
+    return deg, stone, i >= 8
+
+
+def catapult_states():
+    centre = (31.5, 31.5)
+    empty = catapult_model(CAT_REST, None, True)
+    loaded = catapult_model(*catapult_pose(0))
+    fit_to = [empty, catapult_model(CAT_STOP)]
+    fire = [catapult_model(*catapult_pose(i)) for i in range(16)]
+    return [
+        ('catapult0', four([empty], 64, 64, centre, 2, fit_to), 0),
+        ('catapult1', four([loaded], 64, 64, centre, 2, fit_to), 0),
+        ('catapult_fire', four(fire, 64, 64, centre, 2, fit_to), 0.4),
+    ]
+
+
 # -------------------------------------------------------------- siege tower --
 
 def wall_tex(x, y, z, face):
@@ -1204,7 +1340,8 @@ def engine_states():
 
 
 def sheets():
-    return [(ENGINES, 32, engine_states()), (TREBUCHET, 64, trebuchet_states()), (TOWER, 64, tower_states())]
+    return [(ENGINES, 32, engine_states()), (TREBUCHET, 64, trebuchet_states()), (TOWER, 64, tower_states()),
+            (CATAPULT, 64, catapult_states())]
 
 
 def build(size, states):
@@ -1238,14 +1375,10 @@ def same(path, sheet, text):
 
 
 def preview(path, built, scale=4):
-    """Every state, direction and frame at 4x on grass, each cell labelled;
-    the catapult stands at the top for scale."""
+    """Every state, direction and frame at 4x on grass, each cell labelled."""
     grass = (98, 122, 78, 255)
     pad, label = 6, 12
     rows = []                                   # (title, size, [(caption, image)])
-    cat = Image.open(ROOT / 'icons/obj/catapult.dmi').convert('RGBA')
-    rows.append(('catapult.dmi catapult0 (existing, for scale)', 64,
-                 [(d, cat.crop((i * 64, 0, i * 64 + 64, 64))) for i, d in enumerate(DIRS)]))
     for sheet_path, size, states in built:
         singles = []
         for name, frames, delay in states:
@@ -1324,8 +1457,21 @@ def runs_preview(path, states, scale=4):
     out.save(path)
 
 
+def check_throws(built):
+    """Frame 1 of each _fire state is the loaded state, dir by dir, so the
+    flick starts without a jump."""
+    for path, _, states in built:
+        frames = {name: fr for name, fr, _ in states}
+        for name in frames:
+            if name.endswith('_fire') and name[:-5] + '1' in frames:
+                for a, b in zip(frames[name][0], frames[name[:-5] + '1'][0]):
+                    if a.tobytes() != b.tobytes():
+                        sys.exit('%s: frame 1 of %s is not %s1' % (path.name, name, name[:-5]))
+
+
 def main(argv):
     built = sheets()
+    check_throws(built)
     if '--check' in argv:
         for path, size, states in built:
             if not same(path, *build(size, states)):

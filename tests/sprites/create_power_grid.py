@@ -26,6 +26,14 @@ States (1 direction unless noted):
       (pointer held at the top, lamps dark, green pilot lit).
   solid_state_rectifier / _on (blue stripe, "~ > ="), inverter / _on (orange
       stripe, "= > ~"), hvdc_station / _on (2 frames), grid_panel / _on.
+  inductive_pad / inductive_pad_on (_on 2 frames): a flat charging pad on the
+      floor, a two-turn coil marking on top that lights cyan and pulses.
+  power_beam_transmitter / _on (4 dirs): a microwave dish on a short pedestal
+      with its cabinet behind it, pointing the way it faces; _on lights the
+      feed horn.
+  rectenna / rectenna_on (4 dirs): a leaning frame of small dipoles over a
+      mesh ground plane, its face toward its direction, junction box behind;
+      _on lights the box's two green lamps.
 
 Palette, outline and light (from the upper left) follow
 create_transmission.py: the same cast iron, brass, copper, steel and timber.
@@ -1253,6 +1261,307 @@ def grid_panel(on=False):
     return f
 
 
+# --------------------------------------------------------- wireless power
+
+BOARD = [(70, 92, 84, 255), (48, 68, 64, 255), (34, 50, 50, 255)]
+
+
+def halo(f, cx, cy, c, r, skip=()):
+    """A soft round glow laid over the frame (tile coords), fading with
+    distance from (cx, cy); pixels in `skip` keep their colour."""
+    for y in range(int(cy - r) - 1, int(cy + r) + 2):
+        for x in range(int(cx - r) - 1, int(cx + r) + 2):
+            dist = math.hypot(x - cx, y - cy)
+            if dist <= r and (x, y) not in skip:
+                f.blend(x, y, c[:3] + (round(c[3] * (1 - dist / (r + 1))),))
+
+
+def inductive_pad(step=0, on=False):
+    """A doormat-sized charging pad flat on the floor: dark casing, a two-turn
+    coil marking on top, the supply cable in at the back."""
+    f = Canvas()
+    # supply cable from the back tile edge into a gland
+    f.rect(15, 5, 16, 8, CABLE[1])
+    f.vline(15, 5, 8, CABLE[0])
+    f.rect(13, 9, 18, 10, CAST[1])
+    f.hline(13, 18, 9, CAST[0])
+    # casing: top face, then the front lip
+    for y in range(11, 25):
+        inset = 2 if y == 11 else 1 if y == 12 else 0
+        f.hline(4 + inset, 27 - inset, y, SLATE[1])
+        f.put(4 + inset, y, SLATE[0])
+        f.put(27 - inset, y, SLATE[2])
+    f.hline(6, 25, 11, SLATE[0])
+    f.hline(4, 27, 25, SLATE[2])
+    f.hline(4, 27, 26, SLATE[3])
+    f.hline(5, 26, 27, SLATE[3])
+    f.put(4, 25, SLATE[1])
+    # coil marking: two turns and a centre mark
+    cx, cy = 15.5, 17.5
+    lit = set()
+    for y in range(12, 24):
+        for x in range(5, 27):
+            r = math.hypot((x - cx) / 9.6, (y - cy) / 5.6)
+            ring = 0 if 0.8 <= r <= 1.0 else 1 if 0.4 <= r <= 0.6 else 2 if r <= 0.2 else None
+            if ring is None:
+                continue
+            upper = (x - cx) / 9.6 + (y - cy) / 5.6 < 0
+            if not on:
+                c = SLATE[0] if ring == 2 else COPPER[1] if upper else COPPER[2]
+            elif ring == 2:
+                c = WHITE
+            else:
+                c = CYAN[0] if (ring + step) % 2 else CYAN[1]
+            f.put(x, y, c)
+            lit.add((x, y))
+    # status lamp on the lip
+    f.put(7, 26, LIME[0] if on else LIME[2])
+    f.outline()
+    if on:
+        for y in range(11, 25):
+            for x in range(4, 28):
+                r = math.hypot((x - cx) / 9.6, (y - cy) / 5.6)
+                if (x, y) not in lit and (x, y) in f.px and r <= 1.15:
+                    f.blend(x, y, (80, 190, 236, (70, 46)[step] if r <= 0.8 else (40, 26)[step]))
+    f.shadow(6, 29, 28, 29)
+    return f
+
+
+def beam_cabinet(f, x0, y0, x1, y1, on, stripe=True):
+    """The transmitter's grey cabinet front: hazard stripe, lamp, louvres."""
+    box(f, x0, y0, x1, y1, CAB)
+    if stripe:
+        f.hline(x0 + 1, x1 - 1, y0 + 1, YELLOW[0])
+        f.hline(x0 + 1, x1 - 1, y0 + 2, YELLOW[1])
+        for x in range(x0 + 2, x1 - 1, 3):
+            f.put(x, y0 + 1, DARK)
+            f.put(x + 1, y0 + 2, DARK)
+    led(f, x0 + 2, y0 + 4, LIME, on)
+    led(f, x0 + 4, y0 + 4, AMBER, False)
+    for y in range(y0 + 6, y1, 2):
+        f.hline(x0 + 2, x1 - 2, y, CAB[4])
+
+
+def power_beam_transmitter(d, on=False):
+    """A microwave power transmitter: a dish on a short pedestal with its
+    cabinet behind it. d: 0 south, 1 north, 2 east, 3 west (the way the dish
+    points). East and west are side views; south looks into the dish, north
+    shows its back with the cabinet in front."""
+    beam = (255, 196, 90, 120)
+    if d >= 2:
+        f = Canvas(flipx=(d == 3))
+        f.rect(1, 28, 22, 29, CAST[1])
+        f.hline(1, 22, 28, CAST[0])
+        f.hline(1, 22, 29, CAST[3])
+        # cabinet at the back, its top seen from above
+        f.rect(1, 13, 9, 14, CAB[0])
+        f.hline(1, 9, 14, CAB[1])
+        beam_cabinet(f, 1, 15, 9, 27, on)
+        f.hline(10, 13, 25, CABLE[1])
+        f.put(10, 25, CABLE[0])
+        # pedestal and tilt yoke
+        vcyl(f, 14, 15, 17, 27, BLACK, rounded=False)
+        f.hline(12, 19, 27, CAST[2])
+        f.rect(13, 10, 17, 14, CAST[1])
+        f.hline(13, 17, 10, CAST[0])
+        f.vline(17, 11, 14, CAST[2])
+        f.put(15, 12, BRASS[0])
+        # the dish from the side: the convex back, the rim on the right
+        for y in range(2, 23):
+            t = (y - 12) / 10.0
+            for x in range(18 + round(6 * t * t), 25):
+                f.put(x, y, CAB[ramp_index((y - 2) / 20.0)])
+            f.put(24, y, CAB[0] if y < 12 else CAB[2])
+        f.hline(18, 23, 12, CAB[3])
+        # feed horn on its struts, mouth toward the dish
+        f.line(25, 3, 28, 10, STEEL[2])
+        f.line(25, 21, 28, 14, STEEL[2])
+        f.rect(28, 11, 30, 13, BRASS[1])
+        f.hline(28, 30, 11, BRASS[0])
+        f.hline(28, 30, 13, BRASS[2])
+        f.pts(COPPER[1], (27, 11), (27, 13))
+        f.put(27, 12, AMBER[0] if on else DARK)
+        f.outline()
+        if on:
+            hx = 27 if d == 2 else 4
+            halo(f, hx, 12, beam, 3.2, skip={(hx, 12)})
+        f.shadow(2, 31, 24, 31)
+        return f
+    f = Canvas()
+    cx, cy, rad = 15.5, 10.5, 9.6
+    f.rect(8, 28, 23, 29, CAST[1])
+    f.hline(8, 23, 28, CAST[0])
+    f.hline(8, 23, 29, CAST[3])
+    if d == 0:
+        # cabinet behind the pedestal, showing either side of it
+        box(f, 9, 17, 22, 27, CAB)
+        f.hline(10, 21, 20, YELLOW[0])
+        f.hline(10, 21, 21, YELLOW[1])
+        led(f, 11, 23, LIME, on)
+        led(f, 20, 23, AMBER, False)
+        for y in (25,):
+            f.hline(10, 12, y, CAB[4])
+            f.hline(19, 21, y, CAB[4])
+        vcyl(f, 14, 19, 17, 27, BLACK, rounded=False)
+        # looking into the bowl: the lower right wall catches the light
+        for y in range(0, 21):
+            for x in range(5, 27):
+                dist = math.hypot(x - cx, y - cy)
+                if dist > rad:
+                    continue
+                n = ((x - cx) + (y - cy)) / rad
+                if dist > rad - 1.2:
+                    c = WHITE if n < 0.2 else CAB[3]
+                else:
+                    c = CAB[4] if n < -0.75 else CAB[3] if n < -0.35 else CAB[2] if n < 0.25 else CAB[1] if n < 0.8 else CAB[0]
+                f.put(x, y, c)
+        # four struts to the feed horn in the middle
+        f.line(13, 8, 9, 4, STEEL[2])
+        f.line(18, 8, 22, 4, STEEL[2])
+        f.line(13, 13, 9, 17, STEEL[2])
+        f.line(18, 13, 22, 17, STEEL[2])
+        f.rect(14, 9, 17, 12, BRASS[1])
+        f.hline(14, 17, 9, BRASS[0])
+        f.vline(14, 9, 12, BRASS[0])
+        f.hline(15, 17, 12, BRASS[2])
+        f.vline(17, 10, 12, BRASS[2])
+        f.rect(15, 10, 16, 11, DARK)
+        if on:
+            f.rect(15, 10, 16, 11, AMBER[1])
+            f.put(15, 10, AMBER[0])
+        f.outline()
+        if on:
+            halo(f, 15.5, 10.5, beam, 4.2,
+                 skip={(x, y) for x in range(14, 18) for y in range(9, 13)})
+        f.shadow(9, 31, 24, 31)
+        return f
+    # north: the back of the bowl, lit from the upper left
+    for y in range(0, 21):
+        for x in range(5, 27):
+            dist = math.hypot(x - cx, y - cy)
+            if dist > rad:
+                continue
+            n = ((x - cx) + (y - cy)) / rad
+            if dist > rad - 1.2:
+                c = CAB[1] if n < 0.2 else CAB[4]
+            else:
+                c = CAB[0] if n < -0.6 else CAB[1] if n < -0.1 else CAB[2] if n < 0.5 else CAB[3]
+            f.put(x, y, c)
+    for (x0, y0), (x1, y1) in (((12, 7), (9, 4)), ((19, 7), (22, 4)), ((12, 14), (9, 17)), ((19, 14), (22, 17))):
+        f.line(x0, y0, x1, y1, CAB[3])
+    box(f, 13, 8, 18, 13, CAST)
+    f.pts(BRASS[1], (14, 9), (17, 12))
+    vcyl(f, 14, 14, 17, 17, BLACK, rounded=False)
+    # cabinet in front, its top seen from above
+    f.rect(9, 16, 22, 17, CAB[0])
+    f.hline(9, 22, 17, CAB[1])
+    beam_cabinet(f, 9, 18, 22, 27, on)
+    f.vline(15, 23, 26, CAB[3])
+    f.pts(CAST[2], (14, 24), (17, 24))
+    f.outline()
+    if on:
+        f.glow((255, 196, 90, 60), only=lambda x, y: y < 5)
+    f.shadow(9, 31, 24, 31)
+    return f
+
+
+def rectenna(d, on=False):
+    """A rectifying antenna: rows of small dipoles over a mesh ground plane
+    in a steel frame, leaning back so its face looks up and toward d, with a
+    junction box behind. d: 0 south, 1 north, 2 east, 3 west."""
+    if d >= 2:
+        f = Canvas(flipx=(d == 3))
+        f.rect(3, 28, 26, 28, STEEL[1])
+        f.hline(3, 26, 29, STEEL[2])
+        f.pts(CAST[2], (4, 29), (25, 29))
+        # back strut and prop
+        f.line(11, 5, 6, 27, STEEL[2])
+        f.line(17, 16, 12, 27, STEEL[2])
+        f.vline(24, 26, 27, STEEL[2])
+        # the panel on edge: frame, ground plane, dipoles standing off its face
+        for y in range(3, 26):
+            xc = round(24 - 12 * (25 - y) / 22.0)
+            f.put(xc - 1, y, STEEL[1])
+            f.put(xc, y, BOARD[1] if y % 2 else BOARD[2])
+            if (y - 4) % 3 == 0:
+                f.put(xc + 1, y, COPPER[0])
+            if y in (3, 25):
+                f.put(xc - 1, y, STEEL[0])
+                f.put(xc, y, STEEL[0] if y == 3 else STEEL[2])
+        # junction box on the strut, conduit to the panel, cable to ground
+        f.line(9, 20, 19, 21, CABLE[1])
+        box(f, 2, 17, 8, 24, CAB)
+        led(f, 4, 19, LIME, on)
+        led(f, 6, 19, LIME, on)
+        f.hline(4, 6, 22, CAB[4])
+        f.vline(5, 25, 27, CABLE[1])
+        f.outline()
+        f.shadow(4, 31, 27, 31)
+        return f
+    f = Canvas()
+    if d == 0:
+        # front legs, rail and feet
+        for x in (6, 25):
+            f.vline(x, 21, 28, STEEL[1])
+            f.vline(x + 1, 21, 28, STEEL[2])
+            f.hline(x - 1, x + 2, 29, CAST[2])
+        f.hline(8, 24, 25, STEEL[2])
+        # frame and mesh ground plane
+        f.rect(4, 3, 28, 20, STEEL[1])
+        f.hline(4, 28, 3, STEEL[0])
+        f.vline(4, 3, 20, STEEL[0])
+        f.vline(28, 4, 20, STEEL[2])
+        f.hline(5, 28, 20, STEEL[2])
+        for y in range(4, 20):
+            for x in range(5, 28):
+                f.put(x, y, BOARD[1] if (x + y) % 2 else BOARD[2])
+        # staggered rows of dipoles, a diode at the middle of each
+        for i, y in enumerate((5, 8, 11, 14, 17)):
+            for k in range(5):
+                x0 = (6, 8)[i % 2] + 4 * k
+                f.put(x0, y, COPPER[0])
+                f.put(x0 + 1, y, DARK)
+                f.put(x0 + 2, y, COPPER[1])
+        # junction box under the panel
+        f.put(16, 21, CABLE[1])
+        box(f, 12, 22, 20, 28, CAB)
+        led(f, 14, 24, LIME, on)
+        led(f, 16, 24, LIME, on)
+        led(f, 18, 24, AMBER, False)
+        f.hline(14, 18, 26, CAB[4])
+        f.hline(21, 23, 27, CABLE[1])
+        f.put(21, 27, CABLE[0])
+        f.outline()
+        f.shadow(6, 31, 29, 31)
+        return f
+    # north: the back of the frame, struts and the junction box toward us
+    f.rect(4, 3, 28, 18, STEEL[1])
+    f.hline(4, 28, 3, STEEL[0])
+    f.vline(4, 3, 18, STEEL[0])
+    f.vline(28, 4, 18, STEEL[2])
+    f.hline(5, 28, 18, STEEL[2])
+    for y in range(4, 18):
+        for x in range(5, 28):
+            f.put(x, y, CAST[2] if (x + y) % 2 else CAST[3])
+    f.hline(5, 27, 6, STEEL[2])
+    f.hline(5, 27, 15, STEEL[2])
+    for x0, x1 in ((8, 6), (24, 26)):
+        for x, y in f.line(x0, 6, x1, 28, STEEL[1]):
+            f.put(x + 1, y, STEEL[2])
+        f.hline(x1 - 1, x1 + 2, 29, CAST[2])
+    f.hline(8, 24, 24, STEEL[2])
+    f.vline(16, 16, 28, CABLE[1])
+    f.vline(15, 16, 23, CABLE[0])
+    box(f, 12, 8, 20, 14, CAB)
+    led(f, 14, 10, LIME, on)
+    led(f, 16, 10, LIME, on)
+    led(f, 18, 10, AMBER, False)
+    f.hline(14, 18, 12, CAB[4])
+    f.outline()
+    f.shadow(6, 31, 29, 31)
+    return f
+
+
 # ----------------------------------------------------------------- sheet
 
 def states():
@@ -1288,6 +1597,12 @@ def states():
         ('hvdc_station_on', 1, 5, [hvdc_station(i, True) for i in range(2)]),
         ('grid_panel', 1, None, [grid_panel()]),
         ('grid_panel_on', 1, None, [grid_panel(True)]),
+        ('inductive_pad', 1, None, [inductive_pad()]),
+        ('inductive_pad_on', 1, 5, [inductive_pad(i, True) for i in range(2)]),
+        ('power_beam_transmitter', 4, None, [power_beam_transmitter(d) for d in range(4)]),
+        ('power_beam_transmitter_on', 4, None, [power_beam_transmitter(d, True) for d in range(4)]),
+        ('rectenna', 4, None, [rectenna(d) for d in range(4)]),
+        ('rectenna_on', 4, None, [rectenna(d, True) for d in range(4)]),
     ]
     return st
 
