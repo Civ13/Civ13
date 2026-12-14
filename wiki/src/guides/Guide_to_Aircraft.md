@@ -96,9 +96,12 @@ After **Rotorcraft** the hangar also builds a **UH-1 helicopter**. It is 3 tiles
 A **radar station** is a lattice mast with a turning array and an operator's cabinet.
 - **Building and power:** craft it from 25 steel after Powered Flight, and wire it to a powered cable. Use it to switch it on. While it runs it draws 40 power.
 - **The scope:** use the station again to read the scope or switch it off. The scope lists every aircraft in the air within **60 tiles** of the mast, with its name, distance, bearing and heading and whether it flies high or low. Your own registered aircraft are marked as yours.
+- **The radar picture:** reading the scope also opens a window with a dark map of the land for 60 tiles around the mast, north up. It shows water, rock and roads, but not buildings. Runways are white lines with their numbers at each end, and the beam of each powered [ILS localizer](#instrument-landing-ils) is a dashed blue line. Each aircraft is a blip pointing the way it flies, with a tag giving its name, **HIGH** or **LOW** and its heading, and a line showing where it has flown over the last two minutes. Your own registered aircraft are green and all others amber. The picture updates every 5 seconds and closes when you step away or the station goes off.
 - **Warnings:** each new contact makes the station ping and warns everyone in sight of it. The red lamp blinks for a while.
 - **Power cuts:** if the power fails, the station switches itself off.
 - **Moving it:** a wrench bolts it down or unbolts it while it is off.
+
+![The radar picture: a dark map with lakes, roads and two runways, an ILS beam, and three aircraft with name tags and the tracks they have flown](../images/civ13-radar-scope.png)
 
 ## Designing your own plane
 
