@@ -4122,6 +4122,17 @@ SUITES = {
                   'icons/mob/screen/squad_camera_tile.dmi'),
         'shared_paths': ('code/modules/1713/cmss13_overwatch.dm', 'tests/cm_ports/probe.dm',
                          'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
+    'extreme_weather_gear': {'files': ('tests/extreme_weather_gear/test_sources.py',),
+        'paths': ('tests/extreme_weather_gear/', 'code/modules/1713/extreme_weather_gear.dm',
+            'icons/obj/clothing/extreme_weather.dmi', 'icons/mob/extreme_weather.dmi',
+            'icons/mob/items/lefthand_extreme_weather.dmi', 'icons/mob/items/righthand_extreme_weather.dmi',
+            'tests/sprites/create_extreme_weather_gear.py'), 'shared_paths': (
+            'civ13.dme',
+            'config/crafting/material_recipes_global.txt',
+            'config/craft_needs.json',
+            'code/modules/research_tree/research_node.dm',
+            'code/game/mob/living/carbon/human/human_life.dm',
+            'code/game/mob/living/carbon/human/update_icons.dm')},
     'cellar_windows': {'files': ('tests/cellar_windows/test_sources.py',),
         'paths': ('tests/cellar_windows/', 'code/modules/multiz/storey_cellar_windows.dm',
             'icons/obj/cellar_window.dmi', 'tests/sprites/create_cellar_window.py'), 'shared_paths': (

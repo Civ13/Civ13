@@ -1351,5 +1351,42 @@
     "inputs": {
       "/obj/item/stack/material/copper": 1
     }
+  },
+  "/obj/item/clothing/suit/storage/polar_suit": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/woolcloth": 3
+    }
+  },
+  "/obj/item/clothing/gloves/polar_mittens": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/woolcloth": 1
+    }
+  },
+  "/obj/item/clothing/shoes/polar_boots": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/woolcloth": 1
+    }
+  },
+  "/obj/item/clothing/suit/fire_proximity": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/aluminium": 3
+    }
+  },
+  "/obj/item/clothing/head/fire_proximity_hood": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/aluminium": 1,
+      "/obj/item/stack/material/glass": 1
+    }
+  },
+  "/obj/item/clothing/accessory/cooling_vest": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/plastic": 2
+    }
   }
 }
