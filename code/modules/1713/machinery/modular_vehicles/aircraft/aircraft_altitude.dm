@@ -50,8 +50,8 @@
 	if (.)
 		return
 	for (var/obj/O in G)
-		// What flies over it is not standing on it (aircraft_surface_flight.dm).
-		if (!O.density || O.aloft_in)
+		// What flies over it is not standing on it (aircraft_surface_flight.dm), nor is what stands on a storey under it.
+		if (!O.density || O.aloft_in || O.storey_fitting < 0)
 			continue
 		if (istype(O, /obj/structure/wild/tree) || istype(O, /obj/covers))
 			return AIRCRAFT_TALL_OBSTACLE
@@ -75,7 +75,7 @@
 	if (G.density)
 		return istype(G, /turf/wall/rockwall) ? "the hillside" : "\the [G]"
 	for (var/obj/O in G)
-		if (O.density && !O.aloft_in && (istype(O, /obj/structure) || istype(O, /obj/covers)))
+		if (O.density && !O.aloft_in && O.storey_fitting >= 0 && (istype(O, /obj/structure) || istype(O, /obj/covers)))
 			return "\the [O]"
 	return "the hillside"
 

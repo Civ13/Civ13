@@ -6,7 +6,7 @@
 
 /obj/structure/car_workshop/shipyard
 	name = "shipyard office"
-	desc = "The drawing office and slipway press of a naval shipyard. Feed it steel, glass and cable. It lays an aircraft carrier down on the open deep sea to the north-east of this spot, with a level below for the hangar deck and open sky above for the island."
+	desc = "The drawing office and slipway press of a naval shipyard. Feed it steel, glass and cable. It lays an aircraft carrier down on the open deep sea to the north-east of this spot, her hangar deck under her flight deck and her island over it."
 	icon_state = "shipyard"
 
 // The ships this office lays down. Each heading is its own entry so the
@@ -95,7 +95,7 @@ var/global/list/shipyard_models = shipyard_models_table()
 		if (fits)
 			break
 	if (!fits)
-		missing += "a box of open deep sea to the north-east of this spot, 40 tiles long and 9 wide for some heading, with a level below and open sky above ([jointext(reasons, "; ")])"
+		missing += "a box of open deep sea to the north-east of this spot, 40 tiles long and 9 wide for some heading ([jointext(reasons, "; ")])"
 	if (!(locate(/obj/structure/cable) in range(1, origin)))
 		missing += "a laid power cable on or next to this spot (laying down draws 20 power)"
 	if (!missing.len)

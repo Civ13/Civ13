@@ -1,7 +1,10 @@
-// The aircraft carrier: a turf-built vessel (vessel.dm) of three decks on
-// three stacked levels. The hangar deck lies below the waterline on the level
-// under the surface (Gaia's cave level), the flight deck is the
-// surface level and the island stands on the open-air level above.
+// The aircraft carrier: a turf-built vessel (vessel.dm) of three decks. On a
+// map of stacked levels the hangar deck lies below the waterline on the level
+// under the surface, the flight deck is the surface level and the island
+// stands on the open-air level above. Where storeys stand in for levels, or
+// a level is missing, the hangar is a storey under the flight deck
+// (vessel_lower_storeys.dm, carrier_storey_hangar.dm) and the island a storey
+// over it (vessel_storeys.dm), all on the surface level.
 //
 // Ship coordinates: u runs stern (0) to bow (39), v port (0) to starboard (8).
 // The hangar deck is a hull of submarine pressure-hull and bulkhead turfs
@@ -513,8 +516,11 @@
 
 /obj/structure/vessel_lever/elevator/examine(mob/user)
 	..()
-	var/turf/here = get_turf(src)
-	to_chat(user, istype(here, /turf/floor/plating/carrier_deck) ? "This lever lowers the platform to the hangar." : "This lever raises the platform to the flight deck.")
+	to_chat(user, lowers() ? "This lever lowers the platform to the hangar." : "This lever raises the platform to the flight deck.")
+	// With the hangar as a storey under the flight deck, aircraft are struck below (carrier_storey_hangar.dm).
+	var/struck = struck_below_text()
+	if (struck)
+		to_chat(user, struck)
 
 /obj/structure/vessel_lever/elevator/attack_hand(mob/living/human/H)
 	if (!istype(H))
@@ -528,6 +534,9 @@
 /obj/structure/vessel_lever/elevator/proc/operate(mob/user)
 	if (busy)
 		return "The elevator is already moving."
+	// Her hangar is a storey under her flight deck: nothing changes level (carrier_storey_hangar.dm).
+	if (storey_hangar())
+		return operate_storey(user)
 	var/list/tiles = platform()
 	if (!tiles.len)
 		return "The lever is not connected to a platform."
@@ -761,7 +770,8 @@
 // ---- Admin spawn ----
 
 // Admin test spawn: lays a carrier with this tile as its south-west corner,
-// bow to the east. It needs 40x9 of deep water with a level below and above.
+// bow to the east. It needs 40x9 of deep water; a level below or above it,
+// where the map has one, must be open too.
 /obj/effect/vessel_spawner/carrier
 	name = "aircraft carrier spawner"
 	icon = 'icons/obj/vehicles/vehicleeffects.dmi'

@@ -32,6 +32,20 @@ The carrier lies bow north in the same fixture so the light plane, which is buil
 - **Elevators:** the deck lever lowers a parked plane and a crate to the hangar and the hangar lever lifts them back; a plane half on the platform, a blocked hangar floor and a plane still rolling keep the elevator still; an empty elevator moves.
 - **Removal:** the sea comes back under wires and platforms.
 
+## The decks below as storeys (`lower_storey_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/lower_storey_probe.dm
+```
+
+A sea of one level with nothing under it, as on a land whose cave and sea levels are gone (`naval/vessel_lower_storeys.dm`, `naval/carrier_storey_hangar.dm`).
+
+- **Laying down:** the carrier fits and lays her hangar deck as storey -1 of her flight deck: 222 floor pieces in six compartments, 120 hull and bulkhead pieces, five blast doors, the elevator levers, bunker point and bomb racks as fittings of that storey, and one deck hatch with its ladder. Nothing of it shows on the flight deck.
+- **Moving and saving:** the hangar deck, its hatch and a sailor below ride a hop and come back; her saved state keeps the water in her compartments; a ship saved with her hangar on a level that is gone has it laid again as a storey when she is restored.
+- **Elevators:** the deck lever lowers the crew, a crate and a tool on the platform to the hangar and the hangar lever lifts them back; a parked plane is struck below (three to an elevator), listed on the lever and brought back up whole; planes taxi over the hatch and take off over the hangar fittings.
+- **Damage:** a breached hull piece floods its compartment by the turf carrier's rates, shoring slows it and welding stops it; a buckled bulkhead and an open blast door pass water on; the crew below are warned, then driven up; the hatch and the elevator refuse a flooded hangar; three flooded compartments sink her, and her hangar deck goes with her.
+- **Slipway ships:** a motor freighter and a light cruiser fit the same sea with their hold as a storey and turn into built hulls with it (`vessel_to_built_hull()`): 82 hold floors, the stoker, a crate and a wrench below staying where they were and out of sight of the deck, the engine and its barrel in place of the bunker point, a built hull's deck hatch, and both cruiser turrets fed from the racks below.
+
 ## Phase 3: the shipyard (`shipyard_probe.dm`)
 
 ```powershell

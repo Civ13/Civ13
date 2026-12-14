@@ -376,6 +376,10 @@
 // taking HULL_BILGE_LAYER of what she holds before the next one wets.
 /// Returns how full of water the space below deck at T is (or storey there), from 0 to 1.
 /proc/below_deck_flood_share(turf/T, storey = null)
+	// A deck below of a ship built of turfs keeps its own water, by compartment (vessel_lower_storeys.dm).
+	var/vessel_share = vessel_lower_flood_share(T, storey)
+	if (!isnull(vessel_share))
+		return vessel_share
 	var/datum/hull_ledger/L = hull_ledger_at(T)
 	if (!L)
 		return 0
@@ -550,7 +554,8 @@
 		return TRUE
 	if (share >= BELOW_DECK_WET && (isnull(H.below_deck_warned_at) || world.time >= H.below_deck_warned_at + BELOW_DECK_WARN_DELAY))
 		H.below_deck_warned_at = world.time
-		to_chat(H, SPAN_WARNING(hull_bilge_storey(T) == L.storey ? HULL_BILGE_WET_TEXT : L.wet_text))
+		// A deck below of a ship built of turfs has no bilge under it (vessel_lower_storeys.dm).
+		to_chat(H, SPAN_WARNING((hull_bilge_storey(T) == L.storey && !vessel_storey_piece(L)) ? HULL_BILGE_WET_TEXT : L.wet_text))
 	return FALSE
 
 // Up out of the water by the nearest way up from this storey: onto her deck,

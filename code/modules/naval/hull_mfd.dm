@@ -302,7 +302,8 @@
 		contacts += list(M)
 	for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)
 		var/turf/T = get_turf(A)
-		if (!T || multiz_level_below(T.z) != here.z)
+		// Flying in the sky storey over her own level (aircraft_surface_flight.dm), or over an open-air level above it.
+		if (!T || (multiz_level_below(T.z) != here.z && !(T.z == here.z && A.aloft_on_surface())))
 			continue
 		var/turf/P = locate(T.x, T.y, here.z)
 		if (!P || get_dist(P, here) > sees || !sea_same_waters(here, P))
