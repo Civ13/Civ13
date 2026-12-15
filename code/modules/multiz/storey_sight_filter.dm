@@ -328,3 +328,72 @@
 
 /mob/observer/ghost/storey_sight_blanked(atom/A)
 	return storey_view_blanks && storey_view_blanks[A]
+
+//////// Right-click menu check ////////
+
+// The storey a mob sees things from: list(storey, earth_bound), or null when
+// no storey filter applies to it (someone on the ground sees the ground, and
+// what is on the storeys is out of their invisibility anyway).
+/// Returns list(storey, earth_bound) for the storey this mob watches, or null when no storey filter applies.
+/mob/proc/storey_sight_basis()
+	return null
+
+/mob/living/human/storey_sight_basis()
+	if (loft_floor && !QDELETED(loft_floor))
+		return loft_floor.storey ? list(loft_floor.storey, loft_floor.earth_bound) : null
+	if (storey_hill_peek_storey > 0)
+		return list(storey_hill_peek_storey, FALSE)
+	return null
+
+/mob/observer/ghost/storey_sight_basis()
+	if (!length(loft_pieces) && !storey_view_picked)
+		return null
+	var/storey = ghost_watched_storey()
+	var/mob/M = null
+	if (client && ismob(client.eye) && client.eye != src)
+		M = client.eye
+	else if (ismob(following))
+		M = following
+	return list(storey, M ? (M.loft_floor && M.loft_floor.earth_bound) : storey < 0)
+
+// What right-clicking tile T would list for viewer M, worked out on the server
+// so a world with no player client (a headless run, an agent character) can
+// be checked through agent control (context_menu). The menu lists the tile
+// and the things on it that M sees and that take clicks: anything above M's
+// see_invisible, with mouse_opacity 0, on another storey (storey_view_hidden,
+// whether or not a client holds the blanks yet) or under one of M's client's
+// click-blocking override images is left out, with the reason.
+/// Returns list("menu" = rows shown, "left_out" = rows left out) for what right-clicking T would list for M. Each row: ref, type, name and, for left-out rows, why.
+/proc/storey_context_menu_rows(mob/M, turf/T)
+	var/list/menu = list()
+	var/list/left_out = list()
+	if (!M || !T)
+		return list("menu" = menu, "left_out" = left_out)
+	var/list/basis = M.storey_sight_basis()
+	var/list/hidden = basis ? storey_view_hidden(M, T, basis[1], basis[2], 0, M.see_invisible) : list()
+	var/list/blanked = list()
+	if (M.client)
+		for (var/image/I in M.client.images)
+			if (I.override && !I.mouse_opacity && I.loc)
+				blanked[I.loc] = TRUE
+	var/list/atoms = list(T)
+	for (var/atom/movable/A in T)
+		atoms += A
+	for (var/atom/A in atoms)
+		var/why = null
+		if (A.invisibility > M.see_invisible)
+			why = "invisible to them"
+		else if (!A.mouse_opacity)
+			why = "takes no clicks"
+		else if (hidden[A])
+			why = "on another storey"
+		else if (blanked[A])
+			why = "blanked for their client"
+		var/list/row = list("ref" = "\ref[A]", "type" = "[A.type]", "name" = "[A.name]")
+		if (why)
+			row["why"] = why
+			left_out += list(row)
+		else
+			menu += list(row)
+	return list("menu" = menu, "left_out" = left_out, "storey" = basis ? basis[1] : 0)
+

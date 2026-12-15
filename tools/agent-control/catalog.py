@@ -45,6 +45,7 @@ ACTIONS = {
     "players": ("observe", "Connected players with their mob, health, area and admin rank.", _schema()),
     "inspect": ("observe", "Describe one object: type, location, contents and mob state.", _schema({"target": TARGET}, ["target"])),
     "look": ("observe", "List turfs and visible objects around a target (radius 0-7).", _schema({"target": TARGET, "radius": {"type": "integer", "minimum": 0, "maximum": 7}}, ["target"])),
+    "context_menu": ("observe", "What right-clicking a tile (at, default the target's own) would list for a mob, and what is left out and why: another storey, invisible, no clicks, or blanked for their client.", _schema({"target": TARGET, "at": TARGET}, ["target"])),
     "find": ("observe", "Find atoms of a type, optionally on one z-level or matching a name.", _schema({"type": {"type": "string"}, "z": {"type": "integer"}, "name": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200}}, ["type"])),
     "logs": ("observe", "Recent admin log lines, including every agent action. kind \"food\" returns recent food toxin swallows with source, amounts and cause.", _schema({"count": {"type": "integer", "minimum": 1, "maximum": 200}, "kind": {"type": "string", "enum": ["admin", "food"]}})),
     "job": ("observe", "Result of a proc or verb call that was still running.", _schema({"job": {"type": "string"}}, ["job"])),

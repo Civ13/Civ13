@@ -400,6 +400,7 @@ var/global/list/agent_characters = list()
 		"players" = list("scope" = "observe"),
 		"inspect" = list("scope" = "observe"),
 		"look" = list("scope" = "observe"),
+		"context_menu" = list("scope" = "observe"),
 		"find" = list("scope" = "observe"),
 		"logs" = list("scope" = "observe"),
 		"job" = list("scope" = "observe"),
@@ -450,6 +451,7 @@ var/global/list/agent_characters = list()
 		if ("players") return act_players(A, req)
 		if ("inspect") return act_inspect(A, req)
 		if ("look") return act_look(A, req)
+		if ("context_menu") return act_context_menu(A, req)
 		if ("find") return act_find(A, req)
 		if ("logs") return act_logs(A, req)
 		if ("job") return act_job(A, req)
