@@ -158,6 +158,11 @@ def generated(args):
     result = subprocess.run(command + ([] if args.write else ['--check']), cwd=ROOT, capture_output=True, text=True)
     print(result.stdout.strip() or result.stderr.strip())
     status = status or result.returncode
+    # The committed tgui bundle follows tgui/src; the build is skipped when nothing changed.
+    command = [sys.executable, '-B', 'scripts/tgui_build.py', 'build' if args.write else 'check']
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    print((result.stdout.strip().splitlines() or [result.stderr.strip()])[-1])
+    status = status or result.returncode
     # The CI digest must watch every pull_request workflow (docs/agent-ci-digest.md).
     command = [sys.executable, '-B', 'scripts/ci_digest.py', 'sync-workflows'] + (['--write'] if args.write else [])
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)

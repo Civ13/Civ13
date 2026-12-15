@@ -23,8 +23,12 @@ node tests/tgui/bootstrap.test.cjs
 Dependencies are locked, lifecycle scripts disabled. Rspack uses its ordinary
 registry-distributed native binding; no arbitrary repository bootstrap is run.
 `UI/tgui/civ13-tgui.js` and `.css` are committed generated assets so existing
-BYOND packaging does not require Node. Rebuild them whenever source changes;
-CI checks the generated diff. The build uses the Rspack API directly and does not
+BYOND packaging does not require Node. Rebuild them whenever source changes
+with `python3 scripts/tgui_build.py build`: it hashes the build inputs, skips
+npm when `tgui/build-stamp.json` says nothing changed, and restamps after a
+build. `python3 scripts/tgui_build.py check` needs no Node; preflight's
+`generated` step runs it (`build` with `--write`). CI checks the generated diff
+and the stamp, so commit `tgui/build-stamp.json` with the bundle. The build uses the Rspack API directly and does not
 install or start its optional development server. `civ13-tgui-bootstrap.js` is hand-authored ES5,
 not generated, and must remain parseable before any modern script loads.
 
