@@ -61,7 +61,23 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 		var/mob/observer/ghost/G = mobs[name]
 		if (istype(G) && G.admin_hidden_from(usr))
 			mobs -= name
+	if (names_masked() && !(usr && usr.client && usr.client.holder))
+		mobs = masked_follow_names(mobs)
 	return mobs
+
+/// Returns the follow list with each living character listed under what can be seen of them, so ghosts on masked worlds learn no names (recognition.dm).
+/proc/masked_follow_names(list/mobs)
+	. = list()
+	for (var/name in mobs)
+		var/mob/living/human/H = mobs[name]
+		var/shown = name
+		if (istype(H) && length(H.real_name))
+			shown = replacetextEx(name, H.real_name, H.name)
+		var/base = shown
+		var/n = 1
+		while (shown in .)
+			shown = "[base] ([++n])"
+		.[shown] = mobs[name]
 
 /// Admin verb that toggles whether your admin ghost is visible to players and other ghosts.
 /client/proc/toggle_admin_ghost_hidden()

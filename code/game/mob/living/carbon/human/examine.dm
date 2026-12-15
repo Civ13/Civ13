@@ -49,7 +49,7 @@
 	if (species.name != "Human")
 		msg += ", a <b><font color='[species.flesh_color]'>[species.name]</font></b>"
 	msg += "!\n"
-	if (names_masked() && user != src && !isobserver(user))
+	if (names_masked() && user != src)
 		if (user.client?.holder)
 			msg += "<span class='notice'>(Admin: [real_name], [ckey ? ckey : "no account"])</span>\n"
 		if (ishuman(user) && !face_hidden() && !user.recalled_name_of(src))
