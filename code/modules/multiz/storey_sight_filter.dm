@@ -1,0 +1,330 @@
+// What each viewer sees of the storeys that are not their own.
+//
+// Every storey is drawn at an invisibility of its own (storey_hide_level), and
+// someone on a storey sees up to that level, so they also see every storey
+// drawn at a lower level and everything on the ground (invisibility 0). The
+// floor of their storey covers much of it, but anything drawn over that floor,
+// and everything for clicks and the right-click menu, still came through:
+// ground things showed in cellars and in the rock, the menu listed every
+// floor, and clicks in the rock landed on things on the land above.
+//
+// So each viewer gets an empty override image (loft_sight_blank: draws
+// nothing, takes no clicks, leaves the right-click menu) on everything they
+// should not see from where they are (storey_view_hidden):
+// - anything drawn on another storey;
+// - from a cellar or the rock (earth-bound storeys), everything on the ground,
+//   except what a cellar window looks out on (storey_cellar_windows.dm);
+// - from a storey above the ground, ground things under their storey's floor
+//   (the room seen past the open edge of a loft stays in sight);
+// - the room's faint pictures of a loft and of its people (loft ghosts and
+//   figures), from any storey but the ground.
+// Stairs belong to both their ends.
+//
+// Humans have this done in loft_under_sight_update (loft_storeys.dm). Ghosts
+// see every level up to 60, so every storey at once: they watch one storey,
+// the storey of whoever they follow or observe, or the one they pick with the
+// Storey Up and Storey Down verbs (the ground by default).
+
+/// Returns, as an assoc list (thing = TRUE), what someone watching view_storey around centre should not see. earth_bound: they are down in a cellar or the rock. see_level: the highest invisibility they see. viewer is never in it.
+/proc/storey_view_hidden(mob/viewer, turf/centre, view_storey, earth_bound, radius, see_level)
+	. = list()
+	if (!centre)
+		return
+	// A cellar window shows the ground outside it.
+	var/list/through = null
+	if (earth_bound && view_storey < 0 && !rock_storey(view_storey))
+		through = cellar_window_seen_turfs(centre, view_storey, radius, radius)
+	var/list/covered = view_storey > 0 ? list() : null
+	for (var/atom/movable/A in range(radius, centre))
+		if (A == viewer || A.invisibility > see_level || !(isobj(A) || ismob(A)))
+			continue
+		// The room's pictures of a loft and of the people on it.
+		if (istype(A, /obj/effect/loft_ghost) || istype(A, /obj/effect/loft_tread))
+			if (view_storey)
+				.[A] = TRUE
+			continue
+		// Stairs are in sight from either end.
+		if (istype(A, /obj/structure/loft_stairs))
+			var/obj/structure/loft_stairs/S = A
+			if (S.storey == view_storey || S.from_storey == view_storey || S.storey_fitting == view_storey)
+				continue
+		var/level = storey_from_hide_level(A.invisibility)
+		if (level)
+			if (level != view_storey)
+				.[A] = TRUE
+			continue
+		// Drawn with the ground.
+		if (!view_storey || !isturf(A.loc))
+			continue
+		// Someone just gone up or down, not yet drawn at their storey's level.
+		if (ismob(A) && storey_of(A) == view_storey)
+			continue
+		var/turf/T = A.loc
+		if (earth_bound)
+			if (!through || !through[T])
+				.[A] = TRUE
+			continue
+		if (view_storey > 0)
+			if (isnull(covered[T]))
+				covered[T] = !!loft_at(T, view_storey)
+			if (covered[T])
+				.[A] = TRUE
+
+/// Brings the blanks in blanks (thing = image) on client C in line with hidden (thing = TRUE). Returns the list to keep, or null when empty.
+/proc/storey_sight_blanks_apply(client/C, list/blanks, list/hidden)
+	if (!C)
+		return blanks
+	if (!blanks)
+		blanks = list()
+	for (var/atom/movable/A in blanks)
+		if (QDELETED(A) || !hidden[A])
+			C.images -= blanks[A]
+			blanks -= A
+	for (var/atom/movable/A in hidden)
+		if (blanks[A])
+			continue
+		var/image/blank = loft_sight_blank(A)
+		blanks[A] = blank
+		C.images += blank
+	return blanks.len ? blanks : null
+
+//////// Ladders on the one tile ////////
+
+// A ladder between two storeys of one tile (a ladder laid where the old upper
+// levels had one, a shaft ladder down to an old cave level) stands on the
+// storey it starts from, at the layer of a ladder on the ground: from the far
+// end it lies under the very floor the climber stands on, so it could be
+// neither seen nor clicked and the only way back was the HUD's up and down
+// buttons. Each viewer on its far end gets a picture of it over their floor;
+// clicking the picture clicks the ladder (loft_stairs attack_hand).
+#define STOREY_LADDER_SHOWN_LAYER 9.25
+
+/// Returns the ladders within radius of centre that lead onto view_storey on their own tile, drawn under that storey's floor.
+/proc/storey_view_far_ladders(turf/centre, view_storey, radius)
+	. = list()
+	if (!centre || !view_storey)
+		return
+	for (var/obj/structure/loft_stairs/S in range(radius, centre))
+		if (QDELETED(S) || !isturf(S.loc) || S.storey_fitting == view_storey)
+			continue
+		if (S.storey != view_storey && S.from_storey != view_storey)
+			continue
+		if (S.top_turf() == S.loc)
+			. += S
+
+/// Brings the ladder pictures in shown (ladder = image) on client C in line with ladders. Returns the list to keep, or null when empty.
+/proc/storey_ladder_images_apply(client/C, list/shown, list/ladders)
+	if (!C)
+		return shown
+	if (!shown)
+		shown = list()
+	for (var/obj/structure/loft_stairs/S in shown)
+		if (QDELETED(S) || !(S in ladders))
+			C.images -= shown[S]
+			shown -= S
+	for (var/obj/structure/loft_stairs/S in ladders)
+		if (shown[S])
+			continue
+		var/image/I = image(S.icon, S, S.icon_state, STOREY_LADDER_SHOWN_LAYER, S.dir)
+		I.plane = GAME_PLANE
+		shown[S] = I
+		C.images += I
+	return shown.len ? shown : null
+
+/mob/living/human/var/tmp/list/storey_ladder_images = null
+
+/// Takes this human's pictures of ladders on the one tile off their client.
+/mob/living/human/proc/storey_ladder_images_clear()
+	if (storey_ladder_images && client)
+		for (var/obj/structure/loft_stairs/S in storey_ladder_images)
+			client.images -= storey_ladder_images[S]
+	storey_ladder_images = null
+
+#undef STOREY_LADDER_SHOWN_LAYER
+
+//////// Ghosts ////////
+
+/mob/observer/ghost/var/tmp/list/storey_view_blanks = null
+/mob/observer/ghost/var/tmp/client/storey_view_client = null
+/mob/observer/ghost/var/tmp/storey_view_key = null
+/mob/observer/ghost/var/tmp/storey_view_keyed_at = 0
+// The storey this ghost watches when it follows nobody (Storey Up, Storey Down).
+/mob/observer/ghost/var/tmp/storey_view_picked = 0
+// Standing still, new things are picked up this often.
+#define GHOST_STOREY_SIGHT_REFRESH 20
+
+/// Returns the storey this ghost watches: the storey of whoever it follows or observes, or the one it picked.
+/mob/observer/ghost/proc/ghost_watched_storey()
+	var/atom/movable/watched = null
+	if (client && ismob(client.eye) && client.eye != src)
+		watched = client.eye
+	else if (ismob(following))
+		watched = following
+	if (watched)
+		return storey_of(watched)
+	return storey_view_picked
+
+/// Hides from this ghost every storey but the one it watches (storey_view_hidden).
+/mob/observer/ghost/proc/ghost_storey_sight_update(force = FALSE)
+	if (!client || client.admin_player_view || (!length(loft_pieces) && !storey_view_picked))
+		ghost_storey_sight_clear()
+		return
+	if (storey_view_client && storey_view_client != client)
+		ghost_storey_sight_clear()
+	storey_view_client = client
+	var/atom/eye = client.eye || src
+	var/turf/centre = get_turf(eye)
+	if (!centre)
+		return
+	var/storey = ghost_watched_storey()
+	var/earth_bound = FALSE
+	if (ismob(eye) && eye != src)
+		var/mob/M = eye
+		earth_bound = M.loft_floor && M.loft_floor.earth_bound
+	else if (ismob(following))
+		var/mob/M = following
+		earth_bound = M.loft_floor && M.loft_floor.earth_bound
+	else
+		earth_bound = storey < 0
+	var/list/size = getviewsize(client.view)
+	var/key = "[centre.x],[centre.y],[centre.z],[storey],[earth_bound],[size[1]]x[size[2]]"
+	if (!force && key == storey_view_key && world.time < storey_view_keyed_at + GHOST_STOREY_SIGHT_REFRESH)
+		return
+	storey_view_key = key
+	storey_view_keyed_at = world.time
+	var/list/hidden = storey_view_hidden(src, centre, storey, earth_bound, max(round(size[1] / 2), round(size[2] / 2)) + 1, see_invisible)
+	storey_view_blanks = storey_sight_blanks_apply(client, storey_view_blanks, hidden)
+
+/// Shows this ghost every storey again.
+/mob/observer/ghost/proc/ghost_storey_sight_clear()
+	storey_view_key = null
+	var/client/C = storey_view_client || client
+	storey_view_client = null
+	if (!storey_view_blanks)
+		return
+	if (C)
+		for (var/atom/movable/A in storey_view_blanks)
+			C.images -= storey_view_blanks[A]
+	storey_view_blanks = null
+
+/// Moves the storey this ghost watches one up (way 1) or down (way -1).
+/mob/observer/ghost/proc/ghost_storey_step(way)
+	var/picked = storey_view_picked + way
+	if (picked && !storey_hide_level(picked))
+		to_chat(src, SPAN_WARNING("There is no storey [way > 0 ? "higher" : "deeper"] than that."))
+		return
+	// Following someone shows their storey: let go to look elsewhere.
+	if (ismob(following))
+		stop_following()
+	if (client && ismob(client.eye) && client.eye != src)
+		client.eye = src
+		client.perspective = MOB_PERSPECTIVE
+		client.adminobs = FALSE
+	storey_view_picked = picked
+	ghost_storey_sight_update(TRUE)
+	var/count = abs(picked)
+	to_chat(src, SPAN_NOTICE(picked ? "You now watch [count] storey[count == 1 ? "" : "s"] [picked > 0 ? "above" : "below"] the ground." : "You now watch the ground."))
+
+/mob/observer/ghost/verb/storey_up()
+	set name = "Storey Up"
+	set category = "Ghost"
+	set desc = "Watch the storey above the one you see now."
+	ghost_storey_step(1)
+
+/mob/observer/ghost/verb/storey_down()
+	set name = "Storey Down"
+	set category = "Ghost"
+	set desc = "Watch the storey below the one you see now."
+	ghost_storey_step(-1)
+
+// Up and down for observers: the HUD arrows, the go up/go down keys and the
+// Move Upwards/Downwards verbs all come here. A storey above or below that has
+// floors nearby is the next step; past the last storey the ghost changes level.
+/// Returns TRUE when a loft piece of storey lies within view of this ghost.
+/mob/observer/ghost/proc/ghost_storey_near(storey)
+	if (!storey || !length(loft_pieces))
+		return FALSE
+	var/turf/here = get_turf(src)
+	if (!here)
+		return FALSE
+	for (var/obj/structure/loft/L in range(world.view, here))
+		if (L.storey == storey)
+			return TRUE
+	return FALSE
+
+/// Moves this ghost one storey, or one level when no storey lies that way, in direction (UP or DOWN). TRUE when it moved.
+/mob/observer/ghost/proc/ghost_updown(direction)
+	var/way = direction == UP ? 1 : -1
+	var/next = storey_view_picked + way
+	// Back towards the ground always works; away from it only onto real floors.
+	if (storey_view_picked && (next == 0 || (storey_view_picked > 0) != (way > 0)))
+		ghost_storey_step(way)
+		return TRUE
+	if (storey_hide_level(next) && ghost_storey_near(next))
+		ghost_storey_step(way)
+		return TRUE
+	if (!ghost_level_step(way)) // movement.dm
+		to_chat(src, SPAN_WARNING(direction == UP ? "There is nothing above to watch." : "There is nothing below to watch."))
+		return FALSE
+	storey_view_picked = 0
+	ghost_storey_sight_update(TRUE)
+	return TRUE
+
+/// Hidden verb for the go up key.
+/mob/observer/ghost/verb/go_up_key()
+	set name = "go-up"
+	set hidden = TRUE
+	ghost_updown(UP)
+
+/// Hidden verb for the go down key.
+/mob/observer/ghost/verb/go_down_key()
+	set name = "go-down"
+	set hidden = TRUE
+	ghost_updown(DOWN)
+
+/mob/observer/ghost/var/tmp/list/ghost_updown_buttons = null
+
+// The same arrows as the living HUD's, at the right edge. Spirits haunt the
+// living and drift no other way, so they get none.
+/// Shows the up and down arrows to an observer that roams freely, and removes them otherwise.
+/mob/observer/ghost/proc/ghost_updown_buttons_refresh()
+	if (!client)
+		return
+	if (is_spirit())
+		if (ghost_updown_buttons)
+			client.screen -= ghost_updown_buttons
+		return
+	if (!ghost_updown_buttons)
+		ghost_updown_buttons = list(new /obj/screen/ghost_updown, new /obj/screen/ghost_updown/down)
+	client.screen |= ghost_updown_buttons
+
+/obj/screen/ghost_updown
+	name = "Go up a storey or level"
+	icon = 'icons/mob/screen/1713Style.dmi'
+	icon_state = "arrow_up"
+	screen_loc = "EAST,CENTER:16"
+	var/direction = UP
+
+/obj/screen/ghost_updown/down
+	name = "Go down a storey or level"
+	icon_state = "arrow_down"
+	screen_loc = "EAST,CENTER-1:16"
+	direction = DOWN
+
+/obj/screen/ghost_updown/Click(location, control, params)
+	var/mob/observer/ghost/G = usr
+	if (istype(G))
+		G.ghost_updown(direction)
+	return TRUE
+
+#undef GHOST_STOREY_SIGHT_REFRESH
+
+/// Returns TRUE when A is blanked out for this mob because it is not on the storey they see (a root tree scene leaves such trees out, root_tree_presenter.dm).
+/mob/proc/storey_sight_blanked(atom/A)
+	return FALSE
+
+/mob/living/human/storey_sight_blanked(atom/A)
+	return loft_under_blanks && loft_under_blanks[A]
+
+/mob/observer/ghost/storey_sight_blanked(atom/A)
+	return storey_view_blanks && storey_view_blanks[A]

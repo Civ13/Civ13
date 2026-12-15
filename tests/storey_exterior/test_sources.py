@@ -33,7 +33,7 @@ class StoreyExteriorSources(unittest.TestCase):
     def test_hill_sight_hooks(self):
         self.assertIn('else if (storey_hill_peek_storey > 0)', LIFE)
         self.assertIn('var/obj/structure/loft/peek = storey_hill_peek_update()', HELPERS)
-        self.assertIn('own = storey_hide_level(storey_hill_peek_storey)', LOFT)
+        self.assertIn('storey = storey_hill_peek_storey', LOFT)
         self.assertIn('if (loft_under_blanks && !storey_hill_peek_storey)', LOFT)
 
 

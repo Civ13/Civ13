@@ -1,0 +1,57 @@
+"""Source checks for what each viewer sees of other storeys (storey_sight_filter.dm).
+
+The behaviour is checked natively by tests/storey_sight_filter/run.py (needs the pinned compiler).
+"""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+FILTER = read('code/modules/multiz/storey_sight_filter.dm')
+LOFT = read('code/modules/multiz/loft_storeys.dm')
+GHOST = read('code/game/mob/observer/ghost/ghost.dm')
+TREES = read('code/modules/visibility/root_tree_presenter.dm')
+DME = read('civ13.dme')
+
+
+class StoreySightFilterSources(unittest.TestCase):
+    def test_included(self):
+        self.assertIn('#include "code\\modules\\multiz\\storey_sight_filter.dm"', DME)
+
+    def test_humans_and_ghosts_use_the_filter(self):
+        self.assertIn('storey_view_hidden(src, here, storey, earth_bound', LOFT)
+        self.assertIn('ghost_storey_sight_update()', GHOST)
+        self.assertEqual(GHOST.count('ghost_storey_sight_update()'), 2)
+
+    def test_blanks_take_no_clicks(self):
+        self.assertIn('loft_sight_blank(A)', FILTER)
+        self.assertIn('blank.mouse_opacity = 0', LOFT)
+
+    def test_ground_hidden_underground_except_cellar_windows(self):
+        self.assertIn('cellar_window_seen_turfs(centre, view_storey, radius, radius)', FILTER)
+        self.assertIn('if (!through || !through[T])', FILTER)
+
+    def test_trees_left_out_of_root_scene(self):
+        self.assertIn('owner.mob.storey_sight_blanked(T)', TREES)
+
+    def test_ghost_storey_verbs(self):
+        self.assertIn('set name = "Storey Up"', FILTER)
+        self.assertIn('set name = "Storey Down"', FILTER)
+
+    def test_observer_arrows_keys_and_move_verbs_share_the_flow(self):
+        movement = read('code/modules/multiz/movement.dm')
+        self.assertIn('ghost_updown(UP)', movement)
+        self.assertIn('ghost_updown(DOWN)', movement)
+        self.assertIn('set name = "go-up"', FILTER)
+        self.assertIn('set name = "go-down"', FILTER)
+        self.assertIn('G.ghost_updown(direction)', FILTER)
+        self.assertIn('ghost_updown_buttons_refresh()', GHOST)
+
+
+if __name__ == '__main__':
+    unittest.main()

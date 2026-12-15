@@ -87,6 +87,9 @@
 		return null
 	if (user.loft_floor.room_for_fittings && storey_fitting_type(path))
 		return null
+	// An item made up there is put down on the storey it was made on (storey_fitting_settle).
+	if (ispath(path, /obj/item))
+		return null
 	// A carpet or tiles laid up there: a finish on the boards (storey_floor_finish.dm).
 	if (storey_floor_finish_type(path) && storey_floor_finish_target(user))
 		return storey_floor_finish_refusal(user, path)
@@ -98,6 +101,9 @@
 		return null
 	if (istype(user.loft_floor, /obj/structure/loft/below_deck))
 		return "That can't be built below deck. Lay below-deck planking for a floor; build the rest on deck."
+	// Down in a cellar or the rock there is no downstairs to send them to.
+	if (user.loft_floor.earth_bound)
+		return "That can't be built down here. Build loft walls for walls, lay a floor over the earth, and set up furniture and machines as anywhere else."
 	return "You can't build that up here: build it downstairs."
 
 /// Makes O, just built by user, a fitting of the storey user stands on.

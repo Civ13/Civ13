@@ -144,10 +144,13 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 
 	if (!loc) return FALSE
 	if (!client) return FALSE
+	ghost_updown_buttons_refresh() // storey_sight_filter.dm
 	if (client.admin_player_view) // the mirrored player's HUD images stay
 		return
 	if (admin_sight_selected && !check_rights(R_ADMIN, FALSE, src))
 		updateghostsight()
+	// Only the storey it watches (storey_sight_filter.dm).
+	ghost_storey_sight_update()
 
 	if (client.images.len)
 		for (var/image/hud in client.images)
@@ -306,6 +309,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 
 /mob/observer/ghost/Post_Incorpmove()
 	stop_following()
+	ghost_storey_sight_update() // storey_sight_filter.dm
 
 /// Tries to take over animal M, if the server allows ghosts to possess animals. Returns TRUE on success.
 /mob/observer/ghost/proc/try_possession(var/mob/living/M)

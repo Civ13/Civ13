@@ -1,0 +1,180 @@
+// Full-source probe: what each viewer sees of the other storeys
+// (storey_sight_filter.dm), things on other storeys never stopping a
+// free-moving walker, and building down in a cellar.
+/world
+	hub = ""
+	visibility = 0
+	maxx = 30
+	maxy = 30
+	maxz = 1
+	fps = 20
+	turf = /turf/floor/plating/storey_sight_filter_probe
+	area = /area
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..("none")
+	return FALSE
+
+/world/Topic()
+	return null
+
+/client/New()
+	del(src)
+
+/obj/map_metadata/storey_sight_filter_probe/New()
+	map = src
+
+/turf/floor/plating/storey_sight_filter_probe
+	is_diggable = TRUE
+
+/mob/living/human/storey_sight_filter_probe/human_subtile_authority(client/owner)
+	return TRUE
+
+/obj/structure/storey_sight_filter_probe_crate
+	name = "probe crate"
+	density = TRUE
+	anchored = TRUE
+
+var/storey_sight_filter_probe_checks = 0
+
+/proc/storey_sight_filter_probe_assert(ok, label)
+	storey_sight_filter_probe_checks++
+	if (!ok)
+		throw EXCEPTION(label)
+
+/proc/storey_sight_filter_probe_actor(tx, ty, char_name)
+	var/mob/living/human/storey_sight_filter_probe/H = new(locate(tx, ty, 1))
+	H.canmove = TRUE
+	H.stat = CONSCIOUS
+	H.lastarea = get_area(H)
+	H.real_name = char_name
+	H.name = char_name
+	return H
+
+/proc/storey_sight_filter_probe_run()
+	config = new
+	config.webhook_can_fire = FALSE
+	makeDatumRefLists()
+	GLOB.all_observable_events = list()
+	GLOB.global_listen_count = list()
+	GLOB.event_sources_count = list()
+	GLOB.event_listen_count = list()
+	GLOB.moved_event = new
+	GLOB.dir_set_event = new
+	GLOB.destroyed_event = new
+	GLOB.stat_set_event = new
+	GLOB.name_set_event = new
+	movementMachine = new
+	map = new /obj/map_metadata/storey_sight_filter_probe
+	storey_sight_filter_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
+	var/turf/A = locate(10, 10, 1)
+	var/turf/B = locate(11, 10, 1)
+	var/turf/C = locate(12, 10, 1)
+
+	// A cellar east of A, with a crate on the ground over it and a chest down in it.
+	var/obj/structure/loft_stairs/cellar/steps = storey_cellar_steps_make(A, EAST, 0)
+	var/obj/structure/loft/cellar/cellar = loft_at(B, -1)
+	storey_cellar_lay(C, -1)
+	var/obj/structure/storey_sight_filter_probe_crate/ground_crate = new(B)
+	var/obj/structure/storey_sight_filter_probe_crate/cellar_crate = new(C)
+	cellar_crate.storey_fitting_put(-1)
+	var/obj/item/stack/material/wood/ground_wood = new(C)
+	var/mob/living/human/storey_sight_filter_probe/ann = storey_sight_filter_probe_actor(10, 10, "Ann")
+	ann.dir = EAST
+	storey_sight_filter_probe_assert(ann.loft_climb(steps) && ann.loft_floor == cellar, "ann_down_the_steps")
+
+	// From the cellar: the ground over it is out of sight, the cellar and its steps are not.
+	var/list/hidden = storey_view_hidden(ann, B, -1, TRUE, 5, storey_hide_level(-1))
+	storey_sight_filter_probe_assert(hidden[ground_crate] && hidden[ground_wood], "cellar_hides_the_ground")
+	storey_sight_filter_probe_assert(!hidden[cellar_crate] && !hidden[cellar] && !hidden[steps] && !hidden[ann], "cellar_sees_itself_and_its_steps")
+
+	// A loft over D, and a crate on the ground under it and beside it.
+	var/turf/D = locate(20, 20, 1)
+	var/turf/E = locate(22, 20, 1)
+	var/obj/structure/loft/loft = new(D)
+	var/obj/structure/storey_sight_filter_probe_crate/under_loft = new(D)
+	var/obj/structure/storey_sight_filter_probe_crate/past_edge = new(E)
+	var/obj/item/stack/material/wood/loft_wood = new(D)
+	loft_wood.loft_item_put_up(1)
+	hidden = storey_view_hidden(null, D, 1, FALSE, 5, storey_hide_level(1))
+	storey_sight_filter_probe_assert(hidden[under_loft] && !hidden[past_edge], "loft_hides_only_the_ground_under_its_floor")
+	storey_sight_filter_probe_assert(!hidden[loft] && !hidden[loft_wood], "loft_sees_itself")
+	storey_sight_filter_probe_assert(hidden[cellar_crate] || get_dist(D, C) > 5, "loft_far_from_cellar")
+	// A ladder from the ground straight up through the loft floor: the loft sees a picture of it over the boards.
+	var/obj/structure/loft_stairs/upper_ladder/lad = new(D)
+	lad.from_storey = 0
+	lad.storey = 1
+	var/list/far = storey_view_far_ladders(D, 1, 5)
+	storey_sight_filter_probe_assert((lad in far), "loft_shows_the_ladder_up_through_its_floor")
+	storey_sight_filter_probe_assert(!length(storey_view_far_ladders(D, 0, 5)), "ground_needs_no_ladder_picture")
+	storey_sight_filter_probe_assert(!(steps in storey_view_far_ladders(B, -1, 5)), "walk_down_steps_need_no_picture")
+
+	// From the ground, and for a ghost watching the ground: every storey hidden, the ground not.
+	hidden = storey_view_hidden(null, B, 0, FALSE, 15, 60)
+	storey_sight_filter_probe_assert(hidden[cellar_crate] && hidden[cellar] && hidden[loft_wood] && hidden[loft], "ghost_on_the_ground_sees_no_storey")
+	storey_sight_filter_probe_assert(!hidden[ground_crate] && !hidden[under_loft] && !hidden[steps], "ghost_sees_the_ground")
+	var/mob/observer/ghost/watcher = new(locate(5, 5, 1))
+	watcher.following = ann
+	storey_sight_filter_probe_assert(watcher.ghost_watched_storey() == -1, "ghost_follows_into_the_cellar")
+	watcher.following = null
+	watcher.storey_view_picked = 1
+	storey_sight_filter_probe_assert(watcher.ghost_watched_storey() == 1, "ghost_picks_a_storey")
+	watcher.ghost_storey_step(-1)
+	watcher.ghost_storey_step(-1)
+	storey_sight_filter_probe_assert(watcher.ghost_watched_storey() == -1, "ghost_steps_down_storeys")
+	watcher.following = ann
+	watcher.ghost_storey_step(1)
+	storey_sight_filter_probe_assert(!watcher.following && watcher.ghost_watched_storey() == 0, "ghost_step_lets_go_and_goes_up")
+	// The up and down arrows, keys and Move verbs: a storey with floors nearby first, else a level.
+	watcher.stop_following()
+	watcher.forceMove(B)
+	storey_sight_filter_probe_assert(watcher.ghost_updown(DOWN) && watcher.storey_view_picked == -1, "ghost_arrow_down_into_the_cellar")
+	storey_sight_filter_probe_assert(!watcher.ghost_updown(DOWN) && watcher.storey_view_picked == -1 && watcher.z == 1, "ghost_arrow_down_stops_past_the_last_storey")
+	storey_sight_filter_probe_assert(watcher.ghost_updown(UP) && watcher.storey_view_picked == 0, "ghost_arrow_up_to_the_ground")
+	watcher.forceMove(D)
+	storey_sight_filter_probe_assert(watcher.ghost_updown(UP) && watcher.storey_view_picked == 1, "ghost_arrow_up_onto_the_loft")
+	storey_sight_filter_probe_assert(!watcher.ghost_updown(UP) && watcher.storey_view_picked == 1, "ghost_arrow_up_stops_with_no_floor_above")
+	watcher.moveup()
+	storey_sight_filter_probe_assert(watcher.storey_view_picked == 1, "ghost_move_verb_uses_the_same_flow")
+	watcher.movedown()
+	storey_sight_filter_probe_assert(watcher.storey_view_picked == 0, "ghost_move_verb_steps_down_a_storey")
+
+	// No unseen walls: things on another storey never bump a walker.
+	// A native pixel step (as free movement makes) into the cellar crate's tile from beside it.
+	var/obj/structure/storey_sight_filter_probe_crate/slider = new(locate(12, 11, 1))
+	slider.anchored = FALSE
+	storey_sight_filter_probe_assert(slider.Move(locate(12, 11, 1), SOUTH, 0, -8) && slider.loc == C, "pixel_step_over_the_cellar_crate")
+	// The same step toward the ground crate is refused.
+	slider.forceMove(locate(11, 11, 1))
+	slider.step_y = 0
+	slider.Move(locate(11, 11, 1), SOUTH, 0, -8)
+	storey_sight_filter_probe_assert(slider.loc != B, "pixel_step_stopped_by_the_ground_crate")
+	// Nor does a rock face deep under the ground.
+	var/obj/structure/rock_face/face = new(locate(20, 12, 1))
+	face.storey_fitting_put(-3)
+	slider.forceMove(locate(20, 13, 1))
+	slider.step_y = 0
+	storey_sight_filter_probe_assert(slider.Move(locate(20, 13, 1), SOUTH, 0, -8) && slider.loc == face.loc, "pixel_step_over_a_rock_face_below")
+
+	// Building down in the cellar: items, a floor over the earth, a dividing wall.
+	storey_sight_filter_probe_assert(isnull(storey_build_refusal(ann, /obj/item/weapon/material/kitchen/utensil/spoon)), "items_made_in_the_cellar")
+	storey_sight_filter_probe_assert(storey_floor_finish_target(ann, /obj/covers/wood) == cellar, "floor_laid_over_the_cellar")
+	storey_sight_filter_probe_assert(isnull(storey_build_refusal(ann, /obj/structure/loft/wall/built)), "cellar_wall_allowed_by_storey")
+	storey_sight_filter_probe_assert(isnull(storey_land_build_refusal(B, /obj/structure/loft/wall/built, ann)), "cellar_wall_allowed_on_the_tile")
+	var/obj/structure/loft/wall/built/wall = new(C)
+	storey_piece_settle(wall, ann)
+	storey_sight_filter_probe_assert(wall.storey == -1 && wall.invisibility == storey_hide_level(-1), "cellar_wall_on_the_cellar_storey")
+	storey_sight_filter_probe_assert(!loft_walkable(C, ann, -1), "cellar_wall_stops_the_cellar_walker")
+	storey_sight_filter_probe_assert(findtext(storey_build_refusal(ann, /obj/structure/wild/bush), "can't be built down here"), "plain_refusal_underground")
+
+/world/New()
+	OpenPort("none")
+	var/error = null
+	try
+		storey_sight_filter_probe_run()
+	catch (var/exception/probe_error)
+		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
+	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
+	text2file(json_encode(list("checks" = storey_sight_filter_probe_checks, "error" = error, "byond_build" = byond_build)), "receipt.json")
+	del(world)

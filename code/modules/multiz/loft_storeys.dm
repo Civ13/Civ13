@@ -805,46 +805,36 @@ var/global/list/loft_treads = null
 		return 6 + (level - 37) / 2
 	return -(3 + (level - 38) / 2)
 
-/// Hides the other storeys from this human while they are on one drawn above the first loft's level.
+/// Hides from this human what they should not see from their storey: the other storeys, and the ground under their floor or over their cellar (storey_sight_filter.dm).
 /mob/living/human/proc/loft_under_sight_update()
 	// Up on a storey, or looking into one from a hill level with it (storey_exterior.dm).
-	var/own = 0
-	if (loft_floor)
-		own = QDELETED(loft_floor) ? 0 : loft_floor.hide_level
+	var/storey = 0
+	var/earth_bound = FALSE
+	if (loft_floor && !QDELETED(loft_floor))
+		storey = loft_floor.storey
+		earth_bound = loft_floor.earth_bound
 	else if (storey_hill_peek_storey > 0)
-		own = storey_hide_level(storey_hill_peek_storey)
-	if (!client || own <= LOFT_INVISIBILITY)
+		storey = storey_hill_peek_storey
+	if (!client || !storey)
 		loft_under_sight_clear()
 		return
 	var/list/size = getviewsize(client.view)
 	// Worked out moments ago from this very spot: nothing new to blank yet.
 	var/turf/here = get_turf(src)
-	var/key = "[here?.x],[here?.y],[here?.z],[own],[size[1]]x[size[2]]"
+	var/key = "[here?.x],[here?.y],[here?.z],[storey],[size[1]]x[size[2]]"
 	if (key == loft_under_key && world.time < loft_under_keyed_at + LOFT_UNDER_SIGHT_REFRESH)
 		return
 	loft_under_key = key
 	loft_under_keyed_at = world.time
-	var/list/seen = list()
-	for (var/atom/movable/A in range(max(round(size[1] / 2), round(size[2] / 2)) + 1, src))
-		// Storeys drawn under one's own, and the faint pictures of the loft and its people that the room sees.
-		if ((A.invisibility < own && storey_from_hide_level(A.invisibility)) || istype(A, /obj/effect/loft_ghost) || istype(A, /obj/effect/loft_tread))
-			seen[A] = TRUE
-	if (!loft_under_blanks)
-		loft_under_blanks = list()
-	for (var/atom/movable/A in loft_under_blanks)
-		if (QDELETED(A) || !seen[A])
-			client.images -= loft_under_blanks[A]
-			loft_under_blanks -= A
-	for (var/atom/movable/A in seen)
-		if (loft_under_blanks[A])
-			continue
-		var/image/blank = loft_sight_blank(A)
-		loft_under_blanks[A] = blank
-		client.images += blank
+	var/list/hidden = storey_view_hidden(src, here, storey, earth_bound, max(round(size[1] / 2), round(size[2] / 2)) + 1, see_invisible)
+	loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, hidden)
+	// A ladder on the one tile, under their own floor (storey_sight_filter.dm).
+	storey_ladder_images = storey_ladder_images_apply(client, storey_ladder_images, storey_view_far_ladders(here, storey, max(round(size[1] / 2), round(size[2] / 2)) + 1))
 
 /// Shows the loft storey to this human again.
 /mob/living/human/proc/loft_under_sight_clear()
 	loft_under_key = null
+	storey_ladder_images_clear()
 	if (!loft_under_blanks)
 		return
 	if (client)
