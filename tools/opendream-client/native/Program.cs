@@ -211,8 +211,7 @@ public static class Program {
         Console.WriteLine("Checking for launcher updates (installed " + version.ToString(3) + ")...");
         var updateStage = "manifest check";
         try {
-            var manifest = Channel.Read(await transport.Text(Updater.LauncherChannelUrl));
-            manifest.Validate(true);
+            var manifest = await Updater.ReadLauncherChannel(transport);
             var latest = Version.Parse(manifest.Version);
             Console.WriteLine("Latest stable launcher: " + latest + ".");
             if (latest <= version)

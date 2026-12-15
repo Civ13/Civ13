@@ -110,8 +110,7 @@ internal sealed partial class LauncherWindow {
         launcherUpdate.Set(Tone.Idle, Glyph.Arc, "Checking", "");
         var installed = version.ToString(3);
         try {
-            var manifest = Channel.Read(await transport.Text(Updater.LauncherChannelUrl));
-            manifest.Validate(true);
+            var manifest = await Updater.ReadLauncherChannel(transport);
             var latest = Version.Parse(manifest.Version);
             launcherLatest = latest > version ? latest.ToString(3) : null;
             if (launcherLatest != null)

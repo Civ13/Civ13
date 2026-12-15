@@ -129,6 +129,12 @@ No native channel activates merely by merging this PR. A missing/offline channel
 launcher. Only newer semantic versions update; the candidate PE product version
 must match its manifest. Never point this channel at an unaccepted candidate.
 
+The launcher is moving to valzargaming/byond-server-manager. From 1.5.66 it reads
+the channel on that repository's `native-launcher-updates` branch as well as this
+one, trusts release URLs under either repository's `/releases/download/`, and
+installs the newer valid release of the two. A missing or broken channel in either
+home is skipped, so releases can move to the new repository once 1.5.66 is installed.
+
 Startup reports the installed/latest versions and check/download/restart stage.
 Transport resets and timeouts get at most five attempts, waiting 1, 2, 4 then 8
 seconds between them (250 ms apart was too quick to outlast a reset during the

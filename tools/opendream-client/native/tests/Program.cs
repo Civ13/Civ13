@@ -269,6 +269,20 @@ try {
     File.WriteAllText(settings, "preserve me");
     foreach (var url in new[] { "http://github.com/Civ13/Civ13/releases/download/test/a.exe", "https://github.com/Other/Repo/releases/download/test/a.exe", "https://github.com:444/Civ13/Civ13/releases/download/test/a.exe", "https://github.com/Civ13/Civ13/releases/download/test/a.exe?extra=yes" })
         Reject(() => (channel with { Url = url }).Validate(), "origin restriction " + url);
+    (channel with { Url = "https://github.com/valzargaming/byond-server-manager/releases/download/test/client.zip" }).Validate();
+    assertions++;
+    foreach (var url in new[] { "https://github.com/valzargaming/other/releases/download/test/a.exe", "https://github.com/valzargaming/byond-server-manager/archive/test/a.exe" })
+        Reject(() => (channel with { Url = url }).Validate(), "origin restriction " + url);
+    var oldHome = channel with { Version = "1.5.66", Url = "https://github.com/Civ13/Civ13/releases/download/launcher-v1.5.66/Civ13.exe" };
+    var newHome = channel with { Version = "1.5.67", Url = "https://github.com/valzargaming/byond-server-manager/releases/download/launcher-v1.5.67/Civ13.exe" };
+    async Task<string> PickChannel(Dictionary<string, string?> feeds) =>
+        (await Updater.ReadLauncherChannel(new ChannelTransport(feeds), ["new", "old"])).Version;
+    Require(await PickChannel(new() { ["new"] = JsonSerializer.Serialize(newHome), ["old"] = JsonSerializer.Serialize(oldHome) }) == "1.5.67", "newer release in the new home not chosen");
+    Require(await PickChannel(new() { ["new"] = JsonSerializer.Serialize(newHome with { Version = "1.5.65" }), ["old"] = JsonSerializer.Serialize(oldHome) }) == "1.5.66", "newer release in the old home not chosen");
+    Require(await PickChannel(new() { ["new"] = null, ["old"] = JsonSerializer.Serialize(oldHome) }) == "1.5.66", "missing new channel broke the update check");
+    Require(await PickChannel(new() { ["new"] = "not json", ["old"] = JsonSerializer.Serialize(oldHome) }) == "1.5.66", "broken new channel broke the update check");
+    Require(await PickChannel(new() { ["new"] = JsonSerializer.Serialize(newHome with { Url = "https://github.com/Other/Repo/releases/download/x/Civ13.exe" }), ["old"] = JsonSerializer.Serialize(oldHome) }) == "1.5.66", "untrusted release URL chosen");
+    await RejectAsync(() => PickChannel(new() { ["new"] = null, ["old"] = null }), "no channel available");
     var exeChannel = channel with { Version = "1.0.1", Url = "https://github.com/Civ13/Civ13/releases/download/test/Civ13.exe" };
     var validated = false;
     var staged = await Updater.StageLauncher(exeChannel, new Version(1, 0, 0), install, transport,
@@ -410,6 +424,12 @@ try {
     Directory.Delete(root, true);
 }
 return 0;
+
+sealed class ChannelTransport(Dictionary<string, string?> feeds) : ITransport {
+    public Task<string> Text(string url) => feeds.TryGetValue(url, out var text) && text is not null
+        ? Task.FromResult(text) : Task.FromException<string>(new IOException("404 fixture"));
+    public Task Download(string url, string destination) => throw new IOException("downloads are not part of this fixture");
+}
 
 sealed class MockTransport(string archive, string manifest) : ITransport {
     public bool Offline { get; set; }
