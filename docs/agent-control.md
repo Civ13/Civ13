@@ -559,6 +559,18 @@ are not modelled.
   one breaks the rule that anything a player can interact with must be rendered,
   so treat it as a bug to look into.
 
+### Right-click menus
+
+`context_menu` (observe scope) works out on the server what right-clicking a
+tile would list for a mob: `{"target": <mob>, "at": "turf:x,y,z"}`, where `at`
+defaults to the mob's own tile. It returns `menu` (the tile and the things on it
+the mob would see listed) and `left_out`, each row with a `why`: invisible to
+them, takes no clicks, on another storey (the storey filter in
+`multiz/storey_sight_filter.dm`, applied whether or not a client holds the
+blanks), or blanked for their client (an override image with `mouse_opacity`
+0). It works for players, ghosts and agent characters, so a headless world can
+be checked. It models the game's rules, not the Dream Seeker menu itself.
+
 ### Boats
 
 Characters use the same boats players do (`code/modules/agent_control/agent_boats.dm`):

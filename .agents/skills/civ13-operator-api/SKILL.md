@@ -62,6 +62,7 @@ Actions in the `observe` and `vars_read` scopes change nothing:
 | Action | Use |
 | --- | --- |
 | `players` | Who is online: ckey, mob ref, area, stat, health, illness, research |
+| `context_menu` `{"target": ..., "at": "turf:x,y,z"}` | What right-clicking a tile would list for a mob (player, ghost or character), and what is left out and why (another storey, invisible, no clicks, blanked for their client) |
 | `find` `{"type": "/obj/...", "z": 2, "name": "...", "limit": 200}` | Every atom of a type, optionally on one z or matching a name |
 | `inspect` `{"target": ...}` | One object: type, location, contents |
 | `look` `{"target": ..., "radius": 0-7}` | What is around a target (256 items at most; narrow the radius if cut off) |

@@ -88,6 +88,16 @@ var/storey_sight_filter_probe_checks = 0
 	var/list/hidden = storey_view_hidden(ann, B, -1, TRUE, 5, storey_hide_level(-1))
 	storey_sight_filter_probe_assert(hidden[ground_crate] && hidden[ground_wood], "cellar_hides_the_ground")
 	storey_sight_filter_probe_assert(!hidden[cellar_crate] && !hidden[cellar] && !hidden[steps] && !hidden[ann], "cellar_sees_itself_and_its_steps")
+	// The right-click menu check (agent control context_menu): the cellar's chest is listed, the ground's wood is not.
+	var/list/menu = storey_context_menu_rows(ann, C)
+	var/list/shown_refs = list()
+	for (var/list/row in menu["menu"])
+		shown_refs += row["ref"]
+	var/list/out_why = list()
+	for (var/list/row in menu["left_out"])
+		out_why[row["ref"]] = row["why"]
+	storey_sight_filter_probe_assert(("\ref[cellar_crate]" in shown_refs) && ("\ref[C]" in shown_refs), "menu_lists_the_cellar_chest")
+	storey_sight_filter_probe_assert(out_why["\ref[ground_wood]"] == "on another storey" && menu["storey"] == -1, "menu_leaves_out_the_ground_wood")
 
 	// A loft over D, and a crate on the ground under it and beside it.
 	var/turf/D = locate(20, 20, 1)

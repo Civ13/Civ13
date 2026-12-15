@@ -114,6 +114,20 @@
 		turfs += list(row)
 	return list("center" = list(center.x, center.y, center.z), "radius" = radius, "turfs" = turfs, "truncated" = count > 256)
 
+/// Agent action that lists what right-clicking a tile would show a mob, and what is left out and why (storey_sight_filter.dm).
+/datum/agent_control/proc/act_context_menu(datum/agent_identity/A, list/req)
+	var/mob/M = agent_resolve_target(req["target"])
+	if (!ismob(M))
+		agent_fail("bad_target", "target must be a mob")
+	var/turf/T = isnull(req["at"]) ? get_turf(M) : get_turf(agent_resolve_target(req["at"]))
+	if (!T)
+		agent_fail("bad_target", "no tile to right-click")
+	audit_read(A, "context_menu", "[M] at [T.x],[T.y],[T.z]")
+	var/list/out = storey_context_menu_rows(M, T)
+	out["at"] = list(T.x, T.y, T.z)
+	out["client"] = M.client ? TRUE : FALSE
+	return out
+
 /// Agent action that finds up to a limit of atoms of a given type, optionally by level and name.
 /datum/agent_control/proc/act_find(datum/agent_identity/A, list/req)
 	var/path = text2path("[req["type"]]")
