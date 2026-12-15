@@ -186,6 +186,7 @@ class FakeShardGroup:
         return 'maps\\1713\\karak.dmm'
 
     publish_compile_outputs = staticmethod(battle_mapswap.shard_group_module().publish_compile_outputs)
+    shared_compiles = staticmethod(battle_mapswap.shard_group_module().shared_compiles)
 
 
 class UpdateBetweenRoundsTests(unittest.TestCase):

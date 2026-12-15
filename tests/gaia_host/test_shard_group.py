@@ -3838,13 +3838,21 @@ class MainlandBuildCeilingTests(unittest.TestCase):
         self.peer.do_refresh('regular start')
         self.assertEqual(self.ahead, self.peer.built_revision())
 
-    def test_named_gateway_updates_are_capped_but_tdm_is_not(self):
+    def test_the_gateway_is_the_version_authority_and_every_other_region_follows_it(self):
+        # Val (2026-12-15): mainland syncing is deprecated; every region builds exactly the
+        # gateway's installed build, and the gateway alone follows the group revision.
         group = self.builds(kind='GATEWAY', relay_port=1740)
         self.assertTrue(self.peer.is_gateway())
+        self.assertEqual('deep', shard_group.version_authority(group))
+        self.assertFalse(self.peer.bounded_by_mainland(group), 'the gateway is never capped by Gaia')
+        self.assertTrue(self.gaia.bounded_by_mainland(group), 'Gaia follows the gateway')
         stage_now(self.peer)
-        self.assertEqual(self.running, self.peer.staged_revision(), 'the gateway stages the mainland build, never past it')
+        self.assertEqual(self.ahead, self.peer.staged_revision(), 'the gateway stages the group revision')
         self.peer.do_update('named Gateway update')
-        self.assertEqual(self.running, self.peer.built_revision())
+        self.assertEqual(self.ahead, self.peer.built_revision())
+        self.assertEqual(self.ahead, self.gaia.current_mainland_revision(group), "the gateway's installed build")
+        with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'match the gateway build'):
+            self.gaia.require_mainland_update_ready(group, self.running)
         self.group['persistent'] = False
         group = self.write_group()
         self.assertFalse(self.peer.bounded_by_mainland(group))

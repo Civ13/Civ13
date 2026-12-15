@@ -21,22 +21,25 @@ One run:
 1. resolves the group revision once (after a fetch) and pins it (<root>/.maintenance/pin.json):
    while the pin stands, load_group gives every reader that revision, so the stages, the
    handovers and any empty-region update all build the same commit even if master moves;
-2. stages, warns, and hands the mainland over first. If it does not confirm the pinned
+2. updates the gateway first, on its own port (Val, 2026-12-15: the gateway is the group's
+   version authority; every other region builds exactly its build). If the gateway does not
+   come up on the pinned build, no other region changes this run;
+3. stages, warns, and hands the mainland over next. If it does not confirm the pinned
    build is live, other regions stay on their current builds;
-3. builds the same revision beside the remaining regions while everyone keeps playing.
+4. builds the same revision beside the remaining regions while everyone keeps playing.
    A peer build failure prevents any peer handover in this run; the mainland is already updated;
-4. warns occupied peers, then hands them over. Busy peers are retried; an admin's Cancel
+5. warns occupied peers, then hands them over. Busy peers are retried; an admin's Cancel
    Planned Restart leaves that peer on its build. Asleep, cold and stopped peers install
    without waking. Oceans also wait for their configured coastal lands;
-5. removes the pin and records what each region did (<root>/.maintenance/state.json);
-6. whatever the outcome, starts Player Help and the chat translator (clearing a stop on
+6. removes the pin and records what each region did (<root>/.maintenance/state.json);
+7. whatever the outcome, starts Player Help and the chat translator (clearing a stop on
    request); the launcher starts Civilizationbot when it sees the run finished.
 
 The gateway (the always-up world on the front door's port) never moves off its port and is never
-handed over (Val, 2026-11-21). Val (2026-11-30): it may update during maintenance hours, so once
-every other region is done the run builds the pinned revision beside it and restarts it by name
-on its own port (a short gap at the front door, at the quietest hour). A run that only matches the
-mainland leaves it running. A group that does not save (TDM) is left out too: its battle
+handed over (Val, 2026-11-21). It updates by building the pinned revision beside it and
+restarting by name on its own port (a short gap at the front door, at the quietest hour). A group
+without a gateway keeps the old order (mainland first; any other gateway last). A match brings
+every region to the gateway's running build and leaves the gateway running. A group that does not save (TDM) is left out too: its battle
 updates between rounds and its barracks when empty (battle_mapswap.py).
 """
 import datetime
@@ -403,11 +406,22 @@ class Run:
             pass
         regions = []
         gateways = []
-        for region, host in this.hosts(group, platform=self.platform):
+        # Val (2026-12-15): the gateway is the group's version authority and updates first; every
+        # other region then builds exactly its build. A match brings everyone to the gateway's
+        # running build and leaves the gateway alone.
+        listed = list(this.hosts(group, platform=self.platform))
+        doors = [pair[0]['id'] for pair in listed if pair[1].is_gateway()]
+        authority = (group.get('gate') if group.get('gate') in doors else doors[0]) if doors else None
+        authority_pair = None
+        for region, host in listed:
             name = region['id']
             if host.is_gateway():
+                if name == authority:
+                    authority_pair = (region, host)
                 if self.match_mainland:
                     self.note(name, result='left running: the gateway stays on its port')
+                elif name == authority:
+                    self.note(name, result='waiting: the gateway updates first, on its port')
                 else:
                     self.note(name, result='waiting: the gateway updates on its port after the other regions')
                     gateways.append((region, host))
@@ -425,7 +439,16 @@ class Run:
         mainland = mainland_pair[1]
         self.save(phase='checking the mainland build')
         current_mainland = self.mainland_revision(mainland)
-        if self.match_mainland:
+        if self.match_mainland and authority_pair:
+            revision = authority_pair[1].built_revision()
+            if not this.HEX40.match(revision or ''):
+                raise Refused('the gateway has no verified installed build to match')
+            blocked = [region['id'] for region, host in regions
+                       if not self.forward_build(host.built_revision(), revision)]
+            if blocked:
+                raise Refused('cannot safely match the gateway: these regions have newer, diverged, or unknown builds: '
+                              + ', '.join(blocked) + '. Use the latest group update instead.')
+        elif self.match_mainland:
             revision = current_mainland
             blocked = [region['id'] for region, host in regions
                        if not self.forward_build(host.built_revision(), revision)]
@@ -449,8 +472,19 @@ class Run:
             pin['mode'] = 'match-mainland'
         write_json(self.dir / 'pin.json', pin)
         self.save(revision=revision)
+        if authority_pair and not self.match_mainland:
+            self.update_gateway(authority_pair, revision)
+            if authority_pair[1].built_revision() != revision:
+                why = self.state['regions'][authority_pair[0]['id']].get('result', 'not updated')
+                waiting = 'not updated: waiting for the gateway build'
+                for region, _host in regions + gateways:
+                    self.note(region['id'], result=waiting)
+                return {'revision': revision, 'problems': {authority_pair[0]['id']: why, **{
+                    region['id']: waiting for region, _host in regions + gateways}}}
         regions.remove(mainland_pair)
-        if not self.match_mainland:
+        if self.match_mainland and authority_pair:
+            regions.append(mainland_pair)  # the mainland is one more follower of the gateway
+        elif not self.match_mainland:
             if current_mainland == revision:
                 self.note(group['mainland'], result='already on the build')
             else:
