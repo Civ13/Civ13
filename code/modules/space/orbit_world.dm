@@ -40,6 +40,14 @@
 	// Under every other plane, so a client's turning sky (orbit_sky.dm) can
 	// stand in for it; without one the space tile is drawn as usual.
 	plane = SPACE_PLANE
+	// Floors take their name from their flooring on creation. Plain space
+	// flooring renamed every cell "space", so no cell matched the compiled
+	// turf and the sparse save wrote all four million of them in full.
+	initial_flooring = /decl/flooring/dirt/space/orbit
+
+/decl/flooring/dirt/space/orbit
+	name = /turf/floor/space/orbit::name
+	desc = /turf/floor/space/orbit::desc
 
 /turf/floor/space/orbit/outside_air_breathable()
 	return FALSE

@@ -164,6 +164,12 @@ var/global/orbit_failures = 0
 		orbit_check("durable profile listed", (/obj/map_metadata/nomads/orbit in durable_nomads_profiles()) ? 1 : 0, 1)
 		var/turf/vacuum = locate(3, 3, 1)
 		orbit_check("vacuum is unbreathable and has no lighting of its own", "[vacuum.outside_air_breathable() ? 1 : 0]|[vacuum.lighting_never ? 1 : 0]|[vacuum.lighting_overlay ? 1 : 0]", "0|1|0")
+		// An untouched vacuum cell is left out of the save: the level's baseline
+		// area exists and the cell meets the sparse skip test (saving.dm).
+		var/area/vacuum_area = map_storage.sparse_baseline_area(1, /turf/floor/space/orbit)
+		orbit_check("vacuum keeps its compiled name", vacuum.name, "vacuum")
+		orbit_check("vacuum baseline area found", vacuum_area == vacuum.loc ? 1 : 0, 1)
+		orbit_check("bare vacuum skipped by the save", (vacuum.type == /turf/floor/space/orbit && vacuum.loc == vacuum_area && !vacuum.contents.len && orbit_cell_bare(vacuum)) ? 1 : 0, 1)
 
 		// Release frees the lot; the arrival lot is never released.
 		orbit_check("release", orbit_release_lot(b) ? 1 : 0, 1)
