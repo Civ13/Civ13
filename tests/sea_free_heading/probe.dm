@@ -300,7 +300,7 @@ var/sea_free_heading_checks = 0
 	sfh_assert(sea_heading_normal(helm.heading) > 60 && sea_heading_normal(helm.heading) < 120, "voyage_turned")
 	var/dir = sfh_dir()
 	if (dir)
-		text2file(json_encode(list("frames" = frames, "ship_sprite_heading" = 180, "ship_centre" = list(1.5 * 32, 2.5 * 32))), "[dir]/frames.json")
+		text2file(json_encode(list("frames" = frames, "ship_sprite_heading" = 180, "ship_centre" = list(1.5 * 32, 2.5 * 32), "sailor_on_ship" = list(1.5 * 32, 3.5 * 32))), "[dir]/frames.json")
 	return frames
 
 /proc/sfh_run()
@@ -319,11 +319,11 @@ var/sea_free_heading_checks = 0
 	sfh_checks()
 	var/obj/structure/vehicleparts/axis/A = sfh_ship()
 	sfh_assert(A && A.components.len >= 15, "ship_parts")
-	var/mob/living/human/H = sfh_sailor(locate(SFH_STAGE_X + 1, SFH_STAGE_Y + 1, 1))
 	sfh_island(52, 40, 6)
 	if (sfh_dir())
+		// The ship alone: people aboard are drawn upright over her, as a client draws them.
 		sfh_render(SFH_STAGE_X, SFH_STAGE_Y, SFH_STAGE_X + 2, SFH_STAGE_Y + 4, "ship", FALSE)
-		H.forceMove(locate(SFH_STAGE_X + 10, SFH_STAGE_Y + 1, 1))
+		var/mob/living/human/H = sfh_sailor(locate(SFH_STAGE_X + 10, SFH_STAGE_Y + 1, 1))
 		sfh_render(SFH_STAGE_X + 10, SFH_STAGE_Y + 1, SFH_STAGE_X + 10, SFH_STAGE_Y + 1, "sailor", FALSE)
 		qdel(H)
 		// The sea without the staging corner: everything from x 8 up.
