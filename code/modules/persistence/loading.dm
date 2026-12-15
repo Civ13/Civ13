@@ -844,6 +844,9 @@ var/global/list/persistence_removed_fields_logged = list()
 	// zones are committed: the cave area it may construct here would be an
 	// unrequested staged area and refuse the whole save (Orbit, 2026-11-22).
 	log_startup_progress("Finished loading.")
+	// The last level's reader held about a hundred open scratch files until
+	// the next save; closing it lets the stream sweep delete them.
+	drop_segment_reader()
 	return TRUE
 
 // Validation record. A full preflight writes map_saves/validated.json: the

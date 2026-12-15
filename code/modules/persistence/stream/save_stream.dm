@@ -22,20 +22,29 @@
 // pick the same cache file there, and Windows then refuses it ("file is in
 // use"), stopping the load. On Windows each world uses its own folder under
 // data/scratch-saves instead. Files nothing else references any more are
-// closed and deleted as new ones are made (deleting a file BYOND still has open
-// erases the live savefile), and folders from runs over a day old go at the
-// first use.
+// closed and deleted as new ones are made and a few seconds after a stream
+// closes (deleting a file BYOND still has open erases the live savefile), and
+// folders from runs over a day old go at the first use. The one-node value
+// files and their templates live in the same folder, so a world that dies
+// mid-save leaves them where the day-old sweep finds them, not in the world's
+// root folder.
 // Private names new_scratch_savefile() tries before the shared cache.
 #define PERSISTENCE_SCRATCH_OPEN_ATTEMPTS 8
 var/global/persistence_scratch_run
 var/global/persistence_scratch_serial = 0
 var/global/list/persistence_scratch_files = list()
+var/global/persistence_scratch_sweep_pending
 
-/proc/new_scratch_savefile()
-	if(world.system_type != MS_WINDOWS) return new /savefile
+// This world's scratch folder, ending in "/".
+/proc/persistence_scratch_dir()
 	if(!persistence_scratch_run)
 		sweep_old_scratch_runs()
 		persistence_scratch_run = "[num2text(world.realtime, 12)]-[world.port]-[rand(100000, 999999)]"
+	return "data/scratch-saves/[persistence_scratch_run]/"
+
+/proc/new_scratch_savefile()
+	if(world.system_type != MS_WINDOWS) return new /savefile
+	persistence_scratch_dir()
 	if(!(persistence_scratch_serial % 32)) sweep_released_scratch_savefiles()
 	// Windows can still refuse a brand-new file ("file is in use": a scanner
 	// holding it, or BYOND's temporary copy colliding in the shared cache).
@@ -69,6 +78,18 @@ var/global/list/persistence_scratch_files = list()
 		persistence_scratch_files -= F
 		del(F)
 		fdel(path)
+
+// A load or save ends without making another scratch file, so the files of its
+// last level stayed on disk until the next save (Gaia 2026-12-15: 142 files,
+// 689 MB). Streams call this when they close; the sweep waits until the caller
+// has let go of the stream and its files.
+/proc/sweep_released_scratch_savefiles_soon()
+	set waitfor = FALSE
+	if(persistence_scratch_sweep_pending) return
+	persistence_scratch_sweep_pending = TRUE
+	sleep(50)
+	persistence_scratch_sweep_pending = FALSE
+	sweep_released_scratch_savefiles()
 
 /proc/sweep_old_scratch_runs()
 	var/oldest = world.realtime - 864000
@@ -358,6 +379,7 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 	mode = null
 	forget_value_tokens()
 	decoded_values = null
+	sweep_released_scratch_savefiles_soon()
 
 // Resource files and appearances cannot change, and a level repeats the same
 // few hundred of them thousands of times; exporting one costs about 7 ms
@@ -379,7 +401,7 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 /datum/save_stream/proc/remember_value_token(value, token, file_name)
 	if(value_token_bytes + length(token) > value_token_limit) return
 	if(file_name)
-		var/template = "savestream_template_[copytext("\ref[src]", 4, -1)]_[value_files].sav"
+		var/template = "[persistence_scratch_dir()]savestream_template_[copytext("\ref[src]", 4, -1)]_[value_files].sav"
 		if(!fcopy(file_name, template)) return
 		if(!value_templates) value_templates = list()
 		value_templates[value] = template
@@ -535,7 +557,7 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 		if(cached)
 			var/template = value_templates ? value_templates[value] : null
 			if(!template) return cached
-			var/copy_name = "savestream_value_[++value_files]_[world.timeofday].sav"
+			var/copy_name = "[persistence_scratch_dir()]savestream_value_[++value_files]_[world.timeofday].sav"
 			if(fcopy(template, copy_name)) return "Y[num2text(length(copy_name), 12)]:[copy_name]"
 	if(!scratch) scratch = new_scratch_savefile()
 	scratch["v"] << value
@@ -545,7 +567,7 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 	// objects (object(".0") with child nodes), so such a value
 	// travels as a one-node savefile file that the helper reads and deletes.
 	if(findtext(text, "mutable_appearance(") || findtext(text, "object(\""))
-		var/file_name = "savestream_value_[++value_files]_[world.timeofday].sav"
+		var/file_name = "[persistence_scratch_dir()]savestream_value_[++value_files]_[world.timeofday].sav"
 		var/savefile/value_file = new(file_name)
 		value_file["v"] << value
 		del(value_file)

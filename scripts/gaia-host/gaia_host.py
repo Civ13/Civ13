@@ -934,6 +934,37 @@ def copy_save(saves, destination):
     return receipt
 
 
+# Value files the stream save helper hands between DM and the DLL. A world that dies mid-save
+# leaves them behind: older builds wrote them to the world's root folder (Gaia had 806 of them,
+# 53 MB, from November on 2026-12-15) and the reader writes <level>.stream.sav.valueN.sav next to
+# the save it reads, which copy_save then copied into every backup. A live save uses its files for
+# seconds, so only day-old ones go, which keeps a save running in a second world of the same
+# folder (a handover standby) safe.
+STREAM_LEFTOVERS = (('', 'savestream_template_*.sav'), ('', 'savestream_value_*.sav'),
+                    ('map_saves', '*.stream.sav.value*.sav'), ('map_backups', '*.stream.sav.value*.sav'))
+STREAM_LEFTOVER_AGE = 86400
+
+
+def prune_stream_leftovers(repo, now=None, max_age=STREAM_LEFTOVER_AGE):
+    """Delete day-old stream value and template files from a world's folder. Returns the
+    relative paths removed; a file that cannot be read or removed is left for the next pass."""
+    now = time.time() if now is None else now
+    removed = []
+    for folder, pattern in STREAM_LEFTOVERS:
+        base = Path(repo) / folder if folder else Path(repo)
+        if not base.is_dir():
+            continue
+        for path in base.glob(pattern):
+            try:
+                if not path.is_file() or now - path.stat().st_mtime < max_age:
+                    continue
+                path.unlink()
+            except OSError:
+                continue
+            removed.append(path.relative_to(repo).as_posix())
+    return sorted(removed)
+
+
 
 def world_saves(world):
     """Whether a world's round saves. DM's json_encode has no booleans: a round that does not
@@ -2141,6 +2172,7 @@ class Host:
         if generation is None:
             return None, None
         backups = self.state_dir / 'backups'
+        prune_stream_leftovers(self.repo)
         copy_save(saves, backups / operation)
         kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
         for old in kept[:-self.config['backups_kept']]:
@@ -2519,6 +2551,7 @@ class Host:
             self.platform.sleep(2)
         generation = check_save(saves)
         backups = self.state_dir / 'backups'
+        prune_stream_leftovers(self.repo)
         copy_save(saves, backups / operation)
         kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
         for old in kept[:-self.config['backups_kept']]:
