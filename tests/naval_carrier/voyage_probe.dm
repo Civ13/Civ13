@@ -168,7 +168,7 @@ var/naval_runtime_error = FALSE
 	naval_check(med["storm"] < 1 && !("cyclone" in med["hazards"]), "the Mediterranean is kinder and has no cyclones")
 	naval_check(voyage_waters("pacific", "tropic")["cyclone"] == "typhoon" && voyage_waters("atlantic", "tropic")["cyclone"] == "hurricane", "a cyclone is named for its ocean")
 	naval_check(voyage_rations_needed(2, 3, south) == 9 && voyage_rations_needed(2, 3, null) == 6, "icy waters eat half as much again")
-	naval_check(voyage_tile_in_waters(600, south) == 480 && voyage_tile_in_waters(400, south) == 400, "the winds take a ship under sail, not her engines")
+	naval_check(voyage_tile_in_waters(600, south) == 480 && voyage_tile_in_waters(400, south) == 400 && voyage_tile_in_waters(570, south) == 456 && voyage_tile_in_waters(380, south) == 380, "the winds take a ship under sail, with or without instruments, not her engines")
 	naval_check(length(voyage_waters_text(south, 2, 3)) && findtext(voyage_waters_text(south, 2, 3), "Southern Ocean"), "the chart station reads the waters out")
 	tiller.set_out(H, "scout", 4, 3, "faction:romeempire", 8, "the unknown water to the north", null, null, voyage_waters("indian", "tropic"))
 	var/list/warm = tiller.voyage
