@@ -291,6 +291,16 @@ var/siege_tower_probe_checks = 0
 	var/obj/structure/murder_hole/ground_hole = new(locate(16, 25, 1))
 	ground_hole.dir = SOUTH
 	siege_tower_probe_assert(ground_hole.drop_turf() == locate(16, 24, 1), "single_level_murder_hole_still_drops_in_front")
+	// Cut in a storey's floor, the hole opens it: the boards are not drawn on
+	// its tile and the storey sees down through it; filled in, they are again.
+	var/turf/cut_at = locate(18, 25, 1)
+	var/obj/structure/loft/cut_floor = new(cut_at)
+	siege_tower_probe_assert(storey_view_top(cut_at, 1) == 1, "storey_floor_covers_its_tile")
+	var/obj/structure/murder_hole/cut_hole = new(cut_at)
+	cut_hole.storey_fitting_put(1)
+	siege_tower_probe_assert(cut_floor.alpha == 0 && storey_view_top(cut_at, 1) == 0 && cut_hole.drop_turf() == cut_at, "storey_murder_hole_opens_its_floor")
+	qdel(cut_hole)
+	siege_tower_probe_assert(cut_floor.alpha == 255 && storey_view_top(cut_at, 1) == 1, "storey_floor_closes_when_the_hole_goes")
 
 /world/New()
 	OpenPort("none")

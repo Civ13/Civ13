@@ -80,11 +80,11 @@
 		if (view_storey > 0 && top > 0)
 			.[A] = TRUE
 
-/// Returns the highest storey from 1 up to view_storey with a floor on T, or 0 when none covers it.
+/// Returns the highest storey from 1 up to view_storey with a floor on T, or 0 when none covers it. A floor with a murder hole cut through it on T does not cover it.
 /proc/storey_view_top(turf/T, view_storey)
 	. = 0
 	for (var/obj/structure/loft/L in T)
-		if (!QDELETED(L) && L.storey > . && L.storey <= view_storey)
+		if (!QDELETED(L) && L.storey > . && L.storey <= view_storey && !storey_murder_hole_at(T, L.storey))
 			. = L.storey
 
 /// Brings the blanks in blanks (thing = image) on client C in line with hidden (thing = TRUE). Returns the list to keep, or null when empty.
