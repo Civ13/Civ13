@@ -237,7 +237,7 @@ var/sea_free_heading_checks = 0
 	helm.drive = 12
 	var/datum/sea_view/view = new
 	var/start_x = 22 * 32
-	var/start_y = 12 * 32
+	var/start_y = 20 * 32
 	var/swimming = FALSE
 	var/swim_x = 0
 	var/swim_y = 0
@@ -273,7 +273,7 @@ var/sea_free_heading_checks = 0
 				swim_x = start_x + helm.px - 40 * cos(helm.heading)
 				swim_y = start_y + helm.py + 40 * sin(helm.heading)
 			key = t < 46 ? NORTH : (t < 51 ? EAST : null)
-			note = key ? "Sailor over the side: camera keeps its angle. Key [key == NORTH ? "W" : "D"] moves up/right on screen" : "Sailor treading water"
+			note = key ? "Sailor over the side, camera keeps its angle. [key == NORTH ? "W swims up the screen" : "D swims right on the screen"]" : "Sailor treading water"
 		helm.advance(SFH_DT)
 		var/up = view.up_bearing(!swimming, helm.heading, TRUE)
 		if (swimming && key)
@@ -319,7 +319,7 @@ var/sea_free_heading_checks = 0
 	sfh_checks()
 	var/obj/structure/vehicleparts/axis/A = sfh_ship()
 	sfh_assert(A && A.components.len >= 15, "ship_parts")
-	sfh_island(52, 40, 6)
+	sfh_island(34, 33, 5)
 	if (sfh_dir())
 		// The ship alone: people aboard are drawn upright over her, as a client draws them.
 		sfh_render(SFH_STAGE_X, SFH_STAGE_Y, SFH_STAGE_X + 2, SFH_STAGE_Y + 4, "ship", FALSE)
