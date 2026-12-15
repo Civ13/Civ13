@@ -208,6 +208,16 @@ var/sea_free_heading_checks = 0
 	sfh_assert(sfh_near(V.up_bearing(FALSE, 0, TRUE), 310), "swimmer_keeps_angle")
 	sfh_assert(V.up_bearing(FALSE, 0, FALSE) == 0 && isnull(V.held), "land_north_up")
 	sfh_assert(sea_view_offset_forced(TRUE, 0) && sea_view_offset_forced(FALSE, 17) && !sea_view_offset_forced(FALSE, 90), "offset_forced")
+	// Walking aboard: a deck spot keeps its place on the ship through steps and quarter turns.
+	for (var/facing in list(NORTH, EAST, SOUTH, WEST))
+		for (var/list/off in list(list(1, 3), list(-2, 0), list(0, -4)))
+			var/list/local = sea_deck_local(off[1], off[2], facing)
+			var/list/back = sea_deck_world(local[1], local[2], facing)
+			sfh_assert(back[1] == off[1] && back[2] == off[2], "deck_round_trip_[facing]")
+	// The bow tile of a ship facing north is ahead of her origin; after she turns east it lies to the east.
+	var/list/bow = sea_deck_local(0, 2, NORTH)
+	var/list/turned = sea_deck_world(bow[1], bow[2], EAST)
+	sfh_assert(bow[1] == 2 && bow[2] == 0 && turned[1] == 2 && turned[2] == 0, "deck_spot_turns_with_ship")
 	// The helm: no way, no turn (unless oars); full way turns at the full rate; the keel bleeds off slip.
 	var/datum/sea_helm/helm = new
 	helm.heading = 30

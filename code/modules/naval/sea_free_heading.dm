@@ -138,6 +138,40 @@
 /proc/sea_view_offset_forced(in_ocean, up_bearing)
 	return in_ocean || sea_heading_leftover(up_bearing) != 0
 
+// ---------------------------------------------------------------- walking aboard
+
+// A Ctrl+click route to a tile of the vehicle someone stands on is kept in
+// the vehicle's own frame, so it still leads to the same deck tile after she
+// steps a tile on or makes a quarter turn: tiles along the bow (ahead +) and
+// across it (starboard +), counted from her origin tile. Each step of the
+// walk turns them back into the world tile under that deck spot now.
+
+/// Returns list(ahead, starboard): the vehicle-frame spot of a tile offset (dx east, dy north) from her origin, for a vehicle facing facing.
+/proc/sea_deck_local(dx, dy, facing)
+	switch (facing)
+		if (NORTH)
+			return list(dy, dx)
+		if (EAST)
+			return list(dx, -dy)
+		if (SOUTH)
+			return list(-dy, -dx)
+		if (WEST)
+			return list(-dx, dy)
+	return list(dy, dx)
+
+/// Returns list(dx, dy): the world offset from her origin of a vehicle-frame spot, for a vehicle facing facing.
+/proc/sea_deck_world(ahead, starboard, facing)
+	switch (facing)
+		if (NORTH)
+			return list(starboard, ahead)
+		if (EAST)
+			return list(ahead, -starboard)
+		if (SOUTH)
+			return list(-starboard, -ahead)
+		if (WEST)
+			return list(-ahead, starboard)
+	return list(starboard, ahead)
+
 #undef SEA_HELM_MAX_TURN
 #undef SEA_HELM_STEERAGE
 #undef SEA_HELM_DRAG
