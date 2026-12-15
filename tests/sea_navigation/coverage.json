@@ -1,0 +1,41 @@
+{
+  "about": "Sea navigation by era. Methods are matched against UI/crafting-atlas.json by output type; leaks and cues are matched against source by a pattern. Edit this file, then run tests/sea_navigation/test_coverage.py --write to refresh docs/sea-navigation-coverage.md.",
+  "eras": ["Stone Age", "Classical", "Medieval", "Imperial", "Industrial", "WW1", "WW2", "Cold War", "Modern", "Digital"],
+  "kinds": {
+    "vessel": "Something to go to sea in.",
+    "heading": "Tells which way is north, or which way the vessel points, without looking at the map's orientation.",
+    "position": "Tells where you are at sea, roughly or exactly.",
+    "coastal": "Helps a vessel find or follow a coast, a harbour or a charted route.",
+    "voyage": "Shortens chart voyages but gives no reading."
+  },
+  "methods": [
+    {"id": "dugout", "kind": ["vessel"], "item": "/obj/structure/dugout_log", "reading": "Log dugout, paddled."},
+    {"id": "raft", "kind": ["vessel"], "item": "/obj/structure/vehicle/raft", "reading": "Raft."},
+    {"id": "oared_ship", "kind": ["vessel"], "item": "/obj/structure/hull_tiller/steering_oar", "reading": "Built hulls steered by an oar, later a tiller and wheel."},
+    {"id": "lighthouse", "kind": ["coastal"], "item": "/obj/structure/lighthouse_beacon", "reading": "A fire beacon seen from sea at night."},
+    {"id": "lighthouse_reflector", "kind": ["coastal"], "item": "/obj/structure/lighthouse_beacon/reflector", "reading": "A lamp with a reflector, seen further."},
+    {"id": "sea_chart", "kind": ["coastal"], "item": "/obj/item/weapon/cartography_map", "reading": "Studies and copies sea routes for chart voyages."},
+    {"id": "astrolabe", "kind": ["voyage"], "item": "/obj/item/navigation_instrument/astrolabe", "reading": "Carried aboard, a chart voyage takes 95% of the time. No reading when used."},
+    {"id": "compass", "kind": ["position"], "item": "/obj/item/weapon/compass", "reading": "Gives a position estimate within 6 tiles and the third of the area you are in. Its description promises a needle, but using it shows no north and no heading."},
+    {"id": "sextant", "kind": ["position"], "item": "/obj/item/navigation_instrument/sextant", "reading": "Latitude of the land by day in the open (one value per map, not per tile)."},
+    {"id": "chronometer", "kind": ["position"], "item": "/obj/item/navigation_instrument/chronometer", "reading": "With a sextant in the other hand, the longitude as well (one value per map)."},
+    {"id": "gps", "kind": ["position"], "item": "/obj/item/gps_receiver", "reading": "Exact tile fix, waypoints and a bearing to them, when a navigation satellite serves you."}
+  ],
+  "leaks": [
+    {"id": "north_up_screen", "file": null, "pattern": null, "reading": "Today every screen is drawn north-up, so the map itself is the compass. The plan turns the view with the vessel (prototype only, not wired into play)."},
+    {"id": "helm_mfd_heading", "file": "code/modules/naval/hull_mfd.dm", "pattern": "\"heading\" = dir2text(", "reading": "The HELM MFD names the vessel's heading as a compass word in every era, with no instrument."},
+    {"id": "gps_bearing", "file": "code/modules/space/satellites.dm", "pattern": "proc/gps_bearing(", "reading": "GPS steering names an absolute direction to a waypoint; fine in the Digital era, but it needs a heading source to steer by once the view turns."}
+  ],
+  "cues": [
+    {"id": "sun_shadows", "file": "code/modules/1713/sun_shadows.dm", "pattern": "proc/sun_angles(", "reading": "Shadows fall away from the sun by the hour, in every era. A player who knows the time can read north from them, but nothing tells them how."}
+  ],
+  "not_sea": [
+    {"id": "radar_station", "item": "/obj/structure/radar_station", "reading": "Land mast that tracks aircraft only. Not a sea aid."}
+  ],
+  "known_gaps": {
+    "vessel": [],
+    "heading": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    "position": [0, 1, 2],
+    "coastal": [0]
+  }
+}
