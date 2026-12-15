@@ -4088,9 +4088,10 @@ SUITES = {
     # Sea navigation by era: vessels, heading, position and coastal aids (coverage.json + generated report).
     'sea_navigation': {'files': ('tests/sea_navigation/test_coverage.py',),
         'paths': ('tests/sea_navigation/', 'docs/sea-navigation-coverage.md',
-                  'code/modules/1713/navigation_instruments.dm', 'code/modules/naval/hull_mfd.dm'),
+                  'code/modules/1713/navigation_instruments.dm'),
         'shared_paths': ('UI/crafting-atlas.json', 'code/modules/space/satellites.dm',
-                         'code/modules/1713/sun_shadows.dm', 'code/game/objects/items/weapons/tools.dm')},
+                         'code/modules/1713/sun_shadows.dm', 'code/game/objects/items/weapons/tools.dm',
+                         'code/modules/naval/hull_mfd.dm')},
     # Calories, the stomach, malnourishment, waste and toilet grace (native probe tests/calories/probe.dm).
     'calories': {'files': ('tests/calories/test_source.py',),
         'paths': ('tests/calories/', 'code/modules/diet/calories.dm', 'code/__defines/calories.dm'),

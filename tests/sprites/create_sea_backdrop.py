@@ -103,6 +103,9 @@ def main():
     warp = 3.0
     xs = xs + warp * (smooth_noise(size, cells // 3, rng) - 0.5) * 2
     ys = ys + warp * (smooth_noise(size, cells // 3, rng) - 0.5) * 2
+    for old in out.glob('sea_backdrop-[0-9]*.png'):
+        if int(old.stem.split('-')[1]) >= frames:
+            old.unlink()
     sheet = Image.new('RGB', (min(size, 256) * frames, min(size, 256)))
     for k in range(frames):
         img = frame(size, cells, base_offsets, phases, radius, k, frames, patches, speckle, xs, ys)

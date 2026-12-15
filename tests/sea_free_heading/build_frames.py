@@ -162,7 +162,7 @@ def main():
     if backdrop:
         land = Image.open(src / 'world_land.png').convert('RGBA')
         worlds = [sea_backdrop_world(land, Image.open(p).convert('RGBA'), SEA_CELL_ANGLE)
-                  for p in sorted(backdrop.glob('sea_backdrop-[0-9]*.png'))]
+                  for p in sorted(backdrop.glob('sea_backdrop-[0-9]*.png'), key=lambda f: int(f.stem.split('-')[1]))]
     else:
         worlds = [Image.open(src / 'world.png').convert('RGBA')]
     ship = Image.open(src / 'ship.png').convert('RGBA')

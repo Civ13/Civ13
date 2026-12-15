@@ -31,10 +31,11 @@
 	return round((craft.sustained_full_ahead() ? VOYAGE_TILE_ENGINE : VOYAGE_TILE_SAIL) * voyage_navigation_factor())
 
 // A chart tile's time in waters W (voyage_waters.dm): the winds there take a
-// ship under sail faster or slower; engines keep their own pace.
-/// Returns tile adjusted for the waters W sailing factor, never below 1 once past the sail threshold.
+// ship under sail faster or slower; engines keep their own pace. Instruments
+// aboard shorten a sail tile below VOYAGE_TILE_SAIL but never to the engine pace.
+/// Returns tile adjusted for the waters W sailing factor; engine-paced tiles are left as they are.
 /proc/voyage_tile_in_waters(tile, list/W)
-	if (!isnum(tile) || !islist(W) || !isnum(W["sail"]) || tile < VOYAGE_TILE_SAIL)
+	if (!isnum(tile) || !islist(W) || !isnum(W["sail"]) || tile <= VOYAGE_TILE_ENGINE)
 		return tile
 	return max(1, round(tile * W["sail"]))
 

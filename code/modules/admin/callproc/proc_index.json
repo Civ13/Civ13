@@ -22064,7 +22064,7 @@
 ":voyage_scout_target": ["list/origin, dir", "Returns the chart target reached by scouting from origin in direction dir, or null when the chart size is unknown."],
 ":voyage_sea_flow": ["image/I, shift_x, shift_y", "Animates image I so it flows by shift_x, shift_y over each tile time, looping."],
 ":voyage_seen": ["owner, x, y", "Returns TRUE when the chart tile at x, y is marked as seen in owner's seen mask."],
-":voyage_tile_in_waters": ["tile, list/W", "Returns tile adjusted for the waters W sailing factor, never below 1 once past the sail threshold."],
+":voyage_tile_in_waters": ["tile, list/W", "Returns tile adjusted for the waters W sailing factor; engine-paced tiles are left as they are."],
 ":voyage_waters": ["sea, band", "Returns the waters description list for sea and band, with its hazard modifiers."],
 ":voyage_waters_band": ["warmth, sea = null", "Returns the climate band, icy, temperate or tropic, for the given warmth and sea."],
 ":voyage_waters_hazard_name": ["kind, list/W", "Returns the display name of a hazard of the given kind in waters W."],

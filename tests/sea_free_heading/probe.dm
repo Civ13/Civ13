@@ -132,7 +132,8 @@ var/sea_free_heading_checks = 0
 		var/icon/I = flat ? icon(P[2]) : sfh_icon(P[2], P[5])
 		if (I)
 			canvas.Blend(I, ICON_OVERLAY, P[3] + (flat ? 0 : P[2]:pixel_x) + 1, P[4] + (flat ? 0 : P[2]:pixel_y) + 1)
-	fcopy(canvas, "[dir]/[name].png")
+	if (!fcopy(canvas, "[dir]/[name].png"))
+		return FALSE
 	return TRUE
 
 // ---------------------------------------------------------------- scene
@@ -310,6 +311,7 @@ var/sea_free_heading_checks = 0
 	sfh_assert(sea_heading_normal(helm.heading) > 60 && sea_heading_normal(helm.heading) < 120, "voyage_turned")
 	var/dir = sfh_dir()
 	if (dir)
+		fdel("[dir]/frames.json")
 		text2file(json_encode(list("frames" = frames, "ship_sprite_heading" = 180, "ship_centre" = list(1.5 * 32, 2.5 * 32), "sailor_on_ship" = list(1.5 * 32, 3.5 * 32))), "[dir]/frames.json")
 	return frames
 

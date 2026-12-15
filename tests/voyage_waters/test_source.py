@@ -51,7 +51,7 @@ class VoyageWaters(unittest.TestCase):
         self.assertIn("voyage_tile_in_waters(planned_tile_time || voyage_tile_time(), waters)", set_out)
         self.assertIn('"rations" = voyage_rations_needed(crew, tiles_time, waters), "waters" = waters', set_out)
         tile = proc("voyage_provisions", "/proc/voyage_tile_in_waters")
-        self.assertIn("tile < VOYAGE_TILE_SAIL", tile, "engines are not driven by the wind")
+        self.assertIn("tile <= VOYAGE_TILE_ENGINE", tile, "engines are not driven by the wind, instrument-shortened sail tiles are")
 
     def test_hazards_follow_the_waters(self):
         event = proc("voyage_provisions", "/obj/structure/hull_tiller/proc/voyage_event")
