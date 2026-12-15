@@ -81,11 +81,11 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	log_admin("[key_name(src)] [admin_ghost_hidden ? "hid" : "unhid"] their admin ghost")
 
 // Keep the mode on this aghost only, never on the account or the living mob.
-/// Admin verb that switches an admin ghost between normal lighting and full-bright sight through walls.
+/// Admin verb that switches an admin ghost between seeing as a living body and full-bright sight through walls.
 /client/proc/toggle_admin_ghost_sight()
 	set category = "Admin"
 	set name = "Toggle Aghost Sight"
-	set desc = "Switch between world lighting with wall occlusion and full-bright sight through walls."
+	set desc = "Switch between seeing as a living body (lighting and line of sight) and full-bright sight through walls."
 	if (!check_rights(R_ADMIN, TRUE, mob))
 		return
 	var/mob/observer/ghost/G = mob
@@ -98,7 +98,13 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	G.admin_sight_selected = TRUE
 	G.seedarkness = !G.seedarkness
 	G.updateghostsight()
-	to_chat(src, SPAN_NOTICE(G.seedarkness ? "Aghost sight: world lighting and wall occlusion." : "Aghost sight: full brightness through walls."))
+	to_chat(src, SPAN_NOTICE(G.seedarkness ? "Aghost sight: you see what a living body standing here would see." : "Aghost sight: full brightness through walls."))
+
+// TRUE while this admin ghost sees as a living body: world lighting, wall
+// occlusion and the living line-of-sight masks (los_lifecycle.dm).
+/// Returns TRUE when this admin ghost has chosen to see the world as a living body.
+/mob/observer/ghost/proc/admin_body_sight()
+	return admin_ghosted && admin_sight_selected && seedarkness && client && !client.admin_player_view && client.holder && (client.holder.rights & R_ADMIN)
 
 /// Admin verb that lets you see exactly what a chosen player sees, sharing their camera.
 /client/proc/admin_view_player()
@@ -244,6 +250,10 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	if (!viewer || !ghost || viewer.mob != ghost || !target)
 		qdel(src)
 		return FALSE
+	// Drop the ghost's own line-of-sight masks first, so they are not saved as
+	// its display or left over the mirrored one. stop() brings them back.
+	if (viewer.los_context)
+		viewer.los_context.retire()
 	own_screen = viewer.screen.Copy()
 	own_images = viewer.images.Copy()
 	own_view = viewer.view
