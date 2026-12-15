@@ -297,7 +297,7 @@ var/sea_free_heading_checks = 0
 			"way" = helm.way(),
 			"note" = note))
 	sfh_assert(frames.len == 240, "voyage_frames")
-	sfh_assert(sea_heading_normal(helm.heading) > 90 && sea_heading_normal(helm.heading) < 180, "voyage_turned")
+	sfh_assert(sea_heading_normal(helm.heading) > 60 && sea_heading_normal(helm.heading) < 120, "voyage_turned")
 	var/dir = sfh_dir()
 	if (dir)
 		text2file(json_encode(list("frames" = frames, "ship_sprite_heading" = 180, "ship_centre" = list(1.5 * 32, 2.5 * 32))), "[dir]/frames.json")
