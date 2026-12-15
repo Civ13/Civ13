@@ -437,6 +437,8 @@
 	not_movable = TRUE
 	not_disassemblable = FALSE
 	var/tmp/obj/effect/open_air_view/below_view = null
+	// The storey floor piece this hole is cut through, drawn open while it is.
+	var/tmp/obj/structure/loft/cut_floor = null
 
 /obj/structure/murder_hole/New()
 	..()
@@ -447,6 +449,7 @@
 	show_below()
 
 /obj/structure/murder_hole/Destroy()
+	floor_cut_close()
 	if (below_view)
 		vis_contents -= below_view
 		open_air_views_fixed -= below_view
@@ -490,6 +493,44 @@
 
 /obj/structure/murder_hole/pour_target()
 	return drop_turf()
+
+// Cut in a storey's floor, the hole opens that floor on its tile: the boards
+// are not drawn there, and someone on the storey sees down through it to the
+// storey or the ground under it (storey_view_top skips the floor). People
+// still stand on the rim; nothing falls through but what is dropped or poured.
+/obj/structure/murder_hole/storey_fitting_put(storey)
+	floor_cut_close()
+	..()
+
+/obj/structure/murder_hole/storey_fitting_show()
+	..()
+	floor_cut_open()
+
+/// Opens the storey floor piece under this hole, if it is fitted on a storey with a floor on its tile.
+/obj/structure/murder_hole/proc/floor_cut_open()
+	if (!storey_fitting || QDELETED(src))
+		return
+	var/obj/structure/loft/L = loft_at(get_turf(src), storey_fitting)
+	if (!L || L == cut_floor)
+		return
+	floor_cut_close()
+	cut_floor = L
+	L.alpha = 0
+
+/// Draws the storey floor piece under this hole again.
+/obj/structure/murder_hole/proc/floor_cut_close()
+	if (cut_floor && !QDELETED(cut_floor))
+		cut_floor.alpha = initial(cut_floor.alpha)
+	cut_floor = null
+
+/// Returns the murder hole cut in storey's floor on T, or null.
+/proc/storey_murder_hole_at(turf/T, storey)
+	if (!T || !storey)
+		return null
+	for (var/obj/structure/murder_hole/M in T)
+		if (!QDELETED(M) && M.storey_fitting == storey)
+			return M
+	return null
 
 /obj/structure/murder_hole/attackby(obj/item/W, mob/user)
 	if (castle_opening_attackby(src, W, user))
