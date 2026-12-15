@@ -130,12 +130,21 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	var/datum/agent_view_dump/D = new
 	var/list/cells = list()
 	var/vis = 0
+	// What the storey filter keeps out of their sight (multiz/storey_sight_filter.dm). A
+	// player's client holds it as blank override images; a body with no client has none,
+	// so it is worked out here, and a client's own blanks are honoured too.
+	var/list/basis = M.storey_sight_basis()
+	var/list/hidden = basis ? storey_view_hidden(M, here, basis[1], basis[2], radius + 1, M.see_invisible) : list()
+	if (M.client)
+		for (var/image/I in M.client.images)
+			if (I.override && !I.icon && I.loc)
+				hidden[I.loc] = TRUE
 	for (var/turf/T in view(radius, M))
 		if (T.z != here.z)
 			continue
 		var/list/movables = list()
 		for (var/atom/movable/A in T)
-			if (A.loc != T || A.invisibility > M.see_invisible)
+			if (A.loc != T || A.invisibility > M.see_invisible || hidden[A])
 				continue
 			movables += list(list(D.app_index(A, ref(A.appearance)), A.step_x, A.step_y, "[A.type]"))
 			if (length(A.vis_contents))

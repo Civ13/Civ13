@@ -489,6 +489,13 @@ var/loft_storeys_probe_hit_damage = 0
 	loft_storeys_probe_assert(loft_at(both, 1) && loft_at(both, -1) && loft_at(both, 1) != loft_at(both, -1), "both_storeys_on_one_tile")
 	var/mob/living/human/loft_storeys_probe/jo = loft_storeys_probe_actor(25, 5, "Jo")
 	var/mob/living/human/loft_storeys_probe/kim = loft_storeys_probe_actor(28, 5, "Kim")
+	// Stairs up to nothing (a lower step, or a loft since taken down) don't light the up button.
+	var/obj/structure/loft_stairs/to_nothing = new(locate(25, 8, 1))
+	to_nothing.dir = EAST
+	var/mob/living/human/loft_storeys_probe/nate = loft_storeys_probe_actor(25, 8, "Nate")
+	loft_storeys_probe_assert(!nate.updown_loft_offer(UP) && !nate.updown_loft_stairs(UP), "stairs_up_to_nothing_offer_no_climb")
+	qdel(nate)
+	qdel(to_nothing)
 	// The HUD's up and down buttons take the stairs and the hatch.
 	loft_storeys_probe_assert(jo.updown_loft_offer(UP) && !jo.updown_loft_offer(DOWN) && kim.updown_loft_offer(DOWN) && !kim.updown_loft_offer(UP), "buttons_offer_stairs_and_hatch")
 	loft_storeys_probe_assert(jo.updown_loft_press(UP) && storey_of(jo) == 1 && jo.loc == locate(26, 5, 1), "up_onto_the_loft_over_the_crawlspace")

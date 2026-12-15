@@ -21275,6 +21275,7 @@
 ":storey_tunnel_refusal": ["mob/living/human/user, turf/here", "Returns why user may not dig a tunnel from where they stand on here, or null (dug_underground_tunnel)."],
 ":storey_view_far_ladders": ["turf/centre, view_storey, radius", "Returns the ladders within radius of centre that lead onto view_storey on their own tile, drawn under that storey's floor."],
 ":storey_view_hidden": ["mob/viewer, turf/centre, view_storey, earth_bound, radius, see_level", "Returns, as an assoc list (thing = TRUE), what someone watching view_storey around centre should not see. earth_bound: they are down in a cellar or the rock. see_level: the highest invisibility they see. viewer is never in it."],
+":storey_view_top": ["turf/T, view_storey", "Returns the highest storey from 1 up to view_storey with a floor on T, or 0 when none covers it."],
 ":storey_wall_cover_at": ["turf/T", "Returns TRUE when a finished wall cover stands on T."],
 ":storey_water_share": ["turf/T, storey", "Returns the share (0 dry to 1 full) of water standing on storey of turf T. Storey 0 is the floor itself: 0."],
 ":storey_water_text": ["share", "Returns text for how deep water stands at share on a storey, or null when dry."],
