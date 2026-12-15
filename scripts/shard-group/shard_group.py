@@ -3081,6 +3081,7 @@ class RegionHost(Host):
 
         def copy():
             try:
+                gaia_host.prune_stream_leftovers(self.repo)
                 gaia_host.copy_save(saves, backups / operation)
                 kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
                 for old in kept[:-keep]:
