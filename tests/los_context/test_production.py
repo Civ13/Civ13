@@ -304,6 +304,23 @@ class ProductionGeometry(unittest.TestCase):
         # Historical unconditional gate denied saves as well; keep that witness.
         self.assertTrue(bool(SimpleNamespace(kind='save')))
 
+    def test_facing_and_pull_key_the_policy_only_with_the_facing_cone(self):
+        import re
+        source = CORE.read_text()
+        policy = fragment(source, '/datum/los_context/proc/policy_key(')
+        self.assertIn('var/fov = config && !config.disable_fov', policy)
+        self.assertIn('[fov ? body.dir : 0]', policy)
+        self.assertIn('[fov ? "\\ref[body.pulling]" : null]', policy)
+        self.assertNotRegex(policy, r'\|\[body\.dir\]\|')
+        # Every verdict that reads facing or the pull sits behind the cone's switch,
+        # so leaving them out of the key with the cone off cannot hide a change.
+        decision = fragment(source, '/datum/los_context/proc/decision_snapshot(')
+        lines = decision.splitlines()
+        for i, line in enumerate(lines):
+            if re.search(r'body\.(dir|pulling)\b', line):
+                guard = '\n'.join(lines[max(0, i - 3):i + 1])
+                self.assertIn('!config.disable_fov', guard, line)
+
     def test_production_policy_and_snapshot_contracts(self):
         source = CORE.read_text()
         capture = fragment(source, '/datum/los_context/proc/capture(')

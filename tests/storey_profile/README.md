@@ -34,3 +34,14 @@ peak client image count and the top procs of each stage.
 above the body's `see_invisible` (other storeys), which BYOND never sends to
 that client. The storey walk path is random, so its refresh times vary run to
 run. Map sending stayed near 0.5 ms per tick for the one client.
+
+## 2026-12-15 turning in place
+
+The `ground_turn` stage turns the body 90 degrees every 0.3 s with the facing
+cone off (`DISABLE_FOV`, as on live); `ground_turn_fov` does the same with it
+on, which is what every turn cost before facing left the policy key.
+
+| Stage | Presenter refreshes in 72 turns | Audit records | Average CPU |
+| --- | --- | --- | --- |
+| ground_turn | 4 (other scene changes) | 4 | 9.9% (same as standing still) |
+| ground_turn_fov | 72 at 34.7 ms | 72 at 20.4 ms | 23.7% |
