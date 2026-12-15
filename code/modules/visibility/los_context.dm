@@ -521,7 +521,7 @@ var/global/list/los_active_contexts
 /datum/los_context
 	should_save = FALSE
 	var/client/owner
-	var/mob/living/human/body
+	var/mob/body // a human, or an admin ghost seeing as a body (los_sight_body)
 	var/turf/movement_turf
 	// Half-tile eye offset at the last movement callback ("x,y" pixels).
 	var/movement_bucket
@@ -626,7 +626,7 @@ var/global/list/los_active_contexts
 // Blindness, mutations and save activity are NOT eligibility exemptions: they
 // suspend presentation and deny world information for an otherwise owned viewer.
 /datum/los_context/proc/eligible()
-	return !retired && owner && owner.los_context == src && body && istype(body, /mob/living/human) && owner.mob == body && owner.eye == body && !owner.adminobs && isturf(body.loc)
+	return !retired && owner && owner.los_context == src && body && los_sight_body(body) && owner.mob == body && owner.eye == body && !owner.adminobs && isturf(body.loc)
 
 /datum/los_context/proc/viewport()
 	if (!owner)
@@ -666,7 +666,7 @@ var/global/list/los_active_contexts
 	return list(radius_x, radius_y)
 
 /datum/los_context/proc/policy_key(tile_anchored = FALSE)
-	if (!eligible() || !viewport() || mutations.len || (persistence_active_operation && persistence_active_operation.kind != "save") || body.stat || is_blind(body))
+	if (!eligible() || !viewport() || mutations.len || (persistence_active_operation && persistence_active_operation.kind != "save") || (body.stat && !isobserver(body)) || is_blind(body))
 		return null
 	// Presentation follows the eye quadrant; reads retain the exact physical offset.
 	var/offset_key = tile_anchored ? ",q[los_eye_bucket(body)]" : ",[body.step_x],[body.step_y]"

@@ -993,7 +993,7 @@ class DistanceCamera(unittest.TestCase):
         m.C.root_tree_presenter=None;m.C.los_presenter=N(invalidate=lambda changed,possible,viewer_refresh=False:events.append((changed,possible)))
         env=dict(CIV13_GEOMETRIC_LOS_CORE=True,los_active_contexts=[m.V],get_turf=lambda a:a,
                  typed_iter=lambda xs,t:xs,abs=abs,los_presentation_exempt=lambda a:False,
-                 ismovable=lambda a:not isinstance(a,Tile))
+                 ismovable=lambda a:not isinstance(a,Tile),ishuman=lambda a:True)
         env['list']=Contexts
         invalidate=A.project(LIFE,'/proc/los_invalidate','changed, possible_opacity=False, viewer_refresh=False',env)
         door=Tile(116,100);affected=invalidate(door,True);self.assertEqual(events,[(door,True)])

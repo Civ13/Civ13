@@ -367,6 +367,8 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 /mob/observer/ghost/proc/updateghostsight()
 	if (client && client.admin_player_view)
 		return
+	// Drop sight flags the line-of-sight presenter lent before setting our own.
+	los_height_sight_revoke(src)
 	if (admin_sight_selected)
 		if (admin_ghosted && client && check_rights(R_ADMIN, FALSE, src))
 			// Removing these flags lets BYOND's normal wall opacity apply.
@@ -384,6 +386,10 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 
 	update_lighting_plane()
 	updateghostimages()
+	// Seeing as a body adds or drops the living line-of-sight masks (los_lifecycle.dm).
+	if (client)
+		client.los_dirty = TRUE
+		client.reconcile_geometric_los()
 
 /// Updates the extra images this ghost sees, depending on its darkness and vision settings.
 /mob/observer/ghost/proc/updateghostimages()

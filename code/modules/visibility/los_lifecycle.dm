@@ -89,8 +89,16 @@
 	los_dirty = TRUE
 	los_last_policy = null
 
+// A living human, or an admin ghost that chose to see as a living body
+// (Toggle Aghost Sight, admin_spectate.dm), gets line-of-sight presentation.
+/proc/los_sight_body(mob/M)
+	if(ishuman(M))
+		return TRUE
+	var/mob/observer/ghost/G = M
+	return istype(G) && G.admin_body_sight()
+
 /client/proc/reconcile_geometric_los()
-	if(!CIV13_GEOMETRIC_LOS_CORE || !los_enabled || !ishuman(mob))
+	if(!CIV13_GEOMETRIC_LOS_CORE || !los_enabled || !los_sight_body(mob))
 		if(los_context)
 			los_context.retire()
 		los_height_sight_revoke(mob)
@@ -230,7 +238,7 @@
 		var/list/radii = V.viewport_radii()
 		if(T && changed != V.body && (!radii || abs(T.x-V.body.x) > radii[1]+6 || abs(T.y-V.body.y) > radii[2]+6))
 			continue
-		if(possible_opacity || changed.opacity)
+		if((possible_opacity || changed.opacity) && ishuman(V.body))
 			var/mob/living/human/H = V.body
 			if(H.looking_up_at && C.eye == H.looking_up_at)
 				H.queue_look_up_mask_refresh()

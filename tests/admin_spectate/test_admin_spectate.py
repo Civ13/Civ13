@@ -55,6 +55,26 @@ class AdminSpectateTests(unittest.TestCase):
         self.assertIn('log_admin(', start)
         self.assertIn('message_admins(', start)
 
+    def test_aghost_body_sight_uses_living_line_of_sight(self):
+        # Seeing as a body: admin ghost, mode chosen, darkness on, not mirroring a player.
+        body = proc_body(self.text, '/mob/observer/ghost/proc/admin_body_sight()')
+        for part in ('admin_ghosted', 'admin_sight_selected', 'seedarkness', '!client.admin_player_view', 'R_ADMIN'):
+            self.assertIn(part, body)
+        life = read('code/modules/visibility/los_lifecycle.dm')
+        self.assertIn('G.admin_body_sight()', proc_body(life, '/proc/los_sight_body('))
+        self.assertIn('!los_sight_body(mob)', proc_body(life, '/client/proc/reconcile_geometric_los()'))
+        core = read('code/modules/visibility/los_context.dm')
+        self.assertIn('los_sight_body(body)', proc_body(core, '/datum/los_context/proc/eligible()'))
+        # Ghosts are stat DEAD; that must not suspend their presentation.
+        self.assertIn('(body.stat && !isobserver(body))', proc_body(core, '/datum/los_context/proc/policy_key('))
+        # Lent height flags go before the ghost sets its own sight; the masks follow every change.
+        update = proc_body(read('code/game/mob/observer/ghost/ghost.dm'), '/mob/observer/ghost/proc/updateghostsight()')
+        self.assertLess(update.index('los_height_sight_revoke(src)'), update.index('if (admin_sight_selected)'))
+        self.assertIn('client.reconcile_geometric_los()', update)
+        # The ghost's masks are not saved as its own display under View As Player.
+        start = proc_body(self.text, '/datum/admin_player_view/proc/start()')
+        self.assertLess(start.index('viewer.los_context.retire()'), start.index('own_screen = viewer.screen.Copy()'))
+
     def test_aghost_sight_is_admin_only_and_cannot_interrupt_player_view(self):
         toggle = proc_body(self.text, '/client/proc/toggle_admin_ghost_sight()')
         choose = toggle.index('G.admin_sight_selected = TRUE')
