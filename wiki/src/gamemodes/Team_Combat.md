@@ -95,6 +95,8 @@ A barrier opening or timer ending tells you when an area becomes accessible; it 
 
 After you die, **Toggle Observer HUD** in the Ghost tab shows every soldier's squad chevron, fire team number and health badge while you watch. The **Status** panel shows how long until you can respawn. Ghosts are told when a player dies and where, with a **follow** link to watch the body; **Toggle Death Notices** in the Ghost tab turns this off.
 
+In a building with storeys or cellars you see one storey at a time: the one the person you follow is on, or the one you pick. **Storey Up** and **Storey Down** in the Ghost tab step between them. The up and down arrows at the right edge of the screen, the go up and go down keys and **Move Upwards**/**Move Downwards** do the same, moving to the next storey with floors nearby before they change level.
+
 ## Individual survival rounds
 
 Battle royale uses an individual survival objective rather than the team objectives above. Watch the playable boundary and the round announcements. Check the scenario briefing before treating another player as a teammate.
