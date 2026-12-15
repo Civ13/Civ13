@@ -1471,6 +1471,9 @@ geometry = importlib.util.module_from_spec(spec);spec.loader.exec_module(geometr
 
 
 class Identity(N):
+    # Drawn at the ground's level and seeing the living's levels unless a test says otherwise.
+    invisibility = 0
+    see_invisible = 25
     __eq__ = object.__eq__
     __hash__ = object.__hash__
 
@@ -1579,6 +1582,21 @@ class FallbackTreeSource(unittest.TestCase):
         m.P.hidden_image(item)
         self.assertNotIn(label, m.C.images)
         self.assertNotIn(item, m.C.item_pile_images)
+
+    def test_refresh_leaves_atoms_drawn_above_the_body_sight_unmasked(self):
+        m = model()
+        upstairs = atom(12, 10)
+        upstairs.invisibility = 30
+        ground = atom(13, 10)
+        for target in (upstairs, ground):
+            m.include(target)
+        decided = []
+        m.V.decision_snapshot = lambda target, snapshot, operation: decided.append(target) or (0 if target is ground else 1)
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertNotIn(upstairs, decided)
+        self.assertIsNone(m.P.images[upstairs])
+        self.assertIn(ground, decided)
+        self.assertIsNotNone(m.P.images[ground])
 
     def test_refresh_classifies_only_opaque_movables_as_tree_candidates(self):
         m = model()

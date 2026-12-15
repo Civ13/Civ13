@@ -703,7 +703,9 @@ var/global/list/los_active_contexts
 /datum/los_context/proc/audit_scene_member(atom/A)
 	// Lighting masks are never presented and change colour constantly; their
 	// tree lighting reaches the compositor through root_tree_light_changed.
-	return !istype(A, /atom/movable/lighting_overlay) && !istype(A, /atom/movable/lighting_fullbright)
+	// Atoms drawn above what the body sees (other storeys) are never presented
+	// either (los_presenter owns_atom); one coming into sight changes the count.
+	return A.invisibility <= body.see_invisible && !istype(A, /atom/movable/lighting_overlay) && !istype(A, /atom/movable/lighting_fullbright)
 
 /datum/los_context/proc/clear_audit_scene()
 	audit_snapshot = null

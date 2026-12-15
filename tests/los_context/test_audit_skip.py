@@ -109,6 +109,9 @@ def bounds(**values):
 
 
 class Atom(N):
+    # Drawn at the ground's level and seeing the living's levels unless a test says otherwise.
+    invisibility = 0
+    see_invisible = 25
     __eq__ = object.__eq__
     __hash__ = object.__hash__
 
@@ -231,6 +234,17 @@ class AuditSkip(unittest.TestCase):
         self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
         self.scene.append(atom('/atom/movable/lighting_fullbright'))
         self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
+
+    def test_atoms_drawn_above_the_body_sight_are_not_audit_members(self):
+        upstairs = atom('/obj/structure/loft')
+        upstairs.invisibility = 30
+        self.scene.append(upstairs)
+        self.context.record_audit_scene(self.snapshot())
+        upstairs.appearance = object()
+        self.assertTrue(self.context.audit_scene_unchanged(self.snapshot()))
+        # Coming into sight (or the body seeing further) changes the scene.
+        upstairs.invisibility = 0
+        self.assertFalse(self.context.audit_scene_unchanged(self.snapshot()))
 
     def test_every_scene_difference_forces_a_refresh(self):
         record = self.snapshot()
