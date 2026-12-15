@@ -21,6 +21,13 @@ Admin-tab verbs:
   viewing someone else (otherwise the next view saved a screen without plane
   masters and moving off it drew the world pitch black).
 
+- **Toggle Aghost Sight** (admins, while aghosted; Toggle Darkness does the
+  same) switches the admin ghost between full brightness through walls and
+  seeing as a living body: world lighting, wall occlusion and the same
+  geometric line-of-sight masks a human gets (corners, hills, trees,
+  `code/modules/visibility/`). `los_sight_body()` admits such a ghost to the
+  human presenter; View As Player drops the ghost's masks while it mirrors.
+
 Tests:
 
 - `test_admin_spectate.py` (offline CI suite `admin_spectate`): wiring, staff
