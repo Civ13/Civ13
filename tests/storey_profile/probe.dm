@@ -235,6 +235,9 @@ var/global/datum/storey_profile_probe/storey_profile_probe = new
 			if("storey_change")
 				if(storey_change())
 					changes++
+			if("turn")
+				H.set_dir(turn(H.dir, 90))
+				steps++
 		cpu += world.cpu
 		map_cpu += world.map_cpu
 		peak_cpu = max(peak_cpu, world.cpu)
@@ -277,6 +280,13 @@ var/global/datum/storey_profile_probe/storey_profile_probe = new
 
 		stage("ground_still", "still")
 		stage("ground_walk", "ground_walk")
+		// Turning in place, with the facing cone off (as on live) and on.
+		H.forceMove(centre)
+		stage("ground_turn", "turn")
+		var/had_fov_off = config.disable_fov
+		config.disable_fov = FALSE
+		stage("ground_turn_fov", "turn")
+		config.disable_fov = had_fov_off
 
 		H.forceMove(centre)
 		H.loft_board(L)
