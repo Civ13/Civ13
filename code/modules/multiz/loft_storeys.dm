@@ -992,9 +992,11 @@ var/global/list/loft_treads = null
 	if (!here || !isturf(loc))
 		return null
 	var/mine = storey_of_own(src)
-	// Stairs that start here on this storey, going the way asked.
+	// Stairs that start here on this storey, going the way asked, with a floor
+	// to step onto at the top (a lower step of a long staircase, or stairs up
+	// to nothing, would only refuse: loft_climb_refusal).
 	for (var/obj/structure/loft_stairs/S in here)
-		if (S.from_storey == mine && S.storey != mine && ((S.storey > mine) == (direction == UP)))
+		if (S.from_storey == mine && S.storey != mine && ((S.storey > mine) == (direction == UP)) && loft_walkable(S.top_turf(), src, S.storey))
 			return S
 	// Back down (or up) stairs whose top is here, toward the storey they start from.
 	for (var/turf/T in range(1, here))
