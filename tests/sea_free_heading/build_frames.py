@@ -11,7 +11,11 @@ sailor.png, frames.json) and draws, for each frame, two views side by side:
   the angle it had.
 
     CIV13_PROBE_RENDER_DIR=/tmp/sea python3 tests/ecology_spawning/run_linux.py . tests/sea_free_heading/probe.dm 600
-    python3 tests/sea_free_heading/build_frames.py /tmp/sea /tmp/sea-out sea-free-heading.mp4
+    python3 tests/sea_free_heading/build_frames.py /tmp/sea /tmp/sea-out sea-free-heading.mp4 [BACKDROP_DIR]
+
+With BACKDROP_DIR (from tests/sprites/create_sea_backdrop.py) the open sea is
+drawn as one backdrop laid at a random angle (plan section 6) instead of the
+32 px turf tiles, under the land from world_land.png.
 """
 import json
 import math
@@ -132,16 +136,40 @@ def draw_frame(world, ship, centre, sailor, aboard, f, sprite_heading):
     return out
 
 
+SEA_CELL_ANGLE = 37  # the backdrop's angle in this sea cell; in play, one seeded per cell
+
+
+def sea_backdrop_world(land, texture, angle):
+    """The open sea as one texture laid at angle under the land picture."""
+    span = int(math.hypot(*land.size)) + texture.width
+    tiled = Image.new('RGBA', (span, span))
+    for x in range(0, span, texture.width):
+        for y in range(0, span, texture.height):
+            tiled.paste(texture, (x, y))
+    tiled = tiled.rotate(angle, resample=Image.NEAREST)
+    left = (span - land.width) // 2
+    top = (span - land.height) // 2
+    sea = tiled.crop((left, top, left + land.width, top + land.height))
+    sea.alpha_composite(land)
+    return sea
+
+
 def main():
     src, dst, video = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else None
+    backdrop = Path(sys.argv[4]) if len(sys.argv) > 4 else None
     dst.mkdir(parents=True, exist_ok=True)
     data = json.loads((src / 'frames.json').read_text())
-    world = Image.open(src / 'world.png').convert('RGBA')
+    if backdrop:
+        land = Image.open(src / 'world_land.png').convert('RGBA')
+        worlds = [sea_backdrop_world(land, Image.open(p).convert('RGBA'), SEA_CELL_ANGLE)
+                  for p in sorted(backdrop.glob('sea_backdrop-[0-9]*.png'))]
+    else:
+        worlds = [Image.open(src / 'world.png').convert('RGBA')]
     ship = Image.open(src / 'ship.png').convert('RGBA')
     sailor = Image.open(src / 'sailor.png').convert('RGBA')
     centre = data['ship_centre']
     for i, f in enumerate(data['frames']):
-        draw_frame(world, ship, centre, sailor, data['sailor_on_ship'], f, data['ship_sprite_heading']).save(dst / f'frame-{i:03d}.png')
+        draw_frame(worlds[i % len(worlds)], ship, centre, sailor, data['sailor_on_ship'], f, data['ship_sprite_heading']).save(dst / f'frame-{i:03d}.png')
     if video:
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(dst / 'frame-%03d.png'),
                         '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', video], check=True)

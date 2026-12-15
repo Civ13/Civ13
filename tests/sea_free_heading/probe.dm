@@ -110,7 +110,7 @@ var/sea_free_heading_checks = 0
 		sfh_add(parts, O, O:layer > 0 ? O:layer : base + 0.00001 * ++n, px + A.pixel_x, py + A.pixel_y, c)
 
 /// Renders the block into name.png; with_turfs FALSE leaves the ground clear so the block can be laid over another picture.
-/proc/sfh_render(x1, y1, x2, y2, name, with_turfs = TRUE, margin = 0)
+/proc/sfh_render(x1, y1, x2, y2, name, with_turfs = TRUE, margin = 0, skip_turf = null)
 	var/dir = sfh_dir()
 	if (!dir)
 		return FALSE
@@ -121,7 +121,7 @@ var/sea_free_heading_checks = 0
 	for (var/turf/T in block(locate(x1, y1, 1), locate(x2, y2, 1)))
 		var/tx = (T.x - x1 + margin) * 32
 		var/ty = (T.y - y1 + margin) * 32
-		if (with_turfs)
+		if (with_turfs && !(skip_turf && T.type == skip_turf))
 			sfh_collect(parts, T, tx, ty, -100)
 		for (var/atom/movable/AM in T)
 			if (AM.invisibility || (!AM.icon && !ishuman(AM)))
@@ -328,6 +328,8 @@ var/sea_free_heading_checks = 0
 		qdel(H)
 		// The sea without the staging corner: everything from x 8 up.
 		sfh_render(8, 1, world.maxx, world.maxy, "world", TRUE)
+		// The same without the open-sea tiles, to lay over the sea backdrop (plan section 6).
+		sfh_render(8, 1, world.maxx, world.maxy, "world_land", TRUE, 0, /turf/floor/beach/water/deep/saltwater)
 	sfh_voyage()
 
 /world/New()
