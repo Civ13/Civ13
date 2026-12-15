@@ -14,8 +14,10 @@
 // - anything drawn on another storey;
 // - from a cellar or the rock (earth-bound storeys), everything on the ground,
 //   except what a cellar window looks out on (storey_cellar_windows.dm);
-// - from a storey above the ground, ground things under their storey's floor
-//   (the room seen past the open edge of a loft stays in sight);
+// - from a storey above the ground, on each tile everything but the highest
+//   storey at or under theirs with a floor there (storey_view_top): a lower
+//   roof past the edge of their floor stays in sight, and the ground only
+//   where no storey covers it;
 // - the room's faint pictures of a loft and of its people (loft ghosts and
 //   figures), from any storey but the ground.
 // Stairs belong to both their ends.
@@ -43,14 +45,25 @@
 			if (view_storey)
 				.[A] = TRUE
 			continue
+		// From above the ground, each tile shows the highest storey at or under
+		// the viewer's own that has a floor there: a lower roof past the edge
+		// of their own floor, with what stands on it, and the ground only where
+		// no storey covers it.
+		var/top = view_storey
+		if (view_storey > 0 && isturf(A.loc))
+			if (isnull(covered[A.loc]))
+				covered[A.loc] = storey_view_top(A.loc, view_storey)
+			top = covered[A.loc]
 		// Stairs are in sight from either end.
 		if (istype(A, /obj/structure/loft_stairs))
 			var/obj/structure/loft_stairs/S = A
 			if (S.storey == view_storey || S.from_storey == view_storey || S.storey_fitting == view_storey)
 				continue
+			if (top != view_storey && (S.storey == top || S.from_storey == top || S.storey_fitting == top))
+				continue
 		var/level = storey_from_hide_level(A.invisibility)
 		if (level)
-			if (level != view_storey)
+			if (level != view_storey && level != top)
 				.[A] = TRUE
 			continue
 		// Drawn with the ground.
@@ -64,11 +77,15 @@
 			if (!through || !through[T])
 				.[A] = TRUE
 			continue
-		if (view_storey > 0)
-			if (isnull(covered[T]))
-				covered[T] = !!loft_at(T, view_storey)
-			if (covered[T])
-				.[A] = TRUE
+		if (view_storey > 0 && top > 0)
+			.[A] = TRUE
+
+/// Returns the highest storey from 1 up to view_storey with a floor on T, or 0 when none covers it.
+/proc/storey_view_top(turf/T, view_storey)
+	. = 0
+	for (var/obj/structure/loft/L in T)
+		if (!QDELETED(L) && L.storey > . && L.storey <= view_storey)
+			. = L.storey
 
 /// Brings the blanks in blanks (thing = image) on client C in line with hidden (thing = TRUE). Returns the list to keep, or null when empty.
 /proc/storey_sight_blanks_apply(client/C, list/blanks, list/hidden)

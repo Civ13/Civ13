@@ -111,6 +111,22 @@ var/storey_sight_filter_probe_checks = 0
 	storey_sight_filter_probe_assert(hidden[under_loft] && !hidden[past_edge], "loft_hides_only_the_ground_under_its_floor")
 	storey_sight_filter_probe_assert(!hidden[loft] && !hidden[loft_wood], "loft_sees_itself")
 	storey_sight_filter_probe_assert(hidden[cellar_crate] || get_dist(D, C) > 5, "loft_far_from_cellar")
+	// From storey 2: a storey-1 roof past the edge of their floor shows, with what is on it; the ground under it doesn't.
+	var/turf/F = locate(26, 24, 1)
+	var/turf/G = locate(27, 24, 1)
+	var/obj/structure/loft/high = new(F)
+	high.storey = 2
+	high.hide_level = storey_hide_level(2)
+	high.invisibility = high.hide_level
+	var/obj/structure/loft/low = new(G)
+	var/obj/item/stack/material/wood/roof_wood = new(G)
+	roof_wood.loft_item_put_up(1)
+	var/obj/structure/storey_sight_filter_probe_crate/under_roof = new(G)
+	hidden = storey_view_hidden(null, F, 2, FALSE, 3, storey_hide_level(2))
+	storey_sight_filter_probe_assert(!hidden[low] && !hidden[roof_wood] && !hidden[high], "storey_two_sees_the_lower_roof")
+	storey_sight_filter_probe_assert(hidden[under_roof], "storey_two_doesnt_see_under_the_lower_roof")
+	for (var/atom/movable/gone in list(roof_wood, under_roof, low, high))
+		qdel(gone)
 	// A ladder from the ground straight up through the loft floor: the loft sees a picture of it over the boards.
 	var/obj/structure/loft_stairs/upper_ladder/lad = new(D)
 	lad.from_storey = 0
