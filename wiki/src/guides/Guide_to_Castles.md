@@ -24,7 +24,7 @@ The gate is where the attack comes, so make it a killing ground:
 1. **Moat and drawbridge.** Dig a ditch in front of the gate, flood it, and span it with a drawbridge on a winch.
 2. **Caltrops** scattered on the approach lame horses and slow people on foot.
 3. **Outer portcullis.** Drop it on whoever is under it: it crushes and pins them.
-4. **The passage.** Fit a drop trapdoor over a staked pit, with its lever on the floor above or behind the inner gate. Put a murder hole in the floor above the passage. Lay a rug over the trapdoor to hide it. When the lever drops it, the rug falls in too.
+4. **The passage.** Fit a drop trapdoor over a staked pit, with its lever on the floor above or behind the inner gate. Put a murder hole in the floor above the passage. On an upper storey the hole opens that floor tile, so you can see who is below. Lay a rug over the trapdoor to hide it. When the lever drops it, the rug falls in too.
 5. **Inner portcullis.** Let the attackers break the first gate, then drop the outer portcullis behind them, pull the trapdoor and pour from above.
 
 ## During the siege
