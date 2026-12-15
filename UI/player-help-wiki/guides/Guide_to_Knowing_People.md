@@ -16,7 +16,7 @@ To give your name:
 - Use the shorthand in speech or whispers: **[fn]** is your first name, **[ln]** your last name and **[name]** your full name. "My name is [fn]" gives only your first name.
 - Use **Introduce Yourself** (IC tab) to tell one person or everyone who can see you, quietly.
 
-Listeners learn the name only if they can see your face and understand your language. Ghosts see real names.
+Listeners learn the name only if they can see your face and understand your language. Spirits of the dead see strangers the same way, so dying never reveals a name.
 
 ## Faces and masks
 
