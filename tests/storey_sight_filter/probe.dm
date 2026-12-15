@@ -98,6 +98,14 @@ var/storey_sight_filter_probe_checks = 0
 		out_why[row["ref"]] = row["why"]
 	storey_sight_filter_probe_assert(("\ref[cellar_crate]" in shown_refs) && ("\ref[C]" in shown_refs), "menu_lists_the_cellar_chest")
 	storey_sight_filter_probe_assert(out_why["\ref[ground_wood]"] == "on another storey" && menu["storey"] == -1, "menu_leaves_out_the_ground_wood")
+	// The agent view render leaves out the same things (agent_view.dm): from the cellar, the cellar's chest shows and the ground's crate doesn't.
+	var/list/dump = agent_view_dump(ann, 3)
+	var/crates = 0
+	for (var/list/cell in dump["cells"])
+		for (var/list/thing in cell[5])
+			if (thing[4] == "[/obj/structure/storey_sight_filter_probe_crate]")
+				crates++
+	storey_sight_filter_probe_assert(crates == 1, "agent_view_leaves_out_other_storeys")
 
 	// A loft over D, and a crate on the ground under it and beside it.
 	var/turf/D = locate(20, 20, 1)
