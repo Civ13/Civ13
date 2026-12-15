@@ -3,8 +3,9 @@
 // keeps their own memory of the people they met, keyed by a hidden identity
 // token that travels with the body. A name is learned in character: an
 // introduction, the [fn]/[ln]/[name] speech shorthand or the Introduce
-// Yourself verb (recognition_speech.dm). Ghosts see real names; admins get
-// the real name and account on examine.
+// Yourself verb (recognition_speech.dm). Ghosts see strangers like everyone
+// else, so nobody can ghost, learn names and carry them back into play; admin
+// ghosts see real names, and admins get the real name and account on examine.
 //
 // A memory entry is a list:
 //   "f"/"ft"  first name and when it was learned (recognition_now)
@@ -26,6 +27,10 @@
 /// Returns TRUE when this world hides names until they are learned in character.
 /proc/names_masked()
 	return map && map.persistence
+
+/// Returns TRUE when this mob sees everyone's real name on a masked world: admin ghosts only.
+/mob/proc/sees_real_names()
+	return isobserver(src) && client && client.holder
 
 /mob/living/human/var/identity_token = null
 /mob/living/human/var/list/acquaintances = null
@@ -106,7 +111,7 @@
 		return "[H]"
 	if (!names_masked())
 		return H.get_visible_name()
-	if (H == src || isobserver(src))
+	if (H == src || sees_real_names())
 		return H.titled_name(H.real_name)
 	if (!H.face_hidden() || saw_masking(H))
 		var/known = recalled_name_of(H)
@@ -116,7 +121,7 @@
 
 /// Returns TRUE when this mob watched H put on the face covering H wears now, knowing who H was.
 /mob/proc/saw_masking(mob/living/human/H)
-	return isobserver(src)
+	return sees_real_names()
 
 /mob/living/human/saw_masking(mob/living/human/H)
 	var/list/entry = acquaintance_entry(H)
@@ -150,7 +155,7 @@
 	if (!names_masked() || !ishuman(speaker))
 		return speaker.real_name
 	var/mob/living/human/H = speaker
-	if (H == src || isobserver(src))
+	if (H == src || sees_real_names())
 		return H.real_name
 	var/known = recalled_name_of(H)
 	if (known)
@@ -169,7 +174,7 @@
 	for (var/mob/living/human/H in subjects)
 		if (H == src || (H.face_hidden() && !saw_masking(H)))
 			continue
-		var/known = isobserver(src) ? H.real_name : recalled_name_of(H)
+		var/known = sees_real_names() ? H.real_name : recalled_name_of(H)
 		if (!known)
 			continue
 		known = H.titled_name(known)
@@ -394,7 +399,7 @@
 
 /// Returns how a speaker is named on a spoken line this mob hears: by face when seen, else by voice; a masked voice they know is named.
 /mob/proc/recognition_speaker_name(mob/living/human/H)
-	if (H == src || isobserver(src))
+	if (H == src || sees_real_names())
 		return H.real_name
 	if (!(H in view(src)))
 		return capitalize(voice_name_of(H))
@@ -406,7 +411,7 @@
 
 /// Returns how a voice from another land is named: the name if this mob already knows someone by exactly that name, else "an unknown voice".
 /mob/proc/remote_voice_name(real)
-	if (!names_masked() || isobserver(src))
+	if (!names_masked() || sees_real_names())
 		return real
 	return "an unknown voice"
 

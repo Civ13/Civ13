@@ -85,7 +85,7 @@
 			continue
 		if (G && G.mind && G.mind.current == H)
 			continue
-		var/label = H.get_visible_name()
+		var/label = (G && names_masked()) ? capitalize(G.known_name_of(H, FALSE)) : H.get_visible_name()
 		if (counts[label])
 			counts[label]++
 			label = "[label] ([counts[label]])"

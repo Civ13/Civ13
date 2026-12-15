@@ -95,6 +95,16 @@ var/recognition_probe_runtime_error = FALSE
 	recognition_probe_check(ann.voice_name_of(bob) == "an unknown man's voice", "an unknown voice on the radio")
 	recognition_probe_check(!findtext(ann.recognize_in("[bob.name] waves.", list(bob)), "Bob"), "a stranger's line keeps the appearance")
 
+	// Ghosts without admin rights see strangers too, so they cannot learn names and carry them back into play.
+	var/mob/observer/ghost/spook = new /mob/observer/ghost(null)
+	recognition_probe_check(!spook.sees_real_names(), "an ordinary ghost does not see real names")
+	recognition_probe_check(spook.known_name_of(bob) == "the [bob.name]" && spook.voice_name_of(bob) == "an unknown man's voice", "an ordinary ghost sees and hears a stranger")
+	recognition_probe_check(!findtext(spook.recognize_in("[bob.name] waves.", list(bob)), "Bob") && spook.remote_voice_name("Bob Hart") == "an unknown voice", "an ordinary ghost reads no names in chat or on the radio")
+	recognition_probe_check(spook.recognition_speaker_name(bob) != "Bob Hart" && !findtext(death_notice_text(bob, spook), "Bob"), "an ordinary ghost hears no name on speech or a death notice")
+	var/list/follow = masked_follow_names(list("Bob Hart" = bob, "Bob Hart (DEAD)" = bob, "Ann Brook" = ann))
+	recognition_probe_check(!("Bob Hart" in follow) && (bob.name in follow) && ("[bob.name] (DEAD)" in follow) && (ann.name in follow) && follow[ann.name] == ann, "the ghost follow list shows appearances, not names")
+	qdel(spook)
+
 	// Introductions in speech.
 	var/list/intro = bob.spoken_introduction("Hello, my name is Bob. Nice day.")
 	recognition_probe_check(intro && intro["f"] == "Bob" && intro.len == 1, "'my name is Bob' introduces a first name")

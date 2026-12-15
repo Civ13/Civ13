@@ -12,11 +12,13 @@
 /// Returns the death notice text that ghosts see when H dies.
 /proc/death_notice_text(mob/living/human/H, mob/observer/ghost/G)
 	if (G && G.is_spirit()) // spirit_observe.dm: spirits learn who, not where
-		return "<span class='deadsay'><b>[H.get_visible_name()]</b> has died.</span>"
+		return "<span class='deadsay'><b>[names_masked() ? capitalize(G.known_name_of(H, FALSE)) : H.get_visible_name()]</b> has died.</span>"
 	var/area/A = get_area(H)
 	var/where = A ? " in [A.name]" : ""
 	var/link = G ? " (<a href='?src=\ref[G];track=\ref[H]'>follow</a>)" : ""
-	return "<span class='deadsay'><b>[round_fact_name(H)]</b> has died[where].[link]</span>"
+	// On masked worlds only admin ghosts learn the real name (recognition.dm).
+	var/who = (G && names_masked()) ? capitalize(G.known_name_of(H, FALSE)) : round_fact_name(H)
+	return "<span class='deadsay'><b>[who]</b> has died[where].[link]</span>"
 
 // Only player characters: a body with a mind or a key.
 /// Returns TRUE when a death notice should be sent for H.
@@ -71,7 +73,8 @@
 	if (!text)
 		return null
 	for (var/mob/M in hearers(3, get_turf(src)))
-		to_chat(M, "<span class='notice'><b>[real_name]</b> whispers with a last breath, \"[text]\"</span>")
+		var/who = names_masked() ? capitalize(M.known_name_of(src)) : real_name
+		to_chat(M, "<span class='notice'><b>[who]</b> whispers with a last breath, \"[text]\"</span>")
 	if (team_round_active() && fallen_roll && faction_text)
 		fallen_roll.last_words[round_fact_name(src)] = text
 	log_say("[key_name(src)] last words: [text]")
