@@ -20,7 +20,8 @@
 	if (!ismob(user) || !user.loft_floor || !isturf(user.loc))
 		return null
 	var/obj/structure/loft/L = user.loft_floor
-	if (QDELETED(L) || L.blocks || L.loc != user.loc || L.storey <= 0 || L.earth_bound || !L.room_for_fittings)
+	// Boards up on a storey, or the earth of a cellar or the rock floor of a gallery.
+	if (QDELETED(L) || L.blocks || L.loc != user.loc || !L.storey || (L.storey < 0 && !L.earth_bound) || !L.room_for_fittings)
 		return null
 	if (istype(L, /obj/structure/loft/below_deck) || below_deck_hull_at(L.loc))
 		return null
@@ -36,7 +37,7 @@
 		return "You can't lay that up here."
 	var/obj/structure/loft/L = storey_floor_finish_target(user)
 	if (!L)
-		return "Lay floors on a loft's boards: stand on the boards you want to cover."
+		return "Lay floors on a loft's boards or a cellar's floor: stand on the floor you want to cover."
 	if (L.finish_type)
 		return "There is already a floor laid here. Pry it up with a hammer first."
 	return null
@@ -53,7 +54,7 @@
 	name = initial(C.name)
 	loft_ghost_show()
 	if (user)
-		to_chat(user, SPAN_NOTICE("You lay \the [name] over the boards."))
+		to_chat(user, SPAN_NOTICE("You lay \the [name] over the [earth_bound ? "floor" : "boards"]."))
 	return TRUE
 
 /// Pries the finish off these boards for user, giving back what it was laid from. Returns TRUE when there was one.

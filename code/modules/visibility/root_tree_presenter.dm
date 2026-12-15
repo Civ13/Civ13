@@ -231,6 +231,10 @@ var/global/list/root_tree_presenters
 			images[T] = I
 			owned_images += I
 			owner.images += I
+		// On a storey the viewer does not see (storey_sight_filter.dm): a tree over a cellar.
+		if(owner.mob && owner.mob.storey_sight_blanked(T))
+			withdraw_tree(T, I)
+			continue
 		if(context.decision_snapshot(T, S, "visual_tree") == LOS_DENY)
 			withdraw_tree(T, I)
 			continue

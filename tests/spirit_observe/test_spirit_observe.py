@@ -88,7 +88,8 @@ class SpiritObserveSource(unittest.TestCase):
         self.assertIn('T.density', solid)
         self.assertIn('O.density && O.opacity && O.anchored', solid)
         self.assertIn('mob.incorporeal_step_allowed(step)', read('code/game/mob/mob_movement.dm'))
-        self.assertEqual(read('code/modules/multiz/movement.dm').count('incorporeal_step_allowed(locate('), 2)
+        self.assertEqual(read('code/modules/multiz/movement.dm').count('ghost_updown('), 2)
+        self.assertEqual(read('code/modules/multiz/movement.dm').count('incorporeal_step_allowed(locate('), 1)
 
     def test_dead_body_keys_release_the_spirit_first(self):
         move = body(read('code/game/mob/mob_movement.dm'), '/client/Move(')

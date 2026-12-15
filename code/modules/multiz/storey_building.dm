@@ -54,6 +54,15 @@
 		return "There is a wall in the way."
 	var/from = user ? storey_of(user) : 0
 	if (from < 0)
+		// A wall dividing a cellar or a gallery in the rock, on the floor they stand on.
+		if (ispath(new_type, /obj/structure/loft/wall/built) && ismob(user) && user.loft_floor && user.loft_floor.earth_bound)
+			for (var/obj/structure/loft/P in T)
+				if (!QDELETED(P) && P.storey == from && P.blocks)
+					return "There is already a wall here."
+			for (var/obj/structure/loft_stairs/S in T)
+				if (S.from_storey == from || S.storey == from)
+					return "The steps are in the way."
+			return null
 		return "You can't build that down here."
 	if (ispath(new_type, /obj/structure/loft/wall/built))
 		if (from <= 0)
@@ -107,6 +116,13 @@
 	if (storey_fire_escape_settle(O, user)) // storey_fire_escape.dm: a drop ladder
 		return TRUE
 	var/from = ismob(user) ? max(0, storey_of(user)) : 0
+	// A wall built down in a cellar or the rock stands on that storey (storey_land_build_refusal).
+	var/obj/structure/loft/under = O
+	if (istype(under) && under.blocks && ismob(user) && storey_of(user) < 0)
+		under.storey = storey_of(user)
+		under.hide_level = storey_hide_level(under.storey)
+		under.invisibility = under.hide_level
+		return TRUE
 	if (istype(O, /obj/structure/loft_stairs))
 		var/obj/structure/loft_stairs/S = O
 		S.from_storey = from

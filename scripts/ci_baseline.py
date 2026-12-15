@@ -850,6 +850,12 @@ SUITES = {
     # no-wait frame. The lint reads every probe; full runs and fallbacks include it.
     'probe_support': {'files': ('tests/probe_support/test_late_failures.py',),
         'paths': ('tests/probe_support/',)},
+    # What each viewer sees of other storeys: blanks for people and ghosts, trees over cellars.
+    'storey_sight_filter': {'files': ('tests/storey_sight_filter/test_sources.py',),
+        'paths': ('tests/storey_sight_filter/', 'code/modules/multiz/storey_sight_filter.dm'), 'shared_paths': (
+            'code/modules/multiz/loft_storeys.dm',
+            'code/game/mob/observer/ghost/ghost.dm',
+            'code/modules/visibility/root_tree_presenter.dm')},
     # Cellars dug under the ground and the tunnel rules.
     'storey_cellars': {'files': ('tests/storey_cellars/test_sources.py',),
         'paths': ('tests/storey_cellars/', 'code/modules/multiz/storey_cellars.dm'), 'shared_paths': (
