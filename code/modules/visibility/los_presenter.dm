@@ -94,6 +94,11 @@
 		return FALSE
 	if(A == context.body)
 		return FALSE
+	// Drawn above what this viewer sees (another storey, a hidden piece): BYOND
+	// never sends it to them, so a mask would only cost a decision and an image.
+	// see_invisible is part of the policy key, so a change refreshes them all.
+	if(A.invisibility > context.body.see_invisible)
+		return FALSE
 	if(owner.root_tree_presenter && !owner.root_tree_presenter.retired && owner.root_tree_presenter.owns_tree(A))
 		return FALSE
 	// Only world roots; carried items and HUD appearances retain their normal
