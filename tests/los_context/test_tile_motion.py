@@ -456,7 +456,8 @@ class TileMotion(unittest.TestCase):
         self.assertIsNotNone(branch)
         offset_key=branch[1] if anchored else branch[2]
         template=re.search(r'\treturn "([^\n]*)"',policy)[1]
-        names=dict(body=body,owner=owner,revision=1,offset_key=offset_key,world=N(time=time),
+        # The evaluator below reads config.disable_fov as 1 (the facing cone off).
+        names=dict(body=body,owner=owner,revision=1,offset_key=offset_key,world=N(time=time),fov=False,null=None,
                    los_eye_bucket=lambda b:f'{(b.step_x+8)//16*16},{(b.step_y+8)//16*16}',
                    los_up_tree=lambda b:int(getattr(b,'up_tree',False)),
                    los_on_vehicle_deck=lambda b:int(getattr(b,'on_deck',False)),
