@@ -1398,11 +1398,27 @@ host acceptance require separate authorization and verification.
 #### Short-term disconnect protection
 
 A player can separately opt into the host's LLM guiding their own character
-to safety after an unexpected disconnect. The server can walk the character
-to their nearby visible assigned bed on the same level and begin ordinary
-sleep. It can take one safe step away from a hostile animal that just attacked
-the character. An eligible disconnect gets a five-second grace followed by a
-nonrenewing 30-second lease. The configured
+to safety after an unexpected disconnect. An eligible disconnect gets a
+five-second grace followed by a nonrenewing 30-second lease.
+
+During the lease a scripted needs planner (`disconnect_needs.dm`, no model
+calls) decides in the order Pocket Stronghold's dwarf AI uses:
+
+1. Danger: step away from a non-player animal hunting the character, or a
+   hostile one within four tiles. It never strikes back.
+2. Thirst: below a quarter of the water bar, drink a carried open drink of
+   water or ordinary drink, with no poison or germs.
+3. Hunger: below a fifth of the hunger bar, eat carried food that is cooked
+   (not raw), not rotten, not poisoned and fits the character's diet.
+4. Warmth: below 300 K and away from heat, walk to a free tile beside a lit
+   brazier, heat source or fireplace in sight.
+5. Rest: walk to the slot's own visible assigned bed and begin ordinary sleep.
+
+"Carried" means held, in a pocket or loose in a worn bag. Walks are at most a
+dozen steps on the ground, use the same safe-tile checks as before, and stop
+for danger. A target the planner failed to reach is skipped for a minute.
+Every think rechecks the lease (`can_drive`), so a reconnect or human input
+stops it before the next step. The configured
 `characters`-scope agent can discover this lease under
 `character_list.disconnect_protection`.
 

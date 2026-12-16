@@ -73,21 +73,20 @@
 	agent_control.revoke_disconnect_protection(blocked.account)
 	qdel(obstruction)
 
+	// The needs planner (disconnect_needs.dm): danger first, then thirst, hunger, warmth and rest.
 	var/datum/agent_character/disconnect/threatened = observe_bed_lease(28, assigned = FALSE)
 	var/mob/living/human/T = threatened.body
-	var/mob/living/simple_animal/hostile/wolf/W = new(locate(28, 27, 1))
-	W.behaviour = "hostile"
-	W.target_mob = T
+	var/mob/living/simple_animal/hostile/wolf/W = new(locate(28, 24, 1))
+	W.behaviour = "wander"
+	W.target_mob = null
 	var/turf/standing = get_turf(T)
 	var/wolf_health = W.health
-	// A target selection alone is not an attack. Use the ordinary wolf action
-	// to produce the same paced bite signal the rescue observes in the game.
 	agent_control.check_disconnect_grace(threatened)
-	observe_check(get_turf(T) == standing, "selected animal target without a recent bite does not trigger retreat")
-	var/bit = W.AttackTarget()
-	observe_check(bit && W.next_melee_attack > world.time, "an ordinary wolf attack records the recent bite signal")
-	agent_control.check_disconnect_grace(threatened)
-	observe_check(get_dist(T, W) > get_dist(standing, W) && W.health == wolf_health && !T.inducedSSD, "an imminent bite triggers one ordinary retreat with no pursuit or strike")
+	observe_check(get_turf(T) == standing, "an animal that is not hunting the body does not make it run")
+	W.behaviour = "hostile"
+	W.target_mob = T
+	sleep(15)
+	observe_check(get_dist(T, W) > get_dist(standing, W) && W.health == wolf_health && !T.inducedSSD, "an animal hunting the body makes it run, with no strike")
 	agent_control.revoke_disconnect_protection(threatened.account)
 	qdel(W)
 
@@ -95,19 +94,102 @@
 	var/datum/agent_character/disconnect/late = observe_bed_lease(29, assigned = FALSE)
 	var/mob/living/human/L = late.body
 	var/mob/living/simple_animal/hostile/wolf/LW = new(locate(29, 27, 1))
-	LW.behaviour = "hostile"
-	LW.target_mob = L
+	LW.behaviour = "defends"
+	LW.target_mob = null
 	var/turf/late_standing = get_turf(L)
 	agent_control.check_disconnect_grace(late)
-	observe_check(late.guarding && get_turf(L) == late_standing, "the lease guard starts with no bite to answer")
+	observe_check(late.guarding && get_turf(L) == late_standing, "the lease planner starts with nothing to answer")
 	sleep(15)
+	LW.target_mob = L
 	observe_check(get_turf(L) == late_standing && LW.AttackTarget(), "a later ordinary wolf bite lands mid-lease")
 	sleep(15)
-	observe_check(get_dist(L, LW) > get_dist(late_standing, LW) && !L.inducedSSD, "the lease guard retreats from a bite after the grace check")
+	observe_check(get_dist(L, LW) > get_dist(late_standing, LW) && !L.inducedSSD, "the lease planner retreats from a bite after the grace check")
 	agent_control.revoke_disconnect_protection(late.account)
 	sleep(12)
-	observe_check(!late.guarding, "the lease guard stops once the lease ends")
+	observe_check(!late.guarding, "the lease planner stops once the lease ends")
 	qdel(LW)
+
+	observe_disconnect_needs()
+
+/proc/observe_needs_lease(x, y)
+	var/datum/agent_character/player = observe_character(x, y, "Needs fixture [x]")
+	var/mob/living/human/H = player.body
+	var/account = "needsfixture[x]"
+	var/owner = owner_key_for(account, 2)
+	agent_characters -= H
+	H.take_persistence_ownership(owner)
+	var/linked_id = "3100000000000000[x]"
+	text2file("[account]=[linked_id]", "SQL/approved.txt")
+	var/datum/agent_character/disconnect/C = agent_control.record_disconnect_protection(H, account, owner, linked_id)
+	C.starts_at = world.time
+	return C
+
+/proc/observe_needs_drink(mob/living/human/H, reagent)
+	var/obj/item/weapon/reagent_containers/food/drinks/D = new(H.loc)
+	D.reagents.add_reagent("water", 30)
+	if (reagent)
+		D.reagents.add_reagent(reagent, 5)
+	H.put_in_active_hand(D)
+	return D
+
+/proc/observe_needs_food(mob/living/human/H, raw = FALSE)
+	var/obj/item/weapon/reagent_containers/food/snacks/cookie/F = new(H.loc)
+	F.raw = raw
+	H.put_in_active_hand(F)
+	return F
+
+/proc/observe_disconnect_needs()
+	var/datum/agent_character/disconnect/thirsty = observe_needs_lease(3, 10)
+	var/mob/living/human/A = thirsty.body
+	A.water = 0
+	var/obj/item/weapon/reagent_containers/food/drinks/clean = observe_needs_drink(A)
+	var/datum/agent_character/disconnect/germs = observe_needs_lease(5, 10)
+	var/mob/living/human/B = germs.body
+	B.water = 0
+	var/obj/item/weapon/reagent_containers/food/drinks/dirty = observe_needs_drink(B, "cholera")
+	var/datum/agent_character/disconnect/hungry = observe_needs_lease(7, 10)
+	var/mob/living/human/C = hungry.body
+	C.nutrition = 0
+	var/obj/item/weapon/reagent_containers/food/snacks/cooked = observe_needs_food(C)
+	var/datum/agent_character/disconnect/raw_only = observe_needs_lease(9, 10)
+	var/mob/living/human/D = raw_only.body
+	D.nutrition = 0
+	var/obj/item/weapon/reagent_containers/food/snacks/raw = observe_needs_food(D, TRUE)
+	var/datum/agent_character/disconnect/fed = observe_needs_lease(11, 10)
+	var/mob/living/human/E = fed.body
+	var/obj/item/weapon/reagent_containers/food/snacks/kept = observe_needs_food(E)
+	for (var/datum/agent_character/disconnect/lease in list(thirsty, germs, hungry, raw_only, fed))
+		agent_control.check_disconnect_grace(lease)
+	sleep(5)
+	observe_check(clean.reagents.total_volume < 30, "a thirsty body drinks clean water it carries")
+	observe_check(dirty.reagents.total_volume == 35, "a thirsty body leaves a drink with germs in it")
+	observe_check(cooked.bitecount > 0, "a hungry body eats safe food it carries")
+	observe_check(raw.bitecount == 0, "a hungry body leaves raw food alone")
+	observe_check(kept.bitecount == 0, "a fed body keeps its food")
+	for (var/datum/agent_character/disconnect/lease in list(thirsty, germs, hungry, raw_only, fed))
+		agent_control.revoke_disconnect_protection(lease.account)
+
+	var/datum/agent_character/disconnect/cold = observe_needs_lease(15, 10)
+	var/mob/living/human/F = cold.body
+	var/obj/structure/brazier/fire = new(locate(15, 14, 1))
+	fire.on = TRUE
+	fire.fuel = 1000
+	F.bodytemperature = 280
+	agent_control.check_disconnect_grace(cold)
+	observe_check(cold.route_running, "a cold body sets off towards a lit brazier in sight")
+	sleep(4 SECONDS)
+	observe_check(get_dist(F, fire) == 1 && !F.inducedSSD, "a cold body stands beside the fire")
+	agent_control.revoke_disconnect_protection(cold.account)
+	qdel(fire)
+
+	var/datum/agent_character/disconnect/returning = observe_needs_lease(19, 10)
+	var/mob/living/human/G = returning.body
+	G.water = 0
+	var/obj/item/weapon/reagent_containers/food/drinks/left = observe_needs_drink(G)
+	agent_control.player_reconnected(returning.account)
+	agent_control.check_disconnect_grace(returning)
+	sleep(5)
+	observe_check(left.reagents.total_volume == 30 && !returning.guarding, "a player who is back gets no planner")
 
 /proc/observe_bed_settling_checks()
 	var/obj/map_metadata/observe_probe/M = map
