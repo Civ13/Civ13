@@ -55,15 +55,21 @@ var/pine_tea_runtime_error = FALSE
 /proc/pine_tea_strip_checks()
 	var/obj/structure/wild/tree/live_tree/pine/snow/P = new(locate(5, 5, 1))
 	var/mob/living/human/pine_tea_probe/H = new(locate(5, 4, 1))
+	var/obj/item/weapon/material/kitchen/utensil/knife/K = new(locate(5, 4, 1))
+	H.put_in_active_hand(K)
+	pine_tea_check(H.get_active_hand() == K, "the stripper holds a knife")
+	H.a_intent = I_HARM
+	pine_tea_check(!pine_strip_attackby(P, K, H), "harm intent keeps the knife's chopping")
 	H.a_intent = I_HELP
-	pine_tea_check(!pine_strip_attack_hand(P, H), "help intent leaves the pine alone")
-	H.a_intent = I_GRAB
-	pine_tea_check(pine_strip_attack_hand(P, H), "grab intent strips a pine in winter")
+	var/obj/item/weapon/reagent_containers/glass/small_pot/R = new(locate(5, 4, 1))
+	pine_tea_check(!pine_strip_attackby(P, R, H), "only a knife strips a pine")
+	qdel(R)
+	pine_tea_check(pine_strip_attackby(P, K, H), "a knife strips a pine in winter")
 	var/total = 0
 	for (var/obj/item/stack/pine_needles/N in H.contents + locate(5, 4, 1).contents)
 		total += N.amount
 	pine_tea_check(total == 2, "one stripping gives two handfuls")
-	pine_tea_check(pine_strip_attack_hand(P, H) && P.pine_stripped_recently(), "a stripped pine must rest")
+	pine_tea_check(pine_strip_attackby(P, K, H) && P.pine_stripped_recently(), "a stripped pine must rest")
 	var/again = 0
 	for (var/obj/item/stack/pine_needles/N in H.contents + locate(5, 4, 1).contents)
 		again += N.amount
@@ -71,11 +77,9 @@ var/pine_tea_runtime_error = FALSE
 	P.pine_stripped_at = world.time - 6001
 	pine_tea_check(!P.pine_stripped_recently(), "the pine can be stripped again after ten minutes")
 	var/obj/structure/wild/tree/live_tree/B = new(locate(7, 5, 1))
-	pine_tea_check(!pine_strip_attack_hand(B, H), "broadleaf trees give no pine needles")
+	pine_tea_check(!pine_strip_attackby(B, K, H), "broadleaf trees give no pine needles")
 	P.radiation = 20
 	pine_tea_check(!P.pine_strippable(), "a dead pine gives nothing")
-	H.gorillaman = TRUE
-	pine_tea_check(!pine_strip_attack_hand(P, H), "gorillamen keep their own foraging")
 	for (var/obj/item/I in H.contents + locate(5, 4, 1).contents)
 		qdel(I)
 	qdel(P)
@@ -144,8 +148,8 @@ var/pine_tea_runtime_error = FALSE
 	var/obj/structure/wild/tree/live_tree/pine/snow/P = new(locate(18, 7, 1))
 	var/mob/living/human/pine_tea_probe/H = new(site)
 	var/obj/item/stack/pine_needles/loose = new(site, 9)
-	H.a_intent = I_GRAB
-	pine_tea_check(pine_strip_attack_hand(P, H), "the player strips a pine beside a loose needle pile")
+	pine_strip_by(P, H) // the bare-hand Strip Needles and Bark verb
+	pine_tea_check(P.pine_stripped_recently(), "the player strips a pine by hand beside a loose needle pile")
 	var/obj/item/stack/pine_needles/held = locate() in H
 	pine_tea_check(held && held.amount == 2 && held != loose, "the two newly gathered handfuls go to a hand")
 	pine_tea_check(loose.loc == site && loose.amount == 9, "the existing floor pile is not changed by handing over the harvest")

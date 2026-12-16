@@ -20,6 +20,10 @@
 	. = ..()
 	return "[. ? "[.] " : ""]An axe or hatchet chops it down for wood."
 
+/obj/structure/wild/tree/live_tree/pine/use_hint(mob/user)
+	. = ..()
+	return "[.] A knife (not on Harm intent) strips its needles and inner bark for pine bark tea."
+
 /obj/structure/wild/palm/use_hint(mob/user)
 	. = ..()
 	return "[. ? "[.] " : ""]An axe or hatchet chops it down for wood and palm leaves. A knife, with a clay pot in your other hand, taps its sap."
