@@ -2322,7 +2322,7 @@ g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.st
 g.strokeStyle=C.grid;g.beginPath();g.arc(cx,cy,r*0.55,0,Math.PI*2);g.stroke();
 for(i=0;i<360;i+=15){var major=i%90==0,half=i%45==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?10:half?7:4)));}
 g.font='bold 12px '+FONT;g.textAlign='center';g.textBaseline='middle';
-var ls=['N','E','S','W'];for(i=0;i<4;i++){p=pt(i*90,r+12);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
+var ls=d.relative?['BOW','STBD','AFT','PORT']:['N','E','S','W'];for(i=0;i<4;i++){p=pt(i*90,r+12);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
 g.textBaseline='alphabetic';
 var hd=BRG[d.heading],tn=d.turning?BRG[d.turning]:undefined,wf=d.wind_from?BRG[d.wind_from]:undefined,blows=wf!==undefined&&Number(d.wind)>0;
 // the heading she is coming round to
@@ -2369,10 +2369,10 @@ if(!ds.length)h+='<div class="dv dim">No sail, oar or engine is rigged.</div>';
 box.innerHTML=h;
 // the rose, the wind and her point of sail
 rose(d);
-$('h_hd').innerHTML=up(d.heading)+(d.turning&&d.turning!=d.heading?' &rarr; '+up(d.turning):'');
+$('h_hd').innerHTML=d.relative?'NO COMPASS ABOARD':up(d.heading)+(d.turning&&d.turning!=d.heading?' &rarr; '+up(d.turning):'');
 var blows=d.wind_from&&Number(d.wind)>0;
 h=cell('WIND',d.wind_word?up(d.wind_word):'<small>- -</small>','','wide');
-h+=cell('FROM',blows?up(d.wind_from)+' <small>FORCE '+num(d.wind)+'</small>':'<small>- -</small>','','wide');
+h+=cell('FROM',blows?up(d.wind_side||d.wind_from)+' <small>FORCE '+num(d.wind)+'</small>':'<small>- -</small>','','wide');
 h+=cell('SAILS',d.sail_point?up(d.sail_point):'<small>NONE RIGGED</small>',/^beating/.test(String(d.sail_point))?'amb':'','wide');
 $('h_wind').innerHTML=h;
 // what lies on her course
@@ -2552,8 +2552,8 @@ for(v=-Math.floor(W/2/S/step)*step;v*S<W/2;v+=step){var gx=Math.round(cx+v*S)+0.
 if(v!=0){g.fillStyle=C.dim;g.textAlign='center';g.fillText(String(Math.abs(v)),gx,11);}}
 for(v=-Math.floor((cy-16)/S/step)*step;cy-v*S>16;v+=step){var gy=Math.round(cy-v*S)+0.5;if(gy>H-24)continue;g.strokeStyle=v==0?C.ring:C.grid;g.beginPath();g.moveTo(22,gy);g.lineTo(W,gy);g.stroke();
 if(v!=0){g.fillStyle=C.dim;g.textAlign='left';g.fillText(String(Math.abs(v)),3,gy+3);}}
-g.font='bold 12px '+FONT;g.textAlign='center';g.fillStyle=C.hot;g.fillText('N',cx,12);
-g.fillStyle=C.dim;g.fillText('S',cx,H-28);g.textAlign='left';g.fillText('W',5,cy+4);g.textAlign='right';g.fillText('E',W-5,cy-5);
+var rl=d.relative;g.font='bold 12px '+FONT;g.textAlign='center';g.fillStyle=C.hot;g.fillText(rl?'BOW':'N',cx,12);
+g.fillStyle=C.dim;g.fillText(rl?'AFT':'S',cx,H-28);g.textAlign='left';g.fillText(rl?'PORT':'W',5,cy+4);g.textAlign='right';g.fillText(rl?'STBD':'E',W-5,cy-5);
 // as far as her lookout sees: the game counts tiles squarely
 if(sees>0){var q=sees*S;g.strokeStyle=C.mid;g.lineWidth=1.5;if(g.setLineDash)g.setLineDash([7,5]);g.strokeRect(Math.round(cx-q)+0.5,Math.round(cy-q)+0.5,Math.round(q*2),Math.round(q*2));if(g.setLineDash)g.setLineDash([]);
 g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.bg;g.fillRect(cx-q+6,cy-q-6,g.measureText('LOOKOUT '+num(sees)).width+8,12);g.fillStyle=C.mid;g.fillText('LOOKOUT '+num(sees),cx-q+10,cy-q+4);}
@@ -4164,7 +4164,7 @@ g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.st
 g.strokeStyle=C.grid;g.beginPath();g.arc(cx,cy,ri,0,Math.PI*2);g.stroke();
 for(i=0;i<360;i+=15){var major=i%90==0,half=i%45==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?10:half?7:4)));}
 g.font='bold 12px '+FONT;g.textAlign='center';g.textBaseline='middle';
-var ls=['N','E','S','W'];for(i=0;i<4;i++){p=pt(i*90,r+12);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
+var ls=d.relative?['BOW','STBD','AFT','PORT']:['N','E','S','W'];for(i=0;i<4;i++){p=pt(i*90,r+12);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
 g.textBaseline='alphabetic';
 var hd=own(RDIR,String(d.heading)),wf=sky.wind_from?own(RDIR,String(sky.wind_from)):undefined,rd=rt?own(RDIR,String(rt.dir)):undefined;
 // the walk in progress, out to the rim

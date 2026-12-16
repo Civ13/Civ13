@@ -16,7 +16,13 @@
     {"id": "lighthouse_reflector", "kind": ["coastal"], "item": "/obj/structure/lighthouse_beacon/reflector", "reading": "A lamp with a reflector, seen further."},
     {"id": "sea_chart", "kind": ["coastal"], "item": "/obj/item/weapon/cartography_map", "reading": "Studies and copies sea routes for chart voyages."},
     {"id": "astrolabe", "kind": ["voyage"], "item": "/obj/item/navigation_instrument/astrolabe", "reading": "Carried aboard, a chart voyage takes 95% of the time. No reading when used."},
-    {"id": "compass", "kind": ["position"], "item": "/obj/item/weapon/compass", "reading": "Gives a position estimate within 6 tiles and the third of the area you are in. Its description promises a needle, but using it shows no north and no heading."},
+    {"id": "compass", "kind": ["heading", "position"], "item": "/obj/item/weapon/compass", "reading": "Its needle gives her heading, or north against the way you face, to sixteen points; using it also estimates the position within 6 tiles and the third of the area you are in. Aboard, it tells the crew her heading where the map hides north."},
+    {"id": "read_sky", "kind": ["heading"], "item": null, "eras": [0, 9], "reading": "Read the Sky (IC verb): the sun by day, the pole star by night, in the open under a clear sky. North to the nearest of eight points, with some error; cloud and fog stop it."},
+    {"id": "lodestone", "kind": ["heading"], "item": "/obj/item/navigation_instrument/lodestone", "reading": "A floated lodestone needle: north or her heading to eight points. Aboard, it tells the crew her heading."},
+    {"id": "binnacle", "kind": ["heading"], "item": "/obj/item/navigation_instrument/binnacle", "reading": "The helm's compass in its stand: her heading in degrees, to about 11. Aboard, it tells the crew her heading."},
+    {"id": "log_line", "kind": ["position"], "item": "/obj/item/navigation_instrument/log_line", "reading": "Aboard, her speed through the water in knots and the set of the current, for dead reckoning."},
+    {"id": "gyrocompass", "kind": ["heading"], "item": "/obj/item/navigation_instrument/gyrocompass", "reading": "True north to a degree. Aboard, it tells the crew her heading."},
+    {"id": "direction_finder", "kind": ["position"], "item": "/obj/item/navigation_instrument/direction_finder", "reading": "Bearings of the radio transmitters in reach, nearest three first; two bearings fix her place."},
     {"id": "sextant", "kind": ["position"], "item": "/obj/item/navigation_instrument/sextant", "reading": "Latitude of the land by day in the open (one value per map, not per tile)."},
     {"id": "chronometer", "kind": ["position"], "item": "/obj/item/navigation_instrument/chronometer", "reading": "With a sextant in the other hand, the longitude as well (one value per map)."},
     {"id": "gps", "kind": ["position"], "item": "/obj/item/gps_receiver", "reading": "Exact tile fix, waypoints and a bearing to them, when a navigation satellite serves you."}
@@ -34,7 +40,7 @@
   ],
   "known_gaps": {
     "vessel": [],
-    "heading": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    "heading": [],
     "position": [0, 1, 2],
     "coastal": [0]
   }

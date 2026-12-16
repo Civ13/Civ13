@@ -731,3 +731,43 @@ A two by three workshop ship, bow north, under sail in an east wind (`code/modul
 - **Sails:** her sails take the wind on her true heading in degrees, so close-hauled at 30 degrees is slower than the beam reach her facing would give.
 - **Past 45 degrees:** her body makes its quarter turn at once, not held for the next square; amidships she then holds the heading and sails along it.
 - **Agents:** a driver without a client keeps quarter turns.
+
+## Currents and swell (`sea_current_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/sea_current_probe.dm
+```
+
+Deep salt water out to sea, sand ashore and one fresh-water pool (`code/modules/naval/sea_currents.dm`):
+
+- **Still until the weather runs:** with no weather air grid there is no current, no swell and no change to pace or heading.
+- **Current:** deep salt water carries one, never more than a slow drift; sand and fresh water carry none. Running with it is faster and against it slower. Across the bow it swings her the way it sets, harder the slower she goes, at most 1.5 degrees a second and never more than half her pace either way.
+- **Swell:** none in a light breeze; a gale raises one at sea only. Head to sea she is slower than running before it. On the beam it yaws her back and forth over time; head on it does not.
+- **Ships:** a frame ship with the rudder amidships is swung off north the way the current sets, and her pace changes. A built hull heading north in an east wind's set is swung to port, her course drifts off north, and with the weather stopped the sea leaves her alone.
+
+## Bearings without a compass (`sea_bearings_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/sea_bearings_probe.dm
+```
+
+A three by two built hull, bow east, in a salt-water bay, under an east wind (`code/modules/naval/sea_bearings.dm`):
+
+- **Words:** bearings against the bow (dead ahead, off the starboard bow, on the port beam, on the starboard quarter, astern); offsets turned to her bow; bow-up page words.
+- **Rule off:** the helm keeps Head north/east/south/west, HELM reads her compass heading and the wind's, the Status tab shows the map's wind, and her description gives her heading.
+- **Rule on, no compass:** her heading is unknown; the helm offers the rudder but no compass headings; HELM reads bow-up with the wind dead ahead; her description gives no heading; the chart page is bow-up; the Status tab tells the wind against her bow, with no direction to a swimmer at sea, and the map's wind ashore.
+- **A compass aboard:** on her deck or in a sailor's pocket it brings back the compass words, its holder sees the map's wind, and left ashore it tells her nothing.
+
+## Finding north era by era (`sea_instruments_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/sea_instruments_probe.dm
+```
+
+The heading instruments and readings in `code/modules/naval/sea_heading_instruments.dm`:
+
+- **Words:** headings as fine as the instrument allows (eight points, sixteen points, degrees); north against the way you face; lodestone, compass, binnacle, navigation tablet and gyrocompass each finer than the last; the log line, sextant and direction finder give no heading.
+- **Ashore and aboard:** the needle tells north against the way you face ashore and her heading aboard; the sky's guide is the sun by day and the pole star by night.
+- **Rule on:** with nothing aboard her heading is unknown; a lodestone needle, binnacle or gyrocompass on deck tells it; a log line does not.
+- **Log line:** no way when stopped, her speed in knots under way, nothing to read ashore.
+- **Direction finder:** hears a transmitting station and not a silent one, nearest first, with its true bearing.

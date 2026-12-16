@@ -837,7 +837,8 @@
 				client.add_stat("<b>Mode:</b>", gmd)
 				client.add_stat("<b>Epoch:</b>", map.age)
 				client.add_stat("<b>Season:</b>", get_season_with_progress())
-				client.add_stat("<b>Wind:</b>", map.winddesc)
+				// At sea with no compass the wind is told against the bow (naval/sea_bearings.dm).
+				client.add_stat("<b>Wind:</b>", sea_status_wind(src) || map.winddesc)
 //				client.add_stat("Weather:", get_weather())
 				client.add_stat("<b>Time of Day:</b>", get_time_of_day_with_progress())
 

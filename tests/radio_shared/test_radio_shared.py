@@ -34,6 +34,8 @@ def normalise(text):
     text = text.replace('min=R:tune_min, max=R:tune_max, default=R:tune_min', 'min=150, max=300, default=150')
     text = text.replace('to_chat(user, "Frequency set to [radio_freq_text(R:freq)]: [radio_band_text(R:freq)].")', 'to_chat(user, "Frequency set to [R:freq]kHz.")')
     text = text.replace('Set to [radio_freq_text(R:freq)]."', 'Set to [R:freq]kHz."')
+    # A direction finder notes each station heard on the air (sea_heading_instruments.dm).
+    text = text.replace('\tsea_rdf_heard(R) // a direction finder can take its bearing (naval/sea_heading_instruments.dm)\n', '')
     # Box music invalidation is independent of the existing radio controls.
     text = text.replace('\t\t\tciv_radio_music?.box_changed(R)\n', '')
     lines = []

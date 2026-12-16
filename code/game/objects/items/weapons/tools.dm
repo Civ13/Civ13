@@ -766,6 +766,7 @@ Shinobi's unfinished welder stuff - siro*/
 	var/max_offset = 6
 
 /obj/item/weapon/compass/attack_self(mob/user as mob)
+	to_chat(user, SPAN_NOTICE(sea_heading_reading(user, sea_heading_precision(src), "the needle"))) // naval/sea_heading_instruments.dm
 	var/offset = rand(-max_offset,max_offset)
 	var/pos_x = user.x + offset
 	var/pos_y = user.y + offset

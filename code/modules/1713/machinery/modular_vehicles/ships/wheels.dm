@@ -27,7 +27,10 @@
 	// A ship that steers freely turns by her rudder (naval/ship_free_steer.dm), not by quarter turns.
 	var/list/rudder = rudder_row()
 	var/list/heading_buttons = rudder ? list(panel_button("Reverse", "set_reversed", selected = reversed)) : list(panel_button("Turn left", "set_heading_left"), panel_button("Reverse", "set_reversed", selected = reversed), panel_button("Turn right", "set_heading_right"))
-	var/list/rows = list(panel_row("Heading", "[dir2text(ship.dir)][reversed ? " (reversed)" : ""]", buttons = heading_buttons))
+	// With no compass aboard where the map hides north at sea, the wheel gives no compass heading (naval/sea_bearings.dm).
+	var/obj/structure/vehicleparts/axis/ship/S = ship
+	var/heading_word = (!istype(S) || S.heading_known()) ? dir2text(ship.dir) : "No compass aboard"
+	var/list/rows = list(panel_row("Heading", "[heading_word][reversed ? " (reversed)" : ""]", buttons = heading_buttons))
 	if (rudder)
 		rows += list(rudder)
 	rows += list(panel_row("Anchor", ship.anchor ? "Anchored" : "Lifted", buttons = list(panel_button(ship.anchor ? "Lift" : "Drop", "set_anchor"))))

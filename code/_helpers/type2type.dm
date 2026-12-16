@@ -165,7 +165,8 @@
 
 ///Converts an angle (degrees) into an ss13 direction
 /proc/angle2dir(degree)
-	degree = ((degree + 22.5) % 365)
+	degree += 22.5
+	degree -= round(degree / 360) * 360
 	if(degree < 45)
 		return NORTH
 	if(degree < 90)

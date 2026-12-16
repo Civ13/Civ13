@@ -201,7 +201,7 @@
 		// Accumulate distance, not time: if conditions change partway through,
 		// the time already spent at the old pace does not buy a faster hop.
 		course_update()
-		offset_tile_progress += offset_hull_fraction()
+		offset_tile_progress += offset_hull_fraction() * course_sea_speed()
 		if (offset_tile_progress >= 0.99999)
 			offset_tile_progress = 0
 			// A mast lost on the way slows her: the pulse is set again.
@@ -229,7 +229,8 @@
 	if (turning_to)
 		vehicle_offset_rebase_walks(walkers)
 		return
-	var/list/split = course_split(VEHICLE_OFFSET_TILE * offset_hull_fraction())
+	// The current and the swell speed or slow her (naval/sea_currents.dm).
+	var/list/split = course_split(VEHICLE_OFFSET_TILE * offset_hull_fraction() * course_sea_speed())
 	O.speed_x = split[1]
 	O.speed_y = split[2]
 	O.pulse()

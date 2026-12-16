@@ -102,7 +102,9 @@
 	. += list("Slow ahead", "All stop")
 	if (craft.course_free())
 		. += HULL_RUDDER_ORDERS
-	. += HULL_MFD_HEADINGS
+	// Steering for a compass heading needs a compass aboard (naval/sea_bearings.dm).
+	if (craft.heading_known())
+		. += HULL_MFD_HEADINGS
 	if (craft.anchored)
 		. += "Weigh anchor"
 		if (craft.ledger?.weigh_time() > 0)
@@ -150,6 +152,14 @@
 			"fuel" = (kind == "sail" || kind == "oars") ? null : round(D.fuel_left() / max(1, cap), 0.01)))
 	R["drives"] = drives
 	R["sail_point"] = sails ? point_of_sail_name(heading, wind_from) : null
+	// No compass aboard: the page reads bow-up, the wind against her bow (naval/sea_bearings.dm).
+	if (!craft.heading_known())
+		var/bow = craft.course_angle()
+		R["relative"] = TRUE
+		R["heading"] = "north"
+		R["turning"] = craft.turning_to ? sea_bow_up_word(bow, dir2angle(craft.turning_to)) : null
+		R["wind_from"] = wind_from ? sea_bow_up_word(bow, dir2angle(wind_from)) : null
+		R["wind_side"] = wind_from ? sea_side_words(bow, dir2angle(wind_from)) : null
 	R["thrust"] = craft.thrust()
 	R["mass"] = craft.mass()
 	// What lies on her course.
@@ -318,6 +328,20 @@
 		contacts += list(M)
 	R["contacts"] = contacts
 	R["harbours"] = harbours
+	// No compass aboard: the chart is plotted bow-up, bearings told against her bow (naval/sea_bearings.dm).
+	if (!craft.heading_known())
+		var/bow = craft.course_angle()
+		R["relative"] = TRUE
+		R["heading"] = "north"
+		for (var/list/M in contacts + harbours)
+			var/dx = M["dx"]
+			var/dy = M["dy"]
+			M["bearing"] = sea_side_words(bow, (dx || dy) ? orbit_heading_normal(90 - arctan(dx, dy)) : bow)
+			var/list/o = sea_bow_offset(bow, dx, dy)
+			M["dx"] = o[1]
+			M["dy"] = o[2]
+			if (M["heading"])
+				M["heading"] = sea_bow_up_word(bow, dir2angle(text2dir("[M["heading"]]")))
 	var/ahead = craft.sea_approach_line()
 	R["horizon"] = ahead ? trim(strip_html_properly("[ahead]")) : null
 	return R
