@@ -21236,6 +21236,7 @@
 ":storey_drop_ladder_refusal": ["turf/T, mob/user", "Returns why a drop ladder can't be hung on T for user, or null. It hangs from a first-storey landing to the ground."],
 ":storey_dug_open": ["turf/T, storey", "Returns TRUE when storey on T is dug ground water can stand in: the floor of a cellar or rock storey, not a wall on it."],
 ":storey_dview": ["range, atom/center", "Returns what is in line of sight within range of center, people and things on every storey included."],
+":storey_earth_click": ["mob/living/human/user, atom/A", "Answers user, down in the earth, clicking the solid earth or rock of tile A. Returns TRUE when it was such a click."],
 ":storey_fall_crush": ["obj/O, turf/T, landing", "O, heavy, falls through T's floor to storey landing: whoever stands under it there is crushed."],
 ":storey_fall_landing": ["turf/T, storey", "Returns the storey something falling from storey on T comes to rest on: the next floor down, or the ground (0)."],
 ":storey_fire_at": ["turf/T, level", "Returns the fire burning on storey level of T, or null."],

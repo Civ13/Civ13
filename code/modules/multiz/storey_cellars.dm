@@ -200,6 +200,26 @@
 	dug_underground_finish(user)
 	return TRUE
 
+// Down in a cellar the tiles round it are solid earth, drawn as the ground
+// they lie under. A click on one is not out of reach up on the ground: a
+// shovel digs the cellar out to it, and anything else is told it is earth.
+/// Answers user, down in the earth, clicking the solid earth or rock of tile A. Returns TRUE when it was such a click.
+/proc/storey_earth_click(mob/living/human/user, atom/A)
+	if (!istype(user) || !isturf(A) || !user.loft_floor || !user.loft_floor.earth_bound || !isturf(user.loc))
+		return FALSE
+	var/turf/T = A
+	var/storey = user.loft_floor.storey
+	if (loft_at(T, storey))
+		return FALSE
+	var/obj/item/W = user.get_active_hand()
+	var/face = get_dir(user.loc, T)
+	if (istype(W, /obj/item/weapon/material/shovel) && !rock_storey(storey) && get_dist(user, T) == 1 && (face in cardinal))
+		user.set_dir(face)
+		storey_dig_cellar_wider(user)
+		return TRUE
+	to_chat(user, SPAN_WARNING(user.loft_floor.edge_text))
+	return TRUE
+
 //////// Tunnels and cellars ////////
 
 /// Returns why user may not dig a tunnel from where they stand on here, or null (dug_underground_tunnel).

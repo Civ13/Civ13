@@ -1522,6 +1522,9 @@ var/global/list/loft_treads = null
 /proc/loft_reach_refused(mob/user, atom/A)
 	if (!loft_reach_blocked(user, A))
 		return FALSE
+	// Down in the earth, the ground of a tile not dug out on their storey is solid earth or rock (storey_cellars.dm).
+	if (storey_earth_click(user, A))
+		return TRUE
 	if (user.loft_floor)
 		to_chat(user, SPAN_WARNING(user.loft_floor.reach_out_text))
 	else

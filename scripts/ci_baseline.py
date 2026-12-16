@@ -864,6 +864,14 @@ SUITES = {
             'code/modules/multiz/structures.dm',
             'code/modules/1713/tools.dm',
             'code/modules/1713/underground_excavation.dm')},
+    # Clicking down in a cellar and the rock: the rock's dark never clicked, the earth round a cellar, no roofs underground.
+    'storey_underground_clicks': {'files': ('tests/storey_underground_clicks/test_sources.py',),
+        'paths': ('tests/storey_underground_clicks/',), 'shared_paths': (
+            'code/modules/multiz/storey_rock_sight.dm',
+            'code/modules/multiz/storey_cellars.dm',
+            'code/modules/multiz/loft_storeys.dm',
+            'code/__defines/_planes+layers.dm',
+            'code/game/mob/living/carbon/human/human_helpers.dm')},
     # Groundwater basins and salt ground: wells and springs share a seeded supply, brine and rock salt (phase 2c).
     'groundwater': {'files': ('tests/groundwater/test_sources.py',),
         'paths': ('tests/groundwater/', 'code/modules/1713/groundwater_basins.dm', 'docs/groundwater.md', 'code/modules/1713/salt_ground.dm', 'docs/salt-ground.md', 'code/modules/1713/geothermal_ground.dm', 'docs/geothermal-ground.md'), 'shared_paths': (
