@@ -32,6 +32,34 @@ DM even if a DLL is present.
   PowerShell 7). Use the versions pinned by the accepted recipe or review and
   record toolchain changes rather than silently changing dependencies.
 
+## Quick path: retarget the last accepted build tree (used for 516.1690)
+
+The original `kestrel-dm` bundle (with `prepare.mjs` and
+`pathscore-kernel.dm`) is gone from the maintainer's PC. Each release scratch
+folder in the maintainer's user folder (`Kestrel-516<build>-release-scratch`,
+found through Remote Control) keeps the `native/` build tree the DLL was built
+from (`adapter.cpp`, `adapter.def`, headers, `generated/`) plus `RECEIPT.txt`.
+For a BYOND-only retarget, copy the newest one to a new
+`Kestrel-516<NEWBUILD>-release-scratch` and change exactly four lines, then
+build as below:
+
+1. Adapter identity string: `kestrel-gaia-pathscore-v1;516.<NEWBUILD>;windows-x86;ordered3`.
+2. `generated/target.inc`: the build number.
+3. `generated/kernels.inc`: the KIR1 packet's build field, bytes 6-7 as an
+   unsigned 16-bit little-endian value (1690 is `154,6`). Decode the packet
+   afterwards: `KIR1`, 516, NEWBUILD, instruction bytes unchanged.
+4. `adapter.def`: `LIBRARY kestrel_gaia_pathscore_516_<NEWBUILD>`.
+
+Diff the new tree against the old one: those four lines and nothing else.
+Read the new `byondapi.h` for changed contracts (1690 only reworded comments on
+string reference counting; the adapter's `SetStr` calls return their strings to
+BYOND). Write a `RECEIPT.txt` in the new scratch folder with the same fields as
+the old one. Then run the native probe from the old scratch folder against the
+NEW DreamDaemon (all checks pass) and the OLD DreamDaemon (identity, enable and
+run refused). Building a DLL does not turn it on: installing is a separate
+step that needs the user's go-ahead (Val chose to leave Kestrel off on
+2026-12-16 after the 1690 DLL was built and probed).
+
 ## Build and inspect
 
 1. Retarget the exact Windows x86 profile in the private generator and
@@ -96,3 +124,42 @@ DM even if a DLL is present.
    access cannot be verified, stop at the handoff and ask. Deployment and
    activation require separate live-host authority. Do not relabel an old DLL
    or substitute a public download for the accepted private artifact.
+
+## Turning Kestrel on for a region (Gaia or any other)
+
+What a region needs, in order. Steps 1-2 are source PRs; 3-5 are live-host work
+that needs the user's go-ahead.
+
+1. **Admission gate.** `initialize_pilot()` in `code/modules/kestrel/gaia_pilot.dm`
+   admits only explicit `server_id`/map pairs: `gaia-test` with
+   `/obj/map_metadata/nomads/gaia`, and `tdm-aotd` with
+   `/obj/map_metadata/art_of_the_deal`. Another region needs its own pair added
+   there (one `explicit_<region>` line, its map type, and a test), never a
+   wildcard. The DLL, contract and build check stay shared: one DLL serves
+   every admitted region of the same BYOND build. Only path scoring
+   (`code/pathfinding.dm`) uses it, so it only helps regions with heavy
+   pathfinding.
+2. **Windows only.** The DLL is Windows x86 and the gate refuses other systems,
+   so the Linux TDM box always runs ordinary DM, whatever `tdm-aotd` says.
+3. **Overlay files.** The host copies a group overlay and then the region's own
+   overlay (`overlay` in the group config's region entry, e.g.
+   `D:\Civ13Regions\overlay\gaia`) over the region after every checkout
+   (`apply_overlays` in `scripts/shard-group/shard_group.py`). Put in that
+   region's overlay: `kestrel_gaia_pathscore_516_<build>.dll` and
+   `config/kestrel-jit.json` with `"contract": "kestrel-gaia-pathscore-v1"`, the
+   region's `server_id`, and `"enabled": true` (copy Gaia's file, if its overlay has one, and change
+   `server_id`). A region without an `overlay` entry needs one added to the
+   group config (back it up first). Keep the old DLLs beside the new one for
+   rollback. `scripts/windows/host/make-gaia-overlay.bat` is Gaia's older
+   one-checkout helper; the group overlay folder is what the launcher uses.
+4. **Restart the region** through the launcher (Restart if running, Start if
+   stopped). The overlay is applied on the next checkout or start.
+5. **Check the log.** world.log's `KESTREL_GAIA` line must change from
+   `ordinary DM: ...` to `enabled: continuous path-score acceleration`, and
+   later report lines must show nonzero native and shadow counts with zero
+   mismatches. Any `ordinary DM:` reason names what is missing (no config,
+   wrong `server_id`/map pair, wrong build, DLL missing, identity mismatch).
+
+To turn it off: remove `config/kestrel-jit.json` (or set `"enabled": false`) from the
+region's overlay and its worktree, then restart. Removing only the DLL also
+falls back to ordinary DM, with an "artifact missing" note.
