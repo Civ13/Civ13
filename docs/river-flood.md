@@ -4,7 +4,8 @@ Rivers on maps with terrain heights rise and fall with rain, snowmelt and the
 season. This page covers the water model in `code/modules/1713/river_flood.dm`
 and its sidecar tool `scripts/river_flood.py`. The effects players feel are
 in `code/modules/1713/flood_effects.dm`; the defences, fords, culverts and
-flood walls are in the sections below.
+flood walls are in the sections below. The sea's tides, which flood low shore land
+through the same effects, are in [Tides](sea-tides.md).
 
 ## The sidecar
 

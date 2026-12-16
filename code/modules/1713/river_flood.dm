@@ -431,6 +431,7 @@ var/global/next_river_flood_tick = 0
 	// Grading and walls built since the last tick (flood_ground.dm).
 	F.process_windows()
 	F.step_minute()
+	F.tide_step() // flood_tides.dm
 	F.step_foul() // river_foul.dm
 	F.step_bed_mercury() // amalgam.dm
 	F.publish()
@@ -500,6 +501,8 @@ var/global/next_river_flood_tick = 0
 		// Once the river tops the rim, it stands on the ground behind it.
 		if (!isnull(threshold) && F.stage[r] > threshold)
 			. = max(., F.stage[r] - terrain_height_at(T))
+	// High water from the sea (flood_tides.dm).
+	. = max(., F.tide_depth_at(T))
 	// A stilt platform or plinth lifts what stands on it (flood_defences.dm).
 	if (. > 0 && T.flood_raise)
 		. = max(0, . - T.flood_raise)

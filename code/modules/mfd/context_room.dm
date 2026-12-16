@@ -164,7 +164,7 @@
 		exits += list(list(
 			"key" = key,
 			"name" = D ? D.exit_name(key, E[1]) : "[E[1]]",
-			"dir" = get_turf(owner) == at ? "here" : dir2text(get_dir(owner, at)),
+			"dir" = get_turf(owner) == at ? "here" : context_room_dir_word(get_turf(owner), at),
 			"dist" = get_dist(owner, at)))
 	var/list/things = list()
 	for (var/list/F in fixtures())
@@ -218,3 +218,11 @@
 
 #undef CONTEXT_ROOM_REFRESH
 #undef CONTEXT_ROOM_FIXTURES
+
+/// Returns the direction word from here to at: a compass word, or aboard a vessel whose crew cannot tell north, a word from her bow (naval/sea_bearings.dm).
+/proc/context_room_dir_word(turf/here, turf/at)
+	var/dir = get_dir(here, at)
+	var/bow = sea_hidden_bow_at(here)
+	if (!isnull(bow))
+		return sea_bow_dir_word(bow, dir, TRUE)
+	return dir2text(dir)

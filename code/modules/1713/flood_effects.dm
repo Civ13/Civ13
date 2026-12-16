@@ -266,7 +266,7 @@ var/global/flood_draw_revision = 0
 /// Returns TRUE when the current map's river is flooding.
 /proc/flood_anywhere()
 	var/datum/river_flood/F = map && map.river_flood()
-	return F && F.flooding
+	return F && (F.flooding || F.tide_covers())
 
 // Preserves vanilla visibility for remote cameras and users with geometric
 // LOS disabled. An ordinary viewer awaiting a context is not a remote viewer.
@@ -343,13 +343,16 @@ var/global/flood_draw_revision = 0
 	if (z == cellar_z())
 		return TRUE
 	var/r = reach_at(x, y)
-	return (r && stage[r] > 0) || hollow_at(x, y)
+	if ((r && stage[r] > 0) || hollow_at(x, y))
+		return TRUE
+	// High water on low land by the sea (flood_tides.dm).
+	return tide_level > 0 && z == z_level && terrain_height_at(locate(x, y, z)) < tide_level
 
 /// Refreshes the list of flooded tiles around this client's view. Returns TRUE when it changed.
 /client/proc/flood_refresh_view()
 	var/turf/centre = get_turf(eye)
 	var/datum/river_flood/F = map && map.river_flood()
-	if (!centre || !F || (!F.flooding && !F.fords_open && !F.silt_showing && centre.z != F.cellar_z()))
+	if (!centre || !F || (!F.flooding && !F.tide_covers() && !F.fords_open && !F.silt_showing && centre.z != F.cellar_z()))
 		var/had_candidates = !!length(flood_image_origins)
 		flood_image_origins = null
 		flood_drawn_revision = -1

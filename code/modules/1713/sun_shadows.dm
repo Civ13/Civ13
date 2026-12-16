@@ -446,6 +446,7 @@ var/global/list/sun_silhouette_fits = null
 		wall_sun.set_phase(angles)
 	sun_shadows_busy = TRUE
 	sun_tree_shadows_apply()
+	sun_mast_shadows_apply() // naval/sea_shadows.dm
 	sun_ambient_shadow_refresh()
 	sun_shadows_busy = FALSE
 

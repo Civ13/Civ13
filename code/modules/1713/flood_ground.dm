@@ -52,6 +52,7 @@
 	if (!F || T.z != F.z_level)
 		return
 	F.dirty_windows["[round((T.x - 1) / FLOOD_CELL)],[round((T.y - 1) / FLOOD_CELL)]"] = TRUE
+	F.tide_ground_changed(T) // flood_tides.dm
 
 // The height floodwater must reach to stand on a tile: its ground, graded, plus
 // the crest of any finished half-wall, shut sluice gate (flood_defences.dm) or
