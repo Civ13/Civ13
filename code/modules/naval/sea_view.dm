@@ -117,6 +117,7 @@
 			want = sea_heading_quarter_dir(sea_view.camera_up(T))
 		else
 			want = dir
+	sea_map_turn_update()
 	if (dir == want)
 		return
 	camera_align_let_go(mob)
@@ -254,3 +255,70 @@
 		if (sea_view)
 			sea_view.watch(null)
 	camera_align_update()
+
+// ---- Between the quarters: the map turned by the vessel's drawn tilt ----
+// client.dir turns the picture only in quarters. A vessel steering between
+// them is drawn turned by a share of the angle left over (her drawn tilt:
+// course_tilt on a built hull, steer_tilt on a frame ship). For whoever
+// stands aboard, the world's planes are turned back by that tilt, about the
+// middle of the view, so her decks stay square on the screen and the sea
+// swings round her instead. It reuses the orbit map turn (space/
+// orbit_map_turn.dm): the view is grown to cover the turned corners, and
+// clicks are left to the client, which resolves them on the turned picture.
+
+/// Returns the degrees clockwise vessel V is drawn turned off her facing, or 0.
+/proc/sea_vessel_tilt(V)
+	if (istype(V, /datum/craft))
+		var/datum/craft/C = V
+		return C.course_tilt || 0
+	if (istype(V, /obj/structure/vehicleparts/axis/ship))
+		var/obj/structure/vehicleparts/axis/ship/S = V
+		return S.steer_tilt || 0
+	return 0
+
+/// A map turn that follows the drawn tilt of the vessel underfoot.
+/datum/orbit_map_turn/sea
+	clicks = "client"
+	centre = "middle"
+	tell = FALSE
+
+/datum/orbit_map_turn/sea/update(time = 0)
+	if (!owner)
+		return
+	var/mob/M = owner.mob
+	var/want = 0
+	var/V = null
+	var/datum/root_tree_presenter/trees = owner.root_tree_presenter
+	if (M && camera_align_applies(M) && !(trees && trees.scene_active) && !owner.hud_edit_mode)
+		V = sea_vessel_at(get_turf(M))
+		want = -sea_vessel_tilt(V)
+	// Aboard, the view stays grown however she lies, so it does not grow and shrink with every swing.
+	hold = !!V
+	fit_view()
+	if (want && !angle && !angle_now() && view_pending())
+		// The first turn waits for the grown view, so no frame shows the turned map with empty corners.
+		if (isnull(wait_time))
+			wait_time = time
+		if (!wait_timer && (zoom == "held" || zoom == "fixed"))
+			wait_timer = addtimer(CALLBACK(src, PROC_REF(waited)), 1, TIMER_STOPPABLE) // ORBIT_MAP_TURN_SETTLE
+		want = 0
+	else
+		wait_time = null
+	draw(M, want, time)
+	fit_view()
+
+/// Keeps this client's between-quarters map turn: made aboard a vessel under the camera rule, dropped once off her and square.
+/client/proc/sea_map_turn_update()
+	var/datum/orbit_map_turn/turn_now = orbit_map_turn
+	if (turn_now && !istype(turn_now, /datum/orbit_map_turn/sea))
+		return // The orbit prototype's own turn (a debug verb) is left alone.
+	var/aboard = camera_align_applies(mob) && sea_vessel_at(get_turf(mob))
+	if (!turn_now)
+		if (!aboard)
+			return
+		turn_now = new /datum/orbit_map_turn/sea(src)
+		orbit_map_turn = turn_now
+	turn_now.update(0)
+	if (!aboard && !turn_now.angle && !turn_now.angle_now() && !turn_now.wait_timer)
+		orbit_map_turn = null
+		qdel(turn_now)
