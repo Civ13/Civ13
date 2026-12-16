@@ -196,13 +196,13 @@ var/wall_probe_runtime_error = FALSE
 	var/datum/stack_recipe/R = new("stone block wall", /obj/covers/stone_wall/classic, 8, 1, 1, 0, TRUE, TRUE)
 	S.produce_recipe(R, 1, U)
 	var/obj/covers/stone_wall/classic/wall = locate() in site
-	wall_probe_check(wall && S.amount == 1, "eight quarried stone blocks pay for the normal stone-block recipe")
+	wall_probe_check(wall && S.amount == 1, "eight stone blocks from an old save pay for the normal stone-block recipe")
 	if (!wall)
 		return
 	U.forceMove(get_step(site, SOUTH))
 	wall_probe_hold(U, hammer)
 	wall.attackby(hammer, U)
-	wall_probe_check(QDELETED(wall) && wall_probe_count_material(site, /obj/item/stack/material/stone/quarried) == 8 && wall_probe_count_material(site, /obj/item/stack/material/stone) == 8, "the refund preserves quarried stone instead of creating fresh ore-bearing stone")
+	wall_probe_check(QDELETED(wall) && wall_probe_count_material(site, /obj/item/stack/material/stone) == 8, "dismantling returns the eight stone blocks")
 
 /proc/wall_probe_unrelated_channel(mob/living/human/U, obj/item/hammer)
 	var/turf/site = locate(17, 6, 1)

@@ -1,6 +1,7 @@
-// Old stone has no recorded deposit. Use Gaia's trace-recovery profile, not
-// the crusher's current continent or province. Age gates remain in effect.
-/proc/legacy_gaia_stone_crushing_table(age = 0, powered = FALSE)
+// Crushing a stone block recovers the trace ores of the land it was found on
+// (stone_origin.dm), at that land's settled rates: not the crusher's land or
+// province. Age gates follow the crusher's world.
+/proc/stone_crushing_table(origin, age = 0, powered = FALSE)
 	var/list/table = list(
 		/obj/item/stack/ore/glass = 2000,
 		/obj/item/stack/ore/copper = 300,
@@ -20,18 +21,16 @@
 	for (var/path in table)
 		var/mineral = continent_ore_resource(path)
 		if (mineral)
-			table[path] = round(table[path] * continent_gaia_base_rate(mineral) * (powered ? 1.5 : 1))
+			table[path] = round(table[path] * continent_land_rate(origin, mineral) * (powered ? 1.5 : 1))
 		else if (powered)
 			table[path] = 2500
 	return table
 
 /proc/stone_crush_weights(obj/item/stack/material/stone/stone, powered)
-	if (istype(stone, /obj/item/stack/material/stone/quarried))
-		return list(/obj/item/stack/ore/glass = powered ? 2500 : 2000)
-	return legacy_gaia_stone_crushing_table(map ? map.ordinal_age : 0, powered)
+	return stone_crushing_table(istype(stone) ? stone.origin : null, map ? map.ordinal_age : 0, powered)
 
-// Accounted quarry stone can recover sand, never ore. Rubble has a fixed mineral
-// payload from the source tile. Lode ore keeps its own downstream washing route.
+// Rubble has a fixed mineral payload from the source tile. Lode ore keeps its
+// own downstream washing route.
 /proc/stone_crush_result(obj/item/stack/S, powered = FALSE, roll = null)
 	if (istype(S, /obj/item/stack/quarry_rubble))
 		var/obj/item/stack/quarry_rubble/R = S
@@ -79,7 +78,8 @@
 	if (QDELETED(stone) || !user || stone.loc != user || stone.amount < 1)
 		return FALSE
 	if (is_crushable_stone(stone))
-		to_chat(user, SPAN_NOTICE("Possible yields per block.<br><b>Hand crusher</b> [stone_prospect_yields(stone, FALSE)]<br><b>Stamp mill</b> [stone_prospect_yields(stone, TRUE)]"))
+		var/obj/item/stack/material/stone/block = stone
+		to_chat(user, SPAN_NOTICE("Stone from [stone_origin_name(block.origin)]. Possible yields per block.<br><b>Hand crusher</b> [stone_prospect_yields(stone, FALSE)]<br><b>Stamp mill</b> [stone_prospect_yields(stone, TRUE)]"))
 		return TRUE
 	if (istype(stone, /obj/item/stack/quarry_rubble))
 		// Named rubble has a fixed outcome in both machines and makes no roll.
@@ -103,7 +103,7 @@
 /obj/item/stack/material/stone/examine(mob/user)
 	. = ..()
 	if (loc == user || Adjacent(user))
-		to_chat(user, SPAN_NOTICE("Hold this stack and select Prospect to see what crushing it can yield."))
+		to_chat(user, SPAN_NOTICE("It comes from [stone_origin_name(origin)]. Hold this stack and select Prospect to see what crushing it can yield."))
 
 /obj/item/stack/quarry_rubble/examine(mob/user)
 	. = ..()

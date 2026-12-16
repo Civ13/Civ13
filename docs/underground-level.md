@@ -189,7 +189,8 @@ plane, so it takes a few seconds on a large map.
 On a mine's last floor, a reinforced quarry charge can loosen a new layer of
 bedrock beneath an exposed, clear floor. If the blast opens no neighbouring
 solid rock, it leaves one cluster under the charge. Mine it with a pickaxe,
-then clear the loose stone before repeating. Each cluster yields 20 plain
-quarried stone and no ore, so new ore still requires working virgin rock. This
+then clear the loose stone before repeating. Each cluster yields 20 stone
+blocks and no ore of its own; crushing the blocks can still turn up the
+land's trace ores (`stone_crushing.dm`), but ore seams need virgin rock. This
 does not make a shaft or change the floor level. A built floor, structure,
 ladder, floodwater or unfinished cluster blocks a new floor cluster.

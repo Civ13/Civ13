@@ -20,7 +20,7 @@
 #define ROCK_STRATA_CELL 48
 #define ROCK_STRATA_DEEPEST 33 // storeys down the column runs
 
-// One bed: name, tint, stone it breaks into (null = quarried stone), mining time factor, vein factors.
+// One bed: name, tint, stone it breaks into (null = plain stone), mining time factor, vein factors.
 /// Returns the table of strata beds.
 /proc/rock_strata_kinds()
 	var/static/list/kinds = rock_strata_kinds_table()

@@ -56,7 +56,7 @@ var/global/list/cement_mixer_charge = cement_mixer_charge_table()
 		var/list/part = cement_mixer_charge[kind]
 		var/held = vars[part[2]]
 		if (held > 0)
-			var/refund_type = kind == /obj/item/stack/material/stone ? /obj/item/stack/material/stone/quarried : kind
+			var/refund_type = kind
 			spawn_stack(refund_type, get_turf(src), held)
 			vars[part[2]] = 0
 

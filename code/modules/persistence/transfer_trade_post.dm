@@ -13,7 +13,6 @@ var/global/list/transfer_trade_goods = transfer_trade_goods_table()
 	return list(
 	"wood" = /obj/item/stack/material/wood,
 	"stone" = /obj/item/stack/material/stone,
-	"quarried stone" = /obj/item/stack/material/stone/quarried,
 	"clay" = /obj/item/stack/material/clay,
 	"rope" = /obj/item/stack/material/rope,
 	"cloth" = /obj/item/stack/material/cloth,
@@ -33,12 +32,18 @@ var/global/list/transfer_trade_posts = list()
 // Exact types only: a subtype may carry different properties.
 /proc/transfer_trade_kind(obj/item/stack/S)
 	if(!istype(S)) return null
+	if(istype(S, /obj/item/stack/material/stone)) return "stone" // includes stone from old saves
 	for(var/kind in transfer_trade_goods)
 		if(S.type == transfer_trade_goods[kind]) return kind
 	return null
 
+// The stack a kind collects as. Holdings credited before all stone became one
+// kind are still "quarried stone".
+/proc/transfer_trade_path(kind)
+	return transfer_trade_goods[kind] || (kind == "quarried stone" ? /obj/item/stack/material/stone : null)
+
 /proc/transfer_trade_max(kind)
-	var/obj/item/stack/path = transfer_trade_goods[kind]
+	var/obj/item/stack/path = transfer_trade_path(kind)
 	if(!path) return 0
 	return min(TRADE_POST_MAX_AMOUNT, initial(path.max_amount))
 
@@ -53,7 +58,10 @@ var/global/list/transfer_trade_posts = list()
 		P = json_decode(payload)
 	catch
 		return null
-	if(!islist(P) || P.len != 5 || P["v"] != 1 || !istext(P["kind"]) || !(P["kind"] in transfer_trade_goods)) return null
+	if(!islist(P) || P.len != 5 || P["v"] != 1 || !istext(P["kind"])) return null
+	if(P["kind"] == "quarried stone") // shipped before all stone became one kind
+		P["kind"] = "stone"
+	if(!(P["kind"] in transfer_trade_goods)) return null
 	var/amount = P["amount"]
 	if(!isnum(amount) || amount < 1 || amount != round(amount) || amount > transfer_trade_max(P["kind"])) return null
 	for(var/field in list("from", "to"))
@@ -185,7 +193,7 @@ var/global/list/transfer_trade_posts = list()
 /obj/structure/transfer_trade_post/proc/collect_goods(owner, kind)
 	var/key = "[owner]|[kind]"
 	var/have = holdings[key]
-	var/obj/item/stack/path = transfer_trade_goods[kind]
+	var/obj/item/stack/path = transfer_trade_path(kind)
 	if(!path || !isnum(have) || have < 1) return 0
 	var/take = min(have, transfer_trade_max(kind))
 	if(have - take > 0)

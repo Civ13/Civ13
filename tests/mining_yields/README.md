@@ -22,8 +22,8 @@ rolls for zero-chance ores still must fail their eligibility guards.
 
 The ore table holds copper, tin, iron, calamine (zinc), coal, saltpeter,
 sulphur, lead, uranium, silver, gold, diamond and bauxite, in that roll order.
-Jungle walls give plain stone; hand-quarried stone drops as quarried stone, a
-stone subtype the totals count as stone; obsidian now comes only from rock near lava.
+Jungle walls and hand quarrying give plain stone; obsidian now comes only from
+rock near lava.
 Flint nodules, gem pockets, volcanic obsidian, expedition lodes, cinnabar, lode
 ore, nickel, cobalt and chromite and the feedstock ores are separate
 native rolls with their own tests, so the fixture stubs them out.

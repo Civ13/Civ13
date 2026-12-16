@@ -119,7 +119,7 @@
 	if (!istype(restored_feed) || restored_feed.amount != 5 || stone_crush_result(restored_feed, FALSE, 10000) != /obj/item/stack/ore/iron)
 		recipe_ci_fail("quarry rubble", "world save changed the ore-bearing stack")
 	if (!restored_legacy || restored_legacy.amount != 2 || stone_crush_result(restored_legacy, FALSE, 2001) != /obj/item/stack/ore/copper)
-		recipe_ci_fail("quarry rubble", "old stone with no source was not accepted as Gaia stone after load")
+		recipe_ci_fail("quarry rubble", "saved stone did not reload as stone that crushes on the Gaia profile")
 	qdel(restored)
 	qdel(Q)
 	for (var/obj/item/stack/S in site)

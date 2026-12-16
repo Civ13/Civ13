@@ -302,6 +302,9 @@
 	if(copytext(kind, 1, 6) == "item:")
 		var/list/R = region_travel_generic_record(kind)
 		return R && "[I.type]" == R["t"]
+	// Journals written before stone kept its land name stone without one.
+	if(kind == "stack:stone" || kind == "stack:quarry:/obj/item/stack/material/stone/quarried")
+		return istype(I, /obj/item/stack/material/stone)
 	var/own = region_travel_item_kind(I)
 	return own == "type" ? "[I.type]" == kind : own == kind
 

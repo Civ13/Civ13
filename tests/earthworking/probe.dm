@@ -153,6 +153,6 @@ var/earthworking_runtime_error = FALSE
 	earthworking_check(!blasting_charge_break_rock(site, 2), "unmined stock blocks a second blast")
 	for (var/i in 1 to 4)
 		earthworking_check(Q.quarry_take_load(), "bottom-floor stone load [i] can be picked")
-	var/obj/item/stack/material/stone/quarried/stone = locate() in site
+	var/obj/item/stack/material/stone/stone = locate() in site
 	earthworking_check(stone?.amount == 20 && QDELETED(Q), "the last load exhausts the cluster without generating ore")
 	earthworking_check(blasting_charge_break_rock(site, 2) == 1 && locate(site.x, site.y, site.z) == site && world.maxz == levels && terrain_height_at(site) == height, "the floor can be quarried again without new terrain or a level")

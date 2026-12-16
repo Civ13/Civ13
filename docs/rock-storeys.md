@@ -203,7 +203,7 @@ column of beds (`rock_strata_column`, cached), indexed by storeys down:
 
 A face's bed (`rock_strata_at`) names and tints it, scales its mining time
 (clay 0.6 to granite 1.5), sets the stone it breaks into (clay, sandstone,
-marble or quarried stone) and scales its vein weights before the roll
+marble or plain stone) and scales its vein weights before the roll
 (`rock_strata_vein_factors`: shale coal x3, limestone lead and zinc x1.5,
 granite metals x1.5 and no coal, rock salt only in sedimentary beds, obsidian
 only in basalt). The seismic survey report logs the beds under the user
