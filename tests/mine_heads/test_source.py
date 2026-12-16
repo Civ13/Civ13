@@ -53,6 +53,13 @@ class MineHeads(unittest.TestCase):
         tools = read('code/modules/1713/tools.dm')
         self.assertNotIn('the bedrock is right below.', tools)
         self.assertEqual(tools.count('dug_underground_no_level_below_text()'), 2)
+        # On a persistent land the shovel digs down by cellar steps, with a
+        # Mine Head option in place of the tunnel.
+        dug = read('code/modules/multiz/dug_underground.dm')
+        self.assertIn('map.persistence && !underground_depth_limit() && !multiz_level_below(T.z)', proc(dug, '/proc/dug_underground_steps_instead('))
+        self.assertIn('steps_instead ? "Cellar Steps" : null', tools)
+        self.assertIn('mine_head_dig_offer(user, null)', tools)
+        self.assertIn('if(instead)\n\t\tchoice = WWinput(', proc(self.heads, '/proc/mine_head_dig_offer('))
         flavor = proc(self.heads, '/proc/mine_head_flavor_at(')
         self.assertIn('return "drift"', flavor)
         self.assertIn('T.z == underground_surface_z() ? "pit" : null', flavor)
