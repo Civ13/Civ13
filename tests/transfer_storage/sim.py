@@ -18,13 +18,22 @@ class Node:
         self.name = name
         self.path = os.path.join(folder, name + '.sqlite')
         self.group = group
-        self.store = RegionStore(self.path, name, group)
+        self.store = self.open_store()
         self.live = set(items)
         self.pending = []          # effect ids applied since the cached ledger base
         self.base = self.store.ledger_seq()
         self.generation = 0
         self.saved = {'generation': name + '-g0', 'items': set(items), 'effects': [], 'ledger': self.base}
         self.base = self.store.reconcile_load(name + '-g0', [], self.base)
+
+    def open_store(self):
+        # A simulated crash only drops this process's view; the file and its
+        # committed rows stay. No fsync is needed for that, and on Windows
+        # runners the production synchronous=FULL makes the random-fault runs
+        # several minutes long.
+        store = RegionStore(self.path, self.name, self.group)
+        store.db.execute('PRAGMA synchronous=OFF')
+        return store
 
     # world effects ---------------------------------------------------------
     def start_transfer(self, peer, items):
@@ -61,7 +70,7 @@ class Node:
 
     def crash(self):
         self.store.close()
-        self.store = RegionStore(self.path, self.name, self.group)
+        self.store = self.open_store()
         s = self.saved
         self.live = set(s['items'])
         self.pending = []

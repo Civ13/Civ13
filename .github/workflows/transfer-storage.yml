@@ -33,7 +33,8 @@ permissions:
 jobs:
   offline:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    # Windows runners take several times longer than Linux on this suite.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
