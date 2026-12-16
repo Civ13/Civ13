@@ -185,7 +185,7 @@
 			rubble_left -= path
 	else
 		var/amount = min(QUARRY_LOAD, stone_left)
-		var/path = stone_type == /obj/item/stack/material/stone ? /obj/item/stack/material/stone/quarried : stone_type
+		var/path = stone_type
 		if (!site.deposit_small_resource(path, amount, QUARRY_OUTPUT_STACKS))
 			return FALSE
 		stone_left -= amount
@@ -206,23 +206,11 @@
 	rubble_left = list(/obj/item/stack/quarry_rubble/iron = 3)
 	update_icon()
 
-// Same building material and recipes, but its deposit has already paid out
-// any ore. Keep it distinct from stone with no known origin in every stack path.
+// Old saves hold stone from before all stone blocks became one kind. It is
+// the same stone block and stacks with any other.
 /obj/item/stack/material/stone/quarried
-	stacktype = /obj/item/stack/material/stone/quarried
+	stacktype = /obj/item/stack/material/stone
 
-/obj/item/stack/material/stone/quarried/New()
-	. = ..()
-	stacktype = type
-
-/obj/item/stack/material/stone/stack_compatible(obj/item/stack/S)
-	return S && S.type == type && ..()
-
-/obj/item/stack/material/stone/quarried/examine(mob/user, distance)
-	..()
-	to_chat(user, SPAN_NOTICE("This quarried stone contains no recoverable ore. It can still be cut into bricks or crushed for sand."))
-
-// Machine recipes that take ordinary stone work with either provenance.
 /// Returns the item type the stone workshop treats item I as, grouping stone stacks together.
 /proc/stone_workshop_feed_type(obj/item/I)
 	return istype(I, /obj/item/stack/material/stone) ? /obj/item/stack/material/stone : I?.type

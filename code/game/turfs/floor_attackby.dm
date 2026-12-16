@@ -1082,7 +1082,7 @@
 		note_field_work(H, "mining") // Natural Science field work (natural_science_work.dm).
 		if (bulk_quarry)
 			return quarry_open(/obj/item/stack/material/stone, rand(8,12), rubble)
-		var/obj/item/stack/material/stone/quarried/bonusstone = new/obj/item/stack/material/stone/quarried(src, 1, FALSE)
+		var/obj/item/stack/material/stone/bonusstone = new/obj/item/stack/material/stone(src, 1, FALSE)
 		bonusstone.amount = rand(8,12)
 		if (H)
 			to_chat(H, SPAN_NOTICE("Some loose stone breaks away with it."))
@@ -1121,7 +1121,7 @@
 		if (bulk_quarry)
 			return quarry_open(/obj/item/stack/material/marble, rand(16,24), rubble)
 		var/obj/item/stack/material/marble/mineral = new/obj/item/stack/material/marble(src)
-		var/obj/item/stack/material/stone/quarried/bonusstone = new/obj/item/stack/material/stone/quarried(src, 1, FALSE)
+		var/obj/item/stack/material/stone/bonusstone = new/obj/item/stack/material/stone(src, 1, FALSE)
 		bonusstone.amount = rand(8,12)
 		mineral.amount = rand(16,24)
 		if (istype(get_area(src), /area/caribbean/void/caves/special))
@@ -1146,7 +1146,7 @@
 	else
 		if (bulk_quarry)
 			return quarry_open(/obj/item/stack/material/stone, rand(16,24), rubble)
-		var/obj/item/stack/material/stone/quarried/mineral = new/obj/item/stack/material/stone/quarried(src, 1, FALSE)
+		var/obj/item/stack/material/stone/mineral = new/obj/item/stack/material/stone(src, 1, FALSE)
 		mineral.amount = rand(16,24)
 		if (istype(get_area(src), /area/caribbean/void/caves/special))
 			mineral.amount *= 2

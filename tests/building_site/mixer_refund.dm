@@ -72,7 +72,7 @@ var/mixer_probe_runtime_error = FALSE
 	var/sand_on_ground = mixer_probe_units(site, /obj/item/stack/ore/glass)
 	mixer_probe_check(lime_on_ground == 53 && old_lime.amount == 50, "lime fills the old pile and conserves overflow ([lime_on_ground] on the ground)")
 	mixer_probe_check(sand_on_ground == 19, "all unused sand joins the old pile ([sand_on_ground] on the ground)")
-	mixer_probe_check(mixer_probe_units(site, /obj/item/stack/material/stone/quarried) == 9 && mixer_probe_units(site, /obj/item/stack/material/stone) == 4, "refunded stone stays quarried and leaves unprocessed stone alone")
+	mixer_probe_check(mixer_probe_units(site, /obj/item/stack/material/stone) == 13 && !mixer_probe_units(site, /obj/item/stack/material/stone/quarried), "refunded stone joins the stone pile as ordinary stone blocks")
 	usr = null
 
 /world/New()

@@ -88,13 +88,13 @@ class Earthworks(unittest.TestCase):
         wait = pave.index('do_after(H, max(10, ROLLER_TILE_TIME * length(run)), src)')
         self.assertLess(wait, pave.index('new road_type(T)'))
         self.assertIn('if (!done || anchored || !operator_ready(H) || get_turf(src) != origin || storey_of(src) != floor)', pave)
-        self.assertIn('L.storey_floor_finish_lay(road_type, /obj/item/stack/material/stone/quarried, 1, null)', pave)
+        self.assertIn('L.storey_floor_finish_lay(road_type, /obj/item/stack/material/stone, 1, null)', pave)
         # Each tile is rechecked after the wait, and the roller only moves where saving allows.
         self.assertIn('if (stone <= 0 || tile_problem(T, road_type) || !persistence_movement_allowed(src, T))\n\t\t\tbreak', pave)
         self.assertIn('stone -= 1', pave)
         self.assertIn('persistence_set_loc(last)', pave)
         self.assertEqual(pave.count('do_after('), 1)
-        self.assertIn('new /obj/item/stack/material/stone/quarried(get_turf(src), stone)', proc_body(ROLLER + '/dismantled()'))
+        self.assertIn('new /obj/item/stack/material/stone(get_turf(src), stone)', proc_body(ROLLER + '/dismantled()'))
 
     def test_shovel_takes_only_loose_ground_within_a_load(self):
         found = proc_body(SHOVEL + '/proc/diggings()')

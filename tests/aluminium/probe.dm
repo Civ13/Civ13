@@ -64,7 +64,7 @@ var/alu_runtime_error = FALSE
 	A.climate = "savanna"
 	alu_check(mining_bauxite_chance(A) == 12, "and savanna")
 	var/obj/item/stack/quarry_rubble/bauxite/quarry_bauxite = new(null, 2, FALSE)
-	alu_check(!(/obj/item/stack/ore/bauxite in legacy_gaia_stone_crushing_table(4)) && stone_crush_result(quarry_bauxite, FALSE, 10000) == /obj/item/stack/ore/bauxite, "bauxite recovery requires source-bearing rubble, not Gaia fallback")
+	alu_check(!(/obj/item/stack/ore/bauxite in stone_crush_weights(null, TRUE)) && stone_crush_result(quarry_bauxite, FALSE, 10000) == /obj/item/stack/ore/bauxite, "bauxite recovery requires source-bearing rubble, not stone blocks")
 	qdel(quarry_bauxite)
 
 /proc/alu_material_checks()

@@ -84,7 +84,7 @@ var/global/list/road_roller_types = list(
 
 /obj/structure/workshop_machine/steam_site/road_roller/dismantled()
 	if (stone > 0)
-		new /obj/item/stack/material/stone/quarried(get_turf(src), stone)
+		new /obj/item/stack/material/stone(get_turf(src), stone)
 	..()
 
 /obj/structure/workshop_machine/steam_site/road_roller/attackby(obj/item/I, mob/living/human/H)
@@ -211,7 +211,7 @@ var/global/list/road_roller_types = list(
 				break
 			var/obj/structure/loft/L = loft_at(T, floor)
 			var/obj/covers/roads/road = road_type
-			L.storey_floor_finish_lay(road_type, /obj/item/stack/material/stone/quarried, 1, null)
+			L.storey_floor_finish_lay(road_type, /obj/item/stack/material/stone, 1, null)
 			L.icon_state = "[initial(road.roadtype)][vertical ? "vr" : "hr"]"
 			L.loft_ghost_show()
 		else

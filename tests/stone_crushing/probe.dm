@@ -100,27 +100,19 @@ var/crush_runtime_error = FALSE
 	del(world)
 
 /proc/crush_table_checks()
-	var/list/stone_age = legacy_gaia_stone_crushing_table(0, FALSE)
-	var/list/medieval = legacy_gaia_stone_crushing_table(2, FALSE)
-	var/list/powered = legacy_gaia_stone_crushing_table(8, TRUE)
-	crush_check(!(/obj/item/stack/ore/iron in stone_age) && medieval[/obj/item/stack/ore/iron] == 300, "legacy Gaia recovery respects era gates")
-	crush_check(stone_age[/obj/item/stack/ore/copper] == 600 && stone_age[/obj/item/stack/ore/tin] == 250 && stone_age[/obj/item/stack/ore/gold] == 15, "Gaia fallback uses Gaia rates")
-	crush_check(!(/obj/item/stack/ore/bauxite in powered) && !(/obj/item/stack/ore/uranium in powered) && powered[/obj/item/stack/ore/glass] == 2500, "legacy fallback never finds bauxite or uranium")
 	var/obj/item/stack/material/sandstone/sandstone = new(null)
 	var/obj/item/stack/material/stone/stone = new(null)
 	var/obj/item/stack/material/stone/quarried/spent = new(null, 4, FALSE)
-	crush_check(is_crushable_stone(stone) && is_crushable_stone(spent) && !is_crushable_stone(sandstone) && !is_crushable_stone(null), "both stone-block types are crushable")
-	var/old_map = map.ID
-	map.ID = MAP_NOMADS_EARTH_OCEANIA
-	crush_check(stone_crush_result(stone, FALSE, 2001) == /obj/item/stack/ore/copper, "unknown-origin stone follows Gaia even on Oceania")
-	map.ID = old_map
-	crush_check(stone_crush_result(spent, FALSE, 2000) == /obj/item/stack/ore/glass && !stone_crush_result(spent, FALSE, 2001), "spent quarry stone can yield sand but never rolls trace ore")
-	crush_check(stone_workshop_feed_type(spent) == stone.type && spent.get_material() == stone.get_material(), "spent quarry blocks are the usual building material")
-	crush_check(!stone.merge(spent) && !spent.merge(stone) && !spent.transfer_to(stone), "quarry stone cannot mix with unknown-origin stone")
-	var/obj/item/stack/material/stone/quarried/half = spent.split(2)
-	crush_check(istype(half) && half.amount == 2 && spent.amount == 2 && half.stacktype == spent.stacktype, "splitting preserves accounted stone status")
+	crush_check(is_crushable_stone(stone) && is_crushable_stone(spent) && !is_crushable_stone(sandstone) && !is_crushable_stone(null), "stone blocks, old saved ones too, are crushable")
+	var/list/hand = stone_crush_weights(stone, FALSE)
+	var/list/powered = stone_crush_weights(stone, TRUE)
+	crush_check(length(hand) == 1 && hand[/obj/item/stack/ore/glass] == 2000 && length(powered) == 1 && powered[/obj/item/stack/ore/glass] == 2500, "stone blocks crush for sand only")
+	crush_check(stone_crush_result(stone, FALSE, 2000) == /obj/item/stack/ore/glass && !stone_crush_result(stone, FALSE, 2001) && !stone_crush_result(spent, FALSE, 2001), "no stone block rolls ore")
+	crush_check(stone_workshop_feed_type(spent) == stone.type && spent.get_material() == stone.get_material(), "old saved stone is the usual building material")
+	crush_check(spent.transfer_to(stone) && stone.amount == 5 && QDELETED(spent), "old saved stone stacks with stone blocks")
+	var/obj/item/stack/material/stone/half = stone.split(2)
+	crush_check(istype(half) && half.amount == 2 && stone.amount == 3 && half.stacktype == stone.stacktype, "splitting keeps one stone block kind")
 	qdel(half)
-	qdel(spent)
 	qdel(sandstone)
 	qdel(stone)
 
@@ -144,7 +136,7 @@ var/crush_runtime_error = FALSE
 	var/obj/item/stack/material/stone/S = new(H, 10, FALSE)
 	crush_check(C.crush_one_stone(H, S, 1) && S.amount == 9 && crush_count(T, /obj/item/stack/ore/glass) == 1, "sand roll spends one stone and deposits one sand")
 	crush_check(C.crush_one_stone(H, S, 9999) && S.amount == 8 && crush_count(T, /obj/item/stack/ore/glass) == 1, "rubble roll spends one stone and deposits nothing")
-	crush_check(C.crush_one_stone(H, S, 2001) && crush_count(T, /obj/item/stack/ore/copper) == 1, "legacy Gaia ore roll deposits ore under the crusher")
+	crush_check(C.crush_one_stone(H, S, 2001) && S.amount == 7 && !crush_count(T, /obj/item/stack/ore/copper), "stone never crushes into ore")
 	for (var/obj/item/stack/item in T)
 		qdel(item)
 	for (var/i in 1 to 12)
@@ -383,7 +375,6 @@ var/crush_runtime_error = FALSE
 	reader.body = miner
 	agent_characters[miner] = reader
 	var/obj/item/stack/material/stone/plain = new(miner, 4, FALSE)
-	var/obj/item/stack/material/stone/quarried/spent = new(miner, 4, FALSE)
 	var/obj/item/stack/quarry_rubble/bauxite/rubble = new(miner, 2, FALSE)
 	var/obj/item/stack/quarry_rubble/empty = new(miner, 1, FALSE)
 
@@ -397,19 +388,13 @@ var/crush_runtime_error = FALSE
 	var/read = stone_prospect(plain, miner)
 	crush_check(read && rand(1, 10000) == next_roll && plain.amount == 4, "prospecting reports a held stack without drawing RNG or consuming a block")
 	var/report = crush_prospect_last_message(reader)
-	crush_check(findtext(report, "copper ore (6%)") && !findtext(report, "iron ore") && findtext(report, "nothing"), "legacy Stone Age blocks report the actual Gaia profile outside Gaia")
-	map.ordinal_age = 2
-	stone_prospect(plain, miner)
-	crush_check(findtext(crush_prospect_last_message(reader), "iron ore (3%)"), "prospecting reflects the crusher's current age gates")
-	stone_prospect(spent, miner)
-	report = crush_prospect_last_message(reader)
-	crush_check(findtext(report, "sand (20%) or nothing (80%)") && findtext(report, "sand (25%) or nothing (75%)") && !findtext(report, "copper ore"), "quarried blocks show both sand chances and the chance of no yield")
+	crush_check(findtext(report, "sand (20%) or nothing (80%)") && findtext(report, "sand (25%) or nothing (75%)") && !findtext(report, "ore ("), "stone blocks show both sand chances and the chance of no yield")
 	stone_prospect(rubble, miner)
 	var/obj/item/mineral = stone_crush_result(rubble)
 	crush_check(mineral == /obj/item/stack/ore/bauxite && findtext(crush_prospect_last_message(reader), "one [initial(mineral.name)]"), "named rubble reports the exact ore produced by the crusher")
 	stone_prospect(empty, miner)
 	crush_check(findtext(crush_prospect_last_message(reader), "yields nothing") && !is_mill_feed(empty), "rubble without a deposit has no crusher yield")
 	reader.messages.Cut()
-	spent.loc = site
-	crush_check(!stone_prospect(spent, miner) && !reader.messages.len, "prospecting requires possession of the stack")
+	plain.loc = site
+	crush_check(!stone_prospect(plain, miner) && !reader.messages.len, "prospecting requires possession of the stack")
 	agent_characters -= miner

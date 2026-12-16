@@ -1,37 +1,10 @@
-// Old stone has no recorded deposit. Use Gaia's trace-recovery profile, not
-// the crusher's current continent or province. Age gates remain in effect.
-/proc/legacy_gaia_stone_crushing_table(age = 0, powered = FALSE)
-	var/list/table = list(
-		/obj/item/stack/ore/glass = 2000,
-		/obj/item/stack/ore/copper = 300,
-		/obj/item/stack/ore/tin = 250,
-		/obj/item/stack/ore/silver = 60,
-		/obj/item/stack/ore/gold = 30,
-		/obj/item/stack/ore/diamond = 10,
-	)
-	if (age >= 1)
-		table[/obj/item/stack/ore/iron] = 300
-		table[/obj/item/stack/ore/zinc] = 150
-	if (age >= 2)
-		table[/obj/item/stack/ore/coal] = 200
-		table[/obj/item/stack/ore/lead] = 150
-		table[/obj/item/stack/ore/saltpeter] = 100
-		table[/obj/item/stack/ore/sulphur] = 100
-	for (var/path in table)
-		var/mineral = continent_ore_resource(path)
-		if (mineral)
-			table[path] = round(table[path] * continent_gaia_base_rate(mineral) * (powered ? 1.5 : 1))
-		else if (powered)
-			table[path] = 2500
-	return table
-
+// Stone blocks hold no ore: mining, blasting and rubble already pay out a
+// tile's ore. Crushing stone only recovers sand.
 /proc/stone_crush_weights(obj/item/stack/material/stone/stone, powered)
-	if (istype(stone, /obj/item/stack/material/stone/quarried))
-		return list(/obj/item/stack/ore/glass = powered ? 2500 : 2000)
-	return legacy_gaia_stone_crushing_table(map ? map.ordinal_age : 0, powered)
+	return list(/obj/item/stack/ore/glass = powered ? 2500 : 2000)
 
-// Accounted quarry stone can recover sand, never ore. Rubble has a fixed mineral
-// payload from the source tile. Lode ore keeps its own downstream washing route.
+// Rubble has a fixed mineral payload from the source tile. Lode ore keeps its
+// own downstream washing route.
 /proc/stone_crush_result(obj/item/stack/S, powered = FALSE, roll = null)
 	if (istype(S, /obj/item/stack/quarry_rubble))
 		var/obj/item/stack/quarry_rubble/R = S

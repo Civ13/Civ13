@@ -531,8 +531,9 @@ var/global/list/region_travel_carry_types = list(
 
 // Quarry feed stores its mineral identity in a bounded stack subtype, not vars.
 /proc/region_travel_quarry_stack(path)
+	// Stone from old saves travels and arrives as the one stone block.
 	if(path == /obj/item/stack/material/stone/quarried)
-		return path
+		return /obj/item/stack/material/stone
 	if(!ispath(path, /obj/item/stack/quarry_rubble))
 		return null
 	var/obj/item/stack/quarry_rubble/sample = path

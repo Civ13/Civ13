@@ -72,8 +72,8 @@ var/yield_high = FALSE
 	if (index)
 		mask[index] = TRUE
 	return mask
-// The type a find counts as. Hand quarrying drops quarried stone
-// (blast_quarry.dm), a stone subtype, since #8227.
+// The type a find counts as. Stone from old saves is a stone subtype
+// (blast_quarry.dm) and counts as stone.
 /proc/yield_counted_type(obj/item/stack/S)
 	if (S.type == /obj/item/stack/material/stone/quarried)
 		return /obj/item/stack/material/stone

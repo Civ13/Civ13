@@ -86,7 +86,7 @@ sprite and concept source, not a base to extend.
 | Industrial drill | `/obj/structure/drill` (`modern_items.dm` 1024) | none, dirt on z1 | 2 ore / 2 min onto its tile | 150 |
 | Fracking rig | `/obj/structure/drill/fracking` | site | oil | 300 |
 | Soil sifter / river concentrator | `/obj/structure/drill/sifter[/panner]` | site | trace ore onto tile | 150 |
-| Stamp mill (#3601) | `/obj/structure/drill/stamp_mill` (`stone_crushing.dm` 124) | 50-stone hopper, loaded by hand | 1 stone / 4 s rolled to sand/ore onto tile | 150 |
+| Stamp mill (#3601) | `/obj/structure/drill/stamp_mill` (`stone_crushing.dm` 124) | 50-stone hopper, loaded by hand | 1 stone / 4 s rolled to sand onto tile | 150 |
 | Powered sawmill | `/obj/structure/sawmill/powered` (`production.dm` 2285) | logs by hand | planks | 1 |
 | Centrifuge, grinder | `Chemistry-Machinery.dm` | by hand | reagents | yes |
 

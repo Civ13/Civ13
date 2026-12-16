@@ -135,7 +135,7 @@ var/storey_rock_probe_checks = 0
 	rock_storey_open(east, -3)
 	storey_rock_probe_assert(QDELETED(F) && istype(loft_at(east, -3), /obj/structure/loft/cellar/rock), "rock_opened")
 	storey_rock_probe_assert(rock_face_at(locate(13, 10, 1), -3) && storey_rock_probe_faces(-3) == 10, "ring_grows")
-	var/obj/item/stack/material/stone/quarried/got = rock_storey_drop(east, -3, /obj/item/stack/material/stone/quarried, 9)
+	var/obj/item/stack/material/stone/got = rock_storey_drop(east, -3, /obj/item/stack/material/stone, 9)
 	storey_rock_probe_assert(got && got.amount == 9 && got.loft_item && storey_of(got) == -3, "stone_on_the_gallery_floor")
 	storey_rock_probe_assert(surface_stone.amount == 5 && !surface_stone.loft_item, "surface_stone_untouched")
 	storey_rock_probe_assert(ann.loft_step(EAST) && ann.loc == east, "walk_the_gallery")

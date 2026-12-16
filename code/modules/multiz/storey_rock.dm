@@ -604,11 +604,11 @@ var/global/list/rock_faces_loaded = null
 	var/list/kind = rock_face_vein_kinds()[held]
 	if (kind)
 		rock_storey_drop(T, storey, kind[1], rand(kind[2], kind[3]))
-		rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone/quarried, rand(ROCK_FACE_STONE_MIN, ROCK_FACE_STONE_MAX))
+		rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone, rand(ROCK_FACE_STONE_MIN, ROCK_FACE_STONE_MAX))
 		note_field_work(H, "mining") // Natural Science field work (natural_science_work.dm).
 		to_chat(H, SPAN_GREEN_BOLD("You break out [kind[4]] with the stone!"))
 	else
-		rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone/quarried, rand(ROCK_BARREN_STONE_MIN, ROCK_BARREN_STONE_MAX))
+		rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone, rand(ROCK_BARREN_STONE_MIN, ROCK_BARREN_STONE_MAX))
 		to_chat(H, SPAN_NOTICE("You break the [bed ? bed[1] : "rock"] out into usable [bed && bed[3] ? bed[1] : "stone"]."))
 	return TRUE
 
@@ -657,7 +657,7 @@ var/global/list/rock_faces_loaded = null
 	rock_steps_make(here, face, from)
 	user.adaptStat("strength", 1)
 	resource_work_finished(user)
-	rock_storey_drop(here, from, /obj/item/stack/material/stone/quarried, ROCK_STEPS_STONE)
+	rock_storey_drop(here, from, /obj/item/stack/material/stone, ROCK_STEPS_STONE)
 	to_chat(user, SPAN_NOTICE("You finish the steps down into the rock."))
 	return TRUE
 
