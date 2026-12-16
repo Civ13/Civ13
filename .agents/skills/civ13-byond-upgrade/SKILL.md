@@ -19,7 +19,10 @@ server-config repository, not in this file.
 ## 0. Prepare Kestrel for the target build, if in scope
 
 Read [the Kestrel build and handoff checklist](references/kestrel.md) before
-reusing or rebuilding a DLL. Civ13 has the integration, not the private
+reusing or rebuilding a DLL. For a BYOND-only move, its "Quick path" retargets
+the last release scratch folder's build tree in four lines (about 15 minutes
+through Remote Control on the maintainer's PC); its last section lists what any
+region (not only Gaia) needs to run Kestrel. Civ13 has the integration, not the private
 native source. Building the candidate, running a native probe, distributing
 the binary and deploying it are separate steps. For a Kestrel-only task, stop
 at the requested step; do not advance Civ13's BYOND pin or touch a live host.
