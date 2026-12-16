@@ -11,10 +11,11 @@ python3 tests/natural_bootstrap/full_game.py --byond-bin "$HOME/byond-516.1688/b
 
 The runner appends the probe to a temporary copy of `civ13.dme` with the North
 America map, configures the evidence directory as a persistent book research
-world with one agent autospawn line, and runs DreamDaemon twice:
+world with one agent allowed to control characters, and runs DreamDaemon twice:
 
-1. **write**: the production agent autospawn starts a Nomad on the tile the
-   production start picker draws. Through player actions only
+1. **write**: the production agent character API starts a Nomad with the
+   job's kit on the tile the production start picker draws (agent autospawn
+   no longer makes characters). Through player actions only
    (`agent_control.perform_step`: clicks, hand actions, verbs, prompts, screens
    and the click-to-move route) the character walks to the nearest fresh water
    with farm ground, founds a faction for a blank book and slate, researches

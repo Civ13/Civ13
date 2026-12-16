@@ -1,7 +1,7 @@
 // Headless full-game acceptance walkthrough for the natural crop bootstrap (#3048).
 // Test-only: full_game.py appends it to a temporary copy of civ13.dme with the
-// North America map. A fresh Nomad, spawned by the production agent autospawn on
-// the production start picker, works from empty hands to a planted crop using
+// North America map. A fresh Nomad, spawned through the production agent
+// character API on the production start picker, works from empty hands to a planted crop using
 // only player actions (agent_control.perform_step: the clicks, hand actions,
 // verbs, prompts and screens a player has). The world is then saved; a second
 // daemon restores it and the same character harvests, eats and replants.
@@ -89,6 +89,8 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 	agent = agent_control.agents[BOOTSTRAP_AGENT]
 	if(!agent)
 		return FALSE
+	// A restored world hands the saved body on the agent's account back to it.
+	agent_control.adopt_travellers(agent)
 	for(var/mob/living/human/M in agent_characters)
 		var/datum/agent_character/found = agent_characters[M]
 		if(found.owner_agent == BOOTSTRAP_AGENT && M.stat != DEAD && !QDELETED(M))
@@ -96,6 +98,27 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 			H = M
 			return TRUE
 	return FALSE
+
+// Agent autospawn no longer makes characters (#8727): a managed identity must
+// join through ordinary player setup. The walkthrough's agent is a plain
+// "characters" agent, so the probe starts its Nomad the way autospawn did:
+// the production start picker chooses the tile and the production agent
+// character API (act_character_spawn) makes a Nomad there with the job's kit.
+/datum/natural_bootstrap_probe/proc/spawn_character()
+	require(agent_control && agent_control.agents[BOOTSTRAP_AGENT], "The bootstrap agent is not configured")
+	agent = agent_control.agents[BOOTSTRAP_AGENT]
+	require(istype(map, /obj/map_metadata/nomads), "Not a Nomads map")
+	var/obj/map_metadata/nomads/N = map
+	var/datum/job/job = job_master.GetJob("Nomad")
+	require(job && N.uses_random_new_player_spawn(job), "The Nomad job does not start on random ground here")
+	var/turf/T = N.pick_new_player_ground()
+	require(T, "The start picker found no place to start")
+	var/list/state = agent_control.act_character_spawn(agent, list("name" = "Rowan", "job" = "Nomad", "stay" = TRUE, "target" = "turf:[T.x],[T.y],[T.z]"))
+	var/mob/living/human/M = locate(state["ref"])
+	require(istype(M) && agent_characters[M], "The agent character API made no character")
+	// The body must hold the agent's account so the save keeps it and the restore hands it back.
+	M.take_persistence_ownership(agent_account_for(BOOTSTRAP_AGENT))
+	adapters += "character started by the production start picker and agent character API (autospawn no longer makes characters)"
 
 // The round's own season timer would otherwise move the season under the crop
 // while the probe waits; the growth, water and soil code still runs unchanged.
@@ -129,7 +152,9 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 		require(map.ID == MAP_NOMADS_AMERICAS_NORTH, "Wrong map [map.ID]")
 		require(map.persistence && map.book_research_enabled(), "Not a persistent book research world")
 		mark("character")
-		wait_for(src, "character_ready", 3000, "The agent autospawn never produced a character")
+		if(stage == "write")
+			spawn_character()
+		wait_for(src, "character_ready", 3000, stage == "write" ? "The spawned character was not under agent control" : "The restored character was not handed back to the agent")
 		sleep(20)
 		if(stage == "write")
 			run_write()
@@ -415,7 +440,7 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 		var/path = text2path(item)
 		require(!ispath(path, /obj/item/stack/farming) && !ispath(path, /obj/item/weapon/plough) && !ispath(path, /obj/item/weapon/material) && !ispath(path, /obj/item/weapon/flint) && !ispath(path, /obj/item/weapon/book), "A fresh nomad started with [item]")
 	require(!crafting_recipe_allowed(H, "/obj/item/weapon/plough/digging_stick"), "A fresh nomad already knew the digging stick")
-	pass("fresh_character", list("start" = start, "spawned_by" = "agent autospawn on the production start picker", "hunger" = round(H.nutrition), "thirst" = round(H.water)))
+	pass("fresh_character", list("start" = start, "spawned_by" = "agent character API on the production start picker", "hunger" = round(H.nutrition), "thirst" = round(H.water)))
 
 	mark("scout")
 	var/list/site = find_site()

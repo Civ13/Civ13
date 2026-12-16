@@ -4,7 +4,7 @@ Builds a temporary copy of civ13.dme with the North America map and
 tests/natural_bootstrap/full_game_probe.dm, then runs DreamDaemon twice from one
 fresh evidence directory configured as a persistent book research world:
 
-  write  a fresh agent-autospawned Nomad walks to fresh water, founds a faction,
+  write  a fresh agent-controlled Nomad walks to fresh water, founds a faction,
          studies Basic Toolmaking, knaps a flint knife, makes a digging stick,
          ploughs, forages seed from wild bushes, plants it and the world is saved
   read   a new daemon restores that save by itself; crop stage, soil and the
@@ -56,7 +56,7 @@ def generate(repo, prefix):
 
 
 def configure(repo, output):
-    """The repository's config, set to a persistent world with one autospawned agent character."""
+    """The repository's config, set to a persistent world with one agent that may control characters."""
     for path in git(repo, 'ls-files', '--', 'config').splitlines():
         dest = output / path
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -69,7 +69,7 @@ def configure(repo, output):
     text = text.replace('\nPERSISTENCE_REBOOT_HOUR ', '\n#PERSISTENCE_REBOOT_HOUR ')
     config.write_text(text, encoding='utf-8')
     (output / 'config' / 'agent-control.txt').write_text(
-        f'agent bootstrap {AGENT_TOKEN} characters\nautospawn bootstrap Rowan\n', encoding='utf-8')
+        f'agent bootstrap {AGENT_TOKEN} characters\n', encoding='utf-8')
 
 
 def sample(pid):
@@ -166,7 +166,7 @@ def main():
                     'source_sha256': {name: hashlib.sha256((repo / name).read_bytes()).hexdigest() for name in SOURCES},
                     'adapters': ['North America map include swapped in', 'probe appended',
                                  'Linux global_init initialisers completed by the probe before world/New', 'webhooks/ToRban off',
-                                 'config: ALLOWED_GAMEMODES PERSISTENCE, daily reboot hour off, one agent with an autospawn line',
+                                 'config: ALLOWED_GAMEMODES PERSISTENCE, daily reboot hour off, one agent with the characters scope',
                                  'round started via admin_started', 'weather process disabled and the natural season timer held',
                                  'the agent body follows the player chapter rules (recipe_knowledge_exempt is FALSE)',
                                  'fixed random seed']}

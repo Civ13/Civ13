@@ -54,7 +54,7 @@ class FastNode(Node):
 
     def crash(self):
         self.store.close()
-        self.store = RegionStore(self.path, self.name, self.group)
+        self.store = self.open_store()
         s = self.saved
         self.live = set(s['items'])
         self.pending = []
