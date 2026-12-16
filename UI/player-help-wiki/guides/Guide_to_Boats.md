@@ -305,6 +305,7 @@ Stand next to the wheel and click it to open the helm. A ship starts with its **
 | Control | What it does |
 | --- | --- |
 | **Rudder** | **Hard to port**, **Port rudder**, **Rudder amidships**, **Starboard rudder** and **Hard to starboard**. The rudder turns her bow round to any heading, not just north, east, south and west, but only **while she is moving**. Hard over she turns a quarter of the way round in about 6 seconds, and half over at half that rate. The rudder stays where you set it until someone moves it, so bring it amidships once she points where you want. Past halfway between two sides her hull swings round to face the nearer one, and the steering carries on. |
+| **Ctrl+click** | Standing at the wheel, Ctrl+click a spot off her deck and she is steered round to keep it ahead, with the rudder amidships. She keeps the speed you set. Any rudder order takes the steering back, and she stops steering for the spot once she reaches it. |
 | **Turn Left / Turn Right** | Shown instead of the rudder while she tows or is towed. Turns the ship a quarter turn. This only works **while moving**, at most once every 3 seconds, and fails if another ship or obstacle is in the way. |
 | **Reverse** | Sails backwards (astern) on the same heading. Click again to go forwards. |
 | **Anchor** | Drops or lifts the anchor. A ship can't move with the anchor down, and dropping it stops the ship within a tile. |
@@ -318,7 +319,7 @@ Stand next to the wheel and click it to open the helm. A ship starts with its **
 
 To stop, drop the anchor or take in the sails. With an engine, decrease the speed to zero. Under engine, the light axis is quicker than the heavy one.
 
-A modular ship glides smoothly over the water with everyone and everything aboard, and her crew can walk her deck as she goes. When she stops she drifts on to the end of the tile she is on.
+A modular ship glides smoothly over the water with everyone and everything aboard, and her crew can walk her deck as she goes. A spot you Ctrl+click on her deck moves with her, so you still reach it. When she stops she drifts on to the end of the tile she is on.
 
 ### Hazards
 
@@ -783,6 +784,7 @@ Click the tiller to sail:
 | **Slow ahead**, **Half ahead**, **Full ahead**, **All stop** | Under way she creeps smoothly along her heading with every floor, wall, crate and person aboard, and her crew can keep walking her deck as she goes: a tile every **15 seconds** at slow ahead, every **7.5** at half and every **5** at full. Half ahead needs sails, oars or an engine, full ahead needs engines or oars (below) |
 | **Hard to port**, **Port rudder**, **Rudder amidships**, **Starboard rudder**, **Hard to starboard** | Sets the rudder. Under way her course swings round to any heading, faster the faster she sails and twice as fast hard over. Stopped or at anchor she does not turn. The rudder stays where you set it until you bring it amidships |
 | **Head north / east / south / west** | Puts the rudder over until she lies on that course, then brings it amidships. When her course is more than halfway round to a new side, her hull comes about to face it: five seconds, half a second more for every tile of her length past ten (at most 30 seconds), and everything aboard turns with her |
+| **Ctrl+click** a spot | Standing at the tiller, Ctrl+click open water or any spot off her deck and she is steered round to keep it ahead. No compass is needed. She keeps her speed, a rudder order or a heading takes the steering back, and she stops steering for it within 2 tiles of it. Not at anchor |
 | **Sea chart** | Where she is, the ships her lookout sees and every harbour on this sea (see [Harbours and the sea chart](#harbours-and-the-sea-chart)) |
 | **Make for a berth** | Slides her alongside a mooring post within 20 tiles |
 | **Hail a ship** | Calls across to a ship her lookout sees (see [Hails and running dark](#hails-and-running-dark)) |
