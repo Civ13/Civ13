@@ -12,6 +12,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / 'tools/byond/version.json'
 MAX_BYTES = 64 * 1024 * 1024
+USER_AGENT = 'civ13-byond-toolchain/1.0'
 TRUST_SUFFIX = '; exact-byte reproducibility only, not BYOND-published or independently authenticated checksums'
 
 
@@ -194,8 +195,9 @@ def download(platform, output, *, source='official', cache_dir=None, opener=None
             return validate_download_receipt(dict(prior, source='cache', url=None, requested_source=source,
                                                   cache_status='hit'), value, platform)
     fetch = opener or urllib.request.build_opener(NoRedirect()).open
-    # No headers, credential/proxy customization or alternate-origin retries.
-    with fetch(url, timeout=15) as response:
+    # One fixed User-Agent (the community mirror refuses Python's default) and no
+    # other headers, credential/proxy customization or alternate-origin retries.
+    with fetch(urllib.request.Request(url, headers={'User-Agent': USER_AGENT}), timeout=15) as response:
         if response.geturl() != url or response.status != 200:
             raise ValueError('Unexpected BYOND archive response')
         length = response.headers.get('Content-Length')

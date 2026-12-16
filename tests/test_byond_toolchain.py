@@ -263,14 +263,14 @@ class ByondToolchainTests(unittest.TestCase):
         url = metadata['linux']['communityMirrorUrl']
         calls = []
         def fetch(actual, **kwargs):
-            calls.append((actual, kwargs))
+            calls.append((actual.full_url, kwargs, actual.header_items()))
             return Response(b'offline archive fixture', url, metadata['linux']['bytes'])
         cache = self.root/'cache'
         with patch.object(pin, 'load', return_value=metadata):
             cold = pin.download('linux', self.root/'cold.zip', source='community-mirror', cache_dir=cache, opener=fetch)
             warm = pin.download('linux', self.root/'warm.zip', source='community-mirror', cache_dir=cache,
                                 opener=lambda *_a, **_k:self.fail('Warm cache must not fetch'))
-        self.assertEqual(calls, [(url, {'timeout':15})])
+        self.assertEqual(calls, [(url, {'timeout':15}, [('User-agent', pin.USER_AGENT)])])
         self.assertEqual(cold, self.receipt(metadata, 'community-mirror', 'miss'))
         self.assertEqual(warm, dict(cold, source='cache', url=None, cache_status='hit'))
         self.assertEqual((self.root/'warm.zip').read_bytes(), b'offline archive fixture')
@@ -320,7 +320,7 @@ class ByondToolchainTests(unittest.TestCase):
             if bad == 'hash': metadata['linux']['sha256'] = '0'*64
             cache, output = self.root/('cache-'+bad), self.root/(bad+'.zip')
             calls = []
-            def fetch(actual, **_kwargs): calls.append(actual); return response
+            def fetch(actual, **_kwargs): calls.append(actual.full_url); return response
             with self.subTest(bad=bad), patch.object(pin, 'load', return_value=metadata), self.assertRaises(ValueError):
                 pin.download('linux', output, source='community-mirror', cache_dir=cache, opener=fetch)
             self.assertEqual(calls, [url])
@@ -329,9 +329,9 @@ class ByondToolchainTests(unittest.TestCase):
 
     def test_network_failure_has_no_automatic_official_or_arbitrary_fallback(self):
         calls = []
-        def fail(url, **_kwargs):
-            calls.append(url)
-            raise urllib.error.HTTPError(url, 403, 'offline denied fixture', {}, None)
+        def fail(request, **_kwargs):
+            calls.append(request.full_url)
+            raise urllib.error.HTTPError(request.full_url, 403, 'offline denied fixture', {}, None)
         with self.assertRaises(urllib.error.HTTPError):
             pin.download('linux', self.root/'unavailable.zip', source='community-mirror', opener=fail)
         self.assertEqual(calls, [self.value['linux']['communityMirrorUrl']])
