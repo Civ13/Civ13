@@ -1,0 +1,195 @@
+// A frame ship steering freely (code/modules/naval/ship_free_steer.dm): the
+// rudder at her wheel swings her heading only while she sails, at a ship's
+// rate, she is drawn turned by a third of the rest, past 45 degrees her body
+// makes its quarter turn at once (not held for the next square), amidships she
+// holds her heading, her sails take the wind on it, and an agent at the keys
+// keeps quarter turns.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 70
+	maxy = 60
+	maxz = 3
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+var/naval_research_done = FALSE
+/obj/map_metadata/naval_probe/New()
+	return
+/obj/map_metadata/naval_probe/is_node_done(faction, node_id)
+	return naval_research_done
+/mob/living/human/naval_probe/New()
+	return
+// Nobody has a client here: a player is always near.
+var/naval_unwatched = FALSE
+/datum/vehicle_offset/axis/watched()
+	return !naval_unwatched
+var/naval_failures = 0
+var/naval_runtime_error = FALSE
+/proc/naval_check(condition, label)
+	if (!condition)
+		naval_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	naval_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+// Rock under everything, sand ashore (x 1-20) and deep sea beyond, sky above.
+/proc/naval_fixture()
+	for (var/x = 1, x <= world.maxx, x++)
+		for (var/y = 1, y <= world.maxy, y++)
+			var/turf/R = locate(x, y, 1)
+			R.ChangeTurf(/turf/wall/rockwall)
+			var/turf/W = locate(x, y, 2)
+			W.ChangeTurf(x <= 20 ? /turf/floor/beach/sand : /turf/floor/beach/water/deep/saltwater)
+			var/turf/S = locate(x, y, 3)
+			S.ChangeTurf(/turf/sky/building)
+
+/obj/structure/vehicleparts/axis/ship/probe
+/mob/living/human/naval_probe/agent
+
+// A 2 by 3 ship of frames facing north with a wheel and one rigged mast, her south-west corner at x,y on the sea.
+/proc/steer_ship(x, y)
+	for (var/dx = 0, dx < 2, dx++)
+		for (var/dy = 0, dy < 3, dy++)
+			new /obj/structure/vehicleparts/frame/ship(locate(x + dx, y + dy, 2))
+	var/obj/structure/vehicleparts/shipwheel/W = new(locate(x + 1, y, 2))
+	W.anchored = TRUE
+	new /obj/structure/vehicleparts/movement/sail/premade(locate(x, y + 1, 2))
+	var/obj/structure/vehicleparts/axis/ship/A = new(locate(x, y, 2))
+	var/why = A.assemble(NORTH)
+	naval_check(isnull(why), "ship assembled ([why])")
+	return A
+
+/proc/steer_sail(obj/structure/vehicleparts/axis/ship/S, ticks)
+	for (var/i = 1 to ticks)
+		S.movement_processes = 0
+		S.steer_last = world.time - world.tick_lag
+		S.movementloop()
+
+/proc/steer_px(atom/movable/A)
+	return list(A.x * world.icon_size + A.step_x, A.y * world.icon_size + A.step_y)
+
+/proc/naval_checks()
+	naval_fixture()
+	map.winddirection = "East"
+	map.windspeedvar = 3
+	var/obj/structure/vehicleparts/axis/ship/S = steer_ship(40, 10)
+	var/obj/structure/vehicleparts/shipwheel/W = locate(/obj/structure/vehicleparts/shipwheel) in locate(41, 10, 2)
+	S.anchor = FALSE
+	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
+		M.sails_on = TRUE
+	S.moving = TRUE
+	S.currentspeed = 0
+	naval_check(S.free_steer && S.steer_on() && S.rudder == 0, "she steers freely while she sails by pixels")
+	steer_sail(S, 10)
+	naval_check(S.steer_angle() == 0 && S.dir == NORTH && !S.steer_tilt && S.moving, "amidships she holds north ([S.steer_angle()], moving [S.moving])")
+
+	// ---- The rudder ----
+	naval_check(W && W.rudder_row() && W.wheel_set_rudder(null, 2) && S.rudder == 2 && S.rudder_text() == "Hard to starboard", "the helm panel puts the rudder hard to starboard")
+	naval_check(!W.wheel_set_rudder(null, 2) && !S.set_rudder(9) && S.rudder == 2, "the rudder stays within hard over")
+	var/ticks = 0
+	while (S.steer_angle() < 30 && ticks < 300)
+		ticks++
+		steer_sail(S, 1)
+	var/heading = S.steer_angle()
+	naval_check(heading >= 30 && heading <= 45 && S.dir == NORTH && S.moving, "the rudder swings her heading while she sails ([heading] in [ticks] ticks, dir [S.dir])")
+	naval_check(ticks * world.tick_lag >= 15, "she turns at a ship's rate, slower than a car ([ticks] ticks)")
+	naval_check(S.steer_tilt == round(heading / 3, 1) && S.steer_drawn, "she is drawn turned by a third of her heading ([S.steer_tilt])")
+	naval_check(S.ship_sail_angle() == heading && point_of_sail_angle(heading, EAST) == SAIL_POINT_CLOSE && point_of_sail(NORTH, EAST) == SAIL_POINT_BEAM, "her sails take the wind on her heading ([S.ship_sail_angle()])")
+	naval_check(point_of_sail_angle(90, EAST) == SAIL_POINT_BEATING && point_of_sail_angle(270, EAST) == SAIL_POINT_RUNNING && point_of_sail_angle(225, EAST) == SAIL_POINT_BROAD, "points of sail by degrees")
+	naval_check(sail_step_time(S, NORTH, heading) > sail_step_time(S, NORTH), "close-hauled on her heading is slower than the beam reach her facing would give")
+
+	// ---- Past 45 degrees ----
+	ticks = 0
+	while (S.dir == NORTH && ticks < 300)
+		ticks++
+		steer_sail(S, 1)
+	naval_check(S.dir == EAST && !S.offset_turn && S.steer_angle() > 45 && S.steer_angle() < 70, "past 45 degrees her body makes its quarter turn at once ([S.dir], [S.steer_angle()], held [S.offset_turn])")
+
+	// ---- Amidships ----
+	S.set_rudder(0)
+	var/held = S.steer_angle()
+	var/obj/structure/vehicleparts/frame/bow = null
+	for (var/obj/structure/vehicleparts/frame/F in S.components)
+		if (!bow || F.x > bow.x)
+			bow = F
+	var/list/from = steer_px(bow)
+	steer_sail(S, 20)
+	var/list/sailed = steer_px(bow)
+	naval_check(S.steer_angle() == held && sailed[1] > from[1] && sailed[2] > from[2] && S.moving, "amidships she holds her heading and sails along it ([S.steer_angle()], [sailed[1] - from[1]], [sailed[2] - from[2]])")
+
+	// ---- Standing still ----
+	S.moving = FALSE
+	S.currentspeed = 0
+	S.offset_coast = 0
+	S.set_rudder(-2)
+	S.steer_last = world.time - world.tick_lag
+	naval_check(!S.steer_update() && S.steer_angle() == held, "stopped, the rudder does not turn her")
+
+	// ---- Agents ----
+	var/mob/living/human/naval_probe/agent/A = new(locate(40, 11, 2))
+	S.driver = A
+	naval_check(!S.steer_on() && !W.rudder_row(), "an agent at the keys keeps her quarter turns and the turn buttons")
+	S.driver = null
+
+	// ---- Under tow ----
+	S.tow_in = new /datum
+	naval_check(!W.rudder_row() && !W.wheel_set_rudder(null, 0) && S.rudder == -2, "under tow the helm keeps its turn buttons")
+	S.tow_in = null
+
+	// ---- Held wheel turn ----
+	S.offset_turn = "left"
+	S.steer_quartering = TRUE
+	S.do_matrix(S.dir, S.dir, "none")
+	S.steer_quartering = FALSE
+	naval_check(S.offset_turn == "left", "her own quarter turn keeps a wheel turn held for the next square")
+	S.offset_turn = null
+
+	// ---- Nobody watching ----
+	S.moving = TRUE
+	S.currentspeed = 1
+	var/processes = S.movement_processes
+	S.movement_processes = 0
+	naval_unwatched = TRUE
+	S.ship_offset_movementloop()
+	naval_unwatched = FALSE
+	S.movement_processes = processes
+	naval_check(isnull(S.steer_heading) && !S.steer_drawn, "with nobody near she squares to her facing for the tile loop ([S.steer_heading])")
+
+	// ---- Ordered turn ----
+	S.moving = FALSE
+	S.currentspeed = 0
+	S.offset_coast = 0
+	S.steer_heading = 20
+	S.steer_float = 20
+	var/before = S.dir
+	S.do_matrix(S.dir, turn(S.dir, -90), "right")
+	naval_check(S.dir != before && isnull(S.steer_heading), "a wheel or tow turn squares her heading on her new facing ([S.dir], [S.steer_heading])")
+
+/proc/naval_run()
+	try
+		naval_checks()
+	catch(var/exception/e)
+		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/naval_probe
+		naval_check(!world.port, "fixture has no listening port")
+	catch(var/exception/e)
+		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
+	spawn(0)
+		naval_run()

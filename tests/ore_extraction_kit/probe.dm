@@ -78,7 +78,7 @@ var/ore_kit_waits = 0
 		/obj/item/stack/ore/iron_sponge = "iron", /obj/item/stack/ore/iron_pig = "iron",
 		/obj/item/stack/ore/silver = "silver", /obj/item/stack/ore/gold = "gold",
 		/obj/item/stack/ore/copper = "copper", /obj/item/stack/ore/tin = "tin",
-		/obj/item/stack/ore/zinc = "zinc", /obj/item/stack/ore/saltpeter = "potassium",
+		/obj/item/stack/ore/zinc = "zinc", /obj/item/stack/ore/saltpeter = "saltpeter",
 		/obj/item/stack/ore/coal = "carbon", /obj/item/stack/ore/charcoal = "charcoal",
 		/obj/item/stack/ore/sulphur = "sulfur", /obj/item/stack/ore/lead = "lead",
 		/obj/item/stack/ore/bauxite = "aluminum", /obj/item/stack/ore/uranium = "uranium")

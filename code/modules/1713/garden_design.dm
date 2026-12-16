@@ -231,9 +231,13 @@ var/global/list/weathered_flower_beds // lazy (GLOBALS RULE)
 
 /obj/structure/flower_bed/New()
 	..()
+	update_icon()
+
+// A new bed starts watered; a restored one keeps the watering it was saved with (persistence/restore_contract.dm).
+/obj/structure/flower_bed/on_runtime_spawn()
+	..()
 	if (!watered_at)
 		watered_at = world.realtime
-	update_icon()
 
 /obj/structure/flower_bed/after_load()
 	..()

@@ -717,3 +717,17 @@ A three by two built hull, bow east, in a shallow bay (`code/modules/naval/hull_
 - **Unwatched:** hops at 150 degrees go about 13 south to 7 east and her track never runs a tile off; six real hops carry her south and east.
 - **Saved:** course and rudder are saved; a restored course is held within 45 degrees of her bow.
 - **Outside orders:** a quarter turn ordered by an agent or sea event squares her course.
+
+## Frame ship free heading (`ship_steer_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/ship_steer_probe.dm
+```
+
+A two by three workshop ship, bow north, under sail in an east wind (`code/modules/naval/ship_free_steer.dm`):
+
+- **Rudder:** amidships she holds north; the helm panel puts the rudder hard to starboard (and no further); under sail it swings her heading to 30 degrees at a ship's rate (a quarter turn in about six seconds), with her bow still north; stopped, it does nothing.
+- **Drawn:** she is drawn turned a third of her heading.
+- **Sails:** her sails take the wind on her true heading in degrees, so close-hauled at 30 degrees is slower than the beam reach her facing would give.
+- **Past 45 degrees:** her body makes its quarter turn at once, not held for the next square; amidships she then holds the heading and sails along it.
+- **Agents:** a driver without a client keeps quarter turns.

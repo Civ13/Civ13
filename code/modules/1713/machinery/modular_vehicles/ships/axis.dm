@@ -355,7 +355,7 @@
 		break
 	if (found)
 		// How the wind stands to her bow sets the pace (naval/points_of_sail.dm).
-		timer = sail_step_time(src, reverse ? OPPOSITE_DIR(dir) : dir)
+		timer = sail_step_time(src, reverse ? OPPOSITE_DIR(dir) : dir, ship_sail_angle())
 	// currentspeed is her gear, never a delay: under sail she has the one.
 	currentspeed = 1
 	vehicle_m_delay = timer
