@@ -143,17 +143,16 @@ staged builds are kept). The machine must hold both worlds during a handover
 than `cold_start_min_free_mb` is free.
 
 
-### Bring regions up to the mainland build
+### Bring regions up to the Gateway build
 
-Use **Host → All regions → More → Match mainland build…** to update a persistent
-group to the exact verified build its mainland is running, without pulling
-latest first or restarting the mainland or Gateway. The launcher refuses a
-match if a selected installed build is unknown, diverged, or newer. Region
-builds are staged before players are warned; asleep and stopped regions are
-updated without waking. The Host tab shows the pinned commit and progress.
-The pin is released after the run; future automatic updates continue to use
-the mainland's running build as their ceiling. To advance to the latest
-configured commit, include the mainland in **Save, update and restart**,
-or use **Run daily maintenance now**. If it is unavailable, other regions
-keep their installed builds. Bulk updates and handovers include the Gateway, which restarts in place on its own port;
-an explicitly requested Gateway update cannot go past the mainland either.
+Use **Host → All regions → More → Match gateway build…** to update a group to
+the exact verified build its Gateway is running (the mainland's, in a group
+without a Gateway), without pulling latest first or restarting the Gateway.
+The launcher refuses a match if a selected installed build is unknown,
+diverged, or newer. Region builds are staged before players are warned;
+asleep and stopped regions are updated without waking. The Host tab shows the
+pinned commit and progress. The pin is released after the run; future
+automatic updates keep using the Gateway's installed build as the build every
+other region follows. To advance to the latest configured commit, use **Run
+daily maintenance now**: it updates the Gateway first, restarting it in place
+on its own port, and changes nothing else if that fails.

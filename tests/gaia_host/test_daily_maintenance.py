@@ -320,6 +320,29 @@ class DailyMaintenanceTests(unittest.TestCase):
         self.assertFalse((daily_maintenance.folder(group) / 'pin.json').exists(), 'the pin is removed afterwards')
         self.assertFalse((daily_maintenance.folder(group) / 'run.json').exists())
 
+    def test_the_gateway_updates_first_and_a_failed_gateway_build_changes_nothing_else(self):
+        # Val (2026-12-15): the gateway is the version authority and maintenance updates it
+        # first; every other region then builds exactly its build.
+        group = self.load()
+        order = []
+        gaia, gateway = FakeHost('gaia'), FakeHost('gateway', gateway=True)
+        for host in (gaia, gateway):
+            stage = host.request_stage
+            host.request_stage = lambda urgent=False, host=host, stage=stage: (order.append(host.name), stage(urgent))[1]
+        result = self.maintain(group, [gaia, gateway])
+        self.assertEqual({'revision': NEW, 'problems': {}}, result)
+        self.assertEqual(['gateway', 'gaia'], order[:2], 'the gateway builds before the mainland')
+        self.assertEqual((NEW, NEW), (gateway.built, gaia.built))
+
+        group = self.load()
+        gaia, europe = FakeHost('gaia'), FakeHost('europe')
+        broken = FakeHost('gateway', gateway=True, stage_fails=True)
+        result = self.maintain(group, [gaia, europe, broken])
+        self.assertEqual((OLD, OLD, OLD), (gaia.built, europe.built, broken.built))
+        self.assertEqual((0, 0), (gaia.stage_requests, europe.stage_requests), 'no region builds past its gateway')
+        self.assertIn('build failed', result['problems']['gateway'])
+        self.assertEqual('not updated: waiting for the gateway build', result['problems']['europe'])
+
     def test_oceans_wait_for_live_and_offline_lands_regardless_of_group_order(self):
         group = self.load()
         mainland = FakeHost('gaia', busy_passes=1)
@@ -522,11 +545,12 @@ class DailyMaintenanceTests(unittest.TestCase):
         with self.assertRaisesRegex(shard_group.Refused, 'between rounds'):
             daily_maintenance.request(types.SimpleNamespace(process_alive=lambda pid: False), group, lambda *a: 1)
 
-    def test_match_pins_only_the_running_mainland_and_installs_exact_target(self):
+    def test_match_pins_only_the_gateway_build_and_installs_exact_target(self):
+        # Val (2026-12-15): a match brings every region, Gaia included, to the gateway's build.
         group = self.load(maintenance={'warning_minutes': 0})
-        gaia = FakeHost('gaia', built=NEW)
+        gaia = FakeHost('gaia', built=OLD)
         europe = FakeHost('europe', built=OLD)
-        gateway = FakeHost('gateway', built=OLD, gateway=True)
+        gateway = FakeHost('gateway', built=NEW, gateway=True)
         offline = FakeHost('asia', built=OLD, up=False)
         fake = self.this([gaia, europe, gateway, offline])
         fake.fetch_remote = lambda *_: self.fail('matching must not fetch or target a newer ref')
@@ -542,8 +566,8 @@ class DailyMaintenanceTests(unittest.TestCase):
                                        clock=self.clock, match_mainland=True)
         self.assertEqual({'revision': NEW, 'problems': {}}, result)
         self.assertEqual((1, 1, NEW), (europe.stage_requests, europe.handovers, europe.built))
-        self.assertEqual((0, 0, NEW), (gaia.stage_requests, gaia.handovers, gaia.built))
-        self.assertEqual((0, 0, OLD), (gateway.stage_requests, gateway.handovers, gateway.built))
+        self.assertEqual((1, 1, NEW), (gaia.stage_requests, gaia.handovers, gaia.built))
+        self.assertEqual((0, 0, 0, NEW), (gateway.stage_requests, gateway.handovers, gateway.restarts, gateway.built))
         self.assertEqual((1, 0, NEW), (offline.stage_requests, offline.handovers, offline.built))
         saved = daily_maintenance.read_json(daily_maintenance.folder(group) / 'state.json')
         self.assertEqual('match-mainland', saved['mode'])

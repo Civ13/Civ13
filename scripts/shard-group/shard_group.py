@@ -244,7 +244,46 @@ def unused_backup_path(path):
 
 
 class MainlandUpdateDeferred(Refused):
-    """An update cannot be verified against the currently running mainland."""
+    """An update cannot be verified against the group's version authority (its gateway, or
+    the mainland/Barracks in a group without one)."""
+
+
+# Val (2026-12-15): "Regions should be able to restrict their games to compiling using their
+# existing gateway's version... deprecate mainland syncing entirely and force games to match the
+# gateway's checkout version. Maintenance runs should prioritize updating the gateways first."
+# The gateway is the only region that follows the group revision; every other region builds
+# exactly the gateway's installed build. compile_source_region (Gaia or the Barracks as the
+# authority) is still read from old configs, but a group with a gateway ignores it.
+def gateway_authority(group):
+    """The group's gateway region id, or None. The front door (gate) when it is a gateway."""
+    gateways = [r['id'] for r in group['regions'] if r.get('kind') == 'GATEWAY']
+    if not gateways:
+        return None
+    return group.get('gate') if group.get('gate') in gateways else gateways[0]
+
+
+def version_authority(group):
+    """The region whose installed build every other region builds: the gateway, else the
+    configured compile_source_region, else the mainland of a saving group. None: no authority
+    (a group without a gateway that does not save follows the group revision everywhere)."""
+    gateway = gateway_authority(group)
+    if gateway:
+        return gateway
+    if group.get('compile_source_region'):
+        return group['compile_source_region']
+    return group['mainland'] if group.get('persistent', True) else None
+
+
+def shared_compiles(group):
+    """Whether every region builds in the one group compile checkout (#7855). Opted into by
+    compile_source_region; which build they compile is version_authority's, not that key's."""
+    return bool(group.get('compile_source_region'))
+
+
+def authority_label(group):
+    if gateway_authority(group):
+        return 'the gateway'
+    return 'Gaia' if group.get('persistent', True) else 'Barracks'
 
 
 class OceanUpdateDeferred(Refused):
@@ -1859,7 +1898,7 @@ class RegionHost(Host):
                         self.stage_record(phase='ready', revision=latest)
                         ready = True
                         return
-                shared = bool(group.get('compile_source_region'))
+                shared = shared_compiles(group)
                 if shared:
                     path = shared_compile_tree(group, latest, self.platform, self.config['git'])
                 elif not (path / '.git').exists():
@@ -2003,10 +2042,9 @@ class RegionHost(Host):
             raise OceanUpdateDeferred('ocean update waiting for coastal land builds: ' + ', '.join(blockers))
 
     def bounded_by_mainland(self, group):
-        authority = group.get('compile_source_region')
-        if authority:
-            return self.config['region'] != authority
-        return group['persistent'] and self.config['region'] != group['mainland']
+        """Whether this region builds the authority's installed build instead of the group revision."""
+        authority = version_authority(group)
+        return bool(authority) and self.config['region'] != authority
 
     def mainland_ancestor(self, group, older, newer):
         try:
@@ -2024,15 +2062,19 @@ class RegionHost(Host):
         return bool(self.frozen() or not self.platform.listening(self.config['port']))
 
     def current_mainland_revision(self, group):
-        authority = group.get('compile_source_region') or group['mainland']
+        """The authority's installed build: the build this region may run."""
+        authority = version_authority(group)
         _region, mainland = hosts(group, authority, self.platform)[0]
-        if not group['persistent']:
+        if gateway_authority(group) or not group['persistent']:
+            # The gateway restarts in place and holds no game state, so its build record is
+            # the authority as soon as its world runs it (the Barracks likewise in old TDM groups).
+            label = authority_label(group)
             if mainland.lock.exists():
-                raise MainlandUpdateDeferred('Barracks is updating; wait for its build to settle')
+                raise MainlandUpdateDeferred('%s is updating; wait for its build to settle' % label.capitalize())
             revision = recorded_mainland_revision(mainland)
             if (not revision or mainland.lock.exists()
                     or not self.mainland_ancestor(group, revision, revision)):
-                raise MainlandUpdateDeferred('Barracks has no verified installed build')
+                raise MainlandUpdateDeferred('%s has no verified installed build' % label.capitalize())
             return revision
         try:
             revision = live_mainland_revision(mainland)
@@ -2049,12 +2091,14 @@ class RegionHost(Host):
     def require_mainland_update_ready(self, group, revision):
         if self.bounded_by_mainland(group):
             cap = self.current_mainland_revision(group)
-            if group.get('compile_source_region'):
+            if gateway_authority(group):
+                if revision != cap:
+                    raise MainlandUpdateDeferred('the candidate must match the gateway build')
+            elif group.get('compile_source_region'):
                 pinned = (group.get('revision') if group['persistent'] and group.get('unpinned_revision')
                           and self.region_kind(group) != 'GATEWAY' else cap)
                 if revision != pinned:
-                    label = 'Gaia' if group['persistent'] else 'Barracks'
-                    raise MainlandUpdateDeferred('the candidate must match the approved %s build' % label)
+                    raise MainlandUpdateDeferred('the candidate must match the approved %s build' % authority_label(group))
             if not HEX40.fullmatch(revision or '') or not self.mainland_ancestor(group, revision, cap):
                 raise MainlandUpdateDeferred('update waiting for the mainland: the candidate is not on its running build history')
 
@@ -2067,7 +2111,8 @@ class RegionHost(Host):
     def configured_revision(self, group):
         if self.bounded_by_mainland(group):
             cap = self.current_mainland_revision(group)
-            if not group['persistent'] or not group.get('unpinned_revision') or self.region_kind(group) == 'GATEWAY':
+            if (gateway_authority(group) or not group['persistent'] or not group.get('unpinned_revision')
+                    or self.region_kind(group) == 'GATEWAY'):
                 return cap
             # An exact maintenance/Match Gaia target may become an ancestor if
             # the mainland advances during the run; do not substitute a different build.
@@ -2262,7 +2307,7 @@ class RegionHost(Host):
         always_up = bool(region) and region['kind'] in ALWAYS_UP_KINDS
         if (group['persistent'] and not always_up) or not region or region['kind'] == 'BATTLE' or self.protects_mainland_uptime():
             return None  # saving groups hand over instead; a battle updates when its round ends
-        if not group.get('compile_source_region') and not self.battle_moved_on(group):
+        if not shared_compiles(group) and not self.battle_moved_on(group):
             # Val (2026-11-18): a restart per merge pinged Discord every few minutes. The
             # barracks follows the battle instead: once per round, after the battle took an update.
             return None
@@ -2397,7 +2442,7 @@ class RegionHost(Host):
         bounded = self.bounded_by_mainland(group)
         oceanic = self.region_kind(group) == 'OCEANIC'
         shared = record.get('layout') == 'shared'
-        if shared or group.get('compile_source_region'):
+        if shared or shared_compiles(group):
             def still_ready():
                 if bounded:
                     self.require_mainland_update_ready(group, revision)
@@ -2410,7 +2455,7 @@ class RegionHost(Host):
                 return publish_compile_outputs(source, self.repo, validate=still_ready)
             if not still_ready():
                 return False
-        guarded = bounded or oceanic or bool(group.get('compile_source_region'))
+        guarded = bounded or oceanic or shared_compiles(group)
         copies = []
         try:
             for name in STAGED_OUTPUTS:
@@ -2423,7 +2468,7 @@ class RegionHost(Host):
             if bounded:
                 self.require_mainland_update_ready(group, revision)
             if guarded and (self.staged_revision() != revision or
-                            (group.get('compile_source_region') and self.read_json(self.staged_file) != record)):
+                            (shared_compiles(group) and self.read_json(self.staged_file) != record)):
                 return False
             if self.region_kind(group) == 'OCEANIC':
                 self.require_ocean_update_ready(group, revision)
@@ -3275,7 +3320,7 @@ class RegionHost(Host):
         with self.group_slot('compile.lock', 'compile', self.record, 7200):
             self.record(phase='compiling', revision=revision)
             build = path
-            if group.get('compile_source_region'):
+            if shared_compiles(group):
                 build = shared_compile_tree(group, revision, self.platform, git)
                 prepare_tree(group, region, build, revision, self.platform, git)
             for attempt in range(2):
@@ -4570,7 +4615,7 @@ def ensure_coordinator(group, start=detach, refresh=False, terminate=None):
 def version_findings(group, platform=None):
     """V1/V2/V5/V6/V8: what keeps the mainland from reporting the build it runs. Reported only;
     the fixes are a handover or update the manager runs through the normal actions."""
-    authority = group.get('compile_source_region') or group['mainland']
+    authority = version_authority(group) or group['mainland']
     try:
         (_region, host), = hosts(group, authority, platform)
     except (ValueError, KeyError):

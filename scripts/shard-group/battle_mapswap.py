@@ -20,9 +20,10 @@ on (the default) and its revision has moved past the world's, the next map is bu
 that revision instead, the region's worktree is moved onto it and the new build goes into
 the live slot, so the reboot at the end of the round starts the new code. A fetch or
 compile that fails falls back to the map alone at the old revision, and a revision whose
-build failed is not tried again (data/shard-host/round-update.json). With
-compile_source_region configured, rotations and updates use the same group compile
-slot and installed Barracks revision; an old revision cannot be recompiled as fallback.
+build failed is not tried again (data/shard-host/round-update.json). In a group with a
+gateway (or the older compile_source_region), rotations and updates use the same group
+compile slot and the gateway's installed revision; an old revision cannot be recompiled
+as fallback.
 
     python3 scripts/shard-group/battle_mapswap.py --update
 
@@ -129,7 +130,7 @@ def rotate(region_path, map_id, runner=run, host=None):
     sg = shard_group_module()
     if host:
         group = sg.load_group(host.config['group_config'])
-        if group.get('compile_source_region'):
+        if sg.shared_compiles(group):
             host.require_mainland_update_ready(group, revision)
             return compile_shared_rotation(sg, group, region_path, map_id, host, runner, revision)
     build = Path(settings['root']) / '.rotation' / region_id
@@ -244,7 +245,7 @@ def rotate_onto_update(region_path, map_id, host, sg=None, runner=None):
         return None
     try:
         group = sg.load_group(host.config['group_config'])
-        if group.get('compile_source_region'):
+        if sg.shared_compiles(group):
             try:
                 include = compile_shared_rotation(sg, group, region_path, map_id, host, runner, revision)
             except sg.MainlandUpdateDeferred:

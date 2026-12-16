@@ -327,7 +327,7 @@ internal sealed partial class LauncherWindow : Form {
                 ("Update (stopped and asleep regions)", () => GroupAction("update", "Update"), HostGate.All),
                 ("Build update", () => GroupAction("stage", "Build update"), HostGate.All),
                 ("Run daily maintenance now", () => GroupAction("maintenance", "Run daily maintenance now"), HostGate.All),
-                ("Match mainland build…", () => GroupAction("match-mainland", "Match mainland build"), HostGate.All),
+                ("Match gateway build…", () => GroupAction("match-mainland", "Match gateway build"), HostGate.All),
                 ("Restart host service", () => GroupAction("restart-host", "Restart host service"), HostGate.AllIdle),
                 ("Pause automatic fixes", () => { ManagerCommand("pause"); return Task.CompletedTask; }, null),
                 ("Resume automatic fixes", () => { ManagerCommand("resume"); return Task.CompletedTask; }, null),
@@ -1114,8 +1114,8 @@ internal sealed partial class LauncherWindow : Form {
             "stage" => $"Build the latest update beside {target} while the worlds keep running? Nobody is kicked. " +
                 "Save, update and restart then only has to hand each running region over; a region that is asleep or empty gets it on its own.",
             "restart-host" => "Restart the host service? The worlds keep running.",
-            "match-mainland" => "Bring the other regions up to the exact build the mainland is running now? " +
-                "The mainland and Gateway stay running. If a region is already newer, diverged, or cannot be verified, the match stops " +
+            "match-mainland" => "Bring the other regions up to the exact build the Gateway is running now (the mainland's, in a group " +
+                "without a Gateway)? The Gateway stays running. If a region is already newer, diverged, or cannot be verified, the match stops " +
                 "before making changes. Eligible builds are prepared first. Occupied regions get a warning before switching; stopped " +
                 "regions take the update without being started. This is a one-time sync, not a change to automatic updates.",
             "maintenance" => "Run the daily maintenance now? The latest master is prepared in the background while everyone keeps playing; " +
@@ -1661,8 +1661,8 @@ internal sealed partial class LauncherWindow : Form {
         }
     }
 
-    private const string DeployQuestion = "Update the ticked regions without stopping them. In a persistent group the mainland " +
-        "updates first if selected; other regions never update past its running build. Each new build starts beside the running world, " +
+    private const string DeployQuestion = "Update the ticked regions without stopping them. The Gateway (in a persistent group without one, the mainland) " +
+        "updates first if selected; other regions never update past its build. Each new build starts beside the running world, " +
         "loads its save and takes over so players can reconnect. Anything done after a level was saved is not carried over. " +
         "If the save or load fails, the old world carries on. A region from before handovers is saved, stopped and started instead, once. " +
         "Regions that are asleep get the staged build when they wake; regions left unticked keep running.";
