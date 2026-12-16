@@ -50,13 +50,14 @@
 				break
 	return watch_cached
 
-// She only ever moves along her heading. Starting to overlap the water ahead
-// marks it, as the hop warning did, so anyone there is told to get clear.
+// She moves along her heading, or to the side her free course leans to
+// (naval/hull_course.dm). Starting to overlap the water ahead marks it, as
+// the hop warning did, so anyone there is told to get clear.
 /datum/vehicle_offset/hull/can_cover(dir)
 	var/list/hop = craft ? craft.offset_hop(dir) : null
 	if (!hop)
 		return FALSE
-	craft.mark_path(hop[1], hop[2], dir)
+	craft.mark_path(hop[1], hop[2], craft.body.heading())
 	return TRUE
 
 /datum/vehicle_offset/hull/commit(dir)
@@ -133,19 +134,21 @@
 /// Squares the craft back onto the tile grid and releases its offset mover.
 /datum/craft/proc/offset_square()
 	offset_tile_progress = 0
+	course_draw(0) // naval/hull_course.dm
 	if (offset_mover)
 		offset_mover.release()
 
 // Where her box corner goes for one tile in dir, as list(x, y), or null.
 /// Returns the next hop in dir as a list, or null when the craft cannot make it.
 /datum/craft/proc/offset_hop(dir)
-	if (!body || !body.placed() || dir != body.heading())
+	// Ahead, or to the side her free course leans to (naval/hull_course.dm).
+	if (!body || !body.placed() || !course_crossing_ok(dir))
 		return null
 	var/turf/O = body.origin()
 	if (!O)
 		return null
 	var/turf/N = get_step(O, dir)
-	if (!N || !body.can_move_to(N.x, N.y, dir))
+	if (!N || !body.can_move_to(N.x, N.y, body.heading()))
 		last_refusal = body.last_refusal
 		return null
 	return list(N.x, N.y)
@@ -158,7 +161,7 @@
 	if (!hop)
 		return FALSE
 	body.glide_time = 0
-	var/moved = body.move_to(hop[1], hop[2], dir)
+	var/moved = body.move_to(hop[1], hop[2], body.heading())
 	if (!moved)
 		last_refusal = body.last_refusal
 		return FALSE
@@ -197,6 +200,7 @@
 			offset_square()
 		// Accumulate distance, not time: if conditions change partway through,
 		// the time already spent at the old pace does not buy a faster hop.
+		course_update()
 		offset_tile_progress += offset_hull_fraction()
 		if (offset_tile_progress >= 0.99999)
 			offset_tile_progress = 0
@@ -220,11 +224,16 @@
 	var/list/walkers = O.walks_in_step()
 	O.settle()
 	O.sync()
-	var/heading = body.heading()
-	var/px = VEHICLE_OFFSET_TILE * offset_hull_fraction()
-	O.speed_x = heading == EAST ? px : (heading == WEST ? -px : 0)
-	O.speed_y = heading == NORTH ? px : (heading == SOUTH ? -px : 0)
+	// Her course turns with the rudder, and she runs along it (naval/hull_course.dm).
+	course_update()
+	if (turning_to)
+		vehicle_offset_rebase_walks(walkers)
+		return
+	var/list/split = course_split(VEHICLE_OFFSET_TILE * offset_hull_fraction())
+	O.speed_x = split[1]
+	O.speed_y = split[2]
 	O.pulse()
+	course_draw_now()
 	vehicle_offset_rebase_walks(walkers)
 	if (O.blocked_dir)
 		O.blocked_dir = 0

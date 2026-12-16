@@ -127,6 +127,13 @@
 		state["sea"] = passage
 	if (craft.ledger)
 		state["ledger"] = craft.ledger.to_list()
+	// Her free course and rudder (hull_course.dm).
+	if (isnum(craft.course))
+		state["course"] = craft.course
+	if (craft.rudder)
+		state["rudder"] = craft.rudder
+	if (isnum(craft.steer_to))
+		state["steer_to"] = craft.steer_to
 	// What she flies at the masthead (prizes.dm).
 	if (craft.colours)
 		state["colours"] = craft.colours
@@ -160,6 +167,7 @@
 		craft.colours = copytext(state["colours"], 1, 100)
 	if (isnum(state["piracy"]))
 		craft.piracy = clamp(round(state["piracy"]), 0, 1000)
+	craft.course_restore(state["course"], state["rudder"], state["steer_to"])
 	if (isnum(state["speed"]) && state["speed"] > 0)
 		craft.set_speed(state["speed"])
 	if (islist(state["sea"]) && open_sea_world())
@@ -263,6 +271,9 @@
 	options += list("Slow ahead", "All stop", "Head north", "Head east", "Head south", "Head west", craft.anchored ? "Weigh anchor" : "Drop anchor", craft.running_dark ? "Show her lights" : "Run dark", craft.grapple ? (craft.grapple.thrower == craft ? "Cast off the grapple" : "Cut the grapple") : "Grapple a ship", "Refit the hull", "Strike the hull", "Cancel")
 	if (craft.anchored && craft.ledger?.weigh_time() > 0)
 		options.Insert(options.Find("Weigh anchor") + 1, "Weigh anchor with a shanty")
+	// The rudder, for a hull on a free course (hull_course.dm).
+	if (craft.course_free())
+		options.Insert(options.Find("Head north"), HULL_RUDDER_ORDERS)
 	// Colours, striking them and prizes (prizes.dm).
 	options.Insert(options.Find("Refit the hull"), craft.prize_helm_options(H))
 	// The duty tally and sharing out a haul (crew_life.dm).
@@ -285,7 +296,7 @@
 /// Carries out the helm menu option choice for H standing at the tiller.
 /obj/structure/hull_tiller/proc/helm_choice(mob/living/human/H, choice)
 	reclaim_agent_approach(H)
-	if (choice in list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Head north", "Head east", "Head south", "Head west", "Leave these waters", "Sail over the horizon", "Set out on a voyage", "Refit the hull"))
+	if (choice in (list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Head north", "Head east", "Head south", "Head west", "Leave these waters", "Sail over the horizon", "Set out on a voyage", "Refit the hull") + HULL_RUDDER_ORDERS))
 		var/plank = craft.gangplank_refusal()
 		if (plank)
 			to_chat(H, SPAN_WARNING(plank))
@@ -373,7 +384,7 @@
 	if (choice == "Grapple a ship" || choice == "Cast off the grapple" || choice == "Cut the grapple")
 		craft.grapple_menu(H, src)
 		return
-	if (craft.grapple && (choice in list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Head north", "Head east", "Head south", "Head west", "Refit the hull")))
+	if (craft.grapple && (choice in (list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Head north", "Head east", "Head south", "Head west", "Refit the hull") + HULL_RUDDER_ORDERS)))
 		to_chat(H, SPAN_WARNING(craft.grapple_refusal()))
 		return
 	switch (choice)
@@ -387,10 +398,23 @@
 				return
 			choice = "Weigh anchor"
 		if ("Drop anchor") craft.set_anchor(TRUE)
+		if ("Port rudder", "Hard to port", "Rudder amidships", "Starboard rudder", "Hard to starboard")
+			if (!craft.course_free())
+				return
+			craft.set_rudder(hull_rudder_value(choice))
+			craft.ledger?.note_storm_pilot(H)
+			craft.crew_message(SPAN_NOTICE("[H] at the tiller: [lowertext(choice)]. [craft.course_still_note() || status_text()]"))
+			return
 		if ("Head north", "Head east", "Head south", "Head west")
 			var/heading = text2dir(copytext(choice, 6))
 			if (craft.anchored)
 				to_chat(H, SPAN_WARNING("Weigh anchor before coming about."))
+				return
+			// On a free course the helm brings her round under way (hull_course.dm).
+			if (craft.course_free())
+				craft.steer_course(dir2angle(heading))
+				craft.ledger?.note_storm_pilot(H)
+				craft.crew_message(SPAN_NOTICE("[H] at the tiller: bring her round to the [dir2text(heading)].[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
 				return
 			if (!craft.order_turn(heading))
 				to_chat(H, SPAN_WARNING("She cannot come about here: [craft.last_refusal]."))

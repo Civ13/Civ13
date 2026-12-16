@@ -138,8 +138,16 @@ class Storm(unittest.TestCase):
     def test_only_accepted_recent_helm_commands_assign_a_pilot(self):
         tiller = (ROOT / 'code/modules/naval/built_hull.dm').read_text()
         helm = body('/obj/structure/hull_tiller/proc/helm_choice(', tiller)
-        self.assertEqual(helm.count('note_storm_pilot(H)'), 2)
-        self.assertLess(helm.index('if (!craft.order_turn(heading))'), helm.index('note_storm_pilot(H)'))
+        # Speed and turn orders, plus the rudder and steer-to-course orders of a free course (hull_course.dm).
+        self.assertEqual(helm.count('note_storm_pilot(H)'), 4)
+        turn = helm.index('if (!craft.order_turn(heading))')
+        self.assertLess(turn, helm.index('note_storm_pilot(H)', turn))
+        rudder = helm.index('craft.set_rudder(hull_rudder_value(choice))')
+        self.assertLess(helm.index('if (!craft.course_free())'), rudder)
+        self.assertLess(rudder, helm.index('note_storm_pilot(H)', rudder))
+        steer = helm.index('craft.steer_course(dir2angle(heading))')
+        self.assertLess(helm.index('if (craft.course_free())', helm.index('"Head north", "Head east"')), steer)
+        self.assertLess(steer, helm.index('note_storm_pilot(H)', steer))
         self.assertIn('if (choice in list("Full ahead", "Half ahead", "Slow ahead", "Weigh anchor"))'
                       '\n\t\tcraft.ledger?.note_storm_pilot(H)', helm)
         self.assertIn('else if (choice in list("All stop", "Drop anchor"))'

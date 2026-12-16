@@ -188,3 +188,6 @@
 #define HULL_BILGE_WET_TEXT "Bilge water laps at you down here. She is taking water: pump her out before it rises."
 // hull_bilge_build_refusal's answer when a bilge piece may be built: no other check applies.
 #define HULL_BILGE_BUILD_OK "ok"
+
+/// The rudder orders at a built hull's helm (naval/hull_course.dm), port to starboard.
+#define HULL_RUDDER_ORDERS list("Hard to port", "Port rudder", "Rudder amidships", "Starboard rudder", "Hard to starboard")
