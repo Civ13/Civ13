@@ -101,7 +101,10 @@
 		if(!reply["ok"])
 			announce("The host did not switch games: [host_controls_short(reply["result"]) || "no reason given"].")
 		return
-	fdel("data/host_request.json") // never run late
+	// Never run late, but leave a newer request (an admin's, another vote's) alone.
+	var/list/pending = host_controls_read("data/host_request.json")
+	if(pending && pending["id"] == id)
+		fdel("data/host_request.json")
 	announce("The host did not answer the game mode vote, so the server keeps Team Deathmatch.")
 
 /// TRUE while a battle round is being fought.
