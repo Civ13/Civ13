@@ -98,7 +98,8 @@
 		return null
 	var/datum/craft/C = craft_at(T)
 	if (C && C.body)
-		return C.heading_known() ? null : C.course_angle()
+		// Her decks lie square on her facing, whatever course she holds.
+		return C.heading_known() ? null : (dir2angle(C.body.heading()) || 0)
 	for (var/obj/structure/vehicleparts/frame/F in T)
 		if (istype(F.axis, /obj/structure/vehicleparts/axis/ship))
 			var/obj/structure/vehicleparts/axis/ship/S = F.axis

@@ -164,6 +164,10 @@ var/naval_runtime_error = FALSE
 	// ---- Look Around aboard ----
 	var/turf/deck = locate(26, 8, 2)
 	naval_check(room_exit_direction(NORTH, deck) == "port" && room_exit_direction(EAST, deck) == "forward" && room_exit_direction(WEST, deck) == "aft" && room_exit_direction(SOUTH, deck) == "starboard", "Look Around names her ways out from the bow ([room_exit_direction(NORTH, deck)])")
+	var/datum/craft/held = craft_at(deck)
+	held.course = 135
+	naval_check(room_exit_direction(NORTH, deck) == "port", "on a course off her facing the words still follow her deck ([room_exit_direction(NORTH, deck)])")
+	held.course = null
 	naval_check(context_room_dir_word(deck, locate(28, 10, 2)) == "forward to port", "the room display points from the bow too ([context_room_dir_word(deck, locate(28, 10, 2))])")
 	naval_check(room_exit_direction(NORTH, locate(10, 10, 2)) == "north", "ashore Look Around keeps the compass words")
 	K.forceMove(deck)
