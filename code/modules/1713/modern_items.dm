@@ -1292,6 +1292,15 @@
 	stop_drilling()
 	return ..()
 
+// Output joins only a pile it would stack with: stone found here never tops up
+// stone from another land (stone_origin.dm).
+/// Returns TRUE when new ore_type output made here may be added to pile S.
+/proc/deposit_pile_matches(obj/item/stack/S, ore_type)
+	if (S.type != ore_type)
+		return FALSE
+	var/obj/item/stack/material/stone/stone = S
+	return !istype(stone) || stone.origin == stone_origin_here()
+
 /turf/proc/deposit_small_resource(var/ore_type, var/quantity, var/output_stack_limit = 12)
 	if (!ispath(ore_type, /obj/item/stack) || quantity < 1 || quantity > 5)
 		return FALSE
@@ -1302,13 +1311,13 @@
 	var/free_amount = 0
 	for (var/obj/item/stack/S in T)
 		stack_count++
-		if (S.type == ore_type)
+		if (deposit_pile_matches(S, ore_type))
 			free_amount += max(0, S.max_amount - S.amount)
 	if (stack_count >= output_stack_limit && free_amount < quantity)
 		return FALSE
 	var/remaining = quantity
 	for (var/obj/item/stack/S in T)
-		if (S.type != ore_type)
+		if (!deposit_pile_matches(S, ore_type))
 			continue
 		var/transfer = min(remaining, max(0, S.max_amount - S.amount))
 		S.amount += transfer

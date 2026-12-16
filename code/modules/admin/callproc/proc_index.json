@@ -16930,6 +16930,7 @@
 ":demonstration_trial_result": ["node_id, atom/machine, list/trial", "Returns the result of a demonstration trial for node_id: success, failure or still going."],
 ":demonstration_trial_step": ["node_id, atom/machine, list/trial", "Records one step of a demonstration trial, tracking distance moved by machine."],
 ":demonstrations_in_view": ["mob/living/human/H", "Returns the list of demonstrations H can currently see being carried out."],
+":deposit_pile_matches": ["obj/item/stack/S, ore_type", "Returns TRUE when new ore_type output made here may be added to pile S."],
 ":depot_bearing": ["turf/from, turf/target", "Returns the compass bearing word from one turf to the target, or here when they are the same."],
 ":depot_job_ground": ["turf/T", "Returns TRUE when T is clear outdoor ground suitable for a depot job."],
 ":depth_charge_drop_problem": ["turf/T", "Returns the reason a depth charge cannot be dropped on T (not open water, or a hull is there), or null when it can."],

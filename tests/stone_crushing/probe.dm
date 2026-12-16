@@ -133,7 +133,17 @@ var/crush_runtime_error = FALSE
 	crush_check(kind == "stack:stone@[MAP_NOMADS_EARTH_OCEANIA]" && istype(arrived) && arrived.amount == 3 && arrived.origin == MAP_NOMADS_EARTH_OCEANIA, "stone keeps its land through region travel")
 	crush_check(!region_travel_item_path("stack:stone@nowhere", 1) && region_travel_item_path("stack:stone@", 1) == /obj/item/stack/material/stone, "travel accepts only known lands")
 	qdel(arrived)
-	qdel(far)
+	var/turf/output = locate(10, 10, 1)
+	far.forceMove(output)
+	var/before = far.amount
+	output.deposit_small_resource(/obj/item/stack/material/stone, 2)
+	var/local = 0
+	for (var/obj/item/stack/material/stone/S in output)
+		if (S != far)
+			local += S.amount
+	crush_check(far.amount == before && local == 2, "machine output never tops up stone from another land")
+	for (var/obj/item/stack/material/stone/S in output)
+		qdel(S)
 	qdel(half)
 	qdel(sandstone)
 	qdel(stone)
