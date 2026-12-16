@@ -304,7 +304,8 @@ Stand next to the wheel and click it to open the helm. A ship starts with its **
 
 | Control | What it does |
 | --- | --- |
-| **Turn Left / Turn Right** | Turns the ship a quarter turn. This only works **while moving**, at most once every 3 seconds, and fails if another ship or obstacle is in the way. Ordered between tiles, the turn is made as she reaches the next tile, and she swings round smoothly. |
+| **Rudder** | **Hard to port**, **Port rudder**, **Rudder amidships**, **Starboard rudder** and **Hard to starboard**. The rudder turns her bow round to any heading, not just north, east, south and west, but only **while she is moving**. Hard over she turns a quarter of the way round in about 6 seconds, and half over at half that rate. The rudder stays where you set it until someone moves it, so bring it amidships once she points where you want. Past halfway between two sides her hull swings round to face the nearer one, and the steering carries on. |
+| **Turn Left / Turn Right** | Shown instead of the rudder while she tows or is towed. Turns the ship a quarter turn. This only works **while moving**, at most once every 3 seconds, and fails if another ship or obstacle is in the way. |
 | **Reverse** | Sails backwards (astern) on the same heading. Click again to go forwards. |
 | **Anchor** | Drops or lifts the anchor. A ship can't move with the anchor down, and dropping it stops the ship within a tile. |
 | **Sails** | Hoists or takes in the sails on every mast. |
@@ -780,7 +781,8 @@ Click the tiller to sail:
 | --- | --- |
 | **Weigh anchor / Drop anchor** | A new hull lies stopped until her anchor is weighed. See [Anchors and mooring](#anchors-and-mooring) for what holds her |
 | **Slow ahead**, **Half ahead**, **Full ahead**, **All stop** | Under way she creeps smoothly along her heading with every floor, wall, crate and person aboard, and her crew can keep walking her deck as she goes: a tile every **15 seconds** at slow ahead, every **7.5** at half and every **5** at full. Half ahead needs sails, oars or an engine, full ahead needs engines or oars (below) |
-| **Head north / east / south / west** | She comes about around the tiller five seconds later, half a second more for every tile of her length past ten (at most 30 seconds); she swings round smoothly and everything aboard turns with her |
+| **Hard to port**, **Port rudder**, **Rudder amidships**, **Starboard rudder**, **Hard to starboard** | Sets the rudder. Under way her course swings round to any heading, faster the faster she sails and twice as fast hard over. Stopped or at anchor she does not turn. The rudder stays where you set it until you bring it amidships |
+| **Head north / east / south / west** | Puts the rudder over until she lies on that course, then brings it amidships. When her course is more than halfway round to a new side, her hull comes about to face it: five seconds, half a second more for every tile of her length past ten (at most 30 seconds), and everything aboard turns with her |
 | **Sea chart** | Where she is, the ships her lookout sees and every harbour on this sea (see [Harbours and the sea chart](#harbours-and-the-sea-chart)) |
 | **Make for a berth** | Slides her alongside a mooring post within 20 tiles |
 | **Hail a ship** | Calls across to a ship her lookout sees (see [Hails and running dark](#hails-and-running-dark)) |
@@ -1184,6 +1186,21 @@ Instruments carried aboard shorten a voyage. They count anywhere on the ship: ca
 
 Only the best set aboard counts. Use a sextant in the open by day to take a noon sight and learn your latitude. Hold a chronometer in your other hand when you take the sight and you get the longitude as well.
 
+Some instruments find **north** instead. Use one in your hand to read it: aboard, it gives the heading of the vessel you stand on; ashore, it tells you where north lies from the way you face. The finer the instrument, the closer the reading.
+
+| Instrument | Cost | Research | Reading |
+| --- | --- | --- | --- |
+| **Read the Sky** (IC tab) | Nothing | None | The sun by day or the pole star by night, to the nearest of eight points and sometimes a point out. You need the open sky overhead, and cloud or fog hides it |
+| **Lodestone needle** | 1 iron | **Workshops** | The nearest of eight points |
+| **Compass** | 8 iron | **Optics & Instruments** | Sixteen points |
+| **Binnacle compass** | 8 brass | **Optics & Instruments** | Her heading in degrees, to about 11. Set it on deck and click it to read it |
+| **Gyrocompass** | 10 steel | **Naval Aviation** | True north to a degree. Set it on deck and click it to read it |
+
+Two more help you keep track of where she is:
+
+- **Log line** (2 rope, **Optics & Instruments**): use it aboard to pay it out astern. After a few seconds it tells you her speed through the water in knots, and how strong the current is and which way it sets her.
+- **Radio direction finder** (4 electronics, **Naval Aviation**): use it to swing its loop. It gives the bearing of the three nearest radio stations that have been on the air in the last five minutes, up to 200 tiles away. Two bearings from known stations fix where you are.
+
 ### Sea routes
 
 A sea route is the way to one particular land. You know a route to a land your chart shows, to a land someone has settled, and to an island your faction claims or is allowed onto.
@@ -1557,3 +1574,20 @@ A **weather vane** reads the wind on its own spot. Build one by your harbour or 
 | Into the wind (northern wind, heading north): **beating** | About 3.5 times slower, as she tacks back and forth across the wind |
 
 A stronger wind is faster. A gale is the quickest, and with no wind at all sails barely move. A storm overhead blows a gale. These rules apply to outrigger canoes under sail, sailing ships and the sails on a hull you build yourself. If you need to go upwind, oars or an engine are the reliable choice.
+
+## Currents and swell under way
+
+Out at sea the water moves ships too. This applies to a hull you build yourself and to modular ships, while they sail at any heading. Rivers, lakes and fresh water have none of it.
+
+- **The current** runs slowly over deep salt water in broad bands across the map, and the wind adds a little to it. Running with it she goes faster and against it slower. Across her bow it swings her heading the way it sets, more when she sails slowly. A **log line** tells you how strong it is and which way it sets her.
+- **The swell** rolls in from where the wind blows once it is a fresh wind or more. Taken on the side it rocks her bow from side to side, and taken head on it slows her.
+
+So a helmsman has to keep minding the rudder, or she wanders off course.
+
+## Tides
+
+On maps where rivers rise and flood, the sea has tides too. High water comes a little over once every real hour, and low water halfway between. Around new and full moon the tides run higher (spring tides), and between them they run lower (neap tides).
+
+- At high water the sea stands on low land along the shore that it can reach over the ground, from ankle to waist deep. Everything floodwater does applies there: wading, drowned crops, fouled wells, fires put out and loose things floating.
+- Ground the sea can't reach stays dry, such as a hollow behind a ridge. A sea wall of sandbags or a raised bank keeps the land behind it dry.
+- Examine sea water to read the tide: high or low water, whether it is rising or falling and about how long until the turn, and whether it is a spring or neap tide. **Check Movement** names water left by the tide as high tide.
