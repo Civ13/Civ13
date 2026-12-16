@@ -38,14 +38,18 @@
 /obj/structure/vehicleparts/axis/ship/proc/steer_agent_driver()
 	return driver && !driver.client && !steer_any_driver
 
-// The turn keys of a driver aboard, else her rudder, at a ship's rate.
+// The turn keys of a driver aboard, else her rudder, at a ship's rate, and the swing of the sea (naval/sea_currents.dm).
 /obj/structure/vehicleparts/axis/ship/steer_turn_way()
 	var/way = ..()
 	if (!way)
 		way = rudder / 2
-	if (!way)
-		return 0
-	return way * max(1, loaded_turntimer()) / SHIP_STEER_QUARTER
+	if (way)
+		way *= max(1, loaded_turntimer()) / SHIP_STEER_QUARTER
+	return way + ship_sea_turn()
+
+// She rolls faster or slower as the current and the swell take her.
+/obj/structure/vehicleparts/axis/ship/steer_roll(speed)
+	return ..(speed * ship_sea_speed())
 
 // Her quarter turn goes through now, not held for the next square as a turn ordered at the wheel is.
 /obj/structure/vehicleparts/axis/ship/steer_quarter_turn(tdir)

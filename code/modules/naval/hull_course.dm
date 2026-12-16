@@ -77,7 +77,9 @@
 		return FALSE
 	var/rudder_now = course_rudder_now()
 	var/rate = course_turn_rate(rudder_now)
-	if (!rate || elapsed <= 0)
+	// Current and swell swing her too (naval/sea_currents.dm).
+	var/sea = course_sea_yaw()
+	if ((!rate && !sea) || elapsed <= 0)
 		return FALSE
 	if (!isnum(course_float) || orbit_heading_normal(course_float) != course_angle())
 		course_float = course_angle()
@@ -90,8 +92,9 @@
 			rudder = 0
 		else
 			course_float += delta > 0 ? most : -most
-	else
+	else if (rate)
 		course_float += rudder_now > 0 ? most : -most
+	course_float += sea * elapsed / 10
 	course_float = course_float - 360 * round(course_float / 360)
 	var/whole = orbit_heading_normal(course_float)
 	if (whole == course_angle())
