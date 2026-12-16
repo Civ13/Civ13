@@ -177,102 +177,7 @@
 		return FALSE
 	return route_can_move() && get_turf(H) == T
 
-/// Finds a living non-player animal which just attempted a paced bite against this body.
-/datum/agent_character/disconnect/proc/attacking_animal()
-	var/mob/living/human/H = body
-	for (var/mob/living/simple_animal/A in view(1, H))
-		if (A.stat != CONSCIOUS || A.client || A.target_mob != H || !A.uses_paced_bites() || !A.Adjacent(H))
-			continue
-		if (!(A.behaviour in list("hostile", "hunt", "defends")))
-			continue
-		var/attack_at = A.next_melee_attack - A.melee_attack_cooldown()
-		if (A.next_melee_attack > world.time && world.time >= attack_at && world.time - attack_at <= 2 SECONDS)
-			return A
-	return null
-
-/// Take at most one safe step away from an imminent attack. Never follow or strike.
-/datum/agent_character/disconnect/proc/retreat_from_attack(mob/living/simple_animal/A)
-	var/mob/living/human/H = body
-	var/turf/from = get_turf(H)
-	for (var/direction in cardinal)
-		var/turf/T = get_step(from, direction)
-		if (T && get_dist(T, A) > get_dist(from, A) && route_step_safe(T) && click_route_can_step(H, from, T))
-			return route_move(T)
-	return FALSE
-
-/// Watches the whole lease for an animal bite, not only its first step or the bed walk.
-/datum/agent_character/disconnect/proc/guard_lease()
-	set waitfor = FALSE
-	if (guarding)
-		return
-	guarding = TRUE
-	while (still_registered() && world.time < expires_at)
-		sleep(1 SECOND)
-		// The bed walk checks for itself; a body already settling stays in its bed.
-		if (route_running || agent_control.disconnect_bed_settling?[account] || !still_registered())
-			continue
-		var/mob/living/simple_animal/attacker = attacking_animal()
-		if (!attacker)
-			continue
-		agent_control.reload()
-		if (!can_drive(controller))
-			break
-		retreat_from_attack(attacker)
-	guarding = FALSE
-
-/datum/agent_character/disconnect/proc/return_to_assigned_bed()
-	set waitfor = FALSE
-	if (route_running || queue.len || queue_running || !route_can_move())
-		return
-	route_running = TRUE
-	try
-		run_return_route()
-	catch (var/exception/E)
-		route_running = FALSE
-		throw E
-	route_running = FALSE
-
-/datum/agent_character/disconnect/proc/run_return_route()
-	var/mob/living/simple_animal/attacker = attacking_animal()
-	if (attacker)
-		retreat_from_attack(attacker)
-		return
-	var/mob/living/human/H = body
-	if (assigned_bed_here())
-		start_bed_settling()
-		return
-	var/obj/structure/bed/B = visible_assigned_bed()
-	if (!B)
-		return
-	var/turf/goal = get_turf(B)
-	var/assignment = B.persistence_bed_assigned_at
-	var/list/path_storeys = list()
-	var/list/path_stairs = list()
-	var/list/path = click_route_plan(H, get_turf(H), goal, storey_of(B), path_storeys, path_stairs)
-	if (!islist(path) || !path.len || path.len > 12 || path[path.len] != goal)
-		return
-	// Only a walk on the ground: up on a storey or over stairs, they stay put (storey_routes.dm).
-	if (storey_of(H) || (path_storeys.len && (max(path_storeys) != 0 || min(path_storeys) != 0)))
-		return
-	for (var/turf/T in path)
-		if (!route_step_safe(T))
-			return
-	var/last_health = H.health
-	for (var/turf/T in path)
-		if (next_action > world.time)
-			sleep(min(next_action, expires_at) - world.time)
-		agent_control.reload()
-		if (!route_can_move() || QDELETED(B) || B.loc != goal || B.persistence_bed_owner_ckey != owner || B.persistence_bed_assigned_at != assignment)
-			return
-		attacker = attacking_animal()
-		if (attacker)
-			retreat_from_attack(attacker)
-			return
-		if (H.health < last_health - 0.5 || length(click_route_hostiles_near(H)) || !route_move(T))
-			return
-		last_health = H.health
-	if (assigned_bed_here() == B)
-		start_bed_settling()
+// What the body does during the lease (flee, drink, eat, warm up, rest) is in disconnect_needs.dm.
 
 /// Returns the host's designated character controller, if it is currently allowed.
 /datum/agent_control/proc/disconnect_controller()
@@ -318,7 +223,6 @@
 /datum/agent_control/proc/check_disconnect_grace(datum/agent_character/disconnect/C)
 	reload()
 	if (C.can_drive(C.controller))
-		C.return_to_assigned_bed()
 		C.guard_lease()
 
 /// Ends the short action lease without changing an already admitted ordinary sleep timer.
@@ -413,7 +317,7 @@
 		return
 	disconnect_protection_owner = owner
 	disconnect_protection_link = agent_player_discord_link(owner)
-	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. The preview can walk to a nearby visible assigned bed or retreat a step from an attacking animal."))
+	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. If you disconnect, your character runs from animals hunting them, eats or drinks safe food they carry when hungry or thirsty, warms up at a fire in sight and walks to their own bed in sight to sleep."))
 
 #undef AGENT_DISCONNECT_GRACE
 #undef AGENT_DISCONNECT_LEASE
