@@ -62,6 +62,11 @@ var/global/sea_current_phase = null
 	if (wind)
 		east += wind[1] * SEA_WIND_DRIFT
 		north += wind[2] * SEA_WIND_DRIFT
+	// Near the shore the tide runs in and out (flood_tides.dm).
+	var/list/stream = sea_tide_stream_at(T)
+	if (stream)
+		east += stream[1]
+		north += stream[2]
 	return list(east, north)
 
 /// Returns the wind step (0 calm to 4 gale) the swell at T comes from, or 0 where there is no swell.
