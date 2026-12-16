@@ -2960,7 +2960,8 @@ SUITES = {
     # inputs remain shared so they do not suppress other suites' fallback.
     # test_wiki_answers reads the guide copies shipped under UI/player-help-wiki
     # and the question set; both belong to this suite alone.
-    'help_wiki_guides': {'files': ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py'),
+    'help_wiki_guides': {'files': ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
+                                   'tests/player_help/test_hillclimb_eval.py'),
         'paths': ('UI/player-help-wiki/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
             'code/game/mob/living/carbon/human/shit_piss.dm',
             'code/game/mob/living/carbon/human/emotes/emote.dm',
