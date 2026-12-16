@@ -18,7 +18,7 @@ public sealed record Channel(int Schema, string Version, string Url, string Sha2
             !Uri.TryCreate(Url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
             uri.Host != "github.com" || !uri.IsDefaultPort || uri.UserInfo.Length != 0 ||
             uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
-            !uri.AbsolutePath.StartsWith("/Civ13/Civ13/releases/download/", StringComparison.Ordinal) ||
+            !Updater.TrustedReleasePaths.Any(prefix => uri.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal)) ||
             (executable && (!uri.AbsolutePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
                             !System.Version.TryParse(Version, out _))))
             throw new InvalidDataException("Update must have a version, SHA-256 and a Civ13 HTTPS release URL.");
@@ -181,6 +181,32 @@ public static class Updater {
     }
 
     public const string LauncherChannelUrl = "https://raw.githubusercontent.com/Civ13/Civ13/native-launcher-updates/native-launcher-channel.json";
+    // The launcher is moving to its own repository. Until every installed launcher trusts it, releases
+    // come from either home: both channels are read and the newer valid release wins, so the move can
+    // happen at any time without a launcher missing an update or failing its check.
+    public const string ServerManagerChannelUrl = "https://raw.githubusercontent.com/valzargaming/byond-server-manager/native-launcher-updates/native-launcher-channel.json";
+    public static readonly string[] LauncherChannelUrls = [ServerManagerChannelUrl, LauncherChannelUrl];
+    public static readonly string[] TrustedReleasePaths = ["/Civ13/Civ13/releases/download/", "/valzargaming/byond-server-manager/releases/download/"];
+
+    // The newest valid launcher release across both channels. A channel that is missing or broken
+    // is skipped; only when no channel gives a valid release does the check fail, with the first error.
+    public static async Task<Channel> ReadLauncherChannel(ITransport transport, IReadOnlyList<string>? urls = null) {
+        Channel? best = null;
+        Exception? firstError = null;
+        foreach (var url in urls ?? LauncherChannelUrls) {
+            try {
+                var channel = Channel.Read(await transport.Text(url));
+                channel.Validate(true);
+                if (best is null || Version.Parse(channel.Version) > Version.Parse(best.Version)) best = channel;
+            } catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or OperationCanceledException
+                or TimeoutException or JsonException or FormatException or ArgumentException) {
+                firstError ??= e;
+            }
+        }
+        if (best is not null) return best;
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(firstError ?? new InvalidDataException("No launcher update channel.")).Throw();
+        throw new InvalidOperationException();
+    }
     public static FileStream Lock(string root) {
         Directory.CreateDirectory(root);
         try { return new FileStream(Path.Combine(root, "launcher.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
