@@ -212,6 +212,15 @@ var/naval_runtime_error = FALSE
 	naval_check(first in list(0, 90, 180, 270), "a new arrival's camera starts at a quarter turn ([first])")
 	var/mob/living/human/naval_probe/view_walker = new(locate(5, 5, 2))
 	naval_check(camera_align_applies(view_walker), "the camera rule applies to a living body where the map turns it on")
+	// ---- Between the quarters: the map turned back by her drawn tilt ----
+	FS.steer_tilt = 12
+	naval_check(sea_vessel_tilt(FS) == 12 && sea_vessel_tilt(null) == 0, "her drawn tilt is read for the map turn ([sea_vessel_tilt(FS)])")
+	var/datum/orbit_map_turn/sea/sea_turn = new(null)
+	naval_check(sea_turn.clicks == "client" && sea_turn.centre == "middle" && !sea_turn.tell, "the sea map turn leaves clicks to the client and turns about the middle of the view")
+	sea_turn.draw(null, -sea_vessel_tilt(FS))
+	naval_check(sea_turn.angle == -12 && sea_turn.angle_now() == -12, "the map is turned back by her tilt, so her decks stay square on the screen ([sea_turn.angle])")
+	qdel(sea_turn)
+	FS.steer_tilt = 0
 	map.camera_alignment = FALSE
 	naval_check(!camera_align_applies(view_walker), "with the rule off the camera stays north-up")
 	map.camera_alignment = TRUE
