@@ -106,10 +106,17 @@ Prepare everything before anyone presses Update.
    1. Update Gaia and wait until it is loaded or has handed over.
    2. Update the other regions. "mainland not awake and idle" means Gaia has
       not finished yet; offline regions can update anyway since #7772.
-   3. Restart the Gateway from its row (Restart, not Update).
+   3. Restart the Gateway from its row (Restart, not Update). If it is
+      stopped, press Start: Start rebuilds a stale build on NEW before it
+      boots (about a compile's time). Before #9892 Restart on a stopped
+      region was refused and looked like nothing happened.
    4. Ignore any old "Server" row (retired in #7780).
+   Regions left stopped or cold rebuild on NEW the first time they start;
+   their `data/shard-host/build.json` shows the revision they run.
 7. Verify each region's newest world.log names NEW, Gaia reports Kestrel on,
-   and a player can join and travel.
+   and a player can join and travel. world.log keeps every boot, so read the
+   LAST banner (`grep "Welcome BYOND" world.log | tail -1`), never the first
+   (`grep -m1` shows an old build and looks like a failed upgrade).
 
 ## 4. TDM box (Linux)
 
@@ -125,7 +132,12 @@ and shell it runs on (Linux shell on the TDM box, not Windows cmd).
 4. Pull the TDM source, restart the host service, then restart the group.
    Group restart skips the gateway on purpose: restart it with
    `--region gateway`. A stopped region needs `start`, not `restart`.
-5. Verify each region's newest world.log names NEW.
+5. Verify each region's last world.log banner names NEW (logs live in
+   `<tdm root>/<region>/logs/world.log`):
+   `for r in barracks battle gateway; do grep "Welcome BYOND" <tdm root>/$r/logs/world.log | tail -1; done`.
+   A second `restart --region gateway` right after the group restart is
+   refused with "another action is still running": the group restart already
+   covers it.
 
 ## 5. Watch for engine regressions after cutover
 
