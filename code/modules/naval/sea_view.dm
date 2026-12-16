@@ -141,6 +141,13 @@
 	if (dir == NORTH || view_key_routing == world.time)
 		return FALSE
 	var/d = sea_view_key_world_dir(key, dir)
+	// A world east or west release stops turret rotation; for a screen up or down key that rotation is kept.
+	var/list/kept = null
+	if (!press && (key == NORTH || key == SOUTH) && mob)
+		kept = list()
+		for (var/obj/item/turret_controls/C in mob)
+			if (C.is_rotating)
+				kept[C] = C.rotating_dir
 	view_key_routing = world.time
 	switch (d)
 		if (NORTH)
@@ -164,6 +171,11 @@
 			else
 				stopmovingleft()
 	view_key_routing = -1
+	// Set back in the same tick, so the rotation loop already scheduled carries on.
+	for (var/obj/item/turret_controls/C in kept)
+		if (!C.is_rotating)
+			C.is_rotating = TRUE
+			C.rotating_dir = kept[C]
 	screen_key_controls(key, press)
 	return TRUE
 
