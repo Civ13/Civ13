@@ -771,3 +771,11 @@ The heading instruments and readings in `code/modules/naval/sea_heading_instrume
 - **Rule on:** with nothing aboard her heading is unknown; a lodestone needle, binnacle or gyrocompass on deck tells it; a log line does not.
 - **Log line:** no way when stopped, her speed in knots under way, nothing to read ashore.
 - **Direction finder:** hears a transmitting station and not a silent one, nearest first, with its true bearing.
+
+## Mast shadows (`sea_shadows_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/sea_shadows_probe.dm
+```
+
+A 2 by 3 workshop ship with one mast (`code/modules/naval/sea_shadows.dm`): by day the mast shows its silhouette shadow on what draws it and joins the casters, a new sun swaps the shadow, night takes it away, a mast on its own tile carries its own shadow, and a destroyed mast leaves the casters.

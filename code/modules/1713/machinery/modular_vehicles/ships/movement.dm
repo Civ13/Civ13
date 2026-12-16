@@ -35,6 +35,7 @@
 		connected = VP
 		VP.mwheel = src
 		forceMove(VP)
+		sun_mast_shadow_update() // naval/sea_shadows.dm
 		playsound(loc, 'sound/effects/lever.ogg',80, TRUE)
 
 /obj/structure/vehicleparts/movement/sail/attackby(var/obj/item/I, var/mob/living/human/H)
@@ -80,5 +81,7 @@
 
 /obj/structure/vehicleparts/movement/sail/Destroy()
 	sails = null
+	sun_mast_shadow_clear() // naval/sea_shadows.dm
+	LAZYREMOVE(sun_mast_casters, src)
 	visible_message("<span class='danger'>\The [name] gets destroyed!</span>")
 	..()

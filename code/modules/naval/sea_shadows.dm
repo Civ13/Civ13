@@ -1,0 +1,69 @@
+// ============================================================
+// Masts cast sun shadows (docs/sun-and-shadows.md)
+// ------------------------------------------------------------
+// A mast, on a built hull's deck or fitted to a workshop ship's frame, casts
+// its own outline away from the sun the way a bush or rock does (silhouette
+// shadows, sun_shadows.dm), so a sailor who knows the hour can read the sun's
+// bearing off the deck. The shadow rides in the vis_contents of whatever
+// draws the mast (the mast itself on a deck, or the frame it is fitted to), so
+// it moves with the ship. Night takes it away.
+//
+// A mast joins the casters the first time it draws itself (update_icon calls
+// sun_mast_shadow_update), and every sun phase refreshes them all.
+// ============================================================
+
+var/global/list/sun_mast_casters // lazy (GLOBALS RULE)
+
+/obj/structure/vehicleparts/movement/sail
+	var/tmp/obj/effect/sun_tree_shadow/sun_shadow_shown = null
+	var/tmp/atom/movable/sun_shadow_holder = null
+
+/obj/structure/vehicleparts/movement/sail/persistence_runtime_var(key)
+	return key == "sun_shadow_shown" || key == "sun_shadow_holder" || ..()
+
+/// Returns what draws this mast on the map: the mast on a deck, the frame it is fitted to, or null.
+/obj/structure/vehicleparts/movement/sail/proc/sun_shadow_drawer()
+	if (isturf(loc))
+		return src
+	if (istype(loc, /obj/structure/vehicleparts/frame) && isturf(loc.loc))
+		return loc
+	return null
+
+/// Gives this mast the shadow for the current sun. Returns TRUE when it changed.
+/obj/structure/vehicleparts/movement/sail/proc/sun_mast_shadow_update()
+	if (QDELETED(src))
+		return FALSE
+	LAZYINITLIST(sun_mast_casters)
+	sun_mast_casters |= src
+	var/atom/movable/holder = sun_shadow_drawer()
+	var/obj/effect/sun_tree_shadow/want = null
+	if (holder && sun_tree_angles)
+		want = sun_silhouette_shadow_image(icon, icon_state, sun_tree_angles)
+	if (want == sun_shadow_shown && holder == sun_shadow_holder)
+		return FALSE
+	sun_mast_shadow_clear()
+	if (want && holder)
+		holder.vis_contents += want
+		sun_shadow_shown = want
+		sun_shadow_holder = holder
+	return TRUE
+
+/// Takes this mast's shadow off whatever showed it.
+/obj/structure/vehicleparts/movement/sail/proc/sun_mast_shadow_clear()
+	if (sun_shadow_holder && sun_shadow_shown)
+		sun_shadow_holder.vis_contents -= sun_shadow_shown
+	sun_shadow_shown = null
+	sun_shadow_holder = null
+
+/// Swaps every mast's shadow to the current sun (sun_shadows_phase calls it). Returns masts changed.
+/proc/sun_mast_shadows_apply()
+	. = 0
+	if (!sun_mast_casters)
+		return
+	for (var/obj/structure/vehicleparts/movement/sail/S in sun_mast_casters.Copy())
+		if (QDELETED(S))
+			sun_mast_casters -= S
+			continue
+		if (S.sun_mast_shadow_update())
+			.++
+		CHECK_TICK

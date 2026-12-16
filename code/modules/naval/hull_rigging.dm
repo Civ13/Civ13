@@ -65,6 +65,7 @@
 		icon_state = base_icon
 	// A mast with a crow's nest has the same states with the nest drawn on.
 	icon = crows_nest ? 'icons/obj/vehicles/ship_mast_nest.dmi' : initial(icon)
+	sun_mast_shadow_update() // sea_shadows.dm
 
 /obj/structure/vehicleparts/movement/sail/examine(mob/user, distance = -1)
 	. = ..()

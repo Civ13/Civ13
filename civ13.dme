@@ -2349,6 +2349,7 @@
 #include "code\modules\naval\sea_free_heading.dm"
 #include "code\modules\naval\sea_hazards.dm"
 #include "code\modules\naval\sea_names.dm"
+#include "code\modules\naval\sea_shadows.dm"
 #include "code\modules\naval\sea_bearings.dm"
 #include "code\modules\naval\sea_currents.dm"
 #include "code\modules\naval\sea_heading_instruments.dm"
