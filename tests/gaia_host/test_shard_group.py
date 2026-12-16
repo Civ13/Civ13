@@ -5793,3 +5793,74 @@ class SelfHealTests(unittest.TestCase):
         first, second = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{')]
         self.assertIn('L7', [f['id'] for f in first['findings']])
         self.assertEqual({'ok': True, 'healed': True, 'finding': 'L7'}, second)
+
+
+class Ps13GroupTests(unittest.TestCase):
+    """A group hosting Pocket Stronghold 13: its own kinds, no maps, a fortress site per slot."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        (self.base / 'repo').mkdir()
+        self.group = {'group': 'fortress', 'game': 'ps13', 'repository': str(self.base / 'repo'),
+                      'root': str(self.base / 'regions'), 'compiler': 'DreamMaker', 'daemon': 'DreamDaemon',
+                      'git': 'git', 'public_host': '203.0.113.5',
+                      'regions': [{'id': 'lobby', 'name': 'Fortress Lobby', 'kind': 'PS13_LOBBY', 'port': 1740},
+                                  {'id': 'fort1', 'name': 'Fortress 1', 'kind': 'PS13_FORT', 'port': 1741,
+                                   'site': {'seed': 4242, 'river': 'brook', 'roster': ['someone']}}]}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def load(self, **changes):
+        group = json.loads(json.dumps(self.group))
+        for key, value in changes.items():
+            if key.startswith('fort_'):
+                group['regions'][1][key[5:]] = value
+            else:
+                group[key] = value
+        path = self.base / 'group.json'
+        path.write_text(json.dumps(group))
+        return shard_group.load_group(path)
+
+    def test_a_ps13_group_loads_with_its_own_kinds_and_no_maps(self):
+        group = self.load()
+        self.assertEqual(('ps13', 'lobby'), (group['game'], group['mainland']))
+        self.assertIn('PS13_LOBBY', shard_group.ALWAYS_UP_KINDS, 'the lobby stays up like the gateway')
+        for pattern, changes in (('game must be one of', {'game': 'df'}),
+                                 ('kind must be one of PS13_LOBBY, PS13_FORT', {'fort_kind': 'SURFACE'}),
+                                 ('generates its levels', {'fort_map': 'maps/x.dmm'}),
+                                 ('unknown setting', {'fort_site': {'magma': True}}),
+                                 ('wrong type', {'fort_site': {'seed': 'abc'}}),
+                                 ('roster must list ckeys', {'fort_site': {'roster': ['Some One']}}),
+                                 ('mainland of a ps13 group', {'mainland': 'fort1'}),
+                                 ('mines is a Civ13 setting', {'mines': True}),
+                                 ('compile_source_region is a Civ13 setting', {'compile_source_region': 'lobby'})):
+            with self.subTest(pattern=pattern), self.assertRaisesRegex(ValueError, pattern):
+                self.load(**changes)
+        civ13 = dict(self.group, game='civ13')
+        path = self.base / 'civ13.json'
+        path.write_text(json.dumps(civ13))
+        with self.assertRaisesRegex(ValueError, 'kind must be one of SURFACE'):
+            shard_group.load_group(path)
+
+    def test_a_fortress_slot_tree_gets_its_site_generation_and_a_plain_dme(self):
+        group = self.load()
+        for region in group['regions']:
+            path = self.base / region['id']
+            (path / 'cfg').mkdir(parents=True)
+            (path / 'cfg' / 'config.txt').write_text('$include game_options.txt\nSERVERNAME Pocket Stronghold 13\n')
+            (path / 'tgstation.dme').write_text('#include "code/world.dm"\r\n', newline='')
+            (path / 'cfg' / 'fortress.json').write_text('{"seed": 1}')
+            with mock.patch.object(shard_group, 'checkout_revision', return_value=(0, '')):
+                shard_group.prepare_tree(group, region, path, REVISION, None, 'git')
+        fort, lobby = self.base / 'fort1', self.base / 'lobby'
+        self.assertEqual({'seed': 4242, 'river': 'brook', 'roster': ['someone']},
+                         json.loads((fort / 'cfg' / 'fortress.json').read_text()))
+        config = (fort / 'cfg' / 'config.txt').read_text()
+        self.assertIn('ENABLE_GENERATION', config.splitlines())
+        self.assertIn('PERSISTENT_WORLD', config.splitlines())
+        self.assertIn('SERVERNAME Pocket Stronghold 13', config)
+        self.assertEqual('#include "code/world.dm"\r\n', (fort / 'region.dme').read_bytes().decode())
+        self.assertFalse((lobby / 'cfg' / 'fortress.json').exists(), 'the lobby has no fortress site')
+        self.assertNotIn('ENABLE_GENERATION', (lobby / 'cfg' / 'config.txt').read_text())
