@@ -42,11 +42,10 @@ def fixtures(paths=('README.md',)):
                     selection_sha256=ci.digest(plan))
     requirement = ci.toolchain.load()
     archive = requirement['linux']
-    compiler['acquisition'] = dict(version=requirement['version'], platform='linux', url=archive['repositoryRelease']['url'],
+    compiler['acquisition'] = dict(version=requirement['version'], platform='linux', url=archive['communityMirrorUrl'],
         sha256=archive['sha256'], bytes=archive['bytes'], integritySource=requirement['integritySource'],
-        source='repository-release', requested_source='repository-release', upstream_source='repository-release',
-        upstream_url=archive['repositoryRelease']['url'], cache_key=ci.toolchain.cache_key(requirement, 'linux'), cache_status='miss',
-        repository_release=deepcopy(archive['repositoryRelease']))
+        source='community-mirror', requested_source='community-mirror', upstream_source='community-mirror',
+        upstream_url=archive['communityMirrorUrl'], cache_key=ci.toolchain.cache_key(requirement, 'linux'), cache_status='miss')
     jobs = {name: {'result': 'success'} for name in ('changes', 'baseline', 'evidence-checker', 'build')}
     jobs['extraction-instances'] = {'result': 'skipped'}
     return plan, baseline, compiler, jobs
@@ -1975,20 +1974,20 @@ class AggregateTests(unittest.TestCase):
             with self.subTest(acquisition=bad):
                 self.assertIn('Missing/invalid exact-source BYOND acquisition receipt', ci.aggregate(plan, baseline, compiler, jobs, False))
 
-    def test_selected_compilation_binds_release_identity_even_with_valid_compiler_outcome(self):
+    def test_selected_compilation_binds_mirror_source_even_with_valid_compiler_outcome(self):
         plan, baseline, compiler, jobs = fixtures()
         plan['compile']['selected'] = True
         compiler.update(selected=True, status='passed', step_outcome='success')
         baseline['selection_sha256'] = compiler['selection_sha256'] = ci.digest(plan)
         self.assertEqual(ci.aggregate(plan, baseline, compiler, jobs, False), [])
-        for key in compiler['acquisition']['repository_release']:
+        for key, value in (('upstream_url', 'https://example.com/byond.zip'), ('url', None), ('source', 'repository-release')):
             invalid = deepcopy(compiler)
-            invalid['acquisition']['repository_release'][key] = None
+            invalid['acquisition'][key] = value
             with self.subTest(key=key):
                 self.assertIn('Missing/invalid exact-source BYOND acquisition receipt',
                               ci.aggregate(plan, baseline, invalid, jobs, False))
         invalid = deepcopy(compiler)
-        del invalid['acquisition']['repository_release']
+        invalid['acquisition']['repository_release'] = {}
         self.assertIn('Missing/invalid exact-source BYOND acquisition receipt',
                       ci.aggregate(plan, baseline, invalid, jobs, False))
 

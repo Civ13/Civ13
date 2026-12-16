@@ -20,7 +20,7 @@ class WorkflowContracts(unittest.TestCase):
         self.assertLess(body.index('review_scope()['), body.index('dpkg --add-architecture i386'))
         self.assertIn('test "$REVIEWED_HEAD" = "$EVENT_HEAD"', body)
         self.assertIn('--expected-head "$REVIEWED_HEAD" --expected-scope-sha256 "$REVIEWED_SCOPE"', body)
-        self.assertIn('--source repository-release', body)
+        self.assertIn('--source community-mirror', body)
         self.assertIn('scripts/byond_runtime.py --byond-bin', body)
         for forbidden in ('travis_pre_byond.sh', 'make here', 'build-crafting-atlas.py', 'DreamMaker -max_errors 0 civ13.dme'):
             self.assertNotIn(forbidden, body)

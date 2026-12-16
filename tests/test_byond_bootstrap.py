@@ -205,8 +205,8 @@ exit 0
             with self.subTest(compiler_status=compiler_status, line=line, tee_status=tee_status):
                 # Neither timeout nor a compiler executable is invoked. These
                 # shell functions emit fixed synthetic text and return statuses.
-                stub = ('byond_version=516.1689\ntimeout() { shift 3; "$@"; }\n'
-                        f'DreamMaker() {{ printf "%s\\n" "DM compiler version 516.1689" "{line}"; return {compiler_status}; }}\n')
+                stub = ('byond_version=516.1690\ntimeout() { shift 3; "$@"; }\n'
+                        f'DreamMaker() {{ printf "%s\\n" "DM compiler version 516.1690" "{line}"; return {compiler_status}; }}\n')
                 if tee_status:
                     stub += f'tee() {{ cat > /dev/null; return {tee_status}; }}\n'
                 with tempfile.TemporaryDirectory() as temporary:
@@ -365,7 +365,7 @@ class ManualCanonicalProfileTests(unittest.TestCase):
 
     def test_component_wrong_banner_and_warning_stop_before_daemon(self):
         for log in ('DM compiler version 516.1681\nrecipes.dmb - 0 errors, 0 warnings\n',
-                    'DM compiler version 516.1689\nrecipes.dmb - 0 errors, 1 warnings\n'):
+                    'DM compiler version 516.1690\nrecipes.dmb - 0 errors, 1 warnings\n'):
             with self.subTest(log=log), tempfile.TemporaryDirectory() as temp:
                 self.root = Path(temp); self.events = []
                 with self.assertRaises(RuntimeError): self.component(build=log)
@@ -480,7 +480,7 @@ class ManualCanonicalProfileTests(unittest.TestCase):
             self.assertIn('workflow_dispatch:', source)
             for denied in ('pull_request:', 'push:', 'workflow_call:', 'BYOND_MINOR:', 'legacy-fixture'):
                 self.assertNotIn(denied, source)
-            self.assertIn('BYOND_ARCHIVE_SOURCE: repository-release', source)
+            self.assertIn('BYOND_ARCHIVE_SOURCE: community-mirror', source)
             self.assertIn('run: bash scripts/travis_pre_byond.sh', source)
             self.assertIn('if: always()', source)
             self.assertIn('${{ github.run_attempt }}', source)

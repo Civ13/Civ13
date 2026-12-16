@@ -6,7 +6,7 @@ executed while preparing it. The shipped `toolchain.json` is deliberately
 unresolved and fails admission. The active proposal targets 516.1688, matching
 `tools/byond/version.json`. Its archive/compiler/daemon hashes come from reading
 the already retained 1688 archive and bounded static inspection. They match the
-central official-observed pin and repository-release metadata; neither is a
+central official-observed pin and community-mirror metadata; neither is a
 publisher-signed checksum. No download, extraction or member execution was needed.
 Historical 1681 inventories and consumed pilots remain separate evidence.
 Never invoke the old CI bootstrap as the bounded executor.

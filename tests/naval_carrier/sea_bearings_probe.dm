@@ -184,6 +184,39 @@ var/naval_runtime_error = FALSE
 	naval_check(sea_hidden_bow_at(locate(50, 21, 2)) == 0 && room_exit_direction(NORTH, locate(50, 21, 2)) == "forward", "going astern her bow and Look Around stay the same ([sea_hidden_bow_at(locate(50, 21, 2))])")
 	FS.reverse = FALSE
 
+	// ---- The camera that follows the vessel (sea_view.dm) ----
+	naval_check(sea_view_key_world_dir(NORTH, NORTH) == NORTH && sea_view_key_world_dir(NORTH, EAST) == EAST && sea_view_key_world_dir(WEST, EAST) == NORTH && sea_view_key_world_dir(EAST, WEST) == NORTH && sea_view_key_world_dir(NORTH, SOUTH) == SOUTH, "movement keys go the way they point on a turned screen")
+	var/turf/view_deck = locate(50, 21, 2)
+	naval_check(sea_vessel_at(view_deck) == FS && sea_vessel_facing(FS) == NORTH && isnull(sea_vessel_at(locate(60, 40, 2))), "the vessel under a deck tile is found, and none on open water")
+	var/datum/sea_view/V = new
+	naval_check(V.camera_up(view_deck) == 0, "aboard, the screen shows her bow up by default")
+	V.turn_view(view_deck, 1)
+	naval_check(V.picked == 90 && V.camera_up(view_deck) == 270, "turning the view clockwise aboard draws her bow to the right: west at the top ([V.picked], [V.camera_up(view_deck)])")
+	var/turf/swim = locate(60, 40, 2)
+	naval_check(V.camera_up(swim) == 270, "off her in the water the camera keeps its angle ([V.camera_up(swim)])")
+	V.turn_view(swim, 1)
+	naval_check(V.camera_up(swim) == 180, "off a vessel, turning the view clockwise brings what lay left to the top ([V.camera_up(swim)])")
+	V.turn_view(swim, -1)
+	naval_check(V.camera_up(locate(5, 5, 2)) == 270, "ashore the camera still keeps its angle ([V.camera_up(locate(5, 5, 2))])")
+	FS.dir = EAST
+	naval_check(V.camera_up(view_deck) == 0, "a ship facing east drawn bow right puts north at the top ([V.camera_up(view_deck)])")
+	V.picked = 0
+	naval_check(V.camera_up(view_deck) == 90, "a ship facing east drawn bow up puts east at the top ([V.camera_up(view_deck)])")
+	FS.steer_facing = TRUE
+	FS.steer_side = SOUTH
+	naval_check(V.camera_up(view_deck) == 180, "while she faces the way of a tile step the camera keeps her own facing ([V.camera_up(view_deck)])")
+	FS.steer_facing = FALSE
+	FS.dir = NORTH
+	var/datum/sea_view/fresh = new
+	var/first = fresh.camera_up(locate(5, 5, 2))
+	naval_check(first in list(0, 90, 180, 270), "a new arrival's camera starts at a quarter turn ([first])")
+	var/mob/living/human/naval_probe/view_walker = new(locate(5, 5, 2))
+	naval_check(camera_align_applies(view_walker), "the camera rule applies to a living body where the map turns it on")
+	map.camera_alignment = FALSE
+	naval_check(!camera_align_applies(view_walker), "with the rule off the camera stays north-up")
+	map.camera_alignment = TRUE
+	qdel(view_walker)
+
 /proc/naval_run()
 	try
 		naval_checks()

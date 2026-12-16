@@ -24,6 +24,12 @@ var/scenarios = 0
 // adapted; the released-key bodies and controller callbacks remain production.
 /datum/movement_client
 	var/mob/mob
+/// Human input reclaims an agent-driven body in production (agent_control); nothing to reclaim here.
+/datum/movement_client/proc/agent_human_input()
+	return
+/// The view is never turned here (naval/sea_view.dm): keys go the way they point.
+/datum/movement_client/proc/view_key_turned(key, press)
+	return FALSE
 /mob
 	var/movement_eastwest
 	var/movement_northsouth
