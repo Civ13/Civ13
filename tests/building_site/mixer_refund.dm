@@ -56,7 +56,7 @@ var/mixer_probe_runtime_error = FALSE
 
 	var/obj/item/stack/ore/quicklime/old_lime = new(site, 45, FALSE)
 	new /obj/item/stack/ore/glass(site, 12, FALSE)
-	new /obj/item/stack/material/stone(site, 4, FALSE)
+	var/obj/item/stack/material/stone/old_stone = new(site, 4, FALSE)
 	var/obj/item/weapon/hammer/hammer = new
 	mixer_probe_check(worker.put_in_r_hand(hammer), "worker holds the hammer")
 	worker.a_intent = I_HARM
@@ -72,7 +72,7 @@ var/mixer_probe_runtime_error = FALSE
 	var/sand_on_ground = mixer_probe_units(site, /obj/item/stack/ore/glass)
 	mixer_probe_check(lime_on_ground == 53 && old_lime.amount == 50, "lime fills the old pile and conserves overflow ([lime_on_ground] on the ground)")
 	mixer_probe_check(sand_on_ground == 19, "all unused sand joins the old pile ([sand_on_ground] on the ground)")
-	mixer_probe_check(mixer_probe_units(site, /obj/item/stack/material/stone) == 13 && !mixer_probe_units(site, /obj/item/stack/material/stone/quarried), "refunded stone joins the stone pile as ordinary stone blocks")
+	mixer_probe_check(old_stone.amount == 13 && mixer_probe_units(site, /obj/item/stack/material/stone) == 13 && !mixer_probe_units(site, /obj/item/stack/material/stone/quarried), "refunded stone joins the old stone pile")
 	usr = null
 
 /world/New()

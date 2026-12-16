@@ -37,8 +37,13 @@ var/global/list/transfer_trade_posts = list()
 		if(S.type == transfer_trade_goods[kind]) return kind
 	return null
 
+// The stack a kind collects as. Holdings credited before all stone became one
+// kind are still "quarried stone".
+/proc/transfer_trade_path(kind)
+	return transfer_trade_goods[kind] || (kind == "quarried stone" ? /obj/item/stack/material/stone : null)
+
 /proc/transfer_trade_max(kind)
-	var/obj/item/stack/path = transfer_trade_goods[kind]
+	var/obj/item/stack/path = transfer_trade_path(kind)
 	if(!path) return 0
 	return min(TRADE_POST_MAX_AMOUNT, initial(path.max_amount))
 
@@ -188,7 +193,7 @@ var/global/list/transfer_trade_posts = list()
 /obj/structure/transfer_trade_post/proc/collect_goods(owner, kind)
 	var/key = "[owner]|[kind]"
 	var/have = holdings[key]
-	var/obj/item/stack/path = transfer_trade_goods[kind]
+	var/obj/item/stack/path = transfer_trade_path(kind)
 	if(!path || !isnum(have) || have < 1) return 0
 	var/take = min(have, transfer_trade_max(kind))
 	if(have - take > 0)

@@ -72,11 +72,8 @@ var/yield_high = FALSE
 	if (index)
 		mask[index] = TRUE
 	return mask
-// The type a find counts as. Stone from old saves is a stone subtype
-// (blast_quarry.dm) and counts as stone.
+// The type a find counts as: its exact type, so mining must drop plain stone.
 /proc/yield_counted_type(obj/item/stack/S)
-	if (S.type == /obj/item/stack/material/stone/quarried)
-		return /obj/item/stack/material/stone
 	return S.type
 /proc/yield_units(turf/T, expected)
 	var/amount = 0
