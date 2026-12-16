@@ -12,7 +12,7 @@
 //   of the current, for dead reckoning.
 // - Gyrocompass (Naval Aviation, WW2): true north to a degree.
 // - Radio direction finder (Naval Aviation, WW2): the bearing of every radio
-//   transmitter in reach; two bearings fix her place.
+//   station heard transmitting lately; two bearings fix her place.
 //
 // Any heading instrument aboard tells her crew her heading where the map hides
 // north at sea (sea_bearings.dm). The sprites borrow existing art for now.
@@ -21,6 +21,7 @@
 #define SEA_SKY_PRECISION 45
 #define SEA_SKY_ERROR 15
 #define SEA_RDF_RANGE 200
+#define SEA_RDF_HEARD (5 MINUTES)
 
 /// Returns how finely A tells a heading, in degrees, or 0 when it tells none.
 /proc/sea_heading_precision(atom/movable/A)
@@ -205,30 +206,44 @@
 
 /obj/item/navigation_instrument/direction_finder
 	name = "radio direction finder"
-	desc = "A receiver with a turning loop aerial. Swung until a station fades to nothing, the loop points along its bearing; two bearings fix where you are."
+	desc = "A receiver with a turning loop aerial. Swung while a station is on the air until it fades to nothing, the loop points along its bearing; two bearings fix where you are."
 	icon = 'icons/obj/device.dmi'
 	icon_state = "portable_radio"
 	w_class = ITEM_SIZE_NORMAL
 	slot_flags = 0
 
-/// Returns the radio transmitters a direction finder at T can hear: list of list(frequency, bearing, distance), nearest first.
+// Stations a direction finder can take a bearing on: radios heard transmitting lately, as radio -> world.time.
+var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
+
+/// Notes that radio R has just transmitted, so a direction finder can take its bearing (radio_broadcast calls it).
+/proc/sea_rdf_heard(obj/R)
+	if (!isobj(R))
+		return
+	LAZYINITLIST(sea_rdf_stations)
+	sea_rdf_stations[R] = world.time
+
+/// Returns the stations a direction finder at T can hear: list of list(frequency, bearing, distance), nearest first.
 /proc/sea_radio_bearings(turf/T, range = SEA_RDF_RANGE)
 	var/list/found = list()
-	if (!T)
+	if (!T || !sea_rdf_stations)
 		return found
-	for (var/obj/structure/radio/R in world)
-		if (!R.transmitter || !R.transmitter_on || R.z != T.z || !R.on)
+	for (var/obj/R in sea_rdf_stations.Copy())
+		if (QDELETED(R) || world.time - sea_rdf_stations[R] > SEA_RDF_HEARD)
+			sea_rdf_stations -= R
 			continue
-		var/distance = get_dist(T, R)
+		var/turf/at = get_turf(R)
+		if (!at || at.z != T.z)
+			continue
+		var/distance = get_dist(T, at)
 		if (distance < 1 || distance > range)
 			continue
-		var/list/entry = list(R.freq, sea_bearing_angle(T, get_turf(R)), distance)
-		var/at = 1
+		var/list/entry = list(R:freq, sea_bearing_angle(T, at), distance)
+		var/index = 1
 		for (var/list/other in found)
 			if (other[3] > distance)
 				break
-			at++
-		found.Insert(at, list(entry))
+			index++
+		found.Insert(index, list(entry))
 	return found
 
 /obj/item/navigation_instrument/direction_finder/attack_self(mob/user)
@@ -238,7 +253,7 @@
 	var/turf/T = get_turf(user)
 	var/list/found = sea_radio_bearings(T)
 	if (!found.len)
-		to_chat(user, SPAN_WARNING("No station comes in."))
+		to_chat(user, SPAN_WARNING("No station has been on the air lately."))
 		return
 	var/bow = sea_bow_under(user)
 	var/true_north = !sea_bow_up_rule() || sea_carries_heading_instrument(user)
@@ -258,3 +273,4 @@
 #undef SEA_SKY_PRECISION
 #undef SEA_SKY_ERROR
 #undef SEA_RDF_RANGE
+#undef SEA_RDF_HEARD

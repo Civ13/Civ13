@@ -250,6 +250,7 @@ var/global/FREQM = rand(101,120)
 	// source is set when a circuit asked for the broadcast, so it cannot hear
 	// itself. This has to run before the human listeners: they may delete R.
 	wiremod_radio_heard(R:freq, msg, speaker, source, R)
+	sea_rdf_heard(R) // a direction finder can take its bearing (naval/sea_heading_instruments.dm)
 	var/list/tried_mobs = list()
 
 	for (var/mob/living/human/hearer in human_mob_list)

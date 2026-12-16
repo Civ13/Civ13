@@ -148,15 +148,17 @@ var/naval_runtime_error = FALSE
 	R.transmitter_on = TRUE
 	R.on = TRUE
 	R.freq = 240
+	sea_rdf_heard(R)
 	var/obj/structure/radio/quiet = new(locate(26, 40, 2))
 	quiet.transmitter = TRUE
 	var/list/found = sea_radio_bearings(get_turf(sailor))
-	naval_check(found.len == 1 && found[1][1] == 240 && found[1][2] == 90, "the direction finder hears the station east of her, not the silent one ([found.len], [found.len ? found[1][2] : "-"])")
+	naval_check(found.len == 1 && found[1][1] == 240 && found[1][2] == 90, "the direction finder hears the station on the air east of her, not the silent one ([found.len], [found.len ? found[1][2] : "-"])")
 	var/obj/structure/radio/near = new(locate(26, 18, 2))
 	near.transmitter = TRUE
 	near.transmitter_on = TRUE
 	near.on = TRUE
 	near.freq = 180
+	sea_rdf_heard(near)
 	found = sea_radio_bearings(get_turf(sailor))
 	naval_check(found.len == 2 && found[1][1] == 180 && found[1][2] == 0, "nearest station first ([found.len ? found[1][1] : "-"])")
 	map.camera_alignment = FALSE
