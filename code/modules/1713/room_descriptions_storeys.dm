@@ -149,7 +149,7 @@ var/global/list/room_storey_routes = null
 					continue
 				var/key = room_storey_exit_key(N, storey)
 				if (!exits[key])
-					exits[key] = list("[room_exit_direction(dir)] [door.name]", N)
+					exits[key] = list("[room_exit_direction(dir, T)] [door.name]", N)
 					if (length(exits) >= max_exits)
 						return
 	// Up on a storey, each side where the boards stop over open floor is a way
@@ -166,7 +166,7 @@ var/global/list/room_storey_routes = null
 				continue
 			var/key = "[room_storey_exit_key(T, storey)],[dir]"
 			if (!exits[key])
-				exits[key] = list("open edge [room_exit_direction(dir)]", T)
+				exits[key] = list("open edge [room_exit_direction(dir, T)]", T)
 				if (length(exits) >= max_exits)
 					return
 			break

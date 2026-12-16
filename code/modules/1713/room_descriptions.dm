@@ -204,8 +204,12 @@ var/global/list/region_look_around_cache = null
 /proc/room_exit_key(turf/T)
 	return "[T.x],[T.y],[T.z]"
 
-/// Returns the plain direction word for dir, such as north.
-/proc/room_exit_direction(dir)
+/// Returns the plain direction word for dir, such as north. Aboard a vessel on turf at whose crew cannot tell north, the word is told from her bow, such as port (naval/sea_bearings.dm).
+/proc/room_exit_direction(dir, turf/at)
+	if (at)
+		var/bow = sea_hidden_bow_at(at)
+		if (!isnull(bow))
+			return sea_bow_dir_word(bow, dir)
 	switch (dir)
 		if (NORTH) return "north"
 		if (SOUTH) return "south"
@@ -238,7 +242,7 @@ var/global/list/region_look_around_cache = null
 				continue
 			var/key = room_exit_key(N)
 			if (!.[key])
-				.[key] = list("[room_exit_direction(dir)] [door.name]", N)
+				.[key] = list("[room_exit_direction(dir, T)] [door.name]", N)
 				if (length(.) >= ROOM_DESC_EXITS)
 					return
 	for (var/turf/T in tiles)

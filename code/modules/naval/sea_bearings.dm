@@ -92,6 +92,40 @@
 /proc/sea_bow_up_word(bow_angle, angle)
 	return dir2text(angle2dir(orbit_heading_normal(angle - bow_angle))) || "north"
 
+/// Returns the bow heading of the vessel on T where her crew cannot tell north (the map hides it at sea and no heading instrument is aboard), or null.
+/proc/sea_hidden_bow_at(turf/T)
+	if (!T || !sea_bow_up_rule())
+		return null
+	var/datum/craft/C = craft_at(T)
+	if (C && C.body)
+		return C.heading_known() ? null : C.course_angle()
+	for (var/obj/structure/vehicleparts/frame/F in T)
+		if (istype(F.axis, /obj/structure/vehicleparts/axis/ship))
+			var/obj/structure/vehicleparts/axis/ship/S = F.axis
+			return S.heading_known() ? null : S.ship_sail_angle()
+	return null
+
+/// Returns the word aboard for direction dir from a bow pointing at bow_angle: forward, aft, port or starboard; with fine, also the four between, such as forward to port.
+/proc/sea_bow_dir_word(bow_angle, dir, fine = FALSE)
+	var/off = orbit_heading_delta(bow_angle, dir2angle(dir))
+	var/side = off > 0 ? "starboard" : "port"
+	off = abs(off)
+	if (fine)
+		if (off <= 22.5)
+			return "forward"
+		if (off <= 67.5)
+			return "forward to [side]"
+		if (off <= 112.5)
+			return side
+		if (off <= 157.5)
+			return "aft to [side]"
+		return "aft"
+	if (off <= 45)
+		return "forward"
+	if (off >= 135)
+		return "aft"
+	return side
+
 // ---- What the Status tab says of the wind -------------------------------------
 
 /// Returns the bow heading in degrees of the vessel M stands on, or null.
