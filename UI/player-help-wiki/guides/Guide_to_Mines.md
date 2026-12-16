@@ -18,7 +18,7 @@ Ore is richer the deeper a floor lies below the surface, so a deep shaft, dug fr
 
 1. Hold **10 wood planks** in one hand and a **shovel** in the other.
 2. Stand where the kind of mine you want is allowed, on ground you can dig with nothing standing on it.
-3. Use the shovel and pick **Tunnel**, then **Mine head**.
+3. Use the shovel and pick **Mine Head**. On a land, the shovel lists it only where a mine head may be dug.
 
 For a deep shaft in the rock, dig [galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock) down to 25 storeys under the ground or deeper. Stand on a gallery floor with nothing built on it and no water standing there, hold **10 wood planks** in one hand and use a **pickaxe** in the other, then pick **Mine head** instead of **Cut steps**. The head stands on that storey, and only someone on that storey can use it.
 

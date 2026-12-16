@@ -1522,6 +1522,7 @@ SUITES = {
                            'tests/gaia_host/test_relay.py',
                            'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
                            'tests/gaia_host/test_ruin_slots.py',
+                           'tests/gaia_host/test_ps13_slots.py',
                            'tests/gaia_host/test_underground_migration.py',
                            'tests/gaia_host/test_group_deploy.py',
                            'tests/gaia_host/test_stream_leftovers.py'),
@@ -3449,8 +3450,9 @@ SUITES = {
     # conservative all-suite fallback remains intact.
     'sawmill': {'files': ('tests/sawmill/test_contract.py',
                            'tests/test_atlas_navigation.py',
-                           'tests/player_help/test_recipe_context.py'), 'paths': (
-        'tests/sawmill/',)},
+                           'tests/player_help/test_recipe_context.py'),
+                'timeout': 120,  # ran 29.8 s against the 30 s default on 2026-12-16
+                'paths': ('tests/sawmill/',)},
     # Keep shared game sources unmapped where they previously selected the
     # all-suite fallback; persistence was already mapped by existing suites.
     'water_treatment': {'files': ('tests/stone_boiling/test_source.py',

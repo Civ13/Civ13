@@ -17016,6 +17016,7 @@
 ":dug_underground_open_below": ["mob/living/human/user, turf/here, open, depth = 1", "Opens or closes the hole in the level below here at depth. Returns TRUE on success."],
 ":dug_underground_rock": ["turf/surface, depth = 1", "Returns the rock turf type used underground below surface at the given depth."],
 ":dug_underground_seed": ["", "Returns the seed text used to generate this map's underground."],
+":dug_underground_steps_instead": ["mob/user", "Returns TRUE where the shovel digs down by cellar steps instead of a tunnel."],
 ":dug_underground_surface_blocked": ["turf/above", "Returns TRUE when the surface turf above cannot be dug through."],
 ":dug_underground_tunnel": ["mob/living/human/user", "Lets user start digging a tunnel from where they stand. Returns TRUE if it handled the action."],
 ":dug_underground_tunnel_down": ["mob/living/human/user, turf/floor/here, depth = 1", "Digs a shaft down from here to depth for user. Returns TRUE if it handled the action."],

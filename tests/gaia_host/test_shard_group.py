@@ -5864,6 +5864,31 @@ class Ps13GroupTests(unittest.TestCase):
         self.assertEqual('#include "code/world.dm"\r\n', (fort / 'region.dme').read_bytes().decode())
         self.assertFalse((lobby / 'cfg' / 'fortress.json').exists(), 'the lobby has no fortress site')
         self.assertNotIn('ENABLE_GENERATION', (lobby / 'cfg' / 'config.txt').read_text())
+        self.assertIn('FORTRESS_ROLE lobby', (lobby / 'cfg' / 'config.txt').read_text().splitlines())
+        self.assertIn('FORTRESS_ROLE fort', config.splitlines())
+        self.assertIn('FORTRESS_PUBLIC_ADDRESS 203.0.113.5', config.splitlines())
+
+    def test_a_lent_slot_keeps_the_fortress_the_host_gave_it(self):
+        group = self.load(fort_site=None)
+        region = group['regions'][1]
+        self.assertTrue(shard_group.ps13_slots.is_slot(region))
+        path = self.base / 'fort1'
+        (path / 'cfg').mkdir(parents=True)
+        (path / 'cfg' / 'fortress.json').write_text('{"fortress_id": "a1b2c3d4"}')
+        shard_group.ps13_config(group, region, path)
+        self.assertEqual('{"fortress_id": "a1b2c3d4"}', (path / 'cfg' / 'fortress.json').read_text(),
+                         'an update never takes a lent fortress away from its slot')
+
+    def test_every_ps13_region_gets_the_shared_fortress_link_token(self):
+        group = self.load()
+        tokens = set()
+        for region in group['regions']:
+            path = self.base / region['id']
+            path.mkdir(parents=True)
+            shard_group.write_region_files(group, region, path)
+            tokens.add((path / 'config' / 'fortress-link-token.txt').read_text().strip())
+        self.assertEqual(1, len(tokens))
+        self.assertRegex(tokens.pop(), r'^[0-9a-f]{32}$', 'PS13 takes 32 hex characters')
 
     def test_the_lobby_is_the_version_authority_even_when_the_group_does_not_save(self):
         self.assertEqual('lobby', shard_group.version_authority(self.load(persistent=False)))
@@ -5891,3 +5916,48 @@ class Ps13GroupTests(unittest.TestCase):
         self.assertIn('ENABLE_GENERATION', lines)
         self.assertEqual(4242, json.loads((fort / 'cfg' / 'fortress.json').read_text())['seed'])
         self.assertFalse((fort / 'config' / 'config.txt').exists(), 'nothing is written to Civ13\'s config path')
+
+
+class Ps13HostTests(Ps13GroupTests):
+    """The host service runs PS13 worlds: no map_saves, no standby handover."""
+
+    def host(self, region_id):
+        group = self.load()
+        region = next(r for r in group['regions'] if r['id'] == region_id)
+        return shard_group.RegionHost(shard_group.region_config(group, region), FakeMachine())
+
+    def test_region_configs_name_the_game_and_the_lobby_never_saves(self):
+        group = self.load()
+        lobby, fort = (shard_group.region_config(group, r) for r in group['regions'])
+        self.assertEqual(('ps13', False), (lobby['game'], lobby['persistent']))
+        self.assertEqual(('ps13', True), (fort['game'], fort['persistent']))
+
+    def test_a_ps13_world_updates_by_save_stop_and_start(self):
+        host = self.host('fort1')
+        self.assertTrue(host.ps13())
+        for action in ('handover', 'auto-handover'):
+            with self.assertRaisesRegex(shard_group.Refused, 'saving, stopping and starting'):
+                host.precheck(action)
+        steps = [step.__name__ for step in host.extra_steps('update-handover')]
+        self.assertEqual(['wait_for_build', 'do_stop', 'do_update', 'do_start'], steps)
+
+    def test_a_stop_needs_a_new_completed_world_save_and_backs_it_up(self):
+        host = self.host('fort1')
+        save = host.repo / 'data' / 'world_save' / 'current'
+        with self.assertRaisesRegex(RuntimeError, 'without a completed world save'):
+            host.finish_ps13_stop('a' * 32, {'generation': None})
+        save.mkdir(parents=True)
+        (save / 'meta.json').write_text('{}')
+        (save / 'z2.json').write_text('{"cells": {}}')
+        (save / 'complete.txt').write_text('2026-12-16 01:00:00')
+        with self.assertRaisesRegex(RuntimeError, 'did not change'):
+            host.finish_ps13_stop('b' * 32, {'generation': '2026-12-16 01:00:00'})
+        host.finish_ps13_stop('c' * 32, {'generation': '2026-12-15 23:00:00'})
+        backup = host.state_dir / 'backups' / ('c' * 32)
+        self.assertEqual('{"cells": {}}', (backup / 'z2.json').read_text())
+        self.assertRegex(gaia_host_module().ps13_last_save_utc(host.repo), r'^\d{4}-\d\d-\d\d \d\d:\d\d$')
+        self.assertIsNotNone(host.last_save())
+
+
+def gaia_host_module():
+    return shard_group.gaia_host

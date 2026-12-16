@@ -162,8 +162,9 @@ var/global/mine_heads_read_at = 0
 			return "Another mine head stands too close. Dig at least [spacing] paces from it."
 	return null
 
+// Sawn or split planks (woodplank); /obj/item/stack/material/wood is logs.
 /proc/mine_head_timber(mob/living/human/user)
-	for(var/obj/item/stack/material/wood/W in list(user.l_hand, user.r_hand))
+	for(var/obj/item/stack/material/woodplank/W in list(user.l_hand, user.r_hand))
 		if(W.amount >= MINE_HEAD_TIMBER)
 			return W
 	return null
@@ -172,6 +173,7 @@ var/global/mine_heads_read_at = 0
 // steps down in the rock (the pickaxe, storey_rock.dm) where a mine head may be
 // dug; instead names what they set out to dig. TRUE when it took the dig,
 // FALSE to go on with that.
+// With no instead, the digger already chose the head (the shovel's Mine Head).
 /proc/mine_head_dig_offer(mob/living/human/user, instead = "Tunnel")
 	if(!mines_enabled())
 		return FALSE
@@ -181,7 +183,9 @@ var/global/mine_heads_read_at = 0
 	if(!flavor)
 		return FALSE
 	var/kind = mine_head_flavor_name(flavor)
-	var/choice = WWinput(user, "[instead], or sink the head of a [kind]? A mine head takes [MINE_HEAD_TIMBER] wood planks for its timbering; the mine is its own small world, formed afresh each time it is opened.", "Digging", instead, list(instead, "Mine head", "Cancel"))
+	var/choice = "Mine head"
+	if(instead)
+		choice = WWinput(user, "[instead], or sink the head of a [kind]? A mine head takes [MINE_HEAD_TIMBER] wood planks for its timbering; the mine is its own small world, formed afresh each time it is opened.", "Digging", instead, list(instead, "Mine head", "Cancel"))
 	if(choice == instead)
 		return FALSE
 	if(choice != "Mine head" || get_turf(user) != here || storey_of(user) != storey)
@@ -195,7 +199,7 @@ var/global/mine_heads_read_at = 0
 	user.visible_message(SPAN_NOTICE("[user] starts sinking a timbered shaft."), SPAN_NOTICE("You start sinking the head of a [kind]."))
 	if(!do_after(user, dug_underground_dig_time(user, MINE_HEAD_DIG_TIME), here) || get_turf(user) != here || storey_of(user) != storey)
 		return TRUE
-	var/obj/item/stack/material/wood/W = mine_head_timber(user)
+	var/obj/item/stack/material/woodplank/W = mine_head_timber(user)
 	problem = mine_head_site_problem(here, flavor, storey) || (W ? null : "You need [MINE_HEAD_TIMBER] wood planks in hand to timber the shaft.")
 	if(problem)
 		to_chat(user, SPAN_WARNING(problem))

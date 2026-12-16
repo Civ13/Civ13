@@ -499,18 +499,31 @@
 	var/turf/floor/TB = get_turf(user)
 	if (istype(TB, /turf/floor/beach/water))
 		return
-	var/list/display = list(
-		picker_option("Tunnel", "A shaft to the level below. Underground with open ground above, it digs up instead.", /obj/structure/multiz/ladder/ww2/tunneltop/pit),
+	var/steps_instead = dug_underground_steps_instead(user)
+	var/list/cellar_steps = picker_option("Cellar Steps", "Steps down into a cellar, dug where you stand toward the way you face.[steps_instead ? " Under the earth, cut on into the rock with a pickaxe." : ""]", /obj/structure/loft_stairs/cellar, null, storey_cellar_steps_refusal(user))
+	var/list/display = list()
+	if (steps_instead)
+		// A land digs down by cellar steps (dug_underground.dm): they come first, and a pit head stands in for the tunnel.
+		display[++display.len] = cellar_steps
+		if (mine_head_offer_here(user))
+			display[++display.len] = picker_option("Mine Head", "The timbered head of a mine, dug where you stand. Takes 10 wood planks in hand.", /obj/structure/region_gate/mine_head)
+	else
+		display[++display.len] = picker_option("Tunnel", "A shaft to the level below. Underground with open ground above, it digs up instead.", /obj/structure/multiz/ladder/ww2/tunneltop/pit)
+	display += list(
 		picker_option("Grave", "An open grave to bury the dead in.", /obj/structure/religious/grave, null, dig_refusal(user, TB, "Grave")),
 		picker_option("Irrigation Channel", "A channel that carries water past your crops once it connects to water.", list('icons/turf/trench.dmi', "irrigation0"), null, dig_refusal(user, TB, "Irrigation Channel")),
 		picker_option("Pit Latrine", null, /obj/structure/toilet/pit_latrine, null, dig_refusal(user, TB, "Pit Latrine")),
 		picker_option("Drain Ditch", null, /obj/structure/sewer_piece/drain/ditch, null, dig_refusal(user, TB, "Drain Ditch")),
 		picker_option("Cesspit", null, /obj/structure/sewer_piece/cesspit, null, dig_refusal(user, TB, "Cesspit")),
-		picker_option("Well", "A waterhole dug down toward groundwater. Dig again on it to go deeper until it strikes water.", /obj/structure/sink/well, null, dig_refusal(user, TB, "Well")),
-		picker_option("Cellar Steps", "Steps down into a cellar, dug where you stand toward the way you face.", /obj/structure/loft_stairs/cellar, null, storey_cellar_steps_refusal(user)),
-		picker_option("Widen Cellar", "Dig the cellar you stand in out to the tile you face.", /obj/structure/loft/cellar, null, storey_cellar_widen_refusal(user)))
-	var/input = pick_option(user, "What do you want to dig?", "Digging", display)
+		picker_option("Well", "A waterhole dug down toward groundwater. Dig again on it to go deeper until it strikes water.", /obj/structure/sink/well, null, dig_refusal(user, TB, "Well")))
+	if (!steps_instead)
+		display[++display.len] = cellar_steps
+	display[++display.len] = picker_option("Widen Cellar", "Dig the cellar you stand in out to the tile you face.", /obj/structure/loft/cellar, null, storey_cellar_widen_refusal(user))
+	var/input = pick_option(user, "What do you want to dig?", "Digging", display, steps_instead ? "Cellar Steps" : null)
 	if (!input)
+		return
+	else if (input == "Mine Head")
+		mine_head_dig_offer(user, null) // persistence/mine_heads.dm
 		return
 	else if (input == "Cellar Steps")
 		storey_dig_cellar_steps(user) // multiz/storey_cellars.dm

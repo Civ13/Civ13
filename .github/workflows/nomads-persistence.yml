@@ -20,6 +20,10 @@ on:
       - 'civ13.dme'
 permissions:
   contents: read
+# A newer push to the same PR cancels the older roundtrip run.
+concurrency:
+  group: nomads-persistence-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
   synthetic-nomads:
     runs-on: ubuntu-latest

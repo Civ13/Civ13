@@ -95,6 +95,16 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same PR cancels that PR's older run so outdated heads do
+# not hold runner slots (the free plan shares 20 concurrent jobs org-wide).
+# Title/body edits, pushes and manual runs each get their own group and are
+# never cancelled: an edit reuses the head's existing checks, and every master
+# push keeps its full run. The CI digest skips cancelled runs, and a digest for
+# an older head exits once the PR has moved on.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' }}
+
 # Deliberate literal projection of tools/byond/version.json: top-level env cannot
 # read a checkout file. The always-run offline pin test rejects manifest drift.
 # This does not select or expand any native fixture coverage.
@@ -3243,6 +3253,12 @@ jobs:
     # attester list come from the PR base, never the head. Any doubt or error
     # outputs skip=false and the hosted jobs run as before.
     needs: changes
+    # Skipped, without taking a runner, when the selector chose nothing: a
+    # feature-branch push without a build: request, or a PR title/body edit.
+    # Every downstream job then skips on the same selector outputs. A failed
+    # selector still skips this job as before, so build and the aggregate
+    # keep failing closed.
+    if: needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
