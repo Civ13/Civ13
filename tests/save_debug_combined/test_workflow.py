@@ -27,7 +27,7 @@ class CombinedWorkflowContract(unittest.TestCase):
         for token in ('test "$REVIEWED_HEAD" = "$EVENT_HEAD"', 'test "$(git rev-parse HEAD)" = "$REVIEWED_HEAD"',
                       'stage.scope()["sha256"] == os.environ["REVIEWED_SCOPE"]',
                       'tests/save_debug_combined/controller.py --run-native',
-                      'scripts/byond_runtime.py --byond-bin', '--source repository-release'):
+                      'scripts/byond_runtime.py --byond-bin', '--source community-mirror'):
             self.assertIn(token, self.body)
         self.assertLess(self.body.index('stage.scope()['), self.body.index('dpkg --add-architecture i386'))
         self.assertLess(self.body.index('scripts/byond_runtime.py --byond-bin'), self.body.index('controller.py --run-native'))

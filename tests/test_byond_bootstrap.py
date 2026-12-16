@@ -480,7 +480,7 @@ class ManualCanonicalProfileTests(unittest.TestCase):
             self.assertIn('workflow_dispatch:', source)
             for denied in ('pull_request:', 'push:', 'workflow_call:', 'BYOND_MINOR:', 'legacy-fixture'):
                 self.assertNotIn(denied, source)
-            self.assertIn('BYOND_ARCHIVE_SOURCE: repository-release', source)
+            self.assertIn('BYOND_ARCHIVE_SOURCE: community-mirror', source)
             self.assertIn('run: bash scripts/travis_pre_byond.sh', source)
             self.assertIn('if: always()', source)
             self.assertIn('${{ github.run_attempt }}', source)

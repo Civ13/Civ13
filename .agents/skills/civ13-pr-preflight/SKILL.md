@@ -40,7 +40,7 @@ in include order and the compiler may only warn `override_before_def`); have
 the base proc call a hook instead.
 
 The script installs i386 libraries and fetches the pinned archive from the
-repository-release mirror, which the agent proxy allows. On Windows use
+community mirror (byond-builds.dm-lang.org), which the agent proxy allows. On Windows use
 `dm.exe civ13.dme`. A local compile is still not hosted CI evidence.
 If the hosted build fails for a verified infrastructure reason, that local
 result may satisfy compilation evidence under the [local-build policy](#local-build-after-a-hosted-infrastructure-failure)

@@ -115,7 +115,7 @@ jobs:
         env:
           BYOND_MAJOR: '516'
           BYOND_MINOR: '1690'
-          BYOND_ARCHIVE_SOURCE: repository-release
+          BYOND_ARCHIVE_SOURCE: community-mirror
           BYOND_ARCHIVE_CACHE: ${{ runner.temp }}/civ13-byond-archives
         shell: bash
         run: |
@@ -243,7 +243,7 @@ jobs:
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 120 apt-get "${apt_acquire[@]}" update
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 180 apt-get "${apt_acquire[@]}" install -y --no-install-recommends python3 wget git unzip make sudo libstdc++6:i386 libgcc-s1:i386 libc6-i386 libcurl4:i386 lib32z1 libncurses6 libncurses6:i386
           mkdir BYOND
-          timeout -k 5 65 python3 -B scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source repository-release > "$RUNNER_TEMP/lighting-interleave-meta/byond-download.json"
+          timeout -k 5 65 python3 -B scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source community-mirror > "$RUNNER_TEMP/lighting-interleave-meta/byond-download.json"
           timeout -k 5 30 unzip -q BYOND/pinned.zip -d BYOND
           test -x BYOND/byond/bin/DreamMaker
           test -x BYOND/byond/bin/DreamDaemon
@@ -316,7 +316,7 @@ jobs:
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 120 apt-get "${apt_acquire[@]}" update
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 180 apt-get "${apt_acquire[@]}" install -y --no-install-recommends python3 wget git unzip make sudo libstdc++6:i386 libgcc-s1:i386 libc6-i386 libcurl4:i386 lib32z1 libncurses6 libncurses6:i386
           mkdir BYOND
-          timeout -k 5 65 python3 -B scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source repository-release > "$RUNNER_TEMP/human-spatial-meta/byond-download.json"
+          timeout -k 5 65 python3 -B scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source community-mirror > "$RUNNER_TEMP/human-spatial-meta/byond-download.json"
           timeout -k 5 30 unzip -q BYOND/pinned.zip -d BYOND
           test -x BYOND/byond/bin/DreamMaker
           test -x BYOND/byond/bin/DreamDaemon
@@ -393,7 +393,7 @@ jobs:
         env:
           BYOND_MAJOR: '516'
           BYOND_MINOR: '1690'
-          BYOND_ARCHIVE_SOURCE: repository-release
+          BYOND_ARCHIVE_SOURCE: community-mirror
         shell: bash
         run: |
           set -euo pipefail
@@ -480,7 +480,7 @@ jobs:
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 120 apt-get "${apt_acquire[@]}" update
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 180 apt-get "${apt_acquire[@]}" install -y --no-install-recommends python3 wget git unzip make sudo libstdc++6:i386 libgcc-s1:i386 libc6-i386 libcurl4:i386 lib32z1 libncurses6 libncurses6:i386
           mkdir BYOND
-          timeout -k 5 65 python3 -B scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source repository-release > "$RUNNER_TEMP/debug-lossy-meta/byond-download.json"
+          timeout -k 5 65 python3 -B scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source community-mirror > "$RUNNER_TEMP/debug-lossy-meta/byond-download.json"
           timeout -k 5 30 unzip -q BYOND/pinned.zip -d BYOND
           test -x BYOND/byond/bin/DreamMaker
           test -x BYOND/byond/bin/DreamDaemon
@@ -561,7 +561,7 @@ jobs:
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 120 apt-get "${apt_acquire[@]}" update
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 180 apt-get "${apt_acquire[@]}" install -y --no-install-recommends python3 wget git unzip make sudo libstdc++6:i386 libgcc-s1:i386 libc6-i386 libcurl4:i386 lib32z1 libncurses6 libncurses6:i386
           mkdir BYOND
-          timeout -k 5 65 python3 -B scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source repository-release > "$RUNNER_TEMP/debug-combined-meta/byond-download.json"
+          timeout -k 5 65 python3 -B scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source community-mirror > "$RUNNER_TEMP/debug-combined-meta/byond-download.json"
           timeout -k 5 30 unzip -q BYOND/pinned.zip -d BYOND
           test -x BYOND/byond/bin/DreamMaker
           test -x BYOND/byond/bin/DreamDaemon

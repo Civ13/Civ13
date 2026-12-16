@@ -34,16 +34,16 @@ remain migration/retirement debt; do not relabel old results or silently skip
 failed current-pin validation.
 Windows fixture callers must inject a reviewed current-pin facade; the shared
 runner refuses the old implicit floor-decal binding. See docs/byond-5161690.md (and the historical docs/byond-5161689.md and docs/byond-5161688.md).
-Active hosted compilation explicitly selects the user-approved Civ13/Civ13
-repository-release asset pinned in the Linux manifest. Only its exact public URL
-may redirect once to its reviewed release-assets.githubusercontent.com path;
-no credentials, signed-query receipts, source fallback or broad redirect rule.
-Official/community choices retain NoRedirect. Only the versioned archive and
+Active hosted compilation explicitly selects the community mirror
+(`communityMirrorUrl`, byond-builds.dm-lang.org) pinned in the Linux manifest;
+byond.com refuses automated downloads. The maintainer chose this on 2026-12-16
+instead of a Civ13 release copy. Every source keeps NoRedirect, no credentials
+and no source fallback; the pinned size and SHA-256 guard the bytes. Only the versioned archive and
 acquisition metadata are cached by OS/version/hash; each hit verifies every byte
 before fresh extraction and actual compilation. Preserve original cache-origin
 provenance, fail closed on corrupt caches, and require exact-source receipts.
-BYOND cache prereleases are excluded from launcher publication by both the
-workflow and release planner; this archive route does not change the stable feed.
+Older `byond-toolchain-cache-*` prereleases stay excluded from launcher
+publication by both the workflow and release planner.
 
 ## Language & toolchain
 Never use an em dash; use "-" instead.
@@ -195,7 +195,7 @@ two added bounded-build tests; passing them is not native containment evidence.
 <!-- 2026-11-02: agent preflight and known red jobs -->
 Linux and cloud sessions can compile: `bash scripts/cloud_byond_setup.sh`
 installs the pinned 516.1690 compiler outside the repository (i386 libraries
-plus the repository-release archive, which the agent proxy allows); a full
+plus the community-mirror archive, which the agent proxy allows; byond.com is blocked); a full
 `DreamMaker -max_errors 0 civ13.dme` takes about 20 seconds. Local compiles
 are developer evidence, not hosted CI receipts.
 `scripts/agent_preflight.py` wraps the checks agents most often skipped:

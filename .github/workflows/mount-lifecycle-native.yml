@@ -106,7 +106,7 @@ jobs:
           sudo timeout 120 apt-get update
           sudo timeout 120 apt-get install -y --no-install-recommends libstdc++6:i386 libgcc-s1:i386 libc6-i386 libcurl4:i386 lib32z1 libncurses6:i386 unzip make
           mkdir "$TOOLCHAIN"
-          /usr/bin/python3 -B scripts/byond_toolchain.py download --platform linux --source repository-release --output "$TOOLCHAIN/pinned.zip" > "$PREPARED/acquisition.json"
+          /usr/bin/python3 -B scripts/byond_toolchain.py download --platform linux --source community-mirror --output "$TOOLCHAIN/pinned.zip" > "$PREPARED/acquisition.json"
           unzip -q "$TOOLCHAIN/pinned.zip" -d "$TOOLCHAIN"
           (cd "$TOOLCHAIN/byond" && make here)
       - name: Execute specifically approved mount fixture and four controls

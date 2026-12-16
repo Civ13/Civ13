@@ -73,7 +73,7 @@ REVIEWED_LIGHTING_CENSUS = (
     "                    continue\n"
     "                for row in path.read_text().splitlines()[1:]:")
 # Verbatim reviewed #3105 helper; no other branch Git objects are needed in CI.
-REVIEWED_HELPER_SHA256 = '25b9e0b062258e95069459b0668dcf89271d3a8ca20073aafd99682c2d7aed06'
+REVIEWED_HELPER_SHA256 = 'a59b138079e17e11a7c9dcd186507764dc42180b0a1352d06ceeddcca67f1727'
 STEPS = ('Offline lighting recovery regression',
          'Verify protected sleep transfers and bounded save compatibility',
          'Offline world-save round-trip regression')

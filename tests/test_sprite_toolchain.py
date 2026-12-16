@@ -236,7 +236,7 @@ class SpriteToolchainTests(unittest.TestCase):
         pages = (ROOT/'.github/workflows/api-pages.yml').read_text()
         self.assertNotIn('516.1681', pages)
         self.assertNotIn('civ13.com/downloads', pages)
-        self.assertIn('byond_toolchain.py download --platform linux --source repository-release', pages)
+        self.assertIn('byond_toolchain.py download --platform linux --source community-mirror', pages)
         self.assertIn('byond_runtime.py --byond-bin', pages)
         self.assertIn('branches: [master]', pages)
         self.assertIn('uses: actions/deploy-pages@', pages)

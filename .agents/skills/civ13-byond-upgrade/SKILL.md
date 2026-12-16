@@ -1,6 +1,6 @@
 ---
 name: civ13-byond-upgrade
-description: Upgrade Civ13's pinned BYOND version end to end - copied-save rehearsal, source re-pin, toolchain cache release, Kestrel DLL, the Windows earth group and the TDM box, verification and rollback. Use when moving tools/byond/version.json to a new BYOND build, rebuilding the Kestrel path-score DLL for that build, or cutting live servers over to one.
+description: Upgrade Civ13's pinned BYOND version end to end - copied-save rehearsal, source re-pin, Kestrel DLL, the Windows earth group and the TDM box, verification and rollback. Use when moving tools/byond/version.json to a new BYOND build, rebuilding the Kestrel path-score DLL for that build, or cutting live servers over to one.
 ---
 
 # BYOND version upgrade
@@ -51,16 +51,16 @@ side (absolute compiler and daemon paths, no PATH change, no install over OLD).
 
 1. Download the official Windows installer, Windows ZIP and Linux ZIP over
    HTTPS; record bytes and SHA-256 of each.
-2. Ask the user to approve publishing the unchanged Linux ZIP as a Civ13/Civ13
-   prerelease tagged `byond-toolchain-cache-<NEW>-linux-<first 12 hex of the
-   zip sha256>`, not latest. Read the asset back and compare bytes. Record
-   repository, release and asset IDs, tag target and the redirect path.
+2. Check the community mirror (`https://byond-builds.dm-lang.org/<major>/NEW_byond_linux.zip`)
+   serves the NEW Linux ZIP with the same bytes and SHA-256, with no redirect.
+   CI and cloud sessions download from it (Val's standing rule, 2026-12-16):
+   no Civ13 release copy is published any more. If the mirror lacks NEW, wait
+   for it rather than adding another source.
 3. Update, in one commit:
-   - `tools/byond/version.json` (version, urls, sha256, bytes,
-     `repositoryRelease`, `minimumCompiler`, `integritySource`).
+   - `tools/byond/version.json` (version, urls, `communityMirrorUrl`, sha256,
+     bytes, `minimumCompiler`, `integritySource`).
    - `code/__byond_version_compat.dm` (`MIN_COMPILER_BUILD` and the `#error`
      text).
-   - `scripts/byond_toolchain.py` (`REPOSITORY_ARCHIVE` and the release URL).
    - `tools/byond/d3dx-package.json` and fixture `toolchain-contract.json`
      files (hashes from the official Windows ZIP).
    - Kestrel gate in `code/modules/kestrel/gaia_pilot.dm` (DLL name and
@@ -149,7 +149,8 @@ Open a fix PR for each new one and add it to this list.
 ## Other DM projects on the same pin
 
 Pocket Stronghold 13 pins BYOND in `dependencies.sh` (`BYOND_MAJOR`,
-`BYOND_MINOR`); its CI downloads from byond.com, so it needs no mirror.
+`BYOND_MINOR`); its CI scripts (`tools/ci/install_byond.sh`,
+`download_byond.sh`) download from the same community mirror.
 Compile it with `DreamMaker -max_errors 0 tgstation.dme` and again with
 `-DCIBUILDING -DALL_MAPS`. The launcher copy in
 valzargaming/byond-server-manager carries its own `tools/byond/version.json`

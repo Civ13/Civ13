@@ -284,7 +284,7 @@ class RunnerContracts(unittest.TestCase):
         self.assertIn('timeout-minutes: 6', block)
         self.assertIn('default: false', workflow.split('      extraction_instance_regressions:', 1)[1].split('permissions:', 1)[0])
         for required in ('persist-credentials: false', 'github.event.pull_request.head.sha || github.sha',
-                         'scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source repository-release',
+                         'scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source community-mirror',
                          'retention-days: 7',
                          'tests/extraction/instances/run_ci.py', '--output "$RUNNER_TEMP/extraction-instances"'):
             self.assertIn(required, block)

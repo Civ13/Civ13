@@ -88,7 +88,7 @@ jobs:
           fi
           mkdir "$RUNNER_TEMP/api-byond"
           mkdir -p .ci/api-pages
-          python -B scripts/byond_toolchain.py download --platform linux --source repository-release --output "$RUNNER_TEMP/api-byond/pinned.zip" > .ci/api-pages/acquisition.json
+          python -B scripts/byond_toolchain.py download --platform linux --source community-mirror --output "$RUNNER_TEMP/api-byond/pinned.zip" > .ci/api-pages/acquisition.json
           unzip -q "$RUNNER_TEMP/api-byond/pinned.zip" -d "$RUNNER_TEMP/api-byond"
           python -B scripts/byond_runtime.py --byond-bin "$RUNNER_TEMP/api-byond/byond/bin" --byond-archive "$RUNNER_TEMP/api-byond/pinned.zip" > .ci/api-pages/runtime-identity.json
           (cd "$RUNNER_TEMP/api-byond/byond" && make here)
