@@ -419,6 +419,31 @@ var/list/vehicle_offset_probe_receipt = list()
 	qdel(slant)
 	qdel(slanter)
 
+	// Ctrl+click from the seat: it turns for the spot and holds the bearing (vehicle_steer_goal.dm).
+	var/obj/structure/vehicle/bicycle/goer = new(locate(30, 14, 1))
+	var/mob/living/human/vehicle_offset_probe_rider/go_rider = new(locate(30, 14, 1))
+	vehicle_offset_probe_seat(goer, go_rider)
+	goer.steer_any_driver = TRUE
+	goer.dir = NORTH
+	vehicle_offset_probe_assert(!goer.steer_to_spot(slanter, locate(34, 14, 1)), "steer_goal_driver_only")
+	vehicle_offset_probe_assert(goer.steer_to_spot(go_rider, locate(34, 14, 1)) && goer.steer_goal == locate(34, 14, 1) && goer.steer_align == 90, "steer_goal_bearing_east ([goer.steer_align])")
+	for (var/i = 1 to 40)
+		goer.steer_last = world.time - world.tick_lag
+		goer.steer_goal_bearing()
+		goer.steer_update()
+	vehicle_offset_probe_assert(goer.steer_angle() == 90 && goer.steer_heading == 90 && goer.steer_goal, "steer_goal_turns_and_holds ([goer.steer_angle()],[goer.steer_heading])")
+	go_rider.movement_eastwest = WEST
+	goer.steer_last = world.time - world.tick_lag
+	goer.steer_update()
+	vehicle_offset_probe_assert(!goer.steer_goal, "steer_goal_turn_key_takes_over")
+	go_rider.movement_eastwest = null
+	goer.steer_to_spot(go_rider, locate(30, 18, 1))
+	goer.steer_goal = locate(30, 14, 1)
+	vehicle_offset_probe_assert(!goer.steer_goal_bearing() && !goer.steer_goal && isnull(goer.steer_align), "steer_goal_arrives")
+	goer.steer_stop()
+	qdel(goer)
+	qdel(go_rider)
+
 	// A raft paddles by pixels while the key is held, then drifts to a stop.
 	for (var/rx = 2 to 20)
 		for (var/ry = 37 to 39)

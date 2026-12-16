@@ -215,7 +215,31 @@ var/naval_runtime_error = FALSE
 	map.camera_alignment = FALSE
 	naval_check(!camera_align_applies(view_walker), "with the rule off the camera stays north-up")
 	map.camera_alignment = TRUE
+	var/obj/item/turret_controls/gun_keys = new(view_walker)
+	gun_keys.is_rotating = TRUE
+	gun_keys.rotating_dir = 1
+	view_walker.movement_eastwest = EAST
+	camera_align_let_go(view_walker)
+	naval_check(!gun_keys.is_rotating && !gun_keys.rotating_dir && isnull(view_walker.movement_eastwest), "a turn of the view stops a held turret rotation and lets go of the held keys")
+	qdel(gun_keys)
 	qdel(view_walker)
+
+	// ---- A Ctrl+click walk on a vessel's deck follows her (click_route.dm) ----
+	var/turf/deck_from = locate(50, 20, 2)
+	var/turf/deck_to = locate(51, 22, 2)
+	naval_check(!click_route_hazard_turf(deck_to) && click_route_hazard_turf(locate(60, 40, 2)), "deep water is walkable under a deck and a hazard without one")
+	var/mob/living/simple_animal/deck_walker = new(deck_from)
+	var/obj/structure/vehicleparts/frame/goal_frame = click_route_deck_anchor(deck_walker, deck_to)
+	naval_check(istype(goal_frame) && goal_frame.loc == deck_to && isnull(click_route_deck_anchor(deck_walker, locate(5, 5, 2))), "a deck spot on her own vessel is anchored to her frame there, and a spot ashore is not")
+	var/datum/click_route/walk = new(deck_walker, deck_to, list(deck_to))
+	walk.deck_anchor = goal_frame
+	walk.deck_seen = deck_to
+	goal_frame.loc = locate(51, 23, 2)
+	walk.deck_moved()
+	naval_check(walk.goal == locate(51, 23, 2) && walk.deck_seen == walk.goal, "when she moves the walk follows the deck spot to its new tile ([walk.goal ? "[walk.goal.x],[walk.goal.y]" : "none"], [walk.result])")
+	goal_frame.loc = deck_to
+	walk.finish(null)
+	qdel(deck_walker)
 
 /proc/naval_run()
 	try

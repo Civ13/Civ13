@@ -116,7 +116,7 @@
 
 /// Returns TRUE while the heading still has turning to do: a turn key held or a Ctrl side asked for.
 /obj/structure/vehicle/proc/steer_turning()
-	return steer_turn_way() || isnum(steer_align)
+	return steer_turn_way() || isnum(steer_align) || steer_goal
 
 /// Turns the heading by the time since the last turn: with a turn key held, or towards a Ctrl side. Returns TRUE when it turned.
 /obj/structure/vehicle/proc/steer_update()
@@ -124,6 +124,7 @@
 	// A turn key takes over from a Ctrl side asked for.
 	if (turn)
 		steer_align = null
+		steer_goal = null
 	var/now = world.time
 	// A first turn after a rest is one tick; never more than two at once.
 	var/elapsed = (steer_last < 0 || now - steer_last > 2 * world.tick_lag) ? world.tick_lag : now - steer_last
@@ -153,7 +154,8 @@
 		return FALSE
 	steer_heading = whole
 	steer_draw()
-	if (isnum(steer_align) && whole == steer_align)
+	// Heading for a spot (vehicle_steer_goal.dm) the vehicle holds the bearing instead of squaring up.
+	if (isnum(steer_align) && whole == steer_align && !steer_goal)
 		steer_aligned()
 	return TRUE
 
@@ -252,7 +254,12 @@
 /obj/structure/vehicle/proc/steer_tick()
 	steer_timer = null
 	if (QDELETED(src) || !steer_on() || !steer_turning())
+		// Out of the driver's hands the spot asked for is forgotten.
+		if (!QDELETED(src) && steer_goal && !driver)
+			steer_goal = null
 		return
+	if (steer_goal)
+		steer_goal_bearing()
 	steer_update()
 	steer_start()
 

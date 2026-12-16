@@ -119,17 +119,20 @@
 			want = dir
 	if (dir == want)
 		return
-	// Held keys are let go: their release would no longer match the turned axes.
-	if (mob)
-		for (var/obj/item/turret_controls/C in mob)
-			C.stop_rotation()
-		if (mob.using_drone)
-			for (var/obj/item/drone_controller/RC in mob.contents)
-				RC.stop_move_drone()
+	camera_align_let_go(mob)
 	dir = want
-	if (mob)
-		mob.movement_northsouth = null
-		mob.movement_eastwest = null
+
+/// Lets go of everything M's held movement keys are doing (walking, turret rotation, a drone's flight): when the view turns, their release would no longer match the turned axes.
+/proc/camera_align_let_go(mob/M)
+	if (!M)
+		return
+	for (var/obj/item/turret_controls/C in M)
+		C.stop_rotation()
+	if (M.using_drone)
+		for (var/obj/item/drone_controller/RC in M.contents)
+			RC.stop_move_drone()
+	M.movement_northsouth = null
+	M.movement_eastwest = null
 
 /// Updates the camera of M's client, if any, under the camera rule.
 /proc/camera_align_update(mob/M)
