@@ -121,7 +121,7 @@
 
 /obj/item/navigation_instrument/binnacle
 	name = "binnacle compass"
-	desc = "A compass slung in gimbals inside a brass stand, lit for night watches. Set down at the helm, it gives her heading steadily enough to steer by."
+	desc = "A compass slung in gimbals inside a brass stand, lit for night watches. Aboard, it gives her heading steadily enough to steer by."
 	icon_state = "chronometer"
 	w_class = ITEM_SIZE_LARGE
 	slot_flags = 0
