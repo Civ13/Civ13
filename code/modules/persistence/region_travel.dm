@@ -533,7 +533,7 @@ var/global/list/region_travel_carry_types = list(
 		if(abs(value[id] - clean[id]) > 0.001) return FALSE
 	return TRUE
 
-/// Returns the land a travelling stone kind ("stack:stone@<map id>") came from, or null.
+/// Returns the land a travelling stone kind ("stack:stone@" then a map id) came from, or null.
 /proc/region_travel_stone_origin(kind)
 	if(!istext(kind) || copytext(kind, 1, 13) != "stack:stone@") return null
 	var/origin = copytext(kind, 13)

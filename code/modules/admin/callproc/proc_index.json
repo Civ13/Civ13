@@ -20124,7 +20124,7 @@
 ":region_travel_fitted_clean": ["list/F", "Returns F with every entry this world does not know dropped."],
 ":region_travel_prosthesis_types": ["", "Returns every prosthesis_type a fitted limb can carry."],
 ":region_travel_stamina_valid": ["list/effort", "Checks a complete effort record before a region accepts custody of the body."],
-":region_travel_stone_origin": ["kind", "Returns the land a travelling stone kind (\"stack:stone@<map id>\") came from, or null."],
+":region_travel_stone_origin": ["kind", "Returns the land a travelling stone kind (\"stack:stone@\" then a map id) came from, or null."],
 ":register_asset": ["var/asset_name, var/asset", "Adds asset to the asset cache under asset_name."],
 ":register_daughter_language": ["name, list/record", "Creates and registers a daughter language called name from record. Returns it, or null on failure."],
 ":register_macro_use": ["var/ckey, var/macro", "Records that ckey used the disabled macro."],
