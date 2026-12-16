@@ -455,6 +455,7 @@ var/global/list/crafts = list()
 	if (facing_dir)
 		facing_dir = turn(facing_dir, angle)
 	dir = turn(dir, angle)
+	camera_align_update(src)
 
 // Called on something aboard after a move that carried it, by bodies that
 // move things one at a time. A template body moves whole tiles and does not
