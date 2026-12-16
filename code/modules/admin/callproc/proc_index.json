@@ -14195,6 +14195,7 @@
 "/obj/structure/vehicleparts/axis/ship:ship_offset_turn_now": ["", "Carries out any pending ship turn immediately. Returns the result of the turn."],
 "/obj/structure/vehicleparts/axis/ship:ship_sail_angle": ["", "Returns the heading her sails take the wind on, in degrees: her free heading, or her facing, turned round when she goes astern."],
 "/obj/structure/vehicleparts/axis/ship:ship_wheel": ["", "Returns the ship's wheel fitted to this ship, or null."],
+"/obj/structure/vehicleparts/axis/ship:steer_agent_driver": ["", "Returns TRUE when a driver with no player keeps her on quarter turns."],
 "/obj/structure/vehicleparts/axis:all_jobs": ["mob/living/human/H", "Returns every repair and fitting job H has the tools and parts for now."],
 "/obj/structure/vehicleparts/axis:apply_speed_class": ["", "Sets the vehicle's gear delays from its speed class. Returns FALSE if it has no class."],
 "/obj/structure/vehicleparts/axis:assemble": ["facing = NORTH", "Assembles the surveyed frames into a vehicle facing the given direction. Returns a refusal text on failure."],
