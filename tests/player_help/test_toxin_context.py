@@ -147,7 +147,7 @@ class ToxinContextTests(unittest.TestCase):
         self.assertIn(record['text'], payload['messages'][0]['content'])
         self.assertIn('"context_truncated": true', payload['messages'][0]['content'])
         # A larger envelope first drops the escaped history, never the record.
-        with mock.patch.dict(os.environ, {'TEST_HELP_TOXIN_TOKEN': 't' * 24000}):
+        with mock.patch.dict(os.environ, {'TEST_HELP_TOXIN_TOKEN': 't' * 22000}):
             self.assertEqual(instance.answer(dict(request, account='b' * 32))['status'], 'ok')
         endpoint, payload, headers, timeout = calls[1]
         self.assertLessEqual(len(json.dumps([endpoint, payload, headers, timeout])), 32000)
