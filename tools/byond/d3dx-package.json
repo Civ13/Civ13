@@ -1,9 +1,9 @@
 {
   "byond": {
     "binary_hashes": {
-      "dd.exe": "acfb1645a8ba23e5babc25d25e569aed82ed062509c89b58c2b1fd4f8ab41838",
-      "dm.exe": "118468e76075e51794677096eb2907226d07e9bf1c9259876d3dc2f557c56a51",
-      "dreamseeker.exe": "6be0a716fdbefe1b6d9a26130852856469e3fc3346749e112752f6f9550d44cb"
+      "dd.exe": "3e589b6e7f0813a3351c1d3b752a5bec7a9f9321dc6c5e504fd9b21cdbe77d5d",
+      "dm.exe": "1dfdae313a4f7bc95cc9e2dc77463418acd55fbcc757db8117076bda7e79ec3b",
+      "dreamseeker.exe": "aa4dff055745f24dfaf402e7dc125bc6d7090a93f0781dc75a05061b791eba94"
     },
     "files": {
       "WebView2Loader.dll": {
@@ -12,43 +12,43 @@
       },
       "byond.exe": {
         "bytes": 1608192,
-        "sha256": "c06c1de5412a3e37dca80cb9b96c4eca91001a029f128dd31d92f4574d0e0bee"
+        "sha256": "f40eb1d4a470d9df7a3cd005aaa202ac81adaf22f6e49d7826a56aedfb802956"
       },
       "byondcore.dll": {
-        "bytes": 4483072,
-        "sha256": "4a621c50c62d38f29bcc1619cee6d17a2e27d9e4fbf793eec2b3bb151d77da04"
+        "bytes": 4485632,
+        "sha256": "6a8508f83e485f4d4141cb9c9633e7f6660f74b2edad85a6b3d8a3faa3660ed9"
       },
       "byondext.dll": {
         "bytes": 1976320,
-        "sha256": "e8abf6f9634a71d3f0a0f7ae8ed17ff6c19ded4127cf9f318f3953fdbd8327b6"
+        "sha256": "721c0f1d9c269a6feb2eeed9954ca35b52bcb2153ef8b3c78c7ed2ed8c2b779d"
       },
       "byondwin.dll": {
         "bytes": 2720768,
-        "sha256": "529048f56a0d3e92bfcd5f55b8dc89286eee3af168ee7725470d88d322fab255"
+        "sha256": "b8cabe4f1c088e9c5e7181310386bfcf03ef453cdd7d604b76d906a76f371cb6"
       },
       "dd.exe": {
         "bytes": 38400,
-        "sha256": "acfb1645a8ba23e5babc25d25e569aed82ed062509c89b58c2b1fd4f8ab41838"
+        "sha256": "3e589b6e7f0813a3351c1d3b752a5bec7a9f9321dc6c5e504fd9b21cdbe77d5d"
       },
       "dm.exe": {
         "bytes": 46080,
-        "sha256": "118468e76075e51794677096eb2907226d07e9bf1c9259876d3dc2f557c56a51"
+        "sha256": "1dfdae313a4f7bc95cc9e2dc77463418acd55fbcc757db8117076bda7e79ec3b"
       },
       "dreamdaemon.exe": {
         "bytes": 268800,
-        "sha256": "9913b7f575c35f345bc0dd8e81a642762c6034250777917c834bd38da3998089"
+        "sha256": "39129df70c337c36cbf6f70c8d13c31cc779eeaa7091a34cb6eb799e0be008e5"
       },
       "dreamdeploy.exe": {
         "bytes": 51200,
-        "sha256": "b165e256b3a821551d74bd7d049bcc15b66c97ef5effa4144eb5201f170bd905"
+        "sha256": "36944cc9e9607011a3f1f2dc6f09be0a2f36f458060c1edcd0f0b139321ef278"
       },
       "dreammaker.exe": {
         "bytes": 2145280,
-        "sha256": "2e5d20a44f490b88a0359d29e3d5f9ebd5129a0c740b16e00b2e1734ac52fcdd"
+        "sha256": "c1868909e2578059834d31cce75e321701d9a4ff46aba4aced432e6cca821c83"
       },
       "dreamseeker.exe": {
         "bytes": 899584,
-        "sha256": "6be0a716fdbefe1b6d9a26130852856469e3fc3346749e112752f6f9550d44cb"
+        "sha256": "aa4dff055745f24dfaf402e7dc125bc6d7090a93f0781dc75a05061b791eba94"
       },
       "fmodex.dll": {
         "bytes": 381440,
@@ -59,10 +59,10 @@
         "sha256": "62d859118a1bf66971b438b14db3dd0cfd7c4a50b0e357dd58bab09323af8458"
       }
     },
-    "installer_bytes": 7283686,
-    "installer_sha256": "c7e1393e4e3faa661c95678b1c7ec28a76a1c1a10e282ff8b83ba56e21a9319f",
-    "integrity_scope": "Observed official HTTPS downloads on 2026-11-28; exact-byte reproducibility only, not BYOND-published or independently authenticated checksums",
-    "version": "516.1689"
+    "installer_bytes": 7283983,
+    "installer_sha256": "1005daa8047f0b9009809ef7c314830d25c2522378e46b21775a5f59b0e26c90",
+    "integrity_scope": "Observed official HTTPS downloads on 2026-12-16; exact-byte reproducibility only, not BYOND-published or independently authenticated checksums",
+    "version": "516.1690"
   },
   "byond_evidence": {
     "artifact": 13170505270,

@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "516.1689",
-  "url": "https://www.byond.com/download/build/516/516.1689_byond.exe",
-  "sha256": "c7e1393e4e3faa661c95678b1c7ec28a76a1c1a10e282ff8b83ba56e21a9319f",
-  "bytes": 7283686,
+  "version": "516.1690",
+  "url": "https://www.byond.com/download/build/516/516.1690_byond.exe",
+  "sha256": "1005daa8047f0b9009809ef7c314830d25c2522378e46b21775a5f59b0e26c90",
+  "bytes": 7283983,
   "linux": {
-    "url": "https://www.byond.com/download/build/516/516.1689_byond_linux.zip",
-    "communityMirrorUrl": "https://byond-builds.dm-lang.org/516/516.1689_byond_linux.zip",
-    "sha256": "9f81b251d075ca904f6e83c1ab47f012c3379667dd2e57368a4a52c6ec807e50",
-    "bytes": 4888053,
+    "url": "https://www.byond.com/download/build/516/516.1690_byond_linux.zip",
+    "communityMirrorUrl": "https://byond-builds.dm-lang.org/516/516.1690_byond_linux.zip",
+    "sha256": "b26127cbf8888152bf4c75fc864b499b44c01f8207a1657909a930df56b9f9e6",
+    "bytes": 4889363,
     "repositoryRelease": {
-      "url": "https://github.com/Civ13/Civ13/releases/download/byond-toolchain-cache-516.1689-linux-9f81b251d075/516.1689_byond_linux.zip",
+      "url": "https://github.com/Civ13/Civ13/releases/download/byond-toolchain-cache-516.1690-linux-b26127cbf888/516.1690_byond_linux.zip",
       "repositoryId": 141349998,
       "releaseId": 461932885,
       "assetId": 806359091,
@@ -19,9 +19,9 @@
       "provenance": "Complete unchanged official-observed Linux archive and bundled notices; user-approved repository mirror, not a vendor-authenticated checksum"
     }
   },
-  "minimumCompiler": "516.1689",
+  "minimumCompiler": "516.1690",
   "savefileMajor": 516,
-  "integritySource": "Observed official HTTPS downloads on 2026-11-28; exact-byte reproducibility only, not BYOND-published or independently authenticated checksums",
+  "integritySource": "Observed official HTTPS downloads on 2026-12-16; exact-byte reproducibility only, not BYOND-published or independently authenticated checksums",
   "releaseNotes": "https://www.byond.com/docs/notes/516.html",
   "downloadPage": "https://www.byond.com/download/"
 }

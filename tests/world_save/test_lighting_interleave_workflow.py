@@ -32,7 +32,7 @@ class LightingInterleaveWorkflow(unittest.TestCase):
 
     def test_provisioning_uses_verified_archive_without_extra_game_compile(self):
         for value in ("python3 -B scripts/byond_toolchain.py download --platform linux",
-                      "--source repository-release", "unzip -q BYOND/pinned.zip -d BYOND",
+                      "--source community-mirror", "unzip -q BYOND/pinned.zip -d BYOND",
                       "python3 -B scripts/byond_runtime.py", "test -x BYOND/byond/bin/DreamMaker",
                       "test -x BYOND/byond/bin/DreamDaemon"):
             self.assertIn(value, self.job)

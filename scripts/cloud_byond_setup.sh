@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install the pinned BYOND compiler for a local or cloud agent session (Linux).
-# Uses the canonical pin in tools/byond/version.json and the repository-release
-# mirror (reachable through the cloud agent proxy). Installs outside the repo.
+# Uses the canonical pin in tools/byond/version.json and the community mirror
+# (byond-builds.dm-lang.org, reachable through the cloud agent proxy). Installs outside the repo.
 #
 #   bash scripts/cloud_byond_setup.sh            # install once, then compile
 #   source "$HOME/byond-<version>/byond/bin/byondsetup" && DreamMaker -max_errors 0 civ13.dme
@@ -28,7 +28,7 @@ if [ ! -x "$bin/DreamMaker" ]; then
         unzip make libc6-i386 libstdc++6:i386 libgcc-s1:i386 libcurl4t64:i386 lib32z1 >/dev/null
     mkdir -p "$target"
     python3 "$repo_root/scripts/byond_toolchain.py" download --platform linux \
-        --source "${BYOND_ARCHIVE_SOURCE:-repository-release}" --output "$target/pinned.zip" >/dev/null
+        --source "${BYOND_ARCHIVE_SOURCE:-community-mirror}" --output "$target/pinned.zip" >/dev/null
     (cd "$target" && unzip -q -o pinned.zip && cd byond && make here >/dev/null)
 fi
 

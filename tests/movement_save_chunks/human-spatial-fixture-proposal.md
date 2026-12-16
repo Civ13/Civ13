@@ -105,7 +105,7 @@ the group are not contained. It uses a minimal child environment and does not
 inherit tokens. A disposable hosted runner is not an OS egress sandbox.
 
 The existing `scripts/travis_pre_byond.sh` adds the i386 architecture, downloads
-APT metadata and installs i386 runtime packages, downloads the repository-release
+APT metadata and installs i386 runtime packages, downloads the community-mirror
 archive, runs `make here`, generates the crafting catalog and compiles the full
 game once with a 300-second timeout. The fixture then compiles once more. This
 bootstrap has no fixture driver's per-process 1 GiB limit or sampled disk cap;
