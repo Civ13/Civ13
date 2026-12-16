@@ -273,6 +273,8 @@
 		return deep
 	if (!istype(D, /turf/floor/beach/water) && !istype(D, /turf/floor/trench/flooded) && !(ways_tiles && ways_tiles[D]) && !dock_floats(D))
 		return "[D.name] ahead at [D.x],[D.y]"
+	if (sea_flats_bare(D))
+		return "the flats bare at low water at [D.x],[D.y]: she must wait for the tide"
 	// A turf lists what overlaps it by pixels too (a hull sailing by pixels,
 	// vehicle_offset_hull.dm), so only a floor filed on D is in the way.
 	for (var/obj/covers/C in D)

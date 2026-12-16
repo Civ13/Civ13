@@ -220,6 +220,12 @@
 				if ((!(I in transporting) || istype(I, /obj/item/ammo_casing)) && !istype(I, /obj/item/weapon/grenade))
 					qdel(I)
 
+			// Low water bares the flats by the shore (flood_tides.dm): she takes the ground.
+			if (sea_flats_bare(T))
+				visible_message("<span class='warning'>\The [src] takes the ground on the flats. She must wait for the tide.</span>")
+				moving = FALSE
+				stopmovementloop()
+				return FALSE
 			// A landing craft runs her bow up onto the beach (ships/landing_ramp.dm).
 			if (!is_open_water(T) && !beach_landing_ok(FR, T))
 				moving = FALSE
