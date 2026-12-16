@@ -78,6 +78,7 @@ import process_safety  # noqa: E402
 from process_safety import Unverified  # noqa: E402
 sys.path.insert(0, str(HERE))
 import expedition_slots  # noqa: E402
+import ps13_slots  # noqa: E402
 import fresh_world  # noqa: E402
 import group_fresh_world  # noqa: E402
 import agent_runs  # noqa: E402
@@ -154,7 +155,7 @@ KEPT_COPY = re.compile(r'\.(previous|migrated)$|\.bak(-|$)')  # earlier versions
 CONFIG_NAME = re.compile(r'^[A-Za-z][A-Za-z0-9_]*$')
 GENERATED = ('config/shard_region.json', 'config/lifecycle-token.txt', 'config/lifecycle-revision.txt',
              'config/transfer-token.txt', 'config/transfer_agent.json', 'config/relay-token.txt',
-             'config/tdm-token.txt', 'config/event-token.txt', 'config/shard_build.json', 'config/server-build.json',
+             'config/tdm-token.txt', 'config/event-token.txt', 'config/fortress-link-token.txt', 'config/shard_build.json', 'config/server-build.json',
              expedition_slots.WORLD_FILE, expedition_slots.MINE_WORLD_FILE)
 # BARRACKS is the always-on TDM world players wait and practise in; BATTLE runs the
 # TDM rounds, rotates its map after each vote and sends everyone back to the
@@ -3647,19 +3648,25 @@ def prepare_ps13_tree(group, region, path):
 
 
 def ps13_config(group, region, path):
-    """After the overlays: a PS13 fortress slot's generation and world save lines in
-    cfg/config.txt, and its cfg/fortress.json from its site (removed when it has none)."""
+    """After the overlays: each PS13 world's Fortress Mode role (the lobby, or a fortress),
+    the address players are sent to between them, a fortress's generation and world save
+    lines in cfg/config.txt, and a fixed fortress's cfg/fortress.json from its site. A
+    slot without a site keeps the cfg/fortress.json ps13_slots wrote for the fortress it
+    holds; the lobby has none."""
     config = path / 'cfg' / 'config.txt'
     text = config.read_text(encoding='utf-8') if config.exists() else ''
+    lines = 'FORTRESS_ROLE %s\n' % ('lobby' if region['kind'] == 'PS13_LOBBY' else 'fort')
+    if group.get('public_host'):
+        lines += 'FORTRESS_PUBLIC_ADDRESS %s\n' % group['public_host']
     if region['kind'] == 'PS13_FORT':
-        lines = 'ENABLE_GENERATION\n' + ('PERSISTENT_WORLD\n' if group['persistent'] else '#PERSISTENT_WORLD\n')
-        text = merge_config(text, lines)
+        lines += 'ENABLE_GENERATION\n' + ('PERSISTENT_WORLD\n' if group['persistent'] else '#PERSISTENT_WORLD\n')
+    text = merge_config(text, lines)
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text(text, encoding='utf-8')
     site = path / 'cfg' / 'fortress.json'
     if region['kind'] == 'PS13_FORT' and region.get('site'):
         site.write_text(json.dumps(region['site'], indent=2) + '\n', encoding='utf-8')
-    else:
+    elif region['kind'] != 'PS13_FORT':
         site.unlink(missing_ok=True)
 
 
@@ -4164,6 +4171,10 @@ def write_region_files(group, region, path):
     if any(r['kind'] == 'EVENT' for r in group['regions']):
         # Every region: home worlds and the event world tell each other who went where.
         (config / 'event-token.txt').write_text(group_token(group, 'event-token.txt') + '\n', encoding='utf-8')
+    if group.get('game', 'civ13') == 'ps13':
+        # The lobby pushes roster changes to its running fortress slots with it (PS13's
+        # fortress_link, 32 hex).
+        (config / 'fortress-link-token.txt').write_text(group_token(group, 'fortress-link-token.txt', 16) + '\n', encoding='utf-8')
     if region['kind'] == 'BATTLE':
         # What scripts/shard-group/battle_mapswap.py needs to build the next voted map.
         build = {'root': str(Path(group['root']).resolve()), 'region': region['id'], 'git': group['git'],
@@ -4354,12 +4365,13 @@ def relay_token(group):
     return group_token(group, 'relay-token.txt')
 
 
-def group_token(group, name):
-    """A token every region of the group shares (root/<name>), made on first use."""
+def group_token(group, name, size=24):
+    """A token every region of the group shares (root/<name>, size random bytes as hex),
+    made on first use."""
     path = Path(group['root']) / name
     if not path.exists():
         Path(group['root']).mkdir(parents=True, exist_ok=True)
-        path.write_text(secrets.token_hex(24) + '\n', encoding='utf-8')
+        path.write_text(secrets.token_hex(size) + '\n', encoding='utf-8')
     return path.read_text(encoding='utf-8').strip()
 
 
@@ -5614,6 +5626,13 @@ def serve_expeditions(group, start=detach, platform=None):
     return expedition_slots.serve(group, hosts(group, platform=platform), launch)
 
 
+def serve_fortresses(group, platform=None):
+    """One pass over a PS13 group's fortress slots (ps13_slots.serve)."""
+    if group.get('game', 'civ13') != 'ps13' or not any(ps13_slots.is_slot(r) for r in group['regions']):
+        return {}
+    return ps13_slots.serve(group, hosts(group, platform=platform))
+
+
 PLAYER_ACTIVITY_MINUTES = 15
 
 
@@ -5748,6 +5767,13 @@ def supervise(group, start=detach):
             started['maintenance'] = day
     except (OSError, ValueError, KeyError) as error:
         started['maintenance_error'] = str(error)[:300]
+    # Fortress Mode: lend PS13 fortress slots to the lobby's queued fortresses (ps13_slots.py).
+    try:
+        lent = serve_fortresses(group)
+        if lent:
+            started['fortress_slots'] = lent
+    except (OSError, RuntimeError, ValueError, KeyError) as error:
+        started['fortress_slots_error'] = str(error)[:300]
     # The validator is a side job: its failure must not keep the helpers down.
     try:
         started.update(ensure_save_validation(group, start))
