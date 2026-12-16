@@ -196,6 +196,8 @@ class Initiators(unittest.TestCase):
 
     def test_sympathetic_detonation(self):
         self.assertIn('/obj/item/weapon/grenade/charge/ex_act(severity)', CHARGES)
+        # Only a blast right on a charge sets it off, so stockpiles don't chain.
+        self.assertIn('if (severity > 1)', proc(CHARGES, '/obj/item/weapon/grenade/charge/ex_act(severity)'))
 
     def test_time_fuse_clamped(self):
         body = proc(CHARGES, '/obj/item/weapon/grenade/charge/attack_self(mob/user)')

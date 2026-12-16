@@ -603,6 +603,8 @@
 	return TRUE
 
 /obj/structure/stone_age_trap/pit/Crossed(atom/movable/AM)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	. = ..()
 	if (!covered || buckled_mob || !isliving(AM))
 		return

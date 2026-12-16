@@ -39,6 +39,8 @@
 
 // Loose muck does not stay on open bars: a footstep knocks it through.
 /obj/covers/iron_grating/Crossed(atom/movable/AM)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	if (isliving(AM))
 		drain_muck()
 	return ..()

@@ -267,6 +267,40 @@
 		return npc_loft_step(get_dir(loc, NewLoc))
 	return ..()
 
+// The storey an animal or NPC stood on, kept over a save like a person's
+// (loft_saved_storey, loft_storeys.dm): loft_floor itself is never saved, so
+// without this everything up on a loft woke on the ground under it.
+/mob/living/simple_animal/var/npc_saved_storey = 0
+
+/mob/living/simple_animal/before_save()
+	. = ..()
+	npc_saved_storey = loft_floor ? loft_floor.storey : 0
+
+/mob/living/simple_animal/after_load()
+	. = ..()
+	var/storey = npc_saved_storey
+	npc_saved_storey = 0
+	npc_loft_wake_on(storey)
+
+/// Puts this NPC on storey (0: the ground) on its own tile at once, with no climb. Returns TRUE when it is up there.
+/mob/living/simple_animal/proc/npc_loft_wake_on(storey)
+	if (loft_floor && (QDELETED(loft_floor) || get_turf(loft_floor) != loc || loft_floor.storey != storey))
+		npc_loft_leave(null, QDELETED(loft_floor))
+	if (loft_floor)
+		return TRUE
+	var/obj/structure/loft/L = (storey && isturf(loc)) ? loft_walkable(loc, src, storey) : null
+	if (!L)
+		return FALSE
+	loft_floor = L
+	npc_loft_moved_at = world.time
+	if (isnull(npc_loft_old_layer))
+		npc_loft_old_layer = layer == LOFT_WALKER_LAYER ? initial(layer) : layer
+	layer = LOFT_WALKER_LAYER
+	appearance_flags |= KEEP_TOGETHER
+	invisibility = L.hide_level
+	npc_loft_cues()
+	return TRUE
+
 // Once per Life tick (simple_animal/Life).
 /// Keeps this NPC's storey state right, dropping it to the room below if its floor went.
 /mob/living/simple_animal/proc/npc_storey_check()

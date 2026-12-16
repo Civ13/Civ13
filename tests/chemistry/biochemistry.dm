@@ -366,6 +366,12 @@
 	chemistry_assert(!burner.heat_bench(bench), "Unlocated burner heated bench")
 	burner.loc = get_turf(bench)
 	chemistry_assert(burner.heat_bench(bench) && burner.reagents.get_reagent_amount("pethanol") == 1, "Burner heat fuel cost")
+	var/datum/reagents/bench_mix = bench.collector.reagents
+	bench_mix.temp_set_at = 1 // heated long ago, while the burner still runs
+	chemistry_assert(bench_mix.temperature_c() == REAGENT_BENCH_BOIL_C, "Bench beaker cooled while the burner ran")
+	bench.heated_until = max(2, world.time - 1)
+	bench_mix.temp_set_at = 1
+	chemistry_assert(bench_mix.temperature_c() > REAGENT_BENCH_BOIL_C - 5, "Bench beaker did not start cooling when the burner went out")
 	bench.heated_until = world.time - 1
 	chemistry_assert(!bench.synthesize("polypropylene"), "Expired heat accepted")
 	chemistry_assert(burner.heat_bench(bench) && bench.synthesize("polypropylene"), "Heated polypropylene rejected")

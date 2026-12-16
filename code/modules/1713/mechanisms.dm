@@ -432,6 +432,8 @@
 	return FALSE
 
 /obj/structure/mechanism/pressure_plate/Crossed(atom/movable/AM)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	..()
 	if (world.time < next_pull || !presses(AM))
 		return

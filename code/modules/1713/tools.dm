@@ -472,6 +472,9 @@
 // checks still run when the choice is picked.
 /// Returns why user cannot dig choice on TB with this shovel, or null.
 /obj/item/weapon/material/shovel/proc/dig_refusal(mob/user, turf/floor/TB, choice)
+	// These dig the ground of the tile, so only someone standing on it can (storey_of: 0 the ground).
+	if (storey_of(user))
+		return "Only on the ground"
 	var/hard_floor = !istype(TB) || istype(TB, /turf/floor/wood) || istype(TB, /turf/floor/wood_broken) || istype(TB, /turf/floor/ship) || istype(TB, /turf/floor/carpet) || istype(TB, /turf/floor/broken_floor) || istype(TB, /turf/floor/plating/cobblestone) || istype(TB, /turf/floor/plating/concrete) || istype(TB, /turf/floor/plating/stone_old)
 	switch (choice)
 		if ("Grave", "Pit Latrine", "Drain Ditch", "Cesspit")
@@ -521,6 +524,10 @@
 	display[++display.len] = picker_option("Widen Cellar", "Dig the cellar you stand in out to the tile you face.", /obj/structure/loft/cellar, null, storey_cellar_widen_refusal(user))
 	var/input = pick_option(user, "What do you want to dig?", "Digging", display, steps_instead ? "Cellar Steps" : null)
 	if (!input)
+		return
+	// Up on a loft or down in a cellar, the ground of this tile is out of reach.
+	if (storey_of(user) && (input in list("Tunnel", "Grave", "Irrigation Channel", "Pit Latrine", "Drain Ditch", "Cesspit", "Well")))
+		to_chat(user, SPAN_WARNING("You need to stand on the ground to dig that."))
 		return
 	else if (input == "Mine Head")
 		mine_head_dig_offer(user, null) // persistence/mine_heads.dm

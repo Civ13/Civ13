@@ -50,6 +50,8 @@
 
 
 /obj/item/weapon/material/shard/Crossed(AM as mob|obj)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	..()
 	if (isliving(AM))
 		var/mob/M = AM
