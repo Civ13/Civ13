@@ -722,6 +722,15 @@ var/global/dug_underground_forming = FALSE
 /proc/underground_shaft_time(depth)
 	return 200 + 100 * (max(depth, 1) - 1)
 
+// On a persistent land there is no level under the ground: its underground is
+// rock storeys (storey_rock.dm), so the shovel digs down by cellar steps
+// there and offers no tunnel. Mine worlds and maps compiled with levels below
+// keep the tunnel.
+/// Returns TRUE where the shovel digs down by cellar steps instead of a tunnel.
+/proc/dug_underground_steps_instead(mob/user)
+	var/turf/T = get_turf(user)
+	return T && map && map.persistence && !underground_depth_limit() && !multiz_level_below(T.z)
+
 // Why a shovel's tunnel can't go down from a place with no level under it.
 // A land's underground is rock storeys, reached by steps (storey_rock.dm).
 /// Returns the message for a tunnel dug where no level lies below.
