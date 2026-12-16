@@ -57,6 +57,18 @@ water never dry.
 - The drawing shows mud (`silt3`) on bare flats in view.
 - Examining bare flats and Check Movement say so.
 
+## Tidal streams
+
+Within 4 tiles of the shore the tide runs as a stream (`sea_tide_stream_at`):
+towards the land while it rises, out to sea while it falls, strongest at
+mid-tide (0.1 tiles a second beside the shore at an average tide, scaled by the
+spring factor and the map's amplitude) and slack at high and low water. It
+fades with distance from the shore. The bearing to the shore is the sum of
+directions to land tiles in reach weighted by 1/d², searched once per tile and
+cached (`shore_bearing_now`, dropped by `tide_ground_changed`). The stream adds
+to the sea's current in `sea_current_at` (naval/sea_currents.dm), so ships feel
+it and a log line reports it like any other set.
+
 ## What players see
 
 - Examining salt water says whether it is high or low water, rising or
@@ -72,5 +84,4 @@ hollow behind a ridge stays dry, a sea wall, the redraw and the player text.
 
 ## Not yet
 
-The tide does not change sea currents, and walking on bare flats is as slow as
-wading the shallows.
+Walking on bare flats is as slow as wading the shallows.

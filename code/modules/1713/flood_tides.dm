@@ -22,6 +22,8 @@
 #define SEA_FLATS_EDGE 0.3            // Levels below mean sea level that bare the shallows beside the shore.
 #define SEA_FLATS_WIDE 0.65           // Levels below, at spring low water, that bare them two tiles out.
 #define SEA_FLATS_SEARCH 2            // Tiles out from the shore the search looks: the widest flats.
+#define SEA_STREAM_MAX 0.1            // Tiles a second of tidal stream beside the shore at an average mid-tide.
+#define SEA_STREAM_REACH 4            // Tiles out from the shore the tidal stream reaches.
 
 /obj/map_metadata
 	// Levels above and below mean sea level of an average tide; null for the usual, 0 for no tide.
@@ -240,10 +242,65 @@
 	var/w = F.flats_width()
 	return w && W.flats_shore_distance() <= w
 
-/// Forgets the shore distance of the water around turf T after its ground changed.
+/// Forgets the shore distance and bearing of the water around turf T after its ground changed.
 /proc/sea_flats_ground_changed(turf/T)
-	for (var/turf/floor/beach/water/W in range(SEA_FLATS_SEARCH, T))
+	for (var/turf/floor/beach/water/W in range(SEA_STREAM_REACH, T))
 		W.flats_shore = -1
+		W.shore_bearing = -1
+
+// ---- Tidal streams -------------------------------------------------------------
+// Near the shore the tide runs as a stream: in towards the land while the tide
+// rises (the flood), out to sea while it falls (the ebb), strongest at mid-tide
+// and slack at high and low water. It fades over SEA_STREAM_REACH tiles out and
+// adds to the sea's current (naval/sea_currents.dm).
+
+// Bearing in degrees from this water towards the shore within SEA_STREAM_REACH, null when none; searched once.
+/turf/floor/beach/water/var/tmp/shore_bearing = -1
+// Tiles from this water to the nearest shore within SEA_STREAM_REACH, cached with the bearing.
+/turf/floor/beach/water/var/tmp/shore_reach = 0
+
+/// Works out and caches the bearing towards the nearby shore. Returns it, or null when no shore is near.
+/turf/floor/beach/water/proc/shore_bearing_now()
+	if (shore_bearing != -1)
+		return shore_bearing
+	var/east = 0
+	var/north = 0
+	var/nearest = SEA_STREAM_REACH + 1
+	for (var/turf/T in range(SEA_STREAM_REACH, src))
+		if (T.density || istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/trench/flooded))
+			continue
+		var/dx = T.x - x
+		var/dy = T.y - y
+		var/d2 = dx * dx + dy * dy
+		east += dx / d2
+		north += dy / d2
+		nearest = min(nearest, max(abs(dx), abs(dy)))
+	shore_reach = nearest
+	if (nearest > SEA_STREAM_REACH || (abs(east) < 0.001 && abs(north) < 0.001))
+		shore_bearing = null
+	else
+		shore_bearing = orbit_heading_normal(arctan(north, east))
+	return shore_bearing
+
+/// Returns the tidal stream over salt water T as list(east, north) in tiles a second, or null where there is none.
+/proc/sea_tide_stream_at(turf/T)
+	var/turf/floor/beach/water/W = T
+	if (!istype(W) || !W.salty || istype(W, /turf/floor/beach/water/ice) || !map)
+		return null
+	var/datum/river_flood/F = map.river_flood()
+	var/amplitude = sea_tide_amplitude()
+	if (!F || amplitude <= 0 || W.z != F.z_level || W.x > F.maxx || W.y > F.maxy || sea_flats_bare(W))
+		return null
+	var/bearing = W.shore_bearing_now()
+	if (isnull(bearing))
+		return null
+	// The level is amplitude * cos(phase), so it rises fastest at phase 270.
+	var/rate = -sin(sea_tide_phase()) * sea_tide_spring_factor() * amplitude / SEA_TIDE_AMPLITUDE
+	var/strength = SEA_STREAM_MAX * rate * (1 - (W.shore_reach - 1) / SEA_STREAM_REACH)
+	if (abs(strength) < 0.001)
+		return null
+	// The flood runs towards the shore, the ebb away from it.
+	return list(strength * sin(bearing), strength * cos(bearing))
 
 #undef SEA_TIDE_HALF_DAY
 #undef SEA_TIDE_MONTH
@@ -253,5 +310,7 @@
 #undef SEA_FLATS_EDGE
 #undef SEA_FLATS_WIDE
 #undef SEA_FLATS_SEARCH
+#undef SEA_STREAM_MAX
+#undef SEA_STREAM_REACH
 #undef SEA_TIDE_CELL
 #undef SEA_TIDE_MARGIN

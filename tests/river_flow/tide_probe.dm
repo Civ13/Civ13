@@ -150,6 +150,19 @@ var/tide_runtime_error = FALSE
 	world_calendar_test_now = list(0, 0)
 	F.tide_step()
 	tide_check(!F.flats_width() && !sea_flats_bare(locate(7, 4, 1)) && isnull(hull.tile_refusal(locate(8, 4, 1))), "the flood tide covers them again")
+
+	// Tidal streams: in towards the shore on the flood, out on the ebb.
+	world_calendar_test_now = list(0, 27945)
+	var/list/flood_stream = sea_tide_stream_at(locate(9, 4, 1))
+	var/list/far_stream = sea_tide_stream_at(locate(10, 4, 1))
+	tide_check(flood_stream && flood_stream[1] < -0.05 && abs(flood_stream[2]) < 0.01, "the flood runs in towards the shore ([json_encode(flood_stream)])")
+	tide_check(far_stream && abs(far_stream[1]) < abs(flood_stream[1]), "and weaker further out ([json_encode(far_stream)])")
+	world_calendar_test_now = list(0, 9315)
+	var/list/ebb_stream = sea_tide_stream_at(locate(9, 4, 1))
+	tide_check(ebb_stream && ebb_stream[1] > 0.05, "the ebb runs out to sea ([json_encode(ebb_stream)])")
+	world_calendar_test_now = list(0, 0)
+	tide_check(isnull(sea_tide_stream_at(locate(9, 4, 1))), "at high water the stream is slack")
+	tide_check(isnull(sea_tide_stream_at(locate(3, 4, 1))), "there is no stream on land")
 	world_calendar_test_now = list(0, 18630)
 	F.tide_step()
 	map.tide_amplitude = 0
