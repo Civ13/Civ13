@@ -72,15 +72,22 @@
 		rates = list("tin" = 1, "bauxite" = 0, "uranium" = 0)
 	return rates
 
-// Source-unknown legacy stone takes Gaia's settled, province-neutral rates.
-/// Returns the base availability rate of resource on the Gaia continent.
-/proc/continent_gaia_base_rate(resource)
+// The settled, province-neutral rate of resource on land origin (a map id),
+// as stone found there carries it (stone_origin.dm). Stone of unknown origin
+// takes Gaia's rates; lands that are not continents give the normal rate.
+/// Returns the base availability rate of resource on the land with map id origin.
+/proc/continent_land_rate(origin, resource)
+	if (!origin)
+		origin = MAP_NOMADS_GAIA
 	var/list/homes = continent_home_resources()
-	if (resource in homes[MAP_NOMADS_GAIA])
+	if (!(origin in homes))
+		return 1
+	if (resource in homes[origin])
 		return CONTINENT_HOME
-	var/list/gaia = continent_gaia_rates()
-	if (!isnull(gaia[resource]))
-		return gaia[resource]
+	if (origin == MAP_NOMADS_GAIA)
+		var/list/gaia = continent_gaia_rates()
+		if (!isnull(gaia[resource]))
+			return gaia[resource]
 	var/list/away = continent_away_rates()
 	return isnull(away[resource]) ? 1 : away[resource]
 

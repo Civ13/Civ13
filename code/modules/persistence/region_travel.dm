@@ -88,6 +88,10 @@ var/global/list/region_travel_carry_types = list(
 		var/obj/item/weapon/book/node_book/B = I
 		return valid_recipe_node_id(B.node_id) && !length(B.contents) && !B.dat && !length(B.drawings) ? "node:[B.node_id]" : null
 	if(istype(I, /obj/item/stack))
+		// Stone keeps the land it was found on (stone_origin.dm).
+		if(istype(I, /obj/item/stack/material/stone) && !length(I.contents))
+			var/obj/item/stack/material/stone/stone = I
+			return "stack:stone@[stone_origin_valid(stone.origin) ? stone.origin : ""]"
 		if(region_travel_quarry_stack(I.type) && !length(I.contents))
 			return "stack:quarry:[I.type]"
 		var/kind = transfer_trade_kind(I)
@@ -529,6 +533,12 @@ var/global/list/region_travel_carry_types = list(
 		if(abs(value[id] - clean[id]) > 0.001) return FALSE
 	return TRUE
 
+/// Returns the land a travelling stone kind ("stack:stone@<map id>") came from, or null.
+/proc/region_travel_stone_origin(kind)
+	if(!istext(kind) || copytext(kind, 1, 13) != "stack:stone@") return null
+	var/origin = copytext(kind, 13)
+	return stone_origin_valid(origin) ? origin : null
+
 // Quarry feed stores its mineral identity in a bounded stack subtype, not vars.
 /proc/region_travel_quarry_stack(path)
 	// Stone from old saves travels and arrives as the one stone block.
@@ -550,6 +560,9 @@ var/global/list/region_travel_carry_types = list(
 		var/obj/item/stack/path
 		if(copytext(good, 1, 8) == "quarry:")
 			path = region_travel_quarry_stack(text2path(copytext(good, 8)))
+		else if(copytext(good, 1, 7) == "stone@")
+			var/origin = copytext(good, 7)
+			path = !length(origin) || stone_origin_valid(origin) ? /obj/item/stack/material/stone : null
 		else
 			path = transfer_trade_goods[good] || region_travel_coins[good] || region_travel_stack_goods[good]
 		if(!path || amount < 1 || amount != round(amount) || amount > min(2000, initial(path.max_amount))) return null
@@ -867,7 +880,9 @@ var/global/list/region_travel_carry_types = list(
 /proc/region_travel_make_item(kind, amount, turf/T)
 	var/path = region_travel_item_path(kind, amount)
 	if(!path) return null
+	stone_arriving_origin = region_travel_stone_origin(kind)
 	var/obj/item/I = ispath(path, /obj/item/stack) ? new path(T, amount) : new path(T)
+	stone_arriving_origin = null
 	if(istype(I, /obj/item/weapon/book/node_compendium))
 		var/obj/item/weapon/book/node_compendium/C = I
 		C.node_ids = recipe_compendium_wire_ids(kind)

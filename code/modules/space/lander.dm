@@ -339,7 +339,9 @@ var/global/list/space_cargo_stacks = list(
 		var/path = space_cargo_path(entry[1], entry[2])
 		if (!path)
 			continue
+		stone_arriving_origin = region_travel_stone_origin(entry[1])
 		var/obj/item/I = ispath(path, /obj/item/stack) ? new path(C, entry[2]) : new path(C)
+		stone_arriving_origin = null
 		if (istype(I, /obj/item/ammo_magazine))
 			region_travel_fill_magazine(I, entry[2])
 		else if (istype(I, /obj/item/weapon/gun/projectile))

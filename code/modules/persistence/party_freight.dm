@@ -135,7 +135,9 @@
 	if(!path) return null
 	if(ispath(path, /obj/item/stack))
 		// Built away from other stacks, so it cannot merge before it is placed.
+		stone_arriving_origin = region_travel_stone_origin(kind)
 		var/obj/item/stack/S = new path(null, amount)
+		stone_arriving_origin = null
 		S.amount = amount
 		S.update_icon()
 		I = S

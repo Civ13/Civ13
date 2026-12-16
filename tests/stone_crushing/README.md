@@ -13,4 +13,4 @@ Both machines reuse existing art: the grindstone state in `icons/obj/structures.
 Hold stone blocks or quarry rubble and select **Prospect** to see the possible
 crusher yields per piece. The probe checks that the action leaves the stack
 and the next random roll intact and reports the same profiles used by both
-machines, including age gates and the Gaia fallback for unmarked blocks.
+machines, including age gates and the land each stone block was found on (`stone_origin.dm`): unknown blocks use Gaia's rates.
