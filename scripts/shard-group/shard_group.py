@@ -96,7 +96,8 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
-                 'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'clear-travel-hold', 'diagnose', 'heal')
+                 'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'clear-travel-hold', 'diagnose', 'heal',
+                 'switch-game')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
 SEND_LANDINGS = ('shore', 'coords', 'arrival')
@@ -178,11 +179,16 @@ KINDS = ('SURFACE', 'OCEANIC', 'UNDERGROUND', 'RAILYARD', 'RAID', 'ORBIT', 'OTHE
 PS13_KINDS = ('PS13_LOBBY', 'PS13_FORT')
 # What differs between the games a group can host: the .dme the world compiles from, the
 # folder its config.txt lives in, whether regions pick a map into a selected-map block
-# (PS13 generates its levels, so its regions name no map) and which kinds it may use.
+# (PS13 generates its levels, so its regions name no map), which kinds it may use, and the
+# game's own build targets run in the worktree before DreamMaker (prebuild_tree): PS13's tgui
+# bundles and storey maps are build outputs that git does not hold, and the world reads both
+# from its folder at run time (tgui windows, and the default df_storeys map).
 GAME_PROFILES = {
-    'civ13': {'dme': 'civ13.dme', 'config_dir': 'config', 'maps': True, 'kinds': KINDS},
-    'ps13': {'dme': 'tgstation.dme', 'config_dir': 'cfg', 'maps': False, 'kinds': PS13_KINDS},
+    'civ13': {'dme': 'civ13.dme', 'config_dir': 'config', 'maps': True, 'kinds': KINDS, 'prebuild': ()},
+    'ps13': {'dme': 'tgstation.dme', 'config_dir': 'cfg', 'maps': False, 'kinds': PS13_KINDS,
+             'prebuild': ('tgui', 'storeys')},
 }
+PREBUILD_SECONDS = 1800  # a first tgui build installs its packages
 # Civ13-only group switches a PS13 group must leave off.
 PS13_REFUSED_SWITCHES = ('mines', 'ruins', 'edge_travel_oceans', 'vehicle_lock_handoffs', 'gateway_verified_access',
                          'gateway_verified_access_inbox', 'transfers')
@@ -665,6 +671,10 @@ def check_group(group, path):
     group.setdefault('python', sys.executable)
     if group.get('rust_g') is not None and (type(group['rust_g']) is not str or not group['rust_g']):
         raise ValueError('rust_g must be a path')
+    # BYOND's own bin folder, for a game build step that runs DreamMaker itself (PS13's storey
+    # maps) when compiler is a wrapper script outside it.
+    if group.get('byond_bin') is not None and (type(group['byond_bin']) is not str or not group['byond_bin']):
+        raise ValueError('byond_bin must be a path')
     root, repository = Path(group['root']).resolve(), Path(group['repository']).resolve()
     if root == repository or repository in root.parents or root in repository.parents:
         raise ValueError('root must be outside the repository (and not contain it)')
@@ -2025,6 +2035,9 @@ class RegionHost(Host):
                 if not shared:
                     gaia_host.remove_file(self.staged_file)
                 prepare_tree(group, region, path, latest, self.platform, self.config['git'])
+                if game_profile(group).get('prebuild'):
+                    self.stage_record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']))
+                    prebuild_tree(group, path, self.platform)
                 self.stage_record(phase='compiling')
                 before = dmb_mtime(path / 'region.dmb')
                 code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=path, timeout=1800,
@@ -3463,6 +3476,10 @@ class RegionHost(Host):
             if shared_compiles(group):
                 build = shared_compile_tree(group, revision, self.platform, git)
                 prepare_tree(group, region, build, revision, self.platform, git)
+            if game_profile(group).get('prebuild'):
+                self.record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']), revision=revision)
+                prebuild_tree(group, build, self.platform)
+                self.record(phase='compiling', revision=revision)
             for attempt in range(2):
                 before = dmb_mtime(build / 'region.dmb')
                 code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=build, timeout=1800,
@@ -3653,6 +3670,31 @@ def prepare_ps13_tree(group, region, path):
             gaia_host.replace_file(target.with_name(target.name + '.new'), target)
     ps13_config(group, region, path)
     (path / 'region.dme').write_bytes((path / game_profile(group)['dme']).read_bytes())
+
+
+def prebuild_tree(group, path, platform):
+    """Run the game's own build targets in a prepared worktree before DreamMaker compiles it
+    (GAME_PROFILES prebuild). PS13: tools/build/build tgui storeys. Node comes from the
+    worktree's bootstrap (on Linux, the pinned Node is downloaded once into the group's
+    .build-cache, shared by every region), and the storey converter runs the DreamMaker in
+    byond_bin, or else the group's compiler."""
+    targets = game_profile(group).get('prebuild')
+    if not targets:
+        return
+    env = {'TG_BOOTSTRAP_CACHE': str(Path(group['root']) / '.build-cache' / 'bootstrap')}
+    if group.get('byond_bin'):
+        env['DM_EXE'] = str(Path(group['byond_bin']) / ('dm.exe' if os.name == 'nt' else 'DreamMaker'))
+        env['PATH'] = group['byond_bin'] + os.pathsep + os.environ.get('PATH', '')
+    else:
+        env['DM_EXE'] = group['compiler']
+    if os.name == 'nt':
+        argv = ['cmd', '/c', str(Path(path) / 'tools' / 'build' / 'build.bat')] + list(targets)
+    else:
+        env['TG_BOOTSTRAP_NODE_LINUX'] = '1'
+        argv = ['sh', 'tools/build/build'] + list(targets)
+    code, out = platform.run(argv, cwd=path, timeout=PREBUILD_SECONDS, low_priority=True, env=env)
+    if code != 0:
+        raise RuntimeError('build step %s failed: %s' % (' '.join(targets), out.strip()[-300:]))
 
 
 def ps13_config(group, region, path):
@@ -4646,6 +4688,74 @@ def hosts(group, only=None, platform=None):
     if not chosen:
         raise Refused('no region %s in the group' % only)
     return [(r, RegionHost(region_config(group, r), platform)) for r in chosen]
+
+
+# Val (2026-12-16): civ13.com runs one game at a time for its memory, and a host command
+# switches it between TDM and Fortress Mode (Pocket Stronghold) until players can vote for it.
+# The switch keeps every region of the game being left down on purpose (keep_down, so no
+# traveller or readiness check wakes it) and stops what runs there, players getting the usual
+# countdown; a fortress slot saves as it stops and is parked into the lobby's store the next
+# time that game runs. Then the chosen game's front door comes up: its mainland and the
+# always-up worlds (gateway, tutorial, Fortress lobby). Its other worlds start as usual.
+def set_keep_down(path, value):
+    """Set keep_down on every region of the group config at path (backed up first)."""
+    path = Path(path)
+    raw = json.loads(path.read_text(encoding='utf-8-sig'))
+    changed = False
+    for region in raw.get('regions') or []:
+        if isinstance(region, dict) and bool(region.get('keep_down')) != value:
+            if value:
+                region['keep_down'] = True
+            else:
+                region.pop('keep_down', None)
+            changed = True
+    if changed:
+        shutil.copy2(path, unused_backup_path(path))
+        temporary = path.with_name(path.name + '.tmp')
+        temporary.write_text(json.dumps(raw, indent=2) + '\n', encoding='utf-8')
+        gaia_host.replace_file(temporary, path)
+    return changed
+
+
+def switch_game(path, source_path, platform=None):
+    """Run the group at path on this host instead of the group at source_path (see above)."""
+    group = load_group(path, persist_ports=False)
+    source = load_group(source_path, persist_ports=False)
+    if group['group'] == source['group']:
+        raise Refused('--from names the same group')
+    check_groups_together([group, source])  # one host service must be able to serve both
+    set_keep_down(source_path, True)
+    stopping, refused = {}, {}
+    # Fortress slots first, so each saves before its lobby goes.
+    order = sorted(hosts(source, platform=platform), key=lambda pair: pair[0]['kind'] in ALWAYS_UP_KINDS or pair[0]['id'] == source['mainland'])
+    for region, host in order:
+        if not host.frozen() and not host.platform.listening(region['port']):
+            continue
+        try:
+            stopping[region['id']] = host.request('stop')
+        except Refused as refusal:
+            refused[region['id']] = str(refusal)
+        except (OSError, RuntimeError, ValueError) as error:
+            refused[region['id']] = 'stop failed: %s' % str(error)[:300]
+    set_keep_down(path, False)
+    group = load_group(path, persist_ports=False)
+    starting = {}
+    for region, host in hosts(group, platform=platform):
+        if region['id'] != group['mainland'] and region['kind'] not in ALWAYS_UP_KINDS:
+            continue
+        if host.platform.listening(region['port']):
+            starting[region['id']] = 'already running'
+            continue
+        try:
+            starting[region['id']] = host.request_operator_start()
+        except Refused as refusal:
+            refused[region['id']] = str(refusal)
+        except (OSError, RuntimeError, ValueError) as error:
+            refused[region['id']] = 'start failed: %s' % str(error)[:300]
+    result = {'from': source['group'], 'to': group['group'], 'stopping': stopping, 'starting': starting, 'refused': refused}
+    if group['transfers']:
+        result['coordinator_started'] = ensure_coordinator(group)
+    return result
 
 
 def update_offline(group, only=None, platform=None):
@@ -6127,7 +6237,8 @@ def main(argv=None):
     parser.add_argument('--dry', action='store_true', help='migrate-storeys, drop-upper-levels, cut-retired-level: '
                         'migrate a copy in memory and report only')
     parser.add_argument('--confirm-group', help='group-fresh-world: type the exact group id')
-    parser.add_argument('--from', dest='source', help='adopt: the stopped standalone server folder')
+    parser.add_argument('--from', dest='source', help='adopt: the stopped standalone server folder; '
+                        'switch-game: the group config of the game to stop')
     parser.add_argument('--epoch', help='epoch: the epoch to advance to, by name (2026) or index (0-9)')
     parser.add_argument('--template', help='expedition-land: a world-chart template (JSON file)')
     parser.add_argument('--key', help='expedition-land: the chart tile the land belongs to, X,Y')
@@ -6381,6 +6492,12 @@ def main(argv=None):
                     raise Refused('mine %s has not reported that nobody is inside; it collapses on its own once it does'
                                   % record.get('mine'))
                 result = expedition_slots.release_mine(group, host, args.region)
+        elif args.action == 'switch-game':
+            if not args.source:
+                raise Refused('switch-game needs --from <the group config of the game to stop>')
+            if args.region:
+                raise Refused('switch-game acts on whole groups, not one --region')
+            result = switch_game(args.config, args.source)
         elif args.action == 'config-apply':
             done, refused = apply_config(group, args.region)
             if refused and not done:

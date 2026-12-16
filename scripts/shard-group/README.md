@@ -215,6 +215,12 @@ A group can host Pocket Stronghold 13 instead of Civ13: set `"game": "ps13"` and
 
 PS13 regions name no `map`, because PS13 generates its levels. `region.dme` is a copy of
 `tgstation.dme`. An overlay's `config/config.local.txt` is merged into `cfg/config.txt`.
+Before DreamMaker, every PS13 build runs the game's own build step in the worktree,
+`tools/build/build tgui storeys`: the tgui bundles and the storey maps are build outputs git
+does not hold, and the world reads both at run time. On Linux the pinned Node is downloaded
+once into `<root>/.build-cache` (so the host needs `curl`, and network for the first tgui
+packages and the pinned byond-devtools). The storey converter runs DreamMaker from the group's
+`byond_bin` (BYOND's own `bin` folder); set it when `compiler` is a wrapper script elsewhere.
 The host service runs PS13 worlds without `map_saves`. A fortress slot keeps its world save in
 `data/world_save/current` and loads it by itself. A stop asks it to `save_shutdown`, then
 checks for a new `complete.txt` and backs the folder up. The lobby never saves, so stopping it
@@ -247,6 +253,23 @@ fortresses, one at a time (`ps13_slots.py`). Every host service pass (about ever
 Slot records are kept in `<root>/fortress-slots/<region>.json`. All PS13 regions share
 `config/fortress-link-token.txt`, which the lobby uses to push roster changes to a running slot
 straight away. A slot with a `"site"` keeps that fixed fortress and is never lent.
+
+### One game at a time (`switch-game`)
+
+A small host that runs one game at a time (civ13.com: TDM or Fortress Mode) serves both groups
+from one host service (`serve --group tdm.json --group fortress.json`) and switches between
+them with:
+
+```
+python3 scripts/shard-group/shard_group.py --config fortress.json switch-game --from tdm.json
+```
+
+It sets `keep_down` on every region of the `--from` group (so no traveller or readiness check
+wakes it) and stops what runs there, players getting the usual countdown; fortress slots stop
+first and save, and are parked into the lobby's store the next time Fortress Mode runs. Then it
+clears `keep_down` on the `--config` group and starts its mainland and always-up worlds (gateway,
+tutorial, Fortress lobby). Both group files are backed up before they change. Swap the two
+files to switch back. The groups must be able to share the host (no shared ports or roots).
 
 ## The live group (Gaia)
 

@@ -5958,6 +5958,107 @@ class Ps13GroupTests(unittest.TestCase):
         self.assertFalse((fort / 'config' / 'config.txt').exists(), 'nothing is written to Civ13\'s config path')
 
 
+    def test_ps13_worktrees_build_tgui_and_storey_maps_before_dreammaker(self):
+        group = self.load(byond_bin=str(self.base / 'byond' / 'bin'))
+        calls = []
+
+        class Platform:
+            def run(self, argv, cwd=None, timeout=None, low_priority=False, env=None):
+                calls.append((argv, cwd, env))
+                return 0, 'built'
+
+        path = self.base / 'regions' / 'lobby'
+        shard_group.prebuild_tree(group, path, Platform())
+        (argv, cwd, env), = calls
+        self.assertEqual(['tgui', 'storeys'], argv[-2:])
+        self.assertEqual(path, cwd)
+        self.assertEqual(str(Path(group['root']) / '.build-cache' / 'bootstrap'), env['TG_BOOTSTRAP_CACHE'],
+                         'one Node download serves every region of the group')
+        self.assertTrue(env['DM_EXE'].startswith(str(self.base / 'byond' / 'bin')),
+                        'the storey converter runs BYOND\'s own DreamMaker, not a wrapper')
+        if os.name != 'nt':
+            self.assertEqual(['sh', 'tools/build/build'], argv[:2])
+            self.assertEqual('1', env['TG_BOOTSTRAP_NODE_LINUX'])
+        del calls[:]
+        shard_group.prebuild_tree(self.load(), path, Platform())
+        self.assertEqual('DreamMaker', calls[0][2]['DM_EXE'], 'without byond_bin the group compiler is used')
+
+        class Failing:
+            def run(self, argv, cwd=None, timeout=None, low_priority=False, env=None):
+                return 1, 'yarn install failed'
+
+        with self.assertRaisesRegex(RuntimeError, 'build step tgui storeys failed: yarn install failed'):
+            shard_group.prebuild_tree(group, path, Failing())
+        civ13 = dict(group, game='civ13')
+        shard_group.prebuild_tree(civ13, path, Failing())  # Civ13 has no build step: nothing runs
+        with self.assertRaisesRegex(ValueError, 'byond_bin must be a path'):
+            self.load(byond_bin='')
+
+    def test_switch_game_stops_tdm_and_brings_up_the_fortress_lobby(self):
+        tdm = {'group': 'tdm', 'repository': str(self.base / 'repo'), 'root': str(self.base / 'tdm-regions'),
+               'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',
+               'persistent': False, 'mainland': 'barracks',
+               'regions': [{'id': 'barracks', 'name': 'Barracks', 'kind': 'BARRACKS', 'port': 1760, 'map': 'maps/barracks.dmm'},
+                           {'id': 'battle', 'name': 'Battle', 'kind': 'BATTLE', 'port': 1761, 'map': 'maps/battle.dmm'}]}
+        tdm_path, fortress_path = self.base / 'tdm.json', self.base / 'fortress.json'
+        tdm_path.write_text(json.dumps(tdm))
+        fortress = json.loads(json.dumps(self.group))
+        fortress['regions'][1].pop('site')
+        fortress['regions'][0]['keep_down'] = True
+        fortress['regions'][1]['keep_down'] = True
+        fortress_path.write_text(json.dumps(fortress))
+        up = {1760, 1761}
+        log = []
+
+        class Host:
+            def __init__(self, region):
+                self.region = region
+                self.platform = self
+
+            def listening(self, port):
+                return port in up
+
+            def frozen(self):
+                return False
+
+            def request(self, action):
+                log.append((action, self.region['id']))
+                up.discard(self.region['port'])
+                return {'action': action}
+
+            def request_operator_start(self):
+                log.append(('start', self.region['id']))
+                up.add(self.region['port'])
+                return {'action': 'start'}
+
+        def fake_hosts(group, only=None, platform=None):
+            return [(r, Host(r)) for r in group['regions'] if only in (None, r['id'])]
+
+        with mock.patch.object(shard_group, 'hosts', fake_hosts), \
+                mock.patch.object(shard_group, 'ensure_coordinator', return_value=False):
+            result = shard_group.switch_game(fortress_path, tdm_path)
+        self.assertEqual([('stop', 'battle'), ('stop', 'barracks'), ('start', 'lobby')], log,
+                         'the battle stops before its barracks, and only the lobby starts: slots wait for fortresses')
+        self.assertEqual(('tdm', 'fortress', {}), (result['from'], result['to'], result['refused']))
+        self.assertTrue(all(r.get('keep_down') for r in json.loads(tdm_path.read_text())['regions']),
+                        'nothing wakes TDM while Fortress Mode runs')
+        self.assertFalse(any(r.get('keep_down') for r in json.loads(fortress_path.read_text())['regions']))
+        self.assertTrue(list(self.base.glob('tdm.json.bak-*')), 'the TDM config is backed up first')
+        # And back: the fortress slot saves before its lobby goes.
+        up.add(1741)
+        del log[:]
+        with mock.patch.object(shard_group, 'hosts', fake_hosts), \
+                mock.patch.object(shard_group, 'ensure_coordinator', return_value=False):
+            shard_group.switch_game(tdm_path, fortress_path)
+        self.assertEqual([('stop', 'fort1'), ('stop', 'lobby'), ('start', 'barracks')], log)
+        with self.assertRaisesRegex(shard_group.Refused, 'same group'):
+            shard_group.switch_game(tdm_path, tdm_path)
+        clash = dict(tdm, regions=[dict(tdm['regions'][0], port=1740), tdm['regions'][1]])
+        tdm_path.write_text(json.dumps(clash))
+        with self.assertRaisesRegex(ValueError, 'port 1740'):
+            shard_group.switch_game(fortress_path, tdm_path)
+
+
 class Ps13HostTests(Ps13GroupTests):
     """The host service runs PS13 worlds: no map_saves, no standby handover."""
 
