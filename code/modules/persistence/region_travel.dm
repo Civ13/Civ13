@@ -88,9 +88,12 @@ var/global/list/region_travel_carry_types = list(
 		var/obj/item/weapon/book/node_book/B = I
 		return valid_recipe_node_id(B.node_id) && !length(B.contents) && !B.dat && !length(B.drawings) ? "node:[B.node_id]" : null
 	if(istype(I, /obj/item/stack))
-		// Stone keeps the land it was found on (stone_origin.dm).
+		// Stone keeps the land it was found on (stone_origin.dm), once every
+		// region can read it (stone_travel_writes_origin).
 		if(istype(I, /obj/item/stack/material/stone) && !length(I.contents))
 			var/obj/item/stack/material/stone/stone = I
+			if(!stone_travel_writes_origin())
+				return "stack:stone"
 			return "stack:stone@[stone_origin_valid(stone.origin) ? stone.origin : ""]"
 		if(region_travel_quarry_stack(I.type) && !length(I.contents))
 			return "stack:quarry:[I.type]"

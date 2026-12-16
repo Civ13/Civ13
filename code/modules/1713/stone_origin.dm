@@ -45,6 +45,13 @@ var/global/stone_arriving_origin = null
 				known[initial(M.ID)] = TRUE
 	return !!known[origin]
 
+// Rollout: every region must read "stack:stone@" kinds before any region writes
+// them, or an older region would refuse a whole traveller or shipment. This
+// build reads them; a follow-up turns writing on once all regions run it.
+/// Returns TRUE when travelling stone is written with its land.
+/proc/stone_travel_writes_origin()
+	return FALSE
+
 /// Makes a stone stack of amount at loc that keeps the land origin.
 /proc/stone_make(path, loc, amount, origin)
 	stone_arriving_origin = stone_origin_valid(origin) ? origin : null

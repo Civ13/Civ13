@@ -127,10 +127,11 @@ var/crush_runtime_error = FALSE
 	crush_check(!far.transfer_to(stone) && !stone.merge(far) && far.amount == 3 && stone.amount == 5, "stone from different lands never stacks")
 	var/obj/item/stack/material/stone/half = stone.split(2)
 	crush_check(istype(half) && half.amount == 2 && stone.amount == 3 && half.origin == MAP_NOMADS_GAIA, "splitting keeps the land")
-	var/kind = region_travel_item_kind(far)
+	crush_check(region_travel_item_kind(far) == (stone_travel_writes_origin() ? "stack:stone@[MAP_NOMADS_EARTH_OCEANIA]" : "stack:stone"), "travelling stone is written as the rollout allows")
+	var/kind = "stack:stone@[MAP_NOMADS_EARTH_OCEANIA]"
 	var/turf/landing = locate(9, 9, 1)
 	var/obj/item/stack/material/stone/arrived = region_travel_make_item(kind, 3, landing)
-	crush_check(kind == "stack:stone@[MAP_NOMADS_EARTH_OCEANIA]" && istype(arrived) && arrived.amount == 3 && arrived.origin == MAP_NOMADS_EARTH_OCEANIA, "stone keeps its land through region travel")
+	crush_check(istype(arrived) && arrived.amount == 3 && arrived.origin == MAP_NOMADS_EARTH_OCEANIA, "stone arriving with its land keeps it")
 	crush_check(!region_travel_item_path("stack:stone@nowhere", 1) && region_travel_item_path("stack:stone@", 1) == /obj/item/stack/material/stone, "travel accepts only known lands")
 	qdel(arrived)
 	var/turf/output = locate(10, 10, 1)

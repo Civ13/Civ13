@@ -21184,6 +21184,7 @@
 ":stone_origin_name": ["origin", "Returns the name of the land a stone block came from, for players."],
 ":stone_origin_valid": ["origin", "Returns TRUE when origin can be given to stone arriving from another region."],
 ":stone_rammer_level_direction": ["turf/T, turf/standing", "Returns -1 when the ground at T is higher than where the user stands, so it can be levelled down, otherwise 0."],
+":stone_travel_writes_origin": ["", "Returns TRUE when travelling stone is written with its land."],
 ":stone_workshop_feed_type": ["obj/item/I", "Returns the item type the stone workshop treats item I as, grouping stone stacks together."],
 ":stop_ambience": ["var/mob_or_client", "Stops the ambient sound for a mob or client."],
 ":stop_lobby_music": ["", "Stops the lobby music for every connected client."],
