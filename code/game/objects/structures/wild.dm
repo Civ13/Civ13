@@ -334,6 +334,8 @@ var/list/seed_list_jungle
 		return
 	if (sap_tap_attackby(src, W, user)) // syrups.dm
 		return
+	if (pine_strip_attackby(src, W, user)) // pine_tea.dm
+		return
 	if (is_tool(W, TOOL_KNIFE))
 		user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 		health -= 10
@@ -1454,8 +1456,6 @@ var/list/seed_list_jungle
 
 /obj/structure/wild/attack_hand(mob/user as mob)
 	if (silk_pick_attack_hand(src, user)) // silk.dm
-		return
-	if (pine_strip_attack_hand(src, user)) // pine_tea.dm
 		return
 	if (user.a_intent == I_GRAB && ishuman(user) && edible && leaves >= 1)
 		var/mob/living/human/H = user

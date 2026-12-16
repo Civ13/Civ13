@@ -224,11 +224,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual((self.api.uploads, self.api.activations), (0, 0))
 
     def test_compiler_bump_propagates_without_launcher_semver_change(self):
-        bumped = dict(BYOND, version='516.1690',
-                      url='https://www.byond.com/download/build/516/516.1690_byond.exe', sha256='1' * 64)
+        bumped = dict(BYOND, version='516.1691',
+                      url='https://www.byond.com/download/build/516/516.1691_byond.exe', sha256='1' * 64)
         plan = release.make_plan(event(), {'schema': 1, 'version': '1.0.0'}, HEAD, HEAD, bumped)
         self.assertEqual(plan['version'], '1.0.0')
-        self.assertEqual(plan['byond']['version'], '516.1690')
+        self.assertEqual(plan['byond']['version'], '516.1691')
         self.assertEqual(release.verify_byond(self.exe, bumped, inspect=lambda _: bumped), plan['byond'])
         with self.assertRaisesRegex(ValueError, 'changed after release planning'):
             release.publish(self.api, self.plan, self.exe, self.root / 'output', self.client,
@@ -258,8 +258,8 @@ class ReleaseTests(unittest.TestCase):
 
     def test_toolchain_cache_namespace_never_produces_a_launcher_plan(self):
         for prerelease in (False, True):
-            for tag in ('byond-toolchain-cache-516.1689-linux-9f81b251d075',
-                        'BYOND-TOOLCHAIN-CACHE-516.1689-linux-9f81b251d075'):
+            for tag in ('byond-toolchain-cache-516.1690-linux-b26127cbf888',
+                        'BYOND-TOOLCHAIN-CACHE-516.1690-linux-b26127cbf888'):
                 payload = event(prerelease)
                 payload['release']['tag_name'] = tag
                 with self.subTest(tag=tag, prerelease=prerelease), self.assertRaisesRegex(

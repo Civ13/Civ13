@@ -50,8 +50,8 @@ class DiagonalContracts(unittest.TestCase):
         for name in ('windows.py', 'owned_job.py'):
             self.assertEqual((directory / name).read_bytes(), (ROOT / 'tests/floor_decal_tracking' / name).read_bytes())
         source = (directory / 'guard_config.py').read_text()
-        self.assertIn('118468e76075e51794677096eb2907226d07e9bf1c9259876d3dc2f557c56a51', source)
-        self.assertIn('acfb1645a8ba23e5babc25d25e569aed82ed062509c89b58c2b1fd4f8ab41838', source)
+        self.assertIn('1dfdae313a4f7bc95cc9e2dc77463418acd55fbcc757db8117076bda7e79ec3b', source)
+        self.assertIn('3e589b6e7f0813a3351c1d3b752a5bec7a9f9321dc6c5e504fd9b21cdbe77d5d', source)
 
 
 if __name__ == '__main__':

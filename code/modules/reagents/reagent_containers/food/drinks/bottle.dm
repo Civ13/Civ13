@@ -166,23 +166,26 @@
 // for reference:
 // "apply_damage(ceil(fire_stacks/3)+1, BURN, "chest", FALSE)" is the fire damage formula, found in living_defense.dm
 
-		mainloop:
-			for (var/turf/T in range(get_turf(src), 1))
-				if ((prob(90) || T == get_turf(src)) && !T.density)
-					for (var/obj/structure/S in T)
-						if (S.density && !S.low)
-							continue mainloop
-					var/obj/effect/fire/flames = new/obj/effect/fire(T, burst_storey)
-					if (QDELETED(flames))
+		for (var/turf/T in range(get_turf(src), 1))
+			if ((prob(90) || T == get_turf(src)) && !T.density)
+				var/blocked = FALSE
+				for (var/obj/structure/S in T)
+					if (S.density && !S.low)
+						blocked = TRUE
+						break
+				if (blocked)
+					continue
+				var/obj/effect/fire/flames = new/obj/effect/fire(T, burst_storey)
+				if (QDELETED(flames))
+					continue
+				for (var/mob/living/L in T)
+					if (L.on_fire || !fire_reaches(L, flames))
 						continue
-					for (var/mob/living/L in T)
-						if (L.on_fire || !fire_reaches(L, flames))
-							continue
-						L.fire_stacks += ceil(alcohol_power/1000)
-						L.IgniteMob()
-						L.adjustBurnLoss(rand(alcohol_power*0.004,alcohol_power*0.008))
-						if (ishuman(L))
-							L.emote("painscream")
+					L.fire_stacks += ceil(alcohol_power/1000)
+					L.IgniteMob()
+					L.adjustBurnLoss(rand(alcohol_power*0.004,alcohol_power*0.008))
+					if (ishuman(L))
+						L.emote("painscream")
 
 	if (src)
 		if (ismob(loc))

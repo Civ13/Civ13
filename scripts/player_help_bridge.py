@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'e587cf6813c1e22d915c88f8f4eb8c6a698d4fb1'
+WIKI_REVIEWED_REVISION = '82bbd6faab725538e3d583dd402429e0b3ec42bf'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -133,7 +133,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Homes.md': ('b9e28ef2f83d2a1a39054ac6ba0aa2e6f829d0f4a2bf346c64e5583c0b6af68a', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Lighting.md': ('ab6fb4e7f243472afbed265742b87f17d71426ba0616e815f103745832cd2431', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
-    'guides/Guide_to_Cooking.md': ('3d8fb34bf3cefbe3caae3632b9638fdeb7f379fdc63b70a6ec1032d5a9418d5b', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
+    'guides/Guide_to_Cooking.md': ('7edf8ed8270fc8d057d0a611856944c37bc1a0bb59d4533a01b47a0ead1b4ca4', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Mines.md': ('75fd62840230e4c1023275e86c84df2e86d311c8adfc1804ceee701b3179aa51', 'mine mines mining mine head pit mine deep shaft ore veins dig cave in'),
     'guides/Guide_to_Room_Descriptions.md': ('c6b5c7799f0a3d4bc335f508ab4aea276ddcccf4c325599ed398adca7e81bddb', 'room rooms describe description look around flavor flavour name detail details'),

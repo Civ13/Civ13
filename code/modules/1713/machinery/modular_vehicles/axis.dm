@@ -1042,6 +1042,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	craft_rigid_settle(wiring_carry)
 	glide_turn(was_at)
 	refresh_passenger_vision()
+	// Crew cameras turn with her (naval/sea_view.dm).
+	for (var/mob/living/rider in transporting)
+		camera_align_update(rider)
 	// A hard turn at speed can fling riders off the outside of the turn.
 	if (currentspeed >= 3)
 		deck_jolt((currentspeed - 2) * 35, turn(olddir, tdir == "left" ? -90 : 90), "The turn flings you off!")

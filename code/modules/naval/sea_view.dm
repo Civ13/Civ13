@@ -1,0 +1,241 @@
+// ============================================================
+// The camera that follows the vessel (plan "Free-rotation ocean navigation", phase 3)
+// ------------------------------------------------------------
+// On maps that turn camera alignment on (map metadata camera_alignment,
+// sea_bearings.dm), each player's camera turns with the vessel under them.
+// Aboard, the screen shows her square, facing the way that player picked:
+// bow up unless they turn the view, so the top of the screen is never simply
+// north. Off a vessel the camera keeps the angle it had, on land and in the
+// water alike (plan decision D1), and a new arrival starts at a random
+// quarter turn (D6). Observers and ghosts stay north-up (D2).
+//
+// The turn is BYOND's own map rotation (client.dir), in quarter turns. A
+// vessel's decks lie square on her facing, so her tiles are drawn exactly
+// square; a frame ship steering between quarters still shows her small drawn
+// tilt. Movement keys go the way they point on the screen (view_key_turned()).
+// Clicks need nothing: Dream Seeker resolves them on the turned picture
+// (click test on 2026-12-16).
+// ============================================================
+
+/// Returns the vessel whose deck is T: a built hull's craft or a frame ship's axis, or null.
+/proc/sea_vessel_at(turf/T)
+	if (!T)
+		return null
+	var/datum/craft/C = craft_at(T)
+	if (C && C.body)
+		return C
+	for (var/obj/structure/vehicleparts/frame/F in T)
+		if (istype(F.axis, /obj/structure/vehicleparts/axis/ship))
+			return F.axis
+	return null
+
+/// Returns the cardinal direction the decks of vessel V lie square on, or null for no vessel.
+/proc/sea_vessel_facing(V)
+	if (istype(V, /datum/craft))
+		var/datum/craft/C = V
+		return C.body ? (C.body.heading() || NORTH) : null
+	if (istype(V, /obj/structure/vehicleparts/axis/ship))
+		var/obj/structure/vehicleparts/axis/ship/S = V
+		// While she faces the way of a tile step, her own facing is kept aside.
+		return S.steer_facing ? S.steer_side : S.dir
+	return null
+
+/// Returns the bearing of the top of the screen for a vessel whose decks face facing, drawn facing picked (screen degrees: 0 bow up, 90 bow right).
+/proc/sea_view_vessel_up(facing, picked)
+	return sea_heading_normal(dir2angle(facing) - picked)
+
+/// Returns the screen-up bearing held after leaving a vessel, squared to a quarter turn so walking and clicking stay on the tile grid.
+/proc/sea_view_square(up_bearing)
+	return dir2angle(sea_heading_quarter_dir(up_bearing))
+
+/// Returns the bearing of the top of the screen turned a quarter: way 1 turns the picture clockwise, -1 anticlockwise.
+/proc/sea_view_up_turned(up_bearing, way)
+	return sea_view_square(up_bearing - 90 * way)
+
+/// Returns the world direction a movement key pointing key on the screen moves along, for a screen whose top is client_dir.
+/proc/sea_view_key_world_dir(key, client_dir)
+	return turn(key, -dir2angle(client_dir))
+
+/// Returns TRUE when M's camera follows the rule: a living body on a map that aligns the camera.
+/proc/camera_align_applies(mob/M)
+	return sea_bow_up_rule() && isliving(M)
+
+/// The camera rule's state for one client. Runtime only.
+/datum/sea_view/var/up = null // Bearing of the top of the screen kept off a vessel, or null before the first look.
+/datum/sea_view/var/mob/watched = null // The body whose moves turn the camera.
+
+/// Follows M's moves (and those of whatever carries M) to keep the camera turned with the vessel underfoot; null stops following.
+/datum/sea_view/proc/watch(mob/M)
+	if (watched == M)
+		return
+	if (watched)
+		GLOB.moved_event.unregister(watched, src, /datum/sea_view/proc/watched_moved)
+	watched = M
+	if (M)
+		GLOB.moved_event.register(M, src, /datum/sea_view/proc/watched_moved)
+
+/// Called when the watched body has moved.
+/datum/sea_view/proc/watched_moved(atom/movable/mover, atom/old_loc, atom/new_loc)
+	var/mob/M = watched
+	if (!M || !M.client || M.client.sea_view != src)
+		watch(null)
+		return
+	M.client.camera_align_update()
+
+/datum/sea_view/Destroy()
+	watch(null)
+	return ..()
+
+/// Returns the screen-up bearing for a viewer standing on T: aboard a vessel it follows her, elsewhere the held one stays.
+/datum/sea_view/proc/camera_up(turf/T)
+	var/facing = sea_vessel_facing(sea_vessel_at(T))
+	if (facing)
+		up = sea_view_vessel_up(facing, picked)
+	else if (isnull(up))
+		up = pick(0, 90, 180, 270)
+	return up
+
+/// Turns the view a quarter: way 1 clockwise on screen, -1 anticlockwise. Aboard, this changes which way the vessel is drawn facing.
+/datum/sea_view/proc/turn_view(turf/T, way)
+	if (sea_vessel_at(T))
+		picked = sea_view_pick_turned(picked, way)
+		up = null
+	else
+		up = sea_view_up_turned(isnull(up) ? 0 : up, way)
+
+/client/var/tmp/datum/sea_view/sea_view = null
+/client/var/tmp/view_key_routing = -1 // world.time while a turned key is passed to the verb of its world direction.
+
+/// Sets this client's map rotation for its mob under the camera rule, north-up where the rule does not apply. A change of rotation lets go of held movement keys, whose release would no longer match.
+/client/proc/camera_align_update()
+	var/want = NORTH
+	if (camera_align_applies(mob))
+		var/turf/T = get_turf(mob)
+		if (T)
+			if (!sea_view)
+				sea_view = new
+			want = sea_heading_quarter_dir(sea_view.camera_up(T))
+		else
+			want = dir
+	if (dir == want)
+		return
+	// Held keys are let go: their release would no longer match the turned axes.
+	if (mob)
+		for (var/obj/item/turret_controls/C in mob)
+			C.stop_rotation()
+		if (mob.using_drone)
+			for (var/obj/item/drone_controller/RC in mob.contents)
+				RC.stop_move_drone()
+	dir = want
+	if (mob)
+		mob.movement_northsouth = null
+		mob.movement_eastwest = null
+
+/// Updates the camera of M's client, if any, under the camera rule.
+/proc/camera_align_update(mob/M)
+	if (M && M.client && (M.client.dir != NORTH || sea_bow_up_rule()))
+		M.client.camera_align_update()
+
+/// Passes a movement key to the verb of the world direction it points on a turned screen. Returns TRUE when it did, so the key's own verb stops; FALSE on a screen that is not turned.
+/client/proc/view_key_turned(key, press)
+	if (dir == NORTH || view_key_routing == world.time)
+		return FALSE
+	var/d = sea_view_key_world_dir(key, dir)
+	view_key_routing = world.time
+	switch (d)
+		if (NORTH)
+			if (press)
+				startmovingup()
+			else
+				stopmovingup()
+		if (SOUTH)
+			if (press)
+				startmovingdown()
+			else
+				stopmovingdown()
+		if (EAST)
+			if (press)
+				startmovingright()
+			else
+				stopmovingright()
+		if (WEST)
+			if (press)
+				startmovingleft()
+			else
+				stopmovingleft()
+	view_key_routing = -1
+	screen_key_controls(key, press)
+	return TRUE
+
+/// Returns what the movement verbs may work as carried controls (wheels, turret controls): none while a turned key is passed on, since those go by the key on the screen (screen_key_controls()).
+/client/proc/view_key_controls(mob/M)
+	if (view_key_routing == world.time || !M)
+		return list()
+	return M.contents
+
+/// Works carried vehicle wheels and turret controls by the screen key key, as the movement verbs do on a north-up screen: up and down for forward, reverse and range, left and right for turning.
+/client/proc/screen_key_controls(key, press)
+	if (!ishuman(mob))
+		return
+	var/mob/living/human/H = mob
+	if (!press)
+		if (key == EAST || key == WEST)
+			for (var/obj/item/turret_controls/C in H)
+				C.stop_rotation()
+		return
+	switch (key)
+		if (NORTH, SOUTH)
+			var/back = (key == SOUTH)
+			for (var/obj/item/vehicleparts/wheel/modular/MW in H)
+				if (MW.control && MW.control.axis && MW.control.axis.reverse != back && MW.control.axis.currentspeed == 0 && !MW.control.axis.moving)
+					to_chat(H, back ? "You switch into reverse." : "You switch into forward.")
+					playsound(H.loc, 'sound/effects/lever.ogg', 65, TRUE)
+					MW.control.axis.reverse = back
+			for (var/obj/item/turret_controls/C in H)
+				C.increase_distance(back ? -1 : 1)
+		if (EAST, WEST)
+			var/way = (key == EAST) ? 1 : -1
+			for (var/obj/item/vehicleparts/wheel/modular/MW in H)
+				MW.turndir(H, way == 1 ? "right" : "left")
+			for (var/obj/item/turret_controls/C in H)
+				if (!C.is_rotating)
+					C.start_rotation(way)
+				else if (C.rotating_dir == -way)
+					C.stop_rotation()
+
+/client/proc/turn_view_left()
+	set name = "Turn View Left"
+	set category = "IC"
+	turn_view_by(-1)
+
+/client/proc/turn_view_right()
+	set name = "Turn View Right"
+	set category = "IC"
+	turn_view_by(1)
+
+/// Turns this client's view a quarter (way 1 clockwise on screen, -1 anticlockwise).
+/client/proc/turn_view_by(way)
+	if (!camera_align_applies(mob))
+		to_chat(src, SPAN_NOTICE("The view stays north-up here."))
+		return
+	var/turf/T = get_turf(mob)
+	if (!T)
+		return
+	if (!sea_view)
+		sea_view = new
+	sea_view.camera_up(T)
+	sea_view.turn_view(T, way)
+	camera_align_update()
+
+/// Gives this client the view verbs where the map aligns the camera, and sets its rotation. Called when a mob logs in.
+/client/proc/camera_align_login()
+	if (sea_bow_up_rule())
+		verbs += list(/client/proc/turn_view_left, /client/proc/turn_view_right)
+		if (!sea_view)
+			sea_view = new
+		sea_view.watch(isliving(mob) ? mob : null)
+	else
+		verbs -= list(/client/proc/turn_view_left, /client/proc/turn_view_right)
+		if (sea_view)
+			sea_view.watch(null)
+	camera_align_update()

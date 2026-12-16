@@ -2,35 +2,18 @@
 import argparse
 from datetime import date
 import hashlib
-import http.client
 import json
 from pathlib import Path
 import re
 import stat
 import time
 import urllib.request
-import urllib.response
-from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / 'tools/byond/version.json'
 MAX_BYTES = 64 * 1024 * 1024
+USER_AGENT = 'civ13-byond-toolchain/1.0'
 TRUST_SUFFIX = '; exact-byte reproducibility only, not BYOND-published or independently authenticated checksums'
-
-
-# This one published asset was independently read back anonymously on 2026-11-28.
-# A replacement asset, tag or version needs a new review, not a broader redirect rule.
-REPOSITORY_RELEASE = {
-    'url': 'https://github.com/Civ13/Civ13/releases/download/byond-toolchain-cache-516.1689-linux-9f81b251d075/516.1689_byond_linux.zip',
-    'repositoryId': 141349998,
-    'releaseId': 461932885,
-    'assetId': 806359091,
-    'redirectUrl': 'https://release-assets.githubusercontent.com/github-production-release-asset/141349998/dd83313e-b495-4d5d-b3a3-2e63f1d1c76a',
-    'tagTarget': '7df00022a1d19330787b14f384abe297043c6f04',
-    'provenance': 'Complete unchanged official-observed Linux archive and bundled notices; user-approved repository mirror, not a vendor-authenticated checksum',
-}
-REPOSITORY_ARCHIVE = ('516.1689', 4888053,
-                      '9f81b251d075ca904f6e83c1ab47f012c3379667dd2e57368a4a52c6ec807e50')
 
 
 def unique(pairs):
@@ -71,7 +54,7 @@ def load(path=MANIFEST):
     if (value['releaseNotes'] != f'https://www.byond.com/docs/notes/{major}.html'
             or value['downloadPage'] != 'https://www.byond.com/download/'):
         raise ValueError('Invalid BYOND provenance metadata')
-    if not isinstance(value['linux'], dict) or set(value['linux']) != {'url', 'communityMirrorUrl', 'repositoryRelease', 'sha256', 'bytes'}:
+    if not isinstance(value['linux'], dict) or set(value['linux']) != {'url', 'communityMirrorUrl', 'sha256', 'bytes'}:
         raise ValueError('Missing or malformed Linux archive metadata')
     if value['linux']['communityMirrorUrl'] != f'https://byond-builds.dm-lang.org/{major}/{value["version"]}_byond_linux.zip':
         raise ValueError('Community mirror must be the exact reviewed versioned HTTPS URL')
@@ -83,75 +66,12 @@ def load(path=MANIFEST):
             raise ValueError('Missing or malformed observed archive SHA-256')
         if type(archive.get('bytes')) is not int or not 0 < archive['bytes'] <= MAX_BYTES:
             raise ValueError('Missing or malformed archive byte count')
-    reviewed_release(value['linux']['repositoryRelease'])
-    if (value['version'], value['linux']['bytes'], value['linux']['sha256']) != REPOSITORY_ARCHIVE:
-        raise ValueError('Repository release must match the exact reviewed Linux asset and archive')
     return value
-
-
-def reviewed_release(binding):
-    if (not isinstance(binding, dict) or set(binding) != set(REPOSITORY_RELEASE)
-            or any(type(binding[key]) is not type(expected) or binding[key] != expected
-                   for key, expected in REPOSITORY_RELEASE.items())):
-        raise ValueError('Repository release identity differs from the reviewed public asset')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *_args):
         raise ValueError('BYOND archive redirects are not admitted')
-
-
-class ReleaseResponseOnly(NoRedirect):
-    """Expose the initial 302 for explicit inspection; never follow it here."""
-    def http_error_302(self, request, response, code, message, headers):
-        return urllib.response.addinfourl(response, headers, request.full_url, code)
-
-
-def release_target(target, binding):
-    # Keep the signed query opaque and ephemeral. Never return it in receipts or errors.
-    if (not isinstance(target, str) or len(target) > 8192
-            or '#' in target or any(ord(char) < 33 or ord(char) > 126 for char in target)):
-        raise ValueError('Malformed repository release redirect')
-    parts = urlsplit(target)
-    if (not target.startswith(binding['redirectUrl'] + '?') or not parts.query or parts.fragment
-            or parts._replace(query='').geturl() != binding['redirectUrl']):
-        raise ValueError('Repository release redirect differs from the exact reviewed asset')
-    return target
-
-
-def download_release(url, binding, output, archive, opener, clock, started):
-    # Separate requests do not forward response cookies, Authorization or caller
-    # headers. Retain urllib's ordinary configured proxy and TLS policy.
-    fetch = opener or urllib.request.build_opener(ReleaseResponseOnly()).open
-
-    def request(target):
-        if clock() - started >= 60:
-            raise ValueError('BYOND archive deadline exceeded')
-        try:
-            return fetch(urllib.request.Request(target, method='GET'), timeout=15)
-        except Exception:
-            # urllib/transport errors can embed the signed URL. Suppress both
-            # their text and traceback chain, without retries or another source.
-            raise ValueError('Repository release request failed') from None
-
-    with request(url) as response:
-        if response.geturl() != url or response.status != 302:
-            raise ValueError('Repository release requires its single reviewed redirect')
-        locations = (response.headers.get_all('Location', []) if hasattr(response.headers, 'get_all')
-                     else [response.headers.get('Location')])
-        if len(locations) != 1:
-            raise ValueError('Repository release requires one redirect destination')
-        target = release_target(locations[0], binding)
-    with request(target) as response:
-        if response.geturl() != target or response.status != 200:
-            raise ValueError('Unexpected repository release asset response')
-        length = response.headers.get('Content-Length')
-        if length is not None and length != str(archive['bytes']):
-            raise ValueError('BYOND archive Content-Length mismatch')
-        try:
-            publish(response, output, archive, clock, started)
-        except (OSError, http.client.HTTPException):
-            raise ValueError('Repository release transfer failed') from None
 
 
 def archive_for(value, platform):
@@ -167,8 +87,6 @@ def source_url(value, platform, source):
         return archive['url']
     if source == 'community-mirror' and platform == 'linux':
         return archive['communityMirrorUrl']
-    if source == 'repository-release' and platform == 'linux':
-        return archive['repositoryRelease']['url']
     raise ValueError('Unreviewed BYOND source/platform; no automatic fallback')
 
 
@@ -211,8 +129,6 @@ def publish(stream, output, archive, clock, started):
 def validate_download_receipt(receipt, value, platform):
     keys = {'version', 'platform', 'url', 'sha256', 'bytes', 'integritySource', 'source',
             'requested_source', 'upstream_source', 'upstream_url', 'cache_key', 'cache_status'}
-    if isinstance(receipt, dict) and receipt.get('upstream_source') == 'repository-release':
-        keys.add('repository_release')
     if not isinstance(receipt, dict) or set(receipt) != keys:
         raise ValueError('Missing or malformed BYOND acquisition receipt')
     if any(not isinstance(receipt[key], str) for key in ('source', 'requested_source', 'upstream_source', 'upstream_url', 'cache_status')):
@@ -223,10 +139,6 @@ def validate_download_receipt(receipt, value, platform):
                           ('cache_key', cache_key(value, platform))):
         if type(receipt[key]) is not type(expected) or receipt[key] != expected:
             raise ValueError('BYOND acquisition receipt differs from reviewed ' + key)
-    if receipt['upstream_source'] == 'repository-release':
-        reviewed_release(receipt['repository_release'])
-        if platform != 'linux' or receipt['repository_release'] != archive['repositoryRelease']:
-            raise ValueError('BYOND acquisition repository release identity mismatch')
     requested = source_url(value, platform, receipt['requested_source'])
     upstream = source_url(value, platform, receipt['upstream_source'])
     if receipt['upstream_url'] != upstream:
@@ -282,23 +194,20 @@ def download(platform, output, *, source='official', cache_dir=None, opener=None
                 publish(stream, output, archive, clock, started)
             return validate_download_receipt(dict(prior, source='cache', url=None, requested_source=source,
                                                   cache_status='hit'), value, platform)
-    if source == 'repository-release':
-        download_release(url, archive['repositoryRelease'], output, archive, opener, clock, started)
-    else:
-        fetch = opener or urllib.request.build_opener(NoRedirect()).open
-        # No headers, credential/proxy customization or alternate-origin retries.
-        with fetch(url, timeout=15) as response:
-            if response.geturl() != url or response.status != 200:
-                raise ValueError('Unexpected BYOND archive response')
-            length = response.headers.get('Content-Length')
-            if length is not None and length != str(archive['bytes']):
-                raise ValueError('BYOND archive Content-Length mismatch')
-            publish(response, output, archive, clock, started)
+    fetch = opener or urllib.request.build_opener(NoRedirect()).open
+    # One fixed User-Agent (the community mirror refuses Python's default) and no
+    # other headers, credential/proxy customization or alternate-origin retries.
+    with fetch(urllib.request.Request(url, headers={'User-Agent': USER_AGENT}), timeout=15) as response:
+        if response.geturl() != url or response.status != 200:
+            raise ValueError('Unexpected BYOND archive response')
+        length = response.headers.get('Content-Length')
+        if length is not None and length != str(archive['bytes']):
+            raise ValueError('BYOND archive Content-Length mismatch')
+        publish(response, output, archive, clock, started)
     receipt = validate_download_receipt(dict(version=value['version'], platform=platform, url=url,
         sha256=archive['sha256'], bytes=archive['bytes'], integritySource=value['integritySource'],
         source=source, requested_source=source, upstream_source=source, upstream_url=url,
-        cache_key=key, cache_status='miss' if cached else 'disabled',
-        **({'repository_release': dict(archive['repositoryRelease'])} if source == 'repository-release' else {})), value, platform)
+        cache_key=key, cache_status='miss' if cached else 'disabled'), value, platform)
     if cached is not None:
         regular(output)
         with output.open('rb') as stream:
@@ -324,7 +233,7 @@ def main():
     fetch = commands.add_parser('download')
     fetch.add_argument('--platform', choices=('linux', 'windows'), required=True)
     fetch.add_argument('--output', type=Path, required=True)
-    fetch.add_argument('--source', choices=('official', 'community-mirror', 'repository-release'), default='official')
+    fetch.add_argument('--source', choices=('official', 'community-mirror'), default='official')
     fetch.add_argument('--cache-dir', type=Path)
     args = parser.parse_args()
     value = load()

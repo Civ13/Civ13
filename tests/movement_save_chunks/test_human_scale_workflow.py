@@ -30,7 +30,7 @@ class ScaleWorkflowContracts(unittest.TestCase):
         self.assertIn('16*1024**3', scale)
         self.assertIn('test "$REVIEWED_HEAD" = "$EVENT_HEAD"', scale)
         self.assertIn('--expected-head "$REVIEWED_HEAD" --expected-scope-sha256 "$REVIEWED_SCOPE"', scale)
-        self.assertIn('BYOND_ARCHIVE_SOURCE: repository-release', scale)
+        self.assertIn('BYOND_ARCHIVE_SOURCE: community-mirror', scale)
         self.assertIn('human_scale_run.py --run-native', scale)
         # The large synthetic save bytes are not uploaded; the reports and logs are.
         upload = scale.split('  Retain bounded scale receipts and logs', 1)[-1]

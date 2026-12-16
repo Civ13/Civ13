@@ -2349,6 +2349,7 @@
 #include "code\modules\naval\life_ring.dm"
 #include "code\modules\naval\sea_events.dm"
 #include "code\modules\naval\sea_free_heading.dm"
+#include "code\modules\naval\sea_view.dm"
 #include "code\modules\naval\sea_hazards.dm"
 #include "code\modules\naval\sea_names.dm"
 #include "code\modules\naval\sea_shadows.dm"
