@@ -216,6 +216,13 @@ var/global/loft_wall_epoch = 0
 /obj/structure/loft/proc/loft_ghost_show()
 	if (QDELETED(src) || !isturf(loc))
 		return
+	// Under the ground (a wall built in a cellar, a gallery wall in the rock):
+	// the room never sees it, the earth is in the way.
+	if (storey < 0)
+		if (ghost)
+			qdel(ghost)
+			ghost = null
+		return
 	if (!ghost || QDELETED(ghost))
 		ghost = new(loc)
 		ghost.piece = src

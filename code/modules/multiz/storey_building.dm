@@ -122,6 +122,7 @@
 		under.storey = storey_of(user)
 		under.hide_level = storey_hide_level(under.storey)
 		under.invisibility = under.hide_level
+		under.loft_ghost_show() // none under the ground: takes away the one it was built with
 		return TRUE
 	if (istype(O, /obj/structure/loft_stairs))
 		var/obj/structure/loft_stairs/S = O
