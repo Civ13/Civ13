@@ -6,9 +6,13 @@
 // light and cannot be taken out for one viewer, so it is covered instead.
 //
 // Each person on a rock storey (rock_storey(storey), storey -3 and deeper) has,
-// for them alone, a black picture on every tile of their view, on the game
-// plane at ROCK_DARK_LAYER (12: over the walkers at 9.5, the storey blanks at
-// 9.9 and the roofs at 10.1 and 11.1):
+// for them alone, a black picture on every tile of their view, on
+// STOREY_DARK_PLANE, over the world, its roofs and its weather. A picture on a
+// tile is clicked as the tile itself, whatever its own mouse_opacity (BYOND
+// gives an image the mouse_opacity of the atom it is on), so on the game plane
+// it would take every click in the gallery and nothing there could be used.
+// The plane's master has mouse_opacity 0, so clicks go through to what is
+// under the dark:
 //
 // - solid black (alpha 255) on rock: every tile that is neither dug on their
 //   storey, nor a rock face of it, nor the tile they stand on;
@@ -46,6 +50,12 @@
 // tests/storey_rock/probe.dm checks the lights found and the alphas.
 
 #define ROCK_DARK_LAYER 12
+
+/// The plane the dark of a rock storey is drawn on: never clicked.
+/obj/screen/plane_master/storey_dark
+	name = "storey dark plane master"
+	plane = STOREY_DARK_PLANE
+	mouse_opacity = 0
 #define ROCK_DARK_MAX 245
 #define ROCK_DARK_SELF 0.25
 #define ROCK_LIGHT_GAIN 2
@@ -241,7 +251,7 @@
 		var/image/dark = rock_dark_images[T]
 		if (!dark)
 			dark = image('icons/effects/effects.dmi', T, "white", ROCK_DARK_LAYER)
-			dark.plane = GAME_PLANE
+			dark.plane = STOREY_DARK_PLANE
 			dark.color = "#000000"
 			dark.mouse_opacity = 0
 			dark.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM

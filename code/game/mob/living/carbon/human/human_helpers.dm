@@ -475,11 +475,13 @@
 	// Indoors: the naturally covered turfs (caves) joined to that building,
 	// turf = TRUE (roof_building_images). Never saved.
 	var/tmp/list/roofs_hidden_cover
+	// Down in the earth: every roof hidden, given back on coming up. Never saved.
+	var/tmp/roofs_underground = FALSE
 
 // Roof images live in the client's image list, which a reconnect or a world
 // load starts empty. The flag alone would be restored from the save.
 /mob/living/human/persistence_runtime_var(key)
-	return key == "roofs_removed" || key == "roofs_client" || key == "roofs_hidden" || key == "roofs_hidden_cover" || key == "character_picker_waking" || ..()
+	return key == "roofs_removed" || key == "roofs_client" || key == "roofs_hidden" || key == "roofs_hidden_cover" || key == "roofs_underground" || key == "character_picker_waking" || ..()
 
 /client/var/tmp/list/turret_images_shown
 
@@ -612,6 +614,16 @@
 	if (peek)
 		sync_static_roofs(client, client.images, TRUE, get_turf(peek))
 		return
+	// Down in a cellar or the rock, no roof is over them: a roof drawn over the
+	// tiles dug out under it would be clicked instead of what lies there.
+	if (loft_floor && loft_floor.earth_bound)
+		roofs_underground = TRUE
+		sync_static_roofs(client, client.images, TRUE, null)
+		return
+	// Come up: every roof back first, then the building they stand in hidden again.
+	if (roofs_underground)
+		roofs_underground = FALSE
+		roofs_removed = TRUE
 	sync_static_roofs(client, client.images, A && A.location == AREA_INSIDE, T)
 
 // viewer owns the images list. Outdoors it holds every roof image; indoors it
@@ -635,6 +647,9 @@
 	var/list/cover = null
 	if (inside)
 		if (!where)
+			// Every roof hidden already (underground, each step and Life tick).
+			if (!roofs_hidden_cover && length(roofs_hidden) == length(roofs_list))
+				return
 			want = list()
 			for (var/image/I in roofs_list)
 				want[I] = TRUE

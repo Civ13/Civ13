@@ -69,6 +69,8 @@ What is the naming convention for planes or layers?
 #define ROOT_SCENE_PLANE 8
 #define ROOT_ROOF_PLANE 9
 #define ROOT_WEATHER_PLANE 10
+/// The dark of a rock storey (storey_rock_sight.dm): over the world, its roofs and its weather, and never clicked, so a click goes to what is under it.
+#define STOREY_DARK_PLANE 11
 
 #define ROOF_PLANE 2
 

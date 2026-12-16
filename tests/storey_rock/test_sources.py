@@ -97,7 +97,9 @@ class RockStoreySources(unittest.TestCase):
         self.assertIn('layer=11.1', read('code/game/objects/roof_stuff.dm'))
         update = SIGHT.split('/mob/living/human/proc/rock_storey_sight_update()\n', 1)[1].split('\n/', 1)[0]
         self.assertIn("image('icons/effects/effects.dmi', T, \"white\", ROCK_DARK_LAYER)", update)
-        self.assertIn('dark.plane = GAME_PLANE', update)
+        self.assertIn('dark.plane = STOREY_DARK_PLANE', update)
+        # Never clicked: a picture on a tile takes the tile's clicks (tests/storey_underground_clicks).
+        self.assertIn('/obj/screen/plane_master/storey_dark\n\tname = "storey dark plane master"\n\tplane = STOREY_DARK_PLANE\n\tmouse_opacity = 0\n', SIGHT)
         self.assertIn('dark.mouse_opacity = 0', update)
         self.assertIn('client.images += dark', update)
         # Still cheap: nothing is worked out again inside the refresh, nor while the lights and rock stand.
