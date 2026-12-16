@@ -2844,7 +2844,9 @@ class GroupWatch:
         if self.others:
             # A reload must not take a port, root or group id another served group already has.
             self.shard_group.check_groups_together([group] + [w.group for w in self.others if w is not self])
-        hosts = [host for _, host in self.shard_group.hosts(group)]
+        # A dormant group (every region kept down by switch-game) is not served: its worlds
+        # are down and another game may use its ports. It is served again once it is switched to.
+        hosts = [] if self.shard_group.dormant(group) else [host for _, host in self.shard_group.hosts(group)]
         # If load_group persisted automatically allocated ports, the next reload
         # will pair the report with the final config bytes.
         self.snapshot_source = (group, hosts, signature)
@@ -2891,6 +2893,11 @@ class GroupWatch:
     def supervise(self):
         return self.shard_group.supervise(self.group)
 
+    def retry(self, old):
+        """The doorman could not take the new hosts yet: keep the old ones and load again next poll."""
+        self.hosts = old
+        self.stamp = None
+
     def poll(self):
         """(old hosts, new hosts) once after the file changed and loads; None otherwise.
         A file that does not load (half written, or a mistake) keeps the old ports and is
@@ -2903,8 +2910,12 @@ class GroupWatch:
         try:
             self.load()
         except (OSError, ValueError) as error:
-            self.error = str(error)[:300]
-            print(json.dumps({'group_reload_error': self.error, 'config': self.path, 'time': int(time.time())}), flush=True)
+            # Read again next poll: a port another served group has not let go of yet (a game
+            # switch rewrites two files) frees by itself. Each new error is reported once.
+            self.stamp = None
+            if str(error)[:300] != self.error:
+                self.error = str(error)[:300]
+                print(json.dumps({'group_reload_error': self.error, 'config': self.path, 'time': int(time.time())}), flush=True)
             return None
         self.error = None
         return old, self.hosts

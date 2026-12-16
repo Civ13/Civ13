@@ -779,11 +779,18 @@ def listening_ports(group):
     return ports
 
 
+def dormant(group):
+    """A group whose every region is kept down: the game switch-game left. The host service
+    serves none of its worlds, and its ports are free for the game that runs instead."""
+    return bool(group['regions']) and all(r.get('keep_down') for r in group['regions'])
+
+
 def check_groups_together(groups):
     """Val (2026-12-15): one host may run several games at once (TDM, Persistence and Pocket
     Stronghold side by side), each lobby on its own port. Refuse groups that cannot share
     one host service: the same group id or root, a port two groups both use, or different
-    doorman ports (the service runs one doorman)."""
+    doorman ports (the service runs one doorman). A dormant group's ports are not counted:
+    on a one-game host the games take turns on the same public port (Val, 2026-12-16)."""
     seen_ids, seen_roots, seen_ports, doormen = {}, {}, {}, set()
     for group in groups:
         name = group['group']
@@ -795,6 +802,8 @@ def check_groups_together(groups):
             raise ValueError('groups %s and %s share the root %s' % (seen_roots[root], name, root))
         seen_roots[root] = name
         doormen.add(group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port']))
+        if dormant(group):
+            continue
         for port, label in listening_ports(group).items():
             if port in seen_ports:
                 other, other_label = seen_ports[port]
@@ -4663,6 +4672,25 @@ def refresh_relay(group, send=None, terminate=None):
     return True
 
 
+def stop_relay(group, terminate=None):
+    """End the group's routing relay (switch-game: the game left behind gives its public port,
+    which its relay may hold, to the game that runs instead). True when one was ended."""
+    pid = relay_pid(group)
+    if not pid:
+        return False
+    root = Path(group['root'])
+    try:
+        born = (root / 'relay.pid').stat().st_mtime
+    except OSError:
+        born = None
+    try:
+        (terminate or Platform().terminate)(pid, expect=process_safety.python_expect(born_before=born))
+    except Unverified:
+        return False  # not the relay: leave that process alone
+    gaia_host.remove_file(root / 'relay.pid', quiet=True)
+    return True
+
+
 def ensure_relay(group, start=detach):
     """Start the group's routing relay unless it is off or already runs."""
     if not group.get('relay_port') or relay_pid(group):
@@ -4717,13 +4745,31 @@ def set_keep_down(path, value):
     return changed
 
 
-def switch_game(path, source_path, platform=None):
+SWITCH_WAIT_SECONDS = 900  # the old game's countdown and save before a shared port frees
+
+
+def switch_game(path, source_path, platform=None, wait_seconds=SWITCH_WAIT_SECONDS, sleep=time.sleep, terminate=None):
     """Run the group at path on this host instead of the group at source_path (see above)."""
     group = load_group(path, persist_ports=False)
     source = load_group(source_path, persist_ports=False)
     if group['group'] == source['group']:
         raise Refused('--from names the same group')
     check_groups_together([group, source])  # one host service must be able to serve both
+    # Refuse before anything stops: the game being left must stay up when the new one cannot
+    # start (civ13.com went dark on 2026-12-16 while the lobby's first build still ran).
+    front = [(region, host) for region, host in hosts(group, platform=platform)
+             if region['id'] == group['mainland'] or region['kind'] in ALWAYS_UP_KINDS]
+    shared = set(listening_ports(group)) & set(listening_ports(source))
+    if shared and not dormant(group):
+        raise Refused('%s shares ports %s with %s, so it must be the one kept down; switch from it instead'
+                      % (group['group'], ', '.join(str(p) for p in sorted(shared)), source['group']))
+    for region, host in front:
+        if region['port'] not in shared and host.platform.listening(region['port']):
+            continue
+        if host.lock.exists():
+            raise Refused('%s is busy (%s); switch once it finishes' % (region['id'], host.read_state().get('action') or 'an action'))
+        if not host.built_revision():
+            raise Refused('%s has no build yet; run update for %s and switch once it is built' % (region['id'], group['group']))
     set_keep_down(source_path, True)
     stopping, refused = {}, {}
     # Fortress slots first, so each saves before its lobby goes.
@@ -4737,6 +4783,22 @@ def switch_game(path, source_path, platform=None):
             refused[region['id']] = str(refusal)
         except (OSError, RuntimeError, ValueError) as error:
             refused[region['id']] = 'stop failed: %s' % str(error)[:300]
+    # A port the two games share (the public 1714) is free once the old world has had its
+    # countdown and exited; the new one starts only then.
+    waiting = sorted(port for port in shared if port in {r['port'] for r, _ in front})
+    deadline = time.time() + wait_seconds
+    probe = front[0][1].platform if front else None
+    relay_shared = bool(source.get('relay_port')) and source['relay_port'] in shared
+    source_ports = [r['port'] for r in source['regions']]
+    while waiting and probe is not None and any(probe.listening(port) for port in waiting):
+        if relay_shared and not any(probe.listening(port) for port in source_ports) and stop_relay(source, terminate):
+            stopping['relay'] = 'ended'  # its worlds are down: the relay lets the public port go
+            continue
+        if time.time() >= deadline:
+            return {'from': source['group'], 'to': group['group'], 'stopping': stopping, 'starting': {},
+                    'refused': dict(refused, port='port %s is still in use after %d s; run switch-game again once %s has stopped'
+                                    % (', '.join(str(p) for p in waiting), wait_seconds, source['group']))}
+        sleep(5)
     set_keep_down(path, False)
     group = load_group(path, persist_ports=False)
     starting = {}
@@ -5830,7 +5892,10 @@ def supervise(group, start=detach):
     The host service calls this every half minute. Agents run even while their world
     sleeps or is cold, so travellers to it are journaled and handed over on wake.
     Returns what was started (empty when everything was already running).
+    A dormant group (switch-game left it) starts nothing.
     """
+    if dormant(group):
+        return {}
     started = {}
     # Publish only under the ordinary private gateway host process. The legacy
     # direct publisher is refused in inbox mode, so a queued proposal cannot

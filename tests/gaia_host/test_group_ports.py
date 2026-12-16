@@ -533,6 +533,34 @@ class SeveralGroupsTests(unittest.TestCase):
         self.assertNotEqual(1721, watches[1].group['regions'][1].get('standby_port'), 'the served group keeps its old ports')
 
 
+    def test_two_games_take_turns_on_one_port_through_a_switch(self):
+        """Val (2026-12-16): civ13.com runs TDM or Fortress Mode, and players always come in on
+        the same public port. The game left behind is dormant (every region kept down): the
+        service serves none of its worlds and its ports go to the game that runs."""
+        gaia_host = shard_group.gaia_host
+        import doorman
+        dormant = [dict(r, keep_down=True) for r in self.second()[0]['regions']]
+        dormant[0]['port'] = 1720  # the same public port as earth's front door
+        other, path = self.second(regions=dormant)
+        hosts, _supervisors, watches = gaia_host.group_hosts([str(self.path), str(path)])
+        self.assertEqual([1720, 1721], sorted(h.config['port'] for h in hosts), 'the dormant game is not served')
+        self.assertEqual({}, shard_group.supervise(watches[1].group), 'nothing of a dormant game is started')
+        door = doorman.Doorman(hosts, base.FakeMachine(), clock=lambda: 0.0, wall=lambda: 0.0, groups=watches)
+        # The switch writes the other game awake first here, the worse order for the doorman:
+        # it must keep serving earth on 1720 and take the new game only once earth lets go.
+        other['regions'] = [{k: v for k, v in r.items() if k != 'keep_down'} for r in other['regions']]
+        path.write_text(json.dumps(other, indent=2))
+        with mock.patch('builtins.print'):
+            door.reload_groups()
+        self.assertEqual({1720: 'gaia', 1721: 'north'}, {p: i.host.config['region'] for p, i in door.instances.items()})
+        self.group['regions'] = [dict(r, keep_down=True) for r in self.group['regions']]
+        self.path.write_text(json.dumps(self.group, indent=2))
+        with mock.patch('builtins.print'):
+            door.reload_groups()  # earth goes dormant; the other file is read again
+            door.reload_groups()
+        self.assertEqual({1720: 'barracks', 1751: 'battle'}, {p: i.host.config['region'] for p, i in door.instances.items()})
+
+
 class ReloadGroupSourceTests(unittest.TestCase):
     """The world's side: a running region takes the new directory without a restart."""
 

@@ -6009,11 +6009,22 @@ class Ps13GroupTests(unittest.TestCase):
         fortress_path.write_text(json.dumps(fortress))
         up = {1760, 1761}
         log = []
+        busy, unbuilt = {'lobby'}, {'lobby'}
 
         class Host:
             def __init__(self, region):
                 self.region = region
                 self.platform = self
+                self.lock = self
+
+            def exists(self):
+                return self.region['id'] in busy
+
+            def read_state(self):
+                return {'action': 'update'}
+
+            def built_revision(self):
+                return None if self.region['id'] in unbuilt else REVISION
 
             def listening(self, port):
                 return port in up
@@ -6036,6 +6047,13 @@ class Ps13GroupTests(unittest.TestCase):
 
         with mock.patch.object(shard_group, 'hosts', fake_hosts), \
                 mock.patch.object(shard_group, 'ensure_coordinator', return_value=False):
+            for pattern in ('lobby is busy \\(update\\)', 'lobby has no build yet'):
+                with self.subTest(pattern=pattern), self.assertRaisesRegex(shard_group.Refused, pattern):
+                    shard_group.switch_game(fortress_path, tdm_path)
+                busy.clear()
+            self.assertEqual([], log, 'TDM keeps running while the lobby cannot start')
+            self.assertFalse(any(r.get('keep_down') for r in json.loads(tdm_path.read_text())['regions']))
+            unbuilt.clear()
             result = shard_group.switch_game(fortress_path, tdm_path)
         self.assertEqual([('stop', 'battle'), ('stop', 'barracks'), ('start', 'lobby')], log,
                          'the battle stops before its barracks, and only the lobby starts: slots wait for fortresses')
@@ -6055,8 +6073,135 @@ class Ps13GroupTests(unittest.TestCase):
             shard_group.switch_game(tdm_path, tdm_path)
         clash = dict(tdm, regions=[dict(tdm['regions'][0], port=1740), tdm['regions'][1]])
         tdm_path.write_text(json.dumps(clash))
+        awake = json.loads(fortress_path.read_text())
+        for region in awake['regions']:
+            region.pop('keep_down', None)
+        fortress_path.write_text(json.dumps(awake))
         with self.assertRaisesRegex(ValueError, 'port 1740'):
-            shard_group.switch_game(fortress_path, tdm_path)
+            shard_group.switch_game(fortress_path, tdm_path)  # two awake games never share a port
+
+
+    def test_switch_game_hands_the_public_port_over_once_the_old_world_exits(self):
+        tdm = {'group': 'tdm', 'repository': str(self.base / 'repo'), 'root': str(self.base / 'tdm-regions'),
+               'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',
+               'persistent': False, 'mainland': 'barracks', 'live': True,
+               'regions': [{'id': 'barracks', 'name': 'Barracks', 'kind': 'BARRACKS', 'port': 1714, 'map': 'maps/barracks.dmm'},
+                           {'id': 'battle', 'name': 'Battle', 'kind': 'BATTLE', 'port': 1761, 'map': 'maps/battle.dmm'}]}
+        tdm_path, fortress_path = self.base / 'tdm.json', self.base / 'fortress.json'
+        tdm_path.write_text(json.dumps(tdm))
+        fortress = json.loads(json.dumps(self.group))
+        fortress['live'] = True
+        fortress['regions'][0]['port'] = 1714
+        fortress['regions'][1].pop('site')
+        for region in fortress['regions']:
+            region['keep_down'] = True
+        fortress_path.write_text(json.dumps(fortress))
+        up, log, sleeps = {1714, 1761}, [], []
+
+        class Host:
+            def __init__(self, region):
+                self.region, self.platform, self.lock = region, self, self
+
+            def exists(self):
+                return False
+
+            def built_revision(self):
+                return REVISION
+
+            def listening(self, port):
+                return port in up
+
+            def frozen(self):
+                return False
+
+            def request(self, action):
+                log.append((action, self.region['id']))  # a stop is a countdown: the port frees later
+                return {'action': action}
+
+            def request_operator_start(self):
+                log.append(('start', self.region['id']))
+                return {'action': 'start'}
+
+        def fake_hosts(group, only=None, platform=None):
+            return [(r, Host(r)) for r in group['regions'] if only in (None, r['id'])]
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            up.discard(1714)  # the barracks finished its countdown and exited
+
+        with mock.patch.object(shard_group, 'hosts', fake_hosts), \
+                mock.patch.object(shard_group, 'ensure_coordinator', return_value=False):
+            result = shard_group.switch_game(fortress_path, tdm_path, sleep=sleep)
+            self.assertEqual([('stop', 'battle'), ('stop', 'barracks'), ('start', 'lobby')], log)
+            self.assertEqual([5], sleeps, 'the lobby starts only once 1714 is free')
+            self.assertEqual({}, result['refused'])
+            # Switching from the running game while it holds the shared port is refused.
+            with self.assertRaisesRegex(shard_group.Refused, 'must be the one kept down'):
+                shard_group.switch_game(fortress_path, tdm_path)
+            # A countdown that never ends leaves the new game down and says why.
+            up.add(1714)
+            del log[:]
+            result = shard_group.switch_game(tdm_path, fortress_path, wait_seconds=0, sleep=lambda s: None)
+            self.assertEqual([('stop', 'lobby')], log)
+            self.assertIn('still in use', result['refused']['port'])
+
+
+    def test_switch_game_ends_the_old_relay_holding_the_public_port(self):
+        tdm = {'group': 'tdm', 'repository': str(self.base / 'repo'), 'root': str(self.base / 'tdm-regions'),
+               'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',
+               'persistent': False, 'mainland': 'barracks', 'live': True, 'relay_port': 1780,
+               'regions': [{'id': 'barracks', 'name': 'Barracks', 'kind': 'BARRACKS', 'port': 1760, 'map': 'maps/barracks.dmm'},
+                           {'id': 'battle', 'name': 'Battle', 'kind': 'BATTLE', 'port': 1761, 'map': 'maps/battle.dmm'}]}
+        tdm_path, fortress_path = self.base / 'tdm.json', self.base / 'fortress.json'
+        tdm_path.write_text(json.dumps(tdm))
+        fortress = json.loads(json.dumps(self.group))
+        fortress.update(live=True)
+        fortress['regions'][0]['port'] = 1780
+        fortress['regions'][1].pop('site')
+        for region in fortress['regions']:
+            region['keep_down'] = True
+        fortress_path.write_text(json.dumps(fortress))
+        up, log, ended = {1780, 1760}, [], []
+
+        class Host:
+            def __init__(self, region):
+                self.region, self.platform, self.lock = region, self, self
+
+            def exists(self):
+                return False
+
+            def built_revision(self):
+                return REVISION
+
+            def listening(self, port):
+                return port in up
+
+            def frozen(self):
+                return False
+
+            def request(self, action):
+                log.append((action, self.region['id']))
+                up.discard(self.region['port'])
+                return {'action': action}
+
+            def request_operator_start(self):
+                log.append(('start', self.region['id']))
+                return {'action': 'start'}
+
+        def terminate(pid, expect=None):
+            ended.append(pid)
+            up.discard(1780)
+
+        def fake_hosts(group, only=None, platform=None):
+            return [(r, Host(r)) for r in group['regions'] if only in (None, r['id'])]
+
+        with mock.patch.object(shard_group, 'hosts', fake_hosts), \
+                mock.patch.object(shard_group, 'ensure_coordinator', return_value=False), \
+                mock.patch.object(shard_group, 'relay_pid', side_effect=lambda g: None if ended else 4242):
+            result = shard_group.switch_game(fortress_path, tdm_path, sleep=lambda s: None, terminate=terminate)
+        self.assertEqual([4242], ended, 'the TDM relay lets 1780 go once its worlds are down')
+        self.assertEqual([('stop', 'barracks'), ('start', 'lobby')], log)
+        self.assertEqual(('ended', {}), (result['stopping']['relay'], result['refused']))
 
 
 class Ps13HostTests(Ps13GroupTests):
