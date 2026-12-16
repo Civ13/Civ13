@@ -1590,4 +1590,6 @@ On maps where rivers rise and flood, the sea has tides too. High water comes a l
 
 - At high water the sea stands on low land along the shore that it can reach over the ground, from ankle to waist deep. Everything floodwater does applies there: wading, drowned crops, fouled wells, fires put out and loose things floating.
 - Ground the sea can't reach stays dry, such as a hollow behind a ridge. A sea wall of sandbags or a raised bank keeps the land behind it dry.
-- Examine sea water to read the tide: high or low water, whether it is rising or falling and about how long until the turn, and whether it is a spring or neap tide. **Check Movement** names water left by the tide as high tide.
+- At low water the shallow salt water beside the shore dries to flats, and at spring low water two tiles out. A built hull or a modular ship can't sail onto bare flats, and one left on them by the falling tide stays aground until the tide comes back. Deep water never dries.
+- Near the shore the tide runs as a stream: in towards the land while it rises, out to sea while it falls. It is strongest halfway between high and low water, slack at the turn, and pushes ships like any other current. A **log line** counts it in the set it reports.
+- Examine sea water to read the tide: high or low water, whether it is rising or falling and about how long until the turn, and whether it is a spring or neap tide. Examining bare flats close by tells you they are dry. **Check Movement** names water left by the tide as high tide.
