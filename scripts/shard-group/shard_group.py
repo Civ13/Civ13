@@ -2628,6 +2628,14 @@ class RegionHost(Host):
             return self.request('start-current')
         return self.request('start')
 
+    def request_operator_restart(self, skip_warning=False):
+        # A person pressing Restart on a stopped region wants it running: start it
+        # (Start rebuilds a stale build first) instead of refusing a region that has
+        # no world to save. An asleep region keeps Restart's own answer.
+        if not self.frozen() and not self.platform.listening(self.config['port']):
+            return self.request_operator_start()
+        return self.request('restart', skip_warning=skip_warning)
+
     def remember_failed_handover(self):
         # Called under the action lock, before replacing or after writing operation state.
         last = self.read_state()
@@ -6411,6 +6419,9 @@ def main(argv=None):
                         accepted[region['id']] = host.force_restart()
                     elif args.action == 'start':
                         accepted[region['id']] = host.request_operator_start()
+                    elif args.action == 'restart' and args.region:
+                        # One region's Restart button; a group-wide restart leaves stopped regions stopped.
+                        accepted[region['id']] = host.request_operator_restart(skip_warning=args.skip_warning)
                     elif args.action == 'stage':  # deploy.bat and the launcher's Build update: a person waits
                         accepted[region['id']] = host.request_stage(urgent=True)
                     elif args.skip_warning:
