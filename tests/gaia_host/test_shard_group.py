@@ -6020,6 +6020,83 @@ class Ps13GroupTests(unittest.TestCase):
                          'Civ13 has no prebuilt files')
         self.assertEqual([], shard_group.copy_prebuilt(group, stage, stage), 'a build in place has nothing to copy')
 
+    def test_a_game_mode_vote_switches_once_the_rounds_end_or_at_the_deadline(self):
+        tdm_path, fortress_path = self.base / 'tdm.json', self.base / 'fortress.json'
+        tdm = {'group': 'tdm', 'repository': str(self.base / 'repo'), 'root': str(self.base / 'tdm-regions'),
+               'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',
+               'persistent': False, 'mainland': 'barracks', 'switch_to': str(fortress_path), 'switch_after_minutes': 20,
+               'regions': [{'id': 'barracks', 'name': 'Barracks', 'kind': 'BARRACKS', 'port': 1760, 'map': 'maps/barracks.dmm'},
+                           {'id': 'battle', 'name': 'Battle', 'kind': 'BATTLE', 'port': 1761, 'map': 'maps/battle.dmm'}]}
+        tdm_path.write_text(json.dumps(tdm))
+        fortress = json.loads(json.dumps(self.group))
+        fortress['switch_to'] = str(tdm_path)
+        fortress_path.write_text(json.dumps(fortress))
+        group = shard_group.load_group(tdm_path)
+        for changes, pattern in (({'switch_to': 'fortress.json'}, 'switch_to must be the absolute path'),
+                                 ({'switch_after_minutes': 0}, 'switch_after_minutes must be'),
+                                 ({'switch_after_minutes': 1.5}, 'switch_after_minutes must be')):
+            bad = self.base / 'bad.json'
+            bad.write_text(json.dumps(dict(tdm, **changes)))
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, pattern):
+                shard_group.load_group(bad)
+        alone = dict(group, switch_to=None)
+        with self.assertRaisesRegex(shard_group.Refused, 'no other game to switch to'):
+            shard_group.plan_game_switch(alone)
+        self.assertIsNone(shard_group.game_switch_status(alone))
+        open_vote = shard_group.game_switch_status(group, now=1000)
+        self.assertEqual(('ps13', 'fortress', False, 'byond://203.0.113.5:1740'),
+                         (open_vote['to_game'], open_vote['to_group'], open_vote['planned'], open_vote['address']))
+
+        record = shard_group.plan_game_switch(group, by='val', now=1000)
+        self.assertEqual((2200, False, 'fortress'), (record['deadline'], record['ready'], record['to_group']))
+        self.assertEqual(record, shard_group.plan_game_switch(group, by='other', now=1500), 'a second vote keeps the first plan')
+        status = shard_group.game_switch_status(group, now=1600)
+        self.assertEqual((True, False, 600), (status['planned'], status['started'], status['seconds_left']))
+
+        started = []
+
+        def start(argv, cwd, log):
+            started.append(argv)
+            return 4242
+
+        playing = [True]
+        with mock.patch.object(shard_group, 'players_beyond_front', lambda group, platform=None: playing[0]):
+            self.assertIsNone(shard_group.serve_game_switch(group, start, now=1600), 'the battle round still runs')
+            self.assertEqual('switching to fortress now', shard_group.mark_game_switch_ready(group))
+            self.assertEqual('switching to fortress', shard_group.serve_game_switch(group, start, now=1610))
+            argv, = started
+            self.assertEqual(['--config', str(fortress_path), 'switch-game', '--from', str(tdm_path.resolve())], argv[-5:])
+            self.assertIsNone(shard_group.serve_game_switch(group, start, now=1640), 'a switch runs once')
+            self.assertEqual(1, len(started))
+            self.assertTrue(shard_group.game_switch_status(group, now=1640)['started'])
+            with self.assertRaisesRegex(shard_group.Refused, 'no game switch is planned'):
+                shard_group.mark_game_switch_ready(group)
+            shard_group.serve_game_switch(group, start, now=1610 + shard_group.GAME_SWITCH_KEEP_SECONDS + 1)
+            self.assertIsNone(shard_group.read_game_switch(group), 'an old started switch is forgotten')
+
+            shard_group.plan_game_switch(group, now=5000)
+            self.assertIsNone(shard_group.serve_game_switch(group, start, now=6199))
+            self.assertEqual('switching to fortress', shard_group.serve_game_switch(group, start, now=6200),
+                             'the host-set deadline switches even mid-round')
+            game = shard_group.game_switch_path(group)
+            game.unlink()
+            playing[0] = False
+            shard_group.plan_game_switch(group, now=7000)
+            self.assertEqual('switching to fortress', shard_group.serve_game_switch(group, start, now=7001),
+                             'nobody plays beyond the barracks: no need to wait')
+        game.unlink()
+
+        hosts = dict((region['id'], host) for region, host in shard_group.hosts(group))
+        with self.assertRaisesRegex(shard_group.Refused, 'only barracks, the front world'):
+            hosts['battle'].world_request_answer('switch-game')
+        hosts['barracks'].world_request_by = 'val'
+        self.assertIn('switching to fortress once the rounds here end, at most 20 minutes',
+                      hosts['barracks'].world_request_answer('switch-game'))
+        self.assertEqual('val', shard_group.read_game_switch(group)['by'])
+        self.assertTrue(hosts['barracks'].host_status()['game_switch']['planned'])
+        self.assertNotIn('game_switch', hosts['battle'].host_status())
+        self.assertIn('switch-game', hosts['barracks'].WORLD_REQUESTS)
+
     def test_switch_game_stops_tdm_and_brings_up_the_fortress_lobby(self):
         tdm = {'group': 'tdm', 'repository': str(self.base / 'repo'), 'root': str(self.base / 'tdm-regions'),
                'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',

@@ -678,6 +678,15 @@ def check_group(group, path):
     # maps) when compiler is a wrapper script outside it.
     if group.get('byond_bin') is not None and (type(group['byond_bin']) is not str or not group['byond_bin']):
         raise ValueError('byond_bin must be a path')
+    # The game-mode vote (Val, 2026-12-16): the other game's group config this host switches to
+    # when players in the front world vote for it, and how long running rounds get before it
+    # switches anyway (see plan_game_switch).
+    if group.get('switch_to') is not None and (type(group['switch_to']) is not str
+                                               or not Path(group['switch_to']).is_absolute()):
+        raise ValueError("switch_to must be the absolute path of the other game's group config")
+    group.setdefault('switch_after_minutes', 30)
+    if type(group['switch_after_minutes']) is not int or not 1 <= group['switch_after_minutes'] <= 240:
+        raise ValueError('switch_after_minutes must be a whole number of minutes from 1 to 240')
     root, repository = Path(group['root']).resolve(), Path(group['repository']).resolve()
     if root == repository or repository in root.parents or root in repository.parents:
         raise ValueError('root must be outside the repository (and not contain it)')
@@ -2805,6 +2814,20 @@ class RegionHost(Host):
         write_json_atomic(path, raw)
         load_group(str(path))  # still valid
 
+    WORLD_REQUESTS = Host.WORLD_REQUESTS + ('switch-game', 'switch-game-ready')
+
+    def world_request_answer(self, action):
+        if action not in ('switch-game', 'switch-game-ready'):
+            return super().world_request_answer(action)
+        group = load_group(self.config['group_config'], persist_ports=False)
+        if self.config['region'] != group['mainland']:
+            raise Refused('only %s, the front world, asks for a game switch' % group['mainland'])
+        if action == 'switch-game-ready':
+            return mark_game_switch_ready(group)
+        record = plan_game_switch(group, by=self.world_request_by)
+        return 'switching to %s once the rounds here end, at most %d minutes from the vote' % (
+            record['to_group'], max(0, int(record['deadline']) - int(record['requested'])) // 60)
+
     def host_status(self):
         report = super().host_status()
         stage = self.read_json(self.stage_file)
@@ -2815,6 +2838,10 @@ class RegionHost(Host):
             group = load_group(self.config['group_config'])
             report['group'] = group['group']
             report['shutdown_warning_seconds'] = group['shutdown_warning_seconds']
+            if self.config['region'] == group['mainland']:
+                switch = game_switch_status(group)
+                if switch:
+                    report['game_switch'] = switch
         except (OSError, ValueError, KeyError):
             pass
         return report
@@ -4779,6 +4806,131 @@ def set_keep_down(path, value):
 
 SWITCH_WAIT_SECONDS = 900  # the old game's countdown and save before a shared port frees
 
+# The game-mode vote (Val, 2026-12-16). Players in a group's front world (the TDM Barracks, the
+# Fortress lobby) vote for the other game; the world asks the host for 'switch-game' and the
+# host writes <root>/game-switch.json. The switch waits for the game's own worlds to finish: it
+# runs once the front world says its rounds are over ('switch-game-ready', the Barracks at the
+# end of the battle round), once nobody plays outside the front, or at the deadline the host
+# set (switch_after_minutes), whichever comes first. switch_game then saves and stops the old
+# game (a fortress saves on its stop) and starts the new one, in a detached worker.
+GAME_SWITCH_FILE = 'game-switch.json'
+GAME_SWITCH_KEEP_SECONDS = 3600  # a started switch's record, kept so the worlds can say it is under way
+
+
+def game_switch_path(group):
+    return Path(group['root']) / GAME_SWITCH_FILE
+
+
+def read_game_switch(group):
+    try:
+        record = json.loads(game_switch_path(group).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) else None
+
+
+def switch_target(group):
+    """The group switch_to names, loaded; Refused when there is none or it cannot take over."""
+    if not group.get('switch_to'):
+        raise Refused('this host has no other game to switch to (set switch_to in the group config)')
+    try:
+        target = load_group(group['switch_to'], persist_ports=False)
+    except (OSError, ValueError, KeyError) as error:
+        raise Refused('the other game cannot be loaded: %s' % str(error)[:200])
+    if target['group'] == group['group']:
+        raise Refused('switch_to names this same group')
+    return target
+
+
+def front_address(group):
+    """byond://host:port players reconnect to: the group's always-up front door, else its mainland."""
+    regions = sorted(group['regions'], key=lambda region: (region['kind'] not in ALWAYS_UP_KINDS,
+                                                           region['id'] != group['mainland']))
+    host = group.get('public_host')
+    return 'byond://%s:%d' % (host, regions[0]['port']) if host and regions else None
+
+
+def plan_game_switch(group, by='', now=None):
+    """Record a passed game-mode vote. Returns the switch record (the one already planned, if any)."""
+    now = int(time.time() if now is None else now)
+    record = read_game_switch(group)
+    if record and not record.get('started'):
+        return record
+    target = switch_target(group)
+    record = {'to': group['switch_to'], 'to_game': target['game'], 'to_group': target['group'],
+              'requested': now, 'deadline': now + group['switch_after_minutes'] * 60, 'ready': False,
+              'by': str(by)[:32], 'address': front_address(target)}
+    game_switch_path(group).parent.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(game_switch_path(group), record)
+    return record
+
+
+def mark_game_switch_ready(group):
+    """The front world says its rounds are over: the planned switch may run now."""
+    record = read_game_switch(group)
+    if not record or record.get('started'):
+        raise Refused('no game switch is planned')
+    record['ready'] = True
+    write_json_atomic(game_switch_path(group), record)
+    return 'switching to %s now' % record['to_group']
+
+
+def game_switch_status(group, now=None):
+    """What the front world shows: whether a vote can switch games, and a planned or running switch."""
+    if not group.get('switch_to'):
+        return None
+    now = int(time.time() if now is None else now)
+    record = read_game_switch(group)
+    if record:
+        return {'to_game': record.get('to_game'), 'to_group': record.get('to_group'), 'address': record.get('address'),
+                'planned': True, 'started': bool(record.get('started')), 'ready': bool(record.get('ready')),
+                'deadline_minute': (int(record.get('deadline', now)) - gaia_host.BYOND_EPOCH) // 60,
+                'seconds_left': max(0, int(record.get('deadline', now)) - now)}
+    try:
+        target = switch_target(group)
+    except Refused:
+        return None
+    return {'to_game': target['game'], 'to_group': target['group'], 'address': front_address(target),
+            'planned': False, 'started': False, 'switch_after_minutes': group['switch_after_minutes']}
+
+
+def players_beyond_front(group, platform=None):
+    """True while anyone may still play outside the front world (a battle, a fortress slot)."""
+    for region, host in hosts(group, platform=platform):
+        if region['id'] == group['mainland'] or region['kind'] in ALWAYS_UP_KINDS:
+            continue
+        if host.frozen():
+            continue
+        if not host.platform.listening(region['port']):
+            continue
+        world = host.world()
+        if not isinstance(world, dict) or world.get('clients') != 0:
+            return True  # a world that does not answer may still have players
+    return False
+
+
+def serve_game_switch(group, start, platform=None, now=None):
+    """Run a planned game switch once it may (see GAME_SWITCH_FILE). Returns what it did, or None."""
+    record = read_game_switch(group)
+    if not record:
+        return None
+    now = int(time.time() if now is None else now)
+    if record.get('started'):
+        if now - int(record['started']) > GAME_SWITCH_KEEP_SECONDS:
+            game_switch_path(group).unlink(missing_ok=True)
+        return None
+    if not (record.get('ready') or now >= int(record.get('deadline', 0)) or not players_beyond_front(group, platform)):
+        return None
+    argv = [group['python'], '-I', '-B', str(Path(__file__).resolve()), '--config', record['to'],
+            'switch-game', '--from', group['_path']]
+    folder = Path(group['root']) / '.game-switch'
+    folder.mkdir(parents=True, exist_ok=True)
+    pid = start(argv, str(Path(__file__).resolve().parent), folder / 'switch.log')
+    record['started'] = now
+    record['pid'] = pid
+    write_json_atomic(game_switch_path(group), record)
+    return 'switching to %s' % record['to_group']
+
 
 def switch_game(path, source_path, platform=None, wait_seconds=SWITCH_WAIT_SECONDS, sleep=time.sleep, terminate=None):
     """Run the group at path on this host instead of the group at source_path (see above)."""
@@ -4787,6 +4939,15 @@ def switch_game(path, source_path, platform=None, wait_seconds=SWITCH_WAIT_SECON
     if group['group'] == source['group']:
         raise Refused('--from names the same group')
     check_groups_together([group, source])  # one host service must be able to serve both
+    try:
+        return run_game_switch(group, source, path, source_path, platform, wait_seconds, sleep, terminate)
+    except Refused:
+        # A voted switch that cannot run lets the players vote again (serve_game_switch).
+        game_switch_path(source).unlink(missing_ok=True)
+        raise
+
+
+def run_game_switch(group, source, path, source_path, platform, wait_seconds, sleep, terminate):
     # Refuse before anything stops: the game being left must stay up when the new one cannot
     # start (civ13.com went dark on 2026-12-16 while the lobby's first build still ran).
     front = [(region, host) for region, host in hosts(group, platform=platform)
@@ -4833,6 +4994,8 @@ def switch_game(path, source_path, platform=None, wait_seconds=SWITCH_WAIT_SECON
         sleep(5)
     set_keep_down(path, False)
     group = load_group(path, persist_ports=False)
+    # A switch record left from when this game was last switched away from is over now.
+    game_switch_path(group).unlink(missing_ok=True)
     starting = {}
     for region, host in hosts(group, platform=platform):
         if region['id'] != group['mainland'] and region['kind'] not in ALWAYS_UP_KINDS:
@@ -5929,6 +6092,13 @@ def supervise(group, start=detach):
     if dormant(group):
         return {}
     started = {}
+    # A passed game-mode vote, once its rounds are over (serve_game_switch): a side job too.
+    try:
+        switched = serve_game_switch(group, start)
+        if switched:
+            started['game_switch'] = switched
+    except (OSError, ValueError, KeyError, RuntimeError) as error:
+        started['game_switch_error'] = str(error)[:300]
     # Publish only under the ordinary private gateway host process. The legacy
     # direct publisher is refused in inbox mode, so a queued proposal cannot
     # restore policy over a newer publication from a second independent writer.

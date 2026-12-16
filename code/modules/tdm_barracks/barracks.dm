@@ -26,6 +26,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 	running = TRUE
 	load()
 	watch_for_empty() // barracks_reset.dm
+	watch_game_switch() // barracks_game_vote.dm
 
 /// Loads the saved player stats and battle history.
 /datum/tdm_barracks/proc/load()
@@ -197,6 +198,8 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		show_status(C)
 	else if(href_list["tdm_map_vote"])
 		start_map_vote(C)
+	else if(href_list["tdm_game_vote"])
+		start_game_vote(C)
 	else if(href_list["tdm_auto"])
 		toggle_auto(C)
 		show_status(C)
@@ -241,6 +244,11 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 			lines += "<p class='note'>A battle map vote is running. [map_vote_link("Open the ballot")]</p>"
 		else
 			lines += "<p class='note'>The battle world is empty, so the Barracks can pick its map. [map_vote_link("Vote on the battle map")]</p>"
+	var/list/game = game_switch()
+	if(game && game["planned"])
+		lines += "<p class='note'>This server is switching to [html_encode(tdm_game_title(game["to_game"]))][game["started"] ? " now" : " once the battle round ends"].</p>"
+	else if(game)
+		lines += "<p class='note'>This server can also run [html_encode(tdm_game_title(game["to_game"]))]. [vote.mode == "game mode" ? game_vote_link("Open the ballot") : game_vote_link("Vote to switch")]</p>"
 	if(status_fresh())
 		if(istext(status["condition"]) && length(status["condition"]))
 			lines += "<p class='note'>[html_encode(status["condition"])]</p>"
@@ -384,7 +392,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		return
 	tdm_barracks.show_board(src)
 
-var/global/list/tdm_barracks_verbs = list(/client/proc/tdm_battle_status, /client/proc/tdm_join_battle, /client/proc/tdm_auto_join, /client/proc/tdm_my_record, /client/proc/tdm_leaderboard, /client/proc/tdm_vote_battle_map, /client/proc/barracks_safe_room)
+var/global/list/tdm_barracks_verbs = list(/client/proc/tdm_battle_status, /client/proc/tdm_join_battle, /client/proc/tdm_auto_join, /client/proc/tdm_my_record, /client/proc/tdm_leaderboard, /client/proc/tdm_vote_battle_map, /client/proc/tdm_vote_game_mode, /client/proc/barracks_safe_room)
 
 /mob/new_player/Login()
 	. = ..()

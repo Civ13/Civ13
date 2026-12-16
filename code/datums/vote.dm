@@ -63,7 +63,7 @@ var/global/last_persistence_save_vote_time = 0
 	/// Runtime admin policy. Restarting the server restores the existing enabled default.
 	var/disruptive_votes_enabled = TRUE
 	proc/disruptive_action(vote_type, list/completion)
-		if (vote_type in list("restart", "epoch", "map", "battle map")) return TRUE
+		if (vote_type in list("restart", "epoch", "map", "battle map", "game mode")) return TRUE
 		if (completion && completion.len == 2)
 			// These process callbacks perform the actual map/server transition,
 			// including when attached to a generically named question.
@@ -459,6 +459,15 @@ var/global/last_persistence_save_vote_time = 0
 						choices.Add(id)
 						choices[id] = 0
 						choice_info[id] = battle_maps[id]
+				if ("game mode")
+					// The Barracks votes to switch the server to its other game (tdm_barracks/barracks_game_vote.dm).
+					var/list/game_choices = tdm_game_vote_choices()
+					if (!game_choices) return FALSE
+					question = "Switch this server to [game_choices[1]]?"
+					default = game_choices[2]
+					for (var/option in game_choices)
+						choices.Add(option)
+						choices[option] = 0
 				if ("safehouse map")
 					var/obj/map_metadata/extraction_survival/M = map
 					if (!istype(M) || M.round_closing) return FALSE

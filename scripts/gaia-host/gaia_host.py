@@ -2244,6 +2244,7 @@ class Host:
     WORLD_REQUESTS = ('status', 'stage', 'update-handover', 'update-unsaved', 'update-when-empty-on',
                       'update-when-empty-off')
     WORLD_REQUEST_MAX_AGE = 600  # seconds; an older request file is answered as expired, never run
+    world_request_by = ''  # who asked, for the request being answered (take_world_request)
     HOST_STATUS_SECONDS = 60
 
     def world_file(self, name):
@@ -2287,6 +2288,7 @@ class Host:
         ident = str(request.get('id', ''))
         action = request.get('action')
         by = str(request.get('by', ''))[:32]
+        self.world_request_by = by
         answer = {'id': ident if re.match(r'^[0-9a-z]{1,32}$', ident) else '', 'action': str(action)[:32],
                   'answered': int(time.time())}
         try:
