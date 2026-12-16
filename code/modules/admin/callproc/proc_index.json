@@ -20559,6 +20559,7 @@
 ":sea_heading_fold": ["angle", "Returns angle folded to -180 (exclusive) to 180."],
 ":sea_heading_instrument": ["obj/item/I", "Returns TRUE when I tells its holder which way the bow points."],
 ":sea_heading_instrument_on": ["list/turfs", "Returns TRUE when a heading instrument lies on one of these turfs or is carried by someone standing there."],
+":sea_heading_known_to": ["mob/M", "Returns TRUE when M can tell north: the map shows it, M carries a heading instrument, or one is aboard the vessel M stands on."],
 ":sea_heading_leftover": ["heading", "Returns how far heading lies from its nearest cardinal, -45 to 45 degrees: drawn as a turn for outside viewers."],
 ":sea_heading_normal": ["heading", "Returns heading as degrees from 0 to just under 360."],
 ":sea_heading_precision": ["atom/movable/A", "Returns how finely A tells a heading, in degrees, or 0 when it tells none."],

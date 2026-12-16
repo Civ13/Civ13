@@ -356,7 +356,11 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	var/list/choices = list()
 	for (var/obj/structure/berth/quay/Q in sea_harbours)
 		if (Q.takes_ships && Q.z == here.z && get_dist(here, Q) <= QUAY_DOCK_RANGE && Q != berth && sea_same_waters(here, get_turf(Q)))
-			choices["[capitalize(Q.berth_name())], [get_dist(here, Q)] tiles [heading_known() ? submarine_bearing(here, get_turf(Q)) : sea_side_words(course_angle(), sea_bearing_angle(here, get_turf(Q)))]"] = Q
+			var/label = "[capitalize(Q.berth_name())], [get_dist(here, Q)] tiles [heading_known() ? submarine_bearing(here, get_turf(Q)) : sea_side_words(course_angle(), sea_bearing_angle(here, get_turf(Q)))]"
+			// Two harbours of one name and distance can read alike off her bow.
+			if (choices[label])
+				label = "[label] ([length(choices) + 1])"
+			choices[label] = Q
 	if (!choices.len)
 		to_chat(H, SPAN_WARNING("There is no mooring post within [QUAY_DOCK_RANGE] tiles of the [name]."))
 		return

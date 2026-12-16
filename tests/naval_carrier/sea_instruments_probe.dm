@@ -161,7 +161,14 @@ var/naval_runtime_error = FALSE
 	sea_rdf_heard(near)
 	found = sea_radio_bearings(get_turf(sailor))
 	naval_check(found.len == 2 && found[1][1] == 180 && found[1][2] == 0, "nearest station first ([found.len ? found[1][1] : "-"])")
+	near.freq = 200
+	found = sea_radio_bearings(get_turf(sailor))
+	naval_check(found.len == 2 && found[1][1] == 180, "a station retuned since it spoke is told on the frequency it was heard on")
+	qdel(near)
+	found = sea_radio_bearings(get_turf(sailor))
+	naval_check(found.len == 1 && found[1][1] == 240, "a destroyed station drops out of the list")
 	map.camera_alignment = FALSE
+	naval_check(dir2text(angle2dir(340)) == "north" && dir2text(angle2dir(-10)) == "north" && dir2text(angle2dir(330)) == "northwest", "eight-point readings wrap at north")
 
 /proc/naval_run()
 	try

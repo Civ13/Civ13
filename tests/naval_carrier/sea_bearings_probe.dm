@@ -154,6 +154,12 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(sea_status_wind(sailor)), "and its holder sees the map's wind")
 	K.forceMove(locate(10, 10, 2))
 	naval_check(!P.heading_known(), "left ashore it tells her nothing")
+	var/obj/item/weapon/storage/backpack/pack = new(locate(27, 7, 2))
+	K.forceMove(pack)
+	naval_check(P.heading_known(), "a compass packed in a bag left on her deck still counts")
+	naval_check(sea_heading_known_to(sailor), "and anyone aboard her can tell north")
+	K.forceMove(locate(10, 10, 2))
+	qdel(pack)
 
 /proc/naval_run()
 	try

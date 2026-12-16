@@ -38,11 +38,27 @@
 /proc/sea_heading_instrument_on(list/turfs)
 	for (var/turf/T in turfs)
 		for (var/obj/item/I in T)
-			if (sea_heading_instrument(I))
+			if (sea_heading_instrument(I) || sea_carries_heading_instrument(I))
 				return TRUE
 		for (var/mob/living/L in T)
 			if (sea_carries_heading_instrument(L))
 				return TRUE
+	return FALSE
+
+/// Returns TRUE when M can tell north: the map shows it, M carries a heading instrument, or one is aboard the vessel M stands on.
+/proc/sea_heading_known_to(mob/M)
+	if (!sea_bow_up_rule() || sea_carries_heading_instrument(M))
+		return TRUE
+	var/turf/T = get_turf(M)
+	if (!T)
+		return FALSE
+	var/datum/craft/C = craft_at(T)
+	if (C && C.body)
+		return C.heading_known()
+	for (var/obj/structure/vehicleparts/frame/F in T)
+		if (istype(F.axis, /obj/structure/vehicleparts/axis/ship))
+			var/obj/structure/vehicleparts/axis/ship/S = F.axis
+			return S.heading_known()
 	return FALSE
 
 /// Returns where bearing_angle lies from a bow pointing at bow_angle, as a sailor says it: dead ahead, off the starboard bow, on the port beam, astern.

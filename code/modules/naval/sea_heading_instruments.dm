@@ -198,7 +198,7 @@
 	var/knots = round(sqrt(east * east + north * north) * 1.944, 0.1)
 	if (knots >= 0.1)
 		var/set_to = orbit_heading_normal(90 - arctan(east, north))
-		var/words = sea_carries_heading_instrument(user) ? "toward the [chart_bearing_name(set_to)]" : sea_side_words(bow, set_to)
+		var/words = sea_heading_known_to(user) ? "toward the [chart_bearing_name(set_to)]" : sea_side_words(bow, set_to)
 		text += " A current of about [knots] knot\s sets her [words]."
 	to_chat(user, SPAN_NOTICE(text))
 
@@ -212,7 +212,9 @@
 	w_class = ITEM_SIZE_NORMAL
 	slot_flags = 0
 
-// Stations a direction finder can take a bearing on: radios heard transmitting lately, as radio -> world.time.
+// Stations a direction finder can take a bearing on: radios heard transmitting
+// lately, as a weak reference to the radio -> list(world.time, frequency sent on).
+// Weak references, so a radio destroyed is never kept alive here.
 var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 
 /// Notes that radio R has just transmitted, so a direction finder can take its bearing (radio_broadcast calls it).
@@ -220,24 +222,35 @@ var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 	if (!isobj(R))
 		return
 	LAZYINITLIST(sea_rdf_stations)
-	sea_rdf_stations[R] = world.time
+	// Old entries go once the registry grows, whether or not anyone listens.
+	if (sea_rdf_stations.len > 50)
+		for (var/datum/weakref/W in sea_rdf_stations.Copy())
+			var/list/entry = sea_rdf_stations[W]
+			if (!W.resolve() || world.time - entry[1] > SEA_RDF_HEARD)
+				sea_rdf_stations -= W
+	sea_rdf_stations[WEAKREF(R)] = list(world.time, radio_set_freq(R))
 
 /// Returns the stations a direction finder at T can hear: list of list(frequency, bearing, distance), nearest first.
 /proc/sea_radio_bearings(turf/T, range = SEA_RDF_RANGE)
 	var/list/found = list()
 	if (!T || !sea_rdf_stations)
 		return found
-	for (var/obj/R in sea_rdf_stations.Copy())
-		if (QDELETED(R) || world.time - sea_rdf_stations[R] > SEA_RDF_HEARD)
-			sea_rdf_stations -= R
+	for (var/datum/weakref/W in sea_rdf_stations.Copy())
+		var/obj/R = W.resolve()
+		var/list/heard = sea_rdf_stations[W]
+		if (!R || world.time - heard[1] > SEA_RDF_HEARD)
+			sea_rdf_stations -= W
 			continue
 		var/turf/at = get_turf(R)
 		if (!at || at.z != T.z)
 			continue
+		// The same reception rule as the radios themselves (radio_bands.dm).
+		if (radio_band_blocked(R, T))
+			continue
 		var/distance = get_dist(T, at)
 		if (distance < 1 || distance > range)
 			continue
-		var/list/entry = list(R:freq, sea_bearing_angle(T, at), distance)
+		var/list/entry = list(heard[2], sea_bearing_angle(T, at), distance)
 		var/index = 1
 		for (var/list/other in found)
 			if (other[3] > distance)
@@ -256,7 +269,7 @@ var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 		to_chat(user, SPAN_WARNING("No station has been on the air lately."))
 		return
 	var/bow = sea_bow_under(user)
-	var/true_north = !sea_bow_up_rule() || sea_carries_heading_instrument(user)
+	var/true_north = sea_heading_known_to(user)
 	var/list/lines = list()
 	for (var/i = 1 to min(3, found.len))
 		var/list/entry = found[i]

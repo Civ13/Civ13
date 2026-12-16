@@ -198,6 +198,10 @@ var/naval_runtime_error = FALSE
 	var/off = orbit_heading_delta(0, h)
 	naval_check(S.rudder == 0 && off && (off > 0) == (across > 0), "a frame ship amidships is swung off north the way the current sets ([h], across [across])")
 	naval_check(S.ship_sea_speed() != 1, "her pace is changed by it ([S.ship_sea_speed()])")
+	naval_check(S.ship_sea_turn() && S.steer_turn_way(), "amidships the sea's swing turns her")
+	S.steer_align = 90
+	naval_check(S.steer_turn_way() == 0, "a Ctrl order to line up holds the sea's swing, so it is not cancelled")
+	S.steer_align = null
 	S.moving = FALSE
 	S.stopmovementloop()
 	S.steer_square()
@@ -221,6 +225,11 @@ var/naval_runtime_error = FALSE
 	P.course_update()
 	naval_check(isnum(P.course) && orbit_heading_delta(0, P.course) < 0, "and her course drifts off north with the rudder amidships ([P.course])")
 	naval_check(abs(P.course_sea_speed() - 1) < 0.05, "beam on to the set, her pace barely changes ([P.course_sea_speed()])")
+	// Stopped and under way again, the time she lay still turns her no more.
+	P.set_speed(0)
+	P.course_last = world.time - 600
+	P.set_speed(VESSEL_SPEED_FULL)
+	naval_check(isnull(P.course_last), "getting under way afresh restarts her course clock")
 	weather_air = null
 	naval_check(!P.course_sea_yaw() && P.course_sea_speed() == 1, "with the weather stopped the sea leaves her alone")
 

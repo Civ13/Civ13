@@ -78,6 +78,9 @@
 
 /// Starts the craft sailing, or updates its pace when it is already underway.
 /datum/craft/proc/start_sailing()
+	// Getting under way afresh: the time she lay stopped turns her course no more (naval/hull_course.dm).
+	if (!hop_timer)
+		course_last = null
 	if (hop_timer)
 		if (sailing_at == speed || !glides())
 			return

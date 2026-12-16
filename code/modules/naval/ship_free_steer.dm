@@ -45,6 +45,9 @@
 		way = rudder / 2
 	if (way)
 		way *= max(1, loaded_turntimer()) / SHIP_STEER_QUARTER
+	// A Ctrl order to line up with a side is steering too: the sea's swing waits until she is in line, so it does not cancel the order.
+	else if (isnum(steer_align))
+		return 0
 	return way + ship_sea_turn()
 
 // She rolls faster or slower as the current and the swell take her.
