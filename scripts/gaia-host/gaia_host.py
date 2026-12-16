@@ -966,6 +966,32 @@ def prune_stream_leftovers(repo, now=None, max_age=STREAM_LEFTOVER_AGE):
 
 
 
+# Pocket Stronghold 13 worlds ("game": "ps13" in a region's host config, scripts/shard-group)
+# keep their world save here instead of map_saves: flat JSON files, complete.txt written last
+# (code/controllers/subsystem/world_save.dm in PS13). The world loads it, or its pending copy,
+# by itself, so the host only checks the marker after a save and backs the folder up.
+PS13_SAVE = Path('data') / 'world_save' / 'current'
+
+
+def ps13_save_generation(repo):
+    """The text of a PS13 world save's complete.txt, or None without a completed save."""
+    marker = Path(repo) / PS13_SAVE / 'complete.txt'
+    try:
+        if marker.is_symlink() or not (Path(repo) / PS13_SAVE / 'meta.json').is_file():
+            return None
+        return marker.read_text(encoding='utf-8-sig').strip() or None
+    except OSError:
+        return None
+
+
+def ps13_last_save_utc(repo):
+    """When a PS13 world save last completed, as 'YYYY-MM-DD HH:MM' UTC, or None."""
+    if ps13_save_generation(repo) is None:
+        return None
+    stamp = (Path(repo) / PS13_SAVE / 'complete.txt').stat().st_mtime
+    return time.strftime('%Y-%m-%d %H:%M', time.gmtime(stamp))
+
+
 def world_saves(world):
     """Whether a world's round saves. DM's json_encode has no booleans: a round that does not
     save reports persistence_mode 0 (an older host saw only a JSON false), and null before the
@@ -1175,7 +1201,9 @@ class Host:
     def status(self, observed_world=None):
         """Use an explicit non-probing reader for the host service snapshot."""
         cached = observed_world is not None
-        saved_at = last_successful_save_utc(self.repo) if self.config.get('persistent', True) else None
+        saved_at = None
+        if self.config.get('persistent', True):
+            saved_at = ps13_last_save_utc(self.repo) if self.ps13() else last_successful_save_utc(self.repo)
         frozen = self.frozen(reconcile=False) if cached else self.frozen()
         busy = self.lock.exists if cached else self.busy
         if frozen:  # a frozen world cannot answer, and probing it only queues a connection
@@ -1421,9 +1449,10 @@ class Host:
         if action in ('start', 'start-current'):
             if listening:
                 raise Refused('the server is already running')
-            self.recover_interrupted_save()
-            self.release_locks_of_ended_world()
-            check_save(self.repo / 'map_saves')
+            if not self.ps13():  # a PS13 world checks and loads its own save
+                self.recover_interrupted_save()
+                self.release_locks_of_ended_world()
+                check_save(self.repo / 'map_saves')
             if not self.byond_signed_in():
                 raise SignedOut('BYOND is not signed in yet: the host starts the BYOND pager and retries once '
                                 'it has signed in (sign in there by hand if it does not remember the account)')
@@ -1655,6 +1684,10 @@ class Host:
         temporary.write_text(json.dumps(value), encoding='utf-8')
         replace_file(temporary, path)
 
+    def ps13(self):
+        """Whether this world is Pocket Stronghold 13, which keeps its own world save (PS13_SAVE)."""
+        return self.config.get('game') == 'ps13'
+
     def recover_interrupted_save(self):
         """Swap the completed generation back in after an interrupted save (see the module function)."""
         recovered = recover_interrupted_save(self.repo, self.platform.now)
@@ -1672,8 +1705,10 @@ class Host:
         return value if type(value) in (int, float) else None
 
     def last_save(self):
-        """Unix time map_saves last completed a save, or None."""
+        """Unix time map_saves (a PS13 world: its world save) last completed a save, or None."""
         try:
+            if self.ps13():
+                return (self.repo / PS13_SAVE / 'complete.txt').stat().st_mtime
             return (self.repo / 'map_saves' / 'save_complete.txt').stat().st_mtime
         except OSError:
             return None
@@ -2541,6 +2576,8 @@ class Host:
         remove_file(self.running_file)  # it is going down on purpose
         exited = self.wait_for_exit(pid)
         self.record(phase='backing up')
+        if self.ps13():
+            return self.finish_ps13_stop(operation, before)
         saves = self.repo / 'map_saves'
         if exited:
             # The process is gone, so any lock file left in map_saves was its own.
@@ -2553,6 +2590,21 @@ class Host:
         backups = self.state_dir / 'backups'
         prune_stream_leftovers(self.repo)
         copy_save(saves, backups / operation)
+        kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
+        for old in kept[:-self.config['backups_kept']]:
+            shutil.rmtree(old)
+        self.record(phase='stopped', generation=generation, backup=str(backups / operation))
+
+    def finish_ps13_stop(self, operation, before):
+        """After a PS13 world saved and exited: its world save must be complete and newer
+        than the one it booted with, then it is backed up like map_saves."""
+        generation = ps13_save_generation(self.repo)
+        if generation is None:
+            raise RuntimeError('the world exited without a completed world save')
+        if before.get('generation') and generation == before.get('generation'):
+            raise RuntimeError('the world exited but its world save did not change')
+        backups = self.state_dir / 'backups'
+        copy_save(self.repo / PS13_SAVE, backups / operation)
         kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
         for old in kept[:-self.config['backups_kept']]:
             shutil.rmtree(old)
