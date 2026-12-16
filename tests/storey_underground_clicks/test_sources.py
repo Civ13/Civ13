@@ -51,6 +51,11 @@ class UndergroundClickSources(unittest.TestCase):
         # Every step and Life tick underground costs a length check, not a pass over every roof.
         self.assertIn('if (!roofs_hidden_cover && length(roofs_hidden) == length(roofs_list))\n\t\t\t\treturn', sync)
 
+    def test_no_faint_picture_from_under_the_ground(self):
+        ghost = proc_body(LOFT, '/obj/structure/loft/proc/loft_ghost_show()\n')
+        self.assertIn('if (storey < 0)\n\t\tif (ghost)\n\t\t\tqdel(ghost)', ghost)
+        self.assertIn('under.loft_ghost_show()', read('code/modules/multiz/storey_building.dm'))
+
 
 if __name__ == '__main__':
     unittest.main()

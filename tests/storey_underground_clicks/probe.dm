@@ -1,7 +1,8 @@
 // Full-source probe: clicking down in a cellar and the rock (storey_cellars.dm,
 // storey_rock_sight.dm). Things on the cellar floor take a held item's click,
 // the solid earth round a cellar answers as earth (a shovel digs it out), and
-// the dark of the rock is drawn on a plane no click lands on.
+// the dark of the rock is drawn on a plane no click lands on. Walls under the
+// ground leave no faint picture on the ground.
 /world
 	hub = ""
 	visibility = 0
@@ -99,6 +100,20 @@ var/storey_underground_clicks_probe_checks = 0
 		storey_earth_click(ann, locate(11, 9, 1))
 	sleep(1)
 	storey_underground_clicks_probe_assert(ann.dir == SOUTH, "shovel_faces_the_earth")
+
+	// A wall built in the cellar, or one in the rock, shows no faint picture on the ground.
+	ann.drop_item()
+	var/obj/structure/loft/wall/built/W = new(C)
+	storey_underground_clicks_probe_assert(storey_piece_settle(W, ann) && W.storey == -1 && W.invisibility == storey_hide_level(-1), "wall_built_in_the_cellar")
+	storey_underground_clicks_probe_assert(!W.ghost && !(locate(/obj/effect/loft_ghost) in C), "no_picture_of_the_cellar_wall")
+	var/obj/structure/loft/wall/built/stone/R = new(locate(20, 20, 1))
+	R.storey = -3
+	R.hide_level = storey_hide_level(-3)
+	R.invisibility = R.hide_level
+	R.loft_ghost_show()
+	storey_underground_clicks_probe_assert(!R.ghost && !(locate(/obj/effect/loft_ghost) in R.loc), "no_picture_of_the_gallery_wall")
+	var/obj/structure/loft/wall/built/up = new(locate(21, 20, 1))
+	storey_underground_clicks_probe_assert(up.storey == 1 && up.ghost, "a_loft_wall_keeps_its_picture")
 
 	// The rock's dark: its own plane, over the roofs, never clicked.
 	var/obj/screen/plane_master/storey_dark/P = new
