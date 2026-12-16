@@ -497,5 +497,24 @@ class BuildPrefixTests(unittest.TestCase):
         self.assertNotIn('github.event.head_commit.message', reusable)
 
 
+    def test_superseded_pr_runs_cancel_and_idle_selections_skip_attestation(self):
+        workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')
+        block = workflow.split('\nconcurrency:\n', 1)[1].split('\n\n', 1)[0]
+        group = next(line for line in block.splitlines() if line.startswith('  group: '))
+        cancel = next(line for line in block.splitlines() if line.startswith('  cancel-in-progress: '))
+        # Only ordinary PR events share a per-PR group; edits, pushes and manual
+        # runs are keyed by their own run id so they never cancel each other.
+        self.assertIn("github.event_name == 'pull_request' && github.event.action != 'edited' && format('ci-pr-{0}', github.event.pull_request.number)", group)
+        self.assertIn("format('ci-run-{0}', github.run_id)", group)
+        self.assertEqual(cancel, "  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' }}")
+        gate = workflow.split('\n  local-attestation:\n', 1)[1].split('\n    runs-on:', 1)[0]
+        self.assertIn("    if: needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' "
+                      "|| needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch')", gate)
+        self.assertNotIn('always()', gate)
+        nomads = (ROOT / '.github/workflows/nomads-persistence.yml').read_text(encoding='utf-8')
+        self.assertIn('concurrency:\n  group: nomads-persistence-pr-${{ github.event.pull_request.number }}\n'
+                      '  cancel-in-progress: true\n', nomads)
+
+
 if __name__ == '__main__':
     unittest.main()
