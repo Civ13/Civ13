@@ -93,7 +93,7 @@ On the North and South America and Asia lands, the ground left behind once a mou
 
 Under every land lie two storeys of earth and then solid rock, and you dig down into them storey by storey. Dig **Cellar Steps** with a shovel to go down into the earth (see [Cellars](Guide_to_Construction.md#cellars)). From the floor of the second cellar storey, a **pickaxe** cuts **rock steps** down into the rock, one storey at a time, and you break out the **rock faces** around you for stone and ore (see [Galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock)). The deepest storey you can reach is the 33rd under the ground.
 
-A shovel's **Tunnel** goes down only where there is a level below to dig into, as between the floors of a [mine](Guide_to_Mines.md). Under a land there is no level below, so cut steps instead.
+On a land, the shovel's first choice is **Cellar Steps**, and it has no **Tunnel**. A shovel's **Tunnel** is only where there is a level below to dig into, as between the floors of a [mine](Guide_to_Mines.md).
 
 The deeper you dig, the richer the ores, though each one still needs the age it normally needs:
 
