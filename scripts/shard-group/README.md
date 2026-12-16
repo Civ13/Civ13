@@ -215,6 +215,11 @@ A group can host Pocket Stronghold 13 instead of Civ13: set `"game": "ps13"` and
 
 PS13 regions name no `map`, because PS13 generates its levels. `region.dme` is a copy of
 `tgstation.dme`. An overlay's `config/config.local.txt` is merged into `cfg/config.txt`.
+The host service runs PS13 worlds without `map_saves`. A fortress slot keeps its world save in
+`data/world_save/current` and loads it by itself. A stop asks it to `save_shutdown`, then
+checks for a new `complete.txt` and backs the folder up. The lobby never saves, so stopping it
+ends it. PS13 has no standby handover: an update, including one installed while the world is
+empty, saves, stops and starts the world on the new build.
 Civ13-only switches (`mines`, `ruins`, `edge_travel_oceans`, `vehicle_lock_handoffs`,
 transfer ports, gateway verified access, `compile_source_region`) are refused. A PS13 group can run
 next to Civ13 groups in one host service; the host service README (`scripts/gaia-host/README.md`, "Several games on one host") lists the clash checks.

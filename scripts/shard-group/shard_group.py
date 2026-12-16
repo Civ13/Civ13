@@ -938,7 +938,10 @@ def region_config(group, region):
             'state_dir': str(path / 'data' / 'shard-host'), 'public': bool(public),
             'save_timeout_seconds': group['save_timeout_seconds'], 'start_timeout_seconds': group['start_timeout_seconds'],
             'backups_kept': group['backups_kept'], 'min_free_disk_mb': group['min_free_disk_mb'],
-            'group_config': group['_path'], 'region': region['id'], 'persistent': group['persistent'],
+            'group_config': group['_path'], 'region': region['id'],
+            # A PS13 lobby never saves; its fortress slots save when the group does.
+            'persistent': group['persistent'] and region['kind'] != 'PS13_LOBBY',
+            'game': group.get('game', 'civ13'),
             'lobby_gateway': group['persistent'] and region['kind'] == 'GATEWAY',
             'vehicle_lock_handoffs': (group.get('vehicle_lock_handoffs', False) and group['save_minutes'] > 0
                                       and not region.get('reset_minutes') and region['kind'] not in UNSAVED_KINDS),
@@ -2335,6 +2338,19 @@ class RegionHost(Host):
                     (last.get('action') in ('handover', 'auto-handover', 'update-handover') and last.get('phase') == 'failed'
                      and not last.get('retryable') and last.get('revision') == staged)))
 
+    def ps13_update_while_empty(self, group, now):
+        """An empty PS13 world with an update ready saves, stops and starts on it (update-handover's
+        PS13 steps), unless the daily maintenance holds empty updates for its own countdown."""
+        if daily_maintenance.holds_empty_updates(_THIS, group, now):
+            return None
+        try:
+            self.log(dict(self.request('update-handover'), reason='installing the update while the world is empty'))
+        except Refused as refusal:
+            self.next_install_attempt = now + self.update_settings()[1] * 60
+            self.log({'empty_update_refused': str(refusal)})
+            return None
+        return 30
+
     def stage_if_behind(self):
         """Stage the latest revision when the region's build is behind it; at most once per
         update_check_minutes (each check fetches). True when a stage was started."""
@@ -2380,6 +2396,8 @@ class RegionHost(Host):
             now = self.platform.now()
             if now < self.next_install_attempt:
                 return None
+            if self.config.get('game') == 'ps13':
+                return self.ps13_update_while_empty(group, now)
             if self.failed_staged_handover():
                 return None  # this build already failed to take over (its load or save failed); a person looks
             held = daily_maintenance.holds_empty_updates(_THIS, group, now)
@@ -2646,6 +2664,8 @@ class RegionHost(Host):
     def precheck(self, action):
         # start compiles a missing or stale build itself (Host.do_refresh), so a
         # region with no build yet is not refused.
+        if action in ('handover', 'auto-handover') and self.config.get('game') == 'ps13':
+            raise Refused('a Pocket Stronghold world updates by saving, stopping and starting (restart), not a handover')
         if action in ('handover', 'auto-handover'):
             return self.precheck_handover()
         if action == 'start-current' and not self.built_revision():
@@ -2662,6 +2682,9 @@ class RegionHost(Host):
         # The update is built beside the running world first; only a ready build ends it.
         steps = {'update-unsaved': [self.wait_for_build, self.require_update_ready, self.do_kill_unsaved, self.do_update, self.stop_if_killed, self.do_start],
                  'update-handover': [self.wait_for_build, self.do_handover_if_behind]}
+        if self.config.get('game') == 'ps13':
+            # No standby world: a PS13 world saves and stops, then starts on the update.
+            steps['update-handover'] = [self.wait_for_build, self.do_stop, self.do_update, self.do_start]
         return steps[action]
 
     def require_update_ready(self, operation):
