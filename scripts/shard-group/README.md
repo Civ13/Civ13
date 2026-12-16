@@ -264,12 +264,21 @@ them with:
 python3 scripts/shard-group/shard_group.py --config fortress.json switch-game --from tdm.json
 ```
 
-It sets `keep_down` on every region of the `--from` group (so no traveller or readiness check
+It first refuses, changing nothing, while the `--config` group's mainland or an always-up
+world is busy (its first build, say) or has no build yet. Then it sets `keep_down` on every region of the `--from` group (so no traveller or readiness check
 wakes it) and stops what runs there, players getting the usual countdown; fortress slots stop
 first and save, and are parked into the lobby's store the next time Fortress Mode runs. Then it
 clears `keep_down` on the `--config` group and starts its mainland and always-up worlds (gateway,
 tutorial, Fortress lobby). Both group files are backed up before they change. Swap the two
-files to switch back. The groups must be able to share the host (no shared ports or roots).
+files to switch back.
+
+A group whose every region is kept down is dormant: the host service serves none of its
+worlds and starts none of its helpers, and its ports do not count against the others. So both
+games can name the same public port (on civ13.com, TDM's gateway and the Fortress lobby both on
+1714, both groups `"live": true`). The switch then waits, up to 15 minutes, for the old world's
+countdown to end and the port to free (ending the old group's relay if the port is its relay
+port) before it starts the new one. Two awake groups never share a port, and switching from
+the awake one of a pair that shares ports is refused.
 
 ## The live group (Gaia)
 

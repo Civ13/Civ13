@@ -529,6 +529,11 @@ class Doorman:
                             setattr(instance, name, getattr(before, name))
                     fresh[port] = instance
                 if fresh is None:
+                    # Another group may not have let the port go yet (switch-game writes the game
+                    # it leaves first, but the groups are read in turn): keep serving the old
+                    # hosts and read this file again next pass.
+                    if hasattr(watch, 'retry'):
+                        watch.retry(old)
                     print(json.dumps({'group_reload_refused': 'two worlds would share a port', 'time': int(self.wall())}), flush=True)
                     continue
                 kept.update(fresh)
