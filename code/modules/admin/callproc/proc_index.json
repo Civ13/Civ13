@@ -984,7 +984,7 @@
 "/datum/chart/orbit:state_text": ["", "Returns the state of all sites as JSON text."],
 "/datum/chart/orbit:sync_stations": ["", "Syncs the chart tokens with the stations in the registry. Returns 0 when there is no registry."],
 "/datum/chart/orbit:token_of": ["datum/chart_site/orbit/S", "Returns the chart token for site S, creating or moving it as needed."],
-"/datum/chart/orbit:unused_name": ["list/names, prefix", "Returns an unused site name from names with prefix."],
+"/datum/chart/orbit:unused_name": ["list/names, prefix, except = null", "Returns an unused site name from names with prefix."],
 "/datum/chart/sea:refresh": ["", "Refreshes the sea chart: removes stale tokens and creates tokens for crafts on this level."],
 "/datum/chart:add_hazard": ["datum/chart_hazard/H, x, y", "Places hazard H on the chart at x, y. Returns FALSE when out of bounds or the spot is not allowed."],
 "/datum/chart:add_sector": ["datum/chart_sector/S", "Adds sector S to the chart. Returns FALSE when S is missing."],

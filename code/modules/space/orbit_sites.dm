@@ -333,8 +333,11 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	return S
 
 /// Returns an unused site name from names with prefix.
-/datum/chart/orbit/proc/unused_name(list/names, prefix)
+/datum/chart/orbit/proc/unused_name(list/names, prefix, except = null)
 	var/list/free = names.Copy()
+	for (var/n in free.Copy())
+		if (except == "[prefix][n]")
+			free -= n
 	for (var/datum/chart_site/orbit/S in sites)
 		for (var/n in free.Copy())
 			if (S.name == "[prefix][n]")
@@ -354,9 +357,11 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 /// Replaces a used site old with a new derelict where applicable. Returns the new site, or null.
 /datum/chart/orbit/proc/replace_site(datum/chart_site/orbit/old)
 	var/path = old.type
+	var/old_name = old.name
 	qdel(old)
 	if (ispath(path, /datum/chart_site/orbit/derelict))
-		return add_site(path, unused_name(orbit_derelict_names, "the derelict "))
+		// Not under the old name: that one is picked over.
+		return add_site(path, unused_name(orbit_derelict_names, "the derelict ", old_name))
 	return null
 
 // Makes the sites the first time the chart is used: from the registry's
