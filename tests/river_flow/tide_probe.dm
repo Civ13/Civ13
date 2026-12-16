@@ -125,9 +125,48 @@ var/tide_runtime_error = FALSE
 	world_calendar_test_now = list(0, 27000)
 	tide_check(findtext(sea_tide_text(), "rising"), "and later rising ([sea_tide_text()])")
 
+	// Low water bares the flats by the shore.
+	for (var/y in 1 to 7)
+		for (var/x in 7 to 9)
+			var/turf/T = locate(x, y, 1)
+			T.ChangeTurf(/turf/floor/beach/water/shallowsaltwater, FALSE, FALSE)
+	world_calendar_test_now = list(0, 18630)
+	F.tide_step()
+	tide_check(F.flats_width() == 2, "spring low water bares the flats two tiles out ([F.tide_level])")
+	tide_check(sea_flats_bare(locate(7, 4, 1)) && sea_flats_bare(locate(8, 4, 1)) && !sea_flats_bare(locate(9, 4, 1)) && !sea_flats_bare(locate(10, 4, 1)), "the shallows beside the shore dry, the water further out and the deep sea stay")
+	var/datum/craft_body/built/hull = new
+	tide_check(findtext(hull.tile_refusal(locate(8, 4, 1)), "flats") && isnull(hull.tile_refusal(locate(9, 4, 1))), "a built hull cannot sail onto the bare flats ([hull.tile_refusal(locate(8, 4, 1))])")
+	var/turf/floor/beach/water/flat = locate(7, 4, 1)
+	tide_check(flat.flats_shore_distance() == 1, "the flats know their distance from the shore")
+	// Low water at the neaps: the lowest level within one tide of the quarter month.
+	var/neap_low = 0
+	for (var/ds = 531540, ds < 531540 + 37260, ds += 600)
+		world_calendar_test_now = list(0, ds)
+		if (sea_tide_level_now() < sea_tide_level_now_at_probe(neap_low))
+			neap_low = ds
+	world_calendar_test_now = list(0, neap_low)
+	F.tide_step()
+	tide_check(F.tide_level > -0.65 && F.tide_level <= -0.3 && sea_flats_bare(locate(7, 4, 1)) && !sea_flats_bare(locate(8, 4, 1)), "a lesser low water bares only the edge ([F.tide_level])")
+	world_calendar_test_now = list(0, 0)
+	F.tide_step()
+	tide_check(!F.flats_width() && !sea_flats_bare(locate(7, 4, 1)) && isnull(hull.tile_refusal(locate(8, 4, 1))), "the flood tide covers them again")
+	world_calendar_test_now = list(0, 18630)
+	F.tide_step()
+	map.tide_amplitude = 0
+	tide_check(!F.flats_width(), "with no tide there are no flats")
+	map.tide_amplitude = null
+
 	// A map can have no tide.
 	map.tide_amplitude = 0
 	world_calendar_test_now = list(0, 0)
 	F.tide_step()
 	tide_check(!F.tide_covers() && flood_depth_at(locate(9, 4, 1)) == 0 && isnull(sea_tide_text()), "a map with no tide never floods from the sea")
 	world_calendar_test_now = null
+
+/proc/sea_tide_level_now_at_probe(ds)
+	if (!ds)
+		return 99
+	var/list/was = world_calendar_test_now
+	world_calendar_test_now = list(0, ds)
+	. = sea_tide_level_now()
+	world_calendar_test_now = was

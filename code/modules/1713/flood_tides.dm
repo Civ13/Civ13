@@ -19,6 +19,9 @@
 #define SEA_TIDE_CAP 1.0              // No tide reaches land above this level.
 #define SEA_TIDE_CELL 16              // Tiles a side in one cached cell of tidal land.
 #define SEA_TIDE_MARGIN 8             // Tiles around a cell the sea's flood starts from.
+#define SEA_FLATS_EDGE 0.3            // Levels below mean sea level that bare the shallows beside the shore.
+#define SEA_FLATS_WIDE 0.65           // Levels below, at spring low water, that bare them two tiles out.
+#define SEA_FLATS_SEARCH 2            // Tiles out from the shore the search looks: the widest flats.
 
 /obj/map_metadata
 	// Levels above and below mean sea level of an average tide; null for the usual, 0 for no tide.
@@ -140,6 +143,7 @@
 
 /// Forgets the tidal land of the cells near turf T after its ground changed (flood_ground_changed calls it).
 /datum/river_flood/proc/tide_ground_changed(turf/T)
+	sea_flats_ground_changed(T)
 	if (!tide_cells)
 		return
 	// The margin reaches into the neighbouring cells, so they go too.
@@ -192,11 +196,62 @@
 	var/text = sea_tide_text()
 	if (text)
 		to_chat(user, text)
+	if (user && get_dist(src, user) <= 3 && sea_flats_bare(src))
+		to_chat(user, SPAN_NOTICE("The tide is out and the flats here are bare: a ship would take the ground on them until the tide comes back."))
+
+// ---- Low water: the flats -----------------------------------------------------
+// When the tide falls well below mean sea level, the shallow salt water beside
+// the shore dries to flats: first the tiles touching land, then, at spring low
+// water, two tiles out. Built hulls and modular ships take the ground on them
+// and stay until the tide makes again. Nothing ticks: the width follows the
+// tide's level, and a tile asks how far it is from the shore once.
+
+// Tiles from this water to the nearest shore, capped at SEA_FLATS_SEARCH + 1; worked out once per tile.
+/turf/floor/beach/water/var/tmp/flats_shore = -1
+
+/// Returns how far this water tile is from the nearest shore, cached after the first search.
+/turf/floor/beach/water/proc/flats_shore_distance()
+	if (flats_shore >= 0)
+		return flats_shore
+	. = SEA_FLATS_SEARCH + 1
+	for (var/turf/T in range(SEA_FLATS_SEARCH, src))
+		// Cliffs and walls are no shore to dry out from.
+		if (T.density || istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/trench/flooded))
+			continue
+		var/d = max(abs(T.x - x), abs(T.y - y))
+		if (d < .)
+			. = d
+	flats_shore = .
+
+/// Returns how many tiles out from the shore the flats are bare now: 0, 1 or 2.
+/datum/river_flood/proc/flats_width()
+	if (sea_tide_amplitude() <= 0)
+		return 0
+	return tide_level <= -SEA_FLATS_WIDE ? 2 : (tide_level <= -SEA_FLATS_EDGE ? 1 : 0)
+
+/// Returns TRUE when shallow salt water turf T is bare at low water.
+/proc/sea_flats_bare(turf/T)
+	var/turf/floor/beach/water/W = T
+	if (!istype(W) || !W.salty || istype(W, /turf/floor/beach/water/deep) || istype(W, /turf/floor/beach/water/ice) || !map)
+		return FALSE
+	var/datum/river_flood/F = map.river_flood()
+	if (!F || W.z != F.z_level || W.x > F.maxx || W.y > F.maxy)
+		return FALSE
+	var/w = F.flats_width()
+	return w && W.flats_shore_distance() <= w
+
+/// Forgets the shore distance of the water around turf T after its ground changed.
+/proc/sea_flats_ground_changed(turf/T)
+	for (var/turf/floor/beach/water/W in range(SEA_FLATS_SEARCH, T))
+		W.flats_shore = -1
 
 #undef SEA_TIDE_HALF_DAY
 #undef SEA_TIDE_MONTH
 #undef SEA_TIDE_AMPLITUDE
 #undef SEA_TIDE_SPRING
 #undef SEA_TIDE_CAP
+#undef SEA_FLATS_EDGE
+#undef SEA_FLATS_WIDE
+#undef SEA_FLATS_SEARCH
 #undef SEA_TIDE_CELL
 #undef SEA_TIDE_MARGIN

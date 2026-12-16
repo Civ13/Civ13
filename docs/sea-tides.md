@@ -7,7 +7,8 @@ high water stands on low land by the shore.
 ## The clock
 
 The tide follows the real clock through the world calendar
-(`world_calendar_minutes_mod`), so every region shares the same moon:
+(`sea_tide_tenths_mod`, counting whole tenths of a minute so the cycle stays
+exact across midnight), so every region shares the same moon:
 
 - High water comes every 62.1 real minutes, the 12 h 25 m of a game day's half
   tide. Each region is moved by its `world_longitude` (two tidal cycles per
@@ -40,6 +41,22 @@ fouled wells, fires going out, things on the floor floating, and the drawing.
 `may_be_wet` lets the drawing look at land below the tide's level, and
 `flood_refresh_view` draws while the tide is above mean sea level.
 
+## Low water: the flats
+
+When the tide falls 0.3 levels below mean sea level, the shallow salt water
+touching the shore is bare; at 0.65 below (spring low water) it is bare two
+tiles out. `sea_flats_bare(T)` asks the tile's distance to the shore
+(`flats_shore_distance`, searched once and cached, dropped by
+`tide_ground_changed`) against `F.flats_width()`. Deep water, ice and fresh
+water never dry.
+
+- A built hull refuses a bare tile like land (`tile_refusal`), so a hull lying
+  on the flats as the tide falls stays there until it makes again.
+- A modular ship stops when a frame would move onto one (`axis/ship` move
+  check) and says she has taken the ground.
+- The drawing shows mud (`silt3`) on bare flats in view.
+- Examining bare flats and Check Movement say so.
+
 ## What players see
 
 - Examining salt water says whether it is high or low water, rising or
@@ -55,5 +72,5 @@ hollow behind a ridge stays dry, a sea wall, the redraw and the player text.
 
 ## Not yet
 
-Low water does not yet bare the shallows or ground ships, and the tide does not
-change sea currents.
+The tide does not change sea currents, and walking on bare flats is as slow as
+wading the shallows.
