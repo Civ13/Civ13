@@ -16988,6 +16988,7 @@
 ":dug_underground_jitter": ["x, y, depth = 1", "Returns a repeatable random jitter value for the cell at x, y and depth."],
 ":dug_underground_lattice": ["salt, gx, gy", "Returns a repeatable random value from 0 to 1 for the lattice point gx, gy and salt."],
 ":dug_underground_light_level": ["z", "Sets the light level of the unformed cells on level z."],
+":dug_underground_no_level_below_text": ["", "Returns the message for a tunnel dug where no level lies below."],
 ":dug_underground_noise": ["salt, x, y", "Returns smooth repeatable noise for the cell at x, y using salt."],
 ":dug_underground_open_below": ["mob/living/human/user, turf/here, open, depth = 1", "Opens or closes the hole in the level below here at depth. Returns TRUE on success."],
 ":dug_underground_rock": ["turf/surface, depth = 1", "Returns the rock turf type used underground below surface at the given depth."],

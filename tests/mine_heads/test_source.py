@@ -46,6 +46,13 @@ class MineHeads(unittest.TestCase):
     def test_a_head_is_offered_before_a_tunnel_where_its_flavor_allows(self):
         tunnel = proc(read('code/modules/multiz/dug_underground.dm'), '/proc/dug_underground_tunnel(')
         self.assertLess(tunnel.index('mine_head_dig_offer(user)'), tunnel.index('underground_depth_of(here.z)'))
+        # A land has no underground levels (depth limit 0), yet its open ground
+        # takes a pit head, so the offer comes before that early return.
+        self.assertNotIn('!underground_depth_limit())\n\t\treturn FALSE', tunnel)
+        self.assertLess(tunnel.index('mine_head_dig_offer(user)'), tunnel.index('if (!limit)\n\t\treturn FALSE'))
+        tools = read('code/modules/1713/tools.dm')
+        self.assertNotIn('the bedrock is right below.', tools)
+        self.assertEqual(tools.count('dug_underground_no_level_below_text()'), 2)
         flavor = proc(self.heads, '/proc/mine_head_flavor_at(')
         self.assertIn('return "drift"', flavor)
         self.assertIn('T.z == underground_surface_z() ? "pit" : null', flavor)
