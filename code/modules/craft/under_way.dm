@@ -139,8 +139,10 @@
 	if (!O)
 		return null
 	var/heading = body.heading()
+	// A hull on a free course hops ahead or to the side along it (naval/hull_course.dm).
+	var/way = glides() ? course_hop_dir() : heading
 	for (var/tiles = sail_tiles(), tiles >= 1, tiles--)
-		var/turf/N = locate(O.x + (heading == EAST ? tiles : (heading == WEST ? -tiles : 0)), O.y + (heading == NORTH ? tiles : (heading == SOUTH ? -tiles : 0)), O.z)
+		var/turf/N = locate(O.x + (way == EAST ? tiles : (way == WEST ? -tiles : 0)), O.y + (way == NORTH ? tiles : (way == SOUTH ? -tiles : 0)), O.z)
 		if (N && body.can_move_to(N.x, N.y, heading))
 			return list(N.x, N.y)
 	last_refusal = body.last_refusal
@@ -207,13 +209,17 @@
 	if (agent_sea_approach && thrust() <= 0)
 		agent_sea_approach.stop_approach("The approach lost its sail or engine.")
 		return FALSE
+	course_update()
 	var/list/hop = next_hop()
+	var/hop_way = hop && glides() ? course_hop_dir() : 0
 	clear_path()
 	if (hop)
 		body.glide_time = glides() ? sail_interval() : 0
 		var/moved = body.move_to(hop[1], hop[2], body.heading())
 		body.glide_time = 0
 		if (moved)
+			if (hop_way)
+				course_hop_taken(hop_way)
 			sail_paid(sail_tiles())
 			strait_notice() // naval/strait_boom.dm
 			sea_approach_notice() // naval/ship_edge_approach.dm
@@ -271,8 +277,11 @@
 
 // A turn ordered at the helm: the swing is marked and she comes about
 // VESSEL_PATH_WARNING later. FALSE with last_refusal set when she cannot.
-/// Orders the craft to turn to heading. Returns FALSE with last_refusal set when it cannot.
-/datum/craft/proc/order_turn(heading)
+/// Orders the craft to turn to heading; keep_course leaves a free course standing. Returns FALSE with last_refusal set when it cannot.
+/datum/craft/proc/order_turn(heading, keep_course = FALSE)
+	// A quarter turn ordered from outside the course (an agent, a sea event) squares her course first (naval/hull_course.dm).
+	if (!keep_course && isnum(course))
+		course_square()
 	if (!body || !body.placed())
 		last_refusal = "she is not afloat"
 		return FALSE

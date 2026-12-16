@@ -700,3 +700,20 @@ Phase 4 (`hull_periscope.dm`): on the surface her periscope stays lowered, and o
 Phase 5: dived, a sealed room above her deck with water in it (a lock-out trunk shut again) is blown dry by her air bank and filled with air again. In `diving_probe.dm`, a door and a habitat hatch make a docking collar only on the same storey.
 
 Phase 6 (`hull_storey_upgrade.dm`): a whole storey is added only at a berth. She knows her top and bottom storeys, her beam and how many storeys she has, and each storey she has makes the next dearer. A storey above is laid over the floor of her top storey, a storey below under her lowest one, a hatch is fitted down to it, and the new storeys are mapped into her rooms.
+
+## Free course (`hull_course_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/hull_course_probe.dm
+```
+
+A three by two built hull, bow east, in a shallow bay (`code/modules/naval/hull_course.dm`):
+
+- **The rudder needs way:** at anchor or stopped the rudder does nothing; under way it turns her course, half as fast with the rudder half over, slower at a slower telegraph.
+- **Any heading:** hard to starboard swings her course to 117 degrees with her bow still east; she may cross ahead and to starboard, never astern or to port; her pixels run along the course.
+- **Drawn:** she is drawn turned a third of the leftover angle (9 degrees), floors turned; squared, she is drawn square and keeps her course.
+- **Coming about:** past 45 degrees off her bow the course holds at 135 and she comes about to the south, keeping the course.
+- **Steering to a course:** Head south puts the rudder over; on the course it comes amidships and she lies square.
+- **Unwatched:** hops at 150 degrees go about 13 south to 7 east and her track never runs a tile off; six real hops carry her south and east.
+- **Saved:** course and rudder are saved; a restored course is held within 45 degrees of her bow.
+- **Outside orders:** a quarter turn ordered by an agent or sea event squares her course.

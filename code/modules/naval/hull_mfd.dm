@@ -100,6 +100,8 @@
 	if (best >= VESSEL_SPEED_HALF)
 		. += "Half ahead"
 	. += list("Slow ahead", "All stop")
+	if (craft.course_free())
+		. += HULL_RUDDER_ORDERS
 	. += HULL_MFD_HEADINGS
 	if (craft.anchored)
 		. += "Weigh anchor"
@@ -121,6 +123,7 @@
 		"best" = craft.max_speed(),
 		"heading" = dir2text(heading),
 		"turning" = craft.turning_to ? dir2text(craft.turning_to) : null,
+		"rudder" = craft.course_free() ? craft.rudder_text() : null,
 		"anchored" = craft.anchored,
 		"dark" = craft.running_dark,
 		"grappled" = !!craft.grapple,
