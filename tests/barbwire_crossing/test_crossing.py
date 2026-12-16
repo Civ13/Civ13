@@ -45,7 +45,7 @@ class Human:
         self.events.append(('health',))
 
 
-def run_crossing(source, rolls, *, has_organ=True, damaged=True, human=True, mob=True, wire=True, location='tile'):
+def run_crossing(source, rolls, *, has_organ=True, damaged=True, human=True, mob=True, wire=True, location='tile', same_storey=True):
     body = source_adapter.extract(source, DECLARATION)
     assert body.count(MESSAGE) == 1
     assert body.count('return ..()') == 1
@@ -68,6 +68,7 @@ def run_crossing(source, rolls, *, has_organ=True, damaged=True, human=True, mob
 
     actor = Human(events, Organ(events, damaged) if has_organ else None) if human else object()
     env = {'prob': prob, 'pick': pick, 'playsound': sound,
+           'storey_crossed_here': lambda thing, mover: same_storey,
            'ismob': lambda value: mob, 'ishuman': lambda value: human,
            'SPAN_DANGER': lambda value: value,
            'render_message': lambda organ, desc, src: f'Your {organ.name} gets {desc} by the {src}!',
@@ -84,6 +85,11 @@ def run_crossing(source, rolls, *, has_organ=True, damaged=True, human=True, mob
 class BarbedWireCrossingTests(unittest.TestCase):
     def setUp(self):
         self.source = SOURCE.read_text(encoding='utf-8')
+
+    def test_wire_on_another_storey_does_nothing(self):
+        events, result, _ = run_crossing(self.source, (), same_storey=False)
+        self.assertEqual(events, [])
+        self.assertIsNone(result)
 
     def test_three_outcomes_keep_roll_and_effect_order(self):
         for rolls, damage, description in (((True,), 5, 'slightly cut'),

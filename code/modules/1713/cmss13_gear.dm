@@ -352,6 +352,8 @@
 	return TRUE
 
 /obj/structure/tripwire_alarm/Crossed(atom/movable/AM)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	..()
 	if (ishuman(AM))
 		trip(AM)

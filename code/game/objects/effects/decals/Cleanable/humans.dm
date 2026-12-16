@@ -76,6 +76,8 @@
 	color = basecolor
 
 /obj/effect/decal/cleanable/blood/Crossed(mob/living/human/perp)
+	if (!storey_crossed_here(src, perp)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	if (!istype(perp))
 		return
 	if (amount < 1)

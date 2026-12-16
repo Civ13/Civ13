@@ -63,6 +63,8 @@
 	return TRUE
 
 /obj/item/weapon/mousetrap/Crossed(atom/movable/AM)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	if (rodent_ready())
 		if (istype(AM, /mob/living/simple_animal/mouse))
 			var/mob/living/simple_animal/mouse/M = AM

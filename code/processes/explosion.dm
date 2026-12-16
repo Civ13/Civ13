@@ -179,7 +179,8 @@
 										if (prob(50))
 											H.adjustBurnLoss(rand(15,20))
 	if (prob(25))
-		new/obj/effect/fire(epicenter)
+		// On the blast's own storey, never that of whoever is usr (fire_storeys.dm).
+		new/obj/effect/fire(epicenter, data.storey ? data.storey : 0)
 
 /process/explosion/proc/explosion_rec(turf/epicenter, power, sound)
 	if (power <= 0) return

@@ -18,6 +18,13 @@
 /datum/reagents/proc/temperature_c()
 	if (!temp_set_at)
 		return REAGENT_ROOM_TEMP_C
+	// A beaker on a reaction bench stays at a boil while the burner keeps the
+	// bench hot (laboratory.dm), and only starts to cool once it goes out.
+	var/heat_until = bench_heated_until()
+	if (heat_until > temp_set_at && set_temp_c >= REAGENT_BENCH_BOIL_C)
+		if (world.time < heat_until)
+			return set_temp_c
+		temp_set_at = heat_until
 	var/elapsed = world.time - temp_set_at
 	if (elapsed <= 0)
 		return set_temp_c
@@ -27,6 +34,16 @@
 		set_temp_c = REAGENT_ROOM_TEMP_C
 		return REAGENT_ROOM_TEMP_C
 	return REAGENT_ROOM_TEMP_C + offset
+
+/// Returns when the reaction bench holding this beaker stops being heated, or 0 when it isn't in a bench's collector slot.
+/datum/reagents/proc/bench_heated_until()
+	var/obj/item/I = my_atom
+	if (!istype(I))
+		return 0
+	var/obj/structure/reaction_bench/B = I.loc
+	if (!istype(B) || B.collector != I)
+		return 0
+	return B.heated_until
 
 /// Sets the holder's temperature to temp (Celsius) and lets any reaction it allows run.
 /datum/reagents/proc/set_temperature_c(temp)

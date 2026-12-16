@@ -96,7 +96,7 @@ var/storey_floor_finish_probe_checks = 0
 	var/obj/structure/loft/cellar/cel = storey_cellar_lay(locate(14, 14, 1), -1)
 	var/mob/living/human/storey_floor_finish_probe/carl = storey_floor_finish_probe_actor(14, 14, "Carl")
 	carl.loft_board(cel)
-	storey_floor_finish_probe_assert(!storey_floor_finish_target(carl), "no_carpet_in_a_cellar_yet")
+	storey_floor_finish_probe_assert(storey_floor_finish_target(carl) == cel, "carpet_on_a_cellar_floor") // allowed since #9797
 
 /world/New()
 	OpenPort("none")
