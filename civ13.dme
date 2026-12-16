@@ -2202,6 +2202,7 @@
 #include "code\modules\tdm_barracks\barracks.dm"
 #include "code\modules\tdm_barracks\barracks_world.dm"
 #include "code\modules\tdm_barracks\barracks_annex.dm"
+#include "code\modules\tdm_barracks\barracks_game_vote.dm"
 #include "code\modules\tdm_barracks\barracks_map_vote.dm"
 #include "code\modules\tdm_barracks\barracks_racing.dm"
 #include "code\modules\tdm_barracks\barracks_reset.dm"

@@ -280,6 +280,22 @@ countdown to end and the port to free (ending the old group's relay if the port 
 port) before it starts the new one. Two awake groups never share a port, and switching from
 the awake one of a pair that shares ports is refused.
 
+Players can vote for the switch. Give each group `switch_to`, the absolute path of the other
+group's config, and optionally `switch_after_minutes` (1-240, default 30). The front world
+(the TDM Barracks or the Fortress lobby) then offers **Vote Game Mode**. A passed vote asks the
+host for `switch-game` through `data/host_request.json`, and the host writes
+`<root>/game-switch.json`. The host service runs the switch above, in a detached worker logging
+to `<root>/.game-switch/switch.log`, as soon as one of these is true:
+
+- the front world says its rounds are over (`switch-game-ready`: the Barracks sends it once no
+  battle round is being fought),
+- nobody is in a world beyond the front (the battle, the fortress slots),
+- `switch_after_minutes` have passed since the vote. Running worlds get their countdown, and
+  fortresses save.
+
+The front world's `data/host_status.json` carries `game_switch` (the other game, planned,
+started, seconds left, the address to reconnect to), so it can announce each step.
+
 ## The live group (Gaia)
 
 Gaia itself can be a region: set `"live": true` on its group, which allows
