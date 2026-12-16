@@ -570,11 +570,9 @@
 	if (istype(A, /obj/screen))
 		return FALSE
 	click_route_cancel()
-	// From the driver's seat of a vehicle that steers freely, the vehicle heads for the spot (vehicle_steer_goal.dm).
-	if (ishuman(src))
-		var/mob/living/human/H = src
-		if (H.driver && H.driver_vehicle && H.driver_vehicle.steer_to_spot(H, goal))
-			return TRUE
+	// From a driver's seat or a ship's helm, the vehicle heads for the spot (vehicle_steer_goal.dm, naval/hull_steer_spot.dm).
+	if (ishuman(src) && click_route_steer_for(src, goal))
+		return TRUE
 	var/why = click_route_refusal()
 	if (why)
 		to_chat(src, SPAN_WARNING("You can't walk there: [why]."))
@@ -600,6 +598,17 @@
 	click_route.steer()
 	player_activity.feature_used(src, "click_route")
 	return TRUE
+
+/// Ctrl+click on goal by H as a vehicle's driver or at a ship's helm: steer for it. Returns TRUE when a vehicle took it.
+/proc/click_route_steer_for(mob/living/human/H, turf/goal)
+	if (H.driver && H.driver_vehicle)
+		return H.driver_vehicle.steer_to_spot(H, goal)
+	var/obj/structure/bed/chair/drivers/seat = H.buckled
+	if (istype(seat) && seat.axis && seat.axis.driver == H)
+		return seat.axis.steer_to_spot(H, goal)
+	if (H.buckled || H.stat != CONSCIOUS)
+		return FALSE
+	return steer_spot_from_helm(H, goal)
 
 // Why this character can't follow a route right now, or null.
 /// Returns text explaining why this mob cannot follow a click route, or null when it can.

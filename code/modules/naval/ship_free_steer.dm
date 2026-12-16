@@ -63,8 +63,10 @@
 /// Sets the rudder from -2 (hard to port) to 2 (hard to starboard). Returns TRUE when it changed.
 /obj/structure/vehicleparts/axis/ship/proc/set_rudder(value)
 	value = clamp(round(text2num("[value]")), -2, 2)
-	if (value == rudder)
+	if (value == rudder && !steer_goal)
 		return FALSE
+	// A rudder order takes the steering back from a Ctrl+clicked spot (craft/vehicle_steer_goal.dm).
+	steer_goal_end()
 	rudder = value
 	return TRUE
 

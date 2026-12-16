@@ -1258,6 +1258,23 @@ var/list/vehicle_offset_probe_receipt = list()
 		if (F.pixel_w || F.pixel_z || F.transform.b)
 			fs_square = FALSE
 	vehicle_offset_probe_assert(!isnum(FS.steer_heading) && FS.dir == EAST && !FS.steer_tilt && fs_square && !FS.offset_mover.oy, "frame_steer_align_squares_into_line ([FS.steer_heading],[FS.dir],[FS.steer_tilt],[FS.offset_mover.oy])")
+	// Ctrl+click from the driver's seat: head for that spot (vehicle_steer_goal.dm).
+	var/list/fs_mid = FS.steer_goal_middle()
+	var/turf/fs_spot = locate(round(fs_mid[1] / 32) + 6, round(fs_mid[2] / 32) + 6, FS.z)
+	vehicle_offset_probe_assert(!FS.steer_to_spot(fs_driver, get_turf(fs_front)), "frame_steer_goal_not_on_its_own_frames")
+	vehicle_offset_probe_assert(FS.steer_to_spot(fs_driver, fs_spot) && FS.steer_goal == fs_spot && abs(orbit_heading_delta(45, FS.steer_align)) <= 6, "frame_steer_goal_taken ([FS.steer_align])")
+	for (var/i = 1 to 20)
+		FS.steer_last = world.time - world.tick_lag
+		FS.vehicle_offset_tick()
+	vehicle_offset_probe_assert(FS.steer_goal == fs_spot && FS.steer_angle() < 90 && FS.steer_angle() > 20, "frame_steer_goal_turns_towards_it ([FS.steer_angle()])")
+	fs_driver.movement_eastwest = WEST
+	FS.steer_last = world.time - world.tick_lag
+	FS.steer_update()
+	fs_driver.movement_eastwest = null
+	vehicle_offset_probe_assert(isnull(FS.steer_goal), "frame_steer_goal_turn_key_takes_over")
+	FS.steer_to_spot(fs_driver, fs_spot)
+	FS.steer_goal = get_turf(fs_front)
+	vehicle_offset_probe_assert(isnull(FS.steer_goal_bearing()) && isnull(FS.steer_goal) && isnull(FS.steer_align), "frame_steer_goal_arrives")
 	// Agents and drivers without a client keep quarter turns.
 	fs_driver.movement_eastwest = EAST
 	FS.steer_last = world.time - world.tick_lag

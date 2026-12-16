@@ -123,6 +123,24 @@ var/naval_runtime_error = FALSE
 	var/list/sailed = steer_px(bow)
 	naval_check(S.steer_angle() == held && sailed[1] > from[1] && sailed[2] > from[2] && S.moving, "amidships she holds her heading and sails along it ([S.steer_angle()], [sailed[1] - from[1]], [sailed[2] - from[2]])")
 
+	// ---- Ctrl+click from the wheel: steer for a spot ----
+	var/mob/living/human/naval_probe/helmsman = new(get_turf(W))
+	var/list/mid = S.steer_goal_middle()
+	var/turf/spot = locate(round(mid[1] / world.icon_size), round(mid[2] / world.icon_size) + 15, 2)
+	naval_check(steer_spot_wheel_near(helmsman) == S, "the helmsman at her wheel is at her helm")
+	naval_check(!S.steer_to_spot(helmsman, get_turf(bow)), "a spot on her own deck is walked to, not steered for")
+	S.set_rudder(1)
+	naval_check(S.steer_to_spot(helmsman, spot) && S.steer_goal == spot && !S.rudder && isnum(S.steer_align) && abs(orbit_heading_delta(0, S.steer_align)) <= 5, "Ctrl+click on open water from her wheel steers her for the spot, rudder amidships ([S.steer_align])")
+	steer_sail(S, 30)
+	naval_check(orbit_heading_delta(held, S.steer_angle()) < -30 && S.steer_goal == spot && S.dir == NORTH, "she swings round towards the spot as she sails, coming about north ([S.steer_angle()] from [held])")
+	naval_check(S.set_rudder(0) && isnull(S.steer_goal) && isnull(S.steer_align), "a rudder order, even amidships, takes the steering back")
+	S.steer_to_spot(helmsman, spot)
+	mid = S.steer_goal_middle()
+	S.steer_goal = locate(round(mid[1] / world.icon_size), round(mid[2] / world.icon_size), 2)
+	naval_check(isnull(S.steer_goal_bearing()) && isnull(S.steer_goal), "she stops steering for the spot when she reaches it")
+	held = S.steer_angle()
+	qdel(helmsman)
+
 	// ---- Standing still ----
 	S.moving = FALSE
 	S.currentspeed = 0
