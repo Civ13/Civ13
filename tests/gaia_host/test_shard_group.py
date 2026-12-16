@@ -1460,6 +1460,46 @@ class ShardGroupTests(unittest.TestCase):
             self.assertEqual(0, shard_group.main(['--config', str(self.path), 'start']))
         self.assertEqual([('start', 'deep'), ('wait', 'gaia'), ('start', 'gaia'), ('start', 'yard')], calls)
 
+    def test_restart_on_one_stopped_region_starts_it(self):
+        self.write_group()
+        calls = []
+
+        class Machine:
+            def __init__(self, up):
+                self.up = up
+
+            def listening(self, port):
+                return self.up
+
+        class Region:
+            request_operator_restart = shard_group.RegionHost.request_operator_restart
+
+            def __init__(self, name, up, asleep=False):
+                self.name, self.platform, self.asleep = name, Machine(up), asleep
+                self.config = {'start_requires_byond_pager': False, 'port': 1}
+
+            def frozen(self):
+                return self.asleep
+
+            def request_operator_start(self):
+                calls.append(('start', self.name))
+                return {'action': 'start'}
+
+            def request(self, action, skip_warning=False):
+                calls.append((action, self.name))
+                return {'action': action}
+
+        cases = [(Region('gateway', False), ['--region', 'gateway'], ('start', 'gateway')),
+                 (Region('gaia', True), ['--region', 'gaia'], ('restart', 'gaia')),
+                 (Region('moon', False, asleep=True), ['--region', 'moon'], ('restart', 'moon')),
+                 (Region('orbit', False), [], ('restart', 'orbit'))]  # group-wide: stopped regions stay stopped
+        for region, argv, expected in cases:
+            calls.clear()
+            with mock.patch.object(shard_group, 'hosts', return_value=[({'id': region.name}, region)]), \
+                    mock.patch.object(shard_group, 'ensure_coordinator', return_value=False), mock.patch('sys.stdout', io.StringIO()):
+                self.assertEqual(0, shard_group.main(['--config', str(self.path), 'restart'] + argv))
+            self.assertEqual([expected], calls)
+
     def test_unlock_and_force_unlock_reach_every_region(self):
         self.write_group()
         calls = []
