@@ -46,7 +46,7 @@ On Gaia and other Nomads maps, letting your vitamin reserves stay depleted can c
 
 When there is no fresh fruit or vegetables, as on a long voyage or in winter, pine bark tea keeps scurvy away:
 
-1. On grab intent, click a living pine with an empty hand to strip two handfuls of **pine bark and needles**. A pine can be stripped again after about ten minutes, and pines stay green all year.
+1. Click a living pine with a knife (any intent except harm) to strip two handfuls of **pine bark and needles**. Without a knife, right-click the pine and choose **Strip Needles and Bark**. A pine can be stripped again after about ten minutes, and pines stay green all year.
 2. Put a handful in an open pot or wooden mug and add water: 4 units of water for each unit of needles. One handful makes 10 units of tea.
 3. Boil it: set the pot on a lit campfire, stove or oven until it finishes boiling, or use a wooden mug's hot-stone action beside a campfire.
 
