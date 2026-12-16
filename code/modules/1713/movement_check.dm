@@ -106,7 +106,7 @@
 	var/covered = locate(/obj/covers) in F
 	var/water_depth = standing_water_delay(F)
 	var/flood_band = flood_band_at(F)
-	var/ground_label = flood_band ? "river floodwater, [flood_band_name(flood_band)] (raised mounds stay dry)" : "flood water"
+	var/ground_label = flood_band ? "[sea_tide_covers(F) ? "high tide" : "river floodwater"], [flood_band_name(flood_band)] (raised mounds stay dry)" : "flood water"
 	var/ground = water_depth * footwear_terrain_mult(src, "wade")
 	if (F.has_snow_cover() && !covered && !lizard)
 		ground_label = "snow (snowshoes help; floors and roads stay clear)"

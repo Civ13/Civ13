@@ -1,0 +1,195 @@
+// Tides (docs/sea-tides.md). On a map with a flood sidecar (river_flood.dm)
+// the sea rises and falls twice a game day, a little over an hour of real
+// time from one high water to the next, and spring tides around new and full
+// moon run higher than neap tides between them. The clock is the real one
+// (world_calendar.dm), so every region shares the same moon, each moved by its
+// longitude.
+//
+// High water stands on low land the sea reaches over the ground: the sea's
+// own priority flood, worked out lazily for a 16 x 16 cell (with a margin)
+// the first time the tide tops a tile's ground there, and kept until the ground
+// changes. Its depth is the tide's level above the tile's ground, and every
+// flood effect (wading, crops, wells, fires, things afloat, the drawing) reads
+// it through flood_depth_at(). Nothing loops over the map.
+
+#define SEA_TIDE_HALF_DAY 62.1        // Real minutes from one high water to the next (12 h 25 m of game time).
+#define SEA_TIDE_MONTH 3543.6         // Real minutes in a lunar month of game days (29.53 days of 2 hours).
+#define SEA_TIDE_AMPLITUDE 0.6        // Levels above and below mean sea level at an average tide.
+#define SEA_TIDE_SPRING 0.3           // Share the amplitude grows at springs and shrinks at neaps.
+#define SEA_TIDE_CAP 1.0              // No tide reaches land above this level.
+#define SEA_TIDE_CELL 16              // Tiles a side in one cached cell of tidal land.
+#define SEA_TIDE_MARGIN 8             // Tiles around a cell the sea's flood starts from.
+
+/obj/map_metadata
+	// Levels above and below mean sea level of an average tide; null for the usual, 0 for no tide.
+	var/tide_amplitude = null
+
+/datum/river_flood
+	var/tmp/list/tide_cells = null    // "cx,cy" -> list of SEA_TIDE_CELL^2 levels the sea must reach (null none); lazy.
+	var/tmp/tide_level = 0            // The sea's level now, above mean sea level.
+	var/tmp/tide_drawn = null         // tide_level in twentieths when the drawing last changed.
+
+/// Returns the map's tide amplitude in levels, 0 where there is no tide.
+/proc/sea_tide_amplitude()
+	if (!map)
+		return 0
+	return isnum(map.tide_amplitude) ? max(0, map.tide_amplitude) : SEA_TIDE_AMPLITUDE
+
+/// Returns the phase of the tide now in degrees: 0 at high water, 180 at low water.
+/proc/sea_tide_phase()
+	var/longitude = map && isnum(map.world_longitude) ? map.world_longitude : 0
+	return orbit_heading_normal(360 * world_calendar_minutes_mod(SEA_TIDE_HALF_DAY) / SEA_TIDE_HALF_DAY + longitude * 2)
+
+/// Returns how strong the tides run now: 1 + SEA_TIDE_SPRING at springs, 1 - SEA_TIDE_SPRING at neaps.
+/proc/sea_tide_spring_factor()
+	// Springs twice a lunar month, at new and full moon.
+	return 1 + SEA_TIDE_SPRING * cos(720 * world_calendar_minutes_mod(SEA_TIDE_MONTH) / SEA_TIDE_MONTH)
+
+/// Returns the sea's level now in levels above mean sea level.
+/proc/sea_tide_level_now()
+	return sea_tide_amplitude() * sea_tide_spring_factor() * cos(sea_tide_phase())
+
+/// Works out the tide for this minute and redraws the water when it has moved. Called each river tick.
+/datum/river_flood/proc/tide_step()
+	tide_level = sea_tide_level_now()
+	var/drawn = round(tide_level * 20)
+	if (drawn != tide_drawn)
+		tide_drawn = drawn
+		flood_draw_revision++
+
+/// Returns TRUE when high water may be standing on some land: the tide is above mean sea level.
+/datum/river_flood/proc/tide_covers()
+	return tide_level > 0
+
+/// Returns the level the sea must rise to reach turf T over the ground, or null where it never does.
+/datum/river_flood/proc/tide_threshold(turf/T)
+	var/cx = round((T.x - 1) / SEA_TIDE_CELL)
+	var/cy = round((T.y - 1) / SEA_TIDE_CELL)
+	var/key = "[cx],[cy]"
+	LAZYINITLIST(tide_cells)
+	var/list/cell = tide_cells[key]
+	if (!cell)
+		cell = tide_cell_levels(cx, cy, T.z)
+		tide_cells[key] = cell
+	return cell[(T.y - 1 - cy * SEA_TIDE_CELL) * SEA_TIDE_CELL + (T.x - cx * SEA_TIDE_CELL)]
+
+// The sea's priority flood over one cell and its margin, seeded from the salt
+// water there. Levels come in half steps, so a bucket per half level up to
+// SEA_TIDE_CAP serves as the priority queue.
+/// Returns the tide thresholds of cell cx, cy on level z, as a flat list from its south-west corner.
+/datum/river_flood/proc/tide_cell_levels(cx, cy, z)
+	var/list/out = new /list(SEA_TIDE_CELL * SEA_TIDE_CELL)
+	var/x0 = max(1, cx * SEA_TIDE_CELL + 1 - SEA_TIDE_MARGIN)
+	var/y0 = max(1, cy * SEA_TIDE_CELL + 1 - SEA_TIDE_MARGIN)
+	var/x1 = min(maxx, (cx + 1) * SEA_TIDE_CELL + SEA_TIDE_MARGIN)
+	var/y1 = min(maxy, (cy + 1) * SEA_TIDE_CELL + SEA_TIDE_MARGIN)
+	var/w = x1 - x0 + 1
+	var/list/level = new /list(w * (y1 - y0 + 1))
+	var/buckets = round(SEA_TIDE_CAP * 2) + 1
+	var/list/queues = new /list(buckets)
+	for (var/i in 1 to buckets)
+		queues[i] = list()
+	var/any = FALSE
+	for (var/turf/floor/beach/water/W in block(locate(x0, y0, z), locate(x1, y1, z)))
+		if (!W.salty)
+			continue
+		level[(W.y - y0) * w + (W.x - x0) + 1] = 0
+		queues[1] += W
+		any = TRUE
+	if (!any)
+		return out
+	for (var/b in 1 to buckets)
+		var/list/queue = queues[b]
+		var/i = 1
+		while (i <= queue.len)
+			var/turf/T = queue[i++]
+			var/here = level[(T.y - y0) * w + (T.x - x0) + 1]
+			for (var/d in cardinal)
+				var/turf/N = get_step(T, d)
+				if (!N || N.x < x0 || N.x > x1 || N.y < y0 || N.y > y1)
+					continue
+				var/index = (N.y - y0) * w + (N.x - x0) + 1
+				if (!isnull(level[index]))
+					continue
+				var/v = max(here, flood_tile_ground(N))
+				if (v > SEA_TIDE_CAP)
+					continue
+				level[index] = v
+				// The bucket of the half level at or above v.
+				queues[clamp(-round(-v * 2) + 1, b, buckets)] += N
+	for (var/y in 1 to SEA_TIDE_CELL)
+		var/ty = cy * SEA_TIDE_CELL + y
+		if (ty < y0 || ty > y1)
+			continue
+		for (var/x in 1 to SEA_TIDE_CELL)
+			var/tx = cx * SEA_TIDE_CELL + x
+			if (tx < x0 || tx > x1)
+				continue
+			var/turf/T = locate(tx, ty, z)
+			if (istype(T, /turf/floor/beach/water))
+				continue
+			out[(y - 1) * SEA_TIDE_CELL + x] = level[(ty - y0) * w + (tx - x0) + 1]
+	return out
+
+/// Forgets the tidal land of the cells near turf T after its ground changed (flood_ground_changed calls it).
+/datum/river_flood/proc/tide_ground_changed(turf/T)
+	if (!tide_cells)
+		return
+	// The margin reaches into the neighbouring cells, so they go too.
+	var/cx = round((T.x - 1) / SEA_TIDE_CELL)
+	var/cy = round((T.y - 1) / SEA_TIDE_CELL)
+	for (var/dx in -1 to 1)
+		for (var/dy in -1 to 1)
+			tide_cells -= "[cx + dx],[cy + dy]"
+	flood_draw_revision++
+
+/// Returns how deep high water stands on land turf T, in levels, or 0.
+/datum/river_flood/proc/tide_depth_at(turf/T)
+	if (tide_level <= 0 || T.z != z_level || istype(T, /turf/floor/beach/water))
+		return 0
+	var/ground = flood_tile_ground(T)
+	if (ground >= tide_level)
+		return 0
+	var/threshold = tide_threshold(T)
+	if (isnull(threshold) || threshold >= tide_level)
+		return 0
+	return tide_level - terrain_height_at(T)
+
+/// Returns TRUE when turf T stands under high water now.
+/proc/sea_tide_covers(turf/T)
+	var/datum/river_flood/F = T && map ? map.river_flood() : null
+	return F ? F.tide_depth_at(T) > 0 : FALSE
+
+// ---- What players are told ---------------------------------------------------
+
+/// Returns the state of the tide in words, such as "The tide is rising, high water in about 20 minutes.", or null where there is none.
+/proc/sea_tide_text()
+	if (!map || !map.river_flood() || sea_tide_amplitude() <= 0)
+		return null
+	var/phase = sea_tide_phase()
+	var/minutes_per_degree = SEA_TIDE_HALF_DAY / 360
+	var/springs = sea_tide_spring_factor()
+	var/kind = springs >= 1 + SEA_TIDE_SPRING * 0.7 ? "spring " : (springs <= 1 - SEA_TIDE_SPRING * 0.7 ? "neap " : "")
+	if (phase < 15 || phase > 345)
+		return "It is high water, a [kind]tide."
+	if (phase > 165 && phase < 195)
+		return "It is low water, a [kind]tide."
+	if (phase > 180)
+		return "The [kind]tide is rising: high water in about [max(1, round((360 - phase) * minutes_per_degree))] minute\s."
+	return "The [kind]tide is falling: low water in about [max(1, round((180 - phase) * minutes_per_degree))] minute\s."
+
+/// Tells user how the tide stands, when they examine salt water.
+/turf/floor/beach/water/proc/tide_examine(mob/user)
+	if (!salty)
+		return
+	var/text = sea_tide_text()
+	if (text)
+		to_chat(user, text)
+
+#undef SEA_TIDE_HALF_DAY
+#undef SEA_TIDE_MONTH
+#undef SEA_TIDE_AMPLITUDE
+#undef SEA_TIDE_SPRING
+#undef SEA_TIDE_CAP
+#undef SEA_TIDE_CELL
+#undef SEA_TIDE_MARGIN

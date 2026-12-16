@@ -1411,6 +1411,7 @@
 #include "code\modules\1713\barriers\cover.dm"
 #include "code\modules\1713\barriers\sandbag.dm"
 #include "code\modules\1713\flood_ground.dm"
+#include "code\modules\1713\flood_tides.dm"
 #include "code\modules\1713\sewers.dm"
 #include "code\modules\1713\floor_drains.dm"
 #include "code\modules\1713\flood_defences.dm"

@@ -113,6 +113,7 @@ var/global/list/river_moved = list()
 		else
 			to_chat(user, "The current flows [dir2text(direction)].")
 	rip_examine(user)
+	tide_examine(user) // flood_tides.dm
 
 /// Marks this water as active if something on it can be carried by the current.
 /turf/floor/beach/water/proc/river_wake_if_occupied()
