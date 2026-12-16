@@ -195,6 +195,30 @@ var/naval_runtime_error = FALSE
 	P.course_restore(90, 5, null)
 	naval_check(P.course == 135 && P.rudder == 2, "a saved course past 45 degrees off her bow comes back held at 45, the rudder within bounds ([P.course])")
 
+	// ---- Ctrl+click from the tiller: steer for a spot ----
+	P.course_square()
+	P.set_anchor(FALSE)
+	P.set_speed(VESSEL_SPEED_FULL)
+	var/turf/helm_at = get_turf(skiff)
+	var/mob/living/human/naval_probe/helmsman = new(locate(helm_at.x + 1, helm_at.y, 2))
+	var/turf/spot = locate(helm_at.x + 10, helm_at.y + 10, 2)
+	naval_check(steer_spot_tiller_near(helmsman) == skiff, "the helmsman next to the tiller is at her helm")
+	var/turf/deck_spot = null
+	for (var/turf/D in range(2, helm_at))
+		if (D != helm_at && craft_at(D) == P)
+			deck_spot = D
+			break
+	naval_check(deck_spot && !skiff.steer_for_spot(helmsman, deck_spot), "a spot on her own deck is walked to, not steered for")
+	naval_check(skiff.steer_for_spot(helmsman, spot) && P.steer_spot == spot && P.steer_to == 45, "Ctrl+click on open water steers her for the spot, round to bearing 45 ([P.steer_to])")
+	P.set_rudder(1)
+	naval_check(isnull(P.steer_spot) && isnull(P.steer_to) && P.rudder == 1, "a rudder order takes the steering back")
+	skiff.steer_for_spot(helmsman, spot)
+	P.steer_spot = locate(helm_at.x + 1, helm_at.y + 2, 2)
+	naval_check(!P.steer_spot_update() && isnull(P.steer_spot) && isnull(P.steer_to), "she stops steering for the spot when she comes up on it")
+	P.set_anchor(TRUE)
+	naval_check(skiff.steer_for_spot(helmsman, spot) && isnull(P.steer_spot), "at anchor the helm refuses to steer for a spot")
+	qdel(helmsman)
+
 	// ---- Orders from outside the course ----
 	P.order_turn(WEST)
 	naval_check(isnull(P.course) && !P.rudder, "a quarter turn ordered by an agent or sea event squares her course")

@@ -105,6 +105,9 @@ var/global/list/steer_drawn_axes = null
 
 /// Returns the heading Ctrl asked for, eased back towards the tile line while off it, or null.
 /obj/structure/vehicleparts/axis/proc/steer_align_target()
+	// Heading for a Ctrl+clicked spot (vehicle_steer_goal.dm): straight at it.
+	if (steer_goal)
+		return steer_goal_bearing()
 	if (!isnum(steer_align))
 		return null
 	var/datum/vehicle_offset/axis/O = offset_mover
@@ -128,6 +131,8 @@ var/global/list/steer_drawn_axes = null
 	var/turn = steer_turn_way()
 	if (turn)
 		steer_align = null
+		steer_goal = null
+		steer_goal_by = null
 	var/now = world.time
 	var/elapsed = (steer_last < 0 || now - steer_last > 2 * world.tick_lag) ? world.tick_lag : now - steer_last
 	steer_last = now
@@ -184,7 +189,7 @@ var/global/list/steer_drawn_axes = null
 
 /// The heading came round to the side asked for with Ctrl and it is back in line with its tiles: square it.
 /obj/structure/vehicleparts/axis/proc/steer_check_aligned()
-	if (!isnum(steer_align) || steer_angle() != steer_align)
+	if (steer_goal || !isnum(steer_align) || steer_angle() != steer_align)
 		return
 	var/datum/vehicle_offset/axis/O = offset_mover
 	if (O && (moving || offset_coast > 0))
@@ -290,6 +295,8 @@ var/global/list/steer_drawn_axes = null
 	steer_heading = null
 	steer_float = null
 	steer_align = null
+	steer_goal = null
+	steer_goal_by = null
 	steer_stop()
 	steer_draw_body(0)
 
@@ -326,6 +333,7 @@ var/global/list/steer_drawn_axes = null
 /obj/structure/vehicleparts/axis/proc/free_steer_align(mob/living/human/H, direction)
 	if (H != driver || !(direction in cardinal) || !steer_on())
 		return FALSE
+	steer_goal_end()
 	steer_align = dir2angle(direction)
 	steer_update()
 	steer_start()

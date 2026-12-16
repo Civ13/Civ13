@@ -1,0 +1,101 @@
+// ============================================================
+// Ctrl+click from the helm: steer for that spot
+// ------------------------------------------------------------
+// Someone at the tiller of a built sea hull on a free course
+// (hull_course.dm), or at the wheel of a frame ship, Ctrl+clicks open water
+// or a spot off her deck and she is steered round to keep it ahead. Her
+// speed stays where the helm left it. A rudder order or a compass heading
+// takes the steering back, and she stops steering for the spot once she
+// comes up on it. Pointing at a spot needs no compass: the helmsman steers
+// by eye.
+// ============================================================
+
+#define HULL_SPOT_ARRIVED 2 // Tiles from the helm to the spot that count as there.
+
+/datum/craft
+	var/tmp/turf/steer_spot = null // The spot the helm steers for, or null.
+
+/// Returns the bearing in whole degrees from turf from to turf T.
+/proc/steer_spot_bearing(turf/from, turf/T)
+	return orbit_heading_normal(round(90 - arctan(T.x - from.x, T.y - from.y), 1))
+
+/// Points steer_to at the spot from her helm, or ends steering for it once there or lost. Returns TRUE while she still steers for it.
+/datum/craft/proc/steer_spot_update()
+	var/turf/T = steer_spot
+	// Her helm stands where her body is placed from.
+	var/datum/craft_body/built/B = body
+	var/turf/from = (istype(B) && B.placed()) ? locate(B.px, B.py, B.z) : null
+	if (!T || !from || T.z != from.z || !course_free() || anchored)
+		steer_spot = null
+		return FALSE
+	if (get_dist(from, T) <= HULL_SPOT_ARRIVED)
+		steer_spot = null
+		steer_to = null
+		rudder = 0
+		crew_message(SPAN_NOTICE("She comes up on the spot the helm steered for."))
+		return FALSE
+	var/bearing = steer_spot_bearing(from, T)
+	if (orbit_heading_normal(course_angle()) == bearing)
+		steer_to = null
+	else
+		steer_to = bearing
+	return TRUE
+
+/// Ctrl+click on T by H at this tiller: steer her for that spot. Returns TRUE when the helm took it.
+/obj/structure/hull_tiller/proc/steer_for_spot(mob/living/human/H, turf/T)
+	if (!craft || !istype(T) || T.z != z || !within_reach(H, src) || H.incapacitated())
+		return FALSE
+	if (craft_at(T) == craft || !craft.course_free() || !craft.body?.placed())
+		return FALSE
+	if (voyage || crossing_hold_current())
+		to_chat(H, SPAN_WARNING("She is out on the world chart; nobody steers her from here until she is back."))
+		return TRUE
+	var/why = craft.gangplank_refusal() || (craft.grapple ? craft.grapple_refusal() : null)
+	if (why)
+		to_chat(H, SPAN_WARNING(why))
+		return TRUE
+	if (craft.anchored)
+		to_chat(H, SPAN_WARNING("Weigh anchor before steering for a spot."))
+		return TRUE
+	if (craft.helm_access(H) != CRAFT_HELM_FREE)
+		to_chat(H, SPAN_WARNING("The [craft.name] is registered to another crew. Take the tiller by hand first."))
+		return TRUE
+	reclaim_agent_approach(H)
+	craft.rudder = 0
+	craft.course_last = world.time
+	craft.steer_spot = T
+	if (!craft.steer_spot_update())
+		return TRUE
+	craft.ledger?.note_storm_pilot(H)
+	craft.crew_message(SPAN_NOTICE("[H] at the tiller: steer for that spot, [dir2text(get_dir(src, T))] of us.[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
+	return TRUE
+
+/// Returns the commissioned tiller within H's reach, or null.
+/proc/steer_spot_tiller_near(mob/living/human/H)
+	for (var/obj/structure/hull_tiller/tiller in range(1, H))
+		if (tiller.craft && within_reach(H, tiller))
+			return tiller
+	return null
+
+// ---- Frame ships: the wheel ------------------------------------------
+
+/// Returns the frame ship whose wheel is within H's reach, or null.
+/proc/steer_spot_wheel_near(mob/living/human/H)
+	for (var/obj/structure/vehicleparts/shipwheel/W in range(1, H))
+		if (W.anchored && istype(W.ship, /obj/structure/vehicleparts/axis/ship) && within_reach(H, W))
+			return W.ship
+	return null
+
+/// Ctrl+click on T from the helm H stands at, if any: a built hull's tiller or a frame ship's wheel. Returns TRUE when a helm took it.
+/proc/steer_spot_from_helm(mob/living/human/H, turf/T)
+	if (!istype(H) || !istype(T))
+		return FALSE
+	var/obj/structure/hull_tiller/tiller = steer_spot_tiller_near(H)
+	if (tiller && tiller.steer_for_spot(H, T))
+		return TRUE
+	var/obj/structure/vehicleparts/axis/ship/S = steer_spot_wheel_near(H)
+	if (S && S.steer_to_spot(H, T))
+		return TRUE
+	return FALSE
+
+#undef HULL_SPOT_ARRIVED

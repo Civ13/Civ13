@@ -75,6 +75,9 @@
 	course_last = now
 	if (!course_free() || !body || !body.placed() || turning_to)
 		return FALSE
+	// Steering for a spot Ctrl+clicked from the helm (hull_steer_spot.dm).
+	if (steer_spot)
+		steer_spot_update()
 	var/rudder_now = course_rudder_now()
 	var/rate = course_turn_rate(rudder_now)
 	// Current and swell swing her too (naval/sea_currents.dm).
@@ -172,6 +175,7 @@
 	course = null
 	course_float = null
 	steer_to = null
+	steer_spot = null
 	rudder = 0
 	course_track_x = 0
 	course_track_y = 0
@@ -180,11 +184,13 @@
 /// Sets the rudder from the helm (-2 to 2) and stops steering to a course.
 /datum/craft/proc/set_rudder(value)
 	steer_to = null
+	steer_spot = null
 	rudder = clamp(round(value), -HULL_RUDDER_HARD, HULL_RUDDER_HARD)
 	course_last = world.time
 
 /// Steers her round to heading (degrees): the rudder goes over and comes amidships on it.
 /datum/craft/proc/steer_course(heading)
+	steer_spot = null
 	rudder = 0
 	steer_to = orbit_heading_normal(heading)
 	course_last = world.time
