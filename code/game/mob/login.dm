@@ -71,6 +71,8 @@
 			client.perspective = MOB_PERSPECTIVE
 
 	client.apply_action_keybindings()
+	// The camera that follows the vessel underfoot, where the map turns it on (naval/sea_view.dm).
+	client.camera_align_login()
 	// Joined or arrived while this level is being saved, or while the world moves (restart_transaction.dm).
 	if(persistence_frozen_levels.len || persistence_handover_arrivals) persistence_freeze_notice(client)
 

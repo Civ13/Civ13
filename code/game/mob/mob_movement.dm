@@ -1365,6 +1365,8 @@
 	set name = ".startmovingup"
 	set instant = TRUE
 	agent_human_input()
+	if (view_key_turned(NORTH, TRUE))
+		return
 	if (mob)
 		mob.click_route_cancel() // a movement key takes over from a route
 		mob.movement_northsouth = NORTH
@@ -1405,6 +1407,8 @@
 	set name = ".startmovingdown"
 	set instant = TRUE
 	agent_human_input()
+	if (view_key_turned(SOUTH, TRUE))
+		return
 	if (mob)
 		mob.click_route_cancel() // a movement key takes over from a route
 		mob.movement_northsouth = SOUTH
@@ -1443,6 +1447,8 @@
 	set name = ".startmovingright"
 	set instant = TRUE
 	agent_human_input()
+	if (view_key_turned(EAST, TRUE))
+		return
 	if (mob)
 		mob.click_route_cancel() // a movement key takes over from a route
 		mob.movement_eastwest = EAST
@@ -1483,6 +1489,8 @@
 	set name = ".startmovingleft"
 	set instant = TRUE
 	agent_human_input()
+	if (view_key_turned(WEST, TRUE))
+		return
 	if (mob)
 		mob.click_route_cancel() // a movement key takes over from a route
 		mob.movement_eastwest = WEST
@@ -1522,6 +1530,8 @@
 	set name = ".stopmovingup"
 	set instant = TRUE
 	agent_human_input()
+	if (view_key_turned(NORTH, FALSE))
+		return
 	if (mob && mob.movement_northsouth == NORTH)
 		mob.movement_northsouth = null
 		for(var/obj/item/drone_controller/RC in mob.contents)
@@ -1533,6 +1543,8 @@
 	set name = ".stopmovingdown"
 	set instant = TRUE
 	agent_human_input()
+	if (view_key_turned(SOUTH, FALSE))
+		return
 	if (mob && mob.movement_northsouth == SOUTH)
 		mob.movement_northsouth = null
 		for(var/obj/item/drone_controller/RC in mob.contents)
@@ -1544,6 +1556,8 @@
 	set name = ".stopmovingright"
 	set instant = TRUE
 	agent_human_input()
+	if (view_key_turned(EAST, FALSE))
+		return
 	if (mob && mob.movement_eastwest == EAST)
 		mob.movement_eastwest = null
 		for(var/obj/item/turret_controls/C in mob)
@@ -1557,6 +1571,8 @@
 	set name = ".stopmovingleft"
 	set instant = TRUE
 	agent_human_input()
+	if (view_key_turned(WEST, FALSE))
+		return
 	if (mob && mob.movement_eastwest == WEST)
 		mob.movement_eastwest = null
 		for(var/obj/item/turret_controls/C in mob)
@@ -1612,6 +1628,8 @@
 	agent_human_input()
 	if (!mob || !(direction in list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)))
 		return FALSE
+	// A turned view (naval/sea_view.dm) moves the way the keys point on the screen.
+	direction = sea_view_key_world_dir(direction, dir)
 	mob.click_route_cancel()
 	// Release ordinary held axes through their lifecycle, including drone/turret
 	// stop hooks, before they become precision axes.
