@@ -80,6 +80,8 @@
 	var/datum/admission
 	var/delay
 	var/deadline
+	/// Set when the lease's planner got up to flee: ending this settling then leaves the lease alone.
+	var/yielded = FALSE
 
 /datum/agent_character/disconnect/proc/start_bed_settling()
 	if (!can_drive(controller) || agent_control.disconnect_bed_settling?[account])
@@ -133,7 +135,8 @@
 				return
 			check_policy_at = world.time + 1 SECOND
 		sleep(world.tick_lag)
-	agent_control.revoke_disconnect_protection(lease.account, lease)
+	if (!yielded)
+		agent_control.revoke_disconnect_protection(lease.account, lease)
 
 // A short, ordinary same-level walk. The assigned bed is the only destination,
 // and its reference is admitted from the character's own visible surroundings.

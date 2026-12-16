@@ -95,15 +95,21 @@
 
 // ---- carried food and drink --------------------------------------------------------
 
-/// TRUE when nothing in these reagents makes a person ill: no poison, germs or food poisoning.
+/// TRUE when every reagent is an ordinary food or drink ingredient: anything else (poison, germs,
+/// acid, spirits, medicine, chemistry) means the body leaves it for its player.
 /proc/disconnect_reagents_safe(datum/reagents/R, drink = FALSE)
 	if (!R || R.total_volume <= 0)
 		return FALSE
 	for (var/datum/reagent/X in R.reagent_list)
 		if (istype(X, /datum/reagent/toxin) || (X.id in germ_reagent_disease))
 			return FALSE
-		// Only water and ordinary drinks: no spirits, medicine or chemistry.
-		if (drink && X.type != /datum/reagent/water && !istype(X, /datum/reagent/drink))
+		if (X.type == /datum/reagent/water || istype(X, /datum/reagent/drink))
+			continue
+		if (drink)
+			return FALSE
+		if (istype(X, /datum/reagent/capsaicin/condensed))
+			return FALSE
+		if (!istype(X, /datum/reagent/nutriment) && !istype(X, /datum/reagent/sugar) && !istype(X, /datum/reagent/sodiumchloride) && !istype(X, /datum/reagent/blackpepper) && !istype(X, /datum/reagent/capsaicin) && !istype(X, /datum/reagent/enzyme) && !istype(X, /datum/reagent/hops) && !istype(X, /datum/reagent/agave) && !istype(X, /datum/reagent/fish))
 			return FALSE
 	return TRUE
 
@@ -119,6 +125,9 @@
 		return H.can_eat(F, FALSE) && H.can_eat_solid_food_diet(F.non_vegetarian) && H.get_fullness() <= H.food_fullness_limit()
 	if (istype(I, /obj/item/weapon/reagent_containers/food/drinks))
 		var/obj/item/weapon/reagent_containers/food/drinks/D = I
+		// A mask or helmet over the mouth stays on: the drink waits for the player.
+		if (!H.check_has_mouth() || H.check_mouth_coverage())
+			return FALSE
 		return D.is_open_container() && disconnect_reagents_safe(D.reagents, TRUE)
 	return FALSE
 
@@ -138,6 +147,10 @@
 	var/mob/living/human/H = body
 	if (H.get_active_hand() == I)
 		return TRUE
+	// A gum-stuck wand turns a hand swap into a timed job that could finish after the lease.
+	for (var/obj/item/weapon/material/magic/wand/W in list(H.get_active_hand(), H.get_inactive_hand()))
+		if (W.chewing_gum_sticky)
+			return FALSE
 	if (H.get_inactive_hand() == I || (H.get_active_hand() && !H.get_inactive_hand()))
 		H.swap_hand()
 		if (H.get_active_hand() == I)
@@ -157,6 +170,7 @@
 		note_failed(I)
 		return FALSE
 	usr = H
+	var/before = I.reagents?.total_volume
 	var/zone = H.targeted_organ
 	H.targeted_organ = "mouth"
 	if (istype(I, /obj/item/weapon/reagent_containers/food/snacks))
@@ -164,6 +178,10 @@
 	else
 		I.standard_feed_mob(H, H)
 	H.targeted_organ = zone
+	// Nothing went down (refused, blocked, full): move on to the next need.
+	if (!QDELETED(I) && I.reagents?.total_volume == before)
+		note_failed(I)
+		return FALSE
 	return TRUE
 
 /datum/agent_character/disconnect/proc/tend_thirst()
@@ -207,10 +225,10 @@
 			best = dist
 			. = S
 
-/// A safe open tile beside S, nearest to the body.
-/datum/agent_character/disconnect/proc/fireside_tile(obj/structure/S)
+/// The safe open tiles beside S, nearest to the body first.
+/datum/agent_character/disconnect/proc/fireside_tiles(obj/structure/S)
 	var/mob/living/human/H = body
-	var/best = INFINITY
+	var/list/tiles = list()
 	for (var/direction in cardinal)
 		var/turf/T = get_step(S, direction)
 		if (!route_step_safe(T) || T.density)
@@ -222,10 +240,14 @@
 				break
 		if (blocked)
 			continue
-		var/dist = get_dist(T, H)
-		if (dist < best)
-			best = dist
-			. = T
+		// Keep the list nearest first: insert before the first farther tile.
+		var/at = tiles.len + 1
+		for (var/i in 1 to tiles.len)
+			if (get_dist(tiles[i], H) > get_dist(T, H))
+				at = i
+				break
+		tiles.Insert(at, T)
+	return tiles
 
 /datum/agent_character/disconnect/proc/tend_warmth()
 	var/mob/living/human/H = body
@@ -234,17 +256,18 @@
 	var/obj/structure/S = visible_heat_source()
 	if (!S)
 		return FALSE
-	var/turf/goal = fireside_tile(S)
-	if (!goal)
+	var/list/goals = fireside_tiles(S)
+	if (!goals.len)
 		note_failed(S)
 		return FALSE
-	walk_short_route(goal, S)
+	walk_short_route(goals, S)
 	return TRUE
 
 // ---- routes ------------------------------------------------------------------------
 
-/// Starts a short walk to goal in the background. Fails for the minute when no safe route exists.
-/datum/agent_character/disconnect/proc/walk_short_route(turf/goal, atom/target, obj/structure/bed/bed)
+/// Starts a short walk to goal (a turf, or a list tried nearest first) in the background.
+/// The target is skipped for the minute when none of them has a safe route.
+/datum/agent_character/disconnect/proc/walk_short_route(goal, atom/target, obj/structure/bed/bed)
 	set waitfor = FALSE
 	if (route_running || queue.len || queue_running || !route_can_move())
 		return
@@ -259,22 +282,36 @@
 	if (bed && assigned_bed_here() == bed)
 		start_bed_settling()
 
-/// Walks a planned route of at most a dozen steps on the ground. Returns TRUE on arrival.
-/datum/agent_character/disconnect/proc/run_short_route(turf/goal, atom/target, obj/structure/bed/bed)
+/// A planned ground route of at most a dozen safe steps to goal, or null.
+/datum/agent_character/disconnect/proc/plan_short_route(turf/goal, atom/target)
 	var/mob/living/human/H = body
-	var/turf/target_at = get_turf(target)
-	var/assignment = bed?.persistence_bed_assigned_at
 	var/list/path_storeys = list()
 	var/list/path_stairs = list()
 	var/list/path = click_route_plan(H, get_turf(H), goal, storey_of(target), path_storeys, path_stairs)
 	if (!islist(path) || !path.len || path.len > DISCONNECT_ROUTE_MAX || path[path.len] != goal)
-		return FALSE
+		return null
 	// Only a walk on the ground: up on a storey or over stairs, they stay put (storey_routes.dm).
 	if (storey_of(H) || (path_storeys.len && (max(path_storeys) != 0 || min(path_storeys) != 0)))
-		return FALSE
+		return null
 	for (var/turf/T in path)
 		if (!route_step_safe(T))
-			return FALSE
+			return null
+	return path
+
+/// Walks the first plannable route among goals. Returns TRUE on arrival.
+/datum/agent_character/disconnect/proc/run_short_route(goals, atom/target, obj/structure/bed/bed)
+	var/mob/living/human/H = body
+	var/turf/target_at = get_turf(target)
+	var/assignment = bed?.persistence_bed_assigned_at
+	var/turf/goal
+	var/list/path
+	for (var/turf/candidate in (islist(goals) ? goals : list(goals)))
+		path = plan_short_route(candidate, target)
+		if (path)
+			goal = candidate
+			break
+	if (!path)
+		return FALSE
 	var/last_health = H.health
 	for (var/turf/T in path)
 		if (next_action > world.time)
@@ -315,8 +352,21 @@
 
 /// One decision, in the dwarf order. Danger is checked every think; the needs once a second.
 /datum/agent_character/disconnect/proc/think()
-	// A walk checks for itself; a body already settling stays in its bed.
-	if (route_running || agent_control.disconnect_bed_settling?[account] || !still_registered())
+	// A walk checks for itself.
+	if (route_running || !still_registered())
+		return
+	var/datum/agent_bed_settling/settling = agent_control.disconnect_bed_settling?[account]
+	if (settling)
+		// A settling body only gets up for an animal hunting it; the lease stays.
+		var/mob/living/simple_animal/hunter = threat_animal()
+		if (!hunter || hunter.target_mob != body)
+			return
+		agent_control.reload()
+		if (!can_drive(controller))
+			return
+		settling.yielded = TRUE
+		agent_control.disconnect_bed_settling -= account
+		flee_from(hunter)
 		return
 	agent_control.reload()
 	if (!can_drive(controller))

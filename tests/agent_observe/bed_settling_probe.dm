@@ -155,10 +155,22 @@
 	var/mob/living/human/D = raw_only.body
 	D.nutrition = 0
 	var/obj/item/weapon/reagent_containers/food/snacks/raw = observe_needs_food(D, TRUE)
+	var/datum/agent_character/disconnect/acid_fed = observe_needs_lease(13, 10)
+	var/mob/living/human/AF = acid_fed.body
+	AF.nutrition = 0
+	var/obj/item/weapon/reagent_containers/food/snacks/laced = observe_needs_food(AF)
+	laced.reagents.add_reagent("sacid", 2)
+	var/datum/agent_character/disconnect/masked = observe_needs_lease(17, 10)
+	var/mob/living/human/MK = masked.body
+	MK.water = 0
+	MK.nutrition = 0
+	var/obj/item/clothing/mask/gas/mask = new(MK.loc)
+	MK.equip_to_slot_or_del(mask, slot_wear_mask)
+	var/obj/item/weapon/reagent_containers/food/drinks/behind_mask = observe_needs_drink(MK)
 	var/datum/agent_character/disconnect/fed = observe_needs_lease(11, 10)
 	var/mob/living/human/E = fed.body
 	var/obj/item/weapon/reagent_containers/food/snacks/kept = observe_needs_food(E)
-	for (var/datum/agent_character/disconnect/lease in list(thirsty, germs, hungry, raw_only, fed))
+	for (var/datum/agent_character/disconnect/lease in list(thirsty, germs, hungry, raw_only, fed, acid_fed, masked))
 		agent_control.check_disconnect_grace(lease)
 	sleep(5)
 	observe_check(clean.reagents.total_volume < 30, "a thirsty body drinks clean water it carries")
@@ -166,7 +178,9 @@
 	observe_check(cooked.bitecount > 0, "a hungry body eats safe food it carries")
 	observe_check(raw.bitecount == 0, "a hungry body leaves raw food alone")
 	observe_check(kept.bitecount == 0, "a fed body keeps its food")
-	for (var/datum/agent_character/disconnect/lease in list(thirsty, germs, hungry, raw_only, fed))
+	observe_check(laced.bitecount == 0, "a hungry body leaves food with acid in it")
+	observe_check(MK.wear_mask == mask && behind_mask.reagents.total_volume == 30 && masked.has_failed(behind_mask) == FALSE, "a masked body keeps its mask on and skips the drink")
+	for (var/datum/agent_character/disconnect/lease in list(thirsty, germs, hungry, raw_only, fed, acid_fed, masked))
 		agent_control.revoke_disconnect_protection(lease.account)
 
 	var/datum/agent_character/disconnect/cold = observe_needs_lease(15, 10)
@@ -181,6 +195,21 @@
 	observe_check(get_dist(F, fire) == 1 && !F.inducedSSD, "a cold body stands beside the fire")
 	agent_control.revoke_disconnect_protection(cold.account)
 	qdel(fire)
+
+	// A body settling into its bed gets up for an animal hunting it, and keeps its lease.
+	var/datum/agent_character/disconnect/sleeper = observe_bed_lease(23, assigned = TRUE)
+	var/mob/living/human/SL = sleeper.body
+	var/turf/bedside = get_turf(SL)
+	agent_control.check_disconnect_grace(sleeper)
+	sleep(2)
+	var/was_settling = !!agent_control.disconnect_bed_settling?[sleeper.account]
+	var/mob/living/simple_animal/hostile/wolf/SW = new(locate(23, 23, 1))
+	SW.behaviour = "hunt"
+	SW.target_mob = SL
+	sleep(15)
+	observe_check(was_settling && !agent_control.disconnect_bed_settling?[sleeper.account] && get_turf(SL) != bedside && sleeper.still_registered() && !SL.inducedSSD, "a settling body gets up and runs from a hunting animal without losing its lease")
+	agent_control.revoke_disconnect_protection(sleeper.account)
+	qdel(SW)
 
 	var/datum/agent_character/disconnect/returning = observe_needs_lease(19, 10)
 	var/mob/living/human/G = returning.body
