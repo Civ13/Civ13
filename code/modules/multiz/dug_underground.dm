@@ -687,19 +687,25 @@ var/global/dug_underground_forming = FALSE
 // FALSE to fall back to the older fixed-level tunnel code.
 /// Lets user start digging a tunnel from where they stand. Returns TRUE if it handled the action.
 /proc/dug_underground_tunnel(mob/living/human/user)
-	if (!istype(user) || !underground_depth_limit())
+	if (!istype(user))
 		return FALSE
 	var/turf/floor/here = get_turf(user)
 	if (!istype(here))
 		return FALSE
+	var/limit = underground_depth_limit()
 	// Only from the lowest storey of the tile: the cellar floor when there is one (storey_cellars.dm).
-	var/storey_refusal = storey_tunnel_refusal(user, here)
-	if (storey_refusal)
-		to_chat(user, SPAN_WARNING(storey_refusal))
-		return TRUE
-	// Where a mine head may be dug, the digger may sink one instead (mine_heads.dm).
+	if (limit)
+		var/storey_refusal = storey_tunnel_refusal(user, here)
+		if (storey_refusal)
+			to_chat(user, SPAN_WARNING(storey_refusal))
+			return TRUE
+	// Where a mine head may be dug, the digger may sink one instead
+	// (mine_heads.dm). A land has no underground levels, but its open ground
+	// still takes a pit head.
 	if (mine_head_dig_offer(user))
 		return TRUE
+	if (!limit)
+		return FALSE
 	var/depth = underground_depth_of(here.z)
 	if (!depth)
 		return FALSE
@@ -715,6 +721,14 @@ var/global/dug_underground_forming = FALSE
 /// Returns the time a shaft down to depth takes to dig.
 /proc/underground_shaft_time(depth)
 	return 200 + 100 * (max(depth, 1) - 1)
+
+// Why a shovel's tunnel can't go down from a place with no level under it.
+// A land's underground is rock storeys, reached by steps (storey_rock.dm).
+/// Returns the message for a tunnel dug where no level lies below.
+/proc/dug_underground_no_level_below_text()
+	if (!underground_depth_limit())
+		return "No tunnel goes down from here. To go underground, dig Cellar Steps with a shovel, then cut steps down into the rock with a pickaxe in hand."
+	return "You can't dig a tunnel here, the bedrock is right below."
 
 /// Digs a shaft down from here to depth for user. Returns TRUE if it handled the action.
 /proc/dug_underground_tunnel_down(mob/living/human/user, turf/floor/here, depth = 1)
