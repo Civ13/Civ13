@@ -526,9 +526,16 @@
 	if (!input)
 		return
 	// Up on a loft or down in a cellar, the ground of this tile is out of reach.
-	if (storey_of(user) && (input in list("Tunnel", "Grave", "Irrigation Channel", "Pit Latrine", "Drain Ditch", "Cesspit", "Well")))
-		to_chat(user, SPAN_WARNING("You need to stand on the ground to dig that."))
-		return
+	// A tunnel goes from the lowest storey, so the cellar floor may dig one (storey_cellars.dm).
+	if (storey_of(user))
+		var/storey_refusal = null
+		if (input == "Tunnel")
+			storey_refusal = storey_tunnel_refusal(user, get_turf(user))
+		else if (input in list("Grave", "Irrigation Channel", "Pit Latrine", "Drain Ditch", "Cesspit", "Well"))
+			storey_refusal = "You need to stand on the ground to dig that."
+		if (storey_refusal)
+			to_chat(user, SPAN_WARNING(storey_refusal))
+			return
 	else if (input == "Mine Head")
 		mine_head_dig_offer(user, null) // persistence/mine_heads.dm
 		return

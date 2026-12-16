@@ -21252,7 +21252,7 @@
 ":storey_context_menu_rows": ["mob/M, turf/T", "Returns list(\"menu\" = rows shown, \"left_out\" = rows left out) for what right-clicking T would list for M. Each row: ref, type, name and, for left-out rows, why."],
 ":storey_count_at": ["turf/T", "Returns how many storeys stand on T over the ground, counting the ground floor: 1 with no loft. Ships' decks are left out."],
 ":storey_covered": ["atom/A", "Returns TRUE when a storey above A's own covers it on A's tile."],
-":storey_crossed_here": ["atom/movable/thing, atom/movable/mover", "TRUE when mover passes on thing's storey of the tile: a trap, mine, wire or puddle on the ground never touches someone walking on a loft above it, and one on a loft never touches someone below."],
+":storey_crossed_here": ["atom/movable/thing, atom/movable/mover", "TRUE when mover passes on thing's storey of the tile: a trap, mine, wire or puddle on the ground never touches someone walking on a loft above it, and one on a loft never touches someone below. Only mobs are sorted by storey: a dropped item crosses before it settles on its loft (loft_storeys.dm), so items cross as before."],
 ":storey_deck_piece": ["turf/T, storey", "Returns the floor piece (not a wall) of storey on T, else any piece of that storey, or null."],
 ":storey_deck_piece_floor": ["turf/T, storey", "Returns the floor piece (not a wall) of storey on T, or null."],
 ":storey_dig_cellar_steps": ["mob/living/human/user", "Digs cellar steps down from where user stands, toward the way they face. Returns TRUE when dug."],

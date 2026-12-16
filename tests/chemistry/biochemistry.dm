@@ -372,6 +372,12 @@
 	bench.heated_until = max(2, world.time - 1)
 	bench_mix.temp_set_at = 1
 	chemistry_assert(bench_mix.temperature_c() > REAGENT_BENCH_BOIL_C - 5, "Bench beaker did not start cooling when the burner went out")
+	// Once the burner has been out a while, the beaker has cooled below the boil.
+	bench.heated_until = world.time - REAGENT_TEMP_HALF_LIFE // went out one half-life ago (may be negative)
+	bench_mix.set_temp_c = REAGENT_BENCH_BOIL_C
+	bench_mix.temp_set_at = bench.heated_until - 1
+	var/cooled = bench_mix.temperature_c()
+	chemistry_assert(cooled < REAGENT_BENCH_BOIL_C - 5 && cooled > REAGENT_ROOM_TEMP_C, "Bench beaker did not cool after the burner went out")
 	bench.heated_until = world.time - 1
 	chemistry_assert(!bench.synthesize("polypropylene"), "Expired heat accepted")
 	chemistry_assert(burner.heat_bench(bench) && bench.synthesize("polypropylene"), "Heated polypropylene rejected")

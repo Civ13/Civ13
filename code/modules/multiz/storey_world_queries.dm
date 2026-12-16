@@ -30,8 +30,9 @@
 	return storey_of(A) == storey_of(who)
 
 /// TRUE when mover passes on thing's storey of the tile: a trap, mine, wire or puddle on the ground never touches someone walking on a loft above it, and one on a loft never touches someone below.
+/// Only mobs are sorted by storey: a dropped item crosses before it settles on its loft (loft_storeys.dm), so items cross as before.
 /proc/storey_crossed_here(atom/movable/thing, atom/movable/mover)
-	if (!length(loft_pieces) || !thing || !ismovable(mover))
+	if ((!length(loft_pieces) && !aloft_any()) || !thing || !ismob(mover))
 		return TRUE
 	return storey_same_actual_floor(thing, mover)
 
