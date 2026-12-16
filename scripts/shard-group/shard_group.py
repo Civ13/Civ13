@@ -170,12 +170,37 @@ GENERATED = ('config/shard_region.json', 'config/lifecycle-token.txt', 'config/l
 # sends every player on to their land through the relay (code/modules/persistence/region_gateway.dm).
 KINDS = ('SURFACE', 'OCEANIC', 'UNDERGROUND', 'RAILYARD', 'RAID', 'ORBIT', 'OTHER', 'BARRACKS', 'BATTLE', 'EVENT', 'TUTORIAL',
          'EXPEDITION', 'GATEWAY')
+# Pocket Stronghold 13 (Valgorithms/Pocket-Stronghold-13) runs as its own game: a group with
+# "game": "ps13". PS13_LOBBY is its always-up setup world (the group's mainland, and its
+# version authority); each PS13_FORT holds one party's fortress, generated from the site
+# settings the host writes into the slot's cfg/fortress.json (embark_site.dm in PS13).
+PS13_KINDS = ('PS13_LOBBY', 'PS13_FORT')
+# What differs between the games a group can host: the .dme the world compiles from, the
+# folder its config.txt lives in, whether regions pick a map into a selected-map block
+# (PS13 generates its levels, so its regions name no map) and which kinds it may use.
+GAME_PROFILES = {
+    'civ13': {'dme': 'civ13.dme', 'config_dir': 'config', 'maps': True, 'kinds': KINDS},
+    'ps13': {'dme': 'tgstation.dme', 'config_dir': 'cfg', 'maps': False, 'kinds': PS13_KINDS},
+}
+# Civ13-only group switches a PS13 group must leave off.
+PS13_REFUSED_SWITCHES = ('mines', 'ruins', 'edge_travel_oceans', 'vehicle_lock_handoffs', 'gateway_verified_access',
+                         'gateway_verified_access_inbox', 'transfers')
+# The fortress.json settings a PS13_FORT region's "site" may set, and the JSON types each takes.
+PS13_SITE_KEYS = {'seed': (int,), 'relief': (int, float), 'trees': (int, float), 'river': (str,), 'lakes': (bool,),
+                  'temperature': (int, float), 'evil': (int, float), 'savagery': (int, float), 'roster': (list,)}
+
+
+def game_profile(group):
+    """The GAME_PROFILES entry for the game the group hosts (Civ13 unless it says otherwise)."""
+    return GAME_PROFILES[group.get('game', 'civ13')]
+
+
 # Kinds whose world never saves: an ordinary round with SKIP_PERSISTENCE_SAVING (region_mode_config).
-UNSAVED_KINDS = ('EVENT', 'TUTORIAL', 'GATEWAY')
+UNSAVED_KINDS = ('EVENT', 'TUTORIAL', 'GATEWAY', 'PS13_LOBBY')
 # Kinds that stay up for players even while the lands are down (Val, 2026-11-21: the
 # tutorial stays current and available): never asleep, back at once after a crash, and
 # updated by a plain restart on their own port while empty, never a standby handover.
-ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL')
+ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'PS13_LOBBY')
 GATEWAY_MAP = 'maps/special/gateway.dmm'
 # Val (2026-12-06): the gateway has features of its own now, so it takes updates like the
 # tutorial: the host service builds each update beside it and restarts it in place on its own
@@ -271,6 +296,8 @@ def version_authority(group):
         return gateway
     if group.get('compile_source_region'):
         return group['compile_source_region']
+    if group.get('game', 'civ13') == 'ps13':
+        return group['mainland']  # the PS13 lobby, whether or not the group saves
     return group['mainland'] if group.get('persistent', True) else None
 
 
@@ -358,6 +385,40 @@ def load_group(path, persist_ports=True):
     return check_group(group, path)
 
 
+def check_ps13_site(region):
+    """Refuse a PS13_FORT region's "site" (its cfg/fortress.json) unless it is an object of
+    known settings with the right types; PS13 checks the values themselves when it boots."""
+    site = region.get('site')
+    if site is None:
+        return
+    if region.get('kind') != 'PS13_FORT':
+        raise ValueError('region %s: only a PS13_FORT region has a site' % region['id'])
+    if type(site) is not dict:
+        raise ValueError('region %s site must be an object' % region['id'])
+    for key, value in site.items():
+        if key not in PS13_SITE_KEYS:
+            raise ValueError('region %s site has unknown setting %s (known: %s)' % (region['id'], key, ', '.join(sorted(PS13_SITE_KEYS))))
+        if type(value) not in PS13_SITE_KEYS[key]:
+            raise ValueError('region %s site %s has the wrong type' % (region['id'], key))
+    if any(type(entry) is not str or not ID.match(entry) for entry in site.get('roster', [])):
+        raise ValueError('region %s site roster must list ckeys' % region['id'])
+
+
+def check_ps13_group(group, regions, mainland):
+    """A PS13 group: one PS13_LOBBY, which is the mainland (the version authority), and
+    none of Civ13's own switches."""
+    lobbies = [r['id'] for r in regions if r['kind'] == 'PS13_LOBBY']
+    if len(lobbies) != 1:
+        raise ValueError('a ps13 group has exactly one PS13_LOBBY region')
+    if mainland != lobbies[0]:
+        raise ValueError('the mainland of a ps13 group must be its PS13_LOBBY region')
+    for key in PS13_REFUSED_SWITCHES:
+        if group.get(key):
+            raise ValueError('%s is a Civ13 setting; a ps13 group must leave it off' % key)
+    if group.get('compile_source_region') is not None:
+        raise ValueError('compile_source_region is a Civ13 setting; a ps13 group must leave it out')
+
+
 def fill_ports(group, listening=None):
     """Choose every port the group file leaves out. Returns what was chosen ([] = nothing).
 
@@ -426,6 +487,9 @@ def check_group(group, path):
         raise ValueError('group id must be 1-32 of a-z, 0-9, - and _')
     if not HOST.match(group['public_host']):
         raise ValueError('public_host must be a plain host name or IPv4 address')
+    if type(group.setdefault('game', 'civ13')) is not str or group['game'] not in GAME_PROFILES:
+        raise ValueError('game must be one of %s' % ', '.join(sorted(GAME_PROFILES)))
+    profile = game_profile(group)
     regions = group.get('regions')
     if type(regions) is not list or not 1 <= len(regions) <= MAX_REGIONS:
         raise ValueError('a group has 1 to %d regions besides its expedition slots, and %d in all' % (MAX_CORE_REGIONS, MAX_REGIONS))
@@ -437,8 +501,8 @@ def check_group(group, path):
             raise ValueError('every region needs a unique id of 1-32 of a-z, 0-9, - and _')
         if type(region.get('name')) is not str or not 1 <= len(region['name']) <= 64:
             raise ValueError('region %s needs a name of 1 to 64 characters' % region['id'])
-        if region.get('kind') not in KINDS:
-            raise ValueError('region %s kind must be one of %s' % (region['id'], ', '.join(KINDS)))
+        if region.get('kind') not in profile['kinds']:
+            raise ValueError('region %s kind must be one of %s' % (region['id'], ', '.join(profile['kinds'])))
         port = region.get('port')
         if type(port) is not int or not 1024 <= port <= 65535 or port in ports:
             raise ValueError('region %s needs a unique port from 1024 to 65535' % region['id'])
@@ -450,8 +514,11 @@ def check_group(group, path):
             raise ValueError('region %s keep_down must be true or false' % region['id'])
         if region.get('overlay') is not None and (type(region['overlay']) is not str or not region['overlay']):
             raise ValueError('region %s overlay must be a folder path' % region['id'])
-        if type(region.get('map')) is not str or not region['map'].endswith('.dmm'):
+        if profile['maps'] and (type(region.get('map')) is not str or not region['map'].endswith('.dmm')):
             raise ValueError('region %s needs a map (.dmm)' % region['id'])
+        if not profile['maps'] and region.get('map') is not None:
+            raise ValueError('region %s names a map, but %s generates its levels' % (region['id'], group['game']))
+        check_ps13_site(region)
         ids.add(region['id'])
         ports.add(port)
     # Transfers (character travel and trade) need an agent port on every region.
@@ -472,6 +539,8 @@ def check_group(group, path):
     mainland = group.setdefault('mainland', regions[0]['id'])
     if mainland not in ids:
         raise ValueError('mainland must be one of the region ids')
+    if group['game'] == 'ps13':
+        check_ps13_group(group, regions, mainland)
     # Raid worlds reset and send everyone home; nobody can live in one.
     if any(r['id'] == mainland and r['kind'] == 'RAID' for r in regions):
         raise ValueError('the mainland cannot be a RAID region')
@@ -3317,7 +3386,7 @@ class RegionHost(Host):
                 raise RuntimeError('the region started during the update; not installing')
             if self.install_staged(staged):
                 self.record_build(staged, DMB_SLOTS[0])
-                self.record(phase='compiled', revision=staged, map=region['map'], staged=True)
+                self.record(phase='compiled', revision=staged, map=region.get('map'), staged=True)
                 return
         return super().do_refresh(operation)
 
@@ -3348,7 +3417,7 @@ class RegionHost(Host):
             raise RuntimeError('the region started during the update; not compiling')
         if self.install_staged(revision):
             self.record_build(revision, DMB_SLOTS[0])
-            self.record(phase='compiled', revision=revision, map=region['map'], staged=True)
+            self.record(phase='compiled', revision=revision, map=region.get('map'), staged=True)
             return
         if bounded:
             raise MainlandUpdateDeferred('the staged build changed before install; the current build was kept')
@@ -3377,7 +3446,7 @@ class RegionHost(Host):
                     raise RuntimeError('the region started during the compile; not installing')
                 publish_compile_outputs(build, path)
         self.record_build(revision, DMB_SLOTS[0])
-        self.record(phase='compiled', revision=revision, map=region['map'])
+        self.record(phase='compiled', revision=revision, map=region.get('map'))
 
 
 def dmb_mtime(path):
@@ -3523,6 +3592,9 @@ def prepare_tree(group, region, path, revision, platform, git, live=False):
     if code != 0:
         raise RuntimeError('checkout failed: ' + out.strip()[-300:])
     apply_overlays(group, region, path)
+    if group.get('game', 'civ13') == 'ps13':
+        prepare_ps13_tree(group, region, path)
+        return
     (path / 'config').mkdir(exist_ok=True)
     region_mode_config(group, region, path / 'config' / 'config.txt')
     if group.get('rust_g'):
@@ -3536,6 +3608,36 @@ def prepare_tree(group, region, path, revision, platform, git, live=False):
     include = place_map(group, region, path)
     dme = (path / 'civ13.dme').read_text(encoding='utf-8')
     (path / 'region.dme').write_text(selected_map_dme(dme, include), encoding='utf-8', newline='')
+
+
+def prepare_ps13_tree(group, region, path):
+    """The rest of prepare_tree for a PS13 region: rust_g beside the world, the world save
+    and generation turned on for a fortress slot, the slot's cfg/fortress.json from its
+    site, and region.dme as a plain copy of tgstation.dme (PS13 picks no map)."""
+    if group.get('rust_g'):
+        target = path / Path(group['rust_g']).name
+        if not target.is_file() or target.read_bytes() != Path(group['rust_g']).read_bytes():
+            shutil.copyfile(group['rust_g'], target.with_name(target.name + '.new'))
+            gaia_host.replace_file(target.with_name(target.name + '.new'), target)
+    ps13_config(group, region, path)
+    (path / 'region.dme').write_bytes((path / game_profile(group)['dme']).read_bytes())
+
+
+def ps13_config(group, region, path):
+    """After the overlays: a PS13 fortress slot's generation and world save lines in
+    cfg/config.txt, and its cfg/fortress.json from its site (removed when it has none)."""
+    config = path / 'cfg' / 'config.txt'
+    text = config.read_text(encoding='utf-8') if config.exists() else ''
+    if region['kind'] == 'PS13_FORT':
+        lines = 'ENABLE_GENERATION\n' + ('PERSISTENT_WORLD\n' if group['persistent'] else '#PERSISTENT_WORLD\n')
+        text = merge_config(text, lines)
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(text, encoding='utf-8')
+    site = path / 'cfg' / 'fortress.json'
+    if region['kind'] == 'PS13_FORT' and region.get('site'):
+        site.write_text(json.dumps(region['site'], indent=2) + '\n', encoding='utf-8')
+    else:
+        site.unlink(missing_ok=True)
 
 
 def apply_overlays(group, region, path):
@@ -3579,9 +3681,10 @@ def apply_overlays(group, region, path):
     front = front_dir(group) / 'config.local.txt'
     if region['id'] == front_region(group) and front.is_file():
         local.append(front)
-    translator = translator_config_line(group)
+    # The chat translator is Civ13's; PS13 has no such setting.
+    translator = translator_config_line(group) if group.get('game', 'civ13') == 'civ13' else None
     if local or translator:
-        config = path / 'config' / 'config.txt'
+        config = path / game_profile(group)['config_dir'] / 'config.txt'
         text = config.read_text(encoding='utf-8') if config.exists() else ''
         # The group's translator first, so a host's own CHAT_TRANSLATE_URL line (or #CHAT_TRANSLATE_URL) wins.
         if translator:
@@ -3741,13 +3844,17 @@ def apply_config(group, region_id=None, platform=None):
         if not (path / '.git').exists():
             refused[region['id']] = 'the region is not set up; run setup first'
             continue
-        code, out = platform.run([group['git'], 'checkout', '--force', 'HEAD', '--', 'config/config.txt'], cwd=path, timeout=120)
+        config = game_profile(group)['config_dir'] + '/config.txt'
+        code, out = platform.run([group['git'], 'checkout', '--force', 'HEAD', '--', config], cwd=path, timeout=120)
         if code != 0:
-            refused[region['id']] = 'could not restore config/config.txt: ' + out.strip()[-300:]
+            refused[region['id']] = 'could not restore %s: %s' % (config, out.strip()[-300:])
             continue
         try:
             copied = apply_overlays(group, region, path)
-            region_mode_config(group, region, path / 'config' / 'config.txt')
+            if group.get('game', 'civ13') == 'ps13':
+                ps13_config(group, region, path)
+            else:
+                region_mode_config(group, region, path / 'config' / 'config.txt')
         except (RuntimeError, OSError) as error:
             refused[region['id']] = str(error)
             continue
@@ -4345,7 +4452,7 @@ def add_regions(group, apply=False, platform=None):
     Without apply, only the plan. Running regions keep playing; they learn the new
     peers on their next start."""
     platform = platform or Platform()
-    maps = {r['map'] for r in group['regions']}
+    maps = {r.get('map') for r in group['regions']}
     ids = {r['id'] for r in group['regions']}
     if EARTH_MAINLAND_MAP not in maps and not maps & {entry[3] for entry in EARTH_REGIONS}:
         raise Refused('this group does not host Earth (no Gaia or Earth land in it)')

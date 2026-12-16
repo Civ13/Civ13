@@ -201,6 +201,24 @@ python shard_group.py --config group.json expedition-status
   in it moves to its entrance store, its save is deleted, and its next opening
   forms it afresh once that store is empty.
 
+## Pocket Stronghold groups (`"game": "ps13"`)
+
+A group can host Pocket Stronghold 13 instead of Civ13: set `"game": "ps13"` and point
+`repository` at a Pocket-Stronghold-13 checkout. Such a group uses its own region kinds:
+
+- `PS13_LOBBY`: the always-up setup world. There is exactly one, and it is the group's
+  mainland, so it is also the version every other region builds at. It never saves.
+- `PS13_FORT`: a fortress slot. Its optional `"site"` object becomes the slot's
+  `cfg/fortress.json` (`seed`, `relief`, `trees`, `river`, `lakes`, `temperature`, `evil`,
+  `savagery`, `roster`), and the slot's `cfg/config.txt` gets `ENABLE_GENERATION`, plus
+  `PERSISTENT_WORLD` when the group is persistent.
+
+PS13 regions name no `map`, because PS13 generates its levels. `region.dme` is a copy of
+`tgstation.dme`. An overlay's `config/config.local.txt` is merged into `cfg/config.txt`.
+Civ13-only switches (`mines`, `ruins`, `edge_travel_oceans`, `vehicle_lock_handoffs`,
+transfer ports, gateway verified access, `compile_source_region`) are refused. A PS13 group can run
+next to Civ13 groups in one host service; the host service README (`scripts/gaia-host/README.md`, "Several games on one host") lists the clash checks.
+
 ## The live group (Gaia)
 
 Gaia itself can be a region: set `"live": true` on its group, which allows
