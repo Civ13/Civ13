@@ -1,0 +1,103 @@
+// ============================================================
+// Frame ships steer at any heading (docs/sea-navigation-coverage.md)
+// ------------------------------------------------------------
+// A workshop ship sailing by pixels (craft/vehicle_offset_ship.dm) turns her
+// heading the way cars do (craft/vehicle_free_steer_frame.dm): her frames stay
+// on whole tiles facing the nearest side to her heading, she is drawn turned
+// by a third of the angle left over, and past 45 degrees off her facing her
+// body makes its quarter turn.
+//
+// What turns her is the rudder set at her wheel: hard over, part over or
+// amidships, either side. A rudder turns her only while she is moving, at
+// most a quarter turn in SHIP_STEER_QUARTER deciseconds hard over. Someone
+// in a driver's seat aboard steers her with the turn keys at the same rate.
+// The rudder stays where it was set until someone moves it.
+//
+// Under sail her pace comes from the wind on her true heading, not on the
+// side she faces (naval/points_of_sail.dm).
+//
+// With nobody near she squares on her tiles, as cars do, and the tile loop
+// sails her on her facing; agents driving without a client keep quarter turns.
+// ============================================================
+
+#define SHIP_STEER_QUARTER 60 // Deciseconds for a quarter turn with the rudder hard over.
+
+/obj/structure/vehicleparts/axis/ship
+	var/rudder = 0                      // -2 hard to port to 2 hard to starboard.
+	var/tmp/steer_quartering = FALSE    // TRUE while her own free heading makes a quarter turn.
+
+// She steers freely whenever she sails by pixels, with or without a driver at the keys.
+/obj/structure/vehicleparts/axis/ship/steer_on()
+	if (!free_steer || !isturf(loc) || transforming_vehicle)
+		return FALSE
+	if (driver && !driver.client && !steer_any_driver)
+		return FALSE
+	return vehicle_offset_drives()
+
+// The turn keys of a driver aboard, else her rudder, at a ship's rate.
+/obj/structure/vehicleparts/axis/ship/steer_turn_way()
+	var/way = ..()
+	if (!way)
+		way = rudder / 2
+	if (!way)
+		return 0
+	return way * max(1, loaded_turntimer()) / SHIP_STEER_QUARTER
+
+// Her quarter turn goes through now, not held for the next square as a turn ordered at the wheel is.
+/obj/structure/vehicleparts/axis/ship/steer_quarter_turn(tdir)
+	steer_quartering = TRUE
+	. = ..()
+	steer_quartering = FALSE
+
+/// Sets the rudder from -2 (hard to port) to 2 (hard to starboard). Returns TRUE when it changed.
+/obj/structure/vehicleparts/axis/ship/proc/set_rudder(value)
+	value = clamp(round(text2num("[value]")), -2, 2)
+	if (value == rudder)
+		return FALSE
+	rudder = value
+	return TRUE
+
+/// Returns what the rudder is set to, in words.
+/obj/structure/vehicleparts/axis/ship/proc/rudder_text()
+	switch (rudder)
+		if (-2)
+			return "Hard to port"
+		if (-1)
+			return "To port"
+		if (1)
+			return "To starboard"
+		if (2)
+			return "Hard to starboard"
+	return "Amidships"
+
+/// Returns the heading her sails take the wind on, in degrees: her free heading, or her facing, turned round when she goes astern.
+/obj/structure/vehicleparts/axis/ship/proc/ship_sail_angle()
+	var/facing = steer_facing ? steer_side : dir
+	var/astern = steer_facing ? steer_was_reverse : reverse
+	var/angle = isnum(steer_heading) ? steer_heading : dir2angle(facing)
+	return orbit_heading_normal(angle + (astern ? 180 : 0))
+
+// ---- The wheel ---------------------------------------------------------
+
+/// Returns the helm panel's rudder row for a ship that steers freely.
+/obj/structure/vehicleparts/shipwheel/proc/rudder_row()
+	var/obj/structure/vehicleparts/axis/ship/S = ship
+	if (!istype(S) || !S.free_steer)
+		return null
+	var/list/buttons = list()
+	var/list/orders = HULL_RUDDER_ORDERS
+	for (var/i = 1 to orders.len)
+		buttons += list(panel_button(orders[i], "set_rudder", i - 3, selected = S.rudder == i - 3))
+	return panel_row("Rudder", S.rudder_text(), buttons = buttons)
+
+/// Sets the rudder from the helm panel for user. Returns TRUE when it changed.
+/obj/structure/vehicleparts/shipwheel/proc/wheel_set_rudder(mob/user, value)
+	var/obj/structure/vehicleparts/axis/ship/S = ship
+	if (!istype(S) || !S.free_steer || !S.set_rudder(value))
+		return FALSE
+	to_chat(user, "You put the rudder [lowertext(S.rudder_text())].")
+	if (S.rudder && !(S.moving && S.currentspeed > 0))
+		to_chat(user, SPAN_NOTICE("She must be moving before the rudder turns her."))
+	return TRUE
+
+#undef SHIP_STEER_QUARTER

@@ -17,16 +17,20 @@
 		ui_interact(m)
 
 /obj/structure/vehicleparts/shipwheel/ui_actions(ui_key)
-	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_reversed", "set_engine", "increase_speed", "decrease_speed")
+	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_rudder", "set_reversed", "set_engine", "increase_speed", "decrease_speed")
 
 // The helm: heading and anchor always, sails with masts, engine and speed with an engine.
 /obj/structure/vehicleparts/shipwheel/ui_interact(mob/viewer, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
 	if (!ship)
 		GLOB.nanomanager.close_user_uis(viewer, src)
 		return
-	var/list/rows = list(
-		panel_row("Heading", "[dir2text(ship.dir)][reversed ? " (reversed)" : ""]", buttons = list(panel_button("Turn left", "set_heading_left"), panel_button("Reverse", "set_reversed", selected = reversed), panel_button("Turn right", "set_heading_right"))),
-		panel_row("Anchor", ship.anchor ? "Anchored" : "Lifted", buttons = list(panel_button(ship.anchor ? "Lift" : "Drop", "set_anchor"))))
+	// A ship that steers freely turns by her rudder (naval/ship_free_steer.dm), not by quarter turns.
+	var/list/rudder = rudder_row()
+	var/list/heading_buttons = rudder ? list(panel_button("Reverse", "set_reversed", selected = reversed)) : list(panel_button("Turn left", "set_heading_left"), panel_button("Reverse", "set_reversed", selected = reversed), panel_button("Turn right", "set_heading_right"))
+	var/list/rows = list(panel_row("Heading", "[dir2text(ship.dir)][reversed ? " (reversed)" : ""]", buttons = heading_buttons))
+	if (rudder)
+		rows += list(rudder)
+	rows += list(panel_row("Anchor", ship.anchor ? "Anchored" : "Lifted", buttons = list(panel_button(ship.anchor ? "Lift" : "Drop", "set_anchor"))))
 	if (ship.masts.len >= 1)
 		rows += list(panel_row("Sails", sails_on ? "Hoisted" : "Retracted", buttons = list(panel_button(sails_on ? "Retract" : "Hoist", "set_sails"))))
 	if (ship.engine)
@@ -108,6 +112,9 @@
 		if (turndir(user,"right"))
 			to_chat(user, "You turn the ship to the right.")
 			spamtimer = world.time + 20
+	if (href_list["set_rudder"])
+		if (wheel_set_rudder(user, href_list["set_rudder"]))
+			spamtimer = world.time + 5
 	if (href_list["set_reversed"])
 		if (!reversed)
 			to_chat(user, "You reverse the [ship].")

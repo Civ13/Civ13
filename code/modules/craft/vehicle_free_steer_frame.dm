@@ -26,8 +26,9 @@
 // Ctrl with a direction swings it round to that side and eases it back into
 // line with the tiles as it rolls on (steer_align), then squares it.
 //
-// Agents and drivers without a client, ships, aircraft, boats, bikes and
-// carriages, and anything that rolls by whole tiles keep their quarter turns.
+// Agents and drivers without a client, aircraft, boats, bikes and carriages,
+// and anything that rolls by whole tiles keep their quarter turns. Frame ships
+// steer this way too, by the rudder at their wheel (naval/ship_free_steer.dm).
 // ============================================================
 
 /obj/structure/vehicleparts/axis
@@ -47,9 +48,6 @@
 	var/tmp/list/steer_drawn = null         // Part = list(pixel_w, pixel_z[, transform before the turn]) it is drawn off by for the turn.
 	var/tmp/steer_swing_until = 0           // world.time the turning swing of a quarter turn ends.
 	var/tmp/steer_bumped = FALSE            // TRUE when the last refusal was a graze or a corner, not a crash.
-
-/obj/structure/vehicleparts/axis/ship
-	free_steer = FALSE
 
 /obj/structure/vehicleparts/axis/aircraft
 	free_steer = FALSE

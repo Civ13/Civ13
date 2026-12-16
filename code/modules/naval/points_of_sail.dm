@@ -5,10 +5,8 @@
 // ship is fastest with the wind across her (a beam or broad reach), a little
 // slower running dead before it, slow close-hauled, and cannot point into
 // it at all: heading upwind she beats, tacking across the wind, and makes
-// good only a third of her reach speed. Ships here sail the four compass
-// headings and the wind blows from one of them, so a heading is a beam
-// reach, a run or a beat; close-hauled and broad reaches are for headings
-// and winds that sit between them.
+// good only a third of her reach speed. A ship that steers freely takes the
+// wind on her true heading in degrees; others on their facing.
 //
 // The wind is the local wind where she sails (weather_wind.dm); with no
 // place given, the map's. Ocean currents, when they
@@ -25,13 +23,17 @@
 // before it).
 /// Returns the point of sail for a heading relative to the wind direction.
 /proc/point_of_sail(heading, wind_from = null)
-	if (!wind_from)
-		wind_from = wind_from_dir()
 	if (!(heading in alldirs))
 		return SAIL_POINT_BEAM
-	var/off = abs(dir2angle(heading) - dir2angle(wind_from))
-	if (off > 180)
-		off = 360 - off
+	return point_of_sail_angle(dir2angle(heading), wind_from)
+
+// The same for a heading in degrees clockwise from north, for a ship that
+// steers freely (naval/ship_free_steer.dm).
+/// Returns the point of sail for a heading in degrees relative to the wind direction.
+/proc/point_of_sail_angle(angle, wind_from = null)
+	if (!wind_from)
+		wind_from = wind_from_dir()
+	var/off = abs(orbit_heading_delta(angle, dir2angle(wind_from)))
 	if (off < 23)
 		return SAIL_POINT_BEATING
 	if (off < 68)
@@ -46,7 +48,11 @@
 // beam reach.
 /// Returns the sailing delay multiplier for a heading relative to the wind.
 /proc/sail_delay_factor(heading, wind_from = null)
-	switch (point_of_sail(heading, wind_from))
+	return sail_point_delay_factor(point_of_sail(heading, wind_from))
+
+/// Returns the sailing delay multiplier for a point of sail.
+/proc/sail_point_delay_factor(point)
+	switch (point)
 		if (SAIL_POINT_BEATING)
 			return SAIL_DELAY_BEATING
 		if (SAIL_POINT_CLOSE)
@@ -86,6 +92,9 @@
 
 // A sail step at this place and heading: the wind's strength there (a storm
 // overhead brings a gale) and how it stands to the bow.
-/// Returns the sail step time at A for heading, from wind strength and point of sail.
-/proc/sail_step_time(atom/A, heading)
-	return sail_step_delay(weather_wind_at(A)) * sail_delay_factor(heading, weather_wind_dir_at(A))
+// angle, when given, is her heading in degrees and wins over heading.
+/// Returns the sail step time at A for heading (or angle in degrees), from wind strength and point of sail.
+/proc/sail_step_time(atom/A, heading, angle = null)
+	var/wind_from = weather_wind_dir_at(A)
+	var/point = isnum(angle) ? point_of_sail_angle(angle, wind_from) : point_of_sail(heading, wind_from)
+	return sail_step_delay(weather_wind_at(A)) * sail_point_delay_factor(point)

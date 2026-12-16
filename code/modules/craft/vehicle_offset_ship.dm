@@ -22,7 +22,7 @@
 	var/tmp/mob/offset_turn_by = null  // Who ordered it.
 
 /obj/structure/vehicleparts/axis/ship/persistence_runtime_var(key)
-	return key == "offset_turn" || key == "offset_turn_by" || ..()
+	return key == "offset_turn" || key == "offset_turn_by" || key == "steer_quartering" || ..()
 
 // Her movement loop while she sails by pixels. TRUE when it has handled the
 // loop; FALSE hands it to the tile loop.
@@ -93,7 +93,8 @@
 
 // A turn ordered while she is between squares waits for the next square.
 /obj/structure/vehicleparts/axis/ship/do_matrix(var/olddir = 0, var/newdir = 0, var/tdir = "none", var/mob/user = null)
-	if ((tdir == "left" || tdir == "right") && !transforming_vehicle && offset_mover && (offset_mover.ox || offset_mover.oy) && (moving || offset_coast > 0) && vehicle_offset_drives())
+	// Her own free heading's quarter turn (naval/ship_free_steer.dm) goes through at once.
+	if ((tdir == "left" || tdir == "right") && !steer_quartering && !transforming_vehicle && offset_mover && (offset_mover.ox || offset_mover.oy) && (moving || offset_coast > 0) && vehicle_offset_drives())
 		offset_turn = tdir
 		offset_turn_by = user
 		return TRUE
