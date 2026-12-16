@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // Where the map turns on camera alignment (map metadata camera_alignment),
 // nobody at sea is told which way north lies unless a heading instrument is
-// aboard (a compass today; the era ladder adds more). Without one:
+// aboard (sea_heading_instruments.dm). Without one:
 //
 // - the HELM page reads bow-up: no compass heading, the wind and every
 //   contact given against her bow ("off the starboard bow"), the chart plotted
@@ -25,7 +25,7 @@
 
 /// Returns TRUE when I tells its holder which way the bow points.
 /proc/sea_heading_instrument(obj/item/I)
-	return istype(I, /obj/item/weapon/compass)
+	return sea_heading_precision(I) > 0
 
 /// Returns TRUE when M carries a heading instrument, in hand, worn or packed.
 /proc/sea_carries_heading_instrument(atom/movable/M)

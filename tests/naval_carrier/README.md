@@ -757,3 +757,17 @@ A three by two built hull, bow east, in a salt-water bay, under an east wind (`c
 - **Rule off:** the helm keeps Head north/east/south/west, HELM reads her compass heading and the wind's, the Status tab shows the map's wind, and her description gives her heading.
 - **Rule on, no compass:** her heading is unknown; the helm offers the rudder but no compass headings; HELM reads bow-up with the wind dead ahead; her description gives no heading; the chart page is bow-up; the Status tab tells the wind against her bow, with no direction to a swimmer at sea, and the map's wind ashore.
 - **A compass aboard:** on her deck or in a sailor's pocket it brings back the compass words, its holder sees the map's wind, and left ashore it tells her nothing.
+
+## Finding north era by era (`sea_instruments_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/sea_instruments_probe.dm
+```
+
+The heading instruments and readings in `code/modules/naval/sea_heading_instruments.dm`:
+
+- **Words:** headings as fine as the instrument allows (eight points, sixteen points, degrees); north against the way you face; lodestone, compass, binnacle, navigation tablet and gyrocompass each finer than the last; the log line, sextant and direction finder give no heading.
+- **Ashore and aboard:** the needle tells north against the way you face ashore and her heading aboard; the sky's guide is the sun by day and the pole star by night.
+- **Rule on:** with nothing aboard her heading is unknown; a lodestone needle, binnacle or gyrocompass on deck tells it; a log line does not.
+- **Log line:** no way when stopped, her speed in knots under way, nothing to read ashore.
+- **Direction finder:** hears a transmitting station and not a silent one, nearest first, with its true bearing.

@@ -1,0 +1,260 @@
+// ============================================================
+// Finding north at sea, era by era (docs/sea-navigation-coverage.md)
+// ------------------------------------------------------------
+// - Read the Sky (every era): the sun by day, the pole star by night, in the
+//   open and under a clear sky. Rough, and it lasts only as long as you look.
+// - Lodestone needle (Workshops, Medieval): a magnetised sliver floated in a
+//   bowl. Rough, to the nearest of eight points.
+// - Compass (Optics & Instruments): its needle gives sixteen points.
+// - Binnacle compass (Optics & Instruments): the helm's compass in its stand,
+//   steady enough to steer by to a third of a point.
+// - Log line (Optics & Instruments): her speed through the water and the set
+//   of the current, for dead reckoning.
+// - Gyrocompass (Naval Aviation, WW2): true north to a degree.
+// - Radio direction finder (Naval Aviation, WW2): the bearing of every radio
+//   transmitter in reach; two bearings fix her place.
+//
+// Any heading instrument aboard tells her crew her heading where the map hides
+// north at sea (sea_bearings.dm). The sprites borrow existing art for now.
+// ============================================================
+
+#define SEA_SKY_PRECISION 45
+#define SEA_SKY_ERROR 15
+#define SEA_RDF_RANGE 200
+
+/// Returns how finely A tells a heading, in degrees, or 0 when it tells none.
+/proc/sea_heading_precision(atom/movable/A)
+	if (istype(A, /obj/item/navigation_instrument/gyrocompass))
+		return 1
+	if (istype(A, /obj/item/weapon/compass/modern))
+		return 5
+	if (istype(A, /obj/item/navigation_instrument/binnacle))
+		return 11.25
+	if (istype(A, /obj/item/weapon/compass))
+		return 22.5
+	if (istype(A, /obj/item/navigation_instrument/lodestone))
+		return 45
+	return 0
+
+/// Returns a heading in degrees as fine as precision allows: a point of the compass, or degrees.
+/proc/sea_heading_words(angle, precision)
+	angle = orbit_heading_normal(angle)
+	if (precision >= 45)
+		return dir2text(angle2dir(angle)) || "north"
+	if (precision >= 22.5)
+		return chart_bearing_name(angle)
+	var/step = max(1, precision)
+	var/degrees = round(round(angle / step, 1) * step, 1) % 360
+	return "[degrees < 100 ? "0" : ""][degrees < 10 ? "0" : ""][degrees] degrees"
+
+/// Returns where angle lies from someone facing facing_angle: ahead, to your right, behind you.
+/proc/sea_person_side_words(facing_angle, angle)
+	var/off = orbit_heading_delta(facing_angle, angle)
+	var/side = off > 0 ? "right" : "left"
+	off = abs(off)
+	if (off <= 22)
+		return "straight ahead"
+	if (off <= 67)
+		return "ahead and to your [side]"
+	if (off <= 112)
+		return "to your [side]"
+	if (off <= 157)
+		return "behind you to your [side]"
+	return "behind you"
+
+/// Returns what a heading reading tells user, by_what being the source ("the needle", "the sun"), error a skew in degrees.
+/proc/sea_heading_reading(mob/user, precision, by_what, error = 0)
+	var/bow = sea_bow_under(user)
+	if (!isnull(bow))
+		return "By [by_what], she heads [sea_heading_words(bow + error, precision)]."
+	var/facing = dir2angle(user.dir)
+	return "By [by_what], north lies [sea_person_side_words(facing + error, 0)]: you face [sea_heading_words(facing + error, precision)]."
+
+// ---- Read the Sky --------------------------------------------------------------
+
+/// Returns why user cannot read north from the sky here and now, or null when they can.
+/proc/sea_sky_problem(mob/user)
+	if (!weather_instrument_open(user))
+		return "You need the open sky overhead."
+	if (weather_air && weather_cloud_at(user) >= 0.7)
+		return "Cloud hides the sky."
+	if (weather_fog_level(user) == "fog")
+		return "Fog hides the sky."
+	return null
+
+/// Returns what lights the way north at this hour: the sun or the pole star.
+/proc/sea_sky_guide()
+	if (time_of_day == "Night" || time_of_day == "Dark Night")
+		return map && isnum(map.sun_latitude) && map.sun_latitude < 0 ? "the southern stars" : "the pole star"
+	return "the sun"
+
+/mob/living/human/verb/read_the_sky()
+	set name = "Read the Sky"
+	set category = "IC"
+	if (incapacitated())
+		return
+	var/problem = sea_sky_problem(src)
+	if (problem)
+		to_chat(src, SPAN_WARNING(problem))
+		return
+	var/guide = sea_sky_guide()
+	to_chat(src, SPAN_NOTICE("You look up for [guide]..."))
+	if (!do_after(src, 30, src))
+		return
+	problem = sea_sky_problem(src)
+	if (problem)
+		to_chat(src, SPAN_WARNING(problem))
+		return
+	to_chat(src, SPAN_NOTICE(sea_heading_reading(src, SEA_SKY_PRECISION, guide, rand(-SEA_SKY_ERROR, SEA_SKY_ERROR))))
+
+// ---- Instruments ---------------------------------------------------------------
+
+/obj/item/navigation_instrument/lodestone
+	name = "lodestone needle"
+	desc = "A sliver of iron stroked on a lodestone and floated on a chip of wood in a bowl of water. It swings round to point roughly north."
+	icon = 'icons/obj/items.dmi'
+	icon_state = "compass"
+	w_class = ITEM_SIZE_TINY
+
+/obj/item/navigation_instrument/lodestone/attack_self(mob/user)
+	to_chat(user, SPAN_NOTICE(sea_heading_reading(user, sea_heading_precision(src), "the needle")))
+
+/obj/item/navigation_instrument/binnacle
+	name = "binnacle compass"
+	desc = "A compass slung in gimbals inside a brass stand, lit for night watches. Set down at the helm, it gives her heading steadily enough to steer by."
+	icon_state = "chronometer"
+	w_class = ITEM_SIZE_LARGE
+	slot_flags = 0
+
+/obj/item/navigation_instrument/binnacle/attack_self(mob/user)
+	to_chat(user, SPAN_NOTICE(sea_heading_reading(user, sea_heading_precision(src), "the binnacle")))
+
+/obj/item/navigation_instrument/binnacle/attack_hand(mob/user)
+	if (isturf(loc) && user.a_intent == I_HELP && !isnull(sea_bow_under(user)))
+		to_chat(user, SPAN_NOTICE(sea_heading_reading(user, sea_heading_precision(src), "the binnacle")))
+		return
+	return ..()
+
+/obj/item/navigation_instrument/gyrocompass
+	name = "gyrocompass"
+	desc = "A fast-spinning gyroscope in a gimballed case that settles on true north and holds it, whatever iron lies about. Its dial gives her heading to a degree."
+	icon = 'icons/obj/device.dmi'
+	icon_state = "tankradio"
+	w_class = ITEM_SIZE_LARGE
+	slot_flags = 0
+
+/obj/item/navigation_instrument/gyrocompass/attack_self(mob/user)
+	to_chat(user, SPAN_NOTICE(sea_heading_reading(user, sea_heading_precision(src), "the gyrocompass")))
+
+/obj/item/navigation_instrument/gyrocompass/attack_hand(mob/user)
+	if (isturf(loc) && user.a_intent == I_HELP && !isnull(sea_bow_under(user)))
+		to_chat(user, SPAN_NOTICE(sea_heading_reading(user, sea_heading_precision(src), "the gyrocompass")))
+		return
+	return ..()
+
+// ---- The log line --------------------------------------------------------------
+
+/obj/item/navigation_instrument/log_line
+	name = "log line"
+	desc = "A weighted wooden chip on a line knotted at even lengths, paid out astern while a sandglass runs. The knots counted give her speed through the water, and the way the line streams shows the current."
+	icon = 'icons/obj/device.dmi'
+	icon_state = "radio_mic1"
+
+/// Returns list(knots through the water, current east, current north) for the vessel under M, or null when there is none.
+/proc/sea_log_reading(mob/M)
+	var/turf/T = get_turf(M)
+	if (!T)
+		return null
+	var/speed = null
+	var/datum/craft/C = craft_at(T)
+	if (C && C.body)
+		speed = (C.anchored || C.speed <= 0) ? 0 : C.course_water_speed()
+	else
+		for (var/obj/structure/vehicleparts/frame/F in T)
+			if (istype(F.axis, /obj/structure/vehicleparts/axis/ship))
+				var/obj/structure/vehicleparts/axis/ship/S = F.axis
+				speed = (S.moving && S.currentspeed > 0) ? S.ship_water_speed() : 0
+				break
+	if (isnull(speed))
+		return null
+	var/list/current = sea_current_at(T)
+	return list(round(speed * 1.944, 0.1), current ? current[1] : 0, current ? current[2] : 0)
+
+/obj/item/navigation_instrument/log_line/attack_self(mob/user)
+	if (isnull(sea_bow_under(user)))
+		to_chat(user, SPAN_WARNING("You need to be aboard a vessel to stream the log."))
+		return
+	to_chat(user, SPAN_NOTICE("You pay out the log astern and count the knots..."))
+	if (!do_after(user, 30, src))
+		return
+	var/list/reading = sea_log_reading(user)
+	var/bow = sea_bow_under(user)
+	if (!reading || isnull(bow))
+		return
+	var/text = reading[1] > 0 ? "She makes about [reading[1]] knot\s through the water." : "She is making no way through the water."
+	var/east = reading[2]
+	var/north = reading[3]
+	var/knots = round(sqrt(east * east + north * north) * 1.944, 0.1)
+	if (knots >= 0.1)
+		var/set_to = orbit_heading_normal(90 - arctan(east, north))
+		var/words = sea_carries_heading_instrument(user) ? "toward the [chart_bearing_name(set_to)]" : sea_side_words(bow, set_to)
+		text += " A current of about [knots] knot\s sets her [words]."
+	to_chat(user, SPAN_NOTICE(text))
+
+// ---- The radio direction finder ------------------------------------------------
+
+/obj/item/navigation_instrument/direction_finder
+	name = "radio direction finder"
+	desc = "A receiver with a turning loop aerial. Swung until a station fades to nothing, the loop points along its bearing; two bearings fix where you are."
+	icon = 'icons/obj/device.dmi'
+	icon_state = "portable_radio"
+	w_class = ITEM_SIZE_NORMAL
+	slot_flags = 0
+
+/// Returns the radio transmitters a direction finder at T can hear: list of list(frequency, bearing, distance), nearest first.
+/proc/sea_radio_bearings(turf/T, range = SEA_RDF_RANGE)
+	var/list/found = list()
+	if (!T)
+		return found
+	for (var/obj/structure/radio/R in world)
+		if (!R.transmitter || !R.transmitter_on || R.z != T.z || !R.on)
+			continue
+		var/distance = get_dist(T, R)
+		if (distance < 1 || distance > range)
+			continue
+		var/list/entry = list(R.freq, sea_bearing_angle(T, get_turf(R)), distance)
+		var/at = 1
+		for (var/list/other in found)
+			if (other[3] > distance)
+				break
+			at++
+		found.Insert(at, list(entry))
+	return found
+
+/obj/item/navigation_instrument/direction_finder/attack_self(mob/user)
+	to_chat(user, SPAN_NOTICE("You swing the loop round, listening for the stations to fade..."))
+	if (!do_after(user, 40, src))
+		return
+	var/turf/T = get_turf(user)
+	var/list/found = sea_radio_bearings(T)
+	if (!found.len)
+		to_chat(user, SPAN_WARNING("No station comes in."))
+		return
+	var/bow = sea_bow_under(user)
+	var/true_north = !sea_bow_up_rule() || sea_carries_heading_instrument(user)
+	var/list/lines = list()
+	for (var/i = 1 to min(3, found.len))
+		var/list/entry = found[i]
+		var/where
+		if (true_north)
+			where = "bears [sea_heading_words(entry[2], 5)]"
+		else if (!isnull(bow))
+			where = "lies [sea_side_words(bow, entry[2])]"
+		else
+			where = "lies [sea_person_side_words(dir2angle(user.dir), entry[2])]"
+		lines += "The station on [entry[1]] kHz [where]."
+	to_chat(user, SPAN_NOTICE(jointext(lines, " ")))
+
+#undef SEA_SKY_PRECISION
+#undef SEA_SKY_ERROR
+#undef SEA_RDF_RANGE

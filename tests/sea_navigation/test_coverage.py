@@ -43,7 +43,8 @@ def coverage(data, spans):
     eras = range(len(data['eras']))
     found = {kind: {era: [] for era in eras} for kind in data['kinds']}
     for method in data['methods']:
-        span = spans.get(method['item'])
+        # A skill with no item (Read the Sky) names its own eras.
+        span = method.get('eras') or spans.get(method['item'])
         if not span:
             continue
         for kind in method['kind']:
@@ -98,6 +99,8 @@ class SeaNavigationCoverageTests(unittest.TestCase):
 
     def test_every_method_is_still_craftable(self):
         for m in self.data['methods'] + self.data['not_sea']:
+            if m.get('eras') and not m.get('item'):
+                continue
             self.assertIn(m['item'], self.spans, '%s (%s) has no recipe in the Crafting Atlas' % (m['id'], m['item']))
 
     def test_every_method_kind_is_known(self):
