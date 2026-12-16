@@ -10,7 +10,7 @@ if [ ! -x "$destination/byond/bin/DreamMaker" ]; then
     temporary=$(mktemp -d)
     trap 'rm -rf -- "$temporary"' EXIT
     # Official by default. BYOND_ARCHIVE_SOURCE may name another reviewed source
-    # (community-mirror or repository-release) when the official host refuses the
+    # (community-mirror) when the official host refuses the
     # download; every source is held to the same pinned size and SHA-256.
     timeout -k 5 65 python3 "$script_dir/byond_toolchain.py" download --platform linux --source "${BYOND_ARCHIVE_SOURCE:-official}" --output "$temporary/byond.zip"
     unzip -q "$temporary/byond.zip" -d "$temporary"

@@ -110,7 +110,7 @@ concurrency:
 # This does not select or expand any native fixture coverage.
 env:
   BYOND_MAJOR: "516"
-  BYOND_MINOR: "1689"
+  BYOND_MINOR: "1690"
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
@@ -478,7 +478,7 @@ jobs:
           sudo timeout 120 apt-get install -y --no-install-recommends libstdc++6:i386 libgcc-s1:i386 libc6-i386 libcurl4:i386 lib32z1 libncurses6:i386 unzip make
           mkdir BYOND
           # Checked download: exact reviewed size and SHA-256, refused otherwise.
-          timeout -k 5 65 python3 scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source repository-release > BYOND/byond-download.json
+          timeout -k 5 65 python3 scripts/byond_toolchain.py download --platform linux --output BYOND/pinned.zip --source community-mirror > BYOND/byond-download.json
           unzip -q BYOND/pinned.zip -d BYOND
           (cd BYOND/byond && make here)
       - name: Verify standalone extraction instances and named mutation assertions
@@ -608,7 +608,7 @@ jobs:
         if: needs.changes.outputs.game == 'true'
         timeout-minutes: 15
         env:
-          BYOND_ARCHIVE_SOURCE: repository-release
+          BYOND_ARCHIVE_SOURCE: community-mirror
           BYOND_ARCHIVE_CACHE: ${{ runner.temp }}/civ13-byond-archives
         run: |
           mkdir -p .ci/compile
@@ -954,7 +954,7 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           python3 -B -m unittest discover -s tests/wildlife_registry -v
-          python3 tests/wildlife_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/wildlife_registry-native" --expected-byond-version 516.1689 --all-controls
+          python3 tests/wildlife_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/wildlife_registry-native" --expected-byond-version 516.1690 --all-controls
       - name: Verify farm and poultry registry production hooks and native controls
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/animal_registry')
         timeout-minutes: 10
@@ -962,8 +962,8 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           python3 -B -m unittest discover -s tests/animal_registry -v
-          python3 tests/animal_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/animal_registry-native" --expected-byond-version 516.1689 --all-controls
-          python3 tests/animal_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/animal_registry-poultry-native" --suite poultry --expected-byond-version 516.1689 --all-controls
+          python3 tests/animal_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/animal_registry-native" --expected-byond-version 516.1690 --all-controls
+          python3 tests/animal_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/animal_registry-poultry-native" --suite poultry --expected-byond-version 516.1690 --all-controls
 
       - name: Verify accessory removal actor and native controls
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/accessory_removal')
@@ -2309,9 +2309,9 @@ jobs:
           source "$PWD/BYOND/byond/bin/byondsetup"
           mkdir -p "$RUNNER_TEMP/trench-irrigation"
           export TMPDIR="$RUNNER_TEMP/trench-irrigation"
-          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1689
-          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1689 --negative-control filling
-          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1689 --negative-control digging
+          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1690
+          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1690 --negative-control filling
+          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1690 --negative-control digging
 
       - name: Retain synthetic trench and irrigation diagnostics
         if: always() && needs.changes.result == 'success' && steps.trench_irrigation.outcome != 'skipped'
@@ -3418,7 +3418,7 @@ jobs:
       - name: Install pinned BYOND without compiling the game
         timeout-minutes: 15
         env:
-          BYOND_ARCHIVE_SOURCE: repository-release
+          BYOND_ARCHIVE_SOURCE: community-mirror
           BYOND_ARCHIVE_CACHE: ${{ runner.temp }}/civ13-byond-archives
         run: bash ./scripts/travis_pre_byond.sh --setup-only
       - name: Run the full save/load constructor sweep
