@@ -347,10 +347,11 @@ def end_owned_tree(process):
 class Platform:
     """Everything that touches the machine, so tests can replace it."""
 
-    def run(self, argv, cwd=None, timeout=1800, low_priority=False):
+    def run(self, argv, cwd=None, timeout=1800, low_priority=False, env=None):
         """(exit code, last 4000 characters of output). Never raises for a hung program: past
         timeout it and everything it started are ended and the answer is (TIMED_OUT, ...), so a
-        caller treats it like any failed command (a hung tasklist kept Gaia down, 2026-11-19)."""
+        caller treats it like any failed command (a hung tasklist kept Gaia down, 2026-11-19).
+        env: variables added to this process's environment for the program."""
         # stdin is DEVNULL so Windows never duplicates an inherited console handle: a host started by the
         # launcher gets the launcher's console input, and duplicating it fails with WinError 50.
         extra = {}
@@ -358,6 +359,8 @@ class Platform:
             extra['creationflags'] = NO_WINDOW | BELOW_NORMAL_PRIORITY
         elif low_priority:
             extra['preexec_fn'] = lambda: os.nice(10)
+        if env:
+            extra['env'] = dict(os.environ, **env)
         process = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    text=True, **dict({'creationflags': NO_WINDOW}, **extra))
         try:
