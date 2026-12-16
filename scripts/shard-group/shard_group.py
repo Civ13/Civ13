@@ -296,6 +296,8 @@ def version_authority(group):
         return gateway
     if group.get('compile_source_region'):
         return group['compile_source_region']
+    if group.get('game', 'civ13') == 'ps13':
+        return group['mainland']  # the PS13 lobby, whether or not the group saves
     return group['mainland'] if group.get('persistent', True) else None
 
 
@@ -485,7 +487,7 @@ def check_group(group, path):
         raise ValueError('group id must be 1-32 of a-z, 0-9, - and _')
     if not HOST.match(group['public_host']):
         raise ValueError('public_host must be a plain host name or IPv4 address')
-    if group.setdefault('game', 'civ13') not in GAME_PROFILES:
+    if type(group.setdefault('game', 'civ13')) is not str or group['game'] not in GAME_PROFILES:
         raise ValueError('game must be one of %s' % ', '.join(sorted(GAME_PROFILES)))
     profile = game_profile(group)
     regions = group.get('regions')
@@ -3617,6 +3619,13 @@ def prepare_ps13_tree(group, region, path):
         if not target.is_file() or target.read_bytes() != Path(group['rust_g']).read_bytes():
             shutil.copyfile(group['rust_g'], target.with_name(target.name + '.new'))
             gaia_host.replace_file(target.with_name(target.name + '.new'), target)
+    ps13_config(group, region, path)
+    (path / 'region.dme').write_bytes((path / game_profile(group)['dme']).read_bytes())
+
+
+def ps13_config(group, region, path):
+    """After the overlays: a PS13 fortress slot's generation and world save lines in
+    cfg/config.txt, and its cfg/fortress.json from its site (removed when it has none)."""
     config = path / 'cfg' / 'config.txt'
     text = config.read_text(encoding='utf-8') if config.exists() else ''
     if region['kind'] == 'PS13_FORT':
@@ -3629,7 +3638,6 @@ def prepare_ps13_tree(group, region, path):
         site.write_text(json.dumps(region['site'], indent=2) + '\n', encoding='utf-8')
     else:
         site.unlink(missing_ok=True)
-    (path / 'region.dme').write_bytes((path / game_profile(group)['dme']).read_bytes())
 
 
 def apply_overlays(group, region, path):
@@ -3836,13 +3844,17 @@ def apply_config(group, region_id=None, platform=None):
         if not (path / '.git').exists():
             refused[region['id']] = 'the region is not set up; run setup first'
             continue
-        code, out = platform.run([group['git'], 'checkout', '--force', 'HEAD', '--', 'config/config.txt'], cwd=path, timeout=120)
+        config = game_profile(group)['config_dir'] + '/config.txt'
+        code, out = platform.run([group['git'], 'checkout', '--force', 'HEAD', '--', config], cwd=path, timeout=120)
         if code != 0:
-            refused[region['id']] = 'could not restore config/config.txt: ' + out.strip()[-300:]
+            refused[region['id']] = 'could not restore %s: %s' % (config, out.strip()[-300:])
             continue
         try:
             copied = apply_overlays(group, region, path)
-            region_mode_config(group, region, path / 'config' / 'config.txt')
+            if group.get('game', 'civ13') == 'ps13':
+                ps13_config(group, region, path)
+            else:
+                region_mode_config(group, region, path / 'config' / 'config.txt')
         except (RuntimeError, OSError) as error:
             refused[region['id']] = str(error)
             continue

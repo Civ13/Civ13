@@ -5827,7 +5827,7 @@ class Ps13GroupTests(unittest.TestCase):
         group = self.load()
         self.assertEqual(('ps13', 'lobby'), (group['game'], group['mainland']))
         self.assertIn('PS13_LOBBY', shard_group.ALWAYS_UP_KINDS, 'the lobby stays up like the gateway')
-        for pattern, changes in (('game must be one of', {'game': 'df'}),
+        for pattern, changes in (('game must be one of', {'game': 'df'}), ('game must be one of', {'game': []}),
                                  ('kind must be one of PS13_LOBBY, PS13_FORT', {'fort_kind': 'SURFACE'}),
                                  ('generates its levels', {'fort_map': 'maps/x.dmm'}),
                                  ('unknown setting', {'fort_site': {'magma': True}}),
@@ -5864,3 +5864,30 @@ class Ps13GroupTests(unittest.TestCase):
         self.assertEqual('#include "code/world.dm"\r\n', (fort / 'region.dme').read_bytes().decode())
         self.assertFalse((lobby / 'cfg' / 'fortress.json').exists(), 'the lobby has no fortress site')
         self.assertNotIn('ENABLE_GENERATION', (lobby / 'cfg' / 'config.txt').read_text())
+
+    def test_the_lobby_is_the_version_authority_even_when_the_group_does_not_save(self):
+        self.assertEqual('lobby', shard_group.version_authority(self.load(persistent=False)))
+
+    def test_config_apply_restores_and_rewrites_cfg_config(self):
+        group = self.load()
+        fort = Path(group['root']) / 'fort1'
+        (fort / 'cfg').mkdir(parents=True)
+        (fort / '.git').write_text('gitdir: elsewhere\n')
+        calls = []
+
+        class Platform:
+            def run(self, argv, cwd=None, timeout=None):
+                calls.append(argv)
+                (Path(cwd) / 'cfg' / 'config.txt').write_text('SERVERNAME Pocket Stronghold 13\n')
+                return 0, ''
+
+            def listening(self, port):
+                return False
+
+        done, refused = shard_group.apply_config(group, 'fort1', Platform())
+        self.assertEqual({}, refused)
+        self.assertEqual(['git', 'checkout', '--force', 'HEAD', '--', 'cfg/config.txt'], calls[0])
+        lines = (fort / 'cfg' / 'config.txt').read_text().splitlines()
+        self.assertIn('ENABLE_GENERATION', lines)
+        self.assertEqual(4242, json.loads((fort / 'cfg' / 'fortress.json').read_text())['seed'])
+        self.assertFalse((fort / 'config' / 'config.txt').exists(), 'nothing is written to Civ13\'s config path')
