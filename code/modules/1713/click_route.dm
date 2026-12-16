@@ -39,7 +39,10 @@
 // Ground the character would not step onto on purpose.
 /// Returns TRUE when turf T is a hazard that click routing must avoid, such as lava, deep water or open air.
 /proc/click_route_hazard_turf(turf/T)
-	if (istype(T, /turf/floor/lava) || istype(T, /turf/floor/beach/water/deep))
+	if (istype(T, /turf/floor/lava))
+		return TRUE
+	// Deep water is walked on only where a deck or a raised floor lies over it.
+	if (istype(T, /turf/floor/beach/water/deep) && !(locate(/obj/structure/vehicleparts/frame) in T) && !(locate(/obj/covers) in T))
 		return TRUE
 	// Open air with nothing to stand on (a shut trapdoor or a ladder top holds you).
 	if (building_open_turf(T) && edge_open_air(T) && !(locate(/obj/structure/multiz/ladder) in T))
@@ -282,6 +285,9 @@
 	var/list/near_hostiles
 	var/owns_axes = FALSE
 	var/done = FALSE
+	// A walk to a spot on the vessel underfoot (naval/sea_view.dm): a deck piece on the goal tile, which moves with her.
+	var/atom/movable/deck_anchor = null
+	var/turf/deck_seen = null
 	var/arrived = FALSE
 	var/result = ""
 
@@ -331,6 +337,41 @@
 /datum/click_route/proc/left()
 	return max(0, path.len - index + 1)
 
+/// Follows the deck piece on the goal tile when the vessel under the walk has moved: the goal becomes the tile under it now and the way is planned again on her deck, without counting as a blocked way. Returns FALSE when the walk ended.
+/datum/click_route/proc/deck_moved()
+	var/turf/T = get_turf(deck_anchor)
+	if (!T || QDELETED(deck_anchor))
+		finish("the deck spot is gone")
+		return FALSE
+	if (T == deck_seen)
+		return TRUE
+	deck_seen = T
+	goal = T
+	var/list/new_storeys = list()
+	var/list/new_stairs = list()
+	var/list/route = click_route_plan(mover, get_turf(mover), goal, goal_storey, new_storeys, new_stairs)
+	if (!islist(route))
+		finish(route)
+		return FALSE
+	path = route
+	storeys = new_storeys.len ? new_storeys : null
+	stairs = new_stairs.len ? new_stairs : null
+	index = 1
+	best_left = null
+	last_progress = world.time
+	return TRUE
+
+/// Returns a deck piece on T that moves with the vessel M stands on, when T is a tile of that same vessel; null otherwise.
+/proc/click_route_deck_anchor(mob/M, turf/T)
+	var/V = sea_vessel_at(get_turf(M))
+	if (!V || sea_vessel_at(T) != V)
+		return null
+	for (var/obj/structure/vehicleparts/frame/F in T)
+		return F
+	for (var/obj/covers/C in T)
+		return C
+	return null
+
 // Hostile animals close enough to be a danger.
 /// Returns the awake hostile animals near mob M.
 /proc/click_route_hostiles_near(mob/living/M)
@@ -364,6 +405,7 @@
 		return
 	done = TRUE
 	arrived = reached
+	deck_anchor = null
 	result = reached ? "arrived" : "stopped: [reason]"
 	var/mob/living/M = mover
 	if (M)
@@ -414,6 +456,9 @@
 		if (why)
 			finish(why)
 			return
+	// The vessel stepped or turned under the walk: plan again on her deck to the same spot.
+	if (deck_anchor && !deck_moved())
+		return
 	for (var/tries in 1 to 3)
 		if (index > path.len)
 			finish(null, TRUE)
@@ -436,8 +481,11 @@
 				owns_axes = FALSE
 				last_progress = world.time
 				return
-		var/dx = W.x * 32 - (M.x * 32 + M.step_x)
-		var/dy = W.y * 32 - (M.y * 32 + M.step_y)
+		// A deck under way carries a pixel offset that her tiles and everyone aboard share.
+		var/deck_x = deck_anchor ? deck_anchor.step_x : 0
+		var/deck_y = deck_anchor ? deck_anchor.step_y : 0
+		var/dx = W.x * 32 + deck_x - (M.x * 32 + M.step_x)
+		var/dy = W.y * 32 + deck_y - (M.y * 32 + M.step_y)
 		// Pass through a waypoint loosely; settle on the last one and at stairs.
 		var/close = (index == path.len || hop_stairs(index) || hop_stairs(index + 1)) ? 3 : 8
 		if (abs(dx) <= close && abs(dy) <= close)
@@ -522,6 +570,11 @@
 	if (istype(A, /obj/screen))
 		return FALSE
 	click_route_cancel()
+	// From the driver's seat of a vehicle that steers freely, the vehicle heads for the spot (vehicle_steer_goal.dm).
+	if (ishuman(src))
+		var/mob/living/human/H = src
+		if (H.driver && H.driver_vehicle && H.driver_vehicle.steer_to_spot(H, goal))
+			return TRUE
 	var/why = click_route_refusal()
 	if (why)
 		to_chat(src, SPAN_WARNING("You can't walk there: [why]."))
@@ -542,6 +595,8 @@
 		to_chat(src, SPAN_WARNING("You can't walk there: \the [beast] is too close. Move by hand."))
 		return TRUE
 	click_route = new /datum/click_route(src, goal, route, FALSE, goal_storey, route_storeys, route_stairs)
+	click_route.deck_anchor = click_route_deck_anchor(src, goal)
+	click_route.deck_seen = goal
 	click_route.steer()
 	player_activity.feature_used(src, "click_route")
 	return TRUE

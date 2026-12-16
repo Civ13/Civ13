@@ -119,17 +119,20 @@
 			want = dir
 	if (dir == want)
 		return
-	// Held keys are let go: their release would no longer match the turned axes.
-	if (mob)
-		for (var/obj/item/turret_controls/C in mob)
-			C.stop_rotation()
-		if (mob.using_drone)
-			for (var/obj/item/drone_controller/RC in mob.contents)
-				RC.stop_move_drone()
+	camera_align_let_go(mob)
 	dir = want
-	if (mob)
-		mob.movement_northsouth = null
-		mob.movement_eastwest = null
+
+/// Lets go of everything M's held movement keys are doing (walking, turret rotation, a drone's flight): when the view turns, their release would no longer match the turned axes.
+/proc/camera_align_let_go(mob/M)
+	if (!M)
+		return
+	for (var/obj/item/turret_controls/C in M)
+		C.stop_rotation()
+	if (M.using_drone)
+		for (var/obj/item/drone_controller/RC in M.contents)
+			RC.stop_move_drone()
+	M.movement_northsouth = null
+	M.movement_eastwest = null
 
 /// Updates the camera of M's client, if any, under the camera rule.
 /proc/camera_align_update(mob/M)
@@ -141,6 +144,13 @@
 	if (dir == NORTH || view_key_routing == world.time)
 		return FALSE
 	var/d = sea_view_key_world_dir(key, dir)
+	// A world east or west release stops turret rotation; for a screen up or down key that rotation is kept.
+	var/list/kept = null
+	if (!press && (key == NORTH || key == SOUTH) && mob)
+		kept = list()
+		for (var/obj/item/turret_controls/C in mob)
+			if (C.is_rotating)
+				kept[C] = C.rotating_dir
 	view_key_routing = world.time
 	switch (d)
 		if (NORTH)
@@ -164,6 +174,11 @@
 			else
 				stopmovingleft()
 	view_key_routing = -1
+	// Set back in the same tick, so the rotation loop already scheduled carries on.
+	for (var/obj/item/turret_controls/C in kept)
+		if (!C.is_rotating)
+			C.is_rotating = TRUE
+			C.rotating_dir = kept[C]
 	screen_key_controls(key, press)
 	return TRUE
 
