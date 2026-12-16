@@ -162,8 +162,9 @@ var/global/mine_heads_read_at = 0
 			return "Another mine head stands too close. Dig at least [spacing] paces from it."
 	return null
 
+// Sawn or split planks (woodplank); /obj/item/stack/material/wood is logs.
 /proc/mine_head_timber(mob/living/human/user)
-	for(var/obj/item/stack/material/wood/W in list(user.l_hand, user.r_hand))
+	for(var/obj/item/stack/material/woodplank/W in list(user.l_hand, user.r_hand))
 		if(W.amount >= MINE_HEAD_TIMBER)
 			return W
 	return null
@@ -198,7 +199,7 @@ var/global/mine_heads_read_at = 0
 	user.visible_message(SPAN_NOTICE("[user] starts sinking a timbered shaft."), SPAN_NOTICE("You start sinking the head of a [kind]."))
 	if(!do_after(user, dug_underground_dig_time(user, MINE_HEAD_DIG_TIME), here) || get_turf(user) != here || storey_of(user) != storey)
 		return TRUE
-	var/obj/item/stack/material/wood/W = mine_head_timber(user)
+	var/obj/item/stack/material/woodplank/W = mine_head_timber(user)
 	problem = mine_head_site_problem(here, flavor, storey) || (W ? null : "You need [MINE_HEAD_TIMBER] wood planks in hand to timber the shaft.")
 	if(problem)
 		to_chat(user, SPAN_WARNING(problem))

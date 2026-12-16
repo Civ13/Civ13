@@ -73,6 +73,9 @@ class MineHeads(unittest.TestCase):
         # Checked again after the wait, then the timber is used.
         self.assertLess(dig.index('do_after('), dig.rindex('mine_head_site_problem(here, flavor, storey)'))
         self.assertLess(dig.rindex('mine_head_site_problem(here, flavor, storey)'), dig.index('W.use(MINE_HEAD_TIMBER)'))
+        # Timber is planks: /obj/item/stack/material/wood is logs.
+        timber = proc(self.heads, '/proc/mine_head_timber(')
+        self.assertIn('obj/item/stack/material/woodplank/W in list(user.l_hand, user.r_hand)', timber)
         site = proc(self.heads, '/proc/mine_head_site_problem(')
         self.assertIn('flavor == "pit" ? MINE_HEAD_SPACING_PIT : MINE_HEAD_SPACING', site)
         self.assertIn('#define MINE_HEAD_SPACING_PIT 15', self.heads)
