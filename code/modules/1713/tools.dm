@@ -536,7 +536,9 @@
 		if (storey_refusal)
 			to_chat(user, SPAN_WARNING(storey_refusal))
 			return
-	else if (input == "Mine Head")
+	// The choices are carried out apart from the storey check above, so a cellar
+	// can still widen, dig steps, sink a mine head or tunnel from its lowest floor.
+	if (input == "Mine Head")
 		mine_head_dig_offer(user, null) // persistence/mine_heads.dm
 		return
 	else if (input == "Cellar Steps")
