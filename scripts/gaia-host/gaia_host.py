@@ -2772,6 +2772,7 @@ class GroupWatch:
         self.shard_group = shard_group or shard_group_module()
         self.path = str(path)
         self.error = None
+        self.others = []  # every GroupWatch the same service serves (group_hosts fills it)
         self.stamp = self.file_stamp()
         self.load()
 
@@ -2785,6 +2786,9 @@ class GroupWatch:
     def load(self):
         signature = self.signature()
         group = self.shard_group.load_group(self.path)
+        if self.others:
+            # A reload must not take a port, root or group id another served group already has.
+            self.shard_group.check_groups_together([group] + [w.group for w in self.others if w is not self])
         hosts = [host for _, host in self.shard_group.hosts(group)]
         # If load_group persisted automatically allocated ports, the next reload
         # will pair the report with the final config bytes.
@@ -2861,6 +2865,10 @@ def group_hosts(paths):
         hosts += watch.hosts
         supervisors.append(watch.supervise)
         watches.append(watch)
+    if watches:
+        watches[0].shard_group.check_groups_together([watch.group for watch in watches])
+        for watch in watches:
+            watch.others = watches
     return hosts, supervisors, watches
 
 

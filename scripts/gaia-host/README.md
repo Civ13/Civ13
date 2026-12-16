@@ -242,6 +242,14 @@ settings set in the group config (`freeze_idle_minutes`, `wake_min_free_mb`,
 regions; with only `--group` and no `--config`, the doorman port and bind come
 from the first group.
 
+Several games on one host: give `serve` one `--group` per game (for example a TDM
+group and a Persistence group), each with its own ports. The service refuses to
+start, and a changed group file is not taken, when two groups share a group id,
+a root folder or any port (game, transfer, standby, relay or relay control), or
+name different `doorman_port`s, since one service runs one doorman. The
+low-memory checks already count every world on the machine, so the groups share
+one memory budget.
+
 Every 30 seconds the service also starts any of the group's transfer agents or
 its coordinator that is not running. They stay up while their region sleeps or
 is cold, so travellers to it are journaled and handed over when it wakes.

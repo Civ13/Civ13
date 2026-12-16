@@ -685,6 +685,45 @@ def check_group(group, path):
     return group
 
 
+def listening_ports(group):
+    """Every port this group's worlds and helpers listen on, port -> what it is. The doorman
+    port is left out: one host service runs one doorman for all its groups."""
+    ports = {}
+    for region in group['regions']:
+        for key, label in (('port', 'game'), ('transfer_port', 'transfer'), ('standby_port', 'standby')):
+            if type(region.get(key)) is int:
+                ports[region[key]] = '%s %s port' % (region['id'], label)
+    if group.get('relay_port'):
+        ports[group['relay_port']] = 'relay port'
+        ports[group['relay_control_port']] = 'relay control port'
+    return ports
+
+
+def check_groups_together(groups):
+    """Val (2026-12-15): one host may run several games at once (TDM, Persistence and Pocket
+    Stronghold side by side), each lobby on its own port. Refuse groups that cannot share
+    one host service: the same group id or root, a port two groups both use, or different
+    doorman ports (the service runs one doorman)."""
+    seen_ids, seen_roots, seen_ports, doormen = {}, {}, {}, set()
+    for group in groups:
+        name = group['group']
+        if name in seen_ids:
+            raise ValueError('two group configs are both group %s' % name)
+        seen_ids[name] = group
+        root = str(Path(group['root']).resolve())
+        if root in seen_roots:
+            raise ValueError('groups %s and %s share the root %s' % (seen_roots[root], name, root))
+        seen_roots[root] = name
+        doormen.add(group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port']))
+        for port, label in listening_ports(group).items():
+            if port in seen_ports:
+                other, other_label = seen_ports[port]
+                raise ValueError('port %d is both group %s %s and group %s %s' % (port, other, other_label, name, label))
+            seen_ports[port] = (name, label)
+    if len(doormen) > 1:
+        raise ValueError('groups served together must use one doorman_port, not %s' % ', '.join(str(p) for p in sorted(doormen)))
+
+
 def resolve_standby_ports(group):
     """Give every region a standby port no other port of the group uses.
 
