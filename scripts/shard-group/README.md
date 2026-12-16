@@ -29,9 +29,12 @@ python scripts/shard-group/shard_group.py --config group.json stop|restart [--re
   A map path inside the repository is used as is; an absolute path is copied to
   `maps/regions/<id>.dmm` in that region's worktree.
 - `start` and `restart` refresh the region against its permitted update target.
-  In a persistent group the mainland follows the configured ref, and its live
-  build is the ceiling for every other region. A first start needs a verified
-  target; start the mainland first when bringing up a new persistent group.
+  In a group with a Gateway, the Gateway follows the configured ref and every
+  other region builds exactly its installed build (see **Gateway version
+  authority**). In a persistent group without one the mainland follows the
+  configured ref and its live build is the ceiling for every other region. A
+  first start needs a verified target; start the Gateway (or the mainland)
+  first when bringing up a new group.
 - `start`, `stop` and `restart` reuse the host logic of
   [gaia-host](../gaia-host/README.md): one detached worker per action, progress
   in `data/shard-host/operation.json`, save-and-stop through the lifecycle
@@ -665,7 +668,20 @@ region is in `<root>/.maintenance/state.json`, `maintenance-status` and the
 group status; the launcher's **Daily maintenance...** sets it and **Run daily
 maintenance now** starts a run at once.
 
-**Mainland build ceiling:** The mainland (Gaia in the Earth group) can advance
+**Gateway version authority:** In a group with a `GATEWAY` region (the front
+door when it is one), the Gateway is the only region that follows the
+configured revision. Every other region, the mainland and the Barracks
+included, builds exactly the Gateway's installed build, never a newer or
+different one, and waits while the Gateway is updating or has no verified
+build. Daily maintenance updates the Gateway first, on its own port; if it does
+not come up on the pinned build, no other region changes in that run. **Match
+gateway build** brings every other region, the mainland included, to the
+Gateway's running build and leaves the Gateway running. A group without a
+Gateway keeps the mainland ceiling below. `compile_source_region` still opts
+a group into one shared compile checkout, but it no longer picks whose build
+the others follow when a Gateway exists.
+
+**Mainland build ceiling (groups without a Gateway):** The mainland (Gaia in the Earth group) can advance
 to the configured revision. A persistent group's other regions check the
 mainland's live lifecycle reply against the verified active DreamDaemon
 artifact and build that revision, not the source checkout, a staged artifact
@@ -887,7 +903,8 @@ needs about 1 GB for a few minutes. The state is in `<root>/.validator/state.jso
 
 Add `"compile_source_region": "<region id>"` to share one compile checkout.
 For Persistence it must be the mainland; for TDM it must be the Barracks.
-This changes where the existing launcher/CLI build actions compile, not how
+In a group with a Gateway every region compiles the Gateway's installed build
+in that checkout (**Gateway version authority** above). This changes where the existing launcher/CLI build actions compile, not how
 they start a server or how they save a region. See the
 [operator migration and rollback plan](../../docs/shared-region-compiles.md).
 

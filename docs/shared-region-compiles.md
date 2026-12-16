@@ -2,6 +2,11 @@
 
 ## Invariants
 
+- Gateway version authority (Val, 2026-12-15): mainland syncing is
+  deprecated. In a group with a Gateway, every region compiles exactly the
+  Gateway's installed build, and maintenance updates the Gateway first. The
+  `compile_source_region` lines below describe groups without a Gateway and
+  the shared checkout itself, which the key still turns on.
 - Aurora / Earth: `"compile_source_region": "gaia"`. Gaia is the mainland.
   Gaia advances through its existing update flow. Other regions build at
   Gaia's verified commit, or an explicitly pinned compatible Match Gaia /

@@ -482,6 +482,57 @@ class GroupWatchTests(unittest.TestCase):
         self.assertEqual([1721, 1790], sorted(door.instances))
 
 
+class SeveralGroupsTests(unittest.TestCase):
+    """Val (2026-12-15): one host service runs several games at once (TDM, Persistence, Pocket
+    Stronghold), each on its own ports, behind one doorman."""
+    setUp = GroupWatchTests.setUp
+    tearDown = GroupWatchTests.tearDown
+
+    def second(self, **changes):
+        other = dict(self.group, group='tdm', root=str(self.base / 'tdm'), relay_port=1760, gate='barracks',
+                     regions=[{'id': 'barracks', 'name': 'Barracks', 'kind': 'BARRACKS', 'port': 1750, 'map': 'maps/small/tiny.dmm'},
+                              {'id': 'battle', 'name': 'Battle', 'kind': 'BATTLE', 'port': 1751, 'map': 'maps/small/tiny.dmm'}])
+        other.update(changes)
+        path = self.base / ('%s.json' % other['group'])
+        path.write_text(json.dumps(other))
+        return other, path
+
+    def test_two_games_on_their_own_ports_are_served_together(self):
+        gaia_host = shard_group.gaia_host
+        other, path = self.second()
+        hosts, _supervisors, watches = gaia_host.group_hosts([str(self.path), str(path)])
+        self.assertEqual([1720, 1721, 1750, 1751], sorted(h.config['port'] for h in hosts))
+        self.assertTrue(all(w.others == watches for w in watches))
+
+    def test_groups_that_cannot_share_a_service_are_refused(self):
+        gaia_host = shard_group.gaia_host
+        cases = {
+            'port 1730 is both group earth relay port': dict(relay_port=1729),  # 1729/1730 overlap earth's relay
+            'both group earth': dict(group='earth'),
+            'share the root': dict(root=str(self.base / 'regions')),
+            'one doorman_port': dict(doorman_port=1799),
+        }
+        for message, changes in cases.items():
+            with self.subTest(message=message):
+                _other, path = self.second(**changes)
+                with self.assertRaisesRegex(ValueError, message):
+                    gaia_host.group_hosts([str(self.path), str(path)])
+
+    def test_a_reload_that_would_take_another_groups_port_keeps_the_old_ports(self):
+        gaia_host = shard_group.gaia_host
+        import doorman
+        other, path = self.second()
+        hosts, _supervisors, watches = gaia_host.group_hosts([str(self.path), str(path)])
+        door = doorman.Doorman(hosts, base.FakeMachine(), clock=lambda: 0.0, wall=lambda: 0.0, groups=watches)
+        other['regions'][1]['standby_port'] = 1721  # earth's north game port
+        path.write_text(json.dumps(other, indent=2))
+        with mock.patch('builtins.print') as printed:
+            door.reload_groups()
+        self.assertIn('port 1721 is both group', printed.call_args[0][0])
+        self.assertEqual([1720, 1721, 1750, 1751], sorted(door.instances))
+        self.assertNotEqual(1721, watches[1].group['regions'][1].get('standby_port'), 'the served group keeps its old ports')
+
+
 class ReloadGroupSourceTests(unittest.TestCase):
     """The world's side: a running region takes the new directory without a restart."""
 

@@ -33,6 +33,7 @@ on:
       - 'code/game/mob/groups/factions.dm'
       - 'tests/character_discoveries/test_discoveries.py'
       - 'tests/tgui/**'
+      - 'scripts/tgui_build.py'
       - '.github/workflows/tgui.yml'
   push:
     branches: [master]
@@ -65,7 +66,9 @@ jobs:
           python3 -B -m unittest discover -s tests/character_discoveries -p 'test_*.py' -v
           node tests/tgui/bootstrap.test.cjs
       - name: Check generated assets match source
-        run: git diff --exit-code -- UI/tgui tgui/THIRD_PARTY.md
+        run: |
+          git diff --exit-code -- UI/tgui tgui/THIRD_PARTY.md
+          python3 -B scripts/tgui_build.py check
       - name: Real Chromium production smoke using runner browser
         run: |
           export CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
