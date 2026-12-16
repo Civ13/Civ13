@@ -5864,6 +5864,31 @@ class Ps13GroupTests(unittest.TestCase):
         self.assertEqual('#include "code/world.dm"\r\n', (fort / 'region.dme').read_bytes().decode())
         self.assertFalse((lobby / 'cfg' / 'fortress.json').exists(), 'the lobby has no fortress site')
         self.assertNotIn('ENABLE_GENERATION', (lobby / 'cfg' / 'config.txt').read_text())
+        self.assertIn('FORTRESS_ROLE lobby', (lobby / 'cfg' / 'config.txt').read_text().splitlines())
+        self.assertIn('FORTRESS_ROLE fort', config.splitlines())
+        self.assertIn('FORTRESS_PUBLIC_ADDRESS 203.0.113.5', config.splitlines())
+
+    def test_a_lent_slot_keeps_the_fortress_the_host_gave_it(self):
+        group = self.load(fort_site=None)
+        region = group['regions'][1]
+        self.assertTrue(shard_group.ps13_slots.is_slot(region))
+        path = self.base / 'fort1'
+        (path / 'cfg').mkdir(parents=True)
+        (path / 'cfg' / 'fortress.json').write_text('{"fortress_id": "a1b2c3d4"}')
+        shard_group.ps13_config(group, region, path)
+        self.assertEqual('{"fortress_id": "a1b2c3d4"}', (path / 'cfg' / 'fortress.json').read_text(),
+                         'an update never takes a lent fortress away from its slot')
+
+    def test_every_ps13_region_gets_the_shared_fortress_link_token(self):
+        group = self.load()
+        tokens = set()
+        for region in group['regions']:
+            path = self.base / region['id']
+            path.mkdir(parents=True)
+            shard_group.write_region_files(group, region, path)
+            tokens.add((path / 'config' / 'fortress-link-token.txt').read_text().strip())
+        self.assertEqual(1, len(tokens))
+        self.assertRegex(tokens.pop(), r'^[0-9a-f]{32}$', 'PS13 takes 32 hex characters')
 
     def test_the_lobby_is_the_version_authority_even_when_the_group_does_not_save(self):
         self.assertEqual('lobby', shard_group.version_authority(self.load(persistent=False)))

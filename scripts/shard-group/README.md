@@ -224,6 +224,30 @@ Civ13-only switches (`mines`, `ruins`, `edge_travel_oceans`, `vehicle_lock_hando
 transfer ports, gateway verified access, `compile_source_region`) are refused. A PS13 group can run
 next to Civ13 groups in one host service; the host service README (`scripts/gaia-host/README.md`, "Several games on one host") lists the clash checks.
 
+### Fortress slots (Fortress Mode)
+
+Every PS13 world's `cfg/config.txt` gets `FORTRESS_ROLE lobby` or `FORTRESS_ROLE fort`, and
+`FORTRESS_PUBLIC_ADDRESS` set to the group's `public_host`, the address players are sent to between
+worlds. A `PS13_FORT` region with no `"site"` is a slot that the host lends to the lobby's
+fortresses, one at a time (`ps13_slots.py`). Every host service pass (about every 30 seconds):
+
+1. The host asks the lobby for its fortress store (lifecycle action `fortresses`) and tells it how
+   many fortresses fit in free memory, at about 700 MB each. The lobby shows that to admins as
+   the recommended limit.
+2. While fewer fortresses run than the lobby's limit, the first fortress in its queue gets a free
+   slot. The slot's `cfg/fortress.json` is written from the fortress record (its site, its roster
+   and whether it is public, plus the lobby's port), and its saved world goes into
+   `data/world_save/current`. Then the slot starts, and the lobby hears `loading`, and later
+   `running` with the port, and sends the waiting players there.
+3. A slot that has been empty for 10 minutes, or that sleeps, is stopped. Stopping saves it. Its
+   world save is copied back to `data/fortresses/<id>/save/` in the lobby, and the lobby hears
+   `parked`. A slot that doesn't come up in 20 minutes puts its fortress back in the queue.
+   Lowering the limit never stops a running fortress.
+
+Slot records are kept in `<root>/fortress-slots/<region>.json`. All PS13 regions share
+`config/fortress-link-token.txt`, which the lobby uses to push roster changes to a running slot
+straight away. A slot with a `"site"` keeps that fixed fortress and is never lent.
+
 ## The live group (Gaia)
 
 Gaia itself can be a region: set `"live": true` on its group, which allows
