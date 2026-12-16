@@ -3,7 +3,9 @@
 // The old northern remedy (the "annedda" that cured Cartier's crew in 1536):
 // pine needles and the green inner bark boiled in water.
 //
-// - Strip a living pine, in grab intent with an empty hand: after a short
+// - Strip a living pine with a knife (any intent but harm, like willow bark),
+//   or with the pine's right-click Strip Needles and Bark verb (grab intent
+//   with an empty hand climbs trees, tree_climbing.dm): after a short
 //   wait you get PINE_STRIP_HANDFULS handfuls of pine bark and needles. The
 //   same tree can be stripped again after PINE_STRIP_WAIT (runtime only,
 //   world_time_stamps.dm). Pines stay green all year, so this works in winter.
@@ -40,30 +42,41 @@
 /obj/structure/wild/tree/live_tree/proc/pine_strip_wait(mob/living/human/H)
 	return do_after(H, PINE_STRIP_TIME, src)
 
-// An empty hand on a pine in grab intent (wild.dm). TRUE when it was handled.
-// Gorillamen keep their own leaf foraging.
-/// Handles a player stripping needles and bark from a pine tree with grab intent. Returns TRUE if handled.
-/proc/pine_strip_attack_hand(obj/structure/wild/W, mob/user)
-	if (!istype(W, /obj/structure/wild/tree/live_tree/pine) || !ishuman(user) || user.a_intent != I_GRAB)
+// A knife on a pine, any intent but harm (wild.dm tree/attackby). TRUE when it
+// was handled. willow_bark_tool is the same knife list willows take.
+/// Handles a player stripping needles and bark from a pine tree with a knife. Returns TRUE if handled.
+/proc/pine_strip_attackby(obj/structure/wild/W, obj/item/I, mob/user)
+	if (!istype(W, /obj/structure/wild/tree/live_tree/pine) || !ishuman(user) || user.a_intent == I_HARM || !willow_bark_tool(I))
 		return FALSE
-	var/mob/living/human/H = user
-	if (H.gorillaman)
-		return FALSE
-	var/obj/structure/wild/tree/live_tree/P = W
+	pine_strip_by(W, user, I)
+	return TRUE
+
+/obj/structure/wild/tree/live_tree/pine/verb/strip_pine_verb()
+	set name = "Strip Needles and Bark"
+	set category = null
+	set src in view(1)
+	if (!ishuman(usr) || !usr.Adjacent(src) || usr.incapacitated())
+		return
+	pine_strip_by(src, usr)
+
+/// Strips needles and inner bark from pine P for H, by hand or with knife I (kept in hand through the wait).
+/proc/pine_strip_by(obj/structure/wild/tree/live_tree/pine/P, mob/living/human/H, obj/item/I = null)
+	H.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 	if (!P.pine_strippable())
 		to_chat(H, SPAN_NOTICE("\The [P] is dead. Its needles and bark are no good for tea."))
-		return TRUE
+		return
 	if (P.pine_stripped_recently())
 		to_chat(H, SPAN_NOTICE("\The [P] has already been stripped. Try another pine, or come back later."))
-		return TRUE
+		return
 	H.visible_message(SPAN_NOTICE("[H] starts stripping needles and inner bark from \the [P]."), SPAN_NOTICE("You start stripping needles and green inner bark from \the [P]."))
 	if (!P.pine_strip_wait(H) || QDELETED(P) || QDELETED(H) || !P.pine_strippable() || P.pine_stripped_recently() || !H.Adjacent(P))
-		return TRUE
+		return
+	if (I && (QDELETED(I) || H.get_active_hand() != I))
+		return
 	P.pine_stripped_at = world.time
 	var/obj/item/stack/pine_needles/N = new(get_turf(H), PINE_STRIP_HANDFULS, FALSE)
 	H.put_in_hands(N)
 	to_chat(H, SPAN_NOTICE("You strip some pine needles and inner bark. Boil them in water for a tea that keeps scurvy away."))
-	return TRUE
 
 /obj/item/stack/pine_needles
 	name = "pine bark and needles"

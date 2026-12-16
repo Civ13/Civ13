@@ -41,7 +41,12 @@ class PineTeaSourceTests(unittest.TestCase):
         self.assertIn('icon_state = "pine_needles"', self.source)
 
     def test_hooks(self):
-        self.assertIn('if (pine_strip_attack_hand(src, user)) // pine_tea.dm', read('code/game/objects/structures/wild.dm'))
+        wild = read('code/game/objects/structures/wild.dm')
+        # Grab intent with an empty hand climbs trees, so pines strip with a knife;
+        # the hook runs before the plain knife chop.
+        self.assertLess(wild.index('if (pine_strip_attackby(src, W, user)) // pine_tea.dm'), wild.index('if (is_tool(W, TOOL_KNIFE))', wild.index('/obj/structure/wild/tree/attackby')))
+        self.assertNotIn('pine_strip_attack_hand', wild)
+        self.assertIn('set name = "Strip Needles and Bark"', self.source)
         oven = read('code/game/objects/structures/kitchen/oven.dm')
         # Brewing runs before the salt step boils the water away.
         self.assertLess(oven.index('I.reagents.brew_pine_tea()'), oven.index('I.reagents.del_reagent("water")'))
