@@ -186,7 +186,10 @@ PS13_KINDS = ('PS13_LOBBY', 'PS13_FORT')
 GAME_PROFILES = {
     'civ13': {'dme': 'civ13.dme', 'config_dir': 'config', 'maps': True, 'kinds': KINDS, 'prebuild': ()},
     'ps13': {'dme': 'tgstation.dme', 'config_dir': 'cfg', 'maps': False, 'kinds': PS13_KINDS,
-             'prebuild': ('tgui', 'storeys')},
+             'prebuild': ('tgui', 'storeys'),
+             # Gitignored files the prebuild writes that the world reads at run time. A build made
+             # in the staging or shared tree hands them over with the .dmb (copy_prebuilt).
+             'prebuilt': ('tgui/public/*.bundle.*', '_maps/**/*.storeys.dmm')},
 }
 PREBUILD_SECONDS = 1800  # a first tgui build installs its packages
 # Civ13-only group switches a PS13 group must leave off.
@@ -2060,6 +2063,7 @@ class RegionHost(Host):
                     folder = self.staged_output_dir(artifact)
                     gaia_host.remove_file(self.staged_file)
                     publish_compile_outputs(path, folder)
+                    copy_prebuilt(group, path, folder)
                     for name in STAGED_OUTPUTS:
                         stat = (folder / name).stat()
                         artifact[name.rsplit('.', 1)[1]] = [stat.st_size, stat.st_mtime_ns]
@@ -2601,7 +2605,10 @@ class RegionHost(Host):
             if record.get('revision') != revision:
                 return False
             if shared:
-                return publish_compile_outputs(source, self.repo, validate=still_ready)
+                if not publish_compile_outputs(source, self.repo, validate=still_ready):
+                    return False
+                copy_prebuilt(group, source, self.repo)
+                return True
             if not still_ready():
                 return False
         guarded = bounded or oceanic or shared_compiles(group)
@@ -2623,6 +2630,7 @@ class RegionHost(Host):
                 self.require_ocean_update_ready(group, revision)
             for name, temporary in copies:
                 os.replace(temporary, self.repo / name)
+            copy_prebuilt(group, source, self.repo)
         finally:
             for _name, temporary in copies:
                 temporary.unlink(missing_ok=True)
@@ -3503,6 +3511,7 @@ class RegionHost(Host):
                 if self.platform.listening(self.config['port']):
                     raise RuntimeError('the region started during the compile; not installing')
                 publish_compile_outputs(build, path)
+                copy_prebuilt(group, build, path)
         self.record_build(revision, DMB_SLOTS[0])
         self.record(phase='compiled', revision=revision, map=region.get('map'))
 
@@ -3704,6 +3713,29 @@ def prebuild_tree(group, path, platform):
     code, out = platform.run(argv, cwd=path, timeout=PREBUILD_SECONDS, low_priority=True, env=env)
     if code != 0:
         raise RuntimeError('build step %s failed: %s' % (' '.join(targets), out.strip()[-300:]))
+
+
+def copy_prebuilt(group, source, destination):
+    """Copy the files the game's prebuild wrote in source (GAME_PROFILES prebuilt: PS13's tgui
+    bundles and storey maps) into destination, beside the .dmb handed over from there. They are
+    gitignored, so a region checkout never has them: without them a PS13 fortress slot found no
+    storey map and fell back to a map with no surface (2026-12-16). Returns the copied paths."""
+    copied = []
+    source, destination = Path(source), Path(destination)
+    if source.resolve() == destination.resolve():
+        return copied
+    for pattern in game_profile(group).get('prebuilt', ()):
+        for item in sorted(source.glob(pattern)):
+            if not item.is_file():
+                continue
+            relative = item.relative_to(source)
+            target = destination / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_name(target.name + '.staged')
+            shutil.copy2(item, temporary)
+            os.replace(temporary, target)
+            copied.append(relative.as_posix())
+    return copied
 
 
 def ps13_config(group, region, path):
