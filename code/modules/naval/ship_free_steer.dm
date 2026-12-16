@@ -30,9 +30,13 @@
 /obj/structure/vehicleparts/axis/ship/steer_on()
 	if (!free_steer || !isturf(loc) || transforming_vehicle)
 		return FALSE
-	if (driver && !driver.client && !steer_any_driver)
+	if (steer_agent_driver())
 		return FALSE
 	return vehicle_offset_drives()
+
+/// Returns TRUE when a driver with no player keeps her on quarter turns.
+/obj/structure/vehicleparts/axis/ship/proc/steer_agent_driver()
+	return driver && !driver.client && !steer_any_driver
 
 // The turn keys of a driver aboard, else her rudder, at a ship's rate.
 /obj/structure/vehicleparts/axis/ship/steer_turn_way()
@@ -82,8 +86,8 @@
 /// Returns the helm panel's rudder row for a ship that steers freely.
 /obj/structure/vehicleparts/shipwheel/proc/rudder_row()
 	var/obj/structure/vehicleparts/axis/ship/S = ship
-	// Under tow she cannot steer herself, so the turn buttons stay.
-	if (!istype(S) || !S.free_steer || S.tow_out || S.tow_in || S.vehicle_offset_has_trailer())
+	// Under tow or with an agent at the keys she makes quarter turns, so the turn buttons stay.
+	if (!istype(S) || !S.free_steer || S.tow_out || S.tow_in || S.vehicle_offset_has_trailer() || S.steer_agent_driver())
 		return null
 	var/list/buttons = list()
 	var/list/orders = HULL_RUDDER_ORDERS
@@ -94,7 +98,7 @@
 /// Sets the rudder from the helm panel for user. Returns TRUE when it changed.
 /obj/structure/vehicleparts/shipwheel/proc/wheel_set_rudder(mob/user, value)
 	var/obj/structure/vehicleparts/axis/ship/S = ship
-	if (!istype(S) || !S.free_steer || S.tow_out || S.tow_in || S.vehicle_offset_has_trailer() || !S.set_rudder(value))
+	if (!istype(S) || !S.free_steer || S.tow_out || S.tow_in || S.vehicle_offset_has_trailer() || S.steer_agent_driver() || !S.set_rudder(value))
 		return FALSE
 	to_chat(user, "You put the rudder [lowertext(S.rudder_text())].")
 	if (S.rudder && !(S.moving && S.currentspeed > 0))

@@ -106,7 +106,10 @@
 		return ..()
 	offset_turn = null
 	offset_turn_by = null
-	return ..()
+	. = ..()
+	// An ordered turn (wheel or tow) squares her free heading on her new facing.
+	if (. && steer_heading != null && (tdir == "left" || tdir == "right"))
+		steer_square()
 
 // Makes the held turn, now that she is square (or back on whole tiles).
 /// Carries out any pending ship turn immediately. Returns the result of the turn.

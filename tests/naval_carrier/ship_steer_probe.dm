@@ -134,7 +134,7 @@ var/naval_runtime_error = FALSE
 	// ---- Agents ----
 	var/mob/living/human/naval_probe/agent/A = new(locate(40, 11, 2))
 	S.driver = A
-	naval_check(!S.steer_on(), "an agent at the keys keeps her quarter turns")
+	naval_check(!S.steer_on() && !W.rudder_row(), "an agent at the keys keeps her quarter turns and the turn buttons")
 	S.driver = null
 
 	// ---- Under tow ----
@@ -159,7 +159,17 @@ var/naval_runtime_error = FALSE
 	S.ship_offset_movementloop()
 	naval_unwatched = FALSE
 	S.movement_processes = processes
-	naval_check(isnull(S.steer_heading) && !S.steer_drawn, "with nobody near she squares to her facing for the tile loop ([S.steer_heading]])")
+	naval_check(isnull(S.steer_heading) && !S.steer_drawn, "with nobody near she squares to her facing for the tile loop ([S.steer_heading])")
+
+	// ---- Ordered turn ----
+	S.moving = FALSE
+	S.currentspeed = 0
+	S.offset_coast = 0
+	S.steer_heading = 20
+	S.steer_float = 20
+	var/before = S.dir
+	S.do_matrix(S.dir, turn(S.dir, -90), "right")
+	naval_check(S.dir != before && isnull(S.steer_heading), "a wheel or tow turn squares her heading on her new facing ([S.dir], [S.steer_heading])")
 
 /proc/naval_run()
 	try
