@@ -32,6 +32,9 @@
 		return FALSE
 	if (!vehicle_offset_drives())
 		vehicle_offset_settle()
+		// The tile loop sails her by her facing, so a free heading is dropped.
+		if (steer_heading != null)
+			steer_square()
 		ship_offset_turn_now()
 		if (!moving)
 			offset_coast = 0
@@ -98,6 +101,9 @@
 		offset_turn = tdir
 		offset_turn_by = user
 		return TRUE
+	// Her free heading's own quarter turn leaves a held wheel turn waiting.
+	if (steer_quartering)
+		return ..()
 	offset_turn = null
 	offset_turn_by = null
 	return ..()

@@ -82,7 +82,8 @@
 /// Returns the helm panel's rudder row for a ship that steers freely.
 /obj/structure/vehicleparts/shipwheel/proc/rudder_row()
 	var/obj/structure/vehicleparts/axis/ship/S = ship
-	if (!istype(S) || !S.free_steer)
+	// Under tow she cannot steer herself, so the turn buttons stay.
+	if (!istype(S) || !S.free_steer || S.tow_out || S.tow_in || S.vehicle_offset_has_trailer())
 		return null
 	var/list/buttons = list()
 	var/list/orders = HULL_RUDDER_ORDERS
@@ -93,7 +94,7 @@
 /// Sets the rudder from the helm panel for user. Returns TRUE when it changed.
 /obj/structure/vehicleparts/shipwheel/proc/wheel_set_rudder(mob/user, value)
 	var/obj/structure/vehicleparts/axis/ship/S = ship
-	if (!istype(S) || !S.free_steer || !S.set_rudder(value))
+	if (!istype(S) || !S.free_steer || S.tow_out || S.tow_in || S.vehicle_offset_has_trailer() || !S.set_rudder(value))
 		return FALSE
 	to_chat(user, "You put the rudder [lowertext(S.rudder_text())].")
 	if (S.rudder && !(S.moving && S.currentspeed > 0))

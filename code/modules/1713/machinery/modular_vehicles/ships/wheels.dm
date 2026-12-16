@@ -114,7 +114,7 @@
 			spamtimer = world.time + 20
 	if (href_list["set_rudder"])
 		if (wheel_set_rudder(user, href_list["set_rudder"]))
-			spamtimer = world.time + 5
+			spamtimer = max(spamtimer, world.time + 5)
 	if (href_list["set_reversed"])
 		if (!reversed)
 			to_chat(user, "You reverse the [ship].")

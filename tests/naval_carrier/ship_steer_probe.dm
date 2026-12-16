@@ -25,8 +25,9 @@ var/naval_research_done = FALSE
 /mob/living/human/naval_probe/New()
 	return
 // Nobody has a client here: a player is always near.
+var/naval_unwatched = FALSE
 /datum/vehicle_offset/axis/watched()
-	return TRUE
+	return !naval_unwatched
 var/naval_failures = 0
 var/naval_runtime_error = FALSE
 /proc/naval_check(condition, label)
@@ -135,6 +136,30 @@ var/naval_runtime_error = FALSE
 	S.driver = A
 	naval_check(!S.steer_on(), "an agent at the keys keeps her quarter turns")
 	S.driver = null
+
+	// ---- Under tow ----
+	S.tow_in = new /datum
+	naval_check(!W.rudder_row() && !W.wheel_set_rudder(null, 0) && S.rudder == -2, "under tow the helm keeps its turn buttons")
+	S.tow_in = null
+
+	// ---- Held wheel turn ----
+	S.offset_turn = "left"
+	S.steer_quartering = TRUE
+	S.do_matrix(S.dir, S.dir, "none")
+	S.steer_quartering = FALSE
+	naval_check(S.offset_turn == "left", "her own quarter turn keeps a wheel turn held for the next square")
+	S.offset_turn = null
+
+	// ---- Nobody watching ----
+	S.moving = TRUE
+	S.currentspeed = 1
+	var/processes = S.movement_processes
+	S.movement_processes = 0
+	naval_unwatched = TRUE
+	S.ship_offset_movementloop()
+	naval_unwatched = FALSE
+	S.movement_processes = processes
+	naval_check(isnull(S.steer_heading) && !S.steer_drawn, "with nobody near she squares to her facing for the tile loop ([S.steer_heading]])")
 
 /proc/naval_run()
 	try
