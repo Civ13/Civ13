@@ -18,8 +18,10 @@ var/global/list/sun_mast_casters // lazy (GLOBALS RULE)
 	var/tmp/obj/effect/sun_tree_shadow/sun_shadow_shown = null
 	var/tmp/atom/movable/sun_shadow_holder = null
 
-/obj/structure/vehicleparts/movement/sail/persistence_runtime_var(key)
-	return key == "sun_shadow_shown" || key == "sun_shadow_holder" || ..()
+/// Draws a restored mast's shadow once its saved fields are back.
+/obj/structure/vehicleparts/movement/sail/after_load()
+	..()
+	sun_mast_shadow_update()
 
 /// Returns what draws this mast on the map: the mast on a deck, the frame it is fitted to, or null.
 /obj/structure/vehicleparts/movement/sail/proc/sun_shadow_drawer()

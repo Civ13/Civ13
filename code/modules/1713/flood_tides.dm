@@ -12,8 +12,8 @@
 // flood effect (wading, crops, wells, fires, things afloat, the drawing) reads
 // it through flood_depth_at(). Nothing loops over the map.
 
-#define SEA_TIDE_HALF_DAY 62.1        // Real minutes from one high water to the next (12 h 25 m of game time).
-#define SEA_TIDE_MONTH 3543.6         // Real minutes in a lunar month of game days (29.53 days of 2 hours).
+#define SEA_TIDE_HALF_DAY 621         // Real tenths of a minute from one high water to the next (12 h 25 m of game time).
+#define SEA_TIDE_MONTH 35436          // Real tenths of a minute in a lunar month of game days (29.53 days of 2 hours).
 #define SEA_TIDE_AMPLITUDE 0.6        // Levels above and below mean sea level at an average tide.
 #define SEA_TIDE_SPRING 0.3           // Share the amplitude grows at springs and shrinks at neaps.
 #define SEA_TIDE_CAP 1.0              // No tide reaches land above this level.
@@ -35,15 +35,22 @@
 		return 0
 	return isnum(map.tide_amplitude) ? max(0, map.tide_amplitude) : SEA_TIDE_AMPLITUDE
 
+/// Returns real tenths of a minute since the calendar's start, modulo the whole number span.
+/proc/sea_tide_tenths_mod(span)
+	// Whole-number spans keep (day * 14400) mod span exact across day boundaries.
+	var/list/now = world_calendar_now()
+	var/day_part = world_calendar_fmod(world_calendar_fmod(now[1], span) * world_calendar_fmod(14400, span), span)
+	return world_calendar_fmod(day_part + now[2] / 60, span)
+
 /// Returns the phase of the tide now in degrees: 0 at high water, 180 at low water.
 /proc/sea_tide_phase()
 	var/longitude = map && isnum(map.world_longitude) ? map.world_longitude : 0
-	return orbit_heading_normal(360 * world_calendar_minutes_mod(SEA_TIDE_HALF_DAY) / SEA_TIDE_HALF_DAY + longitude * 2)
+	return orbit_heading_normal(360 * sea_tide_tenths_mod(SEA_TIDE_HALF_DAY) / SEA_TIDE_HALF_DAY + longitude * 2)
 
 /// Returns how strong the tides run now: 1 + SEA_TIDE_SPRING at springs, 1 - SEA_TIDE_SPRING at neaps.
 /proc/sea_tide_spring_factor()
 	// Springs twice a lunar month, at new and full moon.
-	return 1 + SEA_TIDE_SPRING * cos(720 * world_calendar_minutes_mod(SEA_TIDE_MONTH) / SEA_TIDE_MONTH)
+	return 1 + SEA_TIDE_SPRING * cos(720 * sea_tide_tenths_mod(SEA_TIDE_MONTH) / SEA_TIDE_MONTH)
 
 /// Returns the sea's level now in levels above mean sea level.
 /proc/sea_tide_level_now()
@@ -167,7 +174,7 @@
 	if (!map || !map.river_flood() || sea_tide_amplitude() <= 0)
 		return null
 	var/phase = sea_tide_phase()
-	var/minutes_per_degree = SEA_TIDE_HALF_DAY / 360
+	var/minutes_per_degree = SEA_TIDE_HALF_DAY / 3600
 	var/springs = sea_tide_spring_factor()
 	var/kind = springs >= 1 + SEA_TIDE_SPRING * 0.7 ? "spring " : (springs <= 1 - SEA_TIDE_SPRING * 0.7 ? "neap " : "")
 	if (phase < 15 || phase > 345)

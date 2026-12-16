@@ -84,6 +84,14 @@ var/tide_runtime_error = FALSE
 	world_calendar_test_now = list(0, 531540)
 	var/neap = sea_tide_spring_factor()
 	tide_check(neap < 0.75, "a quarter month later the tides are neaps ([neap])")
+	world_calendar_test_now = list(37, 863990)
+	var/before_midnight = sea_tide_phase()
+	world_calendar_test_now = list(38, 0)
+	var/after_midnight = sea_tide_phase()
+	tide_check(abs(orbit_heading_delta(before_midnight, after_midnight)) < 0.5, "the tide runs on across midnight ([before_midnight] -> [after_midnight])")
+	world_calendar_test_now = list(38, 0)
+	var/days_on = sea_tide_tenths_mod(621)
+	tide_check(abs(days_on - ((38 * 14400) % 621)) < 0.01, "38 days in, the cycle counts whole tenths of a minute ([days_on])")
 	world_calendar_test_now = list(0, 0)
 
 	// High water floods the low beach the sea reaches, not the hollow behind the ridge.

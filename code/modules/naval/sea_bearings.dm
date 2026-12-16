@@ -102,7 +102,11 @@
 	for (var/obj/structure/vehicleparts/frame/F in T)
 		if (istype(F.axis, /obj/structure/vehicleparts/axis/ship))
 			var/obj/structure/vehicleparts/axis/ship/S = F.axis
-			return S.heading_known() ? null : S.ship_sail_angle()
+			if (S.heading_known())
+				return null
+			// The bow itself, not her way: going astern she still points the same way.
+			var/facing = S.steer_facing ? S.steer_side : S.dir
+			return orbit_heading_normal(isnum(S.steer_heading) ? S.steer_heading : dir2angle(facing))
 	return null
 
 /// Returns the word aboard for direction dir from a bow pointing at bow_angle: forward, aft, port or starboard; with fine, also the four between, such as forward to port.

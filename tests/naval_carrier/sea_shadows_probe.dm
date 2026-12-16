@@ -87,6 +87,9 @@ var/naval_runtime_error = FALSE
 	var/obj/effect/sun_tree_shadow/morning = M.sun_shadow_shown
 	sun_tree_angles = list(270, 20)
 	naval_check(sun_mast_shadows_apply() >= 1 && M.sun_shadow_shown != morning && !(morning in holder.vis_contents), "a new sun swaps the shadow")
+	sun_mast_casters -= M
+	M.after_load()
+	naval_check(M in sun_mast_casters, "a mast restored from a save joins the casters again")
 	sun_tree_angles = null
 	sun_mast_shadows_apply()
 	naval_check(!M.sun_shadow_shown && !(morning in holder.vis_contents), "at night the shadow is gone")

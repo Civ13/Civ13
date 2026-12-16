@@ -173,6 +173,13 @@ var/naval_runtime_error = FALSE
 	naval_check(room_exit_direction(NORTH, deck) == "north", "with the rule off her deck keeps the compass words")
 	map.camera_alignment = TRUE
 
+	// ---- A frame ship going astern still points her bow ----
+	var/obj/structure/vehicleparts/axis/ship/FS = steer_ship(50, 20)
+	naval_check(!FS.heading_known() && sea_hidden_bow_at(locate(50, 21, 2)) == 0, "a frame ship's hidden bow is her facing ([sea_hidden_bow_at(locate(50, 21, 2))])")
+	FS.reverse = TRUE
+	naval_check(sea_hidden_bow_at(locate(50, 21, 2)) == 0 && room_exit_direction(NORTH, locate(50, 21, 2)) == "forward", "going astern her bow and Look Around stay the same ([sea_hidden_bow_at(locate(50, 21, 2))])")
+	FS.reverse = FALSE
+
 /proc/naval_run()
 	try
 		naval_checks()
