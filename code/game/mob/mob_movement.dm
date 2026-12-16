@@ -1379,12 +1379,12 @@
 			var/mob/living/human/H = mob
 			if (H.football && H.football.owner == H)
 				H.football.update_movement()
-			for(var/obj/item/vehicleparts/wheel/modular/MW in H)
+			for(var/obj/item/vehicleparts/wheel/modular/MW in view_key_controls(H))
 				if (MW && MW.control && MW.control.axis && MW.control.axis.reverse && MW.control.axis.currentspeed == 0 && !MW.control.axis.moving)
 					to_chat(H, "You switch into forward.")
 					playsound(H.loc, 'sound/effects/lever.ogg',65, TRUE)
 					MW.control.axis.reverse = FALSE
-			for(var/obj/item/turret_controls/C in H)
+			for(var/obj/item/turret_controls/C in view_key_controls(H))
 				C.increase_distance(1)
 			for(var/obj/item/drone_controller/RC in H)
 				if(H.using_drone)
@@ -1421,12 +1421,12 @@
 			var/mob/living/human/H = mob
 			if (H.football && H.football.owner == H)
 				H.football.update_movement()
-			for(var/obj/item/vehicleparts/wheel/modular/MW in H)
+			for(var/obj/item/vehicleparts/wheel/modular/MW in view_key_controls(H))
 				if (MW && MW.control && MW.control.axis && !MW.control.axis.reverse && MW.control.axis.currentspeed == 0 && !MW.control.axis.moving)
 					to_chat(H, "You switch into reverse.")
 					playsound(H.loc, 'sound/effects/lever.ogg',65, TRUE)
 					MW.control.axis.reverse = TRUE
-			for(var/obj/item/turret_controls/C in H)
+			for(var/obj/item/turret_controls/C in view_key_controls(H))
 				C.increase_distance(-1)
 			for(var/obj/item/drone_controller/RC in H)
 				if(H.using_drone)
@@ -1461,9 +1461,9 @@
 			var/mob/living/human/H = mob
 			if (H.football && H.football.owner == H)
 				H.football.update_movement()
-			for(var/obj/item/vehicleparts/wheel/modular/MW in H)
+			for(var/obj/item/vehicleparts/wheel/modular/MW in view_key_controls(H))
 				MW.turndir(mob,"right")
-			for(var/obj/item/turret_controls/C in H)
+			for(var/obj/item/turret_controls/C in view_key_controls(H))
 				if (!C.is_rotating)
 					C.start_rotation(1)
 				else
@@ -1503,9 +1503,9 @@
 			var/mob/living/human/H = mob
 			if (H.football && H.football.owner == H)
 				H.football.update_movement()
-			for(var/obj/item/vehicleparts/wheel/modular/MW in H)
+			for(var/obj/item/vehicleparts/wheel/modular/MW in view_key_controls(H))
 				MW.turndir(mob,"left")
-			for(var/obj/item/turret_controls/C in H)
+			for(var/obj/item/turret_controls/C in view_key_controls(H))
 				if (!C.is_rotating)
 					C.start_rotation(-1)
 				else

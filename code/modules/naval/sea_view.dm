@@ -119,6 +119,13 @@
 			want = dir
 	if (dir == want)
 		return
+	// Held keys are let go: their release would no longer match the turned axes.
+	if (mob)
+		for (var/obj/item/turret_controls/C in mob)
+			C.stop_rotation()
+		if (mob.using_drone)
+			for (var/obj/item/drone_controller/RC in mob.contents)
+				RC.stop_move_drone()
 	dir = want
 	if (mob)
 		mob.movement_northsouth = null
@@ -157,7 +164,44 @@
 			else
 				stopmovingleft()
 	view_key_routing = -1
+	screen_key_controls(key, press)
 	return TRUE
+
+/// Returns what the movement verbs may work as carried controls (wheels, turret controls): none while a turned key is passed on, since those go by the key on the screen (screen_key_controls()).
+/client/proc/view_key_controls(mob/M)
+	if (view_key_routing == world.time || !M)
+		return list()
+	return M.contents
+
+/// Works carried vehicle wheels and turret controls by the screen key key, as the movement verbs do on a north-up screen: up and down for forward, reverse and range, left and right for turning.
+/client/proc/screen_key_controls(key, press)
+	if (!ishuman(mob))
+		return
+	var/mob/living/human/H = mob
+	if (!press)
+		if (key == EAST || key == WEST)
+			for (var/obj/item/turret_controls/C in H)
+				C.stop_rotation()
+		return
+	switch (key)
+		if (NORTH, SOUTH)
+			var/back = (key == SOUTH)
+			for (var/obj/item/vehicleparts/wheel/modular/MW in H)
+				if (MW.control && MW.control.axis && MW.control.axis.reverse != back && MW.control.axis.currentspeed == 0 && !MW.control.axis.moving)
+					to_chat(H, back ? "You switch into reverse." : "You switch into forward.")
+					playsound(H.loc, 'sound/effects/lever.ogg', 65, TRUE)
+					MW.control.axis.reverse = back
+			for (var/obj/item/turret_controls/C in H)
+				C.increase_distance(back ? -1 : 1)
+		if (EAST, WEST)
+			var/way = (key == EAST) ? 1 : -1
+			for (var/obj/item/vehicleparts/wheel/modular/MW in H)
+				MW.turndir(H, way == 1 ? "right" : "left")
+			for (var/obj/item/turret_controls/C in H)
+				if (!C.is_rotating)
+					C.start_rotation(way)
+				else if (C.rotating_dir == -way)
+					C.stop_rotation()
 
 /client/proc/turn_view_left()
 	set name = "Turn View Left"
