@@ -871,6 +871,8 @@ SUITES = {
             'code/modules/multiz/storey_cellars.dm',
             'code/modules/multiz/loft_storeys.dm',
             'code/modules/multiz/storey_building.dm',
+            'code/modules/visibility/los_context.dm',
+            'code/modules/visibility/los_terrain.dm',
             'code/__defines/_planes+layers.dm',
             'code/game/mob/living/carbon/human/human_helpers.dm')},
     # Groundwater basins and salt ground: wells and springs share a seeded supply, brine and rock salt (phase 2c).

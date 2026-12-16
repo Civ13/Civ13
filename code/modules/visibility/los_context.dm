@@ -195,6 +195,8 @@ var/global/list/los_active_contexts
 	var/see_over = FALSE
 	var/eye_top = 0
 	var/query_top
+	// The eye is down in a cellar or the rock: nothing on the ground over it blocks.
+	var/underground = FALSE
 
 // The flat list remains authoritative and is retained for sparse scenes and
 // snapshot fixtures. The grid is derived once per fresh capture, never shared.
@@ -772,8 +774,14 @@ var/global/list/los_active_contexts
 	S.eye_z = body.z
 	S.radius_x = radii[1]
 	S.radius_y = radii[2]
+	// Down in a cellar or the rock (storey_cellars.dm), the walls, doors and hills
+	// of the ground over it are not in the way: the earth round the dug tiles
+	// hides the rest (loft_wall_sight_update), so no blocker is captured at all.
+	S.underground = los_body_underground(body)
 	// Hills: one shared, cached answer per eye position (null on flat ground).
-	var/list/terrain = los_terrain_for(body, max(S.radius_x, S.radius_y) + 2)
+	var/list/terrain = null
+	if (!S.underground)
+		terrain = los_terrain_for(body, max(S.radius_x, S.radius_y) + 2)
 	if (terrain)
 		S.terrain = terrain[1]
 		S.eye_top = S.terrain.eye
@@ -790,6 +798,8 @@ var/global/list/los_active_contexts
 		high_x = min(high_x, max(body.x, focus.x) + 3)
 		low_y = max(low_y, min(body.y, focus.y) - 3)
 		high_y = min(high_y, max(body.y, focus.y) + 3)
+	if (S.underground)
+		high_x = low_x - 1
 	for (var/cx in low_x to high_x)
 		for (var/cy in low_y to high_y)
 			var/turf/T = locate(cx, cy, S.eye_z)
@@ -940,7 +950,7 @@ var/global/list/los_active_contexts
 	// Reach only settles the closed-corner question. Contents sharing a tile
 	// with an opaque blocker (closed door, curtain, bookcase, wall) keep the
 	// ordinary geometric decision; touch reach never reveals what it hides.
-	if (!target.opacity)
+	if (!target.opacity && !los_body_underground(body))
 		if (T.opacity)
 			return FALSE
 		for (var/atom/movable/A in T)
@@ -949,7 +959,7 @@ var/global/list/los_active_contexts
 	// Adjacent() reaches a diagonal past non-dense blockers such as closed
 	// curtains. Touch must not see through a corner where BOTH shared
 	// cardinal tiles block sight; it may only clear the closed-contact crack.
-	if (T.x != body.x && T.y != body.y)
+	if (T.x != body.x && T.y != body.y && !los_body_underground(body))
 		if (los_turf_blocks_sight(locate(T.x, body.y, T.z)) && los_turf_blocks_sight(locate(body.x, T.y, T.z)))
 			return FALSE
 	return target.Adjacent(body)
@@ -961,9 +971,16 @@ var/global/list/los_active_contexts
 /proc/los_own_tree(mob/body, atom/movable/A)
 	return body && A && A.loc == body.loc && isturf(body.loc) && root_tree_family(A)
 
+/// Returns TRUE when body stands on a storey dug into the earth (a cellar or a rock gallery), where nothing on the ground blocks its sight.
+/proc/los_body_underground(mob/body)
+	return body && body.loft_floor && !QDELETED(body.loft_floor) && body.loft_floor.earth_bound
+
 /proc/los_turf_blocks_own_sight(mob/body)
 	if (!body || !isturf(body.loc))
 		return TRUE
+	// Under a wall of the ground, in a cellar: the wall is overhead, not around them.
+	if (los_body_underground(body))
+		return FALSE
 	var/turf/T = body.loc
 	if (T.opacity)
 		return TRUE

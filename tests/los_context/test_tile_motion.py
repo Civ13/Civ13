@@ -637,6 +637,7 @@ class DistanceCamera(unittest.TestCase):
             getviewsize=lambda v:Cells([v*2+1,v*2+1]))
         # No tree stands on the camera's tile unless a test places one.
         env['los_own_tree']=lambda body,A:False
+        env['los_body_underground']=lambda body:False
         if '/proc/los_own_tree(' in source:
             env['root_tree_family']=lambda a:a.type.startswith('/obj/structure/wild/tree')
             P.project(source,'/proc/los_own_tree(',env)
@@ -813,6 +814,7 @@ class DistanceCamera(unittest.TestCase):
         env['locate']=lambda x,y,z:turf(x,y)
         env['los_turf_blocks_sight']=A.project(source,'/proc/los_turf_blocks_sight','T, ignore=None',env) if '/proc/los_turf_blocks_sight(' in source else None
         env['root_tree_family']=lambda a:a.type.startswith('/obj/structure/wild/tree')
+        env['los_body_underground']=lambda body:False
         if '/proc/los_own_tree(' in source:
             env['los_own_tree']=A.project(source,'/proc/los_own_tree','body, A',env)
             env['los_turf_blocks_own_sight']=A.project(source,'/proc/los_turf_blocks_own_sight','body',env)

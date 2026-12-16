@@ -1080,6 +1080,8 @@ class BlockingTreeSurface(unittest.TestCase):
         method('tree_surface_visible','target, tx, ty, tile_x, tile_y',['owned_surface_cells','surface_blockers','surface_edge_visible','radius_x','radius_y'])
         method('opaque_borders_visible','target_tile_x, target_tile_y',['blocking_tiles','blockers','radius_x','radius_y','clear_footprints','blocks_target'])
         _offline.project(source,'/proc/los_own_tree(',env)
+        # Every fixture body stands on the ground (a cellar viewer captures no blockers).
+        env['los_body_underground']=lambda M:False
         env['los_up_tree']=lambda M:getattr(M,'up_tree',False)
         env['los_on_vehicle_deck']=lambda M:getattr(M,'on_deck',False)
         snapshot.blocks_target=lambda tx,ty,tile_x,tile_y,opaque:any(env['los_target_blocked'](tx,ty,b.cell_x,b.cell_y,tile_x,tile_y,b.tile_x,b.tile_y,opaque) for b in snapshot.blockers)

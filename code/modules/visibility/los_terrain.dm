@@ -463,6 +463,12 @@ var/global/los_eye_offsets_paused = FALSE
 
 /proc/los_snapshot_see_over(datum/los_snapshot/S)
 	S.see_over = FALSE
+	// Underground, BYOND's own view must not hide what lies past the ground's
+	// walls either: the same sight flags, after the presentation has masked
+	// what the earth hides (los_context.dm capture).
+	if (S.underground)
+		S.see_over = TRUE
+		return
 	if (!S.terrain)
 		return
 	for (var/datum/los_cell/B in S.blockers)

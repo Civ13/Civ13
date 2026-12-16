@@ -56,6 +56,19 @@ class UndergroundClickSources(unittest.TestCase):
         self.assertIn('if (storey < 0)\n\t\tif (ghost)\n\t\t\tqdel(ghost)', ghost)
         self.assertIn('under.loft_ghost_show()', read('code/modules/multiz/storey_building.dm'))
 
+    def test_ground_walls_do_not_blind_the_cellar(self):
+        los = read('code/modules/visibility/los_context.dm')
+        self.assertIn('/proc/los_body_underground(mob/body)\n\treturn body && body.loft_floor && !QDELETED(body.loft_floor) && body.loft_floor.earth_bound', los)
+        capture = proc_body(los, '/datum/los_context/proc/capture(presentation = FALSE, atom/focus = null)\n')
+        self.assertIn('S.underground = los_body_underground(body)', capture)
+        self.assertIn('if (!S.underground)\n\t\tterrain = los_terrain_for(', capture)
+        self.assertIn('if (S.underground)\n\t\thigh_x = low_x - 1', capture)
+        own = proc_body(los, '/proc/los_turf_blocks_own_sight(mob/body)\n')
+        self.assertIn('if (los_body_underground(body))\n\t\treturn FALSE', own)
+        terrain = read('code/modules/visibility/los_terrain.dm')
+        see_over = proc_body(terrain, '/proc/los_snapshot_see_over(datum/los_snapshot/S)\n')
+        self.assertIn('if (S.underground)\n\t\tS.see_over = TRUE', see_over)
+
 
 if __name__ == '__main__':
     unittest.main()
