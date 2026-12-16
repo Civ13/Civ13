@@ -56,6 +56,8 @@ side (absolute compiler and daemon paths, no PATH change, no install over OLD).
    CI and cloud sessions download from it (Val's standing rule, 2026-12-16):
    no Civ13 release copy is published any more. If the mirror lacks NEW, wait
    for it rather than adding another source.
+   The mirror answers Python's default User-Agent with 403; `byond_toolchain.py`
+   sends `civ13-byond-toolchain/1.0`, and any new downloader needs a User-Agent too.
 3. Update, in one commit:
    - `tools/byond/version.json` (version, urls, `communityMirrorUrl`, sha256,
      bytes, `minimumCompiler`, `integritySource`).
