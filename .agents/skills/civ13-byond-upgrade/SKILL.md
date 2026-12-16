@@ -133,7 +133,40 @@ Check the first hours of runtime logs on every region. Known 516.1689 issues:
   rejects; anything fed to rust_g must avoid them (dictionary fix #7781).
 - `browse_rsc` images can arrive after the window (character preview #7776).
 
+Known 516.1690 issues:
+
+- The compiler rejects `continue <label>` on a labelled `for` or `while`
+  loop (`label must be associated with a loop`), in every layout. `break
+  <label>` still compiles. Before re-pinning, grep every DM project on the
+  pin (Civ13 and Pocket Stronghold 13):
+  `git grep -nE "^\s*continue\s+[A-Za-z_]+\s*(//.*)?$" -- '*.dm'`, then
+  replace each with a flag and a plain `continue`, or a `break` when nothing
+  follows the inner loop. Recheck this on the next build; drop the rule once
+  BYOND fixes it.
+
 Open a fix PR for each new one and add it to this list.
+
+## Other DM projects on the same pin
+
+Pocket Stronghold 13 pins BYOND in `dependencies.sh` (`BYOND_MAJOR`,
+`BYOND_MINOR`); its CI downloads from byond.com, so it needs no mirror.
+Compile it with `DreamMaker -max_errors 0 tgstation.dme` and again with
+`-DCIBUILDING -DALL_MAPS`. The launcher copy in
+valzargaming/byond-server-manager carries its own `tools/byond/version.json`
+and launcher tests: update it in the same pass. byond-devtools' CI pins its
+own historical builds and does not need to move.
+
+## Version literals
+
+The re-pin touches several hundred files. Script it instead of hand-editing:
+replace the three archive SHA-256s and byte counts, `516.OLD`, `516_OLD` and
+the bare build number (`(?<![0-9a-fA-F])OLD(?![0-9a-fA-F])`, plus
+`OLD0`/`0OLD` neighbours), skipping `UI/crafting-atlas.json`, `maps/`,
+`sound/`, historical `docs/byond-*` files and this skill. Then map every file
+that changed between the OLD and NEW Windows ZIPs (hash old to new) across
+the repo, fixing `bytes` beside a changed hash. Afterwards fix by hand the
+tests that used NEW as a "future build" (`test_release.py`'s bumped pin) and
+the provenance date checks in `tests/test_byond_toolchain.py`.
 
 ## Rollback
 
