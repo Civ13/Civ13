@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '6fded098f32bf81a21f51cdf4dfb1aa10abab8f9'
+WIKI_REVIEWED_REVISION = 'e587cf6813c1e22d915c88f8f4eb8c6a698d4fb1'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -186,7 +186,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('5995cc786dcca8e0fa519f42e2f08a1c871e3a4c7229686c9be22e6998560531', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Boats.md': ('9f56678fc90da06c141436ae6aeabce4ea0618b2aee888b141bd199c13da5537', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
     'guides/Guide_to_Aircraft.md': ('265cbb17d02517f648f87250d1e2bdb8c9614c50cbe806813a2e68a1f5c4202a', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('0be6182073cf5eeee90cb56abc371fd15b4873c358758850fb09502a977e82c5', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
