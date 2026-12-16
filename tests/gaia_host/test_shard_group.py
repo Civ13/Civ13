@@ -5994,6 +5994,32 @@ class Ps13GroupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'byond_bin must be a path'):
             self.load(byond_bin='')
 
+    def test_a_staged_ps13_build_brings_its_storey_maps_and_tgui_bundles(self):
+        """2026-12-16: fort1 installed a staged .dmb without the gitignored storey map, fell back to a
+        map with no surface and left arrivals in the waiting room."""
+        group = self.load()
+        (region, host), = [pair for pair in shard_group.hosts(group) if pair[0]['id'] == 'lobby']
+        stage = host.stage_dir()
+        files = {'region.dmb': 'dmb', 'tgui/public/tgui.bundle.js': 'js', 'tgui/public/tgui.bundle.css': 'css',
+                 '_maps/map_files/Fortress/Fortress.storeys.dmm': 'map', '_maps/map_files/Fortress/Fortress.dmm': 'tracked',
+                 'tgui/public/tgui.html': 'tracked'}
+        for name, text in files.items():
+            (stage / name).parent.mkdir(parents=True, exist_ok=True)
+            (stage / name).write_text(text)
+        host.repo.mkdir(parents=True, exist_ok=True)
+        stat = (stage / 'region.dmb').stat()
+        revision = 'a' * 40
+        host.write_json(host.staged_file, {'revision': revision, 'dmb': [stat.st_size, stat.st_mtime_ns]})
+        self.assertTrue(host.install_staged(revision))
+        self.assertEqual('map', (host.repo / '_maps/map_files/Fortress/Fortress.storeys.dmm').read_text())
+        self.assertEqual('js', (host.repo / 'tgui/public/tgui.bundle.js').read_text())
+        self.assertEqual('css', (host.repo / 'tgui/public/tgui.bundle.css').read_text())
+        self.assertFalse((host.repo / '_maps/map_files/Fortress/Fortress.dmm').exists(), 'tracked files come from git')
+        self.assertFalse((host.repo / 'tgui/public/tgui.html').exists())
+        self.assertEqual([], shard_group.copy_prebuilt(dict(group, game='civ13'), stage, self.base / 'elsewhere'),
+                         'Civ13 has no prebuilt files')
+        self.assertEqual([], shard_group.copy_prebuilt(group, stage, stage), 'a build in place has nothing to copy')
+
     def test_switch_game_stops_tdm_and_brings_up_the_fortress_lobby(self):
         tdm = {'group': 'tdm', 'repository': str(self.base / 'repo'), 'root': str(self.base / 'tdm-regions'),
                'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',
