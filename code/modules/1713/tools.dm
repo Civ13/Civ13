@@ -530,7 +530,7 @@
 		if (!(locate(/obj/structure/multiz/) in user.loc) && !below_z)
 			var/above_z = multiz_level_above(user.z)
 			if (!above_z)
-				to_chat(user, SPAN_NOTICE("You can't dig a tunnel here, the bedrock is right below."))
+				to_chat(user, SPAN_NOTICE(dug_underground_no_level_below_text()))
 				return
 			TB = locate(user.x,user.y,above_z)
 			for (var/obj/OB in TB)
@@ -555,7 +555,7 @@
 			return
 		if ((TB.is_diggable) && !(locate(/obj/structure/multiz/) in user.loc))
 			if (!below_z)
-				to_chat(user, SPAN_NOTICE("You can't dig a tunnel here, the bedrock is right below."))
+				to_chat(user, SPAN_NOTICE(dug_underground_no_level_below_text()))
 				return
 			if (turf_is_above_ground(get_turf(user)))
 				to_chat(user, SPAN_NOTICE("You can't dig a tunnel here, there is no earth below."))
