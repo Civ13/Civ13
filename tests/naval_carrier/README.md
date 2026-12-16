@@ -744,3 +744,16 @@ Deep salt water out to sea, sand ashore and one fresh-water pool (`code/modules/
 - **Current:** deep salt water carries one, never more than a slow drift; sand and fresh water carry none. Running with it is faster and against it slower. Across the bow it swings her the way it sets, harder the slower she goes, at most 1.5 degrees a second and never more than half her pace either way.
 - **Swell:** none in a light breeze; a gale raises one at sea only. Head to sea she is slower than running before it. On the beam it yaws her back and forth over time; head on it does not.
 - **Ships:** a frame ship with the rudder amidships is swung off north the way the current sets, and her pace changes. A built hull heading north in an east wind's set is swung to port, her course drifts off north, and with the weather stopped the sea leaves her alone.
+
+## Bearings without a compass (`sea_bearings_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/sea_bearings_probe.dm
+```
+
+A three by two built hull, bow east, in a salt-water bay, under an east wind (`code/modules/naval/sea_bearings.dm`):
+
+- **Words:** bearings against the bow (dead ahead, off the starboard bow, on the port beam, on the starboard quarter, astern); offsets turned to her bow; bow-up page words.
+- **Rule off:** the helm keeps Head north/east/south/west, HELM reads her compass heading and the wind's, the Status tab shows the map's wind, and her description gives her heading.
+- **Rule on, no compass:** her heading is unknown; the helm offers the rudder but no compass headings; HELM reads bow-up with the wind dead ahead; her description gives no heading; the chart page is bow-up; the Status tab tells the wind against her bow, with no direction to a swimmer at sea, and the map's wind ashore.
+- **A compass aboard:** on her deck or in a sailor's pocket it brings back the compass words, its holder sees the map's wind, and left ashore it tells her nothing.

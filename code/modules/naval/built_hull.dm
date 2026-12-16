@@ -200,7 +200,7 @@
 	var/top = upper ? B.top_tile_count() : 0
 	var/list/open = open_sides()
 	var/open_text = open.len ? " [open.len] side\s of her deck are open: rail them before she can be refitted." : ""
-	return "[capitalize(craft.name)]: [B.tile_count()] tiles of hull[upper ? "[hold ? "," : " and"] [upper] of upper deck[top ? " with [top] of second deck above" : ""]" : ""][hold ? " and [hold] of hold" : ""], [speeds[craft.speed + 1]], bow to the [dir2text(B.dir)], anchor [craft.anchored ? "down" : "up"][craft.running_dark ? ", running dark" : ""], [craft.colours_text()][craft.grapple ? ", held by grappling lines" : ""]. [craft.drives_text()] [craft.magnetic_text()][craft.armour_text()][craft.ledger ? " [craft.ledger.status_text()]" : ""][open_text] [sea_chart_status()]"
+	return "[capitalize(craft.name)]: [B.tile_count()] tiles of hull[upper ? "[hold ? "," : " and"] [upper] of upper deck[top ? " with [top] of second deck above" : ""]" : ""][hold ? " and [hold] of hold" : ""], [speeds[craft.speed + 1]][craft.heading_known() ? ", bow to the [dir2text(B.dir)]" : ""], anchor [craft.anchored ? "down" : "up"][craft.running_dark ? ", running dark" : ""], [craft.colours_text()][craft.grapple ? ", held by grappling lines" : ""]. [craft.drives_text()] [craft.magnetic_text()][craft.armour_text()][craft.ledger ? " [craft.ledger.status_text()]" : ""][open_text] [sea_chart_status()]"
 
 /obj/structure/hull_tiller/examine(mob/user)
 	..()
@@ -274,6 +274,9 @@
 	// The rudder, for a hull on a free course (hull_course.dm).
 	if (craft.course_free())
 		options.Insert(options.Find("Head north"), HULL_RUDDER_ORDERS)
+	// Steering for a compass heading needs a compass aboard (sea_bearings.dm).
+	if (!craft.heading_known())
+		options -= list("Head north", "Head east", "Head south", "Head west")
 	// Colours, striking them and prizes (prizes.dm).
 	options.Insert(options.Find("Refit the hull"), craft.prize_helm_options(H))
 	// The duty tally and sharing out a haul (crew_life.dm).
@@ -406,6 +409,9 @@
 			craft.crew_message(SPAN_NOTICE("[H] at the tiller: [lowertext(choice)]. [craft.course_still_note() || status_text()]"))
 			return
 		if ("Head north", "Head east", "Head south", "Head west")
+			if (!craft.heading_known())
+				to_chat(H, SPAN_WARNING("With no compass aboard there is no telling which way that is."))
+				return
 			var/heading = text2dir(copytext(choice, 6))
 			if (craft.anchored)
 				to_chat(H, SPAN_WARNING("Weigh anchor before coming about."))

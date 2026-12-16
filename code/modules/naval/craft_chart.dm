@@ -166,7 +166,8 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		var/turf/P = T.place()
 		if (!P || !sea_same_waters(here, P))
 			continue
-		var/where = "[get_dist(here, P)] tile\s [submarine_bearing(here, P)], square [S.square_name(T.x, T.y)]"
+		// With no compass aboard, bearings are told against her bow (sea_bearings.dm).
+		var/where = "[get_dist(here, P)] tile\s [heading_known() ? submarine_bearing(here, P) : sea_side_words(course_angle(), sea_bearing_angle(here, P))], square [S.square_name(T.x, T.y)]"
 		var/datum/chart_token/harbour/HT = T
 		if (istype(HT))
 			var/why = HT.quay.refusal(src)
@@ -179,7 +180,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		if (!C || !knows(C))
 			ships += "[T.contact_name()], [where]."
 			continue
-		ships += "[C.name], [where][C.running_dark ? ", running dark" : ""], bow to the [dir2text(C.body.heading())], [C.berth ? "moored at [C.berth.berth_name()]" : (C.making_way() ? "under way" : "stopped")]."
+		ships += "[C.name], [where][C.running_dark ? ", running dark" : ""][heading_known() ? ", bow to the [dir2text(C.body.heading())]" : ""], [C.berth ? "moored at [C.berth.berth_name()]" : (C.making_way() ? "under way" : "stopped")]."
 	var/murk = sea_murk_name(here)
 	var/sees = lookout_range()
 	if (murk)
@@ -188,7 +189,8 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	lines += ships
 	// Modular boats and aircraft: the lines the carrier's radar shows, as
 	// far as her lookout sees.
-	var/list/small = sea_boat_contacts(here, sees, party()) + sea_aircraft_contacts(here, sees, party())
+	var/bow = heading_known() ? null : course_angle()
+	var/list/small = sea_boat_contacts(here, sees, party(), bow) + sea_aircraft_contacts(here, sees, party(), bow)
 	if (small.len)
 		lines += "Boats and aircraft in sight:"
 		lines += small
@@ -214,8 +216,8 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 
 // Modular boats within reach in the same waters, one line each. The
 // sea chart and the carrier's radar both read these.
-/// Returns text lines for ships within reach of surface, with distance, bearing and heading.
-/proc/sea_boat_contacts(turf/surface, reach, party = null)
+/// Returns text lines for ships within reach of surface, with distance, bearing and heading; given bow, bearings against it and no heading (sea_bearings.dm).
+/proc/sea_boat_contacts(turf/surface, reach, party = null, bow = null)
 	. = list()
 	if (!surface)
 		return
@@ -226,11 +228,14 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		// A boat hoisted into a davit's cradle is part of the ship that carries it.
 		if (S.in_cradle())
 			continue
+		if (isnum(bow))
+			. += "Ship: [sea_contact_name(S, party)], [get_dist(T, surface)] tiles [sea_side_words(bow, sea_bearing_angle(surface, T))][S.moving ? "" : ", stopped"]."
+			continue
 		. += "Ship: [sea_contact_name(S, party)], [get_dist(T, surface)] tiles [submarine_bearing(surface, T)], heading [dir2text(S.dir)][S.moving ? "" : ", stopped"]."
 
 // Aircraft flying over those waters within reach, one line each.
-/// Returns text lines for aircraft flying within reach above surface, with distance, bearing and heading.
-/proc/sea_aircraft_contacts(turf/surface, reach, party = null)
+/// Returns text lines for aircraft flying within reach above surface, with distance, bearing and heading; given bow, bearings against it and no heading (sea_bearings.dm).
+/proc/sea_aircraft_contacts(turf/surface, reach, party = null, bow = null)
 	. = list()
 	if (!surface)
 		return
@@ -241,6 +246,9 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 			continue
 		var/turf/below = locate(T.x, T.y, surface.z)
 		if (!below || get_dist(below, surface) > reach || !sea_same_waters(surface, below))
+			continue
+		if (isnum(bow))
+			. += "Aircraft: [sea_contact_name(A, party)], [get_dist(below, surface)] tiles [sea_side_words(bow, sea_bearing_angle(surface, below))][A.flight_state == AIRCRAFT_CRUISE ? ", high" : ", low"]."
 			continue
 		. += "Aircraft: [sea_contact_name(A, party)], [get_dist(below, surface)] tiles [submarine_bearing(surface, below)], heading [dir2text(A.dir)][A.flight_state == AIRCRAFT_CRUISE ? ", high" : ", low"]."
 
@@ -348,7 +356,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	var/list/choices = list()
 	for (var/obj/structure/berth/quay/Q in sea_harbours)
 		if (Q.takes_ships && Q.z == here.z && get_dist(here, Q) <= QUAY_DOCK_RANGE && Q != berth && sea_same_waters(here, get_turf(Q)))
-			choices["[capitalize(Q.berth_name())], [get_dist(here, Q)] tiles [submarine_bearing(here, get_turf(Q))]"] = Q
+			choices["[capitalize(Q.berth_name())], [get_dist(here, Q)] tiles [heading_known() ? submarine_bearing(here, get_turf(Q)) : sea_side_words(course_angle(), sea_bearing_angle(here, get_turf(Q)))]"] = Q
 	if (!choices.len)
 		to_chat(H, SPAN_WARNING("There is no mooring post within [QUAY_DOCK_RANGE] tiles of the [name]."))
 		return

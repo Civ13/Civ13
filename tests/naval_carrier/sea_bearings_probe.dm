@@ -1,0 +1,179 @@
+// Bearings at sea without a compass (code/modules/naval/sea_bearings.dm):
+// where the map turns on camera alignment, a hull or frame ship with no
+// compass aboard reads bow-up (HELM, chart, tiller status, contact lines and
+// the Status tab's wind); a compass on deck or in a pocket aboard brings the
+// compass words back; with the rule off nothing changes.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 70
+	maxy = 60
+	maxz = 3
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+var/naval_research_done = FALSE
+/obj/map_metadata/naval_probe/New()
+	return
+/obj/map_metadata/naval_probe/is_node_done(faction, node_id)
+	return naval_research_done
+/mob/living/human/naval_probe/New()
+	return
+// Nobody has a client here: a player is always near.
+/datum/vehicle_offset/axis/watched()
+	return TRUE
+/datum/vehicle_offset/hull/watched()
+	return TRUE
+var/naval_failures = 0
+var/naval_runtime_error = FALSE
+/proc/naval_check(condition, label)
+	if (!condition)
+		naval_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	naval_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+// Rock under everything, sand ashore (x 1-20) and deep sea beyond, sky above.
+/proc/naval_fixture()
+	for (var/x = 1, x <= world.maxx, x++)
+		for (var/y = 1, y <= world.maxy, y++)
+			var/turf/R = locate(x, y, 1)
+			R.ChangeTurf(/turf/wall/rockwall)
+			var/turf/W = locate(x, y, 2)
+			W.ChangeTurf(x <= 20 ? /turf/floor/beach/sand : /turf/floor/beach/water/deep/saltwater)
+			var/turf/S = locate(x, y, 3)
+			S.ChangeTurf(/turf/sky/building)
+
+/obj/structure/vehicleparts/axis/ship/probe
+/mob/living/human/naval_probe/agent
+
+// A 2 by 3 ship of frames facing north with a wheel and one rigged mast, her south-west corner at x,y on the sea.
+/proc/steer_ship(x, y)
+	for (var/dx = 0, dx < 2, dx++)
+		for (var/dy = 0, dy < 3, dy++)
+			new /obj/structure/vehicleparts/frame/ship(locate(x + dx, y + dy, 2))
+	var/obj/structure/vehicleparts/shipwheel/W = new(locate(x + 1, y, 2))
+	W.anchored = TRUE
+	new /obj/structure/vehicleparts/movement/sail/premade(locate(x, y + 1, 2))
+	var/obj/structure/vehicleparts/axis/ship/A = new(locate(x, y, 2))
+	var/why = A.assemble(NORTH)
+	naval_check(isnull(why), "ship assembled ([why])")
+	return A
+
+/proc/steer_sail(obj/structure/vehicleparts/axis/ship/S, ticks)
+	for (var/i = 1 to ticks)
+		S.movement_processes = 0
+		S.steer_last = world.time - world.tick_lag
+		S.movementloop()
+
+/proc/steer_px(atom/movable/A)
+	return list(A.x * world.icon_size + A.step_x, A.y * world.icon_size + A.step_y)
+
+// A plank laid the way a player lays one, with its first update already run.
+/proc/hull_lay(x, y)
+	var/turf/T = locate(x, y, 2)
+	var/obj/covers/repairedfloor/ship/C = new(T)
+	C.updateturf()
+	return C
+
+/proc/hull_planks(turf/T)
+	. = 0
+	for (var/obj/covers/C in T)
+		if (C.loc == T)
+			.++
+
+/proc/course_hull(x0, y0, heading)
+	for (var/x = x0, x <= x0 + 2, x++)
+		hull_lay(x, y0)
+		hull_lay(x, y0 + 1)
+	var/obj/structure/hull_tiller/T = new(locate(x0, y0, 2))
+	var/problem = T.commission("Course", heading)
+	naval_check(isnull(problem) && T.craft, "a three by two hull is commissioned bow [dir2text(heading)] ([problem])")
+	return T
+
+/proc/naval_checks()
+	naval_fixture()
+	map.winddirection = "East"
+	map.windspeedvar = 1
+	for (var/x = 22, x <= 40, x++)
+		for (var/y = 4, y <= 20, y++)
+			var/turf/W = locate(x, y, 2)
+			W.ChangeTurf(/turf/floor/beach/water/shallowsaltwater)
+
+	// ---- Words for a sailor ----
+	naval_check(sea_side_words(0, 0) == "dead ahead" && sea_side_words(0, 45) == "off the starboard bow" && sea_side_words(0, 270) == "on the port beam" && sea_side_words(90, 225) == "on the starboard quarter" && sea_side_words(0, 180) == "astern", "bearings are told against the bow")
+	var/list/o = sea_bow_offset(90, 0, 5)
+	naval_check(o[1] == -5 && o[2] == 0, "5 north of a ship heading east is 5 to port ([o[1]], [o[2]])")
+	o = sea_bow_offset(0, 3, 4)
+	naval_check(o[1] == 3 && o[2] == 4, "heading north the offsets stand as they are")
+	naval_check(sea_bow_up_word(90, 0) == "west" && sea_bow_up_word(90, 90) == "north", "on a bow-up page what lies to port is drawn west")
+
+	var/obj/structure/hull_tiller/tiller = course_hull(25, 7, EAST)
+	var/datum/craft/P = tiller.craft
+	var/mob/living/human/naval_probe/sailor = new(locate(26, 8, 2))
+
+	// ---- Rule off: nothing changes ----
+	map.camera_alignment = FALSE
+	naval_check(!sea_bow_up_rule() && P.heading_known() && ("Head north" in tiller.mfd_helm_controls()), "with the rule off the helm keeps its compass orders")
+	var/list/R = tiller.mfd_helm(sailor)
+	naval_check(!R["relative"] && R["heading"] == "east" && R["wind_from"] == "east", "and HELM reads her compass heading and the wind's ([R["heading"]], [R["wind_from"]])")
+	naval_check(isnull(sea_status_wind(sailor)), "and the Status tab shows the map's wind")
+	naval_check(findtext(tiller.status_text(), "bow to the east"), "and her description gives her heading")
+
+	// ---- Rule on, no compass ----
+	map.camera_alignment = TRUE
+	naval_check(sea_bow_up_rule() && !P.heading_known(), "with the rule on and no compass aboard her heading is unknown")
+	naval_check(!("Head north" in tiller.mfd_helm_controls()) && ("Hard to port" in tiller.mfd_helm_controls()), "the helm offers the rudder but no compass headings")
+	R = tiller.mfd_helm(sailor)
+	naval_check(R["relative"] && R["heading"] == "north" && R["wind_from"] == "north" && R["wind_side"] == "dead ahead", "HELM reads bow-up, the east wind dead ahead of her east-going bow ([R["heading"]], [R["wind_from"]], [R["wind_side"]])")
+	naval_check(!findtext(tiller.status_text(), "bow to the"), "her description gives no heading")
+	var/list/C = tiller.mfd_chart()
+	naval_check(!C["afloat"] || (C["relative"] && C["heading"] == "north"), "the chart page is plotted bow-up ([C["afloat"]], [C["heading"]])")
+	var/wind = sea_status_wind(sailor)
+	naval_check(wind == "A light breeze dead ahead.", "the Status tab tells the wind against her bow ([wind])")
+	var/mob/living/human/naval_probe/swimmer = new(locate(35, 15, 2))
+	wind = sea_status_wind(swimmer)
+	naval_check(wind == "A light breeze.", "a swimmer at sea is told the wind with no direction ([wind])")
+	var/mob/living/human/naval_probe/walker = new(locate(10, 10, 2))
+	naval_check(isnull(sea_status_wind(walker)), "ashore the Status tab shows the map's wind")
+	var/list/lines = sea_boat_contacts(locate(30, 10, 2), 20, null, 90)
+	naval_check(islist(lines), "contact lines take her bow")
+
+	// ---- A compass aboard ----
+	var/obj/item/weapon/compass/K = new(locate(27, 7, 2))
+	naval_check(P.heading_known() && ("Head north" in tiller.mfd_helm_controls()), "a compass lying on her deck brings back the compass orders")
+	R = tiller.mfd_helm(sailor)
+	naval_check(!R["relative"] && R["heading"] == "east", "and HELM's compass heading")
+	K.forceMove(sailor)
+	naval_check(P.heading_known(), "so does one in a sailor's pocket aboard")
+	naval_check(isnull(sea_status_wind(sailor)), "and its holder sees the map's wind")
+	K.forceMove(locate(10, 10, 2))
+	naval_check(!P.heading_known(), "left ashore it tells her nothing")
+
+/proc/naval_run()
+	try
+		naval_checks()
+	catch(var/exception/e)
+		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/naval_probe
+		naval_check(!world.port, "fixture has no listening port")
+	catch(var/exception/e)
+		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
+	spawn(0)
+		naval_run()
