@@ -167,5 +167,32 @@ class PotLiquidLifecycleTest(PotSourceTest):
         self.assertNotIn('discard_pot_liquid()', meal)
 
 
+class PotStewServingHintTest(PotSourceTest):
+    """A finished pot names the bowl it needs instead of ignoring what the cook holds."""
+
+    REFUSAL = 'if (state == STATE_STEWING && !istype(I, /obj/item/kitchen/snack_bowl) && !istype(I, /obj/item/kitchen/wood_bowl))'
+
+    def test_a_held_item_that_cannot_take_stew_names_the_bowl(self):
+        attack = self.body(self.pot, '/obj/structure/pot/attackby(')
+        self.assertIn(self.REFUSAL + '\n\t\tto_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))', attack)
+        # The refusal comes before the pouring branch, which used to swallow the click silently.
+        self.assertLess(attack.index(self.REFUSAL), attack.index('if (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food))'))
+
+    def test_bare_hand_and_examine_point_at_the_same_bowl(self):
+        hand = self.body(self.pot, '/obj/structure/pot/attack_hand(')
+        self.assertIn('if (state == STATE_STEWING)\n\t\tto_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))', hand)
+        self.assertLess(hand.index('STATE_STEWING'), hand.index('if (state != STATE_BOILING)'))
+        examine = self.body(self.pot, '/obj/structure/pot/examine(')
+        self.assertIn('to_chat(user, SPAN_NOTICE(STEW_SERVING_HINT))', examine)
+        self.assertNotIn('if (state == STATE_STEWING && stew_desc)', examine)
+
+    def test_prepared_meals_refuse_with_the_same_line(self):
+        meal = self.body(self.meals, '/obj/structure/pot/proc/serve_meal(')
+        self.assertIn('to_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))', meal)
+        self.assertNotIn('Hold an empty bowl', self.meals)
+        defines = (ROOT / 'code/__defines/cooking.dm').read_text(encoding='utf-8')
+        self.assertIn('#define STEW_SERVING_HINT "Take a portion with an empty wooden bowl."', defines)
+
+
 if __name__ == '__main__':
     unittest.main()

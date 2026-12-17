@@ -7,6 +7,9 @@
 #define STATE_BOILING "boiling"
 #define STATE_STEWING "stew"
 
+// Told to a cook whose held item cannot take a portion of finished stew (pot.dm, cooked_meals.dm).
+#define STEW_SERVING_HINT "Take a portion with an empty wooden bowl."
+
 // Dish seasonings (cooked_dishes.dm), stored as bit flags in dish_seasoning.
 #define DISH_SALT 1
 #define DISH_PEPPER 2

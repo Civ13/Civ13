@@ -115,7 +115,7 @@
 	if (!meal_portions || meal_cooking || !H || H.stat != CONSCIOUS || H.z != z || !within_reach(H, src) || !get_turf(src))
 		return FALSE
 	if (!(istype(I, /obj/item/kitchen/wood_bowl) || istype(I, /obj/item/kitchen/snack_bowl)) || (H.l_hand != I && H.r_hand != I))
-		to_chat(H, "Hold an empty bowl to serve the meal.")
+		to_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))
 		return FALSE
 	var/slot = H.l_hand == I ? slot_l_hand : slot_r_hand
 	var/obj/item/weapon/reagent_containers/food/snacks/prepared_meal/M = new(get_turf(src))
