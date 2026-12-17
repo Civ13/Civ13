@@ -209,15 +209,29 @@
 		if (stew_nutrients.len)
 			// A bowl carries the ingredients themselves, flavour included, so a carrot
 			// stew counts as vitamins and a meat stew counts as fat and protein.
-			w_stew.reagents.remove_reagent("nutriment", 500)
-			w_stew.reagents.remove_reagent("protein", 500)
+			var/batch_nutriment = FALSE
+			var/batch_protein = FALSE
+			for (var/list/nutrient in stew_nutrients)
+				if (nutrient["id"] == "nutriment")
+					batch_nutriment = TRUE
+				else if (nutrient["id"] == "protein")
+					batch_protein = TRUE
+			// The bowl's own share gives way only to what the ingredients brought.
+			if (batch_nutriment)
+				w_stew.reagents.remove_reagent("nutriment", 500)
+			if (batch_protein)
+				w_stew.reagents.remove_reagent("protein", 500)
 			for (var/list/nutrient in stew_nutrients)
 				var/nutrient_id = nutrient["id"]
 				var/nutrient_volume = nutrient["volume"]
 				if (!istext(nutrient_id) || !isnum(nutrient_volume) || nutrient_volume <= 0)
 					continue
 				w_stew.reagents.maximum_volume += nutrient_volume
-				w_stew.reagents.add_reagent(nutrient_id, nutrient_volume, nutrient["data"])
+				// Each bowl mixes its own copy, so one bowl's blend leaves the batch alone.
+				var/list/nutrient_data = nutrient["data"]
+				if (islist(nutrient_data))
+					nutrient_data = nutrient_data.Copy()
+				w_stew.reagents.add_reagent(nutrient_id, nutrient_volume, nutrient_data)
 		else
 			// A pot cooked before bowls carried flavour keeps its two stored amounts.
 			if (stew_nutriment)

@@ -273,10 +273,13 @@ class StewCarriesIngredientNutrientsTest(PotSourceTest):
         attack = self.body(self.pot, '/obj/structure/pot/attackby(')
         served = attack[attack.index('if (stew_nutrients.len)'):]
         served = served[:served.index("// The pot's own water and salt")]
-        self.assertIn('w_stew.reagents.add_reagent(nutrient_id, nutrient_volume, nutrient["data"])', served)
+        self.assertIn('w_stew.reagents.add_reagent(nutrient_id, nutrient_volume, nutrient_data)', served)
         self.assertIn('w_stew.reagents.maximum_volume += nutrient_volume', served)
-        # The bowl's own plain nutriment and protein give way to the ingredients.
-        self.assertLess(served.index('remove_reagent("protein", 500)'), served.index('add_reagent(nutrient_id'))
+        # Each bowl mixes its own copy, so one bowl never rewrites the batch.
+        self.assertIn('nutrient_data = nutrient_data.Copy()', served)
+        # The bowl's own plain nutriment and protein give way only to what came in.
+        self.assertIn('if (batch_nutriment)\n\t\t\t\tw_stew.reagents.remove_reagent("nutriment", 500)', served)
+        self.assertIn('if (batch_protein)\n\t\t\t\tw_stew.reagents.remove_reagent("protein", 500)', served)
 
     def test_an_old_pot_still_serves_its_two_stored_amounts(self):
         attack = self.body(self.pot, '/obj/structure/pot/attackby(')

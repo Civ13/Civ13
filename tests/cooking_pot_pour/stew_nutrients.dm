@@ -104,16 +104,18 @@ var/stew_nutrients_runtime_error = FALSE
 	stew_nutrients_check(pot.state == STATE_STEWING && pot.bowls == 3, "carrot and potato stew fills three bowls")
 	stew_nutrients_check(stew_nutrients_close(diet_profile_for(new /datum/reagent/nutriment)["carbohydrate"], 1), "plain nutriment with no flavour is only carbohydrate")
 
-	var/obj/item/weapon/reagent_containers/food/snacks/stew_wood/vegetable = stew_nutrients_serve(pot, cook)
-	stew_nutrients_check(istype(vegetable), "the cook ladles the first bowl")
+	var/batch_before = json_encode(pot.stew_nutrients)
 	var/nutriment_total = 0
-	if (istype(vegetable))
-		stew_nutrients_vegetable_checks(vegetable, cook)
-		nutriment_total += vegetable.reagents.get_reagent_amount("nutriment")
-	for (var/i in 1 to 2)
+	for (var/serving in 1 to 3)
 		var/obj/item/weapon/reagent_containers/food/snacks/stew_wood/bowl = stew_nutrients_serve(pot, cook)
-		if (bowl)
-			nutriment_total += bowl.reagents.get_reagent_amount("nutriment")
+		stew_nutrients_check(istype(bowl), "the cook ladles bowl [serving]")
+		if (!bowl)
+			continue
+		// Every bowl reads the same as the first one did.
+		stew_nutrients_vegetable_checks(bowl, cook)
+		nutriment_total += bowl.reagents.get_reagent_amount("nutriment")
+		if (serving == 2)
+			stew_nutrients_check(json_encode(pot.stew_nutrients) == batch_before, "ladling leaves the batch's own records alone")
 	stew_nutrients_check(stew_nutrients_close(nutriment_total, 12, 0.05), "the three bowls share all twelve units the vegetables held")
 	stew_nutrients_check(pot.state == STATE_EMPTY && !pot.stew_nutrients.len, "the empty pot forgets the batch")
 
@@ -128,6 +130,16 @@ var/stew_nutrients_runtime_error = FALSE
 		stew_nutrients_check(stew_nutrients_close(meat.reagents.get_reagent_amount("nutriment"), 2), "the potato's nutriment comes along too")
 		stew_nutrients_check(stew_nutrients_close(diet_lineage_shares(meat.reagents)["meat"], 0.5, 0.05), "the meat counts as meat, not as plain carbohydrate")
 		stew_nutrients_check(findtext(cook.diet_food_summary(meat), "fat"), "the bowl tells the cook it holds fat")
+
+	// Meat alone: the bowl keeps the share of nutriment it had and takes the protein.
+	var/obj/structure/oven/fireplace/third = new(locate(3, 6, 1))
+	third.on = TRUE
+	var/obj/structure/pot/meatonly = new(locate(4, 6, 1))
+	stew_nutrients_ingredient(meatonly, /obj/item/weapon/reagent_containers/food/snacks/meat, "protein", 6)
+	stew_nutrients_cook(meatonly)
+	var/obj/item/weapon/reagent_containers/food/snacks/stew_wood/meat_only = stew_nutrients_serve(meatonly, cook)
+	stew_nutrients_check(istype(meat_only) && stew_nutrients_close(meat_only.reagents.get_reagent_amount("protein"), 2), "a bowl of meat alone holds its share of the protein")
+	stew_nutrients_check(istype(meat_only) && stew_nutrients_close(meat_only.reagents.get_reagent_amount("nutriment"), 10), "a bowl of meat alone keeps the nutriment it had")
 
 	// A pot cooked before bowls carried flavour keeps the two amounts it stored.
 	var/obj/structure/oven/fireplace/second = new(locate(7, 3, 1))
@@ -145,8 +157,10 @@ var/stew_nutrients_runtime_error = FALSE
 
 	qdel(hearth)
 	qdel(second)
+	qdel(third)
 	qdel(pot)
 	qdel(meatpot)
+	qdel(meatonly)
 	qdel(legacypot)
 
 /world/New()
