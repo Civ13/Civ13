@@ -33,12 +33,14 @@ hands.
 
 ## Clean tableware (`code/modules/1713/clean_tableware.dm`)
 
-Bowls, plates, trays and eating cutlery (forks, spoons, chopsticks) carry a
-saved `dirty_dish` mark. A dish comes back dirty when the food served in it is
+Bowls (a fired clay bowl included), plates, trays and eating cutlery (forks,
+spoons, chopsticks) carry a saved `dirty_dish` mark. A dish comes back dirty when the food served in it is
 finished or spoils; cutlery turns dirty when it scoops from a piece of food and
 stays usable for the rest of that piece. Every wash that calls `clean_blood()`
 on the item clears it (sink, piped tap, washbasin, dishwasher), and so does
-fresh water with help intent (2 seconds).
+fresh water with help intent (2 seconds). A dirty clay bowl is washed at a sink
+or in fresh water before it is filled there; the next click fills it. A clay
+bowl with drink in it is a vessel, not a dish.
 
 - Food served in a dish: ladled into a bowl from a pot, or any snack that is
   not raw and needs no slicing, clicked with an empty plate, tray or bowl. The
