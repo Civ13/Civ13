@@ -101,6 +101,25 @@
 	salt_water = FALSE
 	fullness = 0
 
+/// Returns TRUE when I is a bowl that stew or a cooked meal can be ladled into.
+/proc/is_stew_bowl(obj/item/I)
+	return istype(I, /obj/item/kitchen/snack_bowl) || istype(I, /obj/item/kitchen/wood_bowl) || istype(I, /obj/item/weapon/reagent_containers/food/drinks/clay/claybowl)
+
+/// Returns TRUE when bowl I holds nothing, and tells H to empty it when it does.
+/proc/stew_bowl_empty(obj/item/I, mob/H)
+	if (I.reagents && I.reagents.total_volume)
+		to_chat(H, SPAN_WARNING("Empty \the [I] before you ladle food into it."))
+		return FALSE
+	return TRUE
+
+/// Returns the icon state food ladled into bowl I shows.
+/proc/stew_bowl_icon_state(obj/item/I)
+	if (istype(I, /obj/item/kitchen/snack_bowl))
+		return "stew"
+	if (istype(I, /obj/item/weapon/reagent_containers/food/drinks/clay/claybowl))
+		return "stew_clay"
+	return "stew_wood"
+
 /obj/structure/pot/attackby(var/obj/item/I, var/mob/living/human/H)
 	if (!istype(H))
 		return
@@ -113,6 +132,8 @@
 		timed_toggle_anchor(H, 50, "the pot")
 		return
 	var/liquid_vessel = istype(I, /obj/item/weapon/reagent_containers/food/drinks) || istype(I, /obj/item/weapon/reagent_containers/glass)
+	// A fired clay bowl holds drink, but at a pot of stew it is a bowl to ladle into.
+	var/stew_bowl = state == STATE_STEWING && is_stew_bowl(I)
 	if (liquid_vessel && state == STATE_EMPTY)
 		if (!I.reagents)
 			return
@@ -137,7 +158,7 @@
 				update_icon()
 			to_chat(H, "<span class = 'notice'>[H] fills the pot with some water. It's about [fullness]% full.</span>")
 			return
-	if (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food))
+	if (!stew_bowl && (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food)))
 		if (state != STATE_WATER && state != STATE_BOILING)
 			return
 
@@ -168,13 +189,14 @@
 				update_icon()
 	if (state != STATE_STEWING)
 		return
-	if (istype(I, /obj/item/kitchen/snack_bowl) || istype(I, /obj/item/kitchen/wood_bowl))
+	if (stew_bowl)
 		if (H.l_hand != I && H.r_hand != I)
+			return
+		if (!stew_bowl_empty(I, H))
 			return
 		var/obj/item/weapon/reagent_containers/food/snacks/stew_wood/w_stew = new
 		w_stew.take_serving_dish(I) // clean_tableware.dm
-		if (istype(I, /obj/item/kitchen/snack_bowl))
-			w_stew.icon_state = "stew"
+		w_stew.icon_state = stew_bowl_icon_state(I)
 		if (stew_desc)
 			w_stew.name = stew_desc
 			w_stew.nutriment_desc.Cut()

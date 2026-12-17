@@ -3,6 +3,7 @@ from math import ceil
 from pathlib import Path
 import re
 import unittest
+import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'code/game/objects/structures/kitchen/pot.dm'
@@ -137,7 +138,7 @@ class PotLiquidLifecycleTest(PotSourceTest):
         attack = self.body(self.pot, '/obj/structure/pot/attackby(')
         self.assertIn('var/liquid_vessel = istype(I, /obj/item/weapon/reagent_containers/food/drinks) || istype(I, /obj/item/weapon/reagent_containers/glass)', attack)
         self.assertIn('if (liquid_vessel && state == STATE_EMPTY)', attack)
-        additive = attack[attack.index('if (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food))'):]
+        additive = attack[attack.index('if (!stew_bowl && (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food)))'):]
         branch = additive[:additive.index('else if (istype(I, /obj/item/weapon/reagent_containers/food/condiment))')]
         self.assertIn('if (state != STATE_WATER && state != STATE_BOILING)', branch)
         self.assertLess(branch.index('if (liquid_vessel)'), branch.index('if (!I.is_open_container())'))
@@ -165,6 +166,62 @@ class PotLiquidLifecycleTest(PotSourceTest):
         meal = self.body(self.meals, '/obj/structure/pot/proc/serve_meal(')
         self.assertIn('reagents.trans_to_holder(M.reagents, reagents.total_volume / meal_portions)', meal)
         self.assertNotIn('discard_pot_liquid()', meal)
+
+
+CLAY_BOWL = '/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl'
+# Before clay bowls were bowls: only these two took stew, and a clay bowl stopped at the vessel branch.
+OLD_BOWLS = 'if (istype(I, /obj/item/kitchen/snack_bowl) || istype(I, /obj/item/kitchen/wood_bowl))'
+OLD_VESSEL = 'if (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food))'
+
+
+def takes_stew(source, bowl):
+    """Whether a held, empty bowl of this type gets a serving from a pot of stew."""
+    if OLD_BOWLS in source:
+        return bowl in ('/obj/item/kitchen/snack_bowl', '/obj/item/kitchen/wood_bowl')
+    start = source.index('/proc/is_stew_bowl(obj/item/I)')
+    accepted = source[start:source.index('\n\n', start)]
+    reaches_serving = 'if (!stew_bowl && (liquid_vessel ||' in source or '/food/drinks/' not in bowl
+    return 'istype(I, %s)' % bowl in accepted and reaches_serving and 'if (stew_bowl)' in source
+
+
+class ClayBowlServingTest(PotSourceTest):
+    """A fired clay bowl is a bowl: a pot of stew or a cooked meal ladles into it."""
+
+    def test_clay_bowl_takes_stew_like_the_other_bowls(self):
+        for bowl in ('/obj/item/kitchen/snack_bowl', '/obj/item/kitchen/wood_bowl', CLAY_BOWL):
+            self.assertTrue(takes_stew(self.pot, bowl), bowl)
+        self.assertFalse(takes_stew(self.pot, '/obj/item/weapon/reagent_containers/food/drinks/clay/claycup'))
+
+    def test_only_a_finished_stew_treats_it_as_a_bowl(self):
+        self.assertIn('var/stew_bowl = state == STATE_STEWING && is_stew_bowl(I)', self.pot)
+
+    def test_a_bowl_with_something_in_it_is_refused_with_a_reason(self):
+        serving = self.pot[self.pot.index('if (stew_bowl)'):]
+        self.assertLess(serving.index('if (!stew_bowl_empty(I, H))'), serving.index('w_stew.take_serving_dish(I)'))
+        self.assertIn('Empty \\the [I] before you ladle food into it.', self.body(self.pot, '/proc/stew_bowl_empty('))
+
+    def test_cooked_meals_take_the_same_bowls(self):
+        serve = self.body(self.meals, '/obj/structure/pot/proc/serve_meal(')
+        self.assertIn('if (!is_stew_bowl(I) ||', serve)
+        self.assertLess(serve.index('if (!stew_bowl_empty(I, H))'), serve.index('M.take_serving_dish(I)'))
+        self.assertIn('M.icon_state = stew_bowl_icon_state(I)', serve)
+
+    def test_each_bowl_has_its_picture(self):
+        states = self.body(self.pot, '/proc/stew_bowl_icon_state(')
+        for state in ('"stew"', '"stew_clay"', '"stew_wood"'):
+            self.assertIn('return ' + state, states)
+        food = (ROOT / 'icons/obj/food/food.dmi').read_bytes()
+        at = food.index(b'zTXtDescription\0')
+        length = int.from_bytes(food[at - 4:at], 'big')
+        text = zlib.decompress(food[at + 4 + len(b'Description\0') + 1:at + 4 + length]).decode()
+        for state in ('stew', 'stew_clay', 'stew_wood'):
+            self.assertEqual(text.count('state = "%s"\n' % state), 1, state)
+
+    def test_negative_controls(self):
+        old = OLD_VESSEL + '\n' + OLD_BOWLS
+        self.assertTrue(takes_stew(old, '/obj/item/kitchen/wood_bowl'))
+        self.assertFalse(takes_stew(old, CLAY_BOWL))
+        self.assertNotIn(OLD_BOWLS, self.pot)
 
 
 if __name__ == '__main__':

@@ -30,8 +30,21 @@ class CleanTablewareSourceTests(unittest.TestCase):
 
     def test_washes_clear_the_mark(self):
         source = read('code/modules/1713/clean_tableware.dm')
-        for kind in ('/obj/item/kitchen', '/obj/item/trash/tray', '/obj/item/weapon/material/kitchen/utensil'):
+        for kind in ('/obj/item/kitchen', '/obj/item/trash/tray', '/obj/item/weapon/material/kitchen/utensil',
+                     '/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl'):
             self.assertRegex(source, r'(?m)^%s/clean_blood\(\)\n\t\. = \.\.\(\)\n\tdirty_dish = FALSE' % re.escape(kind))
+
+    def test_clay_bowl_is_a_dish(self):
+        source = read('code/modules/1713/clean_tableware.dm')
+        bowl = '/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl'
+        self.assertRegex(source, r'(?m)^/proc/serving_dish_path\(path\)\n\treturn .*ispath\(path, %s\)$' % re.escape(bowl))
+        self.assertRegex(source, r'(?m)^%s/is_tableware\(\)\n\treturn TRUE$' % re.escape(bowl))
+        self.assertRegex(source, r'(?m)^%s/examine\(mob/user\)\n\t\. = \.\.\(\)\n\ttableware_examine\(user\)$' % re.escape(bowl))
+        # A bowl with drink in it is still a vessel, and a sink washes a dirty one before filling it.
+        serve = source[source.index('/proc/serve_on_dish('):source.index('/proc/dirty_returned_dish(')]
+        self.assertLess(serve.index('if (W.reagents && W.reagents.total_volume)'), serve.index('if (trash)'))
+        self.assertIn('RG.is_open_container() && !(RG.dirty_dish && RG.is_tableware()) && do_after(',
+                      read('code/game/objects/structures/watercloset.dm'))
 
     def test_balance_numbers(self):
         source = SOURCE.read_text(encoding='utf-8')
