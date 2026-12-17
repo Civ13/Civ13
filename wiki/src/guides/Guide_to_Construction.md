@@ -1144,7 +1144,7 @@ Cellars go two storeys down. Under them lies solid rock, and you dig it with a *
 - **Veins:** the same rock always holds the same vein. Deeper storeys hold richer veins (see [Digging down](Guide_to_Resource_Extraction.md#digging-down)), and which ores show depends on your land and its era.
 - **Beds:** the rock lies in beds, the same under the same ground. Near the top are soft beds of **clay**, **sandstone**, **limestone** and **shale**, each a few storeys thick, and sometimes **marble** just above the bottom. Deeper down, somewhere between 12 and 28 storeys under the ground, everything is hard **granite**, or **basalt** under hot ground. A rock face shows which bed it is in.
   - **Speed:** clay breaks quickly and sandstone and shale a little faster than ordinary rock; marble, basalt and granite take longer.
-  - **Stone:** clay, sandstone and marble beds break out into clay, sandstone and marble. The others give quarried stone.
+  - **Stone:** clay, sandstone and marble beds break out into clay, sandstone and marble. The others give stone blocks.
   - **Veins:** shale is where the coal seams are. Limestone holds more lead and zinc, and granite more copper, tin, silver and gold but no coal. Rock salt lies only in the soft beds, and **obsidian** only in basalt.
   - **Finding them:** a [seismic survey set](Guide_to_Resource_Extraction.md#finding-oil) lists the beds under you and the storey each starts at, and a prospector's kit names the first bed under the cellars.
 - **Rock salt:** under ground that lies over a salt bed (see [Digging a well](Guide_to_Your_First_Day.md#digging-a-well)), the rock down to about the eighth storey can hold seams of **rock salt**. Breaking one out gives lumps of rock salt, which you can use like any salt.
