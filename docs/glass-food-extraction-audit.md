@@ -6,6 +6,13 @@ the fifteen fixed food-to-reagent branches in `glass/attackby`, inherited by
 portable barrels and other glass containers. No new recipe, research gate,
 time, art or historical technique is introduced.
 
+**2026-12-17:** three citrus branches joined the same chain, so a picked lemon,
+lime or orange now gives ten units of its juice in an open glass container, the
+same whole-dose pattern as the apple. Before this the citrus juices existed only
+inside the fruit and no branch extracted them, so lemonade, orange syrup and the
+juices in several cocktails could not be made at all. The three are in the
+frozen route catalog below; the dose and the guards match the apple.
+
 The old branches checked only whether any room remained. With one unit of room,
 a five-unit grape yield would be clamped to one and the whole grape deleted.
 Cinchona additionally lacked a return after the full-container warning, so a
@@ -30,6 +37,9 @@ food and recipient untouched. The existing quantities and dispatch ordering
 | Agave | Agave nectar, 10 |
 | Sapote | Sapote juice, 4 |
 | Apple | Apple juice, 10 |
+| Lemon | Lemon juice, 10 |
+| Lime | Lime juice, 10 |
+| Orange | Orange juice, 10 |
 | Sapodilla | Sapodilla juice, 10 |
 | Cod / general raw fish | Fish, 5 each |
 | Rice | Rice paste, 5 |
@@ -45,7 +55,7 @@ Those semantics, variable-dose cotton insertion, lard-candle waits and other
 inherited actions remain separate audit work; no shared chemistry change is
 included.
 
-Offline tests execute the actual fifteen source branches with inert holders,
+Offline tests execute the actual seventeen source branches with inert holders,
 checking exact/headroom success, fractional insufficient capacity, full/closed
 refusal, actual small-holder capacity and ordinary subtype dispatch. The
 existing isolated `--probe barrels` is extended to exercise every frozen route

@@ -53,7 +53,7 @@ var/global/list/diet_group_sources = list(
 	"carbohydrate" = "bread, grain, potatoes, corn or honey",
 	"protein" = "meat, eggs, beans or mushrooms",
 	"fat" = "meat, eggs, cheese, coconut or cooking oil",
-	"vitamins" = "vegetables, fruit, berries, turnips, mushrooms or pine bark tea")
+	"vitamins" = "vegetables, fruit, citrus juice, berries, turnips, mushrooms or pine bark tea")
 
 // Flavour descriptors carried in nutriment data (ingredient lineage) to nutrient shares.
 var/global/list/diet_descriptor_profiles = diet_descriptor_profiles_table()
@@ -96,7 +96,10 @@ var/global/list/diet_reagent_profiles = diet_reagent_profiles_table()
 	"flour" = list("carbohydrate" = 1), "barleyflour" = list("carbohydrate" = 1),
 	"oatflour" = list("carbohydrate" = 1), "rice" = list("carbohydrate" = 1),
 	"glucose" = list("carbohydrate" = 1), "tomato" = list("vitamins" = 1),
-	"coconutmilk" = list("fat" = 0.6, "carbohydrate" = 0.4), "apricotjuice" = list("vitamins" = 0.7, "carbohydrate" = 0.3))
+	"coconutmilk" = list("fat" = 0.6, "carbohydrate" = 0.4), "apricotjuice" = list("vitamins" = 0.7, "carbohydrate" = 0.3),
+	// Citrus juice: squeezed from the fruit (grown.dm), mostly vitamins and a little sugar.
+	"lemonjuice" = list("vitamins" = 0.8, "carbohydrate" = 0.2), "limejuice" = list("vitamins" = 0.8, "carbohydrate" = 0.2),
+	"orangejuice" = list("vitamins" = 0.7, "carbohydrate" = 0.3))
 
 // Taste identity for reagents that carry no flavour data of their own.
 var/global/list/diet_reagent_descriptors = list("protein" = "meat", "egg" = "egg", "honey" = "honey")

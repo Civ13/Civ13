@@ -124,9 +124,10 @@ does not prove transactional map loading or constructors at full map scale.
 Those remain under #3048/#3049.
 No game behavior or artwork is changed.
 
-The barrel probe also exercises fifteen inherited fixed-dose food conversions
+The barrel probe also exercises seventeen inherited fixed-dose food conversions
 through actual beaker and barrel handlers. `glass-extraction-routes.json` freezes
-their original inputs/yields. Exact/headroom fills must consume one whole food;
+their original inputs/yields, including the three citrus routes added on
+2026-12-17. Exact/headroom fills must consume one whole food;
 partial, full, closed and undersized-holder attempts retain the actual food and
 recipient. Both catalogs and twelve source/data hashes are retained in the
 barrel evidence artifact. This capacity check does not verify legacy food-state
