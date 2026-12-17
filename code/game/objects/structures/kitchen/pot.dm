@@ -17,8 +17,9 @@
 	var/bowls = 0
 	var/initial_bowls = 0
 	var/stew_desc = null
-	var/stew_nutriment = 0
+	var/stew_nutriment = 0 // Per-bowl share stored by a pot cooked before bowls carried flavour
 	var/stew_protein = 0
+	var/list/stew_nutrients = list() // What one bowl of the ingredients holds: reagent id, volume and flavour
 	var/water = 0
 	var/salt_water = FALSE // Salt came in with the water: the dish is salty, never seasoned.
 	var/stew_ticks = 0
@@ -98,6 +99,7 @@
 		name = initial(name)
 	food_toxin_origin = null
 	reagents.clear_reagents()
+	stew_nutrients.Cut()
 	salt_water = FALSE
 	fullness = 0
 
@@ -204,15 +206,29 @@
 			for (var/desc in stew_nutriment_desc)
 				w_stew.nutriment_desc[desc] = 1
 
-		if (stew_nutriment)
+		if (stew_nutrients.len)
+			// A bowl carries the ingredients themselves, flavour included, so a carrot
+			// stew counts as vitamins and a meat stew counts as fat and protein.
 			w_stew.reagents.remove_reagent("nutriment", 500)
-			w_stew.reagents.add_reagent("nutriment", stew_nutriment)
-
-		if (stew_protein)
 			w_stew.reagents.remove_reagent("protein", 500)
-			w_stew.reagents.add_reagent("protein", stew_protein)
+			for (var/list/nutrient in stew_nutrients)
+				var/nutrient_id = nutrient["id"]
+				var/nutrient_volume = nutrient["volume"]
+				if (!istext(nutrient_id) || !isnum(nutrient_volume) || nutrient_volume <= 0)
+					continue
+				w_stew.reagents.maximum_volume += nutrient_volume
+				w_stew.reagents.add_reagent(nutrient_id, nutrient_volume, nutrient["data"])
+		else
+			// A pot cooked before bowls carried flavour keeps its two stored amounts.
+			if (stew_nutriment)
+				w_stew.reagents.remove_reagent("nutriment", 500)
+				w_stew.reagents.add_reagent("nutriment", stew_nutriment)
 
-		// Ordinary stew stores the per-bowl amounts when it cooks, including in existing saves.
+			if (stew_protein)
+				w_stew.reagents.remove_reagent("protein", 500)
+				w_stew.reagents.add_reagent("protein", stew_protein)
+
+		// The pot's own water and salt, already shared out per bowl.
 		for (var/datum/reagent/R in reagents.reagent_list)
 			w_stew.reagents.maximum_volume += R.volume
 			w_stew.reagents.add_reagent(R.id, R.volume)
@@ -292,6 +308,7 @@
 					visible_message("<span class = 'notice'>The liquid in the pot turns into a stew.</span>")
 					stew_desc = "stew with "
 					stew_nutriment_desc.Cut()
+					stew_nutrients.Cut()
 					for (var/obj/item/I in contents)
 						stew_desc += I.name
 						if (I != contents[contents.len])
@@ -306,8 +323,10 @@
 							var/obj/item/weapon/reagent_containers/food/F = I
 							if (F.reagents)
 								clean_boiled_reagents(F.reagents)
-								stew_nutriment += round(F.reagents.get_reagent_amount("nutriment")/bowls)
-								stew_protein += round(F.reagents.get_reagent_amount("protein")/bowls)
+								for (var/datum/reagent/R in F.reagents.reagent_list)
+									var/list/bowl_share = list("id" = R.id, "volume" = R.volume / bowls)
+									bowl_share["data"] = islist(R.data) ? R.data.Copy() : R.data
+									stew_nutrients += list(bowl_share)
 								stew_nutriment_desc |= F.name
 					// Boiling kills germs from the water, but salt stays in the stew.
 					clean_boiled_reagents(reagents)

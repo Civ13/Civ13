@@ -100,6 +100,7 @@ class PotKeepsDissolvedReagentsTest(PotSourceTest):
             '\t\tname = initial(name)',
             '\tfood_toxin_origin = null',
             '\treagents.clear_reagents()',
+            '\tstew_nutrients.Cut()',
             '\tsalt_water = FALSE',
             '\tfullness = 0',
         ])
@@ -222,6 +223,83 @@ class ClayBowlServingTest(PotSourceTest):
         self.assertTrue(takes_stew(old, '/obj/item/kitchen/wood_bowl'))
         self.assertFalse(takes_stew(old, CLAY_BOWL))
         self.assertNotIn(OLD_BOWLS, self.pot)
+
+
+# Before bowls carried the ingredients, cooking stored only nutriment and protein
+# amounts, rounded down per ingredient and poured in with no flavour at all, so a
+# carrot stew reached the eater as plain carbohydrate.
+OLD_STEW = '''								stew_nutriment += round(F.reagents.get_reagent_amount("nutriment")/bowls)
+								stew_protein += round(F.reagents.get_reagent_amount("protein")/bowls)'''
+
+
+def diet_profiles():
+    """Return the flavour to nutrient-group shares from the diet tables."""
+    source = (ROOT / 'code/modules/diet/diet.dm').read_text(encoding='utf-8')
+    table = source[source.index('proc/diet_descriptor_profiles_table()'):]
+    table = table[:table.index('\n// ', 10)]
+    profiles = {}
+    for flavour, body in re.findall(r'"([a-z ]+)" = list\(([^)]*)\)', table):
+        profiles[flavour] = {group: float(share) for group, share in re.findall(r'"([a-z]+)" = ([\d.]+)', body)}
+    return profiles
+
+
+def vitamin_share(flavours, profiles):
+    """Share of a nutriment's nutrition points the diet reads as vitamins."""
+    total = sum(flavours.values())
+    if not total:
+        return 0.0
+    return sum(profiles.get(flavour, {'carbohydrate': 1.0}).get('vitamins', 0.0) * weight / total
+               for flavour, weight in flavours.items())
+
+
+class StewCarriesIngredientNutrientsTest(PotSourceTest):
+    """A bowl of ordinary stew holds what the vegetables and meat held."""
+
+    def setUp(self):
+        super().setUp()
+        self.profiles = diet_profiles()
+
+    def test_cooking_stores_every_ingredient_reagent_with_its_flavour(self):
+        cook = self.body(self.pot, '/obj/structure/pot/process()')
+        stored = cook[cook.index('for (var/datum/reagent/R in F.reagents.reagent_list)'):]
+        stored = stored[:stored.index('stew_nutriment_desc')]
+        self.assertIn('"volume" = R.volume / bowls', stored)
+        self.assertIn('bowl_share["data"] = islist(R.data) ? R.data.Copy() : R.data', stored)
+        self.assertIn('stew_nutrients += list(bowl_share)', stored)
+        self.assertNotIn('round(', stored)
+        self.assertNotIn('get_reagent_amount', cook)
+
+    def test_serving_pours_the_stored_flavour_into_the_bowl(self):
+        attack = self.body(self.pot, '/obj/structure/pot/attackby(')
+        served = attack[attack.index('if (stew_nutrients.len)'):]
+        served = served[:served.index("// The pot's own water and salt")]
+        self.assertIn('w_stew.reagents.add_reagent(nutrient_id, nutrient_volume, nutrient["data"])', served)
+        self.assertIn('w_stew.reagents.maximum_volume += nutrient_volume', served)
+        # The bowl's own plain nutriment and protein give way to the ingredients.
+        self.assertLess(served.index('remove_reagent("protein", 500)'), served.index('add_reagent(nutrient_id'))
+
+    def test_an_old_pot_still_serves_its_two_stored_amounts(self):
+        attack = self.body(self.pot, '/obj/structure/pot/attackby(')
+        legacy = attack[attack.index('A pot cooked before bowls carried flavour'):]
+        self.assertIn('w_stew.reagents.add_reagent("nutriment", stew_nutriment)', legacy)
+        self.assertIn('w_stew.reagents.add_reagent("protein", stew_protein)', legacy)
+        self.assertLess(attack.index('if (stew_nutrients.len)'), attack.index('if (stew_nutriment)'))
+
+    def test_a_vegetable_stew_reaches_the_eater_as_vitamins(self):
+        # The reported case: twelve units of nutriment from a carrot and a potato.
+        self.assertEqual(self.profiles['carrot']['vitamins'], 0.8)
+        self.assertEqual(self.profiles['potato']['carbohydrate'], 0.8)
+        flavours = {'carrot': 1, 'potato': 1}
+        self.assertEqual(vitamin_share(flavours, self.profiles), 0.5)
+        self.assertEqual(12 / 3 * vitamin_share(flavours, self.profiles), 2)
+
+    def test_negative_controls(self):
+        # Plain nutriment, and unknown flavours, count as carbohydrate only.
+        self.assertEqual(vitamin_share({}, self.profiles), 0)
+        # Rounding each ingredient's share down lost a unit of every four.
+        self.assertEqual(round(4 / 3) * 3, 3)
+        self.assertIn('round(F.reagents.get_reagent_amount("nutriment")/bowls)', OLD_STEW)
+        self.assertNotIn(OLD_STEW, self.pot)
 
 
 if __name__ == '__main__':

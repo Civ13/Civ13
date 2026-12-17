@@ -39,7 +39,11 @@ serving spends the bowl and leaves the corresponding empty bowl after eating.
 No nutrition or protein is generated. The 100 units of cooking water are spent,
 not awarded as hydration. Cooking removes food poisoning and cholera; it does
 not purify arbitrary chemicals or revive rotten food. The older automatic
-boiling/stew route remains available and retains its existing balance.
+boiling/stew route remains available: each bowl carries the reagents its
+ingredients held, flavours included, so the diet reads a carrot stew as
+vitamins and a meat stew as protein and fat instead of plain carbohydrate.
+Boiling still multiplies the ingredients' nutriment and protein as before, and
+a pot cooked before this change keeps serving the two amounts it stored.
 
 Eating four actual units of nutriment/protein from the same quality tier can
 raise mood to the listed floor. Tiny bites accumulate only their real food
