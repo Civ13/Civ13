@@ -4,6 +4,9 @@
 	//This should all be moved over to datum/admins/Topic() or something ~Carn
 	if ( (usr.client != src) || !holder )
 		return
+	// A variable viewer link is an admin action, so it carries the admin's token (href_token.dm).
+	if (!holder.CheckAdminHref(href, href_list))
+		return
 	if (href_list["Vars"])
 		debug_variables(locate(href_list["Vars"]))
 

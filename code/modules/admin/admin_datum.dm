@@ -8,6 +8,9 @@ var/list/admin_datums = list()
 
 	var/datum/weakref/marked_datum_weak
 
+	/// This admin's own admin-link token (href_token.dm). Rotated whenever the datum is made.
+	var/href_token
+
 /// Returns the rank name shown in OOC for this admin.
 /datum/admins/proc/OOC_rank()
 	switch (rank)
@@ -35,8 +38,18 @@ var/list/admin_datums = list()
 		qdel(src)
 		return
 
+	// A non-coder admin can reach New() through the proc browser. Making an admin
+	// datum is how rights are granted, so it is only allowed from real code.
+	if (IsAdminAdvancedProcCall())
+		var/msg = " has tried to elevate permissions!"
+		message_admins("[key_name_admin(usr)][msg]", key_name_admin(usr))
+		log_admin("[key_name(usr)][msg]")
+		qdel(src)
+		return
+
 	rank = initial_rank
 	rights = initial_rights
+	href_token = GenerateToken()
 
 	if (rights == FALSE)
 		rights = admin_ranks[ckeyEx(rank)]
