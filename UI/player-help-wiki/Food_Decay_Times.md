@@ -73,7 +73,7 @@ Decay (minutes)
 &nbsp; &nbsp; • 1 phosphorus, 1 sugar and 1 saltpeter &#91;potassium&#93; will react to 0.4 chemsmoke; that reaction will take all reagents from holder and they will used in created smoke<br>
 &nbsp; &nbsp; • <i>it's not a joke, but 1 sugar, 1 carbon and 1 acetone will react to 3 &#8243;&#8243; reagent (annihilated)!</i><br>
 &nbsp; &nbsp; • <i>2 sugar, 3 egg yolk and 10 flour must react to sweet dough, but will annihilated; also egg yolk is unobtainable now</i><br>
-&nbsp; &nbsp; • <i>1 lemon juice, 1 sugar and 1 water will react to 3 lemonade, but lemon juice is unobtainable now</i>
+&nbsp; &nbsp; • 1 lemon juice, 1 sugar and 1 water will react to 3 lemonade
 </details></small>
 </td>
 <td>-</td>
