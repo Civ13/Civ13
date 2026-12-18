@@ -174,7 +174,7 @@ Water cannot stand on packed earth, so a packed tile stays dry.
 
 ## Stone crushing
 
-Use a **stone crusher** (Resource Processing) or **powered stamp mill** (Electricity) for named ore-bearing rubble or excess stone. Plain stone from a mined deposit can yield sand but no more ore. Older or otherwise unmarked stone blocks still work and have a small chance of trace ore from the Gaia table, regardless of where you crush them. See [Factory Automation](Guide_to_Factory_Automation.md#stone-crushing).
+Use a **stone crusher** (Resource Processing) or **powered stamp mill** (Electricity) for named ore-bearing rubble or excess stone. Stone blocks are one kind, whether you forage them, dig them out of a cellar or quarry them, but each stack remembers the land it was found on, and stone from different lands does not stack. Crushing stone gives mostly sand with a chance of trace ore, and that chance follows the ores of the land the stone came from, not the land you crush it on. Examine a stack to see its land, and hold it and select **Prospect** to see what it can yield. See [Factory Automation](Guide_to_Factory_Automation.md#stone-crushing).
 
 ## Petroleum wells
 

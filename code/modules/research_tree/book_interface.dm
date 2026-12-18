@@ -634,26 +634,33 @@
 		unfinished += list(list("id" = node_id, "name" = N.name, "percent" = round(entry[1] / N.cost_ticks * 100), "ticks" = entry[1], "cost" = N.cost_ticks, "prototype" = N.mode == RESEARCH_MODE_PROTOTYPE ? (node_needs_demonstration(node_id) ? "demonstration" : N.prototype_display_name()) : null, "prototype_done" = entry[2] ? 1 : 0, "protos_made" = prototype_progress(node_id)[1], "protos_max" = prototype_progress(node_id)[2]))
 	data["unfinished"] = unfinished
 	var/list/writable = list()
+	var/list/write_all = list()
 	if (!H.recipe_knowledge_exempt())
-		var/list/known = list()
-		for (var/node_id in clean_recipe_node_ids(H.known_recipe_nodes))
-			if (!has_research_chapter(node_id))
-				known[get_research_node(node_id).name] = node_id
-		known = sortAssoc(known)
-		for (var/name in known)
-			var/datum/research_node/N = get_research_node(known[name])
-			writable += list(list("id" = known[name], "name" = name, "era_name" = research_era_label(N), "write_minutes" = ui_minutes(BOOK_WRITE_TIME(N.era_tier) / pen_rate / desk), "stamina" = BOOK_WRITE_STAMINA(N.era_tier)))
+		// One pass over the run's own list, in its order, so the rows, the
+		// totals and the run can never disagree about what is left to write.
+		write_all = list("count" = 0, "minutes" = 0, "stamina" = 0)
+		for (var/node_id in chapters_to_write(H))
+			var/datum/research_node/N = get_research_node(node_id)
+			if (!N)
+				continue
+			var/row_minutes = ui_minutes(BOOK_WRITE_TIME(N.era_tier) / pen_rate / desk)
+			var/row_stamina = BOOK_WRITE_STAMINA(N.era_tier)
+			writable += list(list("id" = node_id, "name" = N.name, "era_name" = research_era_label(N), "write_minutes" = row_minutes, "stamina" = row_stamina))
+			write_all["count"]++
+			write_all["minutes"] += row_minutes
+			write_all["stamina"] += row_stamina
 	data["writable"] = writable
+	data["write_all"] = write_all
 	var/list/viewer = book_viewer_ui(H)
 	viewer["stamina"] = round(H.stats["stamina"][1])
 	viewer["write_hands_problem"] = research_book_write_hands_problem(H)
 	data["viewer"] = viewer
-	data["busy"] = page_busy ? 1 : 0
+	data["busy"] = (page_busy || writing_all) ? 1 : 0
 	return data
 
 /obj/item/weapon/book/ui_actions(ui_key)
 	if (ui_key == "research_book")
-		return list("study", "write", "rip", "read", "aloud")
+		return list("study", "write", "write_all", "rip", "read", "aloud")
 	return ..()
 
 /obj/item/weapon/book/ui_interact(mob/user, ui_key = "research_book", var/datum/nanoui/ui = null, var/force_open = TRUE, var/datum/nanoui/master_ui = null, var/datum/topic_state/state = default_state)
@@ -665,7 +672,7 @@
 	open_tgui(user, ui_key, "research_book.tmpl", "Book", 620, 660, data, ui, force_open, research_book_state, keep_interaction = TRUE)
 
 /obj/item/weapon/book/Topic(href, href_list, var/datum/topic_state/state = default_state)
-	if (!href_list["study"] && !href_list["write"] && !href_list["rip"] && !href_list["read"] && !href_list["aloud"])
+	if (!href_list["study"] && !href_list["write"] && !href_list["write_all"] && !href_list["rip"] && !href_list["read"] && !href_list["aloud"])
 		return ..()
 	var/mob/living/human/H = usr
 	if (!istype(H) || research_book_state.can_use_topic(src, H) != STATUS_INTERACTIVE)
@@ -687,6 +694,18 @@
 			to_chat(H, SPAN_WARNING(hands_problem))
 		else
 			write_research_chapter(H, pen, href_list["write"])
+	// Write all checks the hands here, like Write above, then targets the book
+	// itself: moving it ends the chapter under way, and the run checks the
+	// writer's reach before each chapter after the first (book_pages.dm).
+	else if (href_list["write_all"])
+		var/obj/item/weapon/pen/pen = H.held_writing_pen()
+		var/hands_problem = research_book_write_hands_problem(H)
+		if (!pen)
+			to_chat(H, SPAN_WARNING("Hold a pencil or pen to write with."))
+		else if (hands_problem)
+			to_chat(H, SPAN_WARNING(hands_problem))
+		else
+			write_all_research_chapters(H, pen, src)
 	else if (href_list["rip"])
 		if (!page_busy && can_hold_notes() && has_research_chapter(href_list["rip"]))
 			rip_page(H, href_list["rip"])
