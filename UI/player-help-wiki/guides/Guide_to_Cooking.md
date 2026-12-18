@@ -40,7 +40,7 @@ If two or more groups stay low for about 15 minutes you get a warning, and the b
 
 ### Scurvy
 
-On Gaia and other Nomads maps, letting your vitamin reserves stay depleted can cause scurvy on land or at sea. It slows stamina recovery, and severe scurvy slows it further. Use **IC > Check Diet** to see whether you have scurvy and which foods can help. Eat vitamin-rich food such as fruit, vegetables, berries or mushrooms to replenish your reserves. Recovery takes time, and traveling to another region does not clear it.
+On Gaia and other Nomads maps, letting your vitamin reserves stay depleted can cause scurvy on land or at sea. It slows stamina recovery, and severe scurvy slows it further. Use **IC > Check Diet** to see whether you have scurvy and which foods can help. Eat vitamin-rich food such as fruit, vegetables, berries or mushrooms to replenish your reserves. [Citrus juice](#citrus-juice) counts as fruit and keeps far longer than the fruit itself, so it is worth squeezing before a long voyage. Recovery takes time, and traveling to another region does not clear it.
 
 #### Pine bark tea
 
@@ -554,6 +554,12 @@ Delicious Iberian ham.
 #### Grape Juice
 
   - Add grapes to a container.
+
+#### Citrus Juice
+
+  - Use a lemon, lime or orange on an open bucket, barrel, beaker or glass bottle to squeeze 10 units of its juice into it. The fruit is used up.
+  - Citrus juice is mostly vitamins, and 10 units is close to an adequate vitamin reserve. It keeps far longer in a container than the fruit does, so it is the store to put by for winter.
+  - A drinking glass or a clay bowl will not take it.
 
 #### Wine
 
