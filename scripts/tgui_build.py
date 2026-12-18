@@ -36,7 +36,9 @@ def input_paths():
     paths = [TGUI / name for name in INPUT_FILES]
     for folder in INPUT_DIRS:
         paths += [path for path in (TGUI / folder).rglob('*') if path.is_file()]
-    return sorted(paths)
+    # Sort by the posix path, not the Path object: comparing Paths case-folds on
+    # Windows, so a stamp made here would not match the one Linux CI computes.
+    return sorted(paths, key=lambda path: path.relative_to(TGUI).as_posix())
 
 
 def inputs_hash():
