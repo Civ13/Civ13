@@ -1850,6 +1850,14 @@ SUITES = {
     'craft_guards': {'files': ('tests/craft_guards/test_craft_guards.py',),
         'paths': ('tests/craft_guards/', 'code/game/objects/items/stacks/craft_guards.dm'),
         'shared_paths': ('code/modules/1713/dug_wells.dm',)},
+    # Vehicles and hulls step by the tiles of their own storey only; source
+    # scan of the obstacle loops.
+    'vehicle_storeys': {'files': ('tests/vehicle_storeys/test_vehicle_storeys.py',),
+        'paths': ('tests/vehicle_storeys/', 'code/modules/craft/built_body.dm',
+                  'code/modules/craft/vehicle_offset.dm',
+                  'code/game/objects/structures/carriage.dm',
+                  'code/modules/naval/air_hull.dm'),
+        'shared_paths': ()},
     'reused_floor_styles': {'files': ('tests/floor_styles/test_reused_floor_styles.py',),
         'paths': ('tests/floor_styles/test_reused_floor_styles.py',
                   'code/game/objects/covers_types/cover_floortypes.dm',
