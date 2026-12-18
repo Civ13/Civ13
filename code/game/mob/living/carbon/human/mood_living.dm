@@ -31,6 +31,7 @@
 #define LIVING_DRESSED_COAT 18   // degrees C: above this a coat is too much
 #define LIVING_DRESSED_WARMTH 0.55 // share of body heat the layers must keep in
 #define LIVING_HUNGER_SHARE 0.25 // of a full stomach or full water
+#define LIVING_NEEDS 6          // unmet needs pull the resting level down
 
 // How well the character last slept: 0 to LIVING_BED + LIVING_PADDING + LIVING_SHEET. Saved
 // with the body, so a good bed still counts after the world restarts.
@@ -285,6 +286,7 @@
 		return
 	if (sleep_comfort > 0)
 		parts[sleep_comfort_name()] = sleep_comfort
+		need_note_rest() // needs_focus.dm
 	if (diet_adequate_groups() >= LIVING_DIET_GROUPS)
 		parts["a varied diet"] = LIVING_DIET
 	if (mood_warm_and_dry())
@@ -308,6 +310,9 @@
 		parts["going hungry"] = -LIVING_HUNGER
 	if (water <= max_water * LIVING_HUNGER_SHARE)
 		parts["going thirsty"] = -LIVING_HUNGER
+	var/focus = need_focus() // needs_focus.dm: a distracted character settles lower
+	if (focus < FOCUS_NEUTRAL)
+		parts["having unmet needs"] = -LIVING_NEEDS
 
 #undef LIVING_BED
 #undef LIVING_BEDROLL
@@ -337,3 +342,4 @@
 #undef LIVING_DRESSED_COAT
 #undef LIVING_DRESSED_WARMTH
 #undef LIVING_HUNGER_SHARE
+#undef LIVING_NEEDS

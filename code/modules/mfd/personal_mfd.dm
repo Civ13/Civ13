@@ -301,6 +301,8 @@
 	R["fleas"] = has_fleas ? TRUE : FALSE
 	R["mood"] = round(mood)
 	R["mood_word"] = mood_tier_name(mood)
+	R["focus"] = need_focus()
+	R["focus_word"] = focus_words(need_focus())
 	return R
 
 /////////////////////////////////////////////////////////////////////////////

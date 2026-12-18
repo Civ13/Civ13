@@ -23,6 +23,8 @@
 		to_chat(H, "<span class='info'>[msg]</span>")
 		H.print_mood_causes()
 		H.print_mood_rest()
+		for (var/line in H.needs_status_lines())
+			to_chat(H, "<span class='info'>[line]</span>")
 		to_chat(H, "<span class='info'>[msg_hygiene]</span>")
 		H.print_excrement()
 		to_chat(H, "<span class='info'>*---------*</span>")

@@ -1427,6 +1427,9 @@ SUITES = {
     'mood_sleep': {'files': ('tests/mood_sleep/test_mood_sleep.py',), 'timeout': 120,
         'paths': ('tests/mood_sleep/',), 'shared_paths': (
             'tests/save_movement/source_adapter.py',)},
+    # Offline needs and focus source contracts; the native probe is tests/needs_focus/run.py.
+    'needs_focus': {'files': ('tests/needs_focus/test_needs_focus.py',), 'timeout': 120,
+        'paths': ('tests/needs_focus/', 'code/__defines/needs.dm', 'code/game/mob/living/carbon/human/needs_focus.dm')},
     'dream_lifecycle': {'files': ('tests/dream_lifecycle/test_dream_lifecycle.py',),
         'paths': ('tests/dream_lifecycle/', 'code/modules/flufftext/Dreaming.dm')},
     # Human form priority and reset-callback projections; no native world.
@@ -4262,6 +4265,7 @@ BASELINE_WEIGHTS = {
     'los_context': 91,
     'map_tools': 68,
     'mood_sleep': 176,
+    'needs_focus': 10,
     'mountain_seams': 31,
     'npc_friendly_fire_line': 15,
     'ocean_maps': 12,

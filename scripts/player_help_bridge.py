@@ -827,7 +827,7 @@ def mood_knowledge(root):
                       '(more with padding or a sheet on it), a varied diet, being clean, being warm and dry, '
                       'ten minutes in clothes that suit the season and climate, a roof overhead '
                       '(or a lit fire at night), a tame animal close by and works of art in sight, and lowered '
-                      'by being filthy, fleas, illness, lasting pain, hunger and thirst. '
+                      'by being filthy, fleas, illness, lasting pain, hunger, thirst and unmet personal needs. '
                       'Mood cannot decrease while actually asleep; positive mood changes still apply. '
                       'Resting or lying awake does not pause mood loss. Hygiene can affect mood, '
                       'and mood can modify some character statistics. Many factors can affect mood. '

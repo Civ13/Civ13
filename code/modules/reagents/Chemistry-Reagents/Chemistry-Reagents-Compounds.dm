@@ -106,7 +106,8 @@
 		M.water += rand(40,50)
 	M.water += removed * 40
 	M.drug_dose("alcohol", 0.02, 0.02)
-	M.leisure_drink_in_company()
+	if (M.leisure_drink_in_company())
+		M.need_note_drink() // needs_focus.dm
 
 	M.radiation -= 1 * removed
 

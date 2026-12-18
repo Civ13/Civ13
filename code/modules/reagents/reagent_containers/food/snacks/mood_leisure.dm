@@ -14,6 +14,7 @@
 	var/mob/living/human/H = reader
 	if (. && istype(H) && length(visible_snapshot) >= LEISURE_READ_LENGTH)
 		H.mood_leisure("a good read", LEISURE_READ, LEISURE_READ_GAP)
+		H.need_note_learning() // needs_focus.dm
 
 // So is a meal eaten at a table rather than on the move.
 /obj/item/weapon/reagent_containers/food/snacks/On_Consume(mob/M)
@@ -21,6 +22,7 @@
 	var/mob/living/human/H = M
 	if (istype(H) && satisfaction > 0 && (locate(/obj/structure/table) in range(1, H)))
 		H.mood_leisure("a meal at a table", LEISURE_TABLE, LEISURE_TABLE_GAP)
+		H.need_note_meal() // needs_focus.dm
 
 #undef LEISURE_READ
 #undef LEISURE_READ_GAP
