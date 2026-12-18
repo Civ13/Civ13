@@ -32,6 +32,11 @@ const finish = page => page.evaluate(() => window.active.onend());
 const status = page => page.locator('#chat-tts-status').textContent();
 const openSettings = page => page.locator('#chat-tab-settings').click();
 
+// TEMPORARY diagnostic hook, removed before this PR is ready.
+if (process.env.CHAT_TEST_HUB_STORAGE === '1' && process.env.CHAT_STRESS_CHILD !== '1') {
+  require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'tmp-hub-reload-stress.js')], { stdio: 'inherit', timeout: 75000 });
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
   try {
