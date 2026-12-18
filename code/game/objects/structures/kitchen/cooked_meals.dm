@@ -115,7 +115,7 @@
 	if (!meal_portions || meal_cooking || !H || H.stat != CONSCIOUS || H.z != z || !within_reach(H, src) || !get_turf(src))
 		return FALSE
 	if (!is_stew_bowl(I) || (H.l_hand != I && H.r_hand != I))
-		to_chat(H, "Hold an empty bowl to serve the meal.")
+		to_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))
 		return FALSE
 	if (!stew_bowl_empty(I, H))
 		return FALSE

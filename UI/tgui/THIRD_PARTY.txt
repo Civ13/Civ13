@@ -274,8 +274,8 @@ SOFTWARE.
 
 
 ========================================================================
-tgui-core@6.1.1 (MIT)
-https://www.npmjs.com/package/tgui-core/v/6.1.1
+tgui-core@6.1.5 (MIT)
+https://www.npmjs.com/package/tgui-core/v/6.1.5
 
 MIT License
 

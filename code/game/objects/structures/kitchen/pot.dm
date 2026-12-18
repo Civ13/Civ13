@@ -160,6 +160,9 @@
 				update_icon()
 			to_chat(H, "<span class = 'notice'>[H] fills the pot with some water. It's about [fullness]% full.</span>")
 			return
+	if (state == STATE_STEWING && !stew_bowl)
+		to_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))
+		return
 	if (!stew_bowl && (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food)))
 		if (state != STATE_WATER && state != STATE_BOILING)
 			return
@@ -273,6 +276,9 @@
 		return
 	if (!istype(H))
 		return
+	if (state == STATE_STEWING)
+		to_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))
+		return
 	if (state != STATE_BOILING)
 		return
 	for (var/obj/item/I in contents)
@@ -369,8 +375,10 @@
 	to_chat(user, "Prepare meal: full water, potato or corn, and carrot, cabbage or tomato. Add meat or beans for hearty stew; two different vegetables and half a unit of salt make it seasoned. Boiling kills germs in the water, but salt water leaves its salt in the pot: the meal comes out salty, never seasoned, even with salt added, and makes you thirsty. Keep a lit fire within one tile during preparation. Three bowls share the actual ingredients.")
 	if (meal_portions)
 		to_chat(user, "Prepared meal quality [meal_quality]/3: [meal_portions] portions remain.")
-	if (state == STATE_STEWING && stew_desc)
-		to_chat(user, "<span class = 'notice'>You can see a [lowertext(stew_desc)].</span>")
+	if (state == STATE_STEWING)
+		if (stew_desc)
+			to_chat(user, "<span class = 'notice'>You can see a [lowertext(stew_desc)].</span>")
+		to_chat(user, SPAN_NOTICE(STEW_SERVING_HINT))
 	else if (state == STATE_EMPTY)
 		to_chat(user, "<span class = 'notice'>It's an empty pot.</span>")
 	else if (state == STATE_WATER)
