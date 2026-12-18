@@ -11,6 +11,10 @@ var/list/admin_datums = list()
 	/// This admin's own admin-link token (href_token.dm). Rotated whenever the datum is made.
 	var/href_token
 
+	/// How many proc-browser calls this admin is running (href_token.dm). Lives here
+	/// because /datum/admins cannot be edited in the variable viewer.
+	var/admin_proc_call_depth = 0
+
 /// Returns the rank name shown in OOC for this admin.
 /datum/admins/proc/OOC_rank()
 	switch (rank)

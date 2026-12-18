@@ -85,26 +85,23 @@ GLOBAL_PROTECT(href_token)
 
 // ---- proc-call elevation guard -------------------------------------------------------
 
-/// How many proc-browser calls this client is running right now. Kept on the calling
-/// client (not a global) so it goes away with the client if the admin disconnects during
-/// a call, and an unrelated admin's actions are never refused while one call waits.
-/client/var/tmp/admin_proc_call_depth = 0
-
 /**
  * Calls an admin-selected proc with the proc-call guard raised for the calling admin:
  * `target`'s `procname`, or the global proc when `target` is null. Returns the proc's
  * return value, or null when it stopped on an error.
  *
- * The guard depth is restored after the call however it ends, including a runtime error
- * and a callee that changes the client's depth while it runs, so a failed or sleeping
- * call cannot leave the guard raised for that admin.
+ * The guard depth lives on the calling admin's own datum (/datum/admins), which is not
+ * editable in the variable viewer, and is scoped to that admin so an unrelated admin's
+ * actions are never refused while one call waits. It is restored after the call however
+ * it ends, including a runtime error and a callee that changes the depth while it runs;
+ * client/Del() clears it if the admin disconnects during a call and the proc is cut off.
  */
 /proc/AdminProcCall(datum/target, procname, list/arguments)
 	var/list/call_args = arguments ? arguments : list()
-	var/client/C = usr?.client
-	var/depth = C ? C.admin_proc_call_depth : 0
-	if (C)
-		C.admin_proc_call_depth = depth + 1
+	var/datum/admins/holder = usr?.client?.holder
+	var/depth = holder ? max(0, holder.admin_proc_call_depth) : 0
+	if (holder)
+		holder.admin_proc_call_depth = depth + 1
 	var/result = null
 	try
 		if (target)
@@ -115,8 +112,8 @@ GLOBAL_PROTECT(href_token)
 		// The proc threw or hit a runtime error. Tell the admin why it stopped instead
 		// of reporting a silent null.
 		to_chat(usr, "<span class='warning'>[procname]() stopped: [E]</span>")
-	if (C)
-		C.admin_proc_call_depth = depth
+	if (holder)
+		holder.admin_proc_call_depth = depth
 	return result
 
 /**
@@ -131,6 +128,6 @@ GLOBAL_PROTECT(href_token)
 #ifdef TESTING
 	return FALSE
 #else
-	var/client/C = usr?.client
-	return C ? C.admin_proc_call_depth > 0 : FALSE
+	var/datum/admins/holder = usr?.client?.holder
+	return holder ? holder.admin_proc_call_depth > 0 : FALSE
 #endif

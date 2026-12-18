@@ -79,8 +79,9 @@ Civ13 has 55 `check_rights(R_DEBUG)` call sites but zero of these guards.
    links, which are the ones a crafted page is most likely to use.
 3. `IsAdminAdvancedProcCall()`, with guards on the admin datum constructor, plus
    caller tracking around the proc browser's `call()` (`AdminProcCall()`) so the
-   guard actually fires. The depth is kept on the calling admin's client, so it
-   follows that one call and dies with the client if they disconnect mid-call.
+   guard actually fires. The depth is kept on the calling admin's own `/datum/admins`
+   (not editable in the variable viewer), follows that one call, and is cleared if
+   they disconnect mid-call.
 
 ### Why the token check starts in report-only mode
 
