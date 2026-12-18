@@ -282,7 +282,13 @@
 			return "a built floor in the way at [D.x],[D.y]"
 	if (vessel_at(D))
 		return "another ship in the way at [D.x],[D.y]"
-	for (var/atom/movable/M in D)
+	// The rock on the storeys below is filed on the same turf as the water, so
+	// a face in a dug-out working under her is no more in her way than one in
+	// the cellar under a carriage is (carriage.dm's cell_refusal). She floats on
+	// the ground storey, which storey_of gives for anything that is no movable
+	// atom, and storey_contents hands the turf back itself, free, while the
+	// world has no lofts.
+	for (var/atom/movable/M in storey_contents(D, craft))
 		if (M.loc == D && M.density && !turn_barrels?[M] && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D))
 			return "[M.name] in the way at [D.x],[D.y]"
 	return null
