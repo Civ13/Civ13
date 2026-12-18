@@ -48,7 +48,10 @@ can store and spend. Calories, the stomach, malnourishment and waste are in
 - **Scurvy** (`code/modules/naval/life_aboard.dm`). Where the fatigue penalty
   applies, depleted vitamins for about an hour bring on scurvy: stamina refills
   25% slower, 50% after another hour. Adequate vitamins clear it four times as
-  fast as it came. Check Diet says so. It travels between regions.
+  fast as it came. Check Diet says so. It travels between regions. Squeezing a
+  citrus fruit into a vessel gives ten units of its juice, half the twenty the
+  fruit itself holds: 32 vitamin points from a lemon, below the 40 that counts
+  as adequate. The juice keeps far longer than the fruit does.
 
 Ordinary meals stay viable: the base stamina ceiling never shrinks, and nothing
 here causes damage, disease or death.
@@ -73,9 +76,12 @@ here causes damage, disease or death.
   vitamins and 20% carbohydrate, `meat` 70% protein and 30% fat, `beans` half
   protein and half carbohydrate, `mushroom` half vitamins and half protein.
 - `diet_reagent_profiles`: reagents whose identity fixes the profile (`protein`,
-  `egg`, `cornoil`, `lard`, `honey`, flours, `coconutmilk`, `apricotjuice`). Raw
-  animal fat contains lard and fills the fat reserve as it is digested, but
-  it still carries the normal raw-food risks.
+  `egg`, `cornoil`, `lard`, `honey`, flours, `coconutmilk`, `apricotjuice`,
+  `lemonjuice`, `limejuice`, `orangejuice`). Raw animal fat contains lard and
+  fills the fat reserve as it is digested, but it still carries the normal
+  raw-food risks. Citrus juice is squeezed from the fruit into an open glass
+  container (`glass.dm`), and its profile is read instead of its neutral
+  "sourness" taste word.
 - `diet_neutral_descriptors`: texture and seasoning words (`jaw tension`,
   `spices`, `salt`, `vinegar`, `sourness`) are not ingredients. They are left out
   of the profile and the remaining flavours are rescaled, so jerky counts as meat
@@ -196,8 +202,9 @@ and serializer. It covers equal-intake comparisons (balanced versus single-group
 and liked versus neutral), usable stamina above the base ceiling, conservation
 across splitting and dilution, bounds, taste discovery and privacy, offsetting and
 trace flavours, prepared-dish credit and refill, taste generation and validation,
-legacy initialization, gradual imbalance and recovery, penalty gating, a native
-save and load of a detached character mind, and a native save and load of an
+legacy initialization, gradual imbalance and recovery, penalty gating, a squeezed
+lemon's juice feeding vitamins, a native save and load of a detached character
+mind, and a native save and load of an
 owned character body. The body round trip checks that reserves, enjoyment and
 the imbalance counter come back exactly, that the Check Diet trend snapshot does
 not, that the body's saved mind keeps its taste token, tastes and Notes without
