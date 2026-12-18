@@ -2,7 +2,7 @@
 
 This continues the recorded shared-glass follow-up from the
 [portable-barrel audit](barrel-ingredient-audit.md). It reviews admission for
-the fifteen fixed food-to-reagent branches in `glass/attackby`, inherited by
+the seventeen fixed food-to-reagent branches in `glass/attackby`, inherited by
 portable barrels and other glass containers. No new recipe, research gate,
 time, art or historical technique is introduced.
 
