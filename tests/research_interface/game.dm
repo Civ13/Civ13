@@ -402,20 +402,24 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		queuebook.name = "queuebook"
 		bench.book_place(queuebook, H)
 		interface_check(known_now.len > 2 && queuebook.chapters_to_write(H).len == known_now.len && !queuebook.write_all_research_chapters(H, pencil), "write all without a pen writes nothing")
+		// A run already under way cannot be started a second time from the window.
 		H.hold(pencil)
+		queuebook.writing_all = TRUE
+		interface_check(queuebook.write_all_research_chapters(H, pencil, queuebook) == 0 && queuebook.chapters_to_write(H).len == known_now.len && !queuebook.research_chapter_list().len, "a run under way refuses a second one")
+		queuebook.writing_all = FALSE
 		var/list/all_window = queuebook.research_book_ui_data(H)
 		var/list/all = all_window["write_all"]
 		interface_check(all && all["count"] == known_now.len && all["count"] == length(all_window["writable"]) && all["minutes"] > 0 && all["stamina"] > 0, "the window offers to write every chapter the book lacks ([all ? all["count"] : 0])")
 		H.stats["stamina"][1] = 300
 		new /obj/item/weapon/paper(H)
 		new /obj/item/weapon/paper(H)
-		var/got = queuebook.write_all_research_chapters(H, pencil, bench)
-		interface_check(got == 2 && queuebook.research_chapter_list().len == 2 && !H.blank_sheet_count(), "write all goes on until the sheets run out")
+		var/got = queuebook.write_all_research_chapters(H, pencil, queuebook)
+		interface_check(got == 2 && queuebook.research_chapter_list().len == 2 && !H.blank_sheet_count() && !queuebook.writing_all, "write all goes on until the sheets run out")
 		interface_check(queuebook.chapters_to_write(H).len == known_now.len - 2, "write all leaves the chapters it could not reach ([queuebook.chapters_to_write(H).len] left)")
 		new /obj/item/weapon/paper(H)
 		new /obj/item/weapon/paper(H)
 		H.stats["stamina"][1] = 300
-		interface_check(queuebook.write_all_research_chapters(H, pencil, bench) == known_now.len - 2 && queuebook.chapters_to_write(H).len == 0, "bringing more sheets finishes the rest of the book")
+		interface_check(queuebook.write_all_research_chapters(H, pencil, queuebook) == known_now.len - 2 && queuebook.chapters_to_write(H).len == 0, "bringing more sheets finishes the rest of the book")
 
 		// A tired scholar writes what they can afford and keeps the rest for later.
 		for(var/obj/item/weapon/book/old in bench.placed_books())
@@ -427,7 +431,7 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		new /obj/item/weapon/paper(H)
 		new /obj/item/weapon/paper(H)
 		H.stats["stamina"][1] = BOOK_WRITE_STAMINA(0) + 1
-		interface_check(tiredbook.chapters_to_write(H).len == known_now.len && tiredbook.write_all_research_chapters(H, pencil, bench) == 1 && tiredbook.chapters_to_write(H).len == known_now.len - 1, "a near-tired scholar writes one chapter and stops, keeping the rest for later")
+		interface_check(tiredbook.chapters_to_write(H).len == known_now.len && tiredbook.write_all_research_chapters(H, pencil, tiredbook) == 1 && tiredbook.chapters_to_write(H).len == known_now.len - 1, "a near-tired scholar writes one chapter and stops, keeping the rest for later")
 
 		// A chapter stopped part-way ends the run with nothing written or spent.
 		for(var/obj/item/weapon/book/old in bench.placed_books())
@@ -438,7 +442,7 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		H.stats["stamina"][1] = 300
 		var/sheets_before = H.blank_sheet_count()
 		interface_wait_result = FALSE
-		interface_check(halfbook.write_all_research_chapters(H, pencil, bench) == 0 && !halfbook.research_chapter_list().len && H.blank_sheet_count() == sheets_before, "an interrupted chapter ends the run with nothing written or spent")
+		interface_check(halfbook.write_all_research_chapters(H, pencil, halfbook) == 0 && !halfbook.research_chapter_list().len && H.blank_sheet_count() == sheets_before, "an interrupted chapter ends the run with nothing written or spent")
 		interface_wait_result = TRUE
 
 		// Leaving the bench between chapters stops the run where it stands.
@@ -446,8 +450,31 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		new /obj/item/weapon/paper(H)
 		new /obj/item/weapon/paper(H)
 		H.forceMove(locate(7,7,1))
-		interface_check(halfbook.write_all_research_chapters(H, pencil, bench) == 0 && !halfbook.research_chapter_list().len, "write all does nothing away from the bench")
+		interface_check(halfbook.write_all_research_chapters(H, pencil, halfbook) == 0 && !halfbook.research_chapter_list().len, "write all does nothing away from the bench")
 		H.forceMove(locate(3,2,1))
+
+		// Two subjects can share one name ("Archery" is archery and school_archery);
+		// both are offered, and both get written, instead of one hiding the other.
+		for(var/obj/item/weapon/book/old in bench.placed_books())
+			old.forceMove(locate(1,1,1))
+		var/obj/item/weapon/book/namebook = new(H)
+		bench.book_place(namebook, H)
+		// Set directly: knowing a discipline can outrun its groundwork, and the
+		// knowledge map still has to offer both subjects.
+		H.known_recipe_nodes["archery"] = 1
+		H.known_recipe_nodes["school_archery"] = 1
+		var/list/name_ids = namebook.chapters_to_write(H)
+		var/list/expected_ids = list()
+		for(var/node_id in H.known_research_ids())
+			if (!namebook.has_research_chapter(node_id))
+				expected_ids += node_id
+		var/missing = 0
+		for(var/node_id in expected_ids)
+			if (!(node_id in name_ids))
+				missing++
+		var/list/name_window = namebook.research_book_ui_data(H)
+		interface_check(!missing && ("archery" in name_ids) && ("school_archery" in name_ids) && name_ids.len == expected_ids.len, "two subjects that share a name are both offered ([name_ids.len] of [expected_ids.len], [missing] missing)")
+		interface_check(length(name_window["writable"]) == expected_ids.len && name_window["write_all"]["count"] == expected_ids.len, "the window lists both, not one under the other's name")
 
 		// Screen data for cloud previews of the two windows.
 		bench.book_take(H, 1)

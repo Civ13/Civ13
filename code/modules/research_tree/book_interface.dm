@@ -636,27 +636,26 @@
 	var/list/writable = list()
 	var/list/write_all = list()
 	if (!H.recipe_knowledge_exempt())
-		var/list/write_ids = chapters_to_write(H)
-		var/list/by_id = list()
-		for (var/node_id in write_ids)
-			by_id[get_research_node(node_id).name] = node_id
-		by_id = sortAssoc(by_id)
-		for (var/name in by_id)
-			var/datum/research_node/N = get_research_node(by_id[name])
-			writable += list(list("id" = by_id[name], "name" = name, "era_name" = research_era_label(N), "write_minutes" = ui_minutes(BOOK_WRITE_TIME(N.era_tier) / pen_rate / desk), "stamina" = BOOK_WRITE_STAMINA(N.era_tier)))
-		// Write all writes them in the order the list shows, so it says what the
-		// whole run takes: every chapter's time, stamina and one blank sheet.
-		write_all = list("count" = writable.len, "minutes" = 0, "stamina" = 0)
-		for (var/list/row in writable)
-			write_all["minutes"] += row["write_minutes"]
-			write_all["stamina"] += row["stamina"]
+		// One pass over the run's own list, in its order, so the rows, the
+		// totals and the run can never disagree about what is left to write.
+		write_all = list("count" = 0, "minutes" = 0, "stamina" = 0)
+		for (var/node_id in chapters_to_write(H))
+			var/datum/research_node/N = get_research_node(node_id)
+			if (!N)
+				continue
+			var/row_minutes = ui_minutes(BOOK_WRITE_TIME(N.era_tier) / pen_rate / desk)
+			var/row_stamina = BOOK_WRITE_STAMINA(N.era_tier)
+			writable += list(list("id" = node_id, "name" = N.name, "era_name" = research_era_label(N), "write_minutes" = row_minutes, "stamina" = row_stamina))
+			write_all["count"]++
+			write_all["minutes"] += row_minutes
+			write_all["stamina"] += row_stamina
 	data["writable"] = writable
 	data["write_all"] = write_all
 	var/list/viewer = book_viewer_ui(H)
 	viewer["stamina"] = round(H.stats["stamina"][1])
 	viewer["write_hands_problem"] = research_book_write_hands_problem(H)
 	data["viewer"] = viewer
-	data["busy"] = page_busy ? 1 : 0
+	data["busy"] = (page_busy || writing_all) ? 1 : 0
 	return data
 
 /obj/item/weapon/book/ui_actions(ui_key)
@@ -695,10 +694,18 @@
 			to_chat(H, SPAN_WARNING(hands_problem))
 		else
 			write_research_chapter(H, pen, href_list["write"])
-	// Write all leaves the hands and the reach check to each chapter, so it
-	// goes on chapter after chapter by itself (book_pages.dm).
+	// Write all checks the hands here, like Write above, then targets the book
+	// itself: moving it ends the chapter under way, and the run checks the
+	// writer's reach before each chapter after the first (book_pages.dm).
 	else if (href_list["write_all"])
-		write_all_research_chapters(H, H.held_writing_pen(), get_turf(src))
+		var/obj/item/weapon/pen/pen = H.held_writing_pen()
+		var/hands_problem = research_book_write_hands_problem(H)
+		if (!pen)
+			to_chat(H, SPAN_WARNING("Hold a pencil or pen to write with."))
+		else if (hands_problem)
+			to_chat(H, SPAN_WARNING(hands_problem))
+		else
+			write_all_research_chapters(H, pen, src)
 	else if (href_list["rip"])
 		if (!page_busy && can_hold_notes() && has_research_chapter(href_list["rip"]))
 			rip_page(H, href_list["rip"])

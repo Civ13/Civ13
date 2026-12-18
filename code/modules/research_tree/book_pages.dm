@@ -19,15 +19,17 @@
 /obj/item/weapon/book
 	var/list/written_pages = null // page texts, oldest first; dat mirrors them
 	var/tmp/page_busy = FALSE
+	var/tmp/writing_all = FALSE // a run of chapters from memory is under way
 
 // page_busy guards one timed action in this process. A save taken during it
 // must not carry the lock, and an older save that did is cleared on load.
 /obj/item/weapon/book/persistence_runtime_var(key)
-	return key == "page_busy" || ..(key)
+	return key == "page_busy" || key == "writing_all" || ..(key)
 
 /obj/item/weapon/book/after_load()
 	. = ..()
 	page_busy = FALSE
+	writing_all = FALSE
 
 // Older books keep one block of text; it becomes the first page.
 /obj/item/weapon/book/proc/page_list()
@@ -196,6 +198,12 @@ var/global/list/book_research_writing_supplies = list(
 	to_chat(H, SPAN_NOTICE("You finish the chapter on <b>[N.name]</b>."))
 	return TRUE
 
+// Push this book's own window again, for work that goes on while it is open.
+/// Redraws the book window for whoever has it open.
+/obj/item/weapon/book/proc/refresh_research_window()
+	if (GLOB.nanomanager)
+		GLOB.nanomanager.update_uis(src)
+
 // Every chapter H knows that this book lacks, by name, as the book window
 // lists them, so the window and Write all work from the same set.
 /// Returns known research node ids this book lacks, sorted by name.
@@ -203,14 +211,20 @@ var/global/list/book_research_writing_supplies = list(
 	var/list/found = list()
 	if (!istype(H))
 		return found
-	var/list/known = list()
+	// Grouped by name and sorted, rather than keyed by name: two subjects can
+	// share one ("Archery" is both archery and school_archery), and neither may
+	// stand in for the other or one would be left out of the run.
+	var/list/by_name = list()
 	for (var/node_id in H.known_research_ids())
 		var/datum/research_node/N = get_research_node(node_id)
-		if (N && !has_research_chapter(node_id))
-			known[N.name] = node_id
-	known = sortAssoc(known)
-	for (var/name in known)
-		found += known[name]
+		if (!N || has_research_chapter(node_id))
+			continue
+		if (!by_name[N.name])
+			by_name[N.name] = list()
+		by_name[N.name] += node_id
+	by_name = sortAssoc(by_name)
+	for (var/name in by_name)
+		found += by_name[name]
 	return found
 
 // Write all works like washing the whole body: each chapter costs its own
@@ -222,6 +236,9 @@ var/global/list/book_research_writing_supplies = list(
 /obj/item/weapon/book/proc/write_all_research_chapters(mob/living/human/H, obj/item/weapon/pen/P, atom/anchor = null)
 	if (!istype(H) || !map || !map.book_research_enabled() || !can_hold_research())
 		return 0
+	if (writing_all)
+		to_chat(H, SPAN_WARNING("You are already writing into [src]."))
+		return 0
 	var/list/todo = chapters_to_write(H)
 	if (!todo.len)
 		to_chat(H, SPAN_WARNING("Everything you know is already in [src]."))
@@ -230,6 +247,9 @@ var/global/list/book_research_writing_supplies = list(
 	var/atom/book_rest = loc
 	var/written = 0
 	var/stopped = null
+	// Held for the whole run, so the window cannot start a second one in the
+	// pause between two chapters.
+	writing_all = TRUE
 	for (var/index in 1 to todo.len)
 		var/node_id = todo[index]
 		// A book on a bench has to stay there, and the writer within reach, for
@@ -243,14 +263,19 @@ var/global/list/book_research_writing_supplies = list(
 		if (!blank_writing_sheet(H.ready_blank_sheet()))
 			stopped = "you ran out of blank sheets"
 			break
-		// Behind the hand checks, so every chapter is ready here; the chapter
-		// itself says why it could not finish (no light, or not enough stamina).
-		if (write_research_chapter(H, P, node_id, anchor))
-			written++
-			continue
-		break
+		// The chapter itself says why it could not finish (no light, or not
+		// enough stamina), so the run ends on its warning rather than repeating it.
+		if (!write_research_chapter(H, P, node_id, anchor))
+			break
+		written++
+		// Show the finished chapter, the sheets left and the next cost while
+		// the run goes on, and keep both write buttons disabled until it ends.
+		refresh_research_window()
+	writing_all = FALSE
 	if (written)
 		to_chat(H, SPAN_NOTICE("You finish writing [written] chapter[written == 1 ? "" : "s"] into [src][stopped ? ", then stop because [stopped]" : ""]."))
+	else if (stopped)
+		to_chat(H, SPAN_WARNING("You stop writing into [src], because [stopped]."))
 	return written
 
 // Pays for and records a chapter written from H's memory onto sheet.
