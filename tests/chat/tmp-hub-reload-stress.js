@@ -6,15 +6,15 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const testFile = path.join(__dirname, 'chat-local-speech.browser.test.js');
-const WORKERS = Number(process.env.CHAT_STRESS_WORKERS || 5);
+const MODES = ['early', 'early', 'lazy', 'lazy', 'lazy', 'plain', 'plain', 'plain'];
 const BUDGET_MS = Number(process.env.CHAT_STRESS_BUDGET_MS || 40000);
 
 const DIAG = `() => {
   const out = { hubInit: window.__hubInit, runs: window.__hubInitRuns, at: window.__hubInitState, hubType: typeof window.hubStorage };
   try { void window.localStorage; out.ls = 'readable'; } catch (e) { out.ls = 'throws: ' + e.message; }
   try {
-    let store = window.__backing;
-    if (!store) { store = window.localStorage; out.backing = 'none'; }
+    let store = window.__backing || (window.__backingGet && window.__backingGet());
+    if (!store) { store = window.localStorage; out.backing = 'page'; }
     out.keys = Object.keys(store).map(k => k.slice(0, 40));
     out.hubVal = store.getItem('hub:civ13-chat-local-speech-v1');
     out.plainVal = store.getItem('civ13-chat-local-speech-v1');
@@ -35,10 +35,20 @@ function buildChild() {
     if (body.split(from).length !== 2) throw new Error('expected exactly one: ' + from);
     body = body.replace(from, to);
   };
-  swap('const backing = window.localStorage;',
-    "window.__hubInitRuns = (window.__hubInitRuns || 0) + 1; window.__hubInitState = document.readyState + ' ' + location.protocol;"
-    + " let backing; try { backing = window.localStorage; window.__hubInit = 'ok'; } catch (e) { window.__hubInit = 'threw ' + e.name + ': ' + e.message; throw e; }"
-    + ' window.__backing = backing;');
+  const mode = process.env.CHAT_STRESS_MODE || 'early';
+  const note = "window.__hubInitRuns = (window.__hubInitRuns || 0) + 1; window.__hubInitState = document.readyState + ' ' + location.protocol;";
+  if (mode === 'early') {
+    // The stub as the test has it: take the Storage object at document start.
+    swap('const backing = window.localStorage;', note
+      + " let backing; try { backing = window.localStorage; window.__hubInit = 'ok'; } catch (e) { window.__hubInit = 'threw ' + e.name + ': ' + e.message; throw e; }"
+      + ' window.__backing = backing;');
+  } else if (mode === 'lazy') {
+    // Candidate fix: keep the native getter and ask for the Storage object on each use.
+    swap('const backing = window.localStorage;', note
+      + " let owner = window, found = null; while (owner && !(found = Object.getOwnPropertyDescriptor(owner, 'localStorage'))) owner = Object.getPrototypeOf(owner);"
+      + " const native = () => found.get.call(window); window.__hubInit = found && found.get ? 'ok' : 'no getter'; window.__backingGet = native;"
+      + ' const backing = { getItem: k => native().getItem(k), setItem: (k, v) => native().setItem(k, v), removeItem: k => native().removeItem(k) };');
+  }
   swap('const page = await context.newPage();',
     "const page = await context.newPage(); page.on('console', m => __logs.push(m.type() + ': ' + m.text().slice(0, 200)));");
   swap('await page.reload();', `__pre = await page.evaluate(${DIAG}); await page.reload();`);
@@ -71,25 +81,31 @@ if (process.argv.includes('--dry')) {
   }, e => { console.log('STRESS ' + JSON.stringify({ fatal: String((e && e.stack) || e).slice(0, 500) })); });
 } else {
   const all = [];
-  let open = WORKERS;
+  let open = MODES.length;
+  const odd = r => r.fatal || r.crashed || !r.post || r.post.checked !== true;
   const done = () => {
-    const odd = r => r.fatal || r.crashed || !r.post || r.post.checked !== true || r.post.hubInit !== 'ok' || (r.pre && r.pre.hubInit !== 'ok');
-    const bad = all.filter(odd);
-    console.log(`HUB-RELOAD-STRESS samples=${all.length} odd=${bad.length} workers=${WORKERS}`);
-    for (const r of bad.slice(0, 12)) console.log('HUB-RELOAD-ODD ' + JSON.stringify(r));
-    for (const r of all.filter(r => !odd(r)).slice(0, 2)) console.log('HUB-RELOAD-NORMAL ' + JSON.stringify(r));
+    for (const mode of ['early', 'lazy', 'plain']) {
+      const mine = all.filter(r => r.mode === mode);
+      const bad = mine.filter(odd);
+      console.log(`HUB-RELOAD-STRESS mode=${mode} samples=${mine.length} odd=${bad.length}`);
+      for (const r of bad.slice(0, 5)) console.log('HUB-RELOAD-ODD ' + JSON.stringify(r));
+      for (const r of mine.filter(r => !odd(r)).slice(0, 1)) console.log('HUB-RELOAD-NORMAL ' + JSON.stringify(r));
+    }
   };
-  for (let w = 0; w < WORKERS; w++) {
-    const child = spawn(process.execPath, [__filename], { env: Object.assign({}, process.env, { CHAT_STRESS_CHILD: '1', CHAT_TEST_HUB_STORAGE: '1' }) });
+  MODES.forEach(mode => {
+    const env = Object.assign({}, process.env, { CHAT_STRESS_CHILD: '1', CHAT_STRESS_MODE: mode, CHAT_TEST_HUB_STORAGE: mode === 'plain' ? '0' : '1' });
+    const child = spawn(process.execPath, [__filename], { env });
     let out = '';
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { out += d; });
     child.on('close', () => {
       for (const line of out.split('\n')) {
-        if (line.startsWith('STRESS ')) { try { all.push(JSON.parse(line.slice(7))); } catch (e) { all.push({ fatal: line.slice(0, 300) }); } }
-        else if (line.trim()) all.push({ fatal: 'child output: ' + line.slice(0, 300) });
+        let r = null;
+        if (line.startsWith('STRESS ')) { try { r = JSON.parse(line.slice(7)); } catch (e) { r = { fatal: line.slice(0, 300) }; } }
+        else if (line.trim()) r = { fatal: 'child output: ' + line.slice(0, 300) };
+        if (r) { r.mode = mode; all.push(r); }
       }
       if (--open === 0) done();
     });
-  }
+  });
 }
