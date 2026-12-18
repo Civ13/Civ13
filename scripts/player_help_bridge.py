@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'ece9c75407d12e7fcd08bfdd01a90268e74123c7'
+WIKI_REVIEWED_REVISION = '64bd18af216c8267f3a9ad3c5f3f7b62944b6952'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -129,7 +129,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Knowing_People.md': ('462aef1dbd78729517a567cba0aac00da77b1b77ed9a523c3cbbb9edbe7ea3d7', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('5e4aed1e27c0083b27785baa1478c7db122cc25c7599ad63d3aa1d8881eadc8d', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('2ec71887563f666c0700eaace0dd00d3833ec3f644b69c8eae694bd7b49d9c8d', 'construction build building walls roof floor'),
+    'guides/Guide_to_Construction.md': ('75ca1f86e94f6468000cdc3419fe849dd03255808729f5f05f3e456e5188b9c8', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('b9e28ef2f83d2a1a39054ac6ba0aa2e6f829d0f4a2bf346c64e5583c0b6af68a', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Lighting.md': ('ab6fb4e7f243472afbed265742b87f17d71426ba0616e815f103745832cd2431', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
@@ -140,7 +140,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Ship_Damage_Control.md': ('2693d6b232e66f93836c08400f7d433c56007605e77c9f4f375cbe815e2085a6', 'ship damage control leak hull holed flooding bilge pump bail caulk patch watertight doors tiller'),
     'guides/Guide_to_Smart_Homes.md': ('1a50a368692f8a16e016555362d283ba70736f8108bf594994e6242e470dc167', 'smart home hub speaker lights plugs locks sensors steward voice automation'),
     'guides/Guide_to_Mechanical_Power.md': ('ec1c20159e5dad9a34c7a2cfd276f6cfc6e6fbb7f2d54e9b223fbff1c68a6f2f', 'mechanical power torque shaft shafts line shaft mill wheel windmill treadwheel horse gin belt pulley dynamo electric motor stall stalled gauge bucket elevator canvas belt geared arm newton metres'),
-    'guides/Guide_to_Factory_Automation.md': ('da52dfcd3cb86599584b74d36f9f0e126670a66cf00fcb9a979b09303f89d541', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
+    'guides/Guide_to_Factory_Automation.md': ('eb4eb2c366d19fd5943b41d4d15ffbb0cf98582468768f385dcd3e82d74cabca', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Breeding_and_Genetics.md': ('ec7bc6981c2b7a39393fb50d5b276b2dae486f7a7f01820c028f85be3fec9208', 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation'),
     'guides/Guide_to_Farming.md': ('ed57c14038db08cd07ea7f87ef3cb9f6d5cc3c79b7584b2eea6d3d7e0258ca3c', 'farming farm plant crops soil water frost mulch cloche'),
     'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
@@ -161,7 +161,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Religion.md': ('913d3c62c2de4178398631d2657b2cd11e4f9dbce30a69d01d8f284045e09510', 'religion worship clergy shrine'),
     'guides/Guide_to_Epochs.md': ('d16b8560fe9a4d7bdcf2d9390b7ade0817af4b011166a7088ff215979e74dca8', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
     'guides/Guide_to_Research.md': ('89bec8a8c1f5102e9b053bb839942ed3b5fdc7f49fa3725aae0183f862edef3f', 'research unlock study technology research bench'),
-    'guides/Guide_to_Resource_Extraction.md': ('f877ff23e5f7f3b3f1af1b5b7622d6bca2b2fbaf090cc064bf391412f459ae64', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
+    'guides/Guide_to_Resource_Extraction.md': ('1d71d8f5f7053d16a9638f48853ff86dff4a4fb1f9953416a3b8796227b16b31', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('c5ef626500a17fb47d91410546576b020161c01dd19bd6dc2a118326f58ee8d1', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods polar expedition suit mittens proximity aluminized cooling vest ice packs heat'),
     'guides/Guide_to_Tanks.md': ('1bf0b1bf2bb9414c3f95285c986537ca6581debf705139a945dc80d4115978eb', 'tank driving crew ammunition'),
     'guides/Guide_to_Trains.md': ('cda6307839a5931d8291108396c3e0b2ea945deadcc9fc3f373368da644311c2', 'train trains railway track locomotive station switcher rails wagon'),
@@ -191,7 +191,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Aircraft_Carriers.md': ('0be6182073cf5eeee90cb56abc371fd15b4873c358758850fb09502a977e82c5', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),
-    'guides/Guide_to_Books_and_Scholars.md': ('939f9f0751bf7f1888ff7372e4d1cc1d217e3f3614183d8dfacca6c80f307a9e', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
+    'guides/Guide_to_Books_and_Scholars.md': ('7f5900e31d37882e5c258f973516d51977871ba75bbcec2a933bdffa1088f607', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
     'guides/Guide_to_Your_First_Day.md': ('c9e4809fa116eae96bb5804dc309487a7dd0834f89c5a8bdf889700d44bd4407', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
     'guides/Guide_to_Paperwork.md': ('43e59726dac210069edc4358c74becfebe44698a902fc181bb384147bca8ed9b', 'paper paperwork writing write pen book sign signature stamp'),
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),

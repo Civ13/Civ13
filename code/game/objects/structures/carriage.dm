@@ -970,12 +970,15 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 				bridged = TRUE
 		if (!bridged)
 			return "the water is too deep"
-	for (var/obj/O in T)
+	// Only what is on the carriage's own storey: a table in the loft above or a
+	// rock face in the cellar below is filed on the same turf but is not in the
+	// way of the lane (storey_world_queries.dm).
+	for (var/obj/O in storey_contents(T, src))
 		if (O == src || O == hitched_cart || is_aboard(O) || !O.density)
 			continue
 		if (istype(O, /obj/structure) || istype(O, /obj/covers))
 			return "\the [O] is in the way"
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in storey_contents(T, src))
 		if (!count_mobs || is_aboard(L) || (L.stat == DEAD && !L.density))
 			continue
 		if (ishuman(L))

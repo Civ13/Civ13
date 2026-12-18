@@ -30,7 +30,10 @@ is never seasoned, adding salt does not change that, and its salt makes the
 eater thirsty. Germs come along too but boiling kills them, both for prepared
 meals and simmered stew. Emptying the pot pours its reagents away.
 
-Hold an empty wooden or snack bowl and use it on the finished pot. Three bowls
+Hold an empty wooden bowl, snack bowl or fired clay bowl and use it on the
+finished pot (ordinary stew takes the same three bowls). A clay bowl with drink
+in it is refused until it is emptied (`is_stew_bowl()`, `stew_bowl_empty()` in
+`pot.dm`). Three bowls
 share the actual reagent pool, including its remaining fractional quantities;
 serving spends the bowl and leaves the corresponding empty bowl after eating.
 No nutrition or protein is generated. The 100 units of cooking water are spent,
