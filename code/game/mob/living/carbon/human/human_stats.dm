@@ -1,4 +1,7 @@
 /mob/living/human/proc/getStat(statname)
+	if (statname == "magic")
+		// Magic has no mood or focus input, as in getStatCoeff below.
+		return stats[lowertext(statname)][1] + divine_favour_stat() // divine_favour.dm
 	return stats[lowertext(statname)][1]*mood_modifier*focus_skill_multiplier() + divine_favour_stat() // divine_favour.dm
 
 /mob/living/human/proc/getMaxStat(statname)

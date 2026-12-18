@@ -262,6 +262,12 @@
 	home_comfort_wake()
 	..()
 
+// A night in a real bed meets the need to take it easy. Called on waking, not
+// while collecting mood, so an old sleep does not keep satisfying rest.
+/mob/living/human/proc/note_rest_on_wake()
+	if (sleep_comfort > 0)
+		need_note_rest() // needs_focus.dm
+
 /mob/living/human/collect_mood_rest_parts(list/parts)
 	..()
 	if (inducedSSD || droid)
@@ -286,7 +292,6 @@
 		return
 	if (sleep_comfort > 0)
 		parts[sleep_comfort_name()] = sleep_comfort
-		need_note_rest() // needs_focus.dm
 	if (diet_adequate_groups() >= LIVING_DIET_GROUPS)
 		parts["a varied diet"] = LIVING_DIET
 	if (mood_warm_and_dry())

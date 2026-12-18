@@ -35,6 +35,9 @@ def main():
     parser.add_argument('--negative-control', choices=sorted(CONTROLS))
     parser.add_argument('--expected-byond-version', default='516.1690')
     args = parser.parse_args()
+    # Resolve before any cwd change so a relative --byond-bin still works for
+    # the daemon launched inside output.
+    args.byond_bin = args.byond_bin.resolve()
     root = Path(__file__).resolve().parents[2]
     stem = '.needs_focus_' + uuid.uuid4().hex
     generated = {suffix: root / (stem + suffix) for suffix in

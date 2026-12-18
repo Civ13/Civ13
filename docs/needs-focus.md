@@ -41,13 +41,13 @@ rest without editing each call.
 | --- | --- | --- | --- |
 | Praying | 5 | none | praying (`pray.dm`), attending worship (`faith_worship.dm`) |
 | Company | 2 | Extroverted 5, Introverted 10 | cards and football with someone, a drink in company (`leisure_company.dm`) |
-| A drink | 2 | Glutton 5 | a drink shared in company (`Chemistry-Reagents-Compounds.dm`) |
+| A drink | 2 | Glutton 5 | drinking alcohol, alone or in company (`Chemistry-Reagents-Compounds.dm`); the company need is met by a drink shared in company |
 | Crafting | 2 | Tinkerer 5 | finishing a crafted or forged item (`stack.dm`, blacksmithing benches) |
 | Learning | 2 | Bookworm 5 | reading a good book (`mood_leisure.dm`), any skill gain (`human_stats.dm`) |
 | Martial practice | 2 | Hardened Fighter 10 | any fighting, movement or fitness skill gain |
-| A good meal | 2 | Glutton 5 | a meal at a table (`mood_leisure.dm`) |
+| A good meal | 2 | Glutton 5 | a meal that lifts your mood, at a table or not (`mood_leisure.dm`) |
 | Creating | 2 | Tinkerer 5 | the same crafting hooks as Crafting |
-| Taking it easy | 2 | Wanderer 5, ADHD 10 | a good night's sleep (`mood_living.dm`) |
+| Taking it easy | 2 | Wanderer 5, ADHD 10 | waking from a sleep in a bed (`mood_living.dm`, `human_helpers.dm`) |
 
 Weights follow DF's rule that a need tied to a character's nature is worth
 more (Extroverted raises company, Introverted raises it more; Glutton raises
@@ -71,11 +71,14 @@ Each tick (2 deciseconds, so 2/600 minutes) every need falls by
 need about every two game years, and a Civ13 world year is four 90-minute
 seasons, so two game years is 12 real hours. Weight 2 takes about 6 hours to
 drain from 400 to -1000, weight 5 about 2.4 hours and weight 10 about 72
-minutes.
+minutes. The mob process calls `Life()` (and so `handle_needs()`) once a
+second, and one tick charges `2 / 600` minutes, so the drain per second is
+`need_drain_per_minute() / 5`.
 
 When a need first falls below `NEED_UNMET_FROM` (100) the player is told
 once per slide with its title, its unmet word and what meets it. A need
-that climbs back above 100 and falls again is announced again.
+that recovers to 100 or more and falls below it again is announced again:
+the once-per-slide set is cleared on recovery as well as on load.
 
 Satisfying a need whose old value was below `NEED_SATISFIED_RELIEF` (200)
 also gives one point of mood (`adjust_mood(1, "meeting a need")`), once,
@@ -84,12 +87,16 @@ through the shared setter so sleep rules still hold.
 ## Focus effects
 
 - Skill lookups: `getStat` returns `stats[stat][1] * mood_modifier *
-  focus_skill_multiplier() + divine_favour_stat()`. `getStatCoeff`
-  multiplies every branch except magic by the same multiplier.
+  focus_skill_multiplier() + divine_favour_stat()` for every stat except
+  magic, which stays at `stats["magic"][1] + divine_favour_stat()`.
+  `getStatCoeff` multiplies every branch except magic by the same
+  multiplier.
 - Harvest yield: `harvest_skills.dm` multiplies the skill pair by
   `mood_modifier * focus_skill_multiplier()`.
 - Resting mood: `mood_living.dm` adds `having unmet needs` at -6 to the
-  resting level whenever focus is below neutral.
+  resting level whenever focus is below neutral; `mood_living.dm`'s
+  `note_rest_on_wake()` meets the rest need when a sleeper wakes from a bed
+  (both `mob_wakeup` and `finish_wake_up` in `human_helpers.dm`).
 - Display: the Character stat tab shows a Needs heading with focus and each
   need's value word and weight; the mood print lines (`print_mood()`) list
   the same lines after the resting-level parts; the personal MFD's needs
@@ -102,12 +109,38 @@ called from hot paths such as combat.
 
 ## Saving
 
-`needs` is saved as `record["needs"]` by `needs_save_entry()` and restored
-by `needs_load_entry()`. Only numeric values are stored, clamped to
-`NEED_DISTRACTED_THRESHOLD..NEED_VALUE_MAX`. `after_load()` clears the cache
-and the once-per-slide announcement set (`needs_told`, runtime only).
-Characters saved before this feature have no `needs` list and are initialised
-to 400 on their first life tick, which reads as untroubled.
+In production the generic character save writes the `needs` field through
+the field exporter in `code/modules/persistence/saving.dm`, which skips the
+`persistence_runtime_var()` fields `needs_told` and `needs_focus_cache`, and
+`code/modules/persistence/loading.dm` restores the decoded list onto the mob
+directly. `needs_save_entry()` and `needs_load_entry()` are the record-shaped
+helpers the tests use to check the round trip and clamping; their numeric
+filtering and the load-time clamping in `needs_load_entry()` are not applied
+on the production load path. Every read and write of a need goes through
+`get_need()` / `set_need()` (or the `clamp` in `handle_needs()`), so values are
+kept inside `NEED_DISTRACTED_THRESHOLD..NEED_VALUE_MAX` as the life tick
+rewrites them. `after_load()` clears the cache and the once-per-slide
+announcement set (`needs_told`, runtime only). Characters saved before this
+feature have no `needs` list and are initialised to 400 on their first life
+tick, which reads as untroubled.
+
+## Reading a need
+
+`need_value_word()` turns a need value into a word, for the Character stat tab
+and the mood print lines:
+
+| Value | Word |
+| --- | --- |
+| 300 or more | Unfettered |
+| 200 up to 299 | Level-headed |
+| 100 up to 199 | Untroubled |
+| 1 up to 99 | Not distracted |
+| -250 up to 0 | Unfocused |
+| -600 up to -251 | Distracted |
+| below -600 | Badly distracted |
+
+A need runs from 400 to -1000, so the lower words cover the whole range the
+floor allows.
 
 ## Limits and tuning notes
 

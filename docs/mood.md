@@ -94,7 +94,8 @@ sickness, which could only ever pin mood to the floor.
 | Having unmet needs (focus below neutral, see docs/needs-focus.md) | -6 | hunger-enabled maps |
 
 A bit dirty (75 up to 200) is neither a lift nor a penalty. The bed is noted
-while the character sleeps (`sleep_comfort`, saved with the body) and counts
+while the character sleeps (`sleep_comfort`, saved with the body; waking from
+it also meets the rest need, see docs/needs-focus.md) and counts
 from waking until they next sleep; chairs and seats count for nothing.
 
 Dressed for the weather (`mood_dressed_for_weather()`) reads the air of the

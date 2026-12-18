@@ -12,6 +12,11 @@
 #define LEISURE_DRINK_GAP 9000 // fifteen minutes
 #define LEISURE_DRINK_COMPANY 2 // tiles to a drinking companion
 
+// Both players have to be awake for a game to count for the company need.
+/// Whether a and b are humans who are both awake.
+/proc/leisure_company_awake(mob/living/human/a, mob/living/human/b)
+	return istype(a) && istype(b) && a.stat == CONSCIOUS && b.stat == CONSCIOUS
+
 // A card dealt from one player to another is a game for both.
 /// Has dealer and target play a card game, improving both moods. Returns TRUE if it counted.
 /proc/leisure_card_game(mob/living/human/dealer, mob/living/human/target)
@@ -19,8 +24,9 @@
 		return FALSE
 	. = dealer.mood_leisure("a game of cards", LEISURE_CARDS, LEISURE_CARDS_GAP)
 	target.mood_leisure("a game of cards", LEISURE_CARDS, LEISURE_CARDS_GAP)
-	dealer.need_note_company() // needs_focus.dm
-	target.need_note_company()
+	if (leisure_company_awake(dealer, target))
+		dealer.need_note_company() // needs_focus.dm
+		target.need_note_company()
 
 // A pass between two players is a game for both.
 /// Has kicker and receiver play football, improving both moods. Returns TRUE if it counted.
@@ -29,8 +35,9 @@
 		return FALSE
 	. = kicker.mood_leisure("a game of football", LEISURE_FOOTBALL, LEISURE_FOOTBALL_GAP)
 	receiver.mood_leisure("a game of football", LEISURE_FOOTBALL, LEISURE_FOOTBALL_GAP)
-	kicker.need_note_company() // needs_focus.dm
-	receiver.need_note_company()
+	if (leisure_company_awake(kicker, receiver))
+		kicker.need_note_company() // needs_focus.dm
+		receiver.need_note_company()
 
 // Drinking alcohol at a table with someone else awake beside you. Called on
 // every metabolism step, so the gap is checked before any scan.

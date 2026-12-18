@@ -116,7 +116,7 @@
 /// Satisfies need id: refreshes it to NEED_VALUE_MAX, whatever it was. A need
 /// that had fallen well below halfway also gives a first good thought.
 /mob/living/human/proc/satisfy_need(id)
-	if(stat == DEAD || !personality_need(id))
+	if(stat == DEAD || !needs_active() || !personality_need(id))
 		return FALSE
 	var/old = get_need(id)
 	set_need(id, NEED_VALUE_MAX)
@@ -132,7 +132,7 @@
 	return (NEED_VALUE_MAX - NEED_DISTRACTED_THRESHOLD) / span
 
 /// Called every life tick: drifts every unmet need down for living characters.
-/// Each life tick (about two deciseconds) is one second's share of the drain.
+/// A life tick is two deciseconds, the share it charges below.
 /mob/living/human/proc/handle_needs()
 	if(stat == DEAD || !needs_active())
 		return
@@ -140,6 +140,7 @@
 		needs = list()
 		for(var/need_id in personality_needs())
 			needs[need_id] = NEED_VALUE_MAX
+	// A life tick is two deciseconds: 2/600 of a game minute, charged once per second.
 	var/minutes = 2 / 600
 	for(var/need_id in personality_needs())
 		var/value = get_need(need_id)
@@ -151,7 +152,7 @@
 		announce_need_shortfall(need_id, before, value)
 
 // A need that has just fallen unmet is announced once, so the chat is not
-// filled while it stays unmet.
+// filled while it stays unmet. Recovering before the next tick rearms it.
 /mob/living/human/proc/announce_need_shortfall(id, before, after)
 	if(!client)
 		return
@@ -159,6 +160,8 @@
 		var/datum/personality_need/N = personality_need(id)
 		needs_told += id
 		to_chat(src, SPAN_WARNING("You feel [N.unmet_word]: you have gone too long without [N.title]. [N.met_how]."))
+	else if(after >= NEED_UNMET_FROM && (id in needs_told))
+		needs_told -= id
 
 /// The ratio of met over unmet need value, 100 being neutral. With nothing
 /// unmet yet the ratio has no denominator and the character is neutral; once
@@ -197,10 +200,10 @@
 /// to -50% badly distracted, 1.0 at neutral. 1 for a non-human or off the
 /// needs mode. Cached while the needs are unchanged.
 /mob/living/human/proc/focus_skill_multiplier()
-	if(isnum(needs_focus_cache))
-		return needs_focus_cache
 	if(!needs_active())
 		return 1
+	if(isnum(needs_focus_cache))
+		return needs_focus_cache
 	var/focus = need_focus()
 	needs_focus_cache = clamp(1 + (focus - FOCUS_NEUTRAL) / FOCUS_NEUTRAL * FOCUS_SKILL_SWING, 1 - FOCUS_SKILL_SWING, 1 + FOCUS_SKILL_SWING)
 	return needs_focus_cache
@@ -212,21 +215,33 @@
 	var/mob/living/human/H = M
 	return H.focus_skill_multiplier()
 
+// need_value_word thresholds: a need runs from NEED_VALUE_MAX 400 down to the
+// floor NEED_DISTRACTED_THRESHOLD -1000.
+#define NEED_WORD_LEVEL_HEADED 200
+#define NEED_WORD_UNSETTLED 100
+#define NEED_WORD_UNFOCUSED -250
+#define NEED_WORD_DISTRACTED -600
+
 /// A need's status word, by its value.
 /proc/need_value_word(value)
-	if(value >= 300)
+	if(value >= NEED_VALUE_MAX - 100)
 		return "Unfettered"
-	if(value >= 200)
+	if(value >= NEED_WORD_LEVEL_HEADED)
 		return "Level-headed"
-	if(value >= 100)
+	if(value >= NEED_WORD_UNSETTLED)
 		return "Untroubled"
-	if(value >= -999)
+	if(value > 0)
 		return "Not distracted"
-	if(value >= -9999)
+	if(value >= NEED_WORD_UNFOCUSED)
 		return "Unfocused"
-	if(value >= -99999)
+	if(value >= NEED_WORD_DISTRACTED)
 		return "Distracted"
 	return "Badly distracted"
+
+#undef NEED_WORD_LEVEL_HEADED
+#undef NEED_WORD_UNSETTLED
+#undef NEED_WORD_UNFOCUSED
+#undef NEED_WORD_DISTRACTED
 
 /// A character's needs and focus, as readable lines for print_mood().
 /mob/living/human/proc/needs_status_lines()

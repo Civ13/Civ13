@@ -2017,6 +2017,7 @@
 			return
 		if (storey_finish)
 			storey_finish.storey_floor_finish_lay(recipe.result_type, type, quantity * recipe.req_amount, user)
+			H.need_note_crafting() // needs_focus.dm
 			return
 		var/atom/O
 		if (recipe && recipe.use_material && recipe.result_type)
@@ -2033,6 +2034,7 @@
 			var/obj/WW = O
 			if (!WW.persistence_set_loc(waterwheel_build_target(user))) return FALSE
 			WW.update_icon()
+			H.need_note_crafting() // needs_focus.dm
 			return
 
 		if (ship_craft && !build_override_object && !newtotem && !build_override_door && !faction_override_door && !istype(O, /obj/structure/vending/sales))
@@ -2086,7 +2088,6 @@
 		// Skill: who made it sets its quality and how long it lasts; armour
 		// parts carry their makers' quality in (crafting_quality.dm).
 		apply_crafted_quality(H, O, paid_parts)
-		H.need_note_crafting() // needs_focus.dm
 		furniture_joints_crafted(H, O) // furniture_joints.dm: a skilled joiner's pegs last longer
 		// Lamellar takes its tier from the lames laced into it (armour_parts.dm).
 		armour_parts_crafted(O, paid_parts)
@@ -2139,6 +2140,7 @@
 				mailbox_color_overlay.color = input
 				M.mailbox_color = input
 				M.overlays += mailbox_color_overlay
+				H.need_note_crafting() // needs_focus.dm
 				return
 
 		if (istype(O, /obj/structure/sign) && !istype(O, /obj/structure/sign/signpost))
@@ -2148,11 +2150,13 @@
 				O.desc = customdesc
 			var/obj/structure/sign/S = O
 			if (!S.persistence_set_loc(get_step(user, user.dir))) return FALSE
+			H.need_note_crafting()
 			return
 
 		if (istype(O, /obj/structure/noticeboard) || istype(O, /obj/structure/mirror))
 			var/obj/structure/noticeboard/N = O
 			if (!N.persistence_set_loc(get_step(user, user.dir))) return FALSE
+			H.need_note_crafting()
 			return
 
 		if (istype(O, /obj/item/clothing/accessory/medal))
@@ -2160,6 +2164,7 @@
 				O.desc = customdesc
 			var/obj/item/clothing/accessory/medal/M = O
 			if (!M.persistence_set_loc(get_turf(user))) return FALSE
+			H.need_note_crafting()
 			return
 
 		if (build_override_firelance)
@@ -2167,6 +2172,7 @@
 			build_override_firelance.set_dir(user.dir)
 			build_override_firelance.add_fingerprint(user)
 			qdel(O)
+			H.need_note_crafting()
 			return
 
 		if (build_override_key)
@@ -2174,6 +2180,7 @@
 			build_override_key.set_dir(user.dir)
 			build_override_key.add_fingerprint(user)
 			qdel(O)
+			H.need_note_crafting()
 			return
 
 		if (build_override_object)
@@ -2183,6 +2190,7 @@
 			build_override_object.set_dir(user.dir)
 			build_override_object.add_fingerprint(user)
 			qdel(O)
+			H.need_note_crafting()
 			return
 
 		if (newtotem)
@@ -2192,6 +2200,7 @@
 			newtotem.set_dir(user.dir)
 			newtotem.add_fingerprint(user)
 			qdel(O)
+			H.need_note_crafting()
 			return
 		if (build_override_door)
 			if (!build_override_door.persistence_set_loc(get_turf(O))) return FALSE
@@ -2200,6 +2209,7 @@
 			build_override_door.set_dir(user.dir)
 			build_override_door.add_fingerprint(user)
 			qdel(O)
+			H.need_note_crafting()
 			spawn(0)
 				build_override_door.door_choose_inside(user)
 			return
@@ -2210,6 +2220,7 @@
 			faction_override_door.set_dir(user.dir)
 			faction_override_door.add_fingerprint(user)
 			qdel(O)
+			H.need_note_crafting()
 			spawn(0)
 				faction_override_door.door_choose_inside(user)
 			return
@@ -2417,6 +2428,7 @@
 				ship_craft.align(build_override_supply)
 			build_override_supply.add_fingerprint(user)
 			qdel(O)
+			H.need_note_crafting()
 			return
 		else if (istype(O, /obj/structure/vending/sales))
 			if (customvar2 == "market stall")
@@ -2431,6 +2443,7 @@
 				ship_craft.align(build_override_vending)
 			build_override_vending.add_fingerprint(user)
 			qdel(O)
+			H.need_note_crafting()
 			return
 		else if (istype(O, /obj/item/stack))
 			var/obj/item/stack/S = O
@@ -2458,6 +2471,7 @@
 		if (istype(O, /obj/item/weapon/storage)) //BubbleWrap - so newly formed boxes are empty
 			for (var/obj/item/I in O)
 				qdel(I)
+		H.need_note_crafting() // needs_focus.dm: the build went through
 	else if (ship_craft)
 		secondary_refund(H)
 

@@ -91,14 +91,31 @@
 	needs_check(focus_words(99) == "distracted", "99 is distracted")
 	needs_check(focus_words(60) == "badly distracted", "60 is badly distracted")
 
-	// Need value words.
+	// Need value words, across the range 400 down to -1000.
 	needs_check(need_value_word(400) == "Unfettered", "400 is Unfettered")
 	needs_check(need_value_word(250) == "Level-headed", "250 is Level-headed")
 	needs_check(need_value_word(150) == "Untroubled", "150 is Untroubled")
 	needs_check(need_value_word(0) == "Not distracted", "0 is Not distracted")
-	needs_check(need_value_word(-5000) == "Unfocused", "-5000 is Unfocused")
-	needs_check(need_value_word(-50000) == "Distracted", "-50000 is Distracted")
-	needs_check(need_value_word(-200000) == "Badly distracted", "-200000 is Badly distracted")
+	needs_check(need_value_word(-100) == "Unfocused", "-100 is Unfocused")
+	needs_check(need_value_word(-500) == "Distracted", "-500 is Distracted")
+	needs_check(need_value_word(-1000) == "Badly distracted", "-1000 is Badly distracted")
+
+	// Magic is not scaled by focus; other stats are.
+	H.setStat("magic", 30)
+	for(var/id in personality_needs())
+		H.set_need(id, NEED_DISTRACTED_THRESHOLD)
+	needs_check(abs(H.getStat("magic") - 30) < 0.001, "magic ignores focus ([H.getStat("magic")])")
+	H.setStat("strength", 100)
+	needs_check(H.getStat("strength") < 50, "a non-magic stat follows floor focus ([H.getStat("strength")])")
+	for(var/id in personality_needs())
+		H.set_need(id, NEED_VALUE_MAX)
+
+	// A second downward crossing warns again once the need has recovered.
+	H.set_need(NEED_LEARN, 150)
+	H.announce_need_shortfall(NEED_LEARN, 150, 50)
+	needs_check(NEED_LEARN in H.needs_told, "falling unmet is noted ([H.needs_told])")
+	H.announce_need_shortfall(NEED_LEARN, 50, 200)
+	needs_check(!(NEED_LEARN in H.needs_told), "recovering rearms the warning ([H.needs_told])")
 
 	// A heavier weight drains faster.
 	for(var/id in personality_needs())
@@ -166,9 +183,14 @@
 	other.needs_load_entry(record)
 	needs_check(other.get_need(NEED_PRAY) == 123, "needs load back ([other.get_need(NEED_PRAY)])")
 
-	// Outside the needs mode nothing changes.
-	H.droid = TRUE
-	needs_check(!H.needs_active() && H.need_focus() == FOCUS_NEUTRAL && H.focus_skill_multiplier() == 1, "a droid has no needs and no focus multiplier")
+	// Outside the needs mode nothing changes: no satisfaction, no need list.
+	var/mob/living/human/D = new(locate(4,2,1))
+	D.droid = TRUE
+	needs_check(!D.needs_active() && D.need_focus() == FOCUS_NEUTRAL && D.focus_skill_multiplier() == 1, "a droid has no needs and no focus multiplier")
+	needs_check(!D.satisfy_need(NEED_PRAY) && isnull(D.needs), "an inactive body is not satisfied and gets no need list")
+	needs_check(!D.satisfy_need(NEED_SOCIAL), "an inactive body is not satisfied")
+	D.droid = FALSE
+	needs_check(D.satisfy_need(NEED_PRAY) && D.get_need(NEED_PRAY) == NEED_VALUE_MAX, "the same body, active again, can be satisfied")
 
 	text2file("PASS: needs and focus follow their rules", "needs_focus_result.txt")
 	del(world)

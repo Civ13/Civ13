@@ -158,6 +158,7 @@
 		// A failed early attempt (subject_prototypes.dm) ends the batch.
 		if (trial_craft_ruined(H, "[result_type]")) break
 		new result_type(T)
+		H.need_note_crafting() // needs_focus.dm
 		note_craft_practice(H, "[result_type]")
 		made++
 	return made
@@ -461,6 +462,7 @@
 	var/result_type = R["result"]
 	// A failed early attempt (subject_prototypes.dm) spends the materials and ends the batch.
 	if (trial_craft_ruined(H, "[result_type]")) return null
+	H.need_note_crafting() // needs_focus.dm
 	note_craft_practice(H, "[result_type]")
 	return new result_type(get_turf(src), metal_kind)
 

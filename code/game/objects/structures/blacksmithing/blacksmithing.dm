@@ -316,6 +316,7 @@
 										new/obj/item/weapon/material/part/spearhead(loc,ML.current_material)
 									to_chat(user, "You finish crafting the [ML.current_material] spearheads.")
 									ML.current_material = null
+									H.need_note_crafting() // needs_focus.dm
 
 							in_use = FALSE
 						else
@@ -340,6 +341,7 @@
 										new/obj/item/weapon/material/part/pickaxe(loc,ML.current_material)
 									to_chat(user, "You finish crafting the [ML.current_material] pickaxe heads.")
 									ML.current_material = null
+									H.need_note_crafting() // needs_focus.dm
 
 							in_use = FALSE
 						else
@@ -361,6 +363,7 @@
 									for (var/i=1, i<=tamt, i++)
 										new/obj/item/weapon/material/part/shovel(loc,ML.current_material)
 									to_chat(user, "You finish crafting the [ML.current_material] shovel head.")
+									H.need_note_crafting() // needs_focus.dm
 									if (!ML.capacity)
 										ML.current_material = null
 									ML.update_icon()
@@ -395,6 +398,7 @@
 										spawn_stack(/obj/item/stack/arrowhead/bronze, loc, tamt*3)
 								to_chat(user, "You finish crafting the [ML.current_material] arrowheads.")
 								ML.current_material = null
+								H.need_note_crafting() // needs_focus.dm
 								ML.update_icon()
 
 							in_use = FALSE

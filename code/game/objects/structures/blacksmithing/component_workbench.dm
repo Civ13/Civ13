@@ -226,7 +226,6 @@
 	fit_tool_components(M, P, B)
 	apply_tool_binding(M, weak_binding)
 	apply_assembly_quality(H, M, list(P, B)) // crafting_quality.dm
-	H.need_note_crafting() // needs_focus.dm
 	qdel(P)
 	qdel(B)
 	M.forceMove(src)
@@ -253,6 +252,7 @@
 		qdel(M)
 		M = null
 	if (M)
+		H.need_note_crafting() // needs_focus.dm: the trial above passed
 		to_chat(H, "You finish [M]. Retrieve it from [src].")
 		note_craft_practice(H, "[M.type]")
 	return M
