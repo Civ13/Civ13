@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const testFile = path.join(__dirname, 'chat-local-speech.browser.test.js');
-const MODES = ['early', 'early', 'lazy', 'lazy', 'lazy', 'plain', 'plain', 'plain'];
+const MODES = ['early', 'early', 'early', 'fixed', 'fixed', 'fixed', 'fixed', 'fixed'];
 const BUDGET_MS = Number(process.env.CHAT_STRESS_BUDGET_MS || 40000);
 
 const DIAG = `() => {
@@ -35,19 +35,16 @@ function buildChild() {
     if (body.split(from).length !== 2) throw new Error('expected exactly one: ' + from);
     body = body.replace(from, to);
   };
-  const mode = process.env.CHAT_STRESS_MODE || 'early';
+  const mode = process.env.CHAT_STRESS_MODE || 'fixed';
   const note = "window.__hubInitRuns = (window.__hubInitRuns || 0) + 1; window.__hubInitState = document.readyState + ' ' + location.protocol;";
   if (mode === 'early') {
-    // The stub as the test has it: take the Storage object at document start.
-    swap('const backing = window.localStorage;', note
-      + " let backing; try { backing = window.localStorage; window.__hubInit = 'ok'; } catch (e) { window.__hubInit = 'threw ' + e.name + ': ' + e.message; throw e; }"
-      + ' window.__backing = backing;');
-  } else if (mode === 'lazy') {
-    // Candidate fix: keep the native getter and ask for the Storage object on each use.
-    swap('const backing = window.localStorage;', note
-      + " let owner = window, found = null; while (owner && !(found = Object.getOwnPropertyDescriptor(owner, 'localStorage'))) owner = Object.getPrototypeOf(owner);"
-      + " const native = () => found.get.call(window); window.__hubInit = found && found.get ? 'ok' : 'no getter'; window.__backingGet = native;"
-      + ' const backing = { getItem: k => native().getItem(k), setItem: (k, v) => native().setItem(k, v), removeItem: k => native().removeItem(k) };');
+    // The stub as master has it: take the Storage object at document start.
+    swap("        const backing = () => native.get.call(window);\n", '        ' + note
+      + " const early = window.localStorage; const backing = () => early; window.__hubInit = 'ok'; window.__backing = early;\n");
+  } else if (mode === 'fixed') {
+    // The stub as this branch has it.
+    swap("        const backing = () => native.get.call(window);\n", '        ' + note
+      + " const backing = () => native.get.call(window); window.__hubInit = native && native.get ? 'ok' : 'no getter'; window.__backingGet = backing;\n");
   }
   swap('const page = await context.newPage();',
     "const page = await context.newPage(); page.on('console', m => __logs.push(m.type() + ': ' + m.text().slice(0, 200)));");
@@ -84,7 +81,7 @@ if (process.argv.includes('--dry')) {
   let open = MODES.length;
   const odd = r => r.fatal || r.crashed || !r.post || r.post.checked !== true;
   const done = () => {
-    for (const mode of ['early', 'lazy', 'plain']) {
+    for (const mode of ['early', 'fixed']) {
       const mine = all.filter(r => r.mode === mode);
       const bad = mine.filter(odd);
       console.log(`HUB-RELOAD-STRESS mode=${mode} samples=${mine.length} odd=${bad.length}`);
@@ -93,7 +90,7 @@ if (process.argv.includes('--dry')) {
     }
   };
   MODES.forEach(mode => {
-    const env = Object.assign({}, process.env, { CHAT_STRESS_CHILD: '1', CHAT_STRESS_MODE: mode, CHAT_TEST_HUB_STORAGE: mode === 'plain' ? '0' : '1' });
+    const env = Object.assign({}, process.env, { CHAT_STRESS_CHILD: '1', CHAT_STRESS_MODE: mode, CHAT_TEST_HUB_STORAGE: '1' });
     const child = spawn(process.execPath, [__filename], { env });
     let out = '';
     child.stdout.on('data', d => { out += d; });
