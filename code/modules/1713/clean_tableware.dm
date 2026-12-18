@@ -1,7 +1,7 @@
 // Clean tableware (docs/hygiene.md).
 //
-// Bowls, plates, trays and eating cutlery (forks, spoons, chopsticks) get
-// dirty from a meal: a dish comes back dirty when the food on it is finished,
+// Bowls (a fired clay bowl too), plates, trays and eating cutlery (forks,
+// spoons, chopsticks) get dirty from a meal: a dish comes back dirty when the food on it is finished,
 // and cutlery is dirty once it has scooped from a piece of food. Any wash
 // cleans them: a sink, tap, washbasin, dishwasher, or fresh water with help
 // intent.
@@ -37,18 +37,25 @@
 /obj/item/trash/tray/is_tableware()
 	return TRUE
 
+/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl/is_tableware()
+	return TRUE
+
 /obj/item/weapon/material/kitchen/utensil/is_tableware()
 	return scoop_food
 
 /// Returns TRUE when path is a dish that food can be served in.
 /proc/serving_dish_path(path)
-	return ispath(path, /obj/item/kitchen) || ispath(path, /obj/item/trash/tray)
+	return ispath(path, /obj/item/kitchen) || ispath(path, /obj/item/trash/tray) || ispath(path, /obj/item/weapon/reagent_containers/food/drinks/clay/claybowl)
 
 /obj/item/kitchen/clean_blood()
 	. = ..()
 	dirty_dish = FALSE
 
 /obj/item/trash/tray/clean_blood()
+	. = ..()
+	dirty_dish = FALSE
+
+/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl/clean_blood()
 	. = ..()
 	dirty_dish = FALSE
 
@@ -67,6 +74,10 @@
 	tableware_examine(user)
 
 /obj/item/trash/tray/examine(mob/user)
+	. = ..()
+	tableware_examine(user)
+
+/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl/examine(mob/user)
 	. = ..()
 	tableware_examine(user)
 
@@ -101,6 +112,8 @@
 	if (!istype(W) || !serving_dish_path(W.type) || !user || user.a_intent == I_HARM)
 		return FALSE
 	if (loc != user && !isturf(loc))
+		return FALSE
+	if (W.reagents && W.reagents.total_volume) // a clay bowl with something in it is not an empty dish
 		return FALSE
 	if (trash)
 		to_chat(user, SPAN_WARNING("\The [src] is already served."))

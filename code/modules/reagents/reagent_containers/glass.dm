@@ -238,6 +238,39 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 		reagents.add_reagent("applejuice", 10)
 		qdel(W)
 		return
+	else if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/grown/lemon))  //liquid transfer?
+		if (!is_open_container())
+			to_chat(user, "<span class='notice'>\The [src] is closed.</span>")
+			return
+		if (reagents.get_free_space() < 10)
+			to_chat(user, "<span class='danger'>There is not enough room for the whole ingredient.</span>")
+			return
+		user.visible_message("<span class='warning'>[user] squeezes the lemon over \the [src].</span>", "<span class='notice'>You squeeze the lemon and its juice runs into \the [src].</span>", "<span class='notice'>You hear the sound of something squelching.</span>")
+		reagents.add_reagent("lemonjuice", 10)
+		qdel(W)
+		return
+	else if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/grown/lime))  //liquid transfer?
+		if (!is_open_container())
+			to_chat(user, "<span class='notice'>\The [src] is closed.</span>")
+			return
+		if (reagents.get_free_space() < 10)
+			to_chat(user, "<span class='danger'>There is not enough room for the whole ingredient.</span>")
+			return
+		user.visible_message("<span class='warning'>[user] squeezes the lime over \the [src].</span>", "<span class='notice'>You squeeze the lime and its juice runs into \the [src].</span>", "<span class='notice'>You hear the sound of something squelching.</span>")
+		reagents.add_reagent("limejuice", 10)
+		qdel(W)
+		return
+	else if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/grown/orange))  //liquid transfer?
+		if (!is_open_container())
+			to_chat(user, "<span class='notice'>\The [src] is closed.</span>")
+			return
+		if (reagents.get_free_space() < 10)
+			to_chat(user, "<span class='danger'>There is not enough room for the whole ingredient.</span>")
+			return
+		user.visible_message("<span class='warning'>[user] squeezes the orange over \the [src].</span>", "<span class='notice'>You squeeze the orange and its juice runs into \the [src].</span>", "<span class='notice'>You hear the sound of something squelching.</span>")
+		reagents.add_reagent("orangejuice", 10)
+		qdel(W)
+		return
 	else if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/grown/sapodilla))  //liquid transfer?
 		if (!is_open_container())
 			to_chat(user, "<span class='notice'>\The [src] is closed.</span>")

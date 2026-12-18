@@ -156,7 +156,7 @@ The monitor also lists each pipe network within seven tiles once: how many pipes
 
 ## Stone crushing
 
-Crush **ore-bearing rubble** from a blasted rock cluster to recover one unit of its named ore per chunk. The ore depends on where the rock was quarried, not where you crush it. Ordinary mined stone can yield sand, but it does not give a second chance at ore. Old or unmarked stone still works and uses Gaia's trace-ore table. Gold-bearing quartz and silver lode ore still yield crushed ore for washing.
+Crush **ore-bearing rubble** from a blasted rock cluster to recover one unit of its named ore per chunk. The ore depends on where the rock was quarried, not where you crush it. Stone blocks mostly give sand, with a small chance of trace ore that follows the land the stone was found on; select **Prospect** while holding a stack to see its odds. Gold-bearing quartz and silver lode ore still yield crushed ore for washing.
 
 - The **stone crusher** is a hand-worked stone wheel (Resource Processing research, 10 stone). Anchor it and use your held stack on it. It works one unit at a time until the stack runs out or you stop. Clear the output before twelve stacks pile up.
 - The **powered stamp mill** (Electricity research) holds up to fifty units of mixed feed, needs 150 cable power and works one unit every four seconds. It recovers sand more often, but extracts the same amount of ore from each chunk of named rubble. Arms can load it.

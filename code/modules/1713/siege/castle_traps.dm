@@ -168,6 +168,8 @@
 	return TRUE
 
 /obj/structure/castle_trapdoor/Crossed(atom/movable/AM)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	. = ..()
 	trapdoor_cover_crossed(src, AM)
 	if (open && isliving(AM) && !over_air())
@@ -317,6 +319,8 @@
 	return ..()
 
 /obj/item/weapon/caltrops/Crossed(atom/movable/AM)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	. = ..()
 	if (isturf(loc) && isliving(AM))
 		caltrop_step(AM)

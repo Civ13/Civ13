@@ -652,6 +652,7 @@
 	description = "This juice is VERY sour."
 	taste_description = "sourness"
 	taste_mult = 1.1
+	nutrition = 4 // Mostly vitamins; diet.dm gives it the rest of its profile.
 	color = "#AFAF00"
 
 /datum/reagent/drink/limejuice
@@ -660,6 +661,7 @@
 	description = "The sweet-sour juice of limes."
 	taste_description = "unbearable sourness"
 	taste_mult = 1.1
+	nutrition = 4
 	color = "#365E30"
 
 /datum/reagent/drink/limejuice/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
@@ -671,6 +673,7 @@
 	id = "orangejuice"
 	description = "Both delicious AND rich in Vitamin C, what more do you need?"
 	taste_description = "oranges"
+	nutrition = 6
 	color = "#E78108"
 
 /datum/reagent/drink/orangejuice/affect_ingest(var/mob/living/human/M, var/alien, var/removed)

@@ -477,7 +477,9 @@ var/global/list/air_hull_crafts = list()
 		for (var/obj/structure/multiz/L in D)
 			if (L.loc == D)
 				return "a ladder in the way at [D.x],[D.y]"
-		for (var/atom/movable/M in D)
+		// Only what is on her own storey, as for a sea hull (built_body.dm's
+		// tile_refusal): rock in the workings under her is not in her way.
+		for (var/atom/movable/M in storey_contents(D, craft))
 			if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay))
 				return "[M.name] in the way at [D.x],[D.y]"
 		return "[D.name] ahead at [D.x],[D.y]"

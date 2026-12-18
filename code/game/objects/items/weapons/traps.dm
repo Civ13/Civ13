@@ -130,6 +130,8 @@
 		can_buckle = initial(can_buckle)
 
 /obj/item/weapon/beartrap/Crossed(AM as mob|obj)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	if (deployed && isliving(AM))
 		var/mob/living/L = AM
 		L.visible_message(
@@ -188,6 +190,8 @@
 	can_buckle = initial(can_buckle)
 
 /obj/item/weapon/punji_sticks/Crossed(AM as mob|obj)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	if (deployed && isliving(AM))
 		var/mob/living/L = AM
 		L.visible_message(

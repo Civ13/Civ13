@@ -119,6 +119,12 @@ var/list/storey_npcs_probe_log = list()
 	storey_npcs_probe_check(N.layer == LOFT_WALKER_LAYER && N.see_invisible >= N.loft_floor.hide_level, "npc_drawn_and_sees_as_loft")
 	storey_npcs_probe_check(N.loft_tread && N.loft_tread.walker == N && N.loft_tread.loc == N.loc, "npc_figure_overhead")
 	storey_npcs_probe_check(step(N, EAST) && get_turf(N) == locate(9, 10, 1) && storey_of(N) == 1, "npc_walks_the_boards")
+	// Saved and loaded up there, it wakes on the loft, not on the ground under it.
+	var/obj/structure/loft/saved_on = N.loft_floor
+	N.before_save()
+	N.loft_floor = null
+	N.after_load()
+	storey_npcs_probe_check(N.loft_floor == saved_on && storey_of(N) == 1 && N.invisibility == saved_on.hide_level && N.layer == LOFT_WALKER_LAYER, "npc_wakes_on_its_storey_after_load")
 	storey_npcs_probe_check(N.loft_tread && N.loft_tread.loc == N.loc, "npc_figure_follows")
 	N.forceMove(locate(13, 10, 1))
 	N.loft_floor = loft_at(locate(13, 10, 1), 1)

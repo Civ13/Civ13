@@ -341,11 +341,12 @@
 	prime(user)
 	return TRUE
 
-// A blast nearby sets off a packed charge.
+// Only a blast right on it sets off a packed charge, as with grenades
+// (grenade.dm): weaker shocks from farther off used to chain whole stockpiles.
 /obj/item/weapon/grenade/charge/ex_act(severity)
 	if (!filler_id || filler_units <= 0 || active || QDELETED(src))
 		return ..()
-	if (filler_needs_cap(filler_id) && !capped && severity > 1)
+	if (severity > 1)
 		return ..()
 	active = TRUE
 	addtimer(CALLBACK(src, PROC_REF(prime)), rand(1, 4))

@@ -472,6 +472,9 @@
 // checks still run when the choice is picked.
 /// Returns why user cannot dig choice on TB with this shovel, or null.
 /obj/item/weapon/material/shovel/proc/dig_refusal(mob/user, turf/floor/TB, choice)
+	// These dig the ground of the tile, so only someone standing on it can (storey_of: 0 the ground).
+	if (storey_of(user))
+		return "Only on the ground"
 	var/hard_floor = !istype(TB) || istype(TB, /turf/floor/wood) || istype(TB, /turf/floor/wood_broken) || istype(TB, /turf/floor/ship) || istype(TB, /turf/floor/carpet) || istype(TB, /turf/floor/broken_floor) || istype(TB, /turf/floor/plating/cobblestone) || istype(TB, /turf/floor/plating/concrete) || istype(TB, /turf/floor/plating/stone_old)
 	switch (choice)
 		if ("Grave", "Pit Latrine", "Drain Ditch", "Cesspit")
@@ -522,7 +525,20 @@
 	var/input = pick_option(user, "What do you want to dig?", "Digging", display, steps_instead ? "Cellar Steps" : null)
 	if (!input)
 		return
-	else if (input == "Mine Head")
+	// Up on a loft or down in a cellar, the ground of this tile is out of reach.
+	// A tunnel goes from the lowest storey, so the cellar floor may dig one (storey_cellars.dm).
+	if (storey_of(user))
+		var/storey_refusal = null
+		if (input == "Tunnel")
+			storey_refusal = storey_tunnel_refusal(user, get_turf(user))
+		else if (input in list("Grave", "Irrigation Channel", "Pit Latrine", "Drain Ditch", "Cesspit", "Well"))
+			storey_refusal = "You need to stand on the ground to dig that."
+		if (storey_refusal)
+			to_chat(user, SPAN_WARNING(storey_refusal))
+			return
+	// The choices are carried out apart from the storey check above, so a cellar
+	// can still widen, dig steps, sink a mine head or tunnel from its lowest floor.
+	if (input == "Mine Head")
 		mine_head_dig_offer(user, null) // persistence/mine_heads.dm
 		return
 	else if (input == "Cellar Steps")

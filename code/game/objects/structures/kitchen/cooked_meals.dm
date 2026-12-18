@@ -114,8 +114,10 @@
 /obj/structure/pot/proc/serve_meal(obj/item/I, mob/living/human/H)
 	if (!meal_portions || meal_cooking || !H || H.stat != CONSCIOUS || H.z != z || !within_reach(H, src) || !get_turf(src))
 		return FALSE
-	if (!(istype(I, /obj/item/kitchen/wood_bowl) || istype(I, /obj/item/kitchen/snack_bowl)) || (H.l_hand != I && H.r_hand != I))
-		to_chat(H, "Hold an empty bowl to serve the meal.")
+	if (!is_stew_bowl(I) || (H.l_hand != I && H.r_hand != I))
+		to_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))
+		return FALSE
+	if (!stew_bowl_empty(I, H))
 		return FALSE
 	var/slot = H.l_hand == I ? slot_l_hand : slot_r_hand
 	var/obj/item/weapon/reagent_containers/food/snacks/prepared_meal/M = new(get_turf(src))
@@ -123,8 +125,7 @@
 	M.non_vegetarian = meal_has_meat
 	M.name = meal_quality == 3 ? "seasoned hearty stew" : (meal_quality == 2 ? "hearty stew" : "vegetable potage")
 	M.take_serving_dish(I) // clean_tableware.dm
-	if (istype(I, /obj/item/kitchen/snack_bowl))
-		M.icon_state = "stew"
+	M.icon_state = stew_bowl_icon_state(I)
 	// Divide the remaining pool, then debit it. The final bowl gets the remainder.
 	reagents.trans_to_holder(M.reagents, reagents.total_volume / meal_portions)
 	M.meal_reward_food = M.reagents.get_reagent_amount("nutriment") + M.reagents.get_reagent_amount("protein")

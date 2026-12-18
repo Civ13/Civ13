@@ -43,6 +43,16 @@ class StoreyCellarSources(unittest.TestCase):
         self.assertIn('storey_dig_cellar_steps(user)', TOOLS)
         self.assertIn('storey_dig_cellar_wider(user)', TOOLS)
 
+    def test_shovel_choices_run_from_a_storey(self):
+        # The storey refusal must not swallow the choices: from a cellar the
+        # shovel still widens, digs steps and tunnels from the lowest floor.
+        body = TOOLS.split('/obj/item/weapon/material/shovel/attack_self(mob/user)\n', 1)[1].split('\n/', 1)[0]
+        guard = body.index('\tif (storey_of(user))\n')
+        dispatch = body.index('if (input == "Mine Head")', guard)
+        self.assertEqual(body[dispatch - 1], '\t')
+        self.assertNotEqual(body[dispatch - 6:dispatch], 'else ')
+        self.assertIn('storey_tunnel_refusal(user, get_turf(user))', body[guard:dispatch])
+
     def test_earth_bound_sight_and_spoil(self):
         self.assertIn('if (loft_floor.earth_bound)', LOFT)
         self.assertIn('/proc/excavation_spoil(turf/T, piles, storey = 0)', SPOIL)

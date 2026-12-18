@@ -89,6 +89,8 @@ var/global/list/factory_belt_moved = list()
 		to_chat(user, SPAN_WARNING("No powered belt drive is in range, so it is stopped."))
 
 /obj/structure/factory_belt/Crossed(atom/movable/AM)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	..()
 	if (istype(AM, /obj/item))
 		belt_wake()

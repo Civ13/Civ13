@@ -796,7 +796,7 @@ Skilled farmers (high Farming skill, with Basic Agriculture researched) can craf
 <td style="text-align:center">✓</td>
 <td>All</td>
 <td style="text-align:center">75</td>
-<td>Used as food.</td>
+<td>Used as food; squeeze it into a container for juice.</td>
 </tr>
 <tr>
 <td>Lemon</td>
@@ -810,7 +810,7 @@ Skilled farmers (high Farming skill, with Basic Agriculture researched) can craf
 <td style="text-align:center">✓</td>
 <td>All</td>
 <td style="text-align:center">75</td>
-<td>Used as food.</td>
+<td>Used as food; squeeze it into a container for juice.</td>
 </tr>
 <tr>
 <td>Apple</td>
@@ -838,7 +838,7 @@ Skilled farmers (high Farming skill, with Basic Agriculture researched) can craf
 <td style="text-align:center">✓</td>
 <td>All</td>
 <td style="text-align:center">75</td>
-<td>Used as food.</td>
+<td>Used as food; squeeze it into a container for juice.</td>
 </tr>
 <tr>
 <td>Coca</td>

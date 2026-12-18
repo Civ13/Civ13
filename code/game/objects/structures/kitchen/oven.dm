@@ -407,6 +407,8 @@
 		..()
 
 /obj/structure/oven/fireplace/Crossed(mob/living/human/M as mob)
+	if (!storey_crossed_here(src, M)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	if (on && icon_state == "[base_state]_on" && ishuman(M))
 		M.apply_damage(rand(2,4), BURN, "l_leg")
 		M.apply_damage(rand(2,4), BURN, "r_leg")

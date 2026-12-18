@@ -45,6 +45,21 @@
     "dose": 10
   },
   {
+    "input": "/obj/item/weapon/reagent_containers/food/snacks/grown/lemon",
+    "reagent": "lemonjuice",
+    "dose": 10
+  },
+  {
+    "input": "/obj/item/weapon/reagent_containers/food/snacks/grown/lime",
+    "reagent": "limejuice",
+    "dose": 10
+  },
+  {
+    "input": "/obj/item/weapon/reagent_containers/food/snacks/grown/orange",
+    "reagent": "orangejuice",
+    "dose": 10
+  },
+  {
     "input": "/obj/item/weapon/reagent_containers/food/snacks/grown/sapodilla",
     "reagent": "sapodillajuice",
     "dose": 10

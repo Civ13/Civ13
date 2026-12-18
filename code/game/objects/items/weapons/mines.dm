@@ -137,6 +137,8 @@
 
 //Triggering
 /obj/item/mine/Crossed(AM as mob|obj)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	if (isobserver(AM)) return
 	if (istype(AM, /obj/item/projectile)) return
 	if (istype(AM, /mob/living))
@@ -228,6 +230,8 @@
 	var/origin = null
 
 /obj/item/mine/at/Crossed(AM as mob|obj)
+	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
+		return
 	if (isobserver(AM)) return
 	if (!anchored) return //If armed
 	if (triggered) return

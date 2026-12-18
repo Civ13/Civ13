@@ -17,8 +17,9 @@
 	var/bowls = 0
 	var/initial_bowls = 0
 	var/stew_desc = null
-	var/stew_nutriment = 0
+	var/stew_nutriment = 0 // Per-bowl share stored by a pot cooked before bowls carried flavour
 	var/stew_protein = 0
+	var/list/stew_nutrients = list() // What one bowl of the ingredients holds: reagent id, volume and flavour
 	var/water = 0
 	var/salt_water = FALSE // Salt came in with the water: the dish is salty, never seasoned.
 	var/stew_ticks = 0
@@ -98,8 +99,28 @@
 		name = initial(name)
 	food_toxin_origin = null
 	reagents.clear_reagents()
+	stew_nutrients.Cut()
 	salt_water = FALSE
 	fullness = 0
+
+/// Returns TRUE when I is a bowl that stew or a cooked meal can be ladled into.
+/proc/is_stew_bowl(obj/item/I)
+	return istype(I, /obj/item/kitchen/snack_bowl) || istype(I, /obj/item/kitchen/wood_bowl) || istype(I, /obj/item/weapon/reagent_containers/food/drinks/clay/claybowl)
+
+/// Returns TRUE when bowl I holds nothing, and tells H to empty it when it does.
+/proc/stew_bowl_empty(obj/item/I, mob/H)
+	if (I.reagents && I.reagents.total_volume)
+		to_chat(H, SPAN_WARNING("Empty \the [I] before you ladle food into it."))
+		return FALSE
+	return TRUE
+
+/// Returns the icon state food ladled into bowl I shows.
+/proc/stew_bowl_icon_state(obj/item/I)
+	if (istype(I, /obj/item/kitchen/snack_bowl))
+		return "stew"
+	if (istype(I, /obj/item/weapon/reagent_containers/food/drinks/clay/claybowl))
+		return "stew_clay"
+	return "stew_wood"
 
 /obj/structure/pot/attackby(var/obj/item/I, var/mob/living/human/H)
 	if (!istype(H))
@@ -113,6 +134,8 @@
 		timed_toggle_anchor(H, 50, "the pot")
 		return
 	var/liquid_vessel = istype(I, /obj/item/weapon/reagent_containers/food/drinks) || istype(I, /obj/item/weapon/reagent_containers/glass)
+	// A fired clay bowl holds drink, but at a pot of stew it is a bowl to ladle into.
+	var/stew_bowl = state == STATE_STEWING && is_stew_bowl(I)
 	if (liquid_vessel && state == STATE_EMPTY)
 		if (!I.reagents)
 			return
@@ -137,7 +160,10 @@
 				update_icon()
 			to_chat(H, "<span class = 'notice'>[H] fills the pot with some water. It's about [fullness]% full.</span>")
 			return
-	if (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food))
+	if (state == STATE_STEWING && !stew_bowl)
+		to_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))
+		return
+	if (!stew_bowl && (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food)))
 		if (state != STATE_WATER && state != STATE_BOILING)
 			return
 
@@ -168,13 +194,14 @@
 				update_icon()
 	if (state != STATE_STEWING)
 		return
-	if (istype(I, /obj/item/kitchen/snack_bowl) || istype(I, /obj/item/kitchen/wood_bowl))
+	if (stew_bowl)
 		if (H.l_hand != I && H.r_hand != I)
+			return
+		if (!stew_bowl_empty(I, H))
 			return
 		var/obj/item/weapon/reagent_containers/food/snacks/stew_wood/w_stew = new
 		w_stew.take_serving_dish(I) // clean_tableware.dm
-		if (istype(I, /obj/item/kitchen/snack_bowl))
-			w_stew.icon_state = "stew"
+		w_stew.icon_state = stew_bowl_icon_state(I)
 		if (stew_desc)
 			w_stew.name = stew_desc
 			w_stew.nutriment_desc.Cut()
@@ -182,15 +209,43 @@
 			for (var/desc in stew_nutriment_desc)
 				w_stew.nutriment_desc[desc] = 1
 
-		if (stew_nutriment)
-			w_stew.reagents.remove_reagent("nutriment", 500)
-			w_stew.reagents.add_reagent("nutriment", stew_nutriment)
+		if (stew_nutrients.len)
+			// A bowl carries the ingredients themselves, flavour included, so a carrot
+			// stew counts as vitamins and a meat stew counts as fat and protein.
+			var/batch_nutriment = FALSE
+			var/batch_protein = FALSE
+			for (var/list/nutrient in stew_nutrients)
+				if (nutrient["id"] == "nutriment")
+					batch_nutriment = TRUE
+				else if (nutrient["id"] == "protein")
+					batch_protein = TRUE
+			// The bowl's own share gives way only to what the ingredients brought.
+			if (batch_nutriment)
+				w_stew.reagents.remove_reagent("nutriment", 500)
+			if (batch_protein)
+				w_stew.reagents.remove_reagent("protein", 500)
+			for (var/list/nutrient in stew_nutrients)
+				var/nutrient_id = nutrient["id"]
+				var/nutrient_volume = nutrient["volume"]
+				if (!istext(nutrient_id) || !isnum(nutrient_volume) || nutrient_volume <= 0)
+					continue
+				w_stew.reagents.maximum_volume += nutrient_volume
+				// Each bowl mixes its own copy, so one bowl's blend leaves the batch alone.
+				var/list/nutrient_data = nutrient["data"]
+				if (islist(nutrient_data))
+					nutrient_data = nutrient_data.Copy()
+				w_stew.reagents.add_reagent(nutrient_id, nutrient_volume, nutrient_data)
+		else
+			// A pot cooked before bowls carried flavour keeps its two stored amounts.
+			if (stew_nutriment)
+				w_stew.reagents.remove_reagent("nutriment", 500)
+				w_stew.reagents.add_reagent("nutriment", stew_nutriment)
 
-		if (stew_protein)
-			w_stew.reagents.remove_reagent("protein", 500)
-			w_stew.reagents.add_reagent("protein", stew_protein)
+			if (stew_protein)
+				w_stew.reagents.remove_reagent("protein", 500)
+				w_stew.reagents.add_reagent("protein", stew_protein)
 
-		// Ordinary stew stores the per-bowl amounts when it cooks, including in existing saves.
+		// The pot's own water and salt, already shared out per bowl.
 		for (var/datum/reagent/R in reagents.reagent_list)
 			w_stew.reagents.maximum_volume += R.volume
 			w_stew.reagents.add_reagent(R.id, R.volume)
@@ -220,6 +275,9 @@
 	if (meal_cooking)
 		return
 	if (!istype(H))
+		return
+	if (state == STATE_STEWING)
+		to_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))
 		return
 	if (state != STATE_BOILING)
 		return
@@ -270,6 +328,7 @@
 					visible_message("<span class = 'notice'>The liquid in the pot turns into a stew.</span>")
 					stew_desc = "stew with "
 					stew_nutriment_desc.Cut()
+					stew_nutrients.Cut()
 					for (var/obj/item/I in contents)
 						stew_desc += I.name
 						if (I != contents[contents.len])
@@ -284,8 +343,10 @@
 							var/obj/item/weapon/reagent_containers/food/F = I
 							if (F.reagents)
 								clean_boiled_reagents(F.reagents)
-								stew_nutriment += round(F.reagents.get_reagent_amount("nutriment")/bowls)
-								stew_protein += round(F.reagents.get_reagent_amount("protein")/bowls)
+								for (var/datum/reagent/R in F.reagents.reagent_list)
+									var/list/bowl_share = list("id" = R.id, "volume" = R.volume / bowls)
+									bowl_share["data"] = islist(R.data) ? R.data.Copy() : R.data
+									stew_nutrients += list(bowl_share)
 								stew_nutriment_desc |= F.name
 					// Boiling kills germs from the water, but salt stays in the stew.
 					clean_boiled_reagents(reagents)
@@ -314,8 +375,10 @@
 	to_chat(user, "Prepare meal: full water, potato or corn, and carrot, cabbage or tomato. Add meat or beans for hearty stew; two different vegetables and half a unit of salt make it seasoned. Boiling kills germs in the water, but salt water leaves its salt in the pot: the meal comes out salty, never seasoned, even with salt added, and makes you thirsty. Keep a lit fire within one tile during preparation. Three bowls share the actual ingredients.")
 	if (meal_portions)
 		to_chat(user, "Prepared meal quality [meal_quality]/3: [meal_portions] portions remain.")
-	if (state == STATE_STEWING && stew_desc)
-		to_chat(user, "<span class = 'notice'>You can see a [lowertext(stew_desc)].</span>")
+	if (state == STATE_STEWING)
+		if (stew_desc)
+			to_chat(user, "<span class = 'notice'>You can see a [lowertext(stew_desc)].</span>")
+		to_chat(user, SPAN_NOTICE(STEW_SERVING_HINT))
 	else if (state == STATE_EMPTY)
 		to_chat(user, "<span class = 'notice'>It's an empty pot.</span>")
 	else if (state == STATE_WATER)

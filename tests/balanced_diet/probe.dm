@@ -238,6 +238,19 @@
 		diet_eat(pickle_eater, "nutriment", 2, list("vinegar" = 1))
 		diet_assert(diet_close(diet_sum(pickle_eater), 60), "food with only seasoning words still conserves its nutrition")
 
+		// Citrus juice: a squeezed lemon gives its juice to an open container, and that
+		// juice feeds vitamins even though its only taste word is neutral.
+		var/turf/citrus_site = locate(5,5,1)
+		var/mob/living/human/citrus_drinker = diet_subject(citrus_site)
+		var/obj/item/weapon/reagent_containers/glass/beaker/beaker = new(citrus_site)
+		var/obj/item/weapon/reagent_containers/food/snacks/grown/lemon/lemon = new(citrus_site)
+		beaker.attackby(lemon, citrus_drinker)
+		diet_assert(QDELETED(lemon) && diet_close(beaker.reagents.get_reagent_amount("lemonjuice"), 10), "a squeezed lemon gives its juice to an open container")
+		diet_eat(citrus_drinker, "lemonjuice", 10)
+		diet_assert(diet_close(citrus_drinker.diet_reserves["vitamins"], 32) && diet_close(citrus_drinker.diet_reserves["carbohydrate"], 8), "citrus juice feeds vitamins rather than plain carbohydrate")
+		diet_assert(diet_close(diet_sum(citrus_drinker), 40), "citrus juice conserves the nutrition it carries")
+		qdel(beaker)
+
 		// Taste generation: one distinct like and dislike per valid category; bad categories fail validation.
 		var/list/categories = diet_taste_categories_valid()
 		diet_assert(categories.len == diet_taste_categories.len, "every shipped taste category validates")

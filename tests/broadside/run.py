@@ -55,7 +55,7 @@ def main():
             masts += '/sail/premade' in text
     if masts < 8 or masts * 31 < planks:
         raise RuntimeError(f'{masts} masts cannot drive {planks} planks at half ahead')
-    if (root / 'code/processes/mapswap.dm').read_text(encoding='utf-8').count('\t\t\t\t\tMAP_BROADSIDE = 0,') != 1:
+    if len(re.findall(r'^\t+MAP_BROADSIDE = 0,$', (root / 'code/processes/mapswap.dm').read_text(encoding='utf-8'), re.M)) != 1:
         raise RuntimeError('Broadside is not in the 1713 vote list')
     jobs = (root / 'code/modules/1713/jobs/french.dm').read_text(encoding='utf-8') + (root / 'code/modules/1713/jobs/pirates.dm').read_text(encoding='utf-8')
     if jobs.count('MAP_NAVAL, MAP_BROADSIDE') != 16:

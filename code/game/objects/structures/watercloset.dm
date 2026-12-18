@@ -915,7 +915,8 @@
 	var/watertype = "water"
 	if (radiation>0)
 		watertype = "irradiated_water"
-	if (istype(RG) && RG.is_open_container() && do_after(user, 15, src, check_for_repeats = FALSE))
+	// A bowl dirty from a meal is washed below before it is filled (clean_tableware.dm).
+	if (istype(RG) && RG.is_open_container() && !(RG.dirty_dish && RG.is_tableware()) && do_after(user, 15, src, check_for_repeats = FALSE))
 		if (QDELETED(RG) || !RG.is_open_container() || !RG.reagents || heat_dried() || volume <= 0 || !well_open_mouth(user))
 			return
 		var/requested = min(RG.reagents.get_free_space(), RG.amount_per_transfer_from_this)
