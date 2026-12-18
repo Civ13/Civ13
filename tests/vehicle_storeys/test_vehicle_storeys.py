@@ -52,6 +52,11 @@ class StoreyFilteredObstacles(unittest.TestCase):
         body = body_of(source('code/game/objects/structures/carriage.dm'),
                        '/obj/structure/vehicle/carriage/proc/cell_refusal(')
         self.assertIn('for (var/obj/O in storey_contents(T, src))', body)
+        # The mob scan must be filtered too: with the object scan narrowed, a
+        # human in the cellar would otherwise be missed by it and struck by
+        # run_into from the mob scan.
+        self.assertIn('for (var/mob/living/L in storey_contents(T, src))', body)
+        self.assertNotIn('for (var/mob/living/L in T)', body)
 
     def test_vehicle_offset_can_cover_reads_only_its_storey(self):
         body = body_of(source('code/modules/craft/vehicle_offset.dm'),

@@ -978,7 +978,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 			continue
 		if (istype(O, /obj/structure) || istype(O, /obj/covers))
 			return "\the [O] is in the way"
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in storey_contents(T, src))
 		if (!count_mobs || is_aboard(L) || (L.stat == DEAD && !L.density))
 			continue
 		if (ishuman(L))
