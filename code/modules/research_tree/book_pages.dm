@@ -196,6 +196,63 @@ var/global/list/book_research_writing_supplies = list(
 	to_chat(H, SPAN_NOTICE("You finish the chapter on <b>[N.name]</b>."))
 	return TRUE
 
+// Every chapter H knows that this book lacks, by name, as the book window
+// lists them, so the window and Write all work from the same set.
+/// Returns known research node ids this book lacks, sorted by name.
+/obj/item/weapon/book/proc/chapters_to_write(mob/living/human/H)
+	var/list/found = list()
+	if (!istype(H))
+		return found
+	var/list/known = list()
+	for (var/node_id in H.known_research_ids())
+		var/datum/research_node/N = get_research_node(node_id)
+		if (N && !has_research_chapter(node_id))
+			known[N.name] = node_id
+	known = sortAssoc(known)
+	for (var/name in known)
+		found += known[name]
+	return found
+
+// Write all works like washing the whole body: each chapter costs its own
+// time, sheet and stamina, and writing moves on by itself to the next
+// chapter the book lacks, until none is left, the sheets or stamina run out,
+// a chapter is stopped part-way, the light goes out, or the reader leaves the
+// book. Every chapter is announced as it starts, so the run reads as a list.
+/// Writes in turn every chapter H knows that this book lacks. Returns how many were written.
+/obj/item/weapon/book/proc/write_all_research_chapters(mob/living/human/H, obj/item/weapon/pen/P, atom/anchor = null)
+	if (!istype(H) || !map || !map.book_research_enabled() || !can_hold_research())
+		return 0
+	var/list/todo = chapters_to_write(H)
+	if (!todo.len)
+		to_chat(H, SPAN_WARNING("Everything you know is already in [src]."))
+		return 0
+	var/atom/rest = anchor ? anchor : src
+	var/atom/book_rest = loc
+	var/written = 0
+	var/stopped = null
+	for (var/index in 1 to todo.len)
+		var/node_id = todo[index]
+		// A book on a bench has to stay there, and the writer within reach, for
+		// every chapter after the first; the first is checked as the clicked one.
+		if (written && (QDELETED(H) || QDELETED(src) || loc != book_rest || !H.Adjacent(rest)))
+			stopped = "you left the book"
+			break
+		if (!P || QDELETED(P) || !recipe_held(H, P))
+			stopped = "you are no longer holding your pen"
+			break
+		if (!blank_writing_sheet(H.ready_blank_sheet()))
+			stopped = "you ran out of blank sheets"
+			break
+		// Behind the hand checks, so every chapter is ready here; the chapter
+		// itself says why it could not finish (no light, or not enough stamina).
+		if (write_research_chapter(H, P, node_id, anchor))
+			written++
+			continue
+		break
+	if (written)
+		to_chat(H, SPAN_NOTICE("You finish writing [written] chapter[written == 1 ? "" : "s"] into [src][stopped ? ", then stop because [stopped]" : ""]."))
+	return written
+
 // Pays for and records a chapter written from H's memory onto sheet.
 /obj/item/weapon/book/proc/commit_written_chapter(mob/living/human/H, node_id, obj/item/weapon/paper/sheet)
 	var/datum/research_node/N = get_research_node(node_id)

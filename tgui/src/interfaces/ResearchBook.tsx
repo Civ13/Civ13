@@ -28,6 +28,11 @@ export function ResearchBook(ui: ScreenProps) {
     .sort((a, b) => (order[a.state] ?? 9) - (order[b.state] ?? 9) || str(a.name).localeCompare(str(b.name)));
   const canWrite = !!viewer.pen && Number(viewer.sheets) > 0 && !viewer.write_hands_problem && !data.busy;
   const offered = writable.filter(row => matches(query, row.name, row.era_name));
+  const writeAll: Data = data.write_all ?? {};
+  // Write all writes one chapter at a time and stops when the sheets or
+  // stamina run out, so it needs a pen, a hand free and something left to write.
+  const allCount = Number(writeAll.count) || 0;
+  const canWriteAll = canWrite && allCount > 1;
   return <div className="rs-bookwin">
     <Section title={str(data.name) || 'Book'}>
       <p className="rs-dim">{data.author ? `By ${str(data.author)}. ` : ''}{chapters.length} research chapter{chapters.length === 1 ? '' : 's'}{unfinished.length ? `, ${unfinished.length} unfinished` : ''}.</p>
@@ -70,6 +75,10 @@ export function ResearchBook(ui: ScreenProps) {
         <span className="tag">stamina {viewer.stamina}</span>{!!viewer.desk && <span className="tag">writing desk beside you</span>}</p>
       {!!data.held && <p className="rs-dim">Writing takes both hands: put the book down beside you and Alt-click it to open this window, with a pencil or pen in one hand. A blank sheet is taken from your other hand or your bags.</p>}
       {!data.held && !!viewer.pen && !!viewer.write_hands_problem && <p className="rs-dim">{str(viewer.write_hands_problem)} Alt-click the book again after changing what you hold.</p>}
+      {allCount > 1 && <p className="rs-row">
+        <span className="rs-row-main"><strong>Write all {allCount} chapters</strong><small>about {minutes(writeAll.minutes)}, {str(writeAll.stamina)} stamina and {allCount} blank sheets. It stops when the sheets, the stamina or your reach run out, and keeps what it finished.</small></span>
+        <span className="rs-row-action"><Action ui={ui} action="write_all" disabled={!canWriteAll}>Write all</Action></span>
+      </p>}
       {!writable.length ? <p className="rs-dim">Everything you know is already in this book.</p> : <div className="rs-list">{offered.map(row => <div key={row.id} className="rs-row">
         <span className="rs-row-main"><strong>{str(row.name)}</strong><small>{str(row.era_name)} - about {minutes(row.write_minutes)}, {row.stamina} stamina and one blank sheet</small></span>
         <span className="rs-row-action"><Action ui={ui} action="write" value={row.id} disabled={!canWrite || Number(viewer.stamina) < Number(row.stamina)}>Write</Action></span>

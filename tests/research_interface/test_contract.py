@@ -53,6 +53,38 @@ class ResearchInterfaceContract(unittest.TestCase):
         bench_write = proc(self.interface, "/obj/structure/research_bench/proc/book_write_node")
         self.assertIn("!H.knows_recipe_node(node_id)", bench_write)
         self.assertIn("dest.write_research_chapter(H, pen, node_id, src)", bench_write)
+    def test_write_all_runs_the_one_chapter_job_until_it_must_stop(self):
+        run = proc(self.pages, "/obj/item/weapon/book/proc/write_all_research_chapters")
+        # Every chapter goes through the same timed, costed job as a single Write.
+        self.assertIn("if (write_research_chapter(H, P, node_id, anchor))", run)
+        self.assertNotIn("add_research_chapter(", run)
+        self.assertNotIn("commit_written_chapter(", run)
+        self.assertNotIn("do_reading(", run)
+        # It stops for the reasons a run can stop, and never silently loops on.
+        for stop in ("loc != book_rest", "!H.Adjacent(rest)", "!recipe_held(H, P)", "!blank_writing_sheet(H.ready_blank_sheet())"):
+            self.assertIn(stop, run)
+        self.assertIn('stopped = "you ran out of blank sheets"', run)
+        # A crash inside one chapter ends the run instead of eating the rest.
+        self.assertIn("if (write_research_chapter(H, P, node_id, anchor))\n\t\t\twritten++\n\t\t\tcontinue\n\t\tbreak", run)
+        # The book's own resting place is captured, not the turf the bench stands on.
+        self.assertIn("var/atom/book_rest = loc", run)
+        self.assertNotIn("loc != rest.loc", run)
+        # The offering and the run list the same chapters in the same order.
+        offer = proc(self.pages, "/obj/item/weapon/book/proc/chapters_to_write")
+        self.assertIn("H.known_research_ids()", offer)
+        self.assertIn("!has_research_chapter(node_id)", offer)
+        known = proc(read("code/modules/research_tree/character_knowledge.dm"), "/mob/living/human/proc/known_research_ids")
+        self.assertIn("recipe_knowledge_exempt()", known)
+        self.assertIn("N.mode != RESEARCH_MODE_BOOK", known)
+        snapshot = proc(self.interface, "/obj/item/weapon/book/proc/research_book_ui_data")
+        self.assertIn("chapters_to_write(H)", snapshot)
+        self.assertIn('write_all = list("count" = writable.len, "minutes" = 0, "stamina" = 0)', snapshot)
+        self.assertIn('write_all["stamina"] += row["stamina"]', snapshot)
+    def test_write_all_is_reachable_from_the_window_and_checked(self):
+        topic = proc(self.interface, "/obj/item/weapon/book/Topic")
+        self.assertIn('href_list["write_all"]', topic)
+        self.assertIn('write_all_research_chapters(H, H.held_writing_pen(), get_turf(src))', topic)
+        self.assertIn('"write_all"', proc(self.interface, "/obj/item/weapon/book/ui_actions"))
     def test_blank_sheet_helper_only_hands_over_blank_sheets_the_writer_carries(self):
         ready = proc(self.interface, "/mob/living/human/proc/ready_blank_sheet")
         self.assertEqual(ready.count("blank_writing_sheet(P)"), 1)
