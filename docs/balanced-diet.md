@@ -48,9 +48,10 @@ can store and spend. Calories, the stomach, malnourishment and waste are in
 - **Scurvy** (`code/modules/naval/life_aboard.dm`). Where the fatigue penalty
   applies, depleted vitamins for about an hour bring on scurvy: stamina refills
   25% slower, 50% after another hour. Adequate vitamins clear it four times as
-  fast as it came. Check Diet says so. It travels between regions. Squeezed
-  citrus juice carries the same vitamins as the fruit and, in a vessel, keeps
-  far longer than the fruit does.
+  fast as it came. Check Diet says so. It travels between regions. Squeezing a
+  citrus fruit into a vessel gives ten units of its juice, half the twenty the
+  fruit itself holds: 32 vitamin points from a lemon, below the 40 that counts
+  as adequate. The juice keeps far longer than the fruit does.
 
 Ordinary meals stay viable: the base stamina ceiling never shrinks, and nothing
 here causes damage, disease or death.
