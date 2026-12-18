@@ -66,14 +66,6 @@ jobs:
           node tests/chat/chat-plain.browser.test.js
           node tests/chat/chat-local-speech.browser.test.js
           CHAT_TEST_HUB_STORAGE=1 node tests/chat/chat-local-speech.browser.test.js
-      - name: TEMPORARY hub storage reload repeat run
-        timeout-minutes: 5
-        env:
-          CHAT_TEST_TMP: ${{ runner.temp }}/chat-browser-stress
-          CHAT_STRESS_BUDGET_MS: '150000'
-        run: |
-          export CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
-          node tests/chat/tmp-hub-reload-stress.js
       - name: Retain browser verdict and cleanup evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
