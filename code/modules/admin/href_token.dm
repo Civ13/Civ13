@@ -25,10 +25,14 @@ GLOBAL_PROTECT(href_token)
  * characters, or a weaker `rand()` token when rust-g is not loaded.
  */
 /proc/GenerateToken()
-	var/token = rustg_csprng_chacha20(RUSTG_RNG_FORMAT_HEX, 32)
-	// The library reports failure as a string rather than throwing.
-	if (istext(token) && length(token) == 64 && !findtext(token, "ERROR"))
-		return token
+	try
+		var/token = rustg_csprng_chacha20(RUSTG_RNG_FORMAT_HEX, 32)
+		// The library reports failure as a string rather than throwing.
+		if (istext(token) && length(token) == 64 && !findtext(token, "ERROR"))
+			return token
+	catch
+		// call_ext raises a runtime error when rust_g is missing (CI fixtures, fresh
+		// checkouts); fall through to the marked weak token instead.
 	. = ""
 	for (var/i in 1 to 32)
 		. += "[rand(10)]"
@@ -70,28 +74,50 @@ GLOBAL_PROTECT(href_token)
 	if (token && (token == href_token || token == GLOB.href_token))
 		return TRUE
 	var/reason = token ? "a bad" : "no"
+	var/enforced = config && config.admin_href_tokens_enforced
 	// Report-only until the server says otherwise, and always report either way: a
-	// tokenless link is the interesting event, whichever way it is handled.
-	message_admins("<b>Warning:</b> [key_name_admin(usr)] clicked an admin link with [reason] authorization token. This is not normal: the link came from outside the game.", key_name_admin(usr))
+	// tokenless link is the interesting event, whichever way it is handled. Many
+	// links in the game itself still arrive without one (they are being converted),
+	// so the warning does not claim the click came from somewhere else.
+	message_admins("<b>Warning:</b> [key_name_admin(usr)] clicked an admin link with [reason] authorization token. [enforced ? "The click was refused." : "The click was allowed because token enforcement is off."]", key_name_admin(usr))
 	log_adminwarn("[key_name(usr)] clicked an admin link with [reason] authorization token! [href]")
-	if (config && config.admin_href_tokens_enforced)
-		return FALSE
-	return TRUE
+	return !enforced
 
 // ---- proc-call elevation guard -------------------------------------------------------
 
-/// How many admin proc calls are running right now, so nested calls unwind correctly.
-GLOBAL_VAR_INIT(admin_proc_call_depth, 0)
-GLOBAL_PROTECT(admin_proc_call_depth)
+/// How many proc-browser calls this client is running right now. Kept on the calling
+/// client (not a global) so it goes away with the client if the admin disconnects during
+/// a call, and an unrelated admin's actions are never refused while one call waits.
+/client/var/tmp/admin_proc_call_depth = 0
 
-/// Marks the start of an admin-initiated proc call; returns the previous depth.
-/proc/BeginAdminProcCall()
-	. = GLOB.admin_proc_call_depth
-	GLOB.admin_proc_call_depth++
-
-/// Marks the end of an admin-initiated proc call.
-/proc/EndAdminProcCall()
-	GLOB.admin_proc_call_depth = max(0, GLOB.admin_proc_call_depth - 1)
+/**
+ * Calls an admin-selected proc with the proc-call guard raised for the calling admin:
+ * `target`'s `procname`, or the global proc when `target` is null. Returns the proc's
+ * return value, or null when it stopped on an error.
+ *
+ * The guard depth is restored after the call however it ends, including a runtime error
+ * and a callee that changes the client's depth while it runs, so a failed or sleeping
+ * call cannot leave the guard raised for that admin.
+ */
+/proc/AdminProcCall(datum/target, procname, list/arguments)
+	var/list/call_args = arguments ? arguments : list()
+	var/client/C = usr?.client
+	var/depth = C ? C.admin_proc_call_depth : 0
+	if (C)
+		C.admin_proc_call_depth = depth + 1
+	var/result = null
+	try
+		if (target)
+			result = call(target, procname)(arglist(call_args))
+		else
+			result = call(procname)(arglist(call_args))
+	catch (var/exception/E)
+		// The proc threw or hit a runtime error. Tell the admin why it stopped instead
+		// of reporting a silent null.
+		to_chat(usr, "<span class='warning'>[procname]() stopped: [E]</span>")
+	if (C)
+		C.admin_proc_call_depth = depth
+	return result
 
 /**
  * Returns TRUE when the proc now running was started by an admin through the proc
@@ -105,5 +131,6 @@ GLOBAL_PROTECT(admin_proc_call_depth)
 #ifdef TESTING
 	return FALSE
 #else
-	return GLOB.admin_proc_call_depth > 0
+	var/client/C = usr?.client
+	return C ? C.admin_proc_call_depth > 0 : FALSE
 #endif

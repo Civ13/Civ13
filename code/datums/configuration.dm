@@ -330,6 +330,11 @@
 				if ("log_hrefs")
 					config.log_hrefs = TRUE
 
+				// Refuses admin links without a valid token (href_token.dm). Off by default;
+				// the line (no value, or a value of 1) turns enforcement on.
+				if ("admin_href_tokens_enforced")
+					config.admin_href_tokens_enforced = value ? (text2num(value) == 1) : TRUE
+
 				if ("log_runtimes")
 					config.log_runtimes = TRUE
 

@@ -78,7 +78,9 @@ Civ13 has 55 `check_rights(R_DEBUG)` call sites but zero of these guards.
    and `/client/proc/view_var_Topic`, and a matching check on the proc browser's
    links, which are the ones a crafted page is most likely to use.
 3. `IsAdminAdvancedProcCall()`, with guards on the admin datum constructor, plus
-   caller tracking around the proc browser's `call()` so the guard actually fires.
+   caller tracking around the proc browser's `call()` (`AdminProcCall()`) so the
+   guard actually fires. The depth is kept on the calling admin's client, so it
+   follows that one call and dies with the client if they disconnect mid-call.
 
 ### Why the token check starts in report-only mode
 
@@ -113,5 +115,5 @@ makes the rest measurable.
 
 - Add `[HrefToken()]` to the `_src_=vars` producers first (`view_variables.dm`,
   `helpers.dm`), then the `_src_=holder` ones.
-- Set `admin_href_tokens_enforced = TRUE` in `config/` and fix any stragglers the
-  admin warnings name.
+- Add `ADMIN_HREF_TOKENS_ENFORCED 1` to `config/config.txt` and fix any stragglers
+  the admin warnings name.
