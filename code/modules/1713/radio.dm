@@ -791,3 +791,18 @@ var/global/FREQM = rand(101,120)
 	name = "wired microphone"
 	desc = "Used to communicate to distant places. Set to 150kHz."
 	icon_state = "mic2"
+
+/obj/structure/radio/transmitter/nopower/microphone/desk
+	name = "desk microphone"
+	desc = "A microphone on a weighted stand, wired to a transmitter. Set to 150kHz."
+	icon_state = "radio_mic1"
+
+/obj/structure/radio/transmitter/nopower/microphone/desk/ring
+	name = "ring microphone"
+	desc = "A microphone hung on springs inside a ring, so bumps to the desk are not heard. Set to 150kHz."
+	icon_state = "radio_mic2"
+
+/obj/structure/radio/transmitter/nopower/microphone/desk/slim
+	name = "slim desk microphone"
+	desc = "A narrow microphone on a short stand, wired to a transmitter. Set to 150kHz."
+	icon_state = "radio_mic3"
