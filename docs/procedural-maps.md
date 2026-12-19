@@ -556,7 +556,7 @@ Annotations distinguish exact water-type components/edge contacts from proposed
 lake cores, channels and unresolved flow direction. They do not assume the
 source meets new invariants. Brown is not proof of mountains; beach sand is not
 proof of desert. If you separately obtain the
-[reference PNG](https://civ13.github.io/civ13-wiki/images/map_temperate.png),
+[reference PNG](https://civ13.github.io/Civ13/wiki/images/map_temperate.png),
 `audit-source --reference-image PATH` can verify its expected byte identity.
 The image is not bundled or read by generation.
 

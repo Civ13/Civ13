@@ -1,7 +1,7 @@
 /obj/map_metadata/art_of_the_deal
 	ID = MAP_THE_ART_OF_THE_DEAL
 	title = "The Art of the Deal"
-	description = "4 corporations are fighting for control of the disks.Please read the manual: https://civ13.github.io/civ13-wiki/gamemodes/The_Art_of_the_Deal"
+	description = "4 corporations are fighting for control of the disks.Please read the manual: https://civ13.github.io/Civ13/wiki/gamemodes/The_Art_of_the_Deal"
 	lobby_icon = "icons/lobby/taotd.png"
 	caribbean_blocking_area_types = list(/area/caribbean/no_mans_land/invisible_wall,/area/caribbean/no_mans_land/invisible_wall/one, /area/caribbean/no_mans_land/invisible_wall/two)
 	respawn_delay = 3000
@@ -20,7 +20,7 @@
 	ordinal_age = 8
 	faction_distribution_coeffs = list(CIVILIAN = 1)
 	battle_name = "The Deal"
-	mission_start_message = "<font size=4><b>4</b> corporations are fighting for control of the disks.<br>Please read the manual: https://civ13.github.io/civ13-wiki/gamemodes/The_Art_of_the_Deal</font>"
+	mission_start_message = "<font size=4><b>4</b> corporations are fighting for control of the disks.<br>Please read the manual: https://civ13.github.io/Civ13/wiki/gamemodes/The_Art_of_the_Deal</font>"
 	var/winner_name = "Unknown"
 	faction1 = CIVILIAN
 	faction2 = PIRATES

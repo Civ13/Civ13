@@ -8,7 +8,7 @@
 	// Hills: per-tile heights for the surface, z 1 (docs/terrain-height.md).
 	terrain_height_file = "maps/heights/nomads_asia.txt"
 	description = "After the collapse of the previous civilizations inhabiting this continent, people are starting to form groups and settle down."
-	mission_start_message = "<big>After the collapse of the previous civilizations inhabiting this continent, people are starting to form groups and settle down. Will they be able to work together?</big><br><b>Wiki Guide: https://civ13.github.io/civ13-wiki/gamemodes/Civilizations_and_Nomads</b>"
+	mission_start_message = "<big>After the collapse of the previous civilizations inhabiting this continent, people are starting to form groups and settle down. Will they be able to work together?</big><br><b>Wiki Guide: https://civ13.github.io/Civ13/wiki/gamemodes/Civilizations_and_Nomads</b>"
 	research_active = TRUE
 	// Roofs may add up to four open-air levels (building_admission.dm); the
 	// first stands from the start of the round so aircraft can fly.

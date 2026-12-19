@@ -232,7 +232,7 @@
     D.global_times = list()
     D.handle_action(clicker, list("action" = "ask", "token" = clicker_token, "turn" = "01", "question" = "Bad turn"))
     check(!D.pending.len && findtext(clicker.probe_window, "no longer available"), "malformed turn sends nothing and says why")
-    D.handle_action(clicker, list("action" = "open", "token" = clicker_token, "url" = "https://civ13.github.io/civ13-wiki/guides/Guide_to_Survival.html"))
+    D.handle_action(clicker, list("action" = "open", "token" = clicker_token, "url" = "https://civ13.github.io/Civ13/wiki/guides/Guide_to_Survival.html"))
     D.handle_action(clicker, list("action" = "open", "token" = clicker_token, "url" = "https://example.org/"))
     check(!D.pending.len && clicker.player_help_turns.len == 3, "opening a guide link leaves the conversation alone")
     D.handle_action(clicker, list("action" = "reset", "token" = clicker_token))

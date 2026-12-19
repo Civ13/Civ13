@@ -227,7 +227,7 @@ function Guidance({ ui, guidance, follow }: { ui: ScreenProps; guidance: Data; f
       </section>;
     })}
     {!!guidance.more && <p>More routes are available in the full web atlas.</p>}
-    <p className="atlas-wiki"><a href={'https://civ13.github.io/civ13-wiki/?search=' + encodeURIComponent(str(guidance.name))} target="_blank" rel="noreferrer">Search the wiki for {str(guidance.name)}</a></p>
+    <p className="atlas-wiki"><a href={'https://civ13.github.io/Civ13/wiki/?search=' + encodeURIComponent(str(guidance.name))} target="_blank" rel="noreferrer">Search the wiki for {str(guidance.name)}</a></p>
   </article>;
 }
 export function CraftingAtlas(ui: ScreenProps) {

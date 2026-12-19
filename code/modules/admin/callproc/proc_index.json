@@ -22551,7 +22551,7 @@
 ":wheel_upgrade_name": ["id", "Returns the name of upgrade id, or null."],
 ":wheel_upgrade_type": ["id", "Returns the item type of upgrade id, or null."],
 ":wheelbarrow_for": ["mob/user, kind, want_room = TRUE", "Returns a wheelbarrow within reach of user that is pulled or nearby and can take or give a load of kind, or null."],
-":wiki_page_url": ["url", "The old MediaWiki at civ13.com/wiki is gone: civ13.com/wiki redirects to the GitHub Pages wiki but drops the path and query, so deep links landed on a broken page. Rewrite old-style links to the page's real path on the new wiki."],
+":wiki_page_url": ["url", "The old MediaWiki at civ13.com/wiki is gone: civ13.com/wiki redirects to the GitHub Pages wiki but drops the path and query, so deep links landed on a broken page. Rewrite old-style links to the page's real path on the new wiki, and links to the wiki's previous civ13.github.io/civ13-wiki address to the same page."],
 ":wild_browse_plant": ["obj/structure/wild/W", "Returns TRUE when the wild plant W is a kind that herbivores will browse."],
 ":wild_plant_pool": ["", "Returns the weighted list of wild plant types that can grow."],
 ":wildwest_mount_outlaw": ["mob/living/human/H", "Mounts outlaw H on a nearby free horse or a new one on the Little Creek map. Returns TRUE when mounted."],

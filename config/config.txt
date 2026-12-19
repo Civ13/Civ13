@@ -170,14 +170,14 @@ SERVER 192.210.161.174:23999
 DONATIONURL https://www.patreon.com/1713ad
 
 ## rules address
-RULESURL https://civ13.github.io/civ13-wiki/rules/Rules.html
+RULESURL https://civ13.github.io/Civ13/wiki/rules/Rules.html
 
 ## Community links shown separately in the BYOND hub (absolute HTTP(S) URLs).
 ## discord address
 DISCORDURL https://civ13.com/discord
 
 ## Wiki address
-WIKIURL https://civ13.github.io/civ13-wiki/
+WIKIURL https://civ13.github.io/Civ13/wiki/
 
 ## Website address
 WEBSITEURL https://civ13.com/
