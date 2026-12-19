@@ -1258,6 +1258,14 @@
       "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
     },
     {
+      "path": "code/modules/space/orbit_large_asteroids.dm",
+      "scope": "/datum/chart_site/orbit/rock/build",
+      "source": "ground[i] = T.ChangeTurf(/turf/floor/dirt/dust/regolith/asteroid, FALSE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Lays a large asteroid's ground on open vacuum in an orbit site lot (one level, no storeys); the lot's clear turns it back to vacuum."
+    },
+    {
       "path": "code/modules/space/orbit_sites.dm",
       "scope": "/datum/chart_site/orbit/derelict/build",
       "source": "hole.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)",

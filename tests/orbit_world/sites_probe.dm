@@ -64,16 +64,19 @@ var/naval_runtime_error = FALSE
 	var/datum/plane_pool/orbit/pool = orbit_pool()
 	var/list/derelicts = list()
 	var/list/fields = list()
+	var/list/rocks = list()
 	var/apart = TRUE
 	for (var/datum/chart_site/orbit/S in C.sites)
 		if (istype(S, /datum/chart_site/orbit/derelict))
 			derelicts += S
+		else if (istype(S, /datum/chart_site/orbit/rock))
+			rocks += S
 		else
 			fields += S
 		if (chart_distance(S.x, S.y, 50, 50) < 10 || S.loaded || !S.token || S.token.x != S.x)
 			apart = FALSE
-	naval_check(R && alpha == 1 && derelicts.len == 5 && fields.len == 3 && apart, "a fresh orbit chart has five derelicts and three asteroid fields, clear of the beacon and not built ([derelicts.len], [fields.len])")
-	naval_check(C == orbit_chart() && C.sites.len == 8 && length(orbit_free_lots()) == 7, "asking for the chart again makes no more, and no lot is held for them")
+	naval_check(R && alpha == 1 && derelicts.len == 5 && fields.len == 3 && rocks.len == 2 && apart, "a fresh orbit chart has five derelicts, three asteroid fields and two large asteroids, clear of the beacon and not built ([derelicts.len], [fields.len], [rocks.len])")
+	naval_check(C == orbit_chart() && C.sites.len == 10 && length(orbit_free_lots()) == 7, "asking for the chart again makes no more, and no lot is held for them")
 
 	habitat_unfold(orbit_lot_turf(alpha, 20, 20), "quarters")
 	var/obj/structure/chart_helm/orbit/helm = new(orbit_lot_turf(alpha, 20, 19))
@@ -144,13 +147,13 @@ var/naval_runtime_error = FALSE
 		count++
 		if (one.name == derelict_name)
 			again = TRUE
-	naval_check(count == 5 && C.sites.len == 8 && !again, "a picked-over derelict is off the chart and another has turned up")
+	naval_check(count == 5 && C.sites.len == 10 && !again, "a picked-over derelict is off the chart and another has turned up")
 
 	// ---- An asteroid field ----
 	probe_passage(helm)
 	var/fz = F.level
-	var/rocks = length(orbit_asteroids_on(fz))
-	naval_check(F.loaded && orbit_lot_of(helm) == fz && rocks >= 3, "reaching the field builds it: [rocks] asteroids")
+	var/bodies = length(orbit_asteroids_on(fz))
+	naval_check(F.loaded && orbit_lot_of(helm) == fz && bodies >= 3, "reaching the field builds it: [bodies] asteroids")
 	var/held = TRUE
 	for (var/obj/structure/orbit_asteroid/rock in orbit_asteroids_on(fz))
 		if (!rock.tethered || rock.lumps_left() < 1 || B.contains(get_turf(rock)))
@@ -166,6 +169,60 @@ var/naval_runtime_error = FALSE
 	naval_check(!F.look() && F.look() && !F.loaded && !QDELETED(F) && (F in C.sites) && !length(orbit_asteroids_on(fz)) && !orbit_lot_owner(fz), "with nobody there it is taken away after two looks, and stays on the chart")
 	probe_passage(helm)
 	naval_check(orbit_lot_of(helm) == orbit_arrival_lot(), "she is home at the beacon")
+
+	// ---- A large asteroid ----
+	var/datum/chart_site/orbit/rock/K = rocks[1]
+	K.charted = TRUE
+	helm.propellant = 120
+	naval_check(!(locate(/turf/floor/dirt/dust/regolith/asteroid) in world) && !K.loaded, "a large asteroid is not built before a ship reaches it")
+	naval_check(T.lay_course(K.x, K.y, K.name) && helm.in_lanes(), "she sets out for a large asteroid")
+	probe_passage(helm)
+	var/kz = K.level
+	var/list/ground = orbit_rock_turfs(kz)
+	var/list/veins = list()
+	var/clear = TRUE
+	for (var/turf/floor/dirt/dust/regolith/asteroid/A in ground)
+		if (A.vein && A.vein_left > 0)
+			veins += A
+		if (B.contains(A))
+			clear = FALSE
+	naval_check(K.loaded && orbit_lot_of(helm) == kz && orbit_lot_owner(kz) == "site:[K.id]" && ground.len >= 80 && veins.len >= 6 && clear, "reaching it lays out its rock beside her: [ground.len] tiles, [veins.len] ore veins")
+	var/turf/floor/dirt/dust/regolith/asteroid/first = ground[1]
+	naval_check(first.orbit_hold_point() && !first.outside_air_breathable() && first.outside_ambient_c() == orbit_ambient_c() && first.name == "asteroid rock", "its rock is a handhold with no air and the cold of open space")
+	var/rim = 0
+	for (var/turf/floor/dirt/dust/regolith/asteroid/A in ground)
+		for (var/mutable_appearance/I as anything in A.overlays)
+			if (findtext("[I.icon_state]", "asteroid_edge_"))
+				rim++
+				break
+	naval_check(rim >= 12, "its rim against open space is drawn ([rim] rim tiles)")
+	var/turf/floor/dirt/dust/regolith/asteroid/V = veins[1]
+	var/kind = V.vein
+	var/left = V.vein_left
+	var/got = V.mine_vein(V)
+	var/lumps = 0
+	for (var/obj/item/stack/ore/O in V)
+		lumps += O.amount
+	naval_check(got && lumps >= 1 && V.vein_left == left - lumps, "working a vein of [kind] frees [got]")
+	for (var/i = 1, i <= 20 && V.vein, i++)
+		V.mine_vein(V)
+	naval_check(!V.vein && !V.vein_left && isnull(V.mine_vein(V)), "a worked-out vein leaves plain rock")
+	var/list/shape = list()
+	for (var/turf/floor/dirt/dust/regolith/asteroid/A in ground)
+		shape += "[orbit_lot_x(A)],[orbit_lot_y(A)]"
+	naval_check(T.lay_course(C.arrival.x, C.arrival.y, "arrival beacon") && helm.in_lanes(), "she leaves it for the beacon")
+	naval_check(!K.look() && K.look() && !K.loaded && (K in C.sites) && !probe_count(kz, /turf/floor/dirt/dust/regolith/asteroid) && !orbit_lot_owner(kz), "with nobody there it is taken away: its lot is vacuum again and it stays on the chart")
+	probe_passage(helm)
+	naval_check(isnull(K.load()) && K.loaded, "it can be built again")
+	var/same = length(orbit_rock_turfs(K.level)) == shape.len
+	for (var/turf/floor/dirt/dust/regolith/asteroid/A in orbit_rock_turfs(K.level))
+		if (!("[orbit_lot_x(A)],[orbit_lot_y(A)]" in shape))
+			same = FALSE
+	naval_check(same, "and it is the same rock as before")
+	naval_check(!K.look() && K.look() && !K.loaded, "and taken away again")
+	C.sites -= K
+	qdel(K)
+	naval_check(C.add_rocks() == 1 && C.add_rocks() == 0 && C.sites.len == 10, "an orbit missing a large asteroid gets one, and no more")
 
 	// ---- The cap, the pause and a restart ----
 	pool.site_cap = 1
@@ -187,11 +244,11 @@ var/naval_runtime_error = FALSE
 	var/f_id = F.id
 	var/f_level = F.level
 	var/o_id = other.id
-	naval_check(length(text) && C.read_state(text) && C.sites.len == 8, "the sites are saved as one text and read back")
+	naval_check(length(text) && C.read_state(text) && C.sites.len == 10, "the sites are saved as one text and read back")
 	F = orbit_site(f_id)
 	other = orbit_site(o_id)
 	naval_check(F && F.loaded && F.level == f_level && F.look_timer && other && other.loaded && other.visited && other.charted && helm.lies_at() == other.token, "with what is built where, what is charted, and a watch on each loaded site")
-	naval_check(!C.read_state("") && !C.read_state("not json") && C.sites.len == 8, "a bad text changes nothing")
+	naval_check(!C.read_state("") && !C.read_state("not json") && C.sites.len == 10, "a bad text changes nothing")
 
 /proc/naval_run()
 	try

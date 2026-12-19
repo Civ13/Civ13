@@ -50,6 +50,9 @@
 // transform is the limb's after a step of one sprite down, turned at the same
 // moment and for the same time, so no turn parts them.
 //
+// A few far-off asteroids drift across the sky, each turning at its own speed
+// (orbit_sky_rocks.dm). They turn against the heading with the stars.
+//
 // Cost: nothing is sent per frame. Once a second each client's reference is
 // read; only a changed heading, view or day sends a new transform, which the
 // client turns to by itself with animate(). Nothing here is saved.
@@ -400,6 +403,8 @@ var/global/orbit_sky_edge_lit = null
 	var/obj/screen/orbit_sky/sun/sun
 	var/obj/screen/orbit_sky/limb/limb
 	var/obj/screen/orbit_sky/body/body
+	// Far-off asteroids drifting across the sky (orbit_sky_rocks.dm).
+	var/obj/screen/orbit_sky/rocks/rocks
 	var/obj/screen/orbit_compass/compass
 	var/obj/screen/orbit_compass/drift/drift
 	var/obj/screen/orbit_compass/needle/needle
@@ -423,6 +428,7 @@ var/global/orbit_sky_edge_lit = null
 	sun = new()
 	limb = new()
 	body = new()
+	rocks = new()
 	compass = new()
 	drift = new()
 	needle = new()
@@ -438,6 +444,7 @@ var/global/orbit_sky_edge_lit = null
 	sun = null
 	limb = null
 	body = null
+	rocks = null
 	compass = null
 	drift = null
 	needle = null
@@ -445,7 +452,7 @@ var/global/orbit_sky_edge_lit = null
 
 /// Returns the screen objects of the backdrop.
 /datum/orbit_sky/proc/sky_parts()
-	return list(space_mask, master, stars, sun, body, limb)
+	return list(space_mask, master, stars, sun, body, limb, rocks)
 
 /// Returns the screen objects of the compass.
 /datum/orbit_sky/proc/compass_parts()
@@ -494,6 +501,7 @@ var/global/orbit_sky_edge_lit = null
 		// The world below turns with the stars: it is part of the same sky.
 		turn_part(limb, orbit_sky_limb_matrix(new_heading, scale, view_h), isnull(mid_heading) ? null : orbit_sky_limb_matrix(mid_heading, scale, view_h), time)
 		turn_part(body, orbit_sky_body_matrix(new_heading, scale, view_h), isnull(mid_heading) ? null : orbit_sky_body_matrix(mid_heading, scale, view_h), time)
+		turn_part(rocks, orbit_sky_rocks_matrix(new_heading), isnull(mid_heading) ? null : orbit_sky_rocks_matrix(mid_heading), time)
 	if (first || new_drift != drift_heading)
 		// The arrow fades in already pointing the right way, and keeps its way as it fades out.
 		if (isnull(new_drift))
@@ -568,6 +576,9 @@ var/global/orbit_sky_edge_lit = null
 		sky = new /datum/orbit_sky(C)
 	sky.aim(ref, view, sunlit, time)
 	sky.show()
+	// Rocks that have crossed the sky set off again (orbit_sky_rocks.dm).
+	var/list/V = getviewsize(view)
+	sky.rocks.drift_on(V[1] * 32, V[2] * 32)
 	return sky
 
 /// Brings this client's orbit sky up to date, turning over time deciseconds.

@@ -1244,6 +1244,31 @@ var/global/orbit_failures = 0
 	orbit_check("the limb keeps its height when square", orbit_sky_matrix_text(orbit_sky_limb_matrix(0, 2, 480)), "2,0,0,0,2,36")
 	orbit_check("the world below turns with the stars", orbit_sky_matrix_text(orbit_sky_limb_matrix(90, 2, 480)), "0,-2,-36,2,0,0")
 	orbit_check("a compass hand points at its heading", orbit_sky_matrix_text(orbit_sky_hand_matrix(90)), "0,1,0,-1,0,0")
+	// Far-off asteroids (orbit_sky_rocks.dm).
+	var/obj/screen/orbit_sky/rocks/rock_holder = new
+	var/rocks_in = TRUE
+	for (var/obj/screen/orbit_sky_rock/one_rock in rock_holder.bodies)
+		if (!(one_rock in rock_holder.vis_contents) || one_rock.spin_time < 150 || one_rock.spin_time > 1200 || one_rock.scale < 0.6 || one_rock.scale > 2 || one_rock.mouse_opacity)
+			rocks_in = FALSE
+	orbit_check("a sky has three to six far-off rocks, each spinning at its own speed and never in the way of a click", "[rock_holder.bodies.len >= 3 && rock_holder.bodies.len <= 6 ? 1 : 0]|[rocks_in ? 1 : 0]|[rock_holder.mouse_opacity]", "1|1|0")
+	orbit_check("the rocks turn against the heading with the stars", orbit_sky_matrix_text(orbit_sky_rocks_matrix(90)), "0,-1,0,1,0,0")
+	var/started = rock_holder.drift_on(672, 480)
+	var/again = rock_holder.drift_on(672, 480)
+	var/obj/screen/orbit_sky_rock/first_rock = rock_holder.bodies[1]
+	first_rock.next_cross = 0
+	var/one_more = rock_holder.drift_on(672, 480)
+	var/relaid = rock_holder.drift_on(1120, 800)
+	orbit_check("all set off at once; only a rock whose crossing is done sets off again; a new view lays them all out", "[started == rock_holder.bodies.len ? 1 : 0]|[again]|[one_more]|[relaid == rock_holder.bodies.len ? 1 : 0]", "1|0|1|1")
+	var/out_of_sight = TRUE
+	for (var/n in 1 to 20)
+		var/took = first_rock.cross(672, 480)
+		if (took < 400 || took > 1800 || (abs(first_rock.pixel_x) <= 336 && abs(first_rock.pixel_y) <= 240) || first_rock.next_cross < world.time + took)
+			out_of_sight = FALSE
+	orbit_check("a crossing starts out of sight and takes forty seconds to three minutes", out_of_sight ? "yes" : "no", "yes")
+	var/datum/orbit_sky/rock_sky = new(null)
+	orbit_check("the rocks are part of the sky", (rock_sky.rocks in rock_sky.sky_parts()) ? "yes" : "no", "yes")
+	qdel(rock_sky)
+	qdel(rock_holder)
 
 	// Coverage (seen in Dream Seeker, 2026-12-07: parts of the pane black): the stars, the limb and the body under it reach every edge of the view at any turn.
 	var/list/bare = list()
@@ -2195,8 +2220,10 @@ var/global/orbit_failures = 0
 		space_survey_maps["moon"] = had_map
 	else
 		space_survey_maps -= "moon"
-	for (var/path in list("/obj/structure/crewed_lander/satellite_launcher", "/obj/structure/satellite_station", "/obj/item/satellite/weather", "/obj/item/satellite/survey", "/obj/item/satellite/spy", "/obj/item/gps_receiver"))
+	for (var/path in list("/obj/structure/crewed_lander/satellite_launcher", "/obj/structure/satellite_station", "/obj/item/satellite/weather", "/obj/item/satellite/survey", "/obj/item/satellite/spy"))
 		orbit_check("[path] gated", get_recipe_node_req(path), "orbital_flight")
+	// The receiver is a heading instrument on the era ladder (#9878).
+	orbit_check("/obj/item/gps_receiver gated", get_recipe_node_req("/obj/item/gps_receiver"), "digital_computing")
 	qdel(C)
 	qdel(R)
 	qdel(pad)

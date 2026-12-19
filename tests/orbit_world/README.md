@@ -103,15 +103,18 @@ python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/sites_probe.dm 3
 ```
 
 `sites_probe.dm` runs on a 192 x 192 vacuum level of 64-tile lots and checks encounter
-sites (`code/modules/space/orbit_sites.dm`): a fresh chart has five derelicts
-and three asteroid fields clear of the beacon and holding no lot, the
+sites (`code/modules/space/orbit_sites.dm`): a fresh chart has five derelicts,
+three asteroid fields and two large asteroids clear of the beacon and holding no lot, the
 beacon answers from anywhere while a site is found only within sensor range
 and then stays charted, a site is built in a lot of its own when a ship
 reaches it, a derelict is one to three dead modules, breached and airless,
 with salvage in crates, the ship lies clear of it, a site stays while a ship
 or a person is there and is taken away at the second look with nobody there,
 a picked-over derelict leaves the chart and another turns up, a field has
-asteroids with ore that keep their place and stays on the chart, the site
+asteroids with ore that keep their place and stays on the chart, a large
+asteroid is laid out beside the ship with ore veins that a pickaxe works
+out, is a handhold with no air, goes back to vacuum when taken away and is
+the same rock when built again, an orbit missing a large asteroid gets one, the site
 cap and the pause refuse a load and leave the ship holding off in the lanes,
 and the sites are saved as one text and read back with what is built where.
 

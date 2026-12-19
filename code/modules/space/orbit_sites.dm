@@ -14,6 +14,9 @@
 //  - An asteroid field is a scatter of small asteroids to mine
 //    (orbit_asteroids.dm). It stays on the chart and has fresh rock each
 //    time it is loaded.
+//  - A large asteroid is one body of rock with ore veins to walk on and
+//    mine (orbit_large_asteroids.dm). It stays on the chart, the same shape
+//    on every visit, with fresh veins each time it is loaded.
 //
 // A ship's sensors find a site from ORBIT_CHART_SENSOR_RANGE squares; once
 // found it stays charted. Stations and the arrival beacon are always
@@ -23,6 +26,7 @@
 
 #define ORBIT_SITE_DERELICTS 5
 #define ORBIT_SITE_FIELDS 3
+#define ORBIT_SITE_ROCKS 2
 // A loaded site is looked at this often; two looks in a row with nobody
 // there take it away.
 #define ORBIT_SITE_LOOK 3000
@@ -344,14 +348,28 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 				free -= n
 	return "[prefix][free.len ? pick(free) : "[pick(names)] [next_site]"]"
 
-// A fresh orbit: derelicts and asteroid fields scattered round the beacon.
-/// Creates the starting derelict and field sites. Returns the number of sites.
+// A fresh orbit: derelicts, asteroid fields and large asteroids scattered
+// round the beacon.
+/// Creates the starting derelict, field and large asteroid sites. Returns the number of sites.
 /datum/chart/orbit/proc/seed_sites()
 	for (var/i = 1, i <= ORBIT_SITE_DERELICTS, i++)
 		add_site(/datum/chart_site/orbit/derelict, unused_name(orbit_derelict_names, "the derelict "))
 	for (var/i = 1, i <= ORBIT_SITE_FIELDS, i++)
 		add_site(/datum/chart_site/orbit/field, unused_name(orbit_field_names, ""))
+	add_rocks()
 	return sites.len
+
+// Large asteroids until the chart has ORBIT_SITE_ROCKS of them, so an
+// orbit charted before they existed gets them too.
+/// Adds large asteroid sites until the chart holds ORBIT_SITE_ROCKS. Returns how many were added.
+/datum/chart/orbit/proc/add_rocks()
+	. = 0
+	var/have = 0
+	for (var/datum/chart_site/orbit/rock/S in sites)
+		have++
+	for (var/i = have + 1, i <= ORBIT_SITE_ROCKS, i++)
+		if (add_site(/datum/chart_site/orbit/rock, unused_name(orbit_rock_names, "the asteroid ")))
+			.++
 
 // A derelict that has been picked over is gone; another turns up.
 /// Replaces a used site old with a new derelict where applicable. Returns the new site, or null.
@@ -374,6 +392,8 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !read_state(R.site_state))
 		seed_sites()
+	else
+		add_rocks()
 
 /// Returns the state of all sites as JSON text.
 /datum/chart/orbit/proc/state_text()

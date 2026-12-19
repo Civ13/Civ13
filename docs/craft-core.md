@@ -444,8 +444,8 @@ fittings). No orbit region runs yet, so the probes are what exercises this.
 `space/orbit_sites.dm`: `/datum/chart_site/orbit` is a place on the orbit
 chart that is built in a pool lot, the free lot nearest its chart spot, when
 a spacecraft reaches it. A fresh
-chart seeds `ORBIT_SITE_DERELICTS` (5) derelicts and `ORBIT_SITE_FIELDS` (3)
-asteroid fields, at least 10 squares from the beacon and 7 from each other
+chart seeds `ORBIT_SITE_DERELICTS` (5) derelicts, `ORBIT_SITE_FIELDS` (3)
+asteroid fields and `ORBIT_SITE_ROCKS` (2) large asteroids, at least 10 squares from the beacon and 7 from each other
 and from stations.
 
 - `load()` claims a lot as `site:<id>` through the pool, so the site cap
@@ -458,11 +458,22 @@ and from stations.
   ordinary module, and a helm makes a ship of it.
 - A field is 6 to 11 small asteroids (`orbit_asteroids.dm`) that keep their
   place, with fresh rock each time it loads.
+- A large asteroid (`orbit_large_asteroids.dm`) is one body of rock, radius
+  6 to 9 tiles with a rough edge, laid out off to one side of the lot so the
+  ship lies beside it. Its shape comes from the site's seed (the same rock on
+  every visit); 6 to 10 ore veins (iron, water ice, copper, silver, gold) are
+  rolled fresh each load and worked with a pickaxe. Its ground is
+  `/turf/floor/dirt/dust/regolith/asteroid`: not vacuum, so it is an EVA
+  handhold, with no air and the cold of space, and a regolith drill rig works
+  on it. Taking the site away turns its tiles back into vacuum. A chart read
+  from a save made before large asteroids existed gets them added
+  (`add_rocks()`). Art: the old space-station asteroid ground, pebbles and
+  rims in `icons/turf/floors.dmi`, veins from `icons/obj/mining.dmi`.
 - A loaded site is looked at every `ORBIT_SITE_LOOK` (5 minutes). Two looks
   in a row with no ship there and nothing `clear_refusal()` protects (a
   character, a bunk kept as home) empty the lot and give it back. A
   derelict that was visited is then removed and another is seeded elsewhere;
-  a field stays on the chart.
+  a field or a large asteroid stays on the chart.
 - `contacts_of()` on the orbit chart always lists the beacon and stations.
   A site is listed inside sensor range and from then on (`charted`).
 - The registry saves the sites as one text (`site_state`): place, seed,
