@@ -11,7 +11,7 @@ This guide follows [Civilizations & Nomads](../gamemodes/Civilizations_and_Nomad
 | Era | What you can make | Where | Research |
 | --- | --- | --- | --- |
 | Medieval to Industrial | Fire lance, hand cannon, arquebus | Iron in hand, **Firearms** menu | Gunpowder |
-| Medieval to WW1 | Matchlock musket, matchlock tanegashima | Iron in hand, **Firearms** menu | Gunsmithing |
+| Medieval to WW1 | Matchlock muskets, calivers, arquebuses, musketoons and matchlock pistols | Iron in hand, **Firearms** menu | Gunsmithing |
 | Imperial (1713) | Flintlock muskets, musketoons, blunderbusses and pistols | Iron on an anvil, or assembled from parts | Gunsmithing |
 | Industrial (1873) | Revolvers, lever-action repeaters, single-shot rifles, coach gun, Gewehr 71 | Steel on a steel-faced or steel anvil | Rifling |
 | WW1 (1903) onward | Custom guns of your own design | Gunsmithing bench | Cartridge Firearms |
@@ -36,7 +36,7 @@ A gun is no use without ammunition. Gunpowder, musket balls, paper cartridges an
 
 ## Early gunpowder weapons
 
-Once your people know **Gunpowder**, hold iron in your hand, open the crafting menu and look under **Firearms**. Gunpowder unlocks the fire lance, hand cannon and arquebus. The matchlock musket and tanegashima fire much faster than the arquebus and also need **Gunsmithing**.
+Once your people know **Gunpowder**, hold iron in your hand, open the crafting menu and look under **Firearms**. Gunpowder unlocks the fire lance, hand cannon and arquebus. The matchlock musket, tanegashima and the other matchlock patterns below fire much faster than the arquebus and also need **Gunsmithing**.
 
 | Gun | Iron | Available until |
 | --- | --- | --- |
@@ -45,6 +45,18 @@ Once your people know **Gunpowder**, hold iron in your hand, open the crafting m
 | Arquebus | 15 | End of the Industrial Age |
 | Matchlock musket | 18 | End of WW1 |
 | Matchlock tanegashima | 18 | End of WW1 |
+| Matchlock arquebus | 16 | End of WW1 |
+| Rested matchlock arquebus | 18 | End of WW1 |
+| Caliver | 18 | End of WW1 |
+| Istinggar | 18 | End of WW1 |
+| Hinawaju | 18 | End of WW1 |
+| Matchlock musketoon | 14 | End of WW1 |
+| Matchlock pistol | 10 | End of WW1 |
+| Matchlock handgonne | 10 | End of WW1 |
+| Huochai shouqiang | 10 | End of WW1 |
+| Bajozutsu | 10 | End of WW1 |
+
+The rested arquebus aims better but slows you down. Musketoons are lighter and less accurate. The four matchlock pistols fit a belt or holster and fire with one hand.
 
 On persistent worlds such as Gaia these guns stay available after the listed age. They load loose powder and a ball, or a musket cartridge. See [Matchlocks, arquebuses and handcannons](Guide_to_Weapons.md#matchlocks-arquebuses-and-handcannons--late-medieval-).
 
@@ -67,6 +79,7 @@ Flintlocks need **Gunsmithing**. There are two ways to make one.
 1. Make a **pistol butt** (1 softwood) or **musket stock** (3 softwood) from the softwood **Tools** menu.
 2. On an anvil, choose **flintlock parts** and forge a **pistol barrel** (20 iron) or **musket barrel** (30 iron), and a **flintlock mechanism** (2 steel, on a steel-faced or steel anvil, plus a metal spring held, worn or at your feet for its mainspring).
 3. Use sharpened flint on the mechanism, the barrel on the stock, then the mechanism on the barreled stock.
+4. Pick the pattern of gun as you fit the mechanism. A musket stock makes a flintlock musket, flintlock arquebus, rested flintlock arquebus, miquelet musket, miquelet musketoon or dragoon musketoon. A pistol butt makes a flintlock pistol, Harpers Ferry pistol or double-barrel pistol, which holds two shots.
 
 The full rules are in [Flintlock parts assembly](Guide_to_Weapons.md#flintlock-parts-assembly). A flintlock's flint wears out after a few dozen shots; see [Gunflint in flintlocks](Guide_to_Flint.md#gunflint-in-flintlocks).
 
@@ -111,7 +124,7 @@ An internal magazine, a removable internal magazine or a tubular magazine adds o
 3. Choose a **feeding system**.
 4. Choose a **barrel**.
 5. Choose a **caliber**.
-6. Keep the default look or pick another one.
+6. Keep the default look or pick another one. Revolvers can look like LeMats or period Colts, pump-actions like lever-action Winchesters, Marlins or the Spencer, and bolt-actions like Berdan or Krnka rifles.
 7. Name the gun (up to 15 characters) and press **Finish**.
 
 You get the gun and a **blueprint** of it. If the bench runs short of materials at any step, the design is cancelled.

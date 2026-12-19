@@ -34,7 +34,7 @@ When your skill is too low for a recipe the game names the skill, the level need
 </tr>
 <tr>
 <td><b>1.55</b></td>
-<td><b>Crafting:</b><br>arquebus<br>matchlock musket<br>locked reinforced large steel double doors<br>monumental stone pillar<br>monumental ominous statue of the deep-one<br>monumental ominous statue of the evil-one<br>monumental ominous statue of the outsider<br>monumental stone buddha<br>monumental saint statue</td>
+<td><b>Crafting:</b><br>arquebus<br>matchlock musket<br>caliver<br>istinggar<br>hinawaju<br>matchlock pistol<br>matchlock handgonne<br>huochai shouqiang<br>bajozutsu<br>locked reinforced large steel double doors<br>monumental stone pillar<br>monumental ominous statue of the deep-one<br>monumental ominous statue of the evil-one<br>monumental ominous statue of the outsider<br>monumental stone buddha<br>monumental saint statue</td>
 </tr>
 <tr>
 <td><b>1.7</b></td>
