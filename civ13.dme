@@ -1768,6 +1768,7 @@
 #include "code\modules\admin\verbs\adminjump.dm"
 #include "code\modules\admin\verbs\adminpm.dm"
 #include "code\modules\admin\verbs\adminsay.dm"
+#include "code\modules\admin\verbs\ahelp_tickets.dm"
 #include "code\modules\admin\verbs\centcom.dm"
 #include "code\modules\admin\verbs\controllers.dm"
 #include "code\modules\admin\verbs\counting.dm"

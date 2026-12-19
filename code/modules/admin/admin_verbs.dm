@@ -85,6 +85,7 @@ var/list/admin_verbs_admin = admin_verbs_admin_table()
 	/client/proc/toggle_view_range,		//changes how far we can see,
 	/datum/admins/proc/view_txt_log,	//shows the server log (diary) for today,
 	/client/proc/cmd_admin_pm_panel,	//admin-pm list,
+	/client/proc/cmd_ticket_close,	// close an admin help ticket (ahelp_tickets.dm)
 	/client/proc/cmd_admin_subtle_message,	//send an message to somebody as a 'voice in their head',
 	/client/proc/cmd_admin_delete,		//delete an instance/object/mob/etc,
 	/client/proc/cmd_admin_clean_item,	//wash an item from its context menu,
@@ -358,6 +359,7 @@ var/list/admin_verbs_mod = admin_verbs_mod_table()
 	/client/proc/jumptokey,				//allows us to jump to the location of a mob with a certain ckey,
 	/client/proc/jumptoturf,			//allows us to jump to a specific turf,
 	/client/proc/cmd_admin_pm_panel,	// admin-pm list,
+	/client/proc/cmd_ticket_close,	// close an admin help ticket (ahelp_tickets.dm)
 	/client/proc/debug_variables,		// allows us to -see- the variables of any instance in the game.,
 	/datum/admins/proc/PlayerNotes,
 	/client/proc/admin_ghost,			// allows us to ghost/reenter body at will,
@@ -385,6 +387,7 @@ var/list/admin_verbs_mod = admin_verbs_mod_table()
 
 var/list/admin_verbs_mentor = list(
 	/client/proc/cmd_admin_pm_panel,
+	/client/proc/cmd_ticket_close,	// close an admin help ticket (ahelp_tickets.dm)
 	/datum/admins/proc/PlayerNotes,
 	/client/proc/admin_ghost,
 	/datum/admins/proc/show_player_info,
