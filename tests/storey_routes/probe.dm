@@ -131,6 +131,19 @@ var/list/storey_routes_probe_log = list()
 	hops = storey_routes_probe_hops(stairs)
 	storey_routes_probe_check(islist(path) && hops.len == 1 && hops[1] == hatch && storeys[storeys.len] == -1, "down_the_hatch")
 
+	// From a cellar, a clicked cellar tile is walked to in the cellar, not up the steps to the ground.
+	new /obj/structure/loft/cellar(locate(21, 20, 1))
+	var/obj/structure/loft/cellar/C = new(locate(22, 20, 1))
+	var/mob/living/human/storey_routes_probe/D = storey_routes_probe_human(21, 20)
+	D.loft_floor = locate(/obj/structure/loft/cellar) in locate(21, 20, 1)
+	storey_routes_probe_check(storey_of(D) == -1 && click_route_goal_storey(D, get_turf(C)) == -1, "cellar_tile_click_stays_in_cellar")
+	storey_routes_probe_check(click_route_goal_storey(D, locate(23, 20, 1)) == 0, "earth_tile_click_from_cellar_is_ground")
+	storeys = list()
+	path = click_route_plan(D, get_turf(D), get_turf(C), click_route_goal_storey(D, get_turf(C)), storeys)
+	storey_routes_probe_check(islist(path) && path.len == 1 && storeys[1] == -1, "cellar_route_one_step_in_cellar")
+	D.loft_floor = null
+	qdel(D)
+
 	// Walking onto stairs the way they climb takes them: a route can't pass over them northward.
 	storeys = list()
 	stairs = list()
@@ -164,6 +177,11 @@ var/list/storey_routes_probe_log = list()
 		else
 			G.Move(get_step(G, d), d)
 	storey_routes_probe_check(took_stairs && R.arrived && get_turf(G) == locate(12, 11, 1) && storey_of(G) == 1, "walker_arrives_on_loft")
+
+	// A tile clicked from up on the loft is taken on the loft where it has a floor, on the ground where it has none.
+	storey_routes_probe_check(click_route_goal_storey(G, locate(9, 10, 1)) == 1, "loft_tile_click_stays_on_loft")
+	storey_routes_probe_check(click_route_goal_storey(G, locate(5, 5, 1)) == 0, "off_loft_tile_click_goes_to_ground")
+	storey_routes_probe_check(click_route_goal_storey(G, T) == 1, "thing_click_uses_its_storey")
 
 	// And back down to the ground.
 	storeys = list()
