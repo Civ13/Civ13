@@ -81,7 +81,13 @@ Civ13 has 55 `check_rights(R_DEBUG)` call sites but zero of these guards.
    caller tracking around the proc browser's `call()` (`AdminProcCall()`) so the
    guard actually fires. The depth is kept on the calling admin's own `/datum/admins`
    (not editable in the variable viewer), follows that one call, and is cleared if
-   they disconnect mid-call.
+   they disconnect mid-call. The call itself runs in a helper proc of its own
+   (`AdminProcCallRaw()`) rather than inside a `try` block: a failed call then ends
+   only the helper, and a runtime error inside the called proc is logged and handled
+   as it is in normal play. A `try` block would abort every proc between the error
+   and the browser and keep the error out of the runtime log. The helper also finds
+   a global proc by its bare name, which BYOND's `call()` does not accept, so the
+   browser's global rows run.
 
 ### Why the token check starts in report-only mode
 
@@ -93,9 +99,16 @@ Civ13 emits admin links from **two large families** that carry no token:
   window (`view_variables.dm`, `helpers.dm`) and the player panel's "VV" buttons.
 
 Switching enforcement on today would break the View Variables window and every
-admin chat-log button at once. So `CheckAdminHref` starts by announcing and logging
-a tokenless click and then *allowing* it, and `config.admin_href_tokens_enforced`
-(default `FALSE`) flips it to refusal.
+admin chat-log button at once. So `CheckAdminHref` starts by *allowing* a tokenless
+click and announcing each kind of link (its first action key, such as `datumedit`
+or `adminmoreinfo`) to the admins once a round, and
+`config.admin_href_tokens_enforced` (default `FALSE`) flips it to refusal, where
+every refused click is announced.
+
+Once a round, not once a click: the variable viewer sends a tokenless click every
+time an admin opens, refreshes or edits something, and `message_admins` also copies
+each line to the Discord admin log. The admin-warning file log (`LOG_ADMINWARN`)
+still records every such click with its full link.
 
 That ordering is deliberate: report mode turns the remaining conversion into
 something you can find by playing, and flipping the flag is a one-line change once
@@ -116,5 +129,13 @@ makes the rest measurable.
 
 - Add `[HrefToken()]` to the `_src_=vars` producers first (`view_variables.dm`,
   `helpers.dm`), then the `_src_=holder` ones.
-- Add `ADMIN_HREF_TOKENS_ENFORCED 1` to `config/config.txt` and fix any stragglers
-  the admin warnings name.
+- Uncomment `ADMIN_HREF_TOKENS_ENFORCED` in `config/config.txt` and fix any
+  stragglers the admin warnings name.
+- Keep the token from other admins. The variable viewer no longer lists
+  `href_token`, but Civ13 does not enforce `GLOBAL_PROTECT` (nothing reads
+  `gvars_datum_protected_varlist`), so an admin who may edit variables or call procs
+  can still reach the round token. The token stops links from outside the game; it
+  does not yet stop one admin forging a link for another.
+- `mass_call_proc` and Mass Modify's "proccall" still call procs directly, without
+  `AdminProcCall()`. Neither passes arguments, so neither can make an admin datum
+  today, but they belong behind the same guard.

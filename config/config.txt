@@ -103,6 +103,11 @@ LOG_PRAYER
 ## log all Topic() calls (for use by coders in tracking down Topic issues)
 # LOG_HREFS
 
+## refuse admin panel and variable viewer links that carry no valid admin token.
+## Leave this off until every admin link carries one: while it is off, each kind
+## of link without a token is reported to the admins once a round and still works.
+# ADMIN_HREF_TOKENS_ENFORCED
+
 ## log all world.Topic() calls
 # LOG_WORLD_TOPIC
 
