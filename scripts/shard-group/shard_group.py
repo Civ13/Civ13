@@ -3825,9 +3825,13 @@ def apply_overlays(group, region, path):
             except PermissionError:
                 raise RuntimeError('%s is in use (is the region running?); stop it and try again' % relative.as_posix())
             copied.append(relative.as_posix())
-    # The front door's own lines (the bot link) follow whichever region is the front door.
+    # The front door's own lines (the bot link) follow whichever region is the front door. In a
+    # Pocket Stronghold group every world takes them: the lobby and each fortress slot post their
+    # own chat and fortress events to the bot's Fortress Mode server (CivilizationBot
+    # docs/shard-group.md), and read Discord's SQL/discord2*.txt files themselves.
     front = front_dir(group) / 'config.local.txt'
-    if region['id'] == front_region(group) and front.is_file():
+    every_world = group.get('game', 'civ13') == 'ps13'
+    if (every_world or region['id'] == front_region(group)) and front.is_file():
         local.append(front)
     # The chat translator is Civ13's; PS13 has no such setting.
     translator = translator_config_line(group) if group.get('game', 'civ13') == 'civ13' else None
