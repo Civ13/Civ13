@@ -4233,6 +4233,14 @@ SUITES = {
             'code/modules/multiz/loft_storeys.dm',
             'code/modules/1713/weather_chunks.dm',
             'code/_onclick/hud/plane_master.dm')},
+    # The Art of the Deal economy: disk payouts, two-company swaps, death scoring.
+    'aotd_economy': {'files': ('tests/aotd_economy/test_deal_economy.py',),
+        'paths': ('tests/aotd_economy/',),
+        'shared_paths': ('code/game/objects/map_metadata/the_art_of_the_deal.dm',
+                         'code/modules/1713/computers/computers_objects.dm',
+                         'code/game/mob/living/carbon/human/death.dm',
+                         'code/game/mob/living/carbon/human/human_defense.dm',
+                         'code/modules/1713/computers/programs.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

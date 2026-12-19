@@ -280,11 +280,11 @@
 
 
 			if (MAP_THE_ART_OF_THE_DEAL)
-				if ((civilization && civilization) in map.scores)
-					if (civilization == "Paramedics")
-						map.scores[last_harmed.civilization] -= 500
-					else if (civilization == "Government")
-						map.scores[last_harmed.civilization] -= 500
+				var/obj/map_metadata/art_of_the_deal/AD = map
+				if (civilization && ((civilization in map.scores) || civilization == "Paramedics" || civilization == "Government"))
+					if (civilization == "Paramedics" || civilization == "Government")
+						if (ishuman(last_harmed) && (last_harmed.civilization in map.scores))
+							map.scores[last_harmed.civilization] -= 500
 					else if (civilization == "Sheriff Office")
 						map.scores[civilization] -= 250
 						if (ishuman(last_harmed))
@@ -318,7 +318,7 @@
 									Huser.bail_price += 1000
 									global_broadcast(FREQP,"<big>Attention, search warrant issued for <b>[comp_to_warrant] HQ</b>, please search the premises as soon as possible.</big>")
 									spawn(300)
-										if (Huser.original_job_title != "Legal Business")
+										if (Huser.original_job_title != "Legitimate Business")
 											global_broadcast(FREQP,"<big>Attention, a warrant has been issued for [AW2.tgt], working for [AW2.tgtcmp], please detain the suspect as soon as possible.</big>")
 										else
 											global_broadcast(FREQP,"<big>Attention, a warrant has been issued for [AW2.tgt], please detain the suspect as soon as possible.</big>")
@@ -327,7 +327,7 @@
 											if (HMN.civilization == comp_to_warrant)
 												HMN.gun_permit = FALSE
 					else
-						map.scores[civilization] -= 200
+						AD.score_company_death(src, last_harmed)
 						if (ishuman(last_harmed))
 							var/mob/living/human/Huser = last_harmed
 							var/probtogetcaught = rand(50,70)

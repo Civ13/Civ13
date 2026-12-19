@@ -92,7 +92,7 @@
 								//id = seller, obj, amt, price, type, id, active
 		map.globalmarketplace += list("red1" = list("Rednikov Industries",null,1,1000+scores["Rednikov Industries"],"bank","red1",1))
 		map.globalmarketplace += list("gio1" = list("Giovanni Blu Stocks",null,1,1000+scores["Giovanni Blu Stocks"],"bank","gio1",1))
-		map.globalmarketplace += list("green1" = list("Kogama Kraftsmen",null,1,1000+scores["Kogama Krafsmen"],"bank","green1",1))
+		map.globalmarketplace += list("green1" = list("Kogama Kraftsmen",null,1,1000+scores["Kogama Kraftsmen"],"bank","green1",1))
 		map.globalmarketplace += list("yellow1" = list("Goldstein Solutions",null,1,1000+scores["Goldstein Solutions"],"bank","yellow1",1))
 
 /// Builds the list of delivery locations from all delivery floor turfs.
@@ -104,7 +104,7 @@
 /obj/map_metadata/art_of_the_deal/proc/send_buy_orders()
 	for(var/i in list("mail@kogama.ug","mail@rednikov.ug","mail@goldstein.ug","mail@blu.ug"))
 		var/list/tloc = pick(delivery_locations)
-		var/nr = pick(3,7)
+		var/nr = rand(3,7)
 		var/comps = ""
 		switch(i)
 			if ("mail@kogama.ug")
@@ -266,7 +266,7 @@
 			map.globalmarketplace += list("[idx]" = list("Anonymous",ST,1,chosen1[2],"deepnet","[idx]",1))
 			ST.forceMove(locate(0,0,0))
 	var/num = rand(1,2) //equipment
-	for(var/i, i<=num, i++)
+	for(var/i = 1, i <= num, i++)
 		var/idx = rand(1,999999)
 		var/list/chosen = list()
 		chosen = list(list(/obj/item/weapon/reagent_containers/pill/cocaine,rand(150,250)),list(/obj/item/weapon/disk/program/squadtracker,rand(250,350)),list(/obj/item/weapon/attachment/scope/adjustable/sniper_scope,rand(150,200)),list(/obj/item/weapon/attachment/silencer/pistol,rand(180,250)),list(/obj/item/weapon/plastique/c4,rand(750,950)),list(/obj/item/clothing/glasses/nvg,rand(140,180)),list(/obj/item/clothing/accessory/armor/nomads/civiliankevlar,rand(400,500)))
@@ -278,7 +278,7 @@
 			ST.forceMove(locate(0,0,0))
 
 	num = rand(2,3) //ammo
-	for(var/i, i<=num, i++)
+	for(var/i = 1, i <= num, i++)
 		var/idx = rand(1,999999)
 		var/list/chosen = list()
 		chosen = list(list(/obj/item/ammo_magazine/gewehr98,rand(100,120)),list(/obj/item/ammo_magazine/mosin,rand(80,120)),list(/obj/item/ammo_magazine/shellbox,rand(120,180)),list(/obj/item/ammo_magazine/walther,rand(60,90)))
@@ -725,7 +725,7 @@ var/global/list/police_paper_bins = list()
 /obj/random/disk/spawn_choices()
 	return list(/obj/item/weapon/disk/blue,
 				/obj/item/weapon/disk/red,
-				/obj/item/weapon/disk/blue,
+				/obj/item/weapon/disk/yellow,
 				/obj/item/weapon/disk/green)
 
 /obj/random/disk/fake
@@ -733,5 +733,77 @@ var/global/list/police_paper_bins = list()
 /obj/random/disk/fake/spawn_choices()
 	return list(/obj/item/weapon/disk/blue/fake,
 				/obj/item/weapon/disk/red/fake,
-				/obj/item/weapon/disk/blue/fake,
+				/obj/item/weapon/disk/yellow/fake,
 				/obj/item/weapon/disk/green/fake)
+
+//////////////////// DEAL ECONOMY HELPERS ////////////////////
+
+/// The four companies that compete on The Art of the Deal.
+/proc/aotd_companies()
+	return list("Rednikov Industries", "Giovanni Blu Stocks", "Kogama Kraftsmen", "Goldstein Solutions")
+
+/// Puts a stack worth `dollars` displayed dollars at `where` (the map shows money value / 4 as dollars).
+/proc/aotd_pay_dollars(atom/where, dollars)
+	if (!where || dollars <= 0)
+		return null
+	var/obj/item/stack/money/dollar/DLR = new /obj/item/stack/money/dollar(where)
+	DLR.amount = max(1, round(dollars * 4 / DLR.value))
+	DLR.update_icon()
+	return DLR
+
+/// Returns why the disk swap can't happen, or null when both companies are present.
+/// A swap needs a member of each disk's company: the one holding the disks and another standing next to them.
+/proc/aotd_missing_swap_party(mob/living/human/H, obj/item/weapon/disk/A, obj/item/weapon/disk/B)
+	if (!istype(H) || !A || !B)
+		return "Nothing happens."
+	var/other_company
+	if (H.civilization == A.faction)
+		other_company = B.faction
+	else if (H.civilization == B.faction)
+		other_company = A.faction
+	else
+		return "Only someone from one of these two companies can complete the swap."
+	for (var/mob/living/human/M in range(1, H))
+		if (M == H || M.civilization != other_company)
+			continue
+		if (M.stat != CONSCIOUS || M.restrained())
+			continue
+		return null
+	return "Someone from [other_company] has to stand beside you, awake and free, to complete the swap."
+
+/// Fraction of carried cash lost when a company member dies on The Art of the Deal.
+#define AOTD_DEATH_CASH_LOSS 0.5
+
+/// Destroys part of the cash a dead body carries, so robbing a corpse pays less than a deal.
+/proc/aotd_burn_carried_cash(mob/living/human/H)
+	if (!istype(H))
+		return
+	for (var/obj/item/stack/money/M in H.GetAllContents())
+		var/lost = round(M.amount * AOTD_DEATH_CASH_LOSS)
+		if (lost <= 0)
+			continue
+		M.amount -= lost
+		if (M.amount <= 0)
+			qdel(M)
+		else
+			M.update_icon()
+
+#undef AOTD_DEATH_CASH_LOSS
+
+/// Points a company loses when one of its members kills someone from another company.
+#define AOTD_KILLER_PENALTY 300
+/// Points a company loses when one of its members dies.
+#define AOTD_VICTIM_PENALTY 100
+
+/// Scores a company member's death: the victim's company loses a little, the killer's company loses more.
+/obj/map_metadata/art_of_the_deal/proc/score_company_death(mob/living/human/victim, mob/living/human/killer)
+	if (!istype(victim) || !(victim.civilization in scores))
+		return
+	scores[victim.civilization] -= AOTD_VICTIM_PENALTY
+	aotd_burn_carried_cash(victim)
+	if (istype(killer) && killer != victim && killer.civilization != victim.civilization && (killer.civilization in aotd_companies()))
+		scores[killer.civilization] -= AOTD_KILLER_PENALTY
+		to_chat(killer, SPAN_WARNING("Killing [victim.real_name] cost [killer.civilization] [AOTD_KILLER_PENALTY] points."))
+
+#undef AOTD_KILLER_PENALTY
+#undef AOTD_VICTIM_PENALTY
