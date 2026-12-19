@@ -37,23 +37,26 @@
 
 /// Returns the vehicle a camera at where turns with, or null: where is a mob (the one-tile vehicle it rides counts) or a turf (a vessel's deck, a frame vehicle's floor or a railway car).
 /proc/camera_vehicle_at(where)
+	var/mob/M = null
 	if (ismob(where))
-		var/mob/M = where
+		M = where
 		if (istype(M.buckled, /obj/structure/vehicle))
 			return M.buckled
 		where = get_turf(M)
 	if (!isturf(where))
 		return null
 	var/turf/T = where
+	// The frame the viewer is in comes first, so an aircraft on a carrier's deck turns its crew, not the carrier. A frame
+	// flying overhead in the sky storey is not one they are in.
+	for (var/obj/structure/vehicleparts/frame/F in T)
+		if (F.axis && (!M || storey_same_actual_floor(F, M)))
+			return F.axis
 	var/V = sea_vessel_at(T)
 	if (V)
 		return V
-	for (var/obj/structure/vehicleparts/frame/F in T)
-		if (F.axis)
-			return F.axis
-	var/obj/structure/trains/wagon = locate() in T
-	if (wagon)
-		return wagon
+	for (var/obj/structure/trains/wagon in T)
+		if (!M || storey_same_actual_floor(wagon, M))
+			return wagon
 	return null
 
 /// Returns TRUE when M drives a vehicle that steers freely by tank keys (a car, tank, bike or canoe): its keys stay keys on the screen, never world directions, since forward, back, left and right go by the vehicle. Ships steer by their wheel instead.

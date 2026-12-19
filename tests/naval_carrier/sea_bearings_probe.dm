@@ -250,6 +250,11 @@ var/naval_runtime_error = FALSE
 	plane_floor.axis = plane_axis
 	plane_axis.dir = EAST
 	naval_check(camera_vehicle_at(apron) == plane_axis && sea_vessel_facing(plane_axis) == EAST, "an aircraft turns its crew's camera too")
+	view_walker.forceMove(apron)
+	naval_check(camera_vehicle_at(view_walker) == plane_axis, "a body in the aircraft's frame follows it")
+	plane_floor.storey_fitting = 2
+	naval_check(isnull(camera_vehicle_at(view_walker)), "a frame on another storey over a body's head does not turn their camera")
+	plane_floor.storey_fitting = 0
 	var/obj/structure/vehicle/raft/canoe = new(locate(60, 40, 2))
 	canoe.steer_heading = 100
 	canoe.steer_tilt = 10
