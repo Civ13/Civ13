@@ -14,6 +14,10 @@ For the saved Codex Cloud checkout, see [Codex Cloud setup and debugging](CODEX.
   ran and are reported, a dated PR comment is posted and CI on the new head is
   checked. Analysis alone is not done; fix a valid in-scope issue in the same
   turn. Follow `civ13-pr-completion`.
+- A player-facing change is not finished at merge: update its civ13-wiki
+  guide (and the Crafting Atlas, Help re-pin) and, when it touches a roadmap
+  topic, the roadmap on civ13.github.io. Follow `civ13-merge-and-changelog`
+  ("Follow-ups after a merge"); say in the PR which follow-ups apply.
 - One owner per branch/PR for edits, pushes and CI follow-up. Inspect the
   checkout, branch and existing ownership before editing, preserve unrelated
   work, and use a separate checkout when another worker owns the branch.

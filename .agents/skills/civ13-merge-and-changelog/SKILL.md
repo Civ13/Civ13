@@ -35,6 +35,9 @@ for agent PRs:
 
 ## Follow-ups after a merge
 
+These are part of the task, not optional extras. Do every one that applies
+in the same session as the merge, or say in the thread which are left and why.
+
 - Player-facing gameplay: update or add the civ13-wiki guide and the Crafting
   Atlas when appropriate (`civ13-wiki-and-help-pins`).
 - A merged wiki edit to a pinned guide needs a Help re-pin PR in Civ13.
