@@ -1,10 +1,13 @@
 // ============================================================
-// PROTOTYPE: the nearby map turns around the crew (docs/orbit-drift.md, plan step 6)
+// The nearby map turns around the crew (docs/orbit-drift.md, plan step 6)
 // ------------------------------------------------------------
-// Off for everybody. Only the debug verb "Orbit Map Turn (prototype)" makes a
-// /datum/orbit_map_turn for the client that used it; nothing is saved and no
-// preference shows it. It is here to be judged by one rule: keep it only if a
-// click still hits what the player sees under the pointer.
+// On for every player clamped to a module pod on an orbit world
+// (orbit_map_turn_rider(), free-rotation ocean navigation plan phase 7): the
+// turn is made when they clamp on and dropped when they let go. The click
+// test on 2026-12-16 found that Dream Seeker resolves clicks on the turned
+// picture, so these turns leave clicks to the client. The debug verb "Orbit
+// Map Turn (prototype)" still makes one by hand, with every setting open;
+// nothing is saved and no preference shows it.
 //
 // What turns: somebody clamped to a module pod sees the pod upright and the
 // rest of the map turned against the pod's heading, about the pod. Aboard a
@@ -443,6 +446,7 @@
 	var/rider_look = null    // The mob's appearance the image was last made from.
 	var/rider_timer = null   // Looks for a new appearance while the image is shown.
 	var/rider_mode = TRUE    // FALSE: the rider's own sprite, turned with the map, as before.
+	var/auto = FALSE         // Made for a pod's rider (orbit_map_turn_rider()), not by the debug verb: dropped when they let go.
 
 /datum/orbit_map_turn/New(client/C)
 	..()
@@ -1153,8 +1157,26 @@
 		return null
 	return M.client.orbit_map_turn.test_heading
 
+/// Gives M's client the map turn while M is clamped to a pod on an orbit world, and drops a turn made this way once they let go. A turn made by the debug verb is left alone. Clicks are left to the client, which resolves them on the turned picture (click test, 2026-12-16).
+/proc/orbit_map_turn_rider(mob/M)
+	var/client/C = M ? M.client : null
+	if (!C || !orbit_world())
+		return
+	var/datum/orbit_map_turn/T = C.orbit_map_turn
+	var/riding = isliving(M) && istype(M.buckled, /obj/structure/orbit_pod)
+	if (riding && !T)
+		T = new /datum/orbit_map_turn(C)
+		T.auto = TRUE
+		T.clicks = "client"
+		T.tell = FALSE
+		C.orbit_map_turn = T
+	else if (!riding && T && T.auto)
+		C.orbit_map_turn = null
+		qdel(T)
+
 /// Sets rider M's turned map, and the sky with it when turned is set, to the pod as it is drawn this tick (called by the pod as it turns and drifts).
 /proc/orbit_map_turn_follow(mob/M, turned = FALSE)
+	orbit_map_turn_rider(M)
 	var/client/C = M ? M.client : null
 	if (!C || !C.orbit_map_turn)
 		return

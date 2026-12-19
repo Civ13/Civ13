@@ -96,7 +96,7 @@ var/global/list/orbit_pods = list()
 		icon_state = "module_pod_wrecked"
 	else
 		icon_state = world.time < firing_until ? "module_pod_firing" : "module_pod"
-	// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): a rider shown the pod upright sees the new state.
+	// The rider's turned map (orbit_map_turn.dm) shows the pod upright in its new state.
 	if (buckled_mob)
 		orbit_map_turn_follow(buckled_mob)
 
@@ -105,11 +105,10 @@ var/global/list/orbit_pods = list()
 	..()
 	if (buckled_mob)
 		buckled_mob.set_dir(orbit_heading_side(orbit_heading))
-		// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): the
-		// rider's map turns in the same tick as the pod's sprite.
+		// The rider's map turns in the same tick as the pod's sprite (orbit_map_turn.dm).
 		orbit_map_turn_follow(buckled_mob, TRUE)
 
-// PROTOTYPE, as above: the rider's map keeps the pod in the middle as it drifts.
+// The rider's turned map keeps the pod in the middle as it drifts (orbit_map_turn.dm).
 /obj/structure/orbit_pod/orbit_drift_drawn()
 	if (buckled_mob)
 		orbit_map_turn_follow(buckled_mob)
@@ -377,7 +376,9 @@ var/global/list/orbit_pods = list()
 	else
 		D.drop(M, TRUE)
 		vehicle_offset_refile(M)
-	// The rider's sky turns with the pod from now on, or squares up again (orbit_sky.dm).
+	// The rider's map turns about the pod from now on, or squares up again (orbit_map_turn.dm),
+	orbit_map_turn_rider(M)
+	// and their sky with it (orbit_sky.dm).
 	orbit_sky_refresh(M)
 
 /obj/structure/orbit_pod/user_buckle_mob(mob/living/M, mob/user)
