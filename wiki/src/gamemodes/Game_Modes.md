@@ -20,6 +20,7 @@ Nomads and TDM host modes and maps selected through votes. For organised rounds,
 | Voyage | Find your officer or assigned station and check the ship's supplies and condition. | [Voyage](Voyage.md) |
 | Wizard Boy | Get sorted into a house and follow the student quickstart. | [Quickstart](wizard_boy_quickstart.md), [Wizard Boy](wizard_boy.md) |
 | Subcom13 | Assign crew stations and check depth, power and compartment condition. | [Subcom13](subcom.md) |
+| Pocket Stronghold | Join or found a dwarf fortress from the Fortress Mode lobby. | [Pocket Stronghold](Pocket_Stronghold.md), [its own wiki](https://valgorithms.github.io/Pocket-Stronghold-13/wiki/) |
 
 ## Survival scenarios
 
