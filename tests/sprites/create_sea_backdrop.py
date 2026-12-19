@@ -61,7 +61,9 @@ def round_noise(size, wavelength, rng, spread=0.35):
     ring = np.exp(-0.5 * ((k - k0) / (spread * k0)) ** 2)
     ring[0, 0] = 0
     field = np.fft.ifft2(np.fft.fft2(rng.standard_normal((size, size))) * ring).real
-    return (field / field.std()).astype(np.float32)
+    std = field.std()
+    # A square too small to hold any bump leaves nothing: a flat field, not NaN.
+    return (field / std if std > 0 else np.zeros_like(field)).astype(np.float32)
 
 
 def scatter(size, rng):
@@ -72,7 +74,8 @@ def scatter(size, rng):
     step = size / buckets
     index = np.full((buckets, buckets), -1, np.int64)
     pts = []
-    near = [(oy, ox) for oy in range(-3, 4) for ox in range(-3, 4)]
+    # Each wrapped bucket once: on a small square the offsets wrap onto the same buckets.
+    near = sorted({(oy % buckets, ox % buckets) for oy in range(-3, 4) for ox in range(-3, 4)})
     misses = 0
     half = size / 2
     while misses < 40 * buckets:  # stop when the square is as good as full
@@ -109,20 +112,21 @@ def three_nearest(size, pts, index, step, xs, ys):
     f1 = np.full(xs.shape, 1e6, np.float32)
     f2 = f1.copy()
     f3 = f1.copy()
-    for oy in range(-REACH, REACH + 1):
-        for ox in range(-REACH, REACH + 1):
-            j = index[(by + oy) % buckets, (bx + ox) % buckets]
-            dx = (px[j] - xs + half) % size - half
-            dy = (py[j] - ys + half) % size - half
-            d = np.sqrt(dx * dx + dy * dy)
-            d = np.where(j < 0, np.float32(1e6), d)
-            lo = np.minimum(f1, d)
-            d = np.maximum(f1, d)
-            f1 = lo
-            lo = np.minimum(f2, d)
-            d = np.maximum(f2, d)
-            f2 = lo
-            f3 = np.minimum(f3, d)
+    # Each wrapped bucket once, so one point never fills f1, f2 and f3 on a small square;
+    # with fewer than three points the missing distances stay at the far dummy.
+    for oy, ox in sorted({(oy % buckets, ox % buckets) for oy in range(-REACH, REACH + 1) for ox in range(-REACH, REACH + 1)}):
+        j = index[(by + oy) % buckets, (bx + ox) % buckets]
+        dx = (px[j] - xs + half) % size - half
+        dy = (py[j] - ys + half) % size - half
+        d = np.sqrt(dx * dx + dy * dy)
+        d = np.where(j < 0, np.float32(1e6), d)
+        lo = np.minimum(f1, d)
+        d = np.maximum(f1, d)
+        f1 = lo
+        lo = np.minimum(f2, d)
+        d = np.maximum(f2, d)
+        f2 = lo
+        f3 = np.minimum(f3, d)
     return f1, f2, f3
 
 
@@ -141,7 +145,8 @@ class Sea:
         self.sway = [round_noise(size, 48, rng) for _ in range(4)]
         # Calm and lively water: patches of many sizes, so no one scale gives the repeat away.
         calm = round_noise(size, min(210.0, size / 2.5), rng) + 0.7 * round_noise(size, 74, rng)
-        self.calm = calm / calm.std()
+        spread = calm.std()
+        self.calm = calm / spread if spread > 0 else calm
         self.twinkle = [round_noise(size, 34, rng) for _ in range(2)]
         self.fleck = round_noise(size, 7.5, rng, spread=0.45)
 
