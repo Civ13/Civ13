@@ -1556,7 +1556,7 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec'><h2>ENERGY <span id='n_cw'></span></h2><div class='in' id='n_cal'></div></div>
 <div class='sec'><h2>WATER AND STOMACH</h2><div class='in' id='n_ws' style='padding-bottom:0'></div></div>
 <div class='sec'><h2>NOURISHMENT <span id='n_mw'></span></h2><div class='in' id='n_mal'></div></div>
-<div class='sec fill'><h2>MOOD <span id='n_mv'></span></h2><div class='in'><div id='n_tiers'></div><div class='pkeys' style='margin-top:8px'><button onclick="go('mood')" title='Prints what is lifting and lowering your mood to the chat'>MOOD DETAILS</button><button onclick="go('body')" title='Opens the Body Status window: diet, meals and more'>BODY STATUS</button><button onclick="go('exam')" title='Examine yourself, in the chat'>EXAMINE YOURSELF</button></div><div class='hint'>Mood details and examining yourself answer in the chat. Body Status opens its own window: diet, food groups and recent meals.</div></div></div>
+<div class='sec fill'><h2>MOOD <span id='n_mv'></span><span id='n_fv' style='margin-left:8px'></span></h2><div class='in'><div id='n_tiers'></div><div class='pkeys' style='margin-top:8px'><button onclick="go('mood')" title='Prints what is lifting and lowering your mood to the chat'>MOOD DETAILS</button><button onclick="go('body')" title='Opens the Body Status window: diet, meals and more'>BODY STATUS</button><button onclick="go('exam')" title='Examine yourself, in the chat'>EXAMINE YOURSELF</button></div><div class='hint'>Mood details and examining yourself answer in the chat. Body Status opens its own window: diet, food groups and recent meals.</div></div></div>
 </div>
 <div class='col' id='n_right'>
 <div class='sec'><h2>TOILET</h2><div class='in' id='n_toilet' style='padding-bottom:0'></div></div>
@@ -3684,6 +3684,7 @@ var tiers=['horrible','bad','neutral','good','excellent'],tcol=[C.red,C.amber,C.
 h='';for(i=0;i<5;i++)h+='<div class="tier'+(i==4?' last':'')+'" style="'+(tiers[i]==d.mood_word?'background:'+tcol[i]+';border-color:'+tcol[i]+';color:#04090c':'')+'">'+tiers[i].toUpperCase()+'</div>';
 put('n_tiers',h);
 put('n_mv',up(d.mood_word||''));
+put('n_fv',d.focus_word?'FOCUS '+up(d.focus_word)+' '+Math.round(Number(d.focus)||0)+'%':'');
 put('n_toilet',urge('BLADDER',d.bladder)+urge('BOWELS',d.bowels));
 // cleanliness
 var hy=Number(d.hygiene)||0,hm=d.hygiene_marks||{},hw=String(d.hygiene_word||''),hc=hw=='filthy'?C.red:hw=='a bit dirty'?C.amber:hw=='very clean'?C.green:C.fg;ms=[];
@@ -3704,6 +3705,7 @@ if(d.work_hours!==undefined&&d.work_hours!==null)t+=', about '+d.work_hours+(d.w
 t+='. Water '+Math.round(Number(d.water)||0)+'%. Stomach '+Math.round(Number(d.stomach)||0)+'%'+(d.stuffed?', stuffed':'')+'. ';
 if(d.malnourish_word)t+='You are '+d.malnourish_word+'. ';
 t+='You are '+(d.hygiene_word||'-')+(d.fleas?' and have fleas':'')+'. Mood: '+(d.mood_word||'-')+'.';
+if(d.focus_word)t+=' Focus: '+d.focus_word+' '+Math.round(Number(d.focus)||0)+'%.';
 return t;
 }
 

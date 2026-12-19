@@ -48,7 +48,7 @@ class CraftsmanWork(unittest.TestCase):
         self.rewards = []
         self.book_world = True
         self.deeds = []
-        self.actor = SimpleNamespace(note_craftsman_work=self.dispatch)
+        self.actor = SimpleNamespace(note_craftsman_work=self.dispatch, need_note_crafting=lambda: None)
         skill = read('code/modules/research_tree/learning_by_doing.dm')
         skill = skill.replace('"craftsman:[lesson]:[result_type]"', 'format_key(lesson, result_type)')
         self.skill = self.adapter.project(skill, '/mob/living/human/proc/note_craftsman_work', 'lesson,result_type,effort,stat',

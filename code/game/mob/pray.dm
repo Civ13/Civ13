@@ -61,6 +61,9 @@
 
 	// The player's own copy, in their Prayer tab.
 	to_chat(usr, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'><i>You pray to [deity_label ? deity_label : "the gods"]:</i> [msg]</span>"))
+	if (ishuman(usr))
+		var/mob/living/human/HP = usr
+		HP.need_note_prayer() // needs_focus.dm
 
 	//log_admin("HELP: [key_name(src)]: [msg]")
 

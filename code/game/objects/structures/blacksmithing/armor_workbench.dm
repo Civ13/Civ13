@@ -177,6 +177,7 @@
 		if (!istype(I, /obj/item/stack)) parts += I
 	if (parts.len) apply_assembly_quality(H, result, parts)
 	else apply_maker_quality(H, result)
+	H.need_note_crafting() // needs_focus.dm
 	for (var/obj/item/I in staged)
 		if (istype(I, /obj/item/stack))
 			var/obj/item/stack/S = I

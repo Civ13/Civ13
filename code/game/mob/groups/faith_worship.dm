@@ -81,6 +81,7 @@
 	var/weight = faith_worship_weight(attendees)
 	attendees += src
 	for (var/mob/living/human/M in attendees)
+		M.need_note_prayer() // needs_focus.dm
 		if (M.faith_uplift())
 			divine_trial_note(M, "worship", 1, A) // divine_trials.dm
 			divine_trial_note(M, "pilgrimage", 1, A)

@@ -81,6 +81,7 @@
 /obj/structure/anvil/proc/finish_forged_piece(obj/item/made, mob/user, mob/living/human/H, material_name)
 	note_craftsman_head_work(H, made, "forge-head", 1)
 	apply_maker_quality(H, made) // crafting_quality.dm: before quenching, which keeps the smith's factor
+	H.need_note_crafting() // needs_focus.dm
 
 // Poured mold metal pays anvil_mold_cost(); the menu, wait and payment mirror forge_stack_recipe.
 /// Forges a mold recipe in category using the mold ML for H.
@@ -315,6 +316,7 @@
 										new/obj/item/weapon/material/part/spearhead(loc,ML.current_material)
 									to_chat(user, "You finish crafting the [ML.current_material] spearheads.")
 									ML.current_material = null
+									H.need_note_crafting() // needs_focus.dm
 
 							in_use = FALSE
 						else
@@ -339,6 +341,7 @@
 										new/obj/item/weapon/material/part/pickaxe(loc,ML.current_material)
 									to_chat(user, "You finish crafting the [ML.current_material] pickaxe heads.")
 									ML.current_material = null
+									H.need_note_crafting() // needs_focus.dm
 
 							in_use = FALSE
 						else
@@ -360,6 +363,7 @@
 									for (var/i=1, i<=tamt, i++)
 										new/obj/item/weapon/material/part/shovel(loc,ML.current_material)
 									to_chat(user, "You finish crafting the [ML.current_material] shovel head.")
+									H.need_note_crafting() // needs_focus.dm
 									if (!ML.capacity)
 										ML.current_material = null
 									ML.update_icon()
@@ -394,6 +398,7 @@
 										spawn_stack(/obj/item/stack/arrowhead/bronze, loc, tamt*3)
 								to_chat(user, "You finish crafting the [ML.current_material] arrowheads.")
 								ML.current_material = null
+								H.need_note_crafting() // needs_focus.dm
 								ML.update_icon()
 
 							in_use = FALSE

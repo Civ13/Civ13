@@ -252,6 +252,7 @@
 		qdel(M)
 		M = null
 	if (M)
+		H.need_note_crafting() // needs_focus.dm: the trial above passed
 		to_chat(H, "You finish [M]. Retrieve it from [src].")
 		note_craft_practice(H, "[M.type]")
 	return M
