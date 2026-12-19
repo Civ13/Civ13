@@ -38,6 +38,15 @@
 		return null
 	return floor
 
+/// Returns the storey a click route to A ends on: A's own storey, and for a tile the clicker's storey when it has a floor there, else the ground.
+/proc/click_route_goal_storey(mob/M, atom/A)
+	if (!isturf(A))
+		return storey_of(A)
+	var/storey = storey_of(M)
+	if (storey && storey_route_floor(A, storey))
+		return storey
+	return 0
+
 /// Returns TRUE when M, on the ground storey, could step from A onto B, minding nothing built on other storeys.
 /proc/storey_route_ground_step(mob/living/M, turf/A, turf/B)
 	if (!A || !B || A.z != B.z || B.density)
