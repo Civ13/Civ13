@@ -92,6 +92,23 @@ a page. With book research on:
   book lacks, hold a blank sheet of paper or parchment, and spend
   `BOOK_WRITE_STAMINA(tier)` stamina over `BOOK_WRITE_TIME(tier)` (two minutes
   for the Stone Age). Writing gives a little scholarship.
+- The book window's "Write all" writes them one after another
+  (`write_all_research_chapters`): every chapter is its own `write_research_chapter`
+  run, with its own time, sheet and stamina, so the costs are exactly those of
+  writing each one by hand. It moves on to the next chapter the book lacks until
+  none is left, a chapter is stopped part-way, the light goes out, the pen or
+  sheets run out, or the writer leaves the book. Finished chapters stay in the
+  book, and the run reports how many it wrote and what stopped it. The chapter
+  that fails is the one that says why; the run does not repeat it. The window
+  shows the whole run's time and stamina from `chapters_to_write`, the same list
+  the per-chapter rows come from, so both always name the same chapters: the
+  list is sorted by name but keyed by id, because two subjects can share one
+  name ("Archery" is both archery and school_archery).
+- A run holds `writing_all` for as long as it lasts, so the window cannot start
+  a second one in the pause between two chapters, and it is a runtime var that a
+  save cannot carry. The window is pushed again after each chapter
+  (`refresh_research_window`), so finished chapters leave the list and the next
+  one's cost shows while the run goes on.
 - "Rip out a page" (any non-unique book) takes a page or chapter out in two
   seconds. A page becomes a written sheet; a chapter becomes a
   `research_page` that can be studied on its own. Using either on a book binds

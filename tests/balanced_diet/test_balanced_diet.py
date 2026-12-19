@@ -144,5 +144,38 @@ class ExistingSystemsUnchanged(unittest.TestCase):
             self.assertNotEqual(runner.source_for(control), original, control)
 
 
+class CitrusJuice(unittest.TestCase):
+    """A squeezed lemon, lime or orange feeds vitamins instead of plain carbohydrate."""
+
+    def reagent_block(self, rid):
+        source = FOODS.read_text(encoding='utf-8')
+        found = source.index('id = "%s"' % rid)
+        start = source.rindex('/datum/reagent', 0, found)
+        end = source.find('\n/datum/reagent', found)
+        return source[start:end if end > 0 else len(source)]
+
+    def test_each_citrus_juice_records_nutrition(self):
+        # A drink with no nutrition feeds nothing at all, so the profile would never be read.
+        for rid, nutrition in (('lemonjuice', 4), ('limejuice', 4), ('orangejuice', 6)):
+            with self.subTest(rid=rid):
+                self.assertIn('nutrition = %d' % nutrition, self.reagent_block(rid))
+
+    def test_citrus_juice_is_mostly_vitamins(self):
+        # Its only taste word is "sourness", a neutral descriptor, so the identity fixes the profile.
+        profiles = dm_list_block(DIET.read_text(encoding='utf-8'), 'diet_reagent_profiles')
+        for rid, share in (('lemonjuice', 0.8), ('limejuice', 0.8), ('orangejuice', 0.7)):
+            with self.subTest(rid=rid):
+                self.assertIn('"%s" = list("vitamins" = %s, "carbohydrate" = %s)'
+                              % (rid, share, round(1 - share, 1)), profiles)
+
+    def test_the_fruit_gives_its_juice_to_an_open_container(self):
+        # The extraction branches themselves are frozen in glass-extraction-routes.json.
+        glass = read('code/modules/reagents/reagent_containers/glass.dm')
+        for fruit, rid in (('lemon', 'lemonjuice'), ('lime', 'limejuice'), ('orange', 'orangejuice')):
+            with self.subTest(fruit=fruit):
+                self.assertIn('snacks/grown/%s))  //liquid transfer?' % fruit, glass)
+                self.assertRegex(glass, r'snacks/grown/%s\)\)[\s\S]{0,600}?add_reagent\("%s", 10\)' % (fruit, rid))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -3,6 +3,7 @@ from math import ceil
 from pathlib import Path
 import re
 import unittest
+import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'code/game/objects/structures/kitchen/pot.dm'
@@ -99,6 +100,7 @@ class PotKeepsDissolvedReagentsTest(PotSourceTest):
             '\t\tname = initial(name)',
             '\tfood_toxin_origin = null',
             '\treagents.clear_reagents()',
+            '\tstew_nutrients.Cut()',
             '\tsalt_water = FALSE',
             '\tfullness = 0',
         ])
@@ -137,7 +139,7 @@ class PotLiquidLifecycleTest(PotSourceTest):
         attack = self.body(self.pot, '/obj/structure/pot/attackby(')
         self.assertIn('var/liquid_vessel = istype(I, /obj/item/weapon/reagent_containers/food/drinks) || istype(I, /obj/item/weapon/reagent_containers/glass)', attack)
         self.assertIn('if (liquid_vessel && state == STATE_EMPTY)', attack)
-        additive = attack[attack.index('if (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food))'):]
+        additive = attack[attack.index('if (!stew_bowl && (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food)))'):]
         branch = additive[:additive.index('else if (istype(I, /obj/item/weapon/reagent_containers/food/condiment))')]
         self.assertIn('if (state != STATE_WATER && state != STATE_BOILING)', branch)
         self.assertLess(branch.index('if (liquid_vessel)'), branch.index('if (!I.is_open_container())'))
@@ -167,5 +169,167 @@ class PotLiquidLifecycleTest(PotSourceTest):
         self.assertNotIn('discard_pot_liquid()', meal)
 
 
+CLAY_BOWL = '/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl'
+# Before clay bowls were bowls: only these two took stew, and a clay bowl stopped at the vessel branch.
+OLD_BOWLS = 'if (istype(I, /obj/item/kitchen/snack_bowl) || istype(I, /obj/item/kitchen/wood_bowl))'
+OLD_VESSEL = 'if (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food))'
+
+
+def takes_stew(source, bowl):
+    """Whether a held, empty bowl of this type gets a serving from a pot of stew."""
+    if OLD_BOWLS in source:
+        return bowl in ('/obj/item/kitchen/snack_bowl', '/obj/item/kitchen/wood_bowl')
+    start = source.index('/proc/is_stew_bowl(obj/item/I)')
+    accepted = source[start:source.index('\n\n', start)]
+    reaches_serving = 'if (!stew_bowl && (liquid_vessel ||' in source or '/food/drinks/' not in bowl
+    return 'istype(I, %s)' % bowl in accepted and reaches_serving and 'if (stew_bowl)' in source
+
+
+class ClayBowlServingTest(PotSourceTest):
+    """A fired clay bowl is a bowl: a pot of stew or a cooked meal ladles into it."""
+
+    def test_clay_bowl_takes_stew_like_the_other_bowls(self):
+        for bowl in ('/obj/item/kitchen/snack_bowl', '/obj/item/kitchen/wood_bowl', CLAY_BOWL):
+            self.assertTrue(takes_stew(self.pot, bowl), bowl)
+        self.assertFalse(takes_stew(self.pot, '/obj/item/weapon/reagent_containers/food/drinks/clay/claycup'))
+
+    def test_only_a_finished_stew_treats_it_as_a_bowl(self):
+        self.assertIn('var/stew_bowl = state == STATE_STEWING && is_stew_bowl(I)', self.pot)
+
+    def test_a_bowl_with_something_in_it_is_refused_with_a_reason(self):
+        serving = self.pot[self.pot.index('if (stew_bowl)'):]
+        self.assertLess(serving.index('if (!stew_bowl_empty(I, H))'), serving.index('w_stew.take_serving_dish(I)'))
+        self.assertIn('Empty \\the [I] before you ladle food into it.', self.body(self.pot, '/proc/stew_bowl_empty('))
+
+    def test_cooked_meals_take_the_same_bowls(self):
+        serve = self.body(self.meals, '/obj/structure/pot/proc/serve_meal(')
+        self.assertIn('if (!is_stew_bowl(I) ||', serve)
+        self.assertLess(serve.index('if (!stew_bowl_empty(I, H))'), serve.index('M.take_serving_dish(I)'))
+        self.assertIn('M.icon_state = stew_bowl_icon_state(I)', serve)
+
+    def test_each_bowl_has_its_picture(self):
+        states = self.body(self.pot, '/proc/stew_bowl_icon_state(')
+        for state in ('"stew"', '"stew_clay"', '"stew_wood"'):
+            self.assertIn('return ' + state, states)
+        food = (ROOT / 'icons/obj/food/food.dmi').read_bytes()
+        at = food.index(b'zTXtDescription\0')
+        length = int.from_bytes(food[at - 4:at], 'big')
+        text = zlib.decompress(food[at + 4 + len(b'Description\0') + 1:at + 4 + length]).decode()
+        for state in ('stew', 'stew_clay', 'stew_wood'):
+            self.assertEqual(text.count('state = "%s"\n' % state), 1, state)
+
+    def test_negative_controls(self):
+        old = OLD_VESSEL + '\n' + OLD_BOWLS
+        self.assertTrue(takes_stew(old, '/obj/item/kitchen/wood_bowl'))
+        self.assertFalse(takes_stew(old, CLAY_BOWL))
+        self.assertNotIn(OLD_BOWLS, self.pot)
+
+
+# Before bowls carried the ingredients, cooking stored only nutriment and protein
+# amounts, rounded down per ingredient and poured in with no flavour at all, so a
+# carrot stew reached the eater as plain carbohydrate.
+OLD_STEW = '''								stew_nutriment += round(F.reagents.get_reagent_amount("nutriment")/bowls)
+								stew_protein += round(F.reagents.get_reagent_amount("protein")/bowls)'''
+
+
+def diet_profiles():
+    """Return the flavour to nutrient-group shares from the diet tables."""
+    source = (ROOT / 'code/modules/diet/diet.dm').read_text(encoding='utf-8')
+    table = source[source.index('proc/diet_descriptor_profiles_table()'):]
+    table = table[:table.index('\n// ', 10)]
+    profiles = {}
+    for flavour, body in re.findall(r'"([a-z ]+)" = list\(([^)]*)\)', table):
+        profiles[flavour] = {group: float(share) for group, share in re.findall(r'"([a-z]+)" = ([\d.]+)', body)}
+    return profiles
+
+
+def vitamin_share(flavours, profiles):
+    """Share of a nutriment's nutrition points the diet reads as vitamins."""
+    total = sum(flavours.values())
+    if not total:
+        return 0.0
+    return sum(profiles.get(flavour, {'carbohydrate': 1.0}).get('vitamins', 0.0) * weight / total
+               for flavour, weight in flavours.items())
+
+
+class StewCarriesIngredientNutrientsTest(PotSourceTest):
+    """A bowl of ordinary stew holds what the vegetables and meat held."""
+
+    def setUp(self):
+        super().setUp()
+        self.profiles = diet_profiles()
+
+    def test_cooking_stores_every_ingredient_reagent_with_its_flavour(self):
+        cook = self.body(self.pot, '/obj/structure/pot/process()')
+        stored = cook[cook.index('for (var/datum/reagent/R in F.reagents.reagent_list)'):]
+        stored = stored[:stored.index('stew_nutriment_desc')]
+        self.assertIn('"volume" = R.volume / bowls', stored)
+        self.assertIn('bowl_share["data"] = islist(R.data) ? R.data.Copy() : R.data', stored)
+        self.assertIn('stew_nutrients += list(bowl_share)', stored)
+        self.assertNotIn('round(', stored)
+        self.assertNotIn('get_reagent_amount', cook)
+
+    def test_serving_pours_the_stored_flavour_into_the_bowl(self):
+        attack = self.body(self.pot, '/obj/structure/pot/attackby(')
+        served = attack[attack.index('if (stew_nutrients.len)'):]
+        served = served[:served.index("// The pot's own water and salt")]
+        self.assertIn('w_stew.reagents.add_reagent(nutrient_id, nutrient_volume, nutrient_data)', served)
+        self.assertIn('w_stew.reagents.maximum_volume += nutrient_volume', served)
+        # Each bowl mixes its own copy, so one bowl never rewrites the batch.
+        self.assertIn('nutrient_data = nutrient_data.Copy()', served)
+        # The bowl's own plain nutriment and protein give way only to what came in.
+        self.assertIn('if (batch_nutriment)\n\t\t\t\tw_stew.reagents.remove_reagent("nutriment", 500)', served)
+        self.assertIn('if (batch_protein)\n\t\t\t\tw_stew.reagents.remove_reagent("protein", 500)', served)
+
+    def test_an_old_pot_still_serves_its_two_stored_amounts(self):
+        attack = self.body(self.pot, '/obj/structure/pot/attackby(')
+        legacy = attack[attack.index('A pot cooked before bowls carried flavour'):]
+        self.assertIn('w_stew.reagents.add_reagent("nutriment", stew_nutriment)', legacy)
+        self.assertIn('w_stew.reagents.add_reagent("protein", stew_protein)', legacy)
+        self.assertLess(attack.index('if (stew_nutrients.len)'), attack.index('if (stew_nutriment)'))
+
+    def test_a_vegetable_stew_reaches_the_eater_as_vitamins(self):
+        # The reported case: twelve units of nutriment from a carrot and a potato.
+        self.assertEqual(self.profiles['carrot']['vitamins'], 0.8)
+        self.assertEqual(self.profiles['potato']['carbohydrate'], 0.8)
+        flavours = {'carrot': 1, 'potato': 1}
+        self.assertEqual(vitamin_share(flavours, self.profiles), 0.5)
+        self.assertEqual(12 / 3 * vitamin_share(flavours, self.profiles), 2)
+
+    def test_negative_controls(self):
+        # Plain nutriment, and unknown flavours, count as carbohydrate only.
+        self.assertEqual(vitamin_share({}, self.profiles), 0)
+        # Rounding each ingredient's share down lost a unit of every four.
+        self.assertEqual(round(4 / 3) * 3, 3)
+        self.assertIn('round(F.reagents.get_reagent_amount("nutriment")/bowls)', OLD_STEW)
+        self.assertNotIn(OLD_STEW, self.pot)
+
+class PotStewServingHintTest(PotSourceTest):
+    """A finished pot names the bowls it needs instead of ignoring what the cook holds."""
+
+    def test_a_held_item_that_cannot_take_stew_names_the_bowls(self):
+        attack = self.body(self.pot, '/obj/structure/pot/attackby(')
+        refusal = 'if (state == STATE_STEWING && !stew_bowl)'
+        self.assertIn(refusal + '\n\t\tto_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))', attack)
+        # The refusal comes before the pouring branch, which used to swallow the click silently.
+        self.assertLess(attack.index(refusal), attack.index('if (!stew_bowl && (liquid_vessel || istype(I, /obj/item/weapon/reagent_containers/food)))'))
+
+    def test_bare_hand_and_examine_point_at_the_same_bowls(self):
+        hand = self.body(self.pot, '/obj/structure/pot/attack_hand(')
+        self.assertIn('if (state == STATE_STEWING)\n\t\tto_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))', hand)
+        self.assertLess(hand.index('STATE_STEWING'), hand.index('if (state != STATE_BOILING)'))
+        examine = self.body(self.pot, '/obj/structure/pot/examine(')
+        self.assertIn('to_chat(user, SPAN_NOTICE(STEW_SERVING_HINT))', examine)
+        self.assertNotIn('if (state == STATE_STEWING && stew_desc)', examine)
+
+    def test_prepared_meals_refuse_with_the_same_line(self):
+        meal = self.body(self.meals, '/obj/structure/pot/proc/serve_meal(')
+        self.assertIn('to_chat(H, SPAN_NOTICE(STEW_SERVING_HINT))', meal)
+        self.assertNotIn('Hold an empty bowl', self.meals)
+        defines = (ROOT / 'code/__defines/cooking.dm').read_text(encoding='utf-8')
+        self.assertIn('#define STEW_SERVING_HINT "Take a portion with an empty wooden bowl, snack bowl or fired clay bowl."', defines)
+
+
 if __name__ == '__main__':
     unittest.main()
+

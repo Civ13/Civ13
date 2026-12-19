@@ -1,5 +1,8 @@
 /mob/living/human/proc/getStat(statname)
-	return stats[lowertext(statname)][1]*mood_modifier + divine_favour_stat() // divine_favour.dm
+	if (statname == "magic")
+		// Magic has no mood or focus input, as in getStatCoeff below.
+		return stats[lowertext(statname)][1] + divine_favour_stat() // divine_favour.dm
+	return stats[lowertext(statname)][1]*mood_modifier*focus_skill_multiplier() + divine_favour_stat() // divine_favour.dm
 
 /mob/living/human/proc/getMaxStat(statname)
 	return stats[lowertext(statname)][2]
@@ -37,21 +40,23 @@
 		med_mod *= 0.9
 
 	var/dull = statname == "magic" || statname == "stamina" ? 0 : justice_ward_dull // faction_magic_law.dm
-	// Apply modifiers
+	// Apply modifiers. Focus (needs_focus.dm) works beside mood on every skill
+	// but magic, which has no mood or focus input.
+	var/focus = focus_skill_multiplier()
 	if (stats[lowertext(statname)] && stats[lowertext(statname)][1])
 		switch (statname)
 			if ("strength")
-				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*str_mod
+				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*focus*str_mod
 			if ("dexterity")
-				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*dex_mod
+				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*focus*dex_mod
 			if ("crafting")
-				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*craft_mod
+				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*focus*craft_mod
 			if ("medical")
-				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*med_mod
+				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*med_mod*focus
 			if ("magic")
 				return (stats[lowertext(statname)][1]/100)
 			else
-				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier
+				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*focus
 	else
 		return FALSE
 
@@ -213,4 +218,5 @@
 	// Reaching a milestone in a skill teaches its scholarship (learning_by_doing.dm).
 	if (multiplier > 0)
 		note_skill_mastery(statname)
-		
+	if (multiplier > 0 && stats[statname][1] > before_value)
+		need_note_skill_gain(statname) // needs_focus.dm

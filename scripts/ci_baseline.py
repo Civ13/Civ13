@@ -305,8 +305,10 @@ SUITES = {
         'shared_paths': ('code/game/objects/structures.dm',
                          'code/game/objects/map_metadata/wizard_boy.dm')},
     'cooking_pot_pour': {'files': ('tests/cooking_pot_pour/test_pour.py',),
-        'paths': ('tests/cooking_pot_pour/',),
-        'shared_paths': ('code/game/objects/structures/kitchen/pot.dm',)},
+        'paths': ('tests/cooking_pot_pour/', 'tests/sprites/create_clay_bowl_stew.py'),
+        'shared_paths': ('code/game/objects/structures/kitchen/pot.dm',
+                         'code/game/objects/structures/kitchen/cooked_meals.dm',
+                         'icons/obj/food/food.dmi')},
     'old_coffin_verb': {'files': ('tests/old_coffin_verb/test_verb.py',),
         'paths': ('tests/old_coffin_verb/',),
         'shared_paths': ('code/game/objects/structures/crates_lockers/closets.dm',)},
@@ -1425,6 +1427,9 @@ SUITES = {
     'mood_sleep': {'files': ('tests/mood_sleep/test_mood_sleep.py',), 'timeout': 120,
         'paths': ('tests/mood_sleep/',), 'shared_paths': (
             'tests/save_movement/source_adapter.py',)},
+    # Offline needs and focus source contracts; the native probe is tests/needs_focus/run.py.
+    'needs_focus': {'files': ('tests/needs_focus/test_needs_focus.py',), 'timeout': 120,
+        'paths': ('tests/needs_focus/', 'code/__defines/needs.dm', 'code/game/mob/living/carbon/human/needs_focus.dm')},
     'dream_lifecycle': {'files': ('tests/dream_lifecycle/test_dream_lifecycle.py',),
         'paths': ('tests/dream_lifecycle/', 'code/modules/flufftext/Dreaming.dm')},
     # Human form priority and reset-callback projections; no native world.
@@ -1848,6 +1853,14 @@ SUITES = {
     'craft_guards': {'files': ('tests/craft_guards/test_craft_guards.py',),
         'paths': ('tests/craft_guards/', 'code/game/objects/items/stacks/craft_guards.dm'),
         'shared_paths': ('code/modules/1713/dug_wells.dm',)},
+    # Vehicles and hulls step by the tiles of their own storey only; source
+    # scan of the obstacle loops.
+    'vehicle_storeys': {'files': ('tests/vehicle_storeys/test_vehicle_storeys.py',),
+        'paths': ('tests/vehicle_storeys/', 'code/modules/craft/built_body.dm',
+                  'code/modules/craft/vehicle_offset.dm',
+                  'code/game/objects/structures/carriage.dm',
+                  'code/modules/naval/air_hull.dm'),
+        'shared_paths': ()},
     'reused_floor_styles': {'files': ('tests/floor_styles/test_reused_floor_styles.py',),
         'paths': ('tests/floor_styles/test_reused_floor_styles.py',
                   'code/game/objects/covers_types/cover_floortypes.dm',
@@ -4252,6 +4265,7 @@ BASELINE_WEIGHTS = {
     'los_context': 91,
     'map_tools': 68,
     'mood_sleep': 176,
+    'needs_focus': 10,
     'mountain_seams': 31,
     'npc_friendly_fire_line': 15,
     'ocean_maps': 12,

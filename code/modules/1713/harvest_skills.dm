@@ -28,7 +28,7 @@
 	var/list/pair = stats[statname]
 	if (!islist(pair) || pair.len != 2)
 		return 0
-	var/current = pair[1] * mood_modifier
+	var/current = pair[1] * mood_modifier * focus_skill_multiplier()
 	return clamp((current - HARVEST_SKILL_BASE) / 100, 0, HARVEST_SKILL_MAX_BONUS)
 
 // Scales a whole-number yield. The fractional part becomes a chance of one

@@ -158,6 +158,7 @@
 		// A failed early attempt (subject_prototypes.dm) ends the batch.
 		if (trial_craft_ruined(H, "[result_type]")) break
 		new result_type(T)
+		H.need_note_crafting() // needs_focus.dm
 		note_craft_practice(H, "[result_type]")
 		made++
 	return made
@@ -330,6 +331,7 @@
 	var/obj/item/made = new result_type(get_turf(src), metal_kind)
 	storey_fitting_settle(made, H)
 	apply_maker_quality(H, made) // crafting_quality.dm
+	H.need_note_crafting() // needs_focus.dm
 	return made
 /obj/structure/component_workbench/toolsmith/assemble(mob/living/human/H)
 	if (busy || !can_use(H) || !recipe_available(selected_tool) || !recipe_research_allowed(H, selected_tool)) return 0
@@ -460,6 +462,7 @@
 	var/result_type = R["result"]
 	// A failed early attempt (subject_prototypes.dm) spends the materials and ends the batch.
 	if (trial_craft_ruined(H, "[result_type]")) return null
+	H.need_note_crafting() // needs_focus.dm
 	note_craft_practice(H, "[result_type]")
 	return new result_type(get_turf(src), metal_kind)
 

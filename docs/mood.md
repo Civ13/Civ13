@@ -91,9 +91,11 @@ sickness, which could only ever pin mood to the floor.
 | A cosy / comfortable / fine / splendid home last slept in (replaces sheltered, see docs/home-comfort.md) | +4 / +5 / +6 / +8 | hunger-enabled maps |
 | A tame animal within 3 tiles (tamed dog or wolf, tame horse or livestock) | +3 | hunger-enabled maps |
 | Art in sight within 4 tiles: paintings, rock art, statues and monuments | +2 each, up to +6 | hunger-enabled maps |
+| Having unmet needs (focus below neutral, see docs/needs-focus.md) | -6 | hunger-enabled maps |
 
 A bit dirty (75 up to 200) is neither a lift nor a penalty. The bed is noted
-while the character sleeps (`sleep_comfort`, saved with the body) and counts
+while the character sleeps (`sleep_comfort`, saved with the body; waking from
+it also meets the rest need, see docs/needs-focus.md) and counts
 from waking until they next sleep; chairs and seats count for nothing.
 
 Dressed for the weather (`mood_dressed_for_weather()`) reads the air of the
@@ -122,6 +124,16 @@ each cause. Like every lift it sits in the slow band or burns off above it.
 
 Board games, music, washing, baths, feasts and teas lift mood through their own
 code and cooldowns.
+
+## Needs and focus
+
+Mood and focus are separate scales. `docs/needs-focus.md` covers the nine
+personal needs, the focus ratio and words, and the focus skill multiplier
+that `getStat`, `getStatCoeff` and `harvest_skills.dm` multiply beside
+`mood_modifier`. One of those needs' consequences reaches mood through the
+resting level: `having unmet needs` (-6) applies whenever focus is below
+neutral. Meeting a need that was below 200 gives one point of mood through
+`adjust_mood(1, "meeting a need")`, so sleep and fade rules still apply.
 
 ## Tests
 

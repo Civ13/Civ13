@@ -71,6 +71,23 @@ describe('research book window', () => {
     view.rerender(<ResearchBook {...ui} data={{ ...ui.data, writable: [] }} />);
     expect(screen.getByText('Everything you know is already in this book.')).toBeTruthy();
   });
+  it('offers to write every chapter the book lacks in one go, and stops at the hands', () => {
+    const ui = book();
+    const data = { ...ui.data, writable: [...ui.data.writable, { id: 'pottery', name: 'Pottery', era_name: 'Stone Age', write_minutes: 2, stamina: 15 }],
+      write_all: { count: 2, minutes: 4, stamina: 30 } };
+    const view = render(<ResearchBook {...ui} data={data} />);
+    expect(screen.getByText('Write all 2 chapters')).toBeTruthy();
+    expect(screen.getByText(/about 4 minutes, 30 stamina and 2 blank sheets/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Write all'));
+    expect(ui.act).toHaveBeenLastCalledWith('write_all', { value: 1 });
+    // One chapter left is just its own Write row, and no pen means no run.
+    view.rerender(<ResearchBook {...ui} data={{ ...data, write_all: { count: 1, minutes: 2, stamina: 15 } }} />);
+    expect(screen.queryByText(/Write all/)).toBeNull();
+    view.rerender(<ResearchBook {...ui} data={{ ...data, viewer: { ...ui.data.viewer, pen: null } }} />);
+    expect((screen.getByText('Write all') as HTMLButtonElement).disabled).toBe(true);
+    view.rerender(<ResearchBook {...ui} data={data} />);
+    expect((screen.getByText('Write all') as HTMLButtonElement).disabled).toBe(false);
+  });
   it('blocks writing with occupied hands and restores it when the refreshed book permits it', () => {
     const ui = book(); const view = render(<ResearchBook {...ui} />);
     for (const [held, problem] of [

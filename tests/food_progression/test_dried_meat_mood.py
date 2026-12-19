@@ -27,7 +27,11 @@ class DriedMeatMoodTests(unittest.TestCase):
         self.assertNotIn("satisfaction", body)
 
     def test_table_meal_lift_needs_positive_satisfaction(self):
-        self.assertIn("satisfaction > 0 && (locate(/obj/structure/table)", LEISURE)
+        self.assertIn("if (!istype(H) || satisfaction <= 0)", LEISURE)
+        body = LEISURE.split("if (locate(/obj/structure/table) in range(1, H))", 1)[1]
+        self.assertIn('mood_leisure("a meal at a table"', body)
+        # The meal need is credited before the table check: a good meal counts anywhere.
+        self.assertLess(LEISURE.index("H.need_note_meal()"), LEISURE.index("locate(/obj/structure/table)"))
 
 
 if __name__ == "__main__":

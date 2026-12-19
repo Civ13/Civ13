@@ -292,6 +292,7 @@
 					to_chat(src, SPAN_WARNING("You wake up somewhere strange. Ask an administrator to move you back."))
 			sleeping = 0
 			inducedSSD = FALSE
+			note_rest_on_wake() // mood_living.dm: waking from a bed meets the need to take it easy
 			finish_rested_learning_sleep()
 			divine_rested()
 			character_rest_note(FALSE) // character_rest.dm
@@ -315,6 +316,7 @@
 			to_chat(src, SPAN_WARNING("You wake up somewhere strange. Ask an administrator to move you back."))
 	sleeping = 0
 	inducedSSD = FALSE
+	note_rest_on_wake()
 	finish_rested_learning_sleep()
 	divine_rested()
 	character_rest_note(FALSE) // character_rest.dm

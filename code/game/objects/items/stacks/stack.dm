@@ -2017,6 +2017,7 @@
 			return
 		if (storey_finish)
 			storey_finish.storey_floor_finish_lay(recipe.result_type, type, quantity * recipe.req_amount, user)
+			H.need_note_crafting() // needs_focus.dm
 			return
 		var/atom/O
 		if (recipe && recipe.use_material && recipe.result_type)
@@ -2033,6 +2034,7 @@
 			var/obj/WW = O
 			if (!WW.persistence_set_loc(waterwheel_build_target(user))) return FALSE
 			WW.update_icon()
+			H.need_note_crafting() // needs_focus.dm
 			return
 
 		if (ship_craft && !build_override_object && !newtotem && !build_override_door && !faction_override_door && !istype(O, /obj/structure/vending/sales))
@@ -2094,6 +2096,8 @@
 		player_activity.crafted(H, recipe.result_type)
 		faith_house_built(H, O) // faith_houses.dm: building a house of worship earns faith points
 		H.accolade_crafted(recipe.result_type)
+		// Needs: the thing is made, whichever branch below finishes placing it (needs_focus.dm).
+		H.need_note_crafting()
 		// Built only through a demonstration kit: a crude experimental machine (demonstrations.dm).
 		mark_experimental_build(H, O, "[recipe.result_type]")
 

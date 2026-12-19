@@ -72,5 +72,5 @@ ingredient fix. Cooking/trays, anvils/workbenches, chemistry and other material
 categories remain actionable audit families.
 
 The subsequent [fixed-dose food extraction slice](glass-food-extraction-audit.md)
-requires whole-yield capacity for fifteen inherited food conversions. It does
+requires whole-yield capacity for seventeen inherited food conversions. It does
 not turn this specialized-handler audit into a review of every glass action.

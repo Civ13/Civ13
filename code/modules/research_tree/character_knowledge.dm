@@ -31,6 +31,19 @@
 	var/datum/agent_character/C = agent_character_for(src)
 	return !!C?.owner_agent && !C.handover_ckey
 
+// The chapters H can write down: personal knowledge only, and only subjects
+// that are studied and written into books, never the book-only ones.
+/// Returns the valid ids of the chapters this mob knows that belong in a book.
+/mob/living/human/proc/known_research_ids()
+	var/list/result = list()
+	if (recipe_knowledge_exempt())
+		return result
+	for (var/node_id in clean_recipe_node_ids(known_recipe_nodes))
+		var/datum/research_node/N = get_research_node(node_id)
+		if (N && N.mode != RESEARCH_MODE_BOOK)
+			result += node_id
+	return result
+
 /// Returns TRUE when this living mob knows the recipe node node_id.
 /mob/living/human/proc/knows_recipe_node(node_id)
 	return valid_recipe_node_id(node_id) && stat != DEAD && (recipe_knowledge_exempt() || (islist(known_recipe_nodes) && ((node_id in known_recipe_nodes) || (node_id == "lighter_than_air_flight" && ("powered_flight" in known_recipe_nodes)))))

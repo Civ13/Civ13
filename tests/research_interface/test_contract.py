@@ -53,6 +53,60 @@ class ResearchInterfaceContract(unittest.TestCase):
         bench_write = proc(self.interface, "/obj/structure/research_bench/proc/book_write_node")
         self.assertIn("!H.knows_recipe_node(node_id)", bench_write)
         self.assertIn("dest.write_research_chapter(H, pen, node_id, src)", bench_write)
+    def test_write_all_runs_the_one_chapter_job_until_it_must_stop(self):
+        run = proc(self.pages, "/obj/item/weapon/book/proc/write_all_research_chapters")
+        # Every chapter goes through the same timed, costed job as a single Write.
+        self.assertIn("if (!write_research_chapter(H, P, node_id, anchor))\n\t\t\tbreak\n\t\twritten++", run)
+        self.assertNotIn("add_research_chapter(", run)
+        self.assertNotIn("commit_written_chapter(", run)
+        self.assertNotIn("do_reading(", run)
+        # It stops for the reasons a run can stop, and never silently loops on.
+        for stop in ("loc != book_rest", "!H.Adjacent(rest)", "!recipe_held(H, P)", "!blank_writing_sheet(H.ready_blank_sheet())"):
+            self.assertIn(stop, run)
+        self.assertIn('stopped = "you ran out of blank sheets"', run)
+        # A run under way cannot be started again from the window, and the
+        # latch is a runtime var that a save cannot carry.
+        self.assertIn("if (writing_all)\n\t\tto_chat(H, SPAN_WARNING(\"You are already writing into [src].\"))", run)
+        self.assertLess(run.index("writing_all = TRUE"), run.index("for (var/index in 1 to todo.len)"))
+        self.assertGreater(run.index("writing_all = FALSE"), run.index("refresh_research_window()"))
+        self.assertIn("var/tmp/writing_all = FALSE", self.pages)
+        self.assertIn('key == "page_busy" || key == "writing_all"', self.pages)
+        # A stopped run says so even when no chapter was written.
+        self.assertIn('else if (stopped)\n\t\tto_chat(H, SPAN_WARNING("You stop writing into [src], because [stopped]."))', run)
+        # The window redraws between chapters, so finished ones leave the list.
+        self.assertIn("refresh_research_window()", run)
+        self.assertIn("GLOB.nanomanager.update_uis(src)", proc(self.pages, "/obj/item/weapon/book/proc/refresh_research_window"))
+        # The book's own resting place is captured, not the turf the bench stands on.
+        self.assertIn("var/atom/book_rest = loc", run)
+        self.assertNotIn("loc != rest.loc", run)
+        # The offering and the run list the same chapters in the same order.
+        offer = proc(self.pages, "/obj/item/weapon/book/proc/chapters_to_write")
+        self.assertIn("H.known_research_ids()", offer)
+        self.assertIn("!N || has_research_chapter(node_id)", offer)
+        # Two subjects can share a name, and neither may stand in for the other.
+        self.assertNotIn("known[N.name] = node_id", offer)
+        self.assertIn("by_name[N.name] += node_id", offer)
+        self.assertIn("found += by_name[name]", offer)
+        known = proc(read("code/modules/research_tree/character_knowledge.dm"), "/mob/living/human/proc/known_research_ids")
+        self.assertIn("recipe_knowledge_exempt()", known)
+        self.assertIn("N.mode != RESEARCH_MODE_BOOK", known)
+        snapshot = proc(self.interface, "/obj/item/weapon/book/proc/research_book_ui_data")
+        self.assertIn("for (var/node_id in chapters_to_write(H))", snapshot)
+        self.assertNotIn("by_id[get_research_node(node_id).name]", snapshot)
+        self.assertIn('write_all = list("count" = 0, "minutes" = 0, "stamina" = 0)', snapshot)
+        self.assertIn('write_all["stamina"] += row_stamina', snapshot)
+        self.assertIn('data["busy"] = (page_busy || writing_all) ? 1 : 0', snapshot)
+    def test_write_all_is_reachable_from_the_window_and_checked(self):
+        topic = proc(self.interface, "/obj/item/weapon/book/Topic")
+        self.assertIn('href_list["write_all"]', topic)
+        # It checks the hands like Write, and targets the book so moving it ends
+        # the chapter under way instead of watching the floor it stood on.
+        handler = topic.split('else if (href_list["write_all"])')[1].split('href_list["rip"]')[0]
+        self.assertIn("H.held_writing_pen()", handler)
+        self.assertIn("research_book_write_hands_problem(H)", handler)
+        self.assertIn("write_all_research_chapters(H, pen, src)", handler)
+        self.assertNotIn("get_turf(src)", handler)
+        self.assertIn('"write_all"', proc(self.interface, "/obj/item/weapon/book/ui_actions"))
     def test_blank_sheet_helper_only_hands_over_blank_sheets_the_writer_carries(self):
         ready = proc(self.interface, "/mob/living/human/proc/ready_blank_sheet")
         self.assertEqual(ready.count("blank_writing_sheet(P)"), 1)

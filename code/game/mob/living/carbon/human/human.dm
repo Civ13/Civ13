@@ -249,6 +249,12 @@ var/list/coefflist = list()
 
 				if (statname != "stamina")
 					client.add_stat("<b>[capitalize(statname)]:</b> ", "[coeff]x average")
+			if (needs_active())
+				client.add_stat("<h3>Needs</h3>", "")
+				client.add_stat("<b>Focus:</b>", "[need_focus()]% ([focus_words(need_focus())])")
+				for (var/need_id in personality_needs())
+					var/datum/personality_need/N = personality_need(need_id)
+					client.add_stat("<b>[capitalize(N.met_word)]:</b>", "[need_value_word(get_need(need_id))] (weight [need_weight(need_id)])")
 
 
 // RuCiv13 3c1ee1fa: forced relocation bypasses living.Move's cone refresh.

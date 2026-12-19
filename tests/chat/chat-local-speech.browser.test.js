@@ -111,11 +111,16 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
     });
     if (process.env.CHAT_TEST_HUB_STORAGE === '1') {
       await page.addInitScript(() => {
-        const backing = window.localStorage;
+        // Ask for the Storage object on each use. One taken here, before the page's
+        // own scripts run, is sometimes empty after a reload in Chrome.
+        let owner = window;
+        let native;
+        while (owner && !(native = Object.getOwnPropertyDescriptor(owner, 'localStorage'))) owner = Object.getPrototypeOf(owner);
+        const backing = () => native.get.call(window);
         window.hubStorage = {
-          getItem: key => backing.getItem('hub:' + key),
-          setItem: (key, value) => backing.setItem('hub:' + key, value),
-          removeItem: key => backing.removeItem('hub:' + key),
+          getItem: key => backing().getItem('hub:' + key),
+          setItem: (key, value) => backing().setItem('hub:' + key, value),
+          removeItem: key => backing().removeItem('hub:' + key),
         };
         Object.defineProperty(window, 'localStorage', { get() { throw new Error('Disabled in this client'); } });
       });

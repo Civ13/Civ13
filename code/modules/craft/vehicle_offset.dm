@@ -218,7 +218,8 @@ var/global/list/vehicle_offset_riders = list()
 	for (var/turf/T in ahead)
 		if (T.density)
 			return FALSE
-		for (var/atom/movable/O in T)
+		// Only what is on the vehicle's own storey (storey_world_queries.dm).
+		for (var/atom/movable/O in storey_contents(T, owner))
 			if (O.density && !ismob(O) && !(O in carried))
 				return FALSE
 	return TRUE
