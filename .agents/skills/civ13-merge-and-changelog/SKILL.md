@@ -1,6 +1,6 @@
 ---
 name: civ13-merge-and-changelog
-description: Civ13 PR Changelog line rules, when and how an authorized PR is admin-merged, and the post-merge follow-ups (master CI, wiki and Crafting Atlas guides, Help re-pin, public roadmap). Use when writing a PR body's Changelog line, merging a PR, or closing one out.
+description: Civ13 PR Changelog line rules, when and how an authorized PR is admin-merged, and the post-merge follow-ups (master CI, wiki guides and Crafting Atlas, public roadmap). Use when writing a PR body's Changelog line, merging a PR, or closing one out.
 ---
 
 # Changelog, merging and post-merge follow-ups
@@ -38,9 +38,10 @@ for agent PRs:
 These are part of the task, not optional extras. Do every one that applies
 in the same session as the merge, or say in the thread which are left and why.
 
-- Player-facing gameplay: update or add the civ13-wiki guide and the Crafting
-  Atlas when appropriate (`civ13-wiki-and-help-pins`).
-- A merged wiki edit to a pinned guide needs a Help re-pin PR in Civ13.
+- Player-facing gameplay: update or add its guide under `wiki/src/` and the
+  Crafting Atlas when appropriate (`civ13-wiki-guides`), preferably in the same
+  PR as the change; otherwise in a follow-up PR right after the merge. In-game
+  Help reads the guides from the same commit, so there is no re-pin.
 - Public roadmap (`Civ13/civ13.github.io`, `_data/roadmap.json`): when a merge
   touches a roadmap topic, update its entry in that repository (its
   `roadmap-update` skill). It accepts merge commits only (no squash). There

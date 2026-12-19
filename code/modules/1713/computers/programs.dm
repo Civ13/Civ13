@@ -1675,7 +1675,7 @@
 							RW2.info = "<center>DEPARTMENT OF JUSTICE<hr><large><b>Arrest Warrant No. [RW2.arn]</b></large><hr><br>Law Enforcement Agencies are hereby authorized and directed to detain <b>[RW2.tgt]</b>, working for <b><i>[RW2.tgtcmp]</i></b>, for the following reasons:<br><br><i>- [RW2.reason]</i><br><br>They will disregard any claims of immunity or privilege by the Suspect or agents acting on the Suspect's behalf. Law Enforcement Agencies shall bring <b>[RW2.tgt]</b> forthwith to the local station.<br><br><small><center><i>Form Model 13-B</i><center></small><hr>"
 							map.pending_warrants += RW2
 							RW2.forceMove(null)
-							if (U.original_job_title != "Legal Business")
+							if (U.original_job_title != "Legitimate Business")
 								global_broadcast(FREQP,"<big>Attention, a warrant has been issued for [RW2.tgt], working for [RW2.tgtcmp], please detain the suspect as soon as possible.</big>")
 							else
 								global_broadcast(FREQP,"<big>Attention, a warrant has been issued for [RW2.tgt], please detain the suspect as soon as possible.</big>")

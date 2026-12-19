@@ -577,8 +577,8 @@
 	if (why)
 		to_chat(src, SPAN_WARNING("You can't walk there: [why]."))
 		return TRUE
-	// Something up on a storey is walked to on its storey (storey_routes.dm).
-	var/goal_storey = isturf(A) ? 0 : storey_of(A)
+	// Something on a storey is walked to on its storey, and a tile on the clicker's own storey when it has a floor there (storey_routes.dm).
+	var/goal_storey = click_route_goal_storey(src, A)
 	var/list/route_storeys = list()
 	var/list/route_stairs = list()
 	var/list/route = click_route_plan(src, get_turf(src), goal, goal_storey, route_storeys, route_stairs)

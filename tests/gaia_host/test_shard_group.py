@@ -5930,6 +5930,21 @@ class Ps13GroupTests(unittest.TestCase):
         self.assertEqual(1, len(tokens))
         self.assertRegex(tokens.pop(), r'^[0-9a-f]{32}$', 'PS13 takes 32 hex characters')
 
+    def test_every_ps13_world_gets_the_bot_link(self):
+        group = self.load()
+        front = shard_group.front_dir(group)
+        front.mkdir(parents=True)
+        (front / 'config.local.txt').write_text('WEBHOOK_ADDRESS http://127.0.0.1:55555/webhook/fortress\nWEBHOOK_KEY synthetic\n')
+        for region in group['regions']:
+            path = self.base / region['id']
+            (path / 'cfg').mkdir(parents=True)
+            (path / 'cfg' / 'config.txt').write_text('$include comms.txt\nSERVERNAME Pocket Stronghold 13\n')
+            shard_group.apply_overlays(group, region, path)
+            lines = (path / 'cfg' / 'config.txt').read_text().splitlines()
+            self.assertIn('WEBHOOK_ADDRESS http://127.0.0.1:55555/webhook/fortress', lines, region['id'])
+            self.assertIn('WEBHOOK_KEY synthetic', lines, region['id'])
+            self.assertFalse((path / 'config' / 'config.txt').exists(), 'nothing is written to Civ13\'s config path')
+
     def test_the_lobby_is_the_version_authority_even_when_the_group_does_not_save(self):
         self.assertEqual('lobby', shard_group.version_authority(self.load(persistent=False)))
 

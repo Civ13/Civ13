@@ -2987,11 +2987,11 @@ SUITES = {
             'tests/animal_harvest/action_admission_probe.dm')},
     # Offline injected transport and temporary wiki fixtures. Shared production
     # inputs remain shared so they do not suppress other suites' fallback.
-    # test_wiki_answers reads the guide copies shipped under UI/player-help-wiki
-    # and the question set; both belong to this suite alone.
+    # test_wiki_answers reads the wiki guides under wiki/src and the question
+    # set; both belong to this suite alone (wiki.yml also runs it).
     'help_wiki_guides': {'files': ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
                                    'tests/player_help/test_hillclimb_eval.py'),
-        'paths': ('UI/player-help-wiki/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
+        'paths': ('wiki/src/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
             'code/game/mob/living/carbon/human/shit_piss.dm',
             'code/game/mob/living/carbon/human/emotes/emote.dm',
             'code/modules/reagents/reagent_containers/glass.dm',
@@ -3533,7 +3533,8 @@ SUITES = {
         'icons/obj/furniture_upholstery.dmi', 'tests/primitive_woodworking/source_adapter.py',
         'code/modules/persistence/functions.dm', 'code/modules/reagents/reagent_containers/food.dm'),
         'shared_paths': ('code/game/objects/structures/table.dm', 'code/game/objects/structures/table_rack.dm',
-                         'icons/obj/objects.dmi', 'icons/obj/structures.dmi', 'tools/dmi/__init__.py')},
+                         'icons/obj/objects.dmi', 'icons/obj/structures.dmi', 'tools/dmi/__init__.py'),
+        'timeout': 120},  # ran 29.8 s against the 30 s default on 2026-12-19
     'dictionary': {'files': ('tests/dictionary_era/test_sources.py',
                              'tests/dictionary_era/test_slang_content.py',
                              'tests/dictionary_era/test_corpus.py'), 'paths': (
@@ -4233,6 +4234,14 @@ SUITES = {
             'code/modules/multiz/loft_storeys.dm',
             'code/modules/1713/weather_chunks.dm',
             'code/_onclick/hud/plane_master.dm')},
+    # The Art of the Deal economy: disk payouts, two-company swaps, death scoring.
+    'aotd_economy': {'files': ('tests/aotd_economy/test_deal_economy.py',),
+        'paths': ('tests/aotd_economy/',),
+        'shared_paths': ('code/game/objects/map_metadata/the_art_of_the_deal.dm',
+                         'code/modules/1713/computers/computers_objects.dm',
+                         'code/game/mob/living/carbon/human/death.dm',
+                         'code/game/mob/living/carbon/human/human_defense.dm',
+                         'code/modules/1713/computers/programs.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

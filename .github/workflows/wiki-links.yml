@@ -1,0 +1,81 @@
+name: Wiki external link check
+
+# Advisory weekly sweep of every external link in wiki/src/. Local links and
+# anchors are enforced by wiki/scripts/check_player_guides.py in wiki.yml;
+# this job never fails and reports to the run summary and one rolling issue.
+
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/wiki-links.yml
+      - wiki/scripts/test_external_links.py
+      - wiki/src/SUMMARY.md
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@ab6895351a88b908e96a4697860d4ffea5e57dbe # v2.87.27
+        with:
+          tool: lychee@0.24.2
+      - name: Check external-link reporting boundaries
+        working-directory: wiki
+        run: python3 scripts/test_external_links.py
+
+  links:
+    if: github.repository == 'Civ13/Civ13' && github.event_name != 'pull_request'
+    needs: regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    defaults:
+      run:
+        working-directory: wiki
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Restore link cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: wiki/.lycheecache
+          key: lychee-${{ github.run_id }}
+          restore-keys: lychee-
+      # SUMMARY's empty destinations are intentional mdBook group headings.
+      # nav.py validates local destinations; the regression guards against
+      # hiding future external destinations in this excluded file.
+      - name: Check links
+        id: lychee
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          workingDirectory: wiki
+          args: --cache --max-cache-age 7d --scheme https --scheme http --max-concurrency 4 --accept 200..=299,403,429 --exclude-path src/Full_Crafting_List.md --exclude-path src/SUMMARY.md 'src/**/*.md' README.md CONTRIBUTING.md
+          lycheeVersion: v0.24.2
+          fail: false
+          output: lychee.md
+      - name: Summarize
+        run: cat lychee.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Open or update the broken-links issue
+        if: steps.lychee.outputs.exit_code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number="$(gh issue list --state open --search 'Broken wiki links in:title' --json number,title --jq '[.[] | select(.title == "Broken wiki links")][0].number')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file lychee.md
+            echo "Updated issue #$number" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh issue create --title "Broken wiki links" --body-file lychee.md
+          fi

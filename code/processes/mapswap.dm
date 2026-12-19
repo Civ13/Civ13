@@ -262,6 +262,7 @@
 				MAP_HOSTAGES = 0,
 				MAP_SYRIA = 6,
 				MAP_CAPITOL_HILL = 6,
+				MAP_THE_ART_OF_THE_DEAL = 8,
 			)
 		if ("Fiction")
 			. = list(

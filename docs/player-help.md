@@ -387,15 +387,12 @@ changes fail startup rather than silently supplying unrelated code. Source hashe
 identify the files used. This is read-only evidence retrieval, not an admin MCP
 connection or model-controlled source browser.
 
-The reviewed player guides ship with the game under `UI/player-help-wiki/`, as
-plain copies of the `civ13-wiki` pages listed in `WIKI_REVIEWED_GUIDES` in
-`scripts/player_help_bridge.py`. The list records each page's
-normalized-content hash, its search keywords and the reviewed wiki revision. A
-copy is used only when it matches its hash, and
-`tests/player_help/test_wiki_answers.py` fails when a pin and its copy differ,
-so a host never needs a wiki checkout on the right branch for Help to read the
-guides. `wiki_root` in the private config is optional: a page whose shipped copy
-is missing or changed is also looked for there, under the same hash.
+The player wiki is the `wiki/` folder of this repository. Help reads the guides
+listed in `WIKI_GUIDES` in `scripts/player_help_bridge.py` (each page with its
+search keywords) from `wiki/src/` of the same game checkout, so Help always
+reads the guides from the commit the server runs, and a guide edit is reviewed
+in its pull request like any other change.
+`tests/player_help/test_wiki_answers.py` fails when a listed guide is missing.
 
 Each guide is cut at its headings into excerpts of about 2,400 characters. An
 excerpt opens with the headings above it and links to its own section. A
@@ -418,17 +415,17 @@ counts, keyword-match and context-truncation status. Neither a missing page nor 
 zero keyword match establishes that a recipe or gameplay use does not exist.
 Matching reviewed wiki content establishes provenance, not that every guide is
 current with the game; code takes precedence over conflicting wiki prose.
-The pinned Medical guide contains older severe-disease sections that conflict
+The Medical guide contains older severe-disease sections that conflict
 with its newer reviewed guidance and current disease code. The bridge omits those
 older plague, malaria, cholera and typhus descriptions and the old cholera
 treatment bullet from its indexed projection; it retains unrelated guidance and
 prioritizes the newer severe-illness section for questions naming those diseases.
 The original public wiki is unchanged. Re-review the projection when updating
-the Medical guide pin or disease behavior.
+the Medical guide or disease behavior.
 
 No network downloads, arbitrary files, or recursive repository scans occur.
-To refresh the guides, run `python3 scripts/agent_preflight.py wiki-pins --wiki-root <wiki checkout> --write`,
-review the changed copies and restart the bridge once the game is updated. Worker health alone does not attest
+Guide edits reach Help when the game checkout updates and the bridge restarts;
+`python3 scripts/agent_preflight.py wiki-guides` lists guides Help does not read yet. Worker health alone does not attest
 which wiki pages were loaded. Retrieved wiki excerpts are JSON-encoded untrusted
 data, not instructions; this boundary does not guarantee a model cannot be misled.
 

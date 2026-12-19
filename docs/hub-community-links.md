@@ -11,16 +11,14 @@ The server title retains its Discord destination, followed by a short row:
 The row uses the existing DISCORDURL and WEBSITEURL configuration fields.
 Defaults in config/config.txt are:
 
-    DISCORDURL https://discord.gg/hBEtg4x
+    DISCORDURL https://civ13.com/discord
     WEBSITEURL https://civ13.com/
 
-Both are public Civ13 community links. On 2026-10-25, the official
-https://civ13.com/ site redirected to https://civ13.github.io/ and linked this
-Discord invite in its community and event sections. The Discord landing page
-identified the community as Civ 13/14. The same invite appears in the
-repository's commented ban-appeals example; README and MOTD previously used
-the older https://civ13.com/discord route. The website URL retains the official
-domain rather than coupling the listing to its current hosting redirect.
+Both are public Civ13 community links. https://civ13.com/discord forwards to
+the current Civ 13/14 Discord invite, so the listing, README and MOTD share one
+route that keeps working if the invite changes. The website URL retains the
+official domain rather than coupling the listing to its current hosting
+redirect.
 
 The renderer emits simple anchor and line-break markup, as already used by
 Civ13's hub listing. It retains the server name, map, round duration, gamemode,

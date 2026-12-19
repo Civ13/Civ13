@@ -28,6 +28,7 @@ obj/item/weapon/gun/projectile/ancient
 	var/lighted = FALSE
 	var/gunpowder = FALSE
 	var/bullet = FALSE
+	var/one_handed = FALSE // fires with the other hand full
 	gtype = "rifle"
 	accuracy = 5
 
@@ -76,8 +77,8 @@ obj/item/weapon/gun/projectile/ancient/matchlock
 obj/item/weapon/gun/projectile/ancient/jezailmatchlock
 	name = "Jezail matchlock musket"
 	desc = "An Arabic musket using the matchlock system, where lighted match acts as the fuse, activated by a trigger."
-	icon_state = "matchlock"
-	item_state = "matchlock_jezail"
+	icon_state = "matchlock_jezail"
+	item_state = "matchlock"
 	attachment_slots = ATTACH_IRONSIGHTS
 	fire_delay = 3.2
 	shake_strength = 2.8
@@ -90,6 +91,107 @@ obj/item/weapon/gun/projectile/ancient/tanegashima
 	attachment_slots = ATTACH_IRONSIGHTS
 	fire_delay = 3
 	shake_strength = 3
+
+obj/item/weapon/gun/projectile/ancient/matchlock/arquebus
+	name = "matchlock arquebus"
+	desc = "A light matchlock long gun. The burning match drops into the pan when the trigger is pulled."
+	icon_state = "matchlock_arquebus"
+	item_state = "arquebus"
+
+obj/item/weapon/gun/projectile/ancient/matchlock/arquebus/forkrest
+	name = "rested matchlock arquebus"
+	desc = "A matchlock arquebus with a forked rest to prop the barrel on. Steadier to aim, slower to carry."
+	icon_state = "matchlock_arquebus_forkrest"
+	accuracy = 6
+	move_delay = 6
+
+obj/item/weapon/gun/projectile/ancient/matchlock/caliver
+	name = "caliver"
+	desc = "A matchlock musket made to one standard bore, so one size of ball fits every caliver."
+	icon_state = "matchlock_caliver"
+
+obj/item/weapon/gun/projectile/ancient/matchlock/musketoon
+	name = "matchlock musketoon"
+	desc = "A short matchlock musket for riders and boat crews. Handier to carry, less accurate."
+	icon_state = "matchlock_musketoon"
+	item_state = "musketoon"
+	w_class = ITEM_SIZE_LARGE
+	accuracy = 4
+	move_delay = 4
+
+obj/item/weapon/gun/projectile/ancient/matchlock/carabine
+	name = "matchlock pistol"
+	desc = "A short matchlock pistol that fires with one hand."
+	icon_state = "matchlock_carabine"
+	item_state = "pistol"
+	w_class = ITEM_SIZE_SMALL
+	slot_flags = SLOT_HOLSTER|SLOT_POCKET|SLOT_BELT
+	gun_type = GUN_TYPE_PISTOL
+	stat = "pistol"
+	gtype = "pistol"
+	KD_chance = KD_CHANCE_LOW
+	one_handed = TRUE
+	accuracy = 3
+	move_delay = 3
+	shake_strength = 2
+
+obj/item/weapon/gun/projectile/ancient/matchlock/handgonne
+	name = "matchlock handgonne"
+	desc = "A small hand cannon fitted with a matchlock, light enough to fire with one hand."
+	icon_state = "matchlock_handgonne"
+	item_state = "pistol"
+	w_class = ITEM_SIZE_SMALL
+	slot_flags = SLOT_HOLSTER|SLOT_POCKET|SLOT_BELT
+	gun_type = GUN_TYPE_PISTOL
+	stat = "pistol"
+	gtype = "pistol"
+	KD_chance = KD_CHANCE_LOW
+	one_handed = TRUE
+	accuracy = 3
+	move_delay = 3
+	shake_strength = 2
+
+obj/item/weapon/gun/projectile/ancient/matchlock/istinggar
+	name = "istinggar"
+	desc = "A matchlock musket of the Malay world, long in the barrel with a curved butt."
+	icon_state = "istinggar"
+
+obj/item/weapon/gun/projectile/ancient/matchlock/huochai
+	name = "huochai shouqiang"
+	desc = "A Chinese matchlock hand gun, its match held in a serpentine over the pan."
+	icon_state = "huochai_shougiang"
+	item_state = "pistol"
+	w_class = ITEM_SIZE_SMALL
+	slot_flags = SLOT_HOLSTER|SLOT_POCKET|SLOT_BELT
+	gun_type = GUN_TYPE_PISTOL
+	stat = "pistol"
+	gtype = "pistol"
+	KD_chance = KD_CHANCE_LOW
+	one_handed = TRUE
+	accuracy = 3
+	move_delay = 3
+	shake_strength = 2
+
+obj/item/weapon/gun/projectile/ancient/tanegashima/hinawaju
+	name = "hinawaju"
+	desc = "A long Japanese matchlock musket, the foot soldier's tanegashima."
+	icon_state = "tanegashima_hinawaju"
+
+obj/item/weapon/gun/projectile/ancient/tanegashima/bajozutsu
+	name = "bajozutsu"
+	desc = "A Japanese matchlock horse pistol, fired with one hand from the saddle."
+	icon_state = "tanegashima_bajozutsu"
+	item_state = "pistol"
+	w_class = ITEM_SIZE_SMALL
+	slot_flags = SLOT_HOLSTER|SLOT_POCKET|SLOT_BELT
+	gun_type = GUN_TYPE_PISTOL
+	stat = "pistol"
+	gtype = "pistol"
+	KD_chance = KD_CHANCE_LOW
+	one_handed = TRUE
+	accuracy = 3
+	move_delay = 3
+	shake_strength = 2
 
 /obj/item/weapon/gun/projectile/ancient/attack_self(mob/user)
 	return
@@ -197,10 +299,9 @@ obj/item/weapon/gun/projectile/ancient/tanegashima
 	loaded += C
 	if (istype(src, /obj/item/weapon/gun/projectile/ancient/firelance))
 		icon_state = "firelance1"
-	if (istype(src, /obj/item/weapon/gun/projectile/ancient/matchlock))
-		icon_state = "matchlock_cocked"
+	if (istype(src, /obj/item/weapon/gun/projectile/ancient/matchlock) || istype(src, /obj/item/weapon/gun/projectile/ancient/tanegashima))
+		icon_state = "[initial(icon_state)]_cocked"
 	if (istype(src, /obj/item/weapon/gun/projectile/ancient/tanegashima))
-		icon_state = "tanegashima_cocked"
 		lighted = TRUE
 
 /obj/item/weapon/gun/projectile/ancient/special_check(mob/user)
@@ -218,7 +319,7 @@ obj/item/weapon/gun/projectile/ancient/tanegashima
 	if (!lighted && !istype(src, /obj/item/weapon/gun/projectile/ancient/matchlock) && (/obj/item/weapon/gun/projectile/ancient/tanegashima))
 		to_chat(user, "<span class='warning'>You can't fire \the [src] without lighting it!</span>")
 		return FALSE
-	if (!(user.has_empty_hand(both = FALSE)) && istype(src, /obj/item/weapon/gun/projectile/ancient/matchlock) && (/obj/item/weapon/gun/projectile/ancient/tanegashima))
+	if (!one_handed && !(user.has_empty_hand(both = FALSE)) && istype(src, /obj/item/weapon/gun/projectile/ancient/matchlock) && (/obj/item/weapon/gun/projectile/ancient/tanegashima))
 		to_chat(user, "<span class='warning'>You need both hands to fire \the [src]!</span>")
 		return FALSE
 	return ..()
@@ -235,10 +336,8 @@ obj/item/weapon/gun/projectile/ancient/tanegashima
 	bullet = FALSE
 	if (istype(src, /obj/item/weapon/gun/projectile/ancient/firelance))
 		icon_state = "firelance0"
-	if (istype(src, /obj/item/weapon/gun/projectile/ancient/matchlock))
-		icon_state = "matchlock"
-	if (istype(src, /obj/item/weapon/gun/projectile/ancient/tanegashima))
-		icon_state = "tanegashima"
+	if (istype(src, /obj/item/weapon/gun/projectile/ancient/matchlock) || istype(src, /obj/item/weapon/gun/projectile/ancient/tanegashima))
+		icon_state = initial(icon_state)
 	spawn (1)
 		new/obj/effect/effect/smoke/chem(get_step(src, dir))
 	spawn (5)

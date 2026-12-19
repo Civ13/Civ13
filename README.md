@@ -13,7 +13,7 @@ survival worlds as well as round-based combat (TDM) maps and game modes.
 
 - **Discord:** [![discord](https://discordapp.com/api/guilds/468979034571931648/widget.png)](https://civ13.com/discord)
 - **Website:** https://civ13.com/
-- **Player wiki:** https://civ13.github.io/civ13-wiki ([source](https://github.com/Civ13/civ13-wiki))
+- **Player wiki:** https://civ13.github.io/civ13-wiki ([source](wiki/))
 
 ## Playing
 
@@ -219,8 +219,8 @@ Deeper notes live in the scoped guides:
   [procedural maps](docs/procedural-maps.md) and the
   [liminal room tool](tools/liminal_maps/README.md).
 - **Source API docs:** [docs/api/README.md](docs/api/README.md).
-- **Player guides:** update the [wiki](https://github.com/Civ13/civ13-wiki) once
-  a player-facing feature is merged and live.
+- **Player guides:** the [player wiki](wiki/README.md) lives in `wiki/`; update a
+  feature's guide in the same PR when you can.
 - **Scene capture:** [cloud-rendered stills](docs/cloud-rendering.md).
 
 ## License

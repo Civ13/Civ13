@@ -2,7 +2,7 @@
 
 Shared pieces for native probes (`tests/**/probe.dm` and friends).
 
-## Dream Seeker clients: hidden desktop first
+## Dream Seeker clients: out of sight
 
 A runner that connects a real Dream Seeker client starts it through
 `client_desktop.py`, never with a bare `subprocess.Popen`:
@@ -15,21 +15,35 @@ with client_desktop.ClientDesktop.from_args(args) as desk:
     shot = desk.capture(client.pid, output / 'shots' / 'start.png')   # PNG + raw pixels
 ```
 
-- The client opens on a hidden desktop of its own, so nothing appears on the
-  maintainer's screen or takes focus. Captures use PrintWindow, which works
-  there with hardware graphics on.
+- `--client-desktop offscreen` (the default, also `auto` and
+  `CIV13_CLIENT_DESKTOP`): the client runs on the real desktop, so it draws
+  exactly what a player sees, but every window of the step is made transparent
+  and taskbar-less while still hidden, parked past the right edge of all
+  monitors, and never activated. Captures use PrintWindow, which reads the
+  parked window. "Maximised" means the primary screen's size, still parked.
+  One limit: changes to another program's window land only when it is free,
+  so as Dream Seeker first opens, its main window can be on screen for about a
+  tenth of a second before it is parked (measured on the maintainer's PC). It
+  never gets a taskbar button or focus after that.
+- `hidden`: a separate, never-shown desktop. Dream Seeker skips plane masters
+  and render targets there, which is how Civ13 draws its map, so the map comes
+  out wrong (white or flat). Use it only for checks that do not look at what the
+  map draws.
+- `visible`: the old behaviour, a normal window on screen.
 - Cleanup after every step: closing the `ClientDesktop` kills everything it
-  launched (one kill-on-close Job), frees the desktop, and removes the folders
-  Dream Seeker added under `Documents\BYOND\cache` during the step
-  (`--keep-client-cache` keeps them).
-- `--client-desktop auto` (default, or `CIV13_CLIENT_DESKTOP`) falls back to the
-  visible desktop where a hidden one cannot be made; `hidden` fails instead;
-  `visible` is the old behaviour.
-- Whether hidden captures match visible ones on a machine:
-  `py -3 tests/probe_support/client_desktop_check.py --byond-bin <bin>`
-  (passed on the maintainer's PC 2026-12-19, BYOND 516.1690: identical colour mix).
+  launched (one kill-on-close Job), frees the hidden desktop if any, and
+  removes the folders Dream Seeker added under `Documents\BYOND\cache` during
+  the step (`--keep-client-cache` keeps them).
+- Scratch data the step makes (a copied save, a run folder) goes through
+  `desk.own(path)`: it is removed when the step closes, after the client and
+  server are gone, and whatever could not be removed is logged and listed in
+  `desk.leftovers` so the runner can report it. Keep evidence out of it.
+- Which modes match a visible client on a machine:
+  `py -3 tests/probe_support/client_desktop_check.py --byond-bin <bin>`. On the
+  maintainer's PC (2026-12-19, BYOND 516.1690) offscreen matched visible in all
+  captures of a plane-master scene and hidden did not.
 - Screen recorders (ffmpeg `gdigrab`) and full-screen `BitBlt` timing see only
-  the visible desktop. Those runners stay on it and are listed, with the
+  what is on a monitor. Those runners stay visible and are listed, with the
   reason, in `test_client_desktop.py`, which fails for any new runner that
   starts Dream Seeker directly.
 
