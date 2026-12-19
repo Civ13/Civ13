@@ -341,7 +341,14 @@ if assembly:
         line=assembly[:match.start()].count('\n')+1
         gate='Gunsmithing research; era 3-4 (later eras too on persistent worlds); held active input and nearby/held target; matching barrel and loaded mechanism required; production action rechecks; pistol 20 ticks, musket 30 ticks per attachment.'
         add('Attach '+label(stock)+' barrel','Flintlock assembly',[(stock,1),(barrel[1],1)],[(partial,1)],assembly_path,line,gate,body)
-        add('Finish Flintlock '+label(stock)+' assembly','Flintlock assembly',[(partial,1),(loaded,1)],[(gun[1],1)],assembly_path,line,gate+' Optional component route; legacy direct anvil route remains separate.',body)
+        # patterns(): the finished guns a stock can be made into, chosen when the mechanism goes on.
+        pat=re.search(r'^'+re.escape(stock)+r'/patterns\(\)\s*\n((?:\t[^\n]*\n|\n)*)',assembly,re.M)
+        guns=re.findall(r'"([^"]+)"\s*=\s*(/obj/[^\s,)]+)',pat[1]) if pat else []
+        if not guns:
+            guns=[(label(stock),gun[1])]
+        for pattern,gun_path in guns:
+            title='Finish Flintlock '+label(stock)+' assembly' if gun_path==gun[1] else 'Finish Flintlock '+label(stock)+' assembly as '+pattern
+            add(title,'Flintlock assembly',[(partial,1),(loaded,1)],[(gun_path,1)],assembly_path,line,gate+' Optional component route; legacy direct anvil route remains separate. The smith picks the pattern when fitting the mechanism.',body)
     rock_path='code/game/objects/structures/rocks.dm'
     rock=uncomment(files.get(rock_path,''))
     if 'var/obj/item/weapon/flint/newflint = new/obj/item/weapon/flint' in rock:

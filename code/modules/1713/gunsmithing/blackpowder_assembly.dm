@@ -96,6 +96,40 @@
 	to_chat(H, SPAN_NOTICE("You insert the sharpened flint."))
 	return TRUE
 
+/// Returns the finished guns this stock can be made into, by pattern name.
+/obj/item/blackpowder_part/stock/proc/patterns()
+	var/obj/item/G = gun_type
+	return list("[initial(G.name)]" = gun_type)
+
+/obj/item/blackpowder_part/stock/pistol/patterns()
+	return list(
+		"flintlock pistol" = /obj/item/weapon/gun/projectile/flintlock/pistol,
+		"Harpers Ferry pistol" = /obj/item/weapon/gun/projectile/flintlock/pistol/harpersferry,
+		"double-barrel pistol" = /obj/item/weapon/gun/projectile/flintlock/pistol/doublebarrel)
+
+/obj/item/blackpowder_part/stock/musket/patterns()
+	return list(
+		"flintlock musket" = /obj/item/weapon/gun/projectile/flintlock/musket,
+		"flintlock arquebus" = /obj/item/weapon/gun/projectile/flintlock/musket/arquebus,
+		"rested flintlock arquebus" = /obj/item/weapon/gun/projectile/flintlock/musket/arquebus/forkrest,
+		"miquelet musket" = /obj/item/weapon/gun/projectile/flintlock/musket/miquelet,
+		"miquelet musketoon" = /obj/item/weapon/gun/projectile/flintlock/musketoon/miquelet,
+		"dragoon musketoon" = /obj/item/weapon/gun/projectile/flintlock/musketoon/dragoon)
+
+/// Asks H which pattern to finish the gun as. Returns its type, or null when H cancels.
+/obj/item/blackpowder_part/stock/proc/choose_pattern(mob/living/human/H)
+	var/list/P = patterns()
+	if (P.len < 2)
+		return P[P[1]]
+	var/list/names = list()
+	for (var/name in P)
+		names += name
+	names += "Cancel"
+	var/choice = WWinput(H, "Which pattern of gun?", "Flintlock", P[1], names)
+	if (!(choice in P))
+		return null
+	return P[choice]
+
 /obj/item/blackpowder_part/stock/proc/compatible_part(obj/item/blackpowder_part/P)
 	if (QDELETED(P) || P.assembly_consumed)
 		return FALSE
@@ -113,6 +147,11 @@
 	if (P.assembly_busy || !compatible_part(P))
 		return FALSE
 	var/expected_stage = barrel_attached
+	var/finished_type = gun_type
+	if (expected_stage)
+		finished_type = choose_pattern(H)
+		if (!finished_type || !assembly_access(P, H) || assembly_busy || P.assembly_busy || !compatible_part(P))
+			return FALSE
 	assembly_busy = TRUE
 	P.assembly_busy = TRUE
 	to_chat(H, SPAN_NOTICE("You begin attaching [P.name] to [name]."))
@@ -134,7 +173,7 @@
 		assembly_busy = FALSE
 		return TRUE
 	assembly_consumed = TRUE
-	var/obj/item/weapon/gun/projectile/flintlock/G = new gun_type(get_turf(H))
+	var/obj/item/weapon/gun/projectile/flintlock/G = new finished_type(get_turf(H))
 	if (loc == H)
 		H.drop_from_inventory(src)
 	qdel(src)
