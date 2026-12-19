@@ -116,9 +116,7 @@
 					else
 						map.scores[H.civilization] += 100
 						map.give_stock_points(H.civilization,100)
-						var/obj/item/stack/money/dollar/DLR = new/obj/item/stack/money/dollar(loc)
-						DLR.amount = 40
-						DLR.update_icon()
+						aotd_pay_dollars(loc, 100)
 						D.used = TRUE
 						qdel(D)
 						spawn(1)
@@ -131,7 +129,7 @@
 						D.used = TRUE
 						qdel(D)
 						spawn(1)
-							WWalert(H,"This is a fake disk! Since you exchanged it with a fake disk too, both factions lose 400 points.", "Fake Disk")
+							WWalert(H,"This is a fake disk, swapped for your own fake. You lose 400 points.", "Fake Disk")
 
 
 				if (1)
@@ -139,30 +137,26 @@
 						D.used = TRUE
 						qdel(D)
 						spawn(1)
-							WWalert(H,"This is a fake disk! Since you exchanged it with a real disk, you gain nothing and the other faction gains 500 dollars and 500 points.", "Fake Disk")
+							WWalert(H,"This is a fake disk, swapped for your real one. You gain nothing.", "Fake Disk")
 
 					else
 						map.scores[H.civilization] += 500
 						map.give_stock_points(H.civilization,500)
-						var/obj/item/stack/money/dollar/DLR = new/obj/item/stack/money/dollar(loc)
-						DLR.amount = 100
-						DLR.update_icon()
+						aotd_pay_dollars(loc, 500)
 						D.used = TRUE
 						qdel(D)
 						spawn(1)
-							WWalert(H,"This is a real disk! Since you exchanged it with a fake disk, you gain 500 dollars, 500 points and the other faction gains nothing.", "Real Disk")
+							WWalert(H,"This is a real disk, swapped for a fake. You gain 500 dollars and 500 points.", "Real Disk")
 
 				if (2)
 					if (!D.fake)
 						map.scores[H.civilization] += 200
 						map.give_stock_points(H.civilization,200)
-						var/obj/item/stack/money/dollar/DLR = new/obj/item/stack/money/dollar(loc)
-						DLR.amount = 40
-						DLR.update_icon()
+						aotd_pay_dollars(loc, 200)
 						D.used = TRUE
 						qdel(D)
 						spawn(1)
-							WWalert(H,"This is a real disk! Since you exchanged it with a real disk too, both factions gain 200 dollars and 200 points.", "Real Disk")
+							WWalert(H,"This is a real disk, swapped for a real one. You gain 200 dollars and 200 points.", "Real Disk")
 
 
 //////////////////////////////////////////////////////////////
@@ -265,7 +259,7 @@
 	var/fake = FALSE
 	var/used = FALSE
 	var/faction = null
-	var/exchange_state = -1 //-1 inactive, 1-both fake, 2-one is real, 3-both real
+	var/exchange_state = -1 //-1 inactive, 0 both fake, 1 one fake, 2 both real
 	var/datum/program/program
 	
 /obj/item/weapon/disk/examine(mob/user)
@@ -294,7 +288,7 @@
 			to_chat(H, "\The [src] has already been used and wiped.")
 			return
 		else if (D.used)
-			to_chat(H, "\The [src] has already been used and wiped.")
+			to_chat(H, "\The [D] has already been used and wiped.")
 			return
 		else if (src.exchange_state != -1 && D.exchange_state != -1)
 			visible_message("<big><font color='red'>Both disks are already active.</font></big>")
@@ -304,6 +298,10 @@
 			return
 		else if (D.exchange_state != -1)
 			visible_message("<big><font color='yellow'>\The [D] has already been activated.</font></big>")
+			return
+		var/missing = aotd_missing_swap_party(H, src, D)
+		if (missing)
+			to_chat(H, SPAN_WARNING(missing))
 			return
 
 		if (D.fake && src.fake) //both fake

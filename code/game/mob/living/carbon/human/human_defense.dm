@@ -127,7 +127,7 @@ bullet_act
 					SW2.reason = reason
 					map.pending_warrants += SW2
 					SW2.forceMove(null)
-					if (H.original_job_title != "Legal Businessman")
+					if (H.original_job_title != "Legitimate Business")
 						global_broadcast(FREQP,"<big>Attention, a warrant has been issued for [SW2.tgt], working for [SW2.tgtcmp], please detain the suspect as soon as possible.</big>")
 					else
 						global_broadcast(FREQP,"<big>Attention, a warrant has been issued for [SW2.tgt], please detain the suspect as soon as possible.</big>")
@@ -199,7 +199,7 @@ bullet_act
 					SW2.reason = reason
 					map.pending_warrants += SW2
 					SW2.forceMove(null)
-					if (Huser.original_job_title != "Legal Businessman")
+					if (Huser.original_job_title != "Legitimate Business")
 						global_broadcast(FREQP,"<big>Attention, a warrant has been issued for [SW2.tgt], working for [SW2.tgtcmp], please detain the suspect as soon as possible.</big>")
 					else
 						global_broadcast(FREQP,"<big>Attention, a warrant has been issued for [SW2.tgt], please detain the suspect as soon as possible.</big>")
