@@ -111,7 +111,7 @@ A **safety tether** (1 steel) clips you to a handhold: use it beside one to clip
 - **Flying a pod.** A pod turns to any angle and drifts smoothly; space has no drag, so it keeps drifting until you brake. Use the pod (or the steward console's **Steer a module pod**) to open its **docking view**, and turn to a heading, push or brake from there. With magboots switched on you can instead choose **Clamp on** and fly it yourself: forward pushes, back brakes, left and right turn, **Ctrl** with the left or right arrow slides the pod sideways without turning it, and resist lets go. Every push, brake and turn burns rocket propellant from its 60-unit tank. A pod that bumps into something stops and is damaged, so don't use it as a ram.
 - **Docking view.** The window shows a scope of the hulls around the pod with a marked dock box, and reads range, closing speed, offset east and north, drift, heading and propellant (a tile is a metre). Pick which docking site to read against from the list. A row of lamps shows what a hard dock still needs: at rest, square, on its tile, lined up, steady and clear. Push with the buttons, the arrow keys or WASD; Q and E turn, space brakes and F switches to fine pushes.
 - **Instrument panel.** While you are clamped on, a small panel on screen shows propellant, a compass with the pod's nose and its drift, range to the nearest site and a docking lamp that goes from red through amber to green. Its buttons push ahead, turn, brake and open the docking view.
-- **The sky.** While you ride a pod, or stand aboard a station that has turned off its facing, the stars, sun and the world below turn around you and a small compass at the top of the screen shows your heading. You can switch this off in your preferences (**Turning sky and compass in orbit**).
+- **The sky.** While you ride a pod, or stand aboard a station that has turned off its facing, the stars, sun and the world below turn around you and a small compass at the top of the screen shows your heading. Far-off asteroids drift across the sky, each turning at its own speed; they are only scenery. You can switch this off in your preferences (**Turning sky and compass in orbit**).
 - **Decks.** A **node module kit** (70 steel) used on a node's open deck hatch builds a new deck above or below, with a node at the same spot. A station can have three decks above its main deck and two below. Climb between decks through open deck hatches on both sides; with both open, the two decks share air. Carry power between decks with **cable risers**.
 - **Modules on a deck.** Stand on an upper or lower deck and use a module kit to unfold it there. Every module on a deck must stand right over (or under) a module of the deck nearer the main deck, so a deck never hangs out over open space. Airlocks only go on the main deck, where they open to space. A deck module folds back into its kit, with its furniture packed inside, once nothing rests on it.
 - **Sectors (from 2026).** Your station's space is a square area of orbit. Stand within 4 tiles of an edge that faces open space and use a **sector beacon** (15 electronics) to claim the area beyond it. Your areas join into one: walk across, run cable across and build modules across the line.
@@ -157,6 +157,15 @@ Now and then a small asteroid drifts past your station, and the crew is told whe
 - **Mine it.** Hit it with a pickaxe or jackhammer. Each swing frees a few lumps of iron ore, copper ore or water ice, and sometimes silver or gold. Worked out, it crumbles to dust.
 
 A station has at most two asteroids nearby at a time, and they only arrive while someone is playing.
+
+### Asteroid fields and large asteroids
+
+A spacecraft's sensors find more places to mine out in orbit. Once found, they stay on the helm's chart, and you can lay a course to them:
+
+- **Asteroid fields** are scatters of small asteroids that hold their place, so they need no tether. Mine them the same way.
+- **Large asteroids** are single rocks about twenty metres across. Their ground is solid, so you can walk all over one in a pressure suit without drifting off. There is no air on it, and it is as cold as open space. Ore veins show in the rock: iron, copper, water ice, and sometimes silver or gold. Hit a vein with a pickaxe or jackhammer to break off a few lumps a swing until it runs out. A regolith drill rig set up on the rock also brings up ore while it has power.
+
+Both are there only while someone visits. Some minutes after the last ship and the last person leave, they are gone until the next visit. Anything left behind on them goes too. A large asteroid keeps its shape, but its veins are new each time you come back.
 
 ## Defending a station
 
