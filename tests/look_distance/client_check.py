@@ -22,6 +22,10 @@ import time
 import uuid
 import zlib
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'probe_support'))
+import client_desktop  # noqa: E402  Dream Seeker on a hidden desktop
+
+
 REQUIRED_CHECKS = ('stages_recorded',)
 REQUIRED_SHOTS = ('1_standing', '2_look_north', '3_look_east', '4_tree_top', '5_tree_look_north', '7_final')
 PROBE_INCLUDE = '\n#include "tests\\look_distance\\client_probe.dm"\n'
@@ -71,69 +75,13 @@ def free_port():
         return probe.getsockname()[1]
 
 
-def client_window(pid):
-    """The largest visible top-level window of the client process."""
-    user32 = ctypes.windll.user32
-    found = []
-
-    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-    def visit(hwnd, _):
-        owner = ctypes.c_ulong()
-        user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(owner))
-        if owner.value == pid and user32.IsWindowVisible(ctypes.c_void_p(hwnd)):
-            rect = (ctypes.c_long * 4)()
-            user32.GetWindowRect(ctypes.c_void_p(hwnd), rect)
-            found.append(((rect[2] - rect[0]) * (rect[3] - rect[1]), hwnd, tuple(rect)))
-        return True
-
-    user32.EnumWindows(visit, None)
-    return max(found)[1:] if found else (None, None)
-
-
-def capture(pid, path):
-    """Copies the client window's screen area (what the player sees) to a PNG."""
-    user32, gdi32 = ctypes.windll.user32, ctypes.windll.gdi32
-    for name in ('GetDC', 'ReleaseDC'):
-        getattr(user32, name).restype = ctypes.c_void_p
-    for name in ('CreateCompatibleDC', 'CreateCompatibleBitmap', 'SelectObject'):
-        getattr(gdi32, name).restype = ctypes.c_void_p
-    hwnd, _ = client_window(pid)
-    if not hwnd:
-        raise RuntimeError('The Dream Seeker window was not found')
-    user32.ShowWindow(ctypes.c_void_p(hwnd), 3)  # SW_MAXIMIZE
-    user32.SetForegroundWindow(ctypes.c_void_p(hwnd))
-    time.sleep(1.5)
-    hwnd, rect = client_window(pid)
-    width, height = rect[2] - rect[0], rect[3] - rect[1]
-    if width < 200 or height < 200:
-        raise RuntimeError(f'Client window is too small to capture: {rect}')
-    # The window draws itself into the bitmap, so other windows covering it (or a
-    # refused SetForegroundWindow) cannot end up in the picture.
-    screen = user32.GetDC(None)
-    memory = gdi32.CreateCompatibleDC(ctypes.c_void_p(screen))
-    bitmap = gdi32.CreateCompatibleBitmap(ctypes.c_void_p(screen), width, height)
-    previous = gdi32.SelectObject(ctypes.c_void_p(memory), ctypes.c_void_p(bitmap))
-    try:
-        if not user32.PrintWindow(ctypes.c_void_p(hwnd), ctypes.c_void_p(memory), 2):  # PW_RENDERFULLCONTENT
-            raise RuntimeError('PrintWindow failed')
-        header = struct.pack('<IiiHHIIiiII', 40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0)
-        info = ctypes.create_string_buffer(header, 40)
-        pixels = ctypes.create_string_buffer(width * height * 4)
-        gdi32.SelectObject(ctypes.c_void_p(memory), ctypes.c_void_p(previous))
-        if gdi32.GetDIBits(ctypes.c_void_p(memory), ctypes.c_void_p(bitmap), 0, height, pixels, info, 0) != height:
-            raise RuntimeError('GetDIBits failed')
-    finally:
-        gdi32.DeleteObject(ctypes.c_void_p(bitmap))
-        gdi32.DeleteDC(ctypes.c_void_p(memory))
-        user32.ReleaseDC(None, ctypes.c_void_p(screen))
-    raw = pixels.raw
-    if len(set(raw[0:len(raw):4097])) < 4:
-        raise RuntimeError('Captured picture is blank')
-    bands = black_bands(width, height, raw)
-    temporary = path.with_suffix('.tmp')
-    temporary.write_bytes(png(width, height, raw))
-    temporary.replace(path)  # The probe waits for the finished file.
-    return {'width': width, 'height': height, 'black_share_rows': bands[0], 'black_share_columns': bands[1]}
+def capture(desk, pid, path):
+    """Copies the client window (what the player sees) to a PNG. The window draws
+    itself into the bitmap, so it works on the hidden desktop too."""
+    shot = desk.capture(pid, path)
+    bands = black_bands(shot['width'], shot['height'], shot['raw'])
+    return {'width': shot['width'], 'height': shot['height'], 'desktop': shot['desktop'],
+            'black_share_rows': bands[0], 'black_share_columns': bands[1]}
 
 
 def read_json(path):
@@ -151,6 +99,7 @@ def main():
     parser.add_argument('--config-line', action='append', default=[], help='extra line appended to the run copy of config/config.txt (e.g. DAYNIGHT_CLIENT_TINT)')
     parser.add_argument('--map', default='nomads_gaia.dmm', help='map file under maps/nomads to compile in place of Gaia')
     parser.add_argument('--deadline', type=int, default=5400, help='seconds for the whole run')
+    client_desktop.add_arguments(parser)
     args = parser.parse_args()
     if sys.platform != 'win32':
         raise SystemExit('This check needs a Windows Dream Seeker client')
@@ -168,7 +117,7 @@ def main():
     status = subprocess.check_output(['git', '-C', str(repo), 'status', '--porcelain'], text=True)
     source = repo / ('.look_client_' + uuid.uuid4().hex + '.dme')
     created = [source.with_suffix(suffix) for suffix in ('.dme', '.dmb', '.rsc', '.int', '.lk')]
-    daemon = client = None
+    daemon = client = desk = None
     captured = {}
     try:
         dme = (repo / 'civ13.dme').read_text(encoding='utf-8-sig')
@@ -212,7 +161,9 @@ def main():
                 print(f'[{round(time.monotonic() - started)} s] {phase}', flush=True)
                 last_phase = phase
             if phase == 'waiting_for_client' and client is None:
-                client = subprocess.Popen([str(args.byond_bin / 'dreamseeker.exe'), f'byond://127.0.0.1:{port}'])
+                desk = client_desktop.ClientDesktop.from_args(args).open()
+                print(f'Client desktop: {desk.mode}', flush=True)
+                client = desk.launch([str(args.byond_bin / 'dreamseeker.exe'), f'byond://127.0.0.1:{port}'])
             request = output / 'shot-request.txt'
             if client and request.exists():
                 try:
@@ -220,7 +171,7 @@ def main():
                 except PermissionError:
                     name = ''
                 if name and name not in captured:
-                    captured[name] = capture(client.pid, output / 'shots' / (name + '.png'))
+                    captured[name] = capture(desk, client.pid, output / 'shots' / (name + '.png'))
             time.sleep(0.5)
         time.sleep(3)
         result = read_json(output / 'result.json')
@@ -242,6 +193,8 @@ def main():
             if process and process.poll() is None:
                 process.kill()
                 process.wait(timeout=15)
+        if desk:
+            desk.close()  # client tree, hidden desktop and its BYOND cache folders
         for path in created:
             if path.exists():
                 path.unlink()

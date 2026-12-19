@@ -151,10 +151,25 @@ def png(width, height, bgra):
             + chunk(b'IDAT', zlib.compress(bytes(rows), 6)) + chunk(b'IEND', b''))
 
 
+def documents_dir():
+    """The user's real Documents folder; it is often redirected (OneDrive)."""
+    if os.name == 'nt':
+        guid = (c.c_ubyte * 16)(*b'\xd0\x9a\xd3\xfd\x8f\x23\xaf\x46\xad\xb4\x6c\x85\x48\x03\x69\xc7')  # FOLDERID_Documents
+        found = c.c_wchar_p()
+        shell = c.WinDLL('shell32')
+        if shell.SHGetKnownFolderPath(c.byref(guid), 0, None, c.byref(found)) == 0:
+            try:
+                return Path(found.value)
+            finally:
+                c.windll.ole32.CoTaskMemFree(found)
+    home = os.environ.get('USERPROFILE')
+    return Path(home) / 'Documents' if home else None
+
+
 def byond_cache_dir():
     """Documents\\BYOND\\cache, where Dream Seeker unpacks each server's resources."""
-    home = os.environ.get('USERPROFILE')
-    return Path(home) / 'Documents' / 'BYOND' / 'cache' if home else None
+    documents = documents_dir()
+    return documents / 'BYOND' / 'cache' if documents else None
 
 
 class Process:
