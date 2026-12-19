@@ -1,6 +1,6 @@
 """Ask for Help finds the wiki passage that answers a player's question.
 
-Offline: the real corpus and the guide copies shipped with the game, an
+Offline: the real corpus and the guides in wiki/src of this checkout, an
 injected transport, no model. tests/player_help/wiki_eval/run.py scores the
 same questions against a live model when an operator wants answer scores.
 """
@@ -49,20 +49,17 @@ class WikiAnswerTests(unittest.TestCase):
         self.assertEqual(reply['status'], 'ok')
         return wiki_eval.plain(self.prompts[-1]), reply
 
-    def test_every_pinned_guide_ships_with_the_game(self):
-        self.assertEqual(self.status['verified_guides'], len(bridge.WIKI_REVIEWED_GUIDES))
-        self.assertEqual((self.status['missing_guides'], self.status['changed_guides']), (0, 0))
-        shipped = {str(path.relative_to(ROOT / bridge.WIKI_BUNDLE)).replace('\\', '/')
-                   for path in (ROOT / bridge.WIKI_BUNDLE).rglob('*.md')}
-        self.assertEqual(shipped, set(bridge.WIKI_REVIEWED_GUIDES))
+    def test_every_listed_guide_is_in_the_wiki(self):
+        self.assertEqual(self.status['loaded_guides'], len(bridge.WIKI_GUIDES))
+        self.assertEqual(self.status['missing_guides'], 0)
 
-    def test_question_set_quotes_the_shipped_guides(self):
+    def test_question_set_quotes_the_wiki_guides(self):
         self.assertGreaterEqual(len(QUESTIONS), 30)
         self.assertEqual(len({entry['id'] for entry in QUESTIONS}), len(QUESTIONS))
         for entry in QUESTIONS:
             if entry['page'] is None:
                 continue
-            page = (ROOT / bridge.WIKI_BUNDLE / entry['page']).read_text(encoding='utf-8')
+            page = (ROOT / bridge.WIKI_SOURCE / entry['page']).read_text(encoding='utf-8')
             with self.subTest(question=entry['id'], section=entry['section']):
                 # The section is the heading a reader would open to check the answer.
                 self.assertRegex(page, r'(?m)^#+ +' + re.escape(entry['section']) + r'\s*$')
@@ -79,7 +76,7 @@ class WikiAnswerTests(unittest.TestCase):
                 evidence, _ = self.evidence(entry['question'], index + 1, entry)
                 for marker in entry['evidence']:
                     self.assertTrue(any(option in evidence for option in options(marker)), options(marker)[0])
-                self.assertIn('https://civ13.github.io/civ13-wiki/' + entry['page'].removesuffix('.md') + '.html', evidence)
+                self.assertIn(bridge.WIKI_URL + entry['page'].removesuffix('.md') + '.html', evidence)
 
     def test_excerpts_keep_their_headings_and_section_links(self):
         source = ('# Fishing\nIntro line.\n\n## Bait\nUse raw meat.\n\n### Ice fishing\n' + 'Cut a hole in the ice. ' * 150 +
@@ -110,8 +107,8 @@ class WikiAnswerTests(unittest.TestCase):
         for entry in self.corpus:
             if entry.get('source') == 'wiki':
                 self.assertNotRegex(entry['text'], r'Persistence|[Mm]agic|\bmana\b|Quick-cast')
-        self.assertNotIn('persistence', ' '.join(aliases for _, aliases in bridge.WIKI_REVIEWED_GUIDES.values()).lower())
-        self.assertFalse(any('wizard' in relative.lower() for relative in bridge.WIKI_REVIEWED_GUIDES))
+        self.assertNotIn('persistence', ' '.join(bridge.WIKI_GUIDES.values()).lower())
+        self.assertFalse(any('wizard' in relative.lower() for relative in bridge.WIKI_GUIDES))
         # Whatever the model writes, the internal server name never reaches a player.
         self.replies.append('Persistence is the long world; on Nations RP (Persistence Beta) you keep your home.')
         _, reply = self.evidence('What is the long-running world called?', 900)

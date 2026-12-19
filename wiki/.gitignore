@@ -1,0 +1,24 @@
+_site/
+.sass-cache/
+.jekyll-cache/
+.jekyll-metadata
+workspace.code-workspace
+civ13-wiki.code-workspace
+
+# Wiki stuff
+book
+__pycache__/
+build.log
+.idea/
+
+# editor files
+.*~
+*.swp
+
+# VSCodium files
+.vscode/
+*.code-workspace
+
+# pinned toolchain installed by scripts/setup_tools.py
+tools/
+render-report/

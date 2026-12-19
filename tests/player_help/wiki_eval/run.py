@@ -17,7 +17,7 @@ Two scores, both over tests/player_help/wiki_eval/questions.json:
 README.md beside this file explains the question format and how to add one.
 
 --bridge and --game-root score another checkout's bridge and corpus, and
---wiki-root an external wiki checkout, so an old deployment can be compared.
+--wiki-root another checkout's wiki/ folder (holding src/), so an old deployment can be compared.
 """
 import argparse
 import importlib.util

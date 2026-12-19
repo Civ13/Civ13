@@ -341,17 +341,24 @@ def needs_game(paths):
     # Compilation depends on shared includes. Unknown paths compile, but do
     # not implicitly authorize running existing regression suites.
     return any(PurePosixPath(path).suffix.lower() in {'.dm', '.dme', '.dmm', '.dmi', '.rsc'} or not (
-        skill_prose(path) or path.startswith('docs/') or
+        skill_prose(path) or path.startswith('docs/') or wiki_source(path) or
         (len(PurePosixPath(path).parts) == 1 and path.endswith('.md')) or
         path == 'scripts/build-api-docs.py' or path in DOC_WORKFLOWS or non_game(path)
     ) for path in paths)
 
 
+# The player wiki (wiki/) is built by wiki.yml, which also runs the Player Help
+# tests that read it; DreamMaker never reads it.
+def wiki_source(path):
+    parts = PurePosixPath(path).parts
+    return len(parts) > 1 and parts[0] == 'wiki' and not any(part in ('', '.', '..') for part in parts)
+
+
 # Prose and repository metadata that DreamMaker never reads. Markdown under the
-# game, map, config, UI and wiki trees keeps compiling in case runtime code reads
+# game, map, config and UI trees keeps compiling in case runtime code reads
 # it; skill files outside the reviewed prose keep their conservative selection.
 NON_GAME_FILES = {'LICENSE', 'LICENSE.md', '.gitattributes', '.gitignore', '.editorconfig'}
-NON_GAME_MARKDOWN_EXCLUDED_ROOTS = {'.agents', 'code', 'maps', 'config', 'wiki', 'html', 'UI', 'tgui'}
+NON_GAME_MARKDOWN_EXCLUDED_ROOTS = {'.agents', 'code', 'maps', 'config', 'html', 'UI', 'tgui'}
 
 
 def non_game(path):

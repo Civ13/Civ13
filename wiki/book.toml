@@ -1,0 +1,51 @@
+[book]
+authors = ["Civilization 13 Team"]
+language = "en"
+multilingual = false
+src = "src"
+title = "Civilization 13 Wiki"
+description = "Guides and information regarding Civ13, a historic strategy game based on SS13."
+create-missing = false
+
+[preprocessor.admonish]
+assets_version = "3.0.1" # do not edit: managed by `mdbook-admonish install`
+command = "mdbook-admonish"
+
+[preprocessor.emojicodes]
+
+[output.html]
+additional-js = ['scripts/nav-additions.js']
+additional-css = ['theme/compiled/admonish.css', 'theme/civ13.css']
+default-theme = "navy"
+preferred-dark-theme = "navy"
+
+git-repository-url = "https://github.com/Civ13/Civ13/tree/master/wiki"
+edit-url-template = "https://github.com/Civ13/Civ13/edit/master/wiki/{path}"
+site-url = "/Civ13/wiki/"
+
+smart-punctuation = true
+no-section-label = true
+
+[output.html.search]
+enable = true
+limit-results = 20
+use-boolean-and = true
+boost-title = 3
+boost-hierarchy = 2
+boost-paragraph = 1
+expand = true
+heading-split-level = 2
+
+[output.html.print]
+enable = false
+
+[output.html.fold]
+enable = true
+level = 0
+
+[output.html.playground]
+runnable = false # sorry we arent rustpilled :(
+
+[output.linkcheck]
+traverse-parent-directories = true
+warning-policy = "ignore" # false-positives like hell with absolute links & latex, so.. cant do

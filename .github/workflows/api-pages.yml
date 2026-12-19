@@ -15,8 +15,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pages
+  group: api-pages
   cancel-in-progress: false
+# Publishes to the gh-pages branch (scripts/publish_pages.py): this workflow owns
+# everything except wiki/, which wiki.yml publishes. GitHub Pages serves that branch.
 jobs:
   build:
     if: github.repository == 'Civ13/Civ13' && (github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch')
@@ -61,8 +63,6 @@ jobs:
           git config branch.api-docs-build.remote origin
           git update-ref "refs/remotes/origin/$SOURCE_REF" HEAD
           git config branch.api-docs-build.merge "refs/heads/$SOURCE_REF"
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
-        if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || !inputs.artifact_only)
       - run: python scripts/build-api-docs.py
       - name: Check toolchain and sprite admission contracts offline
         run: python -B -m unittest discover -s tests -p 'test_byond_runtime.py' && python -B tests/test_sprite_toolchain.py
@@ -122,22 +122,34 @@ jobs:
             .ci/api-pages/
             dmdoc/crafting/compiled-sprites.*
           if-no-files-found: warn
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+      - name: Retain the site for publication
         if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || !inputs.artifact_only)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
+          name: pages-root-${{ github.sha }}-${{ github.run_id }}
           path: dmdoc
-  deploy:
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+  publish:
     if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || !inputs.artifact_only)
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts/publish_pages.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: pages-root-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/pages-root
+      - name: Publish to gh-pages (everything except wiki/)
+        run: python3 -B scripts/publish_pages.py --part root --source "$RUNNER_TEMP/pages-root"

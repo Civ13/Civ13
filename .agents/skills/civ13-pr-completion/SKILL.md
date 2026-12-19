@@ -11,9 +11,9 @@ Analysis alone is not done. If you found a valid issue in scope, fix it in
 this turn. Run `civ13-pr-preflight` before the first push; use
 `civ13-merge-and-changelog` for the `Changelog:` line and merging.
 
-Player-facing work also owes its follow-ups once merged: the civ13-wiki guide
-(`civ13-wiki-and-help-pins`), the Crafting Atlas for recipe changes, a Help
-re-pin when a pinned guide changed, and the roadmap entry on
+Player-facing work also owes its follow-ups: the guide under `wiki/src/`
+(`civ13-wiki-guides`, best in the same PR), the Crafting Atlas for recipe
+changes, and the roadmap entry on
 `Civ13/civ13.github.io` when a roadmap topic is touched (that repository's
 `roadmap-update` skill). List which apply in the PR body under
 "Follow-ups", and do them or hand them to the merger.

@@ -44,6 +44,9 @@ on:
       - Sprite review
       - Tgui frontend
       - Transfer storage
+      - Wiki
+      - Wiki external link check
+      - Wiki render previews
     types: [completed]
   workflow_dispatch:
     inputs:

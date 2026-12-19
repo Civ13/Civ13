@@ -38,25 +38,14 @@ BYOND 516.1681 rejects the DM string escape `\r`; use `ascii2text(13)` for
 carriage-return normalization. `\n` is supported. JSON-decoded CRLF test data
 must still exercise the actual native renderer, not only a Python equivalent.
 
-<!-- 2026-11-02: wiki guide re-pins -->
-Reviewed wiki guides are pinned by LF-normalized SHA-256 plus
-WIKI_REVIEWED_REVISION in scripts/player_help_bridge.py; a changed page is
-silently dropped from Help. After a civ13-wiki merge that edits a pinned guide,
-run `python3 scripts/agent_preflight.py wiki-pins --wiki-root <wiki checkout> --write`,
-review the changed pages and open a re-pin PR. Deployment also needs the
-worker's wiki_root updated and a worker restart.
-
-<!-- 2026-11-05: automated re-pins -->
-`.github/workflows/wiki-repin.yml` does that refresh automatically: the wiki's
-master push dispatches `wiki-updated` (civ13-wiki `.github/workflows/repin-dispatch.yml`,
-needs the wiki secret CIV13_DISPATCH_TOKEN), a weekly schedule and manual
-dispatch are the fallbacks. It runs `wiki-pins --write` (which now also updates
-the revision and hash literals in tests/player_help/test_wiki_guides.py), the
-focused tests, and opens or updates the rolling PR from branch
-`automation/wiki-repin`. Without the optional WIKI_REPIN_TOKEN secret GitHub
-starts no workflows on that PR, so the workflow dispatches test.yml on the
-branch itself (comparison_base = master head); those check runs attach to the
-PR head and satisfy the required aggregate.
+<!-- 2026-12-19: the wiki lives in Civ13 -->
+The player wiki moved from Civ13/civ13-wiki into `wiki/` in this repository.
+Help reads the guides listed in `WIKI_GUIDES` (path -> search keywords) in
+scripts/player_help_bridge.py straight from `wiki/src/` of the checkout it
+serves, so a guide edit reaches Help with the next server update. The old
+hash pins, the `UI/player-help-wiki/` copies, `wiki-repin.yml` and re-pin PRs
+are gone. `agent_preflight.py wiki-guides` lists guide, region and mode pages
+Help does not read yet and listed pages that went missing.
 
 <!-- 2026-11-05: field care, trails and limb states -->
 `medical_knowledge()` and `region_travel_knowledge()` in scripts/player_help_bridge.py
@@ -66,20 +55,12 @@ changed marker fails the worker at startup, so re-review the record when those
 files change. The server snapshot's body_damage rows now carry the limb states a
 player sees on self-examine (bleeding, artery_cut, tourniquet, broken, splinted);
 either a field-care question or a reported state puts the medical record first.
-`agent_preflight.py wiki-pins` also lists guide and game-mode pages that are not
-pinned yet. The Factory Automation guide from civ13-wiki#138 is not pinned until
-that PR merges; add it with aliases during the re-pin.
 
-<!-- 2026-11-22: guides ship with the game; answers scored against the wiki -->
-The live worker had verified 3 of 67 pinned guides because the host's wiki
-checkout sat on an old branch, and 47 guide, region and mode pages were never
-pinned. Every pinned page now ships as a copy under `UI/player-help-wiki/`;
-`wiki-pins --write` refreshes the hashes and the copies together and
-`test_wiki_answers.py` fails when they differ. `wiki_root` is only a fallback.
+<!-- 2026-11-22: answers scored against the wiki -->
 Excerpts are cut at headings (`wiki_chunks`), carry their heading trail and a
 section link, and are ranked by rarity-weighted matches on headings (x4), the
-guide's keyword list (x2) and text. A new guide needs a pin with keywords in
-`WIKI_REVIEWED_GUIDES`; pages in `WIKI_UNPINNED` are left out on purpose.
+guide's keyword list (x2) and text. A new guide needs an entry with keywords in
+`WIKI_GUIDES`; pages in `WIKI_UNPINNED` are left out on purpose.
 `tests/player_help/wiki_eval/` holds the question set: `run.py` scores evidence
 offline and, with `--ollama-url`, real answers. Keep hidden mechanics out:
 `WIKI_HIDDEN_LINE` drops such lines and `public_wording()` rewords the internal
