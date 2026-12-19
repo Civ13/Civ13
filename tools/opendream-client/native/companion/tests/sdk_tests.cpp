@@ -4,6 +4,7 @@
 #include "../discord_backend.hpp"
 #include <cdiscord.h>
 #include <iostream>
+#include <source_location>
 #include <stdexcept>
 using namespace civ13::social;
 namespace {
@@ -16,10 +17,25 @@ bool fail_client = false, fail_activity = false;
 Discord_Client_UpdateRichPresenceCallback callback = nullptr;
 Discord_FreeFn free_data = nullptr;
 void *data = nullptr;
-void check(bool value) {
+// Join callback registration, owned by the client until it is dropped.
+Discord_Client_ActivityJoinCallback join_cb = nullptr;
+Discord_FreeFn join_free = nullptr;
+void *join_data = nullptr;
+int parties = 0, secrets_live = 0, join_frees = 0, discord_frees = 0;
+std::string party_id, join_secret;
+int32_t party_size = 0, party_max = 0;
+bool party_set = false, secrets_set = false, desktop = false;
+void deliver_join(const std::string &value) {
+  auto *bytes = new uint8_t[value.size() + 1];
+  std::copy(value.begin(), value.end(), bytes);
+  join_cb({bytes, value.size()}, join_data);
+}
+void check(bool value,
+           std::source_location at = std::source_location::current()) {
   ++assertions;
   if (!value)
-    throw std::runtime_error("SDK ABI assertion " + std::to_string(assertions));
+    throw std::runtime_error("SDK ABI assertion " + std::to_string(assertions) +
+                             " at line " + std::to_string(at.line()));
 }
 void complete() {
   Discord_ClientResult result{new bool(successful)};
@@ -46,6 +62,14 @@ void Discord_Client_Init(Discord_Client *self) {
   ++clients;
 }
 void Discord_Client_Drop(Discord_Client *self) {
+  if (join_free) {
+    auto f = join_free;
+    join_free = nullptr;
+    join_cb = nullptr;
+    f(join_data);
+    join_data = nullptr;
+    ++join_frees;
+  }
   delete static_cast<int *>(self->opaque);
   self->opaque = nullptr;
   --clients;
@@ -54,6 +78,60 @@ void Discord_Client_SetApplicationId(Discord_Client *, uint64_t id) {
   app = id;
 }
 void Discord_Client_ClearRichPresence(Discord_Client *) { ++clears; }
+void Discord_Client_SetActivityJoinCallback(Discord_Client *,
+                                            Discord_Client_ActivityJoinCallback cb,
+                                            Discord_FreeFn f, void *d) {
+  check(join_cb == nullptr);
+  join_cb = cb;
+  join_free = f;
+  join_data = d;
+}
+void Discord_Free(void *ptr) {
+  delete[] static_cast<uint8_t *>(ptr);
+  ++discord_frees;
+}
+void Discord_ActivityParty_Init(Discord_ActivityParty *self) {
+  self->opaque = new int(1);
+  ++parties;
+}
+void Discord_ActivityParty_Drop(Discord_ActivityParty *self) {
+  delete static_cast<int *>(self->opaque);
+  self->opaque = nullptr;
+  --parties;
+}
+void Discord_ActivityParty_SetId(Discord_ActivityParty *, Discord_String value) {
+  party_id.assign(reinterpret_cast<char *>(value.ptr), value.size);
+}
+void Discord_ActivityParty_SetCurrentSize(Discord_ActivityParty *, int32_t v) {
+  party_size = v;
+}
+void Discord_ActivityParty_SetMaxSize(Discord_ActivityParty *, int32_t v) {
+  party_max = v;
+}
+void Discord_ActivitySecrets_Init(Discord_ActivitySecrets *self) {
+  self->opaque = new int(1);
+  ++secrets_live;
+}
+void Discord_ActivitySecrets_Drop(Discord_ActivitySecrets *self) {
+  delete static_cast<int *>(self->opaque);
+  self->opaque = nullptr;
+  --secrets_live;
+}
+void Discord_ActivitySecrets_SetJoin(Discord_ActivitySecrets *, Discord_String value) {
+  join_secret.assign(reinterpret_cast<char *>(value.ptr), value.size);
+}
+void Discord_Activity_SetParty(Discord_Activity *, Discord_ActivityParty *value) {
+  check(value && value->opaque);
+  party_set = true;
+}
+void Discord_Activity_SetSecrets(Discord_Activity *, Discord_ActivitySecrets *value) {
+  check(value && value->opaque);
+  secrets_set = true;
+}
+void Discord_Activity_SetSupportedPlatforms(Discord_Activity *,
+                                            Discord_ActivityGamePlatforms value) {
+  desktop = value == Discord_ActivityGamePlatforms_Desktop;
+}
 void Discord_Activity_Init(Discord_Activity *self) {
   if (fail_activity) {
     self->opaque = nullptr;
@@ -225,6 +303,47 @@ int main() {
     check(activities == 0);
     check(results == 0);
     check(data == nullptr);
+    {
+      // Join: party and secret reach the activity; a delivered secret is held
+      // once, freed with Discord_Free, and the callback userdata dies with the
+      // client.
+      DiscordBackend sdk;
+      const int frees_before = join_frees;
+      check(sdk.start(42));
+      check(join_cb != nullptr);
+      check(!sdk.take_join());
+      Activity a{"Playing Civ13", "NOMADS_GAIA on civ13.com"};
+      a.party = "civ13-official-1714";
+      a.join = "{\"v\":1,\"target\":\"official-1714\"}";
+      a.party_size = 3;
+      a.party_max = 4;
+      party_set = secrets_set = desktop = false;
+      successful = true;
+      check(sdk.publish(a));
+      check(party_set && secrets_set && desktop);
+      check(party_id == a.party && join_secret == a.join);
+      check(party_size == 3 && party_max == 4);
+      check(parties == 0 && secrets_live == 0);
+      deliver = release = true;
+      check(sdk.pump() == Result::accepted);
+      party_set = false;
+      check(sdk.publish({"plain", "activity"}));
+      check(!party_set);
+      deliver = release = true;
+      check(sdk.pump() == Result::accepted);
+      const int freed = discord_frees;
+      deliver_join("first");
+      deliver_join("latest");
+      check(discord_frees == freed + 2);
+      check(sdk.take_join() == std::optional<std::string>("latest"));
+      check(!sdk.take_join());
+      deliver_join("dropped on stop");
+      sdk.stop();
+      check(join_frees == frees_before + 1);
+      check(join_cb == nullptr);
+      check(!sdk.take_join());
+    }
+    check(clients == 0);
     {
       DiscordBackend sdk;
       Profile profile{"Civ13.com", "42", 1714};

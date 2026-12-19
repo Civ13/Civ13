@@ -51,6 +51,14 @@ bool text(const std::string &s) noexcept {
   }
   return true;
 }
+bool ascii(const std::string &s, size_t limit) noexcept {
+  if (s.empty() || s.size() > limit)
+    return false;
+  for (char c : s)
+    if (c < 0x20 || c > 0x7e)
+      return false;
+  return true;
+}
 } // namespace
 uint64_t application_id(const Profile &p) {
   if (p.application.empty() || p.application.size() > 20 ||
@@ -73,8 +81,35 @@ bool valid_profile(const Profile &p) noexcept {
     return false;
   }
 }
+bool valid_join_secret(const std::string &secret) noexcept {
+  return ascii(secret, max_join_secret);
+}
 bool valid_activity(const Activity &a) noexcept {
-  return text(a.details) && text(a.state);
+  if (!text(a.details) || !text(a.state))
+    return false;
+  if (!a.joinable())
+    return a.party_size == 0 && a.party_max == 0;
+  // Discord shows Join only while the party has room.
+  return ascii(a.party, max_party_id) && valid_join_secret(a.join) &&
+         a.party_size >= 1 && a.party_size < a.party_max &&
+         a.party_max <= 1000;
+}
+std::vector<uint8_t> join_activity_bytes(const Activity &a) {
+  if (!a.joinable() || !valid_activity(a))
+    throw std::invalid_argument("activity");
+  std::vector<uint8_t> b(9);
+  b[0] = join_version;
+  b[1] = uint8_t(a.details.size());
+  b[2] = uint8_t(a.state.size());
+  b[3] = uint8_t(a.party.size());
+  b[4] = uint8_t(a.join.size());
+  put(b, 5, a.party_size, 2);
+  put(b, 7, a.party_max, 2);
+  for (auto *field : {&a.details, &a.state, &a.party, &a.join})
+    b.insert(b.end(), field->begin(), field->end());
+  if (b.size() > 256)
+    throw std::invalid_argument("activity");
+  return b;
 }
 std::vector<uint8_t> profile_bytes(const Profile &p) {
   if (!valid_profile(p))
@@ -90,7 +125,7 @@ std::vector<uint8_t> profile_bytes(const Profile &p) {
 }
 std::vector<uint8_t> encode(const Frame &f) {
   if (f.id == 0 || f.payload.size() > 256 || uint8_t(f.op) < 1 ||
-      uint8_t(f.op) > 7)
+      uint8_t(f.op) > uint8_t(Op::join))
     throw std::invalid_argument("frame");
   std::vector<uint8_t> b(20 + f.payload.size());
   b[0] = 'C';
@@ -149,7 +184,7 @@ void Peer::feed(std::span<const uint8_t> bytes, int64_t now) {
         continue;
       auto b = std::span<const uint8_t>(buffer_);
       if (b[0] != 'C' || b[1] != '1' || b[2] != '3' || b[3] != 'S' ||
-          b[4] != 1 || b[5] < 1 || b[5] > 7 || b[6] || b[7] ||
+          b[4] != 1 || b[5] < 1 || b[5] > uint8_t(Op::join) || b[6] || b[7] ||
           little(b.subspan(8, 8)) == 0 || little(b.subspan(16, 4)) > 256) {
         close();
         return;
@@ -209,6 +244,37 @@ void Peer::accept(Frame f, int64_t now) {
     publication_ = f.id;
     if (!backend_.publish(value))
       close();
+  } else if (f.op == Op::publish_join) {
+    if (!ready_ || pending_ || output_ || f.payload.size() < 9 ||
+        f.payload[0] != join_version) {
+      close();
+      return;
+    }
+    const auto &p = f.payload;
+    size_t lengths[4] = {p[1], p[2], p[3], p[4]};
+    if (9 + lengths[0] + lengths[1] + lengths[2] + lengths[3] != p.size()) {
+      close();
+      return;
+    }
+    Activity value;
+    value.party_size = uint16_t(p[5] | (p[6] << 8));
+    value.party_max = uint16_t(p[7] | (p[8] << 8));
+    size_t at = 9;
+    for (auto [field, n] : {std::pair{&value.details, lengths[0]},
+                            std::pair{&value.state, lengths[1]},
+                            std::pair{&value.party, lengths[2]},
+                            std::pair{&value.join, lengths[3]}}) {
+      field->assign(p.begin() + at, p.begin() + at + n);
+      at += n;
+    }
+    if (!value.joinable() || !valid_activity(value)) {
+      close();
+      return;
+    }
+    pending_ = true;
+    publication_ = f.id;
+    if (!backend_.publish(value))
+      close();
   } else if (f.op == Op::clear && f.payload.empty()) {
     if (pending_ || (output_ && output_->op == Op::result)) {
       close();
@@ -234,6 +300,16 @@ void Peer::tick(int64_t now) {
       }
       pending_ = false;
       queue({Op::result, publication_, {uint8_t(*result)}});
+    }
+    // A join secret waits in the backend until the single output slot is free
+    // and the launcher has the session. A malformed one is dropped, not fatal:
+    // it came from another player's presence, not from the launcher.
+    if (!closed_ && ready_ && !output_) {
+      if (auto secret = backend_.take_join(); secret && valid_join_secret(*secret)) {
+        std::vector<uint8_t> payload{join_version};
+        payload.insert(payload.end(), secret->begin(), secret->end());
+        queue({Op::join, ++joins_, std::move(payload)});
+      }
     }
   } catch (...) {
     close();

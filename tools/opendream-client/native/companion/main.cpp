@@ -3,11 +3,15 @@
 //   civ13-social-companion.exe --social-peer-v1 provider port application
 // with the private pipe pair on stdin/stdout and NUL on stderr.
 //
-// Production activation stays off: the default build answers Hello with an
-// unavailable backend and exits. CIV13_COMPANION_LOOPBACK_BACKEND builds a
+// The default build answers Hello with an unavailable backend and exits.
+// CIV13_COMPANION_DISCORD_BACKEND (Build-Companion.ps1, external SDK) links the
+// real Social SDK backend. CIV13_COMPANION_LOOPBACK_BACKEND builds a
 // vendor-free test child for the Windows integration suite only.
 #include "endpoint.hpp"
 #include "windows_pipe_io.hpp"
+#ifdef CIV13_COMPANION_DISCORD_BACKEND
+#include "discord_backend.hpp"
+#endif
 
 namespace {
 std::atomic<bool> cancelled{false};
@@ -17,12 +21,22 @@ BOOL WINAPI on_console_event(DWORD) {
 }
 #ifdef CIV13_COMPANION_LOOPBACK_BACKEND
 // Test-only: accepts start/publish and reports accepted on the next pump.
+// A joinable activity's secret comes back once as if Discord delivered it.
 class LoopbackBackend final : public civ13::social::Backend {
 public:
   bool start(uint64_t application) override { return application != 0; }
-  bool publish(const civ13::social::Activity &) override {
+  bool publish(const civ13::social::Activity &activity) override {
     pending_ = true;
+    if (activity.joinable())
+      join_ = activity.join;
     return true;
+  }
+  std::optional<std::string> take_join() override {
+    if (pending_)
+      return std::nullopt; // Result first, then the join.
+    auto join = std::move(join_);
+    join_.reset();
+    return join;
   }
   std::optional<civ13::social::Result> pump() override {
     if (!pending_)
@@ -31,10 +45,14 @@ public:
     return civ13::social::Result::accepted;
   }
   void clear() noexcept override {}
-  void stop() noexcept override { pending_ = false; }
+  void stop() noexcept override {
+    pending_ = false;
+    join_.reset();
+  }
 
 private:
   bool pending_ = false;
+  std::optional<std::string> join_;
 };
 #endif
 } // namespace
@@ -54,8 +72,10 @@ int main(int argc, char **argv) {
     return int(Exit::startup);
   SetConsoleCtrlHandler(on_console_event, TRUE);
   // Backend is declared before run_endpoint's Host so it outlives Peer teardown.
-#ifdef CIV13_COMPANION_LOOPBACK_BACKEND
+#if defined(CIV13_COMPANION_LOOPBACK_BACKEND)
   LoopbackBackend backend;
+#elif defined(CIV13_COMPANION_DISCORD_BACKEND)
+  civ13::social::DiscordBackend backend;
 #else
   civ13::social::UnavailableBackend backend;
 #endif

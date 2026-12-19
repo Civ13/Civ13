@@ -1,19 +1,17 @@
-# Inactive Windows process and pipe provider
+# Windows process and pipe provider
 
-This source continuation supplies the concrete parent-side Windows provider for
-the private host contracts. It compiles with .NET 8 and is tested through an
-injected platform. It does not start a helper or create OS pipes during tests.
-Production Main, installed launcher files and normal BYOND joining are unchanged.
+This supplies the concrete parent-side Windows provider for the private host
+contracts. It compiles with .NET 8 and is tested through an injected platform;
+tests do not start a helper or create OS pipes. Normal BYOND joining is unchanged.
 
 ## Activation boundary
 
-The public WindowsCompanionFactory constructor is always inactive. Its internal
-enabled constructor exists for injected tests; the concrete Windows platform has
-a second fixed-off source gate before filesystem inspection, pipe construction
-or P/Invoke. There is no environment variable, CLI switch, config setting or
-production startup path that enables either gate. These are development holds,
-not security boundaries against code deliberately changing the implementation.
-Removing them requires root review and separate activation authorization.
+The public WindowsCompanionFactory constructor and the concrete Windows platform
+are inactive unless constructed with `enabled: true`. Only `SdkPresence.Create`
+does that, and only when `discord.json` has `"sdk_presence": true` and
+`social\civ13-social-companion.exe` exists beside the launcher. There is no
+environment variable or CLI switch. These are configuration gates, not security
+boundaries against code deliberately changing the implementation.
 
 ## Concrete implementation
 
@@ -29,6 +27,11 @@ pipe pairs, connects both client ends in the parent, then verifies their client/
 server process ownership against its own process. Names are per-attempt and never
 passed to the child or logged. Server handles must be non-inheritable; only the
 child input, output and stderr-discard handles enter an explicit inheritance list.
+The child's ends are raw overlapped `CreateFileW` handles, not .NET pipe streams:
+an async stream binds its file object to the launcher's I/O completion port, and
+the child's overlapped I/O on the inherited handle then completes into the
+launcher's thread pool with a foreign OVERLAPPED (an access violation, seen in the
+first live run).
 No network endpoint is configurable. Physical Windows pipe access/cancellation
 and remote access refusal still require separately authorized OS acceptance;
 the mock tests do not establish those properties.

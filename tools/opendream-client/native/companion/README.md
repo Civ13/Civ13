@@ -86,11 +86,21 @@ the private pipe pair on stdin/stdout and NUL on stderr.
 - The process sets `SetDefaultDllDirectories(System32 | application dir)` and
   disables error dialogs before anything else.
 
-Activation stays off: the default build links `UnavailableBackend`, which
-refuses `start`, so Hello closes the session and the child exits without Ready.
-`CIV13_COMPANION_LOOPBACK_BACKEND` builds a vendor-free test child that accepts
-and reports `accepted`; it is used only by `tests/child_tests.cpp`. A reviewed
-SDK-linked build that swaps in `DiscordBackend` is a separate gate.
+The default build links `UnavailableBackend`, which refuses `start`, so Hello
+closes the session and the child exits without Ready.
+`CIV13_COMPANION_LOOPBACK_BACKEND` builds a vendor-free test child that accepts,
+reports `accepted` and echoes a joinable activity's secret back as a Join frame;
+it is used only by `tests/child_tests.cpp`. `Build-Companion.ps1 -SdkRoot <SDK>`
+builds the real child with `CIV13_COMPANION_DISCORD_BACKEND` (`DiscordBackend`,
+linked against the external SDK import library) into `build\social`, packed as
+`build\civ13-social.zip`. The launcher starts it only with `"sdk_presence": true`
+in `discord.json`.
+
+`DiscordBackend` also registers `SetActivityJoinCallback` at start (its userdata
+is freed by the SDK on client drop) and, for PublishJoin, sets the activity's
+party (id, size, max), join secret and Desktop platform. A delivered secret is
+copied, released with `Discord_Free` as the generated wrapper does, and held (the
+latest one only) until `take_join`.
 
 ## Bounded offline build
 

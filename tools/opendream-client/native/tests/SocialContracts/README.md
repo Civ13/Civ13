@@ -4,7 +4,7 @@ This runner compiles the .NET launcher and exercises only injected social,
 discovery, clock, command-preparation and dispatch fixtures. It never calls the
 launcher Main method, Process.Start, real DNS/Topic, Discord or BYOND. No external
 test packages, SDK binaries, credentials, installer or updater-replacement runner
-are involved. No production startup path instantiates the social types.
+are involved. Only `SdkPresence.Create` (opt-in `"sdk_presence"`) instantiates the social types in production; these tests inject fakes.
 
 Use an already installed .NET 8 SDK. global.json selects an installed stable 8.0
 feature band; it does not install one. NuGet.Config clears package sources.

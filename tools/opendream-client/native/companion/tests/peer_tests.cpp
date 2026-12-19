@@ -20,6 +20,14 @@ struct Fake final : Backend {
   Activity activity;
   bool available = true, live = false;
   std::optional<Result> result;
+  std::optional<std::string> joined;
+  int takes = 0;
+  std::optional<std::string> take_join() override {
+    ++takes;
+    auto j = std::move(joined);
+    joined.reset();
+    return j;
+  }
   bool start(uint64_t id) override {
     ++starts;
     application = id;
@@ -109,7 +117,7 @@ void framing() {
   for (size_t at : {size_t(0), size_t(4), size_t(5), size_t(6), size_t(7),
                     size_t(8), size_t(16), size_t(17)}) {
     auto bad = h;
-    bad[at] = at == 5                 ? uint8_t(9)
+    bad[at] = at == 5                 ? uint8_t(10)
               : (at == 8 || at == 16) ? uint8_t(0)
                                       : uint8_t(bad[at] + 1);
     if (at == 17)
@@ -321,6 +329,168 @@ void clocks_and_owner() {
     check(sdk.starts == 0);
   }
 }
+Activity joinable() {
+  Activity a{"Playing Civ13", "NOMADS_GAIA on civ13.com"};
+  a.party = "civ13-official-1714";
+  a.join = R"({"v":1,"target":"official-1714"})";
+  a.party_size = 12;
+  a.party_max = 13;
+  return a;
+}
+Frame publish_join(uint64_t id, const Activity &a = joinable()) {
+  return {Op::publish_join, id, join_activity_bytes(a)};
+}
+void joins() {
+  // Field rules: party and join together, printable ASCII, room in the party.
+  check(valid_activity(joinable()));
+  for (auto change : {+[](Activity &a) { a.join.clear(); },
+                      +[](Activity &a) { a.party.clear(); },
+                      +[](Activity &a) { a.party = std::string(33, 'p'); },
+                      +[](Activity &a) { a.join = std::string(65, 'j'); },
+                      +[](Activity &a) { a.join = "line\nfeed"; a.join[4] = '\n'; },
+                      +[](Activity &a) { a.party = "caf\xc3\xa9"; },
+                      +[](Activity &a) { a.party_size = 0; },
+                      +[](Activity &a) { a.party_size = a.party_max; },
+                      +[](Activity &a) { a.party_max = 1001; a.party_size = 1; }}) {
+    auto a = joinable();
+    change(a);
+    check(!valid_activity(a));
+  }
+  {
+    Activity plain{"D", "S"};
+    plain.party_size = 1;
+    check(!valid_activity(plain)); // Sizes without a party are refused.
+  }
+  check(valid_join_secret(std::string(64, 'j')));
+  check(!valid_join_secret(""));
+  {
+    auto a = joinable();
+    a.details = std::string(96, 'd');
+    a.state = std::string(96, 's');
+    a.join = std::string(64, 'j');
+    a.party = std::string(32, 'p');
+    bool refused = false;
+    try {
+      join_activity_bytes(a); // 297 bytes: over the frame payload limit.
+    } catch (const std::invalid_argument &) {
+      refused = true;
+    }
+    check(refused);
+  }
+  {
+    // Publish with join reaches the backend intact and completes as Result.
+    Fake sdk;
+    Peer p(profile(), sdk, 0);
+    ready(p);
+    send(p, publish_join(2));
+    check(!p.closed());
+    check(sdk.publishes == 1);
+    check(sdk.activity.party == "civ13-official-1714");
+    check(sdk.activity.join == joinable().join);
+    check(sdk.activity.party_size == 12 && sdk.activity.party_max == 13);
+    check(sdk.activity.state == "NOMADS_GAIA on civ13.com");
+    sdk.result = Result::accepted;
+    p.tick(1);
+    check(p.output()->op == Op::result && p.output()->id == 2);
+    // A join waits while the output slot is full.
+    sdk.joined = "{\"v\":1,\"target\":\"vzg-1715\"}";
+    p.tick(2);
+    check(p.output()->op == Op::result);
+    p.acknowledge_output();
+    p.tick(3);
+    check(p.output()->op == Op::join);
+    check(p.output()->id == 1);
+    auto expected = std::vector<uint8_t>{join_version};
+    const std::string secret = "{\"v\":1,\"target\":\"vzg-1715\"}";
+    expected.insert(expected.end(), secret.begin(), secret.end());
+    check(p.output()->payload == expected);
+    p.acknowledge_output();
+    // Join IDs increase on their own counter; a malformed secret is dropped.
+    sdk.joined = std::string("bad\x01secret");
+    p.tick(4);
+    check(!p.output() && !p.closed());
+    sdk.joined = "second";
+    p.tick(5);
+    check(p.output()->op == Op::join && p.output()->id == 2);
+    p.acknowledge_output();
+    // Ordinary publish still works after a joinable one.
+    send(p, publish(3), 5);
+    check(sdk.publishes == 2 && !sdk.activity.joinable());
+  }
+  {
+    // No join before the launcher acknowledged Ready.
+    Fake sdk;
+    Peer p(profile(), sdk, 0);
+    send(p, hello());
+    sdk.joined = "early";
+    p.tick(1);
+    check(p.output()->op == Op::ready);
+    check(sdk.takes == 0);
+  }
+  // Malformed publish_join payloads close the session before any SDK work.
+  auto valid = publish_join(2).payload;
+  std::vector<std::vector<uint8_t>> broken;
+  broken.push_back({});
+  broken.push_back(std::vector<uint8_t>(valid.begin(), valid.begin() + 8));
+  {
+    auto b = valid;
+    b[0] = 2; // Unknown payload version.
+    broken.push_back(b);
+  }
+  {
+    auto b = valid;
+    b.pop_back(); // Lengths no longer consume the payload.
+    broken.push_back(b);
+  }
+  {
+    auto b = valid;
+    b.push_back('x');
+    broken.push_back(b);
+  }
+  {
+    auto b = valid;
+    b[5] = 13; // Party full: size == max.
+    broken.push_back(b);
+  }
+  {
+    auto b = valid;
+    b[3] = 0; // Party id missing; its bytes shift into the secret.
+    b[4] = uint8_t(b[4] + valid[3]);
+    broken.push_back(b);
+  }
+  for (auto &payload : broken) {
+    Fake sdk;
+    Peer p(profile(), sdk, 0);
+    ready(p);
+    send(p, {Op::publish_join, 2, payload});
+    check(p.closed());
+    check(sdk.publishes == 0);
+  }
+  {
+    // Before Ready is acknowledged, and while a publication is pending.
+    Fake sdk;
+    Peer p(profile(), sdk, 0);
+    send(p, hello());
+    send(p, publish_join(2));
+    check(p.closed() && sdk.publishes == 0);
+  }
+  {
+    Fake sdk;
+    Peer p(profile(), sdk, 0);
+    ready(p);
+    send(p, publish_join(2));
+    send(p, publish_join(3));
+    check(p.closed() && sdk.publishes == 1);
+  }
+  {
+    // The launcher may never send the peer-only join operation.
+    Fake sdk;
+    Peer p(profile(), sdk, 0);
+    ready(p);
+    send(p, {Op::join, 2, {join_version, 'x'}});
+    check(p.closed());
+  }
+}
 } // namespace
 int main() {
   try {
@@ -328,6 +498,7 @@ int main() {
     framing();
     lifecycle();
     clocks_and_owner();
+    joins();
     std::cout << "PASS " << assertions
               << " native peer assertions; fake backend, no SDK or I/O\n";
     return 0;

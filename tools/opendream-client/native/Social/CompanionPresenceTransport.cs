@@ -10,7 +10,9 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
     private readonly int owner = Environment.CurrentManagedThreadId;
     private Action<PresenceTransportResult>? completion;
     private byte[]? activity;
-    private ulong sequence, helloId, publishId;
+    private ulong sequence, helloId, publishId, joinId;
+    private byte[]? join;
+    private bool joinable;
     private long began, lastPulse;
     private bool started, negotiated, closed, cleared;
     private bool pumping;
@@ -30,7 +32,7 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
         Owner(); ArgumentNullException.ThrowIfNull(presence); ArgumentNullException.ThrowIfNull(callback);
         if (closed) { callback(PresenceTransportResult.Unavailable); return; }
         if (completion != null) throw new InvalidOperationException("A companion publication is already pending.");
-        activity = CompanionWire.Presence(presence); completion = callback; cleared = false;
+        activity = CompanionWire.Presence(presence); joinable = presence.Party != null; completion = callback; cleared = false;
         try {
             if (!started) {
                 started = true; began = lastPulse = clock.GetTimestamp(); helloId = Next();
@@ -41,7 +43,7 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
     private void SendPublication() {
         if (activity == null) return;
         publishId = Next();
-        if (!Write(CompanionOp.Publish, publishId, activity)) Close(PresenceTransportResult.Unavailable);
+        if (!Write(joinable ? CompanionOp.PublishJoin : CompanionOp.Publish, publishId, activity)) Close(PresenceTransportResult.Unavailable);
         activity = null;
     }
     public void RunCallbacks() {
@@ -68,6 +70,13 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
                         callback(frame.Payload[0] switch { 0 => PresenceTransportResult.Accepted,
                             1 => PresenceTransportResult.Unavailable, _ => PresenceTransportResult.Failed });
                     }
+                } else if (frame.Op == CompanionOp.Join) {
+                    // Discord's secret from another player's presence: data only, the
+                    // launcher checks it as a JoinIntent. Its own increasing IDs.
+                    if (!negotiated || frame.Id <= joinId || frame.Payload.Length < 2 || frame.Payload[0] != CompanionWire.JoinVersion ||
+                        !CompanionWire.Ascii(frame.Payload.AsSpan(1), CompanionWire.MaxJoinSecret))
+                        throw new FormatException("Invalid companion join.");
+                    joinId = frame.Id; join = frame.Payload[1..]; // Keeps only the latest.
                 } else throw new FormatException("Unexpected companion operation.");
             }
             if (!closed && negotiated && elapsed >= TimeSpan.FromSeconds(1)) {
@@ -76,6 +85,10 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
             }
         } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
         finally { pumping = false; }
+    }
+    // The latest join secret the peer delivered since the last call, if any.
+    public bool TryTakeJoin(out byte[] secret) {
+        Owner(); secret = join ?? []; join = null; return secret.Length > 0;
     }
     public void Clear() {
         Owner(); if (closed || !started) return;

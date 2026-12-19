@@ -59,6 +59,14 @@ public sealed class JoinIntent {
             throw new FormatException("Invalid join-intent identity text.");
         return value;
     }
+    // The Discord join secret for a catalog server: the smallest intent that
+    // Parse accepts. It names only the catalog key; no address, ticket or key.
+    public static string? SecretFor(GameTarget target) => Key(target) is { } key ? "{\"v\":1,\"target\":\"" + key + "\"}" : null;
+    public static string? Key(GameTarget target) => target switch {
+        { Provider: "Civ13.com", Port: 1714 } => "official-1714", { Provider: "Civ13.com", Port: 1715 } => "official-1715",
+        { Provider: "ValZarGaming", Port: 1714 } => "vzg-1714", { Provider: "ValZarGaming", Port: 1715 } => "vzg-1715",
+        _ => null
+    };
     internal bool Matches(GameServer status) => Target == status.Target &&
         (Map == null || Map == status.Map) && (Mode == null || Mode == status.Mode) && (Round == null || Round == status.RoundId);
 }

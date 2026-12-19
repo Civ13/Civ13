@@ -217,6 +217,29 @@ void session(const std::wstring &loopback, bool read_attributes) {
   check(exit_code(child, 3000) == DWORD(0));
   check(at_eof(child.from_child.value, 1000));
 }
+// The loopback child hands a joinable activity's secret back as a join frame,
+// as the SDK backend does when the player clicks Join in Discord.
+void join_echo(const std::wstring &loopback) {
+  Child child;
+  check(launch(loopback, arguments, child));
+  check(write_all(child.to_child.value, hello()));
+  check(read_exact(child.from_child.value, ready().size()) == ready());
+  Activity a{"Playing Civ13", "NOMADS_GAIA on civ13.com"};
+  a.party = "civ13-official-1714";
+  a.join = "{\"v\":1,\"target\":\"official-1714\"}";
+  a.party_size = 2;
+  a.party_max = 3;
+  check(write_all(child.to_child.value,
+                  encode({Op::publish_join, 2, join_activity_bytes(a)})));
+  check(read_exact(child.from_child.value, 21) ==
+        encode({Op::result, 2, {0}}));
+  std::vector<uint8_t> payload{join_version};
+  payload.insert(payload.end(), a.join.begin(), a.join.end());
+  const auto expected = encode({Op::join, 1, payload});
+  check(read_exact(child.from_child.value, expected.size()) == expected);
+  check(write_all(child.to_child.value, encode({Op::stop, 3, {}})));
+  check(exit_code(child, 3000) == DWORD(0));
+}
 void parent_eof(const std::wstring &loopback) {
   Child child;
   check(launch(loopback, arguments, child));
@@ -281,6 +304,7 @@ int wmain(int argc, wchar_t **argv) {
   try {
     session(argv[1], true);
     session(argv[1], false); // Write-only stdout without FILE_READ_ATTRIBUTES.
+    join_echo(argv[1]);
     parent_eof(argv[1]);
     malformed(argv[1]);
     refused_start(argv[2]);

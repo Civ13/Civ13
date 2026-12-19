@@ -10,6 +10,7 @@ public:
   bool start(uint64_t application) override;
   bool publish(const Activity &) override;
   std::optional<Result> pump() override;
+  std::optional<std::string> take_join() override;
   void clear() noexcept override;
   void stop() noexcept override;
 

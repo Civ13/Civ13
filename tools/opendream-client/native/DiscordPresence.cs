@@ -12,7 +12,7 @@ namespace Civ13.Launcher;
 // application ID: no SDK download, login, OAuth scope or token. Nothing is sent
 // when Discord is not running, the player turned it off, or no ID is set.
 // Presence names the server, never the BYOND key, character or location.
-public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId) {
+public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId, bool SdkPresence = false) {
     public const string FileName = "discord.json";
     // VZGCivilizationBot's public application ID; discord.json can override it.
     public const string BuiltInApplicationId = "1562126764849897544";
@@ -20,16 +20,19 @@ public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId) 
     public static PresenceSettings Load(string root) {
         var id = ValidId(BuiltInApplicationId);
         var show = true;
+        var sdk = false;
         try {
             var path = Path.Combine(root, FileName);
             if (File.Exists(path)) {
                 using var document = JsonDocument.Parse(File.ReadAllText(path));
                 var json = document.RootElement;
                 if (json.TryGetProperty("show_activity", out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False) show = value.GetBoolean();
+                // Off by default: presence and Join through the Social SDK companion.
+                if (json.TryGetProperty("sdk_presence", out var useSdk) && useSdk.ValueKind is JsonValueKind.True) sdk = true;
                 if (json.TryGetProperty("application_id", out var app) && app.ValueKind == JsonValueKind.String) id = ValidId(app.GetString()) ?? id;
             }
         } catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
-        return new PresenceSettings(show, id);
+        return new PresenceSettings(show, id, sdk);
     }
 
     // Changes only show_activity: every other setting already in the file, such as
@@ -47,7 +50,14 @@ public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId) 
     public static string? ValidId(string? id) => id != null && Regex.IsMatch(id, "^[0-9]{17,20}$") ? id : null;
 }
 
-public sealed class DiscordPresence : IDisposable {
+// What the launcher window shows on Discord, by whichever route is in use.
+public interface ILauncherPresence : IDisposable {
+    void Browsing();
+    void Playing(GameServer server, DateTimeOffset since);
+    void Clear();
+}
+
+public sealed class DiscordPresence : ILauncherPresence {
     private const int Handshake = 0, Frame = 1, Close = 2;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
     private readonly string applicationId;
@@ -74,6 +84,7 @@ public sealed class DiscordPresence : IDisposable {
 
     public void Browsing() => Post(Activity("In the launcher", "Choosing a server", null));
     public void Playing(string server, DateTimeOffset since) => Post(Activity("Playing Civ13", server, since));
+    public void Playing(GameServer server, DateTimeOffset since) => Playing(ServerLine(server), since);
     public void Clear() => Post(null);
 
     // A full queue drops the request rather than block the window.
