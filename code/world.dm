@@ -755,6 +755,8 @@ var/global/persistence_reboot_due = FALSE
 			fdel(H)
 			to_chat(H, "")
 
+		ahelp_ticket_read_discord() // Discord ticket closes (ahelp_tickets.dm)
+
 		var/I = file("SQL/discord2ban.txt")
 		if (fexists(I))
 			var/list/messages_read = splittext(file2text(I), "\n")

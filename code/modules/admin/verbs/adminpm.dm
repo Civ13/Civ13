@@ -91,6 +91,11 @@
 	to_chat(C, "<span class='pm'><span class='in'>" + create_text_tag("pm_in", "", C) + " <b>\[[recieve_pm_type] PM\]</b> <span class='name'>[get_options_bar(src, C.holder ? TRUE : FALSE, C.holder ? TRUE : FALSE, TRUE)]</span>: <span class='message'>[msg]</span></span></span>")
 
 	discord_adminpm_log(key_name(src),msg,key_name(C),holder ? TRUE : FALSE)
+	// A PM between staff and a player joins the player's admin help ticket; staff starting one opens it.
+	if (holder && !C.holder)
+		ahelp_ticket_note(C, "ahelp", key_name(src), msg, TRUE)
+	else if (!holder && C.holder)
+		ahelp_ticket_note(src, "ahelp", key_name(src), msg, FALSE)
 
 	//play the receiving admin the adminhelp sound (if they have them enabled)
 	//non-admins shouldn't be able to disable this
@@ -171,6 +176,8 @@
 	to_chat(src, "<span class='pm'><span class='out'>" + create_text_tag("pm_out_alt", "PM", src) + " to <span class='name'>[target]</span>: <span class='message'>[msg]</span></span></span>")
 
 	discord_adminpm_log(key_name(src),msg,target,holder ? TRUE : FALSE)
+	if (!holder)
+		ahelp_ticket_note(src, "ahelp", key_name(src), msg, FALSE)
 
 	log_admin("TO-DISCORD-PM: [key_name(src)]->[target]: [msg]")
 
