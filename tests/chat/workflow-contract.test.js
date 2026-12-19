@@ -13,6 +13,7 @@ for (const target of ['interface/chat/**', 'interface/fonts/**', 'code/js/purify
 }
 for (const marker of ['timeout-minutes: 10', 'timeout-minutes: 5', 'timeout-minutes: 2',
   "node-version: '24.22.1'", 'npm ci --ignore-scripts --prefix tgui',
+  'node tests/chat/warm-browser.js',
   'CHAT_NO_RESIZE_OBSERVER=1 node tests/chat/chat-scroll.browser.test.js',
   'CHAT_NEGATIVE_CONTROL=1 node tests/chat/chat-scroll.browser.test.js',
   'node tests/chat/chat-filter.browser.test.js',
@@ -25,6 +26,7 @@ for (const marker of ['timeout-minutes: 10', 'timeout-minutes: 5', 'timeout-minu
   assert.ok(workflow.includes(marker), marker);
 }
 assert.ok(!/DreamDaemon|DreamMaker|workflow_dispatch|schedule:/.test(workflow), 'no native/manual/scheduled execution');
+assert.ok(workflow.indexOf('node tests/chat/warm-browser.js') < workflow.indexOf('node tests/chat/chat-scroll.browser.test.js'), 'Chrome is started once before the first timed test');
 assert.ok(/browse\((?:client, )?'interface\/chat\/chat\.html'/.test(backend), 'chat page browse call');
 assert.ok(backend.includes('browser_chat:receiveMessage'));
 assert.ok(chat.includes('window.receiveMessage = receiveMessage;'));

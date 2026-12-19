@@ -48,6 +48,14 @@ jobs:
       - name: Install integrity-locked browser tooling without lifecycle hooks
         timeout-minutes: 5
         run: npm ci --ignore-scripts --prefix tgui
+      - name: Start runner Chromium once before the timed tests
+        timeout-minutes: 2
+        env:
+          CHAT_TEST_TMP: ${{ runner.temp }}/chat-browser
+        run: |
+          export CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROMIUM_PATH"
+          node tests/chat/warm-browser.js
       - name: Test chat layout, filter tabs, connection watchdog, history, repeat counters and original-page control in runner Chromium
         timeout-minutes: 2
         env:
