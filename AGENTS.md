@@ -75,20 +75,21 @@ Keep operational restrictions distinct from missing evidence. Follow
 
 | Skill | Use when |
 | --- | --- |
+| [`civ13-deepseek-flash`](.agents/skills/civ13-deepseek-flash/SKILL.md) | You are DeepSeek V4.1 Flash (for example in Freebuff): read it at the start of every task |
 | [`civ13-windows-client-setup`](.agents/skills/civ13-windows-client-setup/SKILL.md) | Installing Windows client prerequisites on disposable GitHub-hosted runners |
-| `civ13-pr-preflight` | Before the first push of any source or config change, and whenever CI goes red |
-| `civ13-pr-completion` | Opening, updating or finishing a PR: findings triage, PR comments, CI follow-up, handoffs and blockers |
-| `civ13-merge-and-changelog` | Writing a PR's `Changelog:` line, merging, and the post-merge wiki, atlas, roadmap and master-CI follow-ups |
-| `civ13-wiki-and-help-pins` | Editing civ13-wiki guides or the in-game Help pins |
-| `civ13-tests-and-probes` | Writing or running offline tests, native probes or fixtures |
-| `civ13-fixture-compile` | A native test fixture or probe build fails or warns |
-| `civ13-global-init-limit` | Adding global or static variables, or "Procedure is too large" |
-| `civ13-art-and-ui` | Any sprite, icon, animation, visual or UI layout change |
-| `civ13-map-renders` | Any `.dmm` change or map rotation change |
-| `civ13-server-ops` | Launcher, server, bot or deployment work |
-| `civ13-operator-api` | Reading or fixing live in-game objects and variables, live bug reports, running an admin verb on a live world |
-| `civ13-byond-upgrade` | Moving the BYOND pin to a new build or cutting servers over to one |
-| `github-workflow-troubleshooting` | Ambiguous PR, branch, permission or Actions state |
+| [`civ13-pr-preflight`](.agents/skills/civ13-pr-preflight/SKILL.md) | Before the first push of any source or config change, and whenever CI goes red |
+| [`civ13-pr-completion`](.agents/skills/civ13-pr-completion/SKILL.md) | Opening, updating or finishing a PR: findings triage, PR comments, CI follow-up, handoffs and blockers |
+| [`civ13-merge-and-changelog`](.agents/skills/civ13-merge-and-changelog/SKILL.md) | Writing a PR's `Changelog:` line, merging, and the post-merge wiki, atlas, roadmap and master-CI follow-ups |
+| [`civ13-wiki-and-help-pins`](.agents/skills/civ13-wiki-and-help-pins/SKILL.md) | Editing civ13-wiki guides or the in-game Help pins |
+| [`civ13-tests-and-probes`](.agents/skills/civ13-tests-and-probes/SKILL.md) | Writing or running offline tests, native probes or fixtures |
+| [`civ13-fixture-compile`](.agents/skills/civ13-fixture-compile/SKILL.md) | A native test fixture or probe build fails or warns |
+| [`civ13-global-init-limit`](.agents/skills/civ13-global-init-limit/SKILL.md) | Adding global or static variables, or "Procedure is too large" |
+| [`civ13-art-and-ui`](.agents/skills/civ13-art-and-ui/SKILL.md) | Any sprite, icon, animation, visual or UI layout change |
+| [`civ13-map-renders`](.agents/skills/civ13-map-renders/SKILL.md) | Any `.dmm` change or map rotation change |
+| [`civ13-server-ops`](.agents/skills/civ13-server-ops/SKILL.md) | Launcher, server, bot or deployment work |
+| [`civ13-operator-api`](.agents/skills/civ13-operator-api/SKILL.md) | Reading or fixing live in-game objects and variables, live bug reports, running an admin verb on a live world |
+| [`civ13-byond-upgrade`](.agents/skills/civ13-byond-upgrade/SKILL.md) | Moving the BYOND pin to a new build or cutting servers over to one |
+| [`github-workflow-troubleshooting`](.agents/skills/github-workflow-troubleshooting/SKILL.md) | Ambiguous PR, branch, permission or Actions state |
 
 ## Scoped reading index
 
