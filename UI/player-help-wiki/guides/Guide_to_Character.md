@@ -14,11 +14,12 @@ Go to the Character tab on the right panel. There you will see various info abou
 - stamina level;
 - civilization and religion to which you belong, if any; 
 - current epoch;
-- skill levels (stats).
+- skill levels (stats);
+- on maps where you get hungry, your **Needs**: your focus and how each of your [personal needs](../Starter_Guide.md#needs-and-focus) stands.
 
 ## Skills
 
-The "standard" maximum level of a skill is 2.5, but it may be higher with the excellent **[mood](../Starter_Guide.md#mood)** bonus and additional **[trait](#traits)** bonuses (for instance, excellent mood and the Gigantism trait provide strength of 4.3125). On the contrary, **bad mood decreases skill levels (for instance, with the horrible mood 2.5 becomes 2.0).**
+The "standard" maximum level of a skill is 2.5, but it may be higher with the excellent **[mood](../Starter_Guide.md#mood)** bonus and additional **[trait](#traits)** bonuses (for instance, excellent mood and the Gigantism trait provide strength of 4.3125). On the contrary, **bad mood decreases skill levels (for instance, with the horrible mood 2.5 becomes 2.0).** On maps where you get hungry, **[focus](../Starter_Guide.md#needs-and-focus)** works the same way on top of mood: keeping your personal needs met makes every skill work up to a fifth better, and neglecting them can halve it.
 
 Skills are trained by various activities and by reading **scientific literature** on respective subjects (skill books - slates, scrolls and books, depending on the epoch). Strength, dexterity and stamina can also be trained deliberately with [exercise equipment](Guide_to_Exercise.md). The literature written by a character with a higher skill level grants a larger skill boost to the reader. **You can only read literature written by others, not by yourself!**
 
