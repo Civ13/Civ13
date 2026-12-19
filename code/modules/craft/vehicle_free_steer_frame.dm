@@ -221,6 +221,7 @@ var/global/list/steer_drawn_axes = null
 	return TRUE
 
 /obj/structure/vehicleparts/axis/proc/steer_draw_body(tilt)
+	var/was_tilt = steer_tilt
 	var/list/now = list()
 	if (tilt)
 		var/list/parts = list()
@@ -289,6 +290,9 @@ var/global/list/steer_drawn_axes = null
 		steer_drawn_axes[src] = TRUE
 	else if (steer_drawn_axes)
 		steer_drawn_axes -= src
+	// Cameras aboard turn with the body, also when it turns standing (naval/sea_view.dm).
+	if (tilt != was_tilt)
+		camera_align_carried(offset_mover)
 
 /// Drops the free heading: square on its facing again and drawn square.
 /obj/structure/vehicleparts/axis/proc/steer_square()

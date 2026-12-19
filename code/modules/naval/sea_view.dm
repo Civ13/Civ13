@@ -2,7 +2,11 @@
 // The camera that follows the vessel (plan "Free-rotation ocean navigation", phase 3)
 // ------------------------------------------------------------
 // On maps that turn camera alignment on (map metadata camera_alignment,
-// sea_bearings.dm), each player's camera turns with the vessel under them.
+// sea_bearings.dm), each player's camera turns with the vessel under them,
+// and with any other vehicle they ride: cars, trucks and tanks (the frame
+// vehicle whose floor they are on) and one-tile vehicles such as bikes,
+// forklifts and canoes (the one they are buckled to). Aircraft, trains and
+// pods are not followed yet (plan phase 7, one family per change).
 // Aboard, the screen shows her square, facing the way that player picked:
 // bow up unless they turn the view, so the top of the screen is never simply
 // north. Off a vessel the camera keeps the angle it had, on land and in the
@@ -29,15 +33,48 @@
 			return F.axis
 	return null
 
-/// Returns the cardinal direction the decks of vessel V lie square on, or null for no vessel.
+/// Returns the vehicle a camera at where turns with, or null: where is a mob (the one-tile vehicle it rides counts) or a turf (a vessel's deck, or a frame vehicle's floor). Aircraft keep the camera as it was for now.
+/proc/camera_vehicle_at(where)
+	if (ismob(where))
+		var/mob/M = where
+		if (istype(M.buckled, /obj/structure/vehicle))
+			return M.buckled
+		where = get_turf(M)
+	if (!isturf(where))
+		return null
+	var/turf/T = where
+	var/V = sea_vessel_at(T)
+	if (V)
+		return V
+	for (var/obj/structure/vehicleparts/frame/F in T)
+		if (F.axis && !istype(F.axis, /obj/structure/vehicleparts/axis/aircraft))
+			return F.axis
+	return null
+
+/// Returns TRUE when M drives a vehicle that steers freely by tank keys (a car, tank, bike or canoe): its keys stay keys on the screen, never world directions, since forward, back, left and right go by the vehicle. Ships steer by their wheel instead.
+/proc/camera_drives_free(mob/M)
+	var/V = camera_vehicle_at(M)
+	if (istype(V, /obj/structure/vehicleparts/axis) && !istype(V, /obj/structure/vehicleparts/axis/ship))
+		var/obj/structure/vehicleparts/axis/A = V
+		return A.free_steer && A.driver == M
+	if (istype(V, /obj/structure/vehicle))
+		var/obj/structure/vehicle/O = V
+		return O.free_steer && O.driver == M
+	return FALSE
+
+/// Returns the cardinal direction vehicle V lies square on, or null for no vehicle: a vessel's decks, a frame vehicle's body or a one-tile vehicle's sprite.
 /proc/sea_vessel_facing(V)
 	if (istype(V, /datum/craft))
 		var/datum/craft/C = V
 		return C.body ? (C.body.heading() || NORTH) : null
-	if (istype(V, /obj/structure/vehicleparts/axis/ship))
-		var/obj/structure/vehicleparts/axis/ship/S = V
-		// While she faces the way of a tile step, her own facing is kept aside.
-		return S.steer_facing ? S.steer_side : S.dir
+	if (istype(V, /obj/structure/vehicleparts/axis))
+		var/obj/structure/vehicleparts/axis/A = V
+		// While it faces the way of a tile step, its own facing is kept aside.
+		return A.steer_facing ? A.steer_side : A.dir
+	if (istype(V, /obj/structure/vehicle))
+		var/obj/structure/vehicle/O = V
+		// A free heading names its side; the facing alone turns for each tile step.
+		return isnum(O.steer_heading) ? orbit_heading_side(O.steer_heading) : O.dir
 	return null
 
 /// Returns the bearing of the top of the screen for a vessel whose decks face facing, drawn facing picked (screen degrees: 0 bow up, 90 bow right).
@@ -86,18 +123,18 @@
 	watch(null)
 	return ..()
 
-/// Returns the screen-up bearing for a viewer standing on T: aboard a vessel it follows her, elsewhere the held one stays.
-/datum/sea_view/proc/camera_up(turf/T)
-	var/facing = sea_vessel_facing(sea_vessel_at(T))
+/// Returns the screen-up bearing for a viewer at where (a mob or a turf): aboard a vehicle it follows it, elsewhere the held one stays.
+/datum/sea_view/proc/camera_up(where)
+	var/facing = sea_vessel_facing(camera_vehicle_at(where))
 	if (facing)
 		up = sea_view_vessel_up(facing, picked)
 	else if (isnull(up))
 		up = pick(0, 90, 180, 270)
 	return up
 
-/// Turns the view a quarter: way 1 clockwise on screen, -1 anticlockwise. Aboard, this changes which way the vessel is drawn facing.
-/datum/sea_view/proc/turn_view(turf/T, way)
-	if (sea_vessel_at(T))
+/// Turns the view a quarter for a viewer at where (a mob or a turf): way 1 clockwise on screen, -1 anticlockwise. Aboard, this changes which way the vehicle is drawn facing.
+/datum/sea_view/proc/turn_view(where, way)
+	if (camera_vehicle_at(where))
 		picked = sea_view_pick_turned(picked, way)
 		up = null
 	else
@@ -114,7 +151,7 @@
 		if (T)
 			if (!sea_view)
 				sea_view = new
-			want = sea_heading_quarter_dir(sea_view.camera_up(T))
+			want = sea_heading_quarter_dir(sea_view.camera_up(mob))
 		else
 			want = dir
 	sea_map_turn_update()
@@ -132,6 +169,9 @@
 	if (M.using_drone)
 		for (var/obj/item/drone_controller/RC in M.contents)
 			RC.stop_move_drone()
+	// A driver's held keys mean the same on a turned screen, so a turn held through a quarter carries on.
+	if (camera_drives_free(M))
+		return
 	M.movement_northsouth = null
 	M.movement_eastwest = null
 
@@ -140,9 +180,9 @@
 	if (M && M.client && (M.client.dir != NORTH || sea_bow_up_rule()))
 		M.client.camera_align_update()
 
-/// Passes a movement key to the verb of the world direction it points on a turned screen. Returns TRUE when it did, so the key's own verb stops; FALSE on a screen that is not turned.
+/// Passes a movement key to the verb of the world direction it points on a turned screen. Returns TRUE when it did, so the key's own verb stops; FALSE on a screen that is not turned, or for a driver whose keys go by the vehicle.
 /client/proc/view_key_turned(key, press)
-	if (dir == NORTH || view_key_routing == world.time)
+	if (dir == NORTH || view_key_routing == world.time || camera_drives_free(mob))
 		return FALSE
 	var/d = sea_view_key_world_dir(key, dir)
 	// A world east or west release stops turret rotation; for a screen up or down key that rotation is kept.
@@ -239,8 +279,8 @@
 		return
 	if (!sea_view)
 		sea_view = new
-	sea_view.camera_up(T)
-	sea_view.turn_view(T, way)
+	sea_view.camera_up(mob)
+	sea_view.turn_view(mob, way)
 	camera_align_update()
 
 /// Gives this client the view verbs where the map aligns the camera, and sets its rotation. Called when a mob logs in.
@@ -266,15 +306,26 @@
 // orbit_map_turn.dm): the view is grown to cover the turned corners, and
 // clicks are left to the client, which resolves them on the turned picture.
 
-/// Returns the degrees clockwise vessel V is drawn turned off her facing, or 0.
+/// Returns the degrees clockwise vehicle V is drawn turned off its facing, or 0.
 /proc/sea_vessel_tilt(V)
 	if (istype(V, /datum/craft))
 		var/datum/craft/C = V
 		return C.course_tilt || 0
-	if (istype(V, /obj/structure/vehicleparts/axis/ship))
-		var/obj/structure/vehicleparts/axis/ship/S = V
-		return S.steer_tilt || 0
+	if (istype(V, /obj/structure/vehicleparts/axis))
+		var/obj/structure/vehicleparts/axis/A = V
+		return A.steer_tilt || 0
+	if (istype(V, /obj/structure/vehicle))
+		var/obj/structure/vehicle/O = V
+		return O.steer_tilt || 0
 	return 0
+
+/// Updates the cameras of the people carried by offset mover O, after their vehicle was drawn turned anew while standing still.
+/proc/camera_align_carried(datum/vehicle_offset/O)
+	if (!O || !sea_bow_up_rule())
+		return
+	for (var/mob/living/L in O.carried)
+		if (L.client)
+			L.client.camera_align_update()
 
 /// A map turn that follows the drawn tilt of the vessel underfoot.
 /datum/orbit_map_turn/sea
@@ -290,7 +341,7 @@
 	var/V = null
 	var/datum/root_tree_presenter/trees = owner.root_tree_presenter
 	if (M && camera_align_applies(M) && !(trees && trees.scene_active) && !owner.hud_edit_mode)
-		V = sea_vessel_at(get_turf(M))
+		V = camera_vehicle_at(M)
 		want = -sea_vessel_tilt(V)
 	// Aboard, the view stays grown however she lies, so it does not grow and shrink with every swing.
 	hold = !!V
@@ -312,7 +363,7 @@
 	var/datum/orbit_map_turn/turn_now = orbit_map_turn
 	if (turn_now && !istype(turn_now, /datum/orbit_map_turn/sea))
 		return // The orbit prototype's own turn (a debug verb) is left alone.
-	var/aboard = camera_align_applies(mob) && sea_vessel_at(get_turf(mob))
+	var/aboard = camera_align_applies(mob) && camera_vehicle_at(mob)
 	if (!turn_now)
 		if (!aboard)
 			return
