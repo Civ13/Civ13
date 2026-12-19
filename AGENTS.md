@@ -81,6 +81,7 @@ Keep operational restrictions distinct from missing evidence. Follow
 | [`civ13-pr-completion`](.agents/skills/civ13-pr-completion/SKILL.md) | Opening, updating or finishing a PR: findings triage, PR comments, CI follow-up, handoffs and blockers |
 | [`civ13-merge-and-changelog`](.agents/skills/civ13-merge-and-changelog/SKILL.md) | Writing a PR's `Changelog:` line, merging, and the post-merge wiki, atlas, roadmap and master-CI follow-ups |
 | [`civ13-wiki-and-help-pins`](.agents/skills/civ13-wiki-and-help-pins/SKILL.md) | Editing civ13-wiki guides or the in-game Help pins |
+| [`civ13-component-recipes`](.agents/skills/civ13-component-recipes/SKILL.md) | Adding or reworking any crafting recipe: parts, benches, Atlas |
 | [`civ13-tests-and-probes`](.agents/skills/civ13-tests-and-probes/SKILL.md) | Writing or running offline tests, native probes or fixtures |
 | [`civ13-fixture-compile`](.agents/skills/civ13-fixture-compile/SKILL.md) | A native test fixture or probe build fails or warns |
 | [`civ13-global-init-limit`](.agents/skills/civ13-global-init-limit/SKILL.md) | Adding global or static variables, or "Procedure is too large" |

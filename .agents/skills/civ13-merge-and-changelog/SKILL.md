@@ -39,7 +39,8 @@ for agent PRs:
   Atlas when appropriate (`civ13-wiki-and-help-pins`).
 - A merged wiki edit to a pinned guide needs a Help re-pin PR in Civ13.
 - Public roadmap (`Civ13/civ13.github.io`, `_data/roadmap.json`): when a merge
-  touches a roadmap topic, update its entry in that repository. It accepts
-  merge commits only (no squash) and its own checks enforce field and list caps.
+  touches a roadmap topic, update its entry in that repository (its
+  `roadmap-update` skill). It accepts merge commits only (no squash). There
+  are no caps on goals, evidence or references; never merge entries to fit.
 - Screenshots as proof when cheap; map changes always carry renders
   (`civ13-map-renders`).
