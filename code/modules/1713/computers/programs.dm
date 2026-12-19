@@ -2123,6 +2123,12 @@
 						mstack = user.l_hand
 					else
 						mstack = user.r_hand
+					if (is_counterfeit_money(mstack))
+						qdel(mstack)
+						mainbody += "<b>The teller spots counterfeit bills and keeps them.</b><br>"
+						sleep(0.5)
+						do_html(user)
+						return
 					var/deposited = mstack.value*mstack.amount
 					qdel(mstack)
 					mainbody += "You deposit [deposited/4] dollars into your account.<br>"

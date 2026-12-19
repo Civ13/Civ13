@@ -10,6 +10,8 @@ DISKS = (ROOT / 'code/modules/1713/computers/computers_objects.dm').read_text()
 DEATH = (ROOT / 'code/game/mob/living/carbon/human/death.dm').read_text()
 WEEK = (ROOT / 'code/game/objects/map_metadata/the_art_of_the_deal_week.dm').read_text()
 PROGRAMS = (ROOT / 'code/modules/1713/computers/programs.dm').read_text()
+ITEMS = (ROOT / 'code/game/objects/map_metadata/the_art_of_the_deal_items.dm').read_text()
+JOBS = (ROOT / 'code/modules/1713/jobs/civilian.dm').read_text()
 COLOURS = ('red', 'blue', 'green', 'yellow')
 
 
@@ -133,6 +135,35 @@ class PayrollAndSharesTests(unittest.TestCase):
         body = proc_body(meta, '/obj/map_metadata/proc/give_stock_points(tfaction = "", value = 0)')
         self.assertIn('map.marketplaceaccounts[holder.name]', body)
         self.assertNotIn('marketplaceaccounts[entry[1]]', body)
+
+
+class ConcealmentTests(unittest.TestCase):
+    def test_locked_briefcase_hides_contents(self):
+        self.assertIn('the_art_of_the_deal_items.dm', (ROOT / 'civ13.dme').read_text())
+        body = proc_body(ITEMS, '/obj/item/weapon/storage/briefcase/combination/storage_contents_accessible()')
+        self.assertIn('return !locked', body)
+
+    def test_counterfeits_are_worthless_and_caught_by_the_bank(self):
+        self.assertIn('value = 0.01', proc_body(ITEMS, '/obj/item/stack/money/dollar/counterfeit/New()'))
+        self.assertIn('is_counterfeit_money(mstack)', PROGRAMS)
+        self.assertIn('/obj/item/stack/money/dollar/counterfeit,rand(', MODE)
+
+    def test_ceos_carry_the_briefcase_and_neutral_kits(self):
+        self.assertIn('/obj/item/weapon/storage/briefcase/combination/ceo(H), slot_l_hand', JOBS)
+        self.assertIn('/obj/item/weapon/pen/counterfeit_detector(src)', ITEMS)
+        start = JOBS.index('ART OF THE DEAL GAMEMODE')
+        end = JOBS.index('/datum/job/civilian/businessman/mckellen')
+        for item in ('circumcision', 'kippa'):
+            self.assertNotIn(item, JOBS[start:end])
+
+
+class PoliceGoalTests(unittest.TestCase):
+    def test_police_have_a_target(self):
+        target = proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/police_target()')
+        self.assertIn('max(1000, round(best / 2))', target)
+        end = proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/end_week()')
+        self.assertIn('police_score() >= police_target()', end)
+        self.assertIn('police_score()', proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/close_day()'))
 
 
 if __name__ == '__main__':
