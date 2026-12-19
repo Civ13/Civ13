@@ -20,6 +20,7 @@
 	var/log_adminchat = FALSE				// log admin chat messages
 	var/log_adminwarn = FALSE				// log warnings admins get about bomb construction and such
 	var/log_hrefs = FALSE					// logs all links clicked in-game. Could be used for debugging and tracking down exploits
+	var/admin_href_tokens_enforced = FALSE	// refuse admin links without a valid token; off until every link carries one (href_token.dm)
 	var/log_runtimes = FALSE				// logs world.log to a file
 	var/log_world_output = FALSE			// log world.log << messages
 	var/allow_vote_restart = TRUE 			// allow votes to restart
@@ -328,6 +329,11 @@
 
 				if ("log_hrefs")
 					config.log_hrefs = TRUE
+
+				// Refuses admin links without a valid token (href_token.dm). Off by default;
+				// the line (no value, or a value of 1) turns enforcement on.
+				if ("admin_href_tokens_enforced")
+					config.admin_href_tokens_enforced = value ? (text2num(value) == 1) : TRUE
 
 				if ("log_runtimes")
 					config.log_runtimes = TRUE

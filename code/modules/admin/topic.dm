@@ -19,7 +19,12 @@
 		message_admins("[usr.key] has attempted to override the admin panel!", usr.key)
 		return
 
-	else if (href_list["editrights"])
+	// Every admin panel link carries the admin's own token (href_token.dm), so a link
+	// from anywhere but this server's own windows cannot act as them.
+	if (!CheckAdminHref(href, href_list))
+		return
+
+	if (href_list["editrights"])
 		if (!check_rights(R_PERMISSIONS))
 			message_admins("[key_name_admin(usr)] attempted to edit the admin permissions without sufficient rights.", key_name_admin(usr))
 			log_admin("[key_name(usr)] attempted to edit the admin permissions without sufficient rights.")

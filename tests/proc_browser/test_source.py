@@ -124,5 +124,104 @@ class WiringTests(unittest.TestCase):
         self.assertIn('#include "code\\modules\\admin\\var_browser.dm"', dme)
 
 
+def proc_body(text, header):
+    """The body of the proc whose definition line starts with header, up to the next top-level line."""
+    start = text.index('\n' + header) + 1
+    lines = text[start:].split('\n')
+    body = [lines[0]]
+    for line in lines[1:]:
+        if line and not line[0].isspace():
+            break
+        body.append(line)
+    return '\n'.join(body)
+
+
+class HrefTokenTests(unittest.TestCase):
+    """Admin href tokens and the proc-call guard (code/modules/admin/href_token.dm)."""
+
+    def setUp(self):
+        self.token = (ROOT / 'code/modules/admin/href_token.dm').read_text(encoding='utf-8')
+
+    def test_proc_browser_links_carry_the_token(self):
+        browser = (ROOT / 'code/modules/admin/callproc/proc_browser.dm').read_text(encoding='utf-8')
+        links = re.findall(r'"byond://\?_src_=vars;[^"]*"', browser)
+        self.assertEqual(len(links), 5)
+        for link in links:
+            self.assertTrue(link.startswith('"byond://?_src_=vars;[HrefToken()];'), link)
+
+    def test_both_admin_topics_check_the_token_before_acting(self):
+        panel = proc_body((ROOT / 'code/modules/admin/topic.dm').read_text(encoding='utf-8'),
+                          '/datum/admins/Topic(href, href_list)')
+        self.assertLess(panel.index('if (!CheckAdminHref(href, href_list))'), panel.index('href_list["'))
+        viewer = proc_body((ROOT / 'code/modules/admin/view_variables/topic.dm').read_text(encoding='utf-8'),
+                           '/client/proc/view_var_Topic(')
+        self.assertLess(viewer.index('if (!holder.CheckAdminHref(href, href_list))'), viewer.index('href_list["'))
+
+    def test_report_only_announces_each_link_kind_once(self):
+        check = proc_body(self.token, '/datum/admins/proc/CheckAdminHref(href, href_list)')
+        enforced, report_only = check.split('return FALSE', 1)
+        # A refused click is always announced; an allowed one only the first time its kind is seen.
+        self.assertIn('The click was refused.', enforced)
+        self.assertEqual(report_only.count('message_admins('), 1)
+        guard = report_only.index('if (!admin_href_reported_kinds[report_key] && admin_href_reported_kinds.len < ADMIN_HREF_REPORT_LIMIT)')
+        mark = report_only.index('admin_href_reported_kinds[report_key] = TRUE')
+        self.assertLess(guard, mark)
+        self.assertLess(mark, report_only.index('message_admins('))
+        self.assertTrue(report_only.rstrip().endswith('return TRUE'))
+        # The list is made on first use, never in the global initialiser.
+        self.assertIn('\nvar/global/list/admin_href_reported_kinds\n', self.token)
+        self.assertIn('LAZYINITLIST(admin_href_reported_kinds)', report_only)
+        # The kind shown to admins comes from the link, so it is shortened and encoded.
+        kind = proc_body(self.token, '/proc/AdminHrefKind(list/href_list)')
+        self.assertIn('return html_encode(copytext("[key]", 1, 41))', kind)
+        self.assertTrue(self.token.rstrip().endswith('#undef ADMIN_HREF_REPORT_LIMIT'))
+
+    def test_proc_call_guard_restores_depth_without_a_try_block(self):
+        guarded = proc_body(self.token, '/proc/AdminProcCall(datum/target, procname, list/arguments)')
+        # No try block: it would abort the called proc's own callers on an error and hide the runtime.
+        self.assertNotRegex(guarded, r'\b(try|catch)\b')
+        self.assertNotIn('call(', guarded)
+        raised = guarded.index('holder.admin_proc_call_depth = depth + 1')
+        made = guarded.index('var/result = AdminProcCallRaw(target, procname, call_args)')
+        restored = guarded.index('holder.admin_proc_call_depth = depth\n')
+        self.assertLess(raised, made)
+        self.assertLess(made, restored)
+        raw = proc_body(self.token, '/proc/AdminProcCallRaw(datum/target, procname, list/call_args)')
+        self.assertNotRegex(raw, r'\b(try|catch)\b')
+        self.assertIn('return call(target, procname)(arglist(call_args))', raw)
+        # BYOND's call() takes a global proc's path, not its bare name.
+        self.assertIn('"/proc/[procname]"', raw)
+        self.assertIn('return call(global_proc)(arglist(call_args))', raw)
+        self.assertNotIn('call(procname)', raw)
+
+    def test_every_proc_browser_call_goes_through_the_guard(self):
+        callproc = (ROOT / 'code/modules/admin/callproc/callproc.dm').read_text(encoding='utf-8')
+        self.assertEqual(re.findall(r'(?<!has)\bcall\(', callproc), [])
+        self.assertIn('returnval = AdminProcCall(target, procname, arguments)', callproc)
+        self.assertIn('returnval = AdminProcCall(null, procname, arguments)', callproc)
+
+    def test_admin_datum_refuses_a_proc_browser_call_and_gets_a_token(self):
+        datum = (ROOT / 'code/modules/admin/admin_datum.dm').read_text(encoding='utf-8')
+        new = proc_body(datum, '/datum/admins/New(')
+        self.assertLess(new.index('if (IsAdminAdvancedProcCall())'), new.index('rank = initial_rank'))
+        self.assertIn('href_token = GenerateToken()', new)
+        client = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8')
+        self.assertIn('holder.admin_proc_call_depth = 0', client)
+        edits = (ROOT / 'code/modules/admin/verbs/modifyvariables.dm').read_text(encoding='utf-8')
+        self.assertIn('/datum/admins,', edits.split('forbidden_varedit_object_types = list(', 1)[1].split(')', 1)[0])
+
+    def test_token_is_hidden_and_enforcement_is_a_config_line(self):
+        viewer = (ROOT / 'code/modules/admin/view_variables/view_variables.dm').read_text(encoding='utf-8')
+        hidden = viewer.split('/var/list/view_variables_hide_vars = list(', 1)[1].split(')', 1)[0]
+        self.assertIn('"href_token"', hidden)
+        config = (ROOT / 'code/datums/configuration.dm').read_text(encoding='utf-8')
+        self.assertIn('var/admin_href_tokens_enforced = FALSE', config)
+        self.assertIn('if ("admin_href_tokens_enforced")', config)
+        sample = (ROOT / 'config/config.txt').read_text(encoding='utf-8')
+        self.assertIn('\n# ADMIN_HREF_TOKENS_ENFORCED\n', sample, 'enforcement stays off in the shipped config')
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\admin\\href_token.dm"', dme)
+
+
 if __name__ == '__main__':
     unittest.main()

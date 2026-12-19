@@ -409,6 +409,9 @@
 
 	if (holder)
 		holder.owner = null
+		// A proc-browser call cut off by this disconnect leaves the guard depth raised
+		// (href_token.dm); the admin datum is reused on rejoin, so clear it here.
+		holder.admin_proc_call_depth = 0
 		admins -= src
 	directory -= ckey
 	clients -= src

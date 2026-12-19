@@ -64,7 +64,7 @@
 					continue
 				seen[name] = TRUE
 				var/list/entry = proc_browser_lookup(chain, name)
-				var/href = "byond://?_src_=vars;proc_browser_call=[ref];proc_name=[url_encode(name)]"
+				var/href = "byond://?_src_=vars;[HrefToken()];proc_browser_call=[ref];proc_name=[url_encode(name)]"
 				rows += list(proc_browser_row(name, entry && entry.len >= 3 ? entry[3] : "", "[type]", kind,
 					entry ? entry[1] : null, entry ? entry[2] : "", href))
 	return rows
@@ -76,7 +76,7 @@
 	for (var/path in typesof("/proc"))
 		var/name = proc_browser_proc_name(path)
 		var/list/entry = index[":[name]"]
-		var/href = "byond://?_src_=vars;proc_browser_call=global;proc_name=[url_encode(name)]"
+		var/href = "byond://?_src_=vars;[HrefToken()];proc_browser_call=global;proc_name=[url_encode(name)]"
 		rows += list(proc_browser_row(name, "", "", "proc", entry ? entry[1] : null, entry ? entry[2] : "", href))
 	return rows
 
@@ -103,7 +103,7 @@
 		var/desc = P.desc && P.desc != P.name ? "[P.desc]" : ""
 		if (!desc && entry)
 			desc = entry[2]
-		var/href = "byond://?_src_=vars;proc_browser_verb=[url_encode(text)]"
+		var/href = "byond://?_src_=vars;[HrefToken()];proc_browser_verb=[url_encode(text)]"
 		rows += list(proc_browser_row(name, P.name ? "[P.name]" : "", category, "verb", entry ? entry[1] : null, desc, href))
 	return rows
 
@@ -124,7 +124,7 @@
 	if (!target)
 		return
 	var/list/rows = proc_browser_target_rows(target)
-	var/manual = "byond://?_src_=vars;proc_browser_manual=\ref[target]"
+	var/manual = "byond://?_src_=vars;[HrefToken()];proc_browser_manual=\ref[target]"
 	proc_browser_show(usr, "[target] ([target.type])", "Procs and verbs callable on this object, nearest type first", "procs", "Defined on", rows, manual)
 
 /// Lists every global proc with its arguments and description, and calls the one picked.
@@ -134,7 +134,7 @@
 	set desc = "Browse every global proc with its arguments and description, and call one."
 	if (!check_rights(R_DEBUG)) return
 	if (config.debugparanoid && !check_rights(R_ADMIN)) return
-	proc_browser_show(usr, "Global procs", "Every global proc in the game", "global", "", proc_browser_global_rows(), "byond://?_src_=vars;proc_browser_manual=global")
+	proc_browser_show(usr, "Global procs", "Every global proc in the game", "global", "", proc_browser_global_rows(), "byond://?_src_=vars;[HrefToken()];proc_browser_manual=global")
 
 /// Lists every admin verb you have, by category, with its description, and runs the one picked.
 /client/proc/proc_browser_debug_menu()
