@@ -366,6 +366,7 @@
 #include "code\game\mob\living\carbon\human\body_motion.dm"
 #include "code\game\mob\living\carbon\human\corpse.dm"
 #include "code\game\mob\living\carbon\human\death.dm"
+#include "code\game\mob\living\carbon\human\dormant_sleepers.dm"
 #include "code\game\mob\living\carbon\human\examine.dm"
 #include "code\game\mob\living\carbon\human\human.dm"
 #include "code\game\mob\living\carbon\human\human_attackhand.dm"

@@ -68,6 +68,8 @@ def run(source, kind='living', deleted=False, phase='active', saving=False, load
         'persistence_load_holds_life': lambda: loading,
         # A character kept out of play during an event (region_event.dm).
         'event_stash_holds': lambda m: m.phase == 'stashed',
+        # A settled offline sleeper nobody is near (dormant_sleepers.dm).
+        'dormant_sleeper_resting': lambda m: m.phase == 'dormant',
         # A body still waiting for its world load to hand players back (life.dm).
         'persistence_restore_holds_life': lambda m: m.phase == 'restoring',
     }
@@ -135,6 +137,14 @@ class MobGuardTests(unittest.TestCase):
         self.assertNotIn('life', held)
         self.assertIn('zoom_add', held)
         self.assertIn('life', run(SOURCE, 'living', phase='stashed')[0])
+
+    def test_dormant_sleeper_skips_life(self):
+        # A settled offline sleeper far from everyone lives at a slow pace.
+        self.assertIn('!(ishuman(M) && dormant_sleeper_resting(M))', SOURCE)
+        held, _ = run(SOURCE, 'human', phase='dormant')
+        self.assertNotIn('life', held)
+        self.assertIn('zoom_add', held)
+        self.assertIn('life', run(SOURCE, 'living', phase='dormant')[0])
 
     def test_loading_body_waits_for_restoration(self):
         # Gaia 2026-11-17: loaded bodies drowned with no turf before reclaim.
