@@ -97,7 +97,7 @@ def fits(parts, line):
     return len("".join(parts)) + len(line) <= HUB_LIMIT
 
 
-def fragments(name="Civilization 13", discord="https://discord.gg/hBEtg4x",
+def fragments(name="Civilization 13", discord="https://civ13.com/discord",
               website="https://civ13.com/", new_window=True, map_title="Nomads",
               mode="Nomads", duration="1 hour", body="", banner=False):
     parts = [status_template('s += "<b>[hub_status_text(customserver_name', {"hub_status_text(customserver_name())": encode(name)})]
@@ -136,7 +136,7 @@ class Anchors(HTMLParser):
 
 class HubStatusTests(unittest.TestCase):
     def test_shared_config_and_renderer_contract(self):
-        self.assertIn("DISCORDURL https://discord.gg/hBEtg4x", CONFIG)
+        self.assertIn("DISCORDURL https://civ13.com/discord", CONFIG)
         self.assertIn("WEBSITEURL https://civ13.com/", CONFIG)
         for expected in (
             'hub_status_link(config.discordurl, "Discord", config.open_hub_discord_in_new_window)',
@@ -184,7 +184,7 @@ class HubStatusTests(unittest.TestCase):
                 # Links and banner appear whole or not at all, within the hub's limit.
                 self.assertLessEqual(len(output), HUB_LIMIT)
                 hrefs = [x["href"] for x in Anchors(output).links]
-                self.assertIn(hrefs, ([], ["https://discord.gg/hBEtg4x", "https://civ13.com/"]))
+                self.assertIn(hrefs, ([], ["https://civ13.com/discord", "https://civ13.com/"]))
                 if hrefs:
                     self.assertIn(">Website</a>", output)
                 self.assertFalse(output.endswith("<br>"))
@@ -192,7 +192,7 @@ class HubStatusTests(unittest.TestCase):
     def test_links_kept_whole_when_they_fit(self):
         output = fragments(map_title=None, banner=False)
         parsed = Anchors(output)
-        self.assertEqual([x["href"] for x in parsed.links], ["https://discord.gg/hBEtg4x", "https://civ13.com/"])
+        self.assertEqual([x["href"] for x in parsed.links], ["https://civ13.com/discord", "https://civ13.com/"])
         self.assertIn(">Discord</a> | <a ", output)
         self.assertTrue(output.endswith(">Website</a>"))
         self.assertLessEqual(len(output), HUB_LIMIT)
@@ -219,7 +219,7 @@ class HubStatusTests(unittest.TestCase):
     def test_missing_map_and_empty_urls_have_no_dangling_separator(self):
         output = fragments(discord=None, website="", map_title=None)
         self.assertEqual(output, "<b>Civilization 13</b>")
-        self.assertNotIn("<a ", fragments(discord="https://discord.gg/hBEtg4x", map_title=None).split("</b>")[0])
+        self.assertNotIn("<a ", fragments(discord="https://civ13.com/discord", map_title=None).split("</b>")[0])
         self.assertEqual(Anchors(output).links, [])
         output = fragments(discord="", website="https://civ13.com/", map_title=None)
         self.assertEqual(len(Anchors(output).links), 1)

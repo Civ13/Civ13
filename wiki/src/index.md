@@ -16,7 +16,7 @@ Civilization 13 (formerly 1713) is a free multiplayer game based on Space Statio
 <li><strong>Choose a server</strong><p>These links open BYOND when the client is installed: <a href="byond://civ13.com:1714">Join TDM</a>.</p></li>
 </ol>
 
-For questions or community help, join the [Civ13 Discord](https://discord.gg/hBEtg4x). To contribute, use the edit links on a page or follow the [wiki contribution guide](Contributing_to_the_Wiki.md). The game source is on [GitHub](https://github.com/Civ13/Civ13).
+For questions or community help, join the [Civ13 Discord](https://civ13.com/discord). To contribute, use the edit links on a page or follow the [wiki contribution guide](Contributing_to_the_Wiki.md). The game source is on [GitHub](https://github.com/Civ13/Civ13).
 
 ## Find what you need
 

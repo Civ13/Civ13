@@ -1,6 +1,6 @@
 # Events
 
-Civ13 sometimes runs events using its modes and scenarios. An event announcement provides the setting, participation instructions and any additional rules. Check the [Civ13 Discord](https://discord.gg/hBEtg4x) for announcements; this guide is not an event calendar.
+Civ13 sometimes runs events using its modes and scenarios. An event announcement provides the setting, participation instructions and any additional rules. Check the [Civ13 Discord](https://civ13.com/discord) for announcements; this guide is not an event calendar.
 
 ## Before joining
 

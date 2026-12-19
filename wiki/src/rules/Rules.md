@@ -69,7 +69,7 @@ Community standing, friendships, donations, and contributions do not grant exemp
 - **In-game problems:** use adminhelp for rule concerns, harassment, or assistance during an incident. Use mentorhelp for gameplay questions.
 - **Complaints:** use the [Civ13 Discord complaints forum](https://discord.com/channels/468979034571931648/1019725007477297272) to raise concerns about player or staff conduct. Ask for an uninvolved staff reviewer when the complaint concerns a staff member.
 - **Ban appeals:** use the [Civ13 Discord ban appeals forum](https://discord.com/channels/468979034571931648/1019718839749062687) to request review of a ban.
-- **Sensitive information:** use adminhelp in game or privately contact an uninvolved member of server staff on [Civ13 Discord](https://discord.gg/hBEtg4x). Do not post private information or sensitive evidence in the public complaints or appeals forums.
+- **Sensitive information:** use adminhelp in game or privately contact an uninvolved member of server staff on [Civ13 Discord](https://civ13.com/discord). Do not post private information or sensitive evidence in the public complaints or appeals forums.
 
 Include what happened, when and where it happened, and relevant evidence when available. An incomplete report is still worth making; staff can ask follow-up questions.
 
