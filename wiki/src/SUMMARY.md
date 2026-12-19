@@ -159,6 +159,7 @@
     - [Wizard Boy](gamemodes/wizard_boy.md)
         - [Wizard Boy Quickstart Guide](gamemodes/wizard_boy_quickstart.md)
     - [Subcom13](gamemodes/subcom.md)
+    - [Pocket Stronghold](gamemodes/Pocket_Stronghold.md)
 - [Maps & Scenarios](maps_overview.md)
     - [Nomads & Persistent Worlds]()
         - [Nomads Maps](maps/Nomads_Maps.md)
