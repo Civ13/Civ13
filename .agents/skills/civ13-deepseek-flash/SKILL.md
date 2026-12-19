@@ -102,9 +102,13 @@ output. Never claim a check passed that you did not run.
    `gh` if it is signed in, filling the headings of
    `.github/pull_request_template.md`. Leave the `Changelog:` line blank
    unless players will notice the change (`civ13-merge-and-changelog`).
-3. Start the PR body with `Written with DeepSeek V4.1 Flash; needs review
+3. If players will notice the change, add a "Follow-ups" list to the PR
+   body naming the wiki guide to update and, when the change touches a
+   roadmap topic, the roadmap goal on civ13.github.io. You may make the
+   wiki or roadmap PR yourself with that repository's DeepSeek skill.
+4. Start the PR body with `Written with DeepSeek V4.1 Flash; needs review
    before merge.`
-4. Never merge, approve or close a PR, and never push to a branch you did not
+5. Never merge, approve or close a PR, and never push to a branch you did not
    create.
-5. When done, remove the worktree:
+6. When done, remove the worktree:
    `git -C /d/GitHub/Civ13 worktree remove ../.worktrees/civ13-<short-topic>`
