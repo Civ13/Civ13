@@ -243,3 +243,21 @@ class VerifiedGate(unittest.TestCase):
 
     def test_wired_charges_capped(self):
         self.assertIn('wired.len >= MAX_WIRED_CHARGES', CHARGES)
+
+
+class Sprites(unittest.TestCase):
+    def test_every_state_is_drawn(self):
+        import zlib
+        data = (ROOT / 'icons/obj/explosives_chemistry.dmi').read_bytes()
+        at = data.index(b'zTXt')
+        size = int.from_bytes(data[at - 4:at], 'big')
+        chunk = data[at + 4:at + 4 + size]
+        meta = zlib.decompress(chunk[chunk.index(b'\0') + 2:]).decode()
+        drawn = set(re.findall(r'state = "([^"]*)"', meta))
+        temp = (ROOT / 'code/modules/reagents/reaction_temperature.dm').read_text()
+        used = set(re.findall(r'(?:icon_state|lit_state|icon_opened|icon_closed) = "([a-z_]+)"', CHARGES + temp))
+        used.discard('crate')
+        self.assertTrue(used, 'no states found')
+        self.assertEqual(sorted(used - drawn), [])
+        for base in ('blasting_machine', 'radio_detonator'):
+            self.assertIn(base + '_active', drawn)

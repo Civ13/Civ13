@@ -145,8 +145,8 @@
 /obj/item/weapon/stirring_rod
 	name = "stirring rod"
 	desc = "A thin glass rod for stirring a mixture. Use it on an open container."
-	icon = 'icons/obj/chemical.dmi'
-	icon_state = "dropper0"
+	icon = 'icons/obj/explosives_chemistry.dmi'
+	icon_state = "stirring_rod"
 	w_class = ITEM_SIZE_TINY
 	value = 2
 

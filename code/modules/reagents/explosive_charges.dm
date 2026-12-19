@@ -82,8 +82,8 @@
 /obj/item/weapon/grenade/charge
 	name = "charge casing"
 	desc = "An empty casing for an explosive filler."
-	icon = 'icons/obj/grenade.dmi'
-	icon_state = "bomb"
+	icon = 'icons/obj/explosives_chemistry.dmi'
+	icon_state = "thunderclap"
 	w_class = ITEM_SIZE_SMALL
 	throw_range = 5
 	det_time = 50
@@ -354,8 +354,8 @@
 /obj/item/weapon/grenade/charge/thunderclap
 	name = "thunderclap bomb"
 	desc = "A fired clay pot to be packed with powder and given a wick. Light it and throw it."
-	icon_state = "bomb"
-	lit_state = "bomb_active"
+	icon_state = "thunderclap"
+	lit_state = "thunderclap_lit"
 	capacity = 10
 	blast_cap = 12
 	takes_fire = TRUE
@@ -363,8 +363,8 @@
 /obj/item/weapon/grenade/charge/grenado
 	name = "grenado"
 	desc = "A hollow iron ball to be packed with powder and given a wick. Light it and throw it."
-	icon_state = "grenade_old"
-	lit_state = "grenade_old_active"
+	icon_state = "grenado"
+	lit_state = "grenado_lit"
 	capacity = 15
 	blast_cap = 20
 	num_fragments = 20
@@ -378,8 +378,8 @@
 /obj/item/weapon/grenade/charge/petard
 	name = "petard"
 	desc = "A heavy iron bell to be packed with powder and set against a gate or door."
-	icon_state = "russian_charge"
-	lit_state = "russian_charge_placed"
+	icon_state = "petard"
+	lit_state = "petard_placed"
 	w_class = ITEM_SIZE_LARGE
 	capacity = 30
 	blast_cap = 30
@@ -390,8 +390,8 @@
 /obj/item/weapon/grenade/charge/satchel
 	name = "satchel charge"
 	desc = "A canvas satchel to be packed with explosive and set against a wall or bunker."
-	icon_state = "russian_charge"
-	lit_state = "russian_charge_placed"
+	icon_state = "satchel"
+	lit_state = "satchel_lit"
 	w_class = ITEM_SIZE_NORMAL
 	capacity = 40
 	min_strength = 2
@@ -402,8 +402,8 @@
 /obj/item/weapon/grenade/charge/bangalore
 	name = "bangalore torpedo"
 	desc = "A long pipe to be packed with explosive and pushed under wire. It clears a lane four tiles long."
-	icon_state = "damaged_pipe"
-	lit_state = "boobytrap_armed"
+	icon_state = "bangalore"
+	lit_state = "bangalore_lit"
 	w_class = ITEM_SIZE_LARGE
 	capacity = 30
 	min_strength = 2
@@ -415,8 +415,8 @@
 /obj/item/weapon/grenade/charge/shaped
 	name = "shaped charge"
 	desc = "A cone-lined charge to be packed with high explosive. Set against a wall, it punches through it."
-	icon_state = "mon50"
-	lit_state = "mon50_armed"
+	icon_state = "shaped_charge"
+	lit_state = "shaped_charge_lit"
 	w_class = ITEM_SIZE_NORMAL
 	capacity = 20
 	min_strength = 3
@@ -430,8 +430,8 @@
 /obj/item/weapon/c4_wrapper
 	name = "empty C4 wrapper"
 	desc = "A plastic sleeve with a timer pocket. Pack it with plastic explosive to make a C4 charge."
-	icon = 'icons/obj/grenade.dmi'
-	icon_state = "plastic-explosive0"
+	icon = 'icons/obj/explosives_chemistry.dmi'
+	icon_state = "c4_wrapper"
 	w_class = ITEM_SIZE_SMALL
 
 /obj/item/weapon/c4_wrapper/attackby(obj/item/W, mob/user)
@@ -457,8 +457,8 @@
 /obj/item/weapon/blasting_cap
 	name = "blasting cap"
 	desc = "A small copper tube for cap compound. Pressed into a charge, it sets off high explosives that a wick alone cannot."
-	icon = 'icons/obj/grenade.dmi'
-	icon_state = "casing"
+	icon = 'icons/obj/explosives_chemistry.dmi'
+	icon_state = "blasting_cap"
 	w_class = ITEM_SIZE_TINY
 	var/filled = FALSE
 
@@ -473,6 +473,7 @@
 			return TRUE
 		W.reagents.remove_reagent("fulminate", BLASTING_CAP_UNITS)
 		filled = TRUE
+		icon_state = "blasting_cap_filled"
 		to_chat(user, SPAN_NOTICE("You fill \the [src] with cap compound."))
 		return TRUE
 	return ..()
@@ -486,15 +487,15 @@
 /obj/item/weapon/time_fuse
 	name = "time fuse"
 	desc = "A clockwork timer that fires a charge after a set delay."
-	icon = 'icons/obj/grenade.dmi'
-	icon_state = "detonator"
+	icon = 'icons/obj/explosives_chemistry.dmi'
+	icon_state = "time_fuse"
 	w_class = ITEM_SIZE_SMALL
 
 /obj/item/weapon/blasting_machine
 	name = "blasting machine"
 	desc = "A plunger box with a wire reel. Touch it to capped charges to wire them, then press the plunger in hand to fire every wired charge in reach."
-	icon = 'icons/obj/grenade.dmi'
-	icon_state = "detonator"
+	icon = 'icons/obj/explosives_chemistry.dmi'
+	icon_state = "blasting_machine"
 	w_class = ITEM_SIZE_NORMAL
 	/// Tiles the wire reaches.
 	var/reach = 10
@@ -546,7 +547,7 @@
 		wired -= C
 		if (C.remote_fire(user))
 			fired++
-	icon_state = "detonator_active"
+	icon_state = "[initial(icon_state)]_active"
 	addtimer(CALLBACK(src, PROC_REF(reset_icon)), 1 SECOND)
 	user.visible_message(SPAN_DANGER("[user] presses down \the [src]!"))
 	log_game("[key_name(user)] fired [fired] wired charge(s) with [src] at ([x],[y],[z])")
@@ -562,6 +563,7 @@
 /obj/item/weapon/blasting_machine/radio
 	name = "radio detonator"
 	desc = "A handheld transmitter. Touch it to capped charges to pair them, then press the button to fire every paired charge in range."
+	icon_state = "radio_detonator"
 	reach = 30
 
 // ---- storage --------------------------------------------------------------
@@ -570,6 +572,10 @@
 /obj/structure/closet/crate/powder_magazine
 	name = "powder magazine"
 	desc = "A heavy iron-lined chest for powder and charges. Only a direct blast gets through to what is inside."
+	icon = 'icons/obj/explosives_chemistry.dmi'
+	icon_state = "powder_magazine"
+	icon_opened = "powder_magazine_open"
+	icon_closed = "powder_magazine"
 	storagecap = 15
 
 /obj/structure/closet/crate/powder_magazine/ex_act(severity)
