@@ -113,8 +113,8 @@
 /obj/item/navigation_instrument/lodestone
 	name = "lodestone needle"
 	desc = "A sliver of iron stroked on a lodestone and floated on a chip of wood in a bowl of water. It swings round to point roughly north."
-	icon = 'icons/obj/items.dmi'
-	icon_state = "compass"
+	icon = 'icons/obj/navigation_instruments.dmi'
+	icon_state = "lodestone"
 	w_class = ITEM_SIZE_TINY
 
 /obj/item/navigation_instrument/lodestone/attack_self(mob/user)
@@ -123,7 +123,7 @@
 /obj/item/navigation_instrument/binnacle
 	name = "binnacle compass"
 	desc = "A compass slung in gimbals inside a brass stand, lit for night watches. Aboard, it gives her heading steadily enough to steer by."
-	icon_state = "chronometer"
+	icon_state = "binnacle"
 	w_class = ITEM_SIZE_LARGE
 	slot_flags = 0
 
@@ -139,8 +139,8 @@
 /obj/item/navigation_instrument/gyrocompass
 	name = "gyrocompass"
 	desc = "A fast-spinning gyroscope in a gimballed case that settles on true north and holds it, whatever iron lies about. Its dial gives her heading to a degree."
-	icon = 'icons/obj/device.dmi'
-	icon_state = "tankradio"
+	icon = 'icons/obj/navigation_instruments.dmi'
+	icon_state = "gyrocompass"
 	w_class = ITEM_SIZE_LARGE
 	slot_flags = 0
 
@@ -158,8 +158,8 @@
 /obj/item/navigation_instrument/log_line
 	name = "log line"
 	desc = "A weighted wooden chip on a line knotted at even lengths, paid out astern while a sandglass runs. The knots counted give her speed through the water, and the way the line streams shows the current."
-	icon = 'icons/obj/device.dmi'
-	icon_state = "radio_mic1"
+	icon = 'icons/obj/navigation_instruments.dmi'
+	icon_state = "log_line"
 
 /// Returns list(knots through the water, current east, current north) for the vessel under M, or null when there is none.
 /proc/sea_log_reading(mob/M)
@@ -207,8 +207,8 @@
 /obj/item/navigation_instrument/direction_finder
 	name = "radio direction finder"
 	desc = "A receiver with a turning loop aerial. Swung while a station is on the air until it fades to nothing, the loop points along its bearing; two bearings fix where you are."
-	icon = 'icons/obj/device.dmi'
-	icon_state = "portable_radio"
+	icon = 'icons/obj/navigation_instruments.dmi'
+	icon_state = "direction_finder"
 	w_class = ITEM_SIZE_NORMAL
 	slot_flags = 0
 
