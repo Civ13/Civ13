@@ -280,6 +280,8 @@ class ClientDesktop:
         self._desktop = self._job = self._worker = None
         self._processes = []
         self._pids = set()
+        self._owned = []
+        self.leftovers = []
         self._cache_before = None
 
     @classmethod
@@ -442,6 +444,7 @@ class ClientDesktop:
             _u32.CloseDesktop(self._desktop)
             self._desktop = None
         self._clean_cache()
+        self._remove_owned()
 
     def _clean_cache(self):
         cache, before = byond_cache_dir(), self._cache_before
@@ -463,6 +466,34 @@ class ClientDesktop:
                 self._log(f'Could not remove BYOND cache entry {entry}')
 
     # -- processes -----------------------------------------------------------------
+    def own(self, path):
+        """Removes path (a scratch folder or file the step made, such as a copied
+        save) when the step closes, after the client and server are gone. Paths it
+        could not remove are logged and kept in self.leftovers for the report.
+        Evidence the run should keep does not belong here."""
+        self._owned.append(Path(path))
+        return path
+
+    def _remove_owned(self):
+        for path in reversed(self._owned):
+            last = None
+            for attempt in range(5):
+                try:
+                    if path.is_dir() and not path.is_symlink():
+                        shutil.rmtree(path)
+                    else:
+                        path.unlink()
+                    break
+                except FileNotFoundError:
+                    break
+                except OSError as error:
+                    last = error
+                    time.sleep(1)  # files still being let go of
+            else:
+                self.leftovers.append(str(path))
+                self._log(f'Could not remove {path}: {last}')
+        self._owned.clear()
+
     def launch(self, argv, cwd=None, stdout=None):
         """Starts argv on this step's desktop inside its Job. stdout may be a path:
         output and errors are appended there. Returns a Popen-like Process."""

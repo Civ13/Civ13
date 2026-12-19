@@ -34,6 +34,10 @@ with client_desktop.ClientDesktop.from_args(args) as desk:
   launched (one kill-on-close Job), frees the hidden desktop if any, and
   removes the folders Dream Seeker added under `Documents\BYOND\cache` during
   the step (`--keep-client-cache` keeps them).
+- Scratch data the step makes (a copied save, a run folder) goes through
+  `desk.own(path)`: it is removed when the step closes, after the client and
+  server are gone, and whatever could not be removed is logged and listed in
+  `desk.leftovers` so the runner can report it. Keep evidence out of it.
 - Which modes match a visible client on a machine:
   `py -3 tests/probe_support/client_desktop_check.py --byond-bin <bin>`. On the
   maintainer's PC (2026-12-19, BYOND 516.1690) offscreen matched visible in all

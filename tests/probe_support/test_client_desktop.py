@@ -87,10 +87,25 @@ class Helpers(unittest.TestCase):
         self.assertIn(args.client_desktop, client_desktop.MODES)
         self.assertFalse(args.keep_client_cache)
 
+    def test_owned_scratch_is_removed_and_failures_reported(self):
+        import tempfile
+        desk = object.__new__(client_desktop.ClientDesktop)
+        logged = []
+        desk._owned, desk.leftovers, desk._log = [], [], logged.append
+        with tempfile.TemporaryDirectory() as root:
+            run = Path(root) / 'run'
+            (run / 'map_saves').mkdir(parents=True)
+            (run / 'map_saves' / 'save.sav').write_bytes(b'x' * 10)
+            desk.own(run)
+            desk.own(Path(root) / 'never-made')
+            desk._remove_owned()
+            self.assertFalse(run.exists())
+        self.assertEqual((desk.leftovers, logged, desk._owned), ([], [], []))
+
     def test_close_kills_the_job_and_frees_the_desktop(self):
         source = (HERE / 'client_desktop.py').read_text(encoding='utf-8')
         close = source[source.index('    def close(self):'):source.index('    def _clean_cache(self):')]
-        for call in ('TerminateJobObject', 'CloseDesktop', '_clean_cache', 'process.close()'):
+        for call in ('TerminateJobObject', 'CloseDesktop', '_clean_cache', '_remove_owned', 'process.close()'):
             self.assertIn(call, close)
         self.assertIn('0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE', source)
 
