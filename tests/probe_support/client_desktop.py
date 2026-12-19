@@ -91,6 +91,7 @@ if os.name == 'nt':
             (_u32.SetWindowLongW, w.LONG, [w.HWND, c.c_int, w.LONG]),
             (_u32.SetWindowPos, w.BOOL, [w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT]),
             (_u32.IsIconic, w.BOOL, [w.HWND]),
+            (_u32.SetLayeredWindowAttributes, w.BOOL, [w.HWND, w.DWORD, w.BYTE, w.DWORD]),
             (_u32.PrintWindow, w.BOOL, [w.HWND, w.HDC, w.UINT]),
             (_u32.GetDC, w.HDC, [w.HWND]),
             (_u32.ReleaseDC, c.c_int, [w.HWND, w.HDC]),
@@ -333,16 +334,35 @@ class ClientDesktop:
             flags |= 0x0001  # NOSIZE
         _u32.SetWindowPos(hwnd, None, self._park[0], self._park[1], width or 0, height or 0, flags)
 
+    def _parked(self, rect):
+        return rect[0] >= self._park[0] - 8 and rect[1] == self._park[1]
+
     def _keep_parked(self):
-        """Moves any window of the step's processes (the client, its dialogs and
-        error boxes) off-screen as soon as it appears, and keeps it there."""
+        """Keeps every top-level window of the step's processes (the client, its
+        dialogs and error boxes) off-screen. Dream Seeker creates its windows
+        hidden and shows them later, often maximised onto a monitor whatever
+        position it was given, so each window is made fully transparent and
+        taskbar-less while still hidden, parked, and made opaque again only
+        once it is shown off-screen."""
+        transparent = set()
         while self._keeping:
             for process in list(self._processes):
-                if process.poll() is None:
-                    for _, hwnd, rect in self._windows(process.pid):
-                        if rect[0] < self._park[0] - 8 or rect[1] != self._park[1]:
-                            self._park_window(hwnd)
-            time.sleep(0.02)
+                if process.poll() is not None:
+                    continue
+                for _, hwnd, rect in self._windows(process.pid, hidden_too=True):
+                    visible = _u32.IsWindowVisible(hwnd)
+                    if hwnd not in transparent and not (visible and self._parked(rect)):
+                        style = _u32.GetWindowLongW(hwnd, -20)
+                        _u32.SetWindowLongW(hwnd, -20, (style | 0x80000 | 0x80 | 0x08000000) & ~0x40000)  # LAYERED
+                        _u32.SetLayeredWindowAttributes(hwnd, 0, 0, 0x2)  # alpha 0
+                        transparent.add(hwnd)
+                    if not self._parked(rect):
+                        self._park_window(hwnd)
+                    elif visible and hwnd in transparent:
+                        style = _u32.GetWindowLongW(hwnd, -20)
+                        _u32.SetWindowLongW(hwnd, -20, style & ~0x80000)  # opaque again, for a true capture
+                        transparent.discard(hwnd)
+            time.sleep(0.01)
 
     def _open_hidden(self):
         name = 'civ13-probe-' + uuid.uuid4().hex[:12]
@@ -450,14 +470,14 @@ class ClientDesktop:
         return process
 
     # -- windows -------------------------------------------------------------------
-    def _windows(self, pid):
+    def _windows(self, pid, hidden_too=False):
         found = []
 
         @_ENUM
         def visit(hwnd, _):
             owner = w.DWORD()
             _u32.GetWindowThreadProcessId(hwnd, c.byref(owner))
-            if owner.value == pid and _u32.IsWindowVisible(hwnd):
+            if owner.value == pid and (hidden_too or _u32.IsWindowVisible(hwnd)):
                 rect = w.RECT()
                 _u32.GetWindowRect(hwnd, c.byref(rect))
                 found.append(((rect.right - rect.left) * (rect.bottom - rect.top), hwnd,
