@@ -193,6 +193,8 @@
 		M.Turn(tilt)
 	transform = M
 	steer_tilted()
+	// Cameras aboard turn with the sprite (naval/sea_view.dm).
+	camera_align_carried(offset_mover)
 
 /// Hook: the sprite was turned to a new tilt (steer_tilt).
 /obj/structure/vehicle/proc/steer_tilted()
@@ -237,6 +239,7 @@
 		transform = matrix()
 		// Anyone still aboard sits square again with the sprite.
 		steer_seat_riders()
+		camera_align_carried(offset_mover)
 
 /// Keeps turning every tick while a turn key is held or a Ctrl side is asked for.
 /obj/structure/vehicle/proc/steer_start()

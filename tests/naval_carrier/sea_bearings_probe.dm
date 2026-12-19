@@ -231,6 +231,46 @@ var/naval_runtime_error = FALSE
 	camera_align_let_go(view_walker)
 	naval_check(!gun_keys.is_rotating && !gun_keys.rotating_dir && isnull(view_walker.movement_eastwest), "a turn of the view stops a held turret rotation and lets go of the held keys")
 	qdel(gun_keys)
+
+	// ---- Other vehicles: a car's body and a one-tile vehicle (plan phase 7) ----
+	var/turf/road = locate(6, 6, 2)
+	var/obj/structure/vehicleparts/axis/heavy/car_axis = new(road)
+	var/obj/structure/vehicleparts/frame/car_floor = new(road)
+	car_floor.axis = car_axis
+	car_axis.dir = WEST
+	naval_check(camera_vehicle_at(road) == car_axis && isnull(sea_vessel_at(road)) && sea_vessel_facing(car_axis) == WEST, "the camera finds a car under its rider, though she is no vessel")
+	var/datum/sea_view/car_view = new
+	naval_check(car_view.camera_up(road) == 270, "aboard a car facing west, west is at the top ([car_view.camera_up(road)])")
+	car_axis.steer_tilt = 10
+	naval_check(sea_vessel_tilt(car_axis) == 10, "a car's drawn turn is read for the map turn ([sea_vessel_tilt(car_axis)])")
+	car_axis.steer_tilt = 0
+	var/turf/apron = locate(7, 7, 2)
+	var/obj/structure/vehicleparts/axis/aircraft/plane_axis = new(apron)
+	var/obj/structure/vehicleparts/frame/plane_floor = new(apron)
+	plane_floor.axis = plane_axis
+	naval_check(isnull(camera_vehicle_at(apron)), "aircraft keep the camera as it was")
+	var/obj/structure/vehicle/raft/canoe = new(locate(60, 40, 2))
+	canoe.steer_heading = 100
+	canoe.steer_tilt = 10
+	view_walker.forceMove(canoe.loc)
+	view_walker.buckled = canoe
+	canoe.driver = view_walker
+	naval_check(camera_vehicle_at(view_walker) == canoe && sea_vessel_facing(canoe) == EAST && sea_vessel_tilt(canoe) == 10, "a rider follows the one-tile vehicle they sit in, by its heading ([sea_vessel_facing(canoe)])")
+	canoe.dir = SOUTH
+	naval_check(sea_vessel_facing(canoe) == EAST, "facing the way of a tile step does not swing the camera")
+	naval_check(camera_drives_free(view_walker) == canoe.free_steer && !camera_drives_free(new /mob/living/human/naval_probe(locate(5, 5, 2))), "only the driver of a freely steering vehicle keeps keys on the screen")
+	if (canoe.free_steer)
+		view_walker.movement_eastwest = EAST
+		camera_align_let_go(view_walker)
+		naval_check(view_walker.movement_eastwest == EAST, "a turn of the view keeps a driver's held turn key")
+	view_walker.movement_eastwest = null
+	canoe.driver = null
+	view_walker.buckled = null
+	qdel(canoe)
+	qdel(plane_floor)
+	qdel(plane_axis)
+	qdel(car_floor)
+	qdel(car_axis)
 	qdel(view_walker)
 
 	// ---- A Ctrl+click walk on a vessel's deck follows her (click_route.dm) ----
