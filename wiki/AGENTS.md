@@ -15,3 +15,13 @@ Accepted availability evidence, so agents do not stall on a rule they cannot ver
 After editing a guide that the in-game Help pins (`WIKI_REVIEWED_GUIDES` in Civ13's `scripts/player_help_bridge.py`), note in the PR that Civ13 needs a re-pin: `python3 scripts/agent_preflight.py wiki-pins --wiki-root <this checkout> --write` in Civ13.
 
 Keep availability evidence and editorial decisions in the PR or private task record. Published guides should describe the current game directly, without source/version banners or unreleased-feature notices. Preserve unrelated work and follow the repository's existing build and PR workflow.
+
+## Skills
+
+Step-by-step procedures live in `.agents/skills/<name>/SKILL.md`. Open the file
+by its link when its trigger matches; some clients only run a skill as `/name`.
+
+| Skill | Use when |
+| --- | --- |
+| [`wiki-deepseek-flash`](.agents/skills/wiki-deepseek-flash/SKILL.md) | You are DeepSeek V4.1 Flash (for example in Freebuff): read it at the start of every task |
+| [`wiki-guide-edit`](.agents/skills/wiki-guide-edit/SKILL.md) | Adding or changing any page under `src/` or the navigation |
