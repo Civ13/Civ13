@@ -6,7 +6,7 @@ It has its own wiki: the **[Pocket Stronghold 13 Wiki](https://valgorithms.githu
 
 ## Joining
 
-The TDM server sometimes runs Pocket Stronghold instead of TDM battles. Connect the same way as for TDM and you arrive in the Fortress Mode lobby, where you can create a party, embark alone or join a public fortress. The [Discord](https://discord.gg/hBEtg4x) says which game the server is running.
+The TDM server sometimes runs Pocket Stronghold instead of TDM battles. Connect the same way as for TDM and you arrive in the Fortress Mode lobby, where you can create a party, embark alone or join a public fortress. The [Discord](https://civ13.com/discord) says which game the server is running.
 
 ## Where to start
 
