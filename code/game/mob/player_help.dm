@@ -731,7 +731,7 @@ a:hover{color:#ffd0ae}
 <form class='ask' id='ask' action='byond://?' method='get'><input type='hidden' name='src' value='\ref[src]'><input type='hidden' name='action' value='ask'><input type='hidden' name='token' value='[token]'><input type='hidden' name='turn' id='turn' value='' disabled>
 <div class='target' id='target'><span>Asking only about:</span><b id='targetq'></b><a href='#' id='untarget' title='Ask about the whole conversation'>&times;</a></div>
 <div class='row'><input id='q' name='question' maxlength='500' autocomplete='off' aria-label='Your question' placeholder="[followup ? "Ask a follow-up question" : "Type your question"]" value="[draft]"[locked]><button class='button' id='send' type='submit'[locked]>[waiting ? "Waiting" : (followup ? "Follow up" : "Ask")]</button></div>
-<p class='fine'>Your question and your character's condition (health, mood, recent injuries, inventory, exposure and public server state) are sent to the server owner's AI service. Do not enter personal information. <a href='https://civ13.github.io/civ13-wiki/'>Player wiki</a> &middot; <a href='https://civ13.github.io/Civ13/crafting/'>Crafting Atlas</a></p></form>
+<p class='fine'>Your question and your character's condition (health, mood, recent injuries, inventory, exposure and public server state) are sent to the server owner's AI service. Do not enter personal information. <a href='https://civ13.github.io/Civ13/wiki/'>Player wiki</a> &middot; <a href='https://civ13.github.io/Civ13/crafting/'>Crafting Atlas</a></p></form>
 <script>
 (function(){
 var send='byond://[base];action=';

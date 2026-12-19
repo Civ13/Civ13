@@ -6,7 +6,7 @@ import urllib.parse
 
 
 ROOT = Path(__file__).resolve().parents[2]
-WIKI_ROOT = 'https://civ13.github.io/civ13-wiki/'
+WIKI_ROOT = 'https://civ13.github.io/Civ13/wiki/'
 LEGACY = re.compile(r'civ13\.com/wiki|index\.php\?title=', re.IGNORECASE)
 
 
@@ -20,6 +20,10 @@ def config_value(key):
 def wiki_page_url(url):
     """Python mirror of /proc/wiki_page_url in code/datums/configuration.dm."""
     lowered = url.lower()
+    old_root = lowered.find('civ13.github.io/civ13-wiki')
+    if old_root != -1:
+        rest = url[old_root + len('civ13.github.io/civ13-wiki'):]
+        return WIKI_ROOT + rest.removeprefix('/')
     if 'civ13.com/wiki' not in lowered:
         return url
     at = lowered.find('title=')
@@ -77,6 +81,9 @@ class WikiLinkTests(unittest.TestCase):
         self.assertEqual(wiki_page_url('https://civ13.com/wiki/index.php?title=Iron_Smelting&action=view'),
                          WIKI_ROOT + '?search=Iron+Smelting')
         self.assertEqual(wiki_page_url(WIKI_ROOT), WIKI_ROOT)
+        self.assertEqual(wiki_page_url('https://civ13.github.io/civ13-wiki/rules/Rules.html'), WIKI_ROOT + 'rules/Rules.html')
+        self.assertEqual(wiki_page_url('https://civ13.github.io/civ13-wiki'), WIKI_ROOT)
+        self.assertEqual(wiki_page_url('https://civ13.github.io/civ13-wiki/?search=iron'), WIKI_ROOT + '?search=iron')
 
     def test_mapped_pages_exist_in_wiki_sources(self):
         wiki = ROOT / 'wiki' / 'src'

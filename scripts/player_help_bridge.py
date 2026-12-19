@@ -264,7 +264,7 @@ WIKI_UNPINNED = ('gamemodes/wizard_boy.md', 'gamemodes/wizard_boy_quickstart.md'
 # The wiki's page sources, relative to the game checkout.
 WIKI_SOURCE = 'wiki/src'
 # Where the published pages live; links in answers point here.
-WIKI_URL = 'https://civ13.github.io/civ13-wiki/'
+WIKI_URL = 'https://civ13.github.io/Civ13/wiki/'
 WIKI_CHUNK_CHARS = 2400
 # Hidden discoveries and internal names never reach the model or the player.
 WIKI_HIDDEN_LINE = re.compile(r'\b(?:magic\w*|mana|wizard\w*|sorcer\w*|wands?|quick-cast|cast(?:s|ing)? (?:a )?spells?)\b', re.I)

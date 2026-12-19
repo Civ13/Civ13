@@ -18,7 +18,7 @@ class HelpLinkTests(unittest.TestCase):
         body = verb_body(CLIENT_VERBS.read_text(encoding='utf-8'), 'open_embed_wiki')
         self.assertIn('set category = "Help!"', body)
         self.assertIn('set name = "Open Wiki"', body)
-        self.assertIn('https://civ13.github.io/civ13-wiki/', body)
+        self.assertIn('https://civ13.github.io/Civ13/wiki/', body)
         self.assertIn('browse(htmlfile', body)
         self.assertNotIn('player_help_service', body)
 

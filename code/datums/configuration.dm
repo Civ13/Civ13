@@ -620,14 +620,22 @@
 	#ifdef OPENDREAM
 	log_world("Running in OpenDream mode")
 	#endif
-#define CIV13_WIKI_ROOT "https://civ13.github.io/civ13-wiki/"
+#define CIV13_WIKI_ROOT "https://civ13.github.io/Civ13/wiki/"
 /// The old MediaWiki at civ13.com/wiki is gone: civ13.com/wiki redirects to the
 /// GitHub Pages wiki but drops the path and query, so deep links landed on a
-/// broken page. Rewrite old-style links to the page's real path on the new wiki.
+/// broken page. Rewrite old-style links to the page's real path on the new wiki,
+/// and links to the wiki's previous civ13.github.io/civ13-wiki address to the same page.
 /proc/wiki_page_url(url)
 	if (!istext(url) || !length(url))
 		return url
 	var/lowered = lowertext(url)
+	// The wiki's own old address (before it moved into the game repository).
+	var/old_root = findtext(lowered, "civ13.github.io/civ13-wiki")
+	if (old_root)
+		var/rest = copytext(url, old_root + length("civ13.github.io/civ13-wiki"))
+		if (copytext(rest, 1, 2) == "/")
+			rest = copytext(rest, 2)
+		return "[CIV13_WIKI_ROOT][rest]"
 	if (!findtext(lowered, "civ13.com/wiki"))
 		return url
 	var/title_at = findtext(lowered, "title=")

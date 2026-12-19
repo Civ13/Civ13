@@ -193,7 +193,7 @@ describe('Crafting Atlas navigation', () => {
     expect(within(page).getByText('Workstation')).toBeTruthy();
     expect(within(page).getByText('Large').previousElementSibling?.textContent).toBe('Size');
     expect(page.textContent).toContain('The first of its 2 recipes is shown below');
-    expect(within(page).getByRole('link', { name: 'Search the wiki for iron anvil' }).getAttribute('href')).toBe('https://civ13.github.io/civ13-wiki/?search=iron%20anvil');
+    expect(within(page).getByRole('link', { name: 'Search the wiki for iron anvil' }).getAttribute('href')).toBe('https://civ13.github.io/Civ13/wiki/?search=iron%20anvil');
     // The item comes first, then how to make it.
     const cards = screen.getAllByRole('article');
     expect(cards.map(card => card.getAttribute('aria-label'))).toEqual(['Resource', 'Recipe']);

@@ -1,6 +1,6 @@
 # Civ13 mapping checklist
 
-Start with the [Civ13-specific mapping guide](https://civ13.github.io/civ13-wiki/developers/Mapping.html)
+Start with the [Civ13-specific mapping guide](https://civ13.github.io/Civ13/wiki/developers/Mapping.html)
 for the full workflow and troubleshooting. This checklist is for contributors
 reviewing an authored map, not authorization to change a running server. Use the
 official [BYOND Guide](https://www.byond.com/docs/guide/) and

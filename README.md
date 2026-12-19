@@ -13,7 +13,7 @@ survival worlds as well as round-based combat (TDM) maps and game modes.
 
 - **Discord:** [![discord](https://discordapp.com/api/guilds/468979034571931648/widget.png)](https://civ13.com/discord)
 - **Website:** https://civ13.com/
-- **Player wiki:** https://civ13.github.io/civ13-wiki ([source](wiki/))
+- **Player wiki:** https://civ13.github.io/Civ13/wiki ([source](wiki/))
 
 ## Playing
 
@@ -42,7 +42,7 @@ Launcher details: [tools/opendream-client/native/README.md](tools/opendream-clie
    directly to `byond://play.valzargaming.com:1714` (Gaia, the Nomads mainland).
 
 New players should start with the wiki's
-[New Player Guide](https://civ13.github.io/civ13-wiki/New_Player_Guide.html).
+[New Player Guide](https://civ13.github.io/Civ13/wiki/New_Player_Guide.html).
 
 ## The persistent world: regions
 
