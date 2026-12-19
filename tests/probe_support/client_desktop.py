@@ -36,7 +36,6 @@ import argparse
 import os
 from pathlib import Path
 import queue
-import re
 import shutil
 import struct
 import threading
@@ -186,59 +185,6 @@ def documents_dir():
     return Path(home) / 'Documents' if home else None
 
 
-def park_position():
-    """(x, y, width, height) of an off-screen window: just past the right edge of
-    all monitors, the primary screen's size."""
-    if os.name != 'nt':
-        raise RuntimeError('needs Windows')
-    left, width = _u32.GetSystemMetrics(76), _u32.GetSystemMetrics(78)  # SM_XVIRTUALSCREEN, SM_CXVIRTUALSCREEN
-    return left + width + 400, _u32.GetSystemMetrics(77), _u32.GetSystemMetrics(0), _u32.GetSystemMetrics(1)
-
-
-def offscreen_skin(text, x, y, width, height):
-    """A .dmf with its default main window opening at (x, y), unmaximised, with no
-    remembered position. Dream Seeker creates and shows its main window itself, in
-    one go, before another process can move it, so this is the only way it never
-    appears on a monitor at all. Layout and every other element stay as they are."""
-    lines = text.splitlines()
-    wanted = {'pos': f'{x},{y}', 'size': f'{width}x{height}', 'is-maximized': 'false', 'saved-params': '""'}
-    starts = [i for i, line in enumerate(lines) if re.match(r'\telem\b', line)] + [len(lines)]
-    patched = 0
-    for begin, end in zip(starts, starts[1:]):
-        block = lines[begin + 1:end]
-        keys = {line.strip().split(' = ', 1)[0]: n for n, line in enumerate(block) if line.startswith('\t\t') and ' = ' in line}
-        if 'type' not in keys or block[keys['type']].strip() != 'type = MAIN':
-            continue
-        if 'is-default' not in keys or block[keys['is-default']].strip() != 'is-default = true':
-            continue
-        for key, value in wanted.items():
-            if key in keys:
-                block[keys[key]] = f'\t\t{key} = {value}'
-        block[:0] = [f'\t\t{key} = {value}' for key, value in wanted.items() if key not in keys]
-        lines[begin + 1:end] = block
-        patched += 1
-        break
-    if not patched:
-        raise ValueError('no default main window in the skin')
-    return '\n'.join(lines) + '\n'
-
-
-def stage_offscreen_skin(dme_text, repo, args, created):
-    """For a probe build: when the client will run off-screen, points the temporary
-    .dme at a copy of interface/skin.dmf whose main window opens off-screen. The copy
-    is added to created (the runner deletes those). Returns the .dme text."""
-    if getattr(args, 'client_desktop', 'auto') not in ('auto', 'offscreen'):
-        return dme_text
-    include = '#include "interface\\skin.dmf"'
-    if dme_text.count(include) != 1:
-        raise RuntimeError('Cannot find the skin include in civ13.dme')
-    skin = Path(repo) / ('.probe_skin_' + uuid.uuid4().hex + '.dmf')
-    skin.write_text(offscreen_skin((Path(repo) / 'interface' / 'skin.dmf').read_text(encoding='utf-8-sig'), *park_position()),
-                    encoding='utf-8')
-    created.append(skin)
-    return dme_text.replace(include, f'#include "{skin.name}"')
-
-
 def byond_cache_dir():
     """Documents\\BYOND\\cache, where Dream Seeker unpacks each server's resources."""
     documents = documents_dir()
@@ -376,8 +322,9 @@ class ClientDesktop:
         """The real desktop, so the GPU path matches a player's client exactly, with
         every window of the step parked past the right edge of all monitors: no
         taskbar button, never activated. PrintWindow still reads the window."""
-        x, y, width, height = park_position()
-        self._park, self._size = (x, y), (width, height)
+        left, width = _u32.GetSystemMetrics(76), _u32.GetSystemMetrics(78)  # SM_XVIRTUALSCREEN, SM_CXVIRTUALSCREEN
+        self._park = (left + width + 400, _u32.GetSystemMetrics(77))  # SM_YVIRTUALSCREEN
+        self._size = (_u32.GetSystemMetrics(0), _u32.GetSystemMetrics(1))  # primary screen
         self.mode = 'offscreen'
         self._worker = _DesktopThread(None)
         self._keeping = True
@@ -391,7 +338,7 @@ class ClientDesktop:
             _u32.SetWindowLongW(hwnd, -20, wanted)
         if _u32.IsIconic(hwnd):
             _u32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE: minimised windows stop drawing
-        flags = 0x0010 | 0x0004 | 0x0020 | 0x4000  # NOACTIVATE | NOZORDER | FRAMECHANGED | ASYNCWINDOWPOS
+        flags = 0x0010 | 0x0004 | 0x0020  # NOACTIVATE | NOZORDER | FRAMECHANGED
         if not (width and height):
             flags |= 0x0001  # NOSIZE
         _u32.SetWindowPos(hwnd, None, self._park[0], self._park[1], width or 0, height or 0, flags)

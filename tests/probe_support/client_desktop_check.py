@@ -80,28 +80,6 @@ PLANES = r'''
 '''
 
 
-# Shaped like Civ13's main window: maximised, position remembered, one map.
-SKIN = '''window "mainwindow"
-	elem "mainwindow"
-		type = MAIN
-		pos = 0,0
-		size = 1280x800
-		anchor1 = -1,-1
-		anchor2 = -1,-1
-		is-default = true
-		is-maximized = true
-		saved-params = "pos;size;is-minimized;is-maximized"
-		title = "check"
-	elem "map"
-		type = MAP
-		pos = 0,0
-		size = 1280x800
-		anchor1 = 0,0
-		anchor2 = 100,100
-		is-default = true
-'''
-
-
 def solid_png(rgb):
     return client_desktop.png(32, 32, bytes([rgb[2], rgb[1], rgb[0], 255]) * (32 * 32))
 
@@ -136,8 +114,7 @@ def run_step(mode, byond_bin, world_dir, output, keep_cache):
     if ready.exists():
         ready.unlink()
     with client_desktop.ClientDesktop(mode, keep_cache) as desk:
-        dmb = 'check-offscreen.dmb' if desk.mode == 'offscreen' else 'check.dmb'
-        desk.launch([str(byond_bin / 'dd.exe'), dmb, str(port), '-trusted', '-invisible', '-ip', '127.0.0.1'],
+        desk.launch([str(byond_bin / 'dd.exe'), 'check.dmb', str(port), '-trusted', '-invisible', '-ip', '127.0.0.1'],
                     cwd=world_dir, stdout=output / f'daemon-{mode}.log')
         time.sleep(3)
         client = desk.launch([str(byond_bin / 'dreamseeker.exe'), f'byond://127.0.0.1:{port}'])
@@ -179,18 +156,14 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     world_dir = Path(tempfile.mkdtemp(prefix='civ13-client-desktop-world-'))
     try:
-        (world_dir / 'check.dme').write_text('#include "check.dm"\n#include "skin.dmf"\n', encoding='utf-8')
-        (world_dir / 'check-offscreen.dme').write_text('#include "check.dm"\n#include "skin-offscreen.dmf"\n', encoding='utf-8')
-        (world_dir / 'skin.dmf').write_text(SKIN, encoding='utf-8')
-        (world_dir / 'skin-offscreen.dmf').write_text(client_desktop.offscreen_skin(SKIN, *client_desktop.park_position()), encoding='utf-8')
+        (world_dir / 'check.dme').write_text('#include "check.dm"\n', encoding='utf-8')
         (world_dir / 'check.dm').write_text(WORLD + (PLANES if args.scene == 'planes' else ''), encoding='utf-8')
         for name, rgb in (('tile.png', RED), ('red.png', RED), ('blue.png', BLUE)):
             (world_dir / name).write_bytes(solid_png(rgb))
-        for dme in ('check.dme', 'check-offscreen.dme'):
-            build = subprocess.run([str(args.byond_bin / 'dm.exe'), dme], cwd=world_dir,
-                                   capture_output=True, text=True, timeout=300)
-            if build.returncode:
-                raise RuntimeError('Check world did not compile:\n' + build.stdout + build.stderr)
+        build = subprocess.run([str(args.byond_bin / 'dm.exe'), 'check.dme'], cwd=world_dir,
+                               capture_output=True, text=True, timeout=300)
+        if build.returncode:
+            raise RuntimeError('Check world did not compile:\n' + build.stdout + build.stderr)
         modes = [m.strip() for m in args.modes.split(',') if m.strip()]
         steps = {mode: run_step(mode, args.byond_bin, world_dir, output, args.keep_client_cache) for mode in modes}
         if 'visible' not in steps:

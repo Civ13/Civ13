@@ -125,7 +125,6 @@ def main():
             if '#include "maps\\nomads\\nomads_gaia.dmm"' not in dme or not (repo / 'maps' / 'nomads' / args.map).exists():
                 raise RuntimeError('Cannot swap the map include for ' + args.map)
             dme = dme.replace('#include "maps\\nomads\\nomads_gaia.dmm"', '#include "maps\\nomads\\' + args.map + '"')
-        dme = client_desktop.stage_offscreen_skin(dme, repo, args, created)  # main window opens off-screen
         source.write_text(dme + PROBE_INCLUDE, encoding='utf-8')
         build = subprocess.run([str(args.byond_bin / 'dm.exe'), '-max_errors', '0', source.name], cwd=repo, capture_output=True, text=True, timeout=1200)
         log = build.stdout + build.stderr
