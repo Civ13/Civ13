@@ -1632,6 +1632,9 @@
 		H.equip_to_slot_or_del(new /obj/item/clothing/head/bowler_hat(H), slot_head)
 
 	H.add_note("Role", "You are a member of the corporation. Make sure the deal goes through!")
+	if (findtext(title, " CEO"))
+		H.verbs |= list(/mob/living/human/proc/aotd_set_salary, /mob/living/human/proc/aotd_hire, /mob/living/human/proc/aotd_fire)
+		H.add_note("CEO", "You run the company: Set Salaries, Hire and Fire Employee are in the IC tab. Salaries are paid from the safe at each day's close.")
 	apply_job_stats(H)
 	spawn(50)
 		if (H.client)

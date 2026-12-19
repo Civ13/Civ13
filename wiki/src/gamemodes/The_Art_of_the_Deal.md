@@ -33,6 +33,22 @@ ambulances. **Be aware that killing a paramedic will greatly reduce your
 faction's score!** Both the Police and Paramedics can be reached by
 calling **911**.
 
+## The Work Week
+
+A round is one working week, Monday to Friday. Each day lasts about 12 minutes
+and starts once the grace wall comes down.
+
+- On **Monday** morning every vault gets a real and a fake disk and $2,000
+  of opening capital.
+- During each day your company receives **deal missions** by e-mail (see
+  [Deal Missions](#deal-missions)).
+- At each day's **close**, salaries are paid, share prices move and the Daily
+  Ledger lists what every company is worth.
+- At **Friday's close** the company worth the most wins, and the five richest
+  people of the week are named. A company worth **$20,000** wins at once.
+
+A company's worth is the money in its safe plus its points.
+
 ## Companies
 
 ### The HQ
@@ -94,8 +110,8 @@ When you login you can see all the personal and global e-mails.
 | Company             | HQ Phone | Global E-mail     |
 | ------------------- | -------- | ----------------- |
 | Rednikov Industries | 1111     | mail@rednikov.ug  |
-| Kogama Kraftsmen    | 2222     | mail@kogama.ug    |
-| Giovanni Blu Stocks | 3333     | mail@blu.ug       |
+| Kogama Kraftsmen    | 3333     | mail@kogama.ug    |
+| Giovanni Blu Stocks | 2222     | mail@blu.ug       |
 | Goldstein Solutions | 4444     | mail@goldstein.ug |
 
 ### Disks
@@ -104,9 +120,11 @@ Each company starts with several **real** and **fake** disks.
 *Only the company who produced the disk can check if it is real or not by
 examining the disk!*
 
-Disks also have active and inactive states. To activate a disk, you
-need to touch it with another faction's disk, for example, during an
-exchange. Disks can only be activated once. You can check if a disk is
+Disks also have active and inactive states. To activate a disk, touch it
+with another company's disk during an exchange. **Both companies must be
+there:** the person touching the disks must work for one of the two
+companies, and someone from the other company must stand beside them, awake
+and free. Disks can only be activated once. You can check if a disk is
 active by examining it.
 
 To read a disk, **put it into the computer at the HQ**. What you get for
@@ -125,6 +143,35 @@ Reading an **active disk**:
 | A↓ B→ | Real                      | Fake                      |
 | Real  | Both give $200 & 200 pts  | Real gives $500 & 500 pts |
 | Fake  | Real gives $500 & 500 pts | Both lose 400 pts         |
+
+### Deal Missions
+
+Several times a day the company inbox gets a mission. Each one names the
+companies involved and what the disk is worth to the company it is meant
+for. Putting the **real** mission disk into your own computer pays its full
+value in dollars and the same in points; a **fake** costs you half its value
+in points. As always, only the company that made a disk can tell if it is
+real.
+
+| Mission | What happens |
+| --- | --- |
+| Transaction | One company's vault gets a disk meant for another company. The holder sells it; the buyer agrees a price. |
+| Acquisition | A courier leaves a disk at a postbox for one company. One rival hears about it too. |
+| 3-Way Deal | Three companies each hold the disk the next one needs. Trade, or take. |
+
+### Payday, Hiring and Shares
+
+- **Salaries:** the CEO uses **Set Salaries** (IC tab) to choose a daily
+  salary of up to $500 (it starts at $20). At each day's close every employee present is paid
+  from the company safe into their **JUNGLE Bank** account. An empty safe pays
+  nobody.
+- **Hiring and firing:** the CEO can **Hire** someone standing beside them who
+  works for no company, the police or the hospital. They get the company's key
+  and radio. **Fire Employee** takes the key and company radio back.
+- **JUNGLE Bank:** every company computer runs it. Withdraw your pay as cash,
+  deposit cash, and buy or sell shares. Each company lists 10 shares, priced
+  from the company's worth after each day's close. Shareholders earn a cut
+  whenever that company earns disk points.
 
 ### Manufacturing chips (components)
 
@@ -285,8 +332,9 @@ Each faction has different objectives that will count towards the score.
 
 ### Companies
 
-Each company must acquire as much money as possible. Dead members will
-reduce the score. Money must be stored in the safe. To see how the disk
+Each company must be worth as much as possible at Friday's close. Dead
+members reduce the score, and killing reduces the killer's company score
+even more. When someone dies, half the cash they carry is lost. Money must be stored in the safe. To see how the disk
 conversion to money works, check [The Art of the
 Deal#disks](#disks). Attacking Police
 Officers *should be avoided at all costs*, as it will reduce the
@@ -296,10 +344,11 @@ company's points and give the police reason to search the HQ!
 
 |                       |           |
 | --------------------- | --------- |
-| Money                 | 1$ = 1 pt |
-| Dead Members          | \-100 pts |
-| Killed Police Officer | \-250 pts |
-| Killed Paramedic      | \-500 pts |
+| Money                           | 1$ = 1 pt |
+| Dead Members                    | \-100 pts |
+| Killing another company's member | \-300 pts |
+| Killed Police Officer           | \-100 pts and a search warrant |
+| Killed Paramedic or Government  | \-500 pts |
 
 ### Police
 
@@ -372,11 +421,11 @@ Breaking the above rules will result in penalty points and, at the discretion of
 
 |                           |            |
 | ------------------------- | ---------- |
-| Company's Disks           | 300 pts    |
+| Company's Disks           | 400 pts    |
 | Processed Warrants        | 300 pts    |
 | Citizen's Arrest Warrants | 100 pts    |
 | Money                     | 1$ = 1 pts |
-| Dead Officers             | \-150 pts  |
+| Dead Officers             | \-250 pts  |
 
 ## Round Example
 

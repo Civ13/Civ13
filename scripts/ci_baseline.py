@@ -4241,7 +4241,9 @@ SUITES = {
                          'code/modules/1713/computers/computers_objects.dm',
                          'code/game/mob/living/carbon/human/death.dm',
                          'code/game/mob/living/carbon/human/human_defense.dm',
-                         'code/modules/1713/computers/programs.dm')},
+                         'code/modules/1713/computers/programs.dm',
+                         'code/game/objects/map_metadata/the_art_of_the_deal_week.dm',
+                         'code/modules/1713/jobs/civilian.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

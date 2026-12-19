@@ -37,7 +37,7 @@
 	required_players = 6
 	var/list/delivery_locations = list()
 	var/list/delivery_orders = list()
-	var/maxpoints = 4000
+	var/maxpoints = 20000
 	grace_wall_timer = 3000
 	gamemode_vote = FALSE
 	availablefactions = list("Goldstein Solutions", "Kogama Kraftsmen", "Rednikov Industries", "Giovanni Blu Stocks")
@@ -82,8 +82,8 @@
 	spawn(100)
 		load_new_recipes("config/crafting/material_recipes_camp.txt")
 		override_global_recipes = "camp"
-	spawn(15000)
-		spawn_disks(TRUE)
+	spawn(150)
+		start_week()
 	spawn(100)
 		refill_marketplace(TRUE)
 	spawn(150)
