@@ -248,7 +248,8 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/vehicleparts/axis/aircraft/plane_axis = new(apron)
 	var/obj/structure/vehicleparts/frame/plane_floor = new(apron)
 	plane_floor.axis = plane_axis
-	naval_check(isnull(camera_vehicle_at(apron)), "aircraft keep the camera as it was")
+	plane_axis.dir = EAST
+	naval_check(camera_vehicle_at(apron) == plane_axis && sea_vessel_facing(plane_axis) == EAST, "an aircraft turns its crew's camera too")
 	var/obj/structure/vehicle/raft/canoe = new(locate(60, 40, 2))
 	canoe.steer_heading = 100
 	canoe.steer_tilt = 10

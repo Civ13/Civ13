@@ -5,9 +5,10 @@
 // sea_bearings.dm), each player's camera turns with the vessel under them,
 // and with any other vehicle they ride: cars, trucks and tanks (the frame
 // vehicle whose floor they are on) and one-tile vehicles such as bikes,
-// forklifts and canoes (the one they are buckled to), and the railway car
-// they ride. Aircraft and pods are not followed yet (plan phase 7, one
-// family per change).
+// forklifts and canoes (the one they are buckled to), the railway car they
+// ride, and aircraft (the frame they sit in). Airships are built hulls and
+// count as vessels. Pods in orbit keep their own map turn
+// (space/orbit_map_turn.dm).
 // Aboard, the screen shows her square, facing the way that player picked:
 // bow up unless they turn the view, so the top of the screen is never simply
 // north. Off a vessel the camera keeps the angle it had, on land and in the
@@ -34,7 +35,7 @@
 			return F.axis
 	return null
 
-/// Returns the vehicle a camera at where turns with, or null: where is a mob (the one-tile vehicle it rides counts) or a turf (a vessel's deck, a frame vehicle's floor or a railway car). Aircraft keep the camera as it was for now.
+/// Returns the vehicle a camera at where turns with, or null: where is a mob (the one-tile vehicle it rides counts) or a turf (a vessel's deck, a frame vehicle's floor or a railway car).
 /proc/camera_vehicle_at(where)
 	if (ismob(where))
 		var/mob/M = where
@@ -48,7 +49,7 @@
 	if (V)
 		return V
 	for (var/obj/structure/vehicleparts/frame/F in T)
-		if (F.axis && !istype(F.axis, /obj/structure/vehicleparts/axis/aircraft))
+		if (F.axis)
 			return F.axis
 	var/obj/structure/trains/wagon = locate() in T
 	if (wagon)
