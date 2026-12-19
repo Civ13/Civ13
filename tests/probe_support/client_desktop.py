@@ -74,6 +74,7 @@ if os.name == 'nt':
                     ('peak_process', c.c_size_t), ('peak_job', c.c_size_t)]
 
     _ENUM = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    _WINEVENT = c.WINFUNCTYPE(None, w.HANDLE, w.DWORD, w.HWND, w.LONG, w.LONG, w.DWORD, w.DWORD)
     for _fn, _res, _argt in (
             (_u32.CreateDesktopW, w.HANDLE, [w.LPCWSTR, w.LPCWSTR, c.c_void_p, w.DWORD, w.DWORD, c.c_void_p]),
             (_u32.CloseDesktop, w.BOOL, [w.HANDLE]),
@@ -92,6 +93,13 @@ if os.name == 'nt':
             (_u32.SetWindowPos, w.BOOL, [w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT]),
             (_u32.IsIconic, w.BOOL, [w.HWND]),
             (_u32.SetLayeredWindowAttributes, w.BOOL, [w.HWND, w.DWORD, w.BYTE, w.DWORD]),
+            (_u32.GetAncestor, w.HWND, [w.HWND, w.UINT]),
+            (_u32.SetWinEventHook, w.HANDLE, [w.DWORD, w.DWORD, w.HMODULE, _WINEVENT, w.DWORD, w.DWORD, w.DWORD]),
+            (_u32.UnhookWinEvent, w.BOOL, [w.HANDLE]),
+            (_u32.MsgWaitForMultipleObjects, w.DWORD, [w.DWORD, c.c_void_p, w.BOOL, w.DWORD, w.DWORD]),
+            (_u32.PeekMessageW, w.BOOL, [c.POINTER(w.MSG), w.HWND, w.UINT, w.UINT, w.UINT]),
+            (_u32.TranslateMessage, w.BOOL, [c.POINTER(w.MSG)]),
+            (_u32.DispatchMessageW, w.LPARAM, [c.POINTER(w.MSG)]),
             (_u32.PrintWindow, w.BOOL, [w.HWND, w.HDC, w.UINT]),
             (_u32.GetDC, w.HDC, [w.HWND]),
             (_u32.ReleaseDC, c.c_int, [w.HWND, w.HDC]),
@@ -271,6 +279,7 @@ class ClientDesktop:
         self.name = None
         self._desktop = self._job = self._worker = None
         self._processes = []
+        self._pids = set()
         self._cache_before = None
 
     @classmethod
@@ -337,32 +346,57 @@ class ClientDesktop:
     def _parked(self, rect):
         return rect[0] >= self._park[0] - 8 and rect[1] == self._park[1]
 
+    def _tend(self, hwnd):
+        """One window of the step: transparent and taskbar-less until it is shown
+        off-screen, then opaque (for a true capture) but still taskbar-less."""
+        if _u32.GetAncestor(hwnd, 2) != hwnd:  # GA_ROOT: top-level windows only
+            return
+        rect = w.RECT()
+        _u32.GetWindowRect(hwnd, c.byref(rect))
+        parked = self._parked((rect.left, rect.top))
+        style = _u32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE
+        wanted = (style | 0x80 | 0x08000000) & ~0x40000  # TOOLWINDOW | NOACTIVATE, not APPWINDOW
+        if parked and _u32.IsWindowVisible(hwnd):
+            wanted &= ~0x80000
+        else:
+            wanted |= 0x80000  # LAYERED
+        if wanted != style:
+            _u32.SetWindowLongW(hwnd, -20, wanted)
+            if wanted & 0x80000 and not style & 0x80000:
+                _u32.SetLayeredWindowAttributes(hwnd, 0, 0, 0x2)  # alpha 0
+        if not parked:
+            self._park_window(hwnd)
+
     def _keep_parked(self):
         """Keeps every top-level window of the step's processes (the client, its
         dialogs and error boxes) off-screen. Dream Seeker creates its windows
-        hidden and shows them later, often maximised onto a monitor whatever
-        position it was given, so each window is made fully transparent and
-        taskbar-less while still hidden, parked, and made opaque again only
-        once it is shown off-screen."""
-        transparent = set()
-        while self._keeping:
-            for process in list(self._processes):
-                if process.poll() is not None:
-                    continue
-                for _, hwnd, rect in self._windows(process.pid, hidden_too=True):
-                    visible = _u32.IsWindowVisible(hwnd)
-                    if hwnd not in transparent and not (visible and self._parked(rect)):
-                        style = _u32.GetWindowLongW(hwnd, -20)
-                        _u32.SetWindowLongW(hwnd, -20, (style | 0x80000 | 0x80 | 0x08000000) & ~0x40000)  # LAYERED
-                        _u32.SetLayeredWindowAttributes(hwnd, 0, 0, 0x2)  # alpha 0
-                        transparent.add(hwnd)
-                    if not self._parked(rect):
-                        self._park_window(hwnd)
-                    elif visible and hwnd in transparent:
-                        style = _u32.GetWindowLongW(hwnd, -20)
-                        _u32.SetWindowLongW(hwnd, -20, style & ~0x80000)  # opaque again, for a true capture
-                        transparent.discard(hwnd)
-            time.sleep(0.01)
+        hidden, then resets their styles and shows them maximised onto a monitor
+        whatever position it was given. A WinEvent hook catches each window as it
+        is created, restyled into place or shown, and a fast poll backs it up."""
+        @_WINEVENT
+        def on_event(_hook, _event, hwnd, id_object, id_child, _thread, _time):
+            if hwnd and id_object == 0 and id_child == 0 and self._keeping:
+                owner = w.DWORD()
+                _u32.GetWindowThreadProcessId(hwnd, c.byref(owner))
+                if owner.value in self._pids:
+                    self._tend(hwnd)
+
+        # EVENT_OBJECT_CREATE .. EVENT_OBJECT_LOCATIONCHANGE (show, hide, reorder,
+        # focus, state, location), out of context, not this process.
+        hook = _u32.SetWinEventHook(0x8000, 0x800B, None, on_event, 0, 0, 0x0000 | 0x0002)
+        message = w.MSG()
+        try:
+            while self._keeping:
+                _u32.MsgWaitForMultipleObjects(0, None, False, 10, 0x04FF)  # QS_ALLINPUT
+                while _u32.PeekMessageW(c.byref(message), None, 0, 0, 1):  # PM_REMOVE
+                    _u32.TranslateMessage(c.byref(message))
+                    _u32.DispatchMessageW(c.byref(message))
+                for pid in list(self._pids):
+                    for _, hwnd, _rect in self._windows(pid, hidden_too=True):
+                        self._tend(hwnd)
+        finally:
+            if hook:
+                _u32.UnhookWinEvent(hook)
 
     def _open_hidden(self):
         name = 'civ13-probe-' + uuid.uuid4().hex[:12]
@@ -463,6 +497,7 @@ class ClientDesktop:
             if log:
                 _k32.CloseHandle(log)
             raise OSError(f'AssignProcessToJobObject failed ({error})')
+        self._pids.add(info.pid)  # tended from its first window on
         _k32.ResumeThread(info.thread)
         _k32.CloseHandle(info.thread)
         process = Process(info.process, info.pid, log)
