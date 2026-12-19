@@ -24,6 +24,8 @@ ResizeObserver and explicitly fires resize and font-completion events; it does
 not establish behavior for all legacy browser engines. Generated HTML and browser
 cleanup receipts are retained under `CHAT_TEST_TMP` with synthetic content only.
 The separate workflow runs these cases on relevant PR and master changes.
+It first runs `warm-browser.js`, which starts Chrome once and closes it: the first
+start on a fresh runner can take longer than the 15 seconds each test allows.
 
 `chat-filter.browser.test.js` uses the same harness for the filter tabs. It
 checks that messages tagged by `CHAT_TYPED` (`code/__defines/chat.dm`) and untagged
