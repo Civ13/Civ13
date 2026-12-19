@@ -50,6 +50,19 @@
 	needs_check(personality_needs().len == 9, "nine needs are defined ([personality_needs().len])")
 	needs_check(H.need_weight(NEED_PRAY) == NEED_WEIGHT_5, "praying is weight 5 ([H.need_weight(NEED_PRAY)])")
 	needs_check(H.need_weight(NEED_SOCIAL) in list(NEED_WEIGHT_1, NEED_WEIGHT_2, NEED_WEIGHT_5, NEED_WEIGHT_10), "a trait-set need's weight is one of DF's tiers")
+	// Traits move the company need both ways: Introverted lowers it, Extroverted raises it.
+	var/list/kept_traits = H.traits.Copy()
+	H.traits = list("Introverted")
+	H.traits_dirty = TRUE
+	needs_check(H.need_weight(NEED_SOCIAL) == NEED_WEIGHT_1, "an introvert needs company least ([H.need_weight(NEED_SOCIAL)])")
+	H.traits = list("Extroverted")
+	H.traits_dirty = TRUE
+	needs_check(H.need_weight(NEED_SOCIAL) == NEED_WEIGHT_5, "an extrovert needs company more ([H.need_weight(NEED_SOCIAL)])")
+	H.traits = list("Hardened Fighter")
+	H.traits_dirty = TRUE
+	needs_check(H.need_weight(NEED_MARTIAL) == NEED_WEIGHT_10, "a hardened fighter needs martial practice most ([H.need_weight(NEED_MARTIAL)])")
+	H.traits = kept_traits
+	H.traits_dirty = TRUE
 
 	// Fresh: every need satisfied, neutral focus, normal skill.
 	needs_check(H.get_need(NEED_PRAY) == NEED_VALUE_MAX, "a fresh need starts at 400 ([H.get_need(NEED_PRAY)])")
@@ -96,26 +109,38 @@
 	needs_check(need_value_word(250) == "Level-headed", "250 is Level-headed")
 	needs_check(need_value_word(150) == "Untroubled", "150 is Untroubled")
 	needs_check(need_value_word(0) == "Not distracted", "0 is Not distracted")
+	needs_check(need_value_word(-1) == "Unfocused", "-1 is Unfocused")
 	needs_check(need_value_word(-100) == "Unfocused", "-100 is Unfocused")
 	needs_check(need_value_word(-500) == "Distracted", "-500 is Distracted")
 	needs_check(need_value_word(-1000) == "Badly distracted", "-1000 is Badly distracted")
 
-	// Magic is not scaled by focus; other stats are.
-	H.setStat("magic", 30)
+	// Magic is not scaled by focus; other stats are. The raw pairs are written
+	// directly: setStat() adds a random offset and can refuse magic.
+	H.stats["magic"] = list(30, 30)
+	H.stats["strength"] = list(100, 100)
+	for(var/id in personality_needs())
+		H.set_need(id, NEED_VALUE_MAX)
+	needs_check(H.focus_skill_multiplier() == 1, "every need met is neutral before the stat checks ([H.focus_skill_multiplier()])")
+	var/neutral_magic = H.getStat("magic")
+	var/neutral_strength = H.getStat("strength")
 	for(var/id in personality_needs())
 		H.set_need(id, NEED_DISTRACTED_THRESHOLD)
-	needs_check(abs(H.getStat("magic") - 30) < 0.001, "magic ignores focus ([H.getStat("magic")])")
-	H.setStat("strength", 100)
-	needs_check(H.getStat("strength") < 50, "a non-magic stat follows floor focus ([H.getStat("strength")])")
+	needs_check(abs(H.getStat("magic") - neutral_magic) < 0.001, "magic ignores focus ([H.getStat("magic")] against [neutral_magic])")
+	needs_check(neutral_strength > 0 && abs(H.getStat("strength") - neutral_strength * (1 - FOCUS_SKILL_SWING)) < 0.001, "a non-magic stat follows floor focus ([H.getStat("strength")] against [neutral_strength])")
 	for(var/id in personality_needs())
 		H.set_need(id, NEED_VALUE_MAX)
 
-	// A second downward crossing warns again once the need has recovered.
-	H.set_need(NEED_LEARN, 150)
+	// The warning is for a player: a body with no client is not marked as told.
+	H.needs_told = list()
 	H.announce_need_shortfall(NEED_LEARN, 150, 50)
-	needs_check(NEED_LEARN in H.needs_told, "falling unmet is noted ([H.needs_told])")
+	needs_check(!(NEED_LEARN in H.needs_told), "a body with no player is not marked as told ([H.needs_told.len])")
+	// A need that is met again rearms its warning, and one still unmet keeps it.
+	H.needs_told = list(NEED_LEARN, NEED_PRAY)
+	H.announce_need_shortfall(NEED_PRAY, 50, 20)
+	needs_check(NEED_PRAY in H.needs_told, "a need still unmet stays told")
 	H.announce_need_shortfall(NEED_LEARN, 50, 200)
-	needs_check(!(NEED_LEARN in H.needs_told), "recovering rearms the warning ([H.needs_told])")
+	needs_check(!(NEED_LEARN in H.needs_told) && (NEED_PRAY in H.needs_told), "recovering rearms that need's warning only ([H.needs_told.len])")
+	H.needs_told = list()
 
 	// A heavier weight drains faster.
 	for(var/id in personality_needs())
@@ -125,6 +150,10 @@
 	H.handle_needs()
 	var/learn_drop = before_learn - H.get_need(NEED_LEARN)
 	needs_check(learn_drop > 0, "an unmet need drifts down with time ([learn_drop])")
+	// One life tick is one second: a weight-1 need takes NEED_DRAIN_WEIGHT_1_MINUTES to fall the whole way.
+	// Within a tenth of a percent: the drop is a small difference of single-precision numbers.
+	var/ticks_to_floor = (NEED_VALUE_MAX - NEED_DISTRACTED_THRESHOLD) / (learn_drop / H.need_weight(NEED_LEARN))
+	needs_check(abs(ticks_to_floor - NEED_DRAIN_WEIGHT_1_MINUTES * 60) < NEED_DRAIN_WEIGHT_1_MINUTES * 0.06, "a weight-1 need drains over 12 hours of one-second life ticks ([ticks_to_floor] ticks)")
 	needs_check(abs(H.need_drain_per_minute(NEED_PRAY) / H.need_weight(NEED_PRAY) - H.need_drain_per_minute(NEED_LEARN) / H.need_weight(NEED_LEARN)) < 0.01, "drain follows the need weight (pray [H.need_drain_per_minute(NEED_PRAY)] w[H.need_weight(NEED_PRAY)], learn [H.need_drain_per_minute(NEED_LEARN)] w[H.need_weight(NEED_LEARN)])")
 
 	// Meeting needs through the hooks.
@@ -173,6 +202,10 @@
 	needs_check(findtext(lines.Join("\n"), "communing with a deity") || findtext(lines.Join("\n"), "communing with a deity"), "the status lines list a need")
 	var/list/reading = H.mfd_needs()
 	needs_check(reading["focus"] == FOCUS_NEUTRAL && reading["focus_word"] == "untroubled", "the MFD needs reading carries focus ([reading["focus"]] [reading["focus_word"]])")
+	// The warning names what is missing and how to meet it, once.
+	for(var/id in personality_needs())
+		var/datum/personality_need/N = personality_need(id)
+		needs_check(length(N.title) && length(N.met_how) && length(N.met_word), "need [id] has its words")
 
 	// Save round trip.
 	var/list/record = list()
@@ -189,6 +222,8 @@
 	needs_check(!D.needs_active() && D.need_focus() == FOCUS_NEUTRAL && D.focus_skill_multiplier() == 1, "a droid has no needs and no focus multiplier")
 	needs_check(!D.satisfy_need(NEED_PRAY) && isnull(D.needs), "an inactive body is not satisfied and gets no need list")
 	needs_check(!D.satisfy_need(NEED_SOCIAL), "an inactive body is not satisfied")
+	var/list/droid_reading = D.mfd_needs()
+	needs_check(isnull(droid_reading["focus"]) && isnull(droid_reading["focus_word"]), "a body with no needs has no focus reading")
 	D.droid = FALSE
 	needs_check(D.satisfy_need(NEED_PRAY) && D.get_need(NEED_PRAY) == NEED_VALUE_MAX, "the same body, active again, can be satisfied")
 

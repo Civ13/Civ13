@@ -32,6 +32,9 @@
 /// ~3 months at 10. A world calendar season lasts 90 minutes (four seasons of
 /// 90 minutes = a game year), so two game years is 12 real hours.
 #define NEED_DRAIN_WEIGHT_1_MINUTES (12 * 60)
+/// Minutes one life tick charges a need. The mob process (processes/mob.dm)
+/// runs Life() once a second.
+#define NEED_LIFE_TICK_MINUTES (1 / 60)
 
 /// Need identifiers.
 #define NEED_PRAY "pray"

@@ -9,9 +9,9 @@
 // are refreshed by doing what the need asks for.
 //
 // Focus is the ratio of met need value over unmet need value, 100% being
-// neutral. A focused character works at up to 50% better effective skill and a
-// distracted one at up to 50% worse, on every stat lookup, so focus changes
-// what they make and how well they fight. Focus is independent of mood: a
+// neutral. Focus tops out at 140%, so a focused character works at up to 20%
+// better effective skill and a distracted one at up to 50% worse, on every
+// stat lookup, so focus changes what they make and how well they fight. Focus is independent of mood: a
 // happy character can be unfocused and a miserable one focused. Low focus
 // also weighs on the resting level of mood, as one more living condition.
 //
@@ -28,12 +28,13 @@
 	var/trait_weight = NEED_WEIGHT_1
 	/// Traits that raise this need's weight to NEED_WEIGHT_10.
 	var/list/heavy_traits = null
-	/// The need's name, for the list of what moves focus.
+	/// Traits that lower this need's weight to NEED_WEIGHT_1.
+	var/list/light_traits = null
+	/// What the character goes without, for the warning when the need falls unmet.
 	var/title = "need"
-	/// What a satisfied need reads as, and one that has fallen unmet.
+	/// What a satisfied need reads as, in the status lines.
 	var/met_word = "unfettered"
-	var/unmet_word = "unfocused"
-	/// The ways this need is met, for the status lines.
+	/// The ways this need is met, for the warning when it falls unmet.
 	var/met_how = ""
 
 /// Every need a character can have, by id.
@@ -41,16 +42,17 @@
 	var/static/list/datum/personality_need/needs
 	if(isnull(needs))
 		needs = list()
+		// id, weight, trait, weight with that trait, heavy traits, light traits, title, met word, how it is met
 		var/list/specs = list(
-			list(NEED_PRAY, NEED_WEIGHT_5, null, NEED_WEIGHT_5, null, "prayer", "communing with a deity", "unable to pray", "Pray (IC tab), or worship at your faith's altar"),
-			list(NEED_SOCIAL, NEED_WEIGHT_2, "Extroverted", NEED_WEIGHT_5, list("Introverted"), "company", "spending time with others", "away from others", "Spend time with other people nearby"),
-			list(NEED_DRINK, NEED_WEIGHT_2, "Glutton", NEED_WEIGHT_5, null, "a drink", "drinking", "kept from alcohol", "Drink alcohol, with company at a table if you can"),
-			list(NEED_CRAFT, NEED_WEIGHT_2, "Tinkerer", NEED_WEIGHT_5, null, "crafting", "practicing a craft", "unable to practice a craft", "Craft something"),
-			list(NEED_LEARN, NEED_WEIGHT_2, "Bookworm", NEED_WEIGHT_5, null, "learning", "learning something", "not learning anything", "Study, read a written book, or improve a skill"),
-			list(NEED_MARTIAL, NEED_WEIGHT_2, null, NEED_WEIGHT_2, list("Hardened Fighter"), "martial practice", "practicing a martial art", "unable to practice a martial art", "Train or fight"),
-			list(NEED_EAT_WELL, NEED_WEIGHT_2, "Glutton", NEED_WEIGHT_5, null, "a good meal", "eating a good meal", "a lack of decent meals", "Eat a meal that lifts your mood, at a table if you can"),
-			list(NEED_CREATE, NEED_WEIGHT_2, "Tinkerer", NEED_WEIGHT_5, null, "creating", "doing something creative", "doing nothing creative", "Make something with your hands"),
-			list(NEED_TAKE_IT_EASY, NEED_WEIGHT_2, "Wanderer", NEED_WEIGHT_5, list("ADHD"), "rest", "taking it easy", "unable to take it easy", "Lie down and sleep in a bed"))
+			list(NEED_PRAY, NEED_WEIGHT_5, null, NEED_WEIGHT_5, null, null, "prayer", "communing with a deity", "Pray (IC tab), or worship at your faith's altar"),
+			list(NEED_SOCIAL, NEED_WEIGHT_2, "Extroverted", NEED_WEIGHT_5, null, list("Introverted"), "company", "spending time with others", "Play cards or football with someone, or share a drink at a table"),
+			list(NEED_DRINK, NEED_WEIGHT_2, "Glutton", NEED_WEIGHT_5, null, null, "a drink", "drinking", "Drink alcohol, with company at a table if you can"),
+			list(NEED_CRAFT, NEED_WEIGHT_2, "Tinkerer", NEED_WEIGHT_5, null, null, "crafting", "practicing a craft", "Craft something"),
+			list(NEED_LEARN, NEED_WEIGHT_2, "Bookworm", NEED_WEIGHT_5, null, null, "learning", "learning something", "Read a written book or improve a skill"),
+			list(NEED_MARTIAL, NEED_WEIGHT_2, null, NEED_WEIGHT_2, list("Hardened Fighter"), null, "martial practice", "practicing a martial art", "Train or fight"),
+			list(NEED_EAT_WELL, NEED_WEIGHT_2, "Glutton", NEED_WEIGHT_5, null, null, "a good meal", "eating a good meal", "Eat a meal that lifts your mood, at a table if you can"),
+			list(NEED_CREATE, NEED_WEIGHT_2, "Tinkerer", NEED_WEIGHT_5, null, null, "creating", "doing something creative", "Make something with your hands"),
+			list(NEED_TAKE_IT_EASY, NEED_WEIGHT_2, "Wanderer", NEED_WEIGHT_5, list("ADHD"), null, "rest", "taking it easy", "Lie down and sleep in a bed"))
 		for(var/list/spec in specs)
 			var/datum/personality_need/N = new
 			N.id = spec[1]
@@ -58,9 +60,9 @@
 			N.trait = spec[3]
 			N.trait_weight = spec[4]
 			N.heavy_traits = spec[5]
-			N.title = spec[6]
-			N.met_word = spec[7]
-			N.unmet_word = spec[8]
+			N.light_traits = spec[6]
+			N.title = spec[7]
+			N.met_word = spec[8]
 			N.met_how = spec[9]
 			needs[N.id] = N
 	return needs
@@ -95,6 +97,9 @@
 	for (var/heavy in N.heavy_traits)
 		if (find_trait(heavy))
 			return NEED_WEIGHT_10
+	for (var/light in N.light_traits)
+		if (find_trait(light))
+			return NEED_WEIGHT_1
 	if (N.trait && find_trait(N.trait))
 		return N.trait_weight
 	return N.weight
@@ -124,15 +129,16 @@
 		adjust_mood(1, "meeting a need")
 	return TRUE
 
-/// How far a need falls per real minute: the weight-1 span over its weight,
-/// from the top to the floor.
+/// How far a need falls per minute: the weight-1 span over its weight, from
+/// the top to the floor.
 /mob/living/human/proc/need_drain_per_minute(id)
 	var/weight = need_weight(id)
 	var/span = max(NEED_DRAIN_WEIGHT_1_MINUTES / max(weight, 1), 1)
 	return (NEED_VALUE_MAX - NEED_DISTRACTED_THRESHOLD) / span
 
-/// Called every life tick: drifts every unmet need down for living characters.
-/// A life tick is two deciseconds, the share it charges below.
+/// Called every life tick: drifts every need down for living characters. The
+/// mob process runs Life() once a second, so each call charges
+/// NEED_LIFE_TICK_MINUTES.
 /mob/living/human/proc/handle_needs()
 	if(stat == DEAD || !needs_active())
 		return
@@ -140,28 +146,27 @@
 		needs = list()
 		for(var/need_id in personality_needs())
 			needs[need_id] = NEED_VALUE_MAX
-	// A life tick is two deciseconds: 2/600 of a game minute, charged once per second.
-	var/minutes = 2 / 600
 	for(var/need_id in personality_needs())
 		var/value = get_need(need_id)
 		if(value <= NEED_DISTRACTED_THRESHOLD)
 			continue
 		var/before = value
-		value = max(NEED_DISTRACTED_THRESHOLD, value - need_drain_per_minute(need_id) * minutes)
+		value = max(NEED_DISTRACTED_THRESHOLD, value - need_drain_per_minute(need_id) * NEED_LIFE_TICK_MINUTES)
 		set_need(need_id, value)
 		announce_need_shortfall(need_id, before, value)
 
 // A need that has just fallen unmet is announced once, so the chat is not
-// filled while it stays unmet. Recovering before the next tick rearms it.
+// filled while it stays unmet. A need that is met again rearms its warning,
+// with or without a player in the body; only a player is ever told.
 /mob/living/human/proc/announce_need_shortfall(id, before, after)
-	if(!client)
-		return
-	if(before >= NEED_UNMET_FROM && after < NEED_UNMET_FROM && !(id in needs_told))
-		var/datum/personality_need/N = personality_need(id)
-		needs_told += id
-		to_chat(src, SPAN_WARNING("You feel [N.unmet_word]: you have gone too long without [N.title]. [N.met_how]."))
-	else if(after >= NEED_UNMET_FROM && (id in needs_told))
+	if(after >= NEED_UNMET_FROM)
 		needs_told -= id
+		return
+	if(!client || before < NEED_UNMET_FROM || (id in needs_told))
+		return
+	var/datum/personality_need/N = personality_need(id)
+	needs_told += id
+	to_chat(src, SPAN_WARNING("You have gone too long without [N.title]. [N.met_how]."))
 
 /// The ratio of met over unmet need value, 100 being neutral. With nothing
 /// unmet yet the ratio has no denominator and the character is neutral; once
@@ -196,8 +201,8 @@
 			return "distracted"
 	return "badly distracted"
 
-/// The multiplier focus gives effective skill: up to +50% very focused, down
-/// to -50% badly distracted, 1.0 at neutral. 1 for a non-human or off the
+/// The multiplier focus gives effective skill: +20% very focused (focus stops
+/// at FOCUS_VERY_FOCUSED), down to -50% badly distracted, 1.0 at neutral. 1 for a non-human or off the
 /// needs mode. Cached while the needs are unchanged.
 /mob/living/human/proc/focus_skill_multiplier()
 	if(!needs_active())
@@ -230,7 +235,7 @@
 		return "Level-headed"
 	if(value >= NEED_WORD_UNSETTLED)
 		return "Untroubled"
-	if(value > 0)
+	if(value >= 0)
 		return "Not distracted"
 	if(value >= NEED_WORD_UNFOCUSED)
 		return "Unfocused"

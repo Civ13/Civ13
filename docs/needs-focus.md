@@ -24,7 +24,8 @@ distracted, or be having a hard day and still be very focused.
   to 120), Untroubled (100), Distracted (61 up to 101) and Badly distracted
   (below 61).
 - `focus_skill_multiplier()` is 1 plus (focus - 100) over 100, times
-  `FOCUS_SKILL_SWING` (0.5), clamped to 0.5..1.5.
+  `FOCUS_SKILL_SWING` (0.5), clamped to 0.5..1.5. Focus itself stops at 140,
+  so the multiplier in play runs from 0.5 (focus 0) to 1.2 (focus 140).
 
 Every point of focus above neutral adds half a percent to stat lookups
 (`getStat` and `getStatCoeff` in `human_stats.dm`) and to harvest yield
@@ -37,10 +38,10 @@ rest without editing each call.
 
 ## The nine needs
 
-| Need | Weight | Trait raising it | Satisfied by |
+| Need | Weight | Trait changing it | Satisfied by |
 | --- | --- | --- | --- |
 | Praying | 5 | none | praying (`pray.dm`), attending worship (`faith_worship.dm`) |
-| Company | 2 | Extroverted 5, Introverted 10 | cards and football with someone, a drink in company (`leisure_company.dm`) |
+| Company | 2 | Extroverted 5, Introverted 1 | cards and football with someone, a drink in company (`leisure_company.dm`) |
 | A drink | 2 | Glutton 5 | drinking alcohol, alone or in company (`Chemistry-Reagents-Compounds.dm`); the company need is met by a drink shared in company |
 | Crafting | 2 | Tinkerer 5 | finishing a crafted or forged item (`stack.dm`, blacksmithing benches) |
 | Learning | 2 | Bookworm 5 | reading a good book (`mood_leisure.dm`), any skill gain (`human_stats.dm`) |
@@ -50,9 +51,13 @@ rest without editing each call.
 | Taking it easy | 2 | Wanderer 5, ADHD 10 | waking from a sleep in a bed (`mood_living.dm`, `human_helpers.dm`) |
 
 Weights follow DF's rule that a need tied to a character's nature is worth
-more (Extroverted raises company, Introverted raises it more; Glutton raises
-food and drink; Tinkerer raises craft and creating; Bookworm raises learning;
-Hardened Fighter raises martial practice; Wanderer and ADHD raise rest).
+more (Extroverted raises company; Glutton raises food and drink; Tinkerer
+raises craft and creating; Bookworm raises learning; Hardened Fighter raises
+martial practice; Wanderer and ADHD raise rest) and one against their nature
+is worth least: Introverted, whose mood settles higher alone, lowers company
+to weight 1, as DF does for a character low in gregariousness. A need's
+`heavy_traits` give weight 10 and are checked first, then its `light_traits`
+(weight 1), then its single `trait`.
 Civ13 has no personality facets to re-weight, so its existing character
 traits fill that role; the weights and the tier table are otherwise DF's.
 
@@ -62,7 +67,9 @@ traits fill that role; the weights and the tier table are otherwise DF's.
 `human_life.dm`, after `handle_mood()`, and only where `mood_needs_mode()`
 is true: hunger-enabled maps, for ordinary human forms (droids, werewolves,
 gorillamen, orcs, goblins, ants, lizards, wolfmen and crabs are excluded).
-Each tick (2 deciseconds, so 2/600 minutes) every need falls by
+The mob process (`code/processes/mob.dm`) calls `Life()`, and so
+`handle_needs()`, once a second, and each call charges
+`NEED_LIFE_TICK_MINUTES` (one sixtieth of a minute) of
 `need_drain_per_minute()`:
 
     (NEED_VALUE_MAX - NEED_DISTRACTED_THRESHOLD) / (NEED_DRAIN_WEIGHT_1_MINUTES / weight)
@@ -71,14 +78,18 @@ Each tick (2 deciseconds, so 2/600 minutes) every need falls by
 need about every two game years, and a Civ13 world year is four 90-minute
 seasons, so two game years is 12 real hours. Weight 2 takes about 6 hours to
 drain from 400 to -1000, weight 5 about 2.4 hours and weight 10 about 72
-minutes. The mob process calls `Life()` (and so `handle_needs()`) once a
-second, and one tick charges `2 / 600` minutes, so the drain per second is
-`need_drain_per_minute() / 5`.
+minutes. A need reads as unmet below 100, which is 77 minutes after it was
+last met at weight 2, 31 minutes at weight 5 and 15 minutes at weight 10.
+Needs do not drain while the body sleeps in a bed (`inducedSSD`), which is
+also how a character waits while their player is away.
 
 When a need first falls below `NEED_UNMET_FROM` (100) the player is told
-once per slide with its title, its unmet word and what meets it. A need
-that recovers to 100 or more and falls below it again is announced again:
-the once-per-slide set is cleared on recovery as well as on load.
+once per slide what they have gone without and what meets it ("You have gone
+too long without a drink. Drink alcohol, with company at a table if you
+can."). A need that recovers to 100 or more and falls below it again is
+announced again: the once-per-slide set is cleared on recovery, with or
+without a player in the body, as well as on load. A body with no player is
+never marked as told.
 
 Satisfying a need whose old value was below `NEED_SATISFIED_RELIEF` (200)
 also gives one point of mood (`adjust_mood(1, "meeting a need")`), once,
@@ -101,7 +112,9 @@ through the shared setter so sleep rules still hold.
   need's value word and weight; the mood print lines (`print_mood()`) list
   the same lines after the resting-level parts; the personal MFD's needs
   reading carries `focus` and `focus_word`, shown beside the mood word on
-  the page and in its spoken summary.
+  the page and in its spoken summary. Where needs do not run (a map without
+  hunger, a droid or an animal form) the reading leaves both out and the
+  page shows no focus.
 
 `focus_skill_multiplier()` caches its value in `needs_focus_cache`, cleared
 whenever `set_need()` changes a need and on load, because `getStatCoeff` is
@@ -134,23 +147,30 @@ and the mood print lines:
 | 300 or more | Unfettered |
 | 200 up to 299 | Level-headed |
 | 100 up to 199 | Untroubled |
-| 1 up to 99 | Not distracted |
-| -250 up to 0 | Unfocused |
+| 0 up to 99 | Not distracted |
+| -250 up to -1 | Unfocused |
 | -600 up to -251 | Distracted |
 | below -600 | Badly distracted |
 
 A need runs from 400 to -1000, so the lower words cover the whole range the
-floor allows.
+floor allows. Zero reads as met here because `need_focus()` counts it as met.
 
 ## Limits and tuning notes
 
 The drain span is a pure function of the weight, so a world with longer
-seasons or a slower life tick would need `NEED_DRAIN_WEIGHT_1_MINUTES`
-adjusted; the constant is the single tuning point. High focus is reachable
-only by having at least one need drain below zero while most value remains,
-which rewards meeting the needs the character is shortest on; the nine
-weights are chosen so a character with no traits drains all needs on a
-roughly even schedule.
+seasons would need `NEED_DRAIN_WEIGHT_1_MINUTES` adjusted, and a mob process
+on another interval would need `NEED_LIFE_TICK_MINUTES` to match it. As in
+PS13's port, a character with nothing below zero is neutral (100%), and
+focus above neutral appears only once at least one need has drained below
+zero while most value remains: the ratio has no denominator before that.
+The highest reading, 140%, is worth 20% more effective skill; the lowest,
+0%, costs 50%.
+
+In `stack.dm` a build is credited once, beside `accolade_crafted()`, before
+the branches that finish placing particular results, so a result that
+returns early (tank parts, magazines, curtains, signs, doors, stalls) is
+never missed. A research bench refused at its faction's cap after that point
+still counts as crafting practice, as it does for accolades.
 
 ## Tests
 
@@ -159,6 +179,7 @@ contracts for the table, drain arithmetic, focus ratio and words, the skill
 multiplier reaching stats and harvest, every hook, the resting-level
 condition, readings and saving). `tests/needs_focus/run.py` compiles the
 production game and runs `probe.dm` on a 6x4x1 world: the same rules
-executed in BYOND, including a stat coefficient at neutral, high and floor
-focus, and `--negative-control no-focus-in-stat` which restores the old
-stat coefficient and must fail.
+executed in BYOND, including the one-second drain rate, the trait weights
+both ways, a stat coefficient at neutral, high and floor focus, the warning
+set with no player in the body, and `--negative-control no-focus-in-stat`
+which restores the old stat coefficient and must fail.

@@ -65,9 +65,33 @@ class NeedsTable(unittest.TestCase):
         body = proc_body(NEEDS, '/mob/living/human/proc/need_weight(id)')
         self.assertIn('for (var/heavy in N.heavy_traits)', body)
         self.assertIn('return NEED_WEIGHT_10', body)
+        self.assertIn('for (var/light in N.light_traits)', body)
+        self.assertIn('return NEED_WEIGHT_1', body)
+        # Heavy traits are checked first, then light ones, then the single trait.
+        self.assertLess(body.index('return NEED_WEIGHT_10'), body.index('for (var/light in N.light_traits)'))
+        self.assertLess(body.index('for (var/light in N.light_traits)'), body.index('if (N.trait && find_trait(N.trait))'))
         self.assertIn('if (N.trait && find_trait(N.trait))', body)
         self.assertIn('return N.trait_weight', body)
         self.assertIn('return N.weight', body)
+
+    def test_introverts_need_company_least(self):
+        # Introverted settles higher alone (traits.dm), so it lowers the
+        # company need; Extroverted raises it.
+        table = proc_body(NEEDS, '/proc/personality_needs()')
+        row = next(line for line in table.splitlines() if 'list(NEED_SOCIAL,' in line)
+        self.assertIn('list(NEED_SOCIAL, NEED_WEIGHT_2, "Extroverted", NEED_WEIGHT_5, null, list("Introverted"),', row)
+        self.assertIn('N.heavy_traits = spec[5]', table)
+        self.assertIn('N.light_traits = spec[6]', table)
+        traits = source('code/game/mob/living/carbon/human/traits.dm')
+        self.assertIn('"Introverted" = list(1,list("Extroverted","Rallying Voice"),"In hunger-enabled modes, your mood settles higher with no other living humans', traits)
+
+    def test_every_need_row_has_nine_fields(self):
+        table = proc_body(NEEDS, '/proc/personality_needs()')
+        rows = [line.strip() for line in table.splitlines() if line.strip().startswith('list(NEED_')]
+        self.assertEqual(len(rows), 9)
+        for row in rows:
+            # Three quoted words close each row: what is missing, the met word, how it is met.
+            self.assertRegex(row, r', "[^"]+", "[^"]+", "[^"]+"\)\)?,?$', row)
 
     def test_drain_formula_and_defines(self):
         self.assertEqual(D['NEED_VALUE_MAX'], 400)
@@ -79,17 +103,21 @@ class NeedsTable(unittest.TestCase):
         # The arithmetic: weight 5 takes one fifth of the span.
         span = D['NEED_DRAIN_WEIGHT_1_MINUTES'] / 5
         self.assertAlmostEqual((D['NEED_VALUE_MAX'] - D['NEED_DISTRACTED_THRESHOLD']) / span, 1400 / 144)
-        # A mob process tick (1 second) charges 2/600 minutes; the drain per
-        # second is need_drain_per_minute() / 5, so weight 1 spans 12 hours.
+        # The mob process runs Life() once a second and each call charges one
+        # second, so weight 1 spans 12 hours of play.
         self.assertEqual(D['NEED_DRAIN_WEIGHT_1_MINUTES'] / 60, 12)
+        self.assertIn('#define NEED_LIFE_TICK_MINUTES (1 / 60)\n', DEFINES)
+        self.assertIn('schedule_interval = 1 SECONDS', proc_body(source('code/processes/mob.dm'), '/process/mob/setup()'))
+        per_tick = (D['NEED_VALUE_MAX'] - D['NEED_DISTRACTED_THRESHOLD']) / D['NEED_DRAIN_WEIGHT_1_MINUTES'] * (1 / 60)
+        self.assertAlmostEqual((D['NEED_VALUE_MAX'] - D['NEED_DISTRACTED_THRESHOLD']) / per_tick, 12 * 60 * 60)
 
     def test_life_tick_drift_rewrites(self):
         body = proc_body(NEEDS, '/mob/living/human/proc/handle_needs()')
         self.assertIn('if(stat == DEAD || !needs_active())', body)
         self.assertIn('for(var/need_id in personality_needs())', body)
         self.assertIn('needs[need_id] = NEED_VALUE_MAX', body)
-        self.assertIn('var/minutes = 2 / 600', body)
-        self.assertIn('value = max(NEED_DISTRACTED_THRESHOLD, value - need_drain_per_minute(need_id) * minutes)', body)
+        self.assertNotIn('2 / 600', body)
+        self.assertIn('value = max(NEED_DISTRACTED_THRESHOLD, value - need_drain_per_minute(need_id) * NEED_LIFE_TICK_MINUTES)', body)
         self.assertIn('announce_need_shortfall(need_id, before, value)', body)
 
     def test_focus_ratio_and_words(self):
@@ -107,6 +135,9 @@ class NeedsTable(unittest.TestCase):
         value_words = proc_body(NEEDS, '/proc/need_value_word(value)')
         for word in ('Unfettered', 'Level-headed', 'Untroubled', 'Not distracted', 'Unfocused', 'Distracted', 'Badly distracted'):
             self.assertIn('return "%s"' % word, value_words)
+        # Zero counts as met in need_focus(), so it reads as met here too.
+        self.assertIn('if(value >= 0)\n\t\treturn "Not distracted"', value_words)
+        self.assertIn('if(value >= 0)\n\t\t\tmet += value', focus)
         # The negative thresholds sit inside the -1000 floor.
         for name in ('NEED_WORD_UNFOCUSED', 'NEED_WORD_DISTRACTED'):
             self.assertIn('#define %s ' % name, NEEDS)
@@ -186,8 +217,18 @@ class Hooks(unittest.TestCase):
 
     def test_warning_rearms_on_recovery(self):
         body = proc_body(NEEDS, '/mob/living/human/proc/announce_need_shortfall(id, before, after)')
-        self.assertIn('else if(after >= NEED_UNMET_FROM && (id in needs_told))', body)
-        self.assertIn('needs_told -= id', body)
+        self.assertIn('if(after >= NEED_UNMET_FROM)\n\t\tneeds_told -= id\n\t\treturn', body)
+        # Rearming does not wait for a player; telling does.
+        self.assertLess(body.index('needs_told -= id'), body.index('if(!client || before < NEED_UNMET_FROM || (id in needs_told))'))
+        self.assertLess(body.index('if(!client'), body.index('needs_told += id'))
+
+    def test_warning_says_what_is_missing_once(self):
+        body = proc_body(NEEDS, '/mob/living/human/proc/announce_need_shortfall(id, before, after)')
+        self.assertIn('to_chat(src, SPAN_WARNING("You have gone too long without [N.title]. [N.met_how]."))', body)
+        self.assertNotIn('You feel', NEEDS)
+        self.assertNotIn('unmet_word', NEEDS)
+        # The company hint names what the hooks count (leisure_company.dm).
+        self.assertIn('"Play cards or football with someone, or share a drink at a table"', NEEDS)
 
     def test_rest_is_credited_on_waking_not_on_mood_collection(self):
         living = proc_body(LIVING, '/mob/living/human/collect_mood_rest_parts(list/parts)')
@@ -205,9 +246,19 @@ class Hooks(unittest.TestCase):
             self.assertIn('H.need_note_crafting()', text, path)
         # The credit in component_workbench's assemble() comes after trial_craft_ruined.
         self.assertLess(bench.index('if (M && trial_craft_ruined(H, "[M.type]"))'), bench.index('H.need_note_crafting() // needs_focus.dm: the trial above passed'))
-        # stack.dm credits the bench-cap refund path only after the cap check succeeded.
-        cap = stack.index('if (map.count_faction_benches(owner_faction) >= map.get_bench_cap(owner_faction))')
-        self.assertGreater(stack.index('H.need_note_crafting() // needs_focus.dm: the build went through'), cap)
+        # stack.dm credits a build once, where it records the craft, so no later
+        # branch that returns early (tank parts, magazines, curtains, signs,
+        # doors, stalls) can miss it. The two exits before that point credit it
+        # themselves.
+        self.assertEqual(stack.count('H.need_note_crafting()'), 3)
+        made = stack.index('H.accolade_crafted(recipe.result_type)')
+        credit = stack.index('H.need_note_crafting()', made)
+        self.assertNotIn('return', stack[made:credit])
+        self.assertLess(stack.index('if (trial_craft_ruined(user, "[recipe.result_type]"))'), stack.index('H.need_note_crafting()'))
+        for early in ('storey_finish.storey_floor_finish_lay(recipe.result_type, type, quantity * recipe.req_amount, user)\n\t\t\tH.need_note_crafting()',
+                      'WW.update_icon()\n\t\t\tH.need_note_crafting()'):
+            self.assertIn(early, stack)
+            self.assertLess(stack.index(early), made)
 
     def test_drink_and_meal_credit_without_company_or_table(self):
         compounds = source('code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Compounds.dm')
@@ -239,7 +290,7 @@ class Hooks(unittest.TestCase):
         self.assertIn('var/focus = need_focus()', LIVING)
         self.assertIn('H.needs_status_lines()', MOOD)
         self.assertIn('client.add_stat("<h3>Needs</h3>", "")', HUMAN)
-        self.assertIn('R["focus_word"] = focus_words(need_focus())', MFD)
+        self.assertIn('\tif (needs_active()) // needs_focus.dm: no focus reading where needs do not run\n\t\tR["focus"] = need_focus()\n\t\tR["focus_word"] = focus_words(need_focus())', MFD)
 
     def test_off_maps_without_hunger_and_for_forms(self):
         body = proc_body(NEEDS, '/mob/living/human/proc/needs_active()')
@@ -273,8 +324,10 @@ class Saving(unittest.TestCase):
         self.assertIn('code/modules/persistence/saving.dm', doc)
         self.assertIn('code/modules/persistence/loading.dm', doc)
         self.assertIn('are not applied\non the production load path', doc)
-        self.assertIn('once a\nsecond', doc)
-        self.assertIn('the drain per second is', doc)
+        self.assertIn('once a second', ' '.join(doc.split()))
+        self.assertIn('`NEED_LIFE_TICK_MINUTES`', doc)
+        self.assertNotIn('2 / 600', doc)
+        self.assertNotIn('2 deciseconds', doc)
 
 
 if __name__ == '__main__':

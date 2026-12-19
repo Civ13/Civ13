@@ -2096,6 +2096,8 @@
 		player_activity.crafted(H, recipe.result_type)
 		faith_house_built(H, O) // faith_houses.dm: building a house of worship earns faith points
 		H.accolade_crafted(recipe.result_type)
+		// Needs: the thing is made, whichever branch below finishes placing it (needs_focus.dm).
+		H.need_note_crafting()
 		// Built only through a demonstration kit: a crude experimental machine (demonstrations.dm).
 		mark_experimental_build(H, O, "[recipe.result_type]")
 
@@ -2140,7 +2142,6 @@
 				mailbox_color_overlay.color = input
 				M.mailbox_color = input
 				M.overlays += mailbox_color_overlay
-				H.need_note_crafting() // needs_focus.dm
 				return
 
 		if (istype(O, /obj/structure/sign) && !istype(O, /obj/structure/sign/signpost))
@@ -2150,13 +2151,11 @@
 				O.desc = customdesc
 			var/obj/structure/sign/S = O
 			if (!S.persistence_set_loc(get_step(user, user.dir))) return FALSE
-			H.need_note_crafting()
 			return
 
 		if (istype(O, /obj/structure/noticeboard) || istype(O, /obj/structure/mirror))
 			var/obj/structure/noticeboard/N = O
 			if (!N.persistence_set_loc(get_step(user, user.dir))) return FALSE
-			H.need_note_crafting()
 			return
 
 		if (istype(O, /obj/item/clothing/accessory/medal))
@@ -2164,7 +2163,6 @@
 				O.desc = customdesc
 			var/obj/item/clothing/accessory/medal/M = O
 			if (!M.persistence_set_loc(get_turf(user))) return FALSE
-			H.need_note_crafting()
 			return
 
 		if (build_override_firelance)
@@ -2172,7 +2170,6 @@
 			build_override_firelance.set_dir(user.dir)
 			build_override_firelance.add_fingerprint(user)
 			qdel(O)
-			H.need_note_crafting()
 			return
 
 		if (build_override_key)
@@ -2180,7 +2177,6 @@
 			build_override_key.set_dir(user.dir)
 			build_override_key.add_fingerprint(user)
 			qdel(O)
-			H.need_note_crafting()
 			return
 
 		if (build_override_object)
@@ -2190,7 +2186,6 @@
 			build_override_object.set_dir(user.dir)
 			build_override_object.add_fingerprint(user)
 			qdel(O)
-			H.need_note_crafting()
 			return
 
 		if (newtotem)
@@ -2200,7 +2195,6 @@
 			newtotem.set_dir(user.dir)
 			newtotem.add_fingerprint(user)
 			qdel(O)
-			H.need_note_crafting()
 			return
 		if (build_override_door)
 			if (!build_override_door.persistence_set_loc(get_turf(O))) return FALSE
@@ -2209,7 +2203,6 @@
 			build_override_door.set_dir(user.dir)
 			build_override_door.add_fingerprint(user)
 			qdel(O)
-			H.need_note_crafting()
 			spawn(0)
 				build_override_door.door_choose_inside(user)
 			return
@@ -2220,7 +2213,6 @@
 			faction_override_door.set_dir(user.dir)
 			faction_override_door.add_fingerprint(user)
 			qdel(O)
-			H.need_note_crafting()
 			spawn(0)
 				faction_override_door.door_choose_inside(user)
 			return
@@ -2428,7 +2420,6 @@
 				ship_craft.align(build_override_supply)
 			build_override_supply.add_fingerprint(user)
 			qdel(O)
-			H.need_note_crafting()
 			return
 		else if (istype(O, /obj/structure/vending/sales))
 			if (customvar2 == "market stall")
@@ -2443,7 +2434,6 @@
 				ship_craft.align(build_override_vending)
 			build_override_vending.add_fingerprint(user)
 			qdel(O)
-			H.need_note_crafting()
 			return
 		else if (istype(O, /obj/item/stack))
 			var/obj/item/stack/S = O
@@ -2471,7 +2461,6 @@
 		if (istype(O, /obj/item/weapon/storage)) //BubbleWrap - so newly formed boxes are empty
 			for (var/obj/item/I in O)
 				qdel(I)
-		H.need_note_crafting() // needs_focus.dm: the build went through
 	else if (ship_craft)
 		secondary_refund(H)
 
