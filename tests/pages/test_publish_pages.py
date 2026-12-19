@@ -61,6 +61,12 @@ class PublishPages(unittest.TestCase):
         # The checkout and its index are untouched.
         self.assertEqual(run(self.repo, 'status', '--porcelain'), '')
 
+    def test_publishes_from_a_sparse_checkout(self):
+        # The workflows check out only scripts/publish_pages.py.
+        run(self.repo, 'sparse-checkout', 'set', '--no-cone', 'tracked.txt')
+        pages.publish(self.repo, 'wiki', self.site('book', {'index.html': 'wiki', 'guides/a.html': 'a'}))
+        self.assertEqual(self.files()['wiki/guides/a.html'], 'a')
+
     def test_same_build_publishes_nothing_and_missing_index_is_refused(self):
         wiki = self.site('book', {'index.html': 'wiki'})
         first = pages.publish(self.repo, 'wiki', wiki)

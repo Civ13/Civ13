@@ -37,7 +37,9 @@ def tree_of_directory(repo, source):
     git_dir = git(repo, 'rev-parse', '--absolute-git-dir').strip()
     with tempfile.TemporaryDirectory() as scratch:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(scratch) / 'index'), GIT_DIR=git_dir, GIT_WORK_TREE=str(source))
-        for command in (['add', '--all', '--force', '.'], ['write-tree']):
+        # --sparse: CI checks out only this script, and a sparse checkout makes git
+        # refuse to stage paths outside its cone.
+        for command in (['add', '--all', '--force', '--sparse', '.'], ['write-tree']):
             result = subprocess.run(['git', *command], cwd=source, capture_output=True, text=True, env=env)
             if result.returncode:
                 raise RuntimeError(f'git {" ".join(command)} failed: {result.stderr.strip()[-500:]}')
