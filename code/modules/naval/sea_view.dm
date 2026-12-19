@@ -5,8 +5,9 @@
 // sea_bearings.dm), each player's camera turns with the vessel under them,
 // and with any other vehicle they ride: cars, trucks and tanks (the frame
 // vehicle whose floor they are on) and one-tile vehicles such as bikes,
-// forklifts and canoes (the one they are buckled to). Aircraft, trains and
-// pods are not followed yet (plan phase 7, one family per change).
+// forklifts and canoes (the one they are buckled to), and the railway car
+// they ride. Aircraft and pods are not followed yet (plan phase 7, one
+// family per change).
 // Aboard, the screen shows her square, facing the way that player picked:
 // bow up unless they turn the view, so the top of the screen is never simply
 // north. Off a vessel the camera keeps the angle it had, on land and in the
@@ -33,7 +34,7 @@
 			return F.axis
 	return null
 
-/// Returns the vehicle a camera at where turns with, or null: where is a mob (the one-tile vehicle it rides counts) or a turf (a vessel's deck, or a frame vehicle's floor). Aircraft keep the camera as it was for now.
+/// Returns the vehicle a camera at where turns with, or null: where is a mob (the one-tile vehicle it rides counts) or a turf (a vessel's deck, a frame vehicle's floor or a railway car). Aircraft keep the camera as it was for now.
 /proc/camera_vehicle_at(where)
 	if (ismob(where))
 		var/mob/M = where
@@ -49,6 +50,9 @@
 	for (var/obj/structure/vehicleparts/frame/F in T)
 		if (F.axis && !istype(F.axis, /obj/structure/vehicleparts/axis/aircraft))
 			return F.axis
+	var/obj/structure/trains/wagon = locate() in T
+	if (wagon)
+		return wagon
 	return null
 
 /// Returns TRUE when M drives a vehicle that steers freely by tank keys (a car, tank, bike or canoe): its keys stay keys on the screen, never world directions, since forward, back, left and right go by the vehicle. Ships steer by their wheel instead.
@@ -75,6 +79,9 @@
 		var/obj/structure/vehicle/O = V
 		// A free heading names its side; the facing alone turns for each tile step.
 		return isnum(O.steer_heading) ? orbit_heading_side(O.steer_heading) : O.dir
+	if (istype(V, /obj/structure/trains))
+		var/obj/structure/trains/W = V
+		return W.dir
 	return null
 
 /// Returns the bearing of the top of the screen for a vessel whose decks face facing, drawn facing picked (screen degrees: 0 bow up, 90 bow right).
