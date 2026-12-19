@@ -51,6 +51,33 @@ WORLD = r'''
 		text2file("[client ? winget(client, null, "hwmode") : "none"]", "ready.txt")
 '''
 
+# Civ13 draws the map the way root_tree_presenter.dm does: the world goes into a
+# plane master with a render_target, and a screen object draws it back with
+# render_source and a filter. That path uses off-screen render targets.
+PLANES = r'''
+/obj/plane_master
+	appearance_flags = PLANE_MASTER
+	plane = 0
+	screen_loc = "CENTER"
+	render_target = "*probe_world"
+
+/obj/world_relay
+	plane = 5
+	screen_loc = "CENTER"
+	render_source = "*probe_world"
+
+/obj/world_relay/New()
+	..()
+	filters += filter(type = "drop_shadow", x = 1, y = -1, size = 2)
+
+/mob/probe/Login()
+	..()
+	if (client)
+		client.view = "21x15"
+		client.screen += new /obj/plane_master
+		client.screen += new /obj/world_relay
+'''
+
 
 def solid_png(rgb):
     return client_desktop.png(32, 32, bytes([rgb[2], rgb[1], rgb[0], 255]) * (32 * 32))
@@ -64,7 +91,7 @@ def free_port():
 
 def colour_mix(raw):
     """Share of sampled pixels near each checker colour."""
-    counts = {'red': 0, 'blue': 0, 'other': 0}
+    counts = {'red': 0, 'blue': 0, 'white': 0, 'other': 0}
     samples = 0
     for i in range(0, len(raw) - 3, 4 * 37):
         b, g, r = raw[i], raw[i + 1], raw[i + 2]
@@ -73,6 +100,8 @@ def colour_mix(raw):
             counts['red'] += 1
         elif abs(r - BLUE[0]) < 40 and abs(g - BLUE[1]) < 40 and abs(b - BLUE[2]) < 40:
             counts['blue'] += 1
+        elif r > 235 and g > 235 and b > 235:
+            counts['white'] += 1
         else:
             counts['other'] += 1
     return {k: round(v / max(samples, 1), 3) for k, v in counts.items()}
@@ -95,9 +124,15 @@ def run_step(mode, byond_bin, world_dir, output, keep_cache):
                 raise RuntimeError(f'{mode}: the client never logged in')
             time.sleep(0.5)
         time.sleep(2)
-        shot = desk.capture(client.pid, output / f'{mode}.png')
-        return {'desktop': desk.mode, 'hwmode': ready.read_text().strip(), 'width': shot['width'],
-                'height': shot['height'], 'mix': colour_mix(shot['raw'])}
+        # As the window first opened, right after maximising, and a while later:
+        # a map that stops redrawing on a hidden desktop shows up in the later ones.
+        shots = {}
+        for name, maximise, wait in (('first', False, 0), ('maximised', True, 0), ('later', False, 8)):
+            time.sleep(wait)
+            shot = desk.capture(client.pid, output / f'{mode}-{name}.png', maximise=maximise)
+            shots[name] = {'width': shot['width'], 'height': shot['height'], 'mix': colour_mix(shot['raw'])}
+        return {'desktop': desk.mode, 'hwmode': ready.read_text().strip(), 'shots': shots,
+                'mix': shots['later']['mix']}
 
 
 def main():
@@ -106,6 +141,8 @@ def main():
     parser.add_argument('--output', type=Path, help='folder for the captures and summary.json (default: a temp folder)')
     parser.add_argument('--hidden-only', action='store_true', help='skip the visible-desktop comparison')
     parser.add_argument('--keep-client-cache', action='store_true')
+    parser.add_argument('--scene', choices=('plain', 'planes'), default='planes',
+                        help='planes (default) draws the map through a plane master and render target like Civ13')
     args = parser.parse_args()
     if sys.platform != 'win32':
         raise SystemExit('This check needs Windows and Dream Seeker')
@@ -118,7 +155,7 @@ def main():
     world_dir = Path(tempfile.mkdtemp(prefix='civ13-client-desktop-world-'))
     try:
         (world_dir / 'check.dme').write_text('#include "check.dm"\n', encoding='utf-8')
-        (world_dir / 'check.dm').write_text(WORLD, encoding='utf-8')
+        (world_dir / 'check.dm').write_text(WORLD + (PLANES if args.scene == 'planes' else ''), encoding='utf-8')
         for name, rgb in (('tile.png', RED), ('red.png', RED), ('blue.png', BLUE)):
             (world_dir / name).write_bytes(solid_png(rgb))
         build = subprocess.run([str(args.byond_bin / 'dm.exe'), 'check.dme'], cwd=world_dir,
@@ -128,13 +165,13 @@ def main():
         steps = {'hidden': run_step('hidden', args.byond_bin, world_dir, output, args.keep_client_cache)}
         if not args.hidden_only:
             steps['visible'] = run_step('visible', args.byond_bin, world_dir, output, args.keep_client_cache)
-        hidden = steps['hidden']['mix']
-        checker = hidden['red'] > 0.15 and hidden['blue'] > 0.15
+        hidden_shots = steps['hidden']['shots']
+        checker = all(s['mix']['red'] > 0.1 and s['mix']['blue'] > 0.1 for s in hidden_shots.values())
         same = True
         if 'visible' in steps:
-            visible = steps['visible']['mix']
-            same = all(abs(hidden[k] - visible[k]) < 0.08 for k in ('red', 'blue'))
-        summary = {'passed': checker and same, 'hidden_shows_checkerboard': checker,
+            same = all(abs(hidden_shots[n]['mix'][k] - shot['mix'][k]) < 0.08
+                       for n, shot in steps['visible']['shots'].items() for k in ('red', 'blue', 'white'))
+        summary = {'passed': checker and same, 'scene': args.scene, 'hidden_shows_checkerboard': checker,
                    'matches_visible': same if 'visible' in steps else None, 'steps': steps, 'output': str(output)}
         (output / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
         print(json.dumps(summary, indent=2))
