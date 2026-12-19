@@ -194,7 +194,7 @@ The seasons are opposite in the south. When the northern lands are in summer, So
 
 On the continents the sun crosses the sky through the day. It rises in the east, stands highest at Midday and sets in the west. Daylight is warm and golden while the sun is low and white when it is high.
 
-Trees cast shadows on the ground away from the sun: long at dawn and dusk, short at noon. On Gaia, hills and ridges cast shadows too, and the slopes facing the sun are lighter than those facing away.
+Trees cast shadows on the ground away from the sun: long at dawn and dusk, short at noon. On Gaia, hills and ridges cast shadows too, and the slopes facing the sun are lighter than those facing away. A ship's masts and sails cast shadows too, and the shadows sail with her.
 
 How high the sun climbs depends on where you are and the season:
 - **Summer:** the sun is high and shadows are short.

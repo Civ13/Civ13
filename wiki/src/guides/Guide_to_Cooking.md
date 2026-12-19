@@ -455,7 +455,7 @@ culinary art!
 <tr>
 <td><img src="../images/Stew.png"></td>
 <td>Stew</td>
-<td>Pour 100 units of water into a cooking pot and add any ingredients (meat, vegetables etc. - <b>except salty ingredients</b>) to the pot to make stew. The more ingredients, the better! Let it simmer for a while, and soon it will turn into hearty stew. Click the cooking pot with bowls to fill them. <b>Filled wooden bowls will go bad (disappear) if not eaten</b>.<br>The advantage of stew is that you get rid of thirst and hunger at the same time, as long as you do not cook it with salty water or dried meat, as those contain salt and will dehydrate you.</td>
+<td>Pour 100 units of water into a cooking pot and add any ingredients (meat, vegetables etc. - <b>except salty ingredients</b>) to the pot to make stew. The more ingredients, the better! Let it simmer for a while, and soon it will turn into hearty stew. Click the cooking pot with an empty wooden bowl or fired clay bowl to take a portion; a drinking glass or a clay bowl with drink still in it won't take stew. When the stew is finished you get the bowl back. Each bowl carries its share of everything that went into the pot, so a vegetable stew feeds vitamins and a meat stew feeds protein and fat, just as the ingredients would.<br>The advantage of stew is that you get rid of thirst and hunger at the same time, as long as you do not cook it with salty water or dried meat, as those contain salt and will dehydrate you.</td>
 </tr>
 <tr>
 <td><img src="../images/cod_salted.png"></td>
