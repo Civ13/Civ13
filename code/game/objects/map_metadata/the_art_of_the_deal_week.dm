@@ -159,6 +159,7 @@
 	var/list/lines = list("<font size=3 color='yellow'><b>The Daily Ledger - [aotd_day_name(week_day)] close</b></font>")
 	for (var/company in aotd_companies())
 		lines += "<font color='yellow'>[company]: $[round(company_valuation(company))] ([aotd_share_price(company)] a share)</font>"
+	lines += "<font color='yellow'>Sheriff Office: [police_score()] points (needs [police_target()] to hold the county)</font>"
 	to_chat(world, jointext(lines, "<br>"))
 	if (week_day >= AOTD_WEEK_DAYS)
 		end_week()
@@ -176,9 +177,20 @@
 			best = company
 	if (best)
 		to_chat(world, SPAN_NOTICE("<font size=4>The week is over. [best] closes Friday worth $[round(best_value)] and wins!</font>"))
+	if (police_score() >= police_target())
+		to_chat(world, SPAN_NOTICE("<font size=3>The Sheriff's Office held the county with [police_score()] points.</font>"))
+	else
+		to_chat(world, SPAN_WARNING("<font size=3>The Sheriff's Office lost the county: [police_score()] of the [police_target()] points it needed.</font>"))
 	announce_rich_list()
 	win_condition_spam_check = TRUE
 	ticker.finished = TRUE
+
+/// Points the Sheriff's Office needs by Friday: half the leading company's worth, and at least 1,000.
+/obj/map_metadata/art_of_the_deal/proc/police_target()
+	var/best = 0
+	for (var/company in aotd_companies())
+		best = max(best, company_valuation(company))
+	return max(1000, round(best / 2))
 
 ///////////////////////////// MISSIONS /////////////////////////////
 

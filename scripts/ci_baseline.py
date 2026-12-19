@@ -4246,6 +4246,7 @@ SUITES = {
                          'code/game/mob/living/carbon/human/human_defense.dm',
                          'code/modules/1713/computers/programs.dm',
                          'code/game/objects/map_metadata/the_art_of_the_deal_week.dm',
+                         'code/game/objects/map_metadata/the_art_of_the_deal_items.dm',
                          'code/modules/1713/jobs/civilian.dm')},
 }
 BASELINE_SHARDS = 3
