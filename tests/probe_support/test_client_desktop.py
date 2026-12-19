@@ -1,10 +1,10 @@
-"""Offline checks for the hidden-desktop Dream Seeker launcher.
+"""Offline checks for the out-of-sight Dream Seeker launcher.
 
 New probes that open a Dream Seeker client must start it through
-tests/probe_support/client_desktop.py, so test windows open on a hidden desktop
+tests/probe_support/client_desktop.py, so test windows stay off the screen
 and are cleaned up after each step. The runners listed in VISIBLE_ONLY still
 start Dream Seeker themselves, each for the reason given; move a runner off the
-list when it is ported, and never add one without a reason the hidden desktop
+list when it is ported, and never add one without a reason client_desktop
 cannot serve.
 """
 from pathlib import Path
@@ -54,7 +54,7 @@ def direct_launchers():
 
 
 class DirectLaunches(unittest.TestCase):
-    def test_new_runners_use_the_hidden_desktop(self):
+    def test_new_runners_keep_clients_out_of_sight(self):
         extra = sorted(direct_launchers() - set(VISIBLE_ONLY))
         self.assertEqual(extra, [], 'Start Dream Seeker through tests/probe_support/client_desktop.py '
                                     '(see tests/probe_support/README.md), or add the runner to VISIBLE_ONLY with a reason')

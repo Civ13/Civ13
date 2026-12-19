@@ -1,0 +1,690 @@
+{
+ "release": "https://github.com/civ13/civ13-wiki/releases/download/assets/",
+ "note": "Full-resolution map renders and videos linked from wiki pages. They are served from the civ13-wiki \"assets\" release and are not stored in this repository.",
+ "assets": [
+  {
+   "name": "alleyway__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/2013__alleyway/alleyway__z01__full.png",
+   "sha256": "1ba41670457aa364b60d9c15748e930c38d64e7ae805437c3069a7993697e581",
+   "size": 990520
+  },
+  {
+   "name": "alleyway__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/2013__alleyway/alleyway__z02__full.png",
+   "sha256": "4fdeabf06b5425999278f366d55ee4d81216f4fc829ad8d2e405cc3b488cddf5",
+   "size": 296830
+  },
+  {
+   "name": "antarctica__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/WIP__antarctica/antarctica__z01__full.png",
+   "sha256": "f8d187206c3ce7750312551dbf5415bf27dc2a922e5270afc26301c910eb83d1",
+   "size": 3676257
+  },
+  {
+   "name": "arab_town__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/2013__arab_town/arab_town__z01__full.png",
+   "sha256": "d2543a281566382afabb698cfe428cb087cc0c8707736a2c0d30c9a09ffe5266",
+   "size": 2033274
+  },
+  {
+   "name": "battleroyale_imperial__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/special__battleroyale_imperial/battleroyale_imperial__z01__full.png",
+   "sha256": "12349403a11afe4a05b52662101bc51fe36c33131bea943a7613ddde9202e7f3",
+   "size": 1947015
+  },
+  {
+   "name": "battleroyale_medieval__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/special__battleroyale_medieval/battleroyale_medieval__z01__full.png",
+   "sha256": "be0c00bf20654ef570b5aa2a92b1a102ded088c65c9c1d492b354691f18f25a2",
+   "size": 2294911
+  },
+  {
+   "name": "battleroyale_modern__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/special__battleroyale_modern/battleroyale_modern__z01__full.png",
+   "sha256": "54cc0d169134370916af0f9f520b04d6e8c97b65303a5fba8ec2049a6376af9d",
+   "size": 2552001
+  },
+  {
+   "name": "bridge__z01__full.png",
+   "source": "src/images/maps/early-static-c79792d002b9/1713__bridge/bridge__z01__full.png",
+   "sha256": "e10ccea933c53f6dd609035875a8f71e8fec97561ab32d2b43a65238e4358ee0",
+   "size": 979045
+  },
+  {
+   "name": "caloocan__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1903__caloocan/caloocan__z01__full.png",
+   "sha256": "830557278d1104b8b30a152a9fae3080b15b48e4daf774a0573a57d2bc12c8e7",
+   "size": 1734045
+  },
+  {
+   "name": "camp__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1013__camp/camp__z01__full.png",
+   "sha256": "2dab7eb20913a27fac5ea4518db298efd0529233e191eaba035c9c96fe3da2b7",
+   "size": 1546127
+  },
+  {
+   "name": "compound__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1969__compound/compound__z01__full.png",
+   "sha256": "e05e4ab3f86883227208689fb74016a075da4e703848898fbaea9ead03229e72",
+   "size": 283478
+  },
+  {
+   "name": "compound__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1969__compound/compound__z02__full.png",
+   "sha256": "dbc3a749dab22af96a246282f68d3815bb9993dfdcd5ef467f24720c1a01649a",
+   "size": 2441328
+  },
+  {
+   "name": "cursed_island__z01__full.png",
+   "source": "src/images/maps/early-static-c79792d002b9/1713__cursed_island/cursed_island__z01__full.png",
+   "sha256": "741ef9c31a0dafa77b7531217401efa9a2c5394fa782cce482160cae6122a5d1",
+   "size": 1686447
+  },
+  {
+   "name": "fields__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1713__fields/fields__z01__full.png",
+   "sha256": "ea1772c8591d26a84e8923bd73acd6779d36f0adbe04e6591e9d787e73acb0c6",
+   "size": 964908
+  },
+  {
+   "name": "gladiators__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/313bc__gladiators/gladiators__z01__full.png",
+   "sha256": "c72dfecb24f1d01578c8df8024ddae6dfffbe0e21dac46af80dc78aa7a4eef84",
+   "size": 489991
+  },
+  {
+   "name": "gulag13__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__gulag13/gulag13__z01__full.png",
+   "sha256": "2a3956c2c09111ea025f1020d8578c1fe33969845f5d92c24b4915b2a0fb1e2d",
+   "size": 712835
+  },
+  {
+   "name": "gulag13__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__gulag13/gulag13__z02__full.png",
+   "sha256": "103b83ad6623adf6726c42082c4d12f4f18ab058d0699adae953fcdacb44b71e",
+   "size": 4739668
+  },
+  {
+   "name": "heraclea__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/313bc__heraclea/heraclea__z01__full.png",
+   "sha256": "0c171415f1d38e4253023e782645cc6a8fec51e3659f6450d8f733195f5fc4f3",
+   "size": 1718381
+  },
+  {
+   "name": "hill_203__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1903__hill_203/hill_203__z01__full.png",
+   "sha256": "80352899fb997ddef6e0c1b7d81fc19e1cb36e5f7baec285a6e9a9374c722bec",
+   "size": 1624685
+  },
+  {
+   "name": "hostages__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/2013__hostages/hostages__z01__full.png",
+   "sha256": "cf204b6f4f0a47aa191b7e2f7982cda401836e663a094b1f5bca480a0af6ee79",
+   "size": 1036825
+  },
+  {
+   "name": "intramuros__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__intramuros/intramuros__z01__full.png",
+   "sha256": "e683a99aa22196ef3346c6909329bfa7673b96222d55a4a80bf92d057a188fe2",
+   "size": 2926704
+  },
+  {
+   "name": "jungle_colony__z01__full.png",
+   "source": "src/images/maps/early-static-c79792d002b9/1713__jungle_colony/jungle_colony__z01__full.png",
+   "sha256": "dd637dc1241584679448ebaea506c7e7a44d7ae21f5a0ba8116488b594ec6630",
+   "size": 627777
+  },
+  {
+   "name": "jungle_colony__z02__full.png",
+   "source": "src/images/maps/early-static-c79792d002b9/1713__jungle_colony/jungle_colony__z02__full.png",
+   "sha256": "27752a1cf0904e2905a73055359cfe5c87e5e5670c3f82972a7f766951725a29",
+   "size": 5800503
+  },
+  {
+   "name": "karak__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1013__karak/karak__z01__full.png",
+   "sha256": "7da124797cd9e58c8b67bb79dadb23c422157e0b38b61144232fabf400b32d85",
+   "size": 1185394
+  },
+  {
+   "name": "khalkhyn_gol__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__khalkhyn_gol/khalkhyn_gol__z01__full.png",
+   "sha256": "90893fa602599c595807ad2772f16407d94a71577863ddaafdf0f25a1abf9aee",
+   "size": 2538257
+  },
+  {
+   "name": "kursk__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__kursk/kursk__z01__full.png",
+   "sha256": "09c81e447ec217adeb88f06fef469194e9455d0ab37f0ea706dc02bcb9ef8454",
+   "size": 2479991
+  },
+  {
+   "name": "lights_out__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/special__lights_out/lights_out__z01__full.png",
+   "sha256": "2232b14bccc5ef8ce28f9ebf284b920146b0a598c38c891c0b38783416d84211",
+   "size": 7125167
+  },
+  {
+   "name": "little_creek__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1873__little_creek/little_creek__z01__full.png",
+   "sha256": "7d6b5e12de6b0f099d327824b8012a84d08ceee7985d506bef79b7729560150d",
+   "size": 476722
+  },
+  {
+   "name": "little_creek__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1873__little_creek/little_creek__z02__full.png",
+   "sha256": "20727759b8989dccc422a6d887bc7605b6d5c82b1b423495458d64819fa6d0e1",
+   "size": 4233503
+  },
+  {
+   "name": "little_creek_tdm__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1873__little_creek_tdm/little_creek_tdm__z01__full.png",
+   "sha256": "d9776cd53efd59cd6cffcbe0727de6d1fd928b6e46d60b5312c0eb454b75415f",
+   "size": 263935
+  },
+  {
+   "name": "little_creek_tdm__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1873__little_creek_tdm/little_creek_tdm__z02__full.png",
+   "sha256": "582a4e882171bc44f63a96a6267d0be798ef27f978692bc1ac19b80dc6998dd0",
+   "size": 1849750
+  },
+  {
+   "name": "nanjing__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__nanjing/nanjing__z01__full.png",
+   "sha256": "b13ed5526c81d65672a4ceb5aed823f6a30dc4f440ecd0d490b45c55e2d96a52",
+   "size": 339596
+  },
+  {
+   "name": "nanjing__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__nanjing/nanjing__z02__full.png",
+   "sha256": "1093584fbc4d77bb6624b910ef7a2404f3efb74a7ab77718fab2d9499ff1dc42",
+   "size": 2444224
+  },
+  {
+   "name": "naval__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1713__naval/naval__z01__full.png",
+   "sha256": "742f5a39558ed049b6cdcbb5f999750d02123afdc873075cdb0495c9907195ad",
+   "size": 195323
+  },
+  {
+   "name": "naval__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1713__naval/naval__z02__full.png",
+   "sha256": "d3afdc4480c47e434bf17396a170a262819621b96a68012dc20c523e0146b36b",
+   "size": 192240
+  },
+  {
+   "name": "naval__z03__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1713__naval/naval__z03__full.png",
+   "sha256": "11225962a329c27ef803275efcb761cdc58f96a04aed553f05e21398a2fccddb",
+   "size": 279703
+  },
+  {
+   "name": "naval__z04__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1713__naval/naval__z04__full.png",
+   "sha256": "d7ee96a040075241b216feed3ab5521f6be1bb12c69fd7052c6c7d51f43c76db",
+   "size": 258746
+  },
+  {
+   "name": "nomads__z01__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads/nomads__z01__full.png",
+   "sha256": "4b6b7c3acbe8c0b57abccf09925c25a02d3293dc120f9cb22ce86ec8760c6534",
+   "size": 1033695
+  },
+  {
+   "name": "nomads__z02__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads/nomads__z02__full.png",
+   "sha256": "2ec2498a608fca488ca56644a7aafaa015d6aa2ae7a6600cbf2ea0d9643e3d20",
+   "size": 3974133
+  },
+  {
+   "name": "nomads_africa__z01__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads_africa/nomads_africa__z01__full.png",
+   "sha256": "3a1854d6a69ca805cda6025d38304be396824d188bfd05fb703ceacc978f864d",
+   "size": 1910755
+  },
+  {
+   "name": "nomads_africa__z02__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads_africa/nomads_africa__z02__full.png",
+   "sha256": "07f89cd7afe85ca97e1fa35c55e6afea42990a3517d78057aeb73bfe04326a69",
+   "size": 9288179
+  },
+  {
+   "name": "nomads_asia__z01__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads_asia/nomads_asia__z01__full.png",
+   "sha256": "f6bf207920a96ce56c234ae967e8833b701079b43fc88fceec479ab16585c449",
+   "size": 12328860
+  },
+  {
+   "name": "nomads_continental__z01__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_continental/nomads_continental__z01__full.png",
+   "sha256": "0abe5955d138ec946481f5e1eda0d053cce80d26eec897e981151a0e7827bc98",
+   "size": 1143383
+  },
+  {
+   "name": "nomads_continental__z02__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_continental/nomads_continental__z02__full.png",
+   "sha256": "bdaa9993bfebf482e4fd93116f1b79c15b9d9df5c836a7c3d65c20ab8f17e682",
+   "size": 7795405
+  },
+  {
+   "name": "nomads_desert__z01__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads_desert/nomads_desert__z01__full.png",
+   "sha256": "4e0fa20879c7cd9d4563b1d6945883658f45d113416a9b4b92fa7661a386afd6",
+   "size": 1621727
+  },
+  {
+   "name": "nomads_desert__z02__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads_desert/nomads_desert__z02__full.png",
+   "sha256": "b69677148aa5a21b27e54e086a93221128a03ffa3ea8bef4782f7218395a9644",
+   "size": 5297931
+  },
+  {
+   "name": "nomads_divide__z01__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads_divide/nomads_divide__z01__full.png",
+   "sha256": "ffa6c526a8162223a3b235d226325655da574852c1854b8126cbd4603e9f3f1e",
+   "size": 1607819
+  },
+  {
+   "name": "nomads_divide__z02__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads_divide/nomads_divide__z02__full.png",
+   "sha256": "fb296d3e6d61db42ff93d3afbc4a06e65dca0a63a07ea0c90f65316fc77b43f2",
+   "size": 8325486
+  },
+  {
+   "name": "nomads_europe__z01__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_europe/nomads_europe__z01__full.png",
+   "sha256": "c312248520eb3cd32be46734cf497ea16b82aac16da07f39a20cbe92f394f648",
+   "size": 11965167
+  },
+  {
+   "name": "nomads_extended__z01__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_extended/nomads_extended__z01__full.png",
+   "sha256": "6cbe7b19039f89c407d406c9b834489a9919a76ec80a1121f60961a083dccd4e",
+   "size": 1265461
+  },
+  {
+   "name": "nomads_extended__z02__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_extended/nomads_extended__z02__full.png",
+   "sha256": "dc7b75c9d76c9ed21262d87720485bb96ccef5c96f147eaafe9d42bf79019a61",
+   "size": 4816627
+  },
+  {
+   "name": "nomads_frozen_wasteland__z01__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_frozen_wasteland/nomads_frozen_wasteland__z01__full.png",
+   "sha256": "3a23fafc4a7257d2859a5ce2462368e44f94afc06af657fd47b0fd628737f7e7",
+   "size": 612857
+  },
+  {
+   "name": "nomads_frozen_wasteland__z02__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_frozen_wasteland/nomads_frozen_wasteland__z02__full.png",
+   "sha256": "8cb4215ac1222860a46d28f48f0f26d042003b851fd7e897525e1a3a74074dac",
+   "size": 3364128
+  },
+  {
+   "name": "nomads_gaia__z01__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_gaia/nomads_gaia__z01__full.png",
+   "sha256": "61455919a56cde873a5f1efee95e59cae9702a986dd3edc364654284384a5b37",
+   "size": 2672995
+  },
+  {
+   "name": "nomads_gaia__z02__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_gaia/nomads_gaia__z02__full.png",
+   "sha256": "0946465a7ebcff7572e218eef14e7b11e84f8ba6a4cbc37ea65876c69e84e4e0",
+   "size": 9699214
+  },
+  {
+   "name": "nomads_ice_age__z01__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_ice_age/nomads_ice_age__z01__full.png",
+   "sha256": "2c5e0ee259fbea74ec4b728fe5258b1fca8165c33742a4b2fa4e2d7746f337df",
+   "size": 5403800
+  },
+  {
+   "name": "nomads_island__z01__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_island/nomads_island__z01__full.png",
+   "sha256": "7d5d53b5f5331c903441128ae15be7b885c687803131ce3dc73da6dbc3015fc1",
+   "size": 500447
+  },
+  {
+   "name": "nomads_island__z02__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_island/nomads_island__z02__full.png",
+   "sha256": "a146b5c3337b5260d22e9b0b68418c542b41ae83e361998b9df3025851bfe22e",
+   "size": 4056363
+  },
+  {
+   "name": "nomads_jungle__z01__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads_jungle/nomads_jungle__z01__full.png",
+   "sha256": "9903cc9fa9b6842e20767bf1bfef66340e5b6d27cbb4c9835bd8431e32fc6017",
+   "size": 1066574
+  },
+  {
+   "name": "nomads_jungle__z02__full.png",
+   "source": "src/images/maps/static-58404f5bd16e/nomads__nomads_jungle/nomads_jungle__z02__full.png",
+   "sha256": "0e0bc5eca0236d6acdca8ae53f5d797acd5ef9c467136fd497ad3a34a9b97a2f",
+   "size": 9761551
+  },
+  {
+   "name": "nomads_karafuto__z01__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_karafuto/nomads_karafuto__z01__full.png",
+   "sha256": "4c4c87318744c7f03c203ee44703052b967aa20de3b5a3999d1cc6ae405f1da5",
+   "size": 1611809
+  },
+  {
+   "name": "nomads_karafuto__z02__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_karafuto/nomads_karafuto__z02__full.png",
+   "sha256": "acfdf7c73b3136d776b0bdfe75905fe784ef408892776bd27d8218b0d1d075f7",
+   "size": 5854201
+  },
+  {
+   "name": "nomads_mediterranean__z01__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_mediterranean/nomads_mediterranean__z01__full.png",
+   "sha256": "661d81343be194f691011c5bfc4979908b07589135aa5b1eeb03104d24ba136e",
+   "size": 855749
+  },
+  {
+   "name": "nomads_mediterranean__z02__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_mediterranean/nomads_mediterranean__z02__full.png",
+   "sha256": "9abc8874c0f644e5d768cf0512b1b9bd7514b2a0fe804337ec785be0529a011c",
+   "size": 6546900
+  },
+  {
+   "name": "nomads_mountain__z01__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_mountain/nomads_mountain__z01__full.png",
+   "sha256": "030e446af57d18462a282816340e0f67a72791742c34edd9b158244d2168232e",
+   "size": 204076
+  },
+  {
+   "name": "nomads_mountain__z02__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_mountain/nomads_mountain__z02__full.png",
+   "sha256": "64e033e20b04ac2e047117efbd89c2054e379d6c5dcbd0ac1f01bf0c0711b6a1",
+   "size": 201871
+  },
+  {
+   "name": "nomads_mountain__z03__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_mountain/nomads_mountain__z03__full.png",
+   "sha256": "94477af534192a03e73d0204cc5370db5509de4ad98c54af2753a947d093d6e4",
+   "size": 201710
+  },
+  {
+   "name": "nomads_mountain__z04__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_mountain/nomads_mountain__z04__full.png",
+   "sha256": "dbcfb3b1abd62de97fb2f188123a256ea470bb4a6b76277f298742ac252d0550",
+   "size": 201515
+  },
+  {
+   "name": "nomads_mountain__z05__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_mountain/nomads_mountain__z05__full.png",
+   "sha256": "5b5d0d85fa6a265810d1dab4e9f21a17e052b40899c64a281a87f73cfc260ca7",
+   "size": 201428
+  },
+  {
+   "name": "nomads_mountain__z06__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_mountain/nomads_mountain__z06__full.png",
+   "sha256": "4caeec733557f6afb09268c302a2b0d69875ab13bdffbd4058fd0f1e77849829",
+   "size": 201254
+  },
+  {
+   "name": "nomads_mountain__z07__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_mountain/nomads_mountain__z07__full.png",
+   "sha256": "4caeec733557f6afb09268c302a2b0d69875ab13bdffbd4058fd0f1e77849829",
+   "size": 201254
+  },
+  {
+   "name": "nomads_mountain__z08__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_mountain/nomads_mountain__z08__full.png",
+   "sha256": "450d5df525a4af70ab54da4484d827094b3a8e63f10e2196a57583b1a5221035",
+   "size": 678844
+  },
+  {
+   "name": "nomads_new_world__z01__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_new_world/nomads_new_world__z01__full.png",
+   "sha256": "e659f882127ed7e037cd1a5c52d469f2abca4b1dce9638d5efc4c104f1558e1d",
+   "size": 1196885
+  },
+  {
+   "name": "nomads_new_world__z02__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_new_world/nomads_new_world__z02__full.png",
+   "sha256": "f5b08d012392738050b16744873322c8188955b5369a73173c211688449c3c25",
+   "size": 4728000
+  },
+  {
+   "name": "nomads_north_america__z01__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_north_america/nomads_north_america__z01__full.png",
+   "sha256": "385709af85fe6b80c2293725ce161239e3a273f50d71c53e2042f9a15cdf70f9",
+   "size": 2009830
+  },
+  {
+   "name": "nomads_north_america__z02__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_north_america/nomads_north_america__z02__full.png",
+   "sha256": "22306493ef26e6f511ba419277d1724cad054e7b45ef78b3e330e19050bc59e5",
+   "size": 5212297
+  },
+  {
+   "name": "nomads_oceania__z01__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_oceania/nomads_oceania__z01__full.png",
+   "sha256": "4f79c0f8f9e232ae3cbfa222f99529a8fe80e5da0f76d3e8ca1eea2151d71676",
+   "size": 5658378
+  },
+  {
+   "name": "nomads_pangea__z01__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_pangea/nomads_pangea__z01__full.png",
+   "sha256": "a445df6d6dc2b586b65ff97bcebb15dd308abef06874162d5a1afde0fa8f1966",
+   "size": 1289770
+  },
+  {
+   "name": "nomads_pangea__z02__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_pangea/nomads_pangea__z02__full.png",
+   "sha256": "13bf4d0c59527ff99fcfa3f8400f35f5aabe3a7b121f07e7888d034828aa783a",
+   "size": 6874475
+  },
+  {
+   "name": "nomads_persistence_beta__z01__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_persistence_beta/nomads_persistence_beta__z01__full.png",
+   "sha256": "8e864b6c5427756b4d4228ed5d14f693da95febb503fa64de0401ee0b27985da",
+   "size": 11454035
+  },
+  {
+   "name": "nomads_stranded__z01__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_stranded/nomads_stranded__z01__full.png",
+   "sha256": "3553404358c3fa44a11ca0aadcd8c78952462331098e0121d822516d9c1b8ca3",
+   "size": 608440
+  },
+  {
+   "name": "nomads_stranded__z02__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_stranded/nomads_stranded__z02__full.png",
+   "sha256": "885af1fdb9696c9fcefd8d16f98d20bd05596665413d03ea524f375ec00955f1",
+   "size": 1981672
+  },
+  {
+   "name": "nomads_uk__z01__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_uk/nomads_uk__z01__full.png",
+   "sha256": "d0b6b1e7de1e48ea1fdcdf180708f649ddc1615569bf586e0cf52225052cc22d",
+   "size": 1597769
+  },
+  {
+   "name": "nomads_uk__z02__full.png",
+   "source": "src/images/maps/nomads-authored-10d264e58962/nomads__nomads_uk/nomads_uk__z02__full.png",
+   "sha256": "7fe7d7c3d21abc8ba122f02a349f82ac5f9dfa3e677ccb40c4d959c939d9e3bf",
+   "size": 5236984
+  },
+  {
+   "name": "nomads_wasteland_2__z01__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_wasteland_2/nomads_wasteland_2__z01__full.png",
+   "sha256": "0ce0f5ea6a51f651b97d52435b512962930f163e9a479571e7dde56060b9f780",
+   "size": 3127708
+  },
+  {
+   "name": "nomads_wasteland_2__z02__full.png",
+   "source": "src/images/maps/static-067478b82c7a/nomads__nomads_wasteland_2/nomads_wasteland_2__z02__full.png",
+   "sha256": "75c6354d45e74390ec9cc191cb0dff3a9c2f2d1b33ec781ea0982e7e5eee8a20",
+   "size": 8332411
+  },
+  {
+   "name": "oasis__z01__full.png",
+   "source": "src/images/maps/early-static-c79792d002b9/1013__oasis/oasis__z01__full.png",
+   "sha256": "a291d3e3f856017ce62e056ec2c97edef4d49b63bcced9377a59e6d8467092b5",
+   "size": 1142490
+  },
+  {
+   "name": "omaha__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__omaha/omaha__z01__full.png",
+   "sha256": "a354288199d80faaba8f709ca04909e77cbe0125b8996458e9e1dd20bbd8a728",
+   "size": 1786827
+  },
+  {
+   "name": "omaha__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__omaha/omaha__z02__full.png",
+   "sha256": "dfc7d32b07d6c1af6799d76106908a3a04e2c16965f0eac65d71b63b1aeb22da",
+   "size": 517257
+  },
+  {
+   "name": "recife__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1713__recife/recife__z01__full.png",
+   "sha256": "c33500e40147b1f42e1c1b27fe0b500719c9e221c462341c31d5b8cce551e447",
+   "size": 2381401
+  },
+  {
+   "name": "reichstag__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__reichstag/reichstag__z01__full.png",
+   "sha256": "aa9c8dc9e41fe49834a4bdcee846e76e554371b3965c9639e357ea0bb6ab1750",
+   "size": 1110869
+  },
+  {
+   "name": "reichstag__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__reichstag/reichstag__z02__full.png",
+   "sha256": "e5e8b8c953d66d97dd55a6a941c3eb3ef86085c1716a215c80728a8fc2bf2b63",
+   "size": 395457
+  },
+  {
+   "name": "reichstag__z03__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__reichstag/reichstag__z03__full.png",
+   "sha256": "05ad7e6ea8f8110de76f180176277e1bb333b09fed1cdd42fccf8080563ea56f",
+   "size": 448570
+  },
+  {
+   "name": "reichstag__z04__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__reichstag/reichstag__z04__full.png",
+   "sha256": "6827c27806dcf6c9febd375964138cf97bea0e3a2abd2ba306d85556e3a8367f",
+   "size": 387577
+  },
+  {
+   "name": "retreat__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1969__retreat/retreat__z01__full.png",
+   "sha256": "603ccda5bb2842e709eab521f22cefe221984ff43b0306ff5246160cf635b883",
+   "size": 561552
+  },
+  {
+   "name": "retreat__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1969__retreat/retreat__z02__full.png",
+   "sha256": "8b56c2fa1ca9f46ff14689781c699fdeaa7eb48ffa617844732e503e99ccd546",
+   "size": 2199716
+  },
+  {
+   "name": "rizal_stadium__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__rizal_stadium/rizal_stadium__z01__full.png",
+   "sha256": "872f7520a9d06158cd508157c033447e2fed322ac9b76298a52a5fc5b8a4bcf7",
+   "size": 2375794
+  },
+  {
+   "name": "rizal_stadium__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__rizal_stadium/rizal_stadium__z02__full.png",
+   "sha256": "9653c99d92db930652ca68e920399f580c47fc2573078a667e696ad0ffe3880d",
+   "size": 469398
+  },
+  {
+   "name": "road_to_dak_to__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1969__road_to_dak_to/road_to_dak_to__z01__full.png",
+   "sha256": "5278b0a1819dbe47380e03e591d405cc8f05dd90b38f5d46cf8d65616f2c807d",
+   "size": 200574
+  },
+  {
+   "name": "road_to_dak_to__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1969__road_to_dak_to/road_to_dak_to__z02__full.png",
+   "sha256": "fef95be00fe5090d132cda024df1d8672d04e8216cc810682405e51e614179e5",
+   "size": 1952868
+  },
+  {
+   "name": "robusta__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1713__robusta/robusta__z01__full.png",
+   "sha256": "6b5e04ff908c8a5923d0df25acad5489913ba2167e4a2a064b07729cf5151e30",
+   "size": 2195996
+  },
+  {
+   "name": "sammirhayeed__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1013__sammirhayeed/sammirhayeed__z01__full.png",
+   "sha256": "b554a2e46d73d6b94ba174cc881b598f5305be324a93f0f5b4090f1e065d1686",
+   "size": 1982038
+  },
+  {
+   "name": "santo_tomas__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1903__santo_tomas/santo_tomas__z01__full.png",
+   "sha256": "39401974a447173aae50cd433d4d22da04ec0640a36d38c62f562349ab3ef6eb",
+   "size": 1403374
+  },
+  {
+   "name": "sekigahara__z01__full.png",
+   "source": "src/images/maps/early-static-c79792d002b9/1013__sekigahara/sekigahara__z01__full.png",
+   "sha256": "e5682f5809677ae82513af4bc3069a7ea9389246c624af77bda40c4acd118222",
+   "size": 1128544
+  },
+  {
+   "name": "siege__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/313bc__siege/siege__z01__full.png",
+   "sha256": "924c02f3edce54493758db10d812e04c0ef877869cb24fef18dcd79840729da3",
+   "size": 1242221
+  },
+  {
+   "name": "stalingrad__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__stalingrad/stalingrad__z01__full.png",
+   "sha256": "4797a344636cb2f290ef8c21fb07303fdd12074a5f4777d3ad9bd25b6313ac4e",
+   "size": 699209
+  },
+  {
+   "name": "stalingrad__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__stalingrad/stalingrad__z02__full.png",
+   "sha256": "90572cfd4160ed05adda01ff0f9548fdee1274715b294461d4d32d05ca991045",
+   "size": 4916463
+  },
+  {
+   "name": "supply_raid__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1713__supply_raid/supply_raid__z01__full.png",
+   "sha256": "e106594e87f71f87d998e80adabbc8a01f7e74540c23bdc0d70826e65a4de3be",
+   "size": 1311794
+  },
+  {
+   "name": "tank_maneuvering.mp4",
+   "source": "src/video/tank_maneuvering.mp4",
+   "sha256": "81c5eafd34da2fb1ba6eb9f08cfdf0c37939171a754b36f456e2b3a36107831d",
+   "size": 54674027
+  },
+  {
+   "name": "tsaritsyn__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1903__tsaritsyn/tsaritsyn__z01__full.png",
+   "sha256": "cec62ca6915c43c91bd6e39208d2d76332e7af7137f57ea76a679f0f177bfe6b",
+   "size": 2959578
+  },
+  {
+   "name": "twotribes__z01__full.png",
+   "source": "src/images/maps/early-static-c79792d002b9/5000bc__twotribes/twotribes__z01__full.png",
+   "sha256": "a2089db60b60b2849f5a1456da3523e3d161807cae6a2c1cfa486eada7ed2e2d",
+   "size": 1682341
+  },
+  {
+   "name": "wake_island__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__wake_island/wake_island__z01__full.png",
+   "sha256": "2a6d7b23a73b7dd7d36bb148de11c6ed628ba6428914e41435a08f0f06ef3df3",
+   "size": 1474351
+  },
+  {
+   "name": "wake_island__z02__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1943__wake_island/wake_island__z02__full.png",
+   "sha256": "4634f7ea9e6a03d24c8e79987091ded770b9256170eee17515b4876cb9a4bb53",
+   "size": 645379
+  },
+  {
+   "name": "ypres__z01__full.png",
+   "source": "src/images/maps/tdm-static-067478b82c7a/1903__ypres/ypres__z01__full.png",
+   "sha256": "a46fe52178c040e045b56332015bdb6ad0f669718605d89bd06be56913cfed56",
+   "size": 958019
+  }
+ ]
+}

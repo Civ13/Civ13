@@ -1,0 +1,112 @@
+name: Wiki
+
+# Builds and checks the player wiki (wiki/) and, on master, publishes it to the
+# wiki/ folder of the gh-pages branch (https://civ13.github.io/Civ13/wiki/).
+# The API reference and Crafting Atlas publish to the rest of that branch from
+# api-pages.yml; both share the "pages" concurrency group. Wiki-only changes do
+# not compile the game (scripts/select-ci.py).
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'wiki/**'
+      - 'code/modules/reagents/reagent_containers/food/**'
+      - 'scripts/publish_pages.py'
+      - 'tests/pages/**'
+      - '.github/workflows/wiki.yml'
+  pull_request:
+    paths:
+      - 'wiki/**'
+      - 'code/modules/reagents/reagent_containers/food/**'
+      - 'scripts/publish_pages.py'
+      - 'tests/pages/**'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: wiki
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install mdBook & plugins
+        uses: taiki-e/install-action@ab6895351a88b908e96a4697860d4ffea5e57dbe # v2.87.27
+        with:
+          tool: mdbook@0.4.52,mdbook-admonish@1.14.0,mdbook-linkcheck@0.7.7,mdbook-emojicodes@0.3.0
+      - name: Test the gh-pages publisher
+        working-directory: .
+        run: python3 -B -m unittest tests/pages/test_publish_pages.py
+      - name: Build and check
+        run: |
+          python3 scripts/check_tools.py
+          python3 scripts/nav.py
+          python3 scripts/check_assets.py
+          python3 scripts/test_previews.py
+          python3 scripts/build.py
+          python3 scripts/check_player_guides.py
+      - name: Player Help reads these guides
+        working-directory: .
+        run: python3 -B -m unittest tests.player_help.test_wiki_guides tests.player_help.test_wiki_answers tests.player_help.test_context_quality tests.player_help.test_wiki_links
+      - name: Compare Food Decay Times with the game source (advisory)
+        run: python3 scripts/check_decay_times.py
+      - name: Upload reviewed HTML
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: wiki-html-${{ github.sha }}
+          path: wiki/book/html
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.repository == 'Civ13/Civ13' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          sparse-checkout: scripts/publish_pages.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: wiki-html-${{ github.sha }}
+          path: ${{ runner.temp }}/wiki-html
+      - name: Publish to gh-pages/wiki
+        run: python3 -B scripts/publish_pages.py --part wiki --source "$RUNNER_TEMP/wiki-html"
+
+  markdownlint:
+    # Advisory: reports style problems in the job log without failing the PR.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: DavidAnson/markdownlint-cli2-action@05f32210e84442804257b2a6f20b273450ec8265 # v19.1.0
+        continue-on-error: true # advisory: findings stay in the log, the job stays green
+        with:
+          config: wiki/.markdownlint.jsonc
+          globs: |
+            wiki/src/**/*.md
+            !wiki/src/Full_Crafting_List.md
+            !wiki/src/Food_Decay_Times.md

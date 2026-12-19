@@ -19,7 +19,9 @@ Take it when the job is small and its cause or target is clear:
 - typos, player text wording, comments and documentation
 - adding or fixing an offline test for code that already exists
 - running the checks and reporting their results
-- small civ13-wiki edits (follow `civ13-wiki-and-help-pins`)
+- small player wiki edits under `wiki/`: typos, broken links, a table or step
+  from a merged change you can point to (follow `civ13-wiki-guides`); hand back
+  a whole new guide or any question of whether something is secret
 
 Hand it back without editing when it needs any of these, and say which one:
 
@@ -102,10 +104,11 @@ output. Never claim a check passed that you did not run.
    `gh` if it is signed in, filling the headings of
    `.github/pull_request_template.md`. Leave the `Changelog:` line blank
    unless players will notice the change (`civ13-merge-and-changelog`).
-3. If players will notice the change, add a "Follow-ups" list to the PR
-   body naming the wiki guide to update and, when the change touches a
-   roadmap topic, the roadmap goal on civ13.github.io. You may make the
-   wiki or roadmap PR yourself with that repository's DeepSeek skill.
+3. If players will notice the change, update its guide under `wiki/src/` in
+   the same PR when it is a small edit, or add a "Follow-ups" list to the PR
+   body naming the wiki guide to update. When the change touches a roadmap
+   topic, name the roadmap goal on civ13.github.io too; you may make the
+   roadmap PR yourself with that repository's DeepSeek skill.
 4. Start the PR body with `Written with DeepSeek V4.1 Flash; needs review
    before merge.`
 5. Never merge, approve or close a PR, and never push to a branch you did not

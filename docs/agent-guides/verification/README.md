@@ -22,14 +22,19 @@ OpenPort to prevent reopening. These controls do not replace external socket mon
 Dream Seeker has no headless mode. When a check needs what a player's client
 draws, use the first of these that fits:
 
-1. **Hidden Windows desktop (preferred).** Start the client through
-   `tests/probe_support/client_desktop.py` (see its README). Nothing opens on
-   the maintainer's screen. Close the `ClientDesktop` at the end of each step so
-   the client tree, the desktop and the BYOND cache folders it made are gone.
+1. **Out of sight on the desktop (preferred).** Start the client through
+   `tests/probe_support/client_desktop.py` (see its README). Its default
+   `offscreen` mode keeps every client window transparent, taskbar-less and
+   parked off the monitors, and draws exactly what a player sees (the main
+   window can flash on screen for about a tenth of a second as it opens). Its
+   `hidden` mode (a separate Windows desktop) shows nothing at all but skips
+   plane masters and render targets, so use it only for checks that do not look
+   at the map. Close the `ClientDesktop` at the end of each step so the client
+   tree, any hidden desktop and the BYOND cache folders it made are gone.
 2. **byond-devtools** (`ingame` render, headless probe renderer) only where its
    output has been checked against a Dream Seeker capture of the same scene.
    When it lacks something Dream Seeker shows (a plane, filter, HUD element,
-   client tint, maptext and so on), use the hidden desktop for that check and
+   client tint, maptext and so on), use `client_desktop.py` for that check and
    open a Civ13/byond-devtools issue labelled `enhancement` titled
    `Dream Seeker parity: <what is missing>`, with both pictures.
 3. **Windows Sandbox**, only when the client must be isolated from the host.

@@ -131,15 +131,14 @@ class ContextQualityTests(unittest.TestCase):
         for relative in ('guides/Guide_to_Combat.md', 'guides/Guide_to_Animals.md', 'guides/Guide_to_Trenches.md',
                          'guides/Guide_to_Survival.md', 'New_Player_Guide.md', 'Hotkeys.md', 'Colony_Medic.md',
                          'gamemodes/Team_Combat.md'):
-            self.assertIn(relative, bridge.WIKI_REVIEWED_GUIDES)
-        for digest, aliases in bridge.WIKI_REVIEWED_GUIDES.values():
-            self.assertRegex(digest, r'^[0-9a-f]{64}$')
+            self.assertIn(relative, bridge.WIKI_GUIDES)
+        for aliases in bridge.WIKI_GUIDES.values():
             self.assertTrue(aliases.strip())
 
     def test_reviewed_guides_cover_factory_travel_and_reference_pages(self):
         for relative in ('guides/Guide_to_Paperwork.md', 'guides/Guide_to_Boats.md', 'Food_Decay_Times.md',
                          'maps/Gaia.md', 'gamemodes/Voyage.md', 'Crafting_Skill_Level_Requirements.md'):
-            self.assertIn(relative, bridge.WIKI_REVIEWED_GUIDES)
+            self.assertIn(relative, bridge.WIKI_GUIDES)
 
     def test_medical_field_care_record_is_reviewed_and_leads_field_care_questions(self):
         corpus = bridge.gameplay_knowledge(ROOT)
@@ -211,11 +210,10 @@ class ContextQualityTests(unittest.TestCase):
         prompt = self.ask(bridge.tips_knowledge(ROOT), 'How do I use a tourniquet?')['messages'][0]['content']
         self.assertIn('tie a tourniquet', prompt)
 
-    @unittest.skipUnless(os.environ.get('CIV13_WIKI_ROOT'), 'set CIV13_WIKI_ROOT to a civ13-wiki checkout')
-    def test_reviewed_hashes_match_wiki_checkout(self):
+    def test_every_listed_guide_loads_from_this_checkout(self):
         status = {}
-        bridge.gameplay_knowledge(ROOT, os.environ['CIV13_WIKI_ROOT'], wiki_status=status)
-        self.assertEqual(status['verified_guides'], len(bridge.WIKI_REVIEWED_GUIDES), status)
+        bridge.gameplay_knowledge(ROOT, wiki_status=status)
+        self.assertEqual(status['loaded_guides'], len(bridge.WIKI_GUIDES), status)
 
 
 if __name__ == '__main__':

@@ -12,9 +12,11 @@ validation still run for skill prose.
 
 A trusted maintainer's local pass or `skip-ci:<head sha>` label can skip the
 heavy jobs for one exact head; see [Local CI attestation](local-ci-attestation.md).
-Markdown outside the game, map, config, UI, wiki and skill trees, `.claude/`
+Markdown outside the game, map, config, UI and skill trees, `.claude/`
 pointers and repository metadata (`LICENSE`, `.gitattributes`, `.gitignore`)
-also skip compilation.
+also skip compilation. Everything under the player wiki (`wiki/`) skips
+compilation too: `.github/workflows/wiki.yml` builds and checks it and runs the
+Player Help tests that read its guides.
 
 Workflow syntax, security analysis, documentation builds and publication validation
 remain automatic. Compilation and publication validation are not regression suites.

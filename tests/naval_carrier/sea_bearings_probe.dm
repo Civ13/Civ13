@@ -267,6 +267,11 @@ var/naval_runtime_error = FALSE
 	canoe.driver = null
 	view_walker.buckled = null
 	qdel(canoe)
+	var/turf/rail = locate(8, 8, 2)
+	var/obj/structure/trains/wagon = new(rail)
+	wagon.dir = SOUTH
+	naval_check(camera_vehicle_at(rail) == wagon && sea_vessel_facing(wagon) == SOUTH && sea_vessel_tilt(wagon) == 0, "a railway car under a rider turns the camera with it ([sea_vessel_facing(wagon)])")
+	qdel(wagon)
 	qdel(plane_floor)
 	qdel(plane_axis)
 	qdel(car_floor)

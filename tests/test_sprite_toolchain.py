@@ -203,11 +203,12 @@ class SpriteToolchainTests(unittest.TestCase):
         self.assertIn('test "$EXPECTED_HEAD" = "$ACTUAL_HEAD"', text)
         self.assertIn('--negative-control', text)
         self.assertIn('contents: read', text)
-        for action in ('configure-pages@', 'upload-pages-artifact@'):
-            block = text[text.index('uses: actions/' + action):].split('      - ', 1)[0]
-            self.assertIn("if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || !inputs.artifact_only)", block)
-        deploy = text.split('  deploy:\n', 1)[1]
-        self.assertIn("if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || !inputs.artifact_only)", deploy)
+        block = text[text.index('- name: Retain the site for publication'):].split('      - ', 1)[0]
+        self.assertIn("if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || !inputs.artifact_only)", block)
+        publish = text.split('  publish:\n', 1)[1]
+        self.assertIn("if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_dispatch' || !inputs.artifact_only)", publish)
+        self.assertIn('contents: write', publish)
+        self.assertNotIn('contents: write', text.split('  publish:\n', 1)[0])
         self.assertIn('default: false', text)
 
     @unittest.skipIf(sys.platform == 'win32', 'Bash admission fixture runs on Linux')
@@ -239,7 +240,7 @@ class SpriteToolchainTests(unittest.TestCase):
         self.assertIn('byond_toolchain.py download --platform linux --source community-mirror', pages)
         self.assertIn('byond_runtime.py --byond-bin', pages)
         self.assertIn('branches: [master]', pages)
-        self.assertIn('uses: actions/deploy-pages@', pages)
+        self.assertIn('scripts/publish_pages.py --part root', pages)
         for line in (ROOT/'.github/workflows/test.yml').read_text().splitlines():
             if 'tests/sprites/run.py ' in line or 'build-crafting-atlas.py --output' in line:
                 self.assertIn('--byond-archive "$GITHUB_WORKSPACE/BYOND/pinned.zip"', line)

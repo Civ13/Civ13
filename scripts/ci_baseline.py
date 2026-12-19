@@ -2987,11 +2987,11 @@ SUITES = {
             'tests/animal_harvest/action_admission_probe.dm')},
     # Offline injected transport and temporary wiki fixtures. Shared production
     # inputs remain shared so they do not suppress other suites' fallback.
-    # test_wiki_answers reads the guide copies shipped under UI/player-help-wiki
-    # and the question set; both belong to this suite alone.
+    # test_wiki_answers reads the wiki guides under wiki/src and the question
+    # set; both belong to this suite alone (wiki.yml also runs it).
     'help_wiki_guides': {'files': ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
                                    'tests/player_help/test_hillclimb_eval.py'),
-        'paths': ('UI/player-help-wiki/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
+        'paths': ('wiki/src/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
             'code/game/mob/living/carbon/human/shit_piss.dm',
             'code/game/mob/living/carbon/human/emotes/emote.dm',
             'code/modules/reagents/reagent_containers/glass.dm',

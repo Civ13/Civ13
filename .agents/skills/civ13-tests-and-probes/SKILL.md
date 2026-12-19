@@ -41,9 +41,9 @@ python3 tests/ecology_spawning/run_linux.py . tests/<area>/probe.dm 300
 - Probes add their own globals; `civ13-global-init-limit` keeps headroom for them.
 - Fixtures disable outbound hooks and shell effects through their startup
   adapters, use temporary saves, and never touch live data.
-- A runner that connects a Dream Seeker client starts it on a hidden desktop
-  through `tests/probe_support/client_desktop.py` and closes it after each
-  step. byond-devtools renders only where parity with Dream Seeker is checked;
+- A runner that connects a Dream Seeker client starts it out of sight
+  through `tests/probe_support/client_desktop.py` (default `offscreen`; the
+  `hidden` desktop draws Civ13's map wrong) and closes it after each step. byond-devtools renders only where parity with Dream Seeker is checked;
   flag gaps as byond-devtools issues. Windows Sandbox: one instance only.
   Order and rules: the verification guide's "Dream Seeker client windows".
 - Isolated native fixtures, ports and graphical acceptance:

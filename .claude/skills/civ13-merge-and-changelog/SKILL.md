@@ -1,6 +1,6 @@
 ---
 name: civ13-merge-and-changelog
-description: Civ13 PR Changelog line rules, when and how an authorized PR is admin-merged, and the post-merge follow-ups (master CI, wiki and Crafting Atlas guides, Help re-pin, public roadmap). Use when writing a PR body's Changelog line, merging a PR, or closing one out.
+description: Civ13 PR Changelog line rules, when and how an authorized PR is admin-merged, and the post-merge follow-ups (master CI, wiki guides and Crafting Atlas, public roadmap). Use when writing a PR body's Changelog line, merging a PR, or closing one out.
 ---
 
 The canonical copy of this skill is shared with other agents. Read

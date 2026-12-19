@@ -231,11 +231,12 @@ this policy does not add merge authority the user has not given.
 often. Keep both sides' entries,
 in master's order with yours appended, then run `python3 scripts/agent_preflight.py suites --affected`.
 
-## 7. Player Help wiki pins
+## 7. Player wiki and Help
 
-After any civ13-wiki merge that edits a guide the in-game Help pins, re-pin
-in Civ13 with `python3 scripts/agent_preflight.py wiki-pins --wiki-root ../civ13-wiki --write`
-(details in `civ13-wiki-and-help-pins`).
+A change under `wiki/` runs the wiki checks from `civ13-wiki-guides`. Help
+reads the guides in `WIKI_GUIDES` from `wiki/src/` in the same commit, so a
+renamed or deleted listed guide fails `tests/player_help`; run
+`python3 scripts/agent_preflight.py wiki-guides` after moving guides.
 
 ## 8. Report
 

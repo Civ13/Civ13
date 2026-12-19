@@ -79,9 +79,7 @@ class WikiLinkTests(unittest.TestCase):
         self.assertEqual(wiki_page_url(WIKI_ROOT), WIKI_ROOT)
 
     def test_mapped_pages_exist_in_wiki_sources(self):
-        wiki = ROOT.parent / 'civ13-wiki' / 'src'
-        if not wiki.is_dir():
-            self.skipTest('civ13-wiki checkout not beside Civ13')
+        wiki = ROOT / 'wiki' / 'src'
         for page in ('rules/Rules.md', 'New_Player_Guide.md', 'Starter_Guide.md',
                      'Hotkeys.md', 'Mission_and_Community_Standards.md'):
             self.assertTrue((wiki / page).is_file(), page)
