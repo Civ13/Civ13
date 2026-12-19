@@ -2,6 +2,40 @@
 
 Shared pieces for native probes (`tests/**/probe.dm` and friends).
 
+## Dream Seeker clients: hidden desktop first
+
+A runner that connects a real Dream Seeker client starts it through
+`client_desktop.py`, never with a bare `subprocess.Popen`:
+
+```python
+import client_desktop                       # sys.path: tests/probe_support
+client_desktop.add_arguments(parser)        # --client-desktop, --keep-client-cache
+with client_desktop.ClientDesktop.from_args(args) as desk:
+    client = desk.launch([str(byond_bin / 'dreamseeker.exe'), f'byond://127.0.0.1:{port}'])
+    shot = desk.capture(client.pid, output / 'shots' / 'start.png')   # PNG + raw pixels
+```
+
+- The client opens on a hidden desktop of its own, so nothing appears on the
+  maintainer's screen or takes focus. Captures use PrintWindow, which works
+  there with hardware graphics on.
+- Cleanup after every step: closing the `ClientDesktop` kills everything it
+  launched (one kill-on-close Job), frees the desktop, and removes the folders
+  Dream Seeker added under `Documents\BYOND\cache` during the step
+  (`--keep-client-cache` keeps them).
+- `--client-desktop auto` (default, or `CIV13_CLIENT_DESKTOP`) falls back to the
+  visible desktop where a hidden one cannot be made; `hidden` fails instead;
+  `visible` is the old behaviour.
+- Whether hidden captures match visible ones on a machine:
+  `py -3 tests/probe_support/client_desktop_check.py --byond-bin <bin>`
+  (passed on the maintainer's PC 2026-12-19, BYOND 516.1690: identical colour mix).
+- Screen recorders (ffmpeg `gdigrab`) and full-screen `BitBlt` timing see only
+  the visible desktop. Those runners stay on it and are listed, with the
+  reason, in `test_client_desktop.py`, which fails for any new runner that
+  starts Dream Seeker directly.
+
+The order for client evidence is in the
+[verification guide](../../docs/agent-guides/verification/README.md#dream-seeker-client-windows).
+
 ## When a failed check gets lost
 
 A probe's checks usually `throw`, and its `world/New` catches the throw and

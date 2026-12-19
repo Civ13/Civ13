@@ -16,7 +16,31 @@ Do not turn an evidence limitation into a new approval requirement.
 The Help fixture disables compile-time visibility, rejects clients and overrides
 OpenPort to prevent reopening. These controls do not replace external socket monitoring.
 
-<!-- 2026-10-11: repeatable game verification -->
+<!-- 2026-12-19: Dream Seeker client windows (Val) -->
+## Dream Seeker client windows
+
+Dream Seeker has no headless mode. When a check needs what a player's client
+draws, use the first of these that fits:
+
+1. **Hidden Windows desktop (preferred).** Start the client through
+   `tests/probe_support/client_desktop.py` (see its README). Nothing opens on
+   the maintainer's screen. Close the `ClientDesktop` at the end of each step so
+   the client tree, the desktop and the BYOND cache folders it made are gone.
+2. **byond-devtools** (`ingame` render, headless probe renderer) only where its
+   output has been checked against a Dream Seeker capture of the same scene.
+   When it lacks something Dream Seeker shows (a plane, filter, HUD element,
+   client tint, maptext and so on), use the hidden desktop for that check and
+   open a Civ13/byond-devtools issue labelled `enhancement` titled
+   `Dream Seeker parity: <what is missing>`, with both pictures.
+3. **Windows Sandbox**, only when the client must be isolated from the host.
+   Keep exactly one sandbox, like worktrees: one `.wsb` file reused for every
+   run, never a second instance or a saved copy. Close it when the step ends;
+   its disk is discarded on close, so repeated runs do not grow disk use.
+
+The visible desktop is left for runners that record the screen (ffmpeg
+`gdigrab`, `BitBlt` frame timing); `tests/probe_support/test_client_desktop.py`
+lists them with the reason.
+
 ## Game verification evidence
 
 <!-- 2026-10-22: representative observer failure retention -->

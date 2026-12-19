@@ -21,6 +21,10 @@ import tempfile
 import time
 import uuid
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'probe_support'))
+import client_desktop  # noqa: E402  Dream Seeker on a hidden desktop
+
+
 PROBE_INCLUDE = '\n#include "tests\\storey_profile\\probe.dm"\n'
 CONFIG_LINES = ['ALLOWED_GAMEMODES PERSISTENCE', 'DAYNIGHT_CLIENT_TINT', 'SKIP_PERSISTENCE_SAVING']
 
@@ -50,6 +54,7 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--dmb', type=Path, help='reuse a probe build (probe.dmb next to probe.rsc)')
     parser.add_argument('--deadline', type=int, default=5400)
+    client_desktop.add_arguments(parser)
     args = parser.parse_args()
     if sys.platform != 'win32':
         raise SystemExit('This check needs a Windows Dream Seeker client')
@@ -62,7 +67,7 @@ def main():
     head = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD'], text=True).strip()
     source = repo / ('.storey_profile_' + uuid.uuid4().hex + '.dme')
     created = [source.with_suffix(suffix) for suffix in ('.dme', '.dmb', '.rsc', '.int', '.lk')]
-    daemon = client = None
+    daemon = client = desk = None
     try:
         if args.dmb:
             shutil.copy2(args.dmb, output / 'probe.dmb')
@@ -103,7 +108,9 @@ def main():
                 print(f'[{round(time.monotonic() - started)} s] {phase}', flush=True)
                 last_phase = phase
             if phase == 'waiting_for_client' and client is None:
-                client = subprocess.Popen([str(args.byond_bin / 'dreamseeker.exe'), f'byond://127.0.0.1:{port}'])
+                desk = client_desktop.ClientDesktop.from_args(args).open()
+                print(f'Client desktop: {desk.mode}', flush=True)
+                client = desk.launch([str(args.byond_bin / 'dreamseeker.exe'), f'byond://127.0.0.1:{port}'])
             time.sleep(0.2)
         time.sleep(3)
         result = read_json(output / 'result.json')
@@ -119,6 +126,8 @@ def main():
             if process and process.poll() is None:
                 process.kill()
                 process.wait(timeout=15)
+        if desk:
+            desk.close()  # client tree, hidden desktop and its BYOND cache folders
         for path in created:
             if path.exists():
                 path.unlink()

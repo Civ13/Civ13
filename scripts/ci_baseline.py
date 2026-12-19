@@ -850,7 +850,9 @@ SUITES = {
             'code/game/objects/house_plan_trace.dm')},
     # Native probes must not lose a failed check thrown from a spawned or
     # no-wait frame. The lint reads every probe; full runs and fallbacks include it.
-    'probe_support': {'files': ('tests/probe_support/test_late_failures.py',),
+    # Runners start Dream Seeker on a hidden desktop (client_desktop.py); that
+    # lint reads every runner under tests/ in full runs and fallbacks.
+    'probe_support': {'files': ('tests/probe_support/test_late_failures.py', 'tests/probe_support/test_client_desktop.py'),
         'paths': ('tests/probe_support/',)},
     # What each viewer sees of other storeys: blanks for people and ghosts, trees over cellars.
     'storey_sight_filter': {'files': ('tests/storey_sight_filter/test_sources.py',),

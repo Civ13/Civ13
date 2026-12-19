@@ -1,0 +1,505 @@
+"""Run Dream Seeker probe clients on a hidden Windows desktop.
+
+Dream Seeker has no headless mode. A probe client started the plain way opens a
+window on the maintainer's screen and can steal focus. ClientDesktop starts it
+on a separate, never-shown desktop of the same window station instead, finds
+its window there and captures that window with PrintWindow. Nothing appears on
+the visible desktop.
+
+Every process the probe starts through ClientDesktop goes into one Job object
+that kills its whole process tree when the step ends. Closing the step also
+closes the desktop (Windows frees it once no process uses it) and, unless told
+not to, removes the cache folders Dream Seeker added under Documents\\BYOND\\cache
+during the step, so repeated runs leave nothing behind.
+
+Choose the mode with --client-desktop or CIV13_CLIENT_DESKTOP:
+
+  auto     hidden desktop when it works here, else the visible desktop (default)
+  hidden   hidden desktop or fail
+  visible  the old behaviour: a normal window on the user's desktop
+
+Usage:
+
+    with ClientDesktop.from_args(args) as desk:
+        client = desk.launch([dreamseeker, f'byond://127.0.0.1:{port}'])
+        shot = desk.capture(client.pid, output / 'shots' / 'start.png')
+
+Run `py -3 tests/probe_support/client_desktop_check.py --byond-bin <bin>` on a
+machine to see whether hidden-desktop captures match visible ones there.
+"""
+import argparse
+import os
+from pathlib import Path
+import queue
+import shutil
+import struct
+import threading
+import time
+import uuid
+import zlib
+
+MODES = ('auto', 'hidden', 'visible')
+ENV_MODE = 'CIV13_CLIENT_DESKTOP'
+
+if os.name == 'nt':
+    import ctypes as c
+    from ctypes import wintypes as w
+
+    _k32 = c.WinDLL('kernel32', use_last_error=True)
+    _u32 = c.WinDLL('user32', use_last_error=True)
+    _g32 = c.WinDLL('gdi32', use_last_error=True)
+
+    class _Startup(c.Structure):
+        _fields_ = [('cb', w.DWORD), ('reserved', w.LPWSTR), ('desktop', w.LPWSTR), ('title', w.LPWSTR)] + [
+            (n, w.DWORD) for n in ('x', 'y', 'xsize', 'ysize', 'xchars', 'ychars', 'fill', 'flags')] + [
+            ('show', w.WORD), ('reserved2size', w.WORD), ('reserved2', c.c_void_p),
+            ('stdin', w.HANDLE), ('stdout', w.HANDLE), ('stderr', w.HANDLE)]
+
+    class _ProcessInfo(c.Structure):
+        _fields_ = [('process', w.HANDLE), ('thread', w.HANDLE), ('pid', w.DWORD), ('tid', w.DWORD)]
+
+    class _BasicLimits(c.Structure):
+        _fields_ = [('process_time', c.c_longlong), ('job_time', c.c_longlong), ('flags', w.DWORD),
+                    ('minws', c.c_size_t), ('maxws', c.c_size_t), ('active', w.DWORD),
+                    ('affinity', c.c_size_t), ('priority', w.DWORD), ('scheduling', w.DWORD)]
+
+    class _JobLimits(c.Structure):
+        _fields_ = [('basic', _BasicLimits), ('io', c.c_ulonglong * 6),
+                    ('process_memory', c.c_size_t), ('job_memory', c.c_size_t),
+                    ('peak_process', c.c_size_t), ('peak_job', c.c_size_t)]
+
+    _ENUM = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    for _fn, _res, _argt in (
+            (_u32.CreateDesktopW, w.HANDLE, [w.LPCWSTR, w.LPCWSTR, c.c_void_p, w.DWORD, w.DWORD, c.c_void_p]),
+            (_u32.CloseDesktop, w.BOOL, [w.HANDLE]),
+            (_u32.SetThreadDesktop, w.BOOL, [w.HANDLE]),
+            (_u32.EnumDesktopWindows, w.BOOL, [w.HANDLE, _ENUM, w.LPARAM]),
+            (_u32.EnumWindows, w.BOOL, [_ENUM, w.LPARAM]),
+            (_u32.GetWindowThreadProcessId, w.DWORD, [w.HWND, c.POINTER(w.DWORD)]),
+            (_u32.IsWindowVisible, w.BOOL, [w.HWND]),
+            (_u32.GetWindowRect, w.BOOL, [w.HWND, c.POINTER(w.RECT)]),
+            (_u32.ShowWindow, w.BOOL, [w.HWND, c.c_int]),
+            (_u32.MoveWindow, w.BOOL, [w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.BOOL]),
+            (_u32.SetForegroundWindow, w.BOOL, [w.HWND]),
+            (_u32.PrintWindow, w.BOOL, [w.HWND, w.HDC, w.UINT]),
+            (_u32.GetDC, w.HDC, [w.HWND]),
+            (_u32.ReleaseDC, c.c_int, [w.HWND, w.HDC]),
+            (_g32.CreateCompatibleDC, w.HDC, [w.HDC]),
+            (_g32.CreateCompatibleBitmap, w.HBITMAP, [w.HDC, c.c_int, c.c_int]),
+            (_g32.SelectObject, w.HGDIOBJ, [w.HDC, w.HGDIOBJ]),
+            (_g32.DeleteObject, w.BOOL, [w.HGDIOBJ]),
+            (_g32.DeleteDC, w.BOOL, [w.HDC]),
+            (_g32.GetDIBits, c.c_int, [w.HDC, w.HBITMAP, w.UINT, w.UINT, c.c_void_p, c.c_void_p, w.UINT]),
+            (_k32.CreateJobObjectW, w.HANDLE, [c.c_void_p, w.LPCWSTR]),
+            (_k32.SetInformationJobObject, w.BOOL, [w.HANDLE, c.c_int, c.c_void_p, w.DWORD]),
+            (_k32.AssignProcessToJobObject, w.BOOL, [w.HANDLE, w.HANDLE]),
+            (_k32.TerminateJobObject, w.BOOL, [w.HANDLE, w.UINT]),
+            (_k32.CreateProcessW, w.BOOL, [w.LPCWSTR, w.LPWSTR, c.c_void_p, c.c_void_p, w.BOOL, w.DWORD,
+                                            c.c_void_p, w.LPCWSTR, c.POINTER(_Startup), c.POINTER(_ProcessInfo)]),
+            (_k32.ResumeThread, w.DWORD, [w.HANDLE]),
+            (_k32.WaitForSingleObject, w.DWORD, [w.HANDLE, w.DWORD]),
+            (_k32.GetExitCodeProcess, w.BOOL, [w.HANDLE, c.POINTER(w.DWORD)]),
+            (_k32.TerminateProcess, w.BOOL, [w.HANDLE, w.UINT]),
+            (_k32.CloseHandle, w.BOOL, [w.HANDLE]),
+            (_k32.CreateFileW, w.HANDLE, [w.LPCWSTR, w.DWORD, w.DWORD, c.c_void_p, w.DWORD, w.DWORD, w.HANDLE]),
+            (_k32.SetHandleInformation, w.BOOL, [w.HANDLE, w.DWORD, w.DWORD])):
+        _fn.restype, _fn.argtypes = _res, _argt
+
+
+def add_arguments(parser):
+    """Adds --client-desktop and --keep-client-cache to a probe's argument parser."""
+    parser.add_argument('--client-desktop', choices=MODES, default=os.environ.get(ENV_MODE, 'auto'),
+                        help='where Dream Seeker windows open: hidden desktop (auto, hidden) or the visible one')
+    parser.add_argument('--keep-client-cache', action='store_true',
+                        help='keep the BYOND cache folders Dream Seeker adds during the run')
+    return parser
+
+
+def quote_argument(text):
+    """One argument quoted the way CreateProcess and the C runtime split it."""
+    text = str(text)
+    if text and not any(ch in text for ch in ' \t"'):
+        return text
+    out, slashes = ['"'], 0
+    for ch in text:
+        if ch == '\\':
+            slashes += 1
+            continue
+        if ch == '"':
+            out.append('\\' * (slashes * 2 + 1) + '"')
+        else:
+            out.append('\\' * slashes + ch)
+        slashes = 0
+    out.append('\\' * (slashes * 2) + '"')
+    return ''.join(out)
+
+
+def png(width, height, bgra):
+    """Top-down 32-bit BGRA pixels as an RGB PNG."""
+    rows = bytearray()
+    for y in range(height):
+        row = bgra[y * width * 4:(y + 1) * width * 4]
+        rows.append(0)
+        rgb = bytearray(width * 3)
+        rgb[0::3], rgb[1::3], rgb[2::3] = row[2::4], row[1::4], row[0::4]
+        rows += rgb
+
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(bytes(rows), 6)) + chunk(b'IEND', b''))
+
+
+def documents_dir():
+    """The user's real Documents folder; it is often redirected (OneDrive)."""
+    if os.name == 'nt':
+        guid = (c.c_ubyte * 16)(*b'\xd0\x9a\xd3\xfd\x8f\x23\xaf\x46\xad\xb4\x6c\x85\x48\x03\x69\xc7')  # FOLDERID_Documents
+        found = c.c_wchar_p()
+        shell = c.WinDLL('shell32')
+        if shell.SHGetKnownFolderPath(c.byref(guid), 0, None, c.byref(found)) == 0:
+            try:
+                return Path(found.value)
+            finally:
+                c.windll.ole32.CoTaskMemFree(found)
+    home = os.environ.get('USERPROFILE')
+    return Path(home) / 'Documents' if home else None
+
+
+def byond_cache_dir():
+    """Documents\\BYOND\\cache, where Dream Seeker unpacks each server's resources."""
+    documents = documents_dir()
+    return documents / 'BYOND' / 'cache' if documents else None
+
+
+class Process:
+    """The parts of subprocess.Popen the probes use, for a process ClientDesktop started."""
+
+    def __init__(self, handle, pid, log=None):
+        self._handle, self.pid, self._log, self.returncode = handle, pid, log, None
+
+    def poll(self):
+        if self.returncode is None and self._handle:
+            if _k32.WaitForSingleObject(self._handle, 0) == 0:
+                code = w.DWORD()
+                _k32.GetExitCodeProcess(self._handle, c.byref(code))
+                self.returncode = code.value
+        return self.returncode
+
+    def wait(self, timeout=None):
+        limit = 0xFFFFFFFF if timeout is None else int(timeout * 1000)
+        if self.poll() is None and _k32.WaitForSingleObject(self._handle, limit) != 0:
+            raise TimeoutError(f'process {self.pid} did not exit')
+        return self.poll()
+
+    def kill(self):
+        if self.poll() is None:
+            _k32.TerminateProcess(self._handle, 1)
+
+    terminate = kill
+
+    def close(self):
+        for handle in (self._handle, self._log):
+            if handle:
+                _k32.CloseHandle(handle)
+        self._handle = self._log = None
+
+
+class _DesktopThread:
+    """One worker thread bound to the hidden desktop. Window calls (finding,
+    sizing, PrintWindow) run here, because a thread only sees and paints windows
+    of the desktop it is on."""
+
+    def __init__(self, desktop):
+        self._jobs = queue.Queue()
+        ready = queue.Queue()
+        self._thread = threading.Thread(target=self._run, args=(desktop, ready), daemon=True, name='client-desktop')
+        self._thread.start()
+        error = ready.get()
+        if error:
+            raise OSError(error)
+
+    def _run(self, desktop, ready):
+        if desktop and not _u32.SetThreadDesktop(desktop):
+            ready.put(f'SetThreadDesktop failed ({c.get_last_error()})')
+            return
+        ready.put(None)
+        while True:
+            job = self._jobs.get()
+            if job is None:
+                return
+            fn, args, answer = job
+            try:
+                answer.put((True, fn(*args)))
+            except BaseException as error:  # handed back to the caller
+                answer.put((False, error))
+
+    def call(self, fn, *args):
+        answer = queue.Queue()
+        self._jobs.put((fn, args, answer))
+        ok, value = answer.get()
+        if not ok:
+            raise value
+        return value
+
+    def stop(self):
+        self._jobs.put(None)
+        self._thread.join(timeout=10)
+
+
+class ClientDesktop:
+    """A probe step's client windows: hidden desktop, one kill-on-close Job, cache clean-up."""
+
+    def __init__(self, mode='auto', keep_cache=False, log=print):
+        if mode not in MODES:
+            raise ValueError(f'client desktop mode must be one of {MODES}')
+        if os.name != 'nt':
+            raise RuntimeError('Dream Seeker clients need Windows')
+        self.requested, self.keep_cache, self._log = mode, keep_cache, log
+        self.mode = None
+        self.name = None
+        self._desktop = self._job = self._worker = None
+        self._processes = []
+        self._cache_before = None
+
+    @classmethod
+    def from_args(cls, args, log=print):
+        return cls(getattr(args, 'client_desktop', 'auto'), getattr(args, 'keep_client_cache', False), log)
+
+    # -- life cycle -----------------------------------------------------------------
+    def __enter__(self):
+        self.open()
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def open(self):
+        cache = byond_cache_dir()
+        if cache and cache.is_dir() and not self.keep_cache:
+            self._cache_before = {entry.name for entry in cache.iterdir()}
+        self._job = _k32.CreateJobObjectW(None, None)
+        if not self._job:
+            raise OSError(f'CreateJobObject failed ({c.get_last_error()})')
+        limits = _JobLimits()
+        limits.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not _k32.SetInformationJobObject(self._job, 9, c.byref(limits), c.sizeof(limits)):
+            raise OSError(f'SetInformationJobObject failed ({c.get_last_error()})')
+        if self.requested != 'visible':
+            try:
+                self._open_hidden()
+            except OSError as error:
+                if self.requested == 'hidden':
+                    self.close()
+                    raise
+                self._log(f'Hidden desktop unavailable ({error}); using the visible desktop')
+        if not self.mode:
+            self.mode = 'visible'
+            self._worker = _DesktopThread(None)
+        return self
+
+    def _open_hidden(self):
+        name = 'civ13-probe-' + uuid.uuid4().hex[:12]
+        # Read/create windows, enumerate, switch threads, and the generic rights a
+        # process started on the desktop needs.
+        access = 0x0001 | 0x0002 | 0x0004 | 0x0040 | 0x0080 | 0x0100 | 0x10000000
+        desktop = _u32.CreateDesktopW(name, None, None, 0, access, None)
+        if not desktop:
+            raise OSError(f'CreateDesktop failed ({c.get_last_error()})')
+        try:
+            worker = _DesktopThread(desktop)
+        except OSError:
+            _u32.CloseDesktop(desktop)
+            raise
+        self._desktop, self._worker, self.name, self.mode = desktop, worker, name, 'hidden'
+
+    def close(self):
+        """Kills everything the step started, frees the desktop and cleans the cache."""
+        if self._job:
+            _k32.TerminateJobObject(self._job, 1)
+        for process in self._processes:
+            try:
+                process.wait(timeout=15)
+            except TimeoutError:
+                self._log(f'Process {process.pid} still running after its job was killed')
+            process.close()
+        self._processes.clear()
+        if self._job:
+            _k32.CloseHandle(self._job)
+            self._job = None
+        if self._worker:
+            self._worker.stop()
+            self._worker = None
+        if self._desktop:
+            _u32.CloseDesktop(self._desktop)
+            self._desktop = None
+        self._clean_cache()
+
+    def _clean_cache(self):
+        cache, before = byond_cache_dir(), self._cache_before
+        self._cache_before = None
+        if before is None or not cache or not cache.is_dir():
+            return
+        for entry in cache.iterdir():
+            if entry.name in before:
+                continue
+            for attempt in range(5):
+                try:
+                    shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+                    break
+                except FileNotFoundError:
+                    break
+                except OSError:
+                    time.sleep(1)  # Dream Seeker may still be letting go of the files.
+            else:
+                self._log(f'Could not remove BYOND cache entry {entry}')
+
+    # -- processes -----------------------------------------------------------------
+    def launch(self, argv, cwd=None, stdout=None):
+        """Starts argv on this step's desktop inside its Job. stdout may be a path:
+        output and errors are appended there. Returns a Popen-like Process."""
+        startup = _Startup()
+        startup.cb = c.sizeof(_Startup)
+        desktop = f'WinSta0\\{self.name}' if self.mode == 'hidden' else None
+        startup.desktop = desktop
+        log = None
+        inherit = False
+        if stdout is not None:
+            log = _k32.CreateFileW(str(stdout), 0x0004 | 0x0100, 0x1 | 0x2, None, 4, 0x80, None)  # append, OPEN_ALWAYS
+            if log in (None, w.HANDLE(-1).value):
+                raise OSError(f'Could not open {stdout} ({c.get_last_error()})')
+            _k32.SetHandleInformation(log, 1, 1)  # HANDLE_FLAG_INHERIT
+            startup.flags = 0x100  # STARTF_USESTDHANDLES
+            startup.stdout = startup.stderr = log
+            inherit = True
+        info = _ProcessInfo()
+        command = c.create_unicode_buffer(' '.join(quote_argument(a) for a in argv))
+        flags = 0x00000004 | 0x00000400 | 0x08000000  # CREATE_SUSPENDED | UNICODE_ENVIRONMENT | CREATE_NO_WINDOW
+        if not _k32.CreateProcessW(None, command, None, None, inherit, flags, None,
+                                   str(cwd) if cwd else None, c.byref(startup), c.byref(info)):
+            error = c.get_last_error()
+            if log:
+                _k32.CloseHandle(log)
+            raise OSError(f'CreateProcess failed for {argv[0]} ({error})')
+        if not _k32.AssignProcessToJobObject(self._job, info.process):
+            error = c.get_last_error()
+            _k32.TerminateProcess(info.process, 1)
+            _k32.CloseHandle(info.thread)
+            _k32.CloseHandle(info.process)
+            if log:
+                _k32.CloseHandle(log)
+            raise OSError(f'AssignProcessToJobObject failed ({error})')
+        _k32.ResumeThread(info.thread)
+        _k32.CloseHandle(info.thread)
+        process = Process(info.process, info.pid, log)
+        self._processes.append(process)
+        return process
+
+    # -- windows -------------------------------------------------------------------
+    def _windows(self, pid):
+        found = []
+
+        @_ENUM
+        def visit(hwnd, _):
+            owner = w.DWORD()
+            _u32.GetWindowThreadProcessId(hwnd, c.byref(owner))
+            if owner.value == pid and _u32.IsWindowVisible(hwnd):
+                rect = w.RECT()
+                _u32.GetWindowRect(hwnd, c.byref(rect))
+                found.append(((rect.right - rect.left) * (rect.bottom - rect.top), hwnd,
+                              (rect.left, rect.top, rect.right, rect.bottom)))
+            return True
+
+        if self._desktop:
+            _u32.EnumDesktopWindows(self._desktop, visit, 0)
+        else:
+            _u32.EnumWindows(visit, 0)
+        return found
+
+    def window(self, pid):
+        """(hwnd, (left, top, right, bottom)) of the process's largest visible window, or (None, None)."""
+        found = self._worker.call(self._windows, pid)
+        return max(found)[1:] if found else (None, None)
+
+    def wait_window(self, pid, timeout=120):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            hwnd, rect = self.window(pid)
+            if hwnd:
+                return hwnd, rect
+            time.sleep(0.5)
+        raise RuntimeError('The Dream Seeker window was not found')
+
+    def place(self, hwnd, width=None, height=None):
+        """Maximises the window, or gives it an exact outer size at the top left."""
+        def run():
+            if width and height:
+                _u32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                _u32.MoveWindow(hwnd, 0, 0, width, height, True)
+            else:
+                _u32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE
+            if not self._desktop:
+                _u32.SetForegroundWindow(hwnd)
+        self._worker.call(run)
+
+    def _grab(self, hwnd):
+        rect = w.RECT()
+        _u32.GetWindowRect(hwnd, c.byref(rect))
+        width, height = rect.right - rect.left, rect.bottom - rect.top
+        if width < 200 or height < 200:
+            raise RuntimeError(f'Client window is too small to capture: {(rect.left, rect.top, rect.right, rect.bottom)}')
+        screen = _u32.GetDC(None)
+        memory = _g32.CreateCompatibleDC(screen)
+        bitmap = _g32.CreateCompatibleBitmap(screen, width, height)
+        previous = _g32.SelectObject(memory, bitmap)
+        try:
+            # The window draws itself into the bitmap: windows covering it, or a
+            # desktop nobody is looking at, cannot end up in the picture.
+            if not _u32.PrintWindow(hwnd, memory, 2):  # PW_RENDERFULLCONTENT
+                raise RuntimeError(f'PrintWindow failed ({c.get_last_error()})')
+            header = c.create_string_buffer(struct.pack('<IiiHHIIiiII', 40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0), 44)
+            pixels = c.create_string_buffer(width * height * 4)
+            _g32.SelectObject(memory, previous)
+            previous = None
+            if _g32.GetDIBits(memory, bitmap, 0, height, pixels, header, 0) != height:
+                raise RuntimeError('GetDIBits failed')
+        finally:
+            if previous:
+                _g32.SelectObject(memory, previous)
+            _g32.DeleteObject(bitmap)
+            _g32.DeleteDC(memory)
+            _u32.ReleaseDC(None, screen)
+        return width, height, pixels.raw
+
+    def grab(self, pid, maximise=True, settle=1.5):
+        """(width, height, top-down BGRA bytes) of the client window as the player sees it."""
+        hwnd, _ = self.window(pid)
+        if not hwnd:
+            raise RuntimeError('The Dream Seeker window was not found')
+        if maximise:
+            self.place(hwnd)
+            time.sleep(settle)
+            hwnd, _ = self.window(pid)
+        return self._worker.call(self._grab, hwnd)
+
+    def capture(self, pid, path, maximise=True, settle=1.5):
+        """Writes the client window to a PNG (atomically) and returns {width, height, raw}."""
+        width, height, raw = self.grab(pid, maximise, settle)
+        if len(set(raw[0:len(raw):4097])) < 4:
+            raise RuntimeError('Captured picture is blank')
+        path = Path(path)
+        temporary = path.with_suffix('.tmp')
+        temporary.write_bytes(png(width, height, raw))
+        temporary.replace(path)  # Probes wait for the finished file.
+        return {'width': width, 'height': height, 'raw': raw, 'desktop': self.mode}
+
+
+def main():
+    parser = add_arguments(argparse.ArgumentParser(description='Open and close an empty hidden desktop.'))
+    args = parser.parse_args()
+    with ClientDesktop.from_args(args) as desk:
+        print(f'client desktop: {desk.mode} {desk.name or ""}'.strip())
+
+
+if __name__ == '__main__':
+    main()
