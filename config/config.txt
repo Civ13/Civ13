@@ -174,7 +174,7 @@ RULESURL https://civ13.github.io/civ13-wiki/rules/Rules.html
 
 ## Community links shown separately in the BYOND hub (absolute HTTP(S) URLs).
 ## discord address
-DISCORDURL https://discord.gg/hBEtg4x
+DISCORDURL https://civ13.com/discord
 
 ## Wiki address
 WIKIURL https://civ13.github.io/civ13-wiki/
@@ -191,7 +191,7 @@ GITHUBURL https://github.com/civ13/civ13/
 # GITHUBREPOID 3234987
 
 ## Ban appeals URL - usually for a forum or wherever people should go to contact your admins.
-# BANAPPEALS https://discord.gg/hBEtg4x
+# BANAPPEALS https://civ13.com/discord
 
 ## Remove the # to show a popup 'reply to' window to every non-admin that recieves an adminPM.
 ## The intention is to make adminPMs more visible. (although I fnd popups annoying so this defaults to off)

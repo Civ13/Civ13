@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'ef97299a2af4f944809e769aa9e26d61332591e2'
+WIKI_REVIEWED_REVISION = '445538fefe2dac704fc9d63c06d584c2d1ee9d83'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('d6fd80dce02c7bfa12760a3b47f62e3db5b472b4ffb44470aca8fd00740e934a', 'character skills traits languages'),
@@ -202,7 +202,7 @@ WIKI_REVIEWED_GUIDES = {
     'maps/Gaia.md': ('2b96ab44662d304f8b68fe16d904498879ab66d95503500da2b6fb25c16c6f7f', 'gaia map world underground'),
     'maps/Nomads_Maps.md': ('cddf02d9156f6d40b2c5b3de638e54db1f12b9d126256f285afc1a79255abedf', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
-    'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
+    'gamemodes/Events.md': ('c89fcdead9ad17fcc0291195ee5096c9a0f545320d1173b5155a9d2527b277a9', 'events event special rounds'),
     'guides_overview.md': ('91b1ac53bbc6713726fdaedf7c79d39d34512664537d3c43eb4e406623b50cac', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('62fdb22de7e8d46b6a2f11e1d39e36f4707257ed3856f89f7a6ec2a711404c86', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
@@ -244,7 +244,7 @@ WIKI_REVIEWED_GUIDES = {
     'Starter_Guide.md': ('99c9146bdcf9259a068954c8b1b45aa63014aa02ec44a672ed7a6760ca070899', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),
     'Paper_Templates.md': ('27495905153f4d0ac91d18dc9daccfa4cc533144234766ee8e800c47adcc9408', 'paper templates template forms document documents'),
-    'rules/Rules.md': ('e46807330e73a08470afcea54a2a966c302cfd9439f6beff9128f7583967ebfd', 'rules rule allowed banned ban griefing grief metagaming roleplay rp ooc ick ock behaviour conduct'),
+    'rules/Rules.md': ('faf8a639755a4ac5369bf92677a72d733ab6f912a85414bc10ab7cf2951ceae6', 'rules rule allowed banned ban griefing grief metagaming roleplay rp ooc ick ock behaviour conduct'),
     'gamemodes/Football.md': ('6afc0bc0641191bb92ffbcbe0e7e5acb4c656bcad7240e4ce1a6bdc576f9e63f', 'football soccer match goal ball team'),
     'gamemodes/TDM_Barracks.md': ('08489cbf7492237715a48c87eb7411d405e97a54e733559948043c4695e439d0', 'tdm barracks loadout class classes kit unlock team deathmatch'),
     'gamemodes/The_Art_of_the_Deal.md': ('bb737680691d936f1ce0aab3c4e19e8e7ccfe352319b8d7096a30482a5844957', 'art of the deal business corporation corporations disks money mode'),
