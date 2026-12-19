@@ -216,6 +216,7 @@ Left alone, your mood drifts toward a resting level. With nothing going for you 
 | Being filthy, or having fleas | Lowers it |
 | Being sick, or in lasting pain | Lowers it |
 | Going hungry or thirsty | Lowers it a lot |
+| Having unmet [needs](#needs-and-focus) | Lowers it a little |
 
 A bed, a varied diet, regular washing and dry clothes together are enough to rest in a good mood. Being only a bit dirty neither helps nor hurts. A home with a roof, an animal and some art on the walls takes it near the top, and a fine or splendid home takes it a little higher still.
 
@@ -245,6 +246,29 @@ Seeing too much extreme gore can lead to PTSD, which is incurable. After a while
 {{/warning}}
 
 Mood affects more than you think. It also affects your maximum **[skill stats](guides/Guide_to_Character.md#skills)**. If you're feeling great, your stat cap can be 2.875. When your mood is terrible, it can drop to 2.0 (appearing as 20x, but actually 2.0x). So mood changes your ability to perform tasks and the speed at which you do them, especially in combat.
+
+#### Needs and focus
+
+On maps where you get hungry, your character also has nine personal needs. Mood is how you feel right now; **focus** is how well you have been looking after those needs. You can be in a good mood and still be distracted, or have a bad day and still be focused.
+
+| Need | How to meet it |
+| ---- | -------------- |
+| Prayer | **Pray** (IC tab), or worship at your faith's altar |
+| Company | Play cards or football with someone, or share a drink at a table |
+| A drink | Drink alcohol, with company at a table if you can |
+| Crafting | Craft or forge something |
+| Creating | Make something with your hands (any craft counts) |
+| Learning | Read a written book, or improve any skill |
+| Martial practice | Train or fight: any gain in a fighting, strength, dexterity or swimming skill |
+| A good meal | Eat a meal that lifts your mood, at a table if you can |
+| Rest | Lie down and sleep in a bed |
+
+A need slowly runs down after you meet it. Some matter more to some characters, and those run down faster: Extroverted characters need company more and Introverted ones less, Gluttons need good meals and drink more, Tinkerers crafting and creating, Bookworms learning, Hardened Fighters martial practice, and Wanderers (and even more those with ADHD) rest. An ordinary need goes unmet a little over an hour after you last met it; one your character cares about a lot goes unmet much sooner. Needs don't run down while you sleep in a bed.
+
+When a need goes unmet, chat tells you once what you have gone without and what meets it. The **Needs** heading on the Character tab, and the mood click, show your focus and how each need stands.
+
+- **Focus raises or lowers your skills.** When focused, every skill works better, up to a fifth better when very focused; this also raises the quality of what you craft and the yield of farming and hunting. When distracted, skills work worse, down to half when badly distracted. Focus does not change how fast skills train.
+- **Unmet needs weigh on your mood.** While your focus is below normal, your mood settles a little lower, and the mood click lists "having unmet needs". Meeting a need that had run low also gives a small mood lift.
 
 ### Temperature
 
