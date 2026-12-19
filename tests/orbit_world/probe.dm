@@ -3141,6 +3141,8 @@ var/global/orbit_failures = 0
 	ridden.orbit_drift_drawn()
 	orbit_map_turn_follow(H, TRUE)
 	orbit_check("a pod with no rider, and a rider with no client, turn nobody's map", "[ridden.orbit_heading]|[isnull(H.client) ? 1 : 0]", "40|1")
+	orbit_map_turn_rider(H)
+	orbit_check("a turn made by hand is never dropped as a rider's own, and a body with no client gets none", "[T.auto ? 1 : 0]|[isnull(H.client) ? 1 : 0]", "0|1")
 	// The pod as its rider sees it: an image in place of the sprite, on a plane nothing turns, that ignores the pod's own turn.
 	T.show_pod(ridden)
 	var/image/upright = T.pod_image
