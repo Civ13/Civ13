@@ -18,6 +18,7 @@
 /obj/structure/computer/nopower/aotd/green/New()
 	..()
 	programs += new/datum/program/monkeysoftmail/green
+	programs += new/datum/program/junglebank
 	programs += new/datum/program/deepnet
 	programs += new/datum/program/elektra
 	programs += new/datum/program/orion_trail
@@ -27,6 +28,7 @@
 /obj/structure/computer/nopower/aotd/red/New()
 	..()
 	programs += new/datum/program/monkeysoftmail/red
+	programs += new/datum/program/junglebank
 	programs += new/datum/program/deepnet
 	programs += new/datum/program/elektra
 	programs += new/datum/program/orion_trail
@@ -36,6 +38,7 @@
 /obj/structure/computer/nopower/aotd/yellow/New()
 	..()
 	programs += new/datum/program/monkeysoftmail/yellow
+	programs += new/datum/program/junglebank
 	programs += new/datum/program/deepnet
 	programs += new/datum/program/elektra
 	programs += new/datum/program/orion_trail
@@ -45,6 +48,7 @@
 /obj/structure/computer/nopower/aotd/blue/New()
 	..()
 	programs += new/datum/program/monkeysoftmail/blue
+	programs += new/datum/program/junglebank
 	programs += new/datum/program/deepnet
 	programs += new/datum/program/elektra
 	programs += new/datum/program/orion_trail
@@ -102,6 +106,21 @@
 		else if (D.used)
 			to_chat(H, "<span class='notice'>This disk has already been decrypted and wiped.</span>")
 			return
+		else if (D.mission_buyer && D.mission_buyer == H.civilization)
+			playsound(get_turf(src), 'sound/machines/computer/floppydisk.ogg', 100, TRUE)
+			var/value = D.mission_value
+			var/was_fake = D.fake
+			D.used = TRUE
+			qdel(D)
+			if (was_fake)
+				map.scores[H.civilization] -= round(value / 2)
+				map.give_stock_points(H.civilization, -round(value / 2))
+				WWalert(H,"This is a fake disk. The deal falls through and you lose [round(value / 2)] points.", "Fake Disk")
+			else
+				map.scores[H.civilization] += value
+				map.give_stock_points(H.civilization, value)
+				aotd_pay_dollars(loc, value)
+				WWalert(H,"This is the real disk. The deal is done: you gain [value] dollars and [value] points.", "Real Disk")
 		else
 			playsound(get_turf(src), 'sound/machines/computer/floppydisk.ogg', 100, TRUE)
 			switch(D.exchange_state)
@@ -260,6 +279,10 @@
 	var/used = FALSE
 	var/faction = null
 	var/exchange_state = -1 //-1 inactive, 0 both fake, 1 one fake, 2 both real
+	/// The company a deal mission meant this disk for, if any.
+	var/mission_buyer = null
+	/// Dollars and points the mission pays that company for the real disk.
+	var/mission_value = 0
 	var/datum/program/program
 	
 /obj/item/weapon/disk/examine(mob/user)

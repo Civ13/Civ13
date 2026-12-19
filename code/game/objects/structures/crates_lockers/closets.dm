@@ -496,6 +496,17 @@
 	anchored = TRUE
 	var/faction = null
 
+// Every safe, so company money can be counted without walking the world. Lazy: see civ13-global-init-limit.
+var/global/list/all_safes
+
+/obj/structure/closet/safe/New()
+	..()
+	LAZYADD(all_safes, src)
+
+/obj/structure/closet/safe/Destroy()
+	LAZYREMOVE(all_safes, src)
+	return ..()
+
 /obj/structure/closet/safe/red
 	New()
 		..()

@@ -1744,7 +1744,8 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		var/list/entry = map.globalmarketplace[i]
 		if (entry[7]==0 && entry[5]=="bank" && entry[2] && entry[1]==tfaction)
 			if (istype(entry[2],/mob/living/human))
-				map.marketplaceaccounts[entry[1]] += value/2.5
+				var/mob/living/human/holder = entry[2]
+				map.marketplaceaccounts[holder.name] += value/2.5
 
 /// Spawns canopy strangler mobs on jungle grass turfs, each with the given chance.
 /obj/map_metadata/proc/spawn_canopy_stranglers(var/chance = 3)

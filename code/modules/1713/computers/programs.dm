@@ -1147,8 +1147,7 @@
 			if ("5") //withdraw
 				var/accmoney = map.marketplaceaccounts[u_account]
 				if (accmoney > 0)
-					var/obj/item/stack/money/dollar/SC = new /obj/item/stack/money/dollar(get_turf(origin))
-					SC.amount = accmoney/20
+					aotd_pay_dollars(get_turf(origin), accmoney / 4)
 					accmoney = 0
 					map.marketplaceaccounts[u_account] = 0
 					do_html(user)
@@ -1919,8 +1918,7 @@
 			if ("5") //withdraw
 				var/accmoney = map.marketplaceaccounts[user.civilization]
 				if (accmoney > 0)
-					var/obj/item/stack/money/dollar/SC = new /obj/item/stack/money/dollar(get_turf(origin))
-					SC.amount = accmoney/20
+					aotd_pay_dollars(get_turf(origin), accmoney / 4)
 					accmoney = 0
 					map.marketplaceaccounts[user.civilization] = 0
 					do_html(user)
@@ -2021,7 +2019,7 @@
 	if (mainmenu == "---")
 		mainmenu = "<h2>JUNGLE Bank</h2><br>"
 		mainmenu += "<b><i>For all your financial needs.</i></b><br>"
-		if (user.original_job_title == "Legitimate Business")
+		if (user.original_job_title == "Legitimate Business" || (user.civilization in aotd_companies()))
 			mainmenu += "<a href='?src=\ref[src];bank=2'>Buy Stocks</a>&nbsp;<a href='?src=\ref[src];bank=3'>Sell Stocks</a>&nbsp;<a href='?src=\ref[src];bank=4'>Account</a><br>"
 		else
 			mainbody = "<font color='red'><b>ACCESS DENIED</b></font><br>"
@@ -2109,8 +2107,7 @@
 			if ("5") //withdraw
 				var/accmoney = map.marketplaceaccounts[user.name]
 				if (accmoney > 0)
-					var/obj/item/stack/money/dollar/SC = new /obj/item/stack/money/dollar(get_turf(origin))
-					SC.amount = accmoney/20
+					aotd_pay_dollars(get_turf(origin), accmoney / 4)
 					accmoney = 0
 					map.marketplaceaccounts[user.name] = 0
 					do_html(user)

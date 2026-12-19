@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[2]
 MODE = (ROOT / 'code/game/objects/map_metadata/the_art_of_the_deal.dm').read_text()
 DISKS = (ROOT / 'code/modules/1713/computers/computers_objects.dm').read_text()
 DEATH = (ROOT / 'code/game/mob/living/carbon/human/death.dm').read_text()
+WEEK = (ROOT / 'code/game/objects/map_metadata/the_art_of_the_deal_week.dm').read_text()
+PROGRAMS = (ROOT / 'code/modules/1713/computers/programs.dm').read_text()
 COLOURS = ('red', 'blue', 'green', 'yellow')
 
 
@@ -82,6 +84,55 @@ class OrderTests(unittest.TestCase):
     def test_order_size_and_company_typo(self):
         self.assertIn('var/nr = rand(3,7)', MODE)
         self.assertNotIn('Krafsmen', MODE)
+
+
+class WorkWeekTests(unittest.TestCase):
+    def test_week_is_included_and_started(self):
+        self.assertIn('the_art_of_the_deal_week.dm', (ROOT / 'civ13.dme').read_text())
+        self.assertIn('start_week()', proc_body(MODE, '/obj/map_metadata/art_of_the_deal/New()'))
+        self.assertNotIn('spawn_disks(TRUE)', MODE)
+
+    def test_five_days_then_winner(self):
+        self.assertIn('#define AOTD_WEEK_DAYS 5', WEEK)
+        close = proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/close_day()')
+        for step in ('pay_salaries()', 'update_share_prices()', 'end_week()'):
+            self.assertIn(step, close)
+        self.assertIn('ticker.finished = TRUE', proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/end_week()'))
+
+    def test_three_mission_kinds(self):
+        send = proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/send_mission()')
+        for kind in ('mission_transaction()', 'mission_acquisition()', 'mission_three_way()'):
+            self.assertIn(kind, send)
+
+    def test_mission_disk_pays_its_buyer(self):
+        read = proc_body(DISKS, '/obj/structure/computer/nopower/aotd/attackby(var/obj/item/W, var/mob/living/human/H)')
+        self.assertIn('D.mission_buyer == H.civilization', read)
+        self.assertIn('aotd_pay_dollars(loc, value)', read)
+        self.assertLess(read.index('var/was_fake = D.fake'), read.index('qdel(D)'))
+
+
+class PayrollAndSharesTests(unittest.TestCase):
+    def test_ceo_gets_company_verbs(self):
+        jobs = (ROOT / 'code/modules/1713/jobs/civilian.dm').read_text()
+        for verb in ('aotd_set_salary', 'aotd_hire', 'aotd_fire'):
+            self.assertIn('/mob/living/human/proc/' + verb, jobs)
+            self.assertIn('/mob/living/human/proc/' + verb + '()', WEEK)
+
+    def test_salary_comes_from_the_safe(self):
+        pay = proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/pay_salaries()')
+        self.assertIn('aotd_take_from_safe(company, salary)', pay)
+        self.assertIn('marketplaceaccounts[H.name] += paid * 4', pay)
+
+    def test_bank_open_to_companies_and_pays_full_value(self):
+        self.assertIn('(user.civilization in aotd_companies())', PROGRAMS)
+        self.assertNotIn('accmoney/20', PROGRAMS)
+        self.assertEqual(PROGRAMS.count('aotd_pay_dollars(get_turf(origin), accmoney / 4)'), 3)
+
+    def test_dividends_reach_the_holder(self):
+        meta = (ROOT / 'code/game/objects/map_metadata/_map_metadata.dm').read_text()
+        body = proc_body(meta, '/obj/map_metadata/proc/give_stock_points(tfaction = "", value = 0)')
+        self.assertIn('map.marketplaceaccounts[holder.name]', body)
+        self.assertNotIn('marketplaceaccounts[entry[1]]', body)
 
 
 if __name__ == '__main__':
