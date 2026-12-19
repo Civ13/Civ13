@@ -87,6 +87,19 @@ class Helpers(unittest.TestCase):
         self.assertIn(args.client_desktop, client_desktop.MODES)
         self.assertFalse(args.keep_client_cache)
 
+    def test_offscreen_skin_moves_only_the_default_main_window(self):
+        original = (ROOT / 'interface' / 'skin.dmf').read_text(encoding='utf-8-sig')
+        patched = client_desktop.offscreen_skin(original, 4240, 0, 1920, 1080)
+        start = patched.index('window "mainwindow"')
+        block = patched[start:patched.index('\telem', patched.index('\telem', start) + 1)]
+        for line in ('pos = 4240,0', 'size = 1920x1080', 'is-maximized = false', 'saved-params = ""', 'type = MAIN'):
+            self.assertIn('\t\t' + line + '\n', block)
+        self.assertNotIn('is-maximized = true', block)
+        rest = lambda text: text[text.index('\telem "mainvsplit"'):].strip()
+        self.assertEqual(rest(patched), rest(original))
+        with self.assertRaises(ValueError):
+            client_desktop.offscreen_skin('window "x"\n\telem "x"\n\t\ttype = CHILD\n', 0, 0, 1, 1)
+
     def test_close_kills_the_job_and_frees_the_desktop(self):
         source = (HERE / 'client_desktop.py').read_text(encoding='utf-8')
         close = source[source.index('    def close(self):'):source.index('    def _clean_cache(self):')]

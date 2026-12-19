@@ -74,6 +74,7 @@ def main():
             shutil.copy2(args.dmb.with_suffix('.rsc'), output / 'probe.rsc')
         else:
             dme = (repo / 'civ13.dme').read_text(encoding='utf-8-sig')
+            dme = client_desktop.stage_offscreen_skin(dme, repo, args, created)  # main window opens off-screen
             source.write_text(dme + PROBE_INCLUDE, encoding='utf-8')
             build = subprocess.run([str(args.byond_bin / 'dm.exe'), '-max_errors', '0', source.name], cwd=repo, capture_output=True, text=True, timeout=1200)
             log = build.stdout + build.stderr

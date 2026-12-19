@@ -101,7 +101,8 @@ def main():
     daemon = client = desk = None
     captured = {}
     try:
-        source.write_text((repo / 'civ13.dme').read_text(encoding='utf-8-sig') + PROBE_INCLUDE, encoding='utf-8')
+        dme = client_desktop.stage_offscreen_skin((repo / 'civ13.dme').read_text(encoding='utf-8-sig'), repo, args, created)
+        source.write_text(dme + PROBE_INCLUDE, encoding='utf-8')
         build = subprocess.run([str(args.byond_bin / 'dm.exe'), '-max_errors', '0', source.name], cwd=repo, capture_output=True, text=True, timeout=1200)
         log = build.stdout + build.stderr
         (output / 'compile.log').write_text(log, encoding='utf-8')
