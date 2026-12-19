@@ -1,22 +1,27 @@
-"""Run Dream Seeker probe clients on a hidden Windows desktop.
+"""Run Dream Seeker probe clients without windows on the maintainer's screen.
 
 Dream Seeker has no headless mode. A probe client started the plain way opens a
-window on the maintainer's screen and can steal focus. ClientDesktop starts it
-on a separate, never-shown desktop of the same window station instead, finds
-its window there and captures that window with PrintWindow. Nothing appears on
-the visible desktop.
+window on the maintainer's screen and can steal focus. ClientDesktop keeps it
+out of sight and captures its window with PrintWindow:
+
+  offscreen  (default) the real desktop, with every window of the step parked
+             past the right edge of all monitors, no taskbar button and never
+             activated. The GPU path is the player's, so plane masters, render
+             targets and filters draw exactly as on a visible client.
+  hidden     a separate, never-shown desktop. Nothing can flash on screen, but
+             Dream Seeker skips plane masters and render targets there (checked
+             on BYOND 516.1690), so Civ13's map draws wrong. Only for checks
+             that do not look at the map.
+  visible    the old behaviour: a normal window on the user's desktop.
+  auto       offscreen.
 
 Every process the probe starts through ClientDesktop goes into one Job object
 that kills its whole process tree when the step ends. Closing the step also
-closes the desktop (Windows frees it once no process uses it) and, unless told
-not to, removes the cache folders Dream Seeker added under Documents\\BYOND\\cache
-during the step, so repeated runs leave nothing behind.
+frees the hidden desktop if there is one and, unless told not to, removes the
+cache folders Dream Seeker added under Documents\\BYOND\\cache during the step,
+so repeated runs leave nothing behind.
 
-Choose the mode with --client-desktop or CIV13_CLIENT_DESKTOP:
-
-  auto     hidden desktop when it works here, else the visible desktop (default)
-  hidden   hidden desktop or fail
-  visible  the old behaviour: a normal window on the user's desktop
+Choose the mode with --client-desktop or CIV13_CLIENT_DESKTOP.
 
 Usage:
 
@@ -25,7 +30,7 @@ Usage:
         shot = desk.capture(client.pid, output / 'shots' / 'start.png')
 
 Run `py -3 tests/probe_support/client_desktop_check.py --byond-bin <bin>` on a
-machine to see whether hidden-desktop captures match visible ones there.
+machine to see which modes draw the same picture as a visible client there.
 """
 import argparse
 import os
@@ -38,7 +43,7 @@ import time
 import uuid
 import zlib
 
-MODES = ('auto', 'hidden', 'visible')
+MODES = ('auto', 'offscreen', 'hidden', 'visible')
 ENV_MODE = 'CIV13_CLIENT_DESKTOP'
 
 if os.name == 'nt':
@@ -81,6 +86,11 @@ if os.name == 'nt':
             (_u32.ShowWindow, w.BOOL, [w.HWND, c.c_int]),
             (_u32.MoveWindow, w.BOOL, [w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.BOOL]),
             (_u32.SetForegroundWindow, w.BOOL, [w.HWND]),
+            (_u32.GetSystemMetrics, c.c_int, [c.c_int]),
+            (_u32.GetWindowLongW, w.LONG, [w.HWND, c.c_int]),
+            (_u32.SetWindowLongW, w.LONG, [w.HWND, c.c_int, w.LONG]),
+            (_u32.SetWindowPos, w.BOOL, [w.HWND, w.HWND, c.c_int, c.c_int, c.c_int, c.c_int, w.UINT]),
+            (_u32.IsIconic, w.BOOL, [w.HWND]),
             (_u32.PrintWindow, w.BOOL, [w.HWND, w.HDC, w.UINT]),
             (_u32.GetDC, w.HDC, [w.HWND]),
             (_u32.ReleaseDC, c.c_int, [w.HWND, w.HDC]),
@@ -109,7 +119,7 @@ if os.name == 'nt':
 def add_arguments(parser):
     """Adds --client-desktop and --keep-client-cache to a probe's argument parser."""
     parser.add_argument('--client-desktop', choices=MODES, default=os.environ.get(ENV_MODE, 'auto'),
-                        help='where Dream Seeker windows open: hidden desktop (auto, hidden) or the visible one')
+                        help='where Dream Seeker windows open: parked off-screen (auto, offscreen), a hidden desktop, or visible')
     parser.add_argument('--keep-client-cache', action='store_true',
                         help='keep the BYOND cache folders Dream Seeker adds during the run')
     return parser
@@ -285,18 +295,54 @@ class ClientDesktop:
         limits.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         if not _k32.SetInformationJobObject(self._job, 9, c.byref(limits), c.sizeof(limits)):
             raise OSError(f'SetInformationJobObject failed ({c.get_last_error()})')
-        if self.requested != 'visible':
+        if self.requested in ('auto', 'offscreen'):
+            self._open_offscreen()
+        elif self.requested == 'hidden':
             try:
                 self._open_hidden()
             except OSError as error:
-                if self.requested == 'hidden':
-                    self.close()
-                    raise
-                self._log(f'Hidden desktop unavailable ({error}); using the visible desktop')
+                self.close()
+                raise OSError(f'Hidden desktop unavailable: {error}') from error
         if not self.mode:
             self.mode = 'visible'
             self._worker = _DesktopThread(None)
         return self
+
+    def _open_offscreen(self):
+        """The real desktop, so the GPU path matches a player's client exactly, with
+        every window of the step parked past the right edge of all monitors: no
+        taskbar button, never activated. PrintWindow still reads the window."""
+        left, width = _u32.GetSystemMetrics(76), _u32.GetSystemMetrics(78)  # SM_XVIRTUALSCREEN, SM_CXVIRTUALSCREEN
+        self._park = (left + width + 400, _u32.GetSystemMetrics(77))  # SM_YVIRTUALSCREEN
+        self._size = (_u32.GetSystemMetrics(0), _u32.GetSystemMetrics(1))  # primary screen
+        self.mode = 'offscreen'
+        self._worker = _DesktopThread(None)
+        self._keeping = True
+        self._keeper = threading.Thread(target=self._keep_parked, daemon=True, name='client-park')
+        self._keeper.start()
+
+    def _park_window(self, hwnd, width=None, height=None):
+        style = _u32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE
+        wanted = (style | 0x80 | 0x08000000) & ~0x40000  # TOOLWINDOW | NOACTIVATE, not APPWINDOW
+        if wanted != style:
+            _u32.SetWindowLongW(hwnd, -20, wanted)
+        if _u32.IsIconic(hwnd):
+            _u32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE: minimised windows stop drawing
+        flags = 0x0010 | 0x0004 | 0x0020  # NOACTIVATE | NOZORDER | FRAMECHANGED
+        if not (width and height):
+            flags |= 0x0001  # NOSIZE
+        _u32.SetWindowPos(hwnd, None, self._park[0], self._park[1], width or 0, height or 0, flags)
+
+    def _keep_parked(self):
+        """Moves any window of the step's processes (the client, its dialogs and
+        error boxes) off-screen as soon as it appears, and keeps it there."""
+        while self._keeping:
+            for process in list(self._processes):
+                if process.poll() is None:
+                    for _, hwnd, rect in self._windows(process.pid):
+                        if rect[0] < self._park[0] - 8 or rect[1] != self._park[1]:
+                            self._park_window(hwnd)
+            time.sleep(0.02)
 
     def _open_hidden(self):
         name = 'civ13-probe-' + uuid.uuid4().hex[:12]
@@ -324,6 +370,10 @@ class ClientDesktop:
                 self._log(f'Process {process.pid} still running after its job was killed')
             process.close()
         self._processes.clear()
+        if getattr(self, '_keeper', None):
+            self._keeping = False
+            self._keeper.join(timeout=5)
+            self._keeper = None
         if self._job:
             _k32.CloseHandle(self._job)
             self._job = None
@@ -362,6 +412,10 @@ class ClientDesktop:
         startup.cb = c.sizeof(_Startup)
         desktop = f'WinSta0\\{self.name}' if self.mode == 'hidden' else None
         startup.desktop = desktop
+        if self.mode == 'offscreen':
+            startup.flags = 0x1 | 0x4  # STARTF_USESHOWWINDOW | STARTF_USEPOSITION
+            startup.show = 4  # SW_SHOWNOACTIVATE
+            startup.x, startup.y = self._park
         log = None
         inherit = False
         if stdout is not None:
@@ -369,7 +423,7 @@ class ClientDesktop:
             if log in (None, w.HANDLE(-1).value):
                 raise OSError(f'Could not open {stdout} ({c.get_last_error()})')
             _k32.SetHandleInformation(log, 1, 1)  # HANDLE_FLAG_INHERIT
-            startup.flags = 0x100  # STARTF_USESTDHANDLES
+            startup.flags |= 0x100  # STARTF_USESTDHANDLES
             startup.stdout = startup.stderr = log
             inherit = True
         info = _ProcessInfo()
@@ -431,14 +485,19 @@ class ClientDesktop:
         raise RuntimeError('The Dream Seeker window was not found')
 
     def place(self, hwnd, width=None, height=None):
-        """Maximises the window, or gives it an exact outer size at the top left."""
+        """Maximises the window, or gives it an exact outer size at the top left.
+        Off-screen, "maximised" is the primary screen's size, still parked."""
         def run():
-            if width and height:
+            if self.mode == 'offscreen':
+                _u32.ShowWindow(hwnd, 4) if _u32.IsIconic(hwnd) else None
+                size = (width, height) if width and height else self._size
+                self._park_window(hwnd, *size)
+            elif width and height:
                 _u32.ShowWindow(hwnd, 9)  # SW_RESTORE
                 _u32.MoveWindow(hwnd, 0, 0, width, height, True)
             else:
                 _u32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE
-            if not self._desktop:
+            if self.mode == 'visible':
                 _u32.SetForegroundWindow(hwnd)
         self._worker.call(run)
 

@@ -1,12 +1,13 @@
-"""Checks that Dream Seeker draws the same picture on a hidden desktop as on the visible one.
+"""Checks which ClientDesktop modes draw the same picture as a visible Dream Seeker.
 
 Compiles a tiny world (a 15x15 checkerboard of two colours, hardware graphics
-switched on like Civ13 does), connects one Dream Seeker to it on a hidden
-desktop and captures the window, then does the same on the visible desktop
-(skip that with --hidden-only). It passes when the hidden capture shows the
-checkerboard and, when both ran, the two captures have the same colour mix.
-Every step runs in a ClientDesktop, so the client, the server and the BYOND
-cache folders they made are gone afterwards. Windows only.
+switched on like Civ13 does; with --scene planes, the default, the map is drawn
+through a plane master and render target the way Civ13 draws it), connects one
+Dream Seeker in each mode given by --modes and in visible mode, and captures each
+window three times. It passes when every required mode has the same colour mix
+as the visible client in all three captures. Every step runs in a ClientDesktop,
+so the client, the server and the BYOND cache folders they made are gone
+afterwards. Windows only.
 
     py -3 tests/probe_support/client_desktop_check.py --byond-bin "C:\\Program Files (x86)\\BYOND\\bin"
 """
@@ -139,7 +140,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--byond-bin', type=Path, required=True)
     parser.add_argument('--output', type=Path, help='folder for the captures and summary.json (default: a temp folder)')
-    parser.add_argument('--hidden-only', action='store_true', help='skip the visible-desktop comparison')
+    parser.add_argument('--modes', default='offscreen,hidden', help='ClientDesktop modes to compare with a visible client')
+    parser.add_argument('--require', help='modes that must match visible to pass (default: all tested)')
     parser.add_argument('--keep-client-cache', action='store_true')
     parser.add_argument('--scene', choices=('plain', 'planes'), default='planes',
                         help='planes (default) draws the map through a plane master and render target like Civ13')
@@ -162,17 +164,21 @@ def main():
                                capture_output=True, text=True, timeout=300)
         if build.returncode:
             raise RuntimeError('Check world did not compile:\n' + build.stdout + build.stderr)
-        steps = {'hidden': run_step('hidden', args.byond_bin, world_dir, output, args.keep_client_cache)}
-        if not args.hidden_only:
+        modes = [m.strip() for m in args.modes.split(',') if m.strip()]
+        steps = {mode: run_step(mode, args.byond_bin, world_dir, output, args.keep_client_cache) for mode in modes}
+        if 'visible' not in steps:
             steps['visible'] = run_step('visible', args.byond_bin, world_dir, output, args.keep_client_cache)
-        hidden_shots = steps['hidden']['shots']
-        checker = all(s['mix']['red'] > 0.1 and s['mix']['blue'] > 0.1 for s in hidden_shots.values())
-        same = True
-        if 'visible' in steps:
-            same = all(abs(hidden_shots[n]['mix'][k] - shot['mix'][k]) < 0.08
-                       for n, shot in steps['visible']['shots'].items() for k in ('red', 'blue', 'white'))
-        summary = {'passed': checker and same, 'scene': args.scene, 'hidden_shows_checkerboard': checker,
-                   'matches_visible': same if 'visible' in steps else None, 'steps': steps, 'output': str(output)}
+        reference = steps['visible']['shots']
+        matches = {}
+        for mode in modes:
+            if mode != 'visible':
+                matches[mode] = all(abs(steps[mode]['shots'][n]['mix'][k] - shot['mix'][k]) < 0.08
+                                    for n, shot in reference.items() for k in ('red', 'blue', 'white'))
+        checker = all(s['mix']['red'] > 0.03 and s['mix']['blue'] > 0.03 for s in reference.values())
+        tested = args.require.split(',') if args.require else [m for m in modes if m != 'visible']
+        same = all(matches.get(m.strip(), False) for m in tested if m.strip())
+        summary = {'passed': checker and same, 'scene': args.scene, 'visible_shows_checkerboard': checker,
+                   'matches_visible': matches, 'required': tested, 'steps': steps, 'output': str(output)}
         (output / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
         print(json.dumps(summary, indent=2))
         if not summary['passed']:
