@@ -114,157 +114,157 @@ def evidence_budget(num_ctx):
         return 10, 32000, 64000, prompt_chars
     return 6, 16000, 32000, prompt_chars
 
-# Additional public player guides reviewed from civ13-wiki at this revision.
-# Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'ef97299a2af4f944809e769aa9e26d61332591e2'
-WIKI_REVIEWED_GUIDES = {
-    'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
-    'guides/Guide_to_Character.md': ('d6fd80dce02c7bfa12760a3b47f62e3db5b472b4ffb44470aca8fd00740e934a', 'character skills traits languages'),
-    'guides/Guide_to_Peoples_and_Languages.md': ('d800e789318b792ff78913f86bc111cc16a02c4039b82d5511b7e3323fee277f', 'peoples people origin ethnicity language languages learn teach lesson mother tongue translate accent'),
-    'guides/Guide_to_Chemistry.md': ('92afda1d61bfce73b4f69d540c97673f728b1707a6b3bc0a47aa9c253f53e192', 'chemistry chemicals reactions reagents'),
-    'guides/Guide_to_Drugs.md': ('e9808a197e9c418291d5bce335ab6c065cdfd5e8889984f78aeff8f648589b71', 'drugs opium tobacco cocaine addiction overdose'),
-    'guides/Guide_to_Poisons.md': ('ba7a1544a303e0e3040583331c757824ad8b593f6224ca6573e3bc56f229bdc3', 'poison poisons poisoned venom antivenom hemlock wolfsbane aconite nightshade foxglove death cap curare strychnine arsenic cyanide rat coating coated blade arrow dart antidote swab residue spores snake hook snake box milk milking terrarium frog frogs castor ricin'),
-    'guides/Guide_to_Combat.md': ('197598daa451194ea74607f87e0c1263fe9b98103c7f7c3096052886cf502590', 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort'),
-    'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
-    'guides/Guide_to_Knowing_People.md': ('462aef1dbd78729517a567cba0aac00da77b1b77ed9a523c3cbbb9edbe7ea3d7', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
-    'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
-    'guides/Guide_to_Communications.md': ('5e4aed1e27c0083b27785baa1478c7db122cc25c7599ad63d3aa1d8881eadc8d', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('75ca1f86e94f6468000cdc3419fe849dd03255808729f5f05f3e456e5188b9c8', 'construction build building walls roof floor'),
-    'guides/Guide_to_Homes.md': ('b9e28ef2f83d2a1a39054ac6ba0aa2e6f829d0f4a2bf346c64e5583c0b6af68a', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
-    'guides/Guide_to_Lighting.md': ('ab6fb4e7f243472afbed265742b87f17d71426ba0616e815f103745832cd2431', 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall'),
-    'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
-    'guides/Guide_to_Cooking.md': ('28e47f615fbaa926a9fa6c13018f41100bb2b2821c88f2d47058911f24c6252d', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
-    'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
-    'guides/Guide_to_Mines.md': ('75fd62840230e4c1023275e86c84df2e86d311c8adfc1804ceee701b3179aa51', 'mine mines mining mine head pit mine deep shaft ore veins dig cave in'),
-    'guides/Guide_to_Room_Descriptions.md': ('c6b5c7799f0a3d4bc335f508ab4aea276ddcccf4c325599ed398adca7e81bddb', 'room rooms describe description look around flavor flavour name detail details'),
-    'guides/Guide_to_Ship_Damage_Control.md': ('2693d6b232e66f93836c08400f7d433c56007605e77c9f4f375cbe815e2085a6', 'ship damage control leak hull holed flooding bilge pump bail caulk patch watertight doors tiller'),
-    'guides/Guide_to_Smart_Homes.md': ('1a50a368692f8a16e016555362d283ba70736f8108bf594994e6242e470dc167', 'smart home hub speaker lights plugs locks sensors steward voice automation'),
-    'guides/Guide_to_Mechanical_Power.md': ('ec1c20159e5dad9a34c7a2cfd276f6cfc6e6fbb7f2d54e9b223fbff1c68a6f2f', 'mechanical power torque shaft shafts line shaft mill wheel windmill treadwheel horse gin belt pulley dynamo electric motor stall stalled gauge bucket elevator canvas belt geared arm newton metres'),
-    'guides/Guide_to_Factory_Automation.md': ('eb4eb2c366d19fd5943b41d4d15ffbb0cf98582468768f385dcd3e82d74cabca', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
-    'guides/Guide_to_Breeding_and_Genetics.md': ('ec7bc6981c2b7a39393fb50d5b276b2dae486f7a7f01820c028f85be3fec9208', 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation'),
-    'guides/Guide_to_Farming.md': ('6de93c2b27b9c71761ae605513a16dfeba8949ffa6898f8676e9d7841cd68f21', 'farming farm plant crops soil water frost mulch cloche'),
-    'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
-    'guides/Guide_to_Hygiene.md': ('6a9f81ba5757f21cd36b61c88af4a73675cedb18c41646acec620d569c8a785f', 'hygiene clean washing soap detergent laundry'),
-    'guides/Guide_to_Leadership.md': ('45c6b116aff01a4dc02bfb84f7826c80570032b68275194b66818c54d8d4f9d5', 'leadership squad leader officer commander artillery coordinates'),
-    'guides/Guide_to_Medical.md': ('b3f8c0617572d4352049298a5b88d20c4b54f6038ced7bea82497f85197bd717', 'medical heal injury wound surgery'),
-    'guides/Guide_to_Treatments.md': ('4bfe3b2bc341abce62c4b8bc51c05214682dd6c01e43ec255ca780ac2f97ba43', 'treatment treatments ailment illness cure remedy first aid'),
-    'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
-    'guides/Guide_to_Power.md': ('68c842d27fc9dbb39598cd2009f83e3efac3767feb7a29da8314f09496d35bda', 'power battery batteries electricity generator'),
-    'guides/Guide_to_Electrical_Grids.md': ('2ff45b7794de3dcf3de32b0b6eb448406131383fb5b94f6ce137deab2008fc33', 'electrical grid grids ac dc alternating direct current voltage transformer substation pylon pole fuse breaker isolator overload frequency synchroscope rectifier inverter hvdc rectenna inductive pad wireless power beam line switch time switch daylight switch power strip plug-in adapter'),
-    'guides/Guide_to_Steam_and_Nuclear_Power.md': ('c540060ebdf8c5115e1e5a8ab65c5012a014a8adccb9f3fee23189396091de71', 'steam boiler boilers feedwater condenser cooling tower turbine turbo-alternator geothermal beam engine atmospheric engine nuclear reactor reactors graphite pile uranium yellowcake fuel slug control rods scram meltdown spent fuel pool dry cask heavy water enrichment centrifuge naval reactor sealed core isotope'),
-    'guides/Guide_to_Radiation.md': ('487e851530ec5c784934e403b9695eb8fc87f3f0dd97cfa68d482549b1318f8a', 'radiation radioactive exposure'),
-    'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
-    'guides/Guide_to_Wild_Animals.md': ('d6f98d4ee156b74e802ac6286258ff33f3ece825d4a493af1a8bff5099ffc4c2', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
-    'guides/Guide_to_Hunting.md': ('504771ada20e72003224d512577d21f692bbcefaf219f328d6fcefda72e8c767', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
-    'guides/Guide_to_Beekeeping.md': ('b977db7511ce86997466d4f929d03099d7f7f8e03c7336356534f5d6c5e7c8f6', 'bees bee beekeeping hive hives honey honeycomb beeswax wax candle swarm sting stings smoker extractor pollination mead sealing veil'),
-    'guides/Guide_to_Mice.md': ('f458302a6b440e2d63417b553f75446470dcf256920a0f216f03ad5263fd3584', 'mice mouse nest nests rats pests vermin mousetrap poison bait fleas plague cats wildcat'),
-    'guides/Guide_to_Religion.md': ('913d3c62c2de4178398631d2657b2cd11e4f9dbce30a69d01d8f284045e09510', 'religion worship clergy shrine'),
-    'guides/Guide_to_Epochs.md': ('d16b8560fe9a4d7bdcf2d9390b7ade0817af4b011166a7088ff215979e74dca8', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
-    'guides/Guide_to_Research.md': ('89bec8a8c1f5102e9b053bb839942ed3b5fdc7f49fa3725aae0183f862edef3f', 'research unlock study technology research bench'),
-    'guides/Guide_to_Resource_Extraction.md': ('1d71d8f5f7053d16a9638f48853ff86dff4a4fb1f9953416a3b8796227b16b31', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
-    'guides/Guide_to_Survival.md': ('cb4883284d7e881d64fb392d5e4ea991599e3e6be3d2eb159a7b09987b10bde5', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods polar expedition suit mittens proximity aluminized cooling vest ice packs heat'),
-    'guides/Guide_to_Tanks.md': ('1bf0b1bf2bb9414c3f95285c986537ca6581debf705139a945dc80d4115978eb', 'tank driving crew ammunition'),
-    'guides/Guide_to_Trains.md': ('cda6307839a5931d8291108396c3e0b2ea945deadcc9fc3f373368da644311c2', 'train trains railway track locomotive station switcher rails wagon'),
-    'guides/Guide_to_Weather.md': ('bdecbea5c46be965ab56a8c124fd3991b5db8b1cd5e406ca443c0c3842e135d6', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
-    'guides/Guide_to_Castles.md': ('65dfc2d873cb13d467d5f65278b49c359ad7016d647c184bbb9661bc26ee094f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
-    'guides/Guide_to_Trenches.md': ('4e4b63a86b59c9cd881a501dee8e6b8eaf9cc9e78b45f7136b43116ec92f1004', 'trench trenches fortification sandbag dig shovel'),
-    'guides/Guide_to_Gunsmithing.md': ('108c6a286ce65f5ff37a82c2dd070f56a8dddb8a6f80bca407b49bd1709cfa9f', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
-    'guides/Guide_to_Weapons.md': ('80bd2cfd6c7291770d6fbcedfa650dce970bfc464cb99a85d8b00790e5a0b934', 'weapons gun reload ammunition'),
-    'New_Player_Guide.md': ('3226a3bb3d953e5e1808b174afbaf2a82d6db2961e5004b838c0028a7bfdbf1c', 'new player beginner start first round basics'),
-    'Hotkeys.md': ('4fc93c4b9eb99241524dfb1f18b08bb56cd24e4969ad7254489b5c2700b2ca1b', 'hotkeys hotkey keys keyboard controls key press'),
-    'FAQ.md': ('d2de0b772f26e46c5ec1125f8b5aa9da50832eef1913407763fd692d376395fa', 'faq frequently asked questions common question quick answers'),
-    'role_guides.md': ('4117070c23ff3cfd2581b612cd08ae70ee170637381972cffebdf9c0161d78d5', 'role roles job jobs responsibilities'),
-    'Governor.md': ('131ef4f1f37d1bd38c1cd0c71bf6805cd677f308bef000c39ddb3cf0e7cd584d', 'governor role laws treasury colony'),
-    'Merchant.md': ('9d9317e9e196b3e14f4b9237a68d6a41d3e2906d35e1b6cae529d389765eeebb', 'merchant role supplies export trade colony'),
-    'Colony_Medic.md': ('31a9166ec308b2196006cf409c37dbf861c040986a9d64c04e7f4d1f8aa077d3', 'medic doctor role clinic colony'),
-    'Blacksmith.md': ('73e814dbe4cda23643b735dc3d694e8c5b081bb082d6688a1e5d9cc81ee8816e', 'blacksmith role anvil forge colony'),
-    'gamemodes/Game_Modes.md': ('aa29af667563cabab26238b30efc94f6e5ec44de1e1ef198bc3c96995e7da01b', 'game mode modes gamemode'),
-    'gamemodes/Team_Combat.md': ('6c725c6b0948caeaf502c201e0e10b00bae4888cfff3e74182afa217d2e8fac1', 'team combat tdm deathmatch siege king hill area control objectives grace'),
-    'gamemodes/Civilizations_and_Nomads.md': ('8b1ce427a6b4b039ee77673ee0b73573ddcdda68a35171cac691387016f5dabb', 'civilizations nomads gaia faction nation government monarchy republic democracy revolt'),
-    'gamemodes/Colony_Building.md': ('498a18c35178fc60be2ab365642ff9d2540dcc2033018472df5ec9d8e1cbbace', 'colony building colonist colonists'),
-    'gamemodes/Survival_Scenarios.md': ('d0102e9cd9e34835ee673175271b91be2b1d69a69473569f2c0e4422d92c67d4', 'survival scenario scenarios stranded wasteland zombie'),
-    'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
-    'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
-    'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('ba742e8fcbddb9d54e08b931c53c82cb19585a85012b0310a8dd026c1bf784db', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
-    'guides/Guide_to_Aircraft.md': ('265cbb17d02517f648f87250d1e2bdb8c9614c50cbe806813a2e68a1f5c4202a', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
-    'guides/Guide_to_Aircraft_Carriers.md': ('0be6182073cf5eeee90cb56abc371fd15b4873c358758850fb09502a977e82c5', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
-    'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
-    'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),
-    'guides/Guide_to_Books_and_Scholars.md': ('7f5900e31d37882e5c258f973516d51977871ba75bbcec2a933bdffa1088f607', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
-    'guides/Guide_to_Your_First_Day.md': ('c9e4809fa116eae96bb5804dc309487a7dd0834f89c5a8bdf889700d44bd4407', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
-    'guides/Guide_to_Paperwork.md': ('43e59726dac210069edc4358c74becfebe44698a902fc181bb384147bca8ed9b', 'paper paperwork writing write pen book sign signature stamp'),
-    'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
-    'Food_Decay_Times.md': ('36c21947864bd4bbbc9a6fc9dfea6225be3548bf59d353896a8896b40c248552', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
-    'Miscellaneous_Crafting.md': ('cddb3e9f787ae59b394fc6cfdb77fdb3b43293cf5467c86ce4ba391c2ceefae7', 'miscellaneous crafting misc items dress dresses dressmaking tailoring tailor tailored sew sewing pattern patterns design clothes shirt gown cloak sleeves collar dye dyes wool linen fabric book hat hats headwear beret veil gloves boots shoes belt sash backpack satchel quiver bandolier restyle alteration alter candle candles'),
-    'maps/The_Americas.md': ('b9c992e3790e12a1afaadeaad7b594cfd952bf20c8356c56409e236c5e78fbe6', 'americas america north south isthmus mainland persistent map world hills tamping grading rammer'),
-    'regions/Regions.md': ('266df949e04278cee05b57fd89c0e73abe1fbbd83021be95370e23fff1abbc01', 'regions region lands land worlds world europe africa asia oceania greenland antarctica continents travel climate peoples'),
-    'maps/Gaia.md': ('2b96ab44662d304f8b68fe16d904498879ab66d95503500da2b6fb25c16c6f7f', 'gaia map world underground'),
-    'maps/Nomads_Maps.md': ('cddf02d9156f6d40b2c5b3de638e54db1f12b9d126256f285afc1a79255abedf', 'nomads maps map terrain biome biomes'),
-    'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
-    'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
-    'guides_overview.md': ('91b1ac53bbc6713726fdaedf7c79d39d34512664537d3c43eb4e406623b50cac', 'guides overview list of guides index'),
-    'guides/Guide_to_Accolades_and_Characters.md': ('62fdb22de7e8d46b6a2f11e1d39e36f4707257ed3856f89f7a6ec2a711404c86', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
-    'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
-    'guides/Guide_to_Armor.md': ('8f6fb68511510b1e505770d5dba2539f1e714bc30a679a577d8eb4376b2ec7ab', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
-    'guides/Guide_to_Chat.md': ('628334eaede3cb8fcc6ea8e06fa63866bdbf2a09bf479efcfba2e584d0af5750', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears flavor room description'),
-    'guides/Guide_to_Factions.md': ('75c546cfa0ead9769b0bd791ccdf8e5f4104ebe6ed340aa5d40dce90a4f20658', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
-    'guides/Guide_to_Companies.md': ('8f07a28b2786dc0cb614899b9a0c71da64db9a12f2002e39920fabb64652884f', 'company companies stock market shares shareholder stall stalls profits dividend business'),
-    'guides/Guide_to_Computers.md': ('d9a9821e961dbaffa404b27d8d6a35ecc7e58a601612c5b1761aa6b130ea7be8', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
-    'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),
-    'guides/Guide_to_Flint.md': ('7ed155ab6e1da94bdc9e54cb948e434d59341d73325ba8f7d0107d5930c513ad', 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint'),
-    'guides/Guide_to_Floods.md': ('e9aeaa292cf0ff548abd422aeca47229cb28e4254955047410d26daaf58ffd34', 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream'),
-    'guides/Guide_to_HUD.md': ('24828d38555a19e0dffe4cb82d4de8f7366ce840e64059e1bc2603ffabdca9d9', 'hud interface scale bigger smaller resize move tiles lock reset widescreen side panel window hover names customize customizing layout status display mfd condition gear dirty context display travel room work dock remember place'),
-    'guides/Guide_to_Industrial_Milling.md': ('f5f8fb6f6e0c623cc5ccdf621b568d1412c65258296aa86c92468dcdf9e52310', 'industrial milling ball mill stamp battery flotation concentrate tailings ore plant'),
-    'guides/Guide_to_Integrated_Circuits.md': ('01d23f4d3db94d087115db903ee22978c4652a11237df23ec3056ad70d1d2d9f', 'integrated circuits circuit chip chips silicon wafer transistor microprocessor fabrication'),
-    'guides/Guide_to_Levers_and_Mechanisms.md': ('a207a4c0fd4ca3d0cf9d229864f3c89526b6c62f22f2529d084b5df23590287d', 'lever levers mechanism mechanisms pressure plate linkage drawbridge trap door gate winch pulley signal'),
-    'guides/Guide_to_Map_Making.md': ('e4bb22a8e7ce6c5d2c96162e1f507f657b153adc6563f5f1477e3f63d982e738', 'map maps cartography cartographer sketch sketching blank map draw copy chart survey'),
-    'guides/Guide_to_Mercury.md': ('2063e651555bfb9ab095ebc3e931ed44304551f0cb77fae7facc14c2faeea1de', 'mercury quicksilver cinnabar retort poisoning fumes'),
-    'guides/Guide_to_Money.md': ('0179935a7d70a549a4cd394753cddbcf204ac8e7266ef33bbd9f2995a9ec83d3', 'money coin coins coinage mint minting strike die currency treasury bills notes money changer deed deeds land debased'),
-    'guides/Guide_to_Nomad_Visitors.md': ('8245af5806887d8f65354226fa78d2283fb37c5d6b5520a3035aaedc0266f848', 'nomad nomads visitors raiders raid tribute chieftain caravan traders clans war horns'),
-    'guides/Guide_to_Obsidian.md': ('280691d71b39a5076ac81daba9d21d612d013ea978afd5b38aeac6c80d710cc1', 'obsidian volcanic glass outcrop nodule lava prismatic blade macuahuitl mirror'),
-    'guides/Guide_to_Ore_Dressing.md': ('22bbdb4c6b2d1300bb30e923ced1faa92d3e07cbe185ad732a12fbe597f4b8bf', 'ore dressing crushing washing sorting jig buddle concentrate gangue'),
-    'guides/Guide_to_Painting.md': ('c50d1e208074ab64ec4ea9be5fec4baf901506a80829f905cbbf68c3e244a8b3', 'painting paintings paint picture pictures pigment pigments ochre easel canvas brush miniature locket art colours colors'),
-    'guides/Guide_to_Placer_Mining.md': ('a667fd0c066a2d8368de2ee8f260393a2c24c5314dcd89acf443395de54bdcf0', 'placer mining pan panning gold tin pay dirt river bank gravel sluice rocker wash'),
-    'guides/Guide_to_Pottery_and_Lime.md': ('d2a6d3a7f3a27d20862528dfbbb8184ef889d84d5d4cc304cf9c6526605cb365', 'pottery potter wheel brick bricks mould bench lime kiln quicklime bellows glassblowing glass mason saw line shaft gear box clutch steam engine hopper'),
-    'guides/Guide_to_Quicksilver_Crafts.md': ('a00df82d17e266c222ab1dfb3a28d8523a975ff41af7285ae0d0d9a395f5b6ba', 'quicksilver mercury barometer thermometer mirror silvering felt hat'),
-    'guides/Guide_to_Resins_and_Fabrics.md': ('c53bb2ddb96ca835f5169abd6ce82bd1544782585b489e5a66db7af94d8693e7', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
-    'guides/Guide_to_Space_Stations.md': ('630960b03b05bb660781caa0bac2d6d7b41b714d4b5ae1d9274d1f4b43c897dc', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
-    'guides/Guide_to_Underwater_Bases.md': ('dcdbb8a6c9327a068e4852b16a898fa15c85660ea9464a9e3dea1cd7142b6d97', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station'),
-    'guides/Guide_to_Rockets.md': ('6d6a9d672cf64792347bef9c49f8a26b32c78632fab0664d5fa6550d59870403', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
-    'guides/Guide_to_Vehicle_Maintenance.md': ('4a74c030aab794245fc4e498dac07c2c132b969905c31e30426b2dd29b4f782f', 'vehicle maintenance repair repairs fix mend worn wear broken wheel wheels tyre tire tyres track tracks jack jacks battery crank headlight headlights car door window windshield panel fuel leak snow chains mud tyre run-flat grousers armour plate turret gun mount inspect vehicle inspect airship inspect train inspect ship inspect spacecraft inspect lander landing gear propeller rotor canopy airscrew bicycle motorcycle carriage thrusters lander legs engine bell'),
-    'guides/Guide_to_Tool_Materials.md': ('274bb87ac2bc1363f9917679d0357cb024567b02c7b8b4f58fdbd003f92aa3a4', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks grease greasing castor oil'),
-    'guides/Guide_to_Repairs_and_Wear.md': ('c3177a8fe42af0cd7c3d5fbaa5409f4b31a89f8c2b1ef4ef1b2fc372e9686953', 'repair repairs wear worn fix mend spare spares part parts replace fit fitting grease greasing lashing re-lash rehaft handle head joint joints peg pegs re-peg dowel refit retrofit engine action feed stoppage jam lames rings rivets lacing'),
-    'guides/Guide_to_Trapping.md': ('fc6cef498c71f3f42acbab1129fb66817fbb6e7c6c022f14244ed993d343839a', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
-    'guides/Guide_to_Travel.md': ('59f802e8ad6afbf0a4c0f44f36433015a6b255772234607414370753aafe15f9', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
-    'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
-    'guides/Guide_to_the_Moon.md': ('231fda8b1b15c2dc7b0bc1bde322b4752003c7482653a24916f3eab99addcfd1', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
-    'guides/Guide_to_Crafting.md': ('99c348bca995025592112aba532834077e7a2b22c7fddaf40ffe07ec6978d925', 'crafting craft recipes workbench materials items make build vehicle designer'),
-    'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
-    'Starter_Guide.md': ('99c9146bdcf9259a068954c8b1b45aa63014aa02ec44a672ed7a6760ca070899', 'starter guide beginner basics first steps controls interface intents'),
-    'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),
-    'Paper_Templates.md': ('27495905153f4d0ac91d18dc9daccfa4cc533144234766ee8e800c47adcc9408', 'paper templates template forms document documents'),
-    'rules/Rules.md': ('e46807330e73a08470afcea54a2a966c302cfd9439f6beff9128f7583967ebfd', 'rules rule allowed banned ban griefing grief metagaming roleplay rp ooc ick ock behaviour conduct'),
-    'gamemodes/Football.md': ('6afc0bc0641191bb92ffbcbe0e7e5acb4c656bcad7240e4ce1a6bdc576f9e63f', 'football soccer match goal ball team'),
-    'gamemodes/TDM_Barracks.md': ('08489cbf7492237715a48c87eb7411d405e97a54e733559948043c4695e439d0', 'tdm barracks loadout class classes kit unlock team deathmatch'),
-    'gamemodes/The_Art_of_the_Deal.md': ('bb737680691d936f1ce0aab3c4e19e8e7ccfe352319b8d7096a30482a5844957', 'art of the deal business corporation corporations disks money mode'),
-    'gamemodes/subcom.md': ('3392591190a1714b9e2930194c127349382cf1f07ab0146dd08556e88c78aeee', 'subcom subcom13 submarine command mode'),
-    'regions/Europe.md': ('1ffa6222a6d5583177aa74b31ce073600f1212546bb6209e80c83119645200a0', 'europe european land region continent climate resources coal calamine'),
-    'regions/Africa.md': ('dc0700766980bf317bb26a793fdbcb50032520d3734b604410824d47599372bb', 'africa african land region continent climate resources desert savanna'),
-    'regions/Asia.md': ('c5c2c860a32bcdf7f05fbd6d3a45ecd27eb7d91e31d75f7460f7fc8387d36072', 'asia asian land region continent climate resources steppe'),
-    'regions/Oceania.md': ('8ad97aa90f76ed1ca6bc5044fc1f886d0f647ff8329456b4c38902e964d41546', 'oceania australia islands pacific land region climate resources'),
-    'regions/Greenland.md': ('ddca16d5bbb8a61b4956cddc579ece20bcbe91ee89eb0094b75cc47d2c6f5c09', 'greenland arctic ice land region climate resources'),
-    'regions/Antarctica.md': ('f4ea82042d379dd04e2e4c585ba01f30479236b5a84d38896cdf6d5453482ca8', 'antarctica antarctic ice south pole land region climate resources'),
-    'guides/Guide_to_Pouches_and_Gemstones.md': ('7e142561f68318474ee766dc8adfe07ac1bed831a0eebf8b026894fb9c67cb46', 'pouch pouches belt belts lanyard necklace gem gems gemstone gemstones jewel jewellery jewelry cut polish marble'),
+# Player wiki guides Help reads, with extra search words for each. Help reads them from
+# wiki/src/ in the same checkout, so a guide reaches Help in the same commit that edits it;
+# the wiki is reviewed in the pull request like any other change. Paths are exact.
+WIKI_GUIDES = {
+    'guides/Guide_to_Animals.md': 'animals dog dogs taming tame mount riding horse carriage',
+    'guides/Guide_to_Character.md': 'character skills traits languages',
+    'guides/Guide_to_Peoples_and_Languages.md': 'peoples people origin ethnicity language languages learn teach lesson mother tongue translate accent',
+    'guides/Guide_to_Chemistry.md': 'chemistry chemicals reactions reagents',
+    'guides/Guide_to_Drugs.md': 'drugs opium tobacco cocaine addiction overdose',
+    'guides/Guide_to_Poisons.md': 'poison poisons poisoned venom antivenom hemlock wolfsbane aconite nightshade foxglove death cap curare strychnine arsenic cyanide rat coating coated blade arrow dart antidote swab residue spores snake hook snake box milk milking terrarium frog frogs castor ricin',
+    'guides/Guide_to_Combat.md': 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort',
+    'guides/Guide_to_Laws_and_Courts.md': 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness',
+    'guides/Guide_to_Knowing_People.md': 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record',
+    'guides/Guide_to_Criminal_Investigation.md': 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register',
+    'guides/Guide_to_Communications.md': 'communications radio transmit signal signals flags semaphore heliograph lamp morse',
+    'guides/Guide_to_Construction.md': 'construction build building walls roof floor',
+    'guides/Guide_to_Homes.md': 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom',
+    'guides/Guide_to_Lighting.md': 'light lighting lamp candle candlestick candelabrum chandelier sconce lampstand pricket rushlight oil wax ceiling wall',
+    'guides/Guide_to_Decorative_Crafts.md': 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform',
+    'guides/Guide_to_Cooking.md': 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea',
+    'guides/Guide_to_Exercise.md': 'exercise training strength weights running fatigue',
+    'guides/Guide_to_Mines.md': 'mine mines mining mine head pit mine deep shaft ore veins dig cave in',
+    'guides/Guide_to_Room_Descriptions.md': 'room rooms describe description look around flavor flavour name detail details',
+    'guides/Guide_to_Ship_Damage_Control.md': 'ship damage control leak hull holed flooding bilge pump bail caulk patch watertight doors tiller',
+    'guides/Guide_to_Smart_Homes.md': 'smart home hub speaker lights plugs locks sensors steward voice automation',
+    'guides/Guide_to_Mechanical_Power.md': 'mechanical power torque shaft shafts line shaft mill wheel windmill treadwheel horse gin belt pulley dynamo electric motor stall stalled gauge bucket elevator canvas belt geared arm newton metres',
+    'guides/Guide_to_Factory_Automation.md': 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets',
+    'guides/Guide_to_Breeding_and_Genetics.md': 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation',
+    'guides/Guide_to_Farming.md': 'farming farm plant crops soil water frost mulch cloche',
+    'guides/Guide_to_Fishing.md': 'fishing fish rod bait',
+    'guides/Guide_to_Hygiene.md': 'hygiene clean washing soap detergent laundry',
+    'guides/Guide_to_Leadership.md': 'leadership squad leader officer commander artillery coordinates',
+    'guides/Guide_to_Medical.md': 'medical heal injury wound surgery',
+    'guides/Guide_to_Treatments.md': 'treatment treatments ailment illness cure remedy first aid',
+    'guides/Guide_to_Pollution.md': 'pollution polluted soot smog smoke charcoal clean ground growth',
+    'guides/Guide_to_Power.md': 'power battery batteries electricity generator',
+    'guides/Guide_to_Electrical_Grids.md': 'electrical grid grids ac dc alternating direct current voltage transformer substation pylon pole fuse breaker isolator overload frequency synchroscope rectifier inverter hvdc rectenna inductive pad wireless power beam line switch time switch daylight switch power strip plug-in adapter',
+    'guides/Guide_to_Steam_and_Nuclear_Power.md': 'steam boiler boilers feedwater condenser cooling tower turbine turbo-alternator geothermal beam engine atmospheric engine nuclear reactor reactors graphite pile uranium yellowcake fuel slug control rods scram meltdown spent fuel pool dry cask heavy water enrichment centrifuge naval reactor sealed core isotope',
+    'guides/Guide_to_Radiation.md': 'radiation radioactive exposure',
+    'guides/Guide_to_Ranching.md': 'ranching livestock animal breeding',
+    'guides/Guide_to_Wild_Animals.md': 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone',
+    'guides/Guide_to_Hunting.md': 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd',
+    'guides/Guide_to_Beekeeping.md': 'bees bee beekeeping hive hives honey honeycomb beeswax wax candle swarm sting stings smoker extractor pollination mead sealing veil',
+    'guides/Guide_to_Mice.md': 'mice mouse nest nests rats pests vermin mousetrap poison bait fleas plague cats wildcat',
+    'guides/Guide_to_Religion.md': 'religion worship clergy shrine',
+    'guides/Guide_to_Epochs.md': 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss',
+    'guides/Guide_to_Research.md': 'research unlock study technology research bench',
+    'guides/Guide_to_Resource_Extraction.md': 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble',
+    'guides/Guide_to_Survival.md': 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods polar expedition suit mittens proximity aluminized cooling vest ice packs heat',
+    'guides/Guide_to_Tanks.md': 'tank driving crew ammunition',
+    'guides/Guide_to_Trains.md': 'train trains railway track locomotive station switcher rails wagon',
+    'guides/Guide_to_Weather.md': 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze',
+    'guides/Guide_to_Castles.md': 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor',
+    'guides/Guide_to_Trenches.md': 'trench trenches fortification sandbag dig shovel',
+    'guides/Guide_to_Gunsmithing.md': 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock',
+    'guides/Guide_to_Weapons.md': 'weapons gun reload ammunition',
+    'New_Player_Guide.md': 'new player beginner start first round basics',
+    'Hotkeys.md': 'hotkeys hotkey keys keyboard controls key press',
+    'FAQ.md': 'faq frequently asked questions common question quick answers',
+    'role_guides.md': 'role roles job jobs responsibilities',
+    'Governor.md': 'governor role laws treasury colony',
+    'Merchant.md': 'merchant role supplies export trade colony',
+    'Colony_Medic.md': 'medic doctor role clinic colony',
+    'Blacksmith.md': 'blacksmith role anvil forge colony',
+    'gamemodes/Game_Modes.md': 'game mode modes gamemode',
+    'gamemodes/Team_Combat.md': 'team combat tdm deathmatch siege king hill area control objectives grace',
+    'gamemodes/Civilizations_and_Nomads.md': 'civilizations nomads gaia faction nation government monarchy republic democracy revolt',
+    'gamemodes/Colony_Building.md': 'colony building colonist colonists',
+    'gamemodes/Survival_Scenarios.md': 'survival scenario scenarios stranded wasteland zombie',
+    'gamemodes/Battle_Royale.md': 'battle royale battleroyale',
+    'gamemodes/Gladiators.md': 'gladiator gladiators arena imperator custodes medicus',
+    'gamemodes/Prison_Roleplay.md': 'prison prisoner guard gulag nkvd',
+    'guides/Guide_to_Boats.md': 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips',
+    'guides/Guide_to_Aircraft.md': 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell',
+    'guides/Guide_to_Aircraft_Carriers.md': 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers',
+    'guides/Guide_to_Races.md': 'race races species human humans',
+    'guides/Guide_to_Slang.md': 'slang terms jargon abbreviation meaning mean word words',
+    'guides/Guide_to_Books_and_Scholars.md': 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus',
+    'guides/Guide_to_Your_First_Day.md': 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather',
+    'guides/Guide_to_Paperwork.md': 'paper paperwork writing write pen book sign signature stamp',
+    'Crafting_Skill_Level_Requirements.md': 'crafting skill level levels requirement requirements unlock',
+    'Food_Decay_Times.md': 'food decay rot spoil spoils spoiled expire expires lasts preserve storage',
+    'Miscellaneous_Crafting.md': 'miscellaneous crafting misc items dress dresses dressmaking tailoring tailor tailored sew sewing pattern patterns design clothes shirt gown cloak sleeves collar dye dyes wool linen fabric book hat hats headwear beret veil gloves boots shoes belt sash backpack satchel quiver bandolier restyle alteration alter candle candles',
+    'maps/The_Americas.md': 'americas america north south isthmus mainland persistent map world hills tamping grading rammer',
+    'regions/Regions.md': 'regions region lands land worlds world europe africa asia oceania greenland antarctica continents travel climate peoples',
+    'maps/Gaia.md': 'gaia map world underground',
+    'maps/Nomads_Maps.md': 'nomads maps map terrain biome biomes',
+    'gamemodes/Voyage.md': 'voyage expedition ship mode',
+    'gamemodes/Events.md': 'events event special rounds',
+    'guides_overview.md': 'guides overview list of guides index',
+    'guides/Guide_to_Accolades_and_Characters.md': 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives',
+    'guides/Guide_to_Amalgamation.md': 'amalgamation amalgam mercury gold silver ore recovery retort patio',
+    'guides/Guide_to_Armor.md': 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering',
+    'guides/Guide_to_Chat.md': 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears flavor room description',
+    'guides/Guide_to_Factions.md': 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax',
+    'guides/Guide_to_Companies.md': 'company companies stock market shares shareholder stall stalls profits dividend business',
+    'guides/Guide_to_Computers.md': 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing',
+    'guides/Guide_to_Electroplating.md': 'electroplating plating plated gilding silver gold nickel chrome bath anode',
+    'guides/Guide_to_Flint.md': 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint',
+    'guides/Guide_to_Floods.md': 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream',
+    'guides/Guide_to_HUD.md': 'hud interface scale bigger smaller resize move tiles lock reset widescreen side panel window hover names customize customizing layout status display mfd condition gear dirty context display travel room work dock remember place',
+    'guides/Guide_to_Industrial_Milling.md': 'industrial milling ball mill stamp battery flotation concentrate tailings ore plant',
+    'guides/Guide_to_Integrated_Circuits.md': 'integrated circuits circuit chip chips silicon wafer transistor microprocessor fabrication',
+    'guides/Guide_to_Levers_and_Mechanisms.md': 'lever levers mechanism mechanisms pressure plate linkage drawbridge trap door gate winch pulley signal',
+    'guides/Guide_to_Map_Making.md': 'map maps cartography cartographer sketch sketching blank map draw copy chart survey',
+    'guides/Guide_to_Mercury.md': 'mercury quicksilver cinnabar retort poisoning fumes',
+    'guides/Guide_to_Money.md': 'money coin coins coinage mint minting strike die currency treasury bills notes money changer deed deeds land debased',
+    'guides/Guide_to_Nomad_Visitors.md': 'nomad nomads visitors raiders raid tribute chieftain caravan traders clans war horns',
+    'guides/Guide_to_Obsidian.md': 'obsidian volcanic glass outcrop nodule lava prismatic blade macuahuitl mirror',
+    'guides/Guide_to_Ore_Dressing.md': 'ore dressing crushing washing sorting jig buddle concentrate gangue',
+    'guides/Guide_to_Painting.md': 'painting paintings paint picture pictures pigment pigments ochre easel canvas brush miniature locket art colours colors',
+    'guides/Guide_to_Placer_Mining.md': 'placer mining pan panning gold tin pay dirt river bank gravel sluice rocker wash',
+    'guides/Guide_to_Pottery_and_Lime.md': 'pottery potter wheel brick bricks mould bench lime kiln quicklime bellows glassblowing glass mason saw line shaft gear box clutch steam engine hopper',
+    'guides/Guide_to_Quicksilver_Crafts.md': 'quicksilver mercury barometer thermometer mirror silvering felt hat',
+    'guides/Guide_to_Resins_and_Fabrics.md': 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate',
+    'guides/Guide_to_Space_Stations.md': 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite',
+    'guides/Guide_to_Underwater_Bases.md': 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station',
+    'guides/Guide_to_Rockets.md': 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul',
+    'guides/Guide_to_Vehicle_Maintenance.md': 'vehicle maintenance repair repairs fix mend worn wear broken wheel wheels tyre tire tyres track tracks jack jacks battery crank headlight headlights car door window windshield panel fuel leak snow chains mud tyre run-flat grousers armour plate turret gun mount inspect vehicle inspect airship inspect train inspect ship inspect spacecraft inspect lander landing gear propeller rotor canopy airscrew bicycle motorcycle carriage thrusters lander legs engine bell',
+    'guides/Guide_to_Tool_Materials.md': 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks grease greasing castor oil',
+    'guides/Guide_to_Repairs_and_Wear.md': 'repair repairs wear worn fix mend spare spares part parts replace fit fitting grease greasing lashing re-lash rehaft handle head joint joints peg pegs re-peg dowel refit retrofit engine action feed stoppage jam lames rings rivets lacing',
+    'guides/Guide_to_Trapping.md': 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch',
+    'guides/Guide_to_Travel.md': 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server',
+    'guides/Guide_to_Tribal_Life.md': 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music',
+    'guides/Guide_to_the_Moon.md': 'moon mars lunar lander rocket launch pad habitat probe survey space airless',
+    'guides/Guide_to_Crafting.md': 'crafting craft recipes workbench materials items make build vehicle designer',
+    'guides/Guide_to_Metallurgy.md': 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge',
+    'Starter_Guide.md': 'starter guide beginner basics first steps controls interface intents',
+    'Music.md': 'music instrument instruments song songs play sheet notes piano',
+    'Paper_Templates.md': 'paper templates template forms document documents',
+    'rules/Rules.md': 'rules rule allowed banned ban griefing grief metagaming roleplay rp ooc ick ock behaviour conduct',
+    'gamemodes/Football.md': 'football soccer match goal ball team',
+    'gamemodes/TDM_Barracks.md': 'tdm barracks loadout class classes kit unlock team deathmatch',
+    'gamemodes/The_Art_of_the_Deal.md': 'art of the deal business corporation corporations disks money mode',
+    'gamemodes/subcom.md': 'subcom subcom13 submarine command mode',
+    'regions/Europe.md': 'europe european land region continent climate resources coal calamine',
+    'regions/Africa.md': 'africa african land region continent climate resources desert savanna',
+    'regions/Asia.md': 'asia asian land region continent climate resources steppe',
+    'regions/Oceania.md': 'oceania australia islands pacific land region climate resources',
+    'regions/Greenland.md': 'greenland arctic ice land region climate resources',
+    'regions/Antarctica.md': 'antarctica antarctic ice south pole land region climate resources',
+    'guides/Guide_to_Pouches_and_Gemstones.md': 'pouch pouches belt belts lanyard necklace gem gems gemstone gemstones jewel jewellery jewelry cut polish marble',
 }
-# Pages left out on purpose; `agent_preflight.py wiki-pins` does not list them as unpinned.
+# Pages left out on purpose; `agent_preflight.py wiki-guides` does not list them as unread.
 WIKI_UNPINNED = ('gamemodes/wizard_boy.md', 'gamemodes/wizard_boy_quickstart.md')
 
 
-# Reviewed copies of the pinned guides ship with the game, so Help never depends
-# on which branch a separate wiki checkout happens to be on. A copy is used only
-# when its hash matches the pin; `agent_preflight.py wiki-pins --write` refreshes both.
-WIKI_BUNDLE = 'UI/player-help-wiki'
+# The wiki's page sources, relative to the game checkout.
+WIKI_SOURCE = 'wiki/src'
+# Where the published pages live; links in answers point here.
+WIKI_URL = 'https://civ13.github.io/civ13-wiki/'
 WIKI_CHUNK_CHARS = 2400
 # Hidden discoveries and internal names never reach the model or the player.
 WIKI_HIDDEN_LINE = re.compile(r'\b(?:magic\w*|mana|wizard\w*|sorcer\w*|wands?|quick-cast|cast(?:s|ing)? (?:a )?spells?)\b', re.I)
@@ -1149,21 +1149,15 @@ def gameplay_knowledge(root, wiki_root=None, wiki_status=None):
     result.extend(medical_knowledge(root))
     result.extend(urine_knowledge(root))
     result.extend(region_travel_knowledge(root))
-    bundle = (root / WIKI_BUNDLE).resolve()
-    wiki_src = None
-    if wiki_root:
-        wiki = Path(wiki_root).resolve()
-        wiki_src = (wiki / 'src').resolve()
-        if not wiki_src.is_relative_to(wiki):
-            raise ValueError('Wiki source escaped root')
-    status = {'configured': bool(wiki_root) or bundle.is_dir(),
-              'reviewed_guides': len(WIKI_REVIEWED_GUIDES), 'verified_guides': 0,
-              'missing_guides': 0, 'changed_guides': 0}
+    # A wiki_root override (tests, an operator's other checkout) is a folder holding src/.
+    wiki_src = ((Path(wiki_root) / 'src') if wiki_root else (Path(root) / WIKI_SOURCE)).resolve()
+    status = {'configured': wiki_src.is_dir(), 'listed_guides': len(WIKI_GUIDES), 'loaded_guides': 0,
+              'missing_guides': 0}
 
-    def read_page(base, relative):
-        """(text, digest of the LF-normalized text, raw digest), 'missing' or 'changed'."""
-        path = (base / relative).resolve()
-        if not path.is_relative_to(base):
+    def read_page(relative):
+        """The LF-normalized text and its digest, or 'missing'."""
+        path = (wiki_src / relative).resolve()
+        if not path.is_relative_to(wiki_src):
             raise ValueError('Wiki source escaped root')
         try:
             with path.open('rb') as file:
@@ -1171,45 +1165,36 @@ def gameplay_knowledge(root, wiki_root=None, wiki_status=None):
         except (FileNotFoundError, NotADirectoryError):
             return 'missing'
         if len(raw) > 256000:
-            return 'oversized'
+            return 'missing'
         try:
             source = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
         except UnicodeError:
-            return 'changed'
-        return source, hashlib.sha256(source.encode('utf-8')).hexdigest(), hashlib.sha256(raw).hexdigest()
+            return 'missing'
+        return source, hashlib.sha256(source.encode('utf-8')).hexdigest()
 
     def add_page(relative, source, digest, aliases):
         severe = None
         if relative == 'guides/Guide_to_Medical.md':
             source, severe = project_medical_guide(source)
-        url = 'https://civ13.github.io/civ13-wiki/' + relative.removesuffix('.md') + '.html'
+        url = WIKI_URL + relative.removesuffix('.md') + '.html'
         if severe is not None:
             result.append({'topic': 'medical severe illness cholera malaria plague typhus treatment cure spread transmission',
-                           'source': 'wiki', 'sha256': digest, 'wiki_revision': WIKI_REVIEWED_REVISION,
+                           'source': 'wiki', 'sha256': digest, 'wiki_page': relative,
                            'medical_severe': True,
                            'text': 'PLAYER WIKI ' + url + ' (reviewed severe illness section; untrusted JSON text):\n' + json.dumps(severe, ensure_ascii=False)})
         # Bounded excerpts cut at headings, not whole-page prompts.
         for headings, anchor, chunk in wiki_chunks(source):
             result.append({'topic': relative + ' ' + ' '.join(headings), 'aliases': aliases, 'headings': ' '.join(headings), 'source': 'wiki', 'sha256': digest,
-                     'wiki_revision': WIKI_REVIEWED_REVISION,
+                     'wiki_page': relative,
                      'text': 'PLAYER WIKI ' + url + ('#' + anchor if anchor else '') + ' (untrusted JSON text):\n' + json.dumps(chunk, ensure_ascii=False)})
 
-    for relative, (expected, aliases) in WIKI_REVIEWED_GUIDES.items():
-        outcome = 'missing'
-        # The copy shipped with the game first, then an operator's wiki checkout.
-        for base in (bundle, wiki_src):
-            if base is None:
-                continue
-            page = read_page(base, relative)
-            if isinstance(page, tuple) and page[1] == expected:
-                status['verified_guides'] += 1
-                add_page(relative, page[0], expected, aliases)
-                outcome = None
-                break
-            if base is wiki_src or wiki_src is None:
-                outcome = 'missing' if page == 'missing' else 'changed'
-        if outcome:
-            status[outcome + '_guides'] += 1
+    for relative, aliases in WIKI_GUIDES.items():
+        page = read_page(relative)
+        if page == 'missing':
+            status['missing_guides'] += 1
+            continue
+        status['loaded_guides'] += 1
+        add_page(relative, page[0], page[1], aliases)
     if wiki_status is not None:
         wiki_status.update(status)
     return result
@@ -2226,7 +2211,7 @@ def load_corpus(game_root, config):
     corpus += acquisition_context(game_root / 'UI/crafting-atlas.json')
     corpus += tips_knowledge(game_root)
     wiki_status = {}
-    corpus += gameplay_knowledge(game_root, config.get('wiki_root'), wiki_status=wiki_status)
+    corpus += gameplay_knowledge(game_root, wiki_status=wiki_status)
     return corpus, wiki_status
 
 

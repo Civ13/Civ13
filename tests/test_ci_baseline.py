@@ -768,8 +768,8 @@ class BaselinePolicyTests(unittest.TestCase):
         suite = ci.SUITES['help_wiki_guides']
         self.assertEqual(suite['files'], ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
                                           'tests/player_help/test_hillclimb_eval.py'))
-        self.assertEqual(suite['paths'], ('UI/player-help-wiki/', 'tests/player_help/wiki_eval/'))
-        for path in ('UI/player-help-wiki/guides/Guide_to_Chat.md', 'tests/player_help/wiki_eval/questions.json'):
+        self.assertEqual(suite['paths'], ('wiki/src/', 'tests/player_help/wiki_eval/'))
+        for path in ('wiki/src/guides/Guide_to_Chat.md', 'tests/player_help/wiki_eval/questions.json'):
             self.assertEqual(ci.impact([path])['fallback_reasons'], [])
             self.assertTrue(ci.impact([path])['suites']['help_wiki_guides']['selected'])
         tree = ast.parse((ROOT / 'scripts/player_help_bridge.py').read_text(encoding='utf-8'))

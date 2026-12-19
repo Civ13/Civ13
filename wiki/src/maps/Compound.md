@@ -16,5 +16,5 @@ A UH-1 **Huey** waits on a pad at the American base. Click it to climb aboard (e
 Its door gunners fire M60 bursts at enemy soldiers below while it flies and while it sits at the landing zone. The enemy can shoot back: aim at the Huey while it is in the air, and enough hits bring it down. Everyone aboard is thrown clear and hurt in the crash, and a new Huey reaches the pad three minutes later.
 
 ### How to contribute
-If you have information about this map, please help us by [editing this page](https://github.com/civ13/civ13-wiki/edit/master/src/maps/Compound.md).
+If you have information about this map, please help us by [editing this page](https://github.com/Civ13/Civ13/edit/master/wiki/src/maps/Compound.md).
 You will need a GitHub account to propose changes.

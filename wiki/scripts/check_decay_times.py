@@ -6,7 +6,7 @@ matches `decay` on the matching food type in a Civ13 checkout, and rows whose
 label matches no food name. It is advisory: the report goes to the job
 summary and the exit code is 0 unless `--strict` is given.
 
-    python3 scripts/check_decay_times.py --civ13 ../Civ13
+    python3 scripts/check_decay_times.py   (defaults to the Civ13 checkout that holds wiki/)
 """
 import argparse
 import html
@@ -72,7 +72,7 @@ def page_rows():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--civ13', type=Path, required=True, help='path to a Civ13 checkout')
+    parser.add_argument('--civ13', type=Path, default=Path(__file__).resolve().parents[2], help='path to a Civ13 checkout (default: the one holding this wiki)')
     parser.add_argument('--strict', action='store_true', help='exit 1 when any row differs')
     args = parser.parse_args()
     types = load_food_types(args.civ13)

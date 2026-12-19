@@ -62,6 +62,6 @@ notes can go stale.
 4. Compile with 0 errors, run the focused tests (`agent_preflight.py pins`
    lists them) and preflight (`civ13-pr-preflight`).
 5. Fill the PR's player-facing `Changelog:` line (`civ13-merge-and-changelog`).
-6. After the merge, update the wiki guide (usually Guide_to_Crafting) and
-   re-pin the in-game Help copy (`civ13-wiki-and-help-pins`).
+6. Update the wiki guide (usually `wiki/src/guides/Guide_to_Crafting.md`) in
+   the same PR or right after the merge (`civ13-wiki-guides`).
 7. Report which other recipes could reuse the new parts.

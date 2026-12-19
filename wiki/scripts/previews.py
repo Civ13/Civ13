@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, urljoin, urlparse
 
-BASE = 'https://civ13.github.io/civ13-wiki/'
+BASE = 'https://civ13.github.io/Civ13/wiki/'
 IMAGE = 'https://civ13.github.io/public/img/banner.png'
 SITE = 'Civilization 13 Wiki'
 MARKER = '<!-- chapter-preview -->'

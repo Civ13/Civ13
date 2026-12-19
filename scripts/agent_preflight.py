@@ -2,7 +2,7 @@
 
 Catches the failures that most often sent agent PRs through extra CI rounds:
 byte-pinned source files, stale generated crafting files, offline suites that
-were not run locally, and stale player-help wiki guide pins. Needs no network.
+were not run locally, and player-help wiki guides that went missing. Needs no network.
 `compile` (also run by `all` when a compiler is found) builds the game with a
 little extra global data, because the engine puts every initialised global into
 one proc with a size limit and test probes add globals of their own. It does
@@ -14,7 +14,7 @@ not replace the hosted compiler or CI.
     python3 scripts/agent_preflight.py suites          # every offline CI suite
     python3 scripts/agent_preflight.py suites --affected
     python3 scripts/agent_preflight.py patterns [--write]  # forbidden-pattern ratchet
-    python3 scripts/agent_preflight.py wiki-pins --wiki-root ../civ13-wiki [--write]
+    python3 scripts/agent_preflight.py wiki-guides     # Help's wiki guide list vs wiki/src
     python3 scripts/agent_preflight.py compile         # full compile plus global-init headroom
     python3 scripts/agent_preflight.py all             # pins + generated + patterns + suites + compile
 """
@@ -221,75 +221,27 @@ def suites(args):
     return 1 if failed else 0
 
 
-def wiki_pins(args):
-    """Compare the Help pins and the bundled guide copies to a civ13-wiki checkout."""
+def wiki_guides(args):
+    """List player guides Help does not read yet and listed guides that are missing.
+
+    Help reads the guides in WIKI_GUIDES straight from wiki/src in the same commit, so
+    there is nothing to re-pin; this only keeps the list honest.
+    """
     bridge = ROOT / 'scripts/player_help_bridge.py'
-    source = bridge.read_text(encoding='utf-8')
-    wiki = Path(args.wiki_root).resolve()
-    revision = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=wiki, capture_output=True, text=True).stdout.strip()
     spec = importlib.util.spec_from_file_location('player_help_bridge_for_preflight', bridge)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    bundle = ROOT / module.WIKI_BUNDLE
-    stale, missing, unbundled, digests, texts = [], [], [], {}, {}
-    for relative, (expected, _aliases) in module.WIKI_REVIEWED_GUIDES.items():
-        path = wiki / 'src' / relative
-        if not path.exists():
-            missing.append(relative)
-            continue
-        text = path.read_bytes().decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
-        texts[relative] = text
-        digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
-        if digest != expected:
-            stale.append(relative)
-            digests[relative] = digest
-            source = source.replace(expected, digest)
-        # The game ships its own copy of every pinned guide; Help reads that copy.
-        copy = bundle / relative
-        if not copy.exists() or copy.read_bytes() != text.encode('utf-8'):
-            unbundled.append(relative)
-    extra = sorted(str(path.relative_to(bundle)).replace(os.sep, '/') for path in bundle.rglob('*.md')
-                   if str(path.relative_to(bundle)).replace(os.sep, '/') not in module.WIKI_REVIEWED_GUIDES) if bundle.is_dir() else []
-    print(f'Wiki checkout {revision or "(unknown)"}; pinned revision {module.WIKI_REVIEWED_REVISION}')
-    print(f'{len(module.WIKI_REVIEWED_GUIDES) - len(stale) - len(missing)} current, {len(stale)} changed, {len(missing)} missing, '
-          f'{len(unbundled)} bundled copies to refresh, {len(extra)} bundled copies no longer pinned')
-    for relative in stale:
-        print('  changed:', relative)
+    source = ROOT / module.WIKI_SOURCE
+    missing = [relative for relative in module.WIKI_GUIDES if not (source / relative).is_file()]
+    unread = sorted(str(path.relative_to(source)).replace(os.sep, '/')
+                    for folder in ('guides', 'gamemodes', 'regions') for path in (source / folder).glob('*.md'))
+    unread = [relative for relative in unread if relative not in module.WIKI_GUIDES and relative not in module.WIKI_UNPINNED]
+    print(f'{len(module.WIKI_GUIDES) - len(missing)} listed guides found, {len(missing)} missing, {len(unread)} not read by Help')
     for relative in missing:
-        print('  missing:', relative)
-    for relative in unbundled:
-        if relative not in stale:
-            print('  bundled copy differs:', relative)
-    for relative in extra:
-        print('  bundled but not pinned:', relative)
-    # New player guides are never pinned by accident: list the ones Help does not read yet.
-    pinned = set(module.WIKI_REVIEWED_GUIDES)
-    unpinned = sorted(str(path.relative_to(wiki / 'src')).replace(os.sep, '/')
-                      for folder in ('guides', 'gamemodes', 'regions') for path in (wiki / 'src' / folder).glob('*.md'))
-    unpinned = [relative for relative in unpinned if relative not in pinned and relative not in module.WIKI_UNPINNED]
-    for relative in unpinned:
-        print('  unpinned (add a hash and aliases to WIKI_REVIEWED_GUIDES if players should get it):', relative)
-    if (stale or unbundled or extra) and args.write:
-        if revision:
-            source = source.replace(module.WIKI_REVIEWED_REVISION, revision)
-        bridge.write_text(source, encoding='utf-8')
-        for relative in unbundled:
-            copy = bundle / relative
-            copy.parent.mkdir(parents=True, exist_ok=True)
-            copy.write_bytes(texts[relative].encode('utf-8'))
-        for relative in extra:
-            (bundle / relative).unlink()
-        # The wiki guide tests freeze the same revision and a few hashes as literals.
-        tests = ROOT / 'tests/player_help/test_wiki_guides.py'
-        text = tests.read_text(encoding='utf-8')
-        for relative in stale:
-            text = text.replace(module.WIKI_REVIEWED_GUIDES[relative][0], digests[relative])
-        if revision:
-            text = text.replace(module.WIKI_REVIEWED_REVISION, revision)
-        tests.write_text(text, encoding='utf-8')
-        print(f'Updated hashes and revision in scripts/player_help_bridge.py and tests/player_help/test_wiki_guides.py, '
-              f'and the guide copies under {module.WIKI_BUNDLE}. Review the changed guides before committing.')
-    return 1 if ((stale or unbundled or extra) and not args.write) or missing else 0
+        print('  missing (fix the path in WIKI_GUIDES or restore the page):', relative)
+    for relative in unread:
+        print('  not read by Help (add it and its search words to WIKI_GUIDES if players should get it):', relative)
+    return 1 if missing else 0
 
 
 def patterns(args):
@@ -378,9 +330,7 @@ def main():
     p = sub.add_parser('suites', help='Run offline CI suites exactly as CI does')
     p.add_argument('--affected', action='store_true', help='Only suites CI maps to the changed files')
     p.add_argument('--verbose', action='store_true')
-    p = sub.add_parser('wiki-pins', help='Compare player-help wiki guide pins to a civ13-wiki checkout')
-    p.add_argument('--wiki-root', required=True)
-    p.add_argument('--write', action='store_true')
+    sub.add_parser('wiki-guides', help="Check Player Help's wiki guide list against wiki/src")
     p = sub.add_parser('patterns', help='Forbidden source patterns (spawn, in world, untyped WWinput results)')
     p.add_argument('--write', action='store_true', help='Record lowered counts in the baseline')
     sub.add_parser('text', help='Review player-facing text this branch adds (advisory)')
@@ -402,7 +352,7 @@ def main():
         print()
         return compile_check(args) or status
     return {'pins': pins, 'generated': generated, 'patterns': patterns, 'text': text, 'suites': suites,
-            'wiki-pins': wiki_pins, 'compile': compile_check}[args.command](args)
+            'wiki-guides': wiki_guides, 'compile': compile_check}[args.command](args)
 
 
 if __name__ == '__main__':

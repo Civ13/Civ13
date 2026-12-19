@@ -634,12 +634,19 @@ class SelectionTests(unittest.TestCase):
         self.assertFalse(selection.needs_game(['AGENTS.md', 'docs/api/search.js',
             'docs/api/search.css', 'scripts/build-api-docs.py',
             '.github/workflows/api-pages.yml']))
+    def test_wiki_changes_avoid_game_compilation(self):
+        self.assertFalse(selection.needs_game(['wiki/src/guides/Guide_to_Combat.md', 'wiki/src/images/x.png',
+                                               'wiki/scripts/nav.py', 'wiki/book.toml']))
+        for path in ('wiki', 'wikis/x.py', 'wiki/x.dm', 'wiki/maps/x.dmm'):
+            with self.subTest(path=path):
+                self.assertTrue(selection.needs_game([path]))
+
     def test_repository_prose_and_metadata_avoid_game_compilation(self):
         for path in ('tests/local_ci/README.md', 'tools/byond/README.md', '.claude/skills/x/SKILL.md',
                      'LICENSE', '.gitattributes', '.gitignore'):
             with self.subTest(path=path):
                 self.assertFalse(selection.needs_game([path]))
-        for path in ('code/notes.md', 'maps/README.md', 'config/x.md', 'wiki/x.md', 'html/x.md', 'UI/x.md',
+        for path in ('code/notes.md', 'maps/README.md', 'config/x.md', 'wiki/../code/x.dm', 'html/x.md', 'UI/x.md',
                      'tgui/README.md', '.agents/skills/civ13/README.md', 'tools/x.py', 'tests/../code/x.md',
                      'LICENSE.txt', '.claude/settings.json'):
             with self.subTest(path=path):

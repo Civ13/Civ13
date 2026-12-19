@@ -37,7 +37,7 @@ VIEWPORTS = {
 
 
 def changed_files(base):
-    out = subprocess.check_output(['git', 'diff', '--name-only', '--diff-filter=ACMR', base, 'HEAD'], text=True)
+    out = subprocess.check_output(['git', 'diff', '--relative', '--name-only', '--diff-filter=ACMR', base, 'HEAD'], text=True)
     return [line for line in out.splitlines() if line]
 
 

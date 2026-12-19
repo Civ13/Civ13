@@ -1,6 +1,6 @@
 """Exercise the external sweep's real Lychee arguments using local HTTP fixtures.
 
-Requires lychee 0.24.2 on PATH (the version used by links.yml). No public
+Requires lychee 0.24.2 on PATH (the version used by .github/workflows/wiki-links.yml). No public
 network requests or GitHub credentials are used by these regressions.
 """
 import os
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def sweep_args():
-    workflow = (ROOT / '.github/workflows/links.yml').read_text(encoding='utf-8')
+    workflow = (ROOT.parent / '.github/workflows/wiki-links.yml').read_text(encoding='utf-8')
     args, = re.findall(r'^\s+args: (.+)$', workflow, re.M)
     return shlex.split(args)
 

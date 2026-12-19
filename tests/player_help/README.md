@@ -182,8 +182,8 @@ questions toward the matching role or game-mode guide without outranking
 question matches, plural folding with stopwords removed before folding,
 per-source diversity so near-duplicate rows cannot crowd out a guide, and that
 the prompt fits the configured `num_ctx` (default 8192) while larger windows
-admit more evidence. Reviewed wiki guides are pinned to civ13-wiki
-`36143d43ada6`; set `CIV13_WIKI_ROOT` to a checkout to verify every pinned hash.
+admit more evidence. Help reads the guides listed in `WIKI_GUIDES` from
+`wiki/src/` in the same checkout, and the tests check every listed guide loads.
 The native probe asserts the role snapshot is absent without a job and detached
 once captured. No model answer quality is established by these checks.
 

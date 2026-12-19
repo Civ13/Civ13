@@ -19,8 +19,9 @@ additional-css = ['theme/compiled/admonish.css', 'theme/civ13.css']
 default-theme = "navy"
 preferred-dark-theme = "navy"
 
-git-repository-url = "https://github.com/civ13/civ13-wiki"
-edit-url-template = "https://github.com/civ13/civ13-wiki/blob/master/src/{path}"
+git-repository-url = "https://github.com/Civ13/Civ13/tree/master/wiki"
+edit-url-template = "https://github.com/Civ13/Civ13/edit/master/wiki/{path}"
+site-url = "/Civ13/wiki/"
 
 smart-punctuation = true
 no-section-label = true

@@ -1,10 +1,11 @@
 # Civ13 wiki - Claude Code entry point
 
-Claude Code reads this file, not AGENTS.md, so it imports the shared policy.
+This folder is the player wiki inside the Civ13 repository. Claude Code reads
+this file when it works here, so it imports the wiki policy. The repository's
+root `CLAUDE.md` and `AGENTS.md` still apply.
 
 @AGENTS.md
 @CONTRIBUTING.md
 
-Repository skills live in `.agents/skills/<name>/SKILL.md`. Each matching
-`.claude/skills/<name>/SKILL.md` is a pointer so Claude Code can discover it;
-edit the `.agents` copy. A new skill needs both files.
+The wiki procedure is the repository skill
+[`civ13-wiki-guides`](../.agents/skills/civ13-wiki-guides/SKILL.md).

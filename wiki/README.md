@@ -1,9 +1,10 @@
 # Civ13 Wiki
 
-![GitHub code size in bytes](https://img.shields.io/github/languages/code-size/civ13/civ13-wiki.svg?style=flat)
-![GitHub repo size](https://img.shields.io/github/repo-size/civ13/civ13-wiki.svg?style=flat)
+Access it [here](https://civ13.github.io/Civ13/wiki/).
 
-Access it [here](https://civ13.github.io/civ13-wiki)
+This folder of the Civ13 repository holds the player wiki. It used to be the
+separate `Civ13/civ13-wiki` repository; its history was imported here. Run every
+command below from this `wiki/` folder.
 
 A **modular and fully featured wiki** powered by [mdBook](https://rust-lang.github.io/mdBook/), [GitHub Pages](https://pages.github.com/) and pull-requests!
 
@@ -22,7 +23,6 @@ A **modular and fully featured wiki** powered by [mdBook](https://rust-lang.gith
 ### Prerequisites
 
 * Python 3 (standard library only)
-* [Git LFS](https://git-lfs.com/) if you need the full-resolution map renders or videos locally (see below)
 * [Rust & Cargo](https://rustup.rs/), only for building the `mdbook-emojicodes` preprocessor; everything else is a prebuilt download
 
 ### Building the Wiki
@@ -57,24 +57,31 @@ The reusable `scripts/check_preview.py` validates inline website payloads;
 it does not prove Discord client rendering or remote asset availability.
 Previews use each chapter's rendered title and first nonempty paragraph (or a
 chapter-specific fallback), with the existing public Civ13 banner. Utility
-pages do not receive chapter previews. The canonical deployment remains
-`https://civ13.github.io/civ13-wiki/`; there is no wiki custom domain.
+pages do not receive chapter previews. The canonical deployment is
+`https://civ13.github.io/Civ13/wiki/`; the old `https://civ13.github.io/civ13-wiki/`
+address redirects there.
 `mdbook serve` alone is useful for content work, but does not run preview
 generation: use the complete build and serve `book/html` to inspect previews.
 
 The compiled wiki will be in `book/html/`.
 
-### Large assets (Git LFS)
+### Publishing
 
-Full-resolution map layer renders (`src/images/maps/**/*__full.png`) and videos
-(`src/video/`) are stored in Git LFS and are **not** served from GitHub Pages.
-Pages link to copies on the rolling [`assets` release](https://github.com/civ13/civ13-wiki/releases/tag/assets),
-which `.github/workflows/assets.yml` refreshes whenever an LFS file changes on
-`master` (or on manual dispatch). A plain clone only fetches small pointer
-files, so clones and CI stay fast; run `git lfs pull` when you need the real
-files. To add a new large asset: put it under one of those paths, link it as
-`https://github.com/civ13/civ13-wiki/releases/download/assets/<file name>`
-(file names must be unique), and run `python3 scripts/check_assets.py`.
+`.github/workflows/wiki.yml` at the repository root builds and checks the wiki on
+every pull request that touches `wiki/`, and on `master` publishes `book/html` to
+the `wiki/` folder of the `gh-pages` branch (`scripts/publish_pages.py`). The API
+reference and Crafting Atlas publish to the rest of that branch. Changes that only
+touch `wiki/` do not compile the game.
+
+### Large assets
+
+Full-resolution map layer renders and videos are **not** committed and are not
+served from GitHub Pages. Pages link to copies on the release named in
+`release-assets.json` (the old `civ13-wiki` `assets` release), which lists every
+file with its SHA-256 and size. To add one, attach it to that release (a
+maintainer step), add its entry to `release-assets.json`, link it as
+`<release URL><file name>` (names must be unique) and run
+`python3 scripts/check_assets.py`.
 
 ### Local Development
 
@@ -105,9 +112,9 @@ book.toml         # mdBook configuration
 
 ## Editing the Wiki
 
-1. **Fork & clone** the repository
+1. **Fork & clone** the Civ13 repository
 2. **Create a branch** for your changes
-3. **Edit markdown files** in `src/`
+3. **Edit markdown files** in `wiki/src/`
 4. **Test locally** with `mdbook serve`
 5. **Commit & push**, then **open a pull request**
 

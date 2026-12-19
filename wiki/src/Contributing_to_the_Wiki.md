@@ -2,7 +2,9 @@
 
 Contributors and reviewers share responsibility for our [Mission and Community Standards](Mission_and_Community_Standards.md). Review the work constructively, explain requested changes, and help contributors improve. Personal attacks and public humiliation are unacceptable. Good-faith disagreement and criticism are welcome.
 
-**You can check what pages need fixing/content on the [github Issues section](https://github.com/Civ13/civ13-wiki/issues).**
+**You can check what pages need fixing/content on the [GitHub Issues section](https://github.com/Civ13/Civ13/issues).**
+
+The wiki lives in the `wiki/` folder of the main [Civ13 repository](https://github.com/Civ13/Civ13), so a game change and its guide can be reviewed in the same pull request.
 
 This wiki is hosted on *GitHub Pages* using [mdBook](https://rust-lang.github.io/mdBook/), a modern static site generator. 
 
@@ -10,7 +12,7 @@ However, don't worry! It is simpler than it seems. You do **not** need to downlo
 
 **1) If you do not have one yet, register for a *GitHub Account* [here](https://github.com/join).**
 
-**2) Fork the wiki by going to the main project page [here](https://github.com/Civ13/civ13-wiki) and pressing the *Fork* button on the top right.**
+**2) Fork the game repository by going to the main project page [here](https://github.com/Civ13/Civ13) and pressing the *Fork* button on the top right.**
 
 ![image](images/fork.PNG)
 
@@ -24,7 +26,7 @@ However, don't worry! It is simpler than it seems. You do **not** need to downlo
 
 The simplest way to contribute is to edit directly on GitHub:
 
-1. Navigate to the file you want to edit in the `src/` folder
+1. Navigate to the file you want to edit in the `wiki/src/` folder (or use the *Suggest an edit* button at the top of any wiki page)
 2. Click the **Edit** (pencil icon) button in the top right
 3. Make your changes in the markdown editor
 4. Scroll down, write a commit message describing your changes, and click **Commit changes**
@@ -48,7 +50,7 @@ If you prefer to edit the files locally, test changes, or experiment with the we
 
 2. Using your preferred git client (or [GitHub Desktop](https://desktop.github.com/)), clone your fork
 
-3. Navigate to the `civ13-wiki/` folder in your terminal/command prompt
+3. Navigate to the `wiki/` folder of your clone in your terminal/command prompt
 
 ### Building & Serving
 

@@ -21,5 +21,5 @@ In Central Stalingrad, two open areas can change from round to round. Each is ei
 Every change is mirrored, so both sides meet the same obstacles. When an area has changed, a line in chat says so in the lobby and again when the round starts.
 
 ### How to contribute
-If you have information about this map, please help us by [editing this page](https://github.com/civ13/civ13-wiki/edit/master/src/maps/Stalingrad.md).
+If you have information about this map, please help us by [editing this page](https://github.com/Civ13/Civ13/edit/master/wiki/src/maps/Stalingrad.md).
 You will need a GitHub account to propose changes.

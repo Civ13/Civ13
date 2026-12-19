@@ -2,10 +2,9 @@
 
 `questions.json` is a set of questions a player might ask, each with the answer
 the wiki gives. Use it to gauge whether Ask for Help can answer from the guides:
-after a retrieval or prompt change, a model change, or a wiki re-pin.
+after a retrieval or prompt change, a model change, or a guide edit.
 
-The guides it quotes are the copies shipped with the game in
-`UI/player-help-wiki/`, so the set needs no wiki checkout.
+The guides it quotes are the wiki pages in `wiki/src/` of the same checkout.
 
 ## Running it
 
@@ -102,10 +101,10 @@ snapshot (the `game_context.player` the game sends) and `judge_note`; their
 
 ## Adding a question
 
-1. Pick a fact a player would need and find its line in `UI/player-help-wiki/`.
+1. Pick a fact a player would need and find its line in `wiki/src/`.
 2. Add the entry and run `python3 tests/player_help/wiki_eval/run.py --only <id> --verbose`.
 3. If the evidence is missing, the bridge did not find the passage. Prefer
-   fixing that (a keyword for the guide in `WIKI_REVIEWED_GUIDES`, or a word in
+   fixing that (a keyword for the guide in `WIKI_GUIDES`, or a word in
    `QUESTION_SYNONYMS`, in `scripts/player_help_bridge.py`) over rewording the
    question to match the guide.
 4. Run `python3 -m unittest tests.player_help.test_wiki_answers`.

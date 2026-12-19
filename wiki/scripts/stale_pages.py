@@ -23,7 +23,7 @@ SKIP = {'SUMMARY.md', '404.md'}
 
 
 def last_commit_dates():
-    out = subprocess.check_output(['git', 'log', '--format=%x00%cs', '--name-only', '--', 'src'], text=True)
+    out = subprocess.check_output(['git', 'log', '--relative', '--format=%x00%cs', '--name-only', '--', 'src'], text=True)
     dates, current = {}, None
     for line in out.splitlines():
         if line.startswith('\x00'):
@@ -62,7 +62,7 @@ def main():
             print('| Last touched | Page |')
             print('| --- | --- |')
             for age, rel in stale:
-                print(f'| {age} | [{rel}](https://github.com/civ13/civ13-wiki/blob/master/src/{rel}) |')
+                print(f'| {age} | [{rel}](https://github.com/Civ13/Civ13/blob/master/wiki/src/{rel}) |')
     else:
         for age, rel in stale:
             print(f'{age}  {rel}')

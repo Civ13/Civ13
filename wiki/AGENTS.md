@@ -8,20 +8,15 @@ Do not reveal gameplay secrets or private information. Public source code is evi
 
 Accepted availability evidence, so agents do not stall on a rule they cannot verify from a cloud session:
 
-- A gameplay feature merged to Civ13/Civ13 `master` counts as available when it is reachable in ordinary play: its recipe or verb is active (not commented out, not admin-only, not behind a default-off flag or disabled research node). Cite the merged PR in this wiki PR.
+- A gameplay feature merged to Civ13/Civ13 `master` counts as available when it is reachable in ordinary play: its recipe or verb is active (not commented out, not admin-only, not behind a default-off flag or disabled research node). Cite the PR in the PR that edits the wiki (it may be the same PR).
 - A map counts as available when it has an active entry in the vote lists in `code/processes/mapswap.dm`. Commented-out maps are out of rotation.
 - If neither applies, leave that detail out and publish the rest of the page. Ask in the PR only when the missing detail blocks the page.
 
-After editing a guide that the in-game Help pins (`WIKI_REVIEWED_GUIDES` in Civ13's `scripts/player_help_bridge.py`), note in the PR that Civ13 needs a re-pin: `python3 scripts/agent_preflight.py wiki-pins --wiki-root <this checkout> --write` in Civ13.
+In-game Player Help reads the guides listed in `WIKI_GUIDES` in `scripts/player_help_bridge.py` straight from `wiki/src/` in the same commit, so a guide edit reaches Help with the next server update and needs no re-pin. Ship a player-facing game change and its guide in the same Civ13 PR when you can.
 
 Keep availability evidence and editorial decisions in the PR or private task record. Published guides should describe the current game directly, without source/version banners or unreleased-feature notices. Preserve unrelated work and follow the repository's existing build and PR workflow.
 
 ## Skills
 
-Step-by-step procedures live in `.agents/skills/<name>/SKILL.md`. Open the file
-by its link when its trigger matches; some clients only run a skill as `/name`.
-
-| Skill | Use when |
-| --- | --- |
-| [`wiki-deepseek-flash`](.agents/skills/wiki-deepseek-flash/SKILL.md) | You are DeepSeek V4.1 Flash (for example in Freebuff): read it at the start of every task |
-| [`wiki-guide-edit`](.agents/skills/wiki-guide-edit/SKILL.md) | Adding or changing any page under `src/` or the navigation |
+The procedure for any page under `src/` or the navigation is the repository
+skill [`civ13-wiki-guides`](../.agents/skills/civ13-wiki-guides/SKILL.md).
