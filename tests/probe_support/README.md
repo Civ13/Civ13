@@ -21,6 +21,10 @@ with client_desktop.ClientDesktop.from_args(args) as desk:
   and taskbar-less while still hidden, parked past the right edge of all
   monitors, and never activated. Captures use PrintWindow, which reads the
   parked window. "Maximised" means the primary screen's size, still parked.
+  One limit: changes to another program's window land only when it is free,
+  so as Dream Seeker first opens, its main window can be on screen for about a
+  tenth of a second before it is parked (measured on the maintainer's PC). It
+  never gets a taskbar button or focus after that.
 - `hidden`: a separate, never-shown desktop. Dream Seeker skips plane masters
   and render targets there, which is how Civ13 draws its map, so the map comes
   out wrong (white or flat). Use it only for checks that do not look at what the

@@ -25,7 +25,8 @@ draws, use the first of these that fits:
 1. **Out of sight on the desktop (preferred).** Start the client through
    `tests/probe_support/client_desktop.py` (see its README). Its default
    `offscreen` mode keeps every client window transparent, taskbar-less and
-   parked off the monitors, and draws exactly what a player sees. Its
+   parked off the monitors, and draws exactly what a player sees (the main
+   window can flash on screen for about a tenth of a second as it opens). Its
    `hidden` mode (a separate Windows desktop) shows nothing at all but skips
    plane masters and render targets, so use it only for checks that do not look
    at the map. Close the `ClientDesktop` at the end of each step so the client

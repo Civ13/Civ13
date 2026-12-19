@@ -338,7 +338,7 @@ class ClientDesktop:
             _u32.SetWindowLongW(hwnd, -20, wanted)
         if _u32.IsIconic(hwnd):
             _u32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE: minimised windows stop drawing
-        flags = 0x0010 | 0x0004 | 0x0020  # NOACTIVATE | NOZORDER | FRAMECHANGED
+        flags = 0x0010 | 0x0004 | 0x0020 | 0x4000  # NOACTIVATE | NOZORDER | FRAMECHANGED | ASYNCWINDOWPOS: never wait on the client
         if not (width and height):
             flags |= 0x0001  # NOSIZE
         _u32.SetWindowPos(hwnd, None, self._park[0], self._park[1], width or 0, height or 0, flags)
@@ -372,7 +372,11 @@ class ClientDesktop:
         dialogs and error boxes) off-screen. Dream Seeker creates its windows
         hidden, then resets their styles and shows them maximised onto a monitor
         whatever position it was given. A WinEvent hook catches each window as it
-        is created, restyled into place or shown, and a fast poll backs it up."""
+        is created, restyled into place or shown, and a fast poll backs it up.
+        Changes to another process's window land only when its thread is free,
+        and Dream Seeker pulls a skin position off every monitor back on, so the
+        main frame can still be on screen for about a tenth of a second as it
+        first opens (seen on BYOND 516.1690). After that it stays parked."""
         @_WINEVENT
         def on_event(_hook, _event, hwnd, id_object, id_child, _thread, _time):
             if hwnd and id_object == 0 and id_child == 0 and self._keeping:
