@@ -741,7 +741,7 @@
 		if (recipe_skill_short(H, recipe))
 			secondary_refund(H)
 			return
-	else if (findtext(recipe.title, "arquebus") || findtext(recipe.title, "matchlock musket"))
+	else if (findtext(recipe.title, "arquebus") || findtext(recipe.title, "matchlock musket") || findtext(recipe.title, "caliver") || findtext(recipe.title, "istinggar") || findtext(recipe.title, "hinawaju") || findtext(recipe.title, "matchlock pistol") || findtext(recipe.title, "matchlock handgonne") || findtext(recipe.title, "huochai shouqiang") || findtext(recipe.title, "bajozutsu"))
 		if (recipe_skill_short(H, recipe))
 			secondary_refund(H)
 			return

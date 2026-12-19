@@ -22,7 +22,7 @@ var/global/list/recipe_skill_table = recipe_skill_needs_table()
 	list("crafting", 1.1, list("locked large stone double doors", "locked large sandstone double doors", "locked large lead double doors", "locked large copper double doors", "locked large bronze double doors", "locked large silver double doors", "locked large gold double doors", "locked large bone double doors")),
 	list("crafting", 1.1, list("locked wooden privacy door")),
 	list("crafting", 1.1, list("unlocked iron door", "unlocked large iron double doors")),
-	list("crafting", 1.55, list("arquebus", "matchlock musket")),
+	list("crafting", 1.55, list("arquebus", "matchlock musket", "caliver", "istinggar", "hinawaju", "matchlock pistol", "matchlock handgonne", "huochai shouqiang", "bajozutsu")),
 	list("crafting", 1.55, list("monumental stone pillar", "monumental ominous statue of the deep-one", "monumental ominous statue of the evil-one", "monumental ominous statue of the outsider", "monumental stone buddha", "monumental saint statue")),
 	list("crafting", 1.55, list("locked reinforced large steel double doors")),
 	list("crafting", 1.25, list("fire lance")),

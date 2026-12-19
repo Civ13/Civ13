@@ -374,3 +374,43 @@
 	attachment_slots = ATTACH_IRONSIGHTS
 	ammo_type = /obj/item/ammo_casing/blunderbuss
 	accuracy = 6
+/obj/item/weapon/gun/projectile/flintlock/musket/arquebus
+	name = "flintlock arquebus"
+	desc = "An old arquebus stock fitted with a flintlock, lighter than a full musket."
+	icon_state = "flintlock_arquebus"
+	weight = 5.0
+
+/obj/item/weapon/gun/projectile/flintlock/musket/arquebus/forkrest
+	name = "rested flintlock arquebus"
+	desc = "A flintlock arquebus with a forked rest to prop the barrel on. Steadier to aim, slower to carry."
+	icon_state = "flintlock_arquebus_forkrest"
+	accuracy = 5
+	move_delay = 6
+
+/obj/item/weapon/gun/projectile/flintlock/musket/miquelet
+	name = "miquelet musket"
+	desc = "A musket with the Spanish miquelet lock, its mainspring on the outside of the plate."
+	icon_state = "miquelet_musket"
+
+/obj/item/weapon/gun/projectile/flintlock/musketoon/miquelet
+	name = "miquelet musketoon"
+	desc = "A short musket with the Spanish miquelet lock. Compact and quick to bring up, less accurate."
+	icon_state = "miquelet_musketoon"
+
+/obj/item/weapon/gun/projectile/flintlock/musketoon/dragoon
+	name = "dragoon musketoon"
+	desc = "A short cavalry musket that a mounted soldier can fire from the saddle."
+	icon_state = "cavalry_dragoon"
+
+/obj/item/weapon/gun/projectile/flintlock/pistol/harpersferry
+	name = "Harpers Ferry pistol"
+	desc = "A sturdy military flintlock pistol with a brass-capped grip."
+	icon_state = "harperferry1805_flintlockpistol"
+
+/obj/item/weapon/gun/projectile/flintlock/pistol/doublebarrel
+	name = "double-barrel flintlock pistol"
+	desc = "A flintlock pistol with two barrels side by side. It holds two shots but is heavier."
+	icon_state = "flintlock_doublebarrelpistol"
+	max_shells = 2
+	weight = 3.2
+	load_delay = 90

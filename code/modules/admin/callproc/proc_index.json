@@ -7026,6 +7026,8 @@
 "/obj/item/animal_tack:fits_animal": ["mob/living/simple_animal/animal", "Returns TRUE when this tack fits the animal. FALSE by default."],
 "/obj/item/bee_smoker:burn_down": ["generation", "Burns down one load of fuel in the smoker, going out when none remain."],
 "/obj/item/bee_smoker:light": ["mob/user", "Lights the smoker for user, which smokes for a while."],
+"/obj/item/blackpowder_part/stock:choose_pattern": ["mob/living/human/H", "Asks H which pattern to finish the gun as. Returns its type, or null when H cancels."],
+"/obj/item/blackpowder_part/stock:patterns": ["", "Returns the finished guns this stock can be made into, by pattern name."],
 "/obj/item/blueprint/gun:export_code": ["mob/user", "Shows user the shareable design code of this blueprint, if it is a whole design."],
 "/obj/item/breeders_notebook:read_strain": ["datum/D, mob/user", "Notes the strain traits of D into the notebook for user. Returns FALSE if not allowed."],
 "/obj/item/butyl_stopper:seal_bottle": ["obj/item/weapon/reagent_containers/container", "Seals an open bottle with the butyl stopper. Returns TRUE when sealed."],
