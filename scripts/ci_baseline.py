@@ -3533,7 +3533,8 @@ SUITES = {
         'icons/obj/furniture_upholstery.dmi', 'tests/primitive_woodworking/source_adapter.py',
         'code/modules/persistence/functions.dm', 'code/modules/reagents/reagent_containers/food.dm'),
         'shared_paths': ('code/game/objects/structures/table.dm', 'code/game/objects/structures/table_rack.dm',
-                         'icons/obj/objects.dmi', 'icons/obj/structures.dmi', 'tools/dmi/__init__.py')},
+                         'icons/obj/objects.dmi', 'icons/obj/structures.dmi', 'tools/dmi/__init__.py'),
+        'timeout': 120},  # ran 29.8 s against the 30 s default on 2026-12-19
     'dictionary': {'files': ('tests/dictionary_era/test_sources.py',
                              'tests/dictionary_era/test_slang_content.py',
                              'tests/dictionary_era/test_corpus.py'), 'paths': (

@@ -1129,7 +1129,7 @@ The bench repairs **25 condition** at a cost of **1 maximum condition**, taking 
 
 ### Matchlocks, arquebuses and handcannons ( Late Medieval )
 
-This covers the matchlock musket, Jezail, tanegashima, arquebus, handcannon and fire lance.
+This covers the matchlock musket and its patterns (caliver, istinggar, matchlock arquebus, musketoon and matchlock pistols), the Jezail, tanegashima, hinawaju, bajozutsu, arquebus, handcannon and fire lance.
 
 1. Add **Gunpowder**
 
@@ -1141,7 +1141,7 @@ This covers the matchlock musket, Jezail, tanegashima, arquebus, handcannon and 
 
 3. **Fire**
 
-   The matchlock musket and tanegashima fire normally once loaded. The Jezail, arquebus, handcannon and fire lance fire when you touch them with a lit torch.
+   The matchlock musket, tanegashima and their patterns fire normally once loaded. The Jezail, arquebus, handcannon and fire lance fire when you touch them with a lit torch.
 
 ### Flintlocks ( Early Modern )
 
