@@ -24,6 +24,7 @@
 	var/tmp/turning_to = 0
 	var/tmp/turn_held_for_save = FALSE // The crew was told a turn waits for a save.
 	var/tmp/list/path_markers = list()
+	var/tmp/path_warned = 0 // People mark_path() last warned to get clear.
 	var/tmp/sailing_at = 0       // The telegraph step the running timer was set for.
 	var/tmp/tiles_since_burn = 0 // Tiles glided since her drives last paid.
 	// How many times faster than the sea she makes her way. A battle map sets
@@ -166,6 +167,7 @@
 	// A hull that glides is seen coming, so its water is not marked; anyone in her way is still warned.
 	var/marks = !glides()
 	. = 0
+	path_warned = 0
 	for (var/turf/D in dest)
 		if ((O && D.z != O.z) || (D in mine))
 			continue
@@ -173,6 +175,7 @@
 		if (marks)
 			path_markers += new /obj/effect/vessel_path(D)
 		for (var/mob/living/M in D)
+			path_warned++
 			if (M.client)
 				to_chat(M, SPAN_DANGER("The [name] is about to move over you. Get clear!"))
 
@@ -303,7 +306,8 @@
 		return FALSE
 	mark_path(box[1], box[2], heading)
 	turning_to = heading
-	addtimer(CALLBACK(src, PROC_REF(finish_turn)), turn_time())
+	// A gliding hull is seen coming round: with nobody in the water she sweeps, she comes about at once instead of holding her course for the warning.
+	addtimer(CALLBACK(src, PROC_REF(finish_turn)), (glides() && !path_warned) ? world.tick_lag : turn_time())
 	return TRUE
 
 // How long she takes to come about once the order is given: the warning for

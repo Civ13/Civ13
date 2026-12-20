@@ -49,7 +49,9 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 	var/obj/effect/sun_tree_shadow/want = null
 	if (holder && sun_tree_angles)
 		want = sun_silhouette_shadow_image(icon, icon_state, sun_tree_angles)
-		if (want && (holder != src || (locate(/obj/structure/vehicleparts/frame) in get_turf(holder))))
+		// Over a deck (a ship's frames or a built hull's planks) it is drawn above the deck, or the deck covers it.
+		var/turf/at = get_turf(holder)
+		if (want && (holder != src || (locate(/obj/structure/vehicleparts/frame) in at) || (locate(/obj/covers) in at)))
 			want = sun_mast_deck_shadow(want)
 		// A mast drawn turned with her deck casts its turned outline.
 		var/matrix/T = holder.transform

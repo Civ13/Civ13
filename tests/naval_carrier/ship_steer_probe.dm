@@ -106,11 +106,25 @@ var/naval_runtime_error = FALSE
 	naval_check(point_of_sail_angle(90, EAST) == SAIL_POINT_BEATING && point_of_sail_angle(270, EAST) == SAIL_POINT_RUNNING && point_of_sail_angle(225, EAST) == SAIL_POINT_BROAD, "points of sail by degrees")
 	naval_check(sail_step_time(S, NORTH, heading) > sail_step_time(S, NORTH), "close-hauled on her heading is slower than the beam reach her facing would give")
 
+	// One rigid turn takes the new picture back to the old: a quarter turn on her tiles, leaning 15 then -15 about her middles.
+	var/list/Q = turn_swing_lean_pivot(10, 10, -90, list(15, 11, 12), list(-15, 12, 11))
+	var/list/p_new = list(13.5, 9.25)
+	var/list/unleaned = turn_swing_point(p_new[1], p_new[2], 12, 11, -15)
+	var/list/old_tile = turn_swing_point(unleaned[1], unleaned[2], 10, 10, 90)
+	var/list/p_old = turn_swing_point(old_tile[1], old_tile[2], 11, 12, -15)
+	var/list/swung = Q ? turn_swing_point(p_new[1], p_new[2], Q[1], Q[2], -Q[3]) : list(0, 0)
+	naval_check(Q && Q[3] == -60 && abs(swung[1] - p_old[1]) < 0.001 && abs(swung[2] - p_old[2]) < 0.001, "the lean swing's pivot takes each point of the new picture back to the old ([Q ? Q[3] : null] degrees)")
 	// ---- Past 45 degrees ----
 	ticks = 0
+	var/lean_before = S.steer_tilt
 	while (S.dir == NORTH && ticks < 300)
+		lean_before = S.steer_tilt
 		ticks++
 		steer_sail(S, 1)
+	// The picture swings from the lean she had to the one she has once round, at her own rate, not a snap or a spin.
+	naval_check(turn_swing_last && turn_swing_last[3] == -90 + lean_before - S.steer_tilt && lean_before > 0, "coming round she swings from her old lean to her new one ([lean_before] to [S.steer_tilt], swing [turn_swing_last ? turn_swing_last[3] : null])")
+	naval_check(S.steer_swing_time > turn_swing_time(S.maxdist) && S.steer_swing_until > world.time, "the swing takes her own time to turn, longer than a square turn's ([S.steer_swing_time] ds)")
+	naval_check(S.steer_drawn && S.steer_tilt, "her new lean is drawn as the swing starts, not snapped on after it")
 	naval_check(S.dir == EAST && !S.offset_turn && S.steer_angle() > 45 && S.steer_angle() < 70, "past 45 degrees her body makes its quarter turn at once ([S.dir], [S.steer_angle()], held [S.offset_turn])")
 	naval_check(!QDELETED(port_rail) && port_rail.dir == NORTH, "her port gunwale turns with her and runs along her port side again ([port_rail.dir])")
 
