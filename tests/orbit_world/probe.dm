@@ -1283,6 +1283,7 @@ var/global/orbit_failures = 0
 			rocks_in = FALSE
 	orbit_check("a sky has three to six far-off rocks, each a mover carrying a body that spins at its own speed, on the sky's masked plane and never in the way of a click", "[rock_holder.bodies.len >= 3 && rock_holder.bodies.len <= 6 ? 1 : 0]|[rocks_in ? 1 : 0]|[rock_holder.mouse_opacity]", "1|1|0")
 	orbit_check("the rocks turn against the heading with the stars", orbit_sky_matrix_text(orbit_sky_rocks_matrix(90)), "0,-1,0,1,0,0")
+	orbit_check("the rock holder draws its rocks as one picture, so its turn reaches them", "[(rock_holder.appearance_flags & KEEP_TOGETHER) ? 1 : 0]", "1")
 	var/started = rock_holder.drift_on(672, 480)
 	var/again = rock_holder.drift_on(672, 480)
 	var/obj/screen/orbit_sky_rock/first_rock = rock_holder.bodies[1]
