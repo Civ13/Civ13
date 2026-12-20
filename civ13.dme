@@ -219,6 +219,7 @@
 #include "code\datums\titlecard.dm"
 #include "code\datums\vote.dm"
 #include "code\datums\lazy_ref.dm"
+#include "code\datums\repository.dm"
 #include "code\datums\weakref.dm"
 #include "code\datums\win_condition.dm"
 #include "code\datums\world_topic.dm"
