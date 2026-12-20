@@ -14,6 +14,9 @@
 	var/tmp/human_subtile_glide_owned = FALSE
 	var/tmp/human_subtile_previous_glide = 0
 	var/tmp/human_subtile_applied_glide = 0
+	// Set while a clientless body draws its whole-tile steps as slides (human_tile_step_slide).
+	var/tmp/human_tile_slide_owned = FALSE
+	var/tmp/human_tile_slide_previous_movement = SLIDE_STEPS
 	var/tmp/client/human_subtile_visual_owner
 	// Start of a held-key continuation: the previous step's deadline.
 	var/tmp/human_subtile_chain_start
@@ -68,6 +71,7 @@
 /// Sets the mob's glide size to match a sub-tile move of the given duration and direction.
 /mob/living/human/proc/human_subtile_update_visuals(duration, direction, client/owner, distance = 32)
 	release_carriage_glide()
+	human_tile_slide_release()
 	if (owner && human_subtile_visual_owner && human_subtile_visual_owner != owner)
 		human_subtile_visual_owner.human_subtile_release_visuals()
 	if (!human_subtile_glide_owned)
@@ -173,6 +177,33 @@
 		C.pixel_w = draw_x
 		C.pixel_z = draw_y
 		animate(C, pixel_w = 0, pixel_z = 0, time = time)
+
+// A whole-tile step drawn as a slide, for bodies with no client (agent and
+// NPC walking). Dream Seeker 516.1693 does not glide whole-tile steps at all
+// (measured 2026-12-20 with tests/human_subtile/glide_probe), so the body
+// jumped the tile and stood still until its next step. The body is drawn back
+// where it stood and animated forward over the step's time, as free movement
+// pulses are (human_subtile_smooth_pulse). NO_STEPS keeps the engine's own
+// one-tick jump from adding to the drawn offset.
+/// Gives back the engine step drawing the tile slide turned off, once a client drives the body.
+/mob/living/human/proc/human_tile_slide_release()
+	if (!human_tile_slide_owned)
+		return
+	human_tile_slide_owned = FALSE
+	if (animate_movement == NO_STEPS)
+		animate_movement = human_tile_slide_previous_movement
+
+/// Draws a whole-tile step of dx, dy pixels by this clientless body as a slide over time.
+/mob/living/human/proc/human_tile_step_slide(dx, dy, time)
+	if (client || (!dx && !dy))
+		return
+	if (!human_tile_slide_owned)
+		human_tile_slide_previous_movement = animate_movement
+		human_tile_slide_owned = TRUE
+	animate_movement = NO_STEPS
+	pixel_w = -dx
+	pixel_z = -dy
+	animate(src, pixel_w = 0, pixel_z = 0, time = time)
 
 /datum/human_subtile_pulse
 	should_save = FALSE
