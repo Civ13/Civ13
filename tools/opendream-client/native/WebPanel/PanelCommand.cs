@@ -29,16 +29,18 @@ public static class PanelCommand {
         var (action, id, explicitRoot) = Parse(args);
         var root = explicitRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Civ13");
         var settings = PanelSettings.Load(root);
-        if (settings == null) {
-            output.WriteLine($"Web panel: no {PanelSettings.FileName} in {root}. It is off until you create one, for example:");
-            output.WriteLine("  {\"schema\": 1, \"bind\": \"192.168.1.8\", \"lan_cidr\": \"192.168.1.0/24\", \"port\": 8443}");
-            output.WriteLine("bind is this PC's home network address (ipconfig, IPv4 Address); lan_cidr is its home subnet.");
+        var stateDir = PanelSettings.StateDir(root);
+        if (settings == null && action is not ("devices" or "revoke")) {
+            output.WriteLine($"Web panel: {PanelSettings.FileName} in {root} turns it off. Delete the file (or set \"enabled\": true) to turn it on.");
             return 2;
         }
-        var stateDir = PanelSettings.StateDir(root);
+        if (settings is { Homes.Count: 0 } && action is not ("devices" or "revoke")) {
+            output.WriteLine("Web panel: this PC is not on a home network now (no Wi-Fi or Ethernet adapter with a private address and a router).");
+            return 2;
+        }
         switch (action) {
             case "pair": {
-                var (_, authority, created) = PanelCertificates.Ensure(stateDir, settings.Bind, DateTimeOffset.UtcNow);
+                var (_, authority, created) = PanelCertificates.Ensure(stateDir, settings!.Addresses, DateTimeOffset.UtcNow);
                 var code = PanelDevices.StartPairing(stateDir, DateTimeOffset.UtcNow);
                 output.WriteLine("Pairing code (5 minutes, 5 tries): " + code[..4] + " " + code[4..]);
                 output.WriteLine("On the phone, on the home Wi-Fi, with the panel running:");
@@ -48,6 +50,7 @@ public static class PanelCommand {
                 output.WriteLine("     Android: Settings > Security > Encryption & credentials > Install a certificate > CA certificate.");
                 output.WriteLine("     Its SHA-256 fingerprint: " + PanelCertificates.Fingerprint(authority));
                 output.WriteLine("  2. Open " + settings.Origin + " and enter the code.");
+                foreach (var other in settings.Origins.Skip(1)) output.WriteLine("     (On another home network of this PC: " + other + ")");
                 return 0;
             }
             case "devices": {
@@ -66,16 +69,16 @@ public static class PanelCommand {
             output.WriteLine("Web panel: host.json in " + root + " has no server control, so there is nothing to show.");
             return 2;
         }
-        var (certificate, authorityDer, made) = PanelCertificates.Ensure(stateDir, settings.Bind, DateTimeOffset.UtcNow);
+        var (certificate, authorityDer, made) = PanelCertificates.Ensure(stateDir, settings!.Addresses, DateTimeOffset.UtcNow);
         using (certificate) {
             var backend = new PanelBackend(host, stateDir, log: output);
             var server = new PanelServer(settings, stateDir, certificate, authorityDer, backend, log: output);
-            output.WriteLine("Web panel on " + settings.Origin + " for " + settings.Network + "/" + settings.PrefixLength + ". Ctrl+C stops it; servers keep running.");
+            output.WriteLine("Web panel on " + string.Join(", ", settings.Origins) + " (" + settings.Describe + "). Ctrl+C stops it; servers keep running.");
             if (made) output.WriteLine("A new panel certificate was made. Phones must install the new one (run --web-panel --pair for the steps).");
-            output.WriteLine("Windows Firewall, once, from an administrator prompt:");
-            output.WriteLine($"  netsh advfirewall firewall add rule name=\"Civ13 launcher panel\" dir=in action=allow protocol=TCP localport={settings.Port}-{settings.SetupPort} remoteip={settings.Network}/{settings.PrefixLength} profile=private");
+            output.WriteLine("If Windows asks whether Civ13 may use the network, allow private networks. Or once, from an administrator prompt:");
+            output.WriteLine("  " + settings.FirewallCommand);
             output.WriteLine("Pair a phone: Civ13.exe --web-panel --pair (in another window).");
-            await server.Run(cancel);
+            await Task.WhenAll(server.Run(cancel), server.Follow(() => PanelSettings.Load(root), cancel));
         }
         return 0;
     }

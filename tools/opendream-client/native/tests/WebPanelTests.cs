@@ -29,18 +29,18 @@ static class WebPanelTests {
         await Board(root);
         await Actions(root);
         await Https(root);
-        Console.WriteLine($"PASS web panel: {assertions} assertions; home-subnet settings, single-address CA with discarded key, pairing codes/tries/revoke, strict request parsing, origin/host/cookie checks, certificate download only while pairing, status allowlist, cached board, phone actions (offer rules, Gateway hour, confirm, replay, expiry, busy, desktop-only refusals, unsaved deploy, bot, ack, interrupted receipts), loopback HTTPS.");
+        Console.WriteLine($"PASS web panel: {assertions} assertions; home-subnet settings, automatic home networks, multi-address CA with discarded key, pairing codes/tries/revoke, strict request parsing, origin/host/cookie checks, certificate download only while pairing, status allowlist, cached board, phone actions (offer rules, Gateway hour, confirm, replay, expiry, busy, desktop-only refusals, unsaved deploy, bot, ack, interrupted receipts), loopback HTTPS.");
         return assertions;
     }
 
-    private static PanelSettings Home => PanelSettings.Parse("""{"schema":1,"bind":"192.168.1.8","lan_cidr":"192.168.1.0/24","port":8443}""");
+    private static PanelSettings Home => PanelSettings.Parse("""{"schema":1,"bind":"192.168.1.8","lan_cidr":"192.168.1.0/24","port":8443}""")!;
 
     private static void Settings() {
         var home = Home;
         Require(home.Origin == "https://192.168.1.8:8443" && home.SetupPort == 8444 && home.CertificateAddress == "http://192.168.1.8:8444/ca.cer", "settings addresses");
         Require(home.Admits(IPAddress.Parse("192.168.1.77")) && home.Admits(IPAddress.Parse("192.168.1.77").MapToIPv6()), "home peer admitted");
         Require(!home.Admits(IPAddress.Parse("192.168.2.77")) && !home.Admits(IPAddress.Parse("8.8.8.8")) && !home.Admits(IPAddress.IPv6Loopback) && !home.Admits(null), "outside peer refused");
-        Require(PanelSettings.Parse("""{"schema":1,"bind":"10.0.5.2","lan_cidr":"10.0.0.0/16","port":9000}""").Admits(IPAddress.Parse("10.0.200.1")), "10/16 home subnet");
+        Require(PanelSettings.Parse("""{"schema":1,"bind":"10.0.5.2","lan_cidr":"10.0.0.0/16","port":9000}""")!.Admits(IPAddress.Parse("10.0.200.1")), "10/16 home subnet");
         Rejects("""{"schema":1,"bind":"8.8.8.8","lan_cidr":"8.8.8.0/24","port":8443}""", "public subnet");
         Rejects("""{"schema":1,"bind":"0.0.0.0","lan_cidr":"192.168.1.0/24","port":8443}""", "wildcard bind");
         Rejects("""{"schema":1,"bind":"192.168.2.8","lan_cidr":"192.168.1.0/24","port":8443}""", "bind outside the subnet");
@@ -52,6 +52,38 @@ static class WebPanelTests {
         Rejects("""{"schema":1,"bind":"192.168.1.8","lan_cidr":"192.168.1.0/24","port":65535}""", "no room for the setup port");
         Rejects("""{"schema":1,"bind":"192.168.1.8","lan_cidr":"192.168.1.0/24","port":8443,"public":true}""", "unknown setting");
         Rejects("""{"schema":2,"bind":"192.168.1.8","lan_cidr":"192.168.1.0/24","port":8443}""", "future schema");
+        Rejects("""{"schema":1,"bind":"192.168.1.8","port":8443}""", "bind without lan_cidr");
+        Rejects("""{"schema":1,"enabled":"no"}""", "enabled must be a boolean");
+        Require(!home.Automatic && home.FirewallCommand.Contains("localport=8443-8444 remoteip=localsubnet profile=private"), "one firewall rule for the home subnets");
+
+        // No setup (Val 2026-12-20): no file or a file without an address means automatic on 8443; enabled false turns it off.
+        Require(PanelSettings.Parse("""{"schema":1}""") is { Automatic: true, Port: 8443, Homes.Count: 0 }, "schema-only file is automatic");
+        Require(PanelSettings.Parse("""{"schema":1,"port":9000}""") is { Automatic: true, Port: 9000 }, "automatic on another port");
+        Require(PanelSettings.Parse("""{"schema":1,"enabled":false}""") == null && PanelSettings.Parse("""{"schema":1,"enabled":true}""") is { Automatic: true }, "enabled switch");
+        PanelSettings.PanelAdapter Adapter(string address, int prefix, bool gateway = true) => new(IPAddress.Parse(address), prefix, gateway);
+        var homes = PanelSettings.Discover([
+            Adapter("192.168.0.17", 24), Adapter("172.29.80.1", 20, gateway: false), Adapter("10.2.3.4", 8), Adapter("8.8.4.4", 24),
+            Adapter("192.168.0.17", 24), Adapter("192.168.5.0", 24), Adapter("100.64.1.2", 10), Adapter("192.168.9.9", 32)]);
+        Require(homes.Count == 2 && homes[0] == new PanelHome(IPAddress.Parse("192.168.0.17"), IPAddress.Parse("192.168.0.0"), 24), "home Wi-Fi found first");
+        Require(homes[1] == new PanelHome(IPAddress.Parse("10.2.3.4"), IPAddress.Parse("10.2.0.0"), 16), "a /8 office network narrowed to the /16 around this PC");
+        var root = Path.Combine(Path.GetTempPath(), "panel-settings-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try {
+            var auto = PanelSettings.Load(root, () => [Adapter("192.168.0.17", 24), Adapter("10.2.3.4", 16)])!;
+            Require(auto.Automatic && auto.Origin == "https://192.168.0.17:8443" && auto.Origins.SequenceEqual(["https://192.168.0.17:8443", "https://10.2.3.4:8443"])
+                && auto.CertificateAddress == "http://192.168.0.17:8444/ca.cer" && PanelSettings.Enabled(root), "no file: on, on every home network");
+            Require(auto.Admits(IPAddress.Parse("10.2.200.1")) && auto.Admits(IPAddress.Parse("192.168.0.40")) && !auto.Admits(IPAddress.Parse("172.29.80.5")), "peers of every home admitted, others not");
+            Require(auto.HomeFor("10.2.3.4:8443", IPAddress.Parse("10.2.9.9"), false)?.Bind.ToString() == "10.2.3.4"
+                && auto.HomeFor("10.2.3.4:8443", IPAddress.Parse("192.168.0.40"), false) == null
+                && auto.HomeFor("192.168.0.17:8444", IPAddress.Parse("192.168.0.40"), true) != null
+                && auto.HomeFor("192.168.0.17:8444", IPAddress.Parse("192.168.0.40"), false) == null, "Host must be the address of the peer's own home");
+            Require(PanelSettings.Load(root, () => [])!.Homes.Count == 0, "no home network found");
+            File.WriteAllText(Path.Combine(root, PanelSettings.FileName), """{"schema":1,"enabled":false}""");
+            Require(PanelSettings.Load(root) == null && !PanelSettings.Enabled(root), "turned off by the file");
+            File.WriteAllText(Path.Combine(root, PanelSettings.FileName), """{"schema":1,"bind":"192.168.0.17","lan_cidr":"192.168.0.0/24","port":8443}""");
+            Require(PanelSettings.Load(root, () => [Adapter("10.2.3.4", 16)]) is { Automatic: false, Homes.Count: 1 } fixedHome && fixedHome.Origin == "https://192.168.0.17:8443",
+                "a fixed address in the file keeps working (hosts set up before 2.3)");
+        } finally { Directory.Delete(root, true); }
     }
 
     private static void Certificates(string root) {
@@ -76,6 +108,21 @@ static class WebPanelTests {
         using (moved) Require(movedMade && !newAuthority.SequenceEqual(authority), "a new address makes a new authority");
         var (late, _, renewed) = PanelCertificates.Ensure(dir, IPAddress.Parse("192.168.1.20"), now + TimeSpan.FromDays(790));
         using (late) Require(renewed, "a certificate near expiry is renewed");
+
+        // Several home networks: one certificate names them all, and its authority is limited to exactly those.
+        IPAddress[] both = [IPAddress.Parse("192.168.0.17"), IPAddress.Parse("10.2.3.4")];
+        var (multi, multiAuthority, multiMade) = PanelCertificates.Ensure(dir, both, now);
+        using (multi) {
+            var names = multi.Extensions.OfType<X509SubjectAlternativeNameExtension>().Single().EnumerateIPAddresses().ToArray();
+            Require(multiMade && names.Length == 2 && names.Contains(both[0]) && names.Contains(both[1]), "server certificate names every home address");
+            using var ca = new X509Certificate2(multiAuthority);
+            var constraint = ca.Extensions.Cast<X509Extension>().Single(extension => extension.Oid?.Value == "2.5.29.30").RawData.AsSpan();
+            Require(constraint.IndexOf((byte[])[192, 168, 0, 17, 255, 255, 255, 255]) >= 0 && constraint.IndexOf((byte[])[10, 2, 3, 4, 255, 255, 255, 255]) >= 0,
+                "authority limited to the home addresses");
+            Require(Trusted(multi, multiAuthority), "multi-address server chains to its authority");
+        }
+        var (kept, keptAuthority, keptMade) = PanelCertificates.Ensure(dir, [both[0]], now);
+        using (kept) Require(!keptMade && keptAuthority.SequenceEqual(multiAuthority), "an adapter going away keeps the certificate (phones need not reinstall)");
     }
 
     private static bool Trusted(X509Certificate2 server, byte[] authorityDer) {
@@ -189,6 +236,18 @@ static class WebPanelTests {
         Require((await server.Respond(Request("GET", "/ca.cer", host: "evil:8444"), false)).Status == 404, "setup port checks Host");
         for (var i = 0; i < 9; i++) await server.Respond(Request("POST", "/api/pair", origin: Home.Origin, body: """{"code":"1","name":"x"}"""), true);
         Require((await server.Respond(Request("POST", "/api/pair", origin: Home.Origin, body: pairBody), true)).Status == 429, "pairing tries limited per minute");
+
+        // Automatic settings with two home networks: each answers only for its own peers, with its own origin.
+        var wifi = new PanelHome(IPAddress.Parse("192.168.1.8"), IPAddress.Parse("192.168.1.0"), 24);
+        var wired = new PanelHome(IPAddress.Parse("10.2.3.4"), IPAddress.Parse("10.2.0.0"), 16);
+        var multi = new PanelServer(new PanelSettings([wifi, wired], 8443, true), Path.Combine(root, "panel-routing-multi"), null!, ca, new FakeBackend(), () => now);
+        var wiredPeer = IPAddress.Parse("10.2.9.9");
+        Require((await multi.Respond(Request("GET", "/", wiredPeer, host: "10.2.3.4:8443"), true)).Status == 200, "second home network served");
+        Require((await multi.Respond(Request("GET", "/", wiredPeer, host: "192.168.1.8:8443"), true)).Status == 421, "a peer may not use another home's address");
+        Require((await multi.Respond(Request("POST", "/api/pair", wiredPeer, host: "10.2.3.4:8443", origin: "https://192.168.1.8:8443", body: pairBody), true)).Status == 403,
+            "origin must be the address the page was opened on");
+        multi.Update(new PanelSettings([wifi], 8443, true), null!, ca);
+        Require((await multi.Respond(Request("GET", "/", wiredPeer, host: "10.2.3.4:8443"), true)).Status == 403, "a home network that went away is no longer served");
     }
 
     private static void Projection() {

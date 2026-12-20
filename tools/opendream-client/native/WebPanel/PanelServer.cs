@@ -29,8 +29,42 @@ public sealed record PanelResponse(int Status, string ContentType, byte[] Body, 
 // headers (8 KiB) and bodies (1 KiB), a 10 second budget per connection, at most 16 connections at once. Peers outside
 // the home subnet are dropped before the TLS handshake. Every answer carries a strict Content-Security-Policy.
 // The plain-HTTP setup port serves only the panel's public authority certificate, and only while a pairing code is open.
+// Automatic settings listen on every adapter but answer only on a current home address, for a peer in that home's
+// subnet; Update swaps in new homes and a new certificate when the adapters change, without dropping the listeners.
 public sealed class PanelServer(PanelSettings settings, string stateDir, X509Certificate2 certificate, byte[] authorityDer,
         IPanelBackend backend, Func<DateTimeOffset>? clock = null, TextWriter? log = null) {
+    private sealed record Current(PanelSettings Settings, X509Certificate2 Certificate, byte[] AuthorityDer);
+    private Current current = new(settings, certificate, authorityDer);
+
+    public PanelSettings Settings => Volatile.Read(ref current).Settings;
+
+    public static readonly TimeSpan FollowEvery = TimeSpan.FromSeconds(30);
+
+    // For automatic settings: reads the adapters every 30 seconds and, when the home addresses change, makes sure the
+    // certificate covers them (a new one only for an address it does not cover yet) and answers on the new set.
+    public async Task Follow(Func<PanelSettings?> reload, CancellationToken cancel) {
+        if (!Settings.Automatic) return;
+        while (!cancel.IsCancellationRequested) {
+            try { await Task.Delay(FollowEvery, cancel); } catch (OperationCanceledException) { return; }
+            try {
+                if (reload() is not { Automatic: true } next) continue;
+                var was = Settings;
+                if (next.Addresses.SequenceEqual(was.Addresses)) continue;
+                if (next.Homes.Count == 0) { Update(next, Volatile.Read(ref current).Certificate, Volatile.Read(ref current).AuthorityDer); log?.WriteLine("Panel: no home network now; waiting for one."); continue; }
+                var (fresh, der, made) = PanelCertificates.Ensure(stateDir, next.Addresses, now());
+                Update(next, fresh, der);
+                log?.WriteLine("Panel: now on " + string.Join(", ", next.Origins) + "." + (made ? " A new certificate was made: phones install the new one when they pair again." : ""));
+            } catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException
+                    or InvalidDataException or JsonException) {
+                log?.WriteLine("Panel: could not follow the network change: " + error.Message);
+            }
+        }
+    }
+
+    // New homes (and the certificate that covers them) for automatic settings.
+    public void Update(PanelSettings next, X509Certificate2 nextCertificate, byte[] nextAuthorityDer) =>
+        Volatile.Write(ref current, new Current(next with { Port = current.Settings.Port }, nextCertificate, nextAuthorityDer));
+
     public const string Cookie = "civ13_panel";
     public const int MaxHeaderBytes = 8192;
     public const int MaxBodyBytes = 1024;
@@ -48,8 +82,10 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
     ];
 
     public async Task Run(CancellationToken cancel, int? httpsPort = null, int? setupPort = null) {
-        var secure = new TcpListener(settings.Bind, httpsPort ?? settings.Port);
-        var setup = new TcpListener(settings.Bind, setupPort ?? settings.SetupPort);
+        var start = Settings;
+        var bind = start.Automatic ? IPAddress.Any : start.Primary?.Bind ?? throw new InvalidOperationException("No home network address to listen on.");
+        var secure = new TcpListener(bind, httpsPort ?? start.Port);
+        var setup = new TcpListener(bind, setupPort ?? start.SetupPort);
         secure.Start(32);
         setup.Start(8);
         try {
@@ -66,7 +102,10 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
             try { client = await listener.AcceptTcpClientAsync(cancel); }
             catch (OperationCanceledException) { return; }
             catch (SocketException) { continue; }
-            if (!settings.Admits((client.Client.RemoteEndPoint as IPEndPoint)?.Address) || !connections.Wait(0)) {
+            var local = (client.Client.LocalEndPoint as IPEndPoint)?.Address;
+            if (local is { IsIPv4MappedToIPv6: true }) local = local.MapToIPv4();
+            var peer = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
+            if (!Settings.Homes.Any(home => home.Bind.Equals(local) && home.Admits(peer)) || !connections.Wait(0)) {
                 client.Dispose();
                 continue;
             }
@@ -87,7 +126,7 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
                 var ssl = new SslStream(stream, false);
                 stream = ssl;
                 await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions {
-                    ServerCertificate = certificate, ClientCertificateRequired = false,
+                    ServerCertificate = Volatile.Read(ref current).Certificate, ClientCertificateRequired = false,
                     EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
                     AllowRenegotiation = false, ApplicationProtocols = [SslApplicationProtocol.Http11],
                 }, budget.Token);
@@ -161,10 +200,13 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
     }
 
     public async Task<PanelResponse> Respond(PanelRequest request, bool tls) {
-        if (!settings.Admits(request.Peer)) return PanelResponse.Error(403, "Only the home network can use this panel.");
+        var live = Settings;
+        if (!live.Admits(request.Peer)) return PanelResponse.Error(403, "Only the home network can use this panel.");
         if (!tls) return Setup(request);
-        if (!request.Headers.TryGetValue("Host", out var host) || host != settings.Authority)
-            return PanelResponse.Error(421, "Open the panel at " + settings.Origin + ".");
+        request.Headers.TryGetValue("Host", out var host);
+        if (live.HomeFor(host, request.Peer, false) is not { } home)
+            return PanelResponse.Error(421, "Open the panel at " + (live.Homes.FirstOrDefault(each => each.Admits(request.Peer)) is { } near ? live.OriginOf(near) : live.Origin) + ".");
+        var ownOrigin = live.OriginOf(home);
         if (request.Method == "GET") {
             switch (request.Path) {
                 case "/": return Asset("index.html", "text/html; charset=utf-8");
@@ -186,7 +228,7 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
         }
         if (request.Method == "POST" && request.Path == "/api/pair") {
             // Browsers always send Origin on a POST; a missing or foreign one is a cross-site request.
-            if (!request.Headers.TryGetValue("Origin", out var origin) || origin != settings.Origin) return PanelResponse.Error(403, "Cross-site request refused.");
+            if (!request.Headers.TryGetValue("Origin", out var origin) || origin != ownOrigin) return PanelResponse.Error(403, "Cross-site request refused.");
             if (!request.Headers.TryGetValue("Content-Type", out var type) || type.Split(';')[0].Trim() != "application/json")
                 return PanelResponse.Error(415, "Send JSON.");
             if (!AllowPairTry()) return PanelResponse.Error(429, "Too many pairing tries. Wait a minute.");
@@ -212,7 +254,7 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
             }
         }
         if (request.Method == "POST" && request.Path is "/api/prepare" or "/api/act") {
-            if (!request.Headers.TryGetValue("Origin", out var origin) || origin != settings.Origin) return PanelResponse.Error(403, "Cross-site request refused.");
+            if (!request.Headers.TryGetValue("Origin", out var origin) || origin != ownOrigin) return PanelResponse.Error(403, "Cross-site request refused.");
             if (!request.Headers.TryGetValue("Content-Type", out var type) || type.Split(';')[0].Trim() != "application/json")
                 return PanelResponse.Error(415, "Send JSON.");
             if (Device(request) is not { } device) return PanelResponse.Error(401, "This phone is not paired.");
@@ -232,9 +274,9 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
     // The plain-HTTP setup port: the authority certificate the phone installs, while a pairing code is open.
     private PanelResponse Setup(PanelRequest request) {
         if (request.Method != "GET" || request.Path is not ("/" or "/ca.cer") || !PanelDevices.PairingOpen(stateDir, now())
-                || !request.Headers.TryGetValue("Host", out var host) || host != settings.SetupAuthority)
+                || !request.Headers.TryGetValue("Host", out var host) || Settings.HomeFor(host, request.Peer, true) == null)
             return PanelResponse.Error(404, "Not available.");
-        return new PanelResponse(200, "application/x-x509-ca-cert", authorityDer,
+        return new PanelResponse(200, "application/x-x509-ca-cert", Volatile.Read(ref current).AuthorityDer,
             [("Content-Disposition", "attachment; filename=\"civ13-launcher-panel.cer\"")]);
     }
 

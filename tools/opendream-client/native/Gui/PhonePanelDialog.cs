@@ -9,7 +9,7 @@ namespace Civ13.Launcher.Gui;
 // panel keeps running after this dialog closes. Nothing here touches a server.
 internal sealed class PhonePanelDialog : Form {
     private const int ContentWidth = 540;
-    private const string Example = "{\"schema\": 1, \"bind\": \"192.168.1.8\", \"lan_cidr\": \"192.168.1.0/24\", \"port\": 8443}";
+    private const string Example = "{\"schema\": 1, \"enabled\": true}";
     private readonly string root;
     private readonly PanelHost panel;
     private readonly Action<string> hostLine;
@@ -57,9 +57,9 @@ internal sealed class PhonePanelDialog : Form {
         run.Controls.Add(pair);
         layout.Controls.Add(run);
 
-        // Shown only while there is no web-panel.json.
-        setup.Controls.Add(Note("Create " + PanelSettings.FileName + " in the launcher folder with this PC's home network address " +
-            "(ipconfig, IPv4 Address) and its subnet, then press Start:", new Padding(0)));
+        // Shown only while web-panel.json turns the panel off.
+        setup.Controls.Add(Note(PanelSettings.FileName + " in the launcher folder turns the panel off. Delete it, or change it to this, " +
+            "then press Start:", new Padding(0)));
         setup.Controls.Add(new TextBox {
             ReadOnly = true, Width = ContentWidth, Text = Example, Font = new Font(FontFamily.GenericMonospace, 9f),
             Margin = new Padding(0, 3, 0, 3), AccessibleName = "Example " + PanelSettings.FileName
@@ -117,7 +117,7 @@ internal sealed class PhonePanelDialog : Form {
     private void ShowState() {
         var configured = PanelHost.Configured(root);
         var text = panel.Running ? "Running at " + panel.Settings?.Origin
-            : !configured ? "Off: create " + PanelSettings.FileName
+            : !configured ? "Off: " + PanelSettings.FileName + " turns it off"
             : panel.Problem ?? "Off.";
         if (state.Text != text) state.Text = text;
         start.Enabled = !busy && !panel.Running;
@@ -126,7 +126,7 @@ internal sealed class PhonePanelDialog : Form {
         setup.Visible = !configured;
         // A multiline box shows no placeholder, so the hint is its text and Copy waits for the real command.
         var command = panel.FirewallCommand;
-        var shown = command ?? "Shown with your values once the panel has read " + PanelSettings.FileName + " (press Start).";
+        var shown = command ?? "Shown once the panel runs (press Start).";
         if (firewall.Text != shown) firewall.Text = shown;
         copyFirewall.Enabled = command != null;
     }
