@@ -177,7 +177,7 @@ P = {
     # science
     "chemdisp": S + "chemical_dispenser", "chemmaster": S + "chem_master", "centrifuge": S + "centrifuge",
     "distill": S + "lab_distillery", "rbench": S + "reaction_bench", "rdesk": S + "researchdesk",
-    "zerog": S + "zero_g_lab", "terrarium": _n(S + "frog_terrarium", "specimen terrarium"), "specimen": _n(S + "snake_box", "specimen box"),
+    "zerog": S + "zero_g_lab", "analyser": S + "research_analyser", "terrarium": _n(S + "frog_terrarium", "specimen terrarium"), "specimen": _n(S + "snake_box", "specimen box"),
     "printer3d": S + "factory_fabricator/printer", "resin": S + "factory_fabricator/printer/resin",
     "fabricator": S + "factory_fabricator/computerized", "micro": "/obj/machinery/microscope",
     "dna": "/obj/machinery/dnaforensics", "tray": S + "hydroponics_tray", "growlight": S + "lamp/grow_light",

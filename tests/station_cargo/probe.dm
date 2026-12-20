@@ -53,7 +53,7 @@
 	for (var/id in station_cargo_packs())
 		var/datum/cargo_pack/P = station_cargo_packs()[id]
 		for (var/path in P.contents)
-			cargo_check(ispath(path, /obj/item) && P.contents[path] > 0 && P.cost > 0, "pack [id] holds real goods and has a price")
+			cargo_check(ispath(path, /obj) && P.contents[path] > 0 && P.cost > 0, "pack [id] holds real goods and has a price")
 	var/start = office.budget
 	var/obj/structure/cargo_pad/pad = new(locate(2, 2, 1))
 	var/obj/structure/cargo_pad/pad2 = new(locate(3, 2, 1))

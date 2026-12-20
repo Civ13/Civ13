@@ -2697,6 +2697,7 @@
 #include "code\modules\space\subsea_interconnector.dm"
 #include "code\modules\space\water_scarcity.dm"
 #include "code\modules\station_cargo\station_cargo.dm"
+#include "code\modules\station_science\station_science.dm"
 #include "code\modules\station_crew\departments.dm"
 #include "code\modules\storage_window\closet_storage.dm"
 #include "code\modules\storage_window\false_bottom.dm"

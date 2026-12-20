@@ -374,13 +374,13 @@ RND = Tmpl("Research and Development", """
 #.tat.w,...#
 #.^.^..,rxr#
 #,,,,,,,,,,#
-#Pu.zF.,d.d#
+#Pu.zF.,A.d#
 #......,^.^#
 #ksk.CaC...#
 ############
 """, floor="hab", sign="s_periodic", top="lab",
     L={"P": "printer3d", "u": "resin", "z": "zerog", "F": "fabricator", "r": "rack,box", "x": "parts",
-       "d": "rdesk", "s": "shelf,beaker"})
+       "d": "rdesk", "s": "shelf,beaker", "A": "analyser"})
 
 RD_OFFICE = Tmpl("Research Director", """
 ##+=S##

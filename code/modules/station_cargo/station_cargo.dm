@@ -25,13 +25,15 @@
 	var/category
 	var/cost = 0
 	var/list/contents // type = count (a stack's count is its amount)
+	var/tier = 0 // research tier it needs (station_science.dm)
 
-/datum/cargo_pack/New(id, name, category, cost, list/contents)
+/datum/cargo_pack/New(id, name, category, cost, list/contents, tier = 0)
 	src.id = id
 	src.name = name
 	src.category = category
 	src.cost = cost
 	src.contents = contents
+	src.tier = tier
 
 /// Fills crate C with this pack's goods.
 /datum/cargo_pack/proc/pack_into(obj/structure/closet/crate/C)
@@ -51,11 +53,11 @@
 	if (!packs)
 		packs = list()
 		for (var/list/row in station_cargo_pack_table())
-			var/datum/cargo_pack/P = new(row[1], row[2], row[3], row[4], row[5])
+			var/datum/cargo_pack/P = new(row[1], row[2], row[3], row[4], row[5], row.len >= 6 ? row[6] : 0)
 			packs[P.id] = P
 	return packs
 
-/// Returns the pack rows: id, name, category, cost, contents.
+/// Returns the pack rows: id, name, category, cost, contents, and the research tier it needs when it needs one.
 /proc/station_cargo_pack_table()
 	return list(
 		list("air", "Emergency air", "Life support", 300, list(/obj/item/pressure_tank = 2, /obj/item/sorbent_cartridge = 2)),
@@ -70,6 +72,9 @@
 		list("medical", "Medical kits", "Medical", 500, list(/obj/item/weapon/storage/firstaid = 2, /obj/item/weapon/storage/firstaid/adv = 1)),
 		list("security", "Restraints", "Security", 400, list(/obj/item/weapon/handcuffs = 4, /obj/item/weapon/melee/nightbaton = 2)),
 		list("lights", "Flashlights", "Service", 100, list(/obj/item/flashlight = 4)),
+		list("advanced_medical", "Advanced medical kits", "Medical", 900, list(/obj/item/weapon/storage/firstaid/adv = 3), 1),
+		list("radiators", "Radiator panels", "Engineering", 900, list(/obj/structure/heat_radiator = 2), 1),
+		list("thorium_bulk", "Thorium salt, bulk", "Engineering", 1400, list(/obj/item/thorium_salt = 3), 2),
 	)
 
 /datum/cargo_request
@@ -105,6 +110,8 @@
 	var/datum/cargo_pack/P = station_cargo_packs()[pack_id]
 	if (!P)
 		return "There is no such crate."
+	if (P.tier > station_science().tier())
+		return "[P.name] needs research tier [P.tier]."
 	if (requests.len >= CARGO_MAX_REQUESTS)
 		return "The request list is full."
 	var/datum/cargo_request/R = new
@@ -305,7 +312,8 @@
 	var/list/packs = station_cargo_packs()
 	for (var/id in packs)
 		var/datum/cargo_pack/P = packs[id]
-		names["[P.category]: [P.name] ([P.cost] credits)"] = id
+		var/locked = P.tier > station_science().tier() ? ", needs research tier [P.tier]" : ""
+		names["[P.category]: [P.name] ([P.cost] credits[locked])"] = id
 	var/pick = player_input(user, "Which crate?", name, null, "anything", names, TRUE)
 	if (!pick || !within_reach(user, src))
 		return
