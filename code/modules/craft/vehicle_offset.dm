@@ -519,4 +519,35 @@ var/global/list/vehicle_offset_riders = list()
 		if (T && !T.cancelled)
 			T.expected = H.human_subtile_snapshot()
 
+// Where M stands on the deck carrying it at an offset: list(offset, the part
+// of the vehicle it is measured from, x, y in pixels from that part), or null
+// when no offset carries M. A person who stays at the same place on a moving
+// deck has not moved for a wait that needs them to stand still.
+/// Returns list(vehicle offset, reference part, x, y) of where M stands on the vehicle carrying it, or null.
+/proc/vehicle_offset_deck_place(atom/movable/M, list/was = null)
+	if (!M || !isturf(M.loc))
+		return null
+	for (var/datum/vehicle_offset/O in vehicle_offsets)
+		if (!(M in O.carried))
+			continue
+		var/atom/movable/V = was ? was[2] : O.owner
+		if (!was && (!istype(V) || !isturf(V.loc)))
+			// A built hull's offset belongs to her craft: measure from a part of her body instead.
+			V = null
+			for (var/atom/movable/A in O.footprint)
+				if (A != M && isturf(A.loc))
+					V = A
+					break
+		if (!istype(V) || QDELETED(V) || !isturf(V.loc) || V.z != M.z)
+			return null
+		return list(O, V, (M.x - V.x) * VEHICLE_OFFSET_TILE + M.step_x - V.step_x, (M.y - V.y) * VEHICLE_OFFSET_TILE + M.step_y - V.step_y)
+	return null
+
+/// TRUE when M still stands where place (from vehicle_offset_deck_place) put it on the same deck.
+/proc/vehicle_offset_deck_still(atom/movable/M, list/place)
+	if (!place)
+		return FALSE
+	var/list/now = vehicle_offset_deck_place(M, place)
+	return now && now[1] == place[1] && now[3] == place[3] && now[4] == place[4]
+
 #undef VEHICLE_OFFSET_CHUNK

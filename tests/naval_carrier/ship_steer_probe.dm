@@ -112,6 +112,15 @@ var/naval_runtime_error = FALSE
 	var/list/deck_to = steer_px(under)
 	var/across = (sailor_to[1] - sailor_from[1]) - (deck_to[1] - deck_from[1])
 	naval_check(walked && across == world.icon_size && sailor.step_y, "under way a sailor walks a tile across her deck ([across] px, offset [sailor.step_y], walked [walked], at [sailor.x],[sailor.y] from [S.x],[S.y], ox [S.offset_mover ? S.offset_mover.oy : null])")
+	// Standing still on her moving deck is standing still: a navigator's wait is not cut short by the deck carrying them.
+	var/list/deck_place = vehicle_offset_deck_place(sailor)
+	var/list/carried_from = steer_px(sailor)
+	steer_sail(S, 6)
+	var/list/carried_to = steer_px(sailor)
+	var/still = vehicle_offset_deck_still(sailor, deck_place)
+	sailor.step_x += 4
+	naval_check(deck_place && (carried_to[1] != carried_from[1] || carried_to[2] != carried_from[2]) && still && !vehicle_offset_deck_still(sailor, deck_place), "carried along her deck a sailor stands still on it; a step of their own is not ([deck_place ? deck_place.len : null], still [still])")
+	sailor.step_x -= 4
 	qdel(sailor)
 
 	// ---- The rudder ----
