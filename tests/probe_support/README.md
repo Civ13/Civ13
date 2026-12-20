@@ -40,7 +40,7 @@ with client_desktop.ClientDesktop.from_args(args) as desk:
   `desk.leftovers` so the runner can report it. Keep evidence out of it.
 - Which modes match a visible client on a machine:
   `py -3 tests/probe_support/client_desktop_check.py --byond-bin <bin>`. On the
-  maintainer's PC (2026-12-19, BYOND 516.1690) offscreen matched visible in all
+  maintainer's PC (2026-12-19, BYOND 516.1693) offscreen matched visible in all
   captures of a plane-master scene and hidden did not.
 - Screen recorders (ffmpeg `gdigrab`) and full-screen `BitBlt` timing see only
   what is on a monitor. Those runners stay visible and are listed, with the

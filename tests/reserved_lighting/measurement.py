@@ -16,7 +16,7 @@ import time
 
 from compare import compare
 
-BYOND_VERSION = '516.1690'
+BYOND_VERSION = '516.1693'
 
 PARITY_HEAD = 'a93e490e9e05a4faace778dd8431abf0d6f10564'
 PARITY_RUN = 39679381491

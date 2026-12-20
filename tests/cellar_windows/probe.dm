@@ -62,7 +62,7 @@ var/cellar_windows_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/cellar_windows_probe
-	cellar_windows_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	cellar_windows_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 	// A cellar two tiles long under (10..11, 10), steps down from (9, 10).
 	var/turf/A = locate(9, 10, 1)
 	var/turf/B = locate(10, 10, 1)

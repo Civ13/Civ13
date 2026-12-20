@@ -32,10 +32,10 @@ def current_probe(source):
     anchor = 'check(world.byond_version == 516 && world.byond_build == 1681, "pinned native runtime")'
     if original != '8d8ed1aee114c8d4bf837b969e25dac779b8d1f1887c91d6afb5574bf73225d7' or source.count(anchor) != 1:
         raise RuntimeError('Historical dimension probe hash or runtime assertion anchor changed')
-    projected = source.replace(anchor, anchor.replace('1681', '1690'), 1)
-    return projected, {'contract': 'current-516.1690', 'original_sha256': original,
+    projected = source.replace(anchor, anchor.replace('1681', '1693'), 1)
+    return projected, {'contract': 'current-516.1693', 'original_sha256': original,
                        'projected_sha256': hashlib.sha256(projected.encode()).hexdigest(),
-                       'adaptation': 'Only the exact expected native build changes from 1681 to 1690'}
+                       'adaptation': 'Only the exact expected native build changes from 1681 to 1693'}
 
 
 CASES = ('positive', 'matching', 'fractional', 'negative', 'text', 'total-cap',

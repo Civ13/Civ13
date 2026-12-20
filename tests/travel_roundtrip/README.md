@@ -9,8 +9,8 @@ taking magazines (#8256).
 
 ```sh
 bash scripts/cloud_byond_setup.sh   # once per container
-source ~/byond-516.1690/byond/bin/byondsetup
-python3 tests/travel_roundtrip/run.py --byond-bin ~/byond-516.1690/byond/bin --output /fresh/dir
+source ~/byond-516.1693/byond/bin/byondsetup
+python3 tests/travel_roundtrip/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 ```
 
 `run.py` boots the game headless with a small map and `native_probe.dm`

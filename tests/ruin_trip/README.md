@@ -6,7 +6,7 @@ between two full worlds on this machine, the way the live region group does,
 without touching any server:
 
 ```
-python3 tests/ruin_trip/native_ruin.py --byond-bin ~/byond-516.1690/byond/bin \
+python3 tests/ruin_trip/native_ruin.py --byond-bin ~/byond-516.1693/byond/bin \
     --rust-g librust_g.so --output /fresh/dir
 ```
 

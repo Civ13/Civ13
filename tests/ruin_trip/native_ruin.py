@@ -13,7 +13,7 @@ map from tools/procedural_maps/ruin.py, config/mine.json), compiles and starts
 it, and once the ruin reports nobody inside it stops the world, moves its
 spill into the store at the stair and marks the ruin explored.
 
-    python3 tests/ruin_trip/native_ruin.py --byond-bin ~/byond-516.1690/byond/bin \\
+    python3 tests/ruin_trip/native_ruin.py --byond-bin ~/byond-516.1693/byond/bin \\
         --rust-g librust_g.so --output /fresh/dir
 
 See ruin_trip.dm for what each world checks. Saving is off

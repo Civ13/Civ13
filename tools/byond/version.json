@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "version": "516.1690",
-  "url": "https://www.byond.com/download/build/516/516.1690_byond.exe",
-  "sha256": "1005daa8047f0b9009809ef7c314830d25c2522378e46b21775a5f59b0e26c90",
-  "bytes": 7283983,
+  "version": "516.1693",
+  "url": "https://www.byond.com/download/build/516/516.1693_byond.exe",
+  "sha256": "ee14b659f3f9b119256f81a46427de8d19a2c02ae55f95e51b94707df83b7cec",
+  "bytes": 7286373,
   "linux": {
-    "url": "https://www.byond.com/download/build/516/516.1690_byond_linux.zip",
-    "communityMirrorUrl": "https://byond-builds.dm-lang.org/516/516.1690_byond_linux.zip",
-    "sha256": "b26127cbf8888152bf4c75fc864b499b44c01f8207a1657909a930df56b9f9e6",
-    "bytes": 4889363
+    "url": "https://www.byond.com/download/build/516/516.1693_byond_linux.zip",
+    "communityMirrorUrl": "https://byond-builds.dm-lang.org/516/516.1693_byond_linux.zip",
+    "sha256": "29923ebc88029666d30eda1f8b09eb1ee25b0734aa958b1c0a96c78444772cb9",
+    "bytes": 4888970
   },
-  "minimumCompiler": "516.1690",
+  "minimumCompiler": "516.1693",
   "savefileMajor": 516,
-  "integritySource": "Observed official HTTPS downloads on 2026-12-16; exact-byte reproducibility only, not BYOND-published or independently authenticated checksums",
+  "integritySource": "Observed official HTTPS downloads on 2026-12-20; exact-byte reproducibility only, not BYOND-published or independently authenticated checksums",
   "releaseNotes": "https://www.byond.com/docs/notes/516.html",
   "downloadPage": "https://www.byond.com/download/"
 }

@@ -87,7 +87,7 @@ var/vehicle_decks_probe_checks = 0
 	GLOB.nanomanager = new /datum/nanomanager
 	movementMachine = new
 	map = new /obj/map_metadata/vehicle_decks_probe
-	vehicle_decks_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	vehicle_decks_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	var/obj/structure/vehicleparts/axis/A = vehicle_decks_probe_car(10, 10)
 	var/obj/structure/vehicleparts/frame/side = vehicle_decks_probe_frame(A, locate(10, 11, 1))

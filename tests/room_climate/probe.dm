@@ -55,7 +55,7 @@ var/room_climate_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/room_climate_probe
-	room_climate_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	room_climate_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	// A room of 20 tiles, x 5-9, y 5-8, well insulated.
 	var/area/room_climate_probe_inside/inside = new

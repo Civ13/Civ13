@@ -223,6 +223,11 @@ A **lever board** (4 wood, under mechanisms) works several parts of a vehicle at
 
 On a registered vehicle, the crew can always use the board and the buttons; anyone else only while one of the owners is in the world, as with the guns.
 
+Two later boards do everything a lever board does and one thing more:
+
+- **Clockwork cam board** (6 iron, with **Optics & Instruments**): peg its drum with up to 8 steps. Each step turns a lever's parts on, turns them off or throws the lever, a set number of seconds (0 to 30) after the step before. **Start the drum** to play the steps in order. The drum is also a part a lever can work, so a seat button can start it.
+- **Relay panel** (6 copper, with **Electricity**): wire up to 6 relays, each from a sensor to a lever. When the sensor comes on, the relay turns that lever's parts on or off or throws it, once each time. Sensors: the vehicle is moving, it stands still, the engine is running, the tank is under a fifth full, someone stands outside beside a door, and anyone stands within 5 tiles outside the vehicle. Relays cannot tell friend from foe. The panel runs off the vehicle's battery and does nothing when it is flat.
+
 ### Windows, holes and emergency exits
 
 - **Breaking the glass:** a vehicle's windows can be smashed with a weapon or tool on **harm intent**. From inside it takes about a second and a half, so passengers can always break out. From outside it takes about five seconds. The broken window is an opening you can climb through.
