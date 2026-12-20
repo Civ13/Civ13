@@ -275,7 +275,7 @@ var/storey_edges_probe_checks = 0
 	var/mob/living/human/storey_edges_probe/landing = storey_edges_probe_actor(17, 17)
 	landing.loft_board(loft_at(locate(17, 17, 1), 1))
 	storey_edges_probe_assert(storey_of(landing) == 1 && !porch_door.door_doorway_blocked(), "landing_person_not_in_doorway")
-	var/mob/living/human/storey_edges_probe/doorway = storey_edges_probe_actor(17, 17)
+	storey_edges_probe_actor(17, 17)
 	storey_edges_probe_assert(porch_door.door_doorway_blocked(), "ground_person_blocks_doorway")
 
 /world/New()
