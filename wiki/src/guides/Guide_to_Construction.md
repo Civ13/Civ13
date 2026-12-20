@@ -2038,6 +2038,13 @@ locks.
   (3 or 4 letters or numbers) before you fit it.
 - **Taking a lock off:** use the **Remove Lock** verb with its tool in hand,
   from inside or while it is unlocked.
+- **Vehicles:** a vehicle's cargo hold takes any of these locks on its lid.
+  While it is locked nobody opens it or unbolts it, and feeder arms neither
+  load nor unload it. A padlock or combination padlock also goes through a
+  vehicle's wheel: use it on the frame tile that holds the wheel. While it is
+  locked the vehicle cannot drive and the wheel cannot be taken off. Work it
+  with its key or the **Lock or Unlock Wheel** verb, and take it off with
+  **Remove Wheel Lock**.
 - **Getting past a lock without its key:**
   - A lockpick works on keyed locks if you are dexterous enough. Pin locks are
     the easiest and tumbler locks the hardest.

@@ -8,6 +8,8 @@
 		overlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="fuel_leak", layer=VEHICLE_EDGE_OVERLAY_LAYER)
 	// Headlights and a jacked corner (vehicle_electrics.dm).
 	add_electrics_overlays()
+	// A padlock through the wheel (vehicle_part_locks.dm).
+	add_wheel_lock_overlay()
 	var/ticon = normal_icon
 	if (!axis)
 		dir = 1

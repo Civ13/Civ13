@@ -277,6 +277,7 @@ class FittedLockAdmissionTest(unittest.TestCase):
             host_lock=lambda host: host.lock,
             host_has_other_lock=lambda host: host.other_lock,
             host_takes_hasp_lock=lambda host, kind: host.hasp and kind == 'padlock',
+            host_lock_refusal=lambda host, kind: getattr(host, 'refusal', None),
             host_is_shut=lambda host: host.shut,
             host_lock_side=lambda host, lock, user: user.side,
             notify=lambda: None,
@@ -299,6 +300,8 @@ class FittedLockAdmissionTest(unittest.TestCase):
         self.assertFalse(allowed(host, 'warded', None))
         host.hasp = True
         self.assertTrue(allowed(host, 'padlock', None))
+        host.refusal = 'Only a padlock goes through a wheel.'
+        self.assertFalse(allowed(host, 'padlock', None))
 
     def test_remove_policy_preserves_unlocked_thumb_and_known_catch_access(self):
         allowed = self.helper('lock_removal_allowed', 'host, L, user')

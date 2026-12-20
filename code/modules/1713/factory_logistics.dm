@@ -113,7 +113,7 @@ var/global/list/factory_active_fast_belts = list()
 
 /obj/structure/cargo_hold
 	name = "cargo hold"
-	desc = "A steel cargo box made to bolt onto a vehicle bed. It rides with the vehicle and holds twenty items, bulky ones included. Feeder arms can load and unload it. Use a wrench to bolt or unbolt it."
+	desc = "A steel cargo box made to bolt onto a vehicle bed. It rides with the vehicle and holds twenty items, bulky ones included. Feeder arms can load and unload it unless a lock on its lid is locked. Use a wrench to bolt or unbolt it."
 	icon = 'icons/obj/closet.dmi'
 	icon_state = "securecargo"
 	density = TRUE
@@ -123,6 +123,9 @@ var/global/list/factory_active_fast_belts = list()
 	not_disassemblable = FALSE
 	var/max_storage = 20
 	var/obj/item/weapon/storage/internal/storage
+	// A lock on the lid (fitted_locks.dm): nobody opens it, loads it or unbolts it while it holds.
+	var/datum/lock/fitted_lock = null
+	var/tmp/image/lock_image = null
 
 /obj/structure/cargo_hold/New()
 	..()
@@ -140,32 +143,79 @@ var/global/list/factory_active_fast_belts = list()
 	..()
 	if (storage)
 		to_chat(user, SPAN_NOTICE("It holds [storage.contents.len] of [max_storage] items and is [anchored ? "bolted down" : "loose"]."))
+	lock_examine(src, user)
 
 /obj/structure/cargo_hold/attack_hand(mob/user)
 	if (istype(user, /mob/living/human) && within_reach(user, src) && storage)
+		if (fitted_lock && !lock_hand_access(src, user))
+			to_chat(user, SPAN_WARNING("\The [src] is locked."))
+			return
 		storage.open(user)
 
 /obj/structure/cargo_hold/MouseDrop(obj/over_object)
+	if (fitted_lock && fitted_lock.blocks())
+		return
 	if (storage && storage.handle_mousedrop(usr, over_object))
 		..(over_object)
 
 /obj/structure/cargo_hold/attackby(obj/item/W, mob/user)
+	if (lock_attackby(src, W, user))
+		return
+	var/locked_shut = fitted_lock && fitted_lock.blocks()
 	if (is_tool(W, TOOL_WRENCH))
+		if (locked_shut)
+			to_chat(user, SPAN_WARNING("The bolts are under the locked lid."))
+			return
 		anchored = !anchored
 		playsound(loc, 'sound/items/Ratchet.ogg', 100, TRUE)
 		to_chat(user, SPAN_NOTICE("You [anchored ? "bolt down" : "unbolt"] \the [src]."))
+		return
+	if (locked_shut)
+		to_chat(user, SPAN_WARNING("\The [src] is locked."))
 		return
 	if (storage)
 		storage.attackby(W, user)
 
 /obj/structure/cargo_hold/factory_accepts(obj/item/I, from_dir = 0)
+	if (fitted_lock && fitted_lock.blocks())
+		return FALSE
 	return factory_storage_accepts(storage, I)
 
 /obj/structure/cargo_hold/factory_insert(obj/item/I, from_dir = 0)
+	if (fitted_lock && fitted_lock.blocks())
+		return FALSE
 	return factory_storage_insert(storage, I)
 
 /obj/structure/cargo_hold/factory_offer(to_dir = 0, filter_type = null)
+	if (fitted_lock && fitted_lock.blocks())
+		return null
 	return factory_storage_offer(storage, filter_type)
 
 /obj/structure/cargo_hold/factory_take(obj/item/I, atom/destination)
+	if (fitted_lock && fitted_lock.blocks())
+		return FALSE
 	return factory_storage_take(storage, I, destination)
+
+// The hold as a lock host (fitted_locks.dm host_lock / host_set_lock / lock_fit_allowed).
+/obj/structure/cargo_hold/lock_host_lock()
+	return fitted_lock
+
+/obj/structure/cargo_hold/lock_host_set(datum/lock/L)
+	fitted_lock = L
+	host_lock_overlay(src)
+
+/obj/structure/cargo_hold/lock_host_refusal(kind)
+	return null
+
+/obj/structure/cargo_hold/verb/work_lock()
+	set name = "Lock or Unlock"
+	set category = null
+	set src in view(1)
+	lock_verb_use(src, usr)
+
+/obj/structure/cargo_hold/verb/take_off_lock()
+	set name = "Remove Lock"
+	set category = null
+	set src in view(1)
+	if (ishuman(usr) && !usr.incapacitated() && usr.Adjacent(src))
+		remove_lock(src, usr)

@@ -324,7 +324,7 @@
 	var/list/jobs = list()
 	if (!electrics_vehicle())
 		return jobs
-	if (jacked && mwheel)
+	if (jacked && mwheel && !wheel_chained())
 		jobs["Take off the [mwheel.ntype]"] = "wheel"
 	if (mwheel && mwheel.upgrade)
 		var/obj/item/wheel_upgrade/U = wheel_upgrade_type(mwheel.upgrade)
