@@ -365,6 +365,10 @@
 			// A pulled body slid by the rope stands on its centre tile too.
 			if (subtile_actor && !isDeleted(subtile_actor))
 				subtile_actor.human_subtile_anchor()
+			// Animals draw their whole-tile steps as slides (smooth_draw.dm).
+			else if (istype(src, /mob/living/simple_animal))
+				var/mob/living/simple_animal/stepper = src
+				stepper.npc_tile_step_moved(A)
 		if (direct != olddir)
 			dir = olddir
 			set_dir(direct)

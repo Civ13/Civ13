@@ -119,3 +119,9 @@
 #define HUMAN_TILE_SLIDE_BUFFER 2
 /// Largest drawn lag, in pixels, a clientless body's tile slide carries into the next step.
 #define HUMAN_TILE_SLIDE_MAX 64
+/// Largest drawn lag, in pixels, an animal's slide carries into its next move (smooth_draw.dm).
+#define NPC_SMOOTH_MAX 64
+/// Ticks an animal's tile step slide runs past its expected pace (smooth_draw.dm).
+#define NPC_SMOOTH_BUFFER 2
+/// Deciseconds between an animal's tile steps after which the next one starts from rest (smooth_draw.dm).
+#define NPC_TILE_STEP_REST 10
