@@ -1,10 +1,10 @@
 name: Raw references review
-# Posts the review that a failed "Raw references" run left behind. Runs from the default branch
+# Posts the review that a failed "Raw references" or "Storey lookups" run left behind. Runs from the default branch
 # with a write token, so it never checks out or runs pull request code: the report is read as data
 # by tools/refs/ci_review.py, which also checks the pull request still has the same head.
 on:
   workflow_run:
-    workflows: [Raw references]
+    workflows: [Raw references, Storey lookups]
     types: [completed]
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
         continue-on-error: true
         id: report
         with:
-          name: raw-refs-review
+          name: ${{ github.event.workflow_run.name == 'Storey lookups' && 'storey-lookups-review' || 'raw-refs-review' }}
           path: ${{ runner.temp }}/raw-refs-review
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
@@ -36,8 +36,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           RUN_HEAD: ${{ github.event.workflow_run.head_sha }}
+          FIX_COMMAND: ${{ github.event.workflow_run.name == 'Storey lookups' && 'python3 tools/storeys/check_storey_lookups.py fix --new --dme civ13.dme --config tools/storeys/storeys.json --baseline tools/storeys/storey-baseline.json' || 'python3 tools/refs/check_refs.py fix --new --dme civ13.dme --config tools/refs/refs.json --baseline tools/refs/refs-baseline.json' }}
         run: |
           report="$RUNNER_TEMP/raw-refs-review/report.json"
           if [ ! -f "$report" ]; then echo 'No report; nothing to post.'; exit 0; fi
           python3 -I tools/refs/ci_review.py post --report "$report" --repo "$GITHUB_REPOSITORY" --run-head "$RUN_HEAD" \
-            --fix-command 'python3 tools/refs/check_refs.py fix --new --dme civ13.dme --config tools/refs/refs.json --baseline tools/refs/refs-baseline.json'
+            --fix-command "$FIX_COMMAND"

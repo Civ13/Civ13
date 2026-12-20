@@ -1,0 +1,24 @@
+{
+  "locate": "storey_locate",
+  "contents": "storey_contents",
+  "who_roots": [
+    "/obj",
+    "/mob",
+    "/atom/movable"
+  ],
+  "loc_is_tile": [
+    "/mob",
+    "/obj/structure",
+    "/obj/machinery"
+  ],
+  "skip_prefixes": [
+    "code/modules/multiz/storey_world_queries.dm",
+    "code/modules/multiz/loft_storeys.dm"
+  ],
+  "any_storey_types": [
+    "/obj/roof",
+    "/atom/movable/lighting_overlay",
+    "/obj/effect/landmark",
+    "/obj/effect/step_trigger"
+  ]
+}
