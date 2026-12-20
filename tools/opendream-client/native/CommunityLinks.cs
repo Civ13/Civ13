@@ -6,7 +6,7 @@ public static class CommunityLinks {
     public static readonly IReadOnlyDictionary<string, (string Label, string Url)> Items =
         new Dictionary<string, (string, string)> {
             ["5"] = ("Website", "https://civ13.com/"),
-            ["6"] = ("Wiki", "https://civ13.github.io/civ13-wiki/"),
+            ["6"] = ("Wiki", "https://civ13.github.io/Civ13/wiki/"),
             ["7"] = ("Discord", "https://civ13.com/discord"),
             ["8"] = ("GitHub", "https://github.com/civ13/civ13/")
         };

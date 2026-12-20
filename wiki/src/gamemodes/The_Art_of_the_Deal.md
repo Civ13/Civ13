@@ -173,6 +173,20 @@ real.
   from the company's worth after each day's close. Shareholders earn a cut
   whenever that company earns disk points.
 
+### Briefcases and Counterfeits
+
+A payment is only what it looks like once you open it.
+
+- **Combination briefcase:** every CEO starts with one. Use its secondary
+  action (with it in hand) to set a three-digit combination and lock it; use it
+  again and enter the combination to unlock it. Nobody can look inside, take
+  anything out or put anything in while it is locked.
+- **Counterfeit bills:** sometimes sold on the DEEPNET. They look exactly like
+  five dollar bills but are worth nothing to safes, shops and the bank, and the
+  JUNGLE Bank teller keeps any you try to deposit.
+- **Counterfeit detector pen:** each CEO's briefcase holds one. Use it on bills
+  to check them before you hand over the goods.
+
 ### Manufacturing chips (components)
 
 Each company has a factory area that can be used to produce electronic
@@ -351,6 +365,10 @@ company's points and give the police reason to search the HQ!
 | Killed Paramedic or Government  | \-500 pts |
 
 ### Police
+
+The Sheriff's Office holds the county if, at Friday's close, its points reach
+half of the leading company's worth (at least 1,000). The Daily Ledger shows
+how far it has to go.
 
 The police get points for arresting company members after bringing them to
 jail at the police station, after processing their warrant. 

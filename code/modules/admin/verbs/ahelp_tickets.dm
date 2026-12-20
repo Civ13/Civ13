@@ -145,19 +145,23 @@ var/global/ahelp_ticket_count = 0
 		return
 	ahelp_ticket_close(choices[pick], key, how)
 
-/// Reads Discord's ticket closes from the bot: lines of "closer:::ckey:::how". Called from the messaging loop in world.dm.
+/// Reads Discord's ticket closes from the bot: lines of "closer:::ckey:::how:::id". Called from the messaging loop in world.dm.
 /proc/ahelp_ticket_read_discord()
 	var/F = file("SQL/discord2ticket.txt")
 	if (!fexists(F))
 		return
 	for (var/line in splittext(file2text(F), "\n"))
 		var/list/parts = splittext(line, ":::")
-		if (parts.len != 3)
+		if (parts.len != 4)
 			continue
 		var/closer = sanitize(copytext_char(parts[1], 1, 46), 0)
 		var/ck = ckey(parts[2])
 		var/how = lowertext(trim(parts[3]))
 		if (!closer || !ck)
+			continue
+		// Only the ticket the button belongs to: a stale button never closes a newer ticket.
+		var/datum/ahelp_ticket/T = ahelp_ticket_of(ck)
+		if (!T || T.id != trim(parts[4]))
 			continue
 		ahelp_ticket_close(ck, "[closer] (Discord)", how, TRUE)
 	fdel(F)

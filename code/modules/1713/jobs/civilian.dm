@@ -1633,6 +1633,7 @@
 
 	H.add_note("Role", "You are a member of the corporation. Make sure the deal goes through!")
 	if (findtext(title, " CEO"))
+		H.equip_to_slot_or_del(new /obj/item/weapon/storage/briefcase/combination/ceo(H), slot_l_hand)
 		H.verbs |= list(/mob/living/human/proc/aotd_set_salary, /mob/living/human/proc/aotd_hire, /mob/living/human/proc/aotd_fire)
 		H.add_note("CEO", "You run the company: Set Salaries, Hire and Fire Employee are in the IC tab. Salaries are paid from the safe at each day's close.")
 	apply_job_stats(H)
@@ -1665,10 +1666,6 @@
 	H.equip_to_slot_or_del(new /obj/item/weapon/key/civ/businessyellow(H), slot_l_store)
 	H.equip_to_slot_or_del(new /obj/item/weapon/radio/walkietalkie/factionyellow(H), slot_wear_id)
 	H.equip_to_slot_or_del(new /obj/item/weapon/map(H), slot_r_store)
-	var/obj/item/clothing/head/custom/kippa/kippa = new /obj/item/clothing/head/custom/kippa(null)
-	kippa.color = pick("#fac331","#fbcd52","#fcd673","#fef3d6","#191400","#4d3d00","#e6b800")
-	kippa.uncolored1 = FALSE
-	H.equip_to_slot_or_del(kippa, slot_head)
 	var/obj/item/clothing/under/uniform1 = H.w_uniform
 	var/obj/item/clothing/accessory/armband/spanish/armband = new /obj/item/clothing/accessory/armband/spanish(null)
 	uniform1.attackby(armband, H)
@@ -1682,12 +1679,6 @@
 	H.equip_to_slot_or_del(new /obj/item/clothing/under/expensive/yellow(H), slot_w_uniform)
 	H.equip_to_slot_or_del(new /obj/item/weapon/radio/walkietalkie/factionyellow(H), slot_wear_id)
 	H.equip_to_slot_or_del(new /obj/item/weapon/map(H), slot_r_store)
-	H.equip_to_slot_or_del(new /obj/item/weapon/material/kitchen/utensil/knife/circumcision(H), slot_l_hand)
-
-	var/obj/item/clothing/head/custom/kippa/kippa = new /obj/item/clothing/head/custom/kippa(null)
-	kippa.color = "#fac331"
-	kippa.uncolored1 = FALSE
-	H.equip_to_slot_or_del(kippa, slot_head)
 	var/obj/item/clothing/suit/storage/jacket/custom/blazer/blazer = new /obj/item/clothing/suit/storage/jacket/custom/blazer(null)
 	blazer.color = "#fac331"
 	blazer.uncolored = FALSE
@@ -1800,7 +1791,6 @@
 	H.equip_to_slot_or_del(new /obj/item/clothing/under/expensive/blue(H), slot_w_uniform)
 	H.equip_to_slot_or_del(new /obj/item/weapon/radio/walkietalkie/factionblue(H), slot_wear_id)
 	H.equip_to_slot_or_del(new /obj/item/weapon/map(H), slot_r_store)
-	H.equip_to_slot_or_del(new /obj/item/weapon/material/kitchen/utensil/knife/butcher(H), slot_l_hand)
 	var/obj/item/clothing/suit/storage/jacket/custom/blazer/blazer = new /obj/item/clothing/suit/storage/jacket/custom/blazer(null)
 	blazer.color = pick("#ADD8E6","#274472","#41729F")
 	blazer.uncolored = FALSE
@@ -1858,7 +1848,6 @@
 	H.equip_to_slot_or_del(new /obj/item/clothing/under/expensive/red(H), slot_w_uniform)
 	H.equip_to_slot_or_del(new /obj/item/weapon/radio/walkietalkie/factionred(H), slot_wear_id)
 	H.equip_to_slot_or_del(new /obj/item/weapon/map(H), slot_r_store)
-	H.equip_to_slot_or_del(new /obj/item/weapon/material/kitchen/utensil/knife/bowie(H), slot_l_hand)
 	var/obj/item/clothing/suit/storage/jacket/custom/blazer/blazer = new /obj/item/clothing/suit/storage/jacket/custom/blazer(null)
 	blazer.color = "#970C10"
 	blazer.uncolored = FALSE

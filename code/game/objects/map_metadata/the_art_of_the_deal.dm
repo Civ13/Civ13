@@ -269,11 +269,15 @@
 	for(var/i = 1, i <= num, i++)
 		var/idx = rand(1,999999)
 		var/list/chosen = list()
-		chosen = list(list(/obj/item/weapon/reagent_containers/pill/cocaine,rand(150,250)),list(/obj/item/weapon/disk/program/squadtracker,rand(250,350)),list(/obj/item/weapon/attachment/scope/adjustable/sniper_scope,rand(150,200)),list(/obj/item/weapon/attachment/silencer/pistol,rand(180,250)),list(/obj/item/weapon/plastique/c4,rand(750,950)),list(/obj/item/clothing/glasses/nvg,rand(140,180)),list(/obj/item/clothing/accessory/armor/nomads/civiliankevlar,rand(400,500)))
+		chosen = list(list(/obj/item/weapon/reagent_containers/pill/cocaine,rand(150,250)),list(/obj/item/weapon/disk/program/squadtracker,rand(250,350)),list(/obj/item/weapon/attachment/scope/adjustable/sniper_scope,rand(150,200)),list(/obj/item/weapon/attachment/silencer/pistol,rand(180,250)),list(/obj/item/weapon/plastique/c4,rand(750,950)),list(/obj/item/clothing/glasses/nvg,rand(140,180)),list(/obj/item/clothing/accessory/armor/nomads/civiliankevlar,rand(400,500)),list(/obj/item/stack/money/dollar/counterfeit,rand(240,320)))
 		var/chosen1 = pick(chosen)
 		if (ispath(chosen1[1]))
 			var/pt = chosen1[1]
 			var/obj/item/ST = new pt(locate(1,1,1))
+			if (istype(ST, /obj/item/stack/money/dollar/counterfeit))
+				var/obj/item/stack/money/dollar/counterfeit/CF = ST
+				CF.amount = 50
+				CF.update_icon()
 			map.globalmarketplace += list("[idx]" = list("Anonymous",ST,1,chosen1[2],"deepnet","[idx]",1))
 			ST.forceMove(locate(0,0,0))
 
@@ -309,19 +313,22 @@
 			tlist[2] += scores[SF.faction]
 			to_chat(world, "<big><font color='yellow' size=2>[tlist[1]]: [tlist[2]] points</font></big>")
 //five-o scores
-	var/list/tlist2 = list("Sheriff Office",0)
+	to_chat(world, "<big><font color='yellow' size=2>Sheriff Office: [police_score()] points</font></big>")
+	spawn(3000)
+		score()
+
+/// The Sheriff's Office score: its points plus seized disks and money in the evidence room.
+/obj/map_metadata/art_of_the_deal/proc/police_score()
+	var/total = scores["Sheriff Office"]
 	for(var/obj/item/I in get_area(/area/caribbean/prison/jail))
 		if (istype(I, /obj/item/weapon/disk))
 			var/obj/item/weapon/disk/D = I
 			if (D.faction && !D.used)
-				tlist2[2]+= 400
+				total += 400
 		if (istype(I, /obj/item/stack/money))
 			var/obj/item/stack/money/M = I
-			tlist2[2]+= M.amount*(M.value/4)
-	tlist2[2] += scores["Sheriff Office"]
-	to_chat(world, "<big><font color='yellow' size=2>[tlist2[1]]: [tlist2[2]] points</font></big>")
-	spawn(3000)
-		score()
+			total += M.amount*(M.value/4)
+	return round(total)
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /obj/item/weapon/package

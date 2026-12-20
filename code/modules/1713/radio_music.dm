@@ -44,8 +44,7 @@ var/global/datum/civ_radio_music/civ_radio_music
 	var/list/entries = document["tracks"]
 	if (!istext(host) || length(host) > 160 || !islist(entries) || !entries.len || entries.len > RADIO_MUSIC_MAX_TRACKS)
 		return FALSE
-	var/regex/host_pattern = regex(@"^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
-	if (!host_pattern.Find(host) || host_pattern.match != host)
+	if (!civ_radio_music_valid_origin(host))
 		return FALSE
 	var/regex/private_suffix = regex(@"\.(?:local|localhost|internal|lan|home|test|invalid)$")
 	if (private_suffix.Find(host))
@@ -82,6 +81,23 @@ var/global/datum/civ_radio_music/civ_radio_music
 	has_radio_tracks = radio_enabled
 	has_jukebox_tracks = jukebox_enabled
 	return TRUE
+
+/// Returns TRUE for "https://" followed by a lowercase DNS name with at least two labels and a letter-only top label.
+// Checked label by label: one regex over the whole name misses names such as
+// civ13.github.io in BYOND's engine.
+/proc/civ_radio_music_valid_origin(host)
+	if (!istext(host) || copytext(host, 1, 9) != "https://")
+		return FALSE
+	var/list/labels = splittext(copytext(host, 9), ".")
+	if (labels.len < 2)
+		return FALSE
+	var/regex/label_pattern = regex(@"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+	for (var/label in labels)
+		if (!label_pattern.Find(label) || label_pattern.match != label)
+			return FALSE
+	var/regex/top_pattern = regex(@"^[a-z]{2,24}$")
+	var/top = labels[labels.len]
+	return top_pattern.Find(top) && top_pattern.match == top
 
 /datum/civ_radio_music/proc/prompt_track(obj/structure/telecom/station/S, mob/living/human/H)
 	if (H != S.presenter)

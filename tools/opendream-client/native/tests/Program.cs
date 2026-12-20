@@ -182,7 +182,7 @@ try {
     Require(ServerCatalog.MenuServer("3") == "ValZarGaming", "option 3 selected wrong provider");
     foreach (var key in new string?[] { null, "1", "4", "5", "6", "7", "8", "9", "unknown" })
         Require(ServerCatalog.MenuServer(key) is null, "nonserver menu key selected a public provider");
-    var expectedLinks = new[] { "https://civ13.com/", "https://civ13.github.io/civ13-wiki/", "https://civ13.com/discord", "https://github.com/civ13/civ13/" };
+    var expectedLinks = new[] { "https://civ13.com/", "https://civ13.github.io/Civ13/wiki/", "https://civ13.com/discord", "https://github.com/civ13/civ13/" };
     Require(CommunityLinks.Items.Values.Select(link => link.Url).SequenceEqual(expectedLinks), "official community destinations changed");
     foreach (var item in CommunityLinks.Items) {
         ProcessStartInfo? opened = null;

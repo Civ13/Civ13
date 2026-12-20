@@ -228,7 +228,7 @@ class Hooks(unittest.TestCase):
         self.assertNotIn('You feel', NEEDS)
         self.assertNotIn('unmet_word', NEEDS)
         # The company hint names what the hooks count (leisure_company.dm).
-        self.assertIn('"Play cards or football with someone, or share a drink at a table"', NEEDS)
+        self.assertIn('"Talk with someone beside you, play cards or football, or share a drink at a table"', NEEDS)
 
     def test_rest_is_credited_on_waking_not_on_mood_collection(self):
         living = proc_body(LIVING, '/mob/living/human/collect_mood_rest_parts(list/parts)')
