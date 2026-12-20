@@ -21939,6 +21939,7 @@
 ":skill_variety_factor": ["times_before", "Returns the learning multiplier for a skill action done times_before times already: first-time bonus, normal, tired or rote."],
 ":sky_storey_level": ["z", "Returns TRUE when an airship on the ground of level z rises into the sky storey of z rather than to the open-air level above."],
 ":sleeper_seen_seconds": ["", "Seconds since the most recently online sleeper in this world was last in the game, or null when nobody sleeps here (or no sleeper has a known time)."],
+":slide_elapsed": ["start, start_tod", "Returns the deciseconds a slide begun at world.time start (world.timeofday start_tod) has run, in real time when the server lagged."],
 ":slipway_dense_in": ["turf/T", "Returns TRUE when turf T is dense or holds a dense simulated non-living object."],
 ":slipway_design_list": ["", "Returns the cached list of slipway designs keyed by name, creating it on first use."],
 ":slipway_draught_plan": ["datum/ship_draught/D", "Builds a slipway design from the ship draught D, listing its hull tiles from stern to bow."],
