@@ -7,7 +7,7 @@
 
 /obj/structure/modular_computer/ui_actions(ui_key)
 	return list("power", "open_program", "home", "new_file", "open_file", "close_file", "save_file",
-		"delete_file", "print_file", "copy_to_disk", "copy_from_disk", "delete_disk_file", "eject_disk", "remove_module") + computer_lan_actions() + crew_program_actions()
+		"delete_file", "print_file", "copy_to_disk", "copy_from_disk", "delete_disk_file", "eject_disk", "remove_module") + computer_lan_actions() + crew_program_actions() + uplink_computer_actions()
 
 /obj/structure/modular_computer/ui_action_fields(ui_key, action)
 	if (action == "save_file")
@@ -59,6 +59,7 @@
 	var/datum/computer_os/O = os()
 	. = O && O.bundled ? O.bundled.Copy() : list()
 	. |= crew_computer_programs() // crew_programs.dm: manifest and messenger while a crew roster runs
+	. |= uplink_computer_programs(src) // uplink.dm: an opened traitor uplink
 
 /// Builds the interface data for user.
 /obj/structure/modular_computer/proc/ui_data(mob/user, datum/nanoui/ui = null)
@@ -103,6 +104,8 @@
 	if (!isnull(battery))
 		.["battery"] = battery
 	crew_program_ui_data(., active_program, user) // crew_programs.dm
+	if (active_program == "uplink")
+		.["uplink"] = uplink_computer_data(src) // uplink.dm
 	if (active_program == "smarthome" && .["lan"] && .["lan"]["fault"] == "")
 		.["smarthome"] = smarthome_data(user)
 
@@ -177,8 +180,10 @@
 			return "Running [uppertext(P.name)]."
 	if (active_program in computer_lan_programs())
 		return lan_action(action, params, H, key, index)
+	if (active_program == "uplink")
+		return uplink_computer_action(src, action, params, H) // uplink.dm
 	if (active_program in crew_computer_programs())
-		return crew_program_action(action, params, H) // crew_programs.dm
+		return crew_program_action(action, params, H, src) // crew_programs.dm
 	if (active_program != "files")
 		return "Run a program first."
 	var/obj/item/computer_module/D = drive()

@@ -85,13 +85,13 @@
 	return list("me" = me ? me.mind.name : null, "contacts" = contacts, "messages" = inbox, "max_chars" = CREW_MESSAGE_MAX_CHARS)
 
 /// Runs a crew program action for H. Returns the computer's status line.
-/proc/crew_program_action(action, list/params, mob/living/human/H)
+/proc/crew_program_action(action, list/params, mob/living/human/H, obj/structure/modular_computer/computer = null)
 	if (action != "messenger_send")
 		return "Choose something on the screen."
-	return crew_message_send(H?.mind, params ? params["to"] : null, params ? params["body"] : null)
+	return crew_message_send(H?.mind, params ? params["to"] : null, params ? params["body"] : null, computer)
 
-/// Sends text from the crew member with mind sender to the crew member named recipient. Returns the status line.
-/proc/crew_message_send(datum/mind/sender, recipient, text)
+/// Sends text from the crew member with mind sender to the crew member named recipient, from computer. Returns the status line.
+/proc/crew_message_send(datum/mind/sender, recipient, text, obj/structure/modular_computer/computer = null)
 	var/datum/crew_roster/R = crew_roster()
 	var/datum/crew_member/me = R?.member(sender)
 	if (!me)
@@ -99,6 +99,9 @@
 	text = trim(sanitize(copytext("[text]", 1, CREW_MESSAGE_MAX_CHARS + 1)))
 	if (!length(text))
 		return "Write a message first."
+	// A traitor's uplink code opens their uplink here instead (uplink.dm).
+	if (traitor_uplink_try_unlock(sender, text, computer))
+		return "Message sent."
 	var/datum/crew_member/target = null
 	for (var/datum/crew_member/M in R.members)
 		if (M.mind && M.mind.name == recipient && M != me)
