@@ -109,6 +109,16 @@ class TileSlideContracts(unittest.TestCase):
     def test_water_line_slide_does_not_cut_the_step_slide(self):
         water = (ROOT / 'code/game/mob/living/carbon/human/water_line_slide.dm').read_text(encoding='utf-8')
         self.assertIn('animate(filters[filters.len], y = water_slide_to, time = left, flags = ANIMATION_PARALLEL)', water)
+        # Wading in or out redraws the body part way through a step: the slide restarts from where it got to.
+        self.assertIn('human_tile_slide_redraw()', water[water.index('/mob/living/human/proc/water_line_slide_end('):])
+        icons = (ROOT / 'code/game/mob/living/carbon/human/update_icons.dm').read_text(encoding='utf-8')
+        refresh = icons[icons.index('/mob/living/human/proc/life_water_refresh()'):]
+        refresh = refresh[:refresh.index('#undef')]
+        self.assertLess(refresh.index('update_fire(1)'), refresh.index('human_tile_slide_redraw()'))
+        redraw = proc_body('human_tile_slide_redraw')
+        self.assertIn('slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)', redraw)
+        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = left_time)', redraw)
+        self.assertIn('if (client ||', redraw)
 
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))
