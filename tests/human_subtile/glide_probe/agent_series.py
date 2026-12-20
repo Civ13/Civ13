@@ -40,7 +40,7 @@ for name, s in series.items():
     axis, sign = SIGN[name.rsplit('_', 1)[1]]
     body = np.array(s['body_y' if axis else 'body_x'], dtype=float)
     row = {'walker_on_screen': motion(t, body, sign)}
-    if '_follow_' in name:
+    if '_fixed_' not in name:
         cam = np.array(s['camera'], dtype=float)
         row['camera'] = motion(t, cam, 0)
         row['walker_swing_px'] = round(float(np.nanmax(np.abs(body - np.nanmedian(body[:5])))), 1)
