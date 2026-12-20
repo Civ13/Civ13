@@ -81,7 +81,9 @@ class DoorIntentContract(unittest.TestCase):
         self.assertIn('\tif (. && door_takes_kick_damage())', kick)
         self.assertIn('\t\tupdate_damage(-10)', kick)
         faction = proc_body(KEY_DOOR, '/obj/structure/simple_door/key_door/faction_door/door_takes_kick_damage')
-        self.assertEqual([line.strip() for line in faction if line.strip()], ['return FALSE'])
+        # Round maps: membership is the lock and kicks only make noise. Persistent
+        # worlds: an ordinary door with a fitted lock (faction_door_parity.dm).
+        self.assertEqual([line.strip() for line in faction if line.strip()], ['return !membership_door()'])
         ordinary = proc_body(KEY_DOOR, '/obj/structure/simple_door/key_door/proc/door_takes_kick_damage')
         self.assertEqual([line.strip() for line in ordinary if line.strip()],
                          ['return !istype(src, /obj/structure/simple_door/key_door/custom)'])
@@ -119,7 +121,7 @@ class FactionDoorLockpick(unittest.TestCase):
 
     def test_lockpick_goes_to_the_faction_pick(self):
         body = [line.strip() for line in proc_body(KEY_DOOR, '/obj/structure/simple_door/key_door/faction_door/attackby') if line.strip()]
-        self.assertEqual(body[:3], ['if (istype(W, /obj/item/weapon/lockpick))', 'faction_door_pick(W, user)', 'return'])
+        self.assertEqual(body[:3], ['if (istype(W, /obj/item/weapon/lockpick) && membership_door())', 'faction_door_pick(W, user)', 'return'])
         self.assertEqual(body[-1], 'return ..()')
 
     def test_successful_pick_opens_the_door_after_rechecking(self):

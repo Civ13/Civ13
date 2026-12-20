@@ -16,6 +16,7 @@
 		return FALSE
 
 	visible_message("<b>[src]</b> points to [A].")
+	point_out_hazards(A) // hazard_knowledge.dm: showing a trap you know
 	return TRUE
 
 /*one proc, four uses

@@ -524,6 +524,8 @@
 			faction_override_door = new /obj/structure/simple_door/key_door/faction_door
 			faction_override_door.faction = H.civilization
 			faction_override_door.name = "[H.civilization]'s Door"
+			if (real_life_parity_world())
+				faction_override_door.parity_lock_fitted_at = -1 // its lock goes in when it is set up (faction_door_parity.dm)
 
 	else if (istype(recipe.result_type,/obj/structure/barricade/ship))
 		if (user.z == 1)
@@ -2212,6 +2214,10 @@
 				ship_craft.align(faction_override_door)
 			faction_override_door.set_dir(user.dir)
 			faction_override_door.add_fingerprint(user)
+			if (real_life_parity_world() && faction_override_door.parity_fit_lock(user, FALSE))
+				faction_override_door.parity_hand_key(H)
+				faction_override_door.parity_hand_key(H)
+				to_chat(H, SPAN_NOTICE("The door has a warded lock, keyed on your side. Its two keys are yours to keep or hand out."))
 			qdel(O)
 			spawn(0)
 				faction_override_door.door_choose_inside(user)
