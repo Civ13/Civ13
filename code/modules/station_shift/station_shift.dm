@@ -142,6 +142,13 @@
 	return TRUE
 
 /// Closes the dock, counts who escaped and ends the round with the report.
+/// Returns the storey someone leaves on: their own on a floor, else that of the outermost locker or crate holding them.
+/proc/escape_storey_of(mob/living/human/H)
+	var/atom/holder = H
+	while (holder.loc && !isturf(holder.loc))
+		holder = holder.loc
+	return storey_of(holder)
+
 /datum/station_shift/proc/shuttle_departs()
 	if (shuttle != "docked")
 		return FALSE
@@ -154,7 +161,7 @@
 		var/list/dock = E.dock_turfs()
 		// Anyone inside, a locker or crate in the dock included.
 		for (var/mob/living/human/H in human_mob_list)
-			if (H.mind && H.stat != DEAD && (get_turf(H) in dock) && storey_of(H) == E.storey_fitting)
+			if (H.mind && H.stat != DEAD && (get_turf(H) in dock) && escape_storey_of(H) == E.storey_fitting)
 				escaped |= H.mind
 	report = station_roundend_report(src)
 	station_announce("THE SHIFT IS OVER", "The escape shuttle has left with [escaped.len] aboard.")

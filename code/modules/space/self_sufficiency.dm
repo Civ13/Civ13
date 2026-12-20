@@ -47,7 +47,13 @@
 	return istype(F) ? F.habitat_core() : null
 
 /obj/structure/life_support/water_recycler/work(datum/habitat_ledger/L, seconds)
-	pipe_settle()
+	// Work can run inside a pipe network's pass (an electrolyser settles its air as water
+	// arrives), so the pipe keeps offering what is left rather than dropping the offer.
+	. = recycle(seconds)
+	pipe_settle(TRUE)
+
+/obj/structure/life_support/water_recycler/proc/recycle(seconds)
+	pipe_settle(TRUE)
 	var/obj/structure/habitat_core/C = module_core()
 	// In a sealed room (compartments.dm) the room's breathers and electrolysers stand in for the module's.
 	var/datum/compartment/R = C ? null : compartment_of(src)
@@ -230,15 +236,20 @@
 /obj/structure/life_support/water_recycler/persistence_runtime_var(key)
 	return key == "pipe_out" || key == "pipe_offered" || ..()
 
-/// Settles the water pipe output, taking from the recycler what was drawn and clearing the pipe.
-/obj/structure/life_support/water_recycler/proc/pipe_settle()
-	if (pipe_out && pipe_offered > 0)
+/// Settles the water pipe output, taking from the recycler what was drawn (or putting back what a
+/// network refunded) and clearing the pipe. With reoffer, a pipe that was offering water offers
+/// what the recycler holds now, so a network pass still in flight keeps its accounting.
+/obj/structure/life_support/water_recycler/proc/pipe_settle(reoffer = FALSE)
+	var/was_offering = pipe_offered > 0
+	if (pipe_out && was_offering)
 		var/taken = pipe_offered - pipe_out.get_reagent_amount("water")
-		if (taken > 0)
-			water = max(0, water - taken)
+		water = clamp(water - taken, 0, reclaim_capacity)
 	pipe_offered = 0
 	if (pipe_out)
 		pipe_out.clear_reagents()
+	if (reoffer && was_offering && pipe_out && water > 0)
+		pipe_out.add_reagent("water", water)
+		pipe_offered = water
 
 /obj/structure/life_support/water_recycler/fluid_supply_tier()
 	return anchored ? FLUID_TIER_SOURCE : 0
