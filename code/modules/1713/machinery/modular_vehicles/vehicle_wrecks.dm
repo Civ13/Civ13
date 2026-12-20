@@ -17,7 +17,10 @@
 // scrap when the world next loads: its frames become a little steel, and the
 // wheels, engine and other parts it carried are left loose. Wrecks on a
 // registered plot stay until their owners clear them.
-// Ships, aircraft and spacecraft are left to their own damage rules.
+// Boats of ship frames split the same way, and a broken-off section floats
+// as a wreck. An aircraft that loses a wing or tail section in the air
+// crashes (crash_land()). Submarines, built hulls and spacecraft keep their
+// own damage rules: holes flood them and bulkheads hold the water back.
 // ============================================================
 
 #define WRECK_DECAY_TIME 6048000 // 7 days, in tenths of a second of world.realtime
@@ -37,12 +40,28 @@
 	split_pending = TRUE
 	addtimer(CALLBACK(src, PROC_REF(split_check)), 1)
 
-/// Returns TRUE for vehicles that break into wrecks: land vehicles only.
+/// Returns TRUE for vehicles that break into wrecks: land vehicles and boats of ship frames.
 /obj/structure/vehicleparts/axis/proc/can_split()
-	return !ship
+	return TRUE
 
+// A submarine's pressure hull is its own system (submarine.dm).
+/obj/structure/vehicleparts/axis/ship/submarine/can_split()
+	return FALSE
+
+// An aircraft that loses a wing or tail section in the air crashes instead.
 /obj/structure/vehicleparts/axis/aircraft/can_split()
 	return FALSE
+
+/obj/structure/vehicleparts/axis/aircraft/frame_lost(obj/structure/vehicleparts/frame/F)
+	var/obj/structure/vehicleparts/frame/car/aircraft/section = F
+	if (!istype(section) || !airborne())
+		return
+	var/group = section.airframe_group()
+	if (group == "fuselage")
+		return
+	for (var/mob/living/L in crew())
+		to_chat(L, SPAN_DANGER(group == "tail" ? "The tail tears away!" : "A wing tears away!"))
+	crash_land(group == "tail" ? "losing its tail" : "losing a wing")
 
 /// Returns this vehicle's frames that still stand on the map.
 /obj/structure/vehicleparts/axis/proc/standing_frames()
@@ -147,10 +166,14 @@
 /obj/structure/vehicleparts/axis/proc/make_wreck(list/section, old_name)
 	if (section.len < 4)
 		return section
-	var/wreck_type = istype(src, /obj/structure/vehicleparts/axis/heavy) ? /obj/structure/vehicleparts/axis/heavy : /obj/structure/vehicleparts/axis/car
+	var/wreck_type = /obj/structure/vehicleparts/axis/car
+	if (ship)
+		wreck_type = istype(src, /obj/structure/vehicleparts/axis/ship/heavy) ? /obj/structure/vehicleparts/axis/ship/heavy : /obj/structure/vehicleparts/axis/ship
+	else if (istype(src, /obj/structure/vehicleparts/axis/heavy))
+		wreck_type = /obj/structure/vehicleparts/axis/heavy
 	var/obj/structure/vehicleparts/frame/first = section[1]
 	var/obj/structure/vehicleparts/axis/W = new wreck_type(get_turf(first))
-	W.name = "wrecked [old_name]"
+	W.name = ship ? "wrecked boat section" : "wrecked [old_name]"
 	if (W.assemble(dir))
 		qdel(W)
 		return section

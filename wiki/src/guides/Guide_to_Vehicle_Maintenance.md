@@ -155,6 +155,8 @@ A frame that takes enough damage breaks, and a broken frame hit hard again is de
 
 A wreck whose frames still fill a rectangle of at least 2 by 2 becomes a vehicle of its own, with no key: tow it away with a rope, or **Take it apart** from its axis for its parts. A smaller piece is left as loose frames, and you can set an axis on them to build them into a vehicle again. Examine a frame to see whether it broke off a vehicle.
 
+A boat built from ship frames breaks apart the same way, and the cut-off part floats as a wrecked boat section that you can tow. A plane that loses a wing or its tail in the air crashes; see [Aircraft](Guide_to_Aircraft.md). Built ships and spacecraft don't break apart: a hole floods them instead, and bulkheads keep the water to one part.
+
 A wreck left for a week anywhere but on a [registered plot](Guide_to_Money.md#land-and-deeds) rusts away: its frames fall to a little steel, and its wheels, engine and other parts are left lying loose. Tow a wreck onto your plot to keep it, or build it into a vehicle again, which makes it an ordinary vehicle once more.
 
 ## Planes and helicopters
