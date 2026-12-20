@@ -1949,6 +1949,7 @@
 #include "code\modules\collectibles\stickers.dm"
 #include "code\modules\collectibles\stickers_admin.dm"
 #include "code\modules\collectibles\structures.dm"
+#include "code\modules\access\access.dm"
 #include "code\modules\compartments\airlocks.dm"
 #include "code\modules\compartments\compartments.dm"
 #include "code\modules\hull_construction\hull_construction.dm"

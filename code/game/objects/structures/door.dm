@@ -241,6 +241,8 @@
 	door_panic_release(user)
 	if (!state && arcane_ward_refuses(user)) // arcane_ward.dm
 		return FALSE
+	if (req_access && access_refuses(user)) // access.dm: the card reader
+		return FALSE
 	if (airlock_id && airlock_refuses(user)) // airlocks.dm: the panel cycles instead
 		return FALSE
 	if (smart_lock_fitted && locked)
