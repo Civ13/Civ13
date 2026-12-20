@@ -89,6 +89,23 @@ class TileSlideContracts(unittest.TestCase):
         self.assertIn('pixel_w = round(lag_x, 0.01)', body)
         self.assertNotIn('ANIMATION_PARALLEL', body)
 
+    def test_carried_lag_uses_real_time_through_a_long_tick(self):
+        # world.time stands still through a long server tick while the client
+        # keeps animating; reading world.time alone drew walkers back behind a
+        # spot they had already reached (all modes video, a tree falling).
+        helper = MODULE[MODULE.index('/proc/slide_elapsed('):]
+        helper = helper[:helper.index('\n/', 1)]
+        self.assertIn('world.timeofday - start_tod', helper)
+        self.assertIn('max(., real - 1)', helper)
+        for name, start in (('human_tile_step_slide', 'human_tile_slide_start'),
+                            ('human_subtile_smooth_pulse', 'human_subtile_smooth_start')):
+            body = proc_body(name)
+            self.assertIn('slide_elapsed(%s, %s_tod)' % (start, start), body)
+            self.assertIn('%s_tod = world.timeofday' % start, body)
+        draw = (ROOT / 'code/game/mob/living/simple_animal/smooth_draw.dm').read_text(encoding='utf-8')
+        self.assertIn('slide_elapsed(npc_smooth_start, npc_smooth_start_tod)', draw)
+        self.assertIn('npc_smooth_start_tod = world.timeofday', draw)
+
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))
         self.assertGreater(sum(1 for s in steps if s < 0.05), 5)
