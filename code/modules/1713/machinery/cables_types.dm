@@ -135,19 +135,35 @@
 		var/obj/structure/cable/root = turflist[1]
 		root.rebuild_supply()
 
+/// Returns TRUE when the connector joins the cables on its tile. An open bus tie does not (cable_risers.dm).
+/obj/item/connector/proc/joins_tile_cables()
+	return TRUE
+
 /obj/item/connector/after_load()
 	..()
-	// Older native saves have the junction edges but no ownership pairs.
-	if (!anchored || !isturf(loc) || junction_pairs.len)
+	if (!anchored || !isturf(loc) || !joins_tile_cables())
 		return
+	// Join this tile's cables again from what lies on it, as connect_cables()
+	// does, without rebuilding the grid mid-load: saved links can come back
+	// empty, and older native saves have no ownership pairs at all.
+	var/own_storey = storey_of(src)
+	turflist = list()
+	connections = list()
+	for (var/obj/structure/cable/C in loc)
+		if (turflist.len >= 16)
+			break
+		if (!QDELETED(C) && C.wiring_frame == wiring_frame && storey_of(C) == own_storey)
+			turflist |= C
+	junction_pairs.Cut()
 	for (var/i = 1, i <= turflist.len, i++)
 		var/obj/structure/cable/A = turflist[i]
-		if (!A || A.loc != loc)
-			continue
+		A.connections |= src
+		connections |= A
 		for (var/j = i + 1, j <= turflist.len, j++)
 			var/obj/structure/cable/B = turflist[j]
-			if (B && B.loc == loc && (B in A.connections) && (A in B.connections))
-				junction_pairs += list(list(A,B))
+			A.connections |= B
+			B.connections |= A
+			junction_pairs += list(list(A,B))
 
 /obj/item/connector/Destroy()
 	disconnect_cables()
