@@ -23,7 +23,8 @@
 // reference names it. Restored objects register again as each entry's fields
 // are applied (Load_Entry, region travel), before any after_load() runs.
 
-/atom/movable/var/persistent_id = null
+// /atom/movable/var/persistent_id is declared in persistence/functions.dm,
+// which minimal persistence fixtures compile without this file.
 
 // id -> weakref of the live object. Built on first use (global init limit).
 var/global/list/lazy_ref_live = null
@@ -196,7 +197,7 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 	var/datum/unloaded_store/S = lazy_ref_unloaded_store()
 	return S.simulate(target_id, proc_name, arguments)
 
-/// Keeps owner.vars[field] set to the live target, now or once it is loaded.
+/// Keeps the owner's variable named by field set to the live target, now or once it is loaded.
 /datum/lazy_ref/proc/bind(datum/owner, field)
 	if (!owner || !(field in owner.vars))
 		return

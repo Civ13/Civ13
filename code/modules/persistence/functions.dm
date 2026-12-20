@@ -291,6 +291,9 @@ var/global/list/persistence_field_allowlists = list()
 		persistence_field_allowlists[map_storage_saved_vars] = allowlist
 	return allowlist
 
+// Saved identity a lazy reference names (code/datums/lazy_ref.dm).
+/atom/movable/var/persistent_id = null
+
 /datum/proc/get_saved_vars()
 	var/list/to_save = list()
 	var/partial = FALSE
