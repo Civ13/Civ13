@@ -315,6 +315,27 @@ var/global/datum/walk_client_probe/walk_client_probe = new
 	H.color = list(0,0,0, 0,0,0, 0,0,0, 1,0,1)
 	sleep(5)
 
+// Moves the anchor every tick to where the walker is drawn, by step offsets.
+/datum/walk_client_probe/proc/anchor_follow(obj/anchor, mob/living/human/W)
+	while(anchor && !isDeleted(anchor) && W && !isDeleted(W))
+		var/px = W.x * 32
+		var/py = W.y * 32
+		if(isnum(W.human_tile_slide_start) && W.human_tile_slide_time > 0)
+			var/left = max(0, W.human_tile_slide_start + W.human_tile_slide_time - world.time) / W.human_tile_slide_time
+			px -= W.human_tile_slide_dx * left
+			py -= W.human_tile_slide_dy * left
+		px = round(px)
+		py = round(py)
+		var/tx = round(px / 32)
+		var/ty = round(py / 32)
+		var/turf/T = locate(tx, ty, W.z)
+		if(T)
+			if(anchor.loc != T)
+				anchor.loc = T
+			anchor.step_x = px - tx * 32
+			anchor.step_y = py - ty * 32
+		sleep(world.tick_lag)
+
 // A clientless human walked by agent_walk_step for eight tiles past the
 // camera, which stays on a turf (fixed) or follows the walker (follow).
 /datum/walk_client_probe/proc/agentwalk(speed, cam, dir)
@@ -342,7 +363,20 @@ var/global/datum/walk_client_probe/walk_client_probe = new
 	// As act_character_spawn does when an agent takes a new body.
 	W.human_tile_slide_claim()
 	C.perspective = EYE_PERSPECTIVE
-	C.eye = cam == "follow" ? W : locate(centre.x, centre.y, centre.z)
+	// follow: client.eye on the walker, its camera slide redrawn each tick.
+	// followold: the same with the one-shot slide per step (before the redraw).
+	// anchor: client.eye on an invisible helper moved each tick by step offsets.
+	var/obj/anchor
+	if(cam == "followold")
+		W.human_tile_follow_oneshot = TRUE
+	if(cam == "anchor")
+		anchor = new /obj(W.loc)
+		anchor.invisibility = 101
+		anchor.anchored = TRUE
+		anchor.density = FALSE
+		spawn(0)
+			anchor_follow(anchor, W)
+	C.eye = cam == "fixed" ? locate(centre.x, centre.y, centre.z) : (anchor || W)
 	sleep(20)
 	fdel("rec-request.txt")
 	text2file(name, "rec-request.txt")
@@ -367,6 +401,8 @@ var/global/datum/walk_client_probe/walk_client_probe = new
 	wait_file("rec-done-[name].txt", 1200, "The runner never finished recording [name]")
 	fdel("rec-stop.txt")
 	agent_characters -= W
+	if(anchor)
+		qdel(anchor)
 	qdel(W)
 	C.eye = H
 	C.perspective = MOB_PERSPECTIVE
@@ -408,7 +444,7 @@ var/global/datum/walk_client_probe/walk_client_probe = new
 				hoptest(copytext(speed, 4))
 				continue
 			if(copytext(speed, 1, 6) == "agent")
-				// agent-<walk|run>-<fixed|follow>
+				// agent-<walk|run>-<fixed|follow|followold|anchor>
 				var/list/bits = splittext(speed, "-")
 				for(var/dir in list(EAST, WEST, NORTH, SOUTH))
 					agentwalk(bits[2], bits[3], dir)
