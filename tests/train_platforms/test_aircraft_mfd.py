@@ -22,7 +22,7 @@ class AircraftMfdSources(unittest.TestCase):
 
     def test_every_aircraft_page_has_a_layout(self):
         html = page_html()
-        for page in ('FLIGHT', 'ILS', 'AUTO'):
+        for page in ('FLIGHT', 'ILS', 'AUTO', 'TRAFFIC'):
             self.assertIn('"%s"' % page, AIR)
             self.assertIn("id='p_aircraft_%s'" % page, html)
             self.assertIn("'aircraft/%s':" % page, html)
@@ -32,7 +32,7 @@ class AircraftMfdSources(unittest.TestCase):
 
     def test_page_sends_the_orders_the_aircraft_takes(self):
         html = page_html()
-        for order in ('control', 'tune', 'ils_off', 'approach', 'call', 'pick', 'set', 'force', 'cancel', 'refresh'):
+        for order in ('control', 'tune', 'ils_off', 'approach', 'call', 'pick', 'set', 'force', 'cancel', 'refresh', 'answer'):
             self.assertIn('if ("%s"' % order if order not in ('set', 'force') else '"%s"' % order, AIR)
             self.assertRegex(html, r"go\(\\*'%s\\*'" % order)
         for control in ('throttle_up', 'throttle_down', 'left', 'right', 'climb', 'descend'):
@@ -58,6 +58,18 @@ class AircraftMfdSources(unittest.TestCase):
         self.assertIn('/obj/screen/vehicle/flight/display', HUD)
         self.assertIn('vehicle_mfd_open(parentmob, A)', HUD)
         self.assertIn('/obj/screen/vehicle/flight/display)', HUD_BASE)
+
+    def test_traffic_page_reads_and_answers_through_the_traffic_file(self):
+        traffic = (ROOT / 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_traffic.dm').read_text(encoding='utf-8')
+        self.assertIn('R = mfd_traffic()', AIR)
+        self.assertIn('return traffic_answer(value, user)', AIR)
+        self.assertIn('traffic_alert()', AIR[AIR.index('proc/mfd_flight_warnings('):])
+        self.assertIn('proc/mfd_traffic()', traffic)
+        html = page_html()
+        for answer in ('wilco', 'unable', 'again', 'land'):
+            self.assertIn('"%s" = ' % answer, traffic)
+            self.assertIn("tfAnswer(\\'%s\\')" % answer, html)
+        self.assertNotRegex(traffic, r'(?m)^var/global/')
 
     def test_no_eager_globals(self):
         self.assertNotRegex(AIR, r'(?m)^var/global/')

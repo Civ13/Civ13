@@ -1492,6 +1492,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/guided_missile" = "missiles",
 		"/obj/item/ejection_seat" = "aviation_rocketry",
 		"/obj/item/aircraft_transponder" = "aviation_rocketry",
+		"/obj/structure/control_tower" = "aviation_rocketry",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/pkm" = "automatic_weapons",
 		"/obj/item/ammo_feed" = "automatic_weapons",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/mg3" = "automatic_weapons",
