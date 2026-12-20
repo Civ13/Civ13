@@ -148,7 +148,7 @@
 /obj/structure/hydroponics_tray/proc/weather_exposure()
 	var/turf/T = get_turf(src)
 	var/area/A = get_area(T)
-	if (!T || !A || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T))
+	if (!T || !A || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || storey_covered(src)) // a loft or balcony over it (loft_storeys.dm)
 		return null
 	var/falling = weather_look_at(T)
 	if (falling == "snow_storm")

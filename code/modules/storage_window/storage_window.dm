@@ -334,6 +334,9 @@
 		for (var/obj/item/I in T)
 			if (I.anchored || istype(I, /obj/item/weapon/storage))
 				continue
+			// Not what lies on a loft above or a cellar below (reachable() would refuse it).
+			if (storey_out_of_reach(I, viewer))
+				continue
 			. += I
 			if (length(.) >= STORAGE_WINDOW_FLOOR_LIMIT)
 				return

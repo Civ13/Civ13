@@ -253,6 +253,19 @@ var/storey_edges_probe_checks = 0
 	storey_edges_probe_assert(lob_landing_storey(locate(9, 10, 1)) == 2, "arrow_lands_on_the_top_floor")
 	storey_edges_probe_assert(lob_landing_storey(locate(3, 3, 1)) == 0, "arrow_lands_on_open_ground")
 
+	// Round 4: a loose item up on the loft is not crafting stock for someone under it.
+	var/obj/item/stack/material/wood/attic_plank = new(locate(11, 10, 1))
+	attic_plank.loft_item = TRUE
+	attic_plank.invisibility = storey_hide_level(1)
+	storey_edges_probe_assert(storey_of(attic_plank) == 1, "plank_up_on_the_loft")
+	var/mob/living/human/storey_edges_probe/under = storey_edges_probe_actor(11, 10)
+	storey_edges_probe_assert(storey_of(under) == 0, "crafter_on_the_ground")
+	under.see_invisible = 101 // sees every storey; only the floor between keeps the plank out of reach
+	upstairs.see_invisible = 101
+	storey_edges_probe_assert(!craft_nearby_loose_item(under, attic_plank), "loft_plank_not_ground_stock")
+	storey_edges_probe_assert(craft_nearby_loose_item(upstairs, attic_plank), "loft_plank_is_loft_stock")
+	storey_edges_probe_assert(storey_covered(attic_plank) && !storey_covered(locate(11, 10, 1)), "covered_asks_things_not_turfs")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
