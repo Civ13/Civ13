@@ -69,7 +69,7 @@ P = {
     "chair": S + "bed/chair/steel/alt", "bchair": S + "bed/chair/steel/alt/blue", "rchair": S + "bed/chair/steel/alt/red",
     "ochair": S + "bed/chair/office/dark", "lchair": S + "bed/chair/office/light", "exec": S + "bed/chair/executive",
     "comfy": S + "bed/chair/comfy", "wchair": S + "bed/chair/wood", "booth_l": S + "bed/chair/comfy/diner_booth/l",
-    "booth_r": S + "bed/chair/comfy/diner_booth/r", "bench": S + "bed/chair/wood/bleacher",
+    "booth_r": S + "bed/chair/comfy/diner_booth/r", "bench": S + "bed/chair/steel/alt",
     "sofa": S + "bed/sofa", "sofa_l": S + "bed/sofa/left", "sofa_r": S + "bed/sofa/right",
     "fsofa": S + "bed/chair/comfy/fancy_sofa", "fsofa_l": S + "bed/chair/comfy/fancy_sofa/l",
     "fsofa_r": S + "bed/chair/comfy/fancy_sofa/r", "csofa": S + "bed/custsofa", "csofa_c": S + "bed/custsofa/corner",
@@ -835,7 +835,7 @@ def dress_halls(L, colour="blue"):
     n4 = {1: (0, 1), 2: (0, -1), 4: (1, 0), 8: (-1, 0)}
     hall_areas = {f"{L.short} - {h[0]}" for h in L.halls}
     is_hall = lambda c: L.kind.get(c) == "floor" and L.area.get(c) in hall_areas
-    cycle = ["plant", "bench", "v", "bench", "bin", "plant", "wcooler", "bench"]
+    cycle = ["plant", "v", "bin", "plant", "wcooler", "v"]
     n = 0
     for (name, x1, y1, x2, y2) in L.halls:
         wide = min(x2 - x1, y2 - y1) + 1
