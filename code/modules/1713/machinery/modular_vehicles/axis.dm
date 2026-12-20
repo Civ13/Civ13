@@ -1065,8 +1065,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			VP.dir = dir
 			VP.update_icon()
 
+		// People keep their facing on the deck: turned by the same quarter, not set to her bow.
 		for(var/mob/living/MB in transporting)
-			MB.dir = dir
+			MB.dir = turn(MB.dir, tdir == "left" ? 90 : -90)
 
 	catch(var/exception/e)
 		craft_glide_holder = was_glide_holder
