@@ -14,6 +14,9 @@ GLOBAL_LIST_EMPTY(event_listen_count)
 /decl/observ/register(var/datum/event_source, var/datum/listener, var/proc_call)
 	. = ..()
 	if(.)
+		// Worlds that skip global setup (native test fixtures) start these as null.
+		LAZYINITLIST(GLOB.event_sources_count)
+		LAZYINITLIST(GLOB.event_listen_count)
 		GLOB.event_sources_count[event_source] += 1
 		GLOB.event_listen_count[listener] += 1
 
@@ -22,7 +25,7 @@ GLOBAL_LIST_EMPTY(event_listen_count)
 	var/list/callbacks = listeners ? listeners[listener] : null
 	var/removed_count = proc_call ? 1 : length(callbacks)
 	. = ..()
-	if(.)
+	if(. && GLOB.event_sources_count && GLOB.event_listen_count)
 		GLOB.event_sources_count[event_source] -= removed_count
 		GLOB.event_listen_count[listener] -= removed_count
 
