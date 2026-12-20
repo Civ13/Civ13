@@ -87,3 +87,43 @@ var/maraging_era_runtime = FALSE
 	maraging_era_check(F.additions["cobalt"] == 3, "a trained player can charge cobalt during WW2")
 	map.ordinal_age = 5
 	maraging_era_check(F.alloy_output(T, 2) == 2 && (locate(/obj/item/stack/material/steel/maraging_soft) in T), "charged furnace produces maraging after a regional epoch drop")
+
+	// A second load of unaged steel tops up the first instead of vanishing.
+	var/turf/KT = locate(9, 9, 1)
+	var/obj/structure/furnace/kiln/K = new(KT)
+	var/obj/item/stack/material/steel/maraging_soft/first = new(locate(9, 10, 1), 5, FALSE)
+	first.amount = 5
+	var/obj/item/stack/material/steel/maraging_soft/second = new(locate(10, 10, 1), 7, FALSE)
+	second.amount = 7
+	K.accept_aging_steel(first, H)
+	K.accept_aging_steel(second, H)
+	var/held = 0
+	for (var/obj/item/stack/material/steel/maraging_soft/A in K)
+		held += A.amount
+	maraging_era_check(held == 12, "two loads of unaged maraging steel both stay in the kiln ([held] of 12)")
+	K.age_steel()
+	var/aged = 0
+	for (var/obj/item/stack/material/steel/maraging/A in KT)
+		aged += A.amount
+	maraging_era_check(aged == 12, "the kiln ages every loaded bar ([aged] of 12)")
+
+	// A full arc charge (40 scrap, 38 bars) needs 19 nickel and 19 cobalt.
+	F.additions.Cut()
+	var/obj/item/stack/ore/nickel/full_nickel = new(H, 19)
+	full_nickel.amount = 19
+	var/obj/item/stack/ore/cobalt/full_cobalt = new(H, 19)
+	full_cobalt.amount = 19
+	F.load_addition(full_nickel, H)
+	F.load_addition(full_cobalt, H)
+	maraging_era_check(F.additions["nickel"] == 19 && F.additions["cobalt"] == 19, "the arc furnace holds alloy ore for a full charge of maraging steel")
+	var/turf/FT = locate(12, 12, 1)
+	maraging_era_check(F.alloy_output(FT, 38) == 38 && !F.additions_total(), "a full charge comes out as 38 bars of unaged maraging steel")
+	var/obj/item/stack/material/steel/maraging_soft/full_load = locate() in FT
+	var/turf/KT2 = locate(13, 13, 1)
+	var/obj/structure/furnace/kiln/K2 = new(KT2)
+	K2.accept_aging_steel(full_load, H)
+	K2.age_steel()
+	var/aged_full = 0
+	for (var/obj/item/stack/material/steel/maraging/A in KT2)
+		aged_full += A.amount
+	maraging_era_check(aged_full == 38, "one kiln firing ages a full furnace load ([aged_full] of 38)")

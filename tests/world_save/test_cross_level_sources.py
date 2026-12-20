@@ -42,12 +42,16 @@ class CrossLevelSourceTests(unittest.TestCase):
             self.assertFalse(native.call_args.args[3]['characterization_only'])
 
     def test_field_case_saves_stale_cross_level_reference_as_null(self):
+        # A field saves a lazy reference instead (tests/lazy_refs); fixtures without the
+        # guard (stubs.dm) and list members still save null.
         source = (ROOT / 'tests/world_save/cross_level_probe.dm').read_text()
         self.assertIn('cross_check(!reason, "stale cross-level field aborted the save: [reason]")', source)
         self.assertIn('cross_check(live == cross_target, "save changed the live cross-level field")', source)
         saving = (ROOT / 'code/modules/persistence/saving.dm').read_text()
-        self.assertIn('if(istype(value, /atom/movable) && drop_cross_level_reference(value))\n'
-                      '\t\t\treturn list("kind" = "entry", "ref" = 0)', saving)
+        self.assertIn('if(istype(value, /atom/movable) && drop_cross_level_reference(value))\n', saving)
+        self.assertIn('return list("kind" = "entry", "ref" = guarded ? BuildVarDirectory(F, guarded, 1) : 0)', saving)
+        stubs = (ROOT / 'tests/world_save/stubs.dm').read_text()
+        self.assertIn('/proc/lazy_ref_guard(datum/owner, field, value)\n\treturn null', stubs)
 
     def test_failed_low_memory_split_restores_its_own_copy(self):
         # A failed split must restore the exact level it replaced, never
