@@ -27,7 +27,7 @@
 
 /datum/sea_passage
 	var/datum/craft/craft = null                          // The built hull following it, or
-	var/obj/structure/vehicleparts/axis/ship/ship = null  // the frame ship following it.
+	LAZY_VAR(/obj/structure/vehicleparts/axis/ship, ship)  // the frame ship following it.
 	var/turf/goal = null
 	var/list/points = null       // Turning points still ahead, nearest first.
 	LAZY_VAR(/mob, helmsman)  // Who plotted it, shown it and told how it goes.
@@ -41,7 +41,7 @@
 /datum/sea_passage/Destroy()
 	unshow()
 	craft = null
-	ship = null
+	SET_LAZY(ship, null)
 	SET_LAZY(helmsman, null)
 	return ..()
 
@@ -360,7 +360,7 @@
 /proc/sea_passage_start(datum/craft/C, obj/structure/vehicleparts/axis/ship/S, mob/living/human/H, turf/T)
 	var/datum/sea_passage/P = new
 	P.craft = C
-	P.ship = S
+	SET_LAZY_ON(P, ship, S)
 	SET_LAZY_ON(P, helmsman, H)
 	P.goal = T
 	if (C && C.body)
@@ -369,7 +369,7 @@
 		P.clearance = max(1, round(S.maxdist / 2))
 	if (!P.replot())
 		P.craft = null
-		P.ship = null
+		SET_LAZY_ON(P, ship, null)
 		qdel(P)
 		return null
 	if (C)
