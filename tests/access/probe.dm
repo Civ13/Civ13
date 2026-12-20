@@ -76,8 +76,10 @@
 
 	R.assign(T, "Station Engineer", chief)
 	access_check(B.assignment == "Station Engineer" && findtext(B.name, "Station Engineer"), "a post is written on the badge")
+	B.forceMove(locate(5, 5, 1)) // dropped on the floor
 	R.transfer(T, "medical", hop)
 	access_check(("medical" in B.access) && !("engineering" in B.access), "moving departments rewrites the badge")
+	access_check(B in world_id_badges(), "badges are listed wherever they lie")
 
 	var/obj/structure/simple_door/key_door/anyone/singledoor/D = new(locate(2, 2, 1))
 	D.req_access = list("engineering")
@@ -88,6 +90,12 @@
 	H.wear_id = CB
 	CB.forceMove(H)
 	access_check(!D.access_refuses(H), "a reader opens for the right badge")
+	var/obj/item/weapon/id_badge/spare = new(H)
+	H.l_hand = spare
+	H.r_hand = spare
+	access_check(!D.access_refuses(H), "a blank badge in hand does not hide the worn one")
+	H.l_hand = null
+	H.r_hand = null
 
 	var/obj/structure/id_console/C = new(locate(3, 3, 1))
 	var/obj/item/weapon/id_badge/blank = new(C)

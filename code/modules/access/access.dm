@@ -41,6 +41,22 @@
 	// The mind this badge was registered to, so the roster can rewrite it.
 	var/tmp/datum/mind/owner = null
 
+/obj/item/weapon/id_badge/New()
+	..()
+	var/list/all = world_id_badges()
+	all |= src
+
+/obj/item/weapon/id_badge/Destroy()
+	var/list/all = world_id_badges()
+	all -= src
+	owner = null
+	return ..()
+
+/// Every ID badge in the world, so the roster can rewrite badges wherever they lie.
+/proc/world_id_badges()
+	var/static/list/badges = list()
+	return badges
+
 /obj/item/weapon/id_badge/proc/refresh_look()
 	overlays.Cut()
 	if (department_colour)
@@ -63,28 +79,31 @@
 	access = new_access ? new_access.Copy() : list()
 	refresh_look()
 
-/// Returns the badge user holds in a hand or wears, hands first, or null.
-/proc/access_badge_of(mob/user)
+/// Returns the badges user holds in either hand or wears, hands first.
+/proc/access_badges_of(mob/user)
+	. = list()
 	if (!user)
-		return null
+		return
 	for (var/obj/item/weapon/id_badge/B in list(user.get_active_hand(), user.get_inactive_hand()))
-		return B
+		. += B
 	if (ishuman(user))
 		var/mob/living/human/H = user
 		if (istype(H.wear_id, /obj/item/weapon/id_badge))
-			return H.wear_id
-	return null
+			. |= H.wear_id
+
+/// Returns the badge user holds in a hand or wears, hands first, or null.
+/proc/access_badge_of(mob/user)
+	var/list/badges = access_badges_of(user)
+	return badges.len ? badges[1] : null
 
 /// Returns TRUE when user carries a badge with any of the access words in needed (an empty list needs nothing).
 /proc/access_allows(mob/user, list/needed)
 	if (!length(needed))
 		return TRUE
-	var/obj/item/weapon/id_badge/B = access_badge_of(user)
-	if (!B)
-		return FALSE
-	for (var/word in needed)
-		if (word in B.access)
-			return TRUE
+	for (var/obj/item/weapon/id_badge/B in access_badges_of(user))
+		for (var/word in needed)
+			if (word in B.access)
+				return TRUE
 	return FALSE
 
 // Called from canOpen (door.dm) for doors with req_access.
@@ -125,15 +144,16 @@
 
 // Called by the roster (crew_roster.dm) after joining, assigning, taking away
 // or moving a post.
-/// Rewrites every badge registered to M's mind on their body to match their department and post.
+/// Rewrites every badge registered to M's mind, wherever it lies, to match their department and post.
 /proc/crew_access_refresh(datum/crew_member/M)
-	var/mob/living/L = M?.mind?.current
-	if (!L)
+	if (!M?.mind)
 		return 0
 	. = 0
-	for (var/obj/item/weapon/id_badge/B in L.get_contents())
+	var/mob/living/L = M.mind.current
+	var/holder_name = L ? L.real_name : M.mind.name
+	for (var/obj/item/weapon/id_badge/B in world_id_badges())
 		if (B.owner == M.mind)
-			B.register(M.mind, L.real_name, M.post || M.department.name, M.department.colour, crew_access_for(M))
+			B.register(M.mind, holder_name, M.post || M.department.name, M.department.colour, crew_access_for(M))
 			.++
 
 /// Gives M's body a badge registered to them when they carry none. Returns the badge.
@@ -205,19 +225,17 @@
 		to_chat(user, SPAN_NOTICE("Insert a blank or old badge to register it."))
 		return
 	var/datum/crew_roster/R = crew_roster()
-	if (!R || !R.members.len)
-		to_chat(user, SPAN_WARNING("The crew list is empty."))
-		return
 	var/list/choices = list("Eject the badge")
 	var/list/by_label = list()
-	for (var/datum/crew_member/M in R.members)
+	for (var/datum/crew_member/M in R?.members)
 		if (!M.mind)
 			continue
 		var/label = "[M.mind.name] - [M.post || M.department.name]"
 		choices += label
 		by_label[label] = M
+	var/obj/item/weapon/id_badge/badge = inserted
 	var/pick = player_input(user, "Register \the [inserted] to whom?", name, null, "list", choices, TRUE)
-	if (!pick || QDELETED(src) || !inserted || !within_reach(user, src))
+	if (!pick || QDELETED(src) || inserted != badge || !within_reach(user, src))
 		return
 	if (pick == "Eject the badge")
 		user.put_in_hands(inserted)

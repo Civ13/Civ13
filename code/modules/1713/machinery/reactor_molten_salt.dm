@@ -246,6 +246,13 @@
 		return list()
 	return ..()
 
+/// A boiler next to the core gets its share of the heat the exchanger actually passed this settle.
+/obj/structure/reactor_core/molten_salt/boiler_heat_output()
+	var/list/sinks = heat_sinks()
+	if (!sinks.len)
+		return 0
+	return last_removed / sinks.len
+
 /obj/structure/reactor_core/molten_salt/own_cooling()
 	return salt_in_core ? 0 : MSR_DRAIN_COOLING
 
@@ -256,7 +263,7 @@
 	seconds = min(seconds, MSR_MAX_STEP)
 	if (seconds <= 0)
 		return
-	if (fill_left)
+	if (fill_left && grid_on && !msr_frozen()) // the fill pump runs on grid power
 		fill_left = max(0, fill_left - seconds)
 		if (!fill_left)
 			visible_message(SPAN_NOTICE("\The [src] hums as the fuel salt reaches the core."))
@@ -355,6 +362,10 @@
 	power = 0
 	rods = 100
 	salt_in_core = FALSE
+	fill_left = 0
+	last_removed = 0
+	for (var/obj/structure/heat_radiator/R in range(1, src))
+		R.set_glow(FALSE)
 	visible_message(SPAN_DANGER("The vessel of \the [src] cracks! Glowing fuel salt spills into the drip pan and freezes white."))
 	log_game("[src] cracked at ([x],[y],[z]).")
 	message_admins("[src] cracked at ([x],[y],[z]).")

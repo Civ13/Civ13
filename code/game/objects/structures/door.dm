@@ -66,6 +66,8 @@
 	door_list += src
 	if (mapped_lock)
 		host_apply_mapped_lock(src)
+	if (length(req_access) && !QDELETED(src)) // access.dm: a mapped door shows its card reader at once
+		update_fitting_overlays()
 	if (material)
 		if (get_material_name() == "wood" || "bamboo")
 			flammable = TRUE

@@ -20,7 +20,7 @@ import uuid
 ACCESS = 'code/modules/access/access.dm'
 # Each control removes one part and must fail its own assertion.
 CONTROLS = {
-    'no-refresh': (ACCESS, '\tfor (var/obj/item/weapon/id_badge/B in L.get_contents())\n\t\tif (B.owner == M.mind)\n\t\t\tB.register(', '\tfor (var/obj/item/weapon/id_badge/B in L.get_contents())\n\t\tif (B.owner == M.mind && !B)\n\t\t\tB.register(',
+    'no-refresh': (ACCESS, '\tfor (var/obj/item/weapon/id_badge/B in world_id_badges())\n\t\tif (B.owner == M.mind)\n\t\t\tB.register(', '\tfor (var/obj/item/weapon/id_badge/B in world_id_badges())\n\t\tif (B.owner == M.mind && !B)\n\t\t\tB.register(',
                    'FAIL: a post is written on the badge'),
     'open-readers': (ACCESS, '\tif (access_allows(user, req_access))\n\t\treturn FALSE\n', '\tif (user)\n\t\treturn FALSE\n',
                      'FAIL: a reader refuses the wrong badge'),

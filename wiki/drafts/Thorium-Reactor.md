@@ -59,7 +59,7 @@ A reactor fresh off the round start is standing by: salt molten at 560 C in the 
 
 1. **Power and heat.** Cable the reactor to the grid, then check that Grid power reads on. Turn on the trace heaters. Frozen salt takes about half an hour to warm past 459 C. Wait until Salt reads "in drain tank", not "frozen in tank".
 2. **Freeze the plug.** Turn on the plug fan. An open plug takes about ten minutes to freeze solid again. Wait until Freeze plug reads frozen.
-3. **Check the heat path.** At least one steam generator or radiator panel must stand right beside the vessel. Turn on the coolant pump and the sparge. Check that the rods are fully in (100%).
+3. **Check the heat path.** At least one steam generator or radiator panel must stand right beside the vessel. A steam generator takes heat only while it holds water: fill it with water from an open container or pipe feedwater to it. Turn on the coolant pump and the sparge. Check that the rods are fully in (100%).
 4. **Fill.** Choose Fill core. The salt reaches the core after a minute. Salt then reads "in core".
 5. **Raise power.** Draw the rods 10% at a time. Watch Salt temperature and Heat carried away. The salt warms toward 650 C and settles where heat out matches heat in. With more heat sinks beside the vessel, it settles cooler at a higher power.
 6. **Settle.** Leave the trace heaters on. They only work below 560 C, and they keep the salt from freezing if power drops.
@@ -114,7 +114,7 @@ If the vessel wears through, it cracks. Fuel salt spills into the drip pan and f
 | "The salt in the drain tank is frozen." | Salt below 459 C | Trace heaters on, then wait |
 | "The freeze plug is not frozen yet." | Plug fan off or only just turned on | Plug fan on, then wait about ten minutes |
 | Power stays low with the rods out | Salt running hot, too little heat carried away, xenon, or spent fuel | Add steam generators or radiator panels, turn the sparge on, add fuel salt |
-| Heat carried away is 0 | Coolant pump off, no grid power, or no heat sink beside the vessel | Pump on, check power, place a steam generator or radiator panel against the vessel |
+| Heat carried away is 0 | Coolant pump off, no grid power, no heat sink beside the vessel, or the steam generators are dry | Pump on, check power, place a steam generator or radiator panel against the vessel, fill the steam generators with water |
 | Salt drained by itself | Plug fan stopped, a power cut, or salt over 710 C | Find the cause, freeze the plug, then refill |
 | Radiator panel sheds less heat | It is damaged | Weld it until it reads its full rating |
 | Can't mix in fuel or thorium | Salt drained or frozen | Get the salt molten and into the core first |

@@ -30,9 +30,9 @@
 // exponential decay so any span of time settles in one step.
 #define COMPARTMENT_LEAK_RATE 0.02
 #define COMPARTMENT_HEAT_RATE 0.001
-// Oxygen one breath turns into CO2 (kPa-tiles): the ledger's per-second rate
-// over a two-second life tick.
-#define COMPARTMENT_BREATH 0.02
+// Oxygen one breath turns into CO2 (kPa-tiles): the ledger's per-second rate,
+// since Life() (and so each breath) runs once a second.
+#define COMPARTMENT_BREATH 0.01
 #define COMPARTMENT_E 2.718281828
 // Life support units settle in steps of about this many seconds, at most this many steps at once.
 #define COMPARTMENT_MACHINE_STEP 10

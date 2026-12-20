@@ -181,7 +181,10 @@
 
 /// Shuts the open fire doors in room R when a breach has dropped its pressure. Returns how many doors began to close.
 /proc/compartment_pressure_check(datum/compartment/R)
-	if (!R || R.gone || !R.breaches || R.shuttered || R.air().pressure_kpa() >= SHUTTER_PRESSURE_KPA)
+	if (!R || R.gone || !R.breaches || R.shuttered)
+		return 0
+	if (R.air().pressure_kpa() >= SHUTTER_PRESSURE_KPA)
+		compartment_shutter_wake(R) // still above the mark (a breach was patched and reopened, or air was added): look again later
 		return 0
 	R.shuttered = TRUE
 	. = 0
