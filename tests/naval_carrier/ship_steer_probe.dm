@@ -222,6 +222,16 @@ var/naval_runtime_error = FALSE
 	for (var/obj/structure/vehicleparts/frame/F in turn_swing_uprights)
 		floor_kept++
 	naval_check(turn_swing_last && kept_up == turn_swing_last[3] && !floor_kept, "on a view turning with her the lookout is turned back by the view's swing and her frames are not ([kept_up] against [turn_swing_last ? turn_swing_last[3] : null], [floor_kept] frames)")
+	// Her mast took her new facing with its yard across her: it turns with her floor, so the yard is not drawn a quarter turn off while the view swings.
+	var/masts_seen = 0
+	var/masts_kept = 0
+	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
+		if (!isturf(M.loc))
+			continue
+		masts_seen++
+		if (!isnull(turn_swing_uprights[M]))
+			masts_kept++
+	naval_check(masts_seen && !masts_kept, "on a view turning with her, her mast turns with her floor and is not held upright ([masts_kept] of [masts_seen] held)")
 	turn_swing_uprights = null
 	map.camera_alignment = had_alignment
 	lookout.key = null

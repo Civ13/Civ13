@@ -244,7 +244,7 @@ var/global/list/turn_swing_uprights = null
 			continue
 		var/was_dir = dirs ? dirs[M] : null
 		var/turned = !isnull(was_dir) && was_dir != M.dir && M.turn_swing_turns()
-		if (view_swings && !M.turn_swing_turns())
+		if (view_swings && !M.turn_swing_turns() && !turn_swing_faces_with(M, was_dir))
 			turned = FALSE
 			if (lean)
 				turn_swing(M, lean[1], lean[2], lean[3], time, FALSE, span, TRUE)
@@ -279,6 +279,10 @@ var/global/list/turn_swing_uprights = null
 /// TRUE for a player aboard whose view turns with the vessel under them (a body a player has left counts: they may come back mid-swing).
 /proc/turn_swing_view_rider(mob/R)
 	return R.key && camera_align_applies(R) && camera_vehicle_at(R)
+
+/// TRUE for a thing that took her new facing and is drawn differently for it (a mast's yard, a wheel set round with her): on a view turning with her it turns with her floor rather than staying upright.
+/proc/turn_swing_faces_with(atom/movable/M, was_dir)
+	return !isnull(was_dir) && was_dir != M.dir && vehicle_turns_with_floor(M) && turn_swing_faces(M, was_dir)
 
 /// Keeps M upright on the screen of a rider whose view swings angle degrees with her over time: its picture is turned against the view's swing and comes back as the swing ends.
 /proc/turn_swing_upright(atom/movable/M, angle, time)
