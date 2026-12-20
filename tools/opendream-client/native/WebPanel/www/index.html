@@ -21,9 +21,19 @@
   <h1>Civ13 servers</h1>
   <p class="lead">Pair this device with the launcher on the PC.</p>
   <ol class="steps">
-    <li>On the PC, run <code>Civ13.exe --web-panel --pair</code></li>
-    <li>Type the 8-digit code the launcher shows.</li>
+    <li>On the PC, open the launcher: Host tab, <b>Phone panel...</b>, then <b>Pair a phone...</b></li>
+    <li>Type the 8-digit code it shows. The code lasts 5 minutes.</li>
   </ol>
+  <details class="cert">
+    <summary>Browser showed a privacy warning?</summary>
+    <p>This phone has not installed the launcher's certificate yet. Install it, then open this page again.</p>
+    <ol>
+      <li>With a pairing code open on the PC, go to <code id="pair-cert">the certificate address shown beside the code</code> in this browser.</li>
+      <li>iPhone: Settings, Profile Downloaded, Install. Then Settings, General, About, Certificate Trust Settings, and turn it on.</li>
+      <li>Android: Settings, Security, Encryption &amp; credentials, Install a certificate, CA certificate.</li>
+      <li>Check that the certificate's SHA-256 fingerprint is the one the launcher shows.</li>
+    </ol>
+  </details>
   <form id="pair-form" novalidate>
     <label for="pair-code">Pairing code</label>
     <input id="pair-code" name="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code"
