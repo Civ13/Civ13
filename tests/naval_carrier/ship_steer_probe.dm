@@ -171,6 +171,8 @@ var/naval_runtime_error = FALSE
 	ticks = 0
 	var/mob/living/human/naval_probe/lookout = new(get_turf(S))
 	lookout.dir = WEST
+	lookout.step_x = 8
+	lookout.step_y = 0
 	// The lookout is a player whose view turns with her: the probe world has no clients, so a key and the bow-up camera rule stand in for one.
 	lookout.key = "naval_probe_lookout"
 	var/had_alignment = map.camera_alignment
@@ -195,13 +197,14 @@ var/naval_runtime_error = FALSE
 	var/started = 0
 	for (var/atom/movable/A in turn_swing_starts)
 		var/list/b = drawn_before[A]
-		if (!b || A == lookout)
+		if (!b)
 			continue
 		started++
 		var/list/st = turn_swing_starts[A]
 		worst_px = max(worst_px, abs(st[1] - b[1]), abs(st[2] - b[2]))
 		if (istype(A, /obj/structure/vehicleparts/frame))
 			worst_deg = max(worst_deg, abs(orbit_heading_delta(b[3] + dir2angle(b[4]), st[3] + dir2angle(A.dir))))
+	var/list/turn_swing_starts_seen = turn_swing_starts
 	turn_swing_starts = null
 	naval_check(started >= 6 && worst_px <= 1 && worst_deg <= 1, "her swing starts each part where it was drawn before the quarter turn ([started] parts, off by [worst_px] px and [worst_deg] degrees)")
 	// The picture swings from the lean she had to the one she has once round, at her own rate, not a snap or a spin.
@@ -210,6 +213,9 @@ var/naval_runtime_error = FALSE
 	naval_check(S.steer_drawn && S.steer_tilt, "her new lean is drawn as the swing starts, not snapped on after it")
 	naval_check(S.dir == EAST && !S.offset_turn && S.steer_angle() > 45 && S.steer_angle() < 70, "past 45 degrees her body makes its quarter turn at once ([S.dir], [S.steer_angle()], held [S.offset_turn])")
 	naval_check(lookout.dir == NORTH, "a lookout facing her port side still faces it after her quarter turn ([lookout.dir], aboard [(lookout in S.transporting)])")
+	var/list/look_b = drawn_before[lookout]
+	var/list/look_st = turn_swing_starts_seen ? turn_swing_starts_seen[lookout] : null
+	naval_check(look_b && look_st && abs(look_st[1] - look_b[1]) <= 1 && abs(look_st[2] - look_b[2]) <= 1, "a lookout part way across his tile starts the swing where he stood, not a jump away ([look_b ? "[look_b[1]],[look_b[2]]" : "?"] to [look_st ? "[look_st[1]],[look_st[2]]" : "?"])")
 	// On a view that turns with her, the people aboard are turned back by the view's own swing, so they stay upright on screen; her floors are not.
 	var/kept_up = turn_swing_uprights[lookout]
 	var/floor_kept = 0
