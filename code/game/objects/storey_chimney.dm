@@ -129,7 +129,7 @@
 	var/obj/structure/chimney/lower = chimney_neighbour(-1)
 	if (!lower || !lower.wall_mount_dir)
 		return FALSE
-	for (var/obj/structure/S in loc)
+	for (var/obj/structure/S in storey_contents(loc, src))
 		if (S != src && S.wall_mount_dir == lower.wall_mount_dir && storey_of_own(S) == storey_of_own(src))
 			return FALSE
 	wall_mount_apply(lower.wall_mount_dir)
@@ -140,7 +140,7 @@
 	var/turf/T = wall_mount_dir && isturf(loc) ? get_step(loc, wall_mount_dir) : null
 	if (!T)
 		return null
-	for (var/obj/covers/C in T)
+	for (var/obj/covers/C in storey_contents(T, src))
 		if (C.wall && !C.incomplete && C.health > 0 && C.icon && C.icon_state)
 			return C
 	if (T.density && T.icon && T.icon_state)
@@ -199,7 +199,7 @@
 	if (B != T)
 		below_storey = 0
 	var/power = 0
-	for (var/obj/structure/S in B)
+	for (var/obj/structure/S in storey_contents(B, src))
 		if (!QDELETED(S) && !istype(S, /obj/structure/chimney) && storey_of_own(S) == below_storey && storey_heat_carrier(S) == carrier)
 			power += building_heat_power(S)
 	return power * CHIMNEY_CARRY

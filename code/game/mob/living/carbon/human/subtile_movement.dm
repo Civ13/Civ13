@@ -711,9 +711,9 @@
 	var/action = "exit a trench"
 	if (down)
 		action = istype(origin, /turf/floor/trench) ? "climb down" : "enter a trench"
-	else if (locate(/obj/covers/repairedfloor) in destination)
+	else if (storey_locate(/obj/covers/repairedfloor, destination, src))
 		action = "climb on a bridge"
-	else if (locate(/obj/structure/vehicleparts/frame) in destination)
+	else if (storey_locate(/obj/structure/vehicleparts/frame, destination, src))
 		action = "climb on a frame"
 	var/turf/floor/trench/edge = istype(destination, /turf/floor/trench) ? destination : origin
 	if (istype(edge) && world.time > edge.message_cooldown + 30)
@@ -920,7 +920,7 @@
 /mob/living/human/proc/human_subtile_slide_open(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents(T, src))
 		if (A != src && A.density && !istype(A, /mob))
 			return FALSE
 	return TRUE
@@ -1731,7 +1731,7 @@
 			var/turf/T = locate(tx, ty, S["z"])
 			if (!T || T.density || T.vehicle_transforming)
 				return FALSE
-			for (var/atom/movable/A in T)
+			for (var/atom/movable/A in storey_contents(T, src))
 				// Bodies may overlap; only dense objects block a restore.
 				if (A != src && !ismob(A) && !A.CanPass(src, T, 1.5, FALSE))
 					return FALSE

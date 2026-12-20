@@ -300,7 +300,7 @@
 		var/mob/living/L2 = L.pulledby
 		var/turf/T = get_turf(src)
 		var/road_mode = plough_road
-		if (istype(T, /turf/floor/dirt/flooded) && !locate(/obj/covers/roads/dirt) in get_turf(O))
+		if (istype(T, /turf/floor/dirt/flooded) && !storey_locate(/obj/covers/roads/dirt, get_turf(O), src))
 			if(do_after(L2, plough_time, src))				//ape double code to not let it build infinite roads over the other
 				if (L.stat == CONSCIOUS && plough && !plough_raised && L.pulledby == L2 && plough_road == road_mode)		//no memes for dead cattle  working
 					if (!road_mode)							//dirt/flooded needs to be away from other dirts because it's ploughted field
@@ -309,7 +309,7 @@
 						new/obj/covers/roads/dirt(O.loc)
 					simplehunger -= 65		//The hunger rates regenerates after doing brute damage, that's why it can take more than 1000 simplehunger
 					visible_message("[src] [pick("ploughs the field","runs the plough into the field","begins ploughing the field.","plows.")]")
-		else if (istype(T, /turf/floor/dirt/underground) || locate(/obj/covers/roads/dirt) in get_turf(O))
+		else if (istype(T, /turf/floor/dirt/underground) || storey_locate(/obj/covers/roads/dirt, get_turf(O), src))
 			return										//I hate these double checks and same looking code
 		else											//But its needed unless we rework the ploughing or turf
 			if(do_after(L2, plough_time, src))

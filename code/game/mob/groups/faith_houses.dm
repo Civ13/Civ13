@@ -187,13 +187,13 @@
 		maxx = max(maxx, T.x)
 		maxy = max(maxy, T.y)
 		var/obj/covers/floor = null
-		for (var/obj/covers/C in T)
+		for (var/obj/covers/C in storey_contents(T, anchor))
 			if (!C.density)
 				floor = C
 				break
 		tiers += faith_house_tier(floor || T)
 		counted++
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents(T, anchor))
 			if (faith_house_furnishing(A))
 				furnishings++
 			else if (istype(A, /obj/effect/decal/cleanable))

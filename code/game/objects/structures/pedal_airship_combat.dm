@@ -254,7 +254,7 @@
 		return
 	var/power = calculate_alcohol_power()
 	var/atom/against = T
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in storey_contents(T, src))
 		// Not whoever rides overhead in the sky storey (aircraft_surface_flight.dm).
 		if (!L.lying && !(L.aloft_in && aloft_aboard(L)))
 			against = L

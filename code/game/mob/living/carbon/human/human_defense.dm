@@ -312,22 +312,22 @@ bullet_act
 
 		var/KD_check = FALSE
 
-		for (var/obj/structure/noose/N in get_turf(src))
+		for (var/obj/structure/noose/N in storey_contents(get_turf(src), src))
 			if (N.hanging == src)
 				KD_check = TRUE
 				break
 
-		for (var/obj/structure/bed/B in get_turf(src))
+		for (var/obj/structure/bed/B in storey_contents(get_turf(src), src))
 			if (B.buckled_mob == src)
 				KD_check = TRUE
 				break
 		// Get knocked back once in a while
-		if (prob(P.KD_chance/2) && !KD_check && !(locate(/obj/structure/vehicleparts/frame) in get_turf(src)) && !istype(P, /obj/item/projectile/bullet/pellet/buckshot) && !istype(P, /obj/item/projectile/bullet/shotgun))
+		if (prob(P.KD_chance/2) && !KD_check && !(storey_locate(/obj/structure/vehicleparts/frame, get_turf(src), src)) && !istype(P, /obj/item/projectile/bullet/pellet/buckshot) && !istype(P, /obj/item/projectile/bullet/shotgun))
 			SpinAnimation(5,1)
 			// Get the turf behind by getting the dir from the firer to us
 			var/turf/behind = get_step(src, P.firer_original_dir ? P.firer_original_dir : P.dir) 
 			if (behind)
-				if (behind.density || (locate(/obj/structure) in behind) || (locate(/obj/covers) in behind))
+				if (behind.density || (storey_locate(/obj/structure, behind, src)) || (storey_locate(/obj/covers, behind, src)))
 					var/turf/slammed_into = behind
 					if (!slammed_into.density)
 						for (var/obj/structure/S in slammed_into.contents)
@@ -346,7 +346,7 @@ bullet_act
 						if (client)
 							shake_camera(src, rand(2,3), rand(2,3))
 						playsound(get_turf(src), 'sound/effects/gore/fallsmash.ogg', 100, TRUE)
-						for (var/obj/structure/window/W in get_turf(slammed_into))
+						for (var/obj/structure/window/W in storey_contents(get_turf(slammed_into), src))
 							W.shatter()
 				else
 					if (!map || !map.check_caribbean_block(src, behind))
@@ -865,7 +865,7 @@ bullet_act
 
 		if (istype(O, /obj/item/weapon/reagent_containers/food/snacks/poo))
 			var/obj/structure/pillory/pillory = null
-			for(var/obj/structure/pillory/P in loc)
+			for(var/obj/structure/pillory/P in storey_contents(loc, src))
 				pillory = P
 			if (pillory && pillory.hanging == src)
 				adjust_hygiene(-20)
@@ -875,7 +875,7 @@ bullet_act
 				visible_message("<b><span class = 'red'>[src] has been hit in the [hit_area] by [O].</span></b>")
 		else if (istype(O, /obj/item/weapon/reagent_containers/food/snacks/egg) || istype(O, /obj/item/weapon/reagent_containers/food/snacks/turkeyegg))
 			var/obj/structure/pillory/pillory = null
-			for(var/obj/structure/pillory/P in loc)
+			for(var/obj/structure/pillory/P in storey_contents(loc, src))
 				pillory = P
 			if (pillory && pillory.hanging == src)
 				adjust_hygiene(-5)
@@ -885,7 +885,7 @@ bullet_act
 				visible_message("<b><span class = 'red'>[src] has been hit in the [hit_area] by [O].</span></b>")
 		else if (istype(O, /obj/item/weapon/reagent_containers/food/snacks/grown/tomato))
 			var/obj/structure/pillory/pillory = null
-			for(var/obj/structure/pillory/P in loc)
+			for(var/obj/structure/pillory/P in storey_contents(loc, src))
 				pillory = P
 			if (pillory && pillory.hanging == src)
 				adjust_hygiene(-3)

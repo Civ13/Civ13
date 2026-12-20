@@ -170,7 +170,7 @@
 	var/turf/sleep_turf = get_turf(src)
 	var/sleep_storey = storey_of(src)
 	var/found = FALSE
-	for (var/obj/structure/bed/B in sleep_turf)
+	for (var/obj/structure/bed/B in storey_contents(sleep_turf, src))
 		if (B && same_storey(B, src))
 			found = TRUE
 	if (!found)
@@ -218,7 +218,7 @@
 				return
 			else
 				found = FALSE
-				for (var/obj/structure/bed/B in get_turf(src))
+				for (var/obj/structure/bed/B in storey_contents(get_turf(src), src))
 					if (B && same_storey(B, src))
 						found = TRUE
 				if (!found)
@@ -515,7 +515,7 @@
 	var/list/hidden_roofs = list()
 	if (!(buckled && looking))
 		var/obj/structure/vehicleparts/frame/client_vehicle = null
-		for (var/obj/structure/vehicleparts/frame/FR in loc)
+		for (var/obj/structure/vehicleparts/frame/FR in storey_contents(loc, src))
 			client_vehicle = FR
 		for (var/obj/structure/turret/T in range(1, view_loc))
 			var/obj/structure/vehicleparts/frame/turret_vehicle = null
@@ -582,7 +582,7 @@
 	var/list/want = list()
 	if (view_loc)
 		var/obj/structure/vehicleparts/frame/found
-		for (var/obj/structure/vehicleparts/frame/FRL in loc)
+		for (var/obj/structure/vehicleparts/frame/FRL in storey_contents(loc, src))
 			found = FRL
 		for (var/obj/structure/vehicleparts/frame/FR in range(view_dist, view_loc))
 			if (found && (FR.axis == found.axis || FR == found) && !(buckled && looking))

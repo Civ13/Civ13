@@ -537,7 +537,7 @@
 		if (M.loc == loc)
 			wash(M)
 			process_heat(M)
-		for (var/atom/movable/G in loc)
+		for (var/atom/movable/G in storey_contents(loc, src))
 			G.clean_blood()
 
 /obj/structure/shower/attackby(obj/item/I as obj, mob/user as mob)
@@ -713,7 +713,7 @@
 
 	if (isturf(loc))
 		var/turf/tile = loc
-		for (var/obj/effect/E in tile)
+		for (var/obj/effect/E in storey_contents(tile, src))
 			if (istype(E,/obj/effect/decal/cleanable) || istype(E,/obj/effect/overlay))
 				qdel(E)
 
@@ -725,7 +725,7 @@
 	if (!shower_mains_tick())
 		return
 
-	for (var/thing in loc)
+	for (var/thing in storey_contents(loc, src))
 		var/atom/movable/AM = thing
 		var/mob/living/L = thing
 		if (istype(AM) && AM.simulated)

@@ -9,7 +9,7 @@
 		return FALSE
 	if (loc != site || !isturf(site) || on || stone_boil_busy || stone_boil_epoch != epoch || contents.len || parts)
 		return FALSE
-	for (var/obj/item/weapon/reagent_containers/glass/small_pot/P in site)
+	for (var/obj/item/weapon/reagent_containers/glass/small_pot/P in storey_contents(site, src))
 		if (P.on_stove)
 			return FALSE
 	return TRUE

@@ -79,7 +79,7 @@
 		return "You can only reclaim a road laid over ordinary grass or bare soil."
 	if (ground.weather_snow > 0 || ground.water_level > 0 || origin_water_level > 0 || flood_depth_at(ground) > 0)
 		return "Clear the snow or water before reclaiming this road."
-	for (var/obj/blocker in ground)
+	for (var/obj/blocker in storey_contents(ground, src))
 		if (blocker != src && (blocker.density || istype(blocker, /obj/covers) || istype(blocker, /obj/structure) || istype(blocker, /obj/roof)))
 			return "Clear what is built or growing on the road before reclaiming it."
 	return null
@@ -105,7 +105,7 @@
 		overlays.Cut()
 		var/list/sideslist = list()
 		for (var/direction in list(NORTH,SOUTH,EAST,WEST))
-			for(var/obj/covers/roads/R in get_step(src,direction))
+			for(var/obj/covers/roads/R in storey_contents(get_step(src,direction), src))
 				sideslist += direction
 				continue
 		for (var/direction in list(NORTHEAST,NORTHWEST,SOUTHEAST,SOUTHWEST))
@@ -120,7 +120,7 @@
 				if (SOUTHWEST)
 					T = locate(src.x-1,src.y-1,src.z)
 			if (T)
-				for(var/obj/covers/roads/R in T)
+				for(var/obj/covers/roads/R in storey_contents(T, src))
 					sideslist += direction
 					continue
 

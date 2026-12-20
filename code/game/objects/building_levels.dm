@@ -220,7 +220,7 @@ var/building_compiled_maxz = 0
 /obj/roof/proc/building_floor()
 	if (!building_pair_id || building_floor_z != building_upper_z(z))
 		return null
-	for (var/obj/covers/C in locate(x, y, building_floor_z))
+	for (var/obj/covers/C in locate(x, y, building_floor_z)) // any storey: the paired floor on the level above
 		if (C.building_pair_id == building_pair_id && C.building_roof_z == z && !C.gc_destroyed && !C.gcDestroyed)
 			return C
 
@@ -680,7 +680,7 @@ var/global/building_assume_founded = FALSE
 		loc = null
 		// Walls, pillars and doors that stood on this floor fall and break.
 		building_floor_lost(T)
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents(T, src))
 			T.Entered(A)
 		for (var/obj/roof/above in range(3, T))
 			above.collapse_check()

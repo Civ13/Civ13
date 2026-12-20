@@ -46,14 +46,14 @@
 
 /// Returns the cable running through this cover's tile, on its storey, or null.
 /obj/covers/proc/service_cable()
-	for (var/obj/structure/cable/C in get_turf(src))
+	for (var/obj/structure/cable/C in storey_contents(get_turf(src), src))
 		if (!QDELETED(C) && storey_of(C) == storey_of(src))
 			return C
 	return null
 
 /// Returns the pipe running through this cover's tile, on its storey, or null.
 /obj/covers/proc/service_pipe()
-	for (var/obj/O in get_turf(src))
+	for (var/obj/O in storey_contents(get_turf(src), src))
 		if (building_service_pipe(O) && storey_of(O) == storey_of(src))
 			return O
 	return null
@@ -132,7 +132,7 @@
 		return
 	var/turf/from = get_turf(user)
 	var/obj/structure/P
-	for (var/obj/structure/O in from)
+	for (var/obj/structure/O in storey_contents(from, src))
 		if (building_service_pipe(O))
 			P = O
 			break
@@ -188,12 +188,12 @@
 	if (wall && service_chase && isturf(loc))
 		var/turf/T = loc
 		var/storey = storey_of(src)
-		for (var/obj/structure/cable/C in T)
+		for (var/obj/structure/cable/C in storey_contents(T, src))
 			if (storey_of(C) != storey)
 				continue
 			visible_message(SPAN_WARNING("The cable inside \the [src] snaps!"))
 			qdel(C)
-		for (var/obj/structure/P in T)
+		for (var/obj/structure/P in storey_contents(T, src))
 			if (!building_service_pipe(P) || storey_of(P) != storey)
 				continue
 			visible_message(SPAN_WARNING("\The [P] inside \the [src] bursts and spills!"))

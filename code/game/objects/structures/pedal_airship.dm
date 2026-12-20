@@ -92,10 +92,10 @@ var/global/list/aloft_pedal_airships = list()
 		return "nothing"
 	if (!istype(G, /turf/floor) || G.density || istype(G, /turf/floor/broken_floor) || !G.aircraft_rough_ground())
 		return "\the [G]"
-	for (var/obj/O in G)
+	for (var/obj/O in storey_contents(G, src))
 		if (O.density && O != src && O.aloft_in != src)
 			return "\the [O]"
-	for (var/mob/living/L in G)
+	for (var/mob/living/L in storey_contents(G, src))
 		if (L.density && !(L in ontop))
 			return "[L]"
 	return null
@@ -276,7 +276,7 @@ var/global/list/aloft_pedal_airships = list()
 	// Anyone left on its tile comes down with it rather than hanging in the air
 	// (in the sky storey whoever stands there is already on the ground).
 	var/list/stranded = list()
-	for (var/mob/living/M in loc)
+	for (var/mob/living/M in storey_contents(loc, src))
 		if (!(M in ontop) && istype(loc, /turf/sky))
 			stranded += M
 	float_to(best)
