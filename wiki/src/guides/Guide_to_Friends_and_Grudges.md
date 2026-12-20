@@ -1,6 +1,6 @@
 # Guide to Friends and Grudges
 
-The people your character talks to become acquaintances, friends and kindred spirits, and some become people they cannot stand. This guide covers how friendships and grudges grow, how they move your mood, what happens when someone you know dies, and how to marry.
+The people your character talks to become acquaintances, friends and kindred spirits, and some become people they cannot stand. This guide covers how friendships and grudges grow, how they move your mood, and what happens when someone you know dies.
 
 ```admonish info
 Friendships and grudges are kept on maps where you get hungry, the same maps as [needs and focus](../Starter_Guide.md#needs-and-focus). They stay with your character when you travel to another land.
@@ -49,14 +49,10 @@ Two people with the same temperament never fall out, and friends never fall out.
 
 ### Mood
 
-- A friend, close friend, kindred spirit or spouse within three tiles raises the level your mood settles at ("friends nearby").
+- A friend, close friend or kindred spirit within three tiles raises the level your mood settles at ("friends nearby").
 - A good talk lifts your mood a little, at most once every five minutes.
 - Talking meets the **company** need.
-- When a friend or spouse dies in the same land, word reaches you and you grieve. Grief lowers the level your mood settles at: most for a spouse, for 40 minutes; less for a close friend or kindred spirit, and least for a friend, for 20 minutes. The death of someone you held a grudge against gives a small bad turn.
-
-### Marriage
-
-Two kindred spirits who are both unmarried can marry. Use **Relationships**, pick **Propose marriage** and choose them; they must be within three tiles and say yes. Both of you get a lift in mood. A widowed character keeps their late spouse in the list and can marry again.
+- When a friend dies in the same land, word reaches you and you grieve for 20 minutes. Grief lowers the level your mood settles at, more for a close friend or kindred spirit than for a friend. The death of someone you held a grudge against gives a small bad turn.
 
 ## Tips
 

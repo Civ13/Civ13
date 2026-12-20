@@ -15,17 +15,15 @@
 // talk while they are still less than friends: a grudge. Talking to someone you
 // hold a grudge against sours the mood and never grows a bond.
 //
-// - Friends or a spouse nearby raise the level mood settles at.
+// - Friends nearby raise the level mood settles at.
 // - When a character dies, the people in this world who knew them grieve, more
 //   the closer they were; a grudge gives a small bad turn.
-// - Kindred spirits can marry (Relationships): the other must say yes.
 //
 // Everything is kept on each character, keyed by the hidden identity token
 // (recognition.dm), so it is saved with the body and travels between regions.
 // A relationships entry is a list:
 //   "b"   bond strength, 0 to BOND_MAX
 //   "g"   1 while they hold a grudge
-//   "s"   1 for a spouse; "ls" 1 for a late spouse
 //   "n"   the name or look they were last talked to under, for the report
 //   "gu"  grieving until this time (recognition_now minutes); "gw" how much
 
@@ -79,12 +77,8 @@
 	var/list/entry = relationship_entry(token)
 	if (!entry)
 		return null
-	if (entry["s"])
-		return "spouse"
 	if (entry["g"])
 		return "grudge"
-	if (entry["ls"])
-		return "late spouse"
 	var/bond = isnum(entry["b"]) ? entry["b"] : 0
 	if (bond >= BOND_KINDRED)
 		return "kindred spirit"
@@ -96,20 +90,12 @@
 		return "acquaintance"
 	return null
 
-/// TRUE when other is this character's friend or better, or spouse, with no grudge.
+/// TRUE when other is this character's friend or better, with no grudge.
 /mob/living/human/proc/is_friend_of(mob/living/human/other)
 	var/list/entry = relationship_entry(other.get_identity_token())
 	if (!entry || entry["g"])
 		return FALSE
-	return entry["s"] || (isnum(entry["b"]) && entry["b"] >= BOND_FRIEND)
-
-/// The token of this character's living spouse, or null.
-/mob/living/human/proc/spouse_token()
-	for (var/token in relationships)
-		var/list/entry = relationships[token]
-		if (islist(entry) && entry["s"])
-			return token
-	return null
+	return isnum(entry["b"]) && entry["b"] >= BOND_FRIEND
 
 /// TRUE when the two characters' traits clash on any pair of relationship_trait_clashes.
 /proc/relationship_traits_clash(mob/living/human/A, mob/living/human/B)
@@ -251,11 +237,7 @@
 			continue
 		var/words = H.relationship_words(identity_token)
 		var/weight = 0
-		var/minutes = 20
 		switch (words)
-			if ("spouse")
-				weight = 8
-				minutes = 40
 			if ("kindred spirit", "close friend")
 				weight = 5
 			if ("friend")
@@ -265,39 +247,11 @@
 				continue
 		if (!weight)
 			continue
-		if (entry["s"])
-			entry -= "s"
-			entry["ls"] = 1
-		entry["gu"] = recognition_now() + minutes
+		entry["gu"] = recognition_now() + 20 // minutes
 		entry["gw"] = weight
 		H.adjust_mood(-weight * 2, "the death of your [words]")
 		to_chat(H, SPAN_WARNING("Word reaches you: your [words] [entry["n"]] is dead."))
 		H.next_mood_rest_check = 0
-
-// ---- marriage --------------------------------------------------------------------
-
-/// TRUE when A and B can marry, or a reason they cannot.
-/proc/relationship_can_marry(mob/living/human/A, mob/living/human/B)
-	if (A == B || !relationship_can_talk(A) || !relationship_can_talk(B))
-		return "Only two living people who are awake can marry."
-	if (A.spouse_token() || B.spouse_token())
-		return "One of you is married already."
-	var/list/entry_a = A.relationship_entry(B.get_identity_token())
-	var/list/entry_b = B.relationship_entry(A.get_identity_token())
-	if (!entry_a || !entry_b || entry_a["g"] || entry_b["g"] || entry_a["b"] < BOND_KINDRED || entry_b["b"] < BOND_KINDRED)
-		return "You do not know each other well enough yet."
-	return TRUE
-
-/// Marries A and B.
-/proc/relationship_marry(mob/living/human/A, mob/living/human/B)
-	var/list/entry_a = A.relationship_entry(B.get_identity_token(), TRUE)
-	var/list/entry_b = B.relationship_entry(A.get_identity_token(), TRUE)
-	entry_a["s"] = 1
-	entry_b["s"] = 1
-	entry_a -= "ls"
-	entry_b -= "ls"
-	A.adjust_mood(10, "getting married")
-	B.adjust_mood(10, "getting married")
 
 // ---- the verb --------------------------------------------------------------------
 
@@ -328,11 +282,11 @@
 /mob/living/human/verb/relationships_verb()
 	set name = "Relationships"
 	set category = "IC"
-	set desc = "See who you know, talk to someone beside you, or propose marriage to a kindred spirit."
+	set desc = "See who you know, or talk to someone beside you."
 	if (!relationships_active())
 		to_chat(src, SPAN_WARNING("Friendships and grudges are not kept on this map."))
 		return
-	var/choice = player_input(src, "What do you want to do?", "Relationships", null, "anything", list("See my relationships", "Talk to someone", "Propose marriage"), TRUE)
+	var/choice = player_input(src, "What do you want to do?", "Relationships", null, "anything", list("See my relationships", "Talk to someone"), TRUE)
 	switch (choice)
 		if ("See my relationships")
 			var/list/lines = relationships_report()
@@ -357,28 +311,6 @@
 			visible_message(SPAN_NOTICE("[src] talks with [other]."))
 			if (!relationship_chat(src, other))
 				to_chat(src, SPAN_INFO("You have talked with them just now; give it a minute."))
-		if ("Propose marriage")
-			var/list/choices = list()
-			for (var/mob/living/human/H in range(RELATIONSHIP_NEAR_RANGE, src))
-				if (H != src && H.client && relationship_can_marry(src, H) == TRUE)
-					choices[capitalize(known_name_of(H, FALSE))] = H
-			if (!choices.len)
-				to_chat(src, SPAN_WARNING("No kindred spirit who could marry you is near."))
-				return
-			var/picked = player_input(src, "Propose to whom?", "Propose marriage", null, "anything", choices, TRUE)
-			var/mob/living/human/other = choices[picked]
-			if (!other)
-				return
-			to_chat(src, SPAN_NOTICE("You ask [known_name_of(other, FALSE)] to marry you."))
-			if (player_alert(other, "[capitalize(other.known_name_of(src, FALSE))] asks you to marry them.", "Proposal", list("Yes", "No")) != "Yes")
-				to_chat(src, SPAN_WARNING("[capitalize(known_name_of(other, FALSE))] says no."))
-				return
-			var/result = relationship_can_marry(src, other)
-			if (istext(result))
-				to_chat(src, SPAN_WARNING(result))
-				return
-			relationship_marry(src, other)
-			visible_message(SPAN_NOTICE("[src] and [other] are married!"))
 
 // ---- saving and travel -----------------------------------------------------------
 // The relationships map is a plain list, so the body save writes it as it is.
@@ -394,7 +326,7 @@
 		if (!recognition_token_valid(token) || !islist(entry))
 			continue
 		var/list/kept = list("b" = isnum(entry["b"]) ? clamp(round(entry["b"]), 0, BOND_MAX) : 0)
-		for (var/flag in list("g", "s", "ls"))
+		for (var/flag in list("g"))
 			if (entry[flag])
 				kept[flag] = 1
 		var/label = recognition_clean_name(entry["n"])
