@@ -1312,6 +1312,54 @@
       "count": 1,
       "class": "physical-terrain",
       "why": "Spring regrowth turns bare cut ground back into grass only when no cover, roof or dense structure stands on the tile. Verified by tests/grass_regrowth."
+    },
+    {
+      "path": "code/modules/hull_construction/hull_construction.dm",
+      "scope": "/obj/structure/hull_lattice/proc/hull_lay_plating",
+      "source": "return T.ChangeTurf(/turf/floor/plating)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Hull construction rebuilds the physical ground tile (vacuum, lattice, plating, girder, wall); the attackby paths refuse a user on a nonzero storey (hull_on_ground), verified by tests/hull_construction/run.py."
+    },
+    {
+      "path": "code/modules/hull_construction/hull_construction.dm",
+      "scope": "/turf/floor/plating/proc/hull_pry_plating",
+      "source": "var/turf/T = ChangeTurf(/turf/floor/space/orbit)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Hull construction rebuilds the physical ground tile (vacuum, lattice, plating, girder, wall); the attackby paths refuse a user on a nonzero storey (hull_on_ground), verified by tests/hull_construction/run.py."
+    },
+    {
+      "path": "code/modules/hull_construction/hull_construction.dm",
+      "scope": "/obj/structure/hull_girder/proc/hull_plate_wall",
+      "source": "return T.ChangeTurf(/turf/wall/sub_bulkhead/hull)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Hull construction rebuilds the physical ground tile (vacuum, lattice, plating, girder, wall); the attackby paths refuse a user on a nonzero storey (hull_on_ground), verified by tests/hull_construction/run.py."
+    },
+    {
+      "path": "code/modules/hull_construction/hull_construction.dm",
+      "scope": "/turf/wall/sub_bulkhead/hull/proc/hull_reinforce",
+      "source": "return ChangeTurf(/turf/wall/sub_bulkhead/hull/reinforced)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Hull construction rebuilds the physical ground tile (vacuum, lattice, plating, girder, wall); the attackby paths refuse a user on a nonzero storey (hull_on_ground), verified by tests/hull_construction/run.py."
+    },
+    {
+      "path": "code/modules/hull_construction/hull_construction.dm",
+      "scope": "/turf/wall/sub_bulkhead/hull/proc/hull_strip_to_girder",
+      "source": "var/turf/T = ChangeTurf(/turf/floor/plating)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Hull construction rebuilds the physical ground tile (vacuum, lattice, plating, girder, wall); the attackby paths refuse a user on a nonzero storey (hull_on_ground), verified by tests/hull_construction/run.py."
+    },
+    {
+      "path": "code/modules/hull_construction/hull_construction.dm",
+      "scope": "/turf/wall/sub_bulkhead/hull/reinforced/proc/hull_pry_cover",
+      "source": "var/turf/T = ChangeTurf(/turf/wall/sub_bulkhead/hull)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Hull construction rebuilds the physical ground tile (vacuum, lattice, plating, girder, wall); the attackby paths refuse a user on a nonzero storey (hull_on_ground), verified by tests/hull_construction/run.py."
     }
   ]
 }

@@ -1,0 +1,100 @@
+// Room compartments (code/modules/compartments/compartments.dm) in a running
+// world: two rooms behind a door, mixing and splitting, a hull breach that
+// vents one room and a patched room that stays airless.
+/obj/map_metadata/compartment_fixture/New()
+	return
+
+/obj/map_metadata/compartment_fixture/room_compartments()
+	return TRUE
+
+/proc/room_check(condition, message)
+	if (!condition)
+		text2file("FAIL: [message]", "room_result.txt")
+		del(world)
+		sleep(1)
+
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 12
+	maxy = 8
+	maxz = 1
+	fps = 20
+	turf = /turf/floor/space/orbit
+	area = /area/caribbean/nomads/orbit
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/world/Topic(T, addr, master, key)
+	return "Compartment fixture has no remote operations."
+/world/Error(exception/e, datum/e_src)
+	world.log << "Runtime error: [e] on [e.file]:[e.line]"
+	text2file("FAIL: runtime [e] on [e.file]:[e.line]", "room_result.txt")
+	del(world)
+	sleep(1)
+/world/New()
+	OpenPort("none")
+	generate_gameid()
+	if (config)
+		config.webhook_can_fire = FALSE
+		config.ToRban = FALSE
+	GLOB.all_observable_events = list()
+	GLOB.moved_event = new /decl/observ/moved
+	GLOB.dir_set_event = new /decl/observ/dir_set
+	GLOB.name_set_event = new /decl/observ/name_set
+	GLOB.stat_set_event = new /decl/observ/stat_set
+	GLOB.nanomanager = new /datum/nanomanager
+	map = new /obj/map_metadata/compartment_fixture
+	map.ID = MAP_NOMADS_CONTINENTAL
+	season = "SUMMER"
+	// A hull from 2,2 to 11,7 with a wall down x = 6 and a door at 6,4.
+	for (var/turf/T in block(locate(2, 2, 1), locate(11, 7, 1)))
+		if (T.x == 2 || T.x == 11 || T.y == 2 || T.y == 7 || T.x == 6)
+			T.ChangeTurf(/turf/wall/sub_bulkhead, FALSE, FALSE)
+		else
+			T.ChangeTurf(/turf/floor/plating, FALSE, FALSE)
+	var/turf/doorway = locate(6, 4, 1)
+	doorway.ChangeTurf(/turf/floor/plating, FALSE, FALSE)
+	var/obj/structure/simple_door/key_door/anyone/singledoor/D = new(doorway)
+	compartment_flush()
+
+	var/datum/compartment/A = compartment_at(locate(4, 4, 1))
+	var/datum/compartment/B = compartment_at(locate(8, 4, 1))
+	room_check(A && A.turfs.len == 12 && !A.breaches && A.air.breathable(), "a sealed room is found with fresh air")
+	room_check(B && B != A && B.turfs.len == 16, "a closed door splits the rooms")
+	room_check(!compartment_at(locate(1, 1, 1)) && !compartment_at(locate(2, 4, 1)), "vacuum and walls are in no room")
+	room_check(locate(4, 4, 1).outside_air_breathable() && locate(4, 4, 1).outside_ambient_c() == 20, "a room tile answers from its air")
+
+	D.density = FALSE
+	D.state = TRUE
+	power_point_barrier_changed(doorway)
+	compartment_flush()
+	var/datum/compartment/both = compartment_at(locate(4, 4, 1))
+	room_check(A.gone && B.gone && both == compartment_at(locate(8, 4, 1)) && both.turfs.len == 29, "an open door joins the rooms")
+	D.density = TRUE
+	D.state = FALSE
+	power_point_barrier_changed(doorway)
+	compartment_flush()
+	A = compartment_at(locate(4, 4, 1))
+	B = compartment_at(locate(8, 4, 1))
+	room_check(A != B && A.turfs.len == 12 && B.turfs.len == 16 && A.air.breathable() && B.air.breathable(), "closing the door splits them with the same air")
+
+	var/turf/hull = locate(11, 4, 1)
+	hull.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
+	compartment_flush()
+	B = compartment_at(locate(8, 4, 1))
+	room_check(B.breaches == 1, "a hole in the hull is a breach")
+	for (var/i in 1 to 60)
+		B.advance(2, 0)
+	room_check(!locate(8, 4, 1).outside_air_breathable() && locate(8, 4, 1).outside_ambient_c() < 0, "a breached room vents and freezes")
+	room_check(locate(4, 4, 1).outside_air_breathable(), "the closed door keeps the next room's air")
+
+	hull.ChangeTurf(/turf/wall/sub_bulkhead, FALSE, FALSE)
+	compartment_flush()
+	B = compartment_at(locate(8, 4, 1))
+	room_check(B && !B.breaches && !B.air.breathable(), "a patched room stays airless until refilled")
+
+	text2file("PASS: rooms hold, mix, split and vent", "room_result.txt")
+	del(world)

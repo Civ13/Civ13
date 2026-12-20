@@ -102,6 +102,8 @@ var/global/list/underground_live_levels = list()
 		W.underground_opened()
 	if (old_density != W.density)
 		power_point_barrier_changed(W)
+	else
+		compartment_barrier_changed(W) // compartments.dm: floor to vacuum and back
 	sun_wall_geometry_changed(W)
 	if (length(sewer_drains) && was_liquid_water != is_liquid_water(W))
 		sewer_outfall_bank_changed(W)

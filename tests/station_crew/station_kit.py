@@ -18,8 +18,8 @@ I = "/obj/item/"
 SPACE = "/turf/floor/space/orbit"
 SPACE_AREA = "/area/caribbean/nomads/orbit"
 ROOM_AREA = "/area/caribbean/roofed"
-HULL = "/turf/wall/habitat_shell"
-BULK = "/turf/wall/sub_bulkhead"
+HULL = "/turf/wall/sub_bulkhead/hull/reinforced"
+BULK = "/turf/wall/sub_bulkhead/hull"
 SHIELD = "/turf/wall/sub_bulkhead/sub_shielding"
 
 # ---------------------------------------------------------------- palette: floors
