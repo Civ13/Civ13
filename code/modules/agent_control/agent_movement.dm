@@ -137,14 +137,8 @@
 		else if (istype(M.pulling, /obj/structure))
 			var/obj/structure/pulled_structure = M.pulling
 			delay += pulled_structure.drag_delay(M) * M.pull_drag_mult()
-	var/start_x = M.step_x
-	var/start_y = M.step_y
-	M.Move(n, d)
-	var/moved = get_turf(M) != old
-	if (moved && H)
-		agent_walk_costs(H)
-		if (!H.stat && !H.buckled && !H.riding && !H.throwing && terrain_steep_step(old, n))
-			terrain_completed_step(H, old, n, start_x, start_y, d, 1, delay)
+	// The step's time after pace traits and diagonals; delay stays the terrain step's.
+	var/step_delay = delay
 	var/speed = M.movement_speed_multiplier
 	if (M.find_trait("Slowness"))
 		speed *= 0.85
@@ -155,12 +149,25 @@
 	if (M.find_trait("Gigantism"))
 		speed *= 0.9
 	if (H && H.riding && H.riding_mob)
-		delay = H.riding_mob.ride_delay() + H.riding_mob.hitch_drag()
+		step_delay = H.riding_mob.ride_delay() + H.riding_mob.hitch_drag()
 	else
-		delay /= max(0.1, speed)
+		step_delay /= max(0.1, speed)
 		if (d in cornerdirs)
-			delay *= ROOT2_FAST
-	C.next_action = world.time + max(1, delay)
+			step_delay *= ROOT2_FAST
+	// A body with no client keeps BYOND's automatic glide, which hops the tile
+	// in a frame or two and then stands still. Glide it over the step's delay,
+	// as a player's step does (human_subtile_update_visuals).
+	if (H && !H.client && !H.riding)
+		H.human_subtile_update_visuals(max(1, step_delay), d, null)
+	var/start_x = M.step_x
+	var/start_y = M.step_y
+	M.Move(n, d)
+	var/moved = get_turf(M) != old
+	if (moved && H)
+		agent_walk_costs(H)
+		if (!H.stat && !H.buckled && !H.riding && !H.throwing && terrain_steep_step(old, n))
+			terrain_completed_step(H, old, n, start_x, start_y, d, 1, delay)
+	C.next_action = world.time + max(1, step_delay)
 	M.last_movement = world.time
 	game_log("AGENT", "[A.name] moved [M] ([agent_ref(M)]) [dir2text(d)] [moved ? "moved" : "blocked"] from [old.x],[old.y],[old.z]")
 	. = list("moved" = moved ? TRUE : FALSE, "self" = character_state(C))
