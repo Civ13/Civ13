@@ -4263,6 +4263,8 @@ SUITES = {
                          'code/modules/1713/computers/programs.dm',
                          'code/game/objects/map_metadata/the_art_of_the_deal_week.dm',
                          'code/game/objects/map_metadata/the_art_of_the_deal_items.dm',
+                         'code/game/objects/map_metadata/the_art_of_the_deal_season.dm',
+                         'code/game/jobs/job_controller.dm',
                          'code/modules/1713/jobs/civilian.dm')},
 }
 BASELINE_SHARDS = 3

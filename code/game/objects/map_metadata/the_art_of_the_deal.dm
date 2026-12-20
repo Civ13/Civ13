@@ -808,6 +808,7 @@ var/global/list/police_paper_bins = list()
 		return
 	scores[victim.civilization] -= AOTD_VICTIM_PENALTY
 	aotd_burn_carried_cash(victim)
+	aotd_count_betrayal(victim, killer)
 	if (istype(killer) && killer != victim && killer.civilization != victim.civilization && (killer.civilization in aotd_companies()))
 		scores[killer.civilization] -= AOTD_KILLER_PENALTY
 		to_chat(killer, SPAN_WARNING("Killing [victim.real_name] cost [killer.civilization] [AOTD_KILLER_PENALTY] points."))

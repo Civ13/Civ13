@@ -12,6 +12,8 @@ WEEK = (ROOT / 'code/game/objects/map_metadata/the_art_of_the_deal_week.dm').rea
 PROGRAMS = (ROOT / 'code/modules/1713/computers/programs.dm').read_text()
 ITEMS = (ROOT / 'code/game/objects/map_metadata/the_art_of_the_deal_items.dm').read_text()
 JOBS = (ROOT / 'code/modules/1713/jobs/civilian.dm').read_text()
+SEASON = (ROOT / 'code/game/objects/map_metadata/the_art_of_the_deal_season.dm').read_text()
+CONTROLLER = (ROOT / 'code/game/jobs/job_controller.dm').read_text()
 COLOURS = ('red', 'blue', 'green', 'yellow')
 
 
@@ -164,6 +166,46 @@ class PoliceGoalTests(unittest.TestCase):
         end = proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/end_week()')
         self.assertIn('police_score() >= police_target()', end)
         self.assertIn('police_score()', proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/close_day()'))
+
+
+class SeasonTests(unittest.TestCase):
+    def test_four_week_season_runs_from_the_week(self):
+        self.assertIn('the_art_of_the_deal_season.dm', (ROOT / 'civ13.dme').read_text())
+        self.assertIn('#define AOTD_SEASON_WEEKS 4', SEASON)
+        self.assertIn('season_monday(AOTD_OPENING_CAPITAL)', proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/open_day()'))
+        end = proc_body(WEEK, '/obj/map_metadata/art_of_the_deal/proc/end_week()')
+        self.assertLess(end.index('season_friday(announce_rich_list())'), end.index('ticker.finished = TRUE'))
+
+    def test_catch_up_is_capped(self):
+        body = proc_body(SEASON, '/datum/aotd_season/proc/catch_up(company)')
+        self.assertIn('list(0, 0.1, 0.15, 0.2)', body)
+        self.assertIn('if (!started())', body)
+
+    def test_leader_has_heat_and_last_place_gets_the_first_mission(self):
+        monday = proc_body(SEASON, '/obj/map_metadata/art_of_the_deal/proc/season_monday(base_capital)')
+        self.assertIn('searchwarrant', monday)
+        pick = proc_body(SEASON, '/obj/map_metadata/art_of_the_deal/proc/mission_companies(slot)')
+        self.assertIn('missions_today != 1', pick)
+        self.assertIn('mission_companies(2)', WEEK)
+        self.assertIn('mission_companies(1)', WEEK)
+
+    def test_wanted_list_carries_one_week(self):
+        friday = proc_body(SEASON, '/obj/map_metadata/art_of_the_deal/proc/season_friday(list/worth)')
+        self.assertIn('S.wanted = list()', friday)
+        self.assertIn('W.carried', friday)
+        self.assertIn('AW.carried = TRUE', SEASON)
+        self.assertIn('aotd_season_join(H)', CONTROLLER)
+
+    def test_open_deals_come_from_tracked_disks(self):
+        self.assertEqual(WEEK.count('track_mission_disk(D)'), 2)
+        self.assertNotIn(' in world', SEASON)
+
+    def test_careers_are_keyed_by_ckey_and_saved_safely(self):
+        self.assertIn('aotd_count_deal(H)', DISKS)
+        self.assertIn('aotd_count_betrayal(victim, killer)', MODE)
+        save = proc_body(SEASON, '/datum/aotd_season/proc/save()')
+        self.assertLess(save.index('text2file(text, temporary)'), save.index('fcopy(temporary, AOTD_SEASON_FILE)'))
+        self.assertIn('ckey(key) == key', proc_body(SEASON, '/datum/aotd_season/proc/load()'))
 
 
 if __name__ == '__main__':
