@@ -156,6 +156,7 @@ var/global/loft_wall_epoch = 0
 	if (blocks)
 		LAZYDISTINCTADD(loft_wall_pieces, src)
 		loft_wall_epoch++
+	compartment_barrier_changed(loc) // compartments.dm: a storey's floor or wall changes its rooms
 
 /// Takes this piece off the world's lists of loft pieces.
 /obj/structure/loft/proc/loft_unregister()
@@ -168,6 +169,7 @@ var/global/loft_wall_epoch = 0
 	if (loft_wall_pieces && (src in loft_wall_pieces))
 		LAZYREMOVE(loft_wall_pieces, src)
 		loft_wall_epoch++
+	compartment_barrier_changed(loc) // compartments.dm
 
 /// Returns TRUE when loose things on this floor fall once the last floor of its storey on the tile goes.
 /obj/structure/loft/proc/drops_items_when_gone()
@@ -733,8 +735,12 @@ var/global/list/loft_treads = null
 		return
 	if (!loft_wall_blanks)
 		loft_wall_blanks = list()
+	// Looked up by key, not searched: in the rock nearly every tile of the view is hidden.
+	var/list/hidden_set = list()
+	for (var/turf/T in hidden)
+		hidden_set[T] = TRUE
 	for (var/turf/T in loft_wall_blanks)
-		if (!(T in hidden))
+		if (!hidden_set[T])
 			var/image/old = loft_wall_blanks[T]
 			loft_wall_blanks -= T
 			client.images -= old
@@ -1321,8 +1327,10 @@ var/global/list/loft_treads = null
 		floor = L
 	if (!floor)
 		return null
+	// Someone standing there blocks the way, as on the ground; a body lying
+	// there, or a small animal that never blocks anyone, is stepped over.
 	for (var/mob/living/M in T)
-		if (M != mover && M.loft_floor && M.loc == T && M.loft_floor.storey == floor.storey)
+		if (M != mover && M.loft_floor && M.loc == T && M.loft_floor.storey == floor.storey && M.density && !M.lying && !M.prone)
 			return null
 	// A table or a shut chest built up there (storey_fittings.dm).
 	if (storey_fitting_blocks(T, floor.storey))
@@ -1559,6 +1567,9 @@ var/global/list/loft_treads = null
 	var/dy = (start.y - dest.y) * world.icon_size + step_y
 	var/base_x = pixel_x
 	var/base_y = pixel_y
+	// The slide below draws the whole step. Dream Seeker would also move the
+	// body a tick ahead on its own (animate_movement), which jerked each step.
+	loft_slide_claim()
 	forceMove(dest)
 	step_x = 0
 	step_y = 0
@@ -1573,6 +1584,23 @@ var/global/list/loft_treads = null
 		client.pixel_x = dx
 		client.pixel_y = dy
 		animate(client, pixel_x = 0, pixel_y = 0, time = time)
+
+// TRUE while loft steps draw this human's movement themselves (loft_slide_claim).
+/mob/living/human/var/tmp/loft_slide_claimed = FALSE
+
+/// Stops the client drawing this human's tile steps itself while loft steps slide them. Kept for their whole time on storeys.
+/mob/living/human/proc/loft_slide_claim()
+	if (loft_slide_claimed)
+		return
+	loft_slide_claimed = TRUE
+	animate_movement = NO_STEPS
+
+/// Gives the client back its own drawing of this human's steps once they are off the storeys.
+/mob/living/human/proc/loft_slide_release()
+	if (!loft_slide_claimed)
+		return
+	loft_slide_claimed = FALSE
+	animate_movement = SLIDE_STEPS
 
 // Worn clothes, hair and held things are overlays with layers of their own,
 // set from the layer the person had when each was drawn (update_icons.dm), so
@@ -1976,8 +2004,12 @@ var/global/list/loft_treads = null
 		if (m_intent != "stealth" && m_intent != "proning" && !carried_by_vehicle())
 			playsound(dest, "woodfootsteps", L.step_volume, TRUE, footstep_storey = L.storey)
 		L.storey_stepped(src)
+		// The dark of a rock storey follows the step as the body slides (storey_rock_sight.dm).
+		rock_dark_fade = step_time
 		loft_wall_sight_update()
+		rock_dark_fade = 0
 		loft_under_sight_update()
+		storey_dug_water_update() // storey_dug_water.dm
 		// Onto built stairs up to the next storey, the way they climb (storey_building.dm).
 		storey_stairs_walked_onto(dest, direct, step_time)
 		return TRUE
@@ -2003,11 +2035,14 @@ var/global/list/loft_treads = null
 /// Keeps this human's loft state right, dropping them to the room below if the loft went.
 /mob/living/human/proc/loft_check()
 	if (!loft_floor)
+		loft_slide_release()
 		if (loft_tread || loft_label)
 			loft_cues_clear()
 		if (loft_wall_blanks)
 			loft_wall_sight_clear()
 		rock_storey_sight_update() // storey_rock_sight.dm: clears the dark of a rock storey
+		if (dug_water_images || dug_water_key)
+			storey_dug_water_clear()
 		if (loft_under_blanks && !storey_hill_peek_storey)
 			loft_under_sight_clear()
 		if (storey_from_hide_level(invisibility) && !sea_dived_hidden(src))
@@ -2037,6 +2072,8 @@ var/global/list/loft_treads = null
 		invisibility = loft_floor.hide_level
 	if (layer != LOFT_WALKER_LAYER)
 		layer = LOFT_WALKER_LAYER
+	// Before their first step, since the client takes the setting a tick late.
+	loft_slide_claim()
 	loft_draw_together()
 	if (see_invisible < loft_floor.hide_level)
 		update_sight()
@@ -2056,6 +2093,7 @@ var/global/list/loft_treads = null
 	loft_floor.storey_tick(src)
 	loft_wall_sight_update()
 	loft_under_sight_update()
+	storey_dug_water_update() // storey_dug_water.dm
 
 // Walking onto loft stairs the way they climb takes you up, just after the
 // step that brought you there finishes. Called from turf/Entered.

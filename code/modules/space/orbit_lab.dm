@@ -86,11 +86,17 @@ var/global/list/orbit_lab_feeds = list(
 // Null when the lab can work here, otherwise why not.
 /// Returns a text reason the lab cannot work now, or null when it can.
 /obj/structure/zero_g_lab/proc/work_refusal()
-	if (!orbit_world())
+	if (!orbit_world() && !open_space_eva())
 		return "It needs free fall: it only works in orbit."
 	var/turf/floor/habitat/F = get_turf(src)
 	var/obj/structure/habitat_core/C = istype(F) ? F.habitat_core() : null
 	if (!C)
+		// A sealed station room (compartments.dm) does as well as a module.
+		var/datum/compartment/R = compartment_of(src)
+		if (R)
+			if (R.breaches)
+				return "The room is breached. Seal it first."
+			return powersource ? null : "Run a cable to it to power it."
 		return "It must stand inside a habitat module."
 	if (C.breaches())
 		return "The module is breached. Seal it first."
@@ -144,6 +150,7 @@ var/global/list/orbit_lab_feeds = list(
 	var/path = P[3]
 	new path(get_turf(src), P[4])
 	visible_message(SPAN_NOTICE("\The [src] chimes and slides out a tray of [P[1]]."))
+	station_science_batch(src, P[1])
 	return TRUE
 
 /obj/structure/zero_g_lab/process()

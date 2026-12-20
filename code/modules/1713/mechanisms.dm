@@ -154,7 +154,8 @@
 		if (D.door_braced_against(null))
 			return FALSE
 		// A bar or a locked lock holds the door against the cord.
-		if (want_open && (D.locked || D.door_barred() || (D.door_lock && D.door_lock.blocks())))
+		// So does a card reader, a cell timer or a shut escape dock (access.dm).
+		if (want_open && (D.locked || D.door_barred() || (D.door_lock && D.door_lock.blocks()) || D.door_held_shut(null)))
 			playsound(get_turf(D), 'sound/machines/door_locked.ogg', 50, TRUE)
 			return FALSE
 		// A trapdoor never opens under someone (trapdoors.dm), or under heavy

@@ -21,15 +21,60 @@ TRUE, every room is one air pocket with one habitat ledger:
   only their edge; vacuum next to a room tile is a breach;
 - a barrier change (`power_point_barrier_changed`, called by doors, windows,
   structures and `ChangeTurf`) is gathered and settled next tick by
-  `compartment_flush()`: the rooms there are dissolved, their air pooled by
-  tile and shared among the rooms found again;
-- rooms tick every 2 seconds while someone is connected, only with someone
-  inside (breathing) or a breach (venting, cold);
+  `compartment_flush()`: the rooms there are dissolved, and each room found
+  again takes the share of air each of its tiles held in its old room (a tile
+  that was in no room brings none, so a wall knocked through spreads the air;
+  a room none of whose tiles held air, such as a deck just laid, starts fresh);
+- nothing ticks: a room keeps `settled_at`, and `air()` settles leaking and
+  cooling since then in one exponential step whenever anyone reads it;
+  `compartment_breath()` takes each breath's oxygen during the breath a person
+  already takes (`outside_exposure_step`);
+- a room found with a breach sets one wake for when its pressure will cross
+  the fire-door line (`compartment_shutter_wake`), so shutters still close when
+  nobody reads the air;
 - `/turf/proc/outside_air_breathable` and `outside_ambient_c` answer from the
   room, so suffocation, pressure suits and cold work unchanged.
 
-Not yet: rooms on storeys (they come with the storey map pipeline), heating and
-scrubbing (life support), saving room air (the persistent station server).
+### Storeys
+
+A room is a set of cells: a tile on a storey (`loft_storeys.dm`). The ground
+storey's cell is the turf; a cell above it is a loft floor piece on that tile.
+
+- `compartment_at(turf, storey)` and `compartment_of(atom)` (the atom's own
+  storey); `compartment_get/put(turf, storey)` read and record a cell's room
+  without searching (the ground in `turf.compartment`, other storeys in
+  `turf.compartment_storeys`);
+- walls, shut doors and windows close a cell only on their own storey
+  (`storey_fitting`); a loft wall closes its cell;
+- where a storey has no floor piece, air drops to the first floor below
+  (`compartment_landing`), so a hole in a deck joins the room above to the
+  room below, and a hole down to open space vents it;
+- a rooftop (`/obj/structure/loft/built/roof_top`) is vacuum where
+  `open_space_eva()` holds;
+- a loft piece built or removed (`loft_register`/`loft_unregister`) is a
+  barrier change;
+- breathing and temperature take the breather's storey
+  (`compartment_breathable(storey)`, `outside_air_breathable(breather)`);
+  air over a hole is the air it drops into.
+
+Not yet: saving room air (the persistent station server).
+
+## Life support in rooms
+
+The habitat module machines (`/obj/structure/life_support`: electrolyser,
+CO2 scrubber, heater, water recycler, oxygen reclaimer) also work on a room's
+air. A room finds its units the first time it settles (`room_machines()`,
+skipping units a habitat module runs) and runs them inside `settle()` over the
+time since it was last read, in steps of about 10 seconds and at most 30 steps
+at once, so a long quiet span costs a handful of calls. Breaches leak inside
+each step, so what the units make leaks as it would have. A water recycler in a
+room counts the living people in the room and tops up the room's electrolysers.
+Building, unbolting or
+removing a unit (`New`, `anchor_changed`, `Destroy` in `habitat_modules.dm`)
+calls `compartment_machine_changed(turf, unit)`: the room settles up to now
+with the old units (a unit being unbolted or removed is passed in, so it still
+works that time while it stands and draws power), then looks for its units
+again.
 
 ## Hull construction (`code/modules/hull_construction/hull_construction.dm`)
 
@@ -62,8 +107,23 @@ do the change; `attackby` adds the tools and timing. Sprites:
   panel to cycle towards it: the other door shuts, the chamber is pumped into
   the panel's tank (going out) or filled back from it and topped up to fresh
   air (coming in), then the door opens. Clicking the panel cycles it too.
-- After each room tick `compartment_pressure_check(room)` shuts the open fire
-  doors of a breached room below 80 kPa, once per room.
+- `compartment_pressure_check(room)`, woken at the computed moment, shuts the
+  open fire doors of a breached room below 80 kPa, once per room.
 - Sprites: `icons/obj/structures/airlock_panel.dmi` from
   `tests/sprites/create_airlock_panel.py`. Keycard access comes with the access
   wave.
+
+## Other air owners
+
+Habitat modules, landed landers and sealed rovers keep one
+`/datum/habitat_ledger` each and settle it the same way rooms do: nothing
+ticks, and reading the air (`habitat_core.air()`, `landed_lander.cabin()`,
+`rover_sealed.cabin()`) runs the owner's own step for the time owed. The
+ledger keeps the clock: `owed_seconds()` returns the seconds since the last
+settle (at least 2, at most 300, so an empty world never replays a backlog)
+and `owed_steps()` splits them into steps of at most 10 seconds; a step run by
+hand calls `mark_settled()`. The barren-world hazards and orbit upkeep that
+used to ride on module ticks have their own once-a-minute clock
+(`barren_hazards_clock`, `code/modules/space/surface_hazards.dm`). Frame
+submarines already settle on read (`air_step` with `last_air_step`); the
+personal submersible steps its cabin in its own vehicle tick.

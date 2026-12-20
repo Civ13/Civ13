@@ -46,12 +46,25 @@
 /obj/structure/life_support/water_recycler/work(datum/habitat_ledger/L, seconds)
 	pipe_settle()
 	var/obj/structure/habitat_core/C = module_core()
-	if (!C || !has_power())
+	// In a sealed room (compartments.dm) the room's breathers and electrolysers stand in for the module's.
+	var/datum/compartment/R = C ? null : compartment_of(src)
+	if ((!C && !R) || !has_power())
 		return FALSE
-	var/occupants = C.breathers()
+	var/occupants = C ? C.breathers() : R.breathers()
 	if (occupants > 0)
 		water = min(reclaim_capacity, water + occupants * reclaim_per_second * seconds)
-	return feed_electrolysers(C) > 0 || occupants > 0
+	var/fed = C ? feed_electrolysers(C) : feed_room_electrolysers(R)
+	return fed > 0 || occupants > 0
+
+/// Moves recycled water into the electrolysers working on room R. Returns the amount moved.
+/obj/structure/life_support/water_recycler/proc/feed_room_electrolysers(datum/compartment/R)
+	. = 0
+	for (var/obj/structure/life_support/electrolyser/E in R.room_machines())
+		var/give = min(water, E.water_max - E.water)
+		if (give > 0)
+			E.water += give
+			water -= give
+			. += give
 
 // Tops up the module's electrolysers from the reclaimed water.
 /// Moves recycled water into the electrolysers of module C. Returns the amount moved.

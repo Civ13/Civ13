@@ -85,6 +85,7 @@ P = {
     "reefer": S + "closet/ice_house/reefer", "csafe": S + "closet/safe", "safe": S + "safe", "fsafe": S + "safe/floor",
     "filing": S + "filingcabinet", "tallfile": S + "filingcabinet/filingcabinet", "drawers": S + "filingcabinet/chestdrawer",
     "bookcase": S + "bookcase/filled_magic{name = \"bookcase\"}", "display": S + "display_case",
+    "cargopad": S + "cargo_pad", "orderc": S + "cargo_console", "budget": S + "budget_display",
     "crate": S + "closet/crate", "scrate": S + "closet/crate/steel", "icrate": S + "closet/crate/iron",
     "lcrate": S + "closet/crate/large", "leadcrate": S + "closet/crate/lead", "cask": S + "closet/crate/lead/dry_cask",
     "bin": _n(S + "closet/crate/bin", "waste bin"), "fbin": S + "closet/crate/factory_bin", "dumpster": S + "closet/crate/dumpster",
@@ -176,7 +177,7 @@ P = {
     # science
     "chemdisp": S + "chemical_dispenser", "chemmaster": S + "chem_master", "centrifuge": S + "centrifuge",
     "distill": S + "lab_distillery", "rbench": S + "reaction_bench", "rdesk": S + "researchdesk",
-    "zerog": S + "zero_g_lab", "terrarium": _n(S + "frog_terrarium", "specimen terrarium"), "specimen": _n(S + "snake_box", "specimen box"),
+    "zerog": S + "zero_g_lab", "analyser": S + "research_analyser", "terrarium": _n(S + "frog_terrarium", "specimen terrarium"), "specimen": _n(S + "snake_box", "specimen box"),
     "printer3d": S + "factory_fabricator/printer", "resin": S + "factory_fabricator/printer/resin",
     "fabricator": S + "factory_fabricator/computerized", "micro": "/obj/machinery/microscope",
     "dna": "/obj/machinery/dnaforensics", "tray": S + "hydroponics_tray", "growlight": S + "lamp/grow_light",
@@ -193,7 +194,7 @@ P = {
     "genset": S + "civ_generator/portable_petrol", "solar": S + "civ_generator/solar/panel", "solarwing": S + "civ_generator/solar/wing",
     "ctl": S + "transformer", "gridpanel": S + "grid_panel", "synchro": S + "synchroscope", "meter": S + "power_meter",
     "boiler": _n(S + "steam_boiler/supercritical", "steam generator"), "condenser": S + "steam_condenser",
-    "vessel": _n(S + "reactor_core/compact", "thorium molten-salt reactor vessel"),
+    "vessel": S + "reactor_core/molten_salt{prefuel = 6}",
     "rcore": _n(S + "reactor_core/research", "reactor head"), "pool": S + "spent_fuel_pool",
     "cascade": S + "centrifuge_cascade", "fuelproc": S + "reactor_fuel_processor", "fuelbench": S + "fuel_fabrication_bench",
     "hwplant": _n(S + "heavy_water_plant", "salt purification column"), "convplant": _n(S + "conversion_plant", "fluorination plant"),
@@ -254,7 +255,17 @@ P = {
     "gdoor": S + "simple_door/key_door/anyone/doubledoor/steel/store_door", "ddoor": S + "simple_door/key_door/anyone/doubledoor/steel",
     "fdoor": S + "simple_door/key_door/anyone/fire_door/steel", "sdoor": S + "simple_door/key_door/anyone/high_sec",
     "bdoor": S + "simple_door/key_door/anyone/blast_door", "hdoor": S + "simple_door/habitat_hatch",
-    "cdoor": S + "simple_door/cell", "wdoor": S + "simple_door/key_door/anyone/fire_door/steel/watertight",
+    "cdoor": S + "simple_door/cell",
+    "cell1": S + "simple_door/cell{brig_cell = \"cell1\"}", "cell2": S + "simple_door/cell{brig_cell = \"cell2\"}",
+    "cell3": S + "simple_door/cell{brig_cell = \"cell3\"}",
+    "timer1": S + "brig_timer{cell_id = \"cell1\"; name = \"cell 1 timer\"; pixel_y = 32}",
+    "timer2": S + "brig_timer{cell_id = \"cell2\"; name = \"cell 2 timer\"; pixel_y = 32}",
+    "timer3": S + "brig_timer{cell_id = \"cell3\"; name = \"cell 3 timer\"; pixel_y = 32}",
+    "camera": S + "security_camera{pixel_y = 24}", "seccams": S + "camera_console", "secrecords": S + "security_records",
+    "stunbaton": "/obj/item/weapon/melee/stunbaton",
+    "edoor": S + "simple_door/key_door/anyone/doubledoor/steel/store_door{escape_dock = 1}",
+    "escdock": "/obj/effect/escape_dock{width = 11; height = 10}", "commsc": S + "comms_console",
+    "jl": "/obj/effect/landmark{name = \"JoinLateStation\"}", "meta": "/obj/map_metadata/station_crew", "wdoor": S + "simple_door/key_door/anyone/fire_door/steel/watertight",
     "window": S + "window/clean/reinforced/metal{dir = 5}", "bankglass": S + "window/clean/reinforced/bank_glass",
     "rail": S + "railing/built/steel_pipe", "grail": S + "railing/built/glass", "grille": S + "grille",
     "bars": "/obj/covers/jail/steeljail",
@@ -291,9 +302,9 @@ WALKABLE = {
     "folder_r", "folder_y", "book", "whiskey", "wine", "gin", "vodka", "rum", "cognac", "glass", "mug", "beermug",
     "shaker", "teapot", "beaker", "lbeaker", "bucket", "fireext", "box", "donuts", "plate", "bowl", "tray_i",
 }
-WALKABLE |= {"medbed"} | {k for k in P if k.startswith(("s_", "paint", "poster", "flag_", "logo_", "edge_"))} | {"menu"}
+WALKABLE |= {"medbed", "jl", "escdock"} | {k for k in P if k.startswith(("s_", "paint", "poster", "flag_", "logo_", "edge_"))} | {"menu"}
 # Markings that do not count as furnishing in the bare-floor figure.
-MARKS_ONLY = {"light", "bulb", "redbulb", "cable", "cable_v", "hvcable", "dirt", "cobweb", "cobweb2"} | {k for k in P if k.startswith("edge_")}
+MARKS_ONLY = {"light", "bulb", "redbulb", "cable", "cable_v", "hvcable", "dirt", "cobweb", "cobweb2", "jl", "escdock"} | {k for k in P if k.startswith("edge_")}
 
 DOORS = {"+": None, "G": "gdoor", "K": "sdoor", "B": "bdoor", "H": "hdoor", "F": "fdoor", "J": "cdoor", "Q": "ddoor"}
 

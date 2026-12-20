@@ -59,8 +59,10 @@
 	name = /turf/floor/space/orbit::name
 	desc = /turf/floor/space/orbit::desc
 
-/turf/floor/space/orbit/outside_air_breathable()
-	return FALSE
+/turf/floor/space/orbit/outside_air_breathable(mob/breather = null)
+	// Up on a station deck over open space (compartments.dm): that deck's room.
+	var/storey = breather ? storey_of(breather) : 0
+	return storey ? (compartment_breathable(storey) ? TRUE : FALSE) : FALSE
 
 // The station lot quota, for code compiled before this file.
 /// Returns how many lots each station may claim.
@@ -72,8 +74,10 @@
 /proc/orbit_ambient_c()
 	return ORBIT_VACUUM_C
 
-/turf/floor/space/orbit/outside_ambient_c()
-	return ORBIT_VACUUM_C
+/turf/floor/space/orbit/outside_ambient_c(mob/breather = null)
+	var/storey = breather ? storey_of(breather) : 0
+	var/room = storey ? compartment_temperature_c(storey) : null
+	return isnull(room) ? ORBIT_VACUUM_C : room
 
 /area/caribbean/nomads/orbit
 	name = "Orbit"

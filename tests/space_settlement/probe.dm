@@ -638,6 +638,14 @@ var/space_runtime_error = FALSE
 	LL.life_support(10, 4)
 	space_check(LL.cabin().co2_kpa() <= 0.4 + 0.0001 && LL.cabin().temperature == 20, "with power the core scrubs CO2 and holds the heat")
 	space_check(LL.life_support(1e6, 4) && LL.power_seconds == 10770, "a long gap counts as one capped step")
+	LL.cabin().settled_at = world.time - 200
+	LL.cabin()
+	space_check(LL.power_seconds == 10750, "reading the cabin air settles it for the time since it was last read")
+	LL.cabin()
+	space_check(LL.power_seconds == 10750, "a second read at once settles nothing more")
+	LL.cabin().settled_at = world.time - 1e6
+	LL.cabin()
+	space_check(LL.power_seconds == 10450, "a read after a long gap settles at most five minutes")
 	H.loc = deck
 	space_check(LL.breathers() == 1, "people on the deck count as breathers")
 	H.stat = DEAD
@@ -750,6 +758,13 @@ var/space_runtime_error = FALSE
 	var/stored = json_encode(L.to_list())
 	Q.process()
 	space_check(json_encode(Q.air().to_list()) == stored, "modules do not tick while nobody is connected")
+	L.temperature = 0
+	L.settled_at = world.time - 200
+	space_check(Q.air().temperature > 0 && L.settled_at == world.time, "reading a module's air settles it for the time since it was last read")
+	stored = json_encode(L.to_list())
+	space_check(json_encode(Q.air().to_list()) == stored, "a second read at once settles nothing more")
+	Q.store_air()
+	stored = json_encode(L.to_list())
 	space_check(issaved(Q.air_oxygen) && issaved(Q.kind) && !issaved(Q.ledger), "a module saves its air as plain numbers on the core")
 	Q.ledger = null
 	space_check(json_encode(Q.air().to_list()) == stored, "the air rebuilds from those numbers")

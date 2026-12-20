@@ -15,7 +15,6 @@
 // Reuses existing vehicle parts and sprites; no new art.
 // ============================================================
 
-#define ROVER_TICK_SECONDS 2
 #define ROVER_CABIN_C 20
 #define ROVER_OXYGEN_KPA 21
 #define ROVER_INERT_KPA 79
@@ -111,6 +110,10 @@
 	var/amount = min(room, ROVER_CHARGE_PER_USE)
 	if (amount <= 0)
 		return 0
+	// The cabin works out the time so far on the charge it had.
+	for (var/obj/structure/vehicleparts/axis/car/rover_sealed/R in range(ROVER_CHARGER_RANGE + 4, src))
+		if (R.engine?.fueltank == B)
+			R.cabin()
 	B.reagents.add_reagent("rover_charge", amount)
 	return amount
 
@@ -157,12 +160,7 @@
 	var/oxygen_reserve = 0
 	var/tmp/datum/habitat_ledger/cabin_air = null
 
-/obj/structure/vehicleparts/axis/car/rover_sealed/New()
-	..()
-	processing_objects |= src
-
 /obj/structure/vehicleparts/axis/car/rover_sealed/Destroy()
-	processing_objects -= src
 	cabin_air = null
 	return ..()
 
@@ -194,7 +192,21 @@
 		cabin_air = new /datum/habitat_ledger(cabin_volume())
 		if (!cabin_air.from_list(list("volume" = cabin_volume(), "oxygen" = cabin_oxygen, "co2" = cabin_co2, "inert" = cabin_inert, "temperature" = cabin_temperature)))
 			cabin_air.temperature = BARREN_AMBIENT_C
+	settle_cabin()
 	return cabin_air
+
+// Nothing ticks: reading the cabin air settles it for the time since it was last read.
+/// Brings the cabin air up to date for the time owed since it was last settled.
+/obj/structure/vehicleparts/axis/car/rover_sealed/proc/settle_cabin()
+	var/seconds = cabin_air.owed_seconds()
+	if (!seconds)
+		return
+	cabin_air.settling = TRUE
+	var/occupants = cabin_occupants()
+	var/steps = cabin_air.owed_steps(seconds)
+	for (var/i in 1 to steps)
+		cabin_step(seconds / steps, occupants)
+	cabin_air.settling = FALSE
 
 /// Copies the cabin air ledger values back into the stored cabin gas variables.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/store_cabin()
@@ -231,11 +243,6 @@
 		return 0
 	return engine.fueltank.reagents.get_reagent_amount("rover_charge")
 
-/obj/structure/vehicleparts/axis/car/rover_sealed/process()
-	if (!clients.len)
-		return
-	cabin_step(ROVER_TICK_SECONDS, cabin_occupants())
-
 // One bounded step: breathing, leaks and cooling, then, while the battery
 // has charge, the panel tops up oxygen, scrubs CO2 and heats.
 /// Advances the cabin air by seconds with occupants, spending battery charge on life support. Returns FALSE if the ledger did not advance.
@@ -256,6 +263,7 @@
 			L.scrub_co2(excess)
 		L.temperature = ROVER_CABIN_C
 	store_cabin()
+	L.mark_settled()
 	return TRUE
 
 // The panel on a sealed rover's cabin: shows the air and takes suit tanks.
@@ -293,6 +301,7 @@
 		if (A.air_seconds <= 0)
 			to_chat(user, SPAN_WARNING("\The [A] is empty."))
 			return
+		R.cabin() // the time so far ran on the old reserve
 		R.oxygen_reserve += A.air_seconds * HABITAT_BREATH_PER_SECOND
 		A.air_seconds = 0
 		to_chat(user, SPAN_NOTICE("You empty \the [A] into the cabin's oxygen reserve."))

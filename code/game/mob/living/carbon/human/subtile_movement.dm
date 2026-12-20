@@ -17,12 +17,16 @@
 	// Set while a clientless body draws its whole-tile steps as slides (human_tile_step_slide).
 	var/tmp/human_tile_slide_owned = FALSE
 	var/tmp/human_tile_slide_previous_movement = SLIDE_STEPS
-	// Drawn lag of the last tile slide: it started at (from_x, from_y) at
-	// slide_start and eases to 0 over slide_time (human_tile_step_slide).
+	// The step slide still being drawn: it started at (-dx, -dy) at slide_start and
+	// eases to 0 over slide_time. A following camera is redrawn to it each tick
+	// (human_tile_follow_resync) and the next step carries on from it.
 	var/tmp/human_tile_slide_start
 	var/tmp/human_tile_slide_time = 0
-	var/tmp/human_tile_slide_from_x = 0
-	var/tmp/human_tile_slide_from_y = 0
+	var/tmp/human_tile_slide_dx = 0
+	var/tmp/human_tile_slide_dy = 0
+	var/tmp/human_tile_follow_loop = FALSE
+	// Probe switch: TRUE skips the per-tick camera redraw (the old one-shot camera slide).
+	var/tmp/human_tile_follow_oneshot = FALSE
 	var/tmp/client/human_subtile_visual_owner
 	// Start of a held-key continuation: the previous step's deadline.
 	var/tmp/human_subtile_chain_start
@@ -240,8 +244,8 @@
 	if (isnum(human_tile_slide_start) && human_tile_slide_time > 0)
 		var/left = 1 - (world.time - human_tile_slide_start) / human_tile_slide_time
 		if (left > 0)
-			lag_x = human_tile_slide_from_x * left
-			lag_y = human_tile_slide_from_y * left
+			lag_x = -human_tile_slide_dx * left
+			lag_y = -human_tile_slide_dy * left
 	lag_x -= dx
 	lag_y -= dy
 	if (abs(lag_x) > HUMAN_TILE_SLIDE_MAX || abs(lag_y) > HUMAN_TILE_SLIDE_MAX)
@@ -249,23 +253,63 @@
 		lag_x = -dx
 		lag_y = -dy
 	time += HUMAN_TILE_SLIDE_BUFFER * world.tick_lag
+	pixel_w = round(lag_x, 0.01)
+	pixel_z = round(lag_y, 0.01)
+	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	// The following camera's redraw (human_tile_follow_resync) reads the same slide.
 	human_tile_slide_start = world.time
 	human_tile_slide_time = time
-	human_tile_slide_from_x = lag_x
-	human_tile_slide_from_y = lag_y
-	var/draw_x = round(lag_x, 0.01)
-	var/draw_y = round(lag_y, 0.01)
-	pixel_w = draw_x
-	pixel_z = draw_y
-	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	human_tile_slide_dx = -lag_x
+	human_tile_slide_dy = -lag_y
 	// A camera following this body (spectators, admins, film cameras) moves a
 	// whole tile per step; slide it with the body so the body stays centred.
+	if (human_tile_follow_resync() && !human_tile_follow_loop && !human_tile_follow_oneshot)
+		human_tile_follow_loop = TRUE
+		human_tile_follow_run()
+
+/// The clients whose camera follows this clientless body.
+/mob/living/human/proc/human_tile_followers()
+	. = list()
 	for (var/client/C in clients)
-		if (C.eye != src || C.mob == src || (C.mob && C.mob.shakecamera))
-			continue
+		if (C.eye == src && C.mob != src && !(C.mob && C.mob.shakecamera))
+			. += C
+
+/// Draws each following camera where the body's step slide is now and animates it to
+/// the end of the slide. Returns TRUE while a camera follows and the slide has time left.
+/mob/living/human/proc/human_tile_follow_resync()
+	if (client || !isnum(human_tile_slide_start) || human_tile_slide_time <= 0)
+		return FALSE
+	var/left_time = human_tile_slide_start + human_tile_slide_time - world.time
+	if (left_time <= 0)
+		return FALSE
+	var/list/followers = human_tile_followers()
+	if (!followers.len)
+		return FALSE
+	var/left = left_time / human_tile_slide_time
+	var/draw_x = round(-human_tile_slide_dx * left, 0.01)
+	var/draw_y = round(-human_tile_slide_dy * left, 0.01)
+	for (var/client/C in followers)
 		C.pixel_w = draw_x
 		C.pixel_z = draw_y
-		animate(C, pixel_w = 0, pixel_z = 0, time = time)
+		animate(C, pixel_w = 0, pixel_z = 0, time = left_time)
+	return TRUE
+
+// Dream Seeker 516.1693 drops the client-offset animation on about one step in
+// six for a camera that follows another body (measured 2026-12-20; animations
+// on the body itself never drop), so that step's camera jumped the whole tile
+// while the body slid and the walker swung up to 35 px off centre. Redrawing
+// the camera's slide every tick bounds a dropped animation to one tick of
+// motion: the next tick puts the camera back where the body is drawn.
+// A sleeping loop, not the timer subsystem: timers queued behind a busy
+// controller tick ran a tick late now and then, and the camera stalled
+// (measured 2026-12-20, 5 stalls in 8 clips against 0 in 16).
+/// Keeps redrawing the following cameras' slide each tick until no slide or camera is left.
+/mob/living/human/proc/human_tile_follow_run()
+	set waitfor = FALSE
+	sleep(world.tick_lag)
+	while (!isDeleted(src) && human_tile_follow_resync())
+		sleep(world.tick_lag)
+	human_tile_follow_loop = FALSE
 
 /datum/human_subtile_pulse
 	should_save = FALSE

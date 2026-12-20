@@ -4,7 +4,9 @@ Compiles the production game types with normal startup disabled and runs
 tests/compartments/probe.dm on a 12x8 vacuum world with a two-room hull: rooms
 found with fresh air, a door that joins and splits them, a hull breach that
 vents one room while the other keeps its air, and a patched room that stays
-airless. Prints the evidence directory.
+airless; then a deck laid over it (storey 1): a room per storey, deck walls,
+a hole joining a deck room to the room below and a rooftop venting a deck
+room. Prints the evidence directory.
 """
 import argparse
 import importlib.util
@@ -22,8 +24,16 @@ ROOMS = 'code/modules/compartments/compartments.dm'
 CONTROLS = {
     'doors-leak': (ROOMS, '\tif (istype(O, /obj/structure/simple_door))\n\t\treturn TRUE\n', '\tif (istype(O, /obj/structure/simple_door))\n\t\treturn FALSE\n',
                    'FAIL: a sealed room is found with fresh air'),
-    'no-pooling': (ROOMS, '\t\tcompartment_fill(T, pool)\n', '\t\tcompartment_fill(T, pool && null)\n',
+    'no-pooling': (ROOMS, '\t\tcompartment_fill(T, old_cells, storey)\n', '\t\tcompartment_fill(T, null, storey)\n',
                    'FAIL: a patched room stays airless until refilled'),
+    'no-settle': (ROOMS, '\tair.oxygen *= keep\n\tair.co2 *= keep\n\tair.inert *= keep\n', '\tair.co2 *= keep\n',
+                  'FAIL: a breached room vents and freezes'),
+    'no-machines': (ROOMS, '\t\t\tM.work(air, dt)\n', '\t\t\tM.work(air, 0 * dt)\n',
+                    "FAIL: an electrolyser adds oxygen to a room"),
+    'no-holes': (ROOMS, '\t\tstorey--\n\treturn storey\n', '\t\tbreak\n\treturn storey\n',
+                 'FAIL: air over a hole is the air it drops into'),
+    'no-deck-walls': (ROOMS, '\t\tif (!L || L.blocks || L.compartment_vacuum())\n', '\t\tif (!L || L.compartment_vacuum())\n',
+                      'FAIL: the deck has its own room over it'),
 }
 
 

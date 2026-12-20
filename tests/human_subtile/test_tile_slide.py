@@ -80,12 +80,13 @@ def frame_steps(track, skip=20):
 class TileSlideContracts(unittest.TestCase):
     def test_slide_carries_drawn_lag(self):
         body = proc_body('human_tile_step_slide')
-        self.assertIn('human_tile_slide_from_x * left', body)
+        self.assertIn('-human_tile_slide_dx * left', body)
         self.assertIn('HUMAN_TILE_SLIDE_BUFFER * world.tick_lag', body)
         self.assertIn('HUMAN_TILE_SLIDE_MAX', body)
-        # The camera takes the lag from the same locals as the body.
-        self.assertIn('C.pixel_w = draw_x', body)
-        self.assertIn('pixel_w = draw_x', body)
+        # The following camera's per-tick redraw reads the carried slide.
+        self.assertIn('human_tile_slide_dx = -lag_x', body)
+        self.assertLess(body.index('human_tile_slide_dx = -lag_x'), body.index('human_tile_follow_resync()'))
+        self.assertIn('pixel_w = round(lag_x, 0.01)', body)
         self.assertNotIn('ANIMATION_PARALLEL', body)
 
     def test_old_slide_stalls_between_steps(self):

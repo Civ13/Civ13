@@ -24,11 +24,13 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 REVIEWED = {
     'dry_at': 'declared var/tmp on adobe bricks (earth_building.dm), so never saved; reloaded bricks are dry',
     'wet_until': 'declared var/tmp on half-built cob walls (earth_building.dm), so never saved; a reloaded lift is firm',
+    'human_tile_slide_start': 'declared var/tmp on humans (subtile_movement.dm), so never saved; a camera slide lasts one step',
     'loft_under_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
     'hvac_next_crawl': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',
     'hvac_next_bump': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',
     'loft_wall_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
     'rock_dark_keyed_at': 'declared var/tmp on humans (storey_rock_sight.dm), so never saved',
+    'dug_water_keyed_at': 'declared var/tmp on humans (storey_dug_water.dm), so never saved',
     'storey_view_keyed_at': 'declared var/tmp on ghosts (storey_sight_filter.dm), so never saved',
     'seeped_at': 'declared var/tmp on cave pools (storey_rock_caverns.dm), so never saved',
     'dug_at': 'declared var/tmp on guano heaps (storey_cave_life.dm), so never saved',

@@ -78,6 +78,8 @@
 /mob/living/human/var/tmp/rock_dark_made_from = null
 // The weather plane master and scene copies hidden for this person.
 /mob/living/human/var/tmp/list/rock_weather_hidden = null
+// While a storey step is drawn, its time: changes to the dark fade in over it (loft_step).
+/mob/living/human/var/tmp/rock_dark_fade = 0
 // Roof picture = TRUE, for the roofs taken off their client.
 /mob/living/human/var/tmp/list/rock_roofs_lifted = null
 
@@ -259,7 +261,11 @@
 			rock_dark_images[T] = dark
 			client.images += dark
 		else if (dark.alpha != alpha_wanted)
-			dark.alpha = alpha_wanted
+			// During a step the dark shifts over the step's time with the body, not at its start.
+			if (rock_dark_fade > 0)
+				animate(dark, alpha = alpha_wanted, time = rock_dark_fade)
+			else
+				dark.alpha = alpha_wanted
 		if (alpha_wanted < 255)
 			for (var/obj/roof/R in T)
 				if (R.roof_overlay)
