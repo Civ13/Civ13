@@ -289,12 +289,23 @@ var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 #undef SEA_RDF_HEARD
 
 // A navigator standing on a deck under way is carried by it: the wait asks
-// only that they keep their place on the deck (craft/vehicle_offset.dm).
+// only that they keep their place on the deck (craft/vehicle_offset.dm),
+// checked all through it, so a walk away and back still breaks it off. A
+// quarter turn of the vessel under them breaks it off too.
 /// Waits delay for user at target as do_after does, letting a moving deck carry them. Returns TRUE when it was not interrupted.
 /proc/sea_wait_aboard(mob/user, delay, atom/target)
 	var/list/place = vehicle_offset_deck_place(user)
 	if (!place)
 		return do_after(user, delay, target)
-	if (!do_after(user, delay, target, can_move = TRUE))
-		return FALSE
-	return vehicle_offset_deck_still(user, place)
+	// The deck moves the user's own tile, so the user is not also the thing to watch.
+	if (target == user)
+		target = null
+	var/datum/progressbar/bar = new(user, delay, target || user)
+	var/start = world.time
+	. = TRUE
+	while (world.time < start + delay)
+		if (!do_after(user, 1, target, progress = FALSE, can_move = TRUE) || !vehicle_offset_deck_still(user, place))
+			. = FALSE
+			break
+		bar.update(world.time - start)
+	qdel(bar)

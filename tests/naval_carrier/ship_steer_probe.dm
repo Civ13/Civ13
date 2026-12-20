@@ -121,6 +121,16 @@ var/naval_runtime_error = FALSE
 	sailor.step_x += 4
 	naval_check(deck_place && (carried_to[1] != carried_from[1] || carried_to[2] != carried_from[2]) && still && !vehicle_offset_deck_still(sailor, deck_place), "carried along her deck a sailor stands still on it; a step of their own is not ([deck_place ? deck_place.len : null], still [still])")
 	sailor.step_x -= 4
+	naval_sailing = TRUE
+	spawn(0)
+		while (naval_sailing)
+			steer_sail(S, 1)
+			sleep(world.tick_lag)
+	var/list/wait_from = steer_px(sailor)
+	var/waited = sea_wait_aboard(sailor, 10, sailor)
+	naval_sailing = FALSE
+	var/list/wait_to = steer_px(sailor)
+	naval_check(waited && (wait_to[1] != wait_from[1] || wait_to[2] != wait_from[2]), "a navigator's wait finishes on her moving deck ([waited], carried [wait_to[1] - wait_from[1]],[wait_to[2] - wait_from[2]] px)")
 	qdel(sailor)
 
 	// ---- The rudder ----
