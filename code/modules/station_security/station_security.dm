@@ -122,6 +122,9 @@
 		who = trim(sanitize(player_input(user, "Their name:", name, "", "text", null, TRUE)))
 		if (!length(who) || !within_reach(user, src))
 			return
+	if (!access_allows(user, list("security")))
+		to_chat(user, SPAN_WARNING("\The [src] needs security access."))
+		return
 	show_record(user, who)
 
 /// Shows who's record to user and offers what to change.
@@ -153,7 +156,7 @@
 	var/brig_cell = null
 	var/tmp/brig_held = FALSE
 
-// Called from access_refuses (access.dm).
+// Called from canOpen (door.dm) and access_refuses (access.dm).
 /// Returns TRUE when a cell timer holds this door shut; tells user so.
 /obj/structure/simple_door/proc/brig_refuses(mob/user)
 	if (!brig_held || state)
@@ -172,9 +175,11 @@
 	var/tmp/prisoner = null
 	var/tmp/release_at = 0 // world.time stamp: never saved
 	var/tmp/timer_id = null
+	// Goes up with every hold and release, so an answer to an old prompt or a late callback changes nothing.
+	var/tmp/hold_gen = 0
 
 /obj/structure/brig_timer/persistence_runtime_var(key)
-	return (key in list("release_at", "prisoner", "timer_id")) || ..()
+	return (key in list("release_at", "prisoner", "timer_id", "hold_gen")) || ..()
 
 /obj/structure/brig_timer/New()
 	..()
@@ -216,12 +221,10 @@
 		deltimer(timer_id)
 	prisoner = who
 	release_at = world.time + minutes * 600
+	hold_gen++
 	for (var/obj/structure/simple_door/D in doors)
-		if (!length(D.req_access))
-			D.req_access = list("security")
 		D.brig_held = TRUE
-		if (D.state && !D.isSwitchingStates)
-			D.Close(TRUE)
+	hold_doors(hold_gen)
 	timer_id = addtimer(CALLBACK(src, PROC_REF(release), "Time is up."), minutes * 600, TIMER_STOPPABLE)
 	icon_state = "wallconsole_airbridge"
 	if (who)
@@ -235,16 +238,46 @@
 		deltimer(timer_id)
 		timer_id = null
 	release_at = 0
+	hold_gen++
 	icon_state = "wallconsole"
 	for (var/obj/structure/simple_door/D in cell_doors())
 		D.brig_held = FALSE
-		if (!D.state && !D.isSwitchingStates)
-			D.Open()
+	open_released(hold_gen)
 	if (prisoner)
 		station_security().set_status(prisoner, "Released")
 	if (reason)
 		crew_channel_notice(SECURITY_CHANNEL, "[name]: [reason] [prisoner || "The cell"] is let out.")
 	prisoner = null
+
+/// Shuts the held doors that are still open; looks again in two seconds while one is moving or blocked. gen is the hold it belongs to.
+/obj/structure/brig_timer/proc/hold_doors(gen)
+	if (gen != hold_gen || !release_at || QDELETED(src))
+		return
+	var/open = 0
+	for (var/obj/structure/simple_door/D in cell_doors())
+		if (!D.brig_held || !D.state)
+			continue
+		if (!D.isSwitchingStates)
+			D.Close(TRUE)
+		if (D.state || D.isSwitchingStates)
+			open++
+	if (open)
+		addtimer(CALLBACK(src, PROC_REF(hold_doors), gen), 20)
+
+/// Opens the released doors; one still closing is opened once it has shut. gen is the release it belongs to.
+/obj/structure/brig_timer/proc/open_released(gen)
+	if (gen != hold_gen || release_at || QDELETED(src))
+		return
+	var/moving = 0
+	for (var/obj/structure/simple_door/D in cell_doors())
+		if (D.brig_held || D.state)
+			continue
+		if (D.isSwitchingStates)
+			moving++
+			continue
+		D.Open()
+	if (moving)
+		addtimer(CALLBACK(src, PROC_REF(open_released), gen), 15)
 
 /obj/structure/brig_timer/attack_hand(mob/living/user)
 	if (!istype(user) || !within_reach(user, src))
@@ -252,16 +285,17 @@
 	if (!access_allows(user, list("security")))
 		to_chat(user, SPAN_WARNING("\The [src] needs security access."))
 		return
+	var/gen = hold_gen
 	if (release_at)
 		var/choice = player_input(user, "[prisoner || "The cell"] is held for [round(max(0, release_at - world.time) / 600, 0.1)] more minutes.", name, null, "anything", list("Let them out now"), TRUE)
-		if (choice && within_reach(user, src) && access_allows(user, list("security")) && release_at)
+		if (choice && within_reach(user, src) && access_allows(user, list("security")) && release_at && gen == hold_gen)
 			release("Ended early by [user.real_name].")
 		return
 	var/minutes = player_input(user, "Hold the cell for how many minutes (1 - [BRIG_MAX_MINUTES])?", name, 5, "num", null, TRUE)
 	if (isnull(minutes) || !within_reach(user, src))
 		return
 	var/who = player_input(user, "Prisoner's name (leave empty if unknown):", name, "", "text", null, TRUE)
-	if (isnull(who) || !within_reach(user, src) || !access_allows(user, list("security")))
+	if (isnull(who) || !within_reach(user, src) || !access_allows(user, list("security")) || gen != hold_gen || release_at)
 		return
 	who = trim(sanitize(who))
 	var/refusal = start(minutes, length(who) ? who : null, user.real_name)
@@ -365,6 +399,9 @@
 	var/pick = player_input(user, "Which camera?", name, null, "anything", names, TRUE)
 	if (!pick || !within_reach(user, src))
 		return
+	if (!access_allows(user, list("security")))
+		to_chat(user, SPAN_WARNING("\The [src] needs security access."))
+		return
 	start_watching(user, names[pick])
 
 /// Starts user watching through camera C. Returns FALSE when it cannot.
@@ -373,6 +410,12 @@
 		return FALSE
 	if (watcher && watcher != user)
 		stop_watching()
+	// Watching at another console already: that console lets go first, without resetting this view.
+	var/obj/structure/camera_console/other = user.using_object
+	if (istype(other) && other != src && other.watcher == user)
+		other.watcher = null
+		other.watching = null
+		other.watch_from = null
 	watcher = user
 	watching = C
 	watch_from = get_turf(user)
@@ -392,8 +435,10 @@
 	watching = null
 	watch_from = null
 	if (user)
-		if (user.using_object == src)
-			user.unset_using_object()
+		// Only the console whose picture they see puts their view back.
+		if (user.using_object != src)
+			return
+		user.unset_using_object()
 		user.reset_view(null)
 		if (message)
 			to_chat(user, SPAN_NOTICE(message))

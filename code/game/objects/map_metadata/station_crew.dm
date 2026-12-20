@@ -57,7 +57,7 @@
 	for (var/datum/crew_member/M in R.members)
 		if (crew_member_present(M))
 			count++
-	return traitor_pick(traitor_count_for(count))
+	return traitor_pick(traitor_count_for(count), TRUE)
 
 /obj/map_metadata/station_crew/update_win_condition()
 	var/datum/station_shift/S = station_shift()
@@ -65,8 +65,8 @@
 
 // ---------------------------------------------------------------- jobs
 
+// The parent is not a lobby job itself; each department job admits itself.
 /datum/job/civilian/crew_round/station
-	allowed_maps = list(MAP_STATION_CREW)
 	spawn_location = "JoinLateStation"
 	min_positions = 1
 	max_positions = 12
@@ -88,6 +88,7 @@
 	return TRUE
 
 /datum/job/civilian/crew_round/station/captain
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Captain"
 	department_id = "command"
 	head = TRUE
@@ -95,12 +96,14 @@
 	uniform = /obj/item/clothing/under/generic_officer
 
 /datum/job/civilian/crew_round/station/command
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Command crew"
 	department_id = "command"
 	max_positions = 4
 	uniform = /obj/item/clothing/under/generic_officer
 
 /datum/job/civilian/crew_round/station/hop
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Head of Personnel"
 	department_id = "service"
 	head = TRUE
@@ -108,11 +111,13 @@
 	uniform = /obj/item/clothing/under/bartender
 
 /datum/job/civilian/crew_round/station/service
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Service crew"
 	department_id = "service"
 	uniform = /obj/item/clothing/under/bartender
 
 /datum/job/civilian/crew_round/station/hos
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Head of Security"
 	department_id = "security"
 	head = TRUE
@@ -121,6 +126,7 @@
 	shoes = /obj/item/clothing/shoes/combat
 
 /datum/job/civilian/crew_round/station/security
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Security crew"
 	department_id = "security"
 	max_positions = 6
@@ -128,16 +134,19 @@
 	shoes = /obj/item/clothing/shoes/combat
 
 /datum/job/civilian/crew_round/station/ce
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Chief Engineer"
 	department_id = "engineering"
 	head = TRUE
 	max_positions = 1
 
 /datum/job/civilian/crew_round/station/engineering
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Engineering crew"
 	department_id = "engineering"
 
 /datum/job/civilian/crew_round/station/cmo
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Chief Medical Officer"
 	department_id = "medical"
 	head = TRUE
@@ -145,11 +154,13 @@
 	uniform = /obj/item/clothing/under/doctor
 
 /datum/job/civilian/crew_round/station/medical
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Medical crew"
 	department_id = "medical"
 	uniform = /obj/item/clothing/under/scrubs/blue
 
 /datum/job/civilian/crew_round/station/rd
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Research Director"
 	department_id = "science"
 	head = TRUE
@@ -157,17 +168,20 @@
 	uniform = /obj/item/clothing/under/cleansuit
 
 /datum/job/civilian/crew_round/station/science
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Science crew"
 	department_id = "science"
 	uniform = /obj/item/clothing/under/cleansuit
 
 /datum/job/civilian/crew_round/station/qm
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Quartermaster"
 	department_id = "supply"
 	head = TRUE
 	max_positions = 1
 
 /datum/job/civilian/crew_round/station/supply
+	allowed_maps = list(MAP_STATION_CREW)
 	title = "Supply crew"
 	department_id = "supply"
 

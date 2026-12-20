@@ -8,7 +8,7 @@
 // Points come from two places:
 // - each batch the microgravity lab (space/orbit_lab.dm) turns out;
 // - things fed to a research analyser, which takes them apart to study them:
-//   electronics, circuits, crystals and gems.
+//   electronics, circuits, rough diamonds and trauma kits.
 // Nothing ticks.
 // ============================================================
 
@@ -78,7 +78,7 @@
 
 /obj/structure/research_analyser
 	name = "research analyser"
-	desc = "A bench of scanners and probes that takes things apart to learn from them. Feed it electronics, circuits, crystals or gems to earn the station research points."
+	desc = "A bench of scanners and probes that takes things apart to learn from them. Feed it electronics, circuits, rough diamonds or trauma kits to earn the station research points."
 	icon = 'icons/obj/computers.dmi'
 	icon_state = "research_on"
 	anchored = TRUE

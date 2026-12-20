@@ -723,12 +723,22 @@ var/global/list/habitat_cores = list()
 
 /obj/structure/life_support/Destroy()
 	// Settle while the unit still stands and draws power, then the room looks for its units again.
+	settle_owner_module()
 	compartment_machine_changed(get_turf(src), src, storey_fitting)
 	return ..()
 
 /obj/structure/life_support/anchor_changed()
 	// Just unbolted: it works the time up to now. Just bolted: the time so far ran without it.
 	compartment_machine_changed(get_turf(src), anchored ? null : src, storey_fitting)
+	return ..()
+
+/// Brings the habitat module this unit stands in up to now, so the time before a change is worked out with or without it as it was.
+/obj/structure/life_support/proc/settle_owner_module()
+	var/turf/floor/habitat/T = get_turf(src)
+	if (!istype(T) || storey_fitting)
+		return
+	var/obj/structure/habitat_core/C = T.breather_core(null)
+	C?.air()
 
 /obj/structure/life_support/examine(mob/user)
 	..()

@@ -46,7 +46,7 @@ var/global/barren_hazard_timer = null
 /proc/barren_hazards_clock()
 	if (barren_hazard_timer)
 		return
-	barren_hazard_timer = addtimer(CALLBACK(GLOBAL_PROC, PROC_REF(barren_hazards_clock_tick)), BARREN_HAZARD_TICK_SECONDS * 10, TIMER_LOOP | TIMER_STOPPABLE)
+	barren_hazard_timer = addtimer(CALLBACK(GLOBAL_PROC, PROC_REF(barren_hazards_clock_tick)), BARREN_HAZARD_TICK_SECONDS * 10, TIMER_STOPPABLE)
 
 /// Returns TRUE when a module or lander stands where the hazards roll.
 /proc/barren_hazards_wanted()
@@ -58,12 +58,13 @@ var/global/barren_hazard_timer = null
 			return TRUE
 	return FALSE
 
-/// One minute of the hazard clock: rolls the hazards while someone plays, and stops the clock once no module or lander is left.
+/// One minute of the hazard clock: rolls the hazards while someone plays, and winds the clock again until no module or lander is left.
 /proc/barren_hazards_clock_tick()
+	// This one-shot timer has fired; wind the next one while owners remain.
+	barren_hazard_timer = null
 	if (!length(habitat_cores) && !length(landed_landers))
-		deltimer(barren_hazard_timer)
-		barren_hazard_timer = null
 		return FALSE
+	barren_hazards_clock()
 	if (!clients.len || !barren_hazards_wanted())
 		return FALSE
 	return barren_hazards_pulse()

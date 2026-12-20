@@ -36,9 +36,11 @@
 	code = "[pick(words)]-[rand(100, 999)]"
 
 /datum/uplink/Destroy()
-	for (var/obj/structure/modular_computer/C in uplink_open_computers())
+	var/list/open = uplink_open_computers()
+	for (var/obj/structure/modular_computer/C in open.Copy())
 		if (C.uplink == src)
 			C.uplink = null
+			open -= C
 	traitor = null
 	return ..()
 
@@ -61,11 +63,11 @@
 
 /// Closes the uplink on computer.
 /proc/uplink_lock(obj/structure/modular_computer/computer)
+	var/list/open = uplink_open_computers()
+	open -= computer
 	if (!computer?.uplink)
 		return FALSE
 	computer.uplink = null
-	var/list/open = uplink_open_computers()
-	open -= computer
 	return TRUE
 
 // ---------------------------------------------------------------- catalogue
@@ -89,6 +91,9 @@
 		if (istype(buyer, /mob/living/human))
 			var/mob/living/human/H = buyer
 			H.put_in_hands(I)
+		// Hands full: it lies at their feet on their own storey.
+		if (I.loc == at)
+			I.loft_item_settle(buyer)
 
 /datum/uplink_item/silenced_pistol
 	id = "silenced_pistol"
@@ -112,7 +117,7 @@
 	desc = "A stick of dynamite with a fuse."
 	category = "Weapons"
 	cost = 4
-	paths = list(/obj/item/weapon/grenade/dynamite)
+	paths = list(/obj/item/weapon/grenade/dynamite/ready)
 
 /datum/uplink_item/cyanide
 	id = "cyanide"

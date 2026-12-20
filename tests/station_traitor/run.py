@@ -24,8 +24,10 @@ CONTROLS = {
                   'FAIL: buying spends crystals and puts the item in hand'),
     'no-unlock': (UPLINK, '\tcomputer.uplink = T.uplink\n', '',
                   'FAIL: the uplink code opens the uplink on that computer'),
-    'any-badge': (TRAITOR, '\t\t\tif (istype(B) && (access_word in B.access))\n', '\t\t\tif (istype(B))\n',
+    'any-badge': (TRAITOR, '\t\t\tif (istype(B) && !istype(B, /obj/item/weapon/id_badge/agent) && (access_word in B.access))\n', '\t\t\tif (istype(B))\n',
                   'FAIL: any other badge does not count as the Captain\'s'),
+    'any-copy': (TRAITOR, '\t\t\tif (traitor_holds_exact(M.current, wanted))\n', '\t\t\tif (traitor_holds(M.current, steal_type, access_word))\n',
+                 'FAIL: a named badge must be that very badge'),
 }
 
 

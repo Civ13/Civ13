@@ -263,10 +263,12 @@
 						full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.name], <i>[khz]</i>:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [track] [lang_name]\"[message]\"</font>"
 			else
 				var/obj/item/weapon/radio/RD = destination
-				var/khz = "([RD.freq] kHz)"
+				// A crew headset hearing a department channel names that channel (crew_comms.dm).
+				var/heard = radio_heard_freq(RD, origin)
+				var/khz = "([heard] kHz)"
 				if (RD)
-					if(!isnum(RD.freq))
-						khz = "([RD.freq])"
+					if(!isnum(heard))
+						khz = "([heard])"
 				if (RD)
 					full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.name], <i>[khz]</i>:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [lang_name]\"[message]\"</font>"
 					if (track)

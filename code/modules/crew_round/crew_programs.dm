@@ -74,20 +74,23 @@
 	var/list/contacts = list()
 	var/list/inbox = list()
 	if (R && me)
-		var/myname = me.mind.name
+		var/myref = "\ref[me.mind]"
 		for (var/datum/crew_member/M in R.members)
 			if (M != me && M.mind)
 				contacts += list(list("name" = M.mind.name, "post" = M.post || M.department.name))
+		// Kept by mind, not name, so two crew members sharing a name never read each other's messages.
 		for (var/i = R.messages.len, i >= 1 && inbox.len < CREW_INBOX_SHOWN, i--)
 			var/list/msg = R.messages[i]
-			if (msg["to"] == myname || msg["from"] == myname)
-				inbox += list(list("from" = msg["from"], "to" = msg["to"], "text" = msg["text"], "time" = msg["time"], "mine" = msg["from"] == myname ? 1 : 0))
+			if (msg["to_mind"] == myref || msg["from_mind"] == myref)
+				inbox += list(list("from" = msg["from"], "to" = msg["to"], "text" = msg["text"], "time" = msg["time"], "mine" = msg["from_mind"] == myref ? 1 : 0))
 	return list("me" = me ? me.mind.name : null, "contacts" = contacts, "messages" = inbox, "max_chars" = CREW_MESSAGE_MAX_CHARS)
 
 /// Runs a crew program action for H. Returns the computer's status line.
 /proc/crew_program_action(action, list/params, mob/living/human/H, obj/structure/modular_computer/computer = null)
 	if (action != "messenger_send")
 		return "Choose something on the screen."
+	if (computer_muted(H)) // lan_programs.dm
+		return "You cannot send messages (muted)."
 	return crew_message_send(H?.mind, params ? params["to"] : null, params ? params["body"] : null, computer)
 
 /// Sends text from the crew member with mind sender to the crew member named recipient, from computer. Returns the status line.
@@ -105,17 +108,19 @@
 	var/datum/crew_member/target = null
 	for (var/datum/crew_member/M in R.members)
 		if (M.mind && M.mind.name == recipient && M != me)
+			if (target)
+				return "More than one crew member has that name. Ask them to tell you their post."
 			target = M
-			break
 	if (!target)
 		return "Nobody in the crew by that name."
-	R.messages += list(list("from" = me.mind.name, "to" = target.mind.name, "text" = text, "time" = station_time_text()))
+	R.messages += list(list("from" = me.mind.name, "to" = target.mind.name, "from_mind" = "\ref[me.mind]", "to_mind" = "\ref[target.mind]", "text" = text, "time" = station_time_text()))
 	if (R.messages.len > CREW_MESSAGES_KEPT)
 		R.messages.Cut(1, R.messages.len - CREW_MESSAGES_KEPT + 1)
 	var/mob/living/L = target.mind.current
 	if (L)
 		to_chat(L, SPAN_NOTICE("<b>Message from [me.mind.name]:</b> [text]"))
 		L.playsound_local(get_turf(L), 'sound/machines/ping.ogg', 30)
+	refresh_computers_running("messenger") // chassis.dm
 	return "Message sent to [target.mind.name]."
 
 /// Returns the round time as hours and minutes, for message stamps.

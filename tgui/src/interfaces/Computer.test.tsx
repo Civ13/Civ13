@@ -884,7 +884,9 @@ describe('Computer, crew programs', () => {
     const { container } = render(<Computer {...ui(messenger({ messages: [], contacts: [] }))} />);
     expect(container.textContent).toContain('NOBODY ELSE IS IN THE CREW YET.');
     expect(container.textContent).toContain('NO MESSAGES YET.');
-    expect(screen.queryByLabelText('Message text')).toBeNull();
+    // With nobody to pick, the message box and SEND still stand.
+    expect(screen.queryByLabelText('TO')).toBeNull();
+    expect(screen.getByLabelText('Message text')).toBeTruthy();
   });
   it('says only crew members can send messages when the user is not crew, with nothing to write in', () => {
     for (const shell of ['cli', 'desktop', 'mobile']) {

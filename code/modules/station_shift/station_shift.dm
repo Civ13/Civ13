@@ -100,6 +100,10 @@
 
 /// Calls the shuttle. Returns null, or why it cannot be called.
 /datum/station_shift/proc/call_shuttle(by, central = FALSE)
+	// Central Command's call on a shuttle already coming makes it one nobody can recall.
+	if (central && shuttle == "called")
+		central_call = TRUE
+		return null
 	if (shuttle != "idle")
 		return "The shuttle is already [shuttle == "called" ? "on its way" : "here"]."
 	var/travel = alert == "red" ? SHIFT_TRAVEL_RED : SHIFT_TRAVEL
@@ -147,10 +151,11 @@
 		D.escape_dock_open(FALSE)
 	escaped = list()
 	for (var/obj/effect/escape_dock/E in world_escape_docks())
-		for (var/turf/T in E.dock_turfs())
-			for (var/mob/living/human/H in T)
-				if (H.mind && H.stat != DEAD)
-					escaped |= H.mind
+		var/list/dock = E.dock_turfs()
+		// Anyone inside, a locker or crate in the dock included.
+		for (var/mob/living/human/H in human_mob_list)
+			if (H.mind && H.stat != DEAD && (get_turf(H) in dock))
+				escaped |= H.mind
 	report = station_roundend_report(src)
 	station_announce("THE SHIFT IS OVER", "The escape shuttle has left with [escaped.len] aboard.")
 	for (var/client/C in clients)
@@ -165,7 +170,10 @@
 /datum/station_shift/proc/hold_vote()
 	if (shuttle != "idle" || !vote)
 		return FALSE
-	return vote.initiate_vote("call shuttle", null, TRUE, list(src, "vote_result"))
+	. = vote.initiate_vote("call shuttle", null, TRUE, list(src, "vote_result"))
+	// Another vote is running: ask again in a minute while the shuttle is still at Central Command.
+	if (!.)
+		addtimer(CALLBACK(src, PROC_REF(hold_vote)), 1 MINUTE)
 
 /// Calls the shuttle when the crew vote said so.
 /datum/station_shift/proc/vote_result(winner)
@@ -340,7 +348,7 @@
 	var/where = "at Central Command"
 	switch (S.shuttle)
 		if ("called")
-			where = "on its way, arriving in [round(S.seconds_to_arrival() / 60) + 1] minute\s"
+			where = "on its way, arriving in [max(1, -round(-S.seconds_to_arrival() / 60))] minute\s"
 		if ("docked")
 			where = "docked at the escape dock"
 		if ("gone")
@@ -378,7 +386,7 @@
 				if (level != "red" || captain)
 					levels += level
 			var/level = player_input(user, "Alert level:", name, null, "anything", levels, TRUE)
-			if (level && within_reach(user, src) && (level != "red" || access_allows(user, list("command_head"))))
+			if (level && within_reach(user, src) && access_allows(user, list("bridge", "command_head")) && (level != "red" || access_allows(user, list("command_head"))))
 				if (!S.set_alert(level, who))
 					why = "The station is already on [level] alert."
 		if ("Make an announcement")

@@ -133,14 +133,15 @@
 /datum/compartment/proc/breathers()
 	. = 0
 	for (var/mob/living/human/H in human_mob_list)
-		var/turf/T = H.loc
+		var/turf/T = get_turf(H)
 		if (H.stat != DEAD && istype(T) && compartment_get(T, storey_of(H)) == src)
 			.++
 
 /// Returns TRUE when unit M belongs to a habitat module, which runs it on the module's own air.
+/// Modules are ground-storey floors, so a unit on a deck above or below one is the room's.
 /proc/compartment_module_unit(obj/structure/life_support/M)
 	var/turf/floor/habitat/H = get_turf(M)
-	return istype(H) && H.breather_core(null)
+	return istype(H) && !M.storey_fitting && H.breather_core(null)
 
 /// A life support unit was built, unbolted or taken away on turf T: its room works out the time so far, then looks for its units again.
 /// Pass the leaving unit M while it is still powered and in place, so it works the time up to now.
@@ -324,14 +325,17 @@
 	seen[start] = COMPARTMENT_STOREY_BIT(start_storey)
 	var/storeys_here = length(loft_pieces)
 	var/breaches = 0
+	// Each room-cell/vacuum-cell boundary counts once, however it was reached.
+	var/list/breach_edges = list()
 	var/i = 1
 	while (i <= found.len)
 		var/turf/T = found[i]
 		var/storey = found_storeys[i++]
 		// The storeys whose air this cell meets sideways: its own, and each one
-		// up an open stairwell or hole over it (nothing between them).
+		// up an open stairwell or hole over it (nothing between them). Below
+		// ground the floorboards overhead close a crawlspace off.
 		var/top = storey
-		if (storeys_here)
+		if (storeys_here && storey >= 0)
 			while (top < COMPARTMENT_TOP_STOREY && !loft_at(T, top + 1))
 				top++
 		for (var/level = storey to top)
@@ -341,13 +345,16 @@
 					continue
 				// Into a hole on that storey: the air drops to the floor under it.
 				var/landing = storeys_here ? compartment_landing(N, level) : 0
+				if (compartment_cell_vacuum(N, landing))
+					var/edge = "\ref[T]:[storey]:\ref[N]:[landing]"
+					if (!breach_edges[edge])
+						breach_edges[edge] = TRUE
+						breaches++
+					continue
 				var/bit = COMPARTMENT_STOREY_BIT(landing)
 				if (seen[N] & bit)
 					continue
 				seen[N] |= bit
-				if (compartment_cell_vacuum(N, landing))
-					breaches++
-					continue
 				if (compartment_tile_closed(N, landing))
 					continue
 				found += N

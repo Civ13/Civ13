@@ -110,6 +110,10 @@
 	var/amount = min(room, ROVER_CHARGE_PER_USE)
 	if (amount <= 0)
 		return 0
+	// The cabin works out the time so far on the charge it had.
+	for (var/obj/structure/vehicleparts/axis/car/rover_sealed/R in range(ROVER_CHARGER_RANGE + 4, src))
+		if (R.engine?.fueltank == B)
+			R.cabin()
 	B.reagents.add_reagent("rover_charge", amount)
 	return amount
 
@@ -297,6 +301,7 @@
 		if (A.air_seconds <= 0)
 			to_chat(user, SPAN_WARNING("\The [A] is empty."))
 			return
+		R.cabin() // the time so far ran on the old reserve
 		R.oxygen_reserve += A.air_seconds * HABITAT_BREATH_PER_SECOND
 		A.air_seconds = 0
 		to_chat(user, SPAN_NOTICE("You empty \the [A] into the cabin's oxygen reserve."))

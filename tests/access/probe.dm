@@ -76,7 +76,9 @@
 
 	R.assign(T, "Station Engineer", chief)
 	access_check(B.assignment == "Station Engineer" && findtext(B.name, "Station Engineer"), "a post is written on the badge")
-	B.forceMove(locate(5, 5, 1)) // dropped on the floor
+	var/turf/floor_spot = locate(3, 3, 1)
+	B.forceMove(floor_spot) // dropped on the floor
+	access_check(B.loc == floor_spot, "the badge lies on the floor")
 	R.transfer(T, "medical", hop)
 	access_check(("medical" in B.access) && !("engineering" in B.access), "moving departments rewrites the badge")
 	access_check(B in world_id_badges(), "badges are listed wherever they lie")

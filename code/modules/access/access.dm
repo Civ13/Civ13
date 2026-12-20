@@ -106,6 +106,23 @@
 				return TRUE
 	return FALSE
 
+// Called by the keypad (door.dm) and by mechanisms (mechanisms.dm), which open
+// the door without canOpen: neither gets round the reader, a cell timer or the
+// escape dock. A mechanism (user null) never passes a reader.
+/// Returns TRUE when the reader, a cell timer or the escape dock holds this closed door shut against user (null for a mechanism).
+/obj/structure/simple_door/proc/door_held_shut(mob/user)
+	if (state)
+		return FALSE
+	if (brig_held)
+		if (user)
+			brig_refuses(user)
+		return TRUE
+	if (escape_dock && escape_dock_refuses(user))
+		return TRUE
+	if (length(req_access))
+		return user ? access_refuses(user) : TRUE
+	return FALSE
+
 // Called from canOpen (door.dm) for doors with req_access.
 /// Returns TRUE when this door's reader refuses user; flashes the reader.
 /obj/structure/simple_door/proc/access_refuses(mob/user)
@@ -236,7 +253,7 @@
 		choices += label
 		by_label[label] = M
 	var/obj/item/weapon/id_badge/badge = inserted
-	var/pick = player_input(user, "Register \the [inserted] to whom?", name, null, "list", choices, TRUE)
+	var/pick = player_input(user, "Register \the [inserted] to whom?", name, null, "anything", choices, TRUE)
 	if (!pick || QDELETED(src) || inserted != badge || !within_reach(user, src))
 		return
 	if (pick == "Eject the badge")

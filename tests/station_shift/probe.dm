@@ -112,12 +112,23 @@
 	outside.mind = medic
 	medic.current = outside
 
+	human_mob_list |= list(on_board, dead_aboard, outside) // the tester skips New()
 	var/datum/objective/escape/O = new
 	O.owner = cook
 	var/datum/objective/escape/O2 = new
 	O2.owner = medic
-	sh_check(S.shuttle_arrives() && S.shuttle == "docked" && !D.escape_dock_refuses(null) && D.isSwitchingStates, "the docked shuttle opens the dock doors")
+	sh_check(S.shuttle_arrives() && S.shuttle == "docked" && !D.escape_dock_refuses(null), "the docked shuttle unlocks the dock doors")
+	for (var/i in 1 to 50)
+		if (!D.isSwitchingStates)
+			break
+		sleep(1)
+	sh_check(!D.density && !D.isSwitchingStates, "the docked shuttle opens the dock doors")
 	sh_check(S.shuttle_departs() && S.shuttle == "gone", "the shuttle leaves")
+	for (var/i in 1 to 50)
+		if (!D.isSwitchingStates)
+			break
+		sleep(1)
+	sh_check(D.density && !D.isSwitchingStates, "the departing shuttle shuts the dock doors")
 	sh_check((cook in S.escaped) && !(tech in S.escaped) && !(medic in S.escaped), "the living inside the dock escape, the dead and those outside do not")
 	sh_check(station_crew_fate(cook, S) == "escaped" && station_crew_fate(medic, S) == "left behind" && station_crew_fate(tech, S) == "dead or gone", "each crew member's fate is told apart")
 	sh_check(findtext(S.report, "Escaped: 1") && findtext(S.report, "Cook Abel") && findtext(S.report, "No antagonists"), "the report counts and names the crew")

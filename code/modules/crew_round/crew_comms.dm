@@ -54,6 +54,9 @@
 	name = "crew headset"
 	desc = "A crew radio headset. Start a message with ; to talk to the whole crew, or with : and a department's key to talk on that department's channel."
 	freq = CREW_COMMON_CHANNEL
+	// Tuning offers the crew channel by name, so it can always be set back.
+	multifreq = TRUE
+	multifreqlist = list(CREW_COMMON_CHANNEL)
 	// Department channels it hears and may send on, beside its own frequency.
 	var/list/channels = list()
 	var/tmp/datum/mind/owner = null
@@ -99,12 +102,23 @@
 	var/obj/item/weapon/radio/walkietalkie/headset/crew/H = receiver
 	return istype(H) && istext(channel) && (channel in H.channels)
 
+/// Returns the frequency radio destination heard origin's message on: the department channel a crew headset sent on, else destination's own frequency.
+/proc/radio_heard_freq(obj/item/weapon/radio/destination, obj/origin)
+	var/obj/item/weapon/radio/R = origin
+	if (istype(R) && R != destination && istext(R.freq) && radio_crew_channel_matches(destination, R.freq))
+		return R.freq
+	return destination?.freq
+
 // ---------------------------------------------------------------- speaking
 
 // Called at the start of human say (say.dm).
 /// Returns the department whose channel message asks for (":e ..."), or null.
 /proc/crew_channel_asked(message)
 	if (length(message) < 2 || copytext(message, 1, 2) != ":")
+		return null
+	// The key is one letter followed by a space, so a language selector such as ":en" is left alone.
+	var/after = copytext(message, 3, 4)
+	if (after != "" && after != " ")
 		return null
 	return crew_department_by_key(copytext(message, 2, 3))
 
@@ -128,6 +142,7 @@
 // Called by the roster (crew_roster.dm) after joining, assigning, taking away or moving a post.
 /// Rewrites every crew headset registered to M's mind to hear their department's channels. Returns how many.
 /proc/crew_comms_refresh(datum/crew_member/M)
+	refresh_computers_running("manifest") // chassis.dm: open manifests show the change
 	if (!M?.mind)
 		return 0
 	. = 0
@@ -139,11 +154,18 @@
 
 /// Gives M's body a crew headset registered to them when they carry none. Returns the headset.
 /proc/crew_issue_headset(datum/crew_member/M)
+	refresh_computers_running("manifest") // chassis.dm: a new member shows on open manifests
 	var/mob/living/L = M?.mind?.current
 	if (!L)
 		return null
+	// Reuse one only when this body carries it; one left behind (or on an old body) is replaced.
 	for (var/obj/item/weapon/radio/walkietalkie/headset/crew/H in world_crew_headsets())
-		if (H.owner == M.mind)
+		if (H.owner != M.mind)
+			continue
+		var/atom/holder = H.loc
+		while (holder && !ismob(holder) && !isturf(holder))
+			holder = holder.loc
+		if (holder == L)
 			return H
 	var/obj/item/weapon/radio/walkietalkie/headset/crew/H = new(get_turf(L))
 	H.owner = M.mind

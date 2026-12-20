@@ -117,6 +117,12 @@
 	glowing = on
 	update_icon()
 
+/obj/structure/heat_radiator/anchor_changed()
+	. = ..()
+	// Unbolted it sheds nothing; a reactor it is bolted beside lights it again.
+	if (!anchored)
+		set_glow(FALSE)
+
 /obj/structure/heat_radiator/update_icon()
 	if (integrity < 50)
 		icon_state = "heat_radiator_damaged"

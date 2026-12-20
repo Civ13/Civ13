@@ -14,7 +14,10 @@
 //   anyone is inside, breathing only for the people inside;
 // - a late read cannot replay a backlog: at most HABITAT_CATCH_UP_SECONDS
 //   are settled at once and the rest is dropped, so an empty, frozen or
-//   asleep world does not run its air.
+//   asleep world does not run its air;
+// - the first read only starts the clock: a ledger has no earlier time to
+//   settle from (it is made, or loaded from a save, when first read), so the
+//   air stands as it was until then.
 //
 // Submarine compartments use one ledger each (submarine/flooding_controller.dm);
 // habitat modules arrive in phase 3.

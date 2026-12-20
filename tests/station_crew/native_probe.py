@@ -52,6 +52,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="fresh evidence directory")
     parser.add_argument("--deadline", type=int, default=900)
     args = parser.parse_args()
+    args.byond_bin = args.byond_bin.resolve()
     output = args.output.resolve()
     if output.exists() and any(output.iterdir()):
         raise SystemExit(f"Evidence directory is not empty: {output}")

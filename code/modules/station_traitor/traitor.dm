@@ -92,15 +92,15 @@
 		return 0
 	return max(1, round(crew_count / TRAITOR_CREW_PER_TRAITOR))
 
-/// Makes up to count crew members traitors. Returns the traitor roles made.
-/proc/traitor_pick(count)
+/// Makes up to count crew members traitors (only those with a player on board, when present_only). Returns the traitor roles made.
+/proc/traitor_pick(count, present_only = FALSE)
 	. = list()
 	var/datum/crew_roster/R = crew_roster()
 	if (!R || count <= 0)
 		return
 	var/list/pool = list()
 	for (var/datum/crew_member/C in R.members)
-		if (traitor_candidate(C.mind))
+		if (traitor_candidate(C.mind) && (!present_only || crew_member_present(C)))
 			pool += C.mind
 	while (count > 0 && pool.len)
 		var/datum/mind/M = pick_n_take(pool)
@@ -128,30 +128,67 @@
 /proc/traitor_steal_objective(datum/antagonist/traitor/T)
 	var/list/choices = list()
 	for (var/list/entry in traitor_steal_targets())
+		if (entry[3] && !traitor_badge_for(entry[3]))
+			continue
 		var/taken = FALSE
 		for (var/datum/objective/steal/S in T.objectives)
 			if (S.steal_name == entry[2])
 				taken = TRUE
 		if (!taken)
 			choices += list(entry)
-	var/list/entry = pick(choices.len ? choices : traitor_steal_targets())
+	if (!choices.len)
+		for (var/list/entry in traitor_steal_targets())
+			if (!entry[3])
+				choices += list(entry)
+	var/list/entry = pick(choices)
 	var/datum/objective/steal/station/O = new
 	O.access_word = entry[3]
+	if (entry[3])
+		var/obj/item/weapon/id_badge/B = traitor_badge_for(entry[3])
+		O.target_badge = B ? WEAKREF(B) : null
 	O.set_item(entry[1], entry[2])
 	return O
+
+/// An issued badge (registered to someone, not an agent copy) that carries word, or null.
+/proc/traitor_badge_for(word)
+	for (var/obj/item/weapon/id_badge/B in world_id_badges())
+		if (B.owner && !istype(B, /obj/item/weapon/id_badge/agent) && (word in B.access))
+			return B
+	return null
 
 // A steal objective that can ask for a badge carrying an access word.
 /datum/objective/steal/station
 	name = "steal (station)"
 	admin_addable = FALSE
 	var/access_word = null
+	// The very badge to take, when one was issued at the time; copies don't count.
+	var/tmp/datum/weakref/target_badge = null
 
 /datum/objective/steal/station/check()
 	if (!steal_type)
 		return TRUE
+	var/obj/item/weapon/id_badge/wanted = target_badge?.resolve()
 	for (var/datum/mind/M in get_owners())
-		if (objective_mind_alive(M) && traitor_holds(M.current, steal_type, access_word))
+		if (!objective_mind_alive(M))
+			continue
+		if (wanted)
+			if (traitor_holds_exact(M.current, wanted))
+				return TRUE
+		else if (traitor_holds(M.current, steal_type, access_word))
 			return TRUE
+	return FALSE
+
+/// TRUE when holder carries thing, searching five containers deep.
+/proc/traitor_holds_exact(atom/holder, atom/movable/thing, depth = 5)
+	if (!holder || !thing)
+		return FALSE
+	var/atom/A = thing.loc
+	for (var/i in 1 to depth + 1)
+		if (!A || isturf(A))
+			return FALSE
+		if (A == holder)
+			return TRUE
+		A = A.loc
 	return FALSE
 
 /// TRUE when holder carries an object of path (a badge with access_word, when given), searching five containers deep.
@@ -163,7 +200,7 @@
 			if (!access_word)
 				return TRUE
 			var/obj/item/weapon/id_badge/B = A
-			if (istype(B) && (access_word in B.access))
+			if (istype(B) && !istype(B, /obj/item/weapon/id_badge/agent) && (access_word in B.access))
 				return TRUE
 		if (A.contents.len && traitor_holds(A, path, access_word, depth - 1))
 			return TRUE

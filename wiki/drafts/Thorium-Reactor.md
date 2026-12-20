@@ -59,7 +59,7 @@ A reactor fresh off the round start is standing by: salt molten at 560 C in the 
 
 1. **Power and heat.** Cable the reactor to the grid, then check that Grid power reads on. Turn on the trace heaters. Frozen salt takes about half an hour to warm past 459 C. Wait until Salt reads "in drain tank", not "frozen in tank".
 2. **Freeze the plug.** Turn on the plug fan. An open plug takes about ten minutes to freeze solid again. Wait until Freeze plug reads frozen.
-3. **Check the heat path.** At least one steam generator or radiator panel must stand right beside the vessel. A steam generator takes heat only while it holds water: fill it with water from an open container or pipe feedwater to it. Turn on the coolant pump and the sparge. Check that the rods are fully in (100%).
+3. **Check the heat path.** At least one steam generator or radiator panel must stand right beside the vessel. A steam generator takes heat only while it is bolted down and holds water: fill it with water from an open container or pipe feedwater to it. Turn on the coolant pump and the sparge. Check that the rods are fully in (100%).
 4. **Fill.** Choose Fill core. The salt reaches the core after a minute. Salt then reads "in core".
 5. **Raise power.** Draw the rods 10% at a time. Watch Salt temperature and Heat carried away. The salt warms toward 650 C and settles where heat out matches heat in. With more heat sinks beside the vessel, it settles cooler at a higher power.
 6. **Settle.** Leave the trace heaters on. They only work below 560 C, and they keep the salt from freezing if power drops.

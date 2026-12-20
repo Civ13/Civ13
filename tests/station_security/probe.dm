@@ -82,10 +82,10 @@
 	var/obj/item/weapon/id_badge/badge = locate() in warden
 	H.wear_id = badge
 	badge.forceMove(H)
-	sec_check(D.access_refuses(H), "a held cell door refuses even security")
+	sec_check(D.brig_refuses(H) && D.door_held_shut(H), "a held cell door refuses even security")
 	T.release("Time is up.")
 	sec_check(!D.brig_held && rec.status == "Released" && !T.timer_id && !T.release_at, "release frees the door and marks them released")
-	sec_check(!D.access_refuses(H), "a freed cell door opens for security")
+	sec_check(!D.brig_refuses(H) && !D.door_held_shut(H), "a freed cell door opens for security")
 
 	var/obj/structure/security_camera/C = new(locate(2, 6, 1))
 	sec_check(C in world_security_cameras(), "cameras join the network")

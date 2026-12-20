@@ -627,20 +627,29 @@ function MessengerForm({ ui, say, hold, messenger }: Program<{ messenger: Comput
   const submitDraft = useDraftSubmit(ui, say, /^Message sent/i, draft, setDraft);
   // Until a name is picked, the form answers whoever wrote or was written to last.
   const [picked, setPicked] = useState('');
+  const words = useWords();
+  const known = (name: string) => contacts.some(row => str(row.name) === name);
   const last = messages[0] && str(on(messages[0].mine) ? messages[0].to : messages[0].from);
-  const to = [picked, last, str(contacts[0]?.name)].find(name => name && contacts.some(row => str(row.name) === name)) ?? '';
+  const offered = [picked, last, str(contacts[0]?.name)].find(name => name && known(name)) ?? '';
+  // A message being written keeps the name it was started for; only picking another changes it, and a new message arriving does not.
+  const [held, setHeld] = useState<string | null>(null);
+  useEffect(() => { if (!draft) setHeld(null); }, [draft]);
+  const to = held ?? offered, valid = known(to);
+  const write = (text: string) => { if (text && held === null) setHeld(offered); setDraft(text); };
+  const pick = (name: string) => { setPicked(name); if (held !== null) setHeld(name); };
   const submit = () => {
     if (!draft?.trim()) return say('Write a message first.');
-    submitDraft('messenger_send', { value: 1, to, body: draft });
+    if (contacts.length && !valid) return say('Choose who to send it to.');
+    submitDraft('messenger_send', { value: 1, to: valid ? to : '', body: draft });
   };
   return <>
     <p className="computer-dim">You are {me}.</p>
-    {contacts.length ? <>
-      <label className="computer-field"><U>TO</U> <select className="computer-select" value={to} disabled={!ui.interactive} onChange={event => setPicked(event.target.value)}>
-        {contacts.map((row, i) => <option key={`${row.name}:${i}`} value={str(row.name)}>{str(row.name)}{row.post ? ` - ${str(row.post)}` : ''}</option>)}</select></label>
-      <Body ui={ui} label="Message text" value={draft ?? ''} max={max} set={setDraft} />
-      <Prompt><Cmd ui={ui} disabled={!ui.interactive} onClick={submit}>SEND</Cmd><Cmd ui={ui} action="home">HOME</Cmd></Prompt>
-    </> : <><p><U>NOBODY ELSE IS IN THE CREW YET.</U></p><Prompt><Cmd ui={ui} action="home">HOME</Cmd></Prompt></>}
+    {contacts.length ? <label className="computer-field"><U>TO</U> <select className="computer-select" value={valid ? to : ''} disabled={!ui.interactive} onChange={event => pick(event.target.value)}>
+      {!valid && <option value="" disabled>{words('CHOOSE A NAME')}</option>}
+      {contacts.map((row, i) => <option key={`${row.name}:${i}`} value={str(row.name)}>{str(row.name)}{row.post ? ` - ${str(row.post)}` : ''}</option>)}</select></label>
+    : <p><U>NOBODY ELSE IS IN THE CREW YET.</U></p>}
+    <Body ui={ui} label="Message text" value={draft ?? ''} max={max} set={write} />
+    <Prompt><Cmd ui={ui} disabled={!ui.interactive} onClick={submit}>SEND</Cmd><Cmd ui={ui} action="home">HOME</Cmd></Prompt>
     {messages.length ? <ul className="computer-msgs" aria-label="Messages">{messages.map((row, i) => { const mine = on(row.mine); return <li key={i} className={mine ? 'computer-msg computer-msg--mine' : 'computer-msg'}>
       <div className="computer-dim"><U>{mine ? 'TO' : 'FROM'}</U> {str(mine ? row.to : row.from)} - {str(row.time)}</div><div>{str(row.text)}</div></li>; })}</ul>
     : <p className="computer-dim"><U>NO MESSAGES YET.</U></p>}
