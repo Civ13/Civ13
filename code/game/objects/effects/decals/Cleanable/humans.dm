@@ -32,11 +32,11 @@
 	if (invisibility != 100)
 		invisibility = 100
 		amount = 0
-		processing_objects -= src
+		object_wake_cancel(src)
 	..(ignore=1)
 
 /obj/effect/decal/cleanable/blood/Destroy()
-	processing_objects -= src
+	object_wake_cancel(src)
 	global.blood -= src
 	return ..()
 
@@ -53,7 +53,7 @@
 						blood_DNA |= B.blood_DNA.Copy()
 					qdel(B)
 	drytime = world.time + DRYING_TIME * (amount+1)
-	processing_objects += src
+	object_wake_at(src, drytime + 1) // dries then (object_wake.dm)
 	global.blood += src
 
 // drytime is a world.time stamp; keep the fresh one New() sets on load.
@@ -65,11 +65,15 @@
 /obj/effect/decal/cleanable/blood/after_load()
 	..()
 	if (!amount)
-		processing_objects -= src
+		object_wake_cancel(src)
 
-/obj/effect/decal/cleanable/blood/process()
+/obj/effect/decal/cleanable/blood/deadline_wake()
+	if (!amount || QDELETED(src))
+		return
 	if (world.time > drytime)
-		dry()
+		dry() // oil never dries and simply stops waking
+	else
+		object_wake_at(src, drytime + 1)
 
 /obj/effect/decal/cleanable/blood/update_icon()
 	if (basecolor == "rainbow") basecolor = get_random_colour(1)
@@ -122,7 +126,7 @@
 	desc = drydesc
 	color = adjust_brightness(color, -50)
 	amount = FALSE
-	processing_objects -= src
+	object_wake_cancel(src)
 
 /obj/effect/decal/cleanable/blood/attack_hand(mob/living/human/user)
 	..()

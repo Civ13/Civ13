@@ -25,31 +25,38 @@
 	var/datum/spell/quick_spell_8 = null // hotkey 8 quick-select
 	var/datum/spell/quick_spell_9 = null // hotkey 9 quick-select
 	var/maxcharges = 10               // max charge pool
-	var/chargetime = 60               // deciseconds per charge tick
+	var/chargetime = 60               // seconds per charge regained
 	var/tmp/casting = FALSE // runtime-only: a save mid-cast must not lock the wand
 	var/minimum_level = 0             // minimum magic stat to use wand at all
 	var/charges
-	var/chargetimer = 0
 
 /obj/item/weapon/material/magic/wand/New()
 	charges = maxcharges
 	default_material = null
-	processing_objects |= src
+	wand_recharge()
+
+/obj/item/weapon/material/magic/wand/after_load()
+	..()
+	wand_recharge()
 
 /obj/item/weapon/material/magic/wand/Destroy()
-	processing_objects -= src
+	object_wake_cancel(src)
 	return ..()
 
-/obj/item/weapon/material/magic/wand/process()
-	if (charges >= maxcharges)
-		chargetimer = 0
+/// Starts the wand regaining charges if it is short of its pool; call after spending charges.
+/// A full wand waits for nothing (object_wake.dm).
+/obj/item/weapon/material/magic/wand/proc/wand_recharge()
+	if (charges < maxcharges && !object_wake_filed(src))
+		object_wake_at(src, world.time + chargetime * 10)
+
+/// Regains one charge, then waits for the next while still short.
+/obj/item/weapon/material/magic/wand/deadline_wake()
+	if (QDELETED(src) || charges >= maxcharges)
 		return
-	chargetimer += 2
-	if (chargetimer >= chargetime)
-		charges++
-		chargetimer = 0
-		if (istype(loc, /mob))
-			to_chat(loc, SPAN_NOTICE("\The [src] crackles with magical energy, regaining a charge!"))
+	charges++
+	if (istype(loc, /mob))
+		to_chat(loc, SPAN_NOTICE("\The [src] crackles with magical energy, regaining a charge!"))
+	wand_recharge()
 
 // Returns list of datum/spell the user knows, filtered to those they meet the skill_level for.
 /obj/item/weapon/material/magic/wand/proc/get_usable_spells(mob/user)

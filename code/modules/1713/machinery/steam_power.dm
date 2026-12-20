@@ -23,6 +23,7 @@
 #define BOILER_SCALE_PENALTY 0.3 // steam yield lost at full scale
 #define BOILER_COOLING 0.002 // share of capacity lost each second with no heat
 #define BOILER_MAX_STEP 5 // seconds settled in one process call at most
+#define BOILER_COLD_LOOK 100 // deciseconds between looks for a fire while cold
 #define BOILER_REPAIR_STEEL 5
 
 /// Returns the kW of heat this object gives a boiler next to it. Zero by default.
@@ -114,6 +115,7 @@
 
 /obj/structure/steam_boiler/Destroy()
 	processing_objects -= src
+	object_wake_cancel(src)
 	fluid_mark_dirty()
 	return ..()
 
@@ -209,6 +211,26 @@
 	last_settle = world.time
 	settle(seconds)
 	update_icon()
+
+// A cold boiler with no steam left has nothing to settle: it leaves the object
+// loop and looks for a fire every 10 s (object_wake.dm). Boilers whose fire
+// draws grid power keep ticking so the grid sees their demand.
+/obj/structure/steam_boiler/process_interval(configured_seconds = 2)
+	. = ..()
+	if (. == PROCESS_KILL || QDELETED(src))
+		return PROCESS_KILL
+	if (!powerneeded && last_heat <= 0 && steam <= 0 && overpressure <= 0)
+		object_wake_at(src, world.time + BOILER_COLD_LOOK)
+		return PROCESS_KILL
+
+/obj/structure/steam_boiler/deadline_wake()
+	if (QDELETED(src))
+		return
+	if (heat_input() > 0)
+		last_settle = world.time
+		processing_objects |= src
+	else
+		object_wake_at(src, world.time + BOILER_COLD_LOOK)
 
 /// Cracks the shell after dry firing; it holds no steam until patched.
 /obj/structure/steam_boiler/proc/crack()
@@ -470,4 +492,5 @@
 #undef BOILER_SCALE_PENALTY
 #undef BOILER_COOLING
 #undef BOILER_MAX_STEP
+#undef BOILER_COLD_LOOK
 #undef BOILER_REPAIR_STEEL
