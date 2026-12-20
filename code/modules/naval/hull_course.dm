@@ -318,6 +318,7 @@
 			A.transform = M
 			if (!next)
 				vehicle_tilt_let_go(A)
+			vehicle_tilt_turned(A)
 	var/was_tilt = course_tilt
 	course_tilt = tilt
 	course_drawn = now.len ? now : null
