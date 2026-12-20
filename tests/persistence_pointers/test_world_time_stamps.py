@@ -25,6 +25,8 @@ REVIEWED = {
     'dry_at': 'declared var/tmp on adobe bricks (earth_building.dm), so never saved; reloaded bricks are dry',
     'wet_until': 'declared var/tmp on half-built cob walls (earth_building.dm), so never saved; a reloaded lift is firm',
     'human_tile_slide_start': 'declared var/tmp on humans (subtile_movement.dm), so never saved; a camera slide lasts one step',
+    'water_slide_start': 'declared var/tmp on humans (water_line_slide.dm), so never saved; a water line slide lasts one step',
+    'water_step_time': 'declared var/tmp on humans (water_line_slide.dm), so never saved',
     'loft_under_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
     'hvac_next_crawl': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',
     'hvac_next_bump': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',

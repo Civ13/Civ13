@@ -430,6 +430,7 @@
 #include "code\game\mob\living\carbon\human\traits.dm"
 #include "code\game\mob\living\carbon\human\unarmed_attack.dm"
 #include "code\game\mob\living\carbon\human\update_icons.dm"
+#include "code\game\mob\living\carbon\human\water_line_slide.dm"
 #include "code\game\mob\living\carbon\human\whisper.dm"
 #include "code\game\mob\living\carbon\human\worn_storage.dm"
 #include "code\game\mob\living\carbon\human\emotes\emote.dm"
