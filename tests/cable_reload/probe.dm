@@ -141,5 +141,16 @@
 	cable_reload_check(cable_reload_joined(r1, r2) && cable_reload_joined(r3, r4) && cable_reload_joined(r4, b2) && cable_reload_joined(b3, b4), "the live repair joins the run, the junction and the branch")
 	G.settle_generation()
 	cable_reload_check(b4.powerflow == 10, "after the live repair, supply reaches the far end of the branch ([b4.powerflow])")
+	// A machine up on a storey joins the storey's cable, not the ground's.
+	var/obj/structure/cable/ground = new /obj/structure/cable(locate(6, 4, 1))
+	ground.set_cable_shape(EAST, WEST)
+	var/obj/structure/cable/upstairs = new /obj/structure/cable(locate(6, 4, 1))
+	upstairs.set_cable_shape(NORTH, SOUTH)
+	upstairs.storey_fitting_put(1)
+	var/obj/structure/civ_generator/cable_reload_fixture/high = new(locate(6, 4, 1))
+	high.anchored = TRUE
+	high.storey_fitting_put(1)
+	relink_world_wiring()
+	cable_reload_check(high.powersource == upstairs && !(high in ground.connections), "the live repair attaches a machine to the cable on its own storey")
 	text2file("PASS: cable grids rejoin after a world save/load[stream ? " (stream level saves)" : ""]", "cable_reload_result.txt")
 	del(world)

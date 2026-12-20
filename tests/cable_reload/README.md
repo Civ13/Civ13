@@ -19,3 +19,5 @@ It then unlinks the grid again and checks that `relink_world_wiring()` (the
 live repair, cable_shapes.dm) joins it back and carries supply.
 `--stream` saves the levels in the stream format live worlds use (builds
 `tools/savestream`; Linux needs gcc-multilib).
+`--negative-control no-storey-attach` lets the repair attach a machine up on a
+storey to the ground cable of its tile and must fail on that check.
