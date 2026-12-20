@@ -48,7 +48,7 @@
     done: ['good', 'check', 'Done'],
     refused: ['bad', 'slash', 'Refused'],
     failed: ['bad', 'alert', 'Failed'],
-    unknown: ['idle', 'dash', 'Unknown']
+    unknown: ['busy', 'alert', 'Unknown']
   };
 
   function $(id) { return document.getElementById(id); }
@@ -319,17 +319,15 @@
     var needs = problem.severity === 'needs-you';
     var block = el('li', 'prob ' + (needs ? 'bad' : 'busy'));
     block.appendChild(glyph(needs ? 'alert' : 'arc'));
-    var body = el('div', 'prob-body');
-    if (where) {
-      var link = el(href ? 'a' : 'span', 'prob-where', where);
-      if (href) link.href = href;
-      body.appendChild(link);
-    }
-    var text = el('p');
-    text.appendChild(el('span', 'prob-kind', needs ? 'Needs you: ' : 'Waiting: '));
+    // In the Needs you list the whole row is one link to its region's card, which has the next step and the buttons.
+    var body = el(href ? 'a' : 'div', 'prob-body');
+    if (href) body.href = href;
+    if (where) body.appendChild(el('span', 'prob-where', where));
+    var text = el(where ? 'span' : 'p', where ? 'prob-text' : null);
+    if (!where) text.appendChild(el('span', 'prob-kind', needs ? 'Needs you: ' : 'Waiting: '));
     text.appendChild(document.createTextNode(str(problem.text) || 'Problem'));
     body.appendChild(text);
-    var step = str(problem.nextStep);
+    var step = where ? '' : str(problem.nextStep);
     if (step) {
       var next = el('p', 'prob-next');
       next.appendChild(el('b', null, 'Next: '));
@@ -420,11 +418,12 @@
 
   function tile(count, tone, mark, label, alarm) {
     var node = el('li', 'tile' + (alarm && count ? ' alarm' : ''));
-    node.appendChild(el('span', 'tile-n', count));
-    var text = el('span', 'tile-l ' + (alarm && !count ? 'idle' : tone));
-    text.appendChild(glyph(mark));
-    text.appendChild(el('span', null, label));
-    node.appendChild(text);
+    var shade = alarm && !count ? 'idle' : tone;
+    var number = el('span', 'tile-n ' + shade);
+    number.appendChild(glyph(mark));
+    number.appendChild(el('span', null, count));
+    node.appendChild(number);
+    node.appendChild(el('span', 'tile-l ' + shade, label));
     return node;
   }
 
@@ -833,6 +832,10 @@
 
   // ---- Start ----
 
+  // The certificate download is plain HTTP on the next port up, open only while a pairing code is.
+  if (window.location && window.location.hostname) {
+    $('pair-cert').textContent = 'http://' + window.location.hostname + ':' + (Number(window.location.port || 443) + 1) + '/ca.cer';
+  }
   $('refresh-icon').appendChild(glyph('refresh'));
   toastClose.appendChild(glyph('cross'));
   api('/api/session').then(function (result) {

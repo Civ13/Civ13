@@ -157,3 +157,18 @@ test('the phone board shows successful save times in UTC per region', async () =
   assert.match(card(1), /Fixture North.*Last successful save2026-12-09 08:06 UTC/);
   assert.match(card(2), /Fixture West.*Last successful saveUnavailable/);
 });
+
+test('the Needs you list names the region and problem once; the next step stays on the card', async () => {
+  loadPanel();
+  respond('/api/session', { paired: true, device: 'Fixture' });
+  await drain();
+  const problem = { severity: 'needs-you', text: 'Fixture update failed', nextStep: 'Fixture next step.' };
+  respond('/api/status', { regions: [{ id: 'north', name: 'Fixture North', run: 'running', problems: [problem] },
+    { id: 'south', name: 'Fixture South', run: 'asleep' }] });
+  await drain();
+  const text = getElement('content').textContent;
+  assert.match(text, /^1Running1Asleep0Stopped1Needs you/, 'summary tiles');
+  assert.match(text, /Needs youFixture NorthFixture update failedRegions/, 'the list is the region and the problem only');
+  assert.match(getElement('content').find('region-0').textContent, /Needs you: Fixture update failedNext: Fixture next step\./);
+  assert.equal(text.split('Fixture next step.').length, 2, 'the next step is said once');
+});
