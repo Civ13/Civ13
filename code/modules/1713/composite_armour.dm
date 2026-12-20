@@ -178,8 +178,8 @@
 		to_chat(H, SPAN_WARNING("\The [src] holds no more alumina."))
 		return TRUE
 	S.use(units)
-	var/obj/item/stack/ore/alumina/A = new(src)
-	A.amount = units
+	// spawn_stack tops up alumina already in the kiln instead of losing a second load.
+	spawn_stack(/obj/item/stack/ore/alumina, src, units)
 	visible_message(SPAN_NOTICE("[H] packs [units] measure\s of alumina into \the [src] to fire."))
 	return TRUE
 

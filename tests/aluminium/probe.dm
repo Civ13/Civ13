@@ -150,7 +150,10 @@ var/alu_runtime_error = FALSE
 	var/obj/item/stack/ore/alumina/A = new(T)
 	A.amount = 6
 	alu_check(K.accept_alumina(A, null) && !K.accept_alumina(new /obj/item/stack/ore/bauxite(T), null), "the kiln takes alumina, not bauxite")
-	alu_check(K.fire_alumina() == 6 && alu_count(T, /obj/item/stack/ceramic_tile) == 6, "a firing turns each alumina into a ceramic tile")
+	var/obj/item/stack/ore/alumina/more = new(locate(16, 5, 1))
+	more.amount = 3
+	alu_check(K.accept_alumina(more, null), "the kiln takes a second load of alumina")
+	alu_check(K.fire_alumina() == 9 && alu_count(T, /obj/item/stack/ceramic_tile) == 9, "a firing turns each alumina of both loads into a ceramic tile")
 	var/list/states = icon_states('icons/obj/aluminium.dmi')
 	alu_check(("ceramic_tile_4" in states) && ("composite_panel_4" in states), "tile and panel piles have sprites")
 	var/datum/research_node/N = get_research_node("composite_armour")

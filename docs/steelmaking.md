@@ -119,13 +119,13 @@ world-era rule; the miner does not need Open Hearth Steel knowledge.
 by `continent_ore_factor` (`mining_alloy_ores()`).
 
 Works take alloy ore as an addition beside their charge (`addition_key()`),
-up to 20 lumps; Empty and automation handle additions too. Leftover
+up to 20 lumps (40 in the arc furnace, enough for a full charge of maraging steel); Empty and automation handle additions too. Leftover
 additions stay for the next firing.
 
 | Alloy | Made in | Addition | Forged quality | Armour (blows / bullets and arrows) |
 | --- | --- | --- | --- | --- |
 | Nickel steel | open hearth | 1 nickel ore per 4 steel tapped | x1.15 | x1.1 / x1.25 |
-| Maraging steel | arc furnace; Alloys on Persistence, Cold War (7) on other maps | 1 nickel + 1 cobalt per 2 bars; comes out unaged (grade 1), aged in any kiln firing (up to 20 bars) | x1.25 | x1.2 / x1.35 |
+| Maraging steel | arc furnace; Alloys on Persistence, Cold War (7) on other maps | 1 nickel + 1 cobalt per 2 bars; comes out unaged (grade 1), aged in any kiln firing (up to 40 bars) | x1.25 | x1.2 / x1.35 |
 | Inconel | arc furnace | 3 nickel + 1 chromite per bar | not forged | - |
 
 On Persistence, an operator who knows Alloys loads the cobalt by hand; a conveyor can still feed the other materials and the furnace can finish unattended. On other maps, the Cold War era still gates maraging steel. Examine the furnace to see whether you can charge it with cobalt. A refused load does not consume ore.
