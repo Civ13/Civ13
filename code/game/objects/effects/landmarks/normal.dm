@@ -41,6 +41,7 @@
 			if (!latejoin_turfs[name])
 				latejoin_turfs[name] = list()
 			latejoin_turfs[name] += loc
+			latejoin_storey_note(name, loc, storey_fitting) // storey_spawns.dm
 			qdel(src)
 			return
 

@@ -242,3 +242,18 @@ var/global/list/room_storey_routes = null
 		room_storey_routes -= "\ref[src]"
 		return
 	addtimer(CALLBACK(src, PROC_REF(room_storey_route_step), route, storey, get_turf(src)), delay)
+
+/// Returns the name of the room A is in on its own storey (or on storey, when given):
+/// a described room's name, else its area's name.
+/proc/room_name_of(atom/A, storey = null)
+	var/turf/T = get_turf(A)
+	if (!T)
+		return null
+	if (isnull(storey))
+		storey = storey_of(A)
+	var/list/markers = room_description_index ? room_description_index[room_place_key(T, storey)] : null
+	for (var/obj/structure/room_description/D in markers)
+		if (length(D.room_name))
+			return D.room_name
+	var/area/R = get_area(T)
+	return R?.name

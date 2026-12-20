@@ -79,10 +79,10 @@
 	panels -= src
 	return ..()
 
-/// Returns this airlock's door on side ("inner" or "outer"), or null.
+/// Returns this airlock's door on side ("inner" or "outer") on the panel's own storey, or null.
 /obj/structure/airlock_panel/proc/door(side)
 	for (var/obj/structure/simple_door/D in range(4, src))
-		if (D.airlock_id == airlock_id && D.airlock_side == side)
+		if (D.airlock_id == airlock_id && D.airlock_side == side && D.storey_fitting == storey_fitting)
 			return D
 	return null
 

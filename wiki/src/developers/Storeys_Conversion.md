@@ -28,12 +28,9 @@ upper floor's rooms, beds and furniture sit on the surface level as storey 1.*
 3. Preview the patch, apply it, and resize the map to drop the upper levels.
 4. Lint and compile, then open the PR with the map renders.
 
-When the layout changes later, edit the **z-level version** and convert it again.
-Do not hand-edit only the converted map: the next conversion starts from the
-z-level version and would lose that work. Keep the z-level version as your
-authoring copy, for example as `maps/WIP/<map name>_levels.dmm` (the WIP folder is
-not built into the game), and copy it over the real map file before each
-conversion.
+When the layout changes later, you do not need a separate z-level copy: `levels`
+turns the converted map back into z-levels for editing, and `storeys` converts it
+again (see [Edit a converted map](#edit-a-converted-map)).
 
 ## What you need
 
@@ -110,7 +107,6 @@ surface level with yours):
 ```bat
 set BYOND="C:\Program Files (x86)\BYOND\bin"
 set MAP=maps/1969/waco.dmm
-copy /Y maps\WIP\waco_levels.dmm maps\1969\waco.dmm
 node ..\byond-devtools\src\cli.js storeys --root . --map %MAP% --dme civ13.dme --byond %BYOND% --surface 2 --out storeys.json
 node ..\byond-devtools\src\cli.js diff --root . --map %MAP% --patch storeys.json --dme civ13.dme --byond %BYOND% --out storeys-preview.png
 node ..\byond-devtools\src\cli.js edit --root . --map %MAP% --patch storeys.json --apply --inverse-out storeys-undo.json
@@ -123,7 +119,6 @@ Linux or Git Bash:
 ```sh
 BYOND=<byond>/bin
 MAP=maps/1969/waco.dmm
-cp maps/WIP/waco_levels.dmm "$MAP"
 node ../byond-devtools/src/cli.js storeys --root . --map "$MAP" --dme civ13.dme --byond "$BYOND" --surface 2 --out storeys.json
 node ../byond-devtools/src/cli.js diff --root . --map "$MAP" --patch storeys.json --dme civ13.dme --byond "$BYOND" --out storeys-preview.png
 node ../byond-devtools/src/cli.js edit --root . --map "$MAP" --patch storeys.json --apply --inverse-out storeys-undo.json
@@ -181,8 +176,31 @@ Then check these before opening the PR:
   [Mapping Guide](Mapping.md#9-submit-evidence-in-stages) lists what to submit.
   Do not commit `storeys.json`, `storeys-undo.json` or the preview PNGs.
 
-To start over, restore the map from Git (`git checkout -- <map>`) or copy your
-z-level version over it again.
+To start over, restore the map from Git (`git checkout -- <map>`).
+
+## Edit a converted map
+
+To change a map that already has storeys, lift its storeys back onto z-levels,
+edit them like any upper floors, and fold them down again. Each step is one
+command; `--apply` writes the map in one go, and the report lists what moved.
+
+```sh
+node ../byond-devtools/src/cli.js levels --root . --map "$MAP" --dme civ13.dme --byond "$BYOND" --apply
+# edit levels 3, 4, ... in StrongDMM or the Dream Maker map editor
+node ../byond-devtools/src/cli.js storeys --root . --map "$MAP" --dme civ13.dme --byond "$BYOND" --surface 2 --apply
+```
+
+- `levels` puts storey 1 on the level above the ground, storey 2 above that, and so
+  on, as the same loft floors, walls, stairs, furniture and items. Stairs and
+  ladders up from the ground, roofs and spawn points stay on the ground level.
+- The new levels are open sky in an outdoor area. Move, add or delete storey
+  pieces there, or paint ordinary floor and wall turfs: `storeys` converts those
+  by the rules above.
+- Tiles you did not touch come back exactly as they were. Anything listed under
+  `kept` in the `levels` report stayed on the ground level because converting it
+  back would have changed it; edit those on the ground level.
+- Never commit the map with the lifted levels: run `storeys` before you lint,
+  render and open the PR.
 
 ## Saved worlds
 

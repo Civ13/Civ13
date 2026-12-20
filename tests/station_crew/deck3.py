@@ -213,7 +213,7 @@ CAPT_QUARTERS = Tmpl("Captain's Quarters", """
 
 CAPT_OFFICE = Tmpl("Captain's Office", """
 ##+=S###
-#f....k#
+#....fk#
 #.aCa.k#
 #..^..o#
 #......#
@@ -265,7 +265,7 @@ COMMS = Tmpl("Communications", """
 # ---------------------------------------------------------------- east middle block
 VAULT = Tmpl("Vault", """
 ##K=S###
-#l..,.f#
+#...,lf#
 #aC.,..#
 #%%%B%%#
 #o.,,.o#
@@ -319,7 +319,7 @@ ESC_POST = Tmpl("Escape Security Post", """
 #.aCa..#J###
 #..^...#.bn#
 #e.....#..o#
-#e.p.w.#####
+#e...wp#####
 #l..m.....i#
 ##=+==S#####
 """, floor="dark", sign="s_sec",
