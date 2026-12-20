@@ -11,6 +11,8 @@ For each client.dir (NORTH, EAST, SOUTH, WEST) it captures one picture per mode:
 - design: the rule of code/modules/visibility/creature_depth.dm, every creature
   with a render_target starting with "*" (it stops drawing itself) and a plain
   image with that render_source, layered by depth for the turn;
+- design_kt: design with KEEP_TOGETHER on the creature, so its overlays are
+  drawn into its target as one picture;
 - world_end: world again, to tell a change of colour or graphics mode over the
   run from a change made by the images.
 After each capture it clicks the middle of the map (the horse) and the world
@@ -45,7 +47,7 @@ import client_desktop  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRS = (('NORTH', 1), ('EAST', 4), ('SOUTH', 2), ('WEST', 8))
-MODES = ('world', 'design', 'world_end')
+MODES = ('world', 'design', 'design_kt', 'world_end')
 
 WORLD = r'''
 /world
@@ -125,17 +127,20 @@ WORLD = r'''
 	depth_shown = null
 	for (var/mob/animal/A in world)
 		A.render_target = null
+		A.appearance_flags &= ~KEEP_TOGETHER
 
 // The rule of code/modules/visibility/creature_depth.dm: the creature stops
 // drawing itself ("*" render target) and the player sees a plain image of it
 // layered for their turn, north included.
 /mob/probe/proc/show_depth(d, variant)
 	clear_depth()
-	if (variant != "design")
+	if (variant != "design" && variant != "design_kt")
 		return
 	depth_shown = list()
 	for (var/mob/animal/A in world)
 		A.render_target = "*creature-\ref[A]"
+		if (variant == "design_kt")
+			A.appearance_flags |= KEEP_TOGETHER
 		var/image/I = image(null, A)
 		I.render_source = A.render_target
 		I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_TOGETHER
@@ -154,7 +159,7 @@ WORLD = r'''
 			winset(client, null, "command=\".configure graphics-hwmode on\"")
 		sleep(20)
 		text2file("[client ? winget(client, null, "hwmode") : "none"]", "ready.txt")
-		for (var/mode in list("world", "design", "world_end"))
+		for (var/mode in list("world", "design", "design_kt", "world_end"))
 			for (var/d in list(1, 4, 2, 8))
 				while (!fexists("go_[mode]_[d].txt"))
 					sleep(2)
@@ -170,41 +175,31 @@ WORLD = r'''
 
 
 def click_map(desk, pid):
-    """Clicks the middle of the client's map: the largest child window, then the deepest child under that point."""
+    """Clicks the middle of every big child window of the client, one of which is the map; returns their classes."""
     import ctypes
     from ctypes import wintypes
     user32 = ctypes.windll.user32
     main = desk.window(pid)
     main = main[0] if isinstance(main, tuple) else main
-    best = [0, None]
+    found = []
     proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def visit(hwnd, _):
         r = wintypes.RECT()
         user32.GetClientRect(hwnd, ctypes.byref(r))
-        area = r.right * r.bottom
-        if area > best[0] and user32.IsWindowVisible(hwnd):
-            best[0], best[1] = area, (hwnd, r.right // 2, r.bottom // 2)
+        if r.right >= 200 and r.bottom >= 200 and user32.IsWindowVisible(hwnd):
+            name = ctypes.create_unicode_buffer(128)
+            user32.GetClassNameW(hwnd, name, 128)
+            found.append((hwnd, r.right // 2, r.bottom // 2, f'{name.value} {r.right}x{r.bottom}'))
         return True
 
     user32.EnumChildWindows(main, proc(visit), 0)
-    if not best[1]:
-        return 'no child window'
-    hwnd, x, y = best[1]
-    while True:
-        child = user32.ChildWindowFromPointEx(hwnd, wintypes.POINT(x, y), 1)
-        if not child or child == hwnd:
-            break
-        pt = wintypes.POINT(x, y)
-        user32.MapWindowPoints(hwnd, child, ctypes.byref(pt), 1)
-        hwnd, x, y = child, pt.x, pt.y
-    name = ctypes.create_unicode_buffer(128)
-    user32.GetClassNameW(hwnd, name, 128)
-    lparam = (y << 16) | (x & 0xffff)
-    for message, wparam in ((0x0200, 0), (0x0201, 1), (0x0202, 0)):
-        user32.PostMessageW(hwnd, message, wparam, lparam)
-        time.sleep(0.15)
-    return f'{name.value} at {x},{y}'
+    for hwnd, x, y, _ in found:
+        lparam = (y << 16) | (x & 0xffff)
+        for message, wparam in ((0x0200, 0), (0x0201, 1), (0x0202, 0)):
+            user32.PostMessageW(hwnd, message, wparam, lparam)
+            time.sleep(0.1)
+    return '; '.join(label for *_, label in found) or 'no child window'
 
 
 def free_port():
