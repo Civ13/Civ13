@@ -243,12 +243,12 @@ var/storey_edges_probe_checks = 0
 	storey_edges_probe_assert(cloud.smoke_reaches(upstairs) && !cloud.smoke_reaches(street), "loft_smoke_upstairs_only")
 	qdel(cloud)
 
-	var/obj/effect/fire/high = new(locate(11, 10, 1), 1)
+	var/obj/effect/fire/loft_fire = new(locate(11, 10, 1), 1)
 	var/obj/effect/fire/low = new(locate(11, 10, 1), 0)
-	storey_edges_probe_assert(high.storey_fitting == 1 && low.storey_fitting == 0, "two_fires_two_storeys")
-	storey_edges_probe_assert(fire_jet_hit(locate(11, 10, 1), 0) == 1 && !QDELETED(high), "street_jet_leaves_loft_fire")
-	if (!QDELETED(high))
-		qdel(high)
+	storey_edges_probe_assert(loft_fire.storey_fitting == 1 && low.storey_fitting == 0, "two_fires_two_storeys")
+	storey_edges_probe_assert(fire_jet_hit(locate(11, 10, 1), 0) == 1 && !QDELETED(loft_fire), "street_jet_leaves_loft_fire")
+	if (!QDELETED(loft_fire))
+		qdel(loft_fire)
 
 	storey_edges_probe_assert(lob_landing_storey(locate(9, 10, 1)) == 2, "arrow_lands_on_the_top_floor")
 	storey_edges_probe_assert(lob_landing_storey(locate(3, 3, 1)) == 0, "arrow_lands_on_open_ground")
