@@ -60,6 +60,32 @@
 	M.glide_size = size
 	M.craft_glide_was = was
 
+var/global/list/glide_jumping // lazy: thing = animate_movement to give back after this tick
+
+// Even a glide of a whole tile a tick is drawn over the client's frames in
+// that tick, so a part held at it shows partway for a frame or two while the
+// swing (drawn from where it stands now) already starts. A move the swing
+// draws itself is not drawn by the engine at all: M jumps for this tick's
+// moves and gets its own movement drawing back on the next.
+/// Makes the engine draw M's moves this tick as jumps, giving its animate_movement back next tick.
+/proc/glide_jump_once(atom/movable/M)
+	if (QDELETED(M))
+		return
+	if (!glide_jumping)
+		glide_jumping = list()
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(glide_jump_give_back)), world.tick_lag)
+	if (!(M in glide_jumping))
+		glide_jumping[M] = M.animate_movement
+	M.animate_movement = NO_STEPS
+
+/// Gives back the movement drawing of everything glide_jump_once() made jump.
+/proc/glide_jump_give_back()
+	var/list/jumped = glide_jumping
+	glide_jumping = null
+	for (var/atom/movable/M in jumped)
+		if (!QDELETED(M) && M.animate_movement == NO_STEPS)
+			M.animate_movement = jumped[M]
+
 // Draws A (a thing or a tile) where it was, (dx, dy) tiles back, and slides it
 // to where it now is over time, with the view of a player who is that mob.
 /// Animates A sliding in from dx, dy tiles away over time with the given easing.
@@ -315,6 +341,7 @@ var/global/list/craft_glide_holder = null
 		turn_dirs[M] = M.dir
 		// Everything is held, frames under way off the tile grid too: the swing draws the move, and a native glide on top would split the deck for a frame or two.
 		glide_hold(glide_was, M, world.icon_size)
+		glide_jump_once(M)
 
 // After do_matrix(): was_at maps each thing carried to the tile it left. The
 // turn is shown swinging round instead of snapping: the whole vehicle is
