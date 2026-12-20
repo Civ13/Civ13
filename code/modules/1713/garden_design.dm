@@ -260,7 +260,7 @@ var/global/list/weathered_flower_beds // lazy (GLOBALS RULE)
 /obj/structure/flower_bed/proc/rained_on()
 	var/turf/T = get_turf(src)
 	var/area/A = get_area(T)
-	if (!A || A.location != AREA_OUTSIDE || A.is_void_area || (locate(/obj/roof) in T))
+	if (!A || A.location != AREA_OUTSIDE || A.is_void_area || (locate(/obj/roof) in T) || storey_covered(src)) // a loft or balcony over it (loft_storeys.dm)
 		return FALSE
 	var/falling = weather_look_at(T)
 	return findtext(falling, "rain") || falling == "monsoon"

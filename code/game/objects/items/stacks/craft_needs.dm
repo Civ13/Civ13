@@ -71,6 +71,9 @@ var/global/list/craft_need_input_names = list(
 	// Claimed surface loot and bound repositories use their own pickup paths.
 	if (I.extraction_surface_source || I.magic_repo_id || I.invisibility > H.see_invisible)
 		return FALSE
+	// Not on a loft above or in a cellar below the same tile (loft_storeys.dm).
+	if (storey_out_of_reach(I, H))
+		return FALSE
 	var/turf/site = get_turf(H)
 	var/turf/target = I.loc
 	return site && (target == site || (isturf(H.loc) && !target.density && I.Adjacent(H)))
