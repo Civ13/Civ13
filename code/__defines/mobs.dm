@@ -111,4 +111,4 @@
 /// Off: on live Gaia (2026-11-11) the body's offset was drawn but the camera's
 /// was not, so the body swung up to 12px around the screen centre while walking.
 /// Turn back on only after a Dream Seeker check in the real game.
-#define HUMAN_SUBTILE_SMOOTH_DRAW 0
+#define HUMAN_SUBTILE_SMOOTH_DRAW 1
