@@ -6,19 +6,23 @@ tinted so they can be told apart: south red, north blue, east green, west
 yellow. The horse bobs (animate) and the south sheep carries an overlay, so a
 mirrored image that misses live changes shows up.
 
-For each client.dir (NORTH, EAST, SOUTH, WEST) it captures one picture per variant:
+For each client.dir (NORTH, EAST, SOUTH, WEST) it captures one picture per mode:
 - world: BYOND's own order (one layer sorts by world rows);
-- override_rs: render_target without "*" plus an override image whose
-  render_source is that target (blank in Dream Seeker 516.1690);
-- star_rs: render_target "*..." (the atom stops drawing itself) plus a plain
-  image with that render_source;
-- copy_override: an override image carrying a copy of the creature's appearance
-  (does not follow animate or later changes);
-- holder_vis: a blank override hides the creature and an object on its tile
-  holds it in vis_contents at the depth layer;
-- image_vis: the same with an image on its tile instead of an object.
-The green sheep turns to face the camera's direction each step, so a variant
-that misses live changes shows a sheep facing the wrong way.
+- design: the rule of code/modules/visibility/creature_depth.dm, every creature
+  with a render_target starting with "*" (it stops drawing itself) and a plain
+  image with that render_source, layered by depth for the turn;
+- world_end: world again, to tell a change of colour or graphics mode over the
+  run from a change made by the images.
+After each capture it clicks the middle of the map (the horse) and the world
+logs what the click reached to clicks.txt, copied to --output.
+The green sheep turns to face the camera's direction each step.
+
+Dream Seeker 516.1693 results (2026-12-20): an override image whose
+render_source is the creature's own render_target draws nothing, and so do
+vis_contents holders (object or image) under a blank override. A "*" target
+with a plain image, and an override image carrying a copy of the appearance,
+both draw every far-side creature behind the horse; only the "*" target keeps
+animation and later changes live.
 
 Captures go to --output as <mode>-<dir>.png with summary.json. Every step runs
 in a ClientDesktop (offscreen by default), which removes the client, the server
@@ -41,7 +45,7 @@ import client_desktop  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRS = (('NORTH', 1), ('EAST', 4), ('SOUTH', 2), ('WEST', 8))
-MODES = ('world', 'override_rs', 'star_rs', 'copy_override', 'holder_vis', 'image_vis')
+MODES = ('world', 'design', 'world_end')
 
 WORLD = r'''
 /world
@@ -106,59 +110,28 @@ WORLD = r'''
 	W.color = "#ffff40"
 	new /mob/animal/hen(locate(11, 9, 1))
 
-/obj/depth_holder
-	icon = null
-	mouse_opacity = 0
+/mob/animal/Click()
+	text2file("[usr.client ? usr.client.dir : 0] [name]", "clicks.txt")
 
 /mob/probe/proc/clear_depth()
 	if (depth_shown)
 		client.images -= depth_shown
 	depth_shown = null
-	for (var/obj/depth_holder/O in world)
-		O.vis_contents.Cut()
-		O.loc = null
 	for (var/mob/animal/A in world)
 		A.render_target = null
-		A.vis_flags = 0
 
-/mob/probe/proc/hide_image(atom/A)
-	var/image/H = image(null, A)
-	H.override = TRUE
-	return H
-
+// The rule of code/modules/visibility/creature_depth.dm: the creature stops
+// drawing itself ("*" render target) and the player sees a plain image of it
+// layered for their turn, north included.
 /mob/probe/proc/show_depth(d, variant)
 	clear_depth()
-	if (variant == "world")
+	if (variant != "design")
 		return
 	depth_shown = list()
 	for (var/mob/animal/A in world)
-		var/image/I
-		switch (variant)
-			if ("override_rs")
-				A.render_target = "creature-\ref[A]"
-				I = image(null, A)
-				I.override = TRUE
-				I.render_source = A.render_target
-			if ("star_rs")
-				A.render_target = "*creature-\ref[A]"
-				I = image(null, A)
-				I.render_source = A.render_target
-			if ("copy_override")
-				I = image(null, A)
-				I.appearance = A.appearance
-				I.override = TRUE
-			if ("holder_vis")
-				depth_shown += hide_image(A)
-				A.vis_flags = VIS_INHERIT_LAYER | VIS_INHERIT_PLANE
-				var/obj/depth_holder/O = new(A.loc)
-				O.layer = depth_layer(A, d)
-				O.vis_contents += A
-				continue
-			if ("image_vis")
-				depth_shown += hide_image(A)
-				A.vis_flags = VIS_INHERIT_LAYER | VIS_INHERIT_PLANE
-				I = image(null, A.loc)
-				I.vis_contents += A
+		A.render_target = "*creature-\ref[A]"
+		var/image/I = image(null, A)
+		I.render_source = A.render_target
 		I.plane = A.plane
 		I.layer = depth_layer(A, d)
 		depth_shown += I
@@ -174,7 +147,7 @@ WORLD = r'''
 			winset(client, null, "command=\".configure graphics-hwmode on\"")
 		sleep(20)
 		text2file("[client ? winget(client, null, "hwmode") : "none"]", "ready.txt")
-		for (var/mode in list("world", "override_rs", "star_rs", "copy_override", "holder_vis", "image_vis"))
+		for (var/mode in list("world", "design", "world_end"))
 			for (var/d in list(1, 4, 2, 8))
 				while (!fexists("go_[mode]_[d].txt"))
 					sleep(2)
@@ -187,6 +160,33 @@ WORLD = r'''
 				text2file("[d]", "done_[mode]_[d].txt")
 '''
 
+
+
+def click_map(desk, pid):
+    """Clicks the middle of the largest child window of the client (its map)."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    best = [0, None]
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def visit(hwnd, _):
+        r = wintypes.RECT()
+        user32.GetClientRect(hwnd, ctypes.byref(r))
+        area = r.right * r.bottom
+        if area > best[0] and user32.IsWindowVisible(hwnd):
+            best[0], best[1] = area, (hwnd, r.right // 2, r.bottom // 2)
+        return True
+
+    user32.EnumChildWindows(desk.window(pid), proc(visit), 0)
+    if not best[1]:
+        return False
+    hwnd, x, y = best[1]
+    lparam = (y << 16) | (x & 0xffff)
+    for message, wparam in ((0x0200, 0), (0x0201, 1), (0x0202, 0)):
+        user32.PostMessageW(hwnd, message, wparam, lparam)
+        time.sleep(0.15)
+    return True
 
 
 def free_port():
@@ -244,6 +244,7 @@ def main():
             raise RuntimeError('Check world did not compile:\n' + build.stdout + build.stderr)
         port = free_port()
         shots = []
+        clicks = []
         with client_desktop.ClientDesktop(args.mode, args.keep_client_cache) as desk:
             desk.launch([str(args.byond_bin / 'dd.exe'), 'check.dmb', str(port), '-trusted', '-invisible', '-ip', '127.0.0.1'],
                         cwd=world_dir, stdout=output / 'daemon.log')
@@ -269,7 +270,12 @@ def main():
                     desk.capture(client.pid, path, maximise=first)
                     first = False
                     shots.append(str(path))
-        summary = {'mode': args.mode, 'output': str(output), 'captures': shots, 'legend': {
+                    clicked = click_map(desk, client.pid)
+                    time.sleep(1.0)
+                    clicks.append(f'{mode}-{name.lower()}: posted={clicked}')
+        log = world_dir / 'clicks.txt'
+        summary = {'mode': args.mode, 'output': str(output), 'captures': shots, 'click_steps': clicks,
+                   'clicks_logged': log.read_text(encoding='utf-8', errors='replace').splitlines() if log.exists() else [], 'legend': {
             'horse': '(10,10), 64x64, bobs', 'red sheep': 'south (10,9), carries a hen overlay',
             'blue sheep': 'north (10,11)', 'green sheep': 'east (11,10)', 'yellow sheep': 'west (9,10)',
             'hen': 'south-east (11,9)'}}

@@ -4,6 +4,7 @@
 	dead_mob_list -= src
 	unregister_living_mob(src)
 	unset_using_object()
+	creature_depth_show()
 	qdel(hud_used)
 
 	if (client)
