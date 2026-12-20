@@ -64,7 +64,7 @@ var/storey_rooms_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/storey_rooms_probe
-	storey_rooms_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	storey_rooms_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	// A house: wood walls round (3..9, 3..7) under one roof, its door at (6, 3).
 	var/area/caribbean/roofed/roof = new

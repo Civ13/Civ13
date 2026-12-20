@@ -73,7 +73,7 @@ var/storey_beds_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/storey_beds_probe
-	storey_beds_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	storey_beds_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	for (var/x in 8 to 13)
 		for (var/y in 8 to 12)

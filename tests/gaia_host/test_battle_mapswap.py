@@ -41,7 +41,7 @@ class FakeRunner:
                 (Path(cwd) / 'region.dmb').write_bytes(b'new dmb')
                 (Path(cwd) / 'region.rsc').write_bytes(b'new rsc')
             if self.crash_on_exit:
-                # DreamMaker 516.1690 seen on civ13.com: a clean save, then glibc aborts on exit.
+                # DreamMaker 516.1693 seen on civ13.com: a clean save, then glibc aborts on exit.
                 return 134, 'saving region.dmb (DEBUG mode)\nregion.dmb - 0 errors, 0 warnings\ndouble free or corruption (out)'
             return 0, 'region.dmb - 0 errors, 0 warnings'
         return 0, ''

@@ -27,8 +27,8 @@ HELPERS = ('scripts/native_fixture.py', 'tests/human_subtile/run-diagonal.py',
            'tests/human_subtile/run.py', 'tests/human_subtile/native_1688/windows.py',
            'tests/human_subtile/native_1688/owned_job.py', 'tests/human_subtile/native_1688/guard_config.py',
            'tests/throw_launch_clearance/runtime_once.py')
-BINARIES = {'dm.exe': '1dfdae313a4f7bc95cc9e2dc77463418acd55fbcc757db8117076bda7e79ec3b',
-            'dd.exe': '3e589b6e7f0813a3351c1d3b752a5bec7a9f9321dc6c5e504fd9b21cdbe77d5d'}
+BINARIES = {'dm.exe': 'f219ec4f4c86e281b714219bb07df9cfd76d8171d699ecd0bb8a774e6fecbd49',
+            'dd.exe': '62dacbb79782cbf8403a300c20657a0b62e76aafc1bee54e4aa9272301c41182'}
 
 
 def require(ok, message):
@@ -190,7 +190,7 @@ def freeze(packet, byond, output):
     manifest = json.loads((packet / 'launch-manifest.json').read_text())
     compiled = json.loads((packet / 'compile-accepted.json').read_text())
     require(manifest['head'] == compiled['head'] == head and compiled['compile_passed'] and
-            compiled['engine'] == '516.1690' and not compiled['runtime_executed'], 'Exact-head compile required')
+            compiled['engine'] == '516.1693' and not compiled['runtime_executed'], 'Exact-head compile required')
     for relative, digest in manifest['prepared_files'].items():
         require(sha(packet / 'stage' / relative) == digest, 'Prepared source changed: ' + relative)
     dme = packet / manifest['dme']
@@ -260,7 +260,7 @@ def execute(contract_path, output, startup_loopback_approved):
     diagnostic = result.stdout + result.stderr + (work / 'runtime.log').read_text(errors='replace')
     require(result.returncode == 0 and not current.legacy.DIAGNOSTICS.search(diagnostic), 'Native diagnostic/exit failure')
     receipt = json.loads((work / 'receipt.json').read_text())
-    require(receipt['head'] == contract['head'] and (receipt['byond_version'], receipt['byond_build']) == (516, 1690) and
+    require(receipt['head'] == contract['head'] and (receipt['byond_version'], receipt['byond_build']) == (516, 1693) and
             receipt['initial_native_port'] == PORT and receipt['port'] == 0 and receipt['error'] is None and
             receipt['launch_checks'] == 242 and receipt['checks'] == receipt['mining_checks'] == 0, 'Incomplete native receipt')
     require(backend.closed and (work / 'result.txt').read_bytes() == b'PASS\r\n', 'Missing closure/PASS marker')

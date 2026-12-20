@@ -1,6 +1,6 @@
 """Run production explosion_remains.dm in a bounded offline BYOND world.
 
-    python3 tests/explosion_remains/run.py --byond-bin <BYOND-516.1690-bin>
+    python3 tests/explosion_remains/run.py --byond-bin <BYOND-516.1693-bin>
     python3 tests/explosion_remains/run.py --byond-bin <bin> --negative-control dirt
     python3 tests/explosion_remains/run.py --byond-bin <bin> --negative-control sky
     python3 tests/explosion_remains/run.py --static-only
