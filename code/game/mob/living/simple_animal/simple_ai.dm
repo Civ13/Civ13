@@ -174,9 +174,9 @@
 
 	if (granivore)
 		for (var/obj/item/stack/farming/seeds/SD in range(2, src))
-			if (!same_storey(SD, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
-				continue
 			if (!animal_can_eat(SD))
+				continue
+			if (!same_storey(SD, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
 				continue
 			if (prob(35))
 				npc_subtile_stop_continuous_walk()
@@ -188,9 +188,9 @@
 					qdel(SD)
 				return
 		for (var/obj/structure/farming/plant/PL in range(2, src))
-			if (!same_storey(PL, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
-				continue
 			if (!animal_can_eat(PL))
+				continue
+			if (!same_storey(PL, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
 				continue
 			if (prob(15))
 				npc_subtile_stop_continuous_walk()
@@ -301,9 +301,9 @@
 
 	if (granivore)
 		for (var/obj/structure/farming/plant/PL in range(8, src))
-			if (!same_storey(PL, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
-				continue
 			if (!animal_can_eat(PL))
+				continue
+			if (!same_storey(PL, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
 				continue
 			smart_step_towards(PL)
 			return

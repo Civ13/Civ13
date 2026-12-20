@@ -26,6 +26,8 @@ def admits(expression, types):
     py = expression
     for path in (SMOKE, CONTAINER):
         py = py.replace('istype(AM, %s)' % path, repr(path in types))
+    # The storey check (smoke_reaches) is covered by tests/storey_edges.
+    py = py.replace('smoke_reaches(AM)', 'True')
     py = py.replace('&&', ' and ').replace('||', ' or ').replace('!', ' not ')
     return eval(py)
 

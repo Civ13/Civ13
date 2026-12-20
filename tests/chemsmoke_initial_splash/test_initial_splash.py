@@ -57,7 +57,9 @@ class Cloud:
 def run(cloud, keys=None):
     env = {'istype': lambda atom, path: path in atom.types, 'ref': lambda atom: id(atom),
            'view': lambda dist, centre: centre.turfs,
-           'typed_iter': lambda items, path: list(items)}
+           'typed_iter': lambda items, path: list(items),
+           # Storeys are covered by tests/storey_edges: no loft pieces here.
+           'smoke_reaches': lambda atom: True}
     project(projected_source(), DECL, 'src, splashed_keys = None', env)(cloud, keys)
 
 
