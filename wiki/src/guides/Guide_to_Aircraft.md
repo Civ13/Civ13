@@ -219,6 +219,8 @@ Everything aboard counts: passengers, cargo on the bays and loose items on the a
 - a **heavily loaded** plane (about a quarter over its normal load) climbs only 1 level a tile, burns more fuel and cruises more slowly;
 - at almost twice its normal load it **will not lift off**: unload it first.
 
+Where the weight sits matters too. A plane is balanced when its weight sits over its wings. More than a row ahead of them makes it **nose-heavy**, more than a row behind **tail-heavy**, and more than a quarter of the way out toward one wingtip **wing-heavy**: each of these lengthens the take-off roll, more the further off it is. More than three rows ahead of or behind the wings, the pilot cannot lift the nose or keep the tail off the ground and the plane **will not take off**: move heavy cargo, seats or stores toward the wings. The designer's **Checks** list warns about a sheet that is off balance before you build it.
+
 Examine any part of the plane to see how its load affects it, and press **Climb** on the ground to see the roll you need now.
 
 ## Landing
