@@ -340,19 +340,22 @@ for(i=0;i<D.c.length;i++){c=D.c[i];d=el('div',c[6]);d.className=(!c[8]?'u':c[5]?
 // The tower's own part: the aircraft picked, what she has filed and the calls the tower can make to her.
 function send(id){return function(){location.href='byond://?src='+REF+';call='+id+';to='+encodeURIComponent(SEL)+(RW?';rw='+encodeURIComponent(RW):'');};}
 function strips(){var n=[],i,k,s;for(i=0;i<D.i.length;i++)n.push(String(D.i[i][4]));for(i=0;i<D.r.length;i++){s='RWY '+D.r[i][5];for(k=0;k<n.length;k++)if(n[k]==s)break;if(k==n.length)n.push(s);}return n;}
-// Rebuilt only when what it shows changed, so a sweep does not close an open runway list or take the focus from a call button.
-function panel(){if(!TW)return;var P=document.getElementById('twr'),c=picked(),i,d,b,s,o,n,sg=c?[c[9],c[4],c[8]?String(c[8][0]):'',c[10],c[11],c[12],strips().join('|')].join('~'):'';
-if(P.firstChild&&sg===PSG)return;PSG=sg;while(P.firstChild)P.removeChild(P.firstChild);
-if(!c){SEL=null;P.appendChild(el('div','Click an aircraft on the picture or in the list to see her flight plan and call her.')).className='d';return;}
-d=el('div');d.appendChild(el('b',c[8]?c[4]+' - '+String(c[8][0]):'Unidentified aircraft'));P.appendChild(d);
-if(!c[8]){P.appendChild(el('div','She carries no transponder: the tower has no name to call her by and no flight plan from her.')).className='d';return;}
-P.appendChild(el('div','Flight plan: '+(c[10]?c[10]:'none filed')+(c[11]?'. Autopilot: '+c[11]:''))).className='d';
-if(c[12])P.appendChild(el('div','Her last answer: '+c[12])).className='r';
-b=el('div');b.className='b';n=strips();
+// Two parts: what the tower knows of her, rewritten each sweep, and the runway list and call buttons, rebuilt only when the
+// aircraft picked or the land's runways change, so a sweep or an answer does not close an open list or take a button's focus.
+function panel(){if(!TW)return;var P=document.getElementById('twr'),c=picked(),I,B,i,d,b,s,o,n,sg;
+if(!P.firstChild){I=el('div');B=el('div');P.appendChild(I);P.appendChild(B);}else{I=P.firstChild;B=P.lastChild;}
+while(I.firstChild)I.removeChild(I.firstChild);n=c&&c[8]?strips():[];sg=c&&c[8]?c[9]+'~'+n.join('|'):'';
+if(sg!==PSG){PSG=sg;while(B.firstChild)B.removeChild(B.firstChild);
+if(sg){b=el('div');b.className='b';
 if(n.length){s=el('select');o=el('option','no runway named');o.value='';s.appendChild(o);for(i=0;i<n.length;i++){o=el('option',n[i]);o.value=n[i];if(n[i]==RW)o.selected=true;s.appendChild(o);}
 s.onchange=function(){RW=this.value;};b.appendChild(s);}
 for(i=0;i<CALLS.length;i++){o=el('button',CALLS[i][1]);o.onclick=send(CALLS[i][0]);b.appendChild(o);}
-P.appendChild(b);}
+B.appendChild(b);}}
+if(!c){SEL=null;I.appendChild(el('div','Click an aircraft on the picture or in the list to see her flight plan and call her.')).className='d';return;}
+d=el('div');d.appendChild(el('b',c[8]?c[4]+' - '+String(c[8][0]):'Unidentified aircraft'));I.appendChild(d);
+if(!c[8]){I.appendChild(el('div','She carries no transponder: the tower has no name to call her by and no flight plan from her.')).className='d';return;}
+I.appendChild(el('div','Flight plan: '+(c[10]?c[10]:'none filed')+(c[11]?'. Autopilot: '+c[11]:''))).className='d';
+if(c[12])I.appendChild(el('div','Her last answer: '+c[12])).className='r';}
 if(TW)cv.onclick=function(e){var r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,i,b=null,bd=20*20,d;
 for(i=0;i<D.c.length;i++){d=Math.pow(px(D.c[i][0])-x,2)+Math.pow(py(D.c[i][1])-y,2);if(d<bd){bd=d;b=D.c[i][9];}}pick(b);};
 function upd(ref,s){if(ref!=REF)return;try{D=JSON.parse(s);}catch(e){return;}list();panel();draw();}
