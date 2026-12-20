@@ -205,6 +205,15 @@
 		LAZYINITLIST(storey_water)
 		storey_water[key] = min(1, (isnum(storey_water[key]) ? storey_water[key] : 0) + HULL_STOREY_BREACH_FILL * share * seconds)
 
+/// Returns the pressure keys of rooms on her upper decks with an unshored breach, or null.
+/datum/hull_ledger/proc/storey_breached_keys()
+	for (var/obj/structure/hull_breach/H in storey_breaches())
+		if (H.shored || H.storey_fitting <= 0)
+			continue
+		var/key = pressure_key(get_turf(H), H.storey_fitting)
+		if (key)
+			LAZYADD(., key)
+
 /// Dived deeper than her rating, she springs a breach on her lowest deck now and then.
 /datum/hull_ledger/var/tmp/next_crush = 0
 

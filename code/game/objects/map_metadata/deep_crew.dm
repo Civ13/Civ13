@@ -389,6 +389,7 @@ var/global/list/deep_crew_sub_markers
 
 /mob/living/human
 	var/tmp/deep_crew_team = 0 // which crew of a Deep Crew round they belong to, 0 for none
+	var/tmp/deep_crew_spawn = null // aboard spawn chosen when they registered, used once
 
 // One crew and her submarine. A co-op round has one; a rivals round two.
 /datum/deep_crew_team
@@ -624,6 +625,9 @@ var/global/list/deep_crew_sub_markers
 	for (var/datum/deep_crew_team/T in all_teams())
 		tally += "[capitalize(T.name)]: [T.missions_done] done, [T.missions_failed] failed"
 	to_chat(world, "<font size=4>[text] Jobs: [jointext(tally, "; ")].</font>")
+	round_finished = TRUE
+	if (ticker)
+		ticker.finished = TRUE
 
 /// Checks taken jobs, pays the finished ones and keeps the boards full.
 /obj/map_metadata/deep_crew/proc/mission_tick()
@@ -828,8 +832,20 @@ var/global/list/deep_crew_sub_markers
 		var/location = "DeepCrewAboard[T.id]"
 		latejoin_turfs[location] = aboard
 		H.job_spawn_location = location
+		H.deep_crew_spawn = location
 	to_chat(H, "You are one of the crew of the [T.sub_name]. Lives left: [lives_of(key)]. Jobs done: [T.missions_done] of [missions_to_win].")
 	return TRUE
+
+/// Joining: puts a crew member registered aboard back on her deck after the job's default spawn is set.
+/obj/map_metadata/deep_crew/job_spawn_override(mob/living/human/H)
+	if (!istype(H) || !H.deep_crew_spawn)
+		return null
+	. = H.deep_crew_spawn
+	H.deep_crew_spawn = null
+
+/// Map hook: a spawn location to use instead of the job's when a player joins (job_controller.dm), or null.
+/obj/map_metadata/proc/job_spawn_override(mob/living/human/H)
+	return null
 
 /// Handles crew member H dying.
 /obj/map_metadata/deep_crew/proc/crew_died(mob/living/human/H)

@@ -237,10 +237,22 @@ var/global/list/sea_dived_hulls
 	craft.crew_message(SPAN_NOTICE("The [craft.name] trims down. She is [-dive_storey] storey\s under the surface, in [sea_zone_name(sea_zone_for_storey(dive_storey))]."))
 	return null
 
+/// Returns where rock overhead (storey_sea_authored.dm) would meet her highest deck with her main deck on storey, or null.
+/datum/hull_ledger/proc/sea_ceiling_refusal(storey)
+	var/top = sea_highest_deck()
+	for (var/turf/T in craft.body.cells())
+		var/ceiling = sea_ceiling_storey(T)
+		if (ceiling && storey + top >= ceiling)
+			return "Rock lies over her at [T.x],[T.y]. Take her out from under it first."
+	return null
+
 /// Brings her a storey up, or surfaces her from periscope depth. Returns null when she rose, else why not.
 /datum/hull_ledger/proc/sea_rise()
 	if (!dived || !dive_storey)
 		return "She is not dived."
+	var/rock = sea_ceiling_refusal(dive_storey + 1)
+	if (rock)
+		return rock
 	if (dive_storey >= -1)
 		return surface()
 	if (persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
@@ -261,6 +273,9 @@ var/global/list/sea_dived_hulls
 
 /// Returns why she cannot break the surface where she lies, or null: ice, or a ship over her.
 /datum/hull_ledger/proc/sea_surface_room()
+	var/rock = sea_ceiling_refusal(0)
+	if (rock)
+		return rock
 	for (var/turf/T in craft.body.cells())
 		if (istype(T, /turf/floor/beach/water/ice))
 			return "Ice covers the water over her at [T.x],[T.y]."
@@ -338,6 +353,8 @@ var/global/list/sea_dived_hulls
 
 /// Lifts a wreck that is pumped out a storey toward the surface, and lets her break it where the water over her is open. Returns TRUE.
 /datum/hull_ledger/proc/sea_wreck_rise()
+	if (sea_ceiling_refusal(dive_storey + 1))
+		return TRUE // pinned under the rock where she lies
 	if (dive_storey < -1)
 		dive_storey++
 		craft.sea_dived_redraw()

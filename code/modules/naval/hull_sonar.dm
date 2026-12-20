@@ -111,6 +111,15 @@
 		if (get_dist(here, T) > (active ? SONAR_PING_RANGE : (running ? SONAR_LISTEN_RANGE : SONAR_QUIET_RANGE)))
 			continue
 		. += list(sonar_contact(here, T, C.ledger.dive_storey, here_storey, running ? "submarine, under way" : "submarine, stopped", "boat"))
+	// A ping also echoes off built hulls lying on the surface.
+	if (active)
+		for (var/datum/craft/C in crafts)
+			if (C == own || QDELETED(C) || !C.body || !C.ledger || C.sea_dived())
+				continue
+			var/turf/T = C.body.origin()
+			if (!T || T.z != here.z || get_dist(here, T) > SONAR_PING_RANGE || !sea_column_water(T))
+				continue
+			. += list(sonar_contact(here, T, 0, here_storey, C.speed != VESSEL_SPEED_STOP ? "hull on the surface, under way" : "hull on the surface, stopped", "boat"))
 	// Submersibles and sea animals near enough to hear or echo.
 	for (var/obj/structure/submersible/P in range(active ? SONAR_PING_RANGE : SONAR_QUIET_RANGE, here))
 		if (P.submerged())
@@ -154,6 +163,9 @@
 	listening = FALSE
 	if (!ok || QDELETED(src))
 		return "You take the headphones off."
+	why = sonar_refusal()
+	if (why)
+		return why
 	sweep(FALSE)
 	if (user)
 		report_to(user)
@@ -261,7 +273,7 @@
 			why = hull_breaker_reset(H)
 		if ("Set transponder code")
 			var/code = player_input(H, "Acoustic transponder code (1 to 999, 0 for none). Guns set to hold fire on this code will not fire on her.", name, iff_code, "num", null, TRUE)
-			if (isnum(code))
+			if (isnum(code) && within_reach(H, src) && H.stat == CONSCIOUS && !H.incapacitated() && ledger() == L)
 				iff_code = clamp(round(code), 0, 999)
 				to_chat(H, SPAN_NOTICE("The transponder now answers with [iff_code ? "code [iff_code]" : "no code"]."))
 	if (why)

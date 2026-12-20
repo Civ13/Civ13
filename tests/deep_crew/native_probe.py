@@ -54,6 +54,7 @@ def main():
     parser.add_argument("--deadline", type=int, default=900)
     parser.add_argument("--rival", action="store_true", help="boot the two-crew rivals map instead")
     args = parser.parse_args()
+    args.byond_bin = args.byond_bin.expanduser().resolve()
     output = args.output.resolve()
     if output.exists() and any(output.iterdir()):
         raise SystemExit(f"Evidence directory is not empty: {output}")

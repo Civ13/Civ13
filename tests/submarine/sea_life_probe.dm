@@ -120,15 +120,19 @@ var/sea_life_runtime_error = FALSE
 	qdel(sub)
 	var/mob/living/simple_animal/sea/kelp_turtle/K = sea_life_place(/mob/living/simple_animal/sea/kelp_turtle, locate(5, 6, 1), -1)
 	sea_life_check(K.sea_can_enter(locate(5, 7, 1), -1) && !K.sea_can_enter(open, -6), "a kelp turtle keeps to the shelf storeys")
-	var/turf/start = get_turf(F)
 	var/stayed = TRUE
+	var/moves = 0
 	var/storeys_seen = list()
 	for (var/i = 1 to 12)
+		var/turf/was = get_turf(F)
+		var/was_storey = storey_of(F)
 		sea_life_tick(F)
+		if (get_turf(F) != was || storey_of(F) != was_storey)
+			moves++
 		storeys_seen |= storey_of(F)
 		if (!sea_life_in_waters(F))
 			stayed = FALSE
-	sea_life_check(get_dist(start, F) > 0 && stayed, "a shoal swims about and stays in its waters (moved [get_dist(start, F)], storeys [jointext(storeys_seen, ",")])")
+	sea_life_check(moves > 0 && stayed, "a shoal swims about and stays in its waters (moved [moves] times, storeys [jointext(storeys_seen, ",")])")
 
 	// Out of its waters, it heads back up to them.
 	var/mob/living/simple_animal/sea/kelp_turtle/lost = sea_life_place(/mob/living/simple_animal/sea/kelp_turtle, open, -6)
@@ -179,9 +183,7 @@ var/sea_life_runtime_error = FALSE
 	// ---- Kelp turtle ----
 	var/mob/living/sea_life_probe/D2 = new(null)
 	sea_life_swim(D2, locate(6, 6, 1), -1)
-	K.lastattacker = D2
-	K.adjustBruteLoss(10)
-	K.do_behaviour("scared")
+	K.sea_hurt_by(D2, 10)
 	sea_life_tick(K, 3)
 	sea_life_check((get_dist(K, D2) > 1 || storey_of(K) != -1) && sea_zone_for_storey(storey_of(K)) == SEA_ZONE_SHELF, "a hurt kelp turtle hurries away, staying on the shelf ([get_dist(K, D2)] tiles)")
 	qdel(D2)

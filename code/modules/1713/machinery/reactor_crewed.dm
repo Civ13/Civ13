@@ -207,17 +207,16 @@
 	if (L && L.craft)
 		L.craft.crew_message(text)
 
-/// Keeps the plant settling on its own while it is hot or making heat with the turbine stopped.
+/// Keeps the plant watched while it is hot or making heat, so it settles on its own once the turbine stops (a scram, a stall or a shutdown).
 /obj/structure/engine/external/steam/nuclear/proc/plant_watch()
-	if (!on && (plant_temp >= 1 || plant_heat > 0 || plant_decay > 0.001))
+	if (plant_temp >= 1 || plant_heat > 0 || plant_decay > 0.001)
 		processing_objects |= src
 	else
 		processing_objects -= src
 
 /obj/structure/engine/external/steam/nuclear/process()
 	if (on)
-		processing_objects -= src
-		return
+		return // a running turbine settles the plant on each draw
 	plant_settle()
 
 /obj/structure/engine/external/steam/nuclear/Destroy()
@@ -273,6 +272,10 @@
 		to_chat(user, SPAN_WARNING("The core is too hot to work on: [round(plant_temp)]%. Let it cool below [PLANT_REPAIR_TEMP]%."))
 		return TRUE
 	if (!do_after(user, 100, src) || on || plant_damage <= 0)
+		return TRUE
+	plant_settle()
+	if (plant_temp >= PLANT_REPAIR_TEMP)
+		to_chat(user, SPAN_WARNING("The core has heated up while you worked: [round(plant_temp)]%. Let it cool below [PLANT_REPAIR_TEMP]%."))
 		return TRUE
 	plant_damage = max(0, plant_damage - 25)
 	user.visible_message(SPAN_NOTICE("[user] welds up part of \the [src]'s core."), SPAN_NOTICE(plant_damage > 0 ? "You weld up part of the core. More to do." : "You weld the last of the core back together."))

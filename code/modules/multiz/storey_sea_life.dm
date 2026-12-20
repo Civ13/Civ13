@@ -93,8 +93,8 @@ var/global/list/sea_noises
 
 /// Returns TRUE when storey of T is open water an animal may swim in: no hull, submersible, floor or rock face holds it.
 /proc/sea_life_open(turf/T, storey)
-	if (!T || T.density || !sea_storey_is_water(T, storey))
-		return FALSE
+	if (!T || T.density || !sea_storey_is_water(T, storey) || !sea_column_salt(T))
+		return FALSE // sea animals keep to salt water, never a lake or river
 	var/obj/structure/loft/here = loft_at(T, storey)
 	if (here && !istype(here, /obj/structure/loft/sea_water))
 		return FALSE
@@ -206,6 +206,36 @@ var/global/list/sea_noises
 	if (sea_vertical_step(zone < zone_min ? -1 : 1))
 		return TRUE
 	return sea_wander()
+
+/// Takes amount of brute damage from attacker and reacts as to any harm.
+/mob/living/simple_animal/sea/proc/sea_hurt_by(atom/attacker, amount)
+	var/before = health
+	adjustBruteLoss(amount)
+	sea_harmed(attacker, before)
+
+/// After an attack: reacts to attacker when it took harm (health fell from before) and is still awake.
+/mob/living/simple_animal/sea/proc/sea_harmed(atom/attacker, before)
+	if (health >= before || stat != CONSCIOUS)
+		return
+	if (attacker)
+		lastattacker = attacker
+	sea_alarm(attacker)
+
+// Hands, weapons and shots that hurt it set off its reaction (sea_alarm); the land AI's behaviour does not cover "sea".
+/mob/living/simple_animal/sea/attack_hand(mob/living/human/M as mob)
+	var/before = health
+	. = ..()
+	sea_harmed(M, before)
+
+/mob/living/simple_animal/sea/hit_with_weapon(obj/item/O, mob/living/user, effective_force, hit_zone)
+	var/before = health
+	. = ..()
+	sea_harmed(user, before)
+
+/mob/living/simple_animal/sea/bullet_act(obj/item/projectile/proj)
+	var/before = health
+	. = ..()
+	sea_harmed(proj ? proj.firer : null, before)
 
 /// Hurt or frightened: what it does about it. Most kinds flee.
 /mob/living/simple_animal/sea/proc/sea_alarm(atom/source)

@@ -67,6 +67,13 @@
 		LAZYINITLIST(storey_water)
 		storey_water[key] = min(1, (isnum(storey_water[key]) ? storey_water[key] : 0) + HULL_LOCKOUT_FILL * seconds)
 
+/// Returns TRUE when something dense other than mover stands on storey of T.
+/proc/sea_lockout_blocked(turf/T, storey, atom/movable/mover)
+	for (var/atom/movable/A in T)
+		if (A != mover && A.density && !istype(A, /obj/structure/loft) && storey_of_own(A) == storey)
+			return TRUE
+	return FALSE
+
 /// Steps this human out through an open lock-out door of a dived hull into the water, or back in from the water. Returns TRUE once across.
 /mob/living/human/proc/sea_lockout_cross(turf/here, turf/dest)
 	if (!here || !dest || !sea_storey_diving_on())
@@ -80,6 +87,9 @@
 		if (!L.lockout_door_at(dest, rel) || !L.deck_floor_at(dest, rel))
 			return FALSE
 		var/obj/structure/loft/F = rel ? (rel < 0 ? below_deck_at(dest, rel) : loft_at(dest, rel)) : null
+		if (sea_lockout_blocked(dest, rel, src))
+			to_chat(src, SPAN_WARNING("Something blocks the lock-out door from inside."))
+			return TRUE
 		loft_leave(null, "moved")
 		forceMove(dest)
 		if (F)
@@ -101,6 +111,9 @@
 	var/obj/structure/loft/sea_water/W = sea_storey_piece(dest, K.ledger.dive_storey + rel)
 	if (!W)
 		return FALSE
+	if (sea_lockout_blocked(dest, K.ledger.dive_storey + rel, src))
+		to_chat(src, SPAN_WARNING("Something blocks the way out of the lock-out door."))
+		return TRUE
 	aloft_unmark(src)
 	if (loft_floor)
 		loft_leave(null, "moved")

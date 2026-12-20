@@ -145,6 +145,7 @@ var/crew_runtime_error = FALSE
 	var/mob/living/human/crew_probe/hand = new(locate(8, 10, 3))
 	crew_probe_check(M.register(hand) && hand.deep_crew_team == 1 && hand.job_spawn_location == "DeepCrewAboard1" && length(latejoin_turfs["DeepCrewAboard1"]) > 50, "a new crew member joins aboard while she lies surfaced")
 	crew_probe_check(M.lives_of("probe") == 3, "with three lives")
+	crew_probe_check(M.job_spawn_override(hand) == "DeepCrewAboard1" && isnull(M.job_spawn_override(hand)), "the aboard spawn outlasts the job's default spawn, once")
 	M.crew_died(hand)
 	hand.job_spawn_location = null
 	M.register(hand)
@@ -230,7 +231,7 @@ var/crew_runtime_error = FALSE
 	M.round_started = world.time
 	M.round_deadline = world.time + 600
 	M.tick()
-	crew_probe_check(M.game_over && M.update_win_condition(), "meeting the contract ends the round")
+	crew_probe_check(M.game_over && M.update_win_condition() && ticker.finished, "meeting the contract ends the round")
 
 /obj/map_metadata/deep_crew/rival/probe_fixture
 	building_levels = TRUE
@@ -284,7 +285,8 @@ var/crew_runtime_error = FALSE
 	R.round_deadline = world.time + 600
 	B.sub_tiller = null
 	R.tick()
-	crew_probe_check(R.game_over, "a crew that loses her boat ends the season")
+	crew_probe_check(R.game_over && ticker.finished, "a crew that loses her boat ends the season")
+	ticker.finished = FALSE
 	map = coop
 
 /world/New()

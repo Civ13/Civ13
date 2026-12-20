@@ -1954,6 +1954,11 @@ var/global/list/loft_treads = null
 	// A shut door or a railing on this storey's tile edge (storey_fittings.dm).
 	var/edge_blocked = storey_fitting_edge_blocks(here, dest, loft_floor.storey)
 	var/obj/structure/loft/L = edge_blocked ? null : loft_walkable(dest, src, loft_floor.storey)
+	// From the water onto a dived hull's deck only through a lock-out door (naval/hull_lockout.dm), which boards her.
+	if (L && istype(loft_floor, /obj/structure/loft/sea_water) && !aloft_in && !istype(L, /obj/structure/loft/sea_water) && sea_dived_ledger_at(dest))
+		if (sea_lockout_cross(here, dest))
+			return TRUE
+		L = null
 	// A cart blocks foot traffic but can be hand-pushed along this floor's rails.
 	if (!L && !edge_blocked)
 		for (var/obj/structure/trains/storage/miningcart/C in dest)

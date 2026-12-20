@@ -657,6 +657,9 @@ var/global/datum/controller/occupations/job_master
 			else if (findtext(H.original_job.spawn_location, "JoinLateBlue"))
 				spawn_location = "JoinLateBlue"
 		H.job_spawn_location = spawn_location
+		var/map_spawn = map ? map.job_spawn_override(H) : null
+		if (map_spawn)
+			H.job_spawn_location = map_spawn
 
 		if (H.mind)
 			H.mind.assigned_role = rank

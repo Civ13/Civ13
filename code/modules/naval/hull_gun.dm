@@ -99,7 +99,7 @@
 		if (L.craft.body.contains(T))
 			continue
 		var/datum/hull_ledger/other = sea_dived_ledger_at(T)
-		if (other && other != L && storey >= other.dive_storey + other.sea_lowest_deck() && storey <= other.dive_storey + HULL_GUN_TOP_DECK)
+		if (other && other != L && hull_gun_deck_at(other, T, storey - other.dive_storey))
 			return list(other.craft, T)
 		for (var/obj/structure/vehicleparts/axis/ship/submarine/S in sea_dived_hulls)
 			if (!QDELETED(S) && S.storey_dived() && S.dive_storey == storey && get_dist(S.boat_turf(), T) <= 1)
@@ -113,6 +113,17 @@
 		if (!sea_storey_is_water(T, storey))
 			return null
 	return null
+
+/// Returns TRUE when craft ledger L has a deck at T on rel, her storey counted from her main deck: an upper deck only where one is built there.
+/proc/hull_gun_deck_at(datum/hull_ledger/L, turf/T, rel)
+	if (rel < L.sea_lowest_deck() || rel > HULL_GUN_TOP_DECK)
+		return FALSE
+	if (rel <= 0)
+		return TRUE
+	for (var/obj/structure/loft/P in T)
+		if (P.loc == T && !QDELETED(P) && P.storey == rel && !istype(P, /obj/structure/loft/sea_water))
+			return TRUE
+	return FALSE
 
 /// Returns TRUE when target answers with one of this gun's friend codes.
 /obj/structure/hull_gun/proc/friendly(target)
@@ -291,8 +302,9 @@
 		return
 	var/list/guns = guns()
 	var/list/keys = list()
+	var/n = 0
 	for (var/obj/structure/hull_gun/G in guns)
-		keys["Fire: [gun_name(G)]"] = G
+		keys["Fire gun [++n]: [gun_name(G)]"] = G
 	var/any_auto = FALSE
 	for (var/obj/structure/hull_gun/G in guns)
 		if (G.auto_fire)
@@ -316,17 +328,25 @@
 			set_auto(FALSE)
 			to_chat(H, SPAN_NOTICE("The guns hold fire until fired from here."))
 		if ("Fire on their own")
+			why = station_refusal()
+			if (why)
+				to_chat(H, SPAN_WARNING(why))
+				return
 			set_auto(TRUE)
 			to_chat(H, SPAN_NOTICE("The guns now fire on their own at anything in their line that does not answer with a friend code."))
 		if ("Set friend codes")
 			var/text = player_input(H, "Friend codes, separated by commas (1 to 999). Anything that answers with one is not fired on.", name, length(friend_codes) ? jointext(friend_codes, ",") : "", "text", null, TRUE)
-			if (isnull(text))
+			if (isnull(text) || !within_reach(H, src) || H.stat != CONSCIOUS || H.incapacitated())
+				return
+			why = station_refusal()
+			if (why)
+				to_chat(H, SPAN_WARNING(why))
 				return
 			friend_codes = list()
 			for (var/part in splittext("[text]", ","))
-				var/n = text2num(trim(part))
-				if (n && n >= 1 && n <= 999)
-					friend_codes |= round(n)
+				var/code_num = text2num(trim(part))
+				if (code_num && code_num >= 1 && code_num <= 999)
+					friend_codes |= round(code_num)
 			for (var/obj/structure/hull_gun/G in guns)
 				G.friend_codes = friend_codes.Copy()
 			to_chat(H, SPAN_NOTICE("Friend codes set: [length(friend_codes) ? jointext(friend_codes, ", ") : "none"]."))

@@ -40,6 +40,12 @@
 	if (!hull_fitting_wet(src))
 		return TRUE
 	breaker_tripped = TRUE
+	// An open breaker gives back the power it held on its cable; the lead stays, so a reset draws again.
+	if (istype(powersource, /obj/structure/cable))
+		var/obj/structure/cable/CB = powersource
+		if (CB.power_consumers[src])
+			CB.power_consumers -= src
+			powered = FALSE
 	visible_message(SPAN_DANGER("Water reaches \the [src]: it shorts out in a shower of sparks and its breaker trips!"))
 	var/datum/effect/effect/system/spark_spread/S = new
 	S.set_up(3, 1, get_turf(src))
