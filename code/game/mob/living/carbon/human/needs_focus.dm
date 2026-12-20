@@ -45,7 +45,7 @@
 		// id, weight, trait, weight with that trait, heavy traits, light traits, title, met word, how it is met
 		var/list/specs = list(
 			list(NEED_PRAY, NEED_WEIGHT_5, null, NEED_WEIGHT_5, null, null, "prayer", "communing with a deity", "Pray (IC tab), or worship at your faith's altar"),
-			list(NEED_SOCIAL, NEED_WEIGHT_2, "Extroverted", NEED_WEIGHT_5, null, list("Introverted"), "company", "spending time with others", "Play cards or football with someone, or share a drink at a table"),
+			list(NEED_SOCIAL, NEED_WEIGHT_2, "Extroverted", NEED_WEIGHT_5, null, list("Introverted"), "company", "spending time with others", "Talk with someone beside you, play cards or football, or share a drink at a table"),
 			list(NEED_DRINK, NEED_WEIGHT_2, "Glutton", NEED_WEIGHT_5, null, null, "a drink", "drinking", "Drink alcohol, with company at a table if you can"),
 			list(NEED_CRAFT, NEED_WEIGHT_2, "Tinkerer", NEED_WEIGHT_5, null, null, "crafting", "practicing a craft", "Craft something"),
 			list(NEED_LEARN, NEED_WEIGHT_2, "Bookworm", NEED_WEIGHT_5, null, null, "learning", "learning something", "Read a written book or improve a skill"),

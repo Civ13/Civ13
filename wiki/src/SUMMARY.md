@@ -141,6 +141,7 @@
         - [Blacksmith](Blacksmith.md)
     - [the Discord Bot](guides/Guide_to_the_Discord_Bot.md)
     - [Knowing People](guides/Guide_to_Knowing_People.md)
+    - [Friends and Grudges](guides/Guide_to_Friends_and_Grudges.md)
 
 # Game Modes & Maps
 - [Game Modes](gamemodes/Game_Modes.md)

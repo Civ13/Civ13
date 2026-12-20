@@ -254,7 +254,7 @@ On maps where you get hungry, your character also has nine personal needs. Mood 
 | Need | How to meet it |
 | ---- | -------------- |
 | Prayer | **Pray** (IC tab), or worship at your faith's altar |
-| Company | Play cards or football with someone, or share a drink at a table |
+| Company | Talk with someone beside you, play cards or football, or share a drink at a table |
 | A drink | Drink alcohol, with company at a table if you can |
 | Crafting | Craft or forge something |
 | Creating | Make something with your hands (any craft counts) |

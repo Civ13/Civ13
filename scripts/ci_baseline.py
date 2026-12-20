@@ -1432,6 +1432,9 @@ SUITES = {
     # Offline needs and focus source contracts; the native probe is tests/needs_focus/run.py.
     'needs_focus': {'files': ('tests/needs_focus/test_needs_focus.py',), 'timeout': 120,
         'paths': ('tests/needs_focus/', 'code/__defines/needs.dm', 'code/game/mob/living/carbon/human/needs_focus.dm')},
+    # Offline relationships source contracts; the native probe is tests/relationships/run.py.
+    'relationships': {'files': ('tests/relationships/test_relationships.py',), 'timeout': 120,
+        'paths': ('tests/relationships/', 'code/__defines/relationships.dm', 'code/game/mob/living/carbon/human/relationships.dm')},
     'dream_lifecycle': {'files': ('tests/dream_lifecycle/test_dream_lifecycle.py',),
         'paths': ('tests/dream_lifecycle/', 'code/modules/flufftext/Dreaming.dm')},
     # Human form priority and reset-callback projections; no native world.
