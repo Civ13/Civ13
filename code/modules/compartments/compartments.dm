@@ -74,8 +74,8 @@
 	var/shuttered = FALSE
 	// Life support units working on this room's air; null until looked for.
 	var/list/machines
-	// A unit about to be unbolted or removed: it still works the time up to now (compartment_machine_changed).
-	var/tmp/obj/structure/life_support/leaving_unit
+	// \ref of a unit about to be unbolted or removed: it still works the time up to now (compartment_machine_changed).
+	var/tmp/leaving_unit = null
 
 /datum/compartment/proc/volume()
 	return max(1, turfs.len)
@@ -119,11 +119,11 @@
 			var/turf/T = turfs[i]
 			var/storey = storeys[i]
 			for (var/obj/structure/life_support/M in T)
-				if (M.storey_fitting == storey && (M.anchored || M == leaving_unit) && !compartment_module_unit(M))
+				if (M.storey_fitting == storey && (M.anchored || (leaving_unit && "\ref[M]" == leaving_unit)) && !compartment_module_unit(M))
 					machines += M
 	for (var/obj/structure/life_support/M in machines)
 		var/turf/T = M.loc
-		if (M == leaving_unit)
+		if (leaving_unit && "\ref[M]" == leaving_unit)
 			continue
 		if (QDELETED(M) || !M.anchored || !istype(T) || compartment_get(T, M.storey_fitting) != src)
 			machines -= M
@@ -151,9 +151,9 @@
 	var/datum/compartment/R = compartment_get(T, storey)
 	if (!R || R.gone)
 		return
-	SET_WEAK_ON(R, leaving_unit, M)
+	R.leaving_unit = M ? "\ref[M]" : null
 	R.settle()
-	SET_WEAK_ON(R, leaving_unit, null)
+	R.leaving_unit = null
 	R.machines = null
 
 /// Returns this room's air, settled to now.
