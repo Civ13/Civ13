@@ -112,14 +112,14 @@ class VehicleMfdSources(unittest.TestCase):
 class CrewDisplayPages(unittest.TestCase):
     """The crew displays of cars, trucks, APCs and tanks (kind "vehicle")."""
 
-    PAGES = ('DRIVE', 'HULL', 'GUN', 'CREW')
+    PAGES = ('DRIVE', 'HULL', 'GUN', 'CREW', 'STORES')
 
     def test_every_vehicle_page_has_a_layout(self):
         html = page_html()
         self.assertIn('mfd_kind()\n\treturn "vehicle"', VEHICLE)
         offered = set(re.findall(r'"([A-Z]+)"', ' '.join(re.findall(r'return list\(("[A-Z]+"(?:, "[A-Z]+")*)\)', VEHICLE))))
         self.assertEqual(offered, set(self.PAGES))
-        renderers = {'DRIVE': 'vDrive', 'HULL': 'vHull', 'GUN': 'vGun', 'CREW': 'vCrew'}
+        renderers = {'DRIVE': 'vDrive', 'HULL': 'vHull', 'GUN': 'vGun', 'CREW': 'vCrew', 'STORES': 'vStores'}
         for page in self.PAGES:
             self.assertEqual(html.count("id='p_vehicle_%s'" % page), 1)
             self.assertIn("'vehicle/%s':%s" % (page, renderers[page]), html)
