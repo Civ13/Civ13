@@ -1955,7 +1955,8 @@ var/global/list/loft_treads = null
 	var/edge_blocked = storey_fitting_edge_blocks(here, dest, loft_floor.storey)
 	var/obj/structure/loft/L = edge_blocked ? null : loft_walkable(dest, src, loft_floor.storey)
 	// From the water onto a dived hull's deck only through a lock-out door (naval/hull_lockout.dm), which boards her.
-	if (L && istype(loft_floor, /obj/structure/loft/sea_water) && !aloft_in && !istype(L, /obj/structure/loft/sea_water) && sea_dived_ledger_at(dest))
+	// Water left lying where her hull now is counts as her (hull_sea_storeys.dm, sea_dived_holds_storey).
+	if (L && istype(loft_floor, /obj/structure/loft/sea_water) && !aloft_in && sea_dived_ledger_at(dest) && (!istype(L, /obj/structure/loft/sea_water) || sea_dived_holds_storey(dest, L.storey)))
 		if (sea_lockout_cross(here, dest))
 			return TRUE
 		L = null

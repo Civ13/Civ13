@@ -191,6 +191,17 @@ var/damage_probe_power = TRUE
 	damage_probe_check(findtext(hull_storey_breach_reach(hand, O), "depth"), "but not from another depth")
 	hull_storey_breach_shut(O)
 	D.density = TRUE
+	// Water left lying inside her is no way in past a shut door.
+	var/turf/inside_door = locate(7, 5, 3)
+	var/obj/structure/loft/sea_water/stale = new(inside_door)
+	stale.storey = -1
+	hand.loc = locate(8, 5, 3)
+	hand.loft_floor = sea_storey_piece(locate(8, 5, 3), -1)
+	damage_probe_check(isnull(sea_storey_piece(inside_door, -1)) && !hand.loft_step(WEST, 1) && hand.loc == locate(8, 5, 3), "water left lying inside her is no way in past a shut door")
+	D.density = FALSE
+	damage_probe_check(hand.loft_step(WEST, 1) && hand.loc == inside_door && hand.aloft_in == C, "through the open lock-out door it boards her")
+	D.density = TRUE
+	qdel(stale)
 	L.water = 0
 
 	// A breach above her main deck floods that room while she is dived.
