@@ -116,6 +116,11 @@
 /datum/craft/proc/set_speed(new_speed)
 	fit_drives()
 	speed = clamp(new_speed, VESSEL_SPEED_STOP, max_speed())
+	// Backing her is never faster than slow ahead's pace, and all stop ends it (naval/hull_astern.dm).
+	if (speed <= 0)
+		astern = FALSE
+	else if (astern)
+		speed = VESSEL_SPEED_SLOW
 	if (speed > 0 && !anchored)
 		start_sailing()
 	else if (speed <= 0)
@@ -144,7 +149,7 @@
 		return null
 	var/heading = body.heading()
 	// A hull on a free course hops ahead or to the side along it (naval/hull_course.dm).
-	var/way = glides() ? course_hop_dir() : heading
+	var/way = glides() ? course_hop_dir() : course_way_dir()
 	for (var/tiles = sail_tiles(), tiles >= 1, tiles--)
 		var/turf/N = locate(O.x + (way == EAST ? tiles : (way == WEST ? -tiles : 0)), O.y + (way == NORTH ? tiles : (way == SOUTH ? -tiles : 0)), O.z)
 		if (N && body.can_move_to(N.x, N.y, heading))
@@ -246,6 +251,8 @@
 /// Fits the drives and slows the craft if they can no longer power its speed.
 /datum/craft/proc/sail_trim()
 	fit_drives()
+	if (astern_trim())
+		return
 	if (speed > max_speed())
 		speed = max_speed()
 		crew_message(SPAN_WARNING("She loses way: [drives_text()]"))

@@ -95,6 +95,16 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(problem) && T.craft, "a three by two hull is commissioned bow [dir2text(heading)] ([problem])")
 	return T
 
+// A manned bench of oars that never tires, for going astern.
+/datum/craft_drive/probe_oars
+	kind = "oars"
+
+/datum/craft_drive/probe_oars/ready()
+	return TRUE
+
+/datum/craft_drive/probe_oars/push()
+	return 100
+
 /proc/course_turn_for(datum/craft/P, seconds)
 	P.course_last = world.time - seconds * 10
 	return P.course_update()
@@ -241,6 +251,33 @@ var/naval_runtime_error = FALSE
 	P.set_anchor(TRUE)
 	naval_check(skiff.steer_for_spot(helmsman, spot) && isnull(P.steer_spot), "at anchor the helm refuses to steer for a spot")
 	qdel(helmsman)
+
+	// ---- Going astern (hull_astern.dm) ----
+	P.set_anchor(FALSE)
+	P.course_square()
+	naval_check(!P.go_astern() && findtext(P.last_refusal, "only sails") && !P.astern, "with no oars or engine she cannot go astern ([P.last_refusal])")
+	var/datum/craft_drive/probe_oars/oars = new
+	P.add_drive(oars)
+	var/bow = P.body.heading()
+	naval_check(P.go_astern() && P.astern && P.speed == VESSEL_SPEED_SLOW, "manned oars back her at slow ahead's pace ([P.speed])")
+	naval_check(P.course_hop_dir() == OPPOSITE_DIR(bow) && P.course_crossing_ok(OPPOSITE_DIR(bow)) && !P.course_crossing_ok(bow), "astern she moves stern first, never ahead")
+	P.set_speed(VESSEL_SPEED_FULL)
+	naval_check(P.speed == VESSEL_SPEED_SLOW && P.astern, "astern she makes no more than slow ahead's pace")
+	var/before_astern = P.course_angle()
+	P.set_rudder(2)
+	course_turn_for(P, 2)
+	naval_check(isnum(P.course) && orbit_heading_delta(before_astern, P.course) < 0, "astern, starboard rudder brings her bow round to port ([before_astern] to [P.course])")
+	var/list/back = P.course_split(10)
+	naval_check(abs(back[1] + 10 * sin(P.course)) < 0.01 && abs(back[2] + 10 * cos(P.course)) < 0.01, "her pixels run back along her course")
+	P.set_speed(VESSEL_SPEED_STOP)
+	naval_check(!P.astern, "all stop ends going astern")
+	P.go_astern()
+	P.remove_drive(oars)
+	P.sail_trim()
+	naval_check(!P.astern && P.speed == VESSEL_SPEED_STOP, "losing her last oars she loses sternway")
+	qdel(oars)
+	P.course_square()
+	P.set_anchor(TRUE)
 
 	// ---- Orders from outside the course ----
 	P.order_turn(WEST)

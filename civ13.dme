@@ -2375,6 +2375,7 @@
 #include "code\modules\naval\hull_moon_pool.dm"
 #include "code\modules\naval\hull_roll.dm"
 #include "code\modules\naval\hull_pressure.dm"
+#include "code\modules\naval\hull_astern.dm"
 #include "code\modules\naval\hull_course.dm"
 #include "code\modules\naval\hull_steer_spot.dm"
 #include "code\modules\naval\hull_mfd.dm"

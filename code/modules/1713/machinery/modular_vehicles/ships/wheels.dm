@@ -27,7 +27,9 @@
 		return
 	// A ship that steers freely turns by her rudder (naval/ship_free_steer.dm), not by quarter turns.
 	var/list/rudder = rudder_row()
-	var/list/heading_buttons = rudder ? list(panel_button("Reverse", "set_reversed", selected = reversed)) : list(panel_button("Turn left", "set_heading_left"), panel_button("Reverse", "set_reversed", selected = reversed), panel_button("Turn right", "set_heading_right"))
+	// Only an engine can back her; a ship under sail alone has no Reverse.
+	var/can_back = ship.engine || reversed
+	var/list/heading_buttons = rudder ? (can_back ? list(panel_button("Reverse", "set_reversed", selected = reversed)) : list()) : (can_back ? list(panel_button("Turn left", "set_heading_left"), panel_button("Reverse", "set_reversed", selected = reversed), panel_button("Turn right", "set_heading_right")) : list(panel_button("Turn left", "set_heading_left"), panel_button("Turn right", "set_heading_right")))
 	// With no compass aboard where the map hides north at sea, the wheel gives no compass heading (naval/sea_bearings.dm).
 	var/obj/structure/vehicleparts/axis/ship/S = ship
 	var/heading_word = (!istype(S) || S.heading_known()) ? dir2text(ship.dir) : "No compass aboard"
@@ -125,6 +127,10 @@
 		if (wheel_set_rudder(user, href_list["set_rudder"]))
 			spamtimer = max(spamtimer, world.time + 5)
 	if (href_list["set_reversed"])
+		// Only an engine backs her: a ship under sail alone cannot go astern.
+		if (!reversed && !ship.engine)
+			to_chat(user, SPAN_WARNING("A ship under sail alone cannot go astern."))
+			return
 		if (!reversed)
 			to_chat(user, "You reverse the [ship].")
 			spamtimer = world.time + 20
