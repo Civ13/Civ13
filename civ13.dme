@@ -2357,6 +2357,7 @@
 #include "code\modules\naval\hull_ports.dm"
 #include "code\modules\naval\hull_pumps.dm"
 #include "code\modules\naval\hull_load.dm"
+#include "code\modules\naval\hull_list.dm"
 #include "code\modules\naval\hull_weight.dm"
 #include "code\modules\naval\hull_masts.dm"
 #include "code\modules\naval\hull_anchors.dm"

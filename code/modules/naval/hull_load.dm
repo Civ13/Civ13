@@ -98,7 +98,8 @@
 /datum/hull_ledger/proc/load_weight()
 	if (!carries_load())
 		return 0
-	return max(0, round(load - burden()))
+	// List and trim drag her too (hull_list.dm).
+	return max(0, round(load - burden())) + balance_drag()
 
 /// Returns the laden class of the hull: light, deep or over.
 /datum/hull_ledger/proc/laden()
@@ -138,13 +139,15 @@
 		return
 	var/weight = 0
 	var/rigged = 0
-	for (var/atom/movable/M in craft.body.aboard())
+	var/list/aboard = craft.body.aboard()
+	for (var/atom/movable/M in aboard)
 		weight += M.hull_load()
 		if (istype(M, /obj/structure/vehicleparts/movement/sail))
 			var/obj/structure/vehicleparts/movement/sail/S = M
 			if (S.sails && !S.broken)
 				rigged++
 	set_load(weight, rigged)
+	survey_balance(aboard) // where it sits: list and trim (hull_list.dm)
 
 // TRUE when a sail is pushing her now.
 /// Returns TRUE when the hull is under way with a ready sail.
@@ -163,6 +166,9 @@
 		return
 	if (!under_way())
 		survey_load()
+		return
+	// Listing, she ships water and can capsize (hull_list.dm).
+	if (step_list(seconds))
 		return
 	if (laden() == HULL_LADEN_OVER)
 		add_water((load - burden() * HULL_OVERLADEN) * HULL_SLOP_PER_TILE_MINUTE * seconds / 60)
@@ -188,6 +194,7 @@
 			. += ": <b>overladen</b>, weighing on her like [load_weight()] more tile\s of hull and shipping water under way."
 		else
 			. += "."
+	. += balance_text() // hull_list.dm
 	if (crank())
 		. += " <b>She is crank:</b> [masts] rigged mast\s want [round(ballast_wanted(), 0.1)] tile\s of weight low in her. Stone or cargo will do."
 

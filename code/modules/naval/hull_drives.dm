@@ -150,6 +150,7 @@
 			weight += M.hull_load()
 	if (weighs)
 		ledger.set_load(weight, rigged)
+		ledger.survey_balance(aboard) // list and trim (hull_list.dm)
 	return drives.len
 
 /datum/craft/max_speed()
