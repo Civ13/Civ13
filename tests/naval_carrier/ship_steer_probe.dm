@@ -24,6 +24,10 @@ var/naval_research_done = FALSE
 	return naval_research_done
 /mob/living/human/naval_probe/New()
 	return
+// Nobody has a client here: the probe's sailor walks as their own player.
+/mob/living/human/naval_probe/human_subtile_authority(client/owner)
+	return TRUE
+var/naval_sailing = FALSE
 // Nobody has a client here: a player is always near.
 var/naval_unwatched = FALSE
 /datum/vehicle_offset/axis/watched()
@@ -88,8 +92,27 @@ var/naval_runtime_error = FALSE
 	S.moving = TRUE
 	S.currentspeed = 0
 	naval_check(S.free_steer && S.steer_on() && S.rudder == 0, "she steers freely while she sails by pixels")
+	var/mob/living/human/naval_probe/sailor = new(locate(40, 11, 2))
+	sailor.human_subtile_enabled = TRUE
 	steer_sail(S, 10)
 	naval_check(S.steer_angle() == 0 && S.dir == NORTH && !S.steer_tilt && S.moving, "amidships she holds north ([S.steer_angle()], moving [S.moving])")
+	// A sailor walks across her deck while she sails: frames let them by on their open sides as a whole-tile step does.
+	steer_sail(S, 20)
+	naval_sailing = TRUE
+	spawn(0)
+		while (naval_sailing)
+			steer_sail(S, 1)
+			sleep(world.tick_lag)
+	var/obj/structure/vehicleparts/frame/under = locate(/obj/structure/vehicleparts/frame) in sailor.loc
+	var/list/sailor_from = steer_px(sailor)
+	var/list/deck_from = steer_px(under)
+	var/walked = sailor.human_subtile_travel(get_step(sailor, EAST), EAST, world.time + 4)
+	naval_sailing = FALSE
+	var/list/sailor_to = steer_px(sailor)
+	var/list/deck_to = steer_px(under)
+	var/across = (sailor_to[1] - sailor_from[1]) - (deck_to[1] - deck_from[1])
+	naval_check(walked && across == world.icon_size && sailor.step_y, "under way a sailor walks a tile across her deck ([across] px, offset [sailor.step_y], walked [walked], at [sailor.x],[sailor.y] from [S.x],[S.y], ox [S.offset_mover ? S.offset_mover.oy : null])")
+	qdel(sailor)
 
 	// ---- The rudder ----
 	naval_check(W && W.rudder_row() && W.wheel_set_rudder(null, 2) && S.rudder == 2 && S.rudder_text() == "Hard to starboard", "the helm panel puts the rudder hard to starboard")

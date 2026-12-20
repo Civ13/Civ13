@@ -2,7 +2,10 @@
 // with lakes, a river, roads, two runways, a powered localizer and three
 // aircraft that have flown for a minute, then writes the scope page the game
 // builds for it to radar_scope_page.html beside result.json. Opened in a
-// browser, that file is the scope as a player's window draws it. See README.md.
+// browser, that file is the scope as a player's window draws it. It then adds
+// a second station, a control tower console and a fourth aircraft, and writes
+// the tower's page to control_tower_page.html and Kestrel's TRAFFIC page
+// reading to traffic_reading.json. See README.md.
 /world
 	hub = ""
 	hub_password = ""
@@ -34,6 +37,10 @@ var/radar_scene_runtime_error = FALSE
 /obj/structure/ils/ils_powered()
 	return TRUE
 /obj/structure/radar_station/radar_party(mob/living/human/H)
+	return "scene"
+/obj/structure/control_tower/tower_powered()
+	return TRUE
+/obj/structure/control_tower/tower_party(mob/living/human/H)
 	return "scene"
 
 /proc/radar_scene_water(cx, cy, rx, ry)
@@ -144,6 +151,34 @@ var/radar_scene_runtime_error = FALSE
 		var/page = R.scope_page(null, R.scope_terrain_text())
 		radar_scene_check(findtext(page, "Kestrel") && findtext(page, "ILS 36"), "the page carries the contacts and the beam")
 		text2file(page, "radar_scope_page.html")
+
+		// The tower: a second station to the north-east, the console by the airfield and a
+		// fourth aircraft closing on Kestrel, all flown on for eight more sweeps.
+		var/obj/structure/radar_station/R2 = new(locate(128, 126, 1))
+		radar_scene_check(R2.switch_on(null), "the second station switches on")
+		var/obj/structure/control_tower/T = new(locate(97, 66, 1))
+		radar_scene_check(T.switch_on(null), "the tower console switches on")
+		var/obj/structure/vehicleparts/axis/aircraft/third = radar_scene_aircraft("Osprey", "elsewhere", 110, 103, WEST, AIRCRAFT_LOW)
+		radar_scene_transponder(third, 9)
+		for (var/i in 13 to 20)
+			radar_scene_move(ours, 96 - round(i * 0.9), 134 - i * 2)
+			radar_scene_move(other, 18 + i * 3, 70 + round(i / 4))
+			radar_scene_move(third, 110 - (i - 12) * 3, 103 - round((i - 12) / 2))
+			stray.forceMove(locate(101, 17 + i * 2, 1))
+			R.scope_record(R.radar_contacts())
+			R2.scope_record(R2.radar_contacts())
+		ours.flight_plan = list("to" = flight_plan_here(), "place" = "this land", "runway" = "ILS 36", "land" = NORTH, "tx" = 101, "ty" = 54, "legs" = list())
+		radar_scene_check(isnull(T.tower_send("land", "\ref[ours]", "ILS 36", "The controller")), "the tower clears Kestrel to land")
+		radar_scene_check(isnull(ours.traffic_answer("wilco", null)), "Kestrel answers")
+		var/list/wide = T.tower_data(null)
+		radar_scene_check(length(wide["c"]) == 4 && length(wide["m"]) == 2, "the tower's picture has all four aircraft and both masts")
+		var/tower_page = T.tower_page(null, T.tower_terrain_text())
+		radar_scene_check(findtext(tower_page, "Osprey") && findtext(tower_page, "Bound for ILS 36") && findtext(tower_page, "wilco"), "the tower page carries the contacts, the plan and the answer")
+		text2file(tower_page, "control_tower_page.html")
+		var/list/reading = ours.mfd_traffic()
+		radar_scene_check(length(reading["contacts"]) == 3 && reading["alert"] == 1 && reading["radar"] && reading["call"] == "Kestrel, cleared to land, ILS 36.", "Kestrel's TRAFFIC page has the three others, the warning and the call")
+		reading["pilot"] = 1
+		text2file(json_encode(reading), "traffic_reading.json")
 	catch(var/exception/e)
 		radar_scene_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = radar_scene_failures, "runtime_error" = radar_scene_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

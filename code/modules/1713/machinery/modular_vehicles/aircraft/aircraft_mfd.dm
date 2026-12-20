@@ -19,6 +19,9 @@
 //   legs; and the runways a plan can end on, here or lands away. Picking one
 //   reckons the trip and its fuel before it is set; a plan the tank will not
 //   cover needs a second press.
+// - TRAFFIC: the aircraft near her that answer her transponder, a warning
+//   when one is close at her height, and the last call from a control tower
+//   with keys for the pilot's answers (aircraft_traffic.dm).
 //
 // Anyone aboard may watch; only the pilot at the controls, with the key,
 // works them. Everything goes through the same procs as the control column,
@@ -34,8 +37,8 @@
 
 /obj/structure/vehicleparts/axis/aircraft/mfd_pages(mob/user)
 	if (istype(src, /obj/structure/vehicleparts/axis/aircraft/helicopter))
-		return list("FLIGHT", "ILS")
-	return list("FLIGHT", "ILS", "AUTO")
+		return list("FLIGHT", "ILS", "TRAFFIC")
+	return list("FLIGHT", "ILS", "AUTO", "TRAFFIC")
 
 /obj/structure/vehicleparts/axis/aircraft/mfd_usable(mob/user)
 	if (!isliving(user))
@@ -51,6 +54,8 @@
 			R = mfd_ils()
 		if ("AUTO")
 			R = mfd_auto(view)
+		if ("TRAFFIC")
+			R = mfd_traffic()
 		else
 			R = list()
 	R["pilot"] = mfd_pilot_ok(user)
@@ -139,6 +144,10 @@
 			flight_plan_apply(D, user, K[6])
 			view.set_setting("AUTO_pick", null)
 			return null
+		if ("answer")
+			if (page != "TRAFFIC")
+				return null
+			return traffic_answer(value, user)
 		if ("cancel")
 			if (page != "AUTO")
 				return null
@@ -225,6 +234,9 @@
 		W += list(list("STALL - THROTTLE UP", "#ff6060"))
 	if (up && highest_ground_ahead(ils_heading()) >= altitude)
 		W += list(list("TERRAIN AHEAD", "#ff6060"))
+	var/traffic = traffic_alert()
+	if (traffic)
+		W += list(list(traffic > 1 ? "TRAFFIC CLOSE" : "TRAFFIC NEAR", traffic > 1 ? "#ff6060" : "#ffc040"))
 	if (!engine)
 		W += list(list("NO ENGINE", "#ff6060"))
 	else if (!engine.on)
