@@ -30,7 +30,7 @@
 	var/obj/structure/vehicleparts/axis/ship/ship = null  // the frame ship following it.
 	var/turf/goal = null
 	var/list/points = null       // Turning points still ahead, nearest first.
-	var/mob/helmsman = null      // Who plotted it, shown it and told how it goes.
+	LAZY_VAR(/mob, helmsman)  // Who plotted it, shown it and told how it goes.
 	var/list/shown = null        // Images of the passage on the water, seen by the helmsman.
 	var/clearance = 1
 	var/best = null              // Fewest tiles to the next point since it was set.
@@ -42,7 +42,7 @@
 	unshow()
 	craft = null
 	ship = null
-	helmsman = null
+	SET_LAZY(helmsman, null)
 	return ..()
 
 // ---- Plotting ----------------------------------------------------------------
@@ -361,7 +361,7 @@
 	var/datum/sea_passage/P = new
 	P.craft = C
 	P.ship = S
-	P.helmsman = H
+	SET_LAZY_ON(P, helmsman, H)
 	P.goal = T
 	if (C && C.body)
 		P.clearance = max(1, round(C.body.length_tiles() / 2))
