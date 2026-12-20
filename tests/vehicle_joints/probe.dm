@@ -41,6 +41,13 @@ var/joint_runtime_error = FALSE
 /proc/joint_frame_at(x, y)
 	return locate(/obj/structure/vehicleparts/frame) in locate(x, y, 1)
 
+/// Returns a gangway deck on x, y that is not being deleted, or null.
+/proc/joint_live_deck(x, y)
+	for (var/obj/covers/repairedfloor/rope/boarding/gangplank/vehicle_boom/D in locate(x, y, 1))
+		if (!QDELETED(D))
+			return D
+	return null
+
 /proc/joint_checks()
 	for (var/x = 1, x <= world.maxx, x++)
 		for (var/y = 1, y <= world.maxy, y++)
@@ -109,6 +116,37 @@ var/joint_runtime_error = FALSE
 	joint_check(front.len == 3 && K.side_dir == NORTH, "a hinge on the front row folds the front row forward")
 	qdel(K)
 	qdel(rider)
+
+	// The extending gangway: a front-row frame runs straight out with a deck behind it.
+	var/obj/structure/vehicle_joint/piston/P = new(locate(5, 6, 1))
+	var/obj/structure/vehicleparts/frame/G = joint_frame_at(5, 6)
+	var/list/run = P.leaf_frames(A)
+	joint_check(run.len == 1 && run[1] == G && P.side_dir == NORTH, "a gangway on the front row runs its own frame forward")
+	var/obj/post = new /obj(locate(5, 8, 1))
+	post.density = TRUE
+	post.name = "post"
+	var/far = P.move_to("out 3 tiles")
+	joint_check(findtext(far, "post") && P.is_stowed(), "a post two tiles ahead keeps it from running out three ([far])")
+	why = P.move_to("out 1 tile")
+	joint_check(!why && G.loc == locate(5, 7, 1) && P.loc == locate(5, 7, 1) && A.joints_out == 1, "it runs out a tile, holding the car still ([why])")
+	var/list/decks = P.decks()
+	joint_check(decks.len == 1 && (locate(/obj/covers/repairedfloor/rope/boarding/gangplank/vehicle_boom) in locate(5, 6, 1)), "a deck fills the gap it left in the car's edge")
+	qdel(post)
+	why = P.move_to("out 3 tiles")
+	decks = P.decks()
+	joint_check(!why && G.loc == locate(5, 9, 1) && decks.len == 3 && A.joints_out == 1, "it runs on out to three tiles with three tiles of deck ([why], [decks.len] decks)")
+	why = P.move_to("out 2 tiles")
+	decks = P.decks()
+	var/stray = joint_live_deck(5, 8)
+	joint_check(!why && G.loc == locate(5, 8, 1) && decks.len == 2 && !stray, "drawing it in a tile takes up the deck it no longer needs")
+	why = P.move_to("drawn in")
+	var/left_deck = FALSE
+	for (var/y = 6, y <= 9, y++)
+		if (joint_live_deck(5, y))
+			left_deck = TRUE
+	joint_check(!why && G.loc == locate(5, 6, 1) && !left_deck && A.joints_out == 0, "drawn in, the frame is back and no deck is left")
+	joint_check(P.vehicle_group_apply("joint", TRUE) && P.position == "out 3 tiles", "a lever runs it all the way out")
+	joint_check(P.vehicle_group_apply("joint", FALSE) && P.is_stowed(), "and draws it all the way in")
 
 /proc/joint_run()
 	try
