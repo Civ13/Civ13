@@ -97,6 +97,7 @@ var/global/list/glide_jumping // lazy: thing = animate_movement to give back aft
 	A.pixel_x = rest_x - shift_x
 	A.pixel_y = rest_y - shift_y
 	animate(A, pixel_x = rest_x, pixel_y = rest_y, time = time, easing = easing)
+	craft_drawing_mob(A, time)
 	if (ismob(A))
 		var/mob/rider = A
 		var/client/C = rider.client
