@@ -936,6 +936,7 @@ var/aircraft_runtime_error = FALSE
 #include "taxi.dm"
 #include "weight.dm"
 #include "assembly.dm"
+#include "wing_fold.dm"
 #include "engine_start.dm"
 #include "crossing.dm"
 #include "building_impact.dm"
@@ -959,6 +960,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_taxi_checks()
 		aircraft_weight_checks()
 		aircraft_assembly_checks()
+		aircraft_wing_fold_checks()
 		aircraft_engine_start_checks()
 		aircraft_flight_endurance_checks()
 		huey_checks()

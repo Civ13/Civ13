@@ -25,7 +25,6 @@
 #define HABITAT_MODULE_RADIUS 2 // core to hull ring
 #define HABITAT_MODULE_SPACING 4 // docked cores share a wall
 #define HABITAT_DOCK_RANGE 6
-#define HABITAT_TICK_SECONDS 2
 #define HABITAT_SEA_OXYGEN_KPA 21
 #define HABITAT_SEA_INERT_KPA 79
 #define HABITAT_ROOM_C 20
@@ -81,12 +80,12 @@ var/global/list/habitat_cores = list()
 	if (C)
 		return C.air().breathable() && !C.flooded()
 	// No module: a station room (compartments.dm) may hold the air instead.
-	return compartment_breathable() ? TRUE : FALSE
+	return compartment_breathable(breather ? storey_of(breather) : 0) ? TRUE : FALSE
 
 /turf/floor/habitat/outside_ambient_c(mob/breather = null)
 	var/obj/structure/habitat_core/C = breather_core(breather)
 	if (!C)
-		var/room = compartment_temperature_c()
+		var/room = compartment_temperature_c(breather ? storey_of(breather) : 0)
 		return isnull(room) ? barren_ambient_c() : room
 	return C.flooded() ? C.outside_c() : C.air().temperature
 
@@ -140,11 +139,10 @@ var/global/list/habitat_cores = list()
 /obj/structure/habitat_core/New()
 	..()
 	habitat_cores |= src
-	processing_objects |= src
+	barren_hazards_clock()
 
 /obj/structure/habitat_core/Destroy()
 	habitat_cores -= src
-	processing_objects -= src
 	deck_support_lost()
 	ledger = null
 	return ..()
@@ -161,7 +159,23 @@ var/global/list/habitat_cores = list()
 			ledger.temperature = BARREN_AMBIENT_C
 		// Water on the floor leaves less room for the air.
 		ledger.resize(pocket_volume())
+	settle_air()
 	return ledger
+
+// Nothing ticks: reading the air (a breath, a gauge, a neighbour mixing)
+// settles it for the time since it was last read, in bounded steps.
+/// Brings the module's air up to date for the time owed since it was last settled.
+/obj/structure/habitat_core/proc/settle_air()
+	var/datum/habitat_ledger/L = ledger
+	var/seconds = L.owed_seconds()
+	if (!seconds)
+		return
+	L.settling = TRUE
+	var/occupants = breathers()
+	var/steps = L.owed_steps(seconds)
+	for (var/i in 1 to steps)
+		step_air(seconds / steps, occupants)
+	L.settling = FALSE
 
 /// Copies the air ledger's gas values back into the module's stored values.
 /obj/structure/habitat_core/proc/store_air()
@@ -290,13 +304,6 @@ var/global/list/habitat_cores = list()
 			if (H.stat != DEAD && on_module(H))
 				.++
 
-/obj/structure/habitat_core/process()
-	if (!clients.len)
-		return
-	if (!submerged())
-		barren_hazards_pulse()
-	step_air(HABITAT_TICK_SECONDS, breathers())
-
 // One bounded step: breathing, leaks and cooling, then water, then plants and
 // machines, then mixing through open hatches. Under water a breach floods
 // the module instead of venting its air (habitat_water.dm).
@@ -322,6 +329,7 @@ var/global/list/habitat_cores = list()
 		L.mix_with(N.air())
 		N.store_air()
 	store_air()
+	L.mark_settled()
 	return TRUE
 
 /obj/structure/habitat_core/examine(mob/user)
@@ -709,11 +717,35 @@ var/global/list/habitat_cores = list()
 	not_movable = FALSE
 	powerneeded = 5
 
+/obj/structure/life_support/New()
+	..()
+	compartment_machine_changed(get_turf(src), null, storey_fitting)
+
+/obj/structure/life_support/Destroy()
+	// Settle while the unit still stands and draws power, then the room looks for its units again.
+	settle_owner_module()
+	compartment_machine_changed(get_turf(src), src, storey_fitting)
+	return ..()
+
+/obj/structure/life_support/anchor_changed()
+	// Just unbolted: it works the time up to now. Just bolted: the time so far ran without it.
+	compartment_machine_changed(get_turf(src), anchored ? null : src, storey_fitting)
+	return ..()
+
+/// Brings the habitat module this unit stands in up to now, so the time before a change is worked out with or without it as it was.
+/obj/structure/life_support/proc/settle_owner_module()
+	var/turf/floor/habitat/T = get_turf(src)
+	if (!istype(T) || storey_fitting)
+		return
+	var/obj/structure/habitat_core/C = T.breather_core(null)
+	C?.air()
+
 /obj/structure/life_support/examine(mob/user)
 	..()
 	to_chat(user, SPAN_NOTICE(powersource ? "It is cabled to a power grid." : "Run a cable to it to power it."))
-	if (!istype(get_turf(src), /turf/floor/habitat))
-		to_chat(user, SPAN_WARNING("It only works inside a habitat module."))
+	var/turf/T = get_turf(src)
+	if (!istype(T, /turf/floor/habitat) && !(compartments_enabled() && compartment_of(src)))
+		to_chat(user, SPAN_WARNING("It only works inside a habitat module or a sealed room."))
 
 /// Returns TRUE when the life support unit has power.
 /obj/structure/life_support/proc/has_power()

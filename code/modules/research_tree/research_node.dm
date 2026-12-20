@@ -1202,6 +1202,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/vehicle_joint/hinge" = "wagons_ships",
 		"/obj/structure/vehicle_joint/piston" = "wagons_ships",
 		"/obj/structure/vehicle_joint/rotor" = "steam_power",
+		"/obj/structure/vehicle_joint/wing_fold" = "aviation_rocketry",
 		"/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle" = "steam_power",
 		"/obj/structure/replenishment_rig" = "wagons_ships",
 		// civil defence (civil_defence.dm)
@@ -1738,6 +1739,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/civ_generator/interconnector" = "sealed_habitats",
 		"/obj/structure/hull_ballast" = "sealed_habitats",
 		"/obj/structure/hull_dive_station" = "sealed_habitats",
+		"/obj/structure/hull_sonar_station" = "sealed_habitats",
+		"/obj/structure/reactor_desk" = "compact_reactors",
 		"/obj/structure/hull_periscope" = "sealed_habitats",
 		"/obj/structure/hull_sub_bay" = "sealed_habitats",
 		"/obj/structure/hull_sub_bay/moon_pool" = "sealed_habitats",

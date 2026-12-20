@@ -1,7 +1,8 @@
-"""Station Crew draft map generator. No runtime hooks; nothing selects this map.
+"""Station Crew map generator. The map is selected by name (station_crew).
 
-Writes maps/WIP/station_crew_levels.dmm: a draft orbital station for the
-planned "Station Crew" round mode, authored as five z-levels for review:
+Writes maps/EFT/station_crew.dmm: the orbital station for the "Station Crew"
+round mode (code/game/objects/map_metadata/station_crew.dm), authored as five
+z-levels:
 
   z1 Deck 1 - Engineering and Supply (thorium molten-salt reactor core)
   z2 Maintenance level A (its own storey between Deck 1 and Deck 2)
@@ -41,11 +42,13 @@ import maint  # noqa: E402
 from station_kit import H, LINKS, W  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-MAP_PATH = ROOT / "maps/WIP/station_crew_levels.dmm"
+MAP_PATH = ROOT / "maps/EFT/station_crew.dmm"
 
 
 def build_levels():
-    return [deck1.build(), maint.build_a(), deck2.build(), maint.build_b(), deck3.build()]
+    levels = [deck1.build(), maint.build_a(), deck2.build(), maint.build_b(), deck3.build()]
+    levels[0].outside(1, 1, "meta")  # the round mode (code/game/objects/map_metadata/station_crew.dm)
+    return levels
 
 
 def bare_report(L):

@@ -250,7 +250,7 @@ TRAFFIC = Tmpl("Space Traffic Control", """
 
 COMMS = Tmpl("Communications", """
 ############
-#RRR.uuu.bb#
+#RYR.uuu.bb#
 #^^^.......#
 #,,,,,,,,,,#
 #tat.F.T.dd#
@@ -259,7 +259,7 @@ COMMS = Tmpl("Communications", """
 #lp...xy..i#
 ###+=S######
 """, floor="tdarker", sign="s_shock", top="deskmic",
-    L={"R": "radioc", "u": "server2", "b": "backbone", "F": "table,fax", "T": "telex", "d": "uplink", "x": "sofa_l",
+    L={"R": "radioc", "Y": "commsc", "u": "server2", "b": "backbone", "F": "table,fax", "T": "telex", "d": "uplink", "x": "sofa_l",
        "y": "sofa_r"})
 
 # ---------------------------------------------------------------- east middle block
@@ -375,19 +375,19 @@ G......,,,.c#
 #p.....,,,.u#
 G..e.e.!!!..##
 =......!!!...X
-#i.e.e.!!!.s##
+#Z.e.e.!!!.s##
 #############
 """, floor="steel", door="gdoor",
-    L={"X": "airlock=Escape shuttle", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg"})
+    L={"G": "door=edoor", "Z": "bin,escdock", "X": "airlock=Escape shuttle", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg"})
 
 ESC_LOUNGE = Tmpl("Departure Lounge", """
 ##############
 G..xy.t.xy..m=
-=...........m=
+=..ooooooo..m=
 #p.>t<.>t<..w#
 #k.>t<.>t<..i#
 ##############
-""", floor="steel", door="gdoor", chair="bchair", rugs=[("blue", 2, 1, 10, 4)], L={"x": "sofa_l", "y": "sofa_r"})
+""", floor="steel", door="gdoor", chair="bchair", rugs=[("blue", 2, 1, 10, 4)], L={"x": "sofa_l", "y": "sofa_r", "o": "jl"})
 
 ESC_SUPPLY = Tmpl("Emergency Supplies", """
 ############

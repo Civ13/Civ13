@@ -123,6 +123,18 @@ Upper floors of buildings are storeys of the surface, not extra z-levels. Draw
 them on z-levels above the surface if that is easier, then fold them into storeys
 with the converter: see [Converting z-level maps to storeys](Storeys_Conversion.md).
 
+The depth of the sea is worked out from how far a tile lies from land. To set a
+trench, a ridge or a cave under the rock yourself, place a sea depth marker
+(`/obj/effect/sea_depth_marker`) on the surface z-level. It covers `width` tiles
+east and `height` tiles north from its own tile and sets, for each: `seabed` (the
+storey of the bottom, negative; `0` keeps the worked-out one), `ceiling` (the
+lowest storey of rock overhead; storeys from -1 down to it stay rock, so the
+water starts under it; `0` leaves the water open to the surface) and `salt`
+(`FALSE` for fresh water, read only with a `seabed`). A box with a `seabed` also
+works under land, which makes a flooded cave reached from the open water beside
+it. Where boxes overlap, the marker loaded last wins. Submarines cannot dive or
+run where their highest deck would not clear the rock.
+
 Older maps' building roof floors use a separate coordinate/pair-ID contract in
 [building levels](https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/objects/building_levels.dm).
 Runtime level growth also passes a world-grid budget. A small roof does not mean a

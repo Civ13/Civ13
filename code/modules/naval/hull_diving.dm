@@ -315,7 +315,8 @@
 
 /// Returns TRUE when the dive station can draw cable power.
 /obj/structure/hull_dive_station/proc/has_power()
-	return draw_cable_power()
+	// Water in her room shorts it (hull_electrics.dm).
+	return hull_breaker_closed() && draw_cable_power()
 
 /// Returns the hull ledger of the craft this station is aboard, or null.
 /obj/structure/hull_dive_station/proc/ledger()
@@ -330,6 +331,9 @@
 		return
 	to_chat(user, SPAN_NOTICE("Aboard the [L.craft.name].[L.dive_text()]"))
 	to_chat(user, SPAN_NOTICE(powersource ? "It is cabled to a power grid." : "Run a cable to it to refill her air bank under water."))
+	var/breaker = hull_breaker_text()
+	if (breaker)
+		to_chat(user, SPAN_WARNING(breaker))
 
 /obj/structure/hull_dive_station/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/sub_hull_plating))
@@ -372,8 +376,16 @@
 		to_chat(H, SPAN_WARNING("It serves no hull here. Build it on the deck of a commissioned hull."))
 		return
 	mfd_context_station_used(H, src) // context_mfd.dm: the context display follows a station worked
-	var/choice = WWinput(H, "The [L.craft.name]:[L.dive_text()]", name, "Cancel", list("Diving displays") + L.dive_controls() + "Cancel")
+	var/list/keys = list("Diving displays") + L.dive_controls()
+	if (breaker_tripped)
+		keys += "Reset the breaker"
+	var/choice = WWinput(H, "The [L.craft.name]:[L.dive_text()]", name, "Cancel", keys + "Cancel")
 	if (choice == "Cancel" || !within_reach(H, src) || H.stat != CONSCIOUS || ledger() != L)
+		return
+	if (choice == "Reset the breaker")
+		var/stuck = hull_breaker_reset(H)
+		if (stuck)
+			to_chat(H, SPAN_WARNING(stuck))
 		return
 	if (choice == "Diving displays")
 		var/shown = vehicle_mfd_open(H, src)

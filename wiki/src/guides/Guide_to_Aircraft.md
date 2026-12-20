@@ -350,6 +350,12 @@ The aircraft hangar also stores up to **2 planes** off the map. A plane in the h
 
 You need to hold the plane's key to hangar it and to roll it out. Examine the hangar to see which planes it holds. Cars go in a [vehicle garage](Guide_to_Crafting.md#vehicle-garage).
 
+### Folding wings
+
+A **wing fold** (6 aluminium, under logistics, with **Aviation & Rocketry**) folds a wide plane's outer wing up so it takes less room on a carrier deck or in a hangar bay. It works on the 5-section-wide planes (the twin-engine plane, the airliner and the jet fighter). Build it on the wing root, the section just in from a wing tip, and use it with an empty hand: **Fold the wing** pulls the pins for 3 seconds and folds the whole outer column (the wing tip, the tailplane and the open sections) up over the next column in. The plane has to be on the ground and stopped, and nothing may stand on the sections that fold. The landing gear at the folded corners moves in under the wing root.
+
+With a wing folded the plane can still taxi and turn, but it can't take off, and it can't be hangared or struck below until you choose **Spread the wing**. Spreading needs the tiles beside the plane clear. A lever can fold and spread it too.
+
 ## Towing a plane
 
 A plane on the ground can be towed like a car. Park it in line behind a truck or another vehicle, both facing the same way and standing still, within 2 tiles, and use a **rope** on the plane. It then rolls and turns wherever the tug goes, which is handy for pulling a plane out of a hangar bay or along a taxiway without starting its engine. The tug pulls the plane's weight too: a light plane is too heavy for a small car, so use a truck. A plane cannot take off while it is on a tow line, and a plane in the air cannot take one. Right-click either vehicle and choose **Cast Off Tow Line** to let go.

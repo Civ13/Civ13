@@ -83,16 +83,25 @@ class SmoothPulseContracts(unittest.TestCase):
     def test_called_for_every_accepted_pulse(self):
         self.assertIn('if (HUMAN_SUBTILE_SMOOTH_DRAW)\n\t\t\t\tactor.human_subtile_smooth_pulse(actual_x, actual_y, duration / pulse_count)', MODULE)
 
-    def test_switched_off_until_checked_in_the_real_client(self):
-        # Live Gaia drew the body offset without the camera offset (2026-11-11).
-        self.assertIn('#define HUMAN_SUBTILE_SMOOTH_DRAW 0', DEFINES)
+    def test_switched_on_after_the_real_client_check(self):
+        # Live Gaia drew the body offset without the camera offset (2026-11-11);
+        # the real-client check on 2026-12-20 found and fixed the cause.
+        self.assertIn('#define HUMAN_SUBTILE_SMOOTH_DRAW 1', DEFINES)
 
-    def test_parallel_animation_body_and_own_camera(self):
+    def test_body_and_own_camera_share_one_timeline(self):
         body = proc_body('human_subtile_smooth_pulse')
-        self.assertEqual(body.count('flags = ANIMATION_PARALLEL'), 2)
         self.assertIn('C.eye == src && !shakecamera', body)
-        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0', body)
-        self.assertIn('animate(C, pixel_w = 0, pixel_z = 0', body)
+        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = time)', body)
+        self.assertIn('animate(C, pixel_w = 0, pixel_z = 0, time = time)', body)
+        # Stacked parallel sequences drew the body several pixels off the camera.
+        self.assertNotIn('ANIMATION_PARALLEL', body)
+        # animate() sets pixel_w to 0 on the server at once: the camera must take
+        # the lag from the same locals as the body, never from the body's vars.
+        self.assertIn('C.pixel_w = draw_x', body)
+        self.assertIn('C.pixel_z = draw_y', body)
+        self.assertIn('pixel_w = draw_x', body)
+        self.assertNotRegex(body, r'C\.pixel_[wz] = pixel_[wz]')
+        self.assertLess(body.index('C.pixel_w = draw_x'), body.index('animate(C,'))
         # Scopes and dizziness own client pixel_x/pixel_y.
         self.assertNotIn('pixel_x', body)
         self.assertNotIn('pixel_y', body)

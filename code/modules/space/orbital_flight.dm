@@ -80,8 +80,8 @@
 	return ORBIT_VACUUM_C
 
 // There are no dust storms in orbit.
-/obj/structure/landed_lander/capsule/hazards_pulse()
-	return
+/obj/structure/landed_lander/capsule/rolls_hazards()
+	return FALSE
 
 // A capsule always keeps its retro-rockets for the flight home; a modular
 // rocket's capsule also needs a heat shield and parachutes (rocket_reuse.dm).

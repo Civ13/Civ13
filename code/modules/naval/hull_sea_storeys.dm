@@ -87,7 +87,14 @@ var/global/list/sea_dived_hulls
 			return C.ledger
 	return null
 
-/// Returns TRUE when a dived submarine fills storey on T: from her main deck's storey down to her lowest deck's.
+/// Returns TRUE when a hull's own deck floor (not sea water) lies on T at relative storey rel.
+/proc/sea_hull_deck_loft(turf/T, rel)
+	for (var/obj/structure/loft/P in T)
+		if (P.loc == T && !QDELETED(P) && P.storey == rel && !istype(P, /obj/structure/loft/sea_water))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when a dived submarine fills storey on T: from her lowest deck's storey up to her main deck's, and a roofed upper-deck room's storey on T.
 /proc/sea_dived_holds_storey(turf/T, storey)
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(T)
 	if (B && B.dive_storey == storey)
@@ -95,7 +102,12 @@ var/global/list/sea_dived_hulls
 	var/datum/hull_ledger/L = sea_dived_ledger_at(T)
 	if (!L)
 		return FALSE
-	return storey <= L.dive_storey && storey >= L.dive_storey + L.sea_lowest_deck()
+	if (storey > L.dive_storey)
+		// A roofed room on an upper deck, which keeps its own storey number above her main deck (hull_lockout.dm).
+		// Open deck on top of her is only a floor under the water.
+		var/rel = storey - L.dive_storey
+		return rel < L.sea_highest_deck() && sea_hull_deck_loft(T, rel) && sea_hull_deck_loft(T, rel + 1)
+	return storey >= L.dive_storey + L.sea_lowest_deck()
 
 // ---- Drawing ----
 
@@ -181,6 +193,10 @@ var/global/list/sea_dived_hulls
 			return "There is no deep water under her at [T.x],[T.y]."
 		if (seabed > lowest)
 			return "The bottom lies [-seabed] storey\s down at [T.x],[T.y]: too near for her to go [-target] storey\s down."
+		// Rock overhead a cave (storey_sea_authored.dm): her highest deck must clear it.
+		var/ceiling = sea_ceiling_storey(T)
+		if (ceiling && target + sea_highest_deck() >= ceiling)
+			return "Rock hangs [-ceiling] storey\s down at [T.x],[T.y]: too low over her decks."
 		if (target < -1 && sea_dived_holds_other(T, target, craft))
 			return "Something lies in the water at [T.x],[T.y]."
 	return null
@@ -233,10 +249,22 @@ var/global/list/sea_dived_hulls
 	craft.crew_message(SPAN_NOTICE("The [craft.name] trims down. She is [-dive_storey] storey\s under the surface, in [sea_zone_name(sea_zone_for_storey(dive_storey))]."))
 	return null
 
+/// Returns where rock overhead (storey_sea_authored.dm) would meet her highest deck with her main deck on storey, or null.
+/datum/hull_ledger/proc/sea_ceiling_refusal(storey)
+	var/top = sea_highest_deck()
+	for (var/turf/T in craft.body.cells())
+		var/ceiling = sea_ceiling_storey(T)
+		if (ceiling && storey + top >= ceiling)
+			return "Rock lies over her at [T.x],[T.y]. Take her out from under it first."
+	return null
+
 /// Brings her a storey up, or surfaces her from periscope depth. Returns null when she rose, else why not.
 /datum/hull_ledger/proc/sea_rise()
 	if (!dived || !dive_storey)
 		return "She is not dived."
+	var/rock = sea_ceiling_refusal(dive_storey + 1)
+	if (rock)
+		return rock
 	if (dive_storey >= -1)
 		return surface()
 	if (persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
@@ -257,6 +285,9 @@ var/global/list/sea_dived_hulls
 
 /// Returns why she cannot break the surface where she lies, or null: ice, or a ship over her.
 /datum/hull_ledger/proc/sea_surface_room()
+	var/rock = sea_ceiling_refusal(0)
+	if (rock)
+		return rock
 	for (var/turf/T in craft.body.cells())
 		if (istype(T, /turf/floor/beach/water/ice))
 			return "Ice covers the water over her at [T.x],[T.y]."
@@ -334,6 +365,8 @@ var/global/list/sea_dived_hulls
 
 /// Lifts a wreck that is pumped out a storey toward the surface, and lets her break it where the water over her is open. Returns TRUE.
 /datum/hull_ledger/proc/sea_wreck_rise()
+	if (sea_ceiling_refusal(dive_storey + 1))
+		return TRUE // pinned under the rock where she lies
 	if (dive_storey < -1)
 		dive_storey++
 		craft.sea_dived_redraw()
@@ -374,6 +407,10 @@ var/global/list/sea_dived_hulls
 		return "no deep water for her at [D.x],[D.y]"
 	if (seabed > dive_storey + sea_lowest_deck())
 		return "the bottom rising under her at [D.x],[D.y]"
+	// Rock overhead a cave (storey_sea_authored.dm).
+	var/ceiling = sea_ceiling_storey(D)
+	if (ceiling && dive_storey + sea_highest_deck() >= ceiling)
+		return "rock overhead at [D.x],[D.y]"
 	if (sea_dived_holds_other(D, dive_storey, craft))
 		return "something in the water at [D.x],[D.y]"
 	if (habitat_storey_in_way(D, dive_storey, dive_storey + sea_lowest_deck()))
@@ -383,7 +420,7 @@ var/global/list/sea_dived_hulls
 	// Swimmers over her and divers down at her depth are in her way.
 	var/lowest = dive_storey + sea_lowest_deck()
 	for (var/atom/movable/M in D)
-		if (M.loc == D && M.density && M.aloft_in != craft && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D) && storey_of(M) >= lowest)
+		if (M.loc == D && M.density && M.aloft_in != craft && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D) && storey_of(M) >= lowest && (!ceiling || storey_of(M) < ceiling))
 			return "[M.name] in the water at [D.x],[D.y]"
 	return null
 
@@ -413,6 +450,9 @@ var/global/list/sea_dived_hulls
 			return TRUE
 		// Out of a hull lying on the bottom into the water (storey_sea_works.dm).
 		if (sea_wreck_cross(here, dest))
+			return TRUE
+		// Out through an open lock-out door into the water (hull_lockout.dm).
+		if (sea_lockout_cross(here, dest))
 			return TRUE
 		to_chat(src, SPAN_WARNING("The sea presses on her hull all round. Surface her to go out on deck."))
 		return FALSE

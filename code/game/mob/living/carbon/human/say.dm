@@ -7,6 +7,12 @@
 
 	if (!message)
 		return
+	// ":e ..." talks on a department channel through a crew headset (crew_comms.dm).
+	var/datum/department/crew_channel = crew_channel_asked(message)
+	if (crew_channel)
+		message = trim_left(copytext(message, 3))
+		if (!message)
+			return
 	// Introductions and the [fn]/[ln]/[name] shorthand (recognition_speech.dm).
 	var/list/introduction = spoken_introduction(message)
 	message = fill_name_shorthand(message)
@@ -44,10 +50,11 @@
 		if (dd_hasprefix(normal_message_without_html, rp))
 			normal_message_without_html = copytext(normal_message_without_html, length(rp)+1, length(normal_message_without_html)+1)
 	pending_introduction = animalistic ? null : introduction
+	var/spoke
 	if (wolfman && howling)
-		..(normal_message, alt_name = alt_name, alt_message = normal_message_without_html, animal = animalistic, howl = TRUE, original_message = message_without_html)
+		spoke = ..(normal_message, alt_name = alt_name, alt_message = normal_message_without_html, animal = animalistic, howl = TRUE, original_message = message_without_html)
 	else
-		..(normal_message, alt_name = alt_name, alt_message = normal_message_without_html, animal = animalistic, howl = FALSE, original_message = message_without_html)
+		spoke = ..(normal_message, alt_name = alt_name, alt_message = normal_message_without_html, animal = animalistic, howl = FALSE, original_message = message_without_html)
 	pending_introduction = null
 
 	for (var/mob/living/simple_animal/complex_animal/dog/D in view(7, src))
@@ -61,6 +68,9 @@
 			if (RD.transmitter && RD.transmitter_on && (RD.check_power() || RD.powerneeded == 0))
 				RD.broadcast(message_without_html, src, verb)
 
+		// Only speech that was actually spoken (not muted, choked or unconscious) goes out.
+		if (crew_channel && spoke == TRUE)
+			crew_channel_send(src, crew_channel, message_without_html, verb)
 		for (var/obj/item/weapon/radio/PRD in range(1,src))
 			if (PRD.transmitter && PRD.transmitter_on)
 				if (PRD in contents)

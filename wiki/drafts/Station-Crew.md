@@ -1,0 +1,67 @@
+# Station Crew
+
+Station Crew is a round on a space station. You join a department, your department's head gives you a post, and the crew keeps the station running until the escape shuttle takes everyone home. Some of the crew are secretly working against the station.
+
+## Joining
+
+Pick a department job in the lobby. Each department has one head and a crew job:
+
+| Department | Head | Posts the head hands out |
+| --- | --- | --- |
+| Command | Captain | Bridge Officer, Traffic Controller |
+| Service | Head of Personnel | Bartender, Cook, Botanist, Janitor, Curator, Chaplain, Lawyer, Clown, Mime |
+| Security | Head of Security | Security Officer, Warden, Detective |
+| Engineering | Chief Engineer | Station Engineer, Reactor Operator, Atmospheric Technician |
+| Medical | Chief Medical Officer | Medical Doctor, Paramedic, Chemist, Virologist, Coroner |
+| Science | Research Director | Scientist, Roboticist, Xenobiologist |
+| Supply | Quartermaster | Cargo Technician, Salvage Technician, Shaft Miner |
+
+You arrive in the Departure Lounge on Deck 3 with your department's clothes, an ID badge and a headset.
+
+## Posts and tasks
+
+Your head gives you a post and tasks from a department console. If nobody gives you a post within six minutes, you take your first choice. When a head is missing, the Head of Personnel stands in, then the Captain. A head can do every job in their department.
+
+## ID badges and doors
+
+Doors with a card reader open for badges that carry the right access. Your badge gets your department's access, and heads get more. When your post changes, your badge is rewritten. The Head of Personnel and the Captain can write badges for anyone at an ID console; other heads write badges for their own department.
+
+## Headsets and computers
+
+- Start a message with **;** to talk to the whole crew.
+- Start it with **:** and a department's key to talk on that department's channel: **c** Command, **v** Service, **s** Security, **e** Engineering, **m** Medical, **n** Science, **u** Supply. You can only use your own department's channel. Heads also hear and use Command's channel, and the Captain uses every channel.
+- Every crew computer runs **Crew Manifest** (every department, its head and its crew) and **Messenger** (short messages to anyone in the crew; the person you write to hears a beep).
+
+## Air
+
+The station is a set of sealed rooms in open space. Each room keeps its own air. A hole to space vents the room it opens, and fire doors shut on their own when a room's pressure drops too low. Use an airlock's panel to cycle it before you go outside, and wear a pressure suit.
+
+## Departments at work
+
+- **Engineering** runs the thorium reactor that powers the station. See [Thorium Reactor](Thorium-Reactor.md).
+- **Supply** orders crates for the station's budget at the cargo console. A freighter brings them to the cargo pads, and goods left on the pads are sold.
+- **Science** earns research points by analysing samples. Points unlock better cargo crates.
+- **Security** keeps records at the security records console, holds prisoners with brig cell timers (one to thirty minutes), watches the station's cameras from the camera console and carries stun batons.
+
+## Alert levels
+
+| Level | Meaning | Who sets it |
+| --- | --- | --- |
+| Green | All clear. Work as normal. | Any head |
+| Blue | A known threat is aboard. Security may search people and rooms. | Any head |
+| Red | An emergency. Stay in your department unless told otherwise; security may use force. | The Captain |
+
+## The end of the shift
+
+The shift ends when the escape shuttle leaves.
+
+- Heads call or recall the shuttle at the **communications console**. The Captain can also make announcements there.
+- The shuttle arrives ten minutes after it is called, or five on red alert. A head can recall it until it is halfway here.
+- An hour into the shift the crew votes on calling the shuttle. At ninety minutes Central Command sends it, and that shuttle can't be recalled.
+- When the shuttle docks, the doors to the Escape Shuttle Dock on Deck 3 open. It leaves three minutes later. Everyone alive inside the dock escapes.
+
+After it leaves, everyone sees the end of shift report: who escaped, who was left behind, who died, and how the traitors did.
+
+## Traitors
+
+A few minutes into the shift, about one crew member in six may be made a traitor. Security and the Captain never are. A traitor gets goals such as killing someone or stealing something, and has to escape on the shuttle. Traitors know a few code phrases that other agents also know. Everything a traitor needs is in their notes.

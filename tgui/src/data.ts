@@ -153,6 +153,24 @@ export type ComputerData = {
   lan?: { hostname?: string; address?: number; fault?: string } | null;
   net?: ComputerNet | null; mail?: ComputerMail | null; chat?: ComputerChat | null; board?: ComputerBoard | null; factory?: ComputerFactory | null;
   dir?: ComputerDirectory | null; web?: ComputerWeb | null; market?: ComputerMarket | null; registry?: ComputerRegistry | null; smarthome?: ComputerSmartHome | null;
+  // The crew programs of a round map with a crew; they need no network. Each key is present only while its program is active.
+  manifest?: ComputerManifestDepartment[] | null; messenger?: ComputerMessenger | null;
+  // The traitor uplink of a Station Crew round, present only while it is the active program.
+  uplink?: ComputerUplink | null;
+};
+// One department of the crew: colour is a hex colour, head the head's name or null, and crew every member, the head included.
+export type ComputerManifestDepartment = {
+  id?: string; name?: string; colour?: string; head_title?: string; head?: string | null; crew?: { name?: string; post?: string; head?: Flag; present?: Flag }[];
+};
+// me is the viewer's crew name, or null when they are not crew. messages are the viewer's own, newest first.
+// messenger_send's reply comes back in status.
+export type ComputerMessenger = {
+  me?: string | null; contacts?: { name?: string; post?: string }[]; messages?: { from?: string; to?: string; text?: string; time?: string; mine?: Flag }[]; max_chars?: number;
+};
+// crystals is what the viewer can spend. category is free text and groups the items; affordable is 0 when cost is more than crystals.
+// uplink_buy takes an item's id and uplink_lock closes the uplink on this computer; each reply comes back in status.
+export type ComputerUplink = {
+  crystals?: number; items?: { id?: string; name?: string; desc?: string; category?: string; cost?: number; affordable?: Flag }[];
 };
 // The smart hubs this machine reaches. hub is the chosen hub's id and access the viewer's standing on it; devices are sent
 // only to residents and owners. A command is typed text; the hub's reply comes back in status.

@@ -154,15 +154,14 @@
 		step_delay /= max(0.1, speed)
 		if (d in cornerdirs)
 			step_delay *= ROOT2_FAST
-	// A body with no client keeps BYOND's automatic glide, which hops the tile
-	// in a frame or two and then stands still. Glide it over the step's delay,
-	// as a player's step does (human_subtile_update_visuals).
-	if (H && !H.client && !H.riding)
-		H.human_subtile_update_visuals(max(1, step_delay), d, null)
 	var/start_x = M.step_x
 	var/start_y = M.step_y
 	M.Move(n, d)
 	var/moved = get_turf(M) != old
+	// Dream Seeker does not glide a whole-tile step (glide_size is ignored), so
+	// a body with no client draws the step as a slide of its own (subtile_movement.dm).
+	if (moved && H && !H.client && !H.riding && get_dist(old, M) == 1)
+		H.human_tile_step_slide((M.x - old.x) * 32, (M.y - old.y) * 32, max(1, step_delay))
 	if (moved && H)
 		agent_walk_costs(H)
 		if (!H.stat && !H.buckled && !H.riding && !H.throwing && terrain_steep_step(old, n))

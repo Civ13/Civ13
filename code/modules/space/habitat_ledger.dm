@@ -9,16 +9,24 @@
 //
 // Rules from docs/space-settlement-roadmap.md:
 // - nothing here stores world.time; saved state is plain scalars;
-// - a ledger ticks only while the world has players: leaks and cooling run
-//   whether or not anyone is inside, breathing only for the people inside,
-//   and nothing runs while the world is empty, frozen or asleep;
-// - a late or delayed tick cannot replay a backlog (seconds are capped).
+// - nothing ticks: an owner settles its ledger when someone reads the air
+//   (owed_seconds), in bounded steps; leaks and cooling run whether or not
+//   anyone is inside, breathing only for the people inside;
+// - a late read cannot replay a backlog: at most HABITAT_CATCH_UP_SECONDS
+//   are settled at once and the rest is dropped, so an empty, frozen or
+//   asleep world does not run its air;
+// - the first read only starts the clock: a ledger has no earlier time to
+//   settle from (it is made, or loaded from a save, when first read), so the
+//   air stands as it was until then.
 //
 // Submarine compartments use one ledger each (submarine/flooding_controller.dm);
 // habitat modules arrive in phase 3.
 // ============================================================
 
 #define HABITAT_MAX_STEP_SECONDS 10
+// A read settles the air only once this many seconds are owed, and never more than the catch-up cap.
+#define HABITAT_SETTLE_MIN_SECONDS 2
+#define HABITAT_CATCH_UP_SECONDS 300
 #define HABITAT_MAX_VOLUME 4096
 #define HABITAT_MAX_PARTIAL_KPA 1000
 // Gameplay rates, not physiology: one breather turns this much oxygen into
@@ -43,6 +51,9 @@
 	var/co2 = 0
 	var/inert = 0
 	var/temperature = 20
+	// world.time the owner last settled this air (owed_seconds), and TRUE while it is settling.
+	var/tmp/settled_at = null
+	var/tmp/settling = FALSE
 
 /datum/habitat_ledger/New(new_volume = 1)
 	..()
@@ -141,6 +152,32 @@
 		temperature += (ambient - temperature) * loss
 	clamp_contents()
 	return TRUE
+
+// Event-driven settling: the owner asks how much time it owes when its air
+// is read, then runs its own step that many seconds in bounded steps
+// (owed_steps), with settling set so its own reads inside the step do not
+// settle again.
+/// Returns the seconds of air the owner owes since it last settled, capped, and marks it settled now. Returns 0 while settling, on the first read, or when too little time has passed.
+/datum/habitat_ledger/proc/owed_seconds()
+	if (settling)
+		return 0
+	if (isnull(settled_at))
+		settled_at = world.time
+		return 0
+	var/seconds = (world.time - settled_at) / 10
+	if (seconds < HABITAT_SETTLE_MIN_SECONDS)
+		return 0
+	settled_at = world.time
+	return min(seconds, HABITAT_CATCH_UP_SECONDS)
+
+/// Returns how many bounded steps settle seconds.
+/datum/habitat_ledger/proc/owed_steps(seconds)
+	return clamp(-round(-seconds / HABITAT_MAX_STEP_SECONDS), 1, round(HABITAT_CATCH_UP_SECONDS / HABITAT_MAX_STEP_SECONDS))
+
+/// Marks the air settled now: a step run by hand (a probe, an admin) counts as the time up to now.
+/datum/habitat_ledger/proc/mark_settled()
+	if (!settling)
+		settled_at = world.time
 
 /// Clamps the gas amounts and temperature to their allowed limits.
 /datum/habitat_ledger/proc/clamp_contents()

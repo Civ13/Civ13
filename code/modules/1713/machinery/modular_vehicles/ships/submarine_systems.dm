@@ -195,6 +195,9 @@
 	crew_message(SPAN_NOTICE("<b>PING.</b> [user] sends a sonar pulse:"))
 	for (var/line in sonar_lines())
 		crew_message(line)
+	// Sea animals hear it (storey_sea_life.dm).
+	if (storey_dived())
+		sea_noise(boat_turf(), SUB_SONAR_RANGE, dive_storey)
 	return TRUE
 
 // A blow to the hull (a mine, naval/naval_mines.dm) springs this many leaks.
