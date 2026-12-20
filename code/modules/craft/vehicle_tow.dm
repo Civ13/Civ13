@@ -20,6 +20,12 @@
 // is saved on the trailer (hitch_gap) and made again when the world loads,
 // so a parked rig stays coupled across saves.
 //
+// Fuel and power lines (Automobiles) can be run along any hitch. A fuel
+// transfer pump on either vehicle then draws from barrels and tanks on the
+// other (vehicle_fuel_feed.dm), and the two batteries even out as the
+// running one drives (vehicle_electrics.dm). The lines drop when the hitch
+// parts, and are saved with a drawbar coupling (hitch_lines).
+//
 // Everything here hooks the vehicle code by overriding its procs and calling
 // on to them, so the vehicle files stay as they are.
 // ============================================================
@@ -32,6 +38,7 @@
 	var/tmp/datum/vehicle_tow/tow_out    // the line to what this vehicle tows
 	var/tmp/datum/vehicle_tow/tow_in     // the line to what tows this vehicle
 	var/hitch_gap = 0                    // a trailer on a drawbar: tiles to its tug, saved; 0 for none
+	var/hitch_lines = FALSE              // a trailer on a drawbar: fuel and power lines run along it, saved
 
 /obj/structure/vehicleparts/axis/persistence_runtime_var(key)
 	return key == "tow_out" || key == "tow_in" || ..(key)
@@ -46,6 +53,7 @@
 	var/last_warning = 0
 	var/following = FALSE // The line is moving its own follower.
 	var/rigid = FALSE // A drawbar: it never snaps and lets the tug back up slowly.
+	var/lines = FALSE // Fuel and power lines run along the hitch.
 
 /datum/vehicle_tow/New(obj/structure/vehicleparts/axis/new_tug, obj/structure/vehicleparts/axis/new_towed, new_gap)
 	..()
@@ -62,6 +70,7 @@
 /datum/vehicle_tow/Destroy()
 	if (rigid && towed && towed.tow_in == src)
 		towed.hitch_gap = 0
+		towed.hitch_lines = FALSE
 	for (var/obj/structure/vehicleparts/axis/A in list(tug, towed))
 		var/still = (A.tow_out && A.tow_out != src) || (A.tow_in && A.tow_in != src)
 		if (!still)
@@ -91,6 +100,9 @@
 	var/turf/T = B ? get_turf(B) : null
 	if (reason && T)
 		T.visible_message(SPAN_WARNING(reason))
+	if (lines && T)
+		new /obj/item/coupling_lines(T)
+		lines = FALSE
 	if (give_rope && T)
 		if (rigid)
 			new /obj/item/vehicle_drawbar(T)
@@ -377,16 +389,54 @@
 	if (hitch_gap <= 0 || tow_in || QDELETED(src))
 		return
 	var/gap = hitch_gap
+	var/had_lines = hitch_lines
 	hitch_gap = 0
+	hitch_lines = FALSE
 	var/list/plan = tow_plan()
 	if (!plan || plan[2] != gap)
 		return
-	hitch_tow(plan[1], TRUE)
+	var/datum/vehicle_tow/line = hitch_tow(plan[1], TRUE)
+	if (line && had_lines)
+		line.lines = TRUE
+		hitch_lines = TRUE
 
 /// Schedules hitch_restore() once every vehicle of the save is in place (called from after_load()).
 /obj/structure/vehicleparts/axis/proc/hitch_restore_later()
 	if (hitch_gap > 0)
 		addtimer(CALLBACK(src, PROC_REF(hitch_restore)), 10)
+
+/// Returns the vehicles joined to this one by fuel and power lines.
+/obj/structure/vehicleparts/axis/proc/line_partners()
+	. = list()
+	if (tow_in && tow_in.lines && tow_in.tug && !QDELETED(tow_in.tug))
+		. += tow_in.tug
+	if (tow_out && tow_out.lines && tow_out.towed && !QDELETED(tow_out.towed))
+		. += tow_out.towed
+
+/// Runs fuel and power lines along this frame's vehicle's hitch, with L in H's hand.
+/obj/structure/vehicleparts/frame/proc/run_coupling_lines(obj/item/coupling_lines/L, mob/living/human/H)
+	var/datum/vehicle_tow/line = axis.tow_in || axis.tow_out
+	if (!line)
+		to_chat(H, SPAN_WARNING("\The [axis] is not hitched to anything. Couple it first, then run the lines along the hitch."))
+		return
+	if (line.lines)
+		to_chat(H, SPAN_WARNING("Fuel and power lines already run between \the [line.tug] and \the [line.towed]."))
+		return
+	H.visible_message(SPAN_NOTICE("[H] starts running fuel and power lines between \the [line.tug] and \the [line.towed]..."))
+	if (!do_after(H, 40, src) || QDELETED(line) || QDELETED(L) || L.loc != H || line.lines)
+		return
+	qdel(L)
+	line.lines = TRUE
+	if (line.rigid && line.towed)
+		line.towed.hitch_lines = TRUE
+	H.visible_message(SPAN_NOTICE("[H] runs fuel and power lines between \the [line.tug] and \the [line.towed]."))
+
+/obj/item/coupling_lines
+	name = "fuel and power lines"
+	desc = "A coiled fuel hose and a battery lead with clamps. Use it on two hitched vehicles to join them: a fuel transfer pump on either one draws from the barrels and tanks on the other, and their batteries even out while the running one drives. The lines drop when the hitch is cast off."
+	icon = 'icons/obj/machines/power.dmi'
+	icon_state = "coil"
+	w_class = ITEM_SIZE_NORMAL
 
 /// Returns text describing any tow line to or from this vehicle.
 /obj/structure/vehicleparts/axis/proc/tow_text()
@@ -395,6 +445,8 @@
 		lines += tow_in.rigid ? "A drawbar couples it to \the [tow_in.tug] ahead." : "A tow line runs from it to \the [tow_in.tug] ahead."
 	if (tow_out && tow_out.towed)
 		lines += "It tows \the [tow_out.towed]."
+	if (length(line_partners()))
+		lines += "Fuel and power lines run along the hitch."
 	return jointext(lines, " ")
 
 /obj/structure/vehicleparts/frame/examine(mob/user)
@@ -406,6 +458,9 @@
 /obj/structure/vehicleparts/frame/attackby(var/obj/item/I, var/mob/living/human/H)
 	if (istype(I, /obj/item/vehicle_drawbar) && axis && istype(H))
 		drawbar_hitch(I, H)
+		return
+	if (istype(I, /obj/item/coupling_lines) && axis && istype(H))
+		run_coupling_lines(I, H)
 		return
 	if (!istype(I, /obj/item/stack/material/rope) || !axis || !istype(H))
 		return ..()

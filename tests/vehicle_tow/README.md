@@ -16,3 +16,5 @@ It then starts a fresh action and hitches the replacement on purpose. No
 client connects. Casting off is exercised through `part()`.
 
 Drawbar (`tow_drawbar_checks`): a rigid hitch keeps its gap for saves; the rig rolls; it will not back up in second gear but does in the lowest, pushing the trailer with the gap holding; a blocked trailer holds the tug; uncoupling clears the gap; a saved gap couples again on load unless the trailer has moved; cast off drops the drawbar.
+
+Fuel and power lines (`tow_lines_checks`): lines along a drawbar join two vehicles; a fuel transfer pump on the tug draws from a drum on the tanker; batteries even out; a saved coupling comes back with its lines; cast off drops them.
