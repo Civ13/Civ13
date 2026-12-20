@@ -251,6 +251,13 @@ The vehicle has to be stopped to lower it, and it can't drive or turn while the 
 
 An **extending gangway** (8 iron, under logistics, with **Wagons & Ships**) runs one frame straight out from the vehicle's edge, like a boarding bridge, a ladder or an outrigger. Build it on a frame of the outer row: it runs out the front first, otherwise the open side. Use it and choose **Run it out 1, 2 or 3 tiles**, or **Draw it in**. A deck runs out behind the frame so people can walk across, over water too. Anything solid along the way stops it, and the vehicle can't drive or turn until it is drawn in. A lever runs it all the way out and draws it all the way in.
 
+A **vehicle crane** (16 iron) sits on a **crane turntable** (10 iron), both under logistics with **Steam Power**. Build the turntable on a frame of the vehicle, then the crane on the same tile, and load the crane with coal, charcoal or wood like a steam crane. Use the crane with an empty hand and choose **Lower the outriggers**: they stand out on both sides of the vehicle, so both tiles just past its sides need firm ground with nothing solid on them. The vehicle has to be stopped, and it can't drive or turn until you **Stow the outriggers** again. With the outriggers down, drag an unfastened object within 4 tiles onto the crane:
+
+- **Swing it aboard**: from the ground onto a clear tile of the vehicle.
+- **Set it down beside the vehicle**: from the vehicle onto clear ground.
+- **Swing it onto** another vehicle that is standing still.
+- **Raise or lower it one level** through open air, like any steam crane.
+
 ### Windows, holes and emergency exits
 
 - **Breaking the glass:** a vehicle's windows can be smashed with a weapon or tool on **harm intent**. From inside it takes about a second and a half, so passengers can always break out. From outside it takes about five seconds. The broken window is an opening you can climb through.
