@@ -734,11 +734,16 @@ var/global/list/habitat_cores = list()
 
 /// Brings the habitat module this unit stands in up to now, so the time before a change is worked out with or without it as it was.
 /obj/structure/life_support/proc/settle_owner_module()
-	var/turf/floor/habitat/T = get_turf(src)
-	if (!istype(T) || storey_fitting)
-		return
-	var/obj/structure/habitat_core/C = T.breather_core(null)
+	// habitat_core_of() finds a deck module by the unit's own storey as well as a ground one.
+	var/obj/structure/habitat_core/C = habitat_core_of(src)
 	C?.air()
+
+/// Brings whatever air this unit works on up to now: its habitat module or its sealed room.
+/obj/structure/life_support/proc/settle_owner_air()
+	settle_owner_module()
+	if (compartments_enabled())
+		var/datum/compartment/R = compartment_of(src)
+		R?.air()
 
 /obj/structure/life_support/examine(mob/user)
 	..()

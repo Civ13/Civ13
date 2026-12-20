@@ -104,9 +104,10 @@
 
 /// Returns the frequency radio destination heard origin's message on: the department channel a crew headset sent on, else destination's own frequency.
 /proc/radio_heard_freq(obj/item/weapon/radio/destination, obj/origin)
-	var/obj/item/weapon/radio/R = origin
-	if (istype(R) && R != destination && istext(R.freq) && radio_crew_channel_matches(destination, R.freq))
-		return R.freq
+	// Any transmitter counts: a headset, a handheld or a standing radio set to a department channel.
+	var/sent = (origin && origin != destination && ("freq" in origin.vars)) ? origin.vars["freq"] : null
+	if (istext(sent) && radio_crew_channel_matches(destination, sent))
+		return sent
 	return destination?.freq
 
 // ---------------------------------------------------------------- speaking

@@ -32,6 +32,9 @@
 	var/water = 0
 	var/reclaim_per_second = SPACE_RECYCLE_WATER_PER_SECOND // per occupant
 	var/reclaim_capacity = SPACE_RECYCLER_CAPACITY
+	// world.time of the settlement now being credited, and the seconds it has credited (credit_seconds).
+	var/tmp/credit_settled_at = -1
+	var/tmp/credit_used = 0
 
 /obj/structure/life_support/water_recycler/examine(mob/user)
 	..()
@@ -52,9 +55,19 @@
 		return FALSE
 	var/occupants = C ? C.breathers() : R.breathers()
 	if (occupants > 0)
-		water = min(reclaim_capacity, water + occupants * reclaim_per_second * seconds)
+		water = min(reclaim_capacity, water + occupants * reclaim_per_second * credit_seconds(seconds))
 	var/fed = C ? feed_electrolysers(C) : feed_room_electrolysers(R)
 	return fed > 0 || occupants > 0
+
+/// Returns how much of seconds earns water. Occupants are counted when the air is read, so one
+/// settlement credits at most HABITAT_CATCH_UP_SECONDS, as a module's does; someone revived or
+/// arriving in a long-unread room does not earn water for the time nobody breathed there.
+/obj/structure/life_support/water_recycler/proc/credit_seconds(seconds)
+	if (credit_settled_at != world.time)
+		credit_settled_at = world.time
+		credit_used = 0
+	. = clamp(HABITAT_CATCH_UP_SECONDS - credit_used, 0, seconds)
+	credit_used += .
 
 /// Moves recycled water into the electrolysers working on room R. Returns the amount moved.
 /obj/structure/life_support/water_recycler/proc/feed_room_electrolysers(datum/compartment/R)
@@ -252,6 +265,11 @@
 
 /obj/structure/life_support/electrolyser/fluid_receive(id, amount, data)
 	var/taken = min(amount, fluid_demand(id))
+	if (taken <= 0)
+		return 0
+	// The time before this water arrived ran on what the electrolyser held then.
+	settle_owner_air()
+	taken = min(amount, fluid_demand(id))
 	if (taken <= 0)
 		return 0
 	water += taken
