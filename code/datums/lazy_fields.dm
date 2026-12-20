@@ -186,7 +186,7 @@
 		at = at.loc
 	return FALSE
 
-/// What the saver writes for owner.vars[field] = value: the value itself, or a lazy reference when
+/// What the saver writes for the owner's field holding value: the value itself, or a lazy reference when
 /// value is a movable outside owner. Fields declared with LAZY_VAR never reach here (not saved).
 /proc/lazy_ref_guard(datum/owner, field, value)
 	if (!istype(value, /atom/movable))
@@ -199,7 +199,7 @@
 	lazy_ref_report().note(owner, field, A)
 	return lazy_ref(A)
 
-/// What the loader assigns to owner.vars[field] for a saved value: binds a lazy reference the
+/// What the loader assigns to the owner's field for a saved value: binds a lazy reference the
 /// guard wrote, and returns the live target or null.
 /proc/lazy_ref_guard_restore(datum/owner, field, value)
 	if (!istype(value, /datum/lazy_ref) || copytext(field, -4) == "_ref")
