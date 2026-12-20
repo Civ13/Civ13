@@ -60,6 +60,10 @@
 		// Constructors can render before the saved controller reference exists.
 		if (axis?.vehicle_type == "car") dir = axis.dir
 		update_icon()
+		// A folded wing section stands over its neighbour (vehicle_joints.dm).
+		if (wing_folded)
+			density = FALSE
+			layer = MOB_LAYER + 0.1
 		// A wreck left too long falls to scrap (vehicle_wrecks.dm).
 		wreck_decay_check()
 

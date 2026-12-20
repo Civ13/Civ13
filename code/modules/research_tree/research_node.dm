@@ -1202,6 +1202,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/vehicle_joint/hinge" = "wagons_ships",
 		"/obj/structure/vehicle_joint/piston" = "wagons_ships",
 		"/obj/structure/vehicle_joint/rotor" = "steam_power",
+		"/obj/structure/vehicle_joint/wing_fold" = "aviation_rocketry",
 		"/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle" = "steam_power",
 		"/obj/structure/replenishment_rig" = "wagons_ships",
 		// civil defence (civil_defence.dm)
