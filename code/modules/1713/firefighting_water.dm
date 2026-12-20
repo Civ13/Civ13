@@ -152,6 +152,7 @@
 			return FALSE
 		soak_blanket(user, S)
 		S.volume = max(0, S.volume - FIRE_BLANKET_SOAK_WATER)
+		S.sink_wake()
 		return TRUE
 	if (istype(A, /obj/item/weapon/reagent_containers))
 		var/obj/item/weapon/reagent_containers/RC = A

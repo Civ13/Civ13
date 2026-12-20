@@ -364,6 +364,7 @@
 	for (var/obj/structure/sink/S in supplies())
 		var/taken = min(amount, S.volume)
 		S.volume -= taken
+		S.sink_wake()
 		amount -= taken
 		if (amount <= 0)
 			return TRUE

@@ -170,6 +170,7 @@
 			return FALSE // let the sink say it is dry
 		if (soak(user, S))
 			S.volume = max(0, S.volume - FIRE_BEATER_WET_WATER)
+			S.sink_wake()
 		return TRUE
 	if (istype(A, /obj/item/weapon/reagent_containers))
 		var/obj/item/weapon/reagent_containers/RC = A
