@@ -94,6 +94,7 @@ REVIEWED = {
     'last_preview': 'declared var/tmp on the ship\'s draught (ship_designer.dm): a summary rate limit, never saved',
     'stopped_until': 'football map mode is not persistent',
     'round_deadline': 'extraction raid instances are not persistent',
+    'boat_deadline': 'Deep Crew boat vote fallback; the mode is never persistent',
     'next_checkpoint': 'extraction raid instances are not persistent',
     'npc_corpses': 'extraction raid instances are not persistent',
     'raid_items': 'extraction raid instances are not persistent',

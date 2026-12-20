@@ -19,8 +19,13 @@ separate submarine simulation.
 
 ## Round
 
-- The submarine is built when the map loads on `/obj/effect/deep_crew_sub_spawn`
-  (her south-west corner, bow north) by `deep_crew_build_sub()`: 7 x 15 steel
+- At the start of the round the crew votes for her boat (`deep_crew_boats()`:
+  the Patrol boat with a bow hull gun, or the Salvage boat, 7 x 17, with no
+  gun, two pairs of lock-outs and more diving gear; `vote.request_choices`,
+  60 seconds). With nobody to vote, or no ballot, she is the map's `boat`.
+- She is then built on `/obj/effect/deep_crew_sub_spawn` (the south-west
+  corner of a 15-tile boat; longer boats reach further south so her west door
+  meets the pier) by `deep_crew_build_sub()`. The Patrol boat is 7 x 15 steel
   plating under concrete slabs, watertight bulkheads round the rim, a
   watertight door each side amidships (lock-outs while dived), tiller, diving
   station, sonar station, gunnery station and bow hull gun, reactor desk and
@@ -65,5 +70,4 @@ rock down to -3.
 - A Dream Seeker playtest with players.
 - Mode-only great hunters with nests (wave 1.3), Fable art for the SONAR and
   REACTOR pages, the hull gun and its slug.
-- Boat choice before the round and a crew vote (wave 6), PvP between two
-  crews, and retiring the SUBCOM13 mode after the playtest.
+- PvP between two crews, and retiring the SUBCOM13 mode after the playtest.

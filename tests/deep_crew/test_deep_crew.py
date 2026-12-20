@@ -80,8 +80,9 @@ class DeepCrewMap(unittest.TestCase):
         spawns = self.find('/obj/effect/deep_crew_sub_spawn')
         self.assertEqual(spawns, [build.SUB_ORIGIN])
         x0, y0 = build.SUB_ORIGIN
+        # Boats up to 17 long reach 2 tiles south of the marker (build_boat).
         for x in range(x0, x0 + 7):
-            for y in range(y0, y0 + 15):
+            for y in range(y0 - 2, y0 + 15):
                 atoms = self.grid[x, y]
                 self.assertIn(build.SEA, atoms, (x, y))
                 self.assertIn(build.SEA_AREA, atoms, (x, y))
@@ -141,14 +142,18 @@ class DeepCrewSource(unittest.TestCase):
             self.assertIn(f'title = "{title}"', self.mode)
         self.assertIn('allowed_maps = list(MAP_DEEP_CREW)', self.mode)
 
-    def test_hull_rows_are_seven_wide_and_fifteen_long(self):
-        rows = re.search(r'proc/deep_crew_sub_rows\(\)\n\treturn list\(\n(.*?)\)\n', self.mode, re.S).group(1)
-        rows = re.findall(r'"([^"]+)"', rows)
-        self.assertEqual(len(rows), 15)
-        self.assertTrue(all(len(r) == 7 for r in rows))
-        self.assertEqual(rows[7][0], 'D')
-        self.assertEqual(sum(r.count('T') for r in rows), 1)
-
+    def test_boats_are_seven_wide_with_one_tiller_and_lock_outs(self):
+        boats = re.findall(r'"([A-Z][a-z]+ boat)" = list\("desc" = "[^"]+", "rows" = list\((.*?)\)\)', self.mode, re.S)
+        self.assertEqual([name for name, _ in boats], ['Patrol boat', 'Salvage boat'])
+        for name, body in boats:
+            with self.subTest(boat=name):
+                rows = re.findall(r'"([^"]+)"', body)
+                self.assertTrue(all(len(r) == 7 for r in rows))
+                self.assertEqual(rows[7][0], 'D', 'the home pier meets the west door on row 8')
+                self.assertEqual(sum(r.count('T') for r in rows), 1)
+                tiles = len(rows) * 7
+                self.assertGreaterEqual(sum(r.count('B') for r in rows) * 40, tiles, 'a ballast tank per 40 tiles')
+                self.assertLessEqual(len(rows), 17, 'the spawn has room for 17 rows')
 
 if __name__ == '__main__':
     unittest.main()

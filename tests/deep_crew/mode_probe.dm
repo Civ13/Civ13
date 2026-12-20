@@ -204,6 +204,23 @@ var/crew_runtime_error = FALSE
 	crew_probe_check(M.missions_done == 4, "a ping near it finishes the survey")
 	crew_probe_check(findtext(north.board_text(), "Jobs done: 4"), "the board shows the jobs done")
 
+	// ---- The boats ----
+	var/obj/structure/hull_tiller/salvager = deep_crew_build_sub(locate(28, 3, 3), "Probe Salvage", "Salvage boat")
+	crew_probe_check(salvager && salvager.craft && salvager.craft.ledger.tiles == 119, "the salvage boat builds, 7 by 17 tiles")
+	if (salvager && salvager.craft)
+		var/datum/hull_ledger/SL = salvager.craft.ledger
+		var/guns = 0
+		var/lockers = 0
+		for (var/obj/O in salvager.craft.body.aboard())
+			if (istype(O, /obj/structure/hull_gun))
+				guns++
+			if (istype(O, /obj/structure/closet/crate/footlocker))
+				lockers++
+		crew_probe_check(!guns && lockers == 4 && isnull(SL.dive_refusal()), "with no gun and four lockers, and she may dive ([SL.dive_refusal()])")
+	M.boat_chosen("Salvage boat - whatever the ballot says")
+	crew_probe_check(M.boat == "Salvage boat" && !M.sub_built, "the vote's pick names her boat; with no spawn marker nothing is built")
+	M.sub_built = TRUE
+
 	// ---- The end ----
 	M.missions_done = M.missions_to_win
 	M.round_started = world.time

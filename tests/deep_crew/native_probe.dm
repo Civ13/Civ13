@@ -92,6 +92,12 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 		var/why = L.dive_refusal()
 		require(isnull(why), "she cannot dive at the pier: [why]")
 		require(count_of(M.aboard_spawn_turfs()) > 50, "crew spawn aboard")
+		var/pier_door = FALSE
+		for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T.craft.body.aboard())
+			if (D.dir == WEST && istype(get_step(D, WEST), /turf/floor/plating/concrete))
+				pier_door = TRUE
+		require(pier_door, "her west door does not meet the pier")
+		require(M.sub_built && M.boat == "Patrol boat", "with nobody to vote she is not the default boat")
 		pass("submarine", list("tiles" = L.tiles, "seabed" = sea_seabed_storey(get_turf(T))))
 
 		mark("wiring")

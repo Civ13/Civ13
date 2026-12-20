@@ -58,8 +58,9 @@ OUTPOSTS = {
              'hut': (266, 64, 275, 71), 'pier': ((261, 68), (257, 68)), 'submersible': (257, 67)},
 }
 
-# The submarine's south-west corner: she is 7 wide and 15 long, bow north,
-# her west door against the south pier's end (deep_crew_sub_rows()).
+# The submarine's south-west corner for a boat 15 long, bow north, her west
+# door against the south pier's end; longer boats reach further south
+# (deep_crew_boats(), build_boat()).
 SUB_ORIGIN = (46, 12)
 
 SITES = {

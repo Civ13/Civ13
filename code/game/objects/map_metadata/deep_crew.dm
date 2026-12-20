@@ -76,8 +76,10 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 /obj/effect/deep_crew_site/survey
 	kind = "survey"
 
-// The crew's submarine is built here when the map loads: this tile is her
-// south-west corner, bow to the north (deep_crew_build_sub).
+// The crew's submarine is built here once the crew has picked her at the
+// start of the round: this tile is the south-west corner of a 15-tile boat,
+// bow to the north; a longer boat reaches further south, so that her west
+// door (row 8 from the bow) always lies at the same spot (deep_crew_build_sub).
 /obj/effect/deep_crew_sub_spawn
 	name = "deep crew submarine"
 	icon = 'icons/mob/screen/effects.dmi'
@@ -90,47 +92,68 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 /obj/effect/deep_crew_sub_spawn/New()
 	..()
 	deep_crew_sub_marker = src
-	addtimer(CALLBACK(src, PROC_REF(build_sub)), 10)
-
-/// Builds the crew's submarine here unless she is already built.
-/obj/effect/deep_crew_sub_spawn/proc/build_sub()
-	var/obj/map_metadata/deep_crew/M = map
-	if (istype(M) && !M.sub_tiller && !QDELETED(src))
-		M.sub_tiller = deep_crew_build_sub(get_turf(src), M.sub_name)
 
 ///////////////////////////////The submarine//////////////////////////////////////////////
 
-// Her deck, bow (north) first, 7 wide and 15 long. Every tile is plated
-// and roofed with a concrete slab; the rim is watertight bulkheads.
+// The boats the crew may take out, by name: what the vote says of each, and
+// her deck, bow (north) first. Every tile is plated and roofed with a
+// concrete slab; the rim is watertight bulkheads. Boats are 7 wide (the
+// cable run in deep_crew_wire_sub needs the bow's middle tile on an odd
+// column) and need a ballast tank for every 40 tiles.
 // # bulkhead   D watertight door in the rim (a lock-out while dived)
 // G hull gun on the bow bulkhead, facing out
 // . deck       T tiller      V diving station   S sonar station
 // U gunnery station          R reactor desk     N naval reactor plant
 // B ballast tank             P sump pump        L stores locker
 // K crew bunk  M medical locker
-/proc/deep_crew_sub_rows()
+/proc/deep_crew_boats()
 	return list(
-		"###G###",
-		"#S.U.V#",
-		"#..T..#",
-		"#K...K#",
-		"#K...K#",
-		"#.....#",
-		"#B...B#",
-		"D.....D",
-		"#..B..#",
-		"#.....#",
-		"#.R.N.#",
-		"#.....#",
-		"#L.P.M#",
-		"#.....#",
-		"#######")
+		"Patrol boat" = list("desc" = "7 by 15 tiles: a hull gun in her bow and a gunnery station, one stores locker.", "rows" = list(
+			"###G###",
+			"#S.U.V#",
+			"#..T..#",
+			"#K...K#",
+			"#K...K#",
+			"#.....#",
+			"#B...B#",
+			"D.....D",
+			"#..B..#",
+			"#.....#",
+			"#.R.N.#",
+			"#.....#",
+			"#L.P.M#",
+			"#.....#",
+			"#######")),
+		"Salvage boat" = list("desc" = "7 by 17 tiles: no gun, two pairs of lock-out doors, three stores lockers of diving gear and two pumps.", "rows" = list(
+			"#######",
+			"#S.T.V#",
+			"#.....#",
+			"#K...K#",
+			"#K...K#",
+			"#.....#",
+			"#B...B#",
+			"D.....D",
+			"#..B..#",
+			"#.....#",
+			"#L...L#",
+			"D.....D",
+			"#.R.N.#",
+			"#.....#",
+			"#L.P.P#",
+			"#....M#",
+			"#######")))
+
+/// Returns the deck rows of the boat called name, or the first boat's.
+/proc/deep_crew_sub_rows(name = null)
+	var/list/boats = deep_crew_boats()
+	var/list/B = boats[name] || boats[boats[1]]
+	return B["rows"]
 
 /// Builds the crew's submarine with her south-west corner on origin, commissions her and returns her tiller, or null.
-/proc/deep_crew_build_sub(turf/origin, hull_name = "Deep Crew submarine")
+/proc/deep_crew_build_sub(turf/origin, hull_name = "Deep Crew submarine", boat = null)
 	if (!origin)
 		return null
-	var/list/rows = deep_crew_sub_rows()
+	var/list/rows = deep_crew_sub_rows(boat)
 	var/height = rows.len
 	var/width = length(rows[1])
 	var/list/cells = list()
@@ -384,7 +407,11 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	var/missions_to_win = 6
 	var/lives_per_crew = 3
 	var/sub_name = "Deep Crew submarine"
+	var/boat = "Patrol boat"           // the boat she is built as when nobody votes
+	var/boat_vote_time = 60 SECONDS
 	var/tmp/obj/structure/hull_tiller/sub_tiller
+	var/tmp/sub_built = FALSE
+	var/tmp/boat_deadline = 0
 	var/tmp/round_started = 0
 	var/tmp/round_deadline = 0
 	var/tmp/game_over = FALSE
@@ -406,7 +433,9 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	if (missions_done >= missions_to_win)
 		end_round("The crew has worked [missions_done] jobs for the outposts and met the season's contract.")
 		return
-	if (round_started && sub_lost())
+	if (!sub_built && boat_deadline && world.time >= boat_deadline)
+		build_boat(boat)
+	if (sub_built && sub_lost())
 		end_round("The [sub_name] is lost.")
 		return
 	if (world.time >= round_deadline)
@@ -423,10 +452,49 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 /obj/map_metadata/deep_crew/proc/start_round()
 	round_started = world.time
 	round_deadline = world.time + round_duration
-	if (!sub_tiller && deep_crew_sub_marker)
-		deep_crew_sub_marker.build_sub()
+	if (!sub_built)
+		begin_boat_choice()
 	refill_missions()
 	to_chat(world, "<font size=4>The season opens. [missions_to_win] jobs meet the contract; you have [round_duration / (1 MINUTE)] minutes.</font>")
+
+/// Lets the crew vote for the boat she is built as, or builds the default when nobody can vote.
+/obj/map_metadata/deep_crew/proc/begin_boat_choice()
+	var/list/boats = deep_crew_boats()
+	if (boats.len < 2 || !length(clients) || !vote)
+		build_boat(boat)
+		return
+	var/list/options = list()
+	for (var/name in boats)
+		var/list/B = boats[name]
+		options += "[name] - [B["desc"]]"
+	if (!vote.request_choices("Which submarine does the crew take out?", options, "the outpost", boat_vote_time, list(src, "boat_chosen"), TRUE))
+		build_boat(boat)
+		return
+	boat_deadline = world.time + boat_vote_time + 30 SECONDS
+	to_chat(world, "<font size=3>Vote for the submarine the crew takes out. She is built at the Saltmarsh pier when the vote ends.</font>")
+
+/// Vote result: builds her as the boat chosen (choice is "name - description"), or the default.
+/obj/map_metadata/deep_crew/proc/boat_chosen(choice)
+	if (istext(choice))
+		for (var/name in deep_crew_boats())
+			if (findtext(choice, "[name] - ") == 1)
+				boat = name
+	build_boat(boat)
+
+/// Builds her as the boat called name on the sub spawn marker, once.
+/obj/map_metadata/deep_crew/proc/build_boat(name)
+	if (sub_built || !deep_crew_sub_marker)
+		return
+	// Her west door (row 8 from the bow) meets the pier whatever her length.
+	var/turf/mark = get_turf(deep_crew_sub_marker)
+	var/list/rows = deep_crew_sub_rows(name)
+	var/turf/origin = mark ? locate(mark.x, mark.y + 15 - rows.len, mark.z) : null
+	sub_tiller = deep_crew_build_sub(origin, sub_name, name)
+	if (!sub_tiller)
+		return
+	sub_built = TRUE
+	boat_deadline = 0
+	to_chat(world, "<font size=3>The crew takes the [lowertext(name)] out. She lies at the Saltmarsh pier.</font>")
 
 /// Returns TRUE when the crew's submarine is gone or sinking.
 /obj/map_metadata/deep_crew/proc/sub_lost()
