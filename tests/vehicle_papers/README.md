@@ -121,3 +121,15 @@ vehicle, still moves fuelled with every seat taken.
     python3 tests/ecology_spawning/run_linux.py . tests/vehicle_papers/weights_probe.dm 600
 
 It expects `"failures": 0`.
+
+## Balance (`balance_probe.dm`)
+
+A native probe for `code/modules/craft/design_balance.dm`: bare frames
+balance in the middle and the note marks that tile, a car with its engine,
+tank and seat down one side is warned it can tip, a hull with cannon down
+one side lists to port, torpedo tubes down column 1 list a submarine to
+starboard, and an airship with her weight at the bow and her gas cells aft
+hangs bow-down. Every ready-made vehicle sheet, ship, submarine and airship
+draws no balance warning.
+
+    pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin <byond>/bin -Probe tests/vehicle_papers/balance_probe.dm

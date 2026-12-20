@@ -67,6 +67,28 @@ piece and tool of the ship's draught and every section, wall and fitting of
 the submarine sheet; `tests/ship_draught/test_design_checks.py` fails when a
 new part has no entry.
 
+## Balance
+
+`code/modules/craft/design_balance.dm` adds a balance check to the ship,
+submarine, vehicle sheet and airship sheet kinds. Each design gets a
+`balance()` proc that returns a `/datum/design_balance`: the weight-averaged
+grid position of everything drawn, from the same weights the design already
+totals. The check always adds a note naming the tile the centre of mass
+falls on, so the designer windows light it up as a marker, and warns when
+the weight sits badly:
+
+| Kind | Compared with | Warning |
+| --- | --- | --- |
+| Land vehicle sheet | Middle of the rectangle (its four corner wheels) | Over 15% of half the width to one side (tips in hard turns), or over 75% of half the length to one end |
+| Plane sheet | Middle of the span; mean row of the wing sections | Over 25% of half the span to one wing, or over 1 row ahead of or behind the wings |
+| Ship's draught (4+ tiles) | Middle of her own hull tiles (`buoyancy()`) | Over 15% of half her beam (lists), or over 25% of half her length (trims) |
+| Submarine sheet | Middle of her sections | Same as ships |
+| Airship sheet | Where her gas cells lift (`lift_centre()`), weighted by each cell's `max_lift` | Over half a tile off along or across |
+
+Balance is advice: it never adds an error, and built vehicles do not yet
+behave differently. `tests/vehicle_papers/balance_probe.dm` checks each kind
+and that the ready-made designs draw no balance warning.
+
 ## Tests
 
 - `tests/ship_draught/test_design_checks.py` (offline): every part described,
