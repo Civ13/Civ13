@@ -482,6 +482,25 @@ class SecurityContractTests(unittest.TestCase):
         act = re.search(r"/datum/agent_control/proc/perform_step\(.*?(?=\n/)", sources, re.S).group(0)
         self.assertIn('log_admin("AGENT [A.name]: character_act', act)
 
+    def test_actor_labels_audit_lines_only(self):
+        control = dm_source("agent_control.dm")
+        handle = re.search(r"/datum/agent_control/proc/handle\(.*?(?=\n/)", control, re.S).group(0)
+        # A transport field beside the token, cleaned, never read from args, cleared after each request.
+        self.assertIn('current_actor = agent_control_clean_actor(input["actor"])', handle)
+        self.assertEqual(2, handle.count("current_actor = null"))
+        self.assertNotIn('req["actor"]', control)
+        clean = re.search(r"/proc/agent_control_clean_actor\(value\).*?(?=\n/)", control, re.S).group(0)
+        self.assertIn("length(out) < 40", clean)
+        for proc in ("audit", "audit_read"):
+            body = re.search(rf"/datum/agent_control/proc/{proc}\(.*?(?=\n/)", control, re.S).group(0)
+            self.assertIn("agent_label(A)", body, proc)
+        label = re.search(r"/datum/agent_control/proc/agent_label\(.*?(?=\n/)", control, re.S).group(0)
+        self.assertIn("A == current_agent", label)
+        sent = []
+        client = agent.AgentClient("panel", "t" * 40, transport=lambda h, p, q, t: sent.append(q) or '{"ok": true, "result": {}}', actor="Val's phone")
+        client.request("status")
+        self.assertIn("actor=Val%27s+phone", sent[0])
+
     def test_queue_respects_cooldowns_and_limits(self):
         chars = dm_source("agent_characters.dm")
         wait_for = re.search(r"/datum/agent_character/proc/wait_for\(.*?(?=\n/)", chars, re.S).group(0)

@@ -64,6 +64,7 @@ var/global/list/agent_characters = list()
 	var/list/jobs = list()
 	var/next_job = 1
 	var/datum/agent_identity/current_agent
+	var/current_actor // who is behind the current request (the optional actor field), for the logs
 
 /// Reloads the settings and returns TRUE when at least one agent is configured.
 /datum/agent_control/proc/enabled()
@@ -259,6 +260,21 @@ var/global/list/agent_characters = list()
 		rank_rights = text2num(rank_rights)
 	return isnum(rank_rights) ? rank_rights : 0
 
+// The actor field is a transport field like request_id: a client that acts for a
+// person (the launcher's phone panel names the phone) puts it beside the token,
+// never in args. It only labels log lines and grants nothing.
+/// Returns the actor name cut to letters, digits, spaces and - _ . ' and 40 characters, or null.
+/proc/agent_control_clean_actor(value)
+	if (!istext(value))
+		return null
+	var/out = ""
+	for (var/i = 1, i <= length(value) && length(out) < 40, i++)
+		var/c = text2ascii(value, i)
+		if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 32 || c == 45 || c == 95 || c == 46 || c == 39)
+			out += ascii2text(c)
+	out = trim(out)
+	return length(out) ? out : null
+
 // Same-length comparison that does not stop at the first difference.
 /// Returns TRUE when the two tokens are identical, comparing every character.
 /proc/agent_control_token_matches(supplied, expected)
@@ -351,11 +367,13 @@ var/global/list/agent_characters = list()
 	// Transport metadata is never accepted from the action's JSON arguments.
 	req["_request_id"] = request_id
 	current_agent = A
+	current_actor = agent_control_clean_actor(input["actor"])
 	var/result
 	try
 		result = dispatch(action, A, req)
 	catch(var/exception/E)
 		current_agent = null
+		current_actor = null
 		if (istype(E))
 			if (E.name == "agent_control_error")
 				return error(E.desc ? copytext(E.desc, 1, findtext(E.desc, ":")) : "failed", copytext(E.desc, findtext(E.desc, ":") + 1), request_id)
@@ -363,6 +381,7 @@ var/global/list/agent_characters = list()
 			return error("runtime_error", "[E.name] ([E.file]:[E.line])", request_id)
 		return error("runtime_error", "[E]", request_id)
 	current_agent = null
+	current_actor = null
 	return respond(list("ok" = TRUE, "action" = action, "result" = result), request_id)
 
 // Raised inside actions; handle() turns it into {"ok": false}.
@@ -375,14 +394,18 @@ var/global/list/agent_characters = list()
 // Audit helpers. Mutating actions always reach the admin log.
 /// Logs an agent action to the admin log, and tells admins unless notify_admins is FALSE.
 /datum/agent_control/proc/audit(datum/agent_identity/A, action, detail, notify_admins = TRUE)
-	var/line = "AGENT [A.name]: [action][detail ? " - [detail]" : ""]"
+	var/line = "AGENT [agent_label(A)]: [action][detail ? " - [detail]" : ""]"
 	log_admin(line)
 	if (notify_admins)
 		message_admins(html_encode(line))
 
 /// Logs a read-only agent action to the game log without notifying admins.
 /datum/agent_control/proc/audit_read(datum/agent_identity/A, action, detail)
-	game_log("AGENT", "[A.name]: [action][detail ? " - [detail]" : ""]")
+	game_log("AGENT", "[agent_label(A)]: [action][detail ? " - [detail]" : ""]")
+
+/// The agent's name for logs, with the person behind the current request when the client named one.
+/datum/agent_control/proc/agent_label(datum/agent_identity/A)
+	return current_actor && A == current_agent ? "[A.name] ([current_actor])" : "[A.name]"
 
 // The action catalog. Keep in sync with tools/agent-control/catalog.py; the
 // offline test compares the two.
