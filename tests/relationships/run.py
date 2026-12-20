@@ -2,7 +2,7 @@
 
 Compiles the production game with normal startup disabled and checks bonds
 from talking, the pair gap, the faction and tavern doubles, the thresholds,
-grudges from clashing traits, friends nearby, grief on death, marriage and
+grudges from clashing traits, friends nearby, grief on death and
 the travel round trip.
 """
 import argparse

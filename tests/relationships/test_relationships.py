@@ -36,9 +36,10 @@ class Thresholds(unittest.TestCase):
         self.assertEqual(define('RELATIONSHIP_CHAT_GAP'), 600)
         self.assertEqual(define('RELATIONSHIP_CHAT_RANGE'), 1)
 
-    def test_words_put_spouse_and_grudge_first(self):
+    def test_grudge_first_and_no_marriage(self):
         body = REL[REL.index('/mob/living/human/proc/relationship_words(token)'):]
-        self.assertLess(body.index('return "spouse"'), body.index('return "grudge"'))
+        self.assertNotIn('spouse', REL)
+        self.assertNotIn('marry', REL)
         self.assertLess(body.index('return "grudge"'), body.index('return "kindred spirit"'))
 
 
