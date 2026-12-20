@@ -1550,7 +1550,10 @@ SUITES = {
         'paths': ('tests/vote_window/',), 'shared_paths': ('code/datums/vote.dm',)},
     # TDM servers vote only between team battle epochs; source projection, no BYOND runtime.
     'tdm_map_vote': {'files': ('tests/tdm_map_vote/test_tdm_epochs.py',),
-        'paths': ('tests/tdm_map_vote/',), 'shared_paths': ('code/processes/mapswap.dm',)},
+        'paths': ('tests/tdm_map_vote/',), 'shared_paths': ('code/processes/mapswap.dm',
+                                                         'code/modules/tdm_barracks/barracks_map_vote.dm',
+                                                         'code/datums/configuration.dm',
+                                                         'code/modules/tdm_barracks/battle.dm')},
     # Windows scheduled-task host control with a fake machine; no BYOND runtime.
     'gaia_host': {'files': ('tests/gaia_host/test_gaia_host.py', 'tests/gaia_host/test_shard_group.py',
                            'tests/gaia_host/test_fresh_world.py',

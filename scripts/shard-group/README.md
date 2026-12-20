@@ -129,6 +129,12 @@ Barracks every 10 seconds, and a frozen Barracks would hold those reports.
 - A `start` or `update` of the battle region builds the last voted map again
   (`rotation.json` state `ready` or `building`), or its configured `map` when
   there is none, so a rebuild after master moves keeps the voted map.
+- `"battle_fixed_map": "MAP_ID"` in the group config (for example
+  `THE_ART_OF_THE_DEAL`) runs that map every round: every region's config gets
+  `BATTLE_FIXED_MAP MAP_ID`, the battle holds no epoch or map vote and builds that
+  map on every start, update and round, and the Barracks offers no battle map
+  vote. It must be a map the battle could be voted onto. Remove the key and
+  restart to bring the votes back.
 
 ### One-step deploy (`group_deploy.py`)
 

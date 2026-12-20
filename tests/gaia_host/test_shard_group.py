@@ -693,6 +693,12 @@ class ShardGroupTests(unittest.TestCase):
             (state / 'rotation.json').write_text(json.dumps({'state': 'ready', 'map': 'HOTEL'}))
             surface = dict(region, kind='SURFACE')
             self.assertEqual('maps\\small\\tiny.dmm', shard_group.place_map(group, surface, path))
+            # A fixed battle map wins over the last vote and the configured map.
+            fixed = dict(group, battle_fixed_map='HOTEL')
+            (state / 'rotation.json').write_text(json.dumps({'state': 'ready', 'map': 'TINY'}))
+            self.assertEqual('maps\\1943\\hotel.dmm', shard_group.place_map(fixed, region, path))
+            (state / 'rotation.json').unlink()
+            self.assertEqual('maps\\1943\\hotel.dmm', shard_group.place_map(fixed, region, path))
 
     def test_compile_succeeded_tolerates_a_crash_after_a_clean_save(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1216,6 +1222,16 @@ class ShardGroupTests(unittest.TestCase):
         self.assertEqual(['ALLOWED_GAMEMODES ALL', 'SKIP_PERSISTENCE_SAVING'], path.read_text().splitlines())
         shard_group.region_mode_config({'persistent': True}, {'kind': 'SURFACE'}, path)
         self.assertIn('ALLOWED_GAMEMODES PERSISTENCE', path.read_text())
+
+    def test_fixed_battle_map_config(self):
+        self.refuse_config('battle_fixed_map must be a map id', battle_fixed_map='the art')
+        self.refuse_config('battle_fixed_map must be a map id', battle_fixed_map=8)
+        path = self.base / 'config.txt'
+        path.write_text('A 1\nBATTLE_FIXED_MAP KARAK\n')
+        shard_group.region_mode_config({'persistent': False, 'battle_fixed_map': 'THE_ART_OF_THE_DEAL'}, {'kind': 'BATTLE'}, path)
+        self.assertEqual(['A 1', 'BATTLE_FIXED_MAP THE_ART_OF_THE_DEAL'], path.read_text().splitlines())
+        shard_group.region_mode_config({'persistent': False}, {'kind': 'BARRACKS'}, path)
+        self.assertEqual(['A 1'], path.read_text().splitlines(), 'taking the key out brings the vote back')
 
     def test_persistent_config_without_saving(self):
         path = self.base / 'config.txt'
