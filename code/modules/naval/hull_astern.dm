@@ -63,3 +63,39 @@
 	crew_message(SPAN_WARNING("She loses sternway: nothing aboard can back her now."))
 	set_speed(VESSEL_SPEED_STOP)
 	return TRUE
+
+// ---- In irons and tacking (naval/points_of_sail.dm) -------------------------
+
+/// Returns TRUE when her sails drive her and nothing else does: no oars manned, no engine running.
+/datum/craft/proc/sails_only()
+	var/sails = FALSE
+	for (var/datum/craft_drive/D in drives)
+		if (!D.ready())
+			continue
+		if (!istype(D, /datum/craft_drive/fitted/sail))
+			return FALSE
+		sails = TRUE
+	return sails
+
+/// Returns TRUE when her course lies within SAIL_NO_GO_ANGLE of the wind.
+/datum/craft/proc/in_irons()
+	var/turf/at = body ? body.origin() : null
+	return point_of_sail_angle(course_way_angle(), at ? weather_wind_dir_at(at) : null) == SAIL_POINT_BEATING
+
+/// Returns what her pace is multiplied by for the wind: in irons under sail alone she only drifts.
+/datum/craft/proc/course_irons_factor()
+	if (!sails_only() || !in_irons())
+		return 1
+	return 1 / SAIL_DELAY_BEATING
+
+/// Returns the course a tack brings her to: as far off the wind on its other side. Null when the wind is abaft the beam.
+/datum/craft/proc/tack_course()
+	var/turf/at = body ? body.origin() : null
+	var/wind = dir2angle(at ? weather_wind_dir_at(at) : wind_from_dir()) || 0
+	var/off = orbit_heading_delta(wind, course_angle())
+	if (abs(off) > 90)
+		return null
+	// Dead into the wind: fall off close-hauled to whichever side the rudder is already over to.
+	if (abs(off) < 1)
+		off = rudder < 0 ? 1 : -1
+	return orbit_heading_normal(wind - (abs(off) < SAIL_NO_GO_ANGLE + 5 ? (off > 0 ? 1 : -1) * (SAIL_NO_GO_ANGLE + 5) : off))

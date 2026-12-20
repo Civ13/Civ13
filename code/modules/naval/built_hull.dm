@@ -275,6 +275,9 @@
 	// Oars and engines can back her; sails alone cannot (hull_astern.dm).
 	if (craft.can_go_astern())
 		options.Insert(options.Find("All stop"), "Slow astern")
+	// Going about across the wind under sail (hull_astern.dm).
+	if (craft.course_free() && isnum(craft.tack_course()))
+		options.Insert(options.Find("Head north"), "Tack")
 	if (craft.anchored && craft.ledger?.weigh_time() > 0)
 		options.Insert(options.Find("Weigh anchor") + 1, "Weigh anchor with a shanty")
 	// The rudder, for a hull on a free course (hull_course.dm).
@@ -393,7 +396,7 @@
 	if (choice == "Grapple a ship" || choice == "Cast off the grapple" || choice == "Cut the grapple")
 		craft.grapple_menu(H, src)
 		return
-	if (craft.grapple && (choice in (list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Slow astern", "Head north", "Head east", "Head south", "Head west", "Refit the hull") + HULL_RUDDER_ORDERS)))
+	if (craft.grapple && (choice in (list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Slow astern", "Tack", "Head north", "Head east", "Head south", "Head west", "Refit the hull") + HULL_RUDDER_ORDERS)))
 		to_chat(H, SPAN_WARNING(craft.grapple_refusal()))
 		return
 	// Any ahead order ends going astern (hull_astern.dm).
@@ -404,6 +407,17 @@
 		if ("Half ahead") craft.set_speed(VESSEL_SPEED_HALF)
 		if ("Slow ahead") craft.set_speed(VESSEL_SPEED_SLOW)
 		if ("All stop") craft.set_speed(VESSEL_SPEED_STOP)
+		if ("Tack")
+			if (craft.anchored)
+				to_chat(H, SPAN_WARNING("Weigh anchor before going about."))
+				return
+			var/tack = craft.tack_course()
+			if (!isnum(tack))
+				to_chat(H, SPAN_WARNING("The wind is behind her: there is nothing to tack across."))
+				return
+			craft.steer_course(tack)
+			craft.crew_message(SPAN_NOTICE("[H] at the tiller: ready about! She goes about across the wind.[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
+			return
 		if ("Slow astern")
 			if (!craft.go_astern())
 				to_chat(H, SPAN_WARNING("She cannot go astern: [craft.last_refusal]."))

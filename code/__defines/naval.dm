@@ -53,15 +53,16 @@
 
 // Points of sail (naval/points_of_sail.dm): the angle between the bow and
 // where the wind blows from, and how many times longer a step under sail
-// takes there than on a beam reach. A square-rigged hull cannot point
-// straight into the wind, so heading upwind she beats: tacks across it at
-// close-hauled pace and makes good about a third of a beam reach.
+// takes there than on a beam reach. No sail drives her within
+// SAIL_NO_GO_ANGLE of the wind: there she is in irons, her sails luff and
+// she only drifts, so a ship bound upwind tacks across it close-hauled.
+#define SAIL_NO_GO_ANGLE 40
 #define SAIL_POINT_BEATING 0
 #define SAIL_POINT_CLOSE 45
 #define SAIL_POINT_BEAM 90
 #define SAIL_POINT_BROAD 135
 #define SAIL_POINT_RUNNING 180
-#define SAIL_DELAY_BEATING 3.5
+#define SAIL_DELAY_BEATING 12
 #define SAIL_DELAY_CLOSE 2.5
 #define SAIL_DELAY_REACH 1
 #define SAIL_DELAY_RUNNING 1.3

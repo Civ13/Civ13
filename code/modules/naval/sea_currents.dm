@@ -127,7 +127,7 @@ var/global/sea_current_phase = null
 	if (!course_free())
 		return 1
 	var/turf/T = centre()
-	return T ? sea_speed_factor(T, course_angle(), course_water_speed()) : 1
+	return (T ? sea_speed_factor(T, course_angle(), course_water_speed()) : 1) * course_irons_factor()
 
 // ---- Frame ships (naval/ship_free_steer.dm) ---------------------------------
 
