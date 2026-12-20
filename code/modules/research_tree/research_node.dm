@@ -1153,6 +1153,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/vending/sales/vending" = "assembly_line",
 		// --- automobiles (14) ---
 		"/obj/structure/cargo_hold" = "automobiles",
+		"/obj/item/coupling_lines" = "automobiles",
 		"/obj/structure/car_workshop" = "automobiles",
 		"/obj/structure/car_workshop/hangar" = "powered_flight",
 		"/obj/structure/car_workshop/airship_yard" = "lighter_than_air_flight",

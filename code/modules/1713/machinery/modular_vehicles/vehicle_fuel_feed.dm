@@ -5,7 +5,8 @@
 // her engine's tank to the store (vehicle_store.dm). When the engine's tank
 // runs below a quarter, the pump tops it up from barrels, drums and reserve
 // fuel tanks aboard holding a fuel the engine burns. Without a pump a crew
-// member refuels by hand, as before.
+// member refuels by hand, as before. Fuel and power lines along a hitch let
+// the pump draw from the vehicle hitched to her too (vehicle_tow.dm).
 //
 // The pump has no hand on it, so a barrel whose fitted lock holds gives it
 // nothing. It looks for fuel only when the tank is low, at most every
@@ -50,7 +51,11 @@
 	if (!fuel_pump_aboard())
 		return 0
 	. = 0
-	for (var/obj/O in vehicle_store())
+	// Fuel and power lines reach the stores of the vehicles hitched to her (vehicle_tow.dm).
+	var/list/sources = vehicle_store().Copy()
+	for (var/obj/structure/vehicleparts/axis/partner in line_partners())
+		sources |= partner.vehicle_store()
+	for (var/obj/O in sources)
 		if (O == E.fueltank || !O.reagents || !vehicle_store_open_to(O, null))
 			continue
 		for (var/F in E.fuels)
