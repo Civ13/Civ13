@@ -416,11 +416,11 @@
 	// Watching at another console already: that console lets go first, without resetting this view.
 	var/obj/structure/camera_console/other = user.using_object
 	if (istype(other) && other != src && other.watcher == user)
-		other.watcher = null
-		other.watching = null
+		SET_WEAK_ON(other, watcher, null)
+		SET_WEAK_ON(other, watching, null)
 		other.watch_from = null
-	watcher = user
-	watching = C
+	SET_WEAK(watcher, user)
+	SET_WEAK(watching, C)
 	watch_from = get_turf(user)
 	user.set_using_object(src)
 	user.reset_view(C)
@@ -434,8 +434,8 @@
 /// Ends the watch, showing message to the watcher.
 /obj/structure/camera_console/proc/stop_watching(message = "The picture cuts out.")
 	var/mob/living/user = watcher
-	watcher = null
-	watching = null
+	SET_WEAK(watcher, null)
+	SET_WEAK(watching, null)
 	watch_from = null
 	if (user)
 		// Only the console whose picture they see puts their view back.
