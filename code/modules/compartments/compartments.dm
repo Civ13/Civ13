@@ -151,9 +151,9 @@
 	var/datum/compartment/R = compartment_get(T, storey)
 	if (!R || R.gone)
 		return
-	R.leaving_unit = M
+	SET_WEAK_ON(R, leaving_unit, M)
 	R.settle()
-	R.leaving_unit = null
+	SET_WEAK_ON(R, leaving_unit, null)
 	R.machines = null
 
 /// Returns this room's air, settled to now.
