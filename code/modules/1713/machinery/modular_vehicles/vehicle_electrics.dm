@@ -153,7 +153,7 @@
 /obj/structure/vehicleparts/axis/proc/refresh_headlights()
 	var/powered = headlights_powered()
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		var/lit = powered && F.headlight == 1
+		var/lit = powered && F.headlight == 1 && !F.headlight_switched_off // switch: vehicle_part_groups.dm
 		if (lit == F.headlight_lit)
 			continue
 		F.headlight_lit = lit

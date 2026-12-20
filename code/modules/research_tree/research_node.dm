@@ -2488,6 +2488,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/tripwire_kit" = "basic_tools",
 		"/obj/structure/mechanism/lever" = "basic_tools",
 		"/obj/structure/mechanism/pull_cord" = "basic_tools",
+		"/obj/structure/vehicle_lever_board" = "basic_tools",
 		"/obj/item/mechanism_kit/pressure_plate" = "field_defenses",
 		"/obj/structure/rock_drop" = "field_defenses",
 		"/obj/structure/mechanism_pulley" = "resource_processing",

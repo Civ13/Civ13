@@ -2931,6 +2931,7 @@ RECIPE: /material/wood/,pet door,/obj/item/door_feature/pet_door,2,40,0,1,constr
 RECIPE: /material/wood/,wooden shutters,/obj/structure/simple_door/key_door/anyone/window_shutters,4,50,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,wooden trapdoor,/obj/item/trapdoor_kit,4,50,0,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,lever,/obj/structure/mechanism/lever,3,40,1,1,mechanisms,0,0,0,8,null
+RECIPE: /material/wood/,lever board,/obj/structure/vehicle_lever_board,4,40,1,1,mechanisms,0,0,0,8,null
 RECIPE: /material/wood/,pulley block,/obj/structure/mechanism_pulley,3,40,1,1,mechanisms,0,0,0,8,null
 RECIPE: /material/wood/,cam drum,/obj/structure/mechanism/cam_drum,6,100,1,1,mechanisms,0,0,0,8,null
 RECIPE: /material/copper/,relay,/obj/structure/mechanism_relay,3,60,1,1,mechanisms,0,0,0,8,null
