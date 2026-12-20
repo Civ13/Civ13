@@ -83,6 +83,8 @@ var/naval_runtime_error = FALSE
 	M.sun_mast_shadow_update()
 	var/atom/movable/holder = M.sun_shadow_drawer()
 	naval_check(holder && M.sun_shadow_shown && (M.sun_shadow_shown in holder.vis_contents), "by day her mast shows a shadow on what draws it ([holder], [M.loc])")
+	var/obj/structure/vehicleparts/frame/deck = locate(/obj/structure/vehicleparts/frame) in get_turf(holder)
+	naval_check(deck && M.sun_shadow_shown.layer > deck.layer && M.sun_shadow_shown.layer < M.layer, "on a frame ship the shadow is drawn over her deck frames, under her mast ([M.sun_shadow_shown.layer])")
 	naval_check(M in sun_mast_casters, "and joins the casters")
 	var/obj/effect/sun_tree_shadow/morning = M.sun_shadow_shown
 	sun_tree_angles = list(270, 20)

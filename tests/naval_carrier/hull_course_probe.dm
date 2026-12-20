@@ -139,6 +139,10 @@ var/naval_runtime_error = FALSE
 	var/obj/covers/plank = locate(/obj/covers) in locate(42, 31, 2)
 	var/obj/structure/railing/built/gunwale/rail = new(locate(42, 31, 2))
 	rail.dir = NORTH
+	var/obj/item/cargo = new(locate(42, 31, 2))
+	var/matrix/cargo_size = matrix()
+	cargo_size.Scale(2)
+	cargo.transform = cargo_size
 	P.offset_tick()
 	var/datum/vehicle_offset/hull/O = P.offset_mover
 	naval_check(O && P.course_tilt == 9 && plank.pixel_x && course_turned(plank), "she is drawn turned a third of 27 degrees, floors and all ([P.course_tilt])")
@@ -146,6 +150,8 @@ var/naval_runtime_error = FALSE
 	var/plank_scale = sqrt(PM.a * PM.a + PM.d * PM.d)
 	naval_check(abs(plank_scale - VEHICLE_TILT_SEAM_SCALE) < 0.001, "turned floors are drawn a touch larger so the seams overlap ([plank_scale])")
 	naval_check(course_turned(rail), "her gunwale turns with the floor, so her rails meet at the corners")
+	var/matrix/CM = cargo.transform
+	naval_check(course_turned(cargo) && abs(sqrt(CM.a * CM.a + CM.d * CM.d) - 2) < 0.001, "things on deck turn with her and keep their own size")
 	for (var/i = 1 to 160)
 		P.offset_tick()
 		if (P.turning_to)
@@ -155,7 +161,10 @@ var/naval_runtime_error = FALSE
 	P.offset_square()
 	naval_check(!plank.pixel_x && !plank.pixel_y && !course_turned(plank) && !P.course_tilt && P.course == 117, "squared, she is drawn square and keeps her course")
 	naval_check(!course_turned(rail) && !rail.pixel_x && !rail.pixel_y, "squared, her gunwale is drawn square again")
+	CM = cargo.transform
+	naval_check(!course_turned(cargo) && CM.a == 2 && CM.e == 2 && !cargo.pixel_x && !cargo.pixel_y, "squared, things on deck go back to how they were drawn")
 	qdel(rail)
+	qdel(cargo)
 
 	// ---- Past 45 degrees she comes about ----
 	P.set_rudder(2)

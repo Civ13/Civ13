@@ -44,9 +44,11 @@
 		var/lower = istype(BB) ? BB.lower_z() : 0
 		var/top = istype(BB) ? BB.top_z() : 0
 		for (var/client/C in clients)
-			var/turf/there = get_turf(C.mob)
-			if (there && (there.z == here.z || (upper && there.z == upper) || (top && there.z == top) || (lower && there.z == lower)) && get_dist(here, there) <= range)
-				watch_cached = TRUE
+			for (var/turf/there in vehicle_offset_view_turfs(C))
+				if ((there.z == here.z || (upper && there.z == upper) || (top && there.z == top) || (lower && there.z == lower)) && get_dist(here, there) <= range)
+					watch_cached = TRUE
+					break
+			if (watch_cached)
 				break
 	return watch_cached
 

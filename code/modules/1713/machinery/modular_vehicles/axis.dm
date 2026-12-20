@@ -1025,7 +1025,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 							M.forceMove(matrix_current_locs[dlocfind][1])
 							if (istype(M, /obj))
 								var/obj/O = M
-								if (!istype(O, /obj/structure/cannon))
+								// A railing runs along one side of its tile, so it turns with her instead of taking her facing.
+								if (istype(O, /obj/structure/railing))
+									O.dir = turn(O.dir, tdir == "left" ? 90 : -90)
+								else if (!istype(O, /obj/structure/cannon))
 									O.dir = dir
 								if (istype(O, /obj/structure/vehicleparts/frame))
 									var/obj/structure/vehicleparts/frame/FR = O

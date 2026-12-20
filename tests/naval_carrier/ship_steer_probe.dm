@@ -81,6 +81,8 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/vehicleparts/axis/ship/S = steer_ship(40, 10)
 	var/obj/structure/vehicleparts/shipwheel/W = locate(/obj/structure/vehicleparts/shipwheel) in locate(41, 10, 2)
 	S.anchor = FALSE
+	var/obj/structure/railing/built/gunwale/port_rail = new(locate(40, 12, 2))
+	port_rail.dir = WEST
 	for (var/obj/structure/vehicleparts/movement/sail/M in S.masts)
 		M.sails_on = TRUE
 	S.moving = TRUE
@@ -110,6 +112,7 @@ var/naval_runtime_error = FALSE
 		ticks++
 		steer_sail(S, 1)
 	naval_check(S.dir == EAST && !S.offset_turn && S.steer_angle() > 45 && S.steer_angle() < 70, "past 45 degrees her body makes its quarter turn at once ([S.dir], [S.steer_angle()], held [S.offset_turn])")
+	naval_check(!QDELETED(port_rail) && port_rail.dir == NORTH, "her port gunwale turns with her and runs along her port side again ([port_rail.dir])")
 
 	// ---- Amidships ----
 	S.set_rudder(0)

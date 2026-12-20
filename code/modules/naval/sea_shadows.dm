@@ -6,13 +6,20 @@
 // shadows, sun_shadows.dm), so a sailor who knows the hour can read the sun's
 // bearing off the deck. The shadow rides in the vis_contents of whatever
 // draws the mast (the mast itself on a deck, or the frame it is fitted to), so
-// it moves with the ship. Night takes it away.
+// it moves with the ship. Night takes it away. On a frame ship (the mast
+// stands on her frame's tile or is fitted to the frame) the shadow is
+// drawn just above the deck frames (SUN_MAST_DECK_SHADOW_LAYER): at the
+// ground shadow layer the frames, drawn on the same plane, would cover it.
 //
 // A mast joins the casters the first time it draws itself (update_icon calls
 // sun_mast_shadow_update), and every sun phase refreshes them all.
 // ============================================================
 
 var/global/list/sun_mast_casters // lazy (GLOBALS RULE)
+var/global/list/sun_mast_deck_shadows // lazy: ground shadow = the same shadow drawn over deck frames
+
+// Over a ship's deck frames (2.98), under her masts (2.99).
+#define SUN_MAST_DECK_SHADOW_LAYER 2.985
 
 /obj/structure/vehicleparts/movement/sail
 	var/tmp/obj/effect/sun_tree_shadow/sun_shadow_shown = null
@@ -41,6 +48,8 @@ var/global/list/sun_mast_casters // lazy (GLOBALS RULE)
 	var/obj/effect/sun_tree_shadow/want = null
 	if (holder && sun_tree_angles)
 		want = sun_silhouette_shadow_image(icon, icon_state, sun_tree_angles)
+		if (want && (holder != src || (locate(/obj/structure/vehicleparts/frame) in get_turf(holder))))
+			want = sun_mast_deck_shadow(want)
 	if (want == sun_shadow_shown && holder == sun_shadow_holder)
 		return FALSE
 	sun_mast_shadow_clear()
@@ -49,6 +58,17 @@ var/global/list/sun_mast_casters // lazy (GLOBALS RULE)
 		sun_shadow_shown = want
 		sun_shadow_holder = holder
 	return TRUE
+
+/// Returns the shadow I drawn over a ship's deck frames instead of on the ground under them.
+/proc/sun_mast_deck_shadow(obj/effect/sun_tree_shadow/I)
+	LAZYINITLIST(sun_mast_deck_shadows)
+	var/obj/effect/sun_tree_shadow/D = sun_mast_deck_shadows[I]
+	if (!D)
+		D = new /obj/effect/sun_tree_shadow(null)
+		D.appearance = I.appearance
+		D.layer = SUN_MAST_DECK_SHADOW_LAYER
+		sun_mast_deck_shadows[I] = D
+	return D
 
 /// Takes this mast's shadow off whatever showed it.
 /obj/structure/vehicleparts/movement/sail/proc/sun_mast_shadow_clear()
@@ -69,3 +89,5 @@ var/global/list/sun_mast_casters // lazy (GLOBALS RULE)
 		if (S.sun_mast_shadow_update())
 			.++
 		CHECK_TICK
+
+#undef SUN_MAST_DECK_SHADOW_LAYER

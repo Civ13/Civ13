@@ -138,6 +138,44 @@
 	..()
 	filters += filter(type = "alpha", render_source = "orbit_space")
 
+// Open vacuum has no lighting overlay (lighting_never, orbit_world.dm), and the
+// light-only plane draws every pixel nothing covers as opaque black. This lays
+// the cell a lighting overlay draws over open ground no lamp reaches across the
+// whole view, cut to where vacuum is drawn, so the sky shows through. Hulls and
+// floors keep their own lighting overlays, which are drawn over it.
+/obj/screen/orbit_sky/vacuum_light
+	icon = 'icons/effects/effects.dmi'
+	icon_state = "white"
+	screen_loc = "SOUTHWEST to NORTHEAST"
+	plane = LIGHTING_MASK_PLANE
+	layer = 12.9 // Under the lighting overlays (13).
+	blend_mode = BLEND_OVERLAY
+	mouse_opacity = 0
+	appearance_flags = RESET_COLOR | RESET_ALPHA
+	var/lit = null // The light it was last given, as text.
+
+/obj/screen/orbit_sky/vacuum_light/New()
+	..()
+	filters += filter(type = "alpha", render_source = "orbit_space")
+	relight()
+
+/// Gives it the daylight of now. Returns TRUE when that changed it.
+/obj/screen/orbit_sky/vacuum_light/proc/relight()
+	var/list/light = orbit_sky_edge_light()
+	if (!light)
+		if (isnull(lit))
+			return FALSE
+		lit = null
+		invisibility = 101
+		return TRUE
+	var/now = jointext(light, ",")
+	if (now == lit)
+		return FALSE
+	lit = now
+	invisibility = 0
+	color = light
+	return TRUE
+
 /obj/screen/orbit_compass
 	name = "heading"
 	icon = 'icons/mob/screen/orbit_sky_small.dmi'
@@ -399,6 +437,7 @@ var/global/orbit_sky_edge_lit = null
 	var/client/owner = null
 	var/obj/screen/orbit_sky/space_mask/space_mask
 	var/obj/screen/orbit_sky/master/master
+	var/obj/screen/orbit_sky/vacuum_light/vacuum_light
 	var/obj/screen/orbit_sky/stars/stars
 	var/obj/screen/orbit_sky/sun/sun
 	var/obj/screen/orbit_sky/limb/limb
@@ -424,6 +463,7 @@ var/global/orbit_sky_edge_lit = null
 	owner = C
 	space_mask = new()
 	master = new()
+	vacuum_light = new()
 	stars = new()
 	sun = new()
 	limb = new()
@@ -440,6 +480,7 @@ var/global/orbit_sky_edge_lit = null
 		qdel(S)
 	space_mask = null
 	master = null
+	vacuum_light = null
 	stars = null
 	sun = null
 	limb = null
@@ -452,7 +493,7 @@ var/global/orbit_sky_edge_lit = null
 
 /// Returns the screen objects of the backdrop.
 /datum/orbit_sky/proc/sky_parts()
-	return list(space_mask, master, stars, sun, body, limb, rocks)
+	return list(space_mask, master, vacuum_light, stars, sun, body, limb, rocks)
 
 /// Returns the screen objects of the compass.
 /datum/orbit_sky/proc/compass_parts()
@@ -478,8 +519,10 @@ var/global/orbit_sky_edge_lit = null
 	var/new_heading = orbit_heading_normal(ref["heading"])
 	var/new_drift = ref["drift"]
 	new_sunlit = new_sunlit ? TRUE : FALSE
+	// The vacuum's daylight follows the day like the lighting overlays beside it.
+	var/relit = vacuum_light ? vacuum_light.relight() : FALSE
 	if (new_mode == mode && new_heading == heading && new_drift == drift_heading && new_sunlit == sunlit && new_view == view)
-		return FALSE
+		return relit
 	var/first = isnull(heading)
 	if (first || new_view != view)
 		time = 0 // Nothing to turn from, or the sky is laid out again.
