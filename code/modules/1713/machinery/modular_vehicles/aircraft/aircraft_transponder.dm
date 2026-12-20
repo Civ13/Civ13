@@ -16,7 +16,7 @@
 
 /obj/item/aircraft_transponder
 	name = "aircraft transponder"
-	desc = "A small radio box that answers every radar sweep with the aircraft's type, height and speed. Use it on any section of a plane or helicopter to fit it. Without one, a radar sees the aircraft only as a bare blip."
+	desc = "A small radio box that answers every radar sweep with the aircraft's type, height and speed. Use it on any section of a plane or helicopter to fit it. Without one, a radar sees the aircraft only as a bare blip. Use it in your hand before fitting it to set its IFF code."
 	icon = 'icons/obj/device.dmi'
 	icon_state = "radio_transmitter"
 	w_class = ITEM_SIZE_SMALL

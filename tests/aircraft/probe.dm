@@ -945,6 +945,7 @@ var/aircraft_runtime_error = FALSE
 #include "radar.dm"
 #include "bailout.dm"
 #include "air_defence.dm"
+#include "gun_director.dm"
 #include "crossing_recovery.dm"
 #include "crossing_models.dm"
 #include "sky_combat.dm"
@@ -968,6 +969,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_crossing_checks()
 		aircraft_bailout_checks()
 		aircraft_air_defence_checks()
+		aircraft_gun_director_checks()
 		aircraft_crossing_recovery_checks()
 		aircraft_crossing_models_checks()
 		aircraft_sky_combat_checks()
