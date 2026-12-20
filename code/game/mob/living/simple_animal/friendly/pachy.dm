@@ -22,7 +22,6 @@
 	health = 140
 	maxHealth = 140
 	mob_size = MOB_MEDIUM
-	layer = 3.99
 	a_intent = I_HARM
 	herbivore = 1 //if it eats grass of the floor (i.e. goats, cows)
 	granivore = 1 //if it will be attracted to crops (i.e. rabbits, mice, birds)

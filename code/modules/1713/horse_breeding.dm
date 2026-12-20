@@ -81,7 +81,7 @@
 		mob_size = MOB_LARGE
 		meat_amount = initial(meat_amount)
 	icon_riding = "[icon_living]_riding"
-	cover_overlay = image("icon" = icon, "icon_state" = icon_riding, "layer" = 4.15)
+	cover_overlay = image("icon" = icon, "icon_state" = icon_riding, "layer" = RIDER_LAYER + 0.01)
 	if (stat != DEAD)
 		icon_state = icon_living
 	else

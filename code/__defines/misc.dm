@@ -29,6 +29,9 @@
 // Custom layer definitions, supplementing the default TURF_LAYER, MOB_LAYER, etc.
 #define DOOR_OPEN_LAYER 2.7		/// Under all objects if opened. 2.7 due to tables being at 2.6
 #define DOOR_CLOSED_LAYER 3.1	/// Above most items if closed
+/// A rider in the saddle: a hair over its mount, which stands on MOB_LAYER with every other creature. Creatures on one
+/// layer draw nearest-on-screen in front, whichever way the camera is turned (tests/probe_support/draw_order_check.py).
+#define RIDER_LAYER (MOB_LAYER + 0.01)
 #define LIGHTING_LAYER 11
 #define HUD_LAYER 20			/// Above lighting, but below obfuscation. For in-game HUD effects (whereas SCREEN_LAYER is for abstract/OOC things like inventory slots)
 #define OBFUSCATION_LAYER 21	/// Where images covering the view for eyes are put
