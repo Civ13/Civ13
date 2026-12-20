@@ -147,7 +147,9 @@ Most everyday goods can be shipped: clothing, guns (with their rounds), bags and
 
 ### Raiding a train
 
-Other parties in the yard can force a train's doors with weapons, kicks, gunfire or explosives, but **only while a member of the owning party is playing in the yard**. While the owners are away, the doors are sealed. A door gives way after enough damage (gunfire counts for half), then stays open; it is never destroyed. A member of the owning party secures a forced door again by hand.
+A train's doors have a **combination lock**. Party members who come to the door in its first two weeks remember the combination; after that, members tell it to each other and to anyone else who should get in. Anyone who knows it can open the door, and from inside it opens by hand.
+
+Other parties in the yard can force a train's doors with weapons, kicks, gunfire or explosives, but **only while a member of the owning party is playing in the yard**. While the owners are away, the doors are sealed. A door gives way after enough damage (gunfire counts for half), then stays open; it is never destroyed. Anyone can push a forced door shut again by hand.
 
 ## Raid worlds
 
