@@ -1725,6 +1725,12 @@ SUITES = {
             'tests/dagger_map/build_map.py', 'tests/dagger_map/build_raid_train.py',
             'code/game/objects/random.dm',
             'code/game/objects/effects/spawners/loot.dm', 'code/__defines/maps.dm', 'civ13.dme')},
+    # Generated Deep Crew map: DMM parse, sub spawn, outposts and sites, and
+    # the mode's define and jobs projected from source; no BYOND runtime.
+    'deep_crew': {'files': ('tests/deep_crew/test_deep_crew.py',),
+        'paths': ('tests/deep_crew/', 'maps/EFT/deep_crew.dmm',
+                  'code/game/objects/map_metadata/deep_crew.dm'), 'shared_paths': (
+            'code/__defines/maps.dm', 'code/processes/mapswap.dm', 'civ13.dme')},
     # Same-type duplicate overrides whose earlier body is dead; source scan of
     # code/, run by full and preflight sweeps (not per-file selection).
     'duplicate_overrides': {'files': ('tests/duplicate_overrides/test_duplicate_overrides.py',),

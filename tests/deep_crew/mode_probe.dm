@@ -1,0 +1,222 @@
+// Deep Crew round mode: her build and wiring, crew lives, mission board
+// jobs (code/game/objects/map_metadata/deep_crew.dm).
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 44
+	maxy = 26
+	maxz = 4
+	turf = /turf
+	visibility = 0
+	sleep_offline = FALSE
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+
+/world/Topic()
+	return null
+
+/client/New()
+	del(src)
+
+/mob/living/human/crew_probe/New()
+	return
+
+/obj/map_metadata/deep_crew/probe_fixture
+	building_levels = TRUE
+/obj/map_metadata/deep_crew/probe_fixture/New()
+	return
+/obj/map_metadata/deep_crew/probe_fixture/crew_key(mob/living/human/H)
+	return istype(H) ? "probe" : null
+
+var/crew_failures = 0
+var/crew_runtime_error = FALSE
+/proc/crew_probe_check(condition, label)
+	if (!condition)
+		crew_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	crew_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+/proc/crew_probe_world()
+	config = new
+	config.webhook_can_fire = FALSE
+	config.ToRban = FALSE
+	makeDatumRefLists()
+	GLOB.all_observable_events = list()
+	GLOB.moved_event = new /decl/observ/moved
+	GLOB.dir_set_event = new /decl/observ/dir_set
+	GLOB.name_set_event = new /decl/observ/name_set
+	GLOB.stat_set_event = new /decl/observ/stat_set
+	GLOB.nanomanager = new /datum/nanomanager
+	job_master = new /datum/controller/occupations()
+	ticker = new
+	ticker.current_state = GAME_STATE_PLAYING
+	processes.time_of_day = new
+	processes.weather = new
+	map = new /obj/map_metadata/deep_crew/probe_fixture
+	map.ID = MAP_NOMADS_CONTINENTAL
+	map.persistence = TRUE
+	map.times_of_day = list("Morning", "Evening")
+	times_of_day = map.times_of_day
+	season = "SUMMER"
+	time_of_day = "Evening"
+	game_id = "synthetic-deep-crew"
+	var/area/caribbean/nomads/semiarid/base = new
+	for (var/turf/T in world)
+		base.contents += T
+		T.ChangeTurf(T.z <= 2 ? /turf/wall/rockwall : (T.z == 3 ? /turf/floor/beach/water/deep/saltwater : /turf/sky/building), FALSE, FALSE)
+	initialize_persistence_zones()
+	map_storage.record_compiled_dimensions()
+	hull_ledger_timer_off = TRUE
+	crew_probe_check(sea_storey_diving_on() && sea_storey_seabed_cell(locate(4, 4, 3)) && building_open_turf(locate(4, 4, 4)), "deep water storeys lie under the sea")
+
+
+
+// A 5x5 steel hull: every tile plated and under a concrete slab, the rim
+// watertight bulkheads round a 3x3 compartment.
+
+/mob/living/human/crew_probe/movement_delay()
+	return 1
+
+/proc/crew_probe_outpost(area_type, x1, y1, x2, y2)
+	var/area/A = new area_type
+	for (var/turf/T in block(locate(x1, y1, 3), locate(x2, y2, 3)))
+		T.ChangeTurf(/turf/floor/plating, FALSE, FALSE)
+		A.contents += T
+	return new /obj/structure/deep_crew_board(locate(x1, y1, 3))
+
+/proc/crew_probe()
+	crew_probe_world()
+	var/obj/map_metadata/deep_crew/M = map
+	crew_probe_check(map_part_family_on("hull_guns"), "the mode turns the hull guns on")
+
+	// ---- Her build ----
+	var/turf/origin = locate(5, 4, 3)
+	var/obj/structure/hull_tiller/H = deep_crew_build_sub(origin, "Probe Sub")
+	crew_probe_check(H && H.craft && H.craft.ledger, "her hull builds and commissions")
+	if (!H || !H.craft)
+		return
+	M.sub_tiller = H
+	var/datum/craft/C = H.craft
+	var/datum/hull_ledger/L = C.ledger
+	crew_probe_check(L.tiles == 105, "she is 7 by 15 tiles ([L.tiles])")
+	crew_probe_check(L.ballast() >= L.tiles && L.dive_station(), "her ballast trims her and she has a diving station ([L.ballast()])")
+	crew_probe_check(isnull(L.unsealed_spot()), "she is sealed")
+	var/obj/structure/hull_sonar_station/sonar = locate() in locate(6, 17, 3)
+	var/obj/structure/engine/external/steam/nuclear/plant = locate() in locate(9, 8, 3)
+	var/obj/structure/hull_gun/gun = locate() in locate(8, 18, 3)
+	crew_probe_check(sonar && plant && gun && plant.core_loaded, "her sonar, loaded reactor plant and bow gun stand where drawn")
+	var/list/seen = list()
+	var/list/todo = list()
+	if (sonar && istype(sonar.powersource, /obj/structure/cable))
+		todo += sonar.powersource
+	var/reached_plant = FALSE
+	var/reached_gun = FALSE
+	while (todo.len)
+		var/obj/structure/cable/K = todo[todo.len]
+		todo.len--
+		if (K in seen)
+			continue
+		seen += K
+		if (plant && (plant in K.connections))
+			reached_plant = TRUE
+		if (gun && gun.powersource == K)
+			reached_gun = TRUE
+		for (var/obj/structure/cable/N in K.connections)
+			if (!(N in seen))
+				todo += N
+	crew_probe_check(reached_plant && reached_gun && seen.len == 66, "one cable joins the sonar, the reactor plant and the bow gun across every tile inside her ([seen.len] cables)")
+	var/list/powered = list()
+	for (var/obj/O in C.body.aboard())
+		if (O.powerneeded > 0 && !O.powersource)
+			powered += "[O.name]"
+	crew_probe_check(!powered.len, "every fitting that needs power is on the cable ([jointext(powered, ", ")])")
+	crew_probe_check(isnull(L.dive_refusal()), "she may dive ([L.dive_refusal()])")
+	plant.turn_on(null)
+	crew_probe_check(plant.on && sonar.draw_cable_power() && gun.draw_cable_power(), "started, her reactor plant powers the sonar and the bow gun (plant [plant.on ? "on" : "off"], [plant.maxpower])")
+
+	// ---- The crew ----
+	var/mob/living/human/crew_probe/hand = new(locate(8, 10, 3))
+	crew_probe_check(M.register(hand) && hand.deep_crew_member && hand.job_spawn_location == "DeepCrewAboard" && length(latejoin_turfs["DeepCrewAboard"]) > 50, "a new crew member joins aboard while she lies surfaced")
+	crew_probe_check(M.lives_of("probe") == 3, "with three lives")
+	M.crew_died(hand)
+	hand.job_spawn_location = null
+	M.register(hand)
+	crew_probe_check(M.lives_of("probe") == 2 && hand.job_spawn_location != "DeepCrewAboard", "after a death one life is gone and they come back at an outpost")
+
+	// ---- Missions ----
+	var/obj/structure/deep_crew_board/north = crew_probe_outpost(/area/caribbean/deep_crew/outpost/north, 38, 22, 42, 25)
+	var/obj/structure/deep_crew_board/south = crew_probe_outpost(/area/caribbean/deep_crew/outpost/south, 38, 1, 42, 4)
+	new /obj/effect/deep_crew_site/wreck(locate(28, 12, 3))
+	new /obj/effect/deep_crew_site/lair(locate(28, 20, 3))
+	new /obj/effect/deep_crew_site/survey(locate(24, 12, 3))
+	crew_probe_check(length(deep_crew_outposts()) == 2, "two outposts with boards")
+	M.refill_missions()
+	crew_probe_check(length(M.offered()) == 3, "three jobs go on offer ([length(M.offered())])")
+	for (var/datum/deep_crew_mission/J in M.missions.Copy())
+		M.missions -= J
+		qdel(J)
+
+	var/datum/deep_crew_mission/salvage = M.make_mission("salvage")
+	M.missions += salvage
+	crew_probe_check(isnull(M.take_mission(salvage, north)) && salvage.state == "taken", "the crew takes a salvage job")
+	var/obj/item/deep_crew_case/case = salvage.thing
+	crew_probe_check(istype(case) && storey_of_own(case) < 0 && storey_of_own(case) == sea_seabed_storey(locate(28, 12, 3)), "its case lies on the bottom at the wreck ([case ? storey_of_own(case) : "none"])")
+	var/area/goal = salvage.destination
+	var/turf/drop = (goal == get_area(north)) ? locate(40, 23, 3) : locate(40, 2, 3)
+	case.loc = drop
+	case.storey_fitting = 0
+	M.mission_tick()
+	crew_probe_check(M.missions_done == 1 && !(salvage in M.missions), "carried to its outpost, the job is done")
+
+	var/datum/deep_crew_mission/cargo = M.make_mission("delivery")
+	M.missions += cargo
+	var/obj/structure/deep_crew_board/from = (cargo.destination == get_area(north)) ? south : north
+	crew_probe_check(findtext(M.take_mission(cargo, (from == north) ? south : north), "addressed to this outpost"), "a cargo job is not taken at the outpost it goes to")
+	crew_probe_check(isnull(M.take_mission(cargo, from)) && get_turf(cargo.thing) == get_turf(from), "taken at the other board, its case waits there")
+	var/obj/item/deep_crew_case/cargo_case = cargo.thing
+	cargo_case.loc = (from == north) ? locate(40, 2, 3) : locate(40, 23, 3)
+	M.mission_tick()
+	crew_probe_check(M.missions_done == 2, "carried across, the cargo job is done")
+
+	var/datum/deep_crew_mission/cull = M.make_mission("cull")
+	M.missions += cull
+	var/datum/deep_crew_mission/survey = M.make_mission("survey")
+	M.missions += survey
+	var/datum/deep_crew_mission/third = M.make_mission("salvage")
+	M.missions += third
+	crew_probe_check(isnull(M.take_mission(cull, north)) && isnull(M.take_mission(survey, north)), "the crew takes a cull and a survey")
+	crew_probe_check(findtext(M.take_mission(third, north), "already has"), "but not a third job at once")
+	var/mob/living/simple_animal/sea/predator/great/P = cull.thing
+	crew_probe_check(istype(P) && P.stat != DEAD && storey_of(P) == cull.storey && storey_of(P) < 0, "the great predator waits in the water at its depth ([P ? storey_of(P) : "none"])")
+	P.death()
+	M.mission_tick()
+	crew_probe_check(M.missions_done == 3, "killed, the cull is done")
+	M.sonar_pinged(sonar)
+	crew_probe_check(!survey.pinged, "a ping far from the survey point does not count")
+	var/obj/structure/hull_sonar_station/near = new(locate(20, 12, 3))
+	M.sonar_pinged(near)
+	M.mission_tick()
+	crew_probe_check(M.missions_done == 4, "a ping near it finishes the survey")
+	crew_probe_check(findtext(north.board_text(), "Jobs done: 4"), "the board shows the jobs done")
+
+	// ---- The end ----
+	M.missions_done = M.missions_to_win
+	M.round_started = world.time
+	M.round_deadline = world.time + 600
+	M.tick()
+	crew_probe_check(M.game_over && M.update_win_condition(), "meeting the contract ends the round")
+
+/world/New()
+	OpenPort("none")
+	try
+		crew_probe_check(!world.port, "fixture has no listening port")
+		crew_probe()
+	catch (var/exception/e)
+		crew_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = crew_failures, "runtime_error" = crew_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)

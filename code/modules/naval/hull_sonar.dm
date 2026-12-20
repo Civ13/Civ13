@@ -174,6 +174,9 @@
 	// Everything in the water within range hears it.
 	sea_noise(here, SONAR_PING_RANGE, listen_storey())
 	sweep(TRUE)
+	// A round mode may count the ping (deep_crew.dm).
+	if (map)
+		map.sonar_pinged(src)
 	if (user)
 		report_to(user)
 	return null
