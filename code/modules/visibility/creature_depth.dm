@@ -47,7 +47,7 @@
 /// Creatures whose own layer is further than this from MOB_LAYER (flying insects, hidden snakes) keep their own layer.
 #define CREATURE_DEPTH_BAND 0.05
 
-/// Direction ("[dir]") = image of this mob for players whose map is turned that way, made on first use.
+/// Direction as text = image of this mob for players whose map is turned that way, made on first use.
 /mob/var/tmp/list/creature_depth_images = null
 /// TRUE while this mob is drawn only through depth images.
 /mob/var/tmp/creature_depth_hidden = FALSE
