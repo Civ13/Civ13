@@ -826,3 +826,103 @@ describe('Computer, phone shell', () => {
     expect((screen.getByRole('button', { name: 'Back from Files' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('Computer, crew programs', () => {
+  const crewed: ComputerData = { ...base, programs: [...base.programs!, { id: 'manifest', name: 'Crew Manifest', desc: 'Every department, its head and its crew with their posts.', available: 1, reason: '' },
+    { id: 'messenger', name: 'Messenger', desc: 'Send short messages to anyone in the crew.', available: 1, reason: '' }] };
+  const manifest = (shell = 'cli'): ComputerData => ({ ...crewed, shell, active: 'manifest', manifest: [
+    { id: 'command', name: 'Command', colour: '#2b6cb0', head_title: 'Captain', head: 'Mira Vale', crew: [{ name: 'Mira Vale', post: 'Captain', head: 1, present: 1 }, { name: 'Tomas Reed', post: 'Pilot', head: 0, present: 1 }] },
+    { id: 'engineering', name: 'Engineering', colour: 'red; background: url(x)', head_title: 'Chief Engineer', head: null, crew: [{ name: 'Odile Marsh', post: 'Waiting for a post', head: 0, present: 0 }] }] });
+  const messenger = (extra: NonNullable<ComputerData['messenger']> = {}, shell = 'cli'): ComputerData => ({ ...crewed, shell, active: 'messenger', messenger: {
+    me: 'Tomas Reed', max_chars: 300, contacts: [{ name: 'Mira Vale', post: 'Captain' }, { name: 'Ansel Brook', post: 'Reactor technician' }],
+    messages: [{ from: 'Ansel Brook', to: 'Tomas Reed', text: 'Reactor two is back on.', time: '01:12', mine: 0 }, { from: 'Tomas Reed', to: 'Mira Vale', text: 'On my way.', time: '00:48', mine: 1 }], ...extra } });
+  it('lists each department in order with its colour, its head first and absent members muted and marked', () => {
+    const props = ui(manifest()); const { container } = render(<Computer {...props} />);
+    const departments = within(screen.getByRole('region', { name: 'Crew Manifest' })).getAllByRole('region');
+    expect(departments.map(row => row.getAttribute('aria-label'))).toEqual(['Command', 'Engineering']);
+    expect(departments[0].textContent).toBe('Command- 2 membersMira ValeCaptainTomas ReedPilot');
+    expect((departments[0] as HTMLElement).style.borderLeftColor).toBe('rgb(43, 108, 176)');
+    expect((departments[0].querySelector('.computer-chip') as HTMLElement).style.background).toBe('rgb(43, 108, 176)');
+    expect(departments[0].querySelector('.computer-crew-head')!.textContent).toBe('Mira ValeCaptain');
+    // A colour that is not a plain hex colour is not drawn.
+    expect(departments[1].getAttribute('style')).toBeNull();
+    expect(departments[1].querySelector('.computer-crew-head')!.textContent).toBe('NO HEADChief Engineer');
+    expect(departments[1].querySelector('.computer-crew-head .computer-dim')!.textContent).toBe('NO HEAD');
+    const absent = departments[1].querySelectorAll('li')[1];
+    expect(absent.className).toBe('computer-dim');
+    expect(absent.textContent).toBe('Odile Marsh (absent)Waiting for a post');
+    expect(container.textContent).toContain('CREW MANIFEST');
+    press('HOME');
+    expect(props.act).toHaveBeenCalledWith('home', { value: 1 });
+  });
+  it('shows the manifest and the messenger under their names on the desktop and the phone, with no network', () => {
+    render(<Computer {...ui(manifest('desktop'))} />);
+    expect(within(screen.getByRole('region', { name: 'Crew Manifest window' })).getByRole('region', { name: 'Engineering' }).textContent).toContain('No headChief Engineer');
+    cleanup();
+    render(<Computer {...ui(manifest('mobile'))} />);
+    expect(within(screen.getByRole('region', { name: 'Crew Manifest app' })).getAllByRole('region')).toHaveLength(3);
+    cleanup();
+    render(<Computer {...ui(messenger({}, 'mobile'))} />);
+    expect(screen.getByRole('region', { name: 'Messenger app' }).textContent).toContain('From Ansel Brook - 01:12Reactor two is back on.');
+    cleanup();
+    render(<Computer {...ui({ ...crewed, shell: 'desktop' })} />);
+    expect(document.querySelector('.computer-glyph--manifest')).toBeTruthy();
+    expect(document.querySelector('.computer-glyph--messenger')).toBeTruthy();
+  });
+  it('shows the messages newest first, mine apart from theirs, with the other name and the time', () => {
+    render(<Computer {...ui(messenger())} />);
+    const rows = within(screen.getByRole('list', { name: 'Messages' })).getAllByRole('listitem');
+    expect(rows.map(row => row.textContent)).toEqual(['FROM Ansel Brook - 01:12Reactor two is back on.', 'TO Mira Vale - 00:48On my way.']);
+    expect(rows.map(row => row.className)).toEqual(['computer-msg', 'computer-msg computer-msg--mine']);
+    // The form answers whoever wrote last until another name is picked.
+    const to = screen.getByLabelText('TO') as HTMLSelectElement;
+    expect(to.value).toBe('Ansel Brook');
+    expect(Array.from(to.options).map(option => option.textContent)).toEqual(['Mira Vale - Captain', 'Ansel Brook - Reactor technician']);
+    // The typed command line steps aside for the message box.
+    expect(screen.queryByLabelText('Type a command')).toBeNull();
+    cleanup();
+    const { container } = render(<Computer {...ui(messenger({ messages: [], contacts: [] }))} />);
+    expect(container.textContent).toContain('NOBODY ELSE IS IN THE CREW YET.');
+    expect(container.textContent).toContain('NO MESSAGES YET.');
+    expect(screen.queryByLabelText('Message text')).toBeNull();
+  });
+  it('says only crew members can send messages when the user is not crew, with nothing to write in', () => {
+    for (const shell of ['cli', 'desktop', 'mobile']) {
+      const { container } = render(<Computer {...ui(messenger({ me: null, contacts: [], messages: [] }, shell))} />);
+      expect(screen.getByRole('region', { name: 'Messenger' }).querySelectorAll('p:not(.computer-prompt)')[shell === 'cli' ? 1 : 0].textContent).toBe('Only crew members can send messages.');
+      expect(container.querySelectorAll('select,textarea')).toHaveLength(0);
+      expect(screen.queryByRole('button', { name: /send/i })).toBeNull();
+      cleanup();
+    }
+  });
+  it('counts the characters, sends the message to the chosen name once, and clears it only when the server says it went', () => {
+    const data = messenger();
+    const props = ui(data); const view = render(<Computer {...props} />);
+    const text = () => screen.getByLabelText('Message text') as HTMLTextAreaElement;
+    expect(text().maxLength).toBe(300);
+    press('SEND');
+    expect(props.act).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('* Write a message first.');
+    fireEvent.change(screen.getByLabelText('TO'), { target: { value: 'Mira Vale' } });
+    fireEvent.change(text(), { target: { value: 'Docking in ten.' } });
+    expect(view.container.textContent).toContain('15 of 300 characters');
+    press('SEND');
+    expect(props.act).toHaveBeenCalledTimes(1);
+    expect(props.act).toHaveBeenCalledWith('messenger_send', { value: 1, to: 'Mira Vale', body: 'Docking in ten.', draft_id: expect.any(String) });
+    // A refusal keeps the message; the server's words are the status line.
+    view.rerender(<Computer {...props} data={{ ...data, ...draftReply(props, 'Nobody in the crew by that name.') }} />);
+    expect(text().value).toBe('Docking in ten.');
+    expect(screen.getByRole('status').textContent).toBe('* Nobody in the crew by that name.');
+    press('SEND');
+    view.rerender(<Computer {...props} data={{ ...data, ...draftReply(props, 'Message sent to Mira Vale.') }} />);
+    expect(text().value).toBe('');
+    expect(screen.getByRole('status').textContent).toBe('* Message sent to Mira Vale.');
+    expect((screen.getByLabelText('TO') as HTMLSelectElement).value).toBe('Mira Vale');
+  });
+  it('disables the message form when the window is read-only', () => {
+    render(<Computer {...ui(messenger(), false)} />);
+    expect((screen.getByLabelText('Message text') as HTMLTextAreaElement).disabled).toBe(true);
+    expect((screen.getByLabelText('TO') as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'SEND' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

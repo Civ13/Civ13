@@ -482,6 +482,25 @@ add('computer-mobile-market', 'computer.tmpl', { ...phoneLan, active: 'market', 
 add('computer-mobile-smarthome', 'computer.tmpl', { ...phoneLan, active: 'smarthome', status: 'Hearth: Porch lamp off.', smarthome }, 'Smartphone', phoneSize);
 add('computer-mobile-no-signal', 'computer.tmpl', { ...phone, battery: 15, active: 'chat', lan: { hostname: 'PHONE5550142', address: 0, fault: 'No signal: no cell tower or access point is in range.' } }, 'Smartphone', phoneSize);
 add('computer-mobile-parts', 'computer.tmpl', { ...phone, tab: 'hardware' }, 'Smartphone', phoneSize);
+// The crew programs of a round map with a crew, in each shell; they need no network.
+const crewPrograms = [{ id: 'manifest', name: 'Crew Manifest', desc: 'Every department, its head and its crew with their posts.', available: 1, reason: '' },
+  { id: 'messenger', name: 'Messenger', desc: 'Send short messages to anyone in the crew.', available: 1, reason: '' }];
+const manifest: ComputerData['manifest'] = [
+  { id: 'command', name: 'Command', colour: '#2b6cb0', head_title: 'Captain', head: 'Mira Vale', crew: [{ name: 'Mira Vale', post: 'Captain', head: 1, present: 1 }, { name: 'Tomas Reed', post: 'Pilot', head: 0, present: 1 }] },
+  { id: 'engineering', name: 'Engineering', colour: '#c27c0e', head_title: 'Chief Engineer', head: null, crew: [{ name: 'Ansel Brook', post: 'Reactor technician', head: 0, present: 1 }, { name: 'Odile Marsh', post: 'Waiting for a post', head: 0, present: 0 }] },
+  { id: 'medical', name: 'Medical', colour: '#2a7a52', head_title: 'Chief Physician', head: 'Ines Calder', crew: [{ name: 'Ines Calder', post: 'Chief Physician', head: 1, present: 0 }, { name: 'Pell Aster', post: 'Nurse', head: 0, present: 1 }] },
+];
+const messenger: ComputerData['messenger'] = {
+  me: 'Tomas Reed', max_chars: 300, contacts: [{ name: 'Mira Vale', post: 'Captain' }, { name: 'Ansel Brook', post: 'Reactor technician' }, { name: 'Pell Aster', post: 'Nurse' }],
+  messages: [{ from: 'Tomas Reed', to: 'Mira Vale', text: 'On my way.', time: '01:14', mine: 1 }, { from: 'Mira Vale', to: 'Tomas Reed', text: 'Bridge in five minutes, bring the docking log.', time: '01:12', mine: 0 },
+    { from: 'Ansel Brook', to: 'Tomas Reed', text: 'Reactor two is back on. Hold the burn until the coolant settles.', time: '00:48', mine: 0 }],
+};
+for (const [slug, snapshot, title, size] of [['computer', computer, 'Minicomputer', undefined], ['computer-desktop', desktop, 'Desktop computer', desk], ['computer-mobile', phone, 'Smartphone', phoneSize]] as const) {
+  const crewed = { ...snapshot, programs: [...(snapshot.programs ?? []), ...crewPrograms] };
+  add(`${slug}-manifest`, 'computer.tmpl', { ...crewed, active: 'manifest', manifest }, title, size);
+  add(`${slug}-messenger`, 'computer.tmpl', { ...crewed, active: 'messenger', status: 'Message sent to Mira Vale.', messenger }, title, size);
+}
+add('computer-mobile-messenger-guest', 'computer.tmpl', { ...phone, programs: [...(phone.programs ?? []), ...crewPrograms], active: 'messenger', messenger: { me: null, contacts: [], messages: [], max_chars: 300 } }, 'Smartphone', phoneSize);
 // Body Status: a well-fed settler, and one who is hungry, short of vitamins and needs the privy.
 const bodyGroup = (name: string, value: number, level: string, trend: string, sources: string) => ({ name, value, max: 150, adequate: 40, plenty: 100, level, trend, sources });
 const bodyMarks = { low: 2000, lean: 4000, healthy: 8000, set_point: 15000 };

@@ -1,5 +1,5 @@
 import { type ComponentType, createContext, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction, useContext, useEffect, useRef, useState } from 'react';
-import type { ComputerBoard, ComputerChat, ComputerData, ComputerDirectory, ComputerFactory, ComputerFile, ComputerFiles, ComputerMail, ComputerMarket, ComputerNet, ComputerRegistry, ComputerSmartHome, ComputerWeb } from '../data';
+import type { ComputerBoard, ComputerChat, ComputerData, ComputerDirectory, ComputerFactory, ComputerFile, ComputerFiles, ComputerMail, ComputerManifestDepartment, ComputerMarket, ComputerMessenger, ComputerNet, ComputerRegistry, ComputerSmartHome, ComputerWeb } from '../data';
 import type { Params, ScreenProps } from '../types';
 import { list, str } from './common';
 
@@ -128,6 +128,9 @@ type Say = (line: string) => void;
 type Hold = (open: boolean) => void;
 type Program<T> = { ui: UI; say: Say; hold: Hold } & T;
 const LAN_TITLES: Record<string, string> = { net: 'NETWORK', mail: 'MAIL', chat: 'CHAT', board: 'BOARD', factory: 'FACTORY', dir: 'DIRECTORY', web: 'BROWSER', market: 'MARKET', registry: 'REGISTRY', smarthome: 'SMART HOME' };
+// The crew programs of a round map with a crew. They need no network, so they are not in the table above.
+const CREW_TITLES: Record<string, string> = { manifest: 'CREW MANIFEST', messenger: 'MESSENGER' };
+const PROGRAM_TITLES: Record<string, string> = { ...LAN_TITLES, ...CREW_TITLES };
 // While a form or the chat line is on the screen the typed command line steps aside, so there is one place to type.
 function useHold(hold: Hold) { useEffect(() => { hold(true); return () => hold(false); }, [hold]); }
 type SubmitDraft = (action: string, params: Params) => void;
@@ -593,6 +596,71 @@ function SmartHome({ ui, say, hold, home }: Program<{ home: ComputerSmartHome }>
     {help && <p className="computer-dim">{help}</p>}
   </section>;
 }
+// ---- Crew Manifest and Messenger: the two programs every computer offers while a crew roster runs ----
+// A department's colour is drawn only when it is a plain hex colour; its name always stands beside it.
+const hex = (value: unknown) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(str(value)) ? str(value) : undefined;
+function Manifest({ ui, departments }: { ui: UI; departments: ComputerManifestDepartment[] }) {
+  return <section aria-label="Crew Manifest">
+    {!useContext(Desk) && <p>CREW MANIFEST</p>}
+    {departments.length ? departments.map((department, d) => {
+      const name = str(department.name) || 'UNNAMED', colour = hex(department.colour), all = list(department.crew);
+      const head = all.find(row => on(row.head)), crew = all.filter(row => row !== head), title = str(department.head_title) || 'Head';
+      return <section key={`${department.id}:${d}`} className="computer-dept" aria-label={name} style={colour ? { borderLeftColor: colour } : undefined}>
+        <h3 className="computer-dept-name"><span className="computer-chip" aria-hidden="true" style={colour ? { background: colour } : undefined} />{name}
+          <span className="computer-dim">- {all.length} {all.length === 1 ? 'member' : 'members'}</span></h3>
+        <ul className="computer-crew">
+          <li className={head && !on(head.present) ? 'computer-crew-head computer-dim' : 'computer-crew-head'}>
+            {head || department.head ? <span>{str(head?.name ?? department.head)}{head && !on(head.present) && ' (absent)'}</span> : <span className="computer-dim"><U>NO HEAD</U></span>}<span>{title}</span></li>
+          {crew.map((row, i) => <li key={`${row.name}:${i}`} className={on(row.present) ? undefined : 'computer-dim'}>
+            <span>{str(row.name)}{!on(row.present) && ' (absent)'}</span><span>{str(row.post)}</span></li>)}
+        </ul>
+      </section>; })
+    : <p><U>NO CREW YET.</U></p>}
+    <Prompt><Cmd ui={ui} action="home">HOME</Cmd></Prompt>
+  </section>;
+}
+// The message is kept in the window until the server says it went, as a mail draft is.
+function MessengerForm({ ui, say, hold, messenger }: Program<{ messenger: ComputerMessenger }>) {
+  useHold(hold);
+  const contacts = list(messenger.contacts), messages = list(messenger.messages), me = str(messenger.me), max = Number(messenger.max_chars) || 300;
+  const [draft, setDraft] = useState<string | null>(null);
+  const submitDraft = useDraftSubmit(ui, say, /^Message sent/i, draft, setDraft);
+  // Until a name is picked, the form answers whoever wrote or was written to last.
+  const [picked, setPicked] = useState('');
+  const last = messages[0] && str(on(messages[0].mine) ? messages[0].to : messages[0].from);
+  const to = [picked, last, str(contacts[0]?.name)].find(name => name && contacts.some(row => str(row.name) === name)) ?? '';
+  const submit = () => {
+    if (!draft?.trim()) return say('Write a message first.');
+    submitDraft('messenger_send', { value: 1, to, body: draft });
+  };
+  return <>
+    <p className="computer-dim">You are {me}.</p>
+    {contacts.length ? <>
+      <label className="computer-field"><U>TO</U> <select className="computer-select" value={to} disabled={!ui.interactive} onChange={event => setPicked(event.target.value)}>
+        {contacts.map((row, i) => <option key={`${row.name}:${i}`} value={str(row.name)}>{str(row.name)}{row.post ? ` - ${str(row.post)}` : ''}</option>)}</select></label>
+      <Body ui={ui} label="Message text" value={draft ?? ''} max={max} set={setDraft} />
+      <Prompt><Cmd ui={ui} disabled={!ui.interactive} onClick={submit}>SEND</Cmd><Cmd ui={ui} action="home">HOME</Cmd></Prompt>
+    </> : <><p><U>NOBODY ELSE IS IN THE CREW YET.</U></p><Prompt><Cmd ui={ui} action="home">HOME</Cmd></Prompt></>}
+    {messages.length ? <ul className="computer-msgs" aria-label="Messages">{messages.map((row, i) => { const mine = on(row.mine); return <li key={i} className={mine ? 'computer-msg computer-msg--mine' : 'computer-msg'}>
+      <div className="computer-dim"><U>{mine ? 'TO' : 'FROM'}</U> {str(mine ? row.to : row.from)} - {str(row.time)}</div><div>{str(row.text)}</div></li>; })}</ul>
+    : <p className="computer-dim"><U>NO MESSAGES YET.</U></p>}
+  </>;
+}
+function Messenger({ ui, say, hold, messenger }: Program<{ messenger: ComputerMessenger }>) {
+  return <section aria-label="Messenger">
+    {!useContext(Desk) && <p>MESSENGER</p>}
+    {messenger.me ? <MessengerForm ui={ui} say={say} hold={hold} messenger={messenger} />
+    : <><p>Only crew members can send messages.</p><Prompt><Cmd ui={ui} action="home">HOME</Cmd></Prompt></>}
+  </section>;
+}
+// The active crew program, or nothing when it is not one of them.
+function Crew({ ui, say, hold }: { ui: UI; say: Say; hold: Hold }) {
+  const { data } = ui;
+  const active = str(data.active);
+  if (active === 'manifest' && data.manifest) return <Manifest ui={ui} departments={list(data.manifest)} />;
+  if (active === 'messenger' && data.messenger) return <Messenger ui={ui} say={say} hold={hold} messenger={data.messenger} />;
+  return null;
+}
 // The active network program, the fault that keeps this machine off the network, or nothing when it is not one of them.
 function Lan({ ui, say, hold }: { ui: UI; say: Say; hold: Hold }) {
   const { data } = ui;
@@ -681,7 +749,7 @@ function CliShell(ui: UI) {
   };
   if (!on(data.powered)) return <div className="computer computer-cli"><p role="status">NO POWER.</p><p className="computer-dim">The machine is switched off or has no electricity.</p></div>;
   const status = note || str(data.status);
-  const program = files ? <Files ui={ui} files={files} say={setNote} /> : Lan({ ui, say: setNote, hold: setHeld });
+  const program = files ? <Files ui={ui} files={files} say={setNote} /> : Crew({ ui, say: setNote, hold: setHeld }) ?? Lan({ ui, say: setNote, hold: setHeld });
   return <div className="computer computer-cli">
     <div className="computer-bar">
       <span className="computer-title">{str(data.os_name).toUpperCase()} <span className="computer-dim">{str(data.os_version)}</span></span>
@@ -716,6 +784,8 @@ const GLYPHS: Record<string, string> = {
   registry: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 9h6M9 13h6',
   factory: 'M3 20V10l6 4v-4l6 4V5h6v15z',
   smarthome: 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6',
+  manifest: 'M3 5h18v14H3zM7 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 16c0-3 6-3 6 0M15 10h3M15 14h3',
+  messenger: 'M3 11l18-8-7 18-3-7zM11 14l10-11',
   hardware: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
   window: 'M3 5h18v14H3zM3 9h18',
 };
@@ -759,9 +829,9 @@ function DesktopShell(ui: UI) {
   const active = str(data.active);
   const files = active === 'files' && data.files ? data.files : null;
   if (!on(data.powered)) return <div className="computer computer-desktop computer-desktop--off"><p role="status">No power.</p><p className="computer-dim">The machine is switched off, or it has no electricity and no battery charge.</p></div>;
-  const title = str(list(data.programs).find(row => str(row.id) === active)?.name) || (LAN_TITLES[active] ? sentence(LAN_TITLES[active]) : active);
+  const title = str(list(data.programs).find(row => str(row.id) === active)?.name) || (PROGRAM_TITLES[active] ? sentence(PROGRAM_TITLES[active]) : active);
   const status = note || str(data.status);
-  const program = files ? <Files ui={ui} files={files} say={setNote} /> : Lan({ ui, say: setNote, hold });
+  const program = files ? <Files ui={ui} files={files} say={setNote} /> : Crew({ ui, say: setNote, hold }) ?? Lan({ ui, say: setNote, hold });
   const home = () => { setNote(''); setTab('desk'); if (active) ui.act('home', { value: 1 }); };
   return <Desk.Provider value={true}><div className="computer computer-desktop">
     <div className="computer-desk">
@@ -828,9 +898,9 @@ function MobileShell(ui: UI) {
   const files = active === 'files' && data.files ? data.files : null;
   if (!on(data.powered)) return <div className="computer computer-desktop computer-mobile computer-desktop--off"><p role="status">No power.</p><p className="computer-dim">The phone is switched off or its battery is flat.</p></div>;
   const programs = list(data.programs);
-  const title = str(programs.find(row => str(row.id) === active)?.name) || (LAN_TITLES[active] ? sentence(LAN_TITLES[active]) : active);
+  const title = str(programs.find(row => str(row.id) === active)?.name) || (PROGRAM_TITLES[active] ? sentence(PROGRAM_TITLES[active]) : active);
   const status = note || str(data.status);
-  const program = files ? <Files ui={ui} files={files} say={setNote} /> : Lan({ ui, say: setNote, hold });
+  const program = files ? <Files ui={ui} files={files} say={setNote} /> : Crew({ ui, say: setNote, hold }) ?? Lan({ ui, say: setNote, hold });
   const home = () => { setNote(''); setTab('apps'); if (active) ui.act('home', { value: 1 }); };
   const atHome = !active && tab === 'apps';
   return <Desk.Provider value={true}><div className="computer computer-desktop computer-mobile">

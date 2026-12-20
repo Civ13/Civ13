@@ -749,6 +749,19 @@ button.rs-row-main { cursor: pointer; }
 .computer-notes { white-space: pre-wrap; }
 .computer-table .computer-message { font-weight: normal; }
 div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { margin: 0 4px 0 0; }
+// The crew programs: a department block striped in its colour, and messages set left (theirs) or right (mine).
+.computer-dept { margin: 8px 0; padding: 2px 0 2px 10px; border-left: 4px solid var(--term-dim); }
+.computer-dept-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0 0 2px; font: inherit; font-weight: bold; }
+.computer-dept-name .computer-dim { font-weight: normal; }
+.computer-chip { flex: 0 0 auto; width: 12px; height: 12px; background: var(--term-dim); border: 1px solid var(--term); }
+.computer-crew { margin: 0; padding: 0; list-style: none; }
+.computer-crew li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; padding: 2px 0; border-bottom: 1px dotted #1d3a22; }
+.computer-crew-head { font-weight: bold; }
+.computer-select { flex: 0 1 320px; min-width: 0; padding: 2px 6px; background: var(--term-bg); color: var(--term); border: 1px solid var(--term-dim); border-radius: 0; font: inherit; }
+.computer-cli .computer-select:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.computer-msgs { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.computer-msg { align-self: flex-start; max-width: 85%; padding: 2px 8px; border-left: 2px solid var(--term); white-space: pre-wrap; }
+.computer-msg--mine { align-self: flex-end; border-left: 0; border-right: 2px solid var(--term-dim); }
 
 // The desktop shell (2013): dark type on white windows over a blue desk, 15px with a 14px floor. It gives the
 // shared classes above its own colours through the same variables, so every program screen is restyled, not rewritten.
@@ -786,6 +799,12 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .computer-desktop input, .computer-desktop .computer-text { background: #fff; color: var(--term); border: 1px solid #6f7b8c; border-radius: 3px; font: inherit; padding: 2px 6px; }
 .computer-desktop input::placeholder { color: #5b6675; opacity: 1; }
 .computer-desktop .computer-typed input { border-width: 1px; }
+.computer-desktop .computer-select { background: #fff; border: 1px solid #6f7b8c; border-radius: 3px; }
+.computer-desktop .computer-dept { padding: 6px 10px; background: #f7f9fb; border: 1px solid var(--desk-line); border-left-width: 5px; border-radius: 3px; }
+.computer-desktop .computer-chip { border-color: #6f7b8c; border-radius: 2px; }
+.computer-desktop .computer-crew li { border-bottom: 1px solid #dfe4eb; } .computer-desktop .computer-crew li:last-child { border-bottom: 0; }
+.computer-desktop .computer-msg { padding: 4px 10px; background: #eef1f5; border: 1px solid var(--desk-line); border-radius: 3px 10px 10px 10px; }
+.computer-desktop .computer-msg--mine { background: #dcebfa; border-color: #8fb4de; border-radius: 10px 3px 10px 10px; }
 .computer-desktop .computer-message { border-left: 3px solid var(--desk-line); }
 .computer-desktop .computer-chat, .computer-desktop .computer-page { border-color: var(--desk-line); border-radius: 3px; background: #f7f9fb; }
 .computer-desktop .computer-heading { border-bottom-color: var(--desk-line); }
@@ -815,6 +834,7 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .computer-launch:disabled .computer-glyph { background: #5b6675; }
 .computer-launch:disabled .computer-launch-desc { color: #2f3946; }
 .computer-glyph--smarthome { background: #2f7d6d; }
+.computer-glyph--manifest { background: #4c5fa3; } .computer-glyph--messenger { background: #b5541f; }
 // The phone shell (2026): the desktop's colours and classes in a 380px window, 16px with a 14px floor. A status bar, a
 // home screen of app icons or one app full screen, and three phone buttons. Everything pressable is at least 38px tall.
 .computer-mobile { min-height: 560px; font-size: 16px; border-radius: 14px; overflow: hidden; }
@@ -852,6 +872,9 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .computer-mobile .computer-field { flex-wrap: wrap; gap: 2px 8px; white-space: normal; }
 .computer-mobile .computer-field input { flex: 1 1 100%; min-width: 0; }
 .computer-mobile .computer-typed input { min-width: 0; }
+.computer-mobile .computer-select { flex: 1 1 100%; min-height: 40px; padding: 6px 10px; border-radius: 8px; }
+.computer-mobile .computer-dept { border-radius: 10px; } .computer-mobile .computer-crew li { padding: 5px 0; }
+.computer-mobile .computer-msg { padding: 6px 12px; border-radius: 4px 14px 14px 14px; } .computer-mobile .computer-msg--mine { border-radius: 14px 4px 14px 14px; }
 .computer-mobile div.computer-prompt .computer-field { flex: 1 1 100%; margin: 0 0 4px; }
 .computer-mobile .computer-facts { grid-template-columns: max-content minmax(0, 1fr); }
 .computer-mobile .computer-chat { height: 220px; }
