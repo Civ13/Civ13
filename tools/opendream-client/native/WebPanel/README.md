@@ -2,13 +2,16 @@
 
 The launcher serves a small HTTPS page on the home network so a paired phone can
 see the Host tab's region board (run state, players, build, last save, problems,
-the manager's "needs you" items) and do the everyday actions. The launcher window
-runs it whenever `web-panel.json` exists; `Civ13.exe --web-panel` runs it without
-the window. Stopping the panel never stops a server.
+the manager's "needs you" items) and do the everyday actions. It needs no setup:
+the launcher window runs it whenever host.json has server control, and
+`Civ13.exe --web-panel` runs it without the window. Stopping the panel never stops a server.
 
-Home Wi-Fi only: the panel listens on one private IPv4 address of this PC and drops
-any peer outside that address's home subnet before TLS. There is no router port
-forward, tunnel or public address, so it does not work on mobile data.
+Home Wi-Fi only: the panel answers only on this PC's private IPv4 addresses on its
+home networks (every adapter that is up and has a private address and a router, so
+Wi-Fi and Ethernet but not Hyper-V or WSL switches), and drops any peer outside that
+network's subnet before TLS. It follows the adapters: a new home address is picked
+up within 30 seconds. There is no router port forward, tunnel or public address,
+so it does not work on mobile data.
 
 ## What the phone can do
 
@@ -34,47 +37,51 @@ requests a minute per phone.
 
 ## Set up (once)
 
-1. Find the PC's home address: `ipconfig`, the adapter's **IPv4 Address** (for
-   example `192.168.1.8`) and its subnet (usually `192.168.1.0/24`).
-2. Create `%LOCALAPPDATA%\Civ13\web-panel.json` (the launcher root beside `host.json`):
-   ```json
-   {"schema": 1, "bind": "192.168.1.8", "lan_cidr": "192.168.1.0/24", "port": 8443}
-   ```
-   Give the PC a fixed address (a DHCP reservation in the router) so it keeps working.
-3. Allow the two ports through Windows Firewall for the home subnet only, from an
-   administrator prompt (the panel prints this line with your values):
-   ```
-   netsh advfirewall firewall add rule name="Civ13 launcher panel" dir=in action=allow protocol=TCP localport=8443-8444 remoteip=192.168.1.0/24 profile=private
-   ```
+1. Open the launcher. The Host tab logs "Phone panel on https://...". The first
+   time, Windows asks whether Civ13 may use the network: allow **Private networks**.
+   (If it did not ask, run the line the panel prints once from an administrator prompt:
+   `netsh advfirewall firewall add rule name="Civ13 launcher panel" dir=in action=allow protocol=TCP localport=8443-8444 remoteip=localsubnet profile=private`.)
    The home network must be set to **Private** in Windows network settings.
-4. Open the launcher. The Host tab logs "Phone panel on https://...". (Without
-   the window: `Civ13.exe --web-panel` in a console.)
-5. Host tab > **Phone panel...** > **Pair a phone...** (or `Civ13.exe --web-panel --pair`).
+2. Host tab > **Phone panel...** > **Pair a phone...** (or `Civ13.exe --web-panel --pair`).
    It shows an 8-digit code, good for 5 minutes and 5 tries, and the steps below.
-6. On the phone, on the home Wi-Fi, open `http://192.168.1.8:8444/ca.cer` and install
+3. On the phone, on the home Wi-Fi, open `http://<PC address>:8444/ca.cer` and install
    the certificate as a trusted certificate authority. Check that its SHA-256
-   fingerprint matches the one `--pair` printed.
+   fingerprint matches the one the launcher shows.
    - iPhone: Settings > Profile Downloaded > Install, then Settings > General >
      About > Certificate Trust Settings and turn it on.
    - Android: Settings > Security > Encryption & credentials > Install a
      certificate > CA certificate.
-7. Open `https://192.168.1.8:8443`, enter the code and a name, and bookmark the page.
+4. Open `https://<PC address>:8443`, enter the code and a name, and bookmark the page.
+
+A DHCP reservation in the router keeps the PC's address, so phones keep their bookmark
+and certificate.
+
+### Changing it (optional)
+
+`%LOCALAPPDATA%\Civ13\web-panel.json` is only needed to change the defaults:
+
+| File | Effect |
+| --- | --- |
+| `{"schema": 1, "enabled": false}` | Panel off |
+| `{"schema": 1, "port": 9000}` | Automatic, on another port (the next port serves the certificate) |
+| `{"schema": 1, "bind": "192.168.1.8", "lan_cidr": "192.168.1.0/24", "port": 8443}` | One fixed address only (how hosts set it up before 2.3) |
 
 ## How it stays safe
 
 - The launcher makes its own certificate authority, signs one certificate for
-  exactly the panel's address and then discards the authority's private key, so
+  exactly the panel's addresses and then discards the authority's private key, so
   nothing else can ever be signed with it. The authority is also name-constrained
-  to that one address. A new address, or a certificate within 30 days of expiry,
-  makes a new authority; phones then install the new `ca.cer`.
+  to those addresses. An address the certificate does not name yet, or a certificate
+  within 30 days of expiry, makes a new authority; phones then install the new
+  `ca.cer`. An adapter going away keeps the certificate.
 - The certificate download (plain HTTP, port + 1) answers only while a pairing
   code is open, and serves nothing but the public certificate.
 - Pairing gives the phone a random device key in a `Secure; HttpOnly;
   SameSite=Strict` cookie. `web-panel\devices.json` keeps only its SHA-256.
   Codes are stored hashed, expire after 5 minutes, close after 5 wrong tries, and
   the panel takes at most 10 pairing tries a minute.
-- Every request must name the panel's own address in `Host` (no DNS rebinding);
-  pairing must come from the panel's own `Origin`. Requests are one per connection,
+- Every request must name, in `Host`, the panel's address on the peer's own home
+  network (no DNS rebinding), and posts must come from that same address's `Origin`. Requests are one per connection,
   headers 8 KiB, bodies 1 KiB, 10 seconds, 16 connections at once. Every answer has a
   strict Content-Security-Policy and `no-store`.
 - The phone sees a fixed set of board fields, never paths, tokens or host config.
