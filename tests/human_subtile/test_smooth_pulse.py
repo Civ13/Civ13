@@ -116,11 +116,14 @@ class SmoothPulseContracts(unittest.TestCase):
         self.assertIn('C.pixel_w = draw_x', resync)
         self.assertNotIn('pixel_x', resync)
         run = proc_body('human_tile_follow_run')
-        self.assertIn('if (!isDeleted(src) && human_tile_follow_resync())', run)
-        self.assertIn('addtimer(CALLBACK(src, PROC_REF(human_tile_follow_run)), world.tick_lag)', run)
+        # Timers ran a tick late now and then and the camera stalled.
+        self.assertIn('set waitfor = FALSE', run)
+        self.assertIn('while (!isDeleted(src) && human_tile_follow_resync())', run)
+        self.assertIn('sleep(world.tick_lag)', run)
+        self.assertNotIn('addtimer', run)
         self.assertIn('human_tile_follow_loop = FALSE', run)
         step = proc_body('human_tile_step_slide')
-        self.assertIn('PROC_REF(human_tile_follow_run)', step)
+        self.assertIn('human_tile_follow_run()', step)
         self.assertNotIn('animate(C,', step)
 
     def test_raw_pulses_jump_at_tick_rate(self):
