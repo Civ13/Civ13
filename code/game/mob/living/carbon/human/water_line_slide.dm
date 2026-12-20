@@ -119,6 +119,14 @@
 		return FALSE
 	if (isnull(water_step_time) || world.time - water_step_time > water_step_glide)
 		return FALSE
+	// A clientless walker's step is drawn by animating pixel_w/pixel_z
+	// (human_tile_step_slide), and Dream Seeker draws a KEEP_TOGETHER body at
+	// its real spot, ignoring that animation, until the flag comes off: walkers
+	// popped onto the new tile for the whole water line slide on every stream
+	// they waded in or out of (all modes video trace, master 57c6fe3a). Their
+	// mask changes at once instead.
+	if (!client && human_tile_slide_owned)
+		return FALSE
 	// Hatch masks are not water lines.
 	if ((old_state && !water_line_height(old_state)) || (new_state && !water_line_height(new_state)))
 		return FALSE
