@@ -98,12 +98,16 @@ var/global/list/turn_swing_last = null
 // body's size in tiles: a big body's arc is cut finer, so its far corners
 // keep to the circle.
 /// Animates M swinging around px, py by angle over time.
-/proc/turn_swing(atom/movable/M, px, py, angle, time, turned = FALSE, span = 0)
+/proc/turn_swing(atom/movable/M, px, py, angle, time, turned = FALSE, span = 0, drawn = FALSE, spin = null, cover = FALSE)
 	if (!M || !angle || time <= 0)
 		return
 	var/steps = turn_swing_steps(angle, span)
 	var/rx = M.x - px
 	var/ry = M.y - py
+	// From where it is drawn (its offset and the lean it is drawn with), the pivot given the same way.
+	if (drawn)
+		rx = (M.x * world.icon_size + M.step_x + M.pixel_x) / world.icon_size - px
+		ry = (M.y * world.icon_size + M.step_y + M.pixel_y) / world.icon_size - py
 	var/rest_x = M.pixel_x
 	var/rest_y = M.pixel_y
 	var/matrix/rest_t = turned ? matrix(M.transform) : null
@@ -116,8 +120,13 @@ var/global/list/turn_swing_last = null
 			T = matrix(rest_t)
 			// A touch larger while it swings: a turn animates the matrix entries straight, which shrinks it between the ends and opens seams between floors.
 			T.Scale(VEHICLE_TILT_SEAM_SCALE)
-			// Turn() is clockwise; the arc's angles are anticlockwise.
-			T.Turn(angle * (steps - k) / steps)
+			// Turn() is clockwise; the arc's angles are anticlockwise. spin, when given, is how far its own picture turns.
+			var/own = (isnull(spin) ? angle : spin) * (steps - k) / steps
+			T.Turn(own)
+			// A floor whose picture turns less than the arc carries it is drawn larger by the difference, so its neighbours still meet it.
+			if (cover)
+				var/off = angle * (steps - k) / steps - own
+				T.Scale(abs(cos(off)) + abs(sin(off)))
 		if (k == 0)
 			M.pixel_x = to_x
 			M.pixel_y = to_y
@@ -196,7 +205,7 @@ var/global/list/turn_swing_last = null
 // Returns the things it could not show as part of the swing, for the caller
 // to slide as before; everything when the moves were not one rigid turn.
 /// Swings all movers in was_at around the turn and returns those that could not be turned.
-/proc/turn_swing_all(list/was_at, list/dirs, angle = null, span = 0)
+/proc/turn_swing_all(list/was_at, list/dirs, angle = null, span = 0, time = 0, list/lean_from = null, list/lean_to = null)
 	. = list()
 	var/list/fit = turn_swing_fit(was_at, angle)
 	if (!fit)
@@ -206,7 +215,10 @@ var/global/list/turn_swing_last = null
 	var/px = fit[1]
 	var/py = fit[2]
 	var/a = fit[3]
-	var/time = turn_swing_time(span)
+	if (time <= 0)
+		time = turn_swing_time(span)
+	// Drawn leaning before and after (list(degrees clockwise, middle x, middle y in tiles)): one rigid swing from the old lean to the new.
+	var/list/lean = (lean_from && lean_to) ? turn_swing_lean_pivot(px, py, a, lean_from, lean_to) : null
 	var/swung = 0
 	var/turned_count = 0
 	for (var/atom/movable/M in was_at)
@@ -217,16 +229,61 @@ var/global/list/turn_swing_last = null
 			. += M
 			continue
 		var/turned = dirs && !isnull(dirs[M]) && dirs[M] != M.dir && M.turn_swing_turns()
-		turn_swing(M, px, py, a, time, turned, span)
+		if (lean)
+			// What turned its facing with her turns the whole way; what is only drawn leaning with the floor goes from the old lean to the new.
+			var/spin = null
+			if (!turned && lean_turns_with(M))
+				turned = TRUE
+				spin = lean_from[1] - lean_to[1]
+			turn_swing(M, lean[1], lean[2], lean[3], time, turned, span, TRUE, spin, M.turn_swing_turns())
+		else if (!turned && M.turn_swing_turns())
+			// A floor that kept its facing: its picture stays put while the arc carries it round.
+			turn_swing(M, px, py, a, time, TRUE, span, FALSE, 0, TRUE)
+		else
+			turn_swing(M, px, py, a, time, turned, span)
 		swung++
 		if (turned)
 			turned_count++
+		vehicle_tilt_swinging(M, time)
 		// A rider whose view is turned with her keeps seeing her as she swings round (naval/sea_view.dm).
 		if (ismob(M))
 			var/mob/rider = M
 			if (rider.client)
-				rider.client.sea_view_swing(a, time)
-	turn_swing_last = list(px, py, a, swung, turned_count, time)
+				rider.client.sea_view_swing(lean ? lean[3] : a, time)
+	if (lean)
+		turn_swing_last = list(lean[1], lean[2], lean[3], swung, turned_count, time)
+	else
+		turn_swing_last = list(px, py, a, swung, turned_count, time)
+
+/// TRUE for a thing drawn turned with the floor it stands on (not people, not aimed guns).
+/proc/lean_turns_with(atom/movable/M)
+	return M.turn_swing_turns() || vehicle_turns_with_floor(M)
+
+// A body turned on its tiles by a (degrees anticlockwise) about (px, py), and
+// drawn leaning before (lean_from) and after (lean_to), each list(degrees
+// clockwise, middle x, middle y) in tiles. Drawn, that is one rigid turn from
+// the old picture to the new: returns list(pivot x, pivot y, degrees
+// anticlockwise) of it, or null when the leans take up the whole turn.
+/// Returns the pivot and angle of the one rigid turn from a body's old drawn lean to its new one, or null.
+/proc/turn_swing_lean_pivot(px, py, a, list/lean_from, list/lean_to)
+	// G maps the new picture back to the old: unlean the new, turn back by a, lean the old.
+	var/delta = a + lean_from[1] - lean_to[1]
+	var/c = cos(-delta)
+	var/s = sin(-delta)
+	var/det = 2 - 2 * c
+	if (det < 0.0001)
+		return null
+	var/list/b = turn_swing_point(0, 0, lean_to[2], lean_to[3], lean_to[1])
+	b = turn_swing_point(b[1], b[2], px, py, -a)
+	b = turn_swing_point(b[1], b[2], lean_from[2], lean_from[3], -lean_from[1])
+	// The point G leaves where it is: (I - R)^-1 b.
+	return list(((1 - c) * b[1] - s * b[2]) / det, (s * b[1] + (1 - c) * b[2]) / det, delta)
+
+/// Returns (x, y) turned theta degrees anticlockwise about (cx, cy).
+/proc/turn_swing_point(x, y, cx, cy, theta)
+	var/c = cos(theta)
+	var/s = sin(theta)
+	return list(cx + c * (x - cx) - s * (y - cy), cy + s * (x - cx) + c * (y - cy))
 
 // The tiles across a body that turned: the larger side of the box around
 // where its things now stand.

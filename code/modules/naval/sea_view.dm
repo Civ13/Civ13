@@ -378,14 +378,14 @@
 	var/datum/orbit_map_turn/sea/turn_now = orbit_map_turn
 	if (!istype(turn_now))
 		return
-	turn_now.swing(mob, angle, time)
+	turn_now.swing(mob, angle, time, -sea_vessel_tilt(camera_vehicle_at(mob)))
 
-/// Draws the map swinging round with a quarter turn of angle degrees anticlockwise over time, for M's screen, and holds off redrawing it until the swing ends.
-/datum/orbit_map_turn/sea/proc/swing(mob/M, angle, time)
-	// Her parts are drawn square for the swing, so the map starts where the old quarter showed her square: turned clockwise -angle against the new one.
+/// Draws the map swinging round with her over time, through angle degrees anticlockwise, to end turned to degrees clockwise, for M's screen, and holds off redrawing it until the swing ends.
+/datum/orbit_map_turn/sea/proc/swing(mob/M, angle, time, end = 0)
+	// She is drawn where the old view showed her at first: the map starts the swing's angle back from where it ends.
 	swing_until = 0
-	draw(M, -angle, 0)
-	draw(M, 0, time)
+	draw(M, end - angle, 0)
+	draw(M, end, time)
 	swing_until = world.time + time
 	addtimer(CALLBACK(src, PROC_REF(update), 0), time + world.tick_lag)
 
