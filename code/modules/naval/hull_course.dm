@@ -296,15 +296,12 @@
 		next += old && old.len >= 4 ? old[4] : A.transform
 	for (var/atom/movable/A in (was | now))
 		if (QDELETED(A))
-			vehicle_deck_lean_set(A, 0)
 			continue
 		var/list/old = was[A]
 		var/list/next = now[A]
 		if (!course_drawn_set)
 			course_drawn_set = list()
 		vehicle_tilt_shift(A, old ? old[1] : 0, old ? old[2] : 0, next ? next[1] : 0, next ? next[2] : 0, course_drawn_set)
-		// People lean with the deck they stand on (craft/vehicle_free_steer_frame.dm).
-		vehicle_deck_lean_set(A, next ? tilt : 0)
 		if ((old && old[3]) || (next && next[3]))
 			var/matrix/M = matrix()
 			if (next && tilt)
