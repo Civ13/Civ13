@@ -104,7 +104,7 @@ var/below_deck_probe_checks = 0
 	movementMachine = new
 	map = new /obj/map_metadata/below_deck_probe
 	hull_ledger_timer_off = TRUE
-	below_deck_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	below_deck_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	// A 4 by 7 hull in the shallows, bow north, tiller at her stern corner.
 	below_deck_probe_hull(10, 10, 13, 16)

@@ -51,7 +51,7 @@ can hold clothed bodies near 260 K, and cumulative harm at 600 calls.
 Clear tundra, blizzard, and sheltered blizzard use the same clothing and
 2,400 calls each.
 
-One pinned BYOND 516.1690 run gave these observations:
+One pinned BYOND 516.1693 run gave these observations:
 
 | Case | Calls | First cold harm | Accumulated damage |
 | --- | ---: | ---: | ---: |

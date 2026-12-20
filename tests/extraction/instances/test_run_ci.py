@@ -62,7 +62,7 @@ class RunnerContracts(unittest.TestCase):
         source = (runner.ROOT / runner.SOURCE).read_bytes()
         def simulated_process(command, folder, name, *limits):
             if name == 'compile.log':
-                (folder / name).write_text('DM compiler version 516.1690\n- 0 errors, 0 warnings\n')
+                (folder / name).write_text('DM compiler version 516.1693\n- 0 errors, 0 warnings\n')
             else:
                 self.assertIn('-trusted', command)
                 self.assertNotIn('-safe', command)
@@ -101,29 +101,29 @@ class RunnerContracts(unittest.TestCase):
             self.assertTrue(result['cases']['generation']['accepted'])
 
     def test_compiler_summary_cannot_hide_diagnostics(self):
-        clean = 'DM compiler version 516.1690\nprobe.dmb - 0 errors, 0 warnings\n'
+        clean = 'DM compiler version 516.1693\nprobe.dmb - 0 errors, 0 warnings\n'
         runner.compiler_verdict(clean)
         for diagnostic in ('runtime error:', 'Bad ref', 'unhandled', 'Traceback', 'segmentation',
                            'fatal', 'error:', 'warning:', 'BUG:', 'access violation', 'out of memory'):
             with self.subTest(diagnostic=diagnostic), self.assertRaisesRegex(ValueError, 'diagnostic'):
                 runner.compiler_verdict(clean + diagnostic)
-        for log in ('', clean.replace('516.1690', '516.1688'), clean.replace('516.1690', '516.1681'),
+        for log in ('', clean.replace('516.1693', '516.1688'), clean.replace('516.1693', '516.1681'),
                     clean.replace('0 errors', '1 errors')):
             with self.assertRaisesRegex(ValueError, 'banner/result'):
                 runner.compiler_verdict(log)
 
     def test_compiler_version_banner_is_complete_unique_and_exact(self):
         summary = '\nprobe.dmb - 0 errors, 0 warnings\n'
-        for version in ('516.16900', '516.16891', '516.1688', '1516.1690', '516.1681',
-                        '516.1690.0', '516.1690-beta', '516.1689extra', ''):
+        for version in ('516.16930', '516.16891', '516.1688', '1516.1693', '516.1681',
+                        '516.1693.0', '516.1693-beta', '516.1689extra', ''):
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, 'banner/result'):
                 runner.compiler_verdict('DM compiler version ' + version + summary)
-        for banner in ('prefix DM compiler version 516.1690',
-                       'DM compiler version 516.1690\nDM compiler version 516.16900',
-                       'DM compiler version 516.1690\nDM compiler version 516.1690'):
+        for banner in ('prefix DM compiler version 516.1693',
+                       'DM compiler version 516.1693\nDM compiler version 516.16930',
+                       'DM compiler version 516.1693\nDM compiler version 516.1693'):
             with self.assertRaisesRegex(ValueError, 'banner/result'):
                 runner.compiler_verdict(banner + summary)
-        runner.compiler_verdict('DM compiler version 516.1690\r\n' + summary)
+        runner.compiler_verdict('DM compiler version 516.1693\r\n' + summary)
 
     def test_control_anchors_are_unique_and_source_is_detached(self):
         source = (runner.ROOT / runner.SOURCE).read_text(encoding='utf-8')

@@ -73,7 +73,7 @@ var/storey_lifts_probe_checks = 0
 	map = new /obj/map_metadata/storey_lifts_probe
 	building_collapse_running = TRUE
 	building_compiled_maxz = 1
-	storey_lifts_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	storey_lifts_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	// A block 10-14 x 10-12 with loft floors on storeys 1 and 2, the shaft at 12,11 left open.
 	var/turf/shaft = locate(12, 11, 1)

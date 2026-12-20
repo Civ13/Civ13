@@ -14,9 +14,9 @@ from dependency_audit import OfficialRedirect, admit_source, https_url, pe_machi
 
 ROOT = Path(__file__).resolve().parents[2]
 # Official ZIP observation recorded independently in docs/byond-5161689.md.
-VERSION = '516.1690'
-ARCHIVE_BYTES = 8622734
-ARCHIVE_SHA256 = '3cf244cddb7fd2a66277c0f68c202c8af68089ca2ee70931d7ee4c3925db810d'
+VERSION = '516.1693'
+ARCHIVE_BYTES = 8623154
+ARCHIVE_SHA256 = '136d78513994e4fee46aa0cfa8d56baaa644295d74e3737d5b6ef5bcdf1627b3'
 # The existing Dream Seeker controller requires these specific system providers.
 DIRECTX = {
     'd3dx9_43.dll': '0b28546be22c71834501f7d7185ede5d79742457331c7ee09efc14490dd64f5f',

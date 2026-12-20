@@ -24,8 +24,8 @@ import select
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[1]
 IMAGE_REF = 'docker.io/library/python@sha256:e859437f5f6d28ecc8452905c49f0729533f72e680feec294186e1ab3799a445'
-ARCHIVE_URL = 'https://github.com/Civ13/Civ13/releases/download/byond-toolchain-cache-516.1690-linux-b26127cbf888/516.1690_byond_linux.zip'
-ARCHIVE_SHA = 'b26127cbf8888152bf4c75fc864b499b44c01f8207a1657909a930df56b9f9e6'
+ARCHIVE_URL = 'https://github.com/Civ13/Civ13/releases/download/byond-toolchain-cache-516.1693-linux-29923ebc8889/516.1693_byond_linux.zip'
+ARCHIVE_SHA = '29923ebc88029666d30eda1f8b09eb1ee25b0734aa958b1c0a96c78444772cb9'
 ARCHIVE_SIZE = 4887281
 REPO_ID = '141349998'
 HEX64 = re.compile(r'^[0-9a-f]{64}$')

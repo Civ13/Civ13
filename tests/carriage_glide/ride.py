@@ -6,7 +6,7 @@ fresh output directory (local address only, no client). Passes when every
 driven leg at each reins gear gives the driver, both horses and the carriage
 the same glide_size, and dismounting restores the driver's own glide.
 
-    python3 tests/carriage_glide/ride.py --byond-bin ~/byond-516.1690/byond/bin
+    python3 tests/carriage_glide/ride.py --byond-bin ~/byond-516.1693/byond/bin
 """
 import argparse
 import json

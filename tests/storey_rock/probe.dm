@@ -72,7 +72,7 @@ var/storey_rock_probe_checks = 0
 	map = new /obj/map_metadata/storey_rock_probe
 	// The fixed checks below dig where the seed might hide a cavern; caverns have their own checks at the end.
 	map.rock_caverns = FALSE
-	storey_rock_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	storey_rock_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	// Depth bands.
 	storey_rock_probe_assert(!rock_storey(-2) && rock_storey(-3) && !rock_storey(0) && !rock_storey(2), "rock_starts_under_the_cellars")

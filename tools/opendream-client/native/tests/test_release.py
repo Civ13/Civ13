@@ -258,8 +258,8 @@ class ReleaseTests(unittest.TestCase):
 
     def test_toolchain_cache_namespace_never_produces_a_launcher_plan(self):
         for prerelease in (False, True):
-            for tag in ('byond-toolchain-cache-516.1690-linux-b26127cbf888',
-                        'BYOND-TOOLCHAIN-CACHE-516.1690-linux-b26127cbf888'):
+            for tag in ('byond-toolchain-cache-516.1693-linux-29923ebc8889',
+                        'BYOND-TOOLCHAIN-CACHE-516.1693-linux-29923ebc8889'):
                 payload = event(prerelease)
                 payload['release']['tag_name'] = tag
                 with self.subTest(tag=tag, prerelease=prerelease), self.assertRaisesRegex(

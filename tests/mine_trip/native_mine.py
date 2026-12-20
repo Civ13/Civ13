@@ -13,7 +13,7 @@ map from tools/procedural_maps/mine.py, config/mine.json), compiles and starts
 it, and once the mine world reports nobody inside it stops the world and
 moves its spill into the mine's entrance store.
 
-    python3 tests/mine_trip/native_mine.py --byond-bin ~/byond-516.1690/byond/bin \\
+    python3 tests/mine_trip/native_mine.py --byond-bin ~/byond-516.1693/byond/bin \\
         --rust-g librust_g.so --output /fresh/dir
 
 See mine_trip.dm for what each world checks. Saving is off
