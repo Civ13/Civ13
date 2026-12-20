@@ -2362,7 +2362,7 @@
 "/datum/language:random_welsh_name": ["var/gender, name_count=2, syllable_count=4, syllable_divisor=2", "Returns a random welsh style name, drawn from the welsh name tables by gender."],
 "/datum/language:scramble": ["var/input, var/mob/hearer = null", "Returns input scrambled into this language's syllables, as heard by hearer. Results are cached."],
 "/datum/language:stand_in_word": ["length_wanted", "Returns a made-up word of about length_wanted characters built from this language's syllables."],
-"/datum/lazy_ref:bind": ["datum/owner, field", "Keeps owner.vars[field] set to the live target, now or once it is loaded."],
+"/datum/lazy_ref:bind": ["datum/owner, field", "Keeps the owner's variable named by field set to the live target, now or once it is loaded."],
 "/datum/lazy_ref:exists": ["", "TRUE when the target exists, loaded or not."],
 "/datum/lazy_ref:names": ["atom/movable/A", "TRUE when this reference names A."],
 "/datum/lazy_ref:note_place": ["atom/movable/A", "Records where target A is now."],
