@@ -1160,7 +1160,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 
 /obj/item/fitted_lock/card
 	name = "key card lock"
-	desc = "A card reader lock. Use it in hand to take out its first key card, use a key card on it to set it to that card, then use it on a shut door, chest or crate to fit it. Inside, a button opens it."
+	desc = "A card reader lock. Use it in hand to take out its first key card, use a key card on it to set it to that card, then use it on a shut door, chest or crate to fit it. On a door, a button on the inside opens it."
 	icon_state = "item_lock_card"
 	lock_kind = LOCK_CARD
 	family = "card"

@@ -16627,6 +16627,7 @@
 ":captain_view_tick": ["", "Updates the captain view of every connected client."],
 ":car_door_pull_strength": ["mob/living/human/H", "Returns how hard human H can pull a car door, stronger with both hands free."],
 ":car_door_yank_chance": ["pull, resist", "Returns the percent chance a door pull of strength pull beats a resistance of resist."],
+":card_encoder_in_hands": ["mob/user", "Returns TRUE when user holds a card encoder in either hand."],
 ":carriage_cargo_weight": ["atom/container", "Returns the total weight of the cargo in container."],
 ":carriage_cells": ["x, y, z, facing, lane_depth = 0", "Returns the turfs a carriage at x, y, z covers when facing the given direction."],
 ":carriage_footprint_size": ["facing", "Returns the width and height in tiles of a carriage facing the given direction."],
