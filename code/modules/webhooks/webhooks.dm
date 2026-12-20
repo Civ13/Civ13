@@ -56,7 +56,17 @@
 /proc/webhook_send_round_start(round = "", resumed = FALSE)
     var/list/query = list("round" = round, "resumed" = resumed ? TRUE : FALSE)
     webhook_add_region(query)
+    webhook_add_map(query)
     webhook_send("round_start", query)
+
+// Round notices name the map (Val, 2026-12-20): "map_name" is the map's title, or its ID
+// when it has none, so the Discord line says which map the new round is on.
+/// Adds the current map's name to query when a map is loaded. Returns query.
+/proc/webhook_add_map(list/query)
+	if(!islist(query) || !map) return query
+	var/name = istext(map.title) && length(map.title) ? map.title : map.ID
+	if(istext(name) && length(name)) query["map_name"] = copytext(name, 1, 81)
+	return query
 
 // One announcement per process, only after startup has chosen its identity.
 var/global/round_start_announced = FALSE
