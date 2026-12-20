@@ -37,10 +37,10 @@
 /mob/living/simple_animal/sea/predator/great/plate_leech
 	name = "plate leech"
 	desc = "A long grey eel-like hunter with a round mouth of hooked teeth. It fastens on a boat's hull and rasps through her plating."
-	icon_state = "abyssal_hunter"
-	icon_living = "abyssal_hunter"
-	icon_dead = "abyssal_hunter_dead"
-	color = "#8c9a7e"
+	icon = 'icons/mob/sea_hunters.dmi'
+	icon_state = "plate_leech"
+	icon_living = "plate_leech"
+	icon_dead = "plate_leech_dead"
 	health = 160
 	maxHealth = 160
 	zone_min = SEA_ZONE_OPEN
@@ -54,10 +54,6 @@
 	var/tmp/datum/latched = null
 	var/tmp/latched_storey = 0
 	var/tmp/tear_next = 0
-
-/mob/living/simple_animal/sea/predator/great/plate_leech/New()
-	..()
-	transform = matrix() * 0.75
 
 /mob/living/simple_animal/sea/predator/great/plate_leech/death(gibbed, deathmessage = "lets go and drifts away, limp.")
 	latched = null
@@ -160,10 +156,10 @@
 /mob/living/simple_animal/sea/predator/great/trench_brute
 	name = "trench brute"
 	desc = "A huge blunt-headed hunter armoured in grey plates. It batters anything that shines or makes noise in its trench."
-	icon_state = "deep_ray"
-	icon_living = "deep_ray"
-	icon_dead = "deep_ray_dead"
-	color = "#9a7d6a"
+	icon = 'icons/mob/sea_hunters.dmi'
+	icon_state = "trench_brute"
+	icon_living = "trench_brute"
+	icon_dead = "trench_brute_dead"
 	health = 520
 	maxHealth = 520
 	zone_min = SEA_ZONE_OPEN
@@ -204,9 +200,8 @@
 /obj/structure/sea_leech_nest
 	name = "leech nest"
 	desc = "A heap of grey slime and broken shell on the bottom, full of writhing young leeches."
-	icon = 'icons/farming/wild_bees.dmi'
-	icon_state = "nest"
-	color = "#6f7d63"
+	icon = 'icons/obj/sea_leech_nest.dmi'
+	icon_state = "leech_nest"
 	anchored = TRUE
 	density = FALSE
 	not_movable = TRUE
