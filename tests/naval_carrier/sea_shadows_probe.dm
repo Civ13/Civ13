@@ -89,8 +89,27 @@ var/naval_runtime_error = FALSE
 	for (var/O in M.sun_shadow_shown.overlays)
 		if (O:layer != M.sun_shadow_shown.layer)
 			pools_low++
-	naval_check(M.sun_shadow_shown.overlays.len && !pools_low, "its light pool is raised over the frames with it ([M.sun_shadow_shown.overlays.len] overlays, [pools_low] left low)")
+	naval_check(M.sun_shadow_shown.overlays.len && !pools_low, "its pole's shadow is raised over the frames with it ([M.sun_shadow_shown.overlays.len] overlays, [pools_low] left low)")
 	naval_check(M in sun_mast_casters, "and joins the casters")
+	// Masts are drawn from above with the pole at the sprite's middle: under a sun in the east (90, 30 up) the pole's shadow runs west from that middle and the yard's lies slid west as far as the yard hangs high.
+	var/obj/effect/sun_tree_shadow/cast = M.sun_shadow_shown
+	naval_check(cast.dir == M.dir, "the shadow is cast by the mast as she is drawn, facing her way ([cast.dir] for [M.dir])")
+	var/icon/mast_sheet = icon(M.icon, M.icon_state, M.dir, 1)
+	var/reach = min(1 / tan(30), SUN_TREE_SHADOW_MAX)
+	naval_check(abs(cast.transform.c + M.sun_yard_height * reach) < 0.5 && abs(cast.transform.f) < 0.5, "the yard's shadow lies west of the mast by her yard's height ([cast.transform.c],[cast.transform.f])")
+	var/matrix/pole = null
+	for (var/O in cast.overlays)
+		if (O:icon == 'icons/effects/effects.dmi')
+			pole = O:transform
+	naval_check(pole, "the pole casts a shadow of its own")
+	if (pole)
+		// The stick is the square's bottom edge middle (0,-16 from its centre) to its top edge middle (0,16); the square's centre sits 16,16 into the shadow.
+		var/foot_x = pole.c - 16 * pole.b + world.icon_size / 2
+		var/foot_y = pole.f - 16 * pole.e + world.icon_size / 2
+		var/top_dx = pole.b * 32
+		var/top_dy = pole.e * 32
+		naval_check(abs(foot_x - mast_sheet.Width() / 2) < 0.5 && abs(foot_y - mast_sheet.Height() / 2) < 0.5, "the pole's shadow starts at the pole, the mast sprite's middle ([foot_x],[foot_y])")
+		naval_check(top_dx < -10 && abs(top_dy) < 0.5 && abs(-top_dx - (M.crows_nest ? M.sun_mast_height + 8 : M.sun_mast_height) * reach) < 0.5, "and runs west as long as the mast is high ([top_dx],[top_dy])")
 	// She leans 12 degrees as she steers and the mast is drawn turned with her deck: its outline turns before the sun lays it down.
 	var/obj/effect/sun_tree_shadow/square = M.sun_shadow_shown
 	var/matrix/lean = matrix()
@@ -99,26 +118,11 @@ var/naval_runtime_error = FALSE
 	vehicle_tilt_turned(holder)
 	var/obj/effect/sun_tree_shadow/leaning = M.sun_shadow_shown
 	naval_check(leaning && leaning != square && (leaning in holder.vis_contents) && !(square in holder.vis_contents), "a mast drawn turned with her deck casts a turned shadow")
-	// It starts at the turned mast's foot, and its length still points straight away from the sun.
-	var/list/fit = sun_silhouette_fit(M.icon, M.icon_state)
-	var/icon/sheet = icon(M.icon, M.icon_state, SOUTH, 1)
-	var/fx = fit[1] - sheet.Width() / 2
-	var/fy = fit[2] - sheet.Height() / 2
-	var/tx = fx * cos(12) + fy * sin(12)
-	var/ty = -fx * sin(12) + fy * cos(12)
-	var/matrix/L = leaning ? leaning.transform : matrix()
-	var/foot_x = L.a * fx + L.b * fy + L.c
-	var/foot_y = L.d * fx + L.e * fy + L.f
-	naval_check(abs(foot_x - tx) < 0.5 && abs(foot_y - ty) < 0.5, "the turned shadow starts at the turned mast's foot ([foot_x],[foot_y] for [tx],[ty])")
+	// The yard's shadow turns with her about the pole and stays slid along the same sun; the pole's shadow is unchanged.
 	var/matrix/sq = square.transform
-	// A point up the mast, turned with her, throws its shadow along the same sun the square mast's points do: the sun's part of both transforms is the same.
-	var/vx = 20 * sin(12)
-	var/vy = 20 * cos(12)
-	var/want_dx = sq.a * vx + sq.b * vy
-	var/want_dy = sq.d * vx + sq.e * vy
-	var/le_dx = L.a * fx + L.b * (fy + 20) + L.c - foot_x
-	var/le_dy = L.d * fx + L.e * (fy + 20) + L.f - foot_y
-	naval_check(abs(le_dx - want_dx) < 0.5 && abs(le_dy - want_dy) < 0.5 && leaning.layer == square.layer, "the turned mast's top is cast along the sun from the foot ([le_dx],[le_dy] vs [want_dx],[want_dy])")
+	var/matrix/L = leaning ? leaning.transform : matrix()
+	naval_check(abs(L.a - cos(12)) < 0.01 && abs(L.b - sin(12)) < 0.01 && abs(L.c - sq.c) < 0.01 && abs(L.f - sq.f) < 0.01 && leaning.layer == square.layer, "the turned mast's yard shadow turns with her, slid as far along the sun ([L.a],[L.b],[L.c],[L.f] vs [sq.c],[sq.f])")
+	naval_check(leaning && leaning.overlays.len == square.overlays.len, "the turned mast keeps her pole's shadow")
 	holder.transform = matrix()
 	vehicle_tilt_turned(holder)
 	naval_check(M.sun_shadow_shown == square && (square in holder.vis_contents), "squared up again she casts the square shadow")
