@@ -23,8 +23,13 @@ TRUE, every room is one air pocket with one habitat ledger:
   structures and `ChangeTurf`) is gathered and settled next tick by
   `compartment_flush()`: the rooms there are dissolved, their air pooled by
   tile and shared among the rooms found again;
-- rooms tick every 2 seconds while someone is connected, only with someone
-  inside (breathing) or a breach (venting, cold);
+- nothing ticks: a room keeps `settled_at`, and `air()` settles leaking and
+  cooling since then in one exponential step whenever anyone reads it;
+  `compartment_breath()` takes each breath's oxygen during the breath a person
+  already takes (`outside_exposure_step`);
+- a room found with a breach sets one wake for when its pressure will cross
+  the fire-door line (`compartment_shutter_wake`), so shutters still close when
+  nobody reads the air;
 - `/turf/proc/outside_air_breathable` and `outside_ambient_c` answer from the
   room, so suffocation, pressure suits and cold work unchanged.
 
@@ -62,8 +67,8 @@ do the change; `attackby` adds the tools and timing. Sprites:
   panel to cycle towards it: the other door shuts, the chamber is pumped into
   the panel's tank (going out) or filled back from it and topped up to fresh
   air (coming in), then the door opens. Clicking the panel cycles it too.
-- After each room tick `compartment_pressure_check(room)` shuts the open fire
-  doors of a breached room below 80 kPa, once per room.
+- `compartment_pressure_check(room)`, woken at the computed moment, shuts the
+  open fire doors of a breached room below 80 kPa, once per room.
 - Sprites: `icons/obj/structures/airlock_panel.dmi` from
   `tests/sprites/create_airlock_panel.py`. Keycard access comes with the access
   wave.

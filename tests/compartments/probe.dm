@@ -62,7 +62,7 @@
 
 	var/datum/compartment/A = compartment_at(locate(4, 4, 1))
 	var/datum/compartment/B = compartment_at(locate(8, 4, 1))
-	room_check(A && A.turfs.len == 12 && !A.breaches && A.air.breathable(), "a sealed room is found with fresh air")
+	room_check(A && A.turfs.len == 12 && !A.breaches && A.air().breathable(), "a sealed room is found with fresh air")
 	room_check(B && B != A && B.turfs.len == 16, "a closed door splits the rooms")
 	room_check(!compartment_at(locate(1, 1, 1)) && !compartment_at(locate(2, 4, 1)), "vacuum and walls are in no room")
 	room_check(locate(4, 4, 1).outside_air_breathable() && locate(4, 4, 1).outside_ambient_c() == 20, "a room tile answers from its air")
@@ -79,22 +79,25 @@
 	compartment_flush()
 	A = compartment_at(locate(4, 4, 1))
 	B = compartment_at(locate(8, 4, 1))
-	room_check(A != B && A.turfs.len == 12 && B.turfs.len == 16 && A.air.breathable() && B.air.breathable(), "closing the door splits them with the same air")
+	room_check(A != B && A.turfs.len == 12 && B.turfs.len == 16 && A.air().breathable() && B.air().breathable(), "closing the door splits them with the same air")
 
+	var/oxygen_before = A.air().oxygen
+	A.settled_at -= 36000 // an hour passes with nobody reading
+	room_check(A.air().oxygen == oxygen_before, "a sealed room keeps its air with no tick")
+	room_check(locate(4, 4, 1).compartment_breath() && A.air().oxygen < oxygen_before && A.air().co2 > 0, "a breath uses the room's oxygen")
 	var/turf/hull = locate(11, 4, 1)
 	hull.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
 	compartment_flush()
 	B = compartment_at(locate(8, 4, 1))
 	room_check(B.breaches == 1, "a hole in the hull is a breach")
-	for (var/i in 1 to 60)
-		B.advance(2, 0)
+	B.settled_at -= 1200 // two minutes pass
 	room_check(!locate(8, 4, 1).outside_air_breathable() && locate(8, 4, 1).outside_ambient_c() < 0, "a breached room vents and freezes")
 	room_check(locate(4, 4, 1).outside_air_breathable(), "the closed door keeps the next room's air")
 
 	hull.ChangeTurf(/turf/wall/sub_bulkhead, FALSE, FALSE)
 	compartment_flush()
 	B = compartment_at(locate(8, 4, 1))
-	room_check(B && !B.breaches && !B.air.breathable(), "a patched room stays airless until refilled")
+	room_check(B && !B.breaches && !B.air().breathable(), "a patched room stays airless until refilled")
 
 	text2file("PASS: rooms hold, mix, split and vent", "room_result.txt")
 	del(world)

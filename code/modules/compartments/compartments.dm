@@ -14,14 +14,26 @@
 // two rooms, closing it splits them with the same air, and a hole into
 // vacuum vents the room it opens.
 //
-// Maps turn this on with /obj/map_metadata/proc/room_compartments(). Rooms
-// tick only while someone is connected, and only those with a breach or
-// somebody inside. Rooms are on the ground storey; storeys come with the
-// storey map pipeline.
+// Maps turn this on with /obj/map_metadata/proc/room_compartments(). Nothing
+// ticks: a room keeps the time it was last settled, and air() works out the
+// leaking and cooling since then in one closed-form step whenever someone
+// reads it. Breathing takes oxygen out during the breath each person already
+// takes (compartment_breath). When a breach opens, the room works out when its
+// pressure will cross the fire-door line and sets one wake for that moment
+// (compartment_shutter_wake, airlocks.dm). Rooms are on the ground storey;
+// storeys come with the storey map pipeline.
 // ============================================================
 
 #define COMPARTMENT_MAX_TILES 4096
-#define COMPARTMENT_TICK 20
+// Leak and heat rates per second, the same as the habitat ledger's
+// (HABITAT_LEAK_FRACTION_PER_BREACH, HABITAT_HEAT_LOSS_PER_SECOND), applied as
+// exponential decay so any span of time settles in one step.
+#define COMPARTMENT_LEAK_RATE 0.02
+#define COMPARTMENT_HEAT_RATE 0.001
+// Oxygen one breath turns into CO2 (kPa-tiles): the ledger's per-second rate
+// over a two-second life tick.
+#define COMPARTMENT_BREATH 0.02
+#define COMPARTMENT_E 2.718281828
 // Fresh air per tile (kPa): 21 oxygen and 80 of inert buffer gas.
 #define COMPARTMENT_FRESH_OXYGEN 21
 #define COMPARTMENT_FRESH_INERT 80
@@ -34,13 +46,44 @@
 	var/list/turfs = list()
 	// Edges from a room tile into vacuum: each one vents like a hull breach.
 	var/breaches = 0
+	// Read it through air(), which settles it first.
 	var/datum/habitat_ledger/air
+	// world.time the air was last brought up to date.
+	var/settled_at = 0
 	var/gone = FALSE
 	// TRUE once its fire doors shut against a pressure drop (airlocks.dm).
 	var/shuttered = FALSE
 
 /datum/compartment/proc/volume()
 	return max(1, turfs.len)
+
+/// Brings the air up to date: breaches vent it and let the cold in, for all the time since it was last settled.
+/datum/compartment/proc/settle()
+	var/seconds = (world.time - settled_at) / 10
+	settled_at = world.time
+	if (gone || seconds <= 0 || !breaches)
+		return
+	var/keep = COMPARTMENT_E ** (-COMPARTMENT_LEAK_RATE * breaches * seconds)
+	air.oxygen *= keep
+	air.co2 *= keep
+	air.inert *= keep
+	var/ambient = orbit_ambient_c()
+	air.temperature = ambient + (air.temperature - ambient) * (COMPARTMENT_E ** (-COMPARTMENT_HEAT_RATE * (1 + breaches) * seconds))
+	air.clamp_contents()
+
+/// Returns this room's air, settled to now.
+/datum/compartment/proc/air()
+	settle()
+	return air
+
+/// Returns the seconds until this room's pressure falls to kpa through its breaches, 0 when it already has, or null when it never will.
+/datum/compartment/proc/seconds_until_pressure(kpa)
+	var/now = air().pressure_kpa()
+	if (now <= kpa)
+		return 0
+	if (!breaches || kpa <= 0)
+		return null
+	return log(COMPARTMENT_E, now / kpa) / (COMPARTMENT_LEAK_RATE * breaches)
 
 /// Returns TRUE when this map seals its rooms into compartments. Station maps answer TRUE.
 /obj/map_metadata/proc/room_compartments()
@@ -139,6 +182,7 @@
 			if (found.len > COMPARTMENT_MAX_TILES)
 				return null
 	var/datum/compartment/R = new
+	R.settled_at = world.time
 	R.turfs = found
 	R.breaches = breaches
 	R.air = new /datum/habitat_ledger(found.len)
@@ -160,7 +204,8 @@
 		T.compartment = R
 	var/list/rooms = compartment_rooms()
 	rooms += R
-	compartment_wake()
+	if (breaches)
+		compartment_shutter_wake(R) // airlocks.dm
 	return R
 
 /// Forgets this room: its tiles are asked again next time.
@@ -218,6 +263,7 @@
 	var/inert = 0
 	var/heat = 0
 	for (var/datum/compartment/R in touched)
+		R.settle()
 		tiles += R.air.volume
 		oxygen += R.air.oxygen
 		co2 += R.air.co2
@@ -232,54 +278,33 @@
 			continue
 		compartment_fill(T, pool)
 
-// ---------------------------------------------------------------- ticking
-
-// TRUE while a room tick is queued.
-var/global/compartment_ticking = FALSE
-
-/// Schedules the next room tick while any room exists and someone is connected.
-/proc/compartment_wake()
-	if (compartment_ticking || !compartment_rooms().len || !clients.len)
-		return
-	compartment_ticking = TRUE
-	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(compartment_tick)), COMPARTMENT_TICK)
-
-/// Breathes and vents every room with somebody inside or a breach, then schedules the next tick.
-/proc/compartment_tick()
-	compartment_ticking = FALSE
-	var/list/inside = list()
-	for (var/client/C in clients)
-		var/mob/living/L = C.mob
-		if (!istype(L) || L.stat == DEAD)
-			continue
-		var/turf/T = get_turf(L)
-		var/datum/compartment/R = T ? T.compartment : null
-		if (R && !R.gone)
-			inside[R] = (inside[R] || 0) + 1
-	for (var/datum/compartment/R in compartment_rooms())
-		R.advance(COMPARTMENT_TICK / 10, inside[R] || 0)
-		compartment_pressure_check(R) // airlocks.dm
-	compartment_wake()
-
-/// Advances this room's air by seconds with occupants breathing; breaches vent it and let the cold in. Returns FALSE when nothing changed.
-/datum/compartment/proc/advance(seconds, occupants = 0)
-	if (gone || (!breaches && !occupants))
-		return FALSE
-	return air.advance(seconds, occupants, breaches, breaches ? orbit_ambient_c() : null)
-
 // ---------------------------------------------------------------- reading
 
 /// Returns TRUE or FALSE for whether this tile's room can be breathed, or null when the tile is in no room.
 /turf/proc/compartment_breathable()
 	var/datum/compartment/R = compartment_at(src)
-	return R ? R.air.breathable() : null
+	return R ? R.air().breathable() : null
 
 /// Returns this tile's room temperature in Celsius, or null when the tile is in no room.
 /turf/proc/compartment_temperature_c()
 	var/datum/compartment/R = compartment_at(src)
-	return R ? R.air.temperature : null
+	return R ? R.air().temperature : null
 
 #undef COMPARTMENT_MAX_TILES
-#undef COMPARTMENT_TICK
+/// Takes one breath's oxygen out of this tile's room. Returns FALSE when the tile is in no room.
+/turf/proc/compartment_breath()
+	var/datum/compartment/R = compartment_at(src)
+	if (!R)
+		return FALSE
+	var/datum/habitat_ledger/A = R.air()
+	var/breath = min(A.oxygen, COMPARTMENT_BREATH)
+	A.oxygen -= breath
+	A.co2 += breath
+	return TRUE
+
+#undef COMPARTMENT_LEAK_RATE
+#undef COMPARTMENT_HEAT_RATE
+#undef COMPARTMENT_BREATH
+#undef COMPARTMENT_E
 #undef COMPARTMENT_FRESH_OXYGEN
 #undef COMPARTMENT_FRESH_INERT

@@ -8,6 +8,8 @@ vacuum world whose map settings turn rooms on. It checks
 - a sealed room is found with fresh air, a closed door splits two rooms, and
   vacuum and walls belong to no room;
 - a room tile answers breathing and temperature from its room's air;
+- a sealed room keeps its air for an hour with nothing ticking, and a breath
+  uses the room's oxygen;
 - opening the door joins the rooms and closing it splits them with the same air;
 - a hole in the hull is a breach that vents and freezes its room while the
   closed door keeps the next room's air;
@@ -15,4 +17,6 @@ vacuum world whose map settings turn rooms on. It checks
 
 `--negative-control doors-leak` lets air through closed doors and must fail
 on the first room check. `--negative-control no-pooling` gives refound rooms
-fresh air and must fail on the patched room check.
+fresh air and must fail on the patched room check. `--negative-control
+no-settle` stops oxygen leaking when the air is settled and must fail on the
+vent check.

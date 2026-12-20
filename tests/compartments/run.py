@@ -24,6 +24,8 @@ CONTROLS = {
                    'FAIL: a sealed room is found with fresh air'),
     'no-pooling': (ROOMS, '\t\tcompartment_fill(T, pool)\n', '\t\tcompartment_fill(T, pool && null)\n',
                    'FAIL: a patched room stays airless until refilled'),
+    'no-settle': (ROOMS, '\tair.oxygen *= keep\n\tair.co2 *= keep\n\tair.inert *= keep\n', '\tair.co2 *= keep\n',
+                  'FAIL: a breached room vents and freezes'),
 }
 
 
