@@ -2009,6 +2009,7 @@ var/global/list/loft_treads = null
 		loft_wall_sight_update()
 		rock_dark_fade = 0
 		loft_under_sight_update()
+		storey_dug_water_update() // storey_dug_water.dm
 		// Onto built stairs up to the next storey, the way they climb (storey_building.dm).
 		storey_stairs_walked_onto(dest, direct, step_time)
 		return TRUE
@@ -2040,6 +2041,8 @@ var/global/list/loft_treads = null
 		if (loft_wall_blanks)
 			loft_wall_sight_clear()
 		rock_storey_sight_update() // storey_rock_sight.dm: clears the dark of a rock storey
+		if (dug_water_images || dug_water_key)
+			storey_dug_water_clear()
 		if (loft_under_blanks && !storey_hill_peek_storey)
 			loft_under_sight_clear()
 		if (storey_from_hide_level(invisibility) && !sea_dived_hidden(src))
@@ -2090,6 +2093,7 @@ var/global/list/loft_treads = null
 	loft_floor.storey_tick(src)
 	loft_wall_sight_update()
 	loft_under_sight_update()
+	storey_dug_water_update() // storey_dug_water.dm
 
 // Walking onto loft stairs the way they climb takes you up, just after the
 // step that brought you there finishes. Called from turf/Entered.
