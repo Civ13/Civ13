@@ -40,6 +40,7 @@ on:
       - Offline native social companion
       - Offline procedural maps
       - Offline server management contracts
+      - Raw references
       - Reserved-lighting containment pilot (manual only)
       - Sprite review
       - Tgui frontend

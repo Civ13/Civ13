@@ -20,6 +20,7 @@ import uuid
 LOADING = 'code/modules/persistence/loading.dm'
 LAZY_REF = 'code/datums/lazy_ref.dm'
 MULTIZ = 'code/modules/multiz/structures.dm'
+SAVING = 'code/modules/persistence/saving.dm'
 # Each control removes one part of the fix and must fail its own assertion.
 CONTROLS = {
     'no-restore-registration': (LOADING, '\t\tlazy_ref_note_restored(object)\n', '',
@@ -28,6 +29,11 @@ CONTROLS = {
                            'FAIL: a ladder pair saved before lazy references finds its partner after load'),
     'no-wake': (LAZY_REF, '\t\tR.rebind()\n', '\t\tcontinue\n',
                 'FAIL: the ladder pair binds to the restored partner on the other level'),
+    'no-save-guard': (SAVING, '\t\t\tvar/datum/lazy_ref/guarded = cross_level_field_ref(value)\n',
+                      '\t\t\tvar/datum/lazy_ref/guarded = null\n',
+                      'FAIL: a raw field to an object on another level comes back after load'),
+    'no-last-place': (LAZY_REF, '\t\t\t\tlazy_ref_find_at_last_place(id)\n', '\t\t\t\tcontinue\n',
+                      'FAIL: a raw field to an object saved before it had an id comes back after load'),
 }
 
 

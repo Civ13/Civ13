@@ -218,6 +218,7 @@
 #include "code\datums\progressbar.dm"
 #include "code\datums\titlecard.dm"
 #include "code\datums\vote.dm"
+#include "code\datums\lazy_fields.dm"
 #include "code\datums\lazy_ref.dm"
 #include "code\datums\repository.dm"
 #include "code\datums\weakref.dm"

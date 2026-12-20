@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Offline tests for check_refs.py on a small DM fixture."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_refs as cr  # noqa: E402
+
+FIXTURE = {
+    'game.dme': '// BEGIN_INCLUDE\n#include "code\\\\links.dm"\n#include "code\\\\other.dm"\n// END_INCLUDE\n',
+    'code/links.dm': '''/obj/lever
+	var/obj/door/door = null // the door it opens
+	var/tmp/mob/user = null
+	var/obj/item/cell/cell = null // carried
+	var/obj/item/ammo_type = /obj/item/ammo
+	var/obj/item/manual = new /obj/item/manual
+	var/turf/home = null
+	var/global/obj/lever/first = null
+	var
+		obj/door/spare = null
+
+/obj/lever/proc/link(obj/door/D)
+	var/obj/door/other = D
+	door = D
+	src.door = other
+	if (door) door.opener = src
+	D.opener = src
+
+/obj/lever/proc/press(mob/M)
+	user = M
+	var/door = null
+	door = 5
+
+/obj/lever/proc/hack()
+	vars["door"] = null
+
+/datum/wait_job
+	should_save = FALSE
+	var/obj/lever/lever = null
+
+/obj/door
+	var/obj/lever/opener = null
+
+/obj/lever/var/obj/door/backup = null
+
+/proc/helper()
+	var/obj/door/D = null
+	return D
+''',
+    'code/other.dm': '''/obj/crate
+	var/obj/door/door = null
+
+/obj/crate/proc/shut(obj/door/D)
+	door = D
+''',
+}
+
+
+class CheckRefsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        for rel, text in FIXTURE.items():
+            path = self.root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding='utf-8')
+        self.dme = self.root / 'game.dme'
+        self.config = {'unsaved_when': {'should_save': 'FALSE'}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def kinds(self):
+        code = cr.Codebase(self.dme, self.config)
+        return {f.key: k for k, f in code.raw_fields(('lazy', 'weak', 'place'))}
+
+    def test_scan_sorts_fields(self):
+        kinds = self.kinds()
+        self.assertEqual(kinds, {
+            '/obj/lever.door': 'lazy',
+            '/obj/lever.user': 'weak',
+            '/obj/lever.home': 'place',
+            '/obj/lever.spare': 'lazy',
+            '/obj/lever.backup': 'lazy',
+            '/datum/wait_job.lever': 'weak',
+            '/obj/door.opener': 'lazy',
+            '/obj/crate.door': 'lazy',
+        })
+
+    def test_check_ratchets(self):
+        code = cr.Codebase(self.dme, self.config)
+        problems = cr.check(code, {'/obj/lever.door', '/obj/lever.user', '/obj/lever.spare', '/obj/lever.backup', '/datum/wait_job.lever', '/obj/door.opener', '/obj/gone.field'})
+        self.assertEqual(len(problems), 2)
+        self.assertIn('/obj/crate.door points straight at /obj/door', problems[0])
+        self.assertIn('/obj/gone.field is no longer a raw reference', problems[1])
+
+    def test_allowed_baseline_blocks_additions(self):
+        all_keys = ['/obj/lever.door', '/obj/lever.user', '/obj/lever.spare', '/obj/lever.backup',
+                    '/datum/wait_job.lever', '/obj/door.opener', '/obj/crate.door']
+        head = self.root / 'head.json'
+        base = self.root / 'base.json'
+        cr.write_baseline(head, all_keys)
+        cr.write_baseline(base, [k for k in all_keys if k != '/obj/crate.door'])
+        args = ['check', '--dme', str(self.dme), '--baseline', str(head)]
+        self.assertEqual(cr.main(args), 0)
+        import contextlib, io
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            result = cr.main(args + ['--allowed-baseline', str(base), '--json'])
+        self.assertEqual(result, 1)
+        problems = json.loads(buffer.getvalue())['problems']
+        self.assertEqual([(p['file'], p['line'], p['key']) for p in problems], [('code/other.dm', 2, '/obj/crate.door')])
+
+    def test_fix_rewrites_declaration_and_writes(self):
+        baseline = self.root / 'refs-baseline.json'
+        cr.write_baseline(baseline, {'/obj/lever.door', '/obj/crate.door'})
+        out = self._run(['fix', '--field', '/obj/lever.door', '--field', '/obj/door.opener', '--field', '/obj/lever.user'], baseline)
+        links = (self.root / 'code/links.dm').read_text(encoding='utf-8').split('\n')
+        self.assertEqual(links[1], '\tLAZY_VAR(/obj/door, door)  // the door it opens')
+        self.assertIn('\tSET_LAZY(door, D)', links)
+        self.assertIn('\tSET_LAZY(door, other)', links)
+        self.assertIn('\tSET_LAZY_ON(D, opener, src)', links)
+        self.assertIn('\tSET_WEAK(user, M)', links)
+        self.assertIn('\tdoor = 5', links)  # a proc local of the same name is left alone
+        other = (self.root / 'code/other.dm').read_text(encoding='utf-8')
+        self.assertIn('\tdoor = D', other)  # another type's field of the same name is left alone
+        manual = '\n'.join(out['manual'])
+        self.assertIn('write to door through vars[]', manual)
+        self.assertIn('links.dm:16: write to opener inside an expression', manual)
+        self.assertEqual(cr.load_baseline(baseline), {'/obj/crate.door'})
+
+    def test_fix_from_report_finds_inherited_field(self):
+        report = self.root / 'raw_refs.json'
+        report.write_text(json.dumps({'schema': 1, 'fields': [{'type': '/obj/lever/wall', 'field': 'backup', 'count': 3}]}), encoding='utf-8')
+        out = self._run(['fix', '--from-report', str(report)], self.root / 'none.json')
+        self.assertEqual(out['fixed'], ['/obj/lever.backup'])
+        text = (self.root / 'code/links.dm').read_text(encoding='utf-8')
+        self.assertIn('/obj/lever\n\tLAZY_VAR(/obj/door, backup)', text)
+
+    def test_dry_run_writes_nothing(self):
+        before = (self.root / 'code/links.dm').read_text(encoding='utf-8')
+        out = self._run(['fix', '--new', '--dry-run'], self.root / 'none.json')
+        self.assertTrue(out['files'])
+        self.assertEqual((self.root / 'code/links.dm').read_text(encoding='utf-8'), before)
+
+    def _run(self, args, baseline):
+        import contextlib
+        import io
+        buffer = io.StringIO()
+        config = self.root / 'refs.json'
+        config.write_text(json.dumps(self.config), encoding='utf-8')
+        with contextlib.redirect_stdout(buffer):
+            cr.main(args + ['--dme', str(self.dme), '--baseline', str(baseline), '--config', str(config), '--json'])
+        return json.loads(buffer.getvalue())
+
+
+if __name__ == '__main__':
+    unittest.main()

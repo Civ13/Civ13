@@ -86,11 +86,16 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 		var/atom/movable/A = D
 		if (A.persistent_id)
 			lazy_ref_register(A)
+	if (istype(D))
+		lazy_fields_restore(D)
 
 /// Drops waiting links whose targets are neither live nor in the store. Runs when a world load ends.
 /proc/lazy_ref_settle_waiting()
 	if (lazy_ref_waiting)
 		var/datum/unloaded_store/S = lazy_ref_unloaded_store()
+		for (var/id in lazy_ref_waiting.Copy())
+			if (!lazy_ref_live_object(id) && !S.has(id))
+				lazy_ref_find_at_last_place(id)
 		for (var/id in lazy_ref_waiting.Copy())
 			if (!lazy_ref_live_object(id) && !S.has(id))
 				lazy_ref_waiting -= id
@@ -101,6 +106,31 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 	for (var/datum/D in calls)
 		if (!QDELETED(D))
 			call(D, calls[D])()
+
+/// A target saved before it had a persistent id (its level was written before a link named it) is
+/// found again where the link last saw it: the one thing of its type on that tile or held there.
+/// It takes the id, which binds the links waiting for it. Returns the object, or null.
+/proc/lazy_ref_find_at_last_place(id)
+	var/list/waiting = lazy_ref_waiting ? lazy_ref_waiting[id] : null
+	var/datum/lazy_ref/R = length(waiting) ? waiting[1] : null
+	if (!R || !R.target_type || !R.last_z)
+		return null
+	var/turf/T = locate(R.last_x, R.last_y, R.last_z)
+	if (!T)
+		return null
+	var/list/found = list()
+	for (var/atom/movable/A in T)
+		if (A.type == R.target_type && !A.persistent_id)
+			found += A
+		for (var/atom/movable/held in A)
+			if (held.type == R.target_type && !held.persistent_id)
+				found += held
+	if (found.len != 1)
+		return null
+	var/atom/movable/match = found[1]
+	match.persistent_id = id
+	lazy_ref_register(match)
+	return match
 
 // datum -> proc name, run once when the current world load ends.
 var/global/list/lazy_ref_settle_calls = null
@@ -223,6 +253,9 @@ var/global/list/lazy_ref_settle_calls = null
 /datum/lazy_ref/proc/unbind()
 	bound_owner = null
 	bound_field = null
+	var/atom/movable/watched = lazy_ref_live_object(target_id)
+	if (watched)
+		GLOB.destroyed_event && GLOB.destroyed_event.unregister(watched, src, /datum/lazy_ref/proc/on_target_destroyed)
 	if (lazy_ref_waiting && target_id)
 		var/list/waiting = lazy_ref_waiting[target_id]
 		if (waiting)
@@ -245,7 +278,10 @@ var/global/list/lazy_ref_settle_calls = null
 		return
 	var/atom/movable/A = resolve()
 	owner.vars[bound_field] = A
-	if (A || !target_id)
+	if (A)
+		watch_target(A)
+		return
+	if (!target_id)
 		return
 	if (state() == LAZY_REF_GONE && !persistence_load_holds_life())
 		return
