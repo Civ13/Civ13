@@ -13,9 +13,8 @@
 	. = ..()
 	// New() built this from the type's icon; icon and icon_riding may be restored.
 	cover_overlay = image("icon" = icon, "icon_state" = icon_riding, "layer" = RIDER_LAYER + 0.01)
-	// Mounts used to stand just under MOB_LAYER, and saves kept that layer; they stand with the other creatures now.
-	if (stat != DEAD && layer == MOB_LAYER - 0.01)
-		layer = initial(layer)
+	// Mounts used to stand just under MOB_LAYER, and saves kept that layer; big sprites also stand a hair higher now.
+	update_standing_layer()
 	// Spawners do not save their head count; restored animals rebuild it.
 	if (istype(origin, /obj/effect/spawner/mobspawner))
 		var/obj/effect/spawner/mobspawner/O = origin

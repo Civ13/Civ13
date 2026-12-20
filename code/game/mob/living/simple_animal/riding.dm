@@ -11,6 +11,7 @@
 /mob/living/simple_animal/New()
 	..()
 	icon_riding = "[icon_living]_riding"
+	update_standing_layer()
 	cover_overlay = image("icon" = icon, "icon_state" = icon_riding, "layer" = RIDER_LAYER + 0.01)
 	overlays.Cut()
 /mob/living/simple_animal/update_icons()
@@ -176,3 +177,26 @@
 		var/mob/living/simple_animal/A = M
 		A.npc_subtile_offset_owned = !!(A.step_x || A.step_y)
 	return TRUE
+
+// Sprite sizes by icon file, measured once each (made on first use: the global initialiser is at its size limit).
+var/global/list/creature_big_icon_cache = null
+
+/// Returns TRUE when the icon file draws past one tile.
+/proc/creature_icon_is_big(icon/I)
+	if (!I)
+		return FALSE
+	if (!creature_big_icon_cache)
+		creature_big_icon_cache = list()
+	var/key = "[I]"
+	if (isnull(creature_big_icon_cache[key]))
+		var/icon/sized = icon(I)
+		creature_big_icon_cache[key] = (sized.Width() > world.icon_size || sized.Height() > world.icon_size)
+	return creature_big_icon_cache[key]
+
+/// A living creature on the ordinary creature layer moves to BIG_CREATURE_LAYER when its sprite is bigger than a tile.
+/mob/living/simple_animal/proc/update_standing_layer()
+	if (stat == DEAD || initial(layer) != MOB_LAYER)
+		return
+	if (layer != MOB_LAYER && layer != BIG_CREATURE_LAYER && layer != MOB_LAYER - 0.01)
+		return
+	layer = creature_icon_is_big(icon) ? BIG_CREATURE_LAYER : MOB_LAYER

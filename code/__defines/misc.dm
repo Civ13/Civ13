@@ -32,6 +32,10 @@
 /// A rider in the saddle: a hair over its mount, which stands on MOB_LAYER with every other creature. Creatures on one
 /// layer draw nearest-on-screen in front, whichever way the camera is turned (tests/probe_support/draw_order_check.py).
 #define RIDER_LAYER (MOB_LAYER + 0.01)
+/// A creature whose sprite is taller or wider than a tile. Its spare height spills onto the tile behind it on screen
+/// whichever way the camera is turned (client.dir), so it draws over ordinary creatures there; Dream Seeker would
+/// otherwise sort one layer by world rows, which is wrong once the camera turns. Under RIDER_LAYER.
+#define BIG_CREATURE_LAYER (MOB_LAYER + 0.005)
 #define LIGHTING_LAYER 11
 #define HUD_LAYER 20			/// Above lighting, but below obfuscation. For in-game HUD effects (whereas SCREEN_LAYER is for abstract/OOC things like inventory slots)
 #define OBFUSCATION_LAYER 21	/// Where images covering the view for eyes are put
