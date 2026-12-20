@@ -359,6 +359,10 @@ var/radio_music_checks = 0
 		var/list/invalid = catalogue.Copy()
 		invalid["origin"] = origin
 		radio_music_check(!service.load_catalogue(json_encode(invalid)), "origin rejected: [origin]")
+	for (var/origin in list("https://civ13.github.io", "https://radio.example.io", "https://a.b.example.org"))
+		radio_music_check(civ_radio_music_valid_origin(origin), "origin accepted: [origin]")
+	for (var/origin in list("https://io", "https://-bad.example.com", "https://Radio.example.com", "https://radio..example.com", "https://radio.example.c0m"))
+		radio_music_check(!civ_radio_music_valid_origin(origin), "origin rejected: [origin]")
 	radio_music_check(!service.load_catalogue("{broken"), "invalid JSON rejected")
 	var/list/tracks = catalogue["tracks"]
 	var/list/owned = list("title" = "Submitted fixture tone", "seconds" = 180, "rights" = "CC0", "jukebox_owner" = "fixtureowner")

@@ -73,7 +73,9 @@ def combine(repo, part, new_tree, old_tree):
     blob = git(repo, 'hash-object', '-w', '--stdin', input='').strip()
     merged['.nojekyll'] = '100644 blob ' + blob
     listing = ''.join(f'{meta}\t{name}\0' for name, meta in sorted(merged.items()))
-    return git(repo, 'mktree', '-z', input=listing).strip()
+    # --missing: CI's sparse checkout is a partial clone, so the kept part's objects
+    # are on the remote but not here. Every entry comes from a real tree.
+    return git(repo, 'mktree', '-z', '--missing', input=listing).strip()
 
 
 def remote_tip(repo, remote, branch):

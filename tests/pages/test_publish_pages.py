@@ -44,6 +44,21 @@ class PublishPages(unittest.TestCase):
         listing = run(self.remote, 'ls-tree', '-r', '--name-only', 'gh-pages').split()
         return {name: run(self.remote, 'show', 'gh-pages:' + name) for name in listing}
 
+    def test_publishes_from_a_blobless_clone(self):
+        # CI checks out sparsely, which makes a partial clone: the fetched gh-pages tip
+        # has trees but none of the other part's files.
+        api = self.site('api', {'index.html': 'api v1', '(builtins).html': 'builtins'})
+        pages.publish(self.repo, 'root', api)
+        run(self.remote, 'config', 'uploadpack.allowFilter', 'true')
+        run(self.remote, 'config', 'uploadpack.allowAnySHA1InWant', 'true')
+        partial = self.base / 'partial'
+        run(self.base, 'clone', '-q', '--filter=blob:none', '--no-checkout', self.remote.as_uri(), str(partial))
+        wiki = self.site('book', {'index.html': 'wiki v1'})
+        pages.publish(partial, 'wiki', wiki)
+        files = self.files()
+        self.assertEqual(files['(builtins).html'], 'builtins')
+        self.assertEqual(files['wiki/index.html'], 'wiki v1')
+
     def test_parts_are_kept_and_history_is_not(self):
         api = self.site('api', {'index.html': 'api v1', 'crafting/index.html': 'atlas', 'wiki/index.html': 'stray'})
         pages.publish(self.repo, 'root', api)
