@@ -702,6 +702,10 @@ def check_group(group, path):
     group.setdefault('discord_agent', True)
     if type(group['discord_agent']) is not bool:
         raise ValueError('discord_agent must be true or false')
+    # And a limited agent for the launcher's phone panel operator page unless this is false.
+    group.setdefault('panel_agent', True)
+    if type(group['panel_agent']) is not bool:
+        raise ValueError('panel_agent must be true or false')
     group.setdefault('public', False)
     if type(group['public']) is not bool:
         raise ValueError('public must be true or false')
@@ -4519,6 +4523,10 @@ def group_token(group, name, size=24):
 AGENT_CONTROL = 'config/agent-control.txt'
 OPERATOR_AGENT = 'operator'
 DISCORD_AGENT = 'discordbot'
+PANEL_AGENT = 'panel'
+# The phone panel's operator page reads players, objects and vars and makes one
+# logged change at a time; it never calls procs, spawns, deletes, kicks or restarts.
+PANEL_SCOPES = 'observe,vars_read,vars_write,admin_verbs'
 
 
 def write_operator_agent(group, path):
@@ -4530,7 +4538,10 @@ def write_operator_agent(group, path):
     verb there (tools/agent-control/civ13_agent.py with CIV13_GROUP and
     CIV13_REGION). The Discord bridge (group key discord_agent): its own token
     (root/discordbot-token.txt) and only the discord_bridge scope, for the
-    Civilizationbot on this machine. The world re-reads the file when it changes,
+    Civilizationbot on this machine. The phone panel (group key panel_agent): its
+    own token (root/panel-token.txt), PANEL_SCOPES and Admin rights, for the
+    launcher's operator page; the launcher limits verbs further and names the
+    phone in each request's actor field. The world re-reads the file when it changes,
     so no restart is needed. Other agent lines (from an overlay or the host) are
     kept. Returns True when it wrote."""
     managed = {}
@@ -4538,9 +4549,11 @@ def write_operator_agent(group, path):
         managed[OPERATOR_AGENT] = 'agent %s %s * Host' % (OPERATOR_AGENT, group_token(group, 'operator-token.txt'))
     if group.get('discord_agent', True):
         managed[DISCORD_AGENT] = 'agent %s %s discord_bridge' % (DISCORD_AGENT, group_token(group, 'discordbot-token.txt'))
+    if group.get('panel_agent', True):
+        managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
     target = Path(path) / AGENT_CONTROL
     old = target.read_text(encoding='utf-8-sig') if target.exists() else ''
-    lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT])]
+    lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT], [PANEL_AGENT])]
     while lines and not lines[-1].strip():
         lines.pop()
     if not managed and not old:

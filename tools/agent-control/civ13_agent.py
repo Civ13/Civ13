@@ -103,7 +103,7 @@ def _recv_exact(sock, size):
 
 
 class AgentClient:
-    def __init__(self, agent, token, host="127.0.0.1", port=1714, timeout=15.0, transport=topic, correlated=False):
+    def __init__(self, agent, token, host="127.0.0.1", port=1714, timeout=15.0, transport=topic, correlated=False, actor=None):
         if not agent or not token:
             raise AgentError("set CIV13_AGENT_NAME and CIV13_AGENT_TOKEN (or CIV13_AGENT_TOKEN_FILE)")
         self.agent, self.token = agent, token
@@ -111,6 +111,8 @@ class AgentClient:
         self.transport = transport
         self.correlated = correlated
         self.last_request_id = None
+        # Who this client acts for; the world adds it to the agent's admin log lines.
+        self.actor = actor
 
     @classmethod
     def from_env(cls, env=None, **kwargs):
@@ -148,6 +150,8 @@ class AgentClient:
         if self.correlated:
             query["request_id"] = uuid.uuid4().hex
             self.last_request_id = query["request_id"]
+        if self.actor:
+            query["actor"] = self.actor
         if args:
             query["args"] = json.dumps(args, separators=(",", ":"), allow_nan=False)
         reply = self.transport(self.host, self.port, urllib.parse.urlencode(query), self.timeout)

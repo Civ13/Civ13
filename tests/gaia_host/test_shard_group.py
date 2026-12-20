@@ -417,20 +417,30 @@ class ShardGroupTests(unittest.TestCase):
         shard_group.setup(group, self.machine)
         token = (self.base / 'regions' / 'operator-token.txt').read_text().strip()
         bot = (self.base / 'regions' / 'discordbot-token.txt').read_text().strip()
+        panel = (self.base / 'regions' / 'panel-token.txt').read_text().strip()
         self.assertRegex(token, '^[0-9a-f]{48}$')
         self.assertRegex(bot, '^[0-9a-f]{48}$')
-        self.assertNotEqual(token, bot)
+        self.assertRegex(panel, '^[0-9a-f]{48}$')
+        self.assertEqual(3, len({token, bot, panel}), 'each agent has its own token')
         deep = self.base / 'regions' / 'deep' / 'config' / 'agent-control.txt'
-        managed = ['agent operator %s * Host' % token, 'agent discordbot %s discord_bridge' % bot]
+        managed = ['agent operator %s * Host' % token, 'agent discordbot %s discord_bridge' % bot,
+                   'agent panel %s observe,vars_read,vars_write,admin_verbs Admin' % panel]
         self.assertEqual(managed, deep.read_text().splitlines())
+        # The phone panel never gets proc calls, spawning, deleting, kicking or restarts.
+        for scope in ('*', 'call_proc', 'spawn', 'moderation', 'server', 'message', 'characters'):
+            self.assertNotIn(scope, shard_group.PANEL_SCOPES.split(','))
         # Lines from an overlay (or the host) stay; managed lines are replaced, never doubled.
-        deep.write_text('agent ada %s observe,characters\nagent operator stale * Host\nagent discordbot stale *\n' % ('a' * 40))
+        deep.write_text('agent ada %s observe,characters\nagent operator stale * Host\nagent discordbot stale *\nagent panel stale *\n' % ('a' * 40))
         self.assertTrue(shard_group.write_operator_agent(group, deep.parent.parent))
         self.assertEqual(['agent ada %s observe,characters' % ('a' * 40)] + managed, deep.read_text().splitlines())
         self.assertFalse(shard_group.write_operator_agent(group, deep.parent.parent), 'an unchanged file is not rewritten')
         self.group['discord_agent'] = False
         no_bot = self.write_group()
         self.assertTrue(shard_group.write_operator_agent(no_bot, deep.parent.parent))
+        self.assertEqual(['agent ada %s observe,characters' % ('a' * 40), managed[0], managed[2]], deep.read_text().splitlines())
+        self.group['panel_agent'] = False
+        no_panel = self.write_group()
+        self.assertTrue(shard_group.write_operator_agent(no_panel, deep.parent.parent))
         self.assertEqual(['agent ada %s observe,characters' % ('a' * 40), managed[0]], deep.read_text().splitlines())
         self.group['operator_agent'] = False
         off = self.write_group()
@@ -439,6 +449,7 @@ class ShardGroupTests(unittest.TestCase):
         self.assertFalse(deep.exists())
         self.refuse_config('operator_agent must be', operator_agent='yes')
         self.refuse_config('discord_agent must be', discord_agent='yes')
+        self.refuse_config('panel_agent must be', panel_agent='yes')
 
     def test_setup_creates_worktrees_and_region_config_once(self):
         group = self.write_group()

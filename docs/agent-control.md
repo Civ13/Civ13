@@ -49,7 +49,8 @@ cancellation and operator pause.
 
 - **Audit.** Every mutating action is written to the admin log as
   `AGENT <name>: ...` (with old and new values for `set_var`, and arguments for
-  procs and verbs) and shown to online admins, except announcements and
+  procs and verbs; `AGENT <name> (<actor>): ...` when the request names who it
+  acts for, see Protocol) and shown to online admins, except announcements and
   individual character steps. Reads and character movement go to the game
   log. Agents can read the admin log back with `logs`; `logs` with `kind` `food`
   returns recent food toxin swallows (source item, amounts and recorded cause),
@@ -96,6 +97,15 @@ the group and lives only in `<root>/operator-token.txt`, never in an overlay
 or the repository. Requests are still loopback only. A world re-reads the file
 when it changes, so `config-apply` turns it on without a restart. Set
 `"operator_agent": false` in the group file to leave it out.
+
+The same commands also write a `panel` agent for the launcher's phone panel
+operator page: its own token in `<root>/panel-token.txt`, the scopes `observe`,
+`vars_read`, `vars_write` and `admin_verbs`, and Admin rights. It can read
+players, objects and variables, set one variable and run admin verbs; it can
+never call procs, spawn, delete, kick, message or restart. The launcher asks
+the world on the phone's behalf, so the phone never sees the token, and it
+limits verbs further to a list set on the desktop. Each request names the
+phone in `actor`. Set `"panel_agent": false` in the group file to leave it out.
 
 On the host, point the client at a region instead of naming an agent:
 
@@ -164,8 +174,14 @@ everything natively and checks the arrival one to one.
 Send a Topic request to the world port:
 
 ```text
-?agent_control=1&agent=<name>&token=<token>&action=<action>&args=<url-encoded JSON object>&request_id=<optional, up to 64 chars>
+?agent_control=1&agent=<name>&token=<token>&action=<action>&args=<url-encoded JSON object>&request_id=<optional, up to 64 chars>&actor=<optional>
 ```
+
+`actor` names the person or device a client acts for, such as a paired phone.
+The world keeps letters, digits, spaces and `- _ . '`, cuts it to 40
+characters and adds it to that request's admin and game log lines. It grants
+nothing and is never read from `args`. `civ13_agent.AgentClient(..., actor=...)`
+sends it.
 
 The reply is JSON: `{"ok": true, "action": ..., "result": ...}` or
 `{"ok": false, "error": "<code>", "detail": "..."}`. Error codes include
