@@ -145,6 +145,12 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		moving = FALSE
 		stopmovementloop()
 		return FALSE
+	// A padlock through a wheel holds it too (vehicle_part_locks.dm).
+	if (chained_frame())
+		visible_message(SPAN_WARNING("\The [name] can't move, a wheel is locked."))
+		moving = FALSE
+		stopmovementloop()
+		return FALSE
 	if (check_engine())
 		if (wheels.len < 4)
 			moving = FALSE

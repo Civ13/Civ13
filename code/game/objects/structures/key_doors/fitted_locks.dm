@@ -229,7 +229,35 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	if (istype(host, /obj/structure/storage_container))
 		var/obj/structure/storage_container/S = host
 		return S.fitted_lock
+	if (isobj(host))
+		var/obj/O = host
+		return O.lock_host_lock()
 	return null
+
+// Other things can carry a fitted lock too (a vehicle's cargo hold, a padlock
+// chained through a vehicle's wheel: vehicle_part_locks.dm). They answer these.
+/// Returns TRUE when a lock of this kind is a padlock (keyed or combination), which hangs on a hasp or chain.
+/proc/lock_kind_is_padlock(kind)
+	return kind == LOCK_PADLOCK || kind == LOCK_COMBO_PADLOCK
+
+/// Returns the fitted lock this object carries as a lock host, or null.
+/obj/proc/lock_host_lock()
+	return null
+
+/// Stores L as this object's fitted lock (null takes it off).
+/obj/proc/lock_host_set(datum/lock/L)
+	return
+
+/// Returns why this object cannot take a fitted lock of this kind, or null when it can.
+/obj/proc/lock_host_refusal(kind)
+	return "It takes no lock."
+
+/// Returns why host cannot take a fitted lock of this kind, or null. Doors, closets and chests take any.
+/proc/host_lock_refusal(atom/host, kind)
+	if (!isobj(host) || istype(host, /obj/structure/simple_door) || istype(host, /obj/structure/closet) || istype(host, /obj/structure/storage_container))
+		return null
+	var/obj/O = host
+	return O.lock_host_refusal(kind)
 
 /// Fits lock L to host and updates its overlays.
 /proc/host_set_lock(atom/host, datum/lock/L)
@@ -245,6 +273,9 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		var/obj/structure/storage_container/S = host
 		S.fitted_lock = L
 		host_lock_overlay(S)
+	else if (isobj(host))
+		var/obj/O = host
+		O.lock_host_set(L)
 
 /// Returns TRUE when host is a door.
 /proc/host_is_door(atom/host)
@@ -554,6 +585,10 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	var/datum/lock/L = host_lock(host)
 	if (L && !(L.kind == LOCK_SEAL && kind == LOCK_SEAL))
 		to_chat(user, SPAN_WARNING("\The [host] already has \a [L.name()]."))
+		return FALSE
+	var/refusal = host_lock_refusal(host, kind)
+	if (refusal)
+		to_chat(user, SPAN_WARNING(refusal))
 		return FALSE
 	if (host_has_other_lock(host) && !host_takes_hasp_lock(host, kind))
 		to_chat(user, SPAN_WARNING("\The [host] already has a lock of its own[istype(host, /obj/structure/simple_door/key_door/custom/jail) ? "; only a padlock fits beside it" : ""]."))
@@ -943,7 +978,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 
 /obj/item/fitted_lock/padlock
 	name = "padlock"
-	desc = "A padlock with its hasp. It clips onto any door, chest or crate without tools and moves to anything else just as easily once unlocked. Wirecutters cut it off."
+	desc = "A padlock with its hasp. It clips onto any door, chest or crate, or through a vehicle's wheel, without tools and moves to anything else just as easily once unlocked. Wirecutters cut it off."
 	icon_state = "item_padlock"
 	lock_kind = LOCK_PADLOCK
 
