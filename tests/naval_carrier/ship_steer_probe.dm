@@ -234,6 +234,19 @@ var/naval_runtime_error = FALSE
 		masts_seen++
 		if (!isnull(turn_swing_uprights[M]))
 			masts_kept++
+	// Her mast's sun shadow cannot swing with the mast: none is drawn until the swing ends, even when her lean is redrawn meanwhile.
+	var/had_sun = sun_tree_angles
+	sun_tree_angles = list(90, 20)
+	var/shadows_mid = 0
+	for (var/obj/structure/vehicleparts/movement/sail/SM in S.masts)
+		vehicle_tilt_turned(SM)
+		if (SM.sun_shadow_shown)
+			shadows_mid++
+	var/swing_wait = 0
+	for (var/obj/structure/vehicleparts/movement/sail/SM in S.masts)
+		swing_wait = max(swing_wait, SM.sun_shadow_swing_until - world.time)
+	sun_tree_angles = had_sun
+	naval_check(masts_seen && !shadows_mid && swing_wait > 0, "no mast shadow is drawn turning with the mast while she swings ([shadows_mid] shown, held [swing_wait] ds)")
 	naval_check(masts_seen && !masts_kept, "on a view turning with her, her mast turns with her floor and is not held upright ([masts_kept] of [masts_seen] held)")
 	turn_swing_uprights = null
 	map.camera_alignment = had_alignment
