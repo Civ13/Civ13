@@ -591,6 +591,17 @@ The sea goes down storey by storey to its bottom, and you dive down through the 
 - A ship that founders over deep water sinks with everything aboard and lies on the bottom of her tiles as a wreck. Cargo washed off her sinks to the bottom too, so nothing is lost. A diver in a sealed suit climbs aboard a wreck at her deck's depth wherever her deck edge is open: an open door, a smashed bulkhead or a gap with nothing standing in it. A shut door keeps divers out. Patched and pumped out, a wreck rises a storey at a time and floats again where the water over her is open.
 - Ships sail over whatever lies under them. Divers, things on the bottom and cable laid there stay where they are.
 
+### Sea life
+
+Animals swim the water storeys of the open sea while someone is down there to meet them, whether a diver or the crew of a dived submarine or submersible. Each kind keeps to its own depth, and they meet you only on your storey or a storey off.
+
+- **The shelf:** silverfin shoals and reef darters scatter from a diver who comes close or carries a lit lamp, then regroup. Kelp turtles graze and only hurry when hurt. Reef eels wait against the rock and bite a diver who swims within a couple of tiles.
+- **Open water and the deep:** drift jellies sting whoever touches them, but not through a hard dive suit. Grey hunter sharks hunt in packs. They circle divers and close in on one who is alone on their storey or bleeding.
+- **The deep and the abyss:** bone crabs pick over dead sea animals and nip a diver who keeps still beside them. The rare deep ray follows lights, and the abyssal hunter attacks divers on sight.
+- **Boats:** the deep ray and the abyssal hunter go after a submarine or submersible that shows lights or is noisy. A ram dents a submersible, springs a leak in a Scout or Explorer and lets water into a hull you built. Each rams a boat at most twice before leaving her alone for a while. Going dark and quiet makes them lose interest.
+- **Noise:** a sonar ping carries a few storeys up and down. Sharks swim in to look, and the kelp turtles flee.
+- Butcher a dead sea animal for fish, crab or meat.
+
 ### Submarines under the sea
 
 Every kind of submarine dives down through the sea storeys:
