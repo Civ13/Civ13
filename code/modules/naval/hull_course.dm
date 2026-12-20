@@ -176,6 +176,8 @@
 
 /// Squares her course on her facing: no rudder, nothing to steer to, drawn square.
 /datum/craft/proc/course_square()
+	if (passage)
+		passage.finish(null)
 	course = null
 	course_float = null
 	steer_to = null
@@ -187,6 +189,8 @@
 
 /// Sets the rudder from the helm (-2 to 2) and stops steering to a course.
 /datum/craft/proc/set_rudder(value)
+	if (passage)
+		passage.finish(null)
 	steer_to = null
 	steer_spot = null
 	rudder = clamp(round(value), -HULL_RUDDER_HARD, HULL_RUDDER_HARD)
@@ -194,6 +198,8 @@
 
 /// Steers her round to heading (degrees): the rudder goes over and comes amidships on it.
 /datum/craft/proc/steer_course(heading)
+	if (passage)
+		passage.finish(null)
 	steer_spot = null
 	rudder = 0
 	steer_to = orbit_heading_normal(heading)

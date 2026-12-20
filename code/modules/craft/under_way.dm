@@ -130,6 +130,9 @@
 /// Drops or raises the craft's anchor. Starts sailing again when raised with speed set.
 /datum/craft/proc/set_anchor(down)
 	anchored = down
+	// Dropping anchor ends a plotted passage (naval/sea_passage.dm).
+	if (anchored && passage)
+		passage.finish(null)
 	// An anchor that falls on subsea cable cuts it (space/subsea_cable.dm).
 	if (anchored)
 		subsea_cable_anchor_drop(src)

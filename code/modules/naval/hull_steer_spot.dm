@@ -21,6 +21,9 @@
 
 /// Points steer_to at the spot from her helm, or ends steering for it once there or lost. Returns TRUE while she still steers for it.
 /datum/craft/proc/steer_spot_update()
+	// Following a plotted passage, the helm steers for its next turning point (sea_passage.dm).
+	if (passage && !passage.update())
+		return FALSE
 	var/turf/T = steer_spot
 	// Her helm stands where her body is placed from.
 	var/datum/craft_body/built/B = body
@@ -63,11 +66,19 @@
 	reclaim_agent_approach(H)
 	craft.rudder = 0
 	craft.course_last = world.time
-	craft.steer_spot = T
+	// The helm plots a passage there her hull fits through, tacking under sail alone (sea_passage.dm).
+	var/datum/sea_passage/P = sea_passage_start(craft, null, H, T)
+	if (!P)
+		if (craft.passage)
+			craft.passage.finish(null)
+		craft.steer_spot = T
 	if (!craft.steer_spot_update())
 		return TRUE
 	craft.ledger?.note_storm_pilot(H)
-	craft.crew_message(SPAN_NOTICE("[H] at the tiller: steer for that spot, [dir2text(get_dir(src, T))] of us.[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
+	if (P)
+		craft.crew_message(SPAN_NOTICE("[H] at the tiller: a passage to that spot, [dir2text(get_dir(src, T))] of us, [P.points.len] leg\s.[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
+	else
+		craft.crew_message(SPAN_NOTICE("[H] at the tiller: steer for that spot, [dir2text(get_dir(src, T))] of us. No clear passage is seen, so she steers straight for it.[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
 	return TRUE
 
 /// Returns the commissioned tiller within H's reach, or null.

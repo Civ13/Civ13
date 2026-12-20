@@ -82,6 +82,7 @@
 
 /// Points steer_align at the spot, or ends heading for it once there or lost. Returns the heading, or null once it ends.
 /obj/structure/vehicleparts/axis/proc/steer_goal_bearing()
+	steer_goal_passage()
 	var/turf/T = steer_goal
 	var/list/mid = steer_goal_middle()
 	// A car or tank heads for it only while its driver is in the seat; a ship holds it as her rudder holds.
@@ -132,8 +133,28 @@
 /obj/structure/vehicleparts/axis/proc/steer_to_spot_started(mob/living/human/H)
 	return
 
-// A ship's rudder goes amidships: the helmsman steers by eye.
+// A ship's rudder goes amidships, and the helm plots a passage to the spot (naval/sea_passage.dm).
 /obj/structure/vehicleparts/axis/ship/steer_to_spot_started(mob/living/human/H)
 	rudder = 0
+	var/turf/T = steer_goal
+	if (T && !sea_passage_start(null, src, H, T))
+		steer_goal = T
+		to_chat(H, SPAN_NOTICE("No clear passage is seen, so she steers straight for it."))
+
+/// Hook: lets a plotted passage point steer_goal at its next turning point first.
+/obj/structure/vehicleparts/axis/proc/steer_goal_passage()
+	return
+
+/obj/structure/vehicleparts/axis/ship/steer_goal_passage()
+	if (passage)
+		passage.update()
+
+// A turn key, the rudder or another order that ends heading for a spot ends her passage too.
+/obj/structure/vehicleparts/axis/ship/steer_goal_end(message = null)
+	. = ..()
+	if (passage)
+		var/datum/sea_passage/P = passage
+		passage = null
+		P.finish(null)
 
 #undef STEER_GOAL_ARRIVED
