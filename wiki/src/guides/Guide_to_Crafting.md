@@ -119,6 +119,11 @@ first. The **Crafting** window (Shift-C) also lists stacks kept in those
 containers. When you make something from one, the stack is taken out
 into a free hand first.
 
+Standing on a vehicle, you also reach every crate, locker and cargo hold
+aboard it, shut or open, unless a lock keeps it shut against you. Fetching
+from one that isn't next to you adds the walk there and back to the time
+the craft takes.
+
 ### Skill
 
 Crafting anything increases your crafting skill which is displayed on

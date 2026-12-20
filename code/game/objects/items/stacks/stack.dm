@@ -1763,6 +1763,11 @@
 			buildtime *= H.trade_time_mult(stack_trade()) // trades (trade_traits.dm)
 
 		buildtime = reference_build_time(H, "[recipe.result_type]", round(buildtime)) // working from a book (subject_prototypes.dm)
+		// Fetching from a store aboard that is out of reach (vehicle_store.dm).
+		var/fetch_time = H ? craft_need_fetch_time(H, recipe, quantity, src) : 0
+		if (fetch_time)
+			buildtime += fetch_time
+			to_chat(user, SPAN_NOTICE("You fetch what you need from the stores aboard."))
 
 		to_chat(user, "<span class='notice'>Building [recipe.title] ...</span>")
 		if (!do_after(user, buildtime, ship_craft = ship_craft) || !crafting_recipe_allowed(H, "[recipe.result_type]"))

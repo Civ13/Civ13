@@ -221,6 +221,19 @@ var/naval_runtime_error = FALSE
 	var/obj/item/taken = tank.vehicle_store_find(/obj/item/weapon/wrench)
 	naval_check(taken && taken.loc == box, "a feed takes from the open crate, never the locked one")
 	naval_check(tank.vehicle_store_count(/obj/item/ammo_casing/a45) == 3, "the store counts the rounds aboard")
+	// ---- Crafting from the stores aboard (vehicle_store.dm) ----
+	var/mob/living/human/fitter = crew_person(locate(10, 10, 1))
+	var/obj/item/ammo_casing/round = locate() in box
+	storage_mark_seen(round, fitter)
+	tank.vehicle_store(TRUE)
+	var/list/aboard = craft_storage_aboard_holders(fitter)
+	naval_check((box in aboard) && !(shut in aboard), "aboard, a crafter reaches the crate at the far end and not the padlocked one ([aboard.len])")
+	naval_check((round in craft_storage_items(fitter)) && craft_storage_holder_of(fitter, round) == box, "what the crafter has seen in it counts for crafting")
+	var/fetch = craft_storage_fetch_time(fitter, list(round, loose))
+	naval_check(fetch == get_dist(fitter, box) * 2 * 5, "the walk to the far crate and back adds to the craft; the tool beside her adds nothing ([fetch])")
+	fitter.forceMove(locate(30, 30, 1))
+	naval_check(!length(craft_storage_aboard_holders(fitter)), "off the vehicle, its stores are out of reach")
+	qdel(fitter)
 	qdel(box)
 	naval_check(!(box in tank.vehicle_store()), "a store gone is dropped at once")
 
