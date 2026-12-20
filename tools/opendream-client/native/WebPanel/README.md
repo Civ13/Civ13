@@ -40,6 +40,18 @@ it again. Recent actions show on the page with their result; one still "running"
 when the panel stopped is marked "unknown, check the PC". At most 30 action
 requests a minute per phone.
 
+## Operator page
+
+A phone the PC marked as Operator gets a second page, **Operator**, beside **Servers**: pick a region, see its
+players, find objects by type (with an optional name and level), and open any of them to read its description,
+location, contents and values, following references from one object to the next. It is read only. The world logs
+each lookup under the phone's name, and a phone gets at most 60 lookups a minute. Config values, admin records and
+players' connections never reach the phone.
+
+Give or take it in Host tab > **Phone panel...** (select the phone, then **Give operator page...**), or with
+`Civ13.exe --web-panel --operator <id> on|off`. New phones start without it; reload the page on the phone after
+changing it.
+
 ## Set up (once)
 
 1. Open the launcher. The Host tab logs "Phone panel on https://...". The first
@@ -93,7 +105,7 @@ and certificate.
 
 ## Manage phones
 
-Host tab > **Phone panel...** lists paired phones with **Remove**. From a console:
+Host tab > **Phone panel...** lists paired phones with **Remove** and the operator page switch. From a console:
 `Civ13.exe --web-panel --devices` and `Civ13.exe --web-panel --revoke <id>`.
 Removing signs a phone out at once.
 

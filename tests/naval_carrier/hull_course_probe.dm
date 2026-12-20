@@ -356,6 +356,9 @@ var/passage_probe_sails = FALSE
 	OpenPort("none")
 	try
 		GLOB.all_observable_events = list()
+		GLOB.global_listen_count = list()
+		GLOB.event_sources_count = list()
+		GLOB.event_listen_count = list()
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new

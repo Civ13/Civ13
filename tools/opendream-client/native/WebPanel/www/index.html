@@ -57,9 +57,17 @@
       </div>
       <button id="refresh" class="refresh" type="button"><span id="refresh-icon" class="refresh-icon"></span><span>Refresh</span></button>
     </div>
+    <nav id="tabs" class="tabs" aria-label="Pages" hidden>
+      <button id="tab-board" class="tab" type="button" aria-current="page">Servers</button>
+      <button id="tab-op" class="tab" type="button">Operator</button>
+    </nav>
   </header>
   <p id="live" class="sr" role="status" aria-live="polite"></p>
-  <main class="page">
+  <main id="op" class="page" hidden>
+    <p id="op-note" class="op-note"></p>
+    <div id="op-view"></div>
+  </main>
+  <main id="board-page" class="page">
     <p id="offline" class="banner busy" role="status" aria-live="polite" hidden></p>
     <div id="content"></div>
     <section id="recent" aria-labelledby="h-recent" hidden>
