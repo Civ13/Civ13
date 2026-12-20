@@ -137,6 +137,10 @@
 		return result
 	proc/encode(obj/structure/vehicleparts/axis/A, datum/extraction_vehicle_transfer/T = null)
 		last_error = null
+		// A folded wing stands loose over the plane and isn't packed (vehicle_joints.dm).
+		if (istype(A, /obj/structure/vehicleparts/axis/aircraft))
+			var/obj/structure/vehicleparts/axis/aircraft/folded = A
+			if (folded.wing_fold_refusal()) return fail("Spread the wings first")
 		var/obj/item/vehicleparts/wheel/modular/held_wheel
 		var/crossing = T && (T.ground_crew || T.flight_crew)
 		if (T)

@@ -1,4 +1,4 @@
-// Moving joints (Space Engineers-style vehicle plan, wave 6): the core, the hinge, the piston and the rotor
+// Moving joints (Space Engineers-style vehicle plan, wave 6): the core, the hinge, the piston, the rotor and folding wings
 // ------------------------------------------------------------
 // A joint is a vehicle part that moves some of the vehicle's own frames
 // between a few set positions. It is not free physics: each kind names its
@@ -610,6 +610,253 @@
 	var/problem = vehicle_problem()
 	if (problem)
 		to_chat(user, SPAN_WARNING(problem))
+
+// ---- Folding wings ----
+// A wing fold on a plane's wing root folds the outer column of its airframe
+// up over the next column in, so a carrier deck or hangar fits more planes.
+// Only wing, tailplane and open gear sections fold, and only with nothing
+// standing on them; the landing gear on a folded corner moves in under the
+// wing root. A folded section stands loose over its neighbour and rides as
+// the plane's cargo, so the plane can still taxi, but it can't take off until
+// the wings are spread again.
+
+/obj/structure/vehicleparts/frame
+	var/wing_folded = FALSE  // a folded wing section standing over its neighbour (saved)
+	var/fold_side = ""       // the plane's side it folds out toward: "left" or "right" (saved)
+	var/fold_wheel = FALSE   // its landing gear moved in under the wing root while folded (saved)
+
+/// Returns TRUE when M is a frame that rides on a vehicle as cargo: a folded wing section.
+/proc/frame_rides_as_cargo(atom/movable/M)
+	var/obj/structure/vehicleparts/frame/F = M
+	return istype(F) && F.wing_folded && !F.axis
+
+/obj/structure/vehicle_joint/wing_fold
+	name = "wing fold"
+	desc = "A heavy hinge and locking pins for a plane's wing root. It folds the outer column of the airframe up over the wing root so the plane takes less room on a deck or in a hangar."
+	positions = list("spread", "folded")
+	position = "spread"
+	var/fold_rel = "" // the plane's side it folds: "left" or "right" (saved)
+
+/obj/structure/vehicle_joint/wing_fold/move_words(pos)
+	return pos == "folded" ? "Fold the wing" : "Spread the wing"
+
+// Folded wings don't hold the plane still: it may taxi with them up.
+/obj/structure/vehicle_joint/wing_fold/count_out_after_load()
+	return
+
+/// Returns TRUE for the airframe sections a wing fold may fold.
+/proc/wing_fold_section(obj/structure/vehicleparts/frame/F)
+	return istype(F, /obj/structure/vehicleparts/frame/car/aircraft/wing) || istype(F, /obj/structure/vehicleparts/frame/car/aircraft/twin_open) || istype(F, /obj/structure/vehicleparts/frame/car/aircraft/twin_tailplane)
+
+/// Returns the world direction of the plane's side rel ("left" or "right") on vehicle A.
+/proc/wing_fold_dir(obj/structure/vehicleparts/axis/A, rel)
+	return rel == "left" ? turn(A.dir, 90) : turn(A.dir, -90)
+
+/// Returns the side the wing fold folds toward: the one where only one column lies beyond it, the left first.
+/obj/structure/vehicle_joint/wing_fold/proc/pick_side(obj/structure/vehicleparts/axis/A)
+	var/obj/structure/vehicleparts/frame/H = joint_frame()
+	if (!A || !H)
+		return ""
+	for (var/rel in list("left", "right"))
+		var/d = wing_fold_dir(A, rel)
+		var/turf/T = get_step(H, d)
+		if (vehicle_joint_frame_at(A, T) && !vehicle_joint_frame_at(A, get_step(T, d)))
+			return rel
+	return ""
+
+/// Returns the frames of the plane's column next to the wing fold on its folding side, nose to tail.
+/obj/structure/vehicle_joint/wing_fold/proc/panel(obj/structure/vehicleparts/axis/A)
+	. = list()
+	var/obj/structure/vehicleparts/frame/H = joint_frame()
+	if (!A || !H || !fold_rel)
+		return
+	var/d = wing_fold_dir(A, fold_rel)
+	var/turf/start = get_step(H, d)
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		if (F.axis != A || !isturf(F.loc))
+			continue
+		// Same column: in line with start along the plane's length.
+		if ((A.dir & (NORTH | SOUTH)) ? F.x == start.x : F.y == start.y)
+			. += F
+
+/// Returns the loose folded sections standing over the wing fold's column.
+/obj/structure/vehicle_joint/wing_fold/proc/folded_sections(obj/structure/vehicleparts/axis/A)
+	. = list()
+	var/obj/structure/vehicleparts/frame/H = joint_frame()
+	if (!A || !H)
+		return
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		if (F.axis != A || !isturf(F.loc))
+			continue
+		if ((A.dir & (NORTH | SOUTH)) ? F.x != H.x : F.y != H.y)
+			continue
+		for (var/obj/structure/vehicleparts/frame/W in F.loc)
+			if (W.wing_folded && !W.axis && W.fold_side == fold_rel)
+				. += W
+
+/// Returns why section F can't fold, or null.
+/proc/wing_fold_section_refusal(obj/structure/vehicleparts/axis/A, obj/structure/vehicleparts/frame/F)
+	if (!wing_fold_section(F))
+		return "only wing, tailplane and open gear sections fold, and \the [F] is not one"
+	for (var/atom/movable/M in F.loc)
+		if (M == F || M == A || M == F.mwheel || istype(M, /obj/effect) || istype(M, /atom/movable/lighting_overlay))
+			continue
+		if (istype(M, /obj/structure/vehicleparts/frame))
+			continue
+		if (isobj(M) || isliving(M))
+			return "clear \the [M] off the wing first"
+	return null
+
+/obj/structure/vehicle_joint/wing_fold/move_refusal(obj/structure/vehicleparts/axis/A, pos)
+	if (!istype(A, /obj/structure/vehicleparts/axis/aircraft))
+		return "it is not fitted to a plane"
+	if (busy)
+		return "it is already moving"
+	if (!(pos in positions))
+		return "it has no such position"
+	if (pos == position)
+		return "the wing is [pos] already"
+	var/obj/structure/vehicleparts/axis/aircraft/P = A
+	if (P.airborne())
+		return "the plane is in the air"
+	if (A.moving || A.currentspeed)
+		return "stop the plane first"
+	if (A.tipped)
+		return "the plane lies on its side"
+	if (pos == "folded")
+		if (!pick_side(A))
+			return "it has to stand on the wing root, one section in from the wing tip"
+		var/old = fold_rel
+		fold_rel = pick_side(A)
+		var/list/cols = panel(A)
+		fold_rel = old
+		if (!cols.len)
+			return "there is no wing beyond it"
+		for (var/obj/structure/vehicleparts/frame/F in cols)
+			var/why = wing_fold_section_refusal(A, F)
+			if (why)
+				return why
+		return null
+	var/list/folded = folded_sections(A)
+	if (!folded.len)
+		return "there is no folded wing over it"
+	var/d = wing_fold_dir(A, fold_rel)
+	for (var/obj/structure/vehicleparts/frame/W in folded)
+		var/turf/T = get_step(W, d)
+		if (!T || T.density)
+			return "there is no room to spread it"
+		for (var/atom/movable/M in T)
+			if (istype(M, /obj/effect) || istype(M, /atom/movable/lighting_overlay))
+				continue
+			if (M.density || istype(M, /obj/structure/vehicleparts/frame))
+				return "\the [M] is in the way"
+	return null
+
+/obj/structure/vehicle_joint/wing_fold/move_to(pos, mob/living/user = null)
+	var/obj/structure/vehicleparts/axis/A = joint_axis()
+	var/why = move_refusal(A, pos)
+	if (why)
+		return why
+	if (user)
+		busy = TRUE
+		user.visible_message(SPAN_NOTICE("[user] pulls the locking pins on \the [src]."), SPAN_NOTICE("You pull the locking pins on \the [src]."))
+		var/ok = do_after(user, JOINT_HAND_TIME, src)
+		busy = FALSE
+		if (!ok)
+			return "you stopped"
+		A = joint_axis()
+		why = move_refusal(A, pos)
+		if (why)
+			return why
+	if (pos == "folded")
+		fold(A)
+	else
+		spread(A)
+	position = pos
+	playsound(get_turf(src), 'sound/effects/lever.ogg', 40, TRUE)
+	update_icon()
+	return null
+
+/// Folds the outer column of plane A up over the wing root's column.
+/obj/structure/vehicle_joint/wing_fold/proc/fold(obj/structure/vehicleparts/axis/A)
+	fold_rel = pick_side(A)
+	var/d = wing_fold_dir(A, fold_rel)
+	var/back = turn(d, 180)
+	var/list/cols = panel(A)
+	for (var/obj/structure/vehicleparts/frame/F in cols)
+		var/turf/inner = get_step(F, back)
+		var/obj/structure/vehicleparts/frame/N = vehicle_joint_frame_at(A, inner)
+		var/obj/structure/vehicleparts/movement/M = F.mwheel
+		if (M && N && !N.mwheel)
+			F.mwheel = null
+			N.mwheel = M
+			M.connected = N
+			M.forceMove(inner)
+			F.fold_wheel = TRUE
+		A.components -= F
+		F.axis = null
+		F.wing_folded = TRUE
+		F.fold_side = fold_rel
+		F.density = FALSE
+		F.layer = MOB_LAYER + 0.1
+		F.forceMove(inner)
+	wing_fold_settle(A)
+
+/// Lays the folded sections over the wing root back out and joins them to plane A again.
+/obj/structure/vehicle_joint/wing_fold/proc/spread(obj/structure/vehicleparts/axis/A)
+	var/d = wing_fold_dir(A, fold_rel)
+	for (var/obj/structure/vehicleparts/frame/W in folded_sections(A))
+		var/turf/inner = get_turf(W)
+		var/turf/T = get_step(W, d)
+		var/obj/structure/vehicleparts/frame/N = vehicle_joint_frame_at(A, inner)
+		W.forceMove(T)
+		W.dir = A.dir
+		W.density = initial(W.density)
+		W.layer = initial(W.layer)
+		W.wing_folded = FALSE
+		W.fold_side = ""
+		W.axis = A
+		A.components |= W
+		if (W.fold_wheel && N && N.mwheel)
+			var/obj/structure/vehicleparts/movement/M = N.mwheel
+			N.mwheel = null
+			W.mwheel = M
+			M.connected = W
+			M.forceMove(T)
+		W.fold_wheel = FALSE
+	wing_fold_settle(A)
+
+/// Rebuilds plane A's corners and turning square after its footprint changed, keeping its controls on the front-left frame.
+/proc/wing_fold_settle(obj/structure/vehicleparts/axis/A)
+	A.check_corners()
+	var/obj/structure/vehicleparts/frame/front_left = A.corners[2]
+	if (istype(front_left) && get_turf(A) != get_turf(front_left))
+		A.forceMove(get_turf(front_left))
+	A.settle_after_split()
+	A.add_transporting(FALSE)
+
+/// Returns why plane A can't take off with a wing folded, or null.
+/obj/structure/vehicleparts/axis/aircraft/proc/wing_fold_refusal()
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		for (var/obj/structure/vehicleparts/frame/W in F.loc)
+			if (W.wing_folded && !W.axis)
+				return "A wing is folded. Spread the wings before taking off."
+	return null
+
+/obj/structure/vehicle_joint/wing_fold/examine(mob/user)
+	..()
+	if (position == "folded")
+		to_chat(user, SPAN_NOTICE("The plane can taxi with the wing folded, but it can't take off."))
+
+// A folded section left behind when its wing fold is gone drops loose.
+/obj/structure/vehicle_joint/wing_fold/Destroy()
+	if (position == "folded")
+		var/obj/structure/vehicleparts/axis/A = joint_axis()
+		for (var/obj/structure/vehicleparts/frame/W in folded_sections(A))
+			W.wing_folded = FALSE
+			W.density = initial(W.density)
+			W.layer = initial(W.layer)
+	return ..()
 
 #undef PISTON_REACH
 #undef JOINT_HAND_TIME
