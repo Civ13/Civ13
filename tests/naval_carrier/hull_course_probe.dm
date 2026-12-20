@@ -137,12 +137,15 @@ var/naval_runtime_error = FALSE
 	var/start_x = skiff.x
 	var/start_y = skiff.y
 	var/obj/covers/plank = locate(/obj/covers) in locate(42, 31, 2)
+	var/obj/structure/railing/built/gunwale/rail = new(locate(42, 31, 2))
+	rail.dir = NORTH
 	P.offset_tick()
 	var/datum/vehicle_offset/hull/O = P.offset_mover
 	naval_check(O && P.course_tilt == 9 && plank.pixel_x && course_turned(plank), "she is drawn turned a third of 27 degrees, floors and all ([P.course_tilt])")
 	var/matrix/PM = plank.transform
 	var/plank_scale = sqrt(PM.a * PM.a + PM.d * PM.d)
 	naval_check(abs(plank_scale - VEHICLE_TILT_SEAM_SCALE) < 0.001, "turned floors are drawn a touch larger so the seams overlap ([plank_scale])")
+	naval_check(course_turned(rail), "her gunwale turns with the floor, so her rails meet at the corners")
 	for (var/i = 1 to 160)
 		P.offset_tick()
 		if (P.turning_to)
@@ -151,6 +154,8 @@ var/naval_runtime_error = FALSE
 	naval_check((skiff.x - start_x) >= 2 * (start_y - skiff.y), "mostly ahead, as 117 degrees runs")
 	P.offset_square()
 	naval_check(!plank.pixel_x && !plank.pixel_y && !course_turned(plank) && !P.course_tilt && P.course == 117, "squared, she is drawn square and keeps her course")
+	naval_check(!course_turned(rail) && !rail.pixel_x && !rail.pixel_y, "squared, her gunwale is drawn square again")
+	qdel(rail)
 
 	// ---- Past 45 degrees she comes about ----
 	P.set_rudder(2)
