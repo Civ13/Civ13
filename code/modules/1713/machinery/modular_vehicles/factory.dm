@@ -167,6 +167,11 @@ var/global/datum/vehicle_factory/vehicle_factory = new()
 
 		// Initialise axis geometry first; MouseDrop() depends on corners
 		axis.check_corners()
+		// The axis stands on the front-left frame, as assemble() puts it: the templates are laid out facing south, so
+		// for any other facing the tile it was made on is another corner.
+		var/turf/front_left = get_turf(axis.corners[2])
+		if (front_left && get_turf(axis) != front_left)
+			axis.persistence_set_loc(front_left)
 
 		// Link movement parts to frames
 		for (var/obj/structure/vehicleparts/movement/M in spawned_movement)
