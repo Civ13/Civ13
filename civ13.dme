@@ -1933,6 +1933,7 @@
 #include "code\modules\craft\vehicle_steer_goal.dm"
 #include "code\modules\craft\vehicle_free_steer_frame.dm"
 #include "code\modules\craft\vehicle_papers.dm"
+#include "code\modules\craft\vehicle_lashing.dm"
 #include "code\modules\craft\vehicle_tow.dm"
 #include "code\modules\craft\vehicle_turret.dm"
 #include "code\modules\craft\vehicle_upkeep.dm"

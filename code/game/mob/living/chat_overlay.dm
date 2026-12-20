@@ -6,7 +6,11 @@
 #else
 #define SPEECH_CAPTION_COLUMNS 28
 #endif
-#define SPEECH_CAPTION_LINE_HEIGHT 14
+// The map draws maptext in 7pt sans-serif (skin.dmf); with its outline and
+// Windows display scaling a line runs past 14 pixels, so leave room for 16.
+#define SPEECH_CAPTION_LINE_HEIGHT 16
+// A caption box keeps this much spare room so a larger font never clips a line.
+#define SPEECH_CAPTION_BOX_SLACK 32
 
 /client
 	var/obj/chat_text/chat_text
@@ -36,6 +40,13 @@
 		if (prefer_pause && findtext(".!?;:", copytext_char(text, i - 1, i)))
 			return i
 	return space ? space : columns + 1
+
+/// TRUE when captions over speakers at these two turfs would be drawn over each other.
+/proc/speech_captions_overlap(turf/a, turf/b)
+	if (!a || !b || a == b || a.z != b.z)
+		return FALSE
+	// A caption is up to seven tiles wide, centred on its speaker.
+	return abs(a.x - b.x) <= 3 && abs(a.y - b.y) <= 1
 
 /obj/chat_text
 	name = "overlay"
@@ -92,18 +103,28 @@
 		if (progressive_speech)
 			lines = speech_caption_lines(desired_text)
 		var/two_lines = lines && lines.len == 2
+		var/new_height = two_lines ? SPEECH_CAPTION_LINE_HEIGHT * 2 : SPEECH_CAPTION_LINE_HEIGHT
+		var/turf/origin_turf = get_turf(origin_loc)
 		var/obj/chat_text/replaced_caption
 		for (var/obj/chat_text/old in target.seen_chat_text)
 			var/image/previous = old.message
-			if (previous && (previous.loc == origin_loc || (owner && old.owner == owner)))
-				// Fast speech replaces only this speaker's older speech caption.
-				// The chat log still has both complete lines.
-				if (progressive_speech && old.is_speech_caption)
-					replaced_caption = old
-					continue
-				old.pending_caption = null
-				old.stack_y += two_lines ? SPEECH_CAPTION_LINE_HEIGHT * 2 : SPEECH_CAPTION_LINE_HEIGHT
-				animate(previous, pixel_y = old.stack_y, time = 1)
+			if (!previous)
+				continue
+			if (previous.loc != origin_loc && !(owner && old.owner == owner))
+				// Someone talking beside this speaker: their caption would sit on
+				// top of this one, so it moves up out of the way like an older line.
+				if (speech_captions_overlap(origin_turf, get_turf(previous.loc)))
+					old.stack_y += new_height
+					animate(previous, pixel_y = old.stack_y, time = 1)
+				continue
+			// Fast speech replaces only this speaker's older speech caption.
+			// The chat log still has both complete lines.
+			if (progressive_speech && old.is_speech_caption)
+				replaced_caption = old
+				continue
+			old.pending_caption = null
+			old.stack_y += new_height
+			animate(previous, pixel_y = old.stack_y, time = 1)
 		if (replaced_caption)
 			qdel(replaced_caption)
 
@@ -128,10 +149,17 @@
 			var/mob/living/human/H = origin_loc
 			if (!H.lying && !H.prone && H.size_multiplier > 1)
 				message.maptext_y += round(TILE_SIZE*(H.size_multiplier-1))
-		message.maptext_height = progressive_speech ? SPEECH_CAPTION_LINE_HEIGHT * 2 : TILE_SIZE * 3
 		if (two_lines)
 			// Top-align in a fixed box so the first line never moves on reveal.
+			// The top stays two lines over the head and the box reaches down
+			// past it, so the second line has room however tall the font draws.
 			caption_alignment = "top"
+			message.maptext_height = SPEECH_CAPTION_LINE_HEIGHT * 2 + SPEECH_CAPTION_BOX_SLACK
+			message.maptext_y -= SPEECH_CAPTION_BOX_SLACK
+		else if (progressive_speech)
+			message.maptext_height = SPEECH_CAPTION_LINE_HEIGHT + SPEECH_CAPTION_BOX_SLACK
+		else
+			message.maptext_height = TILE_SIZE * 3
 		var/visible_text = progressive_speech ? html_encode(lines[1]) : desired_text
 		if (two_lines)
 			pending_caption = "[visible_text]<br>[html_encode(lines[2])]"
@@ -180,6 +208,7 @@
 	if (speaker.client)
 		speaker.client.stored_chat_text += CT
 
+#undef SPEECH_CAPTION_BOX_SLACK
 #undef SPEECH_CAPTION_LINE_HEIGHT
 #undef SPEECH_CAPTION_COLUMNS
 #undef TILE_SIZE

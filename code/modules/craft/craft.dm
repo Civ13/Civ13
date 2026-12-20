@@ -167,6 +167,9 @@ var/global/list/crafts = list()
 	// Her set sails are taken aback (naval/hull_capstan.dm).
 	if (angle && ledger)
 		ledger.sails_taken_aback()
+	// Vehicles left loose on her deck slide (craft/vehicle_lashing.dm).
+	if (angle)
+		slide_loose_vehicles()
 
 // ---------------------------------------------------------------- bodies
 
