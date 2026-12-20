@@ -591,6 +591,17 @@ The sea goes down storey by storey to its bottom, and you dive down through the 
 - A ship that founders over deep water sinks with everything aboard and lies on the bottom of her tiles as a wreck. Cargo washed off her sinks to the bottom too, so nothing is lost. A diver in a sealed suit climbs aboard a wreck at her deck's depth wherever her deck edge is open: an open door, a smashed bulkhead or a gap with nothing standing in it. A shut door keeps divers out. Patched and pumped out, a wreck rises a storey at a time and floats again where the water over her is open.
 - Ships sail over whatever lies under them. Divers, things on the bottom and cable laid there stay where they are.
 
+### Sea life
+
+Animals swim the water storeys of the open sea while someone is down there to meet them, whether a diver or the crew of a dived submarine or submersible. Each kind keeps to its own depth, and they meet you only on your storey or a storey off.
+
+- **The shelf:** silverfin shoals and reef darters scatter from a diver who comes close or carries a lit lamp, then regroup. Kelp turtles graze and only hurry when hurt. Reef eels wait against the rock and bite a diver who swims within a couple of tiles.
+- **Open water and the deep:** drift jellies sting whoever touches them, but not through a hard dive suit. Grey hunter sharks hunt in packs. They circle divers and close in on one who is alone on their storey or bleeding.
+- **The deep and the abyss:** bone crabs pick over dead sea animals and nip a diver who keeps still beside them. The rare deep ray follows lights, and the abyssal hunter attacks divers on sight.
+- **Boats:** the deep ray and the abyssal hunter go after a submarine or submersible that shows lights or is noisy. A ram dents a submersible, springs a leak in a Scout or Explorer and lets water into a hull you built. Each rams a boat at most twice before leaving her alone for a while. Going dark and quiet makes them lose interest.
+- **Noise:** a sonar ping carries a few storeys up and down. Sharks swim in to look, and the kelp turtles flee.
+- Butcher a dead sea animal for fish, crab or meat.
+
 ### Submarines under the sea
 
 Every kind of submarine dives down through the sea storeys:
@@ -921,7 +932,7 @@ Fuel tanks need **Combustion Engine** research.
 | Magnetic sweep reel | 10 steel | Magnetic Mines & Degaussing | |
 | Degaussing coil | 15 steel | Magnetic Mines & Degaussing | |
 
-The depth charge rack, hydrophone, sweeps and coil come off the slipway already bolted to her deck. The torpedo tube needs **Naval Mines** research, and the ballast tank, diving station, submersible bay and cable drum need **Sealed Habitats**.
+The depth charge rack, hydrophone, sweeps and coil come off the slipway already bolted to her deck. The torpedo tube needs **Naval Mines** research, and the ballast tank, diving station, sonar station, submersible bay and cable drum need **Sealed Habitats**. A reactor desk (**RD**) needs **Compact Reactors**, like the reactor plant.
 
 #### Sharing plans as design codes
 
@@ -1115,9 +1126,10 @@ A steel [hull you built yourself](#building-your-own-hull) can be fitted out as 
 | --- | --- | --- |
 | **Ballast tank** | 20 steel | Floods to take her down and is blown dry to bring her up. Each tank trims 40 tiles of her hull. |
 | **Diving station** | 30 electronics | Dives and surfaces her and shows her trim, her hull rating and her air bank. Cable it to power to refill the air bank under water. |
+| **Sonar station** | 25 electronics | Listens for boats and large animals in the water round her, or pings to find everything near her. Cable it to power. |
 | **Submersible bay** | 30 steel | A cradle on her deck that carries a [personal submersible](#personal-submersible). |
 
-You can also draw the ballast tanks, the diving station and the submersible bay on her [design sheet](#design-sheets), in the designer's **Diving** group, and the slipway builds them with her. A ship's [cable drum](Guide_to_Underwater_Bases.md#laying-cable-from-a-ship) is under **Gear**.
+You can also draw the ballast tanks, the diving station, the sonar station and the submersible bay on her [design sheet](#design-sheets), in the designer's **Diving** group, and the slipway builds them with her. A ship's [cable drum](Guide_to_Underwater_Bases.md#laying-cable-from-a-ship) is under **Gear**.
 
 To dive she needs:
 
@@ -1133,6 +1145,22 @@ Use the diving station and choose **Dive**. She goes down under the water with h
 - To come up, use the diving station and choose **Surface**. Blowing her tanks takes one breath of air from the bank for every tile of her hull, so with too little air she stays down until power refills it.
 - **Diving displays** at the diving station opens her DIVE window: whether she is surfaced, dived or has lost her trim, the water under her against her rating, her air bank against what it takes to blow her tanks, ballast trim, bilge, the air in each compartment, deep plating and station power, and why she cannot dive or surface just now. Its key dives or surfaces her. Her tiller's [helm displays](#building-your-own-hull) gain the same DIVE page to read, without the key.
 - If she floods too far she loses her trim and lies on the bottom like any foundered hull. Patch her and pump her out to raise her.
+- She keeps to water no deeper than her rating, but one dragged deeper (settled on a deeper bottom, say) springs a breach on her lowest deck every minute until she is back in her depth.
+
+**Breaches.** A torpedo, mine or depth charge that strikes her, or a large animal ramming her can tear a **hull breach** in the room it hits, on whatever deck that room is. Her crew are told the deck and where.
+
+- A breach on her main deck or a deck below it lets the sea into that compartment like a hole in her floor, afloat or dived. One on a deck above her main deck floods only that room, and only while she is dived.
+- A **shoring kit** (6 softwood, Submarines research) used on a breach cuts it to a trickle in a few seconds. The next strike on it knocks the shores out again.
+- To shut it, stand beside it on its deck with **2 steel** in one hand and a welding tool in the other, and use the steel on it. A diver in a sealed suit can do the same from the water outside her, at the depth of that deck, while she is dived.
+
+**Locking out on any deck.** While she is dived, a watertight door in the edge of any of her decks is a lock-out door. Opened, it lets the sea into the room behind it, so suit up in a small room and shut its inner door first. A diver in a sealed suit walks out through the open door into the water at that deck's depth and swims back in the same way. Shut it again and her air bank blows a room above her main deck dry; her pumps clear one on her main deck or below.
+
+**Sonar.** Click the sonar station to use it, or choose **Sonar display** for its SONAR window. It hears at her depth, or just under the surface while she is surfaced. Each contact reads by bearing, distance in tiles and whether it is above her, below her or at her depth.
+
+- **Listen** puts on the headphones for a few seconds. You hear submarines under way out to 30 tiles, stopped ones and small submersibles within 10, and large animals moving within 16. Nothing hears you listen.
+- **Ping** sends a pulse that echoes off everything within 24 tiles, small fish included, and gives the distance to rock and the bottom in each direction at her depth. Every animal within 24 tiles hears it too, and hunters come to look. The transducer needs a few seconds between pings.
+
+**Water and electrics.** Water a quarter of the way up the room where a powered board stands (the diving station, the sonar station, a [reactor desk](Guide_to_Steam_and_Nuclear_Power.md#reactor-desk)) shorts it: sparks fly, its breaker trips and it is dead. Pump the room dry, then click the board and choose **Reset the breaker**. A [naval reactor plant](Guide_to_Steam_and_Nuclear_Power.md#nuclear-ships) in a flooded room loses its coolant pumps the same way and scrams.
 
 **Docking to a seabed base.** Build a watertight door into the edge of her hull. Dived, bring that door right up against a hatch in the hull of an [underwater base](Guide_to_Underwater_Bases.md) module, such as an airlock's outer hatch. The door and the hatch then make a sealed collar: open both and her crew walk between the base and the submarine without diving suits, and neither floods. Shut the door and the hatch before she leaves. If she moves off with them open, or the module floods, the sea comes in as usual.
 

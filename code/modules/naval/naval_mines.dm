@@ -175,9 +175,13 @@ var/global/list/naval_mines = list()
 		if (C)
 			C.crew_message(SPAN_DANGER("A mine goes off under the hull!"))
 			if (C.body)
-				C.body.mine_damage(hit)
+				C.body.mine_damage(hit, strike_storey())
 		blast_at(hit)
 	qdel(src)
+
+/// Returns the water storey this mine strikes at, or null for the surface.
+/obj/structure/naval_mine/proc/strike_storey()
+	return null
 
 /// Causes the mine's explosion at turf hit.
 /obj/structure/naval_mine/proc/blast_at(turf/hit)
@@ -216,12 +220,12 @@ var/global/list/naval_mines = list()
 
 // Damage a body takes beyond the explosion itself.
 /// Hook for a mine blast damaging this body at the hit turf. Does nothing by default.
-/datum/craft_body/proc/mine_damage(turf/hit)
+/datum/craft_body/proc/mine_damage(turf/hit, storey = null)
 	return
 
 // Modular boats: the blast springs the frames by it, like an anti-tank mine
 // under a tank, and a submarine takes leaks.
-/datum/craft_body/axis/mine_damage(turf/hit)
+/datum/craft_body/axis/mine_damage(turf/hit, storey = null)
 	if (!axis)
 		return
 	for (var/obj/structure/vehicleparts/frame/F in range(1, hit))

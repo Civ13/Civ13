@@ -23,6 +23,10 @@
 	// The storey it runs at: 0 just under the surface.
 	var/run_storey = 0
 
+// A torpedo running under the water strikes the deck of her at its depth.
+/obj/structure/naval_mine/torpedo/strike_storey()
+	return run_storey < 0 ? run_storey : null
+
 /// Returns the craft a torpedo running at storey strikes at turf T, or null.
 /proc/torpedo_craft_on(turf/T, storey = 0)
 	if (!T)

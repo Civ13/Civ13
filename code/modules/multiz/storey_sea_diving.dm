@@ -78,14 +78,14 @@
 /proc/sea_storey_piece(turf/T, storey)
 	if (!T || !sea_storey_is_water(T, storey))
 		return null
+	// The hull of a submarine down the water storeys fills it (hull_sea_storeys.dm), also over water laid before she came.
+	if (sea_dived_holds_storey(T, storey))
+		return null
 	var/obj/structure/loft/here = loft_at(T, storey)
 	if (here)
 		return istype(here, /obj/structure/loft/sea_water) ? here : null
 	// A rock face of a gallery dug beside the water holds it back (storey_sea_columns.dm, sea_face_weeps).
 	if (rock_face_at(T, storey))
-		return null
-	// The hull of a submarine down the water storeys fills it (hull_sea_storeys.dm).
-	if (sea_dived_holds_storey(T, storey))
 		return null
 	var/path = storey == sea_seabed_storey(T) ? /obj/structure/loft/sea_water/seabed : /obj/structure/loft/sea_water
 	var/obj/structure/loft/sea_water/W = new path(T)

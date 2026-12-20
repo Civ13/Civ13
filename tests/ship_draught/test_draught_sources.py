@@ -73,8 +73,11 @@ class DraughtSources(unittest.TestCase):
         rows = {**table('ship_draught_floors'), **table('ship_draught_pieces')}
         self.assertGreaterEqual(len(rows), 14)
         made = engine_maker_rows()
+        # Pieces only a round mode turns on ("mode", hull_gun.dm) have no hand recipe.
+        mode_only = set(re.findall(r'"(\w+)" = list\("name" = "[^"]+", [^\n]*"mode" = "\w+"', SOURCE))
+        self.assertIn('HG', mode_only)
         for key, (path, cost) in rows.items():
-            if key in made:
+            if key in made or key in mode_only:
                 continue
             with self.subTest(piece=key, path=path):
                 rows_for = recipes.get(RECIPE_PATH.get(path, path))
