@@ -271,7 +271,7 @@
 // and RWY 36 known; no window is opened (the fixture has no client).
 /proc/aircraft_mfd_checks(obj/structure/vehicleparts/axis/aircraft/A, mob/living/pilot)
 	var/list/pages = A.mfd_pages(pilot)
-	aircraft_check(pages && pages.len == 3 && pages[1] == "FLIGHT" && pages[2] == "ILS" && pages[3] == "AUTO", "a plane offers the FLIGHT, ILS and AUTO displays")
+	aircraft_check(pages && pages.len == 4 && pages[1] == "FLIGHT" && pages[2] == "ILS" && pages[3] == "AUTO" && pages[4] == "TRAFFIC", "a plane offers the FLIGHT, ILS, AUTO and TRAFFIC displays")
 	var/mob/living/human/stranger = new(locate(1, 1, 1))
 	aircraft_check(A.mfd_usable(pilot) && !A.mfd_usable(stranger), "her pilot may watch the displays; someone outside her may not")
 	var/datum/vehicle_mfd/view = new

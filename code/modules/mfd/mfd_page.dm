@@ -640,6 +640,9 @@ button.now{border-color:#ff5d4a;color:#ff7a66}
 #i_right{flex:0 0 262px;width:262px;margin-left:8px}
 #a_left{flex:1 1 0;min-width:0}
 #a_right{flex:0 0 318px;width:318px;margin-left:8px}
+#tf_left{flex:1 1 0;min-width:0}
+#tf_right{flex:0 0 318px;width:318px;margin-left:8px}
+#tf_words{color:#e6fdff;font-size:13px;line-height:17px;padding-bottom:4px;overflow:hidden;text-overflow:ellipsis}
 .cvbox{flex:1 1 0;min-height:0;position:relative;background:#03070a}
 .cvbox canvas{display:block;position:absolute;left:0;top:0}
 .secf{display:flex;flex-direction:column}
@@ -1435,6 +1438,15 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec secf' style='flex:1 1 0;min-height:0'><h2>RUNWAYS TO FLY TO <span>crossings</span></h2><div class='in' id='a_dests' style='flex:1 1 0;min-height:0'></div></div>
 <div class='sec' style='margin-bottom:0'><h2>THE TRIP <span id='a_trip'></span></h2><div class='in' id='a_pick' style='padding-bottom:3px'></div></div>
 </div></div></div>
+<div class='pg' id='p_aircraft_TRAFFIC'><div style='display:flex;height:100%'>
+<div class='col' id='tf_left'>
+<div class='anrow'><div class='an' id='tf_stat'></div><div class='an fix r' id='tf_own'></div></div>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>TRAFFIC <span id='tf_rng'></span></h2><div class='cvbox' id='tf_plotbox'><canvas id='tf_plot' width='10' height='10'></canvas></div></div>
+</div>
+<div class='col' id='tf_right'>
+<div class='sec secf' style='flex:1 1 0;min-height:0;margin-bottom:6px'><h2>AIRCRAFT NEAR <span>tiles</span></h2><div class='in' id='tf_list' style='flex:1 1 0;min-height:0'></div></div>
+<div class='sec' style='margin-bottom:0'><h2>TOWER <span id='tf_who'></span></h2><div class='in' style='padding-bottom:1px'><div id='tf_call'></div><div class='pad four' id='tf_ctl'></div><div id='tf_note'></div></div></div>
+</div></div></div>
 <div class='pg' id='p_vehicle_DRIVE'><div style='display:flex;height:100%'>
 <div class='col vc first'>
 <div class='sec secf' style='flex:1 1 0;min-height:0'><h2>SPEED <span id='vd_on'></span></h2><div class='cvbox' id='vd_dialbox'><canvas id='vd_dial' width='10' height='10'></canvas></div></div>
@@ -1694,6 +1706,7 @@ else if(key=='hull/CHART')t=d.horizon||'North is up and the ship is in the middl
 else if(key=='aircraft/FLIGHT')t='The tape reads her height against the ground under her, the highest ground ahead, the height she is set to hold and her ceiling.'+(d.heli?'':' In the air she stalls under gear '+fig(d.stall)+'; she lands at gear '+fig(d.land)+' or under.');
 else if(key=='aircraft/ILS')t='The needles show where the beam and the glide path lie from her: fly toward them. Each dot is a tile off the centreline or a level off the path.';
 else if(key=='aircraft/AUTO')t=d.pick&&d.pick.summary?d.pick.summary:'The land from above, north up: her, the runways with the way each is landed on, and the edge or runway the plan flies for. Pick a runway to reckon the trip, then set the plan.';
+else if(key=='aircraft/TRAFFIC')t='North up. Diamonds answer her transponder and show levels above or below her; rings are seen only by ground radar. The warning starts inside the dashed square.';
 else if(key=='vehicle/DRIVE')t='Speed against the top gear\'s, the gear that is in, and the fuel in litres with how far it takes the vehicle in top gear. A tile is a metre.';
 else if(key=='vehicle/HULL')t='The vehicle from above, nose up. Each side shows its worst plate and each wheel or track is drawn where it runs: green is good, amber worn, red critical, a dashed outline gone.';
 else if(key=='vehicle/GUN')t=!d.turret?'This seat has no turret to report on.':'The hull is drawn nose up and the gun lies where it bears from the nose; N on the rim is north. The range is in tiles, a metre each.';
@@ -2874,6 +2887,64 @@ if(here){var hv=dirv(d.heading);if(hv)dart(g,here[0],here[1],hv,8,C.hot);else{g.
 label(d.airborne?'HER':'HER, ON THE GROUND',here[0]+14,here[1]+16,C.hot);}
 else{g.fillStyle=C.dim;g.textAlign='center';g.font='11px '+FONT;g.fillText('HER PLACE IS NOT KNOWN',(x0+x1)/2,(yt+y0)/2);}
 }
+// ---- TRAFFIC
+function tfAnswer(v){if(R.kind=='aircraft'&&R.page=='TRAFFIC'&&R.d&&R.d.pilot)go('answer',v);}
+function tfRel(c){if(c.bare)return '- -';var r=Number(c.rel)||0;return r>0?'+'+fig(r):r<0?'-'+fig(-r):'LEVEL';}
+function tfCol(c){return c.level>1?C.red:c.level?C.amber:c.bare?C.dim:C.fg;}
+function traffic(d){
+var i,h='',p=!!d.pilot,cs=d.contacts||[],al=Number(d.alert)||0,x=!!d.xpdr,worst=null,st=$('tf_stat');
+for(i=0;i<cs.length;i++)if(!worst||(Number(cs[i].level)||0)>(Number(worst.level)||0))worst=cs[i];
+var line=worst?(worst.bare?'Unidentified':String(worst.name||''))+': '+num(worst.dist)+' tiles'+(worst.bare?'':', '+(Number(worst.rel)>0?fig(worst.rel)+' above':Number(worst.rel)<0?fig(-worst.rel)+' below':'at her height')):'';
+if(!x){st.className='an amber';st.innerHTML='<b>NO TRANSPONDER</b>Fit one to see the aircraft near her.';}
+else if(al>1){st.className='an red';st.innerHTML='<b>TRAFFIC CLOSE</b>'+esc(line);}
+else if(al){st.className='an amber';st.innerHTML='<b>TRAFFIC NEAR</b>'+esc(line);}
+else if(cs.length){st.className='an green';st.innerHTML='<b>'+cs.length+' IN RANGE</b>Nearest: '+esc(line);}
+else{st.className='an off';st.innerHTML='<b>CLEAR</b>No aircraft within '+num(d.range)+' tiles.';}
+$('tf_own').innerHTML='<b>'+(d.airborne?fig(d.alt):'<small>GROUND</small>')+'</b>'+(d.airborne?'HER HEIGHT':'NOT FLYING');
+$('tf_rng').innerHTML=num(d.range)+' TILES &middot; '+(!x?'RECEIVER DARK':d.radar?'WITH GROUND RADAR':'TRANSPONDERS ONLY');
+tfPlot(d,cs);
+// the aircraft near her, nearest first
+var room=Math.max(2,Math.floor(($('tf_list').clientHeight-8)/27)),more=cs.length-room,n=more>0?room-1:cs.length;
+for(i=0;i<n;i++){var c=cs[i],col=tfCol(c);h+='<div class="tg sm ro" style="border-color:'+(c.level?col:'#0e2a33')+'" title="'+esc(c.bare?'Unidentified aircraft':c.name+', '+c.type)+'"><span class="tk" style="color:'+col+'">'+tfRel(c)+'</span><span class="tn">'+(c.bare?'UNIDENTIFIED':up(c.name)+' &middot; '+up(c.type))+'</span><span class="tw">'+up(c.heading||'')+'</span><span class="ta">'+num(c.dist)+'</span></div>';}
+if(more>0)h+='<div class="tg sm more"><span class="tn">'+(more+1)+' more beyond</span></div>';
+$('tf_list').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">'+(x?'No aircraft in range.':'Nothing shows without a transponder.')+'</div>';
+// the tower's last call and the pilot's answers
+h=d.call?'<div class="lk">THE TOWER CALLED</div><div id="tf_words" title="'+esc(d.call)+'">'+esc(d.call)+'</div>':'<div class="dim" style="font-size:11px;line-height:14px;padding-bottom:4px">'+(d.tower?'A tower has her on its picture. No call yet.':'No tower has her on its picture.')+'</div>';
+if(d.answer)h+='<div class="lk" style="margin-top:4px">ANSWERED: <span style="color:'+C.green+'">'+up(d.answer)+'</span></div>';
+$('tf_call').innerHTML=h;
+var on=p&&x&&!!d.tower;
+h=key('tfk_wilco','WILCO','','tfAnswer(\'wilco\')',on&&!!d.call)+key('tfk_unable','UNABLE','','tfAnswer(\'unable\')',on&&!!d.call);
+h+=key('tfk_again','SAY AGAIN','','tfAnswer(\'again\')',on&&!!d.call)+key('tfk_land','REQ LAND','','tfAnswer(\'land\')',on);
+$('tf_ctl').innerHTML=h;$('tf_who').innerHTML=p?'PILOT':'WATCHING';$('tf_note').innerHTML=watching(d);
+}
+function tfPlot(d,cs){
+var box=$('tf_plotbox'),cv=$('tf_plot'),g=canvasIn(box,cv);if(!g)return;
+var W=cv.width,H=cv.height,cx=Math.round(W/2),cy=Math.round(H/2),rg=Math.max(1,Number(d.range)||40),S=(Math.min(W,H)/2-20)/rg,i,r,taken=[];
+function label(text,x,y,col,bold){
+g.font=(bold?'bold ':'')+'11px '+FONT;var tw=g.measureText(text).width+6,lx=x,k,m,hit;
+if(lx+tw>W-2)lx=x-tw-22;if(lx<2)lx=2;if(y<12)y=12;if(y>H-4)y=H-4;
+for(k=0;k<8;k++){hit=false;for(m=0;m<taken.length;m++)if(lx<taken[m][0]+taken[m][2]&&lx+tw>taken[m][0]&&y-11<taken[m][1]+2&&y+2>taken[m][1]-11){hit=true;break;}if(!hit)break;y+=13;}
+taken.push([lx,y,tw]);g.fillStyle='rgba(3,7,10,0.82)';g.fillRect(lx,y-10,tw,13);g.fillStyle=col;g.textAlign='left';g.fillText(text,lx+3,y);
+}
+// the air round her, north up: a square as far as she sees, a ring where the warning starts
+g.fillStyle='#050d12';g.fillRect(cx-rg*S,cy-rg*S,rg*S*2,rg*S*2);
+g.strokeStyle=C.grid;g.lineWidth=1;
+for(r=10;r<rg;r+=10){g.strokeRect(Math.round(cx-r*S)+0.5,Math.round(cy-r*S)+0.5,Math.round(r*S*2),Math.round(r*S*2));}
+g.beginPath();g.moveTo(cx+0.5,cy-rg*S);g.lineTo(cx+0.5,cy+rg*S);g.moveTo(cx-rg*S,cy+0.5);g.lineTo(cx+rg*S,cy+0.5);g.stroke();
+g.strokeStyle=C.mid;g.lineWidth=1.5;g.strokeRect(Math.round(cx-rg*S)+0.5,Math.round(cy-rg*S)+0.5,Math.round(rg*S*2),Math.round(rg*S*2));
+var nr=Number(d.near)||0;if(nr){g.strokeStyle=C.amber;g.globalAlpha=0.55;g.lineWidth=1;if(g.setLineDash)g.setLineDash([4,4]);g.strokeRect(Math.round(cx-nr*S)+0.5,Math.round(cy-nr*S)+0.5,Math.round(nr*S*2),Math.round(nr*S*2));if(g.setLineDash)g.setLineDash([]);g.globalAlpha=1;}
+g.font='10px '+FONT;g.fillStyle=C.dim;g.textAlign='center';g.fillText('N',cx,cy-rg*S-6);g.fillText('S',cx,cy+rg*S+13);
+g.textAlign='left';for(r=10;r<=rg;r+=10)g.fillText(String(r),cx+r*S-(r==rg?16:14),cy+11);
+// the others: a diamond that answers, a ring that does not
+for(i=0;i<cs.length;i++){var c=cs[i],x=cx+Math.max(-rg,Math.min(rg,Number(c.dx)||0))*S,y=cy-Math.max(-rg,Math.min(rg,Number(c.dy)||0))*S,col=tfCol(c),v=dirv(c.heading);
+if(v){g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();g.moveTo(x,y);g.lineTo(x+v[0]*16,y-v[1]*16);g.stroke();}
+if(c.bare){g.strokeStyle=col;g.lineWidth=2;g.fillStyle=C.bg;g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fill();g.stroke();label('UNIDENTIFIED',x+10,y+4,col);}
+else{g.fillStyle=c.level?col:C.bg;g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fill();g.stroke();
+label(String(c.name||'').toUpperCase()+' '+tfRel(c),x+11,y+4,col,c.level>0);}}
+// her
+var hv=dirv(d.heading);if(hv)dart(g,cx,cy,hv,8,C.hot);else{g.fillStyle=C.hot;g.beginPath();g.arc(cx,cy,5,0,Math.PI*2);g.fill();}
+if(!d.xpdr){g.font='12px '+FONT;g.fillStyle='#050d12';g.fillRect(cx-78,cy+rg*S*0.5-12,156,17);g.fillStyle=C.amber;g.textAlign='center';g.fillText('NO TRANSPONDER FITTED',cx,cy+rg*S*0.5);}
+}
 // ---- diving: the board of a diving hull (hull/DIVE) and the personal submersible (submersible/DIVE)
 var DVZ=['the shelf','open water','the deep','the abyss'];
 function dvZone(name){var i;for(i=0;i<DVZ.length;i++)if(DVZ[i]==name)return i;return -1;}
@@ -3576,7 +3647,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'aircraft/TRAFFIC':traffic,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come

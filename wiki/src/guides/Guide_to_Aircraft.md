@@ -23,6 +23,7 @@ Two light planes on a runway, nose to the east.
 | Early helicopter | 30 aluminium, 20 steel, 8 glass, 10 cloth, 12 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Radar station | 25 steel | Powered Flight | None |
 | Aircraft transponder | 3 electronics | Aviation & Rocketry | None |
+| Control tower console | 12 electronics | Aviation & Rocketry | None |
 | Gun director | 10 steel | Powered Flight | None |
 | ILS localizer | 10 electronics | Powered Flight | Industrial 126 |
 | ILS glide slope antenna | 8 electronics | Powered Flight | Industrial 126 |
@@ -108,6 +109,17 @@ A **radar station** is a lattice mast with a turning array and an operator's cab
 An **aircraft transponder** (3 electronics, **Aviation & Rocketry**) is a small radio box. Use it on any section of a plane or helicopter to fit it; each aircraft takes one. It answers every radar sweep with the aircraft's type, height and speed, so radar shows its full tag. A plane you built by hand shows as a light plane, twin-engine plane or jet, by its shape.
 
 Before fitting it, use the transponder in your hand to set its **IFF code** (1 to 999). A gun director set to the same code holds fire on that aircraft.
+
+### Control tower
+
+A **control tower console** (12 electronics, **Aviation & Rocketry**) is a controller's desk with a wide scope. Wire it to a powered cable with **20 power** to spare and use it to switch it on. Use it again to watch the picture or switch it off.
+
+- **The picture:** one dark map of the whole land, north up, with every runway and powered ILS beam. It shows the aircraft seen by **every running radar station in the land**, with the same tags and tracks as a station's own picture. Dashed squares mark what each radar covers, and the ground no radar covers is dimmed. With no running radar station the picture is empty.
+- **Where each aircraft is bound:** an aircraft with a transponder also shows the runway of its [flight plan](#flight-plans), or the approach its autopilot is flying.
+- **Calling an aircraft:** click an aircraft on the picture or in the list under it. You can then send it a call: **Cleared to land** (pick a runway from the list first to name it), **Go around**, **Hold**, **Climb**, **Descend**, **Turn** north, east, south or west, **Say intentions** or **Leave airspace**. Everyone aboard hears the call, and it stays on the aircraft's [TRAFFIC page](#cockpit-displays). A call is only words: the pilot still flies the plane. The pilot's answer shows against the aircraft on your picture.
+- An aircraft without a transponder is a plain grey dot here too, and cannot be called.
+
+![The control tower picture: two radar squares over a map of the land, four aircraft with tags, one picked with its flight plan and the row of calls](../images/civ13-control-tower.png)
 
 ### Gun director
 
@@ -259,7 +271,11 @@ The cockpit has optional multi-function displays: bigger windows for the flight 
 - **ILS:** a large cross-pointer for the tuned approach, the distance to touchdown, the marker lamps and approach mode's lamps: armed, localizer and glide slope captured, flare, and go-arounds. Click an approach in the list to tune it. **APPR** arms approach mode and **DISC** disconnects it, **ILS OFF** switches the receiver off, and **SEND WORD** sends word ahead to a land over the edge.
 - **AUTO:** what the autopilot is doing, a map of the land showing your plane, its runways and the edge your plan flies for, your plan's legs, and the runways a plan can end on. Click a runway to see how far it is and how much fuel it takes against your tank, then press **SET PLAN**. If the tank falls short, **SET ANYWAY** sets it regardless. **CANCEL** ends the plan.
 
-Passengers can open a display with **Cockpit display** on the airframe to watch. Only the pilot can work the controls. Helicopters have the FLIGHT and ILS pages.
+- **TRAFFIC:** the aircraft in the air within **40 tiles** of you, north up, with you in the middle. Your plane needs a [transponder](#transponder) for this page to work, and it shows other aircraft that carry one: a diamond with the name and how many levels it flies above or below you. While a running radar station has you in range, aircraft without transponders show too, as rings. An aircraft within 12 tiles and near your height lights **TRAFFIC NEAR**, and within 5 tiles **TRAFFIC CLOSE**; the FLIGHT page shows the same warnings. The **TOWER** box shows the last call from a [control tower](#control-tower), and the pilot answers with **WILCO**, **UNABLE**, **SAY AGAIN** or **REQ LAND** (ask to land).
+
+![The TRAFFIC page: a square plot with an aircraft close by in amber, a jet far below and an unidentified ring, the list of aircraft and a tower call with the answer keys](../images/civ13-aircraft-traffic-page.png)
+
+Passengers can open a display with **Cockpit display** on the airframe to watch. Only the pilot can work the controls. Helicopters have the FLIGHT, ILS and TRAFFIC pages.
 
 ## Arming the plane
 

@@ -943,6 +943,7 @@ var/aircraft_runtime_error = FALSE
 #include "r4.dm"
 #include "ils.dm"
 #include "radar.dm"
+#include "tower.dm"
 #include "bailout.dm"
 #include "air_defence.dm"
 #include "gun_director.dm"
@@ -964,6 +965,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_r4_checks()
 		aircraft_ils_checks()
 		aircraft_radar_checks()
+		aircraft_tower_checks()
 		aircraft_checks()
 		aircraft_building_impact_checks()
 		aircraft_crossing_checks()

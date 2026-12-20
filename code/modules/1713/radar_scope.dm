@@ -208,20 +208,45 @@
 
 /// Returns the HTML page of the scope for reader H.
 /obj/structure/radar_station/proc/scope_page(mob/living/human/H, terrain)
-	var/edge = RADAR_SCOPE_CELLS * RADAR_SCOPE_PX
-	var/list/html = list("<html><head><meta charset='utf-8'><title>Radar scope</title><style>")
+	var/list/view = list("x0" = -RADAR_RANGE, "y0" = -RADAR_RANGE, "nx" = RADAR_SCOPE_CELLS, "ny" = RADAR_SCOPE_CELLS, "st" = 1, "k" = RADAR_SCOPE_PX, "r" = RADAR_RANGE, "t" = 0)
+	return radar_scope_page("Radar scope", "\ref[src]", view, terrain, scope_data(H))
+
+// The page of a radar picture: a station's own scope, or the wider picture of
+// a control tower console (control_tower.dm).
+//
+// view tells the script what ground the picture covers: x0, y0 = the tile in
+// its south-west corner, nx, ny = how many terrain cells it has each way,
+// st = tiles a cell, k = canvas pixels a tile, r = a station's range and
+// t = 1 for a tower. A station's picture counts tiles from its mast; a
+// tower's uses the land's own. calls is the tower's list of
+// list(id, button label), null on a station.
+/// Returns the HTML page of a radar picture.
+/proc/radar_scope_page(title, ref, list/view, terrain, list/data, list/calls)
+	var/wide = round(view["nx"] * view["st"] * view["k"])
+	var/tall = round(view["ny"] * view["st"] * view["k"])
+	var/list/html = list("<html><head><meta charset='utf-8'><title>[title]</title><style>")
 	html += "body{background:#17181b;color:#c9ced6;font-family:Verdana,sans-serif;font-size:12px;margin:10px}"
 	html += "canvas{display:block;outline:1px solid #3a3d44}"
 	html += "#key{margin:8px 0 6px;color:#8f96a1}"
-	html += ".k{display:inline-block;width:14px;height:4px;margin:0 5px 2px 12px;vertical-align:middle}.k.f{margin-left:0}"
+	html += ".k{display:inline-block;width:14px;height:4px;margin:0 5px 2px 12px;vertical-align:middle}.k.f{margin-left:0}.k.c{height:0;border-top:2px dashed #78e6a0;background:none}"
 	html += "#list div{padding:2px 0 2px 8px;margin-bottom:2px;border-left:4px solid #e2a63a}#list div.o{border-left-color:#2fd16a}#list div.u{border-left-color:#9aa1ab}"
+	html += "#list div.p{cursor:pointer}#list div.p:hover{background:#22252b}#list div.s{background:#2a2e36;color:#ffffff}"
+	html += "#twr{margin:0 0 8px;padding:7px 9px;background:#1e2025;border:1px solid #3a3d44;min-height:96px}"
+	html += "#twr b{color:#eceef2}#twr .d{color:#8f96a1;margin:3px 0}#twr .r{color:#2fd16a}#twr .b{margin-top:6px}"
+	html += "#twr button,#twr select{background:#2a2e36;color:#eceef2;border:1px solid #4a4f59;font:bold 11px Verdana,sans-serif;padding:4px 7px;margin:0 4px 4px 0;cursor:pointer}"
+	html += "#twr button:hover{background:#3a404b;border-color:#8f96a1}"
 	html += "</style></head><body>"
-	html += "<canvas id='m' width='[edge]' height='[edge]'></canvas>"
+	html += "<canvas id='m' width='[wide]' height='[tall]'></canvas>"
 	html += "<div id='key'><span class='k f' style='background:#2fd16a'></span>ours<span class='k' style='background:#e2a63a'></span>other aircraft<span class='k' style='background:#9aa1ab'></span>no transponder"
-	html += "<span class='k' style='background:#eceef2'></span>runway<span class='k' style='background:#5fb4e6'></span>ILS beam</div>"
+	html += "<span class='k' style='background:#eceef2'></span>runway<span class='k' style='background:#5fb4e6'></span>ILS beam"
+	if (view["t"])
+		html += "<span class='k c'></span>radar cover"
+	html += "</div>"
+	if (view["t"])
+		html += "<div id='twr'></div>"
 	html += "<div id='list'></div><script>"
-	html += "var REF='\ref[src]',N=[RADAR_SCOPE_CELLS],K=[RADAR_SCOPE_PX],R=[RADAR_RANGE],SWEEP=[RADAR_SWEEP * 100],"
-	html += "T=[json_encode(terrain)],D=[radar_scope_json(scope_data(H))];"
+	html += "var REF=[radar_scope_json(ref)],V=[json_encode(view)],SWEEP=[RADAR_SWEEP * 100],CALLS=[radar_scope_json(calls || list())],"
+	html += "T=[json_encode(terrain)],D=[radar_scope_json(data)];"
 	html += radar_scope_script()
 	html += "</script></body></html>"
 	return jointext(html, "")
@@ -234,64 +259,102 @@
 
 // Client-side drawing. Raw string: no DM interpolation inside. Craft names
 // are drawn with fillText or set with textContent, never as HTML.
-/// Returns the browser script of the radar scope page.
+/// Returns the browser script of a radar picture page.
 /proc/radar_scope_script()
 	return @{"
-var cv=document.getElementById('m'),g=cv.getContext('2d'),bg=document.createElement('canvas'),E=N*K,
+var cv=document.getElementById('m'),g=cv.getContext('2d'),bg=document.createElement('canvas'),veil=document.createElement('canvas'),
+W=cv.width,H=cv.height,K=V.k,R=V.r,TW=!!V.t,GS=K>=2.5?20:50,SEL=null,RW='',TAGS=[],
 COL={'0':'#131417',g:'#212327',f:'#1e2422',d:'#222327',s:'#26272a',n:'#2a2c31',w:'#3a4656',W:'#334052',i:'#414c58',m:'#2d2d30',l:'#3b2723',r:'#474a52'},
 OURS='#2fd16a',OTHER='#e2a63a',HEAD={1:'NORTH',2:'SOUTH',4:'EAST',8:'WEST'},TURN={1:0,4:Math.PI/2,2:Math.PI,8:-Math.PI/2};
-bg.width=E;bg.height=E;
-// The ground is drawn one pixel a tile and scaled up smoothed, so coasts and roads read as soft shapes.
-(function(){var s=document.createElement('canvas'),c,b=bg.getContext('2d'),x,y,i;s.width=N;s.height=N;c=s.getContext('2d');
-for(y=0;y<N;y++)for(x=0;x<N;x++){c.fillStyle=COL[T.charAt(y*N+x)]||COL.d;c.fillRect(x,N-1-y,1,1);}
-b.imageSmoothingEnabled=true;b.drawImage(s,0,0,E,E);
+bg.width=W;bg.height=H;veil.width=W;veil.height=H;
+function px(x){return Math.round((x-V.x0+0.5)*K);}
+function py(y){return Math.round(H-(y-V.y0+0.5)*K);}
+function masts(){return D.m||[[0,0]];}
+// The ground is drawn one pixel a cell and scaled up smoothed, so coasts and roads read as soft shapes.
+(function(){var s=document.createElement('canvas'),c,b=bg.getContext('2d'),x,y,i;s.width=V.nx;s.height=V.ny;c=s.getContext('2d');
+for(y=0;y<V.ny;y++)for(x=0;x<V.nx;x++){c.fillStyle=COL[T.charAt(y*V.nx+x)]||COL.d;c.fillRect(x,V.ny-1-y,1,1);}
+b.imageSmoothingEnabled=true;b.drawImage(s,0,0,W,H);
 b.strokeStyle='rgba(255,255,255,0.045)';b.lineWidth=1;
-for(i=-R;i<=R;i+=20){b.beginPath();b.moveTo(px(i)+0.5,0);b.lineTo(px(i)+0.5,E);b.moveTo(0,py(i)+0.5);b.lineTo(E,py(i)+0.5);b.stroke();}})();
-function px(x){return Math.round((x+R+0.5)*K);}
-function py(y){return Math.round((R-y+0.5)*K);}
+for(i=Math.ceil(V.x0/GS)*GS;i<V.x0+V.nx*V.st;i+=GS){b.beginPath();b.moveTo(px(i)+0.5,0);b.lineTo(px(i)+0.5,H);b.stroke();}
+for(i=Math.ceil(V.y0/GS)*GS;i<V.y0+V.ny*V.st;i+=GS){b.beginPath();b.moveTo(0,py(i)+0.5);b.lineTo(W,py(i)+0.5);b.stroke();}})();
 function el(t,txt){var e=document.createElement(t);if(txt!==undefined)e.textContent=txt;return e;}
+// A tower sees only what its stations cover: the rest of the land is dimmed.
+function cover(){if(!TW)return;var v=veil.getContext('2d'),M=masts(),i,x,y,w,h;v.clearRect(0,0,W,H);v.fillStyle='rgba(9,10,12,0.6)';v.fillRect(0,0,W,H);
+for(i=0;i<M.length;i++){x=px(M[i][0]-R-0.5);y=py(M[i][1]+R+0.5);w=px(M[i][0]+R+0.5)-x;h=py(M[i][1]-R-0.5)-y;v.clearRect(x,y,w,h);}
+g.drawImage(veil,0,0);g.save();g.strokeStyle='rgba(120,230,160,0.4)';g.lineWidth=1;g.setLineDash([5,5]);
+for(i=0;i<M.length;i++){x=px(M[i][0]-R-0.5);y=py(M[i][1]+R+0.5);w=px(M[i][0]+R+0.5)-x;h=py(M[i][1]-R-0.5)-y;g.strokeRect(x+0.5,y+0.5,w-1,h-1);}g.restore();}
 function beams(){var i,b;g.save();g.lineWidth=1.5;g.setLineDash([7,6]);g.font='10px Verdana,sans-serif';g.textBaseline='middle';
 for(i=0;i<D.i.length;i++){b=D.i[i];g.strokeStyle='rgba(95,180,230,0.6)';g.beginPath();g.moveTo(px(b[0]),py(b[1]));g.lineTo(px(b[2]),py(b[3]));g.stroke();
-var mx=Math.max(10,Math.min(E-60,px(b[2]))),my=Math.max(72,Math.min(E-30,py(b[3])));g.fillStyle='rgba(95,180,230,0.9)';g.textAlign='left';g.fillText(b[4],mx+6,my);}
+var mx=Math.max(10,Math.min(W-60,px(b[2]))),my=Math.max(72,Math.min(H-30,py(b[3])));g.fillStyle='rgba(95,180,230,0.9)';g.textAlign='left';g.fillText(b[4],mx+6,my);}
 g.restore();}
-function runways(){var i,r,dx,dy,n;g.save();g.lineCap='butt';g.font='bold 10px Verdana,sans-serif';g.textAlign='center';g.textBaseline='middle';
+function runways(){var i,r,dx,dy,n,o=3.2*5/K;g.save();g.lineCap='butt';g.font='bold 10px Verdana,sans-serif';g.textAlign='center';g.textBaseline='middle';
 for(i=0;i<D.r.length;i++){r=D.r[i];g.strokeStyle='#eceef2';g.lineWidth=Math.max(2,Math.min(4,r[4])*K*0.4);
 g.beginPath();g.moveTo(px(r[0]),py(r[1]));g.lineTo(px(r[2]),py(r[3]));g.stroke();
-dx=r[2]-r[0];dy=r[3]-r[1];n=Math.sqrt(dx*dx+dy*dy)||1;g.fillStyle='#aeb4bf';g.fillText(r[5],px(r[2]+dx/n*3.2),py(r[3]+dy/n*3.2));}
+dx=r[2]-r[0];dy=r[3]-r[1];n=Math.sqrt(dx*dx+dy*dy)||1;g.fillStyle='#aeb4bf';g.fillText(r[5],px(r[2]+dx/n*o),py(r[3]+dy/n*o));}
 g.restore();}
-function mast(){var x=px(0),y=py(0);g.strokeStyle='rgba(236,238,242,0.75)';g.lineWidth=1;g.beginPath();g.arc(x,y,5,0,7);g.moveTo(x-9,y);g.lineTo(x+9,y);g.moveTo(x,y-9);g.lineTo(x,y+9);g.stroke();}
+function mast(){var M=masts(),i,x,y;g.strokeStyle='rgba(236,238,242,0.75)';g.lineWidth=1;
+for(i=0;i<M.length;i++){x=px(M[i][0]);y=py(M[i][1]);g.beginPath();g.arc(x,y,5,0,7);g.moveTo(x-9,y);g.lineTo(x+9,y);g.moveTo(x,y-9);g.lineTo(x,y+9);g.stroke();}
+// The console itself: a small square.
+if(TW&&D.o){x=px(D.o[0]);y=py(D.o[1]);g.fillStyle='rgba(236,238,242,0.9)';g.fillRect(x-3,y-3,7,7);g.font='bold 10px Verdana,sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillStyle='#aeb4bf';g.fillText('TWR',x+8,y);}}
 function track(c){var t=c[7],n=t.length/2,i,rgb=!c[8]?'154,161,171':c[5]?'47,209,106':'226,166,58';if(n<2)return;g.lineWidth=1.5;g.lineCap='round';
 for(i=1;i<n;i++){g.strokeStyle='rgba('+rgb+','+(0.15+0.75*i/(n-1))+')';
 g.beginPath();g.moveTo(px(t[i*2-2]),py(t[i*2-1]));g.lineTo(px(t[i*2]),py(t[i*2+1]));g.stroke();}}
 // Without a transponder the scope shows only a return: a bare blip.
 function blip(c){g.save();g.shadowColor='rgba(255,255,255,0.8)';g.shadowBlur=6;g.fillStyle='#eceef2';g.beginPath();g.arc(px(c[0]),py(c[1]),4,0,7);g.fill();g.restore();}
-function plane(c){if(!c[8]){blip(c);return;}g.save();g.translate(px(c[0]),py(c[1]));g.rotate(TURN[c[2]]||0);g.shadowColor='rgba(255,255,255,0.9)';g.shadowBlur=7;g.fillStyle='#ffffff';
+function plane(c){if(TW&&SEL&&c[9]==SEL){g.strokeStyle='#ffffff';g.lineWidth=1.5;g.beginPath();g.arc(px(c[0]),py(c[1]),15,0,7);g.stroke();}
+if(!c[8]){blip(c);return;}g.save();g.translate(px(c[0]),py(c[1]));g.rotate(TURN[c[2]]||0);g.shadowColor='rgba(255,255,255,0.9)';g.shadowBlur=7;g.fillStyle='#ffffff';
 g.beginPath();g.moveTo(0,-10);g.lineTo(1.6,-7);g.lineTo(1.6,-2.5);g.lineTo(10,2);g.lineTo(10,4);g.lineTo(1.6,1.5);g.lineTo(1.2,7);g.lineTo(4.5,9.5);g.lineTo(4.5,11);g.lineTo(0,9.6);
 g.lineTo(-4.5,11);g.lineTo(-4.5,9.5);g.lineTo(-1.2,7);g.lineTo(-1.6,1.5);g.lineTo(-10,4);g.lineTo(-10,2);g.lineTo(-1.6,-2.5);g.lineTo(-1.6,-7);g.closePath();g.fill();g.restore();}
-// The data tag: name, then type, then height and ground speed in tiles a second.
-function tag(c){if(!c[8])return;var x=px(c[0]),y=py(c[1]),X=c[8],l2=String(X[0]).toUpperCase()+'  '+(HEAD[c[2]]||''),l3='ALT '+X[1]+(c[3]?' HIGH':'')+'  SPD '+X[2],w,h=46,tx,ty;
-g.font='bold 12px Verdana,sans-serif';w=g.measureText(c[4]).width;g.font='bold 10px Verdana,sans-serif';w=Math.max(w,g.measureText(l2).width,g.measureText(l3).width)+14;
-tx=x+18;if(tx+w>E-4)tx=x-18-w;ty=Math.max(4,Math.min(E-h-4,y-h/2-4));
+// The data tag: name, then type, then height and ground speed in tiles a second. A tower adds where she is bound.
+function tag(c){if(!c[8])return;var x=px(c[0]),y=py(c[1]),X=c[8],l2=String(X[0]).toUpperCase()+'  '+(HEAD[c[2]]||''),l3='ALT '+X[1]+(c[3]?' HIGH':'')+'  SPD '+X[2],l4=TW&&c[10]?'TO '+String(c[10]).toUpperCase():'',w,h=l4?59:46,tx,ty,n,q;
+g.font='bold 12px Verdana,sans-serif';w=g.measureText(c[4]).width;g.font='bold 10px Verdana,sans-serif';w=Math.max(w,g.measureText(l2).width,g.measureText(l3).width,l4?g.measureText(l4).width:0)+14;
+// Beside her, clear of the other tags and aircraft where it can be: right, left, then above and below.
+var at=[[x+18,y-h/2-4],[x-18-w,y-h/2-4],[x+18,y-h-14],[x+18,y+14],[x-18-w,y-h-14],[x-18-w,y+14]],k,ok,o;
+for(k=0;k<at.length;k++){tx=at[k][0];ty=at[k][1];ok=tx>=4&&tx+w<=W-4&&ty>=4&&ty+h<=H-4;
+for(n=0;ok&&n<TAGS.length;n++){q=TAGS[n];if(tx<q[0]+q[2]+3&&tx+w+3>q[0]&&ty<q[1]+q[3]+3&&ty+h+3>q[1])ok=false;}
+for(n=0;ok&&n<D.c.length;n++){o=D.c[n];if(o!==c&&px(o[0])>tx-11&&px(o[0])<tx+w+11&&py(o[1])>ty-11&&py(o[1])<ty+h+11)ok=false;}
+if(ok)break;}
+if(!ok){tx=x+18;if(tx+w>W-4)tx=x-18-w;ty=Math.max(4,Math.min(H-h-4,y-h/2-4));}
+TAGS.push([tx,ty,w,h]);
 g.fillStyle=c[5]?OURS:OTHER;g.fillRect(tx,ty,w,h);g.fillStyle='#10161a';g.textAlign='left';g.textBaseline='top';
-g.font='bold 12px Verdana,sans-serif';g.fillText(c[4],tx+7,ty+4);g.font='bold 10px Verdana,sans-serif';g.fillText(l2,tx+7,ty+19);g.fillText(l3,tx+7,ty+32);}
-function sweep(){var a=(new Date().getTime()%SWEEP)/SWEEP*Math.PI*2,x=px(0),y=py(0),L=E*1.5,i,b;
+g.font='bold 12px Verdana,sans-serif';g.fillText(c[4],tx+7,ty+4);g.font='bold 10px Verdana,sans-serif';g.fillText(l2,tx+7,ty+19);g.fillText(l3,tx+7,ty+32);if(l4)g.fillText(l4,tx+7,ty+45);}
+function sweep(){if(TW)return;var a=(new Date().getTime()%SWEEP)/SWEEP*Math.PI*2,x=px(0),y=py(0),L=W*1.5,i,b;
 for(i=0;i<30;i++){b=a-i*0.018;g.fillStyle='rgba(120,230,160,'+(0.13*(1-i/30))+')';g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(b)*L,y-Math.cos(b)*L);g.lineTo(x+Math.sin(b-0.019)*L,y-Math.cos(b-0.019)*L);g.closePath();g.fill();}
 g.strokeStyle='rgba(150,240,180,0.35)';g.lineWidth=1.5;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(a)*L,y-Math.cos(a)*L);g.stroke();}
-function hud(){var n=D.c.length,s=n?(n==1?'1 CONTACT':n+' CONTACTS'):'SCOPE CLEAR';
+function hud(){var n=D.c.length,s=n?(n==1?'1 CONTACT':n+' CONTACTS'):'SCOPE CLEAR',m=masts().length;
 g.fillStyle='rgba(19,20,23,0.82)';g.fillRect(8,8,214,50);g.textAlign='left';g.textBaseline='top';
-g.fillStyle='#8f96a1';g.font='bold 10px Verdana,sans-serif';g.fillText('RADAR',16,15);g.fillText('STATUS',16,37);
-g.fillStyle='#eceef2';g.font='bold 12px Verdana,sans-serif';g.fillText('Range '+R+' tiles',72,13);
+g.fillStyle='#8f96a1';g.font='bold 10px Verdana,sans-serif';g.fillText(TW?'TOWER':'RADAR',16,15);g.fillText('STATUS',16,37);
+g.fillStyle=TW&&!m?'#ffb53d':'#eceef2';g.font='bold 12px Verdana,sans-serif';g.fillText(TW?(m?(m==1?'1 radar linked':m+' radars linked'):'No radar linked'):'Range '+R+' tiles',72,13);
 g.fillStyle=D.a?'#ffb53d':'#eceef2';g.fillText(D.a?'NEW CONTACT':s,72,35);
-g.fillStyle='#8f96a1';g.font='bold 11px Verdana,sans-serif';g.textAlign='right';g.fillText('N',E-14,24);g.strokeStyle='#8f96a1';g.lineWidth=1.5;g.beginPath();g.moveTo(E-18,20);g.lineTo(E-18,10);g.lineTo(E-21,14);g.moveTo(E-18,10);g.lineTo(E-15,14);g.stroke();
-var bx=14,by=E-16,bw=20*K;g.strokeStyle='#c9ced6';g.lineWidth=2;g.beginPath();g.moveTo(bx,by-5);g.lineTo(bx,by);g.lineTo(bx+bw,by);g.lineTo(bx+bw,by-5);g.stroke();
-g.fillStyle='#c9ced6';g.font='bold 10px Verdana,sans-serif';g.textAlign='left';g.textBaseline='bottom';g.fillText('20 tiles',bx+6,by-3);}
-function draw(){var i;g.drawImage(bg,0,0);beams();runways();mast();sweep();
-for(i=0;i<D.c.length;i++)track(D.c[i]);for(i=0;i<D.c.length;i++)plane(D.c[i]);for(i=0;i<D.c.length;i++)tag(D.c[i]);hud();}
-function list(){var L=document.getElementById('list'),i,d;while(L.firstChild)L.removeChild(L.firstChild);
-if(!D.c.length){L.appendChild(el('span','No aircraft within '+R+' tiles.'));return;}
-for(i=0;i<D.c.length;i++){d=el('div',D.c[i][6]);if(!D.c[i][8])d.className='u';else if(D.c[i][5])d.className='o';L.appendChild(d);}}
-function upd(ref,s){if(ref!=REF)return;try{D=JSON.parse(s);}catch(e){return;}list();draw();}
-list();draw();setInterval(draw,80);
+g.fillStyle='#8f96a1';g.font='bold 11px Verdana,sans-serif';g.textAlign='right';g.fillText('N',W-14,24);g.strokeStyle='#8f96a1';g.lineWidth=1.5;g.beginPath();g.moveTo(W-18,20);g.lineTo(W-18,10);g.lineTo(W-21,14);g.moveTo(W-18,10);g.lineTo(W-15,14);g.stroke();
+var bx=14,by=H-16,bw=GS*K;g.strokeStyle='#c9ced6';g.lineWidth=2;g.beginPath();g.moveTo(bx,by-5);g.lineTo(bx,by);g.lineTo(bx+bw,by);g.lineTo(bx+bw,by-5);g.stroke();
+g.fillStyle='#c9ced6';g.font='bold 10px Verdana,sans-serif';g.textAlign='left';g.textBaseline='bottom';g.fillText(GS+' tiles',bx+6,by-3);}
+function draw(){var i;TAGS=[];g.drawImage(bg,0,0);cover();beams();runways();mast();sweep();
+for(i=0;i<D.c.length;i++)track(D.c[i]);for(i=0;i<D.c.length;i++)tag(D.c[i]);for(i=0;i<D.c.length;i++)plane(D.c[i]);hud();}
+function picked(){var i;if(!SEL)return null;for(i=0;i<D.c.length;i++)if(D.c[i][9]==SEL)return D.c[i];return null;}
+function pick(k){SEL=k;list();panel();draw();}
+function row(c){return function(){pick(c[9]);};}
+function list(){var L=document.getElementById('list'),i,d,c;while(L.firstChild)L.removeChild(L.firstChild);
+if(!D.c.length){L.appendChild(el('span',TW?(masts().length?'No aircraft on any linked radar.':'No running radar station in this land to link.'):'No aircraft within '+R+' tiles.'));return;}
+for(i=0;i<D.c.length;i++){c=D.c[i];d=el('div',c[6]);d.className=(!c[8]?'u':c[5]?'o':'')+(TW?' p':'')+(TW&&SEL&&c[9]==SEL?' s':'');if(TW)d.onclick=row(c);L.appendChild(d);}}
+// The tower's own part: the aircraft picked, what she has filed and the calls the tower can make to her.
+function send(id){return function(){location.href='byond://?src='+REF+';call='+id+';to='+encodeURIComponent(SEL)+(RW?';rw='+encodeURIComponent(RW):'');};}
+function strips(){var n=[],i,k,s;for(i=0;i<D.i.length;i++)n.push(String(D.i[i][4]));for(i=0;i<D.r.length;i++){s='RWY '+D.r[i][5];for(k=0;k<n.length;k++)if(n[k]==s)break;if(k==n.length)n.push(s);}return n;}
+function panel(){if(!TW)return;var P=document.getElementById('twr'),c=picked(),i,d,b,s,o,n;while(P.firstChild)P.removeChild(P.firstChild);
+if(!c){SEL=null;P.appendChild(el('div','Click an aircraft on the picture or in the list to see her flight plan and call her.')).className='d';return;}
+d=el('div');d.appendChild(el('b',c[8]?c[4]+' - '+String(c[8][0]):'Unidentified aircraft'));P.appendChild(d);
+if(!c[8]){P.appendChild(el('div','She carries no transponder: the tower has no name to call her by and no flight plan from her.')).className='d';return;}
+P.appendChild(el('div','Flight plan: '+(c[10]?c[10]:'none filed')+(c[11]?'. Autopilot: '+c[11]:''))).className='d';
+if(c[12])P.appendChild(el('div','Her last answer: '+c[12])).className='r';
+b=el('div');b.className='b';n=strips();
+if(n.length){s=el('select');o=el('option','no runway named');o.value='';s.appendChild(o);for(i=0;i<n.length;i++){o=el('option',n[i]);o.value=n[i];if(n[i]==RW)o.selected=true;s.appendChild(o);}
+s.onchange=function(){RW=this.value;};b.appendChild(s);}
+for(i=0;i<CALLS.length;i++){o=el('button',CALLS[i][1]);o.onclick=send(CALLS[i][0]);b.appendChild(o);}
+P.appendChild(b);}
+if(TW)cv.onclick=function(e){var r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,i,b=null,bd=20*20,d;
+for(i=0;i<D.c.length;i++){d=Math.pow(px(D.c[i][0])-x,2)+Math.pow(py(D.c[i][1])-y,2);if(d<bd){bd=d;b=D.c[i][9];}}pick(b);};
+function upd(ref,s){if(ref!=REF)return;try{D=JSON.parse(s);}catch(e){return;}list();panel();draw();}
+list();panel();draw();if(!TW)setInterval(draw,80);
 "}
 
 #undef RADAR_TRACK_POINTS
