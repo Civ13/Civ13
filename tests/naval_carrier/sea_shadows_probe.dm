@@ -91,6 +91,21 @@ var/naval_runtime_error = FALSE
 			pools_low++
 	naval_check(M.sun_shadow_shown.overlays.len && !pools_low, "its light pool is raised over the frames with it ([M.sun_shadow_shown.overlays.len] overlays, [pools_low] left low)")
 	naval_check(M in sun_mast_casters, "and joins the casters")
+	// She leans 12 degrees as she steers and the mast is drawn turned with her deck: its outline turns before the sun lays it down.
+	var/obj/effect/sun_tree_shadow/square = M.sun_shadow_shown
+	var/matrix/lean = matrix()
+	lean.Turn(12)
+	holder.transform = lean
+	vehicle_tilt_turned(holder)
+	var/obj/effect/sun_tree_shadow/leaning = M.sun_shadow_shown
+	naval_check(leaning && leaning != square && (leaning in holder.vis_contents) && !(square in holder.vis_contents), "a mast drawn turned with her deck casts a turned shadow")
+	var/matrix/want = matrix()
+	want.Turn(12)
+	want.Multiply(square.transform)
+	naval_check(leaning && abs(leaning.transform.a - want.a) < 0.01 && abs(leaning.transform.b - want.b) < 0.01 && abs(leaning.transform.d - want.d) < 0.01 && leaning.layer == square.layer, "the outline is turned first, then laid along the sun, over the deck")
+	holder.transform = matrix()
+	vehicle_tilt_turned(holder)
+	naval_check(M.sun_shadow_shown == square && (square in holder.vis_contents), "squared up again she casts the square shadow")
 	var/obj/effect/sun_tree_shadow/morning = M.sun_shadow_shown
 	sun_tree_angles = list(270, 20)
 	naval_check(sun_mast_shadows_apply() >= 1 && M.sun_shadow_shown != morning && !(morning in holder.vis_contents), "a new sun swaps the shadow")
