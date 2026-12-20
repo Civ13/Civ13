@@ -407,6 +407,10 @@ var/global/list/brick_bench_batches = list(
 	singular_name = "lump"
 	flammable = FALSE
 
+// The sheet has one quicklime sprite, no bigger-pile ones.
+/obj/item/stack/ore/quicklime/update_icon()
+	icon_state = initial(icon_state)
+
 /obj/structure/furnace/lime_kiln
 	name = "lime kiln"
 	desc = "A dry-stone shaft kiln. Load stone, marble or crushed shell and fuel, then light it by hand to burn the charge to quicklime."
