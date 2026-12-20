@@ -2,7 +2,9 @@
 // Surface hazards (space settlement phase 4)
 // ------------------------------------------------------------
 // The barren surface has four hazards, rolled once a minute while someone
-// is playing and a habitat module or landed lander is ticking there:
+// is playing and a habitat module (not on the seabed) or a landed lander is
+// there. One clock (barren_hazards_clock) rolls them; the first module or
+// lander starts it, and it stops once none are left:
 //
 // - Dust storms blur the view of anyone on open ground and choke solar
 //   arrays in the barren area. The airless Moon never rolls them.
@@ -37,9 +39,37 @@ var/global/barren_cold_seconds = 0
 var/global/barren_flare_seconds = 0
 // Last pulse, this session only (never saved).
 var/global/barren_hazard_last_pulse = -1
+// The once-a-minute clock's timer id, while it runs.
+var/global/barren_hazard_timer = null
 
-// Called by every ticking module and lander; only the first call each
-// minute does anything.
+/// Starts the once-a-minute hazard clock if it is not already running.
+/proc/barren_hazards_clock()
+	if (barren_hazard_timer)
+		return
+	barren_hazard_timer = addtimer(CALLBACK(GLOBAL_PROC, PROC_REF(barren_hazards_clock_tick)), BARREN_HAZARD_TICK_SECONDS * 10, TIMER_STOPPABLE)
+
+/// Returns TRUE when a module or lander stands where the hazards roll.
+/proc/barren_hazards_wanted()
+	for (var/obj/structure/habitat_core/C in habitat_cores)
+		if (!C.submerged())
+			return TRUE
+	for (var/obj/structure/landed_lander/L in landed_landers)
+		if (L.rolls_hazards())
+			return TRUE
+	return FALSE
+
+/// One minute of the hazard clock: rolls the hazards while someone plays, and winds the clock again until no module or lander is left.
+/proc/barren_hazards_clock_tick()
+	// This one-shot timer has fired; wind the next one while owners remain.
+	barren_hazard_timer = null
+	if (!length(habitat_cores) && !length(landed_landers))
+		return FALSE
+	barren_hazards_clock()
+	if (!clients.len || !barren_hazards_wanted())
+		return FALSE
+	return barren_hazards_pulse()
+
+// Called by the hazard clock; only the first call each minute does anything.
 /// Runs one barren world hazard pulse if enough time has passed since the last. Returns FALSE when it is too soon.
 /proc/barren_hazards_pulse()
 	if (barren_hazard_last_pulse >= 0 && world.time < barren_hazard_last_pulse + BARREN_HAZARD_TICK_SECONDS * 10)

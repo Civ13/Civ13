@@ -125,10 +125,28 @@
 /obj/structure/modular_computer/New()
 	..()
 	computer_lan_changed()
+	var/list/all = world_modular_computers()
+	all |= src
 
 /obj/structure/modular_computer/Destroy()
 	computer_lan_changed()
+	var/list/all = world_modular_computers()
+	all -= src
+	uplink_lock(src) // uplink.dm: forget an uplink open here
 	return ..()
+
+/// Every modular computer in the world, so a program can refresh the windows showing it.
+/proc/world_modular_computers()
+	var/static/list/computers = null
+	if (!computers)
+		computers = list()
+	return computers
+
+/// Refreshes the window of every computer running program.
+/proc/refresh_computers_running(program)
+	for (var/obj/structure/modular_computer/M in world_modular_computers())
+		if (M.active_program == program)
+			M.refresh_windows()
 
 /obj/structure/modular_computer/after_load()
 	. = ..()

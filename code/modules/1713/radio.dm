@@ -35,13 +35,13 @@ var/global/FREQM = rand(101,120)
 
 /// Returns TRUE when the original transmitter matches this radio's frequencies.
 /obj/item/weapon/radio/proc/check_freq(var/obj/original)
-	// A crystal unit (gem_science.dm) also holds a receiver to its second frequency.
-	return radio_transmitter_frequency_matches(original, freq, multifreq, multifreqlist) || radio_crystal_matches(original, freq, multifreq, multifreqlist)
+	// A crystal unit (gem_science.dm) also holds a receiver to its second frequency; a crew headset (crew_comms.dm) hears its department channels.
+	return radio_transmitter_frequency_matches(original, freq, multifreq, multifreqlist) || radio_crystal_matches(original, freq, multifreq, multifreqlist) || radio_crew_channel_matches(original, freq)
 
 /// Returns TRUE when the original transmitter matches this radio's frequencies.
 /obj/structure/radio/proc/check_freq(var/obj/original)
-	// A crystal unit (gem_science.dm) also holds a receiver to its second frequency.
-	return radio_transmitter_frequency_matches(original, freq, multifreq, multifreqlist) || radio_crystal_matches(original, freq, multifreq, multifreqlist)
+	// A crystal unit (gem_science.dm) also holds a receiver to its second frequency; a crew headset (crew_comms.dm) hears its department channels.
+	return radio_transmitter_frequency_matches(original, freq, multifreq, multifreqlist) || radio_crystal_matches(original, freq, multifreq, multifreqlist) || radio_crew_channel_matches(original, freq)
 
 // Local transmitters match their own channels against the receiver's frequency.
 /// Returns TRUE when the original radio, or its multifrequency list, can hear the source frequency.

@@ -10,8 +10,8 @@ vacuum world with room compartments on. It checks
 - cycling out pumps the chamber into the panel's tank, and the outer door opens
   with the inner door shut, so the station keeps its air;
 - cycling back in shuts space out and opens the inner door;
-- a breach drops a room's pressure and its open fire door shuts, sealing the
-  breach off from the rest.
+- a breach sets one wake for when the pressure will fall; once it has, the
+  room's open fire door shuts, sealing the breach off from the rest.
 
 The probe drives the cycle steps directly (the timers need a running
 controller). `--negative-control no-pump` leaves the chamber's air in place and

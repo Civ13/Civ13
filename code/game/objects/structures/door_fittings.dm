@@ -320,6 +320,8 @@
 		states[bar_state] = 'icons/obj/doors/door_bars.dmi'
 	for (var/fire_state in fire_door_overlay_states())
 		states[fire_state] = 'icons/obj/doors/fire_doors.dmi'
+	if (length(req_access)) // access.dm: a card reader
+		states["reader"] = 'icons/obj/structures/station_access.dmi'
 	var/lock_state = door_lock_overlay_state()
 	if (lock_state)
 		states["[lock_state]"] = 'icons/obj/doors/locks_fitted.dmi'

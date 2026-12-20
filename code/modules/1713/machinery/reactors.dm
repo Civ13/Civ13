@@ -29,6 +29,9 @@
 	if (istype(O, /obj/structure/steam_boiler))
 		var/obj/structure/steam_boiler/B = O
 		return (B.can_supply() && B.water > 0) ? B.heat_max : 0
+	if (istype(O, /obj/structure/heat_radiator))
+		var/obj/structure/heat_radiator/R = O
+		return R.sink_kw()
 	return 0
 
 /obj/structure/reactor_core
@@ -226,8 +229,16 @@
 /obj/structure/reactor_core/examine(mob/user, distance)
 	..(user, distance)
 	if (melted)
-		to_chat(user, entombed ? SPAN_NOTICE("It is sealed under concrete.") : SPAN_DANGER("The core has melted. It is ruined and dangerously radioactive. Seal it under 20 concrete sheets."))
+		to_chat(user, entombed ? SPAN_NOTICE("It is sealed under concrete.") : SPAN_DANGER(ruin_text()))
 		return
+	core_report(user)
+
+/// Hook: what a ruined, unsealed core looks like.
+/obj/structure/reactor_core/proc/ruin_text()
+	return "The core has melted. It is ruined and dangerously radioactive. Seal it under 20 concrete sheets."
+
+/// Hook: tells user how the core stands. Kinds with their own gauges replace it.
+/obj/structure/reactor_core/proc/core_report(mob/user)
 	var/list/fuel = loaded_fuel()
 	var/spent = 0
 	for (var/obj/item/reactor_fuel_element/F in fuel)

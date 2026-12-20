@@ -476,6 +476,12 @@ var/global/last_persistence_save_vote_time = 0
 						if (!default) default = id
 						choices.Add(id)
 						choices[id] = 0
+				if ("call shuttle")
+					// Station Crew: the crew decide whether to end the shift (station_shift.dm).
+					question = "Call the escape shuttle and end the shift?"
+					choices.Add("Call the shuttle", "Keep working")
+					default = "Keep working"
+					win_threshold = 0.5
 				if ("custom")
 					var/custom_question = player_input(usr, "What is the vote for?", null, null, "text", null, TRUE)
 					if (!custom_question || mode || generation != setup_generation) return FALSE

@@ -10,8 +10,9 @@
 // two doors are never open together.
 //
 // Emergency shutters: fire doors standing open in a room that loses pressure
-// through a breach close on their own (compartments.dm calls
-// compartment_pressure_check), so the breach takes only its own section.
+// through a breach close on their own, so the breach takes only its own
+// section. When the breach opens the room works out when it will cross the
+// line and sets one wake for then (compartment_shutter_wake).
 // ============================================================
 
 #define AIRLOCK_PUMP_TIME 30
@@ -87,7 +88,7 @@
 
 /// Returns the chamber room this panel hangs in, or null.
 /obj/structure/airlock_panel/proc/chamber()
-	return compartment_at(get_turf(src))
+	return compartment_of(src)
 
 /obj/structure/airlock_panel/attack_hand(mob/user)
 	var/obj/structure/simple_door/inner = door("inner")
@@ -99,7 +100,7 @@
 	..()
 	var/datum/compartment/R = chamber()
 	if (R)
-		to_chat(user, SPAN_NOTICE("Chamber pressure: [round(R.air.pressure_kpa())] kPa."))
+		to_chat(user, SPAN_NOTICE("Chamber pressure: [round(R.air().pressure_kpa())] kPa."))
 
 /// Starts cycling so the door on side opens. Returns a refusal message, or null when the cycle started.
 /obj/structure/airlock_panel/proc/cycle_to(side)
@@ -128,7 +129,7 @@
 	compartment_flush()
 	var/datum/compartment/R = chamber()
 	if (R)
-		var/datum/habitat_ledger/A = R.air
+		var/datum/habitat_ledger/A = R.air()
 		if (side == "outer")
 			tank_oxygen += A.oxygen
 			tank_co2 += A.co2
@@ -166,16 +167,32 @@
 	density = FALSE
 	not_movable = TRUE
 
-// Called for every room after its tick (compartments.dm).
-/// Shuts the open fire doors in room R when a breach drops its pressure. Returns how many doors began to close.
+// Called by compartments.dm when a room with a breach is found.
+/// Sets one wake for when breached room R falls below the shutter pressure. Returns the delay in deciseconds, or null when none is needed.
+/proc/compartment_shutter_wake(datum/compartment/R)
+	if (!R || R.gone || R.shuttered)
+		return null
+	var/seconds = R.seconds_until_pressure(SHUTTER_PRESSURE_KPA)
+	if (isnull(seconds))
+		return null
+	var/delay = max(1, round(seconds * 10) + 1)
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(compartment_pressure_check), R), delay)
+	return delay
+
+/// Shuts the open fire doors in room R when a breach has dropped its pressure. Returns how many doors began to close.
 /proc/compartment_pressure_check(datum/compartment/R)
-	if (!R || R.gone || !R.breaches || R.shuttered || R.air.pressure_kpa() >= SHUTTER_PRESSURE_KPA)
+	if (!R || R.gone || !R.breaches || R.shuttered)
+		return 0
+	if (R.air().pressure_kpa() >= SHUTTER_PRESSURE_KPA)
+		compartment_shutter_wake(R) // still above the mark (a breach was patched and reopened, or air was added): look again later
 		return 0
 	R.shuttered = TRUE
 	. = 0
-	for (var/turf/T in R.turfs)
+	for (var/n in 1 to R.turfs.len)
+		var/turf/T = R.turfs[n]
+		var/storey = R.storeys[n]
 		for (var/obj/structure/simple_door/D in T)
-			if (D.state && !D.isSwitchingStates && D.is_fire_door())
+			if (D.storey_fitting == storey && D.state && !D.isSwitchingStates && D.is_fire_door())
 				D.visible_message(SPAN_DANGER("\The [D] slams shut against the falling pressure!"))
 				D.Close(TRUE)
 				.++

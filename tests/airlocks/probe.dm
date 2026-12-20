@@ -74,7 +74,7 @@
 
 	var/datum/compartment/room = compartment_at(locate(5, 4, 1))
 	var/datum/compartment/chamber = P.chamber()
-	lock_check(room && room.turfs.len == 7 && chamber && chamber.turfs.len == 1 && chamber.air.breathable(), "the airlock chamber is its own room")
+	lock_check(room && room.turfs.len == 7 && chamber && chamber.turfs.len == 1 && chamber.air().breathable(), "the airlock chamber is its own room")
 
 	var/mob/living/tester = new(locate(5, 4, 1))
 	lock_check(!outer.canOpen(tester) && P.cycling, "pulling the outer door cycles the airlock instead")
@@ -82,13 +82,13 @@
 	sleep(AIRLOCK_PROBE_WAIT)
 	P.cycle_pump("outer")
 	chamber = P.chamber()
-	lock_check(chamber.air.pressure_kpa() < 1 && P.tank_oxygen > 0, "cycling out pumps the chamber into the tank")
+	lock_check(chamber.air().pressure_kpa() < 1 && P.tank_oxygen > 0, "cycling out pumps the chamber into the tank")
 	P.cycle_open("outer")
 	sleep(AIRLOCK_PROBE_WAIT)
 	lock_check(outer.state && !inner.state && !P.cycling, "the outer door opens with the inner door shut")
 	compartment_flush()
 	room = compartment_at(locate(5, 4, 1))
-	lock_check(room.breaches == 0 && room.air.breathable(), "the station keeps its air while the outer door is open")
+	lock_check(room.breaches == 0 && room.air().breathable(), "the station keeps its air while the outer door is open")
 
 	lock_check(P.cycle_to("inner") == null, "cycling back in starts")
 	sleep(AIRLOCK_PROBE_WAIT)
@@ -97,7 +97,7 @@
 	sleep(AIRLOCK_PROBE_WAIT)
 	compartment_flush()
 	room = compartment_at(locate(5, 4, 1))
-	lock_check(inner.state && !outer.state && room.air.breathable() && room.turfs.len == 9, "cycling in closes space out and opens the inner door")
+	lock_check(inner.state && !outer.state && room.air().breathable() && room.turfs.len == 9, "cycling in closes space out and opens the inner door")
 
 	inner.Close()
 	sleep(AIRLOCK_PROBE_WAIT)
@@ -105,8 +105,9 @@
 	compartment_flush()
 	room = compartment_at(locate(5, 4, 1))
 	lock_check(room.breaches == 1 && room.turfs.len == 7, "the breach opens the split room")
-	for (var/i in 1 to 10)
-		room.advance(2, 0)
+	var/wake = compartment_shutter_wake(room)
+	lock_check(wake > 0 && wake < 300, "the breach sets one wake for when the pressure falls")
+	room.settled_at -= 200 // twenty seconds pass
 	lock_check(compartment_pressure_check(room) == 1, "the pressure drop shuts the fire door")
 	sleep(AIRLOCK_PROBE_WAIT)
 	compartment_flush()

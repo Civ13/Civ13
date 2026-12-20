@@ -37,7 +37,10 @@ def new_checks(source):
                               env={'radio_transmitter_frequency_matches': helper,
                                    # No crystal unit (gem_science.dm) in the baseline: the second
                                    # operand of || only runs after a miss and repeats that miss.
-                                   'radio_crystal_matches': helper}))
+                                   'radio_crystal_matches': helper,
+                                   # No crew headset (crew_comms.dm) either: a multifrequency
+                                   # check against no channels repeats the miss the same way.
+                                   'radio_crew_channel_matches': lambda original, freq: helper(original, freq, 1, [])}))
     return checks
 
 
