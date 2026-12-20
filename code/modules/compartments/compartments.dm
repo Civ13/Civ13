@@ -74,19 +74,18 @@
 	var/shuttered = FALSE
 	// Life support units working on this room's air; null until looked for.
 	var/list/machines
-	// A unit about to be unbolted or removed: it still works the time up to now (compartment_machine_changed).
-	var/tmp/obj/structure/life_support/leaving_unit
 
 /datum/compartment/proc/volume()
 	return max(1, turfs.len)
 
 /// Brings the air up to date: breaches vent it and let the cold in, and its life support units work, for all the time since it was last settled.
-/datum/compartment/proc/settle()
+/// leaving: a unit about to be unbolted or removed, which still works the time up to now (compartment_machine_changed).
+/datum/compartment/proc/settle(obj/structure/life_support/leaving = null)
 	var/seconds = (world.time - settled_at) / 10
 	settled_at = world.time
 	if (gone || seconds <= 0)
 		return
-	var/list/units = room_machines()
+	var/list/units = room_machines(leaving)
 	if (!units.len)
 		settle_leaks(seconds)
 		return
@@ -112,18 +111,19 @@
 	air.clamp_contents()
 
 /// Returns the life support units working on this room's air, looking for them when the room is new or one was added.
-/datum/compartment/proc/room_machines()
+/// leaving: a unit about to leave that still counts until it goes.
+/datum/compartment/proc/room_machines(obj/structure/life_support/leaving = null)
 	if (!machines)
 		machines = list()
 		for (var/i in 1 to turfs.len)
 			var/turf/T = turfs[i]
 			var/storey = storeys[i]
 			for (var/obj/structure/life_support/M in T)
-				if (M.storey_fitting == storey && (M.anchored || M == leaving_unit) && !compartment_module_unit(M))
+				if (M.storey_fitting == storey && (M.anchored || M == leaving) && !compartment_module_unit(M))
 					machines += M
 	for (var/obj/structure/life_support/M in machines)
 		var/turf/T = M.loc
-		if (M == leaving_unit)
+		if (M == leaving)
 			continue
 		if (QDELETED(M) || !M.anchored || !istype(T) || compartment_get(T, M.storey_fitting) != src)
 			machines -= M
@@ -151,9 +151,7 @@
 	var/datum/compartment/R = compartment_get(T, storey)
 	if (!R || R.gone)
 		return
-	SET_WEAK_ON(R, leaving_unit, M)
-	R.settle()
-	SET_WEAK_ON(R, leaving_unit, null)
+	R.settle(M)
 	R.machines = null
 
 /// Returns this room's air, settled to now.

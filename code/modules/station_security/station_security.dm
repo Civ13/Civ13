@@ -469,7 +469,7 @@
 	weakens = 0
 	flammable = FALSE
 	var/on = FALSE
-	var/obj/item/weapon/cell/cell = null
+	var/obj/item/weapon/cell/cell = null // carried
 	var/start_cell = /obj/item/weapon/cell/standard
 
 /obj/item/weapon/melee/stunbaton/New()
