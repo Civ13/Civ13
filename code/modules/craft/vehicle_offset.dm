@@ -186,11 +186,24 @@ var/global/list/vehicle_offset_riders = list()
 	var/turf/here = get_turf(owner)
 	if (here)
 		for (var/client/C in clients)
-			var/turf/there = get_turf(C.mob)
-			if (there && there.z == here.z && get_dist(here, there) <= VEHICLE_OFFSET_WATCH_RANGE)
-				watch_cached = TRUE
+			for (var/turf/there in vehicle_offset_view_turfs(C))
+				if (there.z == here.z && get_dist(here, there) <= VEHICLE_OFFSET_WATCH_RANGE)
+					watch_cached = TRUE
+					break
+			if (watch_cached)
 				break
 	return watch_cached
+
+// Where a client sees from: its body, and where its view is when that is elsewhere (a camera, a scope, a ghost's eye).
+/// Returns the turfs client C sees from: its mob's turf and, when different, its eye's turf.
+/proc/vehicle_offset_view_turfs(client/C)
+	. = list()
+	var/turf/body = get_turf(C.mob)
+	if (body)
+		. += body
+	var/turf/eye = C.eye ? get_turf(C.eye) : null
+	if (eye && eye != body)
+		. += eye
 
 // The tiles the body would newly cover one step in dir.
 /// Returns the turfs the footprint would enter moving in dir, or null if blocked.

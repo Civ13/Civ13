@@ -169,6 +169,23 @@ class VehicleOffsetSources(unittest.TestCase):
         self.assertIn('key == "offset_mover"', RIDE)
         self.assertNotIn('spawn(', RIDE)
 
+    def test_watchers_count_where_a_client_sees_from(self):
+        # A player looking through a camera, scope or ghost eye sees the pixels too.
+        view = proc(CORE, '/proc/vehicle_offset_view_turfs(')
+        self.assertIn('get_turf(C.mob)', view)
+        self.assertIn('get_turf(C.eye)', view)
+        sources = {
+            'core': (CORE, '/datum/vehicle_offset/proc/watched('),
+            'frame': (FRAME, '/datum/vehicle_offset/axis/watched('),
+            'hull': ((ROOT / 'code/modules/craft/vehicle_offset_hull.dm').read_text(encoding='utf-8'), '/datum/vehicle_offset/hull/watched('),
+            'train': ((ROOT / 'code/modules/1713/train_offset.dm').read_text(encoding='utf-8'), '/datum/vehicle_offset/train/watched('),
+        }
+        for label, (text, head) in sources.items():
+            with self.subTest(label):
+                body = proc(text, head)
+                self.assertIn('vehicle_offset_view_turfs(C)', body)
+                self.assertNotIn('get_turf(C.mob)', body)
+
     def test_carried_riders_make_no_footsteps(self):
         turf = (ROOT / 'code/game/turfs/turf.dm').read_text(encoding='utf-8')
         self.assertIn('!H.carried_by_vehicle()', turf)

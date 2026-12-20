@@ -935,10 +935,15 @@
 	. = 0
 	for (var/atom/movable/A in things)
 		var/loc = A.screen_loc
-		// Only a word that names an edge moves (WEST, EAST, NORTH, SOUTH), and a moved one is left alone: an item takes its slot's.
-		if (!istext(loc) || hud_shifts[loc] || !(findtextEx(loc, "ST") || findtextEx(loc, "TH")))
+		if (!istext(loc) || hud_shifts[loc])
 			continue
-		var/moved = orbit_map_turn_loc_shift(loc, pad_x, pad_y)
+		var/moved = loc
+		if (findtextEx(loc, "ST") || findtextEx(loc, "TH"))
+			// A word that names an edge moves (WEST, EAST, NORTH, SOUTH), and a moved one is left alone: an item takes its slot's.
+			moved = orbit_map_turn_loc_shift(loc, pad_x, pad_y)
+		else if (A.hud_tile_pinned())
+			// A panel laid out in tile numbers keeps its place in the view the player sees.
+			moved = orbit_map_turn_loc_tiles(loc, pad_x / ORBIT_MAP_TURN_TILE, pad_y / ORBIT_MAP_TURN_TILE)
 		if (moved == loc)
 			continue
 		A.screen_loc = moved
@@ -1291,3 +1296,11 @@
 #undef ORBIT_MAP_TURN_SPARE
 #undef ORBIT_MAP_TURN_SETTLE
 #undef ORBIT_MAP_TURN_RIDER_DIR
+
+/// Returns TRUE for a HUD object laid out in tile numbers that should keep its place in the view the player sees when the view grows for a map turn. Things written in tile numbers by the pointer are left alone.
+/atom/movable/proc/hud_tile_pinned()
+	return FALSE
+
+/obj/screen/orbit_panel/hud_tile_pinned()
+	return TRUE
+

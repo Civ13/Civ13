@@ -1332,6 +1332,10 @@ var/global/orbit_failures = 0
 	orbit_check("the needle and the drift arrow point their ways", "[orbit_sky_matrix_text(sky.needle.transform)]|[orbit_sky_matrix_text(sky.drift.transform)]", "[orbit_sky_matrix_text(orbit_sky_hand_matrix(30))]|[orbit_sky_matrix_text(orbit_sky_hand_matrix(90))]")
 	orbit_check("the limb is drawn turned against the pod", orbit_sky_matrix_text(sky.limb.transform), orbit_sky_matrix_text(orbit_sky_limb_matrix(30, 2, 480)))
 	orbit_check("and the world's body with it", orbit_sky_matrix_text(sky.body.transform), orbit_sky_matrix_text(orbit_sky_body_matrix(30, 2, 480)))
+	// Open vacuum has no lighting overlay, so without a light cell the light-only plane would draw the sky black.
+	var/obj/screen/orbit_sky/vacuum_light/VL = sky.vacuum_light
+	var/list/vl_colour = VL ? VL.color : null
+	orbit_check("the vacuum is given daylight on the light-only plane, under the overlays and cut to where vacuum is drawn", VL ? "[(VL in sky.sky_parts()) ? 1 : 0]|[VL.plane == LIGHTING_MASK_PLANE ? 1 : 0]|[VL.layer < 13 ? 1 : 0]|[VL.screen_loc]|[VL.filters.len]|[jointext(vl_colour, ",") == jointext(orbit_sky_edge_light(), ",") ? 1 : 0]|[VL.mouse_opacity]" : "none", "1|1|1|SOUTHWEST to NORTHEAST|1|1|0")
 	orbit_check("nothing is sent while nothing changes", sky.aim(orbit_sky_reference(H), "21x15", TRUE) ? 1 : 0, 0)
 	P.set_orbit_heading(200)
 	orbit_check("a long turn ends on the new heading", "[orbit_sky_step(sky, null, H, "21x15", TRUE) == sky ? 1 : 0]|[sky.heading]|[orbit_sky_matrix_text(sky.stars.transform)]", "1|200|[orbit_sky_matrix_text(orbit_sky_stars_matrix(200, 2))]")
@@ -3102,14 +3106,18 @@ var/global/orbit_failures = 0
 	var/obj/screen/worn = new()
 	var/obj/screen/cross = new()
 	cross.screen_loc = "12:3,9:-4"
+	// A pod's panel is laid out in tile numbers; it keeps its corner of the view the player sees.
+	var/obj/screen/orbit_panel/panel_tile = new()
+	panel_tile.screen_loc = "14,14"
 	T.pad_x = 96
 	T.pad_y = 192
-	var/first_sweep = T.shift_hud(list(slot, cross, dial))
+	var/first_sweep = T.shift_hud(list(slot, cross, dial, panel_tile))
 	worn.screen_loc = slot.screen_loc // An item put in the slot takes the slot's place as it stands.
-	var/second_sweep = T.shift_hud(list(slot, worn, cross, dial))
-	orbit_check("a sweep moves the HUD in once, and what follows the pointer not at all", "[first_sweep]|[second_sweep]|[slot.screen_loc]|[worn.screen_loc]|[cross.screen_loc]|[dial.screen_loc]", "2|0|WEST+5:40,SOUTH+5:37|WEST+5:40,SOUTH+5:37|12:3,9:-4|CENTER:-16,NORTH-9:58")
+	var/second_sweep = T.shift_hud(list(slot, worn, cross, dial, panel_tile))
+	orbit_check("a sweep moves the HUD in once, and what follows the pointer not at all", "[first_sweep]|[second_sweep]|[slot.screen_loc]|[worn.screen_loc]|[cross.screen_loc]|[dial.screen_loc]|[panel_tile.screen_loc]", "3|0|WEST+5:40,SOUTH+5:37|WEST+5:40,SOUTH+5:37|12:3,9:-4|CENTER:-16,NORTH-9:58|17,20")
 	T.restore_hud(list(worn))
-	orbit_check("dropping the view back puts the HUD back", "[slot.screen_loc]|[worn.screen_loc]|[dial.screen_loc]|[T.hud_shifts.len]|[T.hud_moved.len]", "WEST:104,SOUTH:5|WEST:104,SOUTH:5|CENTER:-16,NORTH-1:-6|0|0")
+	orbit_check("dropping the view back puts the HUD back", "[slot.screen_loc]|[worn.screen_loc]|[dial.screen_loc]|[panel_tile.screen_loc]|[T.hud_shifts.len]|[T.hud_moved.len]", "WEST:104,SOUTH:5|WEST:104,SOUTH:5|CENTER:-16,NORTH-1:-6|14,14|0|0")
+	qdel(panel_tile)
 	T.pad_x = 0
 	T.pad_y = 0
 	// Switching off (seen in Dream Seeker, 2026-12-07: the map drawn smaller, black down the right). What follows the pointer is
