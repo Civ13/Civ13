@@ -49,6 +49,8 @@
 	var/tmp/list/steer_drawn = null         // Part = list(pixel_x, pixel_y[, transform before the turn]) it is drawn off by for the turn.
 	var/tmp/list/steer_drawn_set = null     // Part = list(pixel_x, pixel_y) it was left at (vehicle_tilt_shift).
 	var/tmp/steer_swing_until = 0           // world.time the turning swing of a quarter turn ends.
+	var/tmp/list/steer_swing_plan = null    // While a quarter turn is made: list(lean drawn before, its middle x, y in tiles), for glide_turn() to swing from.
+	var/tmp/steer_swing_time = 0            // How long the last quarter turn's swing is drawn for.
 	var/tmp/steer_bumped = FALSE            // TRUE when the last refusal was a graze or a corner, not a crash.
 
 /obj/structure/vehicleparts/axis/aircraft
@@ -178,16 +180,66 @@ var/global/list/steer_drawn_axes = null
 /// Turns the body a quarter towards tdir ("left" or "right"). Returns TRUE when it turned.
 /obj/structure/vehicleparts/axis/proc/steer_quarter_turn(tdir)
 	var/newdir = tdir == "right" ? TURN_RIGHT(dir) : TURN_LEFT(dir)
-	// Drawn square for the swing: the swing draws the turn itself.
-	steer_draw_body(0)
+	// The swing goes from the lean she is drawn with now to the one she has once round (glide_turn()).
+	var/list/middle = steer_body_middle()
+	steer_swing_plan = middle ? list(steer_tilt || 0, middle[1], middle[2]) : null
+	steer_swing_time = 0
+	if (!middle)
+		steer_draw_body(0)
 	if (isemptylist(corners))
 		check_corners()
 	if (isemptylist(matrix))
 		check_matrix()
 	if (!do_matrix(dir, newdir, tdir, driver))
+		steer_swing_plan = null
 		return FALSE
-	steer_swing_until = world.time + turn_swing_time(maxdist) + world.tick_lag
+	steer_swing_plan = null
+	steer_swing_until = world.time + (steer_swing_time || turn_swing_time(maxdist)) + world.tick_lag
 	return TRUE
+
+/// Returns the middle of the body as list(x, y) in tiles, offsets counted, or null without frames on the map.
+/obj/structure/vehicleparts/axis/proc/steer_body_middle()
+	var/px = 0
+	var/py = 0
+	var/n = 0
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		if (F.axis != src || !isturf(F.loc))
+			continue
+		px += F.x * world.icon_size + F.step_x
+		py += F.y * world.icon_size + F.step_y
+		n++
+	return n ? list(px / n / world.icon_size, py / n / world.icon_size) : null
+
+// Just turned a quarter on her tiles (do_matrix), with steer_swing_plan set:
+// draws her leaning as she will once the swing ends, and swings her there
+// from the old lean at her own rate of turn. Returns list(time, lean before,
+// lean after) for turn_swing_all(), or null to swing as before.
+/// Draws the lean she has after a quarter turn and returns the swing's time and leans, or null.
+/obj/structure/vehicleparts/axis/proc/steer_swing_leans(angle)
+	var/list/plan = steer_swing_plan
+	steer_swing_plan = null
+	if (!plan)
+		return null
+	var/t0 = plan[1]
+	var/rate = abs(steer_turn_way()) * 90 / max(1, loaded_turntimer()) // degrees a decisecond
+	var/way = steer_turn_way() > 0 ? 1 : -1
+	var/least = turn_swing_time(maxdist)
+	// The picture turns the rest of the quarter at her rate of turn; her heading turns on meanwhile.
+	var/t1 = steer_lean_at(steer_angle())
+	var/time = rate > 0 ? clamp(round(abs(angle + t0 - t1) / rate, 1), least, 40) : least
+	t1 = steer_lean_at(steer_angle() + way * rate * time)
+	time = rate > 0 ? clamp(round(abs(angle + t0 - t1) / rate, 1), least, 40) : least
+	steer_draw_body(t1)
+	var/list/middle = steer_body_middle()
+	if (!middle)
+		return null
+	steer_swing_time = time
+	return list(time, list(t0, plan[2], plan[3]), list(t1, middle[1], middle[2]))
+
+/// Returns the lean she is drawn with at a heading, against her facing now.
+/obj/structure/vehicleparts/axis/proc/steer_lean_at(heading)
+	var/off = clamp(orbit_heading_delta(dir2angle(dir), orbit_heading_normal(heading)), -45, 45)
+	return round(off * free_steer_tilt, 1)
 
 /// The heading came round to the side asked for with Ctrl and it is back in line with its tiles: square it.
 /obj/structure/vehicleparts/axis/proc/steer_check_aligned()
@@ -210,7 +262,7 @@ var/global/list/steer_drawn_axes = null
 	var/tilt = round(orbit_heading_delta(dir2angle(dir), steer_angle()) * free_steer_tilt, 1)
 	// The swing of a quarter turn draws the body itself until it ends.
 	if (world.time < steer_swing_until)
-		tilt = 0
+		return
 	steer_draw_body(tilt)
 
 /// Draws every part of the body turned tilt degrees clockwise about its middle. People aboard lean with it; aimed guns stay upright.

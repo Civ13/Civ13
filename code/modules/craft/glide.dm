@@ -326,7 +326,11 @@ var/global/list/craft_glide_holder = null
 	var/time = glide_turn_time()
 	if (!glide_was)
 		glide_was = list()
-	var/list/sliding = turn_swing_all(was_at, turn_dirs, null, maxdist)
+	// A free-steering body swings from the lean it was drawn with to its new one (craft/vehicle_free_steer_frame.dm).
+	var/list/fit = steer_swing_plan ? turn_swing_fit(was_at) : null
+	var/list/leans = fit ? steer_swing_leans(fit[3]) : null
+	steer_swing_plan = null
+	var/list/sliding = leans ? turn_swing_all(was_at, turn_dirs, fit[3], maxdist, leans[1], leans[2], leans[3]) : turn_swing_all(was_at, turn_dirs, null, maxdist)
 	turn_dirs = null
 	for (var/atom/movable/M in sliding)
 		var/turf/from = was_at[M]
