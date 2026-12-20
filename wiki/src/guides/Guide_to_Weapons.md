@@ -1267,7 +1267,7 @@ Long bursts heat the barrel. You are warned when it gets hot, and once it is red
 | Shrapnel | Fragments threaten nearby players. Move away from a thrown grenade and seek cover. |
 | High explosive / anti-tank | Explosions threaten infantry and can damage vehicles. Avoid approaching a tank's front to throw one. |
 | Chemical | Gas threatens players in affected areas, especially enclosed spaces. Use appropriate protective equipment and keep teammates clear. |
-| Smoke | Blocks visibility and helps screen movement or casualty recovery. Smoke provides concealment; it does not make the area immune to bullets. |
+| Smoke | Blocks visibility and helps screen movement or casualty recovery. Smoke provides concealment; it does not make the area immune to bullets. Breathing it makes you cough and short of breath, though never enough to knock you out; a gas mask keeps it out. Coloured signal smoke is harmless. |
 
 ## Drones
 

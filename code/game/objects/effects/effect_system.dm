@@ -221,6 +221,10 @@ steam.start() -- spawns the effect
 	mouse_opacity = FALSE
 	var/amount = 6.0
 	var/time_to_live = 100
+	// The storey of its tile the cloud fills (loft_storeys.dm): a floor keeps it from the storeys above and below.
+	var/smoke_storey = 0
+	// Clouds that choke, drug or burn keep working on people standing still inside them, every two seconds.
+	var/lingers = FALSE
 
 	//Remove this bit to use the old smoke
 	icon = 'icons/effects/96x96.dmi'
@@ -232,22 +236,57 @@ steam.start() -- spawns the effect
 /obj/effect/effect/smoke/New()
 	effect_lifetime = list()
 	var/list/lifetime = effect_lifetime
+	// Smoke from a gun, grenade or shell up on a loft fills that storey (storey_world_queries.dm).
+	smoke_storey = storey_made_by(src)
 	..()
 	if (processes.callproc)
 		processes.callproc.queue(src, /datum/proc/qdeleted, null, time_to_live)
 	else
 		spawn(time_to_live) retire_effect_lifetime(src, lifetime)
+	if (lingers)
+		spawn(20)
+			linger(lifetime)
 
 /obj/effect/effect/smoke/Crossed(mob/living/human/M as mob )
 	..()
 	if (istype(M))
 		affect(M)
 
-/// Returns FALSE when M is a human, otherwise TRUE.
+/// Works on the people standing in the cloud every two seconds until it clears.
+/obj/effect/effect/smoke/proc/linger(list/lifetime)
+	while (!QDELETED(src) && effect_lifetime == lifetime && isturf(loc))
+		for (var/mob/living/human/M in loc)
+			affect(M)
+		sleep(20)
+
+/// Returns TRUE when AM is on the storey of its tile the cloud fills; always TRUE while the world has no loft pieces.
+/obj/effect/effect/smoke/proc/smoke_reaches(atom/movable/AM)
+	if (!length(loft_pieces) || !AM)
+		return TRUE
+	return storey_of(AM) == smoke_storey
+
+/// Returns TRUE when the cloud can work on M: a living human on the cloud's storey. Subtypes add what the cloud does.
 /obj/effect/effect/smoke/proc/affect(var/mob/living/human/M)
-	if (istype(M))
+	if (!istype(M) || M.stat == DEAD || !smoke_reaches(M))
 		return FALSE
 	return TRUE
+
+/// Returns TRUE and starts M's one-second smoke cooldown when no harmful cloud has worked on M in the last second, so overlapping clouds count once.
+/obj/effect/effect/smoke/proc/smoke_hit_ready(var/mob/living/human/M)
+	if (world.time < M.smoke_hit_at + 10)
+		return FALSE
+	M.smoke_hit_at = world.time
+	return TRUE
+
+/// Has M make the given emote at most once every two seconds.
+/obj/effect/effect/smoke/proc/smoke_cough(var/mob/living/human/M, emote_key = "cough")
+	if (M.coughedtime == TRUE)
+		return
+	M.coughedtime = TRUE
+	M.emote(emote_key)
+	spawn (20)
+		if (M)
+			M.coughedtime = FALSE
 
 /obj/effect/effect/smoke/fast
 	time_to_live = 30
@@ -301,6 +340,7 @@ steam.start() -- spawns the effect
 
 /obj/effect/effect/smoke/bad
 	time_to_live = 200
+	lingers = TRUE
 
 /obj/effect/effect/smoke/bad/New(_loc, move = FALSE)
 	..(_loc)
@@ -316,16 +356,16 @@ steam.start() -- spawns the effect
 	for (var/mob/living/human/M in get_turf(src))
 		affect(M)
 
+// Thick smoke stings and chokes: about one point of breath loss a second for
+// anyone without a gas mask. It stops building at 20, well short of the 50 that
+// knocks someone out, so a smoke screen hides people but never knocks them out.
 /obj/effect/effect/smoke/bad/affect(var/mob/living/human/M)
-	if (!..())
+	if (!..() || M.blocks_chemical_smoke() || !smoke_hit_ready(M))
 		return FALSE
-	M.drop_item()
-	M.adjustOxyLoss(1)
-	if (M.coughedtime != TRUE)
-		M.coughedtime = TRUE
-		M.emote("cough")
-		spawn ( 20 )
-			M.coughedtime = FALSE
+	if (M.getOxyLoss() < 20)
+		M.adjustOxyLoss(1)
+	smoke_cough(M, "cough")
+	return TRUE
 
 /obj/effect/effect/smoke/bad/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
 	if (air_group || (height==0)) return TRUE
@@ -338,23 +378,27 @@ steam.start() -- spawns the effect
 /////////////////////////////////////////////
 
 /obj/effect/effect/smoke/sleepy
+	lingers = TRUE
 
 /obj/effect/effect/smoke/sleepy/Move()
 	..()
 	for (var/mob/living/human/M in get_turf(src))
 		affect(M)
 
+// Each breath without a gas mask adds drowsiness; about five seconds in the
+// cloud puts someone to sleep, and they drop what they hold as they nod off.
+// Drowsiness wears off one point per life tick once they leave the cloud.
 /obj/effect/effect/smoke/sleepy/affect(mob/living/human/M as mob )
-	if (!..())
+	if (!..() || M.blocks_chemical_smoke() || !smoke_hit_ready(M))
 		return FALSE
-
-	M.drop_item()
-	M:sleeping += 1
-	if (M.coughedtime != TRUE)
-		M.coughedtime = TRUE
-		M.emote("cough")
-		spawn ( 20 )
-			M.coughedtime = FALSE
+	M.drowsyness = min(M.drowsyness + 2, 20)
+	if (M.drowsyness >= 10)
+		if (!M.sleeping)
+			M.drop_item()
+		M.sleeping = max(M.sleeping, 5)
+	else
+		smoke_cough(M, "yawn")
+	return TRUE
 /////////////////////////////////////////////
 // Mustard Gas
 /////////////////////////////////////////////
@@ -363,26 +407,32 @@ steam.start() -- spawns the effect
 /obj/effect/effect/smoke/mustard
 	name = "mustard gas"
 	icon_state = "mustard"
+	lingers = TRUE
 
 /obj/effect/effect/smoke/mustard/Move()
 	..()
 	for (var/mob/living/human/R in get_turf(src))
 		affect(R)
 
+// Mustard gas blisters skin, eyes and lungs. A suit or coat keeps it off the
+// skin (0.75 burn a second without one); a gas mask keeps it out of the eyes and
+// lungs (1 breath loss a second and blurred sight without one). With both the
+// wearer is safe.
 /obj/effect/effect/smoke/mustard/affect(var/mob/living/human/R)
 	if (!..())
 		return FALSE
-	if (R.wear_suit != null)
+	var/covered = R.wear_suit != null
+	var/masked = R.blocks_chemical_smoke()
+	if ((covered && masked) || !smoke_hit_ready(R))
 		return FALSE
-
-	R.burn_skin(0.75)
-	if (R.coughedtime != TRUE)
-		R.coughedtime = TRUE
-		R.emote("gasp")
-		spawn (20)
-			R.coughedtime = FALSE
+	if (!covered)
+		R.burn_skin(0.75)
+	if (!masked)
+		R.adjustOxyLoss(1)
+		R.eye_blurry = max(R.eye_blurry, 5)
+		smoke_cough(R, "gasp")
 	R.updatehealth()
-	return
+	return TRUE
 
 /////////////////////////////////////////////
 // Smoke spread
@@ -418,6 +468,9 @@ steam.start() -- spawns the effect
 			if (holder)
 				location = get_turf(holder)
 			var/obj/effect/effect/smoke/smoke = PoolOrNew(smoke_type, location)
+			// A thrown or held grenade fills the storey it is on; spawn() above hid it from storey_made_by.
+			if (holder && length(loft_pieces) && !istype(smoke, /obj/effect/effect/smoke/chem))
+				smoke.smoke_storey = storey_of(holder)
 			if (istype(smoke, /obj/effect/effect/smoke/chem))
 				var/obj/effect/effect/smoke/chem/chem_smoke = smoke
 				chem_smoke.initial_splash(splashed_keys)

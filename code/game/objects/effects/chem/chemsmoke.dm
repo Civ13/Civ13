@@ -16,14 +16,10 @@
 	var/maxspread = 10
 	var/passes_walls = FALSE
 	var/dontmove = FALSE
-	// The storey of its tiles the cloud fills (loft_storeys.dm): a floor keeps it from the storeys above and below.
-	var/smoke_storey = 0
 
 /obj/effect/effect/smoke/chem/New(var/newloc, smoke_duration, turf/dest_turf = null, icon/cached_icon = null, var/spread = 7)
 
 	maxspread = spread
-	// Smoke from a gun or cannon up on a loft fills that storey (storey_world_queries.dm).
-	smoke_storey = storey_made_by(src)
 
 	time_to_live = smoke_duration
 
@@ -127,12 +123,6 @@
 	..()
 	if (!istype(AM, /obj/effect/effect/smoke/chem) && !istype(AM, /obj/item/weapon/reagent_containers) && smoke_reaches(AM))
 		reagents.splash(AM, splash_amount, copy = TRUE)
-
-/// Returns TRUE when AM is on the storey of its tile the cloud fills; always TRUE while the world has no loft pieces.
-/obj/effect/effect/smoke/chem/proc/smoke_reaches(atom/movable/AM)
-	if (!length(loft_pieces) || !AM)
-		return TRUE
-	return storey_of(AM) == smoke_storey
 
 // Creation does not call Crossed, so atoms already inside a new cloud get its
 // contact dose here. A wave of particles shares splashed_keys so each atom is
