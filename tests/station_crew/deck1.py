@@ -11,9 +11,9 @@ REACTOR = Tmpl("Reactor complex", """
 %%===%%%===%%%%%%K%%%%%%%
 %___.xx...........xx.___%
 %___.....!!!!!!!.....___%
-%W__.bbbb!h!!!h!bbbb.W__%
+%W__.bbbb!h!o!h!bbbb.W__%
 %...3....!!!V!!!........%
-%o.o.bbbb!h!!!h!bbbb.o.o%
+%o.o.bbbb!h!o!h!bbbb.o.o%
 %o.o.....!!!!!!!.....o.o%
 %.,,,,,,,,,,,,,,,,,,,,,.%
 %zz.u.u..c.,,,.c..u.u.zz%

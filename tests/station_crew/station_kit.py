@@ -193,7 +193,7 @@ P = {
     "genset": S + "civ_generator/portable_petrol", "solar": S + "civ_generator/solar/panel", "solarwing": S + "civ_generator/solar/wing",
     "ctl": S + "transformer", "gridpanel": S + "grid_panel", "synchro": S + "synchroscope", "meter": S + "power_meter",
     "boiler": _n(S + "steam_boiler/supercritical", "steam generator"), "condenser": S + "steam_condenser",
-    "vessel": _n(S + "reactor_core/compact", "thorium molten-salt reactor vessel"),
+    "vessel": S + "reactor_core/molten_salt{prefuel = 6}",
     "rcore": _n(S + "reactor_core/research", "reactor head"), "pool": S + "spent_fuel_pool",
     "cascade": S + "centrifuge_cascade", "fuelproc": S + "reactor_fuel_processor", "fuelbench": S + "fuel_fabrication_bench",
     "hwplant": _n(S + "heavy_water_plant", "salt purification column"), "convplant": _n(S + "conversion_plant", "fluorination plant"),
