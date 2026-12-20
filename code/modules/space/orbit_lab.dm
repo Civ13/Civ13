@@ -92,7 +92,7 @@ var/global/list/orbit_lab_feeds = list(
 	var/obj/structure/habitat_core/C = istype(F) ? F.habitat_core() : null
 	if (!C)
 		// A sealed station room (compartments.dm) does as well as a module.
-		var/datum/compartment/R = compartment_at(get_turf(src))
+		var/datum/compartment/R = compartment_of(src)
 		if (R)
 			if (R.breaches)
 				return "The room is breached. Seal it first."

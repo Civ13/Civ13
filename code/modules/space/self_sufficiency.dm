@@ -47,7 +47,7 @@
 	pipe_settle()
 	var/obj/structure/habitat_core/C = module_core()
 	// In a sealed room (compartments.dm) the room's breathers and electrolysers stand in for the module's.
-	var/datum/compartment/R = C ? null : compartment_at(get_turf(src))
+	var/datum/compartment/R = C ? null : compartment_of(src)
 	if ((!C && !R) || !has_power())
 		return FALSE
 	var/occupants = C ? C.breathers() : R.breathers()

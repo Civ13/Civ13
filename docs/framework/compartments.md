@@ -21,8 +21,10 @@ TRUE, every room is one air pocket with one habitat ledger:
   only their edge; vacuum next to a room tile is a breach;
 - a barrier change (`power_point_barrier_changed`, called by doors, windows,
   structures and `ChangeTurf`) is gathered and settled next tick by
-  `compartment_flush()`: the rooms there are dissolved, their air pooled by
-  tile and shared among the rooms found again;
+  `compartment_flush()`: the rooms there are dissolved, and each room found
+  again takes the share of air each of its tiles held in its old room (a tile
+  that was in no room brings none, so a wall knocked through spreads the air;
+  a room none of whose tiles held air, such as a deck just laid, starts fresh);
 - nothing ticks: a room keeps `settled_at`, and `air()` settles leaking and
   cooling since then in one exponential step whenever anyone reads it;
   `compartment_breath()` takes each breath's oxygen during the breath a person
@@ -33,8 +35,29 @@ TRUE, every room is one air pocket with one habitat ledger:
 - `/turf/proc/outside_air_breathable` and `outside_ambient_c` answer from the
   room, so suffocation, pressure suits and cold work unchanged.
 
-Not yet: rooms on storeys (they come with the storey map pipeline), saving room
-air (the persistent station server).
+### Storeys
+
+A room is a set of cells: a tile on a storey (`loft_storeys.dm`). The ground
+storey's cell is the turf; a cell above it is a loft floor piece on that tile.
+
+- `compartment_at(turf, storey)` and `compartment_of(atom)` (the atom's own
+  storey); `compartment_get/put(turf, storey)` read and record a cell's room
+  without searching (the ground in `turf.compartment`, other storeys in
+  `turf.compartment_storeys`);
+- walls, shut doors and windows close a cell only on their own storey
+  (`storey_fitting`); a loft wall closes its cell;
+- where a storey has no floor piece, air drops to the first floor below
+  (`compartment_landing`), so a hole in a deck joins the room above to the
+  room below, and a hole down to open space vents it;
+- a rooftop (`/obj/structure/loft/built/roof_top`) is vacuum where
+  `open_space_eva()` holds;
+- a loft piece built or removed (`loft_register`/`loft_unregister`) is a
+  barrier change;
+- breathing and temperature take the breather's storey
+  (`compartment_breathable(storey)`, `outside_air_breathable(breather)`);
+  air over a hole is the air it drops into.
+
+Not yet: saving room air (the persistent station server).
 
 ## Life support in rooms
 

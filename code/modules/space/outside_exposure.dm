@@ -51,7 +51,7 @@
 	else
 		if (T.barren_open_ground())
 			barren_hazard_exposure(T)
-		T.compartment_breath() // compartments.dm: this breath uses the room's oxygen
+		T.compartment_breath(storey_of(src)) // compartments.dm: this breath uses the room's oxygen
 		if (T.outside_air_breathable(src))
 			return FALSE
 	if (sealed_against_outside())

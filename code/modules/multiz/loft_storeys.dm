@@ -156,6 +156,7 @@ var/global/loft_wall_epoch = 0
 	if (blocks)
 		LAZYDISTINCTADD(loft_wall_pieces, src)
 		loft_wall_epoch++
+	compartment_barrier_changed(loc) // compartments.dm: a storey's floor or wall changes its rooms
 
 /// Takes this piece off the world's lists of loft pieces.
 /obj/structure/loft/proc/loft_unregister()
@@ -168,6 +169,7 @@ var/global/loft_wall_epoch = 0
 	if (loft_wall_pieces && (src in loft_wall_pieces))
 		LAZYREMOVE(loft_wall_pieces, src)
 		loft_wall_epoch++
+	compartment_barrier_changed(loc) // compartments.dm
 
 /// Returns TRUE when loose things on this floor fall once the last floor of its storey on the tile goes.
 /obj/structure/loft/proc/drops_items_when_gone()

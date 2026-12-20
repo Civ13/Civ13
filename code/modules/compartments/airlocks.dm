@@ -88,7 +88,7 @@
 
 /// Returns the chamber room this panel hangs in, or null.
 /obj/structure/airlock_panel/proc/chamber()
-	return compartment_at(get_turf(src))
+	return compartment_of(src)
 
 /obj/structure/airlock_panel/attack_hand(mob/user)
 	var/obj/structure/simple_door/inner = door("inner")
@@ -188,9 +188,11 @@
 		return 0
 	R.shuttered = TRUE
 	. = 0
-	for (var/turf/T in R.turfs)
+	for (var/n in 1 to R.turfs.len)
+		var/turf/T = R.turfs[n]
+		var/storey = R.storeys[n]
 		for (var/obj/structure/simple_door/D in T)
-			if (D.state && !D.isSwitchingStates && D.is_fire_door())
+			if (D.storey_fitting == storey && D.state && !D.isSwitchingStates && D.is_fire_door())
 				D.visible_message(SPAN_DANGER("\The [D] slams shut against the falling pressure!"))
 				D.Close(TRUE)
 				.++

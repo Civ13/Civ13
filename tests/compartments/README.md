@@ -15,12 +15,21 @@ vacuum world whose map settings turn rooms on. It checks
   closed door keeps the next room's air;
 - a patched room keeps the air it had (none) instead of refilling itself;
 - an electrolyser and a heater refill and warm a room with nobody reading it,
-  a scrubber strips its carbon dioxide, and units join and leave their room.
+  a scrubber strips its carbon dioxide, and units join and leave their room;
+- a deck laid over the hull (storey 1) leaves the room under it as it was,
+  has rooms of its own split by its walls, and a breath up there uses the
+  deck's air;
+- a hole in the deck joins the deck room to the room below, and the air over
+  the hole is the air it drops into;
+- an open rooftop beside a deck room vents that room, not the one below.
 
 `--negative-control doors-leak` lets air through closed doors and must fail
 on the first room check. `--negative-control no-pooling` gives refound rooms
-fresh air and must fail on the patched room check. `--negative-control
+fresh air instead of their tiles' shares and must fail on the patched room check. `--negative-control
 no-settle` stops oxygen leaking when the air is settled and must fail on the
 vent check.
 `--negative-control no-machines` stops the units working and must fail on the
 life support check.
+`--negative-control no-holes` stops air dropping through a hole and must fail
+on the hole check. `--negative-control no-deck-walls` lets air through deck
+walls and must fail on the deck room check.

@@ -80,12 +80,12 @@ var/global/list/habitat_cores = list()
 	if (C)
 		return C.air().breathable() && !C.flooded()
 	// No module: a station room (compartments.dm) may hold the air instead.
-	return compartment_breathable() ? TRUE : FALSE
+	return compartment_breathable(breather ? storey_of(breather) : 0) ? TRUE : FALSE
 
 /turf/floor/habitat/outside_ambient_c(mob/breather = null)
 	var/obj/structure/habitat_core/C = breather_core(breather)
 	if (!C)
-		var/room = compartment_temperature_c()
+		var/room = compartment_temperature_c(breather ? storey_of(breather) : 0)
 		return isnull(room) ? barren_ambient_c() : room
 	return C.flooded() ? C.outside_c() : C.air().temperature
 
@@ -719,22 +719,22 @@ var/global/list/habitat_cores = list()
 
 /obj/structure/life_support/New()
 	..()
-	compartment_machine_changed(get_turf(src))
+	compartment_machine_changed(get_turf(src), null, storey_fitting)
 
 /obj/structure/life_support/Destroy()
 	// Settle while the unit still stands and draws power, then the room looks for its units again.
-	compartment_machine_changed(get_turf(src), src)
+	compartment_machine_changed(get_turf(src), src, storey_fitting)
 	return ..()
 
 /obj/structure/life_support/anchor_changed()
 	// Just unbolted: it works the time up to now. Just bolted: the time so far ran without it.
-	compartment_machine_changed(get_turf(src), anchored ? null : src)
+	compartment_machine_changed(get_turf(src), anchored ? null : src, storey_fitting)
 
 /obj/structure/life_support/examine(mob/user)
 	..()
 	to_chat(user, SPAN_NOTICE(powersource ? "It is cabled to a power grid." : "Run a cable to it to power it."))
 	var/turf/T = get_turf(src)
-	if (!istype(T, /turf/floor/habitat) && !(compartments_enabled() && compartment_at(T)))
+	if (!istype(T, /turf/floor/habitat) && !(compartments_enabled() && compartment_of(src)))
 		to_chat(user, SPAN_WARNING("It only works inside a habitat module or a sealed room."))
 
 /// Returns TRUE when the life support unit has power.
