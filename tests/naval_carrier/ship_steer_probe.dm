@@ -137,6 +137,11 @@ var/naval_runtime_error = FALSE
 	var/turf/floor/open_sea = locate(S.x + 8, S.y, S.z)
 	var/deck_cost = deck_turf ? sailor.water_step_delay(deck_turf) : null
 	var/sea_cost = istype(open_sea, /turf/floor/beach/water) && !open_sea.iscovered() ? sailor.water_step_delay(open_sea) : null
+	// A swimmer beside a little boat is still swimming.
+	var/obj/structure/vehicle/boat/skiff = new(open_sea)
+	var/beside_boat = sailor.water_step_delay(open_sea)
+	qdel(skiff)
+	naval_check(beside_boat == sea_cost, "a swimmer sharing water with a boat still pays the swim ([beside_boat])")
 	naval_check(deck_turf && deck_turf.iscovered() && deck_cost == 0 && sea_cost > 0, "a step on her deck costs no swim, while the open sea beside her does ([deck_cost] on deck, [sea_cost] in the sea, [deck_turf ? deck_turf.type : null])")
 	qdel(sailor)
 

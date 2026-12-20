@@ -16286,6 +16286,7 @@
 "/turf:vehicle_soft_ground": ["", "Returns TRUE when this turf is soft ground that vehicles sink into."],
 "/turf:vessel_capture": ["", "Hook for capturing a turf's state when a vessel covers it. Returns null by default."],
 "/turf:vessel_restore": ["list/state", "Hook for restoring a turf's captured state from state. Does nothing by default."],
+"/turf:walkway_over_water": ["", "Returns TRUE when something laid over this water is walked on: a deck, bridge, dam walkway or a ship's frames. A boat or raft beside a swimmer is not."],
 "/world:change_fps": ["new_value = 20", "Sets the world fps to new_value and updates dependent systems. Crashes if new_value is not positive."],
 "/world:load_motd": ["", "Loads the message of the day from the config file into join_motd."],
 "/world:on_tickrate_change": ["", "Called when the tick rate changes. Resets the timer subsystem buckets."],
