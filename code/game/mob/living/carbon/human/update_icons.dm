@@ -1615,6 +1615,7 @@ var/global/list/human_face_icon_cache = list()
 	if (state != life_water_state || overlays_dirty || !(life_tick % LIFE_OVERLAY_BACKSTOP))
 		life_water_state = state
 		update_fire(1)
+		human_tile_slide_redraw() // a walker stays on its step slide through the redraw (subtile_movement.dm)
 	else
 		update_posture_transform()
 		// A mount's icon has always followed its rider's redraw; keep that.

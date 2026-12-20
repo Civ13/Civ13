@@ -286,6 +286,25 @@
 		human_tile_follow_loop = TRUE
 		human_tile_follow_run()
 
+// A redraw of the body part way through a step (the water mask and its
+// KEEP_TOGETHER group put on or taken off as a walker wades in or out, then
+// every overlay drawn again) left Dream Seeker drawing the body at its real
+// spot, while the server still counted the slide as running: walkers jumped up
+// to two tiles ahead on stream tiles, then back on the next step (all modes
+// video, 2026-12-20, master 053f4b19). Starting the rest of the slide again
+// from where it has got to puts the body back on its glide.
+/// Restarts the rest of this clientless body's step slide from where it has got to, after a redraw.
+/mob/living/human/proc/human_tile_slide_redraw()
+	if (client || !human_tile_slide_owned || !isnum(human_tile_slide_start) || human_tile_slide_time <= 0)
+		return
+	var/left_time = human_tile_slide_time - slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)
+	if (left_time <= 0)
+		return
+	var/left = left_time / human_tile_slide_time
+	pixel_w = round(-human_tile_slide_dx * left, 0.01)
+	pixel_z = round(-human_tile_slide_dy * left, 0.01)
+	animate(src, pixel_w = 0, pixel_z = 0, time = left_time)
+
 /// The clients whose camera follows this clientless body.
 /mob/living/human/proc/human_tile_followers()
 	. = list()
