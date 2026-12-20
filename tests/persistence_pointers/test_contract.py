@@ -65,7 +65,7 @@ class PointerContracts(unittest.TestCase):
         self.assertEqual(actual, expected, 'Review new/changed pointer declarations; do not auto-allowlist')
         self.assertEqual(len(expected), len(reviewed))
         for row in reviewed:
-            self.assertIn(row['policy'], ('runtime', 'unsaved_graph', 'coordinate', 'retained_fail_closed', 'level_link'))
+            self.assertIn(row['policy'], ('runtime', 'unsaved_graph', 'coordinate', 'retained_fail_closed', 'level_link', 'lazy_ref'))
             self.assertGreater(len(row['reason']), 15)
 
     def test_scanner_covers_tmp_and_explicit_paths_without_proc_locals(self):
@@ -87,7 +87,7 @@ class PointerContracts(unittest.TestCase):
         for owner, fn in dispatch.items():
             self.assertTrue(fn('LAssailant'), owner)
             self.assertTrue(fn('persistence_export_frame'), owner)
-        self.assertFalse(dispatch['/mob/living/simple_animal']('following_mob'))
+        self.assertTrue(dispatch['/mob/living/simple_animal']('following_mob'))  # saved as following_ref
         self.assertFalse(dispatch['/mob/living/simple_animal']('origin'))
 
     def test_lost_target_exclusion_and_parent_delegation_mutations_are_detected(self):
@@ -181,8 +181,8 @@ class PointerContracts(unittest.TestCase):
                     'npc_subtile_follow', 'npc_subtile_pet_walk', 'npc_subtile_recovery',
                     'npc_subtile_wild_walk'):
             self.assertTrue(runtime(key), key)
-        self.assertFalse(runtime('following_mob'))
-        self.assertIn('return key == "following_mob" || ..()', source)
+        self.assertTrue(runtime('following_mob'))  # saved as following_ref
+        self.assertIn('if (key == "following_mob")', source)
         mutated = source.replace('"npc_subtile_flee_ticket", ', '', 1)
         self.assertNotEqual(source, mutated)
         self.assertFalse(hooks({NPC: mutated})['/mob/living/simple_animal']('npc_subtile_flee_ticket'))

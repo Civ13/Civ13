@@ -21,7 +21,7 @@
 			ladder.ladder_id = "ww2-l-[ladder.area_id]-[bottom_ladders[ladder.area_id]]"
 
 	for (var/obj/structure/multiz/ladder/ww2/ladder in ladder_list)
-		ladder.target = ladder.find_target()
+		ladder.set_target(ladder.find_target())
 	return TRUE
 
 /obj/structure/multiz
@@ -32,6 +32,7 @@
 	icon = 'icons/obj/stairs.dmi'
 	var/istop = TRUE
 	var/obj/structure/multiz/target
+	var/datum/lazy_ref/target_ref = null // saved form of target (set_target)
 	not_movable = TRUE
 	not_disassemblable = TRUE
 	New()
@@ -49,10 +50,23 @@
 	proc/find_target()
 		return
 
-	// Stair/ladder pairs link across levels by design. The saved link restores
-	// the exact paired object instead of re-deriving it from load order.
-	persistence_level_link_var(key)
+	// Stair/ladder pairs link across levels by design. The pair is saved as a
+	// lazy reference (target_ref, code/datums/lazy_ref.dm), which restores the
+	// exact paired object instead of re-deriving it from load order; target is
+	// the live pointer it binds. Set target only through set_target().
+	persistence_runtime_var(key)
 		return key == "target" || ..()
+
+	after_load()
+		. = ..()
+		if (target_ref)
+			target_ref.bind(src, "target")
+
+	proc/set_target(obj/structure/multiz/new_target)
+		if (new_target != target || (new_target && !target_ref))
+			target_ref = lazy_ref(new_target)
+		target = new_target
+		return new_target
 
 	initialize()
 		find_target()
@@ -102,7 +116,7 @@
 
 /obj/structure/multiz/ladder/find_target()
 	var/turf/targetTurf = paired_turf()
-	target = targetTurf ? locate(/obj/structure/multiz/ladder) in targetTurf : null
+	set_target(targetTurf ? locate(/obj/structure/multiz/ladder) in targetTurf : null)
 
 /obj/structure/multiz/ladder/up
 	icon_state = "ladderup"
@@ -397,7 +411,7 @@
 			if (!(src in ladder_list))
 				ladder_list += src
 			if (area_id == ladder.area_id && ladder != src)
-				target = ladder
+				set_target(ladder)
 				continue
 /obj/structure/multiz/ladder/ww2/teleporter/find_target()
 	for (var/obj/structure/multiz/ladder/ww2/teleporter/ladder in ladder_list)
@@ -546,7 +560,7 @@
 
 /obj/structure/multiz/stairs/active/find_target()
 	var/turf/targetTurf = paired_turf()
-	target = targetTurf ? locate(/obj/structure/multiz/stairs/enter) in targetTurf : null
+	set_target(targetTurf ? locate(/obj/structure/multiz/stairs/enter) in targetTurf : null)
 
 /obj/structure/multiz/stairs/active/Bumped(var/atom/movable/M)
 	if (isnull(M))

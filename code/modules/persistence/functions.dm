@@ -301,6 +301,11 @@ var/global/list/persistence_field_allowlists = list()
 		partial = FALSE
 	if (partial)
 		to_save |= params2list(map_storage_saved_vars)
+		// Something holds a lazy reference to it (code/datums/lazy_ref.dm).
+		if (istype(src, /atom/movable))
+			var/atom/movable/linked = src
+			if (linked.persistent_id)
+				to_save |= "persistent_id"
 	else
 		var/list/runtime_cache = persistence_runtime_var_cache[type]
 		if (!runtime_cache)
@@ -1099,6 +1104,9 @@ var/global/datum/persistence_admission_identity
 		persistence_release_all_levels()
 		persistence_active_operation = null
 		persistence_save_in_progress = persistence_load_recovery_required || storage.dimension_recovery_required || storage.dimension_budget_hold || persistence_restart.startup_hold
+		// Links whose targets never arrived in this load are gone (lazy_ref.dm).
+		if(kind == "load")
+			lazy_ref_settle_waiting()
 		return TRUE
 
 /datum/persistence_world_operation/New()

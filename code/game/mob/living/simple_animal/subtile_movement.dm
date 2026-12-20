@@ -1469,14 +1469,13 @@
 	P.armed = FALSE
 	return P
 
-// A paid leash or command-follow is a durable relationship. It is saved as-is,
-// through the cross-level link codec when the followed atom is on another level.
-/mob/living/simple_animal/persistence_level_link_var(key)
-	return key == "following_mob" || ..()
-
+// A paid leash or command-follow is a durable relationship. It is saved as a
+// lazy reference (following_ref, code/datums/lazy_ref.dm); following_mob is the
+// live pointer that reference binds after a load, wherever the followed one is.
 /mob/living/simple_animal/persistence_runtime_var(key)
 	// Targets, path caches and their control state belong to this AI run.
-	// following_mob is durable; see persistence_level_link_var above.
+	if (key == "following_mob")
+		return TRUE
 	if (key in list("target_obj", "target_mob", "pathfind_target", "found_path", "moving", "last_pathfound", "move_gen", "stance", "stance_step", "provoked_by", "distracted_by", "distracted_until", "feeding_on", "chase_target", "chase_last_turf", "chase_tiles", "chase_given_up_on", "chase_given_up_until"))
 		return TRUE
 	// Free movement switched on near players is not a saved opt-in.
@@ -1538,6 +1537,8 @@ var/global/npc_subtile_malformed_restores = 0
 
 /mob/living/simple_animal/after_load()
 	. = ..()
+	if (following_ref)
+		following_ref.bind(src, "following_mob")
 	if (!npc_subtile_import_owned)
 		return
 	var/list/S = npc_subtile_position

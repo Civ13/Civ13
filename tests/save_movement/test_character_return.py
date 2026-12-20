@@ -352,7 +352,7 @@ class CharacterReturnTests(unittest.TestCase):
 
     def test_changed_var_export_selects_nondefault_nutrition_and_water(self):
         fields = adapter.extract(adapter.read('code/modules/persistence/functions.dm'), '/datum/proc/get_saved_vars')
-        fields = re.sub(r'(?<!\w)/(?:mob|turf|obj|datum)(?:/[\w]+)*', lambda m: repr(m[0]), fields)
+        fields = re.sub(r'(?<!\w)/(?:mob|turf|obj|datum|atom)(?:/[\w]+)*', lambda m: repr(m[0]), fields)
         fields = fields.replace('initial(src.vars[key])', 'initial_var(src, key)')
         defaults = {}
         source = adapter.read('code/game/mob/living/carbon/carbon_defines.dm')

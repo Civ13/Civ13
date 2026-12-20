@@ -1,0 +1,207 @@
+// Lazy references (code/datums/lazy_ref.dm) across a whole-world save/load on
+// a synthetic 6x4x2 world: same-level, mutual and cross-level links, a gone
+// target, an animal leash and a ladder pair, then the unloaded-store routing.
+/obj/map_metadata/lazy_ref_fixture/New()
+	return
+
+// A holder with one link field, saved as a lazy reference and bound after load.
+/obj/structure/lazy_ref_fixture
+	name = "link holder"
+	var/obj/partner = null
+	var/datum/lazy_ref/partner_ref = null
+	var/label = ""
+
+/obj/structure/lazy_ref_fixture/persistence_runtime_var(key)
+	return key == "partner" || ..()
+
+/obj/structure/lazy_ref_fixture/after_load()
+	. = ..()
+	if (partner_ref)
+		partner_ref.bind(src, "partner")
+
+/obj/structure/lazy_ref_fixture/proc/link_to(obj/O)
+	partner = O
+	partner_ref = lazy_ref(O)
+
+/obj/structure/lazy_ref_fixture/proc/fixture_ping(amount)
+	return "ping [label] [amount]"
+
+// A store holding one unloaded object, as unloading parts of a world will.
+/datum/unloaded_store/lazy_ref_fixture
+	var/kept_id = null
+	var/list/saved_copy = null
+	var/list/simulated = null
+
+/datum/unloaded_store/lazy_ref_fixture/has(id)
+	return id == kept_id
+
+/datum/unloaded_store/lazy_ref_fixture/read(id, field)
+	return id == kept_id ? saved_copy[field] : null
+
+/datum/unloaded_store/lazy_ref_fixture/write(id, field, value)
+	if (id != kept_id)
+		return FALSE
+	saved_copy[field] = value
+	return TRUE
+
+/datum/unloaded_store/lazy_ref_fixture/simulate(id, proc_name, list/arguments)
+	if (id != kept_id)
+		return null
+	LAZYADD(simulated, proc_name)
+	return "simulated [saved_copy["label"]] [arguments[1]]"
+
+/proc/lazy_ref_check(condition, message)
+	if(!condition)
+		text2file("FAIL: [message]", "lazy_ref_result.txt")
+		del(world)
+		sleep(1)
+
+/proc/lazy_ref_holder(label, x, y, z)
+	for (var/obj/structure/lazy_ref_fixture/H in locate(x, y, z))
+		if (H.label == label)
+			return H
+	return null
+
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 6
+	maxy = 4
+	maxz = 2
+	fps = 20
+	turf = /turf
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/world/Topic(T, addr, master, key)
+	return "Lazy reference fixture has no remote operations."
+/world/Error(exception/e, datum/e_src)
+	world.log << "Runtime error: [e] on [e.file]:[e.line]"
+	text2file("FAIL: runtime [e] on [e.file]:[e.line]", "lazy_ref_result.txt")
+	del(world)
+	sleep(1)
+/world/New()
+	OpenPort("none")
+	generate_gameid()
+	if(config)
+		config.webhook_can_fire = FALSE
+		config.ToRban = FALSE
+	GLOB.all_observable_events = list()
+	GLOB.moved_event = new /decl/observ/moved
+	GLOB.dir_set_event = new /decl/observ/dir_set
+	GLOB.name_set_event = new /decl/observ/name_set
+	GLOB.stat_set_event = new /decl/observ/stat_set
+	GLOB.nanomanager = new /datum/nanomanager
+	map = new /obj/map_metadata/lazy_ref_fixture
+	map.ID = MAP_NOMADS_CONTINENTAL
+	map.persistence = TRUE
+	season = "SUMMER"
+	var/area/caribbean/nomads/semiarid/base = locate(/area/caribbean/nomads/semiarid)
+	if(!base) base = new /area/caribbean/nomads/semiarid
+	for(var/turf/T in world)
+		ChangeArea(T, base)
+		T.ChangeTurf(/turf/floor/dirt, FALSE, FALSE)
+
+	// Same level, mutual: A <-> B. Cross level: C (z2) -> A (z1) and A's
+	// item D on z1 <- E (z2). Gone: F -> an item deleted before the save.
+	var/obj/structure/lazy_ref_fixture/A = new(locate(2,2,1))
+	A.label = "A"
+	var/obj/structure/lazy_ref_fixture/B = new(locate(4,2,1))
+	B.label = "B"
+	var/obj/structure/lazy_ref_fixture/C = new(locate(2,2,2))
+	C.label = "C"
+	var/obj/structure/lazy_ref_fixture/E = new(locate(5,3,2))
+	E.label = "E"
+	var/obj/structure/lazy_ref_fixture/F = new(locate(6,4,1))
+	F.label = "F"
+	var/obj/item/weapon/hammer/D = new(locate(3,3,1))
+	var/obj/item/weapon/hammer/doomed = new(locate(6,3,1))
+	A.link_to(B)
+	B.link_to(A)
+	C.link_to(A)
+	E.link_to(D)
+	F.link_to(doomed)
+	lazy_ref_check(A.partner_ref.state() == LAZY_REF_LOADED && A.partner_ref.resolve() == B, "a fresh reference resolves to its live target")
+	lazy_ref_check(E.partner_ref.last_x == 3 && E.partner_ref.last_y == 3 && E.partner_ref.last_z == 1, "a reference records where its target was seen")
+	qdel(doomed)
+	sleep(1)
+	lazy_ref_check(F.partner_ref.state() == LAZY_REF_GONE && !F.partner_ref.resolve(), "a deleted target reads as gone")
+
+	// Animal leash: the follower keeps its leader through the save.
+	var/mob/living/simple_animal/cattle/cow/leader = new(locate(1,1,1))
+	var/mob/living/simple_animal/cattle/cow/follower = new(locate(1,2,1))
+	follower.npc_set_following(leader)
+	lazy_ref_check(follower.following_ref && follower.following_ref.resolve() == leader, "a leash is kept as a lazy reference")
+
+	// Ladder pair across the two levels.
+	var/obj/structure/multiz/ladder/up/bottom = new(locate(4,4,1))
+	var/obj/structure/multiz/ladder/top = new(locate(4,4,2))
+	bottom.set_target(top)
+	top.set_target(bottom)
+	lazy_ref_check(bottom.target_ref.resolve() == top && top.target_ref.resolve() == bottom, "a ladder pair is kept as lazy references")
+
+	var/id_a = A.persistent_id
+	var/id_leader = leader.persistent_id
+	lazy_ref_check(id_a && id_leader && id_a != id_leader, "linked objects get distinct persistent ids")
+
+	lazy_ref_check(map_storage.Save_World(), "production whole-world export succeeds: [map_storage.last_error]")
+	lazy_ref_check(map_storage.validate_world_save(), "production preflight accepts the save: [map_storage.last_error]")
+	map_storage.ClearMap()
+	sleep(1)
+	lazy_ref_check(!lazy_ref_live_object(id_a), "cleared objects leave the registry")
+	lazy_ref_check(map_storage.Load_World(), "production whole-world import succeeds: [map_storage.last_error]")
+	sleep(10)
+
+	A = lazy_ref_holder("A", 2, 2, 1)
+	B = lazy_ref_holder("B", 4, 2, 1)
+	C = lazy_ref_holder("C", 2, 2, 2)
+	E = lazy_ref_holder("E", 5, 3, 2)
+	F = lazy_ref_holder("F", 6, 4, 1)
+	D = locate(/obj/item/weapon/hammer) in locate(3,3,1)
+	lazy_ref_check(A && B && C && E && F && D, "every holder and target is restored")
+	lazy_ref_check(A.persistent_id == id_a, "a restored object keeps its persistent id")
+	lazy_ref_check(A.partner == B && B.partner == A, "a mutual same-level pair binds both ways after load")
+	lazy_ref_check(C.partner == A, "a link from the upper level binds to the lower level after load")
+	lazy_ref_check(E.partner == D, "a link to an item on the other level binds after load")
+	lazy_ref_check(!F.partner && F.partner_ref && F.partner_ref.state() == LAZY_REF_GONE, "a link to a deleted target stays empty and reads as gone")
+	lazy_ref_check(!length(lazy_ref_waiting) || !lazy_ref_waiting[F.partner_ref.target_id], "a gone target leaves nothing waiting after load")
+
+	follower = locate(/mob/living/simple_animal/cattle/cow) in locate(1,2,1)
+	leader = locate(/mob/living/simple_animal/cattle/cow) in locate(1,1,1)
+	lazy_ref_check(follower && leader && leader.persistent_id == id_leader, "both animals are restored")
+	lazy_ref_check(follower.following_mob == leader, "the leash binds to the restored leader")
+
+	bottom = locate(/obj/structure/multiz/ladder/up) in locate(4,4,1)
+	top = locate(/obj/structure/multiz/ladder) in locate(4,4,2)
+	lazy_ref_check(bottom && top && bottom.target == top && top.target == bottom, "the ladder pair binds to the restored partner on the other level")
+
+	// Unloaded store: the target leaves the live world but the store keeps it.
+	var/datum/unloaded_store/lazy_ref_fixture/store = new
+	lazy_ref_store = store
+	var/datum/lazy_ref/to_b = A.partner_ref
+	var/id_b = B.persistent_id
+	store.kept_id = id_b
+	store.saved_copy = list("label" = "B", "name" = B.name)
+	qdel(B)
+	sleep(1)
+	lazy_ref_check(to_b.state() == LAZY_REF_UNLOADED && to_b.exists() && !to_b.resolve(), "a target in the store reads as unloaded and still exists")
+	lazy_ref_check(to_b.read("label") == "B", "reading an unloaded target uses its saved copy")
+	lazy_ref_check(to_b.write("label", "B2") && store.saved_copy["label"] == "B2", "writing an unloaded target updates its saved copy")
+	lazy_ref_check(to_b.simulate("fixture_ping", list(3)) == "simulated B2 3" && ("fixture_ping" in store.simulated), "a proc call on an unloaded target runs through the store")
+	to_b.bind(A, "partner")
+	lazy_ref_check(!A.partner && lazy_ref_waiting && (to_b in lazy_ref_waiting[id_b]), "binding to an unloaded target waits for it")
+	var/obj/structure/lazy_ref_fixture/reloaded = new(locate(4,2,1))
+	reloaded.label = store.saved_copy["label"]
+	reloaded.persistent_id = id_b
+	lazy_ref_note_restored(reloaded)
+	lazy_ref_check(A.partner == reloaded && to_b.state() == LAZY_REF_LOADED, "loading the target back binds the waiting link")
+	lazy_ref_check(to_b.read("label") == "B2" && to_b.simulate("fixture_ping", list(4)) == "ping B2 4", "a loaded target is read and called directly")
+	lazy_ref_check(to_b.write("label", "B3") && reloaded.label == "B3", "writing a loaded target sets the live object")
+	store.kept_id = null
+	qdel(reloaded)
+	sleep(1)
+	lazy_ref_check(to_b.state() == LAZY_REF_GONE && to_b.read("label") == null && !to_b.write("label", "x"), "a target in neither the world nor the store is gone")
+	lazy_ref_store = null
+	text2file("PASS: lazy references survive save/load and route unloaded targets through the store", "lazy_ref_result.txt")
+	del(world)

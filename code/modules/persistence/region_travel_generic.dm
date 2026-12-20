@@ -569,6 +569,7 @@ var/global/list/region_travel_generic_defaults = list()
 		I.persistence_import_fields(saved)
 	catch
 		log_game("Region travel: [I.type] did not take its fields.")
+	lazy_ref_note_restored(I)
 	// A part held inside another (a cartridge's bullet) may not draw itself yet.
 	if(!reuse)
 		try

@@ -24,7 +24,7 @@
 	ladder_list -= src // Never part of the mapped ladder numbering.
 
 /obj/structure/multiz/ladder/up/hole_ladder/find_target()
-	target = null
+	set_target(null)
 	return null
 
 // A dug opening is an object over an otherwise solid-looking upper turf.
