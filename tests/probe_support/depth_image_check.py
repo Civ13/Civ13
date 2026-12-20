@@ -6,11 +6,19 @@ tinted so they can be told apart: south red, north blue, east green, west
 yellow. The horse bobs (animate) and the south sheep carries an overlay, so a
 mirrored image that misses live changes shows up.
 
-For each client.dir (NORTH, EAST, SOUTH, WEST) it captures two pictures:
+For each client.dir (NORTH, EAST, SOUTH, WEST) it captures one picture per variant:
 - world: BYOND's own order (one layer sorts by world rows);
-- images: every creature gets a render_target without "*" and the client gets
-  an override image of it whose render_source is that target, layered by depth
-  for the turn (code/modules/visibility/creature_depth.dm uses the same rule).
+- override_rs: render_target without "*" plus an override image whose
+  render_source is that target (blank in Dream Seeker 516.1690);
+- star_rs: render_target "*..." (the atom stops drawing itself) plus a plain
+  image with that render_source;
+- copy_override: an override image carrying a copy of the creature's appearance
+  (does not follow animate or later changes);
+- holder_vis: a blank override hides the creature and an object on its tile
+  holds it in vis_contents at the depth layer;
+- image_vis: the same with an image on its tile instead of an object.
+The green sheep turns to face the camera's direction each step, so a variant
+that misses live changes shows a sheep facing the wrong way.
 
 Captures go to --output as <mode>-<dir>.png with summary.json. Every step runs
 in a ClientDesktop (offscreen by default), which removes the client, the server
@@ -33,7 +41,7 @@ import client_desktop  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRS = (('NORTH', 1), ('EAST', 4), ('SOUTH', 2), ('WEST', 8))
-MODES = ('world', 'images')
+MODES = ('world', 'override_rs', 'star_rs', 'copy_override', 'holder_vis', 'image_vis')
 
 WORLD = r'''
 /world
@@ -98,19 +106,59 @@ WORLD = r'''
 	W.color = "#ffff40"
 	new /mob/animal/hen(locate(11, 9, 1))
 
-/mob/probe/proc/show_depth(d, on)
+/obj/depth_holder
+	icon = null
+	mouse_opacity = 0
+
+/mob/probe/proc/clear_depth()
 	if (depth_shown)
 		client.images -= depth_shown
 	depth_shown = null
-	if (!on)
+	for (var/obj/depth_holder/O in world)
+		O.vis_contents.Cut()
+		O.loc = null
+	for (var/mob/animal/A in world)
+		A.render_target = null
+		A.vis_flags = 0
+
+/mob/probe/proc/hide_image(atom/A)
+	var/image/H = image(null, A)
+	H.override = TRUE
+	return H
+
+/mob/probe/proc/show_depth(d, variant)
+	clear_depth()
+	if (variant == "world")
 		return
 	depth_shown = list()
 	for (var/mob/animal/A in world)
-		if (!A.render_target)
-			A.render_target = "creature-\ref[A]"
-		var/image/I = image(null, A)
-		I.override = TRUE
-		I.render_source = A.render_target
+		var/image/I
+		switch (variant)
+			if ("override_rs")
+				A.render_target = "creature-\ref[A]"
+				I = image(null, A)
+				I.override = TRUE
+				I.render_source = A.render_target
+			if ("star_rs")
+				A.render_target = "*creature-\ref[A]"
+				I = image(null, A)
+				I.render_source = A.render_target
+			if ("copy_override")
+				I = image(null, A)
+				I.appearance = A.appearance
+				I.override = TRUE
+			if ("holder_vis")
+				depth_shown += hide_image(A)
+				A.vis_flags = VIS_INHERIT_LAYER | VIS_INHERIT_PLANE
+				var/obj/depth_holder/O = new(A.loc)
+				O.layer = depth_layer(A, d)
+				O.vis_contents += A
+				continue
+			if ("image_vis")
+				depth_shown += hide_image(A)
+				A.vis_flags = VIS_INHERIT_LAYER | VIS_INHERIT_PLANE
+				I = image(null, A.loc)
+				I.vis_contents += A
 		I.plane = A.plane
 		I.layer = depth_layer(A, d)
 		depth_shown += I
@@ -126,13 +174,15 @@ WORLD = r'''
 			winset(client, null, "command=\".configure graphics-hwmode on\"")
 		sleep(20)
 		text2file("[client ? winget(client, null, "hwmode") : "none"]", "ready.txt")
-		for (var/mode in list("world", "images"))
+		for (var/mode in list("world", "override_rs", "star_rs", "copy_override", "holder_vis", "image_vis"))
 			for (var/d in list(1, 4, 2, 8))
 				while (!fexists("go_[mode]_[d].txt"))
 					sleep(2)
 				if (client)
 					client.dir = d
-					show_depth(d, mode == "images")
+					show_depth(d, mode)
+					for (var/mob/animal/sheep/G in locate(11, 10, 1))
+						G.dir = d
 				sleep(10)
 				text2file("[d]", "done_[mode]_[d].txt")
 '''
