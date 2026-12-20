@@ -144,6 +144,15 @@
 /obj/structure/vehicleparts/axis/aircraft/proc/mfd_traffic()
 	var/list/every = traffic_contacts(TRUE)
 	var/list/contacts = every.len > TRAFFIC_LISTED ? every.Copy(1, TRAFFIC_LISTED + 1) : every
+	// The page names the gravest contact in its warning, so the list keeps it
+	// even when twelve harmless ones fly nearer.
+	if (contacts.len < every.len)
+		var/list/worst = null
+		for (var/list/X in every)
+			if (!worst || X["level"] > worst["level"])
+				worst = X
+		if (worst && worst["level"] && !(worst in contacts))
+			contacts[contacts.len] = worst
 	var/list/c = ils_centre()
 	var/level = ils_ground_z()
 	traffic_call_stands()

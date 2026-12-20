@@ -137,6 +137,14 @@ var/tower_probe_power = TRUE
 	osprey.altitude = 15
 	seen = tower_probe_seen(kestrel.traffic_contacts(), "osprey")
 	aircraft_check(seen && seen["dist"] == 10 && seen["level"] == 1 && kestrel.traffic_alert() == 1, "one within twelve tiles and three levels is near traffic")
+	var/list/crowd = list()
+	for (var/n in 1 to 12)
+		crowd += tower_probe_plane(5 + (n % 6), 36 + round(n / 6) * 2, "high [n]", 30)
+	var/list/crowded = kestrel.mfd_traffic()
+	seen = tower_probe_seen(crowded["contacts"], "osprey")
+	aircraft_check(length(crowded["contacts"]) == 12 && crowded["alert"] == 1 && seen && seen["level"] == 1, "twelve harmless aircraft nearer do not hide the one that warns")
+	for (var/obj/structure/vehicleparts/axis/aircraft/high in crowd)
+		tower_probe_clear(high)
 	osprey.altitude = 19
 	aircraft_check(kestrel.traffic_alert() == 0, "one far above her raises no warning")
 	var/list/passed = tower_probe_seen(reading["contacts"], "Unidentified")
