@@ -23,6 +23,7 @@ Two light planes on a runway, nose to the east.
 | Early helicopter | 30 aluminium, 20 steel, 8 glass, 10 cloth, 12 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Radar station | 25 steel | Powered Flight | None |
 | Aircraft transponder | 3 electronics | Aviation & Rocketry | None |
+| Gun director | 10 steel | Powered Flight | None |
 | ILS localizer | 10 electronics | Powered Flight | Industrial 126 |
 | ILS glide slope antenna | 8 electronics | Powered Flight | Industrial 126 |
 | Aircraft bomb casing | 8 steel | Powered Flight | Industrial 126 |
@@ -105,6 +106,14 @@ A **radar station** is a lattice mast with a turning array and an operator's cab
 ### Transponder
 
 An **aircraft transponder** (3 electronics, **Aviation & Rocketry**) is a small radio box. Use it on any section of a plane or helicopter to fit it; each aircraft takes one. It answers every radar sweep with the aircraft's type, height and speed, so radar shows its full tag. A plane you built by hand shows as a light plane, twin-engine plane or jet, by its shape.
+
+Before fitting it, use the transponder in your hand to set its **IFF code** (1 to 999). A gun director set to the same code holds fire on that aircraft.
+
+### Gun director
+
+A **gun director** (10 steel, **Powered Flight**) is a plotting cabinet that aims guns at aircraft for you. Build it within **10 tiles** of a radar station and use it to switch it on. While the radar runs, every two seconds it picks the nearest aircraft in the air whose shadow is within **20 tiles**, lays every loaded [gun rest](Guide_to_Levers_and_Mechanisms.md#gun-rests) and turret gun within **7 tiles** of it on that shadow, and fires them. Flak guns are the ones that reach a plane at height.
+
+It fires at every aircraft in reach, yours included, unless you set its **IFF code** from the same menu and fit your aircraft with transponders carrying that code. An aircraft without a transponder, or with another code, is fired on. It never fires in barracks or behind a grace wall. Each shot uses the gun's ammunition and wears it, so keep the guns loaded.
 
 ![The radar picture: a dark map with lakes, roads and two runways, an ILS beam, two aircraft with transponder tags and a third shown as a plain dot, with the tracks they have flown](../images/civ13-radar-scope.png)
 

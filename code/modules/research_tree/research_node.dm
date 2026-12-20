@@ -1194,6 +1194,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/degaussing_coil" = "magnetic_mines",
 		"/obj/structure/wiping_station" = "magnetic_mines",
 		"/obj/structure/radar_station" = "powered_flight",
+		"/obj/structure/gun_director" = "powered_flight",
 		// civil defence (civil_defence.dm)
 		"/obj/structure/air_raid_siren" = "mechanized_war",
 		"/obj/structure/simple_door/key_door/anyone/blast_door" = "mechanized_war",

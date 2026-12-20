@@ -23,7 +23,7 @@
 	if (map)
 		if (A && map.caribbean_blocking_area_types && map.caribbean_blocking_area_types.Find(A.type))
 			return "nothing fires here"
-		if (!real_life_parity_world() && !map.game_really_started())
+		if (!real_life_parity_world() && processes && processes.ticker && !map.game_really_started())
 			return "the battle has not started yet"
 	return null
 
