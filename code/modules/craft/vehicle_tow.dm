@@ -13,6 +13,13 @@
 // Steering or driving a towed vehicle separately casts off its incoming line.
 // A tug cannot reverse with a line out. Nothing of it is saved.
 //
+// A drawbar makes the same hitch rigid (the Space Engineers-style vehicle
+// plan, rigid couplings). It never snaps: while the trailer cannot roll, the
+// tug cannot pull away either. With the trailer straight behind, the tug may
+// reverse in its lowest gear, pushing the trailer back first. The coupling
+// is saved on the trailer (hitch_gap) and made again when the world loads,
+// so a parked rig stays coupled across saves.
+//
 // Everything here hooks the vehicle code by overriding its procs and calling
 // on to them, so the vehicle files stay as they are.
 // ============================================================
@@ -24,6 +31,7 @@
 /obj/structure/vehicleparts/axis
 	var/tmp/datum/vehicle_tow/tow_out    // the line to what this vehicle tows
 	var/tmp/datum/vehicle_tow/tow_in     // the line to what tows this vehicle
+	var/hitch_gap = 0                    // a trailer on a drawbar: tiles to its tug, saved; 0 for none
 
 /obj/structure/vehicleparts/axis/persistence_runtime_var(key)
 	return key == "tow_out" || key == "tow_in" || ..(key)
@@ -37,6 +45,7 @@
 	var/list/queue = list()
 	var/last_warning = 0
 	var/following = FALSE // The line is moving its own follower.
+	var/rigid = FALSE // A drawbar: it never snaps and lets the tug back up slowly.
 
 /datum/vehicle_tow/New(obj/structure/vehicleparts/axis/new_tug, obj/structure/vehicleparts/axis/new_towed, new_gap)
 	..()
@@ -51,6 +60,8 @@
 		F.verbs |= /obj/structure/vehicleparts/frame/proc/cast_off_tow_line
 
 /datum/vehicle_tow/Destroy()
+	if (rigid && towed && towed.tow_in == src)
+		towed.hitch_gap = 0
 	for (var/obj/structure/vehicleparts/axis/A in list(tug, towed))
 		var/still = (A.tow_out && A.tow_out != src) || (A.tow_in && A.tow_in != src)
 		if (!still)
@@ -81,7 +92,10 @@
 	if (reason && T)
 		T.visible_message(SPAN_WARNING(reason))
 	if (give_rope && T)
-		new /obj/item/stack/material/rope(T)
+		if (rigid)
+			new /obj/item/vehicle_drawbar(T)
+		else
+			new /obj/item/stack/material/rope(T)
 	qdel(src)
 
 // Why the towed vehicle cannot roll one tile forward, or null.
@@ -162,11 +176,45 @@
 		if (!turned)
 			break
 		queue.Cut(1, 2)
+	if (rigid)
+		return TRUE
 	if (owed() > TOW_SLACK)
 		var/why = blocked_ahead()
 		part("The tow line to \the [B] snaps[why ? ": [why] is in its way" : ""]!")
 		return FALSE
 	return TRUE
+
+/// Returns why the tug cannot pull this rigid hitch forward now (its trailer cannot roll), or null.
+/datum/vehicle_tow/proc/pull_refusal()
+	if (!rigid || owed() < 0)
+		return null
+	if (queue.len && queue[1] != TOW_MOVE)
+		return null
+	var/why = blocked_ahead()
+	return why ? "\The [towed] on its drawbar cannot roll: [why] is in its way." : null
+
+/// Returns why the tug cannot back up this rigid hitch now, or null.
+/datum/vehicle_tow/proc/reverse_refusal()
+	if (!rigid)
+		return "\The [tug] cannot reverse with a tow line out. Cast it off first."
+	if (tug.currentspeed > 1)
+		return "\The [tug] can only back up a trailer in its lowest gear."
+	if (owed() != 0)
+		return "Pull \the [towed] straight behind \the [tug] before backing up."
+	for (var/act in queue)
+		if (act != TOW_MOVE)
+			return "Pull \the [towed] straight behind \the [tug] before backing up."
+	return null
+
+/// Pushes the trailer back one tile ahead of the tug backing up. Returns TRUE when it rolled.
+/datum/vehicle_tow/proc/push_back()
+	var/obj/structure/vehicleparts/axis/B = towed
+	var/was_reverse = B.reverse
+	B.reverse = TRUE
+	following = TRUE
+	. = B.do_move()
+	following = FALSE
+	B.reverse = was_reverse
 
 /// Queues a move after the tug moved and lets the tow follow.
 /datum/vehicle_tow/proc/tug_moved()
@@ -181,11 +229,23 @@
 // ---- Hooks into the vehicle ----
 
 /obj/structure/vehicleparts/axis/do_move()
-	if (tow_out && reverse)
-		if (world.time >= tow_out.last_warning + 50)
-			tow_out.last_warning = world.time
-			visible_message(SPAN_WARNING("\The [src] cannot reverse with a tow line out. Cast it off first."))
-		return FALSE
+	if (tow_out)
+		var/why = reverse ? tow_out.reverse_refusal() : tow_out.pull_refusal()
+		if (why)
+			if (world.time >= tow_out.last_warning + 50)
+				tow_out.last_warning = world.time
+				visible_message(SPAN_WARNING(why))
+			return FALSE
+		if (reverse)
+			// A drawbar: the trailer goes back first, then the tug; the gap holds.
+			if (!tow_out.push_back())
+				return FALSE
+			. = ..()
+			if (!.)
+				tow_out.queue += TOW_MOVE // the trailer went back alone and catches up later
+			else if (tow_in && !tow_in.following)
+				tow_in.part("The tow line comes loose as \the [src] moves on its own.", TRUE)
+			return
 	. = ..()
 	if (.)
 		if (tow_in && !tow_in.following)
@@ -292,8 +352,8 @@
 
 // Hitches this vehicle behind the one ahead. Returns the line, or null with
 // tow_refusal set.
-/// Hitches a tow line to the vehicle ahead, requiring expected_tug if given. Returns the line or null.
-/obj/structure/vehicleparts/axis/proc/hitch_tow(obj/structure/vehicleparts/axis/expected_tug = null)
+/// Hitches a tow line (or with rigid a drawbar) to the vehicle ahead, requiring expected_tug if given. Returns the line or null.
+/obj/structure/vehicleparts/axis/proc/hitch_tow(obj/structure/vehicleparts/axis/expected_tug = null, rigid = FALSE)
 	if (tow_in)
 		tow_refusal = "it is already on a tow line"
 		return null
@@ -303,13 +363,36 @@
 	if (expected_tug && plan[1] != expected_tug)
 		tow_refusal = "the towing vehicle ahead has changed"
 		return null
-	return new /datum/vehicle_tow(plan[1], src, plan[2])
+	if (rigid && istype(src, /obj/structure/vehicleparts/axis/ship))
+		tow_refusal = "a drawbar couples vehicles on land"
+		return null
+	var/datum/vehicle_tow/line = new /datum/vehicle_tow(plan[1], src, plan[2])
+	if (rigid)
+		line.rigid = TRUE
+		hitch_gap = line.gap
+	return line
+
+/// Makes a saved drawbar coupling again after the world loads; a trailer no longer in place behind its tug is left uncoupled.
+/obj/structure/vehicleparts/axis/proc/hitch_restore()
+	if (hitch_gap <= 0 || tow_in || QDELETED(src))
+		return
+	var/gap = hitch_gap
+	hitch_gap = 0
+	var/list/plan = tow_plan()
+	if (!plan || plan[2] != gap)
+		return
+	hitch_tow(plan[1], TRUE)
+
+/// Schedules hitch_restore() once every vehicle of the save is in place (called from after_load()).
+/obj/structure/vehicleparts/axis/proc/hitch_restore_later()
+	if (hitch_gap > 0)
+		addtimer(CALLBACK(src, PROC_REF(hitch_restore)), 10)
 
 /// Returns text describing any tow line to or from this vehicle.
 /obj/structure/vehicleparts/axis/proc/tow_text()
 	var/list/lines = list()
 	if (tow_in && tow_in.tug)
-		lines += "A tow line runs from it to \the [tow_in.tug] ahead."
+		lines += tow_in.rigid ? "A drawbar couples it to \the [tow_in.tug] ahead." : "A tow line runs from it to \the [tow_in.tug] ahead."
 	if (tow_out && tow_out.towed)
 		lines += "It tows \the [tow_out.towed]."
 	return jointext(lines, " ")
@@ -319,8 +402,11 @@
 	if (axis && (axis.tow_in || axis.tow_out))
 		to_chat(user, SPAN_NOTICE("[axis.tow_text()] Right-click it and choose Cast Off Tow Line to let go."))
 
-// A rope on a vehicle hitches it behind the vehicle ahead.
+// A rope on a vehicle hitches it behind the vehicle ahead; a drawbar couples it.
 /obj/structure/vehicleparts/frame/attackby(var/obj/item/I, var/mob/living/human/H)
+	if (istype(I, /obj/item/vehicle_drawbar) && axis && istype(H))
+		drawbar_hitch(I, H)
+		return
 	if (!istype(I, /obj/item/stack/material/rope) || !axis || !istype(H))
 		return ..()
 	var/obj/item/stack/material/rope/R = I
@@ -347,6 +433,34 @@
 	R.use(1)
 	log_game("[key_name(H)] hitched [A] behind [tug] at [x],[y],[z].")
 	H.visible_message(SPAN_NOTICE("[H] hitches \the [A] behind \the [tug]. It follows wherever the [tug.name] drives, and comes loose if it is left more than [TOW_SLACK] tiles behind."))
+
+/// Couples this frame's vehicle behind the one ahead with drawbar D in H's hand.
+/obj/structure/vehicleparts/frame/proc/drawbar_hitch(obj/item/vehicle_drawbar/D, mob/living/human/H)
+	var/obj/structure/vehicleparts/axis/A = axis
+	if (A.tow_in)
+		to_chat(H, SPAN_WARNING("[A.tow_text()] Right-click it and choose Cast Off Tow Line to let go."))
+		return
+	var/list/plan = A.tow_plan()
+	if (!plan)
+		to_chat(H, SPAN_WARNING("You cannot couple \the [A]: [A.tow_refusal]. Line it up behind the towing vehicle, facing the same way, within [TOW_REACH] tiles."))
+		return
+	var/obj/structure/vehicleparts/axis/tug = plan[1]
+	H.visible_message(SPAN_NOTICE("[H] starts pinning a drawbar between \the [tug] and \the [A]..."))
+	if (!do_after(H, 50, src) || QDELETED(A) || QDELETED(D) || D.loc != H || QDELETED(tug))
+		return
+	if (!A.hitch_tow(tug, TRUE))
+		to_chat(H, SPAN_WARNING("You cannot couple \the [A]: [A.tow_refusal]."))
+		return
+	qdel(D)
+	log_game("[key_name(H)] coupled [A] behind [tug] with a drawbar at [x],[y],[z].")
+	H.visible_message(SPAN_NOTICE("[H] couples \the [A] behind \the [tug] with a drawbar. It follows the [tug.name] and is pushed back when it reverses in its lowest gear."))
+
+/obj/item/vehicle_drawbar
+	name = "drawbar"
+	desc = "A stout bar with a pin at each end. Use it on a wagon, cart, trailer or car lined up behind another vehicle to couple them: the one behind follows, never breaks loose, and can be pushed back when the front one reverses slowly."
+	icon = 'icons/obj/machine_parts.dmi'
+	icon_state = "shaft"
+	w_class = ITEM_SIZE_LARGE
 
 // Added to the frames of both vehicles while a line joins them.
 /// Verb letting the user cast off the tow line attached to this vehicle part.
