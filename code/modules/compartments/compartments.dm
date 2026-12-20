@@ -36,6 +36,8 @@
 	var/breaches = 0
 	var/datum/habitat_ledger/air
 	var/gone = FALSE
+	// TRUE once its fire doors shut against a pressure drop (airlocks.dm).
+	var/shuttered = FALSE
 
 /datum/compartment/proc/volume()
 	return max(1, turfs.len)
@@ -256,6 +258,7 @@ var/global/compartment_ticking = FALSE
 			inside[R] = (inside[R] || 0) + 1
 	for (var/datum/compartment/R in compartment_rooms())
 		R.advance(COMPARTMENT_TICK / 10, inside[R] || 0)
+		compartment_pressure_check(R) // airlocks.dm
 	compartment_wake()
 
 /// Advances this room's air by seconds with occupants breathing; breaches vent it and let the cold in. Returns FALSE when nothing changed.

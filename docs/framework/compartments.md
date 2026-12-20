@@ -53,3 +53,17 @@ procs (`hull_lay_plating`, `hull_raise_girder`, `hull_plate_wall`,
 do the change; `attackby` adds the tools and timing. Sprites:
 `icons/obj/structures/hull_construction.dmi` from
 `tests/sprites/create_hull_construction.py`.
+
+## Airlocks and pressure shutters (`code/modules/compartments/airlocks.dm`)
+
+- Doors carry `airlock_id` and `airlock_side` ("inner" or "outer"); an
+  `/obj/structure/airlock_panel` with the same id hangs in the chamber.
+- Pulling a closed airlock door (`canOpen` calls `airlock_refuses`) asks the
+  panel to cycle towards it: the other door shuts, the chamber is pumped into
+  the panel's tank (going out) or filled back from it and topped up to fresh
+  air (coming in), then the door opens. Clicking the panel cycles it too.
+- After each room tick `compartment_pressure_check(room)` shuts the open fire
+  doors of a breached room below 80 kPa, once per room.
+- Sprites: `icons/obj/structures/airlock_panel.dmi` from
+  `tests/sprites/create_airlock_panel.py`. Keycard access comes with the access
+  wave.
