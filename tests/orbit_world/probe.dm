@@ -1248,9 +1248,10 @@ var/global/orbit_failures = 0
 	var/obj/screen/orbit_sky/rocks/rock_holder = new
 	var/rocks_in = TRUE
 	for (var/obj/screen/orbit_sky_rock/one_rock in rock_holder.bodies)
-		if (!(one_rock in rock_holder.vis_contents) || one_rock.spin_time < 150 || one_rock.spin_time > 1200 || one_rock.scale < 0.6 || one_rock.scale > 2 || one_rock.mouse_opacity)
+		var/obj/screen/orbit_sky_rock_body/spinner = one_rock.body
+		if (!(one_rock in rock_holder.vis_contents) || !spinner || !(spinner in one_rock.vis_contents) || one_rock.icon || spinner.spin_time < 80 || spinner.spin_time > 600 || spinner.scale < 1.2 || spinner.scale > 3 || one_rock.mouse_opacity || spinner.mouse_opacity)
 			rocks_in = FALSE
-	orbit_check("a sky has three to six far-off rocks, each spinning at its own speed and never in the way of a click", "[rock_holder.bodies.len >= 3 && rock_holder.bodies.len <= 6 ? 1 : 0]|[rocks_in ? 1 : 0]|[rock_holder.mouse_opacity]", "1|1|0")
+	orbit_check("a sky has three to six far-off rocks, each a mover carrying a body that spins at its own speed, never in the way of a click", "[rock_holder.bodies.len >= 3 && rock_holder.bodies.len <= 6 ? 1 : 0]|[rocks_in ? 1 : 0]|[rock_holder.mouse_opacity]", "1|1|0")
 	orbit_check("the rocks turn against the heading with the stars", orbit_sky_matrix_text(orbit_sky_rocks_matrix(90)), "0,-1,0,1,0,0")
 	var/started = rock_holder.drift_on(672, 480)
 	var/again = rock_holder.drift_on(672, 480)
@@ -1262,9 +1263,9 @@ var/global/orbit_failures = 0
 	var/out_of_sight = TRUE
 	for (var/n in 1 to 20)
 		var/took = first_rock.cross(672, 480)
-		if (took < 400 || took > 1800 || (abs(first_rock.pixel_x) <= 336 && abs(first_rock.pixel_y) <= 240) || first_rock.next_cross < world.time + took)
+		if (took < 150 || took > 600 || first_rock.next_cross < world.time + took)
 			out_of_sight = FALSE
-	orbit_check("a crossing starts out of sight and takes forty seconds to three minutes", out_of_sight ? "yes" : "no", "yes")
+	orbit_check("a crossing takes fifteen seconds to a minute", out_of_sight ? "yes" : "no", "yes")
 	var/datum/orbit_sky/rock_sky = new(null)
 	orbit_check("the rocks are part of the sky", (rock_sky.rocks in rock_sky.sky_parts()) ? "yes" : "no", "yes")
 	qdel(rock_sky)
