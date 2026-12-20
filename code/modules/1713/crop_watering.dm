@@ -99,6 +99,7 @@
 		if (W.volume <= 0 || W.volume < amount || W.heat_dried())
 			continue
 		W.volume -= max(0, amount)
+		W.sink_wake()
 		return TRUE
 	return FALSE
 

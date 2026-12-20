@@ -12855,6 +12855,7 @@
 "/obj/structure/sink:mosquito_proc": ["", "Spawns a mosquito from a puddle if below the mosquito limit."],
 "/obj/structure/sink:refill": ["", "Refills the sink's water volume over time."],
 "/obj/structure/sink:salt_ground_examine": ["mob/user", "Tells user when this water source shows a salt bed under it."],
+"/obj/structure/sink:sink_wake": ["", "Restarts the refill loop of a full sink after water was taken from it."],
 "/obj/structure/sink:well_fitting": ["", "Returns the fitting on this sink, or null."],
 "/obj/structure/sink:well_open_mouth": ["mob/user", "Returns TRUE when the sink's mouth is open to reach into. Always TRUE by default."],
 "/obj/structure/sink:well_pauses_recharge": ["", "Returns TRUE when the well should not recharge. Never by default."],

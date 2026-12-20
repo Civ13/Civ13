@@ -776,6 +776,7 @@
 	var/mosquito_limit = 1
 	var/volume = 2000
 	var/max_volume = 2000
+	var/tmp/refill_parked = FALSE // full: the refill loop stopped until water is drawn (sink_wake)
 	not_movable = TRUE
 	not_disassemblable = TRUE
 
@@ -789,6 +790,7 @@
 	// A sink on the mains fills only from its pipes (mains_fixtures.dm).
 	if (on_mains())
 		volume = min(volume, mains_capacity())
+		refill_parked = TRUE // the pipes fill it; a draw after it leaves the mains restarts the loop
 		return
 	if (!well_pauses_recharge() && volume < max_volume)
 		if (volume < max_volume)
@@ -796,7 +798,22 @@
 			volume += ground_spring_flow(10)
 		if (volume > max_volume)
 			volume = max_volume
+	// A full sink has nothing to refill; drawing water wakes it again.
+	if (volume >= max_volume)
+		refill_parked = TRUE
+		return
 	spawn(60)
+		refill()
+
+/// Restarts the refill loop of a full sink after water was taken from it.
+/obj/structure/sink/proc/sink_wake()
+	set waitfor = FALSE
+	if (!refill_parked || QDELETED(src))
+		return
+	refill_parked = FALSE
+	// The next top-up comes one loop step later, as it would have if never parked.
+	sleep(60)
+	if (!QDELETED(src))
 		refill()
 
 /obj/structure/sink/ex_act(severity)
@@ -955,6 +972,7 @@
 		if (transferred <= 0)
 			return
 		volume = max(0, volume - transferred)
+		sink_wake()
 		spawn(3)
 			update_icon()
 		user.visible_message("<span class='notice'>[user] fills \the [RG] using \the [src].</span>","<span class='notice'>You fill \the [RG] using \the [src].</span>")
