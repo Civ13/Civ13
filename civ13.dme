@@ -1954,6 +1954,8 @@
 #include "code\modules\compartments\airlocks.dm"
 #include "code\modules\compartments\compartments.dm"
 #include "code\modules\hull_construction\hull_construction.dm"
+#include "code\modules\crew_round\crew_comms.dm"
+#include "code\modules\crew_round\crew_programs.dm"
 #include "code\modules\crew_round\crew_roster.dm"
 #include "code\modules\crew_round\department_console.dm"
 #include "code\modules\diet\calories.dm"

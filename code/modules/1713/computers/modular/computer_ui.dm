@@ -7,12 +7,12 @@
 
 /obj/structure/modular_computer/ui_actions(ui_key)
 	return list("power", "open_program", "home", "new_file", "open_file", "close_file", "save_file",
-		"delete_file", "print_file", "copy_to_disk", "copy_from_disk", "delete_disk_file", "eject_disk", "remove_module") + computer_lan_actions()
+		"delete_file", "print_file", "copy_to_disk", "copy_from_disk", "delete_disk_file", "eject_disk", "remove_module") + computer_lan_actions() + crew_program_actions()
 
 /obj/structure/modular_computer/ui_action_fields(ui_key, action)
 	if (action == "save_file")
 		return list("name", "body")
-	return computer_lan_action_fields(action)
+	return crew_program_action_fields(action) || computer_lan_action_fields(action) // crew_programs.dm
 
 /obj/structure/modular_computer/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	var/datum/computer_os/O = os()
@@ -57,7 +57,8 @@
 /// Returns the list of programs bundled with the operating system.
 /obj/structure/modular_computer/proc/installed_programs()
 	var/datum/computer_os/O = os()
-	return O && O.bundled ? O.bundled : list()
+	. = O && O.bundled ? O.bundled.Copy() : list()
+	. |= crew_computer_programs() // crew_programs.dm: manifest and messenger while a crew roster runs
 
 /// Builds the interface data for user.
 /obj/structure/modular_computer/proc/ui_data(mob/user, datum/nanoui/ui = null)
@@ -101,6 +102,7 @@
 	var/battery = battery_percent()
 	if (!isnull(battery))
 		.["battery"] = battery
+	crew_program_ui_data(., active_program, user) // crew_programs.dm
 	if (active_program == "smarthome" && .["lan"] && .["lan"]["fault"] == "")
 		.["smarthome"] = smarthome_data(user)
 
@@ -175,6 +177,8 @@
 			return "Running [uppertext(P.name)]."
 	if (active_program in computer_lan_programs())
 		return lan_action(action, params, H, key, index)
+	if (active_program in crew_computer_programs())
+		return crew_program_action(action, params, H) // crew_programs.dm
 	if (active_program != "files")
 		return "Run a program first."
 	var/obj/item/computer_module/D = drive()

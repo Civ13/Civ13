@@ -7,6 +7,12 @@
 
 	if (!message)
 		return
+	// ":e ..." talks on a department channel through a crew headset (crew_comms.dm).
+	var/datum/department/crew_channel = crew_channel_asked(message)
+	if (crew_channel)
+		message = trim_left(copytext(message, 3))
+		if (!message)
+			return
 	// Introductions and the [fn]/[ln]/[name] shorthand (recognition_speech.dm).
 	var/list/introduction = spoken_introduction(message)
 	message = fill_name_shorthand(message)
@@ -61,6 +67,8 @@
 			if (RD.transmitter && RD.transmitter_on && (RD.check_power() || RD.powerneeded == 0))
 				RD.broadcast(message_without_html, src, verb)
 
+		if (crew_channel)
+			crew_channel_send(src, crew_channel, message_without_html, verb)
 		for (var/obj/item/weapon/radio/PRD in range(1,src))
 			if (PRD.transmitter && PRD.transmitter_on)
 				if (PRD in contents)

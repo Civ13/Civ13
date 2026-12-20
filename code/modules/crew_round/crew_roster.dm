@@ -120,6 +120,7 @@
 		addtimer(CALLBACK(src, PROC_REF(auto_assign), M), CREW_ASSIGN_AUTO)
 	crew_issue_badge(M) // access.dm
 	crew_access_refresh(M)
+	crew_issue_headset(M) // crew_comms.dm
 	return M
 
 /// Takes mind off the roster (they left the round or the department).
@@ -180,6 +181,7 @@
 	if (L)
 		to_chat(L, SPAN_NOTICE("<b>You are now the [target.department.name] [post].</b> Assigned by [target.assigned_by]."))
 	crew_access_refresh(target) // access.dm
+	crew_comms_refresh(target) // crew_comms.dm
 	return TRUE
 
 /// Takes target's post away; they stay in the department, waiting for a new one.
@@ -193,6 +195,7 @@
 	if (L)
 		to_chat(L, SPAN_WARNING("[istype(by, /datum/mind) ? by:name : by] took away your post. You are waiting for a new one in [target.department.name]."))
 	crew_access_refresh(target) // access.dm
+	crew_comms_refresh(target) // crew_comms.dm
 	return TRUE
 
 /// Moves target to department id without a post.
@@ -208,6 +211,7 @@
 	if (L)
 		to_chat(L, SPAN_NOTICE("You were moved to [D.name]. Its head will give you a post."))
 	crew_access_refresh(target) // access.dm
+	crew_comms_refresh(target) // crew_comms.dm
 	return TRUE
 
 /// After the grace time, tells whoever decides that target is still waiting for a post.

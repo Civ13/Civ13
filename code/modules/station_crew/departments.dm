@@ -17,6 +17,7 @@
 	)
 
 /datum/department/station_command
+	radio_key = "c"
 	id = "command"
 	name = "Command"
 	head_title = "Captain"
@@ -27,6 +28,7 @@
 	top_authority = TRUE
 
 /datum/department/station_service
+	radio_key = "v"
 	id = "service"
 	name = "Service"
 	head_title = "Head of Personnel"
@@ -37,6 +39,7 @@
 	personnel_authority = TRUE
 
 /datum/department/station_security
+	radio_key = "s"
 	id = "security"
 	name = "Security"
 	head_title = "Head of Security"
@@ -46,6 +49,7 @@
 	head_access = list("security_head", "bridge", "armoury")
 
 /datum/department/station_engineering
+	radio_key = "e"
 	id = "engineering"
 	name = "Engineering"
 	head_title = "Chief Engineer"
@@ -55,6 +59,7 @@
 	head_access = list("engineering_head", "bridge")
 
 /datum/department/station_medical
+	radio_key = "m"
 	id = "medical"
 	name = "Medical"
 	head_title = "Chief Medical Officer"
@@ -64,6 +69,7 @@
 	head_access = list("medical_head", "bridge")
 
 /datum/department/station_science
+	radio_key = "n"
 	id = "science"
 	name = "Science"
 	head_title = "Research Director"
@@ -73,6 +79,7 @@
 	head_access = list("science_head", "bridge")
 
 /datum/department/station_supply
+	radio_key = "u"
 	id = "supply"
 	name = "Supply"
 	head_title = "Quartermaster"
