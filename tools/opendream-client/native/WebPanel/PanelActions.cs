@@ -194,7 +194,7 @@ public sealed record PanelRunners(Func<ProcessStartInfo, (int Exit, string Outpu
 
 // The panel's backend: the board with each card's actions, confirmations (60 seconds, one per phone, bound to the
 // phone and the exact action) and the dispatch of a confirmed action through the host scripts in the background.
-public sealed class PanelBackend : IPanelBackend {
+public sealed class PanelBackend : IPanelBackend, IPanelOperator {
     public static readonly TimeSpan ConfirmFor = TimeSpan.FromSeconds(60);
     private readonly HostProfile host;
     private readonly PanelBoard board;
@@ -206,18 +206,30 @@ public sealed class PanelBackend : IPanelBackend {
     private readonly Dictionary<string, (string Token, PanelAction Action, DateTimeOffset Expires)> pending = [];
     private readonly HashSet<string> busy = [];
     private readonly List<Task> running = [];
+    private readonly PanelOperator operatorPage;
 
-    public PanelBackend(HostProfile host, string stateDir, PanelRunners? runners = null, Func<DateTimeOffset>? clock = null, TextWriter? log = null) {
+    public PanelBackend(HostProfile host, string stateDir, PanelRunners? runners = null, Func<DateTimeOffset>? clock = null, TextWriter? log = null,
+            OperatorTransport? operatorTransport = null) {
         this.host = host;
         this.runners = runners ?? PanelRunners.System;
         now = clock ?? (() => DateTimeOffset.UtcNow);
         this.log = log;
         receipts = new PanelReceipts(stateDir);
         board = new PanelBoard(host, this.runners, now);
+        operatorPage = new PanelOperator(host, operatorTransport, now, log);
         receipts.MarkInterrupted(now());
     }
 
     public PanelBoard Board => board;
+
+    public PanelOperator OperatorPage => operatorPage;
+
+    // The operator page: {"read": false} lists the regions; otherwise one read (PanelOperator.Read).
+    public Task<PanelResponse> Operator(PanelDevice device, JsonObject body) {
+        if (!device.Operator) return Task.FromResult(PanelResponse.Error(403, "This phone does not have the operator page. Turn it on in the launcher on the PC."));
+        if (body["action"] is null) return Task.FromResult(PanelResponse.Json(200, operatorPage.RegionList()));
+        return operatorPage.Read(device, body);
+    }
 
     // Waits for every dispatched action (tests).
     public Task Idle() { lock (gate) return Task.WhenAll(running.ToArray()); }
