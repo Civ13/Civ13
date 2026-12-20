@@ -11,8 +11,10 @@ For each client.dir (NORTH, EAST, SOUTH, WEST) it captures one picture per mode:
 - design: the rule of code/modules/visibility/creature_depth.dm, every creature
   with a render_target starting with "*" (it stops drawing itself) and a plain
   image with that render_source, layered by depth for the turn;
-- design_kt: design with KEEP_TOGETHER on the creature, so its overlays are
-  drawn into its target as one picture;
+- design_float: design with the hidden creature's own layer set to FLOAT_LAYER,
+  so its overlays may take the image's layer instead of the creature's;
+- design_layer: design with the creature's own layer set to the image's (only
+  possible with one player; shows whether overlays follow the creature's layer);
 - world_end: world again, to tell a change of colour or graphics mode over the
   run from a change made by the images.
 After each capture it clicks the middle of the map (the horse) and the world
@@ -24,7 +26,10 @@ render_source is the creature's own render_target draws nothing, and so do
 vis_contents holders (object or image) under a blank override. A "*" target
 with a plain image, and an override image carrying a copy of the appearance,
 both draw every far-side creature behind the horse; only the "*" target keeps
-animation and later changes live.
+animation and later changes live. The image must reset colour, alpha and
+transform or they apply twice. KEEP_TOGETHER on the hidden creature makes it
+vanish. Clicks on the image reach the creature. The creature's overlays sort
+apart from the image, at the creature's own layer.
 
 Captures go to --output as <mode>-<dir>.png with summary.json. Every step runs
 in a ClientDesktop (offscreen by default), which removes the client, the server
@@ -47,7 +52,7 @@ import client_desktop  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRS = (('NORTH', 1), ('EAST', 4), ('SOUTH', 2), ('WEST', 8))
-MODES = ('world', 'design', 'design_kt', 'world_end')
+MODES = ('world', 'design', 'design_float', 'design_layer', 'world_end')
 
 WORLD = r'''
 /world
@@ -66,6 +71,7 @@ WORLD = r'''
 	icon = null
 	layer = 1
 	var/list/depth_shown = null
+	var/depth_mode = ""
 
 /mob/animal
 	layer = 4
@@ -110,6 +116,7 @@ WORLD = r'''
 	E.color = "#60ff60"
 	var/mob/animal/sheep/W = new(locate(9, 10, 1))
 	W.color = "#ffff40"
+	W.overlays += image('animal.dmi', "brownhen", pixel_x = 8, pixel_y = 12)
 	new /mob/animal/hen(locate(11, 9, 1))
 	// Lying and see-through creatures: a transform or alpha drawn twice shows.
 	var/mob/animal/sheep/L = new(locate(7, 12, 1))
@@ -119,7 +126,9 @@ WORLD = r'''
 	G.alpha = 128
 
 /mob/animal/Click()
-	text2file("[usr.client ? usr.client.dir : 0] [name]", "clicks.txt")
+	text2file("[usr:depth_mode] [usr.client ? usr.client.dir : 0] [name]", "clicks.txt")
+
+/mob/animal/var/real_layer = 4
 
 /mob/probe/proc/clear_depth()
 	if (depth_shown)
@@ -127,26 +136,28 @@ WORLD = r'''
 	depth_shown = null
 	for (var/mob/animal/A in world)
 		A.render_target = null
-		A.appearance_flags &= ~KEEP_TOGETHER
+		A.layer = A.real_layer
 
 // The rule of code/modules/visibility/creature_depth.dm: the creature stops
 // drawing itself ("*" render target) and the player sees a plain image of it
 // layered for their turn, north included.
 /mob/probe/proc/show_depth(d, variant)
 	clear_depth()
-	if (variant != "design" && variant != "design_kt")
+	if (variant != "design" && variant != "design_float" && variant != "design_layer")
 		return
 	depth_shown = list()
 	for (var/mob/animal/A in world)
 		A.render_target = "*creature-\ref[A]"
-		if (variant == "design_kt")
-			A.appearance_flags |= KEEP_TOGETHER
 		var/image/I = image(null, A)
 		I.render_source = A.render_target
 		I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_TOGETHER
 		I.plane = A.plane
 		I.layer = depth_layer(A, d)
 		depth_shown += I
+		if (variant == "design_float")
+			A.layer = FLOAT_LAYER
+		else if (variant == "design_layer")
+			A.layer = I.layer
 	client.images += depth_shown
 
 /mob/probe/Login()
@@ -159,12 +170,13 @@ WORLD = r'''
 			winset(client, null, "command=\".configure graphics-hwmode on\"")
 		sleep(20)
 		text2file("[client ? winget(client, null, "hwmode") : "none"]", "ready.txt")
-		for (var/mode in list("world", "design", "design_kt", "world_end"))
+		for (var/mode in list("world", "design", "design_float", "design_layer", "world_end"))
 			for (var/d in list(1, 4, 2, 8))
 				while (!fexists("go_[mode]_[d].txt"))
 					sleep(2)
 				if (client)
 					client.dir = d
+					depth_mode = mode
 					show_depth(d, mode)
 					for (var/mob/animal/sheep/G in locate(11, 10, 1))
 						G.dir = d
@@ -291,7 +303,7 @@ def main():
                    'clicks_logged': log.read_text(encoding='utf-8', errors='replace').splitlines() if log.exists() else [], 'legend': {
             'horse': '(10,10), 64x64, bobs', 'red sheep': 'south (10,9), carries a hen overlay',
             'blue sheep': 'north (10,11)', 'green sheep': 'east (11,10)', 'yellow sheep': 'west (9,10)',
-            'hen': 'south-east (11,9)', 'pink sheep': 'lying (turned 90), (7,12)',
+            'hen': 'south-east (11,9)', 'yellow sheep overlay': 'a hen like the red sheep', 'pink sheep': 'lying (turned 90), (7,12)',
             'faint sheep': 'alpha 128, (13,8)'}}
         (output / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
         print(json.dumps(summary, indent=2))
