@@ -157,7 +157,12 @@ class RailYardTests(unittest.TestCase):
         self.assertIn(BERTH + '/accepts_arrivals()\n\treturn FALSE', TRAIN)
         self.assertIn('return party && party_train_party_of(user) == party', proc(TRAIN, '/proc/party_train_may_board'))
         self.assertIn('party_train_may_board(user, owner_party())', proc(TRAIN, DOOR + '/proc/party_member'))
-        self.assertIn(DOOR + '/canOpen(mob/user)\n\treturn forced || party_member(user)', TRAIN)
+        # Round maps: the party opens it. Persistent worlds: its combination lock
+        # (skill civ13-real-life-parity).
+        can_open = proc(TRAIN, DOOR + '/canOpen')
+        self.assertIn('if (!party_door())\n\t\treturn forced || ..()', can_open)
+        self.assertIn('return forced || party_member(user)', can_open)
+        self.assertIn('return !real_life_parity_world()', proc(TRAIN, DOOR + '/proc/party_door'))
         self.assertIn(DOOR + '/Dismantle(devastated = FALSE)\n\treturn', TRAIN)
 
     def test_raiders_force_doors_only_while_the_owners_are_here(self):
@@ -177,7 +182,7 @@ class RailYardTests(unittest.TestCase):
         secure = proc(TRAIN, DOOR + '/proc/secure')
         self.assertIn('forced = FALSE', secure)
         self.assertIn('breach_left = PARTY_TRAIN_DOOR_STRENGTH', secure)
-        self.assertIn('if(forced && party_member(user))', proc(TRAIN, DOOR + '/attack_hand'))
+        self.assertIn('if(forced && (party_member(user) || !party_door()))', proc(TRAIN, DOOR + '/attack_hand'))
 
     def test_the_saved_party_counts_only_in_the_yard(self):
         party_of = proc(TRAIN, '/proc/party_train_party_of')

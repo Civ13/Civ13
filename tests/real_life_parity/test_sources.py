@@ -98,6 +98,19 @@ class RealLifeParity(unittest.TestCase):
         b = body(WINCH, '/obj/structure/strait_winch/proc/lay_refusal(')
         self.assertLess(b.index('real_life_parity_world()'), b.index('owner_ckey'))
 
+    def test_mooring_and_train_door_by_key_and_combination(self):
+        moor = read('code/modules/naval/floating_homes.dm')
+        b = body(moor, '/proc/mooring_take_up(')
+        self.assertLess(b.index('real_life_parity_world()'), b.index('owner_ckey'))
+        self.assertIn('B.mooring_key_held(H)', b)
+        self.assertIn('TOOL_WIRECUTTER', b)
+        train = read('code/modules/persistence/party_train.dm')
+        self.assertIn('/obj/structure/simple_door/party_train/proc/party_door()\n\treturn !real_life_parity_world()', train)
+        b = body(train, '/obj/structure/simple_door/party_train/canOpen(')
+        self.assertLess(b.index('party_door()'), b.index('party_member(user)'))
+        self.assertIn('/obj/item/fitted_lock/combination', body(train, '/obj/structure/simple_door/party_train/proc/parity_fit_lock('))
+        self.assertIn('(istype(D, /obj/structure/simple_door/party_train) && !real_life_parity_world())', FITTED)
+
     def test_skill_is_listed(self):
         self.assertTrue((ROOT / '.agents/skills/civ13-real-life-parity/SKILL.md').is_file())
         self.assertTrue((ROOT / '.claude/skills/civ13-real-life-parity/SKILL.md').is_file())

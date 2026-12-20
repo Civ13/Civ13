@@ -392,7 +392,7 @@ var/global/list/party_train_requirements = party_train_requirements_table()
 // hand. It is never destroyed, so the train always keeps its doors.
 /obj/structure/simple_door/party_train
 	name = "train door"
-	desc = "A heavy carriage door. It opens for the party that owns this train; raiders can force it while the owners are aboard the yard."
+	desc = "A heavy carriage door with a combination lock. Raiders can force it while the owners are aboard the yard."
 	var/berth = 0 // the berth this train stands at
 	var/forced = FALSE
 	var/breach_left = PARTY_TRAIN_DOOR_STRENGTH
@@ -400,6 +400,50 @@ var/global/list/party_train_requirements = party_train_requirements_table()
 /obj/structure/simple_door/party_train/New(newloc, material_name)
 	..(newloc, "steel")
 	name = initial(name)
+	addtimer(CALLBACK(src, PROC_REF(parity_fit_lock)), 10)
+
+// Persistent worlds (skill civ13-real-life-parity): the door doesn't know who
+// is in the party. It has a combination lock instead, with a thumb-turn on the
+// inside; whoever knows the combination opens it, and like any lock it can be
+// cracked, cut or swapped. Members who rode the train before the lock went in
+// are told the combination the first time they try it, for a fortnight.
+/obj/structure/simple_door/party_train
+	var/parity_lock_fitted_at = 0
+	var/list/parity_told = null
+
+/// Returns TRUE when the door opens by party membership rather than a lock (round maps).
+/obj/structure/simple_door/party_train/proc/party_door()
+	return !real_life_parity_world()
+
+/// Fits the door's combination lock, locked, on a persistent world.
+/obj/structure/simple_door/party_train/proc/parity_fit_lock()
+	if (QDELETED(src) || !real_life_parity_world() || door_lock || parity_lock_fitted_at)
+		return
+	var/obj/item/fitted_lock/combination/F = new
+	F.combo = "[rand(1000, 9999)]"
+	var/datum/lock/L = F.make_lock(null)
+	qdel(F)
+	var/inner = door_inner_side()
+	L.side = inner ? door_opposite_side(inner) : 0
+	L.locked = TRUE
+	host_set_lock(src, L)
+	parity_lock_fitted_at = world.realtime
+
+/obj/structure/simple_door/party_train/after_load()
+	..()
+	parity_fit_lock()
+
+/// Tells a member who rode the train before its lock went in the combination, once. Returns TRUE when it did.
+/obj/structure/simple_door/party_train/proc/parity_tell_combination(mob/living/human/H)
+	if (!istype(H) || !H.real_name || parity_lock_fitted_at <= 0 || world.realtime > parity_lock_fitted_at + 14 * 24 * 36000)
+		return FALSE
+	if (!door_lock || !door_lock.locked || !door_lock.is_combination() || host_lock_side(src, door_lock, H) != "key")
+		return FALSE
+	if ((islist(parity_told) && (H.real_name in parity_told)) || !party_member(H))
+		return FALSE
+	LAZYADD(parity_told, H.real_name)
+	to_chat(H, SPAN_NOTICE("You remember the combination of your train's door: [door_lock.combo]."))
+	return TRUE
 
 /obj/structure/simple_door/party_train/proc/owner_party()
 	for(var/obj/structure/region_gate/rail_berth/B in region_gates)
@@ -411,15 +455,21 @@ var/global/list/party_train_requirements = party_train_requirements_table()
 	return party_train_may_board(user, owner_party())
 
 /obj/structure/simple_door/party_train/door_hand_locked(mob/user)
+	if (!party_door())
+		return FALSE // its fitted lock is worked in attack_hand
 	return !canOpen(user)
 
 /obj/structure/simple_door/party_train/canOpen(mob/user)
+	if (!party_door())
+		return forced || ..()
 	return forced || party_member(user)
 
 /obj/structure/simple_door/party_train/attack_hand(mob/user)
-	if(forced && party_member(user))
+	if(forced && (party_member(user) || !party_door()))
 		secure(user)
 		return TRUE
+	if (!party_door() && !state)
+		parity_tell_combination(user)
 	return ..()
 
 /obj/structure/simple_door/party_train/proc/secure(mob/user)
@@ -452,7 +502,7 @@ var/global/list/party_train_requirements = party_train_requirements_table()
 		Open()
 
 /obj/structure/simple_door/party_train/door_kick(mob/user)
-	if(party_member(user)) return ..()
+	if(party_door() && party_member(user)) return ..()
 	if(!door_noise_ready()) return FALSE
 	user.visible_message(SPAN_DANGER("[user] kicks the train door!"), SPAN_DANGER("You kick the train door!"))
 	playsound(get_turf(src), 'sound/effects/grillehit.ogg', 100)
@@ -460,7 +510,13 @@ var/global/list/party_train_requirements = party_train_requirements_table()
 	return TRUE
 
 /obj/structure/simple_door/party_train/attackby(obj/item/weapon/W, mob/user)
-	if(party_member(user))
+	if (!party_door())
+		if (door_fitting_attackby(W, user)) // its lock: crack, cut, swap
+			return
+		if (forced)
+			secure(user)
+			return
+	else if(party_member(user))
 		if(forced)
 			secure(user)
 			return
