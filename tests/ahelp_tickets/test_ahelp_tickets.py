@@ -93,6 +93,9 @@ class AhelpTicketSourceTests(unittest.TestCase):
         self.assertIn('SQL/discord2ticket.txt', reader)
         self.assertIn('sanitize(copytext_char(parts[1], 1, 46), 0)', reader)
         self.assertIn('ckey(parts[2])', reader)
+        # The bot names the ticket, so a stale button never closes a newer one.
+        self.assertIn('parts.len != 4', reader)
+        self.assertIn('T.id != trim(parts[4])', reader)
         self.assertIn('ahelp_ticket_close(ck, "[closer] (Discord)", how, TRUE)', reader)
         self.assertIn('fdel(F)', reader)
 
