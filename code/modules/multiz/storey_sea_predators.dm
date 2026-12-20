@@ -75,6 +75,9 @@
 		return TRUE
 	var/datum/craft/C = H
 	if (istype(C) && C.ledger)
+		// One ram in three tears a breach in the room it strikes (hull_storey_breaches.dm).
+		if (attacker && prob(33) && C.ledger.open_storey_breach(at, C.ledger.strike_deck(storey_of(attacker)), "Something huge"))
+			return TRUE
 		C.crew_message(SPAN_DANGER("Something huge slams into the [C.name]! Water spurts through her sprung plates."))
 		C.ledger.add_water(max(1, round(C.ledger.capacity() * SEA_RAM_WATER)), null, at)
 		return TRUE

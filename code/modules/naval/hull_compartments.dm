@@ -383,6 +383,12 @@
 		if (L && (locate(/obj/covers/steelplating/hold/breach) in L))
 			found++
 			add_water(per_hole, capacity(), L)
+	for (var/obj/structure/hull_breach/H in B.aboard())
+		if (found >= holes)
+			break
+		if (!QDELETED(H) && H.counts_as_hole())
+			found++
+			add_water(per_hole, capacity(), get_turf(H))
 	if (found < holes)
 		add_water(per_hole * (holes - found), capacity())
 

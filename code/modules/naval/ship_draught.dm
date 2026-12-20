@@ -115,6 +115,8 @@
 	"DV" = list("name" = "diving station", "path" = /obj/structure/hull_dive_station, "cost" = list("electronics" = 30), "load" = 0.5, "turns" = TRUE, "node" = "sealed_habitats"),
 	"SN" = list("name" = "sonar station", "path" = /obj/structure/hull_sonar_station, "cost" = list("electronics" = 25), "load" = 0.5, "turns" = TRUE, "node" = "sealed_habitats"),
 	"RD" = list("name" = "reactor desk", "path" = /obj/structure/reactor_desk, "cost" = list("electronics" = 25), "load" = 0.5, "turns" = TRUE, "node" = "compact_reactors"),
+	"HG" = list("name" = "hull gun", "path" = /obj/structure/hull_gun, "cost" = list("steel" = 30), "load" = 0.5, "turns" = TRUE, "mode" = "hull_guns"),
+	"GU" = list("name" = "gunnery station", "path" = /obj/structure/hull_gunnery_station, "cost" = list("electronics" = 20), "load" = 0.5, "turns" = TRUE, "mode" = "hull_guns"),
 	"SB" = list("name" = "submersible bay", "path" = /obj/structure/hull_sub_bay, "cost" = list("steel" = 30), "load" = 0.1, "node" = "sealed_habitats"),
 	"MP" = list("name" = "moon pool", "path" = /obj/structure/hull_sub_bay/moon_pool, "cost" = list("steel" = 30), "load" = 0.1, "node" = "sealed_habitats"),
 	"CR" = list("name" = "cable drum", "path" = /obj/structure/subsea_cable_drum, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE, "node" = "sealed_habitats"),

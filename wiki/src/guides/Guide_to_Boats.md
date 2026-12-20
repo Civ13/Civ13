@@ -1135,6 +1135,15 @@ Use the diving station and choose **Dive**. She goes down under the water with h
 - To come up, use the diving station and choose **Surface**. Blowing her tanks takes one breath of air from the bank for every tile of her hull, so with too little air she stays down until power refills it.
 - **Diving displays** at the diving station opens her DIVE window: whether she is surfaced, dived or has lost her trim, the water under her against her rating, her air bank against what it takes to blow her tanks, ballast trim, bilge, the air in each compartment, deep plating and station power, and why she cannot dive or surface just now. Its key dives or surfaces her. Her tiller's [helm displays](#building-your-own-hull) gain the same DIVE page to read, without the key.
 - If she floods too far she loses her trim and lies on the bottom like any foundered hull. Patch her and pump her out to raise her.
+- She keeps to water no deeper than her rating, but one dragged deeper (settled on a deeper bottom, say) springs a breach on her lowest deck every minute until she is back in her depth.
+
+**Breaches.** A torpedo, mine or depth charge that strikes her, or a large animal ramming her can tear a **hull breach** in the room it hits, on whatever deck that room is. Her crew are told the deck and where.
+
+- A breach on her main deck or a deck below it lets the sea into that compartment like a hole in her floor, afloat or dived. One on a deck above her main deck floods only that room, and only while she is dived.
+- A **shoring kit** (6 softwood, Submarines research) used on a breach cuts it to a trickle in a few seconds. The next strike on it knocks the shores out again.
+- To shut it, stand beside it on its deck with **2 steel** in one hand and a welding tool in the other, and use the steel on it. A diver in a sealed suit can do the same from the water outside her, at the depth of that deck, while she is dived.
+
+**Locking out on any deck.** While she is dived, a watertight door in the edge of any of her decks is a lock-out door. Opened, it lets the sea into the room behind it, so suit up in a small room and shut its inner door first. A diver in a sealed suit walks out through the open door into the water at that deck's depth and swims back in the same way. Shut it again and her air bank blows a room above her main deck dry; her pumps clear one on her main deck or below.
 
 **Sonar.** Click the sonar station to use it, or choose **Sonar display** for its SONAR window. It hears at her depth, or just under the surface while she is surfaced. Each contact reads by bearing, distance in tiles and whether it is above her, below her or at her depth.
 

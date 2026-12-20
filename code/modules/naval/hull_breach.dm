@@ -75,6 +75,10 @@
 	for (var/turf/L in B.lower_cells())
 		if (locate(/obj/covers/steelplating/hold/breach) in L)
 			.++
+	// Breaches on her main deck and the decks below it (hull_storey_breaches.dm).
+	for (var/obj/structure/hull_breach/H in B.aboard())
+		if (!QDELETED(H) && H.counts_as_hole())
+			.++
 
 // Why H cannot weld the breach B shut with W, or null.
 /// Returns the reason H cannot weld steel W over breach B, or null when it is allowed.

@@ -358,6 +358,10 @@ SPRITES = {
     'piece_SN': {'layers': [('icons/obj/computers.dmi', 'computer', None), ('icons/obj/computers.dmi', 'sonar_screen', None)], 'turns': True, 'outline': True},
     # /obj/structure/reactor_desk: a console with its reactor screen (hull_reactor_desk.dm)
     'piece_RD': {'layers': [('icons/obj/computers.dmi', 'computer', None), ('icons/obj/computers.dmi', 'rust_screen', None)], 'turns': True, 'outline': True},
+    # /obj/structure/hull_gun: a mode-only fitting, drawn as its game sprite (hull_gun.dm)
+    'piece_HG': {'layers': [('icons/obj/naval_gear.dmi', 'torpedo_tube', None)], 'turns': True, 'outline': True},
+    # /obj/structure/hull_gunnery_station: a console with its targeting screen (hull_gun.dm)
+    'piece_GU': {'layers': [('icons/obj/computers.dmi', 'computer', None), ('icons/obj/computers.dmi', 'targeting', None)], 'turns': True, 'outline': True},
     # /obj/structure/hull_sub_bay: the cradle's grating fills its tile, and
     # is grey on grey over steel floor, so it is inked round its edge
     'piece_SB': {'layers': [('icons/obj/machines/submarine.dmi', 'steel_grid', None)], 'frame': True},

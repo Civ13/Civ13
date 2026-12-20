@@ -240,7 +240,7 @@
 		to_chat(H, SPAN_WARNING("It serves no hull here. Build it on the deck of a commissioned hull."))
 		return
 	mfd_context_station_used(H, src)
-	var/list/keys = list("Sonar display", "Listen", "Ping")
+	var/list/keys = list("Sonar display", "Listen", "Ping", "Set transponder code")
 	if (breaker_tripped)
 		keys += "Reset the breaker"
 	var/choice = WWinput(H, "The [L.craft.name]'s sonar.", name, "Cancel", keys + "Cancel")
@@ -256,6 +256,11 @@
 			why = ping(H)
 		if ("Reset the breaker")
 			why = hull_breaker_reset(H)
+		if ("Set transponder code")
+			var/code = player_input(H, "Acoustic transponder code (1 to 999, 0 for none). Guns set to hold fire on this code will not fire on her.", name, iff_code, "num", null, TRUE)
+			if (isnum(code))
+				iff_code = clamp(round(code), 0, 999)
+				to_chat(H, SPAN_NOTICE("The transponder now answers with [iff_code ? "code [iff_code]" : "no code"]."))
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
 

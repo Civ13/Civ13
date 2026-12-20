@@ -181,6 +181,10 @@ var/global/list/sea_dived_hulls
 			return "There is no deep water under her at [T.x],[T.y]."
 		if (seabed > lowest)
 			return "The bottom lies [-seabed] storey\s down at [T.x],[T.y]: too near for her to go [-target] storey\s down."
+		// Rock overhead a cave (storey_sea_authored.dm): her highest deck must clear it.
+		var/ceiling = sea_ceiling_storey(T)
+		if (ceiling && target + sea_highest_deck() >= ceiling)
+			return "Rock hangs [-ceiling] storey\s down at [T.x],[T.y]: too low over her decks."
 		if (target < -1 && sea_dived_holds_other(T, target, craft))
 			return "Something lies in the water at [T.x],[T.y]."
 	return null
@@ -374,6 +378,10 @@ var/global/list/sea_dived_hulls
 		return "no deep water for her at [D.x],[D.y]"
 	if (seabed > dive_storey + sea_lowest_deck())
 		return "the bottom rising under her at [D.x],[D.y]"
+	// Rock overhead a cave (storey_sea_authored.dm).
+	var/ceiling = sea_ceiling_storey(D)
+	if (ceiling && dive_storey + sea_highest_deck() >= ceiling)
+		return "rock overhead at [D.x],[D.y]"
 	if (sea_dived_holds_other(D, dive_storey, craft))
 		return "something in the water at [D.x],[D.y]"
 	if (habitat_storey_in_way(D, dive_storey, dive_storey + sea_lowest_deck()))
@@ -383,7 +391,7 @@ var/global/list/sea_dived_hulls
 	// Swimmers over her and divers down at her depth are in her way.
 	var/lowest = dive_storey + sea_lowest_deck()
 	for (var/atom/movable/M in D)
-		if (M.loc == D && M.density && M.aloft_in != craft && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D) && storey_of(M) >= lowest)
+		if (M.loc == D && M.density && M.aloft_in != craft && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D) && storey_of(M) >= lowest && (!ceiling || storey_of(M) < ceiling))
 			return "[M.name] in the water at [D.x],[D.y]"
 	return null
 
@@ -413,6 +421,9 @@ var/global/list/sea_dived_hulls
 			return TRUE
 		// Out of a hull lying on the bottom into the water (storey_sea_works.dm).
 		if (sea_wreck_cross(here, dest))
+			return TRUE
+		// Out through an open lock-out door into the water (hull_lockout.dm).
+		if (sea_lockout_cross(here, dest))
 			return TRUE
 		to_chat(src, SPAN_WARNING("The sea presses on her hull all round. Surface her to go out on deck."))
 		return FALSE

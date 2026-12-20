@@ -121,6 +121,14 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	"shipd_piece_RD_2.png" = 'icons/ship_designer/piece_RD_2.png',
 	"shipd_piece_RD_4.png" = 'icons/ship_designer/piece_RD_4.png',
 	"shipd_piece_RD_8.png" = 'icons/ship_designer/piece_RD_8.png',
+	"shipd_piece_HG_1.png" = 'icons/ship_designer/piece_HG_1.png',
+	"shipd_piece_HG_2.png" = 'icons/ship_designer/piece_HG_2.png',
+	"shipd_piece_HG_4.png" = 'icons/ship_designer/piece_HG_4.png',
+	"shipd_piece_HG_8.png" = 'icons/ship_designer/piece_HG_8.png',
+	"shipd_piece_GU_1.png" = 'icons/ship_designer/piece_GU_1.png',
+	"shipd_piece_GU_2.png" = 'icons/ship_designer/piece_GU_2.png',
+	"shipd_piece_GU_4.png" = 'icons/ship_designer/piece_GU_4.png',
+	"shipd_piece_GU_8.png" = 'icons/ship_designer/piece_GU_8.png',
 	"shipd_piece_SB.png" = 'icons/ship_designer/piece_SB.png',
 	"shipd_piece_MP.png" = 'icons/ship_designer/piece_MP.png',
 	"shipd_piece_CR_1.png" = 'icons/ship_designer/piece_CR_1.png',
@@ -352,7 +360,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 	"Cabin" = list("W", "D", "G", "V", "I", "WB", "WT"),
 	"Sides" = list("Y", "GP", "GS", "LD", "F"),
 	"Between decks" = list("S", "X", "CH"),
-	"Diving" = list("BT", "DV", "SN", "SB", "MP"),
+	"Diving" = list("BT", "DV", "SN", "SB", "MP", "HG", "GU"),
 )
 
 /// Returns the palette group name of the piece key.
