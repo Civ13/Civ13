@@ -15,3 +15,6 @@
 #define SEASON_WINTER "WINTER"
 #define SEASON_WET "Wet Season"
 #define SEASON_DRY "Dry Season"
+
+// A sun shadow is never longer than this many times the height of what casts it (sun_shadows.dm, naval/sea_shadows.dm).
+#define SUN_TREE_SHADOW_MAX 2.2
