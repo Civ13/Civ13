@@ -65,3 +65,9 @@
 		interval = world.time - npc_tile_step_at
 	npc_tile_step_at = world.time
 	npc_smooth_slide(dx, dy, clamp(interval, world.tick_lag, NPC_TILE_STEP_REST) + NPC_SMOOTH_BUFFER * world.tick_lag)
+
+/// After a plain Move from from: draws it as a slide when it was one whole-tile step.
+/mob/living/simple_animal/proc/npc_tile_step_moved(atom/from)
+	if (!isturf(from) || !isturf(loc) || from == loc || from.z != z || step_x || step_y || get_dist(from, loc) != 1)
+		return
+	npc_tile_step_slide((x - from.x) * 32, (y - from.y) * 32)
