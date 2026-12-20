@@ -1298,33 +1298,24 @@ var/global/orbit_failures = 0
 	orbit_check("east of an edge turf: a tile wide, forty out; a corner: forty each way", "[orbit_sky_matrix_text(orbit_sky_edge_matrix(1, 0))]|[orbit_sky_matrix_text(orbit_sky_edge_matrix(-1, -1))]", "40,0,656,0,1,0|40,0,-656,0,40,-656")
 	var/list/edge_images = orbit_sky_edge_images(1)
 	var/list/edge_masks = list()
-	var/list/edge_lights = list()
 	for (var/image/edge_image in edge_images)
 		if (edge_image.plane == SPACE_PLANE)
 			edge_masks += edge_image
-		else if (edge_image.plane == LIGHTING_MASK_PLANE)
-			edge_lights += edge_image
 	var/image/edge_first = edge_masks[1]
-	orbit_check("a plane's edge images: one a side of every edge turf, black on the vacuum's plane, no mouse, made once", "[edge_masks.len]|[edge_first.mouse_opacity]|[edge_first.color]|[isturf(edge_first.loc) ? 1 : 0]|[orbit_sky_edge_images(1) == edge_images ? 1 : 0]|[isnull(orbit_sky_edge_images(0)) ? 1 : 0]", "[2 * (world.maxx + world.maxy) + 4]|0|#000000|1|1|1")
+	orbit_check("a plane's edge images: one a side of every edge turf, all black on the vacuum's plane, no mouse, made once", "[edge_masks.len]|[edge_masks.len == edge_images.len ? 1 : 0]|[edge_first.mouse_opacity]|[edge_first.color]|[isturf(edge_first.loc) ? 1 : 0]|[orbit_sky_edge_table(1) == orbit_sky_edge_table(1) ? 1 : 0]|[isnull(orbit_sky_edge_images(0)) ? 1 : 0]", "[2 * (world.maxx + world.maxy) + 4]|1|0|#000000|1|1|1")
 	orbit_check("every tile past the plane within a grown view of an eye by the edge is covered from an edge turf nearer the eye", "[orbit_sky_edge_uncovered(edge_masks, 17)]", "0")
-	// The light-only plane makes black whatever no light cell covers (plane_master.dm), and past the edge there are
-	// none: the sky was drawn there and multiplied to black. So every edge image has a light cell beside it.
-	var/list/edge_light = orbit_sky_edge_light()
-	var/image/light_first = edge_lights[1]
-	var/list/light_colour = light_first.color
-	orbit_check("the light-only plane has a cell past every edge too: as many, as far, daylight with full alpha, nothing else on either plane", "[edge_lights.len]|[edge_masks.len + edge_lights.len == edge_images.len ? 1 : 0]|[orbit_sky_edge_uncovered(edge_lights, 17)]|[light_first.mouse_opacity]|[light_first.blend_mode == BLEND_OVERLAY ? 1 : 0]|[islist(light_colour) && light_colour.len == 20 ? light_colour[20] : "none"]|[jointext(light_colour, ",") == jointext(edge_light, ",") ? 1 : 0]", "[edge_masks.len]|1|0|0|1|1|1")
-	orbit_check("the cell is the one a lighting overlay draws over unlit open ground: no light of its own, daylight in the constant row", "[edge_light.len]|[edge_light[1] + edge_light[6] + edge_light[11] + edge_light[16]]|[max(edge_light[17], edge_light[18], edge_light[19]) <= (daylight_on_client() ? 0 : min(1, daylight_lum())) ? 1 : 0]|[edge_light[20]]", "20|0|1|1")
-	// Another daylight reaches the cells at the next check, and only then.
-	var/day_was = time_of_day
-	var/relit_same = orbit_sky_edge_relight()
-	time_of_day = day_was == "Night" ? "Midday" : "Night"
-	var/relit_changed = orbit_sky_edge_relight()
-	light_colour = light_first.color
-	var/list/night_light = orbit_sky_edge_light()
-	var/relit_right = jointext(light_colour, ",") == jointext(night_light, ",")
-	time_of_day = day_was
-	orbit_sky_edge_relight()
-	orbit_check("the cells keep their light until the daylight is another one, then all take it", "[relit_same]|[relit_changed == edge_lights.len || daylight_on_client() ? 1 : 0]|[relit_right ? 1 : 0]", "0|1|1")
+	// A client is given only the edge turfs near its eye: out in open space, none (16,008 images a client before).
+	var/turf/edge_mid = locate(round(world.maxx / 2), round(world.maxy / 2), 1)
+	var/list/near_corner = orbit_sky_edge_images_near(locate(1, 1, 1), 3)
+	var/near_far = 0
+	for (var/image/near_image in near_corner)
+		var/turf/near_turf = near_image.loc
+		if (near_turf.x > 4 || near_turf.y > 4)
+			near_far++
+	orbit_check("near an edge only the edge turfs within reach; in open space none; a reach past the plane gives them all", "[length(orbit_sky_edge_images_near(edge_mid, 2))]|[near_corner.len]|[near_far]|[length(orbit_sky_edge_images_near(edge_mid, max(world.maxx, world.maxy)))]", "0|[3 + 6]|0|[edge_masks.len]")
+	// The light the vacuum and the part past an edge are given (vacuum_light): the cell over unlit open ground.
+	var/list/vacuum_light = orbit_sky_edge_light()
+	orbit_check("open vacuum's cell is the one a lighting overlay draws over unlit open ground: no light of its own, daylight in the constant row, full alpha", "[vacuum_light.len]|[vacuum_light[1] + vacuum_light[6] + vacuum_light[11] + vacuum_light[16]]|[max(vacuum_light[17], vacuum_light[18], vacuum_light[19]) <= (daylight_on_client() ? 0 : min(1, daylight_lum())) ? 1 : 0]|[vacuum_light[20]]", "20|0|1|1")
 	var/datum/orbit_sky/sky = orbit_sky_step(null, null, H, "21x15", TRUE)
 	orbit_check("with no client nobody is given edge images", "[isnull(sky.edges) ? 1 : 0]", "1")
 	orbit_check("a rider gets a sky with a compass", sky ? "[sky.mode]|[sky.heading]|[sky.drift_heading]|[sky.compass_on ? 1 : 0]|[sky.sun.alpha]|[sky.drift.alpha]" : "none", "pod|30|90|1|255|255")
@@ -2994,6 +2985,24 @@ var/global/orbit_failures = 0
 	// The grown view: a square that covers the view's diagonal at any turn, the same number of tiles added on both sides.
 	orbit_check("the view grows to a square of its diagonal", "[orbit_map_turn_view("21x15")]|[orbit_map_turn_view("15x15")]|[orbit_map_turn_view(7)]|[orbit_map_turn_view("20x15")]", "29x29|25x25|25x25|28x29")
 	orbit_check("a view that is already wide is not grown", "[isnull(orbit_map_turn_view("31x25")) ? 1 : 0]|[isnull(orbit_map_turn_view("25x19")) ? 1 : 0]", "1|0")
+	// A pane wider than the view stretched to fit shows map past the view once the view grows at that zoom; a 25x15
+	// view in a pane showing 30x17 tiles grew to 33x33 and left black wedges in the corners (Dream Seeker, 2026-12-19).
+	var/list/wide_pane = orbit_map_turn_pane("1920x1088", 64)
+	orbit_check("the pane's tiles come from its size and the drawn tile size", "[wide_pane[1]]|[wide_pane[2]]|[isnull(orbit_map_turn_pane(null, 64)) ? 1 : 0]|[isnull(orbit_map_turn_pane("1920x1088", 0)) ? 1 : 0]", "30|17|1|1")
+	orbit_check("a wide pane grows the view to its own diagonal", "[orbit_map_turn_view("25x15")]|[orbit_map_turn_view("25x15", wide_pane)]|[orbit_map_turn_view("25x15", list(20, 10))]", "33x33|39x39|33x33")
+	orbit_check("a view a turn grew is known again for tidying", "[orbit_map_turn_grown_from("39x39", "25x15") ? 1 : 0]|[orbit_map_turn_grown_from("28x29", "20x15") ? 1 : 0]|[orbit_map_turn_grown_from("31x25", "21x15") ? 1 : 0]|[orbit_map_turn_grown_from("21x15", "21x15") ? 1 : 0]", "1|1|0|0")
+	var/datum/orbit_map_turn/seen_turn = new(null)
+	seen_turn.base_view = "25x15"
+	seen_turn.grown_view = "39x39"
+	seen_turn.pane = wide_pane
+	var/seen_wide = seen_turn.seen_view()
+	seen_turn.pane = list(25, 15)
+	var/seen_fit = seen_turn.seen_view()
+	seen_turn.grown_view = null
+	seen_turn.pane = wide_pane
+	var/seen_square = seen_turn.seen_view()
+	qdel(seen_turn)
+	orbit_check("the sky is laid out for the whole pane while a grown view fills a wide one, and for the view otherwise", "[seen_wide]|[isnull(seen_fit) ? 1 : 0]|[isnull(seen_square) ? 1 : 0]", "30x17|1|1")
 	orbit_check("a view is known again however it is written", "[orbit_map_turn_same_view(7, "15x15") ? 1 : 0]|[orbit_map_turn_same_view("27x27", 13) ? 1 : 0]|[orbit_map_turn_same_view("21x15", "27x27") ? 1 : 0]|[orbit_map_turn_same_view("21x15", null) ? 1 : 0]", "1|1|0|0")
 	var/list/pad = orbit_map_turn_pad("21x15", "27x27")
 	orbit_check("three tiles are added left and right, six below and above", "[pad[1]]|[pad[2]]", "96|192")

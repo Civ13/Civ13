@@ -168,25 +168,30 @@ player reads a craft's turn from the sky behind it.
   pixel that nothing covers opaque black and multiplies the picture by it.
   That rule keeps unseen turfs black; past the edge it blacked the sky out
   whatever the mask held, which is why carrying only the vacuum outward (the
-  first try) changed nothing on the screen. A client with a sky therefore
-  holds two images a side on every edge turf of the level its eye is on
-  (`orbit_sky_edge_images()`, made once a level), each a tile wide and 40
-  tiles outward (a 40-tile square at a corner), with no mouse:
-  - black on `SPACE_PLANE`, which is part of the mask;
-  - on the light-only plane, the cell a lighting overlay draws over open
-    ground that no lamp reaches (`orbit_sky_edge_light()`): no light of its
-    own, the daylight in the constant row and full alpha, so the sky past the
-    edge is as bright as over the vacuum beside it and dark when that is.
-    The once-a-second check gives the cells a changed daylight
-    (`orbit_sky_edge_relight()`). There is none where lighting has no
-    light-only plane (`LIGHTING_COMPOSITION_V2` off, OpenDream).
+  first try) changed nothing on the screen. So:
+  - a client with a sky holds images on the edge turfs within 40 tiles of its
+    eye (`orbit_sky_edge_images_near()`, from a table made once a level by
+    `orbit_sky_edge_table()`), one a side, each a tile wide and 40 tiles
+    outward (a 40-tile square at a corner), black on `SPACE_PLANE`, which is
+    part of the mask, with no mouse. They are worked out again when the eye
+    has moved 8 tiles; out in open space there are none (every client used to
+    hold all 16,008 of the 2000x2000 plane, a light cell and a black one for
+    each edge side);
+  - the sky's vacuum light (`/obj/screen/orbit_sky/vacuum_light`) lays the
+    cell a lighting overlay draws over open ground that no lamp reaches
+    (`orbit_sky_edge_light()`: no light of its own, the daylight in the
+    constant row, full alpha) on the light-only plane across the view, cut
+    to the mask, so it lights the vacuum and the black past an edge alike.
+    Open vacuum has no lighting overlay of its own since the flat orbit
+    (`lighting_never`), so before it the whole sky and everything out in
+    open space was black and only lit tiles showed (Dream Seeker,
+    2026-12-19). The separate light cell past each edge side is gone. A
+    client whose sky is off still sees open vacuum black.
 
-  Both move with their turf in the same frame and turn with the map where
-  the map turns (both planes are among the turned ones). They are client
-  images: nothing is on the map, nothing is saved, and a client whose sky is
-  off sees the black that was there before. A lamp by the edge does not
-  light the sky past it. Not yet seen in a client: that the pane past an
-  edge now shows the sky, square and turned.
+  Both turn with the map where the map turns (both planes are among the
+  turned ones). They are client images and screen objects: nothing is on the
+  map and nothing is saved. A lamp by the edge does not light the sky past
+  it. Not yet seen in a client: the sky over open vacuum after this fix.
 - **Size**: the 480 px sprites are enlarged in whole steps to cover the
   view's diagonal (`orbit_sky_scale()`: 2 for the 21x15 and 15x15 views), so
   no turn shows an edge. The limb's sprite ends 162 px under the limb's top,
@@ -346,7 +351,14 @@ returns what it told the player.
   regrow moved the picture and the HUD. The three tiles: a pod is drawn up
   to half a tile off the middle each way, and a map turned about it there is
   carried up to twice that (46 px) off the middle; one spare tile left 19 px
-  a side. A view wider than 35 tiles is not grown.
+  a side. A pane wider (or taller) than the view stretched to fit shows map
+  past the view once the view grows at the fixed zoom, so the diagonal is
+  the larger of view and pane each way (`orbit_map_turn_pane()` from the
+  pane's size and the drawn tile size): a 25x15 view in a pane showing 30x17
+  tiles grew to 33x33 and left black wedges in the corners when turned
+  (Dream Seeker, 2026-12-19); it now grows to 39x39, again when the pane
+  changes shape, and the sky is laid out for the 30x17 the pane shows
+  (`seen_view()`). A grown view past 41 tiles a side is not made.
   View and zoom cannot be set in one step in BYOND: the view goes with the
   map, the zoom is a skin setting sent by `winset()`. They go in an order
   in which every frame between is the right size: the zoom is fixed and the

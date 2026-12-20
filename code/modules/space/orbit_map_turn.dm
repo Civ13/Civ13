@@ -99,7 +99,7 @@
 #define ORBIT_MAP_TURN_SPLIT 90    // A turn longer than this goes by way of its middle, as the sky's does.
 #define ORBIT_MAP_TURN_POD_REACH 3 // Tiles a pod's 160 px sprite and its drift offset can lie from its own tile.
 #define ORBIT_MAP_TURN_BLEND 15    // Degrees of turn over which the pod is brought to the middle of the view.
-#define ORBIT_MAP_TURN_VIEW_MAX 35 // Tiles a side past which the view is not grown (a scope's view is already wide).
+#define ORBIT_MAP_TURN_VIEW_MAX 41 // Tiles a side past which the view is not grown (a scope's view is already wide). A wide pane showing 30x17 tiles needs 39.
 #define ORBIT_MAP_TURN_SWEEP 2     // Deciseconds between looks for new screen objects while the view is grown.
 // Tiles the grown view has to spare past the view's diagonal. A pod is drawn up to half a tile off the middle each
 // way (23 px along the diagonal), and a map turned about it there is carried up to twice that off the middle: 46 px
@@ -168,10 +168,15 @@
 		return list(0, 0)
 	return list((T.x - eye.x) * ORBIT_MAP_TURN_TILE + P.step_x - eye_x, (T.y - eye.y) * ORBIT_MAP_TURN_TILE + P.step_y - eye_y)
 
-/// Returns the view that covers view turned to any angle about a pod drawn anywhere on the middle tile, as "WxH": a square of the view's diagonal and ORBIT_MAP_TURN_SPARE tiles to spare, each side as odd or even as the view's so the middle stays the middle. Null when that is past ORBIT_MAP_TURN_VIEW_MAX.
-/proc/orbit_map_turn_view(view)
+/// Returns the view that covers view turned to any angle about a pod drawn anywhere on the middle tile, as "WxH": a square of the view's diagonal and ORBIT_MAP_TURN_SPARE tiles to spare, each side as odd or even as the view's so the middle stays the middle. With pane (the tiles the map pane shows at its fixed zoom, list(wide, high)) the diagonal is the larger of the two each way: a pane wider than the view stretched to fit showed bands either side, and once the view grows at that zoom it shows map there, whose corners a turn then left black. Null when that is past ORBIT_MAP_TURN_VIEW_MAX.
+/proc/orbit_map_turn_view(view, list/pane = null)
 	var/list/V = getviewsize(view)
-	var/need = sqrt(V[1] * V[1] + V[2] * V[2]) + ORBIT_MAP_TURN_SPARE
+	var/w = V[1]
+	var/h = V[2]
+	if (islist(pane) && pane.len == 2 && isnum(pane[1]) && isnum(pane[2]))
+		w = max(w, pane[1])
+		h = max(h, pane[2])
+	var/need = sqrt(w * w + h * h) + ORBIT_MAP_TURN_SPARE
 	var/list/out = list()
 	for (var/i in 1 to 2)
 		var/n = -round(-need)
@@ -213,6 +218,25 @@
 		if (w > 0 && h > 0)
 			return min(w / (V[1] * ORBIT_MAP_TURN_TILE), h / (V[2] * ORBIT_MAP_TURN_TILE))
 	return 0
+
+/// Returns the tiles the map pane of size size ("WxH" pixels) shows when a tile is drawn tile_px pixels wide, as list(wide, high), or null when either is not known.
+/proc/orbit_map_turn_pane(size, tile_px)
+	var/list/S = istext(size) ? splittext(size, "x") : null
+	if (!S || S.len != 2 || !isnum(tile_px) || tile_px <= 0)
+		return null
+	var/w = text2num(S[1])
+	var/h = text2num(S[2])
+	if (!(w > 0 && h > 0))
+		return null
+	return list(w / tile_px, h / tile_px)
+
+/// Returns TRUE when view looks like one a map turn grew from seen: larger each way and square to within a tile.
+/proc/orbit_map_turn_grown_from(view, seen)
+	if (isnull(view) || isnull(seen))
+		return FALSE
+	var/list/G = getviewsize(view)
+	var/list/V = getviewsize(seen)
+	return G[1] > V[1] && G[2] > V[2] && abs(G[1] - G[2]) <= 1
 
 /// Returns one word of a screen_loc ("WEST+1:8") moved in from the edge it names by pad pixels, or the word as it is when it names no edge. A moved word keeps its whole tiles as tiles ("WEST+3:40"): the client leaves pixel offsets out when it works out whether a large icon spills past the view and needs a border, so tiles written as pixels would grow the map. It is written a tile short with 32 to 63 pixels to make it up, which nothing else writes.
 /proc/orbit_map_turn_loc_word(word, pad_x, pad_y)
@@ -428,6 +452,7 @@
 	var/pad_x = 0            // Pixels the grown view adds on the left and on the right,
 	var/pad_y = 0            // and at the bottom and at the top.
 	var/zoom = null          // The map control's zoom: null (not asked), "asking", "held" (fixed here), "fixed" (the player's own icon size) or "failed".
+	var/list/pane = null     // The tiles the map pane shows at that zoom, list(wide, high) (orbit_map_turn_pane()), or null.
 	var/list/hud_shifts = list() // A moved screen_loc -> the one it stands for.
 	var/list/hud_moved = list()  // The screen objects that were moved.
 	var/sweep_timer = null
@@ -801,6 +826,7 @@
 	// A zoom this prototype left fixed (switched off and on again at once) is not the player's own.
 	if (text2num(got["icon-size"]) > 0 && !C.view_zoom_held)
 		zoom = "fixed"
+		pane = orbit_map_turn_pane(got["size"], text2num(got["icon-size"]))
 	else
 		var/factor = orbit_map_turn_zoom(C.shown_view(), got["size"], grown_view ? null : got["view-size"])
 		if (!factor)
@@ -812,6 +838,7 @@
 			return
 		winset(C, "mapwindow.map", "zoom=[factor]")
 		C.view_zoom_held = TRUE
+		pane = orbit_map_turn_pane(got["size"], factor * ORBIT_MAP_TURN_TILE)
 		// The answer comes after the client has taken the winset() in.
 		winget(C, "mapwindow.map", "zoom")
 		if (QDELETED(src) || !C || owner != C || zoom != "asking")
@@ -831,6 +858,10 @@
 	var/factor = orbit_map_turn_zoom(C.shown_view(), size, null)
 	if (factor)
 		winset(C, "mapwindow.map", "zoom=[factor]")
+		pane = orbit_map_turn_pane(size, factor * ORBIT_MAP_TURN_TILE)
+		// A pane of another shape may need another grown view.
+		if (grown_view)
+			grow_view()
 
 /// Takes note that the player chose icon size size for the map (0: stretch to fit).
 /datum/orbit_map_turn/proc/zoom_chosen(size)
@@ -843,11 +874,17 @@
 		zoom = null
 		fit_view()
 
-/// Sets the owner's view to the one that covers its view at any turn, and moves the HUD in to where it was.
+/// Sets the owner's view to the one that covers its view (and the map pane) at any turn, and moves the HUD in to where it was. Grows it again when the pane changed shape.
 /datum/orbit_map_turn/proc/grow_view()
-	if (!owner || orbit_map_turn_same_view(owner.view, grown_view))
+	if (!owner)
 		return
-	// Not grown yet, or somebody set another view since (a scope, a preference): that one is what the player sees now.
+	// The view the player sees: the one held while grown, or what client.view is now (not grown yet, or somebody set
+	// another view since: a scope, a preference).
+	var/still_grown = grown_view && orbit_map_turn_same_view(owner.view, grown_view)
+	var/seen = still_grown ? base_view : owner.view
+	var/target = orbit_map_turn_view(seen, pane)
+	if (still_grown && orbit_map_turn_same_view(target, grown_view))
+		return
 	var/was = grown_view
 	if (was)
 		restore_hud()
@@ -856,16 +893,17 @@
 		owner.view_shown = null
 		pad_x = 0
 		pad_y = 0
-	var/target = orbit_map_turn_view(owner.view)
+		if (still_grown)
+			owner.view = seen
 	if (!target)
 		// Too wide already (a scope): the corners stay empty.
 		if (was)
 			lay_hud()
 		return
-	var/list/pad = orbit_map_turn_pad(owner.view, target)
+	var/list/pad = orbit_map_turn_pad(seen, target)
 	pad_x = pad[1]
 	pad_y = pad[2]
-	base_view = owner.view
+	base_view = seen
 	grown_view = target
 	// The hover label goes back to its own place: it is next written where the pointer is in the grown view.
 	owner.hover_name_view_changed()
@@ -882,6 +920,17 @@
 	sweep()
 	if (!sweep_timer)
 		sweep_timer = addtimer(CALLBACK(src, PROC_REF(sweep)), ORBIT_MAP_TURN_SWEEP, TIMER_LOOP | TIMER_STOPPABLE)
+
+/// Returns the view the player sees while the view is grown, as "WxH", when the map pane shows more than base_view (a pane wider than the view stretched to fit), or null. The sky is laid out for it, so it covers the whole pane at any turn.
+/datum/orbit_map_turn/proc/seen_view()
+	if (!grown_view || !base_view || !islist(pane) || pane.len != 2)
+		return null
+	var/list/V = getviewsize(base_view)
+	var/w = max(V[1], -round(-pane[1]))
+	var/h = max(V[2], -round(-pane[2]))
+	if (w == V[1] && h == V[2])
+		return null
+	return "[w]x[h]"
 
 /// Puts the owner's view back and the HUD with it.
 /datum/orbit_map_turn/proc/shrink_view()
@@ -998,7 +1047,7 @@
 	if (T || !view_shown)
 		return
 	// No turn at all, and the view still grown (a turn deleted without Destroy()).
-	if (orbit_map_turn_same_view(view, orbit_map_turn_view(view_shown)))
+	if (orbit_map_turn_grown_from(view, view_shown))
 		view = view_shown
 	view_shown = null
 	hover_name_view_changed()
