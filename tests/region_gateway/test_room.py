@@ -63,6 +63,29 @@ class CartographersRoom(unittest.TestCase):
             x1, y1, x2, y2 = rect
             self.assertTrue(0 <= x1 <= x2 <= 14 and 0 <= y1 <= y2 <= 14)
 
+    def test_spots_pass_only_screen_arguments_to_the_base_new(self):
+        # /obj/screen/New(_name, _screen_loc, _parentmob, ...) would read a
+        # bare ..() as the owner, action and spot name, and runtime on
+        # "<spot name>".client, so no spot loads.
+        new = proc(ROOM, "/obj/screen/gateway_room_spot/New(")
+        self.assertNotRegex(new, r"\.\.\(\s*\)")
+        self.assertIn("..(spot_name, spot_loc)", new)
+
+    def test_no_screen_object_forwards_mismatched_new_arguments(self):
+        base = re.compile(r"^(/obj/screen[\w/]*)/New\(([^)]*)\)\n((?:[ \t].*\n|\n)*)", re.M)
+        allowed = ("name", "screen_loc", "parentmob", "icon", "icon_state")
+        bad = []
+        for path in (ROOT / "code").rglob("*.dm"):
+            for match in base.finditer(path.read_text(errors="ignore")):
+                params = [p.strip().split("/")[-1].split("=")[0].strip().lstrip("_").lower()
+                          for p in match[2].split(",") if p.strip()]
+                if not params or not re.search(r"^\t\.\.\(\)\s*$", match[3], re.M):
+                    continue
+                if any(a != b and not (b == "parentmob" and a in ("m", "mob", "user"))
+                       for a, b in zip(params, allowed)):
+                    bad.append(f"{path.relative_to(ROOT)}: {match[1]}")
+        self.assertEqual([], bad)
+
     def test_room_never_moves_wakes_or_reads_routes_itself(self):
         wanted = "/proc/region_gateway_room_stop(" + proc(ROOM, "/proc/region_gateway_room_stop(")
         rest = ROOM.replace(wanted, "")

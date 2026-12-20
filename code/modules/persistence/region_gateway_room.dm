@@ -31,7 +31,9 @@
 	name = spot_name
 	desc = spot_desc
 	screen_loc = spot_loc
-	..()
+	// /obj/screen/New takes (name, screen_loc, parentmob): never pass this
+	// proc's own arguments up, or the base reads the spot name as a mob.
+	..(spot_name, spot_loc)
 
 /obj/screen/gateway_room_spot/Destroy()
 	lobby = null
