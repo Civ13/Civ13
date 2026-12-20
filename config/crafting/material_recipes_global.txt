@@ -4052,6 +4052,7 @@ RECIPE: /material/steel/,magnetic naval mine,/obj/item/naval_mine/magnetic,12,24
 RECIPE: /material/steel/,degaussing coil,/obj/structure/degaussing_coil,15,240,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,wiping station,/obj/structure/wiping_station,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,radar station,/obj/structure/radar_station,25,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,fuel transfer pump,/obj/structure/fuel_pump,4,100,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,gun director,/obj/structure/gun_director,10,150,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,belt feed,/obj/item/ammo_feed,4,100,0,1,production,0,0,0,8,null
 RECIPE: /material/steel/,air-raid siren,/obj/structure/air_raid_siren,8,200,1,1,production,0,0,0,8,null

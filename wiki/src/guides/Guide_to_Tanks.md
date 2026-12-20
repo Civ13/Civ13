@@ -205,6 +205,10 @@ For possibly better explanation with a moving visual aid, take a gander at this 
 
 Wheels and tracks wear as you drive, and hits damage walls, glass, headlights and the fuel tank. **Inspect vehicle** on any frame shows every part and sets your character to mend, fit or replace it. The same window swaps a car onto a tank axis, bolts on armour plates and fits a turret or a jeep gun mount. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md).
 
+### Fuel feed
+
+A fuel transfer pump (4 steel, Combustion Engine) keeps the engine's tank topped up on the move. Set it on the vehicle's floor. When the engine's tank falls below a quarter, it fills the tank from barrels and spare fuel tanks aboard that hold a fuel the engine burns. It cannot draw from a locked barrel. Without a pump, refuel by hand as usual. Spare tanks and barrels show on the **STORES** crew display.
+
 ### Doors
 
 Tanks, trucks and cars have doors you can work by hand. Examine a vehicle to see whether its door is open, shut or locked, and who is holding it.
