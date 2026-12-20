@@ -106,6 +106,10 @@ class TileSlideContracts(unittest.TestCase):
         self.assertIn('slide_elapsed(npc_smooth_start, npc_smooth_start_tod)', draw)
         self.assertIn('npc_smooth_start_tod = world.timeofday', draw)
 
+    def test_water_line_slide_does_not_cut_the_step_slide(self):
+        water = (ROOT / 'code/game/mob/living/carbon/human/water_line_slide.dm').read_text(encoding='utf-8')
+        self.assertIn('animate(filters[filters.len], y = water_slide_to, time = left, flags = ANIMATION_PARALLEL)', water)
+
     def test_old_slide_stalls_between_steps(self):
         steps = frame_steps(drawn_track(2.3, 30, carry=False))
         self.assertGreater(sum(1 for s in steps if s < 0.05), 5)
