@@ -1279,9 +1279,9 @@ var/global/orbit_failures = 0
 	var/rocks_in = TRUE
 	for (var/obj/screen/orbit_sky_rock/one_rock in rock_holder.bodies)
 		var/obj/screen/orbit_sky_rock_body/spinner = one_rock.body
-		if (!(one_rock in rock_holder.vis_contents) || !spinner || !(spinner in one_rock.vis_contents) || one_rock.icon || spinner.spin_time < 80 || spinner.spin_time > 600 || spinner.scale < 1.2 || spinner.scale > 3 || one_rock.mouse_opacity || spinner.mouse_opacity)
+		if (!(one_rock in rock_holder.vis_contents) || !spinner || !(spinner in one_rock.vis_contents) || one_rock.icon || spinner.spin_time < 80 || spinner.spin_time > 600 || spinner.scale < 1.2 || spinner.scale > 3 || one_rock.mouse_opacity || spinner.mouse_opacity || one_rock.plane != PARALLAX_PLANE || spinner.plane != PARALLAX_PLANE || !(spinner.vis_flags & VIS_INHERIT_PLANE))
 			rocks_in = FALSE
-	orbit_check("a sky has three to six far-off rocks, each a mover carrying a body that spins at its own speed, never in the way of a click", "[rock_holder.bodies.len >= 3 && rock_holder.bodies.len <= 6 ? 1 : 0]|[rocks_in ? 1 : 0]|[rock_holder.mouse_opacity]", "1|1|0")
+	orbit_check("a sky has three to six far-off rocks, each a mover carrying a body that spins at its own speed, on the sky's masked plane and never in the way of a click", "[rock_holder.bodies.len >= 3 && rock_holder.bodies.len <= 6 ? 1 : 0]|[rocks_in ? 1 : 0]|[rock_holder.mouse_opacity]", "1|1|0")
 	orbit_check("the rocks turn against the heading with the stars", orbit_sky_matrix_text(orbit_sky_rocks_matrix(90)), "0,-1,0,1,0,0")
 	var/started = rock_holder.drift_on(672, 480)
 	var/again = rock_holder.drift_on(672, 480)
