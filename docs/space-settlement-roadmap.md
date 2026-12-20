@@ -83,11 +83,13 @@ mainland like any other region.
 - **Atmospherics.** Deliberately not SS13 atmospherics: no per-turf gas
   mixtures, no zone merging or tile-to-tile flow, no pipe gas networks and no
   dependence on `code/modules/xgm`. A whole base is a few ledgers of plain
-  numbers, each updated once per step while the world has players, so cost
-  scales with modules, not tiles. Breaches vent and modules cool whether or
+  numbers, settled when someone reads them (a breath, a gauge, a neighbour
+  mixing) for the time since the last read, so cost scales with occupied
+  modules, not tiles. Breaches vent and modules cool whether or
   not anyone is inside (a leak does not stop because the crew went out to
-  patch it); only breathing counts the people in the module. Nothing ticks
-  while the world is empty. Machines (electrolyser, scrubber, heater, tanks)
+  patch it); only breathing counts the people in the module. Nothing ticks:
+  a read settles at most five minutes, so an empty world does not run its
+  air. Machines (electrolyser, scrubber, heater, tanks)
   act on a ledger directly, and hatches mix two ledgers.
 - **Inside air.** Each sealed habitat is a **module ledger**: one small datum per
   connected pressurised volume with oxygen, CO2, pressure and temperature as
@@ -254,7 +256,7 @@ come with phase 3, when there is something to save.
   oxygen and scrubber reserve for four people over that time; with power it
   tops the oxygen back to 21 kPa, scrubs CO2 below 0.4 kPa and holds 20 C.
   Without power the cabin goes stale and cools toward -60 C. The cabin saves
-  as plain numbers on the core and ticks only while someone is connected.
+  as plain numbers on the core and settles when its air is read.
 
 ### Phase 3: habitat and life support
 
@@ -280,8 +282,8 @@ come with phase 3, when there is something to save.
   An airlock's outer hatch faces away from the module it docks to.
 - Each module is one ledger saved as plain numbers on its core; floor tiles
   ask the core beside them (hatch tiles a neighbouring core), so no tile
-  carries gas and nothing is stamped on load. Every core ticks while players
-  are connected. A hull tile that is not wall or a closed hatch is a breach;
+  carries gas and nothing is stamped on load. A core settles its air when it
+  is read. A hull tile that is not wall or a closed hatch is a breach;
   an open hatch into a docked module mixes the two ledgers. The airlock core's
   hand pump moves its air into the module next door (pump down) and back
   (pressurise), keeping 95% each way, and needs every hatch shut. A hull patch
@@ -326,8 +328,8 @@ come with phase 3, when there is something to save.
   above the breathable minimum) or a landed lander's reserve; the heater
   recharges at a powered habitat heater. Warnings come at 5 and 1 minute of
   air and at 10 minutes of heater, and the Status panel shows integrity,
-  heater and air. Hazards roll once a minute while a module or lander is
-  ticking: dust storms (10 min) blur sight on open ground and cut barren
+  heater and air. One clock rolls hazards once a minute while players are on
+  and a surface module or lander exists: dust storms (10 min) blur sight on open ground and cut barren
   solar to a fifth, cold snaps (15 min) drop the surface 35 C, solar flares
   (4 min) irradiate people on open ground (the suit blocks 60%, a module or
   lander all of it), and meteorites hole a barren-area module's hull with a

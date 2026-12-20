@@ -89,3 +89,18 @@ do the change; `attackby` adds the tools and timing. Sprites:
 - Sprites: `icons/obj/structures/airlock_panel.dmi` from
   `tests/sprites/create_airlock_panel.py`. Keycard access comes with the access
   wave.
+
+## Other air owners
+
+Habitat modules, landed landers and sealed rovers keep one
+`/datum/habitat_ledger` each and settle it the same way rooms do: nothing
+ticks, and reading the air (`habitat_core.air()`, `landed_lander.cabin()`,
+`rover_sealed.cabin()`) runs the owner's own step for the time owed. The
+ledger keeps the clock: `owed_seconds()` returns the seconds since the last
+settle (at least 2, at most 300, so an empty world never replays a backlog)
+and `owed_steps()` splits them into steps of at most 10 seconds; a step run by
+hand calls `mark_settled()`. The barren-world hazards and orbit upkeep that
+used to ride on module ticks have their own once-a-minute clock
+(`barren_hazards_clock`, `code/modules/space/surface_hazards.dm`). Frame
+submarines already settle on read (`air_step` with `last_air_step`); the
+personal submersible steps its cabin in its own vehicle tick.

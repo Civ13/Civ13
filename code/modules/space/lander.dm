@@ -30,7 +30,6 @@
 #define LANDER_CARGO_MAX 20
 #define LANDER_CONSOLE_RANGE 7
 #define LANDER_DECK_RADIUS 1
-#define LANDER_TICK_SECONDS 2
 // Seconds of power for lights, heat and air at the start.
 #define LANDER_POWER_SECONDS 10800
 #define LANDER_OXYGEN_KPA 21
@@ -824,11 +823,10 @@ var/global/list/landed_landers = list()
 /obj/structure/landed_lander/New()
 	..()
 	landed_landers |= src
-	processing_objects |= src
+	barren_hazards_clock()
 
 /obj/structure/landed_lander/Destroy()
 	landed_landers -= src
-	processing_objects -= src
 	air = null
 	return ..()
 
@@ -855,7 +853,21 @@ var/global/list/landed_landers = list()
 		air = new /datum/habitat_ledger(deck_volume())
 		if (!air.from_list(list("volume" = deck_volume(), "oxygen" = cabin_oxygen, "co2" = cabin_co2, "inert" = cabin_inert, "temperature" = cabin_temperature)))
 			air.temperature = BARREN_AMBIENT_C
+	settle_cabin()
 	return air
+
+// Nothing ticks: reading the cabin air settles it for the time since it was last read.
+/// Brings the cabin air up to date for the time owed since it was last settled.
+/obj/structure/landed_lander/proc/settle_cabin()
+	var/seconds = air.owed_seconds()
+	if (!seconds)
+		return
+	air.settling = TRUE
+	var/occupants = breathers()
+	var/steps = air.owed_steps(seconds)
+	for (var/i in 1 to steps)
+		life_support(seconds / steps, occupants)
+	air.settling = FALSE
 
 /// Copies the cabin air ledger's gas values back into the stored values.
 /obj/structure/landed_lander/proc/store_cabin()
@@ -872,16 +884,9 @@ var/global/list/landed_landers = list()
 		if (H.stat != DEAD && istype(get_turf(H), /turf/floor/lander_deck))
 			.++
 
-// Like every habitat ledger, the cabin runs only while someone is connected.
-/obj/structure/landed_lander/process()
-	if (!clients.len)
-		return
-	hazards_pulse()
-	life_support(LANDER_TICK_SECONDS, breathers())
-
-/// Runs the barren world hazard pulse for the lander's surroundings.
-/obj/structure/landed_lander/proc/hazards_pulse()
-	barren_hazards_pulse()
+/// Returns TRUE when the lander stands where the barren world hazards roll.
+/obj/structure/landed_lander/proc/rolls_hazards()
+	return TRUE
 
 // The cold outside the cabin.
 /// Returns the outside temperature around the lander.
@@ -906,6 +911,7 @@ var/global/list/landed_landers = list()
 			scrubber_reserve -= L.scrub_co2(excess)
 		L.temperature = LANDER_CABIN_C
 	store_cabin()
+	L.mark_settled()
 	return TRUE
 
 /obj/structure/landed_lander/examine(mob/user)

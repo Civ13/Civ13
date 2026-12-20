@@ -25,7 +25,6 @@
 #define HABITAT_MODULE_RADIUS 2 // core to hull ring
 #define HABITAT_MODULE_SPACING 4 // docked cores share a wall
 #define HABITAT_DOCK_RANGE 6
-#define HABITAT_TICK_SECONDS 2
 #define HABITAT_SEA_OXYGEN_KPA 21
 #define HABITAT_SEA_INERT_KPA 79
 #define HABITAT_ROOM_C 20
@@ -140,11 +139,10 @@ var/global/list/habitat_cores = list()
 /obj/structure/habitat_core/New()
 	..()
 	habitat_cores |= src
-	processing_objects |= src
+	barren_hazards_clock()
 
 /obj/structure/habitat_core/Destroy()
 	habitat_cores -= src
-	processing_objects -= src
 	deck_support_lost()
 	ledger = null
 	return ..()
@@ -161,7 +159,23 @@ var/global/list/habitat_cores = list()
 			ledger.temperature = BARREN_AMBIENT_C
 		// Water on the floor leaves less room for the air.
 		ledger.resize(pocket_volume())
+	settle_air()
 	return ledger
+
+// Nothing ticks: reading the air (a breath, a gauge, a neighbour mixing)
+// settles it for the time since it was last read, in bounded steps.
+/// Brings the module's air up to date for the time owed since it was last settled.
+/obj/structure/habitat_core/proc/settle_air()
+	var/datum/habitat_ledger/L = ledger
+	var/seconds = L.owed_seconds()
+	if (!seconds)
+		return
+	L.settling = TRUE
+	var/occupants = breathers()
+	var/steps = L.owed_steps(seconds)
+	for (var/i in 1 to steps)
+		step_air(seconds / steps, occupants)
+	L.settling = FALSE
 
 /// Copies the air ledger's gas values back into the module's stored values.
 /obj/structure/habitat_core/proc/store_air()
@@ -290,13 +304,6 @@ var/global/list/habitat_cores = list()
 			if (H.stat != DEAD && on_module(H))
 				.++
 
-/obj/structure/habitat_core/process()
-	if (!clients.len)
-		return
-	if (!submerged())
-		barren_hazards_pulse()
-	step_air(HABITAT_TICK_SECONDS, breathers())
-
 // One bounded step: breathing, leaks and cooling, then water, then plants and
 // machines, then mixing through open hatches. Under water a breach floods
 // the module instead of venting its air (habitat_water.dm).
@@ -322,6 +329,7 @@ var/global/list/habitat_cores = list()
 		L.mix_with(N.air())
 		N.store_air()
 	store_air()
+	L.mark_settled()
 	return TRUE
 
 /obj/structure/habitat_core/examine(mob/user)
