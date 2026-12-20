@@ -926,3 +926,71 @@ describe('Computer, crew programs', () => {
     expect((screen.getByRole('button', { name: 'SEND' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('Computer, uplink', () => {
+  const uplink = (shell = 'cli', extra: NonNullable<ComputerData['uplink']> = {}): ComputerData => ({ ...base, shell, programs: [...base.programs!, { id: 'uplink', name: 'Uplink', desc: 'Spend crystals on equipment.', available: 1, reason: '' }],
+    active: 'uplink', uplink: { crystals: 5, items: [
+      { id: 'knife', name: 'Folding knife', desc: 'A sharp blade that fits in a pocket.', category: 'Weapons', cost: 2, affordable: 1 },
+      { id: 'picks', name: 'Lockpick set', desc: 'Opens locked doors and lockers.', category: 'Tools', cost: 3, affordable: 1 },
+      { id: 'pistol', name: 'Compact pistol', desc: '', category: 'Weapons', cost: 6, affordable: 0 },
+      { id: 'tape', name: 'Tape', desc: 'Sticks.', cost: 1, affordable: 1 }], ...extra } });
+  it('shows the balance and the items under their categories, each with its description and cost', () => {
+    const { container } = render(<Computer {...ui(uplink())} />);
+    const page = screen.getByRole('region', { name: 'Uplink' });
+    expect(page.querySelector('.computer-uplink-balance')!.textContent).toBe('5 CRYSTALS');
+    // Categories keep the order they first arrive in; an item without one goes under Other.
+    const tables = within(page).getAllByRole('table');
+    expect(tables.map(table => table.getAttribute('aria-label'))).toEqual(['Weapons', 'Tools', 'Other']);
+    expect(Array.from(tables[0].querySelectorAll('thead th')).map(cell => cell.textContent)).toEqual(['Weapons', 'COST', 'COMMANDS']);
+    expect(Array.from(tables[0].querySelectorAll('tbody tr')).map(row => row.textContent)).toEqual(['Folding knifeA sharp blade that fits in a pocket.2BUY', 'Compact pistol6BUY']);
+    expect(tables[1].querySelector('tbody')!.textContent).toBe('Lockpick setOpens locked doors and lockers.3BUY');
+    expect(container.textContent).toContain('UPLINK');
+    cleanup();
+    render(<Computer {...ui(uplink('cli', { crystals: 1, items: [] }))} />);
+    expect(screen.getByRole('region', { name: 'Uplink' }).textContent).toContain('1 CRYSTALNOTHING FOR SALE.');
+    expect(screen.getByRole('button', { name: 'LOCK UPLINK' })).toBeTruthy();
+  });
+  it('buys an item by its id, and will not buy one that costs too much', () => {
+    const props = ui(uplink()); render(<Computer {...props} />);
+    const dear = screen.getByRole('button', { name: 'Buy Compact pistol' }) as HTMLButtonElement;
+    expect(dear.disabled).toBe(true);
+    expect(dear.closest('tr')!.className).toBe('computer-dim');
+    fireEvent.click(dear);
+    expect(props.act).not.toHaveBeenCalled();
+    const cheap = screen.getByRole('button', { name: 'Buy Folding knife' }) as HTMLButtonElement;
+    expect(cheap.disabled).toBe(false);
+    expect(cheap.closest('tr')!.className).toBe('');
+    fireEvent.click(cheap);
+    expect(props.act).toHaveBeenCalledTimes(1);
+    expect(props.act).toHaveBeenCalledWith('uplink_buy', { value: 'knife' });
+  });
+  it('shows the server reply as the status line', () => {
+    render(<Computer {...ui({ ...uplink(), status: 'Bought Folding knife for 2 crystals.' })} />);
+    expect(screen.getByRole('status').textContent).toBe('* Bought Folding knife for 2 crystals.');
+  });
+  it('locks the uplink, and goes home', () => {
+    const props = ui(uplink()); render(<Computer {...props} />);
+    press('LOCK UPLINK');
+    expect(props.act).toHaveBeenCalledWith('uplink_lock', { value: 1 });
+    press('HOME');
+    expect(props.act).toHaveBeenCalledWith('home', { value: 1 });
+  });
+  it('shows the uplink under its name on the desktop and the phone, with its own icon', () => {
+    render(<Computer {...ui(uplink('desktop'))} />);
+    const frame = screen.getByRole('region', { name: 'Uplink window' });
+    expect(frame.querySelector('.computer-uplink-balance')!.textContent).toBe('5 crystals');
+    expect(Array.from(frame.querySelectorAll('table')[0].querySelectorAll('thead th')).map(cell => cell.textContent)).toEqual(['Weapons', 'Cost', 'Commands']);
+    expect(within(frame).getByRole('button', { name: 'Lock uplink' })).toBeTruthy();
+    cleanup();
+    render(<Computer {...ui(uplink('mobile'))} />);
+    expect(within(screen.getByRole('region', { name: 'Uplink app' })).getAllByRole('table')).toHaveLength(3);
+    cleanup();
+    render(<Computer {...ui({ ...uplink('desktop'), active: '', uplink: null })} />);
+    expect(document.querySelector('.computer-glyph--uplink')).toBeTruthy();
+  });
+  it('disables buying and locking when the window is read-only', () => {
+    render(<Computer {...ui(uplink(), false)} />);
+    expect((screen.getByRole('button', { name: 'Buy Folding knife' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'LOCK UPLINK' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

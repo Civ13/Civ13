@@ -501,6 +501,24 @@ for (const [slug, snapshot, title, size] of [['computer', computer, 'Minicompute
   add(`${slug}-messenger`, 'computer.tmpl', { ...crewed, active: 'messenger', status: 'Message sent to Mira Vale.', messenger }, title, size);
 }
 add('computer-mobile-messenger-guest', 'computer.tmpl', { ...phone, programs: [...(phone.programs ?? []), ...crewPrograms], active: 'messenger', messenger: { me: null, contacts: [], messages: [], max_chars: 300 } }, 'Smartphone', phoneSize);
+// The traitor uplink of a Station Crew round, in each shell: 9 crystals, so the dearest items cannot be bought.
+const uplinkItems: [string, string, string, string, number][] = [
+  ['pistol', 'Compact pistol', 'A small handgun with one loaded magazine.', 'Weapons', 6],
+  ['knife', 'Folding knife', 'A sharp blade that fits in a pocket.', 'Weapons', 2],
+  ['garrote', 'Garrote', 'A wire for a quiet attack from behind.', 'Weapons', 4],
+  ['charge', 'Breaching charge', 'Blows a hole in a wall or a door.', 'Weapons', 10],
+  ['id', 'Blank ID card', 'Takes any name and post you write on it.', 'Stealth', 3],
+  ['mask', 'Voice mask', 'Hides your face and changes your voice.', 'Stealth', 4],
+  ['suit', 'Quiet shoes', 'Your steps make no sound.', 'Stealth', 2],
+  ['cloak', 'Cloaking belt', 'Makes you hard to see while you stand still.', 'Stealth', 12],
+  ['picks', 'Lockpick set', 'Opens locked doors and lockers.', 'Tools', 3],
+  ['cutter', 'Insulated cutters', 'Cuts live wires safely.', 'Tools', 1],
+  ['jammer', 'Radio jammer', 'Blocks radios near you for a short time.', 'Tools', 5],
+];
+const uplink: ComputerData['uplink'] = { crystals: 9, items: uplinkItems.map(([id, name, desc, category, cost]) => ({ id, name, desc, category, cost, affordable: cost <= 9 ? 1 : 0 })) };
+const uplinkProgram = { id: 'uplink', name: 'Uplink', desc: 'Spend crystals on equipment.', available: 1, reason: '' };
+for (const [slug, snapshot, title, size] of [['computer', computer, 'Minicomputer', undefined], ['computer-desktop', desktop, 'Desktop computer', desk], ['computer-mobile', phone, 'Smartphone', phoneSize]] as const)
+  add(`${slug}-uplink`, 'computer.tmpl', { ...snapshot, programs: [...(snapshot.programs ?? []), ...crewPrograms, uplinkProgram], active: 'uplink', status: 'Bought Folding knife for 2 crystals.', uplink }, title, size);
 // Body Status: a well-fed settler, and one who is hungry, short of vitamins and needs the privy.
 const bodyGroup = (name: string, value: number, level: string, trend: string, sources: string) => ({ name, value, max: 150, adequate: 40, plenty: 100, level, trend, sources });
 const bodyMarks = { low: 2000, lean: 4000, healthy: 8000, set_point: 15000 };

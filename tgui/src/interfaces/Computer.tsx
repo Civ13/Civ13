@@ -1,5 +1,5 @@
 import { type ComponentType, createContext, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction, useContext, useEffect, useRef, useState } from 'react';
-import type { ComputerBoard, ComputerChat, ComputerData, ComputerDirectory, ComputerFactory, ComputerFile, ComputerFiles, ComputerMail, ComputerManifestDepartment, ComputerMarket, ComputerMessenger, ComputerNet, ComputerRegistry, ComputerSmartHome, ComputerWeb } from '../data';
+import type { ComputerBoard, ComputerChat, ComputerData, ComputerDirectory, ComputerFactory, ComputerFile, ComputerFiles, ComputerMail, ComputerManifestDepartment, ComputerMarket, ComputerMessenger, ComputerNet, ComputerRegistry, ComputerSmartHome, ComputerUplink, ComputerWeb } from '../data';
 import type { Params, ScreenProps } from '../types';
 import { list, str } from './common';
 
@@ -129,7 +129,7 @@ type Hold = (open: boolean) => void;
 type Program<T> = { ui: UI; say: Say; hold: Hold } & T;
 const LAN_TITLES: Record<string, string> = { net: 'NETWORK', mail: 'MAIL', chat: 'CHAT', board: 'BOARD', factory: 'FACTORY', dir: 'DIRECTORY', web: 'BROWSER', market: 'MARKET', registry: 'REGISTRY', smarthome: 'SMART HOME' };
 // The crew programs of a round map with a crew. They need no network, so they are not in the table above.
-const CREW_TITLES: Record<string, string> = { manifest: 'CREW MANIFEST', messenger: 'MESSENGER' };
+const CREW_TITLES: Record<string, string> = { manifest: 'CREW MANIFEST', messenger: 'MESSENGER', uplink: 'UPLINK' };
 const PROGRAM_TITLES: Record<string, string> = { ...LAN_TITLES, ...CREW_TITLES };
 // While a form or the chat line is on the screen the typed command line steps aside, so there is one place to type.
 function useHold(hold: Hold) { useEffect(() => { hold(true); return () => hold(false); }, [hold]); }
@@ -653,12 +653,34 @@ function Messenger({ ui, say, hold, messenger }: Program<{ messenger: ComputerMe
     : <><p>Only crew members can send messages.</p><Prompt><Cmd ui={ui} action="home">HOME</Cmd></Prompt></>}
   </section>;
 }
+// ---- Uplink: the program a traitor's code opens on this computer in a Station Crew round ----
+// Items stand under their category, in the order the server sends them. The category heads its table's first column;
+// the phone hides table heads, so there the caption shows it instead. uplink_buy's reply comes back in status.
+function Uplink({ ui, uplink }: { ui: UI; uplink: ComputerUplink }) {
+  const desk = useContext(Desk), items = list(uplink.items), crystals = Number(uplink.crystals) || 0, unit = crystals === 1 ? 'crystal' : 'crystals';
+  const categories = [...new Set(items.map(item => str(item.category) || 'Other'))];
+  return <section aria-label="Uplink">
+    {!desk && <p>UPLINK</p>}
+    <p className="computer-uplink-balance"><strong>{crystals}</strong> {desk ? unit : unit.toUpperCase()}</p>
+    {categories.length ? categories.map(category => <table key={category} className="computer-table computer-uplink-items" aria-label={category}>
+      <caption>{category}</caption>
+      <thead><tr><th scope="col">{category}</th><Th num>COST</Th><Th>COMMANDS</Th></tr></thead>
+      <tbody>{items.filter(item => (str(item.category) || 'Other') === category).map((item, i) => { const name = str(item.name) || 'UNNAMED', can = on(item.affordable); return <tr key={`${item.id}:${i}`} className={can ? undefined : 'computer-dim'}>
+        <th scope="row">{name}{str(item.desc) ? <div className="computer-message">{str(item.desc)}</div> : null}</th>
+        <td className="computer-num">{Number(item.cost) || 0}</td>
+        <td><Cmd ui={ui} action="uplink_buy" value={str(item.id)} label={`Buy ${name}`} disabled={!can}>BUY</Cmd></td></tr>; })}</tbody>
+    </table>)
+    : <p><U>NOTHING FOR SALE.</U></p>}
+    <Prompt><Cmd ui={ui} action="uplink_lock">LOCK UPLINK</Cmd><Cmd ui={ui} action="home">HOME</Cmd></Prompt>
+  </section>;
+}
 // The active crew program, or nothing when it is not one of them.
 function Crew({ ui, say, hold }: { ui: UI; say: Say; hold: Hold }) {
   const { data } = ui;
   const active = str(data.active);
   if (active === 'manifest' && data.manifest) return <Manifest ui={ui} departments={list(data.manifest)} />;
   if (active === 'messenger' && data.messenger) return <Messenger ui={ui} say={say} hold={hold} messenger={data.messenger} />;
+  if (active === 'uplink' && data.uplink) return <Uplink ui={ui} uplink={data.uplink} />;
   return null;
 }
 // The active network program, the fault that keeps this machine off the network, or nothing when it is not one of them.
@@ -786,6 +808,7 @@ const GLYPHS: Record<string, string> = {
   smarthome: 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6',
   manifest: 'M3 5h18v14H3zM7 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 16c0-3 6-3 6 0M15 10h3M15 14h3',
   messenger: 'M3 11l18-8-7 18-3-7zM11 14l10-11',
+  uplink: 'M12 21v-8M8 9a4 4 0 0 1 8 0M4.5 9a7.5 7.5 0 0 1 15 0M12 9h.01',
   hardware: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
   window: 'M3 5h18v14H3zM3 9h18',
 };
