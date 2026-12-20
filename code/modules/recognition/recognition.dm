@@ -385,6 +385,7 @@
 	var/list/board = case_board_clean(case_board)
 	if (board)
 		P["case_board"] = board
+	relationships_travel_pack(P) // relationships.dm: bonds, grudges and a spouse travel too
 
 /// Restores the identity token and memory of people from a travel payload. Cleaned, never refused.
 /mob/living/human/proc/region_travel_restore_recognition(list/P)
@@ -396,6 +397,7 @@
 	acquaintances = acquaintances_clean(P["acquaintances"])
 	remembered_things = remembered_things_clean(P["remembered_things"])
 	case_board = case_board_clean(P["case_board"]) // evidence_mfd.dm
+	relationships_travel_restore(P) // relationships.dm
 
 /// Returns how a speaker is named on a spoken line this mob hears: by face when seen, else by voice; a masked voice they know is named.
 /mob/proc/recognition_speaker_name(mob/living/human/H)

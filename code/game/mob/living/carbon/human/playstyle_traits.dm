@@ -298,6 +298,8 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 	. = ..()
 	if (istext(message) && dd_hassuffix(trim(message), "!") && !werewolf && !gorillaman)
 		rally_shout()
+	if (!werewolf && !gorillaman)
+		relationship_spoke(message) // relationships.dm: talking grows bonds
 
 // A shout lifts the spirits of friendly people who hear it.
 /// Lifts the mood of friendly listeners in earshot when a mob with a rallying voice shouts.

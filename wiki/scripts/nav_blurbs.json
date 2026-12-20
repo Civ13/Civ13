@@ -178,6 +178,7 @@
     "Games.md": "Games with similar mechanics or settings that inspired Civ13.",
     "developers/Mapping.md": "For map makers: areas, z-levels, roofs, arrivals and save compatibility.",
     "developers/Storeys_Conversion.md": "For map makers: draw upper floors as z-levels, then fold them into storeys with the converter.",
-    "developers/Civ13_MCP.md": "For developers: the local MCP server for reading and searching the Civ13 source."
+    "developers/Civ13_MCP.md": "For developers: the local MCP server for reading and searching the Civ13 source.",
+    "guides/Guide_to_Friends_and_Grudges.md": "How friendships, grudges and marriage grow from talking, and how they move your mood."
   }
 }

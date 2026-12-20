@@ -27,6 +27,7 @@
 	if (leisure_company_awake(dealer, target))
 		dealer.need_note_company() // needs_focus.dm
 		target.need_note_company()
+		relationship_chat(dealer, target, LEISURE_DRINK_COMPANY) // relationships.dm: a game is a talk
 
 // A pass between two players is a game for both.
 /// Has kicker and receiver play football, improving both moods. Returns TRUE if it counted.
@@ -54,6 +55,7 @@
 			. = mood_leisure("a drink in company", LEISURE_DRINK, LEISURE_DRINK_GAP)
 			if (.)
 				need_note_company() // needs_focus.dm
+				relationship_chat(src, H, LEISURE_DRINK_COMPANY) // relationships.dm: a shared drink is a talk
 			return .
 	return FALSE
 

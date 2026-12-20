@@ -318,6 +318,7 @@
 	var/focus = need_focus() // needs_focus.dm: a distracted character settles lower
 	if (focus < FOCUS_NEUTRAL)
 		parts["having unmet needs"] = -LIVING_NEEDS
+	relationship_mood_parts(parts) // relationships.dm: friends nearby, grief
 
 #undef LIVING_BED
 #undef LIVING_BEDROLL

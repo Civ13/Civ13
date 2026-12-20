@@ -126,6 +126,7 @@ WIKI_GUIDES = {
     'guides/Guide_to_Poisons.md': 'poison poisons poisoned venom antivenom hemlock wolfsbane aconite nightshade foxglove death cap curare strychnine arsenic cyanide rat coating coated blade arrow dart antidote swab residue spores snake hook snake box milk milking terrarium frog frogs castor ricin',
     'guides/Guide_to_Combat.md': 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort',
     'guides/Guide_to_Laws_and_Courts.md': 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness',
+    'guides/Guide_to_Friends_and_Grudges.md': 'friend friends friendship grudge grudges relationship relationships bond talk acquaintance kindred spirit marry marriage spouse proposal grief grieving tavern',
     'guides/Guide_to_Knowing_People.md': 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record',
     'guides/Guide_to_Criminal_Investigation.md': 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register',
     'guides/Guide_to_Communications.md': 'communications radio transmit signal signals flags semaphore heliograph lamp morse',
