@@ -142,7 +142,14 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 			if (storey_from_hide_level(FD.invisibility))
 				trims++
 		require(trims > 1000, "floor trims kept on storeys: [trims]")
-		pass("storeys", list("pieces" = length(loft_pieces), "hall_tiles" = halls, "storey_trims" = trims))
+		// Each storey's rooms keep their own names (room_descriptions.dm), not Deck 1's areas under them.
+		var/list/named = list()
+		for (var/obj/structure/room_description/D in world)
+			if (D.room_storey && room_name_of(D, D.room_storey) == D.room_name)
+				named["[D.room_storey]"] = (named["[D.room_storey]"] || 0) + 1
+		for (var/s in 1 to 4)
+			require(named["[s]"] >= 20, "rooms named on storey [s]: [named["[s]"] || 0]")
+		pass("storeys", list("pieces" = length(loft_pieces), "hall_tiles" = halls, "storey_trims" = trims, "named_rooms" = named))
 		mark("shift")
 		wait_for(src, "shift_running", 600, "the shift never started")
 		var/datum/station_shift/S = station_shift()

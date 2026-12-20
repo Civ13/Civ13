@@ -762,6 +762,23 @@ class Level:
         faults = self.easement_faults()
         if faults:
             raise SystemExit(f"z{self.z}: {len(faults)} easement fault(s):\n  " + "\n  ".join(faults))
+        # 8c. a room name for Look Around on every storey (room_descriptions.dm): the folded
+        # map keeps Deck 1's areas under every storey, so upper rooms carry their name here.
+        self.room_marks = {}
+        done = set()
+        for c, k in sorted(self.kind.items()):
+            if k != "floor" or c in done or self.area[c].endswith(" shaft"):
+                continue
+            part, queue = {c}, deque([c])
+            while queue:
+                x, y = queue.popleft()
+                for dx, dy in n4:
+                    o = (x + dx, y + dy)
+                    if o not in part and self.kind.get(o) == "floor" and self.area.get(o) == self.area[c]:
+                        part.add(o)
+                        queue.append(o)
+            done |= part
+            self.room_marks[min(part, key=lambda t: (-t[1], t[0]))] = self.area[c]
         # 9. every room is reachable on foot
         seen, queue = {start}, deque([start])
         if not self.walkable(*start):
@@ -804,6 +821,8 @@ class Level:
             objs = self.out.get((x, y), [])
             return ",".join([_fmt(o) for o in objs] + [SPACE, SPACE_AREA])
         objs = [_fmt(o, self.z - 1) for o in self.objs.get((x, y), []) if o[0] != "_"]
+        if (x, y) in self.room_marks:
+            objs.append(f'{ROOM_MARK}{{room_name = "{self.room_marks[x, y]}"; room_storey = {self.z - 1}}}')
         return ",".join(objs + [self.turf[x, y], f'{ROOM_AREA}{{name = "{self.area[x, y]}"}}'])
 
 
@@ -813,6 +832,10 @@ STOREY_MARKS = {"jl"}
 # Wild plants need the ground and cannot be storey fittings: over Deck 1 the
 # greenery is potted plants and flower beds.
 STOREY_SWAPS = {"bigplant": "plant", "fern": "plant", "tree": "plant", "cherry": "plant", "flowers": "flowerbed"}
+
+
+# A room's name for Look Around, one per room on each level (room_descriptions.dm).
+ROOM_MARK = "/obj/structure/room_description"
 
 
 def _fmt(o, storey=0):
