@@ -157,6 +157,7 @@
 	else if (!was_stowed && is_stowed())
 		A.joints_out = max(0, A.joints_out - 1)
 		joint_closed(A, leaf)
+	joint_moved(A, leaf)
 	for (var/obj/structure/vehicleparts/frame/F in leaf)
 		F.update_icon()
 	A.add_transporting(FALSE)
@@ -188,6 +189,10 @@
 
 /// Called after the joint returns to its stowed position. Kinds override.
 /obj/structure/vehicle_joint/proc/joint_closed(obj/structure/vehicleparts/axis/A, list/leaf)
+	return
+
+/// Called after every move, once the frames stand in their new places. Kinds override.
+/obj/structure/vehicle_joint/proc/joint_moved(obj/structure/vehicleparts/axis/A, list/leaf)
 	return
 
 /// Returns the words for moving to pos, such as "Lower it".
@@ -222,7 +227,7 @@
 /obj/structure/vehicle_joint/vehicle_group_apply(function, on)
 	if (isnull(on))
 		on = is_stowed()
-	var/pos = on ? positions[2] : positions[1]
+	var/pos = on ? positions[positions.len] : positions[1]
 	return !move_to(pos)
 
 // ---- The hinge ----
@@ -293,4 +298,126 @@
 			F.vars["w_[side]"] = F.joint_wall
 		F.joint_wall = null
 
+// ---- The piston ----
+// An extending gangway: its own frame on the vehicle's edge slides straight
+// out 1 to 3 tiles on a rack, and a deck runs out behind it so people can
+// walk across, over water too. Ladders, outriggers and boarding bridges.
+
+#define PISTON_REACH 3
+
+/obj/covers/repairedfloor/rope/boarding/gangplank/vehicle_boom
+	name = "gangway deck"
+	desc = "The deck of a vehicle's extending gangway. Draw the gangway in at its winch."
+
+/obj/structure/vehicle_joint/piston
+	name = "extending gangway"
+	desc = "A rack-and-pinion gangway with a winch. Fitted to a frame on a vehicle's edge, it runs that frame straight out up to three tiles, with a deck behind it to walk across."
+	positions = list("drawn in", "out 1 tile", "out 2 tiles", "out 3 tiles")
+	position = "drawn in"
+
+/obj/structure/vehicle_joint/piston/move_words(pos)
+	return pos == positions[1] ? "Draw it in" : "Run it [pos]"
+
+/// Returns how many tiles out position pos stands.
+/obj/structure/vehicle_joint/piston/proc/reach_of(pos)
+	return max(0, positions.Find(pos) - 1)
+
+/// Returns the world direction the gangway runs out toward: an outer side of its frame, the front first.
+/obj/structure/vehicle_joint/piston/proc/run_dir(obj/structure/vehicleparts/axis/A)
+	var/obj/structure/vehicleparts/frame/H = joint_frame()
+	if (!A || !H)
+		return 0
+	for (var/d in list(A.dir, turn(A.dir, 90), turn(A.dir, -90), turn(A.dir, 180)))
+		if (!vehicle_joint_frame_at(A, get_step(H, d)))
+			return d
+	return 0
+
+/obj/structure/vehicle_joint/piston/leaf_frames(obj/structure/vehicleparts/axis/A)
+	. = list()
+	var/obj/structure/vehicleparts/frame/H = joint_frame()
+	if (!H)
+		return
+	if (is_stowed())
+		side_dir = run_dir(A)
+	if (side_dir)
+		. += H
+
+/// Returns the tile n steps from T toward d.
+/proc/vehicle_joint_step(turf/T, d, n)
+	for (var/i in 1 to abs(n))
+		if (!T)
+			return null
+		T = get_step(T, n > 0 ? d : turn(d, 180))
+	return T
+
+/obj/structure/vehicle_joint/piston/leaf_target(obj/structure/vehicleparts/frame/F, pos)
+	if (!side_dir)
+		return get_turf(F)
+	return vehicle_joint_step(get_turf(F), side_dir, reach_of(pos) - reach_of(position))
+
+/// Returns the tiles from the vehicle's edge out to (not including) the gangway's frame when it stands reach tiles out.
+/obj/structure/vehicle_joint/piston/proc/deck_tiles(turf/end, reach)
+	. = list()
+	var/turf/T = end
+	for (var/i in 1 to reach)
+		T = get_step(T, turn(side_dir, 180))
+		if (!T)
+			break
+		. += T
+
+/obj/structure/vehicle_joint/piston/sweep_refusal(obj/structure/vehicleparts/axis/A, list/leaf, pos)
+	. = ..()
+	if (.)
+		return
+	var/obj/structure/vehicleparts/frame/H = joint_frame()
+	if (!H)
+		return
+	var/turf/end = leaf_target(H, pos)
+	for (var/turf/T in deck_tiles(end, reach_of(pos)))
+		if (T == get_turf(H))
+			continue
+		if (T.density)
+			return "\the [T] is in the way"
+		for (var/atom/movable/M in T)
+			if (M.density && !istype(M, /obj/effect/pseudovehicle))
+				return "\the [M] is in the way"
+			if (istype(M, /obj/structure/vehicleparts/frame))
+				return "\the [M] is in the way"
+
+/obj/structure/vehicle_joint/piston/joint_moved(obj/structure/vehicleparts/axis/A, list/leaf)
+	var/obj/structure/vehicleparts/frame/H = joint_frame()
+	if (!H || !side_dir)
+		return
+	// Take up the old deck, out to the longest reach, and lay the new one.
+	var/turf/T = get_turf(H)
+	for (var/obj/covers/repairedfloor/rope/boarding/gangplank/vehicle_boom/D in T)
+		qdel(D)
+	for (var/i in 1 to PISTON_REACH * 2)
+		T = get_step(T, turn(side_dir, 180))
+		if (!T)
+			break
+		for (var/obj/covers/repairedfloor/rope/boarding/gangplank/vehicle_boom/D in T)
+			qdel(D)
+	T = get_turf(H)
+	for (var/i in 1 to PISTON_REACH)
+		T = get_step(T, side_dir)
+		if (!T)
+			break
+		for (var/obj/covers/repairedfloor/rope/boarding/gangplank/vehicle_boom/D in T)
+			qdel(D)
+	for (var/turf/D in deck_tiles(get_turf(H), reach_of(position)))
+		new /obj/covers/repairedfloor/rope/boarding/gangplank/vehicle_boom(D)
+
+/// Returns the gangway decks laid out behind this gangway's frame.
+/obj/structure/vehicle_joint/piston/proc/decks()
+	. = list()
+	var/obj/structure/vehicleparts/frame/H = joint_frame()
+	if (!H || !side_dir)
+		return
+	for (var/turf/T in deck_tiles(get_turf(H), reach_of(position)))
+		for (var/obj/covers/repairedfloor/rope/boarding/gangplank/vehicle_boom/D in T)
+			if (!QDELETED(D))
+				. += D
+
+#undef PISTON_REACH
 #undef JOINT_HAND_TIME
