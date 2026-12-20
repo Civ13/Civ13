@@ -28,6 +28,19 @@ var/global/list/turn_swing_uprights = null
 #define TURN_SWING_STEP 30
 #define TURN_SWING_FINE_STEP 15
 
+/mob
+	var/tmp/craft_drawn_until = 0 // world.time a craft's turn or slide draws this body (and its camera) moving with her: its own step drawing runs alongside till then.
+
+/// Notes that a craft draws M (a mob, and its camera) swinging or sliding with her for time.
+/proc/craft_drawing_mob(atom/M, time)
+	if (ismob(M))
+		var/mob/rider = M
+		rider.craft_drawn_until = max(rider.craft_drawn_until, world.time + time)
+
+/// The animate() flags for this body's own step drawing: while a craft draws it swinging round with her a step's animation would cut that swing off and the body would jump to where the turn left it, so the step runs alongside.
+/mob/proc/own_step_animate_flags()
+	return world.time < craft_drawn_until ? ANIMATION_PARALLEL : 0
+
 // Tenths of a second a turn of a body this many tiles across is shown swinging round. The
 // far corners of a big body travel further, so it swings a little longer.
 /// Returns how long a turn swing takes for a hull of the given span.
@@ -115,6 +128,7 @@ var/global/list/turn_swing_uprights = null
 	var/rest_x = M.pixel_x
 	var/rest_y = M.pixel_y
 	var/matrix/rest_t = turned ? matrix(M.transform) : null
+	craft_drawing_mob(M, time)
 	for (var/k = 0, k <= steps, k++)
 		var/list/at = turn_swing_offset(rx, ry, -angle * (steps - k) / steps)
 		var/to_x = rest_x + round(at[1] * world.icon_size, 1)
@@ -291,6 +305,7 @@ var/global/list/turn_swing_uprights = null
 	T.Turn(angle)
 	if (turn_swing_uprights)
 		turn_swing_uprights[M] = angle
+	craft_drawing_mob(M, time)
 	animate(M, transform = T, time = 0, flags = ANIMATION_PARALLEL)
 	// Back in the same pieces and easing as the swing, so it stays upright the whole way and does not rock.
 	var/steps = turn_swing_steps(angle, span)

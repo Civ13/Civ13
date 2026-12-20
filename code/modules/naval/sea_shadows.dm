@@ -28,6 +28,7 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 // The darkest a mast's shadow gets, under a high sun, and how much of that a low sun's long shadow keeps (as a bush's, sun_shadows.dm).
 #define SUN_MAST_SHADOW_ALPHA 150
 #define SUN_MAST_SHADOW_LOW 0.7
+#define SUN_MAST_SHADOW_FADE 5 // deciseconds a mast's shadow takes to come back after her quarter-turn swing
 
 /obj/structure/vehicleparts/movement/sail
 	var/tmp/obj/effect/sun_tree_shadow/sun_shadow_shown = null
@@ -81,6 +82,11 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 		holder.vis_contents += want
 		sun_shadow_shown = want
 		sun_shadow_holder = holder
+		// Back after her swing: it fades in rather than lying across her deck all at once.
+		if (sun_shadow_swing_until && world.time - sun_shadow_swing_until <= SUN_MAST_SHADOW_FADE)
+			var/full = want.alpha
+			want.alpha = 0
+			animate(want, alpha = full, time = SUN_MAST_SHADOW_FADE)
 	return TRUE
 
 /// Returns the shadow I drawn over a ship's deck frames instead of on the ground under them.
@@ -185,3 +191,4 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 #undef SUN_MAST_DECK_SHADOW_LAYER
 #undef SUN_MAST_SHADOW_ALPHA
 #undef SUN_MAST_SHADOW_LOW
+#undef SUN_MAST_SHADOW_FADE

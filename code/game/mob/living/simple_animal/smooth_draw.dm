@@ -50,7 +50,7 @@
 	npc_smooth_from_y = lag_y
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
-	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
 
 /// Draws one free movement pulse of dx, dy pixels, pulses spaced by spacing.
 /mob/living/simple_animal/proc/npc_smooth_pulse(dx, dy, spacing)

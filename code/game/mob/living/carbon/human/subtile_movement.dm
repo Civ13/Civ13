@@ -201,7 +201,9 @@
 	// in Dream Seeker 516.1693 with tests/human_subtile/glide_probe).
 	pixel_w = draw_x
 	pixel_z = draw_y
-	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	// A craft's turn drawing the body round with her is not cut off (craft/turn_swing.dm).
+	var/flags = own_step_animate_flags()
+	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = flags)
 	// A ridden mount was just moved to the rider's exact spot by
 	// human_subtile_mount_follow. Drawn raw, it jumped each server tick while
 	// the rider glided, and shifted 0-7px against the rider in a sawtooth
@@ -216,7 +218,7 @@
 	if (C && C.eye == src && !shakecamera)
 		C.pixel_w = draw_x
 		C.pixel_z = draw_y
-		animate(C, pixel_w = 0, pixel_z = 0, time = time)
+		animate(C, pixel_w = 0, pixel_z = 0, time = time, flags = flags)
 
 // A whole-tile step drawn as a slide, for bodies with no client (agent and
 // NPC walking). Dream Seeker 516.1693 does not glide whole-tile steps at all
@@ -276,7 +278,7 @@
 	time += HUMAN_TILE_SLIDE_BUFFER * world.tick_lag
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
-	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
 	// The following camera's redraw (human_tile_follow_resync) reads the same slide.
 	human_tile_slide_start = world.time
 	human_tile_slide_start_tod = world.timeofday
@@ -313,7 +315,7 @@
 	var/left = left_time / human_tile_slide_time
 	pixel_w = round(-human_tile_slide_dx * left, 0.01)
 	pixel_z = round(-human_tile_slide_dy * left, 0.01)
-	animate(src, pixel_w = 0, pixel_z = 0, time = left_time)
+	animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())
 
 /// The clients whose camera follows this clientless body.
 /mob/living/human/proc/human_tile_followers()

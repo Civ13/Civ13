@@ -259,6 +259,8 @@ var/naval_runtime_error = FALSE
 		swing_wait = max(swing_wait, SM.sun_shadow_swing_until - world.time)
 	sun_tree_angles = had_sun
 	naval_check(masts_seen && !shadows_mid && swing_wait > 0, "no mast shadow is drawn turning with the mast while she swings ([shadows_mid] shown, held [swing_wait] ds)")
+	// A step he takes while she swings him round is drawn alongside the swing: replacing it would show him at once where the turn left him, tiles from where he is drawn.
+	naval_check(lookout.own_step_animate_flags() == ANIMATION_PARALLEL && lookout.craft_drawn_until > world.time, "a lookout's own step drawing runs alongside her swing instead of cutting it off ([lookout.own_step_animate_flags()], [lookout.craft_drawn_until - world.time] ds left)")
 	naval_check(masts_seen && !masts_kept, "on a view turning with her, her mast turns with her floor and is not held upright ([masts_kept] of [masts_seen] held)")
 	turn_swing_uprights = null
 	map.camera_alignment = had_alignment
