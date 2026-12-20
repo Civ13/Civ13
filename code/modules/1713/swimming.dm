@@ -155,8 +155,11 @@
 
 // The step cost of water F for this person, footwear included.
 /mob/living/human/proc/water_step_delay(turf/floor/F)
+	// On a deck, bridge or walkway over the water: an ordinary step on the planks, not a wade or a swim.
+	if (F.iscovered())
+		return 0
 	// Wading a low-water ford (flood_fords.dm).
-	if (!F.iscovered() && river_ford_at(F))
+	if (river_ford_at(F))
 		return river_ford_step_delay() * footwear_terrain_mult(src, "wade")
 	. = F.move_delay * footwear_terrain_mult(src, "wade")
 	if (swim_skill_applies(F))

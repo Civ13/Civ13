@@ -120,7 +120,7 @@
 		ground_label = "a flooded trench"
 		ground = 2.5 * footwear_terrain_mult(src, "wade")
 	movement_check_add(., ground_label, ground)
-	if (!crab && F.move_delay)
+	if (!crab && F.move_delay && !(istype(F, /turf/floor/beach/water) && F.iscovered()))
 		if (swim_skill_applies(F))
 			movement_check_add(., "swimming through [F.name] (swimming skill [round(swimming_skill())])", water_step_delay(F))
 		else if (!F.iscovered() && river_ford_at(F))
