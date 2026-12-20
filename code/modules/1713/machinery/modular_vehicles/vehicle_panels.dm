@@ -181,10 +181,12 @@
 		return
 	var/list/step = drum_steps[index]
 	var/gap = step[3] * 10
-	if (gap <= 0)
+	// Only the first step plays at once; later steps wait at least a tick, so
+	// drums that start each other never play a whole chain in one call.
+	if (gap <= 0 && index == 1)
 		play_step(index)
 	else
-		addtimer(CALLBACK(src, PROC_REF(play_step), index), gap)
+		addtimer(CALLBACK(src, PROC_REF(play_step), index), max(1, gap))
 
 /// Plays step index and queues the next one.
 /obj/structure/vehicle_lever_board/cam_drum/proc/play_step(index)
@@ -310,13 +312,19 @@
 				if (!F.has_hand_door())
 					continue
 				for (var/mob/living/human/H in range(1, F))
-					if (H.stat != DEAD && !vehicle_axis_at(get_turf(H)))
+					if (H.stat != DEAD && vehicle_axis_at(get_turf(H)) != A)
 						return TRUE
 			return FALSE
 		if ("someone near")
-			for (var/mob/living/human/H in range(RELAY_NEAR_RANGE, src))
-				if (H.stat != DEAD && vehicle_axis_at(get_turf(H)) != A)
-					return TRUE
+			// Measured from every frame, so the panel's place aboard does not matter.
+			var/list/seen = list()
+			for (var/obj/structure/vehicleparts/frame/F in A.components)
+				for (var/mob/living/human/H in range(RELAY_NEAR_RANGE, get_turf(F)))
+					if (seen[H])
+						continue
+					seen[H] = TRUE
+					if (H.stat != DEAD && vehicle_axis_at(get_turf(H)) != A)
+						return TRUE
 			return FALSE
 	return FALSE
 

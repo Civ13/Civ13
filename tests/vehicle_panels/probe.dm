@@ -47,6 +47,13 @@ var/panel_runtime_error = FALSE
 	panel_check(A.vehicle_group_set("doors", TRUE) == 1 && F.doors_open(), "a group can be set open")
 	panel_check(A.vehicle_group_set("doors", TRUE) == 0, "setting it open again moves nothing")
 	panel_check(A.vehicle_group_set("doors", FALSE) == 1 && !F.doors_open(), "and set shut")
+	var/obj/structure/mechanism_relay/MR = new(locate(8, 9, 1))
+	MR.closed = FALSE
+	MR.toggle_vehicle_group("relays", "work")
+	panel_check(A.vehicle_group_set("relays", FALSE) == 0 && !MR.closed, "setting an open relay off leaves it open")
+	panel_check(A.vehicle_group_set("relays", TRUE) == 1 && MR.closed, "setting it on closes it")
+	panel_check(A.vehicle_group_set("relays", TRUE) == 0 && MR.closed, "and setting it on again leaves it closed")
+	qdel(MR)
 
 	// The cam board.
 	var/obj/structure/vehicle_lever_board/cam_drum/C = new(locate(8, 8, 1))
