@@ -67,6 +67,13 @@ var/global/list/sun_mast_deck_shadows // lazy: ground shadow = the same shadow d
 		D = new /obj/effect/sun_tree_shadow(null)
 		D.appearance = I.appearance
 		D.layer = SUN_MAST_DECK_SHADOW_LAYER
+		// Its light pool is an overlay with a layer of its own: raise it with the shadow, or the frames cover it.
+		D.overlays.Cut()
+		for (var/O in I.overlays)
+			var/image/P = new
+			P.appearance = O
+			P.layer = SUN_MAST_DECK_SHADOW_LAYER
+			D.overlays += P
 		sun_mast_deck_shadows[I] = D
 	return D
 

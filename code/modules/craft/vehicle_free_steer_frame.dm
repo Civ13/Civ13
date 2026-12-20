@@ -218,6 +218,12 @@ var/global/list/steer_drawn_axes = null
 /obj/structure/vehicleparts/axis/proc/steer_turns_with_floor(atom/movable/A)
 	return vehicle_turns_with_floor(A)
 
+/// After a thing taken off the deck got its own transform back: an item picked up mid-tilt was put in its slot turned, so its slot scale is laid again.
+/proc/vehicle_tilt_let_go(atom/movable/A)
+	if (istype(A, /obj/item) && istype(A.loc, /mob/living/human))
+		var/mob/living/human/H = A.loc
+		H.sync_inventory_screen_locs()
+
 /// Returns TRUE for a thing aboard a vehicle or hull that is drawn turned with the floor under it as she turns: objects, but not people or guns that aim by their own facing.
 /proc/vehicle_turns_with_floor(atom/movable/A)
 	if (!isobj(A) || istype(A, /obj/effect))
@@ -286,6 +292,8 @@ var/global/list/steer_drawn_axes = null
 			if (next && tilt)
 				M.Turn(tilt)
 			A.transform = M
+			if (!next)
+				vehicle_tilt_let_go(A)
 	steer_tilt = tilt
 	steer_drawn = now.len ? now : null
 	if (!steer_drawn)

@@ -22463,6 +22463,7 @@
 ":vehicle_storey_piece": ["obj/structure/P", "Returns TRUE when storey piece P belongs to a vehicle (her upper deck, the decks, cabins and ladders below her deck), so it rides with her."],
 ":vehicle_tank_patch": ["obj/item/I", "Returns TRUE when I can patch a hole in a fuel tank."],
 ":vehicle_tilt_base": ["atom/movable/A, list/drawn, list/set_at", "Returns list(pixel_x, pixel_y): where A rests without the drawn turn. drawn is list(x, y, ...) it was drawn off by, set_at what vehicle_tilt_shift left it at; something else that set its offset since has given it a new resting offset."],
+":vehicle_tilt_let_go": ["atom/movable/A", "After a thing taken off the deck got its own transform back: an item picked up mid-tilt was put in its slot turned, so its slot scale is laid again."],
 ":vehicle_tilt_shift": ["atom/movable/A, ox, oy, nx, ny, list/set_at", "Moves A's drawn turn offset from (ox, oy) to (nx, ny). It goes on pixel_x/pixel_y, which turn with the map like the tiles when a viewer's view is turned; pixel_w/pixel_z stay put on screen. set_at remembers what it was left at."],
 ":vehicle_tow_airborne": ["obj/structure/vehicleparts/axis/A", "Returns TRUE when A is an aircraft that is airborne."],
 ":vehicle_turns_with_floor": ["atom/movable/A", "Returns TRUE for a thing aboard a vehicle or hull that is drawn turned with the floor under it as she turns: objects, but not people or guns that aim by their own facing."],
