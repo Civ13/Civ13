@@ -17,6 +17,7 @@
 
 var/global/list/sun_mast_casters // lazy (GLOBALS RULE)
 var/global/list/sun_mast_deck_shadows // lazy: ground shadow = the same shadow drawn over deck frames
+var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that shadow cast by a mast drawn turned that far
 
 // Over a ship's deck frames (2.98), under her masts (2.99).
 #define SUN_MAST_DECK_SHADOW_LAYER 2.985
@@ -50,6 +51,11 @@ var/global/list/sun_mast_deck_shadows // lazy: ground shadow = the same shadow d
 		want = sun_silhouette_shadow_image(icon, icon_state, sun_tree_angles)
 		if (want && (holder != src || (locate(/obj/structure/vehicleparts/frame) in get_turf(holder))))
 			want = sun_mast_deck_shadow(want)
+		// A mast drawn turned with her deck casts its turned outline.
+		var/matrix/T = holder.transform
+		var/tilt = (T && (T.b || T.d)) ? round(arctan(T.a, T.b)) : 0
+		if (want && tilt)
+			want = sun_mast_tilted_shadow(want, tilt)
 	if (want == sun_shadow_shown && holder == sun_shadow_holder)
 		return FALSE
 	sun_mast_shadow_clear()
@@ -77,6 +83,21 @@ var/global/list/sun_mast_deck_shadows // lazy: ground shadow = the same shadow d
 		sun_mast_deck_shadows[I] = D
 	return D
 
+/// Returns shadow I as cast by its mast drawn turned tilt degrees clockwise: the outline is turned first, then laid along the sun.
+/proc/sun_mast_tilted_shadow(obj/effect/sun_tree_shadow/I, tilt)
+	var/key = "\ref[I]|[tilt]"
+	LAZYINITLIST(sun_mast_tilted_shadows)
+	var/obj/effect/sun_tree_shadow/D = sun_mast_tilted_shadows[key]
+	if (!D)
+		D = new /obj/effect/sun_tree_shadow(null)
+		D.appearance = I.appearance
+		var/matrix/M = matrix()
+		M.Turn(tilt)
+		M.Multiply(I.transform)
+		D.transform = M
+		sun_mast_tilted_shadows[key] = D
+	return D
+
 /// Takes this mast's shadow off whatever showed it.
 /obj/structure/vehicleparts/movement/sail/proc/sun_mast_shadow_clear()
 	if (sun_shadow_holder && sun_shadow_shown)
@@ -87,6 +108,8 @@ var/global/list/sun_mast_deck_shadows // lazy: ground shadow = the same shadow d
 /// Swaps every mast's shadow to the current sun (sun_shadows_phase calls it). Returns masts changed.
 /proc/sun_mast_shadows_apply()
 	. = 0
+	// Turned shadows were cast by the last sun.
+	sun_mast_tilted_shadows = null
 	if (!sun_mast_casters)
 		return
 	for (var/obj/structure/vehicleparts/movement/sail/S in sun_mast_casters.Copy())

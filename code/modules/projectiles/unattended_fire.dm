@@ -44,6 +44,9 @@
 		return FALSE
 	if (world.time < next_fire_time || firearm_fire_block())
 		return FALSE
+	// A belt feed on the mount reloads a dry magazine from the stores (ammo_feed.dm).
+	if (istype(src, /obj/item/weapon/gun/projectile))
+		ammo_feed_reload(source, src)
 	if (firearm_stoppage(null))
 		return FALSE
 	var/obj/item/projectile/P = consume_next_projectile()
