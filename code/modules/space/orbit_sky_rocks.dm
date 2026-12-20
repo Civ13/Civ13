@@ -9,7 +9,8 @@
 //
 // How it is drawn: one holder on the sky's plane (PARALLAX_PLANE), so the
 // sky's mask cuts it to open vacuum like the stars, carries the rocks in its
-// vis_contents and turns against the heading with the rest of the sky. Each
+// vis_contents and turns against the heading with the rest of the sky. It
+// keeps them together (KEEP_TOGETHER), so its turn reaches the rocks. Each
 // rock crosses the view on one animate() from one side to the other,
 // starting and ending out of sight, and carries a body that spins on its own
 // looping animate().
@@ -37,6 +38,11 @@
 	screen_loc = "CENTER"
 	// Over the stars and the world below, under nothing else of the sky.
 	layer = 3.5
+	// Drawn as one picture with the rocks it carries, so its turn carries
+	// their paths round the middle of the view with the stars. Without it the
+	// client drew the rocks square to the screen while the sky turned under
+	// them, and in a pod they seemed to turn with the pod.
+	appearance_flags = PIXEL_SCALE | KEEP_TOGETHER
 	// The rocks it carries.
 	var/list/bodies = list()
 	// The size of the view the rocks cross, in pixels.
