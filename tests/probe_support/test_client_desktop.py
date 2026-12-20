@@ -29,7 +29,6 @@ VISIBLE_ONLY = {
     'tests/loft_storeys/video_run.py': RECORDS,
     'tests/los_cost_probe/run.py': 'screenshots the whole desktop with several clients',
     'tests/open_air_view/bandwidth_check.py': 'not yet ported',
-    'tests/radio_music/listen_world.py': 'a person listens to the stream, so the client must be on their desktop',
     'tests/ship_glide/client_check.py': RECORDS,
     'tests/ship_glide/glide_rate/run_glide_rate.py': 'not yet ported',
     'tests/tree_refresh_native/acquire.py': 'pinned acquisition harness with its own process custody',
