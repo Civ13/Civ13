@@ -82,6 +82,12 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 
 /// Called by importers once a restored entry's fields are applied.
 /proc/lazy_ref_note_restored(datum/D)
+	// A reference bound while it was still an empty shell (imported past the defer depth) gets
+	// its target id only now, so the owner it was bound to is bound again.
+	if (istype(D, /datum/lazy_ref))
+		var/datum/lazy_ref/shell = D
+		if (shell.bound_owner)
+			shell.rebind()
 	if (istype(D, /atom/movable))
 		var/atom/movable/A = D
 		if (A.persistent_id)
@@ -90,12 +96,24 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 		lazy_fields_restore(D)
 
 /// Drops waiting links whose targets are neither live nor in the store. Runs when a world load ends.
-/proc/lazy_ref_settle_waiting()
+/// guess: first look for targets saved without an id where their links last saw them (not after a failed load).
+/proc/lazy_ref_settle_waiting(guess = TRUE)
 	if (lazy_ref_waiting)
 		var/datum/unloaded_store/S = lazy_ref_unloaded_store()
-		for (var/id in lazy_ref_waiting.Copy())
-			if (!lazy_ref_live_object(id) && !S.has(id))
-				lazy_ref_find_at_last_place(id)
+		if (guess)
+			// An object that two ids would claim is given to neither.
+			var/list/claims = list()
+			for (var/id in lazy_ref_waiting.Copy())
+				if (lazy_ref_live_object(id) || S.has(id))
+					continue
+				var/atom/movable/candidate = lazy_ref_last_place_candidate(id)
+				if (candidate)
+					claims[candidate] = claims[candidate] ? "" : id
+			for (var/atom/movable/candidate in claims)
+				var/id = claims[candidate]
+				if (id)
+					candidate.persistent_id = id
+					lazy_ref_register(candidate)
 		for (var/id in lazy_ref_waiting.Copy())
 			if (!lazy_ref_live_object(id) && !S.has(id))
 				lazy_ref_waiting -= id
@@ -111,6 +129,16 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 /// found again where the link last saw it: the one thing of its type on that tile or held there.
 /// It takes the id, which binds the links waiting for it. Returns the object, or null.
 /proc/lazy_ref_find_at_last_place(id)
+	var/atom/movable/match = lazy_ref_last_place_candidate(id)
+	if (!match)
+		return null
+	match.persistent_id = id
+	lazy_ref_register(match)
+	return match
+
+/// The one object without an id of the waiting links' target type on the tile they last saw it
+/// (or held one deep there), or null when there is none or more than one.
+/proc/lazy_ref_last_place_candidate(id)
 	var/list/waiting = lazy_ref_waiting ? lazy_ref_waiting[id] : null
 	var/datum/lazy_ref/R = length(waiting) ? waiting[1] : null
 	if (!R || !R.target_type || !R.last_z)
@@ -127,10 +155,7 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 				found += held
 	if (found.len != 1)
 		return null
-	var/atom/movable/match = found[1]
-	match.persistent_id = id
-	lazy_ref_register(match)
-	return match
+	return found[1]
 
 // datum -> proc name, run once when the current world load ends.
 var/global/list/lazy_ref_settle_calls = null

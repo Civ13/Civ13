@@ -13,25 +13,39 @@ ANIMAL = ROOT / 'code/game/mob/living/simple_animal/simple_animal.dm'
 RIDING = ROOT / 'code/game/mob/living/simple_animal/riding.dm'
 
 
+class Ref:
+    """Stands in for /datum/lazy_ref: remembers its target and whether it was unbound."""
+    def __init__(self, target):
+        self.target = target
+        self.unbound = False
+
+    def unbind(self):
+        self.unbound = True
+
+
 class MutationHooks(unittest.TestCase):
     def setter(self, declaration, argument):
         # lazy_ref() (code/datums/lazy_ref.dm) is the saved form of following_mob.
         return project(ANIMAL.read_text(encoding='utf-8'), declaration,
-                       'src, ' + argument, {'lazy_ref': lambda target: ('ref', target)})
+                       'src, ' + argument, {'lazy_ref': Ref})
 
     def test_following_change_invalidates_even_when_restored(self):
         set_following = self.setter('/mob/living/simple_animal/proc/npc_set_following', 'new_following')
         old, replacement, pending = object(), object(), object()
-        animal = SimpleNamespace(following_mob=old, npc_subtile_pending_intent=pending)
+        animal = SimpleNamespace(following_mob=old, npc_subtile_pending_intent=pending, following_ref=None)
         set_following(animal, old)
         self.assertIs(animal.npc_subtile_pending_intent, pending)
         set_following(animal, replacement)
         self.assertIsNone(animal.npc_subtile_pending_intent)
         self.assertIs(animal.following_mob, replacement)
-        self.assertEqual(animal.following_ref, ('ref', replacement))
+        first = animal.following_ref
+        self.assertIs(first.target, replacement)
         set_following(animal, old)
         self.assertIsNone(animal.npc_subtile_pending_intent)
         self.assertIs(animal.following_mob, old)
+        # The replaced reference stops watching its target.
+        self.assertTrue(first.unbound)
+        self.assertIs(animal.following_ref.target, old)
 
     def test_pet_target_change_invalidates_only_matching_intent(self):
         cases = (('npc_set_movement_target', 'movement_target', 'towards'),

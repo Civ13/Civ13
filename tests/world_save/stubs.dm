@@ -501,10 +501,13 @@ var/datum/agent_control/agent_control = new
 #ifndef LAZY_REFS_INCLUDED
 /proc/lazy_ref_note_restored(datum/D)
 	return
-/proc/lazy_ref_settle_waiting()
+/proc/lazy_ref_settle_waiting(guess = TRUE)
 	return
 // The save guard (code/datums/lazy_fields.dm): without it a cross-level field saves as null.
 /datum/lazy_ref
+	var/last_x = 0
+	var/last_y = 0
+	var/last_z = 0
 /proc/lazy_ref_guard(datum/owner, field, value)
 	return null
 /proc/lazy_ref_guard_restore_fields(datum/D, list/fields)

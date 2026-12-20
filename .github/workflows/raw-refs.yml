@@ -3,6 +3,10 @@ name: Raw references
 # Same-repository branches get a fix commit (check_refs.py fix --new) when it compiles; anything
 # that can't be pushed (forks, a fix that doesn't compile, rewrites the tool can't make) becomes a
 # review, posted by raw-refs-review.yml. See docs/framework/raw-references.md.
+#
+# Pull request code (its tests and build script) runs only in the read-only "tests" and "compile"
+# jobs. The scan, the fix and the push use the base branch's tool on an untouched checkout, and the
+# push applies only the diff the fixer wrote.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -16,41 +20,51 @@ permissions:
 concurrency:
   group: raw-refs-${{ github.event.pull_request.number }}
   cancel-in-progress: true
+env:
+  PR: ${{ github.event.pull_request.number }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_REF: ${{ github.event.pull_request.head.ref }}
+  SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
 jobs:
+  tests:
+    if: github.repository == 'Civ13/Civ13'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Raw reference tool tests
+        run: |
+          python3 -B tools/refs/test_check_refs.py
+          python3 -B tools/refs/test_ci_review.py
+
   check:
     if: github.repository == 'Civ13/Civ13'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: write # pushes the fix commit to same-repository branches; forks stay read-only
-    env:
-      PR: ${{ github.event.pull_request.number }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      HEAD_REF: ${{ github.event.pull_request.head.ref }}
-      SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    timeout-minutes: 10
+    outputs:
+      found: ${{ steps.check.outputs.found }}
+      changed: ${{ steps.fix.outputs.changed }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Raw reference tool tests
-        run: |
-          echo "OUT=$RUNNER_TEMP/raw-refs" >> "$GITHUB_ENV"
-          python3 -B tools/refs/test_check_refs.py
-          python3 -B tools/refs/test_ci_review.py
       - name: Check for new raw references
         id: check
         shell: bash
         run: |
           set -uo pipefail
+          OUT="$RUNNER_TEMP/raw-refs"
           mkdir -p "$OUT/tool"
-          # The base branch's tool, settings and baseline decide; the pull request can't loosen them.
-          for f in check_refs.py refs.json refs-baseline.json; do
+          # The base branch's tools, settings and baseline decide; the pull request can't loosen them.
+          for f in check_refs.py ci_review.py refs.json refs-baseline.json; do
             git show "$BASE_SHA:tools/refs/$f" > "$OUT/tool/$f" 2>/dev/null || cp "tools/refs/$f" "$OUT/tool/$f"
           done
-          echo "$PR" > "$OUT/pr.txt"
           set +e
           python3 -I "$OUT/tool/check_refs.py" check --dme civ13.dme --config "$OUT/tool/refs.json" \
             --baseline tools/refs/refs-baseline.json --allowed-baseline "$OUT/tool/refs-baseline.json" --json > "$OUT/check.json"
@@ -65,51 +79,110 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          OUT="$RUNNER_TEMP/raw-refs"
+          # Fields with any write that needs a person are left whole and listed under manual.
           python3 -I "$OUT/tool/check_refs.py" fix --new --dme civ13.dme --config "$OUT/tool/refs.json" \
             --baseline tools/refs/refs-baseline.json --allowed-baseline "$OUT/tool/refs-baseline.json" --json > "$OUT/fix.json"
           cat "$OUT/fix.json"
+          git diff --binary > "$OUT/fix.patch"
           git diff -U0 > "$OUT/fix.diff"
-          if [ -s "$OUT/fix.diff" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -s "$OUT/fix.patch" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.check.outputs.found == 'true'
+        with:
+          name: raw-refs-fix
+          path: ${{ runner.temp }}/raw-refs
+          retention-days: 3
+
+  compile:
+    needs: check
+    if: needs.check.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: raw-refs-fix
+          path: ${{ runner.temp }}/raw-refs
+      - name: Apply the fix
+        run: git apply "$RUNNER_TEMP/raw-refs/fix.patch"
       - name: Compile the fixed tree
-        id: compile
-        if: steps.fix.outputs.changed == 'true' && env.SAME_REPO == 'true'
-        continue-on-error: true
-        timeout-minutes: 15
-        shell: bash
         env:
           BYOND_ARCHIVE_SOURCE: community-mirror
         run: bash ./scripts/travis_pre_byond.sh
+
+  push:
+    needs: [check, compile]
+    if: needs.compile.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # pushes the fix commit to same-repository branches; forks never get here
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: raw-refs-fix
+          path: ${{ runner.temp }}/raw-refs
       - name: Push the fix commit
         id: push
-        if: steps.compile.outcome == 'success'
         shell: bash
         env:
           # Pushes made with the workflow token don't start new runs; REFS_FIX_TOKEN (optional) does.
           PUSH_TOKEN: ${{ secrets.REFS_FIX_TOKEN || github.token }}
         run: |
           set -euo pipefail
+          OUT="$RUNNER_TEMP/raw-refs"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          # Only the files the fixer changed; the compile's own output stays out.
-          python3 -I -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["files"]))' "$OUT/fix.json" | xargs -r git add --
-          git commit -q -m 'Use lazy references for new raw fields' -m 'Made by check_refs.py fix --new (raw references check).'
-          if git push "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${HEAD_REF}"; then
+          # Exactly the fixer's diff, and only the files it says it changed.
+          git -c core.hooksPath=/dev/null apply --index "$OUT/fix.patch"
+          python3 -I - "$OUT/fix.json" <<'PY'
+          import json, subprocess, sys
+          listed = set(json.load(open(sys.argv[1]))['files'])
+          staged = set(subprocess.run(['git', 'diff', '--cached', '--name-only', '-z'], capture_output=True, check=True, text=True).stdout.split('\0')) - {''}
+          if not staged or not staged <= listed:
+              sys.exit(f'staged files {sorted(staged)} are not the fixer files {sorted(listed)}')
+          PY
+          git -c core.hooksPath=/dev/null commit -q -m 'Use lazy references for new raw fields' -m 'Made by check_refs.py fix --new (raw references check).'
+          if git -c core.hooksPath=/dev/null push "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${HEAD_REF}"; then
             echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           fi
+
+  report:
+    needs: [check, compile, push]
+    if: always() && needs.check.outputs.found == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: raw-refs-fix
+          path: ${{ runner.temp }}/raw-refs
       - name: Write the review report
-        if: steps.check.outputs.found == 'true'
         shell: bash
         env:
-          PUSHED: ${{ steps.push.outputs.sha }}
-          CHANGED: ${{ steps.fix.outputs.changed }}
-          COMPILE: ${{ steps.compile.outcome }}
+          PUSHED: ${{ needs.push.outputs.sha }}
+          CHANGED: ${{ needs.check.outputs.changed }}
+          COMPILE: ${{ needs.compile.result }}
         run: |
           set -euo pipefail
+          OUT="$RUNNER_TEMP/raw-refs"
           if [ "$SAME_REPO" != 'true' ]; then reason='this pull request comes from a fork, so the check cannot push to it'
           elif [ "$CHANGED" != 'true' ]; then reason='the tool could not rewrite these by itself'
           elif [ "$COMPILE" != 'success' ]; then reason='the fixed code did not compile'
           else reason='the push to this branch was refused'; fi
-          python3 -I tools/refs/ci_review.py report --check "$OUT/check.json" --fix "$OUT/fix.json" --diff "$OUT/fix.diff" \
+          # The base branch's ci_review.py, read as data from the fix job's artifact.
+          python3 -I "$OUT/tool/ci_review.py" report --check "$OUT/check.json" --fix "$OUT/fix.json" --diff "$OUT/fix.diff" \
             --pr "$PR" --head "$HEAD_SHA" ${PUSHED:+--pushed "$PUSHED"} --not-pushed-reason "$reason" --out "$OUT/report.json"
           if [ -n "$PUSHED" ]; then
             echo "::error::New raw references found; fixed in $PUSHED, pushed to $HEAD_REF."
@@ -117,11 +190,9 @@ jobs:
             echo "::error::New raw references found and not fixed ($reason); a review lists them."
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: steps.check.outputs.found == 'true'
         with:
           name: raw-refs-review
           path: ${{ runner.temp }}/raw-refs/report.json
           retention-days: 3
       - name: Fail on new raw references
-        if: steps.check.outputs.found == 'true'
         run: exit 1

@@ -35,7 +35,7 @@ FIXTURE = {
 	door = 5
 
 /obj/lever/proc/hack()
-	vars["door"] = null
+	vars["opener"] = null
 
 /datum/wait_job
 	should_save = FALSE
@@ -122,15 +122,51 @@ class CheckRefsTest(unittest.TestCase):
         self.assertEqual(links[1], '\tLAZY_VAR(/obj/door, door)  // the door it opens')
         self.assertIn('\tSET_LAZY(door, D)', links)
         self.assertIn('\tSET_LAZY(door, other)', links)
-        self.assertIn('\tSET_LAZY_ON(D, opener, src)', links)
         self.assertIn('\tSET_WEAK(user, M)', links)
         self.assertIn('\tdoor = 5', links)  # a proc local of the same name is left alone
         other = (self.root / 'code/other.dm').read_text(encoding='utf-8')
         self.assertIn('\tdoor = D', other)  # another type's field of the same name is left alone
+        # opener has writes that need a person, so none of it is converted.
+        self.assertIn('\tD.opener = src', links)
+        self.assertIn('\tvar/obj/lever/opener = null', links)
         manual = '\n'.join(out['manual'])
-        self.assertIn('write to door through vars[]', manual)
+        self.assertIn('write to opener through vars[]', manual)
         self.assertIn('links.dm:16: write to opener inside an expression', manual)
+        self.assertIn('/obj/door.opener was left unconverted', manual)
+        self.assertEqual(out['fixed'], ['/obj/lever.door', '/obj/lever.user'])
         self.assertEqual(cr.load_baseline(baseline), {'/obj/crate.door'})
+
+    def test_converted_weak_field_passes_check(self):
+        self._run(['fix', '--field', '/obj/lever.user'], self.root / 'none.json')
+        code = cr.Codebase(self.dme, self.config)
+        self.assertNotIn('/obj/lever.user', {f.key for _, f in code.raw_fields()})
+        self.assertEqual([p for p in cr.check(code, set()) if 'lever.user' in p], [])
+        # A tmp field that is never set stays weak (raw).
+        self.assertIn('/datum/wait_job.lever', {f.key for _, f in code.raw_fields()})
+
+    def test_untyped_receiver_blocks_conversion(self):
+        other = self.root / 'code/other.dm'
+        other.write_text(other.read_text(encoding='utf-8') + '\n/proc/reset(S)\n\tS.door = null\n', encoding='utf-8')
+        before = (self.root / 'code/links.dm').read_text(encoding='utf-8')
+        out = self._run(['fix', '--field', '/obj/lever.door'], self.root / 'none.json')
+        self.assertEqual(out['fixed'], [])
+        self.assertIn('write to .door on S, whose type the tool cannot confirm', '\n'.join(out['manual']))
+        self.assertEqual((self.root / 'code/links.dm').read_text(encoding='utf-8'), before)
+
+    def test_src_write_is_not_hidden_by_argument(self):
+        links = self.root / 'code/links.dm'
+        links.write_text(links.read_text(encoding='utf-8') + '\n/obj/lever/proc/relink(obj/door/door)\n\tsrc.door = door\n', encoding='utf-8')
+        out = self._run(['fix', '--field', '/obj/lever.door'], self.root / 'none.json')
+        self.assertEqual(out['fixed'], ['/obj/lever.door'])
+        self.assertIn('\tSET_LAZY(door, door)', links.read_text(encoding='utf-8').split('\n'))
+
+    def test_var_block_declaration_is_left_whole(self):
+        links = self.root / 'code/links.dm'
+        links.write_text(links.read_text(encoding='utf-8') + '\n/obj/lever/proc/spare_set(obj/door/D)\n\tspare = D\n', encoding='utf-8')
+        out = self._run(['fix', '--field', '/obj/lever.spare'], self.root / 'none.json')
+        self.assertEqual(out['fixed'], [])
+        self.assertIn('inside a var block', '\n'.join(out['manual']))
+        self.assertIn('\tspare = D', links.read_text(encoding='utf-8').split('\n'))
 
     def test_fix_from_report_finds_inherited_field(self):
         report = self.root / 'raw_refs.json'

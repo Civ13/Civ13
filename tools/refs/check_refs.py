@@ -61,6 +61,7 @@ class Proc:
     indent: int
     locals: set = dc_field(default_factory=set)
     args: set = dc_field(default_factory=set)
+    types: dict = dc_field(default_factory=dict)  # local or argument name -> declared type path, when typed
 
 
 def strip_comment(line):
@@ -90,6 +91,12 @@ def join_path(base, rel):
     if rel.startswith('/'):
         return rel.rstrip('/')
     return (base.rstrip('/') + '/' + rel).rstrip('/') if base else '/' + rel.rstrip('/')
+
+
+def declared_type(prefix):
+    """The type path of a 'var/obj/door/' style prefix, or None when untyped (modifiers dropped)."""
+    parts = [p for p in prefix.strip('/').split('/') if p and p not in ('tmp', 'global', 'static', 'const', 'final')]
+    return '/' + '/'.join(parts) if parts else None
 
 
 def is_object_type(type_path):
@@ -133,6 +140,8 @@ class Codebase:
         self.fields = []
         self.procs = []
         self.lines = {}
+        self._weak_names = None
+        self._weak_done = {}
         for path in read_includes(self.dme):
             self.parse(path)
 
@@ -185,11 +194,13 @@ class Codebase:
                     current_proc = None
             if current_proc is not None:
                 current_proc.end = number
-                m = re.match(r'var/(?:[\w]+/)*?(\w+)\s*(?:=|$|\bas\b|\bin\b)', body)
+                m = re.match(r'var/((?:[\w]+/)*?)(\w+)\s*(?:=|$|\bas\b|\bin\b)', body)
                 if m:
-                    current_proc.locals.add(m.group(1))
-                for m in re.finditer(r'for\s*\(\s*var/(?:[\w]+/)*?(\w+)', body):
-                    current_proc.locals.add(m.group(1))
+                    current_proc.locals.add(m.group(2))
+                    current_proc.types[m.group(2)] = declared_type(m.group(1))
+                for m in re.finditer(r'for\s*\(\s*var/((?:[\w]+/)*?)(\w+)', body):
+                    current_proc.locals.add(m.group(2))
+                    current_proc.types[m.group(2)] = declared_type(m.group(1))
                 continue
             context = ''
             context_kind = None
@@ -224,9 +235,10 @@ class Codebase:
                 owner = join_path(context, path_part) if path_part else (context or '/')
                 proc = Proc(owner or '/', p.group('name'), rel, number, number, indent)
                 for arg in p.group('args').split(','):
-                    am = re.search(r'(\w+)\s*(?:=.*)?$', arg.strip().split(' as ')[0])
+                    am = re.search(r'^(?:var/)?((?:[\w]+/)*?)(\w+)\s*(?:=.*)?$', arg.strip().split(' as ')[0].strip())
                     if am:
-                        proc.args.add(am.group(1))
+                        proc.args.add(am.group(2))
+                        proc.types[am.group(2)] = declared_type(am.group(1))
                 self.procs.append(proc)
                 stack.append((indent, 'proc', proc))
                 current_proc = proc
@@ -266,9 +278,28 @@ class Codebase:
         out = []
         for f in self.fields:
             k = self.kind(f)
+            if k == 'weak' and self.weak_done(f):
+                continue
             if k in kinds:
                 out.append((k, f))
         return out
+
+    def weak_done(self, f):
+        """TRUE for a weak field that is set with SET_WEAK and has no write left to rewrite."""
+        if self._weak_names is None:
+            self._weak_names = set()
+            pattern = re.compile(r'\bSET_WEAK(?:_ON\s*\(\s*[^,]+,)?\s*\(?\s*(\w+)\s*,')
+            for lines in self.lines.values():
+                for text in lines:
+                    if 'SET_WEAK' in text:
+                        self._weak_names.update(m.group(1) for m in pattern.finditer(text))
+        if f.name not in self._weak_names:
+            return False
+        if f.key not in self._weak_done:
+            probe = Fixer(self)
+            probe.fix_writes(f, 'weak')
+            self._weak_done[f.key] = not probe.edits and not probe.manual
+        return self._weak_done[f.key]
 
     def find_field(self, owner, name):
         """The declaration of owner.name, looking up the type path for an inherited field."""
@@ -334,16 +365,36 @@ class Fixer:
     def set_line(self, rel, number, text):
         self.edits.setdefault(rel, {})[number - 1] = text
 
-    def same_name_elsewhere(self, f):
-        return any(o.name == f.name and o is not f and not (o.owner.startswith(f.owner + '/')) for o in self.code.fields)
+    def receiver_type(self, proc, target):
+        """The declared type of target in proc (a typed local, argument or field of the proc's type), or None."""
+        if not re.fullmatch(r'\w+', target):
+            return None
+        if target in proc.types:
+            return proc.types[target]
+        if target in proc.locals or target in proc.args:
+            return None
+        f = self.code.find_field(proc.owner, target)
+        return f.type if f else None
 
     def fix_field(self, f, kind):
-        if kind == 'lazy':
-            self.fix_declaration(f)
+        """Converts f whole or not at all: when any write needs a person, f is left as it was.
+        Returns TRUE when f was converted."""
+        saved = {rel: dict(edits) for rel, edits in self.edits.items()}
+        before = len(self.manual)
+        if kind == 'lazy' and not self.fix_declaration(f):
+            return False
+        self.fix_writes(f, kind)
+        if len(self.manual) > before:
+            self.edits = saved
+            self.manual.append(f'{f.key} was left unconverted until the writes above are rewritten by hand')
+            return False
+        # A weak field with no write to rewrite is not converted (it is still raw).
+        return self.edits != saved
+
+    def fix_writes(self, f, kind):
         macro, macro_on = ('SET_LAZY', 'SET_LAZY_ON') if kind == 'lazy' else ('SET_WEAK', 'SET_WEAK_ON')
-        unique = not self.same_name_elsewhere(f)
         name = re.escape(f.name)
-        bare = re.compile(rf'^(?P<lead>\s*)(?:src\.)?{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
+        bare = re.compile(rf'^(?P<lead>\s*)(?P<src>src\.)?{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
         other = re.compile(rf'^(?P<lead>\s*)(?P<target>[\w\[\]\.]+?)\.{name}\s*=(?!=)\s*(?P<expr>.+?)\s*$')
         anywhere = re.compile(rf'(?<![\w"])(?:\.|\b){name}\s*=(?!=)')
         for proc in self.code.procs:
@@ -354,16 +405,19 @@ class Fixer:
                     continue
                 m = bare.match(text)
                 if m and not text.strip().startswith(('var/', 'for')):
-                    if not owned or f.name in proc.locals or f.name in proc.args:
+                    # A local or argument of the same name hides the field, but not from src.name.
+                    if not owned or (not m.group('src') and (f.name in proc.locals or f.name in proc.args)):
                         continue
                     self.set_line(proc.file, number, f'{m.group("lead")}{macro}({f.name}, {m.group("expr")})')
                     continue
                 m = other.match(text)
                 if m and m.group('target') != 'src':
-                    if unique:
+                    receiver = self.receiver_type(proc, m.group('target'))
+                    if receiver and (receiver == f.owner or receiver.startswith(f.owner + '/')):
                         self.set_line(proc.file, number, f'{m.group("lead")}{macro_on}({m.group("target")}, {f.name}, {m.group("expr")})')
-                    else:
-                        self.manual.append(f'{proc.file}:{number}: write to .{f.name} on another datum; another type has a field of that name')
+                    elif receiver is None or f.owner.startswith(receiver + '/'):
+                        # Untyped, or typed as an ancestor: it may be another type's field of that name.
+                        self.manual.append(f'{proc.file}:{number}: write to .{f.name} on {m.group("target")}, whose type the tool cannot confirm')
                     continue
                 if f'.{f.name}' in text or (owned and re.search(rf'\b{name}\s*=(?!=)', text) and f.name not in proc.locals):
                     self.manual.append(f'{proc.file}:{number}: write to {f.name} inside an expression; rewrite it by hand')
@@ -373,6 +427,7 @@ class Fixer:
                     self.manual.append(f'{rel}:{i}: write to {f.name} through vars[]; rewrite it by hand')
 
     def fix_declaration(self, f):
+        """Rewrites f's declaration as LAZY_VAR. Returns FALSE (and lists it for a person) when it can't."""
         text = self.line(f.file, f.line)
         indent = text[: len(text) - len(text.lstrip())]
         comment = ''
@@ -386,6 +441,8 @@ class Fixer:
             self.set_line(f.file, f.line, f'{f.owner}\n\tLAZY_VAR({f.type}, {f.name}){comment}')
         else:
             self.manual.append(f'{f.file}:{f.line}: declaration of {f.key} inside a var block; move it out and use LAZY_VAR')
+            return False
+        return True
 
     def apply(self, dry_run=False):
         changed = []
@@ -485,25 +542,27 @@ def main(argv=None):
             if k in ('lazy', 'weak'):
                 targets.append((k, f))
     seen = set()
+    fixed = set()
     fixer = Fixer(code)
     for kind, f in targets:
         if f.key in seen:
             continue
         seen.add(f.key)
-        fixer.fix_field(f, kind)
+        if fixer.fix_field(f, kind):
+            fixed.add(f.key)
     changed = fixer.apply(args.dry_run)
-    kept = baseline - seen
+    kept = baseline - fixed
     if args.new:
         kept &= set(raw)  # --new also drops entries that are no longer raw
     if not args.dry_run and (kept != load_baseline(args.baseline)):
         write_baseline(args.baseline, kept)
         if args.baseline not in changed:
             changed.append(str(args.baseline))
-    result = {'fixed': sorted(seen), 'files': changed, 'manual': fixer.manual}
+    result = {'fixed': sorted(fixed), 'files': changed, 'manual': fixer.manual}
     if args.json:
         print(json.dumps(result, indent=2))
     else:
-        print(f'{len(seen)} field(s) fixed in {len(changed)} file(s).')
+        print(f'{len(fixed)} field(s) fixed in {len(changed)} file(s).')
         for m in fixer.manual:
             print('By hand:', m)
     return 0

@@ -103,7 +103,7 @@ class Fixture:
                         tutorial_region_here=lambda: False,
                         # Per-level input holds (restart_transaction.dm) are pinned in test_level_freeze.py.
                         persistence_release_all_levels=lambda: None,
-                        lazy_ref_settle_waiting=lambda: None,
+                        lazy_ref_settle_waiting=lambda *args: None,
                         persistence_restart=NS(startup_hold=False, busy=False, exists=lambda: False),
                         subtile_pull_ownership=NS(save_ready=lambda: True, retire_member=lambda actor: None,
                                                   resolve_quiet=lambda reason, admission: True),

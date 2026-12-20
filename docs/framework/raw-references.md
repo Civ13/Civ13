@@ -45,5 +45,11 @@ baseline. When it finds new raw references:
    certainty) becomes a review from `raw-refs-review.yml`: suggestions on the changed lines, the
    rest in the review's body.
 
+The fixer converts a field whole or not at all: a field with any write it can't rewrite with
+certainty (inside an expression, through `vars[]`, or on a receiver whose type it can't confirm)
+is left as it was and listed for a person. Pull request code runs only in the read-only `tests`
+and `compile` jobs; the scan, fix and push jobs use the base branch's tool on an untouched
+checkout, and the push applies only the fixer's diff.
+
 Tests: `tools/refs/test_check_refs.py`, `tools/refs/test_ci_review.py`, and the save/load probe
 `tests/lazy_refs/run.py` (controls `no-save-guard`, `no-last-place`, `no-restore-registration`).
