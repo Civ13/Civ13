@@ -111,6 +111,8 @@
 /obj/structure/simple_door/proc/access_refuses(mob/user)
 	if (!length(req_access) || state || !user)
 		return FALSE
+	if (brig_refuses(user)) // station_security.dm: a cell timer holds it shut
+		return TRUE
 	if (access_allows(user, req_access))
 		return FALSE
 	to_chat(user, SPAN_WARNING("The card reader on \the [src] flashes red."))

@@ -16,7 +16,7 @@ ARMORY = Tmpl("Armory", """
 
 SEC_OFFICE = Tmpl("Security Office", """
 ###########
-#lllll.fff#
+#lllll.RQf#
 #,,,,,,,,,#
 #.v.v..Ca.#
 #.tat..^^.#
@@ -24,20 +24,22 @@ SEC_OFFICE = Tmpl("Security Office", """
 #.^.^.p.a.#
 #w...,.>Ci#
 #=+=S#====#
-""", floor="dark", sign="s_sec", rugs=[("blue", 1, 3, 4, 6)])
+""", floor="dark", sign="s_sec", rugs=[("blue", 1, 3, 4, 6)], L={"R": "secrecords", "Q": "seccams"})
 
 BRIG = Tmpl("Brig", """
 ###########
 #bo#bo#bo.#
 #.n#.n#.ny#
-#J##J##J###
-#,,,,,,,,,#
+#X##Y##Z###
+#,u,,v,,qm#
 #e..p..Ca.#
 #e.....^..#
 #lf..,..wi#
 ##=+==S####
 """, floor="dark", sign="s_sec",
-    L={"b": "padded", "o": "toilet:4", "y": "sink:8", "e": "bench:4", "n": "nightstand"})
+    L={"b": "padded", "o": "toilet:4", "y": "sink:8", "e": "bench:4", "n": "nightstand",
+       "X": "door=cell1", "Y": "door=cell2", "Z": "door=cell3",
+       "u": "grid,timer1", "v": "grid,timer2", "q": "grid,timer3", "m": "grid,camera"})
 
 DETECTIVE = Tmpl("Detective's Office", """
 #######
@@ -150,10 +152,10 @@ SEC_EQUIP = Tmpl("Security Equipment", """
 #,,,,,,#
 #d.ee.g#
 #d....g#
-#drrxsg#
+#dbrxsg#
 ########
 """, floor="dark", sign="s_sec", door="sdoor",
-    L={"z": "rtable,box", "d": "decklocker", "g": "gunrack", "e": "bench:1", "r": "rack,toolbox", "x": "rack,firstaid"})
+    L={"b": "rack,stunbaton,stunbaton", "z": "rtable,box", "d": "decklocker", "g": "gunrack", "e": "bench:1", "r": "rack,toolbox", "x": "rack,firstaid"})
 
 RESTROOMS = Tmpl("Public Restrooms", """
 ##+S#S+##
