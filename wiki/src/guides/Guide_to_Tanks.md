@@ -372,7 +372,7 @@ Slowing down and stopping are never locked. A vehicle that needs a **key** still
 
 ### Freight depots
 
-A **freight depot** is a notice board where one faction pays another to haul a crate with a registered vehicle. Craft one from **8 wood** under vehicle parts (it needs the **Wagons & Ships** research) and set it up anywhere on land. Click it for its menu. A faction can **Claim the depot**, name it, and decide whether it takes freight from every party or only its own.
+A **freight depot** is a notice board where one faction pays another to haul a crate with a registered vehicle. Craft one from **8 wood** under vehicle parts (it needs the **Wagons & Ships** research) and set it up anywhere on land. Click it for its menu. A faction can **Claim the depot**, name it, and decide whether it takes freight from every party or only its own. A depot nobody has claimed can be taken down with a **crowbar** or **pickaxe** for its 8 wood, under the same rules as a [mooring post](Guide_to_Boats.md#harbours-and-the-sea-chart).
 
 To take freight, bring a vehicle that is registered in its [vehicle papers](#vehicle-papers), with you among its owners or crew, within **8 tiles** of the depot.
 

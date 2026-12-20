@@ -10189,6 +10189,8 @@
 "/obj/structure/berth/quay:offer_freight": ["mob/living/human/H, obj/structure/closet/crate/box, obj/structure/berth/quay/dest, obj/item/reward", "Posts a freight contract for box bound for dest. Returns the contract, or null with a refusal set."],
 "/obj/structure/berth/quay:pick_freight_contract": ["datum/freight_board_menu/menu, message, with_state, party = null, lost_only = FALSE", "Selects a contract that still belongs to this board in the displayed state."],
 "/obj/structure/berth/quay:status_text": ["", "Returns the descriptive text shown for this mooring post: its harbour name, owner and who is welcome."],
+"/obj/structure/berth/quay:take_down": ["mob/living/human/H", "Removes the post, leaving the wood it was built from. Returns TRUE when it was taken down."],
+"/obj/structure/berth/quay:takedown_refusal": ["mob/living/human/H", "Returns why H may not take this post down now, or null when they may."],
 "/obj/structure/berth/quay:water_side": ["", "Returns the direction of the open water beside the quay, or null when there is none."],
 "/obj/structure/berth:berth_name": ["", "Returns the berth's name."],
 "/obj/structure/berth:fits_size": ["length, beam", "Returns TRUE when a craft of the given length and beam fits this berth."],
