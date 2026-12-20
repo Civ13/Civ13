@@ -171,6 +171,33 @@ var/body_runtime_error = FALSE
 	sheet = A.sheet_section(W)
 	body_check(length(sheet["buttons"]) == 1, "a hand-built one is taken apart by hand instead")
 	A.hand_built = was_built
+
+	// Tipping (vehicle_tipping.dm): weight on one side rolls it in hard turns.
+	body_check(A.footprint_width() == 2 && A.can_tip(), "a 2x2 car is wide enough to roll")
+	var/even = A.side_balance()
+	body_check(abs(even) < 0.15, "an evenly loaded car has its weight near the middle ([even])")
+	A.currentspeed = 5
+	body_check(!A.turn_tip_chance("left") && !A.turn_tip_chance("right"), "an evenly loaded car never rolls in a turn")
+	var/list/load = list()
+	for (var/i = 1, i <= 6, i++)
+		load += new /mob/living(get_turf(FR))
+	var/side = A.side_balance()
+	body_check(side > 0.15, "a crowd on its right puts the weight to the right ([side])")
+	body_check(A.turn_tip_chance("left") > 0, "a hard left turn at speed risks rolling it ([A.turn_tip_chance("left")]%)")
+	body_check(!A.turn_tip_chance("right"), "a right turn throws the weight inward and is safe")
+	A.currentspeed = 2
+	body_check(!A.turn_tip_chance("left"), "in second gear the turn is safe")
+	body_check(!A.slope_tip_chance(), "flat ground never rolls it")
+	A.currentspeed = 0
+	body_check(A.tip_over(EAST, "rolls over") && A.tipped == EAST, "it rolls onto its right side")
+	body_check(!A.do_matrix(NORTH, WEST, "left"), "a rolled vehicle can't turn")
+	var/why_down = A.right_refusal(W)
+	body_check(findtext(why_down, "people pushing"), "righting it needs people or a tow ([why_down])")
+	body_check(A.right_needed() >= 2, "at least two people push it upright ([A.right_needed()])")
+	A.tipped = 0
+	A.tip_draw()
+	for (var/mob/living/L in load)
+		qdel(L)
 	qdel(Q)
 
 

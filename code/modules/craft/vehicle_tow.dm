@@ -455,6 +455,8 @@
 		to_chat(user, SPAN_NOTICE("[axis.tow_text()] Right-click it and choose Cast Off Tow Line to let go."))
 	if (axis && axis.lashed)
 		to_chat(user, SPAN_NOTICE("It is lashed down. Right-click it and choose Cast Off Lashings to free it."))
+	if (axis && axis.tipped)
+		to_chat(user, SPAN_WARNING("It lies on its side. Right-click it and choose Right vehicle, with enough people beside it or another vehicle on a tow line.")) // vehicle_tipping.dm
 
 // A rope on a vehicle hitches it behind the vehicle ahead; a drawbar couples it.
 /obj/structure/vehicleparts/frame/attackby(var/obj/item/I, var/mob/living/human/H)

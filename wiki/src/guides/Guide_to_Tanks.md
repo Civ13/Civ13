@@ -300,6 +300,17 @@ Cars, tanks, half-tracks and motorcycles feel the lie of the land, the way train
 - A **bank or drop of three levels** from one tile to the next is too steep for wheels, up or down. Tracks and half-tracks manage one level more.
 - Roads, floors, bridges and graded ground count as level.
 
+### Rolling over
+
+A car, truck or tank at least two tiles wide can roll over when its weight sits too far to one side. Heavy parts, cargo and people all count, and so does where they stand.
+
+- **Hard turns:** turning in third gear or higher throws the weight to the outside of the turn. If the vehicle is already heavy on that side, it may roll. The faster you go, the greater the chance. An evenly loaded vehicle never rolls on flat ground.
+- **Across a slope:** driving along a hillside with one side three or more levels lower than the other may roll any vehicle. Two levels is enough if the vehicle is heavy on the downhill side. Driving straight up or down a hill never rolls it.
+
+A rolled vehicle lies on its side. Its engine stops, people in its seats are knocked about, and anyone riding on top is thrown off. It can't drive or turn until it is righted. To right it, right-click one of its frames and choose **Right vehicle**. You need enough people standing beside it to push together (one for every 150 of its weight, at least two), or another vehicle with its engine running on a tow line to it.
+
+The vehicle designers mark where a design's weight sits and warn when it is too far to one side.
+
 ### Driving under buildings
 
 A vehicle drives on the ground floor. You can drive or park under an upper floor or a gallery. The upper floor, everything on it and anyone standing there are left alone: nothing up there is crushed, nobody up there is run over, and the floor does not ride off with a parked car. A wall, table or anything else on the ground floor still blocks the way as usual.
