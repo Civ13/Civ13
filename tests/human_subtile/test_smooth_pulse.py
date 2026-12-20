@@ -106,6 +106,20 @@ class SmoothPulseContracts(unittest.TestCase):
         self.assertNotIn('pixel_x', body)
         self.assertNotIn('pixel_y', body)
 
+    def test_ridden_mount_shares_the_rider_timeline(self):
+        # A mount drawn raw jumped each tick while the rider glided: a 0-7px
+        # sideways sawtooth against the rider (ridden horse jitter).
+        body = proc_body('human_subtile_smooth_pulse')
+        self.assertIn('riding_mob', body)
+        self.assertIn('mount.pixel_w = draw_x', body)
+        self.assertIn('mount.pixel_z = draw_y', body)
+        self.assertIn('animate(mount, pixel_w = 0, pixel_z = 0, time = time)', body)
+        # Same lag as the body, set before the rider's camera animates.
+        self.assertLess(body.index('animate(src,'), body.index('animate(mount,'))
+        # The mount follows the rider before the pulse is drawn.
+        self.assertLess(MODULE.index('actor.Move(destination, direction)'),
+                        MODULE.index('actor.human_subtile_smooth_pulse(actual_x'))
+
     def test_following_camera_slide_is_redrawn_every_tick(self):
         # Dream Seeker drops some client-offset animations on a camera that
         # follows another body (2026-12-20): the remaining slide is redrawn each
@@ -131,7 +145,8 @@ class SmoothPulseContracts(unittest.TestCase):
         self.assertGreater(sum(1 for s in steps if s == 0) / len(steps), 0.6)
 
     def test_smoothed_pace_is_even_at_walking_paces(self):
-        for ticks in (6, 9, 10, 13, 16):
+        # 2-5 ticks a tile: a ridden horse at a gallop.
+        for ticks in (2, 3, 4, 5, 6, 9, 10, 13, 16):
             steps = frame_steps(drawn_track(ticks))[:-20]
             pace = 32 / (ticks * TICK) * FRAME
             stalls = sum(1 for s in steps if s < 0.05)

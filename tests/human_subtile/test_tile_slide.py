@@ -1,0 +1,115 @@
+"""Clientless walkers (agents, NPC humans) draw each tile step as a slide.
+
+The agent queue takes the next step when it wakes after next_action: rounded up
+to the next 0.4 ds tick and sometimes later. A slide that ended exactly at the
+step's time left the body standing still at each tile, then jumping on (all
+modes video, master 8560972c). human_tile_step_slide carries the drawn lag into
+the next step and runs a buffer longer. This emulates it against a jittered
+step schedule and checks the drawn walk never stalls, steps back or jumps.
+"""
+import math
+from pathlib import Path
+import random
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+MODULE = (ROOT / 'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
+DEFINES = (ROOT / 'code/__defines/mobs.dm').read_text(encoding='utf-8')
+TICK = 0.4
+FRAME = 0.1
+
+
+def define(name):
+    return float(re.search(r'#define %s (\S+)' % name, DEFINES).group(1))
+
+
+def proc_body(name):
+    start = MODULE.index('/mob/living/human/proc/%s(' % name)
+    end = MODULE.index('\n/', start + 1)
+    return MODULE[start:end]
+
+
+def drawn_track(step_delay, steps, carry, late_ticks=None, seed=1):
+    rng = random.Random(seed)
+    buffer = define('HUMAN_TILE_SLIDE_BUFFER') if carry else 0
+    limit = define('HUMAN_TILE_SLIDE_MAX')
+    t = 0.0
+    x = 0
+    anims = []  # (start, from, time)
+    real = []
+    s_start, s_time, s_from = None, 0, 0
+    for i in range(steps):
+        x += 32
+        real.append((t, x))
+        lag = 0
+        if carry and s_start is not None and s_time > 0:
+            left = 1 - (t - s_start) / s_time
+            if left > 0:
+                lag = s_from * left
+        lag -= 32
+        if abs(lag) > limit:
+            lag = -32
+        time = max(1, step_delay) + buffer * TICK
+        s_start, s_time, s_from = t, time, lag
+        anims.append((t, lag, time))
+        # sleep(wait) wakes on the next tick at or after next_action.
+        due = t + max(1, step_delay)
+        t = math.ceil(due / TICK - 1e-9) * TICK
+        extra = late_ticks(i) if late_ticks else rng.choice((0, 0, 0, 1))
+        t += extra * TICK
+    out = []
+    f = 0.0
+    end = real[-1][0]
+    while f < end:
+        rx = max([px for (pt, px) in real if pt <= f] or [0])
+        last = [a for a in anims if a[0] <= f]
+        off = 0
+        if last:
+            a_start, a_from, a_time = last[-1]
+            off = a_from * max(0, 1 - (f - a_start) / a_time)
+        out.append(rx + off)
+        f = round(f + FRAME, 6)
+    return out
+
+
+def frame_steps(track, skip=20):
+    return [b - a for a, b in zip(track[skip:], track[skip + 1:])]
+
+
+class TileSlideContracts(unittest.TestCase):
+    def test_slide_carries_drawn_lag(self):
+        body = proc_body('human_tile_step_slide')
+        self.assertIn('-human_tile_slide_dx * left', body)
+        self.assertIn('HUMAN_TILE_SLIDE_BUFFER * world.tick_lag', body)
+        self.assertIn('HUMAN_TILE_SLIDE_MAX', body)
+        # The following camera's per-tick redraw reads the carried slide.
+        self.assertIn('human_tile_slide_dx = -lag_x', body)
+        self.assertLess(body.index('human_tile_slide_dx = -lag_x'), body.index('human_tile_follow_resync()'))
+        self.assertIn('pixel_w = round(lag_x, 0.01)', body)
+        self.assertNotIn('ANIMATION_PARALLEL', body)
+
+    def test_old_slide_stalls_between_steps(self):
+        steps = frame_steps(drawn_track(2.3, 30, carry=False))
+        self.assertGreater(sum(1 for s in steps if s < 0.05), 5)
+
+    def test_walk_is_drawn_without_stalls_or_back_steps(self):
+        for delay in (1.0, 1.7, 2.3, 3.2, 4.5, 6.0):
+            for seed in range(4):
+                steps = frame_steps(drawn_track(delay, 40, carry=True, seed=seed))[:-40]
+                pace = 32 / delay * FRAME
+                self.assertEqual(sum(1 for s in steps if s < 0.05), 0, (delay, seed))
+                self.assertTrue(all(s > -0.01 for s in steps), (delay, seed))
+                self.assertLess(max(steps), pace * 2.5, (delay, seed))
+
+    def test_one_late_step_has_no_catch_up_jump(self):
+        # A step three ticks late (busy server): the body slows, never jumps.
+        track = drawn_track(2.3, 30, carry=True, late_ticks=lambda i: 3 if i == 12 else 0)
+        steps = frame_steps(track)[:-40]
+        pace = 32 / 2.3 * FRAME
+        self.assertTrue(all(s > -0.01 for s in steps))
+        self.assertLess(max(steps), pace * 2.5)
+
+
+if __name__ == '__main__':
+    unittest.main()

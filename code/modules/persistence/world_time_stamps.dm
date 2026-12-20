@@ -162,6 +162,7 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"harm_time" = list(/mob/living/simple_animal),
 	"npc_subtile_watch_checked" = list(/mob/living/simple_animal),
 	"human_subtile_smooth_start" = list(/mob/living/human),
+	"human_tile_slide_start" = list(/mob/living/human),
 	"antibiotic_dose_shared_at" = list(/mob/living/human),
 	"life_heat_scan_until" = list(/mob/living/human),
 	"bite_fracture_guard" = list(/mob/living/human),

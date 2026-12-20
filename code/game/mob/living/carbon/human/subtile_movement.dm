@@ -17,7 +17,9 @@
 	// Set while a clientless body draws its whole-tile steps as slides (human_tile_step_slide).
 	var/tmp/human_tile_slide_owned = FALSE
 	var/tmp/human_tile_slide_previous_movement = SLIDE_STEPS
-	// The step slide a following camera is redrawn to each tick (human_tile_follow_resync).
+	// The step slide still being drawn: it started at (-dx, -dy) at slide_start and
+	// eases to 0 over slide_time. A following camera is redrawn to it each tick
+	// (human_tile_follow_resync) and the next step carries on from it.
 	var/tmp/human_tile_slide_start
 	var/tmp/human_tile_slide_time = 0
 	var/tmp/human_tile_slide_dx = 0
@@ -180,6 +182,16 @@
 	pixel_w = draw_x
 	pixel_z = draw_y
 	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	// A ridden mount was just moved to the rider's exact spot by
+	// human_subtile_mount_follow. Drawn raw, it jumped each server tick while
+	// the rider glided, and shifted 0-7px against the rider in a sawtooth
+	// (measured at 25 fps on master 8560972c). It takes the same drawn lag on
+	// the same timeline, so horse and rider move as one.
+	var/mob/living/mount = riding ? riding_mob : null
+	if (istype(mount) && !isDeleted(mount) && mount.loc != src && isturf(mount.loc))
+		mount.pixel_w = draw_x
+		mount.pixel_z = draw_y
+		animate(mount, pixel_w = 0, pixel_z = 0, time = time)
 	var/client/C = client
 	if (C && C.eye == src && !shakecamera)
 		C.pixel_w = draw_x
@@ -198,6 +210,7 @@
 	if (!human_tile_slide_owned)
 		return
 	human_tile_slide_owned = FALSE
+	human_tile_slide_start = null
 	if (animate_movement == NO_STEPS)
 		animate_movement = human_tile_slide_previous_movement
 
@@ -218,13 +231,36 @@
 	if (client || (!dx && !dy))
 		return
 	human_tile_slide_claim()
-	pixel_w = -dx
-	pixel_z = -dy
+	// The next step comes when the agent's queue wakes after next_action: up to
+	// a tick late from rounding, later when the server is busy. A slide that
+	// ended exactly at the step's time left the body standing still at every
+	// tile until then, then jumping on (measured in the all modes video: 0px
+	// frames between 4-12px ones, and a 15px catch-up after a late step). Like
+	// free movement pulses (human_subtile_smooth_pulse), the slide runs a little
+	// longer than the step and the next step starts from where the body is
+	// drawn, so a walk is drawn at an even speed about a step's buffer behind.
+	var/lag_x = 0
+	var/lag_y = 0
+	if (isnum(human_tile_slide_start) && human_tile_slide_time > 0)
+		var/left = 1 - (world.time - human_tile_slide_start) / human_tile_slide_time
+		if (left > 0)
+			lag_x = -human_tile_slide_dx * left
+			lag_y = -human_tile_slide_dy * left
+	lag_x -= dx
+	lag_y -= dy
+	if (abs(lag_x) > HUMAN_TILE_SLIDE_MAX || abs(lag_y) > HUMAN_TILE_SLIDE_MAX)
+		// Not a walk (a jump or a missed step): slide only this step.
+		lag_x = -dx
+		lag_y = -dy
+	time += HUMAN_TILE_SLIDE_BUFFER * world.tick_lag
+	pixel_w = round(lag_x, 0.01)
+	pixel_z = round(lag_y, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	// The following camera's redraw (human_tile_follow_resync) reads the same slide.
 	human_tile_slide_start = world.time
 	human_tile_slide_time = time
-	human_tile_slide_dx = dx
-	human_tile_slide_dy = dy
+	human_tile_slide_dx = -lag_x
+	human_tile_slide_dy = -lag_y
 	// A camera following this body (spectators, admins, film cameras) moves a
 	// whole tile per step; slide it with the body so the body stays centred.
 	if (human_tile_follow_resync() && !human_tile_follow_loop && !human_tile_follow_oneshot)
