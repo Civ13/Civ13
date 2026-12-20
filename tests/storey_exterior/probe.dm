@@ -77,7 +77,7 @@ var/storey_exterior_probe_checks = 0
 	map = new /obj/map_metadata/storey_exterior_probe
 	if (!terrain_height_levels)
 		terrain_height_levels = terrain_height_level_table()
-	storey_exterior_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	storey_exterior_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	// A house roofed over x 10-11, y 10-12.
 	for (var/x = 10 to 11)

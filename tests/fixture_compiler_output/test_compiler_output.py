@@ -25,14 +25,14 @@ class FixtureCompilerOutputTest(unittest.TestCase):
 
     def test_each_runner_keeps_the_existing_predicate(self):
         cases = (
-            ('DM compiler version 516.1690\nfixture.dmb - 0 errors, 0 warnings\n', 0, '516.1690', True),
-            ('DM compiler version 516.1690\r\n0 errors,\t0 warnings\r\n', 0, '516.1690', True),
-            ('DM compiler version 516.1690-extra\n0 errors, 0 warnings', 0, '516.1690', True),
-            ('DM compiler version 516.1690\n0 errors, 0 warnings', 1, '516.1690', False),
-            ('DM compiler version 516.16900\n0 errors, 0 warnings', 0, '516.1690', False),
-            ('DM compiler version 516.1690\n1 error, 0 warnings', 0, '516.1690', False),
-            ('DM compiler version 516.1690\n0 errors, 1 warning', 0, '516.1690', False),
-            ('DM compiler version 516x1688\n0 errors, 0 warnings', 0, '516.1690', False),
+            ('DM compiler version 516.1693\nfixture.dmb - 0 errors, 0 warnings\n', 0, '516.1693', True),
+            ('DM compiler version 516.1693\r\n0 errors,\t0 warnings\r\n', 0, '516.1693', True),
+            ('DM compiler version 516.1693-extra\n0 errors, 0 warnings', 0, '516.1693', True),
+            ('DM compiler version 516.1693\n0 errors, 0 warnings', 1, '516.1693', False),
+            ('DM compiler version 516.16930\n0 errors, 0 warnings', 0, '516.1693', False),
+            ('DM compiler version 516.1693\n1 error, 0 warnings', 0, '516.1693', False),
+            ('DM compiler version 516.1693\n0 errors, 1 warning', 0, '516.1693', False),
+            ('DM compiler version 516x1688\n0 errors, 0 warnings', 0, '516.1693', False),
         )
         for name in RUNNERS:
             with self.subTest(runner=name):

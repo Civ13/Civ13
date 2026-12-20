@@ -72,7 +72,7 @@ var/town_rank_runtime = FALSE
 	return storey_roof_top_lay(T)
 
 /proc/town_rank_checks()
-	town_rank_check(world.byond_version == 516 && world.byond_build == 1690, "pinned native engine")
+	town_rank_check(world.byond_version == 516 && world.byond_build == 1693, "pinned native engine")
 	town_rank_check(!multiz_level_above(1), "the land has no level above")
 	var/turf/gate = locate(10, 10, 1)
 	var/list/gates = list(gate)

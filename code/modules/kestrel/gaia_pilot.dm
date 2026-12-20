@@ -30,7 +30,7 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 	var/since_shadow = 0
 	var/report_interval = 3000 // deciseconds (5 minutes)
 	var/diagnostic = "not requested"
-	var/dll = "kestrel_gaia_pathscore_516_1690.dll"
+	var/dll = "kestrel_gaia_pathscore_516_1693.dll"
 /// Adds amount to the two-part total, carrying overflow into the higher part.
 /datum/kestrel_gaia_pilot/proc/fold(list/total, amount)
 	total[2] += amount
@@ -105,9 +105,9 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 		note("ordinary DM: explicit supported instance/map pair required")
 		return
 	var/build = world.byond_build
-	// The native build matches the canonical 516.1690 pin for Gaia and TDM. Its
-	// versioned filename keeps the retired 1688 (_v1) and 1689 DLLs apart for rollback.
-	if(world.byond_version != 516 || world.system_type != MS_WINDOWS || build != 1690)
+	// The native build matches the canonical 516.1693 pin for Gaia and TDM. Its
+	// versioned filename keeps the retired 1688 (_v1), 1689 and 1690 DLLs apart for rollback.
+	if(world.byond_version != 516 || world.system_type != MS_WINDOWS || build != 1693)
 		note("ordinary DM: unsupported Kestrel engine or instance")
 		return
 	if(!fexists(dll))

@@ -64,7 +64,7 @@ var/hvac_ducts_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/hvac_ducts_probe
-	hvac_ducts_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	hvac_ducts_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 
 	// A run along y = 5: crawlways at x 5-7, a narrow duct at 8.

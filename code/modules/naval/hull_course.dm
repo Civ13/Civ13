@@ -19,8 +19,9 @@
 //
 // Drawn, everything aboard is turned about her middle by a third of the
 // angle between her course and her facing (at most 15 degrees), as frame
-// vehicles are (craft/vehicle_free_steer_frame.dm): floors and roofs turn,
-// people and furniture stay upright. Squaring her (a save, a turn, all stop)
+// vehicles are (craft/vehicle_free_steer_frame.dm): floors, roofs and the
+// things standing on them (crates, furniture, dropped items) turn; people
+// and guns that aim by their own facing stay upright. Squaring her (a save, a turn, all stop)
 // draws her square again.
 //
 // The course and rudder are saved with the hull; the drawn turn is not.
@@ -38,7 +39,7 @@
 	var/tmp/course_last = null       // world.time the course last turned.
 	var/tmp/course_track_x = 0       // Unwatched: how far her track has run east of her hops, in tiles.
 	var/tmp/course_track_y = 0
-	var/tmp/list/course_drawn = null // Atom = list(pixel_x, pixel_y, turned) it is drawn off by.
+	var/tmp/list/course_drawn = null // Atom = list(pixel_x, pixel_y, turned[, transform before the turn]) it is drawn off by.
 	var/tmp/list/course_drawn_set = null // Atom = list(pixel_x, pixel_y) it was left at (vehicle_tilt_shift).
 	var/tmp/course_tilt = 0
 
@@ -256,7 +257,7 @@
 		return
 	course_draw(round(orbit_heading_delta(dir2angle(body.heading()) || 0, course) * HULL_COURSE_TILT, 1))
 
-/// Draws everything she carries turned tilt degrees clockwise about her middle. Floors and roofs turn; the rest stays upright.
+/// Draws everything she carries turned tilt degrees clockwise about her middle. Floors, roofs and objects on them turn; people and aimed guns stay upright.
 /datum/craft/proc/course_draw(tilt)
 	var/list/now = list()
 	var/datum/vehicle_offset/hull/O = offset_mover
@@ -280,6 +281,13 @@
 				var/sy = A.y * world.icon_size + A.step_y - cy
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1), A.turn_swing_turns())
 	var/list/was = course_drawn || list()
+	// Things that turn with the floor they stand on keep the transform they had before the turn, to go back to.
+	for (var/atom/movable/A in now)
+		var/list/next = now[A]
+		if (next[3] || !vehicle_turns_with_floor(A))
+			continue
+		var/list/old = was[A]
+		next += old && old.len >= 4 ? old[4] : A.transform
 	for (var/atom/movable/A in (was | now))
 		if (QDELETED(A))
 			continue
@@ -293,6 +301,12 @@
 			if (next && tilt)
 				// A touch larger, so turned floors overlap and no water shows through the seams between them.
 				M.Scale(VEHICLE_TILT_SEAM_SCALE)
+				M.Turn(tilt)
+			A.transform = M
+		else if ((old && old.len >= 4) || (next && next.len >= 4))
+			var/matrix/base = next && next.len >= 4 ? next[4] : old[4]
+			var/matrix/M = matrix(base)
+			if (next && tilt)
 				M.Turn(tilt)
 			A.transform = M
 	var/was_tilt = course_tilt

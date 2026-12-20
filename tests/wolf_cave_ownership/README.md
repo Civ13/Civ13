@@ -110,7 +110,7 @@ round trip. Six negative cases share the fixed oracle. Expected first failures:
 | missing-recount | `population recount` after counters change |
 | baseline | duplicate initial/recurring callbacks (full single cave already duplicates) |
 
-BYOND 516.1690 compiled all seven generated cases with zero errors and warnings
+BYOND 516.1693 compiled all seven generated cases with zero errors and warnings
 during the shared population update. The cases still await runtime execution.
 Source-control rejection is separate from native negative-control detection.
 Check native mutation collateral and record actual first failures before claiming

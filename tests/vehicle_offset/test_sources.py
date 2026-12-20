@@ -151,7 +151,7 @@ class VehicleOffsetSources(unittest.TestCase):
         self.assertNotIn('persistence', CORE.lower().replace('nothing here is saved', ''))
 
     def test_probe_is_pinned(self):
-        self.assertIn('world.byond_version == 516 && world.byond_build == 1690', PROBE)
+        self.assertIn('world.byond_version == 516 && world.byond_build == 1693', PROBE)
         for label in ('moto_stops_flush_at_wall', 'coasts_to_a_stop', 'turn_keeps_sideways_offset', 'save_snaps_ridden_vehicles', 'car_moves_as_one', 'wall_stops_flush', 'rider_stays_seated', 'carriage_crossed', 'snap_all_before_save'):
             self.assertIn(label, PROBE)
 
@@ -168,6 +168,23 @@ class VehicleOffsetSources(unittest.TestCase):
         self.assertIn('O.watched()', drives)
         self.assertIn('key == "offset_mover"', RIDE)
         self.assertNotIn('spawn(', RIDE)
+
+    def test_watchers_count_where_a_client_sees_from(self):
+        # A player looking through a camera, scope or ghost eye sees the pixels too.
+        view = proc(CORE, '/proc/vehicle_offset_view_turfs(')
+        self.assertIn('get_turf(C.mob)', view)
+        self.assertIn('get_turf(C.eye)', view)
+        sources = {
+            'core': (CORE, '/datum/vehicle_offset/proc/watched('),
+            'frame': (FRAME, '/datum/vehicle_offset/axis/watched('),
+            'hull': ((ROOT / 'code/modules/craft/vehicle_offset_hull.dm').read_text(encoding='utf-8'), '/datum/vehicle_offset/hull/watched('),
+            'train': ((ROOT / 'code/modules/1713/train_offset.dm').read_text(encoding='utf-8'), '/datum/vehicle_offset/train/watched('),
+        }
+        for label, (text, head) in sources.items():
+            with self.subTest(label):
+                body = proc(text, head)
+                self.assertIn('vehicle_offset_view_turfs(C)', body)
+                self.assertNotIn('get_turf(C.mob)', body)
 
     def test_carried_riders_make_no_footsteps(self):
         turf = (ROOT / 'code/game/turfs/turf.dm').read_text(encoding='utf-8')

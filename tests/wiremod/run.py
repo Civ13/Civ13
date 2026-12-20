@@ -1,6 +1,6 @@
 """Compile the production Wiremod sources with probe.dm and run them natively.
 
-    python3 tests/wiremod/run.py --byond-bin "$HOME/byond-516.1690/byond/bin"
+    python3 tests/wiremod/run.py --byond-bin "$HOME/byond-516.1693/byond/bin"
 
 The fixture holds code/__defines/wiremod.dm, every file under
 code/modules/wiremod and the probe; nothing else from the game. --source-root

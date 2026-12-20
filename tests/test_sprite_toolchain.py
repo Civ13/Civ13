@@ -32,25 +32,25 @@ class SpriteToolchainTests(unittest.TestCase):
             self.assertIs(type(Path().absolute()), host_path)
         self.assertEqual(os.name, host_name)
 
-    def result(self, text='DM compiler version 516.1690\nfixture.dmb - 0 errors, 0 warnings\n', stderr='', code=0):
+    def result(self, text='DM compiler version 516.1693\nfixture.dmb - 0 errors, 0 warnings\n', stderr='', code=0):
         return subprocess.CompletedProcess([], code, text, stderr)
 
     def test_exact_compiler_and_clean_result(self):
-        self.assertEqual(runner.validate_compiler(self.result(), '516.1690'), '516.1690')
+        self.assertEqual(runner.validate_compiler(self.result(), '516.1693'), '516.1693')
 
     def test_missing_wrong_malformed_ambiguous_or_failed_compiler_refused(self):
         good = self.result().stdout
-        for text in ('', good.replace('1690', '1681'), good.replace('1690', '1688'),
-                     good.replace('1690', '1690 extra'), good.replace('1690', '01690'),
-                     good + 'DM compiler version 516.1690\n', good.replace('0 errors', '1 errors'),
+        for text in ('', good.replace('1693', '1681'), good.replace('1693', '1688'),
+                     good.replace('1693', '1693 extra'), good.replace('1693', '01693'),
+                     good + 'DM compiler version 516.1693\n', good.replace('0 errors', '1 errors'),
                      good.replace('0 warnings', '1 warnings'), good.replace('DM compiler', 'prefix DM compiler')):
             with self.subTest(text=text), self.assertRaises(RuntimeError):
-                runner.validate_compiler(self.result(text), '516.1690')
-        for result in (self.result(stderr='DM compiler version 516.1690\n'), self.result(code=1)):
+                runner.validate_compiler(self.result(text), '516.1693')
+        for result in (self.result(stderr='DM compiler version 516.1693\n'), self.result(code=1)):
             with self.assertRaises(RuntimeError):
-                runner.validate_compiler(result, '516.1690')
+                runner.validate_compiler(result, '516.1693')
         with self.assertRaises(RuntimeError):
-            runner.validate_compiler(self.result(good.rstrip(), 'DM compiler version 516.1690\n'), '516.1690')
+            runner.validate_compiler(self.result(good.rstrip(), 'DM compiler version 516.1693\n'), '516.1693')
 
     def test_timeout_and_missing_runtime_log_retain_diagnostics(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -149,11 +149,11 @@ class SpriteToolchainTests(unittest.TestCase):
         return calls, json.loads(output.with_suffix('.evidence.json').read_text())
 
     def test_injected_success_binds_actual_banner_source_and_runtime(self):
-        identity = {'version': '516.1690', 'members': {'DreamDaemon': {'sha256': 'c'*64}}}
+        identity = {'version': '516.1693', 'members': {'DreamDaemon': {'sha256': 'c'*64}}}
         with tempfile.TemporaryDirectory() as directory:
             calls, evidence = self.exercise(self.fixture(directory), [identity]*3)
         self.assertEqual(len(calls), 2)
-        self.assertEqual(evidence['byond'], '516.1690')
+        self.assertEqual(evidence['byond'], '516.1693')
         self.assertEqual(evidence['head_sha'], 'a'*40)
         self.assertEqual(evidence['source_tree'], 'b'*40)
         self.assertEqual(evidence['runtime_identity'], identity)
@@ -162,7 +162,7 @@ class SpriteToolchainTests(unittest.TestCase):
         self.assertEqual(len(evidence['inventory_sha256']), 64)
 
     def test_changed_source_refuses_success_receipt(self):
-        identity = {'version': '516.1690'}
+        identity = {'version': '516.1693'}
         with tempfile.TemporaryDirectory() as directory:
             root = self.fixture(directory)
             with patch.object(runner, 'source_identity', side_effect=[{'head_sha': 'a'*40}, {'head_sha': 'b'*40}]), self.assertRaises(RuntimeError):
@@ -179,7 +179,7 @@ class SpriteToolchainTests(unittest.TestCase):
             existing.symlink_to(root/'missing-target')
             with patch.object(runner, 'ROOT', root), \
                  patch.object(sys, 'argv', ['sprite', '--byond-bin', directory, '--output', directory+'/out.json']), \
-                 patch.object(runner, 'selected_runtime', return_value={'version': '516.1690'}), \
+                 patch.object(runner, 'selected_runtime', return_value={'version': '516.1693'}), \
                  patch.object(runner, 'source_identity', return_value={}), \
                  patch.object(runner.subprocess, 'run') as run, self.assertRaises(RuntimeError):
                 runner.main()
@@ -188,9 +188,9 @@ class SpriteToolchainTests(unittest.TestCase):
             self.assertFalse((root/'missing-target').exists())
 
     def test_changed_identity_and_wrong_compiler_cleanup_without_acceptance(self):
-        identity = {'version': '516.1690'}
+        identity = {'version': '516.1693'}
         for identities, compiler, max_calls in (([identity, {'version': '516.1681'}], None, 1),
-                                               ([identity], self.result(self.result().stdout.replace('1690', '1681')), 1),
+                                               ([identity], self.result(self.result().stdout.replace('1693', '1681')), 1),
                                                ([identity, identity, {'version': '516.1681'}], None, 2)):
             with tempfile.TemporaryDirectory() as directory, self.assertRaises(RuntimeError):
                 self.exercise(self.fixture(directory), identities, compiler, max_calls)

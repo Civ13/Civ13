@@ -65,7 +65,7 @@ var/global/datum/flax_client_scene/flax_scene
 	return
 
 /client/New()
-	if (!flax_scene || flax_scene.viewer || connection != "seeker" || (address && address != "127.0.0.1") || byond_version != 516 || byond_build != 1690)
+	if (!flax_scene || flax_scene.viewer || connection != "seeker" || (address && address != "127.0.0.1") || byond_version != 516 || byond_build != 1693)
 		return FALSE
 	prefs = new /datum/preferences/flax_scene
 	flax_scene.bind(src)

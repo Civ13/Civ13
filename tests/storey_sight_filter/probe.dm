@@ -67,7 +67,7 @@ var/storey_sight_filter_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/storey_sight_filter_probe
-	storey_sight_filter_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	storey_sight_filter_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 	var/turf/A = locate(10, 10, 1)
 	var/turf/B = locate(11, 10, 1)
 	var/turf/C = locate(12, 10, 1)

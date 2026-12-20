@@ -216,6 +216,10 @@ var/global/list/steer_drawn_axes = null
 /// Draws every part of the body turned tilt degrees clockwise about its middle. Riders stay upright.
 /// Returns TRUE for a thing aboard that is drawn turned with the floor as the body turns: objects, but not people or guns that aim by their own facing.
 /obj/structure/vehicleparts/axis/proc/steer_turns_with_floor(atom/movable/A)
+	return vehicle_turns_with_floor(A)
+
+/// Returns TRUE for a thing aboard a vehicle or hull that is drawn turned with the floor under it as she turns: objects, but not people or guns that aim by their own facing.
+/proc/vehicle_turns_with_floor(atom/movable/A)
 	if (!isobj(A) || istype(A, /obj/effect))
 		return FALSE
 	if (istype(A, /obj/structure/cannon) || istype(A, /obj/structure/catapult) || istype(A, /obj/item/weapon/gun/projectile/automatic/stationary))

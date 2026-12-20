@@ -74,7 +74,7 @@ var/storey_support_probe_checks = 0
 		terrain_height_levels = terrain_height_level_table()
 	// No timers run here: queued collapse steps are driven by hand.
 	building_collapse_running = TRUE
-	storey_support_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	storey_support_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	var/obj/structure/roof_support/pillar = new(locate(10, 10, 1))
 	for (var/x = 11 to 16)

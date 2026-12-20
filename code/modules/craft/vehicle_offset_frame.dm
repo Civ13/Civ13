@@ -349,9 +349,11 @@
 	if (here)
 		var/range = VEHICLE_OFFSET_WATCH_RANGE + (istype(A) ? A.maxdist : 0)
 		for (var/client/C in clients)
-			var/turf/there = get_turf(C.mob)
-			if (there && there.z == here.z && get_dist(here, there) <= range)
-				watch_cached = TRUE
+			for (var/turf/there in vehicle_offset_view_turfs(C))
+				if (there.z == here.z && get_dist(here, there) <= range)
+					watch_cached = TRUE
+					break
+			if (watch_cached)
 				break
 	return watch_cached
 
