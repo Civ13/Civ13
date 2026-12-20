@@ -82,10 +82,11 @@
 
 /obj/structure/heat_radiator
 	name = "radiator panel"
-	desc = "A wing of dark fins with coolant headers along its edges. Set beside a molten-salt reactor, it sheds the coolant loop's heat as glow. A damaged panel sheds less; weld it to mend it."
+	desc = "A wing of dark fins with coolant headers along its edges. Bolted down beside a molten-salt reactor, it sheds the coolant loop's heat as glow. A damaged panel sheds less; weld it to mend it."
 	icon = 'icons/obj/reactor_msr.dmi'
 	icon_state = "heat_radiator"
 	anchored = TRUE
+	not_movable = FALSE // a wrench unbolts it to move
 	density = TRUE
 	opacity = FALSE
 	flammable = FALSE
@@ -101,9 +102,13 @@
 	integrity = clamp(integrity, 0, 100)
 	update_icon()
 
-/// Returns the kW the panel can shed now.
+/// Returns the kW the panel can shed now; nothing until it is bolted down.
 /obj/structure/heat_radiator/proc/sink_kw()
-	return rated_kw * integrity / 100
+	return anchored ? rated_kw * integrity / 100 : 0
+
+// Delivered loose (station_cargo.dm), to be moved into place and bolted down.
+/obj/structure/heat_radiator/unbolted
+	anchored = FALSE
 
 /// Shows the panel glowing while a reactor sheds heat through it.
 /obj/structure/heat_radiator/proc/set_glow(on)

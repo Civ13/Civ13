@@ -33,8 +33,8 @@ TRUE, every room is one air pocket with one habitat ledger:
 - `/turf/proc/outside_air_breathable` and `outside_ambient_c` answer from the
   room, so suffocation, pressure suits and cold work unchanged.
 
-Not yet: rooms on storeys (they come with the storey map pipeline), heating and
-scrubbing (life support), saving room air (the persistent station server).
+Not yet: rooms on storeys (they come with the storey map pipeline), saving room
+air (the persistent station server).
 
 ## Life support in rooms
 
@@ -43,10 +43,15 @@ CO2 scrubber, heater, water recycler, oxygen reclaimer) also work on a room's
 air. A room finds its units the first time it settles (`room_machines()`,
 skipping units a habitat module runs) and runs them inside `settle()` over the
 time since it was last read, in steps of about 10 seconds and at most 30 steps
-at once, so a long quiet span costs a handful of calls. Building, unbolting or
+at once, so a long quiet span costs a handful of calls. Breaches leak inside
+each step, so what the units make leaks as it would have. A water recycler in a
+room counts the living people in the room and tops up the room's electrolysers.
+Building, unbolting or
 removing a unit (`New`, `anchor_changed`, `Destroy` in `habitat_modules.dm`)
-calls `compartment_machine_changed(turf)`: the room settles up to now with the
-old units, then looks for its units again.
+calls `compartment_machine_changed(turf, unit)`: the room settles up to now
+with the old units (a unit being unbolted or removed is passed in, so it still
+works that time while it stands and draws power), then looks for its units
+again.
 
 ## Hull construction (`code/modules/hull_construction/hull_construction.dm`)
 

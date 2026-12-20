@@ -73,9 +73,16 @@
 		list("security", "Restraints", "Security", 400, list(/obj/item/weapon/handcuffs = 4, /obj/item/weapon/melee/nightbaton = 2)),
 		list("lights", "Flashlights", "Service", 100, list(/obj/item/flashlight = 4)),
 		list("advanced_medical", "Advanced medical kits", "Medical", 900, list(/obj/item/weapon/storage/firstaid/adv = 3), 1),
-		list("radiators", "Radiator panels", "Engineering", 900, list(/obj/structure/heat_radiator = 2), 1),
+		list("radiators", "Radiator panels", "Engineering", 900, list(/obj/structure/heat_radiator/unbolted = 2), 1),
 		list("thorium_bulk", "Thorium salt, bulk", "Engineering", 1400, list(/obj/item/thorium_salt = 3), 2),
 	)
+
+/// Returns TRUE when a mob is anywhere inside A, so the freighter will not take it.
+/proc/cargo_holds_mob(atom/movable/A)
+	for (var/atom/movable/M in A)
+		if (ismob(M) || cargo_holds_mob(M))
+			return TRUE
+	return FALSE
 
 /datum/cargo_request
 	var/datum/cargo_pack/pack
@@ -171,7 +178,7 @@
 	var/sold = 0
 	for (var/obj/structure/cargo_pad/P in live)
 		for (var/atom/movable/A in P.loc)
-			if (A == P || A.anchored || ismob(A) || istype(A, /obj/effect))
+			if (A == P || A.anchored || ismob(A) || istype(A, /obj/effect) || cargo_holds_mob(A))
 				continue
 			var/value = cargo_sale_value(A)
 			if (value <= 0)
@@ -223,7 +230,7 @@
 
 /obj/structure/cargo_pad
 	name = "cargo pad"
-	desc = "A clamped steel plate where the station's freighter sets down crates and picks up what is left on it."
+	desc = "A clamped steel plate where the station's freighter sets down crates and picks up the saleable goods left on it."
 	icon = 'icons/obj/structures/station_cargo.dmi'
 	icon_state = "cargo_pad"
 	anchored = TRUE
@@ -318,6 +325,8 @@
 	if (!pick || !within_reach(user, src))
 		return
 	var/reason = player_input(user, "What is it for?", name, "", "text", null, TRUE)
+	if (isnull(reason) || !within_reach(user, src))
+		return
 	var/why = station_cargo().request(names[pick], user.real_name, sanitize(reason, 120))
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
@@ -338,7 +347,7 @@
 		return
 	var/datum/cargo_request/R = names[pick]
 	var/verdict = player_input(user, "[R.pack.name] for [R.pack.cost] credits.", name, null, "anything", list("Approve", "Turn down"), TRUE)
-	if (!verdict || !within_reach(user, src))
+	if (!verdict || !within_reach(user, src) || !access_allows(user, approve_access) || !(R in office.requests))
 		return
 	if (verdict == "Turn down")
 		office.deny(R, user.real_name)

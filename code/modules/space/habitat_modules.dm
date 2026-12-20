@@ -714,12 +714,13 @@ var/global/list/habitat_cores = list()
 	compartment_machine_changed(get_turf(src))
 
 /obj/structure/life_support/Destroy()
-	var/turf/T = get_turf(src)
-	. = ..()
-	compartment_machine_changed(T)
+	// Settle while the unit still stands and draws power, then the room looks for its units again.
+	compartment_machine_changed(get_turf(src), src)
+	return ..()
 
 /obj/structure/life_support/anchor_changed()
-	compartment_machine_changed(get_turf(src))
+	// Just unbolted: it works the time up to now. Just bolted: the time so far ran without it.
+	compartment_machine_changed(get_turf(src), anchored ? null : src)
 
 /obj/structure/life_support/examine(mob/user)
 	..()

@@ -27,7 +27,7 @@ CONTROLS = {
     'no-settle': (ROOMS, '\tair.oxygen *= keep\n\tair.co2 *= keep\n\tair.inert *= keep\n', '\tair.co2 *= keep\n',
                   'FAIL: a breached room vents and freezes'),
     'no-machines': (ROOMS, '\t\t\tM.work(air, dt)\n', '\t\t\tM.work(air, 0 * dt)\n',
-                    "FAIL: life support units work on a room's air"),
+                    "FAIL: an electrolyser adds oxygen to a room"),
 }
 
 

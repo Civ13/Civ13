@@ -103,14 +103,19 @@
 	E.water = E.water_max
 	new /obj/structure/life_support/heater/probe(locate(9, 3, 1))
 	var/cold = B.air().temperature
+	var/oxygen_start = B.air().oxygen
 	B.settled_at -= 6000 // ten minutes with nobody reading
-	room_check(B.air().oxygen > 0 && B.air().temperature > cold, "life support units work on a room's air")
+	room_check(B.air().oxygen > oxygen_start, "an electrolyser adds oxygen to a room")
+	room_check(B.air().temperature > cold, "a heater warms a room")
 	room_check(E in B.room_machines(), "a unit built in a room joins it")
 	A.air().co2 = 5 * A.volume()
 	var/obj/structure/life_support/scrubber/probe/S = new(locate(4, 3, 1))
 	A.settled_at -= 6000
 	room_check(A.air().co2 < 5 * A.volume() && (S in A.room_machines()), "a scrubber strips a room's carbon dioxide")
+	A.air().co2 = 5 * A.volume()
+	A.settled_at -= 600 // a minute unread, then the scrubber is taken away
 	qdel(S)
+	room_check(A.air().co2 < 5 * A.volume(), "a unit taken away still works the time before it left")
 	room_check(!(S in A.room_machines()), "a unit taken away leaves its room")
 
 	text2file("PASS: rooms hold, mix, split and vent", "room_result.txt")

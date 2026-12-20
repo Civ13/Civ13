@@ -58,6 +58,8 @@
 	var/shuttered = FALSE
 	// Life support units working on this room's air; null until looked for.
 	var/list/machines
+	// A unit about to be unbolted or removed: it still works the time up to now (compartment_machine_changed).
+	var/tmp/obj/structure/life_support/leaving_unit
 
 /datum/compartment/proc/volume()
 	return max(1, turfs.len)
@@ -68,14 +70,16 @@
 	settled_at = world.time
 	if (gone || seconds <= 0)
 		return
-	settle_leaks(seconds)
 	var/list/units = room_machines()
 	if (!units.len)
+		settle_leaks(seconds)
 		return
-	// Units chase targets, so a long span runs in a few large steps.
+	// Units chase targets, so a long span runs in a few large steps, each
+	// leaking between the units' work so what they make leaks as it would.
 	var/steps = clamp(round(seconds / COMPARTMENT_MACHINE_STEP, 1), 1, COMPARTMENT_MACHINE_STEPS)
 	var/dt = seconds / steps
 	for (var/i in 1 to steps)
+		settle_leaks(dt)
 		for (var/obj/structure/life_support/M in units)
 			M.work(air, dt)
 
@@ -97,13 +101,23 @@
 		machines = list()
 		for (var/turf/T in turfs)
 			for (var/obj/structure/life_support/M in T)
-				if (M.anchored && !compartment_module_unit(M))
+				if ((M.anchored || M == leaving_unit) && !compartment_module_unit(M))
 					machines += M
 	for (var/obj/structure/life_support/M in machines)
 		var/turf/T = M.loc
+		if (M == leaving_unit)
+			continue
 		if (QDELETED(M) || !M.anchored || !istype(T) || T.compartment != src)
 			machines -= M
 	return machines
+
+/// Returns how many living people breathe this room's air now.
+/datum/compartment/proc/breathers()
+	. = 0
+	for (var/mob/living/human/H in human_mob_list)
+		var/turf/T = H.loc
+		if (H.stat != DEAD && istype(T) && T.compartment == src)
+			.++
 
 /// Returns TRUE when unit M belongs to a habitat module, which runs it on the module's own air.
 /proc/compartment_module_unit(obj/structure/life_support/M)
@@ -111,11 +125,15 @@
 	return istype(H) && H.breather_core(null)
 
 /// A life support unit was built, unbolted or taken away on turf T: its room works out the time so far, then looks for its units again.
-/proc/compartment_machine_changed(turf/T)
+/// Pass the leaving unit M while it is still powered and in place, so it works the time up to now.
+/proc/compartment_machine_changed(turf/T, obj/structure/life_support/M = null)
 	if (!istype(T) || !T.compartment || T.compartment.gone)
 		return
-	T.compartment.settle()
-	T.compartment.machines = null
+	var/datum/compartment/R = T.compartment
+	R.leaving_unit = M
+	R.settle()
+	R.leaving_unit = null
+	R.machines = null
 
 /// Returns this room's air, settled to now.
 /datum/compartment/proc/air()
