@@ -232,24 +232,30 @@
 /obj/structure/life_support/water_recycler
 	var/tmp/datum/reagents/pipe_out = null
 	var/tmp/pipe_offered = 0
+	/// TRUE while a network holds an offer from the pipe, even an empty one, so a refund still counts.
+	var/tmp/pipe_open = FALSE
 
 /obj/structure/life_support/water_recycler/persistence_runtime_var(key)
-	return key == "pipe_out" || key == "pipe_offered" || ..()
+	return key == "pipe_out" || key == "pipe_offered" || key == "pipe_open" || ..()
 
 /// Settles the water pipe output, taking from the recycler what was drawn (or putting back what a
 /// network refunded) and clearing the pipe. With reoffer, a pipe that was offering water offers
 /// what the recycler holds now, so a network pass still in flight keeps its accounting.
 /obj/structure/life_support/water_recycler/proc/pipe_settle(reoffer = FALSE)
-	var/was_offering = pipe_offered > 0
+	var/was_offering = pipe_open
 	if (pipe_out && was_offering)
 		var/taken = pipe_offered - pipe_out.get_reagent_amount("water")
 		water = clamp(water - taken, 0, reclaim_capacity)
 	pipe_offered = 0
+	pipe_open = FALSE
 	if (pipe_out)
 		pipe_out.clear_reagents()
-	if (reoffer && was_offering && pipe_out && water > 0)
-		pipe_out.add_reagent("water", water)
+	// The offer stays open while empty too: a refund arriving later is still put back.
+	if (reoffer && was_offering && pipe_out)
+		if (water > 0)
+			pipe_out.add_reagent("water", water)
 		pipe_offered = water
+		pipe_open = TRUE
 
 /obj/structure/life_support/water_recycler/fluid_supply_tier()
 	return anchored ? FLUID_TIER_SOURCE : 0
@@ -264,6 +270,7 @@
 	if (water > 0)
 		pipe_out.add_reagent("water", water)
 	pipe_offered = water
+	pipe_open = TRUE
 	return pipe_out
 
 /obj/structure/life_support/electrolyser/fluid_demand_tier()

@@ -1091,6 +1091,17 @@ var/global/obj/structure/region_gate/space_poll_repoint = null
 	R.water = SPACE_RECYCLER_CAPACITY - 0.01
 	R.work(L, 100)
 	space_check(R.water == SPACE_RECYCLER_CAPACITY, "the recycler holds no more than its tank")
+	// A network takes the last water, the recycler is emptied while its pass runs, then the water is refunded.
+	R.water = 10
+	var/datum/reagents/offer = R.fluid_supply_holder()
+	offer.remove_reagent("water", 5)
+	R.pipe_settle(TRUE)
+	R.water = 0
+	R.pipe_settle(TRUE)
+	offer.add_reagent("water", 5)
+	R.pipe_settle()
+	space_check(space_near(R.water, 5), "water a pipe refunds after the recycler ran dry is put back")
+	R.water = SPACE_RECYCLER_CAPACITY
 	var/obj/item/weapon/reagent_containers/glass/beaker/cup = new(locate(10, 11, 1))
 	var/room = cup.reagents.maximum_volume
 	R.attackby(cup, crew)
