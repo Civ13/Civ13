@@ -284,6 +284,13 @@ var/damage_probe_power = TRUE
 	var/saved_storey = L.dive_storey
 	L.dive_storey = -1
 	damage_probe_check(findtext("[L.sea_dived_tile_refusal(locate(17, 5, 3))]", "rock overhead"), "under way, she cannot run under rock lower than her decks ([L.sea_dived_tile_refusal(locate(17, 5, 3))])")
+	var/saved_dived = L.dived
+	var/top = L.sea_highest_deck()
+	L.dived = TRUE
+	L.dive_storey = -3 - top
+	damage_probe_check(findtext("[L.sea_rise()]", "Rock lies over her") && L.dive_storey == -3 - top, "under rock, she cannot rise into it ([L.sea_ceiling_refusal(-2 - top)])")
+	damage_probe_check(isnull(L.sea_ceiling_refusal(-4 - top)), "a storey deeper her decks clear the rock")
+	L.dived = saved_dived
 	L.dive_storey = saved_storey
 	sea_authored_columns = null
 	for (var/turf/T2 in block(locate(1, 1, 3), locate(world.maxx, world.maxy, 3)))
