@@ -87,7 +87,14 @@ var/global/list/sea_dived_hulls
 			return C.ledger
 	return null
 
-/// Returns TRUE when a dived submarine fills storey on T: from her lowest deck's storey up to her main deck's, and an upper deck's storey where that deck has a floor on T.
+/// Returns TRUE when a hull's own deck floor (not sea water) lies on T at relative storey rel.
+/proc/sea_hull_deck_loft(turf/T, rel)
+	for (var/obj/structure/loft/P in T)
+		if (P.loc == T && !QDELETED(P) && P.storey == rel && !istype(P, /obj/structure/loft/sea_water))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when a dived submarine fills storey on T: from her lowest deck's storey up to her main deck's, and a roofed upper-deck room's storey on T.
 /proc/sea_dived_holds_storey(turf/T, storey)
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(T)
 	if (B && B.dive_storey == storey)
@@ -96,8 +103,10 @@ var/global/list/sea_dived_hulls
 	if (!L)
 		return FALSE
 	if (storey > L.dive_storey)
-		// An upper deck keeps its own storey number above her main deck (hull_lockout.dm).
-		return storey - L.dive_storey <= L.sea_highest_deck() && !isnull(L.deck_floor_at(T, storey - L.dive_storey))
+		// A roofed room on an upper deck, which keeps its own storey number above her main deck (hull_lockout.dm).
+		// Open deck on top of her is only a floor under the water.
+		var/rel = storey - L.dive_storey
+		return rel < L.sea_highest_deck() && sea_hull_deck_loft(T, rel) && sea_hull_deck_loft(T, rel + 1)
 	return storey >= L.dive_storey + L.sea_lowest_deck()
 
 // ---- Drawing ----
