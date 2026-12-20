@@ -18,6 +18,8 @@
 // The last swing shown: list(pivot x, pivot y, angle, things swung, things
 // drawn turning, tenths of a second). For the probes; nothing reads it in play.
 var/global/list/turn_swing_last = null
+// Set to a list by a probe: each thing swung = list(drawn x, drawn y in pixels, degrees its picture is turned clockwise) as its swing starts. Null in play.
+var/global/list/turn_swing_starts = null
 
 // Degrees of the turn between two keyframes of the arc. A quarter turn is
 // three straight pieces, close enough to the circle at a vehicle's size.
@@ -132,6 +134,9 @@ var/global/list/turn_swing_last = null
 			M.pixel_y = to_y
 			if (T)
 				M.transform = T
+			if (turn_swing_starts)
+				var/matrix/S = M.transform
+				turn_swing_starts[M] = list(M.x * world.icon_size + M.step_x + M.pixel_x, M.y * world.icon_size + M.step_y + M.pixel_y, S ? arctan(S.a, S.b) : 0)
 			continue
 		var/list/piece = turn_swing_piece(k, steps, time)
 		if (k == 1)
@@ -228,13 +233,13 @@ var/global/list/turn_swing_last = null
 		if (!turn_swing_carried(M, from, px, py, a))
 			. += M
 			continue
-		var/turned = dirs && !isnull(dirs[M]) && dirs[M] != M.dir && M.turn_swing_turns()
+		var/was_dir = dirs ? dirs[M] : null
+		var/turned = !isnull(was_dir) && was_dir != M.dir && M.turn_swing_turns()
 		if (lean)
-			// What turned its facing with her turns the whole way; what is only drawn leaning with the floor goes from the old lean to the new.
 			var/spin = null
 			if (!turned && lean_turns_with(M))
 				turned = TRUE
-				spin = lean_from[1] - lean_to[1]
+				spin = turn_swing_lean_spin(M, was_dir, lean_from, lean_to)
 			turn_swing(M, lean[1], lean[2], lean[3], time, turned, span, TRUE, spin, M.turn_swing_turns())
 		else if (!turned && M.turn_swing_turns())
 			// A floor that kept its facing: its picture stays put while the arc carries it round.
@@ -259,9 +264,21 @@ var/global/list/turn_swing_last = null
 /proc/lean_turns_with(atom/movable/M)
 	return M.turn_swing_turns() || vehicle_turns_with_floor(M)
 
+// How far the picture of M, drawn turned with the floor, turns of its own in a
+// lean swing (degrees clockwise), or null for the whole swing. A thing that
+// took her new facing (a sail, a wheel, a chair set round with her) shows its
+// new picture, so it turns the whole way like her floors; one that kept its
+// facing only goes from the old lean to the new.
+/// Returns the own turn of a thing drawn with the floor in a lean swing, or null when it turns with the whole swing.
+/proc/turn_swing_lean_spin(atom/movable/M, was_dir, list/lean_from, list/lean_to)
+	if (!isnull(was_dir) && was_dir != M.dir)
+		return null
+	return lean_from[1] - lean_to[1]
+
 // A body turned on its tiles by a (degrees anticlockwise) about (px, py), and
 // drawn leaning before (lean_from) and after (lean_to), each list(degrees
-// clockwise, middle x, middle y) in tiles. Drawn, that is one rigid turn from
+// clockwise, middle x, middle y) in tiles. lean_from may go on with how far
+// (x, y in tiles) she stood off her tiles before the turn squared her. Drawn, that is one rigid turn from
 // the old picture to the new: returns list(pivot x, pivot y, degrees
 // anticlockwise) of it, or null when the leans take up the whole turn.
 /// Returns the pivot and angle of the one rigid turn from a body's old drawn lean to its new one, or null.
@@ -275,6 +292,8 @@ var/global/list/turn_swing_last = null
 		return null
 	var/list/b = turn_swing_point(0, 0, lean_to[2], lean_to[3], lean_to[1])
 	b = turn_swing_point(b[1], b[2], px, py, -a)
+	if (lean_from.len >= 5)
+		b = list(b[1] + lean_from[4], b[2] + lean_from[5])
 	b = turn_swing_point(b[1], b[2], lean_from[2], lean_from[3], -lean_from[1])
 	// The point G leaves where it is: (I - R)^-1 b.
 	return list(((1 - c) * b[1] - s * b[2]) / det, (s * b[1] + (1 - c) * b[2]) / det, delta)
