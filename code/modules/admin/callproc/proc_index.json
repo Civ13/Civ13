@@ -9276,6 +9276,8 @@
 "/obj/map_metadata/red_menace:us_reinforcements": ["", "Spawns the US reinforcement vehicles and opens the reinforcement jobs."],
 "/obj/map_metadata/sekigahara:points_check": ["", "Announces the current points of the Eastern and Western armies to the world."],
 "/obj/map_metadata/stalingrad:points_check": ["", "Counts the control points held by each side and updates and announces the score."],
+"/obj/map_metadata/station_crew:pick_traitors": ["", "Makes traitors from the crew on board: one per six."],
+"/obj/map_metadata/station_crew:start_shift": ["", "Starts the shift and, a few minutes in, picks the traitors from whoever has joined."],
 "/obj/map_metadata/subcom13:can_use_sub_machine": ["var/mob/user", "Returns TRUE when user is allowed to use the submarine machines."],
 "/obj/map_metadata/subcom13:set_compartment_id": ["var/turf/floor/sub_deck/T", "Assigns a compartment id to the deck tile T when its subtype has not already set one."],
 "/obj/map_metadata/train_raid:collapse": ["", "Ends the round and works out the results for each crew."],

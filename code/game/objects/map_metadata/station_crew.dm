@@ -1,0 +1,174 @@
+// Station Crew: a traditional station round. The crew join a department,
+// their head gives them a post, and the shift runs until the escape shuttle
+// leaves (code/modules/station_shift). A few crew members are secretly
+// traitors (code/modules/station_traitor). The station is a sealed set of
+// rooms in open space (compartments, open_space_eva), built by
+// tests/station_crew/build_map.py into maps/EFT/station_crew.dmm.
+// Selected by name (station_crew) like Train Raid; not in a vote rotation yet.
+
+#define STATION_CREW_TRAITOR_DELAY (5 MINUTES)
+
+/obj/map_metadata/station_crew
+	ID = MAP_STATION_CREW
+	title = "Station Crew"
+	description = "Run a space station through one shift: join a department, take a post from its head, keep the reactor, air and crew going, and watch out for traitors until the escape shuttle leaves."
+	lobby_icon = "icons/lobby/battleroyale.png"
+	faction_organization = list(CIVILIAN)
+	faction1 = CIVILIAN
+	faction2 = CIVILIAN
+	is_singlefaction = TRUE
+	ordinal_age = 8
+	age = "2050"
+	respawn_delay = 0
+	gamemode = "Station Crew"
+	battle_name = "Station Crew"
+	valid_weather_types = list(WEATHER_NONE)
+	no_time_of_day_cycle = TRUE
+	var/tmp/shift_started = FALSE
+
+/obj/map_metadata/station_crew/New()
+	..()
+	crew_roster_start(station_crew_departments())
+
+/obj/map_metadata/station_crew/room_compartments()
+	return TRUE
+
+/obj/map_metadata/station_crew/open_space_eva()
+	return TRUE
+
+/obj/map_metadata/station_crew/tick()
+	if (shift_started || !ticker || ticker.current_state != GAME_STATE_PLAYING)
+		return
+	start_shift()
+
+/// Starts the shift and, a few minutes in, picks the traitors from whoever has joined.
+/obj/map_metadata/station_crew/proc/start_shift()
+	shift_started = TRUE
+	station_shift_start()
+	addtimer(CALLBACK(src, PROC_REF(pick_traitors)), STATION_CREW_TRAITOR_DELAY)
+	to_chat(world, "<font size=3>The shift has begun. Report to your department.</font>")
+
+/// Makes traitors from the crew on board: one per six.
+/obj/map_metadata/station_crew/proc/pick_traitors()
+	var/datum/crew_roster/R = crew_roster()
+	if (!R)
+		return list()
+	var/count = 0
+	for (var/datum/crew_member/M in R.members)
+		if (crew_member_present(M))
+			count++
+	return traitor_pick(traitor_count_for(count))
+
+/obj/map_metadata/station_crew/update_win_condition()
+	var/datum/station_shift/S = station_shift()
+	return S && S.shuttle == "gone"
+
+// ---------------------------------------------------------------- jobs
+
+/datum/job/civilian/crew_round/station
+	allowed_maps = list(MAP_STATION_CREW)
+	spawn_location = "JoinLateStation"
+	min_positions = 1
+	max_positions = 12
+	// The department's work clothes.
+	var/uniform = /obj/item/clothing/under/mechanic_outfit
+	var/shoes = /obj/item/clothing/shoes/black
+
+/datum/job/civilian/crew_round/station/equip(mob/living/human/H)
+	if (!H)
+		return FALSE
+	H.equip_to_slot_or_del(new uniform(H), slot_w_uniform)
+	H.equip_to_slot_or_del(new shoes(H), slot_shoes)
+	H.equip_to_slot_or_del(new /obj/item/weapon/storage/backpack/satchel(H), slot_back)
+	give_random_name(H)
+	join_roster(H)
+	H.setStat("crafting", STAT_NORMAL)
+	H.setStat("medical", STAT_NORMAL)
+	H.setStat("pistol", STAT_NORMAL)
+	return TRUE
+
+/datum/job/civilian/crew_round/station/captain
+	title = "Captain"
+	department_id = "command"
+	head = TRUE
+	max_positions = 1
+	uniform = /obj/item/clothing/under/generic_officer
+
+/datum/job/civilian/crew_round/station/command
+	title = "Command crew"
+	department_id = "command"
+	max_positions = 4
+	uniform = /obj/item/clothing/under/generic_officer
+
+/datum/job/civilian/crew_round/station/hop
+	title = "Head of Personnel"
+	department_id = "service"
+	head = TRUE
+	max_positions = 1
+	uniform = /obj/item/clothing/under/bartender
+
+/datum/job/civilian/crew_round/station/service
+	title = "Service crew"
+	department_id = "service"
+	uniform = /obj/item/clothing/under/bartender
+
+/datum/job/civilian/crew_round/station/hos
+	title = "Head of Security"
+	department_id = "security"
+	head = TRUE
+	max_positions = 1
+	uniform = /obj/item/clothing/under/police
+	shoes = /obj/item/clothing/shoes/combat
+
+/datum/job/civilian/crew_round/station/security
+	title = "Security crew"
+	department_id = "security"
+	max_positions = 6
+	uniform = /obj/item/clothing/under/police
+	shoes = /obj/item/clothing/shoes/combat
+
+/datum/job/civilian/crew_round/station/ce
+	title = "Chief Engineer"
+	department_id = "engineering"
+	head = TRUE
+	max_positions = 1
+
+/datum/job/civilian/crew_round/station/engineering
+	title = "Engineering crew"
+	department_id = "engineering"
+
+/datum/job/civilian/crew_round/station/cmo
+	title = "Chief Medical Officer"
+	department_id = "medical"
+	head = TRUE
+	max_positions = 1
+	uniform = /obj/item/clothing/under/doctor
+
+/datum/job/civilian/crew_round/station/medical
+	title = "Medical crew"
+	department_id = "medical"
+	uniform = /obj/item/clothing/under/scrubs/blue
+
+/datum/job/civilian/crew_round/station/rd
+	title = "Research Director"
+	department_id = "science"
+	head = TRUE
+	max_positions = 1
+	uniform = /obj/item/clothing/under/cleansuit
+
+/datum/job/civilian/crew_round/station/science
+	title = "Science crew"
+	department_id = "science"
+	uniform = /obj/item/clothing/under/cleansuit
+
+/datum/job/civilian/crew_round/station/qm
+	title = "Quartermaster"
+	department_id = "supply"
+	head = TRUE
+	max_positions = 1
+
+/datum/job/civilian/crew_round/station/supply
+	title = "Supply crew"
+	department_id = "supply"
+
+#undef STATION_CREW_TRAITOR_DELAY
