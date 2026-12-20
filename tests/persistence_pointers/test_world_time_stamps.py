@@ -73,6 +73,8 @@ REVIEWED = {
     'eat_until': 'declared var/tmp on bone crabs (storey_sea_predators.dm); sea life down the water storeys is never saved',
     'ram_next': 'declared var/tmp on large sea predators (storey_sea_predators.dm), which are never saved',
     'rest_until': 'declared var/tmp on reef eels and large sea predators (storey_sea_life.dm, storey_sea_predators.dm), which are never saved',
+    'next_ping': 'declared var/tmp on the sonar station (hull_sonar.dm); a reload only lets the next ping go at once',
+    'plant_settled': 'declared var/tmp on the naval reactor plant (reactor_crewed.dm); plant_settle() starts the clock again when it is unset',
     'body_motion_until': 'declared var/tmp on humans (body_motion.dm), so never saved',
     'divine_challenge_until': 'declared var/tmp on humans (divine_holy_war.dm), so never saved',
     'divine_avatar_until': 'declared var/tmp on humans (divine_avatar.dm); avatars are dismissed before every save',

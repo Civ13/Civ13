@@ -107,11 +107,8 @@
 /obj/structure/engine/external/steam/nuclear/external_heat_power(draw = TRUE)
 	if (!core_loaded || core_left <= 0)
 		return 0
-	if (draw)
-		// Burns a second of running, scaled by how hard it is worked.
-		var/load = defaultmaxpower > 0 ? clamp(currentpower / defaultmaxpower, 0.1, 1) : 1
-		core_left = max(0, core_left - load)
-	return defaultmaxpower
+	// Burns a second of running, scaled by how hard the core works (reactor_crewed.dm).
+	return plant_power(draw)
 
 /obj/structure/engine/external/steam/nuclear/update_icon()
 	..()
@@ -126,8 +123,11 @@
 		to_chat(user, SPAN_WARNING("Its core is spent. Stop it and swap the core."))
 	else
 		to_chat(user, SPAN_NOTICE("Its core has about [round(core_left / 86400)] days of full-power running left."))
+	plant_examine(user)
 
 /obj/structure/engine/external/steam/nuclear/attackby(obj/item/W, mob/user)
+	if (plant_weld(W, user))
+		return
 	if (istype(W, /obj/item/reactor_fuel_element/sealed_core))
 		var/obj/item/reactor_fuel_element/sealed_core/C = W
 		if (on)

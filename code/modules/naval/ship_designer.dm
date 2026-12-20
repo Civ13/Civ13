@@ -113,6 +113,14 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	"shipd_piece_DV_2.png" = 'icons/ship_designer/piece_DV_2.png',
 	"shipd_piece_DV_4.png" = 'icons/ship_designer/piece_DV_4.png',
 	"shipd_piece_DV_8.png" = 'icons/ship_designer/piece_DV_8.png',
+	"shipd_piece_SN_1.png" = 'icons/ship_designer/piece_SN_1.png',
+	"shipd_piece_SN_2.png" = 'icons/ship_designer/piece_SN_2.png',
+	"shipd_piece_SN_4.png" = 'icons/ship_designer/piece_SN_4.png',
+	"shipd_piece_SN_8.png" = 'icons/ship_designer/piece_SN_8.png',
+	"shipd_piece_RD_1.png" = 'icons/ship_designer/piece_RD_1.png',
+	"shipd_piece_RD_2.png" = 'icons/ship_designer/piece_RD_2.png',
+	"shipd_piece_RD_4.png" = 'icons/ship_designer/piece_RD_4.png',
+	"shipd_piece_RD_8.png" = 'icons/ship_designer/piece_RD_8.png',
 	"shipd_piece_SB.png" = 'icons/ship_designer/piece_SB.png',
 	"shipd_piece_MP.png" = 'icons/ship_designer/piece_MP.png',
 	"shipd_piece_CR_1.png" = 'icons/ship_designer/piece_CR_1.png',
@@ -336,7 +344,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 /proc/ship_designer_groups_table()
 	return list(
 	"Steering and drive" = list("O", "T", "M", "N", "J", "R"),
-	"Engines" = list("E", "ET", "EG", "EA", "EF", "ED", "EB", "EH", "EO", "EU", "EN"),
+	"Engines" = list("E", "ET", "EG", "EA", "EF", "ED", "EB", "EH", "EO", "EU", "EN", "RD"),
 	"Fuel tanks" = list("FY", "FM", "FT", "FX"),
 	"Gear" = list("K", "A", "CP", "P", "Q", "U", "C", "SX", "B", "SL", "CR"),
 	"Arms" = list("H", "Z", "GT", "SR", "L", "AP"),
@@ -344,7 +352,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 	"Cabin" = list("W", "D", "G", "V", "I", "WB", "WT"),
 	"Sides" = list("Y", "GP", "GS", "LD", "F"),
 	"Between decks" = list("S", "X", "CH"),
-	"Diving" = list("BT", "DV", "SB", "MP"),
+	"Diving" = list("BT", "DV", "SN", "SB", "MP"),
 )
 
 /// Returns the palette group name of the piece key.
