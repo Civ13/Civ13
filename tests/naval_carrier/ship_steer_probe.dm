@@ -137,13 +137,46 @@ var/naval_runtime_error = FALSE
 	var/list/p_old = turn_swing_point(old_tile[1], old_tile[2], 11, 12, -15)
 	var/list/swung = Q ? turn_swing_point(p_new[1], p_new[2], Q[1], Q[2], -Q[3]) : list(0, 0)
 	naval_check(Q && Q[3] == -60 && abs(swung[1] - p_old[1]) < 0.001 && abs(swung[2] - p_old[2]) < 0.001, "the lean swing's pivot takes each point of the new picture back to the old ([Q ? Q[3] : null] degrees)")
+	// A thing on deck whose picture took her new facing turns the whole swing with her floors; one that kept its facing only changes lean.
+	var/obj/structure/vehicleparts/movement/sail/premade/deck_chair = new(locate(1, 1, 2))
+	deck_chair.dir = EAST
+	var/kept_spin = turn_swing_lean_spin(deck_chair, EAST, list(15, 11, 12), list(-15, 12, 11))
+	naval_check(isnull(turn_swing_lean_spin(deck_chair, NORTH, list(15, 11, 12), list(-15, 12, 11))) && kept_spin == 30, "a sail set round with her turns with her floors in the swing, one that kept its facing only leans ([kept_spin])")
+	qdel(deck_chair)
+	// A crate is drawn the same every way: taking her facing, it only leans.
+	var/obj/structure/closet/crate/deck_crate = new(locate(1, 1, 2))
+	deck_crate.dir = EAST
+	naval_check(turn_swing_lean_spin(deck_crate, NORTH, list(15, 11, 12), list(-15, 12, 11)) == 30, "a crate drawn the same every way only leans in the swing")
+	qdel(deck_crate)
 	// ---- Past 45 degrees ----
 	ticks = 0
 	var/lean_before = S.steer_tilt
+	var/list/drawn_before = null
+	turn_swing_starts = list()
 	while (S.dir == NORTH && ticks < 300)
 		lean_before = S.steer_tilt
+		drawn_before = list()
+		for (var/atom/movable/A in S.transporting | S.components)
+			if (isturf(A.loc))
+				var/matrix/AT = A.transform
+				drawn_before[A] = list(A.x * world.icon_size + A.step_x + A.pixel_x, A.y * world.icon_size + A.step_y + A.pixel_y, AT ? arctan(AT.a, AT.b) : 0, A.dir)
 		ticks++
 		steer_sail(S, 1)
+	// Each part's swing starts where it was drawn and turned as she lay before the quarter turn: no deck split, no snap.
+	var/worst_px = 0
+	var/worst_deg = 0
+	var/started = 0
+	for (var/atom/movable/A in turn_swing_starts)
+		var/list/b = drawn_before[A]
+		if (!b)
+			continue
+		started++
+		var/list/st = turn_swing_starts[A]
+		worst_px = max(worst_px, abs(st[1] - b[1]), abs(st[2] - b[2]))
+		if (istype(A, /obj/structure/vehicleparts/frame))
+			worst_deg = max(worst_deg, abs(orbit_heading_delta(b[3] + dir2angle(b[4]), st[3] + dir2angle(A.dir))))
+	turn_swing_starts = null
+	naval_check(started >= 6 && worst_px <= 1 && worst_deg <= 1, "her swing starts each part where it was drawn before the quarter turn ([started] parts, off by [worst_px] px and [worst_deg] degrees)")
 	// The picture swings from the lean she had to the one she has once round, at her own rate, not a snap or a spin.
 	naval_check(turn_swing_last && turn_swing_last[3] == -90 + lean_before - S.steer_tilt && lean_before > 0, "coming round she swings from her old lean to her new one ([lean_before] to [S.steer_tilt], swing [turn_swing_last ? turn_swing_last[3] : null])")
 	naval_check(S.steer_swing_time > turn_swing_time(S.maxdist) && S.steer_swing_until > world.time, "the swing takes her own time to turn, longer than a square turn's ([S.steer_swing_time] ds)")
