@@ -141,6 +141,8 @@
 /mob/living/simple_animal/proc/npc_set_following(atom/new_following)
 	if (src.following_mob != new_following)
 		src.npc_subtile_pending_intent = null
+		if (src.following_ref)
+			src.following_ref.unbind() // stops watching the old target
 		src.following_ref = lazy_ref(new_following) // null for a non-movable or nothing
 	src.following_mob = new_following
 

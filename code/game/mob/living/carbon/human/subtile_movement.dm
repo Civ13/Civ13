@@ -21,6 +21,7 @@
 	// eases to 0 over slide_time. A following camera is redrawn to it each tick
 	// (human_tile_follow_resync) and the next step carries on from it.
 	var/tmp/human_tile_slide_start
+	var/tmp/human_tile_slide_start_tod
 	var/tmp/human_tile_slide_time = 0
 	var/tmp/human_tile_slide_dx = 0
 	var/tmp/human_tile_slide_dy = 0
@@ -43,6 +44,7 @@
 	// Drawn lag behind the real position (see human_subtile_smooth_pulse): it
 	// started at (from_x, from_y) at smooth_start and eases to 0 over smooth_time.
 	var/tmp/human_subtile_smooth_start
+	var/tmp/human_subtile_smooth_start_tod
 	var/tmp/human_subtile_smooth_time = 0
 	var/tmp/human_subtile_smooth_from_x = 0
 	var/tmp/human_subtile_smooth_from_y = 0
@@ -143,6 +145,21 @@
 // (pixel_w/pixel_z) and its own camera (client pixel_w/pixel_z) back where they
 // were drawn and animates them forward, which the client interpolates at its own
 // frame rate. Collision, pulses and pace are unchanged; only drawing trails.
+// Time a drawn slide has run since start. The client animates in real time, but
+// world.time stands still through a long server tick (a tree falling, a save):
+// reading world.time alone, the next move thought the slide was still part way
+// and drew the body back behind a spot the client had already reached. Agent
+// walkers jumped a tile or more ahead, then back (all modes video, 2026-12-20).
+// world.timeofday counts real time in whole deciseconds, so one is taken off.
+/// Returns the deciseconds a slide begun at world.time start (world.timeofday start_tod) has run, in real time when the server lagged.
+/proc/slide_elapsed(start, start_tod)
+	. = world.time - start
+	if (isnum(start_tod))
+		var/real = world.timeofday - start_tod
+		// A negative value is midnight wrapping round: keep world.time.
+		if (real > 0)
+			. = max(., real - 1)
+
 /// Smooths the client's view of a small sub-tile move of dx and dy, spaced by spacing.
 /mob/living/human/proc/human_subtile_smooth_pulse(dx, dy, spacing)
 	if (!dx && !dy)
@@ -152,7 +169,7 @@
 	var/lag_x = 0
 	var/lag_y = 0
 	if (isnum(human_subtile_smooth_start) && human_subtile_smooth_time > 0)
-		var/left = 1 - (world.time - human_subtile_smooth_start) / human_subtile_smooth_time
+		var/left = 1 - slide_elapsed(human_subtile_smooth_start, human_subtile_smooth_start_tod) / human_subtile_smooth_time
 		if (left > 0)
 			lag_x = human_subtile_smooth_from_x * left
 			lag_y = human_subtile_smooth_from_y * left
@@ -166,6 +183,7 @@
 	// and waits: it trails by about one pulse and moves at an even speed.
 	var/time = max(world.tick_lag, spacing) + world.tick_lag
 	human_subtile_smooth_start = world.time
+	human_subtile_smooth_start_tod = world.timeofday
 	human_subtile_smooth_time = time
 	human_subtile_smooth_from_x = lag_x
 	human_subtile_smooth_from_y = lag_y
@@ -242,7 +260,7 @@
 	var/lag_x = 0
 	var/lag_y = 0
 	if (isnum(human_tile_slide_start) && human_tile_slide_time > 0)
-		var/left = 1 - (world.time - human_tile_slide_start) / human_tile_slide_time
+		var/left = 1 - slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod) / human_tile_slide_time
 		if (left > 0)
 			lag_x = -human_tile_slide_dx * left
 			lag_y = -human_tile_slide_dy * left
@@ -258,6 +276,7 @@
 	animate(src, pixel_w = 0, pixel_z = 0, time = time)
 	// The following camera's redraw (human_tile_follow_resync) reads the same slide.
 	human_tile_slide_start = world.time
+	human_tile_slide_start_tod = world.timeofday
 	human_tile_slide_time = time
 	human_tile_slide_dx = -lag_x
 	human_tile_slide_dy = -lag_y
@@ -266,6 +285,25 @@
 	if (human_tile_follow_resync() && !human_tile_follow_loop && !human_tile_follow_oneshot)
 		human_tile_follow_loop = TRUE
 		human_tile_follow_run()
+
+// A redraw of the body part way through a step (the water mask and its
+// KEEP_TOGETHER group put on or taken off as a walker wades in or out, then
+// every overlay drawn again) left Dream Seeker drawing the body at its real
+// spot, while the server still counted the slide as running: walkers jumped up
+// to two tiles ahead on stream tiles, then back on the next step (all modes
+// video, 2026-12-20, master 053f4b19). Starting the rest of the slide again
+// from where it has got to puts the body back on its glide.
+/// Restarts the rest of this clientless body's step slide from where it has got to, after a redraw.
+/mob/living/human/proc/human_tile_slide_redraw()
+	if (client || !human_tile_slide_owned || !isnum(human_tile_slide_start) || human_tile_slide_time <= 0)
+		return
+	var/left_time = human_tile_slide_time - slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)
+	if (left_time <= 0)
+		return
+	var/left = left_time / human_tile_slide_time
+	pixel_w = round(-human_tile_slide_dx * left, 0.01)
+	pixel_z = round(-human_tile_slide_dy * left, 0.01)
+	animate(src, pixel_w = 0, pixel_z = 0, time = left_time)
 
 /// The clients whose camera follows this clientless body.
 /mob/living/human/proc/human_tile_followers()
@@ -279,7 +317,7 @@
 /mob/living/human/proc/human_tile_follow_resync()
 	if (client || !isnum(human_tile_slide_start) || human_tile_slide_time <= 0)
 		return FALSE
-	var/left_time = human_tile_slide_start + human_tile_slide_time - world.time
+	var/left_time = human_tile_slide_time - slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)
 	if (left_time <= 0)
 		return FALSE
 	var/list/followers = human_tile_followers()

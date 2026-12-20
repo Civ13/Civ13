@@ -344,6 +344,7 @@
 			// The completion marker is already durable; logging cannot undo it.
 			debug_policy.stop_reason = "commit_log_unavailable"
 	log_startup_progress("Finished saving.")
+	lazy_ref_report().flush()
 	persistence_save_phase_log("total", save_started)
 	persistence_last_save = list("generation" = generation, "stamp" = round_state["saved_at"])
 	return 1
@@ -432,7 +433,7 @@
 	saving_reference_pins += A
 	saving_references[identity] = ref
 	if(istype(A, /atom/movable))
-		saving_world_movables[A] = list("atom" = A, "z" = saving_z, "ref" = ref)
+		saving_world_movables[A] = list("atom" = A, "z" = saving_z, "ref" = ref, "turf" = get_turf(A), "storey" = storey_of(A))
 		bind_level_link(A, ref)
 	if(durable_export && istype(A, /atom/movable)) durable_export.bind_entry(A, saving_z, ref, src)
 	// A field reference past PERSISTENCE_EXPORT_DEFER_DEPTH keeps its reserved
@@ -753,7 +754,9 @@
 		return list("kind" = "turf", "x" = T.x, "y" = T.y, "z" = T.z)
 	if(istype(value, /datum))
 		if(istype(value, /atom/movable) && drop_cross_level_reference(value))
-			return list("kind" = "entry", "ref" = 0)
+			// A field naming it is saved as a lazy reference (lazy_fields.dm), bound again on load.
+			var/datum/lazy_ref/guarded = cross_level_field_ref(value)
+			return list("kind" = "entry", "ref" = guarded ? BuildVarDirectory(F, guarded, 1) : 0)
 		var/id = BuildVarDirectory(F, value, 1)
 		return list("kind" = "entry", "ref" = id)
 	return list("kind" = "value", "value" = value)
@@ -778,8 +781,34 @@
 	var/valid_owner = istype(owner, /datum/save_export_frame)
 	var/source_type = valid_owner && owner.source ? "[owner.source.type]" : "none"
 	var/source_field = valid_owner && istext(owner.current_field) ? copytext("[owner.current_field]", 1, 81) : "list"
-	world.log << "Map save stored a cross-level reference as null: [source_type].[source_field] -> [target.type] saved_z=[saving_z] target_z=[target_z]"
+	world.log << "Map save found a cross-level reference: [source_type].[source_field] -> [target.type] saved_z=[saving_z] target_z=[target_z]; a field saves it as a lazy reference, a list member as null"
 	return TRUE
+
+// The lazy reference saved for a field that names a movable on another level, or null for a list
+// member or a target that won't save. The save guard notes the field in lazy_ref_report().
+/map_storage/proc/cross_level_field_ref(atom/movable/target)
+	var/datum/save_export_frame/owner = saving_export_stack.len ? saving_export_stack[saving_export_stack.len] : null
+	if(!istype(owner, /datum/save_export_frame) || !owner.source || !istext(owner.current_field) || !target.should_save)
+		return null
+	// Only the field's own value: a member of a list the field holds stays null.
+	if(owner.source.vars[owner.current_field] != target)
+		return null
+	var/had_id = target.persistent_id
+	var/datum/lazy_ref/guarded = lazy_ref_guard(owner.source, owner.current_field, target)
+	if(!istype(guarded))
+		return null
+	// A target written earlier in this save without an id is found on load where its own level
+	// wrote it, on the storey it stood on then, not where it stands now (its level was released
+	// and it may have moved since).
+	var/atom/movable/written_target = target
+	var/list/previous = had_id ? null : saving_world_movables[written_target]
+	var/turf/written = previous ? previous["turf"] : null
+	if(written)
+		guarded.last_x = written.x
+		guarded.last_y = written.y
+		guarded.last_z = written.z
+		guarded.last_storey = previous["storey"] || 0
+	return guarded
 
 // Version 3 advertises dense chunks so version-2 readers reject before import.
 // Direct callers writing version 2 retain the historical small-record format.

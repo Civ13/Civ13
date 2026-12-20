@@ -349,6 +349,8 @@ static class WebPanelTests {
             if (line.EndsWith(" status")) return (0, status);
             if (line.EndsWith("check-update")) return (0, "{\"ok\":true,\"regions\":{}}");
             var action = step.ArgumentList[5];
+            if (step.ArgumentList.Count < 8) return (0, action == "maintenance" ? "{\"ok\":true,\"accepted\":true,\"action\":\"maintenance\"}"
+                : "{\"ok\":true,\"accepted\":{\"gaia\":{\"action\":\"" + action + "\"}}}");
             return (0, "{\"ok\":true,\"accepted\":{\"" + step.ArgumentList[7] + "\":{\"action\":\"" + action + "\"}}}");
         }
         int Streamed(ProcessStartInfo step, Action<string> line) {
@@ -374,9 +376,14 @@ static class WebPanelTests {
         Require(PanelCatalog.MaintenanceHour(maintenance) && !PanelCatalog.MaintenanceHour(now), "maintenance hour in New York time");
         Require(PanelCatalog.ForRegion(quiet with { Run = RegionRun.Running }, true, maintenance).Any(action => action.Id == "restart"), "Gateway restart offered in the maintenance hour");
         var extras = board["extras"]!.AsArray().OfType<JsonObject>().ToList();
-        Require(extras.Select(extra => extra["id"]!.GetValue<string>()).SequenceEqual(new[] { "group", "bot", "translator" })
-            && extras[1]["actions"]!.AsArray().Select(action => action!["id"]!.GetValue<string>()).SequenceEqual(new[] { "bot-restart", "bot-stop" })
-            && extras[2]["actions"]![0]!["id"]!.GetValue<string>() == "translator-start", "services and their actions");
+        string[] ExtraIds(JsonObject extra) => [.. extra["actions"]!.AsArray().Select(action => action!["id"]!.GetValue<string>())];
+        Require(extras.Select(extra => extra["id"]!.GetValue<string>()).SequenceEqual(new[] { "all", "group", "bot", "translator" })
+            && ExtraIds(extras[2]).SequenceEqual(new[] { "bot-restart", "bot-stop" })
+            && extras[3]["actions"]![0]!["id"]!.GetValue<string>() == "translator-start", "services and their actions");
+        // Without the group's maintenance status (or a manager), only the plain every-region actions are offered.
+        Require(ExtraIds(extras[0]).SequenceEqual(new[] { "start", "stage", "update-offline" }) && ExtraIds(extras[1]).SequenceEqual(new[] { "restart-host" }),
+            "every-region row without maintenance status");
+        Require(extras[0]["actions"]![0]!["label"]!.GetValue<string>() == "Start stopped regions", "every-region labels");
 
         async Task<JsonObject> Prepare(PanelDevice device, string action, string target, string? arg = null, int expect = 200) {
             var answer = await backend.Prepare(device, new JsonObject { ["action"] = action, ["target"] = target, ["arg"] = arg });
@@ -390,6 +397,9 @@ static class WebPanelTests {
         }
         foreach (var desktop in new[] { "kill", "force-restart", "update-unsaved", "fresh-world", "group-fresh-world", "epoch", "config-apply", "force-unlock", "unlock", "setup" })
             await Prepare(phone, desktop, "gaia", expect: 409);
+        // Taking every region down at once (the Gateway with them) stays on the desktop.
+        foreach (var desktop in new[] { "stop", "restart", "deploy", "update-unsaved", "epoch", "group-fresh-world", "maintenance" })
+            await Prepare(phone, desktop, "all", expect: 409);
         await Prepare(phone, "restart", "gateway", expect: 409);
         await Prepare(phone, "start", "gaia", expect: 409); // already running: not offered
 
@@ -429,6 +439,34 @@ static class WebPanelTests {
         Act(phone, bot);
         await backend.Idle();
         Require(!botRunning && backend.Receipts()["receipts"]!.AsArray().OfType<JsonObject>().Single(item => item["label"]!.GetValue<string>() == "Stop bot")["result"]!.GetValue<string>() == "done", "bot stopped through its control script");
+
+        // Every region at once: one group request, no region named.
+        var started = await Prepare(phone, "start", "all");
+        Require(started["question"]!.GetValue<string>().Contains("every stopped region"), "every-region question");
+        Act(phone, started["confirmation"]!.GetValue<string>());
+        await backend.Idle();
+        lock (steps) Require(steps.Any(step => step.EndsWith("--config " + control.Group!.Config + " start")), "start sent for the whole group");
+
+        // Daily maintenance: offered once the group's status says it saves and no run is under way.
+        status = """{"ok":true,"regions":{"gaia":{"state":"awake","world":{"clients":3}},"gateway":{"state":"awake","kind":"GATEWAY"}},"maintenance":{"persistent":true,"enabled":true,"next":"2026-12-07 03:00","running":false}}""";
+        backend.Board.Invalidate();
+        var daily = (await backend.Status())["extras"]!.AsArray().OfType<JsonObject>().First();
+        Require(ExtraIds(daily).SequenceEqual(new[] { "maintenance", "start", "stage", "update-offline", "match-mainland" })
+            && daily["text"]!.GetValue<string>().Contains("Daily maintenance next at 2026-12-07 03:00"), "maintenance offered and its next run shown");
+        var run = await Prepare(phone, "maintenance", "all");
+        Require(run["caution"]!.GetValue<bool>() && run["question"]!.GetValue<string>().Contains("countdown"), "maintenance question");
+        Act(phone, run["confirmation"]!.GetValue<string>());
+        await backend.Idle();
+        var ran = backend.Receipts()["receipts"]!.AsArray().OfType<JsonObject>().First(item => item["label"]!.GetValue<string>() == "Run daily maintenance now");
+        Require(ran["result"]!.GetValue<string>() == "done" && ran["message"]!.GetValue<string>().StartsWith("Daily maintenance started"), "maintenance accepted");
+        lock (steps) Require(steps.Count(step => step.EndsWith(" maintenance")) == 1, "maintenance sent once");
+        status = status.Replace("\"running\":false", "\"running\":true");
+        backend.Board.Invalidate();
+        Require(!ExtraIds((await backend.Status())["extras"]!.AsArray().OfType<JsonObject>().First()).Contains("maintenance"), "no second run while one is under way");
+        await Prepare(phone, "maintenance", "all", expect: 409);
+        status = status.Replace("\"persistent\":true", "\"persistent\":false").Replace("\"running\":true", "\"running\":false");
+        backend.Board.Invalidate();
+        Require(!ExtraIds((await backend.Status())["extras"]!.AsArray().OfType<JsonObject>().First()).Contains("maintenance"), "no daily maintenance for a group that does not save");
 
         var escalation = DateTimeOffset.Parse("2026-12-06T05:00:00Z");
         var alerted = new RegionCard("deep", "Deep", false, RegionRun.Stopped, "Stopped", null, RegionBuild.Current, "", null, "", null) {

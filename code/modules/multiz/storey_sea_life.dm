@@ -131,6 +131,8 @@ var/global/list/sea_noises
 	stop_automated_movement_when_pulled = FALSE
 	// Spawned on demand around visitors and removed after: never saved.
 	should_save = FALSE
+	// Set for an animal a round put there on purpose (a job's quarry, a nest's brood): it stays when nobody is near.
+	var/sea_keep = FALSE
 	// Depth zones it lives in (SEA_ZONE_*).
 	var/zone_min = SEA_ZONE_SHELF
 	var/zone_max = SEA_ZONE_ABYSS
@@ -834,7 +836,7 @@ var/global/list/sea_noises
 		if (QDELETED(A) || A.client || A.pulledby)
 			continue
 		var/obj/structure/loft/sea_water/W = sea_storey_under(A)
-		if (!W || !sea_watched(get_turf(A), W.storey, visitors))
+		if (!A.sea_keep && (!W || !sea_watched(get_turf(A), W.storey, visitors)))
 			gone += A
 			continue
 		if (A.stat == DEAD)

@@ -100,7 +100,9 @@ var/global/list/region_look_around_cache = null
 	return key == "room_tiles" || key == "room_tiles_at" || ..()
 
 /obj/structure/room_description/New(loc, storey = 0)
-	room_storey = storey
+	// A marker laid in a map names its storey in its own vars.
+	if (storey)
+		room_storey = storey
 	..()
 	name = "room description"
 

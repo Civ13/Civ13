@@ -159,6 +159,7 @@
 	// The images in overlays are snapshots without the per-image mask.
 	if (icon_update)
 		update_icons()
+	human_tile_slide_redraw()
 
 // apply_water_mask() calls this first. A slide in progress is drawn again from
 // where it has got to, so images replaced part way (something picked up, a
@@ -183,8 +184,12 @@
 	apply_footwear_water_mask(null)
 	filters += filter(type="alpha", icon=icon('icons/turf/beach.dmi', water_slide_state), y=water_line_slide_offset(), flags=MASK_INVERSE)
 	var/left = water_slide_start + water_slide_time - world.time
+	// Parallel: an animate on the mob's filter is an animation of the mob, and
+	// without the flag it cut the body's own step slide (pixel_w/pixel_z,
+	// human_tile_step_slide): walkers wading in or out were drawn up to two
+	// tiles ahead until their next step drew them back (all modes video).
 	if (left > 0)
-		animate(filters[filters.len], y = water_slide_to, time = left)
+		animate(filters[filters.len], y = water_slide_to, time = left, flags = ANIMATION_PARALLEL)
 	// The tile stays clickable while any of the body is masked.
 	set_water_click_area(TRUE)
 	return TRUE

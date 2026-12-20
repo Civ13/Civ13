@@ -61,7 +61,7 @@
 	return istype(S) && S.floodlights_lit()
 
 /// Lands a blow from a large animal on boat H at turf at: a dent in a submersible, one leak in a submarine, a slug of water in a built hull. Returns TRUE when it landed.
-/proc/sea_hull_ram(datum/H, turf/at, mob/living/attacker)
+/proc/sea_hull_ram(datum/H, turf/at, mob/living/attacker, breach_chance = 33)
 	var/obj/structure/submersible/P = H
 	if (istype(P))
 		P.take_ram()
@@ -75,8 +75,8 @@
 		return TRUE
 	var/datum/craft/C = H
 	if (istype(C) && C.ledger)
-		// One ram in three tears a breach in the room it strikes (hull_storey_breaches.dm).
-		if (attacker && prob(33) && C.ledger.open_storey_breach(at, C.ledger.strike_deck(storey_of(attacker)), "Something huge"))
+		// One ram in three (by default) tears a breach in the room it strikes (hull_storey_breaches.dm).
+		if (attacker && prob(breach_chance) && C.ledger.open_storey_breach(at, C.ledger.strike_deck(storey_of(attacker)), "Something huge"))
 			return TRUE
 		C.crew_message(SPAN_DANGER("Something huge slams into the [C.name]! Water spurts through her sprung plates."))
 		C.ledger.add_water(max(1, round(C.ledger.capacity() * SEA_RAM_WATER)), null, at)
@@ -233,6 +233,9 @@
 	// The boat it is after (a submersible, a submarine axis or a dived craft),
 	// her storey, the rams it made at her and when it may ram next or take an
 	// interest again.
+	// Rams it makes at one boat before leaving her be, and the chance in a hundred that a ram tears a breach.
+	var/ram_limit = SEA_RAM_PER_ENCOUNTER
+	var/ram_breach_chance = 33
 	var/tmp/datum/target_hull = null
 	var/tmp/target_storey = 0
 	var/tmp/rams = 0
@@ -312,10 +315,10 @@
 	set_dir(get_dir(src, T))
 	visible_message(SPAN_DANGER("\The [src] rams the hull!"))
 	sea_noise(T, 8, target_storey)
-	if (sea_hull_ram(target_hull, T, src))
+	if (sea_hull_ram(target_hull, T, src, ram_breach_chance))
 		rams++
 		ram_next = world.time + SEA_RAM_GAP
-	if (rams >= SEA_RAM_PER_ENCOUNTER)
+	if (rams >= ram_limit)
 		lose_interest()
 	return TRUE
 

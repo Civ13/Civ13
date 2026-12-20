@@ -32,14 +32,15 @@ BRIG = Tmpl("Brig", """
 #.n#.n#.ny#
 #X##Y##Z###
 #,u,,v,,qm#
-#e..p..Ca.#
+#....p..Ca#
 #e.....^..#
 #lf..,..wi#
 ##=+==S####
 """, floor="dark", sign="s_sec",
     L={"b": "padded", "o": "toilet:4", "y": "sink:8", "e": "bench:4", "n": "nightstand",
        "X": "door=cell1", "Y": "door=cell2", "Z": "door=cell3",
-       "u": "grid,timer1", "v": "grid,timer2", "q": "grid,timer3", "m": "grid,camera"})
+       "u": "grid:2,grid:4,timer1", "v": "grid:2,grid:4,timer2", "q": "grid:2,grid:4,timer3",
+       "m": "grid:2,grid:4,camera"})
 
 DETECTIVE = Tmpl("Detective's Office", """
 #######
@@ -160,9 +161,9 @@ SEC_EQUIP = Tmpl("Security Equipment", """
 RESTROOMS = Tmpl("Public Restrooms", """
 ##+S#S+##
 #y.y#y.y#
+#p..#..p#
+#.i.#.i.#
 #...#...#
-#i.p#p.i#
-#,,,#,,,#
 #D#D#D#D#
 #.#.#.#.#
 #o#o#o#o#
@@ -317,7 +318,7 @@ PHARMACY = Tmpl("Pharmacy", """
 
 CMO = Tmpl("Chief Medical Officer", """
 ##+=S###
-#p....f#
+#....pf#
 #.aCa.f#
 #..^..o#
 #.....k#
@@ -372,12 +373,12 @@ CRYO = Tmpl("Cryogenics and Genetics", """
 # ---------------------------------------------------------------- east middle block
 RND = Tmpl("Research and Development", """
 #=+==S######
-#p.....,ffi#
+#......,ffi#
 #.tat.w,...#
 #.^.^..,rxr#
 #,,,,,,,,,,#
 #Pu.zF.,A.d#
-#......,^.^#
+#p.....,^.^#
 #ksk.CaC...#
 ############
 """, floor="hab", sign="s_periodic", top="lab",
@@ -418,7 +419,7 @@ XENO = Tmpl("Xenobiology", """
 #o..+.tzt.u#
 #oo.#.^..d.#
 #===#,,,,,,#
-#oo.+.s..hl#
+#oo.+..s.hl#
 ######=K=S##
 """, floor="hab", sign="s_rad", door="sdoor", top="lab",
     L={"T": "terrarium", "o": "specimen", "z": "table,micro", "u": "centrifuge", "s": "shelf,beaker", "h": "chem", "d": "rdesk"})

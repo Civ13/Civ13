@@ -1108,8 +1108,9 @@ var/global/datum/persistence_admission_identity
 		persistence_active_operation = null
 		persistence_save_in_progress = persistence_load_recovery_required || storage.dimension_recovery_required || storage.dimension_budget_hold || persistence_restart.startup_hold
 		// Links whose targets never arrived in this load are gone (lazy_ref.dm).
+		// A failed load keeps its waits: guessing identities in a half-loaded world is not safe.
 		if(kind == "load")
-			lazy_ref_settle_waiting()
+			lazy_ref_settle_waiting(success)
 		return TRUE
 
 /datum/persistence_world_operation/New()

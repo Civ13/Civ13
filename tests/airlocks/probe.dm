@@ -70,6 +70,13 @@
 	outer.airlock_side = "outer"
 	var/obj/structure/airlock_panel/P = new(locate(7, 4, 1))
 	P.airlock_id = "probe"
+	// The same airlock's door a storey up belongs to the panel up there, not this one.
+	var/obj/structure/simple_door/key_door/anyone/singledoor/upstairs = new(locate(6, 5, 1))
+	upstairs.airlock_id = "probe"
+	upstairs.airlock_side = "inner"
+	upstairs.storey_fitting = 1
+	lock_check(P.door("inner") == inner, "a panel works the doors on its own storey")
+	qdel(upstairs)
 	compartment_flush()
 
 	var/datum/compartment/room = compartment_at(locate(5, 4, 1))

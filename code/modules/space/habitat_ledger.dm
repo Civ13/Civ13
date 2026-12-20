@@ -26,7 +26,6 @@
 #define HABITAT_MAX_STEP_SECONDS 10
 // A read settles the air only once this many seconds are owed, and never more than the catch-up cap.
 #define HABITAT_SETTLE_MIN_SECONDS 2
-#define HABITAT_CATCH_UP_SECONDS 300
 #define HABITAT_MAX_VOLUME 4096
 #define HABITAT_MAX_PARTIAL_KPA 1000
 // Gameplay rates, not physiology: one breather turns this much oxygen into

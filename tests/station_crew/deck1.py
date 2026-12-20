@@ -170,7 +170,7 @@ SUPPLY = Tmpl("Supply Desk", """
 
 QM = Tmpl("Quartermaster", """
 ##+=S###
-#p....f#
+#....pf#
 #.aC..f#
 #..^..o#
 #......#

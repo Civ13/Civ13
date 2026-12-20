@@ -495,6 +495,7 @@ var/global/list/persistence_removed_fields_logged = list()
 		var/list/import_fields = savefile.dir.Copy()
 		object.persistence_reset_omitted_fields(import_fields)
 		object.persistence_import_fields(import_fields)
+		lazy_ref_guard_restore_fields(object, import_fields)
 		lazy_ref_note_restored(object)
 		if(istype(object, /datum/wound/lost_limb))
 			var/datum/wound/lost_limb/restored_wound = object

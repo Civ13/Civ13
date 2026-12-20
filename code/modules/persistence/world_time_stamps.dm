@@ -171,6 +171,7 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"last_hair_growth_time" = list(/mob/living/human),
 	"human_pull_tile_at" = list(/mob/living/human),
 	"human_pull_tile_pace" = list(/mob/living/human),
+	"credit_settled_at" = list(/obj/structure/life_support/water_recycler),
 	"next_call" = list(/obj/item/weapon/whistle/broadside),
 	"voyage" = list(/obj/structure/hull_tiller),
 	"landfall_at" = list(/obj/structure/hull_tiller),
