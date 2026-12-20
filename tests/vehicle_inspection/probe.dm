@@ -121,10 +121,83 @@ var/body_runtime_error = FALSE
 	FR.w_front[5] = 12
 	FL.fit_headlight()
 	var/list/sections = A.inspect_sections(W)
-	body_check(sections.len == 9 && sections[1]["title"] == "Condition" && sections[5]["title"] == "Axis and turret" && sections[6]["title"] == "Body: front", "the window has its sections, one per body side")
+	body_check(sections.len == 10 && sections[10]["title"] == "Against its sheet" && sections[1]["title"] == "Condition" && sections[5]["title"] == "Axis and turret" && sections[6]["title"] == "Body: front", "the window has its sections, one per body side")
+
+	// Repair outlines (vehicle_repair_outlines.dm): the car draws its own lines,
+	// then shows what it lacks against them.
+	var/drew = A.remember_sheet()
+	body_check(drew && A.vehicle_sheet_code, "a car with no sheet draws its own lines")
+	var/list/lacks = A.sheet_lacks_by_turf()
+	body_check(islist(lacks) && !lacks.len, "just drawn, it lacks nothing against its sheet ([json_encode(lacks)])")
+	var/list/tiles = A.repair_outline_tiles()
+	body_check(tiles[get_turf(FL)] == "worn", "the worn wheel's tile is outlined amber ([tiles[get_turf(FL)]])")
+	FR.w_front[5] = 0
+	tiles = A.repair_outline_tiles()
+	body_check(tiles[get_turf(FR)] == "missing", "a windshield beaten to nothing is outlined red ([tiles[get_turf(FR)]])")
+	var/obj/structure/vehicleparts/movement/gone = FL.mwheel
+	FL.mwheel = null
+	gone.forceMove(locate(9, 9, 1))
+	lacks = A.sheet_lacks_by_turf()
+	body_check(lacks && lacks[get_turf(FL)] && findtext(english_list(lacks[get_turf(FL)]), "wheel"), "a wheel taken off is missing against the sheet ([json_encode(lacks)])")
+	body_check(A.repair_outline_tiles()[get_turf(FL)] == "missing", "and its tile is outlined red")
+	var/list/sheet = A.sheet_section(W)
+	body_check(sheet["title"] == "Against its sheet" && length(sheet["rows"]) >= 1 && findtext(sheet["rows"][1]["value"], "wheel") && sheet["buttons"][1]["label"] == "Show what's missing", "the window lists what it lacks with the outline button")
 
 	// The sheet press is asked, not changed.
 	body_check(!A.sheet_press(), "a vehicle not on a press has no sheet line")
+
+	// Field stripping (vehicle_field_strip.dm): a steel car comes apart with a
+	// torch or a chisel, not a wood saw; its door key opens it, and without
+	// the key the strip is forced.
+	body_check(!A.field_strip_wooden(), "a car hull is metal")
+	var/obj/item/weapon/saw/saw = new(locate(9, 1, 1))
+	var/obj/item/weapon/weldingtool/torch = new(locate(9, 1, 1))
+	var/obj/item/weapon/chisel/chisel = new(locate(9, 1, 1))
+	body_check(!A.field_strip_tool_time(saw), "a wood saw does not cut a car")
+	body_check(A.field_strip_tool_time(torch) > 0 && A.field_strip_tool_time(chisel) > A.field_strip_tool_time(torch), "a torch cuts a car, a chisel more slowly")
+	body_check(A.field_strip_tool_words() == "a cutting torch or a chisel", "the tools a metal hull needs are named")
+	body_check(isnull(A.field_strip_refusal(null)), "a stopped, empty car may be stripped")
+	FL.doorcode = 4242
+	body_check(!A.field_strip_key_held(W), "without the door key the strip is forced")
+	var/obj/item/weapon/key/K = new(W)
+	K.code = 4242
+	body_check(A.field_strip_key_held(W), "the door key in hand opens it")
+	FL.doorcode = 0
+	var/was_built = A.hand_built
+	A.hand_built = FALSE
+	sheet = A.sheet_section(W)
+	body_check(length(sheet["buttons"]) == 2 && sheet["buttons"][2]["action"] == "strip", "a vehicle not built by hand offers Strip it down")
+	A.hand_built = TRUE
+	sheet = A.sheet_section(W)
+	body_check(length(sheet["buttons"]) == 1, "a hand-built one is taken apart by hand instead")
+	A.hand_built = was_built
+
+	// Tipping (vehicle_tipping.dm): weight on one side rolls it in hard turns.
+	body_check(A.footprint_width() == 2 && A.can_tip(), "a 2x2 car is wide enough to roll")
+	var/even = A.side_balance()
+	body_check(abs(even) < 0.15, "an evenly loaded car has its weight near the middle ([even])")
+	A.currentspeed = 5
+	body_check(!A.turn_tip_chance("left") && !A.turn_tip_chance("right"), "an evenly loaded car never rolls in a turn")
+	var/list/load = list()
+	for (var/i = 1, i <= 6, i++)
+		load += new /mob/living(get_turf(FR))
+	var/side = A.side_balance()
+	body_check(side > 0.15, "a crowd on its right puts the weight to the right ([side])")
+	body_check(A.turn_tip_chance("left") > 0, "a hard left turn at speed risks rolling it ([A.turn_tip_chance("left")]%)")
+	body_check(!A.turn_tip_chance("right"), "a right turn throws the weight inward and is safe")
+	A.currentspeed = 2
+	body_check(!A.turn_tip_chance("left"), "in second gear the turn is safe")
+	body_check(!A.slope_tip_chance(), "flat ground never rolls it")
+	A.currentspeed = 0
+	body_check(A.tip_over(EAST, "rolls over") && A.tipped == EAST, "it rolls onto its right side")
+	body_check(!A.do_matrix(NORTH, WEST, "left"), "a rolled vehicle can't turn")
+	var/why_down = A.right_refusal(W)
+	body_check(findtext(why_down, "people pushing"), "righting it needs people or a tow ([why_down])")
+	body_check(A.right_needed() >= 2, "at least two people push it upright ([A.right_needed()])")
+	A.tipped = 0
+	A.tip_draw()
+	for (var/mob/living/L in load)
+		qdel(L)
 	qdel(Q)
 
 

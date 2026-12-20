@@ -149,6 +149,7 @@ WIKI_GUIDES = {
     'guides/Guide_to_Leadership.md': 'leadership squad leader officer commander artillery coordinates',
     'guides/Guide_to_Medical.md': 'medical heal injury wound surgery',
     'guides/Guide_to_Treatments.md': 'treatment treatments ailment illness cure remedy first aid',
+    'guides/Guide_to_Needs_and_Focus.md': 'needs need focus focused distracted unfocused untroubled prayer pray company drink craft creative learning martial meal rest trait weight',
     'guides/Guide_to_Pollution.md': 'pollution polluted soot smog smoke charcoal clean ground growth',
     'guides/Guide_to_Power.md': 'power battery batteries electricity generator',
     'guides/Guide_to_Electrical_Grids.md': 'electrical grid grids ac dc alternating direct current voltage transformer substation pylon pole fuse breaker isolator overload frequency synchroscope rectifier inverter hvdc rectenna inductive pad wireless power beam line switch time switch daylight switch power strip plug-in adapter',

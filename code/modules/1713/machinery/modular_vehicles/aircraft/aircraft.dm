@@ -325,6 +325,12 @@ var/global/list/airborne_aircraft = list()
 		pilot_message(SPAN_WARNING("The plane is too heavy to lift off. Unload some cargo or passengers."))
 		runway_roll = 0
 		return FALSE
+	// Too nose- or tail-heavy to rotate (aircraft_balance.dm).
+	var/balance_why = balance_takeoff_refusal()
+	if (balance_why)
+		pilot_message(SPAN_WARNING(balance_why))
+		runway_roll = 0
+		return FALSE
 	// The cached load may have made the taxi loop start this check early.
 	if (require_roll && runway_roll < takeoff_distance())
 		return FALSE

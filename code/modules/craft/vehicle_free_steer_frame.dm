@@ -182,7 +182,8 @@ var/global/list/steer_drawn_axes = null
 	var/newdir = tdir == "right" ? TURN_RIGHT(dir) : TURN_LEFT(dir)
 	// The swing goes from the lean she is drawn with now to the one she has once round (glide_turn()).
 	var/list/middle = steer_body_middle()
-	steer_swing_plan = middle ? list(steer_tilt || 0, middle[1], middle[2]) : null
+	// do_matrix() squares her on her tiles first: how far off them she is drawn now, for the swing to start from.
+	steer_swing_plan = middle ? list(steer_tilt || 0, middle[1], middle[2], middle[3], middle[4]) : null
 	steer_swing_time = 0
 	if (!middle)
 		steer_draw_body(0)
@@ -197,18 +198,22 @@ var/global/list/steer_drawn_axes = null
 	steer_swing_until = world.time + (steer_swing_time || turn_swing_time(maxdist)) + world.tick_lag
 	return TRUE
 
-/// Returns the middle of the body as list(x, y) in tiles, offsets counted, or null without frames on the map.
+/// Returns the middle of the body as list(x, y, step x, step y) in tiles, offsets counted (the step its frames stand off their tiles), or null without frames on the map.
 /obj/structure/vehicleparts/axis/proc/steer_body_middle()
 	var/px = 0
 	var/py = 0
+	var/sx = 0
+	var/sy = 0
 	var/n = 0
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (F.axis != src || !isturf(F.loc))
 			continue
 		px += F.x * world.icon_size + F.step_x
 		py += F.y * world.icon_size + F.step_y
+		sx += F.step_x
+		sy += F.step_y
 		n++
-	return n ? list(px / n / world.icon_size, py / n / world.icon_size) : null
+	return n ? list(px / n / world.icon_size, py / n / world.icon_size, sx / n / world.icon_size, sy / n / world.icon_size) : null
 
 // Just turned a quarter on her tiles (do_matrix), with steer_swing_plan set:
 // draws her leaning as she will once the swing ends, and swings her there
@@ -229,12 +234,12 @@ var/global/list/steer_drawn_axes = null
 	var/time = rate > 0 ? clamp(round(abs(angle + t0 - t1) / rate, 1), least, 40) : least
 	t1 = steer_lean_at(steer_angle() + way * rate * time)
 	time = rate > 0 ? clamp(round(abs(angle + t0 - t1) / rate, 1), least, 40) : least
-	steer_draw_body(t1)
+	steer_draw_body(t1, TRUE)
 	var/list/middle = steer_body_middle()
 	if (!middle)
 		return null
 	steer_swing_time = time
-	return list(time, list(t0, plan[2], plan[3]), list(t1, middle[1], middle[2]))
+	return list(time, list(t0, plan[2], plan[3], plan[4] - middle[3], plan[5] - middle[4]), list(t1, middle[1], middle[2]))
 
 /// Returns the lean she is drawn with at a heading, against her facing now.
 /obj/structure/vehicleparts/axis/proc/steer_lean_at(heading)
@@ -335,7 +340,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		return FALSE
 	return TRUE
 
-/obj/structure/vehicleparts/axis/proc/steer_draw_body(tilt)
+/obj/structure/vehicleparts/axis/proc/steer_draw_body(tilt, aboard = FALSE)
 	var/was_tilt = steer_tilt
 	var/list/now = list()
 	if (tilt)
@@ -356,6 +361,10 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 				parts[A] = TRUE
 			if (offset_mover)
 				for (var/atom/movable/A in offset_mover.carried)
+					parts[A] = TRUE
+			// Squared on her tiles for a quarter turn, the offset carries nothing yet: what she took round with her leans with her all the same.
+			if (aboard)
+				for (var/atom/movable/A in transporting)
 					parts[A] = TRUE
 			var/cos_t = cos(tilt)
 			var/sin_t = sin(tilt)

@@ -372,6 +372,7 @@
 	dir = facing
 	for (var/obj/structure/vehicleparts/frame/F in S.frames)
 		F.axis = src
+		F.wreck_since = 0 // rebuilt into a vehicle, no longer a wreck (vehicle_wrecks.dm)
 		F.anchored = TRUE
 		F.dir = facing
 		F.name = name
@@ -424,6 +425,9 @@
 // Unbinds everything: the frames and parts stay where they stand, loose.
 /// Takes the hand-built vehicle apart, detaching wheels, turrets and frames.
 /obj/structure/vehicleparts/axis/proc/take_apart()
+	if (tipped) // the loose parts stand straight again (vehicle_tipping.dm)
+		tipped = 0
+		tip_draw()
 	for (var/obj/structure/vehicleparts/movement/M in wheels)
 		var/obj/structure/vehicleparts/frame/F = M.connected
 		if (istype(F))
@@ -538,6 +542,8 @@ var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
 			options += list("Fit new parts", "Take it apart")
 			if (length(built_turrets()))
 				options += "Turret style"
+		else
+			options += "Strip it down" // vehicle_field_strip.dm
 		if (!ship)
 			options += "Draw its lines"
 	else
@@ -574,6 +580,8 @@ var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
 			visible_message(SPAN_NOTICE("[H] takes \the [src] apart."))
 			take_apart()
 			name = initial(name)
+		if ("Strip it down")
+			field_strip(H)
 		if ("Draw its lines")
 			draw_vehicle_lines(H)
 		if ("Unclip the sheet")

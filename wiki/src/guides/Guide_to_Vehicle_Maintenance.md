@@ -32,6 +32,8 @@ A button doesn't fix the part instantly. It sets your character to work: they wa
 
 While a plane is in the air, the window shows condition only.
 
+For cars, trucks, tanks, planes and helicopters the window also compares the vehicle with its **sheet**. A vehicle built from a vehicle sheet keeps that sheet. Any other vehicle draws its own lines the first time someone inspects it, as it stands then. The **Against its sheet** section lists each tile that lacks something the sheet shows, such as a frame, a wheel or the engine. **Show what's missing** outlines the tiles that need work for 30 seconds, and only you see the outlines: red where a part is missing, broken or beaten through, amber where a wheel or wall is worn below half.
+
 ## Cars, trucks and tanks
 
 ### Wheels and tracks
@@ -130,6 +132,30 @@ A car can carry a machine gun on one of two mounts (6 steel each, **Automobiles*
 - **Rear gun mount:** a clamp on the back. The back row loses its roof and becomes an open bed, like a technical's.
 
 Put the mount, a loose emplaced machine gun (not a tank cannon) and a gunner's seat beside the car, then press **Gun mount: Fit** in the Inspect window. The gunner always stays inside the vehicle. Heavy vehicles can take either mount too.
+
+## Stripping a vehicle down
+
+A vehicle you built by hand comes apart from its axis with **Take it apart**. Any other vehicle, such as one from a factory or one you captured, has to be cut apart instead: press **Strip it down** in the Inspect window or on its axis, or right-click a frame and choose **Strip vehicle down**.
+
+Hold a cutting tool that suits the hull:
+
+| Hull | Tools | Time per frame |
+| --- | --- | --- |
+| Timber (carriages, wooden boats) | hatchet or saw | about 4 seconds |
+| Metal (cars, trucks, tanks, planes) | welding torch | about 4 seconds |
+| Either | chisel | about 10 seconds |
+
+The vehicle must be stopped with its engine off and nobody seated, and any padlock through a wheel must be opened or cut off first. Frames and parts stay where they stood, loose, with the wear they had, so you can rebuild the vehicle or use the parts on another one. If you stop partway, the frames already cut stay cut and you can carry on later.
+
+If you don't hold the vehicle's key (or the key to its doors), the work takes three times as long, and the noise carries a long way. The locks are cut away, so the loose parts no longer need the old key.
+
+## Wrecks
+
+A frame that takes enough damage breaks, and a broken frame hit hard again is destroyed and leaves a gap. When the gaps cut a car, truck or tank in two, the part that still holds its axis stays the vehicle and the rest breaks off as a **wreck**. The wheels, engine, driver's seat and turrets on the broken-off part go with it, at the wear they had, and anyone standing on it stays where they are. A vehicle that loses its engine or driver's seat this way can't drive until you fit new ones.
+
+A wreck whose frames still fill a rectangle of at least 2 by 2 becomes a vehicle of its own, with no key: tow it away with a rope, or **Take it apart** from its axis for its parts. A smaller piece is left as loose frames, and you can set an axis on them to build them into a vehicle again. Examine a frame to see whether it broke off a vehicle.
+
+A wreck left for a week anywhere but on a [registered plot](Guide_to_Money.md#land-and-deeds) rusts away: its frames fall to a little steel, and its wheels, engine and other parts are left lying loose. Tow a wreck onto your plot to keep it, or build it into a vehicle again, which makes it an ordinary vehicle once more.
 
 ## Planes and helicopters
 

@@ -606,6 +606,9 @@
 		update_icon()
 		broken = TRUE
 	else if (!(axis in contents))
+		// The vehicle checks whether it is now cut in two (vehicle_wrecks.dm).
+		if (axis)
+			axis.frame_lost(src)
 		axis = null
 		mwheel = null
 		..()

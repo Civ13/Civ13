@@ -261,7 +261,7 @@ On maps where you get hungry, your character also has nine personal needs. Mood 
 | Learning | Read a written book, or improve any skill |
 | Martial practice | Train or fight: any gain in a fighting, strength, dexterity or swimming skill |
 | A good meal | Eat a meal that lifts your mood, at a table if you can |
-| Rest | Lie down and sleep in a bed |
+| Rest | Lie down and sleep in a bed or on a bedroll |
 
 A need slowly runs down after you meet it. Some matter more to some characters, and those run down faster: Extroverted characters need company more and Introverted ones less, Gluttons need good meals and drink more, Tinkerers crafting and creating, Bookworms learning, Hardened Fighters martial practice, and Wanderers (and even more those with ADHD) rest. An ordinary need goes unmet a little over an hour after you last met it; one your character cares about a lot goes unmet much sooner. Needs don't run down while you sleep in a bed.
 
@@ -269,6 +269,8 @@ When a need goes unmet, chat tells you once what you have gone without and what 
 
 - **Focus raises or lowers your skills.** When focused, every skill works better, up to a fifth better when very focused; this also raises the quality of what you craft and the yield of farming and hunting. When distracted, skills work worse, down to half when badly distracted. Focus does not change how fast skills train.
 - **Unmet needs weigh on your mood.** While your focus is below normal, your mood settles a little lower, and the mood click lists "having unmet needs". Meeting a need that had run low also gives a small mood lift.
+
+For how fast each need runs down, which traits change it and the full focus table, see **[Needs & Focus](guides/Guide_to_Needs_and_Focus.md)**.
 
 ### Temperature
 

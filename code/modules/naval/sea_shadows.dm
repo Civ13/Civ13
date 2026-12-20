@@ -2,13 +2,17 @@
 // Masts cast sun shadows (docs/sun-and-shadows.md)
 // ------------------------------------------------------------
 // A mast, on a built hull's deck or fitted to a workshop ship's frame, casts
-// its own outline away from the sun the way a bush or rock does (silhouette
-// shadows, sun_shadows.dm), so a sailor who knows the hour can read the sun's
-// bearing off the deck. The shadow rides in the vis_contents of whatever
-// draws the mast (the mast itself on a deck, or the frame it is fitted to), so
-// it moves with the ship. Night takes it away. On a frame ship (the mast
-// stands on her frame's tile or is fitted to the frame) the shadow is
-// drawn just above the deck frames (SUN_MAST_DECK_SHADOW_LAYER): at the
+// a shadow away from the sun, so a sailor who knows the hour can read the
+// sun's bearing off the deck. Mast sprites are drawn from above: the pole
+// stands at the sprite's middle and the yard and sail spread across it. So
+// the shadow is the pole's, a dark stick from the middle away from the sun as
+// long as the mast's height lets the sun throw it, and the yard's, the
+// sprite itself in black, lying as the yard lies and slid that far along the
+// sun as the yard hangs high. The shadow rides in the vis_contents of
+// whatever draws the mast (the mast itself on a deck, or the frame it is
+// fitted to), so it moves with the ship. Night takes it away. On a frame ship
+// (the mast stands on her frame's tile or is fitted to the frame) the shadow
+// is drawn just above the deck frames (SUN_MAST_DECK_SHADOW_LAYER): at the
 // ground shadow layer the frames, drawn on the same plane, would cover it.
 //
 // A mast joins the casters the first time it draws itself (update_icon calls
@@ -21,10 +25,21 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 
 // Over a ship's deck frames (2.98), under her masts (2.99).
 #define SUN_MAST_DECK_SHADOW_LAYER 2.985
+// The darkest a mast's shadow gets, under a high sun, and how much of that a low sun's long shadow keeps (as a bush's, sun_shadows.dm).
+#define SUN_MAST_SHADOW_ALPHA 150
+#define SUN_MAST_SHADOW_LOW 0.7
 
 /obj/structure/vehicleparts/movement/sail
 	var/tmp/obj/effect/sun_tree_shadow/sun_shadow_shown = null
 	var/tmp/atom/movable/sun_shadow_holder = null
+	// How high the mast stands over her deck (a crow's nest tops it 8 higher), and how high on it her yard hangs, in pixels.
+	var/sun_mast_height = 48
+	var/sun_yard_height = 36
+
+// A bowsprit is a spar laid out over the bow, not a pole: only its spar and jib shade the water, from just over the deck.
+/obj/structure/vehicleparts/movement/sail/bowsprit
+	sun_mast_height = 0
+	sun_yard_height = 6
 
 /// Draws a restored mast's shadow once its saved fields are back.
 /obj/structure/vehicleparts/movement/sail/after_load()
@@ -48,16 +63,16 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 	var/atom/movable/holder = sun_shadow_drawer()
 	var/obj/effect/sun_tree_shadow/want = null
 	if (holder && sun_tree_angles)
-		want = sun_silhouette_shadow_image(icon, icon_state, sun_tree_angles)
+		want = sun_mast_shadow_image(icon, icon_state, dir, crows_nest ? sun_mast_height + 8 : sun_mast_height, sun_yard_height, sun_tree_angles)
 		// Over a deck (a ship's frames or a built hull's planks) it is drawn above the deck, or the deck covers it.
 		var/turf/at = get_turf(holder)
 		if (want && (holder != src || (locate(/obj/structure/vehicleparts/frame) in at) || (locate(/obj/covers) in at)))
 			want = sun_mast_deck_shadow(want)
-		// A mast drawn turned with her deck casts its turned outline.
+		// A mast drawn turned with her deck: its yard's shadow lies turned with it.
 		var/matrix/T = holder.transform
 		var/tilt = (T && (T.b || T.d)) ? round(arctan(T.a, T.b)) : 0
 		if (want && tilt)
-			want = sun_mast_tilted_shadow(want, tilt, icon, icon_state, sun_tree_angles)
+			want = sun_mast_tilted_shadow(want, tilt)
 	if (want == sun_shadow_shown && holder == sun_shadow_holder)
 		return FALSE
 	sun_mast_shadow_clear()
@@ -74,6 +89,7 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 	if (!D)
 		D = new /obj/effect/sun_tree_shadow(null)
 		D.appearance = I.appearance
+		D.dir = I.dir // an atom's appearance copy leaves its own dir
 		D.layer = SUN_MAST_DECK_SHADOW_LAYER
 		// Its light pool is an overlay with a layer of its own: raise it with the shadow, or the frames cover it.
 		D.overlays.Cut()
@@ -85,30 +101,59 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 		sun_mast_deck_shadows[I] = D
 	return D
 
-/// Returns shadow I (of sprite icon_file/state under the sun angles) as cast by its mast drawn turned tilt degrees clockwise: the outline is turned with the mast, then laid along the sun from the mast's turned foot.
-/proc/sun_mast_tilted_shadow(obj/effect/sun_tree_shadow/I, tilt, icon_file, state, list/angles)
+/// Returns the shared shadow of a mast sprite (icon_file, state, dir) under the sun angles: its pole a dark stick pole pixels high from the sprite's middle, its yard the sprite in black yard pixels up. Null for an empty sprite.
+/proc/sun_mast_shadow_image(icon_file, state, dir, pole, yard, list/angles)
+	var/key = "mast|[icon_file]|[state]|[dir]|[pole]|[yard]|[angles[1]]|[angles[2]]"
+	if (key in sun_tree_shadow_images)
+		return sun_tree_shadow_images[key]
+	var/obj/effect/sun_tree_shadow/I = null
+	if (sun_silhouette_fit(icon_file, state))
+		var/el = angles[2]
+		// How far along the ground the sun throws a point one pixel up, and which way.
+		var/reach = min(1 / tan(el), SUN_TREE_SHADOW_MAX)
+		var/away_x = -sin(angles[1])
+		var/away_y = -cos(angles[1])
+		I = new /obj/effect/sun_tree_shadow(null)
+		I.icon = icon_file
+		I.icon_state = state
+		I.dir = dir
+		// Shade only: black never tints the black beyond line of sight.
+		I.color = "#000000"
+		I.alpha = round(SUN_MAST_SHADOW_ALPHA * (SUN_MAST_SHADOW_LOW + (1 - SUN_MAST_SHADOW_LOW) * sin(el)))
+		I.transform = matrix(1, 0, away_x * yard * reach, 0, 1, away_y * yard * reach)
+		if (pole > 0)
+			var/icon/sheet = icon(icon_file, state, dir, 1)
+			var/length = max(pole * reach, 1)
+			// A plain square made a 2 pixel stick standing up from its middle, turned away from the sun, then set on the mast's middle.
+			var/matrix/M = matrix()
+			M.Scale(2 / world.icon_size, length / world.icon_size)
+			M.Translate(0, length / 2)
+			M.Turn(angles[1] + 180)
+			M.Translate((sheet.Width() - world.icon_size) / 2, (sheet.Height() - world.icon_size) / 2)
+			var/image/P = image('icons/effects/effects.dmi', icon_state = "white", layer = I.layer)
+			P.plane = FLOOR_PLANE
+			P.mouse_opacity = 0
+			P.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
+			P.color = "#000000"
+			P.alpha = I.alpha
+			P.transform = M
+			I.overlays += P
+	sun_tree_shadow_images[key] = I
+	return I
+
+/// Returns mast shadow I as cast by its mast drawn turned tilt degrees clockwise: the yard's shadow turns with the mast about the pole, which stands where it stood.
+/proc/sun_mast_tilted_shadow(obj/effect/sun_tree_shadow/I, tilt)
 	var/key = "\ref[I]|[tilt]"
 	LAZYINITLIST(sun_mast_tilted_shadows)
 	var/obj/effect/sun_tree_shadow/D = sun_mast_tilted_shadows[key]
 	if (!D)
-		var/list/fit = sun_silhouette_fit(icon_file, state)
-		if (!fit || !angles)
-			return I
-		var/icon/sheet = icon(icon_file, state, SOUTH, 1)
-		// The foot from the sprite's middle, where the mast's turn about its middle takes it.
-		var/fx = fit[1] - sheet.Width() / 2
-		var/fy = fit[2] - sheet.Height() / 2
-		var/tx = fx * cos(tilt) + fy * sin(tilt)
-		var/ty = -fx * sin(tilt) + fy * cos(tilt)
+		var/matrix/along = I.transform
 		var/matrix/M = matrix()
 		M.Turn(tilt)
-		// Then the sun lays it down about that foot, as sun_silhouette_shadow_image() does about the square one.
-		M.Translate(-tx, -ty)
-		M.Scale(1, min(1 / tan(angles[2]), SUN_TREE_SHADOW_MAX))
-		M.Turn(angles[1] + 180)
-		M.Translate(tx, ty)
+		M.Translate(along.c, along.f)
 		D = new /obj/effect/sun_tree_shadow(null)
 		D.appearance = I.appearance
+		D.dir = I.dir
 		D.transform = M
 		sun_mast_tilted_shadows[key] = D
 	return D
@@ -136,3 +181,5 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 		CHECK_TICK
 
 #undef SUN_MAST_DECK_SHADOW_LAYER
+#undef SUN_MAST_SHADOW_ALPHA
+#undef SUN_MAST_SHADOW_LOW

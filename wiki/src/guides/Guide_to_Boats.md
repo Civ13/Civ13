@@ -1009,6 +1009,14 @@ Everything on the deck of a boat or ship weighs on her: crew, crates and what is
 - **Ballast:** a ship of 41 tiles or more needs weight low in her to stand up to her sails: a twentieth of her tiles for every rigged mast. A 60-tile ship with two masts wants 6. Without it she is **crank**: under sail in a strong wind she heels and ships water over the rail. Any cargo counts, and a few stacks of stone are the cheap way.
 - The **tiller** shows her weight against her burden and tells you if she is deep laden, overladen or crank. Everyone aboard is told when she goes a mark deeper.
 
+**List and trim.** Where the weight sits matters as much as how much there is. She floats from the middle of her own hull, and her own tiles count as weight too, so a few crates make little difference, but a heavy load on one side or at one end does.
+
+- **Listing:** with her weight more than 15% of the way out toward one side, she lists to that side. **Trimmed:** with it more than 25% of the way toward one end, she sits down by the bow or the stern. Either way she drags, as if she had more hull for her drives to push.
+- A listing ship ships water over her low rail in a strong wind, and in a storm she is as much at risk of rolling as an overladen one.
+- With her weight half of the way out or more to one side, she heels far over. If she stays under way like that for a minute, she capsizes to that side and loses buoyancy.
+- To put her right, move cargo across, or put ballast (stone is cheap) on her high side or her light end. The tiller says how far she lists or trims, and everyone aboard is told when she starts to list and when she heels far over.
+- The ship designer marks where a design's weight sits and warns about list and trim before you build.
+
 ### Anchors and mooring
 
 A boat or ship of 13 tiles or more needs something to hold her when you choose **Drop anchor** at the tiller. Small craft need nothing.
