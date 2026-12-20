@@ -182,6 +182,7 @@
 /mob/living/simple_animal/proc/npc_loft_leave(turf/dest, fell = FALSE)
 	if (!loft_floor)
 		return
+	var/from_storey = loft_floor.storey
 	loft_floor = null
 	npc_loft_moved_at = world.time
 	layer = isnull(npc_loft_old_layer) ? initial(layer) : npc_loft_old_layer
@@ -192,8 +193,13 @@
 	if (dest && dest != loc)
 		npc_loft_glide(dest, max(LOFT_STAIRS_GLIDE, move_to_delay))
 	update_sight()
-	if (fell)
-		visible_message(SPAN_DANGER("[src] falls through from the loft above!"))
+	// A floor under the ground storey going leaves it on the ground, with no fall.
+	if (fell && from_storey > 0)
+		// Down to the next floor under it that holds (storey_support.dm), or the ground.
+		var/obj/structure/loft/landed = storey_fall_floor(get_turf(src), from_storey)
+		if (landed)
+			npc_loft_wake_on(landed.storey)
+		visible_message(SPAN_DANGER("[src] falls through from the [landed ? "storey" : "loft"] above!"))
 		adjustBruteLoss(rand(3, 8))
 		Weaken(2)
 
