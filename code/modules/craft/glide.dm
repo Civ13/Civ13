@@ -313,8 +313,8 @@ var/global/list/craft_glide_holder = null
 		if (QDELETED(M))
 			continue
 		turn_dirs[M] = M.dir
-		if (craft_glides_natively(M))
-			glide_hold(glide_was, M, world.icon_size)
+		// Everything is held, frames under way off the tile grid too: the swing draws the move, and a native glide on top would split the deck for a frame or two.
+		glide_hold(glide_was, M, world.icon_size)
 
 // After do_matrix(): was_at maps each thing carried to the tile it left. The
 // turn is shown swinging round instead of snapping: the whole vehicle is

@@ -221,6 +221,11 @@ var/global/list/turn_swing_last = null
 		swung++
 		if (turned)
 			turned_count++
+		// A rider whose view is turned with her keeps seeing her as she swings round (naval/sea_view.dm).
+		if (ismob(M))
+			var/mob/rider = M
+			if (rider.client)
+				rider.client.sea_view_swing(a, time)
 	turn_swing_last = list(px, py, a, swung, turned_count, time)
 
 // The tiles across a body that turned: the larger side of the box around
