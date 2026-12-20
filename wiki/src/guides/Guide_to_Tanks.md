@@ -240,6 +240,15 @@ A turret's gun can join a lever too: pick the turret in **Set up a group** and w
 
 With **Digital Computing**, a [vehicle port](Guide_to_Integrated_Circuits.md#the-vehicle-port) lets an integrated circuit read the vehicle and work its levers.
 
+### Ramps and tailgates
+
+A **ramp hinge** (6 wood, under logistics, with **Wagons & Ships**) lets a row of a vehicle down as a ramp or tailgate. Build it on a frame of the vehicle's outer row: on the back row it works the back, and on another edge it works the side with nothing beyond it, the back first. Use it with an empty hand and turn its winch for 3 seconds:
+
+- **Lower the ramp**: the whole outer row on that side moves out a tile, and the wall on its outer side opens flat so people and carts can walk up. Anyone and anything standing on the row goes with it. Something solid on the tiles behind keeps it up.
+- **Raise the ramp**: the row comes back and its wall shuts again.
+
+The vehicle has to be stopped to lower it, and it can't drive or turn while the ramp is down. A lever can work the hinge too: pick it in **Set up a group** on the lever board.
+
 ### Windows, holes and emergency exits
 
 - **Breaking the glass:** a vehicle's windows can be smashed with a weapon or tool on **harm intent**. From inside it takes about a second and a half, so passengers can always break out. From outside it takes about five seconds. The broken window is an opening you can climb through.
