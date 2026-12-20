@@ -49,6 +49,13 @@
 	var/obj/structure/loft/floor = loft_at(T || get_turf(A), storey)
 	return !floor || !vehicle_storey_piece(floor)
 
+/// Returns TRUE when O is the floor or wall of a building's upper storey, which a ship sailing onto its tile runs into.
+/proc/ship_storey_overhead_blocks(obj/structure/O)
+	if (!istype(O, /obj/structure/loft) || QDELETED(O))
+		return FALSE
+	var/obj/structure/loft/L = O
+	return L.storey >= 1 && !vehicle_storey_piece(L)
+
 /// Returns the floor or wall of a building's upper storey over T at the head height of rider, who rides on the ground storey on top of a vehicle (a roof rider, a crewman turned out of a hatch), or null. Clear in the sky or under the sea, and over a vehicle's own decks.
 /proc/vehicle_overhead_storey(turf/T, atom/rider)
 	if (!T || !length(loft_pieces) || (rider && storey_of(rider) != 0))

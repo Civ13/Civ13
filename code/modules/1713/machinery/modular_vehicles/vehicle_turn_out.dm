@@ -72,7 +72,7 @@
 	var/obj/structure/vehicleparts/frame/F = locate() in loc
 	if (!F || !F.axis || F.noroof)
 		return "There is no hatch over you."
-	if (locate(/obj/roof) in loc)
+	if ((locate(/obj/roof) in loc) || vehicle_overhead_storey(loc, src))
 		return "There is a roof right over the hatch."
 	if (stat || paralysis || stunned || weakened || sleeping > 0 || restrained())
 		return "You can't do that right now."
@@ -120,8 +120,10 @@
 	if (stat || paralysis || stunned || weakened || sleeping > 0)
 		turn_in(SPAN_WARNING("You slump back down into the hatch."))
 		return
-	if (locate(/obj/roof) in loc)
-		turn_in(SPAN_WARNING("You duck back in under \the [locate(/obj/roof) in loc]!"))
+	// A roof, or a building's upper floor over the road (vehicle_ground.dm).
+	var/atom/overhead = (locate(/obj/roof) in loc) || vehicle_overhead_storey(loc, src)
+	if (overhead)
+		turn_in(SPAN_WARNING("You duck back in under \the [overhead]!"))
 		return
 	if (layer != TURN_OUT_LAYER)
 		layer = TURN_OUT_LAYER

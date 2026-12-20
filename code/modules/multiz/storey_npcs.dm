@@ -197,11 +197,13 @@
 	if (fell && from_storey > 0)
 		// Down to the next floor under it that holds (storey_support.dm), or the ground.
 		var/obj/structure/loft/landed = storey_fall_floor(get_turf(src), from_storey)
+		// Onto that floor even beside someone standing there: it can't fall through them.
 		if (landed)
-			npc_loft_wake_on(landed.storey)
+			npc_loft_land_on(landed)
 		visible_message(SPAN_DANGER("[src] falls through from the [landed ? "storey" : "loft"] above!"))
-		adjustBruteLoss(rand(3, 8))
-		Weaken(2)
+		var/drop = max(1, from_storey - (landed ? landed.storey : 0))
+		adjustBruteLoss(rand(3, 8) * drop)
+		Weaken(2 * drop)
 
 /// Moves this NPC to dest, its sprite gliding over time deciseconds.
 /mob/living/simple_animal/proc/npc_loft_glide(turf/dest, time)
@@ -297,6 +299,11 @@
 	var/obj/structure/loft/L = (storey && isturf(loc)) ? loft_walkable(loc, src, storey) : null
 	if (!L)
 		return FALSE
+	npc_loft_land_on(L)
+	return TRUE
+
+/// Puts this NPC on storey floor L on its own tile at once, with no climb and no crowd check.
+/mob/living/simple_animal/proc/npc_loft_land_on(obj/structure/loft/L)
 	loft_floor = L
 	npc_loft_moved_at = world.time
 	if (isnull(npc_loft_old_layer))
@@ -305,7 +312,6 @@
 	appearance_flags |= KEEP_TOGETHER
 	invisibility = L.hide_level
 	npc_loft_cues()
-	return TRUE
 
 // Once per Life tick (simple_animal/Life).
 /// Keeps this NPC's storey state right, dropping it to the room below if its floor went.

@@ -203,20 +203,20 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
+			// A mine laid up on a building's storey or down in its cellar is not under the wheels (vehicle_ground.dm).
 			for (var/obj/item/mine/at/MAT in T)
+				if (vehicle_ground_leaves(MAT, T, src))
+					continue
 				if (MAT.anchored)
 					MAT.trigger(FR)
 				else
 					qdel(MAT)
 					visible_message(SPAN_WARNING("\The [src] crushes \the [MAT]!"),SPAN_WARNING("You crush \the [MAT]!"))
 			for (var/obj/item/mine/boobytrap/MAT in T)
-				if (MAT.anchored)
+				if (MAT.anchored && !vehicle_ground_leaves(MAT, T, src))
 					qdel(MAT)
 			for (var/obj/item/mine/ap/MAT in T)
-				if (MAT.anchored)
-					qdel(MAT)
-			for (var/obj/item/mine/ap/MAT in T)
-				if (MAT.anchored)
+				if (MAT.anchored && !vehicle_ground_leaves(MAT, T, src))
 					qdel(MAT)
 			var/turf/TT = get_turf(get_step(T, dir))
 			if (reverse)

@@ -43,9 +43,10 @@
 // Shots keep to their storey and cross floors only where they were aimed
 // ("Shooting between storeys" below); a crawlspace is "Under the floorboards".
 //
-// Not covered yet (see the findings write-up): atmospherics, fire, explosions,
-// other sounds, light from lamps on the loft, throwing, pulling, animals and
-// NPCs on lofts, lofts open to the sky, and two lofts stacked over the same tile.
+// Fire (fire_storeys.dm), explosions (explosion.dm), hearing (storey_hearing.dm),
+// throwing, pulling, hostile NPCs (storey_npcs.dm), stacked storeys (no cap,
+// storey_hide_level) and falls to the next floor that holds (storey_support.dm)
+// each have their own storey rules.
 
 #define LOFT_INVISIBILITY 30
 // A crawlspace under the floorboards is hidden from the loft as well as the
@@ -599,6 +600,10 @@ var/global/list/loft_treads = null
 /// Returns why H, at the top, cannot take these stairs back down now, or null.
 /obj/structure/loft_stairs/proc/descent_refusal(mob/living/human/H)
 	return null
+
+/// Returns TRUE when these are climbed by rungs (a ladder or a hatch), which leave no hand free to drag much.
+/obj/structure/loft_stairs/proc/is_ladder()
+	return istype(src, /obj/structure/loft_stairs/below_deck/hatch) || istype(src, /obj/structure/loft_stairs/deck_ladder) || istype(src, /obj/structure/loft_stairs/upper_ladder) || istype(src, /obj/structure/loft_stairs/hatch) || istype(src, /obj/structure/loft_stairs/folding) || istype(src, /obj/structure/loft_stairs/scaffold) || istype(src, /obj/structure/loft_stairs/built/fire_escape/drop_ladder)
 
 /// Returns the turf at the top of these stairs, where the loft begins.
 /obj/structure/loft_stairs/proc/top_turf()
@@ -1667,14 +1672,16 @@ var/global/list/loft_treads = null
 	if (why)
 		to_chat(src, SPAN_WARNING(why))
 		return FALSE
-	return loft_board(loft_walkable(S.top_turf(), src, S.storey))
+	return loft_board(loft_walkable(S.top_turf(), src, S.storey), S)
 
 // Onto storey floor L: up stairs (loft_climb), or straight across from a
 // hillside at its height (storey_building.dm).
 /// Puts this human up on loft floor L, gliding onto its tile. Returns TRUE.
-/mob/living/human/proc/loft_board(obj/structure/loft/L)
+/mob/living/human/proc/loft_board(obj/structure/loft/L, obj/structure/loft_stairs/via = null)
 	if (!L)
 		return FALSE
+	// Up stairs or a ladder (loft_climb), what they pull comes along; boarded any other way, they let go.
+	var/atom/movable/carry = via ? loft_carry_candidate(via) : null
 	loft_let_go()
 	// From one storey to the next (a ladder up from a ship's upper deck).
 	var/obj/structure/loft/was_on = loft_floor
@@ -1692,15 +1699,16 @@ var/global/list/loft_treads = null
 	// The room below watches them go up the stairs before they pass out of sight.
 	addtimer(CALLBACK(src, PROC_REF(loft_hide_from_below)), LOFT_STAIRS_GLIDE)
 	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()))
+	loft_carry_along(carry, get_turf(L), L)
 	loft_refresh_sight()
 	L.storey_stepped(src)
 	to_chat(src, SPAN_NOTICE(L.climb_text))
 	return TRUE
 
-// Pulls and grabs do not cross storeys: going up, down or off a storey lets
-// go of what this person pulls or holds, and of whoever pulls or holds them.
-// The other storey is out of reach (storey_out_of_reach), so carrying someone
-// along would leave them on the wrong storey.
+// Grabs do not cross storeys: going up, down or off a storey lets go of what
+// this person holds, and of whoever pulls or holds them. What they pull comes
+// along up or down stairs and ladders (loft_carry_candidate); any other way
+// off the storey lets go of it too.
 /// Drops every pull and grab this human is part of, either way.
 /mob/living/human/proc/loft_let_go()
 	stop_pulling()
@@ -1710,6 +1718,75 @@ var/global/list/loft_treads = null
 		qdel(G)
 	for (var/obj/item/weapon/grab/G in grabbed_by)
 		qdel(G)
+
+// What this person pulls comes with them up or down the stairs, as on the
+// stairs between levels (edge_climbing.dm stairs_bring_load): people, animals,
+// crates and loose items, but nothing that needs a hoist, nothing on wheels and,
+// on a ladder, only people, small animals and loose items
+// (lifting_machines.dm level_change_load_problem). So the wounded and the dead
+// can be brought off a storey.
+/// Returns what this human pulls that comes along on a change of storey by via (stairs or a ladder), or null after letting go of anything that can't.
+/mob/living/human/proc/loft_carry_candidate(obj/structure/loft_stairs/via = null)
+	var/atom/movable/load = pulling
+	if (!load || QDELETED(load) || load.pulledby != src || load.anchored || !isturf(load.loc) || !isturf(loc) || load.z != z || get_dist(load, src) > 1 || storey_out_of_reach(src, load))
+		return null
+	var/problem = level_change_load_problem(load, via && via.is_ladder(), 0, src)
+	if (!problem)
+		if (ismob(load))
+			var/mob/M = load
+			if (M.buckled)
+				problem = "[M] is strapped in."
+			else if (!ishuman(M) && !istype(M, /obj/item) && !istype(M, /mob/living/simple_animal))
+				problem = "You can't bring \the [M] along."
+		else if (isobj(load))
+			var/obj/O = load
+			if (O.buckled_mob)
+				problem = "Someone is sitting in \the [O]."
+			else if (!isitem(O) && !storey_fitting_type(O.type))
+				problem = "\The [O] can't stand up on a storey."
+	if (problem)
+		to_chat(src, SPAN_WARNING("[problem] You let go of it."))
+		return null
+	return load
+
+/// Brings load, pulled up or down the stairs, onto dest on floor (the ground when null), still pulled by this human.
+/mob/living/human/proc/loft_carry_along(atom/movable/load, turf/dest, obj/structure/loft/floor)
+	if (!load || QDELETED(load) || !dest || !isturf(loc))
+		return
+	if (floor && QDELETED(floor))
+		floor = null
+	if (!persistence_movement_allowed(load, dest))
+		to_chat(src, SPAN_WARNING("\The [load] can't come with you there. You let go of it."))
+		return
+	if (ishuman(load))
+		var/mob/living/human/C = load
+		if (C.loft_floor)
+			C.loft_leave(null, "moved")
+		C.forceMove(dest)
+		if (floor)
+			C.loft_land_on(floor)
+	else if (istype(load, /mob/living/simple_animal))
+		var/mob/living/simple_animal/A = load
+		if (A.loft_floor)
+			A.npc_loft_leave(null)
+		A.forceMove(dest)
+		if (floor)
+			A.npc_loft_land_on(floor)
+	else if (isitem(load))
+		var/obj/item/I = load
+		I.forceMove(dest)
+		if (floor)
+			I.loft_item_put_up(floor.storey)
+		else
+			I.loft_item_lift()
+	else if (isobj(load))
+		var/obj/O = load
+		O.forceMove(dest)
+		O.storey_fitting_put(floor ? floor.storey : 0)
+	else
+		return
+	pulling = load
+	load.pulledby = src
 
 // Walking across a storey drags what this person pulls onto the tile they
 // left, on the same storey (a person pulled gets that storey's floor), as on
@@ -1722,15 +1799,18 @@ var/global/list/loft_treads = null
 	if (AM.loc == to_turf)
 		return TRUE
 	var/mob/living/human/H = ishuman(AM) ? AM : null
-	if (ismob(AM) && !H)
+	// An animal led up the stairs (loft_carry_along) is led across the storey too.
+	var/mob/living/simple_animal/led = istype(AM, /mob/living/simple_animal) ? AM : null
+	if (ismob(AM) && !H && !led)
 		stop_pulling()
 		return FALSE
-	if (H)
-		var/obj/structure/loft/floor = loft_walkable(to_turf, H, loft_floor.storey)
-		if (!floor || H.buckled)
+	if (H || led)
+		var/mob/living/M = AM
+		var/obj/structure/loft/floor = loft_walkable(to_turf, M, loft_floor.storey)
+		if (!floor || M.buckled)
 			stop_pulling()
 			return FALSE
-		H.loft_floor = floor
+		M.loft_floor = floor
 	AM.forceMove(to_turf)
 	if (H)
 		H.loft_moved_at = world.time
@@ -1750,13 +1830,14 @@ var/global/list/loft_treads = null
 	if (!loft_floor || !S)
 		return FALSE
 	if (!S.from_storey)
-		loft_leave(get_turf(S))
+		loft_leave(get_turf(S), "stairs", S)
 		return TRUE
 	var/obj/structure/loft/L = loft_walkable(get_turf(S), src, S.from_storey)
 	if (!L)
 		to_chat(src, SPAN_WARNING("Something blocks the foot of \the [S]."))
 		return FALSE
 	var/obj/structure/loft/was_on = loft_floor
+	var/atom/movable/carry = loft_carry_candidate(S)
 	loft_let_go()
 	was_on.storey_left(src)
 	loft_floor = L
@@ -1764,6 +1845,7 @@ var/global/list/loft_treads = null
 	loft_moved_at = world.time
 	loft_cues_show()
 	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()))
+	loft_carry_along(carry, get_turf(L), L)
 	loft_refresh_sight()
 	L.storey_stepped(src)
 	to_chat(src, SPAN_NOTICE(was_on.leave_text))
@@ -1772,10 +1854,11 @@ var/global/list/loft_treads = null
 // Down off the loft to dest (the stairs), or onto this tile when dest is null.
 // how: "stairs", "fall" or "moved" (said nothing: moved off by other means).
 /// Takes this human off the loft, to dest if given.
-/mob/living/human/proc/loft_leave(turf/dest, how = "stairs")
+/mob/living/human/proc/loft_leave(turf/dest, how = "stairs", obj/structure/loft_stairs/via = null)
 	if (!loft_floor)
 		return
 	var/obj/structure/loft/was_on = loft_floor
+	var/atom/movable/carry = (how == "stairs" && via) ? loft_carry_candidate(via) : null
 	loft_let_go()
 	loft_floor = null
 	loft_moved_at = world.time
@@ -1787,6 +1870,8 @@ var/global/list/loft_treads = null
 	was_on.storey_left(src)
 	if (dest && dest != loc)
 		loft_glide_to(dest, max(LOFT_STAIRS_GLIDE, movement_delay()))
+	if (carry)
+		loft_carry_along(carry, get_turf(src), null)
 	loft_refresh_sight()
 	// A floor under the ground storey going (a cellar, a crawlspace) leaves them on the ground, with no fall.
 	if (how == "fall" && was_on.storey < 0)
@@ -1799,8 +1884,10 @@ var/global/list/loft_treads = null
 			visible_message(SPAN_DANGER("[src] falls through from the storey above!"), SPAN_DANGER("The floor gives way and you fall to the storey below!"))
 		else
 			visible_message(SPAN_DANGER("[src] falls through from the loft above!"), SPAN_DANGER("The floor gives way and you fall to the room below!"))
-		adjustBruteLoss(rand(3, 8))
-		Weaken(2)
+		// The further the drop, the harder the landing.
+		var/drop = max(1, was_on.storey - (landed ? landed.storey : 0))
+		adjustBruteLoss(rand(3, 8) * drop)
+		Weaken(2 * drop)
 	else if (how == "stairs")
 		to_chat(src, SPAN_NOTICE(was_on.leave_text))
 
@@ -1922,6 +2009,17 @@ var/global/list/loft_treads = null
 			loft_draw_apart()
 		return
 	if (QDELETED(loft_floor) || get_turf(loft_floor) != loc || !isturf(loc))
+		// Shoved or knocked a tile along their storey: still on it where its
+		// floor runs, over the edge where it doesn't (throw_land_storey). A
+		// throw in flight lands first.
+		if (!QDELETED(loft_floor) && isturf(loc) && !throwing)
+			var/turf/was_at = get_turf(loft_floor)
+			if (was_at && was_at.z == z && get_dist(was_at, loc) <= 1)
+				throw_land_storey(loc)
+				if (!loft_floor)
+					return
+				if (get_turf(loft_floor) == loc)
+					return
 		// The floor went (fall), or they were moved off it some other way.
 		loft_leave(null, QDELETED(loft_floor) ? "fall" : "moved")
 		return
