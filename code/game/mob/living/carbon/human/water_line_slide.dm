@@ -159,6 +159,7 @@
 	// The images in overlays are snapshots without the per-image mask.
 	if (icon_update)
 		update_icons()
+	human_tile_slide_redraw()
 
 // apply_water_mask() calls this first. A slide in progress is drawn again from
 // where it has got to, so images replaced part way (something picked up, a

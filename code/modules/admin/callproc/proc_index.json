@@ -5348,6 +5348,7 @@
 "/mob/living/human:human_tile_follow_run": ["", "Keeps redrawing the following cameras' slide each tick until no slide or camera is left."],
 "/mob/living/human:human_tile_followers": ["", "The clients whose camera follows this clientless body."],
 "/mob/living/human:human_tile_slide_claim": ["", "Turns off the engine's step drawing for this clientless body. Dream Seeker applies the change a tick after it is made, so call it before the body's first step: if it arrives with that step, the engine's one-tick tween under the -32px offset draws the body jumping about 25px back."],
+"/mob/living/human:human_tile_slide_redraw": ["", "Restarts the rest of this clientless body's step slide from where it has got to, after a redraw."],
 "/mob/living/human:human_tile_slide_release": ["", "Gives back the engine step drawing the tile slide turned off, once a client drives the body."],
 "/mob/living/human:human_tile_step_slide": ["dx, dy, time", "Draws a whole-tile step of dx, dy pixels by this clientless body as a slide over time."],
 "/mob/living/human:hurt_striking_hand": ["noun, fracture_share, sharp", "Injures the striking hand, possibly fracturing it. Returns FALSE if the hand is missing."],

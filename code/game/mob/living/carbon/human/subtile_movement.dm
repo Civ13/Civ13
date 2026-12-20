@@ -25,6 +25,8 @@
 	var/tmp/human_tile_slide_time = 0
 	var/tmp/human_tile_slide_dx = 0
 	var/tmp/human_tile_slide_dy = 0
+	// The tile the slide ends on: a redraw after the body has left it is not this slide's.
+	var/tmp/turf/human_tile_slide_turf
 	var/tmp/human_tile_follow_loop = FALSE
 	// Probe switch: TRUE skips the per-tick camera redraw (the old one-shot camera slide).
 	var/tmp/human_tile_follow_oneshot = FALSE
@@ -229,6 +231,7 @@
 		return
 	human_tile_slide_owned = FALSE
 	human_tile_slide_start = null
+	human_tile_slide_turf = null
 	if (animate_movement == NO_STEPS)
 		animate_movement = human_tile_slide_previous_movement
 
@@ -280,11 +283,37 @@
 	human_tile_slide_time = time
 	human_tile_slide_dx = -lag_x
 	human_tile_slide_dy = -lag_y
+	human_tile_slide_turf = loc
 	// A camera following this body (spectators, admins, film cameras) moves a
 	// whole tile per step; slide it with the body so the body stays centred.
 	if (human_tile_follow_resync() && !human_tile_follow_loop && !human_tile_follow_oneshot)
 		human_tile_follow_loop = TRUE
 		human_tile_follow_run()
+
+// A redraw of the body part way through a step (the water mask and its
+// KEEP_TOGETHER group put on or taken off as a walker wades in or out, then
+// every overlay drawn again) left Dream Seeker drawing the body at its real
+// spot, while the server still counted the slide as running: walkers jumped up
+// to two tiles ahead on stream tiles, then back on the next step (all modes
+// video, 2026-12-20, master 053f4b19). Starting the rest of the slide again
+// from where it has got to puts the body back on its glide. Wading in or out
+// also redraws inside Move(), after the body is on the new tile but before
+// agent_walk_step starts that step's slide: the last step's slide drawn there
+// put the body a tile ahead for a few frames (all modes video, master
+// b1d8e2ed), so a body no longer on the slide's tile waits for its new slide.
+/// Restarts the rest of this clientless body's step slide from where it has got to, after a redraw.
+/mob/living/human/proc/human_tile_slide_redraw()
+	if (client || !human_tile_slide_owned || !isnum(human_tile_slide_start) || human_tile_slide_time <= 0)
+		return
+	if (loc != human_tile_slide_turf)
+		return
+	var/left_time = human_tile_slide_time - slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)
+	if (left_time <= 0)
+		return
+	var/left = left_time / human_tile_slide_time
+	pixel_w = round(-human_tile_slide_dx * left, 0.01)
+	pixel_z = round(-human_tile_slide_dy * left, 0.01)
+	animate(src, pixel_w = 0, pixel_z = 0, time = left_time)
 
 /// The clients whose camera follows this clientless body.
 /mob/living/human/proc/human_tile_followers()
