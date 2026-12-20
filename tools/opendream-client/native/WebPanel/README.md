@@ -20,11 +20,16 @@ so it does not work on mobile data.
   a travel hold, acknowledge a manager alert. A card offers only what fits its state.
 - The Gateway can be started or woken any time, but stopped, restarted, updated or
   put to sleep only in the 3 AM (New York) maintenance hour.
-- Services: restart the host service (worlds keep running), start, stop or restart
-  Civilizationbot, start or stop the chat translator.
+- All regions: run the daily maintenance now (shown with its next run; offered when
+  the group saves and no run is under way), start the stopped regions, build the
+  update beside every region, update the offline regions, match the gateway's build.
+- Services: restart the host service (worlds keep running), pause or resume the
+  manager's automatic fixes, start, stop or restart Civilizationbot, start or stop
+  the chat translator.
 - Desktop only, never accepted from a phone: kill, force restart, update without
   saving, fresh world, whole-group fresh world, epoch, config apply, unlock and force
-  unlock, region setup, skipping the players' countdown. If an update finds a region
+  unlock, region setup, skipping the players' countdown, and stopping, restarting or
+  updating every region at once (daily maintenance updates everything instead). If an update finds a region
   that did not save, the phone never force-stops it: the update is cancelled and
   the region started again, and you decide on the PC.
 
