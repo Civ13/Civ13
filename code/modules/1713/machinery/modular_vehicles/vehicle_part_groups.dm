@@ -47,6 +47,29 @@
 	if (istype(src, /obj/structure/simple_door))
 		var/obj/structure/simple_door/D = src
 		return D.state ? TRUE : FALSE
+	// The cord-worked machines with a held position (mechanisms.dm), so a group
+	// set on or off sets them instead of swapping them.
+	if (istype(src, /obj/structure/mechanism_relay))
+		var/obj/structure/mechanism_relay/R = src
+		return R.closed ? TRUE : FALSE
+	if (istype(src, /obj/structure/sluice_gate))
+		var/obj/structure/sluice_gate/G = src
+		return G.open ? TRUE : FALSE
+	if (istype(src, /obj/structure/workshop_machine/hopper))
+		var/obj/structure/workshop_machine/hopper/H = src
+		return H.gate_shut ? FALSE : TRUE
+	if (istype(src, /obj/structure/workshop_machine/transmission/line_shaft/clutch))
+		var/obj/structure/workshop_machine/transmission/line_shaft/clutch/C = src
+		return C.engaged ? TRUE : FALSE
+	if (istype(src, /obj/structure/workshop_machine/mover/counterweight))
+		var/obj/structure/workshop_machine/mover/counterweight/W = src
+		return W.released ? TRUE : FALSE
+	if (istype(src, /obj/structure/workshop_machine/mover/windmill))
+		var/obj/structure/workshop_machine/mover/windmill/M = src
+		return M.braked ? TRUE : FALSE
+	if (istype(src, /obj/structure/castle_trapdoor))
+		var/obj/structure/castle_trapdoor/T = src
+		return T.open ? TRUE : FALSE
 	return null
 
 /// Sets the part's function on or off (null works it once). Returns TRUE when it changed.

@@ -3,12 +3,13 @@
 // A trigger - a lever, a pull cord, a pressure plate or a tripwire - is tied
 // with rope to up to four actuators on the same level within seven tiles: a
 // door, window, shutter or trapdoor, a castle drop trapdoor, a gate winch, a
-// bell or a rock drop. Working the trigger pulls every cord tied to it.
+// bell, a rock drop or a spring gun. Working the trigger pulls every cord tied to it.
 //
 // A lever holds its position: thrown, it opens what it is tied to (drops a
 // trapdoor, raises a gate), and thrown back it shuts them. A pull cord, plate
 // or tripwire gives a single pull, which turns each door or gate the other way.
-// A bell rings and a rock drop lets go on any pull but a lever thrown back.
+// A bell rings, a rock drop lets go and a spring gun fires on any pull but a
+// lever thrown back.
 //
 // A pulley block beside a trigger carries its cords one level up or down. A
 // water clock or tower clock is a trigger too: set its alarm and it pulls its
@@ -37,7 +38,7 @@
 		// Doors with keypads, key slots or faction locks keep their own rules.
 		var/obj/structure/simple_door/D = A
 		return !istype(A, /obj/structure/simple_door/key_door) || istype(A, /obj/structure/simple_door/key_door/anyone) || (istype(A, /obj/structure/simple_door/key_door/faction_door) && !D.membership_door())
-	return istype(A, /obj/structure/castle_trapdoor) || istype(A, /obj/structure/castle_winch) || istype(A, /obj/structure/bell) || istype(A, /obj/structure/rock_drop) || istype(A, /obj/structure/workshop_machine/transmission/line_shaft/clutch) || istype(A, /obj/structure/workshop_machine/mover/counterweight) || istype(A, /obj/structure/workshop_machine/mover/windmill) || istype(A, /obj/structure/mechanism_relay) || istype(A, /obj/item/circuit_shell/mechanism_port) || istype(A, /obj/structure/workshop_machine/hopper) || istype(A, /obj/structure/sluice_gate)
+	return istype(A, /obj/structure/castle_trapdoor) || istype(A, /obj/structure/castle_winch) || istype(A, /obj/structure/bell) || istype(A, /obj/structure/rock_drop) || istype(A, /obj/structure/workshop_machine/transmission/line_shaft/clutch) || istype(A, /obj/structure/workshop_machine/mover/counterweight) || istype(A, /obj/structure/workshop_machine/mover/windmill) || istype(A, /obj/structure/mechanism_relay) || istype(A, /obj/item/circuit_shell/mechanism_port) || istype(A, /obj/structure/workshop_machine/hopper) || istype(A, /obj/structure/sluice_gate) || istype(A, /obj/structure/spring_gun)
 
 // The first thing on T a cord can work, or null.
 /// Returns the first actuatable object on turf T, or null.
@@ -225,6 +226,9 @@
 	if (istype(A, /obj/structure/rock_drop))
 		var/obj/structure/rock_drop/R = A
 		return R.release()
+	if (istype(A, /obj/structure/spring_gun))
+		var/obj/structure/spring_gun/S = A
+		return S.spring()
 	return FALSE
 
 // ---- tying and cutting cords -----------------------------------------------------

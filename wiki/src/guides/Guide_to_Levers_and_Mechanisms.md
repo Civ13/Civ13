@@ -9,6 +9,7 @@ A lever, pull cord, pressure plate or tripwire can be tied with rope to the door
 | <img src="../images/Pressure_plate.png"> Pressure plate | 3 stone | Field Defenses | Gives one pull when someone who doesn't know it is there, or a large animal, steps on it |
 | Tripwire alarm | 2 tin | Basic Toolmaking | Rattles, and gives one pull, when someone who doesn't know it is there walks through |
 | <img src="../images/Rock_drop.png"> Rock drop | 6 stone | Field Defenses | Drops stones on whoever stands under it when pulled |
+| Gun rest | 3 wood | Basic Toolmaking | Fires the gun, bow or crossbow set on it down its line when pulled |
 | <img src="../images/Pulley_block.png"> Pulley block | 3 wood | Resource Processing | Lets the cords of a trigger beside it reach one level up or down |
 
 ## Tying cords
@@ -24,6 +25,7 @@ A cord can work:
 * gate winches, which raise or drop their portcullis or drawbridge at once;
 * bells, which ring an alarm;
 * rock drops;
+* gun rests, which fire the weapon set on them;
 * shaft clutches, which a lever throws in and out, and counterweight drums, whose brake a lever sets and lets off (see [Mechanical power](Guide_to_Pottery_and_Lime.md#mechanical-power)).
 * the hopper gates of millstones, sash saws, fulling stocks and bark stamps: a lever thrown over opens the gate and thrown back shuts it (see [Hopper machines](Guide_to_Pottery_and_Lime.md#hopper-machines));
 * [sluice gates](Guide_to_Floods.md) in a levee: a lever thrown over draws the boards up and thrown back lowers them;
@@ -49,6 +51,12 @@ Click a set plate with an empty hand to prise it back up. Any cords on it come b
 ## Rock drops
 
 A rock drop is a net of stones hung from a frame over one tile. When a cord pulls it, the stones fall on everyone standing there, hurting and knocking them down. Armour helps. Click an emptied rock drop with an empty hand to haul the stones back up.
+
+## Gun rests
+
+A gun rest holds one gun, bow or crossbow pointed one way. Click it with a loaded weapon to set it, with an empty hand to take the weapon back, and with a wrench to turn it a quarter. Any pull, except a lever thrown back, fires one shot down its line, up to 7 tiles, at whoever is there. It cannot tell friend from foe, and it aims worse than a person holding the gun. Each shot uses a round and wears the gun like any other shot, and an empty gun only clicks. Reload it by hand. A gun rest never fires in barracks or behind a grace wall.
+
+Tied to a pressure plate or tripwire it makes a spring gun; tied to a clock it fires at the hour. On a vehicle, a lever board, cam board, relay panel or vehicle port can work it as a part (see [Tanks](Guide_to_Tanks.md)).
 
 ## Pulley blocks
 
