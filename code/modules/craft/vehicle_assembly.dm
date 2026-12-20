@@ -372,6 +372,7 @@
 	dir = facing
 	for (var/obj/structure/vehicleparts/frame/F in S.frames)
 		F.axis = src
+		F.wreck_since = 0 // rebuilt into a vehicle, no longer a wreck (vehicle_wrecks.dm)
 		F.anchored = TRUE
 		F.dir = facing
 		F.name = name

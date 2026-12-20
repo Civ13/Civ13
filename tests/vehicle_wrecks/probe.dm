@@ -112,6 +112,28 @@ var/wreck_runtime_error = FALSE
 	wreck_check(!L1.axis && !L2.axis && L1.wreck_since && L2.wreck_since && length(wreck_frames_of(B)) == 2, "a broken-off row too small for a vehicle stays as loose frames")
 	wreck_check(findtext(L1.wreck_words(), "Set an axis"), "a loose wrecked frame says it can be built into a vehicle again")
 
+	// Decay: a wreck past its week off any registered plot falls to scrap.
+	var/week = 6048000
+	wreck_check(!L1.wreck_decay_check() && !QDELETED(L1), "a fresh wreck does not decay")
+	var/list/plots = map.land_state()
+	plots["Probe Faction"] = list("1" = list("Probe yard", 9, 3, 9, 3, 1, 1, 0, 0, "probe"))
+	L1.wreck_since = world.realtime - week - 10
+	L2.wreck_since = world.realtime - week - 10
+	var/l1_decayed = L1.wreck_decay_check()
+	wreck_check(l1_decayed && QDELETED(L1) && (locate(/obj/item/stack/material/steel) in locate(8, 3, 1)), "a loose wreck left a week off any plot rusts to steel scrap ([l1_decayed] [QDELETED(L1)] [L1.loc])")
+	wreck_check(!L2.wreck_decay_check() && isturf(L2.loc) && findtext(L2.wreck_words(), "Set an axis") && !findtext(L2.wreck_words(), "rusts"), "a wreck on a registered plot stays")
+	if (istype(wreck))
+		for (var/obj/structure/vehicleparts/frame/F in wreck_frames_of(wreck))
+			F.wreck_since = world.realtime - week - 10
+		wreck_check(findtext(rear.wreck_words(), "rusts away"), "a wreck off any plot warns it will rust away")
+		var/due = rear.wreck_decay_due()
+		var/rear_decayed = rear.wreck_decay_check()
+		wreck_check(rear_decayed && QDELETED(wreck) && QDELETED(rear), "a wrecked vehicle past its week falls to scrap whole ([due] [rear_decayed] [QDELETED(wreck)] [QDELETED(rear)])")
+		wreck_check(isturf(W.loc) && !W.axis, "its wheel is left loose ([W.loc] [W.axis])")
+	var/obj/structure/vehicleparts/frame/kept = wreck_frame_at(4, 7)
+	kept.wreck_since = world.realtime - week - 10
+	wreck_check(!kept.wreck_decay_check() && kept.axis == A, "a frame of a working vehicle never decays")
+
 	// Ships keep their own damage rules.
 	var/obj/structure/vehicleparts/axis/ship/S = new(locate(1, 1, 1))
 	wreck_check(!S.can_split(), "ships do not break into wrecks this way")

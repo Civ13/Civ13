@@ -155,6 +155,8 @@ A frame that takes enough damage breaks, and a broken frame hit hard again is de
 
 A wreck whose frames still fill a rectangle of at least 2 by 2 becomes a vehicle of its own, with no key: tow it away with a rope, or **Take it apart** from its axis for its parts. A smaller piece is left as loose frames, and you can set an axis on them to build them into a vehicle again. Examine a frame to see whether it broke off a vehicle.
 
+A wreck left for a week anywhere but on a [registered plot](Guide_to_Money.md#land-and-deeds) rusts away: its frames fall to a little steel, and its wheels, engine and other parts are left lying loose. Tow a wreck onto your plot to keep it, or build it into a vehicle again, which makes it an ordinary vehicle once more.
+
 ## Planes and helicopters
 
 The Inspect window says **Ready to fly** instead of ready to drive.
