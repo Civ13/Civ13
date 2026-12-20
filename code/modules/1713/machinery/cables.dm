@@ -185,8 +185,14 @@ By design, d1 is the smallest direction and d2 is the highest
 /obj/structure/cable/proc/power_lead_to(obj/O)
 	return !QDELETED(O) && !istype(O, /obj/structure/cable) && O.powersource == src && !O.power_point && isturf(O.loc) && O.loc != loc && O.z == z && get_dist(src, O) == 1
 
+// A restored world must not depend on the saved links between cables: Gaia
+// came back from a save with every cable joined to nothing, so power never got
+// past the tile under a generator. Every level entry is placed before
+// after_load runs, and linking is symmetric, so each end finds its neighbour
+// again the way map-placed wiring does (cable_shapes.dm).
 /obj/structure/cable/after_load()
 	..()
+	link_end_neighbors(notify = FALSE)
 	update_power_leads()
 
 // Items usable on a cable :

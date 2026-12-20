@@ -233,3 +233,37 @@ var/global/list/cable_autolink_queue = list()
 	connections |= C
 	C.connections |= src
 	return TRUE
+
+// Live repair (docs/agent-control.md operator call_proc on "global"): joins
+// every cable, connector, meter and power point in the world the way map
+// wiring joins after a map read, then rebuilds each grid once. Safe to run
+// again; links are symmetric and idempotent. Machines fed from the next tile
+// with no cable recorded must be re-cabled by hand.
+/// Relinks all wiring in the world, optionally on one z level, and rebuilds the grids. Returns the number of cables linked.
+/proc/relink_world_wiring(level = 0)
+	var/list/queue = list()
+	var/first = level ? level : 1
+	var/last = level ? level : world.maxz
+	for (var/turf/T in block(locate(1, 1, first), locate(world.maxx, world.maxy, last)))
+		var/has_cable = FALSE
+		for (var/obj/structure/cable/C in T)
+			queue += C
+			has_cable = TRUE
+		// A connector only matters on a tile with cable.
+		if (has_cable)
+			for (var/obj/item/connector/J in T)
+				if (J.anchored && J.joins_tile_cables())
+					queue += J
+		CHECK_TICK
+	for (var/obj/structure/power_meter/M in power_meters)
+		if (isturf(M.loc) && (!level || M.z == level))
+			queue += M
+	for (var/obj/structure/power_point/P in power_points)
+		if (isturf(P.loc) && (!level || P.z == level))
+			queue += P
+	cable_autolink_queue |= queue
+	. = autolink_queued_cables()
+	for (var/obj/structure/cable/C in queue)
+		if (!QDELETED(C) && C.rebuild_time != world.time)
+			C.rebuild_supply()
+		CHECK_TICK

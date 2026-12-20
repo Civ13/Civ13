@@ -119,6 +119,9 @@
 	color = "#a04040"
 	var/closed = TRUE
 
+/obj/item/connector/bus_tie/joins_tile_cables()
+	return closed
+
 /obj/item/connector/bus_tie/connect_cables()
 	if (!closed)
 		disconnect_cables()
