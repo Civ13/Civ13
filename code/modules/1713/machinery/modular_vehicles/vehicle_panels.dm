@@ -62,6 +62,39 @@
 		return null
 	return list(name, action)
 
+// ---- the vehicle port (code/modules/wiremod/shell/vehicle_port.dm) ----------------
+
+/// Returns what a circuit reads of the vehicle on turf T: speed, moving, engine, heading (a direction), fuel and battery percentages, riders and the distance to target. Null off a vehicle.
+/proc/vehicle_port_reading(turf/T, atom/target)
+	var/obj/structure/vehicleparts/axis/A = vehicle_axis_at(T)
+	if (!A)
+		return null
+	var/moving = A.moving && A.currentspeed > 0
+	var/cap = A.fuel_capacity_units()
+	var/riders = 0
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		for (var/mob/living/L in get_turf(F))
+			if (L.stat != DEAD)
+				riders++
+	var/turf/here = get_turf(A)
+	var/turf/there = get_turf(target)
+	return list(
+		"speed" = moving ? A.currentspeed : 0,
+		"moving" = moving ? TRUE : FALSE,
+		"engine" = (A.engine && A.engine.on) ? TRUE : FALSE,
+		"heading" = A.dir,
+		"fuel" = cap > 0 ? round(100 * A.fuel_left() / cap) : 0,
+		"battery" = A.uses_starter() ? round(max(0, A.battery_charge)) : 0,
+		"riders" = riders,
+		"distance" = (here && there && here.z == there.z) ? max(0, get_dist(here, there)) : null)
+
+/// Acts on lever name of the vehicle on turf T. Returns the number of parts that moved, or null off a vehicle.
+/proc/vehicle_port_work(turf/T, name, action)
+	var/obj/structure/vehicleparts/axis/A = vehicle_axis_at(T)
+	if (!A)
+		return null
+	return vehicle_panel_act(A, name, action)
+
 // ---- cam drum ---------------------------------------------------------------------------
 
 /obj/structure/vehicle_lever_board/cam_drum
@@ -148,10 +181,12 @@
 		return
 	var/list/step = drum_steps[index]
 	var/gap = step[3] * 10
-	if (gap <= 0)
+	// Only the first step plays at once; later steps wait at least a tick, so
+	// drums that start each other never play a whole chain in one call.
+	if (gap <= 0 && index == 1)
 		play_step(index)
 	else
-		addtimer(CALLBACK(src, PROC_REF(play_step), index), gap)
+		addtimer(CALLBACK(src, PROC_REF(play_step), index), max(1, gap))
 
 /// Plays step index and queues the next one.
 /obj/structure/vehicle_lever_board/cam_drum/proc/play_step(index)
@@ -277,13 +312,19 @@
 				if (!F.has_hand_door())
 					continue
 				for (var/mob/living/human/H in range(1, F))
-					if (H.stat != DEAD && !vehicle_axis_at(get_turf(H)))
+					if (H.stat != DEAD && vehicle_axis_at(get_turf(H)) != A)
 						return TRUE
 			return FALSE
 		if ("someone near")
-			for (var/mob/living/human/H in range(RELAY_NEAR_RANGE, src))
-				if (H.stat != DEAD && vehicle_axis_at(get_turf(H)) != A)
-					return TRUE
+			// Measured from every frame, so the panel's place aboard does not matter.
+			var/list/seen = list()
+			for (var/obj/structure/vehicleparts/frame/F in A.components)
+				for (var/mob/living/human/H in range(RELAY_NEAR_RANGE, get_turf(F)))
+					if (seen[H])
+						continue
+					seen[H] = TRUE
+					if (H.stat != DEAD && vehicle_axis_at(get_turf(H)) != A)
+						return TRUE
 			return FALSE
 	return FALSE
 

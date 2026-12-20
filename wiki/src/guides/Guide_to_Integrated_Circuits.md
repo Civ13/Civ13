@@ -5,7 +5,7 @@ An **integrated circuit** is a small programmable board. Inside it you place com
 ## Getting one
 
 - Research **Digital Computing** on your faction's [tech tree](Guide_to_Research.md).
-- Craft an **integrated circuit** from 4 electronics, or a **compact remote** or **mechanism port** from 5 electronics each. Both are in the electronics section of the crafting menu. Electronic circuits are made from copper; see [Crafting](Guide_to_Crafting.md).
+- Craft an **integrated circuit** from 4 electronics, or a **compact remote**, **mechanism port** or **vehicle port** from 5 electronics each. Both are in the electronics section of the crafting menu. Electronic circuits are made from copper; see [Crafting](Guide_to_Crafting.md).
 
 ## The editor
 
@@ -66,6 +66,17 @@ A mechanism port (5 electronics) is a circuit holder that works the [cord mechan
 - **Mode**, an input. *toggle* works the cords like a pull cord, *throw* like a lever thrown over and *throw back* like a lever thrown back.
 - **Pulled**, an output. It sends a signal when the cord of a lever or pressure plate tied to the port is pulled.
 - **Thrown**, an output. It is true, or false when that cord came from a lever thrown back.
+
+## The vehicle port
+
+A vehicle port (5 electronics) is a circuit holder for a vehicle. Insert a circuit, set the port on the floor of a vehicle and Alt-click it to edit. It reads the vehicle and works the levers set up on its [lever board](Guide_to_Tanks.md#lever-board-and-crew-buttons). It never drives or steers. Its component has:
+
+- **Read**, an input. A signal here fills the outputs below, then **Read Done** sends a signal.
+- **Target**, an input: a person or object. **Distance** gives how many tiles away it is, or nothing when it is on another level or gone.
+- **Speed** (the gear it is in), **Moving**, **Engine On**, **Heading** (a compass direction), **Fuel** and **Battery** (percentages) and **Riders** (living people aboard), outputs.
+- **Lever** and **Action**, inputs, and **Work**, a signal. Work acts on the lever named in Lever, at most once a second: *on* opens or switches on its parts, *off* shuts or switches them off, and *throw* works it as a hand would. **Worked** says how many parts moved.
+
+Off a vehicle its outputs are empty and Work does nothing.
 
 ## Limits
 
