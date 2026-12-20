@@ -16,10 +16,14 @@
 	var/maxspread = 10
 	var/passes_walls = FALSE
 	var/dontmove = FALSE
+	// The storey of its tiles the cloud fills (loft_storeys.dm): a floor keeps it from the storeys above and below.
+	var/smoke_storey = 0
 
 /obj/effect/effect/smoke/chem/New(var/newloc, smoke_duration, turf/dest_turf = null, icon/cached_icon = null, var/spread = 7)
 
 	maxspread = spread
+	// Smoke from a gun or cannon up on a loft fills that storey (storey_world_queries.dm).
+	smoke_storey = storey_made_by(src)
 
 	time_to_live = smoke_duration
 
@@ -113,7 +117,7 @@
 
 		for (var/turf/T in view(1, src) - oldlocs)
 			for (var/atom/movable/AM in T)
-				if (!istype(AM, /obj/effect/effect/smoke/chem) && !istype(AM, /obj/item/weapon/reagent_containers))
+				if (!istype(AM, /obj/effect/effect/smoke/chem) && !istype(AM, /obj/item/weapon/reagent_containers) && smoke_reaches(AM))
 					reagents.splash(AM, splash_amount, copy = TRUE)
 		if (loc == destination)
 			bound_width = 96
@@ -121,8 +125,14 @@
 
 /obj/effect/effect/smoke/chem/Crossed(atom/movable/AM)
 	..()
-	if (!istype(AM, /obj/effect/effect/smoke/chem) && !istype(AM, /obj/item/weapon/reagent_containers))
+	if (!istype(AM, /obj/effect/effect/smoke/chem) && !istype(AM, /obj/item/weapon/reagent_containers) && smoke_reaches(AM))
 		reagents.splash(AM, splash_amount, copy = TRUE)
+
+/// Returns TRUE when AM is on the storey of its tile the cloud fills; always TRUE while the world has no loft pieces.
+/obj/effect/effect/smoke/chem/proc/smoke_reaches(atom/movable/AM)
+	if (!length(loft_pieces) || !AM)
+		return TRUE
+	return storey_of(AM) == smoke_storey
 
 // Creation does not call Crossed, so atoms already inside a new cloud get its
 // contact dose here. A wave of particles shares splashed_keys so each atom is
@@ -133,7 +143,7 @@
 		return
 	for (var/turf/T in view(1, src))
 		for (var/atom/movable/AM in T)
-			if (!istype(AM, /obj/effect/effect/smoke/chem) && !istype(AM, /obj/item/weapon/reagent_containers))
+			if (!istype(AM, /obj/effect/effect/smoke/chem) && !istype(AM, /obj/item/weapon/reagent_containers) && smoke_reaches(AM))
 				if (splashed_keys)
 					var/key = "\ref[AM]"
 					if (splashed_keys[key])
@@ -166,6 +176,8 @@
 	var/tmp/smoke_started = FALSE
 	var/tmp/smoke_emitting = FALSE
 	var/tmp/pending_smoke = 0
+	// The storey of what set the cloud off (a grenade up on a loft); a bare turf is the ground.
+	var/smoke_storey = 0
 /*8
 /datum/effect/effect/system/smoke_spread/chem/spores
 	show_log = FALSE
@@ -213,6 +225,11 @@
 		location = get_turf(loca)
 	if (!location)
 		return
+	// The grenade or beaker the reagents went off in (the turf passed in has no storey).
+	var/atom/source = carry ? carry.my_atom : null
+	if (!istype(source) || isturf(source))
+		source = isturf(loca) ? null : loca
+	smoke_storey = (length(loft_pieces) && isatom(source) && !isturf(source)) ? storey_of(source) : 0
 
 	targetTurfs = new()
 
@@ -284,6 +301,8 @@
 			chemholder.reagents.touch_turf(T)
 			for (var/atom/A in T.contents)
 				if (istype(A, /obj/effect/effect/smoke/chem) || istype(A, /mob))
+					continue
+				if (length(loft_pieces) && storey_of(A) != smoke_storey)
 					continue
 				else if (isobj(A) && !A.simulated)
 					chemholder.reagents.touch_obj(A)
@@ -361,6 +380,7 @@
 		smoke = passed_smoke
 	else
 		smoke = PoolOrNew(/obj/effect/effect/smoke/chem, list(location, smoke_duration + rand(0, 20), T, I))
+	smoke.smoke_storey = smoke_storey
 
 	if (chemholder.reagents.reagent_list.len)
 		chemholder.reagents.trans_to_obj(smoke, chemholder.reagents.total_volume / dist, copy = TRUE) //copy reagents to the smoke so mob/breathe() can handle inhaling the reagents
