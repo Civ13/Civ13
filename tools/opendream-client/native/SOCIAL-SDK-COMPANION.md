@@ -1,9 +1,10 @@
 # Optional companion transport - source contracts
 
 `CompanionPresenceTransport` implements the existing `IDiscordPresenceTransport`
-over an injected nonblocking channel. Production startup remains unwired. No
-active OS channel/process factory, network listener, DLL loader,
-credentials, authentication or live native execution is supplied here. The
+over an injected nonblocking channel. The launcher wires it only through
+`Social/SdkPresence.cs`, when `discord.json` has `"sdk_presence": true` and the
+companion is installed (see the launcher README); otherwise nothing here runs.
+No network listener, credentials or authentication are involved. The
 [native companion core](companion/README.md) now implements the peer protocol and
 an SDK C-ABI backend, compiled/tested using original fake SDK functions.
 `PumpedSocialClient` retains generation/revision, expiry, callback deadline and
@@ -50,6 +51,19 @@ Older completed result IDs are ignored; future IDs are rejected.
 | 5 | Clear | Launcher: empty payload; request only, no remote acknowledgement |
 | 6 | Pulse | Launcher: empty payload; refresh peer lease |
 | 7 | Stop | Launcher: empty payload; peer performs terminal cleanup |
+| 8 | PublishJoin | Launcher: version byte 1, Details, State, party id and join secret byte lengths, party size and max (uint16 LE), then the four strings |
+| 9 | Join | Peer: version byte 1, then the join secret Discord delivered; the peer's own increasing IDs |
+
+PublishJoin and Join extend version one for the always-on SDK session
+(`Social/SdkPresence.cs`, opt-in with `"sdk_presence": true`). PublishJoin is
+answered by Result like Publish. The party id is 1-32 and the join secret 1-64
+printable ASCII bytes, the party size is at least 1 and below the max (at most
+1000), and the whole payload still fits 256 bytes. A Join frame is accepted only
+after Ready, with a strictly increasing ID and a valid secret; the launcher keeps
+the latest one and parses it as a `JoinIntent`, so it can only name a catalog
+server. The peer drops a malformed secret from Discord rather than closing. An
+older peer closes on op 8, so the launcher sends it only to the companion it
+ships with.
 
 Providers/ports are exactly the existing catalog candidates. Provider and ID
 lengths must consume all Hello bytes. The peer must validate the canonical ID

@@ -1,5 +1,5 @@
 # Civ13 Discord Social SDK - design checkpoint
-Status, 2026-10-24: the bounded offline contract slice is implemented and tested. Production startup remains unwired and default disabled. Native Discord SDK, authentication, GUI and live presence/join integration are unimplemented. Native BYOND is the intended game scope; OpenDream is abandoned for this task.
+Status, 2026-12-19: presence and Join through the companion are wired behind the opt-in `"sdk_presence"` setting (`Social/SdkPresence.cs`). Earlier status, 2026-10-24: the bounded offline contract slice is implemented and tested. Native Discord SDK, authentication, GUI and live presence/join integration are unimplemented. Native BYOND is the intended game scope; OpenDream is abandoned for this task.
 
 ## Pinned evidence
 Civ13/Civ13: fa363b8a01ed7d936c10a6303ce1be4c26d82ab0.

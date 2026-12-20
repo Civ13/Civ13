@@ -1,0 +1,155 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Civ13.Launcher.Social;
+
+// Presence and Join through the always-on Social SDK companion
+// (social\civ13-social-companion.exe beside Civ13.exe), used only when
+// discord.json has "sdk_presence": true. Playing publishes the server line and
+// player count with a party and a join secret naming the catalog server
+// (JoinIntent.SecretFor): never the BYOND key, character, location, address or
+// the Discord sign-in ticket. A Join clicked in Discord comes back as a
+// JoinIntent. If the companion is missing, fails to start or fails at any point,
+// the window falls back to the RPC-pipe DiscordPresence for the rest of the
+// session, exactly as without the setting.
+//
+// Single owner thread: construct, call and Pump (about every 100ms) on the UI
+// thread. Nothing here blocks; process start runs on the factory's worker.
+public sealed class SdkPresence : ILauncherPresence {
+    public const string Folder = "social";
+    public const string Executable = "civ13-social-companion.exe";
+    private readonly CompanionProfile profile;
+    private readonly CompanionProcessHost host;
+    private readonly TimeProvider clock;
+    private readonly Func<ILauncherPresence> fallbackFactory;
+    private readonly Action<string> log;
+    private CompanionPresenceTransport? transport;
+    private ILauncherPresence? fallback;
+    private LauncherPresence? desired, sent, inFlight;
+    private Action<ILauncherPresence>? replay;
+    private PresenceTransportResult? result;
+    private bool publishing, disposed;
+    public event Action<JoinIntent>? JoinRequested;
+    public bool UsingCompanion => fallback == null && !disposed;
+
+    public SdkPresence(CompanionProfile profile, ICompanionProcessFactory factory, TimeProvider clock,
+        Func<ILauncherPresence> fallbackFactory, Action<string> log) {
+        ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(factory);
+        ArgumentNullException.ThrowIfNull(fallbackFactory); ArgumentNullException.ThrowIfNull(log);
+        this.profile = profile; this.clock = clock ?? throw new ArgumentNullException(nameof(clock));
+        this.fallbackFactory = fallbackFactory; this.log = log;
+        host = new CompanionProcessHost(profile, factory, clock);
+        host.SetEnabled(true);
+        if (!host.Begin()) Fail("the companion did not start");
+    }
+
+    // The installed companion, or null. Its hash is taken now and checked again
+    // when the image is locked for process creation.
+    public static CompanionExecutable? Installed(string? launcherDirectory = null) {
+        try {
+            var exe = Path.GetFullPath(Path.Combine(launcherDirectory ?? AppContext.BaseDirectory, Folder, Executable));
+            if (!File.Exists(exe)) return null;
+            using var file = File.OpenRead(exe);
+            return new CompanionExecutable(exe, Convert.ToHexString(SHA256.HashData(file)));
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+    }
+
+    // The presence route for the window: the companion when opted in and
+    // installed, otherwise the RPC pipe. Logs which one and why.
+    public static ILauncherPresence Create(PresenceSettings settings, Action<string> log, Action<JoinIntent> join, string? launcherDirectory = null) {
+        var applicationId = settings.ApplicationId ?? throw new ArgumentException("No Discord application.", nameof(settings));
+        ILauncherPresence Pipe() => new DiscordPresence(applicationId);
+        if (!settings.SdkPresence) return Pipe();
+        if (!OperatingSystem.IsWindows() || Installed(launcherDirectory) is not { } exe) {
+            log("Discord SDK presence is on, but " + Folder + "\\" + Executable + " is not installed; using the Discord app's presence instead.");
+            return Pipe();
+        }
+        var profile = new CompanionProfile(new GameTarget("Civ13.com", 1714), applicationId);
+        var presence = new SdkPresence(profile, new WindowsCompanionFactory(exe, TimeProvider.System, enabled: true), TimeProvider.System, Pipe, log);
+        presence.JoinRequested += join;
+        log("Discord presence goes through the Social SDK companion (Join enabled).");
+        return presence;
+    }
+
+    public void Browsing() => Set(new LauncherPresence("In the launcher", "Choosing a server"), p => p.Browsing());
+
+    public void Playing(GameServer server, DateTimeOffset since) {
+        ArgumentNullException.ThrowIfNull(server);
+        Set(Activity(server), p => p.Playing(server, since));
+    }
+
+    public void Clear() => Set(null, p => p.Clear());
+
+    // Party size is the server's player count. Discord shows Join only while the
+    // party has room and servers have no fixed cap, so the reported maximum is
+    // 100 or one more than the count.
+    internal static LauncherPresence Activity(GameServer server) {
+        var secret = JoinIntent.SecretFor(server.Target);
+        var size = Math.Clamp(server.Players, 1, 998);
+        var party = secret == null ? null : new PresenceParty("civ13-" + JoinIntent.Key(server.Target), secret, size, Math.Max(size + 1, 100));
+        return new LauncherPresence("Playing Civ13", Fit(DiscordPresence.ServerLine(server)), party);
+    }
+
+    // Wire text: 1-96 UTF-8 bytes, no control characters.
+    internal static string Fit(string text) {
+        var clean = new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
+        if (clean.Length == 0) return "Civ13";
+        while (Encoding.UTF8.GetByteCount(clean) > 96) clean = clean[..^(char.IsLowSurrogate(clean[^1]) && clean.Length > 1 ? 2 : 1)];
+        return clean;
+    }
+
+    private void Set(LauncherPresence? value, Action<ILauncherPresence> call) {
+        if (disposed) return;
+        desired = value; replay = call;
+        if (fallback != null) call(fallback);
+    }
+
+    public void Pump() {
+        if (disposed || fallback != null) { if (!host.IsSettled) host.Pump(); return; }
+        host.Pump();
+        if (host.Failure != CompanionHostFailure.None) { Fail("companion " + host.Failure); return; }
+        if (host.State != CompanionHostState.Running || host.Channel is not { } channel) return;
+        transport ??= new CompanionPresenceTransport(profile, channel, clock);
+        transport.RunCallbacks();
+        if (result is { } settled) {
+            result = null; publishing = false;
+            if (settled != PresenceTransportResult.Accepted) { Fail("Discord " + settled.ToString().ToLowerInvariant()); return; }
+            sent = inFlight;
+        }
+        var joins = new List<JoinIntent>();
+        while (transport.TryTakeJoin(out var secret)) {
+            try { joins.Add(JoinIntent.Parse(secret)); }
+            catch (FormatException) { log("Ignored a Discord join for a server this launcher does not list."); }
+        }
+        if (!publishing && !Equals(desired, sent)) {
+            if (desired == null) { transport.Clear(); sent = null; }
+            else {
+                publishing = true; inFlight = desired;
+                transport.Publish(desired, value => result = value);
+            }
+        }
+        foreach (var intent in joins) JoinRequested?.Invoke(intent);
+    }
+
+    private void Fail(string reason) {
+        if (fallback != null || disposed) return;
+        log("Discord SDK presence unavailable (" + reason + "); using the Discord app's presence instead.");
+        try { transport?.Dispose(); } catch (Exception e) when (e is not OutOfMemoryException) { }
+        transport = null; publishing = false;
+        host.SetEnabled(false);
+        fallback = fallbackFactory();
+        replay?.Invoke(fallback);
+    }
+
+    public void Dispose() {
+        if (disposed) return;
+        disposed = true;
+        try { transport?.Dispose(); } catch (Exception e) when (e is not OutOfMemoryException) { }
+        transport = null;
+        host.SetEnabled(false);
+        // Bounded: the owned job kills the child when the launcher exits anyway.
+        for (var wait = 0; wait < 50 && !host.IsSettled; wait++) { host.Pump(); if (!host.IsSettled) Thread.Sleep(20); }
+        fallback?.Clear();
+        fallback?.Dispose();
+    }
+}

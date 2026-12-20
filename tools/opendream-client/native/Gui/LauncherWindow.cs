@@ -81,7 +81,9 @@ internal sealed partial class LauncherWindow : Form {
     private string? mainlandRegion;
     private bool controlInGroup = true;
     private Button? hostStart;
-    private DiscordPresence? presence;
+    private ILauncherPresence? presence;
+    // Drives SdkPresence on the UI thread; only runs while the companion route is in use.
+    private readonly System.Windows.Forms.Timer presencePump = new() { Interval = 100 };
     private PresenceSettings presenceSettings = new(false, null);
     private readonly CheckBox discordBox = new() { Text = "Show on Discord", AutoSize = true, Visible = false, Margin = new Padding(0, 1, 14, 0) };
     // Optional Discord sign-in for Civ13 accounts; shown only when discord.json names the sign-in service.
@@ -190,7 +192,7 @@ internal sealed partial class LauncherWindow : Form {
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
-        FormClosed += (_, _) => { phonePanel?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
+        FormClosed += (_, _) => { phonePanel?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
         waitTimer.Tick += (_, _) => UpdatePendingWait();
     }
 
@@ -802,7 +804,7 @@ internal sealed partial class LauncherWindow : Form {
             KnownFor(selected.Provider)[selected.Target] = new KnownServer(verified.Status, $"Checked {verified.Status.CheckedAt:HH:mm:ss} UTC");
             Populate();
             var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, ticket);
-            WatchGame(game, DiscordPresence.ServerLine(verified.Status));
+            WatchGame(game, verified.Status);
             joinStatus.Text = $"Started BYOND for {selected.Name}.";
         } catch (TopicWaitException wait) {
             joinStatus.Text = "";
@@ -833,7 +835,7 @@ internal sealed partial class LauncherWindow : Form {
             var ticket = await JoinTicket(selected.Target.Port);
             var verified = await discovery.Recheck(selected);
             var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, ticket);
-            WatchGame(game, DiscordPresence.ServerLine(verified.Status));
+            WatchGame(game, verified.Status);
             pending = null;
             if (KnownFor(selected.Provider).TryGetValue(selected.Target, out var entry)) {
                 entry.Server = verified.Status;
@@ -1884,17 +1886,61 @@ internal sealed partial class LauncherWindow : Form {
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.WriteLine("Could not save the Discord setting: " + e.Message); }
         }
         if (!show || presenceSettings.ApplicationId == null) {
+            presencePump.Stop();
             presence?.Clear();
             presence?.Dispose();
             presence = null;
             return;
         }
-        presence ??= new DiscordPresence(presenceSettings.ApplicationId);
+        if (presence == null) {
+            presence = Social.SdkPresence.Create(presenceSettings, Console.WriteLine, intent => _ = JoinFromDiscord(intent));
+            if (presence is Social.SdkPresence) {
+                presencePump.Tick -= PumpPresence;
+                presencePump.Tick += PumpPresence;
+                presencePump.Start();
+            }
+        }
         presence.Browsing();
     }
 
+    private void PumpPresence(object? sender, EventArgs e) {
+        if (presence is Social.SdkPresence sdk) sdk.Pump();
+        else presencePump.Stop();
+    }
+
+    // A Join clicked in Discord (SDK presence only): the same Refresh, selection
+    // and Join path as the Join button, for the catalog server the secret names.
+    private async Task JoinFromDiscord(Social.JoinIntent intent) {
+        if (IsDisposed) return;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+        var target = intent.Target;
+        Console.WriteLine($"Discord asked to join {target.Name}.");
+        if (byond == null || busy || !startupDone) {
+            notesLabel.Text = $"Discord asked to join {target.Name}. The launcher is busy: choose it and press Join when ready.";
+            return;
+        }
+        var radio = target.Provider == "Civ13.com" ? officialRadio : valRadio;
+        if (radio.Checked) await Fetch();
+        else {
+            radio.Checked = true; // Starts the same Fetch as clicking it.
+            for (var waited = 0; busy && waited < 300; waited++) await Task.Delay(100);
+        }
+        if (busy) return;
+        foreach (ListViewItem item in serverList.Items) {
+            var rowTarget = item.Tag switch { GameServer server => server.Target, DormantServer sleeping => sleeping.Target, _ => null };
+            if (rowTarget == target) { serverList.SelectedItems.Clear(); item.Selected = true; item.EnsureVisible(); break; }
+        }
+        if (Selected()?.Target != target && SelectedDormant()?.Target != target) {
+            notesLabel.Text = $"Discord asked to join {target.Name}, but it is not answering right now. Try Refresh shortly.";
+            return;
+        }
+        UpdateJoinButton();
+        await Join();
+    }
+
     // "Playing" lasts while that DreamSeeker runs, then the launcher goes back to browsing.
-    private async void WatchGame(Process game, string server) {
+    private async void WatchGame(Process game, GameServer server) {
         using (game) {
             presence?.Playing(server, DateTimeOffset.UtcNow);
             try { await game.WaitForExitAsync(); }

@@ -3,7 +3,10 @@ namespace Civ13.Launcher.Social;
 // Application boundary, not a native ABI or an official managed SDK binding.
 // A future approved binding translates these two fields to Activity, starts
 // UpdateRichPresence, invokes ClearRichPresence and pumps RunCallbacks.
-public sealed record LauncherPresence(string Details, string State);
+public sealed record LauncherPresence(string Details, string State, PresenceParty? Party = null);
+// Makes the activity joinable from Discord. Id and JoinSecret are printable
+// ASCII display data (JoinIntent.SecretFor), never a credential or ticket.
+public sealed record PresenceParty(string Id, string JoinSecret, int Size, int Max);
 public enum PresenceTransportResult { Accepted = 1, Unavailable = 2, Failed = 3 }
 
 // Construct and call a transport only on the adapter's one pump thread. Publish

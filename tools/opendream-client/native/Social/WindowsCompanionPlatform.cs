@@ -11,8 +11,10 @@ namespace Civ13.Launcher.Social;
 internal sealed class WindowsCompanionPlatform : ICompanionWindowsPlatform {
     internal static (int Startup, int Security, int Limits, int ProcessInfo) Layout =>
         (Marshal.SizeOf<Native.StartupEx>(), Marshal.SizeOf<Native.Security>(), Marshal.SizeOf<Native.ExtendedLimits>(), Marshal.SizeOf<Native.ProcessInfo>());
-    // Source-only milestone: no public or configuration path enables OS calls.
-    private static readonly bool NativeActivation = false;
+    // Off unless the launcher found an installed companion and discord.json has
+    // "sdk_presence": true (SdkPresence). Tests construct it disabled.
+    private readonly bool NativeActivation;
+    internal WindowsCompanionPlatform(bool enabled = false) => NativeActivation = enabled;
     public IDisposable LockVerifiedImage(CompanionExecutable executable) {
         if (!NativeActivation || !OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64)
             throw new InvalidOperationException("Native process/pipe activation disabled.");
@@ -51,14 +53,18 @@ internal sealed class WindowsCompanionPlatform : ICompanionWindowsPlatform {
     [SupportedOSPlatform("windows")]
     private sealed class WindowsPipePair : ICompanionPipePair {
         private NamedPipeServerStream? from, to;
-        internal NamedPipeClientStream? ChildOut, ChildIn;
+        // The child's ends are raw overlapped handles, never PipeStreams: a .NET
+        // async stream binds its file object to this process's I/O completion
+        // port, and the child's overlapped I/O on the inherited handle would
+        // then complete into the launcher's thread pool with a foreign OVERLAPPED.
+        internal SafePipeHandle? ChildOut, ChildIn;
         private bool rejected, childCloseAttempted, closeAttempted, closeFailed;
         private readonly Dictionary<PipeStream, SafePipeHandle> knownHandles = new();
         private readonly HashSet<PipeStream> closedStreams = [];
         public bool Ready { get; private set; }
         public Stream FromChild => from ?? throw new IOException("Missing input pipe.");
         public Stream ToChild => to ?? throw new IOException("Missing output pipe.");
-        public bool Closed => !closeFailed && ClosedPipe(from) && ClosedPipe(to) && ClosedPipe(ChildOut) && ClosedPipe(ChildIn);
+        public bool Closed => !closeFailed && ClosedPipe(from) && ClosedPipe(to) && (ChildOut == null || ChildOut.IsClosed) && (ChildIn == null || ChildIn.IsClosed);
         private bool ClosedPipe(PipeStream? pipe) => pipe == null || closedStreams.Contains(pipe) || (knownHandles.TryGetValue(pipe, out var handle) && handle.IsClosed);
         public async Task Connect(CancellationToken cancellation) {
             cancellation.ThrowIfCancellationRequested();
@@ -68,26 +74,36 @@ internal sealed class WindowsCompanionPlatform : ICompanionWindowsPlatform {
             knownHandles.Add(from, from.SafePipeHandle);
             to = new(outbound, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 4096, 4096);
             knownHandles.Add(to, to.SafePipeHandle);
-            ChildOut = new(".", inbound, PipeDirection.Out, PipeOptions.Asynchronous, TokenImpersonationLevel.None, HandleInheritability.Inheritable);
-            ChildIn = new(".", outbound, PipeDirection.In, PipeOptions.Asynchronous, TokenImpersonationLevel.None, HandleInheritability.Inheritable);
-            await Task.WhenAll(from.WaitForConnectionAsync(cancellation), to.WaitForConnectionAsync(cancellation),
-                ChildOut.ConnectAsync(cancellation), ChildIn.ConnectAsync(cancellation)).ConfigureAwait(false);
-            knownHandles.Add(ChildIn, ChildIn.SafePipeHandle); knownHandles.Add(ChildOut, ChildOut.SafePipeHandle);
-            if (!from.IsAsync || !to.IsAsync || !ChildOut.IsAsync || !ChildIn.IsAsync ||
+            var accepting = Task.WhenAll(from.WaitForConnectionAsync(cancellation), to.WaitForConnectionAsync(cancellation));
+            // GENERIC_WRITE | FILE_READ_ATTRIBUTES for the child's stdout, GENERIC_READ
+            // for its stdin; overlapped, identification-only impersonation.
+            ChildOut = OpenChildEnd(inbound, 0x40000000 | 0x80);
+            ChildIn = OpenChildEnd(outbound, 0x80000000);
+            await accepting.ConfigureAwait(false);
+            if (!from.IsAsync || !to.IsAsync ||
                 !Native.GetNamedPipeClientProcessId(from.SafePipeHandle, out var fromPid) || fromPid != Environment.ProcessId ||
                 !Native.GetNamedPipeClientProcessId(to.SafePipeHandle, out var toPid) || toPid != Environment.ProcessId ||
-                !Native.GetNamedPipeServerProcessId(ChildIn.SafePipeHandle, out var inPid) || inPid != Environment.ProcessId ||
-                !Native.GetNamedPipeServerProcessId(ChildOut.SafePipeHandle, out var outPid) || outPid != Environment.ProcessId ||
+                !Native.GetNamedPipeServerProcessId(ChildIn, out var inPid) || inPid != Environment.ProcessId ||
+                !Native.GetNamedPipeServerProcessId(ChildOut, out var outPid) || outPid != Environment.ProcessId ||
                 !Native.GetHandleInformation(from.SafePipeHandle, out var fromFlags) || (fromFlags & 1) != 0 ||
                 !Native.GetHandleInformation(to.SafePipeHandle, out var toFlags) || (toFlags & 1) != 0)
                 throw new IOException("Pipe pairing/async identity mismatch.");
             Ready = !rejected;
         }
+        private static SafePipeHandle OpenChildEnd(string name, uint access) {
+            var security = new Native.Security { Length = Marshal.SizeOf<Native.Security>(), Inherit = true };
+            var handle = Native.CreatePipeEnd(@"\\.\pipe\" + name, access, 0, ref security, 3, 0x40000000 | 0x00100000 | 0x00010000, 0);
+            if (handle.IsInvalid) { handle.Dispose(); throw new IOException("Child pipe end failed."); }
+            return handle;
+        }
         public void Reject() { rejected = true; Ready = false; try { Dispose(); } catch (Exception e) when (e is not OutOfMemoryException) { closeFailed = true; } }
         public void CloseChildEnds() {
             if (childCloseAttempted) return; childCloseAttempted = true;
-            Close(ChildIn); Close(ChildOut);
+            CloseHandle(ChildIn); CloseHandle(ChildOut);
             if (closeFailed) throw new IOException("Child pipe close unproven.");
+        }
+        private void CloseHandle(SafePipeHandle? handle) {
+            try { handle?.Dispose(); } catch (Exception e) when (e is not OutOfMemoryException) { closeFailed = true; }
         }
         private void Close(PipeStream? pipe) {
             if (pipe == null || ClosedPipe(pipe)) return;
@@ -134,7 +150,7 @@ internal sealed class WindowsCompanionPlatform : ICompanionWindowsPlatform {
                 var security = new Native.Security { Length = Marshal.SizeOf<Native.Security>(), Inherit = true };
                 child.stderr = Native.CreateFile("NUL", 0x40000000, 3, ref security, 3, 0, 0);
                 if (child.stderr.IsInvalid) throw new IOException("Stderr discard failed.");
-                var list = new SafeHandle[] { pipes.ChildIn!.SafePipeHandle, pipes.ChildOut!.SafePipeHandle, child.stderr };
+                var list = new SafeHandle[] { pipes.ChildIn!, pipes.ChildOut!, child.stderr };
                 foreach (var handle in list) {
                     var added = false; handle.DangerousAddRef(ref added); if (added) retained.Add(handle);
                     if (!Native.GetHandleInformation(handle, out var flags) || (flags & 1) == 0) throw new IOException("Inherited handle identity failed.");
@@ -205,6 +221,7 @@ internal sealed class WindowsCompanionPlatform : ICompanionWindowsPlatform {
         [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool GetHandleInformation(SafeHandle handle, out uint flags);
         [DllImport("kernel32.dll", EntryPoint = "CreateJobObjectW", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern OwnedHandle CreateJobObject(nint security, string? name);
         [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool SetInformationJobObject(SafeHandle job, int kind, ref ExtendedLimits limits, uint size);
+        [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern SafePipeHandle CreatePipeEnd(string name, uint access, uint share, ref Security security, uint creation, uint flags, nint template);
         [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern OwnedHandle CreateFile(string name, uint access, uint share, ref Security security, uint creation, uint flags, nint template);
         [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool InitializeProcThreadAttributeList(nint list, uint count, uint flags, ref nuint size);
         [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool UpdateProcThreadAttribute(nint list, uint flags, nuint attribute, nint value, nuint size, nint previous, nint returnedSize);

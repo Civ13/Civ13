@@ -443,6 +443,25 @@ that application's name; `discord.json` beside the launcher
 **Show on Discord** box saves the player's choice there.
 `tests/DiscordPresenceTests.cs` replaces the pipe with an in-memory stream.
 
+### Presence and Join through the Social SDK (opt-in)
+
+With `"sdk_presence": true` in `discord.json` and the companion installed in
+`social\civ13-social-companion.exe` beside `Civ13.exe` (build it with
+`companion/Build-Companion.ps1 -SdkRoot <SDK folder>` and unzip
+`build\civ13-social.zip` into a `social` folder), presence goes through the
+Discord Social SDK in that child process instead (`Social/SdkPresence.cs`).
+"Playing Civ13" then also shows the server's player count as a party with a
+**Join** button. The join secret names only the catalog server
+(`{"v":1,"target":"official-1714"}`, `JoinIntent.SecretFor`): never an address,
+the BYOND key, a character or the Discord sign-in ticket. When a friend clicks
+Join, their launcher receives that secret and runs the normal Refresh, select and
+Join path for that server, so the usual verification and sign-in ticket apply.
+It uses the Discord desktop app over RPC: no login, OAuth scope or token. If
+the setting is off, the companion is missing, or it fails at any point, the
+launcher uses the RPC pipe above for the rest of the session. Starting the
+launcher from a Join click when it is closed (`RegisterLaunchCommand`) is not
+done yet.
+
 ## Release deployment
 
 If the original 1.5.53 release run cannot be retried after a startup failure,

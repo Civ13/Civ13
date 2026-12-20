@@ -30,10 +30,20 @@ public interface ICompanionPresenceChannel : IDisposable {
     int Read(Span<byte> destination);
 }
 
-internal enum CompanionOp : byte { Hello = 1, Ready, Publish, Result, Clear, Pulse, Stop }
+// PublishJoin (launcher) and Join (peer) extend wire version 1 for the always-on
+// SDK session; an older peer closes on them.
+internal enum CompanionOp : byte { Hello = 1, Ready, Publish, Result, Clear, Pulse, Stop, PublishJoin, Join }
 internal sealed record CompanionFrame(CompanionOp Op, ulong Id, byte[] Payload);
 internal static class CompanionWire {
     internal const int HeaderBytes = 20, MaxPayload = 256, MaxFrame = HeaderBytes + MaxPayload;
+    internal const byte JoinVersion = 1;
+    internal const int MaxPartyId = 32, MaxJoinSecret = 64;
+    internal static bool Ascii(string text, int limit) => text.Length is > 0 && text.Length <= limit && text.All(c => c is >= ' ' and <= '~');
+    internal static bool Ascii(ReadOnlySpan<byte> bytes, int limit) {
+        if (bytes.Length == 0 || bytes.Length > limit) return false;
+        foreach (var b in bytes) if (b is < 0x20 or > 0x7e) return false;
+        return true;
+    }
     private static readonly UTF8Encoding Utf8 = new(false, true);
     internal static byte[] Encode(CompanionOp op, ulong id, ReadOnlySpan<byte> payload) {
         if (!Enum.IsDefined(op) || id == 0 || payload.Length > MaxPayload) throw new FormatException("Invalid companion frame.");
@@ -67,9 +77,25 @@ internal static class CompanionWire {
         Check(presence.Details); Check(presence.State);
         var details = Utf8.GetBytes(presence.Details); var state = Utf8.GetBytes(presence.State);
         if (details.Length > 96 || state.Length > 96) throw new FormatException("Companion text exceeds bounds.");
-        var result = new byte[2 + details.Length + state.Length];
-        result[0] = (byte)details.Length; result[1] = (byte)state.Length;
-        details.CopyTo(result, 2); state.CopyTo(result, 2 + details.Length); return result;
+        if (presence.Party is not { } party) {
+            var result = new byte[2 + details.Length + state.Length];
+            result[0] = (byte)details.Length; result[1] = (byte)state.Length;
+            details.CopyTo(result, 2); state.CopyTo(result, 2 + details.Length); return result;
+        }
+        // PublishJoin layout: version, four lengths, size and max (uint16 LE), strings.
+        if (!Ascii(party.Id, MaxPartyId) || !Ascii(party.JoinSecret, MaxJoinSecret) ||
+            party.Size < 1 || party.Size >= party.Max || party.Max > 1000)
+            throw new FormatException("Invalid companion party.");
+        var id = Encoding.ASCII.GetBytes(party.Id); var join = Encoding.ASCII.GetBytes(party.JoinSecret);
+        var length = 9 + details.Length + state.Length + id.Length + join.Length;
+        if (length > MaxPayload) throw new FormatException("Companion presence exceeds the frame.");
+        var bytes = new byte[length];
+        bytes[0] = JoinVersion; bytes[1] = (byte)details.Length; bytes[2] = (byte)state.Length; bytes[3] = (byte)id.Length; bytes[4] = (byte)join.Length;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(5), (ushort)party.Size);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(7), (ushort)party.Max);
+        var at = 9;
+        foreach (var part in new[] { details, state, id, join }) { part.CopyTo(bytes, at); at += part.Length; }
+        return bytes;
     }
 }
 

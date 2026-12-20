@@ -34,8 +34,8 @@ internal interface ICompanionWindowsPlatform {
     ICompanionOwnedChild CreateSuspended(CompanionExecutable executable, CompanionLaunchTicket ticket, ICompanionPipePair pipes);
 }
 
-// Public construction is permanently inactive in this source milestone. The
-// enabled constructor is internal and exercised only with an injected fake OS.
+// Public construction is inactive by default. SdkPresence enables it for an
+// installed companion when discord.json opts in; tests inject a fake OS.
 public sealed class WindowsCompanionFactory : ICompanionProcessFactory {
     private readonly CompanionExecutable executable;
     private readonly TimeProvider clock;
@@ -43,8 +43,10 @@ public sealed class WindowsCompanionFactory : ICompanionProcessFactory {
     private readonly bool enabled;
     private readonly Func<Func<Task<ICompanionProcessLease>>, Task<ICompanionProcessLease>> schedule;
     private int claimed;
-    public WindowsCompanionFactory(CompanionExecutable executable, TimeProvider clock)
-        : this(executable, clock, new WindowsCompanionPlatform(), false) { }
+    // Inactive unless enabled: the launcher enables it only for an installed
+    // companion with "sdk_presence": true in discord.json.
+    public WindowsCompanionFactory(CompanionExecutable executable, TimeProvider clock, bool enabled = false)
+        : this(executable, clock, new WindowsCompanionPlatform(enabled), enabled) { }
     internal WindowsCompanionFactory(CompanionExecutable executable, TimeProvider clock, ICompanionWindowsPlatform platform, bool enabled,
         Func<Func<Task<ICompanionProcessLease>>, Task<ICompanionProcessLease>>? schedule = null) {
         ArgumentNullException.ThrowIfNull(executable); ArgumentNullException.ThrowIfNull(clock); ArgumentNullException.ThrowIfNull(platform);
