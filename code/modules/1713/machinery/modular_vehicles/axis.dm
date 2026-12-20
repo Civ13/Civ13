@@ -1048,7 +1048,13 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 							if (istype(M, /obj/structure/turret/course))
 								var/obj/structure/turret/course/C = M
 								C.turn_to_dir(tdir)
+							var/was_step_x = M.step_x
+							var/was_step_y = M.step_y
 							M.forceMove(matrix_current_locs[dlocfind][1])
+							// Someone part way across a tile is carried to the same place on the turned tile, not left at the same compass offset.
+							if (isliving(M) && (was_step_x || was_step_y))
+								M.step_x = tdir == "left" ? -was_step_y : was_step_y
+								M.step_y = tdir == "left" ? was_step_x : -was_step_x
 							if (istype(M, /obj))
 								var/obj/O = M
 								// A railing runs along one side of its tile, so it turns with her instead of taking her facing.
