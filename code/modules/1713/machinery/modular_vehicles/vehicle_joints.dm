@@ -1,4 +1,4 @@
-// Moving joints (Space Engineers-style vehicle plan, wave 6): the core and the hinge
+// Moving joints (Space Engineers-style vehicle plan, wave 6): the core, the hinge, the piston and the rotor
 // ------------------------------------------------------------
 // A joint is a vehicle part that moves some of the vehicle's own frames
 // between a few set positions. It is not free physics: each kind names its
@@ -418,6 +418,198 @@
 		for (var/obj/covers/repairedfloor/rope/boarding/gangplank/vehicle_boom/D in T)
 			if (!QDELETED(D))
 				. += D
+
+// ---- The rotor ----
+// A crane turntable: a slewing ring with outriggers. Rigged, its outriggers
+// stand out on both sides of the vehicle and hold it still, and a vehicle
+// crane on it can work: it hoists like any steam crane and swings loads
+// aboard, down beside the vehicle or onto another stopped vehicle.
+
+/obj/structure/vehicle_joint/rotor
+	name = "crane turntable"
+	desc = "A slewing ring on a heavy plate, with an outrigger at each side. Fitted to a vehicle with a vehicle crane on top, it lets the crane work once the outriggers are down."
+	positions = list("stowed", "rigged")
+	position = "stowed"
+
+/obj/structure/vehicle_joint/rotor/move_words(pos)
+	return pos == "rigged" ? "Lower the outriggers" : "Stow the outriggers"
+
+// It moves no frames: its own frame is the leaf and stays where it is.
+/obj/structure/vehicle_joint/rotor/leaf_frames(obj/structure/vehicleparts/axis/A)
+	. = list()
+	var/obj/structure/vehicleparts/frame/H = joint_frame()
+	if (H)
+		. += H
+
+/// Returns the tiles the outriggers stand on: just past the vehicle's sides, in line with the turntable.
+/obj/structure/vehicle_joint/rotor/proc/outrigger_feet(obj/structure/vehicleparts/axis/A)
+	. = list()
+	var/obj/structure/vehicleparts/frame/H = joint_frame()
+	if (!A || !H)
+		return
+	for (var/d in list(turn(A.dir, 90), turn(A.dir, -90)))
+		var/turf/T = get_step(H, d)
+		while (T && vehicle_joint_frame_at(A, T))
+			T = get_step(T, d)
+		if (T)
+			. += T
+
+/obj/structure/vehicle_joint/rotor/sweep_refusal(obj/structure/vehicleparts/axis/A, list/leaf, pos)
+	if (pos != "rigged")
+		return null
+	var/list/feet = outrigger_feet(A)
+	if (feet.len < 2)
+		return "there is no room for the outriggers"
+	for (var/turf/T in feet)
+		if (T.density || istype(T, /turf/floor/beach/water))
+			return "the outriggers need firm ground on both sides"
+		for (var/atom/movable/M in T)
+			if (istype(M, /obj/effect/pseudovehicle))
+				continue
+			if (M.density || istype(M, /obj/structure/vehicleparts/frame))
+				return "\the [M] is in the way of an outrigger"
+	return null
+
+/// Returns the crane turntable on T fitted to a vehicle, or null.
+/proc/vehicle_crane_turntable_at(turf/T)
+	for (var/obj/structure/vehicle_joint/rotor/R in T)
+		if (R.joint_axis())
+			return R
+	return null
+
+/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle
+	name = "vehicle crane"
+	desc = "A steam crane with a jib that slews right round, built to sit on a crane turntable on a vehicle. Load coal, charcoal or wood, lower the outriggers, then drag an unfastened object within four tiles onto the crane: it swings the load aboard, sets it down beside the vehicle, puts it on another stopped vehicle, or raises or lowers it one level through open air."
+	icon = 'icons/obj/vehicles/train_loads.dmi'
+	icon_state = "rail_crane"
+	base_state = "rail_crane"
+	pixel_x = -32
+	pixel_y = -32
+	layer = 3.3
+	reach = 4
+	fuel_limit = 30
+
+/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle/sling_reach()
+	return reach
+
+/// Returns the turntable under the crane, or null.
+/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle/proc/turntable()
+	return vehicle_crane_turntable_at(get_turf(src))
+
+/// Returns why the crane can't work where it stands, or null when it can.
+/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle/proc/vehicle_problem()
+	var/obj/structure/vehicle_joint/rotor/R = turntable()
+	if (!R)
+		return "\The [src] has to sit on a crane turntable fitted to a vehicle."
+	if (R.is_stowed())
+		return "Lower the turntable's outriggers first, or the load would tip the vehicle over."
+	return null
+
+/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle/hauler_ready(mob/living/human/H)
+	return ..() && !vehicle_problem()
+
+/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle/MouseDrop_T(atom/movable/dropping, mob/living/human/user)
+	if (!istype(user) || !istype(dropping) || ismob(dropping) || user.incapacitated() || !within_reach(src, user))
+		return
+	var/problem = vehicle_problem()
+	if (problem)
+		to_chat(user, SPAN_WARNING(problem))
+		return
+	return ..()
+
+/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle/attack_hand(mob/living/human/H)
+	if (!istype(H) || !within_reach(H, src))
+		return
+	var/obj/structure/vehicle_joint/rotor/R = turntable()
+	if (!R)
+		to_chat(H, SPAN_WARNING(vehicle_problem()))
+		return
+	var/list/options = list(R.move_words(R.is_stowed() ? "rigged" : "stowed"))
+	if (!R.is_stowed())
+		options += "Haul up from below"
+	var/choice = options.len == 1 ? options[1] : WWinput(H, "The outriggers are [R.position].", name, "Cancel", options + list("Cancel"))
+	if (!(choice in options) || QDELETED(src) || QDELETED(R) || !within_reach(H, src))
+		return
+	if (choice == "Haul up from below")
+		return ..()
+	if (busy)
+		to_chat(H, SPAN_WARNING("\The [src] is hauling a load."))
+		return
+	var/why = R.move_to(R.is_stowed() ? "rigged" : "stowed", H)
+	if (why)
+		to_chat(H, SPAN_WARNING("You can't: [why]."))
+
+/// Returns TRUE when a load can be set down on vehicle deck tile T: nothing solid or living there but the frame itself.
+/proc/vehicle_crane_deck_clear(turf/T)
+	if (!T || T.density)
+		return FALSE
+	for (var/atom/movable/M in T)
+		if (istype(M, /obj/structure/vehicleparts) || istype(M, /obj/effect/pseudovehicle))
+			continue
+		if (M.density || isliving(M))
+			return FALSE
+	return TRUE
+
+/// Returns TRUE while T is still a clear deck tile of vehicle A and A stands still.
+/proc/vehicle_crane_deck_ready(turf/T, obj/structure/vehicleparts/axis/A)
+	return !QDELETED(A) && vehicle_joint_frame_at(A, T) && !A.moving && !A.currentspeed && vehicle_crane_deck_clear(T)
+
+/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle/haul_landing_clear(turf/destination)
+	if (locate(/obj/structure/vehicleparts/frame) in destination)
+		return vehicle_crane_deck_clear(destination)
+	return ..()
+
+// On top of raising and lowering: aboard its own vehicle, down beside it, or
+// onto another stopped vehicle, each at the clear tile nearest the load.
+/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle/haul_choices(atom/movable/load, list/destination_checks = null)
+	var/list/choices = ..()
+	var/obj/structure/vehicle_joint/rotor/R = turntable()
+	var/obj/structure/vehicleparts/axis/mine = R ? R.joint_axis() : null
+	var/turf/here = get_turf(src)
+	var/turf/from = get_turf(load)
+	if (!mine || !here || !from)
+		return choices
+	var/aboard = vehicle_joint_frame_at(mine, from)
+	var/turf/deck = null
+	var/turf/ground = null
+	var/turf/other = null
+	var/obj/structure/vehicleparts/axis/other_axis = null
+	for (var/turf/T in range(reach, here))
+		if (T == from)
+			continue
+		var/d = get_dist(T, from)
+		var/obj/structure/vehicleparts/frame/F = locate(/obj/structure/vehicleparts/frame) in T
+		if (F ? !vehicle_crane_deck_clear(T) : !ledge_landing_clear(T))
+			continue
+		if (F && F.axis == mine)
+			if (!aboard && (!deck || d < get_dist(deck, from)))
+				deck = T
+		else if (F && F.axis)
+			if (F.axis.moving || F.axis.currentspeed)
+				continue
+			if (!other || d < get_dist(other, from))
+				other = T
+				other_axis = F.axis
+		else if (!F && !istype(T, /turf/floor/beach/water) && (!ground || d < get_dist(ground, from)))
+			ground = T
+	if (deck)
+		choices["Swing it aboard"] = deck
+		if (islist(destination_checks))
+			destination_checks["Swing it aboard"] = CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(vehicle_crane_deck_ready), deck, mine)
+	if (other)
+		var/label = "Swing it onto the [other_axis.name]"
+		choices[label] = other
+		if (islist(destination_checks))
+			destination_checks[label] = CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(vehicle_crane_deck_ready), other, other_axis)
+	if (ground && aboard)
+		choices["Set it down beside the vehicle"] = ground
+	return choices
+
+/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle/examine(mob/user, distance)
+	..(user, distance)
+	var/problem = vehicle_problem()
+	if (problem)
+		to_chat(user, SPAN_WARNING(problem))
 
 #undef PISTON_REACH
 #undef JOINT_HAND_TIME

@@ -148,6 +148,41 @@ var/joint_runtime_error = FALSE
 	joint_check(P.vehicle_group_apply("joint", TRUE) && P.position == "out 3 tiles", "a lever runs it all the way out")
 	joint_check(P.vehicle_group_apply("joint", FALSE) && P.is_stowed(), "and draws it all the way in")
 
+	// The crane turntable and vehicle crane, in the middle of the car.
+	var/obj/structure/vehicle_joint/rotor/R = new(locate(5, 5, 1))
+	var/obj/structure/workshop_machine/shear_legs/crane/steam/vehicle/C = new(locate(5, 5, 1))
+	C.fuel = 10
+	joint_check(C.turntable() == R && findtext(C.vehicle_problem(), "outriggers"), "a vehicle crane on a stowed turntable won't work ([C.vehicle_problem()])")
+	var/list/feet = R.outrigger_feet(A)
+	var/turf/left_foot = locate(3, 5, 1)
+	var/turf/right_foot = locate(7, 5, 1)
+	joint_check(feet.len == 2 && (left_foot in feet) && (right_foot in feet), "the outriggers stand just past both sides")
+	var/obj/wall_post = new /obj(locate(7, 5, 1))
+	wall_post.density = TRUE
+	wall_post.name = "post"
+	why = R.move_to("rigged")
+	joint_check(findtext(why, "post") && R.is_stowed(), "a post beside the car keeps an outrigger up ([why])")
+	qdel(wall_post)
+	why = R.move_to("rigged")
+	joint_check(!why && A.joints_out == 1 && !C.vehicle_problem() && joint_frame_at(5, 5) && R.loc == locate(5, 5, 1), "rigged, it holds the car still and the crane can work ([why])")
+	var/obj/structure/vehicleparts/axis/B = joint_build(9, 4, 2, 2)
+	var/obj/item/on_ground = new /obj/item(locate(2, 3, 1))
+	var/list/choices = C.haul_choices(on_ground, list())
+	var/turf/aboard_spot = choices["Swing it aboard"]
+	joint_check(aboard_spot && vehicle_joint_frame_at(A, aboard_spot) && !choices["Set it down beside the vehicle"], "a load on the ground can be swung aboard")
+	var/obj/item/on_deck = new /obj/item(locate(4, 4, 1))
+	choices = C.haul_choices(on_deck, list())
+	var/turf/down_spot = choices["Set it down beside the vehicle"]
+	var/turf/across = choices["Swing it onto the [B.name]"]
+	joint_check(down_spot && !(locate(/obj/structure/vehicleparts/frame) in down_spot) && !choices["Swing it aboard"], "a load aboard can be set down beside the vehicle")
+	joint_check(across && vehicle_joint_frame_at(B, across), "or swung onto another stopped vehicle")
+	B.currentspeed = 1
+	choices = C.haul_choices(on_deck, list())
+	joint_check(!choices["Swing it onto the [B.name]"], "but not onto one that is moving")
+	B.currentspeed = 0
+	why = R.move_to("stowed")
+	joint_check(!why && A.joints_out == 0 && C.vehicle_problem(), "stowing the outriggers frees the car and stops the crane")
+
 /proc/joint_run()
 	try
 		joint_checks()
