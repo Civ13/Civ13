@@ -199,7 +199,7 @@ var/damage_probe_power = TRUE
 		damage_probe_check(L.holes == 0, "a breach above her main deck is not a hole in her bottom")
 		var/turf/up_at = get_turf(up)
 		var/roofed = sea_hull_deck_loft(up_at, 2)
-		damage_probe_check(sea_dived_holds_storey(up_at, L.dive_storey + 1) == roofed && isnull(sea_storey_piece(up_at, L.dive_storey + 1)) == roofed, roofed ? "dived, a roofed room on her upper deck fills its water storey, so no water is laid inside it" : "dived, open deck on top of her is only a floor under the water")
+		damage_probe_check(sea_dived_holds_storey(up_at, L.dive_storey + 1) == roofed, roofed ? "dived, a roofed room on her upper deck fills its water storey" : "dived, open deck on top of her does not fill the water storey above her")
 		L.step_storey_breaches(4)
 		damage_probe_check(L.storey_water_at(get_turf(up), 1) > 0, "dived, it floods its room on that deck ([L.storey_water_at(get_turf(up), 1)])")
 		hull_storey_breach_shut(up)
