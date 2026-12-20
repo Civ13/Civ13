@@ -2830,6 +2830,7 @@
 #include "code\processes\mob.dm"
 #include "code\processes\nanoui.dm"
 #include "code\processes\obj.dm"
+#include "code\processes\object_wake.dm"
 #include "code\processes\ping_track.dm"
 #include "code\processes\player_activity.dm"
 #include "code\processes\projectile.dm"

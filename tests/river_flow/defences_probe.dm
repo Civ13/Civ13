@@ -143,7 +143,7 @@ var/sewer_runtime_error = FALSE
 	season = "SPRING"
 	time_of_day = "Midday"
 	var/obj/structure/reagent_dispensers/cistern/C = new /obj/structure/reagent_dispensers/cistern(site)
-	sewer_check(C.reagents.total_volume == 0 && C.icon_state == "cistern0" && (C in processing_objects), "a new cistern is empty and collecting")
+	sewer_check(C.reagents.total_volume == 0 && C.icon_state == "cistern0" && object_wake_filed(C), "a new cistern is empty and collecting")
 	sewer_check(!C.collection_rate(), "no rain, no water")
 	A.weather = WEATHER_WET
 	A.icon_state = "rain2"

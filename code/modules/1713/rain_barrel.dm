@@ -1,5 +1,7 @@
 // Open barrels left outside catch rain, and dew on clear nights.
 // Collection uses the existing object scheduler. No offline or lag catch-up.
+#define BARREL_IDLE_RECHECK 600
+
 /obj/item/weapon/reagent_containers/glass/barrel
 	var/collects_rain = TRUE
 	var/tmp/collection_seconds = 0
@@ -22,8 +24,20 @@
 // Registration is cheap and idempotent; the first tick drops closed barrels.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/start_rain_collection()
 	reset_rain_collection()
+	object_wake_cancel(src)
 	if (collects_rain && !QDELETED(src))
 		processing_objects |= src
+
+// An open barrel with nothing to catch (dry day, full, under cover, carried)
+// leaves the 2 s loop and looks again once a minute from the object wake
+// queue (object_wake.dm).
+/obj/item/weapon/reagent_containers/glass/barrel/deadline_wake()
+	if (!collects_rain || QDELETED(src) || !is_open_container())
+		return
+	if (reagents && reagents.total_volume < reagents.maximum_volume && collection_rate())
+		start_rain_collection()
+	else
+		object_wake_at(src, world.time + BARREL_IDLE_RECHECK)
 
 /obj/item/weapon/reagent_containers/glass/barrel/proc/reset_rain_collection()
 	collection_seconds = 0
@@ -76,7 +90,8 @@
 	if (!rate)
 		collection_seconds = 0
 		collection_mode = 0
-		return
+		object_wake_at(src, world.time + BARREL_IDLE_RECHECK)
+		return PROCESS_KILL
 	if (rate != collection_mode)
 		collection_seconds = 0
 		collection_mode = rate
@@ -124,3 +139,5 @@
 	B.start_rain_collection()
 	qdel(src)
 	return B
+
+#undef BARREL_IDLE_RECHECK
