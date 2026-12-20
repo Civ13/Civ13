@@ -240,7 +240,7 @@ A turret's gun can join a lever too: pick the turret in **Set up a group** and w
 
 With **Digital Computing**, a [vehicle port](Guide_to_Integrated_Circuits.md#the-vehicle-port) lets an integrated circuit read the vehicle and work its levers.
 
-### Ramps and tailgates
+### Ramps, tailgates and gangways
 
 A **ramp hinge** (6 wood, under logistics, with **Wagons & Ships**) lets a row of a vehicle down as a ramp or tailgate. Build it on a frame of the vehicle's outer row: on the back row it works the back, and on another edge it works the side with nothing beyond it, the back first. Use it with an empty hand and turn its winch for 3 seconds:
 
@@ -248,6 +248,8 @@ A **ramp hinge** (6 wood, under logistics, with **Wagons & Ships**) lets a row o
 - **Raise the ramp**: the row comes back and its wall shuts again.
 
 The vehicle has to be stopped to lower it, and it can't drive or turn while the ramp is down. A lever can work the hinge too: pick it in **Set up a group** on the lever board.
+
+An **extending gangway** (8 iron, under logistics, with **Wagons & Ships**) runs one frame straight out from the vehicle's edge, like a boarding bridge, a ladder or an outrigger. Build it on a frame of the outer row: it runs out the front first, otherwise the open side. Use it and choose **Run it out 1, 2 or 3 tiles**, or **Draw it in**. A deck runs out behind the frame so people can walk across, over water too. Anything solid along the way stops it, and the vehicle can't drive or turn until it is drawn in. A lever runs it all the way out and draws it all the way in.
 
 ### Windows, holes and emergency exits
 
