@@ -713,6 +713,8 @@
 			for (var/i = 1, i <= lower_cargo.len, i++)
 				built_hull_swing_from(was_at, lower_cargo[i], lower_old[i], lower_new[i])
 			var/span = turn_swing_span(was_at)
+			if (craft)
+				craft.course_swing_until = world.time + turn_swing_time(span) + 1 // naval/hull_course.dm
 			for (var/atom/movable/M in turn_swing_all(was_at, swing_dirs, angle, span))
 				var/turf/S = was_at[M]
 				if (!QDELETED(M) && isturf(M.loc) && S && M.z == S.z)

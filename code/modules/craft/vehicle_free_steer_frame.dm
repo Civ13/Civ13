@@ -213,10 +213,37 @@ var/global/list/steer_drawn_axes = null
 		tilt = 0
 	steer_draw_body(tilt)
 
-/// Draws every part of the body turned tilt degrees clockwise about its middle. Riders stay upright.
+/// Draws every part of the body turned tilt degrees clockwise about its middle. People aboard lean with it; aimed guns stay upright.
 /// Returns TRUE for a thing aboard that is drawn turned with the floor as the body turns: objects, but not people or guns that aim by their own facing.
 /obj/structure/vehicleparts/axis/proc/steer_turns_with_floor(atom/movable/A)
 	return vehicle_turns_with_floor(A)
+
+var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them is drawn turned (posture_transform adds it)
+
+/// Draws person A leaning with the deck under them by tilt degrees (0 stands them square). Other things are left alone.
+/proc/vehicle_deck_lean_set(atom/movable/A, tilt)
+	if (!ishuman(A))
+		return
+	var/was = vehicle_deck_leans ? (vehicle_deck_leans[A] || 0) : 0
+	tilt = tilt || 0
+	if (QDELETED(A))
+		tilt = 0
+	if (was == tilt)
+		return
+	if (tilt)
+		LAZYINITLIST(vehicle_deck_leans)
+		vehicle_deck_leans[A] = tilt
+	else
+		vehicle_deck_leans -= A
+		if (!vehicle_deck_leans.len)
+			vehicle_deck_leans = null
+	if (!QDELETED(A))
+		var/mob/living/human/H = A
+		H.update_posture_transform()
+
+/// Returns the degrees the deck under M is drawn turned, or 0.
+/proc/vehicle_deck_lean(mob/M)
+	return vehicle_deck_leans ? (vehicle_deck_leans[M] || 0) : 0
 
 /// After a thing taken off the deck got its own transform back: an item picked up mid-tilt was put in its slot turned, so its slot scale is laid again.
 /proc/vehicle_tilt_let_go(atom/movable/A)
@@ -273,12 +300,15 @@ var/global/list/steer_drawn_axes = null
 		now[A] += old && old.len >= 3 ? old[3] : A.transform
 	for (var/atom/movable/A in (was | now))
 		if (QDELETED(A))
+			vehicle_deck_lean_set(A, 0)
 			continue
 		var/list/old = was[A]
 		var/list/next = now[A]
 		if (!steer_drawn_set)
 			steer_drawn_set = list()
 		vehicle_tilt_shift(A, old ? old[1] : 0, old ? old[2] : 0, next ? next[1] : 0, next ? next[2] : 0, steer_drawn_set)
+		// People lean with the floor they stand on.
+		vehicle_deck_lean_set(A, next ? tilt : 0)
 		if (A.turn_swing_turns())
 			var/matrix/M = matrix()
 			if (next && tilt)
@@ -286,7 +316,7 @@ var/global/list/steer_drawn_axes = null
 				M.Turn(tilt)
 			A.transform = M
 		else if ((old && old.len >= 3) || (next && next.len >= 3))
-			// Engines, seats, tanks and cargo turn with the floor they stand on; riders stay upright.
+			// Engines, seats, tanks and cargo turn with the floor they stand on; people lean through posture_transform().
 			var/matrix/base = next && next.len >= 3 ? next[3] : old[3]
 			var/matrix/M = matrix(base)
 			if (next && tilt)

@@ -114,6 +114,8 @@ var/global/list/turn_swing_last = null
 		var/matrix/T = null
 		if (turned)
 			T = matrix(rest_t)
+			// A touch larger while it swings: a turn animates the matrix entries straight, which shrinks it between the ends and opens seams between floors.
+			T.Scale(VEHICLE_TILT_SEAM_SCALE)
 			// Turn() is clockwise; the arc's angles are anticlockwise.
 			T.Turn(angle * (steps - k) / steps)
 		if (k == 0)
@@ -132,6 +134,9 @@ var/global/list/turn_swing_last = null
 			animate(pixel_x = to_x, pixel_y = to_y, transform = T, time = piece[1], easing = piece[2])
 		else
 			animate(pixel_x = to_x, pixel_y = to_y, time = piece[1], easing = piece[2])
+	// It settles to its own size once the swing is done.
+	if (rest_t)
+		animate(transform = rest_t, time = 1)
 	if (!ismob(M))
 		return
 	var/mob/rider = M
