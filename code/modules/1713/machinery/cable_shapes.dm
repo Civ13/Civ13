@@ -189,8 +189,9 @@ var/global/list/cable_autolink_queue = list()
 			continue
 		if (C.wiring_frame != modular_wiring_frame(C.loc))
 			continue
+		// Only a machine on the cable's own storey of the tile (storey_fittings.dm).
 		for (var/obj/O in C.loc)
-			if (istype(O, /obj/structure/power_point))
+			if (istype(O, /obj/structure/power_point) || storey_of(O) != storey_of(C))
 				continue
 			if (O != C && !istype(O, /obj/structure/cable) && !istype(O, /obj/item))
 				O.map_cable_attach(C)

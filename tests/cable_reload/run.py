@@ -25,6 +25,9 @@ CONTROLS = {
                   'FAIL: the straight run is joined end to end after load'),
     'no-junction-relink': (CONNECTORS, '\t\t\tturflist |= C\n', '\t\t\tcontinue\n',
                            'FAIL: the secured connector joins the run and the branch after load'),
+    'no-storey-attach': ('code/modules/1713/machinery/cable_shapes.dm',
+                         ' || storey_of(O) != storey_of(C))\n', ')\n',
+                         'FAIL: the live repair attaches a machine to the cable on its own storey'),
 }
 
 
