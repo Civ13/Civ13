@@ -151,6 +151,12 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		moving = FALSE
 		stopmovementloop()
 		return FALSE
+	// A ramp let down or another joint out holds it still (vehicle_joints.dm).
+	if (joints_out > 0)
+		visible_message(SPAN_WARNING("\The [name] can't move until its ramp is raised."))
+		moving = FALSE
+		stopmovementloop()
+		return FALSE
 	// A padlock through a wheel holds it too (vehicle_part_locks.dm).
 	if (chained_frame())
 		visible_message(SPAN_WARNING("\The [name] can't move, a wheel is locked."))
@@ -816,7 +822,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 /// Turns the vehicle from olddir to newdir, left or right per tdir, optionally for user. Returns FALSE if it cannot turn.
 /obj/structure/vehicleparts/axis/proc/do_matrix(var/olddir = 0, var/newdir = 0, var/tdir = "none", var/mob/user = null)
-	if (transforming_vehicle || tipped || olddir == 0 || newdir == 0 || !(tdir in list("left", "right")))
+	if (transforming_vehicle || tipped || joints_out > 0 || olddir == 0 || newdir == 0 || !(tdir in list("left", "right")))
 		return FALSE
 	if (isemptylist(corners) && !check_corners())
 		return FALSE

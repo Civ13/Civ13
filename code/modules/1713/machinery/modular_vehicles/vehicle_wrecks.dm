@@ -98,6 +98,9 @@
 	. = list()
 	if (QDELETED(src) || !isturf(loc) || !can_split())
 		return
+	// A lowered ramp stands a tile off its body on purpose (vehicle_joints.dm).
+	if (joints_out > 0)
+		return
 	var/list/frames = standing_frames()
 	var/obj/structure/vehicleparts/frame/home = axis_frame(frames)
 	if (!home)
@@ -196,10 +199,6 @@
 		O.update_icon()
 
 // ---- Decay ----
-
-/obj/structure/vehicleparts/frame/after_load()
-	..()
-	wreck_decay_check()
 
 /// Returns TRUE when this wrecked frame has lain past its time off any registered plot.
 /obj/structure/vehicleparts/frame/proc/wreck_decay_due(now = world.realtime)
