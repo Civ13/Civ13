@@ -107,7 +107,7 @@ var/real_life_parity_runtime = null
 	map.faction_roster_add("Reds", "newcomer")
 	var/list/roster = map.faction_roster("Reds")
 	var/list/row = roster["newcomer"]
-	row[1] = D.parity_lock_fitted_at + 100
+	row[1] = D.parity_lock_fitted_at + 36000 // an hour on: realtime is a float, so a small step would round away
 	real_life_parity_assert(!D.parity_old_member_key(newcomer) && !real_life_parity_held_key(newcomer), "later_member_gets_no_key")
 
 	// Handing the key over is how anyone else gets in.
