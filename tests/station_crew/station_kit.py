@@ -240,7 +240,7 @@ P = {
     "warn": D + "industrial/warning", "warnc": D + "industrial/warning/corner", "warnfull": D + "industrial/warning/full",
     "danger": D + "industrial/danger", "hatch": D + "industrial/hatch/yellow", "hatchw": D + "industrial/hatch",
     "outline": D + "industrial/outline/yellow", "outline_b": D + "industrial/outline/blue", "loading": D + "industrial/loading",
-    "grid": D + "corner_steel_grid/full", "tech": D + "techfloor", "tech_o": D + "techfloor/orange",
+    "grid": D + "corner_steel_grid/diagonal", "tech": D + "techfloor", "tech_o": D + "techfloor/orange",
     "techgrid": D + "corner_techfloor_grid/full", "plaque": D + "plaque", "full_red": D + "corner/red/full",
     "full_yellow": D + "corner/yellow/full", "kafel_b": D + "corner_kafel/blue/full", "kafel_g": D + "corner_kafel/green/full",
     "kafel_r": D + "corner_kafel/red/full", "kafel_y": D + "corner_kafel/yellow/full", "kafel_p": D + "corner_kafel/purple/full",
@@ -309,6 +309,8 @@ MARKS_ONLY = {"light", "bulb", "redbulb", "cable", "cable_v", "hvcable", "dirt",
 
 DOORS = {"+": None, "G": "gdoor", "K": "sdoor", "B": "bdoor", "H": "hdoor", "F": "fdoor", "J": "cdoor", "Q": "ddoor"}
 
+# The steel grid decal only comes as corner pieces (one to three quarters of a
+# tile), so a grating band lays both diagonals: a whole grid on every tile.
 # Legend shared by every template. A value is a comma list of palette keys,
 # each with an optional :dir; "@" hangs the objects on a wall tile, "~key"
 # sets the floor, "_" marks a tile covered by a larger neighbour sprite.
@@ -316,7 +318,7 @@ BASE = {
     "p": "plant", "P": "bigplant", "l": "locker", "c": "crate", "r": "rack", "s": "shelf", "f": "filing",
     "k": "bookcase", "w": "wcooler", "i": "bin", "n": "nightstand", "e": "bench", "j": "bigcrate",
     "L": "@,light", "E": "@,ext", "N": "@,notice", "V": "@,vent", "A": "@,thermo", "I": "@,speaker",
-    "!": "hatch", ",": "grid", "*": "outline", "\"": "loading", "`": "tech", "'": "dirt",
+    "!": "hatch", ",": "grid:2,grid:4", "*": "outline", "\"": "loading", "`": "tech", "'": "dirt",
     "_": "_",
 }
 CHAIR_DIRS = {"^": 1, "v": 2, ">": 4, "<": 8}
@@ -561,6 +563,59 @@ class Level:
     def plain_wall(self, x, y):
         return self.kind.get((x, y)) == "wall" and not self.objs.get((x, y))
 
+    def in_easement(self, x, y):
+        """True on the two tiles straight out from either side of a door: the clear
+        space someone needs to step through it and on past."""
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            for k in (1, 2):
+                if self.kind.get((x - dx * k, y - dy * k)) == "door":
+                    return all(self.kind.get((x - dx * j, y - dy * j)) == "floor" for j in range(1, k))
+        return False
+
+    def closet(self, x, y, limit=4):
+        """True when the floor behind a door at this tile is a walk-in cupboard of at most limit tiles."""
+        seen, queue = {(x, y)}, deque([(x, y)])
+        while queue:
+            cx, cy = queue.popleft()
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                c = (cx + dx, cy + dy)
+                if c not in seen and self.kind.get(c) == "floor":
+                    seen.add(c)
+                    if len(seen) > limit:
+                        return False
+                    queue.append(c)
+        return True
+
+    def easement_faults(self):
+        """Doors and halls without room to pass: a door whose landing is boxed in
+        (the tile beyond blocked and fewer than two ways on), a hall tile beyond
+        a door that is blocked, or a hall cross-section with under two clear tiles."""
+        faults = []
+        hall_areas = {f"{self.short} - {h[0]}" for h in self.halls}
+        for (x, y), k in sorted(self.kind.items()):
+            if k != "door":
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                a, b = (x + dx, y + dy), (x + 2 * dx, y + 2 * dy)
+                if self.kind.get(a) != "floor" or self.closet(*a):
+                    continue
+                beyond = self.kind.get(b) != "floor" or self.walkable(*b)
+                if self.area.get(a) in hall_areas:
+                    if not beyond:
+                        faults.append(f"hall tile {b} beyond the door at {x},{y} is blocked ({self.area[a]})")
+                    continue
+                sides = [(a[0] + dy, a[1] + dx), (a[0] - dy, a[1] - dx)]
+                if not beyond and sum(1 for c in sides if self.walkable(*c)) < 2:
+                    faults.append(f"door at {x},{y} opens onto a boxed-in tile {a} ({self.area[a]})")
+        for (name, x1, y1, x2, y2) in self.halls:
+            horizontal = (x2 - x1) > (y2 - y1)
+            for pos in (range(x1, x2 + 1) if horizontal else range(y1, y2 + 1)):
+                cells = [(pos, y) for y in range(y1, y2 + 1)] if horizontal else [(x, pos) for x in range(x1, x2 + 1)]
+                cells = [c for c in cells if self.kind.get(c) == "floor" and self.area.get(c) == f"{self.short} - {name}"]
+                if len(cells) >= 2 and sum(1 for c in cells if self.walkable(*c)) < 2:
+                    faults.append(f"{name} narrows to one clear tile at {cells[0]}")
+        return faults
+
     # -- finishing
     def finish(self, links, start):
         n4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -703,6 +758,10 @@ class Level:
                 if self.kind.get(c) == "floor" and self.blocked(*c):
                     self.warnings.append(f"cleared furniture in front of the door at {x},{y} ({self.area[c]})")
                     self.objs[c] = [o for o in self.objs[c] if o[0] in WALKABLE]
+        # 8b. easements: room to step through every door and to pass in every hall
+        faults = self.easement_faults()
+        if faults:
+            raise SystemExit(f"z{self.z}: {len(faults)} easement fault(s):\n  " + "\n  ".join(faults))
         # 9. every room is reachable on foot
         seen, queue = {start}, deque([start])
         if not self.walkable(*start):
@@ -885,7 +944,7 @@ def dress_halls(L, colour="blue"):
                     continue
                 d = walls[0]
                 L.objs[c].append((f"edge_{colour}", d))
-                if wide < 3:
+                if wide < 3 or L.in_easement(x, y):
                     continue
                 dx, dy = n4[d]
                 along = (1, 0) if dy else (0, 1)
@@ -929,7 +988,8 @@ def dress_tunnels(L):
                     dx, dy = n4[d]
                     across = (x - dx, y - dy)
                     pos = x if along == 4 else y
-                    if d in (1, 4) and pos % 3 == 0 and is_hall(across) and not L.blocked(*across):
+                    if d in (1, 4) and pos % 3 == 0 and is_hall(across) and not L.blocked(*across) and \
+                            min(x2 - x1, y2 - y1) >= 2 and not L.in_easement(x, y):
                         L.objs[c].append((junk[n % len(junk)], None))
                         n += 1
                         continue

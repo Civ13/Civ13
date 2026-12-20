@@ -465,7 +465,8 @@
 			scram("by hand")
 		if ("Thaw freeze plug")
 			plug_fan = FALSE
-			return "The plug fan stops. The plug will thaw and drain the core in about [round((MSR_PLUG_THAW - plug_heat) / 60)] minutes."
+			if (user)
+				to_chat(user, SPAN_NOTICE("The plug fan stops. The plug will thaw and drain the core in about [round((MSR_PLUG_THAW - plug_heat) / 60)] minutes."))
 		if ("Fill core")
 			if (msr_frozen())
 				return "The salt in the drain tank is frozen. Run the trace heaters until it is above [MSR_FREEZE_C] C."
@@ -495,6 +496,16 @@
 		log_game("[key_name(user)] worked [key] on [src] at ([x],[y],[z]).")
 	update_icon()
 	return null
+
+// The reactor desk and its REACTOR page read the same keys and gauges.
+/obj/structure/reactor_core/molten_salt/crewed_reactor_gauges()
+	return msr_gauges()
+
+/obj/structure/reactor_core/molten_salt/crewed_reactor_controls()
+	return msr_controls()
+
+/obj/structure/reactor_core/molten_salt/crewed_reactor_order(key, mob/user)
+	return msr_order(key, user)
 
 /obj/structure/reactor_core/molten_salt/attack_hand(mob/living/user)
 	if (!istype(user) || user.incapacitated() || melted)
