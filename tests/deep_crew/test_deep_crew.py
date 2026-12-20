@@ -170,7 +170,7 @@ class DeepCrewSource(unittest.TestCase):
         self.assertNotIn('MAP_DEEP_CREW', MAPSWAP.read_text(encoding='utf-8'))
 
     def test_mode_turns_on_hull_guns(self):
-        self.assertIn('part_families = list("hull_guns")', self.mode)
+        self.assertIn('part_families = list("hull_guns", "sea_hunters")', self.mode)
 
     def test_every_duty_is_a_job(self):
         for title in ('Deckhand', 'Captain', 'Engineer', 'Mechanic', 'Gunner', 'Doctor'):
