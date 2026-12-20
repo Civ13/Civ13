@@ -2286,6 +2286,7 @@
 #include "code\modules\multiz\storey_sky.dm"
 #include "code\modules\multiz\storey_data_lan.dm"
 #include "code\modules\multiz\storey_lifts.dm"
+#include "code\modules\multiz\storey_spawns.dm"
 #include "code\modules\multiz\storey_exterior.dm"
 #include "code\modules\multiz\storey_fire_escape.dm"
 #include "code\modules\multiz\storey_floor_finish.dm"

@@ -334,8 +334,12 @@ var/global/datum/controller/occupations/job_master
 			spawnpoint = locate(48,50,1)
 		else
 			spawnpoint = pick(turfs)
-		if (!locate(/mob) in spawnpoint && !locate(/obj/structure) in spawnpoint)
+		// A join point up on a storey wants a free floor there (storey_spawns.dm).
+		var/spawn_storey = latejoin_storey_at(spawn_location, spawnpoint)
+		if (spawn_storey ? loft_walkable(spawnpoint, null, spawn_storey) : (!locate(/mob) in spawnpoint && !locate(/obj/structure) in spawnpoint))
 			if (!H.persistence_set_loc(spawnpoint)) return FALSE
+			if (spawn_storey)
+				H.loft_wake_on(spawn_storey)
 			if (map.battleroyale) // if its the DM map, remove the "used" spawnpoint from the list
 				latejoin_turfs[spawn_location] -= spawnpoint
 					
@@ -409,13 +413,16 @@ var/global/datum/controller/occupations/job_master
 		occupations += job
 	return TRUE
 
-/// Returns the job with the title rank, or null.
+/// Returns the job with the title rank, or null. Where two modes share a title (a Captain), the one this map admits comes first.
 /datum/controller/occupations/proc/GetJob(var/rank)
 	if (!rank)	return null
+	var/datum/job/first = null
 	for (var/datum/job/J in occupations)
 		if (!J)	continue
-		if (J.title == rank)	return J
-	return null
+		if (J.title != rank)	continue
+		if (map && length(J.allowed_maps) && (map.ID in J.allowed_maps))	return J
+		first = first || J
+	return first
 
 /// Returns the job the player originally chose.
 /datum/controller/occupations/proc/GetPlayerAltTitle(var/mob/new_player/player, rank)

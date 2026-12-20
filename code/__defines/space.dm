@@ -100,3 +100,6 @@
 #define ORBIT_DRIFT_MAX_STEP 2
 // Degrees off a cardinal heading that still count as square (for docking).
 #define ORBIT_HEADING_SQUARE 5
+
+// Most seconds of backlog one read of a habitat ledger settles (habitat_ledger.dm, self_sufficiency.dm).
+#define HABITAT_CATCH_UP_SECONDS 300
