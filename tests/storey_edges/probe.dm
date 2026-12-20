@@ -229,6 +229,30 @@ var/storey_edges_probe_checks = 0
 	storey_edges_probe_assert(vehicle_ground_leaves(thrown2, get_turf(thrown2)), "vehicle_leaves_storey_people")
 	storey_edges_probe_assert(!vehicle_ground_leaves(rider, get_turf(rider)), "vehicle_hits_ground_people")
 
+	// Round 3: smoke, water jets, trapdoors, arrows from the sky and grazing animals stay on their storey.
+	var/turf/attic = locate(10, 10, 1)
+	var/obj/effect/effect/smoke/chem/cloud = new(attic, 10)
+	storey_edges_probe_assert(cloud.smoke_storey == 0, "smoke_on_the_ground")
+	var/mob/living/human/storey_edges_probe/upstairs = storey_edges_probe_actor(11, 10)
+	upstairs.loft_board(loft_at(locate(11, 10, 1), 1))
+	storey_edges_probe_assert(storey_of(upstairs) == 1, "upstairs_on_storey_one")
+	storey_edges_probe_assert(!cloud.smoke_reaches(upstairs), "ground_smoke_not_upstairs")
+	var/mob/living/human/storey_edges_probe/street = storey_edges_probe_actor(9, 11)
+	storey_edges_probe_assert(cloud.smoke_reaches(street), "ground_smoke_on_the_ground")
+	cloud.smoke_storey = 1
+	storey_edges_probe_assert(cloud.smoke_reaches(upstairs) && !cloud.smoke_reaches(street), "loft_smoke_upstairs_only")
+	qdel(cloud)
+
+	var/obj/effect/fire/loft_fire = new(locate(11, 10, 1), 1)
+	var/obj/effect/fire/low = new(locate(11, 10, 1), 0)
+	storey_edges_probe_assert(loft_fire.storey_fitting == 1 && low.storey_fitting == 0, "two_fires_two_storeys")
+	storey_edges_probe_assert(fire_jet_hit(locate(11, 10, 1), 0) == 1 && !QDELETED(loft_fire), "street_jet_leaves_loft_fire")
+	if (!QDELETED(loft_fire))
+		qdel(loft_fire)
+
+	storey_edges_probe_assert(lob_landing_storey(locate(9, 10, 1)) == 2, "arrow_lands_on_the_top_floor")
+	storey_edges_probe_assert(lob_landing_storey(locate(3, 3, 1)) == 0, "arrow_lands_on_open_ground")
+
 /world/New()
 	OpenPort("none")
 	var/error = null

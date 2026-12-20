@@ -151,9 +151,11 @@
 				P.pellets = num_fragments
 				P.range_step = 2
 				P.shot_from = name
-				P.launch_fragment(locate(x + target_x + rand(-4,4), y + target_y + rand(-4,4), z))
+				P.launch_fragment(locate(x + target_x + rand(-4,4), y + target_y + rand(-4,4), z), loft_storey)
 				for (var/mob/living/L in T)
-					P.attack_mob(L, 0, 0)
+					// Only those on the storey the shell burst on (loft_storeys.dm).
+					if (P.loft_shot_reaches(L))
+						P.attack_mob(L, 0, 0)
 	else if (atype == "HEAT")
 		var/num_fragments = 3 * caliber_modifier
 		var/heat_range = clamp(round(caliber_modifier / 2), 0, 4)
@@ -179,9 +181,11 @@
 				P.pellets = num_fragments
 				P.range_step = 2
 				P.shot_from = name
-				P.launch_fragment(locate(x + target_x + rand(-3,3), y + target_y + rand(-3,3), z))
+				P.launch_fragment(locate(x + target_x + rand(-3,3), y + target_y + rand(-3,3), z), loft_storey)
 				for (var/mob/living/L in T)
-					P.attack_mob(L, 0, 0)
+					// Only those on the storey the shell burst on (loft_storeys.dm).
+					if (P.loft_shot_reaches(L))
+						P.attack_mob(L, 0, 0)
 		loc = null
 		qdel(src)
 	else if (atype == "HEI")

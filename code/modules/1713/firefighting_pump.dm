@@ -237,19 +237,24 @@
 	return landing
 
 // What a jet does where it lands. Returns the number of fires put out.
-/// Puts out the fires on turf T with a water jet. Returns how many were put out.
-/proc/fire_jet_hit(turf/T)
+/// Puts out the fires on turf T on storey (null: every storey) with a water jet. Returns how many were put out.
+/proc/fire_jet_hit(turf/T, storey = null)
 	if (!T)
 		return 0
+	// A jet from the street never reaches past a loft's floorboards (oil_fires.dm fire_reaches).
+	if (!length(loft_pieces))
+		storey = null
 	var/out = 0
 	for (var/obj/effect/fire/F in T)
+		if (!isnull(storey) && F.storey_fitting != storey)
+			continue
 		qdel(F)
 		out++
 	for (var/mob/living/L in T)
-		if (L.on_fire)
+		if (L.on_fire && (isnull(storey) || storey_of(L) == storey))
 			L.ExtinguishMob()
 	for (var/obj/effect/fire/near in range(1, T))
-		if (near.loc != T && prob(FIRE_PUMP_SPLASH_CHANCE))
+		if (near.loc != T && (isnull(storey) || near.storey_fitting == storey) && prob(FIRE_PUMP_SPLASH_CHANCE))
 			qdel(near)
 			out++
 	return out
@@ -282,7 +287,7 @@
 	machine_driven_tick(pump, 0.05) // machine_upkeep.dm
 	playsound(get_turf(user), 'sound/effects/extinguish.ogg', 70, TRUE)
 	new /obj/effect/fire_jet(landing)
-	var/out = fire_jet_hit(landing)
+	var/out = fire_jet_hit(landing, storey_of(user))
 	if (out)
 		playsound(landing, 'sound/items/cig_snuff.ogg', 50, TRUE)
 	if (pump.water_left() < FIRE_PUMP_SHOT_WATER)

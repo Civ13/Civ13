@@ -10,6 +10,9 @@
 		return
 
 	for (var/obj/effect/effect/smoke/chem/smoke in view(1, src))
+		// A cloud on another storey is behind its floor (chemsmoke.dm).
+		if (!smoke.smoke_reaches(src))
+			continue
 		if (smoke.reagents.total_volume)
 			smoke.reagents.trans_to_mob(src, 5, CHEM_INGEST, copy = TRUE)
 			smoke.reagents.trans_to_mob(src, 5, CHEM_BLOOD, copy = TRUE)

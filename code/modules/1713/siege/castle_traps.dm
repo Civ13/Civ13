@@ -144,7 +144,9 @@
 				T.Entered(A)
 	else
 		for (var/mob/living/L in T)
-			trapdoor_catch(L)
+			// Not those on a loft above it or a cellar under it (storey_world_queries.dm).
+			if (storey_crossed_here(src, L))
+				trapdoor_catch(L)
 	return TRUE
 
 /// Closes the trapdoor. Returns FALSE when already shut.
@@ -268,6 +270,9 @@
 /obj/structure/castle_gate/portcullis/proc/crush_under()
 	for (var/mob/living/L in loc)
 		if (L.stat == DEAD || isobserver(L))
+			continue
+		// The gatehouse room over the gate is above the grille (storey_world_queries.dm).
+		if (!storey_crossed_here(src, L))
 			continue
 		var/damage = rand(PORTCULLIS_CRUSH_MIN, PORTCULLIS_CRUSH_MAX)
 		if (ishuman(L))
