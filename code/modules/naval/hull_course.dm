@@ -281,8 +281,10 @@
 			for (var/atom/movable/A in O.carried)
 				if (QDELETED(A) || !isturf(A.loc))
 					continue
-				var/sx = A.x * world.icon_size + A.step_x - cx
-				var/sy = A.y * world.icon_size + A.step_y - cy
+				// Its own drawn offset (cargo set a little off the middle of its plank) turns with her too, as on a frame vehicle.
+				var/list/base = vehicle_tilt_base(A, course_drawn ? course_drawn[A] : null, course_drawn_set)
+				var/sx = A.x * world.icon_size + A.step_x + base[1] - cx
+				var/sy = A.y * world.icon_size + A.step_y + base[2] - cy
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1), A.turn_swing_turns())
 	var/list/was = course_drawn || list()
 	// Things that turn with the floor they stand on keep the transform they had before the turn, to go back to.
