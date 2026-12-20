@@ -54,7 +54,7 @@
 		to_chat(user, "It is empty and points [dir2text(dir)].")
 
 /obj/structure/spring_gun/attackby(obj/item/I, mob/living/human/user)
-	if (istype(I, /obj/item/weapon/wrench) && istype(user))
+	if (is_tool(I, TOOL_WRENCH) && istype(user))
 		dir = turn(dir, -90)
 		playsound(get_turf(src), 'sound/items/Ratchet.ogg', 40, TRUE)
 		to_chat(user, SPAN_NOTICE("You turn \the [src] to point [dir2text(dir)]."))
