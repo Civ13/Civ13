@@ -141,9 +141,48 @@ var/panel_runtime_error = FALSE
 	var/obj/item/hidden = new(locate(4, 11, 1))
 	panel_check(turret_mount_fire(M, hidden, null) == "unseen", "a target behind a wall is unseen")
 
+/proc/feed_checks()
+	// Ammo feed: a belt feed on a rest reloads a dry magazine from a crate beside it.
+	var/turf/F = locate(2, 14, 1)
+	var/obj/structure/spring_gun/rest = new(F)
+	rest.dir = EAST
+	var/obj/item/weapon/gun/projectile/submachinegun/thompson/smg = new(rest)
+	rest.held_gun = smg
+	rest.setter = "probe"
+	if (!smg.ammo_magazine)
+		smg.ammo_magazine = new smg.magazine_type(smg)
+	var/obj/item/ammo_magazine/first = smg.ammo_magazine
+	panel_check(istype(first) && first.stored_ammo.len, "the gun has a full magazine")
+	for (var/obj/item/ammo_casing/C in first.stored_ammo.Copy())
+		first.stored_ammo -= C
+		qdel(C)
+	smg.chambered = null
+	panel_check(!rest.spring(), "with a dry magazine and no feed it clicks")
+	var/obj/structure/closet/crate/box = new(locate(3, 14, 1))
+	var/obj/item/ammo_magazine/spare = new smg.magazine_type(box)
+	smg.next_fire_time = 0
+	panel_check(!rest.spring() && smg.ammo_magazine == first, "a crate alone feeds nothing without a belt feed")
+	var/obj/item/ammo_feed/feed = new(F)
+	rest.ammo_feed = feed
+	feed.forceMove(rest)
+	panel_check(ammo_feed_of(rest) == feed, "the rest carries the feed")
+	var/obj/item/fitted_lock/padlock/PL = new(locate(15, 1, 1))
+	var/datum/lock/SL = PL.make_lock(null)
+	SL.locked = TRUE
+	host_set_lock(box, SL)
+	smg.next_fire_time = 0
+	panel_check(!rest.spring() && spare.loc == box, "the feed takes nothing from a padlocked crate")
+	SL.locked = FALSE
+	smg.next_fire_time = 0
+	var/shots = projectile_list.len
+	panel_check(rest.spring() && smg.ammo_magazine == spare && projectile_list.len == shots + 1, "unlocked, the feed loads the spare and the rest fires")
+	panel_check(first.loc == F, "the empty magazine drops at the rest")
+	panel_check(isnull(ammo_feed_find(rest, smg)), "nothing else fits in the crate")
+
 /proc/panel_run()
 	try
 		panel_checks()
+		feed_checks()
 	catch(var/exception/e)
 		panel_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = panel_failures, "runtime_error" = panel_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

@@ -58,6 +58,10 @@ A gun rest holds one gun, bow or crossbow pointed one way. Click it with a loade
 
 Tied to a pressure plate or tripwire it makes a spring gun; tied to a clock it fires at the hour. On a vehicle, a lever board, cam board, relay panel or vehicle port can work it as a part (see [Tanks](Guide_to_Tanks.md)).
 
+### Belt feeds
+
+A belt feed (4 steel, Automatic Weapons) reloads a magazine-fed gun on a gun rest or turret. Click the rest or turret with it to fit it, and with a screwdriver to take it off. When the gun's magazine runs dry, the feed drops the empty magazine and loads a full one that fits. On a vehicle it takes the magazine from anything stowed aboard; elsewhere, from a crate, locker or hold on the gun's tile or next to it. It cannot open a store that is locked, so lock your spare ammunition away from guns you don't want fed.
+
 ## Pulley blocks
 
 Build a pulley block within one tile of a lever, pull cord, plate, tripwire or clock. The rope list then also shows doors, bells, gates and rock drops within 7 tiles on the level directly above or below, marked "one level up" or "one level down". Those cords only work while the pulley block stays in place; take it away and they hang slack until it is put back.
