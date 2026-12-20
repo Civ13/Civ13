@@ -504,6 +504,56 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 			label = "[label] ([length(.) + 1])"
 		.[label] = party
 
+// Taking a post down: a crowbar, a pickaxe or a hammer, by hand, and the
+// planks it was built from come back. Anyone may take down a post nobody has
+// claimed; a claimed one comes down for its own party only. A ship lying at it
+// or making for it, or freight still on its board, keeps it standing.
+#define QUAY_DISMANTLE_TIME 50
+#define QUAY_DISMANTLE_PLANKS 6
+
+/// Returns the reason user cannot take this post down now, or null when they can.
+/obj/structure/berth/quay/proc/dismantle_refusal(mob/living/human/user)
+	if (!istype(user) || QDELETED(src))
+		return "you cannot."
+	if (!takes_ships)
+		return "it is not a post for ships."
+	if (!user.Adjacent(src))
+		return "you are too far from it."
+	if (owner_party && party_train_party_of(user) != owner_party)
+		return "it belongs to [party_train_party_name(owner_party)], and only they can take it down."
+	if (occupant)
+		return "the [occupant.name] is moored at it."
+	if (reserved && reserved.craft)
+		return "the [reserved.craft.name] is making for it."
+	if (length(contracts(CONTRACT_OPEN)) || length(contracts(CONTRACT_TAKEN)))
+		return "freight is still on its board."
+	return null
+
+/// Takes the post down for user: the planks it was built from drop at their feet. Returns TRUE when it went.
+/obj/structure/berth/quay/proc/dismantle(mob/living/human/user)
+	if (dismantle_refusal(user))
+		return FALSE
+	log_game("[key_name(user)] took down the mooring post at [x],[y],[z].")
+	visible_message(SPAN_NOTICE("[user] takes down the mooring post."))
+	new /obj/item/stack/material/wood(get_turf(user), QUAY_DISMANTLE_PLANKS)
+	qdel(src)
+	return TRUE
+
+/obj/structure/berth/quay/attackby(obj/item/W, mob/living/human/user)
+	if (!istype(user) || !(is_tool(W, TOOL_CROWBAR) || is_tool(W, TOOL_PICKAXE) || is_tool(W, TOOL_HAMMER)))
+		return ..()
+	var/why = dismantle_refusal(user)
+	if (why)
+		to_chat(user, SPAN_WARNING("You cannot take the [name] down: [why]"))
+		return TRUE
+	user.visible_message(SPAN_NOTICE("[user] starts taking down \the [src]."), SPAN_NOTICE("You start taking down \the [src]."))
+	if (!do_after(user, QUAY_DISMANTLE_TIME, src) || QDELETED(src))
+		return TRUE
+	if (!dismantle(user))
+		why = dismantle_refusal(user)
+		to_chat(user, SPAN_WARNING("You cannot take the [name] down[why ? ": [why]" : "."]"))
+	return TRUE
+
 /obj/structure/berth/quay/attack_hand(mob/living/human/H)
 	if (!istype(H))
 		return ..()
@@ -588,3 +638,6 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 			welcome = BERTH_WELCOME_EVERYONE
 			log_game("[key_name(H)] gave up the mooring post at [x],[y],[z].")
 			visible_message(SPAN_NOTICE("[H] gives up the mooring post. Any ship may berth here."))
+
+#undef QUAY_DISMANTLE_TIME
+#undef QUAY_DISMANTLE_PLANKS

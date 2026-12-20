@@ -1455,6 +1455,8 @@ Slipway ships, the aircraft carrier and hulls you built yourself share one sea c
 
 One post takes one ship, up to 40 tiles long and 12 across. Set several posts well apart for a bigger harbour.
 
+**Taking a post down.** Use a crowbar, a pickaxe or a hammer on it, standing beside it, and its 6 planks come back. Anyone can take down a post nobody has claimed. A claimed post comes down only for the faction that owns it. It stays up while a ship lies at it or is making for it, and while freight is still on offer or on its way from its board.
+
 **Berthing.** Bring the ship within **20 tiles** of the post and choose **Make for a berth** at the wheel or tiller. If the post will have her, the water she is about to lie in is **marked in yellow for ten seconds**, then she slides in along the shore with her middle abreast of the post, stops and drops anchor. If not, you are told why: too far, not welcome, promised to another ship, taken, or something in the way.
 
 A moored ship holds the berth until she next moves: weigh anchor and sail and she has cast off. After a server restart she lies at anchor beside the post; make for the berth again to moor her.

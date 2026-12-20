@@ -10175,6 +10175,8 @@
 "/obj/structure/berth/quay:contract_choices": ["with_state, party = null, lost_only = FALSE", "Returns an assoc list of numbered contract descriptions to contracts for a menu."],
 "/obj/structure/berth/quay:contracts": ["with_state = null", "Returns the contracts on this board, optionally only those in state with_state."],
 "/obj/structure/berth/quay:crate_to_send": ["mob/living/human/H", "Returns the closed crate near the post that H would send, preferring one they are pulling."],
+"/obj/structure/berth/quay:dismantle": ["mob/living/human/user", "Takes the post down for user: the planks it was built from drop at their feet. Returns TRUE when it went."],
+"/obj/structure/berth/quay:dismantle_refusal": ["mob/living/human/user", "Returns the reason user cannot take this post down now, or null when they can."],
 "/obj/structure/berth/quay:freight_crew_craft": ["mob/living/human/H", "Returns the craft H crews that is within dock range of this quay."],
 "/obj/structure/berth/quay:freight_destination_choices": ["", "Returns an assoc list of numbered destination quays for a freight menu."],
 "/obj/structure/berth/quay:freight_due": ["", "Finds the nearby crates and taken contracts due at this post."],

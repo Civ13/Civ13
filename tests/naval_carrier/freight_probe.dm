@@ -307,6 +307,29 @@ var/naval_runtime_error = FALSE
 				mill_levels += choice.z
 	naval_check(mill_levels.len == 2 && (1 in mill_levels) && (3 in mill_levels) && same_level && !origin_listed, "same-named destinations on other levels are separately selectable, with same-level bearings preserved")
 
+	// ---- Taking a post down ----
+	var/mob/living/human/naval_probe/dan = freight_person("Dan", "Blues", locate(10, 31, 2))
+	var/obj/structure/berth/quay/P = new(locate(10, 30, 2))
+	var/obj/structure/berth/quay/far = new(locate(14, 30, 2))
+	naval_check(findtext(far.dismantle_refusal(dan), "too far") && !QDELETED(far), "a post out of reach cannot be taken down")
+	P.owner_party = party_train_party_of(ann)
+	naval_check(findtext(P.dismantle_refusal(dan), "belongs to"), "another party cannot take a claimed post down")
+	P.owner_party = party_train_party_of(dan)
+	P.occupant = W
+	naval_check(findtext(P.dismantle_refusal(dan), "moored"), "a post with a ship at it stays up")
+	P.occupant = null
+	var/obj/structure/closet/crate/waiting_crate = freight_crate(11, 29)
+	var/obj/craft_contract/freight/open_offer = P.offer_freight(dan, waiting_crate, B, null)
+	naval_check(findtext(P.dismantle_refusal(dan), "freight") && !QDELETED(P), "a post with freight on its board stays up")
+	naval_check(open_offer && open_offer.withdraw(dan), "the offer is withdrawn so the board is clear")
+	naval_check(isnull(P.dismantle_refusal(dan)), "its own party can take a claimed post down once the board is clear")
+	P.owner_party = null
+	naval_check(isnull(P.dismantle_refusal(dan)) && P.dismantle(dan) && QDELETED(P) && !(P in sea_harbours), "anyone can take down a post nobody has claimed")
+	var/obj/item/stack/material/wood/returned = locate() in dan.loc
+	naval_check(returned && returned.amount == 6, "the planks it was built from come back")
+	var/obj/structure/berth/quay/depot/yard = new(locate(10, 33, 2))
+	naval_check(findtext(yard.dismantle_refusal(dan), "not a post for ships"), "a freight depot is not taken down as a mooring post")
+
 /proc/naval_run()
 	try
 		naval_checks()
