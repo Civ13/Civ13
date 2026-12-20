@@ -729,6 +729,27 @@ button.dis u,button.dis:hover u{color:#35626c}
 .vs .an.r{margin-left:4px}
 .vs .an.vh{padding:5px 6px 0 6px}
 .vs .an.vh b{font-size:13px;letter-spacing:1px}
+#vs_list{padding:6px 2px 1px 6px}
+#vs_cols{column-count:2;column-gap:6px}
+.vs #vs_cols{column-count:1}
+.vst{break-inside:avoid;page-break-inside:avoid;box-sizing:border-box;margin:0 0 6px 0;border:1px solid #1c4a55;background:#04090c}
+.vst.vlk{border-color:#6b5524}
+.vsh{display:flex;align-items:center;height:24px;box-sizing:border-box;padding:0 6px 0 5px;white-space:nowrap;border-bottom:1px solid #0e2a33;background:#0b1a22}
+.vsh .tag{flex:0 0 auto;margin:0 6px 0 0}
+.vsh .t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:1px;color:#e6fdff}
+.vsn .tag{margin:0 7px 0 0;vertical-align:middle}
+.vsh .p{flex:0 0 auto;margin-left:8px;color:#e6fdff;font-size:14px}
+.vsh .p small{color:#4f8f9a;font-size:10px;letter-spacing:1px;margin-right:5px}
+.vsb{padding:3px 6px 4px 6px}
+.vsb .gr{margin-top:1px}
+.vsb .bar.thin{margin:3px 0 4px 0}
+.vsi{display:flex;align-items:baseline;height:17px;line-height:17px;white-space:nowrap;overflow:hidden}
+.vsi .q{flex:0 0 38px;width:38px;box-sizing:border-box;padding-right:6px;text-align:right;color:#e6fdff}
+.vsi .q small{color:#4f8f9a;font-size:10px;margin-left:3px}
+.vsi .t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.vsi.o .t,.vsi.o .q{color:#4f8f9a}
+.vsn{height:17px;line-height:17px;color:#4f8f9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vs_loose{padding:4px 2px 2px 4px}
 .tl.hit{background:#9fe8f0;border-color:#9fe8f0;color:#04090c}
 .tl.asc.lit,.tl.asc.lit:hover{background:#9fe8f0;border-color:#9fe8f0}
 .tl.asr.lit,.tl.asr.lit:hover{background:#ff5d4a;border-color:#ff5d4a}
@@ -1486,6 +1507,13 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec'><h2>FUEL <span id='vc_fp'></span></h2><div class='in' id='vc_fuel'></div></div>
 <div class='sec fill'><h2>WARNINGS <span id='vc_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='vc_warns'></div></div></div>
 </div></div></div>
+<div class='pg' id='p_vehicle_STORES'><div class='vnone' id='vs_none'>NOTHING STOWED<small>No crate, locker, hold or barrel is aboard and nothing lies loose on the deck.</small></div><div id='vs_main' style='display:flex;height:100%'>
+<div class='col vc first'>
+<div class='sec'><h2>STOWED <span id='vs_pc'></span></h2><div class='in' style='padding-bottom:1px'><div id='vs_load'></div><div class='g' id='vs_figs'></div></div></div>
+<div class='sec fill secf'><h2>LOOSE ON DECK <span id='vs_ln'></span></h2><div class='in scr' id='vs_loose'></div></div>
+</div>
+<div class='col vc' style='flex:2.15 1 0'><div class='sec secf'><h2>STORES <span id='vs_n'></span></h2><div class='in scr' id='vs_list'></div></div></div>
+</div></div>
 <div class='pg' id='p_airship_HELM'><div style='display:flex;height:100%'>
 <div class='col vc first'>
 <div class='sec'><h2>TELEGRAPH <span id='ash_best'></span></h2><div class='in'><div id='ash_tel'></div></div></div>
@@ -1698,6 +1726,7 @@ else if(key=='vehicle/DRIVE')t='Speed against the top gear\'s, the gear that is 
 else if(key=='vehicle/HULL')t='The vehicle from above, nose up. Each side shows its worst plate and each wheel or track is drawn where it runs: green is good, amber worn, red critical, a dashed outline gone.';
 else if(key=='vehicle/GUN')t=!d.turret?'This seat has no turret to report on.':'The hull is drawn nose up and the gun lies where it bears from the nose; N on the rim is north. The range is in tiles, a metre each.';
 else if(key=='vehicle/CREW')t='A lamp for each station, the vehicle from above, nose up, with the gun where it bears, and what is left to run on.';
+else if(key=='vehicle/STORES')t='Every crate, locker, hold and barrel aboard with its weight and what it holds, and what lies loose on the deck. A locked store shows only its weight.';
 else if(key=='airship/HELM')t=d.summary||'';
 else if(key=='airship/GAS')t='Her gas cells from above, the bow up, each where it hangs from the helm, its gas standing in it from the foot. She sinks with her lift under her load and falls with it under half.';
 else if(key=='hull/DIVE')t='She dives with her tanks trimming every tile of her hull, sealed, patched and pumped dry. Blowing her tanks to surface takes a breath of air for every tile of hull.';
@@ -3575,8 +3604,40 @@ h=fk?bar('IN THE TANK',share,pct(share)+' <small>%</small>',[[0.15,0]],0.15)+'<d
 $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
+// ---- STORES (vehicle): read only, it sends no orders
+function vWeight(n){n=Math.round((Number(n)||0)*10)/10;return num(n,n%1?1:0);}
+// a line for each kind of thing: "3 x wrench"; the server's last line may sum the rest as "other things"
+function vItems(its){
+var i,h='';
+for(i=0;its&&i<its.length;i++){var X=its[i]||{},nm=String(X.name===null||X.name===undefined?'':X.name);
+h+='<div class="vsi'+(nm=='other things'?' o':'')+'"><span class="q">'+num(X.count)+'<small>x</small></span><span class="t" title="'+esc(nm)+'">'+esc(nm)+'</span></div>';}
+return h;
+}
+// a list keeps its place while the readings come
+function vList(id,h){var e=$(id),s=e.scrollTop;put(id,h);if(s&&e.scrollTop!=s)e.scrollTop=s;}
+function vStores(d){
+var ss=d.stores||[],ls=d.loose||[],i,h='',lk=0,ln=0,slim,w=Number(d.weight)||0,vw=Number(d.vehicle_weight)||0,lw=Number(d.loose_weight)||0,none=!ss.length&&!ls.length;
+$('vs_none').style.display=none?'block':'none';$('vs_main').style.display=none?'none':'flex';if(none)return;
+slim=vSlim('STORES')?'wide':'';
+for(i=0;i<ss.length;i++){var S=ss[i]||{},L=S.liquid,its=S.items||[],b='';
+if(S.locked){lk++;b='<div class="vsn">'+tag('locked',C.amber)+'Only its weight shows.</div>';}
+else{b=vItems(its);
+if(L){var cap=Number(L.capacity)||0,vol=Number(L.volume)||0;b+='<div class="gr"><span class="k">'+(vol>0?up(L.name):'EMPTY')+'</span><span class="v">'+num(vol)+' <small>/ '+num(cap)+'</small></span></div><div class="bar thin"><i style="width:'+pct(cap>0?vol/cap:0)+'%"></i></div>';}
+if(!its.length&&!L)b='<div class="vsn">Empty.</div>';}
+h+='<div class="vst'+(S.locked?' vlk':'')+'"><div class="vsh">'+tag(S.kind||'store',C.fg)+'<span class="t" title="'+esc(S.name||'')+'">'+up(S.name||'store')+'</span>'+'<span class="p"><small>WEIGHT</small>'+vWeight(S.weight)+'</span></div><div class="vsb">'+b+'</div></div>';}
+vList('vs_list',ss.length?'<div id="vs_cols">'+h+'</div>':'<div class="evnone">NO STORES ABOARD<small>No crate, locker, hold or barrel is aboard.</small></div>');
+put('vs_n',ss.length?String(ss.length):'');
+// all that is stowed against the whole vehicle
+var share=vw>0?w/vw:0;
+put('vs_pc',vw>0?pct(share)+' %':'');
+put('vs_load',bar('STOWED WEIGHT',share,vWeight(w)+' <small>/ '+vWeight(vw)+'</small>'));
+put('vs_figs',cell('IN STORES',vWeight(Math.max(0,w-lw)),w-lw>0?'':'dim',slim)+cell('LOOSE',vWeight(lw),lw>0?'':'dim',slim)+cell('STORES',String(ss.length),ss.length?'':'dim',slim)+cell('LOCKED',String(lk),lk?'amb':'dim',slim));
+for(i=0;i<ls.length;i++)ln+=Math.max(0,Math.round(Number((ls[i]||{}).count)||0));
+put('vs_ln',ln?String(ln):'');
+vList('vs_loose',vItems(ls)||'<div class="vsn">Nothing lies loose.</div>');
+}
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'vehicle/STORES':vStores,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come

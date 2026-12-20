@@ -16,9 +16,11 @@
 //   what is in the breech and the rounds within reach. The gunner gets the
 //   traverse, range, weapon, breech and fire keys; the loader the breech.
 // - CREW: the commander's roster and the state of the whole vehicle.
+// - STORES: every crate, locker, hold and barrel aboard with its weight and
+//   what it holds, and what lies loose on the deck (vehicle_store.dm).
 //
 // Stations and their pages: driver DRIVE HULL; gunner GUN HULL; loader GUN;
-// commander CREW GUN DRIVE HULL. Every key works the same control the panel
+// commander CREW GUN DRIVE HULL; every station also STORES. Every key works the same control the panel
 // button or the wheel does, under the same rules. Nothing here is saved.
 // ============================================================
 
@@ -39,13 +41,13 @@
 		return null
 	switch (S[1])
 		if (TANK_STATION_DRIVER)
-			return list("DRIVE", "HULL")
+			return list("DRIVE", "HULL", "STORES")
 		if (TANK_STATION_GUNNER)
-			return list("GUN", "HULL")
+			return list("GUN", "HULL", "STORES")
 		if (TANK_STATION_LOADER)
-			return list("GUN")
+			return list("GUN", "STORES")
 		if (TANK_STATION_COMMANDER)
-			return list("CREW", "GUN", "DRIVE", "HULL")
+			return list("CREW", "GUN", "DRIVE", "HULL", "STORES")
 	return null
 
 /obj/structure/vehicleparts/axis/mfd_usable(mob/user)
@@ -65,6 +67,8 @@
 			return mfd_gun(S[1], T)
 		if ("CREW")
 			return mfd_crew(T)
+		if ("STORES")
+			return mfd_stores()
 	return list()
 
 /obj/structure/vehicleparts/axis/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)

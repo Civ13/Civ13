@@ -121,8 +121,12 @@ on another page; the keys along the bottom turn its pages.
     the breech.
   - **CREW** (commander): a lamp for each seat, the gun on the hull, the
     engine, fuel and range, and every warning.
+  - **STORES** (every seat): every crate, locker, cargo hold and barrel
+    aboard with its weight and what it holds, a barrel's liquid, and
+    what lies loose on the deck. A store with a lock on it shows only
+    its weight. The vehicle's own fuel tank is on DRIVE, not here.
 
-Cars, trucks and APCs have DRIVE and HULL for the driver.
+Cars, trucks and APCs have DRIVE, HULL and STORES for the driver.
 
 **Tips:**
 * The tank can only go forward or backwards and rotate to left and
