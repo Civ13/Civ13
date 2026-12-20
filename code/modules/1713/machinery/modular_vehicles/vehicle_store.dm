@@ -219,3 +219,59 @@
 
 #undef VEHICLE_STORE_RECHECK
 #undef VEHICLE_STORE_LINES
+
+// ---- crafting from the stores aboard ----
+// Someone standing on a vehicle crafts from every crate, locker and cargo hold
+// aboard, shut or open, unless a lock keeps it shut against them. Nothing moves
+// by itself: fetching from a store out of arm's reach costs the walk there and
+// back, added to the craft's time (stack.dm produce_recipe()).
+
+#define VEHICLE_FETCH_TILE 5 // ticks per tile walked, each way
+
+/// Returns the holders aboard the vehicle H stands on whose contents H may craft from.
+/proc/craft_storage_aboard_holders(mob/living/human/H)
+	. = list()
+	var/obj/structure/vehicleparts/axis/A = vehicle_axis_at(get_turf(H))
+	if (!A)
+		return
+	for (var/obj/O in A.vehicle_store())
+		if (storey_out_of_reach(O, H) || !vehicle_store_open_to(O, H))
+			continue
+		if (istype(O, /obj/structure/closet))
+			var/obj/structure/closet/C = O
+			if (!C.welded && !C.locked)
+				. |= C
+		else if (istype(O, /obj/structure/cargo_hold))
+			var/obj/structure/cargo_hold/hold = O
+			if (hold.storage && hold.storage.loc == hold)
+				. |= hold.storage
+
+/// Returns the ticks H spends walking to fetch items out of reach, one trip per store.
+/proc/craft_storage_fetch_time(mob/living/human/H, list/items)
+	. = 0
+	if (!H || !length(items))
+		return
+	var/list/reach = craft_storage_reach_turfs(H)
+	var/list/stores = list()
+	for (var/obj/item/I in items)
+		if (QDELETED(I) || I.loc == H || isturf(I.loc))
+			continue
+		var/atom/S = I.loc
+		var/atom/owner = istype(S?.loc, /obj/structure) ? S.loc : S
+		var/turf/T = get_turf(owner)
+		if (!T || (T in reach) || (owner in stores))
+			continue
+		stores += owner
+		. += get_dist(get_turf(H), T) * 2 * VEHICLE_FETCH_TILE
+
+/// Returns the ticks H spends fetching the tools and materials of recipe R from stores out of reach.
+/proc/craft_need_fetch_time(mob/living/human/H, datum/stack_recipe/R, quantity = 1, obj/item/stack/paying = null)
+	var/list/items = list()
+	for (var/list/line in craft_need_lines(H, R, quantity, paying))
+		if (islist(line["item"]))
+			items += line["item"]
+		else if (istype(line["item"], /obj/item))
+			items += line["item"]
+	return craft_storage_fetch_time(H, items)
+
+#undef VEHICLE_FETCH_TILE

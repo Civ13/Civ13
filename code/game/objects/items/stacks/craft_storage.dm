@@ -11,6 +11,9 @@
 // already seen in it (storage_search.dm). Hidden compartments never count, and
 // neither do the bags of someone lying beside you. Only one level is searched:
 // a box inside a chest stays closed.
+// - aboard a vehicle, every crate, locker and cargo hold on it, even shut ones,
+//   unless a lock keeps them shut; the walk to fetch from one out of reach adds
+//   to the time the craft takes (craft_storage_fetch_time()).
 
 #define CRAFT_STORAGE_ITEM_LIMIT 96 // things looked at per scan, around cluttered workshops
 
@@ -52,6 +55,8 @@
 				S = A
 			if (S && storage_window_access(H, S))
 				. |= S
+	// Aboard a vehicle, every store on it is within a short walk (vehicle_store.dm).
+	. |= craft_storage_aboard_holders(H)
 
 /// Returns TRUE when holder S is carried or worn by H.
 /proc/craft_storage_carried(mob/living/human/H, atom/S)
