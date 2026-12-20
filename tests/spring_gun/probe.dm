@@ -1,4 +1,4 @@
-// Gun rests and unattended fire (spring_gun.dm, unattended_fire.dm).
+// Gun rests, unattended fire and the circuit turret (spring_gun.dm, unattended_fire.dm, circuit_turret.dm).
 /world
 	hub = ""
 	hub_password = ""
@@ -107,6 +107,39 @@ var/panel_runtime_error = FALSE
 	panel_check(P && P.xo == 0 && P.yo == 5, "along its bearing and range")
 	TG.next_fire_time = 0
 	panel_check(!T.vehicle_group_apply("fire", FALSE), "setting the group off fires nothing")
+
+	// Circuit turret: a turret mount on a gun rest's tile.
+	var/turf/M = locate(4, 8, 1)
+	var/obj/structure/spring_gun/R = new(M)
+	R.dir = SOUTH
+	var/obj/item/weapon/gun/projectile/revolver/nagant_revolver/RG = new(R)
+	load_up(RG)
+	R.held_gun = RG
+	panel_check(turret_mount_gun_holder(M) == R, "the mount finds the rest on its tile")
+	panel_check(turret_mount_ammo(M) == 7, "the mount counts the live rounds")
+	panel_check(turret_mount_fire(locate(1, 1, 1), null, null) == "no gun", "a tile with no gun has nothing to fire")
+	var/obj/item/weapon/storage/backpack/pack = new(locate(4, 12, 1))
+	var/obj/item/iff_badge/badge = new(pack)
+	badge.iff_code = 42
+	panel_check(42 in iff_codes_of(pack), "a badge carried inside a pack answers")
+	shots = projectile_list.len
+	panel_check(turret_mount_fire(M, pack, list(42)) == "friend" && projectile_list.len == shots, "a matching badge holds fire")
+	panel_check(turret_mount_fire(M, pack, list("7")) == "fired" && projectile_list.len == shots + 1, "another code is fired on")
+	P = projectile_list[projectile_list.len]
+	panel_check(P && P.xo == 0 && P.yo == 4 && R.dir == NORTH, "the rest is laid on the target")
+	panel_check(turret_mount_ammo(M) == 6, "one round is used")
+	panel_check(turret_mount_fire(M, pack, null) == "not ready", "the gun is not ready again at once")
+	RG.next_fire_time = 0
+	var/obj/item/weapon/storage/backpack/thief = new(locate(6, 12, 1))
+	badge.forceMove(thief)
+	panel_check(turret_mount_fire(M, pack, list(42)) == "fired", "without the badge its owner is fired on")
+	RG.next_fire_time = 0
+	panel_check(turret_mount_fire(M, thief, list(42)) == "friend", "whoever holds the badge walks past")
+	var/obj/item/far = new(locate(15, 15, 1))
+	panel_check(turret_mount_fire(M, far, null) == "unseen", "a target past ten tiles is out of reach")
+	locate(4, 10, 1).ChangeTurf(/turf/wall)
+	var/obj/item/hidden = new(locate(4, 11, 1))
+	panel_check(turret_mount_fire(M, hidden, null) == "unseen", "a target behind a wall is unseen")
 
 /proc/panel_run()
 	try

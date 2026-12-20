@@ -85,6 +85,7 @@
 		/obj/item/circuit_component/compact_remote = "Built into a compact remote; it is attached when an integrated circuit is inserted.",
 		/obj/item/circuit_component/mechanism_port = "Built into a mechanism port; it is attached when an integrated circuit is inserted.",
 		/obj/item/circuit_component/vehicle_port = "Built into a vehicle port; it is attached when an integrated circuit is inserted.",
+		/obj/item/circuit_component/turret_mount = "Built into a turret mount; it is attached when an integrated circuit is inserted.",
 		/obj/item/circuit_component/memory = "Base of the memory sizes; it carries the shared ports and has no slice of its own.",
 	)
 

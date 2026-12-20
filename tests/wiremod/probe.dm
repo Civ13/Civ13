@@ -66,6 +66,10 @@ var/global/list/computer_lan_state = list()
 	return null
 /proc/vehicle_port_work(turf/T, name, action)
 	return null
+/proc/turret_mount_fire(turf/T, atom/target, list/codes, setter)
+	return null
+/proc/turret_mount_ammo(turf/T)
+	return null
 /obj/item/proc/pickup(mob/user)
 	return
 
