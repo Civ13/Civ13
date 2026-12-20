@@ -14574,7 +14574,7 @@
 "/obj/structure/vehicleparts/axis:build_sheet": ["", "Returns the assembled vehicle's build sheet, listing what it still needs."],
 "/obj/structure/vehicleparts/axis:built_turrets": ["", "Returns the hand-built turrets on this vehicle."],
 "/obj/structure/vehicleparts/axis:burn_drive_fuel": ["", "Takes one tile's fuel from the engine's tank. Returns FALSE when the engine stalled for want of it."],
-"/obj/structure/vehicleparts/axis:can_split": ["", "Returns TRUE for vehicles that break into wrecks: land vehicles only."],
+"/obj/structure/vehicleparts/axis:can_split": ["", "Returns TRUE for vehicles that break into wrecks: land vehicles and boats of ship frames."],
 "/obj/structure/vehicleparts/axis:can_tip": ["", "Returns TRUE for vehicles that can roll over: land vehicles at least two tiles wide."],
 "/obj/structure/vehicleparts/axis:cargo_aboard_ok": ["atom/movable/M", "Rebuilds the list of things carried by the vehicle, optionally triggering mines. Returns FALSE when M on one of the frames is not aboard (an aircraft in the sky, aircraft_surface_flight.dm)."],
 "/obj/structure/vehicleparts/axis:carried_turret": ["", "Returns any turret, built or factory fitted, standing on this vehicle's frames, or null."],
