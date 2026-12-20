@@ -347,6 +347,10 @@ var/global/list/wheeled_load_types = list(
 		return
 	return ..()
 
+/// Returns TRUE when a load may land on destination at the end of a haul. A vehicle crane also lands loads on vehicle decks (vehicle_joints.dm).
+/obj/structure/workshop_machine/shear_legs/proc/haul_landing_clear(turf/destination)
+	return ledge_landing_clear(destination)
+
 // One haul: the load leaves its tile only when the whole wait succeeds.
 /// Hauls load to the destination turf for H. Returns TRUE on success.
 // to_storey: the storey of this level the load goes to (multiz/storey_hoists.dm), or null between levels.
@@ -366,7 +370,7 @@ var/global/list/wheeled_load_types = list(
 	if (QDELETED(src))
 		return FALSE
 	icon_state = base_state
-	if (!done || !hauler_ready(H) || QDELETED(load) || load.loc != start || sling_problem(load) || !(isnull(to_storey) ? haul_route_valid(load, destination) : storey_route_valid(load, destination, to_storey)) || (isnull(to_storey) && !ledge_landing_clear(destination)) || (destination_check && !destination_check.Invoke()))
+	if (!done || !hauler_ready(H) || QDELETED(load) || load.loc != start || sling_problem(load) || !(isnull(to_storey) ? haul_route_valid(load, destination) : storey_route_valid(load, destination, to_storey)) || (isnull(to_storey) && !haul_landing_clear(destination)) || (destination_check && !destination_check.Invoke()))
 		to_chat(H, SPAN_WARNING("The load settles back where it was."))
 		return FALSE
 	if (load.pulledby)

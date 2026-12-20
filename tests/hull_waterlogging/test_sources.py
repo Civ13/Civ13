@@ -55,6 +55,7 @@ class Waterlogging(unittest.TestCase):
     def test_crane_commit_rechecks_the_route(self):
         haul = proc(LIFT, '/proc/haul(mob/living/human/')
         self.assertEqual(haul.count('haul_route_valid(load, destination)'), 2)
-        self.assertIn('!ledge_landing_clear(destination)', haul)
+        self.assertIn('!haul_landing_clear(destination)', haul)
+        self.assertIn('return ledge_landing_clear(destination)', proc(LIFT, '/proc/haul_landing_clear('))
         self.assertLess(haul.rindex('haul_route_valid(load, destination)'),
                         haul.index('load.persistence_set_loc(destination)'))
