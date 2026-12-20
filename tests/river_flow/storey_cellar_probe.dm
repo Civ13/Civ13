@@ -186,13 +186,30 @@ var/sewer_runtime_error = FALSE
 	sewer_check(!(ladder in loft_stairs_all) && near(storey_water_share(sealed, -1), 0.3), "with the ladder gone the water there is only seepage again")
 
 	// The river falls: the water soaks away a tile a minute.
+	var/deeper_reach = F.storey_pour_fill[deeper]
 	probe_stage(F, 0, 1)
 	sewer_check(near(storey_water_share(foot, -1), 1), "the water stands a while after the river falls")
+	sewer_check(near(storey_water_share(low, -2), 1), "and in the storey under it")
+	sewer_check(F.storey_pour_fill[deeper] < deeper_reach, "water left standing above no longer runs on down the deeper steps ([F.storey_pour_fill[deeper]] < [deeper_reach])")
 	probe_stage(F, 0, 40)
 	sewer_check(!storey_water_share(foot, -1) && !storey_water_share(end, -1), "then the cellar has soaked dry ([storey_water_share(foot, -1)])")
-	sewer_check(near(storey_water_share(low, -2), 1), "the storey under it, which took the water running down, holds it longer")
-	probe_stage(F, 0, 40)
-	sewer_check(!storey_water_share(low, -2) && !length(F.storey_pour_fill) && !length(F.storey_pour_water), "until it has all soaked away ([storey_water_share(low, -2)], [length(F.storey_pour_fill)])")
+	sewer_check(!storey_water_share(low, -2) && !length(F.storey_pour_fill) && !length(F.storey_pour_water), "and the storey under it soaked away with it ([storey_water_share(low, -2)], [length(F.storey_pour_fill)])")
+
+	// A film of floodwater at the head of the steps does not pour down them.
+	var/shallow_stage = null
+	for (var/try_stage in list(1.05, 1.1, 1.15, 1.2))
+		probe_stage(F, try_stage)
+		var/film = flood_depth_at(locate(3, 3, 1))
+		if (film > 0 && film < 0.25)
+			shallow_stage = try_stage
+			break
+	if (isnull(shallow_stage))
+		sewer_check(FALSE, "a stage leaves a film of water at the head of the steps ([flood_depth_at(locate(3, 3, 1))])")
+	else
+		F.storey_pour_started = FALSE
+		probe_stage(F, shallow_stage, 3)
+		sewer_check(!F.storey_pour_share(foot, -1) && !length(F.storey_pour_fill), "a film of water at the head of the steps does not pour into the cellar ([F.storey_pour_share(foot, -1)])")
+	probe_stage(F, 0, 1)
 
 	// Seepage: bailing, and the pumps of flood_pumps.dm.
 	probe_stage(F, 1)
