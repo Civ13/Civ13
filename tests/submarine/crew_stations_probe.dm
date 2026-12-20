@@ -52,6 +52,14 @@ var/crew_runtime_error = FALSE
 	GLOB.dir_set_event = new /decl/observ/dir_set
 	GLOB.name_set_event = new /decl/observ/name_set
 	GLOB.stat_set_event = new /decl/observ/stat_set
+	GLOB.global_listen_count = list()
+	GLOB.event_sources_count = list()
+	GLOB.event_listen_count = list()
+	GLOB.destroyed_event = new /decl/observ/destroyed
+	GLOB.task_triggered_event = new
+	// Sparks from a shorted board schedule their own removal.
+	processes.scheduler = new /process/scheduler
+	processes.scheduler.setup()
 	GLOB.nanomanager = new /datum/nanomanager
 	job_master = new /datum/controller/occupations()
 	ticker = new
