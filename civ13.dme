@@ -1632,6 +1632,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_breaches.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_wear.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_wheel_upgrades.dm"
+#include "code\modules\1713\machinery\modular_vehicles\vehicle_wrecks.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_decks.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_door_hold.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_exits.dm"
