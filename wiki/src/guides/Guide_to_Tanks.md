@@ -213,6 +213,16 @@ Tanks, trucks and cars have doors you can work by hand. Examine a vehicle to see
 - **Yanking it open**: anyone outside who pulls on a held door starts a tug of war. Each pull takes a moment. The stronger side is more likely to win, and pulling with both hands free helps. A tight grip holds much better than a loose one. A grip taken or tightened a second ago isn't braced yet, so a quick yank can catch it. Every pull you hold off tires your arm, and the arm recovers if the pulling stops.
 - You let go of the door if you leave your seat's tile for outside the vehicle, pass out, or are tied up. A fall can shake a loose hold free. A blow to your hand can break even a tight grip.
 
+### Lever board and crew buttons
+
+A **lever board** (4 wood, under mechanisms) works several parts of a vehicle at once. Build it on any tile of the vehicle and use it with an empty hand:
+
+- **Set up a group**: name a lever (such as doors, lamps or bell) and pick the parts aboard it should work: a frame's doors, its headlight, or anything a cord can work, such as a bell or a door. Pick a part again to take it off the lever. A vehicle has up to 8 levers.
+- **Throw** a lever to work its parts: if any of them is open or on, they all shut or switch off; otherwise they all open or switch on. A bell rings each time. A locked door stays shut until its key opens it. A headlight switched off stays dark even with the engine running.
+- **Seat buttons**: pick a seat aboard and the levers it should have buttons for, up to 6. Whoever sits there gets a button for each lever and loses them on standing up. The buttons only work while a lever board is aboard.
+
+On a registered vehicle, the crew can always use the board and the buttons; anyone else only while one of the owners is in the world, as with the guns.
+
 ### Windows, holes and emergency exits
 
 - **Breaking the glass:** a vehicle's windows can be smashed with a weapon or tool on **harm intent**. From inside it takes about a second and a half, so passengers can always break out. From outside it takes about five seconds. The broken window is an opening you can climb through.

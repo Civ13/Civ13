@@ -25,6 +25,7 @@
 	M.update_canmove()
 	buckled_mob = M
 	post_buckle_mob(M)
+	seat_buttons_refresh(src, M, TRUE) // vehicle_part_groups.dm
 	if (ishuman(M) && !M.lying)
 		var/mob/living/human/H = M
 		H.body_motion_settle()
@@ -69,6 +70,7 @@
 			BR.used = FALSE
 			BR.check_use(.)
 		post_buckle_mob(.)
+		seat_buttons_refresh(src, ., FALSE) // vehicle_part_groups.dm
 
 /// Called after a mob is buckled in. Does nothing by default.
 /obj/proc/post_buckle_mob(mob/living/M)
