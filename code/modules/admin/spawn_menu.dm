@@ -132,8 +132,12 @@
 		amount = 1
 	else
 		amount = clamp(round(amount), 1, SPAWN_MENU_MAX_AMOUNT)
+		// Up on a storey (or a ghost watching one): what is spawned goes on it (storey_world_queries.dm).
+		var/storey = storey_of_user(user)
 		for (var/i = 1 to amount)
-			new path(user.loc)
+			var/atom/movable/made = new path(user.loc)
+			if (storey && istype(made))
+				storey_put_new(made, storey)
 	log_and_message_admins("spawned [amount > 1 ? "[amount] x " : ""][path] at ([T.x],[T.y],[T.z])", user, T)
 	return T
 
