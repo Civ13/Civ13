@@ -32,6 +32,7 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 /obj/structure/vehicleparts/movement/sail
 	var/tmp/obj/effect/sun_tree_shadow/sun_shadow_shown = null
 	var/tmp/atom/movable/sun_shadow_holder = null
+	var/tmp/sun_shadow_swing_until = 0 // world.time her quarter-turn swing is drawn until: the shadow cannot swing with the mast, so none is drawn till then
 	// How high the mast stands over her deck (a crow's nest tops it 8 higher), and how high on it her yard hangs, in pixels.
 	var/sun_mast_height = 48
 	var/sun_yard_height = 36
@@ -62,7 +63,7 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 	sun_mast_casters |= src
 	var/atom/movable/holder = sun_shadow_drawer()
 	var/obj/effect/sun_tree_shadow/want = null
-	if (holder && sun_tree_angles)
+	if (holder && sun_tree_angles && world.time >= sun_shadow_swing_until)
 		want = sun_mast_shadow_image(icon, icon_state, dir, crows_nest ? sun_mast_height + 8 : sun_mast_height, sun_yard_height, sun_tree_angles)
 		// Over a deck (a ship's frames or a built hull's planks) it is drawn above the deck, or the deck covers it.
 		var/turf/at = get_turf(holder)

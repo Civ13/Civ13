@@ -27,7 +27,7 @@
 
 /datum/sea_passage
 	var/datum/craft/craft = null                          // The built hull following it, or
-	var/obj/structure/vehicleparts/axis/ship/ship = null  // the frame ship following it.
+	LAZY_VAR(/obj/structure/vehicleparts/axis/ship, frame_ship)  // the frame ship following it.
 	var/turf/goal = null
 	var/list/points = null       // Turning points still ahead, nearest first.
 	LAZY_VAR(/mob, helmsman)  // Who plotted it, shown it and told how it goes.
@@ -41,7 +41,7 @@
 /datum/sea_passage/Destroy()
 	unshow()
 	craft = null
-	ship = null
+	SET_LAZY(frame_ship, null)
 	SET_LAZY(helmsman, null)
 	return ..()
 
@@ -54,7 +54,7 @@
 /// Returns TRUE when nothing solid stands on T but her own parts.
 /datum/sea_passage/proc/clear_of_others(turf/T)
 	// Her own decks are no obstacle to her.
-	if (ship && ship.steer_goal_aboard(T))
+	if (frame_ship && frame_ship.steer_goal_aboard(T))
 		return TRUE
 	if (craft && craft.body && craft.body.contains(T))
 		return TRUE
@@ -199,9 +199,9 @@
 	if (craft)
 		var/datum/craft_body/built/B = craft.body
 		return (istype(B) && B.placed()) ? locate(B.px, B.py, B.z) : null
-	if (ship)
-		var/list/mid = ship.steer_goal_middle()
-		return mid ? locate(round(mid[1] / world.icon_size), round(mid[2] / world.icon_size), ship.z) : null
+	if (frame_ship)
+		var/list/mid = frame_ship.steer_goal_middle()
+		return mid ? locate(round(mid[1] / world.icon_size), round(mid[2] / world.icon_size), frame_ship.z) : null
 	return null
 
 /// Returns TRUE when only sails drive her.
@@ -209,8 +209,8 @@
 	if (craft)
 		craft.fit_drives()
 		return craft.sails_only()
-	if (ship)
-		return ship.masts.len && !ship.engine
+	if (frame_ship)
+		return frame_ship.masts.len && !frame_ship.engine
 	return FALSE
 
 /// Plots the passage from where she lies now. Returns TRUE when one was found.
@@ -230,8 +230,8 @@
 	var/turf/T = points && points.len ? points[1] : null
 	if (craft)
 		craft.steer_spot = T
-	else if (ship)
-		ship.steer_goal = T
+	else if (frame_ship)
+		frame_ship.steer_goal = T
 
 /// Called each time the helm updates. Returns the turning point steered for, or null once the passage ends.
 /datum/sea_passage/proc/update()
@@ -274,8 +274,8 @@
 /datum/sea_passage/proc/moving()
 	if (craft)
 		return craft.speed > 0 && !craft.anchored
-	if (ship)
-		return ship.moving
+	if (frame_ship)
+		return frame_ship.moving
 	return FALSE
 
 /// She has made no headway: back off if she can, and plot again; give up after a few tries.
@@ -309,10 +309,10 @@
 		craft.passage = null
 		craft.steer_spot = null
 		craft.steer_to = null
-	if (ship && ship.passage == src)
-		ship.passage = null
-		ship.steer_goal = null
-		ship.steer_align = null
+	if (frame_ship && frame_ship.passage == src)
+		frame_ship.passage = null
+		frame_ship.steer_goal = null
+		frame_ship.steer_align = null
 	qdel(src)
 
 // ---- Showing it ----------------------------------------------------------------
@@ -360,7 +360,7 @@
 /proc/sea_passage_start(datum/craft/C, obj/structure/vehicleparts/axis/ship/S, mob/living/human/H, turf/T)
 	var/datum/sea_passage/P = new
 	P.craft = C
-	P.ship = S
+	SET_LAZY_ON(P, frame_ship, S)
 	SET_LAZY_ON(P, helmsman, H)
 	P.goal = T
 	if (C && C.body)
@@ -369,7 +369,7 @@
 		P.clearance = max(1, round(S.maxdist / 2))
 	if (!P.replot())
 		P.craft = null
-		P.ship = null
+		SET_LAZY_ON(P, frame_ship, null)
 		qdel(P)
 		return null
 	if (C)
