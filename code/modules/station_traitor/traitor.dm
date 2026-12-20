@@ -45,7 +45,8 @@
 			O = traitor_steal_objective(src)
 			O.owner = owner
 		add_objective(O, TRUE)
-	var/datum/objective/survive/S = new
+	// With a shift running the traitor must get away on the shuttle (station_shift.dm).
+	var/datum/objective/S = station_shift() ? new /datum/objective/escape : new /datum/objective/survive
 	S.owner = owner
 	add_objective(S, TRUE)
 

@@ -68,6 +68,7 @@
 		host_apply_mapped_lock(src)
 	if (length(req_access) && !QDELETED(src)) // access.dm: a mapped door shows its card reader at once
 		update_fitting_overlays()
+	escape_dock_register() // station_shift.dm
 	if (material)
 		if (get_material_name() == "wood" || "bamboo")
 			flammable = TRUE
@@ -76,6 +77,7 @@
 
 /obj/structure/simple_door/Destroy()
 	door_list -= src
+	escape_dock_forget() // station_shift.dm
 	..()
 	spawn(1)
 		for(var/obj/roof/R in loc)
@@ -244,6 +246,8 @@
 	if (!state && arcane_ward_refuses(user)) // arcane_ward.dm
 		return FALSE
 	if (req_access && access_refuses(user)) // access.dm: the card reader
+		return FALSE
+	if (escape_dock && escape_dock_refuses(user)) // station_shift.dm: shut until the shuttle docks
 		return FALSE
 	if (airlock_id && airlock_refuses(user)) // airlocks.dm: the panel cycles instead
 		return FALSE
