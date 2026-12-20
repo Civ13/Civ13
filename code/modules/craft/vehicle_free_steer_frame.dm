@@ -323,6 +323,8 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		for (var/obj/structure/vehicleparts/movement/sail/S in A)
 			LAZYADD(masts, S)
 	for (var/obj/structure/vehicleparts/movement/sail/S in masts)
+		// Held off for the whole swing: a redraw of her lean meanwhile must not put it back turning with the mast.
+		S.sun_shadow_swing_until = max(S.sun_shadow_swing_until, world.time + time)
 		if (!S.sun_shadow_shown)
 			continue
 		S.sun_mast_shadow_clear()

@@ -1,4 +1,5 @@
 // Civ13 launcher web panel: pair this device, show the region board, and send actions to the launcher.
+// Phones the PC marked Operator also get the Operator page: read-only lookups in a running world (/api/operator).
 // Every action is asked for first (/api/prepare), confirmed in the sheet, then sent once (/api/act).
 // Strict CSP: no inline script or style, and server text only ever goes in through textContent.
 (function () {
@@ -24,7 +25,9 @@
     dash: [0, 'M2 6h8'],
     slash: [0, 'M6 2a4 4 0 1 0 0 8A4 4 0 0 0 6 2zM3.2 3.2l5.6 5.6'],
     cross: [0, 'M2.5 2.5l7 7M9.5 2.5l-7 7'],
-    refresh: [0, 'M10 6a4 4 0 1 1-1.2-2.85M10.2 1.2v2.3H7.9']
+    refresh: [0, 'M10 6a4 4 0 1 1-1.2-2.85M10.2 1.2v2.3H7.9'],
+    next: [0, 'M4.2 2l4 4-4 4'],
+    back: [0, 'M7.8 2l-4 4 4 4']
   };
   // Same tone and glyph per state as StatusPaint.For(RegionRun) and For(RegionBuild).
   var RUN = {
@@ -180,6 +183,7 @@
     hideToast();
     clearTimeout(pollTimer);
     receipts = []; kept = {}; names = {}; offered = [];
+    resetOperator();
     renderReceipts();
     loading.hidden = true; boardView.hidden = true; pairView.hidden = false;
     if (!pairName.value) pairName.value = guessName();
@@ -278,7 +282,7 @@
       failed(unreachable(), manual);
     }).finally(function () {
       busy = false;
-      refreshButton.classList.remove('spin');
+      if (!op.loads) refreshButton.classList.remove('spin');
       refreshButton.removeAttribute('aria-busy');
       if (again && paired) { again = false; refresh(false); } else { again = false; schedule(); }
     });
@@ -305,7 +309,7 @@
     }
   }
 
-  refreshButton.addEventListener('click', function () { refresh(true); });
+  refreshButton.addEventListener('click', function () { if (op.open) opReload(); else refresh(true); });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { clearTimeout(timer); return; }
     if (!paired) return;
@@ -830,6 +834,700 @@
     recent.hidden = !shown.length;
   }
 
+  // ---- Operator page: read-only lookups in a running world, for phones the PC marked Operator ----
+
+  var REF = /^\[0x[0-9a-fA-F]{1,10}\]$/, CKEY = /^[a-z0-9]{1,30}$/, TYPE = /^\/[a-z0-9_\/]{1,120}$/;
+  var IDLE_DS = 3000; // a player counts as idle after 5 minutes; the world reports tenths of a second
+  var STARTERS = ['/mob/living/human', '/obj/item', '/obj/structure'];
+  var REGION_KEY = 'civ13.panel.operator.region';
+  var NOT_UNDERSTOOD = 'The world sent an answer this page does not understand.';
+
+  var tabs = $('tabs'), tabBoard = $('tab-board'), tabOp = $('tab-op'), boardPage = $('board-page');
+  var opPage = $('op'), opNote = $('op-note'), opView = $('op-view');
+  // seq drops answers that belong to an earlier region or sign-in; trail is the stack of open object views.
+  var op = { on: false, open: false, regions: null, region: '', seq: 0, trail: [], home: null, opening: false, leaving: false, loads: 0, boardScroll: 0, opScroll: 0, homeScroll: 0 };
+
+  function isObj(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+  function whole(value, max) { return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 1 && value <= max; }
+  function turfTarget(thing) {
+    return isObj(thing) && whole(thing.x, 9999) && whole(thing.y, 9999) && whole(thing.z, 999) ? 'turf:' + thing.x + ',' + thing.y + ',' + thing.z : null;
+  }
+  // What the launcher accepts as a lookup target: an object reference, or a map tile by its place.
+  function targetOf(thing) {
+    if (!isObj(thing)) return null;
+    if (REF.test(str(thing.ref))) return str(thing.ref);
+    return /^\/turf(\/|$)/.test(str(thing.type)) ? turfTarget(thing) : null;
+  }
+  function playerTarget(player) {
+    return CKEY.test(str(player.ckey)) ? 'ckey:' + str(player.ckey) : targetOf(player.mob);
+  }
+  function leaf(type) { var parts = str(type).split('/'); return parts[parts.length - 1]; }
+  function objName(thing) { return str(thing.name) || leaf(thing.type) || str(thing.ref) || 'Object'; }
+  function place(thing) {
+    return typeof thing.x === 'number' && typeof thing.y === 'number' && typeof thing.z === 'number' && (thing.x || thing.y || thing.z)
+      ? thing.x + ', ' + thing.y + ', ' + thing.z : '';
+  }
+  function show(value) { return typeof value === 'number' && isFinite(value) ? String(Math.round(value * 100) / 100) : str(value); }
+  function isList(value) { return isObj(value) && typeof value.list_len === 'number'; }
+  function isThing(value) { return isObj(value) && (typeof value.ref === 'string' || (typeof value.type === 'string' && (value.name != null || value.x != null))); }
+
+  // The words of a value, for the filter box.
+  function valueText(value) {
+    if (value == null) return 'null';
+    if (typeof value !== 'object') return String(value);
+    if (Array.isArray(value)) return value.map(valueText).join(' ');
+    if (isList(value)) {
+      return 'list ' + list(value.list).map(valueText).join(' ') + ' '
+        + list(value.assoc).map(function (pair) { return list(pair).map(valueText).join(' '); }).join(' ');
+    }
+    return [str(value.name), str(value.type), str(value.ref)].filter(Boolean).join(' ');
+  }
+
+  function typeArg(text) {
+    var type = str(text).toLowerCase().replace(/\/+$/, '');
+    if (type && type.charAt(0) !== '/') type = '/' + type;
+    return TYPE.test(type) && type.indexOf('//') < 0 ? type : null;
+  }
+
+  // What to send for a Find, or the sentence that says what to fix.
+  function findArgs(type, name, level) {
+    var args = { type: typeArg(type) };
+    if (!args.type) return { error: 'Type a path such as /obj/item: lower-case letters, digits, _ and /.' };
+    if (str(name)) args.name = str(name).slice(0, 60);
+    if (str(level)) {
+      var z = Number(str(level));
+      if (!whole(z, 999)) return { error: 'Level is a whole number from 1 to 999.' };
+      args.z = z;
+    }
+    return { args: args };
+  }
+
+  // One lookup. Answers { data }, { error: sentence } or { gone: true } when this device is no longer paired.
+  function opAsk(body) {
+    op.loads++;
+    refreshButton.classList.add('spin');
+    return api('/api/operator', body).then(function (result) {
+      if (result.status === 401) { showPair(UNPAIRED); return { gone: true }; }
+      if (result.ok && isObj(result.data)) return { data: result.data };
+      return { error: errorText(result, result.status === 429 ? 'Too many lookups from this phone. Wait a minute.'
+        : result.ok ? 'The launcher sent an answer this page does not understand.'
+        : 'The launcher answered with error ' + result.status + '.') };
+    }, function () {
+      return { error: unreachable() };
+    }).then(function (answer) {
+      if (!--op.loads && !busy) refreshButton.classList.remove('spin');
+      return answer;
+    });
+  }
+
+  function read(action, args) {
+    var body = { region: op.region, action: action };
+    if (args) body.args = args;
+    return opAsk(body);
+  }
+
+  function errorLine(text) {
+    var node = el('p', 'error', text);
+    node.setAttribute('role', 'alert');
+    return node;
+  }
+
+  // The error sentence sits in the row that was tapped; the next tap there clears it.
+  function setError(holder, text) {
+    if (holder.opError) { holder.opError.hidden = true; holder.opError.textContent = ''; }
+    if (!text) return;
+    if (!holder.opError) holder.opError = holder.appendChild(errorLine(''));
+    holder.opError.textContent = text;
+    holder.opError.hidden = false;
+  }
+
+  function waitLine(text) { return el('p', 'wait', text); }
+
+  function fill(slot) {
+    slot.textContent = '';
+    for (var i = 1; i < arguments.length; i++) if (arguments[i]) slot.appendChild(arguments[i]);
+    return slot;
+  }
+
+  function scrollNow() { return window.pageYOffset || 0; }
+  function scrollPage(y) { if (typeof window.scrollTo === 'function') window.scrollTo(0, y || 0); }
+  function current(button, on) { if (on) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); }
+
+  function setOperator(on, device) {
+    op.on = !!on;
+    tabs.hidden = !op.on;
+    if (op.on) boardView.classList.add('has-tabs'); else boardView.classList.remove('has-tabs');
+    var name = str(device);
+    opNote.textContent = 'Read only. The world logs each lookup under this phone\'s name' + (name ? ', ' + name : '') + '.';
+    if (!op.on) return;
+    // Mark this history entry, so the phone's Back button steps out of object views instead of leaving the page.
+    try { if (window.history && window.history.replaceState) window.history.replaceState({ opDepth: 0 }, ''); } catch (e) { /* history is optional */ }
+  }
+
+  function resetOperator() {
+    op.seq++;
+    op.on = false; op.regions = null; op.region = ''; op.trail = []; op.home = null; op.opening = false;
+    tabs.hidden = true;
+    boardView.classList.remove('has-tabs');
+    opView.textContent = '';
+    showTab(false);
+  }
+
+  function showTab(operator) {
+    var open = !!operator && op.on;
+    if (open !== op.open) {
+      if (op.open) op.opScroll = scrollNow(); else op.boardScroll = scrollNow();
+    }
+    var changed = open !== op.open;
+    op.open = open;
+    opPage.hidden = !open;
+    boardPage.hidden = open;
+    checked.hidden = open;
+    current(tabBoard, !open);
+    current(tabOp, open);
+    if (open && !op.home) { buildHome(); loadRegions(); }
+    if (changed) scrollPage(open ? op.opScroll : op.boardScroll);
+  }
+
+  // ---- Operator: region home (world, players, find) ----
+
+  function buildHome() {
+    var home = op.home = { node: el('div') };
+    var regions = section('Region', 'h-op-region');
+    home.chips = regions.appendChild(el('div', 'chips'));
+    home.chips.setAttribute('role', 'group');
+    home.chips.setAttribute('aria-labelledby', 'h-op-region');
+    home.halt = regions.appendChild(el('div'));
+    home.node.appendChild(regions);
+
+    home.body = home.node.appendChild(el('div'));
+    var world = section('World', 'h-op-world');
+    home.world = world.appendChild(el('div'));
+    home.body.appendChild(world);
+    var players = section('Players', 'h-op-players');
+    home.playersTitle = players.firstChild;
+    home.players = players.appendChild(el('div'));
+    home.body.appendChild(players);
+    home.body.appendChild(buildFind(home));
+    home.body.hidden = true;
+    showTop();
+  }
+
+  function loadRegions() {
+    var home = op.home, seq = ++op.seq;
+    if (!op.regions) fill(home.chips, waitLine('Loading regions...'));
+    setError(home.halt, '');
+    opAsk({}).then(function (answer) {
+      if (answer.gone || seq !== op.seq) return;
+      if (answer.error) {
+        if (!op.regions) fill(home.chips);
+        setError(home.halt, answer.error);
+        return;
+      }
+      op.regions = things(answer.data.regions).filter(function (region) { return str(region.id); });
+      if (!op.regions.length) { fill(home.chips, el('p', 'empty', 'This PC has no regions to look into.')); home.body.hidden = true; return; }
+      var saved = '';
+      try { saved = window.localStorage.getItem(REGION_KEY) || ''; } catch (e) { saved = ''; }
+      var known = function (id) { return op.regions.some(function (region) { return str(region.id) === id; }); };
+      if (!known(op.region)) {
+        var open = op.regions.filter(function (region) { return !str(region.stopped); })[0];
+        op.region = known(saved) ? saved : str((open || op.regions[0]).id);
+      }
+      showRegions();
+      loadWorld();
+    });
+  }
+
+  function regionNow() {
+    return list(op.regions).filter(function (region) { return str(region.id) === op.region; })[0] || null;
+  }
+  function regionName() { var region = regionNow(); return region ? str(region.name) || str(region.id) : 'Region'; }
+
+  function showRegions() {
+    var chips = op.home.chips;
+    chips.textContent = '';
+    op.regions.forEach(function (region) {
+      var id = str(region.id);
+      var chip = el('button', 'chip' + (str(region.stopped) ? ' off' : ''));
+      chip.type = 'button';
+      if (str(region.stopped)) chip.appendChild(glyph('slash'));
+      chip.appendChild(el('span', null, str(region.name) || id));
+      chip.setAttribute('aria-pressed', id === op.region ? 'true' : 'false');
+      chip.addEventListener('click', function () { pickRegion(id); });
+      chips.appendChild(chip);
+    });
+  }
+
+  function pickRegion(id) {
+    if (id === op.region) return;
+    op.region = id;
+    op.seq++;
+    op.opening = false;
+    try { window.localStorage.setItem(REGION_KEY, id); } catch (e) { /* remembering is optional */ }
+    showRegions();
+    var home = op.home;
+    fill(home.found);
+    setError(home.findBox, '');
+    loadWorld();
+  }
+
+  function loadWorld() {
+    var home = op.home, seq = op.seq, region = regionNow();
+    var stopped = region ? str(region.stopped) : '';
+    fill(home.halt);
+    home.halt.opError = null;
+    home.body.hidden = !!stopped;
+    if (stopped) {
+      var banner = el('p', 'banner busy');
+      banner.appendChild(glyph('slash'));
+      banner.appendChild(el('span', null, stopped));
+      home.halt.appendChild(banner);
+      return;
+    }
+    fill(home.world, waitLine('Asking ' + regionName() + '...'));
+    fill(home.players, waitLine('Loading players...'));
+    home.playersTitle.textContent = 'Players';
+    read('status').then(function (answer) {
+      if (answer.gone || seq !== op.seq) return;
+      if (answer.error || !isObj(answer.data.result)) { fill(home.world, errorLine(answer.error || NOT_UNDERSTOOD)); return; }
+      fill(home.world, worldCard(answer.data.result));
+    });
+    read('players').then(function (answer) {
+      if (answer.gone || seq !== op.seq) return;
+      if (answer.error) { fill(home.players, errorLine(answer.error)); return; }
+      var result = answer.data.result;
+      var rows = Array.isArray(result) ? things(result)
+        : isObj(result) ? things(result.players || result.results || result.list || Object.keys(result).map(function (key) { return result[key]; }))
+        : null;
+      if (!rows) { fill(home.players, errorLine(NOT_UNDERSTOOD)); return; }
+      home.playersTitle.textContent = 'Players (' + rows.length + ')';
+      if (!rows.length) { fill(home.players, el('p', 'empty', 'Nobody is connected.')); return; }
+      var items = el('ul', 'rows');
+      rows.forEach(function (player) { items.appendChild(playerRow(player)); });
+      fill(home.players, items);
+    });
+  }
+
+  function worldCard(status) {
+    var node = el('div', 'box');
+    var facts = el('dl', 'facts plain-top');
+    var map = isObj(status.map) ? show(status.map.title) : '';
+    if (map) fact(facts, 'Map', map);
+    [['Round time', status.round_duration], ['Players', status.players], ['Admins', status.admins],
+      ['Season', status.season], ['Time of day', status.time_of_day]].forEach(function (pair) {
+      if (show(pair[1])) fact(facts, pair[0], show(pair[1]));
+    });
+    var saving = isObj(status.persistence) ? status.persistence : {};
+    if (saving.save_in_progress || saving.restart_busy) {
+      fact(facts, 'Right now', function (cell) {
+        if (saving.save_in_progress) cell.appendChild(pill('busy', 'arc', 'Saving'));
+        if (saving.restart_busy) cell.appendChild(pill('busy', 'arc', 'Restarting'));
+      });
+    }
+    if (!facts.firstChild) return el('p', 'empty', 'The world answered with no details.');
+    node.appendChild(facts);
+    return node;
+  }
+
+  // A tappable list row: name, a smaller line or two, marks, and a chevron. Without a target it is plain text.
+  function row(target, name, subs, marks, label) {
+    var item = el('li');
+    var body = el(target ? 'button' : 'div', 'row');
+    var main = el('span', 'row-main');
+    main.appendChild(el('span', 'row-name', name));
+    subs.forEach(function (sub) { if (sub && sub[1]) main.appendChild(el('span', 'row-sub' + (sub[0] ? ' mono' : ''), sub[1])); });
+    if (marks && marks.length) {
+      var line = el('span', 'row-marks');
+      marks.forEach(function (mark) { line.appendChild(mark); });
+      main.appendChild(line);
+    }
+    body.appendChild(main);
+    if (target) {
+      body.type = 'button';
+      body.appendChild(el('span', 'row-go')).appendChild(glyph('next'));
+      body.addEventListener('click', function () { openTarget(target, body, item); });
+      if (label) body.setAttribute('aria-label', label);
+    }
+    item.appendChild(body);
+    return item;
+  }
+
+  function thingRow(thing) {
+    return row(targetOf(thing), objName(thing), [[1, str(thing.type)], [0, place(thing)]]);
+  }
+
+  function playerRow(player) {
+    var mob = isObj(player.mob) ? player.mob : {};
+    var key = str(player.key) || str(player.ckey) || 'Player';
+    var marks = [];
+    if (str(player.admin_rank)) marks.push(pill('info', 'dot', str(player.admin_rank)));
+    if (player.stat === 2) marks.push(pill('bad', 'cross', 'Dead'));
+    else if (player.stat === 1) marks.push(pill('busy', 'moon', 'Unconscious'));
+    var illness = player.illness;
+    if (str(illness) || (Array.isArray(illness) && illness.length) || (isObj(illness) && Object.keys(illness).length)) marks.push(pill('busy', 'alert', str(illness) || 'Ill'));
+    if (typeof player.inactivity === 'number' && player.inactivity >= IDLE_DS) marks.push(pill('idle', 'ring', 'Idle ' + Math.round(player.inactivity / 600) + ' min'));
+    if (player.agent_controlled) marks.push(pill('idle', 'box', 'Agent'));
+    var where = [str(player.area), place(mob)].filter(Boolean).join(' - ');
+    var health = typeof player.health === 'number' ? 'Health ' + show(player.health) : '';
+    return row(playerTarget(player), str(mob.name) || key, [[0, str(mob.name) ? key : ''], [0, [where, health].filter(Boolean).join(' - ')]], marks);
+  }
+
+  // ---- Operator: find ----
+
+  function field(box, id, label, attrs) {
+    var wrap = el('div', 'field');
+    var caption = el('label', null, label);
+    caption.htmlFor = id;
+    var input = el('input');
+    input.id = id;
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('autocapitalize', 'off');
+    input.setAttribute('autocorrect', 'off');
+    Object.keys(attrs).forEach(function (key) { input.setAttribute(key, attrs[key]); });
+    input.value = '';
+    wrap.appendChild(caption);
+    wrap.appendChild(input);
+    box.appendChild(wrap);
+    return input;
+  }
+
+  function buildFind(home) {
+    var node = section('Find', 'h-op-find');
+    var form = el('form', 'box find');
+    form.noValidate = true;
+    var type = field(form, 'op-type', 'Type', { placeholder: '/obj/item', maxlength: '121', enterkeyhint: 'search', inputmode: 'url' });
+    type.className = 'mono';
+    var starters = el('div', 'chips small');
+    starters.setAttribute('role', 'group');
+    starters.setAttribute('aria-label', 'Common types');
+    STARTERS.forEach(function (path) {
+      var chip = el('button', 'chip mono', path);
+      chip.type = 'button';
+      chip.addEventListener('click', function () { type.value = path; setError(form, ''); type.focus(); });
+      starters.appendChild(chip);
+    });
+    form.appendChild(starters);
+    var pair = form.appendChild(el('div', 'pair-fields'));
+    var name = field(pair, 'op-name', 'Name contains', { placeholder: 'Any', maxlength: '60', enterkeyhint: 'search' });
+    var level = field(pair, 'op-level', 'Level', { placeholder: 'Any', maxlength: '3', inputmode: 'numeric', enterkeyhint: 'search' });
+    var go = el('button', 'act go wide', 'Find');
+    go.type = 'submit';
+    form.appendChild(go);
+    home.findBox = form;
+    home.found = el('div', 'found');
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (go.disabled) return;
+      var asked = findArgs(type.value, name.value, level.value);
+      setError(form, asked.error || '');
+      if (asked.error) return;
+      type.value = asked.args.type;
+      var seq = op.seq;
+      go.disabled = true;
+      go.textContent = 'Finding...';
+      read('find', asked.args).then(function (answer) {
+        go.disabled = false;
+        go.textContent = 'Find';
+        if (answer.gone || seq !== op.seq) return;
+        var result = answer.error ? null : answer.data.result;
+        if (answer.error || !isObj(result)) { setError(form, answer.error || NOT_UNDERSTOOD); return; }
+        showFound(home.found, things(result.results), result);
+      });
+    });
+    node.appendChild(form);
+    node.appendChild(home.found);
+    return node;
+  }
+
+  function showFound(slot, results, result) {
+    fill(slot);
+    if (!results.length) { slot.appendChild(el('p', 'empty', 'Nothing found.')); live.textContent = 'Nothing found.'; return; }
+    var note = result.scan_capped ? 'The search stopped early, so there may be more. Narrow the type, name or level.'
+      : result.limited ? 'Showing the first ' + results.length + '. Narrow the type, name or level to see others.' : '';
+    slot.appendChild(el('p', 'hint count', results.length + ' found'));
+    var items = el('ul', 'rows');
+    results.forEach(function (thing) { items.appendChild(thingRow(thing)); });
+    slot.appendChild(items);
+    if (note) slot.appendChild(el('p', 'hint', note));
+    live.textContent = results.length + ' found.';
+  }
+
+  // ---- Operator: object views and the trail back ----
+
+  function showTop() {
+    var top = op.trail.length ? op.trail[op.trail.length - 1] : op.home;
+    fill(opView, top ? top.node : null);
+    if (top && top.crumbs) top.crumbs.scrollLeft = top.crumbs.scrollWidth || 0; // a long trail shows its end, where you are
+  }
+
+  function hist() { return window.history && typeof window.history.pushState === 'function' ? window.history : null; }
+
+  // Looks the target up first; the page moves on only when the world answered, so an error stays beside the tap.
+  function openTarget(target, button, holder) {
+    if (op.opening || !target) return;
+    op.opening = true;
+    setError(holder, '');
+    button.setAttribute('aria-busy', 'true');
+    var seq = op.seq;
+    read('inspect', { target: target }).then(function (answer) {
+      button.removeAttribute('aria-busy');
+      op.opening = false;
+      if (answer.gone || seq !== op.seq) return;
+      if (answer.error || !isObj(answer.data.result)) { setError(holder, answer.error || NOT_UNDERSTOOD); return; }
+      var view = { target: target, node: el('div'), from: button, scroll: 0, name: objName(answer.data.result) };
+      if (op.trail.length) op.trail[op.trail.length - 1].scroll = scrollNow(); else op.homeScroll = scrollNow();
+      op.trail.push(view);
+      try { if (hist()) hist().pushState({ opDepth: op.trail.length }, ''); } catch (e) { /* history is optional */ }
+      fillView(view, answer.data.result);
+      showTop();
+      scrollPage(0);
+      view.title.focus({ preventScroll: true });
+      live.textContent = 'Showing ' + view.name + '.';
+      loadValues(view);
+    });
+  }
+
+  // Back to the view at this depth (0 is the region home). The browser's own Back does the same through popstate.
+  function goTo(depth) {
+    if (depth >= op.trail.length) return;
+    var steps = op.trail.length - depth, state = hist() && hist().state;
+    if (state && state.opDepth === op.trail.length) {
+      if (!op.leaving) { op.leaving = true; hist().go(-steps); }
+      return;
+    }
+    cut(depth);
+  }
+
+  function cut(depth) {
+    if (depth >= op.trail.length) return;
+    var from = op.trail[depth].from;
+    op.trail.length = depth;
+    op.opening = false;
+    showTop();
+    scrollPage(depth ? op.trail[depth - 1].scroll : op.homeScroll);
+    if (from && typeof from.focus === 'function') from.focus({ preventScroll: true });
+  }
+
+  function trailNav(view) {
+    var nav = el('nav', 'trail');
+    nav.setAttribute('aria-label', 'Trail');
+    var at = op.trail.indexOf(view);
+    var back = el('button', 'act trail-back');
+    back.type = 'button';
+    back.appendChild(glyph('back'));
+    back.appendChild(el('span', null, 'Back'));
+    back.addEventListener('click', function () { goTo(at); });
+    nav.appendChild(back);
+    var crumbs = el('ol', 'crumbs');
+    [regionName()].concat(op.trail.slice(0, at + 1).map(function (entry) { return entry.name; })).forEach(function (name, depth) {
+      var item = el('li');
+      if (depth > at) {
+        var here = el('span', 'crumb here', name);
+        here.setAttribute('aria-current', 'page');
+        item.appendChild(here);
+      } else {
+        var crumb = el('button', 'crumb', name);
+        crumb.type = 'button';
+        crumb.addEventListener('click', function () { goTo(depth); });
+        item.appendChild(crumb);
+      }
+      crumbs.appendChild(item);
+    });
+    nav.appendChild(crumbs);
+    view.crumbs = crumbs;
+    return nav;
+  }
+
+  // A value that opens another object when tapped.
+  function thingLink(thing, holder) {
+    var target = targetOf(thing), name = objName(thing), type = str(thing.type);
+    var node = el(target ? 'button' : 'span', target ? 'link' : 'v-thing');
+    node.appendChild(el('span', 'link-name', name));
+    if (type && type !== name) node.appendChild(el('span', 'link-sub mono', type));
+    if (target) {
+      node.type = 'button';
+      node.addEventListener('click', function () { openTarget(target, node, holder); });
+    }
+    return node;
+  }
+
+  function fillView(view, data) {
+    var node = fill(view.node);
+    node.appendChild(trailNav(view));
+    view.name = objName(data);
+    view.problem = node.appendChild(el('div'));
+
+    var card = el('div', 'card ' + (data.stat === 2 ? 'bad' : data.stat === 1 ? 'busy' : 'info'));
+    var head = el('div', 'card-head');
+    view.title = el('h3', null, view.name);
+    view.title.tabIndex = -1;
+    head.appendChild(view.title);
+    if (data.stat === 2) head.appendChild(pill('bad', 'cross', 'Dead'));
+    else if (data.stat === 1) head.appendChild(pill('busy', 'moon', 'Unconscious'));
+    card.appendChild(head);
+    if (str(data.type)) card.appendChild(el('p', 'run-text mono', str(data.type)));
+    if (str(data.desc)) card.appendChild(el('p', 'desc', str(data.desc)));
+
+    var facts = el('dl', 'facts');
+    var isTurf = /^\/turf(\/|$)/.test(str(data.type));
+    var where = place(data), tile = turfTarget(data);
+    if (where) {
+      fact(facts, 'Location', function (cell) {
+        if (!tile || isTurf) { cell.textContent = where; return; }
+        var link = el('button', 'link', where);
+        link.type = 'button';
+        link.setAttribute('aria-label', 'Map tile ' + where);
+        link.addEventListener('click', function () { openTarget(tile, link, cell); });
+        cell.appendChild(link);
+      });
+    }
+    var area = isObj(data.area) ? objName(data.area) : show(data.area);
+    if (area) fact(facts, 'Area', area);
+    // On a map tile the Location line already leads to it; "Inside" is for things carried or stored in something.
+    if (isObj(data.loc) && !/^\/(turf|area)(\/|$)/.test(str(data.loc.type))) {
+      fact(facts, 'Inside', function (cell) { cell.appendChild(thingLink(data.loc, cell)); });
+    }
+    if (str(data.ckey)) fact(facts, 'Player', str(data.ckey));
+    if (typeof data.health === 'number') {
+      fact(facts, 'Health', show(data.health) + (typeof data.max_health === 'number' ? ' of ' + show(data.max_health) : ''));
+    }
+    if (data.density != null) fact(facts, 'Solid', data.density ? 'Yes' : 'No');
+    if (str(data.ref)) fact(facts, 'Reference', function (cell) { cell.appendChild(el('span', 'mono', str(data.ref))); });
+    if (facts.firstChild) card.appendChild(facts);
+    node.appendChild(card);
+
+    var inside = things(data.contents);
+    var total = typeof data.contents_len === 'number' ? data.contents_len : inside.length;
+    var contents = section('Contents (' + total + ')', 'h-op-contents');
+    if (inside.length) {
+      var items = el('ul', 'rows');
+      inside.forEach(function (thing) { items.appendChild(thingRow(thing)); });
+      contents.appendChild(items);
+      if (total > inside.length) contents.appendChild(el('p', 'hint', 'Showing the first ' + inside.length + ' of ' + total + '.'));
+    } else {
+      contents.appendChild(el('p', 'empty', total ? 'The world did not list them.' : 'Nothing inside.'));
+    }
+    node.appendChild(contents);
+
+    var values = section('Values', 'h-op-values');
+    view.values = values.appendChild(el('div'));
+    node.appendChild(values);
+  }
+
+  function loadValues(view) {
+    var seq = op.seq;
+    fill(view.values, waitLine('Loading values...'));
+    read('get_vars', { target: view.target }).then(function (answer) {
+      if (answer.gone || seq !== op.seq || op.trail.indexOf(view) < 0) return;
+      var result = answer.error ? null : answer.data.result;
+      if (answer.error || !isObj(result) || !isObj(result.vars)) { fill(view.values, errorLine(answer.error || NOT_UNDERSTOOD)); return; }
+      showValues(view.values, result.vars);
+    });
+  }
+
+  function reloadView(view) {
+    var seq = op.seq;
+    setError(view.problem, '');
+    read('inspect', { target: view.target }).then(function (answer) {
+      if (answer.gone || seq !== op.seq || op.trail[op.trail.length - 1] !== view) return;
+      if (answer.error || !isObj(answer.data.result)) { setError(view.problem, answer.error || NOT_UNDERSTOOD); return; }
+      fillView(view, answer.data.result);
+      live.textContent = view.name + ' updated.';
+      loadValues(view);
+    });
+  }
+
+  function valueNode(value, holder, nested) {
+    if (value == null) return el('span', 'v-none', 'null');
+    if (typeof value === 'number' || typeof value === 'boolean') return el('span', 'v-num', String(value));
+    if (typeof value === 'string') return value ? el('span', 'v-str', '"' + value + '"') : el('span', 'v-none', '""');
+    if (Array.isArray(value)) value = { list_len: value.length, list: value };
+    if (isList(value)) return listNode(value, holder, nested);
+    if (isThing(value)) return thingLink(value, holder);
+    if (typeof value.type === 'string') return el('span', 'v-type mono', value.type);
+    var text = '';
+    try { text = JSON.stringify(value); } catch (e) { text = ''; }
+    return el('span', 'v-str', text.length > 200 ? text.slice(0, 200) + '...' : text);
+  }
+
+  function listNode(value, holder, nested) {
+    var plain = list(value.list), pairs = list(value.assoc), count = value.list_len;
+    var title = count ? 'List of ' + count : 'Empty list';
+    var shown = plain.length + pairs.length;
+    if (!shown || nested) return el('span', 'v-none', title);
+    var node = el('details', 'v-list');
+    node.appendChild(el('summary', null, title));
+    var items = el('ol', 'v-items');
+    plain.forEach(function (entry) { items.appendChild(el('li')).appendChild(valueNode(entry, holder, true)); });
+    pairs.forEach(function (pair) {
+      var item = items.appendChild(el('li'));
+      item.appendChild(valueNode(list(pair)[0], holder, true));
+      item.appendChild(el('span', 'v-eq', '='));
+      item.appendChild(valueNode(list(pair)[1], holder, true));
+    });
+    node.appendChild(items);
+    if (value.truncated || shown < count) node.appendChild(el('p', 'hint', 'Showing the first ' + shown + ' of ' + count + '.'));
+    node.open = shown <= 3;
+    return node;
+  }
+
+  function showValues(slot, vars) {
+    var names = Object.keys(vars).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0; });
+    if (!names.length) { fill(slot, el('p', 'empty', 'No values.')); return; }
+    var filter = el('input', 'filter');
+    filter.type = 'search';
+    filter.autocomplete = 'off';
+    filter.spellcheck = false;
+    filter.setAttribute('autocapitalize', 'off');
+    filter.setAttribute('autocorrect', 'off');
+    filter.setAttribute('enterkeyhint', 'search');
+    filter.setAttribute('placeholder', 'Filter by name or value');
+    filter.setAttribute('aria-label', 'Filter values by name or value');
+    filter.value = '';
+    var count = el('p', 'hint count');
+    count.setAttribute('role', 'status');
+    var items = el('ul', 'rows vals');
+    var none = el('p', 'empty', 'No value matches.');
+    var rows = names.map(function (name) {
+      var item = el('li', 'val');
+      item.appendChild(el('span', 'val-name mono', name));
+      var cell = item.appendChild(el('div', 'val-v'));
+      cell.appendChild(valueNode(vars[name], item, false));
+      items.appendChild(item);
+      return { node: item, words: (name + ' ' + valueText(vars[name])).toLowerCase() };
+    });
+    function apply() {
+      var words = str(filter.value).toLowerCase().split(/\s+/).filter(Boolean), kept = 0;
+      rows.forEach(function (entry) {
+        var match = words.every(function (word) { return entry.words.indexOf(word) >= 0; });
+        entry.node.hidden = !match;
+        if (match) kept++;
+      });
+      count.textContent = words.length ? kept + ' of ' + rows.length + ' values' : rows.length + ' values';
+      none.hidden = kept > 0;
+      items.hidden = !kept;
+    }
+    filter.addEventListener('input', apply);
+    apply();
+    fill(slot, filter, count, items, none);
+  }
+
+  function opReload() {
+    if (!op.home) return;
+    live.textContent = 'Refreshing...';
+    if (op.trail.length) reloadView(op.trail[op.trail.length - 1]); else loadRegions();
+  }
+
+  tabBoard.addEventListener('click', function () { showTab(false); });
+  tabOp.addEventListener('click', function () { showTab(true); });
+  window.addEventListener('popstate', function (event) {
+    op.leaving = false;
+    var depth = event && event.state ? event.state.opDepth : null;
+    if (typeof depth === 'number' && depth < op.trail.length) cut(depth);
+  });
+
   // ---- Start ----
 
   // The certificate download is plain HTTP on the next port up, open only while a pairing code is.
@@ -839,7 +1537,7 @@
   $('refresh-icon').appendChild(glyph('refresh'));
   toastClose.appendChild(glyph('cross'));
   api('/api/session').then(function (result) {
-    if (result.ok && result.data && result.data.paired) showBoard(result.data.device, false);
+    if (result.ok && result.data && result.data.paired) { setOperator(result.data.operator === true, result.data.device); showBoard(result.data.device, false); }
     else if (result.ok || result.status === 401) showPair('');
     else showPair(errorText(result, 'The launcher answered with error ' + result.status + '.'));
   }).catch(function () {
