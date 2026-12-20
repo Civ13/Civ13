@@ -232,7 +232,7 @@ Descend until the plane skims just above the ground, then fly at **second gear o
 - **On a gentle slope or rocky ground:** where the ground under the plane differs by one height level, or there is rock or gravel under it, the plane still lands, but in a **rough landing**: it bounces down, stops dead and the airframe takes damage, which a weld repairs. A plane whose airframe is already badly torn also breaks its landing gear. Steeper ground than that is no place to land.
 - **Over water, trenches or obstacles:** the plane warns you and keeps flying so you can go round again.
 
-Where you cannot land, **Descend twice within 5 seconds** to force a crash landing. The plane comes down on the nearest clear ground with its engine off and its landing gear broken, and the crew are bruised. With no clear ground within reach the airframe breaks up and everyone aboard falls.
+Where you cannot land, **Descend twice within 5 seconds** to force a crash landing. The plane comes down on the nearest clear ground with its engine off and its landing gear broken, and the crew are bruised. With no clear ground within reach the airframe breaks up and everyone aboard falls. A plane that loses a wing or its tail section in the air comes down the same way.
 
 
 ## Instrument landing (ILS)

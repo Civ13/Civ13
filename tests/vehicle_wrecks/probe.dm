@@ -4,7 +4,7 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 12
+	maxx = 16
 	maxy = 12
 	maxz = 1
 	turf = /turf
@@ -134,10 +134,25 @@ var/wreck_runtime_error = FALSE
 	kept.wreck_since = world.realtime - week - 10
 	wreck_check(!kept.wreck_decay_check() && kept.axis == A, "a frame of a working vehicle never decays")
 
-	// Ships keep their own damage rules.
-	var/obj/structure/vehicleparts/axis/ship/S = new(locate(1, 1, 1))
-	wreck_check(!S.can_split(), "ships do not break into wrecks this way")
-	qdel(S)
+	// A boat of ship frames splits the same way, and the cut-off part floats as a wrecked boat.
+	for (var/x = 12, x <= 13, x++)
+		for (var/y = 2, y <= 6, y++)
+			locate(x, y, 1).ChangeTurf(/turf/floor/beach/water, FALSE, FALSE)
+			new /obj/structure/vehicleparts/frame/ship(locate(x, y, 1))
+	var/obj/structure/vehicleparts/axis/ship/S = new(locate(12, 6, 1))
+	var/boat_why = S.assemble(NORTH)
+	wreck_check(!boat_why && length(wreck_frames_of(S)) == 10, "a 2 by 5 boat assembles on the water ([boat_why])")
+	wreck_check(S.can_split(), "a boat of ship frames can break into wrecks")
+	wreck_destroy(12, 4)
+	wreck_destroy(13, 4)
+	var/obj/structure/vehicleparts/frame/stern = wreck_frame_at(12, 2)
+	var/obj/structure/vehicleparts/axis/boat_wreck = stern.axis
+	wreck_check(length(wreck_frames_of(S)) == 4 && istype(boat_wreck, /obj/structure/vehicleparts/axis/ship) && boat_wreck != S && boat_wreck.wreck, "the cut-off stern floats as a wrecked boat of its own ([boat_wreck])")
+
+	// Submarines keep their own damage rules.
+	var/obj/structure/vehicleparts/axis/ship/submarine/sub = new(locate(1, 1, 1))
+	wreck_check(!sub.can_split(), "submarines do not break into wrecks")
+	qdel(sub)
 
 /proc/wreck_run()
 	try

@@ -106,6 +106,7 @@
 	var/list/options = hangar.project_options()
 	aircraft_check(("Start a Twin-engine plane piece by piece" in options) && ("Start a Light plane piece by piece" in options), "the full model list is unchanged when no builder is named")
 	aircraft_fresh_roll_check(A)
+	aircraft_section_loss_checks(A)
 
 	for (var/atom/movable/part in A.components.Copy())
 		if (part != A)
@@ -206,3 +207,22 @@
 		aircraft_weight_unload(cargo)
 	A.aircraft_load(TRUE)
 	aircraft_check(A.balance_roll_factor() == 1 && A.takeoff_distance(TRUE) == level_roll, "unloading it brings back the level roll")
+
+// Wrecks (vehicle_wrecks.dm): a plane that loses a wing or its tail in the
+// air comes down; losing a fuselage section does not by itself.
+/proc/aircraft_section_loss_checks(obj/structure/vehicleparts/axis/aircraft/A)
+	var/obj/structure/vehicleparts/frame/car/aircraft/wing
+	var/obj/structure/vehicleparts/frame/car/aircraft/body
+	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in A.frames())
+		if (!wing && F.airframe_group() == "wings")
+			wing = F
+		if (!body && F.airframe_group() == "fuselage")
+			body = F
+	aircraft_check(!A.can_split(), "an aircraft never splits into wrecks")
+	A.frame_lost(wing)
+	aircraft_check(!A.airborne(), "losing a wing on the ground does nothing more")
+	A.set_flight_state(AIRCRAFT_LOW)
+	A.frame_lost(body)
+	aircraft_check(A.airborne(), "losing a fuselage section in the air does not bring it down by itself")
+	A.frame_lost(wing)
+	aircraft_check(!A.airborne() && A.currentspeed == 0, "losing a wing in the air brings the plane down")
