@@ -91,8 +91,11 @@
 	name = ""
 	icon = null
 	icon_state = null
-	plane = FLOAT_PLANE
-	layer = FLOAT_LAYER
+	// On the sky's plane, so its master cuts it to open vacuum like the stars:
+	// a vis_contents child at FLOAT_PLANE is not on its holder's plane.
+	plane = PARALLAX_PLANE
+	layer = 3.5
+	vis_flags = VIS_INHERIT_PLANE | VIS_INHERIT_LAYER
 	mouse_opacity = 0
 	// The spinning sprite it carries.
 	var/obj/screen/orbit_sky_rock_body/body
@@ -138,8 +141,11 @@
 	name = ""
 	icon = 'icons/obj/mining.dmi'
 	icon_state = "boulder1"
-	plane = FLOAT_PLANE
-	layer = FLOAT_LAYER
+	// On the sky's plane, so its master cuts it to open vacuum like the stars:
+	// a vis_contents child at FLOAT_PLANE is not on its holder's plane.
+	plane = PARALLAX_PLANE
+	layer = 3.5
+	vis_flags = VIS_INHERIT_PLANE | VIS_INHERIT_LAYER
 	mouse_opacity = 0
 	// The size it is drawn at.
 	var/scale = 1
