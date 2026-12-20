@@ -23,9 +23,15 @@ class HarnessTests(unittest.TestCase):
         new = fixed.split('/datum/effect/effect/system/smoke_spread/chem/proc/emit_cloud()\n', 1)[1].split('/datum/effect/effect/system/smoke_spread/chem/proc/spawn_owned_smoke', 1)[0].strip()
         new = new.replace('var/list/activation = system_lifetime\n', '').lstrip()
         new = re.sub(r'^\s*pending_smoke\+\+\n', '', new, flags=re.M).replace('spawn_owned_smoke(activation, ', 'spawnSmoke(')
+        # The storey a cloud fills (#9986) is checked by tests/storey_edges; strip its lines.
+        new = re.sub(r'\n\t*if \(length\(loft_pieces\) && storey_of\(A\) != smoke_storey\)\n\t*continue', '', new)
+        # Proc doc comments (///) were added after the baseline; they change no behaviour.
+        new = re.sub(r'(?m)^///[^\n]*(\n|$)', '', new).strip()
         self.assertEqual(old, new)
         anchor = '/datum/effect/effect/system/smoke_spread/chem/proc/spawnSmoke('
-        self.assertEqual(baseline.split(anchor, 1)[1], fixed.split(anchor, 1)[1])
+        fixed_tail = re.sub(r'(?m)^\tsmoke\.smoke_storey = smoke_storey\n', '', fixed.split(anchor, 1)[1])
+        fixed_tail = re.sub(r'(?m)^///[^\n]*\n', '', fixed_tail)
+        self.assertEqual(baseline.split(anchor, 1)[1], fixed_tail)
 
     def test_strict_positive(self):
         runner.verify('DONE chemical smoke ownership\nPASS chemical smoke ownership\n', 0)

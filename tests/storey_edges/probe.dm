@@ -268,6 +268,16 @@ var/storey_edges_probe_checks = 0
 	var/obj/item/stack/material/wood/porch_plank = new(locate(15, 15, 1))
 	storey_edges_probe_assert(storey_covered(porch_plank) && !storey_covered(locate(15, 15, 1)), "covered_asks_things_not_turfs")
 
+	// Round 5: someone on the landing over a doorway does not hold the door below open.
+	storey_edges_probe_floor(locate(17, 17, 1), 1)
+	var/obj/structure/simple_door/key_door/anyone/porch_door = new(locate(17, 17, 1), "wood")
+	storey_edges_probe_assert(storey_of(porch_door) == 0 && !porch_door.door_doorway_blocked(), "empty_doorway_shuts")
+	var/mob/living/human/storey_edges_probe/landing = storey_edges_probe_actor(17, 17)
+	landing.loft_board(loft_at(locate(17, 17, 1), 1))
+	storey_edges_probe_assert(storey_of(landing) == 1 && !porch_door.door_doorway_blocked(), "landing_person_not_in_doorway")
+	storey_edges_probe_actor(17, 17)
+	storey_edges_probe_assert(porch_door.door_doorway_blocked(), "ground_person_blocks_doorway")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
