@@ -6409,6 +6409,7 @@
 "/mob/living/simple_animal:npc_subtile_take_pulse": ["turf/destination, direction", "Consumes the armed pulse for a move to destination in direction. Returns the pulse, or null when it does not match."],
 "/mob/living/simple_animal:npc_subtile_watched": ["", "Returns TRUE when a player is within 12 tiles on the same level. The answer is cached for 20 ticks."],
 "/mob/living/simple_animal:npc_subtile_wild_period": ["mode, interval", "Returns the interval to use for wandering movement in the given mode. Returns interval unchanged by default."],
+"/mob/living/simple_animal:npc_tile_step_moved": ["atom/from", "After a plain Move from from: draws it as a slide when it was one whole-tile step."],
 "/mob/living/simple_animal:npc_tile_step_slide": ["dx, dy", "Draws a whole-tile step of dx, dy pixels, paced by the time since the last one."],
 "/mob/living/simple_animal:on_demand_claimed": ["", "Returns TRUE when this animal is no longer a transient spawn, for example when tamed, named or held."],
 "/mob/living/simple_animal:on_demand_inherit_transient": ["", "Makes this animal transient when a transient animal of the same species stands on its tile."],
