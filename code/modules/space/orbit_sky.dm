@@ -34,14 +34,14 @@
 //   whatever the mask held: the first try carried only the vacuum outward
 //   and the pane stayed black.
 //
-// So a client with a sky also holds images on every edge turf of its plane
-// that carry both outward (orbit_sky_edge_images()): black on SPACE_PLANE for
-// the mask, and on the light-only plane the cell a lighting overlay draws
-// over open ground no lamp reaches, so the sky past the edge has the daylight
-// of the vacuum beside it (orbit_sky_edge_relight() keeps it). Both turn with
-// the map where the map turns and move with their turf in the same frame. A
-// client whose sky is off gets neither and sees the black that was there
-// before. They are client images: nothing is put on the map and nothing is saved.
+// So a client with a sky holds images on the edge turfs near its eye
+// (orbit_sky_edge_images_near(), none out in open space) that carry the
+// vacuum's black outward on SPACE_PLANE for the mask, and the sky's vacuum
+// light (/obj/screen/orbit_sky/vacuum_light), cut to that mask, gives the
+// vacuum and the part past an edge their light on the light-only plane. The
+// images turn with the map where the map turns and move with their turf in
+// the same frame. They are client images: nothing is put on the map and
+// nothing is saved.
 //
 // The world below is the limb's sprite with its body carried on under it: the
 // limb sprite ends 162 px under the limb's top, which a wide view turned to its
@@ -67,6 +67,8 @@
 #define ORBIT_SKY_DRIFT_MIN 1      // Pixels per second under which no drift is shown.
 #define ORBIT_SKY_SPLIT 90         // A turn longer than this many degrees goes by way of its middle.
 #define ORBIT_SKY_EDGE_REACH 40    // Tiles the vacuum is carried past the edge of a plane: more than half of any view.
+#define ORBIT_SKY_EDGE_NEAR 40     // Tiles from the eye within which edge turfs are given: past half the diagonal of the widest grown view.
+#define ORBIT_SKY_EDGE_STEP 8      // Tiles the eye moves before the edge images it is given are worked out again.
 
 /client/var/tmp/datum/orbit_sky/orbit_sky = null
 
@@ -273,12 +275,10 @@
 		out += list(list(dx, dy))
 	return out
 
-// "[z]:[world.maxx]x[world.maxy]" -> the images of that plane's edges. Made when a client first has a sky there.
+// "[z]:[world.maxx]x[world.maxy]" -> the images of that plane's edges, by edge turf. Made when a client first comes near an edge there.
 var/global/list/orbit_sky_edges = null
-// The light the edges' light cells were last given, as text (orbit_sky_edge_relight()).
-var/global/orbit_sky_edge_lit = null
 
-/// Returns the cell the light-only plane holds over open vacuum that no lamp reaches, as the colour matrix a lighting overlay has there (daylight in its constant row, or left to the plane master where the client adds daylight), or null where lighting has no light-only plane.
+/// Returns the cell the light-only plane holds over open vacuum (vacuum_light), as a colour matrix that turns whatever covers a pixel into it: no light of its own, the daylight where the client does not add it itself (the plane master does where it does, plane_master.dm), and full alpha. Null where lighting has no light-only plane.
 /proc/orbit_sky_edge_light()
 	#ifdef OPENDREAM
 	return null
@@ -300,62 +300,72 @@ var/global/orbit_sky_edge_lit = null
 	#endif
 	#endif
 
-/// Returns one image that carries an edge turf's plane outward on the side (dx, dy): the vacuum's black on SPACE_PLANE, or with light (a colour matrix, orbit_sky_edge_light()) the cell of the light-only plane. The mouse passes through both.
-/proc/orbit_sky_edge_image(turf/T, dx, dy, list/light = null)
+/// Returns one image that carries an edge turf's vacuum outward on the side (dx, dy): black on SPACE_PLANE, so the sky's mask goes on past the edge. The mouse passes through it.
+/proc/orbit_sky_edge_image(turf/T, dx, dy)
 	var/image/I = image('icons/effects/effects.dmi', T, "white")
-	if (light)
-		I.plane = LIGHTING_MASK_PLANE
-		I.layer = 13 // The lighting overlays' own.
-		I.blend_mode = BLEND_OVERLAY
-		I.color = light
-	else
-		I.plane = SPACE_PLANE
-		I.color = "#000000"
+	I.plane = SPACE_PLANE
+	I.color = "#000000"
 	I.mouse_opacity = 0
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA
 	I.transform = orbit_sky_edge_matrix(dx, dy)
 	return I
 
-/// Returns the images that carry plane z past its edges, for a client's images: over each edge turf the vacuum's black on SPACE_PLANE and, where lighting has a light-only plane, a cell of daylight on it.
-/proc/orbit_sky_edge_images(z)
+/// Returns plane z's edge turfs, each with the images that carry it outward (orbit_sky_edge_image()), made once a plane.
+/proc/orbit_sky_edge_table(z)
 	if (!isnum(z) || z < 1 || z > world.maxz)
 		return null
 	if (!orbit_sky_edges)
 		orbit_sky_edges = list()
 	var/key = "[z]:[world.maxx]x[world.maxy]"
-	var/list/out = orbit_sky_edges[key]
-	if (out)
-		return out
-	out = list()
-	var/list/light = orbit_sky_edge_light()
+	var/list/table = orbit_sky_edges[key]
+	if (table)
+		return table
+	table = list()
 	var/list/turfs = block(locate(1, 1, z), locate(world.maxx, 1, z)) | block(locate(1, world.maxy, z), locate(world.maxx, world.maxy, z)) | block(locate(1, 1, z), locate(1, world.maxy, z)) | block(locate(world.maxx, 1, z), locate(world.maxx, world.maxy, z))
 	for (var/turf/T in turfs)
+		var/list/mine = list()
 		for (var/list/side in orbit_sky_edge_sides(T))
-			out += orbit_sky_edge_image(T, side[1], side[2])
-			if (light)
-				out += orbit_sky_edge_image(T, side[1], side[2], light)
-	orbit_sky_edges[key] = out
-	if (light && isnull(orbit_sky_edge_lit))
-		orbit_sky_edge_lit = jointext(light, ",")
+			mine += orbit_sky_edge_image(T, side[1], side[2])
+		table[T] = mine
+	orbit_sky_edges[key] = table
+	return table
+
+/// Returns every image that carries plane z past its edges.
+/proc/orbit_sky_edge_images(z)
+	var/list/table = orbit_sky_edge_table(z)
+	if (!table)
+		return null
+	var/list/out = list()
+	for (var/turf/T in table)
+		out += table[T]
 	return out
 
-/// Gives every edge's light cells the daylight of now, when it is another one than they have. Returns how many images were given it.
-/proc/orbit_sky_edge_relight()
-	. = 0
-	if (!orbit_sky_edges)
-		return
-	var/list/light = orbit_sky_edge_light()
-	if (!light)
-		return
-	var/now = jointext(light, ",")
-	if (now == orbit_sky_edge_lit)
-		return
-	orbit_sky_edge_lit = now
-	for (var/key in orbit_sky_edges)
-		for (var/image/I in orbit_sky_edges[key])
-			if (I.plane == LIGHTING_MASK_PLANE)
-				I.color = light
-				.++
+/// Returns the images of the edge turfs within reach tiles of turf at, each way: all a view centred there can show past the edge. Empty out in open space, which is nearly everywhere on a 2000-tile plane.
+/proc/orbit_sky_edge_images_near(turf/at, reach = ORBIT_SKY_EDGE_NEAR)
+	var/list/out = list()
+	if (!at)
+		return out
+	var/x1 = max(1, at.x - reach)
+	var/x2 = min(world.maxx, at.x + reach)
+	var/y1 = max(1, at.y - reach)
+	var/y2 = min(world.maxy, at.y + reach)
+	if (x1 > 1 && y1 > 1 && x2 < world.maxx && y2 < world.maxy)
+		return out
+	var/list/table = orbit_sky_edge_table(at.z)
+	if (!table)
+		return out
+	var/list/turfs = list()
+	if (y1 == 1)
+		turfs |= block(locate(x1, 1, at.z), locate(x2, 1, at.z))
+	if (y2 == world.maxy)
+		turfs |= block(locate(x1, world.maxy, at.z), locate(x2, world.maxy, at.z))
+	if (x1 == 1)
+		turfs |= block(locate(1, y1, at.z), locate(1, y2, at.z))
+	if (x2 == world.maxx)
+		turfs |= block(locate(world.maxx, y1, at.z), locate(world.maxx, y2, at.z))
+	for (var/turf/T in turfs)
+		out += table[T]
+	return out
 
 /// Returns the tiles of border the client adds east and north of view for an icon of w by h pixels at screen_loc loc, as list(east, north). A border makes the map larger than the view, and a map stretched to fit is then drawn smaller and off the middle. The client counts whole tiles and the icon's own size: pixel offsets and transforms are left out (DM reference, "HUD / screen objects", "Outside the map").
 /proc/orbit_sky_spill(loc, w, h, view)
@@ -454,9 +464,9 @@ var/global/orbit_sky_edge_lit = null
 	var/sunlit = null
 	var/view = null
 	var/compass_on = FALSE
-	// The images that carry vacuum past the edges of the owner's plane (orbit_sky_edge_images()), and the plane.
+	// The images that carry vacuum past the edges near the owner's eye (orbit_sky_edge_images_near()), and where the eye was.
 	var/list/edges = null
-	var/edges_z = 0
+	var/edges_key = null
 
 /datum/orbit_sky/New(client/C)
 	..()
@@ -579,18 +589,18 @@ var/global/orbit_sky_edge_lit = null
 	else
 		owner.screen -= compass_parts()
 
-/// Gives the owner the vacuum past the edges of the plane their eye is on, and takes back another plane's.
+/// Gives the owner the images that carry the vacuum past the edges near their eye (none out in open space), worked out again when the eye has moved ORBIT_SKY_EDGE_STEP tiles.
 /datum/orbit_sky/proc/show_edges()
 	if (!owner)
 		return
 	var/turf/at = get_turf(owner.eye)
-	var/z = at ? at.z : 0
-	var/list/want = z ? orbit_sky_edge_images(z) : null
-	if (want != edges)
+	var/key = at ? "[at.z]:[round(at.x / ORBIT_SKY_EDGE_STEP)]:[round(at.y / ORBIT_SKY_EDGE_STEP)]" : null
+	if (key != edges_key)
+		var/list/want = at ? orbit_sky_edge_images_near(at, ORBIT_SKY_EDGE_NEAR) : null
 		if (edges)
 			owner.images -= edges
-		edges = want
-		edges_z = z
+		edges = length(want) ? want : null
+		edges_key = key
 		if (edges)
 			owner.images += edges
 	else if (edges && edges.len && !(edges[1] in owner.images))
@@ -604,7 +614,7 @@ var/global/orbit_sky_edge_lit = null
 		if (edges)
 			owner.images -= edges
 	edges = null
-	edges_z = 0
+	edges_key = null
 
 // ---------------------------------------------------------------- upkeep
 
@@ -628,8 +638,10 @@ var/global/orbit_sky_edge_lit = null
 /client/proc/orbit_sky_update(sunlit, time = ORBIT_SKY_INTERVAL)
 	// PROTOTYPE: a map turn that is gone leaves no grown view or fixed zoom behind (orbit_map_turn.dm).
 	orbit_map_turn_tidy()
-	// The sky is laid out for the view the player sees: the map turn prototype may hold a larger one (mob_view.dm).
-	orbit_sky = orbit_sky_step(orbit_sky, src, mob, shown_view(), sunlit, is_preference_enabled(/datum/client_preference/orbit_sky), time)
+	// The sky is laid out for the view the player sees: the map turn prototype may hold a larger one (mob_view.dm),
+	// and then the pane may show more than that view when it is wider than the view stretched to fit.
+	var/sky_view = (orbit_map_turn && !QDELETED(orbit_map_turn)) ? orbit_map_turn.seen_view() : null
+	orbit_sky = orbit_sky_step(orbit_sky, src, mob, sky_view ? sky_view : shown_view(), sunlit, is_preference_enabled(/datum/client_preference/orbit_sky), time)
 	// PROTOTYPE, off unless a debug verb made it: the map turns with the sky (orbit_map_turn.dm).
 	orbit_map_turn_update(time)
 
@@ -643,7 +655,6 @@ var/global/orbit_sky_edge_lit = null
 	if (!orbit_world())
 		return
 	var/sunlit = orbit_sunlit()
-	orbit_sky_edge_relight()
 	for (var/client/C in clients)
 		C.orbit_sky_update(sunlit)
 
@@ -661,3 +672,5 @@ var/global/orbit_sky_edge_lit = null
 #undef ORBIT_SKY_DRIFT_MIN
 #undef ORBIT_SKY_SPLIT
 #undef ORBIT_SKY_EDGE_REACH
+#undef ORBIT_SKY_EDGE_NEAR
+#undef ORBIT_SKY_EDGE_STEP

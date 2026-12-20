@@ -15,7 +15,10 @@
 //
 // Open vacuum has no dynamic lighting (lighting_never): the sky
 // (orbit_sky.dm) draws it, and a million lit vacuum tiles would cost about
-// 500 MB and three minutes of startup on a 32-bit server.
+// 500 MB and three minutes of startup on a 32-bit server. Its light comes from
+// the sky's vacuum light on the light-only plane instead
+// (/obj/screen/orbit_sky/vacuum_light, orbit_sky.dm); without it the
+// light-only plane drew all of open space black.
 //
 // The level saves sparsely against vacuum (sparse kind "orbit",
 // persistence/functions.dm). The registry is an ordinary saved object in
