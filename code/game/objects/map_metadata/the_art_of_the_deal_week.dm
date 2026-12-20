@@ -128,10 +128,7 @@
 	to_chat(world, "<font size=3 color='yellow'><b>[aotd_day_name(week_day)], 9 AM. The market is open.</b></font>")
 	if (week_day == 1)
 		spawn_disks(FALSE)
-		for (var/company in aotd_companies())
-			for (var/obj/structure/closet/safe/SF in aotd_company_safes(company))
-				aotd_pay_dollars(SF.opened ? SF.loc : SF, AOTD_OPENING_CAPITAL)
-				break
+		season_monday(AOTD_OPENING_CAPITAL)
 	send_mission()
 	addtimer(CALLBACK(src, PROC_REF(close_day)), AOTD_DAY_LENGTH)
 
@@ -181,7 +178,7 @@
 		to_chat(world, SPAN_NOTICE("<font size=3>The Sheriff's Office held the county with [police_score()] points.</font>"))
 	else
 		to_chat(world, SPAN_WARNING("<font size=3>The Sheriff's Office lost the county: [police_score()] of the [police_target()] points it needed.</font>"))
-	announce_rich_list()
+	season_friday(announce_rich_list())
 	win_condition_spam_check = TRUE
 	ticker.finished = TRUE
 
@@ -208,12 +205,13 @@
 		for (var/obj/item/weapon/disk/D in list(real, fake))
 			D.mission_buyer = buyer
 			D.mission_value = value
+			track_mission_disk(D)
 		return
 
 /// Transaction: one company holds a disk another company will pay for.
 /obj/map_metadata/art_of_the_deal/proc/mission_transaction()
 	mission_serial++
-	var/list/companies = shuffle(aotd_companies())
+	var/list/companies = mission_companies(2)
 	var/seller = companies[1]
 	var/buyer = companies[2]
 	var/value = rand(4, 8) * 100
@@ -227,7 +225,7 @@
 	if (!delivery_locations.len)
 		mission_transaction()
 		return
-	var/list/companies = shuffle(aotd_companies())
+	var/list/companies = mission_companies(1)
 	var/recipient = companies[1]
 	var/owner = companies[2]
 	var/rival = companies[3]
@@ -241,6 +239,7 @@
 	var/value = rand(6, 10) * 100
 	D.mission_buyer = recipient
 	D.mission_value = value
+	track_mission_disk(D)
 	var/where = "the [spot[4]] [spot[1]] postbox ([spot[2]],[spot[3]])"
 	aotd_mail_company(recipient, "Acquisition", "A courier left a [colour] disk for you at [where]. Get it into one of your computers for $[value] and [value] points. Word may have got out.")
 	aotd_mail_company(rival, "Rumour", "A courier dropped a [colour] disk for [recipient] at [where]. It is worth $[value] to them.", "friend@monkeysoft.ug")
@@ -389,7 +388,7 @@
 		if (entry[5] == "bank" && (entry[1] in aotd_companies()))
 			entry[4] = aotd_share_price(entry[1]) * 4
 
-/// Names the five richest people: bank account, cash carried and shares held.
+/// Names the five richest people: bank account, cash carried and shares held. Returns real name -> dollars.
 /obj/map_metadata/art_of_the_deal/proc/announce_rich_list()
 	var/list/worth = list()
 	for (var/mob/living/human/H in player_list)
@@ -404,8 +403,9 @@
 				total += entry[4] / 4
 		if (total > 0)
 			worth[H.real_name] = round(total)
+	var/list/everyone = worth.Copy()
 	if (!worth.len)
-		return
+		return everyone
 	var/list/lines = list("<font size=3 color='yellow'><b>The richest people this week:</b></font>")
 	for (var/n = 1, n <= 5 && worth.len, n++)
 		var/top = null
@@ -415,6 +415,7 @@
 		lines += "<font color='yellow'>[n]. [top]: $[worth[top]]</font>"
 		worth -= top
 	to_chat(world, jointext(lines, "<br>"))
+	return everyone
 
 #undef AOTD_DAY_LENGTH
 #undef AOTD_MISSION_GAP

@@ -844,6 +844,7 @@
 #include "code\game\objects\map_metadata\teutoburg.dm"
 #include "code\game\objects\map_metadata\the_art_of_the_deal.dm"
 #include "code\game\objects\map_metadata\the_art_of_the_deal_items.dm"
+#include "code\game\objects\map_metadata\the_art_of_the_deal_season.dm"
 #include "code\game\objects\map_metadata\the_art_of_the_deal_week.dm"
 #include "code\game\objects\map_metadata\tribes.dm"
 #include "code\game\objects\map_metadata\tsaritsyn.dm"

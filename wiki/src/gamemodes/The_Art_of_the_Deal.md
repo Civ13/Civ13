@@ -49,6 +49,30 @@ and starts once the grace wall comes down.
 
 A company's worth is the money in its safe plus its points.
 
+## Seasons
+
+Four weeks make a season. Cash, gear, shares and jobs still start fresh every
+week, so you can join at any point and play on equal terms. What carries over:
+
+- **Season table.** At Friday's close the most valuable company scores 4
+  season points, then 3, 2 and 1. After the fourth week the company with the
+  most points wins the season, the three best weeks by personal worth are
+  named, and a new season starts.
+- **Catch-up capital.** On Monday the season leader opens with the usual
+  $2,000. Second place gets 10% more, third 15% and last 20%.
+- **Heat on the leader.** The Sheriff's Office starts each week with a search
+  warrant for the season leader's HQ.
+- **A head start for last place.** The first deal mission of each day pays
+  out to the company last on the season table.
+- **Unfinished deals.** Up to six mission disks still unclaimed on Friday come
+  back in the owners' vaults on Monday, and both companies get an e-mail.
+- **Wanted list.** Anyone with an open arrest warrant on Friday is wanted
+  again when they join next week. That warrant lasts the week and does not
+  carry over a second time.
+- **Your career.** The **Career** verb (IC tab) shows your weeks worked, deals
+  closed, best week, best week this season, and how often your own company
+  killed you, plus the season table.
+
 ## Companies
 
 ### The HQ
