@@ -153,9 +153,7 @@ var/naval_runtime_error = FALSE
 	naval_check(course_turned(rail), "her gunwale turns with the floor, so her rails meet at the corners")
 	var/matrix/CM = cargo.transform
 	naval_check(course_turned(cargo) && abs(sqrt(CM.a * CM.a + CM.d * CM.d) - 2) < 0.001, "things on deck turn with her and keep their own size")
-	// A sailor is carried round with the deck but stands upright on it.
-	var/list/sailor_drawn = P.course_drawn ? P.course_drawn[sailor] : null
-	naval_check(sailor_drawn && (sailor.pixel_x || sailor.pixel_y) && !course_turned(sailor), "a sailor on her deck is carried round with it, standing upright ([sailor.pixel_x],[sailor.pixel_y])")
+	naval_check(vehicle_deck_lean(sailor) == P.course_tilt && course_turned(sailor), "a sailor on her deck leans with it ([vehicle_deck_lean(sailor)])")
 	for (var/i = 1 to 160)
 		P.offset_tick()
 		if (P.turning_to)
@@ -167,7 +165,7 @@ var/naval_runtime_error = FALSE
 	naval_check(!course_turned(rail) && !rail.pixel_x && !rail.pixel_y, "squared, her gunwale is drawn square again")
 	CM = cargo.transform
 	naval_check(!course_turned(cargo) && CM.a == 2 && CM.e == 2 && !cargo.pixel_x && !cargo.pixel_y, "squared, things on deck go back to how they were drawn")
-	naval_check(!sailor.pixel_x && !sailor.pixel_y && !course_turned(sailor), "squared, the sailor stands on his tile again")
+	naval_check(!vehicle_deck_lean(sailor) && !course_turned(sailor), "squared, the sailor stands square again")
 	qdel(rail)
 	qdel(cargo)
 	qdel(sailor)

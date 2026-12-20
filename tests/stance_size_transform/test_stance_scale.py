@@ -60,8 +60,14 @@ class StanceTransformTest(unittest.TestCase):
             '\t\tM.Translate(0, 16*(size_multiplier-1))\n',
             body,
         )
-        # People stand upright on a deck drawn turned: nothing else turns the body.
-        self.assertIn('\t\tM.Translate(0, 16*(size_multiplier-1))\n\treturn M\n', body)
+        # A deck lean (craft/vehicle_free_steer_frame.dm) is the only other change, and only while there is one.
+        self.assertIn(
+            '\tvar/lean = vehicle_deck_lean(src)\n'
+            '\tif (lean)\n'
+            '\t\tM.Turn(lean)\n'
+            '\treturn M\n',
+            body,
+        )
 
     def test_prone_west_turn_matches_crawl(self):
         # Prone bodies show their back (NORTH) and turn toward the head side;
