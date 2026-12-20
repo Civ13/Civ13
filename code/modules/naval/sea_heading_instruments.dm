@@ -100,7 +100,7 @@
 		return
 	var/guide = sea_sky_guide()
 	to_chat(src, SPAN_NOTICE("You look up for [guide]..."))
-	if (!do_after(src, 30, src))
+	if (!sea_wait_aboard(src, 30, src))
 		return
 	problem = sea_sky_problem(src)
 	if (problem)
@@ -186,7 +186,7 @@
 		to_chat(user, SPAN_WARNING("You need to be aboard a vessel to stream the log."))
 		return
 	to_chat(user, SPAN_NOTICE("You pay out the log astern and count the knots..."))
-	if (!do_after(user, 30, src))
+	if (!sea_wait_aboard(user, 30, src))
 		return
 	var/list/reading = sea_log_reading(user)
 	var/bow = sea_bow_under(user)
@@ -261,7 +261,7 @@ var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 
 /obj/item/navigation_instrument/direction_finder/attack_self(mob/user)
 	to_chat(user, SPAN_NOTICE("You swing the loop round, listening for the stations to fade..."))
-	if (!do_after(user, 40, src))
+	if (!sea_wait_aboard(user, 40, src))
 		return
 	var/turf/T = get_turf(user)
 	var/list/found = sea_radio_bearings(T)
@@ -287,3 +287,25 @@ var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 #undef SEA_SKY_ERROR
 #undef SEA_RDF_RANGE
 #undef SEA_RDF_HEARD
+
+// A navigator standing on a deck under way is carried by it: the wait asks
+// only that they keep their place on the deck (craft/vehicle_offset.dm),
+// checked all through it, so a walk away and back still breaks it off. A
+// quarter turn of the vessel under them breaks it off too.
+/// Waits delay for user at target as do_after does, letting a moving deck carry them. Returns TRUE when it was not interrupted.
+/proc/sea_wait_aboard(mob/user, delay, atom/target)
+	var/list/place = vehicle_offset_deck_place(user)
+	if (!place)
+		return do_after(user, delay, target)
+	// The deck moves the user's own tile, so the user is not also the thing to watch.
+	if (target == user)
+		target = null
+	var/datum/progressbar/bar = new(user, delay, target || user)
+	var/start = world.time
+	. = TRUE
+	while (world.time < start + delay)
+		if (!do_after(user, 1, target, progress = FALSE, can_move = TRUE) || !vehicle_offset_deck_still(user, place))
+			. = FALSE
+			break
+		bar.update(world.time - start)
+	qdel(bar)
