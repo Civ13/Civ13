@@ -57,11 +57,18 @@
 // rebuilds every floor once after the batch, from its final neighbours.
 var/global/floor_icon_updates_deferred = TRUE
 
+// TRUE for a floor whose bare look (make_plating) is already its whole look,
+// such as orbit vacuum: the deferred refresh skips it unless something was
+// laid on it.
+/turf/floor/var/floor_icon_settled = FALSE
+
 /// Updates the icons of floors on level z, or all levels if z is 0, optionally yielding to the server.
 /proc/refresh_deferred_floor_icons(z = 0, yield = FALSE)
 	var/count = 0
 	for (var/level = (z ? z : 1), level <= (z ? z : world.maxz), level++)
 		for (var/turf/floor/F in block(locate(1, 1, level), locate(world.maxx, world.maxy, level)))
+			if (F.floor_icon_settled && !F.decals && !F.overlays.len && F.icon_state == F.base_icon_state)
+				continue
 			F.update_icon()
 			count++
 			if (yield && (count % 4096 == 0) && world.tick_usage > 80)

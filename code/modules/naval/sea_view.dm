@@ -343,9 +343,10 @@
 	clicks = "client"
 	centre = "middle"
 	tell = FALSE
+	var/swing_until = 0 // world.time the swing of her quarter turn is drawn until; the view swings with it and is not redrawn over it.
 
 /datum/orbit_map_turn/sea/update(time = 0)
-	if (!owner)
+	if (!owner || world.time < swing_until)
 		return
 	var/mob/M = owner.mob
 	var/want = 0
@@ -368,6 +369,25 @@
 		wait_time = null
 	draw(M, want, time)
 	fit_view()
+
+/// The vessel under this client turned a quarter, angle degrees anticlockwise, and is drawn swinging round for time: the view turns its quarter at once, so the map is drawn turned back by the same and swings round with her.
+/client/proc/sea_view_swing(angle, time)
+	if (!angle || time <= 0 || !camera_align_applies(mob) || !camera_vehicle_at(mob))
+		return
+	camera_align_update()
+	var/datum/orbit_map_turn/sea/turn_now = orbit_map_turn
+	if (!istype(turn_now))
+		return
+	turn_now.swing(mob, angle, time, -sea_vessel_tilt(camera_vehicle_at(mob)))
+
+/// Draws the map swinging round with her over time, through angle degrees anticlockwise, to end turned to degrees clockwise, for M's screen, and holds off redrawing it until the swing ends.
+/datum/orbit_map_turn/sea/proc/swing(mob/M, angle, time, end = 0)
+	// She is drawn where the old view showed her at first: the map starts the swing's angle back from where it ends.
+	swing_until = 0
+	draw(M, end - angle, 0)
+	draw(M, end, time)
+	swing_until = world.time + time
+	addtimer(CALLBACK(src, PROC_REF(update), 0), time + world.tick_lag)
 
 /// Keeps this client's between-quarters map turn: made aboard a vessel under the camera rule, dropped once off her and square.
 /client/proc/sea_map_turn_update()

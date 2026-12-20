@@ -33,10 +33,9 @@
 	wall_mountable = TRUE
 	wall_fixture = TRUE
 	var/tmp/smoking = FALSE
-	var/tmp/smoke_seconds = 0
 
 /obj/structure/chimney/persistence_runtime_var(key)
-	return key == "smoking" || key == "smoke_seconds" || ..()
+	return key == "smoking" || ..()
 
 /obj/structure/chimney/New()
 	..()
@@ -47,7 +46,7 @@
 	chimney_refresh_column()
 
 /obj/structure/chimney/Destroy()
-	processing_objects -= src
+	object_wake_cancel(src)
 	var/turf/T = get_turf(src)
 	var/storey = storey_of_own(src)
 	var/datum/carrier = storey_heat_carrier(src)
@@ -148,14 +147,15 @@
 		return T
 	return null
 
-/// Updates whether this chimney is smoking and registers it for processing if it is the top one.
+/// Updates whether this chimney is smoking; the top one looks at the fire again every few seconds (object_wake.dm).
 /obj/structure/chimney/proc/chimney_refresh()
 	chimney_match_below()
 	if (is_top())
-		processing_objects |= src
+		if (!object_wake_filed(src))
+			object_wake_at(src, world.time + CHIMNEY_SMOKE_CHECK SECONDS)
 		smoking = chimney_heat() > 0
 	else
-		processing_objects -= src
+		object_wake_cancel(src)
 		smoking = FALSE
 	update_icon()
 
@@ -216,18 +216,14 @@
 			. = max(., C.chimney_heat())
 
 /// The top of a stack smokes while a fire burns below; it looks every few seconds.
-/obj/structure/chimney/process_interval(configured_seconds = 2)
+/obj/structure/chimney/deadline_wake()
 	if (QDELETED(src) || !is_top())
-		processing_objects -= src
-		return PROCESS_KILL
-	smoke_seconds += max(0, configured_seconds)
-	if (smoke_seconds < CHIMNEY_SMOKE_CHECK)
 		return
-	smoke_seconds = 0
 	var/now = chimney_heat() > 0
 	if (now != smoking)
 		smoking = now
 		update_icon()
+	object_wake_at(src, world.time + CHIMNEY_SMOKE_CHECK SECONDS)
 
 /obj/structure/chimney/examine(mob/user, distance = -1)
 	..()

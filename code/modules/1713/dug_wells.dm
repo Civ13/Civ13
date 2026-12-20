@@ -267,6 +267,7 @@
 /obj/structure/sink/proc/dug_drink(mob/living/human/H, water_before)
 	if (dug_depth && istype(H) && H.water > water_before)
 		volume = max(0, volume - WELL_DRINK_VOLUME)
+		sink_wake()
 		update_icon()
 
 // ---- digging -------------------------------------------------------------------
@@ -542,6 +543,7 @@
 /obj/structure/sink/well/proc/well_begin_scraping()
 	volume = 0
 	well_bailed_for_cleanup = TRUE
+	sink_wake()
 	update_icon()
 
 // End the drain even on interruption. Only a complete scrape with no ongoing
@@ -1140,6 +1142,7 @@
 	else
 		RG.reagents.add_reagent(watertype, amount - brine_salt)
 	W.volume -= amount
+	W.sink_wake()
 	W.update_icon()
 	if (treated > 0 && operator)
 		to_chat(operator, SPAN_NOTICE("The filter reduces fecal fouling in [round(treated, 0.1)] units of the draw. Boil the water before drinking."))

@@ -99,7 +99,12 @@
 			to_chat(user, SPAN_WARNING("The rock under the grit is solid. Only the ore veins are worth working."))
 			return
 		user.visible_message(SPAN_NOTICE("[user] starts chipping at the vein of [orbit_rock_vein_name(vein)]."))
-		if (!do_after(user, ORBIT_ROCK_MINE_DELAY, src))
+		playsound(src, 'sound/effects/pickaxe.ogg', 100, TRUE)
+		var/datum/resource_work_animation/work_animation = user.prepare_resource_work_animation(C, src, ORBIT_ROCK_MINE_DELAY)
+		var/done = do_after(user, ORBIT_ROCK_MINE_DELAY, src)
+		if (work_animation)
+			work_animation.stop()
+		if (!done)
 			return
 		var/got = mine_vein(get_turf(user))
 		to_chat(user, got ? SPAN_NOTICE("You break off [got].") : SPAN_WARNING("Nothing comes loose."))

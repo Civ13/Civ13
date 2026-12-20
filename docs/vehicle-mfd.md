@@ -85,7 +85,7 @@ display of M shows. It returns null when the window opened, or a refusal.
   what stops a dive. The pilot has the keys to dive, surface, dock and
   launch; anyone aboard works the lamps and the sonar. Every key goes
   through the same procs as the Submersible verbs. No keyboard.
-- Aircraft: FLIGHT, ILS and AUTO (helicopters FLIGHT and ILS), see below.
+- Aircraft: FLIGHT, ILS, AUTO and TRAFFIC (helicopters FLIGHT, ILS and TRAFFIC), see below.
 - Airships (kind `airship`, `code/modules/naval/air_hull_mfd.dm`): HELM and
   GAS, opened from "Helm displays" in the helm menu of a commissioned
   airship. HELM gives the helm menu's own orders (telegraph, headings, cast
@@ -132,6 +132,26 @@ to watch. Only the pilot at the controls, with the key, works them.
   SET PLAN sets it (`flight_plan_apply()`), and a plan the tank will not
   cover needs SET ANYWAY, as the menu asks twice. CANCEL drops the plan and
   approach mode.
+- TRAFFIC (`aircraft_traffic.dm`): the aircraft in the air within 40 tiles
+  that answer her transponder, north up, each with its name, type, heading
+  and levels above or below her (`traffic_contacts()`). She needs a
+  transponder of her own; aircraft without one show only as rings while a
+  running radar station has her in range and passes them on. One within 12
+  tiles and 3 levels of her height is TRAFFIC NEAR, within 5 tiles and 1
+  level TRAFFIC CLOSE; both also show among the FLIGHT page's warnings and
+  are reckoned from every contact, not only the 12 listed. A ring has no
+  height, so one within 12 tiles is TRAFFIC NEAR at any height and never
+  TRAFFIC CLOSE. The
+  TOWER box holds the last call from a control tower console
+  (`control_tower.dm`) and the pilot's answers: WILCO, UNABLE, SAY AGAIN and
+  REQ LAND (`traffic_answer()`). The first three answer a standing call and
+  go to the console that made it; a call stands until that console goes
+  dark. REQ LAND also goes to any console that has her on its picture.
+
+  ![The TRAFFIC page with near traffic, a far jet, an unidentified aircraft and a tower call](assets/aircraft-traffic-page.png)
+
+  The picture is the game's page drawn by Chromium from the reading
+  `tests/aircraft/radar_scope_scene.dm` writes, not Dream Seeker.
 
 The ILS menu and the flight plan menu still work as before and share these
 procs.

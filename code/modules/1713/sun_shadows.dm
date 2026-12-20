@@ -153,8 +153,6 @@ var/global/list/sun_tint_cache = list()
 #define SUN_TREE_SHADOW_LAYER 2.036
 // The shadow sprite's size in pixels.
 #define SUN_TREE_SHADOW_SPRITE 64
-// A shadow is never longer than this many times the tree's height.
-#define SUN_TREE_SHADOW_MAX 2.2
 // The pool's width is the tree's height times this, up to the cap in tiles.
 #define SUN_TREE_POOL_WIDTH 0.85
 #define SUN_TREE_POOL_MAX 1.7
@@ -478,7 +476,6 @@ var/global/list/sun_silhouette_fits = null
 #undef SUN_MIN_ELEVATION
 #undef SUN_TREE_SHADOW_LAYER
 #undef SUN_TREE_SHADOW_SPRITE
-#undef SUN_TREE_SHADOW_MAX
 #undef SUN_TREE_POOL_WIDTH
 #undef SUN_TREE_POOL_MAX
 #undef SUN_TREE_POOL_SHIFT

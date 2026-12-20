@@ -313,8 +313,8 @@ var/global/list/craft_glide_holder = null
 		if (QDELETED(M))
 			continue
 		turn_dirs[M] = M.dir
-		if (craft_glides_natively(M))
-			glide_hold(glide_was, M, world.icon_size)
+		// Everything is held, frames under way off the tile grid too: the swing draws the move, and a native glide on top would split the deck for a frame or two.
+		glide_hold(glide_was, M, world.icon_size)
 
 // After do_matrix(): was_at maps each thing carried to the tile it left. The
 // turn is shown swinging round instead of snapping: the whole vehicle is
@@ -326,7 +326,11 @@ var/global/list/craft_glide_holder = null
 	var/time = glide_turn_time()
 	if (!glide_was)
 		glide_was = list()
-	var/list/sliding = turn_swing_all(was_at, turn_dirs, null, maxdist)
+	// A free-steering body swings from the lean it was drawn with to its new one (craft/vehicle_free_steer_frame.dm).
+	var/list/fit = steer_swing_plan ? turn_swing_fit(was_at) : null
+	var/list/leans = fit ? steer_swing_leans(fit[3]) : null
+	steer_swing_plan = null
+	var/list/sliding = leans ? turn_swing_all(was_at, turn_dirs, fit[3], maxdist, leans[1], leans[2], leans[3]) : turn_swing_all(was_at, turn_dirs, null, maxdist)
 	turn_dirs = null
 	for (var/atom/movable/M in sliding)
 		var/turf/from = was_at[M]

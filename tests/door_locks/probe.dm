@@ -2,7 +2,7 @@
 // their tool, lock and unlock with their own key only and have a thumb-turn on
 // the far side; latches lock themselves; padlocks fit chests and crowbars force
 // them; seals break, knots untie, hidden catches stop strangers; key blanks cut
-// copies; a door's inside decides where it can be taken off its hinges.
+// copies; key cards read their own card and copy only with an encoder; a door's inside decides where it can be taken off its hinges.
 /world
 	hub = ""
 	visibility = 0
@@ -239,6 +239,47 @@ var/door_locks_runtime = null
 	L.Close()
 	sleep(12)
 	door_locks_assert(L.door_lock.locked, "latch_locks_on_shut")
+
+	// A key card lock: its card works it, a lockpick finds no keyhole, a button opens
+	// it from inside, and a blank card copies only with an encoder held.
+	var/obj/structure/simple_door/CD = door_locks_door(2, 7)
+	var/mob/living/human/clerk = door_locks_actor(1, 7, "Clerk")
+	var/mob/living/human/guest = door_locks_actor(3, 7, "Guest")
+	var/obj/item/fitted_lock/card/reader = new
+	door_locks_hands(clerk, reader, null)
+	reader.attack_self(clerk)
+	var/obj/item/weapon/key/card/card = clerk.l_hand
+	door_locks_assert(istype(card) && card.code == reader.code && card.key_family == "card", "card_taken_out")
+	door_locks_hands(clerk, reader, driver)
+	CD.attackby(reader, clerk)
+	door_locks_assert(CD.door_lock && CD.door_lock.kind == "card" && CD.door_lock.name() == "key card lock", "card_lock_fitted")
+	door_locks_hands(clerk, card, null)
+	CD.attackby(card, clerk)
+	door_locks_assert(CD.door_lock.locked && !CD.canOpen(clerk), "card_locks")
+	var/obj/item/weapon/key/tumbler/cut = new
+	cut.code = card.code
+	door_locks_hands(clerk, cut, null)
+	CD.attackby(cut, clerk)
+	door_locks_assert(CD.door_lock.locked, "cut_key_fails_card_lock")
+	door_locks_assert(!pick_lock(CD, CD.door_lock, new /obj/item/weapon/lockpick, clerk) && CD.door_lock.locked, "card_lock_unpickable")
+	door_locks_assert(lock_hand_access(CD, guest) && !CD.door_lock.locked, "card_button_opens_inside")
+	var/obj/item/weapon/key/blank/card/blankcard = new
+	door_locks_hands(clerk, card, null)
+	clerk.put_in_l_hand(blankcard)
+	blankcard.attackby(card, clerk)
+	door_locks_assert(!QDELETED(blankcard) && blankcard.blank, "card_copy_needs_encoder")
+	var/obj/item/card_encoder/encoder = new
+	door_locks_hands(clerk, card, encoder)
+	blankcard.loc = clerk.loc
+	blankcard.attackby(card, clerk)
+	var/obj/item/weapon/key/card/cardcopy = locate(/obj/item/weapon/key/card) in clerk.contents - card
+	if (!cardcopy)
+		for (var/obj/item/weapon/key/card/other in clerk.loc)
+			cardcopy = other
+	door_locks_assert(QDELETED(blankcard) && istype(cardcopy) && cardcopy.code == card.code, "card_copied_with_encoder")
+	door_locks_hands(clerk, cardcopy, null)
+	CD.attackby(cardcopy, clerk)
+	door_locks_assert(CD.door_lock.locked, "card_copy_locks")
 
 	// A padlock goes on a crate with no tool; a crowbar breaks it.
 	var/obj/structure/closet/crate/C = new(locate(2, 2, 1))

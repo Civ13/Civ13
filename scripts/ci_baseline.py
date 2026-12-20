@@ -543,14 +543,14 @@ SUITES = {
         'shared_paths': tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
-            'vending_load', 'lazy_refs'))},
+            'vending_load', 'lazy_refs', 'repositories'))},
     'fixture_compiler_output': {'files': ('tests/fixture_compiler_output/test_compiler_output.py',
                                           'tests/fixture_compiler_output/test_linux_probe.py'),
         'paths': ('tests/fixture_compiler_output/', 'scripts/fixture_compiler_output.py'),
         'shared_paths': ('scripts/fixture_global_initialization.py', 'tests/ecology_spawning/run_linux.py') + tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
-            'vending_load', 'lazy_refs'))},
+            'vending_load', 'lazy_refs', 'repositories'))},
     # Offline mocked runner contracts; the native irrigation workflow remains opt-in.
     'irrigation_ci_runner': {'files': ('tests/irrigation_persistence/test_ci_runner.py',),
         'paths': ('tests/irrigation_persistence/', 'tests/trench_save/', 'code/world.dm',
@@ -4277,6 +4277,28 @@ SUITES = {
                          'code/game/objects/map_metadata/the_art_of_the_deal_season.dm',
                          'code/game/jobs/job_controller.dm',
                          'code/modules/1713/jobs/civilian.dm')},
+    'object_wake': {'files': ('tests/object_wake/test_sources.py',),
+        'paths': ('tests/object_wake/',), 'shared_paths': (
+            'code/processes/object_wake.dm',
+            'code/processes/__processes.dm',
+            'code/modules/1713/flood_defences.dm',
+            'code/modules/1713/rain_barrel.dm',
+            'code/modules/1713/mead.dm',
+            'code/game/objects/storey_chimney.dm',
+            'code/game/objects/effects/decals/Cleanable/humans.dm',
+            'code/modules/magic/magic_wands.dm',
+            'code/modules/1713/machinery/cell.dm',
+            'code/modules/1713/machinery/steam_power.dm',
+            'code/modules/space/orbit_artillery.dm')},
+    'sink_refill_park': {'files': ('tests/sink_refill_park/test_sources.py',),
+        'paths': ('tests/sink_refill_park/',), 'shared_paths': (
+            'code/game/objects/structures/watercloset.dm',
+            'code/modules/1713/dug_wells.dm',
+            'code/modules/1713/crop_watering.dm',
+            'code/modules/1713/firefighting.dm',
+            'code/modules/1713/firefighting_water.dm',
+            'code/modules/1713/firefighting_pump.dm',
+            'code/game/objects/items/stacks/sheets/leather.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

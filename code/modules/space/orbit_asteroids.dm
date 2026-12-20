@@ -95,7 +95,12 @@ var/global/list/orbit_asteroid_ores = orbit_asteroid_ores_table()
 		return
 	if (is_tool(W, TOOL_PICKAXE))
 		user.visible_message(SPAN_NOTICE("[user] starts chipping at \the [src]."))
-		if (!do_after(user, ORBIT_ASTEROID_MINE_DELAY, src) || QDELETED(src))
+		playsound(src, 'sound/effects/pickaxe.ogg', 100, TRUE)
+		var/datum/resource_work_animation/work_animation = user.prepare_resource_work_animation(W, src, ORBIT_ASTEROID_MINE_DELAY)
+		var/done = do_after(user, ORBIT_ASTEROID_MINE_DELAY, src)
+		if (work_animation)
+			work_animation.stop()
+		if (!done || QDELETED(src))
 			return
 		var/got = mine_once(get_turf(user))
 		to_chat(user, got ? SPAN_NOTICE("You break off [got].") : SPAN_WARNING("Nothing comes loose."))

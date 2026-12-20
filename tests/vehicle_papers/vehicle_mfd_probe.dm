@@ -1,7 +1,7 @@
 // Crew displays of frame vehicles (code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm,
 // docs/vehicle-mfd.md): the hand-assembled tank of tank_crew_probe.dm with all
 // four seats; the pages each station gets, what DRIVE, HULL, GUN, CREW and
-// STORES read, and that the keys work the wheel, lever and gun under their rules.
+// STORES read, the fuel feed, and that the keys work the wheel, lever and gun under their rules.
 /world
 	hub = ""
 	hub_password = ""
@@ -223,6 +223,24 @@ var/naval_runtime_error = FALSE
 	naval_check(tank.vehicle_store_count(/obj/item/ammo_casing/a45) == 3, "the store counts the rounds aboard")
 	qdel(box)
 	naval_check(!(box in tank.vehicle_store()), "a store gone is dropped at once")
+
+	// ---- Fuel feed (vehicle_fuel_feed.dm) ----
+	naval_check(E.fueltank && !(E.fueltank in tank.vehicle_store(TRUE)), "her engine's own tank is not a store")
+	var/datum/reagents/fuel = E.fueltank.reagents
+	fuel.remove_any(fuel.total_volume)
+	fuel.add_reagent("gasoline", 10)
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank/reserve = new(locate(12, 11, 1))
+	reserve.reagents.add_reagent("gasoline", 100)
+	naval_check(reserve in tank.vehicle_store(TRUE), "a reserve fuel tank aboard is a store")
+	naval_check(!tank.fuel_feed(TRUE) && fuel.get_reagent_amount("gasoline") == 10, "with no pump aboard nothing feeds the tank")
+	var/obj/structure/fuel_pump/pump = new(locate(10, 11, 1))
+	var/moved = tank.fuel_feed(TRUE)
+	naval_check(moved > 0 && fuel.get_reagent_amount("gasoline") == 10 + moved && reserve.reagents.get_reagent_amount("gasoline") == 100 - moved, "a pump aboard tops the tank up from the reserve ([moved])")
+	naval_check(!tank.fuel_feed(TRUE), "a tank above a quarter is left alone")
+	pump.forceMove(locate(30, 30, 1))
+	fuel.remove_any(fuel.total_volume)
+	naval_check(!tank.fuel_feed(TRUE), "a pump set down off the vehicle feeds nothing")
+	fuel.add_reagent("gasoline", 50)
 
 	ann.stat = UNCONSCIOUS
 	naval_check(tank.mfd_order("DRIVE", "control", "Start the engine", ann, view) == "You cannot work the controls like this." && !E.on, "out cold, the driver works nothing")

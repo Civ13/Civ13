@@ -2021,19 +2021,21 @@ before you fit it.
 | Combination lock | 3 steel and a metal spring | The combination you set | Screwdriver |
 | Padlock | 2 iron and a metal spring | Its iron key | None |
 | Combination padlock | 2 steel and a metal spring | The combination you set | None |
+| Key card lock | 2 electronics (Digital Computing) | Its key card; inside, a button opens it | Screwdriver |
 | Knot seal | 1 rope | Anyone can untie it, but whoever tied it last is remembered | None |
 | Clay seal | 1 clay | Stops nobody, but shows when it has been broken | None |
 | Hidden catch | 2 wood | Its maker, and anyone who has found it; others must search | Hammer |
 
 Each kind of key only fits its own kind of lock: wooden keys fit pin locks,
-iron keys fit warded locks, latches and padlocks, and tumbler keys fit tumbler
-locks.
+iron keys fit warded locks, latches and padlocks, tumbler keys fit tumbler
+locks, and key cards fit key card locks.
 
 - **Doors:** the keyhole goes on the side you fit the lock from, so fit it from
   outside. From the other side there is a thumb-turn: use the **Lock or
   Unlock** verb, or just open the door, which turns it for you.
 - **Copying keys:** use a key on a key blank of the same kind (wood, iron or
-  tumbler) to file a copy.
+  tumbler) to file a copy. To copy a key card, hold a card encoder (2
+  electronics) and use the card on a blank key card (1 plastic).
 - **Combinations:** use a combination lock or padlock in hand to set its code
   (3 or 4 letters or numbers) before you fit it.
 - **Taking a lock off:** use the **Remove Lock** verb with its tool in hand,
@@ -2047,7 +2049,8 @@ locks.
   **Remove Wheel Lock**.
 - **Getting past a lock without its key:**
   - A lockpick works on keyed locks if you are dexterous enough. Pin locks are
-    the easiest and tumbler locks the hardest.
+    the easiest and tumbler locks the hardest. A key card lock has no keyhole
+    to pick.
   - A skeleton key often turns a warded lock.
   - A knife slipped into the gap, on any intent but harm, pushes back a spring
     latch from outside.

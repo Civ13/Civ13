@@ -1726,11 +1726,12 @@ var/global/list/loft_treads = null
 // (lifting_machines.dm level_change_load_problem). So the wounded and the dead
 // can be brought off a storey.
 /// Returns what this human pulls that comes along on a change of storey by via (stairs or a ladder), or null after letting go of anything that can't.
-/mob/living/human/proc/loft_carry_candidate(obj/structure/loft_stairs/via = null)
+// ladder: TRUE for a climb with no loft_stairs, such as a deck hatch shaft (orbit_decks.dm).
+/mob/living/human/proc/loft_carry_candidate(obj/structure/loft_stairs/via = null, ladder = FALSE)
 	var/atom/movable/load = pulling
 	if (!load || QDELETED(load) || load.pulledby != src || load.anchored || !isturf(load.loc) || !isturf(loc) || load.z != z || get_dist(load, src) > 1 || storey_out_of_reach(src, load))
 		return null
-	var/problem = level_change_load_problem(load, via && via.is_ladder(), 0, src)
+	var/problem = level_change_load_problem(load, ladder || (via && via.is_ladder()), 0, src)
 	if (!problem)
 		if (ismob(load))
 			var/mob/M = load

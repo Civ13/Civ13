@@ -47,6 +47,13 @@
 	// flooring renamed every cell "space", so no cell matched the compiled
 	// turf and the sparse save wrote all four million of them in full.
 	initial_flooring = /decl/flooring/dirt/space/orbit
+	// Laid with no flooring look of its own (make_plating), a vacuum cell
+	// already looks as its icon refresh would leave it, so the boot's refresh
+	// of four million floors (refresh_deferred_floor_icons) passes it by.
+	base_name = "vacuum"
+	base_desc = "Open space. Nothing to stand on and nothing to breathe."
+	base_icon_state = "space"
+	floor_icon_settled = TRUE
 
 /decl/flooring/dirt/space/orbit
 	name = /turf/floor/space/orbit::name

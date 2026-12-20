@@ -120,7 +120,10 @@
 		rain_assert(B.reagents.total_volume == B.volume, "capacity bounds collection")
 		rain_step(B, 60)
 		rain_assert(B.reagents.total_volume == B.volume && B.collection_seconds == 0, "full barrel has no backlog")
+		rain_assert(!rain_registrations(B) && object_wake_filed(B), "a full barrel leaves the object loop and waits to look again")
 		B.reagents.remove_reagent("water", 50)
+		B.deadline_wake()
+		rain_assert(rain_registrations(B) == 1 && !object_wake_filed(B), "with room again, rain brings it back to the object loop")
 		B.loc = U
 		rain_assert(B.collection_rate() == 0, "carried barrel collects nothing")
 		B.loc = site
@@ -143,7 +146,7 @@
 		B.attack_self(U)
 		rain_assert(!B.is_open_container() && B.collection_seconds == 0 && B.collection_rate() == 0, "lid stops collection")
 		rain_step(B)
-		rain_assert(!rain_registrations(B), "closed barrel leaves the object loop")
+		rain_assert(!rain_registrations(B) && !object_wake_filed(B), "closed barrel leaves the object loop")
 		var/before = B.reagents.total_volume
 		rain_step(B, 60)
 		rain_assert(B.reagents.total_volume == before, "closed barrel collects nothing")

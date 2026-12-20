@@ -78,7 +78,23 @@ var/global/orbit_artillery_busy = FALSE
 
 /obj/structure/orbital_battery/New()
 	..()
-	processing_objects |= src
+	battery_wake()
+
+/obj/structure/orbital_battery/after_load()
+	..()
+	battery_wake()
+
+/// Puts the battery on the object loop while its barrels cool or a salvo waits to be committed.
+/obj/structure/orbital_battery/proc/battery_wake()
+	if (cooldown > 0 || strike_needs_commit)
+		processing_objects |= src
+
+/obj/structure/orbital_battery/process_interval(configured_seconds = 2)
+	if (QDELETED(src))
+		return PROCESS_KILL
+	. = ..()
+	if (cooldown <= 0 && !strike_needs_commit)
+		return PROCESS_KILL
 
 /obj/structure/orbital_battery/Destroy()
 	processing_objects -= src
@@ -251,6 +267,7 @@ var/global/orbit_artillery_busy = FALSE
 	cooldown = mode == "spotter" ? ORBIT_ARTILLERY_SPOTTER_COOLDOWN : ORBIT_ARTILLERY_IMAGERY_COOLDOWN
 	strike_action_id = id
 	strike_needs_commit = TRUE
+	battery_wake()
 	log_game("Orbital strike: [user ? key_name(user) : "nobody"] of [party] queued a [mode] salvo from [x],[y],[z] at [region] [tx],[ty] (action [id]).")
 	commit_strike()
 	return null
