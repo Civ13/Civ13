@@ -19,7 +19,8 @@
 // Dream Seeker 516 checks (tests/probe_support/depth_image_check.py): an
 // override image of the creature's own render_target draws nothing, and so do
 // vis_contents holders under a blank override; the "*" target with a plain
-// image draws live and in depth order.
+// image draws live and in depth order. The image must reset colour, alpha and
+// transform, or a tinted creature is tinted twice.
 //
 // The images stay on the creature's plane, in a narrow band around MOB_LAYER
 // (CREATURE_DEPTH_STEP per row, wrapping every CREATURE_DEPTH_WRAP rows, far
@@ -89,6 +90,8 @@
 	if (!I)
 		I = image(null, src)
 		I.render_source = render_target
+		// An image on an atom inherits its colour, alpha and transform like an overlay, but the target already has them.
+		I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_TOGETHER
 		LAZYSET(creature_depth_images, key, I)
 	if (I.plane != plane)
 		I.plane = plane

@@ -109,6 +109,12 @@ WORLD = r'''
 	var/mob/animal/sheep/W = new(locate(9, 10, 1))
 	W.color = "#ffff40"
 	new /mob/animal/hen(locate(11, 9, 1))
+	// Lying and see-through creatures: a transform or alpha drawn twice shows.
+	var/mob/animal/sheep/L = new(locate(7, 12, 1))
+	L.transform = turn(matrix(), 90)
+	L.color = "#ff60ff"
+	var/mob/animal/sheep/G = new(locate(13, 8, 1))
+	G.alpha = 128
 
 /mob/animal/Click()
 	text2file("[usr.client ? usr.client.dir : 0] [name]", "clicks.txt")
@@ -132,6 +138,7 @@ WORLD = r'''
 		A.render_target = "*creature-\ref[A]"
 		var/image/I = image(null, A)
 		I.render_source = A.render_target
+		I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_TOGETHER
 		I.plane = A.plane
 		I.layer = depth_layer(A, d)
 		depth_shown += I
@@ -163,10 +170,12 @@ WORLD = r'''
 
 
 def click_map(desk, pid):
-    """Clicks the middle of the largest child window of the client (its map)."""
+    """Clicks the middle of the client's map: the largest child window, then the deepest child under that point."""
     import ctypes
     from ctypes import wintypes
     user32 = ctypes.windll.user32
+    main = desk.window(pid)
+    main = main[0] if isinstance(main, tuple) else main
     best = [0, None]
     proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
@@ -178,15 +187,24 @@ def click_map(desk, pid):
             best[0], best[1] = area, (hwnd, r.right // 2, r.bottom // 2)
         return True
 
-    user32.EnumChildWindows(desk.window(pid), proc(visit), 0)
+    user32.EnumChildWindows(main, proc(visit), 0)
     if not best[1]:
-        return False
+        return 'no child window'
     hwnd, x, y = best[1]
+    while True:
+        child = user32.ChildWindowFromPointEx(hwnd, wintypes.POINT(x, y), 1)
+        if not child or child == hwnd:
+            break
+        pt = wintypes.POINT(x, y)
+        user32.MapWindowPoints(hwnd, child, ctypes.byref(pt), 1)
+        hwnd, x, y = child, pt.x, pt.y
+    name = ctypes.create_unicode_buffer(128)
+    user32.GetClassNameW(hwnd, name, 128)
     lparam = (y << 16) | (x & 0xffff)
     for message, wparam in ((0x0200, 0), (0x0201, 1), (0x0202, 0)):
         user32.PostMessageW(hwnd, message, wparam, lparam)
         time.sleep(0.15)
-    return True
+    return f'{name.value} at {x},{y}'
 
 
 def free_port():
@@ -272,13 +290,14 @@ def main():
                     shots.append(str(path))
                     clicked = click_map(desk, client.pid)
                     time.sleep(1.0)
-                    clicks.append(f'{mode}-{name.lower()}: posted={clicked}')
+                    clicks.append(f'{mode}-{name.lower()}: {clicked}')
         log = world_dir / 'clicks.txt'
         summary = {'mode': args.mode, 'output': str(output), 'captures': shots, 'click_steps': clicks,
                    'clicks_logged': log.read_text(encoding='utf-8', errors='replace').splitlines() if log.exists() else [], 'legend': {
             'horse': '(10,10), 64x64, bobs', 'red sheep': 'south (10,9), carries a hen overlay',
             'blue sheep': 'north (10,11)', 'green sheep': 'east (11,10)', 'yellow sheep': 'west (9,10)',
-            'hen': 'south-east (11,9)'}}
+            'hen': 'south-east (11,9)', 'pink sheep': 'lying (turned 90), (7,12)',
+            'faint sheep': 'alpha 128, (13,8)'}}
         (output / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
         print(json.dumps(summary, indent=2))
     finally:
