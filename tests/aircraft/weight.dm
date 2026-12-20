@@ -85,6 +85,8 @@
 	aircraft_weight_unload(cargo)
 	aircraft_check(abs(A.aircraft_load(TRUE) - 1) < 0.01 && !A.too_heavy_to_fly(), "unloading the cargo brings it back to a normal load")
 
+	aircraft_balance_checks(A, cargo)
+
 	// A lighter airframe material lifts off sooner and climbs faster.
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in A.frames())
 		F.probe_airframe_weight = 0
@@ -143,3 +145,64 @@
 		A.after_aircraft_move()
 		aircraft_check(A.airborne(), "the loaded plane lifts off at the freshly measured takeoff distance")
 	aircraft_weight_unload(cargo)
+
+// Probe-only: lets the check stand in a longer plane's balance.
+/obj/structure/vehicleparts/axis/aircraft
+	var/probe_balance_pitch = null
+
+/obj/structure/vehicleparts/axis/aircraft/weigh_balance()
+	..()
+	if (!isnull(probe_balance_pitch))
+		balance_pitch = probe_balance_pitch
+
+// Piles cargo on frame F until the plane's balance passes test, up to a cap.
+/proc/aircraft_balance_pile(obj/structure/vehicleparts/axis/aircraft/A, obj/structure/vehicleparts/frame/F, list/cargo, side = FALSE, past = 1.5)
+	for (var/i = 1, i <= 400, i++)
+		A.aircraft_load(TRUE)
+		if ((side ? abs(A.balance_side) : abs(A.balance_pitch)) > past)
+			break
+		var/obj/item/I = new /obj/item(get_turf(F))
+		I.w_class = 5
+		cargo += I
+
+// Balance (aircraft_balance.dm): weight far off the wings lengthens the roll
+// and, past three rows, keeps the plane on the ground.
+/proc/aircraft_balance_checks(obj/structure/vehicleparts/axis/aircraft/A, list/cargo)
+	var/turf/O = get_turf(A)
+	var/obj/structure/vehicleparts/frame/nose
+	var/obj/structure/vehicleparts/frame/side_wing
+	for (var/obj/structure/vehicleparts/frame/F in A.frames())
+		var/a = A.along_of(get_turf(F), O)
+		if (!nose || a > A.along_of(get_turf(nose), O))
+			nose = F
+		if (istype(F, /obj/structure/vehicleparts/frame/car/aircraft/wing) && (!side_wing || abs(A.across_of(get_turf(F), O)) > abs(A.across_of(get_turf(side_wing), O))))
+			side_wing = F
+	A.aircraft_load(TRUE)
+	var/level_roll = A.takeoff_distance(TRUE)
+	aircraft_check(abs(A.balance_pitch) <= 1 && abs(A.balance_side) <= 0.25 && A.balance_roll_factor() == 1 && !A.balance_words(), "an empty light plane sits balanced on its wings (pitch [A.balance_pitch], side [A.balance_side])")
+
+	var/empty_pitch = A.balance_pitch
+	aircraft_balance_pile(A, nose, cargo, past = 1.5)
+	aircraft_check(A.balance_pitch > empty_pitch + 0.5 && A.takeoff_distance(TRUE) > level_roll, "cargo in the nose moves its weight forward (pitch [empty_pitch] -> [A.balance_pitch])")
+	aircraft_weight_unload(cargo)
+
+	// A light plane is too short to put its weight rows off its wings, so a
+	// longer plane's balance stands in for the rest.
+	A.probe_balance_pitch = 2
+	A.aircraft_load(TRUE)
+	aircraft_check(A.balance_roll_factor() == 1.5 && A.takeoff_distance(TRUE) > level_roll && !A.balance_takeoff_refusal() && findtext(A.load_description(), "nose-heavy"), "two rows nose-heavy lengthens the roll by half ([level_roll] -> [A.takeoff_distance(TRUE)] tiles)")
+	A.probe_balance_pitch = -4
+	A.takeoff_armed = TRUE
+	A.currentspeed = A.speeds
+	var/took_off = A.try_takeoff()
+	A.takeoff_armed = FALSE
+	A.currentspeed = 0
+	aircraft_check(!took_off && !A.airborne() && A.runway_roll == 0 && findtext(A.balance_takeoff_refusal(), "tail-heavy") && findtext(A.load_description(), "tail-heavy"), "four rows tail-heavy keeps it on the ground")
+	A.probe_balance_pitch = null
+
+	if (side_wing && A.across_of(get_turf(side_wing), O) != A.across_of(get_turf(A), O))
+		aircraft_balance_pile(A, side_wing, cargo, side = TRUE, past = 0.4)
+		aircraft_check(abs(A.balance_side) > 0.25 && A.takeoff_distance(TRUE) > level_roll && findtext(A.load_description(), "wing"), "cargo on one wing makes it wing-heavy and lengthens the roll (side [A.balance_side], [A.takeoff_distance(TRUE)] tiles)")
+		aircraft_weight_unload(cargo)
+	A.aircraft_load(TRUE)
+	aircraft_check(A.balance_roll_factor() == 1 && A.takeoff_distance(TRUE) == level_roll, "unloading it brings back the level roll")

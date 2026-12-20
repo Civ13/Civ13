@@ -67,6 +67,7 @@
 		if (isturf(F.loc))
 			load += F.airframe_weight() - AIRFRAME_STEEL_WEIGHT
 	flight_load = W[2] > 0 ? max(0.1, load / W[2]) : 1
+	weigh_balance() // where the weight sits against its wings (aircraft_balance.dm)
 	return flight_load
 
 // The load ratio as it acts on flight.
@@ -86,7 +87,8 @@
 		runway = on_runway()
 	var/base = runway ? takeoff_roll : rough_takeoff_roll
 	// Worn wings need a longer roll (aircraft_maintenance.dm).
-	return max(3, round(base * load_scale() * wing_roll_factor(), 1))
+	// A nose-, tail- or wing-heavy plane needs a longer roll (aircraft_balance.dm).
+	return max(3, round(base * load_scale() * wing_roll_factor() * balance_roll_factor(), 1))
 
 // Altitude levels gained per tile flown.
 /// Returns how many levels per step the aircraft climbs, lower when heavily loaded.
@@ -127,6 +129,14 @@
 
 // Plain words on how the load affects flying, for examine.
 /obj/structure/vehicleparts/axis/aircraft/load_description()
+	var/load_words = aircraft_load_words()
+	var/balance = balance_words() // aircraft_balance.dm
+	if (load_words && balance)
+		return "[load_words] [balance]"
+	return load_words || balance
+
+/// Returns plain words on how its load affects flying, or null.
+/obj/structure/vehicleparts/axis/aircraft/proc/aircraft_load_words()
 	var/L = aircraft_load(TRUE)
 	if (L > AIRCRAFT_LOAD_LIMIT)
 		return "It is far too heavy to leave the ground. Unload it before taking off."
