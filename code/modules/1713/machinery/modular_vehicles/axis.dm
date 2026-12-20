@@ -380,6 +380,11 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 /obj/structure/vehicleparts/axis/proc/do_move()
 	if (transforming_vehicle)
 		return FALSE
+	// Tied down on a ship or a flatcar (craft/vehicle_lashing.dm).
+	var/lashed_why = lashed_drive_refusal()
+	if (lashed_why)
+		visible_message(SPAN_WARNING(lashed_why))
+		return FALSE
 	add_transporting()
 	var/m_dir = reverse ? OPPOSITE_DIR(dir) : dir
 	var/list/origins = list()

@@ -453,6 +453,8 @@
 	..()
 	if (axis && (axis.tow_in || axis.tow_out))
 		to_chat(user, SPAN_NOTICE("[axis.tow_text()] Right-click it and choose Cast Off Tow Line to let go."))
+	if (axis && axis.lashed)
+		to_chat(user, SPAN_NOTICE("It is lashed down. Right-click it and choose Cast Off Lashings to free it."))
 
 // A rope on a vehicle hitches it behind the vehicle ahead; a drawbar couples it.
 /obj/structure/vehicleparts/frame/attackby(var/obj/item/I, var/mob/living/human/H)
@@ -461,6 +463,9 @@
 		return
 	if (istype(I, /obj/item/coupling_lines) && axis && istype(H))
 		run_coupling_lines(I, H)
+		return
+	if (istype(I, /obj/item/vehicle_lashing) && axis && istype(H))
+		lash_down(I, H)
 		return
 	if (!istype(I, /obj/item/stack/material/rope) || !axis || !istype(H))
 		return ..()
