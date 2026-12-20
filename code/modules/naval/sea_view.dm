@@ -338,6 +338,17 @@
 		if (L.client)
 			L.client.camera_align_update()
 
+/// After a body aboard was drawn shifted anew by her lean (it crossed a tile while she leans the same): the view of a player who is that body turns about where it is drawn now.
+/proc/sea_view_rider_shifted(atom/movable/A, list/old, list/next)
+	if (!ismob(A))
+		return
+	var/mob/M = A
+	if (!M.client || !sea_bow_up_rule())
+		return
+	if ((old ? old[1] : 0) == (next ? next[1] : 0) && (old ? old[2] : 0) == (next ? next[2] : 0))
+		return
+	M.client.camera_align_update()
+
 var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces their view's last swing was drawn in
 
 /// A map turn that follows the drawn tilt of the vessel underfoot.
@@ -369,8 +380,22 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 		want = 0
 	else
 		wait_time = null
-	draw(M, want, time)
+	var/list/at = want ? sea_map_turn_rider_at(M, owner.dir) : list(0, 0)
+	draw(M, want, time, at[1], at[2], 0, 0)
 	fit_view()
+
+/// The sea turn brings its pivot, where the rider is drawn, to the middle at any angle: her deck stays put on the screen whichever side of a quarter turn she leans.
+/datum/orbit_map_turn/sea/matrix_at(at, at_x, at_y, to_x, to_y)
+	return orbit_map_turn_matrix(at, at_x, at_y, to_x, to_y)
+
+/// Returns where rider M is drawn from the middle of a view whose top is client_dir, as list(pixels right, pixels up): the offset his deck's drawn lean gives him (pixel_x/pixel_y, which turn with the map).
+/// The camera stands on his tile, not where he is drawn, so a map turned about the middle put her deck a different way off the middle on each side of a quarter turn (her lean flips from +15 to -15): it jumped about 40 px at every quarter turn and stayed there.
+/proc/sea_map_turn_rider_at(mob/M, client_dir)
+	if (!ismob(M) || (!M.pixel_x && !M.pixel_y))
+		return list(0, 0)
+	var/a = dir2angle(client_dir || NORTH)
+	// A world vector east shows as up on a screen whose top is east: the screen is the world turned anticlockwise by the top's bearing.
+	return list(round(M.pixel_x * cos(a) - M.pixel_y * sin(a), 1), round(M.pixel_x * sin(a) + M.pixel_y * cos(a), 1))
 
 /// The vessel under this client turned a quarter, angle degrees anticlockwise, and is drawn swinging round for time: the view turns its quarter at once, so the map is drawn turned back by the same and swings round with her.
 /client/proc/sea_view_swing(angle, time, span = 0)
@@ -387,8 +412,10 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 /datum/orbit_map_turn/sea/proc/swing(mob/M, angle, time, end = 0, span = 0)
 	// She is drawn where the old view showed her at first: the map starts the swing's angle back from where it ends.
 	swing_until = 0
-	draw(M, end - angle, 0)
-	draw(M, end, time)
+	// About where he is drawn, as he swings round with her (his camera swings with him, craft/turn_swing.dm).
+	var/list/at = sea_map_turn_rider_at(M, owner ? owner.dir : NORTH)
+	draw(M, end - angle, 0, at[1], at[2], 0, 0)
+	draw(M, end, time, at[1], at[2], 0, 0)
 	var/steps = turn_swing_steps(angle, span)
 	for (var/obj/screen/P in turned)
 		for (var/k = 1, k <= steps, k++)
