@@ -1987,7 +1987,7 @@ var/global/list/loft_treads = null
 	if (sea_wreck_cross(here, dest))
 		return TRUE
 	// Through an open lock-out door of a dived hull, either way (naval/hull_lockout.dm).
-	if (sea_lockout_cross(here, dest))
+	if (!edge_blocked && sea_lockout_cross(here, dest))
 		return TRUE
 	// Off the storey's edge onto a hillside at its height (storey_building.dm).
 	if (storey_step_off_to_hill(here, dest, delay))

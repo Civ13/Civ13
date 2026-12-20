@@ -197,6 +197,7 @@ var/damage_probe_power = TRUE
 	var/obj/structure/hull_breach/up = L.open_storey_breach(locate(12, 5, 3), 1)
 	if (up && up.storey_fitting == 1)
 		damage_probe_check(L.holes == 0, "a breach above her main deck is not a hole in her bottom")
+		damage_probe_check(sea_dived_holds_storey(get_turf(up), L.dive_storey + 1) && isnull(sea_storey_piece(get_turf(up), L.dive_storey + 1)), "dived, her upper deck fills its water storey, so no water is laid inside it")
 		L.step_storey_breaches(4)
 		damage_probe_check(L.storey_water_at(get_turf(up), 1) > 0, "dived, it floods its room on that deck ([L.storey_water_at(get_turf(up), 1)])")
 		hull_storey_breach_shut(up)
