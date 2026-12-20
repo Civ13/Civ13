@@ -1395,6 +1395,7 @@
 	if (actual_x || actual_y)
 		distance += abs(actual_x) + abs(actual_y)
 		actor.npc_subtile_offset_owned = TRUE
+		actor.npc_smooth_pulse(actual_x, actual_y, (end_time - start_time) * pulse_px / 32)
 	remaining_x -= min(remaining_x, abs(actual_x))
 	remaining_y -= min(remaining_y, abs(actual_y))
 	if (P.armed || actual_x != dx || actual_y != dy)

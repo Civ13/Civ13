@@ -1,0 +1,67 @@
+// Smooth drawing of animal movement.
+//
+// Dream Seeker never glides an atom with a step_x/step_y offset, and 516.1693
+// does not glide whole-tile steps either (glide_size is ignored; measured
+// 2026-12-20 with tests/human_subtile/glide_probe). Animals were drawn at their
+// raw position: 8px free movement pulses hopped at the tick rate (0/4/6/8px per
+// frame in the all modes video) and tile steps jumped a whole tile.
+//
+// Each move starts the body (pixel_w/pixel_z) back where it was drawn and
+// animates it forward, as human_subtile_smooth_pulse and human_tile_step_slide
+// do for people. A slide runs a little longer than the move, and the next move
+// starts from where the body is drawn, so a walk is drawn at an even speed a
+// few pixels behind. Collision, pulses and pace are unchanged.
+/mob/living/simple_animal
+	animate_movement = NO_STEPS // the slides below draw every step (see above)
+	// Drawn lag behind the real position: it started at (from_x, from_y) at
+	// smooth_start and eases to 0 over smooth_time.
+	var/tmp/npc_smooth_start
+	var/tmp/npc_smooth_time = 0
+	var/tmp/npc_smooth_from_x = 0
+	var/tmp/npc_smooth_from_y = 0
+	// world.time of the last whole-tile step, to pace the next slide.
+	var/tmp/npc_tile_step_at
+
+/// Draws a move of dx, dy pixels as a slide over time, carrying on from where the body is drawn.
+/mob/living/simple_animal/proc/npc_smooth_slide(dx, dy, time)
+	if (client || (!dx && !dy) || isDeleted(src))
+		return
+	// A rider draws its mount itself (human_subtile_smooth_pulse).
+	if (ride && rider)
+		return
+	var/lag_x = 0
+	var/lag_y = 0
+	if (isnum(npc_smooth_start) && npc_smooth_time > 0)
+		var/left = 1 - (world.time - npc_smooth_start) / npc_smooth_time
+		if (left > 0)
+			lag_x = npc_smooth_from_x * left
+			lag_y = npc_smooth_from_y * left
+	lag_x -= dx
+	lag_y -= dy
+	if (abs(lag_x) > NPC_SMOOTH_MAX || abs(lag_y) > NPC_SMOOTH_MAX)
+		// Not a walk (a jump or a missed step): slide only this move.
+		lag_x = -dx
+		lag_y = -dy
+	npc_smooth_start = world.time
+	npc_smooth_time = time
+	npc_smooth_from_x = lag_x
+	npc_smooth_from_y = lag_y
+	pixel_w = round(lag_x, 0.01)
+	pixel_z = round(lag_y, 0.01)
+	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+
+/// Draws one free movement pulse of dx, dy pixels, pulses spaced by spacing.
+/mob/living/simple_animal/proc/npc_smooth_pulse(dx, dy, spacing)
+	// One tick longer than the pulse spacing, so the drawn body never catches
+	// up and waits between pulses.
+	npc_smooth_slide(dx, dy, max(world.tick_lag, spacing) + world.tick_lag)
+
+/// Draws a whole-tile step of dx, dy pixels, paced by the time since the last one.
+/mob/living/simple_animal/proc/npc_tile_step_slide(dx, dy)
+	// The AI's next step is due about as long after this one as this one was
+	// after the last; a first step after a rest takes the walking delay.
+	var/interval = clamp(move_to_delay, 2, 6)
+	if (isnum(npc_tile_step_at) && world.time - npc_tile_step_at <= NPC_TILE_STEP_REST)
+		interval = world.time - npc_tile_step_at
+	npc_tile_step_at = world.time
+	npc_smooth_slide(dx, dy, clamp(interval, world.tick_lag, NPC_TILE_STEP_REST) + NPC_SMOOTH_BUFFER * world.tick_lag)
