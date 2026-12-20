@@ -74,7 +74,7 @@ var/storey_mine_shaft_probe_checks = 0
 	movementMachine = new
 	map = new /obj/map_metadata/storey_mine_shaft_probe
 	map.rock_caverns = FALSE
-	storey_mine_shaft_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	storey_mine_shaft_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	// Mines off: nothing is offered.
 	var/turf/shaft_at = locate(10, 10, 1)

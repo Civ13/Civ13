@@ -9,7 +9,7 @@ different is a loss. Losses must match known_losses.txt exactly, so a new
 loss fails and a fixed one must be removed from the list. No client, no live
 server files, no ports opened to anything but the local daemon.
 
-    python3 tests/travel_roundtrip/run.py --byond-bin ~/byond-516.1690/byond/bin --output /fresh/dir
+    python3 tests/travel_roundtrip/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
 """
 import argparse
 import fnmatch

@@ -28,7 +28,7 @@ COMPILE_RESOURCES = (
     'code/modules/admin/game_panel.html',
     'code/modules/medicine/treatment_matrix.json',
 )
-VERSION = '516.1690'
+VERSION = '516.1693'
 
 
 def runtime_module():
@@ -48,7 +48,7 @@ def startup_module():
 def verify_runtime(byond, archive, expected=None):
     identity = runtime_module().verify_linux(byond, archive)
     if identity['version'] != VERSION or expected is not None and identity != expected:
-        raise RuntimeError('Pinned 516.1690 runtime identity required; drift refused')
+        raise RuntimeError('Pinned 516.1693 runtime identity required; drift refused')
     return identity
 
 

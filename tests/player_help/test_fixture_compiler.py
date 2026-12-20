@@ -43,20 +43,20 @@ class FixtureCompilerTests(unittest.TestCase):
 
     def test_current_pin_is_default_and_reaches_daemon_boundary(self):
         manifest = json.loads((ROOT / 'tools/byond/version.json').read_text(encoding='utf-8'))
-        self.assertEqual(manifest['version'], '516.1690')
-        self.exercise('516.1690', accepted=True)
+        self.assertEqual(manifest['version'], '516.1693')
+        self.exercise('516.1693', accepted=True)
 
     def test_historical_1681_requires_explicit_selection(self):
         self.exercise('516.1681', accepted=False)
         self.exercise('516.1681', expected='516.1681', accepted=True)
-        self.exercise('516.1690', expected='516.1681', accepted=False)
+        self.exercise('516.1693', expected='516.1681', accepted=False)
 
     def test_wrong_banner_and_bad_compiler_results_stop_before_daemon(self):
         for fields in ({'banner': '516.16810'}, {'banner': '516.16891'},
-                       {'banner': '516.1690 extra'}, {'banner': '516.1690\nDM compiler version 516.1681'},
-                       {'banner': '516.1690', 'code': 1},
-                       {'banner': '516.1690', 'result': '0 errors, 1 warning'},
-                       {'banner': '516.1690', 'stderr': 'invalid file'}):
+                       {'banner': '516.1693 extra'}, {'banner': '516.1693\nDM compiler version 516.1681'},
+                       {'banner': '516.1693', 'code': 1},
+                       {'banner': '516.1693', 'result': '0 errors, 1 warning'},
+                       {'banner': '516.1693', 'stderr': 'invalid file'}):
             with self.subTest(fields=fields):
                 self.exercise(**fields, accepted=False)
 

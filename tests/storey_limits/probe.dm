@@ -89,7 +89,7 @@ var/storey_limits_probe_checks = 0
 	if (!terrain_height_levels)
 		terrain_height_levels = terrain_height_level_table()
 	building_collapse_running = TRUE
-	storey_limits_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	storey_limits_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 
 	// The numbers, lowest to highest, and the top one is the last storey that can be drawn.
 	storey_limits_probe_assert(BUILDING_TIER_LIGHT == 2 && BUILDING_TIER_WOOD == 4 && BUILDING_TIER_CLAY == 6 && BUILDING_TIER_STONE == 10 && BUILDING_TIER_CONCRETE == 20 && BUILDING_TIER_STEEL == 36, "tier_numbers")

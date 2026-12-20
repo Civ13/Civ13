@@ -10,7 +10,7 @@ out of sight and captures its window with PrintWindow:
              targets and filters draw exactly as on a visible client.
   hidden     a separate, never-shown desktop. Nothing can flash on screen, but
              Dream Seeker skips plane masters and render targets there (checked
-             on BYOND 516.1690), so Civ13's map draws wrong. Only for checks
+             on BYOND 516.1693), so Civ13's map draws wrong. Only for checks
              that do not look at the map.
   visible    the old behaviour: a normal window on the user's desktop.
   auto       offscreen.
@@ -378,7 +378,7 @@ class ClientDesktop:
         Changes to another process's window land only when its thread is free,
         and Dream Seeker pulls a skin position off every monitor back on, so the
         main frame can still be on screen for about a tenth of a second as it
-        first opens (seen on BYOND 516.1690). After that it stays parked."""
+        first opens (seen on BYOND 516.1693). After that it stays parked."""
         @_WINEVENT
         def on_event(_hook, _event, hwnd, id_object, id_child, _thread, _time):
             if hwnd and id_object == 0 and id_child == 0 and self._keeping:

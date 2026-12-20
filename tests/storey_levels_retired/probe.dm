@@ -82,7 +82,7 @@ var/storey_levels_retired_probe_checks = 0
 	building_collapse_running = TRUE
 	// Level 2 stands in for an upper building level.
 	building_compiled_maxz = 1
-	storey_levels_retired_probe_assert(world.byond_version == 516 && world.byond_build == 1690, "pinned_native_engine")
+	storey_levels_retired_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
 	storey_levels_retired_probe_assert(!storeys_replace_levels(), "off_by_default")
 	map.storeys_replace_levels = TRUE
 	storey_levels_retired_probe_assert(storey_retired_level(2) && !storey_retired_level(1), "level_two_retired")

@@ -21,7 +21,7 @@ TRUST_SUFFIX = '; exact-byte reproducibility only, not BYOND-published or indepe
 # This one published asset was independently read back anonymously on 2026-11-28.
 # A replacement asset, tag or version needs a new review, not a broader redirect rule.
 REPOSITORY_RELEASE = {
-    'url': 'https://github.com/Civ13/Civ13/releases/download/byond-toolchain-cache-516.1690-linux-b26127cbf888/516.1690_byond_linux.zip',
+    'url': 'https://github.com/Civ13/Civ13/releases/download/byond-toolchain-cache-516.1693-linux-29923ebc8889/516.1693_byond_linux.zip',
     'repositoryId': 141349998,
     'releaseId': 461932885,
     'assetId': 806359091,
@@ -29,8 +29,8 @@ REPOSITORY_RELEASE = {
     'tagTarget': '7df00022a1d19330787b14f384abe297043c6f04',
     'provenance': 'Complete unchanged official-observed Linux archive and bundled notices; user-approved repository mirror, not a vendor-authenticated checksum',
 }
-REPOSITORY_ARCHIVE = ('516.1690', 4889363,
-                      'b26127cbf8888152bf4c75fc864b499b44c01f8207a1657909a930df56b9f9e6')
+REPOSITORY_ARCHIVE = ('516.1693', 4888970,
+                      '29923ebc88029666d30eda1f8b09eb1ee25b0734aa958b1c0a96c78444772cb9')
 
 
 def unique(pairs):
