@@ -79,9 +79,12 @@ side (absolute compiler and daemon paths, no PATH change, no install over OLD).
    - New `docs/byond-<major><build>.md` with pinned bytes, release-note
      summary, Kestrel identity and the rehearsal result.
 4. Launcher and DLL package audit: run the launcher tests in
-   `tools/opendream-client/native/tests/` and its `test_release.py`; if the
-   launcher embeds the pin, bump its version (both `native/version.json` and
-   `native/Civ13.Launcher.csproj`) and give the user release steps.
+   `tools/opendream-client/native/tests/` and its `test_release.py`. The
+   launcher always embeds the pin at build time, so a re-pin only reaches
+   installed launchers in a new release: bump the launcher version (both
+   `native/version.json` and `native/Civ13.Launcher.csproj`) in the launcher
+   repository's re-pin PR and give the user release steps. Skipping this left
+   launcher 2.2.0 showing 516.1690 after the 1693 cutover.
 5. Verify: `bash scripts/cloud_byond_setup.sh`, `DreamMaker -max_errors 0
    civ13.dme` (exact NEW banner, 0 errors, 0 warnings), then
    `python3 scripts/agent_preflight.py all --write`. Fix every
@@ -171,7 +174,9 @@ Pocket Stronghold 13 pins BYOND in `dependencies.sh` (`BYOND_MAJOR`,
 Compile it with `DreamMaker -max_errors 0 tgstation.dme` and again with
 `-DCIBUILDING -DALL_MAPS`. The launcher copy in
 valzargaming/byond-server-manager carries its own `tools/byond/version.json`
-and launcher tests: update it in the same pass. byond-devtools' CI pins its
+and launcher tests: update it in the same pass, copy Civ13's file byte for
+byte, and bump the launcher version there too. Its `BYOND pin` workflow fails
+when its pin differs from Civ13 master or changes without a version bump. byond-devtools' CI pins its
 own historical builds and does not need to move.
 
 ## Version literals
