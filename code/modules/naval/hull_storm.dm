@@ -59,7 +59,7 @@
 // laden, already awash, or carrying too much canvas for her ballast.
 /// Returns TRUE when the hull is prone to capsizing in a storm, from size, load, depth or full canvas.
 /datum/hull_ledger/proc/storm_unstable()
-	return hull_class() == HULL_CLASS_SMALL || load > burden() * 2 || depth() >= HULL_DEPTH_AWASH || (crank() && storm_full_canvas())
+	return hull_class() == HULL_CLASS_SMALL || load > burden() * 2 || depth() >= HULL_DEPTH_AWASH || (crank() && storm_full_canvas()) || listing() // listing() in hull_list.dm
 
 /// Advances storm exposure for the given seconds, warning the crew and possibly rolling the hull. Returns TRUE when something happened.
 /datum/hull_ledger/proc/step_storm(seconds)

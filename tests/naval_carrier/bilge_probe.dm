@@ -2077,6 +2077,43 @@ var/naval_runtime_error = FALSE
 	qdel(rig)
 	qdel(inland)
 
+// List and trim (naval/hull_list.dm).
+/proc/list_checks()
+	var/obj/structure/hull_tiller/tiller = bilge_hull(39, 35, 43, 43, "Lister")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	L.seep_tiles = 0
+	L.survey_load()
+	naval_check(!L.listing() && !L.trimmed() && L.balance_drag() == 0 && L.balance_text() == "", "with nothing aboard she floats level ([L.list_share], [L.trim_share])")
+	var/obj/item/stack/material/stone/heap = new(locate(43, 39, 2))
+	heap.amount = 50 * 20
+	L.survey_load()
+	naval_check(L.listing() && L.list_side() == "starboard" && L.list_told == 1, "twenty tiles of stone on her starboard side list her to starboard and the crew is told ([L.list_share])")
+	naval_check(L.balance_drag() > 0 && L.load_weight() >= L.balance_drag(), "the list drags on her drives ([L.balance_drag()])")
+	naval_check(findtext(tiller.status_text(), "lists to starboard"), "the tiller says so")
+	var/obj/item/stack/material/stone/ballast = new(locate(39, 39, 2))
+	ballast.amount = 50 * 20
+	L.survey_load()
+	naval_check(!L.listing() && L.balance_drag() == 0, "the same weight on her port side rights her ([L.list_share])")
+	qdel(ballast)
+	heap.forceMove(locate(41, 43, 2))
+	heap.amount = 50 * 30
+	L.survey_load()
+	naval_check(L.trimmed() && L.trim_share > 0 && !L.listing() && findtext(L.balance_text(), "down by the bow"), "thirty tiles at her bow put her down by the bow ([L.trim_share])")
+	heap.forceMove(locate(43, 39, 2))
+	heap.amount = 50 * 100
+	C.set_anchor(FALSE)
+	C.set_speed(VESSEL_SPEED_SLOW)
+	C.fit_drives()
+	C.speed = 1 // she has no drives of her own here
+	naval_check(L.list_told == 2 && abs(L.list_share) >= 0.5, "a hundred tiles on one side heel her far over ([L.list_share])")
+	naval_check(L.storm_unstable(), "listing, she is unstable in a storm")
+	L.step_list(30)
+	naval_check(!L.depth_disabled, "she hangs on for a while")
+	L.step_list(30)
+	naval_check(L.depth_disabled, "kept under way so far over, she capsizes")
+	qdel(heap)
+
 /proc/naval_run()
 	try
 		naval_checks()
@@ -2102,6 +2139,7 @@ var/naval_runtime_error = FALSE
 		edge_hole_checks()
 		canal_hull_checks()
 		replenish_checks()
+		list_checks()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
