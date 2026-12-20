@@ -99,7 +99,8 @@
 		else
 			course_float += delta > 0 ? most : -most
 	else if (rate)
-		course_float += rudder_now > 0 ? most : -most
+		// Astern the stern swings to the rudder's side, so her bow comes round the other way (hull_astern.dm).
+		course_float += (rudder_now > 0) != astern ? most : -most
 	course_float += sea * elapsed / 10
 	course_float = course_float - 360 * round(course_float / 360)
 	var/whole = orbit_heading_normal(course_float)
@@ -122,12 +123,12 @@
 
 /// Returns list(x, y): px pixels along her course.
 /datum/craft/proc/course_split(px)
-	var/heading = course_angle()
+	var/heading = course_way_angle()
 	return list(px * sin(heading), px * cos(heading))
 
 /// Returns list(x, y): one hop's share of her course, a tile in all, split east and north.
 /datum/craft/proc/course_hop_share()
-	var/heading = course_angle()
+	var/heading = course_way_angle()
 	var/sx = sin(heading)
 	var/sy = cos(heading)
 	var/sum = abs(sx) + abs(sy)
@@ -135,7 +136,7 @@
 
 /// Returns the way of her next unwatched hop: ahead, or to the side her track has run off to. Changes nothing.
 /datum/craft/proc/course_hop_dir()
-	var/facing = body ? body.heading() : NORTH
+	var/facing = course_way_dir()
 	if (!isnum(course) || !course_free())
 		return facing
 	var/list/hop = course_hop_share()
@@ -159,7 +160,7 @@
 /datum/craft/proc/course_crossing_ok(dir)
 	if (!body)
 		return FALSE
-	var/facing = body.heading()
+	var/facing = course_way_dir()
 	if (dir == facing)
 		return TRUE
 	if (!isnum(course) || !course_free() || dir == OPPOSITE_DIR(facing))
@@ -175,6 +176,8 @@
 
 /// Squares her course on her facing: no rudder, nothing to steer to, drawn square.
 /datum/craft/proc/course_square()
+	if (passage)
+		passage.finish(null)
 	course = null
 	course_float = null
 	steer_to = null
@@ -186,6 +189,8 @@
 
 /// Sets the rudder from the helm (-2 to 2) and stops steering to a course.
 /datum/craft/proc/set_rudder(value)
+	if (passage)
+		passage.finish(null)
 	steer_to = null
 	steer_spot = null
 	rudder = clamp(round(value), -HULL_RUDDER_HARD, HULL_RUDDER_HARD)
@@ -193,6 +198,8 @@
 
 /// Steers her round to heading (degrees): the rudder goes over and comes amidships on it.
 /datum/craft/proc/steer_course(heading)
+	if (passage)
+		passage.finish(null)
 	steer_spot = null
 	rudder = 0
 	steer_to = orbit_heading_normal(heading)

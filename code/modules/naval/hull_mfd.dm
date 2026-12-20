@@ -151,7 +151,7 @@
 			"push" = D.push(),
 			"fuel" = (kind == "sail" || kind == "oars") ? null : round(D.fuel_left() / max(1, cap), 0.01)))
 	R["drives"] = drives
-	R["sail_point"] = sails ? point_of_sail_name(heading, wind_from) : null
+	R["sail_point"] = sails ? point_of_sail_angle_name(craft.course_way_angle(), wind_from) : null
 	// No compass aboard: the page reads bow-up, the wind against her bow (naval/sea_bearings.dm).
 	if (!craft.heading_known())
 		var/bow = craft.course_angle()

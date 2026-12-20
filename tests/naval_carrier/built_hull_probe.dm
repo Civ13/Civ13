@@ -307,9 +307,17 @@ var/naval_runtime_error = FALSE
 	map.winddirection = "South"
 	naval_check(point_of_sail(NORTH) == SAIL_POINT_RUNNING && C.thrust() == 23 && C.max_speed() == VESSEL_SPEED_HALF && findtext(tiller.status_text(), "running before the wind"), "running dead before the wind she is a little slower ([C.thrust()])")
 	map.winddirection = "North"
-	naval_check(point_of_sail(NORTH) == SAIL_POINT_BEATING && C.thrust() == 8 && C.max_speed() == VESSEL_SPEED_SLOW && findtext(tiller.status_text(), "beating into the wind"), "beating into the wind one sail cannot drive her past slow ahead ([C.thrust()])")
+	naval_check(point_of_sail(NORTH) == SAIL_POINT_BEATING && C.thrust() == 2 && C.max_speed() == VESSEL_SPEED_SLOW && findtext(tiller.status_text(), "luffing in irons"), "pointing into the wind her sail luffs and gives almost no push ([C.thrust()])")
+	naval_check(C.sails_only() && C.in_irons() && C.course_irons_factor() == 1 / SAIL_DELAY_BEATING, "in irons under sail alone she only drifts ([C.course_irons_factor()])")
+	var/tack = C.tack_course()
+	naval_check(isnum(tack) && abs(orbit_heading_delta(0, tack)) == SAIL_NO_GO_ANGLE + 5, "a tack from dead into the wind falls off close-hauled ([tack])")
+	map.winddirection = "Northeast"
+	naval_check(C.tack_course() == 90, "a tack takes her as far off the wind on its other side")
+	map.winddirection = "South"
+	naval_check(isnull(C.tack_course()), "with the wind behind her there is nothing to tack across")
+	map.winddirection = "North"
 	naval_check(point_of_sail(NORTHEAST) == SAIL_POINT_CLOSE && point_of_sail(SOUTHEAST) == SAIL_POINT_BROAD && sail_delay_factor(NORTHEAST) == SAIL_DELAY_CLOSE && sail_delay_factor(SOUTHEAST) == SAIL_DELAY_REACH, "close-hauled and broad reaches sit between")
-	naval_check(sail_step_delay(3) == 7 && sail_delay_factor(EAST) == SAIL_DELAY_REACH && sail_delay_factor(SOUTH) == SAIL_DELAY_RUNNING && sail_delay_factor(NORTH) == SAIL_DELAY_BEATING, "a frame ship's step: a reach is fastest, a run 1.3 times and a beat 3.5 times as long")
+	naval_check(sail_step_delay(3) == 7 && sail_delay_factor(EAST) == SAIL_DELAY_REACH && sail_delay_factor(SOUTH) == SAIL_DELAY_RUNNING && sail_delay_factor(NORTH) == SAIL_DELAY_BEATING, "a frame ship's step: a reach is fastest, a run 1.3 times as long, and in irons she barely drifts")
 	map.winddirection = wind_was
 	var/turf/rigging_deck = get_turf(mast)
 	var/mob/living/human/naval_probe/sailor = new(rigging_deck)

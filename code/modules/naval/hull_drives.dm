@@ -77,9 +77,10 @@
 /datum/craft_drive/fitted/sail/push()
 	if (!ready())
 		return 0
-	var/heading = craft && craft.body ? craft.body.heading() : 0
 	var/turf/at = craft && craft.body ? craft.body.origin() : null
-	return round(thrust / sail_delay_factor(heading, at ? weather_wind_dir_at(at) : null))
+	// The wind stands to her course, which may lie at any angle (hull_course.dm).
+	var/angle = craft ? craft.course_way_angle() : 0
+	return round(thrust / sail_point_delay_factor(point_of_sail_angle(angle, at ? weather_wind_dir_at(at) : null)))
 
 /datum/craft_drive/fitted/sail/under_way(state)
 	var/obj/structure/vehicleparts/movement/sail/M = source
@@ -226,7 +227,7 @@
 	. = "Under [english_list(under)]: [speeds[max_speed() + 1]] at best. Her drives push [thrust()]; [tiles] tile[tiles == 1 ? "" : "s"] of hull need [tiles * CRAFT_THRUST_HALF] for half ahead and [tiles * CRAFT_THRUST_FULL] from engines or oars for full ahead."
 	if (sails && body)
 		var/turf/at = body.origin()
-		. += " Her sails are [point_of_sail_name(body.heading(), at ? weather_wind_dir_at(at) : null)]."
+		. += " Her sails are [point_of_sail_angle_name(course_way_angle(), at ? weather_wind_dir_at(at) : null)]."
 
 // Afloat, bilge exposure is local to the engine's compartment. A loose
 // engine in uncovered sea-layer water is wet without a ledger. Built decks

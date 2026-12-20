@@ -148,7 +148,7 @@ class Storm(unittest.TestCase):
         steer = helm.index('craft.steer_course(dir2angle(heading))')
         self.assertLess(helm.index('if (craft.course_free())', helm.index('"Head north", "Head east"')), steer)
         self.assertLess(steer, helm.index('note_storm_pilot(H)', steer))
-        self.assertIn('if (choice in list("Full ahead", "Half ahead", "Slow ahead", "Weigh anchor"))'
+        self.assertIn('if (choice in list("Full ahead", "Half ahead", "Slow ahead", "Slow astern", "Weigh anchor"))'
                       '\n\t\tcraft.ledger?.note_storm_pilot(H)', helm)
         self.assertIn('else if (choice in list("All stop", "Drop anchor"))'
                       '\n\t\tcraft.ledger?.note_storm_pilot(null)', helm)

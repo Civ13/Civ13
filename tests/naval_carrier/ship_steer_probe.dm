@@ -252,6 +252,9 @@ var/naval_runtime_error = FALSE
 	naval_check(orbit_heading_delta(held, S.steer_angle()) < -30 && S.steer_goal == spot && S.dir == NORTH, "she swings round towards the spot as she sails, coming about north ([S.steer_angle()] from [held])")
 	naval_check(S.set_rudder(0) && isnull(S.steer_goal) && isnull(S.steer_align), "a rudder order, even amidships, takes the steering back")
 	S.steer_to_spot(helmsman, spot)
+	naval_check(S.passage && S.passage.points.len == 1 && S.steer_goal == spot && S.passage.helmsman == helmsman, "from her wheel over open water the passage is one straight leg ([S.passage ? S.passage.points.len : "none"], goal [S.steer_goal == spot], maxdist [S.maxdist], spot [spot.x],[spot.y] [spot.type])")
+	S.passage.finish(null)
+	S.steer_goal_by = helmsman
 	mid = S.steer_goal_middle()
 	S.steer_goal = locate(round(mid[1] / world.icon_size), round(mid[2] / world.icon_size), 2)
 	naval_check(isnull(S.steer_goal_bearing()) && isnull(S.steer_goal), "she stops steering for the spot when she reaches it")

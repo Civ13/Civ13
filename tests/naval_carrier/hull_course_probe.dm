@@ -95,6 +95,21 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(problem) && T.craft, "a three by two hull is commissioned bow [dir2text(heading)] ([problem])")
 	return T
 
+// A manned bench of oars that never tires, for going astern.
+/datum/craft_drive/probe_oars
+	kind = "oars"
+
+/datum/craft_drive/probe_oars/ready()
+	return TRUE
+
+/datum/craft_drive/probe_oars/push()
+	return 100
+
+// The probe says when a passage's hull is driven by sails alone.
+var/passage_probe_sails = FALSE
+/datum/sea_passage/sails_only()
+	return passage_probe_sails
+
 /proc/course_turn_for(datum/craft/P, seconds)
 	P.course_last = world.time - seconds * 10
 	return P.course_update()
@@ -236,11 +251,94 @@ var/naval_runtime_error = FALSE
 	P.set_rudder(1)
 	naval_check(isnull(P.steer_spot) && isnull(P.steer_to) && P.rudder == 1, "a rudder order takes the steering back")
 	skiff.steer_for_spot(helmsman, spot)
+	naval_check(P.passage && P.passage.points.len == 1 && P.passage.points[1] == spot && P.passage.helmsman == helmsman, "over open water the passage is one straight leg")
+	P.passage.finish(null)
 	P.steer_spot = locate(helm_at.x + 1, helm_at.y + 2, 2)
 	naval_check(!P.steer_spot_update() && isnull(P.steer_spot) && isnull(P.steer_to), "she stops steering for the spot when she comes up on it")
 	P.set_anchor(TRUE)
 	naval_check(skiff.steer_for_spot(helmsman, spot) && isnull(P.steer_spot), "at anchor the helm refuses to steer for a spot")
 	qdel(helmsman)
+
+	// ---- Going astern (hull_astern.dm) ----
+	P.set_anchor(FALSE)
+	P.course_square()
+	naval_check(!P.go_astern() && findtext(P.last_refusal, "only sails") && !P.astern, "with no oars or engine she cannot go astern ([P.last_refusal])")
+	var/datum/craft_drive/probe_oars/oars = new
+	P.add_drive(oars)
+	var/bow = P.body.heading()
+	naval_check(P.go_astern() && P.astern && P.speed == VESSEL_SPEED_SLOW, "manned oars back her at slow ahead's pace ([P.speed])")
+	naval_check(P.course_hop_dir() == OPPOSITE_DIR(bow) && P.course_crossing_ok(OPPOSITE_DIR(bow)) && !P.course_crossing_ok(bow), "astern she moves stern first, never ahead")
+	P.set_speed(VESSEL_SPEED_FULL)
+	naval_check(P.speed == VESSEL_SPEED_SLOW && P.astern, "astern she makes no more than slow ahead's pace")
+	var/before_astern = P.course_angle()
+	P.set_rudder(2)
+	course_turn_for(P, 2)
+	naval_check(isnum(P.course) && orbit_heading_delta(before_astern, P.course) < 0, "astern, starboard rudder brings her bow round to port ([before_astern] to [P.course])")
+	var/list/back = P.course_split(10)
+	naval_check(abs(back[1] + 10 * sin(P.course)) < 0.01 && abs(back[2] + 10 * cos(P.course)) < 0.01, "her pixels run back along her course")
+	P.set_speed(VESSEL_SPEED_STOP)
+	naval_check(!P.astern, "all stop ends going astern")
+	P.go_astern()
+	P.remove_drive(oars)
+	P.sail_trim()
+	naval_check(!P.astern && P.speed == VESSEL_SPEED_STOP, "losing her last oars she loses sternway")
+	qdel(oars)
+	P.course_square()
+	P.set_anchor(TRUE)
+
+	// ---- Passages (sea_passage.dm) ----
+	P.set_anchor(FALSE)
+	var/datum/craft_body/built/hull_body = P.body
+	var/turf/from = locate(hull_body.px, hull_body.py, hull_body.z)
+	for (var/y = from.y - 6, y <= from.y + 6, y++)
+		new /obj/structure/probe_rock(locate(from.x + 6, y, 2))
+	var/turf/behind = locate(from.x + 12, from.y, 2)
+	var/datum/sea_passage/route = sea_passage_start(P, null, null, behind)
+	var/legs_fit = route && route.points.len >= 2
+	if (route)
+		var/list/cache = list()
+		var/turf/at = from
+		cache[at] = TRUE
+		for (var/turf/T in route.points)
+			if (!route.line_fits(at, T, cache))
+				legs_fit = FALSE
+			at = T
+	naval_check(legs_fit && P.passage == route && P.steer_spot == route.points[1], "a reef in the way: the passage goes round it in clear legs ([route ? route.points.len : 0] legs)")
+	var/turf/first = route ? route.points[1] : null
+	route.points.Insert(1, locate(from.x + 1, from.y, 2))
+	route.update()
+	naval_check(route.points[1] == first && P.steer_spot == first, "within two tiles of a turning point the helm steers for the next")
+	P.set_rudder(1)
+	naval_check(!P.passage && QDELETED(route) && isnull(P.steer_spot), "a rudder order ends the passage")
+	P.set_rudder(0)
+	var/wind_before = map.winddirection
+	map.winddirection = "East"
+	passage_probe_sails = TRUE
+	var/turf/upwind = locate(from.x - 20, from.y, 2)
+	var/datum/sea_passage/beat = new
+	beat.craft = P
+	beat.clearance = 1
+	var/list/tacks = beat.plot(from, locate(from.x + 4, from.y + 20, 2))
+	var/list/upwind_tacks = null
+	map.winddirection = "West"
+	upwind_tacks = beat.plot(from, upwind)
+	var/zigzag = upwind_tacks && upwind_tacks.len >= 3
+	if (upwind_tacks)
+		var/turf/at = from
+		for (var/turf/T in upwind_tacks)
+			if (T != upwind_tacks[upwind_tacks.len] && abs(orbit_heading_delta(270, steer_spot_bearing(at, T))) < SAIL_NO_GO_ANGLE)
+				zigzag = FALSE
+			at = T
+	naval_check(tacks && tacks.len == 1, "under sail with the wind across her, the passage is one leg ([tacks ? tacks.len : 0])")
+	naval_check(zigzag && upwind_tacks[upwind_tacks.len] == upwind, "bound upwind under sail alone, the passage tacks across the wind ([upwind_tacks ? upwind_tacks.len : 0] legs)")
+	beat.craft = null
+	qdel(beat)
+	passage_probe_sails = FALSE
+	map.winddirection = wind_before
+	for (var/obj/structure/probe_rock/R in world)
+		qdel(R)
+	P.set_anchor(TRUE)
+	naval_check(!P.passage, "dropping anchor ends any passage")
 
 	// ---- Orders from outside the course ----
 	P.order_turn(WEST)

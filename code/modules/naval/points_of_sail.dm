@@ -4,8 +4,9 @@
 // Every sailing craft asks here how the wind stands to her bow. A sailing
 // ship is fastest with the wind across her (a beam or broad reach), a little
 // slower running dead before it, slow close-hauled, and cannot point into
-// it at all: heading upwind she beats, tacking across the wind, and makes
-// good only a third of her reach speed. A ship that steers freely takes the
+// it at all: within SAIL_NO_GO_ANGLE of the wind she is in irons and only
+// drifts, so to go upwind she tacks, close-hauled on one side of the wind
+// and then the other. A ship that steers freely takes the
 // wind on her true heading in degrees; others on their facing.
 //
 // The wind is the local wind where she sails (weather_wind.dm); with no
@@ -34,7 +35,7 @@
 	if (!wind_from)
 		wind_from = wind_from_dir()
 	var/off = abs(orbit_heading_delta(angle, dir2angle(wind_from)))
-	if (off < 23)
+	if (off < SAIL_NO_GO_ANGLE)
 		return SAIL_POINT_BEATING
 	if (off < 68)
 		return SAIL_POINT_CLOSE
@@ -64,9 +65,17 @@
 // What a sailor calls it.
 /// Returns the name of the point of sail for a heading, such as close-hauled.
 /proc/point_of_sail_name(heading, wind_from = null)
-	switch (point_of_sail(heading, wind_from))
+	return point_of_sail_point_name(point_of_sail(heading, wind_from))
+
+/// Returns the name of the point of sail for a heading in degrees.
+/proc/point_of_sail_angle_name(angle, wind_from = null)
+	return point_of_sail_point_name(point_of_sail_angle(angle, wind_from))
+
+/// Returns what a sailor calls a point of sail.
+/proc/point_of_sail_point_name(point)
+	switch (point)
 		if (SAIL_POINT_BEATING)
-			return "beating into the wind"
+			return "luffing in irons"
 		if (SAIL_POINT_CLOSE)
 			return "close-hauled"
 		if (SAIL_POINT_BEAM)
