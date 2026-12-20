@@ -912,6 +912,9 @@
 	grown_at = world.time
 	// What is written in tile numbers stays where it is on the screen (orbit_map_turn_loc_tiles()).
 	for (var/atom/movable/A in owner.screen)
+		// A panel pinned to its tiles is moved once by shift_hud(), which remembers where it was.
+		if (A.hud_tile_pinned())
+			continue
 		var/moved = orbit_map_turn_loc_tiles(A.screen_loc, pad_x / ORBIT_MAP_TURN_TILE, pad_y / ORBIT_MAP_TURN_TILE, grown_view)
 		if (moved != A.screen_loc)
 			A.screen_loc = moved

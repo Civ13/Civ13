@@ -154,6 +154,7 @@
 	blend_mode = BLEND_OVERLAY
 	mouse_opacity = 0
 	appearance_flags = RESET_COLOR | RESET_ALPHA
+	invisibility = 101 // Hidden until relight() finds a light to give it.
 	var/lit = null // The light it was last given, as text.
 
 /obj/screen/orbit_sky/vacuum_light/New()

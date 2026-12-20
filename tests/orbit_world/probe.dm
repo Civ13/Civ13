@@ -1327,6 +1327,8 @@ var/global/orbit_failures = 0
 	var/obj/screen/orbit_sky/vacuum_light/VL = sky.vacuum_light
 	var/list/vl_colour = VL ? VL.color : null
 	orbit_check("the vacuum is given daylight on the light-only plane, under the overlays and cut to where vacuum is drawn", VL ? "[(VL in sky.sky_parts()) ? 1 : 0]|[VL.plane == LIGHTING_MASK_PLANE ? 1 : 0]|[VL.layer < 13 ? 1 : 0]|[VL.screen_loc]|[VL.filters.len]|[jointext(vl_colour, ",") == jointext(orbit_sky_edge_light(), ",") ? 1 : 0]|[VL.mouse_opacity]" : "none", "1|1|1|SOUTHWEST to NORTHEAST|1|1|0")
+	var/obj/screen/orbit_sky/vacuum_light/VLT = /obj/screen/orbit_sky/vacuum_light
+	orbit_check("the vacuum light starts hidden, for builds with no light to give it", initial(VLT.invisibility), 101)
 	orbit_check("nothing is sent while nothing changes", sky.aim(orbit_sky_reference(H), "21x15", TRUE) ? 1 : 0, 0)
 	P.set_orbit_heading(200)
 	orbit_check("a long turn ends on the new heading", "[orbit_sky_step(sky, null, H, "21x15", TRUE) == sky ? 1 : 0]|[sky.heading]|[orbit_sky_matrix_text(sky.stars.transform)]", "1|200|[orbit_sky_matrix_text(orbit_sky_stars_matrix(200, 2))]")
