@@ -2277,6 +2277,7 @@
 #include "code\modules\multiz\storey_building.dm"
 #include "code\modules\multiz\storey_cellar_windows.dm"
 #include "code\modules\multiz\storey_cellars.dm"
+#include "code\modules\multiz\storey_dug_water.dm"
 #include "code\modules\multiz\storey_chutes.dm"
 #include "code\modules\multiz\storey_scaffolding.dm"
 #include "code\modules\multiz\storey_sky.dm"
