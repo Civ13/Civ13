@@ -224,7 +224,7 @@
 // ------------------------------------------------------------ the window
 
 /obj/structure/vehicleparts/axis/ui_actions(ui_key)
-	return list("job", "all", "stop", "outline")
+	return list("job", "all", "stop", "outline", "strip")
 
 /obj/structure/vehicleparts/axis/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if (!inspect_covered())
@@ -427,6 +427,8 @@
 				Q.stop("you stop working")
 		if ("outline")
 			show_repair_outlines(H)
+		if ("strip")
+			field_strip(H) // vehicle_field_strip.dm
 		if ("all")
 			var/list/jobs = all_jobs(H)
 			if (!jobs.len)

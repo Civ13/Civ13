@@ -133,6 +133,22 @@ A car can carry a machine gun on one of two mounts (6 steel each, **Automobiles*
 
 Put the mount, a loose emplaced machine gun (not a tank cannon) and a gunner's seat beside the car, then press **Gun mount: Fit** in the Inspect window. The gunner always stays inside the vehicle. Heavy vehicles can take either mount too.
 
+## Stripping a vehicle down
+
+A vehicle you built by hand comes apart from its axis with **Take it apart**. Any other vehicle, such as one from a factory or one you captured, has to be cut apart instead: press **Strip it down** in the Inspect window or on its axis, or right-click a frame and choose **Strip vehicle down**.
+
+Hold a cutting tool that suits the hull:
+
+| Hull | Tools | Time per frame |
+| --- | --- | --- |
+| Timber (carriages, wooden boats) | hatchet or saw | about 4 seconds |
+| Metal (cars, trucks, tanks, planes) | welding torch | about 4 seconds |
+| Either | chisel | about 10 seconds |
+
+The vehicle must be stopped with its engine off and nobody seated, and any padlock through a wheel must be opened or cut off first. Frames and parts stay where they stood, loose, with the wear they had, so you can rebuild the vehicle or use the parts on another one. If you stop partway, the frames already cut stay cut and you can carry on later.
+
+If you don't hold the vehicle's key (or the key to its doors), the work takes three times as long, and the noise carries a long way. The locks are cut away, so the loose parts no longer need the old key.
+
 ## Planes and helicopters
 
 The Inspect window says **Ready to fly** instead of ready to drive.
