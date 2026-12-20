@@ -1786,6 +1786,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/computer_module/printer" = "electronic_computing",
 		"/obj/item/circuit_shell/compact_remote" = "digital_computing",
 		"/obj/item/circuit_shell/mechanism_port" = "digital_computing",
+		"/obj/item/circuit_shell/vehicle_port" = "digital_computing",
 		"/obj/item/weapon/punch_card" = "digital_computing",
 		"/obj/structure/punch_assembler" = "digital_computing",
 		"/obj/item/weapon/radio/walkietalkie/headset" = "digital_computing",

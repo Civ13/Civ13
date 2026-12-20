@@ -95,6 +95,25 @@ var/panel_runtime_error = FALSE
 	A.engine = null
 	panel_check(!R.relay_reading(A, "fuel low"), "no tank reads as no fuel sensor")
 
+	// The vehicle port (wiremod shell).
+	panel_check(isnull(vehicle_port_reading(locate(2, 2, 1), null)), "off a vehicle a circuit reads nothing")
+	var/list/reading = vehicle_port_reading(get_turf(F), H)
+	panel_check(reading && reading["moving"] == FALSE && reading["speed"] == 0 && reading["engine"] == FALSE && reading["heading"] == NORTH, "a parked vehicle reads still, engine off, facing north")
+	panel_check(reading["battery"] == 100 && reading["riders"] == 0, "it reads the battery and no riders")
+	panel_check(reading["distance"] == get_dist(get_turf(A), get_turf(H)), "it reads the distance to a target")
+	H.forceMove(get_turf(G))
+	panel_check(vehicle_port_reading(get_turf(F), null)["riders"] == 1, "a person aboard counts as a rider")
+	var/obj/item/circuit_shell/vehicle_port/port = new(get_turf(G))
+	A.vehicle_group_set("doors", FALSE)
+	panel_check(port.port_work("doors", "on") == 1 && F.doors_open(), "the port opens a lever's doors")
+	panel_check(isnull(port.port_work("doors", "off")), "it works a lever at most once a second")
+	port.next_work = 0
+	panel_check(port.port_work("doors", "off") == 1 && !F.doors_open(), "and shuts them")
+	port.forceMove(locate(2, 2, 1))
+	port.next_work = 0
+	panel_check(isnull(port.port_work("doors", "on")), "off the vehicle it works nothing")
+	panel_check(port.port_component && port.port_component.shell == port, "the shell carries its vehicle port component")
+
 /proc/panel_run()
 	try
 		panel_checks()

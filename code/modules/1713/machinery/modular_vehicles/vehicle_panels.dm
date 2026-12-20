@@ -62,6 +62,39 @@
 		return null
 	return list(name, action)
 
+// ---- the vehicle port (code/modules/wiremod/shell/vehicle_port.dm) ----------------
+
+/// Returns what a circuit reads of the vehicle on turf T: speed, moving, engine, heading (a direction), fuel and battery percentages, riders and the distance to target. Null off a vehicle.
+/proc/vehicle_port_reading(turf/T, atom/target)
+	var/obj/structure/vehicleparts/axis/A = vehicle_axis_at(T)
+	if (!A)
+		return null
+	var/moving = A.moving && A.currentspeed > 0
+	var/cap = A.fuel_capacity_units()
+	var/riders = 0
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		for (var/mob/living/L in get_turf(F))
+			if (L.stat != DEAD)
+				riders++
+	var/turf/here = get_turf(A)
+	var/turf/there = get_turf(target)
+	return list(
+		"speed" = moving ? A.currentspeed : 0,
+		"moving" = moving ? TRUE : FALSE,
+		"engine" = (A.engine && A.engine.on) ? TRUE : FALSE,
+		"heading" = A.dir,
+		"fuel" = cap > 0 ? round(100 * A.fuel_left() / cap) : 0,
+		"battery" = A.uses_starter() ? round(max(0, A.battery_charge)) : 0,
+		"riders" = riders,
+		"distance" = (here && there && here.z == there.z) ? max(0, get_dist(here, there)) : null)
+
+/// Acts on lever name of the vehicle on turf T. Returns the number of parts that moved, or null off a vehicle.
+/proc/vehicle_port_work(turf/T, name, action)
+	var/obj/structure/vehicleparts/axis/A = vehicle_axis_at(T)
+	if (!A)
+		return null
+	return vehicle_panel_act(A, name, action)
+
 // ---- cam drum ---------------------------------------------------------------------------
 
 /obj/structure/vehicle_lever_board/cam_drum

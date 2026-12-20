@@ -62,6 +62,10 @@ var/global/list/computer_lan_state = list()
 	return
 /proc/mechanism_pull_links(atom/origin, links, state)
 	return
+/proc/vehicle_port_reading(turf/T, atom/target)
+	return null
+/proc/vehicle_port_work(turf/T, name, action)
+	return null
 /obj/item/proc/pickup(mob/user)
 	return
 
