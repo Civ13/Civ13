@@ -38,6 +38,8 @@ REVIEWED = {
     'dug_at': 'declared var/tmp on guano heaps (storey_cave_life.dm), so never saved',
     'picked_at': 'declared var/tmp on cave mushrooms (storey_cave_life.dm), so never saved',
     'fished_at': 'declared var/tmp on cave pools (storey_cave_life.dm), so never saved',
+    'tear_next': 'declared var/tmp on plate leeches (storey_sea_hunters.dm), so never saved',
+    'spawn_next': 'declared var/tmp on leech nests (storey_sea_hunters.dm), which are never saved',
     'edge_hang_until': 'declared var/tmp on humans (gap_jump.dm), so never saved',
     'resource_stamina_until': 'declared var/tmp on humans (weighted_stamina.dm), so never saved',
     'npc_loft_moved_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',

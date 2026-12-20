@@ -2311,6 +2311,7 @@
 #include "code\modules\multiz\storey_sea_habitats.dm"
 #include "code\modules\multiz\storey_sea_life.dm"
 #include "code\modules\multiz\storey_sea_predators.dm"
+#include "code\modules\multiz\storey_sea_hunters.dm"
 #include "code\modules\multiz\storey_sea_works.dm"
 #include "code\modules\multiz\storey_upper_migration.dm"
 #include "code\modules\multiz\storey_levels_retired.dm"
