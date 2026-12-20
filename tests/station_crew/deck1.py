@@ -377,19 +377,20 @@ MAIL = Tmpl("Mail Room", """
 """, floor="concrete", top="box", L={"s": "store"})
 
 CARGO_BAY = Tmpl("Cargo Bay", """
- #############
-##jj.!!!.cc.p#
-X....!!!.cc..#
-##...!!!.....=
+ ######S######
+##jj.!!!.ccOp#
+X....!D!.cc..#
+##...!D!.....=
  #___.,..__..Q
  #___.,..F_..Q
  #C__.,......=
  #jj..,.PP.PP#
-##...!!!.....#
-X....!!!.PP.r#
+##...!D!.....#
+X....!D!.PP.r#
 ##cc.!!!.PP.i#
  #############
-""", floor="concrete", L={"X": "airlock=Cargo dock", "C": "container", "F": "forklift", "P": "pallet", "c": "scrate"})
+""", floor="concrete", sign="budget", L={"X": "airlock=Cargo dock", "C": "container", "F": "forklift", "P": "pallet", "c": "scrate",
+                          "D": "cargopad", "O": "orderc"})
 
 # ---------------------------------------------------------------- east cap
 DISPOSALS = Tmpl("Disposals", """

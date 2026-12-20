@@ -85,6 +85,7 @@ P = {
     "reefer": S + "closet/ice_house/reefer", "csafe": S + "closet/safe", "safe": S + "safe", "fsafe": S + "safe/floor",
     "filing": S + "filingcabinet", "tallfile": S + "filingcabinet/filingcabinet", "drawers": S + "filingcabinet/chestdrawer",
     "bookcase": S + "bookcase/filled_magic{name = \"bookcase\"}", "display": S + "display_case",
+    "cargopad": S + "cargo_pad", "orderc": S + "cargo_console", "budget": S + "budget_display",
     "crate": S + "closet/crate", "scrate": S + "closet/crate/steel", "icrate": S + "closet/crate/iron",
     "lcrate": S + "closet/crate/large", "leadcrate": S + "closet/crate/lead", "cask": S + "closet/crate/lead/dry_cask",
     "bin": _n(S + "closet/crate/bin", "waste bin"), "fbin": S + "closet/crate/factory_bin", "dumpster": S + "closet/crate/dumpster",
