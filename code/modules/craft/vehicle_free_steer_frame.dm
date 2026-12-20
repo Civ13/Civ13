@@ -234,7 +234,7 @@ var/global/list/steer_drawn_axes = null
 	var/time = rate > 0 ? clamp(round(abs(angle + t0 - t1) / rate, 1), least, 40) : least
 	t1 = steer_lean_at(steer_angle() + way * rate * time)
 	time = rate > 0 ? clamp(round(abs(angle + t0 - t1) / rate, 1), least, 40) : least
-	steer_draw_body(t1)
+	steer_draw_body(t1, TRUE)
 	var/list/middle = steer_body_middle()
 	if (!middle)
 		return null
@@ -340,7 +340,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		return FALSE
 	return TRUE
 
-/obj/structure/vehicleparts/axis/proc/steer_draw_body(tilt)
+/obj/structure/vehicleparts/axis/proc/steer_draw_body(tilt, aboard = FALSE)
 	var/was_tilt = steer_tilt
 	var/list/now = list()
 	if (tilt)
@@ -362,9 +362,10 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 			if (offset_mover)
 				for (var/atom/movable/A in offset_mover.carried)
 					parts[A] = TRUE
-			// Squared on her tiles for a quarter turn, the offset carries nothing yet: what she has aboard leans with her all the same.
-			for (var/atom/movable/A in transporting)
-				parts[A] = TRUE
+			// Squared on her tiles for a quarter turn, the offset carries nothing yet: what she took round with her leans with her all the same.
+			if (aboard)
+				for (var/atom/movable/A in transporting)
+					parts[A] = TRUE
 			var/cos_t = cos(tilt)
 			var/sin_t = sin(tilt)
 			for (var/atom/movable/A in parts)

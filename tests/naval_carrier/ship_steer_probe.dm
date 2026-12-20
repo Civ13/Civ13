@@ -137,12 +137,17 @@ var/naval_runtime_error = FALSE
 	var/list/p_old = turn_swing_point(old_tile[1], old_tile[2], 11, 12, -15)
 	var/list/swung = Q ? turn_swing_point(p_new[1], p_new[2], Q[1], Q[2], -Q[3]) : list(0, 0)
 	naval_check(Q && Q[3] == -60 && abs(swung[1] - p_old[1]) < 0.001 && abs(swung[2] - p_old[2]) < 0.001, "the lean swing's pivot takes each point of the new picture back to the old ([Q ? Q[3] : null] degrees)")
-	// A thing on deck that took her new facing turns the whole swing with her floors; one that kept its facing only changes lean.
-	var/obj/structure/bed/chair/deck_chair = new(locate(1, 1, 2))
+	// A thing on deck whose picture took her new facing turns the whole swing with her floors; one that kept its facing only changes lean.
+	var/obj/structure/vehicleparts/movement/sail/premade/deck_chair = new(locate(1, 1, 2))
 	deck_chair.dir = EAST
 	var/kept_spin = turn_swing_lean_spin(deck_chair, EAST, list(15, 11, 12), list(-15, 12, 11))
-	naval_check(isnull(turn_swing_lean_spin(deck_chair, NORTH, list(15, 11, 12), list(-15, 12, 11))) && kept_spin == 30, "a deck chair set round with her turns with her floors in the swing, one that kept its facing only leans ([kept_spin])")
+	naval_check(isnull(turn_swing_lean_spin(deck_chair, NORTH, list(15, 11, 12), list(-15, 12, 11))) && kept_spin == 30, "a sail set round with her turns with her floors in the swing, one that kept its facing only leans ([kept_spin])")
 	qdel(deck_chair)
+	// A crate is drawn the same every way: taking her facing, it only leans.
+	var/obj/structure/closet/crate/deck_crate = new(locate(1, 1, 2))
+	deck_crate.dir = EAST
+	naval_check(turn_swing_lean_spin(deck_crate, NORTH, list(15, 11, 12), list(-15, 12, 11)) == 30, "a crate drawn the same every way only leans in the swing")
+	qdel(deck_crate)
 	// ---- Past 45 degrees ----
 	ticks = 0
 	var/lean_before = S.steer_tilt

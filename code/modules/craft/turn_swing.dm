@@ -271,9 +271,32 @@ var/global/list/turn_swing_starts = null
 // facing only goes from the old lean to the new.
 /// Returns the own turn of a thing drawn with the floor in a lean swing, or null when it turns with the whole swing.
 /proc/turn_swing_lean_spin(atom/movable/M, was_dir, list/lean_from, list/lean_to)
-	if (!isnull(was_dir) && was_dir != M.dir)
+	if (!isnull(was_dir) && was_dir != M.dir && turn_swing_faces(M, was_dir))
 		return null
 	return lean_from[1] - lean_to[1]
+
+var/global/list/turn_swing_faced_pictures // lazy: "icon|state|dir|dir" = TRUE when the two facings draw different pictures
+
+/// TRUE when M's sprite for its facing now differs from the one for was_dir (a crate drawn the same every way does not).
+/proc/turn_swing_faces(atom/movable/M, was_dir)
+	if (!M.icon)
+		return FALSE
+	var/key = "[M.icon]|[M.icon_state]|[was_dir]|[M.dir]"
+	LAZYINITLIST(turn_swing_faced_pictures)
+	if (!isnull(turn_swing_faced_pictures[key]))
+		return turn_swing_faced_pictures[key]
+	var/icon/A = icon(M.icon, M.icon_state, was_dir, 1)
+	var/icon/B = icon(M.icon, M.icon_state, M.dir, 1)
+	var/faces = FALSE
+	var/w = A.Width()
+	var/h = A.Height()
+	for (var/x = 1, x <= w && !faces, x += 2)
+		for (var/y = 1, y <= h, y += 2)
+			if (A.GetPixel(x, y) != B.GetPixel(x, y))
+				faces = TRUE
+				break
+	turn_swing_faced_pictures[key] = faces
+	return faces
 
 // A body turned on its tiles by a (degrees anticlockwise) about (px, py), and
 // drawn leaning before (lean_from) and after (lean_to), each list(degrees

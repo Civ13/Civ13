@@ -22389,6 +22389,7 @@
 ":turn_swing": ["atom/movable/M, px, py, angle, time, turned = FALSE, span = 0, drawn = FALSE, spin = null, cover = FALSE", "Animates M swinging around px, py by angle over time."],
 ":turn_swing_all": ["list/was_at, list/dirs, angle = null, span = 0, time = 0, list/lean_from = null, list/lean_to = null", "Swings all movers in was_at around the turn and returns those that could not be turned."],
 ":turn_swing_carried": ["atom/movable/M, turf/from, px, py, angle", "Returns TRUE when M, turning around px, py by angle from turf from, is carried along."],
+":turn_swing_faces": ["atom/movable/M, was_dir", "TRUE when M's sprite for its facing now differs from the one for was_dir (a crate drawn the same every way does not)."],
 ":turn_swing_fit": ["list/was_at, angle = null", "Finds the turn angle at which the movers in was_at fit best, or null when none fits."],
 ":turn_swing_lean_pivot": ["px, py, a, list/lean_from, list/lean_to", "Returns the pivot and angle of the one rigid turn from a body's old drawn lean to its new one, or null."],
 ":turn_swing_lean_spin": ["atom/movable/M, was_dir, list/lean_from, list/lean_to", "Returns the own turn of a thing drawn with the floor in a lean swing, or null when it turns with the whole swing."],
