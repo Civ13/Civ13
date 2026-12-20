@@ -38,7 +38,8 @@ monitor, with four pages (press 1 to 4 or click the keys under the screen):
   bleeding, broken, dislocated, splinted, bandaged or dirty, plus your pain,
   stamina, warmth, blood, breathing and whether you feel sick.
 - **NEEDS**: calories, water, stomach, nourishment, bladder and bowels, how
-  clean you are and which parts need washing, fleas and your mood. Its keys
+  clean you are and which parts need washing, fleas, your mood and, where needs run, your
+  [focus](Guide_to_Needs_and_Focus.md). Its keys
   open the Body Status window and your mood details.
 - **GEAR**: everything you wear or hold, with its condition and how dirty it
   is, fleas, and the worn parts of tools and guns. Click a row to examine it.

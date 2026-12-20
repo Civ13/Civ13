@@ -14,6 +14,7 @@ What hurts you and how to deal with it: wounds and illness first, then cold, wea
 - **[Poisons](../guides/Guide_to_Poisons.md)**: Poison plants, venom and laboratory poisons, coated weapons, poisoned food, signs and antidotes.
 - **[Radiation](../guides/Guide_to_Radiation.md)**: How radiation works and how to handle it safely.
 - **[Pollution](../guides/Guide_to_Pollution.md)**: How industry soils the ground and what that does to crops.
+- **[Needs & Focus](../guides/Guide_to_Needs_and_Focus.md)**: Nine personal needs, what meets each one, and how focus changes your skills.
 <!-- /nav -->
 
 Related: [Food & Farming](Food_and_Farming.md) for hunger and thirst, [Building & Homes](Building_and_Homes.md) for shelter, [Hunting](../guides/Guide_to_Hunting.md) for dangerous wildlife, and [Your First Day](../guides/Guide_to_Your_First_Day.md#your-first-night) for the first-night list.
