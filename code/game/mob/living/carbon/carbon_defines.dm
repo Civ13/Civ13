@@ -15,6 +15,8 @@
 	var/losebreath = FALSE //if we failed to breathe last tick
 	var/mood = 100 //Morale. At a value between 40 and 60, the stat has no positive bonuses or negative penalties.
 	var/coughedtime = FALSE
+	// world.time a harmful smoke cloud last worked on this person (effect_system.dm smoke_hit_ready); never saved.
+	var/tmp/smoke_hit_at = 0
 	// Vomit cooldown, cleared by a timer that never survives a restart, so it never saves (#6892).
 	var/tmp/lastpuke = FALSE
 	var/cpr_time = TRUE
