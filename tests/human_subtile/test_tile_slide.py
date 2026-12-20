@@ -123,6 +123,10 @@ class TileSlideContracts(unittest.TestCase):
         # is still stored: redrawing that slide there drew the body a tile ahead.
         self.assertIn('if (loc != human_tile_slide_turf)', redraw)
         self.assertLess(redraw.index('if (loc != human_tile_slide_turf)'), redraw.index('animate('))
+        # A KEEP_TOGETHER body is drawn without its pixel_w slide: walkers get no water line slide.
+        can_slide = water[water.index('/mob/living/human/proc/water_line_can_slide('):]
+        can_slide = can_slide[:can_slide.index('\n/', 1)]
+        self.assertIn('if (!client && human_tile_slide_owned)', can_slide)
         step = proc_body('human_tile_step_slide')
         self.assertIn('human_tile_slide_turf = loc', step)
         self.assertIn('human_tile_slide_turf = null', proc_body('human_tile_slide_release'))
