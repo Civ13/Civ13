@@ -23,6 +23,7 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"next_work" = list(/obj/item/circuit_shell/vehicle_port),
 	"last_knock" = list(/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch, /obj/structure/torpedo_tube),
 	"ram_tick" = list(/obj/structure/vehicleparts/axis),
+	"store_checked_at" = list(/obj/structure/vehicleparts/axis),
 	"flares_until" = list(/obj/structure/vehicleparts/axis/aircraft),
 	"bellows_until" = list(/obj/structure/furnace),
 	"pumped_until" = list(/obj/structure/fluid_pump/hand),
