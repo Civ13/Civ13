@@ -62,12 +62,26 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 /// Spawns a crew member at a join landmark through the job with title.
 /datum/station_crew_probe/proc/join(title, key)
 	var/list/spawns = latejoin_turfs["JoinLateStation"]
-	var/mob/living/human/station_crew_probe_actor/H = new(pick(spawns))
+	// As job_controller does: a free join point, then up onto its storey (storey_spawns.dm).
+	var/turf/spot = null
+	var/storey = 0
+	for (var/turf/T in shuffle(spawns.Copy()))
+		storey = latejoin_storey_at("JoinLateStation", T)
+		if (!storey || loft_walkable(T, null, storey))
+			spot = T
+			break
+	require(spot, "no free join point")
+	var/mob/living/human/station_crew_probe_actor/H = new(spot)
+	if (storey)
+		H.loft_wake_on(storey)
+	require(storey_of(H) == storey, "joined on storey [storey_of(H)], not [storey]")
 	H.ckey = null
 	H.mind = new /datum/mind(key)
 	H.mind.current = H
 	H.mind.key = key
+	// Another mode has a job of the same title (Deep Crew's Captain): the lobby must find this mode's.
 	var/datum/job/J = job_master.GetJob(title)
+	require(istype(J, /datum/job/civilian/crew_round/station), "job [title] is [J ? J.type : "missing"]")
 	require(J, "job [title] missing")
 	require(J.equip(H), "job [title] did not equip")
 	H.mind.name = H.real_name
@@ -90,7 +104,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(count_of(latejoin_turfs["JoinLateStation"]) == 7, "join landmarks: [count_of(latejoin_turfs["JoinLateStation"])]")
 		var/list/docks = world_escape_docks()
 		require(docks.len == 1, "escape docks: [docks.len]")
-		var/obj/effect/escape_dock/dock = docks[1]
+		var/obj/structure/escape_dock/dock = docks[1]
 		var/list/dock_turfs = dock.dock_turfs()
 		require(dock_turfs.len == 110, "dock tiles: [dock_turfs.len]")
 		var/list/doors = world_escape_doors()
@@ -101,6 +115,34 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(consoles == 1, "comms consoles: [consoles]")
 		require(room_compartments_on() && open_space_eva(), "station rooms and open space are off")
 		pass("map_objects", list("dock_tiles" = dock_turfs.len, "doors" = doors.len))
+		mark("storeys")
+		// One level: the decks and maintenance levels are storeys 1-4 of Deck 1.
+		require(world.maxz == 1, "levels: [world.maxz]")
+		require(length(loft_pieces) > 15000, "storey pieces: [length(loft_pieces)]")
+		require(dock.storey_fitting == 4, "escape dock on storey [dock.storey_fitting]")
+		for (var/turf/J in latejoin_turfs["JoinLateStation"])
+			require(latejoin_storey_at("JoinLateStation", J) == 4 && loft_walkable(J, null, 4), "join point [J.x],[J.y] not on Deck 3's floor")
+		// The ring hall of each storey is one sealed room holding breathable air.
+		var/list/halls = list()
+		for (var/s in 0 to 4)
+			var/datum/compartment/hall = null
+			for (var/y in 38 to 41)
+				for (var/x in 21 to 107)
+					hall = compartment_at(locate(x, y, 1), s)
+					if (hall)
+						break
+				if (hall)
+					break
+			require(hall, "no room on the ring hall of storey [s]")
+			require(!hall.breaches && hall.air().breathable(), "storey [s] hall: [hall.breaches] breaches, [hall.turfs.len] tiles")
+			halls["[s]"] = hall.turfs.len
+		// Floor trims up on a storey stay objects on its boards (floor_decal.dm).
+		var/trims = 0
+		for (var/obj/effect/floor_decal/FD in world)
+			if (storey_from_hide_level(FD.invisibility))
+				trims++
+		require(trims > 1000, "floor trims kept on storeys: [trims]")
+		pass("storeys", list("pieces" = length(loft_pieces), "hall_tiles" = halls, "storey_trims" = trims))
 		mark("shift")
 		wait_for(src, "shift_running", 600, "the shift never started")
 		var/datum/station_shift/S = station_shift()
@@ -114,7 +156,10 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		var/mob/living/human/medic = join("Medical crew", "probemedic")
 		var/mob/living/human/clerk = join("Supply crew", "probeclerk")
 		var/datum/crew_roster/R = crew_roster()
-		require(R.members.len == 6, "roster members: [R.members.len]")
+		var/list/who = list()
+		for (var/datum/crew_member/CM in R.members)
+			who += "[CM.mind?.key]:[CM.department?.id]"
+		require(R.members.len == 6, "roster members: [R.members.len] ([jointext(who, ", ")])")
 		require(access_allows(captain, list("command_head")) && access_allows(officer, list("security")), "badges not issued")
 		require(captain.w_uniform && cook.shoes, "kit not issued")
 		pass("crew_joined", list("members" = R.members.len))
@@ -131,8 +176,14 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(!S.call_shuttle(captain.real_name), "shuttle refused the call")
 		deltimer(S.timer_id)
 		require(S.shuttle_arrives(), "shuttle did not dock")
-		var/turf/inside = dock_turfs[1]
+		var/turf/inside = null
+		for (var/turf/D in dock_turfs)
+			if (loft_walkable(D, null, dock.storey_fitting))
+				inside = D
+				break
+		require(inside, "no floor in the dock")
 		cook.forceMove(inside)
+		cook.loft_wake_on(dock.storey_fitting)
 		require(S.shuttle_departs(), "shuttle did not leave")
 		require((cook.mind in S.escaped) && !(captain.mind in S.escaped), "escapees wrong: [S.escaped.len]")
 		require(M.update_win_condition() && ticker.finished, "round did not end")

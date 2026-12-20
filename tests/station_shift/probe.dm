@@ -96,7 +96,7 @@
 	D.escape_dock = TRUE
 	D.escape_dock_register()
 	sh_check(D.escape_dock_refuses(null) && !D.canOpen(captain.current), "dock doors stay shut until the shuttle docks")
-	var/obj/effect/escape_dock/E = new(locate(5, 5, 1))
+	var/obj/structure/escape_dock/E = new(locate(5, 5, 1))
 	E.width = 3
 	E.height = 3
 	sh_check(E.dock_turfs().len == 9, "the dock box covers its width and height")

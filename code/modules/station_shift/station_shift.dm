@@ -150,11 +150,11 @@
 	for (var/obj/structure/simple_door/D in world_escape_doors())
 		D.escape_dock_open(FALSE)
 	escaped = list()
-	for (var/obj/effect/escape_dock/E in world_escape_docks())
+	for (var/obj/structure/escape_dock/E in world_escape_docks())
 		var/list/dock = E.dock_turfs()
 		// Anyone inside, a locker or crate in the dock included.
 		for (var/mob/living/human/H in human_mob_list)
-			if (H.mind && H.stat != DEAD && (get_turf(H) in dock))
+			if (H.mind && H.stat != DEAD && (get_turf(H) in dock) && storey_of(H) == E.storey_fitting)
 				escaped |= H.mind
 	report = station_roundend_report(src)
 	station_announce("THE SHIFT IS OVER", "The escape shuttle has left with [escaped.len] aboard.")
@@ -188,27 +188,39 @@
 
 // Bottom-left corner of the escape dock box: everyone alive inside it when
 // the shuttle leaves has escaped.
-/obj/effect/escape_dock
+// A mapping marker over the dock's box, on the storey it is laid on (a fitting
+// of that storey, so the storey map converter carries it up there).
+/obj/structure/escape_dock
 	name = "escape dock"
 	icon = 'icons/mob/screen/effects.dmi'
 	icon_state = "x2"
 	invisibility = 101
 	anchored = TRUE
+	density = FALSE
+	mouse_opacity = 0
+	flammable = FALSE
 	var/width = 5
 	var/height = 5
 
-/obj/effect/escape_dock/New()
+/obj/structure/escape_dock/New()
 	..()
+	icon = null // seen only in the map editor
 	var/list/all = world_escape_docks()
 	all |= src
 
-/obj/effect/escape_dock/Destroy()
+/obj/structure/escape_dock/Destroy()
 	var/list/all = world_escape_docks()
 	all -= src
 	return ..()
 
+/obj/structure/escape_dock/ex_act(severity)
+	return
+
+/obj/structure/escape_dock/attackby(obj/item/W, mob/user)
+	return
+
 /// Returns the turfs in this dock's box.
-/obj/effect/escape_dock/proc/dock_turfs()
+/obj/structure/escape_dock/proc/dock_turfs()
 	var/turf/T = get_turf(src)
 	if (!T)
 		return list()

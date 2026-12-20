@@ -16,6 +16,7 @@ D = "/obj/effect/floor_decal/"
 I = "/obj/item/"
 
 SPACE = "/turf/floor/space/orbit"
+SHAFT = "/turf/floor/broken_floor"  # an open lift shaft on the levels over Deck 1
 SPACE_AREA = "/area/caribbean/nomads/orbit"
 ROOM_AREA = "/area/caribbean/roofed"
 HULL = "/turf/wall/sub_bulkhead/hull/reinforced"
@@ -264,7 +265,7 @@ P = {
     "camera": S + "security_camera{pixel_y = 24}", "seccams": S + "camera_console", "secrecords": S + "security_records",
     "stunbaton": "/obj/item/weapon/melee/stunbaton",
     "edoor": S + "simple_door/key_door/anyone/doubledoor/steel/store_door{escape_dock = 1}",
-    "escdock": "/obj/effect/escape_dock{width = 11; height = 10}", "commsc": S + "comms_console",
+    "escdock": "/obj/structure/escape_dock{width = 11; height = 10}", "commsc": S + "comms_console",
     "jl": "/obj/effect/landmark{name = \"JoinLateStation\"}", "meta": "/obj/map_metadata/station_crew", "wdoor": S + "simple_door/key_door/anyone/fire_door/steel/watertight",
     "window": S + "window/clean/reinforced/metal{dir = 5}", "bankglass": S + "window/clean/reinforced/bank_glass",
     "rail": S + "railing/built/steel_pipe", "grail": S + "railing/built/glass", "grille": S + "grille",
@@ -632,9 +633,14 @@ class Level:
                 self.area[c] = f"{self.short} - {label} shaft"
                 self.bare_ok[c] = False
             if kind == "lift":
-                for c in cells:
-                    self.objs[c].append(("lift", None))
-                self.objs[x1, y2].append(("liftcall", None))
+                # Folded onto storeys (storeys.json), a lift is a car on Deck 1 riding
+                # an open one-tile shaft over it; the rest of the cab is landing floor
+                # on every level, with the call button beside the shaft.
+                if self.z == 1:
+                    self.objs[x1, y1].append(("lift", None))
+                else:
+                    self.turf[x1, y1] = SHAFT
+                self.objs[x2, y1].append(("liftcall", None))
             else:
                 up, down = ("stair_up", "stair_down") if kind == "stairs" else ("ladder_up", "ladder_down")
                 if self.z < 5:
@@ -738,13 +744,25 @@ class Level:
         if k is None:
             objs = self.out.get((x, y), [])
             return ",".join([_fmt(o) for o in objs] + [SPACE, SPACE_AREA])
-        objs = [_fmt(o) for o in self.objs.get((x, y), []) if o[0] != "_"]
+        objs = [_fmt(o, self.z - 1) for o in self.objs.get((x, y), []) if o[0] != "_"]
         return ",".join(objs + [self.turf[x, y], f'{ROOM_AREA}{{name = "{self.area[x, y]}"}}'])
 
 
-def _fmt(o):
+# Marks the storey map converter brings down to the surface tile: they keep
+# their storey in storey_fitting (code/modules/multiz/storey_spawns.dm).
+STOREY_MARKS = {"jl"}
+# Wild plants need the ground and cannot be storey fittings: over Deck 1 the
+# greenery is potted plants and flower beds.
+STOREY_SWAPS = {"bigplant": "plant", "fern": "plant", "tree": "plant", "cherry": "plant", "flowers": "flowerbed"}
+
+
+def _fmt(o, storey=0):
     key, d = o
+    if storey:
+        key = STOREY_SWAPS.get(key, key)
     path = P[key]
+    if storey and key in STOREY_MARKS:
+        path = path[:-1] + f"; storey_fitting = {storey}}}"
     if d is None:
         return path
     if path.endswith("}"):
