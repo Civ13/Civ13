@@ -13470,6 +13470,7 @@
 "/obj/structure/steel_works/bessemer:tip_window": ["", "Returns the length of the window in which the blow can be stopped, scaled by the worker's skill."],
 "/obj/structure/steel_works:accepts_charge": ["obj/item/I", "Returns TRUE when item I is the kind of charge this works accepts."],
 "/obj/structure/steel_works:addition_key": ["obj/item/I", "Returns the addition key that item I counts as, or null. Overridden by subtypes."],
+"/obj/structure/steel_works:addition_limit": ["", "Returns how many units of alloy ore the works holds in all."],
 "/obj/structure/steel_works:addition_path": ["key", "Returns the ore type that the addition key stands for."],
 "/obj/structure/steel_works:addition_refusal": ["key, mob/living/human/H = null", "Returns a message explaining why the addition key is refused, or null. Overridden by subtypes."],
 "/obj/structure/steel_works:addition_room": ["", "Returns how many more units of additions the works can take."],

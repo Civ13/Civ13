@@ -304,6 +304,10 @@ class LateAlloys(unittest.TestCase):
         self.assertIn('if (accept_aging_steel(I, H))', REFINING)
         self.assertIn('age_steel()', proc(REFINING, '/obj/structure/furnace/kiln/process()'))
         self.assertIn('spawn_stack(/obj/item/stack/material/steel/maraging, T, aged)', proc(ALLOYS, '/obj/structure/furnace/kiln/proc/age_steel()'))
+        # A second load tops up the first; new(src) merged one bar and lost the rest.
+        loader = proc(ALLOYS, '/obj/structure/furnace/kiln/proc/accept_aging_steel(')
+        self.assertIn('spawn_stack(/obj/item/stack/material/steel/maraging_soft, src, units)', loader)
+        self.assertNotIn('new(src)', loader)
         block = proc(ALLOYS, '/obj/item/stack/material/steel/maraging\n')
         self.assertIn('stock_grade = 1.25', block)
         self.assertIn('armor_pierce_grade = 1.35', block)

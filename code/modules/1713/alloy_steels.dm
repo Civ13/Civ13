@@ -17,14 +17,15 @@
 #define COBALT_ORE_CHANCE 1.5
 #define COBALT_ORE_AGE 5
 #define NICKEL_STEEL_PER_ORE 4 // steel one nickel ore alloys in an open hearth
-#define ALLOY_ADDITION_LIMIT 20 // alloy ore one works holds
+#define ALLOY_ADDITION_LIMIT 20 // alloy ore an open hearth holds (a full charge alloys 36 bars with 9 nickel)
+#define ARC_ADDITION_LIMIT 40 // a full arc charge makes 38 bars of maraging: 19 nickel and 19 cobalt
 #define CHROMITE_ORE_CHANCE 3
 #define CHROMITE_ORE_AGE 6
 #define INCONEL_NICKEL 3 // nickel ore per Inconel bar
 #define INCONEL_CHROMITE 1 // chromite per Inconel bar
 #define MARAGING_PER_PAIR 2 // maraging bars one nickel and one cobalt ore alloy
 #define MARAGING_AGE 7 // first age that makes maraging steel
-#define MARAGING_KILN_LIMIT 20 // unaged bars one kiln ages per firing
+#define MARAGING_KILN_LIMIT 40 // unaged bars one kiln ages per firing: a full arc furnace load
 
 //////////////////////////////////////////////////////////////////////////////
 // Ores
@@ -169,8 +170,9 @@
 		to_chat(H, SPAN_WARNING("\The [src] holds no more steel to age."))
 		return TRUE
 	S.use(units)
-	var/obj/item/stack/material/steel/maraging_soft/A = new(src)
-	A.amount = units
+	// spawn_stack tops up a load already in the kiln; "new X(src); X.amount = n"
+	// merged one bar into it and lost the rest of a second load.
+	spawn_stack(/obj/item/stack/material/steel/maraging_soft, src, units)
 	visible_message(SPAN_NOTICE("[H] sets [units] bar\s of unaged maraging steel in \the [src] to age."))
 	return TRUE
 
@@ -269,7 +271,14 @@
 // Units of an addition stack this works still has room for.
 /// Returns how many more units of additions the works can take.
 /obj/structure/steel_works/proc/addition_room()
-	return max(0, ALLOY_ADDITION_LIMIT - additions_total())
+	return max(0, addition_limit() - additions_total())
+
+/// Returns how many units of alloy ore the works holds in all.
+/obj/structure/steel_works/proc/addition_limit()
+	return ALLOY_ADDITION_LIMIT
+
+/obj/structure/steel_works/arc_furnace/addition_limit()
+	return ARC_ADDITION_LIMIT
 
 /// Records units of the addition key as loaded.
 /obj/structure/steel_works/proc/note_addition(key, units)
@@ -368,6 +377,7 @@
 #undef COBALT_ORE_AGE
 #undef NICKEL_STEEL_PER_ORE
 #undef ALLOY_ADDITION_LIMIT
+#undef ARC_ADDITION_LIMIT
 #undef CHROMITE_ORE_CHANCE
 #undef CHROMITE_ORE_AGE
 #undef INCONEL_NICKEL

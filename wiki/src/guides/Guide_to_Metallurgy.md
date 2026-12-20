@@ -186,15 +186,15 @@ To even out blister steel, **fold** it on an anvil that works steel: every 2 bar
 
 ### Alloy steels
 
-From the industrial age, once Open Hearth Steel can be researched, mining sometimes turns up **nickel ore**. **Cobalt ore** follows from the Early Modern age and **chromite** from the World War age. Add them to the open hearth or the electric arc furnace beside the charge (up to 20 lumps; examine the furnace to see them). Whatever is not used stays in for the next firing, and **Empty** gives it back.
+From the industrial age, once Open Hearth Steel can be researched, mining sometimes turns up **nickel ore**. **Cobalt ore** follows from the Early Modern age and **chromite** from the World War age. Add them to the open hearth or the electric arc furnace beside the charge (up to 20 lumps in the open hearth and 40 in the arc furnace, enough for a full charge; examine the furnace to see them). Whatever is not used stays in for the next firing, and **Empty** gives it back.
 
 | Alloy | Where | Add | What it is good for |
 | --- | --- | --- | --- |
 | Nickel steel | Open hearth | 1 nickel ore for every 4 steel tapped | Blades a little better than fine steel. Armour forged from it stops blows a little better and **bullets and arrows much better**. |
-| Maraging steel | Electric arc furnace, from the Cold War age | 1 nickel and 1 cobalt ore for every 2 bars | Comes out **unaged**: set it in a kiln and fire the kiln once to age it hard (up to 20 bars a firing). Aged, it is the best steel for blades and armour. Forged before aging, it is only ordinary steel. |
+| Maraging steel | Electric arc furnace, from the Cold War age | 1 nickel and 1 cobalt ore for every 2 bars | Comes out **unaged**: set it in a kiln and fire the kiln once to age it hard (up to 40 bars a firing, a full furnace load). Aged, it is the best steel for blades and armour. Forged before aging, it is only ordinary steel. |
 | Inconel | Electric arc furnace | 3 nickel ore and 1 chromite for every bar | Not a steel, and not forged: it keeps its strength red hot. Overhaul a locomotive with 5 Inconel and its engine wears half as fast (see [Trains](Guide_to_Trains.md#overhaul)). |
 
-Armour forged on an anvil from any of these steels keeps the better protection, up to a limit.
+Armour and blades forged on an anvil from any of these steels keep the better quality, up to a limit: plate is already near that limit against cuts, thrusts and arrows, so there maraging steel mostly shows against blows and bullets. Melting alloy steel down again in a furnace gives ordinary fine steel.
 
 ### Tamahagane (steel from iron sand)
 
