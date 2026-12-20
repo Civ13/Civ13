@@ -38,7 +38,8 @@
 	var/tmp/course_last = null       // world.time the course last turned.
 	var/tmp/course_track_x = 0       // Unwatched: how far her track has run east of her hops, in tiles.
 	var/tmp/course_track_y = 0
-	var/tmp/list/course_drawn = null // Atom = list(pixel_w, pixel_z, turned) it is drawn off by.
+	var/tmp/list/course_drawn = null // Atom = list(pixel_x, pixel_y, turned) it is drawn off by.
+	var/tmp/list/course_drawn_set = null // Atom = list(pixel_x, pixel_y) it was left at (vehicle_tilt_shift).
 	var/tmp/course_tilt = 0
 
 /// Returns TRUE when this craft can sail on a free course: a built sea hull.
@@ -111,7 +112,7 @@
 		course = orbit_heading_normal(facing + (off > 0 ? 45 : -45))
 		course_float = course
 		if (order_turn(newdir, TRUE))
-			crew_message(SPAN_NOTICE("She swings round to bring her bow to the [dir2text(newdir)]. Stand clear of the marked water."))
+			crew_message(SPAN_NOTICE("She swings round to bring her bow to the [dir2text(newdir)]. Stand clear."))
 	if (course == facing && !isnum(steer_to) && !rudder)
 		course = null
 		course_float = null
@@ -284,19 +285,23 @@
 			continue
 		var/list/old = was[A]
 		var/list/next = now[A]
-		var/dw = (next ? next[1] : 0) - (old ? old[1] : 0)
-		var/dz = (next ? next[2] : 0) - (old ? old[2] : 0)
-		if (dw)
-			A.pixel_w += dw
-		if (dz)
-			A.pixel_z += dz
+		if (!course_drawn_set)
+			course_drawn_set = list()
+		vehicle_tilt_shift(A, old ? old[1] : 0, old ? old[2] : 0, next ? next[1] : 0, next ? next[2] : 0, course_drawn_set)
 		if ((old && old[3]) || (next && next[3]))
 			var/matrix/M = matrix()
 			if (next && tilt)
+				// A touch larger, so turned floors overlap and no water shows through the seams between them.
+				M.Scale(VEHICLE_TILT_SEAM_SCALE)
 				M.Turn(tilt)
 			A.transform = M
+	var/was_tilt = course_tilt
 	course_tilt = tilt
 	course_drawn = now.len ? now : null
+	if (!course_drawn)
+		course_drawn_set = null
+	if (tilt != was_tilt)
+		camera_align_carried(O) // naval/sea_view.dm: the view turns with her between steps, not only when someone aboard crosses a tile.
 
 #undef HULL_COURSE_TILT
 #undef HULL_RUDDER_HARD

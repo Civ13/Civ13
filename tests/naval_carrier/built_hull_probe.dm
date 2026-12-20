@@ -155,7 +155,7 @@ var/naval_runtime_error = FALSE
 	naval_check(C.speed == VESSEL_SPEED_SLOW, "a hull with no drive makes slow ahead at most")
 	var/list/hop = C.next_hop()
 	naval_check(hop && hop[1] == 31 && hop[2] == 10 && C.glides() && C.sail_tiles() == 1 && C.sail_interval() == 150, "her next step is one tile east, and slow ahead is a tile every fifteen seconds ([C.sail_interval()])")
-	naval_check(C.warn_tick() == 3 && C.path_markers.len == 3 && hull_planks(locate(35, 10, 2)) == 0, "the three tiles of water she will cover are marked, and nothing has moved ([C.path_markers.len])")
+	naval_check(C.warn_tick() == 3 && !C.path_markers.len && hull_planks(locate(35, 10, 2)) == 0, "she counts the three tiles of water she will cover, marks none (she glides) and nothing has moved ([C.path_markers.len])")
 	// ---- Each step is drawn as a glide (craft/glide.dm) ----
 	var/slow_glide = craft_glide_size(150)
 	var/corner_glide = corner.glide_size
@@ -215,7 +215,7 @@ var/naval_runtime_error = FALSE
 
 	// ---- Coming about ----
 	// The tiller is the pivot at 35,10. Bow east, the bucket lies at +2,+1.
-	naval_check(C.order_turn(NORTH) && C.turning_to == NORTH && B.dir == EAST && C.path_markers.len > 0, "a turn at the tiller marks her swing first ([C.path_markers.len])")
+	naval_check(C.order_turn(NORTH) && C.turning_to == NORTH && B.dir == EAST && !C.path_markers.len, "a turn at the tiller swings her without marking the water ([C.path_markers.len])")
 	naval_check(!C.sail_tick() && tiller.x == 35, "and she waits for it")
 	naval_check(C.finish_turn() && B.dir == NORTH && !C.path_markers.len && tiller.x == 35 && tiller.y == 10, "then she comes about around the tiller")
 	naval_check(bucket.x == 34 && bucket.y == 12 && gun.dir == WEST && B.length_tiles() == 5 && B.beam_tiles() == 3, "what was two ahead and one to port still is ([bucket.x],[bucket.y], gun [dir2text(gun.dir)])")
@@ -502,7 +502,7 @@ var/naval_runtime_error = FALSE
 	P.offset_tick()
 	var/datum/vehicle_offset/hull/HO = P.offset_mover
 	naval_check(HO && skiff.x == 45 && skiff.step_x == 1 && bow_plank.step_x == 1 && deckhand.step_x == 1 && pail.step_x == 1, "the first pulse moves her deck, tiller, cargo and crew one pixel east together")
-	naval_check(P.path_markers.len == 2, "starting to cover the water ahead marks it ([P.path_markers.len])")
+	naval_check(!P.path_markers.len, "starting to cover the water ahead marks none, as she glides ([P.path_markers.len])")
 	naval_check((deckhand in HO.carried) && (bow_plank in HO.footprint) && vehicle_offset_riders[deckhand] == HO, "everyone aboard is carried; her planks are her body")
 	// Place a fresh fitting while the deck is visibly off its turf centre.
 	var/list/craft_deck = vessel_building_deck_at(deckhand)

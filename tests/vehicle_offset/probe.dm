@@ -1210,14 +1210,14 @@ var/list/vehicle_offset_probe_receipt = list()
 	var/obj/structure/engine/fs_engine = FS.engine
 	var/mob/living/fs_rider_body = fs_driver
 	// The engine is drawn half a tile over: that offset turns with the body, so it stays on its floor.
-	var/fs_ex = fs_engine.x * 32 + fs_engine.step_x + fs_engine.pixel_x + fs_engine.pixel_w
-	var/fs_ey = fs_engine.y * 32 + fs_engine.step_y + fs_engine.pixel_y + fs_engine.pixel_z
+	var/fs_ex = fs_engine.x * 32 + fs_engine.step_x + fs_engine.pixel_x
+	var/fs_ey = fs_engine.y * 32 + fs_engine.step_y + fs_engine.pixel_y
 	var/obj/structure/vehicleparts/frame/fs_floor = locate(/obj/structure/vehicleparts/frame) in get_step(fs_engine.loc, EAST)
-	var/fs_fx = fs_floor.x * 32 + fs_floor.step_x + fs_floor.pixel_w
-	var/fs_fy = fs_floor.y * 32 + fs_floor.step_y + fs_floor.pixel_z
+	var/fs_fx = fs_floor.x * 32 + fs_floor.step_x + fs_floor.pixel_x
+	var/fs_fy = fs_floor.y * 32 + fs_floor.step_y + fs_floor.pixel_y
 	var/obj/structure/vehicleparts/frame/fs_floor2 = locate(/obj/structure/vehicleparts/frame) in fs_engine.loc
-	var/fs_mx = (fs_fx + fs_floor2.x * 32 + fs_floor2.step_x + fs_floor2.pixel_w) / 2
-	var/fs_my = (fs_fy + fs_floor2.y * 32 + fs_floor2.step_y + fs_floor2.pixel_z) / 2
+	var/fs_mx = (fs_fx + fs_floor2.x * 32 + fs_floor2.step_x + fs_floor2.pixel_x) / 2
+	var/fs_my = (fs_fy + fs_floor2.y * 32 + fs_floor2.step_y + fs_floor2.pixel_y) / 2
 	vehicle_offset_probe_assert(abs(fs_ex - fs_mx) <= 1.5 && abs(fs_ey - fs_my) <= 1.5, "frame_steer_engine_stays_between_its_floor_tiles ([fs_ex - fs_mx],[fs_ey - fs_my])")
 	vehicle_offset_probe_assert(fs_engine && fs_engine.transform.b != 0 && !fs_rider_body.transform.b, "frame_steer_engine_turns_with_the_floor ([fs_engine ? fs_engine.transform.b : "none"],[fs_rider_body.transform.b])")
 	fs_driver.movement_eastwest = null
@@ -1255,7 +1255,7 @@ var/list/vehicle_offset_probe_receipt = list()
 			break
 	var/fs_square = TRUE
 	for (var/obj/structure/vehicleparts/frame/F in fs_frames)
-		if (F.pixel_w || F.pixel_z || F.transform.b)
+		if (F.pixel_x || F.pixel_y || F.transform.b)
 			fs_square = FALSE
 	vehicle_offset_probe_assert(!isnum(FS.steer_heading) && FS.dir == EAST && !FS.steer_tilt && fs_square && !FS.offset_mover.oy, "frame_steer_align_squares_into_line ([FS.steer_heading],[FS.dir],[FS.steer_tilt],[FS.offset_mover.oy])")
 	// Ctrl+click from the driver's seat: head for that spot (vehicle_steer_goal.dm).

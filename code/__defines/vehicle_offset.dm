@@ -9,3 +9,6 @@
 // Drawn over a vehicle's roof (9.9) and walls (10) so it shows from outside:
 // headlights, a fuel drip and a jacked corner (frame_icons.dm, vehicle_electrics.dm).
 #define VEHICLE_EDGE_OVERLAY_LAYER 11.15
+
+/// Floors drawn turned between quarters are drawn this much larger, so they overlap and nothing shows through the seams between them.
+#define VEHICLE_TILT_SEAM_SCALE 1.04

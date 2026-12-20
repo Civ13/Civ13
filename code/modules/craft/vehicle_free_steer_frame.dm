@@ -12,8 +12,9 @@
 // whole body (frames, wheels, seats, crew, cargo) is turned about its middle
 // by a share of the angle left over (free_steer_tilt, a third: at most 15
 // degrees), so what you see stays close to the tiles it fills. Riders stay
-// upright. The drawn turn is pixel_w/pixel_z on each part (never step_x/y,
-// which the offset owns) plus a transform on frames, covers and roofs.
+// upright. The drawn turn is pixel_x/pixel_y on each part (never step_x/y,
+// which the offset owns, nor pixel_w/pixel_z, which stay put on screen when
+// the view turns with the vehicle) plus a transform on frames, covers and roofs.
 //
 // Past 45 degrees off its facing the body makes its usual quarter turn
 // (do_matrix, with the turning swing). If it has no room, the heading stops
@@ -45,7 +46,8 @@
 	var/tmp/steer_tilt = 0                  // The turn last drawn, in degrees.
 	var/tmp/steer_align = null              // A side asked for with Ctrl and a direction, in degrees, or null.
 	var/tmp/steer_any_driver = FALSE        // Tests: steer freely for a driver with no client.
-	var/tmp/list/steer_drawn = null         // Part = list(pixel_w, pixel_z[, transform before the turn]) it is drawn off by for the turn.
+	var/tmp/list/steer_drawn = null         // Part = list(pixel_x, pixel_y[, transform before the turn]) it is drawn off by for the turn.
+	var/tmp/list/steer_drawn_set = null     // Part = list(pixel_x, pixel_y) it was left at (vehicle_tilt_shift).
 	var/tmp/steer_swing_until = 0           // world.time the turning swing of a quarter turn ends.
 	var/tmp/steer_bumped = FALSE            // TRUE when the last refusal was a graze or a corner, not a crash.
 
@@ -248,8 +250,9 @@ var/global/list/steer_drawn_axes = null
 				if (QDELETED(A) || !isturf(A.loc) || A.z != z)
 					continue
 				// Its own drawn offset (an engine sits half a tile over) turns with the body too.
-				var/sx = A.x * world.icon_size + A.step_x + A.pixel_x - px
-				var/sy = A.y * world.icon_size + A.step_y + A.pixel_y - py
+				var/list/base = vehicle_tilt_base(A, steer_drawn ? steer_drawn[A] : null, steer_drawn_set)
+				var/sx = A.x * world.icon_size + A.step_x + base[1] - px
+				var/sy = A.y * world.icon_size + A.step_y + base[2] - py
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1))
 	var/list/was = steer_drawn || list()
 	// Parts that turn with the floor keep the transform they had before the turn, to go back to.
@@ -263,17 +266,13 @@ var/global/list/steer_drawn_axes = null
 			continue
 		var/list/old = was[A]
 		var/list/next = now[A]
-		var/ow = old ? old[1] : 0
-		var/oz = old ? old[2] : 0
-		var/nw = next ? next[1] : 0
-		var/nz = next ? next[2] : 0
-		if (nw != ow)
-			A.pixel_w += nw - ow
-		if (nz != oz)
-			A.pixel_z += nz - oz
+		if (!steer_drawn_set)
+			steer_drawn_set = list()
+		vehicle_tilt_shift(A, old ? old[1] : 0, old ? old[2] : 0, next ? next[1] : 0, next ? next[2] : 0, steer_drawn_set)
 		if (A.turn_swing_turns())
 			var/matrix/M = matrix()
 			if (next && tilt)
+				M.Scale(VEHICLE_TILT_SEAM_SCALE)
 				M.Turn(tilt)
 			A.transform = M
 		else if ((old && old.len >= 3) || (next && next.len >= 3))
@@ -285,6 +284,8 @@ var/global/list/steer_drawn_axes = null
 			A.transform = M
 	steer_tilt = tilt
 	steer_drawn = now.len ? now : null
+	if (!steer_drawn)
+		steer_drawn_set = null
 	if (steer_drawn)
 		LAZYINITLIST(steer_drawn_axes)
 		steer_drawn_axes[src] = TRUE
@@ -483,3 +484,20 @@ var/global/list/steer_drawn_axes = null
 	return TRUE
 
 #undef STEER_FRAME_SLIDE_REACH
+
+/// Returns list(pixel_x, pixel_y): where A rests without the drawn turn. drawn is list(x, y, ...) it was drawn off by, set_at what vehicle_tilt_shift left it at; something else that set its offset since has given it a new resting offset.
+/proc/vehicle_tilt_base(atom/movable/A, list/drawn, list/set_at)
+	var/ox = drawn ? drawn[1] : 0
+	var/oy = drawn ? drawn[2] : 0
+	var/list/left = set_at ? set_at[A] : null
+	return list((left && A.pixel_x != left[1]) ? A.pixel_x : A.pixel_x - ox, (left && A.pixel_y != left[2]) ? A.pixel_y : A.pixel_y - oy)
+
+/// Moves A's drawn turn offset from (ox, oy) to (nx, ny). It goes on pixel_x/pixel_y, which turn with the map like the tiles when a viewer's view is turned; pixel_w/pixel_z stay put on screen. set_at remembers what it was left at.
+/proc/vehicle_tilt_shift(atom/movable/A, ox, oy, nx, ny, list/set_at)
+	var/list/base = vehicle_tilt_base(A, list(ox, oy), set_at)
+	A.pixel_x = base[1] + nx
+	A.pixel_y = base[2] + ny
+	if (nx || ny)
+		set_at[A] = list(A.pixel_x, A.pixel_y)
+	else
+		set_at -= A
