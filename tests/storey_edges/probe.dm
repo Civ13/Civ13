@@ -146,6 +146,85 @@ var/storey_edges_probe_checks = 0
 	storey_edges_probe_assert(isnull(vehicle_overhead_storey(deck, rider)), "own_deck_not_overhead")
 	storey_edges_probe_assert(isnull(vehicle_overhead_storey(locate(9, 10, 1), thrown2)), "someone_up_there_not_under_it")
 
+	// Shoved a tile along storey 2: still on it. Shoved off its edge: falls.
+	var/mob/living/human/storey_edges_probe/shoved = storey_edges_probe_actor(8, 10)
+	storey_edges_probe_assert(shoved.loft_wake_on(2), "shoved_on_storey_two")
+	shoved.loc = locate(9, 10, 1)
+	shoved.loft_check()
+	storey_edges_probe_assert(storey_of(shoved) == 2 && get_turf(shoved.loft_floor) == shoved.loc, "shoved_along_kept_on_storey")
+	shoved.loc = locate(9, 9, 1)
+	shoved.loft_check()
+	storey_edges_probe_assert(storey_of(shoved) == 0 && !shoved.loft_floor, "shoved_off_the_edge_falls")
+	// A long way off (a teleport): plainly on the ground, no fall.
+	var/mob/living/human/storey_edges_probe/jumped = storey_edges_probe_actor(8, 10)
+	storey_edges_probe_assert(jumped.loft_wake_on(2), "jumped_on_storey_two")
+	var/jumped_brute = jumped.getBruteLoss()
+	jumped.loc = locate(20, 20, 1)
+	jumped.loft_check()
+	storey_edges_probe_assert(storey_of(jumped) == 0 && jumped.getBruteLoss() == jumped_brute, "teleported_away_no_fall")
+
+	// Two storeys down hurts more than one: at least 3 brute per storey.
+	var/turf/H2 = locate(15, 15, 1)
+	storey_edges_probe_floor(H2, 2)
+	var/mob/living/human/storey_edges_probe/high = storey_edges_probe_actor(15, 15)
+	storey_edges_probe_assert(high.loft_wake_on(2), "high_on_storey_two")
+	var/high_brute = high.getBruteLoss()
+	qdel(loft_at(H2, 2))
+	high.loft_check()
+	storey_edges_probe_assert(storey_of(high) == 0 && high.getBruteLoss() - high_brute >= 6, "two_storey_drop_hurts_more")
+
+	// A ship runs into a building's upper storey over the water, not into her own deck or the water storeys.
+	storey_edges_probe_assert(ship_storey_overhead_blocks(loft_at(locate(9, 10, 1), 1)), "ship_hits_building_storey")
+	storey_edges_probe_assert(!ship_storey_overhead_blocks(locate(/obj/structure/loft/upper_deck) in deck), "ship_own_deck_passes")
+	storey_edges_probe_assert(!ship_storey_overhead_blocks(storey_edges_probe_floor(locate(16, 4, 1), -2)), "ship_passes_over_water_storeys")
+
+	// Someone lying down is dragged up and down the stairs by whoever pulls them; someone standing is not.
+	storey_edges_probe_floor(locate(6, 18, 1), 1)
+	storey_edges_probe_floor(locate(7, 18, 1), 1)
+	var/mob/living/human/storey_edges_probe/puller = storey_edges_probe_actor(5, 18)
+	var/mob/living/human/storey_edges_probe/hurt = storey_edges_probe_actor(4, 18)
+	hurt.lying = TRUE
+	puller.pulling = hurt
+	hurt.pulledby = puller
+	var/obj/structure/loft_stairs/flight = new(locate(5, 18, 1))
+	flight.dir = EAST
+	storey_edges_probe_assert(puller.loft_carry_candidate(flight) == hurt, "pulled_person_comes_along")
+	puller.loft_board(loft_at(locate(6, 18, 1), 1))
+	storey_edges_probe_assert(storey_of(hurt) == 0 && !puller.pulling, "boarded_without_stairs_lets_go")
+	puller.loft_leave(locate(5, 18, 1), "moved")
+	hurt.forceMove(locate(4, 18, 1))
+	puller.pulling = hurt
+	hurt.pulledby = puller
+	puller.loft_board(loft_at(locate(6, 18, 1), 1), flight)
+	storey_edges_probe_assert(storey_of(puller) == 1 && storey_of(hurt) == 1 && hurt.loc == puller.loc, "dragged_up_the_stairs")
+	storey_edges_probe_assert(puller.pulling == hurt && hurt.pulledby == puller, "still_pulled_up_there")
+	storey_edges_probe_assert(hurt.invisibility == loft_at(locate(6, 18, 1), 1).hide_level, "dragged_drawn_on_the_storey")
+	puller.loft_leave(locate(5, 18, 1), "stairs", flight)
+	storey_edges_probe_assert(storey_of(puller) == 0 && storey_of(hurt) == 0 && hurt.loc == puller.loc, "dragged_down_the_stairs")
+	storey_edges_probe_assert(puller.pulling == hurt, "still_pulled_downstairs")
+
+	// A loose item comes up the stairs and stays on the storey; a crate can't go up a ladder.
+	puller.pulling = null
+	hurt.pulledby = null
+	var/obj/item/stack/material/wood/plank = new(locate(4, 18, 1))
+	puller.pulling = plank
+	plank.pulledby = puller
+	puller.loft_board(loft_at(locate(6, 18, 1), 1), flight)
+	storey_edges_probe_assert(storey_of(plank) == 1 && plank.loc == puller.loc && puller.pulling == plank, "item_dragged_up_the_stairs")
+	puller.loft_leave(locate(5, 18, 1), "stairs", flight)
+	storey_edges_probe_assert(storey_of(plank) == 0 && puller.pulling == plank, "item_dragged_down_the_stairs")
+	puller.pulling = null
+	plank.pulledby = null
+	var/obj/structure/closet/crate/box = new(locate(4, 18, 1))
+	puller.pulling = box
+	box.pulledby = puller
+	var/obj/structure/loft_stairs/deck_ladder/rungs = new(locate(5, 17, 1))
+	storey_edges_probe_assert(rungs.is_ladder() && !flight.is_ladder(), "ladder_told_from_stairs")
+	storey_edges_probe_assert(isnull(puller.loft_carry_candidate(rungs)), "crate_not_up_a_ladder")
+	puller.pulling = box
+	box.pulledby = puller
+	storey_edges_probe_assert(puller.loft_carry_candidate(flight) == box, "crate_up_the_stairs")
+
 	// A ground vehicle leaves people up on a building's storey alone.
 	storey_edges_probe_assert(vehicle_ground_leaves(thrown2, get_turf(thrown2)), "vehicle_leaves_storey_people")
 	storey_edges_probe_assert(!vehicle_ground_leaves(rider, get_turf(rider)), "vehicle_hits_ground_people")
