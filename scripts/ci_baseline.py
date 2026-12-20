@@ -4278,7 +4278,12 @@ SUITES = {
             'code/modules/1713/flood_defences.dm',
             'code/modules/1713/rain_barrel.dm',
             'code/modules/1713/mead.dm',
-            'code/game/objects/storey_chimney.dm')},
+            'code/game/objects/storey_chimney.dm',
+            'code/game/objects/effects/decals/Cleanable/humans.dm',
+            'code/modules/magic/magic_wands.dm',
+            'code/modules/1713/machinery/cell.dm',
+            'code/modules/1713/machinery/steam_power.dm',
+            'code/modules/space/orbit_artillery.dm')},
     'sink_refill_park': {'files': ('tests/sink_refill_park/test_sources.py',),
         'paths': ('tests/sink_refill_park/',), 'shared_paths': (
             'code/game/objects/structures/watercloset.dm',

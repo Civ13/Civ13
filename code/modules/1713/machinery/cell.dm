@@ -146,7 +146,16 @@
 
 /obj/machinery/cell_charger/New()
 	..()
-	processing_objects += src
+	charger_wake()
+
+/obj/machinery/cell_charger/after_load()
+	..()
+	charger_wake()
+
+/// Puts the charger on the object loop while it has a cell to fill; it leaves once the cell is full or gone.
+/obj/machinery/cell_charger/proc/charger_wake()
+	if (anchored && charging && !charging.fully_charged())
+		processing_objects |= src
 
 /obj/machinery/cell_charger/Del()
 	processing_objects -= src
@@ -192,6 +201,7 @@
 			charging = W
 			user.visible_message("[user] inserts a cell into the charger.", "You insert a cell into the charger.")
 			chargelevel = -1
+			charger_wake()
 		update_icon()
 	else if(is_tool(W, TOOL_WRENCH))
 		if(charging)
@@ -212,6 +222,11 @@
 		user.visible_message("[user] removes the cell from the charger.", "You remove the cell from the charger.")
 		chargelevel = -1
 		update_icon()
+
+/obj/machinery/cell_charger/process_interval(configured_seconds = 2)
+	if (QDELETED(src) || !anchored || !charging || charging.fully_charged())
+		return PROCESS_KILL
+	return ..()
 
 /obj/machinery/cell_charger/process()
 	if(!anchored)

@@ -52,6 +52,23 @@ class ObjectWake(unittest.TestCase):
                       body(chimney, '/obj/structure/chimney/deadline_wake()'))
         self.assertIn('object_wake_cancel(src)', body(chimney, '/obj/structure/chimney/Destroy()'))
 
+    def test_round_four_tickers(self):
+        blood = read('code/game/objects/effects/decals/Cleanable/humans.dm')
+        self.assertNotIn('processing_objects', blood)
+        self.assertIn('object_wake_at(src, drytime + 1)', body(blood, '/obj/effect/decal/cleanable/blood/New()'))
+        wand = read('code/modules/magic/magic_wands.dm')
+        self.assertNotIn('processing_objects', wand)
+        self.assertIn('wand_recharge()', body(wand, '/obj/item/weapon/material/magic/wand/deadline_wake()'))
+        charger = read('code/modules/1713/machinery/cell.dm')
+        self.assertIn('return PROCESS_KILL', body(charger, '/obj/machinery/cell_charger/process_interval('))
+        self.assertNotIn('processing_objects += src', charger)
+        boiler = read('code/modules/1713/machinery/steam_power.dm')
+        self.assertIn('object_wake_at(src, world.time + BOILER_COLD_LOOK)', body(boiler, '/obj/structure/steam_boiler/process_interval('))
+        self.assertIn('!powerneeded', body(boiler, '/obj/structure/steam_boiler/process_interval('))
+        battery = read('code/modules/space/orbit_artillery.dm')
+        self.assertIn('return PROCESS_KILL', body(battery, '/obj/structure/orbital_battery/process_interval('))
+        self.assertIn('strike_needs_commit = TRUE\n\tbattery_wake()', battery)
+
 
 if __name__ == '__main__':
     unittest.main()
