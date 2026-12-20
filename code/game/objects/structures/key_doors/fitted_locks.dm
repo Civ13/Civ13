@@ -21,6 +21,7 @@
 #define LOCK_KNOT "knot"
 #define LOCK_SEAL "seal"
 #define LOCK_CATCH "catch"
+#define LOCK_CARD "card"
 
 #define LOCK_FIT_TIME 100
 #define LOCK_SEARCH_TIME 60
@@ -103,6 +104,8 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 			return "clay seal"
 		if (LOCK_CATCH)
 			return "hidden catch"
+		if (LOCK_CARD)
+			return "key card lock"
 	return "lock"
 
 /// Returns TRUE when this lock is opened by a key.
@@ -117,7 +120,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 // knots and seals hang outside: the inside has nothing to turn.
 /// Returns TRUE when this kind of lock has a thumb turn.
 /datum/lock/proc/has_thumb_turn()
-	return kind in list(LOCK_PIN, LOCK_WARDED, LOCK_TUMBLER, LOCK_LATCH, LOCK_COMBINATION)
+	return kind in list(LOCK_PIN, LOCK_WARDED, LOCK_TUMBLER, LOCK_LATCH, LOCK_COMBINATION, LOCK_CARD)
 
 /// Returns the overlay icon state for this lock, for a container if container is TRUE.
 /datum/lock/proc/overlay_state(container = FALSE)
@@ -530,7 +533,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 				return TRUE
 			K = W
 		if (!K)
-			to_chat(user, SPAN_WARNING("[istype(W, /obj/item/weapon/key) ? "This key doesn't" : "None of these keys"] fit \the [L.name()]."))
+			to_chat(user, SPAN_WARNING("[istype(W, /obj/item/weapon/key) ? "This [L.kind == LOCK_CARD ? "card" : "key"] doesn't" : "None of these keys"] fit \the [L.name()]."))
 			return TRUE
 		if (!L.locked && !host_is_shut(host))
 			to_chat(user, SPAN_WARNING("Shut \the [host] first."))
@@ -561,7 +564,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	switch (kind)
 		if (LOCK_PIN, LOCK_CATCH)
 			return TOOL_HAMMER
-		if (LOCK_WARDED, LOCK_TUMBLER, LOCK_LATCH, LOCK_COMBINATION)
+		if (LOCK_WARDED, LOCK_TUMBLER, LOCK_LATCH, LOCK_COMBINATION, LOCK_CARD)
 			return TOOL_SCREWDRIVER
 	return 0
 
@@ -636,6 +639,9 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 /proc/pick_lock(atom/host, datum/lock/L, obj/item/weapon/lockpick/P, mob/living/human/user)
 	if (!L.keyed() || !L.locked)
 		to_chat(user, SPAN_WARNING("There is nothing here to pick."))
+		return FALSE
+	if (L.kind == LOCK_CARD)
+		to_chat(user, SPAN_WARNING("\The [L.name()] has no keyhole, only a slot that reads a card."))
 		return FALSE
 	if (L.refuse("pick", user))
 		return FALSE
@@ -930,7 +936,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 			return TRUE
 		if (!K.code)
 			return TRUE
-		to_chat(user, SPAN_NOTICE("You start re-cutting \the [src] to fit \the [K]."))
+		to_chat(user, SPAN_NOTICE("You start [lock_kind == LOCK_CARD ? "setting" : "re-cutting"] \the [src] to fit \the [K]."))
 		if (!do_after(user, 50, src))
 			return TRUE
 		code = K.code
@@ -1128,7 +1134,10 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	if (K.key_family != key_family || K.skeleton || !K.code)
 		to_chat(user, SPAN_WARNING("\The [K] can't be copied onto \the [src]."))
 		return TRUE
-	to_chat(user, SPAN_NOTICE("You start filing \the [src] to match \the [K]."))
+	if (key_family == "card" && !card_encoder_in_hands(user))
+		to_chat(user, SPAN_WARNING("Copying a key card takes a card encoder in your other hand."))
+		return TRUE
+	to_chat(user, SPAN_NOTICE(key_family == "card" ? "You start writing \the [K]'s code onto \the [src]." : "You start filing \the [src] to match \the [K]."))
 	if (!do_after(user, LOCK_COPY_TIME, src))
 		return TRUE
 	if (QDELETED(src) || QDELETED(K))
@@ -1144,6 +1153,45 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	user.put_in_hands(copy)
 	to_chat(user, SPAN_NOTICE("You cut a copy of \the [K]."))
 	return TRUE
+
+// ---- key cards ------------------------------------------------------------------------
+// A key card lock reads a coded card instead of a cut key: no keyhole to pick, and a copy
+// needs a card encoder rather than a file.
+
+/obj/item/fitted_lock/card
+	name = "key card lock"
+	desc = "A card reader lock. Use it in hand to take out its first key card, use a key card on it to set it to that card, then use it on a shut door, chest or crate to fit it. Inside, a button opens it."
+	icon_state = "item_lock_card"
+	lock_kind = LOCK_CARD
+	family = "card"
+	key_type = /obj/item/weapon/key/card
+
+/obj/item/weapon/key/card
+	name = "key card"
+	desc = "A plastic card with a coded stripe. It opens the key card lock it was set to."
+	icon = 'icons/obj/doors/locks_fitted.dmi'
+	icon_state = "key_card"
+	key_family = "card"
+	code = 0
+
+/obj/item/weapon/key/blank/card
+	name = "blank key card"
+	desc = "A key card with nothing written on it. Hold a card encoder and use a key card on it to copy that card."
+	icon_state = "blank_card"
+	key_family = "card"
+	cut_type = /obj/item/weapon/key/card
+
+/obj/item/card_encoder
+	name = "card encoder"
+	desc = "A hand-held reader and writer for key cards. Hold it while copying a key card onto a blank."
+	icon = 'icons/obj/doors/locks_fitted.dmi'
+	icon_state = "card_encoder"
+	w_class = ITEM_SIZE_SMALL
+	flags = CONDUCT
+
+/// Returns TRUE when user holds a card encoder in either hand.
+/proc/card_encoder_in_hands(mob/user)
+	return user && (istype(user.get_active_hand(), /obj/item/card_encoder) || istype(user.get_inactive_hand(), /obj/item/card_encoder))
 
 // ---- doors ---------------------------------------------------------------------------
 
