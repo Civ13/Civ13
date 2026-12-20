@@ -141,6 +141,7 @@ var/global/list/habitat_cores = list()
 /obj/structure/habitat_core/Destroy()
 	habitat_cores -= src
 	processing_objects -= src
+	deck_support_lost()
 	ledger = null
 	return ..()
 

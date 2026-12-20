@@ -233,12 +233,13 @@ var/global/datum/orbit_flight_test/orbit_flight_test = new
 		require(party_train_may_board(H, office.party), "[H.persistence_owner_ckey] is not of the office's party")
 	// Each member sets off through depart(), as travel() does once the player
 	// says yes. The agent takes one trip at a time, so a member who finds the
-	// trail busy tries again, as a player would.
+	// trail busy tries again, as a player would. The first trip waits on the
+	// orbit world, whose round starts minutes after its port opens.
 	var/departed = 0
 	for (var/mob/living/human/H in crew)
 		var/key = H.persistence_owner_ckey
 		var/result = null
-		for (var/attempt in 1 to 30)
+		for (var/attempt in 1 to 300)
 			result = office.depart(H)
 			if (result == "departed")
 				break

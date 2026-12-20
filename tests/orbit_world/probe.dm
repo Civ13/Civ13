@@ -168,6 +168,10 @@ var/global/orbit_failures = 0
 		// area exists and the cell meets the sparse skip test (saving.dm).
 		var/area/vacuum_area = map_storage.sparse_baseline_area(1, /turf/floor/space/orbit)
 		orbit_check("vacuum keeps its compiled name", vacuum.name, "vacuum")
+		var/turf/floor/bare = vacuum
+		orbit_check("bare vacuum already looks finished", "[bare.icon_state]|[bare.floor_icon_settled]", "space|1")
+		orbit_check("the boot's icon refresh passes bare vacuum by", refresh_deferred_floor_icons(1) < world.maxx * world.maxy ? 1 : 0, 1)
+		orbit_check("and leaves it looking the same", "[bare.name]|[bare.icon_state]", "vacuum|space")
 		orbit_check("vacuum baseline area found", vacuum_area == vacuum.loc ? 1 : 0, 1)
 		orbit_check("bare vacuum skipped by the save", (vacuum.type == /turf/floor/space/orbit && vacuum.loc == vacuum_area && !vacuum.contents.len && orbit_cell_bare(vacuum)) ? 1 : 0, 1)
 
@@ -969,6 +973,18 @@ var/global/orbit_failures = 0
 	orbit_check("up through the shaft", H.orbit_deck_move(1, get_turf(upper)) && storey_of(H) == 1 && H.loc == get_turf(upper) && habitat_core_of(H) == U ? 1 : 0, 1)
 	orbit_check("the node below counts only its own deck", (H in N.breathers_list()) ? 1 : 0, 0)
 	orbit_check("down through the shaft", H.orbit_deck_move(0, get_turf(hatch)) && storey_of(H) == 0 && habitat_core_of(H) == N ? 1 : 0, 1)
+	// Someone lying down, pulled, comes up and down the shaft too, as up a ladder.
+	var/mob/living/human/eva_tester/hurt = new(lt(lot, 13, 12))
+	hurt.lying = TRUE
+	H.forceMove(get_turf(hatch))
+	H.pulling = hurt
+	hurt.pulledby = H
+	orbit_check("the one pulled comes up the shaft", H.orbit_deck_move(1, get_turf(upper), TRUE) && storey_of(hurt) == 1 && hurt.loc == H.loc && H.pulling == hurt && hurt.pulledby == H ? 1 : 0, 1)
+	orbit_check("and back down", H.orbit_deck_move(0, get_turf(hatch), TRUE) && storey_of(hurt) == 0 && H.pulling == hurt ? 1 : 0, 1)
+	H.orbit_deck_move(1, get_turf(upper))
+	orbit_check("moved any other way they let go", storey_of(hurt) == 0 && !H.pulling ? 1 : 0, 1)
+	H.orbit_deck_move(0, get_turf(hatch))
+	qdel(hurt)
 	orbit_check("one deck each way", findtext("[orbit_deck_refusal(hatch, "up", H)]", "already") ? 1 : 0, 1)
 	orbit_check("a deck may go down too", isnull(orbit_deck_refusal(hatch, "down", H)) ? 1 : 0, 1)
 	orbit_check("decks stop three up", findtext("[orbit_deck_refusal_at(lt(lot, 12, 12), 4, "node", H)]", "at most 3") ? 1 : 0, 1)
@@ -999,6 +1015,20 @@ var/global/orbit_failures = 0
 	orbit_check("the deck it joined is sealed", U.breaches(), 0)
 	orbit_check("whoever folded it steps down to the deck below", "[storey_of(H)]|[habitat_core_of(H) == quarters ? 1 : 0]", "0|1")
 	qdel(packed)
+	// The module under a deck module blown apart: the deck module breaks loose next tick.
+	var/obj/structure/habitat_core/loose = orbit_deck_unfold(lt(lot, 16, 12), 1, "storage")
+	var/mob/living/human/eva_tester/aboard = new(lt(lot, 17, 12))
+	aboard.orbit_deck_move(1, lt(lot, 17, 12))
+	orbit_check("someone stands on the deck module", (loose && storey_of(aboard) == 1) ? 1 : 0, 1)
+	qdel(quarters)
+	orbit_check("it hangs on until the next tick", (orbit_deck_core_on(lt(lot, 16, 12), 1) == loose) ? 1 : 0, 1)
+	orbit_deck_support_check(lt(lot, 16, 12), 1)
+	var/obj/item/habitat_kit/fallen = locate() in lt(lot, 16, 12)
+	orbit_check("then breaks loose and folds into its kit on the main deck", (QDELETED(loose) && fallen && fallen.kind == "storage" && !storey_of(fallen)) ? 1 : 0, 1)
+	orbit_check("whoever stood on it drops to the main deck", storey_of(aboard), 0)
+	orbit_check("its floor is gone", habitat_storey_floor_at(lt(lot, 16, 12), 1) ? 1 : 0, 0)
+	qdel(fallen)
+	qdel(aboard)
 	var/obj/structure/orbit_console/console = new(lt(lot, 11, 12))
 	orbit_check("console reports every deck", findtext(jointext(console.status_lines(), " "), "Node module (deck +1)") ? 1 : 0, 1)
 	var/obj/item/connector/riser/R1 = new(lt(lot, 11, 13))
