@@ -78,12 +78,16 @@ var/global/list/habitat_cores = list()
 // deck's module instead.
 /turf/floor/habitat/outside_air_breathable(mob/breather = null)
 	var/obj/structure/habitat_core/C = breather_core(breather)
-	return C ? (C.air().breathable() && !C.flooded()) : FALSE
+	if (C)
+		return C.air().breathable() && !C.flooded()
+	// No module: a station room (compartments.dm) may hold the air instead.
+	return compartment_breathable() ? TRUE : FALSE
 
 /turf/floor/habitat/outside_ambient_c(mob/breather = null)
 	var/obj/structure/habitat_core/C = breather_core(breather)
 	if (!C)
-		return barren_ambient_c()
+		var/room = compartment_temperature_c()
+		return isnull(room) ? barren_ambient_c() : room
 	return C.flooded() ? C.outside_c() : C.air().temperature
 
 /// Returns the module breather is in here: this turf's, or a deck module's when they stand on a deck.

@@ -71,6 +71,20 @@ var/global/list/orbit_eva_notices = list()
 			return T
 	return null
 
+// ---------------------------------------------------------------- which maps
+
+// Open space works the same wherever it lies: people drift with nothing in
+// reach, catch handholds, clip tethers and walk hulls in magboots. Orbit always
+// has it; a round map whose vacuum surrounds a station turns it on through its
+// map settings. Breathing and cold need no switch: the vacuum turf answers them.
+/// Returns TRUE when people in open space on this map drift and need handholds.
+/proc/open_space_eva()
+	return orbit_world() || (istype(map) && map.open_space_eva())
+
+/// Returns TRUE when this map's open space works like orbit (drift, handholds, tethers, magboots). Station maps answer TRUE.
+/obj/map_metadata/proc/open_space_eva()
+	return FALSE
+
 // ---------------------------------------------------------------- drifting
 
 /// Starts H drifting in direction in open space.
@@ -110,7 +124,7 @@ var/global/list/orbit_eva_notices = list()
 /// Moves H one step along their drift. Returns FALSE when they stopped.
 /proc/orbit_drift_step(mob/living/human/H)
 	var/direction = orbit_drifters[H]
-	if (!direction || !H || QDELETED(H) || H.stat == DEAD || !orbit_world())
+	if (!direction || !H || QDELETED(H) || H.stat == DEAD || !open_space_eva())
 		orbit_stop_drift(H)
 		return FALSE
 	var/turf/here = H.loc
@@ -142,7 +156,7 @@ var/global/list/orbit_eva_notices = list()
 	return TRUE
 
 /turf/floor/space/orbit/Exit(atom/movable/O, atom/newloc)
-	if (!ishuman(O) || !orbit_world() || !isturf(newloc))
+	if (!ishuman(O) || !open_space_eva() || !isturf(newloc))
 		return ..()
 	var/mob/living/human/H = O
 	if (H == orbit_drift_mover || H.pulledby || H.buckled)
@@ -174,7 +188,7 @@ var/global/list/orbit_eva_notices = list()
 // Called from /turf/floor/space/orbit/Entered once a move ends here.
 /// Handles H entering this open space turf: they catch a handhold or start drifting.
 /turf/floor/space/orbit/proc/orbit_eva_entered(mob/living/human/H, atom/old_loc)
-	if (!orbit_world() || H.buckled || H.pulledby)
+	if (!open_space_eva() || H.buckled || H.pulledby)
 		return
 	if (orbit_handhold(H))
 		if (orbit_drifters[H])

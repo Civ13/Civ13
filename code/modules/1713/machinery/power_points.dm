@@ -16,6 +16,7 @@ var/global/list/power_point_dirty_turfs
 // Coalesce topology edits through construction/destruction and door animation.
 /// Notes that a barrier changed at turf T so power points are rechecked later.
 /proc/power_point_barrier_changed(turf/T)
+	compartment_barrier_changed(T) // compartments.dm: rooms are found again around it
 	if (!T || !power_points.len || cable_autolink_holds)
 		return
 	if (!power_point_dirty_turfs)
