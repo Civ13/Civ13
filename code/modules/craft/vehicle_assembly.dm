@@ -538,6 +538,8 @@ var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
 			options += list("Fit new parts", "Take it apart")
 			if (length(built_turrets()))
 				options += "Turret style"
+		else
+			options += "Strip it down" // vehicle_field_strip.dm
 		if (!ship)
 			options += "Draw its lines"
 	else
@@ -574,6 +576,8 @@ var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
 			visible_message(SPAN_NOTICE("[H] takes \the [src] apart."))
 			take_apart()
 			name = initial(name)
+		if ("Strip it down")
+			field_strip(H)
 		if ("Draw its lines")
 			draw_vehicle_lines(H)
 		if ("Unclip the sheet")

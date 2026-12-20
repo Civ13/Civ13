@@ -145,6 +145,32 @@ var/body_runtime_error = FALSE
 
 	// The sheet press is asked, not changed.
 	body_check(!A.sheet_press(), "a vehicle not on a press has no sheet line")
+
+	// Field stripping (vehicle_field_strip.dm): a steel car comes apart with a
+	// torch or a chisel, not a wood saw; its door key opens it, and without
+	// the key the strip is forced.
+	body_check(!A.field_strip_wooden(), "a car hull is metal")
+	var/obj/item/weapon/saw/saw = new(locate(9, 1, 1))
+	var/obj/item/weapon/weldingtool/torch = new(locate(9, 1, 1))
+	var/obj/item/weapon/chisel/chisel = new(locate(9, 1, 1))
+	body_check(!A.field_strip_tool_time(saw), "a wood saw does not cut a car")
+	body_check(A.field_strip_tool_time(torch) > 0 && A.field_strip_tool_time(chisel) > A.field_strip_tool_time(torch), "a torch cuts a car, a chisel more slowly")
+	body_check(A.field_strip_tool_words() == "a cutting torch or a chisel", "the tools a metal hull needs are named")
+	body_check(isnull(A.field_strip_refusal(null)), "a stopped, empty car may be stripped")
+	FL.doorcode = 4242
+	body_check(!A.field_strip_key_held(W), "without the door key the strip is forced")
+	var/obj/item/weapon/key/K = new(W)
+	K.code = 4242
+	body_check(A.field_strip_key_held(W), "the door key in hand opens it")
+	FL.doorcode = 0
+	var/was_built = A.hand_built
+	A.hand_built = FALSE
+	sheet = A.sheet_section(W)
+	body_check(length(sheet["buttons"]) == 2 && sheet["buttons"][2]["action"] == "strip", "a vehicle not built by hand offers Strip it down")
+	A.hand_built = TRUE
+	sheet = A.sheet_section(W)
+	body_check(length(sheet["buttons"]) == 1, "a hand-built one is taken apart by hand instead")
+	A.hand_built = was_built
 	qdel(Q)
 
 
