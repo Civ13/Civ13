@@ -7,6 +7,7 @@ checks result.json. No client, no live server files, no ports opened to
 anything but the local daemon. Generated sources are removed afterwards.
 
     python3 tests/deep_crew/native_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+    (add --rival to boot maps/EFT/deep_crew_rival.dmm, the two-crew round)
 """
 import argparse
 import json
@@ -23,10 +24,11 @@ RUNTIME = re.compile(r"runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^
 REQUIRED_CHECKS = ("map_objects", "submarine", "wiring", "missions", "crew")
 
 
-def generate(prefix):
+def generate(prefix, rival=False):
     dme = (ROOT / "civ13.dme").read_text(encoding="utf-8-sig")
     start, stop = dme.index(BEGIN), dme.index(END)
-    dme = dme[:start] + BEGIN + '\n#include "maps\\EFT\\deep_crew.dmm"\n' + dme[stop:]
+    map_name = "deep_crew_rival" if rival else "deep_crew"
+    dme = dme[:start] + BEGIN + f'\n#include "maps\\EFT\\{map_name}.dmm"\n' + dme[stop:]
     dme += '\n#include "tests\\deep_crew\\native_probe.dm"\n'
     path = ROOT / (prefix + ".dme")
     path.write_text(dme, encoding="utf-8")
@@ -50,13 +52,14 @@ def main():
     parser.add_argument("--byond-bin", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True, help="fresh evidence directory")
     parser.add_argument("--deadline", type=int, default=900)
+    parser.add_argument("--rival", action="store_true", help="boot the two-crew rivals map instead")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists() and any(output.iterdir()):
         raise SystemExit(f"Evidence directory is not empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
     prefix = "deep_crew_probe_" + uuid.uuid4().hex[:8]
-    source = generate(prefix)
+    source = generate(prefix, args.rival)
     created = [source, source.with_suffix(".dmb"), source.with_suffix(".rsc"), source.with_suffix(".int"), source.with_suffix(".lk")]
     try:
         build = subprocess.run([str(args.byond_bin / "DreamMaker"), "-max_errors", "0", source.name], cwd=ROOT,

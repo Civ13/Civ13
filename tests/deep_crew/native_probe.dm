@@ -74,7 +74,10 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 		wait_for(src, "game_playing", 3000, "Round did not reach PLAYING")
 		wait_for(src, "round_started", 600, "The mode never started its round")
 		mark("map")
-		require(count_of(latejoin_turfs["JoinLateDeepCrewOutpost"]) == 8, "outpost spawns: [count_of(latejoin_turfs["JoinLateDeepCrewOutpost"])]")
+		var/rival = istype(M, /obj/map_metadata/deep_crew/rival)
+		require(count_of(latejoin_turfs["JoinLateDeepCrewOutpost"]) == (rival ? 4 : 8), "outpost spawns: [count_of(latejoin_turfs["JoinLateDeepCrewOutpost"])]")
+		require(count_of(latejoin_turfs["JoinLateDeepCrewRival"]) == (rival ? 4 : 0), "rival spawns: [count_of(latejoin_turfs["JoinLateDeepCrewRival"])]")
+		require(length(M.all_teams()) == (rival ? 2 : 1), "crews: [length(M.all_teams())]")
 		require(count_of(deep_crew_boards) == 4 && length(deep_crew_outposts()) == 4, "boards [count_of(deep_crew_boards)], outposts [length(deep_crew_outposts())]")
 		require(length(deep_crew_sites_of("wreck")) == 6 && length(deep_crew_sites_of("lair")) == 4 && length(deep_crew_sites_of("survey")) == 6, "mission sites")
 		require(length(sea_authored_columns) == 3, "sea depth boxes: [length(sea_authored_columns)]")
@@ -85,20 +88,32 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 		pass("map_objects", list("boards" = count_of(deep_crew_boards), "submersibles" = submersibles))
 
 		mark("submarine")
-		var/obj/structure/hull_tiller/T = M.sub_tiller
+		var/datum/deep_crew_team/crew = M.team(1)
+		var/obj/structure/hull_tiller/T = crew.sub_tiller
 		require(T && T.craft && T.craft.ledger, "the submarine was not built")
 		var/datum/hull_ledger/L = T.craft.ledger
 		require(L.tiles == 105, "her tiles: [L.tiles]")
 		var/why = L.dive_refusal()
 		require(isnull(why), "she cannot dive at the pier: [why]")
-		require(count_of(M.aboard_spawn_turfs()) > 50, "crew spawn aboard")
+		require(count_of(crew.aboard_spawn_turfs()) > 50, "crew spawn aboard")
 		var/pier_door = FALSE
 		for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T.craft.body.aboard())
 			if (D.dir == WEST && istype(get_step(D, WEST), /turf/floor/plating/concrete))
 				pier_door = TRUE
 		require(pier_door, "her west door does not meet the pier")
-		require(M.sub_built && M.boat == "Patrol boat", "with nobody to vote she is not the default boat")
-		pass("submarine", list("tiles" = L.tiles, "seabed" = sea_seabed_storey(get_turf(T))))
+		require(crew.sub_built && M.boat == "Patrol boat", "with nobody to vote she is not the default boat")
+		if (rival)
+			var/datum/deep_crew_team/farbank = M.team(2)
+			var/obj/structure/hull_tiller/FT = farbank.sub_tiller
+			require(FT && FT.craft && FT.craft.ledger && FT.craft != T.craft, "the Farbank submarine was not built")
+			require(isnull(FT.craft.ledger.dive_refusal()), "the Farbank boat cannot dive: [FT.craft.ledger.dive_refusal()]")
+			var/east_door = FALSE
+			for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in FT.craft.body.aboard())
+				if (D.dir == EAST && istype(get_step(D, EAST), /turf/floor/plating/concrete))
+					east_door = TRUE
+			require(east_door, "the Farbank boat's east door does not meet the pier")
+			require(M.team_of_craft(FT.craft) == farbank && M.team_of_craft(T.craft) == crew, "the boats are not told apart")
+		pass("submarine", list("tiles" = L.tiles, "seabed" = sea_seabed_storey(get_turf(T)), "crews" = length(M.all_teams())))
 
 		mark("wiring")
 		var/obj/structure/engine/external/steam/nuclear/plant = locate() in T.craft.body.aboard()
@@ -133,7 +148,15 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 		var/datum/job/J = job_master.GetJob("Mechanic")
 		require(J, "job Mechanic missing")
 		J.equip(H)
-		require(H.deep_crew_member && M.lives_of("deepcrewprobe") == 3, "the mechanic was not registered")
+		require(H.deep_crew_team == 1 && M.lives_of("deepcrewprobe") == 3, "the mechanic was not registered")
+		if (rival)
+			var/mob/living/human/deep_crew_probe_actor/F = new(pick(latejoin_turfs["JoinLateDeepCrewRival"]))
+			F.mind = new /datum/mind("deepcrewrival")
+			F.mind.current = F
+			var/datum/job/FJ = job_master.GetJob("Farbank mechanic")
+			require(FJ, "job Farbank mechanic missing")
+			FJ.equip(F)
+			require(F.deep_crew_team == 2, "the Farbank mechanic joined crew [F.deep_crew_team]")
 		require(H.back && (locate(/obj/item/weapon/weldingtool) in H.back.contents), "the mechanic has no welding tool in the bag")
 		pass("crew", list("spawn" = H.job_spawn_location))
 	catch (var/exception/e)

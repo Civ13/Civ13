@@ -1,11 +1,15 @@
-"""Generate maps/EFT/deep_crew.dmm: the Deep Crew round's sea of outposts.
+"""Generate maps/EFT/deep_crew.dmm and deep_crew_rival.dmm: the Deep Crew sea of outposts.
 
 The layout is authored here as code so the DMM stays reproducible. Coordinates
 are one-based BYOND tiles; (1,1) is the bottom-left corner. Run with a verified
 interpreter from the repository root:
 
-    python3 -I -B tests/deep_crew/build.py          # write
-    python3 -I -B tests/deep_crew/build.py --check  # fail if the map is stale
+    python3 -I -B tests/deep_crew/build.py          # write both maps
+    python3 -I -B tests/deep_crew/build.py --check  # fail if either map is stale
+
+deep_crew.dmm is the co-op round (one crew, Saltmarsh). deep_crew_rival.dmm is
+the same sea for two rival crews: Saltmarsh's boat lies at the south pier and
+Farbank's at the east pier, and Farbank and Northreach spawn the Farbank crew.
 
 Do not hand-edit the generated map; change this file and regenerate. The map
 is one level: the sea's storeys lie under it (water storeys). The crew's
@@ -19,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MAP_PATH = ROOT / 'maps' / 'EFT' / 'deep_crew.dmm'
+RIVAL_MAP_PATH = ROOT / 'maps' / 'EFT' / 'deep_crew_rival.dmm'
 
 WIDTH = 300
 HEIGHT = 150
@@ -37,9 +42,12 @@ BED = '/obj/structure/bed/wood'
 TABLE = '/obj/structure/table/modern/table'
 BOARD = '/obj/structure/deep_crew_board'
 SPAWN = '/obj/effect/landmark{name = "JoinLateDeepCrewOutpost"}'
+RIVAL_SPAWN = '/obj/effect/landmark{name = "JoinLateDeepCrewRival"}'
 SUBMERSIBLE = '/obj/structure/submersible'
 SUB_SPAWN = '/obj/effect/deep_crew_sub_spawn'
+RIVAL_SUB_SPAWN = '/obj/effect/deep_crew_sub_spawn{crew = 2}'
 METADATA = '/obj/map_metadata/deep_crew'
+RIVAL_METADATA = '/obj/map_metadata/deep_crew/rival'
 SITE = '/obj/effect/deep_crew_site/'
 DEPTH = '/obj/effect/sea_depth_marker'
 
@@ -62,6 +70,10 @@ OUTPOSTS = {
 # door against the south pier's end; longer boats reach further south
 # (deep_crew_boats(), build_boat()).
 SUB_ORIGIN = (46, 12)
+# The rivals map: Farbank's boat, her east door against the east pier's end.
+RIVAL_SUB_ORIGIN = (250, 61)
+# Outposts whose spawns belong to the Farbank crew on the rivals map.
+RIVAL_OUTPOSTS = ('east', 'north')
 
 SITES = {
     'wreck': [(100, 40), (180, 30), (220, 110), (60, 130), (150, 75), (240, 140)],
@@ -77,7 +89,7 @@ DEPTHS = [
     # A ridge rising almost to the surface across the middle.
     {'at': (110, 60), 'width': 6, 'height': 30, 'seabed': -4, 'ceiling': 0},
     # A flooded cave under Farbank, its mouth open to the water west of it.
-    {'at': (250, 61), 'width': 22, 'height': 5, 'seabed': -12, 'ceiling': -3},
+    {'at': (258, 74), 'width': 22, 'height': 4, 'seabed': -12, 'ceiling': -3},
 ]
 
 
@@ -95,7 +107,7 @@ def put(grid, xy, atom):
     grid[xy][1].append(atom)
 
 
-def build_outpost(grid, spec):
+def build_outpost(grid, spec, spawn=SPAWN):
     x1, y1, x2, y2 = spec['island']
     area = spec['area']
     for xy in box(x1 - 1, y1 - 1, x2 + 1, y2 + 1):
@@ -116,8 +128,8 @@ def build_outpost(grid, spec):
     put(grid, (hx1 + 1, hy2 - 1), BED)
     put(grid, (hx1 + 2, hy2 - 1), BED)
     put(grid, (hx2 - 2, hy2 - 2), TABLE)
-    put(grid, (hx1 + 2, hy1 + 2), SPAWN)
-    put(grid, (hx2 - 2, hy1 + 2), SPAWN)
+    put(grid, (hx1 + 2, hy1 + 2), spawn)
+    put(grid, (hx2 - 2, hy1 + 2), spawn)
     (ax, ay), (bx, by) = spec['pier']
     for xy in box(min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)):
         grid[xy][0] = CONCRETE
@@ -125,17 +137,19 @@ def build_outpost(grid, spec):
     put(grid, spec['submersible'], SUBMERSIBLE)
 
 
-def build():
+def build(rival=False):
     grid = blank()
-    for spec in OUTPOSTS.values():
-        build_outpost(grid, spec)
+    for name, spec in OUTPOSTS.items():
+        build_outpost(grid, spec, RIVAL_SPAWN if rival and name in RIVAL_OUTPOSTS else SPAWN)
     put(grid, SUB_ORIGIN, SUB_SPAWN)
+    if rival:
+        put(grid, RIVAL_SUB_ORIGIN, RIVAL_SUB_SPAWN)
     for kind, spots in SITES.items():
         for xy in spots:
             put(grid, xy, SITE + kind)
     for d in DEPTHS:
         put(grid, d['at'], f'{DEPTH}{{seabed = {d["seabed"]}; ceiling = {d["ceiling"]}; width = {d["width"]}; height = {d["height"]}}}')
-    put(grid, (1, 1), METADATA)
+    put(grid, (1, 1), RIVAL_METADATA if rival else METADATA)
     return grid
 
 
@@ -164,15 +178,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true', help='fail if the checked-in map differs')
     args = parser.parse_args()
-    content = render(build())
-    if args.check:
-        if not MAP_PATH.exists() or MAP_PATH.read_text(encoding='utf-8') != content:
-            raise SystemExit(f'Generated output differs: {MAP_PATH}')
-        print('PASS: Deep Crew map is current')
-        return
-    MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
-    MAP_PATH.write_text(content, encoding='utf-8', newline='\n')
-    print('Wrote Deep Crew map')
+    for path, rival in ((MAP_PATH, False), (RIVAL_MAP_PATH, True)):
+        content = render(build(rival))
+        if args.check:
+            if not path.exists() or path.read_text(encoding='utf-8') != content:
+                raise SystemExit(f'Generated output differs: {path}')
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding='utf-8', newline='\n')
+    print('PASS: Deep Crew maps are current' if args.check else 'Wrote Deep Crew maps')
 
 
 if __name__ == '__main__':

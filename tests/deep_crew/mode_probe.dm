@@ -100,7 +100,9 @@ var/crew_runtime_error = FALSE
 	crew_probe_check(H && H.craft && H.craft.ledger, "her hull builds and commissions")
 	if (!H || !H.craft)
 		return
-	M.sub_tiller = H
+	var/datum/deep_crew_team/crew = M.team(1)
+	crew.sub_tiller = H
+	crew.sub_built = TRUE
 	var/datum/craft/C = H.craft
 	var/datum/hull_ledger/L = C.ledger
 	crew_probe_check(L.tiles == 105, "she is 7 by 15 tiles ([L.tiles])")
@@ -141,12 +143,12 @@ var/crew_runtime_error = FALSE
 
 	// ---- The crew ----
 	var/mob/living/human/crew_probe/hand = new(locate(8, 10, 3))
-	crew_probe_check(M.register(hand) && hand.deep_crew_member && hand.job_spawn_location == "DeepCrewAboard" && length(latejoin_turfs["DeepCrewAboard"]) > 50, "a new crew member joins aboard while she lies surfaced")
+	crew_probe_check(M.register(hand) && hand.deep_crew_team == 1 && hand.job_spawn_location == "DeepCrewAboard1" && length(latejoin_turfs["DeepCrewAboard1"]) > 50, "a new crew member joins aboard while she lies surfaced")
 	crew_probe_check(M.lives_of("probe") == 3, "with three lives")
 	M.crew_died(hand)
 	hand.job_spawn_location = null
 	M.register(hand)
-	crew_probe_check(M.lives_of("probe") == 2 && hand.job_spawn_location != "DeepCrewAboard", "after a death one life is gone and they come back at an outpost")
+	crew_probe_check(M.lives_of("probe") == 2 && hand.job_spawn_location != "DeepCrewAboard1", "after a death one life is gone and they come back at an outpost")
 
 	// ---- Missions ----
 	var/obj/structure/deep_crew_board/north = crew_probe_outpost(/area/caribbean/deep_crew/outpost/north, 38, 22, 42, 25)
@@ -171,7 +173,7 @@ var/crew_runtime_error = FALSE
 	case.loc = drop
 	case.storey_fitting = 0
 	M.mission_tick()
-	crew_probe_check(M.missions_done == 1 && !(salvage in M.missions), "carried to its outpost, the job is done")
+	crew_probe_check(crew.missions_done == 1 && !(salvage in M.missions), "carried to its outpost, the job is done")
 
 	var/datum/deep_crew_mission/cargo = M.make_mission("delivery")
 	M.missions += cargo
@@ -181,7 +183,7 @@ var/crew_runtime_error = FALSE
 	var/obj/item/deep_crew_case/cargo_case = cargo.thing
 	cargo_case.loc = (from == north) ? locate(40, 2, 3) : locate(40, 23, 3)
 	M.mission_tick()
-	crew_probe_check(M.missions_done == 2, "carried across, the cargo job is done")
+	crew_probe_check(crew.missions_done == 2, "carried across, the cargo job is done")
 
 	var/datum/deep_crew_mission/cull = M.make_mission("cull")
 	M.missions += cull
@@ -195,13 +197,13 @@ var/crew_runtime_error = FALSE
 	crew_probe_check(istype(P) && P.stat != DEAD && storey_of(P) == cull.storey && storey_of(P) < 0, "the great predator waits in the water at its depth ([P ? storey_of(P) : "none"])")
 	P.death()
 	M.mission_tick()
-	crew_probe_check(M.missions_done == 3, "killed, the cull is done")
+	crew_probe_check(crew.missions_done == 3, "killed, the cull is done")
 	M.sonar_pinged(sonar)
 	crew_probe_check(!survey.pinged, "a ping far from the survey point does not count")
 	var/obj/structure/hull_sonar_station/near = new(locate(20, 12, 3))
 	M.sonar_pinged(near)
 	M.mission_tick()
-	crew_probe_check(M.missions_done == 4, "a ping near it finishes the survey")
+	crew_probe_check(crew.missions_done == 4, "a ping near it finishes the survey")
 	crew_probe_check(findtext(north.board_text(), "Jobs done: 4"), "the board shows the jobs done")
 
 	// ---- The boats ----
@@ -218,15 +220,72 @@ var/crew_runtime_error = FALSE
 				lockers++
 		crew_probe_check(!guns && lockers == 4 && isnull(SL.dive_refusal()), "with no gun and four lockers, and she may dive ([SL.dive_refusal()])")
 	M.boat_chosen("Salvage boat - whatever the ballot says")
-	crew_probe_check(M.boat == "Salvage boat" && !M.sub_built, "the vote's pick names her boat; with no spawn marker nothing is built")
-	M.sub_built = TRUE
+	crew_probe_check(M.boat == "Salvage boat" && crew.sub_built && crew.sub_tiller == H, "the vote's pick names her boat; a built boat is not built again")
+
+	// ---- Rivals ----
+	crew_rival_probe(M, north, south, sonar, salvager)
 
 	// ---- The end ----
-	M.missions_done = M.missions_to_win
+	crew.missions_done = M.missions_to_win
 	M.round_started = world.time
 	M.round_deadline = world.time + 600
 	M.tick()
 	crew_probe_check(M.game_over && M.update_win_condition(), "meeting the contract ends the round")
+
+/obj/map_metadata/deep_crew/rival/probe_fixture
+	building_levels = TRUE
+/obj/map_metadata/deep_crew/rival/probe_fixture/New()
+	return
+/obj/map_metadata/deep_crew/rival/probe_fixture/crew_key(mob/living/human/H)
+	return istype(H) ? "rival[H.name]" : null
+
+/// Two crews on the rivals map: who a job belongs to, whose ping counts, whose loss ends it.
+/proc/crew_rival_probe(obj/map_metadata/deep_crew/coop, obj/structure/deep_crew_board/north, obj/structure/deep_crew_board/south, obj/structure/hull_sonar_station/coop_sonar, obj/structure/hull_tiller/second_sub)
+	var/obj/map_metadata/deep_crew/rival/R = new /obj/map_metadata/deep_crew/rival/probe_fixture
+	map = R
+	var/datum/deep_crew_team/A = R.team(1)
+	var/datum/deep_crew_team/B = R.team(2)
+	crew_probe_check(length(R.all_teams()) == 2 && A.spawn_location != B.spawn_location && B.home == "Farbank", "the rivals round has two crews with their own outposts")
+	crew_probe_check(length(coop.all_teams()) == 1, "the co-op round has one")
+	A.sub_tiller = coop.team(1).sub_tiller
+	A.sub_built = TRUE
+	B.sub_tiller = second_sub
+	B.sub_built = TRUE
+	var/mob/living/human/crew_probe/farbank = new(locate(30, 10, 3))
+	farbank.name = "farbank"
+	crew_probe_check(R.register(farbank, 2) && farbank.deep_crew_team == 2 && R.team_of(farbank) == B && farbank.job_spawn_location == "DeepCrewAboard2", "a Farbank hand joins their own boat")
+	new /obj/effect/deep_crew_site/survey(locate(24, 14, 3))
+	var/datum/deep_crew_mission/job = R.make_mission("survey")
+	R.missions += job
+	var/datum/deep_crew_mission/other = R.make_mission("survey")
+	R.missions += other
+	crew_probe_check(isnull(R.take_mission(job, north, B)) && job.team == B, "Farbank takes a survey")
+	crew_probe_check(R.take_mission(job, north, A) == "That job is gone.", "Saltmarsh cannot take the same job")
+	crew_probe_check(isnull(R.take_mission(other, north, A)) && length(R.taken(A)) == 1 && length(R.taken(B)) == 1, "each crew counts only its own jobs")
+	var/obj/structure/hull_sonar_station/far_sonar = null
+	for (var/obj/structure/hull_sonar_station/S in second_sub.craft.body.aboard())
+		far_sonar = S
+	crew_probe_check(far_sonar && R.team_of_craft(second_sub.craft) == B, "the second boat's sonar belongs to Farbank")
+	if (far_sonar)
+		var/turf/was = get_turf(far_sonar)
+		// Ping from both boats near the survey points: each crew's ping only finishes its own job.
+		job.target = get_turf(far_sonar)
+		other.target = get_turf(far_sonar)
+		R.sonar_pinged(far_sonar)
+		crew_probe_check(job.pinged && !other.pinged, "Farbank's ping finishes Farbank's survey, not Saltmarsh's")
+		other.target = get_turf(coop_sonar)
+		R.sonar_pinged(coop_sonar)
+		crew_probe_check(other.pinged, "Saltmarsh's ping finishes Saltmarsh's survey")
+		job.target = was
+	R.mission_tick()
+	crew_probe_check(A.missions_done == 1 && B.missions_done == 1, "each crew is paid for its own job ([A.missions_done], [B.missions_done])")
+	crew_probe_check(findtext(north.board_text(), "Farbank crew") && findtext(north.board_text(), "Saltmarsh crew"), "the board shows both crews")
+	R.round_started = world.time
+	R.round_deadline = world.time + 600
+	B.sub_tiller = null
+	R.tick()
+	crew_probe_check(R.game_over, "a crew that loses her boat ends the season")
+	map = coop
 
 /world/New()
 	OpenPort("none")

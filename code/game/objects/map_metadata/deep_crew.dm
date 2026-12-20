@@ -15,7 +15,7 @@
 // Sites the map marks for missions, and the boards: made lazily as they load.
 var/global/list/deep_crew_sites
 var/global/list/deep_crew_boards
-var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
+var/global/list/deep_crew_sub_markers
 
 ///////////////////////////////Areas//////////////////////////////////////////////
 
@@ -88,10 +88,15 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	invisibility = 101
 	simulated = FALSE
 	should_save = FALSE
+	var/crew = 1 // which crew's boat is built here (the rivals map has two)
 
 /obj/effect/deep_crew_sub_spawn/New()
 	..()
-	deep_crew_sub_marker = src
+	LAZYADD(deep_crew_sub_markers, src)
+
+/obj/effect/deep_crew_sub_spawn/Destroy()
+	LAZYREMOVE(deep_crew_sub_markers, src)
+	return ..()
 
 ///////////////////////////////The submarine//////////////////////////////////////////////
 
@@ -328,6 +333,7 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	var/state = "offered" // offered, taken, done, failed
 	var/reward = 1
 	var/pinged = FALSE    // survey: a sonar ping covered its point
+	var/datum/deep_crew_team/team // the crew that took it
 
 /datum/deep_crew_mission/Destroy()
 	if (istype(thing, /obj/item/deep_crew_case))
@@ -337,6 +343,7 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	thing = null
 	target = null
 	destination = null
+	team = null
 	return ..()
 
 /// Returns what the job asks, in words, with its bearing and range from turf from.
@@ -378,10 +385,89 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 				state = "done"
 	return state
 
-///////////////////////////////Map metadata//////////////////////////////////////////////
+///////////////////////////////Crews//////////////////////////////////////////////
 
 /mob/living/human
-	var/tmp/deep_crew_member = FALSE
+	var/tmp/deep_crew_team = 0 // which crew of a Deep Crew round they belong to, 0 for none
+
+// One crew and her submarine. A co-op round has one; a rivals round two.
+/datum/deep_crew_team
+	var/id = 1
+	var/name = "the crew"
+	var/home = "Saltmarsh"
+	var/sub_name = "Deep Crew submarine"
+	var/spawn_location = "JoinLateDeepCrewOutpost"
+	var/obj/structure/hull_tiller/sub_tiller
+	var/sub_built = FALSE
+	var/missions_done = 0
+	var/missions_failed = 0
+
+/datum/deep_crew_team/New(_id, list/spec)
+	id = _id
+	if (islist(spec))
+		name = spec["name"] || name
+		home = spec["home"] || home
+		sub_name = spec["sub"] || sub_name
+		spawn_location = spec["spawn"] || spawn_location
+
+/datum/deep_crew_team/Destroy()
+	sub_tiller = null
+	return ..()
+
+/// Returns TRUE when her submarine is gone or sinking.
+/datum/deep_crew_team/proc/sub_lost()
+	if (QDELETED(sub_tiller) || !sub_tiller.craft || !sub_tiller.craft.ledger)
+		return TRUE
+	return sub_tiller.craft.ledger.sinking
+
+/// Returns TRUE when craft C is her submarine.
+/datum/deep_crew_team/proc/owns_craft(datum/craft/C)
+	return C && !QDELETED(sub_tiller) && sub_tiller.craft == C
+
+/// Returns the tiles of her deck the crew may join on, or null while she is dived or gone.
+/datum/deep_crew_team/proc/aboard_spawn_turfs()
+	if (sub_lost())
+		return null
+	var/datum/hull_ledger/L = sub_tiller.craft.ledger
+	if (L.dived)
+		return null
+	. = list()
+	for (var/turf/T in sub_tiller.craft.body.cells())
+		if (!T.density && !slipway_dense_in(T))
+			. += T
+	if (!length(.))
+		return null
+
+/// Returns the sub spawn marker of this crew, or null.
+/datum/deep_crew_team/proc/marker()
+	for (var/obj/effect/deep_crew_sub_spawn/S in deep_crew_sub_markers)
+		if (S.crew == id && isturf(S.loc))
+			return S
+	return null
+
+/// Builds her as the boat called boat_name at her marker, once. Returns TRUE when she is built.
+/datum/deep_crew_team/proc/build_boat(boat_name)
+	if (sub_built)
+		return TRUE
+	var/obj/effect/deep_crew_sub_spawn/S = marker()
+	if (!S)
+		return FALSE
+	// Her doors amidships (row 8 from the bow) meet the pier whatever her length.
+	var/list/rows = deep_crew_sub_rows(boat_name)
+	var/turf/origin = locate(S.x, S.y + 15 - rows.len, S.z)
+	sub_tiller = deep_crew_build_sub(origin, sub_name, boat_name)
+	if (!sub_tiller)
+		return FALSE
+	sub_built = TRUE
+	return TRUE
+
+/// Tells every member of this crew text.
+/datum/deep_crew_team/proc/news(text)
+	for (var/mob/living/human/H in player_list)
+		if (H.deep_crew_team == id)
+			to_chat(H, text)
+
+///////////////////////////////Map metadata//////////////////////////////////////////////
 
 /obj/map_metadata/deep_crew
 	ID = MAP_DEEP_CREW
@@ -406,20 +492,42 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	var/round_duration = 90 MINUTES
 	var/missions_to_win = 6
 	var/lives_per_crew = 3
-	var/sub_name = "Deep Crew submarine"
-	var/boat = "Patrol boat"           // the boat she is built as when nobody votes
+	var/boat = "Patrol boat"           // the boat they are built as when nobody votes
 	var/boat_vote_time = 60 SECONDS
-	var/tmp/obj/structure/hull_tiller/sub_tiller
-	var/tmp/sub_built = FALSE
+	// One entry per crew: name, home outpost, submarine name, spawn landmark.
+	var/list/team_specs = list(list("name" = "the crew", "home" = "Saltmarsh", "sub" = "Deep Crew submarine", "spawn" = "JoinLateDeepCrewOutpost"))
+	var/tmp/list/teams
 	var/tmp/boat_deadline = 0
 	var/tmp/round_started = 0
 	var/tmp/round_deadline = 0
 	var/tmp/game_over = FALSE
-	var/tmp/missions_done = 0
-	var/tmp/missions_failed = 0
 	var/tmp/list/missions = list()  // offered and taken
 	var/tmp/list/lives = list()     // ckey -> lives left
 	var/tmp/list/warnings_sent = list()
+
+/// Returns the crew with id (1 by default), making the crews when first asked.
+/obj/map_metadata/deep_crew/proc/team(id = 1)
+	if (!teams)
+		teams = list()
+		for (var/i in 1 to length(team_specs))
+			teams += new /datum/deep_crew_team(i, team_specs[i])
+	return (isnum(id) && id >= 1 && id <= teams.len) ? teams[id] : null
+
+/// Returns every crew.
+/obj/map_metadata/deep_crew/proc/all_teams()
+	team(1)
+	return teams.Copy()
+
+/// Returns the crew whose submarine is craft C, or null.
+/obj/map_metadata/deep_crew/proc/team_of_craft(datum/craft/C)
+	for (var/datum/deep_crew_team/T in all_teams())
+		if (T.owns_craft(C))
+			return T
+	return null
+
+/// Returns the crew human H belongs to, or the first crew.
+/obj/map_metadata/deep_crew/proc/team_of(mob/living/human/H)
+	return team(istype(H) && H.deep_crew_team ? H.deep_crew_team : 1)
 
 /obj/map_metadata/deep_crew/update_win_condition()
 	return game_over
@@ -430,16 +538,23 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	if (!round_started)
 		start_round()
 	mission_tick()
-	if (missions_done >= missions_to_win)
-		end_round("The crew has worked [missions_done] jobs for the outposts and met the season's contract.")
-		return
-	if (!sub_built && boat_deadline && world.time >= boat_deadline)
-		build_boat(boat)
-	if (sub_built && sub_lost())
-		end_round("The [sub_name] is lost.")
-		return
+	var/list/crews = all_teams()
+	for (var/datum/deep_crew_team/T in crews)
+		if (T.missions_done >= missions_to_win)
+			end_round(crews.len > 1 ? "[capitalize(T.name)] met the season's contract first." : "The crew has worked [T.missions_done] jobs for the outposts and met the season's contract.")
+			return
+	if (boat_deadline && world.time >= boat_deadline)
+		build_boats(boat)
+	for (var/datum/deep_crew_team/T in crews)
+		if (T.sub_built && T.sub_lost())
+			if (crews.len > 1)
+				var/datum/deep_crew_team/other = crews[T.id == 1 ? 2 : 1]
+				end_round("The [T.sub_name] is lost. [capitalize(other.name)] take the season.")
+			else
+				end_round("The [T.sub_name] is lost.")
+			return
 	if (world.time >= round_deadline)
-		end_round("The season is over. The crew worked [missions_done] of the [missions_to_win] jobs the contract asked for.")
+		end_round(season_end_text())
 		return
 	var/remaining = round_deadline - world.time
 	for (var/mark in list(30, 10, 1))
@@ -448,66 +563,67 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 			to_chat(world, SPAN_DANGER("<font size=3>The season ends in [mark] minute[mark == 1 ? "" : "s"].</font>"))
 			break
 
+/// Returns how the season ends when time runs out.
+/obj/map_metadata/deep_crew/proc/season_end_text()
+	var/list/crews = all_teams()
+	if (crews.len < 2)
+		var/datum/deep_crew_team/T = crews[1]
+		return "The season is over. The crew worked [T.missions_done] of the [missions_to_win] jobs the contract asked for."
+	var/datum/deep_crew_team/A = crews[1]
+	var/datum/deep_crew_team/B = crews[2]
+	if (A.missions_done == B.missions_done)
+		return "The season is over with the crews level on [A.missions_done] jobs each."
+	var/datum/deep_crew_team/W = A.missions_done > B.missions_done ? A : B
+	return "The season is over. [capitalize(W.name)] worked the most jobs."
+
 /// Starts the round timer and puts the first jobs on the boards.
 /obj/map_metadata/deep_crew/proc/start_round()
 	round_started = world.time
 	round_deadline = world.time + round_duration
-	if (!sub_built)
-		begin_boat_choice()
+	begin_boat_choice()
 	refill_missions()
 	to_chat(world, "<font size=4>The season opens. [missions_to_win] jobs meet the contract; you have [round_duration / (1 MINUTE)] minutes.</font>")
 
-/// Lets the crew vote for the boat she is built as, or builds the default when nobody can vote.
+/// Lets the players vote for the boat the crews take out, or builds the default when nobody can vote.
 /obj/map_metadata/deep_crew/proc/begin_boat_choice()
 	var/list/boats = deep_crew_boats()
 	if (boats.len < 2 || !length(clients) || !vote)
-		build_boat(boat)
+		build_boats(boat)
 		return
 	var/list/options = list()
 	for (var/name in boats)
 		var/list/B = boats[name]
 		options += "[name] - [B["desc"]]"
-	if (!vote.request_choices("Which submarine does the crew take out?", options, "the outpost", boat_vote_time, list(src, "boat_chosen"), TRUE))
-		build_boat(boat)
+	if (!vote.request_choices("Which submarine goes out this season?", options, "the outpost", boat_vote_time, list(src, "boat_chosen"), TRUE))
+		build_boats(boat)
 		return
 	boat_deadline = world.time + boat_vote_time + 30 SECONDS
-	to_chat(world, "<font size=3>Vote for the submarine the crew takes out. She is built at the Saltmarsh pier when the vote ends.</font>")
+	to_chat(world, "<font size=3>Vote for the submarine that goes out this season. She is built at the pier when the vote ends.</font>")
 
-/// Vote result: builds her as the boat chosen (choice is "name - description"), or the default.
+/// Vote result: builds the boat chosen (choice is "name - description"), or the default.
 /obj/map_metadata/deep_crew/proc/boat_chosen(choice)
 	if (istext(choice))
 		for (var/name in deep_crew_boats())
 			if (findtext(choice, "[name] - ") == 1)
 				boat = name
-	build_boat(boat)
+	build_boats(boat)
 
-/// Builds her as the boat called name on the sub spawn marker, once.
-/obj/map_metadata/deep_crew/proc/build_boat(name)
-	if (sub_built || !deep_crew_sub_marker)
-		return
-	// Her west door (row 8 from the bow) meets the pier whatever her length.
-	var/turf/mark = get_turf(deep_crew_sub_marker)
-	var/list/rows = deep_crew_sub_rows(name)
-	var/turf/origin = mark ? locate(mark.x, mark.y + 15 - rows.len, mark.z) : null
-	sub_tiller = deep_crew_build_sub(origin, sub_name, name)
-	if (!sub_tiller)
-		return
-	sub_built = TRUE
+/// Builds every crew's submarine as the boat called name, where it is not built yet.
+/obj/map_metadata/deep_crew/proc/build_boats(name)
 	boat_deadline = 0
-	to_chat(world, "<font size=3>The crew takes the [lowertext(name)] out. She lies at the Saltmarsh pier.</font>")
-
-/// Returns TRUE when the crew's submarine is gone or sinking.
-/obj/map_metadata/deep_crew/proc/sub_lost()
-	if (QDELETED(sub_tiller) || !sub_tiller.craft || !sub_tiller.craft.ledger)
-		return TRUE
-	return sub_tiller.craft.ledger.sinking
+	for (var/datum/deep_crew_team/T in all_teams())
+		if (!T.sub_built && T.build_boat(name))
+			T.news("<font size=3>The crew takes the [lowertext(name)] out. She lies at the [T.home] pier.</font>")
 
 /// Ends the round with text for everyone.
 /obj/map_metadata/deep_crew/proc/end_round(text)
 	if (game_over)
 		return
 	game_over = TRUE
-	to_chat(world, "<font size=4>[text] Jobs done: [missions_done]. Jobs failed: [missions_failed].</font>")
+	var/list/tally = list()
+	for (var/datum/deep_crew_team/T in all_teams())
+		tally += "[capitalize(T.name)]: [T.missions_done] done, [T.missions_failed] failed"
+	to_chat(world, "<font size=4>[text] Jobs: [jointext(tally, "; ")].</font>")
 
 /// Checks taken jobs, pays the finished ones and keeps the boards full.
 /obj/map_metadata/deep_crew/proc/mission_tick()
@@ -516,21 +632,16 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 		var/now = M.check()
 		if (now == was)
 			continue
+		var/datum/deep_crew_team/T = M.team || team(1)
 		if (now == "done")
-			missions_done += M.reward
-			crew_news(SPAN_NOTICE("<b>Job done:</b> [M.describe(null)] ([missions_done] of [missions_to_win])."))
+			T.missions_done += M.reward
+			T.news(SPAN_NOTICE("<b>Job done:</b> [M.describe(null)] ([T.missions_done] of [missions_to_win])."))
 		else if (now == "failed")
-			missions_failed++
-			crew_news(SPAN_WARNING("<b>Job failed:</b> [M.describe(null)]"))
+			T.missions_failed++
+			T.news(SPAN_WARNING("<b>Job failed:</b> [M.describe(null)]"))
 		missions -= M
 		qdel(M)
 	refill_missions()
-
-/// Tells every crew member text.
-/obj/map_metadata/deep_crew/proc/crew_news(text)
-	for (var/mob/living/human/H in player_list)
-		if (H.deep_crew_member)
-			to_chat(H, text)
 
 /// Returns the offered jobs.
 /obj/map_metadata/deep_crew/proc/offered()
@@ -539,11 +650,11 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 		if (M.state == "offered")
 			. += M
 
-/// Returns the jobs the crew has taken.
-/obj/map_metadata/deep_crew/proc/taken()
+/// Returns the jobs taken, by crew T when given.
+/obj/map_metadata/deep_crew/proc/taken(datum/deep_crew_team/T = null)
 	. = list()
 	for (var/datum/deep_crew_mission/M in missions)
-		if (M.state == "taken")
+		if (M.state == "taken" && (!T || M.team == T))
 			. += M
 
 /// Tops the offered jobs up to DEEP_CREW_OFFERED.
@@ -621,12 +732,14 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 			return B
 	return null
 
-/// The crew takes job M at board B: places what it needs. Returns null, or why not.
-/obj/map_metadata/deep_crew/proc/take_mission(datum/deep_crew_mission/M, obj/structure/deep_crew_board/B)
+/// Crew T (the first crew when null) takes job M at board B: places what it needs. Returns null, or why not.
+/obj/map_metadata/deep_crew/proc/take_mission(datum/deep_crew_mission/M, obj/structure/deep_crew_board/B, datum/deep_crew_team/T = null)
+	if (!T)
+		T = team(1)
 	if (!M || M.state != "offered" || !(M in missions))
 		return "That job is gone."
-	if (length(taken()) >= DEEP_CREW_TAKEN_MAX)
-		return "The crew already has [DEEP_CREW_TAKEN_MAX] jobs. Finish one first."
+	if (length(taken(T)) >= DEEP_CREW_TAKEN_MAX)
+		return "Your crew already has [DEEP_CREW_TAKEN_MAX] jobs. Finish one first."
 	switch (M.kind)
 		if ("salvage")
 			var/obj/item/deep_crew_case/C = new(M.target)
@@ -649,19 +762,36 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 			P.home = M.target
 			P.territory = 12
 			M.thing = P
+	M.team = T
 	M.state = "taken"
 	return null
 
-/// A sonar ping from station S: finishes any survey job it covers.
+/// A sonar ping from station S: finishes any survey job it covers, for the crew whose submarine pinged.
 /obj/map_metadata/deep_crew/sonar_pinged(obj/structure/hull_sonar_station/S)
 	var/turf/here = get_turf(S)
-	for (var/datum/deep_crew_mission/M in taken())
+	var/datum/hull_ledger/L = S.ledger()
+	var/datum/deep_crew_team/pinger = L ? team_of_craft(L.craft) : null
+	for (var/datum/deep_crew_mission/M in taken(pinger))
 		if (M.kind == "survey" && M.target && here && M.target.z == here.z && get_dist(here, M.target) <= DEEP_CREW_SURVEY_REACH)
 			M.pinged = TRUE
 
 /// Map hook: a hull sonar station pinged (hull_sonar.dm). Does nothing on other maps.
 /obj/map_metadata/proc/sonar_pinged(obj/structure/hull_sonar_station/S)
 	return
+
+// Two crews race for the same jobs from opposite ends of the sea: Saltmarsh
+// in the south-west, Farbank in the east. The first crew to the contract
+// wins; a crew that loses her submarine loses the season.
+/obj/map_metadata/deep_crew/rival
+	ID = MAP_DEEP_CREW_RIVAL
+	title = "Deep Crew: Rivals"
+	description = "Two crews race their submarines for the same outpost jobs in the deep. The first crew to meet the contract wins, and a crew whose submarine is lost loses the season."
+	gamemode = "Deep Crew: Rivals"
+	battle_name = "Deep Crew: Rivals"
+	mission_start_message = "<font size=4>Two crews, one sea. Take jobs from the mission boards before the other crew does, and keep your submarine afloat.</font>"
+	team_specs = list(
+		list("name" = "the Saltmarsh crew", "home" = "Saltmarsh", "sub" = "Saltmarsh submarine", "spawn" = "JoinLateDeepCrewOutpost"),
+		list("name" = "the Farbank crew", "home" = "Farbank", "sub" = "Farbank submarine", "spawn" = "JoinLateDeepCrewRival"))
 
 ///////////////////////////////Crew and lives//////////////////////////////////////////////
 
@@ -681,41 +811,29 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 /obj/map_metadata/deep_crew/proc/lives_of(key)
 	return isnull(lives[key]) ? lives_per_crew : lives[key]
 
-/// Returns the tiles of her deck crew may join on, or null while she is dived or gone.
-/obj/map_metadata/deep_crew/proc/aboard_spawn_turfs()
-	if (sub_lost())
-		return null
-	var/datum/hull_ledger/L = sub_tiller.craft.ledger
-	if (L.dived)
-		return null
-	. = list()
-	for (var/turf/T in sub_tiller.craft.body.cells())
-		if (!T.density && !slipway_dense_in(T))
-			. += T
-	if (!length(.))
-		return null
-
 // Called from the job's equip: counts the member's lives and points their
 // spawn aboard while she lies surfaced on their first life, else at an outpost.
-/// Registers human H as one of the crew. Returns TRUE on success.
-/obj/map_metadata/deep_crew/proc/register(mob/living/human/H)
+/// Registers human H as one of crew team_id. Returns TRUE on success.
+/obj/map_metadata/deep_crew/proc/register(mob/living/human/H, team_id = 1)
 	var/key = crew_key(H)
-	if (!key)
+	var/datum/deep_crew_team/T = team(team_id)
+	if (!key || !T)
 		return FALSE
-	H.deep_crew_member = TRUE
+	H.deep_crew_team = T.id
 	var/first = isnull(lives[key])
 	if (first)
 		lives[key] = lives_per_crew
-	var/list/aboard = first ? aboard_spawn_turfs() : null
+	var/list/aboard = first ? T.aboard_spawn_turfs() : null
 	if (aboard)
-		latejoin_turfs["DeepCrewAboard"] = aboard
-		H.job_spawn_location = "DeepCrewAboard"
-	to_chat(H, "You are one of the crew of the [sub_name]. Lives left: [lives_of(key)]. Jobs done: [missions_done] of [missions_to_win].")
+		var/location = "DeepCrewAboard[T.id]"
+		latejoin_turfs[location] = aboard
+		H.job_spawn_location = location
+	to_chat(H, "You are one of the crew of the [T.sub_name]. Lives left: [lives_of(key)]. Jobs done: [T.missions_done] of [missions_to_win].")
 	return TRUE
 
 /// Handles crew member H dying.
 /obj/map_metadata/deep_crew/proc/crew_died(mob/living/human/H)
-	if (!H.deep_crew_member)
+	if (!H.deep_crew_team)
 		return
 	var/key = crew_key(H)
 	if (!key)
@@ -759,12 +877,15 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	if (!istype(M))
 		return "The board is empty."
 	var/turf/here = get_turf(src)
-	var/list/lines = list("<b>[get_area(src)]</b>. Jobs done: [M.missions_done] of [M.missions_to_win].")
-	var/list/taken = M.taken()
-	if (taken.len)
-		lines += "<b>Taken:</b>"
-		for (var/datum/deep_crew_mission/J in taken)
-			lines += "- [J.describe(here)]"
+	var/list/crews = M.all_teams()
+	var/list/lines = list()
+	for (var/datum/deep_crew_team/T in crews)
+		lines += "<b>[crews.len > 1 ? capitalize(T.name) : get_area(src)]</b>. Jobs done: [T.missions_done] of [M.missions_to_win]."
+		var/list/taken = M.taken(T)
+		if (taken.len)
+			lines += "<b>Taken:</b>"
+			for (var/datum/deep_crew_mission/J in taken)
+				lines += "- [J.describe(here)]"
 	var/list/offered = M.offered()
 	if (offered.len)
 		lines += "<b>On offer:</b>"
@@ -791,11 +912,12 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	var/datum/deep_crew_mission/J = choices[choice]
 	if (!J || !within_reach(H, src))
 		return
-	var/why = M.take_mission(J, src)
+	var/datum/deep_crew_team/T = M.team_of(H)
+	var/why = M.take_mission(J, src, T)
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
 		return
-	M.crew_news(SPAN_NOTICE("<b>Job taken</b> at [get_area(src)]: [J.describe(here)]"))
+	T.news(SPAN_NOTICE("<b>Job taken</b> at [get_area(src)]: [J.describe(here)]"))
 
 ///////////////////////////////Jobs//////////////////////////////////////////////
 
@@ -805,6 +927,7 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	spawn_location = "JoinLateDeepCrewOutpost"
 	min_positions = 1
 	max_positions = 8
+	var/team = 1
 	var/duty = "Work the deck: haul cases, dive for salvage, shore breaches and stand any watch you are told to."
 
 /datum/job/civilian/deep_crew/captain
@@ -833,6 +956,56 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	max_positions = 1
 	duty = "Keep the crew alive: patch wounds and treat the bends and the cold from the medical locker aft."
 
+// The rivals round: the same duties for each of the two crews.
+/datum/job/civilian/deep_crew/saltmarsh
+	title = "Saltmarsh deckhand"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+/datum/job/civilian/deep_crew/farbank
+	title = "Farbank deckhand"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+	team = 2
+	spawn_location = "JoinLateDeepCrewRival"
+/datum/job/civilian/deep_crew/captain/saltmarsh
+	title = "Saltmarsh captain"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+/datum/job/civilian/deep_crew/captain/farbank
+	title = "Farbank captain"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+	team = 2
+	spawn_location = "JoinLateDeepCrewRival"
+/datum/job/civilian/deep_crew/engineer/saltmarsh
+	title = "Saltmarsh engineer"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+/datum/job/civilian/deep_crew/engineer/farbank
+	title = "Farbank engineer"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+	team = 2
+	spawn_location = "JoinLateDeepCrewRival"
+/datum/job/civilian/deep_crew/mechanic/saltmarsh
+	title = "Saltmarsh mechanic"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+/datum/job/civilian/deep_crew/mechanic/farbank
+	title = "Farbank mechanic"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+	team = 2
+	spawn_location = "JoinLateDeepCrewRival"
+/datum/job/civilian/deep_crew/gunner/saltmarsh
+	title = "Saltmarsh gunner"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+/datum/job/civilian/deep_crew/gunner/farbank
+	title = "Farbank gunner"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+	team = 2
+	spawn_location = "JoinLateDeepCrewRival"
+/datum/job/civilian/deep_crew/doctor/saltmarsh
+	title = "Saltmarsh doctor"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+/datum/job/civilian/deep_crew/doctor/farbank
+	title = "Farbank doctor"
+	allowed_maps = list(MAP_DEEP_CREW_RIVAL)
+	team = 2
+	spawn_location = "JoinLateDeepCrewRival"
+
 /datum/job/civilian/deep_crew/equip(mob/living/human/H)
 	if (!H)
 		return FALSE
@@ -850,7 +1023,7 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 	H.setStat("medical", STAT_NORMAL)
 	var/obj/map_metadata/deep_crew/M = map
 	if (istype(M))
-		M.register(H)
+		M.register(H, team)
 	return TRUE
 
 /// Puts what this duty carries in bag.
@@ -866,6 +1039,7 @@ var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 
 /datum/job/civilian/deep_crew/doctor/equip_duty(mob/living/human/H, obj/item/bag)
 	new /obj/item/weapon/storage/firstaid(bag)
+
 
 #undef DEEP_CREW_OFFERED
 #undef DEEP_CREW_TAKEN_MAX

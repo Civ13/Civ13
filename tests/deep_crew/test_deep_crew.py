@@ -62,30 +62,39 @@ def parse(text):
 
 
 class DeepCrewMap(unittest.TestCase):
+    path = MAP
+    rival = False
+
     @classmethod
     def setUpClass(cls):
-        cls.text = MAP.read_text(encoding='utf-8')
+        cls.text = cls.path.read_text(encoding='utf-8')
         cls.grid = parse(cls.text)
 
-    def find(self, prefix):
-        return [xy for xy, atoms in self.grid.items() if any(a.startswith(prefix) for a in atoms)]
-
-    def test_map_is_current(self):
-        self.assertEqual(self.text, build.render(build.build()), 'run python3 -I -B tests/deep_crew/build.py')
-
-    def test_one_metadata_object(self):
-        self.assertEqual(self.find('/obj/map_metadata/deep_crew'), [(1, 1)])
-
-    def test_sub_spawn_has_open_water_and_meets_the_home_pier(self):
-        spawns = self.find('/obj/effect/deep_crew_sub_spawn')
-        self.assertEqual(spawns, [build.SUB_ORIGIN])
-        x0, y0 = build.SUB_ORIGIN
+    def assert_boat_water(self, origin):
+        x0, y0 = origin
         # Boats up to 17 long reach 2 tiles south of the marker (build_boat).
         for x in range(x0, x0 + 7):
             for y in range(y0 - 2, y0 + 15):
                 atoms = self.grid[x, y]
                 self.assertIn(build.SEA, atoms, (x, y))
                 self.assertIn(build.SEA_AREA, atoms, (x, y))
+
+    def find(self, prefix):
+        return [xy for xy, atoms in self.grid.items() if any(a.startswith(prefix) for a in atoms)]
+
+    def test_map_is_current(self):
+        self.assertEqual(self.text, build.render(build.build(self.rival)), 'run python3 -I -B tests/deep_crew/build.py')
+
+    def test_one_metadata_object(self):
+        self.assertEqual(self.find('/obj/map_metadata/deep_crew'), [(1, 1)])
+        self.assertIn(build.RIVAL_METADATA if self.rival else build.METADATA, self.grid[1, 1])
+
+    def test_sub_spawn_has_open_water_and_meets_the_home_pier(self):
+        spawns = self.find('/obj/effect/deep_crew_sub_spawn')
+        self.assertEqual(sorted(spawns), sorted([build.SUB_ORIGIN] + ([build.RIVAL_SUB_ORIGIN] if self.rival else [])))
+        self.assertIn(build.SUB_SPAWN, self.grid[build.SUB_ORIGIN])
+        self.assert_boat_water(build.SUB_ORIGIN)
+        x0, y0 = build.SUB_ORIGIN
         # Her west door is row 8 from the bow (deep_crew_sub_rows()).
         door = (x0, y0 + 15 - 8)
         self.assertIn(build.CONCRETE, self.grid[door[0] - 1, door[1]], 'the home pier ends at her west door')
@@ -95,7 +104,8 @@ class DeepCrewMap(unittest.TestCase):
             with self.subTest(outpost=name):
                 tiles = [xy for xy, atoms in self.grid.items() if spec['area'] in atoms]
                 boards = [xy for xy in tiles if build.BOARD in self.grid[xy]]
-                spawns = [xy for xy in tiles if build.SPAWN in self.grid[xy]]
+                spawn = build.RIVAL_SPAWN if self.rival and name in build.RIVAL_OUTPOSTS else build.SPAWN
+                spawns = [xy for xy in tiles if spawn in self.grid[xy]]
                 self.assertEqual(len(boards), 1)
                 self.assertEqual(len(spawns), 2)
                 sx, sy = spec['submersible']
@@ -122,6 +132,27 @@ class DeepCrewMap(unittest.TestCase):
             self.assertTrue(d['ceiling'] == 0 or d['ceiling'] > d['seabed'])
 
 
+class DeepCrewRivalMap(DeepCrewMap):
+    path = build.RIVAL_MAP_PATH
+    rival = True
+
+    def test_farbank_boat_has_open_water_and_meets_the_east_pier(self):
+        self.assertIn(build.RIVAL_SUB_SPAWN, self.grid[build.RIVAL_SUB_ORIGIN])
+        self.assert_boat_water(build.RIVAL_SUB_ORIGIN)
+        x0, y0 = build.RIVAL_SUB_ORIGIN
+        # Her east door is row 8 from the bow, on column 7.
+        door = (x0 + 6, y0 + 15 - 8)
+        self.assertIn(build.CONCRETE, self.grid[door[0] + 1, door[1]], 'the Farbank pier ends at her east door')
+
+    def test_boats_clear_the_depth_boxes(self):
+        for origin in (build.SUB_ORIGIN, build.RIVAL_SUB_ORIGIN):
+            x0, y0 = origin
+            for d in build.DEPTHS:
+                x, y = d['at']
+                apart = x0 + 6 < x or x + d['width'] - 1 < x0 or y0 + 14 < y or y + d['height'] - 1 < y0 - 2
+                self.assertTrue(apart, (origin, d['at']))
+
+
 class DeepCrewSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -131,7 +162,11 @@ class DeepCrewSource(unittest.TestCase):
         self.assertIn('#define MAP_DEEP_CREW "DEEP_CREW"', DEFINES.read_text(encoding='utf-8'))
         self.assertIn('ID = MAP_DEEP_CREW', self.mode)
         # Selected by name only: not compiled in by default and in no vote list.
-        self.assertNotIn('deep_crew.dmm', DME.read_text(encoding='utf-8-sig'))
+        self.assertIn('#define MAP_DEEP_CREW_RIVAL "DEEP_CREW_RIVAL"', DEFINES.read_text(encoding='utf-8'))
+        self.assertIn('ID = MAP_DEEP_CREW_RIVAL', self.mode)
+        dme = DME.read_text(encoding='utf-8-sig')
+        self.assertNotIn('deep_crew.dmm', dme)
+        self.assertNotIn('deep_crew_rival.dmm', dme)
         self.assertNotIn('MAP_DEEP_CREW', MAPSWAP.read_text(encoding='utf-8'))
 
     def test_mode_turns_on_hull_guns(self):
@@ -141,6 +176,10 @@ class DeepCrewSource(unittest.TestCase):
         for title in ('Deckhand', 'Captain', 'Engineer', 'Mechanic', 'Gunner', 'Doctor'):
             self.assertIn(f'title = "{title}"', self.mode)
         self.assertIn('allowed_maps = list(MAP_DEEP_CREW)', self.mode)
+        # The rivals round has every duty for each crew, Farbank's on crew 2.
+        for duty in ('deckhand', 'captain', 'engineer', 'mechanic', 'gunner', 'doctor'):
+            self.assertIn(f'title = "Saltmarsh {duty}"', self.mode)
+            self.assertRegex(self.mode, rf'title = "Farbank {duty}"\n\tallowed_maps = list\(MAP_DEEP_CREW_RIVAL\)\n\tteam = 2')
 
     def test_boats_are_seven_wide_with_one_tiller_and_lock_outs(self):
         boats = re.findall(r'"([A-Z][a-z]+ boat)" = list\("desc" = "[^"]+", "rows" = list\((.*?)\)\)', self.mode, re.S)
