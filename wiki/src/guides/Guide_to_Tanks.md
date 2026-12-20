@@ -263,6 +263,23 @@ A vehicle that will not move by itself, with no fuel, a dead engine or a broken 
 
 Examining either vehicle tells you what it tows or what tows it. Boats tow boats the same way; aircraft cannot be towed.
 
+#### Drawbars and trailers
+
+A **drawbar** (4 wood, Wagons & Ships) couples a wagon, cart, trailer or car behind another vehicle for good. Line them up the same way as for a tow line and use the drawbar on the vehicle behind instead of a rope.
+
+- The vehicle behind follows like a towed one, but a drawbar **never snaps**. If it is blocked, the vehicle in front cannot pull away either.
+- You can **reverse in the lowest gear** while the vehicle behind is straight behind you; it is pushed back first. Straighten out after a turn before backing up.
+- The coupling **stays after a server restart**, as long as both vehicles are still parked in line.
+- **Cast Off Tow Line** uncouples it, and the drawbar drops beside the vehicle behind. Boats cannot take a drawbar.
+
+#### Fuel and power lines
+
+**Fuel and power lines** (3 copper, Automobiles) join two hitched vehicles, on a tow line or a drawbar. Use them on either vehicle once they are coupled.
+
+- A [fuel transfer pump](#fuel-feed) on either vehicle also draws from the barrels and spare tanks on the other, so a tanker trailer can keep the tug running.
+- The two batteries even out a little with every tile the running one drives, so a flat battery charges from the other.
+- The lines drop beside the vehicle behind when the hitch is cast off or snaps. They stay connected through a restart when they run along a drawbar.
+
 ### Half-tracks and soft ground
 
 Wheels bog down on soft ground: snow, mud, flooded ground, standing water and sand. Roads and floors are always firm.

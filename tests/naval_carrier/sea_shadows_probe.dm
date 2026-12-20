@@ -137,6 +137,12 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/vehicleparts/movement/sail/premade/D = new(locate(10, 10, 2))
 	D.update_icon()
 	naval_check(D.sun_shadow_holder == D && (D.sun_shadow_shown in D.vis_contents), "a mast on its own tile carries its own shadow")
+	naval_check(D.sun_shadow_shown.layer < 2.985, "on bare ground it is drawn as a ground shadow")
+	// On a built hull's planks it is drawn over the planks, not under them.
+	var/obj/covers/plank = new /obj/covers/wood(D.loc)
+	D.sun_mast_shadow_update()
+	naval_check(D.sun_shadow_shown && D.sun_shadow_shown.layer == 2.985 && D.sun_shadow_shown.layer > plank.layer, "on a built hull's planks it is drawn over the planks ([D.sun_shadow_shown ? D.sun_shadow_shown.layer : null] over [plank.layer])")
+	qdel(plank)
 	qdel(D)
 	naval_check(!(D in sun_mast_casters), "a destroyed mast leaves the casters")
 	sun_tree_angles = null

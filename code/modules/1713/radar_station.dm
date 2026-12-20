@@ -12,6 +12,9 @@
 // Reading the scope opens its picture (radar_scope.dm): the ground around the
 // mast, the runways and every contact with the track it has flown.
 //
+// A control tower console (control_tower.dm) draws the contacts of every
+// running station of its land on one picture.
+//
 // Only an aircraft with a transponder (aircraft_transponder.dm) gives its
 // name, type, height and speed, and only then can the scope tell whose it is.
 // Any other contact reads as an unidentified aircraft: where it is and which
@@ -34,8 +37,19 @@
 	var/tmp/alarm = 0 // sweeps the alarm lamp has left to burn
 	var/tmp/sweeping = FALSE
 
+// The stations that are running. A proc with a static list, not a global:
+// the world's global init proc has no room for more.
+/// Returns the list of running radar stations.
+/proc/radar_stations()
+	var/static/list/running
+	if (!running)
+		running = list()
+	return running
+
 /obj/structure/radar_station/Destroy()
 	on = FALSE
+	var/list/running_now = radar_stations()
+	running_now -= src
 	known_contacts = null
 	scope_shut()
 	if (powersource)
@@ -145,6 +159,8 @@
 			to_chat(user, SPAN_WARNING("\The [src] needs a powered cable with [RADAR_POWER] power to spare."))
 		return FALSE
 	on = TRUE
+	var/list/running_now = radar_stations()
+	running_now |= src
 	known_contacts = list()
 	var/list/contacts = radar_contacts()
 	for (var/A in contacts)
@@ -164,6 +180,8 @@
 	if (!on)
 		return
 	on = FALSE
+	var/list/running_now = radar_stations()
+	running_now -= src
 	alarm = 0
 	known_contacts = null
 	scope_shut()

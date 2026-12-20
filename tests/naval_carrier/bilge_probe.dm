@@ -2050,6 +2050,33 @@ var/naval_runtime_error = FALSE
 	map.terrain_height_file = null
 	map.terrain_heights_cache = null
 
+// Replenishment rig (code/modules/naval/replenishment_rig.dm): two hulls four tiles of sea apart.
+/proc/replenish_checks()
+	var/obj/structure/hull_tiller/supply = bilge_hull(65, 44, 69, 46, "Oiler")
+	var/obj/structure/hull_tiller/warship = bilge_hull(65, 51, 69, 53, "Frigate")
+	var/obj/structure/replenishment_rig/rig = new(locate(67, 46, 2))
+	var/list/target = rig.rig_target()
+	naval_check(islist(target) && target[1] == warship.craft && target[2] == locate(67, 51, 2), "the rig finds the frigate across four tiles of sea ([islist(target) ? "" : target])")
+	naval_check(!length(rig.rig_loads()), "nothing stands next to the rig yet")
+	var/obj/structure/closet/crate/box = new(locate(66, 46, 2))
+	var/obj/item/weapon/reagent_containers/glass/barrel/cask = new(locate(68, 45, 2))
+	var/obj/structure/closet/crate/far = new(locate(65, 44, 2))
+	var/list/loads = rig.rig_loads()
+	naval_check((box in loads) && (cask in loads) && !(far in loads), "a crate and a barrel beside it can go across, not one at the far end ([loads.len])")
+	supply.craft.speed = 1
+	naval_check(!islist(rig.rig_target()) && findtext(rig.rig_target(), "Stop the ship"), "under way, the rig refuses")
+	supply.craft.speed = 0
+	warship.craft.speed = 1
+	naval_check(!islist(rig.rig_target()) && findtext(rig.rig_target(), "under way"), "the other ship under way cannot take the line")
+	warship.craft.speed = 0
+	naval_check(rig.send_across(box, null) && box.loc == locate(67, 51, 2), "the crate comes across to the frigate's deck")
+	naval_check(rig.send_across(cask, null) && cask.loc == locate(67, 51, 2), "and the barrel of fuel after it")
+	naval_check(!rig.send_across(far, null) && far.loc == locate(65, 44, 2), "a store not beside the rig stays put")
+	var/obj/structure/replenishment_rig/inland = new(locate(10, 10, 2))
+	naval_check(findtext(inland.rig_target(), "ship's deck"), "a rig ashore has no ship under it")
+	qdel(rig)
+	qdel(inland)
+
 /proc/naval_run()
 	try
 		naval_checks()
@@ -2074,6 +2101,7 @@ var/naval_runtime_error = FALSE
 		compartment_crossing_checks()
 		edge_hole_checks()
 		canal_hull_checks()
+		replenish_checks()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

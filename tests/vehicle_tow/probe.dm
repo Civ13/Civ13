@@ -246,12 +246,99 @@ var/naval_runtime_error = FALSE
 	rear_destination = get_step(rear, SOUTH)
 	naval_check(middle.do_move() && get_turf(middle) == middle_destination && get_turf(rear) == rear_destination && !middle.tow_in && !front.tow_out && middle.tow_out == rear_line && rear.tow_in == rear_line, "the middle driver releases only the incoming rope and still tows the rear car")
 
+/proc/tow_drawbar_checks()
+	var/obj/structure/vehicleparts/axis/tug = tow_car(50, 10)
+	var/obj/structure/vehicleparts/axis/trailer = tow_car(50, 14)
+	naval_check(tug && trailer, "two more cars stand in line for the drawbar")
+	naval_check(trailer.tow_plan(), "the trailer finds the tug ([trailer.tow_refusal])")
+	var/datum/vehicle_tow/bar = trailer.hitch_tow(null, TRUE)
+	naval_check(bar && bar.rigid && trailer.hitch_gap == bar.gap && findtext(trailer.tow_text(), "drawbar"), "a drawbar couples them and the trailer keeps the gap for saves ([trailer.hitch_gap])")
+	naval_check(tug.do_move() && tug.do_move() && bar.owed() == 0, "the rig rolls two tiles")
+	// Backing up.
+	var/turf/tug_at = get_turf(tug)
+	var/turf/trailer_at = get_turf(trailer)
+	tug.reverse = TRUE
+	tug.currentspeed = 2
+	naval_check(!tug.do_move() && get_turf(tug) == tug_at, "it will not back up in second gear")
+	tug.currentspeed = 1
+	naval_check(tug.do_move() && get_turf(tug) == locate(tug_at.x, tug_at.y + 1, 1) && get_turf(trailer) == locate(trailer_at.x, trailer_at.y + 1, 1) && bar.owed() == 0 && trailer.tow_in == bar, "in the lowest gear it backs up, pushing the trailer, the gap holding")
+	tug.reverse = FALSE
+	tug.currentspeed = 0
+	// A stuck trailer holds the tug.
+	var/obj/structure/vehicleparts/frame/nose = null
+	for (var/obj/structure/vehicleparts/frame/F in trailer.components)
+		if (!nose || F.y < nose.y)
+			nose = F
+	var/obj/structure/tow_probe_rock/rock = new(get_step(nose, SOUTH))
+	tug_at = get_turf(tug)
+	naval_check(rock.loc && !tug.do_move() && get_turf(tug) == tug_at && tug.tow_out == bar, "the tug cannot pull away while the trailer is blocked, and the bar holds")
+	qdel(rock)
+	naval_check(tug.do_move() && bar.owed() == 0, "cleared, the rig rolls on")
+	// Saved and loaded again.
+	var/gap = bar.gap
+	qdel(bar)
+	naval_check(!trailer.tow_in && trailer.hitch_gap == 0, "uncoupled, the trailer forgets its gap")
+	trailer.hitch_gap = gap
+	trailer.hitch_restore()
+	naval_check(trailer.tow_in && trailer.tow_in.rigid && trailer.tow_in.tug == tug && trailer.hitch_gap == gap, "a saved gap couples the trailer again on load")
+	trailer.tow_in.part(null)
+	trailer.hitch_gap = gap
+	trailer.do_move()
+	trailer.hitch_restore()
+	naval_check(!trailer.tow_in && trailer.hitch_gap == 0, "a trailer no longer in place stays uncoupled")
+	// Cast off returns the bar.
+	var/datum/vehicle_tow/again = trailer.hitch_tow(null, TRUE)
+	var/turf/beside = get_turf(trailer)
+	if (again)
+		again.part(null, TRUE)
+	naval_check(again && (locate(/obj/item/vehicle_drawbar) in beside), "cast off, the drawbar lies beside the trailer")
+	tow_lines_checks(tug, trailer)
+
+// Run on the drawbar rig (no new cars: each costs the probe four seconds).
+/proc/tow_lines_checks(obj/structure/vehicleparts/axis/tug, obj/structure/vehicleparts/axis/tanker)
+	var/datum/vehicle_tow/bar = tanker.hitch_tow(null, TRUE)
+	naval_check(bar && !length(tug.line_partners()), "coupled, but no lines run yet")
+	bar.lines = TRUE
+	tanker.hitch_lines = TRUE
+	naval_check((tanker in tug.line_partners()) && (tug in tanker.line_partners()) && findtext(tug.tow_text(), "Fuel and power lines"), "lines join the two")
+	// Fuel through the lines.
+	var/obj/structure/engine/internal/E = tug.engine
+	var/F = E && length(E.fuels) ? E.fuels[1] : null
+	naval_check(F && E.fueltank, "the tug's engine burns [F]")
+	E.fueltank.reagents.remove_any(E.fueltank.reagents.total_volume)
+	var/obj/item/weapon/reagent_containers/glass/barrel/drum = null
+	for (var/obj/structure/vehicleparts/frame/FR in tanker.components)
+		drum = new(FR.loc)
+		break
+	drum.reagents.add_reagent(F, 40)
+	new /obj/structure/fuel_pump(get_turf(E))
+	var/moved = tug.fuel_feed(TRUE)
+	naval_check(moved > 0 && E.fueltank.reagents.get_reagent_amount(F) == moved && drum.reagents.get_reagent_amount(F) == 40 - moved, "the tug's pump draws fuel from the tanker's drum through the lines ([moved])")
+	// Charge through the lines.
+	tug.battery_charge = 100
+	tanker.battery_charge = 0
+	tug.share_battery_tile()
+	naval_check(tanker.battery_charge > 0 && tug.battery_charge < 100 && tug.battery_charge + tanker.battery_charge == 100, "the batteries even out a little ([tug.battery_charge]/[tanker.battery_charge])")
+	// Saved with the drawbar.
+	var/gap = bar.gap
+	bar.lines = FALSE
+	qdel(bar)
+	tanker.hitch_gap = gap
+	tanker.hitch_lines = TRUE
+	tanker.hitch_restore()
+	naval_check(tanker.tow_in && tanker.tow_in.lines && tanker.hitch_lines, "a saved coupling comes back with its lines")
+	// Cast off drops them.
+	var/turf/beside = get_turf(tanker)
+	tanker.tow_in.part(null, TRUE)
+	naval_check((locate(/obj/item/coupling_lines) in beside) && !tanker.hitch_lines && !length(tug.line_partners()), "cast off, the lines drop beside the tanker")
+
 /proc/naval_run()
 	try
 		naval_checks()
 		tow_click_checks()
 		tow_plane_checks()
 		tow_independent_steering_checks()
+		tow_drawbar_checks()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

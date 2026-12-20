@@ -275,6 +275,14 @@
 						if (w_back[1] == "" || w_back[7] == TRUE)
 							return TRUE
 	return FALSE
+// Someone walking freely by pixels (the deck under way carries them at an
+// offset) meets the frame's walls as a whole-tile step does: an open side lets
+// them cross onto or along the deck, a wall on that side stops them.
+/obj/structure/vehicleparts/frame/Cross(atom/movable/mover)
+	if (isliving(mover))
+		return CanPass(mover, get_turf(mover))
+	return ..()
+
 /obj/structure/vehicleparts/frame/attackby(var/obj/item/I, var/mob/living/human/H)
 	// Smashing glass and welding breaches (vehicle_breaches.dm).
 	if (breach_attackby(I, H))
