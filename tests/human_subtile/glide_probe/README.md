@@ -79,7 +79,7 @@ mover of `glidetest_legacy.dme` (also at `client.fps` 25 and at world fps 10).
 The LOS presenter, the watcher's step offsets and its smoothing glide made no
 difference, so the hop is not caused by Civ13's movement code.
 
-Agent walkers: clips `agent-<walk|run>-<fixed|follow>` walk a clientless human
+Agent walkers: clips `agent-<walk|run>-<fixed|follow|followold|anchor>` walk a clientless human
 8 tiles with `agent_walk_step` in each direction, watched from a still camera on
 a turf (`fixed`) or with `client.eye` on the walker (`follow`);
 `agent_series.py <run>/series.json` reports them. With the tile slide the walker
@@ -90,3 +90,28 @@ late, so `NO_STEPS` set with that step still let the engine tween it under the
 -32px offset. The agent's character spawn now sets it. A following camera moves
 whole tiles (it follows the walker's turf, not its pixel offset), so the walker
 swings 36-38px on screen each step.
+
+Following camera (2026-12-20, 516.1693, two runs of 4 directions each).
+`follow` is `client.eye` on the walker with its camera slide redrawn every
+tick (`human_tile_follow_resync`), `followold` the one-shot client-offset
+slide per step it replaced, `anchor` the eye on an invisible helper moved
+every tick by step offsets. A stall is a drift of the walker over 10 px from
+the screen centre, summed over the 4 directions.
+
+| mode | walker swing | camera still at 50 Hz | camera backward frames | stalls |
+| --- | --- | --- | --- | --- |
+| walk follow | 3.2-5.4px | 17-23% | 0 | 0 |
+| walk followold | 12.0-31.6px | 21-45% | 8-10 | 6-9 |
+| walk anchor | 4.3-7.6px | 50-57% | 0 | 0 |
+| run follow | 5.4-8.7px | 13-24% | 1-4 | 0 |
+| run followold | 2.7-29.3px | 10-35% | 6 | 4-7 |
+| run anchor | 7.7-11.0px | 49-52% | 0 | 0 (peaks 10.3-11px) |
+
+Dream Seeker drops the client-offset animation on some steps of a camera that
+follows another body; with one animation per step that step's camera jumped
+the tile. Redrawing the remaining slide each tick (each animate still runs to
+the slide's end) lets the next tick recover a dropped one. Chaining short
+one-tick animations instead was worse: more were dropped, several in a row.
+The anchor never drops but moves only on server ticks (25 Hz), so the camera
+stair-steps.
+

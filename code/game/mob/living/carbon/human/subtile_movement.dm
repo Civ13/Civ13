@@ -229,8 +229,7 @@
 	// whole tile per step; slide it with the body so the body stays centred.
 	if (human_tile_follow_resync() && !human_tile_follow_loop && !human_tile_follow_oneshot)
 		human_tile_follow_loop = TRUE
-		spawn(world.tick_lag)
-			human_tile_follow_run()
+		addtimer(CALLBACK(src, PROC_REF(human_tile_follow_run)), world.tick_lag)
 
 /// The clients whose camera follows this clientless body.
 /mob/living/human/proc/human_tile_followers()
@@ -265,10 +264,11 @@
 // while the body slid and the walker swung up to 35 px off centre. Redrawing
 // the camera's slide every tick bounds a dropped animation to one tick of
 // motion: the next tick puts the camera back where the body is drawn.
-/// Keeps redrawing the following cameras' slide each tick until no slide or camera is left.
+/// Redraws the following cameras' slide and comes back next tick until no slide or camera is left.
 /mob/living/human/proc/human_tile_follow_run()
-	while (!isDeleted(src) && human_tile_follow_resync())
-		sleep(world.tick_lag)
+	if (!isDeleted(src) && human_tile_follow_resync())
+		addtimer(CALLBACK(src, PROC_REF(human_tile_follow_run)), world.tick_lag)
+		return
 	human_tile_follow_loop = FALSE
 
 /datum/human_subtile_pulse

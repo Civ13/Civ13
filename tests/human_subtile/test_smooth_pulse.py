@@ -106,6 +106,23 @@ class SmoothPulseContracts(unittest.TestCase):
         self.assertNotIn('pixel_x', body)
         self.assertNotIn('pixel_y', body)
 
+    def test_following_camera_slide_is_redrawn_every_tick(self):
+        # Dream Seeker drops some client-offset animations on a camera that
+        # follows another body (2026-12-20): the remaining slide is redrawn each
+        # tick, every animate running to the slide's end so the next tick
+        # recovers a dropped one (one-tick chains were dropped more often).
+        resync = proc_body('human_tile_follow_resync')
+        self.assertIn('animate(C, pixel_w = 0, pixel_z = 0, time = left_time)', resync)
+        self.assertIn('C.pixel_w = draw_x', resync)
+        self.assertNotIn('pixel_x', resync)
+        run = proc_body('human_tile_follow_run')
+        self.assertIn('if (!isDeleted(src) && human_tile_follow_resync())', run)
+        self.assertIn('addtimer(CALLBACK(src, PROC_REF(human_tile_follow_run)), world.tick_lag)', run)
+        self.assertIn('human_tile_follow_loop = FALSE', run)
+        step = proc_body('human_tile_step_slide')
+        self.assertIn('PROC_REF(human_tile_follow_run)', step)
+        self.assertNotIn('animate(C,', step)
+
     def test_raw_pulses_jump_at_tick_rate(self):
         steps = frame_steps(drawn_track(13, smooth=False))
         self.assertGreater(sum(1 for s in steps if s == 0) / len(steps), 0.6)
