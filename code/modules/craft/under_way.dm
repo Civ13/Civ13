@@ -152,7 +152,7 @@
 	return null
 
 // Marks the tiles a move would newly cover. Returns how many.
-/// Marks the craft's path ahead toward x, y, heading and returns how many markers were placed.
+/// Marks the craft's path ahead toward x, y, heading and returns how many tiles it newly covers. A gliding hull places no markers.
 /datum/craft/proc/mark_path(x, y, heading)
 	clear_path()
 	if (!body)
@@ -163,14 +163,18 @@
 		last_refusal = body.last_refusal
 		return 0
 	var/turf/O = body.origin()
+	// A hull that glides is seen coming, so its water is not marked; anyone in her way is still warned.
+	var/marks = !glides()
+	. = 0
 	for (var/turf/D in dest)
 		if ((O && D.z != O.z) || (D in mine))
 			continue
-		path_markers += new /obj/effect/vessel_path(D)
+		.++
+		if (marks)
+			path_markers += new /obj/effect/vessel_path(D)
 		for (var/mob/living/M in D)
 			if (M.client)
 				to_chat(M, SPAN_DANGER("The [name] is about to move over you. Get clear!"))
-	return path_markers.len
 
 /// Schedules the warning that shows the craft's path shortly before its next hop.
 /datum/craft/proc/schedule_path_warning()

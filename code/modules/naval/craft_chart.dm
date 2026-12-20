@@ -372,7 +372,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		to_chat(H, SPAN_WARNING("She cannot berth there: [last_refusal]."))
 		return
 	log_game("[key_name(H)] ordered the [name] into the berth [Q.berth_name()] at [Q.x],[Q.y],[Q.z].")
-	crew_message(SPAN_NOTICE("[H] at the [at.name]: making for [Q.berth_name()]. Stand clear of the marked water."))
+	crew_message(SPAN_NOTICE("[H] at the [at.name]: making for [Q.berth_name()]. [glides() ? "Stand clear." : "Stand clear of the marked water."]"))
 
 // ---------------------------------------------------------------- berths
 

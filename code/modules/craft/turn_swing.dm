@@ -255,6 +255,10 @@ var/global/list/turn_swing_last = null
 /obj/roof/turn_swing_turns()
 	return TRUE
 
+// A hull's gunwales run along her edge seen from above, so they turn with the floor they stand on.
+/obj/structure/railing/built/gunwale/turn_swing_turns()
+	return TRUE
+
 // ---- One-object vehicles ----
 // A boat drawn from above (an outrigger, a RHIB) turns in place on screen:
 // its new facing is drawn turned back to the old one and turns round. Side-

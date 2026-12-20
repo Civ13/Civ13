@@ -212,7 +212,7 @@ var/naval_runtime_error = FALSE
 	C.set_anchor(FALSE)
 	C.set_speed(VESSEL_SPEED_SLOW)
 	naval_check(C.order_dock(post) && post.reserved && C.ticket == post.reserved && C.ticket.granted(), "registered to the owners she is given a ticket")
-	naval_check(C.docking && C.docking[1] == 21 && C.docking[2] == 18 && C.docking[3] == NORTH && C.path_markers.len == 10, "she will lie along the shore abreast of the post, and the water is marked ([C.path_markers.len])")
+	naval_check(C.docking && C.docking[1] == 21 && C.docking[2] == 18 && C.docking[3] == NORTH && !C.path_markers.len, "she will lie along the shore abreast of the post, gliding in without marking the water ([C.path_markers.len])")
 	naval_check(!C.sail_tick() && B.origin().x == 30 && C.speed == VESSEL_SPEED_SLOW, "she does not hop while she waits to slide in")
 	naval_check(findtext(post.refusal(K), "promised to Wren") && findtext(post.status_text(), "Wren is making for it"), "the berth is promised to her")
 	naval_check(!C.order_dock(post) && findtext(C.last_refusal, "already coming about"), "a second order waits for the first")

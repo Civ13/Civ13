@@ -427,7 +427,7 @@
 				return
 			craft.ledger?.note_storm_pilot(H)
 			if (craft.turning_to)
-				craft.crew_message(SPAN_NOTICE("[H] at the tiller: coming about to the [dir2text(heading)]. Stand clear of the marked water."))
+				craft.crew_message(SPAN_NOTICE("[H] at the tiller: coming about to the [dir2text(heading)]. [craft.glides() ? "Stand clear." : "Stand clear of the marked water."]"))
 			return
 		if ("Refit the hull")
 			if (!craft.anchored)
