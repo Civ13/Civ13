@@ -228,6 +228,8 @@ Two later boards do everything a lever board does and one thing more:
 - **Clockwork cam board** (6 iron, with **Optics & Instruments**): peg its drum with up to 8 steps. Each step turns a lever's parts on, turns them off or throws the lever, a set number of seconds (0 to 30) after the step before. **Start the drum** to play the steps in order. The drum is also a part a lever can work, so a seat button can start it.
 - **Relay panel** (6 copper, with **Electricity**): wire up to 6 relays, each from a sensor to a lever. When the sensor comes on, the relay turns that lever's parts on or off or throws it, once each time. Sensors: the vehicle is moving, it stands still, the engine is running, the tank is under a fifth full, someone stands outside beside a door, and anyone stands within 5 tiles outside the vehicle. Relays cannot tell friend from foe. The panel runs off the vehicle's battery and does nothing when it is flat.
 
+A turret's gun can join a lever too: pick the turret in **Set up a group** and working the lever, a cam board step or a relay fires its selected gun once along its current bearing and range, with nobody in the gunner's seat. It fires at whatever is there, friend or foe, and aims worse than a gunner. Machine guns and rifles fire this way; cannons still need a gunner. A [gun rest](Guide_to_Levers_and_Mechanisms.md#gun-rests) built aboard works the same way.
+
 With **Digital Computing**, a [vehicle port](Guide_to_Integrated_Circuits.md#the-vehicle-port) lets an integrated circuit read the vehicle and work its levers.
 
 ### Windows, holes and emergency exits

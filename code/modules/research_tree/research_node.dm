@@ -2490,6 +2490,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/mechanism/lever" = "basic_tools",
 		"/obj/structure/mechanism/pull_cord" = "basic_tools",
 		"/obj/structure/vehicle_lever_board" = "basic_tools",
+		"/obj/structure/spring_gun" = "basic_tools",
 		"/obj/structure/vehicle_lever_board/cam_drum" = "optics_instruments",
 		"/obj/structure/vehicle_lever_board/relay_panel" = "electricity",
 		"/obj/item/mechanism_kit/pressure_plate" = "field_defenses",
