@@ -33,6 +33,9 @@
 #define CELLAR_FILL_MAX 30
 #define CELLAR_DRAIN_RATE 1
 #define CELLAR_FILL_TILES 400
+// Floodwater at least this deep (terrain height levels) at the head of a way
+// down pours into it; a film of water or a lapping tide's edge does not.
+#define CELLAR_POUR_DEPTH 0.25
 #define CELLAR_RECHECK 600
 #define CELLAR_BAIL_DRY_TIME 6000
 
@@ -54,6 +57,10 @@ var/global/list/loft_stairs_all = null
 	// "x,y,storey" -> the share of that storey tile under water.
 	var/tmp/list/storey_pour_fill = null
 	var/tmp/list/storey_pour_water = null
+	// "x,y,storey" = TRUE for poured water still fed from above this minute:
+	// only that pours on down deeper ways. Water left standing after the
+	// pouring stops soaks away where it is and does not run deeper.
+	var/tmp/list/storey_pour_fed = null
 	var/tmp/storey_pour_checked = 0
 	var/tmp/storey_pour_started = FALSE
 	// "x,y,storey" -> world.time until which bailing keeps seepage out. Unsaved.
@@ -102,6 +109,7 @@ var/global/list/loft_stairs_all = null
 	storey_pour_checked = world.time
 	var/changed = length(storey_pour_water) || length(storey_pour_fill)
 	storey_pour_water = null
+	storey_pour_fed = null
 	if (!length(loft_stairs_all) || (!flooding && !length(storey_pour_fill)))
 		storey_pour_fill = null
 		if (changed)
@@ -134,7 +142,8 @@ var/global/list/loft_stairs_all = null
 		for (var/obj/structure/loft_stairs/S in by_head["[high]"])
 			var/list/ends = ends_of[S]
 			var/turf/head = ends[3]
-			var/pouring = high ? LAZYACCESS(storey_pour_water, "[head.x],[head.y],[high]") > 0 : flood_depth_at(head) > 0
+			// From the ground: real floodwater at its head. Deeper: water still running in from above.
+			var/pouring = high ? !!LAZYACCESS(storey_pour_fed, "[head.x],[head.y],[high]") : flood_depth_at(head) >= CELLAR_POUR_DEPTH
 			var/reach = LAZYACCESS(storey_pour_fill, S) || 0
 			if (pouring)
 				reach = min(CELLAR_FILL_MAX, reach + CELLAR_FILL_RATE * minutes)
@@ -144,13 +153,13 @@ var/global/list/loft_stairs_all = null
 				LAZYREMOVE(storey_pour_fill, S)
 				continue
 			LAZYSET(storey_pour_fill, S, reach)
-			storey_pour_spread(ends[1], ends[2], reach)
+			storey_pour_spread(ends[1], ends[2], reach, pouring)
 	if (changed || length(storey_pour_water))
 		flood_draw_revision++
 
 // Floods the open storey within reach steps of B, roof-high but for the edge.
-/// Spreads poured floodwater through dug storey outward from turf B up to reach.
-/datum/river_flood/proc/storey_pour_spread(turf/B, storey, reach)
+/// Spreads poured floodwater through dug storey outward from turf B up to reach. fed: the way down is still pouring, so this water runs on down deeper ways.
+/datum/river_flood/proc/storey_pour_spread(turf/B, storey, reach, fed = FALSE)
 	LAZYINITLIST(storey_pour_water)
 	var/list/dist = list()
 	dist[B] = 0
@@ -163,6 +172,8 @@ var/global/list/loft_stairs_all = null
 		var/key = "[T.x],[T.y],[storey]"
 		if (storey_pour_water[key] < share)
 			storey_pour_water[key] = share
+		if (fed)
+			LAZYSET(storey_pour_fed, key, TRUE)
 		if (d + 1 > reach)
 			continue
 		for (var/dir in cardinal)
@@ -269,5 +280,6 @@ var/global/list/loft_stairs_all = null
 #undef CELLAR_FILL_MAX
 #undef CELLAR_DRAIN_RATE
 #undef CELLAR_FILL_TILES
+#undef CELLAR_POUR_DEPTH
 #undef CELLAR_RECHECK
 #undef CELLAR_BAIL_DRY_TIME
