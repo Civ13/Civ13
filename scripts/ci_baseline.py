@@ -1447,6 +1447,9 @@ SUITES = {
     # Offline needs and focus source contracts; the native probe is tests/needs_focus/run.py.
     'needs_focus': {'files': ('tests/needs_focus/test_needs_focus.py',), 'timeout': 120,
         'paths': ('tests/needs_focus/', 'code/__defines/needs.dm', 'code/game/mob/living/carbon/human/needs_focus.dm')},
+    # Stat panel coefficient text (two decimals); the native check is tests/stat_panel/run.py.
+    'stat_panel': {'files': ('tests/stat_panel/test_stat_coeff_text.py',),
+        'paths': ('tests/stat_panel/', 'code/game/mob/living/carbon/human/human.dm')},
     # Offline relationships source contracts; the native probe is tests/relationships/run.py.
     'relationships': {'files': ('tests/relationships/test_relationships.py',), 'timeout': 120,
         'paths': ('tests/relationships/', 'code/__defines/relationships.dm', 'code/game/mob/living/carbon/human/relationships.dm')},

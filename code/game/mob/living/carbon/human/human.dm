@@ -124,7 +124,14 @@
 		qdel(organ)
 	return ..()
 
-var/list/coefflist = list()
+// A stat coefficient for the Stat panel with exactly two decimals: 3 reads
+// "3.00" and 0.8 reads "0.80". The old padding appended a "0" to any value on
+// a list of tenths, so whole numbers such as 3 read "30".
+/proc/stat_coeff_text(coeff)
+	var/cents = round(max(0, coeff) * 100, 1)
+	var/frac = cents % 100
+	return "[(cents - frac) / 100].[frac < 10 ? "0" : ""][frac]"
+
 /mob/living/human/Stat()
 	. = ..()
 	if (.)
@@ -217,35 +224,7 @@ var/list/coefflist = list()
 
 			for (var/statname in stats)
 
-				var/coeff = getStatCoeff(statname)
-
-		/*		var/coeff_is_bad_decimal = FALSE // 0.7 -> 0.70, 1 -> 1.00
-				var/_coeff = coeff
-				while (_coeff > 0)
-					_coeff -= 0.10
-					if (_coeff == 0 || _coeff == 0.0999999) // apparently 0.2 - 0. 1 = 0.0999999, thanks BYOND
-						coeff_is_bad_decimal = TRUE
-				if (coeff_is_bad_decimal)
-					if (coeff == 1)
-						coeff = "1.00"
-					else
-						coeff = "[coeff]0"*/
-
-
-				/* This horrid shitcode is the only way to make "0.8" appear as "0.80", "0.7" as "0.70", etc
-				 * the reason we do this is because it looks more consistent if all stats have 3 digits
-				 * if you want to see why the more efficient code above doesn't work read the comments
-				 * thanks BYOND - Kachnov */
-
-				if (coeff == 1)
-					coeff = "1.00"
-				else
-					if (!coefflist.len)
-						for (var/v in 10 to 500)
-							if (v % 10 == 0)
-								coefflist += v/100
-					if (coefflist:Find(coeff))
-						coeff = "[coeff]0"
+				var/coeff = stat_coeff_text(getStatCoeff(statname))
 
 				if (statname != "stamina")
 					client.add_stat("<b>[capitalize(statname)]:</b> ", "[coeff]x average")
