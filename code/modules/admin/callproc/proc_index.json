@@ -15809,7 +15809,7 @@
 ":ahelp_ticket_close": ["ckey, closer, how = \"resolved\", from_discord = FALSE", "Closes ckey's open ticket as how (\"resolved\", \"closed\" or \"rejected\") on behalf of closer. Returns TRUE when a ticket closed."],
 ":ahelp_ticket_note": ["client/C, kind, author, text, from_staff = FALSE, open = TRUE", "Adds a line to the ticket of the player C, opening or reopening it when open is TRUE, and tells the bot. Returns the ticket or null."],
 ":ahelp_ticket_of": ["ckey", "Returns ckey's ticket when it is open or closed recently enough to reopen, else null. An idle open ticket expires here."],
-":ahelp_ticket_read_discord": ["", "Reads Discord's ticket closes from the bot: lines of \"closer:::ckey:::how\". Called from the messaging loop in world.dm."],
+":ahelp_ticket_read_discord": ["", "Reads Discord's ticket closes from the bot: lines of \"closer:::ckey:::how:::id\". Called from the messaging loop in world.dm."],
 ":air_airscrew_shot": ["turf/D, obj/item/projectile/P", "A shot from below that hits engine E's tile may chip its airscrew. Returns TRUE when it did."],
 ":air_conditioner_feels_like": ["turf/T, temp_c", "Returns the felt temperature at T, lowered if a working air conditioner is nearby."],
 ":air_crossing_anchorage": ["list/plane", "Returns the turf where a crossing plane should be placed, or null if no level is available."],
