@@ -14,7 +14,8 @@
 /// Opens the ship wheel interface for m.
 /obj/structure/vehicleparts/shipwheel/proc/do_html(var/mob/m)
 	if (m && ship)
-		ui_interact(m)
+		// An open window takes the new values in place; opening it afresh would blank it while it reloads.
+		ui_interact(m, force_open = FALSE)
 
 /obj/structure/vehicleparts/shipwheel/ui_actions(ui_key)
 	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_rudder", "set_reversed", "set_engine", "increase_speed", "decrease_speed")
@@ -43,7 +44,8 @@
 	if (ship.engine)
 		rows += list(panel_row("Engine", ship.engine.on ? "On" : "Off", ship.engine.on ? "good" : "muted", list(panel_button(ship.engine.on ? "Turn off" : "Turn on", "set_engine"))))
 		rows += list(panel_row("Speed", speed2text(), buttons = list(panel_button("Decrease", "decrease_speed"), panel_button("Increase", "increase_speed"))))
-	open_panel(viewer, name, 520, 400, list(panel_section("Helm", rows = rows)), ui = ui, force_open = force_open)
+	// Steering freely her heading turns on by itself, so the window keeps up with it.
+	open_panel(viewer, name, 520, 400, list(panel_section("Helm", rows = rows)), ui = ui, force_open = force_open, auto_update = !!rudder)
 
 /obj/structure/vehicleparts/shipwheel/interact(var/mob/m)
 	if (user)

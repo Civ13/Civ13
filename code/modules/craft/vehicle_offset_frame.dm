@@ -283,6 +283,11 @@
 /obj/structure/vehicleparts/axis/do_matrix(var/olddir = 0, var/newdir = 0, var/tdir = "none", var/mob/user = null)
 	if (offset_mover && !transforming_vehicle)
 		var/coast = offset_coast
+		// Squaring sets every step at once: held at a whole tile a tick, so the client does not glide some of them back slowly while the turn's swing is drawn over them (craft/glide.dm).
+		if (!glide_was)
+			glide_was = list()
+		for (var/atom/movable/A in offset_mover.carried)
+			glide_hold(glide_was, A, world.icon_size)
 		vehicle_offset_release()
 		offset_coast = coast
 	return ..()
