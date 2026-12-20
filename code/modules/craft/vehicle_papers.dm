@@ -134,6 +134,7 @@ var/global/list/vehicle_crafts = list()
 /obj/structure/vehicleparts/axis/after_load()
 	..()
 	hitch_restore_later() // a trailer on a drawbar couples up again (vehicle_tow.dm)
+	lashing_verbs() // a lashed vehicle offers to cast off again (vehicle_lashing.dm)
 	if (!register_state)
 		return
 	var/datum/craft_register/R = craft_register_restore(register_state)
