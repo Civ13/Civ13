@@ -51,6 +51,7 @@ var/list/admin_verbs_admin = admin_verbs_admin_table()
 	/client/proc/admin_view_storage,	//see everything inside a container, who has searched it and which faction filled it
 	/client/proc/admin_clothing_designs,	//list and rename player clothing designs
 	/client/proc/cmd_admin_check_illnesses,	//read-only list of everyone who is ill,
+	/client/proc/cmd_admin_antagonists,	//see antagonists and objectives; add or remove roles (code/modules/admin/antagonists_admin.dm),
 	/client/proc/cmd_admin_check_research,	//read-only list of who knows which research,
 	/client/proc/cmd_admin_show_research,	//read-only research knowledge of one character,
 	/client/proc/cmd_admin_check_languages,	//read-only people, birthplace and language scores of one character,
