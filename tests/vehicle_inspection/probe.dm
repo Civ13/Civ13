@@ -121,7 +121,27 @@ var/body_runtime_error = FALSE
 	FR.w_front[5] = 12
 	FL.fit_headlight()
 	var/list/sections = A.inspect_sections(W)
-	body_check(sections.len == 9 && sections[1]["title"] == "Condition" && sections[5]["title"] == "Axis and turret" && sections[6]["title"] == "Body: front", "the window has its sections, one per body side")
+	body_check(sections.len == 10 && sections[10]["title"] == "Against its sheet" && sections[1]["title"] == "Condition" && sections[5]["title"] == "Axis and turret" && sections[6]["title"] == "Body: front", "the window has its sections, one per body side")
+
+	// Repair outlines (vehicle_repair_outlines.dm): the car draws its own lines,
+	// then shows what it lacks against them.
+	var/drew = A.remember_sheet()
+	body_check(drew && A.vehicle_sheet_code, "a car with no sheet draws its own lines")
+	var/list/lacks = A.sheet_lacks_by_turf()
+	body_check(islist(lacks) && !lacks.len, "just drawn, it lacks nothing against its sheet ([json_encode(lacks)])")
+	var/list/tiles = A.repair_outline_tiles()
+	body_check(tiles[get_turf(FL)] == "worn", "the worn wheel's tile is outlined amber ([tiles[get_turf(FL)]])")
+	FR.w_front[5] = 0
+	tiles = A.repair_outline_tiles()
+	body_check(tiles[get_turf(FR)] == "missing", "a windshield beaten to nothing is outlined red ([tiles[get_turf(FR)]])")
+	var/obj/structure/vehicleparts/movement/gone = FL.mwheel
+	FL.mwheel = null
+	gone.forceMove(locate(9, 9, 1))
+	lacks = A.sheet_lacks_by_turf()
+	body_check(lacks && lacks[get_turf(FL)] && findtext(english_list(lacks[get_turf(FL)]), "wheel"), "a wheel taken off is missing against the sheet ([json_encode(lacks)])")
+	body_check(A.repair_outline_tiles()[get_turf(FL)] == "missing", "and its tile is outlined red")
+	var/list/sheet = A.sheet_section(W)
+	body_check(sheet["title"] == "Against its sheet" && length(sheet["rows"]) >= 1 && findtext(sheet["rows"][1]["value"], "wheel") && sheet["buttons"][1]["label"] == "Show what's missing", "the window lists what it lacks with the outline button")
 
 	// The sheet press is asked, not changed.
 	body_check(!A.sheet_press(), "a vehicle not on a press has no sheet line")

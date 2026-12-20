@@ -32,6 +32,8 @@ A button doesn't fix the part instantly. It sets your character to work: they wa
 
 While a plane is in the air, the window shows condition only.
 
+For cars, trucks, tanks, planes and helicopters the window also compares the vehicle with its **sheet**. A vehicle built from a vehicle sheet keeps that sheet. Any other vehicle draws its own lines the first time someone inspects it, as it stands then. The **Against its sheet** section lists each tile that lacks something the sheet shows, such as a frame, a wheel or the engine. **Show what's missing** outlines the tiles that need work for 30 seconds, and only you see the outlines: red where a part is missing, broken or beaten through, amber where a wheel or wall is worn below half.
+
 ## Cars, trucks and tanks
 
 ### Wheels and tracks
