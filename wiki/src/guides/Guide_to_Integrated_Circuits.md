@@ -5,7 +5,7 @@ An **integrated circuit** is a small programmable board. Inside it you place com
 ## Getting one
 
 - Research **Digital Computing** on your faction's [tech tree](Guide_to_Research.md).
-- Craft an **integrated circuit** from 4 electronics, or a **compact remote**, **mechanism port** or **vehicle port** from 5 electronics each. Both are in the electronics section of the crafting menu. Electronic circuits are made from copper; see [Crafting](Guide_to_Crafting.md).
+- Craft an **integrated circuit** from 4 electronics, a **compact remote**, **mechanism port**, **vehicle port** or **turret mount** from 5 electronics each, or an **IFF badge** from 2 electronics. Both are in the electronics section of the crafting menu. Electronic circuits are made from copper; see [Crafting](Guide_to_Crafting.md).
 
 ## The editor
 
@@ -77,6 +77,21 @@ A vehicle port (5 electronics) is a circuit holder for a vehicle. Insert a circu
 - **Lever** and **Action**, inputs, and **Work**, a signal. Work acts on the lever named in Lever, at most once a second: *on* opens or switches on its parts, *off* shuts or switches them off, and *throw* works it as a hand would. **Worked** says how many parts moved.
 
 Off a vehicle its outputs are empty and Work does nothing.
+
+## The turret mount
+
+A turret mount (5 electronics) lets a circuit lay and fire a gun. Insert a circuit, set the mount on the tile of a loaded [gun rest](Guide_to_Levers_and_Mechanisms.md#gun-rests) or turret and Alt-click it to edit. Pick the target with other components, for example a view sensor. Its component has:
+
+- **Target**, an input: a person or object.
+- **Codes**, an input: a list of IFF codes the gun must spare.
+- **Fire**, an input. A signal here turns the gun toward Target and fires one shot. When Target is more than ten tiles away, out of sight, or carries an IFF badge set to one of the Codes, the gun holds and **Held Fire** sends a signal instead. **Fired** sends a signal after a shot.
+- **Check**, an input. A signal here fills **Ammo** with the live rounds left in the gun.
+
+An aircraft whose transponder is set to one of the Codes is spared too. The gun never fires on barracks or other protected ground.
+
+### IFF badges
+
+An IFF badge (2 electronics) is a small radio badge. Use it in your hand to set its code, from 1 to 999. A turret mount spares whoever carries a badge with one of its codes, even in a bag. The turret checks only the badge, not who carries it: anyone holding the badge is spared, and someone who loses it gets shot.
 
 ## Limits
 
