@@ -42,6 +42,7 @@
 	if (!axis.inspect_covered())
 		to_chat(usr, SPAN_WARNING("This kind of vehicle is not covered by the Inspect window yet; examine its parts instead."))
 		return
+	axis.remember_sheet() // a vehicle with no sheet draws its own lines (vehicle_repair_outlines.dm)
 	axis.ui_interact(H)
 
 /datum/topic_state/vehicle_inspect/can_use_topic(src_object, mob/user)
@@ -223,7 +224,7 @@
 // ------------------------------------------------------------ the window
 
 /obj/structure/vehicleparts/axis/ui_actions(ui_key)
-	return list("job", "all", "stop")
+	return list("job", "all", "stop", "outline")
 
 /obj/structure/vehicleparts/axis/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if (!inspect_covered())
@@ -235,6 +236,7 @@
 /obj/structure/vehicleparts/axis/proc/inspect_sections(mob/user)
 	var/list/sections = list(condition_section(user))
 	sections += kind_sections(user)
+	sections += list(sheet_section(user)) // vehicle_repair_outlines.dm
 	return sections
 
 /// Returns the window's Condition section: readiness, notes and the queue buttons.
@@ -423,6 +425,8 @@
 		if ("stop")
 			if (Q)
 				Q.stop("you stop working")
+		if ("outline")
+			show_repair_outlines(H)
 		if ("all")
 			var/list/jobs = all_jobs(H)
 			if (!jobs.len)
