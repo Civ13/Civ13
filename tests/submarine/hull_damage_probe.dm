@@ -215,6 +215,24 @@ var/damage_probe_power = TRUE
 		damage_probe_check(L.storey_water_at(get_turf(up), 1) > 0, "dived, it floods its room on that deck ([L.storey_water_at(get_turf(up), 1)])")
 		hull_storey_breach_shut(up)
 		L.storey_water = null
+		// Roofed over, her upper deck holds its water storey even over water left there: no way in but a lock-out door.
+		var/obj/structure/loft/roof_over = roofed ? null : new /obj/structure/loft/upper_deck(up_at)
+		if (roof_over)
+			roof_over.storey = 2
+		var/held_storey = L.dive_storey
+		L.dive_storey = -2
+		var/obj/structure/loft/sea_water/left = new(up_at)
+		left.storey = -1
+		var/turf/beside_up = get_step(up_at, EAST)
+		hand.loc = beside_up
+		hand.aloft_in = null
+		hand.loft_floor = sea_storey_piece(beside_up, -1)
+		damage_probe_check(sea_dived_holds_storey(up_at, -1) && isnull(sea_storey_piece(up_at, -1)), "roofed over, her upper deck fills its water storey, over water left there too")
+		damage_probe_check(hand.loft_floor && !hand.loft_step(WEST, 1) && hand.loc == beside_up, "with no lock-out door there a diver cannot swim into it")
+		qdel(left)
+		if (roof_over)
+			qdel(roof_over)
+		L.dive_storey = held_storey
 	else
 		damage_probe_check(FALSE, "the test hull has an upper deck at her edge")
 
