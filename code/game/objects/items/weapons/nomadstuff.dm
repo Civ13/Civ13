@@ -133,6 +133,7 @@
 	layer = 5
 	anchored = TRUE
 	can_buckle = FALSE
+	mouse_opacity = FALSE // clicks and drags pass through to the bed, bench or person under the cloth
 	var/area/oldarea
 	var/area/newarea
 	flammable = TRUE
