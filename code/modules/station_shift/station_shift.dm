@@ -305,6 +305,9 @@
 				dead++
 		lines += "[M.mind.name], [M.head ? M.department.head_title : (M.post || M.department.name)]: [fate]"
 	lines.Insert(2, "Escaped: [escaped]. Left behind: [stranded]. Dead or gone: [dead].")
+	var/goal_line = station_goal_report_line() // station_events.dm
+	if (goal_line)
+		lines.Insert(3, goal_line)
 	var/list/categories = list()
 	for (var/datum/antagonist/A in antagonist_roles())
 		if (!A.show_in_roundend)

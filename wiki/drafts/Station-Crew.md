@@ -51,6 +51,22 @@ The station is a set of sealed rooms in open space. Each room keeps its own air.
 | Blue | A known threat is aboard. Security may search people and rooms. | Any head |
 | Red | An emergency. Stay in your department unless told otherwise; security may use force. | The Captain |
 
+## Station goal and hazards
+
+Each shift starts with a station goal, announced to everyone and scored in the end of shift report. It is one of:
+
+- ship a number of semiconductor or gem crystals home on the freighter (each pays extra),
+- reach research tier 2,
+- end the shift with 6,000 credits in the budget.
+
+Every eight to fifteen minutes something goes wrong:
+
+| Hazard | Warning | What to do |
+| --- | --- | --- |
+| Debris | One minute, naming the deck | Suit up and keep out of the outer rooms. Point defences may shoot it down. On Deck 1 a hit leaves a girder in the hull: plate it back into a wall. On the upper decks it knocks the wall out: build a new one. |
+| Power surge | None | A few cable runs burn through and breakers trip. Engineering rewires the cables and resets the breakers. |
+| Radiation storm | One minute | Go down into a maintenance level, which is shielded, or wear a pressure suit, until the storm passes three minutes later. |
+
 ## The end of the shift
 
 The shift ends when the escape shuttle leaves.

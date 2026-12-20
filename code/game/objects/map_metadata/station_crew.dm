@@ -45,6 +45,7 @@
 /obj/map_metadata/station_crew/proc/start_shift()
 	shift_started = TRUE
 	station_shift_start()
+	station_events_start()
 	addtimer(CALLBACK(src, PROC_REF(pick_traitors)), STATION_CREW_TRAITOR_DELAY)
 	to_chat(world, "<font size=3>The shift has begun. Report to your department.</font>")
 
@@ -58,6 +59,10 @@
 		if (crew_member_present(M))
 			count++
 	return traitor_pick(traitor_count_for(count), TRUE)
+
+// Maintenance A and B (storeys 1 and 3) lie between the decks, out of a radiation storm.
+/obj/map_metadata/station_crew/station_storm_shelter(storey)
+	return storey == 1 || storey == 3
 
 /obj/map_metadata/station_crew/update_win_condition()
 	var/datum/station_shift/S = station_shift()
