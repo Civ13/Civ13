@@ -29,7 +29,6 @@ jobs:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       HEAD_REF: ${{ github.event.pull_request.head.ref }}
       SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-      OUT: ${{ runner.temp }}/raw-refs
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -38,6 +37,7 @@ jobs:
           persist-credentials: false
       - name: Raw reference tool tests
         run: |
+          echo "OUT=$RUNNER_TEMP/raw-refs" >> "$GITHUB_ENV"
           python3 -B tools/refs/test_check_refs.py
           python3 -B tools/refs/test_ci_review.py
       - name: Check for new raw references
