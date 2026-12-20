@@ -20,6 +20,8 @@
 var/global/list/turn_swing_last = null
 // Set to a list by a probe: each thing swung = list(drawn x, drawn y in pixels, degrees its picture is turned clockwise) as its swing starts. Null in play.
 var/global/list/turn_swing_starts = null
+// Set to a list by a probe: each thing kept upright on a turned view = degrees its picture was turned back as its swing started. Null in play.
+var/global/list/turn_swing_uprights = null
 
 // Degrees of the turn between two keyframes of the arc. A quarter turn is
 // three straight pieces, close enough to the circle at a vehicle's size.
@@ -226,6 +228,13 @@ var/global/list/turn_swing_starts = null
 	var/list/lean = (lean_from && lean_to) ? turn_swing_lean_pivot(px, py, a, lean_from, lean_to) : null
 	var/swung = 0
 	var/turned_count = 0
+	// The view of a rider aboard swings with her (naval/sea_view.dm): people and loose things are kept upright on that screen and only slide round with the deck.
+	var/view_turn = lean ? lean[3] : a
+	var/view_swings = FALSE
+	for (var/mob/R in was_at)
+		if (turn_swing_view_rider(R))
+			view_swings = TRUE
+			break
 	for (var/atom/movable/M in was_at)
 		var/turf/from = was_at[M]
 		if (QDELETED(M) || M.invisibility >= 101)
@@ -235,7 +244,14 @@ var/global/list/turn_swing_starts = null
 			continue
 		var/was_dir = dirs ? dirs[M] : null
 		var/turned = !isnull(was_dir) && was_dir != M.dir && M.turn_swing_turns()
-		if (lean)
+		if (view_swings && !M.turn_swing_turns())
+			turned = FALSE
+			if (lean)
+				turn_swing(M, lean[1], lean[2], lean[3], time, FALSE, span, TRUE)
+			else
+				turn_swing(M, px, py, a, time, FALSE, span)
+			turn_swing_upright(M, view_turn, time)
+		else if (lean)
 			var/spin = null
 			if (!turned && lean_turns_with(M))
 				turned = TRUE
@@ -259,6 +275,20 @@ var/global/list/turn_swing_starts = null
 		turn_swing_last = list(lean[1], lean[2], lean[3], swung, turned_count, time)
 	else
 		turn_swing_last = list(px, py, a, swung, turned_count, time)
+
+/// TRUE for a player aboard whose view turns with the vessel under them (a body a player has left counts: they may come back mid-swing).
+/proc/turn_swing_view_rider(mob/R)
+	return R.key && camera_align_applies(R) && camera_vehicle_at(R)
+
+/// Keeps M upright on the screen of a rider whose view swings angle degrees with her over time: its picture is turned against the view's swing and comes back as the swing ends.
+/proc/turn_swing_upright(atom/movable/M, angle, time)
+	var/matrix/rest_t = matrix(M.transform)
+	var/matrix/T = matrix(rest_t)
+	T.Turn(angle)
+	if (turn_swing_uprights)
+		turn_swing_uprights[M] = angle
+	animate(M, transform = T, time = 0, flags = ANIMATION_PARALLEL)
+	animate(transform = rest_t, time = time)
 
 /// TRUE for a thing drawn turned with the floor it stands on (not people, not aimed guns).
 /proc/lean_turns_with(atom/movable/M)

@@ -169,6 +169,14 @@ var/naval_runtime_error = FALSE
 	qdel(deck_crate)
 	// ---- Past 45 degrees ----
 	ticks = 0
+	var/mob/living/human/naval_probe/lookout = new(get_turf(S))
+	lookout.dir = WEST
+	// The lookout is a player whose view turns with her: the probe world has no clients, so a key and the bow-up camera rule stand in for one.
+	lookout.key = "naval_probe_lookout"
+	var/had_alignment = map.camera_alignment
+	map.camera_alignment = TRUE
+	turn_swing_uprights = list()
+	S.add_transporting(FALSE)
 	var/lean_before = S.steer_tilt
 	var/list/drawn_before = null
 	turn_swing_starts = list()
@@ -187,7 +195,7 @@ var/naval_runtime_error = FALSE
 	var/started = 0
 	for (var/atom/movable/A in turn_swing_starts)
 		var/list/b = drawn_before[A]
-		if (!b)
+		if (!b || A == lookout)
 			continue
 		started++
 		var/list/st = turn_swing_starts[A]
@@ -201,6 +209,16 @@ var/naval_runtime_error = FALSE
 	naval_check(S.steer_swing_time > turn_swing_time(S.maxdist) && S.steer_swing_until > world.time, "the swing takes her own time to turn, longer than a square turn's ([S.steer_swing_time] ds)")
 	naval_check(S.steer_drawn && S.steer_tilt, "her new lean is drawn as the swing starts, not snapped on after it")
 	naval_check(S.dir == EAST && !S.offset_turn && S.steer_angle() > 45 && S.steer_angle() < 70, "past 45 degrees her body makes its quarter turn at once ([S.dir], [S.steer_angle()], held [S.offset_turn])")
+	naval_check(lookout.dir == NORTH, "a lookout facing her port side still faces it after her quarter turn ([lookout.dir], aboard [(lookout in S.transporting)])")
+	// On a view that turns with her, the people aboard are turned back by the view's own swing, so they stay upright on screen; her floors are not.
+	var/kept_up = turn_swing_uprights[lookout]
+	var/floor_kept = 0
+	for (var/obj/structure/vehicleparts/frame/F in turn_swing_uprights)
+		floor_kept++
+	naval_check(turn_swing_last && kept_up == turn_swing_last[3] && !floor_kept, "on a view turning with her the lookout is turned back by the view's swing and her frames are not ([kept_up] against [turn_swing_last ? turn_swing_last[3] : null], [floor_kept] frames)")
+	turn_swing_uprights = null
+	map.camera_alignment = had_alignment
+	lookout.key = null
 	naval_check(!QDELETED(port_rail) && port_rail.dir == NORTH, "her port gunwale turns with her and runs along her port side again ([port_rail.dir])")
 
 	// The engine does not draw the turn's moves at all (not even a one-tick glide, which shows parts partway for a frame): they jump that tick and glide again after.
