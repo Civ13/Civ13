@@ -233,8 +233,12 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return FALSE
+	var/own = length(loft_pieces) ? storey_of(src) : 0
 	for (var/atom/movable/AM in T)
-		if (AM == src)
+		if (AM == src || istype(AM, /obj/structure/loft))
+			continue
+		// Someone on a loft over the doorway, or what stands up there, is not in it (loft_storeys.dm).
+		if (length(loft_pieces) && storey_of(AM) != own)
 			continue
 		if (isliving(AM))
 			return TRUE

@@ -513,7 +513,7 @@ var/mechanisms_runtime = null
 	var/obj/item/stack/material/silk/silk_cloth = locate() in saw_turf
 	mechanisms_assert(woven && woven.amount == 3 && silk_cloth && silk_cloth.amount == 1 && power_loom.hopper_count() == 1, "power_loom_weaves_four")
 	var/obj/structure/water_lift/archimedes_screw/screw = new(locate(12, 11, 2))
-	mechanisms_assert((screw in processing_objects) && !screw.driven_lift() && screw.next_lift == world.time + 300, "dry_screw_waits")
+	mechanisms_assert(object_wake_filed(screw) && !screw.driven_lift() && screw.next_lift == world.time + 300, "dry_screw_waits")
 	var/obj/structure/sluice_gate/sluice = new(locate(12, 9, 2))
 	mechanisms_assert(mechanism_actuatable(sluice) && mechanism_actuate(sluice, TRUE) && sluice.open && !sluice.density, "cord_draws_up_sluice")
 	mechanisms_assert(mechanism_actuate(sluice, FALSE) && !sluice.open && !mechanism_actuate(sluice, FALSE), "cord_lowers_sluice")

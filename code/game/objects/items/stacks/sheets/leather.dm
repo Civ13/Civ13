@@ -241,10 +241,12 @@
 		if (istype(water, /obj/structure/sink/puddle))
 			var/obj/structure/sink/puddle/P = water
 			P.volume -= HIDE_WASH_WATER_COST
+			P.sink_wake()
 			P.update_icon()
 		else if (fitting)
 			var/obj/structure/sink/well/W = water
 			W.volume -= HIDE_WASH_WATER_COST
+			W.sink_wake()
 			W.update_icon()
 		if (!use(1))
 			break

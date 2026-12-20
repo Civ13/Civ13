@@ -827,7 +827,13 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			transporting |= B
 	matrix_current_locs = list()
 
+	// The turning square is laid out from the front-left frame. The axis normally sits there (assemble()), but one
+	// placed on another frame (a factory spawn facing north, a hand-built axis dropped on any frame) would lay the
+	// square out from the wrong corner and leave a frame behind on the turn.
 	var/turf/axis_turf = get_turf(loc)
+	var/obj/structure/vehicleparts/frame/front_left = corners[2]
+	if (istype(front_left) && front_left.axis == src && isturf(front_left.loc) && axis_turf && front_left.z == axis_turf.z)
+		axis_turf = front_left.loc
 	if (!axis_turf)
 		return FALSE
 	var/dx=1

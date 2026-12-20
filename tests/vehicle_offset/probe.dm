@@ -1291,6 +1291,34 @@ var/list/vehicle_offset_probe_receipt = list()
 		if (!FS.vehicle_offset_tick())
 			break
 
+	// An axis on another frame than the front-left one (a factory jeep facing
+	// north, a hand-built axis dropped on any frame): the quarter turn is laid
+	// out from the front-left frame, so no frame is left behind (axis.dm do_matrix).
+	var/obj/structure/vehicleparts/axis/OA = vehicle_offset_probe_car(52, 20)
+	var/turf/oa_back_right = locate(53, 20, 1)
+	OA.persistence_set_loc(oa_back_right)
+	for (var/oa_turn = 1 to 4)
+		var/oa_from = OA.dir
+		var/oa_turned = OA.do_matrix(oa_from, TURN_RIGHT(oa_from), "right", null)
+		var/list/oa_tiles = list()
+		var/oa_minx = 1000
+		var/oa_miny = 1000
+		var/oa_maxx = 0
+		var/oa_maxy = 0
+		var/oa_frames = 0
+		for (var/obj/structure/vehicleparts/frame/F in OA.components)
+			var/turf/T = get_turf(F)
+			oa_frames++
+			oa_tiles[T] = TRUE
+			oa_minx = min(oa_minx, T.x)
+			oa_miny = min(oa_miny, T.y)
+			oa_maxx = max(oa_maxx, T.x)
+			oa_maxy = max(oa_maxy, T.y)
+		vehicle_offset_probe_assert(oa_turned && oa_tiles.len == oa_frames && (oa_maxx - oa_minx + 1) * (oa_maxy - oa_miny + 1) == oa_frames, "frame_turn_whole_with_axis_off_front_left_[oa_turn] ([oa_turned] [oa_maxx - oa_minx + 1]x[oa_maxy - oa_miny + 1] for [oa_frames])")
+	// The factory puts the axis on the front-left frame whatever way it faces.
+	var/obj/structure/vehicleparts/axis/FJ = spawn_vehicle("jeep", locate(52, 25, 1), NORTH)
+	vehicle_offset_probe_assert(FJ && get_turf(FJ) == get_turf(FJ.corners[2]), "factory_axis_on_front_left")
+
 	// Corner sliding for frame vehicles (vehicle_free_steer_frame.dm): at
 	// heading 40 a car meets a wall ahead, slides east along it without a
 	// crash, and carries on north past its end without cutting the corner.

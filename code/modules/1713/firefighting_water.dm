@@ -37,11 +37,12 @@
 		user.visible_message("[user] empties \the [CT] onto the fire!", "You empty \the [CT] onto the fire!")
 	playsound(T, 'sound/effects/watersplash.ogg', 60, TRUE)
 	if (water >= FIRE_DOUSE_SPLASH_WATER)
+		// The splash stays on the fire's storey (oil_fires.dm fire_reaches).
 		for (var/mob/living/L in T)
-			if (L.on_fire)
+			if (L.on_fire && fire_reaches(L, F))
 				L.ExtinguishMob()
 		for (var/obj/effect/fire/near in range(1, T))
-			if (near != F && prob(FIRE_DOUSE_SPLASH_CHANCE))
+			if (near != F && near.storey_fitting == F.storey_fitting && prob(FIRE_DOUSE_SPLASH_CHANCE))
 				qdel(near)
 	if (prob(fire_douse_chance(water)))
 		playsound(T, 'sound/items/cig_snuff.ogg', 50, TRUE)
@@ -152,6 +153,7 @@
 			return FALSE
 		soak_blanket(user, S)
 		S.volume = max(0, S.volume - FIRE_BLANKET_SOAK_WATER)
+		S.sink_wake()
 		return TRUE
 	if (istype(A, /obj/item/weapon/reagent_containers))
 		var/obj/item/weapon/reagent_containers/RC = A

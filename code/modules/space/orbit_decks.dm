@@ -131,7 +131,7 @@
 	H = partner(direction)
 	if (!open || !H || !H.open)
 		return "The hatches must be open on both decks."
-	if (!user.orbit_deck_move(H.storey_fitting, get_turf(H)))
+	if (!user.orbit_deck_move(H.storey_fitting, get_turf(H), TRUE))
 		return "Someone is in the way on the other deck."
 	playsound(get_turf(H), 'sound/effects/ladder.ogg', 50, TRUE, -1)
 	return null
@@ -218,25 +218,35 @@
 // ---------------------------------------------------------------- moving
 
 // Onto storey at turf T: the main deck when storey is 0, or the floor of a
-// deck module there. Pulls and grabs are let go, as on any stairs.
-/// Moves this human onto storey at T. Returns TRUE when they moved.
-/mob/living/human/proc/orbit_deck_move(storey, turf/T)
+// deck module there. Grabs are let go; with carry (a hatch shaft), what they
+// pull comes along, as up a ladder.
+/// Moves this human onto storey at T, bringing what they pull when carry is set. Returns TRUE when they moved.
+/mob/living/human/proc/orbit_deck_move(storey, turf/T, carry = FALSE)
 	if (!T)
 		return FALSE
+	// Up or down a hatch shaft, what they pull comes along as up a ladder (loft_carry_candidate).
+	var/atom/movable/load = null
+	var/obj/structure/loft/L = null
+	if (storey)
+		L = loft_walkable(T, src, storey)
+		if (!L)
+			return FALSE
+	if (carry)
+		load = loft_carry_candidate(null, TRUE)
 	if (!storey)
 		if (loft_floor)
 			loft_leave(T, "moved")
 		if (loc != T)
 			forceMove(T)
-		return TRUE
-	var/obj/structure/loft/L = loft_walkable(T, src, storey)
-	if (!L)
-		return FALSE
-	if (loc != T)
-		if (loft_floor)
-			loft_leave(null, "moved")
-		forceMove(T)
-	return loft_board(L)
+	else
+		if (loc != T)
+			if (loft_floor)
+				loft_leave(null, "moved")
+			forceMove(T)
+		loft_board(L)
+	if (load)
+		loft_carry_along(load, T, L)
+	return TRUE
 
 // ---------------------------------------------------------------- deck modules
 
@@ -393,6 +403,39 @@
 	log_game("Orbit deck: [user ? key_name(user) : "nobody"] folded a [kind] module at [centre.x],[centre.y],[centre.z] deck [storey].")
 	qdel(src)
 	return kit
+
+// A module going any other way than folding (blown apart, deleted) leaves the
+// module on the next deck out with nothing under it. Next tick, unless a new
+// one stands there, that module breaks loose and folds shut into its kit on
+// the main deck, and whoever was on its deck drops to the main deck. A module
+// further out then loses its support in turn.
+/// Hook from Destroy: checks next tick whether the deck module resting on this one still stands on anything.
+/obj/structure/habitat_core/proc/deck_support_lost()
+	if (!orbit_world())
+		return
+	var/turf/T = get_turf(src)
+	if (!T)
+		return
+	var/obj/structure/habitat_core/resting = deck_module_resting()
+	if (resting && !QDELETED(resting))
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(orbit_deck_support_check), T, storey_of(resting)), 1)
+
+/// Folds the deck module at turf centre on storey into its kit on the main deck when nothing stands under it any more.
+/proc/orbit_deck_support_check(turf/centre, storey)
+	if (!centre || !storey)
+		return
+	var/obj/structure/habitat_core/C = orbit_deck_core_on(centre, storey)
+	if (!C || orbit_deck_core_on(centre, orbit_deck_toward_main(storey)))
+		return
+	var/r = HABITAT_MODULE_RADIUS
+	for (var/turf/T in block(locate(centre.x - r, centre.y - r, centre.z), locate(centre.x + r, centre.y + r, centre.z)))
+		for (var/mob/living/human/M in T)
+			if (storey_of(M) == storey)
+				M.orbit_deck_move(0, T)
+	centre.visible_message(SPAN_DANGER("\The [C.kind] module on the deck [storey > 0 ? "above" : "below"] breaks loose and folds shut."))
+	var/obj/item/habitat_kit/K = C.deck_fold(null)
+	if (K && !QDELETED(K))
+		K.loft_item_lift()
 
 // Where a deck module's hatch onto a neighbour came out, that neighbour's
 // wall closes the gap.

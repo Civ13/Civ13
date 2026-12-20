@@ -168,6 +168,10 @@ var/global/orbit_failures = 0
 		// area exists and the cell meets the sparse skip test (saving.dm).
 		var/area/vacuum_area = map_storage.sparse_baseline_area(1, /turf/floor/space/orbit)
 		orbit_check("vacuum keeps its compiled name", vacuum.name, "vacuum")
+		var/turf/floor/bare = vacuum
+		orbit_check("bare vacuum already looks finished", "[bare.icon_state]|[bare.floor_icon_settled]", "space|1")
+		orbit_check("the boot's icon refresh passes bare vacuum by", refresh_deferred_floor_icons(1) < world.maxx * world.maxy ? 1 : 0, 1)
+		orbit_check("and leaves it looking the same", "[bare.name]|[bare.icon_state]", "vacuum|space")
 		orbit_check("vacuum baseline area found", vacuum_area == vacuum.loc ? 1 : 0, 1)
 		orbit_check("bare vacuum skipped by the save", (vacuum.type == /turf/floor/space/orbit && vacuum.loc == vacuum_area && !vacuum.contents.len && orbit_cell_bare(vacuum)) ? 1 : 0, 1)
 
@@ -969,6 +973,18 @@ var/global/orbit_failures = 0
 	orbit_check("up through the shaft", H.orbit_deck_move(1, get_turf(upper)) && storey_of(H) == 1 && H.loc == get_turf(upper) && habitat_core_of(H) == U ? 1 : 0, 1)
 	orbit_check("the node below counts only its own deck", (H in N.breathers_list()) ? 1 : 0, 0)
 	orbit_check("down through the shaft", H.orbit_deck_move(0, get_turf(hatch)) && storey_of(H) == 0 && habitat_core_of(H) == N ? 1 : 0, 1)
+	// Someone lying down, pulled, comes up and down the shaft too, as up a ladder.
+	var/mob/living/human/eva_tester/hurt = new(lt(lot, 13, 12))
+	hurt.lying = TRUE
+	H.forceMove(get_turf(hatch))
+	H.pulling = hurt
+	hurt.pulledby = H
+	orbit_check("the one pulled comes up the shaft", H.orbit_deck_move(1, get_turf(upper), TRUE) && storey_of(hurt) == 1 && hurt.loc == H.loc && H.pulling == hurt && hurt.pulledby == H ? 1 : 0, 1)
+	orbit_check("and back down", H.orbit_deck_move(0, get_turf(hatch), TRUE) && storey_of(hurt) == 0 && H.pulling == hurt ? 1 : 0, 1)
+	H.orbit_deck_move(1, get_turf(upper))
+	orbit_check("moved any other way they let go", storey_of(hurt) == 0 && !H.pulling ? 1 : 0, 1)
+	H.orbit_deck_move(0, get_turf(hatch))
+	qdel(hurt)
 	orbit_check("one deck each way", findtext("[orbit_deck_refusal(hatch, "up", H)]", "already") ? 1 : 0, 1)
 	orbit_check("a deck may go down too", isnull(orbit_deck_refusal(hatch, "down", H)) ? 1 : 0, 1)
 	orbit_check("decks stop three up", findtext("[orbit_deck_refusal_at(lt(lot, 12, 12), 4, "node", H)]", "at most 3") ? 1 : 0, 1)
@@ -999,6 +1015,20 @@ var/global/orbit_failures = 0
 	orbit_check("the deck it joined is sealed", U.breaches(), 0)
 	orbit_check("whoever folded it steps down to the deck below", "[storey_of(H)]|[habitat_core_of(H) == quarters ? 1 : 0]", "0|1")
 	qdel(packed)
+	// The module under a deck module blown apart: the deck module breaks loose next tick.
+	var/obj/structure/habitat_core/loose = orbit_deck_unfold(lt(lot, 16, 12), 1, "storage")
+	var/mob/living/human/eva_tester/aboard = new(lt(lot, 17, 12))
+	aboard.orbit_deck_move(1, lt(lot, 17, 12))
+	orbit_check("someone stands on the deck module", (loose && storey_of(aboard) == 1) ? 1 : 0, 1)
+	qdel(quarters)
+	orbit_check("it hangs on until the next tick", (orbit_deck_core_on(lt(lot, 16, 12), 1) == loose) ? 1 : 0, 1)
+	orbit_deck_support_check(lt(lot, 16, 12), 1)
+	var/obj/item/habitat_kit/fallen = locate() in lt(lot, 16, 12)
+	orbit_check("then breaks loose and folds into its kit on the main deck", (QDELETED(loose) && fallen && fallen.kind == "storage" && !storey_of(fallen)) ? 1 : 0, 1)
+	orbit_check("whoever stood on it drops to the main deck", storey_of(aboard), 0)
+	orbit_check("its floor is gone", habitat_storey_floor_at(lt(lot, 16, 12), 1) ? 1 : 0, 0)
+	qdel(fallen)
+	qdel(aboard)
 	var/obj/structure/orbit_console/console = new(lt(lot, 11, 12))
 	orbit_check("console reports every deck", findtext(jointext(console.status_lines(), " "), "Node module (deck +1)") ? 1 : 0, 1)
 	var/obj/item/connector/riser/R1 = new(lt(lot, 11, 13))
@@ -1248,10 +1278,12 @@ var/global/orbit_failures = 0
 	var/obj/screen/orbit_sky/rocks/rock_holder = new
 	var/rocks_in = TRUE
 	for (var/obj/screen/orbit_sky_rock/one_rock in rock_holder.bodies)
-		if (!(one_rock in rock_holder.vis_contents) || one_rock.spin_time < 150 || one_rock.spin_time > 1200 || one_rock.scale < 0.6 || one_rock.scale > 2 || one_rock.mouse_opacity)
+		var/obj/screen/orbit_sky_rock_body/spinner = one_rock.body
+		if (!(one_rock in rock_holder.vis_contents) || !spinner || !(spinner in one_rock.vis_contents) || one_rock.icon || spinner.spin_time < 80 || spinner.spin_time > 600 || spinner.scale < 1.2 || spinner.scale > 3 || one_rock.mouse_opacity || spinner.mouse_opacity || one_rock.plane != PARALLAX_PLANE || spinner.plane != PARALLAX_PLANE || !(spinner.vis_flags & VIS_INHERIT_PLANE))
 			rocks_in = FALSE
-	orbit_check("a sky has three to six far-off rocks, each spinning at its own speed and never in the way of a click", "[rock_holder.bodies.len >= 3 && rock_holder.bodies.len <= 6 ? 1 : 0]|[rocks_in ? 1 : 0]|[rock_holder.mouse_opacity]", "1|1|0")
+	orbit_check("a sky has three to six far-off rocks, each a mover carrying a body that spins at its own speed, on the sky's masked plane and never in the way of a click", "[rock_holder.bodies.len >= 3 && rock_holder.bodies.len <= 6 ? 1 : 0]|[rocks_in ? 1 : 0]|[rock_holder.mouse_opacity]", "1|1|0")
 	orbit_check("the rocks turn against the heading with the stars", orbit_sky_matrix_text(orbit_sky_rocks_matrix(90)), "0,-1,0,1,0,0")
+	orbit_check("the rock holder draws its rocks as one picture, so its turn reaches them", "[(rock_holder.appearance_flags & KEEP_TOGETHER) ? 1 : 0]", "1")
 	var/started = rock_holder.drift_on(672, 480)
 	var/again = rock_holder.drift_on(672, 480)
 	var/obj/screen/orbit_sky_rock/first_rock = rock_holder.bodies[1]
@@ -1262,9 +1294,9 @@ var/global/orbit_failures = 0
 	var/out_of_sight = TRUE
 	for (var/n in 1 to 20)
 		var/took = first_rock.cross(672, 480)
-		if (took < 400 || took > 1800 || (abs(first_rock.pixel_x) <= 336 && abs(first_rock.pixel_y) <= 240) || first_rock.next_cross < world.time + took)
+		if (took < 150 || took > 600 || first_rock.next_cross < world.time + took)
 			out_of_sight = FALSE
-	orbit_check("a crossing starts out of sight and takes forty seconds to three minutes", out_of_sight ? "yes" : "no", "yes")
+	orbit_check("a crossing takes fifteen seconds to a minute", out_of_sight ? "yes" : "no", "yes")
 	var/datum/orbit_sky/rock_sky = new(null)
 	orbit_check("the rocks are part of the sky", (rock_sky.rocks in rock_sky.sky_parts()) ? "yes" : "no", "yes")
 	qdel(rock_sky)

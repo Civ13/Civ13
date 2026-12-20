@@ -34,3 +34,20 @@ description: Rules and review steps for Civ13 art, sprites, icons, animations, v
 - DMI format, metadata and audits: [Sprites guide](../../../docs/agent-guides/sprites/README.md).
 - Game PRs with visible changes need real screenshots, never mock or
   generated evidence ([Verification guide](../../../docs/agent-guides/verification/README.md)).
+
+## Outside references
+
+Look-only references for design decisions. Nothing from them is copied into
+the repository, and the rules above still decide who makes the art and how.
+
+- UI layout: [Interface In Game](https://interfaceingame.com) collects UI
+  screenshots from shipped games, filterable by element (menu, inventory,
+  settings, skill tree). See how other games solved a layout before
+  designing one.
+- UI readability: check a UI change against the basic tier of the
+  [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/basic/):
+  high contrast between text or UI and its background, a readable default
+  font size, simple text formatting, and no essential information carried by
+  a fixed color alone.
+- Pixel art: [Lospec](https://lospec.com) has a searchable palette list,
+  pixel art tutorials and small tools (scaler, palette quantizer).

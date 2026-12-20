@@ -22,9 +22,10 @@
 /// (CONSTRUCTION_EARTH_SEASONS, checked by tests/earth_building/probe.dm).
 #define EARTH_WALL_SEASONS 128
 
-/// Whether rain falls straight onto T.
-/proc/earth_building_rained_on(turf/T)
-	return T && !home_turf_inside(T) && !storey_covered(T) && weather_at(T) == WEATHER_WET
+/// Whether rain falls straight onto A: a loft or balcony over it keeps it off (storey_covered only answers for things, not turfs).
+/proc/earth_building_rained_on(atom/A)
+	var/turf/T = get_turf(A)
+	return T && !home_turf_inside(T) && !storey_covered(A) && weather_at(T) == WEATHER_WET
 
 /// Mixes a clay lump stack with straw into cob or adobe for user. Returns TRUE when it handled the click.
 /proc/earth_building_mix(obj/item/stack/material/clay/C, obj/item/stack/material/straw/S, mob/user)
@@ -75,7 +76,7 @@
 /obj/item/weapon/cob_mix/attack_self(mob/user)
 	if (!wall_foundation_tile_free(user, /obj/covers/cob_wall/incomplete))
 		return
-	if (earth_building_rained_on(get_turf(user)))
+	if (earth_building_rained_on(user))
 		to_chat(user, SPAN_WARNING("The rain would wash the cob away. Build under a roof or wait for it to stop."))
 		return
 	to_chat(user, SPAN_NOTICE("You start piling the first lift of a cob wall..."))
@@ -108,7 +109,7 @@
 	if (!dry_at)
 		return TRUE
 	// Rain on bricks left out under the sky keeps them wet.
-	if (isturf(loc) && earth_building_rained_on(loc))
+	if (isturf(loc) && earth_building_rained_on(src))
 		dry_at = max(dry_at, world.time + ADOBE_BRICK_DRY / 2)
 		return FALSE
 	if (world.time < dry_at)
@@ -253,7 +254,7 @@
 	if (world.time < wet_until)
 		to_chat(user, SPAN_WARNING("The last lift is still wet and would slump under another. Let it firm up first."))
 		return
-	if (earth_building_rained_on(get_turf(src)))
+	if (earth_building_rained_on(src))
 		to_chat(user, SPAN_WARNING("The rain would wash the cob away. Wait for it to stop."))
 		return
 	to_chat(user, SPAN_NOTICE("You start piling another lift of cob..."))

@@ -42,6 +42,9 @@
 		for (var/atom/movable/A in T)
 			if (A == H || A == near)
 				continue
+			// A chest on the loft above or in the cellar below the same tile is out of reach (loft_storeys.dm).
+			if (storey_out_of_reach(A, H))
+				continue
 			var/obj/item/weapon/storage/S = null
 			if (istype(A, /obj/structure))
 				S = storage_window_structure_holder(A)

@@ -256,20 +256,22 @@
 /obj/structure/water_lift/archimedes_screw/persistence_runtime_var(key)
 	return key == "next_lift" || ..()
 
+// The screw only has work at next_lift, so it waits in the object wake queue
+// (object_wake.dm) rather than on the 2 s object loop.
 /obj/structure/water_lift/archimedes_screw/New()
 	..()
-	processing_objects |= src
+	object_wake_at(src, next_lift)
 
 /obj/structure/water_lift/archimedes_screw/after_load()
 	..()
-	processing_objects |= src
+	object_wake_at(src, next_lift)
 
 /obj/structure/water_lift/archimedes_screw/on_runtime_spawn()
 	..()
-	processing_objects |= src
+	object_wake_at(src, next_lift)
 
 /obj/structure/water_lift/archimedes_screw/Destroy()
-	processing_objects -= src
+	object_wake_cancel(src)
 	return ..()
 
 // One driven turn: lifts a load when a drive turns it and its hollow holds
@@ -289,11 +291,12 @@
 	next_lift = world.time + round(work_time * factor * 2)
 	return TRUE
 
-/obj/structure/water_lift/archimedes_screw/process_interval(configured_seconds = 2)
+/obj/structure/water_lift/archimedes_screw/deadline_wake()
 	if (QDELETED(src))
-		return PROCESS_KILL
+		return
 	if (world.time >= next_lift)
 		driven_lift()
+	object_wake_at(src, max(next_lift, world.time + 10))
 
 // ---- river gauge ---------------------------------------------------------------
 
@@ -380,18 +383,18 @@
 /obj/structure/reagent_dispensers/cistern/New()
 	..()
 	last_collection_tick = world.time
-	processing_objects |= src
+	object_wake_at(src, world.time + 600)
 	LAZYDISTINCTADD(aqueduct_cisterns, src)
 	cistern_update_icon()
 
 /obj/structure/reagent_dispensers/cistern/on_runtime_spawn()
 	..()
-	processing_objects |= src
+	object_wake_at(src, world.time + 600)
 	LAZYDISTINCTADD(aqueduct_cisterns, src)
 	cistern_update_icon()
 
 /obj/structure/reagent_dispensers/cistern/Destroy()
-	processing_objects -= src
+	object_wake_cancel(src)
 	LAZYREMOVE(aqueduct_cisterns, src)
 	return ..()
 
@@ -430,6 +433,16 @@
 	if (A && A.location == AREA_OUTSIDE && !(locate(/obj/roof) in T))
 		. += CISTERN_OPEN_RATE
 
+// A minute of rain each minute, from the object wake queue (object_wake.dm).
+/obj/structure/reagent_dispensers/cistern/deadline_wake()
+	if (QDELETED(src) || !isturf(loc))
+		return
+	collection_seconds = 0
+	last_collection_tick = world.time
+	collect_minute()
+	object_wake_at(src, world.time + 600)
+
+/// Credits elapsed seconds and pours in a minute of rain once a minute has built up.
 /obj/structure/reagent_dispensers/cistern/process_interval(configured_seconds = 2)
 	if (QDELETED(src) || !isturf(loc))
 		return PROCESS_KILL

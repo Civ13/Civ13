@@ -4271,6 +4271,28 @@ SUITES = {
                          'code/game/objects/map_metadata/the_art_of_the_deal_season.dm',
                          'code/game/jobs/job_controller.dm',
                          'code/modules/1713/jobs/civilian.dm')},
+    'object_wake': {'files': ('tests/object_wake/test_sources.py',),
+        'paths': ('tests/object_wake/',), 'shared_paths': (
+            'code/processes/object_wake.dm',
+            'code/processes/__processes.dm',
+            'code/modules/1713/flood_defences.dm',
+            'code/modules/1713/rain_barrel.dm',
+            'code/modules/1713/mead.dm',
+            'code/game/objects/storey_chimney.dm',
+            'code/game/objects/effects/decals/Cleanable/humans.dm',
+            'code/modules/magic/magic_wands.dm',
+            'code/modules/1713/machinery/cell.dm',
+            'code/modules/1713/machinery/steam_power.dm',
+            'code/modules/space/orbit_artillery.dm')},
+    'sink_refill_park': {'files': ('tests/sink_refill_park/test_sources.py',),
+        'paths': ('tests/sink_refill_park/',), 'shared_paths': (
+            'code/game/objects/structures/watercloset.dm',
+            'code/modules/1713/dug_wells.dm',
+            'code/modules/1713/crop_watering.dm',
+            'code/modules/1713/firefighting.dm',
+            'code/modules/1713/firefighting_water.dm',
+            'code/modules/1713/firefighting_pump.dm',
+            'code/game/objects/items/stacks/sheets/leather.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

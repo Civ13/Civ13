@@ -229,6 +229,55 @@ var/storey_edges_probe_checks = 0
 	storey_edges_probe_assert(vehicle_ground_leaves(thrown2, get_turf(thrown2)), "vehicle_leaves_storey_people")
 	storey_edges_probe_assert(!vehicle_ground_leaves(rider, get_turf(rider)), "vehicle_hits_ground_people")
 
+	// Round 3: smoke, water jets, trapdoors, arrows from the sky and grazing animals stay on their storey.
+	var/turf/attic = locate(10, 10, 1)
+	var/obj/effect/effect/smoke/chem/cloud = new(attic, 10)
+	storey_edges_probe_assert(cloud.smoke_storey == 0, "smoke_on_the_ground")
+	var/mob/living/human/storey_edges_probe/upstairs = storey_edges_probe_actor(11, 10)
+	upstairs.loft_board(loft_at(locate(11, 10, 1), 1))
+	storey_edges_probe_assert(storey_of(upstairs) == 1, "upstairs_on_storey_one")
+	storey_edges_probe_assert(!cloud.smoke_reaches(upstairs), "ground_smoke_not_upstairs")
+	var/mob/living/human/storey_edges_probe/street = storey_edges_probe_actor(9, 11)
+	storey_edges_probe_assert(cloud.smoke_reaches(street), "ground_smoke_on_the_ground")
+	cloud.smoke_storey = 1
+	storey_edges_probe_assert(cloud.smoke_reaches(upstairs) && !cloud.smoke_reaches(street), "loft_smoke_upstairs_only")
+	qdel(cloud)
+
+	var/obj/effect/fire/loft_fire = new(locate(11, 10, 1), 1)
+	var/obj/effect/fire/low = new(locate(11, 10, 1), 0)
+	storey_edges_probe_assert(loft_fire.storey_fitting == 1 && low.storey_fitting == 0, "two_fires_two_storeys")
+	storey_edges_probe_assert(fire_jet_hit(locate(11, 10, 1), 0) == 1 && !QDELETED(loft_fire), "street_jet_leaves_loft_fire")
+	if (!QDELETED(loft_fire))
+		qdel(loft_fire)
+
+	storey_edges_probe_assert(lob_landing_storey(locate(9, 10, 1)) == 2, "arrow_lands_on_the_top_floor")
+	storey_edges_probe_assert(lob_landing_storey(locate(3, 3, 1)) == 0, "arrow_lands_on_open_ground")
+
+	// Round 4: a loose item up on the loft is not crafting stock for someone under it.
+	var/obj/item/stack/material/wood/attic_plank = new(locate(11, 10, 1))
+	attic_plank.loft_item = TRUE
+	attic_plank.invisibility = storey_hide_level(1)
+	storey_edges_probe_assert(storey_of(attic_plank) == 1, "plank_up_on_the_loft")
+	var/mob/living/human/storey_edges_probe/under = storey_edges_probe_actor(11, 10)
+	storey_edges_probe_assert(storey_of(under) == 0, "crafter_on_the_ground")
+	under.see_invisible = 101 // sees every storey; only the floor between keeps the plank out of reach
+	upstairs.see_invisible = 101
+	storey_edges_probe_assert(!craft_nearby_loose_item(under, attic_plank), "loft_plank_not_ground_stock")
+	storey_edges_probe_assert(craft_nearby_loose_item(upstairs, attic_plank), "loft_plank_is_loft_stock")
+	storey_edges_probe_floor(locate(15, 15, 1), 1)
+	var/obj/item/stack/material/wood/porch_plank = new(locate(15, 15, 1))
+	storey_edges_probe_assert(storey_covered(porch_plank) && !storey_covered(locate(15, 15, 1)), "covered_asks_things_not_turfs")
+
+	// Round 5: someone on the landing over a doorway does not hold the door below open.
+	storey_edges_probe_floor(locate(17, 17, 1), 1)
+	var/obj/structure/simple_door/key_door/anyone/porch_door = new(locate(17, 17, 1), "wood")
+	storey_edges_probe_assert(storey_of(porch_door) == 0 && !porch_door.door_doorway_blocked(), "empty_doorway_shuts")
+	var/mob/living/human/storey_edges_probe/landing = storey_edges_probe_actor(17, 17)
+	landing.loft_board(loft_at(locate(17, 17, 1), 1))
+	storey_edges_probe_assert(storey_of(landing) == 1 && !porch_door.door_doorway_blocked(), "landing_person_not_in_doorway")
+	storey_edges_probe_actor(17, 17)
+	storey_edges_probe_assert(porch_door.door_doorway_blocked(), "ground_person_blocks_doorway")
+
 /world/New()
 	OpenPort("none")
 	var/error = null

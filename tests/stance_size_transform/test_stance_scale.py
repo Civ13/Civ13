@@ -57,7 +57,14 @@ class StanceTransformTest(unittest.TestCase):
         self.assertIn(
             '\telse if (size_multiplier != 1)\n'
             '\t\tM.Scale(size_multiplier)\n'
-            '\t\tM.Translate(0, 16*(size_multiplier-1))\n'
+            '\t\tM.Translate(0, 16*(size_multiplier-1))\n',
+            body,
+        )
+        # A deck lean (craft/vehicle_free_steer_frame.dm) is the only other change, and only while there is one.
+        self.assertIn(
+            '\tvar/lean = vehicle_deck_lean(src)\n'
+            '\tif (lean)\n'
+            '\t\tM.Turn(lean)\n'
             '\treturn M\n',
             body,
         )

@@ -144,20 +144,41 @@
 /proc/lob_hit_zone()
 	return pickweight(list("head" = 3, "chest" = 4, "l_arm" = 2, "r_arm" = 2, "groin" = 1, "l_leg" = 1, "r_leg" = 1))
 
+// Coming down from the sky, an arrow lands on the highest floor of its tile:
+// the boards of a loft or balcony open to the sky, or an open rooftop, keep it
+// from whoever is under them (loft_storeys.dm).
+/// Returns the storey a lobbed shot coming down on T lands on, or null when a roof stops it.
+/proc/lob_landing_storey(turf/T)
+	var/top = 0
+	var/obj/structure/loft/top_piece = null
+	if (length(loft_pieces) && T)
+		for (var/obj/structure/loft/P in T)
+			if (!QDELETED(P) && P.storey > top)
+				top = P.storey
+				top_piece = P
+	if (istype(top_piece, /obj/structure/loft/built/roof_top))
+		return top
+	if (los_turf_roofed(T))
+		return null
+	return top
+
 /// Lands the lobbed projectile on turf T, stopping on roofs or dense turfs.
 /obj/item/projectile/proc/lob_land(turf/T)
 	forceMove(T)
 	permutated += T
-	if (los_turf_roofed(T))
+	var/land_storey = lob_landing_storey(T)
+	if (isnull(land_storey))
 		T.visible_message(SPAN_WARNING("\The [name] clatters onto the roof."))
 		return lob_stop(T)
 	if (T.density)
 		T.visible_message(SPAN_WARNING("\The [name] strikes \the [T]."))
 		return lob_stop(T)
 	var/list/targets = list()
-	if (isliving(lob_aimed) && lob_aimed.loc == T)
+	if (isliving(lob_aimed) && lob_aimed.loc == T && (!length(loft_pieces) || storey_of(lob_aimed) == land_storey))
 		targets += lob_aimed
 	for (var/mob/living/L in T)
+		if (length(loft_pieces) && storey_of(L) != land_storey)
+			continue
 		if (!(L in targets))
 			targets += L
 	var/firer_dist = firer ? get_dist(firer, T) : 0

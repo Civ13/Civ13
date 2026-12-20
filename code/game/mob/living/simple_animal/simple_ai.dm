@@ -163,6 +163,8 @@
 				finish_eating(550)
 				return
 		for (var/obj/item/weapon/reagent_containers/food/snacks/grown/wheat/WT in range(2, src))
+			if (!same_storey(WT, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
+				continue
 			if (prob(30))
 				npc_subtile_stop_continuous_walk()
 				visible_message("\The [src] eats some of the wheat.")
@@ -173,6 +175,8 @@
 	if (granivore)
 		for (var/obj/item/stack/farming/seeds/SD in range(2, src))
 			if (!animal_can_eat(SD))
+				continue
+			if (!same_storey(SD, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
 				continue
 			if (prob(35))
 				npc_subtile_stop_continuous_walk()
@@ -186,6 +190,8 @@
 		for (var/obj/structure/farming/plant/PL in range(2, src))
 			if (!animal_can_eat(PL))
 				continue
+			if (!same_storey(PL, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
+				continue
 			if (prob(15))
 				npc_subtile_stop_continuous_walk()
 				visible_message("<span class='notice'>\The [src] eats \the [PL]!</span>")
@@ -195,6 +201,8 @@
 
 	if (carnivore)
 		for (var/mob/living/ML in range(2, src))
+			if (!same_storey(ML, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
+				continue
 			if (ML.stat == DEAD && prob(33))
 				npc_subtile_stop_continuous_walk()
 				visible_message("\The [src] bites some meat of \the [ML].")
@@ -207,6 +215,8 @@
 						qdel(ML)
 				return
 		for (var/obj/item/weapon/reagent_containers/food/snacks/meat/M in range(2, src))
+			if (!same_storey(M, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
+				continue
 			if (prob(33))
 				npc_subtile_stop_continuous_walk()
 				visible_message("\The [src] bites some of \the [M].")
@@ -216,6 +226,8 @@
 
 	if (predatory_carnivore)
 		for (var/mob/living/ML in range(2, src))
+			if (!same_storey(ML, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
+				continue
 			if (ishuman(ML) && !predator_will_hunt(ML))
 				continue
 			if (chase_cooling_down(ML))
@@ -265,6 +277,8 @@
 
 	if (scavenger)
 		for (var/obj/item/weapon/reagent_containers/food/snacks/FD in range(2, src))
+			if (!same_storey(FD, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
+				continue
 			if (prob(33) && !istype(FD, /obj/item/weapon/reagent_containers/food/snacks/poo))
 				npc_subtile_stop_continuous_walk()
 				visible_message("\The [src] bites some of \the [FD].")
@@ -289,6 +303,8 @@
 		for (var/obj/structure/farming/plant/PL in range(8, src))
 			if (!animal_can_eat(PL))
 				continue
+			if (!same_storey(PL, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
+				continue
 			smart_step_towards(PL)
 			return
 
@@ -297,12 +313,16 @@
 
 	if (carnivore)
 		for (var/mob/living/ML in range(9, src))
+			if (!same_storey(ML, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
+				continue
 			if (ML.stat == DEAD)
 				smart_step_towards(ML)
 				return
 
 	if (predatory_carnivore)
 		for (var/mob/living/ML in range(9, src))
+			if (!same_storey(ML, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
+				continue
 			if (ishuman(ML) && !predator_will_hunt(ML))
 				continue
 			if (chase_cooling_down(ML))
@@ -313,6 +333,8 @@
 
 	if (scavenger)
 		for (var/obj/item/weapon/reagent_containers/food/snacks/FD in range(8, src))
+			if (!same_storey(FD, src)) // not up on a loft or down in a cellar (storey_world_queries.dm)
+				continue
 			if (!istype(FD, /obj/item/weapon/reagent_containers/food/snacks/poo))
 				smart_step_towards(FD)
 				return

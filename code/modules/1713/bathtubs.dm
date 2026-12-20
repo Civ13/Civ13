@@ -288,7 +288,8 @@
 	bath_water_running()
 	reagents.add_reagent("water", reagents.get_free_space())
 	for (var/turf/T in tub_turfs())
-		for (var/mob/living/L in T)
+		// Those in the tub, as the shower does (storey_world_queries.dm): not on a loft over it.
+		for (var/mob/living/L in storey_contents(T, src))
 			L.ExtinguishMob()
 			L.fire_stacks = min(L.fire_stacks, -20)
 			var/temperature = temperature_settings[watertemp]

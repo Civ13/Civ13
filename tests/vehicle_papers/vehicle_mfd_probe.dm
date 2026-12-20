@@ -1,7 +1,7 @@
 // Crew displays of frame vehicles (code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm,
 // docs/vehicle-mfd.md): the hand-assembled tank of tank_crew_probe.dm with all
-// four seats; the pages each station gets, what DRIVE, HULL, GUN and CREW
-// read, and that the keys work the wheel, lever and gun under their rules.
+// four seats; the pages each station gets, what DRIVE, HULL, GUN, CREW and
+// STORES read, and that the keys work the wheel, lever and gun under their rules.
 /world
 	hub = ""
 	hub_password = ""
@@ -89,22 +89,22 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(tank.mfd_pages(ann)) && !tank.mfd_usable(ann), "standing on the sand gives no display")
 	crew_sit(ann, D)
 	var/list/P = tank.mfd_pages(ann)
-	naval_check(tank.mfd_usable(ann) && P && P.len == 2 && P[1] == "DRIVE" && P[2] == "HULL", "the driver gets DRIVE and HULL ([json_encode(P)])")
+	naval_check(tank.mfd_usable(ann) && P && P.len == 3 && P[1] == "DRIVE" && P[2] == "HULL" && P[3] == "STORES", "the driver gets DRIVE, HULL and STORES ([json_encode(P)])")
 	var/mob/living/human/naval_probe/bob = crew_person(locate(20, 21, 1))
 	crew_sit(bob, gseat)
 	turret.gunner = bob
 	P = tank.mfd_pages(bob)
-	naval_check(P && P.len == 2 && P[1] == "GUN" && P[2] == "HULL", "the gunner gets GUN and HULL ([json_encode(P)])")
+	naval_check(P && P.len == 3 && P[1] == "GUN" && P[2] == "HULL" && P[3] == "STORES", "the gunner gets GUN, HULL and STORES ([json_encode(P)])")
 	var/mob/living/human/naval_probe/cat = crew_person(locate(20, 22, 1))
 	crew_sit(cat, lseat)
 	turret.loader = cat
 	P = tank.mfd_pages(cat)
-	naval_check(P && P.len == 1 && P[1] == "GUN", "the loader gets GUN ([json_encode(P)])")
+	naval_check(P && P.len == 2 && P[1] == "GUN" && P[2] == "STORES", "the loader gets GUN and STORES ([json_encode(P)])")
 	var/mob/living/human/naval_probe/dan = crew_person(locate(20, 23, 1))
 	crew_sit(dan, cseat)
 	turret.commander = dan
 	P = tank.mfd_pages(dan)
-	naval_check(P && P.len == 4 && P[1] == "CREW" && P[2] == "GUN" && P[3] == "DRIVE" && P[4] == "HULL", "the commander gets CREW, GUN, DRIVE and HULL ([json_encode(P)])")
+	naval_check(P && P.len == 5 && P[1] == "CREW" && P[2] == "GUN" && P[3] == "DRIVE" && P[4] == "HULL" && P[5] == "STORES", "the commander gets CREW, GUN, DRIVE, HULL and STORES ([json_encode(P)])")
 
 	// ---- DRIVE ----
 	var/list/R = tank.mfd_reading("DRIVE", ann, null)
@@ -176,6 +176,54 @@ var/naval_runtime_error = FALSE
 	var/list/crew = R["crew"]
 	naval_check(crew[TANK_STATION_DRIVER] == "fit" && crew[TANK_STATION_GUNNER] == "fit" && crew[TANK_STATION_LOADER] == "fit" && crew[TANK_STATION_COMMANDER] == "fit", "CREW reads all four stations manned ([json_encode(crew)])")
 	naval_check(isnum(R["range_left"]) && islist(R["warn"]), "and the vehicle's range and warnings")
+	// ---- STORES (vehicle_store.dm) ----
+	R = tank.mfd_reading("STORES", cat, null)
+	naval_check(islist(R["stores"]) && !length(R["stores"]), "STORES lists no store on a bare tank; her own fuel tank is not one ([json_encode(R["stores"])])")
+	var/obj/structure/closet/crate/box = new(locate(12, 12, 1))
+	for (var/i in 1 to 3)
+		new /obj/item/ammo_casing/a45(box)
+	new /obj/item/weapon/wrench(box)
+	var/obj/structure/closet/crate/shut = new(locate(10, 12, 1))
+	new /obj/item/weapon/wrench(shut)
+	var/obj/item/fitted_lock/padlock/PL = new(locate(30, 30, 1))
+	var/datum/lock/SL = PL.make_lock(null)
+	SL.locked = TRUE
+	host_set_lock(shut, SL)
+	var/obj/item/weapon/screwdriver/loose = new(locate(10, 11, 1))
+	new /obj/structure/closet/crate(locate(25, 25, 1))
+	tank.vehicle_store(TRUE)
+	R = tank.mfd_reading("STORES", cat, null)
+	var/list/stores = R["stores"]
+	naval_check(stores.len == 2, "STORES reads the stores aboard and not one parked beside her ([json_encode(stores)])")
+	var/list/crate_row = null
+	var/list/shut_row = null
+	for (var/list/row in stores)
+		if (row["kind"] == "crate" && !row["locked"])
+			crate_row = row
+		else if (row["locked"])
+			shut_row = row
+	naval_check(crate_row && crate_row["weight"] > 0 && length(crate_row["items"]) == 2 && crate_row["items"][1]["count"] == 3, "an open crate lists what it holds, most first, with its weight ([json_encode(crate_row)])")
+	naval_check(shut_row && !length(shut_row["items"]) && shut_row["weight"] > 0, "a padlocked crate shows its weight and not what is in it ([json_encode(shut_row)])")
+	var/obj/item/weapon/reagent_containers/glass/barrel/water = new(locate(12, 11, 1))
+	water.reagents.add_reagent("water", 50)
+	naval_check(tank.vehicle_store().len == 2, "the store is not walked again at once")
+	tank.vehicle_store(TRUE)
+	R = tank.mfd_reading("STORES", cat, null)
+	stores = R["stores"]
+	naval_check(stores.len == 3, "a fresh look finds the barrel stowed since ([json_encode(stores)])")
+	var/list/barrel_row = null
+	for (var/list/row in stores)
+		if (row["kind"] == "barrel")
+			barrel_row = row
+	naval_check(barrel_row && barrel_row["liquid"] && barrel_row["liquid"]["volume"] == 50 && barrel_row["liquid"]["name"] == "Water", "a barrel shows its liquid ([json_encode(barrel_row)])")
+	naval_check(length(R["loose"]) == 1 && R["loose"][1]["name"] == "[loose.name]" && R["weight"] > 0, "what lies loose on the deck is listed too ([json_encode(R["loose"])])")
+	naval_check(tank.vehicle_store_find(/obj/item/weapon/screwdriver) == loose, "the store finds a loose tool on the deck")
+	var/obj/item/taken = tank.vehicle_store_find(/obj/item/weapon/wrench)
+	naval_check(taken && taken.loc == box, "a feed takes from the open crate, never the locked one")
+	naval_check(tank.vehicle_store_count(/obj/item/ammo_casing/a45) == 3, "the store counts the rounds aboard")
+	qdel(box)
+	naval_check(!(box in tank.vehicle_store()), "a store gone is dropped at once")
+
 	ann.stat = UNCONSCIOUS
 	naval_check(tank.mfd_order("DRIVE", "control", "Start the engine", ann, view) == "You cannot work the controls like this." && !E.on, "out cold, the driver works nothing")
 	ann.stat = CONSCIOUS
