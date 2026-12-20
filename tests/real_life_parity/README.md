@@ -12,7 +12,8 @@ world with real humans, checks:
 - a door built now has an open lock keyed on its builder's side;
 - a pressure plate, tripwire or pit trap spares only who knows where it is,
   never a faction-mate by membership; an older tripwire's setter knows it;
-- a boom winch works for whoever holds its key, not its builder's faction;
+- a boom winch and a mooring buoy work for whoever holds their key, not their builder;
+- a party train door has a combination lock instead of opening for its party;
 - on a round map the team rules still hold.
 
 `python3 tests/real_life_parity/test_sources.py` checks each identity check

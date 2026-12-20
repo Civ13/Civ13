@@ -45,7 +45,33 @@
 	base_icon_state = "buoy_y"
 	var/owner_ckey = null
 	var/owner_name = null
+	// Persistent worlds (skill civ13-real-life-parity): its line is chained to
+	// the sinker with a padlock. Whoever holds the key hauls it up; anyone else
+	// has to cut the padlock with wirecutters first.
+	var/mooring_key_code = 0
+	var/mooring_key_given = FALSE
 	var/tmp/taking_up = FALSE
+
+/// Gives the mooring's layer its padlock key the first time, on a persistent world.
+/obj/structure/buoy/mooring/proc/mooring_hand_key(mob/living/human/H)
+	if (!real_life_parity_world() || mooring_key_given || !istype(H) || !H.client || !owner_ckey || H.client.owner_key() != owner_ckey)
+		return
+	if (!mooring_key_code)
+		mooring_key_code = rand(100000, 999999)
+	mooring_key_given = TRUE
+	var/obj/item/weapon/key/warded/K = new(get_turf(H))
+	K.code = mooring_key_code
+	K.name = "[initial(K.name)] ([name])"
+	H.put_in_hands(K)
+	to_chat(H, SPAN_NOTICE("You keep the key to the padlock on \the [src]'s chain."))
+
+/// Returns TRUE when H holds the key to the mooring's padlock, or it has none yet.
+/obj/structure/buoy/mooring/proc/mooring_key_held(mob/living/human/H)
+	if (!mooring_key_code)
+		return TRUE
+	var/datum/keyslot/K = new
+	K.code = mooring_key_code
+	return K.check_user(H)
 
 /obj/structure/buoy/mooring/persistence_runtime_var(key)
 	return key == "taking_up" || ..()
@@ -53,7 +79,10 @@
 /obj/structure/buoy/mooring/examine(mob/user)
 	..()
 	to_chat(user, SPAN_NOTICE(owner_name ? "It is [owner_name]'s mooring." : "Nobody claims it."))
-	if (user && user.client && owner_ckey == user.client.owner_key())
+	if (real_life_parity_world())
+		if (mooring_key_code)
+			to_chat(user, SPAN_NOTICE("Its chain is padlocked to the sinker: its key, or wirecutters, let it be hauled up."))
+	else if (user && user.client && owner_ckey == user.client.owner_key())
 		to_chat(user, SPAN_NOTICE("It is yours: click it from beside it to take it up."))
 
 /obj/structure/buoy/mooring/attack_hand(mob/living/human/H)
@@ -97,18 +126,28 @@
 	H.drop_from_inventory(W)
 	qdel(W)
 	to_chat(H, SPAN_NOTICE("Your mooring is laid. Bring a boat or ship alongside the buoy and drop her anchor to moor her."))
+	B.mooring_hand_key(H)
 	return B
 
 /// Has H haul up mooring B, which only its owner may do. Returns TRUE when it was taken up.
 /proc/mooring_take_up(obj/structure/buoy/mooring/B, mob/living/human/H)
 	if (B.taking_up || !isturf(H.loc) || !within_reach(H, B) || H.incapacitated())
 		return FALSE
-	if (B.owner_ckey && (!H.client || H.client.owner_key() != B.owner_ckey))
+	var/time = MOORING_TAKE_UP_TIME
+	if (real_life_parity_world())
+		B.mooring_hand_key(H)
+		if (!B.mooring_key_held(H))
+			if (!is_tool(H.get_active_hand(), TOOL_WIRECUTTER))
+				to_chat(H, SPAN_WARNING("Its chain is padlocked to the sinker. You need its key, or wirecutters to cut the padlock."))
+				return FALSE
+			H.visible_message(SPAN_WARNING("[H] starts cutting the padlock off \the [B]'s chain."), SPAN_NOTICE("You start cutting the padlock..."))
+			time += 80 // as long as cutting a padlock off a door (fitted_locks.dm)
+	else if (B.owner_ckey && (!H.client || H.client.owner_key() != B.owner_ckey))
 		to_chat(H, SPAN_WARNING("This mooring is [B.owner_name ? "[B.owner_name]'s" : "someone else's"]."))
 		return FALSE
 	B.taking_up = TRUE
 	H.visible_message(SPAN_NOTICE("[H] starts hauling up \the [B]."), SPAN_NOTICE("You start hauling up the mooring..."))
-	if (!hull_wait(H, MOORING_TAKE_UP_TIME, B) || QDELETED(B) || !within_reach(H, B))
+	if (!hull_wait(H, time, B) || QDELETED(B) || !within_reach(H, B))
 		if (!QDELETED(B))
 			B.taking_up = FALSE
 		return FALSE

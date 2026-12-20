@@ -316,7 +316,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 /proc/host_has_other_lock(atom/host)
 	if (istype(host, /obj/structure/simple_door))
 		var/obj/structure/simple_door/D = host
-		if (D.haslock || D.smart_lock_fitted || istype(D, /obj/structure/simple_door/party_train) || istype(D, /obj/structure/simple_door/blast))
+		if (D.haslock || D.smart_lock_fitted || (istype(D, /obj/structure/simple_door/party_train) && !real_life_parity_world()) || istype(D, /obj/structure/simple_door/blast))
 			return TRUE
 		if (istype(D, /obj/structure/simple_door/key_door/custom/jail) && !D.custom_code)
 			return FALSE

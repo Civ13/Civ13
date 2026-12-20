@@ -735,7 +735,9 @@ SUITES = {
             'code/modules/1713/mechanisms.dm',
             'code/modules/1713/cmss13_gear.dm',
             'code/modules/1713/stone_age_traps.dm',
-            'code/modules/naval/strait_boom.dm')},
+            'code/modules/naval/strait_boom.dm',
+            'code/modules/naval/floating_homes.dm',
+            'code/modules/persistence/party_train.dm')},
     'pointing': {'files': ('tests/pointing/test_sources.py',),
         'paths': ('tests/pointing/', 'code/game/mob/living/verbs.dm',
             'code/game/objects/effects/decals/misc.dm'), 'shared_paths': (

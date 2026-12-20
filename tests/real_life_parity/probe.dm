@@ -161,6 +161,29 @@ var/real_life_parity_runtime = null
 	comrade.put_in_hands(WK)
 	real_life_parity_assert(W.owns(comrade), "winch_works_by_key")
 
+	// ---- mooring buoy ----
+	var/obj/structure/buoy/mooring/M = new(locate(11, 11, 1))
+	M.owner_ckey = "builder"
+	M.owner_name = "Builder"
+	M.mooring_key_code = 515151
+	M.mooring_key_given = TRUE
+	real_life_parity_assert(!M.mooring_key_held(comrade), "mooring_needs_its_key")
+	var/obj/item/weapon/key/warded/MK = new(get_turf(outsider))
+	MK.code = 515151
+	outsider.drop_from_inventory(K)
+	outsider.put_in_hands(MK)
+	real_life_parity_assert(M.mooring_key_held(outsider), "mooring_key_works_for_anyone")
+
+	// ---- party train door ----
+	var/obj/structure/simple_door/party_train/TD = new(locate(11, 6, 1))
+	TD.parity_fit_lock()
+	real_life_parity_assert(!TD.party_door() && TD.door_lock && TD.door_lock.locked && TD.door_lock.is_combination(), "train_door_gets_combination_lock")
+	real_life_parity_assert(length(TD.door_lock.combo) == 4, "train_door_combination_set")
+	real_life_parity_assert(!TD.door_hand_locked(outsider) && !TD.canOpen(outsider), "train_door_shut_by_lock_not_party")
+	real_life_parity_assert(!host_has_other_lock(TD), "train_door_takes_fitted_locks")
+	TD.door_lock.locked = FALSE
+	real_life_parity_assert(TD.canOpen(outsider), "unlocked_train_door_opens_for_anyone")
+
 	// ---- round map: team rules unchanged ----
 	map.persistence = FALSE
 	real_life_parity_assert(D.membership_door(), "round_map_membership_door")
@@ -170,6 +193,7 @@ var/real_life_parity_runtime = null
 	P2.set_owner(setter)
 	real_life_parity_assert(!P2.presses(newcomer) && P2.presses(outsider), "round_map_plate_by_side")
 	real_life_parity_assert(W.owns(comrade) && W.owns(newcomer), "round_map_winch_by_civ")
+	real_life_parity_assert(TD.party_door(), "round_map_party_door")
 
 /world/New()
 	OpenPort("none")
