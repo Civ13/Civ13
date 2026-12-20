@@ -47,6 +47,7 @@
 
 /obj/item/weapon/reagent_containers/glass/barrel/Destroy()
 	mead_cancel()
+	object_wake_cancel(src) // idle rain barrels (rain_barrel.dm)
 	return ..()
 
 // One fermenting spell of a closed barrel. Returns the units turned to mead.
