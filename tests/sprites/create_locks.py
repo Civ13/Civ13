@@ -533,6 +533,95 @@ def key(art, top, left):
     return Frame().rows(top, left, art).outline()
 
 
+# card plastic: highlight, light, mid, shade
+CARD = [(255, 255, 255), (232, 236, 240), (206, 212, 220), (150, 158, 170)]
+# indicator lamps: lit red, red shade, lit green, green shade
+LED = [(240, 84, 64), (150, 40, 36), (110, 220, 110), (44, 128, 60)]
+# liquid crystal screen: light, mid, dark
+LCD = [(168, 204, 150), (120, 160, 112), (70, 100, 74)]
+# card print: a blue crest
+PRINT = [(70, 110, 180), (44, 70, 128)]
+
+CARD_KEY = dict(KEY, P=CARD[0], p=CARD[1], s=CARD[2], t=CARD[3],
+           r=LED[0], R=LED[1], v=LED[2], V=LED[3],
+           L=LCD[0], l=LCD[1], M=LCD[2], U=PRINT[0], u=PRINT[1])
+
+
+def item_lock_card():
+    """A dark reader case: card slot with a steel lip, two lamps, the bolt."""
+    return Frame().rows(10, 7, [
+        'BBBBBBBBBBBBbb....',
+        'BbkbbbbbbbbkbcHIIi',
+        'Bbbbbbbbbbbbccdkkd',
+        'BbHIIIIIIIIicc....',
+        'Bbkkkkkkkkkkcc....',
+        'BbiiiiiiiiidcC....',
+        'Bbbbbbbbbbcccc....',
+        'BbbbrRbbvVcccc....',
+        'BbbbRRccVVcccc....',
+        'Bbkbbcccccckce....',
+        'bcccccceeeeeee....',
+    ], dict(CARD_KEY, C=BODY[2])).outline()
+
+
+def door_lock_card():
+    """The reader on the leaf beside the meeting line, where the tumbler plate sits."""
+    return Frame().rows(14, 11, [
+        'BBbb',
+        'BIIi',
+        'kkkk',
+        'bicc',
+        'brvc',
+        'ccce',
+    ], CARD_KEY).outline()
+
+
+CARD_ART = [
+    '.PPPPPPPPPPPPPPPPPPp.',
+    'PPppppppppppppppppps.',
+    'dddddddddddddddddddd.',
+    'kkkkkkkkkkkkkkkkkkkk.',
+    'Ppppppppppppppppppss.',
+    'PpUUpttttttptttppsss.',
+    'PpUuppppppppppppssss.',
+    'pssssssssssssssssstt.',
+]
+BLANK_CARD_ART = [
+    '.PPPPPPPPPPPPPPPPPPp.',
+    'PPppppppppppppppppps.',
+    'Ppppppppppppppppppps.',
+    'Psssssssssssssssssss.',
+    'Ppppppppppppppppppss.',
+    'Ppppppppppppppppssss.',
+    'Ppppppppppppppssssss.',
+    'pssssssssssssssssstt.',
+]
+
+
+def card(art):
+    return Frame().rows(12, 6, art, CARD_KEY).outline()
+
+
+def card_encoder():
+    """A grey hand-held reader/writer: slot across the top, screen, keys, lamp."""
+    return Frame().rows(8, 9, [
+        'HHHHHHHHHHHHII',
+        'HIkkkkkkkkkkIi',
+        'HIIIIIIIIIIIii',
+        'HIkkkkkkkkkIii',
+        'HIkLLLLLLlkIii',
+        'HIkLMMLMlMkIii',
+        'HIklllllMMkIii',
+        'HIkkkkkkkkkIii',
+        'HIIIIIIIIIiiii',
+        'HIdIdIdIIrIiii',
+        'HIIIIIIIIIiiii',
+        'HIdIdIdIiviiii',
+        'HIIIIIiiiiiiid',
+        'Iiiiiiiiiidddd',
+    ], CARD_KEY).outline()
+
+
 def states():
     wood_blank = blank(WOOD_KEY, (0, 1, 2), ['.' * 22, '.' * 22, 'WWWWWW' + '.' * 16])
     warded_blank = blank(WARDED_KEY, (5, 6, 7), [
@@ -580,6 +669,11 @@ def states():
         'blank_wood': [key(wood_blank, 12, 5)],
         'blank_warded': [key(warded_blank, 12, 6)],
         'blank_tumbler': [key(tumbler_blank, 12, 6)],
+        'item_lock_card': [item_lock_card()],
+        'door_lock_card': [door_lock_card()],
+        'key_card': [card(CARD_ART)],
+        'blank_card': [card(BLANK_CARD_ART)],
+        'card_encoder': [card_encoder()],
     }
 
 

@@ -19,6 +19,9 @@ in `door_fittings.dm`:
   by a filed copy, clears back to the original name when empty, and can only be
   written with the pen in hand on a key the writer holds or stands beside (not
   one inside a container);
+- a key card lock gives up its card and locks with it, refuses a cut key with
+  the same code and a lockpick, opens from inside by its button, and a blank
+  key card copies the card only with a card encoder held;
 - a spring latch locks itself when the door shuts;
 - a padlock fits a crate with no tool, keeps it shut, and a crowbar on harm
   intent breaks it;
