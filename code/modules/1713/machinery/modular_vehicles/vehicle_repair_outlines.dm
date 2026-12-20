@@ -98,7 +98,6 @@
 	if (!D)
 		return panel_section("Against its sheet", notes = list("Its lines could not be drawn, so there is nothing to compare it with."))
 	var/sheet_name = D.name
-	var/width = D.width
 	qdel(D)
 	var/list/lacks = sheet_lacks_by_turf()
 	var/list/rows = list()
@@ -115,7 +114,7 @@
 			rows += list(panel_row(vehicle_outline_place(T), english_list(L), "warn"))
 		if (lacks.len > VEHICLE_OUTLINE_LINES)
 			rows += list(panel_row("And", "[lacks.len - VEHICLE_OUTLINE_LINES] more tile\s", "warn"))
-	var/list/notes = list("Compared with the [sheet_name], [width] wide. Show what's missing outlines the tiles that need work for you alone: red for missing or broken parts, amber for worn ones.")
+	var/list/notes = list("Compared with the [sheet_name]. Show what's missing outlines the tiles that need work for you alone: red for missing or broken parts, amber for worn ones.")
 	return panel_section("Against its sheet", notes = notes, rows = rows, buttons = list(panel_button("Show what's missing", "outline")))
 
 /// Returns where turf T lies on this vehicle, in words from its front.
