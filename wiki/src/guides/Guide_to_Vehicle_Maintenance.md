@@ -149,6 +149,12 @@ The vehicle must be stopped with its engine off and nobody seated, and any padlo
 
 If you don't hold the vehicle's key (or the key to its doors), the work takes three times as long, and the noise carries a long way. The locks are cut away, so the loose parts no longer need the old key.
 
+## Wrecks
+
+A frame that takes enough damage breaks, and a broken frame hit hard again is destroyed and leaves a gap. When the gaps cut a car, truck or tank in two, the part that still holds its axis stays the vehicle and the rest breaks off as a **wreck**. The wheels, engine, driver's seat and turrets on the broken-off part go with it, at the wear they had, and anyone standing on it stays where they are. A vehicle that loses its engine or driver's seat this way can't drive until you fit new ones.
+
+A wreck whose frames still fill a rectangle of at least 2 by 2 becomes a vehicle of its own, with no key: tow it away with a rope, or **Take it apart** from its axis for its parts. A smaller piece is left as loose frames, and you can set an axis on them to build them into a vehicle again. Examine a frame to see whether it broke off a vehicle.
+
 ## Planes and helicopters
 
 The Inspect window says **Ready to fly** instead of ready to drive.
