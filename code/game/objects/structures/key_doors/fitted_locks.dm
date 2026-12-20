@@ -307,6 +307,8 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return keyslot && keyslot.locked
 
 /obj/structure/simple_door/key_door/faction_door/door_locked_against(mob/M)
+	if (!membership_door()) // persistent worlds: only its fitted lock (faction_door_parity.dm)
+		return FALSE
 	return !faction_door_admits(M)
 
 // A host that already has a lock of another system takes no fitted lock.
@@ -317,6 +319,8 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		if (D.haslock || D.smart_lock_fitted || istype(D, /obj/structure/simple_door/party_train) || istype(D, /obj/structure/simple_door/blast))
 			return TRUE
 		if (istype(D, /obj/structure/simple_door/key_door/custom/jail) && !D.custom_code)
+			return FALSE
+		if (istype(D, /obj/structure/simple_door/key_door/faction_door) && !D.membership_door())
 			return FALSE
 		if (istype(D, /obj/structure/simple_door/key_door) && !istype(D, /obj/structure/simple_door/key_door/anyone))
 			return TRUE

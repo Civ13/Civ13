@@ -489,6 +489,8 @@
 	..()
 	unbuckle_mob()
 	update_icon()
+	if (!islist(hazard_known_by) && setter_name) // dug before who-knows was kept (hazard_knowledge.dm)
+		hazard_known_by = list(setter_name)
 
 /obj/structure/stone_age_trap/pit/arm()
 	update_icon()
@@ -508,6 +510,7 @@
 /// Records H as the one who dug the pit and the side they belong to.
 /obj/structure/stone_age_trap/pit/proc/dug_by(mob/living/human/H)
 	setter_name = H.real_name
+	hazard_learn(H)
 	var/side = pit_side_of(H)
 	if (side)
 		tribe = side
@@ -540,14 +543,18 @@
 	if (!tribe)
 		dug_by(user)
 	update_icon()
-	to_chat(user, SPAN_NOTICE("You hide the pit under branches and leaves.[tribe ? " Your people know where it is and won't fall in." : ""]"))
+	if (real_life_parity_world())
+		hazard_set_by(user) // hazard_knowledge.dm
+		to_chat(user, SPAN_NOTICE("You hide the pit under branches and leaves. You and anyone who watched know where it is and won't fall in."))
+	else
+		to_chat(user, SPAN_NOTICE("You hide the pit under branches and leaves.[tribe ? " Your people know where it is and won't fall in." : ""]"))
 	return TRUE
 
 /obj/structure/stone_age_trap/pit/trap_status(mob/user)
 	if (covered && !knows_pit(user))
 		return
 	if (covered)
-		to_chat(user, SPAN_NOTICE("It is your people's pit trap, hidden under branches[staked ? ", with stakes at the bottom" : ""]."))
+		to_chat(user, SPAN_NOTICE("[real_life_parity_world() ? "It is a pit trap you know of" : "It is your people's pit trap"], hidden under branches[staked ? ", with stakes at the bottom" : ""]."))
 	if (buckled_mob)
 		to_chat(user, SPAN_WARNING("[buckled_mob] is trapped in it."))
 
@@ -556,6 +563,8 @@
 	if (!ishuman(M))
 		return FALSE
 	var/mob/living/human/H = M
+	if (real_life_parity_world()) // persistent worlds: who learned it in play (hazard_knowledge.dm)
+		return hazard_known(H)
 	if (setter_name && H.answers_to_name(setter_name))
 		return TRUE
 	return tribe && pit_side_of(H) == tribe

@@ -193,7 +193,7 @@
 	if (istype(src, /obj/structure/simple_door/key_door/anyone))
 		return FALSE
 	if (istype(src, /obj/structure/simple_door/key_door/faction_door))
-		return TRUE
+		return membership_door()
 	return keyslot && keyslot.locked
 
 // Fittings change and the door comes down only while it is open or unlocked.
@@ -748,7 +748,7 @@
 		to_chat(user, SPAN_WARNING("\The [src] is locked. Unlock it before taking it down."))
 		return TRUE
 	var/material/M = door_material_datum()
-	if (istype(src, /obj/structure/simple_door/key_door/faction_door) || istype(src, /obj/structure/simple_door/blast) || !M)
+	if (membership_door() || istype(src, /obj/structure/simple_door/blast) || !M)
 		to_chat(user, SPAN_WARNING("\The [src] can't be taken down by hand."))
 		return TRUE
 	var/inner = door_inner_side()

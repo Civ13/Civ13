@@ -6,8 +6,8 @@ A lever, pull cord, pressure plate or tripwire can be tied with rope to the door
 | --- | --- | --- | --- |
 | <img src="../images/Lever.png"> Lever | 3 wood | Basic Toolmaking | Throw it to open what it is tied to; throw it back to shut it again |
 | <img src="../images/Pull_cord.png"> Pull cord | 1 rope | Basic Toolmaking | Each pull opens what is shut and shuts what is open |
-| <img src="../images/Pressure_plate.png"> Pressure plate | 3 stone | Field Defenses | Gives one pull when a stranger or a large animal steps on it |
-| Tripwire alarm | 2 tin | Basic Toolmaking | Rattles, and gives one pull, when a stranger walks through |
+| <img src="../images/Pressure_plate.png"> Pressure plate | 3 stone | Field Defenses | Gives one pull when someone who doesn't know it is there, or a large animal, steps on it |
+| Tripwire alarm | 2 tin | Basic Toolmaking | Rattles, and gives one pull, when someone who doesn't know it is there walks through |
 | <img src="../images/Rock_drop.png"> Rock drop | 6 stone | Field Defenses | Drops stones on whoever stands under it when pulled |
 | <img src="../images/Pulley_block.png"> Pulley block | 3 wood | Resource Processing | Lets the cords of a trigger beside it reach one level up or down |
 
@@ -40,7 +40,9 @@ To take a cord off, use rope on the trigger again and pick **Cut the cord**; you
 
 ## Pressure plates
 
-Hold the pressure plate and use it in your hand to set it into the ground where you stand. The plate remembers who set it: you and your own people (your civilization, or your side on a battle map) can walk over it safely. Anyone else, and any medium or large animal, sets it off.
+Hold the pressure plate and use it in your hand to set it into the ground where you stand. On the persistent worlds, only people who know where it is step around it: you, anyone awake who saw you set it, anyone who looked it over from beside it, and anyone you show it to. To show someone, point at it (**Point To**, or Shift+middle-click) while they can see you. Being in your faction doesn't help them. Anyone else, and any medium or large animal, sets it off. On a battle map, you and your side walk over it safely.
+
+A tripwire works the same way: whoever knows it is there steps over it quietly.
 
 Click a set plate with an empty hand to prise it back up. Any cords on it come back as rope.
 

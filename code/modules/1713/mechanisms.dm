@@ -35,7 +35,8 @@
 /proc/mechanism_actuatable(atom/A)
 	if (istype(A, /obj/structure/simple_door))
 		// Doors with keypads, key slots or faction locks keep their own rules.
-		return !istype(A, /obj/structure/simple_door/key_door) || istype(A, /obj/structure/simple_door/key_door/anyone)
+		var/obj/structure/simple_door/D = A
+		return !istype(A, /obj/structure/simple_door/key_door) || istype(A, /obj/structure/simple_door/key_door/anyone) || (istype(A, /obj/structure/simple_door/key_door/faction_door) && !D.membership_door())
 	return istype(A, /obj/structure/castle_trapdoor) || istype(A, /obj/structure/castle_winch) || istype(A, /obj/structure/bell) || istype(A, /obj/structure/rock_drop) || istype(A, /obj/structure/workshop_machine/transmission/line_shaft/clutch) || istype(A, /obj/structure/workshop_machine/mover/counterweight) || istype(A, /obj/structure/workshop_machine/mover/windmill) || istype(A, /obj/structure/mechanism_relay) || istype(A, /obj/item/circuit_shell/mechanism_port) || istype(A, /obj/structure/workshop_machine/hopper) || istype(A, /obj/structure/sluice_gate)
 
 // The first thing on T a cord can work, or null.
@@ -336,6 +337,8 @@
 /obj/structure/mechanism/examine(mob/user, distance)
 	..(user, distance)
 	mechanism_links_examine(src, user)
+	if (istype(src, /obj/structure/mechanism/pressure_plate) && real_life_parity_world())
+		hazard_examined(user) // hazard_knowledge.dm
 
 /obj/structure/mechanism/attackby(obj/item/I, mob/living/human/user)
 	if (istype(I, /obj/item/stack/material/rope) && istype(user))
@@ -395,7 +398,7 @@
 // Pressure plate: a stranger, or a large animal, stepping on it pulls once.
 /obj/structure/mechanism/pressure_plate
 	name = "pressure plate"
-	desc = "A flat stone set flush into the ground on a pivot. Tie cords from it with rope; anyone outside the setter's people, or a large animal, stepping on it gives every cord one pull."
+	desc = "A flat stone set flush into the ground on a pivot. Tie cords from it with rope; anyone who doesn't know it is there, or a large animal, stepping on it gives every cord one pull."
 	icon_state = "pressure_plate"
 	base_state = "pressure_plate"
 	layer = 2.1
@@ -410,9 +413,13 @@
 	owner_civilization = H.civilization
 	owner_faction = H.faction_text
 
-// The setter and their people (civilization, or side on a team map) step on it safely.
-/// Returns TRUE when H counts as a friend of the plate's owner and will not set it off.
+// The setter and their people (civilization, or side on a team map) step on it
+// safely on a round map. On a persistent world only those who know where it
+// is step around it (hazard_knowledge.dm).
+/// Returns TRUE when H steps around the plate rather than on it.
 /obj/structure/mechanism/pressure_plate/proc/is_friend(mob/living/human/H)
+	if (real_life_parity_world())
+		return hazard_known(H)
 	if (owner_name && H.real_name == owner_name)
 		return TRUE
 	if (owner_civilization && owner_civilization != "none" && H.civilization == owner_civilization)
@@ -454,7 +461,7 @@
 // Set from the hand so it knows whose people may cross it.
 /obj/item/mechanism_kit/pressure_plate
 	name = "pressure plate"
-	desc = "A flat stone slab and pivot. Use it in hand to set it into the ground where you stand; your own people can then step on it safely."
+	desc = "A flat stone slab and pivot. Use it in hand to set it into the ground where you stand; whoever knows where it is can step around it."
 	icon = 'icons/obj/mechanisms.dmi'
 	icon_state = "pressure_plate"
 	w_class = ITEM_SIZE_NORMAL
@@ -470,7 +477,8 @@
 		return
 	var/obj/structure/mechanism/pressure_plate/P = new(T)
 	P.set_owner(user)
-	user.visible_message(SPAN_NOTICE("[user] sets a stone slab into the ground."), SPAN_NOTICE("You set the pressure plate. Your own people can step on it safely; tie cords from it with rope."))
+	P.hazard_set_by(user)
+	user.visible_message(SPAN_NOTICE("[user] sets a stone slab into the ground."), SPAN_NOTICE(real_life_parity_world() ? "You set the pressure plate. You and anyone who watched know to step around it; tie cords from it with rope." : "You set the pressure plate. Your own people can step on it safely; tie cords from it with rope."))
 	qdel(src)
 
 // Tripwire alarms also pull any cords tied to them (cmss13_gear.dm).
@@ -480,6 +488,8 @@
 /obj/structure/tripwire_alarm/examine(mob/user, distance)
 	..(user, distance)
 	mechanism_links_examine(src, user)
+	if (real_life_parity_world())
+		hazard_examined(user) // hazard_knowledge.dm
 
 /obj/structure/tripwire_alarm/attackby(obj/item/I, mob/living/human/user)
 	if (istype(I, /obj/item/stack/material/rope) && istype(user))

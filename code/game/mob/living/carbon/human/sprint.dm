@@ -209,7 +209,7 @@
 		return FALSE
 	if (istype(src, /obj/structure/simple_door/key_door))
 		var/obj/structure/simple_door/key_door/K = src
-		if (!K.door_takes_kick_damage() || istype(K, /obj/structure/simple_door/key_door/faction_door))
+		if (!K.door_takes_kick_damage() || K.membership_door())
 			return FALSE
 	return !isnull(health)
 

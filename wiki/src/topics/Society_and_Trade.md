@@ -23,7 +23,7 @@ Living with other people: talking to them, belonging to a people and a faith, tr
     - **[Blacksmith](../Blacksmith.md)**: Forge weapons, armor and tools for the colony.
 - **[the Discord Bot](../guides/Guide_to_the_Discord_Bot.md)**: Check your characters, work boards and letters from Discord.
 - **[Knowing People](../guides/Guide_to_Knowing_People.md)**: Names, faces and masks, introductions, pointing things out and the evidence display.
-- **[Friends and Grudges](../guides/Guide_to_Friends_and_Grudges.md)**: How friendships, grudges and marriage grow from talking, and how they move your mood.
+- **[Friends and Grudges](../guides/Guide_to_Friends_and_Grudges.md)**: How friendships and grudges grow from talking, and how they move your mood.
 <!-- /nav -->
 
 Related: [Civilizations & Nomads](../gamemodes/Civilizations_and_Nomads.md) for factions, [Chat Window & Tabs](../guides/Guide_to_Chat.md) and [Colony Building](../gamemodes/Colony_Building.md).

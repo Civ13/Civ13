@@ -169,16 +169,8 @@
 		relationship_chat(D, E)
 	rel_check(D.relationship_words(token_e) != "grudge", "friends do not fall out")
 
-	// Marriage takes kindred spirits who are both unmarried.
-	rel_check(istext(relationship_can_marry(A, B)), "friends cannot marry yet")
+	// A death: friends grieve by closeness; a grudge feels a small turn.
 	A.relationship_entry(token_b)["b"] = BOND_KINDRED
-	B.relationship_entry(token_a)["b"] = BOND_KINDRED
-	rel_check(relationship_can_marry(A, B) == TRUE, "kindred spirits can marry")
-	relationship_marry(A, B)
-	rel_check(A.relationship_words(token_b) == "spouse" && B.spouse_token() == token_a, "married they are spouses")
-	rel_check(istext(relationship_can_marry(A, D)), "a married character cannot marry again")
-
-	// A death: the spouse grieves most and becomes a late spouse; a grudge feels a small turn.
 	var/mob/living/human/G = new(locate(4,4,1))
 	G.relationship_entry(token_b, TRUE)["b"] = BOND_FRIEND
 	E.relationships = list()
@@ -186,10 +178,9 @@
 	var/grudge_mood = E.mood
 	B.stat = DEAD
 	B.relationship_on_death()
-	rel_check(A.relationship_words(token_b) == "late spouse" && !A.spouse_token(), "a widow keeps a late spouse and may marry again")
 	parts = list()
 	A.relationship_mood_parts(parts)
-	rel_check(parts["grieving"] == -8, "a spouse grieves most ([parts["grieving"]])")
+	rel_check(parts["grieving"] == -5, "a kindred spirit grieves most ([parts["grieving"]])")
 	parts = list()
 	G.relationship_mood_parts(parts)
 	rel_check(parts["grieving"] == -3, "a friend grieves ([parts["grieving"]])")
@@ -204,9 +195,9 @@
 	A.relationships_travel_pack(P)
 	var/mob/living/human/F = new(locate(7,5,1))
 	F.relationships_travel_restore(P)
-	rel_check(F.relationship_words(token_b) == "late spouse" && F.bond_with(token_b) == BOND_KINDRED, "relationships travel ([F.relationship_words(token_b)])")
+	rel_check(F.relationship_words(token_b) == "kindred spirit" && F.bond_with(token_b) == BOND_KINDRED, "relationships travel ([F.relationship_words(token_b)])")
 	F.relationships_travel_restore(list("relationships" = list("not a token!" = list("b" = 5), "abcdefgh12" = "junk", "abcdefgh34" = list("b" = 99999, "s" = 7))))
-	rel_check(F.relationships.len == 1 && F.bond_with("abcdefgh34") == BOND_MAX && F.relationships["abcdefgh34"]["s"] == 1, "junk is cleaned on arrival")
+	rel_check(F.relationships.len == 1 && F.bond_with("abcdefgh34") == BOND_MAX && isnull(F.relationships["abcdefgh34"]["s"]), "junk is cleaned on arrival")
 	F.relationships_travel_restore(list("relationships" = "junk"))
 	rel_check(isnull(F.relationships), "a malformed list is dropped")
 

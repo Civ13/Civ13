@@ -1,6 +1,6 @@
 # Relationships
 
-Design notes for friendships, grudges and marriage on human characters,
+Design notes for friendships and grudges on human characters,
 ported from Pocket Stronghold 13's Dwarf Fortress relationships (PS13 #92 and
 #130) the same way needs and focus came over in #9921. Player guidance is the
 wiki's `guides/Guide_to_Friends_and_Grudges.md`; this file records the rules
@@ -13,8 +13,7 @@ PS13 keeps one fortress-wide table keyed by real name. Civ13 has many regions
 and masked names, so each character keeps their own side in
 `relationships`, keyed by the hidden identity token (`recognition.dm`):
 
-- `"b"` bond 0..`BOND_MAX` (400); `"g"` grudge; `"s"` spouse; `"ls"` late
-  spouse; `"n"` the name or look they were last talked to under; `"gu"`/`"gw"`
+- `"b"` bond 0..`BOND_MAX` (400); `"g"` grudge; `"n"` the name or look they were last talked to under; `"gu"`/`"gw"`
   grief until (recognition minutes) and its weight.
 - Saved with the body by the generic var save; region travel packs a cleaned
   copy beside the recognition memory (`relationships_travel_pack/restore`).
@@ -55,14 +54,16 @@ never fall out. A grudge is permanent: talking still meets company but costs
 
 ## Mood (PS13 #92)
 
-- Friends nearby: a friend or better, or spouse, awake within 3 tiles adds the
+- Friends nearby: a friend or better, awake within 3 tiles adds the
   resting condition "friends nearby" (+3), like animal company.
 - Grief: on `death()` every living human in this world with an entry for the
-  dead grieves: spouse -16 now and -8 resting for 40 minutes; close friend or
-  kindred -10/-5 for 20; friend -6/-3 for 20; grudge -2 now. A spouse becomes a
-  late spouse so the widow can remarry. People in other regions are not told.
-- Marriage: kindred spirits on both sides, both unmarried, within 3 tiles; the
-  other player must say yes. +10 mood each.
+  dead grieves for 20 minutes: close friend or kindred -10 at once and -5
+  resting; friend -6/-3; grudge -2 at once. People in other regions are not
+  told.
 
-Out of scope: pet grief (Civ13 tame animals have no owner bond yet), lovers,
+There is no marriage, so nothing here invites erotic roleplay. PS13's spouse
+tier was removed after #9957; any saved `"s"`/`"ls"`
+flag is dropped by `relationships_clean()` on travel.
+
+Out of scope: romance, pet grief (Civ13 tame animals have no owner bond yet),
 children and family, forgetting acquaintances, NPC or Ada initiated chat.
