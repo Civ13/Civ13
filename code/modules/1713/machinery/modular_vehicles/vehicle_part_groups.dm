@@ -169,6 +169,17 @@
 		if (S.vehicle_group_apply(pair[2], stateful ? !any_on : null))
 			.++
 
+/// Turns every part in group name on (TRUE) or off (FALSE); parts with no on or off are worked when on is TRUE. Returns the number that moved.
+/obj/structure/vehicleparts/axis/proc/vehicle_group_set(name, on)
+	. = 0
+	for (var/list/pair in vehicle_group_members(name))
+		var/obj/structure/S = pair[1]
+		if (isnull(S.vehicle_group_state(pair[2])))
+			if (on && S.vehicle_group_apply(pair[2], null))
+				.++
+		else if (S.vehicle_group_apply(pair[2], on ? TRUE : FALSE))
+			.++
+
 // ---- the lever board -------------------------------------------------------------------
 
 /obj/structure/vehicle_lever_board
@@ -201,7 +212,8 @@
 		options += list(picker_option("Throw: [name]", "Works [members.len] part\s.", src, null, FALSE, "work:[name]"))
 	options += list(picker_option("Set up a group", "Add parts aboard to a lever, or take them off it.", src, null, FALSE, "setup"))
 	options += list(picker_option("Seat buttons", "Choose which levers a seat's occupant gets a button for.", /obj/structure/bed/chair, null, FALSE, "seats"))
-	var/choice = pick_option(user, "Which lever?", "Lever board", options)
+	options += panel_options(A)
+	var/choice = pick_option(user, "Which lever?", "[name]", options)
 	if (!choice || QDELETED(src) || !Adjacent(user) || user.incapacitated() || vehicle_axis_at(get_turf(src)) != A)
 		return
 	if (choice == "setup")
@@ -210,6 +222,17 @@
 		lever_board_seats(A, user)
 	else if (copytext(choice, 1, 6) == "work:")
 		throw_group(A, copytext(choice, 6), user)
+	else
+		panel_choice(A, choice, user)
+
+// Panels built on the lever board (vehicle_panels.dm) add their own entries.
+/// Returns extra picker rows this panel offers on vehicle A.
+/obj/structure/vehicle_lever_board/proc/panel_options(obj/structure/vehicleparts/axis/A)
+	return list()
+
+/// Handles a picked extra row of this panel.
+/obj/structure/vehicle_lever_board/proc/panel_choice(obj/structure/vehicleparts/axis/A, choice, mob/user)
+	return
 
 /// Has user throw the lever for group name on vehicle A. Returns the number of parts that moved.
 /obj/structure/vehicle_lever_board/proc/throw_group(obj/structure/vehicleparts/axis/A, name, mob/user)
