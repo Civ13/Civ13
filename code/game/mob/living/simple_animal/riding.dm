@@ -11,9 +11,7 @@
 /mob/living/simple_animal/New()
 	..()
 	icon_riding = "[icon_living]_riding"
-	if (can_ride)
-		layer = MOB_LAYER - 0.01
-	cover_overlay = image("icon" = icon, "icon_state" = icon_riding, "layer" = 4.15)
+	cover_overlay = image("icon" = icon, "icon_state" = icon_riding, "layer" = RIDER_LAYER + 0.01)
 	overlays.Cut()
 /mob/living/simple_animal/update_icons()
 	..()
@@ -63,6 +61,7 @@
 	H.forceMove(src.loc)
 	H.riding = TRUE
 	H.riding_mob = src
+	H.layer = RIDER_LAYER
 	src.pixel_x = src.ride_pixel_x
 	src.pixel_y = src.ride_pixel_y
 	update_icons()

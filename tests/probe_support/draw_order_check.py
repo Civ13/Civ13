@@ -144,32 +144,41 @@ def text_pictures(width, height, raw, step=4):
             i = (y * width + x) * 4
             row.append(classify(raw[i], raw[i + 1], raw[i + 2]))
         cells.append(row)
-    coloured = [(y, x) for y, row in enumerate(cells) for x, ch in enumerate(row) if ch in COLOURS]
-    if not coloured:
-        return []
-    xs = sorted({x for _, x in coloured})
-    # Split the clusters at the widest empty column gap.
-    gaps = [(xs[i + 1] - xs[i], i) for i in range(len(xs) - 1)]
-    split = max(gaps)[1] if gaps else len(xs) - 1
-    groups = [xs[:split + 1], xs[split + 1:]] if gaps else [xs]
-    pictures = []
-    for group in groups:
-        if not group:
+    coloured = {(y, x) for y, row in enumerate(cells) for x, ch in enumerate(row) if ch in COLOURS}
+    # Each cluster is one connected patch of coloured samples; specks such as window chrome are dropped.
+    regions, seen = [], set()
+    for start in sorted(coloured):
+        if start in seen:
             continue
-        x0, x1 = group[0] - 1, group[-1] + 1
-        ys = [y for y, x in coloured if x0 <= x <= x1]
-        y0, y1 = min(ys) - 1, max(ys) + 1
+        seen.add(start)
+        stack, region = [start], []
+        while stack:
+            y, x = stack.pop()
+            region.append((y, x))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    n = (y + dy, x + dx)
+                    if n in coloured and n not in seen:
+                        seen.add(n)
+                        stack.append(n)
+        if len(region) >= 50:
+            regions.append(region)
+    regions.sort(key=lambda r: (min(p[0] for p in r), min(p[1] for p in r)))
+    pictures = []
+    for region in regions:
+        y0, y1 = min(p[0] for p in region) - 1, max(p[0] for p in region) + 1
+        x0, x1 = min(p[1] for p in region) - 1, max(p[1] for p in region) + 1
+        coloured_here = region
         counts, sums = {}, {}
-        for y, x in coloured:
-            if x0 <= x <= x1:
-                letter = cells[y][x]
-                counts[letter] = counts.get(letter, 0) + 1
-                sy, sx = sums.get(letter, (0, 0))
-                sums[letter] = (sy + y, sx + x)
+        for y, x in coloured_here:
+            letter = cells[y][x]
+            counts[letter] = counts.get(letter, 0) + 1
+            sy, sx = sums.get(letter, (0, 0))
+            sums[letter] = (sy + y, sx + x)
         # Lower on the screen means a larger centre_y; a covered square shows fewer samples than a whole one.
         centres = {k: {'centre_x': round(sums[k][1] / counts[k], 1), 'centre_y': round(sums[k][0] / counts[k], 1)} for k in counts}
         pictures.append({'samples': counts, 'centres': centres,
-                         'picture': [''.join(cells[y][x0:x1 + 1]) for y in range(y0, y1 + 1)]})
+                         'picture': [''.join(cells[y][max(x0, 0):x1 + 1]) for y in range(max(y0, 0), min(y1 + 1, len(cells)))]})
     return pictures
 
 

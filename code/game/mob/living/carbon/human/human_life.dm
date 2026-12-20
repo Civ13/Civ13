@@ -211,6 +211,8 @@
 //		lying = 1
 	if (lying || stat < CONSCIOUS || prone)
 		layer = MOB_LAYER - 0.01
+	else if (riding && riding_mob)
+		layer = RIDER_LAYER
 	else
 		layer = MOB_LAYER
 
