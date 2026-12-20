@@ -155,6 +155,9 @@
 			for(var/mob/living/L in TT)
 				if (L.loc == TT && sea_wildlife_in_water(L, TT))
 					continue
+				// Nobody up on a building's storey or down in the water storeys under her is hit (vehicle_ground.dm).
+				if (vehicle_ground_leaves(L, TT, src))
+					continue
 				var/protec = FALSE
 				for (var/obj/structure/vehicleparts/frame/FRR in L.loc)
 					protec = TRUE
@@ -182,6 +185,15 @@
 								SA.crush()
 			for(var/obj/structure/O in T)
 				if (istype(O, /obj/structure/cable))
+					continue
+				// A building's upper storey over the water: her masts and upperworks can't pass under it.
+				if (ship_storey_overhead_blocks(O))
+					visible_message("<span class='warning'>\the [src] hits \the [O]!</span>","<span class='warning'>You hit \the [O]!</span>")
+					moving = FALSE
+					stopmovementloop()
+					return FALSE
+				// The water storeys under her, a diver's water and a seabed habitat, and what stands in them stay (vehicle_ground.dm).
+				if (vehicle_ground_leaves(O, T, src))
 					continue
 				var/done = FALSE
 				for (var/obj/structure/vehicleparts/frame/FM in O.loc)
@@ -216,6 +228,8 @@
 					return FALSE
 			for(var/obj/item/I in TT)
 				if (istype(I, /obj/item/connector) && I.anchored)
+					continue
+				if (vehicle_ground_leaves(I, TT, src))
 					continue
 				if ((!(I in transporting) || istype(I, /obj/item/ammo_casing)) && !istype(I, /obj/item/weapon/grenade))
 					qdel(I)
