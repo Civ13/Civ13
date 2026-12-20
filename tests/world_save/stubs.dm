@@ -496,6 +496,9 @@ var/datum/agent_control/agent_control = new
 // The full-source storey_rock_save probe tests actual face regeneration.
 /proc/rock_faces_restore_all()
 	return 0
+// The saver records the storey each movable was written on (code/modules/multiz/loft_storeys.dm); fixtures have no storeys.
+/proc/storey_of(atom/A)
+	return 0
 // Lazy references (code/datums/lazy_ref.dm): the loader registers each restored
 // entry. Fixtures that stage the real lazy_ref.dm define LAZY_REFS_INCLUDED.
 #ifndef LAZY_REFS_INCLUDED
@@ -508,6 +511,7 @@ var/datum/agent_control/agent_control = new
 	var/last_x = 0
 	var/last_y = 0
 	var/last_z = 0
+	var/last_storey = 0
 /proc/lazy_ref_guard(datum/owner, field, value)
 	return null
 /proc/lazy_ref_guard_restore_fields(datum/D, list/fields)

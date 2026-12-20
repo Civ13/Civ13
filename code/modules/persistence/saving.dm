@@ -433,7 +433,7 @@
 	saving_reference_pins += A
 	saving_references[identity] = ref
 	if(istype(A, /atom/movable))
-		saving_world_movables[A] = list("atom" = A, "z" = saving_z, "ref" = ref, "turf" = get_turf(A))
+		saving_world_movables[A] = list("atom" = A, "z" = saving_z, "ref" = ref, "turf" = get_turf(A), "storey" = storey_of(A))
 		bind_level_link(A, ref)
 	if(durable_export && istype(A, /atom/movable)) durable_export.bind_entry(A, saving_z, ref, src)
 	// A field reference past PERSISTENCE_EXPORT_DEFER_DEPTH keeps its reserved
@@ -798,7 +798,8 @@
 	if(!istype(guarded))
 		return null
 	// A target written earlier in this save without an id is found on load where its own level
-	// wrote it, not where it stands now (its level was released and it may have moved since).
+	// wrote it, on the storey it stood on then, not where it stands now (its level was released
+	// and it may have moved since).
 	var/atom/movable/written_target = target
 	var/list/previous = had_id ? null : saving_world_movables[written_target]
 	var/turf/written = previous ? previous["turf"] : null
@@ -806,6 +807,7 @@
 		guarded.last_x = written.x
 		guarded.last_y = written.y
 		guarded.last_z = written.z
+		guarded.last_storey = previous["storey"] || 0
 	return guarded
 
 // Version 3 advertises dense chunks so version-2 readers reject before import.

@@ -147,7 +147,10 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 	if (!T)
 		return null
 	var/list/found = list()
+	// Only the storey it was last seen on: a twin on another floor of the tile is not it.
 	for (var/atom/movable/A in T)
+		if (storey_of(A) != R.last_storey)
+			continue
 		if (A.type == R.target_type && !A.persistent_id)
 			found += A
 		for (var/atom/movable/held in A)
