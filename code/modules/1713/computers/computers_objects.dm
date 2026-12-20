@@ -120,6 +120,7 @@
 				map.scores[H.civilization] += value
 				map.give_stock_points(H.civilization, value)
 				aotd_pay_dollars(loc, value)
+				aotd_count_deal(H)
 				WWalert(H,"This is the real disk. The deal is done: you gain [value] dollars and [value] points.", "Real Disk")
 		else
 			playsound(get_turf(src), 'sound/machines/computer/floppydisk.ogg', 100, TRUE)

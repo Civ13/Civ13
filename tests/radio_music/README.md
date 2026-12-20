@@ -27,7 +27,10 @@ bytes. Dream Seeker and its embedded browser are outside this fixture.
 `python3 -B tests/radio_music/listen_world.py --byond-bin "$BYOND_BIN" --open-seeker`
 is a manual Dream Seeker check, not a CI suite. It builds the same isolated
 sources with `tests/radio_music/listen_world.dm`, runs DreamDaemon with
-`-safe` on 127.0.0.1 only and opens Dream Seeker on it. The world plays the
+`-safe` on 127.0.0.1 only and opens Dream Seeker through
+`tests/probe_support/client_desktop.py` (off-screen by default; add
+`--client-desktop visible` to see the window and click **Enable playback**).
+The world plays the
 CC0 calibration tones from `https://civ13.github.io/civ13-radio/` through a
 powered loudspeaker and jukebox. The **Music test** tab has **Listen to
 radio**, **Use jukebox**, **Stand away from jukebox** and restart controls.

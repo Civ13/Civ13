@@ -723,6 +723,19 @@ SUITES = {
             'code/game/turfs/turf.dm',
             'code/game/objects/farming.dm',
             'code/modules/ecology/willow_trees.dm')},
+    'real_life_parity': {'files': ('tests/real_life_parity/test_sources.py',),
+        'paths': ('tests/real_life_parity/', 'code/game/objects/structures/key_doors/faction_door_parity.dm',
+            'code/modules/1713/hazard_knowledge.dm'), 'shared_paths': (
+            'civ13.dme',
+            'code/game/objects/structures/key_doors/key_door.dm',
+            'code/game/objects/structures/key_doors/fitted_locks.dm',
+            'code/game/objects/structures/door_fittings.dm',
+            'code/game/objects/items/stacks/stack.dm',
+            'code/game/mob/living/living.dm',
+            'code/modules/1713/mechanisms.dm',
+            'code/modules/1713/cmss13_gear.dm',
+            'code/modules/1713/stone_age_traps.dm',
+            'code/modules/naval/strait_boom.dm')},
     'pointing': {'files': ('tests/pointing/test_sources.py',),
         'paths': ('tests/pointing/', 'code/game/mob/living/verbs.dm',
             'code/game/objects/effects/decals/misc.dm'), 'shared_paths': (
@@ -4250,6 +4263,8 @@ SUITES = {
                          'code/modules/1713/computers/programs.dm',
                          'code/game/objects/map_metadata/the_art_of_the_deal_week.dm',
                          'code/game/objects/map_metadata/the_art_of_the_deal_items.dm',
+                         'code/game/objects/map_metadata/the_art_of_the_deal_season.dm',
+                         'code/game/jobs/job_controller.dm',
                          'code/modules/1713/jobs/civilian.dm')},
 }
 BASELINE_SHARDS = 3
