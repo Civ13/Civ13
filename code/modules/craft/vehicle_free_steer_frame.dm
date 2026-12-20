@@ -307,6 +307,20 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		for (var/obj/structure/vehicleparts/movement/sail/S in A)
 			S.sun_mast_shadow_update()
 
+/// While A is drawn swinging round for time: a mast's shadow, which cannot swing with it, is taken off until the swing ends.
+/proc/vehicle_tilt_swinging(atom/movable/A, time)
+	var/list/masts = null
+	if (istype(A, /obj/structure/vehicleparts/movement/sail))
+		masts = list(A)
+	else if (istype(A, /obj/structure/vehicleparts/frame))
+		for (var/obj/structure/vehicleparts/movement/sail/S in A)
+			LAZYADD(masts, S)
+	for (var/obj/structure/vehicleparts/movement/sail/S in masts)
+		if (!S.sun_shadow_shown)
+			continue
+		S.sun_mast_shadow_clear()
+		addtimer(CALLBACK(S, TYPE_PROC_REF(/obj/structure/vehicleparts/movement/sail, sun_mast_shadow_update)), time + world.tick_lag)
+
 /// After a thing taken off the deck got its own transform back: an item picked up mid-tilt was put in its slot turned, so its slot scale is laid again.
 /proc/vehicle_tilt_let_go(atom/movable/A)
 	if (istype(A, /obj/item) && istype(A.loc, /mob/living/human))

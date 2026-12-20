@@ -98,7 +98,7 @@ var/global/list/turn_swing_last = null
 // body's size in tiles: a big body's arc is cut finer, so its far corners
 // keep to the circle.
 /// Animates M swinging around px, py by angle over time.
-/proc/turn_swing(atom/movable/M, px, py, angle, time, turned = FALSE, span = 0, drawn = FALSE, spin = null)
+/proc/turn_swing(atom/movable/M, px, py, angle, time, turned = FALSE, span = 0, drawn = FALSE, spin = null, cover = FALSE)
 	if (!M || !angle || time <= 0)
 		return
 	var/steps = turn_swing_steps(angle, span)
@@ -121,7 +121,12 @@ var/global/list/turn_swing_last = null
 			// A touch larger while it swings: a turn animates the matrix entries straight, which shrinks it between the ends and opens seams between floors.
 			T.Scale(VEHICLE_TILT_SEAM_SCALE)
 			// Turn() is clockwise; the arc's angles are anticlockwise. spin, when given, is how far its own picture turns.
-			T.Turn((isnull(spin) ? angle : spin) * (steps - k) / steps)
+			var/own = (isnull(spin) ? angle : spin) * (steps - k) / steps
+			T.Turn(own)
+			// A floor whose picture turns less than the arc carries it is drawn larger by the difference, so its neighbours still meet it.
+			if (cover)
+				var/off = angle * (steps - k) / steps - own
+				T.Scale(abs(cos(off)) + abs(sin(off)))
 		if (k == 0)
 			M.pixel_x = to_x
 			M.pixel_y = to_y
@@ -230,12 +235,16 @@ var/global/list/turn_swing_last = null
 			if (!turned && lean_turns_with(M))
 				turned = TRUE
 				spin = lean_from[1] - lean_to[1]
-			turn_swing(M, lean[1], lean[2], lean[3], time, turned, span, TRUE, spin)
+			turn_swing(M, lean[1], lean[2], lean[3], time, turned, span, TRUE, spin, M.turn_swing_turns())
+		else if (!turned && M.turn_swing_turns())
+			// A floor that kept its facing: its picture stays put while the arc carries it round.
+			turn_swing(M, px, py, a, time, TRUE, span, FALSE, 0, TRUE)
 		else
 			turn_swing(M, px, py, a, time, turned, span)
 		swung++
 		if (turned)
 			turned_count++
+		vehicle_tilt_swinging(M, time)
 		// A rider whose view is turned with her keeps seeing her as she swings round (naval/sea_view.dm).
 		if (ismob(M))
 			var/mob/rider = M
