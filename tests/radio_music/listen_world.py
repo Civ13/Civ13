@@ -2,8 +2,10 @@
 
 Builds tests/radio_music/listen_world.dm from the real sources with an isolated
 startup (no saves, maps, skin or ordinary login), runs DreamDaemon with -safe on
-127.0.0.1 only, and optionally opens Dream Seeker on it. The build lives in a
-temporary folder that is removed when the world stops.
+127.0.0.1 only, and optionally opens Dream Seeker on it through
+tests/probe_support/client_desktop.py (off-screen by default; pass
+--client-desktop visible to see the window and click Enable playback). The
+build lives in a temporary folder that is removed when the world stops.
 """
 import argparse
 import json
@@ -20,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from fixture_compiler_output import compiler_matches
 from fixture_global_initialization import isolate_global_initialization
+sys.path.insert(0, str(ROOT / "tests" / "probe_support"))
+import client_desktop  # noqa: E402
 
 FOLDERS = ("code", "icons", "interface", "sound", "UI", "tests", "html", "config", "maps")
 
@@ -78,11 +82,12 @@ def main():
     parser.add_argument("--minutes", type=float, default=30, help="Stop the world after this long")
     parser.add_argument("--open-seeker", action="store_true", help="Open Dream Seeker on the world")
     parser.add_argument("--compile-only", action="store_true")
+    client_desktop.add_arguments(parser)
     args = parser.parse_args()
     binaries = args.byond_bin.resolve()
     pin = json.loads((ROOT / "tools/byond/version.json").read_text())["version"]
     tmp = Path(tempfile.mkdtemp(prefix="civ13-radio-listen-"))
-    daemon = seeker = None
+    daemon = desk = None
     try:
         write_build(tmp)
         result = subprocess.run([exe(binaries, "DreamMaker"), "-max_errors", "0", "listen.dme"],
@@ -109,20 +114,23 @@ def main():
         url = f"byond://127.0.0.1:{args.port}"
         print(f"World is up. Connect Dream Seeker to {url}", flush=True)
         if args.open_seeker:
-            seeker = subprocess.Popen([exe(binaries, "DreamSeeker"), url])
+            desk = client_desktop.ClientDesktop.from_args(args)
+            desk.open()
+            desk.launch([exe(binaries, "DreamSeeker"), url])
         stop = time.time() + args.minutes * 60
         while time.time() < stop and daemon.poll() is None:
             time.sleep(5)
         print(world_log.read_text(errors="replace"), flush=True)
         return 0
     finally:
-        for process in (seeker, daemon):
-            if process and process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=15)
-                except subprocess.TimeoutExpired:
-                    process.kill()
+        if desk:
+            desk.close()
+        if daemon and daemon.poll() is None:
+            daemon.terminate()
+            try:
+                daemon.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                daemon.kill()
         for folder in FOLDERS:
             unlink_folder(tmp / folder)
         subprocess.run(["cmd", "/c", "rmdir", "/s", "/q", str(tmp)] if os.name == "nt" else ["rm", "-rf", str(tmp)])
