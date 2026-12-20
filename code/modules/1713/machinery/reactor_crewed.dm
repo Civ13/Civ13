@@ -53,7 +53,7 @@
 /obj/structure/proc/crewed_reactor()
 	return FALSE
 
-/// Returns this reactor's gauges, each list("name", "value", "unit", "warn"[, "max"]).
+/// Returns this reactor's gauges, each list("name", "value", "unit", "warn"), with "max" added where a gauge has a ceiling.
 /obj/structure/proc/crewed_reactor_gauges()
 	return list()
 
