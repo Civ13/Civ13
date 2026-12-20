@@ -20,7 +20,12 @@
 // override image of the creature's own render_target draws nothing, and so do
 // vis_contents holders under a blank override; the "*" target with a plain
 // image draws live and in depth order. The image must reset colour, alpha and
-// transform, or a tinted creature is tinted twice.
+// transform, or a tinted creature is tinted twice. A creature's overlays
+// (clothes, a rider's gear) sort at the creature's own layer, apart from the
+// image, unless that layer is FLOAT_LAYER: so a hidden creature's own layer is
+// FLOAT_LAYER and its real one is kept in creature_depth_layer_kept. Read a
+// layer that may be a creature's with creature_depth_true_layer(). Saves and
+// appearance copies (squad camera, orbit rider) undo the hiding.
 //
 // The images stay on the creature's plane, in a narrow band around MOB_LAYER
 // (CREATURE_DEPTH_STEP per row, wrapping every CREATURE_DEPTH_WRAP rows, far
@@ -46,6 +51,8 @@
 /mob/var/tmp/list/creature_depth_images = null
 /// TRUE while this mob is drawn only through depth images.
 /mob/var/tmp/creature_depth_hidden = FALSE
+/// This mob's real layer while it is hidden (its own layer is FLOAT_LAYER then).
+/mob/var/tmp/creature_depth_layer_kept = MOB_LAYER
 /// Mob = the image of it this client shows.
 /client/var/tmp/list/creature_depth_shown = null
 
@@ -60,19 +67,29 @@
 			return A.x
 	return -A.y
 
+/// Returns A's layer, the real one for a creature drawn through depth images.
+/proc/creature_depth_true_layer(atom/A)
+	if (!A)
+		return 0
+	if (ismob(A))
+		var/mob/M = A
+		if (M.creature_depth_hidden && M.layer == FLOAT_LAYER)
+			return M.creature_depth_layer_kept
+	return A.layer
+
 /// Returns the layer A's depth image takes on a screen turned to d.
 /proc/creature_depth_layer(atom/A, d)
 	var/key = ((creature_depth_key(A, d) % CREATURE_DEPTH_WRAP) + CREATURE_DEPTH_WRAP) % CREATURE_DEPTH_WRAP
-	return MOB_LAYER + (key - CREATURE_DEPTH_WRAP / 2) * CREATURE_DEPTH_STEP + (A.layer - MOB_LAYER) * CREATURE_DEPTH_SUBLAYER
+	return MOB_LAYER + (key - CREATURE_DEPTH_WRAP / 2) * CREATURE_DEPTH_STEP + (creature_depth_true_layer(A) - MOB_LAYER) * CREATURE_DEPTH_SUBLAYER
 
 /// Returns TRUE when M can be drawn through depth images.
 /proc/creature_depth_fits(mob/living/M)
 	if (QDELETED(M) || !isturf(M.loc) || M.plane != GAME_PLANE || !M.icon)
 		return FALSE
-	// Something else already draws this mob through a render target.
-	if (M.render_target && !M.creature_depth_hidden)
+	// Something else already draws this mob through a render target, or shows it to the storey above.
+	if ((M.render_target && !M.creature_depth_hidden) || M.open_air_proxy)
 		return FALSE
-	return abs(M.layer - MOB_LAYER) <= CREATURE_DEPTH_BAND
+	return abs(creature_depth_true_layer(M) - MOB_LAYER) <= CREATURE_DEPTH_BAND
 
 /// Returns how many tiles around its eye this client must cover.
 /client/proc/creature_depth_radius()
@@ -100,12 +117,22 @@
 		I.layer = want
 	return I
 
-/// Stops this mob drawing itself; only depth images show it from now on.
+/// Stops this mob drawing itself; only depth images show it from now on. Called again each pass to take up a layer game code set meanwhile.
 /mob/proc/creature_depth_hide()
+	if (layer != FLOAT_LAYER)
+		creature_depth_layer_kept = layer
+		layer = FLOAT_LAYER
 	if (creature_depth_hidden)
 		return
 	creature_depth_hidden = TRUE
 	render_target = "*creature-\ref[src]"
+
+/// Sets this mob's layer, keeping it aside while the mob is drawn through depth images. Use it for layers set every tick, so overlays don't come apart until the next pass.
+/mob/proc/creature_depth_set_layer(value)
+	if (creature_depth_hidden && layer == FLOAT_LAYER)
+		creature_depth_layer_kept = value
+	else if (layer != value)
+		layer = value
 
 /// Lets this mob draw itself again and takes its depth images off every client.
 /mob/proc/creature_depth_show()
@@ -120,6 +147,13 @@
 	if (creature_depth_hidden)
 		creature_depth_hidden = FALSE
 		render_target = null
+		if (layer == FLOAT_LAYER)
+			layer = creature_depth_layer_kept
+
+// A save keeps the creature as it draws itself; the next pass hides it again.
+/mob/before_save()
+	. = ..()
+	creature_depth_show()
 
 /// Takes every depth image off this client.
 /client/proc/creature_depth_clear()
@@ -174,9 +208,8 @@
 			if (!QDELETED(M))
 				M.creature_depth_show()
 	for (var/mob/M in near)
-		if (!hidden[M])
-			hidden[M] = TRUE
-			M.creature_depth_hide()
+		hidden[M] = TRUE
+		M.creature_depth_hide()
 	// Everyone who can see a hidden creature needs its image, north-up players too.
 	for (var/client/C in clients)
 		if (!hidden.len)

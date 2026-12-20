@@ -9,12 +9,9 @@ mirrored image that misses live changes shows up.
 For each client.dir (NORTH, EAST, SOUTH, WEST) it captures one picture per mode:
 - world: BYOND's own order (one layer sorts by world rows);
 - design: the rule of code/modules/visibility/creature_depth.dm, every creature
-  with a render_target starting with "*" (it stops drawing itself) and a plain
-  image with that render_source, layered by depth for the turn;
-- design_float: design with the hidden creature's own layer set to FLOAT_LAYER,
-  so its overlays may take the image's layer instead of the creature's;
-- design_layer: design with the creature's own layer set to the image's (only
-  possible with one player; shows whether overlays follow the creature's layer);
+  with a render_target starting with "*" (it stops drawing itself) and its own
+  layer at FLOAT_LAYER, seen through a plain image with that render_source,
+  layered by depth for the turn;
 - world_end: world again, to tell a change of colour or graphics mode over the
   run from a change made by the images.
 After each capture it clicks the middle of the map (the horse) and the world
@@ -29,7 +26,8 @@ both draw every far-side creature behind the horse; only the "*" target keeps
 animation and later changes live. The image must reset colour, alpha and
 transform or they apply twice. KEEP_TOGETHER on the hidden creature makes it
 vanish. Clicks on the image reach the creature. The creature's overlays sort
-apart from the image, at the creature's own layer.
+apart from the image, at the creature's own layer, unless that layer is
+FLOAT_LAYER: then they stay with it.
 
 Captures go to --output as <mode>-<dir>.png with summary.json. Every step runs
 in a ClientDesktop (offscreen by default), which removes the client, the server
@@ -52,7 +50,7 @@ import client_desktop  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRS = (('NORTH', 1), ('EAST', 4), ('SOUTH', 2), ('WEST', 8))
-MODES = ('world', 'design', 'design_float', 'design_layer', 'world_end')
+MODES = ('world', 'design', 'world_end')
 
 WORLD = r'''
 /world
@@ -143,7 +141,7 @@ WORLD = r'''
 // layered for their turn, north included.
 /mob/probe/proc/show_depth(d, variant)
 	clear_depth()
-	if (variant != "design" && variant != "design_float" && variant != "design_layer")
+	if (variant != "design")
 		return
 	depth_shown = list()
 	for (var/mob/animal/A in world)
@@ -154,10 +152,7 @@ WORLD = r'''
 		I.plane = A.plane
 		I.layer = depth_layer(A, d)
 		depth_shown += I
-		if (variant == "design_float")
-			A.layer = FLOAT_LAYER
-		else if (variant == "design_layer")
-			A.layer = I.layer
+		A.layer = FLOAT_LAYER
 	client.images += depth_shown
 
 /mob/probe/Login()
@@ -170,7 +165,7 @@ WORLD = r'''
 			winset(client, null, "command=\".configure graphics-hwmode on\"")
 		sleep(20)
 		text2file("[client ? winget(client, null, "hwmode") : "none"]", "ready.txt")
-		for (var/mode in list("world", "design", "design_float", "design_layer", "world_end"))
+		for (var/mode in list("world", "design", "world_end"))
 			for (var/d in list(1, 4, 2, 8))
 				while (!fexists("go_[mode]_[d].txt"))
 					sleep(2)

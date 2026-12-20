@@ -767,6 +767,8 @@
 		// Clothes, something in a hand, the facing: the mob's whole look, taken as it is now.
 		rider_look = M.appearance
 		rider_image.appearance = rider_look
+		// A creature drawn through depth images (creature_depth.dm) hides itself through its render target.
+		rider_image.render_target = null
 		rider_image.override = TRUE
 		rider_image.plane = ORBIT_POD_UPRIGHT_PLANE
 		rider_image.layer = max(M.layer, P.layer + 0.1)
