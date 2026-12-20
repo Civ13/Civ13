@@ -234,6 +234,8 @@ var/global/list/steer_drawn_axes = null
 	var/time = rate > 0 ? clamp(round(abs(angle + t0 - t1) / rate, 1), least, 40) : least
 	t1 = steer_lean_at(steer_angle() + way * rate * time)
 	time = rate > 0 ? clamp(round(abs(angle + t0 - t1) / rate, 1), least, 40) : least
+	// The lean she ends on is the one her heading reaches when this swing ends, or the view snaps by the difference once it does.
+	t1 = steer_lean_at(steer_angle() + way * rate * time)
 	steer_draw_body(t1, TRUE)
 	var/list/middle = steer_body_middle()
 	if (!middle)

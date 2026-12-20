@@ -250,7 +250,7 @@ var/global/list/turn_swing_uprights = null
 				turn_swing(M, lean[1], lean[2], lean[3], time, FALSE, span, TRUE)
 			else
 				turn_swing(M, px, py, a, time, FALSE, span)
-			turn_swing_upright(M, view_turn, time)
+			turn_swing_upright(M, view_turn, time, span)
 		else if (lean)
 			var/spin = null
 			if (!turned && lean_turns_with(M))
@@ -270,7 +270,7 @@ var/global/list/turn_swing_uprights = null
 		if (ismob(M))
 			var/mob/rider = M
 			if (rider.client)
-				rider.client.sea_view_swing(lean ? lean[3] : a, time)
+				rider.client.sea_view_swing(lean ? lean[3] : a, time, span)
 	if (lean)
 		turn_swing_last = list(lean[1], lean[2], lean[3], swung, turned_count, time)
 	else
@@ -285,14 +285,20 @@ var/global/list/turn_swing_uprights = null
 	return !isnull(was_dir) && was_dir != M.dir && vehicle_turns_with_floor(M) && turn_swing_faces(M, was_dir)
 
 /// Keeps M upright on the screen of a rider whose view swings angle degrees with her over time: its picture is turned against the view's swing and comes back as the swing ends.
-/proc/turn_swing_upright(atom/movable/M, angle, time)
+/proc/turn_swing_upright(atom/movable/M, angle, time, span = 0)
 	var/matrix/rest_t = matrix(M.transform)
 	var/matrix/T = matrix(rest_t)
 	T.Turn(angle)
 	if (turn_swing_uprights)
 		turn_swing_uprights[M] = angle
 	animate(M, transform = T, time = 0, flags = ANIMATION_PARALLEL)
-	animate(transform = rest_t, time = time)
+	// Back in the same pieces and easing as the swing, so it stays upright the whole way and does not rock.
+	var/steps = turn_swing_steps(angle, span)
+	for (var/k = 1, k <= steps, k++)
+		var/list/piece = turn_swing_piece(k, steps, time)
+		var/matrix/S = matrix(rest_t)
+		S.Turn(angle * (steps - k) / steps)
+		animate(transform = S, time = piece[1], easing = piece[2])
 
 /// TRUE for a thing drawn turned with the floor it stands on (not people, not aimed guns).
 /proc/lean_turns_with(atom/movable/M)

@@ -338,6 +338,8 @@
 		if (L.client)
 			L.client.camera_align_update()
 
+var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces their view's last swing was drawn in
+
 /// A map turn that follows the drawn tilt of the vessel underfoot.
 /datum/orbit_map_turn/sea
 	clicks = "client"
@@ -371,21 +373,33 @@
 	fit_view()
 
 /// The vessel under this client turned a quarter, angle degrees anticlockwise, and is drawn swinging round for time: the view turns its quarter at once, so the map is drawn turned back by the same and swings round with her.
-/client/proc/sea_view_swing(angle, time)
+/client/proc/sea_view_swing(angle, time, span = 0)
 	if (!angle || time <= 0 || !camera_align_applies(mob) || !camera_vehicle_at(mob))
 		return
 	camera_align_update()
 	var/datum/orbit_map_turn/sea/turn_now = orbit_map_turn
 	if (!istype(turn_now))
 		return
-	turn_now.swing(mob, angle, time, -sea_vessel_tilt(camera_vehicle_at(mob)))
+	turn_now.swing(mob, angle, time, -sea_vessel_tilt(camera_vehicle_at(mob)), span)
 
 /// Draws the map swinging round with her over time, through angle degrees anticlockwise, to end turned to degrees clockwise, for M's screen, and holds off redrawing it until the swing ends.
-/datum/orbit_map_turn/sea/proc/swing(mob/M, angle, time, end = 0)
+/// The map takes the same pieces and easing as her own swing (turn_swing_piece()), so she does not rock against the view as it turns.
+/datum/orbit_map_turn/sea/proc/swing(mob/M, angle, time, end = 0, span = 0)
 	// She is drawn where the old view showed her at first: the map starts the swing's angle back from where it ends.
 	swing_until = 0
 	draw(M, end - angle, 0)
 	draw(M, end, time)
+	var/steps = turn_swing_steps(angle, span)
+	for (var/obj/screen/P in turned)
+		for (var/k = 1, k <= steps, k++)
+			var/list/piece = turn_swing_piece(k, steps, time)
+			var/matrix/T = matrix_at(orbit_map_turn_fold(end - angle * (steps - k) / steps), pivot_x, pivot_y, back_x, back_y)
+			if (k == 1)
+				animate(P, transform = T, time = piece[1], easing = piece[2])
+			else
+				animate(transform = T, time = piece[1], easing = piece[2])
+	if (sea_view_swing_pieces)
+		sea_view_swing_pieces[M] = steps
 	swing_until = world.time + time
 	addtimer(CALLBACK(src, PROC_REF(update), 0), time + world.tick_lag)
 
