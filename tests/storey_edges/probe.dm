@@ -264,7 +264,9 @@ var/storey_edges_probe_checks = 0
 	upstairs.see_invisible = 101
 	storey_edges_probe_assert(!craft_nearby_loose_item(under, attic_plank), "loft_plank_not_ground_stock")
 	storey_edges_probe_assert(craft_nearby_loose_item(upstairs, attic_plank), "loft_plank_is_loft_stock")
-	storey_edges_probe_assert(storey_covered(attic_plank) && !storey_covered(locate(11, 10, 1)), "covered_asks_things_not_turfs")
+	storey_edges_probe_floor(locate(15, 15, 1), 1)
+	var/obj/item/stack/material/wood/porch_plank = new(locate(15, 15, 1))
+	storey_edges_probe_assert(storey_covered(porch_plank) && !storey_covered(locate(15, 15, 1)), "covered_asks_things_not_turfs")
 
 /world/New()
 	OpenPort("none")
