@@ -205,6 +205,10 @@ For possibly better explanation with a moving visual aid, take a gander at this 
 
 Wheels and tracks wear as you drive, and hits damage walls, glass, headlights and the fuel tank. **Inspect vehicle** on any frame shows every part and sets your character to mend, fit or replace it. The same window swaps a car onto a tank axis, bolts on armour plates and fits a turret or a jeep gun mount. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md).
 
+### Fuel feed
+
+A fuel transfer pump (4 steel, Combustion Engine) keeps the engine's tank topped up on the move. Set it on the vehicle's floor. When the engine's tank falls below a quarter, it fills the tank from barrels and spare fuel tanks aboard that hold a fuel the engine burns. It cannot draw from a locked barrel. Without a pump, refuel by hand as usual. Spare tanks and barrels show on the **STORES** crew display.
+
 ### Doors
 
 Tanks, trucks and cars have doors you can work by hand. Examine a vehicle to see whether its door is open, shut or locked, and who is holding it.
@@ -258,6 +262,15 @@ A vehicle that will not move by itself, with no fuel, a dead engine or a broken 
 - A vehicle takes one tow line and pulls one, so vehicles can be chained in a column. The line is gone after a server restart.
 
 Examining either vehicle tells you what it tows or what tows it. Boats tow boats the same way; aircraft cannot be towed.
+
+#### Drawbars and trailers
+
+A **drawbar** (4 wood, Wagons & Ships) couples a wagon, cart, trailer or car behind another vehicle for good. Line them up the same way as for a tow line and use the drawbar on the vehicle behind instead of a rope.
+
+- The vehicle behind follows like a towed one, but a drawbar **never snaps**. If it is blocked, the vehicle in front cannot pull away either.
+- You can **reverse in the lowest gear** while the vehicle behind is straight behind you; it is pushed back first. Straighten out after a turn before backing up.
+- The coupling **stays after a server restart**, as long as both vehicles are still parked in line.
+- **Cast Off Tow Line** uncouples it, and the drawbar drops beside the vehicle behind. Boats cannot take a drawbar.
 
 ### Half-tracks and soft ground
 

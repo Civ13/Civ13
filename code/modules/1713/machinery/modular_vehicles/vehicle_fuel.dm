@@ -42,6 +42,7 @@
 /obj/structure/vehicleparts/axis/proc/burn_drive_fuel()
 	if (drive_fuel_exempt())
 		return TRUE
+	fuel_feed() // a fuel transfer pump aboard tops up a low tank (vehicle_fuel_feed.dm)
 	return engine_pay_tile_fuel(engine, drive_fuel_per_tile())
 
 // One-tile vehicles (motorcycles, motor boats): the same, after each tile

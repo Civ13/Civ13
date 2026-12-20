@@ -37,10 +37,6 @@
 /obj/item/weapon/reagent_containers/glass/barrel/vehicle_store_kind()
 	return "barrel"
 
-// A vehicle's own fuel tank feeds her engine and reads on DRIVE, not STORES.
-/obj/item/weapon/reagent_containers/glass/barrel/fueltank/vehicle_store_kind()
-	return null
-
 /obj/structure/reagent_dispensers/vehicle_store_kind()
 	return "tank"
 
@@ -100,6 +96,9 @@
 		if (QDELETED(F) || !F.loc)
 			continue
 		for (var/obj/O in F.loc)
+			// Her engine's own tank reads on DRIVE; a reserve tank is a store.
+			if (engine && O == engine.fueltank)
+				continue
 			if (O.vehicle_store_kind() && store_aboard(O, F))
 				store_holders |= O
 	return store_holders
