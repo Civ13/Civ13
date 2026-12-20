@@ -15,8 +15,9 @@ RIDING = ROOT / 'code/game/mob/living/simple_animal/riding.dm'
 
 class MutationHooks(unittest.TestCase):
     def setter(self, declaration, argument):
+        # lazy_ref() (code/datums/lazy_ref.dm) is the saved form of following_mob.
         return project(ANIMAL.read_text(encoding='utf-8'), declaration,
-                       'src, ' + argument, {})
+                       'src, ' + argument, {'lazy_ref': lambda target: ('ref', target)})
 
     def test_following_change_invalidates_even_when_restored(self):
         set_following = self.setter('/mob/living/simple_animal/proc/npc_set_following', 'new_following')
@@ -27,6 +28,7 @@ class MutationHooks(unittest.TestCase):
         set_following(animal, replacement)
         self.assertIsNone(animal.npc_subtile_pending_intent)
         self.assertIs(animal.following_mob, replacement)
+        self.assertEqual(animal.following_ref, ('ref', replacement))
         set_following(animal, old)
         self.assertIsNone(animal.npc_subtile_pending_intent)
         self.assertIs(animal.following_mob, old)

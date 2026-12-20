@@ -182,12 +182,12 @@
 
 /obj/structure/multiz/ladder/placed/find_target()
 	var/turf/T = paired_turf()
-	target = T ? locate(/obj/structure/multiz/ladder/up/placed) in T : null
+	set_target(T ? locate(/obj/structure/multiz/ladder/up/placed) in T : null)
 	return target
 
 /obj/structure/multiz/ladder/up/placed/find_target()
 	var/turf/T = paired_turf()
-	target = T ? locate(/obj/structure/multiz/ladder/placed) in T : null
+	set_target(T ? locate(/obj/structure/multiz/ladder/placed) in T : null)
 	return target
 
 /obj/structure/multiz/ladder/placed/attack_hand(mob/user)
@@ -209,17 +209,17 @@
 // Either end comes down with the other.
 /obj/structure/multiz/ladder/placed/Destroy()
 	var/obj/structure/multiz/other = target ? target : find_target()
-	target = null
+	set_target(null)
 	if (other && !QDELETED(other))
-		other.target = null
+		other.set_target(null)
 		qdel(other)
 	return ..()
 
 /obj/structure/multiz/ladder/up/placed/Destroy()
 	var/obj/structure/multiz/other = target ? target : find_target()
-	target = null
+	set_target(null)
 	if (other && !QDELETED(other))
-		other.target = null
+		other.set_target(null)
 		qdel(other)
 	return ..()
 
@@ -326,8 +326,8 @@
 	qdel(src)
 	var/obj/structure/multiz/ladder/up/placed/bottom = new(lower)
 	var/obj/structure/multiz/ladder/placed/top = new(upper)
-	bottom.target = top
-	top.target = bottom
+	bottom.set_target(top)
+	top.set_target(bottom)
 	playsound(T, 'sound/effects/ladder.ogg', 50, TRUE, -1)
 	user.visible_message(SPAN_NOTICE("[user] stands up a ladder between the levels."), SPAN_NOTICE("You stand the ladder up. Click either end to climb it."))
 	return TRUE

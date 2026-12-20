@@ -70,6 +70,7 @@
 	var/resistance		  = FALSE	// Damage reduction
 	var/obj/origin = null
 	var/mob/living/following_mob = null
+	var/datum/lazy_ref/following_ref = null // saved form of following_mob (npc_set_following)
 
 	var/herbivore = 0 //if it eats grass of the floor (i.e. goats, cows)
 	var/granivore = 0 //if it will be attracted to crops (i.e. rabbits, mice, birds)
@@ -140,6 +141,7 @@
 /mob/living/simple_animal/proc/npc_set_following(atom/new_following)
 	if (src.following_mob != new_following)
 		src.npc_subtile_pending_intent = null
+		src.following_ref = lazy_ref(new_following) // null for a non-movable or nothing
 	src.following_mob = new_following
 
 /mob/living/simple_animal/proc/npc_set_combat_target(atom/new_target)

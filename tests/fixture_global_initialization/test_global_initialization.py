@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNNERS = (
     'ammo_casing_load', 'berry_load', 'construction_weathering_load',
     'custom_clothing_load', 'gun_icon_states', 'load_construction',
-    'roof_support_load', 'trench_save', 'vending_load',
+    'roof_support_load', 'trench_save', 'vending_load', 'lazy_refs',
 )
 MARKER = '/datum/controller/global_vars/New()\n'
 

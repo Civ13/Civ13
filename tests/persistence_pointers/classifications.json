@@ -36,8 +36,8 @@
     "field": "following_mob",
     "type": "/mob/living",
     "path": "code/game/mob/living/simple_animal/simple_animal.dm",
-    "policy": "level_link",
-    "reason": "Paid leash or command-follow is saved as-is; a followed atom on another level uses the cross-level link codec."
+    "policy": "lazy_ref",
+    "reason": "Live pointer of a paid leash or command-follow; saved as the lazy reference following_ref, which binds it again after a load wherever the followed one is."
   },
   {
     "owner": "/mob/living/simple_animal",
@@ -172,8 +172,8 @@
     "field": "target",
     "type": "/obj/structure/multiz",
     "path": "code/modules/multiz/structures.dm",
-    "policy": "level_link",
-    "reason": "Durable stair/ladder pair; the paired object on another level is restored exactly through the cross-level link codec."
+    "policy": "lazy_ref",
+    "reason": "Live pointer of a stair/ladder pair; saved as the lazy reference target_ref, which binds the exact paired object again after a load."
   },
   {
     "owner": "/datum/subtile_pull_pair",

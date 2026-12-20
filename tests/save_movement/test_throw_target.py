@@ -52,7 +52,7 @@ def saved_fields(obj, runtime):
     source = read(FUNCTIONS)
     # Native istype path literals and initial(var) are explicit engine adapters.
     body = extract(source, '/datum/proc/get_saved_vars')
-    body = re.sub(r'(?<!\w)/(?:mob|turf|obj|datum)(?:/[\w]+)*', lambda m: repr(m[0]), body)
+    body = re.sub(r'(?<!\w)/(?:mob|turf|obj|datum|atom)(?:/[\w]+)*', lambda m: repr(m[0]), body)
     body = body.replace('initial(src.vars[key])', 'initial_var(src, key)')
     projected = '/datum/proc/get_saved_vars()\n' + body + '\n'
     env = dict(list=AssocList, params2list=lambda value: [], map_storage_saved_vars='',

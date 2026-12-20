@@ -222,7 +222,9 @@ class FleeContracts(unittest.TestCase):
                              path.read_text(encoding='utf-8', errors='replace'), str(path))
         self.assertIn('"npc_subtile_flee_enabled"', self.source)
         self.assertIn('"npc_subtile_flee"', self.source)
-        self.assertIn('return key == "following_mob" || ..()', self.source)
+        # The leash is saved as a lazy reference and bound after load.
+        self.assertIn('if (key == "following_mob")\n\t\treturn TRUE', self.source)
+        self.assertIn('following_ref.bind(src, "following_mob")', self.source)
 
 
 if __name__ == '__main__':

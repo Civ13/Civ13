@@ -216,7 +216,9 @@ class FollowContracts(unittest.TestCase):
         self.assertNotRegex(follow, r'following_mob\s*=(?!=)')
         self.assertIn('"npc_subtile_follow_enabled"', self.source)
         self.assertIn('"npc_subtile_follow"', self.source)
-        self.assertIn('return key == "following_mob" || ..()', self.source)
+        # The leash is saved as a lazy reference and bound after load.
+        self.assertIn('if (key == "following_mob")\n\t\treturn TRUE', self.source)
+        self.assertIn('following_ref.bind(src, "following_mob")', self.source)
         self.assertIn('should_save = FALSE', follow)
 
     def test_pursuit_preempts_worker_without_erasing_leash(self):

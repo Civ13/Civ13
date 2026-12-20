@@ -98,7 +98,7 @@ class VendorAndLegacy(unittest.TestCase):
                                    ('/mob/living/simple_animal/proc/npc_set_combat_target', 'target_mob'),
                                    ('/mob/living/simple_animal/pet/proc/npc_set_movement_target', 'movement_target')):
             argument = 'new_following' if field == 'following_mob' else 'new_target'
-            setter = project(ANIMAL, declaration, 'src, ' + argument, {})
+            setter = project(ANIMAL, declaration, 'src, ' + argument, {'lazy_ref': lambda target: ('ref', target)})
             old, replacement = object(), object()
             actor = SimpleNamespace(**{field: old, 'npc_subtile_pending_intent': None})
             setter(actor, replacement)

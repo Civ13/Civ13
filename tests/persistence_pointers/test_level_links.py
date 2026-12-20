@@ -32,27 +32,39 @@ def read(path):
 
 class LevelLinkContracts(unittest.TestCase):
     def test_reviewed_link_fields_match_their_declared_hooks(self):
+        # Production links moved to lazy references (code/datums/lazy_ref.dm).
+        # The codec stays so saves written before that still load.
         rows = [r for r in json.loads(read('tests/persistence_pointers/classifications.json')) if r['policy'] == 'level_link']
-        self.assertEqual({(r['owner'], r['field']) for r in rows},
-                         {('/mob/living/simple_animal', 'following_mob'), ('/obj/structure/multiz', 'target')})
-        body = extract(read(NPC), '/mob/living/simple_animal/persistence_level_link_var')
-        self.assertIn('..()', body)
-        fn = project('/mob/living/simple_animal/persistence_level_link_var(key)\n' + body.replace('..()', 'parent(key)') + '\n',
-                     '/mob/living/simple_animal/persistence_level_link_var', 'key', {'parent': lambda key: False})
-        self.assertTrue(fn('following_mob'))
-        for key in ('target_mob', 'target_obj', 'origin', 'LAssailant'):
-            self.assertFalse(fn(key), key)
+        self.assertEqual(rows, [])
+        self.assertNotIn('persistence_level_link_var', read(NPC))
         multiz = read(MULTIZ)
         block = multiz[multiz.index('/obj/structure/multiz\n'):multiz.index('////LADDER////')]
-        self.assertIn('\tpersistence_level_link_var(key)\n\t\treturn key == "target" || ..()\n', block)
+        self.assertNotIn('persistence_level_link_var', block)
         # The generic default declares no link; ambiguous names stay per type.
         default = extract(read(FUNCTIONS), '/datum/proc/persistence_level_link_var')
         self.assertEqual(default.strip().splitlines()[-1].strip(), 'return FALSE')
 
-    def test_links_are_durable_not_runtime_excluded(self):
+    def test_links_are_lazy_references_bound_after_load(self):
         runtime = extract(read(NPC), '/mob/living/simple_animal/persistence_runtime_var')
-        self.assertNotIn('"following_mob"', runtime)
-        self.assertNotIn('"target"', runtime)
+        self.assertIn('if (key == "following_mob")', runtime)
+        after = extract(read(NPC), '/mob/living/simple_animal/after_load')
+        self.assertIn('following_ref.bind(src, "following_mob")', after)
+        npc = read('code/game/mob/living/simple_animal/simple_animal.dm')
+        self.assertIn('var/datum/lazy_ref/following_ref', npc)
+        setter = extract(npc, '/mob/living/simple_animal/proc/npc_set_following')
+        self.assertIn('lazy_ref(new_following)', setter)
+        multiz = read(MULTIZ)
+        block = multiz[multiz.index('/obj/structure/multiz\n'):multiz.index('////LADDER////')]
+        self.assertIn('var/datum/lazy_ref/target_ref', block)
+        self.assertIn('\tpersistence_runtime_var(key)\n\t\treturn key == "target" || ..()\n', block)
+        self.assertIn('target_ref.bind(src, "target")', block)
+        # Nothing assigns a pair's target except set_target, which keeps the reference.
+        for path in (MULTIZ, 'code/modules/multiz/edge_climbing.dm', 'code/modules/multiz/hole_ladder.dm'):
+            for line in read(path).splitlines():
+                code = line.split('//')[0]
+                if code.strip() == 'target = new_target':
+                    continue  # set_target itself
+                self.assertNotRegex(code, r'(^|[\s.])target = ', path)
 
     def test_export_keeps_the_per_level_guard_for_everything_else(self):
         saving = read(SAVING)

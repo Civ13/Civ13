@@ -496,3 +496,11 @@ var/datum/agent_control/agent_control = new
 // The full-source storey_rock_save probe tests actual face regeneration.
 /proc/rock_faces_restore_all()
 	return 0
+// Lazy references (code/datums/lazy_ref.dm): the loader registers each restored
+// entry. Fixtures that stage the real lazy_ref.dm define LAZY_REFS_INCLUDED.
+#ifndef LAZY_REFS_INCLUDED
+/proc/lazy_ref_note_restored(datum/D)
+	return
+/proc/lazy_ref_settle_waiting()
+	return
+#endif
