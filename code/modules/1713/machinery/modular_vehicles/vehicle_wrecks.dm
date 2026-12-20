@@ -11,9 +11,17 @@
 //     axis of its own and is a vehicle again: towable, saved like any other,
 //     and its owners can take it apart. A smaller or ragged one stays as
 //     loose frames.
-// Every broken-off frame remembers when it broke off (wreck_since), for decay.
+// Every broken-off frame remembers when it broke off (wreck_since). Building
+// it into a vehicle again clears that. A wreck left more than
+// WRECK_DECAY_TIME off any registered land plot (land_registry.dm) falls to
+// scrap when the world next loads: its frames become a little steel, and the
+// wheels, engine and other parts it carried are left loose. Wrecks on a
+// registered plot stay until their owners clear them.
 // Ships, aircraft and spacecraft are left to their own damage rules.
 // ============================================================
+
+#define WRECK_DECAY_TIME 6048000 // 7 days, in tenths of a second of world.realtime
+#define WRECK_SCRAP_SHEETS 2
 
 /obj/structure/vehicleparts/frame
 	var/wreck_since = 0 // world.realtime when this frame broke off a vehicle, or 0
@@ -147,6 +155,8 @@
 		qdel(W)
 		return section
 	W.wreck = TRUE
+	for (var/obj/structure/vehicleparts/frame/F in section)
+		F.wreck_since = world.realtime // assemble() clears it for a rebuilt vehicle
 	return W
 
 /// Rebuilds this vehicle's corners and layout from the frames it kept.
@@ -162,10 +172,60 @@
 	for (var/obj/O in components)
 		O.update_icon()
 
+// ---- Decay ----
+
+/obj/structure/vehicleparts/frame/after_load()
+	..()
+	wreck_decay_check()
+
+/// Returns TRUE when this wrecked frame has lain past its time off any registered plot.
+/obj/structure/vehicleparts/frame/proc/wreck_decay_due(now = world.realtime)
+	if (!wreck_since || now - wreck_since < WRECK_DECAY_TIME)
+		return FALSE
+	if (axis && !axis.wreck)
+		return FALSE
+	var/turf/T = get_turf(src)
+	if (!T)
+		return FALSE
+	return !(map && map.land_plot_at(T))
+
+/// Lets this frame, or the wreck it belongs to, fall to scrap when its time is up. Returns TRUE when it did.
+/obj/structure/vehicleparts/frame/proc/wreck_decay_check(now = world.realtime)
+	if (QDELETED(src) || !wreck_decay_due(now))
+		return FALSE
+	if (axis)
+		axis.wreck_decay()
+		return TRUE
+	wreck_to_scrap()
+	return TRUE
+
+/// Takes this wreck apart and lets every frame of it fall to scrap.
+/obj/structure/vehicleparts/axis/proc/wreck_decay()
+	if (!wreck || QDELETED(src))
+		return
+	var/list/frames = standing_frames()
+	take_apart()
+	for (var/obj/structure/vehicleparts/frame/F in frames)
+		F.wreck_to_scrap()
+	qdel(src)
+
+/// Replaces this loose frame with a little steel.
+/obj/structure/vehicleparts/frame/proc/wreck_to_scrap()
+	var/turf/T = get_turf(src)
+	if (T)
+		new /obj/item/stack/material/steel(T, WRECK_SCRAP_SHEETS)
+	axis = null
+	broken = TRUE
+	qdel(src)
+
 /// Returns plain words on a broken-off frame, or null.
 /obj/structure/vehicleparts/frame/proc/wreck_words()
 	if (!wreck_since && !(axis && axis.wreck))
 		return null
+	var/ends = (map && map.land_plot_at(get_turf(src))) ? "" : " Left off a registered plot for a week, it rusts away to scrap."
 	if (axis)
-		return "It is a section that broke off another vehicle. Tow it away, or take it apart for its parts."
-	return "It broke off a vehicle. Set an axis on it to build it into a vehicle again."
+		return "It is a section that broke off another vehicle. Tow it away, or take it apart for its parts.[ends]"
+	return "It broke off a vehicle. Set an axis on it to build it into a vehicle again.[ends]"
+
+#undef WRECK_DECAY_TIME
+#undef WRECK_SCRAP_SHEETS
