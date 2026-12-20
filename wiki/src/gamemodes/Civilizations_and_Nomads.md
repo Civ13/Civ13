@@ -325,7 +325,7 @@ You can take a new name, for a new faith, a trade, a fresh start or any other re
       - A **building permit** or **trading licence** lasts 1 to 30 days, or until revoked.
   - Papers name their holder and only work for that person, so stolen or copied papers open nothing. Examine papers to check whether they're still in force. The papers power can revoke any papers.
   - The papers power also records a **change of name** for a member standing beside them, using a blank sheet. The census lists the changes on record.
-  - Stand beside your faction's doors to set who they open for: members only, members and citizens, or members, citizens and pass holders. Papers only count when held in your hands or worn, not packed in a bag.
+  - Papers only count when held in your hands or worn, not packed in a bag. Doors don't read papers: give keys to whoever should get in, or post a guard.
   - Permits aren't required unless the papers power chooses **Require permits on our land**. That can require a **building permit** to build on the faction's registered plots, a **trading licence** to set up a market stall there, or both. Members never need one, and neither does whoever carries the plot's deed. Permits don't open border doors.
 
 #### Treaties

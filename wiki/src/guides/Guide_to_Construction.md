@@ -2165,7 +2165,7 @@ with any intent but harm. This only works from the inside, where the hinges
 are. From outside you have to break the door down. A door with no inside
 (an inner door or a gate) can be taken down from either side. You get back
 its fittings, its lock, brackets, bolt, panic bar and other features, and about three quarters of its material, less if it
-was damaged. Faction doors and blast doors can't be taken down by hand.
+was damaged. Blast doors, and faction doors in battle rounds, can't be taken down by hand.
 
 ## Windows
 

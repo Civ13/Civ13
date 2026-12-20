@@ -40,7 +40,7 @@ Unlike a [fish pen](Guide_to_Fishing.md#fish-pens), a weir needs no stocking or 
 2. Click the open ground next to you. Digging takes a while; then the pit is hidden under the branches.
 3. For a deadlier pit, uncover it and use **punji sticks** on it to plant stakes at the bottom, then cover it again with a pit cover.
 
-To anyone else a covered pit looks like a few branches on the ground. **You and your tribe know where it is and never fall in.** Anyone else who walks onto it, and any animal the size of a deer or bigger, falls in:
+To anyone else a covered pit looks like a few branches on the ground. **You, and anyone who saw you cover it or was shown it, know where it is and never fall in.** To show someone a pit, point at it while they can see you. In battle rounds your whole side knows it. Anyone else who walks onto it, and any animal the size of a deer or bigger, falls in:
 
 * A person is knocked down and hurt, and badly hurt if there are stakes. They are stuck until they climb out (resist) or someone pulls them out (click them with an empty hand).
 * An animal is stuck for a good while, which gives hunters time to reach it.
