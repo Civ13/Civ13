@@ -826,6 +826,7 @@ class AcquisitionProjection(Projection):
             map=Record(ordinal_age=5,is_node_done=lambda faction,node: node=='electricity',book_research_enabled=lambda: False),
             is_basic_crafting_recipe=lambda value: value in ('/obj/item/stack/material/rope','/obj/item/stack/material/stonebrick','/obj/structure/researchdesk'),
             reference_build_time=lambda _actor, _path, time: time,  # no book reference (subject_prototypes.dm)
+            craft_need_fetch_time=lambda *_args: 0, quantity=1,  # nothing fetched from stores aboard a vehicle (vehicle_store.dm)
             crafting_recipe_allowed=lambda actor,path: bool(actor and self.globals['map'].is_node_done(actor.civilization,self.globals['recipe_node_requirements'][path])),
             get_recipe_node_req=lambda value: self.run('/proc/get_recipe_node_req', Record(), result_path_string=value),
             # The circuits' level now lives in the skill table (recipe_skill_needs.dm).

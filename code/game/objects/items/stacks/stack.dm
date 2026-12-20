@@ -1764,7 +1764,7 @@
 
 		buildtime = reference_build_time(H, "[recipe.result_type]", round(buildtime)) // working from a book (subject_prototypes.dm)
 		// Fetching from a store aboard that is out of reach (vehicle_store.dm).
-		var/fetch_time = H ? craft_need_fetch_time(H, recipe, quantity, src) : 0
+		var/fetch_time = craft_need_fetch_time(H, recipe, quantity, src)
 		if (fetch_time)
 			buildtime += fetch_time
 			to_chat(user, SPAN_NOTICE("You fetch what you need from the stores aboard."))
