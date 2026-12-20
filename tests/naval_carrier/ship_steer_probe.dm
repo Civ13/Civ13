@@ -211,6 +211,9 @@ var/naval_runtime_error = FALSE
 	naval_check(turn_swing_last && turn_swing_last[3] == -90 + lean_before - S.steer_tilt && lean_before > 0, "coming round she swings from her old lean to her new one ([lean_before] to [S.steer_tilt], swing [turn_swing_last ? turn_swing_last[3] : null])")
 	naval_check(S.steer_swing_time > turn_swing_time(S.maxdist) && S.steer_swing_until > world.time, "the swing takes her own time to turn, longer than a square turn's ([S.steer_swing_time] ds)")
 	naval_check(S.steer_drawn && S.steer_tilt, "her new lean is drawn as the swing starts, not snapped on after it")
+	var/swing_rate = abs(S.steer_turn_way()) * 90 / max(1, S.loaded_turntimer())
+	var/lean_at_end = S.steer_lean_at(S.steer_angle() + (S.steer_turn_way() > 0 ? 1 : -1) * swing_rate * S.steer_swing_time)
+	naval_check(abs(S.steer_tilt - lean_at_end) <= 1, "her swing ends on the lean her heading reaches by then, so the view does not snap after it ([S.steer_tilt] against [lean_at_end] over [S.steer_swing_time] ds)")
 	naval_check(S.dir == EAST && !S.offset_turn && S.steer_angle() > 45 && S.steer_angle() < 70, "past 45 degrees her body makes its quarter turn at once ([S.dir], [S.steer_angle()], held [S.offset_turn])")
 	naval_check(lookout.dir == NORTH, "a lookout facing her port side still faces it after her quarter turn ([lookout.dir], aboard [(lookout in S.transporting)])")
 	var/list/look_b = drawn_before[lookout]
