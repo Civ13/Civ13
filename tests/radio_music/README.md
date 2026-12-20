@@ -23,3 +23,14 @@ MP3s are served only through a loopback HTTPS range server. It checks
 explicit opt-in, start and late join, retuning into a new window, distance
 gain, mute and stop. It reports measured browser playback positions and media response
 bytes. Dream Seeker and its embedded browser are outside this fixture.
+
+`python3 -B tests/radio_music/listen_world.py --byond-bin "$BYOND_BIN" --open-seeker`
+is a manual Dream Seeker check, not a CI suite. It builds the same isolated
+sources with `tests/radio_music/listen_world.dm`, runs DreamDaemon with
+`-safe` on 127.0.0.1 only and opens Dream Seeker on it. The world plays the
+CC0 calibration tones from `https://civ13.github.io/civ13-radio/` through a
+powered loudspeaker and jukebox. The **Music test** tab has **Listen to
+radio**, **Use jukebox**, **Stand away from jukebox** and restart controls.
+Ordinary login, preferences and the skin are left out, so the radio's panel is
+replaced by a verb that calls the same `open_receiver()`. The world stops after
+`--minutes` (default 30) and removes its temporary build.
