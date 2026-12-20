@@ -52,8 +52,13 @@
 		to_chat(user, "It holds \a [held_gun], pointed [dir2text(dir)].")
 	else
 		to_chat(user, "It is empty and points [dir2text(dir)].")
+	if (ammo_feed)
+		to_chat(user, "A belt feed is fitted to it.")
 
 /obj/structure/spring_gun/attackby(obj/item/I, mob/living/human/user)
+	// A belt feed goes on or comes off (ammo_feed.dm).
+	if (ammo_feed_fit(src, I, user))
+		return
 	if (is_tool(I, TOOL_WRENCH) && istype(user))
 		dir = turn(dir, -90)
 		playsound(get_turf(src), 'sound/items/Ratchet.ogg', 40, TRUE)

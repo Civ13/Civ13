@@ -217,6 +217,9 @@ var/naval_runtime_error = FALSE
 	naval_check(sea_vessel_tilt(FS) == 12 && sea_vessel_tilt(null) == 0, "her drawn tilt is read for the map turn ([sea_vessel_tilt(FS)])")
 	var/datum/orbit_map_turn/sea/sea_turn = new(null)
 	naval_check(sea_turn.clicks == "client" && sea_turn.centre == "middle" && !sea_turn.tell, "the sea map turn leaves clicks to the client and turns about the middle of the view")
+	// She comes about a quarter to port: the view turns its quarter at once, so the map starts turned back by it and swings round with her.
+	sea_turn.swing(null, 90, 6)
+	naval_check(sea_turn.angle == 0 && sea_turn.angle_from == -90 && sea_turn.turn_time == 6 && sea_turn.swing_until == world.time + 6, "a quarter turn draws the map from the old quarter round to the new one over her swing ([sea_turn.angle_from] to [sea_turn.angle] in [sea_turn.turn_time])")
 	sea_turn.draw(null, -sea_vessel_tilt(FS))
 	naval_check(sea_turn.angle == -12 && sea_turn.angle_now() == -12, "the map is turned back by her tilt, so her decks stay square on the screen ([sea_turn.angle])")
 	qdel(sea_turn)

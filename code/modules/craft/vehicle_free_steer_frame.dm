@@ -245,6 +245,16 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 /proc/vehicle_deck_lean(mob/M)
 	return vehicle_deck_leans ? (vehicle_deck_leans[M] || 0) : 0
 
+/// After A was drawn turned anew with the floor: what it shows that depends on how it is turned (a mast's shadow) follows.
+/proc/vehicle_tilt_turned(atom/movable/A)
+	if (istype(A, /obj/structure/vehicleparts/movement/sail))
+		var/obj/structure/vehicleparts/movement/sail/S = A
+		S.sun_mast_shadow_update()
+	else if (istype(A, /obj/structure/vehicleparts/frame))
+		// A mast fitted to a frame is drawn by the frame.
+		for (var/obj/structure/vehicleparts/movement/sail/S in A)
+			S.sun_mast_shadow_update()
+
 /// After a thing taken off the deck got its own transform back: an item picked up mid-tilt was put in its slot turned, so its slot scale is laid again.
 /proc/vehicle_tilt_let_go(atom/movable/A)
 	if (istype(A, /obj/item) && istype(A.loc, /mob/living/human))
@@ -315,6 +325,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 				M.Scale(VEHICLE_TILT_SEAM_SCALE)
 				M.Turn(tilt)
 			A.transform = M
+			vehicle_tilt_turned(A)
 		else if ((old && old.len >= 3) || (next && next.len >= 3))
 			// Engines, seats, tanks and cargo turn with the floor they stand on; people lean through posture_transform().
 			var/matrix/base = next && next.len >= 3 ? next[3] : old[3]
@@ -324,6 +335,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 			A.transform = M
 			if (!next)
 				vehicle_tilt_let_go(A)
+			vehicle_tilt_turned(A)
 	steer_tilt = tilt
 	steer_drawn = now.len ? now : null
 	if (!steer_drawn)

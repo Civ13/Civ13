@@ -306,6 +306,7 @@
 		next_shot_delay = A.firemodes[A.sel_mode].burst_delay
 	else if(istype(weapons[selected_weapon], /obj/item/weapon/gun/projectile))
 		var/obj/item/weapon/gun/projectile/G = weapons[selected_weapon]
+		ammo_feed_reload(src, G)
 		G.recoil = 1
 		G.dir = dir
 		G.Fire(locate(x + target_x, y + target_y, z),gunner)
@@ -324,6 +325,9 @@
 			fire()
 
 /obj/structure/turret/attackby(obj/item/W as obj, mob/M as mob)
+	// A belt feed goes on or comes off (ammo_feed.dm).
+	if (ammo_feed_fit(src, W, M))
+		return
 	if(weapons.len < selected_weapon)
 		return
 
