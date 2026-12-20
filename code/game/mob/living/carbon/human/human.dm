@@ -1476,6 +1476,7 @@ var/list/coefflist = list()
 		process_static_roofs() // show or hide roofs on the step, not the next Life()
 		update_directional_cover()
 		room_description_step() // room_descriptions.dm
+		water_line_step() // the water line slides over the step (water_line_slide.dm)
 	// A step turns the body; lying down it keeps showing front or back.
 	if (posture_drawn_dir && dir != posture_drawn_dir)
 		update_posture_transform()

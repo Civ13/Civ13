@@ -197,6 +197,9 @@ Please contact me on #coderbus IRC. ~Carn x
 		// Images replaced while standing in water are new and unmasked.
 		if (drowning || water_overlay)
 			apply_water_mask()
+		else if (water_slide_state)
+			// The line is still sliding off a body that has left the water (water_line_slide.dm).
+			apply_water_mask()
 		else if (water_click_padded)
 			set_water_click_area(FALSE)
 		for (var/image/I in overlays_standing)
@@ -1508,6 +1511,9 @@ var/global/list/human_face_icon_cache = list()
 		update_icons()
 
 /mob/living/human/proc/apply_water_mask()
+	// A step into, out of or between depths slides the line instead (water_line_slide.dm).
+	if (water_line_slide_apply())
+		return
 	var/icon/mask_icon = get_water_mask_icon()
 	if (mask_icon)
 		filters = null
@@ -1545,14 +1551,7 @@ var/global/list/human_face_icon_cache = list()
 
 // Highest icon-y (1 = bottom row) under the water line for each mask state.
 /mob/living/human/proc/water_click_line()
-	switch (water_mask_state())
-		if ("seashallow_over1")
-			return 8
-		if ("seashallow_over2")
-			return 14
-		if ("seashallow_over3")
-			return 21
-	return 0
+	return water_line_height(water_mask_state())
 
 // A swimmer's own left-click on the water below their waterline acts on the
 // water, as it did before the padding, so filling or drinking from the tile
