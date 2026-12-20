@@ -289,7 +289,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				var/done = FALSE
 				for (var/obj/structure/vehicleparts/frame/FM in O.loc)
 					done = TRUE
-					if (FM.axis != src)
+					// A folded wing section rides as cargo over its own frame (vehicle_joints.dm).
+					if (FM.axis != src && !(FM in transporting))
 						visible_message(SPAN_WARNING("\The [src] hits \the [O]!"),SPAN_WARNING("You hit \the [O]!"))
 						moving = FALSE
 						stopmovementloop()
@@ -441,7 +442,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		for (var/atom/movable/M in transporting)
 			if (QDELETED(M) || M.loc != origins[M])
 				continue
-			if ((istype(M, /obj/structure) || istype(M, /obj/item)) && !istype(M, /obj/structure/vehicleparts/frame) && (!istype(M, /obj/structure/vehicleparts/movement) || istype(M, /obj/structure/vehicleparts/movement/sail)) && !istype(M, /obj/structure/wild))
+			if ((istype(M, /obj/structure) || istype(M, /obj/item)) && (!istype(M, /obj/structure/vehicleparts/frame) || frame_rides_as_cargo(M)) && (!istype(M, /obj/structure/vehicleparts/movement) || istype(M, /obj/structure/vehicleparts/movement/sail)) && !istype(M, /obj/structure/wild))
 				var/obj/MO = M
 				MO.forceMove(destinations[MO])
 				if (QDELETED(MO))
@@ -625,7 +626,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				if (!istype(M, /obj/structure/sign/traffic/zebracrossing) && !istype(M, /obj/structure/sign/traffic/side) && !istype(M, /obj/structure/sign/traffic/central) && !istype(M, /obj/structure/rails) && !istype(M, /obj/structure/redmailbox) && !istype(M, /obj/structure/gate) && !istype(M, /obj/structure/lamp/lamppost_small/) && !istype(M, /obj/structure/lamp/lamp_big/alwayson) && !istype(M, /obj/structure/lamp/lamp_small/alwayson) && !istype(M, /obj/structure/billboard) && !istype(M, /obj/structure/multiz) && !istype(M, /obj/structure/vessel_lever))
 					if (istype(M, /obj/structure/vehicleparts/frame))
 						var/obj/structure/vehicleparts/frame/other = M
-						if (other.axis != src)
+						if (other.axis != src && !other.wing_folded)
 							continue
 					if (istype(M, /obj/structure/vehicleparts/movement))
 						var/obj/structure/vehicleparts/movement/other = M

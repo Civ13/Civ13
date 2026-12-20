@@ -419,6 +419,8 @@ var/global/hull_ledger_timer_off = FALSE
 	if (holes > 0)
 		// Each hole floods the compartment it opens into (hull_compartments.dm).
 		flood_holes(holes * HULL_HOLE_PER_MINUTE * seconds / 60)
+	// Breaches on her other decks, and shored ones (hull_storey_breaches.dm).
+	step_storey_breaches(seconds)
 	// What the wind does to her sails (hull_rigging.dm).
 	step_rigging(seconds)
 	// Sun and rain on her deck (hull_duties.dm).
@@ -461,6 +463,10 @@ var/global/hull_ledger_timer_off = FALSE
 	step_colours()
 	// Standing lookout counts on the duty tally (crew_life.dm).
 	tally_lookout()
+
+/// Returns the water one hole lets in per minute.
+/datum/hull_ledger/proc/hole_inflow_per_minute()
+	return HULL_HOLE_PER_MINUTE
 
 /// Returns a text description of the hull's class and bilge state.
 /datum/hull_ledger/proc/status_text()

@@ -114,24 +114,25 @@ var/wreck_runtime_error = FALSE
 
 	// Decay: a wreck past its week off any registered plot falls to scrap.
 	var/week = 6048000
+	// world.realtime is a float near 2^33, so its steps are about 100 seconds: stamp an hour past the week.
 	wreck_check(!L1.wreck_decay_check() && !QDELETED(L1), "a fresh wreck does not decay")
 	var/list/plots = map.land_state()
 	plots["Probe Faction"] = list("1" = list("Probe yard", 9, 3, 9, 3, 1, 1, 0, 0, "probe"))
-	L1.wreck_since = world.realtime - week - 10
-	L2.wreck_since = world.realtime - week - 10
+	L1.wreck_since = world.realtime - week - 36000
+	L2.wreck_since = world.realtime - week - 36000
 	var/l1_decayed = L1.wreck_decay_check()
 	wreck_check(l1_decayed && QDELETED(L1) && (locate(/obj/item/stack/material/steel) in locate(8, 3, 1)), "a loose wreck left a week off any plot rusts to steel scrap ([l1_decayed] [QDELETED(L1)] [L1.loc])")
 	wreck_check(!L2.wreck_decay_check() && isturf(L2.loc) && findtext(L2.wreck_words(), "Set an axis") && !findtext(L2.wreck_words(), "rusts"), "a wreck on a registered plot stays")
 	if (istype(wreck))
 		for (var/obj/structure/vehicleparts/frame/F in wreck_frames_of(wreck))
-			F.wreck_since = world.realtime - week - 10
+			F.wreck_since = world.realtime - week - 36000
 		wreck_check(findtext(rear.wreck_words(), "rusts away"), "a wreck off any plot warns it will rust away")
 		var/due = rear.wreck_decay_due()
 		var/rear_decayed = rear.wreck_decay_check()
 		wreck_check(rear_decayed && QDELETED(wreck) && QDELETED(rear), "a wrecked vehicle past its week falls to scrap whole ([due] [rear_decayed] [QDELETED(wreck)] [QDELETED(rear)])")
 		wreck_check(isturf(W.loc) && !W.axis, "its wheel is left loose ([W.loc] [W.axis])")
 	var/obj/structure/vehicleparts/frame/kept = wreck_frame_at(4, 7)
-	kept.wreck_since = world.realtime - week - 10
+	kept.wreck_since = world.realtime - week - 36000
 	wreck_check(!kept.wreck_decay_check() && kept.axis == A, "a frame of a working vehicle never decays")
 
 	// A boat of ship frames splits the same way, and the cut-off part floats as a wrecked boat.

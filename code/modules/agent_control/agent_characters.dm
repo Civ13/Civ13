@@ -461,6 +461,10 @@
 	C.body = M
 	C.owner_agent = A.name
 	agent_characters[M] = C
+	// Dream Seeker takes an animate_movement change a tick late, so it must be off before the first step.
+	if (ishuman(M))
+		var/mob/living/human/HB = M
+		HB.human_tile_slide_claim()
 	var/turf/at = get_turf(M)
 	audit(A, "character_spawn", "[M] ([agent_ref(M)], [M.type][job_title ? ", [job_title]" : ""]) at [at.x],[at.y],[at.z]")
 	return character_state(C)

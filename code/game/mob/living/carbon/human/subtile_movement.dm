@@ -14,6 +14,9 @@
 	var/tmp/human_subtile_glide_owned = FALSE
 	var/tmp/human_subtile_previous_glide = 0
 	var/tmp/human_subtile_applied_glide = 0
+	// Set while a clientless body draws its whole-tile steps as slides (human_tile_step_slide).
+	var/tmp/human_tile_slide_owned = FALSE
+	var/tmp/human_tile_slide_previous_movement = SLIDE_STEPS
 	var/tmp/client/human_subtile_visual_owner
 	// Start of a held-key continuation: the previous step's deadline.
 	var/tmp/human_subtile_chain_start
@@ -68,6 +71,7 @@
 /// Sets the mob's glide size to match a sub-tile move of the given duration and direction.
 /mob/living/human/proc/human_subtile_update_visuals(duration, direction, client/owner, distance = 32)
 	release_carriage_glide()
+	human_tile_slide_release()
 	if (owner && human_subtile_visual_owner && human_subtile_visual_owner != owner)
 		human_subtile_visual_owner.human_subtile_release_visuals()
 	if (!human_subtile_glide_owned)
@@ -155,15 +159,68 @@
 	human_subtile_smooth_time = time
 	human_subtile_smooth_from_x = lag_x
 	human_subtile_smooth_from_y = lag_y
-	pixel_w = round(lag_x, 0.01)
-	pixel_z = round(lag_y, 0.01)
-	// Parallel, so attack bumps, jitter and lying transforms keep running.
-	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = ANIMATION_PARALLEL)
+	// animate() sets the end values on the server at once, so pixel_w reads 0
+	// right after it: the camera takes the lag from these locals, not from the
+	// body (reading pixel_w animated the camera from 0 to 0, so the body swung
+	// around the screen centre in the real game).
+	var/draw_x = round(lag_x, 0.01)
+	var/draw_y = round(lag_y, 0.01)
+	// Each pulse replaces the last one's animation on both the body and the
+	// camera, so they run on the same timeline. Parallel sequences stacked
+	// every pulse and drew the body several pixels off the camera (measured
+	// in Dream Seeker 516.1693 with tests/human_subtile/glide_probe).
+	pixel_w = draw_x
+	pixel_z = draw_y
+	animate(src, pixel_w = 0, pixel_z = 0, time = time)
 	var/client/C = client
 	if (C && C.eye == src && !shakecamera)
-		C.pixel_w = pixel_w
-		C.pixel_z = pixel_z
-		animate(C, pixel_w = 0, pixel_z = 0, time = time, flags = ANIMATION_PARALLEL)
+		C.pixel_w = draw_x
+		C.pixel_z = draw_y
+		animate(C, pixel_w = 0, pixel_z = 0, time = time)
+
+// A whole-tile step drawn as a slide, for bodies with no client (agent and
+// NPC walking). Dream Seeker 516.1693 does not glide whole-tile steps at all
+// (measured 2026-12-20 with tests/human_subtile/glide_probe), so the body
+// jumped the tile and stood still until its next step. The body is drawn back
+// where it stood and animated forward over the step's time, as free movement
+// pulses are (human_subtile_smooth_pulse). NO_STEPS keeps the engine's own
+// one-tick jump from adding to the drawn offset.
+/// Gives back the engine step drawing the tile slide turned off, once a client drives the body.
+/mob/living/human/proc/human_tile_slide_release()
+	if (!human_tile_slide_owned)
+		return
+	human_tile_slide_owned = FALSE
+	if (animate_movement == NO_STEPS)
+		animate_movement = human_tile_slide_previous_movement
+
+/// Turns off the engine's step drawing for this clientless body. Dream Seeker applies
+/// the change a tick after it is made, so call it before the body's first step: if it
+/// arrives with that step, the engine's one-tick tween under the -32px offset draws
+/// the body jumping about 25px back.
+/mob/living/human/proc/human_tile_slide_claim()
+	if (client)
+		return
+	if (!human_tile_slide_owned)
+		human_tile_slide_previous_movement = animate_movement
+		human_tile_slide_owned = TRUE
+	animate_movement = NO_STEPS
+
+/// Draws a whole-tile step of dx, dy pixels by this clientless body as a slide over time.
+/mob/living/human/proc/human_tile_step_slide(dx, dy, time)
+	if (client || (!dx && !dy))
+		return
+	human_tile_slide_claim()
+	pixel_w = -dx
+	pixel_z = -dy
+	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	// A camera following this body (spectators, admins, film cameras) moves a
+	// whole tile per step; slide it with the body so the body stays centred.
+	for (var/client/C in clients)
+		if (C.eye != src || C.mob == src || (C.mob && C.mob.shakecamera))
+			continue
+		C.pixel_w = -dx
+		C.pixel_z = -dy
+		animate(C, pixel_w = 0, pixel_z = 0, time = time)
 
 /datum/human_subtile_pulse
 	should_save = FALSE

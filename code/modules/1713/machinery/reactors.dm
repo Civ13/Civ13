@@ -181,6 +181,10 @@
 		return 0
 	return (power + decay_heat) / sinks.len
 
+/// Returns the core temperature at which it scrams.
+/obj/structure/reactor_core/proc/scram_temp()
+	return REACTOR_SCRAM_TEMP
+
 /// Drops every control rod in at once.
 /obj/structure/reactor_core/proc/scram(reason)
 	if (rods >= 100)

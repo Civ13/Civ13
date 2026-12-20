@@ -189,6 +189,8 @@
 				at = j
 				break
 		order.Insert(at, i)
+	// Rooms an open breach lets the sea into are not blown dry (hull_storey_breaches.dm).
+	var/list/holed = storey_breached_keys()
 	// The sea in and out, then rising up the hatches.
 	for (var/i in order)
 		var/list/seg = storey_segs[i]
@@ -200,7 +202,7 @@
 				fed[i] = TRUE
 			else
 				share[i] = max(0, share[i] - SUB_STOREY_WATER_DRAIN * seconds)
-		else if (sea && share[i] > 0 && air_bank > 0)
+		else if (sea && share[i] > 0 && air_bank > 0 && !(holed && length(keys & holed)))
 			// A sealed room dived (a lock-out trunk shut again) is blown dry by her air bank.
 			var/blow = min(share[i], SUB_STOREY_WATER_BLOW * seconds)
 			var/cost = -round(-blow * keys.len * SUB_STOREY_WATER_BLOW_AIR)

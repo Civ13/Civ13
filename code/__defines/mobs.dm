@@ -108,7 +108,8 @@
 #define HUMAN_SUBTILE_GLIDE_BUFFER_MAX 8
 /// Largest drawn lag free movement smooths out; anything bigger is drawn as a jump.
 #define HUMAN_SUBTILE_SMOOTH_MAX 12
-/// Off: on live Gaia (2026-11-11) the body's offset was drawn but the camera's
-/// was not, so the body swung up to 12px around the screen centre while walking.
-/// Turn back on only after a Dream Seeker check in the real game.
-#define HUMAN_SUBTILE_SMOOTH_DRAW 0
+/// Smooths free movement pulses between server ticks (human_subtile_smooth_pulse).
+/// Live Gaia (2026-11-11) drew the body's offset but not the camera's, because
+/// the camera read the body's pixel_w after animate() had already set it to 0.
+/// Checked again in Dream Seeker 516.1693 in the real game on 2026-12-20.
+#define HUMAN_SUBTILE_SMOOTH_DRAW 1

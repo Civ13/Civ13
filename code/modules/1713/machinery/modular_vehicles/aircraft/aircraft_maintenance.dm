@@ -343,7 +343,8 @@
 		return "The [F.blade_kind()] is broken. Swap the blades on the ground."
 	if (wing_condition() <= 0)
 		return "The wings are torn through. Weld them before taking off."
-	return null
+	// A wing still folded (vehicle_joints.dm).
+	return wing_fold_refusal()
 
 /// Returns the reason H cannot swap blades B onto this section, or null.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/blade_swap_refusal(obj/item/aircraft_blades/B, mob/living/human/H)

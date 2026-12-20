@@ -67,14 +67,13 @@ var/move_runtime_error = FALSE
 	var/walk_cost = C.next_action - world.time
 	move_check(abs(walk_cost - (1 + H.get_walk_delay())) < 0.01, "walking costs movement delay plus the walk delay")
 	move_check(H.nutrition < 500 && H.water < 500, "walking costs food and water")
-	// A body with no client glides the tile over the step's time, as a player's step does.
-	move_check(abs(H.glide_size - 32 * world.tick_lag / walk_cost) < 0.01, "a clientless step glides over its delay")
+	// A body with no client draws the step as a slide; the engine jump is off.
+	move_check(H.animate_movement == NO_STEPS, "a clientless step is drawn as a slide, not an engine jump")
 	H.m_intent = "run"
 	H.velocity = 0
 	move_check(move_try(A, C, EAST) == "moved", "a running step moves")
 	var/run_cost = C.next_action - world.time
 	move_check(run_cost < walk_cost, "running is faster than walking")
-	move_check(H.glide_size > 32 * world.tick_lag / walk_cost, "a running step glides faster than a walking one")
 	move_check(H.stats["stamina"][1] < 100, "running costs stamina")
 	H.stats["stamina"][1] = 0
 	move_try(A, C, EAST)
