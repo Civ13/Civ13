@@ -53,7 +53,7 @@ var/tower_probe_power = TRUE
 	aircraft_check(length(T.tower_terrain_text()) == world.maxx * world.maxy, "the ground is sampled for the whole land")
 
 	var/list/empty = T.tower_data(null)
-	aircraft_check(!T.tower_stations().len && !length(empty["c"]) && !length(empty["m"]), "with no running radar station the picture is empty")
+	aircraft_check(!T.tower_stations().len && !length(empty["c"]) && !length(empty["m"]), "with no running radar station the picture shows no aircraft")
 
 	var/obj/structure/vehicleparts/axis/aircraft/kestrel = tower_probe_plane(10, 40, "kestrel", 12)
 	var/obj/structure/vehicleparts/axis/aircraft/ghost = tower_probe_plane(15, 25, "ghost", 9, FALSE)
@@ -125,6 +125,7 @@ var/tower_probe_power = TRUE
 	var/obj/structure/vehicleparts/axis/aircraft/osprey = tower_probe_plane(8, 42, "osprey", 13)
 	first.scope_record(first.radar_contacts())
 	aircraft_check(osprey.traffic_tower() == T && isnull(osprey.traffic_answer("land", null)) && T.tower_replies[osprey] == "request landing", "an aircraft no tower has called can still ask the one that has her on its picture")
+	aircraft_check(osprey.traffic_answer("wilco", null) && isnull(osprey.tower_answer), "an aircraft no tower has called has no call to answer")
 
 	// TRAFFIC page.
 	aircraft_check(("TRAFFIC" in kestrel.mfd_pages(null)), "the cockpit display offers the TRAFFIC page")
@@ -152,6 +153,7 @@ var/tower_probe_power = TRUE
 	T.tower_turn()
 	aircraft_check(!T.on && T.icon_state == "tower_off" && !(T in control_towers()), "the console goes dark when its power fails")
 	aircraft_check(isnull(kestrel.traffic_tower()) && kestrel.traffic_answer("wilco", null), "no tower answers once it is dark")
+	aircraft_check(isnull(kestrel.tower_call) && isnull(kestrel.mfd_traffic()["call"]), "a call from a tower that went dark leaves her page")
 	tower_probe_power = TRUE
 
 	tower_probe_clear(kestrel)

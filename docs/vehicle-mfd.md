@@ -138,11 +138,15 @@ to watch. Only the pilot at the controls, with the key, works them.
   transponder of her own; aircraft without one show only as rings while a
   running radar station has her in range and passes them on. One within 12
   tiles and 3 levels of her height is TRAFFIC NEAR, within 5 tiles and 1
-  level TRAFFIC CLOSE; both also show among the FLIGHT page's warnings. The
+  level TRAFFIC CLOSE; both also show among the FLIGHT page's warnings and
+  are reckoned from every contact, not only the 12 listed. A ring has no
+  height, so one within 12 tiles is TRAFFIC NEAR at any height and never
+  TRAFFIC CLOSE. The
   TOWER box holds the last call from a control tower console
   (`control_tower.dm`) and the pilot's answers: WILCO, UNABLE, SAY AGAIN and
-  REQ LAND (`traffic_answer()`), which go to the console that called, or to
-  one that has her on its picture.
+  REQ LAND (`traffic_answer()`). The first three answer a standing call and
+  go to the console that made it; a call stands until that console goes
+  dark. REQ LAND also goes to any console that has her on its picture.
 
   ![The TRAFFIC page with near traffic, a far jet, an unidentified aircraft and a tower call](assets/aircraft-traffic-page.png)
 

@@ -263,7 +263,7 @@
 /proc/radar_scope_script()
 	return @{"
 var cv=document.getElementById('m'),g=cv.getContext('2d'),bg=document.createElement('canvas'),veil=document.createElement('canvas'),
-W=cv.width,H=cv.height,K=V.k,R=V.r,TW=!!V.t,GS=K>=2.5?20:50,SEL=null,RW='',TAGS=[],
+W=cv.width,H=cv.height,K=V.k,R=V.r,TW=!!V.t,GS=K>=2.5?20:50,SEL=null,RW='',PSG=null,TAGS=[],
 COL={'0':'#131417',g:'#212327',f:'#1e2422',d:'#222327',s:'#26272a',n:'#2a2c31',w:'#3a4656',W:'#334052',i:'#414c58',m:'#2d2d30',l:'#3b2723',r:'#474a52'},
 OURS='#2fd16a',OTHER='#e2a63a',HEAD={1:'NORTH',2:'SOUTH',4:'EAST',8:'WEST'},TURN={1:0,4:Math.PI/2,2:Math.PI,8:-Math.PI/2};
 bg.width=W;bg.height=H;veil.width=W;veil.height=H;
@@ -340,7 +340,9 @@ for(i=0;i<D.c.length;i++){c=D.c[i];d=el('div',c[6]);d.className=(!c[8]?'u':c[5]?
 // The tower's own part: the aircraft picked, what she has filed and the calls the tower can make to her.
 function send(id){return function(){location.href='byond://?src='+REF+';call='+id+';to='+encodeURIComponent(SEL)+(RW?';rw='+encodeURIComponent(RW):'');};}
 function strips(){var n=[],i,k,s;for(i=0;i<D.i.length;i++)n.push(String(D.i[i][4]));for(i=0;i<D.r.length;i++){s='RWY '+D.r[i][5];for(k=0;k<n.length;k++)if(n[k]==s)break;if(k==n.length)n.push(s);}return n;}
-function panel(){if(!TW)return;var P=document.getElementById('twr'),c=picked(),i,d,b,s,o,n;while(P.firstChild)P.removeChild(P.firstChild);
+// Rebuilt only when what it shows changed, so a sweep does not close an open runway list or take the focus from a call button.
+function panel(){if(!TW)return;var P=document.getElementById('twr'),c=picked(),i,d,b,s,o,n,sg=c?[c[9],c[4],c[8]?String(c[8][0]):'',c[10],c[11],c[12],strips().join('|')].join('~'):'';
+if(P.firstChild&&sg===PSG)return;PSG=sg;while(P.firstChild)P.removeChild(P.firstChild);
 if(!c){SEL=null;P.appendChild(el('div','Click an aircraft on the picture or in the list to see her flight plan and call her.')).className='d';return;}
 d=el('div');d.appendChild(el('b',c[8]?c[4]+' - '+String(c[8][0]):'Unidentified aircraft'));P.appendChild(d);
 if(!c[8]){P.appendChild(el('div','She carries no transponder: the tower has no name to call her by and no flight plan from her.')).className='d';return;}

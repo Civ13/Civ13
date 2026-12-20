@@ -7,7 +7,7 @@
 // contacts of every running radar station in the land, each with the track
 // the station that has followed it longest has kept. Ground no station
 // covers is dimmed. The console sees nothing by itself: with no running
-// station its picture is empty.
+// station its picture shows the land and no aircraft.
 //
 // An aircraft with a transponder also tells the tower where she is bound:
 // the runway of her flight plan or the approach her autopilot flies. Picking
@@ -30,7 +30,7 @@
 
 /obj/structure/control_tower
 	name = "control tower console"
-	desc = "A controller's desk with a wide scope and a radio set. Wire it to a powered cable and switch it on: it shows the aircraft seen by every running radar station in the land on one picture, with where each is bound, and can call any that carries a transponder."
+	desc = "A controller's desk with a wide scope and a radio set. Wire it to a powered cable and switch it on: it shows the aircraft seen by every running radar station in the land on one picture, with the flight plan of any that carries a transponder, and can call her."
 	icon = 'icons/obj/structures/control_tower.dmi'
 	icon_state = "tower_off"
 	anchored = TRUE
@@ -44,6 +44,7 @@
 	var/tmp/list/tower_viewers // humans with the picture open
 	var/tmp/list/tower_terrain // list(terrain text, turn it was sampled on)
 	var/tmp/list/tower_replies // aircraft = the last answer her pilot gave this tower
+	var/tmp/tower_runs = 0 // times it has gone dark: a call made before then no longer stands
 
 // The consoles that are running. A proc with a static list, not a global:
 // the world's global init proc has no room for more.
@@ -349,6 +350,7 @@
 /// Closes every open picture window and forgets the answers.
 /obj/structure/control_tower/proc/tower_shut()
 	tower_replies = null
+	tower_runs++
 	if (tower_viewers)
 		for (var/mob/living/human/H in tower_viewers)
 			if (H.client)
