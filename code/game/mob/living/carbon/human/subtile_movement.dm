@@ -213,6 +213,14 @@
 	pixel_w = -dx
 	pixel_z = -dy
 	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	// A camera following this body (spectators, admins, film cameras) moves a
+	// whole tile per step; slide it with the body so the body stays centred.
+	for (var/client/C in clients)
+		if (C.eye != src || C.mob == src || (C.mob && C.mob.shakecamera))
+			continue
+		C.pixel_w = -dx
+		C.pixel_z = -dy
+		animate(C, pixel_w = 0, pixel_z = 0, time = time)
 
 /datum/human_subtile_pulse
 	should_save = FALSE
