@@ -155,15 +155,24 @@
 	human_subtile_smooth_time = time
 	human_subtile_smooth_from_x = lag_x
 	human_subtile_smooth_from_y = lag_y
-	pixel_w = round(lag_x, 0.01)
-	pixel_z = round(lag_y, 0.01)
-	// Parallel, so attack bumps, jitter and lying transforms keep running.
-	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = ANIMATION_PARALLEL)
+	// animate() sets the end values on the server at once, so pixel_w reads 0
+	// right after it: the camera takes the lag from these locals, not from the
+	// body (reading pixel_w animated the camera from 0 to 0, so the body swung
+	// around the screen centre in the real game).
+	var/draw_x = round(lag_x, 0.01)
+	var/draw_y = round(lag_y, 0.01)
+	// Each pulse replaces the last one's animation on both the body and the
+	// camera, so they run on the same timeline. Parallel sequences stacked
+	// every pulse and drew the body several pixels off the camera (measured
+	// in Dream Seeker 516.1693 with tests/human_subtile/glide_probe).
+	pixel_w = draw_x
+	pixel_z = draw_y
+	animate(src, pixel_w = 0, pixel_z = 0, time = time)
 	var/client/C = client
 	if (C && C.eye == src && !shakecamera)
-		C.pixel_w = pixel_w
-		C.pixel_z = pixel_z
-		animate(C, pixel_w = 0, pixel_z = 0, time = time, flags = ANIMATION_PARALLEL)
+		C.pixel_w = draw_x
+		C.pixel_z = draw_y
+		animate(C, pixel_w = 0, pixel_z = 0, time = time)
 
 /datum/human_subtile_pulse
 	should_save = FALSE
