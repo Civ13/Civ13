@@ -371,6 +371,9 @@
 			continue
 		seen += C[2]
 		var/list/P = ship_draught_pieces()[C[2]]
+		// Mode-only fittings are built only where the map turns them on (hull_gun.dm).
+		if (P && P["mode"] && !map_part_family_on(P["mode"]))
+			return "Her [P["name"]] is not built in this world."
 		if (!P || !P["node"])
 			continue
 		if (!map || !research_node_known(H, P["node"]))

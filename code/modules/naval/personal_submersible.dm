@@ -38,6 +38,9 @@
 #define SUBMERSIBLE_LAMP_RANGE 5
 #define SUBMERSIBLE_DOCK_RANGE 4
 #define SUBMERSIBLE_SONAR_RANGE 14
+// A ram by a large sea animal (storey_sea_predators.dm): hull points it takes, and the floor a fresh hull is knocked to.
+#define SUBMERSIBLE_RAM_DAMAGE 25
+#define SUBMERSIBLE_RAM_FLOOR 25
 // Cabin air: kPa-tiles of oxygen in a fresh cabin and in the flask.
 #define SUBMERSIBLE_CABIN_O2 21
 #define SUBMERSIBLE_CABIN_INERT 79
@@ -523,7 +526,18 @@
 		var/run = sonar_clear_run(loc, d, SUBMERSIBLE_SONAR_RANGE, min(storey_fitting, 0))
 		last_sonar[dir2text(d)] = run >= SUBMERSIBLE_SONAR_RANGE ? 0 : run + 1
 		crew_message(SPAN_NOTICE("[dir2text(d)]: [run >= SUBMERSIBLE_SONAR_RANGE ? "open water" : "rock at [run + 1] tiles"]."))
+	// Sea animals hear it (storey_sea_life.dm).
+	sea_noise(loc, SUBMERSIBLE_SONAR_RANGE, storey_fitting)
 	return TRUE
+
+/// Takes a ram from a large sea animal: a dent in the hull and a jolt for the crew.
+/obj/structure/submersible/proc/take_ram()
+	health = max(min(health, SUBMERSIBLE_RAM_FLOOR), health - SUBMERSIBLE_RAM_DAMAGE)
+	crew_message(SPAN_DANGER("Something huge slams into \the [src]! The canopy creaks. (Hull [round(health * 100 / hull_max)]%)"))
+	for (var/mob/M in crew())
+		shake_camera(M, 4, 3)
+	if (submerged() && water_zone() > depth_rating())
+		crew_message(SPAN_DANGER("The battered hull cannot take this depth. Get shallower!"))
 
 // ---- Running ----
 
@@ -699,6 +713,8 @@
 #undef SUBMERSIBLE_LAMP_RANGE
 #undef SUBMERSIBLE_DOCK_RANGE
 #undef SUBMERSIBLE_SONAR_RANGE
+#undef SUBMERSIBLE_RAM_DAMAGE
+#undef SUBMERSIBLE_RAM_FLOOR
 #undef SUBMERSIBLE_CABIN_O2
 #undef SUBMERSIBLE_CABIN_INERT
 #undef SUBMERSIBLE_FLASK

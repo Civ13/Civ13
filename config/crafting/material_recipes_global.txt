@@ -643,6 +643,7 @@ RECIPE: /material/steel/,cable drum,/obj/structure/subsea_cable_drum,25,250,1,1,
 RECIPE: /material/electronics/,interconnector station,/obj/structure/civ_generator/interconnector,40,400,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,ballast tank,/obj/structure/hull_ballast,20,250,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/electronics/,diving station,/obj/structure/hull_dive_station,30,300,1,1,spaceflight,235,0,0,8,null
+RECIPE: /material/electronics/,sonar station,/obj/structure/hull_sonar_station,25,300,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,submersible bay,/obj/structure/hull_sub_bay,30,300,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,moon pool,/obj/structure/hull_sub_bay/moon_pool,30,300,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/electronics/,orbit console,/obj/structure/orbit_console,20,200,1,1,spaceflight,235,0,0,8,null
@@ -2574,6 +2575,7 @@ RECIPE: /material/concrete/,research reactor,/obj/structure/reactor_core/researc
 RECIPE: /material/aluminium/,irradiation capsule,/obj/item/irradiation_capsule,2,100,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,compact reactor,/obj/structure/reactor_core/compact,60,900,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,naval reactor plant,/obj/structure/engine/external/steam/nuclear,80,900,1,1,production,0,0,0,8,null
+RECIPE: /material/electronics/,reactor desk,/obj/structure/reactor_desk,25,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null

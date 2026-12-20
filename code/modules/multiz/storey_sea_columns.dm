@@ -42,6 +42,10 @@
 
 /// Returns TRUE when T's water column is salt (the sea), open or frozen over.
 /proc/sea_column_salt(turf/T)
+	// A box a mapper set (storey_sea_authored.dm) says for itself.
+	var/list/A = sea_authored_at(T)
+	if (A && A[6])
+		return A[8]
 	return istype(T, /turf/floor/beach/water/deep/saltwater) || istype(T, /turf/floor/beach/water/ice/salty/deep)
 
 /// Returns TRUE when T counts as water, not land, for how far the land is: deep water, or ice that froze over deep water (so the bottom stays put as the sea freezes and thaws). Ice over shallows counts as land, as the shallows do.
@@ -91,6 +95,10 @@
 
 /// Works out the seabed storey under T with no cache: see sea_seabed_storey.
 /proc/sea_seabed_work_out(turf/T)
+	// A bottom a mapper set wins, under water or under land (storey_sea_authored.dm).
+	var/list/A = sea_authored_at(T)
+	if (A && A[6])
+		return A[6]
 	if (!sea_column_water(T))
 		return 0
 	var/distance = sea_land_distance(T)
@@ -103,9 +111,13 @@
 	seabed += round((noise - 0.5) * 2 * SEA_NOISE_STOREYS, 1)
 	return clamp(seabed, SEA_ABYSS_BOTTOM, SEA_SHELF_TOP)
 
-/// Returns TRUE when storey under T is open water: from -1 down to the seabed storey. A gallery dug there stays dry whatever the bottom works out to later.
+/// Returns TRUE when storey under T is open water: from -1 (or under an authored rock ceiling) down to the seabed storey. A gallery dug there stays dry whatever the bottom works out to later.
 /proc/sea_storey_is_water(turf/T, storey)
 	if (!isnum(storey) || storey >= 0 || rock_dug(T, storey))
+		return FALSE
+	// Rock overhead a cave a mapper set stays rock (storey_sea_authored.dm).
+	var/ceiling = sea_ceiling_storey(T)
+	if (ceiling && storey >= ceiling)
 		return FALSE
 	var/seabed = sea_seabed_storey(T)
 	return seabed && storey >= seabed

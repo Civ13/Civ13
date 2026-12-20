@@ -114,3 +114,20 @@ A **naval reactor plant** (Compact Reactors, 80 steel) is a ship's engine: a sea
 - Lower a sealed core into it, and take it out, while it is stopped.
 - It is the **EN** piece on a ship design sheet; see [Boats](Guide_to_Boats.md).
 - From 2026 it is twice as strong.
+
+Left alone, its control rods follow the turbine. Examine it to read its core temperature, on the same 0 to 100% scale as other reactors.
+
+- Its **coolant pumps** carry away the heat the turbine does not. If its compartment floods a quarter of the way up, the pumps short out and their breaker trips. Without them a hard-worked plant heats past 60% and **scrams**: the rods drop in and the turbine stops. Pump the room dry, then right-click the plant and choose **Reset Pump Breaker**. Once the core cools below 30% the scram resets and the plant can be started again.
+- Left far past scram temperature, the core **burns out**. It gives nothing until it is stopped, cooled below 15% and welded back together with a welding tool, four times over.
+
+### Reactor desk
+
+A **reactor desk** (Compact Reactors, 25 electronics, **production** section) is a reactor's control board. Cable it to power. Aboard a hull it runs the reactor plant aboard her; anywhere else it runs the nearest reactor within 7 tiles on its own floor, such as a compact reactor. On a ship design sheet it is the **RD** piece. Water in its room shorts it like the pumps: reset its breaker at the desk once the room is dry.
+
+Click the desk to read every gauge and work its keys, or choose **Reactor display** for the REACTOR window. On a naval reactor plant:
+
+- **Take the rods by hand** and **Rods in 10** / **Rods out 10** set its power yourself. With the rods out and the turbine stopped, the heat has nowhere to go but the pumps: the core runs hot and sounds an alarm to the crew at 45%. **Rods to automatic** gives them back.
+- **Stop coolant pumps** / **Start coolant pumps**, and **Reset pump breaker** after a short.
+- **Scram** drops the rods at once. With the rods in hand, a scram waits for **Reset the scram** once the core is below 30%.
+
+On a fission reactor it moves the rods 10% at a time and scrams it.
