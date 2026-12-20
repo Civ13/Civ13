@@ -44,9 +44,11 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 	return lazy_ref_store
 
 // A fresh id unique across restarts: the world's real time plus a counter.
+// Region worlds run side by side and objects travel between them, so the id
+// also carries this world's round id and a random part.
 /proc/lazy_ref_new_id()
 	lazy_ref_serial++
-	return "[num2text(world.realtime, 16)]-[world.timeofday]-[lazy_ref_serial]"
+	return "[game_id || "w"]-[num2text(world.realtime, 16)]-[world.timeofday]-[rand(1, 65535)]-[lazy_ref_serial]"
 
 /// Returns A's persistent id, giving it one first if it has none.
 /proc/persistent_id_of(atom/movable/A)
@@ -87,12 +89,30 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 
 /// Drops waiting links whose targets are neither live nor in the store. Runs when a world load ends.
 /proc/lazy_ref_settle_waiting()
-	if (!lazy_ref_waiting)
+	if (lazy_ref_waiting)
+		var/datum/unloaded_store/S = lazy_ref_unloaded_store()
+		for (var/id in lazy_ref_waiting.Copy())
+			if (!lazy_ref_live_object(id) && !S.has(id))
+				lazy_ref_waiting -= id
+	if (!lazy_ref_settle_calls)
 		return
-	var/datum/unloaded_store/S = lazy_ref_unloaded_store()
-	for (var/id in lazy_ref_waiting.Copy())
-		if (!lazy_ref_live_object(id) && !S.has(id))
-			lazy_ref_waiting -= id
+	var/list/calls = lazy_ref_settle_calls
+	lazy_ref_settle_calls = null
+	for (var/datum/D in calls)
+		if (!QDELETED(D))
+			call(D, calls[D])()
+
+// datum -> proc name, run once when the current world load ends.
+var/global/list/lazy_ref_settle_calls = null
+
+/// Runs D's proc_name once every level of the current load is in place, or now when no load is running.
+/proc/lazy_ref_after_world_load(datum/D, proc_name)
+	if (!persistence_load_holds_life())
+		call(D, proc_name)()
+		return
+	if (!lazy_ref_settle_calls)
+		lazy_ref_settle_calls = list()
+	lazy_ref_settle_calls[D] = proc_name
 
 /// Returns the live object with persistent id `id`, or null.
 /proc/lazy_ref_live_object(id)
@@ -144,6 +164,8 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 		last_storey = storey_of(A)
 	if (istype(A.loc, /atom/movable))
 		var/atom/movable/holder = A.loc
+		// Only a holder that already has an id is named: giving every
+		// container an id would add a saved field to each of them.
 		last_holder_id = holder.persistent_id
 	else
 		last_holder_id = null
@@ -196,6 +218,17 @@ var/global/datum/unloaded_store/lazy_ref_store = null
 		return call(A, proc_name)(arglist(arguments || list()))
 	var/datum/unloaded_store/S = lazy_ref_unloaded_store()
 	return S.simulate(target_id, proc_name, arguments)
+
+/// Stops keeping the bound field up to date, and stops waiting for the target.
+/datum/lazy_ref/proc/unbind()
+	bound_owner = null
+	bound_field = null
+	if (lazy_ref_waiting && target_id)
+		var/list/waiting = lazy_ref_waiting[target_id]
+		if (waiting)
+			waiting -= src
+			if (!waiting.len)
+				lazy_ref_waiting -= target_id
 
 /// Keeps the owner's variable named by field set to the live target, now or once it is loaded.
 /datum/lazy_ref/proc/bind(datum/owner, field)

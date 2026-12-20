@@ -141,6 +141,12 @@
 	top.set_target(bottom)
 	lazy_ref_check(bottom.target_ref.resolve() == top && top.target_ref.resolve() == bottom, "a ladder pair is kept as lazy references")
 
+	// A pair saved before lazy references: no target_ref, found again after load.
+	var/obj/structure/multiz/ladder/up/placed/old_bottom = new(locate(6,1,1))
+	var/obj/structure/multiz/ladder/placed/old_top = new(locate(6,1,2))
+	old_bottom.target_ref = null
+	old_top.target_ref = null
+
 	var/id_a = A.persistent_id
 	var/id_leader = leader.persistent_id
 	lazy_ref_check(id_a && id_leader && id_a != id_leader, "linked objects get distinct persistent ids")
@@ -175,6 +181,17 @@
 	bottom = locate(/obj/structure/multiz/ladder/up) in locate(4,4,1)
 	top = locate(/obj/structure/multiz/ladder) in locate(4,4,2)
 	lazy_ref_check(bottom && top && bottom.target == top && top.target == bottom, "the ladder pair binds to the restored partner on the other level")
+
+	old_bottom = locate(/obj/structure/multiz/ladder/up/placed) in locate(6,1,1)
+	old_top = locate(/obj/structure/multiz/ladder/placed) in locate(6,1,2)
+	lazy_ref_check(old_bottom && old_top && old_bottom.target == old_top && old_top.target == old_bottom && old_bottom.target_ref && old_top.target_ref, "a ladder pair saved before lazy references finds its partner after load")
+
+	// Replacing a link stops the old one from binding later.
+	var/datum/lazy_ref/old_ref = bottom.target_ref
+	old_ref.bind(bottom, "target")
+	bottom.set_target(old_top)
+	lazy_ref_check(!old_ref.bound_owner && bottom.target == old_top, "set_target drops the old binding")
+	bottom.set_target(top)
 
 	// Unloaded store: the target leaves the live world but the store keeps it.
 	var/datum/unloaded_store/lazy_ref_fixture/store = new

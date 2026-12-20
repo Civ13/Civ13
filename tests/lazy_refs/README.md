@@ -10,6 +10,8 @@ a 6x4x2 world. It checks the lazy references in `code/datums/lazy_ref.dm`:
   leaves nothing waiting once the load ends;
 - an animal leash (`following_mob`) and a ladder pair across the two levels
   (`target`) come back to the exact restored partner;
+- a ladder pair saved before lazy references (no saved link) finds its partner
+  once every level is loaded, and `set_target()` drops the old link's binding;
 - with a fixture `/datum/unloaded_store`, a target that left the world but is
   kept by the store reads as unloaded, and read, write and proc calls go to its
   saved copy; a bind waits and completes the moment the target is loaded again.
@@ -18,3 +20,5 @@ a 6x4x2 world. It checks the lazy references in `code/datums/lazy_ref.dm`:
 restored objects and must fail on the first pair. `--negative-control no-wake`
 stops waiting links from binding when their target arrives and must fail on the
 ladder whose partner loads with the later level.
+`--negative-control no-legacy-rederive` skips finding the partner of a ladder
+saved before lazy references and must fail on that pair.

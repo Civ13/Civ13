@@ -61,9 +61,21 @@
 		. = ..()
 		if (target_ref)
 			target_ref.bind(src, "target")
+		else
+			// Saved before lazy references: find the partner once both ends are in place.
+			lazy_ref_after_world_load(src, "rederive_target")
+
+	proc/rederive_target()
+		if (target_ref || target)
+			return
+		var/obj/structure/multiz/found = find_target()
+		if (!target && istype(found))
+			set_target(found)
 
 	proc/set_target(obj/structure/multiz/new_target)
 		if (new_target != target || (new_target && !target_ref))
+			if (target_ref)
+				target_ref.unbind()
 			target_ref = lazy_ref(new_target)
 		target = new_target
 		return new_target
