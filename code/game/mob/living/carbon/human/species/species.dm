@@ -221,7 +221,7 @@
 		if (prob(12))
 			to_chat(H, SPAN_DANGER("[pick(heat_discomfort_strings)]"))
 
-		if (A.location == AREA_OUTSIDE && !storey_covered(H) && weather_look_at(H) == "sandstorm")
+		if (A.location == AREA_OUTSIDE && weather_look_at(H) == "sandstorm")
 			if (prob(15))
 				to_chat(H, SPAN_DANGER("The dust abrades your exposed flesh!"))
 			for (var/i in exposed_bp)

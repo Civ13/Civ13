@@ -17339,7 +17339,7 @@
 ":dview": ["var/range = 7, var/center, var/invis_flags = FALSE", "Version of view() which ignores darkness, because BYOND doesn't have it."],
 ":dye_color_key": ["value", "Normalises a dye colour value to a lowercase text key, defaulting to white when empty."],
 ":earth_building_mix": ["obj/item/stack/material/clay/C, obj/item/stack/material/straw/S, mob/user", "Mixes a clay lump stack with straw into cob or adobe for user. Returns TRUE when it handled the click."],
-":earth_building_rained_on": ["turf/T", "Whether rain falls straight onto T."],
+":earth_building_rained_on": ["atom/A", "Whether rain falls straight onto A: a loft or balcony over it keeps it off (storey_covered only answers for things, not turfs)."],
 ":earth_pile_drop": ["turf/T, kind", "Creates a loose pile item of the given kind (dirt or sand) on turf T and returns it."],
 ":earth_pile_out": ["turf/T, mob/user, kind = \"dirt\"", "Puts earth into a wheelbarrow near user if possible, otherwise drops a pile on turf T. Returns the barrow or the pile."],
 ":earth_wall_finish_shape": ["obj/covers/W, mob/user, doorway_type, window_type", "Asks user what the finished earth wall W becomes: a wall, a doorway or a window."],

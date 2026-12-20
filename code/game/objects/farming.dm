@@ -1318,8 +1318,7 @@
 	var/area/A = get_area(loc)
 	if (!A)
 		return
-	// A loft or balcony over the bed shelters it (loft_storeys.dm).
-	var/falling = storey_covered(src) ? "" : weather_look_at(src)
+	var/falling = weather_look_at(src)
 	if (falling == "snow_storm" && !winter_hardy)
 		set_dead("frozen")
 		return
