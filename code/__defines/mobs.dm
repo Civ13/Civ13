@@ -107,9 +107,15 @@
 #define HUMAN_SUBTILE_GLIDE_BUFFER_MIN 6
 #define HUMAN_SUBTILE_GLIDE_BUFFER_MAX 8
 /// Largest drawn lag free movement smooths out; anything bigger is drawn as a jump.
-#define HUMAN_SUBTILE_SMOOTH_MAX 12
+/// At 12 a gallop (under 6 ticks a tile) went over it at tile crossings and the
+/// rider and horse lurched 7-12px; the fastest ride stays under one tile.
+#define HUMAN_SUBTILE_SMOOTH_MAX 32
 /// Smooths free movement pulses between server ticks (human_subtile_smooth_pulse).
 /// Live Gaia (2026-11-11) drew the body's offset but not the camera's, because
 /// the camera read the body's pixel_w after animate() had already set it to 0.
 /// Checked again in Dream Seeker 516.1693 in the real game on 2026-12-20.
 #define HUMAN_SUBTILE_SMOOTH_DRAW 1
+/// Ticks a clientless body's tile slide runs past its step's time, so a late next step finds it still moving (human_tile_step_slide).
+#define HUMAN_TILE_SLIDE_BUFFER 2
+/// Largest drawn lag, in pixels, a clientless body's tile slide carries into the next step.
+#define HUMAN_TILE_SLIDE_MAX 64
