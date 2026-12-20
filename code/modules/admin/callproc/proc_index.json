@@ -15404,7 +15404,7 @@
 "/obj/structure:connect_cable": ["var/mob/user, var/obj/item/stack/cable_coil/W", "user connects cable coil W to this structure's power point."],
 "/obj/structure:crewed_reactor": ["", "Returns TRUE when a reactor desk can run this."],
 "/obj/structure:crewed_reactor_controls": ["", "Returns the desk keys for this reactor now."],
-"/obj/structure:crewed_reactor_gauges": ["", "Returns this reactor's gauges, each list(\"name\", \"value\", \"unit\", \"warn\"[, \"max\"])."],
+"/obj/structure:crewed_reactor_gauges": ["", "Returns this reactor's gauges, each list(\"name\", \"value\", \"unit\", \"warn\"), with \"max\" added where a gauge has a ceiling."],
 "/obj/structure:crewed_reactor_order": ["key, mob/user", "Works desk key for user. Returns why not, or null."],
 "/obj/structure:crewed_reactor_state": ["", "Returns one word for how this reactor stands: running, shut down, scrammed or ruined."],
 "/obj/structure:data_radio_clients": ["", "Returns how many wireless clients this structure serves. None by default."],
