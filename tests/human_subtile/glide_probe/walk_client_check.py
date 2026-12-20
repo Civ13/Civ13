@@ -92,13 +92,23 @@ class Recorder:
         return a, times[:len(a)]
 
 
-def crop_frames(a):
+def crop_frames(a, name=''):
+    """Crops around the magenta body of the first frame. A fixed-camera agent
+    walk crosses about 8 tiles, so its crop reaches ahead along the walk."""
     ys, xs = np.nonzero(magenta(a[0]))
     h, w = a.shape[1:3]
     cy, cx = (int(ys.mean()), int(xs.mean())) if len(xs) else (h // 2, w // 2)
-    top = max(0, min(h - CROP, cy - CROP // 2))
-    left = max(0, min(w - CROP, cx - CROP // 2))
-    return a[:, top:top + CROP, left:left + CROP], (top, left, w, h, (cx, cy))
+    ch = cw = CROP
+    if name.startswith('agent') and '_fixed_' in name:
+        ahead = {'east': (180, 0), 'west': (-180, 0), 'north': (0, -180), 'south': (0, 180)}[name.rsplit('_', 1)[1]]
+        cx, cy = cx + ahead[0], cy + ahead[1]
+        if ahead[0]:
+            cw, ch = min(w, 600), 240
+        else:
+            cw, ch = 240, min(h, 600)
+    top = max(0, min(h - ch, cy - ch // 2))
+    left = max(0, min(w - cw, cx - cw // 2))
+    return a[:, top:top + ch, left:left + cw], (top, left, w, h, (cx, cy))
 
 
 def camera_position(frames, axis):
@@ -131,7 +141,7 @@ def analyse(name, frames, times):
     SERIES[name] = {'t': t.round(4).tolist(), 'camera': pos.round(2).tolist(), 'body_x': np.round(body[:, 0], 2).tolist(),
                     'body_y': np.round(body[:, 1], 2).tolist(), 'new': new}
     moving = np.nonzero(np.abs(pos - pos[0]) > 3)[0]
-    if name.startswith(('camtest', 'hop')) or not len(moving):
+    if name.startswith(('camtest', 'hop', 'agent')) or not len(moving):
         return {'name': name, 'note': 'series only' if len(moving) else 'camera never moved', 'captures': len(frames),
                 'duration_s': round(float(t[-1]), 2), 'checker_period_px': round(float(period), 1)}, frames, t
     changes = np.nonzero(np.abs(np.diff(pos)) > 0.2)[0]
@@ -268,7 +278,7 @@ def main():
                     box = None
                     try:
                         full, times = rec.load()
-                        cropped, box = crop_frames(full)
+                        cropped, box = crop_frames(full, name)
                         del full
                         row, frames, t = analyse(name, list(cropped), times)
                         write_clip(output / 'clips' / f'{name}.mp4', frames, t)

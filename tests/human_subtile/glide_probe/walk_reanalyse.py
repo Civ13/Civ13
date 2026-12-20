@@ -15,7 +15,7 @@ for mkv in sorted((run / 'clips').glob(prefix + '*.mkv')):
     rec = w.Recorder.__new__(w.Recorder)
     rec.path = mkv
     full, times = rec.load()
-    cropped, box = w.crop_frames(full)
+    cropped, box = w.crop_frames(full, mkv.stem)
     del full
     row = w.analyse(mkv.stem, list(cropped), times)[0]
     rows.append(row)

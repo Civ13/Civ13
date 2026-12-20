@@ -315,6 +315,64 @@ var/global/datum/walk_client_probe/walk_client_probe = new
 	H.color = list(0,0,0, 0,0,0, 0,0,0, 1,0,1)
 	sleep(5)
 
+// A clientless human walked by agent_walk_step for eight tiles past the
+// camera, which stays on a turf (fixed) or follows the walker (follow).
+/datum/walk_client_probe/proc/agentwalk(speed, cam, dir)
+	var/name = "agent_[speed]_[cam]_[dir2text(dir)]"
+	mark("clip_[name]")
+	H.forceMove(centre)
+	H.color = null
+	sleep(5)
+	var/back = turn(dir, 180)
+	var/turf/start = centre
+	for(var/i in 1 to 4)
+		start = get_step(start, back)
+	var/side = (dir & (NORTH | SOUTH)) ? EAST : NORTH
+	start = get_step(get_step(start, side), side)
+	var/mob/living/human/W = new /mob/living/human(start)
+	W.color = list(0,0,0, 0,0,0, 0,0,0, 1,0,1)
+	W.nutrition = 400
+	W.water = 400
+	W.set_speed(speed)
+	var/datum/agent_identity/A = new
+	A.name = "walkprobe"
+	var/datum/agent_character/AC = new
+	AC.body = W
+	agent_characters[W] = AC
+	// As act_character_spawn does when an agent takes a new body.
+	W.human_tile_slide_claim()
+	C.perspective = EYE_PERSPECTIVE
+	C.eye = cam == "follow" ? W : locate(centre.x, centre.y, centre.z)
+	sleep(20)
+	fdel("rec-request.txt")
+	text2file(name, "rec-request.txt")
+	wait_file("rec-ack-[name].txt", 600, "The runner never started recording [name]")
+	sleep(5)
+	var/list/rows = list()
+	for(var/i in 1 to 8)
+		while(world.time < AC.next_action)
+			sleep(world.tick_lag)
+		if(W.stats && W.stats["stamina"])
+			W.stats["stamina"][1] = W.stats["stamina"][2]
+		var/list/result
+		try
+			result = agent_control.agent_walk_step(A, AC, dir, TRUE)
+		catch(var/exception/e)
+			result = list("error" = e.desc)
+		rows += list(list("t" = world.time, "moved" = result["moved"], "error" = result["error"], "next" = AC.next_action, "anim" = W.animate_movement, "x" = W.x, "y" = W.y))
+	sleep(10)
+	world.log << "WALKCLIENT agent [name] [json_encode(rows)]"
+	fdel("rec-stop.txt")
+	text2file(name, "rec-stop.txt")
+	wait_file("rec-done-[name].txt", 1200, "The runner never finished recording [name]")
+	fdel("rec-stop.txt")
+	agent_characters -= W
+	qdel(W)
+	C.eye = H
+	C.perspective = MOB_PERSPECTIVE
+	H.color = list(0,0,0, 0,0,0, 0,0,0, 1,0,1)
+	sleep(5)
+
 /datum/walk_client_probe/proc/drive()
 	var/failure = null
 	var/failed_phase = null
@@ -348,6 +406,12 @@ var/global/datum/walk_client_probe/walk_client_probe = new
 				continue
 			if(copytext(speed, 1, 4) == "hop")
 				hoptest(copytext(speed, 4))
+				continue
+			if(copytext(speed, 1, 6) == "agent")
+				// agent-<walk|run>-<fixed|follow>
+				var/list/bits = splittext(speed, "-")
+				for(var/dir in list(EAST, WEST, NORTH, SOUTH))
+					agentwalk(bits[2], bits[3], dir)
 				continue
 			for(var/dir in list(EAST, WEST, NORTH, SOUTH))
 				clip(speed, dir)

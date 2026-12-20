@@ -5179,6 +5179,7 @@
 "/mob/living/human:human_subtile_trunk_slides": ["direction", "Returns sideways slide offsets that carry this body around a tree trunk ahead in direction, or an empty list."],
 "/mob/living/human:human_subtile_unlinked": ["", "Returns TRUE when nothing is carrying, riding, pulling or otherwise attached to this mob."],
 "/mob/living/human:human_subtile_update_visuals": ["duration, direction, client/owner, distance = 32", "Sets the mob's glide size to match a sub-tile move of the given duration and direction."],
+"/mob/living/human:human_tile_slide_claim": ["", "Turns off the engine's step drawing for this clientless body. Dream Seeker applies the change a tick after it is made, so call it before the body's first step: if it arrives with that step, the engine's one-tick tween under the -32px offset draws the body jumping about 25px back."],
 "/mob/living/human:human_tile_slide_release": ["", "Gives back the engine step drawing the tile slide turned off, once a client drives the body."],
 "/mob/living/human:human_tile_step_slide": ["dx, dy, time", "Draws a whole-tile step of dx, dy pixels by this clientless body as a slide over time."],
 "/mob/living/human:hurt_striking_hand": ["noun, fracture_share, sharp", "Injures the striking hand, possibly fracturing it. Returns FALSE if the hand is missing."],

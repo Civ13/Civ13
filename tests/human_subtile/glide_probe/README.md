@@ -78,3 +78,15 @@ the game all crossed a tile in about 0.05 s and then held, and so did the blue
 mover of `glidetest_legacy.dme` (also at `client.fps` 25 and at world fps 10).
 The LOS presenter, the watcher's step offsets and its smoothing glide made no
 difference, so the hop is not caused by Civ13's movement code.
+
+Agent walkers: clips `agent-<walk|run>-<fixed|follow>` walk a clientless human
+8 tiles with `agent_walk_step` in each direction, watched from a still camera on
+a turf (`fixed`) or with `client.eye` on the walker (`follow`);
+`agent_series.py <run>/series.json` reports them. With the tile slide the walker
+glides (frames with no motion while walking: 10-18%, running 8-18%; largest
+frame jump 6px walking, 7-13px running). The first step used to jump about 24px
+back for one tick: Dream Seeker applies an `animate_movement` change a tick
+late, so `NO_STEPS` set with that step still let the engine tween it under the
+-32px offset. The agent's character spawn now sets it. A following camera moves
+whole tiles (it follows the walker's turf, not its pixel offset), so the walker
+swings 36-38px on screen each step.

@@ -193,14 +193,23 @@
 	if (animate_movement == NO_STEPS)
 		animate_movement = human_tile_slide_previous_movement
 
-/// Draws a whole-tile step of dx, dy pixels by this clientless body as a slide over time.
-/mob/living/human/proc/human_tile_step_slide(dx, dy, time)
-	if (client || (!dx && !dy))
+/// Turns off the engine's step drawing for this clientless body. Dream Seeker applies
+/// the change a tick after it is made, so call it before the body's first step: if it
+/// arrives with that step, the engine's one-tick tween under the -32px offset draws
+/// the body jumping about 25px back.
+/mob/living/human/proc/human_tile_slide_claim()
+	if (client)
 		return
 	if (!human_tile_slide_owned)
 		human_tile_slide_previous_movement = animate_movement
 		human_tile_slide_owned = TRUE
 	animate_movement = NO_STEPS
+
+/// Draws a whole-tile step of dx, dy pixels by this clientless body as a slide over time.
+/mob/living/human/proc/human_tile_step_slide(dx, dy, time)
+	if (client || (!dx && !dy))
+		return
+	human_tile_slide_claim()
 	pixel_w = -dx
 	pixel_z = -dy
 	animate(src, pixel_w = 0, pixel_z = 0, time = time)
