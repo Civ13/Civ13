@@ -39,22 +39,35 @@ var/list/nonbreaking_types = list(
 	return H.civilization == faction || papers_admit(H, faction, admits)
 
 /obj/structure/simple_door/key_door/faction_door/door_hand_locked(mob/user)
+	if (!membership_door()) // persistent worlds: its fitted lock (faction_door_parity.dm)
+		return FALSE
 	return !faction_door_admits(user)
 
 /obj/structure/simple_door/key_door/faction_door/examine(mob/user)
 	..()
-	if (admits && faction)
+	if (admits && faction && membership_door())
 		to_chat(user, SPAN_NOTICE("It opens for [papers_admit_label(admits)] of [faction]."))
 
 /obj/structure/simple_door/key_door/faction_door/door_takes_kick_damage()
-	return FALSE
+	return !membership_door()
+
+/obj/structure/simple_door/key_door/faction_door/attack_hand(mob/user)
+	if (!membership_door() && !state && !isSwitchingStates)
+		parity_old_member_key(user)
+	return ..()
 
 // A faction door has no keyslot of its own: membership is its lock. A picked
 // lock opens it once for anyone; it locks again for outsiders once closed.
 /obj/structure/simple_door/key_door/faction_door/attackby(obj/item/W as obj, mob/user as mob)
-	if (istype(W, /obj/item/weapon/lockpick))
+	if (istype(W, /obj/item/weapon/lockpick) && membership_door())
 		faction_door_pick(W, user)
 		return
+	if (!membership_door())
+		// Persistent worlds: its fitted lock takes keys and picks; the old key slot has no part.
+		if (door_fitting_attackby(W, user))
+			return
+		if (istype(W, /obj/item/weapon/storage/belt/keychain) || istype(W, /obj/item/weapon/lockpick) || istype(W, /obj/item/weapon/key))
+			return
 	return ..()
 
 /// Lets H pick the faction door's lock with lockpick W.
@@ -87,6 +100,10 @@ var/list/nonbreaking_types = list(
 		to_chat(H, SPAN_WARNING("You failed to pick the lock!"))
 
 /obj/structure/simple_door/key_door/faction_door/Bumped(atom/user)
+	if (!membership_door())
+		if (ishuman(user) && !state && !isSwitchingStates)
+			parity_old_member_key(user)
+		return ..()
 	if(istype(user, /mob/living/human))
 		var/mob/living/human/H = user
 
@@ -98,6 +115,8 @@ var/list/nonbreaking_types = list(
 			playsound(get_turf(src), "doorknock", 75, TRUE)
 
 /obj/structure/simple_door/key_door/faction_door/Crossed(atom/user)
+	if (!membership_door())
+		return ..()
 	if(istype(user, /mob/living/human))
 		var/mob/living/human/H = user
 		if(faction_door_admits(H))
@@ -301,6 +320,8 @@ var/list/nonbreaking_types = list(
 		return locked
 	if (istype(src, /obj/structure/simple_door/key_door/anyone))
 		return FALSE
+	if (istype(src, /obj/structure/simple_door/key_door/faction_door) && !membership_door())
+		return FALSE
 	return keyslot.locked
 
 // Kicks wear down ordinary key doors; custom, jail and faction doors only take the noise.
@@ -320,7 +341,7 @@ var/list/nonbreaking_types = list(
 		else
 			return FALSE
 	else
-		if (!keyslot.locked || istype(src, /obj/structure/simple_door/key_door/anyone))
+		if (!keyslot.locked || istype(src, /obj/structure/simple_door/key_door/anyone) || (istype(src, /obj/structure/simple_door/key_door/faction_door) && !membership_door()))
 			return ..(user)
 		else
 			return FALSE

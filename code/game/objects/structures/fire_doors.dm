@@ -248,7 +248,7 @@
 		if (door_lock.kind == "catch")
 			door_lock.learn_catch(user)
 		. = TRUE
-	if (locked && !istype(src, /obj/structure/simple_door/key_door/faction_door))
+	if (locked && !membership_door())
 		locked = FALSE
 		. = TRUE
 	if (.)

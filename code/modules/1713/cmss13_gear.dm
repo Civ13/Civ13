@@ -303,7 +303,8 @@
 		return
 	var/obj/structure/tripwire_alarm/A = new(T)
 	A.set_owner(user)
-	user.visible_message(SPAN_NOTICE("[user] stretches a tripwire across the ground."), SPAN_NOTICE("You set the tripwire. Your own group can walk through it quietly."))
+	A.hazard_set_by(user)
+	user.visible_message(SPAN_NOTICE("[user] stretches a tripwire across the ground."), SPAN_NOTICE(real_life_parity_world() ? "You set the tripwire. You and anyone who watched know to step over it." : "You set the tripwire. Your own group can walk through it quietly."))
 	qdel(src)
 
 /obj/structure/tripwire_alarm
@@ -329,8 +330,11 @@
 	owner_civilization = H.civilization
 	owner_faction = H.faction_text
 
-/// Returns TRUE when H is the owner or a friend of the owner of this alarm.
+// On a persistent world only those who know where it is step over it (hazard_knowledge.dm).
+/// Returns TRUE when H steps over the alarm quietly: its owner's side on a round map, someone who knows it is there on a persistent world.
 /obj/structure/tripwire_alarm/proc/is_friend(mob/living/human/H)
+	if (real_life_parity_world())
+		return hazard_known(H)
 	if (H.real_name == owner_name)
 		return TRUE
 	if (owner_civilization && owner_civilization != "none" && H.civilization == owner_civilization)

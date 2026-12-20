@@ -89,6 +89,7 @@ Keep operational restrictions distinct from missing evidence. Follow
 | [`civ13-tests-and-probes`](.agents/skills/civ13-tests-and-probes/SKILL.md) | Writing or running offline tests, native probes or fixtures |
 | [`civ13-fixture-compile`](.agents/skills/civ13-fixture-compile/SKILL.md) | A native test fixture or probe build fails or warns |
 | [`civ13-global-init-limit`](.agents/skills/civ13-global-init-limit/SKILL.md) | Adding global or static variables, or "Procedure is too large" |
+| [`civ13-real-life-parity`](.agents/skills/civ13-real-life-parity/SKILL.md) | Any access rule, owner check, trap, lock or technology that persistent worlds can reach: real-life causes, never name or faction lists |
 | [`civ13-art-and-ui`](.agents/skills/civ13-art-and-ui/SKILL.md) | Any sprite, icon, animation, visual or UI layout change |
 | [`civ13-map-renders`](.agents/skills/civ13-map-renders/SKILL.md) | Any `.dmm` change or map rotation change |
 | [`civ13-server-ops`](.agents/skills/civ13-server-ops/SKILL.md) | Launcher, server, bot or deployment work |

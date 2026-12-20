@@ -106,6 +106,10 @@
 	var/owner_ckey = null
 	var/owner_civ = null
 	var/toll = 0 // in money value; 0 lets anyone lower it
+	// Persistent worlds: the cut of the key to the winch's crank lock and
+	// strongbox, and whether its builder has had theirs (real_life_parity_world()).
+	var/winch_key_code = 0
+	var/winch_key_given = FALSE
 	var/tmp/busy = FALSE
 	var/tmp/raise_timer = 0
 
@@ -182,6 +186,10 @@
 // Why H may not lay or mend a boom from here, or null.
 /// Returns why H cannot lay the boom from this winch, or null.
 /obj/structure/strait_winch/proc/lay_refusal(mob/living/human/H)
+	if (real_life_parity_world())
+		if (winch_key_code && !owns(H))
+			return "its crank is locked and you have no key to it"
+		return strait_province_refusal(H, get_turf(src))
 	if (owner_ckey && H.ckey != owner_ckey && (!owner_civ || owner_civ == "none" || H.civilization != owner_civ))
 		return "it is not your winch"
 	return strait_province_refusal(H, get_turf(src))
@@ -268,6 +276,7 @@
 	if (!owner_ckey)
 		owner_ckey = H.ckey
 		owner_civ = H.civilization
+	winch_hand_key(H)
 	to_chat(H, SPAN_NOTICE("The boom is laid across the water and raised."))
 
 /obj/structure/strait_winch/attack_hand(mob/living/user)
@@ -282,6 +291,7 @@
 	if (!S.len)
 		to_chat(H, SPAN_NOTICE("No boom is laid yet. Use iron on \the [src], one sheet for every tile of water to the far shore."))
 		return
+	winch_hand_key(H)
 	var/mine = owns(H)
 	var/list/choices = list()
 	if (mine || toll <= 0)
@@ -313,9 +323,33 @@
 				H.put_in_hands(M)
 			to_chat(H, SPAN_NOTICE("You take the tolls out of the strongbox."))
 
-/// Returns TRUE when H owns the winch, by key or civilization.
+// On a persistent world the crank and strongbox are locked: whoever holds the
+// key works them (in hand, on a key ring in hand or on the belt). Elsewhere the
+// builder and their faction do.
+/// Returns TRUE when H may work the winch freely and take its tolls: by its key on a persistent world, by key or civilization elsewhere.
 /obj/structure/strait_winch/proc/owns(mob/living/human/H)
+	if (real_life_parity_world())
+		if (!winch_key_code)
+			return TRUE
+		var/datum/keyslot/K = new
+		K.code = winch_key_code
+		return K.check_user(H)
 	return H.ckey == owner_ckey || (owner_civ && owner_civ != "none" && H.civilization == owner_civ)
+
+// Its builder gets the key once: when they lay the boom, or the first time they
+// work a winch built before keys (on a persistent world).
+/// Gives the winch's builder its key the first time, on a persistent world.
+/obj/structure/strait_winch/proc/winch_hand_key(mob/living/human/H)
+	if (!real_life_parity_world() || winch_key_given || !istype(H) || !owner_ckey || H.ckey != owner_ckey)
+		return
+	if (!winch_key_code)
+		winch_key_code = rand(100000, 999999)
+	winch_key_given = TRUE
+	var/obj/item/weapon/key/warded/K = new(get_turf(H))
+	K.code = winch_key_code
+	K.name = "[initial(K.name)] ([name])"
+	H.put_in_hands(K)
+	to_chat(H, SPAN_NOTICE("You keep the key to \the [src]'s crank and strongbox."))
 
 // Pays the toll from a stack of money: the coins go into the winch's strongbox.
 /// Takes the toll for H in money M and lowers the boom. Does nothing when no toll is due.
