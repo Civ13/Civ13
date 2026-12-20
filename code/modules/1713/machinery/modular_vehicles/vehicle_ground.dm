@@ -49,6 +49,15 @@
 	var/obj/structure/loft/floor = loft_at(T || get_turf(A), storey)
 	return !floor || !vehicle_storey_piece(floor)
 
+/// Returns the floor or wall of a building's upper storey over T at the head height of rider, who rides on the ground storey on top of a vehicle (a roof rider, a crewman turned out of a hatch), or null. Clear in the sky or under the sea, and over a vehicle's own decks.
+/proc/vehicle_overhead_storey(turf/T, atom/rider)
+	if (!T || !length(loft_pieces) || (rider && storey_of(rider) != 0))
+		return null
+	for (var/obj/structure/loft/L in T)
+		if (!QDELETED(L) && L.storey >= 1 && !vehicle_storey_piece(L))
+			return L
+	return null
+
 // ---- hills ----------------------------------------------------------------------
 
 /// Returns the rise in terrain levels for frame tile T stepping in direction d (built ground and smoothing count as level).

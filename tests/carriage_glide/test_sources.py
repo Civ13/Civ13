@@ -266,6 +266,17 @@ class Sources(unittest.TestCase):
         bike_hook = '\t// Off a linked map edge the rider goes on (region_edge_motorbike.dm).\n\tif (!T && driver && check_engine() && driver.region_edge_step(driver.dir, TRUE))\n\t\tmoving = FALSE\n\t\tstopmovementloop()\n\t\treturn FALSE\n'
         self.assertEqual(s.count(bike_hook), 1)
         s = s.replace(bike_hook, '')
+        # Project out the storey checks: a building's storeys over the road are not in the way (modular_vehicles/vehicle_ground.dm).
+        storey_hooks = (
+            ('\t\t// What is built up on a building\'s storey or down in its cellar is not in the way (vehicle_ground.dm).\n\t\tif (O.density == TRUE && !vehicle_ground_leaves(O, T))\n',
+             '\t\tif (O.density == TRUE)\n'),
+            ('\t\t// Nobody up on a building\'s storey or down in its cellar is hit (vehicle_ground.dm).\n\t\tif (vehicle_ground_leaves(L, T))\n\t\t\tcontinue\n', ''),
+            ('\t\t\t\tfor(var/obj/structure/OB in TT)\n\t\t\t\t\tif (!vehicle_ground_leaves(OB, TT))\n\t\t\t\t\t\tinvalid = TRUE\n',
+             '\t\t\t\tfor(var/obj/structure/OB in TT)\n\t\t\t\t\tinvalid = TRUE\n'),
+        )
+        for hooked, legacy in storey_hooks:
+            self.assertEqual(s.count(hooked), 1)
+            s = s.replace(hooked, legacy)
         for part in ('engine/internal/diesel', 'fueltank/small', 'engine/internal/gasoline', 'fueltank/smalltank'):
             s = s.replace(part + '(src)\n', part + '\n')
         b=s.encode();self.assertEqual(hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest(),'a2916e33f2d5228ae2774344fc3c7966bf903781')
