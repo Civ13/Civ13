@@ -272,6 +272,14 @@ A **drawbar** (4 wood, Wagons & Ships) couples a wagon, cart, trailer or car beh
 - The coupling **stays after a server restart**, as long as both vehicles are still parked in line.
 - **Cast Off Tow Line** uncouples it, and the drawbar drops beside the vehicle behind. Boats cannot take a drawbar.
 
+#### Fuel and power lines
+
+**Fuel and power lines** (3 copper, Automobiles) join two hitched vehicles, on a tow line or a drawbar. Use them on either vehicle once they are coupled.
+
+- A [fuel transfer pump](#fuel-feed) on either vehicle also draws from the barrels and spare tanks on the other, so a tanker trailer can keep the tug running.
+- The two batteries even out a little with every tile the running one drives, so a flat battery charges from the other.
+- The lines drop beside the vehicle behind when the hitch is cast off or snaps. They stay connected through a restart when they run along a drawbar.
+
 ### Half-tracks and soft ground
 
 Wheels bog down on soft ground: snow, mud, flooded ground, standing water and sand. Roads and floors are always firm.

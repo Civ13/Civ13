@@ -146,6 +146,19 @@
 	battery_charge = clamp(battery_charge + VEHICLE_CHARGE_PER_TILE - lamps * VEHICLE_LAMP_DRAIN_PER_TILE, 0, VEHICLE_BATTERY_FULL)
 	if (lamps && battery_charge <= 0)
 		refresh_headlights()
+	share_battery_tile()
+
+/// Evens out the battery with every vehicle joined by fuel and power lines, a little each tile driven (vehicle_tow.dm).
+/obj/structure/vehicleparts/axis/proc/share_battery_tile()
+	for (var/obj/structure/vehicleparts/axis/partner in line_partners())
+		if (partner.battery_charge == VEHICLE_BATTERY_NONE || !partner.uses_starter())
+			continue
+		var/gap = battery_charge - partner.battery_charge
+		if (abs(gap) < 1)
+			continue
+		var/step = min(VEHICLE_CHARGE_PER_TILE, abs(gap) / 2) * (gap > 0 ? 1 : -1)
+		battery_charge -= step
+		partner.battery_charge += step
 
 // ------------------------------------------------------------ headlights
 

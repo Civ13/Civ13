@@ -292,6 +292,45 @@ var/naval_runtime_error = FALSE
 	if (again)
 		again.part(null, TRUE)
 	naval_check(again && (locate(/obj/item/vehicle_drawbar) in beside), "cast off, the drawbar lies beside the trailer")
+	tow_lines_checks(tug, trailer)
+
+// Run on the drawbar rig (no new cars: each costs the probe four seconds).
+/proc/tow_lines_checks(obj/structure/vehicleparts/axis/tug, obj/structure/vehicleparts/axis/tanker)
+	var/datum/vehicle_tow/bar = tanker.hitch_tow(null, TRUE)
+	naval_check(bar && !length(tug.line_partners()), "coupled, but no lines run yet")
+	bar.lines = TRUE
+	tanker.hitch_lines = TRUE
+	naval_check((tanker in tug.line_partners()) && (tug in tanker.line_partners()) && findtext(tug.tow_text(), "Fuel and power lines"), "lines join the two")
+	// Fuel through the lines.
+	var/obj/structure/engine/internal/E = tug.engine
+	var/F = E && length(E.fuels) ? E.fuels[1] : null
+	naval_check(F && E.fueltank, "the tug's engine burns [F]")
+	E.fueltank.reagents.remove_any(E.fueltank.reagents.total_volume)
+	var/obj/item/weapon/reagent_containers/glass/barrel/drum = null
+	for (var/obj/structure/vehicleparts/frame/FR in tanker.components)
+		drum = new(FR.loc)
+		break
+	drum.reagents.add_reagent(F, 40)
+	new /obj/structure/fuel_pump(get_turf(E))
+	var/moved = tug.fuel_feed(TRUE)
+	naval_check(moved > 0 && E.fueltank.reagents.get_reagent_amount(F) == moved && drum.reagents.get_reagent_amount(F) == 40 - moved, "the tug's pump draws fuel from the tanker's drum through the lines ([moved])")
+	// Charge through the lines.
+	tug.battery_charge = 100
+	tanker.battery_charge = 0
+	tug.share_battery_tile()
+	naval_check(tanker.battery_charge > 0 && tug.battery_charge < 100 && tug.battery_charge + tanker.battery_charge == 100, "the batteries even out a little ([tug.battery_charge]/[tanker.battery_charge])")
+	// Saved with the drawbar.
+	var/gap = bar.gap
+	bar.lines = FALSE
+	qdel(bar)
+	tanker.hitch_gap = gap
+	tanker.hitch_lines = TRUE
+	tanker.hitch_restore()
+	naval_check(tanker.tow_in && tanker.tow_in.lines && tanker.hitch_lines, "a saved coupling comes back with its lines")
+	// Cast off drops them.
+	var/turf/beside = get_turf(tanker)
+	tanker.tow_in.part(null, TRUE)
+	naval_check((locate(/obj/item/coupling_lines) in beside) && !tanker.hitch_lines && !length(tug.line_partners()), "cast off, the lines drop beside the tanker")
 
 /proc/naval_run()
 	try
