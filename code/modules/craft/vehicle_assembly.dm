@@ -424,6 +424,9 @@
 // Unbinds everything: the frames and parts stay where they stand, loose.
 /// Takes the hand-built vehicle apart, detaching wheels, turrets and frames.
 /obj/structure/vehicleparts/axis/proc/take_apart()
+	if (tipped) // the loose parts stand straight again (vehicle_tipping.dm)
+		tipped = 0
+		tip_draw()
 	for (var/obj/structure/vehicleparts/movement/M in wheels)
 		var/obj/structure/vehicleparts/frame/F = M.connected
 		if (istype(F))

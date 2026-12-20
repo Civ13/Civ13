@@ -145,6 +145,12 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		moving = FALSE
 		stopmovementloop()
 		return FALSE
+	// Rolled over onto its side (vehicle_tipping.dm).
+	if (tipped)
+		visible_message(SPAN_WARNING("\The [name] can't move, it lies on its side."))
+		moving = FALSE
+		stopmovementloop()
+		return FALSE
 	// A padlock through a wheel holds it too (vehicle_part_locks.dm).
 	if (chained_frame())
 		visible_message(SPAN_WARNING("\The [name] can't move, a wheel is locked."))
@@ -479,6 +485,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		rover_trailers_follow(src)
 	// Each tile driven costs fuel (vehicle_fuel.dm).
 	burn_drive_fuel()
+	// Across a steep slope it can roll downhill (vehicle_tipping.dm).
+	slope_tip_check()
 	return TRUE
 
 // Move a modular vehicle within this world; flight/depth policy stays in callers.
@@ -808,7 +816,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 /// Turns the vehicle from olddir to newdir, left or right per tdir, optionally for user. Returns FALSE if it cannot turn.
 /obj/structure/vehicleparts/axis/proc/do_matrix(var/olddir = 0, var/newdir = 0, var/tdir = "none", var/mob/user = null)
-	if (transforming_vehicle || olddir == 0 || newdir == 0 || !(tdir in list("left", "right")))
+	if (transforming_vehicle || tipped || olddir == 0 || newdir == 0 || !(tdir in list("left", "right")))
 		return FALSE
 	if (isemptylist(corners) && !check_corners())
 		return FALSE
@@ -1071,6 +1079,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	if (currentspeed >= 3)
 		deck_jolt((currentspeed - 2) * 35, turn(olddir, tdir == "left" ? -90 : 90), "The turn flings you off!")
 	deck_clearance(0)
+	// Weight on the outside of a hard turn can roll it (vehicle_tipping.dm).
+	turn_tip_check(tdir)
 	return TRUE
 
 /obj/effect/pseudovehicle
