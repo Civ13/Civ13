@@ -3,8 +3,8 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 1
-	maxy = 1
+	maxx = 8
+	maxy = 3
 	maxz = 1
 	visibility = 0
 
@@ -27,6 +27,10 @@
 		failures += caption_check(lines.len == 2 && "[lines[1]][lines[2]]" == "船船船船船船船船船船船船船船船船船船船船船船船船船船船船船船", "A long unbroken word can wrap without splitting UTF-8 bytes")
 		lines = speech_caption_lines("Look at the ship on the left. It has already set sail and probably will not be back until tomorrow.")
 		failures += caption_check(lines.len == 2 && copytext_char(lines[2], -1) == "…", "Caption overflow is marked, with no third line")
+		failures += caption_check(speech_captions_overlap(locate(2, 2, 1), locate(3, 2, 1)), "Captions over speakers side by side would overlap")
+		failures += caption_check(speech_captions_overlap(locate(2, 1, 1), locate(5, 2, 1)), "Captions three tiles apart and a row off still overlap")
+		failures += caption_check(!speech_captions_overlap(locate(1, 2, 1), locate(5, 2, 1)), "Captions four tiles apart stay where they are")
+		failures += caption_check(!speech_captions_overlap(locate(2, 2, 1), locate(2, 2, 1)), "A speaker never moves out of their own way")
 		var/mob/caption_speaker/speaker = new
 		failures += caption_check(speaker.say_test("Café?") == "1", "Accented questions select the question bubble")
 		failures += caption_check(speaker.say_test("<span><b>Go!!</b></span>") == "2", "Styled exclamations select the exclamation bubble")
