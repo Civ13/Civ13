@@ -1273,6 +1273,11 @@ var/global/list/loft_treads = null
 	if (!L)
 		loft_check()
 		return FALSE
+	loft_land_on(L)
+	return TRUE
+
+/// Puts this human on loft floor L on their own tile at once, with no climb and no crowd check (a fall lands on whoever is there).
+/mob/living/human/proc/loft_land_on(obj/structure/loft/L)
 	loft_floor = L
 	loft_moved_at = world.time
 	if (isnull(loft_old_layer))
@@ -1283,7 +1288,6 @@ var/global/list/loft_treads = null
 	loft_cues_show()
 	loft_refresh_sight()
 	L.storey_stepped(src)
-	return TRUE
 
 /mob/living/human/persistence_runtime_var(key)
 	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_under_blanks" || key == "aim_into_floor" || ..()
@@ -1784,8 +1788,17 @@ var/global/list/loft_treads = null
 	if (dest && dest != loc)
 		loft_glide_to(dest, max(LOFT_STAIRS_GLIDE, movement_delay()))
 	loft_refresh_sight()
+	// A floor under the ground storey going (a cellar, a crawlspace) leaves them on the ground, with no fall.
+	if (how == "fall" && was_on.storey < 0)
+		return
 	if (how == "fall")
-		visible_message(SPAN_DANGER("[src] falls through from the loft above!"), SPAN_DANGER("The floor gives way and you fall to the room below!"))
+		// Down to the next floor under them that holds, as a thing falling does (storey_fall_landing), or the ground.
+		var/obj/structure/loft/landed = storey_fall_floor(get_turf(src), was_on.storey)
+		if (landed)
+			loft_land_on(landed)
+			visible_message(SPAN_DANGER("[src] falls through from the storey above!"), SPAN_DANGER("The floor gives way and you fall to the storey below!"))
+		else
+			visible_message(SPAN_DANGER("[src] falls through from the loft above!"), SPAN_DANGER("The floor gives way and you fall to the room below!"))
 		adjustBruteLoss(rand(3, 8))
 		Weaken(2)
 	else if (how == "stairs")
@@ -2013,6 +2026,24 @@ var/global/list/loft_treads = null
 /// it lands, and drops to the room below past the floor's edge.
 /atom/movable/proc/throw_land_storey(turf/T)
 	return
+
+// A person thrown along a storey (a grab throw up on a loft) lands on that
+// storey's floor where it runs under them, and falls past its edge. Without
+// this the next loft_check found them off their old floor's tile and put them
+// on the ground under the boards.
+/mob/living/human/throw_land_storey(turf/T)
+	if (!loft_floor || !isturf(loc) || !T)
+		return
+	if (!QDELETED(loft_floor) && get_turf(loft_floor) == loc)
+		return
+	var/obj/structure/loft/was_on = loft_floor
+	var/obj/structure/loft/L = loft_walkable(loc, src, was_on.storey)
+	if (L)
+		loft_floor = L
+		loft_moved_at = world.time
+		L.storey_stepped(src)
+		return
+	loft_leave(null, was_on.storey > 0 ? "fall" : "moved")
 
 /obj/item/throw_land_storey(turf/T)
 	if (!loft_item || !isturf(loc) || !T)

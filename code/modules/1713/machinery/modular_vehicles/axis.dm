@@ -995,12 +995,14 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 							continue
 						var/turf/toget = matrix_current_locs[dlocfind][1]
 						for (var/mob/living/ML in toget)
-							if (!(ML in transporting))
+							// Nobody up on a building's storey or down in its cellar is crushed (vehicle_ground.dm).
+							if (!(ML in transporting) && !vehicle_ground_leaves(ML, toget, src))
 								for(var/obj/item/I in ML)
 									qdel(I)
 								ML.crush()
 						for (var/obj/structure/ST in toget)
-							if (!ST.density && !istype(ST, /obj/structure/cable) && !(ST in transporting) && !(ST in components))
+							// A building's storey floors, stairs and what stands on them stay (vehicle_ground.dm).
+							if (!ST.density && !istype(ST, /obj/structure/cable) && !(ST in transporting) && !(ST in components) && !vehicle_ground_leaves(ST, toget, src))
 								ST.Destroy()
 					for (var/atom/movable/M in matrix_current_locs[loc2textv][2])
 						if (QDELETED(M) || M.loc != matrix_current_locs[loc2textv][1])

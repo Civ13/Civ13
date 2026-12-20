@@ -314,6 +314,18 @@ var/global/list/storey_sagging_pieces = null
 				return s
 	return 0
 
+/// Returns the floor piece someone falling from storey on T lands on (the storey storey_fall_landing gives), or null for the ground.
+/proc/storey_fall_floor(turf/T, storey)
+	if (!T || storey <= 1)
+		return null
+	var/landing = storey_fall_landing(T, storey)
+	if (landing <= 0)
+		return null
+	for (var/obj/structure/loft/L in T)
+		if (!QDELETED(L) && L.storey == landing && !L.blocks)
+			return L
+	return null
+
 /// Returns TRUE when this, falling through a broken floor, is heavy enough to crush whoever it lands on.
 /obj/proc/storey_fall_heavy()
 	return FALSE

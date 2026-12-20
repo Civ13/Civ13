@@ -483,15 +483,17 @@
 	for (var/mob/living/human/H in deck_riders())
 		if (vehicle_deck_covered(H.vehicle_deck))
 			continue
-		var/obj/roof/R = locate(/obj/roof) in H.loc
+		// A roof, or a building's upper storey over the road (vehicle_ground.dm).
+		var/atom/R = (locate(/obj/roof) in H.loc) || vehicle_overhead_storey(H.loc, H)
 		if (R)
 			H.vehicle_deck_thrown(back_dir, "You hit \the [R] overhead and are knocked off!")
 	// Crew turned out of a turret hatch duck in under it (vehicle_turn_out.dm).
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		if (!isturf(F.loc) || !(locate(/obj/roof) in F.loc))
+		if (!isturf(F.loc))
 			continue
+		var/roofed = !!(locate(/obj/roof) in F.loc)
 		for (var/mob/living/human/H in F.loc)
-			if (H.turned_out())
+			if (H.turned_out() && (roofed || vehicle_overhead_storey(F.loc, H)))
 				H.turn_in(SPAN_WARNING("You duck back in under the roof!"))
 
 // ---- Train car roofs (train_platforms.dm) ----
@@ -565,7 +567,7 @@ var/global/list/train_roof_segments = list()
 	for (var/mob/living/human/H in cargo)
 		if (!H.vehicle_deck || !train_deck_segment(H.vehicle_deck))
 			continue
-		var/obj/roof/R = locate(/obj/roof) in H.loc
+		var/atom/R = (locate(/obj/roof) in H.loc) || vehicle_overhead_storey(H.loc, H)
 		if (R)
 			H.vehicle_deck_thrown(back_dir, "You hit \the [R] overhead and are knocked off!")
 		else
