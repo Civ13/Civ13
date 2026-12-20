@@ -60,6 +60,8 @@
 		// Constructors can render before the saved controller reference exists.
 		if (axis?.vehicle_type == "car") dir = axis.dir
 		update_icon()
+		// A wreck left too long falls to scrap (vehicle_wrecks.dm).
+		wreck_decay_check()
 
 /// Sets the wall types on each side of the frame and syncs the legacy wall lists.
 /obj/structure/vehicleparts/frame/proc/initialize_walls(f_type="", b_type="", l_type="", r_type="")

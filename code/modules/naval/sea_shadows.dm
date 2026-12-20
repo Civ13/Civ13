@@ -131,7 +131,8 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 			M.Turn(angles[1] + 180)
 			M.Translate((sheet.Width() - world.icon_size) / 2, (sheet.Height() - world.icon_size) / 2)
 			var/image/P = image('icons/effects/effects.dmi', icon_state = "white", layer = I.layer)
-			P.plane = FLOOR_PLANE
+			// Drawn on whatever plane the shadow is: a set floor plane would put it under a ship's deck frames.
+			P.plane = FLOAT_PLANE
 			P.mouse_opacity = 0
 			P.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
 			P.color = "#000000"

@@ -1,0 +1,14 @@
+# Vehicle joints
+
+`probe.dm` is a native probe for wave 6 of the Space Engineers-style vehicle
+plan (`vehicle_joints.dm`). It builds a 3 by 3 car with a closed back, fits a
+ramp hinge to its rear row and checks that something solid behind or a moving
+vehicle keeps the ramp up; that lowering moves the whole rear row out a tile
+with the hinge and everything standing on it, opens the back wall and holds the
+car still; that raising puts everything back and shuts the wall; that the hinge
+works as a part group; and that a ramp saved lowered still holds the car after
+a load.
+
+```
+pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin <byond bin> -Probe tests/vehicle_joints/probe.dm
+```

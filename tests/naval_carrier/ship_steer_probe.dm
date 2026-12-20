@@ -203,6 +203,13 @@ var/naval_runtime_error = FALSE
 	naval_check(S.dir == EAST && !S.offset_turn && S.steer_angle() > 45 && S.steer_angle() < 70, "past 45 degrees her body makes its quarter turn at once ([S.dir], [S.steer_angle()], held [S.offset_turn])")
 	naval_check(!QDELETED(port_rail) && port_rail.dir == NORTH, "her port gunwale turns with her and runs along her port side again ([port_rail.dir])")
 
+	// The engine does not draw the turn's moves at all (not even a one-tick glide, which shows parts partway for a frame): they jump that tick and glide again after.
+	var/obj/structure/vehicleparts/frame/jumper = locate() in S.components
+	naval_check(jumper.animate_movement == NO_STEPS && glide_jumping && (jumper in glide_jumping) && glide_jumping[jumper] != NO_STEPS, "her parts' moves are drawn as jumps on the tick she turns ([jumper.animate_movement])")
+	// The timer gives them back next tick (the probe world runs no timers: given back by hand).
+	var/glide_kind = glide_jumping ? glide_jumping[jumper] : null
+	glide_jump_give_back()
+	naval_check(jumper.animate_movement == glide_kind && !glide_jumping, "and their movement drawing is given back after ([jumper.animate_movement])")
 	// ---- Amidships ----
 	S.set_rudder(0)
 	var/held = S.steer_angle()

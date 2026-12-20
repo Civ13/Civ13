@@ -1,0 +1,69 @@
+# Room compartments and hull construction
+
+Game-neutral pieces a map turns on through its map settings.
+
+## Open space (`code/modules/space/orbit_eva.dm`)
+
+`/obj/map_metadata/proc/open_space_eva()` answers FALSE by default. A map that
+answers TRUE gets orbit's spacewalks on its vacuum (`/turf/floor/space/orbit`):
+push-off drift, handholds (anything anchored or dense, trusses, lattices),
+tethers and magboots. Breathing and cold need no switch; the vacuum turf
+answers them on any map. `open_space_eva()` is the global check.
+
+## Rooms (`code/modules/compartments/compartments.dm`)
+
+`/obj/map_metadata/proc/room_compartments()` answers FALSE by default. When
+TRUE, every room is one air pocket with one habitat ledger:
+
+- `compartment_at(turf)` finds the room the first time a tile is asked
+  (breathing asks every life tick), so nothing scans at start;
+- a room is bounded by walls, closed doors and full windows; thin windows close
+  only their edge; vacuum next to a room tile is a breach;
+- a barrier change (`power_point_barrier_changed`, called by doors, windows,
+  structures and `ChangeTurf`) is gathered and settled next tick by
+  `compartment_flush()`: the rooms there are dissolved, their air pooled by
+  tile and shared among the rooms found again;
+- rooms tick every 2 seconds while someone is connected, only with someone
+  inside (breathing) or a breach (venting, cold);
+- `/turf/proc/outside_air_breathable` and `outside_ambient_c` answer from the
+  room, so suffocation, pressure suits and cold work unchanged.
+
+Not yet: rooms on storeys (they come with the storey map pipeline), heating and
+scrubbing (life support), saving room air (the persistent station server).
+
+## Hull construction (`code/modules/hull_construction/hull_construction.dm`)
+
+Staged building for any map with rooms or open space:
+
+| From | Use | Gives |
+| --- | --- | --- |
+| vacuum | 1 metal rod | lattice (a handhold) |
+| lattice | 1 steel sheet | plating |
+| plating | crowbar (open-space maps) | lattice and the sheet back |
+| plating | 2 steel sheets | girder (lets air through) |
+| girder | 2 steel sheets | hull wall |
+| girder | wrench | 2 steel sheets |
+| hull wall | wrench, then welder | girder and 2 sheets |
+| hull wall | 4 metal rods | reinforced hull wall |
+| reinforced wall | screwdriver, welder, crowbar | hull wall and 4 rods |
+
+A welder on a tight hull wall repairs it (internal bulkhead behaviour). Stage
+procs (`hull_lay_plating`, `hull_raise_girder`, `hull_plate_wall`,
+`hull_reinforce`, `hull_pry_cover`, `hull_strip_to_girder`, `hull_pry_plating`)
+do the change; `attackby` adds the tools and timing. Sprites:
+`icons/obj/structures/hull_construction.dmi` from
+`tests/sprites/create_hull_construction.py`.
+
+## Airlocks and pressure shutters (`code/modules/compartments/airlocks.dm`)
+
+- Doors carry `airlock_id` and `airlock_side` ("inner" or "outer"); an
+  `/obj/structure/airlock_panel` with the same id hangs in the chamber.
+- Pulling a closed airlock door (`canOpen` calls `airlock_refuses`) asks the
+  panel to cycle towards it: the other door shuts, the chamber is pumped into
+  the panel's tank (going out) or filled back from it and topped up to fresh
+  air (coming in), then the door opens. Clicking the panel cycles it too.
+- After each room tick `compartment_pressure_check(room)` shuts the open fire
+  doors of a breached room below 80 kPa, once per room.
+- Sprites: `icons/obj/structures/airlock_panel.dmi` from
+  `tests/sprites/create_airlock_panel.py`. Keycard access comes with the access
+  wave.

@@ -1199,6 +1199,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/fuel_pump" = "combustion",
 		"/obj/item/vehicle_drawbar" = "wagons_ships",
 		"/obj/item/vehicle_lashing" = "wagons_ships",
+		"/obj/structure/vehicle_joint/hinge" = "wagons_ships",
 		"/obj/structure/replenishment_rig" = "wagons_ships",
 		// civil defence (civil_defence.dm)
 		"/obj/structure/air_raid_siren" = "mechanized_war",

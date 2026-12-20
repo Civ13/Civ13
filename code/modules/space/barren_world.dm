@@ -15,13 +15,15 @@
 // modules (phase 3) answer for the turfs they enclose.
 /// Returns TRUE when the air outside on this turf is breathable (for breather, when given).
 /turf/proc/outside_air_breathable(mob/breather = null)
-	return TRUE
+	// A sealed room on a station map (compartments.dm) answers from its air.
+	var/room = compartment_breathable()
+	return isnull(room) ? TRUE : room
 
 // The open-air temperature this ground imposes, or null to keep the
 // ordinary weather and climate rules.
 /// Returns the ambient temperature in Celsius outside on this turf (for breather, when given), or null for the world default.
 /turf/proc/outside_ambient_c(mob/breather = null)
-	return null
+	return compartment_temperature_c()
 
 // TRUE for unsheltered barren ground, where surface hazards reach people.
 /// Returns TRUE when this turf is open ground on a barren world.

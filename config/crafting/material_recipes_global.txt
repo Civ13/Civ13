@@ -2884,6 +2884,7 @@ RECIPE: /material/iron/,steam roller,/obj/structure/workshop_machine/steam_site/
 RECIPE: /material/iron/,slip scraper,/obj/structure/closet/crate/cart/slip_scraper,6,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/wood/,replenishment rig,/obj/structure/replenishment_rig,8,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/wood/,drawbar,/obj/item/vehicle_drawbar,4,60,0,1,logistics,0,0,0,8,null
+RECIPE: /material/wood/,ramp hinge,/obj/structure/vehicle_joint/hinge,6,80,1,1,logistics,0,0,0,8,null
 RECIPE: /material/wood/,gun limber,/obj/structure/closet/crate/cart/limber,20,200,1,1,siege weapons,0,0,0,8,null
 RECIPE: /material/wood/,seed drill,/obj/structure/closet/crate/cart/seed_drill,20,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/iron/,reaping machine,/obj/structure/closet/crate/cart/reaper,10,150,1,1,logistics,0,0,0,8,null
