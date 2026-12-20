@@ -15,6 +15,7 @@
 // Sites the map marks for missions, and the boards: made lazily as they load.
 var/global/list/deep_crew_sites
 var/global/list/deep_crew_boards
+var/global/obj/effect/deep_crew_sub_spawn/deep_crew_sub_marker
 
 ///////////////////////////////Areas//////////////////////////////////////////////
 
@@ -88,10 +89,14 @@ var/global/list/deep_crew_boards
 
 /obj/effect/deep_crew_sub_spawn/New()
 	..()
-	spawn (10)
-		var/obj/map_metadata/deep_crew/M = map
-		if (istype(M) && !M.sub_tiller && !QDELETED(src))
-			M.sub_tiller = deep_crew_build_sub(get_turf(src), M.sub_name)
+	deep_crew_sub_marker = src
+	addtimer(CALLBACK(src, PROC_REF(build_sub)), 10)
+
+/// Builds the crew's submarine here unless she is already built.
+/obj/effect/deep_crew_sub_spawn/proc/build_sub()
+	var/obj/map_metadata/deep_crew/M = map
+	if (istype(M) && !M.sub_tiller && !QDELETED(src))
+		M.sub_tiller = deep_crew_build_sub(get_turf(src), M.sub_name)
 
 ///////////////////////////////The submarine//////////////////////////////////////////////
 
@@ -418,10 +423,8 @@ var/global/list/deep_crew_boards
 /obj/map_metadata/deep_crew/proc/start_round()
 	round_started = world.time
 	round_deadline = world.time + round_duration
-	if (!sub_tiller)
-		for (var/obj/effect/deep_crew_sub_spawn/S in world)
-			sub_tiller = deep_crew_build_sub(get_turf(S), sub_name)
-			break
+	if (!sub_tiller && deep_crew_sub_marker)
+		deep_crew_sub_marker.build_sub()
 	refill_missions()
 	to_chat(world, "<font size=4>The season opens. [missions_to_win] jobs meet the contract; you have [round_duration / (1 MINUTE)] minutes.</font>")
 

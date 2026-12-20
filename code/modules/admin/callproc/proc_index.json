@@ -7044,6 +7044,7 @@
 "/obj/effect/decal/cleanable:schedule_environment_decay": ["", "Schedules decay, and a quick one when on open water."],
 "/obj/effect/decal/cleanable:storey_made_settle": ["", "Puts this new decal on the storey of whatever made it (storey_made_by)."],
 "/obj/effect/decal/cleanable:unregister_decay": ["", "Removes this decal from the list of decaying decals."],
+"/obj/effect/deep_crew_sub_spawn:build_sub": ["", "Builds the crew's submarine here unless she is already built."],
 "/obj/effect/depth_charge_sinking:burst": ["", "Sets off the sinking depth charge, blasting the water below. Does nothing if it already fired."],
 "/obj/effect/effect/smoke/chem:fadeOut": ["var/frames = 16", "Fades the smoke out over the given number of frames."],
 "/obj/effect/effect/smoke/chem:initial_splash": ["list/splashed_keys = null", "Splashes the smoke's reagents on things nearby, skipping the keys in splashed_keys."],
