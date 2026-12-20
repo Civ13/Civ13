@@ -278,6 +278,15 @@ var/storey_edges_probe_checks = 0
 	storey_edges_probe_actor(17, 17)
 	storey_edges_probe_assert(porch_door.door_doorway_blocked(), "ground_person_blocks_doorway")
 
+	// Round 6: what an admin spawns up on a storey goes on that storey.
+	storey_edges_probe_assert(storey_of_user(landing) == 1, "spawner_storey_is_their_floor")
+	var/obj/item/stack/material/wood/spawned_plank = new(locate(17, 17, 1))
+	storey_edges_probe_assert(storey_put_new(spawned_plank, 1) && storey_of(spawned_plank) == 1, "spawned_item_on_storey")
+	var/obj/structure/table/spawned_table = new(locate(17, 17, 1))
+	storey_edges_probe_assert(storey_put_new(spawned_table, 1) && storey_of(spawned_table) == 1, "spawned_structure_on_storey")
+	var/obj/item/stack/material/wood/ground_plank = new(locate(3, 3, 1))
+	storey_edges_probe_assert(!storey_put_new(ground_plank, 1) && storey_of(ground_plank) == 0, "no_floor_there_stays_on_ground")
+
 /world/New()
 	OpenPort("none")
 	var/error = null

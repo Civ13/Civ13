@@ -876,6 +876,9 @@
 					else
 						var/atom/O = new path(target)
 						if (O)
+							// Made on the admin's own tile up on a storey: it goes on that storey (storey_world_queries.dm).
+							if (where == "onfloor" && ismovable(O) && O.loc == get_turf(usr))
+								storey_put_new(O, storey_of_user(usr))
 							O.set_dir(obj_dir)
 							if (obj_name)
 								O.name = obj_name

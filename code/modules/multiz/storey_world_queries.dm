@@ -90,3 +90,45 @@
 	if (storey)
 		storey_fitting = storey
 		storey_fitting_show()
+
+// Something made on purpose for someone on a storey (an admin's Spawn) goes
+// on that storey, not on the ground under it: storey_made_by only finds a
+// maker that is an atom up the call stack, and a verb or a menu is not one.
+/// Returns the storey user is on, or for a ghost the storey it watches.
+/proc/storey_of_user(mob/user)
+	if (!user)
+		return 0
+	if (istype(user, /mob/observer/ghost))
+		var/mob/observer/ghost/G = user
+		return G.ghost_watched_storey()
+	return storey_of(user)
+
+/// Puts A, just made on its tile, on storey when that storey has a floor there. Returns TRUE when it went up.
+/proc/storey_put_new(atom/movable/A, storey)
+	if (!A || !storey || !isturf(A.loc))
+		return FALSE
+	var/obj/structure/loft/L = loft_at(A.loc, storey)
+	if (!L || L.blocks)
+		return FALSE
+	if (istype(A, /obj/item))
+		var/obj/item/I = A
+		I.loft_item_put_up(storey)
+		return TRUE
+	if (ishuman(A))
+		var/mob/living/human/H = A
+		if (H.loft_floor)
+			return FALSE
+		return H.loft_board(L)
+	if (istype(A, /mob/living/simple_animal))
+		var/mob/living/simple_animal/S = A
+		if (S.loft_floor)
+			return FALSE
+		S.npc_loft_land_on(L)
+		return TRUE
+	if (istype(A, /obj/structure) || istype(A, /obj/machinery) || istype(A, /obj/effect/decal/cleanable))
+		if (istype(A, /obj/structure/loft) || istype(A, /obj/structure/loft_stairs))
+			return FALSE
+		var/obj/O = A
+		O.storey_fitting_put(storey)
+		return TRUE
+	return FALSE
