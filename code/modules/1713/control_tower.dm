@@ -30,7 +30,7 @@
 
 /obj/structure/control_tower
 	name = "control tower console"
-	desc = "A controller's desk with a wide scope and a radio set. Wire it to a powered cable and switch it on: it shows the aircraft seen by every running radar station in the land on one picture, with the flight plan of any that carries a transponder, and can call her."
+	desc = "A controller's desk with a wide scope and a radio set. Wire it to a powered cable and switch it on: it shows the aircraft seen by every running radar station in the land on one picture, with the runway any that carries a transponder has filed to land on, and can call her."
 	icon = 'icons/obj/structures/control_tower.dmi'
 	icon_state = "tower_off"
 	anchored = TRUE
