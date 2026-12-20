@@ -202,19 +202,19 @@
 	icon_state = "id_console"
 	anchored = TRUE
 	density = TRUE
-	var/obj/item/weapon/id_badge/inserted = null
+	LAZY_VAR(/obj/item/weapon/id_badge, inserted)
 
 /obj/structure/id_console/Destroy()
 	if (inserted)
 		inserted.forceMove(get_turf(src))
-		inserted = null
+		SET_LAZY(inserted, null)
 	return ..()
 
 /obj/structure/id_console/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/id_badge) && !inserted)
 		user.drop_from_inventory(W)
 		W.forceMove(src)
-		inserted = W
+		SET_LAZY(inserted, W)
 		to_chat(user, SPAN_NOTICE("You slide \the [W] into \the [src]."))
 		return
 	return ..()
@@ -258,7 +258,7 @@
 		return
 	if (pick == "Eject the badge")
 		user.put_in_hands(inserted)
-		inserted = null
+		SET_LAZY(inserted, null)
 		return
 	var/refusal = register_inserted(user.mind, by_label[pick])
 	if (refusal)
@@ -266,6 +266,6 @@
 		return
 	to_chat(user, SPAN_NOTICE("The console writes \the [inserted]."))
 	user.put_in_hands(inserted)
-	inserted = null
+	SET_LAZY(inserted, null)
 
 #undef ACCESS_ICON
