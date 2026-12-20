@@ -417,6 +417,8 @@ body{background:#15191c;color:#9fe8f0;font-family:Consolas,'Lucida Console','Cou
 .sec{border:1px solid #1c4a55;margin-bottom:6px;background:#07121a}
 .sec h2{font-size:11px;font-weight:normal;letter-spacing:2px;margin:0;padding:2px 6px;color:#04090c;background:#2a7f8f;white-space:nowrap;overflow:hidden}
 .sec h2 span{float:right;letter-spacing:0}
+.sec h2 span span{float:none}
+#n_fv:not(:empty){margin-right:8px}
 .in{padding:5px 6px}
 .k{color:#4f8f9a;letter-spacing:1px;font-size:10px}
 .v{color:#e6fdff;font-size:14px}
@@ -1596,7 +1598,7 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec'><h2>ENERGY <span id='n_cw'></span></h2><div class='in' id='n_cal'></div></div>
 <div class='sec'><h2>WATER AND STOMACH</h2><div class='in' id='n_ws' style='padding-bottom:0'></div></div>
 <div class='sec'><h2>NOURISHMENT <span id='n_mw'></span></h2><div class='in' id='n_mal'></div></div>
-<div class='sec fill'><h2>MOOD <span id='n_mv'></span><span id='n_fv' style='margin-left:8px'></span></h2><div class='in'><div id='n_tiers'></div><div class='pkeys' style='margin-top:8px'><button onclick="go('mood')" title='Prints what is lifting and lowering your mood to the chat'>MOOD DETAILS</button><button onclick="go('body')" title='Opens the Body Status window: diet, meals and more'>BODY STATUS</button><button onclick="go('exam')" title='Examine yourself, in the chat'>EXAMINE YOURSELF</button></div><div class='hint'>Mood details and examining yourself answer in the chat. Body Status opens its own window: diet, food groups and recent meals.</div></div></div>
+<div class='sec fill'><h2>MOOD <span><span id='n_fv'></span><span id='n_mv'></span></span></h2><div class='in'><div id='n_tiers'></div><div class='pkeys' style='margin-top:8px'><button onclick="go('mood')" title='Prints what is lifting and lowering your mood to the chat'>MOOD DETAILS</button><button onclick="go('body')" title='Opens the Body Status window: diet, meals and more'>BODY STATUS</button><button onclick="go('exam')" title='Examine yourself, in the chat'>EXAMINE YOURSELF</button></div><div class='hint'>Mood details and examining yourself answer in the chat. Body Status opens its own window: diet, food groups and recent meals.</div></div></div>
 </div>
 <div class='col' id='n_right'>
 <div class='sec'><h2>TOILET</h2><div class='in' id='n_toilet' style='padding-bottom:0'></div></div>
