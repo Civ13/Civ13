@@ -194,6 +194,12 @@ class RoundAnnouncementTests(unittest.TestCase):
         sender = proc(self.webhooks, '/proc/webhook_send_round_start(round = "", resumed = FALSE)')
         self.assertIn('list("round" = round, "resumed" = resumed ? TRUE : FALSE)', sender)
         self.assertIn('webhook_send("round_start", query)', sender)
+        # Round notices name the map (Val, 2026-12-20), before the notice is queued.
+        self.assertLess(sender.index('webhook_add_map(query)'), sender.index('webhook_send("round_start", query)'))
+        helper = proc(self.webhooks, '/proc/webhook_add_map(list/query)')
+        self.assertIn('if(!islist(query) || !map) return query', helper)
+        self.assertIn('istext(map.title) && length(map.title) ? map.title : map.ID', helper)
+        self.assertIn('query["map_name"] = copytext(name, 1, 81)', helper)
 
     def test_webhooks_leave_the_game_loop(self):
         # world.Export blocks the server for the bot's round trip even inside

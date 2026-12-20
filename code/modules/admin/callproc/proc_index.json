@@ -22702,6 +22702,7 @@
 ":weather_wind_vector_at": ["atom/A", "Returns the wind vector at A from the air grid."],
 ":weather_wind_word": ["strength", "Returns a plain wind description for a wind strength level."],
 ":weather_zones_wet": ["", "Returns TRUE when map-wide zone weather is wet or a map pins wet zones of its own."],
+":webhook_add_map": ["list/query", "Adds the current map's name to query when a map is loaded. Returns query."],
 ":webhook_add_region": ["list/query", "Adds the shard region and name to query when the server is part of a shard group. Returns query."],
 ":webhook_enabled": ["", "Returns TRUE when the webhook is configured and allowed to fire."],
 ":webhook_send": ["method, data", "Queues a webhook call with the given method and data. Does nothing when webhooks are disabled."],
