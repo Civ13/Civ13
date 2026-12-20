@@ -1251,7 +1251,7 @@ Sea legs and scurvy stay with you wherever you travel.
 
 ### Floating homes
 
-- **Your own mooring.** Use **mooring tackle** (10 rope) on open deep water from a deck, a pier or the shore to lay a yellow mooring buoy. It is yours: only you can haul it up again.
+- **Your own mooring.** Use **mooring tackle** (10 rope) on open deep water from a deck, a pier or the shore to lay a yellow mooring buoy. It is padlocked to its sinker and you get the key. Hauling it up takes the key in hand, or wire cutters to cut the chain, which takes longer.
 - **Mooring.** Call her anchor down with the buoy within two tiles of her hull and it holds her, whatever her size, like a mooring post.
 - **Houseboats.** A bed aboard a boat or ship lying at your own mooring works like a bed ashore: your next character starts beside it. Away from your mooring, under way or at someone else's buoy, it does not.
 - **Floating platforms.** A boat or ship with no sail, oars or engine, moored at a buoy, is a floating platform: her seams let no water in, so she makes a dry home on the sea.
