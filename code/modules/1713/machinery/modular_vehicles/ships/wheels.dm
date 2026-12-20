@@ -30,6 +30,10 @@
 	// With no compass aboard where the map hides north at sea, the wheel gives no compass heading (naval/sea_bearings.dm).
 	var/obj/structure/vehicleparts/axis/ship/S = ship
 	var/heading_word = (!istype(S) || S.heading_known()) ? dir2text(ship.dir) : "No compass aboard"
+	// Steering freely she can lie at any angle: give it in degrees with the nearest point (craft/vehicle_free_steer_frame.dm).
+	if (istype(S) && S.heading_known() && isnum(S.steer_heading))
+		var/angle = round(S.steer_angle()) % 360
+		heading_word = "[angle] degrees, [dir2text(angle2dir(angle))]"
 	var/list/rows = list(panel_row("Heading", "[heading_word][reversed ? " (reversed)" : ""]", buttons = heading_buttons))
 	if (rudder)
 		rows += list(rudder)

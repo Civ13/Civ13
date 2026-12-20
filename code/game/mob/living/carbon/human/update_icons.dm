@@ -230,6 +230,10 @@ Please contact me on #coderbus IRC. ~Carn x
 	else if (size_multiplier != 1)
 		M.Scale(size_multiplier)
 		M.Translate(0, 16*(size_multiplier-1))
+	// Standing on a deck drawn turned, they lean with it (craft/vehicle_free_steer_frame.dm).
+	var/lean = vehicle_deck_lean(src)
+	if (lean)
+		M.Turn(lean)
 	return M
 
 // Whole-body motion (body_motion.dm) owns transform while a motion runs: a

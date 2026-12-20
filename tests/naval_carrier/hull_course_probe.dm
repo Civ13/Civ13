@@ -143,6 +143,7 @@ var/naval_runtime_error = FALSE
 	var/matrix/cargo_size = matrix()
 	cargo_size.Scale(2)
 	cargo.transform = cargo_size
+	var/mob/living/human/naval_probe/sailor = new(locate(42, 31, 2))
 	P.offset_tick()
 	var/datum/vehicle_offset/hull/O = P.offset_mover
 	naval_check(O && P.course_tilt == 9 && plank.pixel_x && course_turned(plank), "she is drawn turned a third of 27 degrees, floors and all ([P.course_tilt])")
@@ -152,6 +153,7 @@ var/naval_runtime_error = FALSE
 	naval_check(course_turned(rail), "her gunwale turns with the floor, so her rails meet at the corners")
 	var/matrix/CM = cargo.transform
 	naval_check(course_turned(cargo) && abs(sqrt(CM.a * CM.a + CM.d * CM.d) - 2) < 0.001, "things on deck turn with her and keep their own size")
+	naval_check(vehicle_deck_lean(sailor) == P.course_tilt && course_turned(sailor), "a sailor on her deck leans with it ([vehicle_deck_lean(sailor)])")
 	for (var/i = 1 to 160)
 		P.offset_tick()
 		if (P.turning_to)
@@ -163,8 +165,10 @@ var/naval_runtime_error = FALSE
 	naval_check(!course_turned(rail) && !rail.pixel_x && !rail.pixel_y, "squared, her gunwale is drawn square again")
 	CM = cargo.transform
 	naval_check(!course_turned(cargo) && CM.a == 2 && CM.e == 2 && !cargo.pixel_x && !cargo.pixel_y, "squared, things on deck go back to how they were drawn")
+	naval_check(!vehicle_deck_lean(sailor) && !course_turned(sailor), "squared, the sailor stands square again")
 	qdel(rail)
 	qdel(cargo)
+	qdel(sailor)
 
 	// ---- Past 45 degrees she comes about ----
 	P.set_rudder(2)
@@ -172,6 +176,8 @@ var/naval_runtime_error = FALSE
 	naval_check(P.course == 135 && P.turning_to == SOUTH, "past 45 degrees off her bow the course holds at 135 and she comes about to the south ([P.course], [P.turning_to])")
 	P.finish_turn()
 	naval_check(P.body.heading() == SOUTH && P.course == 135, "about, her bow is south and her course still 135")
+	P.course_draw_now()
+	naval_check(P.course_swing_until > world.time && !P.course_tilt, "while she swings about, no course tilt is drawn over the swing ([P.course_swing_until - world.time] ds left, tilt [P.course_tilt])")
 	naval_check(P.course_crossing_ok(SOUTH) && P.course_crossing_ok(EAST) && !P.course_crossing_ok(WEST), "now she crosses ahead (south) and to port (east)")
 
 	// ---- Steering to a course ----

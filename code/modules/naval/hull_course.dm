@@ -20,8 +20,8 @@
 // Drawn, everything aboard is turned about her middle by a third of the
 // angle between her course and her facing (at most 15 degrees), as frame
 // vehicles are (craft/vehicle_free_steer_frame.dm): floors, roofs and the
-// things standing on them (crates, furniture, dropped items) turn; people
-// and guns that aim by their own facing stay upright. Squaring her (a save, a turn, all stop)
+// things standing on them (crates, furniture, dropped items) turn, people
+// lean with them, and guns that aim by their own facing stay upright. Squaring her (a save, a turn, all stop)
 // draws her square again.
 //
 // The course and rudder are saved with the hull; the drawn turn is not.
@@ -41,6 +41,7 @@
 	var/tmp/course_track_y = 0
 	var/tmp/list/course_drawn = null // Atom = list(pixel_x, pixel_y, turned[, transform before the turn]) it is drawn off by.
 	var/tmp/list/course_drawn_set = null // Atom = list(pixel_x, pixel_y) it was left at (vehicle_tilt_shift).
+	var/tmp/course_swing_until = 0 // world.time her quarter turn's swing (craft/turn_swing.dm) is drawn until; no course tilt is drawn over it.
 	var/tmp/course_tilt = 0
 
 /// Returns TRUE when this craft can sail on a free course: a built sea hull.
@@ -252,12 +253,15 @@
 
 /// Draws her turned by her share of the angle between course and facing.
 /datum/craft/proc/course_draw_now()
+	// The swing of a quarter turn animates her floors and offsets itself; drawing over it would cut it short mid-arc.
+	if (world.time < course_swing_until)
+		return
 	if (!body || !isnum(course))
 		course_draw(0)
 		return
 	course_draw(round(orbit_heading_delta(dir2angle(body.heading()) || 0, course) * HULL_COURSE_TILT, 1))
 
-/// Draws everything she carries turned tilt degrees clockwise about her middle. Floors, roofs and objects on them turn; people and aimed guns stay upright.
+/// Draws everything she carries turned tilt degrees clockwise about her middle. Floors, roofs and objects on them turn, people lean with them; aimed guns stay upright.
 /datum/craft/proc/course_draw(tilt)
 	var/list/now = list()
 	var/datum/vehicle_offset/hull/O = offset_mover
@@ -290,12 +294,15 @@
 		next += old && old.len >= 4 ? old[4] : A.transform
 	for (var/atom/movable/A in (was | now))
 		if (QDELETED(A))
+			vehicle_deck_lean_set(A, 0)
 			continue
 		var/list/old = was[A]
 		var/list/next = now[A]
 		if (!course_drawn_set)
 			course_drawn_set = list()
 		vehicle_tilt_shift(A, old ? old[1] : 0, old ? old[2] : 0, next ? next[1] : 0, next ? next[2] : 0, course_drawn_set)
+		// People lean with the deck they stand on (craft/vehicle_free_steer_frame.dm).
+		vehicle_deck_lean_set(A, next ? tilt : 0)
 		if ((old && old[3]) || (next && next[3]))
 			var/matrix/M = matrix()
 			if (next && tilt)
