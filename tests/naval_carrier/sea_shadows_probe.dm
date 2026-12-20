@@ -99,10 +99,26 @@ var/naval_runtime_error = FALSE
 	vehicle_tilt_turned(holder)
 	var/obj/effect/sun_tree_shadow/leaning = M.sun_shadow_shown
 	naval_check(leaning && leaning != square && (leaning in holder.vis_contents) && !(square in holder.vis_contents), "a mast drawn turned with her deck casts a turned shadow")
-	var/matrix/want = matrix()
-	want.Turn(12)
-	want.Multiply(square.transform)
-	naval_check(leaning && abs(leaning.transform.a - want.a) < 0.01 && abs(leaning.transform.b - want.b) < 0.01 && abs(leaning.transform.d - want.d) < 0.01 && leaning.layer == square.layer, "the outline is turned first, then laid along the sun, over the deck")
+	// It starts at the turned mast's foot, and its length still points straight away from the sun.
+	var/list/fit = sun_silhouette_fit(M.icon, M.icon_state)
+	var/icon/sheet = icon(M.icon, M.icon_state, SOUTH, 1)
+	var/fx = fit[1] - sheet.Width() / 2
+	var/fy = fit[2] - sheet.Height() / 2
+	var/tx = fx * cos(12) + fy * sin(12)
+	var/ty = -fx * sin(12) + fy * cos(12)
+	var/matrix/L = leaning ? leaning.transform : matrix()
+	var/foot_x = L.a * fx + L.b * fy + L.c
+	var/foot_y = L.d * fx + L.e * fy + L.f
+	naval_check(abs(foot_x - tx) < 0.5 && abs(foot_y - ty) < 0.5, "the turned shadow starts at the turned mast's foot ([foot_x],[foot_y] for [tx],[ty])")
+	var/matrix/sq = square.transform
+	// A point up the mast, turned with her, throws its shadow along the same sun the square mast's points do: the sun's part of both transforms is the same.
+	var/vx = 20 * sin(12)
+	var/vy = 20 * cos(12)
+	var/want_dx = sq.a * vx + sq.b * vy
+	var/want_dy = sq.d * vx + sq.e * vy
+	var/le_dx = L.a * fx + L.b * (fy + 20) + L.c - foot_x
+	var/le_dy = L.d * fx + L.e * (fy + 20) + L.f - foot_y
+	naval_check(abs(le_dx - want_dx) < 0.5 && abs(le_dy - want_dy) < 0.5 && leaning.layer == square.layer, "the turned mast's top is cast along the sun from the foot ([le_dx],[le_dy] vs [want_dx],[want_dy])")
 	holder.transform = matrix()
 	vehicle_tilt_turned(holder)
 	naval_check(M.sun_shadow_shown == square && (square in holder.vis_contents), "squared up again she casts the square shadow")
