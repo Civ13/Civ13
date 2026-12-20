@@ -36,6 +36,18 @@ TRUE, every room is one air pocket with one habitat ledger:
 Not yet: rooms on storeys (they come with the storey map pipeline), heating and
 scrubbing (life support), saving room air (the persistent station server).
 
+## Life support in rooms
+
+The habitat module machines (`/obj/structure/life_support`: electrolyser,
+CO2 scrubber, heater, water recycler, oxygen reclaimer) also work on a room's
+air. A room finds its units the first time it settles (`room_machines()`,
+skipping units a habitat module runs) and runs them inside `settle()` over the
+time since it was last read, in steps of about 10 seconds and at most 30 steps
+at once, so a long quiet span costs a handful of calls. Building, unbolting or
+removing a unit (`New`, `anchor_changed`, `Destroy` in `habitat_modules.dm`)
+calls `compartment_machine_changed(turf)`: the room settles up to now with the
+old units, then looks for its units again.
+
 ## Hull construction (`code/modules/hull_construction/hull_construction.dm`)
 
 Staged building for any map with rooms or open space:

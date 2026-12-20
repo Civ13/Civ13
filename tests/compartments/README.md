@@ -13,10 +13,14 @@ vacuum world whose map settings turn rooms on. It checks
 - opening the door joins the rooms and closing it splits them with the same air;
 - a hole in the hull is a breach that vents and freezes its room while the
   closed door keeps the next room's air;
-- a patched room keeps the air it had (none) instead of refilling itself.
+- a patched room keeps the air it had (none) instead of refilling itself;
+- an electrolyser and a heater refill and warm a room with nobody reading it,
+  a scrubber strips its carbon dioxide, and units join and leave their room.
 
 `--negative-control doors-leak` lets air through closed doors and must fail
 on the first room check. `--negative-control no-pooling` gives refound rooms
 fresh air and must fail on the patched room check. `--negative-control
 no-settle` stops oxygen leaking when the air is settled and must fail on the
 vent check.
+`--negative-control no-machines` stops the units working and must fail on the
+life support check.

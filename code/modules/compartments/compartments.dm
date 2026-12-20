@@ -34,6 +34,9 @@
 // over a two-second life tick.
 #define COMPARTMENT_BREATH 0.02
 #define COMPARTMENT_E 2.718281828
+// Life support units settle in steps of about this many seconds, at most this many steps at once.
+#define COMPARTMENT_MACHINE_STEP 10
+#define COMPARTMENT_MACHINE_STEPS 30
 // Fresh air per tile (kPa): 21 oxygen and 80 of inert buffer gas.
 #define COMPARTMENT_FRESH_OXYGEN 21
 #define COMPARTMENT_FRESH_INERT 80
@@ -53,15 +56,32 @@
 	var/gone = FALSE
 	// TRUE once its fire doors shut against a pressure drop (airlocks.dm).
 	var/shuttered = FALSE
+	// Life support units working on this room's air; null until looked for.
+	var/list/machines
 
 /datum/compartment/proc/volume()
 	return max(1, turfs.len)
 
-/// Brings the air up to date: breaches vent it and let the cold in, for all the time since it was last settled.
+/// Brings the air up to date: breaches vent it and let the cold in, and its life support units work, for all the time since it was last settled.
 /datum/compartment/proc/settle()
 	var/seconds = (world.time - settled_at) / 10
 	settled_at = world.time
-	if (gone || seconds <= 0 || !breaches)
+	if (gone || seconds <= 0)
+		return
+	settle_leaks(seconds)
+	var/list/units = room_machines()
+	if (!units.len)
+		return
+	// Units chase targets, so a long span runs in a few large steps.
+	var/steps = clamp(round(seconds / COMPARTMENT_MACHINE_STEP, 1), 1, COMPARTMENT_MACHINE_STEPS)
+	var/dt = seconds / steps
+	for (var/i in 1 to steps)
+		for (var/obj/structure/life_support/M in units)
+			M.work(air, dt)
+
+/// Vents and cools the air through its breaches over seconds.
+/datum/compartment/proc/settle_leaks(seconds)
+	if (!breaches)
 		return
 	var/keep = COMPARTMENT_E ** (-COMPARTMENT_LEAK_RATE * breaches * seconds)
 	air.oxygen *= keep
@@ -70,6 +90,32 @@
 	var/ambient = orbit_ambient_c()
 	air.temperature = ambient + (air.temperature - ambient) * (COMPARTMENT_E ** (-COMPARTMENT_HEAT_RATE * (1 + breaches) * seconds))
 	air.clamp_contents()
+
+/// Returns the life support units working on this room's air, looking for them when the room is new or one was added.
+/datum/compartment/proc/room_machines()
+	if (!machines)
+		machines = list()
+		for (var/turf/T in turfs)
+			for (var/obj/structure/life_support/M in T)
+				if (M.anchored && !compartment_module_unit(M))
+					machines += M
+	for (var/obj/structure/life_support/M in machines)
+		var/turf/T = M.loc
+		if (QDELETED(M) || !M.anchored || !istype(T) || T.compartment != src)
+			machines -= M
+	return machines
+
+/// Returns TRUE when unit M belongs to a habitat module, which runs it on the module's own air.
+/proc/compartment_module_unit(obj/structure/life_support/M)
+	var/turf/floor/habitat/H = get_turf(M)
+	return istype(H) && H.breather_core(null)
+
+/// A life support unit was built, unbolted or taken away on turf T: its room works out the time so far, then looks for its units again.
+/proc/compartment_machine_changed(turf/T)
+	if (!istype(T) || !T.compartment || T.compartment.gone)
+		return
+	T.compartment.settle()
+	T.compartment.machines = null
 
 /// Returns this room's air, settled to now.
 /datum/compartment/proc/air()
@@ -306,5 +352,7 @@
 #undef COMPARTMENT_HEAT_RATE
 #undef COMPARTMENT_BREATH
 #undef COMPARTMENT_E
+#undef COMPARTMENT_MACHINE_STEP
+#undef COMPARTMENT_MACHINE_STEPS
 #undef COMPARTMENT_FRESH_OXYGEN
 #undef COMPARTMENT_FRESH_INERT

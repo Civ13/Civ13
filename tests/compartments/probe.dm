@@ -99,5 +99,28 @@
 	B = compartment_at(locate(8, 4, 1))
 	room_check(B && !B.breaches && !B.air().breathable(), "a patched room stays airless until refilled")
 
+	var/obj/structure/life_support/electrolyser/probe/E = new(locate(8, 3, 1))
+	E.water = E.water_max
+	new /obj/structure/life_support/heater/probe(locate(9, 3, 1))
+	var/cold = B.air().temperature
+	B.settled_at -= 6000 // ten minutes with nobody reading
+	room_check(B.air().oxygen > 0 && B.air().temperature > cold, "life support units work on a room's air")
+	room_check(E in B.room_machines(), "a unit built in a room joins it")
+	A.air().co2 = 5 * A.volume()
+	var/obj/structure/life_support/scrubber/probe/S = new(locate(4, 3, 1))
+	A.settled_at -= 6000
+	room_check(A.air().co2 < 5 * A.volume() && (S in A.room_machines()), "a scrubber strips a room's carbon dioxide")
+	qdel(S)
+	room_check(!(S in A.room_machines()), "a unit taken away leaves its room")
+
 	text2file("PASS: rooms hold, mix, split and vent", "room_result.txt")
 	del(world)
+
+/obj/structure/life_support/electrolyser/probe/has_power()
+	return TRUE
+
+/obj/structure/life_support/heater/probe/has_power()
+	return TRUE
+
+/obj/structure/life_support/scrubber/probe/has_power()
+	return TRUE

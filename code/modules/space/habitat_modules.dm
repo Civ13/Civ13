@@ -709,11 +709,24 @@ var/global/list/habitat_cores = list()
 	not_movable = FALSE
 	powerneeded = 5
 
+/obj/structure/life_support/New()
+	..()
+	compartment_machine_changed(get_turf(src))
+
+/obj/structure/life_support/Destroy()
+	var/turf/T = get_turf(src)
+	. = ..()
+	compartment_machine_changed(T)
+
+/obj/structure/life_support/anchor_changed()
+	compartment_machine_changed(get_turf(src))
+
 /obj/structure/life_support/examine(mob/user)
 	..()
 	to_chat(user, SPAN_NOTICE(powersource ? "It is cabled to a power grid." : "Run a cable to it to power it."))
-	if (!istype(get_turf(src), /turf/floor/habitat))
-		to_chat(user, SPAN_WARNING("It only works inside a habitat module."))
+	var/turf/T = get_turf(src)
+	if (!istype(T, /turf/floor/habitat) && !(compartments_enabled() && compartment_at(T)))
+		to_chat(user, SPAN_WARNING("It only works inside a habitat module or a sealed room."))
 
 /// Returns TRUE when the life support unit has power.
 /obj/structure/life_support/proc/has_power()
