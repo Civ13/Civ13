@@ -117,9 +117,11 @@ class LiftingMachines(unittest.TestCase):
         self.assertLess(wait, check)
         self.assertLess(check, move)
         after = body[wait:move]
-        for needed in ('hauler_ready(H)', 'sling_problem(load)', 'ledge_landing_clear(destination)', 'QDELETED(load)'):
+        for needed in ('hauler_ready(H)', 'sling_problem(load)', 'haul_landing_clear(destination)', 'QDELETED(load)'):
             self.assertIn(needed, after)
         self.assertIn('busy = FALSE', after)
+        # The landing hook keeps the ordinary ledge check for every hoist that doesn't override it.
+        self.assertIn('return ledge_landing_clear(destination)', proc_body(SOURCE, LEGS + '/proc/haul_landing_clear('))
 
     def test_legs_refuse_fastened_loads_people_and_saves(self):
         body = proc_body(SOURCE, LEGS + '/proc/sling_problem(')

@@ -9,7 +9,7 @@ car still; that raising puts everything back and shuts the wall; that the hinge
 works as a part group; that a ramp saved lowered still holds the car after
 a load; and that an extending gangway runs its frame out 1 to 3 tiles with a
 deck behind it, stops at a post, takes up deck it no longer needs and leaves
-none when drawn in.
+none when drawn in; and that a crane turntable's outriggers need room on both sides, hold the car still while down, and let a vehicle crane swing loads aboard, down beside the car or onto another stopped vehicle (not a moving one).
 
 ```
 pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin <byond bin> -Probe tests/vehicle_joints/probe.dm
