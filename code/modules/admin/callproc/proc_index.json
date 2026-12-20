@@ -21811,6 +21811,7 @@
 ":tdm_battle_map_choices": ["players = null", "Returns the battle maps that can start with the given player count, as a list keyed by map id with epoch and player minimum."],
 ":tdm_clock": ["seconds", "Returns a number of seconds as a clock text, minutes and seconds with hours when needed."],
 ":tdm_epochs": ["", "The epochs a TDM server votes between. Each one's map list is in /process/mapswap/fire()."],
+":tdm_fixed_battle_map": ["", "The battle map a TDM group runs every round without a vote (config BATTLE_FIXED_MAP), or null. Only a map the battle could be voted onto counts."],
 ":tdm_game_title": ["game", "Returns the name players know a hosted game by."],
 ":tdm_game_vote_choices": ["", "Returns the vote's choices: the other game first, then keeping this one."],
 ":team_round_active": ["", "Returns TRUE when the current round is a team round rather than a civilization round."],

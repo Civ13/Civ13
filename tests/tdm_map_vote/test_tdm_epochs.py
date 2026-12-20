@@ -53,5 +53,26 @@ class TdmEpochTest(unittest.TestCase):
             self.assertEqual(len(maps), len(set(maps)), epoch)
 
 
+class FixedBattleMapTest(unittest.TestCase):
+    def test_fixed_map_skips_both_votes(self):
+        fixed = proc_body('/proc/tdm_fixed_battle_map()')
+        self.assertIn('config.battle_fixed_map', fixed)
+        self.assertIn('in tdm_battle_map_choices()', fixed, 'only a map the battle could be voted onto')
+        epoch = SOURCE[SOURCE.index('/process/epochswap/fire()'):SOURCE.index('/proc/tdm_fixed_battle_map()')]
+        self.assertLess(epoch.index('tdm_fixed_battle_map()'), epoch.index('vote.initiate_vote("epoch"'))
+        swap = proc_body('/process/mapswap/fire()')
+        self.assertLess(swap.index('tdm_fixed_battle_map()'), swap.index('vote.initiate_vote("map"'))
+        self.assertIn('uppertext(map.ID) != fixed', swap)
+
+    def test_barracks_refuses_a_vote_and_config_reads_it(self):
+        barracks = (ROOT / 'code/modules/tdm_barracks/barracks_map_vote.dm').read_text(encoding='utf-8')
+        self.assertIn('tdm_fixed_battle_map()', barracks)
+        config = (ROOT / 'code/datums/configuration.dm').read_text(encoding='utf-8')
+        self.assertIn('if ("battle_fixed_map")', config)
+        battle = (ROOT / 'code/modules/tdm_barracks/battle.dm').read_text(encoding='utf-8')
+        update = battle[battle.index('/datum/tdm_battle/proc/update_between_rounds()'):]
+        self.assertLess(update.index('building["map"] = fixed'), update.index('battle_mapswap.py --update'))
+
+
 if __name__ == '__main__':
     unittest.main()

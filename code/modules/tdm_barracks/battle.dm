@@ -207,6 +207,10 @@ var/global/datum/tdm_battle/tdm_battle = new
 	// Keep the voted map the world runs, so the update builds it again.
 	if(state && (state["state"] == "ready" || state["state"] == "building") && istext(state["map"]))
 		building["map"] = state["map"]
+	// A fixed battle map (BATTLE_FIXED_MAP) is the one to build, whatever the last vote was.
+	var/fixed = tdm_fixed_battle_map()
+	if(fixed)
+		building["map"] = fixed
 	fdel("data/shard-host/rotation.json")
 	text2file(json_encode(building), "data/shard-host/rotation.json")
 	updating = TRUE

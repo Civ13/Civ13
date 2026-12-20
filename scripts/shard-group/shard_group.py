@@ -500,6 +500,9 @@ def check_group(group, path):
     if type(group.setdefault('game', 'civ13')) is not str or group['game'] not in GAME_PROFILES:
         raise ValueError('game must be one of %s' % ', '.join(sorted(GAME_PROFILES)))
     profile = game_profile(group)
+    fixed = group.get('battle_fixed_map')
+    if fixed is not None and (type(fixed) is not str or not re.match(r'^[A-Z0-9_]{1,64}$', fixed)):
+        raise ValueError('battle_fixed_map must be a map id such as THE_ART_OF_THE_DEAL')
     regions = group.get('regions')
     if type(regions) is not list or not 1 <= len(regions) <= MAX_REGIONS:
         raise ValueError('a group has 1 to %d regions besides its expedition slots, and %d in all' % (MAX_CORE_REGIONS, MAX_REGIONS))
@@ -4110,6 +4113,19 @@ def region_mode_config(group, region, path):
         tutorial_config(path)
     elif group['persistent']:
         persistent_config(path, saving=not region.get('reset_minutes'))
+    fixed_battle_map_config(path, group.get('battle_fixed_map'))
+
+
+def fixed_battle_map_config(path, fixed):
+    """Write the group's battle_fixed_map as BATTLE_FIXED_MAP, or drop the line when the
+    group has none. The battle then runs that map every round with no vote, and the
+    Barracks offers no battle map vote (code/processes/mapswap.dm)."""
+    lines = path.read_text(encoding='utf-8').splitlines() if path.exists() else []
+    out = [line for line in lines if line.split(' ', 1)[0] != 'BATTLE_FIXED_MAP']
+    if fixed:
+        out.append('BATTLE_FIXED_MAP ' + fixed)
+    if out != lines:
+        path.write_text('\n'.join(out) + '\n', encoding='utf-8')
 
 
 def tutorial_config(path):
@@ -4157,16 +4173,19 @@ def voted_battle_map(group, region, path):
     The map vote's winner is built by battle_mapswap.py, which records it in the
     region's data/shard-host/rotation.json. Any later update (a start after master
     moved, a watchdog restart, a staged build) builds that map again instead of the
-    configured one, so a voted or admin-picked map is not lost to a rebuild."""
+    configured one, so a voted or admin-picked map is not lost to a rebuild. A group's
+    battle_fixed_map wins over both: the battle runs that map every round."""
     if region.get('kind') != 'BATTLE':
         return None
-    try:
-        state = json.loads((region_dir(group, region['id']) / 'data' / 'shard-host' / 'rotation.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return None
-    if not isinstance(state, dict) or state.get('state') not in ('ready', 'building'):
-        return None
-    map_id = state.get('map')
+    map_id = group.get('battle_fixed_map')
+    if not map_id:
+        try:
+            state = json.loads((region_dir(group, region['id']) / 'data' / 'shard-host' / 'rotation.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(state, dict) or state.get('state') not in ('ready', 'building'):
+            return None
+        map_id = state.get('map')
     if type(map_id) is not str or not re.match(r'^[A-Za-z0-9_]{1,64}$', map_id):
         return None
     wanted = map_id.lower() + '.dmm'

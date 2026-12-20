@@ -63,6 +63,10 @@
 		// A TDM server, and the battle world of a TDM shard pair whatever its
 		// ALLOWED_GAMEMODES, offers only team battle epochs: no PvE, Battle
 		// Royale, HRP or Chad Mode (Val, 2026-11-08).
+		// A battle with a fixed map (BATTLE_FIXED_MAP) holds no epoch vote.
+		if (tdm_battle_active() && tdm_fixed_battle_map())
+			ready = FALSE
+			return
 		if (config.allowedgamemodes == "TDM" || tdm_battle_active())
 			epochs = tdm_epochs()
 		else if (config.allowedgamemodes == "RP")
@@ -83,6 +87,14 @@
 
 		ready = FALSE
 		vote.initiate_vote("epoch", "EpochSwap Process", TRUE, list(src, "swap"))
+
+/// The battle map a TDM group runs every round without a vote (config BATTLE_FIXED_MAP), or null.
+/// Only a map the battle could be voted onto counts.
+/proc/tdm_fixed_battle_map()
+	var/fixed = config ? config.battle_fixed_map : null
+	if (!istext(fixed) || !length(fixed))
+		return null
+	return (fixed in tdm_battle_map_choices()) ? fixed : null
 
 /// The epochs a TDM server votes between. Each one's map list is in /process/mapswap/fire().
 /proc/tdm_epochs()
@@ -144,6 +156,16 @@
 			maps = M.hub_map_catalog()
 			ready = FALSE
 			swap(selected)
+			return
+		// A battle with a fixed map holds no vote: it moves onto that map if it is not on it,
+		// and otherwise keeps its map (the update between rounds builds it again).
+		var/fixed = tdm_battle_active() ? tdm_fixed_battle_map() : null
+		if (fixed)
+			ready = FALSE
+			if (!map || uppertext(map.ID) != fixed)
+				maps = list()
+				maps[fixed] = 0
+				swap(fixed)
 			return
 		ready = FALSE
 		epoch = vote.voted_epoch

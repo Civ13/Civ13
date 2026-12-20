@@ -32,6 +32,9 @@
 /datum/tdm_barracks/proc/map_vote_block()
 	if(!tdm_barracks_active())
 		return "This server is not a TDM barracks."
+	var/fixed = tdm_fixed_battle_map()
+	if(fixed)
+		return "The battle runs [map_id_to_title[fixed] ? map_id_to_title[fixed] : fixed] every round right now."
 	if(!battle_idle())
 		return "The battle map can be chosen only while the battle world is empty and no round is running."
 	if(vote.mode)
