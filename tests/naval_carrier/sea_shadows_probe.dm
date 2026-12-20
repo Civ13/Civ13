@@ -101,7 +101,12 @@ var/naval_runtime_error = FALSE
 	for (var/O in cast.overlays)
 		if (O:icon == 'icons/effects/effects.dmi')
 			pole = O:transform
+	var/pole_plane = null
+	for (var/O in cast.overlays)
+		if (O:icon == 'icons/effects/effects.dmi')
+			pole_plane = O:plane
 	naval_check(pole, "the pole casts a shadow of its own")
+	naval_check(pole_plane == FLOAT_PLANE, "drawn on the shadow's own plane, over the deck with it ([pole_plane])")
 	if (pole)
 		// The stick is the square's bottom edge middle (0,-16 from its centre) to its top edge middle (0,16); the square's centre sits 16,16 into the shadow.
 		var/foot_x = pole.c - 16 * pole.b + world.icon_size / 2
