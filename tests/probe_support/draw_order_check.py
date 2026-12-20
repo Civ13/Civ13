@@ -5,7 +5,7 @@ layer and plane. Each mob draws a 44x44 square from its tile's corner, so it
 reaches into the tiles east and north of it and overlaps its neighbours. The
 left cluster is created south row first, the right one north row first, so a
 picture that depends on creation order shows up as two different clusters.
-The map goes through a plane master and render target the way Civ13 draws it.
+Planes and plane masters do not change how one plane sorts its own icons, so the map is drawn plainly.
 
 The client turns the map with client.dir to NORTH, EAST, SOUTH and WEST. For
 each turn the script captures the window and writes a text picture of each
@@ -76,8 +76,6 @@ WORLD = r'''
 	loc = locate(10, 10, 1)
 	if (client)
 		client.view = "21x15"
-		client.screen += new /obj/plane_master
-		client.screen += new /obj/world_relay
 	spawn(5)
 		if (client && winget(client, null, "hwmode") != "true")
 			winset(client, null, "command=\".configure graphics-hwmode on\"")
@@ -90,17 +88,6 @@ WORLD = r'''
 				client.dir = d
 			sleep(10)
 			text2file("[d]", "dir_[d].txt")
-
-/obj/plane_master
-	appearance_flags = PLANE_MASTER
-	plane = 0
-	screen_loc = "CENTER"
-	render_target = "*probe_world"
-
-/obj/world_relay
-	plane = 5
-	screen_loc = "CENTER"
-	render_source = "*probe_world"
 '''
 
 
@@ -118,16 +105,14 @@ def rgba_png(width, height, rgba):
 
 
 def big_square(rgb):
-    """64x64 icon: a 44x44 square in the bottom-left corner with a dark 2px border, the rest transparent."""
+    """64x64 icon: a solid 44x44 square in the bottom-left corner, the rest transparent."""
     size, side = 64, 44
     out = bytearray(size * size * 4)
     for y in range(size):
         for x in range(size):
             sx, sy = x, size - 1 - y  # sy counts up from the bottom
             if sx < side and sy < side:
-                border = sx < 2 or sy < 2 or sx >= side - 2 or sy >= side - 2
-                colour = (20, 20, 20) if border else rgb
-                out[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes(colour) + b'\xff'
+                out[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes(rgb) + b'\xff'
     return rgba_png(size, size, out)
 
 
@@ -150,7 +135,7 @@ def classify(b, g, r):
     return '.'
 
 
-def text_pictures(width, height, raw, step=3):
+def text_pictures(width, height, raw, step=4):
     """Text pictures of the two clusters: every coloured pixel's letter, sampled every step pixels."""
     cells = []
     for y in range(0, height, step):
@@ -174,7 +159,17 @@ def text_pictures(width, height, raw, step=3):
         x0, x1 = group[0] - 1, group[-1] + 1
         ys = [y for y, x in coloured if x0 <= x <= x1]
         y0, y1 = min(ys) - 1, max(ys) + 1
-        pictures.append([''.join(cells[y][x0:x1 + 1]) for y in range(y0, y1 + 1)])
+        counts, sums = {}, {}
+        for y, x in coloured:
+            if x0 <= x <= x1:
+                letter = cells[y][x]
+                counts[letter] = counts.get(letter, 0) + 1
+                sy, sx = sums.get(letter, (0, 0))
+                sums[letter] = (sy + y, sx + x)
+        # Lower on the screen means a larger centre_y; a covered square shows fewer samples than a whole one.
+        centres = {k: {'centre_x': round(sums[k][1] / counts[k], 1), 'centre_y': round(sums[k][0] / counts[k], 1)} for k in counts}
+        pictures.append({'samples': counts, 'centres': centres,
+                         'picture': [''.join(cells[y][x0:x1 + 1]) for y in range(y0, y1 + 1)]})
     return pictures
 
 
@@ -237,8 +232,8 @@ def main():
         for name, pictures in results.items():
             print(f'== client.dir {name}')
             for index, picture in enumerate(pictures):
-                print(f'-- cluster {index + 1}')
-                print('\n'.join(picture))
+                print(f'-- cluster {index + 1} samples {picture["samples"]} centres {picture["centres"]}')
+                print('\n'.join(picture['picture']))
     finally:
         shutil.rmtree(world_dir, ignore_errors=True)
 
