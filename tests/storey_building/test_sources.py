@@ -42,7 +42,7 @@ class StoreyBuildingSources(unittest.TestCase):
     def test_movement_hooks(self):
         self.assertIn('storey_stairs_walked_onto(dest, direct, step_time)', LOFT)
         self.assertIn('if (storey_step_off_to_hill(here, dest, delay))', LOFT)
-        self.assertIn('return loft_board(loft_walkable(S.top_turf(), src, S.storey))', LOFT)
+        self.assertIn('return loft_board(loft_walkable(S.top_turf(), src, S.storey), S)', LOFT)
         self.assertIn('storey_hill_step_on(H, src, OL)', TURF)
         self.assertIn('if (S.walk_on_climbs && !S.from_storey)', LOFT)
 
