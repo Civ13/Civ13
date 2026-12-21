@@ -271,6 +271,6 @@
 	if (!istype(B) || !B.placed() || (!water && !depth_disabled))
 		return
 	for (var/obj/structure/engine/E in B.aboard())
-		if ((!E.waterlogged || E.on) && ship_engine_wet(E, src))
-			E.ship_waterlog()
+		if ((!E.waterlogged || E.on) && ship_engine_wet(E, src) && E.ship_waterlog() && craft)
+			craft.crew_message(SPAN_WARNING("Water has reached \the [E] and stopped it. Pump its room dry, then service it with a wrench."))
 #undef HULL_ENGINE_FLOOD_SHARE

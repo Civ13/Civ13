@@ -108,10 +108,19 @@ var/crew_runtime_error = FALSE
 	crew_probe_check(L.tiles == 105, "she is 7 by 15 tiles ([L.tiles])")
 	crew_probe_check(L.ballast() >= L.tiles && L.dive_station(), "her ballast trims her and she has a diving station ([L.ballast()])")
 	crew_probe_check(isnull(L.unsealed_spot()), "she is sealed")
+	var/obj/structure/loft/sea_water/stray = new(locate(7, 9, 3))
+	stray.storey = -1
+	L.pressure_mapped_at = -1
+	crew_probe_check(isnull(L.unsealed_spot()), "open water a sea creature left on her tile does not unseal her")
+	qdel(stray)
+	L.pressure_mapped_at = -1
 	var/obj/structure/hull_sonar_station/sonar = locate() in locate(6, 17, 3)
 	var/obj/structure/engine/external/steam/nuclear/plant = locate() in locate(9, 8, 3)
 	var/obj/structure/hull_gun/gun = locate() in locate(8, 18, 3)
 	crew_probe_check(sonar && plant && gun && plant.core_loaded, "her sonar, loaded reactor plant and bow gun stand where drawn")
+	var/lock_bay = L.bay_at(locate(6, 11, 3))
+	crew_probe_check(L.bays_split() && lock_bay && lock_bay != L.bay_at(locate(9, 8, 3)) && lock_bay != L.bay_at(locate(6, 13, 3)), "her lock-out room is a compartment of its own, apart from the plant and the bow")
+	crew_probe_check(C.pace > 1, "she makes way faster than a ship at sea ([C.pace])")
 	var/list/seen = list()
 	var/list/todo = list()
 	if (sonar && istype(sonar.powersource, /obj/structure/cable))
@@ -142,7 +151,7 @@ var/crew_runtime_error = FALSE
 	crew_probe_check(plant.on && sonar.draw_cable_power() && gun.draw_cable_power(), "started, her reactor plant powers the sonar and the bow gun (plant [plant.on ? "on" : "off"], [plant.maxpower])")
 
 	// ---- The crew ----
-	var/mob/living/human/crew_probe/hand = new(locate(8, 10, 3))
+	var/mob/living/human/crew_probe/hand = new(locate(7, 9, 3))
 	crew_probe_check(M.register(hand) && hand.deep_crew_team == 1 && hand.job_spawn_location == "DeepCrewAboard1" && length(latejoin_turfs["DeepCrewAboard1"]) > 50, "a new crew member joins aboard while she lies surfaced")
 	crew_probe_check(M.lives_of("probe") == 3, "with three lives")
 	crew_probe_check(M.job_spawn_override(hand) == "DeepCrewAboard1" && isnull(M.job_spawn_override(hand)), "the aboard spawn outlasts the job's default spawn, once")
@@ -150,6 +159,11 @@ var/crew_runtime_error = FALSE
 	hand.job_spawn_location = null
 	M.register(hand)
 	crew_probe_check(M.lives_of("probe") == 2 && hand.job_spawn_location != "DeepCrewAboard1", "after a death one life is gone and they come back at an outpost")
+	crew_probe_check(isnull(M.lives_refusal("probe")), "with lives left they may join again")
+	M.crew_died(hand)
+	M.crew_died(hand)
+	crew_probe_check(M.lives_of("probe") == 0 && findtext(M.lives_refusal("probe"), "out of lives"), "out of lives, they may not join again this season")
+	M.lives["probe"] = 2
 
 	// ---- Missions ----
 	var/obj/structure/deep_crew_board/north = crew_probe_outpost(/area/caribbean/deep_crew/outpost/north, 38, 22, 42, 25)
@@ -179,6 +193,9 @@ var/crew_runtime_error = FALSE
 	var/datum/deep_crew_mission/cargo = M.make_mission("delivery")
 	M.missions += cargo
 	var/obj/structure/deep_crew_board/from = (cargo.destination == get_area(north)) ? south : north
+	var/obj/structure/deep_crew_board/to_board = (from == north) ? south : north
+	crew_probe_check(findtext(cargo.describe(get_turf(from)), "from this outpost") && !findtext(cargo.describe(get_turf(from)), "-1"), "at its own board a cargo job reads from this outpost ([cargo.describe(get_turf(from))])")
+	crew_probe_check(findtext(cargo.describe(get_turf(to_board)), "fetch a sealed case from"), "at the outpost it goes to it says where to fetch it ([cargo.describe(get_turf(to_board))])")
 	crew_probe_check(findtext(M.take_mission(cargo, (from == north) ? south : north), "addressed to this outpost"), "a cargo job is not taken at the outpost it goes to")
 	crew_probe_check(isnull(M.take_mission(cargo, from)) && get_turf(cargo.thing) == get_turf(from), "taken at the other board, its case waits there")
 	var/obj/item/deep_crew_case/cargo_case = cargo.thing
@@ -219,7 +236,9 @@ var/crew_runtime_error = FALSE
 				guns++
 			if (istype(O, /obj/structure/closet/crate/footlocker))
 				lockers++
-		crew_probe_check(!guns && lockers == 4 && isnull(SL.dive_refusal()), "with no gun and four lockers, and she may dive ([SL.dive_refusal()])")
+				if (locate(/obj/item/hull_gun_slug) in O)
+					guns++
+		crew_probe_check(!guns && lockers == 4 && isnull(SL.dive_refusal()), "with no gun, no slugs and four lockers, and she may dive ([SL.dive_refusal()])")
 	M.boat_chosen("Salvage boat - whatever the ballot says")
 	crew_probe_check(M.boat == "Salvage boat" && crew.sub_built && crew.sub_tiller == H, "the vote's pick names her boat; a built boat is not built again")
 
@@ -281,6 +300,7 @@ var/crew_runtime_error = FALSE
 	R.mission_tick()
 	crew_probe_check(A.missions_done == 1 && B.missions_done == 1, "each crew is paid for its own job ([A.missions_done], [B.missions_done])")
 	crew_probe_check(findtext(north.board_text(), "Farbank crew") && findtext(north.board_text(), "Saltmarsh crew"), "the board shows both crews")
+	crew_probe_check(findtext(north.board_text(farbank), "Farbank crew") && !findtext(north.board_text(farbank), "Saltmarsh crew"), "a crew reads only its own jobs on the board")
 	R.round_started = world.time
 	R.round_deadline = world.time + 600
 	B.sub_tiller = null

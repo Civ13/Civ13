@@ -296,8 +296,9 @@ var/global/list/sea_dived_hulls
 				return "Something floats over her at [T.x],[T.y]."
 		if (vessel_at(T))
 			return "A ship lies over her at [T.x],[T.y]."
-		for (var/atom/movable/M in T)
-			if (M.loc == T && M.density && M.aloft_in != craft && !istype(M, /atom/movable/lighting_overlay))
+		// Only what is on the surface: a creature down in the water, such as one fastened on her, lets go as she rises.
+		for (var/atom/movable/M in T) // any storey: the storey is checked below
+			if (M.loc == T && M.density && M.aloft_in != craft && !istype(M, /atom/movable/lighting_overlay) && !storey_of(M))
 				return "\The [M] is in the water over her at [T.x],[T.y]."
 	return null
 

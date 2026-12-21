@@ -180,9 +180,11 @@ var/crew_probe_power = TRUE
 	crew_probe_power = FALSE
 	crew_probe_check(isnull(D.desk_refusal()), "with the grid dead the desk runs on its instrument battery")
 	var/full = D.battery_orders
-	crew_probe_check(isnull(D.work("Scram", null)) && P.plant_scrammed && D.battery_orders == full - 1, "an order off the grid spends a battery order")
+	crew_probe_check(isnull(D.work("Take the rods by hand", null)) && P.plant_manual && D.battery_orders == full - 1, "an order off the grid spends a battery order")
+	crew_probe_check(isnull(D.work("Scram", null)) && P.plant_scrammed, "off the grid the desk scrams the plant")
 	P.plant_temp = 0
-	crew_probe_check(isnull(D.work("Reset the scram", null)) && !P.plant_scrammed, "off the grid the desk resets a cool scram")
+	crew_probe_check(isnull(D.work("Reset the scram", null)) && !P.plant_scrammed && D.battery_orders == full - 3, "off the grid the desk resets a cool scram")
+	D.work("Rods to automatic", null)
 	D.battery_orders = 0
 	crew_probe_check(findtext(D.desk_refusal(), "Cable"), "with its battery flat an unpowered desk is dark")
 	crew_probe_power = TRUE
