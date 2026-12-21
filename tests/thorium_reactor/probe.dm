@@ -50,12 +50,14 @@
 
 	var/obj/structure/reactor_core/molten_salt/probe/R = new(locate(3, 3, 1))
 	msr_check(!R.salt_in_core && !R.msr_frozen() && !R.msr_plug_open() && R.power == 0, "a new reactor waits hot in its drain tank")
+	msr_check(R.msr_order("Fill core") == "The drain tank holds no salt. Add fuel salt canisters first.", "an empty reactor has nothing to fill")
+	msr_check(R.can_refuel(), "an empty reactor takes its first salt into the drain tank")
+	for (var/i in 1 to 6)
+		new /obj/item/reactor_fuel_element/fuel_salt(R)
 	R.probe_grid = FALSE
 	msr_check(R.msr_order("Fill core") == "The fill pump needs grid power.", "filling needs grid power")
 	R.probe_grid = TRUE
 	R.grid_on = TRUE
-	for (var/i in 1 to 6)
-		new /obj/item/reactor_fuel_element/fuel_salt(R)
 	msr_check(isnull(R.msr_order("Fill core")) && R.salt_in_core && R.fill_left, "the core fills from the drain tank")
 	R.settle(60)
 	msr_check(R.salt_in_core && !R.fill_left, "the salt reaches the core")

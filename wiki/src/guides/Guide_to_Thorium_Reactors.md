@@ -1,6 +1,22 @@
-# Thorium Reactor
+# Thorium Reactors
 
-The station runs on a thorium molten-salt reactor. Its fuel is dissolved in a molten fluoride salt that is pumped through a graphite core. This guide covers starting it from cold, reading its gauges, refuelling, shutting it down, emergencies and troubleshooting.
+A thorium molten-salt reactor makes 300 kW of heat. Its fuel is dissolved in a molten fluoride salt that is pumped through a graphite core. This guide covers building and fuelling one, starting it from cold, reading its gauges, refuelling, shutting it down, emergencies and troubleshooting. For the other reactors see [Steam & Nuclear Power](Guide_to_Steam_and_Nuclear_Power.md).
+
+## Building one
+
+Research **Molten-Salt Reactors** (after Research Reactors).
+
+- **Reactor** (120 steel). It is built empty: the drain tank holds no salt until you add fuel salt canisters.
+- **Radiator panels** (20 aluminium each). Bolt them down right beside the vessel. Each sheds 80 kW. A steam generator beside the vessel works too.
+- **Fuel.** Make fuel salt and thorium salt canisters at a fuel fabrication bench:
+
+| Canister | Takes |
+| --- | --- |
+| Fuel salt | 4 measures of enriched uranium, 30 units of FLiBe salt, a steel sheet |
+| Thorium salt | 30 units of FLiBe salt, 30 units of thorium fluoride, a steel sheet |
+
+- **Salts.** Purify ores with an extraction kit: spodumene gives lithium, beryl gives beryllium, monazite sand gives thorium and fluorite gives fluorine. In a beaker, 2 lithium, 1 beryllium and 4 fluorine make 3 FLiBe salt, and 1 thorium with 4 fluorine makes 1 thorium fluoride. Pour them into the bench's salt pots from the beaker; each pot holds 120 units.
+- Use fuel salt canisters on the empty reactor to put salt in its drain tank, then follow the cold start.
 
 ## How it works
 
@@ -55,7 +71,7 @@ The key temperatures:
 
 ## Cold start
 
-A reactor fresh off the round start is standing by: salt molten at 560 C in the drain tank, plug frozen. Start at step 3. A reactor that has frozen starts at step 1.
+A reactor standing by has its salt molten at 560 C in the drain tank and its plug frozen: start at step 3. A new or frozen reactor starts at step 1.
 
 1. **Power and heat.** Cable the reactor to the grid, then check that Grid power reads on. Turn on the trace heaters. Frozen salt takes about half an hour to warm past 459 C. Wait until Salt reads "in drain tank", not "frozen in tank".
 2. **Freeze the plug.** Turn on the plug fan. An open plug takes about ten minutes to freeze solid again. Wait until Freeze plug reads frozen.
@@ -110,6 +126,7 @@ If the vessel wears through, it cracks. Fuel salt spills into the drip pan and f
 
 | Problem | Likely cause | Fix |
 | --- | --- | --- |
+| "The drain tank holds no salt." | A new reactor with no fuel | Use fuel salt canisters on it |
 | "The fill pump needs grid power." | No grid power | Cable the reactor and power the grid |
 | "The salt in the drain tank is frozen." | Salt below 459 C | Trace heaters on, then wait |
 | "The freeze plug is not frozen yet." | Plug fan off or only just turned on | Plug fan on, then wait about ten minutes |

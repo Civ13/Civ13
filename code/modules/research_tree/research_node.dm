@@ -425,7 +425,7 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("research_reactors", "Research Reactors", "Industrial", 420, 6, RESEARCH_MODE_ANALYSIS, list("nuclear_power"), 7))
 	register_research_node(new /datum/research_node("compact_reactors", "Compact Reactors", "Industrial", 520, 6, RESEARCH_MODE_ANALYSIS, list("nuclear_power"), 7))
 	// Thorium molten-salt reactors (MSRE 1965; China's TMSR-LF1, thorium from 2024).
-	register_research_node(new /datum/research_node("molten_salt_reactors", "Molten-Salt Reactors", "Industrial", 560, 8, RESEARCH_MODE_ANALYSIS, list("research_reactors","digital_computing"), 9))
+	register_research_node(new /datum/research_node("molten_salt_reactors", "Molten-Salt Reactors", "Industrial", 520, 6, RESEARCH_MODE_ANALYSIS, list("research_reactors"), 7))
 	// --- Industrial: Vehicles ---
 	register_research_node(new /datum/research_node("carts", "Carts", "Industrial", 95, 0, RESEARCH_MODE_ANALYSIS, null, 1))
 	register_research_node(new /datum/research_node("wagons_ships", "Wagons & Ships", "Industrial", 165, 2, RESEARCH_MODE_ANALYSIS, list("carts"), 3))
