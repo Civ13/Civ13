@@ -48,6 +48,8 @@
 	npc_smooth_time = time
 	npc_smooth_from_x = lag_x
 	npc_smooth_from_y = lag_y
+	if (world.time < craft_drawn_until)
+		turn_swing_walked()
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
