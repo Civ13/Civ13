@@ -69,11 +69,13 @@
 /obj/structure/proc/crewed_reactor_state()
 	return "shut down"
 
-/// Returns one gauge for a reactor desk.
-/proc/crewed_gauge(name, value, unit = "", warn = FALSE, max = null)
+/// Returns one gauge for a reactor desk. A core temperature gauge may add bands: list(full power, alarm, scram, burn), null where a reactor has no such mark.
+/proc/crewed_gauge(name, value, unit = "", warn = FALSE, max = null, list/bands = null)
 	. = list("name" = name, "value" = value, "unit" = unit, "warn" = warn ? TRUE : FALSE)
 	if (!isnull(max))
 		.["max"] = max
+	if (bands)
+		.["bands"] = bands
 
 // ---- The shared fission core ----
 
@@ -92,7 +94,7 @@
 	. += list(crewed_gauge("Rods in", rods, "%", FALSE, 100))
 	. += list(crewed_gauge("Power", round(power, 0.1), "kW", FALSE, rated_heat))
 	. += list(crewed_gauge("Decay heat", round(decay_heat, 0.1), "kW"))
-	. += list(crewed_gauge("Core temperature", round(core_temp), "%", core_temp >= scram_temp() * 0.75, 100))
+	. += list(crewed_gauge("Core temperature", round(core_temp), "%", core_temp >= scram_temp() * 0.75, 100, list(null, round(scram_temp() * 0.75), scram_temp(), 100)))
 	. += list(crewed_gauge("Heat carried away", round(last_removed, 0.1), "kW"))
 	. += list(crewed_gauge("Fresh fuel", round(fresh_fraction() * 100), "%", FALSE, 100))
 
@@ -316,7 +318,7 @@
 	. = list()
 	. += list(crewed_gauge("Rods", plant_manual ? "[plant_rods]% in" : "automatic"))
 	. += list(crewed_gauge("Core power", round(plant_heat * 100), "%", FALSE, 100))
-	. += list(crewed_gauge("Core temperature", round(plant_temp), "%", plant_temp >= PLANT_ALARM_TEMP, 100))
+	. += list(crewed_gauge("Core temperature", round(plant_temp), "%", plant_temp >= PLANT_ALARM_TEMP, 100, list(PLANT_TEMP_FULL, PLANT_ALARM_TEMP, PLANT_SCRAM_TEMP, PLANT_BURN_TEMP)))
 	. += list(crewed_gauge("Turbine", round(currentpower), "kW", FALSE, defaultmaxpower))
 	. += list(crewed_gauge("Coolant pumps", plant_pumps_running() ? "running" : (plant_pumps ? "shorted" : "off"), "", !plant_pumps_running()))
 	. += list(crewed_gauge("Core damage", round(plant_damage), "%", plant_damage > 0, 100))

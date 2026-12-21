@@ -161,8 +161,8 @@
 //
 // - REACTOR: how the reactor stands, large (running, shut down, scrammed,
 //   ruined), and the desk's breaker; the core temperature as a figure, the
-//   band it stands in and a bar marked at full power (30), the alarm (45),
-//   the scram (60) and burn-out (80); every other gauge the reactor sends,
+//   band it stands in and a bar marked where the reactor sends its marks (full power, alarm,
+//   scram, burn-out; the naval plant's 30, 45, 60 and 80 otherwise); every other gauge the reactor sends,
 //   a bar for one with a ceiling and a line for the rest, amber when it
 //   warns; the notices; and a key for every control the desk offers, the
 //   scram in red across the foot. The gauges are drawn from the list, so
@@ -1850,7 +1850,7 @@ else if(key=='airship/HELM')t=d.summary||'';
 else if(key=='airship/GAS')t='Her gas cells from above, the bow up, each where it hangs from the helm, its gas standing in it from the foot. She sinks with her lift under her load and falls with it under half.';
 else if(key=='hull/DIVE')t='She dives with her tanks trimming every tile of her hull, sealed, patched and pumped dry. Blowing her tanks to surface takes a breath of air for every tile of hull.';
 else if(key=='hull/SONAR')t='North is up and the boat is in the middle. A diamond is a boat, a disc an animal. A dart over or under a mark means it lies above or below her.';
-else if(key=='reactor/REACTOR')t='The core temperature bar is marked where the alarm sounds, where the rods drop in and where the core burns out. The green mark is full power.';
+else if(key=='reactor/REACTOR')t='The core temperature bar is marked where the alarm sounds, where the rods drop in and where the core burns out, as this reactor sets them. The green mark, where there is one, is full power.';
 else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: each beam runs out to the rock it met, or to the rim over open water. A hull under half its strength is rated a zone shallower.';
 else if(R.kind=='building'&&key.indexOf('building/')==0)t=bSay(d);
 else if(key=='room/ROOM')t=roomSay(d);
@@ -4892,7 +4892,9 @@ function rpOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='reactor'&&R.page=='
 function rpIsNum(v){return typeof v=='number'&&!isNaN(v);}
 function rpVal(g){var u=g.unit?' <small>'+esc(g.unit)+'</small>':'';return rpIsNum(g.value)?fig(g.value)+u:up(g.value)+u;}
 // the band a core temperature stands in on the 0 to 100 scale every reactor reads on
-function rpBand(t){return t>=80?3:t>=60?2:t>=45?1:0;}
+// the marks the reactor sends with its gauge (full power, alarm, scram, burn), else the naval plant's
+function rpMarks(g){var b=g&&g.bands instanceof Array?g.bands:null,dflt=[30,45,60,80],o=[],i;for(i=0;i<4;i++){var v=b?b[i]:dflt[i];o.push(v===null||v===undefined||isNaN(Number(v))?null:Number(v));}return o;}
+function rpBand(t,m){m=m||[30,45,60,80];return m[3]!==null&&t>=m[3]?3:m[2]!==null&&t>=m[2]?2:m[1]!==null&&t>=m[1]?1:0;}
 // a gauge with a ceiling as a bar, amber when it warns
 function rpBar(g){
 var mx=Number(g.max)||0,v=Number(g.value)||0,u=g.unit?String(g.unit):'',right=fig(v)+(u=='%'&&mx==100?' <small>%</small>':' <small>/ '+fig(mx)+(u?' '+esc(u):'')+'</small>');
@@ -4900,11 +4902,18 @@ return '<div class="gr"><span class="k">'+up(g.name)+'</span><span class="v'+(g.
 }
 // the core temperature, large: its figure, the band it stands in and a bar with the bands marked
 function rpTemp(g){
-var mx=Number(g.max)||0,v=Number(g.value)||0,banded=mx==100,bd=banded?rpBand(v):(g.warn?1:0),B=banded?RPB[bd]:(g.warn?['HIGH','amber','amb']:RPB[0]),col=bd>=2?C.red:bd==1?C.amber:C.fg,p=pct(v/mx);
+var mx=Number(g.max)||0,v=Number(g.value)||0,banded=mx==100,M=rpMarks(g),bd=banded?rpBand(v,M):(g.warn?1:0),B=banded?RPB[bd]:(g.warn?['HIGH','amber','amb']:RPB[0]),col=bd>=2?C.red:bd==1?C.amber:C.fg,p=pct(v/mx);
 var h='<div class="rpf"><span class="rpv '+(bd?B[2]:'')+'">'+fig(v)+'<small>'+(g.unit?esc(g.unit):'')+(banded?'':' / '+fig(mx))+'</small></span>'+lampH(B[0],B[1])+'</div>';
-if(banded)h+='<div class="rpm"><span style="left:30%" class="ok">30</span><span style="left:45%">45</span><span style="left:60%">60</span><span style="left:80%">80</span></div>';
-h+='<div class="rpt">'+(banded?'<s class="a" style="left:45%;width:15%"></s><s class="s" style="left:60%;width:20%"></s><s class="b" style="left:80%;width:20%"></s>':'')+'<i style="width:'+p+'%;background:'+col+'"></i>'+(banded?'<b style="left:45%"></b><b style="left:60%"></b><b style="left:80%"></b><b class="g" style="left:30%"></b>':'')+'<u style="left:'+p+'%"></u></div>';
-if(banded)h+='<div class="rpm"><span style="left:22.5%">NORMAL</span><span style="left:52.5%" class="amb">ALARM</span><span style="left:70%" class="bad">SCRAM</span><span style="left:90%" class="bad">BURN-OUT</span></div>';
+if(banded){
+// marks and bands where this reactor puts them; a band runs to the next mark or the top
+var F=M[0],A=M[1],S=M[2],U=M[3],top=function(x){var j,n=100;for(j=0;j<4;j++)if(M[j]!==null&&M[j]>x&&M[j]<n)n=M[j];return n;},mk='',bs='',ln='',lb='',lo=A!==null?A:S!==null?S:U!==null?U:100;
+if(F!==null){mk+='<span style="left:'+F+'%" class="ok">'+fig(F)+'</span>';ln+='<b class="g" style="left:'+F+'%"></b>';}
+if(A!==null){mk+='<span style="left:'+A+'%">'+fig(A)+'</span>';bs+='<s class="a" style="left:'+A+'%;width:'+(top(A)-A)+'%"></s>';ln+='<b style="left:'+A+'%"></b>';lb+='<span style="left:'+((A+top(A))/2)+'%" class="amb">ALARM</span>';}
+if(S!==null){mk+='<span style="left:'+S+'%">'+fig(S)+'</span>';bs+='<s class="s" style="left:'+S+'%;width:'+(top(S)-S)+'%"></s>';ln+='<b style="left:'+S+'%"></b>';lb+='<span style="left:'+((S+top(S))/2)+'%" class="bad">SCRAM</span>';}
+if(U!==null&&U<100){mk+='<span style="left:'+U+'%">'+fig(U)+'</span>';bs+='<s class="b" style="left:'+U+'%;width:'+(100-U)+'%"></s>';ln+='<b style="left:'+U+'%"></b>';lb+='<span style="left:'+((U+100)/2)+'%" class="bad">BURN-OUT</span>';}
+lb='<span style="left:'+(lo/2)+'%">NORMAL</span>'+lb;
+h+='<div class="rpm">'+mk+'</div><div class="rpt">'+bs+'<i style="width:'+p+'%;background:'+col+'"></i>'+ln+'<u style="left:'+p+'%"></u></div><div class="rpm">'+lb+'</div>';}
+else h+='<div class="rpt"><i style="width:'+p+'%;background:'+col+'"></i><u style="left:'+p+'%"></u></div>';
 return h;
 }
 function rpReactor(d){
@@ -4922,8 +4931,8 @@ if(rpIsNum(g.value)&&Number(g.max)>0){h+=rpBar(g);bars++;}
 else hc+=cell(up(g.name),rpVal(g),g.warn?'amb':'','wide');
 if(g.warn)ws.push([cap(g.name)+': '+(rpIsNum(g.value)?fig(g.value):String(g.value))+(g.unit?' '+g.unit:'')+'.',C.amber,0,String(g.name).toUpperCase()]);}
 $('rp_tsec').style.display=tg?'':'none';
-if(tg){put('rp_temp',rpTemp(tg));$('rp_tname').innerHTML=up(tg.name);$('rp_tn').innerHTML=Number(tg.max)==100?'GREEN MARK: FULL POWER':'';
-var bd=Number(tg.max)==100?rpBand(Number(tg.value)||0):(tg.warn?1:0);
+if(tg){put('rp_temp',rpTemp(tg));$('rp_tname').innerHTML=up(tg.name);$('rp_tn').innerHTML=Number(tg.max)==100&&rpMarks(tg)[0]!==null?'GREEN MARK: FULL POWER':'';
+var bd=Number(tg.max)==100?rpBand(Number(tg.value)||0,rpMarks(tg)):(tg.warn?1:0);
 if(bd)ws.unshift([cap(tg.name)+': '+fig(tg.value)+(tg.unit?' '+tg.unit:'')+'.',bd>=2?C.red:C.amber,0,String(tg.name).toUpperCase()]);}
 put('rp_gauges',h);put('rp_cells',hc);$('rp_cells').style.display=hc?'':'none';$('rp_gn').innerHTML=gs.length?String(gs.length-(tg?1:0)):'';
 if(st=='scrammed')ws.unshift(['Scrammed: the rods are in.',C.red,0,'SCRAMMED']);
