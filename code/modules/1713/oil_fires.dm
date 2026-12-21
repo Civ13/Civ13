@@ -355,6 +355,10 @@ var/global/list/nomads_fire_callbacks = list()
 		// A passing puff to look at. What hides the view is the smoke that builds up indoors (fire_smoke.dm).
 		var/obj/effect/effect/smoke/puff = new(loc)
 		puff.set_opacity(FALSE)
+		// It was made opaque, which marked the tile as blocking light; clear that mark with it.
+		var/turf/under = puff.loc
+		if (istype(under))
+			under.recalc_atom_opacity()
 	var/area/A = get_area(get_turf(src))
 	if (!A)
 		return

@@ -21108,6 +21108,7 @@
 ":read_aloud_listener": ["mob/living/human/L, mob/living/human/reader, node_id", "Returns TRUE when L can learn node_id by hearing reader read it aloud."],
 ":reagent_cooling_source": ["atom/A", "Returns TRUE when A can cool a held container: snow, ice, an ice block or open water."],
 ":reagent_heat_or_cool": ["obj/item/weapon/reagent_containers/container, atom/A, mob/user", "Heats container over flame A, or cools it against A, for user on grab intent. Returns TRUE when the click was used."],
+":reagent_heating_source": ["atom/A", "Returns TRUE when A can heat a held container right now: an open flame, or a lit brazier or working oven, stove, griddle or fryer."],
 ":reagent_is_acid": ["id", "Returns TRUE when the reagent id is an acid."],
 ":reagent_stir": ["obj/item/tool, atom/target, mob/user", "Stirs open container target with tool for user. Returns TRUE when the click was used."],
 ":reagents_are_brine": ["var/datum/reagents/R, var/water_volume, var/salt_roundoff = 0", "Returns TRUE when R holds enough salt for its water_volume of water to count as brine."],

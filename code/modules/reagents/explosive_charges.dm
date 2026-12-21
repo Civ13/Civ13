@@ -126,6 +126,13 @@
 		item_state = lit_item_state
 		update_held_icon()
 
+// A charge saved with its wick burning comes back unlit (grenade.dm), so it must not look lit in the hand.
+/obj/item/weapon/grenade/charge/after_load()
+	..()
+	if (lit_item_state && item_state == lit_item_state)
+		item_state = initial(item_state)
+		update_held_icon()
+
 /obj/item/weapon/grenade/charge/persistence_runtime_var(key)
 	return key == "planted_on" || key == "damp_until" || ..()
 

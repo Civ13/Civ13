@@ -89,7 +89,8 @@
 					to_chat(user, SPAN_NOTICE("You throw \the [W] into \the [src], melting it."))
 					qdel(W)
 					return
-	..()
+	// Pass the answer on: dropping it let a container's own heating hold run after the pour hold (castle_pour.dm).
+	return ..()
 
 /// Burns one unit of fuel while the brazier is lit, putting it out when empty.
 /obj/structure/brazier/proc/do_light()
