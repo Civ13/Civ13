@@ -223,7 +223,7 @@
 // The wall the bridge rests on, or null.
 /// Returns the siege wall in front of the tower, if any.
 /obj/structure/siege_engine/tower/proc/wall()
-	return siege_wall_at(get_step(src, dir))
+	return siege_wall_at(get_step(src, dir), src)
 
 /// Returns the walk floor on top of the wall in front on storey s (not another tower's deck), or null.
 /obj/structure/siege_engine/tower/proc/wall_walk_at(s)

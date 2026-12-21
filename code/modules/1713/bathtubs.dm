@@ -307,15 +307,15 @@
 // Whether there is running or standing wash water where someone stands: a
 // shower that is on, or a full tub over that tile.
 /// Returns TRUE when running water, such as an active shower, is available on turf T.
-/proc/bath_water_at(turf/T)
+/proc/bath_water_at(turf/T, atom/who = null)
 	if (!T)
 		return FALSE
-	for (var/obj/structure/shower/S in T)
+	for (var/obj/structure/shower/S in storey_contents(T, who))
 		if (S.on)
 			return TRUE
 	for (var/d in list(WEST, SOUTH, SOUTHWEST))
 		var/turf/N = get_step(T, d)
-		for (var/obj/structure/shower/bathtub/big/B in N)
+		for (var/obj/structure/shower/bathtub/big/B in storey_contents(N, who))
 			if (B.on && (T in B.tub_turfs()))
 				return TRUE
 	return FALSE

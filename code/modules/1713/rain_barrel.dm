@@ -58,7 +58,7 @@
 		return 0
 	var/turf/T = loc
 	var/area/A = get_area(T)
-	if (!A || A.location != AREA_OUTSIDE || A.is_void_area || T.radiation > 0 || (locate(/obj/roof) in T) || under_canopy(T) || storey_covered(src)) // a loft or balcony over it (loft_storeys.dm)
+	if (!A || A.location != AREA_OUTSIDE || A.is_void_area || T.radiation > 0 || (locate(/obj/roof) in T) || under_canopy(T, src) || storey_covered(src)) // a loft or balcony over it (loft_storeys.dm)
 		return 0
 	var/temp = get_temp(src)
 	var/falling = weather_look_at(T)

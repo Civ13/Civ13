@@ -209,7 +209,7 @@
 		var/turf/T = locate(at.x + rand(-r, r), at.y + pick(-r, r), at.z)
 		if (prob(50))
 			T = locate(at.x + pick(-r, r), at.y + rand(-r, r), at.z)
-		if (!T || !is_open_sea(T) || T.iscovered() || craft_at(T) || (locate(/obj/structure/flotsam) in T))
+		if (!T || !is_open_sea(T) || T.iscovered() || craft_at(T) || (storey_locate_at(/obj/structure/flotsam, T, 0)))
 			continue
 		if (ecology_visible_to_players(T, 0))
 			continue

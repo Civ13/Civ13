@@ -163,7 +163,7 @@
 			head = null
 			previous_height = null
 			continue
-		for (var/obj/structure/O in T)
+		for (var/obj/structure/O in storey_contents(T, H))
 			if (QDELETED(O))
 				continue
 			var/in_way = (O.density && O.anchored) || (mode == "A" && (istype(O, /obj/structure/aqueduct) || istype(O, /obj/structure/aqueduct_intake))) || (mode == "S" && istype(O, /obj/structure/sewer_piece))
@@ -230,7 +230,7 @@
 		var/turf/T = origin ? waterworks_turf(origin, cell) : null
 		var/built = FALSE
 		if (T && (T in seen) && waterworks_can_survey(H, T))
-			for (var/obj/structure/S in T)
+			for (var/obj/structure/S in storey_contents(T, H))
 				if (S.type == P["type"] && !QDELETED(S) && waterworks_can_survey(H, S))
 					built = TRUE
 					break

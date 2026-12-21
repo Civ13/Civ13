@@ -227,7 +227,7 @@
 	if (up == drawn_up)
 		return FALSE
 	if (up)
-		for (var/mob/living/L in loc)
+		for (var/mob/living/L in loc) // any storey: loft_floor picks out who stands on the ground
 			// Brushing the ladder's tile from the next one (pixel steps) is not standing on it.
 			if (!L.loft_floor && L.loc == loc && L != user)
 				if (user)

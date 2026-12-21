@@ -120,7 +120,7 @@ class BodyWashingTest(unittest.TestCase):
         admission, washing = soap.split('/mob/living/human/attackby(', 1)
         self.assertIn('src != user && !user.Adjacent(src)', admission)
         self.assertIn('!is_nude()', admission)
-        self.assertIn('bath_water_at(T)', admission)
+        self.assertIn('bath_water_at(T, src)', admission)
         self.assertIn('/obj/structure/sink', admission)
         before, after = washing.split('var/finished = do_after(user, 40, src)', 1)
         self.assertIn('!soap_wash_available(user)', before)

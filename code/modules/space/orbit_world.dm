@@ -247,7 +247,7 @@ var/global/obj/structure/orbit_registry/orbit_registry = null
 		var/turf/T = orbit_lot_turf(orbit_arrival_lot(), 1, 1)
 		if (!T)
 			return null
-		orbit_registry = locate(/obj/structure/orbit_registry) in T
+		orbit_registry = locate(/obj/structure/orbit_registry) in T // any storey: the one registry object on its tile
 		if (!orbit_registry)
 			orbit_registry = new /obj/structure/orbit_registry(T)
 	if (!islist(orbit_registry.owners))

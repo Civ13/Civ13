@@ -417,7 +417,7 @@
 			for (var/path in spec["spawn"])
 				if (ispath(path, /obj/structure/multiz/ladder))
 					// The foot of the ladder from the deck above: one hatch in that deck.
-					for (var/obj/structure/multiz/M in G)
+					for (var/obj/structure/multiz/M in G) // any storey: a hull or vehicle carries its whole tile
 						qdel(M)
 					var/obj/structure/loft_stairs/below_deck/hatch/vessel/down = new(G)
 					down.storey = L.storey
@@ -510,7 +510,7 @@
 					qdel(P)
 					continue
 				var/list/standing = list()
-				for (var/mob/living/human/H in G)
+				for (var/mob/living/human/H in G) // any storey: the loop checks loft_floor itself
 					if (H.loft_floor == P)
 						standing += H
 				var/obj/structure/loft/below_deck/hold/F = new(G)
@@ -551,7 +551,7 @@
 				var/turf/G = cell_turf(L, u, v, ox, oy, dir)
 				if (!G)
 					continue
-				for (var/obj/structure/S in G)
+				for (var/obj/structure/S in G) // any storey: a hull or vehicle carries its whole tile
 					if (istype(S, /obj/structure/loft/below_deck/vessel))
 						var/obj/structure/loft/below_deck/vessel/P = S
 						if (P.storey != L.storey)

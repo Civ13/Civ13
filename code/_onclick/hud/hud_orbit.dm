@@ -56,10 +56,10 @@
 	var/turf/T = get_turf(H)
 	if (!T)
 		return null
-	var/obj/structure/chart_helm/orbit/O = locate() in T
+	var/obj/structure/chart_helm/orbit/O = storey_locate(/obj/structure/chart_helm/orbit, T, H)
 	if (!O)
 		var/turf/ahead = get_step(T, H.dir)
-		O = ahead ? (locate() in ahead) : null
+		O = ahead ? storey_locate(/obj/structure/chart_helm/orbit, ahead, H) : null
 	if (O && !QDELETED(O) && (O.ship || O.helm_craft()))
 		return list(ORBIT_PANEL_HELM, O)
 	return null

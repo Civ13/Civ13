@@ -134,7 +134,7 @@ var/global/list/storey_sagging_pieces = null
 	var/tier = N.building_support_tier()
 	if (tier)
 		by_storey["0"] = list(N, tier, building_support_reach(N))
-	for (var/atom/movable/A in N)
+	for (var/atom/movable/A in N) // any storey: sorted by storey below
 		tier = A.building_support_tier()
 		if (!tier)
 			continue

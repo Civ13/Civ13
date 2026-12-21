@@ -112,7 +112,7 @@
 	var/turf/deck = sea_berth_turf(P, T, incoming)
 	var/obj/structure/bed/berth
 	if (deck && H.loc == deck)
-		for (var/obj/structure/bed/B in deck)
+		for (var/obj/structure/bed/B in deck) // any storey: a berth bed found by its owner, on any deck
 			if (B.persistence_bed_owner_ckey != H.persistence_owner_ckey || QDELETED(B))
 				continue
 			if (berth || "[B.type]" != entry["type"] || !B.valid_sleep_bed(H))

@@ -254,7 +254,7 @@
 	var/datum/craft_body/built/B = body
 	if (!istype(B) || !B.placed() || istype(B, /datum/craft_body/built/air))
 		return null
-	var/obj/structure/hull_tiller/T = locate(/obj/structure/hull_tiller) in locate(B.px, B.py, B.z)
+	var/obj/structure/hull_tiller/T = locate(/obj/structure/hull_tiller) in locate(B.px, B.py, B.z) // any storey: the helm is found by its craft
 	if (!T || T.craft != src || T.sea_route_heading != body.heading() || !T.sea_chart())
 		return null
 	var/list/box = B.sea_edge_bounds()

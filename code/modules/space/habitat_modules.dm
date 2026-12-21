@@ -290,7 +290,7 @@ var/global/list/habitat_cores = list()
 /obj/structure/habitat_core/proc/hatch_at(turf/T)
 	if (storey_fitting)
 		return habitat_storey_hatch_at(T, storey_fitting)
-	return locate(/obj/structure/simple_door/habitat_hatch) in T
+	return storey_locate(/obj/structure/simple_door/habitat_hatch, T, src)
 
 /// Returns TRUE when A is in the module: on the module's own storey, so a deck built above or below it (space/orbit_decks.dm) is not.
 /obj/structure/habitat_core/proc/on_module(atom/A)

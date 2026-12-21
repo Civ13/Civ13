@@ -120,7 +120,7 @@ var/global/list/air_hull_crafts = list()
 /proc/air_deck_open(turf/T)
 	if (!istype(T, /turf/sky/building) || !building_open_turf(T))
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the whole tile of sky must be clear
 		if (A.loc != T)
 			continue
 		if (istype(A, /obj/covers) || istype(A, /obj/structure/multiz) || (A.density && !istype(A, /atom/movable/lighting_overlay)))
@@ -146,7 +146,7 @@ var/global/list/air_hull_crafts = list()
 /proc/air_hull_tree(turf/T)
 	if (!T)
 		return null
-	for (var/obj/structure/wild/W in T)
+	for (var/obj/structure/wild/W in storey_contents_at(T, 0))
 		if (bump_choppable_tree(W))
 			return W
 	return null
@@ -494,7 +494,7 @@ var/global/list/air_hull_crafts = list()
 	var/list/cargo = list()
 	for (var/turf/S in old)
 		var/list/riders = list()
-		for (var/atom/movable/M in S)
+		for (var/atom/movable/M in S) // any storey: a hull or vehicle carries its whole tile
 			if (M.loc != S || QDELETED(M) || !M.craft_cargo())
 				continue
 			// Floors first, so nobody reaches open air before the deck does.
@@ -752,7 +752,7 @@ var/global/list/air_hull_crafts = list()
 // Open air nothing stands in the way of: no floor, roof or ladder.
 /// Returns TRUE when T is open sky with no cover, roof or stairs.
 /proc/air_hull_open_air(turf/T)
-	return istype(T, /turf/sky/building) && !(locate(/obj/covers) in T) && !(locate(/obj/roof) in T) && !(locate(/obj/structure/multiz) in T)
+	return istype(T, /turf/sky/building) && !(locate(/obj/covers) in T) && !(locate(/obj/roof) in T) && !(locate(/obj/structure/multiz) in T) // any storey: the whole tile of sky must be clear
 
 // The first solid turf straight under T, through any levels of open air.
 /// Returns the first solid turf below T within the drop limit, or null.
@@ -831,7 +831,7 @@ var/global/list/air_hull_crafts = list()
 /datum/craft/air/proc/struck_by(obj/item/projectile/P, turf/D, turf/T)
 	var/datum/craft_body/built/air/B = body
 	var/list/people = list()
-	for (var/mob/living/L in D)
+	for (var/mob/living/L in D) // any storey: a hull or vehicle carries its whole tile
 		if (L.loc == D && B.cargo_rides(L))
 			people += L
 	if (people.len && prob(air_deck_crew_hit_chance(D, AIR_HULL_CREW_HIT_CHANCE)))
@@ -841,7 +841,7 @@ var/global/list/air_hull_crafts = list()
 		P.attack_mob(L, 1)
 		return L
 	var/obj/structure/airship_gas_cell/G = null
-	for (var/obj/structure/airship_gas_cell/cell in D)
+	for (var/obj/structure/airship_gas_cell/cell in D) // any storey: a hull or vehicle carries its whole tile
 		if (B.cargo_rides(cell))
 			G = cell
 			break

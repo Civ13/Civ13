@@ -93,7 +93,7 @@
 /proc/add_fire_smoke(turf/T, amount = 1)
 	if (!T || T.density || amount <= 0)
 		return null
-	var/obj/effect/fire_smoke/S = locate() in T
+	var/obj/effect/fire_smoke/S = locate() in T // any storey: fire smoke fills the whole tile, one cloud per tile
 	if (S)
 		S.set_thickness(S.thickness + amount)
 		return QDELETED(S) ? null : S
@@ -101,7 +101,7 @@
 
 /// Returns the smoke thickness on turf T, or 0.
 /proc/fire_smoke_at(turf/T)
-	var/obj/effect/fire_smoke/S = T ? locate(/obj/effect/fire_smoke) in T : null
+	var/obj/effect/fire_smoke/S = T ? locate(/obj/effect/fire_smoke) in T : null // any storey: fire smoke fills the whole tile, one cloud per tile
 	return S ? S.thickness : 0
 
 // How smoke may pass from one tile to the next: 2 freely, 1 leaking (an
@@ -145,7 +145,7 @@
 				// A shut door: thick smoke seeps round its edges to the far side.
 				if (thickness < FIRE_SMOKE_OPAQUE || !prob(30))
 					continue
-				var/turf/beyond = (locate(/obj/structure/simple_door) in T) ? get_step(T, direction) : T
+				var/turf/beyond = (locate(/obj/structure/simple_door) in T) ? get_step(T, direction) : T // any storey: fire smoke fills the whole tile, one cloud per tile
 				if (beyond && !beyond.density && !fire_smoke_at(beyond))
 					add_fire_smoke(beyond, 1)
 				continue
@@ -158,7 +158,7 @@
 	// Clearing: fast in the open, slowly indoors once nothing feeds it.
 	if (!door_turf_indoors(here))
 		set_thickness(thickness - 2)
-	else if (!(locate(/obj/effect/fire) in here))
+	else if (!(locate(/obj/effect/fire) in here)) // any storey: a fire on any storey feeds the tile's smoke
 		settle++
 		if (settle >= 5)
 			settle = 0

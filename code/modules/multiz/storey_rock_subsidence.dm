@@ -133,7 +133,7 @@
 /proc/rock_subsidence_settle(turf/T)
 	if (!T)
 		return null
-	var/obj/structure/land_subsidence/S = locate() in T
+	var/obj/structure/land_subsidence/S = locate() in T // any storey: one subsidence marker per tile
 	if (!S)
 		S = new(T)
 		S.subsidence_look()

@@ -367,7 +367,7 @@ var/global/list/naval_vessels = list()
 		for (var/turf/S in old_cells)
 			states[S] = S.vessel_capture()
 			var/list/aboard = list()
-			for (var/atom/movable/M in S)
+			for (var/atom/movable/M in S) // any storey: a hull or vehicle carries its whole tile
 				if (M.loc != S || QDELETED(M))
 					continue
 				if (!M.craft_cargo())
@@ -452,12 +452,12 @@ var/global/list/naval_vessels = list()
 		if (turned)
 			var/datum/craft/C = craft_of_vessel(src)
 			for (var/turf/N in moved_to)
-				for (var/atom/movable/M in N)
+				for (var/atom/movable/M in N) // any storey: a hull or vehicle carries its whole tile
 					if (M.loc != N || !M.craft_cargo())
 						continue
 					M.craft_turned(C, turned)
 		for (var/turf/N in moved_to)
-			for (var/obj/O in N)
+			for (var/obj/O in N) // any storey: a hull or vehicle carries its whole tile
 				O.update_icon()
 	catch (var/exception/e)
 		relocating = FALSE

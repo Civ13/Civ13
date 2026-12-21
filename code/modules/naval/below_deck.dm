@@ -297,7 +297,7 @@
 
 /// Fits a deck hatch with its ladder down at deck tile T. Returns it, or null when T has one.
 /proc/below_deck_hatch_fit(turf/T)
-	if (!T || below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T))
+	if (!T || below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T)) // any storey: one stair or hatch to a tile
 		return null
 	return new /obj/structure/loft_stairs/below_deck/hatch(T)
 
@@ -354,7 +354,7 @@
 /proc/below_deck_companionway_at(turf/T)
 	if (!T)
 		return null
-	for (var/obj/structure/loft_stairs/below_deck/S in T)
+	for (var/obj/structure/loft_stairs/below_deck/S in T) // any storey: one stair or hatch to a tile
 		if (!QDELETED(S))
 			return S
 	return null
@@ -417,7 +417,7 @@
 	if (bilge)
 		return bilge == HULL_BILGE_BUILD_OK ? null : bilge
 	if (ispath(new_type, /obj/structure/loft_stairs/below_deck))
-		if (below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T))
+		if (below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T)) // any storey: one stair or hatch to a tile
 			return "There is already a companionway here."
 		if (loft_at(T) && !ispath(new_type, /obj/structure/loft_stairs/below_deck/hatch))
 			return "The space below is already planked here. Build the companionway on a tile beside it."
@@ -596,7 +596,7 @@
 	if (istype(P, /obj/structure/loft_stairs))
 		var/obj/structure/loft_stairs/S = P
 		watch = S.top_turf()
-	for (var/mob/living/M in watch)
+	for (var/mob/living/M in watch) // any storey: the loop checks loft_floor itself
 		if (M.loft_floor && M != user)
 			to_chat(user, SPAN_WARNING("Someone is standing there below deck."))
 			return FALSE

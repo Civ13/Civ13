@@ -196,7 +196,7 @@ var/global/list/fluid_tablet_cost = list("calcium_carbonate" = 1, "aspirin" = 4)
 	for (var/id in fluid_tablet_cost)
 		if (reagents.get_reagent_amount(id) < fluid_tablet_cost[id])
 			return FALSE
-	return factory_loose_items(loc) < FLUID_PRESS_OUTPUT_LIMIT
+	return factory_loose_items(loc, src) < FLUID_PRESS_OUTPUT_LIMIT
 
 // Power is drawn only for a step that presses a tablet.
 /// Runs one press cycle, drawing power and producing a tablet. Returns FALSE when it cannot press.

@@ -415,7 +415,7 @@
 		var/turf/N = get_step(T, heading)
 		if (!N)
 			continue
-		for (var/obj/structure/strait_boom/B in N)
+		for (var/obj/structure/strait_boom/B in N) // any storey: a hull or vehicle carries its whole tile
 			if (B.raised() && !.[B])
 				.[B] = T
 

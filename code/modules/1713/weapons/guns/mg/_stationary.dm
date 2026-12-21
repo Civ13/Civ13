@@ -109,7 +109,7 @@
 	var/turf/T = get_step(src.loc, grip_dir)
 	var/turf/TT = get_turf(src)
 
-	for (var/obj/structure/bed/chair/drivers/DR in TT.contents)
+	for (var/obj/structure/bed/chair/drivers/DR in storey_contents(TT, src))
 		if (DR in TT.contents)
 			to_chat(user, SPAN_NOTICE("There is a seat in the way."))
 			return
@@ -299,7 +299,7 @@
 	var/turf/T = get_turf(src)
 	if (!T || !istype(T))
 		return FALSE
-	for (var/obj/O in T.contents)
+	for (var/obj/O in storey_contents(T, src))
 		if (O == src)
 			continue
 		if (istype(O,/obj/structure) && !istype(O, /obj/structure/vehicleparts))
@@ -326,7 +326,7 @@
 	if (!target || target.density)
 		return
 
-	for (var/obj/structure/S in target)
+	for (var/obj/structure/S in storey_contents(target, user))
 		if (S.density)
 			return
 
@@ -345,7 +345,7 @@
 		climbers -= user
 		return
 
-	for (var/obj/structure/S in target)
+	for (var/obj/structure/S in storey_contents(target, user))
 		if (S.density)
 			climbers -= user
 			return
