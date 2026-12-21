@@ -57,12 +57,7 @@
 	if(broken || !active)
 		to_chat(user, "<span class='warning'>The console is powered down or broken.</span>")
 		return FALSE
-	// Ghost/dead check: allowed only in single-player mode (skip all below)
 	if(user.stat == DEAD || isobserver(user))
-		var/obj/map_metadata/subcom13/SM = map
-		if(istype(SM) && SM.single_player)
-			return TRUE
-		to_chat(user, "<span class='warning'>Single-player mode is not enabled.</span>")
 		return FALSE
 	if(!user.IsAdvancedToolUser())
 		return FALSE
@@ -77,13 +72,6 @@
 
 /obj/structure/machinery/sub_control/attack_hand(mob/user)
 	interact(user)
-
-/obj/structure/machinery/sub_control/attack_ghost(mob/observer/ghost/user)
-	var/obj/map_metadata/subcom13/SM = map
-	if(istype(SM) && SM.single_player)
-		interact(user)
-		return
-	..()
 
 /obj/structure/machinery/sub_control/interact(mob/user)
 	if(!can_use(user))

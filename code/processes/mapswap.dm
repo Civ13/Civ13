@@ -323,7 +323,7 @@
 		if ("PvE (Voyage, Antarctica, etc)")
 			. = list(
 				MAP_ANTARCTICA = 0,
-				MAP_SUBCOM13 = 0,
+				MAP_DEEP_CREW = 0,
 				MAP_LIGHTS_OUT = 0,
 				MAP_WIZARD_BOY = 0,
 				MAP_FOOTBALL = 4,

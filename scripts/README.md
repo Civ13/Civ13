@@ -17,7 +17,7 @@ Server management and development scripts for Civ13.
 
 # Direct - pass a map name
 ./scripts/launch_map.sh nomads
-./scripts/launch_map.sh SUBCOM13
+./scripts/launch_map.sh ANTARCTICA
 ```
 
 `launch_map.sh` resolves maps in this order:

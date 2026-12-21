@@ -19,7 +19,7 @@ Modes and maps are selected through votes during ordinary play. Follow the openi
 | [Survival scenarios](Survival_Scenarios.md) | Environmental preparation and the scenario's objective. |
 | [Team combat](Team_Combat.md) | Objective, faction, grace period and equipment. |
 | [Football](Football.md) | Team position and ball controls. |
-| [Voyage](Voyage.md) or [Subcom13](subcom.md) | Crew assignments and coordinated ship operation. |
+| [Voyage](Voyage.md) or [Deep Crew](Deep_Crew.md) | Crew assignments and coordinated ship operation. |
 | [Wizard Boy](wizard_boy_quickstart.md) | House, qualification and school rules. |
 | [The Art of the Deal](The_Art_of_the_Deal.md) | Company responsibilities and negotiation rules. |
 
