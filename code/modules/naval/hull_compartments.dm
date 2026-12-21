@@ -314,9 +314,10 @@
 		bays_sync()
 
 // Hands each old compartment's water to the new compartments its open
-// tiles now lie in. A bulkhead or shut door tile only counts its water with
-// a compartment, so a door opening or shutting does not carry water over to
-// the room on its other side.
+// tiles now lie in, by how many of its tiles each holds. A bulkhead or shut
+// door tile only counts its water with a compartment, so one that a door
+// opening or shutting books with the room on its other side carries none
+// over to it.
 /// Shares each old compartment's water among the new compartments holding its open tiles.
 /datum/hull_ledger/proc/bays_hand_on(list/old_cell, list/old_water, list/divides)
 	var/n = cell_bay.len
@@ -324,18 +325,21 @@
 		var/w = old_water[ob]
 		if (w <= 0)
 			continue
+		var/list/reached = list()
+		for (var/i = 1, i <= n, i++)
+			if (old_cell[i] == ob && !divides[i])
+				reached["[cell_bay[i]]"] = TRUE
 		var/list/counts = list()
 		var/total = 0
 		for (var/i = 1, i <= n, i++)
-			if (old_cell[i] == ob && !divides[i])
-				counts["[cell_bay[i]]"] = (counts["[cell_bay[i]]"] || 0) + 1
-				total++
-		if (!total)
-			// All of it lies under bulkheads now: keep it where they count.
-			for (var/i = 1, i <= n, i++)
-				if (old_cell[i] == ob)
-					counts["[cell_bay[i]]"] = (counts["[cell_bay[i]]"] || 0) + 1
-					total++
+			if (old_cell[i] != ob)
+				continue
+			var/key = "[cell_bay[i]]"
+			// All of it under bulkheads now: keep it where they count.
+			if (reached.len && !reached[key])
+				continue
+			counts[key] = (counts[key] || 0) + 1
+			total++
 		if (!total)
 			continue
 		for (var/key in counts)
