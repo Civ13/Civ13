@@ -67,6 +67,16 @@ Every eight to fifteen minutes something goes wrong:
 | Power surge | None | A few cable runs burn through and breakers trip. Engineering rewires the cables and resets the breakers. |
 | Radiation storm | One minute | Go down into a maintenance level, which is shielded, or wear a pressure suit, until the storm passes three minutes later. |
 
+## Space traffic control
+
+The **traffic control console** in Space Traffic Control on Deck 3 shows the station shuttle from her transponder: where she is, what her autopilot is doing and when she is due. It also shows a cargo freighter on its way.
+
+- Bridge staff can hold the shuttle outside the station. If she is already flying in, she turns back to her holding point. She can't be held while she is docked.
+- Clearing her brings her straight in if she is due. A hold ends by itself after five minutes, so new crew aboard are never left out there.
+- The escape shuttle is never held.
+- The **approach beacon** in the Escape Shuttle Dock guides her autopilot in. If it is switched off or destroyed, she still comes in, but three times slower.
+- Anyone in her path is shoved ahead of her, or crushed if there is no room. If something built blocks her lane, she waits 20 seconds and then swings around it.
+
 ## The end of the shift
 
 The shift ends when the escape shuttle leaves.
