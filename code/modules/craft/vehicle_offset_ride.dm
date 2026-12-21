@@ -80,7 +80,7 @@
 			O.drop(A, TRUE)
 	for (var/atom/movable/A in aboard)
 		if (!(A in O.carried))
-			O.carry_at(A)
+			O.seat_square(A)
 
 // Back to whole tiles: square on the tile, nobody carried.
 /// Stops pixel movement, snaps the vehicle to its tile and drops its passengers from the mover.

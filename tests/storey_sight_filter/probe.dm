@@ -203,6 +203,52 @@ var/storey_sight_filter_probe_checks = 0
 	storey_sight_filter_probe_assert(findtext(storey_build_refusal(ann, /obj/structure/wild/bush), "can't be built down here"), "plain_refusal_underground")
 
 	storey_sight_filter_probe_camera()
+	storey_sight_filter_probe_line_of_sight()
+
+// A viewer's line of sight without a client (nobody is connected here).
+/datum/los_context/storey_sight_filter_probe/New(mob/M)
+	owner = null
+	body = M
+
+/datum/los_context/storey_sight_filter_probe/policy_key(tile_anchored = FALSE)
+	return "[revision]|probe"
+
+/datum/los_context/storey_sight_filter_probe/viewport_radii()
+	return list(7, 7)
+
+// What the ground's walls and shut doors hide from someone upstairs, over them.
+/proc/storey_sight_filter_probe_line_of_sight()
+	for (var/tx = 20 to 26)
+		new /obj/structure/loft(locate(tx, 25, 1))
+	var/mob/living/human/storey_sight_filter_probe/ann = storey_sight_filter_probe_actor(20, 25, "Ann")
+	var/mob/living/human/storey_sight_filter_probe/bea = storey_sight_filter_probe_actor(25, 25, "Bea")
+	var/mob/living/human/storey_sight_filter_probe/cal = storey_sight_filter_probe_actor(26, 25, "Cal")
+	ann.loft_floor = loft_at(locate(20, 25, 1), 1)
+	bea.loft_floor = loft_at(locate(25, 25, 1), 1)
+	var/obj/structure/partition = new /obj/structure/curtain(locate(23, 25, 1))
+	partition.set_opacity(TRUE)
+	var/datum/los_context/storey_sight_filter_probe/C = new(ann)
+	var/list/across = list(bea, get_turf(cal))
+	var/datum/los_snapshot/S = C.capture(TRUE)
+	storey_sight_filter_probe_assert(S.see_over, "BYOND's own view is not lifted past a shut curtain on the ground")
+	for (var/atom/A in across)
+		storey_sight_filter_probe_assert(C.decision_snapshot(A, S, "visual") != LOS_DENY, "a shut curtain on the ground hides [A] from upstairs")
+	partition.forceMove(ann.loc)
+	S = C.capture(TRUE)
+	for (var/atom/A in across)
+		storey_sight_filter_probe_assert(C.decision_snapshot(A, S, "visual") != LOS_DENY, "a shut curtain under their feet hides [A] from upstairs")
+	// On the ground the same curtain still hides what is behind it.
+	partition.forceMove(locate(23, 25, 1))
+	ann.loft_floor = null
+	S = C.capture(TRUE)
+	storey_sight_filter_probe_assert(!S.see_over, "the ground's own view is lifted past a shut curtain")
+	storey_sight_filter_probe_assert(C.decision_snapshot(cal, S, "visual") == LOS_DENY, "a shut curtain no longer hides the ground behind it")
+	// Out past the edge of the floor it stands in the way again.
+	ann.loft_floor = loft_at(locate(20, 25, 1), 1)
+	qdel(loft_at(locate(23, 25, 1), 1))
+	S = C.capture(TRUE)
+	storey_sight_filter_probe_assert(C.decision_snapshot(cal, S, "visual") == LOS_DENY, "a curtain that no floor covers no longer hides what is behind it")
+	qdel(partition)
 
 // How far storeys are hidden, what a login forgets, and steps up on a loft (sweep of 2026-12-21).
 /proc/storey_sight_filter_probe_camera()
