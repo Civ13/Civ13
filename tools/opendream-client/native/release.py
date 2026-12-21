@@ -74,6 +74,8 @@ def make_plan(event, configured, head, tagged_head, byond):
         raise ValueError('Release identity, publication state or exact tag commit is invalid.')
     if tag.lower().startswith('byond-toolchain-cache-'):
         raise ValueError('BYOND toolchain cache releases are not launcher releases.')
+    if tag.lower().startswith('social-sdk-runtime-'):
+        raise ValueError('Social SDK runtime releases are not launcher releases.')
     return release_plan(release, configured, head, byond)
 
 
