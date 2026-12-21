@@ -27,6 +27,7 @@ REVIEWED = {
     'human_tile_slide_start': 'declared var/tmp on humans (subtile_movement.dm), so never saved; a camera slide lasts one step',
     'water_slide_start': 'declared var/tmp on humans (water_line_slide.dm), so never saved; a water line slide lasts one step',
     'craft_drawn_until': 'declared var/tmp on mobs (turn_swing.dm), so never saved; lasts one quarter-turn swing or slide',
+    'sun_swing_state': 'declared var/tmp on masts (sea_shadows.dm), so never saved; when the swing of the mast shadow began, to draw it for turned views',
     'sun_shadow_swing_until': 'declared var/tmp on masts (sea_shadows.dm), so never saved; holds the mast shadow off for one quarter-turn swing',
     'water_step_time': 'declared var/tmp on humans (water_line_slide.dm), so never saved',
     'loft_under_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
