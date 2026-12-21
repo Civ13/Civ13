@@ -60,6 +60,7 @@
     <Compile Include="Social/*.cs" />
     <Compile Include="Management/*.cs" />
     <Compile Include="WebPanel/*.cs" />
+    <Compile Include="ViewRender/*.cs" />
     <Compile Include="Gui/*.cs" Condition="'$(Civ13Gui)' == 'true'" />
     <!-- Compiled in directly: a self-contained -r win-x64 restore would otherwise need runtime packs for the offline server-management feed. -->
     <Compile Include="../../server-management/Core/*.cs" />
