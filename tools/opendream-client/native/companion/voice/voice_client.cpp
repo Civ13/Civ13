@@ -14,8 +14,12 @@
 // and follows the game ten times a second. Without a fresh answer for three
 // seconds both microphones close and the region call goes quiet.
 //
+// With --chat 1 (a launcher that read voice\civ13-voice.json) it also carries
+// the team lobby's text chat to and from the launcher over stdin and stdout
+// (voice/team_chat.hpp). Older launchers never pass it.
+//
 // Nothing is recorded or logged beyond status lines; the access token, voice
-// key and audio never reach a log.
+// key, audio and chat text never reach a log.
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -28,10 +32,13 @@
 #include "discordpp.h"
 
 #include "region_voice.hpp"
+#include "team_chat.hpp"
 #include "win_crypto.hpp"
 
 #include <atomic>
 #include <chrono>
+#include <deque>
+#include <utility>
 #include <cstdio>
 #include <iostream>
 #include <map>
@@ -68,6 +75,7 @@ struct Arguments {
   std::string host;
   uint16_t port = 0;
   DWORD watch_pid = 0;
+  bool chat = false;
 };
 
 std::optional<Arguments> parse_arguments(int argc, char **argv) {
@@ -81,6 +89,8 @@ std::optional<Arguments> parse_arguments(int argc, char **argv) {
       out.port = static_cast<uint16_t>(port);
     } else if (name == "--watch-pid") {
       out.watch_pid = static_cast<DWORD>(std::strtoul(value.c_str(), nullptr, 10));
+    } else if (name == "--chat" && value == "1") {
+      out.chat = true;
     } else return std::nullopt;
   }
   if (argc % 2 != 1 || out.host.empty() || !out.port) return std::nullopt;
@@ -325,7 +335,40 @@ struct Voice {
     for (auto &[lobby, active] : calls) active.mix.close(active.call);
   }
 
+  // The team radio lobby joined now, or 0.
+  uint64_t team_lobby() const {
+    for (const auto &[lobby, active] : calls)
+      if (active.mix.kind == LobbyKind::team) return lobby;
+    return 0;
+  }
+
 };
+
+// Launcher commands after the key line (--chat 1 only). Read on a thread of
+// its own; the main loop takes them. End of input just ends the reading.
+class Commands {
+public:
+  void start() {
+    std::thread([this] {
+      std::string line;
+      while (std::getline(std::cin, line)) {
+        if (line.size() > chat::max_command) continue;
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (queue_.size() < 32) queue_.push_back(std::move(line));
+      }
+    }).detach();
+  }
+  std::deque<std::string> take() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return std::exchange(queue_, {});
+  }
+
+private:
+  std::mutex mutex_;
+  std::deque<std::string> queue_;
+};
+
+void chat_out(const std::string &line) { std::cout << line << '\n' << std::flush; }
 
 std::optional<std::string> read_key() {
   std::string line;
@@ -381,6 +424,36 @@ int main(int argc, char **argv) {
   bool token_wanted = true;
   voice.client->SetTokenExpirationCallback([&token_wanted]() { token_wanted = true; });
 
+  // Team chat (--chat 1): lines of the team lobby to the launcher, and its
+  // sends to that lobby. The Commands object outlives the detached reader.
+  static Commands commands;
+  std::unique_ptr<chat::Session> team_chat;
+  if (args->chat) {
+    team_chat = std::make_unique<chat::Session>(chat_out, [&voice](uint64_t lobby, const std::string &text,
+                                                                   chat::Session::Done done) {
+      voice.client->SendLobbyMessage(lobby, text, [done](discordpp::ClientResult result, uint64_t) {
+        done(result.Successful());
+      });
+    });
+    voice.client->SetMessageCreatedCallback([&voice, &team_chat](uint64_t id) {
+      auto message = voice.client->GetMessageHandle(id);
+      if (!message || !team_chat) return;
+      auto lobby = message->Lobby();
+      if (!lobby) return;
+      chat::Line line;
+      line.sent_ms = message->SentTimestamp();
+      line.text = message->Content();
+      line.own = message->AuthorId() == voice.me;
+      const auto metadata = message->Metadata();
+      auto origin = metadata.find("civ13_origin");
+      line.from_game = origin != metadata.end() && origin->second == "game";
+      if (auto extra = message->AdditionalName(); extra && !extra->empty()) line.name = *extra;
+      else if (auto author = message->Author()) line.name = author->DisplayName();
+      team_chat->message(lobby->Id(), line);
+    });
+    commands.start();
+  }
+
   GamePoller game(args->host, args->port, *poll);
   std::unique_ptr<TokenFetch> fetch;
   int64_t next_fetch = 0, next_reconcile = 0, refresh_at = 0;
@@ -432,8 +505,12 @@ int main(int argc, char **argv) {
     }
     if (now >= next_reconcile) {
       next_reconcile = now + 500;
-      voice.reconcile(fresh_state(state, at, now) ? state->team : std::string{});
+      const std::string team = fresh_state(state, at, now) ? state->team : std::string{};
+      voice.reconcile(team);
+      if (team_chat) team_chat->set_lobby(voice.team_lobby(), team);
     }
+    if (team_chat)
+      for (const auto &line : commands.take()) team_chat->command(line, now);
     voice.apply(state, at, now);
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
@@ -445,6 +522,7 @@ int main(int argc, char **argv) {
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
   voice.calls.clear();
+  team_chat.reset();
   voice.client.reset();
   if (watched) CloseHandle(watched);
   WSACleanup();

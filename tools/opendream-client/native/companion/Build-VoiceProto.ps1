@@ -53,6 +53,9 @@ Copy-Item -Path (Join-Path $bin '*') -Destination $out -Force
 $notices = Join-Path $SdkRoot 'License-Notices.txt'
 if (Test-Path -LiteralPath $notices) { Copy-Item -LiteralPath $notices -Destination $out -Force }
 Remove-Item -Path (Join-Path $out '*.obj'), $batch -ErrorAction SilentlyContinue
+# Tells the launcher this voice app takes --chat 1 (team chat, protocol 1).
+# Without this file a newer launcher starts it exactly as before.
+Set-Content -LiteralPath (Join-Path $out 'civ13-voice.json') -Value '{"schema":1,"team_chat":1}' -Encoding ascii
 $zip = Join-Path $root 'build/civ13-voice.zip'
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
 Compress-Archive -Path (Join-Path $out '*') -DestinationPath $zip
