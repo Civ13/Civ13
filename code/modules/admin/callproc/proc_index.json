@@ -2160,6 +2160,7 @@
 "/datum/hull_ledger:bays_bow_to_stern": ["", "Returns the compartment numbers ordered from bow to stern."],
 "/datum/hull_ledger:bays_check_flooded": ["", "Warns the crew when a compartment floods, and resets the warning once it clears."],
 "/datum/hull_ledger:bays_from_list": ["list/saved", "Restores compartment water from a saved list, and flags the compartments for re-mapping."],
+"/datum/hull_ledger:bays_hand_on": ["list/old_cell, list/old_water, list/divides", "Shares each old compartment's water among the new compartments holding its open tiles."],
 "/datum/hull_ledger:bays_map": ["", "Re-maps the hull into watertight compartments, carrying existing water over to them."],
 "/datum/hull_ledger:bays_remove": ["amount, turf/at", "Removes up to amount of water from the compartment at at or from all compartments. Returns the amount removed."],
 "/datum/hull_ledger:bays_split": ["", "Returns TRUE when the hull is divided into more than one compartment, re-mapping first if needed."],

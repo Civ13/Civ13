@@ -125,6 +125,19 @@ var/crew_runtime_error = FALSE
 	var/half = L.bay_capacity(lock_bay) / 2
 	L.add_water(half, L.capacity(), outer)
 	crew_probe_check(L.bay_water[lock_bay] >= half - 0.01 && L.water_at(locate(9, 8, 3)) == 0 && L.water_at(locate(6, 13, 3)) == 0, "water let in at her lock-out door goes only into the lock-out room ([json_encode(L.bay_water)], bay [lock_bay], door bay [L.bay_at(outer)])")
+	var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/hatch = locate() in outer
+	if (hatch)
+		var/list/before = L.bay_water.Copy()
+		hatch.state = 1
+		hull_compartments_changed(outer)
+		L.bays_split()
+		hatch.state = 0
+		hull_compartments_changed(outer)
+		L.bays_split()
+		lock_bay = L.bay_at(locate(6, 11, 3))
+		crew_probe_check(L.bay_water[lock_bay] >= half - 0.01 && L.water_at(locate(6, 13, 3)) == 0 && L.water_at(locate(9, 8, 3)) == 0, "opening and shutting her outer door leaves the water in the lock-out room ([json_encode(before)] -> [json_encode(L.bay_water)])")
+	else
+		crew_probe_check(FALSE, "her lock-out room has a watertight outer door at its side")
 	L.remove_water(L.water)
 	var/list/seen = list()
 	var/list/todo = list()
@@ -244,6 +257,29 @@ var/crew_runtime_error = FALSE
 				if (locate(/obj/item/hull_gun_slug) in O)
 					guns++
 		crew_probe_check(!guns && lockers == 4 && isnull(SL.dive_refusal()), "with no gun, no slugs and four lockers, and she may dive ([SL.dive_refusal()])")
+		// Her lock-out is two rows deep: the smallest compartment a rim door opens on.
+		SL.bays_split()
+		var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/rim = null
+		var/rim_bay = 0
+		for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/W in salvager.craft.body.aboard())
+			var/b = SL.bay_at_or_beside(get_turf(W))
+			if (b && (!rim_bay || SL.bay_size[b] < SL.bay_size[rim_bay]))
+				rim = W
+				rim_bay = b
+		if (rim)
+			var/turf/rim_at = get_turf(rim)
+			var/fill = SL.bay_capacity(rim_bay) / 2
+			SL.add_water(fill, SL.capacity(), rim_at)
+			var/list/before = SL.bay_water.Copy()
+			rim.state = 1
+			SL.bays_map()
+			rim.state = 0
+			SL.bays_map()
+			var/now_bay = SL.bay_at_or_beside(rim_at)
+			crew_probe_check(now_bay && SL.bay_water[now_bay] >= fill - 0.01 && SL.bay_water[now_bay] >= SL.water - 0.01, "on the salvage boat too, opening and shutting her outer door leaves the water in the lock-out room ([json_encode(before)] -> [json_encode(SL.bay_water)])")
+			SL.remove_water(SL.water)
+		else
+			crew_probe_check(FALSE, "the salvage boat has watertight doors")
 	M.boat_chosen("Salvage boat - whatever the ballot says")
 	crew_probe_check(M.boat == "Salvage boat" && crew.sub_built && crew.sub_tiller == H, "the vote's pick names her boat; a built boat is not built again")
 

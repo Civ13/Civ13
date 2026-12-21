@@ -198,7 +198,13 @@
 	var/list/depth = list()
 	var/old_bays = bay_water.len
 	bays_sync()
+	// The compartments she had, to hand their water on below.
+	var/list/old_cell = null
+	var/list/old_water = null
 	if (old_bays > 1 && cell_bay.len == n)
+		old_cell = cell_bay.Copy()
+		old_water = bay_water.Copy()
+	if (old_cell)
 		for (var/i = 1, i <= n, i++)
 			var/b = cell_bay[i]
 			depth += (b && bay_size[b]) ? bay_water[b] / bay_size[b] : 0
@@ -286,8 +292,11 @@
 	bay_water = new /list(count)
 	for (var/b = 1, b <= count, b++)
 		bay_water[b] = 0
-	for (var/i = 1, i <= n, i++)
-		bay_water[cell_bay[i]] += depth[i]
+	if (old_cell)
+		bays_hand_on(old_cell, old_water, divides)
+	else
+		for (var/i = 1, i <= n, i++)
+			bay_water[cell_bay[i]] += depth[i]
 	// A record read back before her compartments were mapped.
 	if (bays_saved)
 		var/list/saved = bays_saved
@@ -303,6 +312,34 @@
 			for (var/b = 1, b <= count, b++)
 				water += bay_water[b]
 		bays_sync()
+
+// Hands each old compartment's water to the new compartments its open
+// tiles now lie in. A bulkhead or shut door tile only counts its water with
+// a compartment, so a door opening or shutting does not carry water over to
+// the room on its other side.
+/// Shares each old compartment's water among the new compartments holding its open tiles.
+/datum/hull_ledger/proc/bays_hand_on(list/old_cell, list/old_water, list/divides)
+	var/n = cell_bay.len
+	for (var/ob = 1, ob <= old_water.len, ob++)
+		var/w = old_water[ob]
+		if (w <= 0)
+			continue
+		var/list/counts = list()
+		var/total = 0
+		for (var/i = 1, i <= n, i++)
+			if (old_cell[i] == ob && !divides[i])
+				counts["[cell_bay[i]]"] = (counts["[cell_bay[i]]"] || 0) + 1
+				total++
+		if (!total)
+			// All of it lies under bulkheads now: keep it where they count.
+			for (var/i = 1, i <= n, i++)
+				if (old_cell[i] == ob)
+					counts["[cell_bay[i]]"] = (counts["[cell_bay[i]]"] || 0) + 1
+					total++
+		if (!total)
+			continue
+		for (var/key in counts)
+			bay_water[text2num(key)] += w * counts[key] / total
 
 // Keeps the compartments' water adding up to the ledger's: something that
 // set the bilge outright (hauled out, drained in dock) is shared out by
