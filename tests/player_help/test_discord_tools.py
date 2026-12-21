@@ -127,5 +127,26 @@ class DiscordToolTests(unittest.TestCase):
         self.assertEqual(2000, sent[0]['options']['num_predict'])
 
 
+    def test_source_search_prefers_rare_words_over_code_words(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'code/processes').mkdir(parents=True)
+            (root / 'code/blacksmithing').mkdir(parents=True)
+            (root / 'code/processes/profile.dm').write_text('/process/proc/profile_file()\n\thandle_file(proc)\n', encoding='utf-8')
+            for number in range(5):
+                (root / f'code/processes/other{number}.dm').write_text('/proc/other()\n\tvar/metal = 1\n', encoding='utf-8')
+            (root / 'code/blacksmithing/molds.dm').write_text('/obj/mold/proc/pour_metal()\n\treturn cast_into(src)\n', encoding='utf-8')
+            bridge._source_cache.clear()
+            self.assertEqual([('casting', 'cast'), ('metal', 'metal'), ('molds', 'mold')], bridge.source_words('Which file and proc handle casting metal in molds?'))
+            self.assertEqual([('status', 'status')], bridge.source_words('status'))
+            found = bridge.search_source(root, 'Which file and proc handle casting metal in molds?', 'code')
+            self.assertTrue(found.startswith('code/blacksmithing/molds.dm:'), found)
+            self.assertNotIn('profile.dm', found)
+            # An exact word beats a match on its stem alone.
+            (root / 'code/blacksmithing/statue.dm').write_text('/obj/statue/proc/carve()\n', encoding='utf-8')
+            (root / 'code/processes/status_window.dm').write_text('/proc/show_status()\n', encoding='utf-8')
+            bridge._source_cache.clear()
+            self.assertTrue(bridge.search_source(root, 'status window', 'code').startswith('code/processes/status_window.dm:'))
+
 if __name__ == '__main__':
     unittest.main()

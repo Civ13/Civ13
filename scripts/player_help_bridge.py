@@ -1911,28 +1911,69 @@ def source_files(game_root, folder, ext, now=None):
     return files
 
 
+# Words that describe code in general ("which file and proc handles ...") and match almost every file.
+SOURCE_QUERY_STOPWORDS = frozenset((
+    'file', 'files', 'proc', 'procs', 'handle', 'handles', 'handled', 'handling', 'code', 'codes',
+    'function', 'functions', 'which', 'where', 'what', 'does', 'work', 'works', 'var', 'vars',
+    'define', 'defined', 'type', 'types', 'path', 'line', 'lines', 'source', 'game',
+))
+
+
+def source_words(query):
+    """Up to six (word, stem) pairs of a source question, general code words left out. The stem
+    drops a trailing s or ing ("molds" -> "mold", "casting" -> "cast"); it is the word itself
+    when nothing is dropped."""
+    words = []
+    for word in re.findall(r'[a-z0-9_]{3,}', query.lower()):
+        if word in RETRIEVAL_STOPWORDS or word in SOURCE_QUERY_STOPWORDS:
+            continue
+        stem = word
+        if len(word) > 5 and word.endswith('ing'):
+            stem = word[:-3]
+        elif len(word) > 3 and word.endswith('s') and not word.endswith(('ss', 'us', 'is')):
+            stem = word[:-1]
+        if (word, stem) not in words:
+            words.append((word, stem))
+    return words[:6]
+
+
 def search_source(game_root, query, where, limit=TOOL_RESULT_CHARS):
     """Staff-only: lines of the deployed master checkout's code/ (.dm) or wiki/src (.md)
     holding the most query words, as path:line with one line around. Read-only,
     never outside those two folders."""
-    words = [word for word in re.findall(r'[a-z0-9_]{3,}', query.lower()) if word not in RETRIEVAL_STOPWORDS][:6]
+    words = source_words(query)
     if not words:
         return 'Give a few words to search for.'
     folder, ext = next((folder, ext) for name, folder, ext in SOURCE_SEARCH_ROOTS if name == where)
     if not (Path(game_root) / folder).is_dir():
         return f'The {where} source is not on this host.'
+    files = source_files(game_root, folder, ext)
+    # Rare words count for more, so "mold" outweighs a word found in hundreds of files.
+    terms = {term for pair in words for term in pair}
+    weight = {term: math.log((len(files) + 1) / (1 + sum(term in lower for _, _, lower in files))) + 0.1 for term in terms}
+
+    def score(text):
+        # The word as asked counts fully; a match on its stem alone counts half.
+        total = 0
+        for word, stem in words:
+            if word in text:
+                total += weight[word]
+            elif stem != word and stem in text:
+                total += weight[stem] / 2
+        return total
+
     hits = []
-    for relative, lines, lower in source_files(game_root, folder, ext):
-        if not any(word in lower for word in words):
+    for relative, lines, lower in files:
+        if not any(stem in lower for _, stem in words):
             continue
-        # A word in the file's own name ("molds" in molds.dm) counts once more on every line.
-        named = sum(word in relative.lower() for word in words)
+        # A word in the file's own name ("mold" in molds.dm) counts once more on every line.
+        named = score(relative.lower())
         for number, line in enumerate(lines):
-            found = sum(word in line.lower() for word in words)
+            found = score(line.lower())
             if found:
                 hits.append((found + named, len(line) > 300, relative, number, lines))
     if not hits:
-        return 'No ' + where + ' lines match ' + ' '.join(words) + '.'
+        return 'No ' + where + ' lines match ' + ' '.join(word for word, _ in words) + '.'
     hits.sort(key=lambda hit: (-hit[0], hit[1], hit[2], hit[3]))
     parts, seen = [], set()
     for found, _, relative, number, lines in hits:
