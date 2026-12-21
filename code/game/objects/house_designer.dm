@@ -607,7 +607,7 @@ else if(t[7]>0){c.moveTo(-k*0.38,-m);c.lineTo(k*0.38,-m);c.lineTo(k*0.15,m-2);c.
 else{c.moveTo(-k*0.3,-m);c.lineTo(k*0.3,-m);c.lineTo(k*0.1,-m+k*0.36);c.lineTo(-k*0.1,-m+k*0.36);c.closePath();}
 c.fill();c.stroke();c.setLineDash([]);}
 c.restore();}
-// Furniture, seen from above unless that says nothing: shelves, a bookcase and a rack show their front. Nothing stores which way a thing faces;
+// Furniture, seen from above unless that says nothing: shelves, a bookcase, a rack and a wardrobe show their front. Nothing stores which way a thing faces;
 // face turns a chair to the table beside it, [dx,dy].
 function fbox(c,px,py,k,x,y,w,h,f){var X=px+Math.round(x*k),Y=py+Math.round(y*k),W=Math.round(w*k),H=Math.round(h*k);if(f){c.fillStyle=f;c.fillRect(X,Y,W,H);}c.strokeRect(X+0.5,Y+0.5,W-1,H-1);}
 function fdisc(c,px,py,k,x,y,r,f){c.beginPath();c.arc(px+x*k,py+y*k,r*k,0,Math.PI*2);if(f){c.fillStyle=f;c.fill();}c.stroke();}
@@ -619,7 +619,7 @@ else if(u=='e'){fbox(c,px,py,k,0.06,0.24,0.88,0.52,W);fbox(c,px,py,k,0.16,0.34,0
 else if(u=='a'){m=Math.round(k/2);c.translate(px+m,py+m);if(face)c.rotate(Math.atan2(face[0],-face[1]));i=Math.round(k*0.26);a=Math.round(k*0.14);c.fillStyle=W;c.fillRect(-i,-i,2*i,2*i-a+1);c.strokeRect(-i+0.5,-i+0.5,2*i-1,2*i-a);c.fillStyle=D;c.fillRect(-i-1,i-a,2*i+2,a+1);c.strokeRect(-i-0.5,i-a+0.5,2*i+1,a);}
 else if(u=='s'){fdisc(c,px,py,k,0.5,0.5,0.26,W);c.strokeStyle='rgba(42,28,14,0.45)';fdisc(c,px,py,k,0.5,0.5,0.13,null);}
 else if(u=='d'){fbox(c,px,py,k,0.2,0.04,0.6,0.92,W);fbox(c,px,py,k,0.2,0.36,0.6,0.6,'#9c5a4a');fbox(c,px,py,k,0.28,0.1,0.44,0.2,L);}
-else if(u=='w'){fbox(c,px,py,k,0,0,1,1,D);fline(c,px,py,k,[0.5,0,0.5,0.98]);c.strokeStyle='rgba(42,28,14,0.45)';fbox(c,px,py,k,0.12,0.12,0.26,0.76,null);fbox(c,px,py,k,0.64,0.12,0.26,0.76,null);fdot(c,px,py,k,0.38,0.46,n,L);fdot(c,px,py,k,0.56,0.46,n,L);}
+else if(u=='w'){fbox(c,px,py,k,0,0,1,1,D);fline(c,px,py,k,[0,0.16,0.96,0.16,0.48,0.16,0.48,0.96]);c.strokeStyle='rgba(42,28,14,0.45)';fbox(c,px,py,k,0.12,0.28,0.24,0.6,null);fbox(c,px,py,k,0.64,0.28,0.24,0.6,null);fdot(c,px,py,k,0.38,0.48,n,L);fdot(c,px,py,k,0.55,0.48,n,L);}
 else if(u=='n'){fbox(c,px,py,k,0.1,0.24,0.8,0.52,W);fline(c,px,py,k,[0.1,0.42,0.88,0.42,0.26,0.24,0.26,0.74,0.72,0.24,0.72,0.74]);fbox(c,px,py,k,0.42,0.36,0.16,0.16,I);}
 else if(u=='c'){fbox(c,px,py,k,0.14,0.14,0.72,0.72,W);m=Math.round(0.14*k);i=Math.round(0.72*k);c.beginPath();c.moveTo(px+m+0.5,py+m+0.5);c.lineTo(px+m+i-0.5,py+m+i-0.5);c.moveTo(px+m+i-0.5,py+m+0.5);c.lineTo(px+m+0.5,py+m+i-0.5);c.stroke();}
 else if(u=='l'){fdisc(c,px,py,k,0.5,0.5,0.4,D);fdisc(c,px,py,k,0.5,0.5,0.27,W);fdisc(c,px,py,k,0.5,0.5,0.07,INK);}
