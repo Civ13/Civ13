@@ -73,8 +73,8 @@
 	var/cap = A.fuel_capacity_units()
 	var/riders = 0
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
-		for (var/mob/living/L in get_turf(F)) // any storey: the vehicle frame carries its whole tile
-			if (L.stat != DEAD)
+		for (var/mob/living/L in get_turf(F)) // any storey: vehicle_ground_leaves() checks the storey
+			if (L.stat != DEAD && !vehicle_ground_leaves(L, get_turf(F), A))
 				riders++
 	var/turf/here = get_turf(A)
 	var/turf/there = get_turf(target)

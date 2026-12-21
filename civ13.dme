@@ -1551,6 +1551,7 @@
 #include "code\modules\1713\machinery\reactor_fuel.dm"
 #include "code\modules\1713\machinery\reactor_lwr.dm"
 #include "code\modules\1713\machinery\reactor_molten_salt.dm"
+#include "code\modules\1713\machinery\reactor_salts.dm"
 #include "code\modules\1713\machinery\reactor_compact.dm"
 #include "code\modules\1713\machinery\reactor_crewed.dm"
 #include "code\modules\1713\machinery\reactor_research.dm"

@@ -114,6 +114,14 @@ var/naval_runtime_error = FALSE
 	for (var/obj/structure/vehicleparts/frame/F in towed.components)
 		if (!nose || F.x > nose.x)
 			nose = F
+	// The same rock up on a building's floor over the road is in nobody's way.
+	var/turf/ahead = get_step(nose, EAST)
+	var/obj/structure/loft/upper = new /obj/structure/loft(ahead)
+	var/obj/structure/tow_probe_rock/aloft = new(ahead)
+	aloft.storey_fitting_put(1)
+	naval_check(isnull(line.blocked_ahead()), "a rock on the floor above the road does not block the towed car ([line.blocked_ahead()])")
+	qdel(aloft)
+	qdel(upper)
 	var/obj/structure/tow_probe_rock/rock = new(get_step(nose, EAST))
 	naval_check(findtext(line.blocked_ahead(), "probe rock"), "a rock lies in the towed car's way")
 	towed_at = get_turf(towed)

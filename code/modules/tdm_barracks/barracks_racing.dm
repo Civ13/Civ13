@@ -409,8 +409,8 @@ var/global/list/barracks_gate_progress = list()
 		if (L.stat != DEAD)
 			return TRUE
 	for (var/obj/structure/vehicleparts/frame/F in V.components)
-		for (var/mob/living/L in get_turf(F)) // any storey: the vehicle frame carries its whole tile
-			if (L.stat != DEAD)
+		for (var/mob/living/L in get_turf(F)) // any storey: vehicle_ground_leaves() checks the storey
+			if (L.stat != DEAD && !vehicle_ground_leaves(L, get_turf(F), V))
 				return TRUE
 	return FALSE
 
