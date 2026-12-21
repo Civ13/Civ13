@@ -83,6 +83,11 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	var/datum/job/J = job_master.GetJob(title)
 	require(istype(J, /datum/job/civilian/crew_round/station), "job [title] is [J ? J.type : "missing"]")
 	require(J, "job [title] missing")
+	// As AssignRole does: the job and its filled slot.
+	H.mind.assigned_job = J
+	H.original_job = J
+	H.original_job_title = J.title
+	J.current_positions++
 	require(J.equip(H), "job [title] did not equip")
 	H.mind.name = H.real_name
 	return H
@@ -252,12 +257,16 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	cook.loft_wake_on(dock.storey_fitting)
 	// The cook has been aboard the station a while and boards to leave.
 	var/cook_mind = cook.mind
+	var/datum/job/cook_job = cook.original_job
+	require(cook_job, "the cook has no job")
+	var/cook_slots = cook_job.current_positions
 	R.member(cook_mind).joined_at = S.docked_at - 10
 	deltimer(S.ferry_timer)
 	require(S.ferry_departs() == 1, "the station shuttle did not take the cook")
 	require(!QDELETED(cook), "the cook left before the shuttle was out of sight")
 	wait_for(src, "shuttle_out", 600, "the station shuttle never reached her holding point")
 	require(QDELETED(cook) && !R.member(cook_mind) && !QDELETED(captain), "the leaver did not leave")
+	require(cook_job.current_positions == cook_slots - 1, "the cook's job slot was not freed once: [cook_slots] -> [cook_job.current_positions]")
 	require(S.ferry == "away" && !M.update_win_condition() && !ticker.finished, "the round ended")
 	pass("scheduled_shuttle", list("departed" = S.departed))
 

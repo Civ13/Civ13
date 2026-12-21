@@ -55,7 +55,7 @@
 	var/ferry = "away"
 	var/tmp/ferry_timer = null
 	var/tmp/ferry_due_at = 0
-	// When a shuttle last docked: those who joined after it are newcomers and do not leave with it.
+	// When a shuttle last docked: those who joined at or after it are newcomers and do not leave with it.
 	var/tmp/docked_at = 0
 	// Names of those the station shuttle has taken off the station.
 	var/list/departed = list()
@@ -281,7 +281,7 @@
 		if (!H.mind)
 			continue
 		var/datum/crew_member/M = R?.member(H.mind)
-		if (M && M.joined_at > docked_at)
+		if (M && M.joined_at >= docked_at)
 			continue
 		. += H
 
@@ -289,6 +289,10 @@
 /proc/station_shift_arrival_note(mob/living/human/H)
 	var/datum/station_shift/S = station_shift()
 	if (!S || !H)
+		return
+	if (S.shuttle == "docked")
+		var/left = S.timer_id ? timeleft(S.timer_id) : 0
+		to_chat(H, SPAN_NOTICE("You are aboard the escape shuttle, docked at the station. Step off through a hatch before it leaves in [max(1, -round(-left / (1 MINUTE)))] minute\s."))
 		return
 	switch (S.ferry)
 		if ("docked")
@@ -302,6 +306,11 @@
 
 /// Takes H out of the round: the player goes back to the lobby and the body leaves with the shuttle.
 /proc/station_leave_round(mob/living/human/H)
+	// Frees the job slot once: the body is deleted right after, so it cannot leave twice.
+	var/datum/job/J = H.original_job
+	H.original_job = null
+	if (J && J.current_positions > 0)
+		J.current_positions--
 	if (H.client)
 		var/mob/new_player/lobby = new /mob/new_player()
 		lobby.key = H.key
