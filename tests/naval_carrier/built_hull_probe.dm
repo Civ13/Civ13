@@ -538,6 +538,18 @@ var/naval_runtime_error = FALSE
 	naval_check(human_subtile_same(walk.expected, deckhand.human_subtile_snapshot()), "the step keeps up with her deck pulse after pulse")
 	deckhand.human_subtile_transaction = null
 	naval_check(skiff.x == 45 && skiff.step_x == 15 && bow_plank.x == 47 && bow_plank.step_x == 15 && hull_planks(locate(48, 26, 2)) == 0, "fifteen pulses in she is half a tile on and still on her own tiles")
+	// Filed on the next tile by his own step at the same drawn place (a walker who stepped back onto his old tile
+	// and got nowhere, blocked): her next draw leaves him where he stands, not a tile away.
+	var/turf/hand_tile = deckhand.loc
+	var/hand_drawn = deckhand.x * world.icon_size + deckhand.step_x
+	deckhand.loc = get_step(hand_tile, EAST)
+	deckhand.step_x -= world.icon_size
+	HO.settle()
+	HO.draw()
+	naval_check(deckhand.x * world.icon_size + deckhand.step_x == hand_drawn, "a walker filed on another tile at the same place stays put when she redraws ([deckhand.x * world.icon_size + deckhand.step_x - hand_drawn] px)")
+	deckhand.loc = hand_tile
+	deckhand.step_x += world.icon_size
+	HO.settle()
 	// Newcomers are judged by her deck as it is drawn, half a tile on.
 	var/mob/living/human/naval_probe/boarder = new(locate(46, 25, 2))
 	boarder.step_x = -16
