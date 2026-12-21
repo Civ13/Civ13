@@ -767,11 +767,13 @@ A view card shows the 15x15 tiles around a character
   (in `slot`, or the one they play now), allowed only when one of the asker's
   verified keys holds an admin rank with R_MOD or R_ADMIN in this world;
   otherwise it fails with `refused`. The answer is the `character_view` dump
-  (radius 7, no HUD) in parts of 30,000 characters: part 1 starts a new view and
+  (radius 7, no HUD) in parts of 24,000 characters (each reply stays under the 60 KB cap even with its quotes escaped): part 1 starts a new view and
   also returns `name`; ask for `part` 2 and on with the `view` number it gave.
   Each part has `view`, `part`, `parts`, `chars` (the whole dump's length) and
   `text`; join the texts in order.
-  It is a read, and the admin log names the asker and the character.
+  It fails with `not_found` when no key is verified to the account and with
+  `absent` when the character is not living in this land, so the bot asks the
+  next land. It is a read, and the admin log names the asker and the character.
 
 AI jobs for inactive characters use the same scope and the same private
 transfer dispatch as the Characters window
