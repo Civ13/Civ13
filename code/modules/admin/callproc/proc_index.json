@@ -7031,6 +7031,7 @@
 "/mob:start_pulling": ["var/atom/movable/AM", "Starts pulling AM if allowed, refusing anchored or otherwise unpullable things."],
 "/mob:start_using_turret": ["o", "Makes this mob start using turret o, first stopping any turret it was using."],
 "/mob:stat_header": ["title", "this CSS is terrible but its the only thing that works - Kachnov"],
+"/mob:step_lag_camera_from": ["client/C, list/drawn", "Puts camera C, following this body, as far off its place as the body is drawn: drawn, list(x, y) pixels on the map."],
 "/mob:step_lag_drawn": ["lag_x, lag_y, time", "Draws a step's slide where pixel_w and pixel_z cannot: the body starts lag_x, lag_y pixels (east, north on the map) off its place and slides onto it over time. Those two run across the screen, so in a view turned from north the slide came in from the side, and in a craft's swing it ran along the deck as she will lie, not as she is drawn (both filmed 2026-12-21). Its own camera slides with it. Returns FALSE, having drawn nothing, when neither applies: the caller then slides it by pixel_w and pixel_z."],
 "/mob:stop_floating": ["", "Stops the hover animation and returns the mob to its resting vertical offset."],
 "/mob:stop_pulling": ["", "Verb that stops pulling whatever this mob is pulling.", "Stop Pulling"],

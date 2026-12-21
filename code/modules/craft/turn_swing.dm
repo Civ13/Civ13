@@ -51,8 +51,6 @@ var/global/list/turn_swing_uprights = null
 		drawn = turn_swing_walked(lag_x, lag_y, time)
 		if (!drawn)
 			return FALSE
-		pixel_w = 0
-		pixel_z = 0
 	else if (length(sun_shadow_turned_clients)) // someone's map is turned (1713/sun_shadows.dm)
 		drawn = list(lag_x, lag_y)
 		var/rest_x = pixel_x // the place it settles in: animate() leaves its end here at once
@@ -66,11 +64,16 @@ var/global/list/turn_swing_uprights = null
 		return FALSE
 	var/client/C = client
 	if (C && C.eye == src && !shakecamera)
-		var/list/at = step_lag_screen(drawn[1], drawn[2], C.dir)
-		C.pixel_w = at[1]
-		C.pixel_z = at[2]
+		if (world.time >= craft_drawn_until) // in a swing turn_swing_walked() has set it
+			step_lag_camera_from(C, drawn)
 		animate(C, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
 	return TRUE
+
+/// Puts camera C, following this body, as far off its place as the body is drawn: drawn, list(x, y) pixels on the map.
+/mob/proc/step_lag_camera_from(client/C, list/drawn)
+	var/list/at = step_lag_screen(drawn[1], drawn[2], C.dir)
+	C.pixel_w = at[1]
+	C.pixel_z = at[2]
 
 /// Returns a map offset of x, y pixels as list(right, up) on a screen whose top is client_dir.
 /proc/step_lag_screen(x, y, client_dir)
@@ -485,6 +488,10 @@ var/global/list/turn_swing_uprights = null
 	var/list/now = turn_swing_arc_at(S, P[1], lag_x, lag_y)
 	var/list/settled = turn_swing_arc_at(S, P[1])
 	. = list(now[1] - settled[1], now[2] - settled[2])
+	// Set before the swing's animation starts, never after: animate() leaves its end values on the body at once, so setting any drawn
+	// offset after it sends the client that end place, and he jumped there, up to a tile off, at each key press (filmed 2026-12-21).
+	pixel_w = 0
+	pixel_z = 0
 	pixel_x = now[1]
 	pixel_y = now[2]
 	var/first = TRUE
@@ -510,6 +517,8 @@ var/global/list/turn_swing_uprights = null
 	var/client/C = client
 	if (!C || C.eye != src)
 		return
+	if (!shakecamera)
+		step_lag_camera_from(C, .) // before the camera's own swing starts, as above
 	var/list/CS = C.turn_swing_camera
 	if (CS && CS[1] == S[1])
 		CS[6] = S[6]
