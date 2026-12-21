@@ -44,9 +44,12 @@ requests a minute per phone.
 
 A phone the PC marked as Operator gets a second page, **Operator**, beside **Servers**: pick a region, see its
 players, find objects by type (with an optional name and level), and open any of them to read its description,
-location, contents and values, following references from one object to the next. It is read only. The world logs
-each lookup under the phone's name, and a phone gets at most 60 lookups a minute. Config values, admin records and
-players' connections never reach the phone.
+location, contents and values, following references from one object to the next. A plain value (a number, short
+text or nothing) can be changed with the pencil beside it: the panel reads the value, asks the phone to confirm within
+60 seconds, refuses if the value moved since the phone saw it, sends one change and reads it back into a receipt.
+Objects, lists and identity or position values (ckey, key, loc, x, y, z and the like) are never changed from the phone.
+The world logs each lookup and change under the phone's name; a phone gets at most 60 lookups and 10 changes a minute.
+Config values, admin records and players' connections never reach the phone.
 
 Give or take it in Host tab > **Phone panel...** (select the phone, then **Give operator page...**), or with
 `Civ13.exe --web-panel --operator <id> on|off`. New phones start without it; reload the page on the phone after

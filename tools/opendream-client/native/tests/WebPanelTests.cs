@@ -31,7 +31,7 @@ static class WebPanelTests {
         await Actions(root);
         await Operator(root);
         await Https(root);
-        Console.WriteLine($"PASS web panel: {assertions} assertions; home-subnet settings, automatic home networks, multi-address CA with discarded key, pairing codes/tries/revoke, strict request parsing, origin/host/cookie checks, certificate download only while pairing, status allowlist, cached board, phone actions (offer rules, Gateway hour, confirm, replay, expiry, busy, desktop-only refusals, unsaved deploy, bot, ack, interrupted receipts), operator reads (role, allowlist, argument checks, hidden types, stop on first unauthorized, read limit, loopback Topic framing), loopback HTTPS.");
+        Console.WriteLine($"PASS web panel: {assertions} assertions; home-subnet settings, automatic home networks, multi-address CA with discarded key, pairing codes/tries/revoke, strict request parsing, origin/host/cookie checks, certificate download only while pairing, status allowlist, cached board, phone actions (offer rules, Gateway hour, confirm, replay, expiry, busy, desktop-only refusals, unsaved deploy, bot, ack, interrupted receipts), operator reads (role, allowlist, argument checks, hidden types, stop on first unauthorized, read limit, loopback Topic framing), operator value changes (plain values, never-set names, confirm, changed-since-look refusal, one set_var, read-back, replay, expiry, write limit), loopback HTTPS.");
         return assertions;
     }
 
@@ -409,6 +409,94 @@ static class WebPanelTests {
         Require(allowed < PanelOperator.ReadsPerMinute, "reads limited per phone per minute");
         now += TimeSpan.FromMinutes(1);
         Require((await Ask(val, """{"region":"gaia","action":"status"}""")).Status == 200, "the limit resets after a minute");
+
+        // Changing one value: plain values only, confirm, refused if it moved since the phone looked, one set_var, read back.
+        JsonNode? fuel = JsonValue.Create(5);
+        var sets = new List<Dictionary<string, string>>();
+        answer = query => {
+            var args = JsonNode.Parse(query["args"])!.AsObject();
+            if (query["action"] == "set_var") {
+                lock (sets) sets.Add(query);
+                var old = fuel?.DeepClone();
+                fuel = args["value"]?.DeepClone();
+                return new JsonObject { ["ok"] = true, ["request_id"] = query["request_id"], ["result"] = new JsonObject { ["name"] = "fuel", ["old"] = old, ["new"] = fuel?.DeepClone() } }.ToJsonString();
+            }
+            var name = args["names"]![0]!.GetValue<string>();
+            var vars = new JsonObject();
+            if (name == "fuel") vars["fuel"] = fuel?.DeepClone();
+            if (name == "reagents") vars["reagents"] = new JsonObject { ["list_len"] = 2 };
+            return new JsonObject { ["ok"] = true, ["request_id"] = query["request_id"],
+                ["result"] = new JsonObject { ["target"] = new JsonObject { ["ref"] = "[0x2000017]", ["type"] = "/obj/item/engine", ["name"] = "small engine" }, ["vars"] = vars } }.ToJsonString();
+        };
+        now += TimeSpan.FromMinutes(1);
+        async Task<(int Status, JsonObject Json)> Change(PanelDevice device, string name, JsonNode? value) =>
+            await Ask(device, new JsonObject { ["region"] = "gaia", ["action"] = "change", ["target"] = "[0x2000017]", ["name"] = name, ["value"] = value?.DeepClone() }.ToJsonString());
+        async Task<(int Status, JsonObject Json)> Confirm(PanelDevice device, string token) =>
+            await Ask(device, new JsonObject { ["action"] = "confirm-change", ["confirmation"] = token }.ToJsonString());
+
+        Require((await Change(plain, "fuel", 7)).Status == 403, "changes need the operator page");
+        foreach (var bad in new JsonNode?[] { new JsonObject { ["ref"] = "[0x1]" }, new JsonArray(1), JsonValue.Create(true), JsonValue.Create(new string('x', PanelOperator.MaxText + 1)), JsonValue.Create("a\nb"), JsonValue.Create(1e16) })
+            Require((await Change(val, "fuel", bad)).Status == 400, "only plain values: " + bad?.ToJsonString());
+        foreach (var locked in new[] { "ckey", "key", "loc", "x", "contents", "type", "vars", "holder", "computer_id", "a b" })
+            Require((await Change(val, locked, 1)).Status == 400, "never set from the phone: " + locked);
+        Require((await Ask(val, """{"region":"gaia","action":"change","target":"global","name":"fuel","value":1}""")).Status == 400, "globals are not targets");
+        Require((await Ask(val, """{"region":"gaia","action":"change","target":"[0x2000017]","name":"fuel"}""")).Status == 400, "the new value must be sent");
+        Require((await Change(val, "reagents", 1)).Status == 409, "a list value is not changed from the phone");
+        Require(sets.Count == 0, "refused changes send no set_var");
+
+        var asked = await Change(val, "fuel", 7);
+        Require(asked.Status == 200 && asked.Json["before"]!.GetValue<string>() == "5" && asked.Json["after"]!.GetValue<string>() == "7"
+            && asked.Json["question"]!.GetValue<string>().Contains("small engine") && asked.Json["expiresIn"]!.GetValue<int>() == 60 && sets.Count == 0, "the change is asked first, with the value now");
+        var token = asked.Json["confirmation"]!.GetValue<string>();
+        Require((await Confirm(plain, token)).Status == 403, "another phone without the page cannot confirm");
+        var other = new PanelDevice("bbbb0003", "Other", now, true);
+        Require((await Confirm(other, token)).Status == 410 && sets.Count == 0, "another phone cannot confirm this one's change");
+        var done = await Confirm(val, token);
+        Require(done.Status == 200 && done.Json["result"]!.GetValue<string>() == "done" && done.Json["message"]!.GetValue<string>().Contains("is 7 now (was 5)"), "changed and read back");
+        Require(sets.Count == 1 && sets[0]["agent"] == "panel" && sets[0]["actor"] == "Val's phone"
+            && JsonNode.Parse(sets[0]["args"])!.ToJsonString() == """{"target":"[0x2000017]","name":"fuel","value":7}""", "one set_var as the panel agent, naming the phone");
+        var again = await Confirm(val, token);
+        Require(again.Status == 200 && again.Json["id"]!.GetValue<string>() == done.Json["id"]!.GetValue<string>() && sets.Count == 1, "a repeated tap returns the receipt and sends nothing");
+        Require((await Confirm(other, token)).Status == 403, "a receipt is only shown to its phone");
+
+        // Moved since the phone looked.
+        var stale = (await Change(val, "fuel", 9)).Json["confirmation"]!.GetValue<string>();
+        fuel = JsonValue.Create(3);
+        var moved = await Confirm(val, stale);
+        Require(moved.Json["result"]!.GetValue<string>() == "refused" && moved.Json["message"]!.GetValue<string>().Contains("it is 3 now") && sets.Count == 1, "no change over a value the phone has not seen");
+
+        // Text and nothing; a world that keeps its own value reads back as unknown.
+        var text = (await Change(val, "fuel", "diesel")).Json;
+        Require(text["after"]!.GetValue<string>() == "\"diesel\"" && (await Confirm(val, text["confirmation"]!.GetValue<string>())).Json["result"]!.GetValue<string>() == "done", "text set");
+        var cleared = (await Change(val, "fuel", null)).Json;
+        Require(cleared["after"]!.GetValue<string>() == "nothing" && (await Confirm(val, cleared["confirmation"]!.GetValue<string>())).Json["result"]!.GetValue<string>() == "done" && fuel is null, "set to nothing");
+        var keep = answer;
+        answer = query => query["action"] == "set_var"
+            ? new JsonObject { ["ok"] = true, ["request_id"] = query["request_id"], ["result"] = new JsonObject() }.ToJsonString()
+            : keep(query);
+        var ignored = await Confirm(val, (await Change(val, "fuel", 4)).Json["confirmation"]!.GetValue<string>());
+        Require(ignored.Json["result"]!.GetValue<string>() == "unknown" && ignored.Json["message"]!.GetValue<string>().Contains("reads nothing now"), "read-back mismatch is unknown");
+        answer = query => query["action"] == "set_var"
+            ? new JsonObject { ["ok"] = false, ["request_id"] = query["request_id"], ["error"] = "locked_var" }.ToJsonString()
+            : keep(query);
+        Require((await Confirm(val, (await Change(val, "fuel", 4)).Json["confirmation"]!.GetValue<string>())).Json["result"]!.GetValue<string>() == "refused", "the world's refusal is a refused receipt");
+        answer = keep;
+
+        // Expiry, one pending change per phone, and the write limit.
+        var first = (await Change(val, "fuel", 1)).Json["confirmation"]!.GetValue<string>();
+        var second = (await Change(val, "fuel", 2)).Json["confirmation"]!.GetValue<string>();
+        Require((await Confirm(val, first)).Status == 410, "a newer question replaces the older one");
+        now += PanelOperator.ConfirmFor;
+        Require((await Confirm(val, second)).Status == 410, "confirmations expire");
+        now += TimeSpan.FromMinutes(1);
+        var changed = 0;
+        for (var i = 0; i < PanelOperator.WritesPerMinute + 3; i++) {
+            var step = await Change(val, "fuel", i);
+            if (step.Status == 200 && (await Confirm(val, step.Json["confirmation"]!.GetValue<string>())).Status == 200) changed++;
+        }
+        Require(changed == PanelOperator.WritesPerMinute, "changes limited per phone per minute");
+        Require(!File.ReadAllText(Path.Combine(groupRoot, PanelOperator.TokenFile)).Contains("bbbb") && !string.Join("", Directory.GetFiles(Path.Combine(dir, "state", "receipts")).Select(File.ReadAllText)).Contains(new string('a', 48)),
+            "receipts never hold the key");
 
         // Topic framing against a local listener that answers like a world.
         var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
