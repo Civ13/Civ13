@@ -195,7 +195,7 @@
 
 /// Returns TRUE when a fuel tank on this frame's tile is holed.
 /obj/structure/vehicleparts/frame/proc/leaking_tank()
-	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in loc)
+	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in loc) // any storey: a vehicle's parts share its frame's tile
 		if (T.holes > 0)
 			return TRUE
 	return FALSE
@@ -285,7 +285,7 @@
 /// Holes a fuel tank on this frame's tile when a projectile hits. Called from bullet_act().
 /obj/structure/vehicleparts/frame/proc/parts_hit(obj/item/projectile/proj)
 	var/chance = istype(proj, /obj/item/projectile/shell) ? VEHICLE_TANK_SHELL_HOLE_CHANCE : VEHICLE_TANK_HOLE_CHANCE
-	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in loc)
+	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in loc) // any storey: a vehicle's parts share its frame's tile
 		if (prob(chance))
 			T.hole()
 	electrics_hit(proj)
@@ -308,7 +308,7 @@
 	if (body_parts_attackby(I, H))
 		return TRUE
 	if (vehicle_tank_patch(I))
-		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in loc)
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in loc) // any storey: a vehicle's parts share its frame's tile
 			if (T.holes > 0)
 				return T.patch_hole(I, H)
 	if (mwheel && mwheel.weld_mend(I, H))

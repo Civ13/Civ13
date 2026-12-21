@@ -96,7 +96,7 @@ var/global/mountain_seam_marked = FALSE
 		return FALSE
 	if (locate(/obj/covers) in T)
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents_at(T, 0))
 		if (O.density && O.anchored)
 			return FALSE
 	return TRUE

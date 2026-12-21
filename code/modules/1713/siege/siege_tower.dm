@@ -138,7 +138,7 @@
 	var/turf/T = get_turf(src)
 	if (!T || !decks)
 		return
-	for (var/mob/living/human/H in T)
+	for (var/mob/living/human/H in T) // any storey: riders are matched by the tower deck they stand on
 		if (H.loft_floor && (H.loft_floor in decks))
 			. += H
 

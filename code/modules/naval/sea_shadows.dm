@@ -22,6 +22,7 @@
 var/global/list/sun_mast_casters // lazy (GLOBALS RULE)
 var/global/list/sun_mast_deck_shadows // lazy: ground shadow = the same shadow drawn over deck frames
 var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that shadow cast by a mast drawn turned that far
+var/global/list/sun_mast_swinging // lazy: masts whose shadow is swinging round with her, drawn for turned views by images of their own
 
 // Over a ship's deck frames (2.98), under her masts (2.99).
 #define SUN_MAST_DECK_SHADOW_LAYER 2.985
@@ -33,7 +34,10 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 /obj/structure/vehicleparts/movement/sail
 	var/tmp/obj/effect/sun_tree_shadow/sun_shadow_shown = null
 	var/tmp/atom/movable/sun_shadow_holder = null
-	var/tmp/sun_shadow_swing_until = 0 // world.time her quarter-turn swing is drawn until: the shadow cannot swing with the mast, so none is drawn till then
+	var/tmp/sun_shadow_swing_until = 0 // world.time her quarter-turn swing is drawn until: the shadow swinging with the mast is kept till then
+	var/tmp/sun_shadow_swinging = FALSE // The shadow shown is this mast's own copy, turning with her swing (sun_mast_shadow_swing()).
+	var/tmp/list/sun_swing_state = null // that swing: list(world.time it began, time, steps, spin, the shadow as she will lie)
+	var/tmp/list/sun_swing_images = null // lazy: client whose map is turned = its image of the swinging copy
 	// How high the mast stands over her deck (a crow's nest tops it 8 higher), and how high on it her yard hangs, in pixels.
 	var/sun_mast_height = 48
 	var/sun_yard_height = 36
@@ -62,34 +66,166 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 		return FALSE
 	LAZYINITLIST(sun_mast_casters)
 	sun_mast_casters |= src
+	// Swinging round with her: the copy turning with the swing stays (a redraw of her lean meanwhile must not replace it).
+	if (sun_shadow_swinging && sun_shadow_shown && world.time < sun_shadow_swing_until)
+		return FALSE
 	var/atom/movable/holder = sun_shadow_drawer()
 	var/obj/effect/sun_tree_shadow/want = null
-	if (holder && sun_tree_angles && world.time >= sun_shadow_swing_until)
-		want = sun_mast_shadow_image(icon, icon_state, dir, crows_nest ? sun_mast_height + 8 : sun_mast_height, sun_yard_height, sun_tree_angles)
-		// Over a deck (a ship's frames or a built hull's planks) it is drawn above the deck, or the deck covers it.
-		var/turf/at = get_turf(holder)
-		if (want && (holder != src || (locate(/obj/structure/vehicleparts/frame) in at) || (locate(/obj/covers) in at)))
-			want = sun_mast_deck_shadow(want)
-		// A mast drawn turned with her deck: its yard's shadow lies turned with it.
-		var/matrix/T = holder.transform
-		var/tilt = (T && (T.b || T.d)) ? round(arctan(T.a, T.b)) : 0
-		if (want && tilt)
-			want = sun_mast_tilted_shadow(want, tilt)
+	if (holder && world.time >= sun_shadow_swing_until)
+		want = sun_mast_shadow_want(holder)
 	if (want == sun_shadow_shown && holder == sun_shadow_holder)
 		return FALSE
+	var/was_swinging = sun_shadow_swinging
 	sun_mast_shadow_clear()
 	if (want && holder)
 		holder.vis_contents += want
 		sun_shadow_shown = want
 		sun_shadow_holder = holder
-		// Back after her swing: it fades in rather than lying across her deck all at once. Her lean is redrawn often as she
-		// comes out of the turn, each time with a new shadow: each one carries on the fade from where it has got to, not from nothing.
-		var/faded = sun_shadow_swing_until ? world.time - sun_shadow_swing_until : SUN_MAST_SHADOW_FADE
+		sun_shadow_shown_now(want) // 1713/sun_shadows.dm: turned views get it on the map's bearing
+		// Back after a swing it was not drawn through: it fades in rather than lying across her deck all at once. Her lean is redrawn
+		// often as she comes out of the turn, each time with a new shadow: each one carries on the fade from where it has got to.
+		var/faded = (sun_shadow_swing_until && !was_swinging) ? world.time - sun_shadow_swing_until : SUN_MAST_SHADOW_FADE
 		if (faded >= 0 && faded < SUN_MAST_SHADOW_FADE)
 			var/full = want.alpha
 			want.alpha = round(full * faded / SUN_MAST_SHADOW_FADE)
 			animate(want, alpha = full, time = SUN_MAST_SHADOW_FADE - faded)
+			// A turned view draws it by an image of its own (sun_turned_image()): that fades in with it.
+			if (want.sun_turned_images)
+				for (var/turn in want.sun_turned_images)
+					var/image/I = want.sun_turned_images[turn]
+					var/image_full = I.alpha
+					I.alpha = round(image_full * faded / SUN_MAST_SHADOW_FADE)
+					animate(I, alpha = image_full, time = SUN_MAST_SHADOW_FADE - faded)
 	return TRUE
+
+/// Returns the shadow this mast casts under the current sun as holder draws it now (deck layer, turned with her lean), or null.
+/obj/structure/vehicleparts/movement/sail/proc/sun_mast_shadow_want(atom/movable/holder)
+	if (!holder || !sun_tree_angles)
+		return null
+	var/obj/effect/sun_tree_shadow/want = sun_mast_shadow_image(icon, icon_state, dir, crows_nest ? sun_mast_height + 8 : sun_mast_height, sun_yard_height, sun_tree_angles)
+	// Over a deck (a ship's frames or a built hull's planks) it is drawn above the deck, or the deck covers it.
+	var/turf/at = get_turf(holder)
+	if (want && (holder != src || (locate(/obj/structure/vehicleparts/frame) in at) || (locate(/obj/covers) in at)))
+		want = sun_mast_deck_shadow(want)
+	// A mast drawn turned with her deck: its yard's shadow lies turned with it.
+	var/matrix/T = holder.transform
+	var/tilt = (T && (T.b || T.d)) ? round(arctan(T.a, T.b)) : 0
+	if (want && tilt)
+		want = sun_mast_tilted_shadow(want, tilt)
+	return want
+
+/// While her quarter turn is drawn swinging round over time in steps pieces (turn_swing()), with the mast's picture turned back
+/// by spin degrees at first: the shadow is drawn through the swing, its yard turning with the mast about the pole while the pole
+/// and the throw stay on the sun's bearing. A copy of its own is turned, as the shared shadow pictures serve every mast alike.
+/obj/structure/vehicleparts/movement/sail/proc/sun_mast_shadow_swing(time, steps, spin)
+	sun_shadow_swing_until = max(sun_shadow_swing_until, world.time + time)
+	var/atom/movable/holder = sun_shadow_drawer()
+	// The mast's transform already reads the end of its swing, so this is the shadow as she will lie.
+	var/obj/effect/sun_tree_shadow/rest = holder ? sun_mast_shadow_want(holder) : null
+	sun_mast_shadow_clear()
+	if (!rest)
+		return
+	var/obj/effect/sun_tree_shadow/C = new /obj/effect/sun_tree_shadow(null)
+	C.appearance = rest.appearance
+	C.dir = rest.dir // an atom's appearance copy leaves its own dir
+	sun_mast_swing_draw(C, rest.transform, time, steps, spin)
+	holder.vis_contents += C
+	sun_shadow_shown = C
+	sun_shadow_holder = holder
+	sun_shadow_swinging = TRUE
+	sun_swing_state = list(world.time, time, steps, spin, rest)
+	LAZYINITLIST(sun_mast_swinging)
+	sun_mast_swinging |= src
+	if (sun_shadow_turned_clients)
+		for (var/client/V in sun_shadow_turned_clients)
+			sun_mast_swing_give(V)
+		// The copy is new: an image on it sent with it can reach a client before the copy does and be lost. Sent again next tick.
+		addtimer(CALLBACK(src, PROC_REF(sun_mast_swing_give_all)), world.tick_lag)
+
+/// Sends every client whose map is turned its image of this mast's swinging shadow again, as far through the swing as she is.
+/obj/structure/vehicleparts/movement/sail/proc/sun_mast_swing_give_all()
+	if (!sun_shadow_swinging || !sun_shadow_turned_clients)
+		return
+	for (var/client/V in sun_shadow_turned_clients)
+		sun_mast_swing_give(V)
+
+/// Draws target (a mast's swinging shadow copy, or a turned view's image of it) through her swing: base is the shadow as she will
+/// lie, turned back about the pole by spin at first and brought to base in steps pieces over time, of which elapsed is already gone.
+/proc/sun_mast_swing_draw(target, matrix/base, time, steps, spin, elapsed = 0)
+	var/tilt = (base.b || base.d) ? round(arctan(base.a, base.b)) : 0
+	var/list/poses = list()
+	for (var/k = 0, k <= steps, k++)
+		var/matrix/T = matrix()
+		T.Turn(tilt + spin * (steps - k) / steps)
+		T.Translate(base.c, base.f)
+		poses += T
+	var/k0 = 0
+	var/gone = 0
+	while (k0 < steps)
+		var/list/piece = turn_swing_piece(k0 + 1, steps, time)
+		if (gone + piece[1] > elapsed)
+			break
+		gone += piece[1]
+		k0++
+	var/into = (k0 < steps && elapsed > gone) ? elapsed - gone : 0 // deciseconds into piece k0 + 1 already gone
+	var/matrix/start = sun_mast_swing_pose(base, time, steps, spin, elapsed)
+	if (istype(target, /image))
+		var/image/I = target
+		I.transform = start
+	else
+		var/atom/movable/A = target
+		A.transform = start
+	for (var/k = k0 + 1, k <= steps, k++)
+		var/list/piece = turn_swing_piece(k, steps, time)
+		if (k == k0 + 1)
+			if (into)
+				animate(target, transform = poses[k + 1], time = max(piece[1] - into, 1), easing = LINEAR_EASING)
+			else
+				animate(target, transform = poses[k + 1], time = piece[1], easing = piece[2])
+		else
+			animate(transform = poses[k + 1], time = piece[1], easing = piece[2])
+
+/// Returns where a shadow swinging to base (as sun_mast_swing_draw()) is drawn elapsed deciseconds into the swing: part-way through a piece, as far as that piece's easing has got.
+/proc/sun_mast_swing_pose(matrix/base, time, steps, spin, elapsed)
+	var/tilt = (base.b || base.d) ? round(arctan(base.a, base.b)) : 0
+	var/done = 0 // pieces done, with the eased share of the one under way
+	var/gone = 0
+	for (var/k = 1, k <= steps, k++)
+		var/list/piece = turn_swing_piece(k, steps, time)
+		if (gone + piece[1] > elapsed)
+			if (elapsed > gone)
+				done += turn_swing_eased((elapsed - gone) / piece[1], piece[2])
+			break
+		gone += piece[1]
+		done++
+	var/matrix/T = matrix()
+	T.Turn(tilt + spin * (steps - done) / steps)
+	T.Translate(base.c, base.f)
+	return T
+
+/// Sends client V, if its map is turned, its own image of this mast's swinging shadow, on the map's bearing and as far through the swing as she is.
+/obj/structure/vehicleparts/movement/sail/proc/sun_mast_swing_give(client/V)
+	var/image/old = sun_swing_images ? sun_swing_images[V] : null
+	if (old)
+		V.images -= old
+		LAZYREMOVE(sun_swing_images, V)
+	if (!V.sun_shadow_turn || !sun_shadow_swinging || !sun_swing_state || !sun_shadow_shown)
+		return
+	var/obj/effect/sun_tree_shadow/rest = sun_swing_state[5]
+	var/obj/effect/sun_tree_shadow/twin = rest.sun_turned_twin(V.sun_shadow_turn)
+	if (!twin)
+		return
+	var/image/I = sun_turned_override(sun_shadow_shown, twin)
+	sun_mast_swing_draw(I, twin.transform, sun_swing_state[2], sun_swing_state[3], sun_swing_state[4], world.time - sun_swing_state[1])
+	LAZYSET(sun_swing_images, V, I)
+	V.images += I
+
+/// Redraws, for this client's map turn, every mast's shadow swinging round now.
+/client/proc/sun_shadow_turn_swings()
+	if (!sun_mast_swinging)
+		return
+	for (var/obj/structure/vehicleparts/movement/sail/S in sun_mast_swinging)
+		S.sun_mast_swing_give(src)
 
 /// Returns the shadow I drawn over a ship's deck frames instead of on the ground under them.
 /proc/sun_mast_deck_shadow(obj/effect/sun_tree_shadow/I)
@@ -100,6 +236,7 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 		D.appearance = I.appearance
 		D.dir = I.dir // an atom's appearance copy leaves its own dir
 		D.layer = SUN_MAST_DECK_SHADOW_LAYER
+		D.sun_cast_by(list(I.sun_az, I.sun_el), list("deck", I))
 		// Its light pool is an overlay with a layer of its own: raise it with the shadow, or the frames cover it.
 		D.overlays.Cut()
 		for (var/O in I.overlays)
@@ -123,6 +260,7 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 		var/away_x = -sin(angles[1])
 		var/away_y = -cos(angles[1])
 		I = new /obj/effect/sun_tree_shadow(null)
+		I.sun_cast_by(angles, list("mast", icon_file, state, dir, pole, yard))
 		I.icon = icon_file
 		I.icon_state = state
 		I.dir = dir
@@ -165,6 +303,7 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 		D.appearance = I.appearance
 		D.dir = I.dir
 		D.transform = M
+		D.sun_cast_by(list(I.sun_az, I.sun_el), list("tilted", I, tilt))
 		sun_mast_tilted_shadows[key] = D
 	return D
 
@@ -174,6 +313,14 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 		sun_shadow_holder.vis_contents -= sun_shadow_shown
 	sun_shadow_shown = null
 	sun_shadow_holder = null
+	sun_shadow_swinging = FALSE
+	sun_swing_state = null
+	if (sun_swing_images)
+		for (var/client/V in sun_swing_images)
+			V.images -= sun_swing_images[V]
+		sun_swing_images = null
+	if (sun_mast_swinging)
+		LAZYREMOVE(sun_mast_swinging, src)
 
 /// Swaps every mast's shadow to the current sun (sun_shadows_phase calls it). Returns masts changed.
 /proc/sun_mast_shadows_apply()

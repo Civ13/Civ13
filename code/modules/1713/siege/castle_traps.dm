@@ -109,7 +109,7 @@
 
 /// Returns the pit trap on the trapdoor's tile, if any.
 /obj/structure/castle_trapdoor/proc/pit()
-	return locate(/obj/structure/stone_age_trap/pit) in loc
+	return storey_locate(/obj/structure/stone_age_trap/pit, loc, src)
 
 // Over open air with a level below: what drops falls a level.
 /// Returns TRUE when the trapdoor is over open air with a level below.
@@ -143,7 +143,7 @@
 			if (A != src && (isliving(A) || isitem(A)) && A.loc == T)
 				T.Entered(A)
 	else
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in T) // any storey: the storey is checked below
 			// Not those on a loft above it or a cellar under it (storey_world_queries.dm).
 			if (storey_crossed_here(src, L))
 				trapdoor_catch(L)
@@ -268,7 +268,7 @@
 // Whoever stands under it when it comes down is struck and pinned.
 /// Crushes living mobs standing under the portcullis.
 /obj/structure/castle_gate/portcullis/proc/crush_under()
-	for (var/mob/living/L in loc)
+	for (var/mob/living/L in storey_contents(loc, src))
 		if (L.stat == DEAD || isobserver(L))
 			continue
 		// The gatehouse room over the gate is above the grille (storey_world_queries.dm).

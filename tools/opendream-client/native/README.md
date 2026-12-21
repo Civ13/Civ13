@@ -393,6 +393,14 @@ change it, and the bot is started again. When **Update** or **Start** is refused
 by the source check the window offers it at once. Nothing is deleted.
 `tests/BotRepairTests.cs` runs it against real temporary Git repositories.
 
+**Start Civilizationbot if it is not already running** (the "When the launcher opens"
+tick box) makes the window start the bot as it opens, the same way as **Start**, when
+`control.php status` answers that it is not running and no stop request is waiting. A bot
+that is already running, here or elsewhere, is left alone, and nothing starts when the
+status cannot be read. The choice is kept in `bot-autostart.json` in the launcher data
+folder and is off when that file is missing; `Civ13.exe --bot auto-start [on|off]` shows or
+sets it without the window. A bot started this way still stops when the window closes.
+
 The same actions run without the window as `Civ13.exe --bot status|check-update|start|stop|restart|update|repair`
 (add `--root <folder>` for another launcher data folder). `start` asks Windows to create the supervisor
 (CIM `Win32_Process.Create`), so the bot keeps running after the command exits and outside any job object

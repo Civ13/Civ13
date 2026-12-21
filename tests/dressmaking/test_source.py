@@ -118,12 +118,12 @@ class TailoringTests(unittest.TestCase):
         for body_id, row in hats.items():
             line = re.search(r'C\["%s"\] = list\((.*)\)\n' % body_id, body)[1]
             with self.subTest(body=body_id):
-                # Body plus five options: exactly the colour cap.
+                # Body plus five options: one under the colour cap, which a shirt with sleeve trim reaches.
                 labels = re.findall(r'"(Pattern|Band|Brim|Flaps|Decoration)" = ', line)
                 self.assertEqual(labels, ['Pattern', 'Band', 'Brim', 'Flaps', 'Decoration'])
                 self.assertIn('"%s_stripes"' % row['base'], line)
                 self.assertIn('"%s_panels"' % row['base'], line)
-        self.assertIn('#define TAILORING_MAX_COLOURS 6', SOURCE)
+        self.assertIn('#define TAILORING_MAX_COLOURS 7', SOURCE)
         sprites = (ROOT / 'tests/sprites/create_tailoring_pieces.py').read_text()
         for state in set(re.findall(r'"(tl_hat_\w+)"', body)):
             self.assertIn("'%s'" % state, sprites)
@@ -372,10 +372,44 @@ class TailoringTests(unittest.TestCase):
         for owner in ('/obj/item/sewing_pattern', '/obj/item/tailoring_project'):
             self.assertIn('tailoring_named_items -= src', adapter.extract(SOURCE, owner + '/Destroy'))
 
+    def test_ruffled_sleeves_sleeve_trim_neck_scarf_and_silk_sheen(self):
+        body = adapter.extract(SOURCE, '/proc/tailoring_bodies')
+        self.assertIn('"Ruffled" = "tl_sleeve_ruffled"', body)
+        self.assertIn('"Neck scarf" = "tl_neck_scarf"', body)
+        for body_id in ('made_shirt', 'made_tunic', 'made_gown'):
+            line = re.search(r'C\["%s"\] = list\((.*)\)\n' % body_id, body)[1]
+            with self.subTest(body=body_id):
+                # Sleeve trim is the last option, so designs saved before it keep their piece and colour order.
+                labels = re.findall(r'"(\w[\w ]*)" = (?:list\(|\w+\.Copy\(\))', line.split('"options" = ', 1)[1].split('"node"')[0])
+                self.assertEqual(labels[-2:], ['Waist', 'Sleeve trim'])
+                self.assertLessEqual(1 + len(labels), 7)
+        needs = adapter.extract(SOURCE, '/proc/tailoring_piece_needs')
+        self.assertRegex(needs, r'if \("tl_cuff_band"\)\s+return "tl_sleeve_long"')
+        self.assertRegex(needs, r'if \("tl_sleeve_ruffle_edging"\)\s+return "tl_sleeve_ruffled"')
+        states = adapter.extract(SOURCE, '/proc/tailoring_piece_states')
+        self.assertIn('if (needs && !(needs in states))', states)
+        self.assertIn('if (needs && !(needs in states_now))', adapter.extract(SOURCE, '/obj/item/tailoring_project/proc/choose_piece'))
+        fabrics = re.search(r'/proc/tailoring_fabrics_table\(\)\n\treturn list\((.*?)\)\n\n', SOURCE, re.S)[1]
+        self.assertIn('"silk" = list("stack" = /obj/item/stack/material/silk, "name" = "silk"', fabrics)
+        self.assertEqual(fabrics.count('"sheen" = TRUE'), 1)
+        self.assertIn('#define TAILORING_WOVEN list("cloth", "woolcloth", "silk")', SOURCE)
+        # Every piece named as shiny has its sheen art, worn and loose.
+        named = re.search(r'#define TAILORING_SHEEN_PIECES "\|([^"]+)\|"', SOURCE)[1].split('|')
+        worn, item = dmi_states(ART['tailoring'][0]), dmi_states(ART['tailoring'][1])
+        self.assertGreaterEqual(len(named), 10)
+        for state in named:
+            with self.subTest(sheen=state):
+                self.assertGreaterEqual(worn.get(state + '_sheen', 0), 4)
+                self.assertIn(state + '_sheen', item)
+        layers = adapter.extract(SOURCE, '/proc/tailoring_layers')
+        self.assertEqual(layers.count('gloss.alpha = TAILORING_SHEEN_ALPHA'), 2)
+        self.assertIn('if (layer.alpha < 255)', adapter.extract(SOURCE, '/proc/tailoring_picker_icon'))
+
     def test_recipe_and_research(self):
         rows = (ROOT / 'config/crafting/material_recipes_global.txt').read_text().splitlines()
         projects = [line for line in rows if ',/obj/item/tailoring_project,' in line]
         self.assertEqual(projects, ['RECIPE: /material/leather/,tailoring project,/obj/item/tailoring_project,1,25,0,1,clothing,0,0,18,8,null',
+                                    'RECIPE: /material/silk/,tailoring project,/obj/item/tailoring_project,1,25,0,1,clothing,0,0,18,8,null',
                                     'RECIPE: /material/cloth/,tailoring project,/obj/item/tailoring_project,1,25,0,1,clothing,0,0,18,8,null'])
         self.assertFalse([line for line in rows if ',/obj/item/dressmaking_project,' in line])
         for material in ('cloth', 'woolcloth'):

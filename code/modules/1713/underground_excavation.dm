@@ -150,7 +150,7 @@
 		return "Step off the spot you want to fill."
 	var/above_z = multiz_level_above(T.z)
 	var/turf/above = above_z ? locate(T.x, T.y, above_z) : null
-	if (above && (locate(/obj/structure/multiz) in above))
+	if (above && (locate(/obj/structure/multiz) in above)) // any storey: a tunnel entrance holds the whole tile
 		return "The shaft above is still open. Fill the hole from above first."
 	for (var/mob/living/M in T)
 		return "[M] is in the way."

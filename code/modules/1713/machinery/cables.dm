@@ -304,13 +304,13 @@ By design, d1 is the smallest direction and d2 is the highest
 	return !anchored || wiring_frame == F
 
 /obj/structure/vehicleparts/frame/proc/detach_deck_wiring(turf/site)
-	for (var/obj/item/connector/J in site)
+	for (var/obj/item/connector/J in site) // any storey: matched by the frame they are wired to
 		if (J.wiring_frame != src)
 			continue
 		J.disconnect_cables()
 		J.wiring_frame = null
 		J.anchored = FALSE
-	for (var/obj/structure/cable/C in site)
+	for (var/obj/structure/cable/C in site) // any storey: matched by the frame they are wired to
 		if (C.wiring_frame != src)
 			continue
 		C.disconnect()

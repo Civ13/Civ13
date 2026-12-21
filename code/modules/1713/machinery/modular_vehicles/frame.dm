@@ -91,11 +91,11 @@
 	var/tmpsum = 10 + stores_weight()
 	// What stands on another storey of her tile (a ship's deck below her, a
 	// loft over her) is not aboard and weighs nothing to her (vehicle_ground.dm).
-	for (var/obj/O in loc)
+	for (var/obj/O in loc) // any storey: vehicle_ground_leaves() checks the storey
 		if (O.loc != loc || istype(O, /obj/structure/rails) || vehicle_ground_leaves(O, loc, axis))
 			continue
 		tmpsum += O.vehicle_carried_weight()
-	for(var/mob/living/L in loc)
+	for(var/mob/living/L in loc) // any storey: vehicle_ground_leaves() checks the storey
 		if (L.loc == loc && !vehicle_ground_leaves(L, loc, axis))
 			tmpsum += L.mob_size*2
 	return tmpsum

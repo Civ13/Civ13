@@ -24,7 +24,8 @@ of STATES, and share one coordinate frame per direction, so any sleeve,
 neckline or waist piece fits every body it is offered for. The body necklines
 are cut to the deepest opening (the V); `tl_neck_round` and `tl_neck_high`
 fill it in. Legwear starts at row 20, directly under the shirt hem at row 19.
-The item states reuse the laid-flat front of each piece (the spread back for
+The `*_sheen` states are not tinted: the game draws them part see-through
+over a silk garment's body and sleeves. The item states reuse the laid-flat front of each piece (the spread back for
 the cloak and its pieces), so a loose garment is built from the same overlays.
 """
 import sys
@@ -216,6 +217,97 @@ def coat_sleeve(cuffed):
             for (x, y) in cells(cuff):
                 if f.px[(x, y)] == g(HI):
                     f.put(x, y, g(SHINE))
+        out.append(f)
+    return four(*out)
+
+
+# ---------------------------------------------------------------- ruffled sleeves
+# Three flounces fall from the shoulder cap, each wider than the one above and
+# each ending in a firm edge row. The edging piece is those edge rows alone,
+# so a second colour pipes every flounce.
+RUFFLE_S = sym((11, 11, (10, 10)), (12, 12, (9, 10)), (13, 13, (7, 10)), (14, 14, (7, 10)), (15, 15, (6, 10)),
+               (16, 16, (6, 9)), (17, 17, (5, 9)), (18, 18, (5, 6)))
+RUFFLE_E = rows((11, 11, (12, 14)), (12, 12, (11, 15)), (13, 13, (10, 15)), (14, 14, (10, 15)), (15, 15, (9, 16)),
+                (16, 16, (10, 15)), (17, 17, (9, 16)), (18, 18, (9, 10), (15, 16)))
+RUFFLE_EDGES_S = sym((13, 13, (7, 8)), (15, 15, (6, 10)), (17, 17, (5, 9)), (18, 18, (5, 6)))
+RUFFLE_EDGES_E = rows((13, 13, (10, 15)), (15, 15, (9, 16)), (17, 17, (11, 14)), (18, 18, (9, 10), (15, 16)))
+RUFFLE_TIERS = (13, 15, 17, 18)
+
+
+def ruffle_cloth(shape):
+    """Flounces: each tier is lit along its top and falls into shadow at its edge."""
+    f = Frame()
+    mask = cells(shape)
+    for (x, y) in mask:
+        if y in RUFFLE_TIERS and y > 12:
+            v = CREASE if (x + y) % 2 else FOLD   # the scalloped edge of a flounce
+        elif (x, y + 1) not in mask:
+            v = BOTTOM
+        elif y <= 12:
+            v = LIT
+        else:
+            v = HI                                # the lit top of the next flounce
+        f.put(x, y, g(v))
+    return f
+
+
+def sleeve_ruffled():
+    return four(ruffle_cloth(RUFFLE_S), ruffle_cloth(RUFFLE_S), ruffle_cloth(RUFFLE_E))
+
+
+def ruffle_edging():
+    out = []
+    for shape in (RUFFLE_EDGES_S, RUFFLE_EDGES_S, RUFFLE_EDGES_E):
+        f = Frame()
+        for (x, y) in cells(shape):
+            f.put(x, y, g(HI if (x + y) % 2 else MID))
+        out.append(f)
+    return four(*out)
+
+
+def cuff_band():
+    """A turned cuff on the last two rows of the long sleeve."""
+    s = cloth(sym((16, 17, (7, 9))))
+    e = cloth(rows((16, 17, (11, 14))))
+    return four(s, cloth(sym((16, 17, (7, 9)))), e)
+
+
+def neck_scarf():
+    # knotted at the throat, both tails falling to the wearer's right
+    s = Frame()
+    dots(s, MID, (12, 10), (13, 11), (17, 11), (18, 10)); dots(s, HI, (14, 11), (15, 11)); dots(s, DIM, (16, 11))
+    dots(s, SHINE, (15, 12)); dots(s, CREASE, (16, 12))                       # the knot
+    dots(s, HI, (14, 13), (14, 14), (13, 15), (13, 16)); dots(s, MID, (15, 13), (15, 14), (14, 15), (14, 16))
+    dots(s, BOTTOM, (13, 17), (14, 17))
+    n = Frame()
+    dots(n, MID, (13, 10), (14, 11), (15, 11)); dots(n, DIM, (16, 11), (17, 10))
+    e = Frame()
+    dots(e, MID, (13, 10), (14, 10), (15, 11), (16, 11)); dots(e, DIM, (17, 11), (18, 11))
+    dots(e, SHINE, (19, 12)); dots(e, HI, (19, 13), (19, 14), (19, 15)); dots(e, MID, (18, 13), (18, 14)); dots(e, BOTTOM, (19, 16))
+    return four(s, n, e)
+
+
+# ---------------------------------------------------------------- silk sheen
+# Silk catches the light. A sheen state is drawn untinted and part see-through
+# over its piece: short streaks down the lit side of the cloth.
+SHEEN_OF = ('tl_shirt', 'tl_tunic', 'tl_gown', 'tl_jacket', 'tl_coat', 'tl_cloak', 'tl_sleeve_long',
+            'tl_sleeve_ruffled', 'tl_coat_sleeve_long', 'tl_coat_sleeve_cuffed')
+
+
+def sheen(frames):
+    out = []
+    for fr in frames[:3]:
+        f = Frame()
+        lit = (g(HI), g(LIT))
+        for y in sorted({y for _, y in fr.px}):
+            if y % 4 == 3:                        # the streak breaks where the cloth folds
+                continue
+            run = sorted(x for (x, yy), c in fr.px.items() if yy == y and c in lit and (x, y - 1) in fr.px)
+            if run:
+                f.put(run[len(run) // 3], y, g(SHINE))
+        if not f.px:                              # never an empty view: light the highest lit cell
+            first = sorted((p for p, c in fr.px.items() if c in lit), key=lambda p: (p[1], p[0]))[0]
+            f.put(first[0], first[1], g(SHINE))
         out.append(f)
     return four(*out)
 
@@ -1029,9 +1121,15 @@ def build():
                        ('tl_hat_flaps', ear_flaps), ('tl_hat_neck_cloth', neck_cloth), ('tl_hat_feather', feather),
                        ('tl_hat_plume', plume), ('tl_hat_badge', badge), ('tl_hat_ribbons', ribbons)):
         worn[name] = draw()
+    worn['tl_sleeve_ruffled'] = sleeve_ruffled()
+    worn['tl_sleeve_ruffle_edging'] = ruffle_edging()
+    worn['tl_cuff_band'] = cuff_band()
+    worn['tl_neck_scarf'] = neck_scarf()
+    for name in SHEEN_OF:
+        worn[name + '_sheen'] = sheen(worn[name])
     # Loose items lie flat, front up; the cloak is spread out on its back with
     # the hood and border on it and the clasp at the neck.
-    spread = ('tl_cloak', 'tl_cloak_hood', 'tl_cloak_border')
+    spread = ('tl_cloak', 'tl_cloak_hood', 'tl_cloak_border', 'tl_cloak_sheen')
     # A loose hat is its front view, moved down to the middle of the tile.
     items = {name: lowered(frames[0]) if name.startswith('tl_hat_') else frames[1 if name in spread else 0]
              for name, frames in worn.items()}
@@ -1061,7 +1159,8 @@ STATES = (
     'tl_waist_belt', 'tl_waist_wide', 'tl_waist_sash', 'tl_waist_buckle_square', 'tl_waist_buckle_round',
     'tl_waist_buckle_plate', 'tl_waist_studs', 'tl_waist_stripe', 'tl_waist_end', 'tl_waist_sash_stripes',
     'tl_waist_sash_fringe',
-)
+    'tl_sleeve_ruffled', 'tl_sleeve_ruffle_edging', 'tl_cuff_band', 'tl_neck_scarf',
+) + tuple(name + '_sheen' for name in SHEEN_OF)
 # Empty from the north.
 BACKLESS = ('tl_buttons_single', 'tl_buttons_double', 'tl_toggles', 'tl_cloak_clasp', 'tl_hat_peak', 'tl_hat_badge',
             'tl_boot_toecap', 'tl_shoes_laces', 'tl_boots_laces', 'tl_boots_tall_laces', 'tl_waist_buckle_square',
@@ -1091,6 +1190,11 @@ def verify(worn, items):
             assert set(worn[trim_name][d].px) <= set(worn[body][d].px), 'trim off its cloth'
         for uniform, coat in (('tl_sleeve_long', 'tl_coat_sleeve_long'), ('tl_sleeve_short', 'tl_coat_sleeve_cuffed')):
             assert set(worn[uniform][d].px) <= set(worn[coat][d].px), 'coat sleeve must cover the uniform sleeve'
+        assert set(worn['tl_sleeve_ruffle_edging'][d].px) <= set(worn['tl_sleeve_ruffled'][d].px), 'edging off its ruffles'
+        assert set(worn['tl_cuff_band'][d].px) <= set(worn['tl_sleeve_long'][d].px), 'cuff off its sleeve'
+        assert set(worn['tl_sleeve_long'][d].px) - {(x, y) for (x, y) in worn['tl_sleeve_long'][d].px if y >= 16} <= set(worn['tl_sleeve_ruffled'][d].px) | set(worn['tl_shirt'][d].px), 'ruffles must cover the arm'
+        for name in SHEEN_OF:
+            assert set(worn[name + '_sheen'][d].px) < set(worn[name][d].px), 'sheen off its cloth'
         for name in CROWNS:
             assert set(worn['tl_hat_band'][d].px) <= set(worn[name][d].px), 'hat band off its crown'
             assert max(y for _, y in worn[name][d].px) == 5, 'a crown must end just above the eyes'

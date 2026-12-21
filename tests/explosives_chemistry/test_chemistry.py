@@ -101,6 +101,55 @@ class Temperature(unittest.TestCase):
             self.assertAlmostEqual(room + offset, expected)
 
 
+class ReviewFollowUps(unittest.TestCase):
+    HEAT = '/proc/reagent_heat_or_cool(obj/item/weapon/reagent_containers/container, atom/A, mob/user)'
+
+    def test_working_ovens_heat_mixtures_too(self):
+        self.assertIn('/proc/reagent_heating_source(atom/A)\n\treturn isflamesource(A) || pour_heat_source_lit(A)', TEMP)
+        self.assertIn('var/heating = reagent_heating_source(A)', proc(TEMP, self.HEAT))
+
+    def test_source_that_goes_out_gives_no_heat(self):
+        body = proc(TEMP, self.HEAT)
+        gone = body.index('if (heating && !reagent_heating_source(A))')
+        self.assertLess(body.index('do_after'), gone)
+        self.assertLess(gone, body.index('change_temperature_c(REAGENT_HEAT_STEP_C'))
+
+    def test_passing_puff_leaves_no_light_block(self):
+        fires = (ROOT / 'code/modules/1713/oil_fires.dm').read_text()
+        cleared = fires.index('puff.set_opacity(FALSE)')
+        self.assertLess(cleared, fires.index('under.recalc_atom_opacity()', cleared))
+
+    def test_brazier_passes_on_that_the_click_was_used(self):
+        fire = (ROOT / 'code/modules/1713/siege/fire.dm').read_text()
+        body = fire[fire.index('/obj/structure/brazier/attackby('):fire.index('/obj/structure/brazier/proc/do_light()')]
+        self.assertIn('\n\treturn ..()\n', body)
+        self.assertNotIn('\n\t..()\n', body)
+
+    def test_open_air_smoke_is_a_feathered_wisp(self):
+        import subprocess
+        import sys
+        done = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_fire_haze.py'), '--check'], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr + 'rerun tests/sprites/create_fire_haze.py')
+        self.assertEqual(dmi_states('icons/effects/fire_haze.dmi'), {'haze': 4})
+        smoke = (ROOT / 'code/modules/1713/fire_smoke.dm').read_text()
+        self.assertIn('show_open_air(open_air)', proc(smoke, '/obj/effect/fire_smoke/proc/set_thickness(amount)'))
+        body = proc(smoke, '/obj/effect/fire_smoke/proc/show_open_air(open_air)')
+        self.assertIn("icon = 'icons/effects/fire_haze.dmi'\n\t\ticon_state = \"haze\"", body)
+        self.assertIn('pixel_x = -16\n\t\tpixel_y = -16', body)
+        self.assertIn('icon = initial(icon)', body)
+
+    def test_froth_is_edged_to_show_on_pale_cloth(self):
+        script = (ROOT / 'tests/sprites/create_chemistry_held.py').read_text()
+        self.assertIn('FROTH_EDGE = ', script)
+        self.assertIn('    edged(im)\n', script)
+
+    def test_restored_charge_is_not_shown_lit(self):
+        body = proc(CHARGES, '/obj/item/weapon/grenade/charge/after_load()')
+        self.assertIn('..()', body)
+        self.assertIn('item_state = initial(item_state)', body)
+        self.assertIn('update_held_icon()', body)
+
+
 if __name__ == '__main__':
     unittest.main()
 
@@ -336,7 +385,7 @@ class FilmingGaps(unittest.TestCase):
     def test_open_air_fire_smoke_never_hides_the_view(self):
         smoke = (ROOT / 'code/modules/1713/fire_smoke.dm').read_text()
         body = proc(smoke, '/obj/effect/fire_smoke/proc/set_thickness(amount)')
-        cap = body.index('if (thickness >= FIRE_SMOKE_OPAQUE && isturf(loc) && !door_turf_indoors(loc))\n\t\tthickness = FIRE_SMOKE_OPAQUE - 1')
+        cap = body.index('var/open_air = isturf(loc) && !door_turf_indoors(loc)\n\tif (thickness >= FIRE_SMOKE_OPAQUE && open_air)\n\t\tthickness = FIRE_SMOKE_OPAQUE - 1')
         self.assertLess(cap, body.index('var/opaque = thickness >= FIRE_SMOKE_OPAQUE'))
         gone = proc(smoke, '/obj/effect/fire_smoke/Destroy()')
         self.assertIn('los_invalidate(src, TRUE)', gone)

@@ -30,7 +30,7 @@
 	for (var/obj/covers/CV in T)
 		if (CV.density && is_structure_impact_part(CV))
 			parts += CV
-	for (var/obj/structure/O in T)
+	for (var/obj/structure/O in T) // any storey: vehicle_ground_leaves() checks the storey
 		if (vehicle_ground_leaves(O, T))
 			continue
 		if (crush_crushable && O.crushable)
