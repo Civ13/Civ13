@@ -314,6 +314,8 @@ class CarriedSprites(unittest.TestCase):
         ('code/modules/1713/ores.dm', 'saltpeter'),
         ('code/modules/reagents/explosive_charges.dm', 'rope'),
         ('code/modules/reagents/explosive_charges.dm', 'thunderclap'),
+        ('code/modules/reagents/explosive_charges.dm', 'blasting_cap'),
+        ('code/modules/reagents/explosive_charges.dm', 'blasting_machine'),
     )
 
     def test_sheets_match_the_script(self):
