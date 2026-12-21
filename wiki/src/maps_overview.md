@@ -83,7 +83,6 @@ The lands of the persistent worlds, such as Gaia, the Americas and Europe, have 
 ## PvE
 
 - [Antarctica (PvE scenario)](maps/Antarctica.md)
-- [Submarine Commander](maps/Submarine_Commander.md)
 - [Lights Out](maps/Lights_Out.md)
 - [Cursed Island](maps/Cursed_Island.md)
 

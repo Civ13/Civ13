@@ -47,6 +47,7 @@ a:hover { color: #e1e1d7; }
 
 .ooc .everyone			{color: #1E8CBE;}
 .ooc .looc				{color: #75B5B5;}
+.ooc .tooc				{color: #8FB56A;}
 .ooc .elevated			{color: #2e78d9;}
 .ooc .mentor			{color: #2e78d9;}
 .ooc .moderator			{color: #2ed9ab;}

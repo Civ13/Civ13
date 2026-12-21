@@ -423,6 +423,46 @@ var/naval_runtime_error = FALSE
 	var/before = S.dir
 	S.do_matrix(S.dir, turn(S.dir, -90), "right")
 	naval_check(S.dir != before && isnull(S.steer_heading), "a wheel or tow turn squares her heading on her new facing ([S.dir], [S.steer_heading])")
+	naval_walker_swing_checks()
+
+/// A body that steps while a swing draws him round with her has his arc laid again from where he now stands.
+/proc/naval_walker_swing_checks()
+	var/mob/living/human/naval_probe/walker = new(locate(60, 20, 2))
+	turn_swing(walker, 55, 20, 90, 40, FALSE, 2)
+	var/list/arc = walker.turn_swing_arc
+	naval_check(arc && arc[6] == 5 && arc[7] == 0 && arc[3] == 3, "a swing records the arc it draws a body round ([arc ? arc[6] : null],[arc ? arc[7] : null], [arc ? arc[3] : null] pieces)")
+	var/list/at_start = turn_swing_arc_at(arc, 0)
+	var/list/expect = turn_swing_offset(5, 0, -90)
+	naval_check(at_start[1] == arc[4] + round(expect[1] * 32, 1) && at_start[2] == arc[5] + round(expect[2] * 32, 1), "it starts drawn where she stood a quarter back ([at_start[1]],[at_start[2]])")
+	// He steps a tile further from the pivot, part-way through.
+	walker.loc = locate(61, 20, 2)
+	walker.turn_swing_walked()
+	naval_check(arc[6] == 6 && arc[7] == 0 && arc[9] == 61 * 32 + walker.step_x, "a step taken in the swing lays his arc from where he now stands ([arc[6]],[arc[7]])")
+	var/list/redrawn = turn_swing_arc_at(arc, 0)
+	var/list/expect2 = turn_swing_offset(6, 0, -90)
+	naval_check(redrawn[1] == arc[4] + round(expect2[1] * 32, 1), "drawn a quarter back from his new place at the start ([redrawn[1]])")
+	var/list/P = turn_swing_progress(world.time, 40, 3)
+	naval_check(P && P[1] == 0 && length(P[2]) == 3, "a swing just begun has its three pieces to run")
+	naval_check(!turn_swing_progress(world.time - 40, 40, 3), "and none once its time is over")
+	qdel(walker)
+	// Carried on a deck: her carrying him along as she sails is not a step of his.
+	var/obj/structure/boat_post = new(locate(50, 25, 2))
+	var/mob/living/human/naval_probe/hand = new(locate(52, 25, 2))
+	var/datum/vehicle_offset/O = new(boat_post)
+	O.carry(hand)
+	turn_swing(hand, 50, 25, 90, 40, FALSE, 2)
+	var/list/deck_arc = hand.turn_swing_arc
+	naval_check(deck_arc && deck_arc[11], "a carried body's swing keeps his place on her deck")
+	boat_post.loc = locate(51, 26, 2)
+	hand.loc = locate(53, 26, 2)
+	hand.turn_swing_walked()
+	naval_check(deck_arc[6] == 2 && deck_arc[7] == 0, "carried a tile along with her, his arc stays laid where it was ([deck_arc[6]],[deck_arc[7]])")
+	hand.loc = locate(54, 26, 2)
+	hand.turn_swing_walked()
+	naval_check(deck_arc[6] == 3 && deck_arc[7] == 0, "a step of his own along her deck moves it ([deck_arc[6]],[deck_arc[7]])")
+	qdel(O)
+	qdel(hand)
+	qdel(boat_post)
 
 /proc/naval_run()
 	try

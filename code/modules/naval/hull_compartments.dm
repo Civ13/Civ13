@@ -149,6 +149,25 @@
 	var/i = bay_cell_index(T)
 	return i && i <= cell_bay.len ? cell_bay[i] : 0
 
+// Water let in through a door or a breach in her bulkhead rim goes into the
+// compartment behind it, not shared over all of them.
+/// Returns the compartment at T or, when T is a bulkhead or door, the open one beside it on her; 0 when none.
+/datum/hull_ledger/proc/bay_at_or_beside(turf/T)
+	. = bay_at(T)
+	if (!bays_split() || !hull_divides(T))
+		return
+	// A dividing tile is booked with whichever compartment the walk met first:
+	// the water goes into the open one beside it instead.
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B))
+		return
+	for (var/d in cardinal)
+		var/turf/N = get_step(T, d)
+		if (N && B.contains(N) && !hull_divides(N))
+			var/b = bay_at(N)
+			if (b)
+				return b
+
 // Bucketfuls a compartment holds when full.
 /// Returns the water capacity of compartment b, in proportion to its size.
 /datum/hull_ledger/proc/bay_capacity(b)
@@ -179,7 +198,13 @@
 	var/list/depth = list()
 	var/old_bays = bay_water.len
 	bays_sync()
+	// The compartments she had, to hand their water on below.
+	var/list/old_cell = null
+	var/list/old_water = null
 	if (old_bays > 1 && cell_bay.len == n)
+		old_cell = cell_bay.Copy()
+		old_water = bay_water.Copy()
+	if (old_cell)
 		for (var/i = 1, i <= n, i++)
 			var/b = cell_bay[i]
 			depth += (b && bay_size[b]) ? bay_water[b] / bay_size[b] : 0
@@ -267,8 +292,11 @@
 	bay_water = new /list(count)
 	for (var/b = 1, b <= count, b++)
 		bay_water[b] = 0
-	for (var/i = 1, i <= n, i++)
-		bay_water[cell_bay[i]] += depth[i]
+	if (old_cell)
+		bays_hand_on(old_cell, old_water, divides)
+	else
+		for (var/i = 1, i <= n, i++)
+			bay_water[cell_bay[i]] += depth[i]
 	// A record read back before her compartments were mapped.
 	if (bays_saved)
 		var/list/saved = bays_saved
@@ -284,6 +312,38 @@
 			for (var/b = 1, b <= count, b++)
 				water += bay_water[b]
 		bays_sync()
+
+// Hands each old compartment's water to the new compartments its open
+// tiles now lie in, by how many of its tiles each holds. A bulkhead or shut
+// door tile only counts its water with a compartment, so one that a door
+// opening or shutting books with the room on its other side carries none
+// over to it.
+/// Shares each old compartment's water among the new compartments holding its open tiles.
+/datum/hull_ledger/proc/bays_hand_on(list/old_cell, list/old_water, list/divides)
+	var/n = cell_bay.len
+	for (var/ob = 1, ob <= old_water.len, ob++)
+		var/w = old_water[ob]
+		if (w <= 0)
+			continue
+		var/list/reached = list()
+		for (var/i = 1, i <= n, i++)
+			if (old_cell[i] == ob && !divides[i])
+				reached["[cell_bay[i]]"] = TRUE
+		var/list/counts = list()
+		var/total = 0
+		for (var/i = 1, i <= n, i++)
+			if (old_cell[i] != ob)
+				continue
+			var/key = "[cell_bay[i]]"
+			// All of it under bulkheads now: keep it where they count.
+			if (reached.len && !reached[key])
+				continue
+			counts[key] = (counts[key] || 0) + 1
+			total++
+		if (!total)
+			continue
+		for (var/key in counts)
+			bay_water[text2num(key)] += w * counts[key] / total
 
 // Keeps the compartments' water adding up to the ledger's: something that
 // set the bilge outright (hauled out, drained in dock) is shared out by
@@ -321,7 +381,7 @@
 /// Adds amount of water up to cap, into the compartment at at or spread over all compartments.
 /datum/hull_ledger/proc/bays_add(amount, cap, turf/at)
 	bays_sync()
-	var/b = at ? bay_at(at) : 0
+	var/b = at ? bay_at_or_beside(at) : 0
 	if (b)
 		var/brim = cap * bay_size[b] / max(1, tiles)
 		bay_water[b] = max(bay_water[b], min(brim, bay_water[b] + amount))

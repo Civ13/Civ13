@@ -182,12 +182,12 @@
 
 /obj/structure/multiz/ladder/placed/find_target()
 	var/turf/T = paired_turf()
-	set_target(T ? storey_locate(/obj/structure/multiz/ladder/up/placed, T, src) : null)
+	set_target(T ? locate(/obj/structure/multiz/ladder/up/placed) in T : null) // any storey: the ladder's other end is on another z-level
 	return target
 
 /obj/structure/multiz/ladder/up/placed/find_target()
 	var/turf/T = paired_turf()
-	set_target(T ? storey_locate(/obj/structure/multiz/ladder/placed, T, src) : null)
+	set_target(T ? locate(/obj/structure/multiz/ladder/placed) in T : null) // any storey: the ladder's other end is on another z-level
 	return target
 
 /obj/structure/multiz/ladder/placed/attack_hand(mob/user)
@@ -264,7 +264,7 @@
 			problem = "There is no level above to lean the ladder against."
 		else if (!edge_open_air(upper))
 			problem = "There is a ceiling or something solid above. Stand the ladder under open air."
-	if (!problem && ((locate(/obj/structure/multiz) in lower) || (locate(/obj/structure/multiz) in upper)))
+	if (!problem && ((locate(/obj/structure/multiz) in lower) || (locate(/obj/structure/multiz) in upper))) // any storey: the ladder ends are on two z-levels
 		problem = "There already is a ladder or stairs there."
 	if (!problem && !ledge_landing_clear(lower, TRUE))
 		problem = building_open_turf(lower) ? "The ladder is too short for more than one storey. It needs solid ground below." : "The ladder needs clear, solid ground at its foot."
@@ -392,7 +392,7 @@
 		if (!underfoot || !building_open_turf(here))
 			return
 		problem = "[underfoot] To build stairs down to the level below, stand beside an opening in the floor and face it."
-	else if (stairs_in(lower) || (locate(/obj/structure/multiz) in lower) || (locate(/obj/structure/multiz) in well))
+	else if (stairs_in(lower) || (locate(/obj/structure/multiz) in lower) || (locate(/obj/structure/multiz) in well)) // any storey: a ladder or stairs holds the whole tile
 		problem = "There already are stairs or a ladder at that opening."
 	else
 		var/obj/covers/floor = tile_floor_cover(lower)
@@ -409,7 +409,7 @@
 		else if (!ledge_landing_clear(lower, TRUE))
 			problem = "The ground below that opening can't take stairs. It needs clear, solid footing."
 		if (!problem)
-			for (var/atom/movable/A in lower)
+			for (var/atom/movable/A in lower) // any storey: the opening below is on another z-level
 				if (A.density && !isliving(A))
 					problem = "Something is in the way below that opening."
 					break
@@ -544,7 +544,7 @@
 		return FALSE
 	// The stairs are the footing, whatever they were built on (shallow water,
 	// a floor over open air); only something solid on them stops the step down.
-	for (var/atom/movable/M in below)
+	for (var/atom/movable/M in below) // any storey: the stairs below are on another z-level
 		if (M.density && !isliving(M))
 			return FALSE
 	var/mob/living/human/H = A

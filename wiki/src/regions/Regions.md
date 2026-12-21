@@ -73,8 +73,8 @@ No trail leads off the Earth: the Moon, Mars and orbit are reached only by rocke
 
 Two small worlds help you get into the game. Nobody lives in either, and nothing you do there is saved.
 
-- **The gateway** is the server you join from the hub. If your character is out in the world and you did not log off in your bed, it sends you straight back to your character's land. If you logged off asleep in your bed, or have no character yet, you stop in the **cartographer's room**:
-  - the **atlas** opens the World Overview, a map of every land and ocean with whether it is online and how many people are playing there. The continent where your last-played character was last saved is marked; with no saved character it marks Gaia;
+- **The gateway** is the server you join from the hub. If your character is out in the world and you did not log off in your bed, it sends you straight back to your character's land. If you logged off asleep in your bed, or have no character yet, you stop in the **cartographer's room**, a study lit by torches and candles that you look into from the lobby:
+  - the **chart table** opens the World Overview, a map of every land and ocean with whether it is online and how many people are playing there. The continent where your last-played character was last saved is marked; with no saved character it marks Gaia;
   - the **desk** opens your own characters;
   - the **door** (or **Wake up**) takes you to your land, or to Gaia for a new character;
   - the **painting** on the wall shows your last-played character's portrait once they have slept in their own bed, or a painting of Gaia's volcano until then. Click it for a closer look.

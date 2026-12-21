@@ -90,10 +90,17 @@ internal sealed partial class LauncherWindow : Form {
     // One-click Social SDK companion: installs civ13-social.zip from this launcher's release and turns on sdk_presence.
     private readonly CheckBox joinButtonBox = new() { Text = "Show Join button on Discord", AutoSize = true, Visible = false, Margin = new Padding(0, 1, 14, 0) };
     private bool companionBusy;
+    // The voice app (VoiceInstaller.cs): installed from this launcher's release and kept in step with it.
+    private readonly CheckBox voiceBox = new() { Text = "Voice chat", AutoSize = true, Visible = false, Margin = new Padding(0, 1, 14, 0) };
+    private bool voiceBusy;
     // Friends and messages through the Social SDK companion; shown only when it declares them.
     private readonly LinkLabel friendsLink = new() { Text = "Friends", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
     private FriendsDialog? friendsDialog;
     private Social.FriendsSession? friendsSession;
+    // Team chat through the voice app; shown only while it is in a team lobby.
+    private readonly LinkLabel teamChatLink = new() { Text = "Team chat", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
+    private TeamChatDialog? teamChatDialog;
+    private TeamChatSession? teamChat;
     // Optional Discord sign-in for Civ13 accounts; shown only when discord.json names the sign-in service.
     private DiscordSignIn? signIn;
     private HttpClient? signInHttp;
@@ -200,7 +207,7 @@ internal sealed partial class LauncherWindow : Form {
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
-        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
+        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
         waitTimer.Tick += (_, _) => UpdatePendingWait();
     }
 
@@ -296,8 +303,12 @@ internal sealed partial class LauncherWindow : Form {
         tools.Controls.Add(discordBox);
         joinButtonBox.CheckedChanged += async (_, _) => await SetCompanion(joinButtonBox.Checked);
         tools.Controls.Add(joinButtonBox);
+        voiceBox.CheckedChanged += async (_, _) => await SetVoice(voiceBox.Checked);
+        tools.Controls.Add(voiceBox);
         friendsLink.LinkClicked += (_, _) => ShowFriends();
         tools.Controls.Add(friendsLink);
+        teamChatLink.LinkClicked += (_, _) => ShowTeamChat();
+        tools.Controls.Add(teamChatLink);
         signInLink.LinkClicked += async (_, _) => await ToggleSignIn();
         tools.Controls.Add(signInLink);
         var dataFolder = new LinkLabel { Text = "Launcher data folder", AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
@@ -613,6 +624,13 @@ internal sealed partial class LauncherWindow : Form {
             StartViewPictures(host);
             if (host.Control != null || host.Bot != null) _ = CheckAllUpdates();
         }
+        if (OperatingSystem.IsWindows()) {
+            voiceBusy = true; // Showing the saved state is not a click.
+            voiceBox.Checked = VoiceChat.Installed() != null;
+            voiceBusy = false;
+            voiceBox.Visible = true;
+            _ = UpdateVoice();
+        }
         presenceSettings = PresenceSettings.Load(root);
         if (presenceSettings.ApplicationId != null) {
             discordBox.Checked = presenceSettings.ShowActivity;
@@ -830,7 +848,7 @@ internal sealed partial class LauncherWindow : Form {
             DormantFor(selected.Provider).Remove(selected.Target);
             KnownFor(selected.Provider)[selected.Target] = new KnownServer(verified.Status, $"Checked {verified.Status.CheckedAt:HH:mm:ss} UTC");
             Populate();
-            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket);
+            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachTeamChat);
             WatchGame(game, verified.Status, followed);
             joinStatus.Text = $"Started BYOND for {selected.Name}.";
         } catch (TopicWaitException wait) {
@@ -861,7 +879,7 @@ internal sealed partial class LauncherWindow : Form {
             // The ticket comes first: the recheck's answer is only fresh for a short while.
             var ticket = await JoinTicket(selected.Target.Port);
             var verified = await discovery.Recheck(selected);
-            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket);
+            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket, AttachTeamChat);
             WatchGame(game, verified.Status, followed);
             pending = null;
             if (KnownFor(selected.Provider).TryGetValue(selected.Target, out var entry)) {
@@ -1906,6 +1924,69 @@ internal sealed partial class LauncherWindow : Form {
         lastBusyRegions = busyRegions.Count;
     }
 
+    private static string LauncherVersion() {
+        var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version!;
+        return $"{v.Major}.{v.Minor}.{v.Build}";
+    }
+
+    // "Voice chat": install the voice app from this launcher's release, or
+    // remove it. A running game's voice app holds its files: removal then
+    // fails and says so, and nothing is lost.
+    private async Task SetVoice(bool on) {
+        if (voiceBusy) return;
+        voiceBusy = true;
+        voiceBox.Enabled = false;
+        var directory = AppContext.BaseDirectory;
+        try {
+            if (on) {
+                notesLabel.Text = "Downloading the voice app...";
+                using var transport = new ReleaseTransport();
+                using var record = new Social.GitHubReleaseRecord();
+                Console.WriteLine(await VoiceInstaller.Install(directory, LauncherVersion(), transport, record));
+                notesLabel.Text = "Voice chat is on from your next join: hold F5 to talk to players in sight, F6 for team radio.";
+            } else {
+                if (await Task.Run(() => VoiceInstaller.Remove(directory))) Console.WriteLine("Removed the voice app.");
+                notesLabel.Text = "Voice chat is off.";
+            }
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException
+            or TaskCanceledException or JsonException or ArgumentException) {
+            Console.WriteLine("Voice app " + (on ? "install" : "removal") + " failed: " + e.Message);
+            notesLabel.Text = on ? "Could not set up voice chat: " + e.Message
+                : "Could not remove the voice app (close the game first): " + e.Message;
+        } finally {
+            voiceBox.Checked = VoiceChat.Installed() != null;
+            voiceBox.Enabled = true;
+            voiceBusy = false;
+        }
+    }
+
+    // Keeps a voice app this launcher installed in step with the launcher's
+    // own release. A hand-made voice\ (no install stamp) is never touched.
+    private async Task UpdateVoice() {
+        var directory = AppContext.BaseDirectory;
+        string version;
+        try {
+            version = LauncherVersion();
+            if (!VoiceInstaller.NeedsUpdate(directory, version)) return;
+        } catch (ArgumentException) { return; }
+        voiceBusy = true;
+        voiceBox.Enabled = false;
+        try {
+            using var transport = new ReleaseTransport();
+            using var record = new Social.GitHubReleaseRecord();
+            Console.WriteLine(await VoiceInstaller.Install(directory, version, transport, record));
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException
+            or TaskCanceledException or JsonException or ArgumentException) {
+            Console.WriteLine("Voice app update skipped: " + e.Message + " The installed voice app keeps working.");
+        } finally {
+            if (!IsDisposed) {
+                voiceBox.Checked = VoiceChat.Installed() != null;
+                voiceBox.Enabled = true;
+            }
+            voiceBusy = false;
+        }
+    }
+
     // "Show Join button on Discord": install or remove the Social SDK companion
     // (Social/CompanionInstaller.cs) and save sdk_presence. The companion is
     // stopped first; presence restarts by whichever route is then in use.
@@ -1993,6 +2074,44 @@ internal sealed partial class LauncherWindow : Form {
     private void ShowTicketNotice(Social.DirectMessage message) {
         if (IsDisposed) return;
         notesLabel.Text = "An admin replied to your ticket. Open Friends or Discord to read it.";
+    }
+
+    // A new game's voice app with team chat. The previous game's session, if
+    // any, is closed: only the newest game's team is shown.
+    private void AttachTeamChat(TeamChatSession session) {
+        var old = teamChat;
+        teamChat = session;
+        teamChatDialog?.Close();
+        teamChatDialog = null;
+        old?.Dispose();
+        session.Arrived += () => {
+            try { BeginInvoke(() => { if (ReferenceEquals(teamChat, session)) session.Pump(); }); }
+            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException) { }
+        };
+        session.Changed += UpdateTeamChatLink;
+        UpdateTeamChatLink();
+    }
+
+    private void UpdateTeamChatLink() {
+        if (IsDisposed) return;
+        var session = teamChat;
+        if (session is { Ended: true }) {
+            teamChatDialog?.Close();
+            session.Dispose();
+            teamChat = session = null;
+        }
+        teamChatLink.Visible = session?.Team != null;
+        if (session?.Team == null) return;
+        teamChatLink.Text = "Team chat" + (session.Unread > 0 ? $" - {session.Unread} new" : "");
+    }
+
+    private void ShowTeamChat() {
+        if (teamChat?.Team == null) return;
+        if (teamChatDialog is { IsDisposed: false }) { teamChatDialog.Activate(); return; }
+        teamChatDialog = new TeamChatDialog(teamChat);
+        LauncherSkin.Apply(teamChatDialog);
+        teamChatDialog.FormClosed += (_, _) => teamChatDialog = null;
+        teamChatDialog.Show(this);
     }
 
     private void ShowFriends() {

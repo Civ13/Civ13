@@ -10,9 +10,13 @@
 // Anywhere else it runs the nearest crewed reactor within REACTOR_DESK_REACH
 // tiles on its own storey. The desk is cabled to power; water in its room
 // shorts it like any board (hull_electrics.dm). Only the desk is saved.
+// Its instrument battery keeps it lit for a few orders when the grid is dead,
+// so a crew whose only power is the reactor can still reset a scram and
+// restart; the battery recharges whenever the grid feeds the desk.
 // ============================================================
 
 #define REACTOR_DESK_REACH 7
+#define REACTOR_DESK_BATTERY 12 // orders the instrument battery gives with the grid dead
 
 /obj/structure/reactor_desk
 	name = "reactor desk"
@@ -24,6 +28,7 @@
 	not_movable = TRUE
 	flammable = FALSE
 	powerneeded = 10
+	var/battery_orders = REACTOR_DESK_BATTERY // orders left on the instrument battery
 
 /obj/structure/reactor_desk/New()
 	..()
@@ -58,9 +63,16 @@
 		return "No reactor answers it. Build it aboard the hull with the reactor, or within [REACTOR_DESK_REACH] tiles of one."
 	if (!hull_breaker_closed())
 		return "The desk is dead: its breaker has tripped."
-	if (!draw_cable_power())
-		return "The desk is dark. Cable it to a powered grid."
+	if (!desk_on_grid() && battery_orders <= 0)
+		return "The desk is dark: its battery is flat. Cable it to a powered grid."
 	return null
+
+/// Returns TRUE when the grid powers the desk now, recharging its instrument battery.
+/obj/structure/reactor_desk/proc/desk_on_grid()
+	if (!draw_cable_power())
+		return FALSE
+	battery_orders = REACTOR_DESK_BATTERY
+	return TRUE
 
 /// Works key on the reactor for user. Returns why not, or null.
 /obj/structure/reactor_desk/proc/work(key, mob/user)
@@ -72,9 +84,14 @@
 	var/obj/structure/R = reactor()
 	if (!(key in R.crewed_reactor_controls()))
 		return "That key is not on this desk."
+	var/on_battery = !desk_on_grid()
 	why = R.crewed_reactor_order(key, user)
+	if (!why && on_battery)
+		battery_orders = max(0, battery_orders - 1)
 	if (!why && user)
 		to_chat(user, SPAN_NOTICE("[key]: done. \The [R] is [R.crewed_reactor_state()]."))
+		if (on_battery)
+			to_chat(user, SPAN_WARNING("The grid is dead: the desk runs on its battery, [battery_orders] order\s left."))
 	return why
 
 /// Returns the reactor's gauges as text lines.
@@ -92,6 +109,7 @@
 	var/obj/structure/R = reactor()
 	to_chat(user, SPAN_NOTICE(R ? "It runs \the [R]." : "No reactor answers it here."))
 	to_chat(user, SPAN_NOTICE(powersource ? "It is cabled to a power grid." : "Run a cable to it to power it."))
+	to_chat(user, SPAN_NOTICE("Its instrument battery holds [battery_orders] of [REACTOR_DESK_BATTERY] orders for when the grid is dead."))
 	var/breaker = hull_breaker_text()
 	if (breaker)
 		to_chat(user, SPAN_WARNING(breaker))
@@ -175,3 +193,4 @@
 	return work(value, H)
 
 #undef REACTOR_DESK_REACH
+#undef REACTOR_DESK_BATTERY

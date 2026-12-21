@@ -74,7 +74,7 @@ public static class ServerCatalog {
 
     // The voice app for a game just started: same verified address and port,
     // watching that Dream Seeker. The voice key goes on stdin, never argv.
-    public static ProcessStartInfo VoiceStart(VerifiedGameServer verified, string voiceExe, int gamePid) {
+    public static ProcessStartInfo VoiceStart(VerifiedGameServer verified, string voiceExe, int gamePid, bool teamChat = false) {
         var server = verified.Status;
         server.Target.Validate();
         var address = verified.Endpoint.Validate(server.Host);
@@ -85,6 +85,12 @@ public static class ServerCatalog {
         foreach (var arg in new[] { "--host", address.ToString(), "--port", server.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "--watch-pid", gamePid.ToString(System.Globalization.CultureInfo.InvariantCulture) })
             start.ArgumentList.Add(arg);
+        if (teamChat) {
+            // Only for a voice app that declares team chat (VoiceChat.DeclaresTeamChat).
+            start.ArgumentList.Add("--chat"); start.ArgumentList.Add("1");
+            start.RedirectStandardOutput = true;
+            start.StandardOutputEncoding = System.Text.Encoding.ASCII;
+        }
         return start;
     }
 }

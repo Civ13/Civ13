@@ -115,7 +115,7 @@
 		return
 	var/turf/T = get_turf(W)
 	if (T)
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: matched by the loft floor they stand on
 			if (M.loft_floor == W)
 				sea_storey_piece_linger(W)
 				return

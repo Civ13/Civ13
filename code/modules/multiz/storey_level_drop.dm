@@ -132,7 +132,7 @@
 		if (!S.contents.len)
 			continue
 		var/turf/D = locate(S.x, S.y, dest)
-		for (var/atom/movable/AM in S)
+		for (var/atom/movable/AM in S) // any storey: moves the whole tile to its new level
 			if (istype(AM, /atom/movable/lighting_overlay) || istype(AM, /atom/movable/lighting_fullbright))
 				continue
 			AM.forceMove(D)
@@ -303,7 +303,7 @@
 		for (var/y = 1 to world.maxy)
 			for (var/x = 1 to world.maxx)
 				var/turf/T = locate(x, y, z)
-				for (var/atom/movable/AM in T)
+				for (var/atom/movable/AM in T) // any storey: clears the whole tile
 					if (istype(AM, /atom/movable/lighting_overlay) || istype(AM, /atom/movable/lighting_fullbright))
 						qdel(AM)
 			TICK_CHECK

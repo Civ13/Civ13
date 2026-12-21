@@ -70,7 +70,7 @@
 /proc/storey_tunnel_at(turf/T)
 	if (!T)
 		return null
-	for (var/obj/structure/multiz/M in T)
+	for (var/obj/structure/multiz/M in T) // any storey: a tunnel entrance holds the whole tile
 		// A shelter hatch on a land with no level below goes down to the cellar itself (civil_defence.dm).
 		if (!M.shelter_on_storeys())
 			return M

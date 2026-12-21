@@ -17,7 +17,7 @@ MAPS_DM="$REPO_DIR/code/__defines/maps.dm"
 if [[ $# -lt 1 ]]; then
     echo "Usage: $0 <map>"
     echo "  e.g. $0 nomads"
-    echo "       $0 SUBCOM13"
+    echo "       $0 ANTARCTICA"
     exit 1
 fi
 

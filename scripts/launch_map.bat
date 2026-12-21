@@ -11,7 +11,7 @@ setlocal enabledelayedexpansion
 if "%~1"=="" (
     echo Usage: %~nx0 ^<map^>
     echo   e.g. %~nx0 nomads
-    echo        %~nx0 SUBCOM13
+    echo        %~nx0 ANTARCTICA
     exit /b 1
 )
 

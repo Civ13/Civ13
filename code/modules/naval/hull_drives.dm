@@ -249,10 +249,16 @@
 	var/datum/craft_body/built/B = L?.craft?.body
 	if (!istype(B))
 		return FALSE
-	if (L.depth_disabled && hull_depth_underwater(T) && !sunken_hull_pressure_sheltered(T))
+	// Sunk, not dived: an engine is wet unless an air pocket holds the sea off.
+	// Dived, only the water in its own room counts, so a breach or a lock-out
+	// elsewhere aboard does not drown the plant.
+	var/storey = storey_of_own(E)
+	if (L.depth_disabled && !L.dived && hull_depth_underwater(T) && !sunken_hull_pressure_sheltered(T, storey))
 		return TRUE
 	if (T.z == B.upper_z() || T.z == B.top_z())
 		return FALSE
+	if (storey > 0)
+		return L.storey_water_at(T, storey) >= HULL_ENGINE_FLOOD_SHARE
 	var/bay = L.bay_at(T)
 	var/cap = bay ? L.bay_capacity(bay) : L.capacity()
 	return cap > 0 && L.water_at(T) >= cap * HULL_ENGINE_FLOOD_SHARE
@@ -262,9 +268,9 @@
 /// Waterlogs the engines aboard that are wet and not running.
 /datum/hull_ledger/proc/step_waterlogged_engines()
 	var/datum/craft_body/built/B = craft?.body
-	if (!istype(B) || !B.placed() || (!water && !depth_disabled))
+	if (!istype(B) || !B.placed() || (!water && !length(storey_water) && !depth_disabled))
 		return
 	for (var/obj/structure/engine/E in B.aboard())
-		if ((!E.waterlogged || E.on) && ship_engine_wet(E, src))
-			E.ship_waterlog()
+		if ((!E.waterlogged || E.on) && ship_engine_wet(E, src) && E.ship_waterlog() && craft)
+			craft.crew_message(SPAN_WARNING("Water has reached \the [E] and stopped it. Pump its room dry, then service it with a wrench."))
 #undef HULL_ENGINE_FLOOD_SHARE

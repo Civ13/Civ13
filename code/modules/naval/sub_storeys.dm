@@ -71,7 +71,7 @@
 		return null
 	var/obj/structure/loft/any = null
 	for (var/obj/structure/loft/L in T)
-		if (QDELETED(L) || L.storey != storey)
+		if (QDELETED(L) || L.storey != storey || istype(L, /obj/structure/loft/sea_water))
 			continue
 		if (!L.blocks)
 			return L
@@ -135,8 +135,9 @@
 		if (!T)
 			continue
 		index[T] = i
+		// Open water a sea creature left on her tile is not one of her decks.
 		for (var/obj/structure/loft/L in T)
-			if (!QDELETED(L))
+			if (!QDELETED(L) && !istype(L, /obj/structure/loft/sea_water))
 				levels["[L.storey]"] = L.storey
 	var/list/nodes = list()
 	var/list/shell = list()
@@ -146,7 +147,7 @@
 	for (var/level in levels)
 		var/s = levels[level]
 		for (var/turf/T in index)
-			if (s && !loft_at(T, s))
+			if (s && !sea_hull_deck_loft(T, s))
 				continue
 			var/key = pressure_key(T, s)
 			if (!key)

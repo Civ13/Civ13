@@ -49,7 +49,7 @@
 /// Returns the storey a rooftop on T belongs on: over its highest floor, and over stairs that climb past it.
 /proc/storey_roof_top_level(turf/T)
 	var/top = storey_top_floor(T)
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: stairs carry the storeys they join
 		if (!QDELETED(S) && S.storey > top)
 			top = S.storey
 	return top + 1
@@ -89,7 +89,7 @@
 	for (var/obj/structure/S in T) // any storey: the storey is checked below
 		if (S.storey_fitting == was)
 			S.storey_fitting_put(storey)
-	for (var/mob/living/human/H in T)
+	for (var/mob/living/human/H in T) // any storey: matched by the loft floor they stand on
 		if (H.loft_floor == P)
 			H.invisibility = P.hide_level
 			H.loft_refresh_sight()
@@ -117,7 +117,7 @@
 	for (var/obj/structure/loft/P in T)
 		if (!QDELETED(P) && P != R && !P.blocks && P.storey > R.storey)
 			on_top = TRUE
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: stairs carry the storeys they join
 		if (!QDELETED(S) && S.from_storey >= R.storey)
 			on_top = TRUE
 	if (on_top)
@@ -133,7 +133,7 @@
 	var/turf/T = get_turf(R)
 	var/obj/structure/loft/built/F = storey_migration_piece(T, /obj/structure/loft/built, R.storey, R)
 	F.name = initial(F.name)
-	for (var/mob/living/human/H in T)
+	for (var/mob/living/human/H in T) // any storey: matched by the loft floor they stand on
 		if (H.loft_floor == R)
 			H.loft_floor = F
 	// F is already down, so what lies on this storey stays up when R goes.
@@ -145,7 +145,7 @@
 	var/obj/structure/loft/built/roof_top/P = storey_roof_top_at(T)
 	if (!P)
 		return
-	for (var/mob/living/human/H in T)
+	for (var/mob/living/human/H in T) // any storey: matched by the loft floor they stand on
 		if (H.loft_floor == P)
 			to_chat(H, SPAN_DANGER("The roof gives way under you!"))
 			H.loft_leave(null, "fall")

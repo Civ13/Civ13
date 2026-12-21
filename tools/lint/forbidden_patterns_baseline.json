@@ -383,8 +383,6 @@
       "code/modules/reagents/reagent_containers/food/drinks/drinkingglass.dm": 1,
       "code/modules/reagents/reagent_containers/food/snacks.dm": 3,
       "code/modules/reagents/reagent_containers/spray.dm": 2,
-      "code/modules/submarine/submarine_lights.dm": 2,
-      "code/modules/submarine/submarine_machines.dm": 1,
       "code/modules/webhooks/game_ready.dm": 2,
       "code/movementMachine.dm": 1,
       "code/pathfinding.dm": 1,
@@ -420,7 +418,6 @@
       "code/game/objects/map_metadata/pepelsibirsk.dm": 3,
       "code/game/objects/map_metadata/red_menace.dm": 1,
       "code/game/objects/map_metadata/siberiad.dm": 2,
-      "code/game/objects/map_metadata/subcom13.dm": 2,
       "code/game/objects/map_metadata/the_art_of_the_deal.dm": 4,
       "code/game/objects/map_metadata/train_raid.dm": 2,
       "code/game/objects/map_metadata/vadso_city.dm": 15,
@@ -438,7 +435,6 @@
       "code/modules/1713/tools.dm": 1,
       "code/modules/admin/admin.dm": 5,
       "code/modules/admin/admin_verbs.dm": 1,
-      "code/modules/admin/topic.dm": 1,
       "code/modules/admin/verbs/1713.dm": 1,
       "code/modules/admin/verbs/counting.dm": 2,
       "code/modules/admin/verbs/debug.dm": 1,
@@ -468,8 +464,6 @@
       "code/modules/persistence/region_home.dm": 1,
       "code/modules/persistence/train_transfer_codec.dm": 2,
       "code/modules/persistence/zone_topology.dm": 2,
-      "code/modules/submarine/mission_controller.dm": 1,
-      "code/modules/submarine/submarine_machines.dm": 2,
       "code/setup.dm": 1
     },
     "wwinput_untyped_result": {
@@ -497,8 +491,7 @@
     },
     "unpruned_global_list": {
       "code/datums/observation/observation.dm": 1,
-      "code/modules/naval/sea_shadows.dm": 1,
-      "code/modules/submarine/submarine_datum.dm": 1
+      "code/modules/naval/sea_shadows.dm": 1
     },
     "merge_marker": {}
   }

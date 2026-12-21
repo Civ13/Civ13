@@ -174,7 +174,7 @@
 #define DRAUGHT_IMPORT_LABEL "Import a design code"
 
 // Breaths of compressed air a submarine's bank holds (naval/hull_diving.dm).
-#define HULL_AIR_BANK_MAX 900
+#define HULL_AIR_BANK_MAX 5400 /// about half an hour of breath for a crew of six with no power
 // Breaths each sealed cell of a hull pressure pocket holds (naval/hull_pressure.dm).
 #define HULL_PRESSURE_CELL_BREATHS 30
 // The reserved cross-region channel interconnector stations exchange power

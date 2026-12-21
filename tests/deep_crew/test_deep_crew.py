@@ -161,13 +161,15 @@ class DeepCrewSource(unittest.TestCase):
     def test_define_and_map_selection(self):
         self.assertIn('#define MAP_DEEP_CREW "DEEP_CREW"', DEFINES.read_text(encoding='utf-8'))
         self.assertIn('ID = MAP_DEEP_CREW', self.mode)
-        # Selected by name only: not compiled in by default and in no vote list.
+        # The co-op round is in the PvE vote list; the rivals round is picked by name.
         self.assertIn('#define MAP_DEEP_CREW_RIVAL "DEEP_CREW_RIVAL"', DEFINES.read_text(encoding='utf-8'))
         self.assertIn('ID = MAP_DEEP_CREW_RIVAL', self.mode)
         dme = DME.read_text(encoding='utf-8-sig')
         self.assertNotIn('deep_crew.dmm', dme)
         self.assertNotIn('deep_crew_rival.dmm', dme)
-        self.assertNotIn('MAP_DEEP_CREW', MAPSWAP.read_text(encoding='utf-8'))
+        mapswap = MAPSWAP.read_text(encoding='utf-8')
+        self.assertRegex(mapswap, r'if \("PvE \(Voyage, Antarctica, etc\)"\)\n\t+\. = list\(\n(\t+[^\n]*\n)*?\t+MAP_DEEP_CREW = 0,')
+        self.assertNotIn('MAP_DEEP_CREW_RIVAL', mapswap)
 
     def test_mode_turns_on_hull_guns(self):
         self.assertIn('part_families = list("hull_guns", "sea_hunters")', self.mode)

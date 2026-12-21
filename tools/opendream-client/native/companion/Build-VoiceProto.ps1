@@ -38,7 +38,8 @@ $commands = @(
     'if errorlevel 1 exit /b 1',
     "cl $flags /external:I`"$include`" /I`"$root/voice`" /Fo:`"$out/`" /Fe:`"$out/civ13-voice-proto.exe`" `"$root/voice/voice_proto.cpp`" `"$lib`" user32.lib",
     'if errorlevel 1 exit /b 1',
-    "cl $flags /external:I`"$include`" /I`"$root/voice`" /Fo:`"$out/`" /Fe:`"$out/civ13-voice.exe`" `"$root/voice/voice_client.cpp`" `"$lib`" ws2_32.lib winhttp.lib bcrypt.lib",
+    # civ13-voice.exe needs no SDK file at build time (voice_sdk_loader.cpp); Build-Voice.ps1 builds the release copy.
+    "cl $flags /I`"$root/voice`" /Fo:`"$out/`" /Fe:`"$out/civ13-voice.exe`" `"$root/voice/voice_client.cpp`" `"$root/voice/voice_sdk_loader.cpp`" ws2_32.lib winhttp.lib bcrypt.lib",
     'if errorlevel 1 exit /b 1',
     'exit /b 0'
 )
@@ -53,6 +54,9 @@ Copy-Item -Path (Join-Path $bin '*') -Destination $out -Force
 $notices = Join-Path $SdkRoot 'License-Notices.txt'
 if (Test-Path -LiteralPath $notices) { Copy-Item -LiteralPath $notices -Destination $out -Force }
 Remove-Item -Path (Join-Path $out '*.obj'), $batch -ErrorAction SilentlyContinue
+# Tells the launcher this voice app takes --chat 1 (team chat, protocol 1).
+# Without this file a newer launcher starts it exactly as before.
+Set-Content -LiteralPath (Join-Path $out 'civ13-voice.json') -Value '{"schema":1,"team_chat":1}' -Encoding ascii
 $zip = Join-Path $root 'build/civ13-voice.zip'
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
 Compress-Archive -Path (Join-Path $out '*') -DestinationPath $zip

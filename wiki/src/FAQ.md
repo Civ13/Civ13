@@ -46,6 +46,10 @@ Press **Esc** and choose **Leave practice room**, or use **Leave Practice Room**
 
 **Ask for help** (in the **Help!** tab, or in the Game Menu on **Esc**) opens its own window. Your question, the answer and any follow-up questions all stay in that window. Nothing is answered in chat, so keep the window open until the answer arrives.
 
+### Can I ask for help from Discord?
+
+Yes. In the [Civ13 Discord](https://civ13.com/discord), type `/civ ask` and your question. The same Ask for help answers, privately to you. Use **Ask a follow-up** under the answer to keep asking about the same thing, or **Share in this channel** to post the answer for everyone. Answers from Discord can't see your character, so describe your situation in the question.
+
 ### How do I get help from a person?
 
 Use mentorhelp for gameplay questions, and adminhelp (**F1**) for rule concerns or problems such as being stuck or losing your character. See [How to Play](New_Player_Guide.md) and [Rules](rules/Rules.md).

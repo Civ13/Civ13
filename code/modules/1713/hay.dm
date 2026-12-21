@@ -64,7 +64,7 @@
 		return FALSE
 	if (is_liquid_water(T) && !tile_floor_cover(T))
 		return FALSE
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in storey_contents_at(T, 0))
 		if (AM != ignored && AM.density)
 			return FALSE
 	return TRUE

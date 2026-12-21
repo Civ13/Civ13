@@ -199,6 +199,9 @@
 	// camera, so they run on the same timeline. Parallel sequences stacked
 	// every pulse and drew the body several pixels off the camera (measured
 	// in Dream Seeker 516.1693 with tests/human_subtile/glide_probe).
+	// A step in a craft's swing: his arc round with her is laid again from where he now stands (craft/turn_swing.dm).
+	if (world.time < craft_drawn_until)
+		turn_swing_walked()
 	pixel_w = draw_x
 	pixel_z = draw_y
 	// A craft's turn drawing the body round with her is not cut off (craft/turn_swing.dm).
@@ -276,6 +279,8 @@
 		lag_x = -dx
 		lag_y = -dy
 	time += HUMAN_TILE_SLIDE_BUFFER * world.tick_lag
+	if (world.time < craft_drawn_until)
+		turn_swing_walked()
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())

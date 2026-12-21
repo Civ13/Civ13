@@ -103,6 +103,7 @@ var/list/admin_verbs_admin = admin_verbs_admin_table()
 	/client/proc/dsay,					//talk in deadchat using our ckey/fakekey,
 	/datum/admins/proc/toggleooc,		//toggles ooc on/off for everyone,
 	/datum/admins/proc/togglelooc,		//toggles looc on/off for everyone,
+	/datum/admins/proc/toggletooc,		//toggles team ooc on/off for everyone,
 	/datum/admins/proc/toggleoocdead,	//toggles ooc on/off for everyone who is dead,
 	/datum/admins/proc/toggledsay,		//toggles dsay on/off for everyone,
 	/datum/admins/proc/get_world_values,
@@ -147,6 +148,7 @@ var/list/admin_verbs_trialadmin = admin_verbs_trialadmin_table()
 	/client/proc/admin_stop_player_view,
 	/datum/admins/proc/toggleooc,		//toggles ooc on/off for everyone,
 	/datum/admins/proc/togglelooc,		//toggles looc on/off for everyone,
+	/datum/admins/proc/toggletooc,		//toggles team ooc on/off for everyone,
 	/datum/admins/proc/toggleoocdead,	//toggles ooc on/off for everyone who is dead,
 	/datum/admins/proc/toggledsay,		//toggles dsay on/off for everyone,
 	/client/proc/free_slot,			//frees slot for chosen job,
@@ -272,7 +274,6 @@ var/list/admin_verbs_debug = admin_verbs_debug_table()
 	/client/proc/load_voyage_event,
 	/client/proc/load_battle_ship,
 	/client/proc/debug_variables_map,
-	/datum/admins/proc/subcom13_panel,
 	)
 
 var/list/admin_verbs_paranoid_debug = list(
@@ -478,11 +479,6 @@ var/list/admin_verbs_magic = list(
 				/datum/admins/proc/award_sabotage_points,
 				/datum/admins/proc/check_sabotage_progress,
 				/datum/admins/proc/trigger_moldy_reveal,
-			)
-		if (map && map.ID == MAP_SUBCOM13 && (holder.rights & R_ADMIN))
-			verbs += list(
-				/datum/admins/proc/toggle_subcom_singleplayer,
-				/datum/admins/proc/subcom13_panel
 			)
 /client/proc/remove_admin_verbs()
 	verbs.Remove(

@@ -37,7 +37,7 @@ var/process/open_space/OS_controller = null
 		if (!istype(floorbelowz,/turf/floor/broken_floor))
 			// get objects
 			var/image/o_img = list()
-			for (var/obj/o in floorbelowz)
+			for (var/obj/o in floorbelowz) // any storey: the floor below is another z-level
 				// ignore objects that have any form of invisibility
 				if (o.invisibility) continue
 				var/image/temp2 = image(o, dir=o.dir, layer = o.layer+0.02)
@@ -45,7 +45,7 @@ var/process/open_space/OS_controller = null
 				temp2.color = o.color//rgb(127,127,127)
 				temp2.overlays += o.overlays
 				o_img += temp2
-			for (var/mob/m in floorbelowz)
+			for (var/mob/m in floorbelowz) // any storey: the floor below is another z-level
 				if (m.invisibility || istype(m, /mob/observer/ghost)) continue
 				var/image/temp3 = image(m, dir=m.dir, layer = m.layer)
 				temp3.plane = plane
@@ -320,7 +320,7 @@ var/list/sky_drop_map = list()
 /mob/living/human/proc/resolve_lower_level_impact(turf/landing, levels, controlled)
 	var/mob/living/human/cushion
 	if (stat != DEAD)
-		for (var/mob/living/human/H in storey_contents(landing, src))
+		for (var/mob/living/human/H in landing) // any storey: the landing is on the level below
 			if (H != src && H.loc == landing && H.stat != DEAD && !QDELETED(H) && !(H.status_flags & GODMODE))
 				cushion = H
 				break

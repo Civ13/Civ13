@@ -32,8 +32,52 @@ region call. The rules live in `region_voice.hpp` and are checked by
 `tests/region_voice_tests.cpp` (the CNG checks open a seal made by
 Civilizationbot's `VoiceLobbies::seal`).
 
-Build with `Build-VoiceProto.ps1` below, then unzip `build\civ13-voice.zip`
-into a `voice` folder beside `Civ13.exe`.
+### Team chat (`--chat 1`)
+
+A launcher that finds `civ13-voice.json` beside the app with
+`{"schema":1,"team_chat":1}` starts it with `--chat 1`. Build-VoiceProto writes
+that file. With the flag, the app keeps reading stdin after the key line for
+`send <request> <base64 text>`. It writes `C13V 1 ...` lines to stdout:
+- `hello` when it starts;
+- `team <name>|-` when it joins or leaves the team lobby;
+- `line` for each message created in that team lobby, with its author name,
+  time and flags (own, from the game, shortened);
+- `sent` with Discord's answer to each send.
+Text is base64 of UTF-8, at most 1024 characters, with control characters
+flattened. Region lobby text and DMs are never passed on. Sends are refused
+without a team lobby, beyond four waiting at once or five in ten seconds. The
+rules live in `team_chat.hpp`, and `tests/team_chat_tests.cpp` checks them with
+a fake lobby sender. Chat text never reaches a status line or a log. Older
+launchers never pass `--chat`, and an older app without the file is started
+without it.
+
+### Build and release
+
+`civ13-voice.exe` builds with no Discord SDK files. The SDK entry points it
+uses are declared in `voice_sdk.hpp`, and `voice_sdk_loader.cpp` loads
+`discord_partner_sdk.dll` from the app's own folder at run time. Without the
+DLL, the app exits with code 8. `tests/voice_sdk_tests.cpp` checks the binding
+against an in-memory stand-in: every string, span, property list and handle
+the SDK hands over is freed or dropped once. `Build-Offline.ps1` also compiles
+the release app in CI.
+
+`Build-Voice.ps1 [-SdkRoot <SDK> | -SdkRuntime <folder>]` builds
+`build\civ13-voice.zip`. It holds:
+- `civ13-voice.exe`;
+- `civ13-voice.json`;
+- the SDK runtime DLL and its license notices.
+
+On every published `launcher-v*` release, the `Attach Social SDK companion to
+launcher release` workflow does the following, through `Stage-Release.ps1
+-VoiceResult`:
+1. Verifies the runtime pinned in `sdk-runtime.json`.
+2. Builds the zip.
+3. Attaches it beside `civ13-social.zip`. It never overwrites an asset that
+   is already attached.
+
+The launcher's **Voice chat** box installs the zip into `voice\` and keeps it
+up to date (`VoiceInstaller.cs`). The SDK's Krisp noise suppression files are
+not part of the pinned runtime, so the released app runs without them.
 
 # Push-to-talk prototype (Phase 2)
 
