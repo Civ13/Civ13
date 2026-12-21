@@ -61,7 +61,7 @@
 	var/list/summary = region_gateway_active_summary(client)
 	var/list/art = summary?["portrait"]
 	var/icon/portrait_icon = islist(art) ? region_gateway_room_portrait_icon(art) : null
-	var/obj/structure/gateway_room_painting/painting = locate() in locate(middle.x, middle.y + 6, middle.z)
+	var/obj/structure/gateway_room_painting/painting = storey_locate(/obj/structure/gateway_room_painting, locate(middle.x, middle.y + 6, middle.z), src)
 	if(portrait_icon && painting)
 		gateway_room_portrait_data = art
 		gateway_room_portrait = image(portrait_icon, painting)
