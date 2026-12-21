@@ -185,8 +185,8 @@ its ready-made version, so the list of garments grows as you learn more.
 <img src="images/tailored_clothing.png" alt="Tailored tunic, robe, dresses, uniform, coat and jacket worn from all four sides">
 
 1. Open the cloth crafting menu and make a **tailoring project** under
-   **Clothing**. It costs one cloth sheet; woolcloth works too.
-2. Bigger garments need more fabric. Use cloth or woolcloth sheets on the
+   **Clothing**. It costs one cloth sheet; woolcloth and silk work too.
+2. Bigger garments need more fabric. Use cloth, woolcloth or silk sheets on the
    project to add them, up to eight. A loincloth needs 1, a toga 3, most
    outfits 4 and a colonial coat 7. Every sheet must be the same fabric as
    the first one.
@@ -222,7 +222,8 @@ from pieces of your choice; see [Hats from pieces](#hats-from-pieces).
 The fabric you start the project with decides how the garment wears. Wool is
 warmer, especially as a coat or cloak, and gives a little padding against cuts
 and arrows. Linen (cloth) is lighter and shows dyes brighter, while wool gives
-every colour a warmer, duller look.
+every colour a warmer, duller look. Silk wears like linen and has a sheen:
+pale streaks of light down the body and sleeves of clothes sewn from it.
 
 Each colour is a dye, and the dyes you can use depend on your knowledge.
 **Textile Mills** lets you mix any colour you like.
@@ -243,18 +244,22 @@ every part you add gets its own colour under **Colours**.
 
 | Garment | Pieces |
 | --- | --- |
-| Shirt | sleeves, neckline, legwear (trousers, shorts, breeches or skirt), belt or sash, pattern |
-| Knee tunic and gown | sleeves, neckline, belt or sash, pattern |
+| Shirt | sleeves, sleeve trim, neckline, legwear (trousers, shorts, breeches or skirt), belt or sash, pattern |
+| Knee tunic and gown | sleeves, sleeve trim, neckline, belt or sash, pattern |
 | Jacket and coat | sleeves, collar, buttons or toggles, edge trim |
 | Cloak | hood, clasp, border |
 
-Necklines can be round, V or high; patterns can be stripes, checks or a hem
-band; and collars can be a stand collar, lapels or fur. Leaving off the sleeves
-of a jacket makes a waistcoat. Long sleeves, a hood and legwear take extra
-fabric, and the menu shows how much. A few pieces need more knowledge than
-the garment itself: V necks, breeches and checks need
-**Tailoring**; high collars, lapels, double buttons and cuffed sleeves need
-**Fine Garments**; and a sash needs **Classical Dress**.
+Necklines can be round, V, high or a knotted neck scarf; patterns can be
+stripes, checks or a hem band; and collars can be a stand collar, lapels or
+fur. Sleeves can be short, long or ruffled, with tiers of flounces down the
+arm. Sleeve trim adds cuffs to long sleeves or an edging along each flounce
+of ruffled sleeves, in its own colour. Leaving off the sleeves
+of a jacket makes a waistcoat. Long and ruffled sleeves, a hood and legwear
+take extra fabric, and the menu shows how much. A few pieces need more
+knowledge than the garment itself: V necks, breeches, checks, ruffled sleeves
+and sleeve trim need **Tailoring**; high collars, lapels, double buttons and
+cuffed sleeves need **Fine Garments**; and a sash or neck scarf needs
+**Classical Dress**.
 
 ### Hats from pieces
 

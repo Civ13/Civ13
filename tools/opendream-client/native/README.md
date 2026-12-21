@@ -393,6 +393,14 @@ change it, and the bot is started again. When **Update** or **Start** is refused
 by the source check the window offers it at once. Nothing is deleted.
 `tests/BotRepairTests.cs` runs it against real temporary Git repositories.
 
+**Start Civilizationbot if it is not already running** (the "When the launcher opens"
+tick box) makes the window start the bot as it opens, the same way as **Start**, when
+`control.php status` answers that it is not running and no stop request is waiting. A bot
+that is already running, here or elsewhere, is left alone, and nothing starts when the
+status cannot be read. The choice is kept in `bot-autostart.json` in the launcher data
+folder and is off when that file is missing; `Civ13.exe --bot auto-start [on|off]` shows or
+sets it without the window. A bot started this way still stops when the window closes.
+
 The same actions run without the window as `Civ13.exe --bot status|check-update|start|stop|restart|update|repair`
 (add `--root <folder>` for another launcher data folder). `start` asks Windows to create the supervisor
 (CIM `Win32_Process.Create`), so the bot keeps running after the command exits and outside any job object
@@ -445,9 +453,18 @@ that application's name; `discord.json` beside the launcher
 
 ### Presence and Join through the Social SDK (opt-in)
 
+The footer's **Show Join button on Discord** box sets this up in one click
+(`Social/CompanionInstaller.cs`). It downloads `civ13-social.zip` from this
+launcher's own release (`launcher-v<version>`) and refuses it unless its SHA-256
+matches the digest GitHub records for that asset. The zip may hold only the
+companion's own files. It then installs them in `social\` beside `Civ13.exe`,
+replacing any earlier copy whole, and sets `"sdk_presence": true`. Clearing the
+box stops the companion, removes `social\` and sets it back to false. The
+player's Discord sign-in, if any, is not in that folder and stays.
+
 With `"sdk_presence": true` in `discord.json` and the companion installed in
-`social\civ13-social-companion.exe` beside `Civ13.exe` (unzip the release's
-`civ13-social.zip` into a `social` folder, or build it with
+`social\civ13-social-companion.exe` beside `Civ13.exe` (the box above, or unzip
+the release's `civ13-social.zip` into a `social` folder, or build it with
 `companion/Build-Companion.ps1 -SdkRoot <SDK folder>`), presence goes through the
 Discord Social SDK in that child process instead (`Social/SdkPresence.cs`).
 "Playing Civ13" then also shows the server's player count as a party with a
@@ -461,6 +478,23 @@ the setting is off, the companion is missing, or it fails at any point, the
 launcher uses the RPC pipe above for the rest of the session. Starting the
 launcher from a Join click when it is closed (`RegisterLaunchCommand`) is not
 done yet.
+
+#### Friends and messages
+
+A companion built with social extension 1 (its `social\civ13-social.json`
+says `"social": 1`) also adds **Friends** to the footer (`Gui/FriendsDialog.cs`,
+`Social/FriendsSession.cs`). **Sign in with Discord** asks the player once in
+Discord; the companion then keeps the sign-in (encrypted for the Windows user)
+and lists Discord friends and Civ13 game friends with their status and what
+they are playing. A friend in a listed Civ13 server gets a **Join** button
+that runs the same Join path as above. Picking a friend shows this session's
+direct messages with them and a send box (200 characters); unread counts show
+in the list and on the footer link. Messages are kept in memory only and never
+logged. A DM from one of Civ13's bot accounts is a ticket-reply notice: the
+launcher says an admin replied and lists it under "Civ13 tickets"
+(`discord.json` `"ticket_notice_senders": ["<user id>", ...]` replaces the two
+built-in bot ids). Without the manifest, with `sdk_presence` off or with the
+companion missing, nothing here appears.
 
 ## Release deployment
 

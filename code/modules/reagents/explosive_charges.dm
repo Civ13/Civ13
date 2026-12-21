@@ -484,6 +484,12 @@
 	desc = "A small copper tube for cap compound. Pressed into a charge, it sets off high explosives that a wick alone cannot."
 	icon = 'icons/obj/explosives_chemistry.dmi'
 	icon_state = "blasting_cap"
+	// Carried art: tests/sprites/create_chemistry_held.py.
+	item_state = "blasting_cap"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_chemistry.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_chemistry.dmi',
+		)
 	w_class = ITEM_SIZE_TINY
 	var/filled = FALSE
 
@@ -521,6 +527,12 @@
 	desc = "A plunger box with a wire reel. Touch it to capped charges to wire them, then press the plunger in hand to fire every wired charge in reach."
 	icon = 'icons/obj/explosives_chemistry.dmi'
 	icon_state = "blasting_machine"
+	// Carried art: tests/sprites/create_chemistry_held.py.
+	item_state = "blasting_machine"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_chemistry.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_chemistry.dmi',
+		)
 	w_class = ITEM_SIZE_NORMAL
 	/// Tiles the wire reaches.
 	var/reach = 10

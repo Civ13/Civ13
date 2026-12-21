@@ -121,6 +121,14 @@
 			for (var/variant in variants)
 				var/state = variants[variant]
 				var/pieces = tailoring_set_piece(body_id, null, option, variant)
+				// A trim is tried on the sleeve it is sewn to.
+				var/needs = tailoring_piece_needs(state)
+				if (needs)
+					for (var/other in options)
+						var/list/other_variants = options[other]
+						for (var/other_variant in other_variants)
+							if (other_variants[other_variant] == needs)
+								pieces = tailoring_set_piece(body_id, pieces, other, other_variant)
 				var/list/chosen = tailoring_pieces(body_id, pieces)
 				dressmaking_ci_expect(chosen[option] == variant && tailoring_design_valid(body_id, "#ffffff", pieces), "variant selectable [body_id]/[option]/[variant]")
 				var/list/colors = list()
@@ -137,13 +145,34 @@
 				var/list/default_variants = options[option]
 				var/list/default_info = default_variants[defaults[option]] ? tailoring_piece_info[default_variants[defaults[option]]] : null
 				var/expected = tailoring_design_cost(body_id, null) - (default_info ? default_info[2] : 0) + (info ? info[2] : 0)
+				if (needs)
+					var/list/needed_info = tailoring_piece_info[needs]
+					var/list/sleeve_defaults = options["Sleeves"]
+					var/list/default_sleeve_info = sleeve_defaults[defaults["Sleeves"]] ? tailoring_piece_info[sleeve_defaults[defaults["Sleeves"]]] : null
+					expected += (needed_info ? needed_info[2] : 0) - (default_sleeve_info ? default_sleeve_info[2] : 0)
 				dressmaking_ci_expect(tailoring_design_cost(body_id, pieces) == expected && expected <= 8, "variant fabric cost [body_id]/[option]/[variant]")
 	dressmaking_ci_expect(modular >= 6, "six pieced bodies")
 	dressmaking_ci_expect(!tailoring_design_valid("made_shirt", "#ffffff", "Wings"), "unknown variant rejected")
 	dressmaking_ci_expect(!tailoring_design_valid("made_cloak", "#ffffff", "None|None|None|None"), "extra piece choices rejected")
 	dressmaking_ci_expect(!tailoring_design_valid("toga", "#ffffff", "Long"), "a body without pieces takes no choices")
 	dressmaking_ci_expect(tailoring_set_piece("made_shirt", "Plain|Long", "Sleeves", "Wings") == "Plain|Long", "unknown variant not set")
-	dressmaking_ci_expect(tailoring_pieces_text(tailoring_pieces("made_shirt", "Plain|Long|V neck")) == "Plain|Long|V neck|Trousers|None", "missing choices take defaults")
+	dressmaking_ci_expect(tailoring_pieces_text(tailoring_pieces("made_shirt", "Plain|Long|V neck")) == "Plain|Long|V neck|Trousers|None|None", "missing choices take defaults")
+	// Ruffles, their edging, cuffs and a neck scarf; a trim shows only on its own sleeve.
+	var/ruffled = "Plain|Ruffled|Neck scarf|Trousers|None|Ruffle edging"
+	var/list/ruffle_states = tailoring_piece_states("made_shirt", ruffled)
+	dressmaking_ci_expect(tailoring_design_valid("made_shirt", "#00b0ec|#ffffff|#00b0ec|#c42434|#28282e|#ffffff|#c42434", ruffled) && ("tl_sleeve_ruffled" in ruffle_states) && ("tl_sleeve_ruffle_edging" in ruffle_states) && ("tl_neck_scarf" in ruffle_states) && tailoring_design_cost("made_shirt", ruffled) == 6, "a ruffled shirt with edging and a neck scarf")
+	dressmaking_ci_expect(!("tl_sleeve_ruffle_edging" in tailoring_piece_states("made_shirt", "Plain|Long|Plain|Trousers|None|Ruffle edging")) && ("tl_cuff_band" in tailoring_piece_states("made_shirt", "Plain|Long|Plain|Trousers|None|Cuffs")) && !("tl_cuff_band" in tailoring_piece_states("made_shirt", "Plain|Short|Plain|Trousers|None|Cuffs")), "a trim shows only on its own sleeve")
+	dressmaking_ci_expect(tailoring_design_valid("made_shirt", "#aa0000|#00aa00|#0000aa|#aaaa00|#00aaaa|#aa00aa", "Checks|Long|High collar|Breeches|Sash"), "a shirt designed before sleeve trim stays valid")
+	// Silk makes clothes with a sheen over the body and its shiny pieces; linen has none.
+	var/silk_gloss = 0
+	for (var/image/I in tailoring_layers("made_shirt", "#00b0ec", TRUE, ruffled, "silk"))
+		if (I.alpha == 120 && (I.icon_state in list("tl_shirt_sheen", "tl_sleeve_ruffled_sheen")) && !I.color)
+			silk_gloss++
+	var/linen_gloss = 0
+	for (var/image/I in tailoring_layers("made_shirt", "#00b0ec", TRUE, ruffled, "cloth"))
+		if (I.alpha != 255)
+			linen_gloss++
+	dressmaking_ci_expect(silk_gloss == 2 && !linen_gloss && tailoring_body_fits("made_shirt", "silk") && !tailoring_body_fits("made_boots", "silk") && tailoring_fabric_kind_of(new /obj/item/stack/material/silk(null)) == "silk", "silk shines and makes clothes")
 	// Research gates single pieces, and names the missing knowledge.
 	var/old_persistence = map.persistence
 	map.persistence = FALSE
@@ -754,7 +783,7 @@
 	for (var/body_id in C)
 		var/list/body = C[body_id]
 		var/list/labels = tailoring_piece_labels(body)
-		dressmaking_ci_expect(labels.len <= 6, "at most six coloured layers [body_id]")
+		dressmaking_ci_expect(labels.len <= 7, "at most seven coloured layers [body_id]")
 		dressmaking_ci_expect(get_research_node(body["node"]), "known research node [body_id]")
 		dressmaking_ci_expect(body["cost"] >= 1 && body["cost"] <= 8, "fabric cost fits one project [body_id]")
 		var/list/states = list(body["base"])

@@ -216,7 +216,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				stopmovementloop()
 				return FALSE
 			// A mine laid up on a building's storey or down in its cellar is not under the wheels (vehicle_ground.dm).
-			for (var/obj/item/mine/at/MAT in storey_contents(T, src))
+			for (var/obj/item/mine/at/MAT in T) // any storey: vehicle_ground_leaves() checks the storey
 				if (vehicle_ground_leaves(MAT, T, src))
 					continue
 				if (MAT.anchored)
@@ -224,10 +224,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				else
 					qdel(MAT)
 					visible_message(SPAN_WARNING("\The [src] crushes \the [MAT]!"),SPAN_WARNING("You crush \the [MAT]!"))
-			for (var/obj/item/mine/boobytrap/MAT in storey_contents(T, src))
+			for (var/obj/item/mine/boobytrap/MAT in T) // any storey: vehicle_ground_leaves() checks the storey
 				if (MAT.anchored && !vehicle_ground_leaves(MAT, T, src))
 					qdel(MAT)
-			for (var/obj/item/mine/ap/MAT in storey_contents(T, src))
+			for (var/obj/item/mine/ap/MAT in T) // any storey: vehicle_ground_leaves() checks the storey
 				if (MAT.anchored && !vehicle_ground_leaves(MAT, T, src))
 					qdel(MAT)
 			var/turf/TT = get_turf(get_step(T, dir))
@@ -244,7 +244,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			for (var/obj/item/weapon/grenade/GG in T)
 				if (GG.active)
 					GG.prime()
-			for(var/mob/living/L in storey_contents(TT, src))
+			for(var/mob/living/L in TT) // any storey: the storey is checked below
 				// Nobody up on a building's storey or down in its cellar is hit (vehicle_ground.dm).
 				if (vehicle_ground_leaves(L, TT, src))
 					continue
@@ -283,7 +283,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
-			for(var/obj/structure/O in storey_contents(T, src))
+			for(var/obj/structure/O in T) // any storey: vehicle_ground_leaves() checks the storey
 				if (vehicle_ground_leaves(O, T, src))
 					continue
 				var/done = FALSE
@@ -326,7 +326,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			// this vehicle: a long hull's rear frames look ahead onto its own
 			// nose before the first move has filled transporting.
 			if (!(locate(/obj/structure/vehicleparts/frame) in TT))
-				for(var/obj/item/I in storey_contents(TT, src))
+				for(var/obj/item/I in TT) // any storey: vehicle_ground_leaves() checks the storey
 					if (!(I in transporting) && !istype(I, /obj/item/weapon/grenade) && !vehicle_ground_leaves(I, TT, src))
 						qdel(I)
 			for(var/obj/effect/fire/BO in T)
@@ -1026,13 +1026,13 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 						if (!has_hull)
 							continue
 						var/turf/toget = matrix_current_locs[dlocfind][1]
-						for (var/mob/living/ML in storey_contents(toget, src))
+						for (var/mob/living/ML in toget) // any storey: the storey is checked below
 							// Nobody up on a building's storey or down in its cellar is crushed (vehicle_ground.dm).
 							if (!(ML in transporting) && !vehicle_ground_leaves(ML, toget, src))
 								for(var/obj/item/I in ML)
 									qdel(I)
 								ML.crush()
-						for (var/obj/structure/ST in storey_contents(toget, src))
+						for (var/obj/structure/ST in toget) // any storey: the storey is checked below
 							// A building's storey floors, stairs and what stands on them stay (vehicle_ground.dm).
 							if (!ST.density && !istype(ST, /obj/structure/cable) && !(ST in transporting) && !(ST in components) && !vehicle_ground_leaves(ST, toget, src))
 								ST.Destroy()

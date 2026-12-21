@@ -860,7 +860,7 @@
 			if (WEST)
 				behind = locate(src.x+1, src.y, src.z)
 		var/obj/structure/bed/chair/chair_found
-		for (var/obj/structure/bed/chair/chair in storey_contents(behind, src))
+		for (var/obj/structure/bed/chair/chair in behind) // any storey: the chair is the gunner seat behind this cannon
 			chair_found = chair
 		switch (dir)
 			if (EAST)
@@ -1001,7 +1001,7 @@
 			if (WEST)
 				behind = locate(src.x+1, src.y, src.z)
 		var/obj/structure/bed/chair/chair_found
-		for (var/obj/structure/bed/chair/chair in storey_contents(behind, src))
+		for (var/obj/structure/bed/chair/chair in behind) // any storey: the chair is the gunner seat behind this cannon
 			chair_found = chair
 
 		switch (dir)

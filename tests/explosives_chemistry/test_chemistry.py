@@ -125,6 +125,24 @@ class ReviewFollowUps(unittest.TestCase):
         self.assertIn('\n\treturn ..()\n', body)
         self.assertNotIn('\n\t..()\n', body)
 
+    def test_open_air_smoke_is_a_feathered_wisp(self):
+        import subprocess
+        import sys
+        done = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_fire_haze.py'), '--check'], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr + 'rerun tests/sprites/create_fire_haze.py')
+        self.assertEqual(dmi_states('icons/effects/fire_haze.dmi'), {'haze': 4})
+        smoke = (ROOT / 'code/modules/1713/fire_smoke.dm').read_text()
+        self.assertIn('show_open_air(open_air)', proc(smoke, '/obj/effect/fire_smoke/proc/set_thickness(amount)'))
+        body = proc(smoke, '/obj/effect/fire_smoke/proc/show_open_air(open_air)')
+        self.assertIn("icon = 'icons/effects/fire_haze.dmi'\n\t\ticon_state = \"haze\"", body)
+        self.assertIn('pixel_x = -16\n\t\tpixel_y = -16', body)
+        self.assertIn('icon = initial(icon)', body)
+
+    def test_froth_is_edged_to_show_on_pale_cloth(self):
+        script = (ROOT / 'tests/sprites/create_chemistry_held.py').read_text()
+        self.assertIn('FROTH_EDGE = ', script)
+        self.assertIn('    edged(im)\n', script)
+
     def test_restored_charge_is_not_shown_lit(self):
         body = proc(CHARGES, '/obj/item/weapon/grenade/charge/after_load()')
         self.assertIn('..()', body)
@@ -296,6 +314,8 @@ class CarriedSprites(unittest.TestCase):
         ('code/modules/1713/ores.dm', 'saltpeter'),
         ('code/modules/reagents/explosive_charges.dm', 'rope'),
         ('code/modules/reagents/explosive_charges.dm', 'thunderclap'),
+        ('code/modules/reagents/explosive_charges.dm', 'blasting_cap'),
+        ('code/modules/reagents/explosive_charges.dm', 'blasting_machine'),
     )
 
     def test_sheets_match_the_script(self):
@@ -367,7 +387,7 @@ class FilmingGaps(unittest.TestCase):
     def test_open_air_fire_smoke_never_hides_the_view(self):
         smoke = (ROOT / 'code/modules/1713/fire_smoke.dm').read_text()
         body = proc(smoke, '/obj/effect/fire_smoke/proc/set_thickness(amount)')
-        cap = body.index('if (thickness >= FIRE_SMOKE_OPAQUE && isturf(loc) && !door_turf_indoors(loc))\n\t\tthickness = FIRE_SMOKE_OPAQUE - 1')
+        cap = body.index('var/open_air = isturf(loc) && !door_turf_indoors(loc)\n\tif (thickness >= FIRE_SMOKE_OPAQUE && open_air)\n\t\tthickness = FIRE_SMOKE_OPAQUE - 1')
         self.assertLess(cap, body.index('var/opaque = thickness >= FIRE_SMOKE_OPAQUE'))
         gone = proc(smoke, '/obj/effect/fire_smoke/Destroy()')
         self.assertIn('los_invalidate(src, TRUE)', gone)

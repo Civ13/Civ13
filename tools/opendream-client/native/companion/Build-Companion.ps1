@@ -39,12 +39,12 @@ foreach ($value in @($root, $out, $dev)) {
     if ($value -match '["%\r\n]') { throw 'Unsupported command path character.' }
 }
 $flags = '/nologo /std:c++20 /EHsc /W4 /WX /MT /external:W0'
-$sources = "`"$root/peer.cpp`" `"$root/host.cpp`" `"$root/endpoint.cpp`" `"$root/windows_pipe_io.cpp`" `"$root/discord_backend.cpp`" `"$root/discord_loader.cpp`" `"$root/main.cpp`""
+$sources = "`"$root/peer.cpp`" `"$root/host.cpp`" `"$root/endpoint.cpp`" `"$root/windows_pipe_io.cpp`" `"$root/discord_backend.cpp`" `"$root/discord_social.cpp`" `"$root/discord_loader.cpp`" `"$root/token_store_windows.cpp`" `"$root/main.cpp`""
 $commands = @(
     '@echo off',
     "call `"$dev`" -no_logo -arch=x64 -host_arch=x64 >nul",
     'if errorlevel 1 exit /b 1',
-    "cl $flags /DCIV13_COMPANION_DISCORD_BACKEND /Fo:`"$out/`" /Fe:`"$out/civ13-social-companion.exe`" $sources",
+    "cl $flags /DCIV13_COMPANION_DISCORD_BACKEND /Fo:`"$out/`" /Fe:`"$out/civ13-social-companion.exe`" $sources crypt32.lib",
     'if errorlevel 1 exit /b 1',
     'exit /b 0'
 )
@@ -56,6 +56,9 @@ $code = $LASTEXITCODE
 Get-Content -LiteralPath $log
 if ($code -ne 0) { throw "Companion compile failed with exit $code." }
 Remove-Item -Path (Join-Path $out '*.obj'), $batch -ErrorAction SilentlyContinue
+# The launcher reads this to know which wire extensions the companion speaks;
+# a companion without it gets presence and Join only.
+Set-Content -LiteralPath (Join-Path $out 'civ13-social.json') -Value '{"schema":1,"social":1}' -Encoding ascii -NoNewline
 Write-Output "Built $(Join-Path $out 'civ13-social-companion.exe')"
 if (!$dll) { Write-Output 'No SDK runtime given: compiled only, not packed.'; exit 0 }
 Copy-Item -LiteralPath $dll -Destination $out -Force

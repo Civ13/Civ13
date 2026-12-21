@@ -125,7 +125,7 @@
 		to_chat(user, "<span class = 'danger'>You have no idea how this thing works.</span>")
 		return FALSE
 
-	if (!locate(src) in get_step(user, user.dir))
+	if (!locate(src) in get_step(user, user.dir)) // any storey: asks whether this catapult stands there
 		to_chat(user, "<span class = 'danger'>Get behind the catapult to use it.</span>")
 		return FALSE
 

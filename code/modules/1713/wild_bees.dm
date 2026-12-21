@@ -580,10 +580,10 @@ var/global/list/wild_bee_nests = list()
 /proc/wild_bee_place_nest(turf/T)
 	if (!T || !(ecology_outdoor_climate(T) in wild_bee_climates()))
 		return null
-	if (locate(/obj/structure/wild_bee_nest) in T)
+	if (storey_locate_at(/obj/structure/wild_bee_nest, T, 0))
 		return null
 	var/obj/structure/wild/tree = null
-	for (var/obj/structure/wild/W in T)
+	for (var/obj/structure/wild/W in storey_contents_at(T, 0))
 		if (wild_bee_tree(W))
 			tree = W
 			break

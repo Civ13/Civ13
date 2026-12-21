@@ -12,21 +12,57 @@ struct Discord_Activity { void *opaque; };
 struct Discord_ActivityParty { void *opaque; };
 struct Discord_ActivitySecrets { void *opaque; };
 struct Discord_ClientResult { void *opaque; };
+struct Discord_AuthorizationArgs { void *opaque; };
+struct Discord_AuthorizationCodeVerifier { void *opaque; };
+struct Discord_AuthorizationCodeChallenge { void *opaque; };
+struct Discord_UserHandle { void *opaque; };
+struct Discord_RelationshipHandle { void *opaque; };
+struct Discord_MessageHandle { void *opaque; };
+struct Discord_RelationshipHandleSpan {
+  Discord_RelationshipHandle *ptr;
+  size_t size;
+};
 struct Discord_String {
   uint8_t *ptr;
   size_t size;
 };
 enum Discord_ActivityTypes { Discord_ActivityTypes_Playing = 0 };
 enum Discord_ActivityGamePlatforms { Discord_ActivityGamePlatforms_Desktop = 1 };
+enum Discord_StatusType { Discord_StatusType_Online = 0, Discord_StatusType_Offline = 1,
+  Discord_StatusType_Blocked = 2, Discord_StatusType_Invisible = 5, Discord_StatusType_Unknown = 7 };
+enum Discord_RelationshipType { Discord_RelationshipType_None = 0, Discord_RelationshipType_Friend = 1 };
+enum Discord_AuthorizationTokenType { Discord_AuthorizationTokenType_Bearer = 1 };
+enum Discord_Client_Status { Discord_Client_Status_Disconnected = 0, Discord_Client_Status_Ready = 3 };
+enum Discord_Client_Error { Discord_Client_Error_None = 0 };
 typedef void (*Discord_FreeFn)(void *ptr);
 typedef void (*Discord_Client_ActivityJoinCallback)(Discord_String joinSecret, void *userData);
 typedef void (*Discord_Client_UpdateRichPresenceCallback)(Discord_ClientResult *result,
                                                           void *userData);
+typedef void (*Discord_Client_AuthorizationCallback)(Discord_ClientResult *result, Discord_String code,
+                                                     Discord_String redirectUri, void *userData);
+typedef void (*Discord_Client_TokenExchangeCallback)(Discord_ClientResult *result, Discord_String accessToken,
+                                                     Discord_String refreshToken,
+                                                     Discord_AuthorizationTokenType tokenType,
+                                                     int32_t expiresIn, Discord_String scopes, void *userData);
+typedef void (*Discord_Client_UpdateTokenCallback)(Discord_ClientResult *result, void *userData);
+typedef void (*Discord_Client_OnStatusChanged)(Discord_Client_Status status, Discord_Client_Error error,
+                                               int32_t errorDetail, void *userData);
+typedef void (*Discord_Client_RelationshipCreatedCallback)(uint64_t userId, bool isDiscordRelationshipUpdate,
+                                                           void *userData);
+typedef void (*Discord_Client_RelationshipDeletedCallback)(uint64_t userId, bool isDiscordRelationshipUpdate,
+                                                           void *userData);
+typedef void (*Discord_Client_UserUpdatedCallback)(uint64_t userId, void *userData);
+typedef void (*Discord_Client_SendUserMessageCallback)(Discord_ClientResult *result, uint64_t messageId,
+                                                       void *userData);
+typedef void (*Discord_Client_MessageCreatedCallback)(uint64_t messageId, void *userData);
 }
 
 namespace civ13::social {
 // X(name, return type, parameters): each entry is exported as Discord_<name>.
-#define CIV13_DISCORD_FUNCTIONS(X)                                                        \
+#define CIV13_DISCORD_FUNCTIONS(X) CIV13_DISCORD_CORE_FUNCTIONS(X) CIV13_DISCORD_SOCIAL_FUNCTIONS(X)
+
+// Presence and Join: all of these must resolve for the backend to start.
+#define CIV13_DISCORD_CORE_FUNCTIONS(X)                                                   \
   X(Free, void, (void *))                                                                 \
   X(RunCallbacks, void, ())                                                               \
   X(Client_Init, void, (Discord_Client *))                                                \
@@ -57,6 +93,79 @@ namespace civ13::social {
   X(ActivitySecrets_Drop, void, (Discord_ActivitySecrets *))                              \
   X(ActivitySecrets_SetJoin, void, (Discord_ActivitySecrets *, Discord_String))
 
+// Friends and direct messages (social extension 1): optional; without all of
+// them the social session reports unsupported. Getters that fill a
+// Discord_String or handle hand ownership to the caller.
+#define CIV13_DISCORD_SOCIAL_FUNCTIONS(X)                                                 \
+  X(Client_GetDefaultCommunicationScopes, void, (Discord_String *))                       \
+  X(Client_CreateAuthorizationCodeVerifier, void,                                         \
+    (Discord_Client *, Discord_AuthorizationCodeVerifier *))                              \
+  X(AuthorizationCodeVerifier_Drop, void, (Discord_AuthorizationCodeVerifier *))          \
+  X(AuthorizationCodeVerifier_Challenge, void,                                            \
+    (Discord_AuthorizationCodeVerifier *, Discord_AuthorizationCodeChallenge *))          \
+  X(AuthorizationCodeVerifier_Verifier, void, (Discord_AuthorizationCodeVerifier *, Discord_String *)) \
+  X(AuthorizationCodeChallenge_Drop, void, (Discord_AuthorizationCodeChallenge *))        \
+  X(AuthorizationArgs_Init, void, (Discord_AuthorizationArgs *))                          \
+  X(AuthorizationArgs_Drop, void, (Discord_AuthorizationArgs *))                          \
+  X(AuthorizationArgs_SetClientId, void, (Discord_AuthorizationArgs *, uint64_t))         \
+  X(AuthorizationArgs_SetScopes, void, (Discord_AuthorizationArgs *, Discord_String))     \
+  X(AuthorizationArgs_SetCodeChallenge, void,                                             \
+    (Discord_AuthorizationArgs *, Discord_AuthorizationCodeChallenge *))                  \
+  X(Client_Authorize, void,                                                               \
+    (Discord_Client *, Discord_AuthorizationArgs *, Discord_Client_AuthorizationCallback, \
+     Discord_FreeFn, void *))                                                             \
+  X(Client_GetToken, void,                                                                \
+    (Discord_Client *, uint64_t, Discord_String, Discord_String, Discord_String,          \
+     Discord_Client_TokenExchangeCallback, Discord_FreeFn, void *))                       \
+  X(Client_RefreshToken, void,                                                            \
+    (Discord_Client *, uint64_t, Discord_String, Discord_Client_TokenExchangeCallback,    \
+     Discord_FreeFn, void *))                                                             \
+  X(Client_UpdateToken, void,                                                             \
+    (Discord_Client *, Discord_AuthorizationTokenType, Discord_String,                    \
+     Discord_Client_UpdateTokenCallback, Discord_FreeFn, void *))                         \
+  X(Client_Connect, void, (Discord_Client *))                                             \
+  X(Client_Disconnect, void, (Discord_Client *))                                          \
+  X(Client_SetStatusChangedCallback, void,                                                \
+    (Discord_Client *, Discord_Client_OnStatusChanged, Discord_FreeFn, void *))           \
+  X(Client_GetCurrentUser, void, (Discord_Client *, Discord_UserHandle *))                \
+  X(Client_GetRelationships, void, (Discord_Client *, Discord_RelationshipHandleSpan *))  \
+  X(Client_SetRelationshipCreatedCallback, void,                                          \
+    (Discord_Client *, Discord_Client_RelationshipCreatedCallback, Discord_FreeFn, void *)) \
+  X(Client_SetRelationshipDeletedCallback, void,                                          \
+    (Discord_Client *, Discord_Client_RelationshipDeletedCallback, Discord_FreeFn, void *)) \
+  X(Client_SetUserUpdatedCallback, void,                                                  \
+    (Discord_Client *, Discord_Client_UserUpdatedCallback, Discord_FreeFn, void *))       \
+  X(Client_GetUser, bool, (Discord_Client *, uint64_t, Discord_UserHandle *))             \
+  X(Client_SendUserMessage, void,                                                         \
+    (Discord_Client *, uint64_t, Discord_String, Discord_Client_SendUserMessageCallback,  \
+     Discord_FreeFn, void *))                                                             \
+  X(Client_SetMessageCreatedCallback, void,                                               \
+    (Discord_Client *, Discord_Client_MessageCreatedCallback, Discord_FreeFn, void *))    \
+  X(Client_GetMessageHandle, bool, (Discord_Client *, uint64_t, Discord_MessageHandle *)) \
+  X(RelationshipHandle_Drop, void, (Discord_RelationshipHandle *))                        \
+  X(RelationshipHandle_Id, uint64_t, (Discord_RelationshipHandle *))                      \
+  X(RelationshipHandle_DiscordRelationshipType, Discord_RelationshipType,                 \
+    (Discord_RelationshipHandle *))                                                       \
+  X(RelationshipHandle_GameRelationshipType, Discord_RelationshipType,                    \
+    (Discord_RelationshipHandle *))                                                       \
+  X(UserHandle_Drop, void, (Discord_UserHandle *))                                        \
+  X(UserHandle_Id, uint64_t, (Discord_UserHandle *))                                      \
+  X(UserHandle_DisplayName, void, (Discord_UserHandle *, Discord_String *))               \
+  X(UserHandle_Status, Discord_StatusType, (Discord_UserHandle *))                        \
+  X(UserHandle_IsProvisional, bool, (Discord_UserHandle *))                               \
+  X(UserHandle_GameActivity, bool, (Discord_UserHandle *, Discord_Activity *))            \
+  X(UserHandle_Relationship, void, (Discord_UserHandle *, Discord_RelationshipHandle *))  \
+  X(MessageHandle_Drop, void, (Discord_MessageHandle *))                                  \
+  X(MessageHandle_AuthorId, uint64_t, (Discord_MessageHandle *))                          \
+  X(MessageHandle_RecipientId, uint64_t, (Discord_MessageHandle *))                       \
+  X(MessageHandle_Content, void, (Discord_MessageHandle *, Discord_String *))             \
+  X(MessageHandle_SentTimestamp, uint64_t, (Discord_MessageHandle *))                     \
+  X(Activity_Details, bool, (Discord_Activity *, Discord_String *))                       \
+  X(Activity_State, bool, (Discord_Activity *, Discord_String *))                         \
+  X(Activity_Name, void, (Discord_Activity *, Discord_String *))                          \
+  X(Activity_Party, bool, (Discord_Activity *, Discord_ActivityParty *))                  \
+  X(ActivityParty_Id, void, (Discord_ActivityParty *, Discord_String *))
+
 struct DiscordApi {
 #define CIV13_DISCORD_MEMBER(name, ret, params) ret(*name) params = nullptr;
   CIV13_DISCORD_FUNCTIONS(CIV13_DISCORD_MEMBER)
@@ -64,7 +173,12 @@ struct DiscordApi {
   bool complete() const noexcept {
     bool ok = true;
 #define CIV13_DISCORD_PRESENT(name, ret, params) ok = ok && name != nullptr;
-    CIV13_DISCORD_FUNCTIONS(CIV13_DISCORD_PRESENT)
+    CIV13_DISCORD_CORE_FUNCTIONS(CIV13_DISCORD_PRESENT)
+    return ok;
+  }
+  bool social_complete() const noexcept {
+    bool ok = complete();
+    CIV13_DISCORD_SOCIAL_FUNCTIONS(CIV13_DISCORD_PRESENT)
 #undef CIV13_DISCORD_PRESENT
     return ok;
   }

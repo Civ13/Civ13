@@ -143,7 +143,7 @@
 			if (A != src && (isliving(A) || isitem(A)) && A.loc == T)
 				T.Entered(A)
 	else
-		for (var/mob/living/L in storey_contents(T, src))
+		for (var/mob/living/L in T) // any storey: the storey is checked below
 			// Not those on a loft above it or a cellar under it (storey_world_queries.dm).
 			if (storey_crossed_here(src, L))
 				trapdoor_catch(L)

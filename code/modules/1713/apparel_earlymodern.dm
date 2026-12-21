@@ -662,7 +662,7 @@
 
 /obj/item/clothing/under/expensive
 	name = "shirt outfit"
-	desc = "An outfit composed of an expensive white shirt and black trousers."
+	desc = "An outfit composed of an expensive white shirt and black trousers, with an olive tie."
 	icon_state = "bman"
 	item_state = "bman"
 
