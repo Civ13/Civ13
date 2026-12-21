@@ -1409,6 +1409,11 @@
 		user.aiming.update_aiming()
 	// The camera moved: loft figures that came on screen are checked for line of sight (loft_storeys.dm).
 	loft_sight_moved(user, get_turf(user))
+	// And what storeys hide reaches as far as they look. Looking back, the wider hiding stays until the next step or Life tick, while the view slides home.
+	if (looking)
+		loft_wall_sight_update()
+		loft_under_sight_update()
+		storey_dug_water_update()
 
 	if (W && W.A_attached)
 		G = W.loc

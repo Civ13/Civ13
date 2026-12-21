@@ -53,6 +53,7 @@ class HousePlanTables(unittest.TestCase):
         self.assertEqual(len(table('house_plan_pieces')), 16)
         self.assertEqual(len(table('house_plan_floors')), 4)
         self.assertEqual(len(table('house_plan_roofs')), 5)
+        self.assertEqual(len(table('house_plan_furniture')), 17)
 
     def test_every_part_is_described(self):
         book = CHECKS.split('/datum/design_part_book/house_plan/entries()', 1)[1]
@@ -60,12 +61,14 @@ class HousePlanTables(unittest.TestCase):
         wanted = set(table('house_plan_pieces'))
         wanted |= {'floor_' + key for key in table('house_plan_floors')}
         wanted |= {'roof_' + key for key in table('house_plan_roofs')}
+        wanted |= {'furn_' + key for key in table('house_plan_furniture')}
         wanted |= {'x', 'note'}
         self.assertEqual(described, wanted)
 
     def test_parts_cost_what_their_recipes_say(self):
         rows = {**table('house_plan_pieces'), **{'f' + k: v for k, v in table('house_plan_floors').items()},
-                **{'r' + k: v for k, v in table('house_plan_roofs').items()}}
+                **{'r' + k: v for k, v in table('house_plan_roofs').items()},
+                **{'u' + k: v for k, v in table('house_plan_furniture').items()}}
         for key, row in rows.items():
             if row['type'] in STAGED:
                 continue
