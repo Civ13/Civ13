@@ -103,6 +103,27 @@ class PileIconTest(unittest.TestCase):
         self.assertIn('icon_states(sheet)', helper)
 
 
+    def test_newer_ores_have_pile_sprites(self):
+        from PIL import Image
+        sheets = {
+            'icons/obj/lode.dmi': ('gold_quartz', 'silver_lode', 'crushed_gold', 'crushed_silver', 'tailings'),
+            'icons/obj/amalgam.dmi': ('amalgam_gold', 'amalgam_silver', 'sponge_gold', 'sponge_silver',
+                                      'amalgam_tailings'),
+            'icons/obj/placer.dmi': ('pay_dirt',),
+        }
+        for sheet, names in sheets.items():
+            states = re.findall(r'state = "([^"]*)"', Image.open(ROOT / sheet).info['Description'])
+            for name in names:
+                for suffix in ('', '_2', '_3', '_4'):
+                    self.assertIn(name + suffix, states, sheet)
+        # stacks of twenty reach every pile sprite
+        for path, typ in (('code/modules/1713/lode.dm', '/obj/item/stack/ore/crushed_ore'),
+                          ('code/modules/1713/amalgam.dm', '/obj/item/stack/ore/amalgam'),
+                          ('code/modules/1713/placer.dm', '/obj/item/stack/ore/pay_dirt')):
+            source = self.read(path)
+            self.assertRegex(source, re.escape(typ) + r'\s+(?:.*\n)*?\tmax_amount = 20')
+            self.assertIn('pile_suffix(amount, list(6, 11, 16))', proc_body(source, typ + '/update_icon()'))
+
 
 class JoinNeighboursTest(unittest.TestCase):
     def test_joiners_share_one_body(self):
