@@ -20418,6 +20418,7 @@
 ":orbit_world": ["", "Returns TRUE when the current map is the orbit world."],
 ":ordinal_age_name": ["age", "Returns the display name of the age at index age, such as Stone Age."],
 ":ordinal_age_year": ["age", "Returns the year text for the age at index age, or null when out of range."],
+":ore_sheet_has_state": ["sheet, state", "Returns TRUE if the sheet has a sprite called state."],
 ":origin_by_id": ["id", "Returns the origin datum with the given id, building the origin table on first use."],
 ":origin_dress_styles": ["", "Returns the table mapping each origin to its dress style."],
 ":origin_root": ["datum/origin/O", "Returns the root origin that origin O descends from."],
