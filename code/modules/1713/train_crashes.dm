@@ -165,10 +165,10 @@
 	if (!A || !B || A.z != B.z || B.density || !B.CanPass(AM, B))
 		return FALSE
 	var/d = get_dir(A, B)
-	for (var/obj/O in A)
+	for (var/obj/O in storey_contents(A, AM))
 		if (O != AM && !O.CheckExit(AM, B, d))
 			return FALSE
-	for (var/atom/movable/O in B)
+	for (var/atom/movable/O in storey_contents(B, AM))
 		if (O == AM || ismob(O))
 			continue
 		if (!O.CanPass(AM, A, TRUE, FALSE))

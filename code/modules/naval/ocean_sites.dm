@@ -144,7 +144,7 @@ var/global/ocean_founder_scans = 0
 		if (O && distance_to(O) <= OCEAN_SITE_NEAR)
 			return "the [C.name] lies there"
 	for (var/turf/T in block(locate(B[1], B[2], z), locate(B[3], B[4], z)))
-		for (var/obj/structure/bed/bunk in T)
+		for (var/obj/structure/bed/bunk in T) // any storey: a hull or vehicle carries its whole tile
 			if (bunk.persistence_bed_owner_ckey)
 				return "someone keeps a bunk there as home"
 	return null
@@ -411,7 +411,7 @@ var/global/ocean_founder_scans = 0
 		if (!istype(B) || !B.placed() || !C.ledger)
 			continue
 		var/obj/structure/hull_tiller/helm = null
-		for (var/obj/structure/hull_tiller/T in locate(B.px, B.py, B.z))
+		for (var/obj/structure/hull_tiller/T in locate(B.px, B.py, B.z)) // any storey: the helm is found by its craft
 			if (T.craft == C)
 				helm = T
 		if (!helm)

@@ -132,7 +132,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 		if (!T || T.density || istype(T, /turf/floor/beach/water))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in storey_contents(T, H))
 			if (M.density)
 				blocked = TRUE
 				break

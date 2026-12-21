@@ -132,7 +132,7 @@
 	if (ispath(new_type, /obj/structure/loft_stairs/below_deck/hatch/bilge))
 		if (!hull_bilge_storey(T))
 			return "Build it in a floor under her deck, standing on it."
-		if (locate(/obj/structure/loft_stairs) in T)
+		if (locate(/obj/structure/loft_stairs) in T) // any storey: one stair or ladder to a tile
 			return "Something already climbs from here."
 		return HULL_BILGE_BUILD_OK
 	return null

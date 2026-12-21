@@ -530,7 +530,7 @@ var/global/list/factory_active_fabricators = list()
 		update_icon()
 		return
 	var/turf/T = get_turf(src)
-	if (factory_loose_items(T) >= FACTORY_FAB_OUTPUT_LIMIT)
+	if (factory_loose_items(T, src) >= FACTORY_FAB_OUTPUT_LIMIT)
 		fab_status = "blocked"
 		if (powered || (powersource && powersource.power_consumers[src]))
 			if (powersource)

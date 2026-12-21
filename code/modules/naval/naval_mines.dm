@@ -64,7 +64,7 @@ var/global/list/naval_mines = list()
 		return "A mine can only be laid on open water."
 	if (vessel_at(T) || craft_at(T))
 		return "There is a hull there."
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in T) // any storey: a hull or vehicle carries its whole tile
 		if (istype(M, /obj/covers) || istype(M, /obj/structure/vehicleparts/frame))
 			return "There is a hull there."
 		if (istype(M, /obj/structure/naval_mine))

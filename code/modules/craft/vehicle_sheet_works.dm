@@ -142,7 +142,7 @@
 			var/turf/T = locate(x + dx, y + dy, z)
 			if (!bay_floor(T))
 				return FALSE
-			for (var/atom/movable/M in T)
+			for (var/atom/movable/M in storey_contents(T, src))
 				if (M.simulated)
 					return FALSE
 	return TRUE

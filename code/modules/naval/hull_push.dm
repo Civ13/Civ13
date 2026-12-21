@@ -52,7 +52,7 @@
 	if (C.hop_timer || C.turning_to)
 		return "she is moving"
 	var/datum/craft_body/built/B = C.body
-	for (var/obj/structure/hull_tiller/T in locate(B.px, B.py, B.z))
+	for (var/obj/structure/hull_tiller/T in locate(B.px, B.py, B.z)) // any storey: the helm is found by its craft
 		if (T.craft == C && T.voyage)
 			return "she is on a voyage"
 	if (persistence_save_in_progress)

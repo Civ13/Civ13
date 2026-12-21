@@ -26,12 +26,12 @@
 
 // A tile a lifted crate may be set down on.
 /// Returns text explaining why freight cannot be set down on turf T, or null when it can.
-/proc/freight_set_down_refusal(turf/T)
+/proc/freight_set_down_refusal(turf/T, atom/who = null)
 	if (!T || T.density)
 		return "There is no room there."
 	if (istype(T, /turf/floor/beach/water) && !T.iscovered())
 		return "It would sink there."
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents(T, who))
 		if (A.density && !ismob(A))
 			return "Something is in the way there."
 		if (istype(A, /obj/structure/closet/crate))
@@ -99,14 +99,14 @@
 	var/turf/front = get_step(src, dir)
 	var/message
 	if (load)
-		message = freight_set_down_refusal(front)
+		message = freight_set_down_refusal(front, src)
 		if (!message)
 			load.forceMove(front)
 			message = "You set \the [load] down."
 			load = null
 	else
 		var/obj/structure/closet/crate/C = null
-		for (var/obj/structure/closet/crate/candidate in front)
+		for (var/obj/structure/closet/crate/candidate in storey_contents(front, src))
 			if (freight_liftable(candidate))
 				C = candidate
 				break
@@ -189,7 +189,7 @@
 		return "The spreader is empty."
 	if (!T || get_dist(src, T) > CONTAINER_CRANE_REACH || T.z != z || T == get_turf(src))
 		return "The crane cannot reach that."
-	var/refusal = freight_set_down_refusal(T)
+	var/refusal = freight_set_down_refusal(T, src)
 	if (refusal)
 		return refusal
 	if (!crane_powered())
@@ -204,7 +204,7 @@
 /obj/structure/container_crane/proc/set_down_choices()
 	. = list()
 	for (var/turf/T in range(CONTAINER_CRANE_REACH, src))
-		if (T == get_turf(src) || freight_set_down_refusal(T))
+		if (T == get_turf(src) || freight_set_down_refusal(T, src))
 			continue
 		var/dx = T.x - x
 		var/dy = T.y - y

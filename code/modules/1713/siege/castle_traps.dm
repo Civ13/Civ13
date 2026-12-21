@@ -35,12 +35,12 @@
 
 // Why a trapdoor can't be fitted over T, or null.
 /// Returns a message explaining why a trapdoor cannot be fitted on turf T, or null when it can.
-/proc/trapdoor_site_refusal(turf/T)
+/proc/trapdoor_site_refusal(turf/T, atom/who = null)
 	if (!T)
 		return "There is nothing there to fit it over."
-	if ((locate(/obj/structure/castle_trapdoor) in T) || trapdoor_at(T))
+	if ((storey_locate(/obj/structure/castle_trapdoor, T, who)) || trapdoor_at(T))
 		return "There is already a trapdoor there."
-	var/obj/structure/stone_age_trap/pit/P = locate() in T
+	var/obj/structure/stone_age_trap/pit/P = storey_locate(/obj/structure/stone_age_trap/pit, T, who)
 	if (P)
 		if (P.covered)
 			return "Uncover the pit first."
@@ -57,12 +57,12 @@
 	var/turf/T = get_turf(target)
 	if (!T || T == get_turf(user) || !user.Adjacent(T))
 		return ..()
-	var/refusal = trapdoor_site_refusal(T)
+	var/refusal = trapdoor_site_refusal(T, user)
 	if (refusal)
 		to_chat(user, SPAN_WARNING(refusal))
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts fitting \the [src]."), SPAN_NOTICE("You start fitting \the [src]."))
-	if (!do_after(user, TRAPDOOR_INSTALL_TIME, T) || QDELETED(src) || loc != user || trapdoor_site_refusal(T))
+	if (!do_after(user, TRAPDOOR_INSTALL_TIME, T) || QDELETED(src) || loc != user || trapdoor_site_refusal(T, user))
 		return TRUE
 	user.drop_from_inventory(src)
 	var/obj/structure/castle_trapdoor/D = new(T)
@@ -184,9 +184,9 @@
 	if (istype(A, /obj/structure/castle_trapdoor))
 		return TRUE
 	// A lift platform standing in its shaft is floor too (lifts.dm).
-	if (istype(A, /obj/structure/lift_platform) || (locate(/obj/structure/lift_platform) in T))
+	if (istype(A, /obj/structure/lift_platform) || (locate(/obj/structure/lift_platform) in T)) // any storey: a lift platform or shut trapdoor holds the whole tile
 		return TRUE
-	for (var/obj/structure/castle_trapdoor/D in T)
+	for (var/obj/structure/castle_trapdoor/D in T) // any storey: a lift platform or shut trapdoor holds the whole tile
 		if (!D.open)
 			return TRUE
 	return FALSE

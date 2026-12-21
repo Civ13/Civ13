@@ -70,7 +70,7 @@
 		force = A.structure_impact(force, IMPACT_CRUSH, source, dir)
 		if (force <= 0)
 			break
-	if (burn && !T.density && !(locate(/obj/effect/fire) in T))
+	if (burn && !T.density && !(storey_locate_at(/obj/effect/fire, T, 0)))
 		new /obj/effect/fire(T)
 	return force
 

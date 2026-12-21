@@ -168,7 +168,7 @@
 	// Ladders and hatches join the rooms they climb between.
 	var/list/links = list()
 	for (var/turf/T in index)
-		for (var/obj/structure/loft_stairs/St in T)
+		for (var/obj/structure/loft_stairs/St in T) // any storey: the stairs join two storeys, checked in the loop
 			// A watertight hatch shut and dogged parts the rooms it would join.
 			if (QDELETED(St) || St.lid_shut)
 				continue

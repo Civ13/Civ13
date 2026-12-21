@@ -83,7 +83,7 @@
 	if (S.ship || istype(S.axis, /obj/structure/vehicleparts/axis/aircraft))
 		return
 	for (var/obj/structure/vehicleparts/frame/F in S.frames)
-		if (locate(/obj/structure/lamp/lamp_small/tank) in get_turf(F))
+		if (locate(/obj/structure/lamp/lamp_small/tank) in get_turf(F)) // any storey: a hull or vehicle carries its whole tile
 			return
 		if (F.headlight > 0)
 			return

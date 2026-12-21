@@ -140,7 +140,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	// Up on a rooftop (storey_sky.dm).
 	if (storey_rooftop_sky(A))
 		return TRUE
-	return place.location == AREA_OUTSIDE && !(locate(/obj/roof) in T) && !under_canopy(T) && !storey_covered(A)
+	return place.location == AREA_OUTSIDE && !(locate(/obj/roof) in T) && !under_canopy(T, A) && !storey_covered(A)
 
 // ---- the barometer, in hPa ------------------------------------
 

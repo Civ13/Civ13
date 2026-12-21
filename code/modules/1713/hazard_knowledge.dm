@@ -44,11 +44,11 @@
 		to_chat(user, SPAN_NOTICE("You note exactly where it is, so you can step around it."))
 
 /// Returns the traps on turf T that are taught by pointing.
-/proc/hazards_on(turf/T)
+/proc/hazards_on(turf/T, atom/who = null)
 	. = list()
 	if (!T)
 		return
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in storey_contents(T, who))
 		if (istype(S, /obj/structure/mechanism/pressure_plate) || istype(S, /obj/structure/tripwire_alarm) || istype(S, /obj/structure/stone_age_trap/pit))
 			. += S
 
@@ -65,7 +65,7 @@
 			watchers += W
 	if (!watchers.len)
 		return
-	for (var/obj/structure/S in hazards_on(T))
+	for (var/obj/structure/S in hazards_on(T, isturf(A) ? src : A))
 		if (S.hazard_known(src))
 			for (var/mob/living/human/W in watchers)
 				if (S.hazard_learn(W))

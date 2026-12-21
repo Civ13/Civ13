@@ -519,7 +519,7 @@ var/global/list/air_crossing_planes = list()
 			continue
 		if (!istype(T, /turf/sky/building))
 			return FALSE
-		for (var/atom/movable/O in T)
+		for (var/atom/movable/O in T) // any storey: a crossing needs the whole tile clear
 			if (!istype(O, /atom/movable/lighting_overlay))
 				return FALSE
 	return TRUE
@@ -589,7 +589,7 @@ var/global/list/air_crossing_planes = list()
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
 		if (F.axis != A)
 			continue
-		for (var/obj/structure/bed/chair/C in get_turf(F))
+		for (var/obj/structure/bed/chair/C in get_turf(F)) // any storey: the vehicle frame carries its whole tile
 			if (C.buckled_mob || istype(C, /obj/structure/bed/chair/drivers))
 				continue
 			if (!best || get_dist(H, C) < get_dist(H, best))

@@ -18,9 +18,9 @@ var/global/list/factory_active_mills = list()
 	return solid_fuel_unit_value(I, factory_fuel_rates)
 
 /// Returns the number of loose items on turf T.
-/proc/factory_loose_items(turf/T)
+/proc/factory_loose_items(turf/T, atom/who = null)
 	var/count = 0
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in storey_contents(T, who))
 		count++
 	return count
 
@@ -43,7 +43,7 @@ var/global/list/factory_active_mills = list()
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
-	for (var/obj/item/stack/S in T)
+	for (var/obj/item/stack/S in storey_contents(T, A))
 		if (filter_type && !istype(S, filter_type))
 			continue
 		var/wanted = FALSE
@@ -188,7 +188,7 @@ var/global/list/factory_active_mills = list()
 		if (P.type == /obj/item/stack/material/woodplank && !P.color && P.amount + FACTORY_MILL_PLANKS <= P.max_amount)
 			target = P
 			break
-	if (!target && factory_loose_items(T) >= FACTORY_OUTPUT_LIMIT)
+	if (!target && factory_loose_items(T, src) >= FACTORY_OUTPUT_LIMIT)
 		return
 	factory_logs--
 	if (target)

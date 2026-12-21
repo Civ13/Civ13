@@ -147,8 +147,8 @@ var/global/list/rock_art_icon_cache = list()
 	return ..()
 
 /// Returns the rock art on turf T facing the given dir, or null.
-/proc/rock_art_on(turf/T, dir)
-	for (var/obj/structure/rock_art/R in T)
+/proc/rock_art_on(turf/T, dir, atom/who = null)
+	for (var/obj/structure/rock_art/R in storey_contents(T, who))
 		if (R.dir == dir)
 			return R
 	return null
@@ -166,7 +166,7 @@ var/global/list/rock_art_icon_cache = list()
 	if (!(dir in cardinal))
 		to_chat(user, SPAN_WARNING("Stand straight in front of the rock to paint it."))
 		return TRUE
-	var/obj/structure/rock_art/R = rock_art_on(T, dir)
+	var/obj/structure/rock_art/R = rock_art_on(T, dir, user)
 	if (R)
 		var/obj/item/canvas/rock/C = R.held_canvas()
 		if (C && C.finished)

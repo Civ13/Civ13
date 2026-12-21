@@ -83,7 +83,7 @@
 		var/turf/T = get_turf(F)
 		if (!T)
 			continue
-		if (istype(T, /turf/floor/beach/water/ice) && !(locate(/obj/structure/ice_hole) in T))
+		if (istype(T, /turf/floor/beach/water/ice) && !(storey_locate_at(/obj/structure/ice_hole, T, 0)))
 			return "The boat can't surface here: ice covers the water over her."
 		if (vessel_at(T) || craft_holding(T))
 			return "The boat can't surface here: a ship lies over her."
@@ -110,7 +110,7 @@
 	LAZYDISTINCTADD(sea_dived_hulls, src)
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		var/turf/T = get_turf(F)
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: the storey is checked in the loop
 			if (M.loc == T && !QDELETED(M) && M != src && !istype(M, /atom/movable/lighting_overlay) && (M.craft_cargo() || istype(M, /obj/structure/vehicleparts)))
 				aloft_mark(M, src)
 	for (var/atom/movable/M in transporting)

@@ -91,7 +91,7 @@
 /// Returns the iron grid gate next to this one in the given direction, if any.
 /obj/structure/gate/proc/iron_grid_neighbour(direction)
 	var/turf/T = get_step(src, direction)
-	for (var/obj/structure/gate/G in T)
+	for (var/obj/structure/gate/G in storey_contents(T, src))
 		if (!QDELETED(G) && G.is_iron_grid_gate())
 			return G
 

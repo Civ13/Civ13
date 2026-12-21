@@ -369,7 +369,7 @@ var/global/list/aqueduct_cisterns
 /proc/aqueduct_any_fixture_at(turf/T)
 	if (!T)
 		return FALSE
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: a channel feeds a fixture on any storey of its tile
 		if (!QDELETED(S) && S.aqueduct_joins())
 			return TRUE
 	return FALSE

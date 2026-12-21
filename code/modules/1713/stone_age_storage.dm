@@ -239,16 +239,16 @@
 	var/turf/spot = origin
 	for (var/d in cardinal)
 		var/turf/T = get_step(origin, d)
-		if (storage_jar_spot_ok(T))
+		if (storage_jar_spot_ok(T, where))
 			spot = T
 			break
 	return new result(spot)
 
 /// Returns TRUE when turf T is a valid spot to place a storage jar.
-/proc/storage_jar_spot_ok(turf/T)
+/proc/storage_jar_spot_ok(turf/T, atom/who = null)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents(T, who))
 		if (A.density)
 			return FALSE
 	return TRUE
