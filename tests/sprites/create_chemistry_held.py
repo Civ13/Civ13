@@ -57,6 +57,9 @@ ROPE = [(244, 226, 184), (222, 196, 146), (192, 162, 112), (152, 122, 80), (110,
 # froth and steam
 FROTH = [(255, 255, 250), (240, 234, 214), (206, 196, 168), (158, 148, 122)]
 STEAM = (236, 240, 240)
+# a brown-grey line round the froth, so it shows against pale cloth as well as dark
+FROTH_EDGE = (104, 92, 72)
+FROTH_EDGE_ALPHA = 190
 
 KEY = {
     'H': CLAY[0], 'C': CLAY[1], 'c': CLAY[2], 'd': CLAY[3], 'e': CLAY[4],
@@ -248,6 +251,16 @@ def bubble(im, cx, cy, r, sag, fade):
             put(im, x, y + sag, FROTH[tone])
 
 
+def edged(im):
+    """Lines the froth and its runs with FROTH_EDGE on every bare pixel beside them. Steam is left soft."""
+    px = im.load()
+    solid = [(x, y) for y in range(S) for x in range(S) if px[x, y][3] == 255]
+    for x, y in solid:
+        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= nx < S and 0 <= ny < S and px[nx, ny][3] < 255 and px[nx, ny][:3] != FROTH_EDGE:
+                px[nx, ny] = FROTH_EDGE + (FROTH_EDGE_ALPHA,)
+
+
 def boil_frame(t):
     im = new()
     mx, my = MOUTH
@@ -287,6 +300,7 @@ def boil_frame(t):
             put(im, mx + dx, y, FROTH[1] if k < length - 1 else FROTH[0], a)
             if k == length - 1:
                 put(im, mx + dx + (1 if dx < 0 else -1), y, FROTH[2], a)
+    edged(im)
     if t == BOIL_FRAMES - 1:                                 # the last frame is nearly gone
         px = im.load()
         for y in range(S):
