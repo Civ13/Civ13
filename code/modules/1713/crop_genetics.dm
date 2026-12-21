@@ -419,7 +419,7 @@
 /obj/structure/farming/plant/proc/crop_genetics_harvest(mob/user, bonus)
 	if (gene_flags & GM_VITAMIN)
 		produce_before = list()
-		for (var/obj/item/weapon/reagent_containers/food/snacks/grown/G in loc)
+		for (var/obj/item/weapon/reagent_containers/food/snacks/grown/G in storey_contents(loc, src))
 			produce_before += G
 	if (pollen)
 		return crop_cross(user)
@@ -467,7 +467,7 @@
 	if (!(gene_flags & GM_VITAMIN) || !islist(produce_before))
 		return 0
 	. = 0
-	for (var/obj/item/weapon/reagent_containers/food/snacks/grown/G in loc)
+	for (var/obj/item/weapon/reagent_containers/food/snacks/grown/G in storey_contents(loc, src))
 		if ((G in produce_before) || !G.reagents)
 			continue
 		G.reagents.add_reagent("nutriment", 1, list("vegetables" = 1))

@@ -125,7 +125,7 @@ var/global/particle_board_timer_off
 		return null
 	var/piles = ceil(W.amount / 2)
 	var/turf/T = get_turf(src)
-	for (var/obj/item/stack/sawdust/existing in T)
+	for (var/obj/item/stack/sawdust/existing in storey_contents(T, src))
 		if (existing.amount + piles <= existing.max_amount)
 			existing.amount += piles
 			existing.update_icon()

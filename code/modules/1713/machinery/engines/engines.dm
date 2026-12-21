@@ -382,7 +382,7 @@
 		NCC.update_icon()
 
 		if (opdir1 != 0 && opdir2 != 0)
-			for(var/obj/structure/cable/NCOO in get_turf(get_step(NCC,opdir1)))
+			for(var/obj/structure/cable/NCOO in storey_contents(get_turf(get_step(NCC,opdir1)), src))
 				if ((NCOO.tiledir == NCC.tiledir) && NCOO != NCC && NCC.same_wiring_domain(NCOO))
 					if (!(NCC in NCOO.connections) && !list_cmp(NCC.connections, NCOO.connections))
 						NCOO.connections += NCC
@@ -390,7 +390,7 @@
 						NCC.connections += NCOO
 					to_chat(user, "You connect the two cables.")
 
-			for(var/obj/structure/cable/NCOC in get_turf(get_step(NCC,opdir2)))
+			for(var/obj/structure/cable/NCOC in storey_contents(get_turf(get_step(NCC,opdir2)), src))
 				if ((NCOC.tiledir == NCC.tiledir) && NCOC != NCC && NCC.same_wiring_domain(NCOC))
 					if (!(NCC in NCOC.connections) && !list_cmp(NCC.connections, NCOC.connections))
 						NCOC.connections += NCC

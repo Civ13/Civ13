@@ -130,7 +130,7 @@
 /obj/structure/workshop_machine/hopper/proc/outgoing_belt()
 	for (var/d in cardinal)
 		var/turf/T = get_step(src, d)
-		var/obj/structure/factory_belt/B = T ? locate(/obj/structure/factory_belt) in T : null
+		var/obj/structure/factory_belt/B = T ? storey_locate(/obj/structure/factory_belt, T, src) : null
 		if (B && B.anchored && B.dir == d)
 			return B
 	return null
@@ -142,7 +142,7 @@
 	if (!B)
 		return
 	var/list/types = product_types()
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in storey_contents(T, src))
 		if ((I in before) || !(I.type in types))
 			continue
 		factory_place_on_turf(I, get_turf(B))
@@ -167,7 +167,7 @@
 	if (!anchored || !isturf(loc))
 		return null
 	var/list/types = product_types()
-	for (var/obj/item/I in loc)
+	for (var/obj/item/I in storey_contents(loc, src))
 		if ((I.type in types) && (!filter_type || istype(I, filter_type)) && factory_movable_item(I))
 			return I
 	return null
@@ -354,7 +354,7 @@ var/global/list/millstone_grains = millstone_grains_table()
 	for (var/kind in millstone_grains)
 		var/list/pair = millstone_grains[kind]
 		var/path = pair[2]
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in storey_contents(T, src))
 			if (I.type == path)
 				.++
 
@@ -385,7 +385,7 @@ var/global/list/millstone_grains = millstone_grains_table()
 	// The conveyor handoff only moves objects created in this step.
 	var/pile_products = !outgoing_belt()
 	if (pile_products)
-		for (var/obj/item/stack/material/woodplank/existing in T)
+		for (var/obj/item/stack/material/woodplank/existing in storey_contents(T, src))
 			if (existing != P && existing.type == P.type && existing.amount < existing.max_amount && !existing.color && !existing.customname)
 				P.merge(existing)
 				break
@@ -398,7 +398,7 @@ var/global/list/millstone_grains = millstone_grains_table()
 
 /obj/structure/workshop_machine/hopper/sash_saw/output_count(turf/T)
 	. = 0
-	for (var/obj/item/stack/material/woodplank/P in T)
+	for (var/obj/item/stack/material/woodplank/P in storey_contents(T, src))
 		. += P.amount
 	. = round(. / 2)
 
@@ -424,7 +424,7 @@ var/global/list/millstone_grains = millstone_grains_table()
 /obj/structure/workshop_machine/hopper/fulling_stocks/make_product(kind, turf/T)
 	var/obj/item/stack/material/woolcloth/C = new(T, 1, FALSE)
 	if (!outgoing_belt())
-		for (var/obj/item/stack/material/woolcloth/existing in T)
+		for (var/obj/item/stack/material/woolcloth/existing in storey_contents(T, src))
 			if (existing != C && existing.type == C.type && existing.amount < existing.max_amount && !existing.color && !existing.customname)
 				C.merge(existing)
 				break
@@ -436,7 +436,7 @@ var/global/list/millstone_grains = millstone_grains_table()
 
 /obj/structure/workshop_machine/hopper/fulling_stocks/output_count(turf/T)
 	. = 0
-	for (var/obj/item/stack/material/woolcloth/C in T)
+	for (var/obj/item/stack/material/woolcloth/C in storey_contents(T, src))
 		. += C.amount
 
 //////////////////////////////////////////////////////////////////////////////
@@ -469,7 +469,7 @@ var/global/list/millstone_grains = millstone_grains_table()
 /obj/structure/workshop_machine/hopper/bark_stamps/make_product(kind, turf/T)
 	var/obj/item/stack/bark/crushed/C = new(T, 2, FALSE)
 	if (!outgoing_belt())
-		for (var/obj/item/stack/bark/crushed/existing in T)
+		for (var/obj/item/stack/bark/crushed/existing in storey_contents(T, src))
 			if (existing != C && existing.amount < existing.max_amount)
 				C.merge(existing)
 				break
@@ -481,7 +481,7 @@ var/global/list/millstone_grains = millstone_grains_table()
 
 /obj/structure/workshop_machine/hopper/bark_stamps/output_count(turf/T)
 	. = 0
-	for (var/obj/item/stack/bark/crushed/C in T)
+	for (var/obj/item/stack/bark/crushed/C in storey_contents(T, src))
 		. += C.amount
 	. = round(. / 2)
 
@@ -531,7 +531,7 @@ var/global/list/millstone_grains = millstone_grains_table()
 	var/obj/item/stack/C = new path(T, pair.len >= 3 ? pair[3] : 1, FALSE)
 	if (outgoing_belt())
 		return
-	for (var/obj/item/stack/existing in T)
+	for (var/obj/item/stack/existing in storey_contents(T, src))
 		if (existing != C && existing.type == C.type && existing.amount < existing.max_amount && !existing.color)
 			C.merge(existing)
 			break
@@ -544,7 +544,7 @@ var/global/list/millstone_grains = millstone_grains_table()
 
 /obj/structure/workshop_machine/hopper/power_loom/output_count(turf/T)
 	. = 0
-	for (var/obj/item/stack/S in T)
+	for (var/obj/item/stack/S in storey_contents(T, src))
 		if (S.type == /obj/item/stack/material/cloth || S.type == /obj/item/stack/material/silk || S.type == /obj/item/stack/material/woolcloth)
 			. += S.amount
 	. = round(. / 2)

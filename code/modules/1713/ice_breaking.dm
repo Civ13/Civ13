@@ -253,7 +253,7 @@ var/global/broken_ice_pass_due = FALSE
 	var/turf/T = loc
 	if (!istype(T) || T.iscovered())
 		return FALSE
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in storey_contents(T, src))
 		if (M == src)
 			continue
 		if (ismob(M) || istype(M, /obj/structure/vehicle) || istype(M, /obj/structure/vehicleparts))
@@ -333,7 +333,7 @@ var/global/broken_ice_pass_due = FALSE
 		water_type = salty ? /turf/floor/beach/water/shallowsaltwater : /turf/floor/beach/water
 	else
 		water_type = salty ? /turf/floor/beach/water/deep/saltwater : /turf/floor/beach/water/deep
-	for (var/obj/structure/ice_hole/hole in T)
+	for (var/obj/structure/ice_hole/hole in storey_contents(T, src))
 		qdel(hole)
 	var/turf/W = T.ChangeTurf(water_type)
 	if (!W)

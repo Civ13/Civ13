@@ -83,7 +83,7 @@
 		if (!T)
 			continue
 		var/back = cable_reverse_dir(dir)
-		for (var/obj/structure/cable/neighbor in T)
+		for (var/obj/structure/cable/neighbor in storey_contents(T, src))
 			if (neighbor == src || !(back in neighbor.cable_ends()) || !same_wiring_domain(neighbor))
 				continue
 			neighbor.connections |= src

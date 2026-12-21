@@ -79,7 +79,7 @@
 		return
 	visible_message(SPAN_DANGER("\The [src] burns through in a shower of sparks!"))
 	new /obj/effect/sparks(T)
-	if (prob(POWER_BURNOUT_FIRE_CHANCE) && !(locate(/obj/effect/fire) in T))
+	if (prob(POWER_BURNOUT_FIRE_CHANCE) && !(storey_locate(/obj/effect/fire, T, src)))
 		new /obj/effect/fire(T)
 	qdel(src)
 

@@ -110,7 +110,7 @@
 
 /obj/item/weapon/washbasin/attack_self(mob/user)
 	var/turf/T = get_turf(user)
-	if (!T || T.density || (locate(/obj/structure/washbasin) in T))
+	if (!T || T.density || (storey_locate(/obj/structure/washbasin, T, src)))
 		to_chat(user, SPAN_WARNING("There is no room to set \the [src] down here."))
 		return
 	new /obj/structure/washbasin(T)

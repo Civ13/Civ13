@@ -83,7 +83,7 @@
 		powersource.update_icon()
 
 		if (opdir1 != 0 && opdir2 != 0)
-			for(var/obj/structure/cable/NCOO in get_turf(get_step(powersource,opdir1)))
+			for(var/obj/structure/cable/NCOO in storey_contents(get_turf(get_step(powersource,opdir1)), src))
 				if ((NCOO.tiledir == powersource.tiledir) && NCOO != powersource && powersource.same_wiring_domain(NCOO))
 					if (!(powersource in NCOO.connections) && !list_cmp(powersource.connections, NCOO.connections))
 						NCOO.connections += powersource
@@ -91,7 +91,7 @@
 						powersource.connections += NCOO
 					to_chat(user, "You connect the two cables.")
 
-			for(var/obj/structure/cable/NCOC in get_turf(get_step(powersource,opdir2)))
+			for(var/obj/structure/cable/NCOC in storey_contents(get_turf(get_step(powersource,opdir2)), src))
 				if ((NCOC.tiledir == powersource.tiledir) && NCOC != powersource && powersource.same_wiring_domain(NCOC))
 					if (!(powersource in NCOC.connections) && !list_cmp(powersource.connections, NCOC.connections))
 						NCOC.connections += powersource

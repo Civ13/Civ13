@@ -432,7 +432,7 @@
 
 /// Takes over the depth and state of any dug well on this tile.
 /obj/structure/sink/well/proc/well_adopt_site()
-	for (var/obj/structure/sink/S in loc)
+	for (var/obj/structure/sink/S in storey_contents(loc, src))
 		if (S == src || !S.dug_depth)
 			continue
 		dug_depth = max(dug_depth, S.dug_depth)
@@ -1053,7 +1053,7 @@
 	return null
 
 /obj/structure/sink/well/well_fitting()
-	return locate(/obj/structure/well_fitting) in loc
+	return storey_locate(/obj/structure/well_fitting, loc, src)
 
 /obj/structure/sink/well
 	var/tmp/obj/structure/sink/well/well_reline_receiver
@@ -1064,7 +1064,7 @@
 	if (!QDELETED(well_reline_receiver) && well_reline_receiver != src && well_reline_receiver.dug_depth && well_reline_receiver.loc == loc && isturf(loc))
 		retained = well_fitting()
 	well_reline_receiver = null
-	for (var/obj/structure/well_fitting/F in loc)
+	for (var/obj/structure/well_fitting/F in storey_contents(loc, src))
 		if (F != retained)
 			qdel(F)
 	. = ..()
@@ -1086,12 +1086,12 @@
 
 /// Returns the well this fitting is on, or null.
 /obj/structure/well_fitting/proc/well()
-	return locate(/obj/structure/sink/well) in loc
+	return storey_locate(/obj/structure/sink/well, loc, src)
 
 // A newer fitting takes the place of the one on the well.
 /obj/structure/well_fitting/on_runtime_spawn()
 	..()
-	for (var/obj/structure/well_fitting/F in loc)
+	for (var/obj/structure/well_fitting/F in storey_contents(loc, src))
 		if (F != src)
 			qdel(F)
 

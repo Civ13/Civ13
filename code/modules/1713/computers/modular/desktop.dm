@@ -107,7 +107,7 @@
 	var/obj/structure/modular_computer/laptop/L = laptop()
 	if (!T || !L)
 		return null
-	if (locate(/obj/structure/modular_computer) in T)
+	if (storey_locate(/obj/structure/modular_computer, T, src))
 		if (user)
 			to_chat(user, "<span class='notice'>There is already a computer here.</span>")
 		return null

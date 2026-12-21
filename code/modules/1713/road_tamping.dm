@@ -50,7 +50,7 @@
 		T = A.loc // Clicking the dirt pile itself fills its tile.
 	if (!T)
 		return ..()
-	if (locate(/obj/item/weapon/barrier) in T)
+	if (storey_locate(/obj/item/weapon/barrier, T, src))
 		terrain_grade_work(T, user, 1, src)
 		return TRUE
 	var/turf/standing = get_turf(user)
