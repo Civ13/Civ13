@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from create_clay_lime_fire import TIMBER, STONE, grain  # noqa: E402
 from create_tatara import Sprite, MUD, HOLE, GRASS, DIRT, ground  # noqa: E402
 from create_mercury import IRON, IRON_EDGE  # noqa: E402
+from create_lode import piles, PILE_HEAPS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SHEET = ROOT / 'icons/obj/placer.dmi'
@@ -82,6 +83,54 @@ def pay_dirt():
     for x in range(9, 23):
         if (x, 27) not in f.px and x % 3:
             f.put(x, 27, EARTH[4] + (110,))
+    return f
+
+
+def dirt_heap(cx, base, rx, h, seed):
+    """One heap of the pay dirt above, at any size."""
+    g = Sprite()
+    for x in range(int(cx - rx) + 1, int(cx + rx) + 1):
+        nx = (x - cx) / rx
+        top = int(round(base - h * (1.0 - nx * nx) ** 0.9)) + (grain(x, 1, seed) < 4)
+        foot = base + int(round(1.8 * max(0.0, 1.0 - nx * nx) ** 0.5))
+        for y in range(top, foot + 1):
+            light = nx * 0.9 + (y - top) / float(h) * 0.6
+            c = EARTH[1] if light < -0.25 else (EARTH[2] if light < 0.4 else EARTH[3])
+            k = grain(x, y, seed)
+            if k == 0:
+                c = EARTH[4]                          # dark wet grit
+            elif k == 1:
+                c = STONE[3] if light > 0 else STONE[2]   # gravel
+            elif k == 2 and light < 0.2:
+                c = EARTH[0]                          # damp sheen
+            if y == foot:
+                c = EARTH[4]                          # the soaked foot
+            g.put(x, y, c)
+    inside = sorted(g.px)
+    for i in range(2 + int(rx) // 2):                 # pebbles: lit top, dark under
+        x, y = inside[(i * 41 + seed * 7 + 5) % len(inside)]
+        if (x + 1, y + 2) not in g.px or (x, y - 1) not in g.px:
+            continue
+        t = i % 3
+        g.put(x, y, STONE[t])
+        g.put(x + 1, y, STONE[t + 1])
+        g.put(x, y + 1, STONE[t + 2])
+        g.put(x + 1, y + 1, STONE[t + 2])
+    g.outline(EARTH_EDGE)
+    return g
+
+
+def pay_dirt_pile(size):
+    """The _2, _3 and _4 stacks: a bigger heap, then heaps beside it."""
+    f = Sprite()
+    for i, m in enumerate(PILE_HEAPS[size]):
+        f.stamp(dirt_heap(*m, seed=161 + i * 5))
+    for xy in ((3, 29), (28, 28), (21, 30), (10, 30)):    # fallen clods
+        if xy not in f.px:
+            f.put(xy[0], xy[1], EARTH[3])
+    for x in range(6, 26):                            # the wet it stands in
+        if (x, 29) not in f.px and (x, 28) in f.px and x % 3:
+            f.put(x, 29, EARTH[4] + (110,))
     return f
 
 
@@ -287,7 +336,7 @@ def states():
         ('sluice_running', [sluice_box(i) for i in range(WATER_FRAMES)], WATER_DELAY),
         ('rocker', [rocker()], 0),
         ('rocker_rocking', [rocker(i) for i in range(ROCK_FRAMES)], ROCK_DELAY),
-    ]
+    ] + piles('pay_dirt', pay_dirt_pile)
 
 
 # --------------------------------------------------------- sheet in/out --

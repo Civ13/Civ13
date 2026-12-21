@@ -48,6 +48,10 @@
 	var/mercury_units = AMALGAM_WET_MERCURY
 	var/pressed_type = /obj/item/stack/ore/amalgam/gold_pressed
 
+// Stacks of twenty: the pile grows at 6, 11 and 16.
+/obj/item/stack/ore/amalgam/update_icon()
+	icon_state = "[initial(icon_state)][pile_suffix(amount, list(6, 11, 16))]"
+
 /obj/item/stack/ore/amalgam/gold
 
 /obj/item/stack/ore/amalgam/gold_pressed

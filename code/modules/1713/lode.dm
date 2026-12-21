@@ -40,6 +40,10 @@
 	max_amount = 20
 	var/metal_type = /obj/item/stack/ore/gold
 
+// Stacks of twenty: the pile grows at 6, 11 and 16.
+/obj/item/stack/ore/crushed_ore/update_icon()
+	icon_state = "[initial(icon_state)][pile_suffix(amount, list(6, 11, 16))]"
+
 /obj/item/stack/ore/crushed_ore/gold
 	name = "crushed quartz"
 	desc = "Gold-bearing quartz stamped to grit. Wash it in a pan or a buddle to get the gold out; most of it still goes out with the tailings."

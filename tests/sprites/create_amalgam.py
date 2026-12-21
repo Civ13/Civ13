@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from create_clay_lime_fire import TIMBER, STONE, grain  # noqa: E402
 from create_tatara import Sprite, GRASS, DIRT, ground  # noqa: E402
 from create_mercury import IRON, IRON_EDGE, QUICK  # noqa: E402
-from create_lode import heap  # noqa: E402
+from create_lode import heap, piles, slime_pile, PILE_SLUMPS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SHEET = ROOT / 'icons/obj/amalgam.dmi'
@@ -165,6 +165,95 @@ def amalgam_tailings():
     f.pts(DARK_SLIME[3] + (190,), (2, 26), (29, 26), (12, 28), (13, 28), (20, 28))
     f.pts(QUICK[0], (15, 22), (21, 24), (9, 23), (24, 27))    # mercury beads
     f.pts(QUICK[1], (18, 21), (12, 25), (6, 27))
+    return f
+
+
+# ---------------------------------------------------------------- piles --
+# Bigger stacks, as the _2, _3 and _4 states: more balls of amalgam, more
+# lumps of sponge, deeper slumps of spent slime.
+
+BALL_PILES = {
+    2: [(16.0, 12.0, 4.6, 4.0), (9.0, 17.0, 4.8, 4.2), (22.5, 17.0, 4.8, 4.2),
+        (10.5, 23.5, 5.2, 4.4), (21.0, 24.0, 5.6, 4.6)],
+    3: [(12.0, 8.5, 4.4, 3.8), (20.0, 9.0, 4.4, 3.8), (7.5, 15.5, 4.6, 4.0), (16.0, 15.0, 4.8, 4.2),
+        (24.5, 16.0, 4.6, 4.0), (10.5, 23.0, 5.4, 4.6), (21.5, 23.5, 5.6, 4.8)],
+    4: [(16.0, 5.5, 4.2, 3.6), (10.5, 10.5, 4.4, 3.8), (21.0, 10.5, 4.4, 3.8), (6.0, 17.0, 4.4, 3.8),
+        (16.0, 16.0, 4.8, 4.2), (26.0, 17.0, 4.4, 3.8), (5.5, 24.0, 4.4, 3.8), (26.5, 24.0, 4.4, 3.8),
+        (11.5, 23.5, 5.2, 4.4), (20.5, 24.0, 5.4, 4.6)],
+}
+SPONGE_PILES = {
+    2: [(18.5, 13.5, 8.0, 5.6), (12.5, 21.5, 9.0, 6.2)],
+    3: [(15.5, 9.5, 7.2, 5.0), (22.0, 17.0, 7.6, 5.4), (10.5, 21.5, 8.6, 6.0)],
+    4: [(15.5, 7.0, 6.8, 4.8), (8.5, 14.5, 7.0, 5.0), (22.5, 14.5, 7.2, 5.0),
+        (21.5, 23.0, 8.0, 5.4), (10.0, 23.0, 8.2, 5.6)],
+}
+
+
+def amalgam_pile(size, tones, edge):
+    f = Sprite()
+    for cx, cy, rx, ry in BALL_PILES[size]:           # back row first
+        g = Sprite()
+        ball(g, cx, cy, rx, ry, tones)
+        g.outline(edge)
+        f.stamp(g)
+    for xy in ((3, 29), (28, 29), (16, 30)):          # squeezed-off crumbs
+        if xy not in f.px:
+            f.put(xy[0], xy[1], tones[2])
+    return f
+
+
+def sponge_lump(cx, cy, rx, ry, seed, tones, edge):
+    """One lump of the sponge above, at any size."""
+    g = Sprite()
+    for y in range(int(cy - ry) - 2, int(cy + ry) + 3):
+        for x in range(int(cx - rx) - 2, int(cx + rx) + 3):
+            nx, ny = (x - cx) / rx, (y - cy) / ry
+            a = math.atan2(ny, nx)
+            rim = 1.0 + 0.10 * math.sin(4 * a + 1.3 + seed) + 0.08 * math.sin(7 * a + 0.4 + seed)
+            if math.hypot(nx, ny) > rim:
+                continue
+            light = nx * 0.6 + ny * 0.8
+            c = tones[0] if light < -0.35 else (tones[1] if light < 0.3 else tones[2])
+            if light > 0.75:
+                c = tones[3]
+            k = grain(x, y, 311 + seed)
+            if k == 0:
+                c = tones[3]                          # pinholes
+            elif k == 1 and light < 0.3:
+                c = tones[0]
+            elif k == 2:
+                c = tones[2]
+            g.put(x, y, c)
+    inside = sorted(g.px)
+    for i in range(int(rx)):                          # the bigger holes
+        x, y = inside[(i * 53 + seed * 17 + 9) % len(inside)]
+        if (x + 1, y + 1) not in g.px or (x, y - 1) not in g.px:
+            continue
+        g.put(x, y, tones[4])
+        g.put(x + 1, y, tones[4])
+        g.put(x + 1, y + 1, tones[0])                 # lit lip below
+        g.put(x, y - 1, tones[3])                     # shaded lip above
+    g.outline(edge)
+    return g
+
+
+def sponge_pile(size, tones, edge):
+    f = Sprite()
+    for i, lump in enumerate(SPONGE_PILES[size]):
+        f.stamp(sponge_lump(*lump, seed=i * 3 + size, tones=tones, edge=edge))
+    for xy in ((2, 29), (29, 28), (20, 30)):          # crumbs
+        if xy not in f.px:
+            f.put(xy[0], xy[1], tones[2])
+    return f
+
+
+def amalgam_tailings_pile(size):
+    f = slime_pile(size, DARK_SLIME, DARK_SLIME_EDGE, puddle=160)
+    for i, (cx, base, rx, h) in enumerate(PILE_SLUMPS[size]):     # mercury beads
+        for dx, dy, tone in ((0.0, 0.55, 0), (0.5, 0.8, 0), (-0.55, 0.7, 0), (0.25, 0.4, 1), (-0.25, 0.9, 1)):
+            x, y = int(cx + rx * dx), int(base - h + h * dy)
+            if f.px.get((x, y)) in DARK_SLIME[1:]:
+                f.put(x, y, QUICK[tone])
     return f
 
 
@@ -408,7 +497,11 @@ def states():
         ('patio_heap_2', [patio_heap(2)], 0),
         ('patio_heap_3', [patio_heap(3)], 0),
         ('arrastra_overlay', [arrastra_overlay()], 0),
-    ]
+    ] + (piles('amalgam_gold', lambda n: amalgam_pile(n, AMAL_GOLD, AMAL_GOLD_EDGE))
+         + piles('amalgam_silver', lambda n: amalgam_pile(n, AMAL_SILVER, AMAL_SILVER_EDGE))
+         + piles('sponge_gold', lambda n: sponge_pile(n, SPONGE_GOLD, SPONGE_GOLD_EDGE))
+         + piles('sponge_silver', lambda n: sponge_pile(n, SPONGE_SILVER, SPONGE_SILVER_EDGE))
+         + piles('amalgam_tailings', amalgam_tailings_pile))
 
 
 # --------------------------------------------------------- sheet in/out --
