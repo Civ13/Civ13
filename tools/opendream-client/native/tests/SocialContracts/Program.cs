@@ -336,7 +336,8 @@ internal static class Program {
             assertions += WindowsProviderTests.Run(); Console.WriteLine("PASS inactive concrete Windows provider with injected OS lifecycle");
             assertions += SdkPresenceTests.Run(); Console.WriteLine("PASS SDK presence join wire, transport joins, companion/pipe route, friends and DMs");
             assertions += CompanionInstallerTests.Run(); Console.WriteLine("PASS one-click companion install: release digest, download check, zip contents, swap and removal");
-            Console.WriteLine($"PASS {assertions} offline assertions; no processes, sockets or SDK calls.");
+            assertions += TeamChatTests.Run(); Console.WriteLine("PASS team chat: voice app protocol, session, declaration and a child process");
+            Console.WriteLine($"PASS {assertions} offline assertions; no sockets or SDK calls; one stand-in child process for team chat (Windows).");
             return 0;
         } catch (Exception error) { Console.Error.WriteLine(error); return 1; }
     }

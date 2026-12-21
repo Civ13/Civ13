@@ -496,6 +496,22 @@ launcher says an admin replied and lists it under "Civ13 tickets"
 built-in bot ids). Without the manifest, with `sdk_presence` off or with the
 companion missing, nothing here appears.
 
+#### Team chat (voice app)
+
+Team chat comes from the voice app, not the Social SDK companion. When
+`voice\civ13-voice.json` says `"team_chat": 1` (Build-VoiceProto writes it),
+the launcher starts `civ13-voice.exe` with `--chat 1`, keeps its stdin open and
+reads its stdout (`TeamChat.cs`, protocol in
+`companion/voice/team_chat.hpp`). While the voice app is in the player's team
+lobby, the footer shows **Team chat** (`Gui/TeamChatDialog.cs`) with an unread
+count. The window lists the team lobby's lines, including the game's Team OOC
+lines that Civilizationbot posts as each speaker, marked "(in game)". It also
+has a send box of up to 1024 characters. Sends go to that lobby, and the bot
+carries them into the game. Changing teams clears the list, and the window
+closes with the game. Lines are kept in memory only and never logged. An
+older voice app without the file starts exactly as before, and the CLI join
+never asks for team chat.
+
 ## Release deployment
 
 If the original 1.5.53 release run cannot be retried after a startup failure,

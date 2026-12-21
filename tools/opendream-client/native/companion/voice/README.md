@@ -32,6 +32,25 @@ region call. The rules live in `region_voice.hpp` and are checked by
 `tests/region_voice_tests.cpp` (the CNG checks open a seal made by
 Civilizationbot's `VoiceLobbies::seal`).
 
+### Team chat (`--chat 1`)
+
+A launcher that finds `civ13-voice.json` beside the app with
+`{"schema":1,"team_chat":1}` starts it with `--chat 1`. Build-VoiceProto writes
+that file. With the flag, the app keeps reading stdin after the key line for
+`send <request> <base64 text>`. It writes `C13V 1 ...` lines to stdout:
+- `hello` when it starts;
+- `team <name>|-` when it joins or leaves the team lobby;
+- `line` for each message created in that team lobby, with its author name,
+  time and flags (own, from the game, shortened);
+- `sent` with Discord's answer to each send.
+Text is base64 of UTF-8, at most 1024 characters, with control characters
+flattened. Region lobby text and DMs are never passed on. Sends are refused
+without a team lobby, beyond four waiting at once or five in ten seconds. The
+rules live in `team_chat.hpp`, and `tests/team_chat_tests.cpp` checks them with
+a fake lobby sender. Chat text never reaches a status line or a log. Older
+launchers never pass `--chat`, and an older app without the file is started
+without it.
+
 Build with `Build-VoiceProto.ps1` below, then unzip `build\civ13-voice.zip`
 into a `voice` folder beside `Civ13.exe`.
 

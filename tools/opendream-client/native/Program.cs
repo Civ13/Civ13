@@ -238,8 +238,10 @@ public static class Program {
         return false;
     }
 
-    // Returns the started DreamSeeker; the caller disposes it.
-    public static Process StartNativeGame(VerifiedGameServer verified, string byond, IByondDesktop desktop, TextWriter output, string? ticket = null) {
+    // Returns the started DreamSeeker; the caller disposes it. A caller that
+    // can show team chat passes teamChat and owns the session it is given.
+    public static Process StartNativeGame(VerifiedGameServer verified, string byond, IByondDesktop desktop, TextWriter output, string? ticket = null,
+        Action<TeamChatSession>? teamChat = null) {
         var server = verified.Status;
         output.WriteLine($"Connecting to {server.Name} using BYOND {RequiredByond().Version} on port {server.Port}" +
             (ticket == null ? "." : ", signed in with Discord."));
@@ -254,9 +256,14 @@ public static class Program {
         } catch (System.ComponentModel.Win32Exception e) {
             throw new IOException("BYOND client could not start.", e);
         }
-        // The voice app watches the game and closes with it; the launcher keeps no handle.
-        if (voiceExe != null && voiceKey != null)
-            VoiceChat.Start(verified, voiceExe, game, voiceKey, output)?.Dispose();
+        // The voice app watches the game and closes with it. The launcher keeps
+        // a handle only for team chat, with a voice app that declares it.
+        if (voiceExe != null && voiceKey != null) {
+            var chat = teamChat != null && VoiceChat.DeclaresTeamChat(voiceExe);
+            var voice = VoiceChat.Start(verified, voiceExe, game, voiceKey, output, chat);
+            if (voice != null && chat) teamChat!(TeamChatSession.Attach(voice));
+            else voice?.Dispose();
+        }
         // The MIDI helper also watches the game and closes with it.
         if (midiKey != null)
             MidiKeyboard.Start(verified, game, midiKey, output)?.Dispose();
