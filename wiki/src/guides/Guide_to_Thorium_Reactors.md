@@ -16,7 +16,7 @@ Research **Molten-Salt Reactors** (after Research Reactors).
 | Thorium salt | 30 units of FLiBe salt, 30 units of thorium fluoride, a steel sheet |
 
 - **Salts.** Purify ores with an extraction kit: spodumene gives lithium, beryl gives beryllium, monazite sand gives thorium and fluorite gives fluorine. In a beaker, 2 lithium, 1 beryllium and 4 fluorine make 3 FLiBe salt, and 1 thorium with 4 fluorine makes 1 thorium fluoride. Pour them into the bench's salt pots from the beaker; each pot holds 120 units.
-- Use fuel salt canisters on the empty reactor to put salt in its drain tank, then follow the cold start.
+- Use up to 6 fuel salt canisters on the new reactor to fill its drain tank, then follow the cold start.
 
 ## How it works
 
@@ -134,7 +134,7 @@ If the vessel wears through, it cracks. Fuel salt spills into the drip pan and f
 | Heat carried away is 0 | Coolant pump off, no grid power, no heat sink beside the vessel, or the steam generators are dry | Pump on, check power, place a steam generator or radiator panel against the vessel, fill the steam generators with water |
 | Salt drained by itself | Plug fan stopped, a power cut, or salt over 710 C | Find the cause, freeze the plug, then refill |
 | Radiator panel sheds less heat | It is damaged | Weld it until it reads its full rating |
-| Can't mix in fuel or thorium | Salt drained or frozen | Get the salt molten and into the core first |
+| Can't mix in fuel or thorium | Salt drained or frozen | Get the salt molten and into the core first. A drain tank with room still takes fuel salt, but never thorium |
 
 ## Hazards
 

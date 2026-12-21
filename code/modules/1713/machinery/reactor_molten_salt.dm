@@ -230,8 +230,8 @@
 /obj/structure/reactor_core/molten_salt/can_refuel(mob/user)
 	if (!..())
 		return FALSE
-	// A new, empty vessel takes its first salt into the drain tank.
-	if (!salt_in_core && !loaded_fuel().len)
+	// With the core drained, canisters go into the drain tank until it is full.
+	if (!salt_in_core && loaded_fuel().len < slots)
 		return TRUE
 	return msr_salt_ready(user)
 

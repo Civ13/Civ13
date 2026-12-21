@@ -53,7 +53,9 @@
 	msr_check(R.msr_order("Fill core") == "The drain tank holds no salt. Add fuel salt canisters first.", "an empty reactor has nothing to fill")
 	msr_check(R.can_refuel(), "an empty reactor takes its first salt into the drain tank")
 	for (var/i in 1 to 6)
+		msr_check(R.can_refuel(), "the drain tank takes canister [i] of 6")
 		new /obj/item/reactor_fuel_element/fuel_salt(R)
+	msr_check(!R.can_refuel(), "a full drain tank takes no more")
 	R.probe_grid = FALSE
 	msr_check(R.msr_order("Fill core") == "The fill pump needs grid power.", "filling needs grid power")
 	R.probe_grid = TRUE
