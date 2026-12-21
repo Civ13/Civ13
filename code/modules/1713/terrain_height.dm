@@ -443,7 +443,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 /proc/terrain_tumble_blocker(turf/T)
 	if (!T || T.density || istype(T, /turf/floor/beach/water))
 		return T
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in storey_contents_at(T, 0))
 		if (istype(S, /obj/structure/window/barrier) || S.throwpass)
 			continue
 		if (S.density || istype(S, /obj/structure/window/classic))

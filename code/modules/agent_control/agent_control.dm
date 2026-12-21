@@ -30,6 +30,7 @@ var/global/list/agent_characters = list()
 	var/rate_window = 0
 	var/rate_count = 0
 	var/mob/agent_proxy/proxy
+	var/scripted = FALSE // an away worker's own steps (faction_away_work.dm): nobody reads their results or logs
 
 /// Returns TRUE when this agent has the given scope or all scopes.
 /datum/agent_identity/proc/has_scope(scope)

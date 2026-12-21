@@ -130,10 +130,10 @@
 
 // Why a mosaic cannot be laid on this tile, or null.
 /// Returns the reason a mosaic cannot be laid on T, or null when the tile is fine.
-/proc/mosaic_tile_refusal(turf/T)
+/proc/mosaic_tile_refusal(turf/T, atom/who = null)
 	if (!istype(T, /turf/floor) || T.density || istype(T, /turf/floor/beach/water) || painting_is_wall_turf(T))
 		return "a mosaic is set into a floor"
-	if (mosaic_covers(T))
+	if (mosaic_covers(T, who))
 		return "a mosaic already lies there"
 	return null
 
@@ -147,7 +147,7 @@
 		to_chat(user, SPAN_WARNING("There is no room for it there."))
 		return FALSE
 	for (var/turf/S in spots)
-		var/why = mosaic_tile_refusal(S)
+		var/why = mosaic_tile_refusal(S, user)
 		if (why)
 			to_chat(user, SPAN_WARNING("It reaches [S == T ? "here" : "a tile to the east or north"]: [why]."))
 			return FALSE
@@ -155,7 +155,7 @@
 	if (!do_after(user, min(150, 30 * C.tiles), T) || QDELETED(C) || C.loc != user)
 		return FALSE
 	for (var/turf/S in spots)
-		if (mosaic_tile_refusal(S))
+		if (mosaic_tile_refusal(S, user))
 			return FALSE
 	var/obj/structure/mosaic_floor/M = new(T)
 	if (!holder.transfer_held_item_to(C, M))
@@ -265,8 +265,8 @@
 	return ..()
 
 // Whether a laid mosaic covers T (from its own tile, up to four tiles away).
-/// Returns TRUE when a laid mosaic already covers turf T.
-/proc/mosaic_covers(turf/T)
+/// Returns TRUE when a laid mosaic already covers turf T, on the storey of who, or on any storey without who.
+/proc/mosaic_covers(turf/T, atom/who = null)
 	if (!T)
 		return FALSE
 	for (var/dx = 0, dx < 5, dx++)
@@ -274,7 +274,7 @@
 			var/turf/from = locate(T.x - dx, T.y - dy, T.z)
 			if (!from)
 				continue
-			for (var/obj/structure/mosaic_floor/M in from)
+			for (var/obj/structure/mosaic_floor/M in (who ? storey_contents(from, who) : from))
 				var/obj/item/canvas/mosaic/C = M.held_canvas()
 				if (C && dx < C.tiles && dy < C.tiles)
 					return TRUE

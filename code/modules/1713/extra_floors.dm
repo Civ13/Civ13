@@ -218,4 +218,4 @@
 // Whether a pelt rug lies on T, for home comfort (home_comfort.dm).
 /// Returns TRUE when a pelt rug covers turf T.
 /proc/pelt_rug_covers(turf/T)
-	return T && (locate(/obj/structure/pelt_rug) in T) ? TRUE : FALSE
+	return T && (locate(/obj/structure/pelt_rug) in T) ? TRUE : FALSE // any storey: a home is surveyed as the whole column

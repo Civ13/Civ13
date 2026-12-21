@@ -945,7 +945,7 @@ class AutopilotTests(unittest.TestCase):
         examine = (ROOT / "code/game/mob/living/carbon/human/examine.dm").read_text(encoding="utf-8")
         self.assertIn("stat != DEAD && !agent_character_for(src))", examine)
         shake = (ROOT / "code/game/mob/living/carbon/carbon.dm").read_text(encoding="utf-8")
-        self.assertIn("if (show_ssd && !client && !teleop && !agent_character_for(src))", shake)
+        self.assertIn("if (show_ssd && ssd_check())", shake)
 
     def test_stalled_server_is_retried_but_actions_are_not_resent(self):
         calls = []

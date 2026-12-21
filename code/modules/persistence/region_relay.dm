@@ -289,6 +289,14 @@
 		next_region_go = world.time + 50
 		region_gateway_choose_character(lobby, text2num(href_list["gateway_character_slot"]))
 		return
+	// Works or Rests while away, for one character or the faction they lead (character_away.dm).
+	if(href_list["gateway_away"])
+		var/mob/new_player/away_lobby = mob
+		if(usr != mob || !istype(away_lobby) || !region_gateway_roster_enabled(src) || next_gateway_tab > world.time)
+			return
+		next_gateway_tab = world.time + 5
+		region_gateway_choose_away(away_lobby, text2num(href_list["gateway_away"]), href_list["works"] == "1", href_list["whose"])
+		return
 	if(href_list["region_go"])
 		if(usr != mob || !shard_group.enabled)
 			return

@@ -391,9 +391,9 @@ var/global/list/postwar_air_conditioners
 
 // Lifts what it can from T. Returns how much it took.
 /// Removes dirt and light mess from turf T. Returns how many items were cleaned.
-/proc/vacuum_turf(turf/T)
+/proc/vacuum_turf(turf/T, atom/who = null)
 	. = 0
-	for (var/obj/effect/decal/cleanable/C in T)
+	for (var/obj/effect/decal/cleanable/C in storey_contents(T, who))
 		if (vacuum_can_lift(C))
 			qdel(C)
 			.++
@@ -435,7 +435,7 @@ var/global/list/postwar_air_conditioners
 	user.visible_message(SPAN_NOTICE("[user] runs \the [src] over \the [T]."))
 	if (!do_after(user, 20, T) || !postwar_socket_near(user))
 		return
-	if (vacuum_turf(T))
+	if (vacuum_turf(T, user))
 		to_chat(user, SPAN_NOTICE("You vacuum the floor clean."))
 
 // ---- vinyl records --------------------------------------------------------------

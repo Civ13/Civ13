@@ -542,7 +542,7 @@
 		var/below = L.storey < 0 ? L.storey : L.storey - 1
 		if (L.storey && below >= lower && below < upper)
 			return FALSE
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: the stairs' storeys are checked in the loop
 		if (!QDELETED(S) && max(S.from_storey, S.storey) > lower && min(S.from_storey, S.storey) < upper && storey_heat_carrier(S) == carrier && ((S.watertight && S.lid_shut) || storey_trapdoor_lid_refusal(S, TRUE)))
 			return FALSE
 	return TRUE

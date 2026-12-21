@@ -145,7 +145,7 @@ var/global/list/car_workshop_prototypes = list()
 			if (!bay_floor(T))
 				blocked++
 				continue
-			for (var/obj/O in T)
+			for (var/obj/O in storey_contents(T, src))
 				if (O.simulated && O.density && O.anchored)
 					blocked++
 					break

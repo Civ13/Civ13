@@ -19,7 +19,7 @@ class HarvestInputs(unittest.TestCase):
     def test_scraper_awards_one_bonus_only_to_new_or_grown_hides(self):
         source = (ROOT/'code/modules/1713/stone_age_arms.dm').read_text(encoding='utf-8')
         proc = source.split('/mob/living/simple_animal/harvest_products(', 1)[1].split('\n\n', 1)[0]
-        self.assertLess(proc.index('hide_stack_amounts(site)'), proc.index('..()'))
+        self.assertLess(proc.index('hide_stack_amounts(site, scraper_user)'), proc.index('..()'))
         self.assertIn('if (!before || !holds_hide_scraper(scraper_user, null))\n\t\treturn', proc)
         self.assertIn('if ((S in before) && S.amount <= before[S])\n\t\t\tcontinue', proc)
         self.assertIn('if (S.amount >= S.max_amount)\n\t\t\tif (!overflow_type)\n\t\t\t\toverflow_type = S.type\n\t\t\tcontinue', proc)

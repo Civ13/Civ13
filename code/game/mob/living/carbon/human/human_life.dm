@@ -688,7 +688,7 @@
 	else if (cold_wetness <= 0 && previous_wetness > 0)
 		to_chat(src, "<span class='notice'>You have dried off completely.</span>")
 
-	loc_temp = canopy_shelter_temperature(exposure_turf, loc_temp)
+	loc_temp = canopy_shelter_temperature(exposure_turf, loc_temp, src)
 	loc_temp = umbrella_shade_temperature(loc_temp)
 	loc_temp = extreme_gear_felt_c(loc_temp) // extreme_weather_gear.dm
 	if (loc_temp < 22)

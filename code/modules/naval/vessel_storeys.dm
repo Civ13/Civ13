@@ -61,7 +61,7 @@
 			for (var/path in spec["spawn"])
 				if (ispath(path, /obj/structure/multiz/ladder))
 					// The top of the ladder from the deck below: one ladder up onto this storey.
-					for (var/obj/structure/multiz/M in G)
+					for (var/obj/structure/multiz/M in G) // any storey: a hull or vehicle carries its whole tile
 						qdel(M)
 					var/obj/structure/loft_stairs/upper_ladder/vessel/up = new(G)
 					up.from_storey = L.storey - 1

@@ -222,7 +222,7 @@ var/global/list/depot_cargo = list()
 	var/area/A = T.loc
 	if (!istype(A) || A.location != AREA_OUTSIDE)
 		return FALSE
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in storey_contents_at(T, 0))
 		if (M.density || istype(M, /obj/covers) || istype(M, /obj/structure))
 			return FALSE
 	return TRUE

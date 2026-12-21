@@ -246,7 +246,7 @@
 
 /// Returns TRUE when ice closes the water's surface over T: no hole cut in it.
 /proc/sea_storey_iced_over(turf/T)
-	return istype(T, /turf/floor/beach/water/ice) && !(locate(/obj/structure/ice_hole) in T)
+	return istype(T, /turf/floor/beach/water/ice) && !(storey_locate_at(/obj/structure/ice_hole, T, 0))
 
 /// Swims all the way up to the surface. forced: the breath ran out. Returns TRUE once there.
 /mob/living/human/proc/sea_storey_surface(forced = FALSE, after_safety_stop = FALSE)
@@ -405,7 +405,7 @@
 	if (!W)
 		return FALSE
 	B.storey_fitting_put(seabed)
-	for (var/mob/living/human/H in T)
+	for (var/mob/living/human/H in T) // any storey: the loop checks loft_floor itself
 		if (H.stat || H.buckled || H.loft_floor || H.seabed_diving_rating())
 			continue
 		H.loft_board(W)

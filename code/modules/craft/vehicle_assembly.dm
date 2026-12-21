@@ -146,27 +146,27 @@
 /datum/vehicle_survey/proc/find_parts()
 	for (var/obj/structure/vehicleparts/frame/F in frames)
 		var/turf/T = get_turf(F)
-		for (var/obj/structure/engine/E in T)
+		for (var/obj/structure/engine/E in T) // any storey: a hull or vehicle carries its whole tile
 			// A traction engine's axis takes a steam engine (traction_engine.dm).
 			if (!engine && (ship || istype(E, /obj/structure/engine/internal) || axis.runs_on_steam()))
 				engine = E
-		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in T)
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in T) // any storey: a hull or vehicle carries its whole tile
 			if (!tank)
 				tank = K
-		for (var/obj/structure/bed/chair/drivers/D in T)
+		for (var/obj/structure/bed/chair/drivers/D in T) // any storey: a hull or vehicle carries its whole tile
 			// A plane is flown from a pilot's seat, whose column climbs and descends.
 			if (istype(axis, /obj/structure/vehicleparts/axis/aircraft) != istype(D, /obj/structure/bed/chair/drivers/aircraft))
 				continue
 			if (!seat && (!D.axis || D.axis == axis))
 				seat = D
-		for (var/obj/structure/turret/built/B in T)
+		for (var/obj/structure/turret/built/B in T) // any storey: a hull or vehicle carries its whole tile
 			turrets += B
-		for (var/obj/structure/vehicleparts/shipwheel/W in T)
+		for (var/obj/structure/vehicleparts/shipwheel/W in T) // any storey: a hull or vehicle carries its whole tile
 			if (!helm && (!W.ship || W.ship == axis))
 				helm = W
 		if (!station)
-			station = locate(/obj/structure/vehicleparts/sub_station) in T
-		for (var/obj/structure/vehicleparts/movement/M in T)
+			station = locate(/obj/structure/vehicleparts/sub_station) in T // any storey: a hull or vehicle carries its whole tile
+		for (var/obj/structure/vehicleparts/movement/M in T) // any storey: a hull or vehicle carries its whole tile
 			if (M.axis && M.axis != axis)
 				continue
 			if (istype(M, /obj/structure/vehicleparts/movement/sail))
@@ -257,12 +257,12 @@
 	for (var/obj/structure/turret/built/B in turrets)
 		var/turf/T = get_turf(B)
 		var/list/need = B.lacking()
-		if (locate(/obj/structure/cannon/modern/tank) in T)
+		if (locate(/obj/structure/cannon/modern/tank) in T) // any storey: a hull or vehicle carries its whole tile
 			need -= "a tank cannon or a machine gun"
-		for (var/obj/item/weapon/gun/projectile/automatic/stationary/G in T)
+		for (var/obj/item/weapon/gun/projectile/automatic/stationary/G in T) // any storey: a hull or vehicle carries its whole tile
 			if (turret_can_take_gun(G))
 				need -= "a tank cannon or a machine gun"
-		for (var/obj/structure/bed/chair/gunner/G in T)
+		for (var/obj/structure/bed/chair/gunner/G in T) // any storey: a hull or vehicle carries its whole tile
 			if (!G.turret)
 				need -= "a gunner's seat"
 		if (need.len)
@@ -349,9 +349,9 @@
 	for (var/obj/structure/turret/built/B in S.turrets)
 		. += B.fit()
 	for (var/obj/structure/vehicleparts/frame/F in S.frames)
-		for (var/obj/structure/lamp/lamp_small/tank/L in get_turf(F))
+		for (var/obj/structure/lamp/lamp_small/tank/L in get_turf(F)) // any storey: a hull or vehicle carries its whole tile
 			L.connection = engine
-		for (var/obj/structure/vehicleparts/license_plate/P in get_turf(F))
+		for (var/obj/structure/vehicleparts/license_plate/P in get_turf(F)) // any storey: a hull or vehicle carries its whole tile
 			if (reg_number == "000")
 				new_number()
 			P.axis = src
@@ -417,7 +417,7 @@
 	if (H && C && C.register && C.register.party && !C.register.is_owner(H))
 		return "it is registered to [party_train_party_name(C.register.party)]"
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/mob/living/L in get_turf(F))
+		for (var/mob/living/L in get_turf(F)) // any storey: a hull or vehicle carries its whole tile
 			if (L.buckled)
 				return "[L] is still seated in it"
 	return null
@@ -446,7 +446,7 @@
 		M.update_icon()
 	masts = list()
 	for (var/obj/O in components)
-		for (var/obj/structure/vehicleparts/shipwheel/W in get_turf(O))
+		for (var/obj/structure/vehicleparts/shipwheel/W in get_turf(O)) // any storey: a hull or vehicle carries its whole tile
 			if (W.ship == src)
 				W.ship = null
 				W.anchored = FALSE

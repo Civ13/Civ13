@@ -66,6 +66,24 @@ var/global/deep_crew_probe_watch = FALSE
 /datum/deep_crew_probe/proc/count_of(list/L)
 	return islist(L) ? L.len : 0
 
+// No client either, so the sight check gives a line-of-sight context its own policy and screen.
+/datum/los_context/deep_crew_probe/New()
+	return
+/datum/los_context/deep_crew_probe/policy_key(tile_anchored = FALSE)
+	return "probe"
+/datum/los_context/deep_crew_probe/viewport_radii()
+	return list(10, 7)
+
+/// Returns, as an assoc list, what aboard her V's body sees now, each at its place from the body's tile.
+/datum/deep_crew_probe/proc/aboard_seen(datum/craft/C, datum/los_context/V)
+	. = list()
+	var/datum/los_snapshot/S = V.capture(TRUE)
+	for (var/atom/movable/A in C.body.aboard())
+		if (istype(A, /atom/movable/lighting_overlay) || A == V.body)
+			continue
+		if (V.decision_snapshot(A, S, "visual") != LOS_DENY)
+			.[A] = TRUE
+
 /datum/deep_crew_probe/proc/weather_running()
 	return sea_motion_on()
 
@@ -87,6 +105,12 @@ var/global/deep_crew_probe_watch = FALSE
 			worst = phase
 	sea_current_phase = worst
 	var/surface_factor = sea_speed_factor(at, C.course_angle(), C.course_water_speed())
+	var/mob/living/human/deep_crew_probe_actor/hand = new(get_turf(L.dive_station()))
+	hand.see_invisible = 101
+	aloft_mark(hand, C)
+	var/datum/los_context/deep_crew_probe/V = new
+	V.body = hand
+	var/list/square = aboard_seen(C, V)
 	deep_crew_probe_watch = TRUE
 	C.set_anchor(FALSE)
 	C.set_speed(VESSEL_SPEED_SLOW)
@@ -96,17 +120,30 @@ var/global/deep_crew_probe_watch = FALSE
 	var/from_y = from.y * 32 + O.oy
 	var/pulses = O.pulses
 	var/began = world.time
-	sleep(600)
+	// What one of her crew sees of her must not change as she glides over the tile lines.
+	var/most_lost = 0
+	var/looks = 0
+	while (world.time < began + 600)
+		sleep(5)
+		var/list/now = aboard_seen(C, V)
+		looks++
+		var/lost = 0
+		for (var/atom/movable/A in square)
+			if (!QDELETED(A) && !now[A])
+				lost++
+		most_lost = max(most_lost, lost)
 	var/turf/upto = C.body.origin()
 	var/minutes = (world.time - began) / 600
 	var/rate = (upto.y * 32 + O.oy - from_y) / 32 / minutes
-	var/list/seen = list("tiles_a_minute" = rate, "expected" = 600 / C.sail_interval(), "surface_set" = worst_set, "surface_factor" = surface_factor, "sea_factor" = C.course_sea_speed(), "pulses" = O.pulses - pulses, "pulse_period" = C.offset_period(), "speed" = C.speed, "refusal" = C.last_refusal)
+	var/list/seen = list("tiles_a_minute" = rate, "expected" = 600 / C.sail_interval(), "surface_set" = worst_set, "surface_factor" = surface_factor, "sea_factor" = C.course_sea_speed(), "pulses" = O.pulses - pulses, "pulse_period" = C.offset_period(), "speed" = C.speed, "refusal" = C.last_refusal, "aboard_seen_square" = square.len, "most_lost_gliding" = most_lost, "looks" = looks)
+	qdel(hand)
 	C.set_speed(VESSEL_SPEED_STOP)
 	C.set_anchor(TRUE)
 	deep_crew_probe_watch = FALSE
 	text2file(json_encode(seen), "pace.json")
 	require(surface_factor < 0.9, "no current set against her: [json_encode(seen)]")
 	require(abs(rate / seen["expected"] - 1) < 0.1, "dived at slow ahead she does not make her pace: [json_encode(seen)]")
+	require(square.len > 100 && !most_lost, "parts of her go out of her crew's sight as she glides: [json_encode(seen)]")
 	return seen
 
 /datum/deep_crew_probe/proc/drive()

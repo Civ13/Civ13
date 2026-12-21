@@ -85,7 +85,7 @@
 /proc/vehicle_deck_at(turf/T)
 	if (!T)
 		return null
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: a deck piece on any storey of the tile
 		if (O.loc == T && vehicle_deck_walkable(O))
 			return O
 	return null
@@ -585,7 +585,7 @@ var/global/list/train_roof_segments = list()
 	var/list/want = list()
 	var/inside = null
 	if (!vehicle_deck && isturf(loc))
-		for (var/obj/O in loc)
+		for (var/obj/O in loc) // any storey: the vehicle frame carries its whole tile
 			inside = train_roof_car_id(O)
 			if (inside)
 				break

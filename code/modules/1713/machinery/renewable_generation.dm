@@ -160,7 +160,7 @@
 		return "Face flowing river water to build [what]."
 	if (T.density || T.iscovered())
 		return "There is no room for [what] there."
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents(T, user))
 		if (A.density)
 			return "There is no room for [what] there."
 	return null

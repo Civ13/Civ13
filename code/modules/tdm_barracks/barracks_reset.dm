@@ -137,7 +137,7 @@
 			var/y = y1 + rows.len - row_index
 			for (var/column = 1 to length(row) / key_len)
 				var/turf/T = locate(x1 + column - 1, y, z)
-				if (!T || (locate(/obj/structure/vehicleparts) in T))
+				if (!T || (locate(/obj/structure/vehicleparts) in T)) // any storey: a vehicle anywhere on the tile
 					continue // a vehicle stands here: the sweep deals with it
 				if (barracks_safe_room_loaded_at(T))
 					continue // somebody's safe room is still loaded: it saves and empties itself
@@ -165,10 +165,10 @@
 		var/list/doomed = list()
 		// A large object (the fountains) is in the contents of every tile it
 		// covers: only its own tile handles it.
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in T) // any storey: a reset clears the whole tile
 			if (!L.client && L.loc == T)
 				doomed += L
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: a reset clears the whole tile
 			if (O.loc == T && barracks_reset_removes(O))
 				doomed += O
 		if (!doomed.len)

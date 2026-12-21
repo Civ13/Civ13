@@ -139,7 +139,7 @@
 	var/turf/T = loc
 	if (!istype(T))
 		return FALSE
-	for (var/obj/structure/vehicle/V in T)
+	for (var/obj/structure/vehicle/V in T) // any storey: a vehicle carries its whole tile
 		if (src in V.ontop)
 			return TRUE
 	for (var/obj/structure/vehicleparts/frame/F in T)

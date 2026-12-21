@@ -70,9 +70,9 @@
 /proc/lift_stop_open(turf/T)
 	if (!T || T.density || trapdoor_shut_at(T))
 		return FALSE
-	if (building_open_turf(T) && ((locate(/obj/covers) in T) || (locate(/obj/structure/castle_trapdoor) in T)))
+	if (building_open_turf(T) && ((locate(/obj/covers) in T) || (locate(/obj/structure/castle_trapdoor) in T))) // any storey: a lift shaft runs through every storey of the tile
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: a lift shaft runs through every storey of the tile
 		if (A.density && !ismob(A))
 			return FALSE
 	return TRUE
@@ -80,7 +80,7 @@
 // A dirt tile can have a real shaft mouth without becoming an open-air turf.
 /// Returns TRUE when the shaft can pass from T to the physical level below.
 /proc/lift_shaft_open(turf/T)
-	if (!T || T.density || trapdoor_shut_at(T) || (locate(/obj/covers) in T) || (locate(/obj/structure/castle_trapdoor) in T))
+	if (!T || T.density || trapdoor_shut_at(T) || (locate(/obj/covers) in T) || (locate(/obj/structure/castle_trapdoor) in T)) // any storey: a lift shaft runs through every storey of the tile
 		return FALSE
 	if (building_open_turf(T))
 		return TRUE
@@ -91,7 +91,7 @@
 	if (!below || below.density || (locate(/obj/roof) in below) || multiz_level_above(below.z) != T.z)
 		return FALSE
 	// Fixed obstructions block the mouth; loose cargo may leave on the lift.
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: a lift shaft runs through every storey of the tile
 		if (A.anchored && A.density && !ismob(A))
 			return FALSE
 	return TRUE
@@ -759,7 +759,7 @@
 			T = z ? lift_turf_on(N, z) : null
 			if (!T)
 				break
-			for (var/obj/structure/lift_platform/candidate in T)
+			for (var/obj/structure/lift_platform/candidate in T) // any storey: a lift shaft runs through every storey of the tile
 				if (here.z in candidate.shaft_levels())
 					return candidate
 			count++
@@ -770,7 +770,7 @@
 			T = z ? lift_turf_on(N, z) : null
 			if (!T)
 				break
-			for (var/obj/structure/lift_platform/candidate in T)
+			for (var/obj/structure/lift_platform/candidate in T) // any storey: a lift shaft runs through every storey of the tile
 				if (here.z in candidate.shaft_levels())
 					return candidate
 			count++
@@ -799,7 +799,7 @@
 		return
 	if (P.drive_kind(P.best_drive()) == LIFT_DRIVE_HAND)
 		user.visible_message(SPAN_NOTICE("[user] rings \the [src]."), SPAN_NOTICE("You ring \the [src]. Whoever rides the lift must wind it here."))
-		for (var/mob/living/M in get_turf(P))
+		for (var/mob/living/M in get_turf(P)) // any storey: riders stand on the platform's tile
 			to_chat(M, SPAN_NOTICE("You hear the lift bell ring at another floor."))
 		return
 	if (P.moving)

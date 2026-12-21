@@ -403,7 +403,7 @@
 	var/turf/T = sheet_cell_turf(P, text2num(at[1]), text2num(at[2]))
 	if (!T)
 		return null
-	for (var/obj/structure/vehicleparts/axis/A in T)
+	for (var/obj/structure/vehicleparts/axis/A in T) // any storey: a hull or vehicle carries its whole tile
 		if (P.kind == "sub" ? istype(A, /obj/structure/vehicleparts/axis/ship/submarine/controls) : A.vehicle_sheet_code == P.code)
 			return A
 	return null
@@ -423,7 +423,7 @@
 		var/list/spec = vehicle_draught_parts[entry[4]]
 		var/turf/T = sheet_cell_turf(P, entry[2], entry[3])
 		var/path = D.part_path(entry[4])
-		var/obj/item/store = T ? locate(path) in T : null
+		var/obj/item/store = T ? locate(path) in T : null // any storey: a hull or vehicle carries its whole tile
 		if (!store)
 			continue
 		var/turf/into = (entry[4] == "J" && seat_turf) ? seat_turf : T

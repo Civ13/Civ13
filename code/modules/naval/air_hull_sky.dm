@@ -164,7 +164,7 @@ var/global/list/sky_air_hulls
 		return "\the [D]"
 	if (balloon_cable_height(D))
 		return "a balloon's cable"
-	for (var/atom/movable/M in D)
+	for (var/atom/movable/M in D) // any storey: the storey is checked in the loop
 		if (M.loc != D || QDELETED(M))
 			continue
 		if (M.aloft_in)

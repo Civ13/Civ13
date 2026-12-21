@@ -397,7 +397,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 			continue
 		var/list/entry = list(F.type, F.wall_code())
 		var/turf/T = get_turf(F)
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: a hull or vehicle carries its whole tile
 			if (O != F && sub_draught_fitting_for(O.type))
 				entry += O.type
 		layout["[col],[row]"] = entry

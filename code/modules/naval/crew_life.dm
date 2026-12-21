@@ -165,7 +165,7 @@
 	. = list()
 	for (var/obj/structure/closet/crate/C in range(1, at))
 		if (C.opened && !storey_out_of_reach(C, at))
-			for (var/obj/item/stack/money/M in get_turf(C))
+			for (var/obj/item/stack/money/M in storey_contents(get_turf(C), C))
 				. |= M
 
 // Splits the money among her crew aboard by the articles and the tally.

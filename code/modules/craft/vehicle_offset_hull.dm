@@ -110,6 +110,25 @@
 	for (var/atom/movable/A in carried)
 		drop(A, TRUE)
 
+// A hull under way is drawn up to half a tile off her tiles, everyone aboard
+// with her. Sight worked out with her walls there and her floor on whole tiles
+// had each wall cover the tiles beside it, and rows of her went black as she
+// glided. For those she carries, sight is worked out as if she lay square.
+/// Returns what the hull under way that carries viewer carries, as thing = list(own x, own y, ...), or null when no hull does.
+/proc/los_deck(mob/viewer)
+	var/datum/vehicle_offset/hull/O = vehicle_offset_riders[viewer]
+	return istype(O) && O.carried[viewer] ? O.carried : null
+
+/// Returns TRUE when A, carried in deck (los_deck), lies over T only because the hull is drawn off her tiles.
+/// A tile's contents list everything whose bounds overlap it, so a gliding wall is also listed on the next tile over.
+/proc/los_deck_overhang(list/deck, atom/movable/A, turf/T)
+	var/list/stand = deck ? deck[A] : null
+	if (!stand || A.loc == T)
+		return FALSE
+	var/left = (A.x - T.x) * 32 + stand[1] + A.bound_x
+	var/bottom = (A.y - T.y) * 32 + stand[2] + A.bound_y
+	return left >= 32 || left + A.bound_width <= 0 || bottom >= 32 || bottom + A.bound_height <= 0
+
 /datum/craft/Destroy()
 	. = ..()
 	if (offset_mover)

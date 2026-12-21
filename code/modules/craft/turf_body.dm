@@ -200,7 +200,7 @@
 			kinds += S.type
 			facings += S.dir
 			var/list/riders = list()
-			for (var/atom/movable/M in S)
+			for (var/atom/movable/M in S) // any storey: a hull or vehicle carries its whole tile
 				if (M.loc != S || QDELETED(M) || !M.craft_cargo() || !takes_along(M))
 					continue
 				riders += M

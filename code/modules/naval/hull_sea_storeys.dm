@@ -205,6 +205,9 @@ var/global/list/sea_dived_hulls
 	for (var/mob/living/human/H in aloft_aboard)
 		if (H.client)
 			H.loft_under_sight_update()
+			// Her parts moved one by one: decide what they see once more, now that all of her is there.
+			H.client.los_dirty = TRUE
+			H.client.reconcile_geometric_los()
 
 // ---- Going down and coming up ----
 

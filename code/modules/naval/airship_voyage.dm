@@ -618,7 +618,7 @@
 		var/turf/T = locate(pivot.x + tile[1], pivot.y + tile[2], pivot.z)
 		if (!air_deck_open(T))
 			return FALSE
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: she arrives with every deck, so the whole tile must be clear
 			if (!QDELETED(M) && M.loc == T && M.craft_cargo() && !region_travel_ignorable(M))
 				return FALSE
 	return TRUE
@@ -786,7 +786,7 @@
 	// Engines that ran when she left start again if they still have fuel.
 	for (var/list/P in R["running"])
 		var/turf/at = locate(pivot.x + P[1], pivot.y + P[2], pivot.z)
-		for (var/obj/structure/engine/internal/engine in at)
+		for (var/obj/structure/engine/internal/engine in at) // any storey: a hull or vehicle carries its whole tile
 			if ((engine in made) && !engine.on && !engine.broken && !engine.fuel_start_refusal())
 				engine.on = TRUE
 				engine.update_icon()
@@ -810,7 +810,7 @@
 		if (!B || !B.placed())
 			continue
 		var/turf/T = locate(B.px, B.py, B.z)
-		var/obj/structure/airship_helm/helm = T ? locate(/obj/structure/airship_helm) in T : null
+		var/obj/structure/airship_helm/helm = T ? locate(/obj/structure/airship_helm) in T : null // any storey: a hull or vehicle carries its whole tile
 		if (!QDELETED(helm) && helm.craft == C && helm.voyage_arrived == flight)
 			return helm
 	return null

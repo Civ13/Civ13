@@ -43,11 +43,11 @@
 // tile takes it into its junction.
 /// Called after a cable is laid. Joins cables at a landing or interconnector station on the tile.
 /obj/structure/cable/proc/cable_laid(mob/user)
-	for (var/obj/structure/cable_landing/L in loc)
+	for (var/obj/structure/cable_landing/L in storey_contents(loc, src))
 		L.join_cables()
 		return
 	// An interconnector station is a landing station too (subsea_interconnector.dm).
-	for (var/obj/structure/civ_generator/interconnector/I in loc)
+	for (var/obj/structure/civ_generator/interconnector/I in storey_contents(loc, src))
 		cable_landing_join(loc)
 		return
 
@@ -103,7 +103,7 @@
 	if (!T)
 		return FALSE
 	var/joined = FALSE
-	for (var/obj/structure/cable/subsea/N in T)
+	for (var/obj/structure/cable/subsea/N in storey_contents(T, src))
 		if (N == src || QDELETED(N))
 			continue
 		if (T == loc && !sea_storey_feed_pair(src, N))
@@ -320,9 +320,9 @@
 	to_chat(H, SPAN_NOTICE("You start unbolting the gland..."))
 	if (!do_after(H, HULL_GLAND_FIT_TIME, src) || QDELETED(src))
 		return
-	for (var/obj/structure/cable/subsea/gland/C in T)
+	for (var/obj/structure/cable/subsea/gland/C in storey_contents(T, src))
 		qdel(C)
-	for (var/obj/structure/data_lan_cable/D in T)
+	for (var/obj/structure/data_lan_cable/D in storey_contents(T, src))
 		new D.coil_type(get_turf(H), 1)
 		qdel(D)
 	new /obj/item/hull_gland(get_turf(H))
@@ -331,7 +331,7 @@
 
 /obj/structure/hull_gland/examine(mob/user)
 	. = ..()
-	var/obj/structure/cable/subsea/gland/C = locate() in loc
+	var/obj/structure/cable/subsea/gland/C = storey_locate(/obj/structure/cable/subsea/gland, loc, src)
 	to_chat(user, C ? "Its cable carries [power_text(C.powerflow)] of supply." : "It has no cable through it.")
 
 // The piece through a gland comes out with the gland, not on its own.
@@ -448,7 +448,7 @@
 
 /// Returns the status board text for this landing station: grid supply, demand and cable breaks.
 /obj/structure/cable_landing/proc/board_text()
-	var/obj/structure/cable/C = locate() in loc
+	var/obj/structure/cable/C = storey_locate(/obj/structure/cable, loc, src)
 	if (!C)
 		return "No cable runs into the station. Use a coil of cable or subsea cable on it."
 	C.rebuild_supply()

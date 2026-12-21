@@ -34,7 +34,7 @@
 		return istype(T, /turf/floor/winter)
 	if (istype(T, /turf/floor/grass) || istype(T, /turf/floor/dirt))
 		return TRUE
-	return locate(/obj/structure/wild) in T
+	return storey_locate_at(/obj/structure/wild, T, 0)
 
 /// Returns the ghillie suit this mob is wearing, or null.
 /mob/living/human/proc/ghillie_suit()

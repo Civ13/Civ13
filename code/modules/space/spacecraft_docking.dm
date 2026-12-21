@@ -53,7 +53,7 @@
 /obj/structure/docking_port/proc/release_refusal()
 	if (!hard_docked())
 		return "nothing is latched to it"
-	var/obj/structure/simple_door/habitat_hatch/mine = locate() in loc
+	var/obj/structure/simple_door/habitat_hatch/mine = storey_locate(/obj/structure/simple_door/habitat_hatch, loc, src)
 	var/obj/structure/simple_door/habitat_hatch/hers = mated_hatch()
 	if ((mine && mine.is_open()) || (hers && hers.is_open()))
 		return "shut both hatches of the collar first"

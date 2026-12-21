@@ -9,7 +9,8 @@
 // (register land and manage plots), "seals" (cut and revoke seals), "mint"
 // (cut coin dies), "justice" (courts), "papers" (citizenship papers, travel
 // passes and border doors), "diplomacy" (treaties) and "works" (unfasten and
-// move the hall, stations, charter and strongbox, faction_fixtures.dm), and
+// move the hall, stations, charter and strongbox, faction_fixtures.dm),
+// "stores" (mark out stockpiles, faction_stockpiles.dm), and
 // the court offices' "warrants", "records" and "advocacy"
 // (faction_court_offices.dm). A
 // faction that has defined no offices has a Treasurer (treasury) and a
@@ -61,7 +62,7 @@ var/global/list/faction_power_labels = list(
 // Every power an office can hold: the ones above and the court offices'
 // (faction_court_offices.dm), which live in a proc so no global grows.
 /proc/faction_power_label_list()
-	return faction_power_labels + justice_office_power_labels()
+	return faction_power_labels + justice_office_power_labels() + list("stores" = "keep the stockpiles")
 
 // --- State -------------------------------------------------------------------
 

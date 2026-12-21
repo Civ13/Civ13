@@ -97,7 +97,7 @@
 		return "a longline needs open deep water"
 	if (!fish_cast_water_open(T))
 		return "that water is covered"
-	if (locate(/obj/structure/buoy/longline) in T)
+	if (storey_locate_at(/obj/structure/buoy/longline, T, 0))
 		return "a line is already set there"
 	if (!within_reach(H, T))
 		return "stand beside the water"

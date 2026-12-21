@@ -184,6 +184,10 @@ var/damage_probe_power = TRUE
 	damage_probe_check(C.sea_dived() && C.course_sea_speed() == 1, "dived, the sea's set and swell leave her pace alone ([C.course_sea_speed()])")
 	var/list/floor = sea_dived_floor_hidden(hand, locate(7, 5, 3), 7)
 	damage_probe_check(floor[locate(7, 5, 3)] && floor[locate(3, 3, 3)] && !floor[locate(8, 5, 3)] && floor.len <= length(C.body.cells()), "her crew do not see the ground under her own tiles, and still see past her side ([floor.len] tiles)")
+	// A gliding wall is listed on the next tile over as well: it hides things from its own tile only.
+	var/list/deck = list()
+	deck[hand] = list(0, 0)
+	damage_probe_check(los_deck_overhang(deck, hand, locate(7, 6, 3)) && !los_deck_overhang(deck, hand, locate(7, 5, 3)) && !los_deck_overhang(null, hand, locate(7, 6, 3)), "what a gliding hull carries blocks sight from its own tile only")
 	damage_probe_check(hand.sea_lockout_cross(locate(7, 5, 3), locate(8, 5, 3)) && hand.loc == locate(8, 5, 3) && istype(hand.loft_floor, /obj/structure/loft/sea_water) && hand.loft_floor.storey == -1 && !hand.aloft_in, "a sealed diver goes out through it into the water at her depth")
 	damage_probe_check(hand.sea_lockout_cross(locate(8, 5, 3), locate(7, 5, 3)) && hand.loc == locate(7, 5, 3) && !hand.loft_floor && hand.aloft_in == C, "and swims back in")
 	// A diver outside welds a breach from the water.

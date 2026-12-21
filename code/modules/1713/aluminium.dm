@@ -102,10 +102,10 @@
 	return 6
 
 // Puts amount of stack_type on T, topping up a stack already there.
-/proc/aluminium_works_output(turf/T, stack_type, amount = 1)
+/proc/aluminium_works_output(turf/T, stack_type, amount = 1, atom/who = null)
 	if (!T || amount <= 0)
 		return null
-	for (var/obj/item/stack/S in T)
+	for (var/obj/item/stack/S in storey_contents(T, who))
 		if (S.type == stack_type && S.amount + amount <= S.max_amount)
 			S.amount += amount
 			S.update_icon()
@@ -229,7 +229,7 @@
 			reagents.remove_reagent(id, take)
 			need -= take
 	var/turf/T = get_turf(src)
-	aluminium_works_output(T, /obj/item/stack/ore/alumina)
+	aluminium_works_output(T, /obj/item/stack/ore/alumina, who = src)
 	alumina_made++
 	if (alumina_made % DIGESTER_RED_MUD_EVERY == 0 && !(storey_locate(/obj/effect/decal/cleanable/red_mud, T, src)))
 		new /obj/effect/decal/cleanable/red_mud(T)
@@ -298,7 +298,7 @@
 	if (anode_wear <= 0)
 		carbon--
 	anode_wear = (anode_wear + 1) % REDUCTION_CARBON_EVERY
-	aluminium_works_output(get_turf(src), /obj/item/stack/material/aluminium)
+	aluminium_works_output(get_turf(src), /obj/item/stack/material/aluminium, who = src)
 
 /// Returns TRUE when item W is a carbon source such as coal or charcoal.
 /obj/structure/aluminium_works/reduction_pot/proc/is_carbon(obj/item/W)
