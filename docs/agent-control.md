@@ -1442,6 +1442,9 @@ host acceptance require separate authorization and verification.
 `faction_away_work.dm` reuses the disconnect needs planner below for faction members who chose Work
 (`character_away.dm`). It needs no agent, host setting or Discord link, and gives way to every other
 controller: a returning player, a disconnect lease, an inactive-slot job or an agent handover.
+Their jobs are hauling, farming marked fields and felling marked woodlots (`faction_away_jobs.dm`). The
+faction's work details (`faction_work_details.dm`) say which members do each; ask
+`map.faction_job_allowed(faction, job, owner)`.
 
 #### Short-term disconnect protection
 
