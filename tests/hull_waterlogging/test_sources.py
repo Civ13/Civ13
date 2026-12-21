@@ -40,7 +40,7 @@ class Waterlogging(unittest.TestCase):
         self.assertIn('L.bay_capacity(bay)', exposure)
         self.assertIn('T.z == B.upper_z() || T.z == B.top_z()', exposure)
         step = proc(DRIVES, '/proc/step_waterlogged_engines()')
-        self.assertIn('(!water && !depth_disabled)', step)
+        self.assertIn('(!water && !length(storey_water) && !depth_disabled)', step)
         self.assertIn('ship_engine_wet(E, src)', step)
 
     def test_wrench_service_and_launch_paths_fail_closed(self):
