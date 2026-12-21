@@ -1926,6 +1926,7 @@
 #include "code\modules\craft\deck_berth.dm"
 #include "code\modules\craft\design_balance.dm"
 #include "code\modules\craft\design_checks.dm"
+#include "code\modules\craft\design_marks.dm"
 #include "code\modules\craft\designer_sessions.dm"
 #include "code\modules\craft\glide.dm"
 #include "code\modules\craft\plane_pool.dm"

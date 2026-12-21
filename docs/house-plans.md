@@ -14,7 +14,8 @@ regret.
 ## The plan
 
 - 20 by 20 tiles a storey, north to the top; 6 storeys.
-- A tile of a storey holds one floor, one piece and one roofing.
+- A tile of a storey holds one floor, one roofing, and either a piece or one
+  piece of furniture.
 - Pieces: timber wall, stone wall, concrete wall, door, timber window, stone
   window, roof support, stone pillar, concrete pillar, stairs, ladder, and the
   braces: buttress, flying buttress, stone corbel, wooden corbel.
@@ -22,6 +23,11 @@ regret.
   foundation.
 - Roofing: thatch, wood, clay tile, concrete, glass. A roof is the floor of the
   storey above, as in the game.
+- Furniture (`house_plan_furniture()`): 17 kinds, from tables and beds to
+  stoves, chimneys and sinks. It holds nothing up. The plan counts its
+  materials, pegs ask for it last, and tracing reads it back. A kind stands for
+  its class (`accept`, less `not`): any table answers a table's peg. No facing
+  is kept.
 - Up to 12 notes of 80 plain characters, each pinned to a tile.
 - A cellar (storey 0) under the ground floor: see below.
 
@@ -88,7 +94,8 @@ hall whose middle only a flying buttress reaches.
 The last field is optional: the storeys (2 to 6) laid as lofts, ascending.
 
 Each run is `count` tiles eastwards holding the same three keys (floor, piece,
-roof; `-` for none). A note's spaces are underscores. Pasting works on any
+roof; `-` for none), with a fourth for furniture only where there is some, so a
+plan without furniture has the code it always had. A note's spaces are underscores. Pasting works on any
 ship's draught, like the other kinds (`draught_kinds`).
 
 ## Checks (kind `house_plan`)
@@ -111,7 +118,8 @@ plus anything upstairs drawn over a tile with no roof below it, and a blank shee
 Warnings are things the game allows: stairs or a ladder roofed over or coming
 up beside no floor, a storey nothing leads up to or tiles cut off from its
 stairs, ground-floor tiles walled in with no door, tiles inside the walls with
-no roof over them on any storey, a plan with no roof at all.
+no roof over them on any storey, a plan with no roof at all, tiles that solid
+furniture shuts off, furniture with no clear tile beside it to use it from.
 
 Notes are advice: roofed tiles not closed in by walls, windows and doors;
 stone walls on soft ground in a two-storey house (a third storey would need a
@@ -128,7 +136,10 @@ case and none has been seen.
 
 ## The window
 
-One storey at a time, drawn with plan symbols on a canvas. The storey buttons
+One storey at a time, drawn with plan symbols on a canvas. The palette shows
+one group at a time: walls, floors and roofs, or furniture. Small markers show
+what matters about a part; the only kind so far is "blocks the way". They come
+from `craft/design_marks.dm`, which other planner windows can use too. The storey buttons
 show which storeys hold something and which have a fault. Upstairs the pieces
 of the storey below show through faintly and the opening over stairs or a
 ladder is marked. "Drag a box" draws a room's outline with walls and fills with
