@@ -246,6 +246,8 @@
 			if (stoop_from && loc == user && ishuman(user))
 				var/mob/living/human/stooper = user
 				stooper.body_motion_stoop(stoop_from)
+				haul_from = stoop_from // faction_work_orders.dm
+				haul_from_storey = storey_of(stooper)
 		else
 			if (!isturf(src.loc))
 				if (hasorgans(user))

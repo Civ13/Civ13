@@ -98,6 +98,7 @@
 	faction_orders_seen = null
 	faction_order_rock = null
 	faction_wood_plan = null
+	clear_faction_haul() // inactive_faction_haul.dm
 
 /datum/agent_character/inactive_slot/proc/work_order_wait(generation, delay, reason)
 	if (generation != queue_generation || !still_registered())
@@ -122,6 +123,10 @@
 	if (generation != queue_generation || action != "complete_work_orders" || !current())
 		return
 	var/mob/living/human/H = body
+	// The leader's Members rest choice (character_away.dm) stops board work too.
+	if (!map.faction_away_works(H.civilization))
+		work_order_wait(generation, FACTION_WORK_RETRY, "The faction's leader has members rest while away.")
+		return
 	if (!work_order_survival_ready())
 		work_order_wait(generation, FACTION_WORK_RETRY, "Paused for health, hunger, thirst or safe movement.")
 		return
@@ -138,12 +143,18 @@
 				faction_order_board = B
 				break
 	if (!B)
+		clear_faction_haul()
 		work_order_wait(generation, FACTION_WORK_RETRY, "No faction work board in sight.")
+		return
+	if (faction_haul_item)
+		advance_faction_haul(generation)
 		return
 	var/list/orders = B.work_orders_read(H)
 	if (islist(orders))
 		faction_orders_seen = orders
 		if (orders.len && !B.work_order_delivery_space())
+			if (start_faction_haul(generation)) // stockpiles need no room at the board
+				return
 			work_order_wait(generation, FACTION_WORK_RETRY, "The faction work board needs room for deliveries.")
 			return
 		if (faction_wood_plan)
@@ -179,6 +190,8 @@
 	var/list/selected = work_order_choose(H, faction_orders_seen, flint, wood)
 	if (!selected)
 		faction_order_rock = null
+		if (start_faction_haul(generation))
+			return
 		work_order_wait(generation, FACTION_WORK_RETRY, "No feasible order. Check held goods, free hands, reachable resources, and tools or research.")
 		return
 	var/obj/item/I = work_order_held(H, selected["item"])
