@@ -314,8 +314,9 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		for (var/obj/structure/vehicleparts/movement/sail/S in A)
 			S.sun_mast_shadow_update()
 
-/// While A is drawn swinging round for time: a mast's shadow, which cannot swing with it, is taken off until the swing ends.
-/proc/vehicle_tilt_swinging(atom/movable/A, time)
+/// While A is drawn swinging round for time in steps pieces, its picture turned back by spin degrees at first: a mast's shadow is
+/// drawn swinging with it (naval/sea_shadows.dm, sun_mast_shadow_swing()).
+/proc/vehicle_tilt_swinging(atom/movable/A, time, steps = 1, spin = 0)
 	var/list/masts = null
 	if (istype(A, /obj/structure/vehicleparts/movement/sail))
 		masts = list(A)
@@ -323,11 +324,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		for (var/obj/structure/vehicleparts/movement/sail/S in A)
 			LAZYADD(masts, S)
 	for (var/obj/structure/vehicleparts/movement/sail/S in masts)
-		// Held off for the whole swing: a redraw of her lean meanwhile must not put it back turning with the mast.
-		S.sun_shadow_swing_until = max(S.sun_shadow_swing_until, world.time + time)
-		if (!S.sun_shadow_shown)
-			continue
-		S.sun_mast_shadow_clear()
+		S.sun_mast_shadow_swing(time, steps, spin)
 		addtimer(CALLBACK(S, TYPE_PROC_REF(/obj/structure/vehicleparts/movement/sail, sun_mast_shadow_update)), time + world.tick_lag)
 
 /// After a thing taken off the deck got its own transform back: an item picked up mid-tilt was put in its slot turned, so its slot scale is laid again.

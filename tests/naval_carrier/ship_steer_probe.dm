@@ -299,19 +299,35 @@ var/naval_runtime_error = FALSE
 		masts_seen++
 		if (!isnull(turn_swing_uprights[M]))
 			masts_kept++
-	// Her mast's sun shadow cannot swing with the mast: none is drawn until the swing ends, even when her lean is redrawn meanwhile.
+	// Her mast's sun shadow is drawn through the swing, on a copy of its own that turns with the mast, and a redraw of her lean meanwhile leaves it.
 	var/had_sun = sun_tree_angles
 	sun_tree_angles = list(90, 20)
 	var/shadows_mid = 0
+	var/shadows_own = 0
+	var/shadows_kept = 0
 	for (var/obj/structure/vehicleparts/movement/sail/SM in S.masts)
-		vehicle_tilt_turned(SM)
-		if (SM.sun_shadow_shown)
+		vehicle_tilt_swinging(SM, 20, 3, 90)
+		var/obj/effect/sun_tree_shadow/swinging = SM.sun_shadow_shown
+		if (swinging)
 			shadows_mid++
+			if (SM.sun_shadow_swinging && swinging != SM.sun_mast_shadow_want(SM.sun_shadow_drawer()))
+				shadows_own++
+		vehicle_tilt_turned(SM)
+		if (swinging && SM.sun_shadow_shown == swinging)
+			shadows_kept++
 	var/swing_wait = 0
 	for (var/obj/structure/vehicleparts/movement/sail/SM in S.masts)
 		swing_wait = max(swing_wait, SM.sun_shadow_swing_until - world.time)
+	naval_check(masts_seen && shadows_mid == masts_seen && shadows_own == shadows_mid && shadows_kept == shadows_mid && swing_wait > 0, "her mast shadows stay drawn through the swing, each turning on its own copy, and a lean redraw leaves them ([shadows_mid] shown, [shadows_own] own, [shadows_kept] kept of [masts_seen], held [swing_wait] ds)")
+	// When the swing ends the shared shadow comes back at once, with no fade from nothing.
+	var/faded_back = 0
+	for (var/obj/structure/vehicleparts/movement/sail/SM in S.masts)
+		SM.sun_shadow_swing_until = world.time
+		SM.sun_mast_shadow_update()
+		if (!SM.sun_shadow_shown || SM.sun_shadow_swinging || SM.sun_shadow_shown.alpha == 0)
+			faded_back++
 	sun_tree_angles = had_sun
-	naval_check(masts_seen && !shadows_mid && swing_wait > 0, "no mast shadow is drawn turning with the mast while she swings ([shadows_mid] shown, held [swing_wait] ds)")
+	naval_check(masts_seen && !faded_back, "after the swing each mast shows its usual shadow at full strength ([faded_back] not)")
 	// A step he takes while she swings him round is drawn alongside the swing: replacing it would show him at once where the turn left him, tiles from where he is drawn.
 	naval_check(lookout.own_step_animate_flags() == ANIMATION_PARALLEL && lookout.craft_drawn_until > world.time, "a lookout's own step drawing runs alongside her swing instead of cutting it off ([lookout.own_step_animate_flags()], [lookout.craft_drawn_until - world.time] ds left)")
 	naval_check(masts_seen && !masts_kept, "on a view turning with her, her mast turns with her floor and is not held upright ([masts_kept] of [masts_seen] held)")
