@@ -149,6 +149,23 @@ walls, wall tiles included, and leaves the tile over stairs and ladders open.
 below on this one; a door becomes a window. Clicking a check rings its tiles
 and steps to its storey.
 
+## Ready rooms
+
+"Plan a room" in the window (or "Plan a room on the sheet" on a blank sheet)
+draws a furnished room or two-storey house from a few picks: what it is for,
+its size, the way the door faces, timber or stone walls, and wooden furniture
+only (a campfire for the stove, shelves for the racks). The room replaces the
+drawing until "Cancel"; "Use this room" keeps it, as one step to undo.
+
+`code/game/objects/room_plans.json` holds 176 drawings, 4 for each kind and
+size, all with the door to the south. `room_plan()` in `room_plans.dm` turns,
+mirrors and swaps parts to make the rest. The file is made by byond-devtools
+(`node scripts/house-catalogue.js --out room_plans.json`); do not edit it by
+hand. The probe reads every layout with this planner's checks and fails on any
+error or warning, so run it after replacing the file.
+
+## Talking to the server
+
 Every change is sent to the server in parts, read as a design code and
 answered with the figures and the checks, so the window never disagrees with
 the sheet.
