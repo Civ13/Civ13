@@ -490,6 +490,7 @@ var/global/list/deep_crew_sub_markers
 	no_time_of_day_cycle = TRUE
 	gamemode_vote = FALSE
 	part_families = list("hull_guns", "sea_hunters")
+	sea_seabed_floor = -11 // her jobs lie within her open-water rating; only the authored trench goes deeper
 	mission_start_message = "<font size=4>Your submarine lies at the outpost. Take jobs from the mission boards, work them in the deep and bring her home.</font>"
 	// Balance settings. Times are in deciseconds like the rest of the map code.
 	var/round_duration = 90 MINUTES
