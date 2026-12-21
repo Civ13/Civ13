@@ -173,8 +173,72 @@
 		dir = want
 	// Shadows lie on the map, not the screen: a turned view is sent them turned with it (1713/sun_shadows.dm).
 	sun_shadow_turn_update()
+	turned_ground_update()
 	// After the new rotation: the map turns about where the rider is drawn on the screen as it now stands.
 	sea_map_turn_update()
+
+// ---- Ground in a turned view ----
+// client.dir turns where every tile is drawn but not the pictures on them, so ground joined to its neighbours by pictures laid along a
+// tile's sides (grass, sand and shore edges, floor_icon.dm) showed each edge on the wrong side once the view turned: square holes and
+// stray strips along a shore (spin video, 2026-12-21). A turned view is sent, for each joined floor around it, the same tile's picture
+// turned with the view: a square tile turned about its middle lies just as the world does.
+/client/var/tmp/turned_ground_dir = NORTH // the turn the pictures sent were made for
+/client/var/tmp/turf/turned_ground_at = null // where they were sent from
+/client/var/tmp/list/turned_ground_images = null // lazy: floor = list(image, the floor's appearance it was made from)
+
+/// Sends this client, while its map is turned, the joined floors around its eye drawn turned with the view; takes them back once it is north-up.
+/client/proc/turned_ground_update()
+	var/turf/at = get_turf(eye)
+	if (dir == turned_ground_dir && at == turned_ground_at)
+		return
+	if (dir != turned_ground_dir)
+		turned_ground_clear()
+	turned_ground_dir = dir
+	turned_ground_at = at
+	if (dir == NORTH || !at)
+		turned_ground_clear()
+		return
+	var/matrix/T = matrix()
+	T.Turn(-dir2angle(dir))
+	var/list/size = getviewsize(view)
+	var/reach = round(max(size[1], size[2]) / 2) + 2
+	var/list/kept = list()
+	for (var/turf/floor/F in range(reach, at))
+		if (!length(F.overlays))
+			continue
+		var/list/had = turned_ground_images ? turned_ground_images[F] : null
+		if (had && had[2] == F.appearance)
+			kept[F] = had
+			continue
+		if (had)
+			images -= had[1]
+		var/image/I = turned_ground_image(F, T)
+		images += I
+		kept[F] = list(I, F.appearance)
+	if (turned_ground_images)
+		for (var/turf/floor/F in turned_ground_images)
+			if (!kept[F])
+				var/list/had = turned_ground_images[F]
+				images -= had[1]
+	turned_ground_images = length(kept) ? kept : null
+
+/// Returns floor F's picture drawn turned by T, in place of F for whoever is sent it.
+/proc/turned_ground_image(turf/floor/F, matrix/T)
+	var/image/I = new
+	I.appearance = F.appearance
+	I.transform = T
+	I.override = TRUE
+	I.loc = F
+	return I
+
+/// Takes every turned floor picture off this client.
+/client/proc/turned_ground_clear()
+	if (turned_ground_images)
+		for (var/turf/floor/F in turned_ground_images)
+			var/list/had = turned_ground_images[F]
+			images -= had[1]
+	turned_ground_images = null
+	turned_ground_at = null
 
 /// Lets go of everything M's held movement keys are doing (walking, turret rotation, a drone's flight): when the view turns, their release would no longer match the turned axes.
 /proc/camera_align_let_go(mob/M)
