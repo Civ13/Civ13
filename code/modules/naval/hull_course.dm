@@ -43,6 +43,7 @@
 	var/tmp/list/course_drawn_set = null // Atom = list(pixel_x, pixel_y) it was left at (vehicle_tilt_shift).
 	var/tmp/course_swing_until = 0 // world.time her quarter turn's swing (craft/turn_swing.dm) is drawn until; no course tilt is drawn over it.
 	var/tmp/course_tilt = 0
+	var/tmp/course_held_told = null // Why she last could not come about, once told to her crew.
 
 /// Returns TRUE when this craft can sail on a free course: a built sea hull.
 /datum/craft/proc/course_free()
@@ -116,6 +117,11 @@
 		course_float = course
 		if (order_turn(newdir, TRUE))
 			crew_message(SPAN_NOTICE("She swings round to bring her bow to the [dir2text(newdir)]. Stand clear."))
+			course_held_told = null
+		else if (course_held_told != last_refusal)
+			// Told once for each reason, so the helm knows why she holds 45 degrees off her bow.
+			course_held_told = last_refusal
+			crew_message(SPAN_WARNING("She cannot come about to the [dir2text(newdir)] here: [last_refusal]. She turns halfway and holds there until she has room."))
 	if (course == facing && !isnum(steer_to) && !rudder)
 		course = null
 		course_float = null
@@ -263,7 +269,9 @@
 	// The swing of a quarter turn animates her floors and offsets itself; drawing over it would cut it short mid-arc.
 	if (world.time < course_swing_until)
 		return
-	if (!body || !isnum(course))
+	// Dived, her crew see her through the sight lines of her own compartments, which run on whole tiles:
+	// turned, her planks slid in and out of those lines and she was drawn in broken pieces (naval/hull_sea_storeys.dm).
+	if (!body || !isnum(course) || sea_dived())
 		course_draw(0)
 		return
 	course_draw(round(orbit_heading_delta(dir2angle(body.heading()) || 0, course) * HULL_COURSE_TILT, 1))
