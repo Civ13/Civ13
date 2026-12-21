@@ -28,8 +28,7 @@
 #include <windows.h>
 #include <winhttp.h>
 
-#define DISCORDPP_IMPLEMENTATION
-#include "discordpp.h"
+#include "voice_sdk.hpp"
 
 #include "region_voice.hpp"
 #include "team_chat.hpp"
@@ -57,7 +56,7 @@ using namespace civ13::voice::region;
 
 namespace {
 
-enum class Exit : int { closed = 0, arguments = 2, token_failed = 4, game_gone = 7 };
+enum class Exit : int { closed = 0, arguments = 2, token_failed = 4, game_gone = 7, sdk_missing = 8 };
 
 int64_t now_ms() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -255,13 +254,13 @@ private:
 
 // ---------------------------------------------------------------- Discord
 struct Voice {
-  std::shared_ptr<discordpp::Client> client;
+  std::unique_ptr<sdk::Client> client;
   bool ready = false;
   bool connecting = false;
   std::string server;
   uint64_t me = 0;
   struct ActiveCall {
-    discordpp::Call call;
+    sdk::Call call;
     CallMixState mix;
   };
   std::map<uint64_t, ActiveCall> calls; // one mixer per SDK call
@@ -271,21 +270,21 @@ struct Voice {
     me = token.user;
     client->SetApplicationId(token.application);
     connecting = true;
-    client->UpdateToken(discordpp::AuthorizationTokenType::Bearer, token.access_token,
-                        [this](discordpp::ClientResult result) {
-                          if (result.Successful()) client->Connect();
-                          else {
-                            connecting = false;
-                            std::cout << "Voice sign-in failed: " << result.Error() << "\n";
-                          }
-                        });
+    client->UpdateToken(token.access_token, [this](bool ok, std::string error) {
+      if (ok) client->Connect();
+      else {
+        connecting = false;
+        std::cout << "Voice sign-in failed: " << error << "\n";
+      }
+    });
   }
 
   void start_call(uint64_t lobby, LobbyKind kind, const std::string &team) {
-    auto call = client->StartCall(lobby);
-    if (!call) call = client->GetCall(lobby);
-    if (!call) return;
-    call.SetAudioMode(discordpp::AudioModeType::MODE_PTT);
+    auto started = client->StartCall(lobby);
+    if (!started) started = client->GetCall(lobby);
+    if (!started) return;
+    sdk::Call call = std::move(*started);
+    call.SetAudioModePTT();
     call.SetPTTReleaseDelay(20);
     CallMixState mix{kind, kind == LobbyKind::team ? team : std::string{}};
     mix.initialize(call);
@@ -297,7 +296,7 @@ struct Voice {
     auto found = calls.find(lobby);
     if (found == calls.end()) return;
     found->second.mix.close(found->second.call);
-    client->EndCall(lobby, [] {});
+    client->EndCall(lobby);
     calls.erase(found);
   }
 
@@ -307,11 +306,9 @@ struct Voice {
     if (!ready) return;
     std::map<uint64_t, LobbyKind> wanted;
     for (uint64_t lobby : client->GetLobbyIds()) {
-      auto handle = client->GetLobbyHandle(lobby);
-      if (!handle) continue;
-      const auto metadata = handle->Metadata();
-      const std::map<std::string, std::string> fields(metadata.begin(), metadata.end());
-      const LobbyKind kind = lobby_kind(fields, server, team);
+      const auto fields = client->LobbyMetadata(lobby);
+      if (!fields) continue;
+      const LobbyKind kind = lobby_kind(*fields, server, team);
       if (kind != LobbyKind::none) wanted[lobby] = kind;
     }
     for (auto it = calls.begin(); it != calls.end();) {
@@ -402,25 +399,31 @@ int main(int argc, char **argv) {
   SetConsoleCtrlHandler(on_console_control, TRUE);
   HANDLE watched = args->watch_pid ? OpenProcess(SYNCHRONIZE, FALSE, args->watch_pid) : nullptr;
 
+  // The SDK runtime ships beside this app (discord_partner_sdk.dll); it is
+  // loaded at run time so the app builds without any vendor file.
+  const sdk::Api *api = sdk::load();
+  if (!api) {
+    std::cerr << "Voice chat needs discord_partner_sdk.dll beside civ13-voice.exe.\n";
+    if (watched) CloseHandle(watched);
+    WSACleanup();
+    return static_cast<int>(Exit::sdk_missing);
+  }
   Voice voice;
-  voice.client = std::make_shared<discordpp::Client>();
-  voice.client->AddLogCallback(
-      [](std::string message, discordpp::LoggingSeverity) { std::cerr << "[discord] " << message << "\n"; },
-      discordpp::LoggingSeverity::Warning);
-  voice.client->SetStatusChangedCallback(
-      [&voice](discordpp::Client::Status status, discordpp::Client::Error error, int32_t) {
-        voice.ready = status == discordpp::Client::Status::Ready;
-        if (status == discordpp::Client::Status::Ready) {
-          voice.connecting = false;
-          std::cout << "Voice connected.\n";
-        } else if (status == discordpp::Client::Status::Disconnected) {
-          voice.connecting = false;
-          voice.close_microphones();
-          voice.calls.clear();
-          if (error != discordpp::Client::Error::None)
-            std::cout << "Voice disconnected: " << discordpp::Client::ErrorToString(error) << "\n";
-        }
-      });
+  voice.client = std::make_unique<sdk::Client>(*api);
+  voice.client->AddLogCallback([](std::string message) { std::cerr << "[discord] " << message << "\n"; });
+  voice.client->SetStatusChangedCallback([&voice](int status, int error) {
+    voice.ready = status == Discord_Client_Status_Ready;
+    if (status == Discord_Client_Status_Ready) {
+      voice.connecting = false;
+      std::cout << "Voice connected.\n";
+    } else if (status == Discord_Client_Status_Disconnected) {
+      voice.connecting = false;
+      voice.close_microphones();
+      voice.calls.clear();
+      if (error != Discord_Client_Error_None)
+        std::cout << "Voice disconnected: " << voice.client->ErrorToString(error) << "\n";
+    }
+  });
   bool token_wanted = true;
   voice.client->SetTokenExpirationCallback([&token_wanted]() { token_wanted = true; });
 
@@ -431,25 +434,20 @@ int main(int argc, char **argv) {
   if (args->chat) {
     team_chat = std::make_unique<chat::Session>(chat_out, [&voice](uint64_t lobby, const std::string &text,
                                                                    chat::Session::Done done) {
-      voice.client->SendLobbyMessage(lobby, text, [done](discordpp::ClientResult result, uint64_t) {
-        done(result.Successful());
-      });
+      voice.client->SendLobbyMessage(lobby, text, [done](bool ok) { done(ok); });
     });
     voice.client->SetMessageCreatedCallback([&voice, &team_chat](uint64_t id) {
-      auto message = voice.client->GetMessageHandle(id);
-      if (!message || !team_chat) return;
-      auto lobby = message->Lobby();
-      if (!lobby) return;
+      if (!team_chat) return;
+      auto message = voice.client->GetMessage(id);
+      if (!message || !message->lobby) return;
       chat::Line line;
-      line.sent_ms = message->SentTimestamp();
-      line.text = message->Content();
-      line.own = message->AuthorId() == voice.me;
-      const auto metadata = message->Metadata();
-      auto origin = metadata.find("civ13_origin");
-      line.from_game = origin != metadata.end() && origin->second == "game";
-      if (auto extra = message->AdditionalName(); extra && !extra->empty()) line.name = *extra;
-      else if (auto author = message->Author()) line.name = author->DisplayName();
-      team_chat->message(lobby->Id(), line);
+      line.sent_ms = message->sent_ms;
+      line.text = std::move(message->content);
+      line.own = message->author == voice.me;
+      auto origin = message->metadata.find("civ13_origin");
+      line.from_game = origin != message->metadata.end() && origin->second == "game";
+      line.name = std::move(message->name);
+      team_chat->message(message->lobby, line);
     });
     commands.start();
   }
@@ -463,7 +461,7 @@ int main(int argc, char **argv) {
   int exit_code = static_cast<int>(Exit::closed);
 
   while (!quit_requested) {
-    discordpp::RunCallbacks();
+    api->RunCallbacks();
     const int64_t now = now_ms();
     if (watched && WaitForSingleObject(watched, 0) == WAIT_OBJECT_0) break; // the game closed
     auto [state, at] = game.latest();
@@ -495,8 +493,7 @@ int main(int argc, char **argv) {
           signed_in = true;
           voice.connect(*token);
         } else {
-          voice.client->UpdateToken(discordpp::AuthorizationTokenType::Bearer, token->access_token,
-                                    [](discordpp::ClientResult) {});
+          voice.client->UpdateToken(token->access_token, [](bool, std::string) {});
         }
       } else {
         next_fetch = now + fetch_delay;
@@ -518,7 +515,7 @@ int main(int argc, char **argv) {
   voice.close_microphones();
   voice.client->Disconnect();
   for (int i = 0; i < 30; ++i) {
-    discordpp::RunCallbacks();
+    api->RunCallbacks();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
   voice.calls.clear();

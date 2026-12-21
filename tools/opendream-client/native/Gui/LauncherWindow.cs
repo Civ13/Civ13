@@ -90,6 +90,9 @@ internal sealed partial class LauncherWindow : Form {
     // One-click Social SDK companion: installs civ13-social.zip from this launcher's release and turns on sdk_presence.
     private readonly CheckBox joinButtonBox = new() { Text = "Show Join button on Discord", AutoSize = true, Visible = false, Margin = new Padding(0, 1, 14, 0) };
     private bool companionBusy;
+    // The voice app (VoiceInstaller.cs): installed from this launcher's release and kept in step with it.
+    private readonly CheckBox voiceBox = new() { Text = "Voice chat", AutoSize = true, Visible = false, Margin = new Padding(0, 1, 14, 0) };
+    private bool voiceBusy;
     // Friends and messages through the Social SDK companion; shown only when it declares them.
     private readonly LinkLabel friendsLink = new() { Text = "Friends", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
     private FriendsDialog? friendsDialog;
@@ -300,6 +303,8 @@ internal sealed partial class LauncherWindow : Form {
         tools.Controls.Add(discordBox);
         joinButtonBox.CheckedChanged += async (_, _) => await SetCompanion(joinButtonBox.Checked);
         tools.Controls.Add(joinButtonBox);
+        voiceBox.CheckedChanged += async (_, _) => await SetVoice(voiceBox.Checked);
+        tools.Controls.Add(voiceBox);
         friendsLink.LinkClicked += (_, _) => ShowFriends();
         tools.Controls.Add(friendsLink);
         teamChatLink.LinkClicked += (_, _) => ShowTeamChat();
@@ -618,6 +623,13 @@ internal sealed partial class LauncherWindow : Form {
             StartPhonePanel(host);
             StartViewPictures(host);
             if (host.Control != null || host.Bot != null) _ = CheckAllUpdates();
+        }
+        if (OperatingSystem.IsWindows()) {
+            voiceBusy = true; // Showing the saved state is not a click.
+            voiceBox.Checked = VoiceChat.Installed() != null;
+            voiceBusy = false;
+            voiceBox.Visible = true;
+            _ = UpdateVoice();
         }
         presenceSettings = PresenceSettings.Load(root);
         if (presenceSettings.ApplicationId != null) {
@@ -1910,6 +1922,69 @@ internal sealed partial class LauncherWindow : Form {
         // So may one region finishing while others still work.
         if (settled || (!locked && busyRegions.Count < lastBusyRegions)) _ = CheckAllUpdates();
         lastBusyRegions = busyRegions.Count;
+    }
+
+    private static string LauncherVersion() {
+        var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version!;
+        return $"{v.Major}.{v.Minor}.{v.Build}";
+    }
+
+    // "Voice chat": install the voice app from this launcher's release, or
+    // remove it. A running game's voice app holds its files: removal then
+    // fails and says so, and nothing is lost.
+    private async Task SetVoice(bool on) {
+        if (voiceBusy) return;
+        voiceBusy = true;
+        voiceBox.Enabled = false;
+        var directory = AppContext.BaseDirectory;
+        try {
+            if (on) {
+                notesLabel.Text = "Downloading the voice app...";
+                using var transport = new ReleaseTransport();
+                using var record = new Social.GitHubReleaseRecord();
+                Console.WriteLine(await VoiceInstaller.Install(directory, LauncherVersion(), transport, record));
+                notesLabel.Text = "Voice chat is on from your next join: hold F5 to talk to players in sight, F6 for team radio.";
+            } else {
+                if (await Task.Run(() => VoiceInstaller.Remove(directory))) Console.WriteLine("Removed the voice app.");
+                notesLabel.Text = "Voice chat is off.";
+            }
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException
+            or TaskCanceledException or JsonException or ArgumentException) {
+            Console.WriteLine("Voice app " + (on ? "install" : "removal") + " failed: " + e.Message);
+            notesLabel.Text = on ? "Could not set up voice chat: " + e.Message
+                : "Could not remove the voice app (close the game first): " + e.Message;
+        } finally {
+            voiceBox.Checked = VoiceChat.Installed() != null;
+            voiceBox.Enabled = true;
+            voiceBusy = false;
+        }
+    }
+
+    // Keeps a voice app this launcher installed in step with the launcher's
+    // own release. A hand-made voice\ (no install stamp) is never touched.
+    private async Task UpdateVoice() {
+        var directory = AppContext.BaseDirectory;
+        string version;
+        try {
+            version = LauncherVersion();
+            if (!VoiceInstaller.NeedsUpdate(directory, version)) return;
+        } catch (ArgumentException) { return; }
+        voiceBusy = true;
+        voiceBox.Enabled = false;
+        try {
+            using var transport = new ReleaseTransport();
+            using var record = new Social.GitHubReleaseRecord();
+            Console.WriteLine(await VoiceInstaller.Install(directory, version, transport, record));
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException
+            or TaskCanceledException or JsonException or ArgumentException) {
+            Console.WriteLine("Voice app update skipped: " + e.Message + " The installed voice app keeps working.");
+        } finally {
+            if (!IsDisposed) {
+                voiceBox.Checked = VoiceChat.Installed() != null;
+                voiceBox.Enabled = true;
+            }
+            voiceBusy = false;
+        }
     }
 
     // "Show Join button on Discord": install or remove the Social SDK companion
