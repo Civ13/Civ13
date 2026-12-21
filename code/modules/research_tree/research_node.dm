@@ -424,6 +424,8 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("heavy_water_reactors", "Heavy Water Reactors", "Industrial", 480, 5, RESEARCH_MODE_ANALYSIS, list("atomic_piles"), 6))
 	register_research_node(new /datum/research_node("research_reactors", "Research Reactors", "Industrial", 420, 6, RESEARCH_MODE_ANALYSIS, list("nuclear_power"), 7))
 	register_research_node(new /datum/research_node("compact_reactors", "Compact Reactors", "Industrial", 520, 6, RESEARCH_MODE_ANALYSIS, list("nuclear_power"), 7))
+	// Thorium molten-salt reactors (MSRE 1965; China's TMSR-LF1, thorium from 2024).
+	register_research_node(new /datum/research_node("molten_salt_reactors", "Molten-Salt Reactors", "Industrial", 560, 8, RESEARCH_MODE_ANALYSIS, list("research_reactors","digital_computing"), 9))
 	// --- Industrial: Vehicles ---
 	register_research_node(new /datum/research_node("carts", "Carts", "Industrial", 95, 0, RESEARCH_MODE_ANALYSIS, null, 1))
 	register_research_node(new /datum/research_node("wagons_ships", "Wagons & Ships", "Industrial", 165, 2, RESEARCH_MODE_ANALYSIS, list("carts"), 3))
@@ -3296,6 +3298,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/reactor_fuel_element/sealed_core" = "compact_reactors",
 		"/obj/item/irradiation_capsule" = "research_reactors",
 		"/obj/item/reactor_fuel_element/research" = "research_reactors",
+		"/obj/structure/reactor_core/molten_salt" = "molten_salt_reactors",
+		"/obj/structure/heat_radiator/unbolted" = "molten_salt_reactors",
+		"/obj/item/reactor_fuel_element/fuel_salt" = "molten_salt_reactors",
+		"/obj/item/thorium_salt" = "molten_salt_reactors",
 		"/obj/structure/workshop_machine/mover/steam_engine/beam" = "blast_furnaces",
 		// --- steel_blades (5) ---
 		"/obj/item/wrist_loop/sword_knot" = "steel_blades",

@@ -47,7 +47,7 @@ Bench and reaction-vessel recipes can name a research node
 reaction investigation only list a recipe to someone who knows it.
 
 - **Feedstock ores.** Mined rock can give fluorite (from 313 B.C.), borax
-  (from 1013), wolframite and spodumene (from 1873) and rutile (from 1903), at 1.5 to 2 percent a wall each, scaled like other ores by the land
+  (from 1013), wolframite and spodumene (from 1873) and rutile (from 1903), at 1.5 to 2 percent a wall each, and monazite sand and beryl (from 1903) at 1 percent, scaled like other ores by the land
   and the depth. An empty extraction kit purifies one lump into 5 units:
 
   | Ore | Element | Research |
@@ -57,6 +57,12 @@ reaction investigation only list a recipe to someone who knows it.
   | Wolframite | Tungsten | Steelmaking |
   | Rutile | Titanium | Alloys |
   | Fluorite | Fluorine | Electricity |
+  | Monazite sand | Thorium | Nuclear Power |
+  | Beryl | Beryllium | Alloys |
+
+  Lithium, beryllium and fluorine mix 2:1:4 into FLiBe salt, and thorium
+  with fluorine 1:4 into thorium fluoride, for molten-salt reactor fuel
+  (`code/modules/1713/machinery/reactor_salts.dm`).
 
 - **Air separation plant** (25 steel, Electricity, 10 power). It needs no
   input: each step makes 3 nitrogen and 1 oxygen. Fill a gasbag with the

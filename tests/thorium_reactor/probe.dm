@@ -129,7 +129,9 @@
 	R.settle(5)
 	msr_check(R.melted && !R.salt_in_core && (locate(/obj/structure/radioactive_debris) in range(1, R)), "a vessel worn through cracks and spills salt")
 
-	text2file("PASS: the molten-salt reactor runs, drains, freezes and thaws", "msr_result.txt")
+	msr_salt_chain_checks()
+
+	text2file("PASS: the molten-salt reactor runs, drains, freezes and thaws, and its salts are made from ore", "msr_result.txt")
 	del(world)
 
 /obj/structure/reactor_core/molten_salt/probe
@@ -137,3 +139,42 @@
 
 /obj/structure/reactor_core/molten_salt/probe/msr_grid_power()
 	return probe_grid
+
+// The fuel chain: elements mix into FLiBe and thorium fluoride in a beaker, the
+// fuel bench pots them and cans fuel salt and blanket salt.
+/proc/msr_salt_chain_checks()
+	initialize_chemical_reactions()
+	var/obj/item/weapon/reagent_containers/glass/beaker/large/G = new(locate(1, 1, 1))
+	G.reagents.add_reagent("lithium", 20)
+	G.reagents.add_reagent("beryllium", 10)
+	G.reagents.add_reagent("fluorine", 40)
+	G.reagents.process_reactions()
+	msr_check(G.reagents.get_reagent_amount("flibe") == 30, "lithium, beryllium and fluorine make FLiBe ([G.reagents.get_reagent_amount("flibe")])")
+	var/obj/item/weapon/reagent_containers/glass/beaker/large/T = new(locate(1, 1, 1))
+	T.reagents.add_reagent("thorium", 10)
+	T.reagents.add_reagent("fluorine", 40)
+	T.reagents.process_reactions()
+	msr_check(T.reagents.get_reagent_amount("thorium_fluoride") == 10, "thorium and fluorine make thorium fluoride")
+
+	var/obj/structure/fuel_fabrication_bench/B = new(locate(5, 5, 1))
+	msr_check(B.set_product(/obj/item/thorium_salt) && B.salts_missing(), "blanket salt waits for its salts")
+	msr_check(B.pour_salts(G) == 30 && B.pour_salts(T) == 10, "the bench pots FLiBe and thorium fluoride from a beaker")
+	msr_check(findtext(B.salts_missing(), "thorium fluoride") && !findtext(B.salts_missing(), "FLiBe"), "the bench names the salt still short")
+	T.reagents.add_reagent("thorium", 20)
+	T.reagents.add_reagent("fluorine", 80)
+	T.reagents.process_reactions()
+	B.pour_salts(T)
+	msr_check(!B.salts_missing(), "with both pots full enough the bench can can blanket salt")
+	var/obj/item/thorium_salt/S = B.press(/obj/item/thorium_salt)
+	msr_check(istype(S) && B.salts["flibe"] == 0 && B.salts["thorium_fluoride"] == 0, "canning blanket salt uses the potted salts")
+
+	msr_check(B.set_product(/obj/item/reactor_fuel_element/fuel_salt), "the bench can be set to fuel salt")
+	B.enriched = 4
+	msr_check(findtext(B.salts_missing(), "FLiBe"), "fuel salt needs FLiBe as well as enriched uranium")
+	G.reagents.add_reagent("lithium", 20)
+	G.reagents.add_reagent("beryllium", 10)
+	G.reagents.add_reagent("fluorine", 40)
+	G.reagents.process_reactions()
+	B.pour_salts(G)
+	var/obj/item/reactor_fuel_element/fuel_salt/F = B.press(/obj/item/reactor_fuel_element/fuel_salt)
+	msr_check(istype(F) && B.enriched == 0 && B.salts["flibe"] == 0, "fuel salt uses four measures of enriched uranium and the FLiBe")

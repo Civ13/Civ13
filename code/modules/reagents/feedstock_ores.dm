@@ -3,7 +3,8 @@
 // ------------------------------------------------------------
 // The last elements the chemistry recipes need, from rock and air:
 // - borax (boron), rutile (titanium), wolframite (tungsten), spodumene
-//   (lithium) and fluorite (fluorine) turn up in mined rock from their eras;
+//   (lithium), fluorite (fluorine), monazite (thorium) and beryl
+//   (beryllium) turn up in mined rock from their eras;
 //   an empty extraction kit purifies one lump into 5 units of the element
 //   once the character knows the research that isolated it;
 // - a powered air separation plant (Electricity) liquefies and distils air
@@ -99,9 +100,30 @@
 	mine_age = 1
 	find_colour = "#8d5bb8"
 
+// Thorium and beryllium for molten-salt reactor salt (reactor_salts.dm).
+/obj/item/stack/ore/feedstock/monazite
+	name = "monazite sand"
+	desc = "Heavy reddish-brown grains of a phosphate mineral, panned from old beach sands. Purified, it gives thorium."
+	icon_state = "ore_monazite"
+	element = "thorium"
+	element_node = "nuclear_power"
+	mine_chance = 1
+	mine_age = 5
+	find_colour = "#b0643a"
+
+/obj/item/stack/ore/feedstock/beryl
+	name = "beryl"
+	desc = "Pale green-blue six-sided crystals. Purified, it gives beryllium."
+	icon_state = "ore_beryl"
+	element = "beryllium"
+	element_node = "alloys"
+	mine_chance = 1
+	mine_age = 5
+	find_colour = "#7fc8b8"
+
 /// Returns the list of feedstock ore types.
 /proc/feedstock_ore_types()
-	return list(/obj/item/stack/ore/feedstock/borax, /obj/item/stack/ore/feedstock/rutile, /obj/item/stack/ore/feedstock/wolframite, /obj/item/stack/ore/feedstock/spodumene, /obj/item/stack/ore/feedstock/fluorite)
+	return list(/obj/item/stack/ore/feedstock/borax, /obj/item/stack/ore/feedstock/rutile, /obj/item/stack/ore/feedstock/wolframite, /obj/item/stack/ore/feedstock/spodumene, /obj/item/stack/ore/feedstock/fluorite, /obj/item/stack/ore/feedstock/monazite, /obj/item/stack/ore/feedstock/beryl)
 
 // Feedstock ores found in one mined wall, independent of the other ore rolls
 // (floor_attackby.dm). TRUE when any were found.
