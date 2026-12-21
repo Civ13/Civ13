@@ -2541,6 +2541,7 @@ SUITES = {
             'tests/agent_control/test_needs_routines.py',
             'tests/agent_control/test_voice.py',
             'tests/agent_control/test_inactive_jobs.py',
+            'tests/agent_control/test_discord_view.py',
             'tools/agent-control/benchmarks/test_gateway_benchmark.py'),
         'paths': ('tests/agent_control/', 'tools/agent-control/', 'code/modules/agent_control/'), 'shared_paths': (
             'code/_helpers/admin.dm', 'code/world.dm', '.gitignore')},
@@ -3861,6 +3862,8 @@ SUITES = {
                   'icons/obj/firefighting.dmi', 'tests/sprites/create_firefighting.py')},
     'voice_chat': {'files': ('tests/voice_chat/test_voice_chat.py',),
         'paths': ('tests/voice_chat/', 'code/modules/voice/')},
+    'launcher_presence': {'files': ('tests/launcher_presence/test_launcher_presence.py',),
+        'paths': ('tests/launcher_presence/', 'code/modules/launcher_presence/')},
     'ahelp_tickets': {'files': ('tests/ahelp_tickets/test_ahelp_tickets.py',),
         'paths': ('tests/ahelp_tickets/', 'code/modules/admin/verbs/ahelp_tickets.dm', 'code/modules/admin/verbs/adminhelp.dm',
                   'code/modules/admin/verbs/mentorhelp.dm', 'code/modules/admin/verbs/adminpm.dm', 'code/modules/admin/admin_verbs.dm')},

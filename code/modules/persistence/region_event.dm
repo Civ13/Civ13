@@ -394,7 +394,7 @@ var/global/list/event_stash_registry = list()
 				// The client can disappear between dispatch and reclaim. Save the receipt first.
 				record["receipt"] = receipt
 				region_event.save_origins()
-	if(shard_group.open_player_link(C, url))
+	if(shard_group.open_player_link(C, url, id))
 		if(departure_slot && mode == EVENT_RETURN_BED && !QDELETED(S) && S.body() == departing_body)
 			S.return_mode = mode
 		if(region_event_world() && (ckey in region_event.origins) && arrival == region_event.arrival_notes[ckey])

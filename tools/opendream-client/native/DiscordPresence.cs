@@ -11,7 +11,8 @@ namespace Civ13.Launcher;
 // app's local RPC pipe (\\.\pipe\discord-ipc-N). It needs only a public
 // application ID: no SDK download, login, OAuth scope or token. Nothing is sent
 // when Discord is not running, the player turned it off, or no ID is set.
-// Presence names the server, never the BYOND key, character or location.
+// Presence names the server, and the region and map the game reports
+// (GamePresence), never the BYOND key, character or position.
 public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId, bool SdkPresence = false,
     IReadOnlyList<ulong>? TicketNoticeSenders = null) {
     public const string FileName = "discord.json";
@@ -70,7 +71,8 @@ public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId, 
 // What the launcher window shows on Discord, by whichever route is in use.
 public interface ILauncherPresence : IDisposable {
     void Browsing();
-    void Playing(GameServer server, DateTimeOffset since);
+    // place: where the game says the player is now (GamePresence), or null for the joined world.
+    void Playing(GameServer server, DateTimeOffset since, GamePresence.Place? place = null);
     void Clear();
 }
 
@@ -101,7 +103,10 @@ public sealed class DiscordPresence : ILauncherPresence {
 
     public void Browsing() => Post(Activity("In the launcher", "Choosing a server", null));
     public void Playing(string server, DateTimeOffset since) => Post(Activity("Playing Civ13", server, since));
-    public void Playing(GameServer server, DateTimeOffset since) => Playing(ServerLine(server), since);
+    public void Playing(GameServer server, DateTimeOffset since, GamePresence.Place? place = null) {
+        var (details, state) = GamePresence.Lines(server, place);
+        Post(Activity(details, state, since));
+    }
     public void Clear() => Post(null);
 
     // A full queue drops the request rather than block the window.

@@ -131,6 +131,78 @@ static class DiscordPresenceTests {
         File.WriteAllText(file, "{broken");
         Require(PresenceSettings.Load(dir).ShowActivity, "broken settings file stopped the launcher");
         try { _ = new DiscordPresence("12"); Require(false, "short ID accepted"); } catch (ArgumentException) { assertions++; }
+        assertions += GamePresenceChecks(Require);
         return assertions;
+    }
+
+    static byte[] Answer(string text) {
+        var body = Encoding.UTF8.GetBytes(text + "\0");
+        var packet = new byte[5 + body.Length];
+        packet[1] = 0x83;
+        packet[2] = (byte)((body.Length + 1) >> 8); packet[3] = (byte)(body.Length + 1);
+        packet[4] = 0x06;
+        body.CopyTo(packet, 5);
+        return packet;
+    }
+
+    // Region and map from the game (GamePresence): keys, the ask, answers and Discord's lines.
+    static int GamePresenceChecks(Action<bool, string> Require) {
+        var count = 0;
+        void Check(bool condition, string message) { count++; Require(condition, message); }
+        var key = GamePresence.NewKey();
+        Check(GamePresence.ValidKey(key) && key.Length == 43, "presence key shape changed");
+        Check(!GamePresence.ValidKey("short") && !GamePresence.ValidKey(key + "&x=1"), "malformed presence keys accepted");
+        var poll = GamePresence.PollId(key);
+        Check(poll.Length == 40 && poll == poll.ToLowerInvariant() && !poll.Contains(key), "poll id is not a lowercase hash of the key");
+        // The same hash as Civ13's presence_poll_id(): sha1("civ13-presence:" + key).
+        Check(GamePresence.PollId("abcdefghijklmnopqrstuvwxyzABCDEF0123456789_-") ==
+            Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.ASCII.GetBytes("civ13-presence:abcdefghijklmnopqrstuvwxyzABCDEF0123456789_-"))).ToLowerInvariant(), "poll id label changed");
+        Check(GamePresence.Topic(poll) == "?civ13_presence=" + poll, "presence topic changed");
+
+        Check(GamePresence.Parse(Answer("{\"v\":1,\"found\":0}")) == null, "not found was a place");
+        var gaia = GamePresence.Parse(Answer("{\"v\":1,\"found\":1,\"region\":\"Gaia\",\"map\":\"Nomads Gaia\"}"));
+        Check(gaia == new GamePresence.Place("Gaia", "Nomads Gaia"), "found answer was " + gaia);
+        foreach (var bad in new[] { "no.", "{\"v\":2,\"found\":1}", "{\"found\":1}", "{\"v\":1,\"found\":1,\"region\":5}" }) {
+            try { GamePresence.Parse(Answer(bad)); Check(false, "accepted " + bad); } catch (IOException) { count++; }
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var joined = new GameServer(new GameTarget("ValZarGaming", 1714), 3, "Gateway", "Persistence", "", "", null, now, presence: true);
+        Check(GamePresence.Lines(joined, null) == ("Playing Civ13", "Gateway on " + joined.Host), "no answer changed the joined world line");
+        Check(GamePresence.Lines(joined, gaia) == ("Playing Civ13 on " + joined.Host, "Region: Gaia - Map: Nomads Gaia"), "region and map line was " + GamePresence.Lines(joined, gaia));
+        Check(GamePresence.Lines(joined, new("Gateway", "Gateway")).State == "Region: Gateway", "a map named like its region repeated");
+        Check(GamePresence.Lines(joined, new("", "Hue")).State == "Map: Hue", "a server without regions lacked its map");
+        Check(ByondStatus.ParseJson(Encoding.UTF8.GetBytes("{\"players\":1,\"launcher_presence\":1}"), joined.Target, now).Presence, "status flag was not read");
+        Check(!ByondStatus.ParseJson(Encoding.UTF8.GetBytes("{\"players\":1}"), joined.Target, now).Presence, "a world without the flag would get a key");
+        Check(ByondStatus.CacheJson(joined).Contains("launcher_presence"), "the cached status lost the flag");
+
+        // Discord gets the new lines on both routes.
+        var pipe = new FakePipe("{\"cmd\":\"DISPATCH\",\"evt\":\"READY\"}", "{\"cmd\":\"SET_ACTIVITY\",\"evt\":null}");
+        var presence = new DiscordPresence(Id, () => pipe, 1);
+        presence.Playing(joined, now, gaia);
+        presence.Dispose();
+        var activity = Parse(pipe.Written.ToArray())[1].Body.GetProperty("args").GetProperty("activity");
+        Check(activity.GetProperty("details").GetString() == "Playing Civ13 on " + joined.Host && activity.GetProperty("state").GetString() == "Region: Gaia - Map: Nomads Gaia", "pipe activity was " + activity.GetRawText());
+
+        // The ask against a loopback stand-in world.
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        string? asked = null;
+        var world = Task.Run(async () => {
+            using var client = await listener.AcceptTcpClientAsync();
+            var stream = client.GetStream();
+            var header = new byte[4];
+            await stream.ReadExactlyAsync(header);
+            var body = new byte[(header[2] << 8) | header[3]];
+            await stream.ReadExactlyAsync(body);
+            asked = Encoding.ASCII.GetString(body, 5, body.Length - 6);
+            await stream.WriteAsync(Answer("{\"v\":1,\"found\":1,\"region\":\"Europe\",\"map\":\"Europe\"}"));
+        });
+        var place = GamePresence.Ask(new GamePresence.Session(System.Net.IPAddress.Loopback, port, key)).GetAwaiter().GetResult();
+        world.GetAwaiter().GetResult();
+        listener.Stop();
+        Check(asked == "?civ13_presence=" + poll && place == new GamePresence.Place("Europe", "Europe"), "ask sent " + asked + " and got " + place);
+        return count;
     }
 }

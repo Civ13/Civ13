@@ -128,6 +128,7 @@
 	account_ticket = account_ticket_from_topic(TopicData)
 	var/voice_topic_key = voice_key_from_topic(TopicData) // code/modules/voice/voice_chat.dm
 	var/midi_topic_key = midi_key_from_topic(TopicData) // code/game/objects/items/devices/instrument_midi.dm
+	var/presence_topic_key = presence_key_from_topic(TopicData) // code/modules/launcher_presence/launcher_presence.dm
 	TopicData = null							//Prevent calls to client.Topic from connect
 
 	if (!(connection in list("seeker", "web")))					//Invalid connection type.
@@ -202,6 +203,9 @@
 
 	if (midi_topic_key)
 		midi_keyboards().attach(src, midi_topic_key)
+
+	if (presence_topic_key)
+		launcher_presence().attach(src, presence_topic_key)
 
 	if (byond_version < REAL_MIN_CLIENT_VERSION)		//Out of date client.
 		to_chat(src, "<span class = 'danger'><font size = 4>Please upgrade to BYOND [REAL_MIN_CLIENT_VERSION] to play.</font></span>")
@@ -391,6 +395,8 @@
 	voice_chat.detach(src)
 	if (midi_key)
 		midi_keyboards().detach(src)
+	if (presence_key)
+		launcher_presence().detach(src)
 	if (radio_music_listener)
 		radio_music_listener.close(FALSE)
 	if (autofire)

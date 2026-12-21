@@ -294,6 +294,9 @@ var/global/datum/shard_group/shard_group = new
 	.["air_strips"] = aircraft_runway_advert()
 	// Decoder capability, independent of whether this world records new births.
 	.["birth_chart_records"] = TRUE
+	// Launcher presence (launcher_presence.dm): hashed ids of the players here.
+	if(launcher_presence)
+		.["presence"] = launcher_presence.peer_ids()
 	.["immunization_records"] = TRUE
 	.["skill_mastery_records"] = TRUE
 	.["stamina_effort_records"] = TRUE
@@ -373,6 +376,7 @@ var/global/datum/shard_group/shard_group = new
 	peer["rail_journeys"] = rail_journey_clean_advert(reply["rail_journeys"], peer["railheads"])
 	peer["air_strips"] = aircraft_runway_clean_advert(reply["air_strips"])
 	peer["map"] = istext(reply["map"]) ? copytext(reply["map"], 1, 65) : null
+	peer["presence"] = launcher_presence_clean_ids(reply["presence"])
 	peer["ordinal_age"] = isnum(reply["ordinal_age"]) ? reply["ordinal_age"] : null
 	if(id == mainland)
 		follow_mainland_epoch(reply["ordinal_age"])

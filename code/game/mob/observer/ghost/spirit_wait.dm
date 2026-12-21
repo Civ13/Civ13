@@ -113,7 +113,7 @@ var/global/list/datum/spirit_revival_prayer/spirit_revival_prayers = list()
 	// asking it to stop the player in its room rather than send them straight
 	// back here (their home is the start land again after the death).
 	var/list/peer = shard_group.peers[gate]
-	C << link("byond://[peer["address"]]?gateway_room=1")
+	C << link(launcher_presence_link(C, "byond://[peer["address"]]?gateway_room=1", gate))
 	return TRUE
 
 // Watches one binding until it ends. When the spirit has moved on, or its body

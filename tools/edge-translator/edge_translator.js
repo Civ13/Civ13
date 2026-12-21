@@ -89,6 +89,26 @@ function findEdge() {
   return candidates.find(p => fs.existsSync(p)) || null;
 }
 
+// Edge updates itself while it runs (and this service keeps it running for days):
+// the new version waits as new_msedge.exe, and the next msedge.exe start swaps it in
+// and exits at once, so that start fails with "Target page, context or browser has
+// been closed" (Gaia host, 2026-12-21). Trying again a few seconds later opens the
+// updated Edge, so a failed launch is retried before the service gives up.
+const LAUNCH_ATTEMPTS = 3;
+const LAUNCH_RETRY_MS = 5000;
+
+async function launchWithRetry(launch, attempts = LAUNCH_ATTEMPTS, waitMs = LAUNCH_RETRY_MS, log = console.error) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await launch();
+    } catch (e) {
+      if (attempt >= attempts) throw e;
+      log('Edge did not open (attempt ' + attempt + ' of ' + attempts + '): ' + String(e.message).split('\n')[0] + '; trying again.');
+      await new Promise(r => setTimeout(r, waitMs));
+    }
+  }
+}
+
 // The Edge side: one hidden page that holds a translator per language pair.
 class EdgeBackend {
   constructor(opts) { this.opts = opts; this.page = null; this.pending = {}; this.tried = {}; }
@@ -97,14 +117,14 @@ class EdgeBackend {
     const { chromium } = require('playwright-core');
     const pageServer = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(PAGE); });
     await new Promise(r => pageServer.listen(0, '127.0.0.1', r));
-    this.context = await chromium.launchPersistentContext(this.opts.profile, {
+    this.context = await launchWithRetry(() => chromium.launchPersistentContext(this.opts.profile, {
       executablePath: this.opts.edge || findEdge(),
       headless: !this.opts.headed,
       // Edge fetches its language packs through the component updater, which
       // Playwright turns off by default.
       ignoreDefaultArgs: ['--disable-component-update'],
       args: ['--no-first-run', '--no-default-browser-check'],
-    });
+    }));
     // Without Edge the service is useless: exit so start.bat starts it again.
     this.context.on('close', () => { console.error('Edge closed; stopping.'); process.exit(1); });
     this.page = this.context.pages()[0] || await this.context.newPage();
@@ -217,4 +237,4 @@ async function main() {
 
 if (require.main === module) main().catch(e => { console.error('Civ13 Edge translator could not start: ' + e.message); process.exit(1); });
 
-module.exports = { createService, parseArgs, PAGE };
+module.exports = { createService, parseArgs, launchWithRetry, PAGE };

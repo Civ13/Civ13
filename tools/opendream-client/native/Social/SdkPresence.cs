@@ -94,9 +94,9 @@ public sealed class SdkPresence : ILauncherPresence {
 
     public void Browsing() => Set(new LauncherPresence("In the launcher", "Choosing a server"), p => p.Browsing());
 
-    public void Playing(GameServer server, DateTimeOffset since) {
+    public void Playing(GameServer server, DateTimeOffset since, GamePresence.Place? place = null) {
         ArgumentNullException.ThrowIfNull(server);
-        Set(Activity(server), p => p.Playing(server, since));
+        Set(Activity(server, place), p => p.Playing(server, since, place));
     }
 
     public void Clear() => Set(null, p => p.Clear());
@@ -104,11 +104,13 @@ public sealed class SdkPresence : ILauncherPresence {
     // Party size is the server's player count. Discord shows Join only while the
     // party has room and servers have no fixed cap, so the reported maximum is
     // 100 or one more than the count.
-    internal static LauncherPresence Activity(GameServer server) {
+    // Join names the joined catalog server: a friend comes in the same front door.
+    internal static LauncherPresence Activity(GameServer server, GamePresence.Place? place = null) {
         var secret = JoinIntent.SecretFor(server.Target);
         var size = Math.Clamp(server.Players, 1, 998);
         var party = secret == null ? null : new PresenceParty("civ13-" + JoinIntent.Key(server.Target), secret, size, Math.Max(size + 1, 100));
-        return new LauncherPresence("Playing Civ13", Fit(DiscordPresence.ServerLine(server)), party);
+        var (details, state) = GamePresence.Lines(server, place);
+        return new LauncherPresence(Fit(details), Fit(state), party);
     }
 
     // Wire text: 1-96 UTF-8 bytes, no control characters.

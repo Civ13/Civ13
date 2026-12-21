@@ -164,6 +164,7 @@ public static class ByondStatus {
         var data = new Dictionary<string, object> { ["players"] = status.Players, ["map_name"] = status.Map,
             ["map_gamemode"] = status.Mode, ["map_age"] = status.Epoch, ["game_id"] = status.RoundId };
         if (status.RoundDurationSeconds is { } duration) data["round_duration_in_ticks"] = duration * 10L;
+        if (status.Presence) data["launcher_presence"] = 1;
         return JsonSerializer.Serialize(data);
     }
 
@@ -186,8 +187,10 @@ public static class ByondStatus {
                     throw new IOException("Invalid BYOND round duration.");
                 duration = (int)Math.Floor(elapsed / 10);
             }
+            var presence = root.TryGetProperty("launcher_presence", out var flag) &&
+                (flag.ValueKind == JsonValueKind.True || flag.ValueKind == JsonValueKind.Number && flag.TryGetInt32(out var on) && on == 1);
             return new GameServer(target, count, map, mode, OptionalText(root, "map_age", 32, integer: true),
-                OptionalText(root, "game_id", 80, integer: true), duration, checkedAt);
+                OptionalText(root, "game_id", 80, integer: true), duration, checkedAt, presence);
         } catch (Exception error) when (error is JsonException or DecoderFallbackException or EncoderFallbackException or InvalidOperationException) {
             throw new IOException("Invalid BYOND status JSON.", error);
         }

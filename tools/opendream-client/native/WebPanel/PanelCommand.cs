@@ -107,6 +107,9 @@ public static class PanelCommand {
             output.WriteLine("Web panel: host.json in " + root + " has no server control, so there is nothing to show.");
             return 2;
         }
+        var (pictures, picturesLine) = ViewRender.RenderService.StartFor(root, host, output);
+        using var picturesOwner = pictures;
+        if (host.Control.Group != null) output.WriteLine(picturesLine);
         var (certificate, authorityDer, made) = PanelCertificates.Ensure(stateDir, settings!.Addresses, DateTimeOffset.UtcNow);
         using (certificate) {
             var backend = new PanelBackend(host, stateDir, log: output);

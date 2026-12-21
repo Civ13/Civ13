@@ -408,6 +408,24 @@ of the caller; it waits up to 30 seconds for `control.php status` to report it r
 90 seconds for it to save and close, and `restart` starts again only after the stop finished.
 `tests/BotCommandTests.cs` covers the parsing and each action's control.php sequence with a scripted fake.
 
+### View pictures for the bot
+
+With a region group in `host.json`, the window (and `Civ13.exe --web-panel` in a console) also runs a
+small picture service for Civilizationbot's Discord view: the bot fetches a character's 15x15 view from
+the world (`discord_view`) and the launcher draws it as a PNG. It listens only on `127.0.0.1` at a port
+the system picks and writes `launcher-render.json` (`schema`, `port`, `token`) into the group root, next
+to the agent token files; the file is removed when the launcher closes. Every request needs that token
+as `Authorization: Bearer`, a `Host` of `127.0.0.1:<port>` and no `Origin`; `GET /status` answers
+`{"ok":true,"node":...}` and `POST /render` takes the dump (at most 8 MB) and answers `image/png` or
+`{"error":...}`. One view is drawn at a time with three waiting; more get 503.
+
+Drawing needs Node.js 22 or newer (on `PATH` or in `Program Files\nodejs`). The renderer is
+byond-devtools' `ingame --dump`, pinned in `ViewRender/ViewRenderer.cs` to a commit and a SHA-256 over its
+`src/` files and `package.json`: the launcher downloads that commit's source once into
+`byond-devtools\<commit>` in the launcher data folder, keeps only those files, and refuses it unless the
+hash matches. Icons are read from the game folder in `host.json`. To move the pin, change the commit and
+the hash together. `tests/ViewRenderTests.cs` covers it with a fake node.
+
 ### Player help tab
 
 When `control.group` is set the window adds a **Player help** tab for the
@@ -450,6 +468,17 @@ that application's name; `discord.json` beside the launcher
 (`{"application_id": "...", "show_activity": true}`) can override it. The footer's
 **Show on Discord** box saves the player's choice there.
 `tests/DiscordPresenceTests.cs` replaces the pipe with an in-memory stream.
+
+The region and map follow the player. Every region behind a host's relay shares
+one public port, so the joined world's name goes stale once the player travels.
+When the joined world's status carries `launcher_presence` (Civ13
+`code/modules/launcher_presence/`), the join link gets a fresh random
+`civ13_presence` key that the game carries on every region link, and the
+launcher asks that address every 30 seconds with `?civ13_presence=<sha1 of
+"civ13-presence:" + key>` (`GamePresence.cs`). Discord then shows "Playing Civ13
+on host" over "Region: Gaia - Map: ...". The answer names only the region and
+map; a world without the flag never gets a key or an ask, and a world that
+answers anything malformed is not asked again for that game.
 
 ### Presence and Join through the Social SDK (opt-in)
 
