@@ -2,6 +2,9 @@
 // table. No vendor header, implementation or DLL is used.
 #include "../discord_backend.hpp"
 #include <iostream>
+#include <map>
+#include <set>
+#include <tuple>
 #include <source_location>
 #include <stdexcept>
 using namespace civ13::social;
@@ -49,6 +52,118 @@ void free_context() {
   f(d);
   ++frees;
 }
+// Social fakes: one signed-in player (id 1000) and a few users. Callbacks are
+// held and delivered by the test, never synchronously from a call.
+struct Hold {
+  void *cb = nullptr;
+  Discord_FreeFn free = nullptr;
+  void *data = nullptr;
+  void set(void *c, Discord_FreeFn f, void *d) {
+    check(cb == nullptr);
+    cb = c;
+    free = f;
+    data = d;
+  }
+  void drop() {
+    if (free) {
+      auto f = free;
+      auto d = data;
+      *this = {};
+      f(d);
+    }
+    *this = {};
+  }
+};
+struct FakeUser {
+  std::string name;
+  int status = 0, discord = 0, game = 0;
+  bool provisional = false, active = false;
+  std::string state, details, game_name, party;
+};
+std::map<uint64_t, FakeUser> users;
+std::map<uint64_t, std::tuple<uint64_t, uint64_t, std::string>> messages; // author, recipient, text
+std::set<void *> outstanding;
+int handles = 0, connects = 0, disconnects = 0;
+Hold authorize_hold, token_hold, update_hold, send_hold, status_hook, created_hook,
+    deleted_hook, updated_hook, message_hook;
+std::string auth_scopes, auth_challenge, verifier_given, token_code, token_verifier,
+    token_redirect, refresh_used, update_token, sent_text;
+uint64_t auth_client = 0, sent_to = 0;
+bool token_from_refresh = false, have_challenge = false;
+Discord_String give(const std::string &value) {
+  auto *bytes = new uint8_t[value.size() + 1];
+  std::copy(value.begin(), value.end(), bytes);
+  outstanding.insert(bytes);
+  return {bytes, value.size()};
+}
+std::string read(Discord_String value) {
+  return std::string(reinterpret_cast<char *>(value.ptr), value.size);
+}
+Discord_ClientResult outcome(bool ok) {
+  ++results;
+  return {new bool(ok)};
+}
+void drop_social_hooks() {
+  for (auto *h : {&status_hook, &created_hook, &deleted_hook, &updated_hook, &message_hook,
+                  &authorize_hold, &token_hold, &update_hold, &send_hold})
+    h->drop();
+}
+void fire_authorize(bool ok, const std::string &code) {
+  auto h = authorize_hold;
+  authorize_hold = {};
+  auto r = outcome(ok);
+  reinterpret_cast<Discord_Client_AuthorizationCallback>(h.cb)(&r, give(code), give("http://127.0.0.1/cb"), h.data);
+  h.drop();
+}
+void fire_token(bool ok, const std::string &access, const std::string &refresh) {
+  auto h = token_hold;
+  token_hold = {};
+  auto r = outcome(ok);
+  reinterpret_cast<Discord_Client_TokenExchangeCallback>(h.cb)(
+      &r, give(access), give(refresh), Discord_AuthorizationTokenType_Bearer, 3600, give("sdk.social_layer"), h.data);
+  h.drop();
+}
+void fire_update(bool ok) {
+  auto h = update_hold;
+  update_hold = {};
+  auto r = outcome(ok);
+  reinterpret_cast<Discord_Client_UpdateTokenCallback>(h.cb)(&r, h.data);
+  h.drop();
+}
+void fire_sent(bool ok) {
+  auto h = send_hold;
+  send_hold = {};
+  auto r = outcome(ok);
+  reinterpret_cast<Discord_Client_SendUserMessageCallback>(h.cb)(&r, 77, h.data);
+  h.drop();
+}
+void fire_status(Discord_Client_Status value) {
+  reinterpret_cast<Discord_Client_OnStatusChanged>(status_hook.cb)(value, Discord_Client_Error_None, 0, status_hook.data);
+}
+void fire_relationship(uint64_t id, bool deleted) {
+  auto &h = deleted ? deleted_hook : created_hook;
+  reinterpret_cast<Discord_Client_RelationshipCreatedCallback>(h.cb)(id, true, h.data);
+}
+void fire_user(uint64_t id) {
+  reinterpret_cast<Discord_Client_UserUpdatedCallback>(updated_hook.cb)(id, updated_hook.data);
+}
+void fire_message(uint64_t id) {
+  reinterpret_cast<Discord_Client_MessageCreatedCallback>(message_hook.cb)(id, message_hook.data);
+}
+struct MemoryStore final : TokenStore {
+  std::optional<std::string> value;
+  int saves = 0, erases = 0;
+  std::optional<std::string> load() override { return value; }
+  bool save(const std::string &v) override {
+    value = v;
+    ++saves;
+    return true;
+  }
+  void erase() noexcept override {
+    value.reset();
+    ++erases;
+  }
+};
 } // namespace
 extern "C" {
 void Discord_Client_Init(Discord_Client *self) {
@@ -60,6 +175,7 @@ void Discord_Client_Init(Discord_Client *self) {
   ++clients;
 }
 void Discord_Client_Drop(Discord_Client *self) {
+  drop_social_hooks();
   if (join_free) {
     auto f = join_free;
     join_free = nullptr;
@@ -85,6 +201,7 @@ void Discord_Client_SetActivityJoinCallback(Discord_Client *,
   join_data = d;
 }
 void Discord_Free(void *ptr) {
+  outstanding.erase(ptr);
   delete[] static_cast<uint8_t *>(ptr);
   ++discord_frees;
 }
@@ -178,6 +295,189 @@ void Discord_RunCallbacks() {
     free_context();
   }
 }
+// Social extension fakes.
+void Discord_Client_GetDefaultCommunicationScopes(Discord_String *out) { *out = give("openid sdk.social_layer"); }
+void Discord_Client_CreateAuthorizationCodeVerifier(Discord_Client *, Discord_AuthorizationCodeVerifier *out) {
+  out->opaque = new int(1);
+  ++handles;
+}
+void Discord_AuthorizationCodeVerifier_Drop(Discord_AuthorizationCodeVerifier *self) {
+  delete static_cast<int *>(self->opaque);
+  --handles;
+}
+void Discord_AuthorizationCodeVerifier_Challenge(Discord_AuthorizationCodeVerifier *, Discord_AuthorizationCodeChallenge *out) {
+  out->opaque = new int(2);
+  ++handles;
+}
+void Discord_AuthorizationCodeVerifier_Verifier(Discord_AuthorizationCodeVerifier *, Discord_String *out) {
+  verifier_given = "verifier-xyz";
+  *out = give(verifier_given);
+}
+void Discord_AuthorizationCodeChallenge_Drop(Discord_AuthorizationCodeChallenge *self) {
+  delete static_cast<int *>(self->opaque);
+  --handles;
+}
+void Discord_AuthorizationArgs_Init(Discord_AuthorizationArgs *self) {
+  self->opaque = new int(3);
+  ++handles;
+}
+void Discord_AuthorizationArgs_Drop(Discord_AuthorizationArgs *self) {
+  delete static_cast<int *>(self->opaque);
+  --handles;
+}
+void Discord_AuthorizationArgs_SetClientId(Discord_AuthorizationArgs *, uint64_t id) { auth_client = id; }
+void Discord_AuthorizationArgs_SetScopes(Discord_AuthorizationArgs *, Discord_String v) { auth_scopes = read(v); }
+void Discord_AuthorizationArgs_SetCodeChallenge(Discord_AuthorizationArgs *, Discord_AuthorizationCodeChallenge *c) {
+  have_challenge = c && c->opaque;
+}
+void Discord_Client_Authorize(Discord_Client *, Discord_AuthorizationArgs *, Discord_Client_AuthorizationCallback cb,
+                              Discord_FreeFn f, void *d) {
+  authorize_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_GetToken(Discord_Client *, uint64_t, Discord_String code, Discord_String verifier,
+                             Discord_String redirect, Discord_Client_TokenExchangeCallback cb, Discord_FreeFn f, void *d) {
+  token_code = read(code);
+  token_verifier = read(verifier);
+  token_redirect = read(redirect);
+  token_from_refresh = false;
+  token_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_RefreshToken(Discord_Client *, uint64_t, Discord_String refresh,
+                                 Discord_Client_TokenExchangeCallback cb, Discord_FreeFn f, void *d) {
+  refresh_used = read(refresh);
+  token_from_refresh = true;
+  token_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_UpdateToken(Discord_Client *, Discord_AuthorizationTokenType type, Discord_String token,
+                                Discord_Client_UpdateTokenCallback cb, Discord_FreeFn f, void *d) {
+  check(type == Discord_AuthorizationTokenType_Bearer);
+  update_token = read(token);
+  update_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_Connect(Discord_Client *) { ++connects; }
+void Discord_Client_Disconnect(Discord_Client *) { ++disconnects; }
+void Discord_Client_SetStatusChangedCallback(Discord_Client *, Discord_Client_OnStatusChanged cb, Discord_FreeFn f, void *d) {
+  status_hook.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_GetCurrentUser(Discord_Client *, Discord_UserHandle *out) {
+  out->opaque = new uint64_t(1000);
+  ++handles;
+}
+void Discord_Client_GetRelationships(Discord_Client *, Discord_RelationshipHandleSpan *out) {
+  auto *all = new uint8_t[sizeof(Discord_RelationshipHandle) * (users.size() + 1)];
+  outstanding.insert(all);
+  auto *span = reinterpret_cast<Discord_RelationshipHandle *>(all);
+  size_t n = 0;
+  for (auto &[id, user] : users) {
+    span[n++].opaque = new uint64_t(id);
+    ++handles;
+  }
+  *out = {span, n};
+}
+void Discord_Client_SetRelationshipCreatedCallback(Discord_Client *, Discord_Client_RelationshipCreatedCallback cb,
+                                                   Discord_FreeFn f, void *d) {
+  created_hook.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_SetRelationshipDeletedCallback(Discord_Client *, Discord_Client_RelationshipDeletedCallback cb,
+                                                   Discord_FreeFn f, void *d) {
+  deleted_hook.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_SetUserUpdatedCallback(Discord_Client *, Discord_Client_UserUpdatedCallback cb, Discord_FreeFn f,
+                                           void *d) {
+  updated_hook.set(reinterpret_cast<void *>(cb), f, d);
+}
+bool Discord_Client_GetUser(Discord_Client *, uint64_t id, Discord_UserHandle *out) {
+  if (!users.count(id))
+    return false;
+  out->opaque = new uint64_t(id);
+  ++handles;
+  return true;
+}
+void Discord_Client_SendUserMessage(Discord_Client *, uint64_t to, Discord_String text,
+                                    Discord_Client_SendUserMessageCallback cb, Discord_FreeFn f, void *d) {
+  sent_to = to;
+  sent_text = read(text);
+  send_hold.set(reinterpret_cast<void *>(cb), f, d);
+}
+void Discord_Client_SetMessageCreatedCallback(Discord_Client *, Discord_Client_MessageCreatedCallback cb,
+                                              Discord_FreeFn f, void *d) {
+  message_hook.set(reinterpret_cast<void *>(cb), f, d);
+}
+bool Discord_Client_GetMessageHandle(Discord_Client *, uint64_t id, Discord_MessageHandle *out) {
+  if (!messages.count(id))
+    return false;
+  out->opaque = new uint64_t(id);
+  ++handles;
+  return true;
+}
+uint64_t id_of(void *opaque) { return *static_cast<uint64_t *>(opaque); }
+void drop_handle(void *&opaque) {
+  delete static_cast<uint64_t *>(opaque);
+  opaque = nullptr;
+  --handles;
+}
+uint64_t activity_of(Discord_Activity *a) { return uint64_t(*static_cast<int *>(a->opaque)); }
+void Discord_RelationshipHandle_Drop(Discord_RelationshipHandle *self) { drop_handle(self->opaque); }
+uint64_t Discord_RelationshipHandle_Id(Discord_RelationshipHandle *self) { return id_of(self->opaque); }
+Discord_RelationshipType Discord_RelationshipHandle_DiscordRelationshipType(Discord_RelationshipHandle *self) {
+  return Discord_RelationshipType(users[id_of(self->opaque)].discord);
+}
+Discord_RelationshipType Discord_RelationshipHandle_GameRelationshipType(Discord_RelationshipHandle *self) {
+  return Discord_RelationshipType(users[id_of(self->opaque)].game);
+}
+void Discord_UserHandle_Drop(Discord_UserHandle *self) { drop_handle(self->opaque); }
+uint64_t Discord_UserHandle_Id(Discord_UserHandle *self) { return id_of(self->opaque); }
+void Discord_UserHandle_DisplayName(Discord_UserHandle *self, Discord_String *out) {
+  auto id = id_of(self->opaque);
+  *out = give(id == 1000 ? std::string("Me") : users[id].name);
+}
+Discord_StatusType Discord_UserHandle_Status(Discord_UserHandle *self) {
+  return Discord_StatusType(users[id_of(self->opaque)].status);
+}
+bool Discord_UserHandle_IsProvisional(Discord_UserHandle *self) { return users[id_of(self->opaque)].provisional; }
+bool Discord_UserHandle_GameActivity(Discord_UserHandle *self, Discord_Activity *out) {
+  if (!users[id_of(self->opaque)].active)
+    return false;
+  out->opaque = new int(int(id_of(self->opaque)));
+  ++activities; // Discord_Activity_Drop decrements it
+  return true;
+}
+void Discord_UserHandle_Relationship(Discord_UserHandle *self, Discord_RelationshipHandle *out) {
+  out->opaque = new uint64_t(id_of(self->opaque));
+  ++handles;
+}
+void Discord_MessageHandle_Drop(Discord_MessageHandle *self) { drop_handle(self->opaque); }
+uint64_t Discord_MessageHandle_AuthorId(Discord_MessageHandle *self) { return std::get<0>(messages[id_of(self->opaque)]); }
+uint64_t Discord_MessageHandle_RecipientId(Discord_MessageHandle *self) { return std::get<1>(messages[id_of(self->opaque)]); }
+void Discord_MessageHandle_Content(Discord_MessageHandle *self, Discord_String *out) {
+  *out = give(std::get<2>(messages[id_of(self->opaque)]));
+}
+uint64_t Discord_MessageHandle_SentTimestamp(Discord_MessageHandle *self) { return 5000 + id_of(self->opaque); }
+bool Discord_Activity_Details(Discord_Activity *self, Discord_String *out) {
+  auto &u = users[activity_of(self)];
+  if (u.details.empty())
+    return false;
+  *out = give(u.details);
+  return true;
+}
+bool Discord_Activity_State(Discord_Activity *self, Discord_String *out) {
+  auto &u = users[activity_of(self)];
+  if (u.state.empty())
+    return false;
+  *out = give(u.state);
+  return true;
+}
+void Discord_Activity_Name(Discord_Activity *self, Discord_String *out) { *out = give(users[activity_of(self)].game_name); }
+bool Discord_Activity_Party(Discord_Activity *self, Discord_ActivityParty *out) {
+  auto &u = users[activity_of(self)];
+  if (u.party.empty())
+    return false;
+  out->opaque = new int(1);
+  ++parties;
+  party_id = u.party; // Read back by ActivityParty_Id
+  return true;
+}
+void Discord_ActivityParty_Id(Discord_ActivityParty *, Discord_String *out) { *out = give(party_id); }
 }
 const DiscordApi fakes = [] {
   DiscordApi table;
@@ -407,6 +707,192 @@ int main() {
       check(!peer.output());
       check(results == 0);
       check(data == nullptr);
+    }
+    // Social extension: friends, presence and DMs through the real adapter.
+    {
+      auto u64 = [](const std::vector<uint8_t> &p, size_t at) {
+        uint64_t n = 0;
+        for (size_t i = 0; i < 8; ++i)
+          n |= uint64_t(p[at + i]) << (8 * i);
+        return n;
+      };
+      auto state_of = [](const SocialEvent &e) { return SocialState(e.payload[1]); };
+      // A table without the social entry points: the peer reports unsupported.
+      {
+        DiscordApi presence_only = fakes;
+        presence_only.Client_Connect = nullptr;
+        check(presence_only.complete() && !presence_only.social_complete());
+        set_discord_api(&presence_only);
+        DiscordBackend sdk;
+        Profile profile{"Civ13.com", "42", 1714};
+        Peer peer(profile, sdk, 0);
+        peer.feed(encode({Op::hello, 1, profile_bytes(profile)}), 0);
+        peer.acknowledge_output();
+        peer.feed(encode({Op::social, 2, {social_version, 1}}), 0);
+        check(!peer.closed());
+        peer.tick(1);
+        check(peer.output() && peer.output()->op == Op::social_status);
+        check(peer.output()->payload[1] == uint8_t(SocialState::unsupported));
+        peer.acknowledge_output();
+        // A DM before the social session is on is a protocol error.
+        std::vector<uint8_t> dm{social_version};
+        for (int i = 0; i < 16; ++i)
+          dm.push_back(i < 8 ? 2 : 9);
+        dm.push_back('x');
+        peer.feed(encode({Op::send_dm, 3, dm}), 1);
+        check(peer.closed());
+        set_discord_api(&fakes);
+      }
+      check(clients == 0 && handles == 0);
+      users[2] = {"Ada", 0, 1, 0, false, true, "Civ13.com 1714 - 12 players", "Playing Civ13", "Civ13", "civ13-official-1714"};
+      users[3] = {"Bo", 1, 0, 1, true, false, "", "", "", ""};
+      users[4] = {"Stranger", 0, 0, 0, false, false, "", "", "", ""};
+      users[5] = {"Hidden", 5, 1, 0, false, false, "", "", "", ""};
+      MemoryStore store;
+      {
+        DiscordBackend sdk(&store);
+        check(sdk.start(42));
+        // No saved sign-in and no permission to ask: signed out, nothing sent.
+        check(sdk.social(1));
+        auto e = sdk.take_social();
+        check(e && e->op == Op::social_status && state_of(*e) == SocialState::signed_out);
+        check(!authorize_hold.cb && !token_hold.cb);
+        // Mode 2 asks the player in Discord (PKCE for a public client).
+        check(sdk.social(2));
+        check(authorize_hold.cb && auth_client == 42 && have_challenge);
+        check(auth_scopes == "openid sdk.social_layer");
+        e = sdk.take_social();
+        check(e && state_of(*e) == SocialState::signing_in);
+        fire_authorize(true, "the-code");
+        check(token_code == "the-code" && token_verifier == "verifier-xyz" && !token_from_refresh);
+        check(token_redirect == "http://127.0.0.1/cb");
+        fire_token(true, "access-1", "refresh-1");
+        check(store.value == std::string("refresh-1") && store.saves == 1);
+        check(update_token == "access-1");
+        fire_update(true);
+        check(connects == 1);
+        e = sdk.take_social();
+        check(e && state_of(*e) == SocialState::connecting);
+        fire_status(Discord_Client_Status_Ready);
+        e = sdk.take_social();
+        check(e && state_of(*e) == SocialState::ready);
+        check(u64(e->payload, 2) == 1000 && e->payload[10] == 2 && e->payload[11] == 'M');
+        // Friends: Ada (Discord friend, in Civ13, joinable party), Bo (game
+        // friend, provisional, offline) and Hidden (invisible shows offline).
+        // The stranger is not listed.
+        std::map<uint64_t, SocialEvent> seen;
+        while (auto f = sdk.take_social()) {
+          check(f->op == Op::friend_update);
+          seen.emplace(u64(f->payload, 3), *f);
+        }
+        check(seen.size() == 3 && seen.count(2) && seen.count(3) && seen.count(5));
+        auto &ada = seen.at(2).payload;
+        check(ada[1] == 1 && ada[2] == 0);
+        size_t n = ada[11], p = ada[12], q = ada[13];
+        check(std::string(ada.begin() + 14, ada.begin() + 14 + n) == "Ada");
+        check(std::string(ada.begin() + 14 + n, ada.begin() + 14 + n + p) == "Civ13.com 1714 - 12 players");
+        check(std::string(ada.begin() + 14 + n + p, ada.begin() + 14 + n + p + q) == "civ13-official-1714");
+        check(seen.at(3).payload[1] == (2 | 4) && seen.at(3).payload[2] == 1);
+        check(seen.at(5).payload[2] == 1);
+        // Updates: a status change, an unfriend and an unknown user.
+        users[3].status = 0;
+        fire_user(3);
+        fire_user(99);
+        e = sdk.take_social();
+        check(e && e->op == Op::friend_update && u64(e->payload, 3) == 3 && e->payload[2] == 0);
+        check(!sdk.take_social());
+        users[2].discord = 0;
+        fire_relationship(2, true);
+        e = sdk.take_social();
+        check(e && e->op == Op::friend_removed && u64(e->payload, 1) == 2);
+        users[2].discord = 1;
+        fire_relationship(2, false);
+        e = sdk.take_social();
+        check(e && e->op == Op::friend_update && u64(e->payload, 3) == 2);
+        // DMs: incoming, outgoing, a lobby message (ignored) and a long one.
+        messages[1] = {2, 1000, "hello there"};
+        messages[2] = {1000, 3, "on my way"};
+        messages[3] = {2, 0, "lobby line"};
+        messages[4] = {3, 1000, std::string(300, 'a')};
+        for (uint64_t id = 1; id <= 4; ++id)
+          fire_message(id);
+        fire_message(55); // Unknown id
+        e = sdk.take_social();
+        check(e && e->op == Op::dm && e->payload[1] == 0 && u64(e->payload, 2) == 2 &&
+              u64(e->payload, 10) == 2 && u64(e->payload, 18) == 5001);
+        check(std::string(e->payload.begin() + 26, e->payload.end()) == "hello there");
+        e = sdk.take_social();
+        check(e && e->payload[1] == 1 && u64(e->payload, 2) == 1000 && u64(e->payload, 10) == 3);
+        e = sdk.take_social();
+        check(e && e->payload[1] == 2 && e->payload.size() == 26 + max_dm);
+        check(!sdk.take_social());
+        // Sending goes through the peer op and comes back as a result.
+        check(sdk.send_dm(2, "see you", 9));
+        check(sent_to == 2 && sent_text == "see you");
+        fire_sent(true);
+        e = sdk.take_social();
+        check(e && e->op == Op::dm_result && e->payload[1] == 1 && u64(e->payload, 2) == 9);
+        check(sdk.send_dm(2, "again", 10));
+        fire_sent(false);
+        e = sdk.take_social();
+        check(e && e->payload[1] == 0 && u64(e->payload, 2) == 10);
+        // Off, then on again: already signed in, the saved refresh is used.
+        check(sdk.social(0) && disconnects == 1);
+        e = sdk.take_social();
+        check(e && state_of(*e) == SocialState::off);
+        sdk.stop();
+        check(clients == 0);
+      }
+      check(handles == 0 && results == 0 && outstanding.empty());
+      check(!status_hook.cb && !message_hook.cb && !token_hold.cb);
+      {
+        // Next session: the saved refresh token signs in without asking.
+        DiscordBackend sdk(&store);
+        check(sdk.start(42));
+        check(sdk.social(1));
+        check(token_hold.cb && token_from_refresh && refresh_used == "refresh-1" && !authorize_hold.cb);
+        fire_token(true, "access-2", "refresh-2");
+        check(store.value == std::string("refresh-2") && update_token == "access-2");
+        fire_update(true);
+        fire_status(Discord_Client_Status_Ready);
+        // Sign out forgets the saved sign-in and disconnects.
+        check(sdk.social(3));
+        check(!store.value && store.erases == 1 && disconnects == 2);
+        auto last = SocialState::off;
+        while (auto e = sdk.take_social())
+          last = state_of(*e);
+        check(last == SocialState::signed_out);
+        // A DM while signed out fails cleanly.
+        check(sdk.send_dm(2, "hi", 11));
+        auto e = sdk.take_social();
+        check(e && e->op == Op::dm_result && e->payload[1] == 0);
+      }
+      {
+        // A refused refresh forgets the saved sign-in.
+        store.value = "stale";
+        DiscordBackend sdk(&store);
+        check(sdk.start(42));
+        check(sdk.social(1));
+        fire_token(false, "", "");
+        check(!store.value && !update_hold.cb);
+        auto last = SocialState::off;
+        while (auto e = sdk.take_social())
+          last = state_of(*e);
+        check(last == SocialState::signed_out);
+        // Declining in Discord leaves it signed out, not failed.
+        check(sdk.social(2));
+        fire_authorize(false, "");
+        check(!token_hold.cb);
+        while (auto e = sdk.take_social())
+          last = state_of(*e);
+        check(last == SocialState::signed_out);
+      }
+      check(handles == 0 && results == 0 && outstanding.empty() && clients == 0);
+      // Encoders make text fit.
+      bool cut = false;
+      check(fit_text("a\x01" "b\xff", 10, &cut) == "a?b?" && !cut);
+      check(fit_text("\xc3\xa9\xc3\xa9", 3, &cut) == "\xc3\xa9" && cut);
+      check(valid_dm_text("hi") && !valid_dm_text("") && !valid_dm_text(std::string(201, 'x')));
     }
     std::cout
         << "PASS " << assertions

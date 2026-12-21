@@ -15,8 +15,8 @@ void put(std::vector<uint8_t> &b, size_t at, uint64_t n, size_t size) {
   for (size_t i = 0; i < size; ++i)
     b[at + i] = uint8_t(n >> (8 * i));
 }
-bool text(const std::string &s) noexcept {
-  if (s.empty() || s.size() > 96)
+bool text(const std::string &s, size_t limit = 96) noexcept {
+  if (s.empty() || s.size() > limit)
     return false;
   for (size_t i = 0; i < s.size();) {
     auto c = uint8_t(s[i++]);
@@ -59,7 +59,88 @@ bool ascii(const std::string &s, size_t limit) noexcept {
       return false;
   return true;
 }
+// Length of the valid, non-control UTF-8 character at s[i], or 0.
+size_t character(const std::string &s, size_t i) noexcept {
+  auto c = uint8_t(s[i]);
+  size_t n = c < 0x80 ? 1 : c >= 0xc2 && c <= 0xdf ? 2 : c >= 0xe0 && c <= 0xef ? 3
+           : c >= 0xf0 && c <= 0xf4 ? 4 : 0;
+  if (n == 0 || i + n > s.size())
+    return 0;
+  return text(s.substr(i, n), 4) ? n : 0;
+}
+void add(std::vector<uint8_t> &b, uint64_t n, size_t size) {
+  auto at = b.size();
+  b.resize(at + size);
+  put(b, at, n, size);
+}
 } // namespace
+std::string fit_text(const std::string &value, size_t limit, bool *shortened) {
+  std::string out;
+  bool cut = false;
+  for (size_t i = 0; i < value.size();) {
+    auto n = character(value, i);
+    std::string piece = n ? value.substr(i, n) : std::string(1, '?');
+    i += n ? n : 1;
+    if (out.size() + piece.size() > limit) {
+      cut = true;
+      break;
+    }
+    out += piece;
+  }
+  if (shortened)
+    *shortened = cut;
+  return out;
+}
+bool valid_dm_text(const std::string &value) noexcept { return text(value, max_dm); }
+SocialEvent social_status_event(SocialState state, uint64_t self, const std::string &name) {
+  if (uint8_t(state) > uint8_t(SocialState::failed))
+    throw std::invalid_argument("social state");
+  auto shown = fit_text(name, max_name);
+  std::vector<uint8_t> b{social_version, uint8_t(state)};
+  add(b, self, 8);
+  b.push_back(uint8_t(shown.size()));
+  b.insert(b.end(), shown.begin(), shown.end());
+  return {Op::social_status, std::move(b)};
+}
+SocialEvent friend_event(const Friend &f) {
+  if (f.id == 0)
+    throw std::invalid_argument("friend");
+  auto name = fit_text(f.name, max_name), place = fit_text(f.place, max_place);
+  std::string party = ascii(f.party, max_party_id) ? f.party : std::string();
+  std::vector<uint8_t> b{social_version, uint8_t(f.flags & 7), f.status};
+  add(b, f.id, 8);
+  for (auto *t : {&name, &place, &party})
+    b.push_back(uint8_t(t->size()));
+  for (auto *t : {&name, &place, &party})
+    b.insert(b.end(), t->begin(), t->end());
+  return {Op::friend_update, std::move(b)};
+}
+SocialEvent friend_removed_event(uint64_t id) {
+  if (id == 0)
+    throw std::invalid_argument("friend");
+  std::vector<uint8_t> b{social_version};
+  add(b, id, 8);
+  return {Op::friend_removed, std::move(b)};
+}
+SocialEvent dm_result_event(uint64_t request, bool ok) {
+  if (request == 0)
+    throw std::invalid_argument("request");
+  std::vector<uint8_t> b{social_version, uint8_t(ok ? 1 : 0)};
+  add(b, request, 8);
+  return {Op::dm_result, std::move(b)};
+}
+SocialEvent dm_event(const Dm &d) {
+  if (d.author == 0 || d.other == 0)
+    throw std::invalid_argument("dm");
+  bool cut = false;
+  auto shown = fit_text(d.text, max_dm, &cut);
+  std::vector<uint8_t> b{social_version, uint8_t((d.outgoing ? 1 : 0) | (cut ? 2 : 0))};
+  add(b, d.author, 8);
+  add(b, d.other, 8);
+  add(b, d.sent, 8);
+  b.insert(b.end(), shown.begin(), shown.end());
+  return {Op::dm, std::move(b)};
+}
 uint64_t application_id(const Profile &p) {
   if (p.application.empty() || p.application.size() > 20 ||
       p.application[0] == '0')
@@ -125,7 +206,7 @@ std::vector<uint8_t> profile_bytes(const Profile &p) {
 }
 std::vector<uint8_t> encode(const Frame &f) {
   if (f.id == 0 || f.payload.size() > 256 || uint8_t(f.op) < 1 ||
-      uint8_t(f.op) > uint8_t(Op::join))
+      uint8_t(f.op) > uint8_t(Op::dm))
     throw std::invalid_argument("frame");
   std::vector<uint8_t> b(20 + f.payload.size());
   b[0] = 'C';
@@ -184,7 +265,7 @@ void Peer::feed(std::span<const uint8_t> bytes, int64_t now) {
         continue;
       auto b = std::span<const uint8_t>(buffer_);
       if (b[0] != 'C' || b[1] != '1' || b[2] != '3' || b[3] != 'S' ||
-          b[4] != 1 || b[5] < 1 || b[5] > uint8_t(Op::join) || b[6] || b[7] ||
+          b[4] != 1 || b[5] < 1 || b[5] > uint8_t(Op::dm) || b[6] || b[7] ||
           little(b.subspan(8, 8)) == 0 || little(b.subspan(16, 4)) > 256) {
         close();
         return;
@@ -281,6 +362,33 @@ void Peer::accept(Frame f, int64_t now) {
       return;
     }
     backend_.clear();
+  } else if (f.op == Op::social) {
+    if (!ready_ || f.payload.size() != 2 || f.payload[0] != social_version ||
+        f.payload[1] > 3) {
+      close();
+      return;
+    }
+    if (backend_.social(f.payload[1]))
+      social_on_ = f.payload[1] != 0;
+    else {
+      social_on_ = false;
+      social_refused_ = true; // tick reports unsupported
+    }
+  } else if (f.op == Op::send_dm) {
+    const auto &p = f.payload;
+    if (!ready_ || !social_on_ || p.size() < 18 || p[0] != social_version) {
+      close();
+      return;
+    }
+    auto to = little(std::span(p).subspan(1, 8));
+    auto request = little(std::span(p).subspan(9, 8));
+    std::string message(p.begin() + 17, p.end());
+    if (to == 0 || request == 0 || !valid_dm_text(message)) {
+      close();
+      return;
+    }
+    if (!backend_.send_dm(to, message, request))
+      close();
   } else if (f.op == Op::pulse && f.payload.empty())
     lease_ = now;
   else if (f.op == Op::stop && f.payload.empty())
@@ -309,6 +417,21 @@ void Peer::tick(int64_t now) {
         std::vector<uint8_t> payload{join_version};
         payload.insert(payload.end(), secret->begin(), secret->end());
         queue({Op::join, ++joins_, std::move(payload)});
+      }
+    }
+    // Social frames go out only after the launcher asked for them.
+    if (!closed_ && ready_ && !output_ && social_refused_) {
+      social_refused_ = false;
+      auto e = social_status_event(SocialState::unsupported, 0, {});
+      queue({e.op, ++joins_, std::move(e.payload)});
+    }
+    if (!closed_ && ready_ && !output_ && social_on_) {
+      if (auto e = backend_.take_social()) {
+        if (e->op < Op::social_status || e->op > Op::dm || e->op == Op::send_dm ||
+            e->payload.empty() || e->payload.size() > 256 ||
+            e->payload[0] != social_version)
+          throw std::logic_error("social event");
+        queue({e->op, ++joins_, std::move(e->payload)});
       }
     }
   } catch (...) {

@@ -470,6 +470,23 @@ launcher uses the RPC pipe above for the rest of the session. Starting the
 launcher from a Join click when it is closed (`RegisterLaunchCommand`) is not
 done yet.
 
+#### Friends and messages
+
+A companion built with social extension 1 (its `social\civ13-social.json`
+says `"social": 1`) also adds **Friends** to the footer (`Gui/FriendsDialog.cs`,
+`Social/FriendsSession.cs`). **Sign in with Discord** asks the player once in
+Discord; the companion then keeps the sign-in (encrypted for the Windows user)
+and lists Discord friends and Civ13 game friends with their status and what
+they are playing. A friend in a listed Civ13 server gets a **Join** button
+that runs the same Join path as above. Picking a friend shows this session's
+direct messages with them and a send box (200 characters); unread counts show
+in the list and on the footer link. Messages are kept in memory only and never
+logged. A DM from one of Civ13's bot accounts is a ticket-reply notice: the
+launcher says an admin replied and lists it under "Civ13 tickets"
+(`discord.json` `"ticket_notice_senders": ["<user id>", ...]` replaces the two
+built-in bot ids). Without the manifest, with `sdk_presence` off or with the
+companion missing, nothing here appears.
+
 ## Release deployment
 
 If the original 1.5.53 release run cannot be retried after a startup failure,

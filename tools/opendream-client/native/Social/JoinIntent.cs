@@ -62,6 +62,13 @@ public sealed class JoinIntent {
     // The Discord join secret for a catalog server: the smallest intent that
     // Parse accepts. It names only the catalog key; no address, ticket or key.
     public static string? SecretFor(GameTarget target) => Key(target) is { } key ? "{\"v\":1,\"target\":\"" + key + "\"}" : null;
+    // A friend's Discord party id, as SdkPresence.Activity publishes it
+    // ("civ13-" + Key), or null for anything else.
+    public static JoinIntent? FromPartyId(string? party) {
+        if (party is not { Length: > 6 } || !party.StartsWith("civ13-", StringComparison.Ordinal)) return null;
+        var key = party[6..];
+        return key is "official-1714" or "official-1715" or "vzg-1714" or "vzg-1715" ? new JoinIntent(key, null, null, null) : null;
+    }
     public static string? Key(GameTarget target) => target switch {
         { Provider: "Civ13.com", Port: 1714 } => "official-1714", { Provider: "Civ13.com", Port: 1715 } => "official-1715",
         { Provider: "ValZarGaming", Port: 1714 } => "vzg-1714", { Provider: "ValZarGaming", Port: 1715 } => "vzg-1715",

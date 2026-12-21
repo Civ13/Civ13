@@ -20,14 +20,64 @@ enum class Op : uint8_t {
   // closes on either, so the launcher only sends publish_join to a companion
   // it shipped with.
   publish_join, // Launcher: presence with party and join secret, below
-  join          // Peer: a join secret Discord handed to this player
+  join,         // Peer: a join secret Discord handed to this player
+  // Social extension 1 (friends and direct messages). The launcher sends
+  // social only to a companion whose civ13-social.json declares "social": 1,
+  // and the peer sends nothing below until the launcher has sent social, so
+  // either side may be older. Every payload starts with social_version.
+  social,         // Launcher: [v, mode] 0 off, 1 saved sign-in only, 2 may ask, 3 sign out
+  social_status,  // Peer: [v, state, self id u64, name length, name]
+  friend_update,  // Peer: [v, flags, status, id u64, name, place, party lengths, strings]
+  friend_removed, // Peer: [v, id u64]
+  send_dm,        // Launcher: [v, recipient u64, request u64, text]
+  dm_result,      // Peer: [v, ok, request u64]
+  dm              // Peer: [v, flags, author u64, other u64, sent ms u64, text]
 };
 // publish_join payload: version byte 1, Details length, State length, party
 // id length, join secret length, party size uint16 LE, party max uint16 LE,
 // then the four strings. join payload: version byte 1, then the secret.
 inline constexpr uint8_t join_version = 1;
 inline constexpr size_t max_party_id = 32, max_join_secret = 64;
+inline constexpr uint8_t social_version = 1;
+inline constexpr size_t max_dm = 200, max_name = 64, max_place = 96;
 enum class Result : uint8_t { accepted, unavailable, failed };
+enum class SocialState : uint8_t {
+  off,         // Not started, or stopped by the launcher
+  unsupported, // This backend has no social session
+  signed_out,  // No saved sign-in; mode 2 asks the player in Discord
+  signing_in,  // Waiting for the player to approve in Discord, or a refresh
+  connecting,
+  ready,
+  failed
+};
+// Friend flags: bit 0 Discord friend, bit 1 game friend, bit 2 provisional
+// account. status is the SDK StatusType (0 online, 1 offline, 3 idle, 4 dnd,
+// 6 streaming, 7 unknown; blocked and invisible are reported as offline).
+struct Friend {
+  uint64_t id = 0;
+  uint8_t flags = 0, status = 1;
+  std::string name, place, party; // place: the friend's game line; party: its party id
+};
+// Dm flags: bit 0 sent by this player, bit 1 text was shortened to fit.
+struct Dm {
+  uint64_t author = 0, other = 0, sent = 0;
+  bool outgoing = false;
+  std::string text;
+};
+struct SocialEvent {
+  Op op;
+  std::vector<uint8_t> payload;
+};
+// Wire encoders for the peer-to-launcher social frames. Text is made to fit:
+// invalid UTF-8 and control characters become '?', and it is shortened on a
+// character boundary. Ids of 0 are rejected.
+SocialEvent social_status_event(SocialState state, uint64_t self, const std::string &name);
+SocialEvent friend_event(const Friend &value);
+SocialEvent friend_removed_event(uint64_t id);
+SocialEvent dm_result_event(uint64_t request, bool ok);
+SocialEvent dm_event(const Dm &value);
+std::string fit_text(const std::string &value, size_t limit, bool *shortened = nullptr);
+bool valid_dm_text(const std::string &value) noexcept;
 struct Profile {
   std::string provider, application;
   uint16_t port{};
@@ -64,6 +114,12 @@ public:
   // A join secret the SDK delivered since the last call, if any. Polled after
   // pump on the owner thread; at most one is held.
   virtual std::optional<std::string> take_join() { return std::nullopt; }
+  // Social extension. social() starts or stops the friends and DM session
+  // (modes as Op::social); false means this backend has none. Results and
+  // updates come back through take_social, polled when the output slot is free.
+  virtual bool social(uint8_t) { return false; }
+  virtual bool send_dm(uint64_t, const std::string &, uint64_t) { return false; }
+  virtual std::optional<SocialEvent> take_social() { return std::nullopt; }
   virtual void clear() noexcept = 0;
   virtual void stop() noexcept = 0;
 };
@@ -93,6 +149,7 @@ private:
   int64_t previous_, lease_;
   uint64_t sequence_ = 0, publication_ = 0, joins_ = 0;
   bool started_ = false, ready_ = false, pending_ = false, closed_ = false;
+  bool social_on_ = false, social_refused_ = false;
   std::optional<Frame> output_;
 };
 } // namespace civ13::social

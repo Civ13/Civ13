@@ -31,8 +31,13 @@ public interface ICompanionPresenceChannel : IDisposable {
 }
 
 // PublishJoin (launcher) and Join (peer) extend wire version 1 for the always-on
-// SDK session; an older peer closes on them.
-internal enum CompanionOp : byte { Hello = 1, Ready, Publish, Result, Clear, Pulse, Stop, PublishJoin, Join }
+// SDK session; an older peer closes on them. Social extension 1 (Social through
+// Dm) is sent only to a companion whose civ13-social.json declares it, and the
+// peer sends social frames only after Social: neither side changes otherwise.
+internal enum CompanionOp : byte {
+    Hello = 1, Ready, Publish, Result, Clear, Pulse, Stop, PublishJoin, Join,
+    Social, SocialStatus, FriendUpdate, FriendRemoved, SendDm, DmResult, Dm
+}
 internal sealed record CompanionFrame(CompanionOp Op, ulong Id, byte[] Payload);
 internal static class CompanionWire {
     internal const int HeaderBytes = 20, MaxPayload = 256, MaxFrame = HeaderBytes + MaxPayload;

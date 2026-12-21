@@ -37,9 +37,9 @@ $commands += "cl $flags /Fe:`"$build/child-tests.exe`" `"$root/peer.cpp`" `"$roo
 $commands += 'if errorlevel 1 exit /b 1'
 # Fake-ABI backend tests, and the release companion build (which loads the SDK
 # DLL at run time, so it compiles and links without any vendor file).
-$commands += "cl $flags /Fe:`"$build/sdk-tests.exe`" `"$root/peer.cpp`" `"$root/discord_backend.cpp`" `"$root/tests/sdk_tests.cpp`""
+$commands += "cl $flags /Fe:`"$build/sdk-tests.exe`" `"$root/peer.cpp`" `"$root/discord_backend.cpp`" `"$root/discord_social.cpp`" `"$root/tests/sdk_tests.cpp`""
 $commands += 'if errorlevel 1 exit /b 1'
-$commands += "cl $flags /DCIV13_COMPANION_DISCORD_BACKEND /Fe:`"$build/discord-companion.exe`" $endpoint `"$root/discord_backend.cpp`" `"$root/discord_loader.cpp`""
+$commands += "cl $flags /DCIV13_COMPANION_DISCORD_BACKEND /Fe:`"$build/discord-companion.exe`" $endpoint `"$root/discord_backend.cpp`" `"$root/discord_social.cpp`" `"$root/discord_loader.cpp`" `"$root/token_store_windows.cpp`" crypt32.lib"
 $commands += 'if errorlevel 1 exit /b 1'
 $commands += 'exit /b 0'
 $batch = Join-Path $build 'compile.cmd'
