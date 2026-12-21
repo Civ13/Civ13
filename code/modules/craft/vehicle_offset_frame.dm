@@ -92,7 +92,7 @@
 			continue
 		aboard[C] = TRUE
 		if (!O.carried[C])
-			O.carry_at(C, 0, 0, istype(C, /obj/structure/vehicleparts/frame))
+			O.seat_square(C, istype(C, /obj/structure/vehicleparts/frame))
 	var/list/deck = null
 	for (var/atom/movable/M in transporting)
 		if (aboard[M])
@@ -103,6 +103,10 @@
 		if (ismob(M))
 			var/mob/living/human/H = M
 			var/in_step = istype(H) && H.human_subtile_transaction && !H.human_subtile_transaction.cancelled && human_subtile_same(H.human_subtile_transaction.expected, H.human_subtile_snapshot())
+			if (M.vehicle_offset_moved_square())
+				O.seat_square(M)
+				aboard[M] = TRUE
+				continue
 			if (M.step_x || M.step_y || O.ox || O.oy)
 				if (!deck)
 					deck = O.deck_tiles()
@@ -115,7 +119,7 @@
 			O.carry(M)
 		else
 			// Put down on the deck: it lies square on its frame.
-			O.carry_at(M)
+			O.seat_square(M)
 		aboard[M] = TRUE
 	for (var/atom/movable/A in O.carried)
 		if (!aboard[A])
