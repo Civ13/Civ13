@@ -212,9 +212,9 @@
 	var/turf/T = user ? user.loc : null
 	if (!isturf(T) || !offshore_on_shelf(T) || !istype(bridge_deck_at(T), /obj/covers/bridge/offshore))
 		return "Stand on a fixed offshore platform on the shelf to build an offshore rig."
-	if (locate(/obj/structure/oilwell) in T)
+	if (storey_locate(/obj/structure/oilwell, T, user))
 		return "There is already a well on this deck."
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents(T, user))
 		if (O.density)
 			return "There is no room for a rig on this deck."
 	if (!offshore_oil_richness(T))

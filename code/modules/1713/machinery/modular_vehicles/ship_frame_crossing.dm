@@ -114,7 +114,7 @@
 		var/turf/T = locate(pivot.x + O[1], pivot.y + O[2], pivot.z)
 		if (!T || !sea_crossing_water(T))
 			return FALSE
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: a crossing needs the whole tile clear
 			if (!istype(M, /atom/movable/lighting_overlay) && !vehicle_storage_ground(M) && !sea_wildlife_in_water(M, T))
 				return FALSE
 	return TRUE

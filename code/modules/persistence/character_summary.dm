@@ -77,6 +77,9 @@
 	var/flavor = trim(html_decode(shown_flavor_text()))
 	if(length(flavor))
 		body["flavor"] = copytext_char(flavor, 1, CHARACTER_SUMMARY_FLAVOR_MAX + 1)
+	// Leaders choose at the gateway whether members work while away (character_away.dm).
+	if(map?.holds_faction_seat(src, civilization))
+		body["leads"] = 1
 	// Keep the stable id alongside the display name; old sheets only have the name.
 	if(shard_group.enabled)
 		body["region"] = shard_group.region
@@ -128,6 +131,7 @@
 	var/region_id = body["region"]
 	if(istext(region_id) && length(region_id) <= 50)
 		out["region"] = region_id
+	out["leads"] = body["leads"] == 1
 	var/age = body["age"]
 	out["age"] = (isnum(age) && age >= 0 && age < 1000) ? round(age) : null
 	var/list/skills = list()

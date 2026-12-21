@@ -67,8 +67,8 @@
 	return AR && AR.location == AREA_OUTSIDE && season == SEASON_WINTER
 
 /// Returns the trap structure on turf T, or null.
-/proc/trap_structure_on(turf/T)
-	return locate(/obj/structure/stone_age_trap) in T
+/proc/trap_structure_on(turf/T, atom/who = null)
+	return storey_locate(/obj/structure/stone_age_trap, T, who)
 
 // ---------------------------------------------------------------- kits
 // The carried trap. Use it on the ground next to you to set it.
@@ -98,11 +98,11 @@
 	if (!target_ok(T))
 		to_chat(user, SPAN_WARNING(refuse_text()))
 		return TRUE
-	if (trap_structure_on(T))
+	if (trap_structure_on(T, user))
 		to_chat(user, SPAN_WARNING("There is already a trap there."))
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts setting \a [src]."), SPAN_NOTICE("You start setting \the [src]."))
-	if (!do_after(user, set_time, T) || QDELETED(src) || loc != user || trap_structure_on(T) || !target_ok(T))
+	if (!do_after(user, set_time, T) || QDELETED(src) || loc != user || trap_structure_on(T, user) || !target_ok(T))
 		return TRUE
 	var/obj/structure/stone_age_trap/S = new structure_type(T)
 	S.setter_name = user.real_name
@@ -454,7 +454,7 @@
 	if (!trap_ground_ok(T))
 		to_chat(user, SPAN_WARNING("A pit has to be dug in open ground outdoors: grass, dirt, sand or snow."))
 		return TRUE
-	if (trap_structure_on(T))
+	if (trap_structure_on(T, user))
 		to_chat(user, SPAN_WARNING("There is already a trap there."))
 		return TRUE
 	var/obj/item/tool = user.get_inactive_hand()
@@ -463,7 +463,7 @@
 		to_chat(user, SPAN_WARNING("Hold a shovel or a digging stick in your other hand to dig the pit."))
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts digging a pit."), SPAN_NOTICE("You start digging a pit with \the [tool]."))
-	if (!do_after(user, delay, T) || QDELETED(src) || loc != user || user.get_inactive_hand() != tool || trap_structure_on(T) || !trap_ground_ok(T))
+	if (!do_after(user, delay, T) || QDELETED(src) || loc != user || user.get_inactive_hand() != tool || trap_structure_on(T, user) || !trap_ground_ok(T))
 		return TRUE
 	var/obj/structure/stone_age_trap/pit/pit = new(T)
 	pit.dug_by(user)

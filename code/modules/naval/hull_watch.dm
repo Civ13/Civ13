@@ -68,7 +68,7 @@
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed())
 		return null
-	for (var/obj/structure/hull_tiller/T in locate(B.px, B.py, B.z))
+	for (var/obj/structure/hull_tiller/T in locate(B.px, B.py, B.z)) // any storey: the helm is found by its craft
 		if (T.craft == craft)
 			return T
 	return null

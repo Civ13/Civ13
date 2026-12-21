@@ -872,7 +872,9 @@ SUITES = {
         'paths': ('tests/probe_support/',)},
     # What each viewer sees of other storeys: blanks for people and ghosts, trees over cellars.
     'storey_sight_filter': {'files': ('tests/storey_sight_filter/test_sources.py',),
-        'paths': ('tests/storey_sight_filter/', 'code/modules/multiz/storey_sight_filter.dm'), 'shared_paths': (
+        'paths': ('tests/storey_sight_filter/', 'code/modules/multiz/storey_sight_filter.dm', 'code/game/mob/login_images.dm'), 'shared_paths': (
+            'code/game/mob/login.dm',
+            'code/game/mob/animations.dm',
             'code/modules/multiz/loft_storeys.dm',
             'code/game/mob/observer/ghost/ghost.dm',
             'code/modules/visibility/root_tree_presenter.dm')},
@@ -2352,6 +2354,18 @@ SUITES = {
             'code/game/mob/groups/faction_roster.dm', 'code/modules/paperwork/faction_seals.dm',
             'code/modules/1713/coin_mint.dm', 'code/game/mob/groups/faction_houses.dm',
             'code/game/mob/living/carbon/human/name_change.dm')},
+    # Faction stockpiles (the native probe is tests/faction_stockpiles/probe.dm).
+    'faction_stockpiles': {'files': ('tests/faction_stockpiles/test_source.py',),
+        'paths': ('tests/faction_stockpiles/', 'code/game/mob/groups/faction_stockpiles.dm'), 'shared_paths': (
+            'code/game/mob/groups/faction_offices.dm', 'code/game/mob/groups/factions.dm',
+            'code/game/mob/groups/faction_recruitment.dm')},
+    # Faction away work (the native probe is tests/faction_away_work/probe.dm).
+    'faction_away_work': {'files': ('tests/faction_away_work/test_source.py',),
+        'paths': ('tests/faction_away_work/', 'code/modules/agent_control/faction_away_work.dm',
+            'code/modules/persistence/character_away.dm'), 'shared_paths': (
+            'code/modules/agent_control/disconnect_needs.dm', 'code/modules/agent_control/disconnect_protection.dm',
+            'code/modules/persistence/region_relay.dm', 'code/game/mob/groups/faction_stockpiles.dm',
+            'code/game/mob/groups/factions.dm', 'code/game/mob/living/login.dm')},
     # Land registry, boundary stones and deeds (the native probe is tests/land_registry/probe.dm).
     'land_registry': {'files': ('tests/land_registry/test_source.py',),
         'paths': ('tests/land_registry/',), 'shared_paths': (

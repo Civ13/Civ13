@@ -158,7 +158,7 @@
 			if (!spot || painting_is_wall_turf(spot))
 				to_chat(user, SPAN_WARNING("There is not enough clear floor for the whole rug."))
 				return FALSE
-			if (woven_rug_covers(spot) || (locate(/obj/structure/woven_rug) in spot))
+			if (woven_rug_covers(spot, user) || (storey_locate(/obj/structure/woven_rug, spot, user)))
 				to_chat(user, SPAN_WARNING("A rug already lies there."))
 				return FALSE
 	var/obj/structure/woven_rug/R = new(T)
@@ -241,8 +241,8 @@
 	return ..()
 
 // Whether a laid rug covers T (a wide rug reaches east, a large one north too).
-/// Returns TRUE when a woven rug covers the tile T.
-/proc/woven_rug_covers(turf/T)
+/// Returns TRUE when a woven rug covers the tile T, on the storey of who, or on any storey without who.
+/proc/woven_rug_covers(turf/T, atom/who = null)
 	if (!T)
 		return FALSE
 	for (var/dx = 0, dx <= 1, dx++)
@@ -250,7 +250,7 @@
 			var/turf/from = locate(T.x - dx, T.y - dy, T.z)
 			if (!from)
 				continue
-			for (var/obj/structure/woven_rug/R in from)
+			for (var/obj/structure/woven_rug/R in (who ? storey_contents(from, who) : from))
 				var/obj/item/canvas/woven/C = R.held_canvas()
 				if (C && dx < C.footprint_w && dy < C.footprint_h)
 					return TRUE

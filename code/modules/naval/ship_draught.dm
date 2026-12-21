@@ -965,20 +965,20 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 /// Returns the draught piece and direction found on turf T, or null.
 /proc/ship_draught_piece_on(turf/T, obj/structure/hull_tiller/helm, storey = 0)
 	// A mast with a crow's nest fitted by hand draws as one.
-	for (var/obj/structure/vehicleparts/movement/sail/S in T)
+	for (var/obj/structure/vehicleparts/movement/sail/S in T) // any storey: the storey is checked in the loop
 		if (S.crows_nest && ship_draught_piece_storey(S) == storey)
 			return list("N", S.dir)
 	for (var/key in ship_draught_pieces())
 		var/list/P = ship_draught_pieces()[key]
 		var/path = P["path"]
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: the storey is checked in the loop
 			if (M.type != path || ship_draught_piece_storey(M) != storey)
 				continue
 			if (istype(M, /obj/structure/hull_tiller) && M != helm)
 				continue
 			return list(key, M.dir)
 	// Close kin of a piece draw as that piece.
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in T) // any storey: a hull or vehicle carries its whole tile
 		if (istype(M, /obj/structure/hull_tiller) && M != helm)
 			continue
 		if (istype(M, /obj/structure/loft) || ship_draught_piece_storey(M) != storey)

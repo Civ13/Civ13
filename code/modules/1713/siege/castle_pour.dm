@@ -605,7 +605,7 @@
 	var/turf/T = get_turf(A)
 	if (!T)
 		return
-	var/obj/effect/castle_slick/S = locate() in T
+	var/obj/effect/castle_slick/S = storey_locate(/obj/effect/castle_slick, T, A)
 	if (S)
 		S.ignite()
 	var/turf/up = GetAbove(T)

@@ -94,7 +94,7 @@
 		var/obj/roof/R = C.building_roof()
 		if (R && R.loc == S)
 			return U
-	for (var/obj/structure/multiz/L in U)
+	for (var/obj/structure/multiz/L in U) // any storey: a hull or vehicle carries its whole tile
 		if (L.target && L.target.loc == S)
 			return U
 	return null
@@ -440,7 +440,7 @@
 			if (i <= upper.len && upper[i])
 				continue
 			var/turf/T = mine[i]
-			if (!(locate(/obj/structure/vehicleparts/movement/sail) in T))
+			if (!(locate(/obj/structure/vehicleparts/movement/sail) in T)) // any storey: a hull or vehicle carries its whole tile
 				continue
 			var/turf/D = dest[i]
 			var/turf/MD = locate(D.x, D.y, mz)
@@ -554,7 +554,7 @@
 		var/list/water = list()
 		for (var/turf/S in old)
 			var/list/riders = list()
-			for (var/atom/movable/M in S)
+			for (var/atom/movable/M in S) // any storey: a hull or vehicle carries its whole tile
 				if (M.loc != S || QDELETED(M))
 					continue
 				if (turn_barrels && istype(M, /obj/item/weapon/reagent_containers/glass/barrel) && turn_barrels[M] != S)
@@ -580,7 +580,7 @@
 			var/list/riders = list()
 			var/turf/U = upper_old[i]
 			if (U)
-				for (var/atom/movable/M in U)
+				for (var/atom/movable/M in U) // any storey: a hull or vehicle carries its whole tile
 					if (M.loc != U || QDELETED(M))
 						continue
 					if (turn_barrels && istype(M, /obj/item/weapon/reagent_containers/glass/barrel) && turn_barrels[M] != U)
@@ -597,7 +597,7 @@
 			var/list/riders = list()
 			var/turf/L = lower_old[i]
 			if (L)
-				for (var/atom/movable/M in L)
+				for (var/atom/movable/M in L) // any storey: a hull or vehicle carries its whole tile
 					if (M.loc != L || QDELETED(M))
 						continue
 					if (turn_barrels && istype(M, /obj/item/weapon/reagent_containers/glass/barrel) && turn_barrels[M] != L)

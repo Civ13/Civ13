@@ -431,7 +431,7 @@ var/global/vehicle_steer_slide = TRUE
 	var/area/zone = get_area(T)
 	if (map && zone && map.caribbean_blocking_area_types.Find(zone.type) && !map.faction1_can_cross_blocks() && !map.faction2_can_cross_blocks())
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents(T, src))
 		if (A.density && !ismob(A) && A != src)
 			return FALSE
 	return TRUE

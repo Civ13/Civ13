@@ -369,7 +369,7 @@ var/global/list/hueys = list()
 /proc/huey_turf_clear(turf/D)
 	if (!D || D.density || istype(D, /turf/floor/beach/water/deep))
 		return FALSE
-	for (var/obj/O in D)
+	for (var/obj/O in D) // any storey: a landing needs the whole column clear
 		if (O.density)
 			return FALSE
 	return TRUE

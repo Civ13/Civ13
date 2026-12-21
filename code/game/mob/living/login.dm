@@ -9,6 +9,7 @@
 		var/mob/living/human/H = src
 		H.record_persistence_owner()
 		H.note_played_now()
+		H.away_worker?.player_back(H) // faction_away_work.dm
 	//If they're SSD, remove it so they can wake back up.
 //	update_antag_icons(mind)
 	return .

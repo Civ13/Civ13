@@ -21,7 +21,7 @@
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
-	for (var/obj/item/weapon/reagent_containers/glass/barrel/B in T)
+	for (var/obj/item/weapon/reagent_containers/glass/barrel/B in storey_contents(T, A))
 		if (B != except && factory_movable_item(B))
 			return B
 	return null

@@ -342,11 +342,11 @@
 		harvest_scraper_user = null
 
 /// Returns a list of the hide stack amounts found at turf site.
-/proc/hide_stack_amounts(turf/site)
+/proc/hide_stack_amounts(turf/site, atom/who = null)
 	var/list/amounts = list()
 	if (!site)
 		return amounts
-	for (var/obj/item/stack/material/S in site)
+	for (var/obj/item/stack/material/S in storey_contents(site, who))
 		if (istype(S, /obj/item/stack/material/pelt) || istype(S, /obj/item/stack/material/rawhide))
 			amounts[S] = S.amount
 	return amounts
@@ -355,7 +355,7 @@
 // grown), and only if the user still holds the scraper when skinning finishes.
 /mob/living/simple_animal/harvest_products(turf/site, skin)
 	var/mob/scraper_user = harvest_scraper_user
-	var/list/before = (skin && scraper_user) ? hide_stack_amounts(site) : null
+	var/list/before = (skin && scraper_user) ? hide_stack_amounts(site, scraper_user) : null
 	..()
 	if (!before || !holds_hide_scraper(scraper_user, null))
 		return

@@ -202,6 +202,82 @@ var/storey_sight_filter_probe_checks = 0
 	storey_sight_filter_probe_assert(!loft_walkable(C, ann, -1), "cellar_wall_stops_the_cellar_walker")
 	storey_sight_filter_probe_assert(findtext(storey_build_refusal(ann, /obj/structure/wild/bush), "can't be built down here"), "plain_refusal_underground")
 
+	storey_sight_filter_probe_camera()
+
+// How far storeys are hidden, what a login forgets, and steps up on a loft (sweep of 2026-12-21).
+/proc/storey_sight_filter_probe_camera()
+	// The hidden box reaches past the screen as far as a scope looks.
+	var/list/still = loft_sight_half("15x15")
+	var/list/scoped = loft_sight_half("15x15", 8 * world.icon_size, -40)
+	storey_sight_filter_probe_assert(still[1] == 8 && still[2] == 8, "hidden_box_covers_the_screen")
+	storey_sight_filter_probe_assert(scoped[1] == 16 && scoped[2] == 10, "hidden_box_reaches_as_far_as_a_scope")
+
+	// A loft of 5 by 2 tiles, with a wall two tiles east of Dot.
+	for (var/tx = 3 to 7)
+		for (var/ty = 25 to 26)
+			new /obj/structure/loft(locate(tx, ty, 1))
+	var/turf/start = locate(3, 25, 1)
+	var/mob/living/human/storey_sight_filter_probe/dot = storey_sight_filter_probe_actor(3, 25, "Dot")
+	dot.loft_floor = loft_at(start, 1)
+	dot.m_intent = "walk"
+	var/obj/structure/loft/wall/wall = new(locate(5, 25, 1))
+	var/turf/far = locate(14, 25, 1)
+	storey_sight_filter_probe_assert(!(far in dot.loft_walls_hidden_turfs(still[1], still[2])) && (far in dot.loft_walls_hidden_turfs(scoped[1], scoped[2])), "scope_does_not_see_through_the_loft_wall")
+
+	// A login emptied the client's images: the body forgets all it had sent.
+	dot.loft_wall_blanks = list()
+	dot.loft_wall_blanks[far] = image(null, far)
+	dot.loft_wall_key = "stale"
+	dot.loft_under_blanks = list()
+	dot.loft_under_blanks[wall] = image(null, wall)
+	dot.loft_under_key = "stale"
+	dot.storey_ladder_images = list()
+	dot.rock_dark_images = list()
+	dot.rock_dark_images[far] = image(null, far)
+	dot.rock_dark_key = "stale"
+	dot.dug_water_images = list()
+	dot.dug_water_key = "stale"
+	dot.below_deck_blinds = list()
+	dot.roofs_client = "stale"
+	dot.login_images_lost()
+	storey_sight_filter_probe_assert(!dot.loft_wall_blanks && !dot.loft_wall_key && !dot.loft_under_blanks && !dot.loft_under_key && !dot.storey_ladder_images, "login_forgets_storey_blanks")
+	storey_sight_filter_probe_assert(!dot.rock_dark_images && !dot.rock_dark_key && !dot.dug_water_images && !dot.dug_water_key && !dot.below_deck_blinds && !dot.roofs_client, "login_forgets_cave_dark_water_and_roofs")
+
+	// A step's time: longer on a diagonal, and with the body's pace and what it drags.
+	var/base = dot.loft_step_delay(TRUE, NORTH)
+	storey_sight_filter_probe_assert(abs(dot.loft_step_delay(TRUE, NORTHEAST) - base * ROOT2_FAST) < 0.001, "diagonal_loft_step_takes_longer")
+	dot.movement_speed_multiplier = 2
+	storey_sight_filter_probe_assert(abs(dot.loft_step_delay(TRUE, NORTH) - base / 2) < 0.001, "loft_step_keeps_the_bodys_pace")
+	dot.movement_speed_multiplier = 1
+	var/mob/living/human/storey_sight_filter_probe/load = storey_sight_filter_probe_actor(4, 26, "Load")
+	dot.pulling = load
+	storey_sight_filter_probe_assert(abs(dot.loft_step_delay(TRUE, NORTH) - base - 1.25) < 0.001, "dragging_slows_a_loft_step")
+	dot.pulling = null
+	qdel(load)
+
+	// Two walls corner to corner shut the diagonal; one alone does not.
+	var/obj/structure/loft/wall/north = new(locate(3, 26, 1))
+	storey_sight_filter_probe_assert(!loft_corner_shut(start, NORTHEAST, 1), "one_wall_leaves_the_corner_open")
+	var/obj/structure/loft/wall/east = new(locate(4, 25, 1))
+	storey_sight_filter_probe_assert(loft_corner_shut(start, NORTHEAST, 1) && !loft_corner_shut(start, NORTHEAST, 2) && !loft_corner_shut(start, NORTH, 1), "two_walls_shut_the_corner")
+	storey_sight_filter_probe_assert(!dot.loft_step(NORTHEAST) && dot.loc == start, "no_squeezing_between_two_loft_walls")
+	qdel(east)
+	storey_sight_filter_probe_assert(dot.loft_step(NORTHEAST) && dot.loc == locate(4, 26, 1), "past_one_wall")
+	qdel(north)
+	qdel(wall)
+
+	// Strapped to a seat at the top of the stairs, a click does not take you down them.
+	var/obj/structure/loft_stairs/stairs = new(locate(4, 27, 1))
+	stairs.set_dir(SOUTH)
+	storey_sight_filter_probe_assert(stairs.top_turf() == dot.loc, "dot_at_the_top")
+	var/obj/structure/bed/chair/seat = new(dot.loc)
+	dot.buckled = seat
+	stairs.attack_hand(dot)
+	storey_sight_filter_probe_assert(dot.loft_floor && dot.loc == seat.loc, "strapped_in_stays_up")
+	dot.buckled = null
+	stairs.attack_hand(dot)
+	storey_sight_filter_probe_assert(!dot.loft_floor && dot.loc == stairs.loc, "free_goes_down")
+
 /world/New()
 	OpenPort("none")
 	var/error = null

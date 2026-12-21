@@ -158,7 +158,7 @@
 /// Returns the rocket stand below this storey, or null.
 /obj/structure/rocket_storey/proc/stand()
 	var/turf/T = get_turf(src)
-	return T ? locate(/obj/structure/rocket_stand) in T : null
+	return T ? locate(/obj/structure/rocket_stand) in T : null // any storey: the stand is under the upper storeys, on its own floor
 
 /obj/structure/rocket_storey/MouseDrop_T(atom/movable/O, mob/living/human/user)
 	var/obj/structure/rocket_stand/S = stand()
@@ -324,7 +324,7 @@
 		if (!T || T.density || !istype(T, /turf/floor))
 			continue
 		var/clear = TRUE
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents(T, src))
 			if (A.density)
 				clear = FALSE
 				break
@@ -418,7 +418,7 @@
 
 /// Returns the rocket standing on this stand, or null.
 /obj/structure/rocket_stand/proc/rocket()
-	return locate(/obj/structure/crewed_lander/modular_rocket) in get_turf(src)
+	return storey_locate(/obj/structure/crewed_lander/modular_rocket, get_turf(src), src)
 
 /// Returns the launch pad beside the stand, or null.
 /obj/structure/rocket_stand/proc/find_pad()
@@ -751,11 +751,11 @@
 	var/list/rockets = modular_rockets()
 	rockets -= src
 	// Its upper storeys go with it, and its sections leave with it.
-	var/obj/structure/rocket_stand/S = locate() in get_turf(src)
+	var/obj/structure/rocket_stand/S = storey_locate(/obj/structure/rocket_stand, get_turf(src), src)
 	if (S)
 		var/turf/T = get_turf(S)
 		// The storeys of a storey column, on the stand's own tile.
-		for (var/obj/structure/rocket_storey/top in T)
+		for (var/obj/structure/rocket_storey/top in T) // any storey: the rocket's upper storeys stand over its tile
 			qdel(top)
 	for (var/obj/structure/rocket_section/R in contents)
 		qdel(R)
@@ -835,7 +835,7 @@
 	to_chat(user, planner_text())
 
 /obj/structure/crewed_lander/modular_rocket/MouseDrop_T(atom/movable/O, mob/living/human/user)
-	var/obj/structure/rocket_stand/S = locate() in get_turf(src)
+	var/obj/structure/rocket_stand/S = storey_locate(/obj/structure/rocket_stand, get_turf(src), src)
 	if (S)
 		S.mount(user, O)
 

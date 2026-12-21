@@ -645,7 +645,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		var/list/runs = list()
 		if (F.mwheel)
 			runs += F.mwheel
-		for (var/obj/structure/vehicleparts/movement/W in T)
+		for (var/obj/structure/vehicleparts/movement/W in T) // any storey: a hull or vehicle carries its whole tile
 			runs += W
 		for (var/obj/structure/vehicleparts/movement/W in runs)
 			if (istype(W, /obj/structure/vehicleparts/movement/sail))
@@ -658,7 +658,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	var/list/store = C[3] ? vehicle_draught_parts[C[3]] : null
 	if (C[3] && !(store && (store["hung"] || store["fitted"])))
 		var/path = D.part_path(C[3])
-		var/atom/movable/P = path ? locate(path) in T : null
+		var/atom/movable/P = path ? locate(path) in T : null // any storey: a hull or vehicle carries its whole tile
 		if (!P)
 			. += "\a [D.part_name(C[3])]"
 		else if (C[3] == "E")
@@ -668,7 +668,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		var/list/PT = vehicle_draught_parts[C[3]]
 		if (PT && PT["with"])
 			for (var/with in PT["with"])
-				if (!(locate(with) in T))
+				if (!(locate(with) in T)) // any storey: a hull or vehicle carries its whole tile
 					var/atom/W = with
 					. += "\a [initial(W.name)] with the turret"
 
@@ -804,23 +804,23 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 /proc/vehicle_draught_part_on(datum/vehicle_draught/D, turf/T)
 	if (!T)
 		return null
-	if (locate(/obj/structure/engine/internal) in T)
+	if (locate(/obj/structure/engine/internal) in T) // any storey: a hull or vehicle carries its whole tile
 		return "E"
-	if (locate(/obj/structure/turret) in T)
+	if (locate(/obj/structure/turret) in T) // any storey: a hull or vehicle carries its whole tile
 		return "U"
-	if (locate(/obj/structure/bed/chair/drivers) in T)
+	if (locate(/obj/structure/bed/chair/drivers) in T) // any storey: a hull or vehicle carries its whole tile
 		return "D"
 	for (var/key in list("C", "G", "L"))
 		if (locate(D.part_path(key)) in T)
 			return key
 	for (var/key in list("X", "T", "M", "Y"))
 		var/path = D.part_path(key)
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: a hull or vehicle carries its whole tile
 			if (O.type == path)
 				return key
-	if (locate(/obj/item/weapon/reagent_containers/glass/barrel/fueltank) in T)
+	if (locate(/obj/item/weapon/reagent_containers/glass/barrel/fueltank) in T) // any storey: a hull or vehicle carries its whole tile
 		return "M"
-	if (locate(/obj/structure/cargo_hold) in T)
+	if (locate(/obj/structure/cargo_hold) in T) // any storey: a hull or vehicle carries its whole tile
 		return "H"
 	// What hangs under or rides inside the airframe section here. An
 	// ejection seat shares the pilot's section, which draws as his seat.

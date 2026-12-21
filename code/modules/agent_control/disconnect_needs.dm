@@ -26,6 +26,14 @@
 
 /datum/agent_character/disconnect/var/next_need_at = 0
 /datum/agent_character/disconnect/var/list/failed_targets
+// An away worker (faction_away_work.dm) walks farther, eats sooner and needs no host setting.
+/datum/agent_character/disconnect/var/route_max = DISCONNECT_ROUTE_MAX
+/datum/agent_character/disconnect/var/thirsty_at = DISCONNECT_THIRSTY
+/datum/agent_character/disconnect/var/hungry_at = DISCONNECT_HUNGRY
+
+/// Reads the host's settings again before a step that depends on them.
+/datum/agent_character/disconnect/proc/refresh_authority()
+	agent_control.reload()
 
 /datum/agent_character/disconnect/proc/note_failed(atom/target)
 	if (!target)
@@ -186,14 +194,14 @@
 
 /datum/agent_character/disconnect/proc/tend_thirst()
 	var/mob/living/human/H = body
-	if (H.water >= H.max_water * DISCONNECT_THIRSTY)
+	if (H.water >= H.max_water * thirsty_at)
 		return FALSE
 	var/obj/item/I = carried_item(/obj/item/weapon/reagent_containers/food/drinks)
 	return I ? consume(I) : FALSE
 
 /datum/agent_character/disconnect/proc/tend_hunger()
 	var/mob/living/human/H = body
-	if (H.nutrition >= H.max_nutrition * DISCONNECT_HUNGRY)
+	if (H.nutrition >= H.max_nutrition * hungry_at)
 		return FALSE
 	var/obj/item/I = carried_item(/obj/item/weapon/reagent_containers/food/snacks)
 	return I ? consume(I) : FALSE
@@ -282,13 +290,13 @@
 	if (bed && assigned_bed_here() == bed)
 		start_bed_settling()
 
-/// A planned ground route of at most a dozen safe steps to goal, or null.
+/// A planned ground route of at most route_max safe steps to goal, or null.
 /datum/agent_character/disconnect/proc/plan_short_route(turf/goal, atom/target)
 	var/mob/living/human/H = body
 	var/list/path_storeys = list()
 	var/list/path_stairs = list()
 	var/list/path = click_route_plan(H, get_turf(H), goal, storey_of(target), path_storeys, path_stairs)
-	if (!islist(path) || !path.len || path.len > DISCONNECT_ROUTE_MAX || path[path.len] != goal)
+	if (!islist(path) || !path.len || path.len > route_max || path[path.len] != goal)
 		return null
 	// Only a walk on the ground: up on a storey or over stairs, they stay put (storey_routes.dm).
 	if (storey_of(H) || (path_storeys.len && (max(path_storeys) != 0 || min(path_storeys) != 0)))
@@ -316,7 +324,7 @@
 	for (var/turf/T in path)
 		if (next_action > world.time)
 			sleep(min(next_action, expires_at) - world.time)
-		agent_control.reload()
+		refresh_authority()
 		if (!route_can_move() || QDELETED(target) || get_turf(target) != target_at)
 			return FALSE
 		if (bed && (bed.persistence_bed_owner_ckey != owner || bed.persistence_bed_assigned_at != assignment))

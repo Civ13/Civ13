@@ -97,7 +97,7 @@
 		return "a mooring needs open deep water"
 	if (T.iscovered() || craft_at(T))
 		return "that water is covered"
-	if (locate(/obj/structure/buoy) in T)
+	if (storey_locate_at(/obj/structure/buoy, T, 0))
 		return "a buoy is already there"
 	if (!isturf(H.loc) || !within_reach(H, T))
 		return "stand beside the water"
