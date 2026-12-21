@@ -897,11 +897,13 @@
   var STARTERS = ['/mob/living/human', '/obj/item', '/obj/structure'];
   var REGION_KEY = 'civ13.panel.operator.region';
   var NOT_UNDERSTOOD = 'The world sent an answer this page does not understand.';
+  var LOOK_RADII = [7, 4, 2]; // tiles each way: 15 x 15, 9 x 9 and 5 x 5
+  var BASE64 = /^[A-Za-z0-9+\/]+={0,2}$/;
 
   var tabs = $('tabs'), tabBoard = $('tab-board'), tabOp = $('tab-op'), boardPage = $('board-page');
   var opPage = $('op'), opNote = $('op-note'), opView = $('op-view');
   // seq drops answers that belong to an earlier region or sign-in; trail is the stack of open object views.
-  var op = { on: false, open: false, regions: null, region: '', seq: 0, trail: [], home: null, opening: false, verbs: null, leaving: false, loads: 0, boardScroll: 0, opScroll: 0, homeScroll: 0 };
+  var op = { on: false, open: false, regions: null, region: '', seq: 0, trail: [], home: null, opening: false, verbs: null, looking: null, leaving: false, loads: 0, boardScroll: 0, opScroll: 0, homeScroll: 0 };
 
   function isObj(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
   function whole(value, max) { return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 1 && value <= max; }
@@ -1460,6 +1462,9 @@
     if (str(data.ref)) fact(facts, 'Reference', function (cell) { cell.appendChild(el('span', 'mono', str(data.ref))); });
     if (facts.firstChild) card.appendChild(facts);
     node.appendChild(card);
+    view.lookable = /^\/(mob|obj|turf)(\/|$)/.test(str(data.type));
+    view.lookSlot = node.appendChild(el('div'));
+    showLook(view);
     view.runSlot = node.appendChild(el('div'));
     showRunHere(view);
 
@@ -2065,6 +2070,123 @@
     live.textContent = label + ': ' + RESULT[result][2] + '. ' + message;
     run.button.focus({ preventScroll: true });
     if (result === 'done' && scope.view && op.trail[op.trail.length - 1] === scope.view) loadValues(scope.view); // it may have changed what is shown
+  }
+
+  // ---- A picture of the view around a player, an object or a map tile ----
+
+  // What is chosen and shown lives on the view, so the picture stays when the object's page is read again.
+  function showLook(view) {
+    if (!view.lookSlot) return;
+    if (!view.lookable) { fill(view.lookSlot); return; }
+    var look = view.look || (view.look = { radius: LOOK_RADII[0], busy: false, shot: null, error: '', go: null, chips: [] });
+    var focus = document.activeElement, held = focus && (focus === look.go ? -1 : look.chips.indexOf(focus) + 1);
+    var part = section('View around this', 'h-op-look');
+    part.className = 'look';
+    var bar = part.appendChild(el('div', 'look-bar'));
+    var sizes = bar.appendChild(el('div', 'look-sizes'));
+    sizes.setAttribute('role', 'group');
+    sizes.setAttribute('aria-labelledby', 'op-look-radius');
+    sizes.appendChild(el('span', 'look-label', 'Radius')).id = 'op-look-radius';
+    look.chips = LOOK_RADII.map(function (radius) {
+      var chip = sizes.appendChild(el('button', 'chip', radius));
+      chip.type = 'button';
+      chip.setAttribute('aria-label', radius + ' tiles');
+      chip.setAttribute('aria-pressed', radius === look.radius ? 'true' : 'false');
+      if (look.busy) chip.setAttribute('aria-disabled', 'true');
+      chip.addEventListener('click', function () {
+        if (look.busy || look.radius === radius) return;
+        look.radius = radius;
+        showLook(view);
+      });
+      return chip;
+    });
+    var go = look.go = bar.appendChild(el('button', 'act look-go'));
+    go.type = 'button';
+    if (look.shot && !look.busy) go.appendChild(glyph('refresh'));
+    go.appendChild(el('span', null, look.busy ? 'Taking picture...' : look.shot ? 'Take again' : 'Take picture'));
+    if (look.busy) { go.setAttribute('aria-busy', 'true'); go.setAttribute('aria-disabled', 'true'); }
+    go.addEventListener('click', function () { takeLook(view); });
+
+    if (look.shot || look.busy) {
+      var frame = part.appendChild(el('figure', 'look-frame' + (look.busy ? ' taking' : '')));
+      var square = frame.appendChild(el('div', 'look-square'));
+      if (look.shot) square.appendChild(look.shot.canvas);
+      if (look.busy) square.appendChild(el('p', 'look-wait', 'Taking the picture. This can take a few seconds.'));
+      if (look.shot) {
+        var caption = frame.appendChild(el('figcaption', 'look-cap'));
+        caption.appendChild(el('span', 'look-name', look.shot.name));
+        caption.appendChild(el('span', 'look-sub', 'Radius ' + look.shot.radius + ' - Taken ' + clockTime(look.shot.at)));
+      }
+    }
+    if (look.error) part.appendChild(errorLine(look.error));
+    fill(view.lookSlot, part);
+    var next = held === -1 ? go : held ? look.chips[held - 1] : null;
+    if (next) next.focus({ preventScroll: true });
+  }
+
+  // One picture at a time: the button waits for the answer, and so does every other object's button.
+  function takeLook(view) {
+    var look = view.look;
+    if (look.busy) return;
+    if (op.looking && op.looking.seq === op.seq) {
+      look.error = 'Another picture is still being taken. Try again when it is done.';
+      showLook(view);
+      return;
+    }
+    var seq = op.seq, radius = look.radius, mark = op.looking = { seq: seq };
+    look.busy = true;
+    look.error = '';
+    showLook(view);
+    live.textContent = 'Taking the picture...';
+    function done(error) {
+      look.busy = false;
+      if (op.looking === mark) op.looking = null;
+      if (seq !== op.seq) return;
+      look.error = error;
+      live.textContent = error || 'Picture of ' + look.shot.name + ' shown.';
+      if (op.trail.indexOf(view) >= 0) showLook(view);
+    }
+    opAsk({ action: 'view', region: op.region, target: view.target, radius: radius }).then(function (answer) {
+      if (answer.gone) { look.busy = false; if (op.looking === mark) op.looking = null; return; }
+      if (answer.error) { done(answer.error); return; }
+      var data = answer.data, png = str(data.png);
+      if (!BASE64.test(png)) { done(NOT_UNDERSTOOD); return; }
+      drawPicture(png).then(function (canvas) {
+        var name = str(data.name) || view.name, shown = whole(data.radius, LOOK_RADII[0]) ? data.radius : radius;
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', 'View around ' + name + ', radius ' + shown);
+        look.shot = { canvas: canvas, name: name, radius: shown, at: new Date() };
+        done('');
+      }, function () { done('This browser could not show the picture.'); });
+    });
+  }
+
+  // The PNG is drawn onto a canvas from its bytes, since the page's security policy loads no picture from a data address.
+  function drawPicture(png) {
+    return new Promise(function (resolve, reject) {
+      var canvas = el('canvas', 'look-pic');
+      function paint(image) {
+        if (!whole(image.width, 4096) || !whole(image.height, 4096)) throw new Error('size');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        canvas.getContext('2d').drawImage(image, 0, 0);
+        resolve(canvas);
+      }
+      if (typeof window.createImageBitmap === 'function' && typeof window.atob === 'function' && typeof window.Blob === 'function') {
+        var raw = window.atob(png), bytes = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        window.createImageBitmap(new window.Blob([bytes], { type: 'image/png' })).then(function (bitmap) {
+          paint(bitmap);
+          if (typeof bitmap.close === 'function') bitmap.close();
+        }).then(null, reject);
+        return;
+      }
+      if (typeof window.Image !== 'function') { reject(new Error('no decoder')); return; }
+      var image = new window.Image();
+      image.onload = function () { try { paint(image); } catch (e) { reject(e); } };
+      image.onerror = function () { reject(new Error('not shown')); };
+      image.src = 'data:image/png;base64,' + png;
+    });
   }
 
   function opReload() {

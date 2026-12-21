@@ -62,6 +62,11 @@ the world must also offer the verb to the panel. A verb's target is the open obj
 (`ckey:name`) or a map tile (`turf:x,y,z`). Every run is confirmed on the phone within 60 seconds, counts as one of the
 10 changes a minute, and is logged under the phone's name with the world's answer in the receipt.
 
+**View around this** on an open player, object or tile shows a picture of the tiles around it (radius 7, 4 or 2, no
+player HUD). The PC asks the world for the view as the phone, draws it with the same renderer as the bot's Discord
+pictures (Node.js 22 or newer on the PC) and sends the phone only the picture. One picture is drawn at a time, at most
+6 a minute per phone, and the world logs each one under the phone's name.
+
 ## Set up (once)
 
 1. Open the launcher. The Host tab logs "Phone panel on https://...". The first

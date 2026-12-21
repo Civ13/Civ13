@@ -16,10 +16,14 @@ public sealed class PanelHost : IDisposable {
     private PanelServer? server;
     private PanelSettings? settings;
 
-    public PanelHost(string root, HostProfile host, TextWriter? log = null) {
+    private readonly ViewRender.ViewRenderer renderer;
+
+    // renderer: the launcher's view renderer (shared with the bot's picture service); a new one when not given.
+    public PanelHost(string root, HostProfile host, TextWriter? log = null, ViewRender.ViewRenderer? renderer = null) {
         this.root = root;
         this.host = host;
         this.log = log;
+        this.renderer = renderer ?? new ViewRender.ViewRenderer(root, host.GameDirectory);
     }
 
     // The homes it answers on now (they follow the adapters while it runs).
@@ -47,7 +51,7 @@ public sealed class PanelHost : IDisposable {
                 return false;
             }
             var (certificate, authority, _) = PanelCertificates.Ensure(StateDir, settings.Addresses, DateTimeOffset.UtcNow);
-            var backend = new PanelBackend(host, StateDir, log: log);
+            var backend = new PanelBackend(host, StateDir, log: log, draw: renderer.Render);
             var made = new PanelServer(settings, StateDir, certificate, authority, backend, log: log);
             stop = new CancellationTokenSource();
             var token = stop.Token;
