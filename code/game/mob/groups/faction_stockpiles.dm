@@ -6,6 +6,9 @@
 // faction count what it has, and tell its away workers where goods belong
 // (faction_away_work.dm).
 //
+// A field or a woodlot (faction_work_details.dm) is marked out the same way. It
+// holds no goods: away workers farm the one and fell the trees in the other.
+//
 // Stockpiles (Faction tab) is a tally, not a remote view: a member counts the
 // stockpile they stand in or beside, and the faction keeps that count with who
 // made it and when. Stacks count by amount, and goods in unlocked bags, chests
@@ -24,6 +27,7 @@
 #define STOCKPILE_LOOSE_VIEW 7
 #define STOCKPILE_BORDER_TIME (60 SECONDS)
 #define STOCKPILE_ANYTHING "anything"
+#define STOCKPILE_LOFT_BORDER_LAYER 9.05 // over a loft's floor (9), under its walls and items (loft_storeys.dm)
 
 /// The kinds of goods a stockpile can be for, besides anything.
 /proc/faction_stockpile_kinds()
@@ -70,6 +74,8 @@
 	. = list()
 	for (var/kind in list(STOCKPILE_ANYTHING) + faction_stockpile_kinds())
 		. += list(picker_option(kind, holds[kind], pictures[kind]))
+	. += list(picker_option("field", "No goods: members working while away reap ripe crops here and sow the ploughed plots again.", /obj/item/weapon/plough),
+		picker_option("woodlot", "No goods: members working while away fell the trees here.", /obj/item/weapon/material/hatchet))
 
 // Material stacks by kind. A proc, so no global list grows (civ13-global-init-limit).
 /proc/faction_stockpile_material_kinds()
@@ -82,9 +88,9 @@
 			"cloth and hides" = list(/obj/item/stack/material/cloth, /obj/item/stack/material/woolcloth, /obj/item/stack/material/wool, /obj/item/stack/material/cotton, /obj/item/stack/material/flax, /obj/item/stack/material/hemp, /obj/item/stack/material/silk, /obj/item/stack/material/rope, /obj/item/stack/material/leather, /obj/item/stack/material/pelt, /obj/item/stack/material/rawhide, /obj/item/stack/material/wethide, /obj/item/stack/material/dryhide, /obj/item/stack/material/hairlesshide, /obj/item/stack/material/straw))
 	return kinds
 
-/// kind when a stockpile may be of it, else STOCKPILE_ANYTHING.
+/// kind when a stockpile, field or woodlot may be of it, else STOCKPILE_ANYTHING.
 /proc/faction_stockpile_kind(kind)
-	return (kind in faction_stockpile_kinds()) ? kind : STOCKPILE_ANYTHING
+	return (kind in faction_stockpile_kinds() + faction_work_area_kinds()) ? kind : STOCKPILE_ANYTHING
 
 /// TRUE when a stockpile of kind takes I.
 /proc/faction_stockpile_takes(kind, obj/item/I)
@@ -104,7 +110,7 @@
 
 /proc/faction_stockpile_tint(kind)
 	var/static/list/colors = list("food" = "#60c040", "drink" = "#4080c0", "seeds" = "#a0d060", "wood" = "#a07850", "stone and clay" = "#909090", "ore" = "#806040",
-		"metal" = "#c0c0c0", "cloth and hides" = "#c08060", "tools" = "#e0c040", "weapons" = "#c04040", "clothing" = "#a060c0", "medicine" = "#e06080")
+		"metal" = "#c0c0c0", "cloth and hides" = "#c08060", "tools" = "#e0c040", "weapons" = "#c04040", "clothing" = "#a060c0", "medicine" = "#e06080", "field" = "#d0b040", "woodlot" = "#306030")
 	return colors[kind] || "#ffffff"
 
 /// A short words-for-where, as players see it.
@@ -155,6 +161,15 @@
 			return row
 	return null
 
+/// The faction's stockpile on T for goods, not a field or woodlot, or null.
+/obj/map_metadata/proc/faction_stockpile_stored_at(faction, turf/T, storey = 0)
+	var/list/row = faction_stockpile_at(faction, T, storey)
+	return row && !(row["kind"] in faction_work_area_kinds()) ? row : null
+
+/// "stockpile", "field" or "woodlot".
+/proc/faction_stockpile_noun(list/row)
+	return (row["kind"] in faction_work_area_kinds()) ? row["kind"] : "stockpile"
+
 /// The faction's stockpile called name, or null.
 /obj/map_metadata/proc/faction_stockpile_named(faction, name)
 	for (var/list/row in faction_stockpiles(faction))
@@ -184,7 +199,7 @@
 		"x2" = min(x + width - 1, world.maxx), "y2" = min(y + height - 1, world.maxy), "z" = z, "storey" = isnum(storey) ? storey : 0)
 	for (var/list/other in rows)
 		if (other["z"] == z && other["storey"] == row["storey"] && other["x1"] <= row["x2"] && row["x1"] <= other["x2"] && other["y1"] <= row["y2"] && row["y1"] <= other["y2"])
-			return "That overlaps the [other["name"]] stockpile."
+			return "That overlaps [other["name"]], a [faction_stockpile_noun(other)]."
 	var/list/S = stockpile_state()
 	if (!islist(S[faction]))
 		S[faction] = list()
@@ -205,10 +220,45 @@
 	var/turf/T = get_turf(H)
 	return T && T.z == row["z"] && storey_of(H) == row["storey"] && T.x >= row["x1"] - STOCKPILE_COUNT_REACH && T.x <= row["x2"] + STOCKPILE_COUNT_REACH && T.y >= row["y1"] - STOCKPILE_COUNT_REACH && T.y <= row["y2"] + STOCKPILE_COUNT_REACH
 
-/// Kind of goods to how many H finds in the stockpile, in unlocked bags, chests and crates included.
+/// TRUE when nothing opaque stands between from and T. Light does not matter.
+/proc/faction_stockpile_in_sight(turf/from, turf/T)
+	for (var/turf/between in getline(from, T))
+		if (between == from || between == T)
+			continue
+		if (between.opacity)
+			return FALSE
+		for (var/atom/movable/AM in between)
+			if (AM.opacity)
+				return FALSE
+	return !T.opacity
+
+/// What can be seen in O by opening it, or null when it is locked or sealed.
+/proc/faction_stockpile_inside(obj/O)
+	var/datum/lock/L = host_lock(O)
+	if (L?.locked)
+		return null
+	if (istype(O, /obj/structure/closet))
+		var/obj/structure/closet/box = O
+		return box.locked ? null : box.contents
+	if (istype(O, /obj/structure/storage_container))
+		var/obj/structure/storage_container/chest = O
+		return chest.stored_items()
+	if (istype(O, /obj/item/weapon/storage/lockbox))
+		var/obj/item/weapon/storage/lockbox/strongbox = O
+		if (strongbox.is_shut())
+			return null
+	if (istype(O, /obj/item/weapon/storage))
+		var/obj/item/weapon/storage/bag = O
+		if (!bag.storage_contents_accessible())
+			return null
+	return O.contents
+
+/// Kind of goods to how many H finds in the stockpile, in unlocked bags, chests and crates included. What stands behind a wall or shut door is left out.
 /proc/faction_stockpile_count(list/row, mob/living/human/H)
 	. = list()
 	for (var/turf/T as anything in faction_stockpile_turfs(row))
+		if (!faction_stockpile_in_sight(get_turf(H), T))
+			continue
 		for (var/obj/O in T)
 			if (O.invisibility > H.see_invisible || storey_of(O) != row["storey"])
 				continue
@@ -216,11 +266,7 @@
 				faction_stockpile_count_item(O, .)
 			else if (!istype(O, /obj/structure/closet) && !istype(O, /obj/structure/storage_container))
 				continue
-			var/datum/lock/L = host_lock(O)
-			var/obj/structure/closet/box = O
-			if (L?.locked || istype(box) && box.locked)
-				continue
-			for (var/obj/item/inner in O.contents)
+			for (var/obj/item/inner in faction_stockpile_inside(O))
 				faction_stockpile_count_item(inner, .)
 
 /// H counts the stockpile, and the faction keeps the tally. Returns FALSE when H is not beside it.
@@ -242,7 +288,7 @@
 	for (var/obj/item/I in view(STOCKPILE_LOOSE_VIEW, H))
 		if (!isturf(I.loc) || I.anchored || I.invisibility > H.see_invisible || storey_of(I) != storey)
 			continue
-		if (!faction_stockpile_at(faction, I.loc, storey) && faction_stockpile_wanted(rows, I, storey, I.z))
+		if (!faction_stockpile_stored_at(faction, I.loc, storey) && faction_stockpile_wanted(rows, I, storey, I.z))
 			faction_stockpile_count_item(I, .)
 
 /// TRUE when a stockpile among rows, on z and storey, takes I.
@@ -264,6 +310,9 @@
 	var/list/items = list()
 	var/list/totals = list()
 	for (var/list/row in rows)
+		if (row["kind"] in faction_work_area_kinds())
+			items += list(panel_item("[row["name"]] ([row["kind"]])", faction_stockpile_where(row)))
+			continue
 		faction_stockpile_tally(row, H)
 		var/list/counts = row["counts"]
 		var/tally = "not counted yet"
@@ -272,7 +321,7 @@
 			for (var/kind in counts)
 				totals[kind] = (totals[kind] || 0) + counts[kind]
 		items += list(panel_item("[row["name"]] ([row["kind"]])", "[faction_stockpile_where(row)]: [tally]"))
-	var/list/sections = list(panel_section("Stockpiles of [faction]", notes = list("Stand in or beside a stockpile to count it again. Locked containers are left out."), items = items, empty = "[faction] has no stockpiles yet."))
+	var/list/sections = list(panel_section("Stockpiles of [faction]", notes = list("Stand in or beside a stockpile to count it again. Locked containers and goods behind a wall or shut door are left out."), items = items, empty = "[faction] has no stockpiles yet."))
 	if (rows.len)
 		sections += list(panel_section("All stockpiles, by the last counts", notes = list(faction_stockpile_counts_text(totals))))
 		sections += list(panel_section("Lying loose in sight", notes = list(faction_stockpile_counts_text(faction_loose_goods(faction, H)))))
@@ -287,7 +336,7 @@
 		if (row["z"] != z)
 			continue
 		for (var/turf/T as anything in faction_stockpile_turfs(row))
-			var/image/I = image('icons/effects/effects.dmi', T, "white", TURF_LAYER + 0.05)
+			var/image/I = image('icons/effects/effects.dmi', T, "white", row["storey"] > 0 ? STOCKPILE_LOFT_BORDER_LAYER : TURF_LAYER + 0.05)
 			I.color = faction_stockpile_tint(row["kind"])
 			I.alpha = 60
 			I.mouse_opacity = 0
@@ -318,7 +367,7 @@
 		picker_option("Show the borders", "Tint the stockpiles on your screen for a minute.", /obj/structure/closet/crate))
 	if (map.can_manage_stockpiles(src, faction))
 		choices += list(
-			picker_option("Mark out a stockpile here", "You stand at its south-west corner.", /obj/item/stack/material/wood),
+			picker_option("Mark out a stockpile here", "Or a field or woodlot for members working while away. You stand at its south-west corner.", /obj/item/stack/material/wood),
 			picker_option("Remove the stockpile here", "The goods stay where they are.", /obj/item/weapon/material/hatchet))
 	var/choice = pick_option(src, "Stockpiles of [faction]", "Stockpiles", choices, "See the stocks")
 	if (!choice || civilization != faction || stat != CONSCIOUS)
@@ -336,7 +385,7 @@
 			if (!T || map.faction_stockpile_at(faction, T, storey))
 				to_chat(src, SPAN_WARNING("Stand where the stockpile's south-west corner should be, outside any other stockpile."))
 				return
-			var/kind = pick_option(src, "What goes in it?", "New stockpile", faction_stockpile_kind_options(), STOCKPILE_ANYTHING)
+			var/kind = pick_option(src, "What is it for?", "New stockpile", faction_stockpile_kind_options(), STOCKPILE_ANYTHING)
 			if (!kind)
 				return
 			var/width = player_input(src, "How wide, east from here? (1 to [STOCKPILE_MAX_SIDE])", "New stockpile", 3, "num", null, TRUE)
@@ -347,14 +396,14 @@
 			if (isnull(name))
 				return
 			// The prompts above block; check again.
-			if (civilization != faction || stat != CONSCIOUS || get_turf(src) != T || !map.can_manage_stockpiles(src, faction))
+			if (civilization != faction || stat != CONSCIOUS || get_turf(src) != T || storey_of(src) != storey || !map.can_manage_stockpiles(src, faction))
 				return
 			var/result = map.add_faction_stockpile(faction, name, kind, T.x, T.y, T.z, width, height, storey)
 			if (istext(result))
 				to_chat(src, SPAN_WARNING(result))
 				return
 			var/list/row = result
-			to_chat(src, SPAN_NOTICE("You mark out the [row["name"]] stockpile, [faction_stockpile_where(row)]."))
+			to_chat(src, SPAN_NOTICE("You mark out a [faction_stockpile_noun(row)], [row["name"]], [faction_stockpile_where(row)]."))
 			faction_stockpile_show_borders(client, faction, T.z)
 		if ("Remove the stockpile here")
 			if (!map.can_manage_stockpiles(src, faction))
@@ -364,7 +413,7 @@
 				to_chat(src, SPAN_WARNING("You are not standing in one of [faction]'s stockpiles."))
 				return
 			map.remove_faction_stockpile(faction, row)
-			to_chat(src, SPAN_NOTICE("The [row["name"]] stockpile is no more."))
+			to_chat(src, SPAN_NOTICE("[row["name"]] is no longer a [faction_stockpile_noun(row)]."))
 
 #undef STOCKPILE_MAX_SIDE
 #undef STOCKPILE_MAX_COUNT
@@ -372,3 +421,4 @@
 #undef STOCKPILE_LOOSE_VIEW
 #undef STOCKPILE_BORDER_TIME
 #undef STOCKPILE_ANYTHING
+#undef STOCKPILE_LOFT_BORDER_LAYER

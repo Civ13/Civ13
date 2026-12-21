@@ -585,6 +585,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 	faction_rename_assoc_key(S["policies"], old_name, new_name)
 	faction_rename_assoc_key(S["audit"], old_name, new_name)
 	faction_rename_assoc_key(S["stockpiles"], old_name, new_name) // faction_stockpiles.dm
+	faction_rename_assoc_key(S["work_details"], old_name, new_name) // faction_work_details.dm
 	faction_roster_rename(old_name, new_name)
 	province_rename_faction(old_name, new_name) // province_siege.dm
 	var/list/apps = S["applications"]

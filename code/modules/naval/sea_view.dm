@@ -173,8 +173,118 @@
 		dir = want
 	// Shadows lie on the map, not the screen: a turned view is sent them turned with it (1713/sun_shadows.dm).
 	sun_shadow_turn_update()
+	turned_ground_update()
 	// After the new rotation: the map turns about where the rider is drawn on the screen as it now stands.
 	sea_map_turn_update()
+
+// ---- Ground in a turned view ----
+#define TURNED_GROUND_RECHECK 20 // ds between looks over the floors of a still turned view
+// client.dir turns where every tile is drawn but not the pictures on them, so ground joined to its neighbours by pictures laid along a
+// tile's sides (grass, sand and shore edges, floor_icon.dm) showed each edge on the wrong side once the view turned: square holes and
+// stray strips along a shore (spin video, 2026-12-21). A turned view is sent, for each joined floor around it, the same tile's picture
+// turned with the view: a square tile turned about its middle lies just as the world does. The edge pictures have a state for each of
+// eight directions and Dream Seeker may pick another one of them in a turned view (turning the tile alone left it broken in PR 10119),
+// so each is sent cut to the one direction it is laid in.
+/client/var/tmp/turned_ground_dir = NORTH // the turn the pictures sent were made for
+/client/var/tmp/turf/turned_ground_at = null // where they were sent from
+/client/var/tmp/list/turned_ground_images = null // lazy: floor = list(image, the floor's appearance it was made from)
+/client/var/tmp/turned_ground_checked = 0 // when the floors were last looked over
+
+/// Sends this client, while its map is turned, the joined floors around its eye drawn turned with the view; takes them back once it is north-up.
+/// A floor redrawn while the viewer stands still (burnt, a season's grass) is caught by a look over every TURNED_GROUND_RECHECK.
+/client/proc/turned_ground_update(recheck = FALSE)
+	var/turf/at = get_turf(eye)
+	if (dir == turned_ground_dir && at == turned_ground_at && !recheck)
+		return
+	if (recheck && (dir == NORTH || world.time < turned_ground_checked + TURNED_GROUND_RECHECK))
+		return
+	if (dir != turned_ground_dir)
+		turned_ground_clear()
+	turned_ground_dir = dir
+	turned_ground_at = at
+	if (dir == NORTH || !at)
+		turned_ground_clear()
+		return
+	var/matrix/T = matrix()
+	T.Turn(-dir2angle(dir))
+	var/list/size = getviewsize(view)
+	var/reach = round(max(size[1], size[2]) / 2) + 2
+	var/list/kept = list()
+	for (var/turf/floor/F in range(reach, at))
+		if (!length(F.overlays))
+			continue
+		var/list/had = turned_ground_images ? turned_ground_images[F] : null
+		if (had && had[2] == F.appearance)
+			kept[F] = had
+			continue
+		if (had)
+			images -= had[1]
+		var/image/I = turned_ground_image(F, T)
+		images += I
+		kept[F] = list(I, F.appearance)
+	if (turned_ground_images)
+		for (var/turf/floor/F in turned_ground_images)
+			if (!kept[F])
+				var/list/had = turned_ground_images[F]
+				images -= had[1]
+	turned_ground_images = length(kept) ? kept : null
+	turned_ground_checked = world.time
+	addtimer(CALLBACK(src, PROC_REF(turned_ground_update), TRUE), TURNED_GROUND_RECHECK, TIMER_UNIQUE)
+
+/// Returns floor F's picture drawn turned by T, in place of F for whoever is sent it.
+/proc/turned_ground_image(turf/floor/F, matrix/T)
+	var/image/I = new
+	I.appearance = F.appearance
+	I.icon = turned_ground_cut(F.icon, F.icon_state, F.dir)
+	I.icon_state = ""
+	I.dir = SOUTH
+	var/list/laid = list()
+	for (var/piece in F.overlays)
+		var/mutable_appearance/P = new(piece)
+		if (P.icon)
+			P.icon = turned_ground_cut(P.icon, P.icon_state, P.dir)
+			P.icon_state = ""
+			P.dir = SOUTH
+		laid += P
+	I.overlays = laid
+	I.transform = T
+	I.override = TRUE
+	I.loc = F
+	return I
+
+var/global/list/turned_ground_cuts = null // lazy: "icon ref-state-dir" = that one picture
+
+/// Returns the picture that state of from shows in direction facing, as an icon with no other directions.
+/proc/turned_ground_cut(from, state, facing)
+	if (!from)
+		return null
+	LAZYINITLIST(turned_ground_cuts)
+	var/key = "\ref[from]-[state]-[facing]"
+	var/icon/cut = turned_ground_cuts[key]
+	if (!cut)
+		cut = icon(from, state, facing)
+		// A state with only one direction comes back empty when asked for another.
+		if (facing != SOUTH && turned_ground_blank(cut))
+			cut = icon(from, state, SOUTH)
+		turned_ground_cuts[key] = cut
+	return cut
+
+/// Returns TRUE when picture I has nothing drawn on it.
+/proc/turned_ground_blank(icon/I)
+	for (var/px = 1, px <= I.Width(), px++)
+		for (var/py = 1, py <= I.Height(), py++)
+			if (I.GetPixel(px, py))
+				return FALSE
+	return TRUE
+
+/// Takes every turned floor picture off this client.
+/client/proc/turned_ground_clear()
+	if (turned_ground_images)
+		for (var/turf/floor/F in turned_ground_images)
+			var/list/had = turned_ground_images[F]
+			images -= had[1]
+	turned_ground_images = null
+	turned_ground_at = null
 
 /// Lets go of everything M's held movement keys are doing (walking, turret rotation, a drone's flight): when the view turns, their release would no longer match the turned axes.
 /proc/camera_align_let_go(mob/M)
@@ -513,3 +623,5 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 	if (!aboard && !turn_now.angle && !turn_now.angle_now() && !turn_now.wait_timer)
 		orbit_map_turn = null
 		qdel(turn_now)
+
+#undef TURNED_GROUND_RECHECK
