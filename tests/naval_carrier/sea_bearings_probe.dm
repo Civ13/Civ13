@@ -349,10 +349,10 @@ var/naval_runtime_error = FALSE
 	var/icon/want_edge = icon('icons/turf/floors.dmi', "grass_edges", NORTH)
 	for (var/px = 1, px <= 32, px++)
 		for (var/py = 1, py <= 32, py++)
-			var/seen = north_edge ? north_edge.GetPixel(px, py) : null
-			if (seen)
+			var/edge_px = north_edge ? north_edge.GetPixel(px, py) : null
+			if (edge_px)
 				filled++
-			if (seen != want_edge.GetPixel(px, py))
+			if (edge_px != want_edge.GetPixel(px, py))
 				same = FALSE
 	edged.overlays -= fringe
 	var/icon/sea_cut = turned_ground_cut('icons/turf/beach.dmi', "seadeep", EAST)
