@@ -121,8 +121,11 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 // extra_screen: screen objects to draw for a body nobody is playing, which has no client to
 // hold them (fixtures showing a HUD part headless).
 /// Builds a dump of everything M can see within radius, for agent clients to render.
-/proc/agent_view_dump(mob/living/M, radius, list/extra_screen)
-	var/turf/here = get_turf(M)
+/proc/agent_view_dump(atom/center, radius, list/extra_screen)
+	// A mob sees with its own sight; a tile (the phone operator page) is seen as a living eye there would.
+	var/mob/M = ismob(center) ? center : null
+	var/see = M ? M.see_invisible : SEE_INVISIBLE_LIVING
+	var/turf/here = get_turf(center)
 	if (!here)
 		agent_fail("invalid_state", "the character is not on the map")
 	var/x1 = max(1, here.x - radius), y1 = max(1, here.y - radius)
@@ -133,18 +136,18 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	// What the storey filter keeps out of their sight (multiz/storey_sight_filter.dm). A
 	// player's client holds it as blank override images; a body with no client has none,
 	// so it is worked out here, and a client's own blanks are honoured too.
-	var/list/basis = M.storey_sight_basis()
-	var/list/hidden = basis ? storey_view_hidden(M, here, basis[1], basis[2], radius + 1, M.see_invisible) : list()
-	if (M.client)
+	var/list/basis = M ? M.storey_sight_basis() : null
+	var/list/hidden = basis ? storey_view_hidden(M, here, basis[1], basis[2], radius + 1, see) : list()
+	if (M && M.client)
 		for (var/image/I in M.client.images)
 			if (I.override && !I.icon && I.loc)
 				hidden[I.loc] = TRUE
-	for (var/turf/T in view(radius, M))
+	for (var/turf/T in view(radius, M || here))
 		if (T.z != here.z)
 			continue
 		var/list/movables = list()
 		for (var/atom/movable/A in T)
-			if (A.loc != T || A.invisibility > M.see_invisible || hidden[A])
+			if (A.loc != T || A.invisibility > see || hidden[A])
 				continue
 			movables += list(list(D.app_index(A, ref(A.appearance)), A.step_x, A.step_y, "[A.type]"))
 			if (length(A.vis_contents))
@@ -159,12 +162,12 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	// driven only through agent control has no client and so no HUD.
 	var/list/screen = list()
 	var/view_size = null
-	var/list/shown = M.client ? M.client.screen : extra_screen
-	if (M.client)
+	var/list/shown = M && M.client ? M.client.screen : extra_screen
+	if (M && M.client)
 		view_size = M.client.view
 	if (shown)
 		for (var/atom/movable/O in shown)
-			if (istype(O, /obj/screen/plane_master) || istype(O, /obj/screen/void_backdrop) || !O.screen_loc || O.invisibility > M.see_invisible)
+			if (istype(O, /obj/screen/plane_master) || istype(O, /obj/screen/void_backdrop) || !O.screen_loc || O.invisibility > see)
 				continue
 			if (screen.len >= AGENT_VIEW_MAX_SCREEN)
 				break
@@ -172,10 +175,10 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	return list(
 		"byond" = "[world.byond_version].[world.byond_build]", "icon_size" = world.icon_size, "map_format" = world.map_format,
 		"maxx" = world.maxx, "maxy" = world.maxy, "maxz" = world.maxz, "region" = list(x1, y1, x2, y2, here.z),
-		"center" = list(here.x, here.y), "see_invisible" = M.see_invisible, "time_of_day" = time_of_day, "profile" = "civ13",
+		"center" = list(here.x, here.y), "see_invisible" = see, "time_of_day" = time_of_day, "profile" = "civ13",
 		"world_time" = world.time, "vis_contents" = vis, "plane_masters" = masters, "appearances" = D.app_rows,
-		"icons" = D.icon_rows, "cells" = cells, "skipped_icons" = D.skipped_icons, "screen" = screen, "view" = view_size, "hud" = M.client ? 1 : 0,
-		"provenance" = list("truthLayer" = "live-character-view", "character" = agent_ref(M)))
+		"icons" = D.icon_rows, "cells" = cells, "skipped_icons" = D.skipped_icons, "screen" = screen, "view" = view_size, "hud" = M && M.client ? 1 : 0,
+		"provenance" = list("truthLayer" = "live-character-view", "character" = M ? agent_ref(M) : null))
 
 /// Agent action: returns one part of the character's view dump.
 /datum/agent_control/proc/act_character_view(datum/agent_identity/A, list/req)

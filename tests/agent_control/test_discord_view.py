@@ -49,3 +49,37 @@ class DiscordViewSource(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+PANEL = (ROOT / "code/modules/agent_control/agent_panel_view.dm").read_text(encoding="utf-8")
+
+
+class PanelViewSource(unittest.TestCase):
+    def body(self, declaration):
+        body = PANEL.split(declaration + "\n", 1)[1]
+        return re.split(r"\n(?=\S)", body, maxsplit=1)[0]
+
+    def test_included_once_and_defines_are_local(self):
+        dme = (ROOT / "civ13.dme").read_text(encoding="utf-8")
+        self.assertEqual(dme.count('#include "code\\modules\\agent_control\\agent_panel_view.dm"'), 1)
+        for name in re.findall(r"(?m)^#define (\w+)", PANEL):
+            self.assertIn(f"#undef {name}", PANEL)
+
+    def test_observe_scope_read_without_the_hud(self):
+        control = (ROOT / "code/modules/agent_control/agent_control.dm").read_text(encoding="utf-8")
+        self.assertIn('"panel_view" = list("scope" = "observe")', control)
+        act = self.body("/datum/agent_control/proc/act_panel_view(datum/agent_identity/A, list/req)")
+        self.assertIn('dump["screen"] = list()', act)
+        self.assertIn('dump["hud"] = 0', act)
+        self.assertIn("audit_read(A,", act)
+        self.assertIn("clamp(round(text2num(\"[req[\"radius\"]]\") || 7), 1, 7)", act)
+        self.assertIn("copytext_char(", act)
+        self.assertIn('agent_fail("view_gone"', act)
+
+    def test_center_is_a_mob_or_a_tile(self):
+        center = self.body("/proc/agent_panel_view_center(datum/target)")
+        self.assertIn("if (ismob(at))", center)
+        self.assertIn("isarea(target)", center)
+        view = (ROOT / "code/modules/agent_control/agent_view.dm").read_text(encoding="utf-8")
+        self.assertIn("var/see = M ? M.see_invisible : SEE_INVISIBLE_LIVING", view)
+        self.assertIn("view(radius, M || here)", view)

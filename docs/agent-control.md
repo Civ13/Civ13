@@ -31,7 +31,7 @@ cancellation and operator pause.
 
   | Scope | Actions |
   | --- | --- |
-  | `observe` | `discover`, `status`, `players`, `inspect`, `look`, `find`, `logs`, `job` |
+  | `observe` | `discover`, `status`, `players`, `inspect`, `look`, `find`, `logs`, `job`, `panel_view` |
   | `vars_read` | `get_vars` |
   | `vars_write` | `set_var` |
   | `call_proc` | `call_proc` |
@@ -757,6 +757,15 @@ and gets a sealed envelope. Owner keys never leave the game.
   10 letters waiting, or a fifth letter from that character within a day. It
   returns `to` and `minutes`. The addressee's owner gets a `letter` notice when
   it arrives, unless they are playing.
+
+The launcher's phone operator page draws the tiles around a mob, object or
+tile with `panel_view` (observe scope,
+[agent_panel_view.dm](../code/modules/agent_control/agent_panel_view.dm)): give
+`target` (a ref) and an optional `radius` from 1 to 7. A mob is seen with its own
+sight, a held thing from its holder, anything else from its tile as a living eye
+would see it. The answer is the `character_view` dump without the HUD in parts of
+24,000 characters, the same way as `discord_view` below; part 1 also returns
+`name`. It is a read, logged with the phone's name.
 
 A view card shows the 15x15 tiles around a character
 ([agent_discord_view.dm](../code/modules/agent_control/agent_discord_view.dm)).

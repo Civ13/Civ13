@@ -407,8 +407,8 @@ class CharacterViewTests(unittest.TestCase):
     def test_view_is_read_only_and_bounded(self):
         self.assertIn("character_view", agent.READ_ONLY_ACTIONS)
         view = (ROOT / "code/modules/agent_control/agent_view.dm").read_text(encoding="utf-8")
-        self.assertIn("view(radius, M)", view)  # only what the character can see
-        self.assertIn("A.invisibility > M.see_invisible", view)
+        self.assertIn("view(radius, M || here)", view)  # only what the character can see
+        self.assertIn("A.invisibility > see", view)
         self.assertIn('agent_fail("view_gone"', view)
         self.assertIn("AGENT_VIEW_MAX_RUNTIME_ICONS", view)
         self.assertIn("M.client.screen", view)  # the HUD only with a player in the body
@@ -427,7 +427,7 @@ class CatalogSyncTests(unittest.TestCase):
         scopes = re.search(r"/proc/agent_control_scopes\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', scopes)), SCOPES)
         for name in ACTIONS:
-            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm"), rf"/datum/agent_control/proc/act_{name}\(")
+            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_panel_view.dm"), rf"/datum/agent_control/proc/act_{name}\(")
 
 
 class SecurityContractTests(unittest.TestCase):
