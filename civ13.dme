@@ -2233,6 +2233,7 @@
 #include "code\modules\persistence\region_gateway_overview.dm"
 #include "code\modules\persistence\region_gateway_room.dm"
 #include "code\modules\persistence\region_gateway_room_painting.dm"
+#include "code\modules\persistence\region_gateway_room_set.dm"
 #include "code\modules\persistence\region_gateway_room_page.dm"
 #include "code\modules\persistence\region_gateway_wake.dm"
 #include "code\modules\persistence\region_trails.dm"
