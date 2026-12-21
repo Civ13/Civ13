@@ -21,7 +21,7 @@
 	var/area/A = T.loc
 	if (!A || A.location != AREA_OUTSIDE)
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: anything on the tile, loft included, closes the ground
 		if (QDELETED(O))
 			continue
 		var/obj/structure/loft/L = O

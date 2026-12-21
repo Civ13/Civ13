@@ -741,7 +741,7 @@ var/global/dug_underground_forming = FALSE
 
 /// Digs a shaft down from here to depth for user. Returns TRUE if it handled the action.
 /proc/dug_underground_tunnel_down(mob/living/human/user, turf/floor/here, depth = 1)
-	if (locate(/obj/structure/multiz) in here)
+	if (locate(/obj/structure/multiz) in here) // any storey: a tunnel entrance holds the whole tile
 		to_chat(user, SPAN_WARNING("There already is something here."))
 		return TRUE
 	if (!here.is_diggable)
@@ -756,7 +756,7 @@ var/global/dug_underground_forming = FALSE
 	user.visible_message(SPAN_DANGER("[user] starts digging a tunnel downwards!"), SPAN_DANGER("You start digging a tunnel downwards."))
 	if (!do_after(user, dug_underground_dig_time(user, underground_shaft_time(depth)), here))
 		return TRUE
-	if (get_turf(user) != here || (locate(/obj/structure/multiz) in here))
+	if (get_turf(user) != here || (locate(/obj/structure/multiz) in here)) // any storey: a tunnel entrance holds the whole tile
 		return TRUE // another digger finished this entrance during the wait
 	if (!underground_z_at(depth))
 		user.visible_message(SPAN_DANGER("The ground groans as [user] breaks into the deep rock below!"), SPAN_DANGER("You break into the deep rock below. The ground groans and settles..."))
@@ -802,7 +802,7 @@ var/global/dug_underground_forming = FALSE
 
 /// Digs a shaft up from here to the level above for user. Returns TRUE if it handled the action.
 /proc/dug_underground_tunnel_up(mob/living/human/user, turf/floor/here)
-	if (locate(/obj/structure/multiz) in here)
+	if (locate(/obj/structure/multiz) in here) // any storey: a tunnel entrance holds the whole tile
 		to_chat(user, SPAN_WARNING("There already is something here."))
 		return TRUE
 	var/up_z = multiz_level_above(here.z)
@@ -823,7 +823,7 @@ var/global/dug_underground_forming = FALSE
 	user.visible_message(SPAN_DANGER("[user] starts digging up!"), SPAN_NOTICE("You start digging up."))
 	if (!do_after(user, dug_underground_dig_time(user, 400), here))
 		return TRUE
-	if (get_turf(user) != here || (locate(/obj/structure/multiz) in here))
+	if (get_turf(user) != here || (locate(/obj/structure/multiz) in here)) // any storey: a tunnel entrance holds the whole tile
 		return TRUE
 	above = locate(here.x, here.y, up_z)
 	if (deep ? underground_shaft_blocked(above) : dug_underground_surface_blocked(above))
@@ -853,7 +853,7 @@ var/global/dug_underground_forming = FALSE
 	var/turf/floor/F = above
 	if (!istype(F) || !F.is_diggable || istype(F, /turf/floor/beach/water) || istype(F, /turf/floor/lava))
 		return TRUE
-	for (var/obj/O in above)
+	for (var/obj/O in above) // any storey: the surface above is on another z-level
 		if (istype(O, /obj/covers) || O.density || istype(O, /obj/structure/multiz) || istype(O, /obj/structure/rails))
 			return TRUE
 	return FALSE

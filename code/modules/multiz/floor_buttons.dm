@@ -18,7 +18,7 @@
 	if (!here)
 		return null
 	var/want_top = direction == DOWN
-	for (var/obj/structure/multiz/ladder/L in here)
+	for (var/obj/structure/multiz/ladder/L in here) // any storey: a ladder holds the whole tile
 		if (L.istop == want_top && !QDELETED(L))
 			return L
 	for (var/obj/structure/multiz/ladder/L in orange(1, here))

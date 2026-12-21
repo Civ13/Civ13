@@ -425,7 +425,7 @@ var/global/storey_plan_epoch = 0
 		for (var/obj/structure/loft/P in T)
 			if (!QDELETED(P) && P.storey && !below_deck_hull_at(T))
 				found["[P.storey]"] = P.storey
-		for (var/obj/structure/loft_stairs/S in T)
+		for (var/obj/structure/loft_stairs/S in T) // any storey: stairs carry the storeys they join
 			if (!QDELETED(S) && S.storey < S.from_storey)
 				ways_down["[S.storey]"] = TRUE
 	if (ground)
@@ -697,7 +697,7 @@ var/global/storey_plan_epoch = 0
 
 /// The key of a way between storeys on T as seen from storey s, or null.
 /proc/storey_plan_stairs_key(turf/T, s)
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: stairs carry the storeys they join
 		if (QDELETED(S) || S.from_storey != s)
 			continue
 		if (istype(S, /obj/structure/loft_stairs/folding))

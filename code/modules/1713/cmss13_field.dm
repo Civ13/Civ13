@@ -30,7 +30,7 @@
 	var/turf/here = get_turf(user)
 	if (!here)
 		return FALSE
-	for (var/obj/structure/window/barrier/B in here)
+	for (var/obj/structure/window/barrier/B in storey_contents(here, user))
 		if (B.dir == user.dir)
 			return TRUE
 	var/turf/front = get_step(here, user.dir)
@@ -38,7 +38,7 @@
 		return FALSE
 	if (front.density)
 		return TRUE
-	for (var/obj/structure/S in front)
+	for (var/obj/structure/S in storey_contents(front, user))
 		if (S.density || istype(S, /obj/structure/table) || istype(S, /obj/structure/window/barrier))
 			return TRUE
 	return FALSE
