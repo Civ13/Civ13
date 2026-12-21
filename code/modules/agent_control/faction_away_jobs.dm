@@ -15,7 +15,7 @@
 	var/tool_slot // where their own tool goes back
 	var/borrowed = FALSE // the tool is from a stockpile
 	var/obj/item/stack/farming/seeds/seeds // seed in hand or being fetched, for sowing
-	var/atom/site // the plant, plot or tree to work on
+	var/atom/work_spot // the plant, plot or tree to work on
 	var/task // "reap", "sow" or "fell"
 	var/list/site_row
 	var/busy = FALSE // felling
@@ -67,13 +67,13 @@
 /datum/agent_character/disconnect/away/proc/ready_tool()
 	var/mob/living/human/H = body
 	if (tool && (QDELETED(tool) || (tool.loc != H && !away_goods_loose(tool)) || has_failed(tool)))
-		tool = null
+		SET_WEAK(tool, null)
 	if (tool && !tool_fits(tool, task))
 		put_away_tool()
-		if (load)
+		if (haul_load)
 			return FALSE
 	if (!tool)
-		tool = find_tool(task)
+		SET_WEAK(tool, find_tool(task))
 		if (!tool)
 			drop_site()
 			return FALSE
@@ -90,8 +90,8 @@
 	return FALSE
 
 /datum/agent_character/disconnect/away/proc/drop_site()
-	note_failed(site)
-	site = null
+	note_failed(work_spot)
+	SET_WEAK(work_spot, null)
 	site_row = null
 
 /// Makes I, in hand, the load to put back in a stockpile. With no place for it, it is set down here.
@@ -104,7 +104,7 @@
 		note_failed(I)
 		H.unEquip(I)
 		return FALSE
-	load = I
+	SET_WEAK(haul_load, I)
 	stashing = TRUE
 	return TRUE
 
@@ -112,7 +112,7 @@
 /datum/agent_character/disconnect/away/proc/put_away_tool()
 	var/mob/living/human/H = body
 	var/obj/item/I = tool
-	tool = null
+	SET_WEAK(tool, null)
 	if (QDELETED(I) || I.loc != H || !H.item_is_in_hands(I))
 		return FALSE
 	if (borrowed)
@@ -124,7 +124,7 @@
 /// Puts seed, then the tool, away. Returns TRUE while there is something to carry back.
 /datum/agent_character/disconnect/away/proc/put_away()
 	var/obj/item/S = seeds
-	seeds = null
+	SET_WEAK(seeds, null)
 	return (S && stash(S)) || put_away_tool()
 
 // --- Finding work ---------------------------------------------------------------------
@@ -143,7 +143,7 @@
 
 /// What to do with the plot T: "reap", "sow" or null.
 /proc/away_plot_task(turf/T)
-	var/obj/structure/farming/plant/P = locate(/obj/structure/farming/plant) in T
+	var/obj/structure/farming/plant/P = storey_locate_at(/obj/structure/farming/plant, T)
 	if (P)
 		if (P.vstatic || P.wild || istype(P, /obj/structure/farming/plant/tree))
 			return null
@@ -153,8 +153,9 @@
 /// Finds the nearest plot to reap or sow. Returns TRUE when site is set.
 /datum/agent_character/disconnect/away/proc/find_field_work()
 	var/mob/living/human/H = body
-	site = null
+	SET_WEAK(work_spot, null)
 	var/best = INFINITY
+	var/atom/found
 	var/blade
 	for (var/list/row in work_areas("field"))
 		var/seed // looked for once a field
@@ -166,7 +167,7 @@
 				dist += 1000
 			if (!what || dist >= best)
 				continue
-			var/atom/A = what == "reap" ? locate(/obj/structure/farming/plant) in T : T
+			var/atom/A = what == "reap" ? storey_locate_at(/obj/structure/farming/plant, T) : T
 			if (!site_open(A) || !route_step_safe(T))
 				continue
 			if (what == "reap")
@@ -180,10 +181,11 @@
 				if (!seed)
 					continue
 			best = dist
-			site = A
+			found = A
 			site_row = row
 			task = what
-	return !!site
+	SET_WEAK(work_spot, found)
+	return !!work_spot
 
 /// Seed to sow in the field row: what is in hand, else what lies in the field or a stockpile, the last crop's first.
 /datum/agent_character/disconnect/away/proc/find_seeds(list/row)
@@ -216,41 +218,43 @@
 /// Finds the nearest tree to fell. Returns TRUE when site is set.
 /datum/agent_character/disconnect/away/proc/find_tree()
 	var/mob/living/human/H = body
-	site = null
+	SET_WEAK(work_spot, null)
 	var/best = INFINITY
+	var/obj/structure/wild/tree/live_tree/found
 	for (var/list/row in work_areas("woodlot"))
 		for (var/turf/T as anything in faction_stockpile_turfs(row))
-			var/obj/structure/wild/tree/live_tree/tree = locate(/obj/structure/wild/tree/live_tree) in T
+			var/obj/structure/wild/tree/live_tree/tree = storey_locate_at(/obj/structure/wild/tree/live_tree, T)
 			var/dist = get_dist(T, H)
 			if (!tree || dist >= best || tree.stored_unit || tree.health <= 0 || !site_open(tree) || !length(fireside_tiles(tree)))
 				continue
 			best = dist
-			site = tree
+			found = tree
 			site_row = row
-	if (!site)
+	if (!found)
 		return FALSE
+	SET_WEAK(work_spot, found)
 	task = "fell"
 	if (!find_tool("fell"))
-		site = null
-	return !!site
+		SET_WEAK(work_spot, null)
+	return !!work_spot
 
 // --- Doing it -----------------------------------------------------------------------------
 
 /// TRUE while the chosen site still wants the chosen task.
 /datum/agent_character/disconnect/away/proc/site_wanted()
-	if (QDELETED(site) || !site_open(site) || !may_do(task == "fell" ? "woodcutting" : "farming"))
+	if (QDELETED(work_spot) || !site_open(work_spot) || !may_do(task == "fell" ? "woodcutting" : "farming"))
 		return FALSE
 	if (task == "fell")
-		var/obj/structure/wild/tree/live_tree/tree = site
+		var/obj/structure/wild/tree/live_tree/tree = work_spot
 		return istype(tree) && tree.health > 0 && !tree.stored_unit
-	return away_plot_task(get_turf(site)) == task
+	return away_plot_task(get_turf(work_spot)) == task
 
 /// One step of the work at the site.
 /datum/agent_character/disconnect/away/proc/work_site()
 	var/mob/living/human/H = body
 	if (task == "sow")
 		if (!seeds || QDELETED(seeds) || has_failed(seeds) || (seeds.loc != H && !away_goods_loose(seeds)))
-			seeds = find_seeds(site_row)
+			SET_WEAK(seeds, find_seeds(site_row))
 		if (!seeds)
 			drop_site()
 			return
@@ -263,13 +267,13 @@
 			return
 	else if (!ready_tool())
 		return
-	var/turf/T = get_turf(site)
-	if (get_dist(H, T) > 1 || !site.Adjacent(H))
-		walk_short_route(task == "fell" ? fireside_tiles(site) : T, site)
+	var/turf/T = get_turf(work_spot)
+	if (get_dist(H, T) > 1 || !work_spot.Adjacent(H))
+		walk_short_route(task == "fell" ? fireside_tiles(work_spot) : T, work_spot)
 		return
 	switch (task)
 		if ("reap")
-			var/obj/structure/farming/plant/P = site
+			var/obj/structure/farming/plant/P = work_spot
 			var/ripe = P.readyHarvest()
 			site_row["crop"] = P.plant
 			P.attackby(tool, H)
@@ -283,16 +287,16 @@
 				note_failed(seeds)
 				return
 			T.attackby(seeds, H)
-			if (!(locate(/obj/structure/farming/plant) in T))
+			if (!storey_locate_at(/obj/structure/farming/plant, T))
 				drop_site()
 				return
 			sown++
 			if (QDELETED(seeds))
-				seeds = null
+				SET_WEAK(seeds, null)
 		if ("fell")
-			fell(site)
+			fell(work_spot)
 			return
-	site = null
+	SET_WEAK(work_spot, null)
 
 /// Chops the tree down in the background. Danger moves the worker, which ends the chop.
 /datum/agent_character/disconnect/away/proc/fell(obj/structure/wild/tree/live_tree/tree)
@@ -305,7 +309,7 @@
 		busy = FALSE
 		throw E
 	busy = FALSE
-	site = null
+	SET_WEAK(work_spot, null)
 
 /// The last check before the tree falls: still at work, with nobody back in the body.
 /datum/agent_character/disconnect/away/proc/commit_felling(obj/structure/wild/tree/live_tree/tree)
@@ -317,21 +321,21 @@
 
 /// Farming, then hauling, then felling, each if this member does it. Returns TRUE when site or load is set.
 /datum/agent_character/disconnect/away/proc/choose_work()
-	if (site && !site_wanted())
-		site = null
-	if (site && task != "fell")
+	if (work_spot && !site_wanted())
+		SET_WEAK(work_spot, null)
+	if (work_spot && task != "fell")
 		return TRUE
 	if (world.time >= next_field_look && may_do("farming"))
-		var/atom/tree = site
+		var/atom/tree = work_spot
 		if (find_field_work())
 			return TRUE
-		site = tree
+		SET_WEAK(work_spot, tree)
 		next_field_look = world.time + AWAY_LOOK_TIME
-	if (load || (may_do("hauling") && find_job()))
+	if (haul_load || (may_do("hauling") && find_job()))
 		return TRUE
-	if (!site && world.time >= next_tree_look && may_do("woodcutting") && !find_tree())
+	if (!work_spot && world.time >= next_tree_look && may_do("woodcutting") && !find_tree())
 		next_tree_look = world.time + AWAY_LOOK_TIME
-	return !!site
+	return !!work_spot
 
 /// What was done, for the returning player.
 /datum/agent_character/disconnect/away/proc/done_text()

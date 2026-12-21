@@ -27,6 +27,7 @@
 #define STOCKPILE_LOOSE_VIEW 7
 #define STOCKPILE_BORDER_TIME (60 SECONDS)
 #define STOCKPILE_ANYTHING "anything"
+#define STOCKPILE_LOFT_BORDER_LAYER 9.05 // over a loft's floor (9), under its walls and items (loft_storeys.dm)
 
 /// The kinds of goods a stockpile can be for, besides anything.
 /proc/faction_stockpile_kinds()
@@ -220,10 +221,45 @@
 	var/turf/T = get_turf(H)
 	return T && T.z == row["z"] && storey_of(H) == row["storey"] && T.x >= row["x1"] - STOCKPILE_COUNT_REACH && T.x <= row["x2"] + STOCKPILE_COUNT_REACH && T.y >= row["y1"] - STOCKPILE_COUNT_REACH && T.y <= row["y2"] + STOCKPILE_COUNT_REACH
 
-/// Kind of goods to how many H finds in the stockpile, in unlocked bags, chests and crates included.
+/// TRUE when nothing opaque stands between from and T. Light does not matter.
+/proc/faction_stockpile_in_sight(turf/from, turf/T)
+	for (var/turf/between in getline(from, T))
+		if (between == from || between == T)
+			continue
+		if (between.opacity)
+			return FALSE
+		for (var/atom/movable/AM in between)
+			if (AM.opacity)
+				return FALSE
+	return !T.opacity
+
+/// What can be seen in O by opening it, or null when it is locked or sealed.
+/proc/faction_stockpile_inside(obj/O)
+	var/datum/lock/L = host_lock(O)
+	if (L?.locked)
+		return null
+	if (istype(O, /obj/structure/closet))
+		var/obj/structure/closet/box = O
+		return box.locked ? null : box.contents
+	if (istype(O, /obj/structure/storage_container))
+		var/obj/structure/storage_container/chest = O
+		return chest.stored_items()
+	if (istype(O, /obj/item/weapon/storage/lockbox))
+		var/obj/item/weapon/storage/lockbox/strongbox = O
+		if (strongbox.is_shut())
+			return null
+	if (istype(O, /obj/item/weapon/storage))
+		var/obj/item/weapon/storage/bag = O
+		if (!bag.storage_contents_accessible())
+			return null
+	return O.contents
+
+/// Kind of goods to how many H finds in the stockpile, in unlocked bags, chests and crates included. What stands behind a wall or shut door is left out.
 /proc/faction_stockpile_count(list/row, mob/living/human/H)
 	. = list()
 	for (var/turf/T as anything in faction_stockpile_turfs(row))
+		if (!faction_stockpile_in_sight(get_turf(H), T))
+			continue
 		for (var/obj/O in T)
 			if (O.invisibility > H.see_invisible || storey_of(O) != row["storey"])
 				continue
@@ -231,11 +267,7 @@
 				faction_stockpile_count_item(O, .)
 			else if (!istype(O, /obj/structure/closet) && !istype(O, /obj/structure/storage_container))
 				continue
-			var/datum/lock/L = host_lock(O)
-			var/obj/structure/closet/box = O
-			if (L?.locked || istype(box) && box.locked)
-				continue
-			for (var/obj/item/inner in O.contents)
+			for (var/obj/item/inner in faction_stockpile_inside(O))
 				faction_stockpile_count_item(inner, .)
 
 /// H counts the stockpile, and the faction keeps the tally. Returns FALSE when H is not beside it.
@@ -290,7 +322,7 @@
 			for (var/kind in counts)
 				totals[kind] = (totals[kind] || 0) + counts[kind]
 		items += list(panel_item("[row["name"]] ([row["kind"]])", "[faction_stockpile_where(row)]: [tally]"))
-	var/list/sections = list(panel_section("Stockpiles of [faction]", notes = list("Stand in or beside a stockpile to count it again. Locked containers are left out."), items = items, empty = "[faction] has no stockpiles yet."))
+	var/list/sections = list(panel_section("Stockpiles of [faction]", notes = list("Stand in or beside a stockpile to count it again. Locked containers and goods behind a wall or shut door are left out."), items = items, empty = "[faction] has no stockpiles yet."))
 	if (rows.len)
 		sections += list(panel_section("All stockpiles, by the last counts", notes = list(faction_stockpile_counts_text(totals))))
 		sections += list(panel_section("Lying loose in sight", notes = list(faction_stockpile_counts_text(faction_loose_goods(faction, H)))))
@@ -305,7 +337,7 @@
 		if (row["z"] != z)
 			continue
 		for (var/turf/T as anything in faction_stockpile_turfs(row))
-			var/image/I = image('icons/effects/effects.dmi', T, "white", TURF_LAYER + 0.05)
+			var/image/I = image('icons/effects/effects.dmi', T, "white", row["storey"] > 0 ? STOCKPILE_LOFT_BORDER_LAYER : TURF_LAYER + 0.05)
 			I.color = faction_stockpile_tint(row["kind"])
 			I.alpha = 60
 			I.mouse_opacity = 0
@@ -365,7 +397,7 @@
 			if (isnull(name))
 				return
 			// The prompts above block; check again.
-			if (civilization != faction || stat != CONSCIOUS || get_turf(src) != T || !map.can_manage_stockpiles(src, faction))
+			if (civilization != faction || stat != CONSCIOUS || get_turf(src) != T || storey_of(src) != storey || !map.can_manage_stockpiles(src, faction))
 				return
 			var/result = map.add_faction_stockpile(faction, name, kind, T.x, T.y, T.z, width, height, storey)
 			if (istext(result))
@@ -390,3 +422,4 @@
 #undef STOCKPILE_LOOSE_VIEW
 #undef STOCKPILE_BORDER_TIME
 #undef STOCKPILE_ANYTHING
+#undef STOCKPILE_LOFT_BORDER_LAYER

@@ -120,7 +120,7 @@ var/work_p_runtime_error = FALSE
 	for (var/job in list("hauling", "woodcutting"))
 		map.set_faction_work_mode("Eagles", job, "nobody")
 	var/datum/agent_character/disconnect/away/worker = away_work_start(W)
-	work_p_check(worker && worker.site == P && worker.task == "reap", "a member gets up to reap a ripe crop")
+	work_p_check(worker && worker.work_spot == P && worker.task == "reap", "a member gets up to reap a ripe crop")
 	W.stat = CONSCIOUS
 	work_p_until(W, CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(work_p_farmed), worker))
 	work_p_check(QDELETED(P) && worker.reaped == 1, "the ripe crop is reaped with a borrowed hatchet")
@@ -137,7 +137,7 @@ var/work_p_runtime_error = FALSE
 	work_p_check(!worker.choose_work(), "a tree stands while nobody cuts wood")
 	map.set_faction_work_mode("Eagles", "woodcutting", "everybody")
 	worker.next_tree_look = 0
-	work_p_check(worker.choose_work() && worker.site == tree, "the tree in the woodlot is chosen, not the one outside")
+	work_p_check(worker.choose_work() && worker.work_spot == tree, "the tree in the woodlot is chosen, not the one outside")
 	work_p_until(W, CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(work_p_gone), tree))
 	work_p_check(QDELETED(tree) && worker.felled == 1 && !QDELETED(other), "the worker fells it")
 	var/obj/item/stack/material/wood/logs = locate() in locate(17, 9, 1)
