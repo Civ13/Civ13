@@ -21,6 +21,7 @@
 // ============================================================
 
 #define STATION_SHUTTLE_STEP 5   // Ticks per tile flown.
+#define STATION_SHUTTLE_BY_EYE 15 // Ticks per tile flying in with no lit approach beacon at her dock (station_traffic.dm).
 #define STATION_SHUTTLE_LANE 14  // Tiles from the dock to the holding point.
 #define STATION_SHUTTLE_SWING (20 SECONDS) // How long something in her lane holds her before she swings wide around it.
 
@@ -85,10 +86,11 @@
 	var/tmp/held = FALSE    // Waiting for a tile in her way to clear.
 	var/tmp/held_since = 0
 	var/tmp/told_admins = FALSE
+	var/tmp/pace = STATION_SHUTTLE_STEP // Ticks per tile on this trip.
 	var/broken = null       // Why she could not be built, or null.
 
 /datum/station_shuttle/persistence_runtime_var(key)
-	return (key in list("target_x", "on_arrival", "step_timer", "held", "held_since", "told_admins")) || ..(key)
+	return (key in list("target_x", "on_arrival", "step_timer", "held", "held_since", "told_admins", "pace")) || ..(key)
 
 /datum/station_shuttle_holder
 	var/datum/station_shuttle/shuttle = null
@@ -163,15 +165,24 @@
 
 /// Flies her back to her dock, then calls back.
 /datum/station_shuttle/proc/fly_home(datum/callback/arrival)
-	fly_to(marker.dock_x, arrival)
+	var/by_eye = !station_approach_lit(src) // station_traffic.dm
+	if (by_eye && body.px != marker.dock_x)
+		var/datum/station_shift/S = station_shift()
+		S?.tell_cabin("The autopilot finds no approach beacon at the dock and brings the shuttle in slowly.")
+	fly_to(marker.dock_x, arrival, STATION_SHUTTLE_STEP, by_eye ? STATION_SHUTTLE_BY_EYE : STATION_SHUTTLE_STEP)
 
-/// Flies her along her lane to column x and calls back on arrival (at once when she is there).
-/datum/station_shuttle/proc/fly_to(x, datum/callback/arrival, delay = STATION_SHUTTLE_STEP)
+/// Returns TRUE when she is flying in slowly with no lit approach beacon at her dock.
+/datum/station_shuttle/proc/by_eye()
+	return pace > STATION_SHUTTLE_STEP
+
+/// Flies her along her lane to column x and calls back on arrival (at once when she is there). She sets off after delay ticks and takes step ticks a tile.
+/datum/station_shuttle/proc/fly_to(x, datum/callback/arrival, delay = STATION_SHUTTLE_STEP, step = STATION_SHUTTLE_STEP)
 	// A trip cut short still ends: those riding out on it are gone (station_shift.dm).
 	if (on_arrival)
 		arrived()
 	target_x = x
 	on_arrival = arrival
+	pace = max(STATION_SHUTTLE_STEP, step)
 	clear_hold()
 	if (step_timer)
 		deltimer(step_timer)
@@ -193,7 +204,7 @@
 	clear_way(dx)
 	var/list/old = body.cells()
 	var/list/cabin_air = cabin_air()
-	body.glide_time = STATION_SHUTTLE_STEP
+	body.glide_time = pace
 	var/moved = body.shift(body.px + dx, body.py, body.z)
 	body.glide_time = 0
 	if (!moved)
@@ -211,7 +222,7 @@
 	if (body.px == target_x)
 		arrived()
 		return
-	step_timer = addtimer(CALLBACK(src, PROC_REF(fly_step)), STATION_SHUTTLE_STEP, TIMER_STOPPABLE)
+	step_timer = addtimer(CALLBACK(src, PROC_REF(fly_step)), pace, TIMER_STOPPABLE)
 
 /// Tells anyone on her deck in the tiles ahead of her to get clear.
 /datum/station_shuttle/proc/warn_lane(dx)
@@ -230,7 +241,7 @@
 		var/turf/ahead = locate(T.x + dx, T.y, T.z)
 		if (!ahead || body.contains(ahead))
 			continue
-		shove_from(ahead, locate(ahead.x + dx, ahead.y, ahead.z), dx, STATION_SHUTTLE_STEP)
+		shove_from(ahead, locate(ahead.x + dx, ahead.y, ahead.z), dx, pace)
 
 /// Shoves everyone she would hit on tile from onto tile onto (gliding over glide ticks), or crushes them when onto has no room.
 /datum/station_shuttle/proc/shove_from(turf/from, turf/onto, dx, glide = 0)
@@ -361,5 +372,6 @@
 			storey_of_spot[N] = moved_storeys[N]
 
 #undef STATION_SHUTTLE_STEP
+#undef STATION_SHUTTLE_BY_EYE
 #undef STATION_SHUTTLE_LANE
 #undef STATION_SHUTTLE_SWING

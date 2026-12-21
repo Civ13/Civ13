@@ -191,6 +191,8 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		pass("crew_joined", list("members" = R.members.len))
 		mark("shuttle flight")
 		flight_checks(dock, dock_turfs, cook, hall_tile)
+		mark("traffic control")
+		traffic_checks(S)
 		mark("traitors")
 		for (var/mob/living/human/H in list(captain, officer, cook, tech, medic, clerk))
 			H.ckey = "[H.mind.key]"
@@ -386,6 +388,64 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	rider.forceMove(hall_tile)
 	rider.loft_wake_on(dock.storey_fitting)
 	pass("shuttle_flight", list("lane" = F.lane))
+
+/// Traffic control: holds, clears and waves off the station shuttle; she comes in slowly by eye with the approach beacon dark.
+/datum/station_crew_probe/proc/traffic_checks(datum/station_shift/S)
+	var/datum/station_shuttle/F = station_shuttle()
+	var/datum/station_traffic/T = station_traffic()
+	require(S.ferry == "docked" && F.at_dock(), "the station shuttle was not docked before the traffic checks ([S.ferry])")
+	var/obj/structure/approach_beacon/beacon = null
+	for (var/obj/structure/approach_beacon/B in station_approach_beacons())
+		beacon = B
+	require(beacon && station_approach_lit(F), "no lit approach beacon at her dock")
+	var/list/consoles = list()
+	for (var/obj/structure/traffic_console/C in world) // the probe may walk the world
+		consoles += C
+	require(consoles.len, "no traffic control console on the station")
+	// The console's picture: her dock end of the station on her deck, open space beyond, her blip and the beacon.
+	var/obj/structure/traffic_console/console = consoles[1]
+	var/list/view = console.picture_view(F)
+	var/terrain = console.picture_terrain(F, view)
+	require(length(terrain) == view["nx"] * view["ny"] && findtext(terrain, "w") && findtext(terrain, "f") && findtext(terrain, "."), "the traffic picture does not show station walls, floor and open space")
+	var/list/picture = console.picture_data(null)
+	var/list/blip = picture["s"]
+	var/list/tag = picture["t"]
+	require(blip && blip[1] == F.marker.dock_x && tag[1] == "DOCKED" && length(picture["b"]) == 1 && picture["a"] && !picture["o"], "the traffic picture of a docked shuttle is wrong ([json_encode(picture)])")
+	require(findtext(console.picture_page(view, terrain, picture), "<canvas") && console.picture_order(null, "hold"), "the traffic picture page did not build, or took an order from nobody")
+	require(T.hold("Probe controller"), "traffic control held a docked shuttle")
+	// Held outside: she waits at her holding point when she is due.
+	deltimer(S.ferry_timer)
+	S.ferry_departs()
+	wait_for(src, "shuttle_out", 600, "the station shuttle never left for the traffic checks (at [F.body.px])")
+	require(!T.hold("Probe controller") && station_traffic_holds(), "traffic control did not hold her outside")
+	deltimer(S.ferry_timer)
+	S.ferry_timer = null
+	require(!S.ferry_docks(), "a held shuttle started in")
+	sleep(10)
+	require(F.at_holding() && S.ferry == "away", "a held shuttle left her holding point ([F.body.px], [S.ferry])")
+	// Cleared in with the beacon dark: she comes in by eye, three times slower.
+	beacon.on = FALSE
+	require(!station_approach_lit(F), "a switched-off beacon still guides her")
+	var/cleared_at = world.time
+	require(!T.clear("Probe controller") && !station_traffic_holds() && S.ferry == "coming" && F.by_eye(), "clearing her did not bring her in by eye ([S.ferry], pace [F.pace])")
+	wait_for(src, "shuttle_home", 900, "the station shuttle never came in by eye (at [F.body.px], [F.body.last_refusal])")
+	require(world.time - cleared_at >= F.lane * 12 && S.ferry == "docked", "she came in by eye in [world.time - cleared_at] ticks, ferry [S.ferry]")
+	beacon.on = TRUE
+	// Waved off on her approach: she turns back to her holding point and waits there until cleared.
+	deltimer(S.ferry_timer)
+	S.ferry_departs()
+	wait_for(src, "shuttle_out", 600, "the station shuttle never left for the wave-off check")
+	deltimer(S.ferry_timer)
+	S.ferry_timer = null
+	require(S.ferry_docks() && S.ferry == "coming" && !F.by_eye(), "she did not start in on the beacon ([S.ferry])")
+	sleep(15)
+	require(!F.at_holding() && !T.hold("Probe controller"), "she was not on her approach to wave off")
+	wait_for(src, "shuttle_out", 600, "a waved-off shuttle never turned back (at [F.body.px])")
+	require(S.ferry == "away" && !S.ferry_timer && station_traffic_holds(), "a waved-off shuttle is [S.ferry], timer [S.ferry_timer]")
+	T.release("probe")
+	wait_for(src, "shuttle_home", 600, "a released shuttle never came in")
+	require(S.ferry == "docked" && T.log.len >= 3, "after the hold ended she is [S.ferry], log [T.log.len] lines")
+	pass("traffic_control", list("log" = T.log))
 
 /datum/station_crew_probe/proc/shuttle_out()
 	var/datum/station_shuttle/F = station_shuttle()

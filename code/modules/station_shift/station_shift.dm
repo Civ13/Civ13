@@ -218,6 +218,10 @@
 		ferry = "held"
 		return FALSE
 	var/datum/station_shuttle/F = station_shuttle()
+	// Traffic control holds her outside: she comes in once cleared (station_traffic.dm).
+	if (F && !F.at_dock() && station_traffic_holds())
+		ferry = "away"
+		return FALSE
 	if (F && !F.at_dock())
 		ferry = "coming"
 		tell_cabin("The shuttle turns in toward the station.")
