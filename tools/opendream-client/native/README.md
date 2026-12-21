@@ -446,9 +446,9 @@ that application's name; `discord.json` beside the launcher
 ### Presence and Join through the Social SDK (opt-in)
 
 With `"sdk_presence": true` in `discord.json` and the companion installed in
-`social\civ13-social-companion.exe` beside `Civ13.exe` (build it with
-`companion/Build-Companion.ps1 -SdkRoot <SDK folder>` and unzip
-`build\civ13-social.zip` into a `social` folder), presence goes through the
+`social\civ13-social-companion.exe` beside `Civ13.exe` (unzip the release's
+`civ13-social.zip` into a `social` folder, or build it with
+`companion/Build-Companion.ps1 -SdkRoot <SDK folder>`), presence goes through the
 Discord Social SDK in that child process instead (`Social/SdkPresence.cs`).
 "Playing Civ13" then also shows the server's player count as a party with a
 **Join** button. The join secret names only the catalog server

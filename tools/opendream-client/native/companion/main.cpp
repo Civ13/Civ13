@@ -4,8 +4,9 @@
 // with the private pipe pair on stdin/stdout and NUL on stderr.
 //
 // The default build answers Hello with an unavailable backend and exits.
-// CIV13_COMPANION_DISCORD_BACKEND (Build-Companion.ps1, external SDK) links the
-// real Social SDK backend. CIV13_COMPANION_LOOPBACK_BACKEND builds a
+// CIV13_COMPANION_DISCORD_BACKEND (Build-Companion.ps1) builds the real Social
+// SDK backend; it loads discord_partner_sdk.dll from its own folder at run time
+// and reports an unavailable backend when the DLL is missing. CIV13_COMPANION_LOOPBACK_BACKEND builds a
 // vendor-free test child for the Windows integration suite only.
 #include "endpoint.hpp"
 #include "windows_pipe_io.hpp"
@@ -75,6 +76,7 @@ int main(int argc, char **argv) {
 #if defined(CIV13_COMPANION_LOOPBACK_BACKEND)
   LoopbackBackend backend;
 #elif defined(CIV13_COMPANION_DISCORD_BACKEND)
+  civ13::social::set_discord_api(civ13::social::load_discord_api());
   civ13::social::DiscordBackend backend;
 #else
   civ13::social::UnavailableBackend backend;
