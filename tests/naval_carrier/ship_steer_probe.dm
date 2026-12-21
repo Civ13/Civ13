@@ -365,7 +365,7 @@ var/naval_runtime_error = FALSE
 	naval_check(swing_arc && swing_arc[11] && look_carried >= 8 && swing_arc[6] == arc_rx && swing_arc[7] == arc_ry, "sailing on mid-swing carries a lookout without moving him on his arc (carried [look_carried] px, [arc_rx],[arc_ry] to [swing_arc ? swing_arc[6] : null],[swing_arc ? swing_arc[7] : null])")
 	lookout.step_x += 8
 	lookout.turn_swing_walked()
-	naval_check(swing_arc && abs(swing_arc[6] - arc_rx - 0.25) < 0.001 && swing_arc[7] == arc_ry, "a step of his own along her deck does ([swing_arc ? swing_arc[6] - arc_rx : null] tiles)")
+	naval_check(swing_arc && abs(swing_arc[6] - arc_rx - 0.25) < 0.032 && abs(swing_arc[7] - arc_ry) < 0.032, "a step of his own along her deck does ([swing_arc ? swing_arc[6] - arc_rx : null] tiles)")
 	lookout.step_x -= 8
 
 	// ---- Ctrl+click from the wheel: steer for a spot ----

@@ -472,7 +472,12 @@ var/global/list/turn_swing_uprights = null
 			return
 		dx = place[2] - was[2]
 		dy = place[3] - was[3]
-		S[11] = place
+		// She and he round their parts of a pixel apart as she sails: one pixel is hers until he has gone further.
+		if (abs(dx) <= 1 && abs(dy) <= 1)
+			dx = 0
+			dy = 0
+		else
+			S[11] = place
 	else
 		dx = nx - S[9]
 		dy = ny - S[10]
