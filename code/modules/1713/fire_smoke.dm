@@ -35,11 +35,24 @@
 
 /obj/effect/fire_smoke/Destroy()
 	processing_objects -= src
+	// Smoke removed while still thick must hand back the sight and light it blocked.
+	if (opacity)
+		var/turf/T = loc
+		opacity = FALSE
+		if (istype(T))
+			T.recalc_atom_opacity()
+			T.reconsider_lights()
+			for (var/turf/adjacent in orange(1, T))
+				adjacent.reconsider_lights()
+		los_invalidate(src, TRUE)
 	return ..()
 
 /// Sets the smoke thickness to amount, updating its opacity, or deletes it when none is left.
 /obj/effect/fire_smoke/proc/set_thickness(amount)
 	thickness = clamp(round(amount), 0, FIRE_SMOKE_MAX)
+	// Under the open sky it blows away before it is thick enough to hide anything.
+	if (thickness >= FIRE_SMOKE_OPAQUE && isturf(loc) && !door_turf_indoors(loc))
+		thickness = FIRE_SMOKE_OPAQUE - 1
 	if (thickness <= 0)
 		qdel(src)
 		return

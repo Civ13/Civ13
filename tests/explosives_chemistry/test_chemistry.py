@@ -292,13 +292,68 @@ class CarriedSprites(unittest.TestCase):
 
     def test_boil_over_is_shown(self):
         self.assertEqual(dmi_states('icons/effects/boil_over.dmi'), {'boil_over': 8})
-        self.assertIn('reagent_boil_over_effect(container)', proc(TEMP, '/datum/chemical_reaction/proc/on_overheat(datum/reagents/holder)'))
-        effect = proc(TEMP, '/proc/reagent_boil_over_effect(atom/movable/container)')
-        self.assertIn('shown_on.vis_contents += froth', effect)
-        self.assertIn('flick("boil_over", froth)', effect)
-        self.assertIn('QDEL_IN(froth, REAGENT_BOIL_OVER_TIME)', effect)
+        self.assertIn('chemistry_effect_on(container, /obj/effect/chemistry_effect/boil_over)', proc(TEMP, '/datum/chemical_reaction/proc/on_overheat(datum/reagents/holder)'))
+        effect = proc(TEMP, '/proc/chemistry_effect_on(atom/movable/container, effect_type, tint = null)')
+        self.assertIn('shown_on.vis_contents += shown', effect)
+        self.assertIn('flick(shown.played_state, shown)', effect)
+        self.assertIn('QDEL_IN(shown, shown.play_time)', effect)
         self.assertIn('should_save = FALSE', TEMP)
         self.assertIn('#define REAGENT_BOIL_OVER_TIME 12', DEFINES)
+
+    def test_ore_tipped_into_a_barrel_is_seen_and_said(self):
+        self.assertEqual(dmi_states('icons/effects/powder_puff.dmi'), {'powder_puff': 6})
+        self.assertIn('#define REAGENT_POWDER_PUFF_TIME 9', DEFINES)
+        attack = proc(GLASS, '/obj/item/weapon/reagent_containers/glass/barrel/attackby(obj/item/I, mob/living/user)')
+        self.assertIn('\t\treagents.add_reagent(reagent_id, 3)\n\t\ttipped_in(tipped, reagent_id, user)\n', attack)
+        tipped = proc(GLASS, '/obj/item/weapon/reagent_containers/glass/barrel/proc/tipped_in(what, reagent_id, mob/user)')
+        self.assertIn('user.visible_message(', tipped)
+        self.assertIn('chemistry_effect_on(src, /obj/effect/chemistry_effect/powder_puff', tipped)
+
+
+class OneHeatingHold(unittest.TestCase):
+    """An open container over a brazier on grab intent is heated by one routine, not two in a row."""
+    POUR = (ROOT / 'code/modules/1713/siege/castle_pour.dm').read_text()
+
+    def test_brazier_click_ends_with_the_pour_hold(self):
+        body = proc(self.POUR, '/obj/structure/brazier/attackby(obj/item/W, mob/user)')
+        self.assertIn('if (pour_heat_attackby(src, W, user))\n\t\treturn TRUE', body)
+
+    def test_mixtures_take_only_the_reaction_hold(self):
+        body = proc(self.POUR, '/proc/pour_heat_attackby(atom/source, obj/item/W, mob/user)')
+        other = body.index('if (liquid == "other")\n\t\treturn reagent_heat_or_cool(RG, source, user)')
+        self.assertLess(other, body.index('do_after('))
+
+    def test_the_two_kinds_of_heat_agree(self):
+        body = proc(self.POUR, '/proc/pour_heat_attackby(atom/source, obj/item/W, mob/user)')
+        self.assertIn('RG.reagents.set_temperature_c(REAGENT_BENCH_BOIL_C)', body)
+        self.assertIn('container.pour_heat_from_temperature()', proc(TEMP, '/proc/reagent_heat_or_cool(obj/item/weapon/reagent_containers/container, atom/A, mob/user)'))
+        sync = proc(self.POUR, '/obj/item/weapon/reagent_containers/proc/pour_heat_from_temperature()')
+        self.assertIn('heated_until = max(heated_until, world.time + POUR_HOT_TIME)', sync)
+        self.assertIn('heated_until = 0', sync)
+
+
+class FilmingGaps(unittest.TestCase):
+    def test_open_air_fire_smoke_never_hides_the_view(self):
+        smoke = (ROOT / 'code/modules/1713/fire_smoke.dm').read_text()
+        body = proc(smoke, '/obj/effect/fire_smoke/proc/set_thickness(amount)')
+        cap = body.index('if (thickness >= FIRE_SMOKE_OPAQUE && isturf(loc) && !door_turf_indoors(loc))\n\t\tthickness = FIRE_SMOKE_OPAQUE - 1')
+        self.assertLess(cap, body.index('var/opaque = thickness >= FIRE_SMOKE_OPAQUE'))
+        gone = proc(smoke, '/obj/effect/fire_smoke/Destroy()')
+        self.assertIn('los_invalidate(src, TRUE)', gone)
+        self.assertIn('T.recalc_atom_opacity()', gone)
+        fires = (ROOT / 'code/modules/1713/oil_fires.dm').read_text()
+        self.assertIn('var/obj/effect/effect/smoke/puff = new(loc)\n\t\tpuff.set_opacity(FALSE)', fires)
+        self.assertNotIn('new/obj/effect/effect/smoke(loc)', fires)
+
+    def test_wind_holds_still_with_weather_off(self):
+        meta = (ROOT / 'code/game/objects/map_metadata/_map_metadata.dm').read_text()
+        wind = proc(meta, '/obj/map_metadata/proc/wind()')
+        self.assertIn('if (!weather_switched_off())\n\t\twinddirection = weather_veer(winddirection)\n\t\twindspeedvar += pick(-1,0,1)\n', wind)
+        self.assertEqual(wind.count('weather_veer('), 1)
+        policy = (ROOT / 'code/modules/1713/weather_policy.dm').read_text()
+        off = proc(policy, '/obj/map_metadata/proc/weather_switched_off()')
+        self.assertIn('processes.weather.disabled', off)
+        self.assertIn('kind != WEATHER_NONE', off)
 
 
 class Sprites(unittest.TestCase):

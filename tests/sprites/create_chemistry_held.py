@@ -7,7 +7,7 @@ Civ13's AGPL-3.0 licence. Run with Pillow from the repository root:
 
     python3 tests/sprites/create_chemistry_held.py [--check] [--preview sheet.png]
 
-It owns three sheets:
+It owns four sheets:
 
 - icons/mob/items/lefthand_chemistry.dmi and righthand_chemistry.dmi (4
   directions): "stirring_rod", "extraction_kit", "saltpeter", "rope",
@@ -16,6 +16,10 @@ It owns three sheets:
 - icons/effects/boil_over.dmi, state "boil_over": eight frames played once.
   Froth wells up over a vessel's rim, spills down both sides and steams.
   It is drawn where a held vessel sits and is centred for one on a bench.
+
+- icons/effects/powder_puff.dmi, state "powder_puff": six frames played once.
+  Dust jumps from a barrel's mouth, spreads and thins as it drifts up. It is
+  drawn in pale greys because the game tints it with the powder's colour.
 
 To change the look, edit this script and rerun it; do not hand-edit the DMIs.
 """
@@ -30,6 +34,9 @@ RIGHT_DMI = 'icons/mob/items/righthand_chemistry.dmi'
 BOIL_DMI = 'icons/effects/boil_over.dmi'
 BOIL_FRAMES = 8
 BOIL_DELAY = 1.5
+PUFF_DMI = 'icons/effects/powder_puff.dmi'
+PUFF_FRAMES = 6
+PUFF_DELAY = 1.5
 
 # fired clay, lit to deep, as on the thunderclap bomb (create_explosives_chemistry.py)
 CLAY = [(214, 142, 100), (184, 108, 70), (150, 82, 52), (114, 58, 40), (80, 40, 30)]
@@ -277,11 +284,53 @@ def boil_states():
     return [('boil_over', 1, BOIL_DELAY, [[boil_frame(t)] for t in range(BOIL_FRAMES)])]
 
 
+# -------------------------------------------------------------- powder puff --
+
+# Pale greys, tinted in game by the powder's colour: lit, body, shade.
+DUST = [(255, 255, 255), (226, 226, 226), (188, 188, 188)]
+# The open mouth of a standing barrel (barrel.dmi).
+BARREL_MOUTH = (16, 9)
+# Dust clumps: (dx it heads for, rise per frame, radius, seed).
+CLUMPS = ((-5, 2, 2, 1), (-2, 3, 3, 2), (1, 3, 3, 3), (4, 2, 2, 4), (-1, 4, 2, 5), (6, 1, 1, 6), (-7, 1, 1, 7))
+# Grains flung clear of the cloud: (dx per frame, dy per frame).
+GRAINS = ((-3, -1), (-2, -3), (0, -4), (2, -3), (3, -1), (-1, -2), (1, -2))
+
+
+def puff_frame(t):
+    im = new()
+    mx, my = BARREL_MOUTH
+    alpha = (255, 235, 200, 160, 110, 60)[t]
+    for dx, rise, r, seed in CLUMPS:
+        spread = min(t + 1, 4) / 4.0
+        cx = mx + int(round(dx * spread))
+        cy = my - 1 - (rise * t) // 2
+        grow = r + (1 if t >= 2 else 0)
+        for y in range(cy - grow, cy + grow + 1):
+            for x in range(cx - grow, cx + grow + 1):
+                ddx, ddy = x - cx, y - cy
+                if ddx * ddx + ddy * ddy > grow * grow or y < 1:
+                    continue
+                if noise(x, y, seed) < 12 + 13 * t:          # thinner and more ragged each frame
+                    continue
+                tone = 0 if ddx + ddy < 0 else 1 if ddx + ddy < grow else 2
+                put(im, x, y, DUST[tone], alpha)
+    for n, (dx, dy) in enumerate(GRAINS):
+        if t == 0 or t > 3 + n % 2:
+            continue
+        x, y = mx + dx * t, my - 2 + dy * t + (t * t) // 3   # up, then falling back
+        put(im, x, y, DUST[n % 2], min(255, alpha + 40))
+    return im
+
+
+def puff_states():
+    return [('powder_puff', 1, PUFF_DELAY, [[puff_frame(t)] for t in range(PUFF_FRAMES)])]
+
+
 # ------------------------------------------------------------------- sheets --
 
 def sheets():
     left, right = held_states()
-    return {LEFT_DMI: left, RIGHT_DMI: right, BOIL_DMI: boil_states()}
+    return {LEFT_DMI: left, RIGHT_DMI: right, BOIL_DMI: boil_states(), PUFF_DMI: puff_states()}
 
 
 def build(states):
@@ -298,7 +347,7 @@ def build(states):
         lines += ['state = "%s"' % name, '\tdirs = %d' % dirs, '\tframes = %d' % len(frames)]
         if len(frames) > 1:
             lines.append('\tdelay = %s' % ','.join(['%g' % delay] * len(frames)))
-            if name == 'boil_over':
+            if name in ('boil_over', 'powder_puff'):
                 lines.append('\tloop = 1')
     return sheet, '\n'.join(lines + ['# END DMI', ''])
 
@@ -330,6 +379,14 @@ def body_frames():
     return cells[2:6]
 
 
+def barrel_frame():
+    """The standing wood barrel, first frame of barrel.dmi, for the dust preview."""
+    path = ROOT / 'icons/obj/barrel.dmi'
+    if not path.exists():
+        return None
+    return Image.open(path).convert('RGBA').crop((0, 0, S, S))
+
+
 def preview(out, built):
     ground = (88, 104, 84, 255)
     z = 4
@@ -340,7 +397,9 @@ def preview(out, built):
         for n in range(len(lf)):
             rows.append(lf[n] + rf[n])
     boil = [per_dir[0] for per_dir in built[BOIL_DMI][0][3]]
-    sheet = Image.new('RGBA', (8 * S * z, (len(rows) + 1) * S * z), (40, 44, 48, 255))
+    puff = [per_dir[0] for per_dir in built[PUFF_DMI][0][3]]
+    barrel = barrel_frame()
+    sheet = Image.new('RGBA', (8 * S * z, (len(rows) + 2) * S * z), (40, 44, 48, 255))
     for r, cells in enumerate(rows):
         for c, im in enumerate(cells):
             cell = Image.new('RGBA', (S, S), ground)
@@ -354,6 +413,22 @@ def preview(out, built):
             cell.alpha_composite(body[0])
         cell.alpha_composite(im)
         sheet.paste(cell.resize((S * z, S * z), Image.NEAREST), (c * S * z, len(rows) * S * z))
+    for c, im in enumerate(puff):                            # over a barrel, in saltpeter's and charcoal's colours
+        for half, colour in enumerate(((255, 228, 157), (70, 70, 70))):
+            if half and c + PUFF_FRAMES >= 8:
+                continue
+            cell = Image.new('RGBA', (S, S), ground)
+            if barrel:
+                cell.alpha_composite(barrel)
+            tinted = im.copy()
+            px = tinted.load()
+            for y in range(S):
+                for x in range(S):
+                    r, g, b, a = px[x, y]
+                    px[x, y] = (r * colour[0] // 255, g * colour[1] // 255, b * colour[2] // 255, a)
+            cell.alpha_composite(tinted)
+            col = c + half * PUFF_FRAMES
+            sheet.paste(cell.resize((S * z, S * z), Image.NEAREST), (col * S * z, (len(rows) + 1) * S * z))
     sheet.save(out)
     print('wrote', out)
 

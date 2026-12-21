@@ -449,9 +449,11 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 		if (reagents.get_free_space() < 3 || !stock.can_use(1))
 			to_chat(user, "There is not enough room or stock for a whole dose.")
 			return
+		var/tipped = stock.name
 		if (!stock.use(1))
 			return
 		reagents.add_reagent(reagent_id, 3)
+		tipped_in(tipped, reagent_id, user)
 		return
 	var/obj/item/weapon/reagent_containers/food/snacks/poo/P = I
 	// Only complete payloads up to the existing ten-unit dose can be consumed.
@@ -464,6 +466,13 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 	if (!QDELETED(P) && P.reagents && P.reagents.total_volume == 0)
 		qdel(P)
 	return
+
+/// Says who tipped what into the barrel and puffs its dust over the mouth (reaction_temperature.dm).
+/obj/item/weapon/reagent_containers/glass/barrel/proc/tipped_in(what, reagent_id, mob/user)
+	if (user)
+		user.visible_message(SPAN_NOTICE("[user] tips [what] into \the [src]."), SPAN_NOTICE("You tip [what] into \the [src]."))
+	var/datum/reagent/powder = chemical_reagents_list ? chemical_reagents_list[reagent_id] : null
+	chemistry_effect_on(src, /obj/effect/chemistry_effect/powder_puff, powder ? powder.color : null)
 
 /obj/item/weapon/reagent_containers/glass/proc/update_name_label(mob/user)
 	var/tmp_label = sanitizeSafe(player_input(user, "Enter a label for [base_name]", "Label", label_text, "text", null, FALSE), MAX_NAME_LEN)

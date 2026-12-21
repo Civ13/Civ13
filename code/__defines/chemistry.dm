@@ -38,6 +38,7 @@
 #define REAGENT_HEAT_ACTION_TIME (3 SECONDS)
 #define REAGENT_STIR_TIME (10 SECONDS)
 #define REAGENT_BOIL_OVER_TIME 12 /// the boil-over froth plays once: 8 frames of 1.5 ticks
+#define REAGENT_POWDER_PUFF_TIME 9 /// the dust over a barrel plays once: 6 frames of 1.5 ticks
 /// Plastic explosive units that fill one C4 wrapper.
 #define C4_FILL_UNITS 30
 /// Cap compound units that fill one blasting cap.

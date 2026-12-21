@@ -4121,7 +4121,7 @@ SUITES = {
         'paths': ('tests/explosives_chemistry/', 'code/modules/reagents/explosives_chemistry.dm',
             'code/modules/reagents/reaction_temperature.dm', 'tests/sprites/create_chemistry_held.py',
             'icons/mob/items/lefthand_chemistry.dmi', 'icons/mob/items/righthand_chemistry.dmi',
-            'icons/effects/boil_over.dmi'), 'shared_paths': (
+            'icons/effects/boil_over.dmi', 'icons/effects/powder_puff.dmi'), 'shared_paths': (
         'code/modules/reagents/Chemistry-Recipes.dm', 'code/modules/reagents/Chemistry-Holder.dm',
         'code/modules/reagents/reagent_containers/glass.dm', 'code/modules/reagents/laboratory.dm',
         'code/__defines/chemistry.dm', 'code/modules/1713/ores.dm', 'config/crafting/material_recipes_global.txt',

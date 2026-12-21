@@ -123,7 +123,7 @@ Strip bark from a willow tree with a knife and steep one strip in an open contai
 
 Every container has a temperature. Examine it to see whether it feels cold, warm or hot. It drifts back to room temperature on its own, losing half the difference every minute.
 
-- **Heat** a container by holding it over an open flame (campfire, brazier, oven, furnace, lit torch) on **grab** intent. Each go takes 3 seconds and warms it by 25 °C, up to 250 °C. A beaker on a heated reaction bench sits at a boil (100 °C).
+- **Heat** a container by holding it over an open flame (campfire, brazier, oven, furnace, lit torch) on **grab** intent. Each go takes 3 seconds and warms it by 25 °C, up to 250 °C. A beaker on a heated reaction bench sits at a boil (100 °C). A pot of plain water, oil, pitch, sand or lead held over a lit brazier or oven takes one longer hold instead and comes straight to the boil, ready for [pouring from a wall](Guide_to_Trenches.md). A mixture heated to the boil scalds when poured too.
 - **Cool** a container by holding it against snow, ice, a block of ice or open water on **grab** intent. Each go cools it by 15 °C, down to 0 °C.
 - **Stir** an open glass container by using a stirring rod or a spoon on it. Stirring lasts 10 seconds, so add the last ingredient and stir straight away. A stirring rod is made from 1 glass (Apothecary).
 
