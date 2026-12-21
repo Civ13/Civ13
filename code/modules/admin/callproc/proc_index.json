@@ -558,7 +558,7 @@
 "/client:turn_swing_camera_swing_on": ["", "Swings the camera on along its arc from where the swing has got to, a tick after its rider crossed a tile line."],
 "/client:turn_view_by": ["way", "Turns this client's view a quarter (way 1 clockwise on screen, -1 anticlockwise)."],
 "/client:turned_ground_clear": ["", "Takes every turned floor picture off this client."],
-"/client:turned_ground_update": ["", "Sends this client, while its map is turned, the joined floors around its eye drawn turned with the view; takes them back once it is north-up."],
+"/client:turned_ground_update": ["recheck = FALSE", "Sends this client, while its map is turned, the joined floors around its eye drawn turned with the view; takes them back once it is north-up. A floor redrawn while the viewer stands still (burnt, a season's grass) is caught by a look over every TURNED_GROUND_RECHECK."],
 "/client:tutorial_event": ["id", "Tells this client's tutorial that event id happened."],
 "/client:tutorial_login": ["mob/living/human/H", "Starts, resumes or offers the tutorial when human H logs in, depending on the saved tutorial state."],
 "/client:tutorial_menu": ["", "Shows the tutorial menu to start, stop, resume or reset the tutorial."],

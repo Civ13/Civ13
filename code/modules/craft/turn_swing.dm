@@ -394,7 +394,11 @@ var/global/list/turn_swing_uprights = null
 	if (CS && CS[1] == S[1])
 		CS[6] = S[6]
 		CS[7] = S[7]
-		C.turn_swing_camera_place(TRUE)
+		// On the swing's first tick there is nothing yet to resume: it is swung from the start along the new arc.
+		if (CS[1] == world.time)
+			C.turn_swing_camera_animate()
+		else
+			C.turn_swing_camera_place(TRUE)
 	// A view turned with her: the map swings round about him (naval/sea_view.dm).
 	var/datum/orbit_map_turn/sea/turn_now = C.orbit_map_turn
 	if (istype(turn_now))

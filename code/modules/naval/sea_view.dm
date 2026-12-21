@@ -178,6 +178,7 @@
 	sea_map_turn_update()
 
 // ---- Ground in a turned view ----
+#define TURNED_GROUND_RECHECK 20 // ds between looks over the floors of a still turned view
 // client.dir turns where every tile is drawn but not the pictures on them, so ground joined to its neighbours by pictures laid along a
 // tile's sides (grass, sand and shore edges, floor_icon.dm) showed each edge on the wrong side once the view turned: square holes and
 // stray strips along a shore (spin video, 2026-12-21). A turned view is sent, for each joined floor around it, the same tile's picture
@@ -185,11 +186,15 @@
 /client/var/tmp/turned_ground_dir = NORTH // the turn the pictures sent were made for
 /client/var/tmp/turf/turned_ground_at = null // where they were sent from
 /client/var/tmp/list/turned_ground_images = null // lazy: floor = list(image, the floor's appearance it was made from)
+/client/var/tmp/turned_ground_checked = 0 // when the floors were last looked over
 
 /// Sends this client, while its map is turned, the joined floors around its eye drawn turned with the view; takes them back once it is north-up.
-/client/proc/turned_ground_update()
+/// A floor redrawn while the viewer stands still (burnt, a season's grass) is caught by a look over every TURNED_GROUND_RECHECK.
+/client/proc/turned_ground_update(recheck = FALSE)
 	var/turf/at = get_turf(eye)
-	if (dir == turned_ground_dir && at == turned_ground_at)
+	if (dir == turned_ground_dir && at == turned_ground_at && !recheck)
+		return
+	if (recheck && (dir == NORTH || world.time < turned_ground_checked + TURNED_GROUND_RECHECK))
 		return
 	if (dir != turned_ground_dir)
 		turned_ground_clear()
@@ -221,6 +226,8 @@
 				var/list/had = turned_ground_images[F]
 				images -= had[1]
 	turned_ground_images = length(kept) ? kept : null
+	turned_ground_checked = world.time
+	addtimer(CALLBACK(src, PROC_REF(turned_ground_update), TRUE), TURNED_GROUND_RECHECK, TIMER_UNIQUE)
 
 /// Returns floor F's picture drawn turned by T, in place of F for whoever is sent it.
 /proc/turned_ground_image(turf/floor/F, matrix/T)
@@ -577,3 +584,5 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 	if (!aboard && !turn_now.angle && !turn_now.angle_now() && !turn_now.wait_timer)
 		orbit_map_turn = null
 		qdel(turn_now)
+
+#undef TURNED_GROUND_RECHECK
