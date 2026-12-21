@@ -165,11 +165,11 @@
 			want = sea_heading_quarter_dir(sea_view.camera_up(mob))
 		else
 			want = dir
+	if (dir != want)
+		camera_align_let_go(mob)
+		dir = want
+	// After the new rotation: the map turns about where the rider is drawn on the screen as it now stands.
 	sea_map_turn_update()
-	if (dir == want)
-		return
-	camera_align_let_go(mob)
-	dir = want
 
 /// Lets go of everything M's held movement keys are doing (walking, turret rotation, a drone's flight): when the view turns, their release would no longer match the turned axes.
 /proc/camera_align_let_go(mob/M)
