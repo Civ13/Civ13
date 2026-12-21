@@ -120,7 +120,7 @@
 /proc/hull_storey_hatch_fit(turf/T, n)
 	if (!T || n > -2 || !storey_deck_piece_floor(T, n) || !storey_deck_piece_floor(T, n + 1))
 		return null
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 		if (storey_of(S) == n + 1)
 			return null
 	var/obj/structure/loft_stairs/below_deck/hatch/bilge/H = new(T)
