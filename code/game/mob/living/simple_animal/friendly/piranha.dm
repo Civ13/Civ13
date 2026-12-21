@@ -151,7 +151,7 @@ PIRANHA_CALM_TIME out of reach, and anyone in the air (a jump) is never bitten.
 					invisibility = 101
 
 /obj/structure/piranha/Crossed(M as mob|obj)
-	for (var/obj/covers/CV in storey_contents(src.loc, src))
+	for (var/obj/covers/CV in src.loc)
 		if (CV.is_cover == TRUE)
 			return
 	if (!istype(get_turf(src), /turf/floor/beach/water))

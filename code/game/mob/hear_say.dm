@@ -63,7 +63,7 @@
 		else
 			speaker_name = "[H.GetVoice()] (N/A)"
 		for(var/obj/structure/vehicleparts/frame/F1 in speaker.loc)
-			for(var/obj/structure/vehicleparts/frame/F2 in storey_contents(src.loc, src))
+			for(var/obj/structure/vehicleparts/frame/F2 in src.loc)
 				if (F1.axis == F2.axis)
 					speaker_name = "<font color='yellow'>[speaker_name] (CREW)</font>"
 					for (var/obj/structure/bed/chair/commander/D in speaker.loc)

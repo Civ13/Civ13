@@ -213,7 +213,7 @@
 		for (var/obj/structure/ST in storey_contents(get_step(loc, user.dir), src))
 			if (ST.density == TRUE)
 				return
-		for (var/obj/covers/CV in storey_contents(get_step(loc, user.dir), src))
+		for (var/obj/covers/CV in get_step(loc, user.dir))
 			if (CV.density == TRUE)
 				return
 		for (var/turf/wall/TS in storey_contents(get_step(loc, user.dir), src))
@@ -896,7 +896,7 @@
 			for (var/obj/structure/ST in storey_contents(get_step(loc, ownerdir), src))
 				if (ST.density == TRUE)
 					return
-			for (var/obj/covers/CV in storey_contents(get_step(loc, ownerdir), src))
+			for (var/obj/covers/CV in get_step(loc, ownerdir))
 				if (CV.density == TRUE)
 					return
 			for (var/turf/wall/TS in storey_contents(get_step(loc, ownerdir), src))

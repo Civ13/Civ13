@@ -771,9 +771,9 @@
 	var/action = "exit a trench"
 	if (down)
 		action = istype(origin, /turf/floor/trench) ? "climb down" : "enter a trench"
-	else if (storey_locate(/obj/covers/repairedfloor, destination, src))
+	else if (locate(/obj/covers/repairedfloor) in destination)
 		action = "climb on a bridge"
-	else if (storey_locate(/obj/structure/vehicleparts/frame, destination, src))
+	else if (locate(/obj/structure/vehicleparts/frame) in destination)
 		action = "climb on a frame"
 	var/turf/floor/trench/edge = istype(destination, /turf/floor/trench) ? destination : origin
 	if (istype(edge) && world.time > edge.message_cooldown + 30)

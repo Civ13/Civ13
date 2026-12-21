@@ -17,6 +17,9 @@
   ],
   "any_storey_types": [
     "/obj/roof",
+    "/obj/covers",
+    "/obj/structure/vehicleparts/frame",
+    "/obj/structure/loft",
     "/atom/movable/lighting_overlay",
     "/obj/effect/landmark",
     "/obj/effect/step_trigger"

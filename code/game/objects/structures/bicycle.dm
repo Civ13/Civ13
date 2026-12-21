@@ -270,7 +270,7 @@ var/global/list/region_edge_bikes
 	// No buoyancy: water needs a real, non-dense bridge/cover.
 	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/trench/flooded))
 		var/bridged = FALSE
-		for (var/obj/covers/C in storey_contents(T, src))
+		for (var/obj/covers/C in T)
 			if (!C.density)
 				bridged = TRUE
 		if (!bridged)

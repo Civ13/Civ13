@@ -220,7 +220,7 @@ var/building_compiled_maxz = 0
 /obj/roof/proc/building_floor()
 	if (!building_pair_id || building_floor_z != building_upper_z(z))
 		return null
-	for (var/obj/covers/C in locate(x, y, building_floor_z)) // any storey: the paired floor on the level above
+	for (var/obj/covers/C in locate(x, y, building_floor_z))
 		if (C.building_pair_id == building_pair_id && C.building_roof_z == z && !C.gc_destroyed && !C.gcDestroyed)
 			return C
 

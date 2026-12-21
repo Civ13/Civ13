@@ -121,9 +121,9 @@
 				return FALSE
 			var/f1 = FALSE
 			var/f2 = FALSE
-			for (var/obj/structure/vehicleparts/frame/FR1 in storey_contents(get_turf(src), src))
+			for (var/obj/structure/vehicleparts/frame/FR1 in get_turf(src))
 				f1 = TRUE
-			for (var/obj/structure/vehicleparts/frame/FR2 in storey_contents(get_turf(M), src))
+			for (var/obj/structure/vehicleparts/frame/FR2 in get_turf(M))
 				f2 = TRUE
 			if (f1 != f2)
 				return FALSE

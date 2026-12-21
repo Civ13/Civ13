@@ -515,7 +515,7 @@
 	var/list/hidden_roofs = list()
 	if (!(buckled && looking))
 		var/obj/structure/vehicleparts/frame/client_vehicle = null
-		for (var/obj/structure/vehicleparts/frame/FR in storey_contents(loc, src))
+		for (var/obj/structure/vehicleparts/frame/FR in loc)
 			client_vehicle = FR
 		for (var/obj/structure/turret/T in range(1, view_loc))
 			var/obj/structure/vehicleparts/frame/turret_vehicle = null
@@ -582,7 +582,7 @@
 	var/list/want = list()
 	if (view_loc)
 		var/obj/structure/vehicleparts/frame/found
-		for (var/obj/structure/vehicleparts/frame/FRL in storey_contents(loc, src))
+		for (var/obj/structure/vehicleparts/frame/FRL in loc)
 			found = FRL
 		for (var/obj/structure/vehicleparts/frame/FR in range(view_dist, view_loc))
 			if (found && (FR.axis == found.axis || FR == found) && !(buckled && looking))

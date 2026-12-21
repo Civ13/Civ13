@@ -187,7 +187,7 @@
 		maxx = max(maxx, T.x)
 		maxy = max(maxy, T.y)
 		var/obj/covers/floor = null
-		for (var/obj/covers/C in storey_contents(T, anchor))
+		for (var/obj/covers/C in T)
 			if (!C.density)
 				floor = C
 				break

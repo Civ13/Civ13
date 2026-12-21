@@ -19,8 +19,9 @@ no loft pieces in the world these cost the same as the plain lookup. A lookup th
 storey (an explosion that breaks every floor, clearing a tile, map generation) says so with
 `// any storey` on its line.
 
-Some things belong to the whole tile, not one storey: roofs, lighting overlays and map markers
-(`storey_of()` answers 0 for them). They are listed under `any_storey_types` in
+Some things belong to the whole tile, not one storey: roofs, floor covers, vehicle frames, the
+storey pieces themselves, lighting overlays and map markers. A mob on a vehicle's upper deck still
+stands in its frame, and a cover is the tile's floor. They are listed under `any_storey_types` in
 `tools/storeys/storeys.json` and never flagged. A lookup on another z-level (the level below a
 falling wall, a building's paired floor) is not about the asker's storey either, so it also gets
 `// any storey`. Review every line `fix` rewrites before committing it.

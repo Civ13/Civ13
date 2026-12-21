@@ -140,7 +140,7 @@
 	var/turf/T = wall_mount_dir && isturf(loc) ? get_step(loc, wall_mount_dir) : null
 	if (!T)
 		return null
-	for (var/obj/covers/C in storey_contents(T, src))
+	for (var/obj/covers/C in T)
 		if (C.wall && !C.incomplete && C.health > 0 && C.icon && C.icon_state)
 			return C
 	if (T.density && T.icon && T.icon_state)

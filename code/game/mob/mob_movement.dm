@@ -753,7 +753,7 @@
 
 			var/area/F_area = get_area(F)
 			var/snow = TRUE
-			for (var/obj/covers/CV in storey_contents(get_turf(F), H))
+			for (var/obj/covers/CV in get_turf(F))
 				snow = FALSE
 			// Puddles, a flooded deck or river floodwater (flood_effects.dm).
 			standing_on_snow = standing_water_delay(F)
@@ -768,7 +768,7 @@
 					F.muddy = FALSE
 			else
 				F.muddy = FALSE
-			for (var/obj/covers/CV in storey_contents(get_turf(F), H))
+			for (var/obj/covers/CV in get_turf(F))
 				F.muddy = FALSE
 			var/snow_message = ""
 			var/snow_span = "warning"

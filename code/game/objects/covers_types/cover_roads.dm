@@ -105,7 +105,7 @@
 		overlays.Cut()
 		var/list/sideslist = list()
 		for (var/direction in list(NORTH,SOUTH,EAST,WEST))
-			for(var/obj/covers/roads/R in storey_contents(get_step(src,direction), src))
+			for(var/obj/covers/roads/R in get_step(src,direction))
 				sideslist += direction
 				continue
 		for (var/direction in list(NORTHEAST,NORTHWEST,SOUTHEAST,SOUTHWEST))
@@ -120,7 +120,7 @@
 				if (SOUTHWEST)
 					T = locate(src.x-1,src.y-1,src.z)
 			if (T)
-				for(var/obj/covers/roads/R in storey_contents(T, src))
+				for(var/obj/covers/roads/R in T)
 					sideslist += direction
 					continue
 
