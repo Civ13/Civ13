@@ -42,7 +42,7 @@
 		var/list/adrift = list()
 		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
 			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
-				if ((D.piece_key(s, x, y) || D.floor_key(s, x, y)) && !D.has_roof(s - 1, x, y))
+				if ((D.piece_key(s, x, y) || D.floor_key(s, x, y) || D.furniture_key(s, x, y)) && !D.has_roof(s - 1, x, y))
 					adrift += "[x],[y]"
 		if (adrift.len)
 			R.error("[adrift.len] tile\s of the [house_plan_storey_name(s)] [house_plan_verb(adrift.len, "has", "have")] nothing under [house_plan_verb(adrift.len, "it", "them")]. A roof is the floor of the storey above: roof the same tile on the [house_plan_storey_name(s - 1)] first, the tiles its walls stand on included.", adrift, null, s)
@@ -199,6 +199,32 @@
 	if (shut_in.len)
 		R.warning("[shut_in.len] tile\s of the ground floor [house_plan_verb(shut_in.len, "is", "are")] walled in with no way in. Draw a door in the wall.", shut_in, "D", 1)
 
+/// Room to walk round the furniture.
+/datum/design_check/house_plan/furniture
+	order = 55
+
+/datum/design_check/house_plan/furniture/plan_check(datum/house_plan/D, datum/design_report/R, top)
+	for (var/s = 1, s <= top, s++)
+		var/list/open = D.reached(s)
+		var/list/clear = D.reached_furnished(s)
+		var/list/shut_off = list()
+		var/list/walled_in = list()
+		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+				var/at = (y - 1) * HOUSE_PLAN_SIDE + x
+				if (open[at] && !clear[at] && !D.furniture_blocks(s, x, y) && (s > 1 || D.cell(s, x, y)))
+					shut_off += "[x],[y]"
+				var/key = D.furniture_key(s, x, y)
+				// Furniture in a part of the house nobody can reach anyway is the access check's to report.
+				if (!key || !house_plan_furniture()[key]["used"] || !open[at] || clear[at])
+					continue
+				if (!(y > 1 && clear[at - HOUSE_PLAN_SIDE]) && !(y < HOUSE_PLAN_SIDE && clear[at + HOUSE_PLAN_SIDE]) && !(x > 1 && clear[at - 1]) && !(x < HOUSE_PLAN_SIDE && clear[at + 1]))
+					walled_in += "[x],[y]"
+		if (shut_off.len)
+			R.warning("Furniture shuts off [shut_off.len] tile\s of the [house_plan_storey_name(s)]. Move a piece aside to leave a way through.", shut_off, null, s)
+		if (walled_in.len)
+			R.warning("[walled_in.len] piece\s of furniture on the [house_plan_storey_name(s)] [house_plan_verb(walled_in.len, "has", "have")] no clear tile beside [house_plan_verb(walled_in.len, "it", "them")] to use [house_plan_verb(walled_in.len, "it", "them")] from.", walled_in, null, s)
+
 /// Rain, cold and warmth.
 /datum/design_check/house_plan/weather
 	order = 60
@@ -311,6 +337,23 @@
 		"roof_c" = list("what" = "Clay tile roofing.", "use" = "Shelter from rain, snow and sun, and the floor of the storey above.", "how" = "Half a clay a tile, fired in a kiln. Draw it over every tile of the storey, wall tiles included."),
 		"roof_k" = list("what" = "Concrete roofing.", "use" = "Shelter that does not burn, and the floor of the storey above.", "how" = "1 concrete block a tile."),
 		"roof_g" = list("what" = "Glass roofing.", "use" = "A roof that lets the light through.", "how" = "1 glass a tile."),
-		"x" = list("what" = "The eraser.", "use" = "Clears everything on a tile of this storey.", "how" = "Click or drag over tiles. A right-click with any other tool clears only what that tool draws: the piece, the floor or the roof. Undo brings it back."),
+		"furn_t" = list("what" = "A table: any table.", "use" = "Somewhere to eat, work and put things down. It blocks the way.", "how" = "A wooden table takes 4 wood. Draw chairs or stools beside it."),
+		"furn_e" = list("what" = "A writing desk.", "use" = "Studying, writing and copying go faster beside it.", "how" = "6 wood."),
+		"furn_a" = list("what" = "A chair: any chair.", "use" = "A seat you can walk past.", "how" = "2 wood and a stool, by joinery."),
+		"furn_s" = list("what" = "A stool.", "use" = "A seat you can walk past and pick up.", "how" = "2 wood."),
+		"furn_d" = list("what" = "A bed: any bed.", "use" = "Somewhere to sleep.", "how" = "4 wood. Leave a tile beside it to get in from."),
+		"furn_w" = list("what" = "A wardrobe or cabinet.", "use" = "Keeps clothes and other things behind doors.", "how" = "5 wood. Stand it against a wall."),
+		"furn_n" = list("what" = "A chest.", "use" = "Storage.", "how" = "7 wood."),
+		"furn_c" = list("what" = "A crate: any crate or box but a chest.", "use" = "Storage.", "how" = "5 wood."),
+		"furn_l" = list("what" = "A barrel.", "use" = "Holds water, drink and other liquids.", "how" = "5 wood."),
+		"furn_f" = list("what" = "A shelf.", "use" = "Things on it are in plain sight and quick to reach.", "how" = "6 wood for a wooden one, 6 steel for a metal one."),
+		"furn_k" = list("what" = "A bookcase.", "use" = "Keeps books and papers.", "how" = "6 wood."),
+		"furn_r" = list("what" = "A rack.", "use" = "Open storage for a shop or store room.", "how" = "6 iron."),
+		"furn_b" = list("what" = "A workbench: any assembly bench.", "use" = "Where tools, weapons, armour and furniture are put together.", "how" = "10 wood. Leave a tile in front of it to work from."),
+		"furn_h" = list("what" = "A campfire.", "use" = "Light, warmth and cooking.", "how" = "4 wood."),
+		"furn_v" = list("what" = "A wood stove.", "use" = "Warmth and cooking.", "how" = "8 steel."),
+		"furn_y" = list("what" = "A chimney.", "use" = "Carries half the warmth of a fire below up into the room it stands in.", "how" = "6 stone. Draw it on the storey straight above the fire, then on each storey over that."),
+		"furn_i" = list("what" = "A sink.", "use" = "Washing, and water when it is joined to a main.", "how" = "40 glass for a basin, 40 steel for a kitchen sink. It needs a pipe and a drain."),
+		"x" = list("what" = "The eraser.", "use" = "Clears everything on a tile of this storey.", "how" = "Click or drag over tiles. A right-click with any other tool clears only what that tool draws: the piece, the floor, the roof or the furniture. Undo brings it back."),
 		"note" = list("what" = "A note pinned to a tile.", "use" = "A reminder for yourself or whoever builds from the plan: where the hearth goes, whose room it is.", "how" = "Click a tile and type up to 80 characters. Save an empty note to take it off. A plan holds 12 notes."),
 	)
