@@ -7,6 +7,10 @@
 	base_icon = "sail1"
 	movement_icon = "sail2"
 	layer = 2.99
+	// Its picture is 64 pixels across, drawn round the mast in its middle: set on the middle of its tile. On the screen, not the
+	// map, so it stays there in a view turned with her, and the picture turns about its own tile when she swings round.
+	pixel_w = -16
+	pixel_z = -16
 	broken = FALSE
 	var/obj/item/sail/sails = null
 	ntype = "mast"

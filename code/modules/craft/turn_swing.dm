@@ -360,6 +360,7 @@ var/global/list/turn_swing_uprights = null
 			continue
 		var/was_dir = dirs ? dirs[M] : null
 		var/turned = !isnull(was_dir) && was_dir != M.dir && M.turn_swing_turns()
+		var/own_spin = 0 // how far its picture is drawn turned back at the swing's start
 		if (view_swings && !M.turn_swing_turns() && !turn_swing_faces_with(M, was_dir))
 			turned = FALSE
 			if (lean)
@@ -373,15 +374,19 @@ var/global/list/turn_swing_uprights = null
 				turned = TRUE
 				spin = turn_swing_lean_spin(M, was_dir, lean_from, lean_to)
 			turn_swing(M, lean[1], lean[2], lean[3], time, turned, span, TRUE, spin, M.turn_swing_turns())
+			if (turned)
+				own_spin = isnull(spin) ? lean[3] : spin
 		else if (!turned && M.turn_swing_turns())
 			// A floor that kept its facing: its picture stays put while the arc carries it round.
 			turn_swing(M, px, py, a, time, TRUE, span, FALSE, 0, TRUE)
 		else
 			turn_swing(M, px, py, a, time, turned, span)
+			if (turned)
+				own_spin = a
 		swung++
 		if (turned)
 			turned_count++
-		vehicle_tilt_swinging(M, time)
+		vehicle_tilt_swinging(M, time, turn_swing_steps(lean ? lean[3] : a, span), own_spin)
 		// A rider whose view is turned with her keeps seeing her as she swings round (naval/sea_view.dm).
 		if (ismob(M))
 			var/mob/rider = M
