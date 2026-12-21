@@ -62,6 +62,7 @@ internal sealed partial class LauncherWindow : Form {
     private TabPage? hostPage;
     // The phone control panel (WebPanel): started with the window when web-panel.json exists, managed in PhonePanelDialog.
     private WebPanel.PanelHost? phonePanel;
+    private ViewRender.RenderService? viewPictures;
     private RegionBoardView? hostBoard;
     // The plain-text status, as the launcher log records it when an action settles.
     private string hostStateText = "";
@@ -199,7 +200,7 @@ internal sealed partial class LauncherWindow : Form {
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
-        FormClosed += (_, _) => { phonePanel?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
+        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
         waitTimer.Tick += (_, _) => UpdatePendingWait();
     }
 
@@ -469,6 +470,14 @@ internal sealed partial class LauncherWindow : Form {
         HostLine(phonePanel.Start() ? $"Phone panel on {phonePanel.Settings?.Origin}." : "Phone panel: " + (phonePanel.Problem ?? "not started."));
     }
 
+    // The local picture service the bot asks for Discord view pictures (and, later, the phone panel). Never in a visual review.
+    private void StartViewPictures(HostProfile profile) {
+        if (profile.Control?.Group == null) return;
+        var (service, line) = ViewRender.RenderService.StartFor(root, profile, Console.Out);
+        viewPictures = service;
+        Console.WriteLine(line);
+    }
+
     // What host.json set up, kept out of the way of the status board.
     private static string SetupDetails(HostProfile profile) {
         var lines = new List<string> {
@@ -601,6 +610,7 @@ internal sealed partial class LauncherWindow : Form {
         if (host != null) {
             AddHostTabs(host);
             StartPhonePanel(host);
+            StartViewPictures(host);
             if (host.Control != null || host.Bot != null) _ = CheckAllUpdates();
         }
         presenceSettings = PresenceSettings.Load(root);

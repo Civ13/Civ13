@@ -44,7 +44,7 @@ cancellation and operator pause.
   | `visits` | `visit_status`, `visit_order`, `visit_start` |
   | `ooc` | the `ooc` character action (with `characters`) |
   | `bug_report` | the `bug_report` character action (with `characters`) |
-  | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel`, `mail_list`, `mail_send`, `ai_slots`, `ai_request`, `ai_result` (see Discord bridge) |
+  | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel`, `mail_list`, `mail_send`, `ai_slots`, `ai_request`, `ai_result`, `discord_view` (see Discord bridge) |
   | `*` | everything |
 
 - **Audit.** Every mutating action is written to the admin log as
@@ -757,6 +757,23 @@ and gets a sealed envelope. Owner keys never leave the game.
   10 letters waiting, or a fifth letter from that character within a day. It
   returns `to` and `minutes`. The addressee's owner gets a `letter` notice when
   it arrives, unless they are playing.
+
+A view card shows the 15x15 tiles around a character
+([agent_discord_view.dm](../code/modules/agent_control/agent_discord_view.dm)).
+
+- `discord_view` with `discord` and an optional `slot` returns the view around
+  that account's living character in `slot`, or around the character one of its
+  keys is playing now. With `ckey`, the view is of another player's character
+  (in `slot`, or the one they play now), allowed only when one of the asker's
+  verified keys holds an admin rank with R_MOD or R_ADMIN in this world;
+  otherwise it fails with `refused`. The answer is the `character_view` dump
+  (radius 7, no HUD) in parts of 24,000 characters (each reply stays under the 60 KB cap even with its quotes escaped): part 1 starts a new view and
+  also returns `name`; ask for `part` 2 and on with the `view` number it gave.
+  Each part has `view`, `part`, `parts`, `chars` (the whole dump's length) and
+  `text`; join the texts in order.
+  It fails with `not_found` when no key is verified to the account and with
+  `absent` when the character is not living in this land, so the bot asks the
+  next land. It is a read, and the admin log names the asker and the character.
 
 AI jobs for inactive characters use the same scope and the same private
 transfer dispatch as the Characters window

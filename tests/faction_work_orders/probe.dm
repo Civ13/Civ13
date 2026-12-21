@@ -257,7 +257,7 @@ var/list/work_fixture_failures = list()
 	// The member plays a ckey verified to their Discord ID, the usual case.
 	var/approved = file2text("SQL/approved.txt")
 	fdel("SQL/approved.txt")
-	text2file("workfixturemember=222222222222222222", "SQL/approved.txt")
+	text2file("workfixturemember=222222222222222222\nworkfixturestaff=444444444444444444", "SQL/approved.txt")
 	agent_player_links_current(TRUE)
 	first.persistence_owner_ckey = "@2workfixturemember"
 	leader.forceMove(locate(12, 12, 1))
@@ -309,6 +309,7 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(!to_outsider[1] && to_outsider[2] == "refused" && findtext(to_outsider[3], "No member"), "a letter never reaches someone outside the faction")
 	var/list/stranger_mail = work_fixture_bridge("mail_send", list("discord" = "333333333333333333", "slot" = 1, "to" = "Ada Reeve", "text" = "Hello"))
 	work_fixture_check(!stranger_mail[1] && stranger_mail[2] == "not_found", "an account with no character here sends no letter")
+	work_fixture_discord_view(first)
 	leader.persistence_owner_ckey = leader_owner
 	first.persistence_owner_ckey = first_owner
 	fdel("SQL/approved.txt")
@@ -599,3 +600,27 @@ var/list/work_fixture_failures = list()
 		work_fixture_failures += "[e] [e.file]:[e.line]"
 	text2file(json_encode(list("checks" = work_fixture_checks, "failures" = work_fixture_failures, "build" = world.byond_build)), "result.json")
 	del(world)
+
+// The Discord view card: a player sees only their own characters; a verified key with a staff rank sees anyone's.
+/proc/work_fixture_discord_view(mob/living/human/first)
+	var/list/own = work_fixture_bridge("discord_view", list("discord" = "222222222222222222", "slot" = 2))
+	work_fixture_check(own[1] && own[2]["part"] == 1 && own[2]["parts"] >= 1 && own[2]["name"] == first.real_name && length(own[2]["text"]), "a player views their own character")
+	var/list/dump = null
+	if (own[1] && own[2]["parts"] == 1)
+		dump = json_decode(own[2]["text"])
+	work_fixture_check(!own[1] || own[2]["parts"] > 1 || (islist(dump) && dump["hud"] == 0 && !length(dump["screen"]) && length(dump["cells"])), "the view has tiles and no HUD")
+	var/list/other = work_fixture_bridge("discord_view", list("discord" = "222222222222222222", "ckey" = "workfixturestaff"))
+	work_fixture_check(!other[1] && other[2] == "refused", "a player cannot view someone else's character")
+	var/list/nobody = work_fixture_bridge("discord_view", list("discord" = "333333333333333333"))
+	work_fixture_check(!nobody[1] && nobody[2] == "not_found", "an unverified account has nothing to view")
+	var/list/elsewhere = work_fixture_bridge("discord_view", list("discord" = "222222222222222222", "slot" = 3))
+	work_fixture_check(!elsewhere[1] && elsewhere[2] == "absent", "a character not living in this land is absent, not an account problem")
+	var/list/stale = work_fixture_bridge("discord_view", list("discord" = "222222222222222222", "part" = 2, "view" = -1))
+	work_fixture_check(!stale[1] && stale[2] == "view_gone", "later parts need the view they belong to")
+	var/datum/admins/staff = new /datum/admins("Moderator", R_MOD, "workfixturestaff")
+	var/list/seen = work_fixture_bridge("discord_view", list("discord" = "444444444444444444", "ckey" = "workfixturemember", "slot" = 2))
+	work_fixture_check(seen[1] && seen[2]["name"] == first.real_name, "staff view another player's character")
+	admin_datums -= "workfixturestaff"
+	qdel(staff)
+	var/list/demoted = work_fixture_bridge("discord_view", list("discord" = "444444444444444444", "ckey" = "workfixturemember", "slot" = 2))
+	work_fixture_check(!demoted[1] && demoted[2] == "refused", "without the rank the same account is refused")
