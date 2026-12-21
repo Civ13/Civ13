@@ -534,6 +534,9 @@ var/global/list/sun_shadow_turned_clients = null
 	I.appearance = twin.appearance
 	I.dir = twin.dir
 	I.override = TRUE
+	// The shadow takes the plane of whatever shows it (VIS_INHERIT_PLANE): an image does not, so it is drawn on its shadow's plane as shown.
+	// On its own floor plane a mast shadow went under the ship's deck frames.
+	I.plane = FLOAT_PLANE
 	I.loc = S
 	return I
 

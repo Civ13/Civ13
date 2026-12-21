@@ -139,7 +139,7 @@ var/naval_runtime_error = FALSE
 	naval_check(abs(TW.a - cos(12)) < 0.01 && abs(TW.b - sin(12)) < 0.01 && abs(TW.c) < 0.5 && TW.f < -10, "turned with her lean, its yard shadow slid down the turned screen instead of west ([TW.a],[TW.b],[TW.c],[TW.f])")
 	naval_check(twin && twin.overlays.len == leaning.overlays.len, "and keeps the pole's shadow")
 	var/image/turned = leaning ? leaning.sun_turned_image(90) : null
-	naval_check(turned && turned.override && turned.loc == leaning && turned.transform.c == TW.c && turned.transform.f == TW.f && leaning.sun_turned_image(90) == turned, "it is drawn by one override image on the shared shadow, made once")
+	naval_check(turned && turned.override && turned.plane == FLOAT_PLANE && turned.loc == leaning && turned.transform.c == TW.c && turned.transform.f == TW.f && leaning.sun_turned_image(90) == turned, "it is drawn by one override image on the shared shadow, made once")
 	var/image/swung = new
 	sun_mast_swing_draw(swung, TW, 40, 4, 90, 1000)
 	naval_check(swung.transform.a == TW.a && swung.transform.c == TW.c && swung.transform.f == TW.f, "a view turned after her swing is over draws the swinging copy as she lies")

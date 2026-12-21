@@ -15434,6 +15434,7 @@
 "/obj/structure/vehicleparts/movement/sail:sun_mast_shadow_update": ["", "Gives this mast the shadow for the current sun. Returns TRUE when it changed."],
 "/obj/structure/vehicleparts/movement/sail:sun_mast_shadow_want": ["atom/movable/holder", "Returns the shadow this mast casts under the current sun as holder draws it now (deck layer, turned with her lean), or null."],
 "/obj/structure/vehicleparts/movement/sail:sun_mast_swing_give": ["client/V", "Sends client V, if its map is turned, its own image of this mast's swinging shadow, on the map's bearing and as far through the swing as she is."],
+"/obj/structure/vehicleparts/movement/sail:sun_mast_swing_give_all": ["", "Sends every client whose map is turned its image of this mast's swinging shadow again, as far through the swing as she is."],
 "/obj/structure/vehicleparts/movement/sail:sun_shadow_drawer": ["", "Returns what draws this mast on the map: the mast on a deck, the frame it is fitted to, or null."],
 "/obj/structure/vehicleparts/movement/sail:swing_across": ["mob/living/human/H", "Makes H swing across a line to the grappled craft. Returns FALSE when it cannot be done."],
 "/obj/structure/vehicleparts/movement/sail:swing_choices": ["mob/living/human/H", "Returns the menu choices for swinging across to a grappled craft, empty when no target exists."],
