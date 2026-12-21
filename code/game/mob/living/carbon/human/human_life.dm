@@ -1441,6 +1441,7 @@
 
 	update_equipment_vision()
 	species.handle_vision(src)
+	storey_remote_sight_update()
 	update_sight_fog()
 	look_up_vision()
 

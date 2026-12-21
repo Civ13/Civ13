@@ -682,6 +682,41 @@ var/global/house_probe_checks = 0
 		qdel(refurnished)
 		qdel(furnished)
 
+		// ---- Ready rooms ----
+		var/list/choices = room_plan_choices()
+		var/rooms_read = 0
+		for (var/list/room_kind in choices["kinds"])
+			for (var/list/size in choices["sizes"])
+				var/list/seen = list()
+				for (var/layout = 0, layout < room_plan_layouts(room_kind[1], size[1]), layout++)
+					var/side = list("S", "N", "E", "W")[layout % 4 + 1]
+					var/datum/house_plan/room = room_plan(room_kind[1], size[1], layout, side, layout % 3 == 0, layout % 3 == 1)
+					var/what = "[size[1]] [room_kind[1]] [layout] [side]"
+					house_assert(room && room.top_storey() == room_kind[3], "ready room [what] is drawn")
+					var/list/room_faults = room.problems()
+					house_assert(!length(room_faults) && !length(house_probe_texts(room, DESIGN_WARNING)), "ready room [what] draws no error or warning: [jointext(room_faults, " ")] [house_probe_texts(room, DESIGN_WARNING)]")
+					var/room_code = room.to_code()
+					house_assert(length(room_code) <= DESIGN_CODE_HOUSE_MAX && !(room_code in seen), "ready room [what] fits a design code and is no repeat")
+					seen += room_code
+					// The door is in the wall it was asked for.
+					var/list/box = room.extent()
+					var/doors = 0
+					for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+						for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+							if (room.piece_key(1, x, y) != "D")
+								continue
+							doors++
+							house_assert((side == "S" && y == box[4]) || (side == "N" && y == box[2]) || (side == "E" && x == box[3]) || (side == "W" && x == box[1]), "ready room [what] has its door in the [side] wall, not at [x],[y]")
+					house_assert(doors == 1, "ready room [what] has one door")
+					rooms_read++
+					qdel(room)
+		house_assert(rooms_read == 352, "every ready room was read, not [rooms_read]")
+		var/datum/house_plan/stone_room = room_plan("kitchen", "small", 0, "S", TRUE, TRUE)
+		var/stone_code = stone_room.to_code()
+		house_assert(findtextEx(stone_code, "sSw") && !findtextEx(stone_code, "T") && !findtextEx(stone_code, "w-wh") && findtextEx(stone_code, "s-wh") && !findtextEx(stone_code, "s-wv"), "stone walls and a campfire: [stone_code]")
+		qdel(stone_room)
+		house_assert(!room_plan("throne", "small") && !room_plan("kitchen", "huge") && !room_plan("kitchen", "small", -1) && !room_plan("kitchen", "small", 0.5) && !room_plan("kitchen", "small", 0, "up") && !room_plan(null, null), "no room for a choice that is not offered")
+
 		house_probe_clear()
 		waterworks_probe()
 

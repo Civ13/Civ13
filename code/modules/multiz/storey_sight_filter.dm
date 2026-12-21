@@ -356,6 +356,10 @@
 	return null
 
 /mob/living/human/storey_sight_basis()
+	var/atom/movable/watched = storey_remote_eye()
+	if (watched)
+		var/watched_storey = storey_of(watched)
+		return watched_storey ? list(watched_storey, storey_eye_earth_bound(watched)) : null
 	if (loft_floor && !QDELETED(loft_floor))
 		return loft_floor.storey ? list(loft_floor.storey, loft_floor.earth_bound) : null
 	if (storey_hill_peek_storey > 0)

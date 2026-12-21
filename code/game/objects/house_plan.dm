@@ -888,6 +888,8 @@
 /proc/house_plan_count_text(n, name)
 	if (n == 1 || copytext(name, length(name)) == "s")
 		return "[n] [name]"
+	if (copytext(name, -5) == "shelf")
+		return "[n] [copytext(name, 1, -1)]ves"
 	return "[n] [name]s"
 
 /// Returns the list of design problems found in this plan.

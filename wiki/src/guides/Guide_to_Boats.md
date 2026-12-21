@@ -863,6 +863,7 @@ A **design sheet** is a plan drawn on paper: one sheet can hold a ship, a submar
     - **gunwales** are drawn for you: a boat or ship of more than 12 tiles gets one along every open edge, shown as a gold rim inside her outline and counted under **Sides** in her figures. A wall, door or window on an edge tile closes it instead. A **gangway** or **gun port** goes on an edge tile facing out over the side, and closes that side. **Lifeboat davits** also stand on an edge tile facing out. A **cargo hatch** goes on her main deck over a tile of her hold;
     - benches, doors, guns, gangways, gun ports, davits and figureheads take a **facing**: use the arrows, or press **R** to turn the piece. A gold arrow on the sheet shows which way each one faces;
     - **Box** fills a dragged box at once instead of drawing tile by tile, and **Mirror** copies what you draw across the dashed middle line;
+    - a red no-entry marker shows a fitting that blocks the way, and **Markers** hides them on the sheet;
     - **Fit ship** shows her as large as the window allows and **Whole sheet** shows all of it. The mouse wheel or **+** and **-** zoom, and dragging with the middle button moves the sheet;
     - **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y) step back and forward, and **Clear** wipes the sheet;
     - **Start from** loads a ready-made rowing galley, sloop or steel cutter to change as you like;
