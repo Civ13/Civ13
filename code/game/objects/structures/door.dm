@@ -219,8 +219,8 @@
 			user.last_bumped = FALSE
 		if (user.last_bumped && world.time - user.last_bumped <= 60)
 			return FALSE
-		// Players, and agent characters, which play without a client.
-		if (M.client || agent_character_for(M))
+		// Players, and agent characters and away workers, which play without a client.
+		if (M.client || agent_character_for(M) || M.away_worked())
 			if (ishuman(M))
 				var/mob/living/human/C = M
 				if (!C.handcuffed)

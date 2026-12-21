@@ -1,0 +1,594 @@
+// Away workers, after Pocket Stronghold's. A faction member whose player is
+// away and who chose Work (character_away.dm) gets up by day, looks after
+// their own needs, and carries loose goods to the faction's stockpiles
+// (faction_stockpiles.dm). At night, or when hungry, hurt or cold, they walk
+// back to their own bed and sleep as they did before. No language model takes
+// part: it is the needs planner of disconnect protection (disconnect_needs.dm)
+// with work added.
+//
+// A worker is an ordinary body in the world. They run from animals and never
+// strike back, they can be hurt and robbed, and they lose the protection of a
+// sleeper (offline_sleep_protection.dm) while up. They only walk on the ground
+// storey, open only doors they could open themselves, shut them again, and
+// stay within AWAY_LEASH tiles of their bed. Goods near someone who is playing
+// are left alone.
+//
+// Work ends the moment the player is back in the game, in any land's lobby or
+// in the body itself.
+
+#define AWAY_GRACE (2 MINUTES)
+#define AWAY_SCAN_DELAY (1 MINUTES)
+#define AWAY_MAX_WORKERS 20
+#define AWAY_STARTS_PER_SCAN 3
+#define AWAY_LEASH 28
+#define AWAY_ROUTE_MAX 60
+#define AWAY_SIGHT 10
+#define AWAY_NEAR_PLAYER 2
+#define AWAY_TILE_ITEMS 5
+#define AWAY_GOODS_TIME (15 SECONDS)
+#define AWAY_IDLE_TIME (2 MINUTES)
+#define AWAY_NEED_DELAY (1 SECOND)
+#define AWAY_DOOR_WAIT (3 SECONDS)
+// Shares of the full bar: get up above START, eat below MEAL up to FULL, go to bed below STOP.
+#define AWAY_START_LEVEL 0.5
+#define AWAY_MEAL_LEVEL 0.5
+#define AWAY_FULL_LEVEL 0.85
+#define AWAY_STOP_LEVEL 0.35
+#define AWAY_HEALTHY 0.8
+#define AWAY_COLD 295
+
+/mob/living/human/var/tmp/datum/agent_character/disconnect/away/away_worker
+
+/// They got up from their bed to work and are not back in it. Saved, so a body caught out by a restart goes back to bed.
+/mob/living/human/var/away_up = FALSE
+
+/// TRUE while this body works for its faction with its player away.
+/mob/proc/away_worked()
+	return FALSE
+
+/mob/living/human/away_worked()
+	return !!away_worker
+
+/datum/agent_character/disconnect/away
+	should_save = FALSE
+	expires_at = INFINITY
+	route_max = AWAY_ROUTE_MAX
+	thirsty_at = AWAY_MEAL_LEVEL
+	hungry_at = AWAY_MEAL_LEVEL
+	var/obj/structure/bed/bed
+	var/turf/home // the leash is measured from here
+	var/obj/item/load // the goods in hand or being fetched
+	var/list/store // the stockpile row the load goes to
+	var/obj/item/meal // food or drink taken from a stockpile
+	var/carried = 0
+	var/settle_at = 0
+	var/idle_since = 0
+	var/next_settings = 0
+	var/allowed = TRUE
+	var/thinking = FALSE
+	var/old_intent
+	var/obj/structure/simple_door/opened
+
+// --- Who works, and when --------------------------------------------------------
+
+/// TRUE by day: workers sleep through the night.
+/proc/away_work_hours()
+	return time_of_day != "Night" && time_of_day != "Dark Night"
+
+/// TRUE when nobody and nothing else has a hold on this body.
+/proc/away_body_free(mob/living/human/H, owner)
+	if (QDELETED(H) || H.client || H.stat == DEAD || H.persistence_owner_ckey != owner || H.character_picker_waking || H.sleep_sailing)
+		return FALSE
+	var/account = owner_key_account(owner)
+	if (directory[account] || persistence_player_claims[owner] || agent_character_for(H) || agent_control.disconnect_character(H) || agent_control.disconnect_bed_settling?[account] || agent_control.inactive_slot_job_for(H))
+		return FALSE
+	return !H.travel_held() && !H.region_arrival_pending && !H.event_return_spot_pending && !train_escrow_account_held(owner)
+
+/// TRUE when H stands or lies on open ground, not aboard or strapped to anything.
+/proc/away_on_ground(mob/living/human/H)
+	return isturf(H.loc) && !storey_of(H) && !H.riding && !H.riding_mob && !H.driver && !H.driver_vehicle && !craft_at(H.loc) && !(locate(/obj/structure/vehicleparts/frame) in H.loc)
+
+/// TRUE when H is unhurt, well and has at least level of the food and water bars.
+/proc/away_fit(mob/living/human/H, level)
+	if (H.health < H.maxHealth * AWAY_HEALTHY || H.disease || H.on_fire || H.character_slot_body_refusal())
+		return FALSE
+	return H.nutrition >= H.max_nutrition * level && H.water >= H.max_water * level
+
+/// TRUE when H's own choice and their faction's leader both allow work.
+/proc/away_choice_allows(mob/living/human/H)
+	var/account = character_away_account(H.persistence_owner_ckey)
+	return account && character_away_works(account, owner_key_slot(H.persistence_owner_ckey)) && map.faction_away_works(H.civilization)
+
+/// Gets H up for work if they should be working now. Returns the worker, or null.
+/proc/away_work_start(mob/living/human/H)
+	var/owner = H.persistence_owner_ckey
+	// Left out of bed by a restart: no work, only the way back.
+	var/returning = H.away_up && !H.inducedSSD
+	if (H.away_worker || !owner || !persistence_owner_valid(owner) || !away_body_free(H, owner) || !away_on_ground(H) || H.last_played_realtime > world.realtime - AWAY_GRACE)
+		return null
+	if (!returning && (!away_work_hours() || !H.civilization || H.civilization == "none" || !length(map.faction_stockpiles(H.civilization)) || !away_fit(H, AWAY_START_LEVEL)))
+		return null
+	var/obj/structure/bed/B
+	if (H.inducedSSD)
+		B = H.character_lobby_assigned_bed(owner)
+		if (!B)
+			return null
+	if (!returning && !away_choice_allows(H))
+		return null
+	if (!B)
+		B = persistence_assigned_return_bed(owner)
+		if (B && (B.z != H.z || get_dist(B, H) > AWAY_LEASH || storey_of(B)))
+			B = null
+	if (returning && !B)
+		H.away_up = FALSE
+		return null
+	var/datum/agent_character/disconnect/away/W = new
+	W.body = H
+	W.owner = owner
+	W.account = owner_key_account(owner)
+	W.bed = B
+	W.home = get_turf(B || H)
+	W.controller = new
+	W.controller.name = "away work"
+	W.controller.scripted = TRUE
+	if (!returning && !W.find_job())
+		return null
+	if (H.inducedSSD)
+		if (!H.release_protected_sleep_buckle() || !H.finish_wake_up())
+			return null
+		H.away_up = TRUE
+	H.away_worker = W
+	W.old_intent = H.m_intent
+	H.m_intent = "walk"
+	// A body left awake passes out without its player; at work it does not (ssd_check()).
+	H.sleeping = 0
+	return W
+
+/datum/agent_character/disconnect/away/still_registered()
+	var/mob/living/human/H = body
+	return istype(H) && H.away_worker == src
+
+/datum/agent_character/disconnect/away/can_drive(datum/agent_identity/A)
+	return A == controller && still_registered() && away_body_free(body, owner) && agent_disconnect_eligible(body, owner)
+
+/datum/agent_character/disconnect/away/refresh_authority()
+	return
+
+/datum/agent_character/disconnect/away/discord_link_current(force = FALSE)
+	return TRUE
+
+/datum/agent_character/disconnect/away/permits_queue_step(list/step)
+	return FALSE
+
+/// Ends the work. The body stays where it is; awake with no player, it passes out as before.
+/datum/agent_character/disconnect/away/proc/stop()
+	var/mob/living/human/H = body
+	if (istype(H) && H.away_worker == src)
+		H.away_worker = null
+		if (H.m_intent == "walk" && old_intent)
+			H.m_intent = old_intent
+	load = null
+	store = null
+	meal = null
+
+/// The player is in the body again: they take over at once and hear what was done.
+/datum/agent_character/disconnect/away/proc/player_back(mob/living/human/H)
+	var/done = carried
+	var/obj/item/holding = load && load.loc == H ? load : null
+	stop()
+	H.away_up = FALSE
+	to_chat(H, SPAN_NOTICE("You were up working for [H.civilization] while you were away. [done ? "You carried [done] load\s of goods to the stockpiles." : "You had not carried anything yet."][holding ? " You are holding \the [holding], meant for a stockpile." : ""]"))
+
+// --- Doors on the way -------------------------------------------------------------
+
+/datum/agent_character/disconnect/away/route_step_safe(turf/T)
+	var/obj/structure/simple_door/D = T ? locate(/obj/structure/simple_door) in T : null
+	if (!D || !D.density)
+		return ..()
+	// A locked door stays locked: they could not lock it again from outside.
+	return T.z == body.z && !T.density && !D.door_lock?.blocks() && D.door_route_passable(body) && !justice_exile_refusal(body, T)
+
+/datum/agent_character/disconnect/away/route_move(turf/T)
+	var/turf/from = get_turf(body)
+	var/obj/structure/simple_door/D = T ? locate(/obj/structure/simple_door) in T : null
+	if (D && D.density)
+		// Walking into it opens it, as for a player.
+		..()
+		var/until = world.time + AWAY_DOOR_WAIT
+		while (!QDELETED(D) && D.density && world.time < until)
+			sleep(2)
+		if (QDELETED(D) || D.density || !route_can_move())
+			return FALSE
+		opened = D
+	. = ..()
+	// Through a door they opened: shut it behind them.
+	if (. && opened && from == get_turf(opened))
+		if (opened.state && !opened.door_wedge)
+			body.last_bumped = 0
+			opened.TryToSwitchState(body)
+		opened = null
+
+// --- Goods and stockpiles -----------------------------------------------------------
+
+/// The loose goods that belong in one of faction's ground stockpiles on level z, looked up at most every AWAY_GOODS_TIME.
+/obj/map_metadata/proc/faction_haul_goods(faction, z)
+	var/list/looked = processes?.away_work?.looked
+	var/key = "[faction]|[z]"
+	if (looked?[key])
+		return looked[key]
+	var/list/goods = list()
+	var/list/rows = faction_stockpiles(faction)
+	for (var/list/row in rows)
+		if (row["z"] != z || row["storey"])
+			continue
+		// What can be seen from the middle of the stockpile, so walls and shut doors hide goods.
+		for (var/obj/item/I in view(AWAY_SIGHT, locate(round((row["x1"] + row["x2"]) / 2), round((row["y1"] + row["y2"]) / 2), z)))
+			if (!(I in goods) && away_goods_loose(I) && !faction_stockpile_at(faction, I.loc, 0) && faction_stockpile_wanted(rows, I, 0, z))
+				goods += I
+	if (looked)
+		looked[key] = goods
+	return goods
+
+/// TRUE when I lies free on the ground: not set out on furniture, fixed in place or hidden.
+/proc/away_goods_loose(obj/item/I)
+	if (QDELETED(I) || !isturf(I.loc) || I.anchored || I.throwing || I.invisibility || I.pulledby || storey_of(I) || craft_at(I.loc))
+		return FALSE
+	for (var/obj/structure/S in I.loc)
+		if (S.density || istype(S, /obj/structure/table) || istype(S, /obj/structure/bed) || istype(S, /obj/structure/closet) || istype(S, /obj/structure/shelf))
+			return FALSE
+	return TRUE
+
+/// TRUE when someone who is playing stands close to T.
+/proc/away_player_near(turf/T)
+	for (var/mob/living/M in range(AWAY_NEAR_PLAYER, T))
+		if (M.client || agent_character_for(M))
+			return TRUE
+	return FALSE
+
+/// TRUE when another worker is after I.
+/datum/agent_character/disconnect/away/proc/claimed(obj/item/I)
+	for (var/mob/living/human/H in human_mob_list)
+		if (H.away_worker && H.away_worker != src && (H.away_worker.load == I || H.away_worker.meal == I))
+			return TRUE
+	return FALSE
+
+/// Tiles of the stockpile that can take I: beside its own kind of stack first, then the emptiest.
+/datum/agent_character/disconnect/away/proc/store_tiles(list/row, obj/item/I)
+	var/list/tiles = list()
+	var/list/score = list()
+	for (var/turf/T as anything in faction_stockpile_turfs(row))
+		if (T.density || get_dist(T, home) > AWAY_LEASH || !route_step_safe(T))
+			continue
+		var/count = 0
+		var/same = FALSE
+		for (var/obj/item/other in T)
+			if (storey_of(other))
+				continue
+			count++
+			if (istype(I, /obj/item/stack) && other.type == I.type)
+				var/obj/item/stack/S = other
+				if (S.amount < S.max_amount)
+					same = TRUE
+		if (count >= AWAY_TILE_ITEMS && !same)
+			continue
+		score[T] = same ? -1 : count
+		var/at = tiles.len + 1
+		for (var/i in 1 to tiles.len)
+			if (score[tiles[i]] > score[T])
+				at = i
+				break
+		tiles.Insert(at, T)
+		if (same)
+			break
+	// Trying every tile would plan too many routes.
+	if (tiles.len > 4)
+		tiles.Cut(5)
+	return tiles
+
+/// The stockpile I goes to, or null.
+/datum/agent_character/disconnect/away/proc/store_for(obj/item/I)
+	var/mob/living/human/H = body
+	var/best = INFINITY
+	for (var/list/row in map.faction_stockpiles(H.civilization))
+		if (row["storey"] || row["z"] != I.z || !faction_stockpile_takes(row["kind"], I))
+			continue
+		// A stockpile for this kind of goods comes before one for anything.
+		var/dist = get_dist(I, locate(row["x1"], row["y1"], row["z"])) + (row["kind"] == faction_stockpile_kind_of(I) ? 0 : 1000)
+		if (dist < best && length(store_tiles(row, I)))
+			best = dist
+			. = row
+
+/// Finds the nearest load to carry. Returns TRUE when load and store are set.
+/datum/agent_character/disconnect/away/proc/find_job()
+	var/mob/living/human/H = body
+	load = null
+	store = null
+	var/best = INFINITY
+	for (var/obj/item/I in map.faction_haul_goods(H.civilization, H.z))
+		var/dist = get_dist(I, H)
+		if (dist >= best || !away_goods_loose(I) || get_dist(I, home) > AWAY_LEASH || has_failed(I) || claimed(I) || away_player_near(I.loc))
+			continue
+		var/list/row = store_for(I)
+		if (!row)
+			continue
+		best = dist
+		load = I
+		store = row
+	return !!load
+
+/datum/agent_character/disconnect/away/proc/hand_free()
+	var/mob/living/human/H = body
+	return !H.get_active_hand() || !H.get_inactive_hand()
+
+/// Walks to I on the ground and picks it up. Returns TRUE while it is in hand.
+/datum/agent_character/disconnect/away/proc/fetch(obj/item/I)
+	var/mob/living/human/H = body
+	if (I.loc == H)
+		return TRUE
+	if (get_turf(H) != I.loc)
+		walk_short_route(I.loc, I)
+		return FALSE
+	if (bring_to_hand(I))
+		return TRUE
+	note_failed(I)
+	return FALSE
+
+/// Carries the load to its stockpile and puts it down there.
+/datum/agent_character/disconnect/away/proc/deliver()
+	var/mob/living/human/H = body
+	var/turf/here = get_turf(H)
+	var/list/tiles = store_tiles(store, load)
+	if (here in tiles)
+		var/obj/item/stack/S = load
+		if (H.unEquip(load) && !QDELETED(S) && S.loc == here)
+			carried++
+			if (istype(S))
+				S.merge_landed_stack(here, S.landing_sequence)
+		else
+			note_failed(S)
+		load = null
+		store = null
+		return
+	if (!tiles.len || has_failed(tiles[1]))
+		// Nowhere to put it now: set it down and leave it a while.
+		note_failed(load)
+		H.unEquip(load)
+		load = null
+		store = null
+		return
+	walk_short_route(tiles, tiles[1])
+
+/// One piece of hauling. Returns FALSE when there is nothing to do.
+/datum/agent_character/disconnect/away/proc/work()
+	var/mob/living/human/H = body
+	if (load && load.loc == H)
+		deliver()
+		return TRUE
+	if (!hand_free())
+		return FALSE
+	if (load && (!away_goods_loose(load) || has_failed(load) || away_player_near(load.loc)))
+		load = null
+	if (!load && !find_job())
+		return FALSE
+	fetch(load)
+	return TRUE
+
+// --- Meals from the stockpiles --------------------------------------------------------
+
+/// Takes something to eat or drink from the faction's stockpiles when a bar is low.
+/datum/agent_character/disconnect/away/proc/tend_meal()
+	var/mob/living/human/H = body
+	if (meal && (QDELETED(meal) || has_failed(meal) || (meal.loc != H && !isturf(meal.loc))))
+		meal = null
+	var/thirsty = H.water < H.max_water * thirsty_at
+	var/hungry = H.nutrition < H.max_nutrition * hungry_at
+	if (meal && meal.loc == H)
+		if (istype(meal, /obj/item/weapon/reagent_containers/food/drinks) ? thirsty : hungry)
+			return FALSE // tend_thirst() and tend_hunger() have it in hand
+		// Done: what is left goes back to a stockpile.
+		thirsty_at = AWAY_MEAL_LEVEL
+		hungry_at = AWAY_MEAL_LEVEL
+		if (!load)
+			load = meal
+			store = store_for(meal)
+			if (!store)
+				load = null
+		meal = null
+		return FALSE
+	if ((!thirsty && !hungry) || !hand_free())
+		return FALSE
+	if (!meal)
+		meal = stored_meal(thirsty ? /obj/item/weapon/reagent_containers/food/drinks : /obj/item/weapon/reagent_containers/food/snacks)
+		if (!meal && thirsty && hungry)
+			meal = stored_meal(/obj/item/weapon/reagent_containers/food/snacks)
+	if (!meal)
+		return FALSE
+	if (fetch(meal))
+		if (istype(meal, /obj/item/weapon/reagent_containers/food/drinks))
+			thirsty_at = AWAY_FULL_LEVEL
+		else
+			hungry_at = AWAY_FULL_LEVEL
+	return TRUE
+
+/// The nearest thing of type that is safe to eat or drink and lies in one of the faction's stockpiles.
+/datum/agent_character/disconnect/away/proc/stored_meal(type)
+	var/mob/living/human/H = body
+	var/best = INFINITY
+	for (var/list/row in map.faction_stockpiles(H.civilization))
+		if (row["storey"] || row["z"] != H.z)
+			continue
+		for (var/turf/T as anything in faction_stockpile_turfs(row))
+			var/dist = get_dist(T, H)
+			if (dist >= best || get_dist(T, home) > AWAY_LEASH)
+				continue
+			for (var/obj/item/I in T)
+				if (istype(I, type) && away_goods_loose(I) && consumable(I) && !claimed(I))
+					best = dist
+					. = I
+					break
+
+// --- Back to bed ------------------------------------------------------------------------
+
+/datum/agent_character/disconnect/away/assigned_bed_here()
+	return bed && bed.loc == get_turf(body) && bed_usable() ? bed : null
+
+/datum/agent_character/disconnect/away/visible_assigned_bed()
+	return bed && bed_usable() ? bed : null
+
+/// TRUE while the bed they got up from is still theirs and free.
+/datum/agent_character/disconnect/away/proc/bed_usable()
+	return !QDELETED(bed) && bed.persistence_bed_owner_ckey == owner && !storey_of(bed) && bed.valid_character_bed(body)
+
+/// Arriving at the bed starts the ordinary wait before sleep.
+/datum/agent_character/disconnect/away/start_bed_settling()
+	var/mob/living/human/H = body
+	if (!settle_at && assigned_bed_here())
+		settle_at = world.time + H.saved_bed_sleep_delay()
+	return !!settle_at
+
+/// Goes to bed, or stops working where there is none.
+/datum/agent_character/disconnect/away/tend_rest()
+	var/mob/living/human/H = body
+	if (!bed_usable())
+		stop()
+		return TRUE
+	if (assigned_bed_here())
+		if (!settle_at)
+			start_bed_settling()
+		else if (world.time >= settle_at && !persistence_sleep_transfer_blocked())
+			var/obj/structure/bed/B = bed
+			stop()
+			H.away_up = FALSE
+			H.apply_saved_bed_sleep(B, owner)
+			H.character_rest_note(TRUE, account, owner_key_slot(owner)) // character_rest.dm
+			H.offline_sleep_release_holds()
+		return TRUE
+	settle_at = 0
+	if (!has_failed(bed))
+		walk_short_route(get_turf(bed), bed, bed)
+	return TRUE
+
+/// TRUE when the working day is over for this body.
+/datum/agent_character/disconnect/away/proc/day_over()
+	var/mob/living/human/H = body
+	if (world.time >= next_settings)
+		next_settings = world.time + AWAY_SCAN_DELAY
+		allowed = away_choice_allows(H)
+	return !allowed || !H.civilization || H.civilization == "none" || !away_work_hours() || H.bodytemperature < AWAY_COLD || !away_fit(H, AWAY_STOP_LEVEL)
+
+// --- The day ------------------------------------------------------------------------------
+
+/// One decision: danger, needs, then work, then bed.
+/datum/agent_character/disconnect/away/think()
+	set waitfor = FALSE
+	if (thinking || route_running)
+		return
+	thinking = TRUE
+	try
+		decide()
+	catch (var/exception/E)
+		thinking = FALSE
+		stop()
+		throw E
+	thinking = FALSE
+
+/datum/agent_character/disconnect/away/proc/decide()
+	var/mob/living/human/H = body
+	if (!still_registered())
+		return
+	if (!away_body_free(H, owner) || H.inducedSSD || !away_on_ground(H))
+		stop()
+		return
+	// Not up yet, knocked out, or the world is being saved.
+	if (!can_drive(controller))
+		settle_at = 0
+		return
+	var/mob/living/simple_animal/threat = threat_animal()
+	if (threat)
+		settle_at = 0
+		flee_from(threat)
+		return
+	if (world.time < next_need_at || !route_can_move())
+		return
+	next_need_at = world.time + AWAY_NEED_DELAY
+	if (tend_thirst() || tend_hunger() || tend_warmth() || tend_meal())
+		settle_at = 0
+		return
+	if (day_over())
+		// Goods in hand are put away first, unless they need their bed at once.
+		if (load && load.loc == H && away_fit(H, AWAY_STOP_LEVEL))
+			deliver()
+			return
+		tend_rest()
+		return
+	if (work())
+		idle_since = 0
+		settle_at = 0
+		return
+	if (!idle_since)
+		idle_since = world.time
+	if (world.time - idle_since >= AWAY_IDLE_TIME)
+		tend_rest()
+
+// --- The process ----------------------------------------------------------------------------
+
+/datum/process_list/var/process/away_work/away_work = null
+
+/process/away_work
+	var/next_scan = 0
+	var/list/looked = list() // faction and level -> goods to haul, emptied often so it holds no item back
+	var/looked_until = 0
+
+/process/away_work/setup()
+	name = "faction away work"
+	schedule_interval = 5
+	start_delay = 1 MINUTES
+	priority = PROCESS_PRIORITY_LOW
+	fires_at_gamestates = list(GAME_STATE_PLAYING)
+	processes.away_work = src
+
+/process/away_work/fire()
+	if (!map || !persistence_bed_return_enabled() || map.ID == MAP_VOYAGE || region_gateway_here() || persistence_admission_blocked() || persistence_join_held())
+		return
+	if (world.time >= looked_until)
+		looked_until = world.time + AWAY_GOODS_TIME
+		looked.Cut()
+	var/scan = world.time >= next_scan
+	if (scan)
+		next_scan = world.time + AWAY_SCAN_DELAY
+	var/working = 0
+	for (var/mob/living/human/H in human_mob_list)
+		if (H.away_worker)
+			working++
+			H.away_worker.think()
+	if (!scan || map_storage.character_recovery_unready())
+		return
+	var/starts = min(AWAY_STARTS_PER_SCAN, AWAY_MAX_WORKERS - working)
+	for (var/mob/living/human/H in human_mob_list)
+		if (starts <= 0)
+			break
+		if (!H.client && !H.away_worker && H.persistence_owner_ckey && away_work_start(H))
+			starts--
+
+/process/away_work/reset_current_list()
+	return
+
+#undef AWAY_GRACE
+#undef AWAY_SCAN_DELAY
+#undef AWAY_MAX_WORKERS
+#undef AWAY_STARTS_PER_SCAN
+#undef AWAY_LEASH
+#undef AWAY_ROUTE_MAX
+#undef AWAY_SIGHT
+#undef AWAY_NEAR_PLAYER
+#undef AWAY_TILE_ITEMS
+#undef AWAY_GOODS_TIME
+#undef AWAY_IDLE_TIME
+#undef AWAY_NEED_DELAY
+#undef AWAY_DOOR_WAIT
+#undef AWAY_START_LEVEL
+#undef AWAY_MEAL_LEVEL
+#undef AWAY_FULL_LEVEL
+#undef AWAY_STOP_LEVEL
+#undef AWAY_HEALTHY
+#undef AWAY_COLD

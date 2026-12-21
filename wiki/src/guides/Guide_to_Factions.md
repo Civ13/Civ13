@@ -161,6 +161,22 @@ A stockpile is a named patch of floor where your faction keeps one kind of goods
 
 A stockpile does not guard its goods. Anyone who can walk in can take them, so put it behind a lock or a guard.
 
+### Working while you are away
+
+Your character can keep the stockpiles in order while you are logged off. It is off until you turn it on.
+
+**Turning it on.** Choose **Works** beside your character on the gateway's **Characters** screen, or **Work** under **While Away** on the **Faction tab**. Each character has their own choice. A faction's leader can also decide whether members may work at all, in the same two places. The leader's choice appears on the Characters screen after they have slept in their bed.
+
+**What they do.** About two minutes after you leave, if it is day and goods are lying loose near a stockpile, your character gets out of bed and carries them to a stockpile that takes them. They eat and drink safe food and drink that they carry or that lies in your stockpiles, warm up at a lit fire in sight, and run from hunting animals. They never fight. At night, or when there is nothing left to do, they go back to their own bed and sleep.
+
+**What to know first:**
+
+- A character who is up has none of a sleeper's [protection](#sleeping-safely). They can be hurt or robbed until they are asleep again.
+- They stay in bed when hungry, thirsty, hurt, ill or cold.
+- They work on the ground floor within 28 tiles of their bed, and need a hand free. They shut doors behind them, but a locked door keeps them in.
+- They leave goods on tables, shelves and beds, in containers, and close to anyone who is playing.
+- If you come back while they are up, you take over where they stand and are told how much they carried.
+
 ## Provinces: holding land on a continent
 
 Each continent is cut into **provinces** along coasts, rivers, lakes, mountain ranges and straits. **Province Holdings** on the **Faction tab** shows which province you stand in, every side's stake in every province, and whether you count as a resident (and if not, exactly why).
@@ -250,7 +266,7 @@ A member who goes to **Sleep** on a fastened bed, waits out its two minutes and 
 - in a province your faction or nation **holds**, or
 - on your faction's **claimed island**.
 
-It does not apply on Gaia, to the factionless, in unheld provinces, or to anyone who logs off without using Sleep. A protected sleeper never blocks a doorway, and their bed can't be taken apart under them. If someone abuses it, adminhelp and staff can lift it until that player's next Sleep.
+It does not apply on Gaia, to the factionless, in unheld provinces, or to anyone who logs off without using Sleep. A protected sleeper never blocks a doorway, and their bed can't be taken apart under them. A character who [works while you are away](#working-while-you-are-away) is not protected while up. If someone abuses it, adminhelp and staff can lift it until that player's next Sleep.
 
 ## Nations
 

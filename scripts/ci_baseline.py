@@ -2357,6 +2357,13 @@ SUITES = {
         'paths': ('tests/faction_stockpiles/', 'code/game/mob/groups/faction_stockpiles.dm'), 'shared_paths': (
             'code/game/mob/groups/faction_offices.dm', 'code/game/mob/groups/factions.dm',
             'code/game/mob/groups/faction_recruitment.dm')},
+    # Faction away work (the native probe is tests/faction_away_work/probe.dm).
+    'faction_away_work': {'files': ('tests/faction_away_work/test_source.py',),
+        'paths': ('tests/faction_away_work/', 'code/modules/agent_control/faction_away_work.dm',
+            'code/modules/persistence/character_away.dm'), 'shared_paths': (
+            'code/modules/agent_control/disconnect_needs.dm', 'code/modules/agent_control/disconnect_protection.dm',
+            'code/modules/persistence/region_relay.dm', 'code/game/mob/groups/faction_stockpiles.dm',
+            'code/game/mob/groups/factions.dm', 'code/game/mob/living/login.dm')},
     # Land registry, boundary stones and deeds (the native probe is tests/land_registry/probe.dm).
     'land_registry': {'files': ('tests/land_registry/test_source.py',),
         'paths': ('tests/land_registry/',), 'shared_paths': (

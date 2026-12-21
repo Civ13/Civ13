@@ -1437,6 +1437,12 @@ notes persist, stale facts refresh before play, clearing removes the memory,
 and the other slots and hosts keep their own state. Real provider and real
 host acceptance require separate authorization and verification.
 
+#### Away workers
+
+`faction_away_work.dm` reuses the disconnect needs planner below for faction members who chose Work
+(`character_away.dm`). It needs no agent, host setting or Discord link, and gives way to every other
+controller: a returning player, a disconnect lease, an inactive-slot job or an agent handover.
+
 #### Short-term disconnect protection
 
 A player can separately opt into the host's LLM guiding their own character
