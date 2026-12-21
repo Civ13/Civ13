@@ -320,7 +320,7 @@ var/list/sky_drop_map = list()
 /mob/living/human/proc/resolve_lower_level_impact(turf/landing, levels, controlled)
 	var/mob/living/human/cushion
 	if (stat != DEAD)
-		for (var/mob/living/human/H in landing)
+		for (var/mob/living/human/H in storey_contents(landing, src))
 			if (H != src && H.loc == landing && H.stat != DEAD && !QDELETED(H) && !(H.status_flags & GODMODE))
 				cushion = H
 				break

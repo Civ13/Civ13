@@ -37,7 +37,7 @@
 	not_disassemblable = TRUE
 	New()
 		. = ..()
-		for (var/obj/structure/multiz/M in loc)
+		for (var/obj/structure/multiz/M in storey_contents(loc, src))
 			if (M != src)
 				spawn(1)
 					world.log << "##MAP_ERROR: Multiple [initial(name)] at ([x],[y],[z])"
@@ -128,7 +128,7 @@
 
 /obj/structure/multiz/ladder/find_target()
 	var/turf/targetTurf = paired_turf()
-	set_target(targetTurf ? locate(/obj/structure/multiz/ladder) in targetTurf : null)
+	set_target(targetTurf ? storey_locate(/obj/structure/multiz/ladder, targetTurf, src) : null)
 
 /obj/structure/multiz/ladder/up
 	icon_state = "ladderup"
@@ -572,7 +572,7 @@
 
 /obj/structure/multiz/stairs/active/find_target()
 	var/turf/targetTurf = paired_turf()
-	set_target(targetTurf ? locate(/obj/structure/multiz/stairs/enter) in targetTurf : null)
+	set_target(targetTurf ? storey_locate(/obj/structure/multiz/stairs/enter, targetTurf, src) : null)
 
 /obj/structure/multiz/stairs/active/Bumped(var/atom/movable/M)
 	if (isnull(M))

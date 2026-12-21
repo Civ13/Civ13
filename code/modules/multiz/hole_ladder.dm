@@ -46,7 +46,7 @@
 		return FALSE
 	if (locate(/obj/roof) in lower)
 		return FALSE
-	for (var/atom/movable/A in upper)
+	for (var/atom/movable/A in storey_contents(upper, src))
 		if (A != src && !QDELETED(A) && !isliving(A) && (A.density || istype(A, /obj/covers)))
 			return FALSE
 	return TRUE
@@ -125,7 +125,7 @@
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/proc/lower_ladder()
 	var/level = multiz_level_below(z)
 	var/turf/T = level ? locate(x, y, level) : null
-	return T ? locate(/obj/structure/multiz/ladder/up/hole_ladder) in T : null
+	return T ? storey_locate(/obj/structure/multiz/ladder/up/hole_ladder, T, src) : null
 
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/Destroy()
 	var/obj/structure/multiz/ladder/up/hole_ladder/L = lower_ladder()
@@ -163,7 +163,7 @@
 	if ((!from_below && !Adjacent(user)) || user.stat || user.restrained() || user.get_active_hand() != ladder || persistence_save_in_progress)
 		return
 	var/turf/T = landing()
-	if (!T || (from_below && T != from_below) || (locate(/obj/structure/multiz) in T))
+	if (!T || (from_below && T != from_below) || (storey_locate(/obj/structure/multiz, T, src)))
 		to_chat(user, SPAN_WARNING("There is no clear floor at the bottom of this hole to stand the ladder on."))
 		return
 	to_chat(user, SPAN_NOTICE("[from_below ? "You start standing" : "You start lowering"] \the [ladder] into the hole."))
@@ -173,7 +173,7 @@
 	if (QDELETED(src) || QDELETED(ladder) || has_ladder || leaf_covered || (from_below ? !below_ladder_worksite(user, from_below) : !Adjacent(user)) || user.stat || user.restrained() || user.get_active_hand() != ladder || persistence_save_in_progress)
 		return
 	T = landing()
-	if (!T || (from_below && T != from_below) || (locate(/obj/structure/multiz) in T))
+	if (!T || (from_below && T != from_below) || (storey_locate(/obj/structure/multiz, T, src)))
 		return
 	qdel(ladder)
 	new /obj/structure/multiz/ladder/up/hole_ladder(T)

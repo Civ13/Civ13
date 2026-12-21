@@ -182,12 +182,12 @@
 
 /obj/structure/multiz/ladder/placed/find_target()
 	var/turf/T = paired_turf()
-	set_target(T ? locate(/obj/structure/multiz/ladder/up/placed) in T : null)
+	set_target(T ? storey_locate(/obj/structure/multiz/ladder/up/placed, T, src) : null)
 	return target
 
 /obj/structure/multiz/ladder/up/placed/find_target()
 	var/turf/T = paired_turf()
-	set_target(T ? locate(/obj/structure/multiz/ladder/placed) in T : null)
+	set_target(T ? storey_locate(/obj/structure/multiz/ladder/placed, T, src) : null)
 	return target
 
 /obj/structure/multiz/ladder/placed/attack_hand(mob/user)

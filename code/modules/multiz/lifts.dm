@@ -403,7 +403,7 @@
 		for (var/obj/structure/simple_door/D in T) // any storey: the storey is checked below
 			if (!QDELETED(D) && D.storey_fitting == high && D.is_trapdoor() && !D.state)
 				return FALSE
-	for (var/obj/structure/loft_stairs/upper_ladder/S in T)
+	for (var/obj/structure/loft_stairs/upper_ladder/S in storey_contents(T, src))
 		if (QDELETED(S) || S.top_turf() != T)
 			continue
 		if (min(S.from_storey, S.storey) == low && max(S.from_storey, S.storey) == high && (!open_only || !storey_trapdoor_lid_refusal(S, TRUE)))

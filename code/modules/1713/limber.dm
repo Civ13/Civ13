@@ -120,7 +120,7 @@
 	var/turf/T = unlimber_turf()
 	if (!T || T.density || !cart_hitch_cell_clear(T, src, hitched_to))
 		return "There is no room behind \the [src] to set the gun down."
-	for (var/mob/living/M in T)
+	for (var/mob/living/M in storey_contents(T, src))
 		return "Someone stands where the gun would go."
 	return null
 
