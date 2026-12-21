@@ -85,11 +85,12 @@
 		audit_read(A, "discord_view", "[id] viewed [H.real_name] ([H.persistence_owner_ckey || H.ckey])")
 		. = list("name" = H.real_name)
 	var/text = held[2]
-	var/parts = max(1, -round(-length(text) / DISCORD_VIEW_PART))
+	// Parts are cut by characters, so a name in any script is never split inside a character.
+	var/parts = max(1, -round(-length_char(text) / DISCORD_VIEW_PART))
 	if (part < 1 || part > parts)
 		agent_fail("bad_request", "part must be from 1 to [parts]")
 	var/start = (part - 1) * DISCORD_VIEW_PART + 1
-	var/list/out = list("view" = held[1], "part" = part, "parts" = parts, "bytes" = length(text), "text" = copytext(text, start, start + DISCORD_VIEW_PART))
+	var/list/out = list("view" = held[1], "part" = part, "parts" = parts, "chars" = length_char(text), "text" = copytext_char(text, start, start + DISCORD_VIEW_PART))
 	if (islist(.))
 		var/list/first = .
 		out["name"] = first["name"]

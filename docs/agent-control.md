@@ -769,6 +769,8 @@ A view card shows the 15x15 tiles around a character
   otherwise it fails with `refused`. The answer is the `character_view` dump
   (radius 7, no HUD) in parts of 30,000 characters: part 1 starts a new view and
   also returns `name`; ask for `part` 2 and on with the `view` number it gave.
+  Each part has `view`, `part`, `parts`, `chars` (the whole dump's length) and
+  `text`; join the texts in order.
   It is a read, and the admin log names the asker and the character.
 
 AI jobs for inactive characters use the same scope and the same private
