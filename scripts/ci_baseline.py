@@ -872,7 +872,9 @@ SUITES = {
         'paths': ('tests/probe_support/',)},
     # What each viewer sees of other storeys: blanks for people and ghosts, trees over cellars.
     'storey_sight_filter': {'files': ('tests/storey_sight_filter/test_sources.py',),
-        'paths': ('tests/storey_sight_filter/', 'code/modules/multiz/storey_sight_filter.dm'), 'shared_paths': (
+        'paths': ('tests/storey_sight_filter/', 'code/modules/multiz/storey_sight_filter.dm', 'code/game/mob/login_images.dm'), 'shared_paths': (
+            'code/game/mob/login.dm',
+            'code/game/mob/animations.dm',
             'code/modules/multiz/loft_storeys.dm',
             'code/game/mob/observer/ghost/ghost.dm',
             'code/modules/visibility/root_tree_presenter.dm')},
@@ -2364,6 +2366,12 @@ SUITES = {
             'code/modules/agent_control/disconnect_needs.dm', 'code/modules/agent_control/disconnect_protection.dm',
             'code/modules/persistence/region_relay.dm', 'code/game/mob/groups/faction_stockpiles.dm',
             'code/game/mob/groups/factions.dm', 'code/game/mob/living/login.dm')},
+    # Faction work details (the native probe is tests/faction_work_details/probe.dm).
+    'faction_work_details': {'files': ('tests/faction_work_details/test_source.py',),
+        'paths': ('tests/faction_work_details/', 'code/game/mob/groups/faction_work_details.dm',
+            'code/modules/agent_control/faction_away_jobs.dm'), 'shared_paths': (
+            'code/modules/agent_control/faction_away_work.dm', 'code/game/mob/groups/faction_stockpiles.dm',
+            'code/game/mob/groups/faction_recruitment.dm', 'code/game/mob/groups/factions.dm')},
     # Land registry, boundary stones and deeds (the native probe is tests/land_registry/probe.dm).
     'land_registry': {'files': ('tests/land_registry/test_source.py',),
         'paths': ('tests/land_registry/',), 'shared_paths': (

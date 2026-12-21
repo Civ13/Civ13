@@ -118,7 +118,7 @@
 /datum/craft_body/turfs/proc/blocker(turf/D)
 	if (open_turf && D.type != open_turf)
 		return "[D.name] in the way at [D.x],[D.y]"
-	for (var/atom/movable/M in D)
+	for (var/atom/movable/M in D) // any storey: takes_along() checks the storey
 		if (M.loc != D || istype(M, /atom/movable/lighting_overlay) || istype(M, /atom/movable/lighting_fullbright) || isobserver(M) || !takes_along(M))
 			continue
 		if (istype(M, /obj/structure/strait_boom) && !M.density) // a lowered or broken boom (naval/strait_boom.dm)

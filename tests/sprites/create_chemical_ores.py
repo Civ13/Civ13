@@ -1,13 +1,15 @@
 """Hand-placed sprites for the raw chemical minerals and the air separation
 plant:
 
-icons/obj/chemical_ores.dmi - five ore piles, four sizes each (the ore
+icons/obj/chemical_ores.dmi - seven ore piles, four sizes each (the ore
 stack picks "", "_2", "_3", "_4" by amount, as every /obj/item/stack/ore):
   ore_borax       chalky white borax/colemanite lumps with soft clear faces
   ore_rutile      red-brown to black prismatic rutile needles, adamantine glint
   ore_wolframite  heavy brown-black blocky wolframite, submetallic sheen
   ore_spodumene   long flattened lilac, pinkish-grey and greenish blades
   ore_fluorite    glassy fluorspar cubes, mostly purple, some green and clear
+  ore_monazite    heaped honey-brown monazite sand, dark heavy specks, resinous
+  ore_beryl       pale green-blue six-sided beryl columns, some clear aquamarine
 
 icons/obj/air_separation.dmi - a Linde air liquefaction and distillation
 plant: the riveted, insulated cold box, a small compressor at its foot, the
@@ -17,7 +19,8 @@ delivery pipe with its pressure gauge and the product line down the side.
 
 Every pixel is placed by this script from fixed palettes (Pillow only); no
 external or generated artwork. The lumps, the outline and the pile footprints
-are those of create_steelmaking.py (ore_nickel, ore_cobalt, ore_chromite);
+are those of create_steelmaking.py (ore_nickel, ore_cobalt, ore_chromite),
+the sand heap follows the iron sand of create_tatara.py;
 the plant uses the palette, pipes and gauge of the gas works machines in
 tests/gas_works/gas_works_sprites.py (helium_separator, gas_compressor).
 
@@ -61,6 +64,12 @@ PURPLE = [(214, 170, 244), (164, 110, 214), (118, 70, 170), (78, 44, 122)]
 GREEN = [(190, 240, 208), (126, 204, 160), (80, 158, 120), (50, 110, 86)]
 CLEAR_SPAR = [(248, 250, 255), (216, 226, 240), (176, 190, 212), (132, 146, 172)]
 GLASS_GLINT = (255, 255, 255)
+MONAZITE = [(226, 160, 96), (176, 100, 58), (130, 68, 42), (88, 44, 32)]
+MONAZITE_GLINT = (255, 222, 160)                                     # the resinous lustre
+MONAZITE_HEAVY = (46, 32, 34)                                        # ilmenite and zircon specks
+BERYL = [(218, 242, 232), (127, 200, 184), (86, 158, 150), (54, 112, 114)]
+AQUAMARINE = [(216, 240, 252), (132, 200, 230), (84, 152, 194), (52, 106, 150)]
+BERYL_CLOUD = (238, 248, 242)
 
 
 # --------------------------------------------------------------- shapes --
@@ -290,6 +299,120 @@ def fluorite(size, seed=451):
     return f
 
 
+# ------------------------------------------------------------- monazite --
+
+def monazite_shade(x, y, light, seed):
+    c = MONAZITE[0] if light < -0.25 else (MONAZITE[1] if light < 0.35 else MONAZITE[2])
+    p = grain(x, y, seed)
+    if p == 0:
+        return MONAZITE_GLINT if light < 0.3 else MONAZITE[0]
+    if p == 1 and grain(x // 2, y, seed + 1) < 6:
+        return MONAZITE_HEAVY
+    if p in (2, 3):                                         # the shaded side of a grain
+        return MONAZITE[min(3, MONAZITE.index(c) + 1)]
+    if p == 4 and light > -0.1:
+        return MONAZITE[1] if c == MONAZITE[2] else c       # a honey grain in the shade
+    return c
+
+
+def sand_heap(cx, base, rx, h, seed, edge=EDGE):
+    """A rounded heap of coarse sand, lit from the upper left."""
+    g = Sprite()
+    for x in range(int(math.ceil(cx - rx)), int(cx + rx) + 1):
+        nx = (x - cx) / rx
+        top = int(round(base - h * math.sqrt(max(0.0, 1.0 - nx * nx)) ** 1.3))
+        top += grain(x // 2, 0, seed + 3) % 2 if abs(nx) < 0.8 else 0        # a lumpy crest
+        foot = base + int(round(1.6 * math.sqrt(max(0.0, 1.0 - nx * nx))))
+        for y in range(top, foot + 1):
+            light = nx * 0.9 + (y - top) / float(h) * 0.5
+            g.put(x, y, monazite_shade(x, y, -0.5 if y == top and nx < 0.3 else light, seed))
+    g.outline(edge)
+    return g
+
+
+# (cx, base, rx, h) - back to front; then the loose grains (x, y) at the foot
+HEAPS = {
+    1: [(15.5, 23, 7, 5)],
+    2: [(15.5, 24, 10, 8)],
+    3: [(21.5, 24, 7, 8), (12.5, 25, 9, 11)],
+    4: [(8, 24, 6, 8), (23.5, 24, 7, 9), (15.5, 26, 11, 16)],
+}
+SPILL = {
+    1: [(6, 25), (25, 26)],
+    2: [(3, 26), (28, 27), (26, 29)],
+    3: [(1, 27), (30, 27), (27, 29), (6, 29)],
+    4: [(1, 27), (30, 28), (3, 30), (27, 30)],
+}
+
+
+def monazite(size, seed=471):
+    f = Sprite()
+    for i, spot in enumerate(HEAPS[size]):
+        f.stamp(sand_heap(*spot, seed=seed + i * 7))
+    for i, (x, y) in enumerate(SPILL[size]):
+        g = Sprite()
+        g.put(x, y, MONAZITE[0] if i % 2 == 0 else MONAZITE[1])
+        g.put(x + 1, y, MONAZITE[2] if i % 3 else MONAZITE_HEAVY)
+        g.outline(EDGE)
+        f.stamp(g)
+    return f
+
+
+# ---------------------------------------------------------------- beryl --
+
+def column(x0, base, w, h, seed, pal, edge=EDGE):
+    """A six-sided prism standing on its end, seen from the front and a
+    little above: the middle face is h tall with its foot on `base`, the two
+    slanted side faces sit one pixel higher, and the flat six-sided top lies
+    over them. The column is w wide with its left edge at x0."""
+    g = Sprite()
+    a = max(1, (w + 1) // 4)                    # the width of each slanted side face
+    top = base - h - 2
+    for i in range(w):
+        side = 0 if i < a else (2 if i >= w - a else 1)
+        first, last = (top + 3, base) if side == 1 else (top + 2, base - 1)
+        x = x0 + i
+        for y in range(first, last + 1):
+            c = pal[1] if side == 0 else (pal[2] if side == 1 else pal[3])
+            if i == 0:
+                c = pal[0]                                  # the glassy lit edge
+            elif i == a and (y + seed) % 5:
+                c = pal[1]                                  # light along the front edge
+            p = grain(x, y, seed + 1)
+            if side == 1 and p < 2 and i > a:
+                c = BERYL_CLOUD if p == 0 else pal[1]       # cloudy veils
+            elif side == 2 and p == 0:
+                c = pal[2]
+            if y == last and side != 0:
+                c = pal[3]                                  # the foot in its own shadow
+            g.put(x, y, c)
+    for r, inset in enumerate((a, 0, a)):
+        for i in range(inset, w - inset):
+            g.put(x0 + i, top + r, GLASS_GLINT if r == 0 and i == inset + 1 else pal[0])
+    g.put(x0 + w - 1, top + 1, pal[1])
+    g.outline(edge)
+    return g
+
+
+# (x0, base, w, h, palette) - back to front
+COLUMNS = {
+    1: [(9, 24, 7, 9, BERYL), (17, 25, 6, 6, AQUAMARINE)],
+    2: [(6, 23, 6, 8, AQUAMARINE), (13, 24, 7, 12, BERYL), (21, 25, 6, 7, BERYL)],
+    3: [(4, 23, 6, 9, BERYL), (21, 23, 6, 10, BERYL), (11, 24, 8, 15, BERYL),
+        (7, 26, 6, 6, AQUAMARINE), (18, 26, 7, 8, AQUAMARINE)],
+    4: [(3, 23, 6, 11, BERYL), (22, 23, 7, 12, AQUAMARINE), (8, 24, 7, 17, BERYL),
+        (15, 24, 8, 20, BERYL), (5, 27, 6, 7, AQUAMARINE), (12, 27, 7, 9, BERYL),
+        (20, 27, 7, 8, BERYL)],
+}
+
+
+def beryl(size, seed=481):
+    f = Sprite()
+    for i, (x0, base, w, h, pal) in enumerate(COLUMNS[size]):
+        f.stamp(column(x0, base, w, h, seed + i * 7, pal))
+    return f
+
+
 # --------------------------------------------------- air separation plant --
 
 LAMP_OFF = (98, 34, 30, 255)
@@ -411,6 +534,8 @@ ORES = (
     ('ore_wolframite', wolframite),
     ('ore_spodumene', spodumene),
     ('ore_fluorite', fluorite),
+    ('ore_monazite', monazite),
+    ('ore_beryl', beryl),
 )
 ORE_COLUMNS = 4
 PLANT = (('air_separation_plant', False), ('air_separation_plant_on', True))
@@ -479,13 +604,13 @@ def ground(tones, scale):
 
 
 def preview(path, scale=4):
-    """The seven named states on a light and on a dark ground, then every
-    pile size the same way."""
+    """The named states on a light and on a dark ground, then every pile
+    size the same way."""
     piles, plant = ore_states(), plant_states()
     rows = [piles[0::4] + plant, piles[1::4], piles[2::4], piles[3::4]]
     pad, label, pitch = 10, 16, SIZE * scale + 34
     cell_h = SIZE * scale + label + pad
-    out = Image.new('RGBA', (pad + 7 * pitch, pad + 2 * len(rows) * cell_h), (24, 24, 24, 255))
+    out = Image.new('RGBA', (pad + len(rows[0]) * pitch, pad + 2 * len(rows) * cell_h), (24, 24, 24, 255))
     pen = ImageDraw.Draw(out)
     line = 0
     for row in rows:

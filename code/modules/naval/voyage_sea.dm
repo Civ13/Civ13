@@ -106,6 +106,9 @@
 		if (!(C in watchers))
 			C.images += images
 			watchers += C
+		else if (images.len && !(images[1] in C.images))
+			// Something emptied the client's images (a login).
+			C.images += images
 
 /// Removes the sea images from all watchers and empties the image list.
 /datum/voyage_sea/proc/clear_images()

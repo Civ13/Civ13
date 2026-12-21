@@ -314,8 +314,8 @@
 /proc/vehicle_deck_landing_clear(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/AM in T)
-		if (AM.density && !ismob(AM))
+	for (var/atom/movable/AM in T) // any storey: vehicle_ground_leaves() checks the storey
+		if (AM.density && !ismob(AM) && !vehicle_ground_leaves(AM, T))
 			return FALSE
 	return TRUE
 

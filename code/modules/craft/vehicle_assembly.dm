@@ -417,8 +417,8 @@
 	if (H && C && C.register && C.register.party && !C.register.is_owner(H))
 		return "it is registered to [party_train_party_name(C.register.party)]"
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/mob/living/L in get_turf(F)) // any storey: a hull or vehicle carries its whole tile
-			if (L.buckled)
+		for (var/mob/living/L in get_turf(F)) // any storey: vehicle_ground_leaves() checks the storey
+			if (L.buckled && !vehicle_ground_leaves(L, get_turf(F), src))
 				return "[L] is still seated in it"
 	return null
 

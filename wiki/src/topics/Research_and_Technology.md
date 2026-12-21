@@ -12,6 +12,7 @@ How a people moves from the Stone Age to the Digital Age, and the sciences and m
 - **[Factory Automation](../guides/Guide_to_Factory_Automation.md)**: Belts, powered arms and fabricators that work unattended.
 - **[Mechanical Power](../guides/Guide_to_Mechanical_Power.md)**: Torque and power on shafts, engines and dynamos, and belts that run off a mill.
 - **[Steam & Nuclear Power](../guides/Guide_to_Steam_and_Nuclear_Power.md)**: Boilers, steam lines, turbines and nuclear reactors, from the graphite pile to naval reactors.
+- **[Thorium Reactors](../guides/Guide_to_Thorium_Reactors.md)**: Building, fuelling and running a thorium molten-salt reactor.
 - **[Computers](../guides/Guide_to_Computers.md)**: Getting a minicomputer, setting it up and working with files.
 - **[Integrated Circuits](../guides/Guide_to_Integrated_Circuits.md)**: Programmable boards and remotes wired in a node editor.
 - **[Smart Homes](../guides/Guide_to_Smart_Homes.md)**: Smart hubs, sensors, routines and the station steward.
