@@ -2,6 +2,7 @@
   "schema": 1,
   "lookups": {
     "code/_helpers/unsorted.dm|//is_blocked_turf|for (var/atom/A in T)": 1,
+    "code/_onclick/click.dm|/mob/ClickOn|for (var/obj/structure/noose/N in get_turf(src))": 1,
     "code/_onclick/hud/directional_cover.dm|//directional_cover_parapet_edges|for (var/obj/structure/window/barrier/B in T)": 1,
     "code/game/area/areas.dm|//ChangeArea|for(var/atom/movable/AM in T)": 2,
     "code/game/atoms.dm|//join_neighbours|for(var/atom/CV in T)": 1,
