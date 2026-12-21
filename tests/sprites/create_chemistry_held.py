@@ -12,7 +12,8 @@ It owns four sheets:
 - icons/mob/items/lefthand_chemistry.dmi and righthand_chemistry.dmi (4
   directions): "stirring_rod", "extraction_kit", "saltpeter", "rope",
   "thunderclap" and "thunderclap_lit" (two frames, the wick sputtering).
-  Colours follow each item's own inventory sprite.
+  Colours follow each item's own inventory sprite, and each sits over the
+  hand where the game's other held things do.
 - icons/effects/boil_over.dmi, state "boil_over": eight frames played once.
   Froth wells up over a vessel's rim, spills down both sides and steams.
   It is drawn where a held vessel sits and is centred for one on a bench.
@@ -41,7 +42,7 @@ PUFF_DELAY = 1.5
 # fired clay, lit to deep, as on the thunderclap bomb (create_explosives_chemistry.py)
 CLAY = [(214, 142, 100), (184, 108, 70), (150, 82, 52), (114, 58, 40), (80, 40, 30)]
 PITCH = (31, 30, 30)
-WICK = [(191, 184, 146), (158, 147, 107)]
+WICK = [(176, 164, 120), (120, 106, 70)]
 SPARK = [(252, 218, 124), (236, 146, 12), (206, 114, 30)]
 # glass rod
 ROD = [(255, 255, 255), (204, 255, 255), (132, 168, 184), (86, 104, 122)]
@@ -49,66 +50,78 @@ ROD = [(255, 255, 255), (204, 255, 255), (132, 168, 184), (86, 104, 122)]
 KIT = [(204, 255, 255), (133, 236, 255), (0, 187, 234), (0, 132, 176)]
 KIT_TOOL = [(159, 143, 103), (78, 42, 28)]
 # saltpeter rock (mining.dmi)
-NITRE = [(255, 228, 157), (255, 206, 79), (215, 214, 189), (194, 192, 156), (150, 146, 110)]
+NITRE = [(255, 240, 190), (255, 206, 79), (215, 214, 189), (194, 192, 156), (132, 104, 44)]
 # rope (materials.dmi)
 ROPE = [(244, 226, 184), (222, 196, 146), (192, 162, 112), (152, 122, 80), (110, 84, 54)]
+CLAY_EDGE = (58, 30, 24)
+ROPE_EDGE = (92, 64, 42)
 # froth and steam
 FROTH = [(255, 255, 250), (240, 234, 214), (206, 196, 168), (158, 148, 122)]
 STEAM = (236, 240, 240)
 
 KEY = {
     'H': CLAY[0], 'C': CLAY[1], 'c': CLAY[2], 'd': CLAY[3], 'e': CLAY[4],
-    'p': PITCH, 'w': WICK[0], 'v': WICK[1],
+    'p': PITCH, 'w': WICK[0], 'v': WICK[1], 'K': CLAY_EDGE,
     'G': KIT[0], 'b': KIT[1], 'B': KIT[2], 'n': KIT[3], 't': KIT_TOOL[0], 'T': KIT_TOOL[1],
     'N': NITRE[0], 'Y': NITRE[1], 'g': NITRE[2], 's': NITRE[3], 'x': NITRE[4],
-    'R': ROPE[0], 'r': ROPE[1], 'o': ROPE[2], 'q': ROPE[3], 'k': ROPE[4],
+    'R': ROPE[0], 'r': ROPE[1], 'o': ROPE[2], 'q': ROPE[3], 'k': ROPE[4], 'E': ROPE_EDGE,
 }
 
-# Each is drawn for the left hand of a figure facing south: (x, y, rows).
-THUNDERCLAP = (21, 16, (
+# Each is drawn in the left hand of a figure facing south, over the hand as the
+# game's other held things are (the grenade in lefthand_weapons.dmi): (x, y, rows).
+THUNDERCLAP = (19, 13, (
     '....w.',
     '...v..',
-    '..pp..',
-    '.CCcd.',
-    'CHCccd',
-    'CCccdd',
-    'Ccccde',
-    '.cdde.',
+    '..KpK.',
+    '.KCHK.',
+    'KCHccK',
+    'KCCcdK',
+    'KccddK',
+    '.KddK.',
+    '..KK..',
 ))
-THUNDERCLAP_WICK_TIP = (25, 16)
+THUNDERCLAP_WICK_TIP = (23, 13)
 
-EXTRACTION_KIT = (21, 16, (
-    '....t.',
-    '...T..',
-    'GbTbbG',
+EXTRACTION_KIT = (19, 14, (
+    '...t..',
+    '..T...',
+    'GGTGGG',
     '.bGBn.',
     '.bbBn.',
     '.bGBn.',
-    '.BBnn.',
+    '.nBBn.',
+    '..nn..',
 ))
 
-SALTPETER = (21, 19, (
-    '.NYY..',
-    'NNYYg.',
-    'YYYgss',
-    'YYgssx',
-    '.gssx.',
+SALTPETER = (19, 17, (
+    '..xx..',
+    '.xNNx.',
+    'xNNYYx',
+    'xYYgsx',
+    '.xgsx.',
+    '..xx..',
 ))
 
-ROPE_COIL = (20, 17, (
-    '..rRr..',
-    '.rRoqr.',
-    'rRk.koq',
-    'ro...oq',
-    'rk...kq',
-    'ro...oq',
-    '.okqkq.',
-    '..oqq..',
+# The coil hangs from the fist by its top turn.
+ROPE_COIL = (18, 18, (
+    '..EEE..',
+    '.ERrRE.',
+    'ERqEqRE',
+    'ErE.ErE',
+    'EqE.EqE',
+    'ErE.ErE',
+    'ERqEqRE',
+    '.ERrRE.',
+    '..EEE.o',
 ))
 
-# The rod is a line, lit pixel and shade pixel, from the fist up and outward.
-ROD_FROM = (21, 24)
+# The rod is a line, lit pixel and shade pixel, through the fist and up and outward.
+ROD_FROM = (19, 24)
 ROD_LENGTH = 11
+
+# Where a hand-sized thing sits in each view, as a shift of the south-facing left hand art.
+EAST_NEAR = -7
+EAST_FAR = -5
 
 
 def new():
@@ -134,7 +147,7 @@ def rod():
     im = new()
     x0, y0 = ROD_FROM
     for k in range(ROD_LENGTH):
-        x, y = x0 + k // 2, y0 - k
+        x, y = x0 + (k + 1) // 2, y0 - k
         tip = k in (0, ROD_LENGTH - 1)
         put(im, x, y, ROD[2] if tip else ROD[0] if k % 4 == 2 else ROD[1])
         put(im, x + 1, y, ROD[3] if tip else ROD[2])
@@ -169,10 +182,12 @@ def moved(im, dx, dy):
 def held_dirs(base):
     """(left hand, right hand) frames for south, north, east, west.
 
-    Placed as the fire pot and blasting charge are (create_greek_fire.py)."""
+    Facing the viewer or away, the thing is over its own hand. Side on, both
+    hands show in front of the body, one a little ahead of the other."""
     flip = mirror(base)
-    left = [base, flip, moved(base, -1, 1), moved(flip, 7, 0)]
-    right = [flip, base, moved(base, -7, 0), moved(flip, 1, 1)]
+    near, far = moved(base, EAST_NEAR, 0), moved(base, EAST_FAR, 0)
+    left = [base, flip, near, mirror(far)]
+    right = [flip, base, far, mirror(near)]
     return left, right
 
 
@@ -389,7 +404,7 @@ def barrel_frame():
 
 def preview(out, built):
     ground = (88, 104, 84, 255)
-    z = 4
+    z = 6
     body = body_frames()
     left, right = built[LEFT_DMI], built[RIGHT_DMI]
     rows = []
