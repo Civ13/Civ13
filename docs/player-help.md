@@ -238,7 +238,13 @@ Ollama settings, and has its own request limits. The bot writes the same
 `N.request.json` and `N.ready` files the game does, with a salted hash of the
 Discord user as `account`, no `game_context`, and the `markdown-basic-v1`
 render contract, then reads `N.response.json`. Questions from Discord never
-carry a character snapshot. Set `"discord": false` in the worker config to
+carry a character snapshot. Instead they carry `discord_context` (version 1):
+the launcher's live host status the bot already reads (`servers` with player
+counts and public play links, `regions` with kind, state, players, epoch,
+season, stage and local time), its age, and the bot's public `/civ` commands.
+The worker keeps only that closed schema (`public_discord_context`) and tells
+the model to answer "what is running" from it and to name a Discord command
+before the in-game way. Set `"discord": false` in the worker config to
 stop serving it; a standalone `--game-root` worker never serves it.
 
 ## Running a standalone bridge
