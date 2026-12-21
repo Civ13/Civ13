@@ -1,6 +1,7 @@
 // Civ13 launcher web panel: pair this device, show the region board, and send actions to the launcher.
 // Phones the PC marked Operator also get the Operator page: lookups in a running world, and changing one plain
 // value at a time (/api/operator). A change is asked for, confirmed in the same sheet, then sent once.
+// The same goes for the admin verbs the PC owner put on the phone's list.
 // Every action is asked for first (/api/prepare), confirmed in the sheet, then sent once (/api/act).
 // Strict CSP: no inline script or style, and server text only ever goes in through textContent.
 (function () {
@@ -654,9 +655,10 @@
     if (left > 0) { sheetLeft.textContent = 'Confirm within ' + left + ' s'; return; }
     sheetLeft.textContent = 'Time is up.';
     if (ask.sending) return; // the answer on its way decides
-    var tried = ask.tried, label = ask.label, change = ask.change;
+    var tried = ask.tried, label = ask.label, change = ask.change, verb = ask.verb;
     closeAsk();
     if (change) { if (!tried) changeExpired(change); return; }
+    if (verb) { if (!tried) verbExpired(verb); return; }
     trouble(tried ? 'Could not find out whether "' + label + '" was sent before the confirmation ran out. Check Recent actions.'
       : 'The confirmation ran out, so "' + label + '" was not sent. Tap the action again.');
   }
@@ -678,6 +680,10 @@
       if (was.tried) changeUnsure(was.change, 'The launcher did not answer.'); else focusChange(was.change);
       return;
     }
+    if (was.verb) {
+      if (was.tried) verbUnsure(was.verb, 'The launcher did not answer.'); else if (verbShown(was.verb)) focusVerb(was.verb);
+      return;
+    }
     if (!content.contains(document.activeElement)) focusAction(was.key);
     if (was.tried) refresh(false); // it may have gone through: show what the launcher knows
   }
@@ -694,15 +700,16 @@
       sheetGo.setAttribute('aria-busy', 'true');
       setSheetError('');
     }
-    var change = mine.change;
-    (change ? api('/api/operator', { action: 'confirm-change', confirmation: mine.token })
+    var change = mine.change, verb = mine.verb;
+    (verb ? api('/api/operator', { action: 'confirm-verb', confirmation: mine.token })
+      : change ? api('/api/operator', { action: 'confirm-change', confirmation: mine.token })
       : api('/api/act', { confirmation: mine.token })).then(function (result) {
       mine.sending = false;
       var data = result.data;
       if (result.ok && data && typeof data === 'object' && str(data.id)) {
         mine.tried = false;
         if (ask === mine) closeAsk();
-        if (change) changeDone(change, data); else gotReceipt(data);
+        if (verb) verbDone(verb, data); else if (change) changeDone(change, data); else gotReceipt(data);
         return;
       }
       if (result.status === 401) { showPair(UNPAIRED); return; }
@@ -713,6 +720,11 @@
       // 410 expired, 409 busy, 403: this confirmation is used up, so the sheet closes.
       mine.tried = false;
       if (ask === mine) closeAsk();
+      if (verb) {
+        if (result.status === 410) verbExpired(verb);
+        else verbError(verb, errorText(result, 'The launcher answered with error ' + result.status + '.') + ' Nothing was run.');
+        return;
+      }
       if (change) {
         if (result.status === 410) changeExpired(change);
         else changeError(change, errorText(result, 'The launcher answered with error ' + result.status + '.') + ' Nothing was changed.');
@@ -735,6 +747,12 @@
         mine.tried = false;
         if (ask === mine) closeAsk();
         changeUnsure(mine.change, reason);
+        return;
+      }
+      if (mine.verb) {
+        mine.tried = false;
+        if (ask === mine) closeAsk();
+        verbUnsure(mine.verb, reason);
         return;
       }
       if (ask === mine) closeAsk(); else refresh(false);
@@ -883,7 +901,7 @@
   var tabs = $('tabs'), tabBoard = $('tab-board'), tabOp = $('tab-op'), boardPage = $('board-page');
   var opPage = $('op'), opNote = $('op-note'), opView = $('op-view');
   // seq drops answers that belong to an earlier region or sign-in; trail is the stack of open object views.
-  var op = { on: false, open: false, regions: null, region: '', seq: 0, trail: [], home: null, opening: false, leaving: false, loads: 0, boardScroll: 0, opScroll: 0, homeScroll: 0 };
+  var op = { on: false, open: false, regions: null, region: '', seq: 0, trail: [], home: null, opening: false, verbs: null, leaving: false, loads: 0, boardScroll: 0, opScroll: 0, homeScroll: 0 };
 
   function isObj(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
   function whole(value, max) { return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 1 && value <= max; }
@@ -1004,7 +1022,7 @@
 
   function resetOperator() {
     op.seq++;
-    op.on = false; op.regions = null; op.region = ''; op.trail = []; op.home = null; op.opening = false;
+    op.on = false; op.regions = null; op.region = ''; op.trail = []; op.home = null; op.opening = false; op.verbs = null;
     tabs.hidden = true;
     boardView.classList.remove('has-tabs');
     opView.textContent = '';
@@ -1046,6 +1064,9 @@
     home.playersTitle = players.firstChild;
     home.players = players.appendChild(el('div'));
     home.body.appendChild(players);
+    var verbs = section('Verbs', 'h-op-verbs');
+    home.verbs = verbs.appendChild(el('div'));
+    home.body.appendChild(verbs);
     home.body.appendChild(buildFind(home));
     home.body.hidden = true;
     showTop();
@@ -1116,6 +1137,7 @@
     home.halt.opError = null;
     home.body.hidden = !!stopped;
     if (stopped) {
+      op.verbs = null;
       var banner = el('p', 'banner busy');
       banner.appendChild(glyph('slash'));
       banner.appendChild(el('span', null, stopped));
@@ -1144,6 +1166,7 @@
       rows.forEach(function (player) { items.appendChild(playerRow(player)); });
       fill(home.players, items);
     });
+    loadVerbs();
   }
 
   function worldCard(status) {
@@ -1342,7 +1365,7 @@
   function cut(depth) {
     if (depth >= op.trail.length) return;
     var from = op.trail[depth].from;
-    if (ask && ask.change) dropAsk(); // the phone's Back button left the object a change was being confirmed on
+    if (ask && (ask.change || ask.verb)) dropAsk(); // the phone's Back button left the object a change or a verb was being confirmed on
     op.trail.length = depth;
     op.opening = false;
     showTop();
@@ -1437,6 +1460,8 @@
     if (str(data.ref)) fact(facts, 'Reference', function (cell) { cell.appendChild(el('span', 'mono', str(data.ref))); });
     if (facts.firstChild) card.appendChild(facts);
     node.appendChild(card);
+    view.runSlot = node.appendChild(el('div'));
+    showRunHere(view);
 
     var inside = things(data.contents);
     var total = typeof data.contents_len === 'number' ? data.contents_len : inside.length;
@@ -1782,6 +1807,264 @@
       live.textContent = entry.name + ' updated.';
       (entry.edit.hidden ? view.title : entry.edit).focus({ preventScroll: true });
     });
+  }
+
+  // ---- Operator: admin verbs from the PC's list (ask, confirm in the sheet, then the receipt under the verb) ----
+
+  var ARG_LABEL = { target: 'Target', number: 'Number', text: 'Text' };
+  var ARG_WORDS = { target: 'a target', number: 'a number', text: 'text' };
+  var VERB_TEXT = { done: 'Done.', refused: 'Not run.', failed: 'It failed.', running: 'Sent. Waiting for the result.', unknown: 'It is not known whether it ran.' };
+  var BAD_TARGET = 'Type a player as ckey:name, a map tile as turf:x,y,z or an object reference such as [0x2000017].';
+
+  // The verbs this page can ask for: a plain name and up to four arguments of a kind it knows.
+  function verbList(value) {
+    return things(value).filter(function (verb) {
+      return VAR.test(str(verb.verb)) && list(verb.args).length <= 4 && list(verb.args).every(function (kind) { return typeof kind === 'string' && !!ARG_LABEL[kind]; });
+    }).map(function (verb) { return { verb: str(verb.verb), label: str(verb.label) || str(verb.verb), args: list(verb.args).slice() }; });
+  }
+
+  function targets(verb) { return verb.args.filter(function (kind) { return kind === 'target'; }).length; }
+
+  function loadVerbs() {
+    var home = op.home, seq = op.seq;
+    op.verbs = null;
+    home.verbScope = null;
+    fill(home.verbs, waitLine('Loading verbs...'));
+    op.trail.forEach(showRunHere);
+    read('verbs').then(function (answer) {
+      if (answer.gone || seq !== op.seq) return;
+      if (answer.error || !Array.isArray(answer.data.verbs)) {
+        fill(home.verbs, errorLine(answer.error || 'The launcher sent an answer this page does not understand.'));
+        return;
+      }
+      op.verbs = verbList(answer.data.verbs);
+      showVerbs();
+      op.trail.forEach(showRunHere);
+    });
+  }
+
+  // The region's list: one row a verb, its form and its last result under it.
+  function showVerbs() {
+    var home = op.home;
+    if (!op.verbs.length) {
+      fill(home.verbs, el('p', 'empty', 'The PC owner chooses which verbs a phone may run, in the launcher\'s Phone panel.'));
+      return;
+    }
+    var scope = home.verbScope = { target: null, view: null, open: null };
+    var items = el('ul', 'rows');
+    op.verbs.forEach(function (verb) {
+      var item = items.appendChild(el('li'));
+      var button = item.appendChild(el('button', 'row'));
+      button.type = 'button';
+      var main = button.appendChild(el('span', 'row-main'));
+      main.appendChild(el('span', 'row-name', verb.label));
+      main.appendChild(el('span', 'row-sub mono', verb.verb));
+      if (verb.args.length) main.appendChild(el('span', 'row-sub', 'Asks for ' + verb.args.map(function (kind) { return ARG_WORDS[kind]; }).join(', ')));
+      button.appendChild(el('span', 'row-go')).appendChild(glyph('next'));
+      var run = { verb: verb, scope: scope, node: item, button: button, box: item.appendChild(el('div', 'verb-box')), result: item.appendChild(el('div', 'val-result verb-result')), form: null, asking: false };
+      run.result.hidden = true;
+      button.addEventListener('click', function () { pickVerb(run); });
+    });
+    fill(home.verbs, items);
+  }
+
+  // On an object: the verbs that take one target, with this object as that target.
+  function showRunHere(view) {
+    if (!view.runSlot) return;
+    view.verbScope = null;
+    var verbs = list(op.verbs).filter(function (verb) { return targets(verb) === 1; });
+    if (!verbs.length) { fill(view.runSlot); return; }
+    var scope = view.verbScope = { target: view.target, view: view, open: null };
+    var part = section('Run on this', 'h-op-run');
+    part.className = 'run-here';
+    var chips = part.appendChild(el('div', 'chips small'));
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-labelledby', 'h-op-run');
+    var notes = part.appendChild(el('div', 'verb-note'));
+    var box = part.appendChild(el('div', 'verb-here'));
+    var result = part.appendChild(el('div', 'val-result verb-result'));
+    result.hidden = true;
+    verbs.forEach(function (verb) {
+      var chip = chips.appendChild(el('button', 'chip', verb.label));
+      chip.type = 'button';
+      chip.setAttribute('aria-label', 'Run ' + verb.label + ' on ' + view.name);
+      var run = { verb: verb, scope: scope, node: notes, button: chip, box: box, result: result, form: null, asking: false };
+      chip.addEventListener('click', function () { pickVerb(run); });
+    });
+    fill(view.runSlot, part);
+  }
+
+  function verbShown(run) {
+    var scope = run.scope;
+    return scope.view ? op.trail.indexOf(scope.view) >= 0 && scope.view.verbScope === scope : !!op.home && op.home.verbScope === scope;
+  }
+
+  function closeVerb(scope) {
+    var run = scope.open;
+    scope.open = null;
+    if (!run) return;
+    run.form = null;
+    fill(run.box);
+    run.button.setAttribute('aria-expanded', 'false');
+  }
+
+  // What to send for one argument, or the sentence that says what to fix.
+  function verbArg(kind, text) {
+    if (kind === 'number') return newValue('number', text);
+    if (kind === 'text') {
+      if (!str(text)) return { error: 'Type some text.' };
+      return newValue('text', text);
+    }
+    var typed = str(text);
+    if (REF.test(typed)) return { value: typed };
+    var lower = typed.toLowerCase().replace(/\s+/g, '');
+    if (lower.indexOf('ckey:') === 0 && CKEY.test(lower.slice(5))) return { value: lower };
+    var at = /^turf:(\d{1,4}),(\d{1,4}),(\d{1,3})$/.exec(lower);
+    if (at && whole(Number(at[1]), 9999) && whole(Number(at[2]), 9999) && whole(Number(at[3]), 999)) {
+      return { value: 'turf:' + Number(at[1]) + ',' + Number(at[2]) + ',' + Number(at[3]) };
+    }
+    return { error: BAD_TARGET };
+  }
+
+  // A tap on a verb: straight to the question when there is nothing to type, else its form. A second tap closes the form.
+  function pickVerb(run) {
+    if (ask || asking || run.asking) return;
+    var scope = run.scope, verb = run.verb, open = scope.open === run;
+    if (scope.open && scope.open.form && scope.open.form.asking) return;
+    closeVerb(scope);
+    if (open) return;
+    setError(run.node, '');
+    fill(run.result).hidden = true;
+    var typed = verb.args.filter(function (kind) { return !(kind === 'target' && scope.target); });
+    if (!typed.length) { askVerb(run, verb.args.map(function () { return scope.target; })); return; }
+
+    var form = run.form = { node: el('form', 'edit'), inputs: [], asking: false, again: false };
+    form.node.noValidate = true;
+    form.node.setAttribute('aria-label', verb.label);
+    if (scope.target) form.node.appendChild(el('p', 'hint', verb.label + ' runs on ' + scope.view.name + '.'));
+    var seen = {};
+    verb.args.forEach(function (kind, at) {
+      if (kind === 'target' && scope.target) { form.inputs.push(null); return; }
+      seen[kind] = (seen[kind] || 0) + 1;
+      var many = typed.filter(function (each) { return each === kind; }).length > 1;
+      var label = ARG_LABEL[kind] + (many ? ' ' + seen[kind] : '');
+      var input = field(form.node, 'op-verb-arg-' + at, label, kind === 'target' ? { placeholder: 'ckey:name or turf:x,y,z', maxlength: '40', enterkeyhint: 'done' }
+        : kind === 'number' ? { maxlength: '24', inputmode: 'decimal', enterkeyhint: 'done' } : { maxlength: String(MAX_TEXT), enterkeyhint: 'done' });
+      if (kind !== 'text') input.className = 'mono';
+      input.label = label;
+      input.addEventListener('input', fresh);
+      form.inputs.push(input);
+      if (kind === 'target') {
+        form.node.appendChild(el('p', 'hint', 'A player as ckey:name or a map tile as turf:x,y,z.'
+          + (targets(verb) === 1 ? ' For an object, open it and choose ' + verb.label + ' under Run on this.' : '')));
+      }
+    });
+    var acts = form.node.appendChild(el('div', 'edit-acts'));
+    form.cancel = acts.appendChild(el('button', 'act', 'Cancel'));
+    form.cancel.type = 'button';
+    form.go = acts.appendChild(el('button', 'act go', 'Run'));
+    form.go.type = 'submit';
+    function fresh() { // what was typed changed, so an earlier complaint no longer applies
+      setError(form.node, '');
+      if (form.again) { form.again = false; form.go.textContent = 'Run'; }
+    }
+    form.cancel.addEventListener('click', function () { if (form.asking) return; closeVerb(scope); run.button.focus({ preventScroll: true }); });
+    form.node.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (form.asking || asking || ask) return;
+      var args = [], wrong = null, bad = null;
+      verb.args.forEach(function (kind, at) {
+        var input = form.inputs[at];
+        if (!input) { args.push(scope.target); return; }
+        var next = verbArg(kind, input.value);
+        if (next.error && !wrong) { wrong = (typed.length > 1 ? input.label + ': ' : '') + next.error; bad = input; }
+        args.push(next.value);
+      });
+      setError(form.node, wrong || '');
+      if (wrong) { bad.focus(); return; }
+      askVerb(run, args);
+    });
+    scope.open = run;
+    run.button.setAttribute('aria-expanded', 'true');
+    fill(run.box, form.node);
+    var first = form.inputs.filter(Boolean)[0];
+    first.focus({ preventScroll: true });
+  }
+
+  // Asks the launcher to run the verb. It checks the verb and its arguments and answers with the question to confirm.
+  function askVerb(run, args) {
+    var form = run.form;
+    if (asking || ask || run.asking) return;
+    var seq = op.seq;
+    asking = run.asking = true;
+    if (form) { form.asking = true; form.go.disabled = true; form.go.textContent = 'Asking...'; }
+    else run.button.setAttribute('aria-busy', 'true');
+    opAsk({ action: 'run-verb', region: op.region, verb: run.verb.verb, args: args }).then(function (answer) {
+      asking = run.asking = false;
+      if (form) { form.asking = false; form.go.disabled = false; form.go.textContent = form.again ? 'Ask again' : 'Run'; }
+      else run.button.removeAttribute('aria-busy');
+      if (answer.gone || seq !== op.seq || run.form !== form || !verbShown(run)) return;
+      if (answer.error || !/^[0-9a-f]{64}$/.test(str(answer.data.confirmation))) {
+        verbError(run, (answer.error || 'The launcher sent an answer this page does not understand.') + ' Nothing was run.');
+        return;
+      }
+      if (form) { form.again = false; form.go.textContent = 'Run'; }
+      openVerb(run, answer.data);
+    });
+  }
+
+  function openVerb(run, data) {
+    var seconds = typeof data.expiresIn === 'number' && data.expiresIn > 0 ? data.expiresIn : 60;
+    var question = str(data.question) || 'Run ' + run.verb.label + ' in ' + regionName() + '?';
+    ask = { token: str(data.confirmation), label: run.verb.label, where: regionName(), key: null, until: Date.now() + seconds * 1000,
+      sending: false, tried: false, plain: false, timer: null, verb: run };
+    if (typeof sheet.showModal !== 'function') { // a browser without <dialog>: its own confirm box asks instead
+      ask.plain = true;
+      if (window.confirm(question)) send(); else ask = null;
+      return;
+    }
+    showSheet(question, 'Run', data.caution);
+  }
+
+  function focusVerb(run) {
+    (run.form ? run.form.go : run.button).focus({ preventScroll: true });
+  }
+
+  // The confirmation ran out or was replaced: an open form keeps what was typed, ready to ask again.
+  function verbExpired(run) {
+    var form = run.form;
+    if (form) { form.again = true; form.go.textContent = 'Ask again'; }
+    verbError(run, 'That confirmation has expired, so nothing was run.' + (form ? '' : ' Tap ' + run.verb.label + ' to ask again.'));
+  }
+
+  function verbError(run, text) {
+    if (!verbShown(run)) { trouble(text); return; }
+    setError(run.form ? run.form.node : run.node, text);
+    live.textContent = text;
+  }
+
+  // The answer never arrived and the confirmation is gone, so only the PC can tell.
+  function verbUnsure(run, reason) {
+    showVerbResult(run, { result: 'unknown', label: 'Run ' + run.verb.label, message: reason + ' It is not known whether ' + run.verb.label + ' ran. Check Recent actions, or on the PC.' });
+  }
+
+  function verbDone(run, receipt) {
+    showVerbResult(run, keepReceipt(receipt) || receipt);
+  }
+
+  // The receipt, under the verb it is about: what ran, how it ended and what the world said.
+  function showVerbResult(run, receipt) {
+    if (!verbShown(run)) { tell(receipt); return; }
+    var scope = run.scope;
+    var result = RESULT[receipt.result] ? receipt.result : 'unknown';
+    var message = str(receipt.message) || VERB_TEXT[result] || VERB_TEXT.unknown;
+    var label = str(receipt.label) || 'Run ' + run.verb.label;
+    if (scope.open === run) closeVerb(scope);
+    setError(run.node, '');
+    fill(run.result, pill(RESULT[result][0], RESULT[result][1], RESULT[result][2]), el('span', 'verb-what', label), el('p', 'verb-out', message)).hidden = false;
+    live.textContent = label + ': ' + RESULT[result][2] + '. ' + message;
+    run.button.focus({ preventScroll: true });
+    if (result === 'done' && scope.view && op.trail[op.trail.length - 1] === scope.view) loadValues(scope.view); // it may have changed what is shown
   }
 
   function opReload() {

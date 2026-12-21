@@ -240,6 +240,7 @@ test('the operator page lists the world and players, and opens a player by ckey 
     { ckey: 'fixtureone', key: 'FixtureOne', inactivity: 9000, admin_rank: 'Fixture rank', mob: human, stat: 1, health: 40.5, area: 'Fixture field', agent_controlled: 0 },
     { ckey: 'Bad Ckey', key: 'FixtureTwo', inactivity: 10, mob: { ...human, ref: '[0x3000013]', name: 'Fixture Miner' }, stat: 2 },
     { ckey: 'Bad Ckey', key: 'FixtureThree', inactivity: 10 }] });
+  lookup({ region: 'north', action: 'verbs' }, { region: 'north', verbs: [] });
   await drain();
   const home = shown(view());
   assert.match(home, /Map\s+Fixture map.*Round time\s+01:02.*Players\s+2.*Admins\s+1.*Season\s+Fixture season.*Saving/);
@@ -321,6 +322,7 @@ test('find checks what is typed, sends only valid details and shows results inli
   // The first region that takes lookups is chosen.
   lookup({ region: 'south', action: 'status' }, { result: {} });
   lookup({ region: 'south', action: 'players' }, { result: { players: [] } });
+  lookup({ region: 'south', action: 'verbs' }, { region: 'south', verbs: [] });
   await drain();
   assert.match(shown(view()), /The world answered with no details\..*Players \(0\)\s+Nobody is connected\./);
 
@@ -380,10 +382,11 @@ const changeBody = (name, value) => ({ action: 'change', region: 'north', target
 const rowOf = name => shown(view().all(node => node.className === 'val' && node.all(inner => inner === pencil(name)).length)[0]);
 
 // Opens the fixture engine's object view through Find, with a working confirm sheet.
-async function openEngine(options = { sheet: true }) {
+async function openEngine(options = { sheet: true }, verbs = []) {
   await openOperator(undefined, options);
   lookup({ region: 'north', action: 'status' }, { result: {} });
   lookup({ region: 'north', action: 'players' }, { result: [] });
+  lookup({ region: 'north', action: 'verbs' }, { region: 'north', verbs });
   await drain();
   view().find('op-type').value = '/obj/structure/engine';
   view().all(node => node.handlers.has('submit'))[0].handlers.get('submit')({ preventDefault() {} });
@@ -591,4 +594,295 @@ test('without a confirm sheet the browser asks, and the receipt still lands in t
   lookup({ region: 'north', action: 'get_vars', args: { target: '[0x2000017]', names: ['fuel'] } }, { error: 'Fixture North did not answer.' }, 502);
   await drain();
   assert.match(rowOf('fuel'), /fuel\s+5\s+Done.*Fixture North did not answer\. The value shown may be out of date\./);
+});
+
+// ---- Operator page: admin verbs from the PC's list ----
+
+const clean = { verb: 'cmd_admin_fixture_clean', label: 'Fixture clean', args: ['target'] };
+const heal = { verb: 'cmd_admin_fixture_heal', label: 'Fixture heal', args: ['target', 'number'] };
+const weather = { verb: 'fixture_weather', label: 'Fixture weather', args: ['text'] };
+const toggle = { verb: 'fixture_toggle', label: 'Fixture toggle', args: [] };
+const verbQuestion = 'Run Fixture heal (cmd_admin_fixture_heal) in Fixture North with ckey:bob, 5? The world logs it under this phone\'s name.';
+const verbReceipt = { id: 'fixture-verb', device: 'Fixture', label: 'Run Fixture heal with ckey:bob, 5', target: 'north', result: 'done',
+  message: 'Fixture output line one. ' + 'Fixture output goes on. '.repeat(12), at: '2026-12-10T23:00:00Z', finished: '2026-12-10T23:00:02Z' };
+
+const verbRow = label => view().all(node => node.className === 'row' && node.handlers.has('click') && node.textContent.startsWith(label))[0];
+const verbChip = label => view().all(node => node.className === 'chip' && node.handlers.has('click') && node.textContent === label)[0];
+const arg = at => view().find('op-verb-arg-' + at);
+const typeArg = (at, text) => { arg(at).value = text; arg(at).handlers.get('input')(); };
+const runBody = (verb, args) => ({ action: 'run-verb', region: 'north', verb: verb.verb, args });
+
+async function openVerbs(verbs, options = { sheet: true }) {
+  await openOperator(undefined, options);
+  lookup({ region: 'north', action: 'status' }, { result: {} });
+  lookup({ region: 'north', action: 'players' }, { result: [] });
+  lookup({ region: 'north', action: 'verbs' }, { region: 'north', verbs });
+  await drain();
+}
+
+test('the operator page lists the verbs the PC chose, and says who chooses them when there are none', async () => {
+  await openVerbs([clean, heal, weather, toggle, { verb: 'fixture_odd', label: 'Fixture odd', args: ['object'] }, { verb: 'bad name', label: 'Fixture bad', args: [] }]);
+  const home = shown(view());
+  assert.match(home, /Verbs\s+Fixture clean\s+cmd_admin_fixture_clean\s+Asks for a target\s+Fixture heal\s+cmd_admin_fixture_heal\s+Asks for a target, a number/);
+  assert.match(home, /Fixture weather\s+fixture_weather\s+Asks for text\s+Fixture toggle\s+fixture_toggle\s+Find/);
+  assert.doesNotMatch(home, /Fixture odd|Fixture bad/, 'a verb this page could not ask for is not offered');
+  assert.doesNotMatch(home, /PC owner/);
+
+  // Refresh asks again; an empty list is one plain line.
+  getElement('refresh').handlers.get('click')();
+  lookup({}, { regions: [{ id: 'north', name: 'Fixture North', stopped: null }] });
+  await drain();
+  lookup({ region: 'north', action: 'status' }, { result: {} });
+  lookup({ region: 'north', action: 'players' }, { result: [] });
+  lookup({ region: 'north', action: 'verbs' }, { region: 'north', verbs: [] });
+  await drain();
+  assert.match(shown(view()), /Verbs\s+The PC owner chooses which verbs a phone may run, in the launcher's Phone panel\.\s+Find/);
+  assert.equal(verbRow('Fixture clean'), undefined);
+
+  getElement('refresh').handlers.get('click')();
+  lookup({}, { regions: [{ id: 'north', name: 'Fixture North', stopped: null }] });
+  await drain();
+  lookup({ region: 'north', action: 'status' }, { result: {} });
+  lookup({ region: 'north', action: 'players' }, { result: [] });
+  lookup({ region: 'north', action: 'verbs' }, { error: 'Fixture North did not answer.' }, 502);
+  await drain();
+  assert.match(shown(view()), /Verbs\s+Fixture North did not answer\.\s+Find/);
+  assert.doesNotMatch(shown(view()), /PC owner/);
+  assert.equal(requests.length, 0);
+});
+
+test('a verb\'s form checks each argument before asking and sends them in order', async () => {
+  await openVerbs([clean, heal, weather, toggle]);
+  verbRow('Fixture heal').click();
+  assert.match(shown(editor()), /Target\s+A player as ckey:name or a map tile as turf:x,y,z\. For an object, open it and choose Fixture heal under Run on this\.\s+Number\s+Cancel\s+Run/);
+  submit();
+  assert.match(shown(editor()), /Target: Type a player as ckey:name, a map tile as turf:x,y,z or an object reference such as \[0x2000017\]\./);
+  for (const typed of ['bob', 'ckey:', 'ckey:bad_name', 'turf:1,2', 'turf:0,2,3', '0x2000017']) {
+    typeArg(0, typed);
+    submit();
+    assert.match(shown(editor()), /Target: Type a player/, typed);
+  }
+  typeArg(0, ' CKEY:Bob ');
+  assert.doesNotMatch(shown(editor()), /Type a player/, 'typing clears the complaint');
+  for (const [typed, complaint] of [['', /Number: Type a number, such as 7 or -0\.5\./], ['five', /Number: Type a number/], ['1e99', /Number: That number is too large\./]]) {
+    typeArg(1, typed);
+    submit();
+    assert.match(shown(editor()), complaint);
+  }
+  assert.equal(requests.length, 0, 'nothing is sent until every argument is right');
+  typeArg(1, '5');
+  submit();
+  submit();
+  verbRow('Fixture toggle').click();
+  assert.equal(requests.length, 1, 'a second tap while asking sends nothing');
+  lookup(runBody(heal, ['ckey:bob', 5]), { error: 'Fixture North does not offer cmd_admin_fixture_heal to the phone panel.' }, 403);
+  await drain();
+  assert.match(shown(editor()), /Fixture North does not offer cmd_admin_fixture_heal to the phone panel\. Nothing was run\./);
+  assert.equal(sheetOpen(), false);
+  typeArg(0, 'turf:012,7,1');
+  typeArg(1, '-0,5');
+  submit();
+  lookup(runBody(heal, ['turf:12,7,1', -0.5]), { error: 'Fixture busy.' }, 429);
+  await drain();
+  typeArg(0, '[0x2000017]');
+  submit();
+  lookup(runBody(heal, ['[0x2000017]', -0.5]), { error: 'Fixture busy.' }, 429);
+  await drain();
+
+  // Text: something on one line, 200 characters at most. One form is open at a time.
+  verbRow('Fixture weather').click();
+  assert.equal(view().all(node => node.className === 'edit').length, 1);
+  assert.doesNotMatch(shown(editor()), /Fixture busy|Target/);
+  for (const [typed, complaint] of [['', /^.*Type some text\./], ['   ', /Type some text\./], ['x'.repeat(201), /Text can be 200 characters at most\./], ['one\ntwo', /Text cannot have line breaks\./]]) {
+    typeArg(0, typed);
+    submit();
+    assert.match(shown(editor()), complaint);
+    assert.doesNotMatch(shown(editor()), /Text: /, 'a form with one field does not name it');
+  }
+  assert.equal(requests.length, 0);
+  typeArg(0, 'Fixture rain');
+  submit();
+  lookup(runBody(weather, ['Fixture rain']), { error: 'Fixture busy.' }, 429);
+  await drain();
+  editor().all(node => node.textContent === 'Cancel')[0].click();
+  assert.equal(editor(), undefined, 'Cancel closes the form');
+
+  // A verb with nothing to type asks at once; its error sits in its row.
+  verbRow('Fixture toggle').click();
+  verbRow('Fixture toggle').click();
+  assert.equal(editor(), undefined);
+  assert.equal(requests.length, 1);
+  lookup(runBody(toggle, []), { error: 'That verb is not on the PC\'s list for the phone.' }, 403);
+  await drain();
+  assert.match(shown(view()), /Fixture toggle\s+fixture_toggle\s+That verb is not on the PC's list for the phone\. Nothing was run\./);
+  assert.equal(requests.length, 0);
+});
+
+test('a verb is confirmed once in the sheet with the launcher\'s question, and its receipt shows the world\'s output', async () => {
+  await openVerbs([clean, heal]);
+  verbRow('Fixture heal').click();
+  typeArg(0, 'ckey:bob');
+  typeArg(1, '5');
+  submit();
+  lookup(runBody(heal, ['ckey:bob', 5]), { confirmation: token, question: verbQuestion, expiresIn: 60, caution: true });
+  await drain();
+  assert.equal(sheetOpen(), true);
+  assert.equal(getElement('confirm-title').textContent, 'Fixture heal');
+  assert.equal(getElement('confirm-question').textContent, verbQuestion, 'the launcher\'s question is shown as sent');
+  assert.equal(getElement('confirm-change').hidden, true);
+  assert.equal(getElement('confirm-go').textContent, 'Run');
+  assert.match(getElement('confirm-go').className, /caution/);
+  assert.match(getElement('confirm-left').textContent, /^Confirm within (60|59) s$/);
+  assert.equal(requests.length, 0, 'nothing is sent until Run');
+
+  getElement('confirm-go').click();
+  getElement('confirm-go').click();
+  assert.equal(requests.length, 1, 'a second tap sends nothing');
+  requests.shift().fail();
+  await drain();
+  assert.equal(sheetOpen(), true);
+  assert.match(getElement('confirm-error').textContent, /Try again - it cannot be sent twice\./);
+  getElement('confirm-go').click();
+  lookup({ action: 'confirm-verb', confirmation: token }, verbReceipt);
+  await drain();
+  assert.equal(sheetOpen(), false);
+  assert.equal(editor(), undefined, 'the form closes');
+  const said = shown(view());
+  assert.match(said, /Fixture heal\s+cmd_admin_fixture_heal\s+Asks for a target, a number\s+Done\s+Run Fixture heal with ckey:bob, 5\s+Fixture output line one\./);
+  assert.ok(said.includes(verbReceipt.message.trim()), 'the whole output is shown');
+  assert.match(getElement('receipts').textContent, /Run Fixture heal with ckey:bob, 5.*Done.*Fixture output line one/, 'the receipt is in Recent actions too');
+  assert.equal(requests.length, 0);
+
+  // Failed and refused say what the launcher said; opening the form again clears the old result.
+  for (const [result, word, message] of [['failed', 'Failed', 'It stopped with an error: fixture runtime.'], ['refused', 'Refused', 'Not run: Fixture North did not answer.'],
+    ['unknown', 'Unknown', 'Still running in the world after 10 seconds. It may be waiting for an answer on screen; check on the PC.']]) {
+    verbRow('Fixture heal').click();
+    assert.doesNotMatch(shown(view()), /Fixture output|fixture runtime|did not answer/);
+    typeArg(0, 'ckey:bob');
+    typeArg(1, '5');
+    submit();
+    lookup(runBody(heal, ['ckey:bob', 5]), { confirmation: 'd'.repeat(64), question: verbQuestion, expiresIn: 60, caution: true });
+    await drain();
+    getElement('confirm-go').click();
+    lookup({ action: 'confirm-verb', confirmation: 'd'.repeat(64) }, { ...verbReceipt, id: 'fixture-' + result, result, message });
+    await drain();
+    assert.ok(shown(view()).replace(/\s+/g, ' ').includes(word + ' Run Fixture heal with ckey:bob, 5 ' + message), result);
+  }
+  assert.equal(requests.length, 0);
+});
+
+test('an expired verb confirmation runs nothing and offers to ask again', async () => {
+  await openVerbs([heal, toggle]);
+  verbRow('Fixture heal').click();
+  typeArg(0, 'ckey:bob');
+  typeArg(1, '5');
+  submit();
+  lookup(runBody(heal, ['ckey:bob', 5]), { confirmation: token, question: verbQuestion, expiresIn: 60, caution: true });
+  await drain();
+  getElement('confirm-go').click();
+  lookup({ action: 'confirm-verb', confirmation: token }, { error: 'That confirmation has expired. Ask again.' }, 410);
+  await drain();
+  assert.equal(sheetOpen(), false);
+  assert.match(shown(editor()), /That confirmation has expired, so nothing was run\./);
+  assert.equal(arg(0).value, 'ckey:bob', 'what was typed is kept');
+  const again = editor().all(node => node.textContent === 'Ask again')[0];
+  assert.ok(again, 'the button offers to ask again');
+  submit();
+  lookup(runBody(heal, ['ckey:bob', 5]), { confirmation: 'd'.repeat(64), question: verbQuestion, expiresIn: 0.001, caution: true });
+  await drain();
+  assert.equal(sheetOpen(), true);
+  assert.equal(again.textContent, 'Run');
+
+  // The sheet's own clock runs out before Run is tapped.
+  await new Promise(resolve => setTimeout(resolve, 10));
+  [...intervals.values()][0]();
+  assert.equal(sheetOpen(), false);
+  assert.equal(intervals.size, 0);
+  assert.match(shown(editor()), /That confirmation has expired, so nothing was run\./);
+  assert.equal(requests.length, 0);
+
+  // Cancel in the sheet sends nothing; another refusal at Run is shown as sent.
+  submit();
+  lookup(runBody(heal, ['ckey:bob', 5]), { confirmation: 'e'.repeat(64), question: verbQuestion, expiresIn: 60 });
+  await drain();
+  assert.doesNotMatch(getElement('confirm-go').className, /caution/);
+  getElement('confirm-cancel').click();
+  assert.equal(sheetOpen(), false);
+  assert.equal(requests.length, 0);
+  submit();
+  lookup(runBody(heal, ['ckey:bob', 5]), { confirmation: 'f'.repeat(64), question: verbQuestion, expiresIn: 60 });
+  await drain();
+  getElement('confirm-go').click();
+  lookup({ action: 'confirm-verb', confirmation: 'f'.repeat(64) }, { error: 'That verb is no longer on the PC\'s list for the phone.' }, 403);
+  await drain();
+  assert.match(shown(editor()), /That verb is no longer on the PC's list for the phone\. Nothing was run\./);
+
+  // A verb without a form says where to tap again.
+  verbRow('Fixture toggle').click();
+  lookup(runBody(toggle, []), { confirmation: 'a'.repeat(64), question: 'Fixture question?', expiresIn: 60, caution: true });
+  await drain();
+  getElement('confirm-go').click();
+  lookup({ action: 'confirm-verb', confirmation: 'a'.repeat(64) }, { error: 'That confirmation has expired. Ask again.' }, 410);
+  await drain();
+  assert.match(shown(view()), /Fixture toggle\s+fixture_toggle\s+That confirmation has expired, so nothing was run\. Tap Fixture toggle to ask again\./);
+});
+
+test('an object offers the verbs that take one target, already filled in with that object', async () => {
+  await openEngine({ sheet: true }, [clean, heal, weather, toggle, { verb: 'fixture_swap', label: 'Fixture swap', args: ['target', 'target'] }]);
+  assert.match(shown(view()), /Reference\s+\[0x2000017\]\s+Run on this\s+Fixture clean\s+Fixture heal\s+Contents \(0\)/);
+  assert.equal(verbChip('Fixture weather'), undefined, 'a verb without a target is not offered on an object');
+  assert.equal(verbChip('Fixture swap'), undefined, 'a verb with two targets is not offered on an object');
+  assert.equal(verbChip('Fixture clean').attrs['aria-label'], 'Run Fixture clean on fixture engine');
+
+  // One target and nothing else: the question comes at once.
+  verbChip('Fixture clean').click();
+  verbChip('Fixture clean').click();
+  assert.equal(requests.length, 1);
+  assert.equal(view().all(node => node.className === 'edit').length, 0);
+  lookup(runBody(clean, ['[0x2000017]']), { confirmation: token, question: 'Fixture question?', expiresIn: 60, caution: true });
+  await drain();
+  assert.equal(getElement('confirm-question').textContent, 'Fixture question?');
+  getElement('confirm-go').click();
+  lookup({ action: 'confirm-verb', confirmation: token }, { ...verbReceipt, label: 'Run Fixture clean with [0x2000017]', message: 'Done.' });
+  await drain();
+  assert.match(shown(view()), /Run on this\s+Fixture clean\s+Fixture heal\s+Done\s+Run Fixture clean with \[0x2000017\]\s+Done\.\s+Contents/);
+  lookup({ region: 'north', action: 'get_vars', args: { target: '[0x2000017]' } }, { result: { target: engine, vars: { ...engineVars, fuel: 9 } } });
+  await drain();
+  assert.match(rowOf('fuel'), /fuel\s+9/, 'the values are read again after a verb ran on the object');
+  assert.match(shown(view()), /Run Fixture clean with \[0x2000017\]/, 'the receipt stays');
+
+  // More to type: the form names the object and asks only for the rest.
+  verbChip('Fixture heal').click();
+  assert.doesNotMatch(shown(view()), /Run Fixture clean with/, 'choosing another verb clears the last result');
+  const form = view().all(node => node.className === 'edit')[0];
+  assert.match(shown(form), /^\s*Fixture heal runs on fixture engine\.\s+Number\s+Cancel\s+Run\s*$/);
+  assert.equal(arg(0), undefined, 'the target is not typed');
+  form.handlers.get('submit')({ preventDefault() {} });
+  assert.match(shown(form), /Type a number, such as 7 or -0\.5\./);
+  assert.equal(requests.length, 0);
+  typeArg(1, '5');
+  form.handlers.get('submit')({ preventDefault() {} });
+  lookup(runBody(heal, ['[0x2000017]', 5]), { error: 'Fixture busy.' }, 429);
+  await drain();
+  assert.match(shown(form), /Fixture busy\. Nothing was run\./);
+
+  // An expired confirmation on a chip is said under the chips.
+  verbChip('Fixture clean').click();
+  lookup(runBody(clean, ['[0x2000017]']), { confirmation: 'd'.repeat(64), question: 'Fixture question?', expiresIn: 60, caution: true });
+  await drain();
+  getElement('confirm-go').click();
+  lookup({ action: 'confirm-verb', confirmation: 'd'.repeat(64) }, { error: 'That confirmation has expired. Ask again.' }, 410);
+  await drain();
+  assert.match(shown(view()), /Run on this\s+Fixture clean\s+Fixture heal\s+That confirmation has expired, so nothing was run\. Tap Fixture clean to ask again\.\s+Contents/);
+  assert.equal(requests.length, 0);
+});
+
+test('without a confirm sheet the browser asks before a verb runs', async () => {
+  await openVerbs([toggle], { sheet: false });
+  verbRow('Fixture toggle').click();
+  lookup(runBody(toggle, []), { confirmation: token, question: 'Fixture question?', expiresIn: 60, caution: true });
+  await drain();
+  lookup({ action: 'confirm-verb', confirmation: token }, { ...verbReceipt, label: 'Run Fixture toggle', message: 'Done.' });
+  await drain();
+  assert.match(shown(view()), /Fixture toggle\s+fixture_toggle\s+Done\s+Run Fixture toggle\s+Done\./);
 });

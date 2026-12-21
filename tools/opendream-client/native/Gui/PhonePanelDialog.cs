@@ -5,7 +5,7 @@ using Civ13.Launcher.WebPanel;
 namespace Civ13.Launcher.Gui;
 
 // Host server tab > "Phone panel…" (WebPanel/PanelHost.cs): whether the phone control panel runs, starting and
-// stopping it, pairing a phone, the paired phones and the firewall line. The window owns the PanelHost, so the
+// stopping it, pairing a phone, the paired phones, the verbs operator phones may run and the firewall line. The window owns the PanelHost, so the
 // panel keeps running after this dialog closes. Nothing here touches a server.
 internal sealed class PhonePanelDialog : Form {
     private const int ContentWidth = 540;
@@ -27,6 +27,7 @@ internal sealed class PhonePanelDialog : Form {
     private readonly Button remove = new() { Text = "Remove…", AutoSize = true, Enabled = false, AccessibleName = "Remove the selected phone" };
     private readonly Button operatorPage = new() { Text = GiveOperator, AutoSize = true, Enabled = false, AccessibleName = "Give the selected phone the operator page" };
     private readonly Button refresh = new() { Text = "Refresh", AutoSize = true, AccessibleName = "Refresh the paired phones" };
+    private readonly Button verbs = new() { Text = "Phone verbs…", AutoSize = true, AccessibleName = "Choose the admin verbs operator phones may run" };
     private readonly TextBox firewall = new() {
         Multiline = true, ReadOnly = true, WordWrap = true, Width = ContentWidth, Height = 58, Margin = new Padding(0, 3, 0, 3),
         Font = new Font(FontFamily.GenericMonospace, 9f), AccessibleName = "Windows Firewall command"
@@ -51,7 +52,7 @@ internal sealed class PhonePanelDialog : Form {
         state.Font = new Font(Font, FontStyle.Bold);
 
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Padding = new Padding(12) };
-        layout.Controls.Add(Note("Shows the Host tab's region board on a phone on the home Wi-Fi. It only reads; stopping it never touches a server.",
+        layout.Controls.Add(Note("Shows the Host tab's region board on a phone on the home Wi-Fi. Stopping the panel never touches a server.",
             new Padding(0, 0, 0, 8)));
         layout.Controls.Add(state);
         var run = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
@@ -81,6 +82,7 @@ internal sealed class PhonePanelDialog : Form {
         manage.Controls.Add(operatorPage);
         manage.Controls.Add(remove);
         manage.Controls.Add(refresh);
+        manage.Controls.Add(verbs);
         layout.Controls.Add(manage);
 
         layout.Controls.Add(Heading("Windows Firewall"));
@@ -110,6 +112,7 @@ internal sealed class PhonePanelDialog : Form {
         remove.Click += (_, _) => Remove();
         operatorPage.Click += (_, _) => Operator();
         refresh.Click += (_, _) => { result.Text = ""; ShowPhones(); };
+        verbs.Click += (_, _) => Verbs();
         copyFirewall.Click += (_, _) => Copy(firewall.Text, "The firewall command");
         // The panel can stop by itself (its port is lost); keep the state line true while the dialog is open.
         watch.Tick += (_, _) => { if (!busy) ShowState(); };
@@ -234,6 +237,109 @@ internal sealed class PhonePanelDialog : Form {
         }
         ShowPhones();
         phones.Focus();
+    }
+
+    // The admin verbs operator phones may run (WebPanel/PanelVerbs.cs), kept in the panel's state folder. The panel reads
+    // the list on each request, so a change here needs no restart.
+    private void Verbs() {
+        const string none = "(none)";
+        var stateDir = panel.StateDir;
+        using var show = new Form {
+            Text = "Phone verbs", StartPosition = FormStartPosition.CenterParent, AutoScaleMode = AutoScaleMode.Dpi, Font = Font,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink
+        };
+        var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Padding = new Padding(12) };
+        layout.Controls.Add(Note("Admin verbs a phone with the operator page may run. Verbs that delete, spawn, kick or ban, restart, send messages, " +
+            "call procs or change permissions are always refused. The world must also allow the verb. Every run asks for a confirm on the phone " +
+            "and is logged under the phone's name.", new Padding(0, 0, 0, 8)));
+        var list = new ListView {
+            View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, HeaderStyle = ColumnHeaderStyle.Nonclickable,
+            Width = ContentWidth, Height = 150, Margin = new Padding(0, 3, 0, 3), AccessibleName = "Verbs phones may run"
+        };
+        list.Columns.Add("Verb", 220);
+        list.Columns.Add("Arguments", 150);
+        list.Columns.Add("Shown on the phone as", 150);
+        layout.Controls.Add(list);
+        var drop = new Button { Text = "Remove", AutoSize = true, Enabled = false, AccessibleName = "Remove the selected verb" };
+        layout.Controls.Add(drop);
+
+        layout.Controls.Add(Heading("Add a verb"));
+        layout.Controls.Add(Note("The verb's own name, such as cmd_admin_clean_player, and what it asks for, in order. Target is the object, " +
+            "player or map tile the phone picks. Adding a verb that is already listed replaces its arguments.", new Padding(0, 0, 0, 3)));
+        var name = new TextBox { Width = 300, MaxLength = 64, Margin = new Padding(0, 3, 0, 3), AccessibleName = "Verb name" };
+        layout.Controls.Add(name);
+        var kinds = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
+        var choices = new List<ComboBox>();
+        for (var index = 0; index < PanelVerbs.MaxArgs; index++) {
+            var choice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100, Margin = new Padding(0, 3, 6, 3), AccessibleName = "Argument " + (index + 1) };
+            choice.Items.Add(none);
+            foreach (var kind in PanelVerbs.Kinds) choice.Items.Add(kind);
+            choice.SelectedIndex = 0;
+            choices.Add(choice);
+            kinds.Controls.Add(choice);
+        }
+        layout.Controls.Add(kinds);
+        var add = new Button { Text = "Add", AutoSize = true, AccessibleName = "Add the verb" };
+        layout.Controls.Add(add);
+        var said = new Label { AutoSize = true, MaximumSize = new Size(ContentWidth, 0), Margin = new Padding(0, 6, 0, 0) };
+        layout.Controls.Add(said);
+        var done = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.Cancel, Anchor = AnchorStyles.Right, Margin = new Padding(3, 8, 0, 0) };
+        layout.Controls.Add(done);
+        show.Controls.Add(layout);
+        show.AcceptButton = add;
+        show.CancelButton = done;
+
+        void Fill() {
+            list.BeginUpdate();
+            try {
+                list.Items.Clear();
+                foreach (var verb in PanelVerbs.List(stateDir)) {
+                    var item = new ListViewItem(verb.Verb) { Name = verb.Verb };
+                    item.SubItems.Add(verb.Args.Count == 0 ? "none" : string.Join(", ", verb.Args));
+                    item.SubItems.Add(verb.Label);
+                    list.Items.Add(item);
+                }
+            } finally { list.EndUpdate(); }
+            drop.Enabled = false;
+        }
+        list.SelectedIndexChanged += (_, _) => drop.Enabled = list.SelectedItems.Count == 1;
+        add.Click += (_, _) => {
+            var verb = name.Text.Trim();
+            var args = choices.Where(choice => choice.SelectedIndex > 0).Select(choice => (string)choice.SelectedItem!).ToList();
+            try {
+                if (PanelVerbs.Add(stateDir, verb, args) is { } refused) {
+                    said.Text = refused;
+                    name.Focus();
+                    return;
+                }
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+                said.Text = "Not added: " + e.Message;
+                return;
+            }
+            var shown = verb + (args.Count > 0 ? " (" + string.Join(", ", args) + ")" : "");
+            said.Text = "Phones with the operator page may run " + shown + ".";
+            hostLine("Phone panel: operator phones may run the verb " + shown + ".");
+            name.Text = "";
+            foreach (var choice in choices) choice.SelectedIndex = 0;
+            Fill();
+            name.Focus();
+        };
+        drop.Click += (_, _) => {
+            if (list.SelectedItems.Count != 1) return;
+            var verb = list.SelectedItems[0].Name;
+            try {
+                var removed = PanelVerbs.Remove(stateDir, verb);
+                said.Text = removed ? verb + " is off the phone's list." : verb + " was already removed.";
+                if (removed) hostLine("Phone panel: operator phones may no longer run the verb " + verb + ".");
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+                said.Text = "Not removed: " + e.Message;
+            }
+            Fill();
+            list.Focus();
+        };
+        list.KeyDown += (_, e) => { if (e.KeyCode == Keys.Delete && drop.Enabled) { e.Handled = true; drop.PerformClick(); } };
+        show.Shown += (_, _) => { Fill(); name.Select(); };
+        LauncherSkin.Show(show, this);
     }
 
     private void Copy(string text, string what) {

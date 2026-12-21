@@ -31,7 +31,7 @@ static class WebPanelTests {
         await Actions(root);
         await Operator(root);
         await Https(root);
-        Console.WriteLine($"PASS web panel: {assertions} assertions; home-subnet settings, automatic home networks, multi-address CA with discarded key, pairing codes/tries/revoke, strict request parsing, origin/host/cookie checks, certificate download only while pairing, status allowlist, cached board, phone actions (offer rules, Gateway hour, confirm, replay, expiry, busy, desktop-only refusals, unsaved deploy, bot, ack, interrupted receipts), operator reads (role, allowlist, argument checks, hidden types, stop on first unauthorized, read limit, loopback Topic framing), operator value changes (plain values, never-set names, confirm, changed-since-look refusal, one set_var, read-back, replay, expiry, write limit), loopback HTTPS.");
+        Console.WriteLine($"PASS web panel: {assertions} assertions; home-subnet settings, automatic home networks, multi-address CA with discarded key, pairing codes/tries/revoke, strict request parsing, origin/host/cookie checks, certificate download only while pairing, status allowlist, cached board, phone actions (offer rules, Gateway hour, confirm, replay, expiry, busy, desktop-only refusals, unsaved deploy, bot, ack, interrupted receipts), operator reads (role, allowlist, argument checks, hidden types, stop on first unauthorized, read limit, loopback Topic framing), operator value changes (plain values, never-set names, confirm, changed-since-look refusal, one set_var, read-back, replay, expiry, write limit), operator verbs (PC list, refused names, offered by the world, arguments, confirm, job follow, output, replay, taken off the list), loopback HTTPS.");
         return assertions;
     }
 
@@ -350,7 +350,7 @@ static class WebPanelTests {
             lock (sent) sent.Add((port, fields));
             return Task.FromResult(answer(fields));
         }
-        var backend = new PanelBackend(host, Path.Combine(dir, "state"), new PanelRunners((_ => (0, "{}")), ((_, _) => 0), BotCommand.System, ((_, _, _, _, _) => "")), () => now, null, Transport);
+        var backend = new PanelBackend(host, Path.Combine(dir, "state"), new PanelRunners((_ => (0, "{}")), ((_, _) => 0), BotCommand.System, ((_, _, _, _, _) => "")), () => now, null, Transport, _ => Task.CompletedTask);
         var page = (IPanelOperator)backend;
         var plain = new PanelDevice("bbbb0001", "Plain", now);
         var val = new PanelDevice("bbbb0002", "Val's", now, true);
@@ -497,6 +497,83 @@ static class WebPanelTests {
         Require(changed == PanelOperator.WritesPerMinute, "changes limited per phone per minute");
         Require(!File.ReadAllText(Path.Combine(groupRoot, PanelOperator.TokenFile)).Contains("bbbb") && !string.Join("", Directory.GetFiles(Path.Combine(dir, "state", "receipts")).Select(File.ReadAllText)).Contains(new string('a', 48)),
             "receipts never hold the key");
+
+        // Admin verbs from the PC's list.
+        var stateDir = Path.Combine(dir, "state");
+        Require(PanelVerbs.Refused("cmd_admin_delete") != null && PanelVerbs.Refused("kick_player") != null && PanelVerbs.Refused("cmd_admin_world_narrate") != null
+            && PanelVerbs.Refused("restart_world") != null && PanelVerbs.Refused("spawn_ai_character") != null && PanelVerbs.Refused("quickBan_person") != null
+            && PanelVerbs.Refused("callproc") != null && PanelVerbs.Refused("dsay") != null && PanelVerbs.Refused("Bad Name") != null
+            && PanelVerbs.Refused("Getmob") == null && PanelVerbs.Refused("PlayerNotes") == null && PanelVerbs.Refused("cmd_admin_clean_player") == null && PanelVerbs.Refused("see_processes") == null, "deleting, spawning, kicking, restarting, messages and procs never run from a phone");
+        Require(PanelVerbs.Add(stateDir, "cmd_admin_delete", []) != null && PanelVerbs.Add(stateDir, "cmd_admin_clean_player", ["target", "colour"]) != null
+            && PanelVerbs.List(stateDir).Count == 0, "refused verbs and unknown argument kinds are not saved");
+        Require(PanelVerbs.Add(stateDir, "cmd_admin_clean_player", ["target"]) == null && PanelVerbs.Add(stateDir, "toggleooc", []) == null
+            && PanelVerbs.Add(stateDir, "set_radiation", ["number", "text"]) == null && PanelVerbs.Add(stateDir, "end_all_grace_periods", []) == null
+            && PanelVerbs.List(stateDir).Count == 4 && PanelVerbs.List(stateDir)[0].Label == "Clean player", "verbs added on the PC");
+        Require(PanelVerbs.Remove(stateDir, "end_all_grace_periods") && !PanelVerbs.Remove(stateDir, "end_all_grace_periods") && PanelVerbs.List(stateDir).Count == 3, "verb removed");
+        // A hand-edited file cannot sneak a refused verb in.
+        File.WriteAllText(Path.Combine(stateDir, PanelVerbs.FileName), File.ReadAllText(Path.Combine(stateDir, PanelVerbs.FileName)).Replace("\"toggleooc\"", "\"cmd_admin_delete\""));
+        Require(!PanelVerbs.List(stateDir).Any(verb => verb.Verb == "cmd_admin_delete"), "refused verbs in the file are ignored");
+        PanelVerbs.Add(stateDir, "toggleooc", []);
+        Require(PanelCommand.Parse(["--web-panel", "--verb", "add", "set_radiation", "number", "text"], out _, out var kinds) == ("verb-add", "set_radiation", null)
+            && kinds.SequenceEqual(["number", "text"]) && PanelCommand.Parse(["--web-panel", "--verb", "remove", "x"]) == ("verb-remove", "x", null)
+            && PanelCommand.Parse(["--web-panel", "--verbs"]).Action == "verbs", "--verb parsed");
+
+        var calls = new List<JsonObject>();
+        var polls = 0;
+        var jobDone = true;
+        answer = query => {
+            var args = JsonNode.Parse(query["args"])!.AsObject();
+            JsonNode result = query["action"] switch {
+                "list_verbs" => new JsonObject { ["verbs"] = new JsonArray("/client/proc/cmd_admin_clean_player", "/datum/admins/proc/toggleooc", "/client/proc/cmd_admin_delete") },
+                "call_verb" => Record(args),
+                "job" => Poll(),
+                _ => new JsonObject(),
+            };
+            return new JsonObject { ["ok"] = true, ["request_id"] = query["request_id"], ["result"] = result }.ToJsonString();
+        };
+        JsonNode Record(JsonObject args) {
+            lock (calls) calls.Add(args);
+            return jobDone ? new JsonObject { ["job"] = "7", ["done"] = true, ["result"] = null, ["output"] = new JsonArray("<span class='notice'>Cleaned <b>Bob</b> &amp; his kit.</span>") }
+                : new JsonObject { ["job"] = "7", ["done"] = false };
+        }
+        JsonNode Poll() => ++polls < 3 ? new JsonObject { ["job"] = "7", ["done"] = false } : new JsonObject { ["job"] = "7", ["done"] = true, ["output"] = new JsonArray("Grace ended.") };
+        now += TimeSpan.FromMinutes(1);
+
+        Require((await Ask(plain, """{"region":"gaia","action":"verbs"}""")).Status == 403, "verbs need the operator page");
+        var offered = (await Ask(val, """{"region":"gaia","action":"verbs"}""")).Json["verbs"]!.AsArray();
+        Require(offered.Count == 2 && offered[0]!["verb"]!.GetValue<string>() == "cmd_admin_clean_player" && offered[0]!["args"]![0]!.GetValue<string>() == "target"
+            && offered[0]!["label"]!.GetValue<string>() == "Clean player", "only listed verbs the world offers are shown");
+        foreach (var refused in new[] {
+                """{"region":"gaia","action":"run-verb","verb":"cmd_admin_delete","args":[]}""", """{"region":"gaia","action":"run-verb","verb":"set_radiation","args":[1,"x"]}""" })
+            Require((await Ask(val, refused)).Status == 403, "not on the list or not offered: " + refused);
+        foreach (var bad in new[] {
+                """{"region":"gaia","action":"run-verb","verb":"cmd_admin_clean_player","args":[]}""", """{"region":"gaia","action":"run-verb","verb":"cmd_admin_clean_player","args":["global"]}""",
+                """{"region":"gaia","action":"run-verb","verb":"cmd_admin_clean_player","args":[{"ref":"[0x1]"}]}""", """{"region":"gaia","action":"run-verb","verb":"toggleooc","args":[1]}""" })
+            Require((await Ask(val, bad)).Status == 400, "bad verb arguments: " + bad);
+        Require(calls.Count == 0, "nothing run before a confirm");
+
+        var verbAsk = await Ask(val, """{"region":"gaia","action":"run-verb","verb":"cmd_admin_clean_player","args":["ckey:bob"]}""");
+        Require(verbAsk.Status == 200 && verbAsk.Json["question"]!.GetValue<string>().Contains("Clean player") && verbAsk.Json["question"]!.GetValue<string>().Contains("ckey:bob"), "a verb is asked first");
+        var verbToken = verbAsk.Json["confirmation"]!.GetValue<string>();
+        Require((await Confirm(val, verbToken)).Status == 410 && calls.Count == 0, "a verb confirmation is not a change confirmation");
+        var ran = await Ask(val, new JsonObject { ["action"] = "confirm-verb", ["confirmation"] = verbToken }.ToJsonString());
+        Require(ran.Status == 200 && ran.Json["result"]!.GetValue<string>() == "done" && ran.Json["message"]!.GetValue<string>() == "Cleaned Bob & his kit.", "verb run, output in the receipt");
+        Require(calls.Count == 1 && calls[0].ToJsonString() == """{"verb":"cmd_admin_clean_player","arguments":[{"ckey":"bob"}]}""" && sent.Last().Query["actor"] == "Val's phone", "one call_verb naming the phone");
+        Require((await Ask(val, new JsonObject { ["action"] = "confirm-verb", ["confirmation"] = verbToken }.ToJsonString())).Json["id"]!.GetValue<string>() == ran.Json["id"]!.GetValue<string>()
+            && calls.Count == 1, "a repeated tap returns the receipt");
+
+        jobDone = false;
+        var slow = await Ask(val, new JsonObject { ["action"] = "confirm-verb", ["confirmation"] = (await Ask(val, """{"region":"gaia","action":"run-verb","verb":"toggleooc","args":[]}""")).Json["confirmation"]!.GetValue<string>() }.ToJsonString());
+        Require(slow.Json["result"]!.GetValue<string>() == "done" && slow.Json["message"]!.GetValue<string>() == "Grace ended." && polls == 3, "a job that takes a moment is followed to its end");
+        polls = -100;
+        var stuck = await Ask(val, new JsonObject { ["action"] = "confirm-verb", ["confirmation"] = (await Ask(val, """{"region":"gaia","action":"run-verb","verb":"toggleooc","args":[]}""")).Json["confirmation"]!.GetValue<string>() }.ToJsonString());
+        Require(stuck.Json["result"]!.GetValue<string>() == "unknown" && stuck.Json["message"]!.GetValue<string>().Contains("Still running"), "a job still running after the wait is unknown");
+
+        // Taken off the PC's list between the question and the confirm.
+        var late = (await Ask(val, """{"region":"gaia","action":"run-verb","verb":"toggleooc","args":[]}""")).Json["confirmation"]!.GetValue<string>();
+        PanelVerbs.Remove(stateDir, "toggleooc");
+        var callsBefore = calls.Count;
+        Require((await Ask(val, new JsonObject { ["action"] = "confirm-verb", ["confirmation"] = late }.ToJsonString())).Status == 403 && calls.Count == callsBefore, "a verb taken off the list does not run");
 
         // Topic framing against a local listener that answers like a world.
         var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
