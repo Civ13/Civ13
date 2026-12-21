@@ -186,7 +186,7 @@
 // --- Doors on the way -------------------------------------------------------------
 
 /datum/agent_character/disconnect/away/route_step_safe(turf/T)
-	var/obj/structure/simple_door/D = T ? locate(/obj/structure/simple_door) in T : null
+	var/obj/structure/simple_door/D = T ? storey_locate_at(T, /obj/structure/simple_door, storey_of(body)) : null
 	if (!D || !D.density)
 		return ..()
 	// A locked door stays locked: they could not lock it again from outside.
@@ -194,7 +194,7 @@
 
 /datum/agent_character/disconnect/away/route_move(turf/T)
 	var/turf/from = get_turf(body)
-	var/obj/structure/simple_door/D = T ? locate(/obj/structure/simple_door) in T : null
+	var/obj/structure/simple_door/D = T ? storey_locate_at(T, /obj/structure/simple_door, storey_of(body)) : null
 	if (D && D.density)
 		// Walking into it opens it, as for a player.
 		..()
