@@ -226,9 +226,11 @@ var/global/deep_crew_probe_watch = FALSE
 		var/datum/deep_crew_mission/cull = M.make_mission("cull")
 		M.missions += cull
 		require(isnull(M.take_mission(cull, home)), "cull not taken")
-		var/mob/living/P = cull.thing
-		require(istype(P) && P.stat != DEAD && storey_of(P) < 0, "the predator is not in the water")
-		pass("missions", list("salvage_storey" = storey_of_own(salvage.thing), "predator_storey" = storey_of(P)))
+		// The quarry is a great hunter or a leech nest.
+		var/atom/movable/quarry = cull.thing
+		var/mob/living/P = quarry
+		require((istype(P) && P.stat != DEAD || istype(quarry, /obj/structure/sea_leech_nest)) && storey_of(quarry) < 0, "the cull quarry is not in the water ([quarry?.type])")
+		pass("missions", list("salvage_storey" = storey_of_own(salvage.thing), "quarry" = "[quarry.type]", "quarry_storey" = storey_of(quarry)))
 
 		mark("crew")
 		var/mob/living/human/deep_crew_probe_actor/H = new(pick(latejoin_turfs["JoinLateDeepCrewOutpost"]))
