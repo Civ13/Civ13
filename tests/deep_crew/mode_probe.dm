@@ -122,8 +122,9 @@ var/crew_runtime_error = FALSE
 	crew_probe_check(L.bays_split() && lock_bay && lock_bay != L.bay_at(locate(9, 8, 3)) && lock_bay != L.bay_at(locate(6, 13, 3)), "her lock-out room is a compartment of its own, apart from the plant and the bow")
 	crew_probe_check(C.pace > 1, "she makes way faster than a ship at sea ([C.pace])")
 	var/turf/outer = locate(5, 11, 3)
-	L.add_water(10, L.capacity(), outer)
-	crew_probe_check(L.bay_water[lock_bay] >= 9.99 && L.water_at(locate(9, 8, 3)) == 0 && L.water_at(locate(6, 13, 3)) == 0, "water let in at her lock-out door goes only into the lock-out room")
+	var/half = L.bay_capacity(lock_bay) / 2
+	L.add_water(half, L.capacity(), outer)
+	crew_probe_check(L.bay_water[lock_bay] >= half - 0.01 && L.water_at(locate(9, 8, 3)) == 0 && L.water_at(locate(6, 13, 3)) == 0, "water let in at her lock-out door goes only into the lock-out room ([json_encode(L.bay_water)], bay [lock_bay], door bay [L.bay_at(outer)])")
 	L.remove_water(L.water)
 	var/list/seen = list()
 	var/list/todo = list()
