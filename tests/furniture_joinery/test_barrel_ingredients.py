@@ -58,6 +58,8 @@ class Fixture:
                          simulated=True, reagents=Reagents(250))
         self.barrel.is_open_container = lambda: self.barrel.opened
         self.parent_calls = []
+        self.tips = []
+        self.barrel.tipped_in = lambda *args: self.tips.append(args)
         def delete(item):
             item.deleted = True; item.loc = None
             self.actor.hands[:] = [i for i in self.actor.hands if i is not item]
@@ -76,7 +78,7 @@ class Fixture:
             parent_call=lambda: self.parent_calls.append(True), holder=Reagents)
         self.powder = project('/proc/barrel_powder_reagent(', 'I', env)
         env['barrel_powder_reagent'] = self.powder
-        fields = ('loc', 'z', 'reagents', 'is_open_container', 'ingredient_actor_ready', 'payload_fits_without_loss')
+        fields = ('loc', 'z', 'reagents', 'is_open_container', 'ingredient_actor_ready', 'payload_fits_without_loss', 'tipped_in')
         self.ready = project(BARREL + '/proc/ingredient_actor_ready(', 'self,I,user', env, fields)
         self.barrel.ingredient_actor_ready = lambda *args: self.ready(self.barrel, *args)
         preview = project(BARREL + '/proc/payload_fits_without_loss(', 'self,source', env, fields)
@@ -84,7 +86,7 @@ class Fixture:
         self.attack = project(BARREL + '/attackby(', 'self,I,user', env, fields)
 
     def stock(self, name='sulphur', amount=2):
-        stock = NS(type=ORE + name, amount=amount, loc=self.actor, deleted=False, fail_use=False, uses=[])
+        stock = NS(type=ORE + name, name=name, amount=amount, loc=self.actor, deleted=False, fail_use=False, uses=[])
         stock.can_use = lambda count: stock.amount >= count
         def use(count):
             stock.uses.append(count)
@@ -114,6 +116,7 @@ class BarrelIngredients(unittest.TestCase):
                 self.assertEqual(stock.uses, [1]); self.assertEqual(stock.deleted, count == 1)
                 self.assertEqual(f.barrel.reagents[row['reagent']], row['dose'])
                 self.assertEqual(f.barrel.reagents.total_volume, 250)
+                self.assertEqual(f.tips, [(row['input'], row['reagent'], f.actor)])
         f = Fixture(); stock = f.stock('sulphur/preset', 25)
         f.attack(f.barrel, stock, f.actor)
         self.assertEqual(stock.amount, 24); self.assertEqual(f.barrel.reagents['sulfur'], 3)
@@ -133,6 +136,7 @@ class BarrelIngredients(unittest.TestCase):
             self.assertEqual(stock.amount, before, change)
             self.assertFalse(stock.deleted); self.assertNotIn('sulfur', f.barrel.reagents)
             self.assertEqual(dict(f.barrel.reagents), recipient)
+            self.assertEqual(f.tips, [], change)
 
     def test_actor_stock_location_and_persistence_guards_preserve_inputs(self):
         for change in ('far', 'other z', 'target nested', 'actor nested', 'stock moved', 'no hands', 'disabled', 'bound', 'save', 'operation', 'recovery'):
