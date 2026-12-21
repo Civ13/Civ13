@@ -41,7 +41,8 @@ note dizziness decrements automatically in the mob's Life() proc.
 		sleep(1)
 	//endwhile - reset the pixel offsets to zero
 	is_dizzy = FALSE
-	if (client)
+	// Someone looking far off keeps their view: the sway left it alone.
+	if (client && !dizzycheck)
 		client.pixel_x = 0
 		client.pixel_y = 0
 

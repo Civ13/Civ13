@@ -66,13 +66,13 @@
 	if (dug_water_client && dug_water_client != client)
 		storey_dug_water_clear()
 	dug_water_client = client
-	var/list/size = getviewsize(client.view)
-	var/key = "[here.x],[here.y],[here.z],[loft_floor.storey],[size[1]]x[size[2]],[flood_draw_revision]"
+	var/list/half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
+	var/key = "[here.x],[here.y],[here.z],[loft_floor.storey],[half[1]]x[half[2]],[flood_draw_revision]"
 	if (key == dug_water_key && world.time < dug_water_keyed_at + DUG_WATER_REFRESH)
 		return
 	dug_water_key = key
 	dug_water_keyed_at = world.time
-	var/list/states = dug_water_states(F, here, loft_floor.storey, round(size[1] / 2) + 1, round(size[2] / 2) + 1)
+	var/list/states = dug_water_states(F, here, loft_floor.storey, half[1], half[2])
 	if (!dug_water_images)
 		dug_water_images = list()
 	for (var/obj/structure/loft/L in dug_water_images)
