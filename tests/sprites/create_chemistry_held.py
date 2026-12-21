@@ -90,7 +90,7 @@ EXTRACTION_KIT = (20, 16, (
     '.n..',
 ))
 
-SALTPETER = (20, 18, (
+SALTPETER = (20, 19, (
     '.NN.',
     'NYgs',
     '.sx.',
@@ -110,13 +110,17 @@ ROPE_COIL = (20, 20, (
 ROD_FROM = (20, 22)
 ROD_LENGTH = 9
 
-# Where the left-hand, south-facing art goes in the other views, measured on
-# the beaker: x becomes TOTAL - x when mirrored, or moves by a shift.
-LEFT_NORTH_MIRROR = 32
-LEFT_WEST_SHIFT = -4
-RIGHT_SOUTH_MIRROR = 33
-RIGHT_NORTH_SHIFT = 1
-RIGHT_EAST_MIRROR = 37
+# A small thing in the left fist of a figure facing south covers x 20-23 from
+# about y 16 to 21, and a hanging one reaches y 25. Where that art goes in
+# the other views, measured on the toxin bottle, beaker and cable coil in
+# lefthand.dmi and righthand.dmi: x becomes TOTAL - x when mirrored, or moves
+# by a shift. The body covers x 7-23, so its own mirror is 31 - x.
+BODY_MIRROR = 31
+LEFT_WEST_SHIFT = -5
+RIGHT_EAST_MIRROR = 36
+# A long thing leans forward when seen side on, as the rods do.
+RIGHT_EAST_SHIFT = -7
+LEFT_WEST_MIRROR = 38
 
 
 def new():
@@ -172,14 +176,18 @@ def moved(im, dx, dy):
     return out
 
 
-def held_dirs(base):
+def held_dirs(base, long=False):
     """(left hand, right hand) frames for south, north, east, west.
 
     Facing the viewer or away, the thing is in its own fist. Side on, only the
     near hand's shows; the far hand is behind the body, so its frame is empty."""
-    left = [base, mirrored(base, LEFT_NORTH_MIRROR), new(), moved(base, LEFT_WEST_SHIFT, 0)]
-    right = [mirrored(base, RIGHT_SOUTH_MIRROR), moved(base, RIGHT_NORTH_SHIFT, 0),
-             mirrored(base, RIGHT_EAST_MIRROR), new()]
+    flip = mirrored(base, BODY_MIRROR)
+    if long:
+        west, east = mirrored(base, LEFT_WEST_MIRROR), moved(base, RIGHT_EAST_SHIFT, 0)
+    else:
+        west, east = moved(base, LEFT_WEST_SHIFT, 0), mirrored(base, RIGHT_EAST_MIRROR)
+    left = [base, flip, new(), west]
+    right = [flip, base, east, new()]
     return left, right
 
 
@@ -196,7 +204,7 @@ def held_states():
     ]
     left, right = [], []
     for name, frames in arts:
-        pairs = [held_dirs(f) for f in frames]
+        pairs = [held_dirs(f, long=name == 'stirring_rod') for f in frames]
         left.append((name, 4, 2 if len(frames) > 1 else 0, [p[0] for p in pairs]))
         right.append((name, 4, 2 if len(frames) > 1 else 0, [p[1] for p in pairs]))
     return left, right
