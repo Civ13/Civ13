@@ -99,6 +99,27 @@ var/stock_p_runtime_error = FALSE
 	C.fitted_lock = new /datum/lock
 	C.fitted_lock.locked = TRUE
 	stock_p_check(faction_stockpile_count(row, M)["food"] == 1, "food in a locked crate does not")
+	qdel(C)
+	var/obj/structure/storage_container/log_chest/chest = new(locate(5, 5, 1))
+	chest.ensure_storage()
+	var/obj/item/stored = new /obj/item/weapon/reagent_containers/food/snacks/grown(chest.storage)
+	stock_p_check(faction_stockpile_count(row, M)["food"] == 2, "food in an unlocked storage chest counts")
+	qdel(stored) // a removed chest spills what it holds
+	qdel(chest)
+	var/obj/item/weapon/storage/lockbox/box = new(locate(5, 5, 1))
+	stored = new /obj/item/weapon/reagent_containers/food/snacks/grown(box)
+	box.locked = TRUE
+	stock_p_check(faction_stockpile_count(row, M)["food"] == 1, "food in a locked lockbox does not")
+	box.locked = FALSE
+	stock_p_check(faction_stockpile_count(row, M)["food"] == 2, "food in an unlocked lockbox does")
+	qdel(stored)
+	qdel(box)
+	var/turf/between = locate(7, 7, 1)
+	M.loc = locate(8, 8, 1)
+	between.opacity = TRUE
+	stock_p_check(!faction_stockpile_count(row, M)["food"], "food behind a wall does not")
+	between.opacity = FALSE
+	stock_p_check(faction_stockpile_count(row, M)["food"] == 1, "food in plain sight does")
 	var/list/loose = map.faction_loose_goods("Eagles", M)
 	stock_p_check(loose["wood"] == 4, "logs in sight outside the stockpiles count as loose by their amount")
 	stock_p_check(length(map.faction_stocks_sections("Eagles", M)) == 3, "the stocks panel lists the tallies, the totals and the loose goods")

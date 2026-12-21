@@ -102,7 +102,7 @@
 		return
 	var/works = character_away_works(account, slot)
 	var/list/choices = list(
-		picker_option("Work", "By day your character gets up, eats, drinks and carries loose goods to your faction's stockpiles. They go back to bed at night. While up they can be hurt or robbed.", /obj/structure/closet/crate, works ? list("Chosen now") : null, null, "work"),
+		picker_option("Work", "By day your character gets up, eats, drinks and works for your faction: carrying goods to its stockpiles, farming its fields and felling its woodlots. They go back to bed at night. While up they can be hurt or robbed.", /obj/structure/closet/crate, works ? list("Chosen now") : null, null, "work"),
 		picker_option("Rest", "Your character stays where you leave them.", /obj/structure/bed, works ? null : list("Chosen now"), null, "rest"))
 	var/faction = civilization
 	var/leads = map.holds_faction_seat(src, faction)
