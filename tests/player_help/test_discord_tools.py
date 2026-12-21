@@ -1,0 +1,111 @@
+"""Discord questions may search before answering: read-only tools, staff-only source search, bounded rounds."""
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location('discord_tools_bridge', ROOT / 'scripts/player_help_bridge.py')
+bridge = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(bridge)
+
+CORPUS = [
+    {'topic': 'Regions menu', 'text': 'Open OOC > Regions in game to see every region.', 'source': 'wiki'},
+    {'topic': 'bronze ingot', 'text': 'Bronze: smelt 1 copper and 1 tin at a furnace.', 'source': 'recipe'},
+    {'topic': 'fishing rod', 'text': 'Fish from a shore with a fishing rod and bait.', 'source': 'wiki'},
+]
+
+
+def tool_reply(name, **arguments):
+    return {'message': {'role': 'assistant', 'content': '', 'tool_calls': [{'function': {'name': name, 'arguments': arguments}}]}}
+
+
+class DiscordToolTests(unittest.TestCase):
+    def make(self, replies, discord=True, game_root=None, **config):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        sent = []
+        settings = {'enabled': True, 'model': 'test', 'endpoint': 'http://localhost/api/chat', 'workers': 1, 'timeout_seconds': 30}
+        settings.update(config)
+
+        def transport(_endpoint, payload, *_):
+            sent.append(payload)
+            reply = replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+        instance = bridge.Bridge(Path(temp.name) / 'spool', settings, list(CORPUS), transport, discord=discord, game_root=game_root)
+        self.addCleanup(instance.close)
+        return instance, sent
+
+    def request(self, **extra):
+        return dict({'id': '1-2-3', 'account': 'a' * 32, 'question': 'How do I make bronze?'}, **extra)
+
+    def test_a_discord_question_can_search_recipes_then_answer(self):
+        instance, sent = self.make([tool_reply('search_recipes', query='bronze'), {'message': {'content': 'Smelt copper and tin.'}}])
+        result = instance.answer(self.request())
+        self.assertEqual('ok', result['status'])
+        self.assertEqual(2, len(sent))
+        self.assertEqual(['search_guides', 'search_recipes'], [tool['function']['name'] for tool in sent[0]['tools']])
+        self.assertIn('SEARCH TOOLS', sent[0]['messages'][0]['content'])
+        self.assertNotIn('There are no tools', sent[0]['messages'][0]['content'])
+        tool_message = sent[1]['messages'][-1]
+        self.assertEqual('tool', tool_message['role'])
+        self.assertIn('1 copper and 1 tin', tool_message['content'])
+
+    def test_game_spools_get_no_tools(self):
+        instance, sent = self.make([{'message': {'content': 'Smelt copper and tin.'}}], discord=False)
+        self.assertEqual('ok', instance.answer(self.request())['status'])
+        self.assertNotIn('tools', sent[0])
+        self.assertIn('There are no tools', sent[0]['messages'][0]['content'])
+
+    def test_rounds_stop_at_the_limit_and_the_last_call_offers_no_tools(self):
+        replies = [tool_reply('search_guides', query='fish')] * 2 + [{'message': {'content': 'Use a rod.'}}]
+        instance, sent = self.make(list(replies), max_tool_calls=2)
+        self.assertEqual('ok', instance.answer(self.request(question='How do I fish?'))['status'])
+        self.assertEqual(3, len(sent))
+        self.assertIn('tools', sent[1])
+        self.assertNotIn('tools', sent[2])
+
+    def test_a_model_without_tool_support_still_answers(self):
+        instance, sent = self.make([ValueError('does not support tools'), {'message': {'content': 'Smelt copper and tin.'}}])
+        self.assertEqual('ok', instance.answer(self.request())['status'])
+        self.assertNotIn('tools', sent[1])
+
+    def test_source_search_is_staff_only_and_stays_in_code_and_wiki(self):
+        game = tempfile.TemporaryDirectory()
+        self.addCleanup(game.cleanup)
+        root = Path(game.name)
+        (root / 'code/modules').mkdir(parents=True)
+        (root / 'code/modules/smelt.dm').write_text('/proc/smelt_bronze()\n\tvar/tin = 1\n\treturn "bronze"\n', encoding='utf-8')
+        (root / 'config').mkdir()
+        (root / 'config/secret.txt').write_text('bronze token hunter2', encoding='utf-8')
+        instance, sent = self.make([{'message': {'content': 'Ask staff.'}}], game_root=root)
+        instance.answer(self.request())
+        self.assertNotIn('search_source', [tool['function']['name'] for tool in sent[0]['tools']])
+        self.assertEqual('That tool is not available.', instance.run_tool('search_source', {'query': 'bronze', 'where': 'code'}, self.request()))
+        self.assertIn('hidden discoveries are for players', sent[0]['messages'][0]['content'])
+
+        instance, sent = self.make([tool_reply('search_source', query='smelt bronze', where='code'), {'message': {'content': 'See smelt.dm.'}}], game_root=root)
+        self.assertEqual('ok', instance.answer(self.request(staff=True))['status'])
+        self.assertIn('search_source', [tool['function']['name'] for tool in sent[0]['tools']])
+        self.assertIn('verified Civ13 staff', sent[0]['messages'][0]['content'])
+        self.assertNotIn('hidden discoveries are for players', sent[0]['messages'][0]['content'])
+        found = sent[1]['messages'][-1]['content']
+        self.assertIn('code/modules/smelt.dm:1', found)
+        self.assertNotIn('hunter2', found)
+        self.assertEqual('The wiki source is not on this host.', bridge.search_source(root, 'bronze', 'wiki'))
+
+        # A staff flag means nothing on a game spool.
+        instance, sent = self.make([{'message': {'content': 'No.'}}], discord=False, game_root=root)
+        instance.answer(self.request(staff=True))
+        self.assertNotIn('tools', sent[0])
+
+    def test_tools_can_be_turned_off(self):
+        instance, sent = self.make([{'message': {'content': 'Smelt copper and tin.'}}], discord_tools=False)
+        instance.answer(self.request())
+        self.assertNotIn('tools', sent[0])
+
+
+if __name__ == '__main__':
+    unittest.main()
