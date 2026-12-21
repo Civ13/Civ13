@@ -172,7 +172,7 @@ var/global/list/turn_swing_uprights = null
 	var/mob/rider = M
 	// Kept so a step he takes mid-swing redraws his arc from where he now stands (mob/proc/turn_swing_walked()).
 	if (!turned)
-		rider.turn_swing_arc = list(world.time, time, steps, rest_x, rest_y, rx, ry, angle, M.x * world.icon_size + M.step_x, M.y * world.icon_size + M.step_y)
+		rider.turn_swing_arc = list(world.time, time, steps, rest_x, rest_y, rx, ry, angle, M.x * world.icon_size + M.step_x, M.y * world.icon_size + M.step_y, vehicle_offset_deck_place(M))
 	var/client/C = rider.client
 	if (!C || C.eye != rider)
 		return
@@ -294,7 +294,7 @@ var/global/list/turn_swing_uprights = null
 			animate(pixel_x = S[4] + round(at[1] * world.icon_size, 1), pixel_y = S[5] + round(at[2] * world.icon_size, 1), time = p[1], easing = p[2])
 	return TRUE
 
-/mob/var/tmp/list/turn_swing_arc = null // A craft's swing drawing this body round with her: list(start, time, steps, rest x, rest y, rx, ry, angle, x, y), the last two where he stood (pixels) when rx, ry (tiles from the pivot) were taken.
+/mob/var/tmp/list/turn_swing_arc = null // A craft's swing drawing this body round with her: list(start, time, steps, rest x, rest y, rx, ry, angle, x, y, deck place), x and y where he stood (pixels) when rx, ry (tiles from the pivot) were taken, deck place as vehicle_offset_deck_place() then (null when nothing carries him).
 /mob/var/tmp/list/turn_swing_upright_arc = null // His picture kept upright on a view swinging with her: list(start, time, steps, angle, rest transform).
 
 /// Where a swing begun at start, drawn over time in steps pieces, has got to now, as pieces done (a fraction part-way through one, as its
@@ -355,14 +355,28 @@ var/global/list/turn_swing_uprights = null
 		turn_swing_arc = null
 		turn_swing_upright_arc = null
 		return
+	// Only his own steps on her deck move him on his arc: she carries the pivot and him along together as she sails.
+	var/list/was = S[11]
+	var/dx = 0
+	var/dy = 0
 	var/nx = x * world.icon_size + step_x
 	var/ny = y * world.icon_size + step_y
-	if (nx == S[9] && ny == S[10])
-		return
-	S[6] += (nx - S[9]) / world.icon_size
-	S[7] += (ny - S[10]) / world.icon_size
+	if (was)
+		var/list/place = vehicle_offset_deck_place(src, was)
+		if (!place)
+			return
+		dx = place[3] - was[3]
+		dy = place[4] - was[4]
+		S[11] = place
+	else
+		dx = nx - S[9]
+		dy = ny - S[10]
 	S[9] = nx
 	S[10] = ny
+	if (!dx && !dy)
+		return
+	S[6] += dx / world.icon_size
+	S[7] += dy / world.icon_size
 	var/list/now = turn_swing_arc_at(S, P[1])
 	pixel_x = now[1]
 	pixel_y = now[2]

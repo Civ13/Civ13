@@ -28,7 +28,6 @@ REVIEWED = {
     'water_slide_start': 'declared var/tmp on humans (water_line_slide.dm), so never saved; a water line slide lasts one step',
     'craft_drawn_until': 'declared var/tmp on mobs (turn_swing.dm), so never saved; lasts one quarter-turn swing or slide',
     'turn_swing_arc': 'declared var/tmp on mobs (craft/turn_swing.dm), so never saved; when a craft\'s swing drawing the body began, to lay his arc again after a step',
-    'turned_ground_checked': 'declared var/tmp on clients (naval/sea_view.dm), never saved; when a turned view last looked its floors over',
     'turn_swing_upright_arc': 'declared var/tmp on mobs (craft/turn_swing.dm), so never saved; when his upright turn in that swing began',
     'sun_swing_state': 'declared var/tmp on masts (sea_shadows.dm), so never saved; when the swing of the mast shadow began, to draw it for turned views',
     'sun_shadow_swing_until': 'declared var/tmp on masts (sea_shadows.dm), so never saved; holds the mast shadow off for one quarter-turn swing',
