@@ -155,7 +155,7 @@ A stockpile is a named patch of floor where your faction keeps one kind of goods
 
 **Kinds of goods:** food, drink, seeds, wood, stone and clay, ore, metal, cloth and hides, tools, weapons, clothing, medicine, or anything.
 
-**Counting.** Any member can choose **See the stocks**. Stand in or beside a stockpile to count it. Stacks count by their amount, and goods in unlocked bags, chests and crates count too. For the other stockpiles you see the last count, who made it and on what date. The window also lists goods lying loose in your sight that belong in a stockpile.
+**Counting.** Any member can choose **See the stocks**. Stand in or beside a stockpile to count it. Stacks count by their amount, and goods in unlocked bags, chests and crates count too. Goods behind a wall or a shut door are left out. For the other stockpiles you see the last count, who made it and on what date. The window also lists goods lying loose in your sight that belong in a stockpile.
 
 **Show the borders** tints your faction's stockpiles on your own screen for a minute.
 
