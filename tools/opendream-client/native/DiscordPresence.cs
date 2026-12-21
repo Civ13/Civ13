@@ -12,8 +12,14 @@ namespace Civ13.Launcher;
 // application ID: no SDK download, login, OAuth scope or token. Nothing is sent
 // when Discord is not running, the player turned it off, or no ID is set.
 // Presence names the server, never the BYOND key, character or location.
-public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId, bool SdkPresence = false) {
+public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId, bool SdkPresence = false,
+    IReadOnlyList<ulong>? TicketNoticeSenders = null) {
     public const string FileName = "discord.json";
+    // Civ13's bot accounts (civ13.com and VZGCivilizationBot): a DM from one of
+    // them in the Friends window is a ticket-reply notice. Public user ids;
+    // discord.json "ticket_notice_senders" replaces the list.
+    public static readonly IReadOnlyList<ulong> DefaultTicketNoticeSenders = [471400168973926430UL, 1562126764849897544UL];
+    public IReadOnlyList<ulong> NoticeSenders => TicketNoticeSenders ?? DefaultTicketNoticeSenders;
     // VZGCivilizationBot's public application ID; discord.json can override it.
     public const string BuiltInApplicationId = "1562126764849897544";
 
@@ -21,6 +27,7 @@ public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId, 
         var id = ValidId(BuiltInApplicationId);
         var show = true;
         var sdk = false;
+        List<ulong>? senders = null;
         try {
             var path = Path.Combine(root, FileName);
             if (File.Exists(path)) {
@@ -29,10 +36,15 @@ public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId, 
                 if (json.TryGetProperty("show_activity", out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False) show = value.GetBoolean();
                 // Off by default: presence and Join through the Social SDK companion.
                 if (json.TryGetProperty("sdk_presence", out var useSdk) && useSdk.ValueKind is JsonValueKind.True) sdk = true;
+                if (json.TryGetProperty("ticket_notice_senders", out var list) && list.ValueKind == JsonValueKind.Array) {
+                    senders = [];
+                    foreach (var item in list.EnumerateArray())
+                        if (item.ValueKind == JsonValueKind.String && ValidId(item.GetString()) is { } sender && ulong.TryParse(sender, out var n)) senders.Add(n);
+                }
                 if (json.TryGetProperty("application_id", out var app) && app.ValueKind == JsonValueKind.String) id = ValidId(app.GetString()) ?? id;
             }
         } catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
-        return new PresenceSettings(show, id, sdk);
+        return new PresenceSettings(show, id, sdk, senders);
     }
 
     // Changes only show_activity: every other setting already in the file, such as

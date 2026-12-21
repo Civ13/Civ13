@@ -1,0 +1,410 @@
+#include "discord_social.hpp"
+#include <algorithm>
+#include <deque>
+#include <set>
+
+namespace civ13::social {
+namespace {
+const DiscordApi &api() { return *discord_api(); }
+Discord_String view(const std::string &s) {
+  return {reinterpret_cast<uint8_t *>(const_cast<char *>(s.data())), s.size()};
+}
+// Copies an SDK-owned string and releases it, as the generated wrapper does.
+std::string own(Discord_String s) {
+  std::string value;
+  if (s.ptr)
+    value.assign(reinterpret_cast<const char *>(s.ptr), s.size);
+  api().Free(s.ptr);
+  return value;
+}
+void wipe(std::string &s) noexcept {
+  std::fill(s.begin(), s.end(), '\0');
+  s.clear();
+}
+bool adopt(Discord_ClientResult *result) noexcept {
+  if (!result)
+    return false;
+  auto owned = *result; // The wrapper adopts callback results as Owned.
+  const bool ok = api().ClientResult_Successful(&owned);
+  api().ClientResult_Drop(&owned);
+  return ok;
+}
+constexpr size_t max_events = 128;
+} // namespace
+
+struct DiscordSocial::State {
+  Discord_Client *client;
+  uint64_t application;
+  TokenStore *store;
+  uint8_t mode = 0;
+  SocialState state = SocialState::off;
+  bool hooked = false, live = true;
+  uint64_t self = 0, generation = 0;
+  std::string self_name, verifier;
+  std::deque<SocialEvent> events;
+  std::set<uint64_t> dirty, known;
+
+  struct Hook {
+    std::weak_ptr<State> state;
+    uint64_t generation = 0, request = 0;
+  };
+  static void release(void *data) noexcept { delete static_cast<Hook *>(data); }
+  // The state a callback may still act on: alive, running and not superseded.
+  static std::shared_ptr<State> current(void *data, bool any_generation = false) {
+    auto &hook = *static_cast<Hook *>(data);
+    auto s = hook.state.lock();
+    if (!s || !s->live || s->mode == 0 ||
+        (!any_generation && hook.generation != s->generation))
+      return nullptr;
+    return s;
+  }
+  Hook *hook(uint64_t request = 0) { return new Hook{weak, generation, request}; }
+  std::weak_ptr<State> weak;
+
+  void push(SocialEvent e) {
+    if (events.size() >= max_events)
+      events.pop_front();
+    events.push_back(std::move(e));
+  }
+  void set(SocialState value) {
+    state = value;
+    push(social_status_event(value, value == SocialState::ready ? self : 0,
+                             value == SocialState::ready ? self_name : std::string()));
+  }
+
+  void begin_authorize() {
+    Discord_AuthorizationCodeVerifier v{};
+    api().Client_CreateAuthorizationCodeVerifier(client, &v);
+    if (!v.opaque) {
+      set(SocialState::failed);
+      return;
+    }
+    Discord_String raw{};
+    api().AuthorizationCodeVerifier_Verifier(&v, &raw);
+    wipe(verifier);
+    verifier = own(raw);
+    Discord_AuthorizationCodeChallenge challenge{};
+    api().AuthorizationCodeVerifier_Challenge(&v, &challenge);
+    Discord_AuthorizationArgs args{};
+    api().AuthorizationArgs_Init(&args);
+    Discord_String scopes{};
+    api().Client_GetDefaultCommunicationScopes(&scopes);
+    auto scope = own(scopes);
+    if (args.opaque && challenge.opaque && !verifier.empty()) {
+      api().AuthorizationArgs_SetClientId(&args, application);
+      api().AuthorizationArgs_SetScopes(&args, view(scope));
+      api().AuthorizationArgs_SetCodeChallenge(&args, &challenge);
+      set(SocialState::signing_in);
+      api().Client_Authorize(client, &args, authorized, release, hook());
+    } else
+      set(SocialState::failed);
+    if (args.opaque)
+      api().AuthorizationArgs_Drop(&args);
+    if (challenge.opaque)
+      api().AuthorizationCodeChallenge_Drop(&challenge);
+    api().AuthorizationCodeVerifier_Drop(&v);
+  }
+  static void authorized(Discord_ClientResult *result, Discord_String code,
+                         Discord_String redirect, void *data) noexcept {
+    const bool ok = adopt(result);
+    std::string c, r;
+    try {
+      c = own(code);
+      r = own(redirect);
+    } catch (...) {
+    }
+    if (auto s = current(data)) {
+      if (ok && !c.empty() && !s->verifier.empty()) {
+        api().Client_GetToken(s->client, s->application, view(c), view(s->verifier),
+                              view(r), exchanged, release, s->hook());
+      } else
+        s->set(SocialState::signed_out); // Declined or closed in Discord
+      wipe(s->verifier);
+    }
+    wipe(c);
+  }
+  static void exchanged(Discord_ClientResult *result, Discord_String access,
+                        Discord_String refresh, Discord_AuthorizationTokenType,
+                        int32_t, Discord_String scopes, void *data) noexcept {
+    const bool ok = adopt(result);
+    std::string a, r;
+    try {
+      a = own(access);
+      r = own(refresh);
+      own(scopes);
+    } catch (...) {
+    }
+    if (auto s = current(data)) {
+      if (ok && !a.empty()) {
+        if (s->store && !r.empty())
+          s->store->save(r);
+        api().Client_UpdateToken(s->client, Discord_AuthorizationTokenType_Bearer, view(a),
+                                 updated, release, s->hook());
+      } else {
+        // A refused refresh means the saved sign-in is no longer good.
+        if (s->store)
+          s->store->erase();
+        if (s->mode == 2)
+          s->begin_authorize();
+        else
+          s->set(SocialState::signed_out);
+      }
+    }
+    wipe(a);
+    wipe(r);
+  }
+  static void updated(Discord_ClientResult *result, void *data) noexcept {
+    const bool ok = adopt(result);
+    if (auto s = current(data)) {
+      if (ok) {
+        s->set(SocialState::connecting);
+        api().Client_Connect(s->client);
+      } else
+        s->set(SocialState::failed);
+    }
+  }
+  static void status(Discord_Client_Status value, Discord_Client_Error, int32_t,
+                     void *data) noexcept {
+    auto s = current(data, true);
+    if (!s || s->state == SocialState::signed_out || s->state == SocialState::signing_in)
+      return;
+    try {
+      if (value == Discord_Client_Status_Ready) {
+        if (s->state == SocialState::ready)
+          return;
+        Discord_UserHandle me{};
+        api().Client_GetCurrentUser(s->client, &me);
+        if (me.opaque) {
+          s->self = api().UserHandle_Id(&me);
+          Discord_String name{};
+          api().UserHandle_DisplayName(&me, &name);
+          s->self_name = own(name);
+          api().UserHandle_Drop(&me);
+        }
+        s->set(SocialState::ready);
+        Discord_RelationshipHandleSpan all{};
+        api().Client_GetRelationships(s->client, &all);
+        for (size_t i = 0; i < all.size; ++i) {
+          s->dirty.insert(api().RelationshipHandle_Id(&all.ptr[i]));
+          api().RelationshipHandle_Drop(&all.ptr[i]);
+        }
+        api().Free(all.ptr);
+      } else if (value == Discord_Client_Status_Disconnected) {
+        if (s->state == SocialState::ready || s->state == SocialState::connecting)
+          s->set(SocialState::failed);
+      } else if (s->state == SocialState::ready)
+        s->set(SocialState::connecting); // Reconnecting
+    } catch (...) {
+    }
+  }
+  static void related(uint64_t user, bool, void *data) noexcept {
+    if (auto s = current(data, true); s && user)
+      try {
+        s->dirty.insert(user);
+      } catch (...) {
+      }
+  }
+  static void user_updated(uint64_t user, void *data) noexcept {
+    if (auto s = current(data, true); s && s->known.count(user))
+      try {
+        s->dirty.insert(user);
+      } catch (...) {
+      }
+  }
+  static void message(uint64_t id, void *data) noexcept {
+    auto s = current(data, true);
+    if (!s || s->state != SocialState::ready)
+      return;
+    try {
+      Discord_MessageHandle m{};
+      if (!api().Client_GetMessageHandle(s->client, id, &m) || !m.opaque)
+        return;
+      Dm dm;
+      dm.author = api().MessageHandle_AuthorId(&m);
+      const auto recipient = api().MessageHandle_RecipientId(&m);
+      dm.sent = api().MessageHandle_SentTimestamp(&m);
+      Discord_String content{};
+      api().MessageHandle_Content(&m, &content);
+      dm.text = own(content);
+      api().MessageHandle_Drop(&m);
+      if (recipient == 0 || dm.author == 0)
+        return; // A lobby message, not a DM
+      dm.outgoing = dm.author == s->self;
+      dm.other = dm.outgoing ? recipient : dm.author;
+      if (dm.text.empty())
+        dm.text = "[attachment]";
+      s->push(dm_event(dm));
+    } catch (...) {
+    }
+  }
+  static void sent(Discord_ClientResult *result, uint64_t, void *data) noexcept {
+    const bool ok = adopt(result);
+    auto &h = *static_cast<Hook *>(data);
+    if (auto s = h.state.lock(); s && s->live && s->mode != 0)
+      try {
+        s->push(dm_result_event(h.request, ok));
+      } catch (...) {
+      }
+  }
+  // One friend's current line, or a removal when no longer a friend.
+  std::optional<SocialEvent> describe(uint64_t id) {
+    Discord_UserHandle u{};
+    std::optional<Friend> found;
+    if (api().Client_GetUser(client, id, &u) && u.opaque) {
+      Discord_RelationshipHandle r{};
+      api().UserHandle_Relationship(&u, &r);
+      Friend f;
+      f.id = id;
+      if (r.opaque) {
+        if (api().RelationshipHandle_DiscordRelationshipType(&r) == Discord_RelationshipType_Friend)
+          f.flags |= 1;
+        if (api().RelationshipHandle_GameRelationshipType(&r) == Discord_RelationshipType_Friend)
+          f.flags |= 2;
+        api().RelationshipHandle_Drop(&r);
+      }
+      if (f.flags) {
+        if (api().UserHandle_IsProvisional(&u))
+          f.flags |= 4;
+        Discord_String name{};
+        api().UserHandle_DisplayName(&u, &name);
+        f.name = own(name);
+        auto st = api().UserHandle_Status(&u);
+        f.status = st == Discord_StatusType_Blocked || st == Discord_StatusType_Invisible
+                       ? uint8_t(Discord_StatusType_Offline)
+                       : uint8_t(std::min<int>(int(st), 7));
+        Discord_Activity a{};
+        if (api().UserHandle_GameActivity(&u, &a) && a.opaque) {
+          Discord_String line{};
+          if (api().Activity_State(&a, &line))
+            f.place = own(line);
+          if (f.place.empty() && api().Activity_Details(&a, &line))
+            f.place = own(line);
+          if (f.place.empty()) {
+            api().Activity_Name(&a, &line);
+            f.place = own(line);
+          }
+          Discord_ActivityParty p{};
+          if (api().Activity_Party(&a, &p) && p.opaque) {
+            Discord_String party{};
+            api().ActivityParty_Id(&p, &party);
+            f.party = own(party);
+            api().ActivityParty_Drop(&p);
+          }
+          api().Activity_Drop(&a);
+        }
+        if (f.name.empty())
+          f.name = std::to_string(id);
+        found = std::move(f);
+      }
+      api().UserHandle_Drop(&u);
+    }
+    if (found) {
+      known.insert(id);
+      return friend_event(*found);
+    }
+    if (known.erase(id))
+      return friend_removed_event(id);
+    return std::nullopt;
+  }
+};
+
+DiscordSocial::DiscordSocial(Discord_Client *client, uint64_t application, TokenStore *store)
+    : state_(std::make_shared<State>()) {
+  state_->client = client;
+  state_->application = application;
+  state_->store = store;
+  state_->weak = state_;
+}
+DiscordSocial::~DiscordSocial() { stop(); }
+
+bool DiscordSocial::mode(uint8_t value) {
+  auto &s = *state_;
+  if (!s.live || value > 3 || !discord_api() || !discord_api()->social_complete())
+    return false;
+  if (!s.hooked) {
+    s.hooked = true;
+    api().Client_SetStatusChangedCallback(s.client, State::status, State::release, s.hook());
+    api().Client_SetRelationshipCreatedCallback(s.client, State::related, State::release, s.hook());
+    api().Client_SetRelationshipDeletedCallback(s.client, State::related, State::release, s.hook());
+    api().Client_SetUserUpdatedCallback(s.client, State::user_updated, State::release, s.hook());
+    api().Client_SetMessageCreatedCallback(s.client, State::message, State::release, s.hook());
+  }
+  if (value == 0 || value == 3) {
+    const bool was = s.state == SocialState::ready || s.state == SocialState::connecting;
+    ++s.generation; // Pending sign-in callbacks no longer act
+    wipe(s.verifier);
+    if (was)
+      api().Client_Disconnect(s.client);
+    if (value == 3 && s.store)
+      s.store->erase();
+    s.dirty.clear();
+    s.known.clear();
+    s.events.clear();
+    s.mode = value == 3 ? 1 : 0; // Sign out still reports, then waits
+    s.set(value == 3 ? SocialState::signed_out : SocialState::off);
+    return true;
+  }
+  const auto before = s.mode;
+  s.mode = value;
+  if (s.state == SocialState::ready || s.state == SocialState::connecting ||
+      (s.state == SocialState::signing_in && before != 0)) {
+    s.set(s.state); // Already on its way: report where it is
+    return true;
+  }
+  ++s.generation;
+  auto saved = s.store ? s.store->load() : std::nullopt;
+  if (saved && !saved->empty()) {
+    s.set(SocialState::signing_in);
+    api().Client_RefreshToken(s.client, s.application, view(*saved), State::exchanged,
+                              State::release, s.hook());
+    wipe(*saved);
+  } else if (value == 2)
+    s.begin_authorize();
+  else
+    s.set(SocialState::signed_out);
+  return true;
+}
+
+bool DiscordSocial::send(uint64_t to, const std::string &text, uint64_t request) {
+  auto &s = *state_;
+  if (!s.live || s.mode == 0)
+    return false;
+  if (s.state != SocialState::ready) {
+    s.push(dm_result_event(request, false));
+    return true;
+  }
+  api().Client_SendUserMessage(s.client, to, view(text), State::sent, State::release,
+                               s.hook(request));
+  return true;
+}
+
+std::optional<SocialEvent> DiscordSocial::take() {
+  auto &s = *state_;
+  if (!s.live)
+    return std::nullopt;
+  if (!s.events.empty()) {
+    auto e = std::move(s.events.front());
+    s.events.pop_front();
+    return e;
+  }
+  while (s.state == SocialState::ready && !s.dirty.empty()) {
+    auto id = *s.dirty.begin();
+    s.dirty.erase(s.dirty.begin());
+    if (auto e = s.describe(id))
+      return e;
+  }
+  return std::nullopt;
+}
+
+void DiscordSocial::stop() noexcept {
+  auto &s = *state_;
+  if (!s.live)
+    return;
+  if (s.mode != 0 && (s.state == SocialState::ready || s.state == SocialState::connecting))
+    api().Client_Disconnect(s.client);
+  s.live = false;
+  s.mode = 0;
+  wipe(s.verifier);
+  s.events.clear();
+}
+} // namespace civ13::social

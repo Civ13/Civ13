@@ -10,7 +10,12 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
     private readonly int owner = Environment.CurrentManagedThreadId;
     private Action<PresenceTransportResult>? completion;
     private byte[]? activity;
-    private ulong sequence, helloId, publishId, joinId;
+    private ulong sequence, helloId, publishId, peerId, dmRequest;
+    // Social extension 1: requested only for a companion that declares it.
+    private SocialMode? socialWanted;
+    private bool socialRequested;
+    private readonly Queue<SocialUpdate> social = new();
+    private const int MaxSocialQueue = 512;
     private byte[]? join;
     private bool joinable;
     private long began, lastPulse;
@@ -61,7 +66,7 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
                 if (frame!.Op == CompanionOp.Ready) {
                     if (frame.Id != helloId || !frame.Payload.AsSpan().SequenceEqual(profile))
                         throw new FormatException("Companion profile echo mismatch.");
-                    if (!negotiated) { negotiated = true; SendPublication(); }
+                    if (!negotiated) { negotiated = true; SendPublication(); SendSocialMode(); }
                 } else if (frame.Op == CompanionOp.Result) {
                     if (frame.Payload.Length != 1 || frame.Payload[0] > 2 || frame.Id > sequence)
                         throw new FormatException("Invalid companion result.");
@@ -73,10 +78,18 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
                 } else if (frame.Op == CompanionOp.Join) {
                     // Discord's secret from another player's presence: data only, the
                     // launcher checks it as a JoinIntent. Its own increasing IDs.
-                    if (!negotiated || frame.Id <= joinId || frame.Payload.Length < 2 || frame.Payload[0] != CompanionWire.JoinVersion ||
+                    if (!negotiated || frame.Id <= peerId || frame.Payload.Length < 2 || frame.Payload[0] != CompanionWire.JoinVersion ||
                         !CompanionWire.Ascii(frame.Payload.AsSpan(1), CompanionWire.MaxJoinSecret))
                         throw new FormatException("Invalid companion join.");
-                    joinId = frame.Id; join = frame.Payload[1..]; // Keeps only the latest.
+                    peerId = frame.Id; join = frame.Payload[1..]; // Keeps only the latest.
+                } else if (frame.Op is CompanionOp.SocialStatus or CompanionOp.FriendUpdate or CompanionOp.FriendRemoved
+                           or CompanionOp.DmResult or CompanionOp.Dm) {
+                    // Only after this launcher asked; the same increasing peer ids as Join.
+                    if (!socialRequested || frame.Id <= peerId) throw new FormatException("Unexpected social frame.");
+                    peerId = frame.Id;
+                    var update = SocialWire.Decode(frame.Op, frame.Payload);
+                    if (social.Count >= MaxSocialQueue) social.Dequeue();
+                    social.Enqueue(update);
                 } else throw new FormatException("Unexpected companion operation.");
             }
             if (!closed && negotiated && elapsed >= TimeSpan.FromSeconds(1)) {
@@ -85,6 +98,37 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
             }
         } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
         finally { pumping = false; }
+    }
+    // Asks the companion's social session for a mode. Sent once negotiated; only
+    // the latest request before then is kept.
+    public void RequestSocial(SocialMode mode) {
+        Owner(); if (closed) return;
+        socialWanted = mode;
+        if (negotiated) SendSocialMode();
+    }
+    private void SendSocialMode() {
+        if (socialWanted is not { } mode) return;
+        socialWanted = null;
+        try {
+            if (!Write(CompanionOp.Social, Next(), SocialWire.Mode(mode))) Close(PresenceTransportResult.Unavailable);
+            else socialRequested = true;
+        } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
+    }
+    // Queues a direct message; the result arrives as a DirectMessageResult with
+    // the returned request id. 0 when it could not be sent at all.
+    public ulong SendDirectMessage(ulong to, string text) {
+        Owner();
+        if (closed || !negotiated || !socialRequested || to == 0 || !SocialWire.ValidDm(text)) return 0;
+        var request = ++dmRequest;
+        try {
+            if (!channel.IsOpen) { Close(PresenceTransportResult.Unavailable); return 0; }
+            // A full outgoing buffer refuses this one message, not the session.
+            return channel.TryWrite(CompanionWire.Encode(CompanionOp.SendDm, Next(), SocialWire.SendDm(to, request, text))) ? request : 0;
+        } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
+        return 0;
+    }
+    public bool TryTakeSocial(out SocialUpdate? update) {
+        Owner(); return social.TryDequeue(out update);
     }
     // The latest join secret the peer delivered since the last call, if any.
     public bool TryTakeJoin(out byte[] secret) {

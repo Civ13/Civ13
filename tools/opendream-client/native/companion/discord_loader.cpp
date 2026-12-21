@@ -28,7 +28,7 @@ const DiscordApi *load_discord_api() noexcept {
     FreeLibrary(sdk);
     return nullptr;
   }
-  // The module stays loaded for the life of the process.
+  // Social entry points are optional (social_complete); the module stays loaded for the life of the process.
   table = found;
   loaded = true;
   return &table;
