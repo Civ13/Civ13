@@ -146,8 +146,10 @@ class RegressionPolicyTests(unittest.TestCase):
         selection = (ROOT / '.github/workflows/ci-selection.yml').read_text(encoding='utf-8')
         self.assertIn('types: [opened, synchronize, reopened, edited]', workflow)
         self.assertIn('      - name: Validate the PR description\n'
-                      "        if: github.event_name == 'pull_request'\n"
+                      "        if: github.event_name == 'pull_request' && github.event.action != 'synchronize'\n"
                       '        run: node tools/changelog/check-pr.mjs\n', workflow)
+        # A push to a PR cannot change its description, so a new head skips the body check.
+        self.assertIn("github.event.action != 'edited'", workflow)
         self.assertIn('node --test tools/changelog/*.test.mjs', workflow)
         self.assertIn('node tools/changelog/publish.mjs --validate', workflow)
         self.assertNotIn('./.github/workflows/ci-selection.yml', workflow)

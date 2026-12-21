@@ -8,6 +8,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' && format('changelog-checks-pr-{0}', github.event.pull_request.number) || format('changelog-checks-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' }}
 jobs:
   changelog-contracts:
     runs-on: ubuntu-latest
@@ -20,7 +23,7 @@ jobs:
           node-version: '24'
       - run: node --test tools/changelog/*.test.mjs
       - name: Validate the PR description
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.event.action != 'synchronize'
         run: node tools/changelog/check-pr.mjs
       - run: node tools/changelog/publish.mjs --validate
       - name: Validate changelog workflow syntax for standalone manual runs
