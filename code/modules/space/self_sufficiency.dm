@@ -92,7 +92,7 @@
 		return 0
 	. = 0
 	for (var/turf/T in C.interior())
-		for (var/obj/structure/life_support/electrolyser/E in T)
+		for (var/obj/structure/life_support/electrolyser/E in storey_contents(T, C))
 			var/give = min(water, E.water_max - E.water)
 			if (give > 0)
 				E.water += give

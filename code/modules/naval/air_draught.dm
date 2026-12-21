@@ -542,7 +542,11 @@
 		D.set_gas_cell(col, row, air_draught_cell_on(T))
 		D.set_part(col, row, air_draught_part_on(D, T))
 	for (var/turf/T in deck)
-		var/obj/structure/engine/internal/E = locate() in T
+		var/obj/structure/engine/internal/E = null
+		for (var/obj/structure/engine/internal/M in T) // any storey: cargo_rides() leaves out what is not aboard
+			if (B.cargo_rides(M))
+				E = M
+				break
 		if (!E)
 			continue
 		for (var/key in vehicle_draught_engines)

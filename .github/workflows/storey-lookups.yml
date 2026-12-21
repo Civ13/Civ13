@@ -44,6 +44,10 @@ jobs:
         run: |
           python3 -B tools/storeys/test_check_storey_lookups.py
           python3 -B tools/refs/test_ci_review.py
+      - name: This branch's own tool agrees with its baseline
+        run: |
+          python3 -B tools/storeys/check_storey_lookups.py check --dme civ13.dme --config tools/storeys/storeys.json \
+            --baseline tools/storeys/storey-baseline.json
 
   check:
     if: github.repository == 'Civ13/Civ13'
@@ -65,7 +69,9 @@ jobs:
           set -uo pipefail
           OUT="$RUNNER_TEMP/storey-lookups"
           mkdir -p "$OUT/tool"
-          # The base branch's tools, settings and baseline decide; the pull request can't loosen them.
+          # The base branch's tools, settings and baseline decide, as they were where this branch forked
+          # or last merged it; the pull request can't loosen them.
+          BASE_SHA="$(git merge-base "$BASE_SHA" "$HEAD_SHA")" || { echo "::error::no common commit with the base branch"; exit 1; }
           if ! git cat-file -e "$BASE_SHA:tools/storeys/check_storey_lookups.py" 2>/dev/null; then
             echo "::notice::The base branch has no storey lookup check yet; it applies once the tool is on the base branch."
             echo "found=false" >> "$GITHUB_OUTPUT"

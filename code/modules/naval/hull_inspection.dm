@@ -264,9 +264,9 @@
 	if (!body)
 		return
 	for (var/turf/T in body.cells())
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in T) // any storey: a hull carries everything on her, whatever deck it is on
 			. |= I
-		for (var/obj/structure/closet/C in T)
+		for (var/obj/structure/closet/C in T) // any storey: a hull carries everything on her, whatever deck it is on
 			for (var/obj/item/I in C)
 				. |= I
 

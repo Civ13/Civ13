@@ -1137,7 +1137,7 @@ var/global/list/landed_landers = list()
 	for (var/turf/T in block(locate(x - LANDER_DECK_RADIUS, y - LANDER_DECK_RADIUS, z), locate(x + LANDER_DECK_RADIUS, y + LANDER_DECK_RADIUS, z)))
 		if (T.density)
 			return FALSE
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: a lander comes down through every storey
 			if (A.density)
 				return FALSE
 	return TRUE
@@ -1227,7 +1227,7 @@ var/global/list/space_home_landings
 		if (T.density || istype(T, /turf/floor/space))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents_at(T, 0))
 			if (A.density)
 				blocked = TRUE
 				break

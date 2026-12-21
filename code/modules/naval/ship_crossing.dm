@@ -1063,7 +1063,7 @@ var/global/list/sea_crossing_marked = list()
 /proc/sea_crossing_hold_ground(turf/L)
 	if (!L || !hull_hold_ground(L))
 		return FALSE
-	for (var/atom/movable/M in L)
+	for (var/atom/movable/M in L) // any storey: her hold is on the level below
 		if (M.loc == L && (istype(M, /obj/covers) || (M.density && M.craft_cargo())))
 			return FALSE
 	return TRUE
@@ -1258,7 +1258,7 @@ var/global/list/sea_crossing_marked = list()
 	for (var/turf/T in turfs)
 		// What stands on a tile first, then its floors and roofs.
 		for (var/pass = 1, pass <= 2, pass++)
-			for (var/atom/movable/M in T)
+			for (var/atom/movable/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 				if ((pass == 2) != (istype(M, /obj/covers) || istype(M, /obj/roof)))
 					continue
 				if (cargo && M.loc == T && sea_crossing_packed_mob(M))
@@ -1605,7 +1605,7 @@ var/global/list/sea_crossing_marked = list()
 		var/list/upper = B.upper_cells(main)
 		decks = main + B.lower_cells(main) + upper + B.top_cells(upper)
 		for (var/turf/T in decks)
-			for (var/mob/living/human/H in T)
+			for (var/mob/living/human/H in T) // any storey: a hull carries everything on her, whatever deck it is on
 				if (H.loc == T)
 					aboard += H
 	return travel_hold_begin(aboard, where, list(src), decks, preserve_pull = TRUE)

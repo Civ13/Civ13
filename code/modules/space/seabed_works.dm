@@ -332,7 +332,7 @@
 	F.oxygen = F.tank_max
 	var/obj/structure/cable/joint = spine[1]
 	joint.rebuild_supply()
-	var/obj/structure/closet/crate/crate = locate() in locate(cx - 1, cy - 1, z)
+	var/obj/structure/closet/crate/crate = storey_locate(/obj/structure/closet/crate, locate(cx - 1, cy - 1, z), C)
 	if (crate)
 		for (var/path_type in list(/obj/item/habitat_sealant, /obj/item/habitat_sealant, /obj/item/stack/cable_coil/yellow, /obj/item/sorbent_cartridge, /obj/item/sorbent_cartridge))
 			new path_type(crate)

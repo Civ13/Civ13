@@ -29,9 +29,11 @@ falling wall, a building's paired floor) is not about the asker's storey either,
 ## The check
 
 `tools/storeys/check_storey_lookups.py` (from civ13-core) flags `locate(type) in X` and
-`for (var/... in X)` when X is a tile: `get_turf()`, `get_step()` and their kin,
-`locate(x, y, z)`, a typed turf variable or field, or `loc` in a mob, structure or machinery proc.
-`tools/storeys/storey-baseline.json` lists the lookups Civ13 already had; it only shrinks.
+`for (... in X)` when X is a tile: `get_turf()`, `get_step()` and their kin,
+`locate(x, y, z)`, a typed turf variable or field (the variable of a loop over tiles included),
+`loc` in a mob, structure or machinery proc, or `M.loc` of one of those.
+`tools/storeys/storey-baseline.json` lists the lookups Civ13 already had; it only shrinks. Its
+`next` part lists what only a newer tool sees: an older check ignores it.
 Settings are in `tools/storeys/storeys.json`.
 
     python3 tools/storeys/check_storey_lookups.py check --dme civ13.dme --config tools/storeys/storeys.json --baseline tools/storeys/storey-baseline.json
@@ -42,7 +44,8 @@ Settings are in `tools/storeys/storeys.json`.
 turf or datum proc is listed for a person, who picks whose storey it means.
 
 The `Storey lookups` workflow (`.github/workflows/storey-lookups.yml`) works like the raw
-reference check (docs/framework/raw-references.md): the base branch's tool and baseline decide, a
+reference check (docs/framework/raw-references.md): the tool and baseline decide as they were
+where the branch forked from or last merged master, a
 fix commit is pushed to branches of this repository when the fixed tree compiles, and anything
 else becomes a review posted by `raw-refs-review.yml`.
 

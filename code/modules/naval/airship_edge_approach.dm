@@ -88,8 +88,9 @@
 	var/datum/craft_body/built/air/B = body()
 	var/list/crew = list()
 	for (var/turf/T in B.cells())
-		for (var/mob/living/human/H in T)
-			crew |= H
+		for (var/mob/living/human/H in T) // any storey: cargo_rides() leaves out what is not aboard
+			if (B.cargo_rides(H))
+				crew |= H
 	if (crew.len > airship_voyage_max_crew())
 		return "too many people are aboard to fly to another land together"
 	var/list/L = craft.sea_approach_load

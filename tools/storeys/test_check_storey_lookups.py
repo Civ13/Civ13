@@ -130,6 +130,49 @@ class StoreyLookupsTest(unittest.TestCase):
         self.assertEqual(text[6], '\tif (locate(src) in get_step(src, 1))')
         self.assertIn('code/beds.dm:7: locate(src) looks for one thing', '\n'.join(out['manual']))
 
+    def test_loop_tiles_plain_loops_and_another_things_loc(self):
+        (self.root / 'code/beds.dm').write_text('''/proc/sweep(turf/start, mob/sleeper/S, obj/item/I)
+	for (var/turf/T in range(1, start))
+		for (var/obj/bed/B in T)
+			B.shake()
+		if (locate(/obj/table) in T)
+			return
+	for (var/obj/T in start.loc)
+		for (var/obj/item/C in T)
+			C.shake()
+	var/mob/M
+	for (M in start)
+		M.wake()
+	if (locate(/obj/bed) in S.loc)
+		return
+	if (locate(/obj/bed) in I.loc)
+		return
+''', encoding='utf-8')
+        scanner = cs.Scanner(self.dme)
+        # T is a tile in the first loop and an object in the second. S stands on its loc, an item may not.
+        self.assertEqual(sorted(l.line for l in scanner.lookups), [3, 5, 11, 13])
+        self.run_tool(['fix', '--new'])
+        text = (self.root / 'code/beds.dm').read_text(encoding='utf-8').split('\n')
+        # The global proc has no storey of its own, but S does.
+        self.assertEqual(text[12], '\tif (storey_locate(/obj/bed, S.loc, S))')
+        self.assertEqual(text[4], '\t\tif (locate(/obj/table) in T)')
+
+    def test_next_lets_a_wider_tool_past_the_older_check(self):
+        counts = cs.Scanner(self.dme).keys()
+        first = sorted(counts)[0]
+        base = self.root / 'base.json'
+        cs.write_baseline(base, {k: v for k, v in counts.items() if k != first})
+        with contextlib.redirect_stdout(io.StringIO()):
+            cs.main(['baseline', '--next', '--dme', str(self.dme), '--baseline', str(self.baseline), '--allowed-baseline', str(base)])
+        data = json.loads(self.baseline.read_text(encoding='utf-8'))
+        self.assertNotIn(first, data['lookups'])
+        self.assertEqual(data['next'], {'tool': cs.TOOL, 'lookups': {first: counts[first]}})
+        # This tool counts them all; an older one leaves "next" out.
+        self.assertEqual(self.run_tool(['check'])[0], 0)
+        data['next']['tool'] = cs.TOOL + 1
+        self.baseline.write_text(json.dumps(data), encoding='utf-8')
+        self.assertNotIn(first, cs.load_baseline(self.baseline))
+
     def write_config(self, config):
         path = self.root / 'storeys.json'
         path.write_text(json.dumps(config), encoding='utf-8')

@@ -49,7 +49,7 @@ class HullRoll(unittest.TestCase):
             "hull_floor_in(T) || craft_at(T)",
             "hull_gun_port(R)",
             "HULL_ROLL_SLIDE_TILES",
-            "L.loc == T && !QDELETED(L) && L.stat != DEAD && !L.buckled && !L.travel_held()",
+            "L.loc == T && !storey_of_own(L) && !QDELETED(L) && L.stat != DEAD && !L.buckled && !L.travel_held()",
             "L.forceMove(destination)",
             "L.Weaken(3)",
             "C.overlays -= wash",

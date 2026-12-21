@@ -61,7 +61,9 @@ jobs:
           set -uo pipefail
           OUT="$RUNNER_TEMP/raw-refs"
           mkdir -p "$OUT/tool"
-          # The base branch's tools, settings and baseline decide; the pull request can't loosen them.
+          # The base branch's tools, settings and baseline decide, as they were where this branch forked
+          # or last merged it; the pull request can't loosen them.
+          BASE_SHA="$(git merge-base "$BASE_SHA" HEAD)" || { echo "::error::no common commit with the base branch"; exit 1; }
           for f in check_refs.py ci_review.py refs.json refs-baseline.json; do
             git show "$BASE_SHA:tools/refs/$f" > "$OUT/tool/$f" 2>/dev/null || cp "tools/refs/$f" "$OUT/tool/$f"
           done

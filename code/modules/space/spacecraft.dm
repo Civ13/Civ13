@@ -212,7 +212,7 @@ var/global/list/spacecraft_helms = list()
 				fault = "her hull is built into another module at [T.x],[T.y]"
 				return
 		for (var/turf/T in C.interior())
-			if (locate(/obj/structure/region_gate) in T)
+			if (storey_locate(/obj/structure/region_gate, T, C))
 				fault = "a gate aboard is fixed where it stands"
 				return
 

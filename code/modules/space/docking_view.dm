@@ -83,8 +83,8 @@
 	if (!T)
 		return "x"
 	var/mine = own && own.contains(T)
-	if (locate(/obj/structure/simple_door/habitat_hatch) in T)
-		if (locate(/obj/structure/docking_port) in T)
+	if (storey_locate_at(/obj/structure/simple_door/habitat_hatch, T, 0))
+		if (storey_locate_at(/obj/structure/docking_port, T, 0))
 			return "D"
 		return mine ? "O" : "h"
 	if (mine)
@@ -95,7 +95,7 @@
 		return "_"
 	if (T.density)
 		return "x"
-	if (locate(/obj/structure/orbit_truss) in T)
+	if (storey_locate_at(/obj/structure/orbit_truss, T, 0))
 		return "t"
 	return " "
 
@@ -225,8 +225,8 @@
 
 // ---------------------------------------------------------------- ships
 
-// Her hatches that open on space, on the helm's deck: list(id, name, turf, way out).
-/// Returns the spacecraft's outer hatches on the helm's deck.
+// Her hatches that open on space, list(id, name, turf, way out, deck).
+/// Returns the spacecraft's outer hatches on every deck.
 /obj/structure/chart_helm/orbit/proc/docking_hatches()
 	var/list/found = list()
 	var/datum/craft/S = helm_craft()
@@ -238,13 +238,13 @@
 			continue
 		for (var/d in cardinal)
 			var/turf/T = get_step(get_step(C, d), d)
-			if (!T || !(locate(/obj/structure/simple_door/habitat_hatch) in T))
+			if (!T || !(storey_locate(/obj/structure/simple_door/habitat_hatch, T, C)))
 				continue
 			var/turf/out = get_step(T, d)
 			// Not space alone: lying hatch to hatch, a port's hatch is beyond it.
 			if (!out || B.contains(out))
 				continue
-			found += list(list("[T.x - x],[T.y - y]", "[C.kind] module, [docking_view_side(d)] hatch", T, d))
+			found += list(list("[T.x - x],[T.y - y][C.storey_fitting ? ",[C.storey_fitting]" : ""]", "[C.kind] module, [docking_view_side(d)] hatch", T, d, C.storey_fitting))
 	return found
 
 // The way out of a port's hatch: away from the one module it is fitted on.
@@ -253,13 +253,13 @@
 /// Returns the direction out of port P's hatch, or 0 when it is no outer hatch.
 /proc/docking_view_port_way(obj/structure/docking_port/P)
 	var/turf/T = P.loc
-	if (!isturf(T) || !(locate(/obj/structure/simple_door/habitat_hatch) in T))
+	if (!isturf(T) || !(storey_locate(/obj/structure/simple_door/habitat_hatch, T, P)))
 		return 0
 	var/way = 0
 	for (var/d in cardinal)
 		var/back = turn(d, 180)
 		var/turf/inside = get_step(get_step(T, back), back)
-		if (inside && (locate(/obj/structure/habitat_core) in inside))
+		if (inside && (storey_locate(/obj/structure/habitat_core, inside, P)))
 			if (way)
 				return 0
 			way = d

@@ -62,6 +62,17 @@ class Proc:
     locals: set = dc_field(default_factory=set)
     args: set = dc_field(default_factory=set)
     types: dict = dc_field(default_factory=dict)  # local or argument name -> declared type path, when typed
+    declared: list = dc_field(default_factory=list)  # (line, name, type path or None) for each local, in order
+
+    def declare(self, line, name, type_path):
+        self.locals.add(name)
+        self.types[name] = type_path
+        self.declared.append((line, name, type_path))
+
+    def type_at(self, name, line):
+        """The type name has on a line: two loops of one proc may each declare their own variable of that name."""
+        before = [t for number, n, t in self.declared if n == name and number <= line]
+        return before[-1] if before else self.types.get(name)
 
 
 def strip_comment(line):
@@ -196,11 +207,9 @@ class Codebase:
                 current_proc.end = number
                 m = re.match(r'var/((?:[\w]+/)*?)(\w+)\s*(?:=|$|\bas\b|\bin\b)', body)
                 if m:
-                    current_proc.locals.add(m.group(2))
-                    current_proc.types[m.group(2)] = declared_type(m.group(1))
-                for m in re.finditer(r'for\s*\(\s*var/((?:[\w]+/)*?)(\w+)', body):
-                    current_proc.locals.add(m.group(2))
-                    current_proc.types[m.group(2)] = declared_type(m.group(1))
+                    current_proc.declare(number, m.group(2), declared_type(m.group(1)))
+                for m in re.finditer(r'for\s*\(\s*var/((?:[\w]+/)*?)(\w+)(?![\w/])', body):
+                    current_proc.declare(number, m.group(2), declared_type(m.group(1)))
                 continue
             context = ''
             context_kind = None

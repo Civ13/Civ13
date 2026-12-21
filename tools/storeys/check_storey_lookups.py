@@ -8,17 +8,22 @@ storey: storey_locate(type, T, who) and storey_contents(T, who).
 
     check_storey_lookups.py scan  --dme game.dme [--config storeys.json]       # counts by folder
     check_storey_lookups.py check --dme game.dme --baseline storey-baseline.json [--allowed-baseline base.json] [--json]
-    check_storey_lookups.py baseline --dme game.dme --baseline storey-baseline.json
+    check_storey_lookups.py baseline --dme game.dme --baseline storey-baseline.json [--next --allowed-baseline base.json]
     check_storey_lookups.py fix   --dme game.dme --baseline storey-baseline.json (--new | --prefix code/x | --file code/x.dm)
 
 A lookup is flagged when it searches a tile: get_turf(), get_step(), locate(x, y, z), a typed turf
-variable, or loc in a proc of a type that stands on a tile (config "loc_is_tile"). Types that belong
+variable (loop variables too), or loc in a proc of a type that stands on a tile, or X.loc with X of
+such a type (config "loc_is_tile"). Types that belong
 to the whole tile (roofs, lighting; config "any_storey_types") are never flagged. A lookup that
 must see every storey (an explosion, deleting a tile) says so with "// any storey" on its line.
 
 fix rewrites lookups in procs of a type that has a storey (config "who_roots") to ask about src's
 storey; anything else is listed for a person. check fails on lookups the baseline doesn't list and
-on baseline entries that are gone (the baseline only shrinks). Game-neutral: it reads only the
+on baseline entries that are gone (the baseline only shrinks).
+
+When a new version of this tool sees more kinds of lookups, raise TOOL and write the ones the base
+branch's tool can't see with "baseline --next": they go under "next", which an older tool ignores,
+so the pull request that brings the tool passes the older check. Game-neutral: it reads only the
 .dme include list and the config.
 """
 import argparse
@@ -34,6 +39,7 @@ for candidate in (HERE, HERE.parent / 'refs'):
         break
 from check_refs import Codebase, strip_comment  # noqa: E402
 
+TOOL = 2  # raise when the tool starts to see lookups it missed before
 DEFAULTS = {
     'locate': 'storey_locate',
     'contents': 'storey_contents',
@@ -46,6 +52,8 @@ MARK = re.compile(r'//\s*any storey\b', re.I)
 TILE_CALL = re.compile(r'^(?:get_turf|get_step|get_step_towards|get_step_away|get_ranged_target_turf)\s*\(')
 LOCATE_IN = re.compile(r'\blocate\s*\((?P<type>[^()]*?)\)\s+in\s+(?P<expr>[\w.]+(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?)')
 FOR_IN = re.compile(r'\bfor\s*\(\s*var/(?:(?P<type>[\w/]+)/)?\w+(?:\s+as\s+[\w|]+)?\s+in\s+(?P<expr>[\w.]+(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?)\s*\)')
+
+FOR_PLAIN = re.compile(r'\bfor\s*\(\s*(?P<var>\w+)\s+in\s+(?P<expr>[\w.]+(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?)\s*\)')
 
 
 def mask_strings(text):
@@ -138,10 +146,13 @@ class Scanner:
                 code = mask_strings(text)
                 for m in LOCATE_IN.finditer(code):
                     looked = m.group('type').strip() or inferred_type(text, m.start())
-                    if self.is_tile(proc, m.group('expr')) and not self.any_storey(looked):
+                    if self.is_tile(proc, m.group('expr'), number) and not self.any_storey(looked):
                         self.lookups.append(Lookup(proc, number, 'locate', m, text))
                 for m in FOR_IN.finditer(code):
-                    if self.is_tile(proc, m.group('expr')) and not self.any_storey(m.group('type')):
+                    if self.is_tile(proc, m.group('expr'), number) and not self.any_storey(m.group('type')):
+                        self.lookups.append(Lookup(proc, number, 'for', m, text))
+                for m in FOR_PLAIN.finditer(code):
+                    if self.is_tile(proc, m.group('expr'), number) and not self.any_storey(proc.type_at(m.group('var'), number)):
                         self.lookups.append(Lookup(proc, number, 'for', m, text))
 
     def any_storey(self, looked):
@@ -153,22 +164,28 @@ class Scanner:
             looked = '/' + looked
         return under(looked, self.config['any_storey_types'])
 
-    def is_tile(self, proc, expr):
+    def is_tile(self, proc, expr, line):
         if expr.endswith('.contents') and expr != '.contents':
-            return self.is_tile(proc, expr[: -len('.contents')])
+            return self.is_tile(proc, expr[: -len('.contents')], line)
         if TILE_CALL.match(expr):
             return True
         if re.fullmatch(r'locate\s*\([^,()]+,[^,()]+,[^,()]+\)', expr):
             return True
         if expr in ('loc', 'src.loc'):
             return under(proc.owner, self.config['loc_is_tile'])
+        if re.fullmatch(r'\w+\.loc', expr):
+            return under(self.type_of(proc, expr[: -len('.loc')], line), self.config['loc_is_tile'])
         if re.fullmatch(r'\w+', expr):
-            declared = proc.types.get(expr)
-            if declared is None and expr not in proc.locals and expr not in proc.args:
-                f = self.code.find_field(proc.owner, expr)
-                declared = f.type if f else None
-            return bool(declared) and under(declared, ['/turf'])
+            return under(self.type_of(proc, expr, line), ['/turf'])
         return False
+
+    def type_of(self, proc, name, line):
+        """The declared type of a local, an argument or a var of the proc's own type, or '' when untyped."""
+        declared = proc.type_at(name, line)
+        if declared is None and name not in proc.locals and name not in proc.args:
+            f = self.code.find_field(proc.owner, name)
+            declared = f.type if f else None
+        return declared or ''
 
     def keys(self):
         out = {}
@@ -185,11 +202,21 @@ def load_baseline(path):
     if not p.exists():
         return {}
     data = json.loads(p.read_text(encoding='utf-8'))
-    return {k: int(v) for k, v in data.get('lookups', {}).items()}
+    counts = {k: int(v) for k, v in data.get('lookups', {}).items()}
+    later = data.get('next', {})
+    if later.get('tool', 0) <= TOOL:
+        for k, v in later.get('lookups', {}).items():
+            counts[k] = counts.get(k, 0) + int(v)
+    return counts
 
 
-def write_baseline(path, counts):
-    data = {'schema': 1, 'lookups': {k: counts[k] for k in sorted(counts) if counts[k] > 0}}
+def write_baseline(path, counts, base=None):
+    """Writes the baseline. With base (what the base branch lists), anything beyond it goes under "next"."""
+    now = counts if base is None else {k: min(v, base.get(k, 0)) for k, v in counts.items()}
+    data = {'schema': 1, 'lookups': {k: now[k] for k in sorted(now) if now[k] > 0}}
+    later = {k: counts[k] - now[k] for k in sorted(counts) if counts[k] > now[k]}
+    if later:
+        data['next'] = {'tool': TOOL, 'lookups': later}
     Path(path).write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
 
 
@@ -227,13 +254,16 @@ def check(scanner, baseline):
 # Fix
 
 def fix(scanner, targets):
-    """Rewrites each target lookup to ask about src's storey. Returns (edits, fixed keys, manual)."""
+    """Rewrites each target lookup to ask about src's storey (X's for a lookup in X.loc). Returns (edits, fixed keys, manual)."""
     config = scanner.config
     edits = {}
     fixed = {}
     manual = []
     for lookup in targets:
-        if not under(lookup.proc.owner, config['who_roots']):
+        # A lookup in X.loc asks about X's storey; any other asks about src's.
+        beside = re.match(r'(\w+)\.loc\b', lookup.match.group('expr'))
+        who = beside.group(1) if beside else 'src'
+        if who == 'src' and not under(lookup.proc.owner, config['who_roots']):
             manual.append(f'{lookup.file}:{lookup.line}: tile lookup in {proc_label(lookup.proc)}, '
                           f'which has no storey of its own; pass whose storey it asks about to {config["locate"]}() '
                           f'or {config["contents"]}(), or mark it "// any storey"')
@@ -255,12 +285,12 @@ def fix(scanner, targets):
             if not wanted.startswith('/'):
                 # locate(src) in T asks whether that very thing is there; a type helper would match any of its kind.
                 manual.append(f'{lookup.file}:{lookup.line}: locate({wanted}) looks for one thing or a type held in a variable; '
-                              f'rewrite it by hand, for example ({wanted} in {config["contents"]}({tile}, src))')
+                              f'rewrite it by hand, for example ({wanted} in {config["contents"]}({tile}, {who}))')
                 continue
-            new = f'{config["locate"]}({wanted}, {tile}, src)'
+            new = f'{config["locate"]}({wanted}, {tile}, {who})'
         else:
             old = lookup.match.group(0)
-            new = old[: old.rindex(expr)] + f'{config["contents"]}({tile}, src)' + old[old.rindex(expr) + len(expr):]
+            new = old[: old.rindex(expr)] + f'{config["contents"]}({tile}, {who})' + old[old.rindex(expr) + len(expr):]
         # Find the lookup in code, not in string text: a string can hold the same words before it.
         at = mask_strings(current).find(old)
         if at < 0 or current[at:at + len(old)] != old:
@@ -303,6 +333,7 @@ def main(argv=None):
     parser.add_argument('--prefix', help='fix every flagged lookup in files under this folder')
     parser.add_argument('--file', action='append', default=[], help='fix every flagged lookup in this file (repeatable)')
     parser.add_argument('--new', action='store_true', help='fix every lookup the baseline does not list')
+    parser.add_argument('--next', action='store_true', help='baseline: list what the base branch does not under "next" (a wider tool)')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
@@ -315,7 +346,9 @@ def main(argv=None):
               f"{result['lookups']} tile lookups ignore storeys ({result['fixable']} fixable) in {result['files']} files")
         return 0
     if args.command == 'baseline':
-        write_baseline(args.baseline, scanner.keys())
+        if args.next and not args.allowed_baseline:
+            parser.error('--next needs --allowed-baseline, the baseline on the base branch')
+        write_baseline(args.baseline, scanner.keys(), load_baseline(args.allowed_baseline) if args.next else None)
         print(f'{len(scanner.lookups)} lookups written to {args.baseline}')
         return 0
     baseline = load_baseline(args.baseline)

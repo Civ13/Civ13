@@ -58,8 +58,8 @@
 		return TRUE
 	if (craft && craft.body && craft.body.contains(T))
 		return TRUE
-	for (var/atom/movable/A in T)
-		if (A.density && !ismob(A))
+	for (var/atom/movable/A in T) // any storey: a building over the water is in the way, but not works under it
+		if (A.density && !ismob(A) && !storey_in_open_water(A))
 			return FALSE
 	return TRUE
 

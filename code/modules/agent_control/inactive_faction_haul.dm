@@ -35,9 +35,8 @@
 		if (T.density || !persistence_character_turf_safe(T, H) || click_route_hazard_turf(T))
 			continue
 		var/count = 0
-		for (var/obj/item/other in T)
-			if (!storey_of(other))
-				count++
+		for (var/obj/item/other in storey_contents_at(T, 0))
+			count++
 		if (count < best)
 			best = count
 			. = T

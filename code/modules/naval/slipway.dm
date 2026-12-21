@@ -234,7 +234,7 @@ var/global/list/slipway_designs = null
 			return "The berth must be open ground, trench or water: [T.name] at [T.x],[T.y] is in the way."
 		if (vessel_at(T))
 			return "A ship lies on the berth."
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: a ship needs open sky over her berth
 			if (M.loc != T || !M.simulated || isliving(M))
 				continue
 			if (istype(M, /obj/structure/slipway_frame))
@@ -519,8 +519,8 @@ var/global/list/slipway_designs = null
 			if (T.density || (istype(T, /turf/floor/trench) && !istype(T, /turf/floor/trench/flooded)))
 				qdel(V)
 				return "[capitalize(T.name)] at [T.x],[T.y] is in the way down the ways."
-			for (var/atom/movable/M in T)
-				if (M.loc == T && M.simulated && M.density)
+			for (var/atom/movable/M in T) // any storey: a building over the water is in the way, but not works under it
+				if (M.loc == T && M.simulated && M.density && !storey_in_open_water(M))
 					qdel(V)
 					return "\The [M] at [T.x],[T.y] is in the way down the ways."
 	place += V
@@ -542,7 +542,7 @@ var/global/list/slipway_designs = null
 	// Everyone and everything loose on the hull goes with her.
 	var/list/riders = list()
 	for (var/turf/T in berth)
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 			if (M.loc != T || QDELETED(M) || !M.simulated)
 				continue
 			if (istype(M, /obj/structure/slipway_frame))
@@ -917,7 +917,7 @@ var/global/list/slipway_designs = null
 	. = ..()
 	if (.)
 		for (var/turf/T in cells())
-			for (var/obj/structure/multiz/M in T)
+			for (var/obj/structure/multiz/M in T) // any storey: a hull carries everything on her, whatever deck it is on
 				M.crushable = FALSE
 				M.find_target()
 
