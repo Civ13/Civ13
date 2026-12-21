@@ -162,9 +162,9 @@
 		D.cover_knower_image = I
 	if (!islist(D.cover_image_clients))
 		D.cover_image_clients = list()
-	if (!(M.client in D.cover_image_clients))
-		D.cover_image_clients += M.client
-		M.client.images += D.cover_knower_image
+	D.cover_image_clients |= M.client
+	// Again for a client whose images were emptied since (a login).
+	M.client.images |= D.cover_knower_image
 
 /// Takes the outline of trapdoor D away from everyone it was shown to.
 /proc/trapdoor_cover_clear_images(obj/structure/D)

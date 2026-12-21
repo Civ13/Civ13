@@ -222,14 +222,14 @@
 	rock_weather_hide()
 	var/turf/here = loc
 	var/storey = loft_floor.storey
-	var/list/size = getviewsize(client.view)
-	var/key = "[here.x],[here.y],[here.z],[storey],[size[1]]x[size[2]]"
+	var/list/half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
+	var/key = "[here.x],[here.y],[here.z],[storey],[half[1]]x[half[2]]"
 	if (key == rock_dark_key && world.time < rock_dark_keyed_at + ROCK_SIGHT_REFRESH)
 		return
 	rock_dark_key = key
 	rock_dark_keyed_at = world.time
-	var/half_x = round(size[1] / 2) + 1
-	var/half_y = round(size[2] / 2) + 1
+	var/half_x = half[1]
+	var/half_y = half[2]
 	var/list/lights = rock_sight_lights(here, storey, max(half_x, half_y) + ROCK_LIGHT_REACH)
 	// Same place, rock and lights as last time: the pictures still stand.
 	// The rock dug near (storey_rock_index.dm), not all over the world: the view and

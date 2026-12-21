@@ -872,7 +872,9 @@ SUITES = {
         'paths': ('tests/probe_support/',)},
     # What each viewer sees of other storeys: blanks for people and ghosts, trees over cellars.
     'storey_sight_filter': {'files': ('tests/storey_sight_filter/test_sources.py',),
-        'paths': ('tests/storey_sight_filter/', 'code/modules/multiz/storey_sight_filter.dm'), 'shared_paths': (
+        'paths': ('tests/storey_sight_filter/', 'code/modules/multiz/storey_sight_filter.dm', 'code/game/mob/login_images.dm'), 'shared_paths': (
+            'code/game/mob/login.dm',
+            'code/game/mob/animations.dm',
             'code/modules/multiz/loft_storeys.dm',
             'code/game/mob/observer/ghost/ghost.dm',
             'code/modules/visibility/root_tree_presenter.dm')},

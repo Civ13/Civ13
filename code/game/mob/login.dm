@@ -52,6 +52,7 @@
 		client.turret_images_shown = null
 		client.vehicle_roof_images_shown = null
 		client.faction_hud_images_shown = null
+		client.login_images_reset()
 		if (s_active)
 			s_active.close(src)
 		client.view = client.default_view()
@@ -69,6 +70,9 @@
 		else
 			client.eye = src
 			client.perspective = MOB_PERSPECTIVE
+
+	// What this body shows its client is drawn again for the one that just came (login_images.dm).
+	login_images_lost()
 
 	client.apply_action_keybindings()
 	// The camera that follows the vessel underfoot, where the map turns it on (naval/sea_view.dm).

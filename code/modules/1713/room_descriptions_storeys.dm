@@ -237,7 +237,7 @@ var/global/list/room_storey_routes = null
 		return
 	var/dir = route[1]
 	route.Cut(1, 2)
-	var/delay = max(1, loft_step_delay())
+	var/delay = max(1, loft_step_delay(FALSE, dir))
 	if (!loft_step(dir, delay) || !route.len)
 		room_storey_routes -= "\ref[src]"
 		return

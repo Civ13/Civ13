@@ -505,9 +505,9 @@
 	if (!C || !H.loft_floor || !isturf(H.loc))
 		return 0
 	var/turf/here = H.loc
-	var/list/size = getviewsize(C.view)
-	var/rx = round(size[1] / 2) + 1
-	var/ry = round(size[2] / 2) + 1
+	var/list/half = loft_sight_half(C.view, C.pixel_x, C.pixel_y)
+	var/rx = half[1]
+	var/ry = half[2]
 	var/list/want = below_deck_blind_offsets(here, rx, ry)
 	var/list/have = H.below_deck_blinds
 	if (!have)

@@ -78,7 +78,7 @@
 	// Up on a loft storey: walk across it or down its stairs, as a player's step does (loft_storeys.dm).
 	if (ishuman(M) && M.loft_floor)
 		var/mob/living/human/loft_walker = M
-		var/loft_delay = loft_walker.loft_step_delay()
+		var/loft_delay = loft_walker.loft_step_delay(FALSE, d)
 		var/loft_moved = loft_walker.loft_step(d, loft_delay)
 		C.next_action = world.time + max(1, loft_delay)
 		return list("moved" = loft_moved ? TRUE : FALSE, "self" = character_state(C))
