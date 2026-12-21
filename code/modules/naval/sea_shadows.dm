@@ -28,10 +28,12 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 // The darkest a mast's shadow gets, under a high sun, and how much of that a low sun's long shadow keeps (as a bush's, sun_shadows.dm).
 #define SUN_MAST_SHADOW_ALPHA 150
 #define SUN_MAST_SHADOW_LOW 0.7
+#define SUN_MAST_SHADOW_FADE 5 // deciseconds a mast's shadow takes to come back after her quarter-turn swing
 
 /obj/structure/vehicleparts/movement/sail
 	var/tmp/obj/effect/sun_tree_shadow/sun_shadow_shown = null
 	var/tmp/atom/movable/sun_shadow_holder = null
+	var/tmp/sun_shadow_swing_until = 0 // world.time her quarter-turn swing is drawn until: the shadow cannot swing with the mast, so none is drawn till then
 	// How high the mast stands over her deck (a crow's nest tops it 8 higher), and how high on it her yard hangs, in pixels.
 	var/sun_mast_height = 48
 	var/sun_yard_height = 36
@@ -62,7 +64,7 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 	sun_mast_casters |= src
 	var/atom/movable/holder = sun_shadow_drawer()
 	var/obj/effect/sun_tree_shadow/want = null
-	if (holder && sun_tree_angles)
+	if (holder && sun_tree_angles && world.time >= sun_shadow_swing_until)
 		want = sun_mast_shadow_image(icon, icon_state, dir, crows_nest ? sun_mast_height + 8 : sun_mast_height, sun_yard_height, sun_tree_angles)
 		// Over a deck (a ship's frames or a built hull's planks) it is drawn above the deck, or the deck covers it.
 		var/turf/at = get_turf(holder)
@@ -80,6 +82,13 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 		holder.vis_contents += want
 		sun_shadow_shown = want
 		sun_shadow_holder = holder
+		// Back after her swing: it fades in rather than lying across her deck all at once. Her lean is redrawn often as she
+		// comes out of the turn, each time with a new shadow: each one carries on the fade from where it has got to, not from nothing.
+		var/faded = sun_shadow_swing_until ? world.time - sun_shadow_swing_until : SUN_MAST_SHADOW_FADE
+		if (faded >= 0 && faded < SUN_MAST_SHADOW_FADE)
+			var/full = want.alpha
+			want.alpha = round(full * faded / SUN_MAST_SHADOW_FADE)
+			animate(want, alpha = full, time = SUN_MAST_SHADOW_FADE - faded)
 	return TRUE
 
 /// Returns the shadow I drawn over a ship's deck frames instead of on the ground under them.
@@ -184,3 +193,4 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 #undef SUN_MAST_DECK_SHADOW_LAYER
 #undef SUN_MAST_SHADOW_ALPHA
 #undef SUN_MAST_SHADOW_LOW
+#undef SUN_MAST_SHADOW_FADE

@@ -6,8 +6,8 @@ using System.Text.Json.Nodes;
 
 namespace Civ13.Launcher.WebPanel;
 
-// One thing the phone may ask for. Target is a region id, "server" (host.json's single server), "group",
-// "bot" or "translator". Arg is only used by "ack" (the manager finding and escalation time, "<id>@<since>").
+// One thing the phone may ask for. Target is a region id, "server" (host.json's single server), "all" (every
+// region of the group), "group", "bot" or "translator". Arg is only used by "ack" (the manager finding and escalation time, "<id>@<since>").
 public sealed record PanelAction(string Id, string Label, string Target, string? Arg = null, bool Caution = false) {
     public JsonObject ToJson() => new() { ["id"] = Id, ["label"] = Label, ["target"] = Target, ["arg"] = Arg, ["caution"] = Caution };
 }
@@ -15,28 +15,46 @@ public sealed record PanelAction(string Id, string Label, string Target, string?
 // What the phone can do (Val 2026-12-06: everyday actions from the phone; destructive ones stay on the desktop).
 // Phone: start, save and stop, save and restart, save-update-restart with the players' countdown, sleep, wake,
 // update while down, build the update now, clear a travel hold, acknowledge a manager escalation, restart the host
-// service (worlds keep running), the bot's start/stop/restart and the chat translator's start/stop.
+// service (worlds keep running), the bot's start/stop/restart and the chat translator's start/stop. For every region
+// at once (Val 2026-12-20, the Host tab's All regions row): run the daily maintenance now, start the stopped regions,
+// build the update beside every region, update the offline regions, match the gateway's build, and pause or resume
+// the manager's automatic fixes. None of these kicks anyone without the players' countdown.
 // Desktop only, never offered or accepted here: kill, force restart, update without saving, fresh world, whole-group
-// fresh world, epoch, config apply, unlock and force unlock, region setup, skipping the players' countdown, and
-// force-stopping regions that did not save during an update.
+// fresh world, epoch, config apply, unlock and force unlock, region setup, skipping the players' countdown,
+// force-stopping regions that did not save during an update, and stopping, restarting or deploying every region at
+// once (that takes the Gateway down outside its hour; the daily maintenance is the phone's way to update everything).
 // The Gateway (Val's rule: it stays on 1714 and is only taken down in the 3 AM ET maintenance hour) can be started
 // or woken any time, but stopped, restarted, updated or put to sleep from the phone only from 03:00 to 03:59 ET.
 public static class PanelCatalog {
     public static readonly string[] RegionActions = ["start", "stop", "restart", "deploy", "freeze", "thaw", "update", "stage", "clear-travel-hold"];
     public static readonly string[] GatewayQuiet = ["start", "thaw", "clear-travel-hold"];
     public static readonly string[] ServerActions = ["start", "stop", "restart", "update"];
+    public static readonly string[] AllActions = ["maintenance", "start", "stage", "update-offline", "match-mainland"];
 
     public static string Label(string id) => id switch {
         "start" => "Start", "stop" => "Save and stop", "restart" => "Save and restart", "deploy" => "Save, update and restart",
         "freeze" => "Sleep", "thaw" => "Wake", "update" => "Update while down", "stage" => "Build update now",
         "clear-travel-hold" => "Clear travel hold", "ack" => "Acknowledge", "restart-host" => "Restart host service",
         "bot-start" => "Start bot", "bot-stop" => "Stop bot", "bot-restart" => "Restart bot",
-        "translator-start" => "Start translator", "translator-stop" => "Stop translator", _ => id,
+        "translator-start" => "Start translator", "translator-stop" => "Stop translator",
+        "maintenance" => "Run daily maintenance now", "update-offline" => "Update offline regions", "match-mainland" => "Match gateway build",
+        "manager-pause" => "Pause automatic fixes", "manager-resume" => "Resume automatic fixes", _ => id,
     };
 
-    public static bool Caution(string id) => id is "stop" or "restart" or "deploy" or "bot-stop" or "bot-restart" or "restart-host";
+    public static bool Caution(string id) => id is "stop" or "restart" or "deploy" or "bot-stop" or "bot-restart" or "restart-host" or "maintenance" or "match-mainland";
 
-    public static string Question(PanelAction action, string targetName) => action.Id switch {
+    // Labels for the All regions row, where the region words differ from one region's.
+    public static string AllLabel(string id) => id switch {
+        "start" => "Start stopped regions", "stage" => "Build update everywhere", _ => Label(id),
+    };
+
+    public static string Question(PanelAction action, string targetName) => (action.Id, action.Target) switch {
+        ("start", "all") => "Start every stopped region? Running and asleep regions are left as they are.",
+        ("stage", "all") => "Build the latest update beside every region while the worlds keep running? Nobody is kicked.",
+        _ => QuestionFor(action, targetName),
+    };
+
+    private static string QuestionFor(PanelAction action, string targetName) => action.Id switch {
         "start" => $"Start {targetName}?",
         "stop" => $"Save {targetName}, then stop it? Players there are kicked until it starts again.",
         "restart" => $"Save {targetName}, then restart it on the build it has? Players there are kicked until it is back.",
@@ -53,6 +71,11 @@ public static class PanelCatalog {
         "bot-restart" => "Restart Civilizationbot? Discord commands pause for a moment.",
         "translator-start" => "Start the chat translator?",
         "translator-stop" => "Stop the chat translator? Chat stays untranslated until it starts again.",
+        "maintenance" => "Run the daily maintenance now? The latest master is prepared in the background while everyone keeps playing; if it cannot be prepared for any region, nothing changes anywhere. Players in every occupied region then see the same countdown, and each running region saves and switches over, one after another. Asleep and stopped regions get the update without being started. The gateway stays on its port.",
+        "update-offline" => "Update every region that is not running, so each is ready when it starts? Running regions are left alone and nobody is kicked.",
+        "match-mainland" => "Bring the other regions up to the exact build the gateway runs now? The gateway keeps running. If a region is newer or cannot be checked, nothing changes. Occupied regions get the players' countdown before switching; stopped regions update without being started.",
+        "manager-pause" => "Pause the manager's automatic fixes? Status checks continue; nothing is fixed on its own until you resume.",
+        "manager-resume" => "Resume the manager's automatic fixes?",
         _ => action.Label + "?",
     };
 
@@ -171,7 +194,7 @@ public sealed record PanelRunners(Func<ProcessStartInfo, (int Exit, string Outpu
 
 // The panel's backend: the board with each card's actions, confirmations (60 seconds, one per phone, bound to the
 // phone and the exact action) and the dispatch of a confirmed action through the host scripts in the background.
-public sealed class PanelBackend : IPanelBackend {
+public sealed class PanelBackend : IPanelBackend, IPanelOperator {
     public static readonly TimeSpan ConfirmFor = TimeSpan.FromSeconds(60);
     private readonly HostProfile host;
     private readonly PanelBoard board;
@@ -183,18 +206,30 @@ public sealed class PanelBackend : IPanelBackend {
     private readonly Dictionary<string, (string Token, PanelAction Action, DateTimeOffset Expires)> pending = [];
     private readonly HashSet<string> busy = [];
     private readonly List<Task> running = [];
+    private readonly PanelOperator operatorPage;
 
-    public PanelBackend(HostProfile host, string stateDir, PanelRunners? runners = null, Func<DateTimeOffset>? clock = null, TextWriter? log = null) {
+    public PanelBackend(HostProfile host, string stateDir, PanelRunners? runners = null, Func<DateTimeOffset>? clock = null, TextWriter? log = null,
+            OperatorTransport? operatorTransport = null) {
         this.host = host;
         this.runners = runners ?? PanelRunners.System;
         now = clock ?? (() => DateTimeOffset.UtcNow);
         this.log = log;
         receipts = new PanelReceipts(stateDir);
         board = new PanelBoard(host, this.runners, now);
+        operatorPage = new PanelOperator(host, operatorTransport, now, log);
         receipts.MarkInterrupted(now());
     }
 
     public PanelBoard Board => board;
+
+    public PanelOperator OperatorPage => operatorPage;
+
+    // The operator page: {"read": false} lists the regions; otherwise one read (PanelOperator.Read).
+    public Task<PanelResponse> Operator(PanelDevice device, JsonObject body) {
+        if (!device.Operator) return Task.FromResult(PanelResponse.Error(403, "This phone does not have the operator page. Turn it on in the launcher on the PC."));
+        if (body["action"] is null) return Task.FromResult(PanelResponse.Json(200, operatorPage.RegionList()));
+        return operatorPage.Read(device, body);
+    }
 
     // Waits for every dispatched action (tests).
     public Task Idle() { lock (gate) return Task.WhenAll(running.ToArray()); }
@@ -212,16 +247,36 @@ public sealed class PanelBackend : IPanelBackend {
         return json;
     }
 
-    // The rows beside the regions: the host service, the bot and the chat translator.
+    // The rows beside the regions: every region at once, the host service, the bot and the chat translator.
     private IEnumerable<JsonObject> Extras(PanelSnapshot snapshot) {
-        if (host.Control?.Group != null)
-            yield return Extra("group", "Host service", "The service that runs the regions' scripts.", null, [new("restart-host", PanelCatalog.Label("restart-host"), "group", null, true)]);
+        if (host.Control?.Group != null && snapshot.Cards.Count > 0)
+            yield return Extra("all", "All regions", snapshot.Maintenance?.Text ?? "", null, [.. AllRegions(snapshot.Maintenance)]);
+        if (host.Control?.Group is { } group) {
+            List<PanelAction> service = [new("restart-host", PanelCatalog.Label("restart-host"), "group", null, true)];
+            if (ManagerDir() != null) service.AddRange([Act("manager-pause", "group"), Act("manager-resume", "group")]);
+            yield return Extra("group", "Host service", "The service that runs the regions' scripts.", null, service);
+        }
         if (snapshot.Bot is { } bot)
             yield return Extra("bot", "Civilizationbot", bot.Text, bot.Running, bot.Running is true ? [Act("bot-restart", "bot"), Act("bot-stop", "bot")]
                 : bot.Running is false ? [Act("bot-start", "bot")] : []);
         if (snapshot.Translator is { } translator)
             yield return Extra("translator", "Chat translator", translator.Text, translator.Running, translator.Running is true ? [Act("translator-stop", "translator")]
                 : translator.Running is false ? [Act("translator-start", "translator")] : []);
+    }
+
+    // Daily maintenance and the gateway match only when the group saves and neither is already running.
+    private static IEnumerable<PanelAction> AllRegions(MaintenanceState? maintenance) {
+        foreach (var id in PanelCatalog.AllActions) {
+            if (id is "maintenance" or "match-mainland" && maintenance is not { Persistent: true, Running: false }) continue;
+            yield return new PanelAction(id, PanelCatalog.AllLabel(id), "all", null, PanelCatalog.Caution(id));
+        }
+    }
+
+    // The manager's state folder, or null when automatic fixes are not set up for this host.
+    private string? ManagerDir() {
+        if (host.Control is not { Group: not null } control) return null;
+        try { return ManagerPaths.StateDir(control); }
+        catch (Exception e) when (e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException) { return null; }
     }
 
     private static PanelAction Act(string id, string target) => new(id, PanelCatalog.Label(id), target, null, PanelCatalog.Caution(id));
@@ -258,7 +313,7 @@ public sealed class PanelBackend : IPanelBackend {
             var action = mine.Action;
             // One phone action at a time per target, and one deploy or host-service restart at a time for the group.
             // A busy answer keeps the confirmation, so the same tap can be sent again once the other action ends.
-            string[] lanes = action.Id is "deploy" or "restart-host" ? [action.Target, "group-script"] : [action.Target];
+            string[] lanes = action.Id is "deploy" or "restart-host" || action.Target == "all" ? [action.Target, "group-script"] : [action.Target];
             if (lanes.Any(busy.Contains))
                 return PanelResponse.Error(409, "Something sent from the phone is still running for it. Wait for it to finish.");
             pending.Remove(device.Id);
@@ -314,7 +369,13 @@ public sealed class PanelBackend : IPanelBackend {
                 return (exit == 0 ? "done" : "failed", exit == 0 ? "Host service restarted; the worlds kept running." : $"Restart host service stopped with exit code {exit}. Check the PC.");
             }
             case "deploy": return Deploy(control!, action.Target, progress);
+            case "manager-pause" or "manager-resume": {
+                var dir = ManagerDir() ?? throw new InvalidOperationException("Automatic fixes are not set up for this host.");
+                runners.Manager(dir, action.Id[8..], null, null, null);
+                return ("done", action.Id == "manager-pause" ? "Automatic fixes paused; status checks continue." : "Automatic fixes resumed.");
+            }
         }
+        if (action.Target == "all") return From(LocalHosting.RunGroup(control!, action.Id, runners.Captured));
         if (action.Target == "server") return From(LocalHosting.RunControl(control!, action.Id, runners.Captured));
         return From(LocalHosting.RunGroup(control!, action.Id, runners.Captured, action.Target));
     }
@@ -351,7 +412,7 @@ public sealed class PanelBackend : IPanelBackend {
     }
 
     private static string NameOf(PanelSnapshot snapshot, string target) => target switch {
-        "group" => "the host service", "bot" => "Civilizationbot", "translator" => "the chat translator",
+        "group" => "the host service", "all" => "every region", "bot" => "Civilizationbot", "translator" => "the chat translator",
         _ => snapshot.Cards.FirstOrDefault(card => card.Id == target)?.Name ?? target,
     };
 

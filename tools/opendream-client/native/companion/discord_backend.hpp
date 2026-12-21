@@ -1,8 +1,10 @@
 #pragma once
+#include "discord_abi.hpp"
 #include "peer.hpp"
 #include <memory>
 namespace civ13::social {
-// SDK headers and binaries are external inputs. Construction itself is inert.
+// Calls the SDK through discord_api(); start() fails without a complete table.
+// Construction itself is inert.
 class DiscordBackend final : public Backend {
 public:
   DiscordBackend();

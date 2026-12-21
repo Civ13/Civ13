@@ -36,9 +36,14 @@ public static class PanelStatus {
 
 public sealed record ExtraState(bool? Running, string Text);
 
+// The group's daily maintenance from its status: the line the Host tab shows, whether a run (or a gateway-build
+// match) is under way, and whether the group saves at all (a TDM group updates between rounds instead).
+public sealed record MaintenanceState(string Text, bool Running, bool Persistent);
+
 // One read of the board: the projected JSON, the cards it came from (for the actions), the Gateway regions
-// (status kind GATEWAY), and the bot's and translator's state when they are configured.
-public sealed record PanelSnapshot(JsonObject Json, IReadOnlyList<RegionCard> Cards, IReadOnlySet<string> Gateways, ExtraState? Bot, ExtraState? Translator);
+// (status kind GATEWAY), the bot's and translator's state when they are configured, and the group's daily maintenance.
+public sealed record PanelSnapshot(JsonObject Json, IReadOnlyList<RegionCard> Cards, IReadOnlySet<string> Gateways, ExtraState? Bot, ExtraState? Translator,
+        MaintenanceState? Maintenance = null);
 
 // Reads the board for the panel, at most once per StatusEvery however many phones ask, and the slower update check
 // (a git fetch) at most once per CheckEvery, in the background. The host's own status snapshot is used when fresh.
@@ -84,6 +89,7 @@ public sealed class PanelBoard(HostProfile host, PanelRunners runners, Func<Date
         StartCheck(control);
         var cards = new List<RegionCard>();
         var gateways = new HashSet<string>();
+        MaintenanceState? maintenance = null;
         string? problem = null;
         DateTimeOffset? checkedAt = null;
         try {
@@ -96,6 +102,7 @@ public sealed class PanelBoard(HostProfile host, PanelRunners runners, Func<Date
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { }
                     cards.AddRange(HostBoard.Regions(output, behind, mainland));
                     gateways = Gateways(output);
+                    maintenance = Maintenance(output);
                     checkedAt = sampled ?? now();
                 } else problem = answer.Message;
             } else {
@@ -114,7 +121,7 @@ public sealed class PanelBoard(HostProfile host, PanelRunners runners, Func<Date
                 other = lines;
             } catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { }
         }
-        return new PanelSnapshot(PanelStatus.Project(cards, other, checkedAt, problem), cards, gateways, BotState(), TranslatorState(control));
+        return new PanelSnapshot(PanelStatus.Project(cards, other, checkedAt, problem), cards, gateways, BotState(), TranslatorState(control), maintenance);
     }
 
     private ExtraState? BotState() {
@@ -152,6 +159,18 @@ public sealed class PanelBoard(HostProfile host, PanelRunners runners, Func<Date
                     if (entry is JsonObject row && row["kind"] is JsonValue kind && kind.TryGetValue<string>(out var text) && text == "GATEWAY") found.Add(id);
         } catch (JsonException) { }
         return found;
+    }
+
+    // The status answer's "maintenance" (daily_maintenance.py status), or null when the host sends none.
+    public static MaintenanceState? Maintenance(string output) {
+        var line = output.Split('\n').Select(text => text.Trim()).LastOrDefault(text => text.StartsWith('{'));
+        if (line == null) return null;
+        try {
+            using var document = JsonDocument.Parse(line);
+            if (!document.RootElement.TryGetProperty("maintenance", out var daily) || daily.ValueKind != JsonValueKind.Object) return null;
+            static bool Flag(JsonElement json, string name) => json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+            return new MaintenanceState(LocalHosting.DescribeMaintenance(daily), Flag(daily, "running"), Flag(daily, "persistent"));
+        } catch (JsonException) { return null; }
     }
 
     private void StartCheck(HostControl control) {

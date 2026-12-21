@@ -1,8 +1,6 @@
-// Original in-memory C ABI stand-in. Compile with an external official
-// cdiscord.h; no vendor implementation or DLL is linked, loaded or
-// redistributed.
+// Original in-memory C ABI stand-in, handed to the backend as its function
+// table. No vendor header, implementation or DLL is used.
 #include "../discord_backend.hpp"
-#include <cdiscord.h>
 #include <iostream>
 #include <source_location>
 #include <stdexcept>
@@ -181,8 +179,30 @@ void Discord_RunCallbacks() {
   }
 }
 }
+const DiscordApi fakes = [] {
+  DiscordApi table;
+#define CIV13_FAKE(name, ret, params) table.name = &Discord_##name;
+  CIV13_DISCORD_FUNCTIONS(CIV13_FAKE)
+#undef CIV13_FAKE
+  return table;
+}();
 int main() {
   try {
+    {
+      // No table (the SDK DLL was not found) or an incomplete one: start fails
+      // and touches nothing, so the launcher falls back to its RPC presence.
+      check(discord_api() == nullptr);
+      DiscordBackend missing;
+      check(!missing.start(42));
+      DiscordApi partial = fakes;
+      partial.ActivitySecrets_SetJoin = nullptr;
+      check(!partial.complete() && fakes.complete());
+      set_discord_api(&partial);
+      check(!missing.start(42));
+      check(clients == 0);
+      set_discord_api(&fakes);
+      check(discord_api() == &fakes);
+    }
     {
       DiscordBackend sdk;
       check(clients == 0);

@@ -25,6 +25,8 @@
 	var/tmp/human_tile_slide_time = 0
 	var/tmp/human_tile_slide_dx = 0
 	var/tmp/human_tile_slide_dy = 0
+	// The tile the slide ends on: a redraw after the body has left it is not this slide's.
+	var/tmp/turf/human_tile_slide_turf
 	var/tmp/human_tile_follow_loop = FALSE
 	// Probe switch: TRUE skips the per-tick camera redraw (the old one-shot camera slide).
 	var/tmp/human_tile_follow_oneshot = FALSE
@@ -199,7 +201,9 @@
 	// in Dream Seeker 516.1693 with tests/human_subtile/glide_probe).
 	pixel_w = draw_x
 	pixel_z = draw_y
-	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	// A craft's turn drawing the body round with her is not cut off (craft/turn_swing.dm).
+	var/flags = own_step_animate_flags()
+	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = flags)
 	// A ridden mount was just moved to the rider's exact spot by
 	// human_subtile_mount_follow. Drawn raw, it jumped each server tick while
 	// the rider glided, and shifted 0-7px against the rider in a sawtooth
@@ -214,7 +218,7 @@
 	if (C && C.eye == src && !shakecamera)
 		C.pixel_w = draw_x
 		C.pixel_z = draw_y
-		animate(C, pixel_w = 0, pixel_z = 0, time = time)
+		animate(C, pixel_w = 0, pixel_z = 0, time = time, flags = flags)
 
 // A whole-tile step drawn as a slide, for bodies with no client (agent and
 // NPC walking). Dream Seeker 516.1693 does not glide whole-tile steps at all
@@ -229,6 +233,7 @@
 		return
 	human_tile_slide_owned = FALSE
 	human_tile_slide_start = null
+	human_tile_slide_turf = null
 	if (animate_movement == NO_STEPS)
 		animate_movement = human_tile_slide_previous_movement
 
@@ -273,18 +278,44 @@
 	time += HUMAN_TILE_SLIDE_BUFFER * world.tick_lag
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
-	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
 	// The following camera's redraw (human_tile_follow_resync) reads the same slide.
 	human_tile_slide_start = world.time
 	human_tile_slide_start_tod = world.timeofday
 	human_tile_slide_time = time
 	human_tile_slide_dx = -lag_x
 	human_tile_slide_dy = -lag_y
+	human_tile_slide_turf = loc
 	// A camera following this body (spectators, admins, film cameras) moves a
 	// whole tile per step; slide it with the body so the body stays centred.
 	if (human_tile_follow_resync() && !human_tile_follow_loop && !human_tile_follow_oneshot)
 		human_tile_follow_loop = TRUE
 		human_tile_follow_run()
+
+// A redraw of the body part way through a step (the water mask and its
+// KEEP_TOGETHER group put on or taken off as a walker wades in or out, then
+// every overlay drawn again) left Dream Seeker drawing the body at its real
+// spot, while the server still counted the slide as running: walkers jumped up
+// to two tiles ahead on stream tiles, then back on the next step (all modes
+// video, 2026-12-20, master 053f4b19). Starting the rest of the slide again
+// from where it has got to puts the body back on its glide. Wading in or out
+// also redraws inside Move(), after the body is on the new tile but before
+// agent_walk_step starts that step's slide: the last step's slide drawn there
+// put the body a tile ahead for a few frames (all modes video, master
+// b1d8e2ed), so a body no longer on the slide's tile waits for its new slide.
+/// Restarts the rest of this clientless body's step slide from where it has got to, after a redraw.
+/mob/living/human/proc/human_tile_slide_redraw()
+	if (client || !human_tile_slide_owned || !isnum(human_tile_slide_start) || human_tile_slide_time <= 0)
+		return
+	if (loc != human_tile_slide_turf)
+		return
+	var/left_time = human_tile_slide_time - slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)
+	if (left_time <= 0)
+		return
+	var/left = left_time / human_tile_slide_time
+	pixel_w = round(-human_tile_slide_dx * left, 0.01)
+	pixel_z = round(-human_tile_slide_dy * left, 0.01)
+	animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())
 
 /// The clients whose camera follows this clientless body.
 /mob/living/human/proc/human_tile_followers()
@@ -505,6 +536,16 @@
 		process_static_roofs()
 	update_directional_cover()
 	return TRUE
+
+/// Like human_subtile_ll(), but on a deck carried at an offset (a ship or hull under way) the offsets are measured from her tile grid, not the world's: a step there ends where her planks line up, so walking fore or aft covers a whole plank whichever way she carries them.
+/mob/living/human/proc/human_subtile_deck_ll()
+	var/list/ll = human_subtile_ll()
+	var/list/place = vehicle_offset_deck_place(src)
+	var/datum/vehicle_offset/O = place ? place[1] : null
+	if (O && (O.ox || O.oy))
+		ll[3] = ((ll[3] - O.ox) % 32 + 32) % 32
+		ll[4] = ((ll[4] - O.oy) % 32 + 32) % 32
+	return ll
 
 // The body's position as BYOND's own lower-left filing: list(tile x, tile y,
 // offset x, offset y) with offsets 0-31. Pixel arithmetic that walks to the
@@ -1338,7 +1379,7 @@
 // Share of a whole tile left before each moving axis reaches its alignment.
 /// Returns the fraction of a tile left to travel before this mob is aligned in direction.
 /mob/living/human/proc/human_subtile_remaining_fraction(direction)
-	var/list/ll = human_subtile_ll()
+	var/list/ll = human_subtile_deck_ll()
 	var/lx = ll[3]
 	var/ly = ll[4]
 	var/remaining_x = (direction & EAST) ? 32 - lx : (direction & WEST) ? (lx ? lx : 32) : 0
@@ -1446,7 +1487,7 @@
 	// At an interrupted offset, stop each moving axis at its next alignment.
 	// This consumes the same admitted costs/cooldown, and every pixel still
 	// uses native collision. A reverse input can therefore escape a 2px offset.
-	var/list/start_ll = actor.human_subtile_ll()
+	var/list/start_ll = actor.human_subtile_deck_ll()
 	var/remaining_x = (direction & EAST) ? 32 - start_ll[3] : (direction & WEST) ? (start_ll[3] ? start_ll[3] : 32) : 0
 	var/remaining_y = (direction & NORTH) ? 32 - start_ll[4] : (direction & SOUTH) ? (start_ll[4] ? start_ll[4] : 32) : 0
 	if (fine_step == FINE_STEP_NUDGE)
@@ -1485,7 +1526,7 @@
 			tap_finishing = TRUE
 			// Before the first pulse the tap still owes the whole tile.
 			if (((direction & (EAST | WEST)) && remaining_x < 32) || ((direction & (NORTH | SOUTH)) && remaining_y < 32))
-				var/list/tap_ll = actor.human_subtile_ll()
+				var/list/tap_ll = actor.human_subtile_deck_ll()
 				if (direction & EAST)
 					remaining_x = min(remaining_x, tap_ll[3] ? 32 - tap_ll[3] : 0)
 				else if (direction & WEST)
@@ -1598,6 +1639,9 @@
 			expected = after
 			if (HUMAN_SUBTILE_SMOOTH_DRAW)
 				actor.human_subtile_smooth_pulse(actual_x, actual_y, duration / pulse_count)
+			// On a deck drawn leaning, the lean follows where the step took the body (craft/vehicle_free_steer_frame.dm).
+			if (actual_x || actual_y)
+				vehicle_tilt_follow(actor)
 			if (actor.human_subtile_save_request)
 				actor.human_subtile_save_request.acknowledge(actor, src)
 			if (total_distance > 0)

@@ -95,6 +95,7 @@ public sealed class PanelHost : IDisposable {
 
     public IReadOnlyList<PanelDevice> Devices() => PanelDevices.List(StateDir);
     public bool Revoke(string id) => PanelDevices.Revoke(StateDir, id);
+    public bool SetOperator(string id, bool on) => PanelDevices.SetOperator(StateDir, id, on);
 
     // The firewall rule the operator runs once from an administrator prompt.
     public string? FirewallCommand => Settings?.FirewallCommand;

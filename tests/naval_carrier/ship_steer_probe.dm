@@ -112,6 +112,59 @@ var/naval_runtime_error = FALSE
 	var/list/deck_to = steer_px(under)
 	var/across = (sailor_to[1] - sailor_from[1]) - (deck_to[1] - deck_from[1])
 	naval_check(walked && across == world.icon_size && sailor.step_y, "under way a sailor walks a tile across her deck ([across] px, offset [sailor.step_y], walked [walked], at [sailor.x],[sailor.y] from [S.x],[S.y], ox [S.offset_mover ? S.offset_mover.oy : null])")
+	// Fore and aft along her moving deck a step covers a whole plank: it ends where her planks line up, not where the world's tiles do.
+	var/list/along = list()
+	for (var/wd in list(SOUTH, NORTH))
+		naval_sailing = TRUE
+		spawn(0)
+			while (naval_sailing)
+				steer_sail(S, 1)
+				sleep(world.tick_lag)
+		var/list/walker_from = steer_px(sailor)
+		var/list/plank_from = steer_px(under)
+		sailor.human_subtile_travel(get_step(sailor, wd), wd, world.time + 4)
+		naval_sailing = FALSE
+		var/list/walker_to = steer_px(sailor)
+		var/list/plank_to = steer_px(under)
+		along += (walker_to[2] - walker_from[2]) - (plank_to[2] - plank_from[2])
+	naval_check(along[1] == -world.icon_size && along[2] == world.icon_size, "under way a step aft and a step fore each cover a whole plank of her deck ([along[1]] aft, [along[2]] fore)")
+	// On her deck drawn leaning, a sailor's own drawn offset follows her lean from where their step took them, so they walk along her planks.
+	var/had_tilt = S.steer_tilt
+	var/list/had_drawn = S.steer_drawn
+	var/list/had_set = S.steer_drawn_set
+	var/had_swing = S.steer_swing_until
+	var/had_px = sailor.pixel_x
+	var/had_py = sailor.pixel_y
+	S.steer_tilt = 10
+	S.steer_drawn = list()
+	S.steer_drawn[sailor] = list(0, 0)
+	S.steer_drawn_set = list()
+	S.steer_swing_until = 0
+	sailor.pixel_x = 0
+	sailor.pixel_y = 0
+	vehicle_tilt_follow(sailor)
+	var/mx = 0
+	var/my = 0
+	var/frames_n = 0
+	for (var/obj/structure/vehicleparts/frame/F in S.components)
+		if (F.axis == S && isturf(F.loc))
+			mx += F.x * world.icon_size + F.step_x
+			my += F.y * world.icon_size + F.step_y
+			frames_n++
+	mx /= max(1, frames_n)
+	my /= max(1, frames_n)
+	var/fx = sailor.x * world.icon_size + sailor.step_x - mx
+	var/fy = sailor.y * world.icon_size + sailor.step_y - my
+	var/want_x = round(fx * cos(10) + fy * sin(10) - fx, 1)
+	var/want_y = round(-fx * sin(10) + fy * cos(10) - fy, 1)
+	var/list/follow_drawn = S.steer_drawn[sailor]
+	naval_check((want_x || want_y) && sailor.pixel_x == want_x && sailor.pixel_y == want_y && follow_drawn[1] == want_x, "a sailor's drawn offset follows her lean from where they stand ([sailor.pixel_x],[sailor.pixel_y] against [want_x],[want_y])")
+	S.steer_tilt = had_tilt
+	S.steer_drawn = had_drawn
+	S.steer_drawn_set = had_set
+	S.steer_swing_until = had_swing
+	sailor.pixel_x = had_px
+	sailor.pixel_y = had_py
 	// Standing still on her moving deck is standing still: a navigator's wait is not cut short by the deck carrying them.
 	var/list/deck_place = vehicle_offset_deck_place(sailor)
 	var/list/carried_from = steer_px(sailor)
@@ -131,6 +184,18 @@ var/naval_runtime_error = FALSE
 	naval_sailing = FALSE
 	var/list/wait_to = steer_px(sailor)
 	naval_check(waited && (wait_to[1] != wait_from[1] || wait_to[2] != wait_from[2]), "a navigator's wait finishes on her moving deck ([waited], carried [wait_to[1] - wait_from[1]],[wait_to[2] - wait_from[2]] px)")
+	// A step on her deck is a step on planks: the deep water under her frames costs no wade or swim.
+	var/obj/structure/vehicleparts/frame/deck_frame = locate(/obj/structure/vehicleparts/frame/ship) in S.components
+	var/turf/floor/deck_turf = deck_frame ? get_turf(deck_frame) : null
+	var/turf/floor/open_sea = locate(S.x + 8, S.y, S.z)
+	var/deck_cost = deck_turf ? sailor.water_step_delay(deck_turf) : null
+	var/sea_cost = istype(open_sea, /turf/floor/beach/water) && !open_sea.iscovered() ? sailor.water_step_delay(open_sea) : null
+	// A swimmer beside a little boat is still swimming.
+	var/obj/structure/vehicle/boat/skiff = new(open_sea)
+	var/beside_boat = sailor.water_step_delay(open_sea)
+	qdel(skiff)
+	naval_check(beside_boat == sea_cost, "a swimmer sharing water with a boat still pays the swim ([beside_boat])")
+	naval_check(deck_turf && deck_turf.iscovered() && deck_cost == 0 && sea_cost > 0, "a step on her deck costs no swim, while the open sea beside her does ([deck_cost] on deck, [sea_cost] in the sea, [deck_turf ? deck_turf.type : null])")
 	qdel(sailor)
 
 	// ---- The rudder ----
@@ -234,6 +299,21 @@ var/naval_runtime_error = FALSE
 		masts_seen++
 		if (!isnull(turn_swing_uprights[M]))
 			masts_kept++
+	// Her mast's sun shadow cannot swing with the mast: none is drawn until the swing ends, even when her lean is redrawn meanwhile.
+	var/had_sun = sun_tree_angles
+	sun_tree_angles = list(90, 20)
+	var/shadows_mid = 0
+	for (var/obj/structure/vehicleparts/movement/sail/SM in S.masts)
+		vehicle_tilt_turned(SM)
+		if (SM.sun_shadow_shown)
+			shadows_mid++
+	var/swing_wait = 0
+	for (var/obj/structure/vehicleparts/movement/sail/SM in S.masts)
+		swing_wait = max(swing_wait, SM.sun_shadow_swing_until - world.time)
+	sun_tree_angles = had_sun
+	naval_check(masts_seen && !shadows_mid && swing_wait > 0, "no mast shadow is drawn turning with the mast while she swings ([shadows_mid] shown, held [swing_wait] ds)")
+	// A step he takes while she swings him round is drawn alongside the swing: replacing it would show him at once where the turn left him, tiles from where he is drawn.
+	naval_check(lookout.own_step_animate_flags() == ANIMATION_PARALLEL && lookout.craft_drawn_until > world.time, "a lookout's own step drawing runs alongside her swing instead of cutting it off ([lookout.own_step_animate_flags()], [lookout.craft_drawn_until - world.time] ds left)")
 	naval_check(masts_seen && !masts_kept, "on a view turning with her, her mast turns with her floor and is not held upright ([masts_kept] of [masts_seen] held)")
 	turn_swing_uprights = null
 	map.camera_alignment = had_alignment
@@ -340,6 +420,9 @@ var/naval_runtime_error = FALSE
 	OpenPort("none")
 	try
 		GLOB.all_observable_events = list()
+		GLOB.global_listen_count = list()
+		GLOB.event_sources_count = list()
+		GLOB.event_listen_count = list()
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new

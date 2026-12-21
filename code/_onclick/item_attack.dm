@@ -109,7 +109,7 @@ avoid code duplication. This includes items that may sometimes act as a standard
 		//Center the icon where the user clicked.
 		pixel_x = (text2num(click_params["icon-x"]) - 16)
 		pixel_y = (text2num(click_params["icon-y"]) - 16)
-		layer = user.layer + 0.1
+		layer = creature_depth_true_layer(user) + 0.1
 		if (!isnum(click_params))
 			return
 	return

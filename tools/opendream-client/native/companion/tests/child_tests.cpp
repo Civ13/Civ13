@@ -297,8 +297,10 @@ void invalid(const std::wstring &exe) {
 }
 } // namespace
 int wmain(int argc, wchar_t **argv) {
-  if (argc != 3) {
-    std::cerr << "usage: child-tests <loopback.exe> <production.exe>\n";
+  // The optional third child is the real-backend build run without the SDK DLL
+  // beside it: it must refuse Hello the same way, so the launcher falls back.
+  if (argc != 3 && argc != 4) {
+    std::cerr << "usage: child-tests <loopback.exe> <production.exe> [sdk-missing.exe]\n";
     return 2;
   }
   try {
@@ -309,6 +311,10 @@ int wmain(int argc, wchar_t **argv) {
     malformed(argv[1]);
     refused_start(argv[2]);
     invalid(argv[2]);
+    if (argc == 4) {
+      refused_start(argv[3]);
+      invalid(argv[3]);
+    }
     lease(argv[1]);
   } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';

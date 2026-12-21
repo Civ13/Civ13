@@ -5,7 +5,9 @@ using System.Text.Json.Nodes;
 
 namespace Civ13.Launcher.WebPanel;
 
-public sealed record PanelDevice(string Id, string Name, DateTimeOffset Paired);
+// Operator: set on the desktop only (Phone panel > Operator, or --web-panel --operator <id> on|off); lets the phone
+// use the operator page, which reads players, objects and values in the worlds. New phones start without it.
+public sealed record PanelDevice(string Id, string Name, DateTimeOffset Paired, bool Operator = false);
 
 // Paired phones and the one open pairing code, both in the panel's state folder.
 // A pairing code is 8 digits, good for 5 minutes and 5 tries, and is stored only as a hash. Pairing gives the phone a
@@ -92,6 +94,17 @@ public static class PanelDevices {
         }
     }
 
+    // Gives or takes the operator page from one paired phone. False when no phone has that id.
+    public static bool SetOperator(string stateDir, string id, bool on) {
+        lock (Gate) {
+            var devices = ReadDevices(stateDir);
+            if (devices.OfType<JsonObject>().FirstOrDefault(device => device["id"]?.GetValue<string>() == id) is not { } match) return false;
+            match["operator"] = on;
+            WriteDevices(stateDir, devices);
+            return true;
+        }
+    }
+
     public static string CleanName(string name) {
         var clean = new string(name.Where(c => !char.IsControl(c) && c is not ('<' or '>' or '"' or '&')).ToArray()).Trim();
         if (clean.Length > 40) clean = clean[..40].Trim();
@@ -99,7 +112,8 @@ public static class PanelDevices {
     }
 
     private static PanelDevice ToDevice(JsonObject device) => new(device["id"]!.GetValue<string>(), device["name"]!.GetValue<string>(),
-        DateTimeOffset.FromUnixTimeSeconds(device["paired"]!.GetValue<long>()));
+        DateTimeOffset.FromUnixTimeSeconds(device["paired"]!.GetValue<long>()),
+        device["operator"] is JsonValue flag && flag.TryGetValue<bool>(out var on) && on);
 
     private static JsonObject? ReadPairing(string stateDir, DateTimeOffset now) {
         var path = Path.Combine(stateDir, PairingFile);
