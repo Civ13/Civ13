@@ -112,6 +112,37 @@
 	var/atom/container = holder.my_atom
 	if (container && !ismob(container))
 		container.visible_message(SPAN_WARNING("\The [container] froths and boils over!"))
+		reagent_boil_over_effect(container)
+
+/// Froth welling up and running over, shown once on whatever carries or holds a container. Art: tests/sprites/create_chemistry_held.py.
+/obj/effect/boil_over
+	name = "froth"
+	icon = 'icons/effects/boil_over.dmi'
+	// Blank until the froth is played once with flick().
+	icon_state = null
+	anchored = TRUE
+	mouse_opacity = 0
+	should_save = FALSE
+	vis_flags = VIS_INHERIT_PLANE | VIS_INHERIT_LAYER
+
+/obj/effect/boil_over/Destroy()
+	for (var/atom/movable/carrier in vis_locs)
+		carrier.vis_contents -= src
+	return ..()
+
+/// Plays the boil-over froth on container: over the person holding it, the bench it stands in, or the container itself on the ground.
+/proc/reagent_boil_over_effect(atom/movable/container)
+	var/atom/movable/shown_on = container
+	while (shown_on && !isturf(shown_on.loc) && ismovable(shown_on.loc))
+		shown_on = shown_on.loc
+	if (!shown_on || !isturf(shown_on.loc))
+		return null
+	// It rides in the carrier's vis_contents, so it moves with them and is seen exactly where they are.
+	var/obj/effect/boil_over/froth = new(null)
+	shown_on.vis_contents += froth
+	flick("boil_over", froth)
+	QDEL_IN(froth, REAGENT_BOIL_OVER_TIME)
+	return froth
 
 // ---- Heating and cooling by hand ----
 
@@ -147,6 +178,12 @@
 	desc = "A thin glass rod for stirring a mixture. Use it on an open container."
 	icon = 'icons/obj/explosives_chemistry.dmi'
 	icon_state = "stirring_rod"
+	// Carried art: tests/sprites/create_chemistry_held.py.
+	item_state = "stirring_rod"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_chemistry.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_chemistry.dmi',
+		)
 	w_class = ITEM_SIZE_TINY
 	value = 2
 

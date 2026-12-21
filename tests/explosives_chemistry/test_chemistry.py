@@ -245,6 +245,62 @@ class VerifiedGate(unittest.TestCase):
         self.assertIn('wired.len >= MAX_WIRED_CHARGES', CHARGES)
 
 
+def dmi_states(path):
+    """{state: frames} from a DMI's metadata."""
+    import zlib
+    data = (ROOT / path).read_bytes()
+    at = data.index(b'zTXt')
+    size = int.from_bytes(data[at - 4:at], 'big')
+    chunk = data[at + 4:at + 4 + size]
+    meta = zlib.decompress(chunk[chunk.index(b'\0') + 2:]).decode()
+    return {name: int(frames) for name, frames in re.findall(r'state = "([^"]*)"\n\tdirs = \d+\n\tframes = (\d+)', meta)}
+
+
+class CarriedSprites(unittest.TestCase):
+    """Chemistry items show in the hand, and a boil-over is seen as well as read."""
+    HELD = ('icons/mob/items/lefthand_chemistry.dmi', 'icons/mob/items/righthand_chemistry.dmi')
+    USERS = (
+        ('code/modules/reagents/reaction_temperature.dm', 'stirring_rod'),
+        ('code/modules/reagents/reagent_containers/glass.dm', 'extraction_kit'),
+        ('code/modules/1713/ores.dm', 'saltpeter'),
+        ('code/modules/reagents/explosive_charges.dm', 'rope'),
+        ('code/modules/reagents/explosive_charges.dm', 'thunderclap'),
+    )
+
+    def test_sheets_match_the_script(self):
+        import subprocess
+        import sys
+        done = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_chemistry_held.py'), '--check'], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr + 'rerun tests/sprites/create_chemistry_held.py')
+
+    def test_items_use_their_carried_state(self):
+        drawn = [dmi_states(path) for path in self.HELD]
+        for source, state in self.USERS:
+            text = (ROOT / source).read_text()
+            self.assertIn('item_state = "%s"\n\titem_icons = list(\n\t\tslot_l_hand_str = \'%s\',\n\t\tslot_r_hand_str = \'%s\',' % ((state,) + self.HELD), text, source)
+            for sheet in drawn:
+                self.assertIn(state, sheet)
+
+    def test_lit_thunderclap_shows_in_the_hand(self):
+        for sheet in (dmi_states(path) for path in self.HELD):
+            self.assertEqual(sheet['thunderclap_lit'], 2)
+        self.assertIn('lit_item_state = "thunderclap_lit"', CHARGES)
+        show = proc(CHARGES, '/obj/item/weapon/grenade/charge/proc/show_lit()')
+        self.assertIn('item_state = lit_item_state', show)
+        self.assertIn('update_held_icon()', show)
+        self.assertEqual(CHARGES.count('\tshow_lit()\n'), 2)
+
+    def test_boil_over_is_shown(self):
+        self.assertEqual(dmi_states('icons/effects/boil_over.dmi'), {'boil_over': 8})
+        self.assertIn('reagent_boil_over_effect(container)', proc(TEMP, '/datum/chemical_reaction/proc/on_overheat(datum/reagents/holder)'))
+        effect = proc(TEMP, '/proc/reagent_boil_over_effect(atom/movable/container)')
+        self.assertIn('shown_on.vis_contents += froth', effect)
+        self.assertIn('flick("boil_over", froth)', effect)
+        self.assertIn('QDEL_IN(froth, REAGENT_BOIL_OVER_TIME)', effect)
+        self.assertIn('should_save = FALSE', TEMP)
+        self.assertIn('#define REAGENT_BOIL_OVER_TIME 12', DEFINES)
+
+
 class Sprites(unittest.TestCase):
     def test_every_state_is_drawn(self):
         import zlib

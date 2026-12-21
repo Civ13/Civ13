@@ -109,6 +109,8 @@
 	var/needs_wick = TRUE
 	/// Icon state while the wick burns.
 	var/lit_state = null
+	/// Carried sprite state while the wick burns, for casings with their own carried art.
+	var/lit_item_state = null
 	/// Has a blasting cap. High explosives only go off from one.
 	var/capped = FALSE
 	/// Has a clockwork time fuse.
@@ -116,6 +118,13 @@
 	/// Wetted powder will not light until this world.time.
 	var/tmp/damp_until = 0
 	var/tmp/atom/planted_on = null
+
+/// Switches the casing to its burning-wick sprites, on the ground and in the hand.
+/obj/item/weapon/grenade/charge/proc/show_lit()
+	icon_state = lit_state ? lit_state : initial(icon_state)
+	if (lit_item_state)
+		item_state = lit_item_state
+		update_held_icon()
 
 /obj/item/weapon/grenade/charge/persistence_runtime_var(key)
 	return key == "planted_on" || key == "damp_until" || ..()
@@ -166,7 +175,7 @@
 	det_time = Clamp(round(seconds), 5, 300) * 10
 	to_chat(user, SPAN_DANGER("You set the time fuse for [det_time/10] seconds."))
 	activate(user)
-	icon_state = lit_state ? lit_state : initial(icon_state)
+	show_lit()
 
 /obj/item/weapon/grenade/charge/attackby(obj/item/W, mob/user)
 	if (active)
@@ -244,7 +253,7 @@
 	if (user)
 		user.visible_message(SPAN_DANGER("[user] lights \the [src]!"), SPAN_DANGER("You light \the [src]! [det_time/10] seconds!"))
 	activate(user)
-	icon_state = lit_state ? lit_state : initial(icon_state)
+	show_lit()
 	if (user && !plantable && ishuman(user))
 		var/mob/living/human/H = user
 		if (!H.in_throw_mode)
@@ -311,6 +320,8 @@
 		visible_message(SPAN_WARNING("\The [src] fizzles. The filler needs a blasting cap to go off."))
 		active = FALSE
 		icon_state = initial(icon_state)
+		item_state = initial(item_state)
+		update_held_icon()
 		wicked = FALSE
 		return
 	var/power = blast_power()
@@ -356,6 +367,13 @@
 	desc = "A fired clay pot to be packed with powder and given a wick. Light it and throw it."
 	icon_state = "thunderclap"
 	lit_state = "thunderclap_lit"
+	// Carried art: tests/sprites/create_chemistry_held.py.
+	item_state = "thunderclap"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_chemistry.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_chemistry.dmi',
+		)
+	lit_item_state = "thunderclap_lit"
 	capacity = 10
 	blast_cap = 12
 	takes_fire = TRUE
@@ -582,3 +600,15 @@
 	if (severity <= 1)
 		return ..()
 	return
+
+// ---- rope -----------------------------------------------------------------
+
+// A coil of rope, the wick of every charge above, shows in the hand. Set here
+// because material_sheets.dm is byte-pinned by the tanning Atlas contract.
+// Carried art: tests/sprites/create_chemistry_held.py.
+/obj/item/stack/material/rope
+	item_state = "rope"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_chemistry.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_chemistry.dmi',
+		)

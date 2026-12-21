@@ -1,0 +1,376 @@
+"""Original scripted 32px art for chemistry items carried in the hand, and the
+froth of a mixture boiling over.
+
+Every pixel comes from the fixed palettes, pixel maps and coordinates in this
+file; there is no external, traced or generated artwork. Released under
+Civ13's AGPL-3.0 licence. Run with Pillow from the repository root:
+
+    python3 tests/sprites/create_chemistry_held.py [--check] [--preview sheet.png]
+
+It owns three sheets:
+
+- icons/mob/items/lefthand_chemistry.dmi and righthand_chemistry.dmi (4
+  directions): "stirring_rod", "extraction_kit", "saltpeter", "rope",
+  "thunderclap" and "thunderclap_lit" (two frames, the wick sputtering).
+  Colours follow each item's own inventory sprite.
+- icons/effects/boil_over.dmi, state "boil_over": eight frames played once.
+  Froth wells up over a vessel's rim, spills down both sides and steams.
+  It is drawn where a held vessel sits and is centred for one on a bench.
+
+To change the look, edit this script and rerun it; do not hand-edit the DMIs.
+"""
+import sys
+from pathlib import Path
+from PIL import Image, PngImagePlugin
+
+ROOT = Path(__file__).resolve().parents[2]
+S = 32
+LEFT_DMI = 'icons/mob/items/lefthand_chemistry.dmi'
+RIGHT_DMI = 'icons/mob/items/righthand_chemistry.dmi'
+BOIL_DMI = 'icons/effects/boil_over.dmi'
+BOIL_FRAMES = 8
+BOIL_DELAY = 1.5
+
+# fired clay, lit to deep, as on the thunderclap bomb (create_explosives_chemistry.py)
+CLAY = [(214, 142, 100), (184, 108, 70), (150, 82, 52), (114, 58, 40), (80, 40, 30)]
+PITCH = (31, 30, 30)
+WICK = [(191, 184, 146), (158, 147, 107)]
+SPARK = [(252, 218, 124), (236, 146, 12), (206, 114, 30)]
+# glass rod
+ROD = [(255, 255, 255), (204, 255, 255), (132, 168, 184), (86, 104, 122)]
+# the extraction kit's measuring glass and the tool standing in it (chemical.dmi)
+KIT = [(204, 255, 255), (133, 236, 255), (0, 187, 234), (0, 132, 176)]
+KIT_TOOL = [(159, 143, 103), (78, 42, 28)]
+# saltpeter rock (mining.dmi)
+NITRE = [(255, 228, 157), (255, 206, 79), (215, 214, 189), (194, 192, 156), (150, 146, 110)]
+# rope (materials.dmi)
+ROPE = [(244, 226, 184), (222, 196, 146), (192, 162, 112), (152, 122, 80), (110, 84, 54)]
+# froth and steam
+FROTH = [(255, 255, 250), (240, 234, 214), (206, 196, 168), (158, 148, 122)]
+STEAM = (236, 240, 240)
+
+KEY = {
+    'H': CLAY[0], 'C': CLAY[1], 'c': CLAY[2], 'd': CLAY[3], 'e': CLAY[4],
+    'p': PITCH, 'w': WICK[0], 'v': WICK[1],
+    'G': KIT[0], 'b': KIT[1], 'B': KIT[2], 'n': KIT[3], 't': KIT_TOOL[0], 'T': KIT_TOOL[1],
+    'N': NITRE[0], 'Y': NITRE[1], 'g': NITRE[2], 's': NITRE[3], 'x': NITRE[4],
+    'R': ROPE[0], 'r': ROPE[1], 'o': ROPE[2], 'q': ROPE[3], 'k': ROPE[4],
+}
+
+# Each is drawn for the left hand of a figure facing south: (x, y, rows).
+THUNDERCLAP = (21, 16, (
+    '....w.',
+    '...v..',
+    '..pp..',
+    '.CCcd.',
+    'CHCccd',
+    'CCccdd',
+    'Ccccde',
+    '.cdde.',
+))
+THUNDERCLAP_WICK_TIP = (25, 16)
+
+EXTRACTION_KIT = (21, 16, (
+    '....t.',
+    '...T..',
+    'GbTbbG',
+    '.bGBn.',
+    '.bbBn.',
+    '.bGBn.',
+    '.BBnn.',
+))
+
+SALTPETER = (21, 19, (
+    '.NYY..',
+    'NNYYg.',
+    'YYYgss',
+    'YYgssx',
+    '.gssx.',
+))
+
+ROPE_COIL = (20, 17, (
+    '..rRr..',
+    '.rRoqr.',
+    'rRk.koq',
+    'ro...oq',
+    'rk...kq',
+    'ro...oq',
+    '.okqkq.',
+    '..oqq..',
+))
+
+# The rod is a line, lit pixel and shade pixel, from the fist up and outward.
+ROD_FROM = (21, 24)
+ROD_LENGTH = 11
+
+
+def new():
+    return Image.new('RGBA', (S, S))
+
+
+def put(im, x, y, c, alpha=255):
+    if 0 <= x < S and 0 <= y < S:
+        im.putpixel((x, y), tuple(c[:3]) + (alpha,))
+
+
+def pixel_map(art):
+    x0, y0, rows = art
+    im = new()
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            if ch != '.':
+                put(im, x0 + i, y0 + j, KEY[ch])
+    return im
+
+
+def rod():
+    im = new()
+    x0, y0 = ROD_FROM
+    for k in range(ROD_LENGTH):
+        x, y = x0 + k // 2, y0 - k
+        tip = k in (0, ROD_LENGTH - 1)
+        put(im, x, y, ROD[2] if tip else ROD[0] if k % 4 == 2 else ROD[1])
+        put(im, x + 1, y, ROD[3] if tip else ROD[2])
+    return im
+
+
+def lit(base, frame):
+    """The burning wick end over the pot: two frames that trade places."""
+    im = base.copy()
+    x, y = THUNDERCLAP_WICK_TIP
+    if frame == 0:
+        put(im, x, y, SPARK[0])
+        put(im, x + 1, y - 1, SPARK[1])
+        put(im, x - 1, y - 1, SPARK[2])
+    else:
+        put(im, x, y, SPARK[1])
+        put(im, x, y - 1, SPARK[0])
+        put(im, x + 1, y, SPARK[2])
+    return im
+
+
+def mirror(im):
+    return im.transpose(Image.FLIP_LEFT_RIGHT)
+
+
+def moved(im, dx, dy):
+    out = new()
+    out.paste(im, (dx, dy))
+    return out
+
+
+def held_dirs(base):
+    """(left hand, right hand) frames for south, north, east, west.
+
+    Placed as the fire pot and blasting charge are (create_greek_fire.py)."""
+    flip = mirror(base)
+    left = [base, flip, moved(base, -1, 1), moved(flip, 7, 0)]
+    right = [flip, base, moved(base, -7, 0), moved(flip, 1, 1)]
+    return left, right
+
+
+def held_states():
+    """[(state, frames, delay, [[image per dir] per frame])] for each hand."""
+    pot = pixel_map(THUNDERCLAP)
+    arts = [
+        ('stirring_rod', [rod()]),
+        ('extraction_kit', [pixel_map(EXTRACTION_KIT)]),
+        ('saltpeter', [pixel_map(SALTPETER)]),
+        ('rope', [pixel_map(ROPE_COIL)]),
+        ('thunderclap', [pot]),
+        ('thunderclap_lit', [lit(pot, 0), lit(pot, 1)]),
+    ]
+    left, right = [], []
+    for name, frames in arts:
+        pairs = [held_dirs(f) for f in frames]
+        left.append((name, 4, 2 if len(frames) > 1 else 0, [p[0] for p in pairs]))
+        right.append((name, 4, 2 if len(frames) > 1 else 0, [p[1] for p in pairs]))
+    return left, right
+
+
+# ---------------------------------------------------------------- boil-over --
+
+def noise(a, b, seed=0):
+    """A fixed value in 0..99, the same on every run."""
+    return ((a * 73856093) ^ (b * 19349663) ^ (seed * 83492791)) % 100
+
+
+# Froth bubbles: (dx, dy, radius, frame it appears). The vessel's mouth is at MOUTH.
+MOUTH = (16, 17)
+BUBBLES = (
+    (0, 0, 2, 0), (-2, 1, 1, 0), (2, 1, 1, 0),
+    (-1, -2, 2, 1), (2, -1, 2, 1), (-3, 0, 2, 1),
+    (0, -4, 2, 2), (3, -3, 1, 2), (-3, -3, 1, 2), (4, 0, 2, 2), (-5, 1, 1, 2),
+    (1, -5, 1, 3), (-2, -5, 1, 3), (5, 2, 1, 3), (-5, 3, 1, 3),
+)
+# Runs down the outside: (dx it starts at, frame it starts, speed, length).
+DRIPS = ((-5, 2, 2, 3), (5, 2, 2, 4), (-3, 3, 2, 2), (3, 3, 1, 3), (-6, 4, 1, 2), (6, 3, 2, 2))
+# Steam puffs: (dx, frame it starts, radius, drift per frame).
+PUFFS = ((-2, 1, 2, -1), (2, 2, 3, 1), (0, 3, 2, 0), (-4, 3, 2, -1), (4, 4, 2, 1))
+
+
+def bubble(im, cx, cy, r, sag, fade):
+    """One froth bubble: lit from the top left, rimmed below."""
+    for y in range(cy - r, cy + r + 1):
+        for x in range(cx - r, cx + r + 1):
+            dx, dy = x - cx, y - cy
+            if dx * dx + dy * dy > r * r + (1 if r > 1 else 0):
+                continue
+            light = -(dx + dy)
+            tone = 0 if light > 0 else 1 if light == 0 else 2
+            if dy == r or (r > 1 and dx == r):
+                tone = 3
+            if fade and noise(x, y, fade) < 22 * fade:      # the froth breaks up as it settles
+                continue
+            put(im, x, y + sag, FROTH[tone])
+
+
+def boil_frame(t):
+    im = new()
+    mx, my = MOUTH
+    # steam first, so the froth sits over it
+    for n, (dx, start, r, drift) in enumerate(PUFFS):
+        age = t - start
+        if age < 0:
+            continue
+        cx, cy = mx + dx + drift * age // 2, my - 5 - 3 * age
+        alpha = max(0, 150 - 34 * age)
+        grow = r + age // 2
+        for y in range(cy - grow, cy + grow + 1):
+            for x in range(cx - grow, cx + grow + 1):
+                d = (x - cx) ** 2 + (y - cy) ** 2
+                if d > grow * grow or y < 1:
+                    continue
+                if noise(x, y, n + t) < 30:                  # ragged, drifting vapour
+                    continue
+                put(im, x, y, STEAM, alpha if d < grow * grow - 1 else alpha * 2 // 3)
+    fade = max(0, t - 4)                                     # 0 while rising, 1..3 as it dies
+    sag = max(0, t - 4)
+    for dx, dy, r, start in BUBBLES:
+        if t < start:
+            continue
+        swell = 1 if (t - start) == 1 and r == 1 else 0      # a new small bubble swells once
+        bubble(im, mx + dx, my + dy, r + swell, sag, fade)
+    for dx, start, speed, length in DRIPS:
+        age = t - start
+        if age < 0:
+            continue
+        top = my + 2 + speed * age
+        for k in range(length):
+            y = top + k
+            if y > 29:
+                continue
+            a = 255 if t < 6 else 150
+            put(im, mx + dx, y, FROTH[1] if k < length - 1 else FROTH[0], a)
+            if k == length - 1:
+                put(im, mx + dx + (1 if dx < 0 else -1), y, FROTH[2], a)
+    if t == BOIL_FRAMES - 1:                                 # the last frame is nearly gone
+        px = im.load()
+        for y in range(S):
+            for x in range(S):
+                r, g, b, a = px[x, y]
+                px[x, y] = (r, g, b, a // 2)
+    return im
+
+
+def boil_states():
+    return [('boil_over', 1, BOIL_DELAY, [[boil_frame(t)] for t in range(BOIL_FRAMES)])]
+
+
+# ------------------------------------------------------------------- sheets --
+
+def sheets():
+    left, right = held_states()
+    return {LEFT_DMI: left, RIGHT_DMI: right, BOIL_DMI: boil_states()}
+
+
+def build(states):
+    """Sheet image and metadata. Frames go frame by frame, each with its directions."""
+    cells = [im for _, _, _, frames in states for per_dir in frames for im in per_dir]
+    cols = int(len(cells) ** 0.5 + 0.999)
+    rows = (len(cells) + cols - 1) // cols
+    sheet = Image.new('RGBA', (cols * S, rows * S))
+    for i, im in enumerate(cells):
+        sheet.paste(im, ((i % cols) * S, (i // cols) * S))
+    lines = ['# BEGIN DMI', 'version = 4.0', '\twidth = %d' % S, '\theight = %d' % S]
+    for name, dirs, delay, frames in states:
+        assert all(len(per_dir) == dirs for per_dir in frames), name
+        lines += ['state = "%s"' % name, '\tdirs = %d' % dirs, '\tframes = %d' % len(frames)]
+        if len(frames) > 1:
+            lines.append('\tdelay = %s' % ','.join(['%g' % delay] * len(frames)))
+            if name == 'boil_over':
+                lines.append('\tloop = 1')
+    return sheet, '\n'.join(lines + ['# END DMI', ''])
+
+
+def write_dmi(path, states):
+    sheet, text = build(states)
+    meta = PngImagePlugin.PngInfo()
+    meta.add_text('Description', text, zip=True)
+    sheet.save(path, format='PNG', pnginfo=meta, optimize=True)
+
+
+def check(path, states):
+    sheet, text = build(states)
+    ok = False
+    if path.exists():
+        old = Image.open(path)
+        ok = old.info.get('Description') == text and old.size == sheet.size and old.convert('RGBA').tobytes() == sheet.tobytes()
+    print('%s %s' % (path.relative_to(ROOT), 'matches' if ok else 'DIFFERS from the script'))
+    return ok
+
+
+def body_frames():
+    """A plain body, south north east west, to show the carried sprites on."""
+    path = ROOT / 'icons/mob/human.dmi'
+    if not path.exists():
+        return None
+    im = Image.open(path).convert('RGBA')
+    cells = [im.crop((x, y, x + S, y + S)) for y in range(0, im.height, S) for x in range(0, im.width, S)]
+    return cells[2:6]
+
+
+def preview(out, built):
+    ground = (88, 104, 84, 255)
+    z = 4
+    body = body_frames()
+    left, right = built[LEFT_DMI], built[RIGHT_DMI]
+    rows = []
+    for (name, _, _, lf), (_, _, _, rf) in zip(left, right):
+        for n in range(len(lf)):
+            rows.append(lf[n] + rf[n])
+    boil = [per_dir[0] for per_dir in built[BOIL_DMI][0][3]]
+    sheet = Image.new('RGBA', (8 * S * z, (len(rows) + 1) * S * z), (40, 44, 48, 255))
+    for r, cells in enumerate(rows):
+        for c, im in enumerate(cells):
+            cell = Image.new('RGBA', (S, S), ground)
+            if body:
+                cell.alpha_composite(body[c % 4])
+            cell.alpha_composite(im)
+            sheet.paste(cell.resize((S * z, S * z), Image.NEAREST), (c * S * z, r * S * z))
+    for c, im in enumerate(boil):
+        cell = Image.new('RGBA', (S, S), ground)
+        if body:
+            cell.alpha_composite(body[0])
+        cell.alpha_composite(im)
+        sheet.paste(cell.resize((S * z, S * z), Image.NEAREST), (c * S * z, len(rows) * S * z))
+    sheet.save(out)
+    print('wrote', out)
+
+
+def main():
+    built = sheets()
+    if '--preview' in sys.argv:
+        preview(sys.argv[sys.argv.index('--preview') + 1], built)
+        return 0
+    if '--check' in sys.argv:
+        results = [check(ROOT / path, states) for path, states in built.items()]
+        return 0 if all(results) else 1
+    for path, states in built.items():
+        write_dmi(ROOT / path, states)
+        print('wrote', path)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1199,6 +1199,12 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 	name = "extraction kit"
 	desc = "A professional kit for extracting elements from raw ores."
 	icon_state = "extraction_kit"
+	// Carried art: tests/sprites/create_chemistry_held.py.
+	item_state = "extraction_kit"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_chemistry.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_chemistry.dmi',
+		)
 	amount_per_transfer_from_this = 5
 	volume = 5
 	possible_transfer_amounts = list(5)
