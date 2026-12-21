@@ -396,19 +396,24 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 /proc/sea_map_turn_rider_at(mob/M, client_dir)
 	if (!ismob(M) || (!M.pixel_x && !M.pixel_y))
 		return list(0, 0)
+	return sea_view_screen_vector(M.pixel_x, M.pixel_y, client_dir)
+
+/// Returns a world offset of (x, y) pixels as list(pixels right, pixels up) on a screen whose top is client_dir.
+/proc/sea_view_screen_vector(x, y, client_dir)
 	var/a = dir2angle(client_dir || NORTH)
 	// A world vector east shows as up on a screen whose top is east: the screen is the world turned anticlockwise by the top's bearing.
-	return list(round(M.pixel_x * cos(a) - M.pixel_y * sin(a), 1), round(M.pixel_x * sin(a) + M.pixel_y * cos(a), 1))
+	return list(round(x * cos(a) - y * sin(a), 1), round(x * sin(a) + y * cos(a), 1))
 
 /// The vessel under this client turned a quarter, angle degrees anticlockwise, and is drawn swinging round for time: the view turns its quarter at once, so the map is drawn turned back by the same and swings round with her.
+/// The camera's own swing round with him (craft/turn_swing.dm) is carried by the map's swing; if the map does not swing, the camera swings itself.
 /client/proc/sea_view_swing(angle, time, span = 0)
-	if (!angle || time <= 0 || !camera_align_applies(mob) || !camera_vehicle_at(mob))
-		return
-	camera_align_update()
-	var/datum/orbit_map_turn/sea/turn_now = orbit_map_turn
-	if (!istype(turn_now))
-		return
-	turn_now.swing(mob, angle, time, -sea_vessel_tilt(camera_vehicle_at(mob)), span)
+	if (angle && time > 0 && camera_align_applies(mob) && camera_vehicle_at(mob))
+		camera_align_update()
+		var/datum/orbit_map_turn/sea/turn_now = orbit_map_turn
+		if (istype(turn_now))
+			turn_now.swing(mob, angle, time, -sea_vessel_tilt(camera_vehicle_at(mob)), span)
+	if (turn_swing_camera && turn_swing_camera[1] == world.time)
+		turn_swing_camera_animate()
 
 /// Draws the map swinging round with her over time, through angle degrees anticlockwise, to end turned to degrees clockwise, for M's screen, and holds off redrawing it until the swing ends.
 /// The map takes the same pieces and easing as her own swing (turn_swing_piece()), so she does not rock against the view as it turns.
@@ -416,14 +421,30 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 	// She is drawn where the old view showed her at first: the map starts the swing's angle back from where it ends.
 	swing_until = 0
 	// About where he is drawn, as he swings round with her (his camera swings with him, craft/turn_swing.dm).
-	var/list/at = sea_map_turn_rider_at(M, owner ? owner.dir : NORTH)
-	draw(M, end - angle, 0, at[1], at[2], 0, 0)
-	draw(M, end, time, at[1], at[2], 0, 0)
+	var/top = owner ? owner.dir : NORTH
+	var/list/at = sea_map_turn_rider_at(M, top)
 	var/steps = turn_swing_steps(angle, span)
+	// Where he is drawn on his arc at each piece's end, from where he rests: the map is turned about that point and brings it
+	// to the middle, so the view follows him round without moving the camera. A camera moved by its own animation was
+	// dropped by the client whenever he crossed a tile mid-swing, and every way of putting it back showed for a frame.
+	var/list/arc = new /list(steps + 1)
+	var/list/S = owner ? owner.turn_swing_camera : null
+	if (S && S[1] == world.time && S[3] == steps)
+		owner.turn_swing_camera = null
+		for (var/k = 0, k <= steps, k++)
+			var/list/o = turn_swing_offset(S[6], S[7], -S[8] * (steps - k) / steps)
+			arc[k + 1] = sea_view_screen_vector(round(o[1] * world.icon_size, 1), round(o[2] * world.icon_size, 1), top)
+	else
+		for (var/k = 0, k <= steps, k++)
+			arc[k + 1] = list(0, 0)
+	var/list/first = arc[1]
+	draw(M, end - angle, 0, at[1] + first[1], at[2] + first[2], 0, 0)
+	draw(M, end, time, at[1], at[2], 0, 0)
 	for (var/obj/screen/P in turned)
 		for (var/k = 1, k <= steps, k++)
 			var/list/piece = turn_swing_piece(k, steps, time)
-			var/matrix/T = matrix_at(orbit_map_turn_fold(end - angle * (steps - k) / steps), pivot_x, pivot_y, back_x, back_y)
+			var/list/o = arc[k + 1]
+			var/matrix/T = matrix_at(orbit_map_turn_fold(end - angle * (steps - k) / steps), at[1] + o[1], at[2] + o[2], back_x, back_y)
 			if (k == 1)
 				animate(P, transform = T, time = piece[1], easing = piece[2])
 			else
