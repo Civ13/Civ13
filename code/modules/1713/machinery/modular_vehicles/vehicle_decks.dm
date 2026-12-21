@@ -664,7 +664,7 @@ var/global/list/train_roof_segments = list()
 	. = ..()
 	if (!user || get_dist(user, src) > 3)
 		return
-	for (var/mob/living/human/H in loc)
+	for (var/mob/living/human/H in loc) // any storey: riders are matched by the deck they stand on
 		if (H.vehicle_deck == src)
 			to_chat(user, SPAN_NOTICE("[H] is standing on top of it."))
 

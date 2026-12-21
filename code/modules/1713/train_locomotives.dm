@@ -364,7 +364,7 @@
 		var/turf/T = tiles[i]
 		if (!T || (i != 2 && ((T in behind) || train_centre_of_other(T, src))))
 			continue
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in storey_contents(T, src))
 			if (AM.loc == T && train_platform_carries(AM))
 				cargo[AM] = i
 	return cargo

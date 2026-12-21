@@ -394,7 +394,7 @@ var/global/list/ground_crossing_vehicles = null
 		var/turf/T = locate(pivot.x + N["dx"], pivot.y + N["dy"], pivot.z)
 		if (!istype(T, /turf/floor) || T.density || istype(T, /turf/floor/beach/water/deep))
 			return FALSE
-		for (var/atom/movable/O in T)
+		for (var/atom/movable/O in T) // any storey: vehicle_storage_ground() skips what the vehicle leaves behind
 			if (istype(O, /atom/movable/lighting_overlay) || vehicle_storage_ground(O))
 				continue
 			return FALSE

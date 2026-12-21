@@ -112,7 +112,7 @@
 		return "Nobody has worked out how to train on this yet."
 	if (H.exercise_equipment)
 		return "Finish what you are doing or use Stop Exercise first."
-	for (var/atom/movable/A in loc)
+	for (var/atom/movable/A in storey_contents(loc, src))
 		if (A != src && A.density && A != H)
 			return "Something is in the way."
 	return null
