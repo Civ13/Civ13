@@ -211,17 +211,17 @@
 /obj/structure/vehicleparts/axis/ship/submarine/fit_parts()
 	. = ..()
 	for (var/obj/structure/vehicleparts/frame/F in frames())
-		for (var/obj/structure/vehicleparts/sub_station/station in get_turf(F))
+		for (var/obj/structure/vehicleparts/sub_station/station in storey_contents(get_turf(F), src))
 			if (!station.anchored)
 				station.anchored = TRUE
 				station.dir = dir
 				.++
-		for (var/obj/structure/vehicleparts/sub_fitting/fitting in get_turf(F))
+		for (var/obj/structure/vehicleparts/sub_fitting/fitting in storey_contents(get_turf(F), src))
 			if (!fitting.anchored)
 				fitting.anchored = TRUE
 				fitting.dir = dir
 				.++
-		for (var/obj/structure/torpedo_tube/tube in get_turf(F))
+		for (var/obj/structure/torpedo_tube/tube in storey_contents(get_turf(F), src))
 			if (!tube.anchored)
 				tube.anchored = TRUE
 				tube.dir = dir
@@ -238,13 +238,13 @@
 	..()
 	// The crafted fittings come loose with the hull; the pen's stay bolted.
 	for (var/obj/structure/vehicleparts/frame/F in hull)
-		for (var/obj/structure/vehicleparts/sub_station/loose/station in get_turf(F))
+		for (var/obj/structure/vehicleparts/sub_station/loose/station in storey_contents(get_turf(F), src))
 			station.anchored = FALSE
-		for (var/obj/structure/vehicleparts/sub_fitting/battery/loose/battery in get_turf(F))
+		for (var/obj/structure/vehicleparts/sub_fitting/battery/loose/battery in storey_contents(get_turf(F), src))
 			battery.anchored = FALSE
-		for (var/obj/structure/vehicleparts/sub_fitting/air/loose/air in get_turf(F))
+		for (var/obj/structure/vehicleparts/sub_fitting/air/loose/air in storey_contents(get_turf(F), src))
 			air.anchored = FALSE
-		for (var/obj/structure/torpedo_tube/tube in get_turf(F))
+		for (var/obj/structure/torpedo_tube/tube in storey_contents(get_turf(F), src))
 			tube.anchored = FALSE
 
 #undef SUBMARINE_ASSEMBLY_BEAM

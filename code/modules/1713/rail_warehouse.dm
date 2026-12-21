@@ -236,7 +236,7 @@
 			var/obj/structure/rail_stored_tile/H = new(U)
 			H.seg = i
 			H.side = slot - 2
-			for (var/atom/movable/AM in T)
+			for (var/atom/movable/AM in storey_contents(T, src))
 				if (AM.loc == T && train_platform_carries(AM))
 					AM.persistence_set_loc(H)
 			if (slot == 2)

@@ -102,7 +102,7 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (F.axis != src)
 			continue
-		for (var/obj/structure/engine/internal/E in get_turf(F))
+		for (var/obj/structure/engine/internal/E in storey_contents(get_turf(F), src))
 			if (E != engine && E.key_axis == src)
 				. += E
 
@@ -156,9 +156,9 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (F.axis != src)
 			continue
-		for (var/obj/structure/engine/internal/E in get_turf(F))
+		for (var/obj/structure/engine/internal/E in storey_contents(get_turf(F), src))
 			engines += E
-		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in get_turf(F))
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in storey_contents(get_turf(F), src))
 			tanks += K
 	for (var/obj/structure/engine/internal/E in engines)
 		if (E.fueltank)
