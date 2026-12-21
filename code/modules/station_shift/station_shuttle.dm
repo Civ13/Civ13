@@ -172,6 +172,7 @@
 		arrived()
 	target_x = x
 	on_arrival = arrival
+	clear_hold()
 	if (step_timer)
 		deltimer(step_timer)
 		step_timer = null
@@ -204,7 +205,7 @@
 			return
 		step_timer = addtimer(CALLBACK(src, PROC_REF(fly_step)), 1 SECOND, TIMER_STOPPABLE)
 		return
-	held = FALSE
+	clear_hold()
 	moved_by(old, dx, cabin_air)
 	if (body.px == target_x)
 		arrived()
@@ -222,8 +223,15 @@
 			if (storey_of(M) == deck)
 				to_chat(M, SPAN_WARNING("The station shuttle is coming through. Get clear of her path!"))
 
+/// Ends a hold: the next thing in her way starts a fresh wait, warning and admin notice.
+/datum/station_shuttle/proc/clear_hold()
+	held = FALSE
+	held_since = 0
+	told_admins = FALSE
+
 /// Something in her lane has held her too long: she swings wide around it and comes in at the end of her trip at once.
-/// Returns TRUE when she got there; FALSE when the end of her trip is blocked too (admins are told once).
+/// Returns TRUE when she got there; FALSE when she cannot move there now, usually because the end of her trip is blocked too
+/// (admins are told once per hold), or because the world is saving.
 /datum/station_shuttle/proc/swing_wide()
 	var/list/old = body.cells()
 	var/list/cabin_air = cabin_air()
@@ -233,8 +241,7 @@
 			told_admins = TRUE
 			message_admins("The station shuttle is stuck at [body.px],[body.py] and cannot reach column [target_x]: [body.last_refusal]")
 		return FALSE
-	held = FALSE
-	told_admins = FALSE
+	clear_hold()
 	log_game("Station shuttle: swung wide from [from_x] to [target_x] around something in her lane.")
 	moved_by(old, target_x - from_x, cabin_air)
 	arrived()
