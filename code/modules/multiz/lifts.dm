@@ -759,7 +759,7 @@
 			T = z ? lift_turf_on(N, z) : null
 			if (!T)
 				break
-			for (var/obj/structure/lift_platform/candidate in T)
+			for (var/obj/structure/lift_platform/candidate in storey_contents(T, src))
 				if (here.z in candidate.shaft_levels())
 					return candidate
 			count++
@@ -770,7 +770,7 @@
 			T = z ? lift_turf_on(N, z) : null
 			if (!T)
 				break
-			for (var/obj/structure/lift_platform/candidate in T)
+			for (var/obj/structure/lift_platform/candidate in storey_contents(T, src))
 				if (here.z in candidate.shaft_levels())
 					return candidate
 			count++
@@ -799,7 +799,7 @@
 		return
 	if (P.drive_kind(P.best_drive()) == LIFT_DRIVE_HAND)
 		user.visible_message(SPAN_NOTICE("[user] rings \the [src]."), SPAN_NOTICE("You ring \the [src]. Whoever rides the lift must wind it here."))
-		for (var/mob/living/M in get_turf(P))
+		for (var/mob/living/M in storey_contents(get_turf(P), src))
 			to_chat(M, SPAN_NOTICE("You hear the lift bell ring at another floor."))
 		return
 	if (P.moving)

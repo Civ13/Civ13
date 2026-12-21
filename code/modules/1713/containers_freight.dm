@@ -106,7 +106,7 @@
 			load = null
 	else
 		var/obj/structure/closet/crate/C = null
-		for (var/obj/structure/closet/crate/candidate in front)
+		for (var/obj/structure/closet/crate/candidate in storey_contents(front, src))
 			if (freight_liftable(candidate))
 				C = candidate
 				break

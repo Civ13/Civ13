@@ -403,7 +403,7 @@
 	var/turf/T = sheet_cell_turf(P, text2num(at[1]), text2num(at[2]))
 	if (!T)
 		return null
-	for (var/obj/structure/vehicleparts/axis/A in T)
+	for (var/obj/structure/vehicleparts/axis/A in storey_contents(T, src))
 		if (P.kind == "sub" ? istype(A, /obj/structure/vehicleparts/axis/ship/submarine/controls) : A.vehicle_sheet_code == P.code)
 			return A
 	return null

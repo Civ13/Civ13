@@ -139,7 +139,7 @@
 	var/turf/T = loc
 	if (!istype(T))
 		return FALSE
-	for (var/obj/structure/vehicle/V in T)
+	for (var/obj/structure/vehicle/V in storey_contents(T, src))
 		if (src in V.ontop)
 			return TRUE
 	for (var/obj/structure/vehicleparts/frame/F in T)

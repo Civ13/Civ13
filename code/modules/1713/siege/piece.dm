@@ -535,11 +535,11 @@
 			if (istype(map, /obj/map_metadata/voyage))
 				var/turf/onestep = get_step(loc, src.dir)
 				var/turf/twostep = get_step(onestep, src.dir)
-				for (var/obj/structure/barricade/ship/BS in onestep)
+				for (var/obj/structure/barricade/ship/BS in storey_contents(onestep, src))
 					if (BS.opacity)
 						to_chat(user, SPAN_WARNING("You have no opening to fire through!"))
 						return
-				for (var/obj/structure/barricade/ship/BS1 in twostep)
+				for (var/obj/structure/barricade/ship/BS1 in storey_contents(twostep, src))
 					if (BS1.opacity)
 						to_chat(user, SPAN_WARNING("You have no opening to fire through!"))
 						return
@@ -613,7 +613,7 @@
 								hit = TRUE
 							else if (target && !(target in range(1, get_turf(src))))
 								if (!highcheck)
-									for (var/atom/movable/AM in target)
+									for (var/atom/movable/AM in storey_contents(target, src))
 										// go over sandbags
 										if (AM.density && !(AM.flags & ON_BORDER))
 											var/obj/structure/S = AM
@@ -1374,7 +1374,7 @@
 					hit = TRUE
 				else if (target && !(target in range(1, get_turf(src))))
 					if (!highcheck)
-						for (var/atom/movable/AM in target)
+						for (var/atom/movable/AM in storey_contents(target, src))
 							// go over sandbags
 							if (AM.density && !(AM.flags & ON_BORDER))
 								var/obj/structure/S = AM

@@ -80,7 +80,7 @@
 	// The saved coordinates resolve only in this region; flight has no distance cap.
 	if (!destination || destination == loc)
 		return null
-	for (var/obj/structure/pigeon_loft/L in destination)
+	for (var/obj/structure/pigeon_loft/L in storey_contents(destination, src))
 		if (L.pigeon_loft_id == pigeon_home_id && L.pigeon_loft_open())
 			return L
 	return null

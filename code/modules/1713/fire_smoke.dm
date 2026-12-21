@@ -145,7 +145,7 @@
 				// A shut door: thick smoke seeps round its edges to the far side.
 				if (thickness < FIRE_SMOKE_OPAQUE || !prob(30))
 					continue
-				var/turf/beyond = (locate(/obj/structure/simple_door) in T) ? get_step(T, direction) : T
+				var/turf/beyond = (storey_locate(/obj/structure/simple_door, T, src)) ? get_step(T, direction) : T
 				if (beyond && !beyond.density && !fire_smoke_at(beyond))
 					add_fire_smoke(beyond, 1)
 				continue
@@ -158,7 +158,7 @@
 	// Clearing: fast in the open, slowly indoors once nothing feeds it.
 	if (!door_turf_indoors(here))
 		set_thickness(thickness - 2)
-	else if (!(locate(/obj/effect/fire) in here))
+	else if (!(storey_locate(/obj/effect/fire, here, src)))
 		settle++
 		if (settle >= 5)
 			settle = 0

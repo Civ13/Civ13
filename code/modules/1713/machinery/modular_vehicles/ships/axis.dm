@@ -141,7 +141,7 @@
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
-			for (var/obj/item/mine/at/MAT in T)
+			for (var/obj/item/mine/at/MAT in storey_contents(T, src))
 				if (MAT.anchored)
 					MAT.trigger(FR)
 			var/turf/TT = get_turf(get_step(T, dir))
@@ -307,7 +307,7 @@
 			components -= F
 			continue
 		var/turf/T = get_turf(F)
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in storey_contents(T, src))
 			if (M.loc != T || QDELETED(M))
 				continue
 			if (istype(M, /obj/item/weapon/grenade))

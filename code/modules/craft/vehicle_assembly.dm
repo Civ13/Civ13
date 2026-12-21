@@ -349,9 +349,9 @@
 	for (var/obj/structure/turret/built/B in S.turrets)
 		. += B.fit()
 	for (var/obj/structure/vehicleparts/frame/F in S.frames)
-		for (var/obj/structure/lamp/lamp_small/tank/L in get_turf(F))
+		for (var/obj/structure/lamp/lamp_small/tank/L in storey_contents(get_turf(F), src))
 			L.connection = engine
-		for (var/obj/structure/vehicleparts/license_plate/P in get_turf(F))
+		for (var/obj/structure/vehicleparts/license_plate/P in storey_contents(get_turf(F), src))
 			if (reg_number == "000")
 				new_number()
 			P.axis = src
@@ -417,7 +417,7 @@
 	if (H && C && C.register && C.register.party && !C.register.is_owner(H))
 		return "it is registered to [party_train_party_name(C.register.party)]"
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/mob/living/L in get_turf(F))
+		for (var/mob/living/L in storey_contents(get_turf(F), src))
 			if (L.buckled)
 				return "[L] is still seated in it"
 	return null
@@ -446,7 +446,7 @@
 		M.update_icon()
 	masts = list()
 	for (var/obj/O in components)
-		for (var/obj/structure/vehicleparts/shipwheel/W in get_turf(O))
+		for (var/obj/structure/vehicleparts/shipwheel/W in storey_contents(get_turf(O), src))
 			if (W.ship == src)
 				W.ship = null
 				W.anchored = FALSE

@@ -72,13 +72,13 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return
-	for (var/obj/structure/cannon/modern/tank/C in T)
+	for (var/obj/structure/cannon/modern/tank/C in storey_contents(T, src))
 		C.forceMove(src)
 		weapons += C
 		.++
 	// One emplaced machine gun, as the turret's own (coaxial) gun.
 	if (!turret_machine_gun())
-		for (var/obj/item/weapon/gun/projectile/automatic/stationary/G in T)
+		for (var/obj/item/weapon/gun/projectile/automatic/stationary/G in storey_contents(T, src))
 			if (!turret_can_take_gun(G))
 				continue
 			G.forceMove(src)
@@ -87,7 +87,7 @@
 			.++
 			break
 	if (!gunner_seat)
-		for (var/obj/structure/bed/chair/gunner/G in T)
+		for (var/obj/structure/bed/chair/gunner/G in storey_contents(T, src))
 			if (G.turret || G.buckled_mob)
 				continue
 			gunner_seat = G
@@ -96,7 +96,7 @@
 			.++
 			break
 	if (!loader_seat)
-		for (var/obj/structure/bed/chair/loader/L in T)
+		for (var/obj/structure/bed/chair/loader/L in storey_contents(T, src))
 			if (L.turret || L.buckled_mob)
 				continue
 			loader_seat = L
@@ -105,7 +105,7 @@
 			.++
 			break
 	if (!commander_seat)
-		for (var/obj/structure/bed/chair/commander/K in T)
+		for (var/obj/structure/bed/chair/commander/K in storey_contents(T, src))
 			if (K.turret || K.buckled_mob)
 				continue
 			commander_seat = K
@@ -168,5 +168,5 @@
 /obj/structure/vehicleparts/axis/proc/built_turrets()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/obj/structure/turret/built/B in get_turf(F))
+		for (var/obj/structure/turret/built/B in storey_contents(get_turf(F), src))
 			. += B

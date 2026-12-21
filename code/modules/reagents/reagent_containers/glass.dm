@@ -96,7 +96,7 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 	return FALSE
 
 /obj/item/weapon/reagent_containers/glass/proc/pour_on_crop_plot(turf/plot, mob/user)
-	if (!istype(plot, /turf/floor/dirt) || !(locate(/obj/structure/farming/plant) in plot))
+	if (!istype(plot, /turf/floor/dirt) || !(storey_locate(/obj/structure/farming/plant, plot, src)))
 		return FALSE
 	user.visible_message(SPAN_NOTICE("[user] pours the contents of [src] onto [plot]!"), SPAN_NOTICE("You pour the contents of [src] onto [plot]."))
 	proper_spill(plot, amount_per_transfer_from_this)

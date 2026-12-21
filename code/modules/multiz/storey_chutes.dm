@@ -208,7 +208,7 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return
-	for (var/obj/structure/closet/crate/dumbwaiter/D in T)
+	for (var/obj/structure/closet/crate/dumbwaiter/D in storey_contents(T, src))
 		if (!QDELETED(D))
 			. += D
 

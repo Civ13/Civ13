@@ -718,7 +718,7 @@ var/global/list/sub_physical_machines = list()
 	var/turf/T = get_turf(src)
 	
 	// External heating
-	for(var/obj/effect/fire/F in T)
+	for(var/obj/effect/fire/F in storey_contents(T, src))
 		temperature += 5
 
 	// Volatility Logic

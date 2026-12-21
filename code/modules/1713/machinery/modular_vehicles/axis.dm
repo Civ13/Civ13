@@ -238,10 +238,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			if (!TT && (reverse || !driver || !ground_crossing_kind() || !ground_edge_destination(T, dir)))
 				moving = FALSE
 				stopmovementloop()
-			for (var/obj/item/weapon/grenade/G in TT)
+			for (var/obj/item/weapon/grenade/G in storey_contents(TT, src))
 				if (G.active)
 					G.prime()
-			for (var/obj/item/weapon/grenade/GG in T)
+			for (var/obj/item/weapon/grenade/GG in storey_contents(T, src))
 				if (GG.active)
 					GG.prime()
 			for(var/mob/living/L in TT) // any storey: the storey is checked below
@@ -423,7 +423,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			return FALSE
 		move_turfs |= source_turf
 		move_turfs |= destination
-		for (var/obj/item/weapon/grenade/G in destination)
+		for (var/obj/item/weapon/grenade/G in storey_contents(destination, src))
 			if (G.loc == destination && !(G in transporting) && !QDELETED(G))
 				exterior_grenades[G] = destination
 	transforming_vehicle = TRUE
@@ -595,7 +595,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			components -= F
 			continue
 		var/turf/T = get_turf(F)
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in storey_contents(T, src))
 			if (M.loc != T || QDELETED(M) || !M.craft_cargo() || !M.modular_cargo_on(F) || !cargo_aboard_ok(M))
 				continue
 			// A building's storey over a parked vehicle, and what is on it, stays put (vehicle_ground.dm).
@@ -874,7 +874,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			var/loc2textv = "[locx],[locy]"
 			var/turf/currloc = locate(axis_turf.x + i, axis_turf.y+j, axis_turf.z)
 			var/list/tmplist = list()
-			for (var/atom/movable/MV in currloc)
+			for (var/atom/movable/MV in storey_contents(currloc, src))
 				if (ship && istype(MV, /obj/item/weapon/reagent_containers/glass/barrel))
 					if (turn_barrels[MV] == currloc)
 						tmplist += MV
@@ -929,7 +929,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			if (ship && !is_open_water(T))
 				return FALSE
 			var/list/todestroy = list()
-			for (var/obj/O in T)
+			for (var/obj/O in storey_contents(T, src))
 				if (!(O in transporting) && !(O in components) && !(O in wheels))
 					if (istype(O, /obj/structure/cable) || istype(O, /obj/item/connector))
 						continue

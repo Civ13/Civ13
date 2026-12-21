@@ -585,7 +585,7 @@ var/global/list/train_roof_segments = list()
 	var/list/want = list()
 	var/inside = null
 	if (!vehicle_deck && isturf(loc))
-		for (var/obj/O in loc)
+		for (var/obj/O in storey_contents(loc, src))
 			inside = train_roof_car_id(O)
 			if (inside)
 				break

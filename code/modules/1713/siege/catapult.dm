@@ -248,7 +248,7 @@
 						hit = TRUE
 					else if (target && !(target in range(1, get_turf(src))))
 						if (!highcheck)
-							for (var/atom/movable/AM in target)
+							for (var/atom/movable/AM in storey_contents(target, src))
 								// go over sandbags
 								if (AM.density && !(AM.flags & ON_BORDER))
 									var/obj/structure/S = AM

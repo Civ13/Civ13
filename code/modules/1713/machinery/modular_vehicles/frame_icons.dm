@@ -90,9 +90,9 @@
 		roof.overlays.Cut()
 	var/turf/T = get_turf(src)
 	if (!noroof)
-		for(var/obj/structure/turret/TR in T)
+		for(var/obj/structure/turret/TR in storey_contents(T, src))
 			TR.update_icon()
-		for (var/obj/CC in T)
+		for (var/obj/CC in storey_contents(T, src))
 			if (istype(CC, /obj/structure/bed/chair/drivers) && istype(axis, /obj/structure/vehicleparts/axis/heavy))
 				roof.icon_state = "roof_steel_hatch_driver"
 			else if (istype(CC, /obj/structure/bed/chair) && istype(axis, /obj/structure/vehicleparts/axis/heavy))

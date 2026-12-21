@@ -429,7 +429,7 @@ var/global/list/space_cargo_stacks = list(
 /// Returns the strapped-in, conscious players standing on the lander.
 /obj/structure/crewed_lander/proc/crew()
 	var/list/found = list()
-	for (var/mob/living/human/H in get_turf(src))
+	for (var/mob/living/human/H in storey_contents(get_turf(src), src))
 		if (H.client && H.stat == CONSCIOUS && (H.client.ckey in strapped))
 			found += H
 	return found
@@ -958,7 +958,7 @@ var/global/list/landed_landers = list()
 /// Returns the strapped-in, conscious players standing on the lander.
 /obj/structure/landed_lander/proc/crew()
 	var/list/found = list()
-	for (var/mob/living/human/H in get_turf(src))
+	for (var/mob/living/human/H in storey_contents(get_turf(src), src))
 		if (H.client && H.stat == CONSCIOUS && (H.client.ckey in strapped))
 			found += H
 	return found

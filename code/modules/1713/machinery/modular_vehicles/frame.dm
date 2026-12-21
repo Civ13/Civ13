@@ -484,7 +484,7 @@
 				else if (mwheel.ntype == "track")
 					switch (PS.atype)
 						if ("HE")
-							for (var/mob/M in loc)
+							for (var/mob/M in storey_contents(loc, src))
 								shake_camera(M, 3, 3)
 							if (!mwheel.broken && prob(80))
 								mwheel.broken = TRUE

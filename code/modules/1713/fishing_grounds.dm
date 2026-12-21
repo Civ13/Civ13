@@ -433,7 +433,7 @@ var/global/list/fishing_grounds_published = null
 	var/turf/T = get_turf(src)
 	if (!istype(T, /turf/floor/beach/water))
 		return FALSE
-	return (locate(/obj/structure/vehicleparts/frame) in T) || (locate(/obj/structure/vehicleparts/axis) in T)
+	return (locate(/obj/structure/vehicleparts/frame) in T) || (storey_locate(/obj/structure/vehicleparts/axis, T, src))
 
 // Somewhere to stand over deep water: a deck, a bridge or a pier.
 /mob/living/human/proc/fishing_footing()

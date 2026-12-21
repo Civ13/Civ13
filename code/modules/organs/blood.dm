@@ -142,7 +142,7 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 			if(!istype(sprayloc) || sprayloc.density)
 				break
 			var/hit_mob
-			for(var/thing in sprayloc)
+			for(var/thing in storey_contents(sprayloc, src))
 				var/atom/A = thing
 				if(!A.simulated)
 					continue

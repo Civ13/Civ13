@@ -171,7 +171,7 @@
 	if (!T || T == from)
 		return
 	var/list/riders = list()
-	for (var/atom/movable/M in from)
+	for (var/atom/movable/M in storey_contents(from, src))
 		if (M == F || M == A || M.loc != from || istype(M, /obj/effect/pseudovehicle) || istype(M, /atom/movable/lighting_overlay))
 			continue
 		if (istype(M, /obj/structure/vehicleparts/frame))

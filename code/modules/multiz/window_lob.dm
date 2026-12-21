@@ -218,7 +218,7 @@
 	if (!client || client.eye != upper_eye || !isturf(ground) || !window_lob_can_hold(I, ground) || look_up_target() != upper_eye || !window_lob_open_column(ground, upper_eye.z) || orbit_world() || underground_added(ground.z))
 		to_chat(src, SPAN_WARNING("You can only throw a loose item upstairs from under open sky."))
 		return TRUE
-	for (var/obj/structure/noose/N in ground)
+	for (var/obj/structure/noose/N in storey_contents(ground, src))
 		if (N.hanging == src)
 			return TRUE
 	var/reach = window_lob_range(getStatCoeff("strength"), I.w_class)

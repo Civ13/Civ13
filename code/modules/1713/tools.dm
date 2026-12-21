@@ -562,7 +562,7 @@
 				to_chat(user, SPAN_NOTICE(dug_underground_no_level_below_text()))
 				return
 			TB = locate(user.x,user.y,above_z)
-			for (var/obj/OB in TB)
+			for (var/obj/OB in storey_contents(TB, src))
 				if (istype(OB, /obj/covers) || OB.density == TRUE || istype(OB, /obj/structure/multiz) || istype(OB, /obj/structure/rails))
 					to_chat(user, SPAN_NOTICE("You can't dig up here, there is something blocking the way!"))
 					return

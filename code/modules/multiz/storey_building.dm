@@ -148,7 +148,7 @@
 /mob/living/human/proc/storey_stairs_walked_onto(turf/dest, direct, step_time)
 	if (!loft_floor || !client)
 		return
-	for (var/obj/structure/loft_stairs/S in dest)
+	for (var/obj/structure/loft_stairs/S in storey_contents(dest, src))
 		if (!istype(S, /obj/structure/loft_stairs/built) && !istype(S, /obj/structure/loft_stairs/cellar))
 			continue
 		if (S.from_storey == loft_floor.storey && (direct & S.dir))
