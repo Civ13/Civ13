@@ -701,7 +701,6 @@
     "code/modules/space/subsea_cable.dm|/obj/structure/hull_gland/attackby|for (var/obj/structure/cable/subsea/gland/C in T)": 1,
     "code/modules/space/subsea_cable.dm|/obj/structure/hull_gland/attackby|for (var/obj/structure/data_lan_cable/D in T)": 1,
     "code/modules/space/subsea_cable.dm|/obj/structure/hull_gland/examine|var/obj/structure/cable/subsea/gland/C = locate() in loc": 1,
-    "code/modules/submarine/submarine_machinery_physical.dm|/obj/structure/machinery/sub_physical/fuel_storage/process|for(var/obj/effect/fire/F in T)": 1,
     "code/modules/submarine/submarine_turfs.dm|/turf/floor/sub_deck/fire_tick|var/obj/structure/simple_door/blast/door = locate(/obj/structure/simple_door/blast) in get_step(src, dir)": 1,
     "code/modules/submarine/submarine_turfs.dm|/turf/floor/sub_deck/spread_water|var/obj/structure/simple_door/blast/door = locate(/obj/structure/simple_door/blast) in get_step(src, direction)": 1,
     "code/modules/tdm_barracks/barracks_annex.dm|/obj/structure/simple_door/key_door/faction_door/barracks/close_behind|for (var/mob/living/L in loc)": 1,
