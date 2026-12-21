@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "sdk": "1.10.19337",
-  "url": "",
+  "url": "https://github.com/valzargaming/byond-server-manager/releases/download/social-sdk-runtime-1.10.19337/social-sdk-runtime-1.10.19337.zip",
   "files": {
     "discord_partner_sdk.dll": "f9953495b0d6263cc0b926e70f00adc2e3dda478e216ac6c8b36ba23840ab8ee",
     "License-Notices.txt": "e8afa66340c225431e69768543cc34a7240f3494a9d759189fe118620ea8eebf"

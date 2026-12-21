@@ -109,7 +109,7 @@ runtime comes from `sdk-runtime.json`: a `.zip` release asset of this repository
 by SHA256. A file that does not match fails the run. With an empty `url` it
 builds nothing, and the release ships without the companion. The
 `social-companion-release.yml` workflow runs it on every published `launcher-v*`
-release (or by dispatch for an earlier tag) and attaches `civ13-social.zip` once,
+release (or, dispatched from main, for an earlier tag with main's companion) and attaches `civ13-social.zip` once,
 never overwriting it.
 
 `DiscordBackend` also registers `SetActivityJoinCallback` at start (its userdata

@@ -266,6 +266,18 @@ class ReleaseTests(unittest.TestCase):
                         ValueError, 'not launcher releases'):
                     release.make_plan(payload, {'schema': 1, 'version': '1.0.0'}, HEAD, HEAD, BYOND)
 
+    def test_social_sdk_runtime_namespace_never_produces_a_launcher_plan(self):
+        # The companion's SDK runtime asset lives on its own release; it must never
+        # get a Civ13.exe or move the feed (an unversioned tag would otherwise
+        # pass as a dated release using version.json).
+        for prerelease in (False, True):
+            for tag in ('social-sdk-runtime-1.10.19337', 'Social-SDK-Runtime-1.10.19337'):
+                payload = event(prerelease)
+                payload['release']['tag_name'] = tag
+                with self.subTest(tag=tag, prerelease=prerelease), self.assertRaisesRegex(
+                        ValueError, 'not launcher releases'):
+                    release.make_plan(payload, {'schema': 1, 'version': '1.0.0'}, HEAD, HEAD, BYOND)
+
     def test_success_readback_then_feed_and_idempotent_repeat(self):
         result = self.publish()
         self.assertEqual(result['feed'], 'activated')
