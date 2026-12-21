@@ -345,6 +345,24 @@ button.crumb:active { background: var(--raised); border-radius: 8px; }
 .chips.small .chip[aria-expanded="true"] { background: var(--surface); border-color: var(--accent); font-weight: 600; }
 .chip[aria-busy="true"] { opacity: .6; }
 
+/* A picture of the view around an object: radius and button in one bar, then the square picture with its caption. */
+.look-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; max-width: 480px; }
+.look-sizes { display: flex; align-items: center; gap: 8px; }
+.look-label { margin-right: 2px; color: var(--muted); font-size: .9375rem; }
+.look-sizes .chip { justify-content: center; padding: 6px 0; width: 44px; background: var(--raised); border-color: var(--line); font-weight: 400; font-variant-numeric: tabular-nums; }
+.look-sizes .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.look-go { flex: 1 1 9em; }
+.look [aria-disabled="true"] { opacity: .6; cursor: default; }
+.look-frame { max-width: 480px; margin: 10px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.look-square { position: relative; display: grid; place-items: center; aspect-ratio: 1 / 1; background: var(--raised); }
+.look-pic { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: crisp-edges; image-rendering: pixelated; }
+.taking .look-pic { opacity: .35; }
+.look-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 32px); padding: 10px 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; font-size: .9375rem; text-align: center; }
+.look-cap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.look-name { font-weight: 600; }
+.look-sub { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.look > .error { max-width: 480px; margin-top: 10px; }
+
 .manager { padding: 10px 12px 10px 30px; list-style: disc; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: .875rem; }
 .manager li + li { margin-top: 4px; }
 .empty { padding: 20px 12px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--edge); border-radius: 10px; }

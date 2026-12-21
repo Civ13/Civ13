@@ -463,6 +463,7 @@ var/global/list/agent_characters = list()
 		"mail_list" = list("scope" = "discord_bridge"),
 		"mail_send" = list("scope" = "discord_bridge"),
 		"discord_view" = list("scope" = "discord_bridge"),
+		"panel_view" = list("scope" = "observe"),
 	)
 
 // Direct calls, not call(): BYOND does not propagate agent_fail() exceptions
@@ -515,6 +516,7 @@ var/global/list/agent_characters = list()
 		if ("mail_list") return act_mail_list(A, req)
 		if ("mail_send") return act_mail_send(A, req)
 		if ("discord_view") return act_discord_view(A, req)
+		if ("panel_view") return act_panel_view(A, req)
 	agent_fail("unknown_action")
 
 // ---------------------------------------------------------------------------

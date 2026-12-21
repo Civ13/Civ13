@@ -25,6 +25,7 @@ class FakeElement {
   appendChild(child) { this.children.push(child); return child; }
   contains() { return false; }
   focus() {}
+  getContext() { return { drawImage: image => { this.drawn = image; } }; }
   querySelectorAll() { return this.children.flatMap(child => child.dataset.act == null ? child.querySelectorAll() : [child]); }
   closest() { return this; }
   all(test) { return this.children.flatMap(child => (test(child) ? [child] : []).concat(child.all(test))); }
@@ -74,7 +75,8 @@ function poll() {
 }
 
 // sheet: true gives the page a working confirm sheet; without it the browser's own confirm box answers yes.
-function loadPanel({ sheet = false } = {}) {
+// pictures: false is a browser that cannot decode a picture from its bytes.
+function loadPanel({ sheet = false, pictures = true } = {}) {
   elements.clear();
   timers.clear();
   intervals.clear();
@@ -86,7 +88,8 @@ function loadPanel({ sheet = false } = {}) {
   }
   const panel = join(__dirname, '..', 'WebPanel', 'www', 'panel.js');
   vm.runInNewContext(fs.readFileSync(panel, 'utf8'), {
-    document, fetch, navigator: {}, window: { addEventListener() {}, confirm: () => true },
+    document, fetch, navigator: {}, window: { addEventListener() {}, confirm: () => true,
+      ...(pictures ? { atob, Blob, createImageBitmap: async blob => ({ width: 480, height: 480, bytes: blob.size, close() {} }) } : {}) },
     setInterval(callback, ms) { intervals.set(++timerId, callback); return timerId; },
     clearInterval(id) { intervals.delete(id); },
     setTimeout(callback, ms) { timers.set(++timerId, { callback, ms }); return timerId; },
@@ -829,7 +832,7 @@ test('an expired verb confirmation runs nothing and offers to ask again', async 
 
 test('an object offers the verbs that take one target, already filled in with that object', async () => {
   await openEngine({ sheet: true }, [clean, heal, weather, toggle, { verb: 'fixture_swap', label: 'Fixture swap', args: ['target', 'target'] }]);
-  assert.match(shown(view()), /Reference\s+\[0x2000017\]\s+Run on this\s+Fixture clean\s+Fixture heal\s+Contents \(0\)/);
+  assert.match(shown(view()), /Reference\s+\[0x2000017\]\s+View around this\s+Radius\s+7\s+4\s+2\s+Take picture\s+Run on this\s+Fixture clean\s+Fixture heal\s+Contents \(0\)/);
   assert.equal(verbChip('Fixture weather'), undefined, 'a verb without a target is not offered on an object');
   assert.equal(verbChip('Fixture swap'), undefined, 'a verb with two targets is not offered on an object');
   assert.equal(verbChip('Fixture clean').attrs['aria-label'], 'Run Fixture clean on fixture engine');
@@ -885,4 +888,153 @@ test('without a confirm sheet the browser asks before a verb runs', async () => 
   lookup({ action: 'confirm-verb', confirmation: token }, { ...verbReceipt, label: 'Run Fixture toggle', message: 'Done.' });
   await drain();
   assert.match(shown(view()), /Fixture toggle\s+fixture_toggle\s+Done\s+Run Fixture toggle\s+Done\./);
+});
+
+const lookPart = () => view().all(node => node.className === 'look')[0];
+const lookGo = () => lookPart().all(node => node.className === 'act look-go')[0];
+const radiusChip = radius => lookPart().all(node => node.className === 'chip' && node.textContent === String(radius))[0];
+const picture = () => lookPart().all(node => node.className === 'look-pic')[0];
+const viewBody = (target, radius) => ({ action: 'view', region: 'north', target, radius });
+const png = Buffer.from('fixture picture').toString('base64');
+
+test('an object, a player and a map tile offer a picture of the view around them, taken one at a time', async () => {
+  await openEngine();
+  assert.match(shown(lookPart()), /^\s*View around this\s+Radius\s+7\s+4\s+2\s+Take picture\s*$/);
+  assert.equal(radiusChip(7).attrs['aria-pressed'], 'true', 'the widest view is chosen first');
+  assert.equal(requests.length, 0, 'no picture is asked for until the button is tapped');
+
+  lookGo().click();
+  assert.match(shown(lookPart()), /Taking picture\.\.\.\s+Taking the picture\. This can take a few seconds\./);
+  assert.equal(lookGo().attrs['aria-busy'], 'true');
+  assert.equal(lookGo().attrs['aria-disabled'], 'true');
+  lookGo().click();
+  radiusChip(2).click();
+  assert.equal(requests.length, 1, 'a second tap while the picture is being taken asks for nothing');
+  lookup(viewBody('[0x2000017]', 7), { region: 'north', target: '[0x2000017]', name: 'fixture engine', radius: 7, png });
+  await drain();
+  await drain();
+  assert.match(shown(lookPart()), /^\s*View around this\s+Radius\s+7\s+4\s+2\s+Take again\s+fixture engine\s+Radius 7 - Taken \S.*?\s*$/);
+  assert.equal(picture().width, 480);
+  assert.equal(picture().drawn.bytes, 'fixture picture'.length, 'the picture is drawn from the bytes the launcher sent');
+  assert.equal(picture().attrs['aria-label'], 'View around fixture engine, radius 7');
+  assert.equal(lookGo().attrs['aria-busy'], undefined);
+
+  // Another radius is asked for on the next tap; the old picture stays up while the new one is taken and when it fails.
+  radiusChip(4).click();
+  assert.equal(radiusChip(4).attrs['aria-pressed'], 'true');
+  assert.equal(requests.length, 0, 'choosing a radius alone asks for nothing');
+  lookGo().click();
+  assert.match(shown(lookPart()), /Taking picture\.\.\..*fixture engine\s+Radius 7 - Taken/);
+  lookup(viewBody('[0x2000017]', 4), { error: 'Too many pictures from this phone. Wait a minute.' }, 429);
+  await drain();
+  assert.match(shown(lookPart()), /Take again\s+fixture engine\s+Radius 7 - Taken \S.*?\s+Too many pictures from this phone\. Wait a minute\.\s*$/);
+  const failed = lookPart().all(node => node.className === 'error')[0];
+  assert.equal(failed.attrs.role, 'alert');
+
+  // Reading the object again keeps the picture; the next try clears the error.
+  getElement('refresh').handlers.get('click')();
+  lookup({ region: 'north', action: 'inspect', args: { target: '[0x2000017]' } }, { result: { ...engine, contents: [], contents_len: 0 } });
+  await drain();
+  lookup({ region: 'north', action: 'get_vars', args: { target: '[0x2000017]' } }, { result: { target: engine, vars: engineVars } });
+  await drain();
+  assert.match(shown(lookPart()), /fixture engine\s+Radius 7 - Taken/);
+  lookGo().click();
+  assert.doesNotMatch(shown(lookPart()), /Too many pictures/);
+  lookup(viewBody('[0x2000017]', 4), { region: 'north', target: '[0x2000017]', name: 'fixture engine', radius: 4, png });
+  await drain();
+  await drain();
+  assert.match(shown(lookPart()), /fixture engine\s+Radius 4 - Taken \S.*?\s*$/);
+
+  // A map tile is asked for by its place, and the launcher's name for it is the caption.
+  tappable('3, 4, 2').click();
+  lookup({ region: 'north', action: 'inspect', args: { target: 'turf:3,4,2' } }, { result: { ...tile, x: 3, y: 4, z: 2, contents: [], contents_len: 0 } });
+  await drain();
+  lookup({ region: 'north', action: 'get_vars', args: { target: 'turf:3,4,2' } }, { result: { target: tile, vars: {} } });
+  await drain();
+  assert.match(shown(lookPart()), /^\s*View around this\s+Radius\s+7\s+4\s+2\s+Take picture\s*$/, 'each object has its own picture');
+  radiusChip(2).click();
+  lookGo().click();
+  lookup(viewBody('turf:3,4,2', 2), { region: 'north', target: 'turf:3,4,2', name: '3, 4, 2', radius: 2, png });
+  await drain();
+  await drain();
+  assert.match(shown(lookPart()), /Take again\s+3, 4, 2\s+Radius 2 - Taken/);
+});
+
+test('a picture that cannot be taken or shown says why in the page\'s error line', async () => {
+  await openOperator();
+  lookup({ region: 'north', action: 'status' }, { result: {} });
+  lookup({ region: 'north', action: 'players' }, { result: [{ ckey: 'fixtureone', key: 'FixtureOne', mob: human }] });
+  lookup({ region: 'north', action: 'verbs' }, { region: 'north', verbs: [] });
+  await drain();
+  tappable('Fixture Farmer').click();
+  lookup({ region: 'north', action: 'inspect', args: { target: 'ckey:fixtureone' } }, { result: { ...human, job: { type: '/datum/job/fixture', ref: '[0x21000001]', name: 'Fixture job' }, contents: [], contents_len: 0 } });
+  await drain();
+  lookup({ region: 'north', action: 'get_vars', args: { target: 'ckey:fixtureone' } }, { result: { target: human, vars: { job: { type: '/datum/job/fixture', ref: '[0x21000001]', name: 'Fixture job' } } } });
+  await drain();
+
+  lookGo().click();
+  lookup(viewBody('ckey:fixtureone', 7), { error: 'Fixture renderer is not installed on the PC.' }, 503);
+  await drain();
+  assert.match(shown(lookPart()), /^\s*View around this\s+Radius\s+7\s+4\s+2\s+Take picture\s+Fixture renderer is not installed on the PC\.\s*$/);
+  assert.equal(picture(), undefined, 'no empty frame is left behind');
+  assert.equal(lookGo().attrs['aria-disabled'], undefined, 'the button works again');
+
+  lookGo().click();
+  lookup(viewBody('ckey:fixtureone', 7), { region: 'north', target: 'ckey:fixtureone', name: 'Fixture Farmer', radius: 7, png: 'not a picture!' });
+  await drain();
+  assert.match(shown(lookPart()), /Take picture\s+The world sent an answer this page does not understand\.\s*$/);
+
+  lookGo().click();
+  const slow = requests.shift();
+  assert.deepEqual(slow.body, viewBody('ckey:fixtureone', 7));
+  slow.fail();
+  await drain();
+  assert.match(shown(lookPart()), /Take picture\s+Can't reach the launcher/);
+
+  // Something that is not on the map has no picture to take.
+  tappable('Fixture job').click();
+  lookup({ region: 'north', action: 'inspect', args: { target: '[0x21000001]' } }, { result: { type: '/datum/job/fixture', ref: '[0x21000001]', name: 'Fixture job', contents: [], contents_len: 0 } });
+  await drain();
+  assert.equal(lookPart(), undefined);
+});
+
+test('a browser that cannot draw the picture says so', async () => {
+  await openEngine({ sheet: true, pictures: false });
+  lookGo().click();
+  lookup(viewBody('[0x2000017]', 7), { region: 'north', target: '[0x2000017]', name: 'fixture engine', radius: 7, png });
+  await drain();
+  await drain();
+  assert.match(shown(lookPart()), /Take picture\s+This browser could not show the picture\.\s*$/);
+});
+
+test('a picture the launcher is still drawing is asked for again until it is ready', async () => {
+  await openEngine();
+  const job = '0123456789abcdef0123456789abcdef';
+  lookGo().click();
+  lookup(viewBody('[0x2000017]', 7), { job, pending: true });
+  await drain();
+  assert.match(shown(lookPart()), /Taking the picture\./, 'still waiting while the launcher draws');
+  const wait = [...timers].find(([, timer]) => timer.ms === 1500);
+  assert.ok(wait, 'the page asks again shortly');
+  timers.delete(wait[0]);
+  wait[1].callback();
+  lookup({ action: 'view-result', job }, { job, pending: true });
+  await drain();
+  const again = [...timers].find(([, timer]) => timer.ms === 1500);
+  timers.delete(again[0]);
+  again[1].callback();
+  lookup({ action: 'view-result', job }, { region: 'north', target: '[0x2000017]', name: 'fixture engine', radius: 7, png });
+  await drain();
+  await drain();
+  assert.match(shown(lookPart()), /Take again\s+fixture engine\s+Radius 7 - Taken/);
+
+  lookGo().click();
+  lookup(viewBody('[0x2000017]', 7), { job, pending: true });
+  await drain();
+  const third = [...timers].find(([, timer]) => timer.ms === 1500);
+  timers.delete(third[0]);
+  third[1].callback();
+  lookup({ action: 'view-result', job }, { error: 'That picture is gone. Take it again.' }, 410);
+  await drain();
+  assert.match(shown(lookPart()), /That picture is gone\. Take it again\.\s*$/);
 });

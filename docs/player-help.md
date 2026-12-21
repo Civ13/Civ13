@@ -247,6 +247,30 @@ the model to answer "what is running" from it and to name a Discord command
 before the in-game way. Set `"discord": false` in the worker config to
 stop serving it; a standalone `--game-root` worker never serves it.
 
+Discord questions may also let the model search before it answers, using
+Ollama tool calling. The tools are read-only and run inside the worker:
+`search_guides` (pinned wiki guides, reviewed code records and tips) and
+`search_recipes` (Crafting Atlas recipes and where materials come from). A
+request with `"staff": true` (the bot's `/civstaff code`, Admin rank and up)
+also gets `search_source`, which reads lines of the region's deployed master
+checkout under `code/` (`.dm`) or `wiki/src` (`.md`) only, and lifts the
+hidden-systems rule for that answer. The source search drops general code words
+("file", "proc", "handle"), also tries each word without a trailing "s" or
+"ing" at half weight, and weights each
+word by how few files hold it, so "molds" outranks words found everywhere. The worker honours `staff` only on the
+Discord spool, which only the bot writes; game spools never get tools. A
+question makes at most `max_tool_calls` searches (default and maximum 3), each
+result is cut to 3,000 characters, and the whole exchange keeps to
+`timeout_seconds`; a model that rejects tools answers from the prompt's
+evidence instead. Set `"discord_tools": false` to turn the tools off. Each
+search adds one model round trip (about 2 to 10 seconds on a local GPU) and
+holds a shared worker slot for that long.
+
+Discord answers may also run longer than in-game ones: the Discord spool asks
+for up to `discord_num_predict` tokens (default 1500, 100 to 2000; the game
+uses 450) and keeps answers of up to 8,000 characters, which the bot splits
+over several messages.
+
 ## Running a standalone bridge
 
 The worker atomically claims `SQL/player-help/worker.lock`; a second instance

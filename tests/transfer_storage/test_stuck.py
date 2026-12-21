@@ -202,6 +202,20 @@ class Stuck(unittest.TestCase):
                             '--peer-store', self.b.path)['aborted'])
         self.assertEqual(['AbortDecided'], phase(self.a, tid))
 
+    def test_cli_stuck_answers_while_the_agent_holds_a_write(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        age(self.a, tid, OLD)
+        agent = os.path.join(ROOT, 'tools', 'transfer_storage', 'agent.py')
+        self.a.store.db.execute('BEGIN IMMEDIATE')  # the live agent mid-write
+        try:
+            done = subprocess.run([sys.executable, '-I', '-B', agent, 'stuck', '--store', self.a.path,
+                                   '--older-than', '60'], capture_output=True, text=True, timeout=20)
+        finally:
+            self.a.store.db.execute('ROLLBACK')
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertEqual(tid, json.loads(done.stdout.strip().splitlines()[-1])['rows'][0]['transfer_id'])
+
 
 class RelayErrors(unittest.TestCase):
     def test_relay_errors_written_to_jsonl(self):

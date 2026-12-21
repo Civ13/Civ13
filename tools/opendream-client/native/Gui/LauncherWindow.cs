@@ -469,7 +469,7 @@ internal sealed partial class LauncherWindow : Form {
 
     // Pairing, paired phones and the firewall line for the phone panel. Opening it never starts the panel.
     private void ShowPhonePanel(HostProfile profile) {
-        phonePanel ??= new WebPanel.PanelHost(root, profile, Console.Out);
+        phonePanel ??= new WebPanel.PanelHost(root, profile, Console.Out, viewPictures?.Renderer);
         using var dialog = new PhonePanelDialog(root, phonePanel, HostLine);
         LauncherSkin.Show(dialog, this);
     }
@@ -477,11 +477,11 @@ internal sealed partial class LauncherWindow : Form {
     // Starts the phone panel with the window when it is set up (web-panel.json and server control). Never in a visual review.
     private void StartPhonePanel(HostProfile profile) {
         if (profile.Control == null || !WebPanel.PanelHost.Configured(root)) return;
-        phonePanel = new WebPanel.PanelHost(root, profile, Console.Out);
+        phonePanel = new WebPanel.PanelHost(root, profile, Console.Out, viewPictures?.Renderer);
         HostLine(phonePanel.Start() ? $"Phone panel on {phonePanel.Settings?.Origin}." : "Phone panel: " + (phonePanel.Problem ?? "not started."));
     }
 
-    // The local picture service the bot asks for Discord view pictures (and, later, the phone panel). Never in a visual review.
+    // The local picture service the bot asks for Discord view pictures; the phone panel draws with its renderer. Never in a visual review.
     private void StartViewPictures(HostProfile profile) {
         if (profile.Control?.Group == null) return;
         var (service, line) = ViewRender.RenderService.StartFor(root, profile, Console.Out);
@@ -620,8 +620,8 @@ internal sealed partial class LauncherWindow : Form {
         catch (Exception e) when (e is InvalidDataException or JsonException or IOException) { Console.WriteLine("Local hosting disabled: " + e.Message); }
         if (host != null) {
             AddHostTabs(host);
-            StartPhonePanel(host);
             StartViewPictures(host);
+            StartPhonePanel(host);
             if (host.Control != null || host.Bot != null) _ = CheckAllUpdates();
         }
         if (OperatingSystem.IsWindows()) {
