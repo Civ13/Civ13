@@ -170,9 +170,14 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 /// Returns the table of extra decks a draught can have, with names and costs.
 /proc/ship_draught_decks_table()
 	return list(
+	// Each deck rests on the one before it toward her main deck, so a code
+	// lists them in this order: down from her hold, then up from her deck.
 	"-1" = list("name" = "hold", "floor" = "s", "cost" = list("steel" = 1)),
+	"-2" = list("name" = "deck under her hold", "floor" = "s", "cost" = list("steel" = 1)),
+	"-3" = list("name" = "lowest deck", "floor" = "s", "cost" = list("steel" = 1)),
 	"1" = list("name" = "deck above", "floor" = "w", "cost" = list("wood" = 2)),
 	"2" = list("name" = "second deck above", "floor" = "w", "cost" = list("wood" = 2)),
+	"3" = list("name" = "third deck above", "floor" = "w", "cost" = list("wood" = 2)),
 )
 
 
@@ -215,11 +220,22 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 /datum/ship_draught/proc/set_upper(x, y, state)
 	return set_deck(1, x, y, state)
 
-// The level a deck tile on level stands on: her main deck for the hold and
-// the deck above, the deck below for any higher one.
+// The level a deck tile on level rests on: her main deck for the hold and
+// the deck above, the next deck toward her main deck for any other.
 /// Returns the deck level that supports the given deck level, or 0.
 /proc/ship_draught_support(level)
-	return level > 1 ? level - 1 : 0
+	return level > 1 ? level - 1 : (level < -1 ? level + 1 : 0)
+
+/// Returns her deck levels other than the main deck as numbers, lowest first.
+/proc/ship_draught_levels()
+	var/list/out = list()
+	for (var/level in ship_draught_decks)
+		var/n = text2num(level)
+		var/i = 1
+		while (i <= out.len && out[i] < n)
+			i++
+		out.Insert(i, n)
+	return out
 
 /// Returns the display name of a deck level, or null if unknown.
 /proc/ship_draught_level_name(level)
@@ -255,8 +271,11 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 			var/list/C = cell(x, y)
 			if (C)
 				C[4] = FALSE
+		// What rests on it goes too: the deck above a deck above, the deck under a deck below.
 		if (level > 0)
 			set_deck(level + 1, x, y, FALSE)
+		else
+			set_deck(level - 1, x, y, FALSE)
 		return TRUE
 	if (!deck_cell(ship_draught_support(level), x, y))
 		return FALSE
@@ -312,6 +331,27 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 /// Returns the number of tiles on the first deck above.
 /datum/ship_draught/proc/upper_tiles()
 	return deck_tiles(1)
+
+// How many tiles wide she is at her narrowest, along or across her: no more
+// decks above or below her main deck than that, or she would roll over (the
+// same rule as adding a storey at her berth, hull_storey_upgrade.dm).
+/// Returns how many tiles wide the drawn hull is at its narrowest.
+/datum/ship_draught/proc/beam()
+	var/list/xs = list()
+	var/list/ys = list()
+	for (var/key in cells)
+		var/list/xy = splittext(key, ",")
+		xs[xy[1]] = TRUE
+		ys[xy[2]] = TRUE
+	return max(1, min(xs.len, ys.len))
+
+/// Returns her highest deck level drawn (above: TRUE) or lowest (FALSE), 0 for none.
+/datum/ship_draught/proc/deck_extent(above)
+	. = 0
+	for (var/level in decks)
+		var/n = text2num(level)
+		if (above ? n > . : n < .)
+			. = n
 
 // How many of piece she carries, on every deck.
 /// Returns how many of the given piece appear anywhere in the draught.
@@ -887,7 +927,8 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		D.set_upper(x, y, T[6] == "1")
 	if (F.len < 3)
 		return D
-	// Her other decks, lowest first so each tile finds the one it rests on.
+	// Her other decks, in the order of the deck table so each tile finds the
+	// one it rests on.
 	var/list/others = length(F[3]) ? splittext(F[3], ";") : list()
 	if (others.len > SHIP_DRAUGHT_MAX_DECK)
 		qdel(D)
@@ -1028,7 +1069,8 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		D.survey_deck(2, x, y, B.upper_deck_cell(U, tz), angle)
 		D.survey_deck(-1, x, y, B.lower_deck_cell(T, lz), angle)
 		// Her decks as storeys of this tile.
-		for (var/level in list(1, 2, -1))
+		for (var/key in ship_draught_decks)
+			var/level = text2num(key)
 			if (loft_at(T, level))
 				D.survey_deck(level, x, y, T, angle, level)
 	return D
