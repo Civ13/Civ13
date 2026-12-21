@@ -1,3 +1,5 @@
+# The Social SDK fake-ABI tests and the real-backend companion build need no
+# vendor files. -SdkInclude is accepted for old command lines and ignored.
 param([string]$SdkInclude = '')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -9,7 +11,7 @@ $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudi
 if ($LASTEXITCODE -ne 0 -or !$installation) { throw 'Installed x64 MSVC tools unavailable; no installation attempted.' }
 $dev = Join-Path $installation 'Common7/Tools/VsDevCmd.bat'
 if (!(Test-Path -LiteralPath $dev)) { throw 'Installed MSVC environment unavailable.' }
-foreach ($value in @($root, $build, $dev, $SdkInclude)) {
+foreach ($value in @($root, $build, $dev)) {
     if ($value -match '["%\r\n]') { throw 'Unsupported command path character.' }
 }
 $commands = @('@echo off', "call `"$dev`" -no_logo -arch=x64 -host_arch=x64 >nul", 'if errorlevel 1 exit /b 1')
@@ -33,15 +35,12 @@ $commands += "cl $flags /Fe:`"$build/region-voice-tests.exe`" `"$root/tests/regi
 $commands += 'if errorlevel 1 exit /b 1'
 $commands += "cl $flags /Fe:`"$build/child-tests.exe`" `"$root/peer.cpp`" `"$root/tests/child_tests.cpp`""
 $commands += 'if errorlevel 1 exit /b 1'
-if ($SdkInclude) {
-    $SdkInclude = (Resolve-Path -LiteralPath $SdkInclude).Path
-    if (!(Test-Path -LiteralPath (Join-Path $SdkInclude 'cdiscord.h'))) { throw 'Explicit official cdiscord.h directory required.' }
-    # DISCORD_API is intentionally empty: every used SDK symbol is provided by
-    # original fake functions, not an import library, DLL, installer or service.
-    $commands += "cl $flags /DDISCORD_API= /I`"$SdkInclude`" /Fe:`"$build/sdk-tests.exe`" `"$root/peer.cpp`" `"$root/discord_backend.cpp`" `"$root/tests/sdk_tests.cpp`""
-    $commands += 'if errorlevel 1 exit /b 1'
-    Write-Output ('External header SHA256: ' + (Get-FileHash -LiteralPath (Join-Path $SdkInclude 'cdiscord.h') -Algorithm SHA256).Hash)
-}
+# Fake-ABI backend tests, and the release companion build (which loads the SDK
+# DLL at run time, so it compiles and links without any vendor file).
+$commands += "cl $flags /Fe:`"$build/sdk-tests.exe`" `"$root/peer.cpp`" `"$root/discord_backend.cpp`" `"$root/tests/sdk_tests.cpp`""
+$commands += 'if errorlevel 1 exit /b 1'
+$commands += "cl $flags /DCIV13_COMPANION_DISCORD_BACKEND /Fe:`"$build/discord-companion.exe`" $endpoint `"$root/discord_backend.cpp`" `"$root/discord_loader.cpp`""
+$commands += 'if errorlevel 1 exit /b 1'
 $commands += 'exit /b 0'
 $batch = Join-Path $build 'compile.cmd'
 Set-Content -LiteralPath $batch -Value $commands -Encoding ascii
@@ -66,5 +65,5 @@ Invoke-Bounded (Join-Path $build 'host-tests.exe') '' 'host-tests'
 Invoke-Bounded (Join-Path $build 'endpoint-tests.exe') '' 'endpoint-tests'
 Invoke-Bounded (Join-Path $build 'voice-tests.exe') '' 'voice-tests'
 Invoke-Bounded (Join-Path $build 'region-voice-tests.exe') '' 'region-voice-tests'
-Invoke-Bounded (Join-Path $build 'child-tests.exe') ('"' + (Join-Path $build 'loopback-companion.exe') + '" "' + (Join-Path $build 'civ13-social-companion.exe') + '"') 'child-tests'
-if ($SdkInclude) { Invoke-Bounded (Join-Path $build 'sdk-tests.exe') '' 'sdk-tests' }
+Invoke-Bounded (Join-Path $build 'child-tests.exe') ('"' + (Join-Path $build 'loopback-companion.exe') + '" "' + (Join-Path $build 'civ13-social-companion.exe') + '" "' + (Join-Path $build 'discord-companion.exe') + '"') 'child-tests'
+Invoke-Bounded (Join-Path $build 'sdk-tests.exe') '' 'sdk-tests'
