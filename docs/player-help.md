@@ -229,6 +229,18 @@ not cancel a pending model call; the game retains its account lock until a
 response or timeout. After changing worker configuration, restart the worker
 through the normal authorized service procedure.
 
+## Asking from Discord
+
+The shared group worker (`--group-manifest`) also serves one spool for the
+Discord bot at `<group root>/player-help/discord`, beside `regions.json`. It
+answers from the first region's corpus, shares the group's model pool and
+Ollama settings, and has its own request limits. The bot writes the same
+`N.request.json` and `N.ready` files the game does, with a salted hash of the
+Discord user as `account`, no `game_context`, and the `markdown-basic-v1`
+render contract, then reads `N.response.json`. Questions from Discord never
+carry a character snapshot. Set `"discord": false` in the worker config to
+stop serving it; a standalone `--game-root` worker never serves it.
+
 ## Running a standalone bridge
 
 The worker atomically claims `SQL/player-help/worker.lock`; a second instance

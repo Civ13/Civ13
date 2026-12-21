@@ -16,7 +16,9 @@ help_bridge = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(help_bridge)
 
 
-class SharedBridgeTests(unittest.TestCase):
+class GroupFixture:
+    discord = False
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -27,7 +29,7 @@ class SharedBridgeTests(unittest.TestCase):
         self.calls = []
         self.release = {}
         self.config = {'enabled': True, 'model': 'offline', 'endpoint': 'http://invalid/api/chat',
-                       'workers': 1, 'timeout_seconds': 5, 'poll_seconds': 0.01}
+                       'workers': 1, 'timeout_seconds': 5, 'poll_seconds': 0.01, 'discord': self.discord}
         self.broken = set()
         self.distinct = set()
         self.service = help_bridge.GroupBridge(self.manifest, self.config, self.transport, self.corpus)
@@ -57,6 +59,8 @@ class SharedBridgeTests(unittest.TestCase):
         self.assertTrue(predicate())
 
     def spool(self, region):
+        if region == help_bridge.DISCORD_SPOOL:
+            return self.root / 'discord'
         return self.root / region / 'SQL/player-help'
 
     def question(self, region, question, slot=1):
@@ -69,9 +73,12 @@ class SharedBridgeTests(unittest.TestCase):
     def response(self, region, slot=1):
         return self.spool(region) / f'{slot}.response.json'
 
+
+class SharedBridgeTests(GroupFixture, unittest.TestCase):
     def test_same_slot_and_id_never_mix_and_busy_region_cannot_starve_another(self):
         self.until(lambda: len(self.service.bridges) == 2)
         self.assertIs(self.service.bridges['gaia'].corpus, self.service.bridges['deep'].corpus)
+        self.assertNotIn(help_bridge.DISCORD_SPOOL, self.service.bridges, '"discord": false leaves the bot spool off')
         self.release['Gaia first'] = threading.Event()
         self.question('gaia', 'Gaia first')
         self.question('gaia', 'Gaia second', 2)
@@ -223,3 +230,34 @@ class SharedBridgeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DiscordSpoolTests(GroupFixture, unittest.TestCase):
+    """The bot asks through <group root>/player-help/discord with the first region's corpus."""
+    discord = True
+
+    def test_discord_spool_answers_from_the_first_region_and_shares_the_pool(self):
+        self.distinct.add('deep')
+        self.until(lambda: len(self.service.bridges) == 3)
+        discord = self.service.bridges[help_bridge.DISCORD_SPOOL]
+        self.assertEqual(self.root / 'discord', discord.root)
+        self.assertIs(self.service.bridges['gaia'].corpus, discord.corpus)
+        self.assertTrue(json.loads((self.spool(help_bridge.DISCORD_SPOOL) / 'health.json').read_text())['enabled'])
+        self.release['Game first'] = threading.Event()
+        self.question('gaia', 'Game first')
+        self.until(lambda: self.calls == ['Game first'])
+        self.question(help_bridge.DISCORD_SPOOL, 'From Discord')
+        for _ in range(4):
+            self.service.tick()
+        self.assertEqual(['Game first'], self.calls, 'Discord questions wait for the shared model pool')
+        self.release['Game first'].set()
+        self.until(lambda: self.response(help_bridge.DISCORD_SPOOL).exists())
+        self.assertEqual('From Discord', json.loads(self.response(help_bridge.DISCORD_SPOOL).read_text())['answer'])
+
+    def test_discord_spool_stops_with_an_empty_manifest(self):
+        self.until(lambda: help_bridge.DISCORD_SPOOL in self.service.bridges)
+        self.regions.clear()
+        self.publish()
+        self.service.refresh_at = 0
+        self.until(lambda: not self.service.bridges)
+        self.assertFalse(json.loads((self.spool(help_bridge.DISCORD_SPOOL) / 'health.json').read_text())['enabled'])

@@ -21,6 +21,9 @@ MAX_RESPONSE = 65536
 DEFAULT_POLL_SECONDS = 0.25  # spool scan interval; the game polls responses every 2 s
 HEARTBEAT_SECONDS = 1.0  # health.json sequence refresh; the game wants a change within 10 s
 SHARED_QUEUE_WAIT_SECONDS = 30  # shed queued work before the fixed BYOND request deadline
+# The Discord bot asks through this spool beside the manifest (<group root>/player-help/discord),
+# answered from the first region's corpus. The config's "discord": false turns it off.
+DISCORD_SPOOL = '_discord'
 MAX_REQUEST_ID = 100
 HISTORY_BYTES = 4096
 HISTORY_PAIRS = 3
@@ -2236,6 +2239,7 @@ class GroupBridge:
         self.reported = set()  # regions whose last logged line is a failure
         self.loading = None
         self.regions = {}
+        self.spools = {}
         self.refresh_at = 0
         self.last_dispatched = None
         self.lock = manifest.parent / 'shared' / 'worker.lock'
@@ -2276,16 +2280,21 @@ class GroupBridge:
                     if re.fullmatch(r'[a-z0-9_-]{1,32}', region) and isinstance(entry, dict)
                     and isinstance(entry.get('game_root'), str) and Path(entry['game_root']).is_absolute()
                 } if isinstance(raw, dict) else {}
+                self.spools = {region: root / 'SQL/player-help' for region, root in self.regions.items()}
+                if self.regions and self.config.get('discord', True) is not False and DISCORD_SPOOL not in self.regions:
+                    # The bot has no game world of its own: it shares the first region's corpus.
+                    self.regions[DISCORD_SPOOL] = next(iter(self.regions.values()))
+                    self.spools[DISCORD_SPOOL] = self.manifest.parent / 'discord'
                 self.retry_at = {region: retry for region, retry in self.retry_at.items() if region in self.regions}
             except (OSError, ValueError):
                 # Fail closed if the private registry is unreadable.
-                self.regions = {}
+                self.regions, self.spools = {}, {}
         desired = {} if stopping else {
             region: root for region, root in self.regions.items() if self.wanted(region)
         }
 
         for region, bridge in list(self.bridges.items()):
-            admit = region not in self.failed and region in desired and bridge.root == desired[region] / 'SQL/player-help'
+            admit = region not in self.failed and region in desired and bridge.root == self.spools.get(region)
             try:
                 if region not in self.failed:
                     bridge.tick(admit=admit, dispatch=False)
@@ -2314,7 +2323,7 @@ class GroupBridge:
                                        if current.corpus_fingerprint == fingerprint), None)
                         if cached is not None:
                             corpus = cached.corpus
-                        bridge = Bridge(root / 'SQL/player-help', self.config, corpus, self.transport,
+                        bridge = Bridge(self.spools[region], self.config, corpus, self.transport,
                                         wiki_status, executor=self.executor, queue_wait=SHARED_QUEUE_WAIT_SECONDS)
                         bridge.corpus_fingerprint = fingerprint
                         if cached is not None:
@@ -2338,14 +2347,14 @@ class GroupBridge:
             for region, root in desired.items():
                 if region in self.bridges or now < self.retry_at.get(region, 0):
                     continue
-                lock = root / 'SQL/player-help/worker.lock'
+                lock = self.spools[region] / 'worker.lock'
                 if lock.exists() and not stale_lock(lock):
                     continue
                 self.loading = (region, root, self.loader.submit(self.load_region, root))
                 break
 
         order = [region for region in desired if region in self.bridges and region not in self.failed
-                 and self.bridges[region].root == desired[region] / 'SQL/player-help']
+                 and self.bridges[region].root == self.spools.get(region)]
         if self.last_dispatched in order:
             index = order.index(self.last_dispatched) + 1
             order = order[index:] + order[:index]
