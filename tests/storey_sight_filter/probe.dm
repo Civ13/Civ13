@@ -205,6 +205,7 @@ var/storey_sight_filter_probe_checks = 0
 	storey_sight_filter_probe_camera()
 	storey_sight_filter_probe_line_of_sight()
 	storey_sight_filter_probe_remote()
+	storey_sight_filter_probe_other_eyes()
 
 // Watching through a camera shows the storey of who or what is watched, and looking up stops at the next storey.
 /mob/living/human/storey_sight_filter_probe/var/atom/movable/probe_watching = null
@@ -267,6 +268,59 @@ var/storey_sight_filter_probe_checks = 0
 	storey_sight_filter_probe_assert(rods.loc == locate(21, 28, 1), "belt_carries_what_lies_on_it")
 	storey_sight_filter_probe_assert(scout.loc == up && scout.loft_floor == floor, "belt_leaves_the_floor_above_alone")
 	qdel(belt)
+
+// A ghost seeing as the living do still sees the storey it watches, a spirit's borrowed eyes show the storey it
+// watches, and a curtain or a judas hatch upstairs works without blinding the ground.
+/proc/storey_sight_filter_probe_other_eyes()
+	var/turf/up = locate(8, 28, 1)
+	var/obj/structure/loft/floor = new(up)
+	var/mob/observer/ghost/G = new(up)
+	G.updateghostsight()
+	storey_sight_filter_probe_assert(G.see_invisible == SEE_INVISIBLE_LIVING, "ghost_sees_as_the_living_on_the_ground")
+	G.ghost_storey_step(1)
+	storey_sight_filter_probe_assert(G.see_invisible == floor.hide_level, "ghost_sees_the_storey_it_steps_up_to")
+	G.updateghostsight()
+	storey_sight_filter_probe_assert(G.see_invisible == floor.hide_level, "ghost_still_sees_its_storey_after_a_sight_update")
+	var/mob/living/human/storey_sight_filter_probe/medium = storey_sight_filter_probe_actor(6, 28, "Medium")
+	medium.probe_watching = G
+	medium.update_sight()
+	var/list/basis = medium.storey_sight_basis()
+	storey_sight_filter_probe_assert(medium.see_invisible >= floor.hide_level && basis && basis[1] == 1, "borrowed_eyes_see_the_spirits_storey")
+	G.ghost_storey_step(-1)
+	storey_sight_filter_probe_assert(G.see_invisible == SEE_INVISIBLE_LIVING, "ghost_sight_back_on_the_ground")
+	medium.update_sight()
+	storey_sight_filter_probe_assert(medium.see_invisible < floor.hide_level && !medium.storey_sight_basis(), "borrowed_eyes_back_on_the_ground")
+	// A periscope watches a surface tile, from a deck of a higher level.
+	medium.probe_watching = null
+	medium.loft_floor = floor
+	medium.update_sight()
+	storey_sight_filter_probe_assert(medium.see_invisible >= floor.hide_level, "crew_sees_its_deck")
+	medium.probe_watching = up
+	medium.storey_remote_sight_update()
+	storey_sight_filter_probe_assert(medium.see_invisible < floor.hide_level && !medium.storey_sight_basis(), "periscope_sees_the_surface")
+	medium.probe_watching = null
+	medium.storey_remote_sight_update()
+	storey_sight_filter_probe_assert(medium.see_invisible >= floor.hide_level, "crew_sees_its_deck_again")
+	// Upstairs.
+	var/obj/structure/curtain/drape = new(up)
+	drape.storey_fitting_put(1)
+	storey_sight_filter_probe_assert(!drape.opacity && drape.icon_state == "closed", "shut_curtain_upstairs_lets_the_ground_see")
+	drape.attack_hand(medium)
+	storey_sight_filter_probe_assert(!drape.opacity && drape.icon_state == "open", "curtain_upstairs_opens_at_the_first_click")
+	drape.attack_hand(medium)
+	storey_sight_filter_probe_assert(!drape.opacity && drape.icon_state == "closed", "curtain_upstairs_shuts_without_blinding_the_ground")
+	drape.storey_fitting_put(0)
+	drape.attack_hand(medium)
+	storey_sight_filter_probe_assert(!drape.opacity && drape.icon_state == "open", "curtain_on_the_ground_opens")
+	drape.attack_hand(medium)
+	storey_sight_filter_probe_assert(drape.opacity && drape.icon_state == "closed", "curtain_on_the_ground_shuts")
+	qdel(drape)
+	var/obj/structure/simple_door/key_door/anyone/wood/door = new(up)
+	door.storey_fitting_put(1)
+	door.set_judas_open(TRUE)
+	door.set_judas_open(FALSE)
+	storey_sight_filter_probe_assert(!door.opacity, "judas_hatch_upstairs_never_blinds_the_ground")
+	qdel(door)
 
 // A viewer's line of sight without a client (nobody is connected here).
 /datum/los_context/storey_sight_filter_probe/New(mob/M)
