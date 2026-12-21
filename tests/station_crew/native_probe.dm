@@ -208,6 +208,8 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		deltimer(S.timer_id)
 		deltimer(S.ferry_timer)
 		require(!S.ferry_departs() && S.ferry == "held", "the station shuttle was not held for the escape run: [S.ferry]")
+		wait_for(src, "shuttle_out", 600, "the station shuttle never reached her holding point before the escape run")
+		require(!S.ferry_timer, "a held station shuttle started her return trip")
 		require(S.shuttle_arrives(), "shuttle did not dock")
 		wait_for(src, "shuttle_home", 600, "the escape shuttle never flew in")
 		require(S.shuttle == "docked", "the escape shuttle flew in but did not dock: [S.shuttle]")
@@ -263,11 +265,12 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	R.member(cook_mind).joined_at = S.docked_at - 10
 	deltimer(S.ferry_timer)
 	require(S.ferry_departs() == 1, "the station shuttle did not take the cook")
+	require(!S.ferry_timer, "her time away started before she was out at her holding point")
 	require(!QDELETED(cook), "the cook left before the shuttle was out of sight")
 	wait_for(src, "shuttle_out", 600, "the station shuttle never reached her holding point")
 	require(QDELETED(cook) && !R.member(cook_mind) && !QDELETED(captain), "the leaver did not leave")
 	require(cook_job.current_positions == cook_slots - 1, "the cook's job slot was not freed once: [cook_slots] -> [cook_job.current_positions]")
-	require(S.ferry == "away" && !M.update_win_condition() && !ticker.finished, "the round ended")
+	require(S.ferry == "away" && S.ferry_timer && !M.update_win_condition() && !ticker.finished, "the round ended or her time away did not start: [S.ferry], [S.ferry_timer]")
 	pass("scheduled_shuttle", list("departed" = S.departed))
 
 /// The station shuttle flies out to her holding point with a rider and the join points aboard, and back to dock.
@@ -319,8 +322,16 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	for (var/obj/structure/simple_door/D in world_escape_doors())
 		door_state += "[D.x],[D.y]:[D.density]:[D.storey_fitting]"
 	require(C && !C.breaches, "her cabin is not a sealed room out there ([C ? "[C.breaches] breaches, [C.turfs.len] tiles" : "no room"]; doors [jointext(door_state, " ")])")
+	// Her sealed cabin keeps its own air on the way home: thin it to a pressure no fresh room has.
+	C.settle()
+	C.air.oxygen *= 0.7
+	C.air.inert *= 0.7
+	var/cabin_kpa = C.air.pressure_kpa()
 	F.fly_home(null)
 	wait_for(src, "shuttle_home", 600, "the shuttle never came back to dock (at [F.body.px], [F.body.last_refusal])")
+	var/datum/compartment/home = compartment_of(rider)
+	var/home_kpa = home ? home.air().pressure_kpa() : 0
+	require(home && abs(home_kpa - cabin_kpa) < cabin_kpa * 0.02, "her cabin's air did not go with her: [cabin_kpa] kPa out there, [home_kpa] kPa at the dock")
 	require(rider.x == start_x && storey_of(rider) == dock.storey_fitting, "the rider did not ride back")
 	rider.forceMove(hall_tile)
 	rider.loft_wake_on(dock.storey_fitting)
@@ -328,7 +339,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 
 /datum/station_crew_probe/proc/shuttle_out()
 	var/datum/station_shuttle/F = station_shuttle()
-	return F && F.body.px == F.marker.dock_x + F.lane && !F.step_timer
+	return F && F.at_holding()
 
 /datum/station_crew_probe/proc/shuttle_home()
 	var/datum/station_shuttle/F = station_shuttle()

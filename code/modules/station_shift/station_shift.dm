@@ -196,8 +196,18 @@
 // ---------------------------------------------------------------- the station shuttle
 
 /// Sends the station shuttle away: it docks again after the trip.
+/// Her time away starts once she is out at her holding point (ferry_out_of_sight), so a slow start never cuts her trip short.
 /datum/station_shift/proc/ferry_away()
 	ferry = "away"
+	ferry_due_at = world.time + SHIFT_FERRY_AWAY
+	var/datum/station_shuttle/F = station_shuttle()
+	if (!F || F.at_holding())
+		ferry_wait_away()
+
+/// Starts the station shuttle's time out at her holding point.
+/datum/station_shift/proc/ferry_wait_away()
+	if (ferry_timer)
+		return
 	ferry_due_at = world.time + SHIFT_FERRY_AWAY
 	ferry_timer = addtimer(CALLBACK(src, PROC_REF(ferry_docks)), SHIFT_FERRY_AWAY, TIMER_STOPPABLE)
 
@@ -237,18 +247,19 @@
 	// Those leaving ride out with her and are gone once she is out of sight (station_shuttle.dm).
 	var/datum/station_shuttle/F = station_shuttle()
 	if (F)
-		F.fly_out(CALLBACK(src, PROC_REF(ferry_out_of_sight), leaving))
+		F.fly_out(CALLBACK(src, PROC_REF(ferry_out_of_sight)))
 	else
-		ferry_out_of_sight(leaving)
+		ferry_out_of_sight()
 	return leaving.len
 
-/// The station shuttle is out at her holding point: those who rode out with her leave the station and the round.
-/datum/station_shift/proc/ferry_out_of_sight(list/leaving)
+/// The station shuttle is out at her holding point (or her trip out was cut short): those aboard leave the station and the round.
+/// They are counted now, so anyone who stepped aboard while the hatches were closing goes too; newcomers still stay (aboard_dock).
+/datum/station_shift/proc/ferry_out_of_sight()
 	var/datum/crew_roster/R = crew_roster()
-	var/list/aboard = in_cabin()
-	for (var/mob/living/human/H in leaving)
-		if (!(H in aboard))
-			continue
+	var/datum/station_shuttle/F = station_shuttle()
+	if (ferry == "away" && (!F || F.at_holding()))
+		ferry_wait_away()
+	for (var/mob/living/human/H in aboard_dock())
 		departed += H.real_name
 		log_game("Station shift: [key_name(H)] left the station on the station shuttle.")
 		R?.leave(H.mind)

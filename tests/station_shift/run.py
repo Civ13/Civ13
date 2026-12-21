@@ -31,7 +31,7 @@ CONTROLS = {
                               'FAIL: with a head aboard who can hire, nobody is handed a post'),
     'sealed-ferry': (SHIFT, 'S.shuttle == "docked" || S.ferry == "docked"', 'S.shuttle == "docked"',
                      'FAIL: the docked station shuttle opens its hatches'),
-    'no-arrival-grace': (SHIFT, '\t\tif (M && M.joined_at > docked_at)\n', '\t\tif (M && FALSE)\n',
+    'no-arrival-grace': (SHIFT, '\t\tif (M && M.joined_at >= docked_at)\n', '\t\tif (M && FALSE)\n',
                          'FAIL: a newcomer who joined after the shuttle docked does not leave with it'),
 }
 

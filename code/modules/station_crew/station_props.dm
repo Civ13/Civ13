@@ -8,7 +8,7 @@
 
 /obj/structure/station_prop
 	name = "control console"
-	desc = "A heavy terminal bolted to the deck."
+	desc = "A heavy terminal with a dark screen, bolted to the deck."
 	icon = 'icons/obj/computers.dmi'
 	icon_state = "computer"
 	density = TRUE
@@ -17,64 +17,64 @@
 
 /obj/structure/station_prop/map_display
 	name = "station map display"
-	desc = "A wall screen showing the decks of the station."
+	desc = "A blank wall screen meant to show a map of the decks."
 	icon_state = "wallconsole"
 
 /obj/structure/station_prop/attitude
 	name = "attitude control station"
-	desc = "Keeps the station steady and pointed the right way."
+	desc = "A locked-out console for the station's attitude thrusters."
 
 /obj/structure/station_prop/radar
 	name = "traffic radar console"
-	desc = "Shows craft moving near the station."
+	desc = "A traffic radar console with a dark screen."
 	icon_state = "computer-retro"
 
 /obj/structure/station_prop/radio
 	name = "radio console"
-	desc = "A long-range transceiver for talking to ships and Central Command."
+	desc = "A long-range transceiver, switched off, with a dead handset."
 	icon = 'icons/obj/machines/submarine.dmi'
 	icon_state = "transponder"
 
 /obj/structure/station_prop/reactor_monitor
 	name = "reactor monitor"
-	desc = "Repeats the reactor's readings away from its control room."
+	desc = "A repeater for the reactor's gauges, its needles resting at zero."
 	icon_state = "computer-solgov"
 
 /obj/structure/station_prop/scope
 	name = "scope console"
-	desc = "A round green scope for watching the space around the station."
+	desc = "A round scope for watching the space around the station, its tube dark."
 	icon_state = "computer-retro"
 
 /obj/structure/station_prop/defence
 	name = "point-defence console"
-	desc = "Aims the station's point-defence guns at incoming debris."
+	desc = "A point-defence console with no guns wired to it."
 	icon_state = "computer-retro"
 
 /obj/structure/station_prop/compartments
 	name = "compartment status panel"
-	desc = "Shows which rooms of the station are sealed and holding air."
+	desc = "A compartment status board with every lamp out."
 
 /obj/structure/station_prop/auxiliary
 	name = "auxiliary systems console"
-	desc = "Switches the station's lesser systems on and off."
+	desc = "A panel of unwired switches for minor systems."
 	icon = 'icons/obj/machines/submarine.dmi'
 	icon_state = "transponder"
 
 /obj/structure/station_prop/galley
 	name = "galley food processor"
-	desc = "Turns stores into hot meals for the crew."
+	desc = "A cold galley range whose burners do not light."
 	icon = 'icons/obj/vending.dmi'
 	icon_state = "hotfood"
 
 /obj/structure/station_prop/turbine
 	name = "turbine generator set"
-	desc = "A steam turbine coupled to a generator."
+	desc = "An idle steam turbine coupled to an unconnected generator."
 	icon = 'icons/obj/engines64.dmi'
 	icon_state = "turbine_double"
 
 /obj/structure/station_prop/pump
 	name = "coolant circulation pump"
-	desc = "Keeps coolant moving through its loop."
+	desc = "A coolant pump standing unconnected."
 	icon = 'icons/obj/modern_structures.dmi'
 	icon_state = "smes2"
 
@@ -86,7 +86,7 @@
 
 /obj/structure/station_prop/vent_duct
 	name = "ventilation duct"
-	desc = "Carries air between the room and the station's air handlers."
+	desc = "A ventilation duct with still air inside."
 	icon = 'icons/obj/machines/submarine.dmi'
 	icon_state = "vent"
 	density = FALSE
@@ -99,18 +99,18 @@
 
 /obj/structure/station_prop/sump_pump
 	name = "sump pump"
-	desc = "Pumps out water that collects in the low spaces of the station."
+	desc = "A sump pump standing unconnected."
 	icon = 'icons/obj/machines/submarine.dmi'
 	icon_state = "bilge_pump"
 
 /obj/structure/station_prop/sealant
 	name = "breach sealant sprayer"
-	desc = "Coats damaged hull with fast-setting sealant."
+	desc = "A sealant sprayer with an empty tank."
 	icon = 'icons/obj/machines/submarine.dmi'
 	icon_state = "sealant"
 
 /obj/structure/station_prop/diesel
 	name = "backup diesel generator"
-	desc = "A generator for when the reactor and the grid are both down."
+	desc = "A backup diesel generator with a dry tank."
 	icon = 'icons/obj/engines64.dmi'
 	icon_state = "engine"

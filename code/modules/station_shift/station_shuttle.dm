@@ -146,6 +146,10 @@
 /datum/station_shuttle/proc/at_dock()
 	return body.px == marker.dock_x && body.py == marker.dock_y && !step_timer
 
+/// Returns TRUE when she is out at her holding point and not flying.
+/datum/station_shuttle/proc/at_holding()
+	return body.px == marker.dock_x + lane && !step_timer
+
 /// The storey her deck is on.
 /datum/station_shuttle/proc/deck_storey()
 	return marker.storey_fitting
@@ -183,6 +187,7 @@
 		return
 	var/dx = target_x > body.px ? 1 : -1
 	var/list/old = body.cells()
+	var/list/cabin_air = cabin_air()
 	body.glide_time = STATION_SHUTTLE_STEP
 	var/moved = body.shift(body.px + dx, body.py, body.z)
 	body.glide_time = 0
@@ -193,7 +198,7 @@
 		step_timer = addtimer(CALLBACK(src, PROC_REF(fly_step)), 1 SECOND, TIMER_STOPPABLE)
 		return
 	held = FALSE
-	moved_by(old, dx)
+	moved_by(old, dx, cabin_air)
 	if (body.px == target_x)
 		arrived()
 		return
@@ -204,8 +209,16 @@
 	on_arrival = null
 	C?.Invoke()
 
-/// After a step of dx: her join points follow her, and the rooms she left and entered are found again.
-/datum/station_shuttle/proc/moved_by(list/old, dx)
+/// Returns her sealed cabin's air before a step (list of tiles, oxygen, co2, inert, temperature), or null when it is not a sealed room yet.
+/datum/station_shuttle/proc/cabin_air()
+	var/datum/compartment/C = compartment_get(get_turf(marker), deck_storey()) // compartments.dm
+	if (!C || C.gone || C.breaches)
+		return null
+	C.settle()
+	return list(C.turfs.len, C.air.oxygen, C.air.co2, C.air.inert, C.air.temperature)
+
+/// After a step of dx: her join points follow her, the rooms she left and entered are found again, and her sealed cabin keeps its own air.
+/datum/station_shuttle/proc/moved_by(list/old, dx, list/cabin_air = null)
 	var/list/was = list()
 	for (var/turf/T in old)
 		was[T] = TRUE
@@ -214,6 +227,18 @@
 		compartment_barrier_changed(T) // compartments.dm
 	for (var/turf/T in body.cells())
 		compartment_barrier_changed(T)
+	if (!cabin_air)
+		return
+	// Rooms are found by tile, so the cabin's air would be shared out by where it was: it goes with her instead.
+	compartment_flush()
+	var/datum/compartment/C = compartment_at(get_turf(marker), deck_storey())
+	if (!C || C.breaches || C.turfs.len != cabin_air[1])
+		return
+	C.air.oxygen = cabin_air[2]
+	C.air.co2 = cabin_air[3]
+	C.air.inert = cabin_air[4]
+	C.air.temperature = cabin_air[5]
+	C.settled_at = world.time
 
 /// Moves every join point standing on one of the turfs in was by dx, dy, with its storey (a hull carrying them moved).
 /proc/latejoin_points_moved(list/was, dx, dy)
