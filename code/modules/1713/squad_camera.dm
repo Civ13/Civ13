@@ -143,6 +143,7 @@
 	if (ismob(A) && A:creature_depth_hidden)
 		M.render_target = null
 	M.plane = FLOAT_PLANE
+	M.invisibility = 0 // things on a storey carry its hide level
 	M.layer = layer
 	M.pixel_x += ox
 	M.pixel_y += oy
@@ -164,7 +165,20 @@
 	var/mutable_appearance/shade_base = new
 	shade_base.icon = 'icons/mob/screen/squad_camera_tile.dmi'
 	shade_base.icon_state = "shade"
+	// A wearer upstairs or in a cellar: their own storey, as they see it (storey_sight_filter.dm).
+	var/storey = ismovable(center) ? storey_of(center) : 0
+	var/see_level = 0
+	var/list/hidden = null
+	var/list/walled = null
+	if (storey)
+		see_level = storey_eye_see_level(center)
+		hidden = storey_view_hidden(null, C, storey, storey_eye_earth_bound(center), SQUAD_CAMERA_HALF_W, see_level)
+		if (ishuman(center))
+			var/mob/living/human/H = center
+			walled = H.loft_walls_hidden_turfs(SQUAD_CAMERA_HALF_W, SQUAD_CAMERA_HALF_H)
 	for (var/turf/T in view(SQUAD_CAMERA_HALF_W, from))
+		if (walled && (T in walled))
+			continue
 		var/dy = T.y - C.y
 		if (dy < -SQUAD_CAMERA_HALF_H || dy > SQUAD_CAMERA_HALF_H)
 			continue
@@ -175,7 +189,7 @@
 			L += squad_camera_copy(T, ox, oy, turf_layer)
 		var/here = 0
 		for (var/atom/movable/A in T)
-			if (A.invisibility || A.loc != T || (!A.icon && !length(A.overlays)))
+			if (A.invisibility > see_level || (hidden && hidden[A]) || A.loc != T || (!A.icon && !length(A.overlays)))
 				continue
 			var/layer = squad_camera_layer(A)
 			if (!layer)
