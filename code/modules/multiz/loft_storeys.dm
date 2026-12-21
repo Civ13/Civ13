@@ -863,7 +863,7 @@ var/global/list/loft_treads = null
 	// Through a camera, a drone or someone else's eyes: their storey (storey_remote_sight.dm).
 	var/atom/movable/watched = storey_remote_eye()
 	if (watched)
-		storey = storey_of(watched)
+		storey = storey_eye_storey(watched)
 		earth_bound = storey_eye_earth_bound(watched)
 	else if (loft_floor && !QDELETED(loft_floor))
 		storey = loft_floor.storey

@@ -210,7 +210,7 @@ class CurtainLightingTests(unittest.TestCase):
 
     def test_hand_toggle_rechecks_each_opening_before_changing_roof_alpha(self):
         source = (ROOT / 'code/game/objects/structures/curtains.dm').read_text()
-        curtain = SimpleNamespace(opacity=False, icon_state='open', kind='/obj/structure/curtain')
+        curtain = SimpleNamespace(opacity=False, icon_state='open', storey_fitting=0, kind='/obj/structure/curtain')
         curtain.loc = Turf(curtain)
         window_turf = SimpleNamespace(has_opaque_atom=False, recalc_atom_opacity=lambda: None)
         window = SimpleNamespace(kind='/obj/structure/window/classic', loc=window_turf)
@@ -229,7 +229,7 @@ class CurtainLightingTests(unittest.TestCase):
         }
         previous = source_adapter.FIELDS
         try:
-            source_adapter.FIELDS += ('opacity', 'toggle', 'refresh_nearby_roofs', 'refresh_nearby_lighting_overlays')
+            source_adapter.FIELDS += ('opacity', 'toggle', 'draw_curtain', 'storey_fitting', 'refresh_nearby_roofs', 'refresh_nearby_lighting_overlays')
             curtain.refresh_nearby_lighting_overlays = lambda: None
             curtain.refresh_nearby_roofs = source_adapter.project(
                 source, '/obj/structure/curtain/proc/refresh_nearby_roofs',
@@ -237,6 +237,9 @@ class CurtainLightingTests(unittest.TestCase):
             ).__get__(curtain)
             curtain.toggle = source_adapter.project(
                 source, '/obj/structure/curtain/proc/toggle', 'src', env.copy(), method=True,
+            ).__get__(curtain)
+            curtain.draw_curtain = source_adapter.project(
+                source, '/obj/structure/curtain/proc/draw_curtain', 'src', env.copy(), method=True,
             ).__get__(curtain)
             hand_body = source_adapter.extract(source, '/obj/structure/curtain/attack_hand').replace('..()', 'parent()')
             click_curtain = source_adapter.project('/curtain/attack_hand()\n' + hand_body + '\n',

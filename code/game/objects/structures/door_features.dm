@@ -258,7 +258,8 @@
 	judas_open = open ? TRUE : FALSE
 	if (!state)
 		var/old_opacity = opacity
-		var/new_opacity = !(override_opacity || judas_open)
+		// On a storey a door never blocks sight on the other storeys (storey_fittings.dm).
+		var/new_opacity = !(override_opacity || judas_open || storey_fitting)
 		if (new_opacity != old_opacity)
 			los_invalidate(src, TRUE)
 		opacity = new_opacity
