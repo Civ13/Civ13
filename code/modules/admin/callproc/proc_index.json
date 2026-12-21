@@ -7315,6 +7315,7 @@
 "/obj/effect/fire:fire_take_storey": ["storey = null", "Puts this new fire on the storey it burns on, or deletes it where nothing can burn."],
 "/obj/effect/fire:storey_fire_spread": ["", "Spreads this fire along the wooden boards of its storey and up through wooden boards over it."],
 "/obj/effect/fire_smoke:set_thickness": ["amount", "Sets the smoke thickness to amount, updating its opacity, or deletes it when none is left."],
+"/obj/effect/fire_smoke:show_open_air": ["open_air", "Draws the smoke as a round feathered wisp in the open air, where the square indoor state showed its edges, and as that state indoors."],
 "/obj/effect/landmark/barracks_respawner:watch": ["", "Watches the spawned object and respawns it after a delay when it goes missing or moves."],
 "/obj/effect/landmark/npctarget:capture": ["", "Checks which factions are present near this target and updates its capture state."],
 "/obj/effect/landmark/npctarget:capture_loop": ["", "Runs capture every 30 seconds for as long as the landmark exists."],
