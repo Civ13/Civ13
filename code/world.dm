@@ -722,6 +722,8 @@ var/global/persistence_reboot_due = FALSE
 			fdel(L)
 			to_chat(L, "")
 
+		team_ooc_poll_discord()
+
 		var/G = file("SQL/discord2admin.txt")
 		if (fexists(G))
 			var/list/messages_read = splittext(file2text(G), "\n")

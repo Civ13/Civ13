@@ -13,7 +13,7 @@ A row of tabs sits along the top of the chat window:
 | **All** | Everything. |
 | **IC** | What you hear people say, whisper, sign and emote, plus radio. |
 | **Radio** | Radios, telephones and voicepipes. |
-| **OOC** | OOC, LOOC, lobby chat and admin PMs. |
+| **OOC** | OOC, LOOC, Team OOC, lobby chat and admin PMs. |
 | **Dead** | Dead chat, for ghosts and the dead. |
 | **Admin** | Admin messages and logs. Only shows up for staff, once there is something to show. |
 | **Flavor** | Room descriptions you see when you walk into a described room (see [Describing Rooms](Guide_to_Room_Descriptions.md)). Shows up once there is something to show. |
@@ -28,7 +28,7 @@ Click **Tabs...** at the right end of the tab row to open the tab settings:
 
 - Type in a tab's name box to rename it.
 - Tick or untick the boxes under a tab to choose what it shows. The choices are
-  IC speech and emotes; radio, phones and voicepipes; OOC, LOOC and lobby;
+  IC speech and emotes; radio, phones and voicepipes; OOC, LOOC, Team OOC and lobby;
   dead chat; admin PMs; admin messages and logs; warnings and combat; and
   other game messages (things like picking up items or examining).
 - **Add tab** makes a new tab, and **Remove** deletes one.
@@ -60,7 +60,7 @@ to **Tagged speakers only**. Click the button again to untag them, or use
 **Clear speaker tags** under **Tabs... > Translation**. A tag only affects
 that speaker's later lines.
 
-Only what other players type (speech, emotes, radio, OOC and LOOC) is
+Only what other players type (speech, emotes, radio, OOC, LOOC and Team OOC) is
 translated. Game messages are never translated, and very short lines are left
 as they are.
 
@@ -95,6 +95,14 @@ Korean.
 - The first line in a language can take a few seconds to translate. Later
   lines are almost instant.
 - Your speaker tags are saved on your own computer, like your tabs.
+
+## Team OOC
+
+**OOC > Team OOC** sends an out-of-character line to your own faction in the
+land you are in. Only living members of your faction read it, and staff can
+read every faction's lines. You need to be alive and in a faction to use it.
+
+To hide Team OOC, turn off **Team OOC chat** in your game preferences.
 
 ## Repeated messages
 
