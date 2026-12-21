@@ -220,7 +220,7 @@
 /obj/structure/silkworm_tray/update_icon()
 	if (rear_left > 0)
 		icon_state = "silkworm_tray_active"
-	else if (locate(/obj/item/stack/silk_cocoons) in get_turf(src))
+	else if (storey_locate(/obj/item/stack/silk_cocoons, get_turf(src), src))
 		icon_state = "silkworm_tray_cocoons"
 	else
 		icon_state = "silkworm_tray"

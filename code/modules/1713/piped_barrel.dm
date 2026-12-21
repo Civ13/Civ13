@@ -27,7 +27,7 @@
 		if (fitting_turf)
 			turfs += fitting_turf
 	for (var/turf/T in turfs)
-		for (var/obj/structure/fluid_pipe/P in T)
+		for (var/obj/structure/fluid_pipe/P in T) // any storey: the storey is checked below
 			if (P.fluid_open() && !QDELETED(P) && storey_of(P) == storey_of(src))
 				return P
 	return null

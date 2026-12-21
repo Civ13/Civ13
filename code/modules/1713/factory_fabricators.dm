@@ -388,7 +388,7 @@ var/global/list/factory_active_fabricators = list()
 	if (!R)
 		return null
 	var/turf/T = get_turf(src)
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in storey_contents(T, src))
 		if (istype(I, R.output_type) && (!filter_type || istype(I, filter_type)) && factory_movable_item(I))
 			return I
 	return null

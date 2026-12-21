@@ -75,7 +75,7 @@
 		stats["stamina"][1] = max(stats["stamina"][1] - 15, 0)
 		src.do_attack_animation(get_step(src,dir))
 		Weaken(1)
-		for (var/mob/living/human/HM in get_step(src, src.dir))
+		for (var/mob/living/human/HM in storey_contents(get_step(src, src.dir), src))
 			if (HM.civilization != src.civilization) //no tackling on same team
 				if (prob(60))
 					visible_message("<font color='red'>[src] tackles [HM]!</font>")

@@ -147,7 +147,7 @@ var/list/image/hazard_overlays
 			if(cur.density == 1)
 				can_place = 0
 			else
-				for(var/obj/O in cur)
+				for(var/obj/O in storey_contents(cur, src))
 					if(O.density)
 						can_place = 0
 						break
@@ -180,7 +180,7 @@ var/list/image/hazard_overlays
 					for(var/obj/structure/window/W in T)
 						if(W.is_fulltile() || W.dir == reverse_dir[orientation])
 							tape_dir = dir
-			for(var/obj/item/tape/T in cur)
+			for(var/obj/item/tape/T in storey_contents(cur, src))
 				if((T.tape_dir == tape_dir) && (T.icon_base == icon_base))
 					tapetest = 1
 					break
@@ -287,7 +287,7 @@ var/list/image/hazard_overlays
 		dirs += EAST
 
 	var/list/obj/item/tape/tapeline = list()
-	for (var/obj/item/tape/T in get_turf(src))
+	for (var/obj/item/tape/T in storey_contents(get_turf(src), src))
 		tapeline += T
 	for(var/dir in dirs)
 		var/turf/cur = get_step(src, dir)

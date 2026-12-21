@@ -124,7 +124,7 @@
 /proc/fire_blocked_at(turf/T, storey = 0)
 	if (!T)
 		return FALSE
-	for (var/obj/structure/simple_door/D in T)
+	for (var/obj/structure/simple_door/D in T) // any storey: the storey is checked below
 		if (D.fire_door_rated() && (!length(loft_pieces) || storey_of(D) == storey))
 			return TRUE
 	return FALSE

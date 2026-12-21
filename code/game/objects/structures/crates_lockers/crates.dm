@@ -59,7 +59,7 @@
 	playsound(loc, 'sound/machines/click.ogg', 15, TRUE, -3)
 	if (!keep_items)
 		var/itemcount = closet_item_count(src)
-		for (var/obj/O in get_turf(src))
+		for (var/obj/O in storey_contents(get_turf(src), src))
 			if (itemcount >= storagecap)
 				break
 			if (O.density || O.anchored)

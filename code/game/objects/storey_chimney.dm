@@ -74,7 +74,7 @@
 
 /// Returns a live chimney on the requested deck and carrier, or a floor of the land.
 /proc/chimney_on_deck(turf/T, storey, datum/carrier)
-	for (var/obj/structure/chimney/C in T)
+	for (var/obj/structure/chimney/C in T) // any storey: the storey is checked below
 		if (!QDELETED(C) && storey_of_own(C) == storey && storey_heat_carrier(C) == carrier)
 			return C
 
@@ -129,7 +129,7 @@
 	var/obj/structure/chimney/lower = chimney_neighbour(-1)
 	if (!lower || !lower.wall_mount_dir)
 		return FALSE
-	for (var/obj/structure/S in loc)
+	for (var/obj/structure/S in storey_contents(loc, src))
 		if (S != src && S.wall_mount_dir == lower.wall_mount_dir && storey_of_own(S) == storey_of_own(src))
 			return FALSE
 	wall_mount_apply(lower.wall_mount_dir)
@@ -199,7 +199,7 @@
 	if (B != T)
 		below_storey = 0
 	var/power = 0
-	for (var/obj/structure/S in B)
+	for (var/obj/structure/S in B) // any storey: the fireplace stands on the storey below
 		if (!QDELETED(S) && !istype(S, /obj/structure/chimney) && storey_of_own(S) == below_storey && storey_heat_carrier(S) == carrier)
 			power += building_heat_power(S)
 	return power * CHIMNEY_CARRY

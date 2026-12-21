@@ -60,9 +60,9 @@
 // Room for a hedge or a bed: nothing dense and no other garden piece.
 /// Returns TRUE when turf T is free of obstacles for a garden feature.
 /proc/garden_clear(turf/T)
-	if (!T || T.density || (locate(/obj/structure/topiary) in T) || (locate(/obj/structure/flower_bed) in T))
+	if (!T || T.density || (storey_locate_at(/obj/structure/topiary, T, 0)) || (storey_locate_at(/obj/structure/flower_bed, T, 0)))
 		return FALSE
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in storey_contents_at(T, 0))
 		if (S.density)
 			return FALSE
 	return TRUE

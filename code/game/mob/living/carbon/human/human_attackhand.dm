@@ -127,7 +127,7 @@
 				f2 = TRUE
 			if (f1 != f2)
 				return FALSE
-			for (var/obj/structure/noose/N in get_turf(src))
+			for (var/obj/structure/noose/N in storey_contents(get_turf(src), src))
 				if (N.hanging == src)
 					return
 			for (var/obj/item/weapon/grab/G in grabbed_by)
@@ -587,7 +587,7 @@
 
 /// Returns TRUE when this human is in a state where they can be shoved: standing, free and not hanging.
 /mob/living/human/proc/shove_body_ready()
-	for (var/obj/structure/noose/N in loc)
+	for (var/obj/structure/noose/N in storey_contents(loc, src))
 		if (N.hanging == src)
 			return FALSE
 	return shove_free_movement_ready() && human_subtile_shape() && !stat && !lying && !prone && !anchored && !driver && !transforming && !throwing && !(status_flags & LEAPING) && (!pinned || !pinned.len) && human_subtile_unlinked() && !pulling && !other_mobs && !subtile_pull_ownership.owners[src]

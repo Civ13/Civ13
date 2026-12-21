@@ -175,7 +175,7 @@ var/global/list/casement_frame_types = list(
 	if (!is_window_door())
 		return FALSE
 	if (istype(W, /obj/item/stack/material/glass))
-		var/obj/structure/window_frame/frame = locate() in loc
+		var/obj/structure/window_frame/frame = storey_locate(/obj/structure/window_frame, loc, src)
 		if (frame)
 			frame.attackby(W, user)
 		else

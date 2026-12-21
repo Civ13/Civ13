@@ -57,14 +57,14 @@
 	if (!T || !farm_reapable(P))
 		return list()
 	var/list/before = list()
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in T) // any storey: compares the tile before and after reaping
 		before += I
 	P.spawn_seeds(0)
 	P.spawn_produce(0, before)
 	P.crop_gene_extra_yield(before)
 	qdel(P)
 	. = list()
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in T) // any storey: compares the tile before and after reaping
 		if (!(I in before))
 			. += I
 
@@ -74,7 +74,7 @@
 /proc/farm_ploughable(turf/T)
 	if (!T || T.density || T.weather_snow > 0 || (locate(/obj/covers) in T))
 		return FALSE
-	if (locate(/obj/structure/farming/plant) in T)
+	if (storey_locate_at(/obj/structure/farming/plant, T, 0))
 		return FALSE
 	if (istype(T, /turf/floor/grass/jungle) || istype(T, /turf/floor/dirt/burned) || istype(T, /turf/floor/dirt/jungledirt))
 		return FALSE

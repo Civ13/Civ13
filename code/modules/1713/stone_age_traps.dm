@@ -448,7 +448,7 @@
 	var/turf/T = get_turf(target)
 	if (!T || !user.Adjacent(T) || T == get_turf(user))
 		return ..()
-	var/obj/structure/stone_age_trap/pit/P = locate() in T
+	var/obj/structure/stone_age_trap/pit/P = storey_locate(/obj/structure/stone_age_trap/pit, T, src)
 	if (P)
 		return P.cover(user, src)
 	if (!trap_ground_ok(T))

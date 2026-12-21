@@ -70,7 +70,7 @@
 			for (var/mob/living/human/W in watchers)
 				if (S.hazard_learn(W))
 					to_chat(W, SPAN_NOTICE("[src] shows you where \the [S] is."))
-	for (var/obj/structure/D in T)
+	for (var/obj/structure/D in storey_contents(T, src))
 		if (D.cover_hidden && trapdoor_coverable(D) && trapdoor_cover_knows(D, src))
 			for (var/mob/living/human/W in watchers)
 				if (!trapdoor_cover_knows(D, W))

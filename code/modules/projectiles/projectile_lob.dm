@@ -176,7 +176,7 @@
 	var/list/targets = list()
 	if (isliving(lob_aimed) && lob_aimed.loc == T && (!length(loft_pieces) || storey_of(lob_aimed) == land_storey))
 		targets += lob_aimed
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in T) // any storey: the storey is checked below
 		if (length(loft_pieces) && storey_of(L) != land_storey)
 			continue
 		if (!(L in targets))

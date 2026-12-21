@@ -63,7 +63,7 @@
 	var/turf/T = locate(x - 1, y + 1, z)
 	if (!T)
 		return null
-	for (var/obj/structure/habitat_core/node/N in T)
+	for (var/obj/structure/habitat_core/node/N in T) // any storey: the storey is checked below
 		if (!QDELETED(N) && N.storey_fitting == storey_fitting)
 			return N
 	return null
@@ -75,7 +75,7 @@
 	if (!isturf(loc))
 		return null
 	var/beyond = storey_fitting + (direction == "up" ? 1 : -1)
-	for (var/obj/structure/deck_hatch/H in loc)
+	for (var/obj/structure/deck_hatch/H in loc) // any storey: the storey is checked below
 		if (H != src && !QDELETED(H) && H.storey_fitting == beyond && H.core())
 			return H
 	return null
@@ -149,7 +149,7 @@
 	var/turf/T = locate(x + 1, y - 1, z)
 	if (!T)
 		return null
-	for (var/obj/structure/deck_hatch/H in T)
+	for (var/obj/structure/deck_hatch/H in T) // any storey: the storey is checked below
 		if (!QDELETED(H) && H.storey_fitting == storey_fitting)
 			return H
 	return null
@@ -255,7 +255,7 @@
 /proc/orbit_deck_core_on(turf/centre, storey)
 	if (!centre)
 		return null
-	for (var/obj/structure/habitat_core/C in centre)
+	for (var/obj/structure/habitat_core/C in centre) // any storey: the storey is checked below
 		if (!QDELETED(C) && C.storey_fitting == storey)
 			return C
 	return null

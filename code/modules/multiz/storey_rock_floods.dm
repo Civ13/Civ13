@@ -49,7 +49,7 @@ var/global/rock_flood_ticking = FALSE
 /proc/rock_flood_at(turf/T, storey)
 	if (!T || !rock_flood_passages)
 		return null
-	for (var/obj/structure/cave_floodwater/W in T)
+	for (var/obj/structure/cave_floodwater/W in T) // any storey: the storey is checked below
 		if (W.storey_fitting == storey)
 			return W
 	return null

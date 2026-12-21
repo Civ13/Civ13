@@ -480,7 +480,7 @@
 		if ("Grave", "Pit Latrine", "Drain Ditch", "Cesspit")
 			if (hard_floor)
 				return "This floor can't be dug"
-			if (locate(/obj/structure/multiz) in TB)
+			if (locate(/obj/structure/multiz) in TB) // any storey: a tunnel entrance holds the whole tile
 				return "There is a tunnel entrance here"
 			if (choice != "Grave" && choice != "Pit Latrine" && sewer_piece_at(TB))
 				return "There is already a drain or a cesspit here"

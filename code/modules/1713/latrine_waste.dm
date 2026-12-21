@@ -46,7 +46,7 @@
 	stored_urine += max(0, kept)
 	if (kept < amount)
 		var/turf/T = get_turf(src)
-		if (T && !(locate(/obj/effect/decal/cleanable/urine) in T))
+		if (T && !(storey_locate(/obj/effect/decal/cleanable/urine, T, src)))
 			new /obj/effect/decal/cleanable/urine(T)
 
 // Whether a hand can reach into the pit: an outhouse must be open.

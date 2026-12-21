@@ -83,10 +83,10 @@
 	P.storey = storey
 	P.hide_level = storey_hide_level(storey)
 	P.invisibility = P.hide_level
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in T) // any storey: the storey is checked below
 		if (I.loft_item && storey_of(I) == was)
 			I.loft_item_put_up(storey)
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: the storey is checked below
 		if (S.storey_fitting == was)
 			S.storey_fitting_put(storey)
 	for (var/mob/living/human/H in T)

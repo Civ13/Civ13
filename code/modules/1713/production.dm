@@ -1096,7 +1096,7 @@
 	var/list/displaced = list()
 	clean_drop_slots()
 	//place temporary dropped or saved items back in place
-	for (var/obj/item/E in src.loc)
+	for (var/obj/item/E in storey_contents(src.loc, src))
 		if (findtext(E.name, "ON_DEHYDRATOR") && E.dehydrator_claimable_by(src))
 			is_rotated = !!findtext(E.name, "_ROTATED_")
 			T = findtext(E.name,"POS_") + 4
@@ -1787,7 +1787,7 @@
 /// Links the oil well to the spring on its tile and starts extraction.
 /obj/structure/oilwell/proc/link_to_spring(load_floor_barrel = FALSE)
 	base = null
-	for (var/obj/structure/oil_spring/OS in src.loc)
+	for (var/obj/structure/oil_spring/OS in storey_contents(src.loc, src))
 		base = OS
 		break
 	load_barrel(load_floor_barrel)
@@ -1874,7 +1874,7 @@
 		return
 	if (!load_floor_barrel)
 		return
-	for (var/obj/item/weapon/reagent_containers/glass/barrel/B in src.loc)
+	for (var/obj/item/weapon/reagent_containers/glass/barrel/B in storey_contents(src.loc, src))
 		if (B.reagents.total_volume<B.reagents.maximum_volume)
 			work_barrel = B
 			B.loc = src
@@ -2556,7 +2556,7 @@
 /obj/structure/compost/proc/auto_load(var/mob/living/human/H)
 	if (nitrary_mode)
 		return
-	for (var/obj/item/W in src.loc)
+	for (var/obj/item/W in storey_contents(src.loc, src))
 		if (current>=10)
 			if (H)
 				to_chat(H, "<span class='warning'>The compost bin is full!</span>")
@@ -3005,7 +3005,7 @@
 		powersource.update_icon()
 
 		if (opdir1 != 0 && opdir2 != 0)
-			for(var/obj/structure/cable/NCOO in get_turf(get_step(powersource,opdir1)))
+			for(var/obj/structure/cable/NCOO in storey_contents(get_turf(get_step(powersource,opdir1)), src))
 				if ((NCOO.tiledir == powersource.tiledir) && NCOO != powersource)
 					if (!(powersource in NCOO.connections) && !list_cmp(powersource.connections, NCOO.connections))
 						NCOO.connections += powersource
@@ -3013,7 +3013,7 @@
 						powersource.connections += NCOO
 					to_chat(H, "You connect the two cables.")
 
-			for(var/obj/structure/cable/NCOC in get_turf(get_step(powersource,opdir2)))
+			for(var/obj/structure/cable/NCOC in storey_contents(get_turf(get_step(powersource,opdir2)), src))
 				if ((NCOC.tiledir == powersource.tiledir) && NCOC != powersource)
 					if (!(powersource in NCOC.connections) && !list_cmp(powersource.connections, NCOC.connections))
 						NCOC.connections += powersource

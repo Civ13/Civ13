@@ -99,7 +99,7 @@
 /obj/item/stack/grass_cuttings/proc/spread_to_dry(mob/user, turf/T)
 	if (QDELETED(src) || QDELETED(user) || loc != user || user.stat != CONSCIOUS || user.incapacitated() || !isturf(T) || !within_reach(user, T) || amount < 1)
 		return FALSE
-	var/obj/structure/hay_drying/D = locate() in T
+	var/obj/structure/hay_drying/D = storey_locate(/obj/structure/hay_drying, T, src)
 	if (D)
 		return D.add_cuttings(src, user)
 	var/problem = hay_drying_site_problem(T)

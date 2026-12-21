@@ -322,7 +322,7 @@ var/global/list/factory_active_tanning_drums = list()
 		return drum_wait("it is not fastened in place")
 	var/turf/T = loc
 	var/obj/item/stack/material/leather/target = null
-	for (var/obj/item/stack/material/leather/L in T)
+	for (var/obj/item/stack/material/leather/L in storey_contents(T, src))
 		if (L.type == /obj/item/stack/material/leather && L.amount < L.max_amount)
 			target = L
 			break

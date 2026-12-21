@@ -53,6 +53,16 @@ class CiReviewTest(unittest.TestCase):
         self.assertNotIn('crate points', review['body'])
         self.assertIn('By hand', review['body'])
 
+    def test_storey_report_uses_its_own_words(self):
+        report = cr.validate(cr.build_report(CHECK, FIX, DIFF, 7, HEAD, reason='a fork', kind='storeys'))
+        review = cr.build_review(report, FILES)
+        self.assertIn('see every storey of a tile', review['body'])
+        self.assertIn('check_storey_lookups.py fix --new', review['body'])
+        self.assertTrue(review['body'].endswith(cr.CHECKS['storeys']['footer']))
+        self.assertIn('Ask about one storey', review['comments'][0]['body'])
+        with self.assertRaises(ValueError):
+            cr.validate(dict(report, kind='other'))
+
     def test_validate_refuses_bad_reports(self):
         for bad in ({'schema': 2}, {'schema': 1, 'pr': '7', 'head': HEAD}, {'schema': 1, 'pr': 7, 'head': 'nope'},
                     {'schema': 1, 'pr': 7, 'head': HEAD, 'problems': 'x'}):

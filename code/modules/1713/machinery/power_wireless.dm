@@ -77,7 +77,7 @@
 	. = list()
 	if (!isturf(loc))
 		return
-	for (var/obj/item/I in loc)
+	for (var/obj/item/I in storey_contents(loc, src))
 		var/list/held = I.GetAllContents()
 		held += I
 		for (var/obj/item/weapon/cell/C in held)

@@ -119,7 +119,7 @@
 /obj/item/furniture_project/proc/site_clear(mob/living/human/H, turf/T)
 	if (!istype(T, /turf/floor) || T.density || is_open_water(T) || istype(T, /turf/floor/space) || istype(T, /turf/floor/lava) || vessel_building_deck_at(H) || train_deck_at(T))
 		return FALSE
-	for (var/obj/S in T)
+	for (var/obj/S in storey_contents(T, src))
 		if (!QDELETED(S) && (S.density || istype(S, /obj/structure/bed) || istype(S, /obj/structure/trains)))
 			return FALSE
 	return TRUE

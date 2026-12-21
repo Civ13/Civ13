@@ -45,7 +45,7 @@
 	if (istype(T, /turf/floor/beach/water/deep) && !(locate(/obj/structure/vehicleparts/frame) in T) && !(locate(/obj/covers) in T))
 		return TRUE
 	// Open air with nothing to stand on (a shut trapdoor or a ladder top holds you).
-	if (building_open_turf(T) && edge_open_air(T) && !(locate(/obj/structure/multiz/ladder) in T))
+	if (building_open_turf(T) && edge_open_air(T) && !(locate(/obj/structure/multiz/ladder) in T)) // any storey: a ladder holds the whole tile
 		return TRUE
 	if (locate(/obj/effect/fire) in T)
 		return TRUE

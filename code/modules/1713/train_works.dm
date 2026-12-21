@@ -201,7 +201,7 @@
 		var/turf/T = turfs[i]
 		if (!rail_straight_along(T, heading))
 			return "The [D.name] needs [turfs.len] tiles of straight track running [dir2text(heading)] from the rail tile in front of the works; tile [i] is not straight track that way."
-		for (var/obj/structure/trains/TR in T)
+		for (var/obj/structure/trains/TR in storey_contents(T, src))
 			return "\The [TR] is on the track the train would be built on."
 		for (var/turf/S in train_platform_tiles(T, heading))
 			if (!S || S.density)
@@ -331,7 +331,7 @@
 	var/turf/C = centre()
 	if (!C)
 		return null
-	for (var/obj/structure/trains/TR in C)
+	for (var/obj/structure/trains/TR in storey_contents(C, src))
 		return TR.train_head()
 	for (var/heading in headings())
 		var/turf/T = C
@@ -339,7 +339,7 @@
 			T = get_step(T, heading)
 			if (!T)
 				break
-			for (var/obj/structure/trains/TR in T)
+			for (var/obj/structure/trains/TR in storey_contents(T, src))
 				return TR.train_head()
 	return null
 

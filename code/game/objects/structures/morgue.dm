@@ -141,7 +141,7 @@
 
 /obj/structure/m_tray/attack_hand(mob/user as mob)
 	if (connected)
-		for (var/atom/movable/A as mob|obj in loc)
+		for (var/atom/movable/A as mob|obj in storey_contents(loc, src))
 			if (!( A.anchored ))
 				A.forceMove(connected)
 			//Foreach goto(26)
@@ -350,7 +350,7 @@
 
 /obj/structure/c_tray/attack_hand(mob/user as mob)
 	if (src.connected)
-		for (var/atom/movable/A as mob|obj in src.loc)
+		for (var/atom/movable/A as mob|obj in storey_contents(src.loc, src))
 			if (!( A.anchored ))
 				A.forceMove(src.connected)
 		src.connected.connected = null

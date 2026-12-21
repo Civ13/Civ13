@@ -193,7 +193,7 @@
 				break
 		tiers += faith_house_tier(floor || T)
 		counted++
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents(T, anchor))
 			if (faith_house_furnishing(A))
 				furnishings++
 			else if (istype(A, /obj/effect/decal/cleanable))

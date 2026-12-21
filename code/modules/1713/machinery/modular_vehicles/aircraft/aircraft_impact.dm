@@ -33,7 +33,7 @@
 	for (var/obj/covers/C in T)
 		if (C.density && is_structure_impact_part(C))
 			return TRUE
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: the storey is checked below
 		// What stands on a storey under the ground or under a deck is out of her way.
 		if (S.density && S.storey_fitting >= 0 && is_structure_impact_part(S))
 			return TRUE
@@ -58,7 +58,7 @@
 	for (var/obj/covers/C in T)
 		if (C.density && is_structure_impact_part(C))
 			parts += C
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: the storey is checked below
 		if (S.density && S.storey_fitting >= 0 && is_structure_impact_part(S))
 			parts += S
 	for (var/obj/roof/R in T)

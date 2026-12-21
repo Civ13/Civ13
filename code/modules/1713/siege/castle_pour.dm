@@ -353,7 +353,7 @@
 		return
 	var/obj/effect/castle_falling_stone/F = new(T)
 	F.icon_state = "falling_stone"
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in T) // any storey: the storey is checked below
 		// Not whoever rides overhead in the sky storey (aircraft_surface_flight.dm).
 		if (L.lying || (L.aloft_in && aloft_aboard(L)))
 			continue

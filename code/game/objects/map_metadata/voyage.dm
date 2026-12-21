@@ -1204,7 +1204,7 @@
 	var/turf/neighbor = get_step(T, dir)
 	if (!neighbor || neighbor.type != T.type)
 		return TRUE
-	for (var/obj/effect/flooding/F in neighbor)
+	for (var/obj/effect/flooding/F in neighbor) // any storey: the storey is checked below
 		if (!QDELETED(F) && F.storey_fitting == storey)
 			return FALSE
 	return TRUE

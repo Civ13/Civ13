@@ -113,7 +113,7 @@
 		return "There is already track there."
 	if (track_bed_at(T, floor))
 		return "There are already sleepers there."
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: the storey is checked below
 		if (O.density && storey_of(O) == floor)
 			return "\The [O] is in the way."
 	return null
@@ -127,7 +127,7 @@
 /proc/track_bed_at(turf/T, floor)
 	if (!T)
 		return null
-	for (var/obj/structure/rail_bed/B in T)
+	for (var/obj/structure/rail_bed/B in T) // any storey: the storey is checked below
 		if (!QDELETED(B) && B.storey_fitting == floor)
 			return B
 
@@ -158,7 +158,7 @@
 /proc/track_occupied(turf/T, floor)
 	if (!T)
 		return FALSE
-	for (var/obj/structure/trains/C in T)
+	for (var/obj/structure/trains/C in T) // any storey: the storey is checked below
 		if (!QDELETED(C) && C.storey_fitting == floor)
 			return TRUE
 	return FALSE

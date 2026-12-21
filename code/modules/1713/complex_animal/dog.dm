@@ -646,7 +646,7 @@
 /mob/living/simple_animal/complex_animal/dog/Move()
 	. = ..()
 	if (stat == CONSCIOUS && !resting)
-		for (var/mob/living/human/H in get_step(src, dir))
+		for (var/mob/living/human/H in storey_contents(get_step(src, dir), src))
 			if (assess_hostility(H) && shouldGoAfter(H) && !client)
 				shred(H)
 			else if (client)

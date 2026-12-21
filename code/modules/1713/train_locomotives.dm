@@ -380,7 +380,7 @@
 		if (!T)
 			continue
 		var/out = (i == 1) ? turn(fdir, 90) : turn(fdir, -90)
-		for (var/mob/living/M in T)
+		for (var/mob/living/M in T) // any storey: the storey is checked below
 			// Only whoever stands on the train's own floor beside the line, as at its nose (trains.dm rail_hit).
 			if (!storey_same_actual_floor(src, M))
 				continue

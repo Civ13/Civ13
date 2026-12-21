@@ -118,7 +118,7 @@
 		for (var/i in 1 to turfs.len)
 			var/turf/T = turfs[i]
 			var/storey = storeys[i]
-			for (var/obj/structure/life_support/M in T)
+			for (var/obj/structure/life_support/M in T) // any storey: the storey is checked below
 				if (M.storey_fitting == storey && (M.anchored || (leaving_unit && "\ref[M]" == leaving_unit)) && !compartment_module_unit(M))
 					machines += M
 	for (var/obj/structure/life_support/M in machines)
@@ -280,7 +280,7 @@
 		var/obj/structure/loft/L = compartment_piece(T, storey)
 		if (!L || L.blocks || L.compartment_vacuum())
 			return TRUE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: the storey is checked below
 		if (O.storey_fitting == storey && compartment_seals(O))
 			return TRUE
 	return FALSE
@@ -288,11 +288,11 @@
 /// Returns TRUE when a thin window on A or B on storey closes the edge between them.
 /proc/compartment_edge_closed(turf/A, turf/B, storey = 0)
 	var/towards = get_dir(A, B)
-	for (var/obj/structure/window/W in A)
+	for (var/obj/structure/window/W in A) // any storey: the storey is checked below
 		if (W.storey_fitting == storey && W.density && !W.is_fulltile() && W.dir == towards)
 			return TRUE
 	var/back = get_dir(B, A)
-	for (var/obj/structure/window/W in B)
+	for (var/obj/structure/window/W in B) // any storey: the storey is checked below
 		if (W.storey_fitting == storey && W.density && !W.is_fulltile() && W.dir == back)
 			return TRUE
 	return FALSE

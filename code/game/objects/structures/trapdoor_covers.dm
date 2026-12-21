@@ -68,7 +68,7 @@
 	if (QDELETED(D) || !isturf(D.loc))
 		return null
 	var/turf/T = D.loc
-	for (var/obj/structure/pelt_rug/P in T)
+	for (var/obj/structure/pelt_rug/P in T) // any storey: the storey is checked below
 		if (P != leaving && !QDELETED(P) && P.storey_fitting == D.storey_fitting)
 			return P
 	// A wide woven rug reaches east of where it was laid, a large one north too.
@@ -77,7 +77,7 @@
 			var/turf/from = locate(T.x - dx, T.y - dy, T.z)
 			if (!from)
 				continue
-			for (var/obj/structure/woven_rug/R in from)
+			for (var/obj/structure/woven_rug/R in from) // any storey: the storey is checked below
 				if (R == leaving || QDELETED(R) || R.storey_fitting != D.storey_fitting)
 					continue
 				var/obj/item/canvas/woven/C = R.held_canvas()

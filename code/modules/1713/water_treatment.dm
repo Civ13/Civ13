@@ -248,7 +248,7 @@
 	if (!T)
 		return null
 	for (var/d in cardinal)
-		for (var/obj/structure/sewer_piece/cesspit/septic/S in get_step(T, d))
+		for (var/obj/structure/sewer_piece/cesspit/septic/S in get_step(T, d)) // any storey: the storey is checked below
 			if (QDELETED(S) || storey_of(S) != storey_of(src))
 				continue
 			S.digest() // count what digested away before asking
@@ -262,7 +262,7 @@
 		return
 	var/found = FALSE
 	for (var/d in cardinal)
-		if (locate(/obj/structure/sewer_piece/cesspit/septic) in get_step(src, d))
+		if (storey_locate(/obj/structure/sewer_piece/cesspit/septic, get_step(src, d), src))
 			found = TRUE
 	if (!found)
 		to_chat(user, SPAN_WARNING("No septic tank lies beside it."))
@@ -275,7 +275,7 @@
 		return
 	var/fields = 0
 	for (var/d in cardinal)
-		for (var/obj/structure/septic_leach_field/F in get_step(T, d))
+		for (var/obj/structure/septic_leach_field/F in get_step(T, d)) // any storey: the storey is checked below
 			if (!QDELETED(F) && storey_of(F) == storey_of(src))
 				fields++
 	return 1 + min(LEACH_FIELD_MAX, fields)

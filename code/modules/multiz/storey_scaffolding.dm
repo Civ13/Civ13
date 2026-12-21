@@ -106,13 +106,13 @@
 	for (var/obj/structure/loft_stairs/scaffold/F in T)
 		if (F != src && !QDELETED(F) && F.from_storey >= storey)
 			return "Take down the scaffolding above it first, from the top."
-	for (var/mob/living/M in T)
+	for (var/mob/living/M in T) // any storey: the storey is checked below
 		if (!QDELETED(M) && M.loc == T && storey_of(M) == storey)
 			return "[M] is standing on its platform."
 	for (var/obj/structure/loft/L in T)
 		if (!QDELETED(L) && L.blocks && L.storey == storey)
 			return "Take down \the [L] on its platform first."
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: the storey is checked below
 		if (O != src && !QDELETED(O) && O.storey_fitting == storey && (istype(O, /obj/structure) || istype(O, /obj/machinery)))
 			return "Clear \the [O] off its platform first."
 	return null
@@ -121,7 +121,7 @@
 /proc/scaffold_frame_up_to(turf/T, storey)
 	if (!T)
 		return null
-	for (var/obj/structure/loft_stairs/scaffold/F in T)
+	for (var/obj/structure/loft_stairs/scaffold/F in T) // any storey: the storey is checked below
 		if (!QDELETED(F) && F.storey == storey)
 			return F
 	return null
@@ -184,13 +184,13 @@
 				if (storey > 1)
 					H.adjustBruteLoss(SCAFFOLD_FALL_HARM * (storey - 1))
 		// Its frame, and the sections standing on it, come down with it.
-		for (var/obj/structure/loft_stairs/scaffold/F in T)
+		for (var/obj/structure/loft_stairs/scaffold/F in T) // any storey: the storey is checked below
 			if (!QDELETED(F) && (F.storey == storey || F.from_storey == storey))
 				qdel(F)
 		// What else stood on it drops to the floor below, or the ground (as storey_fall does,
 		// which has already moved them when it is the way this platform goes).
 		var/landing = storey_fall_landing(T, storey)
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the storey is checked below
 			if (!QDELETED(O) && O.storey_fitting == storey && (istype(O, /obj/structure) || istype(O, /obj/machinery)))
 				O.storey_fitting_put(landing)
 	return ..()
@@ -200,7 +200,7 @@
 /obj/structure/loft/built/scaffold/storey_fall()
 	var/turf/T = loc
 	if (isturf(T))
-		for (var/obj/structure/loft_stairs/scaffold/F in T)
+		for (var/obj/structure/loft_stairs/scaffold/F in T) // any storey: the storey is checked below
 			if (!QDELETED(F) && F.from_storey == storey)
 				qdel(F)
 	return ..()
@@ -229,7 +229,7 @@
 		return "The scaffolding can't go any higher here."
 	if (loft_at(T, up))
 		return "There is already a floor over this spot."
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 		if (!QDELETED(S) && S.from_storey == from)
 			return "Something already climbs from here."
 	return scaffold_support_error(T, from, new_type)

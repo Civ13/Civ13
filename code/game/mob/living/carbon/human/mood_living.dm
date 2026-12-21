@@ -51,7 +51,7 @@
 /mob/living/human/proc/rested_learning_bed_here()
 	if (!isturf(loc))
 		return FALSE
-	for (var/obj/structure/bed/B in loc)
+	for (var/obj/structure/bed/B in loc) // any storey: the storey is checked below
 		if (!QDELETED(B) && !istype(B, /obj/structure/bed/chair) && !istype(B, /obj/structure/bed/bedroll) && same_storey(B, src))
 			return TRUE
 	return FALSE
@@ -125,7 +125,7 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return
-	for (var/obj/structure/bed/B in T)
+	for (var/obj/structure/bed/B in T) // any storey: the storey is checked below
 		if (istype(B, /obj/structure/bed/chair) || !same_storey(B, src))
 			continue
 		if (istype(B, /obj/structure/bed/bedroll))

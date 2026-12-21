@@ -320,7 +320,7 @@
 // scale, or 0 (aircraft_altitude.dm).
 /// Returns the cable height of a raised barrage balloon on turf G, or 0 when none is aloft.
 /proc/balloon_cable_height(turf/G)
-	for (var/obj/structure/balloon/gas/barrage/B in G)
+	for (var/obj/structure/balloon/gas/barrage/B in G) // any storey: the storey is checked below
 		if (B.aloft)
 			return BARRAGE_CABLE_HEIGHT
 	return 0

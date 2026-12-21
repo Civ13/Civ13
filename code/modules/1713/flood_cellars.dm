@@ -92,7 +92,7 @@ var/global/list/cellar_pumps = list()
 	// Open air (multiz/open_space.dm), a ladder, stairs or a tunnel mouth.
 	if (istype(S, /turf/floor/broken_floor))
 		return TRUE
-	return locate(/obj/structure/multiz) in S
+	return locate(/obj/structure/multiz) in S // any storey: a tunnel entrance holds the whole tile
 
 // Depth of water on cellar tile T. ignore_pumps: as if nothing kept it dry.
 /// Returns how deep seepage water is at cellar turf T, optionally ignoring pumps.

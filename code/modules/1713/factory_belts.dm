@@ -190,7 +190,7 @@ var/global/list/factory_belt_moved = list()
 		var/obj/item/I = cargo[i]
 		if (I && (QDELETED(I) || I.loc != T || I.anchored))
 			cargo[i] = null
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in storey_contents(T, src))
 		if ((I in cargo) || !factory_belt_cargo_item(I))
 			continue
 		var/slot = free_slot_near(I)
@@ -294,10 +294,10 @@ var/global/list/factory_belt_moved = list()
 	var/turf/T = get_step(src, d)
 	if (!T)
 		return FALSE
-	var/obj/structure/factory_belt/next = locate() in T
+	var/obj/structure/factory_belt/next = storey_locate(/obj/structure/factory_belt, T, src)
 	if (next)
 		return hand_to_belt(I, next, turn(d, 180))
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents(T, src))
 		if (istype(O, /obj/item) || O.factory_accepts(I, turn(d, 180)) <= 0)
 			continue
 		if (O.factory_insert(I, turn(d, 180)) <= 0)
@@ -384,7 +384,7 @@ var/global/list/factory_belt_moved = list()
 	for (var/d in cardinal)
 		if (d == dir)
 			continue
-		var/obj/structure/factory_belt/B = locate() in get_step(src, d)
+		var/obj/structure/factory_belt/B = storey_locate(/obj/structure/factory_belt, get_step(src, d), src)
 		if (B && B.dir == turn(d, 180) && B.belt_active)
 			B.next_poll = 0
 
@@ -445,7 +445,7 @@ var/global/list/factory_belt_moved = list()
 	if (!(travel in cardinal))
 		to_chat(user, SPAN_WARNING("Lay the belt straight ahead of you, not diagonally."))
 		return
-	if (locate(/obj/structure/factory_belt) in T)
+	if (storey_locate(/obj/structure/factory_belt, T, src))
 		to_chat(user, SPAN_WARNING("There is already a belt there."))
 		return
 	var/obj/structure/factory_belt/B = new belt_type(T)

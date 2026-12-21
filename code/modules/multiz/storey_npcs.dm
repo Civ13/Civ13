@@ -253,7 +253,7 @@
 	if (!dest || !loft_floor)
 		return FALSE
 	var/obj/structure/loft/on = loft_floor
-	for (var/obj/structure/loft_stairs/S in dest)
+	for (var/obj/structure/loft_stairs/S in dest) // any storey: the storey is checked below
 		if (S.top_turf() == here && S.storey == on.storey)
 			return npc_storey_take_stairs(S, FALSE)
 	if (direct in cornerdirs)

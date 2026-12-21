@@ -160,7 +160,7 @@
 		if (furniture_joinery_equipped(H, I) && furniture_joinery_tool(I, role, null))
 			return I
 	var/visited = 0
-	for (var/obj/item/I in get_turf(H))
+	for (var/obj/item/I in storey_contents(get_turf(H), src))
 		if (++visited > 32)
 			break
 		if (furniture_joinery_available(H, I) && furniture_joinery_tool(I, role, null))

@@ -78,7 +78,7 @@
 	if (istype(A, /obj/covers))
 		var/obj/covers/C = A
 		var/salvage = round(C.buildstackamount / 2)
-		if (ispath(C.buildstack, /obj/item/stack) && salvage > 0 && !C.onfire && !(locate(/obj/effect/fire) in T))
+		if (ispath(C.buildstack, /obj/item/stack) && salvage > 0 && !C.onfire && !(storey_locate(/obj/effect/fire, T, src)))
 			new C.buildstack(T, salvage)
 		C.amount = 0 // this is its salvage
 	if (user)

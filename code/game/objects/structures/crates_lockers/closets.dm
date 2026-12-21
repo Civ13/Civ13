@@ -175,7 +175,7 @@
 /// Takes the items on the closet's turf into it, given the stored_units already used.
 /obj/structure/closet/proc/store_items(var/stored_units)
 	var/added_units = FALSE
-	for (var/obj/item/I in loc)
+	for (var/obj/item/I in storey_contents(loc, src))
 		// Only what lies on the closet's own storey (loft_storeys.dm).
 		if (storey_of(I) != storey_fitting)
 			continue
@@ -190,7 +190,7 @@
 /// Takes mobs on the closet's turf into it, given the stored_units already used.
 /obj/structure/closet/proc/store_mobs(var/stored_units)
 	var/added_units = FALSE
-	for (var/mob/living/M in loc)
+	for (var/mob/living/M in storey_contents(loc, src))
 		if (M.buckled || M.pinned.len || storey_of(M) != storey_fitting)
 			continue
 		if (stored_units + added_units + M.mob_size > storage_capacity)

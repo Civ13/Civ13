@@ -115,7 +115,7 @@
 	. = list()
 	if (!T)
 		return
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: the storey is checked below
 		if (S.hidden_run == kind && !QDELETED(S) && storey_of(S) == storey)
 			. += S
 

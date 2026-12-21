@@ -235,22 +235,22 @@
 		if (isnull(reached))
 			reached = list()
 		//left
-		for (var/obj/structure/phoneline/PL in get_turf(locate(x-3,y,z)))
+		for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x-3,y,z)), src))
 			if (PL != origin && PL != src)
 				PL.transmit(msg,stripmsg,TL,src,reached)
 
 		//right
-		for (var/obj/structure/phoneline/PL in get_turf(locate(x+3,y,z)))
+		for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x+3,y,z)), src))
 			if (PL != origin && PL != src)
 				PL.transmit(msg,stripmsg,TL,src,reached)
 
 		//up
-		for (var/obj/structure/phoneline/PL in get_turf(locate(x,y+3,z)))
+		for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x,y+3,z)), src))
 			if (PL != origin && PL != src)
 				PL.transmit(msg,stripmsg,TL,src,reached)
 
 		//down
-		for (var/obj/structure/phoneline/PL in get_turf(locate(x,y-3,z)))
+		for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x,y-3,z)), src))
 			if (PL != origin && PL != src)
 				PL.transmit(msg,stripmsg,TL,src,reached)
 
@@ -270,13 +270,13 @@
 	if (src in visited)
 		return
 	visited += src
-	for (var/obj/structure/phoneline/PL in get_turf(locate(x-3,y,z)))
+	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x-3,y,z)), src))
 		PL.collect_clinic_stations(TL, visited, reached)
-	for (var/obj/structure/phoneline/PL in get_turf(locate(x+3,y,z)))
+	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x+3,y,z)), src))
 		PL.collect_clinic_stations(TL, visited, reached)
-	for (var/obj/structure/phoneline/PL in get_turf(locate(x,y+3,z)))
+	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x,y+3,z)), src))
 		PL.collect_clinic_stations(TL, visited, reached)
-	for (var/obj/structure/phoneline/PL in get_turf(locate(x,y-3,z)))
+	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x,y-3,z)), src))
 		PL.collect_clinic_stations(TL, visited, reached)
 	for (var/obj/structure/phoneline/PL in range(1,src))
 		PL.collect_clinic_stations(TL, visited, reached)
@@ -294,22 +294,22 @@
 		// Mark this pole before forwarding so loops in the pole network end here.
 		lastproc = world.time+3
 		//left
-		for (var/obj/structure/phoneline/PL in get_turf(locate(x-3,y,z)))
+		for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x-3,y,z)), src))
 			if (PL != origin && PL != src)
 				PL.ring_phone(target,origin, originphone)
 
 		//right
-		for (var/obj/structure/phoneline/PL in get_turf(locate(x+3,y,z)))
+		for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x+3,y,z)), src))
 			if (PL != origin && PL != src)
 				PL.ring_phone(target,origin, originphone)
 
 		//up
-		for (var/obj/structure/phoneline/PL in get_turf(locate(x,y+3,z)))
+		for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x,y+3,z)), src))
 			if (PL != origin && PL != src)
 				PL.ring_phone(target,origin, originphone)
 
 		//down
-		for (var/obj/structure/phoneline/PL in get_turf(locate(x,y-3,z)))
+		for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x,y-3,z)), src))
 			if (PL != origin && PL != src)
 				PL.ring_phone(target,origin, originphone)
 
@@ -346,22 +346,22 @@
 /// Builds the missing cable segments between this pole and the neighbouring poles.
 /obj/structure/phoneline/proc/update_lines()
 	//left
-	for (var/obj/structure/phoneline/PL in get_turf(locate(x-3,y,z)))
+	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x-3,y,z)), src))
 		if (!PL.h_cable)
 			new/obj/structure/phonecable/horizontal(get_turf(PL))
 
 	//right
-	for (var/obj/structure/phoneline/PL in get_turf(locate(x+3,y,z)))
+	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x+3,y,z)), src))
 		if (!h_cable)
 			new/obj/structure/phonecable/horizontal(get_turf(src))
 
 	//up
-	for (var/obj/structure/phoneline/PL in get_turf(locate(x,y+3,z)))
+	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x,y+3,z)), src))
 		if (!v_cable)
 			new/obj/structure/phonecable/vertical(get_turf(locate(x,y+1,z)))
 
 	//down
-	for (var/obj/structure/phoneline/PL in get_turf(locate(x,y-3,z)))
+	for (var/obj/structure/phoneline/PL in storey_contents(get_turf(locate(x,y-3,z)), src))
 		if (!PL.v_cable)
 			new/obj/structure/phonecable/vertical/v2(get_turf(locate(x,y-2,z)))
 

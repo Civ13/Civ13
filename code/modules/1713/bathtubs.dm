@@ -222,7 +222,7 @@
 			if (!N || (N in inside) || N.density)
 				continue
 			var/blocked = FALSE
-			for (var/obj/O in N)
+			for (var/obj/O in storey_contents(N, src))
 				if (O.density)
 					blocked = TRUE
 					break
