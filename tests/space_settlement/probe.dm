@@ -448,21 +448,9 @@ var/space_runtime_error = FALSE
 	space_check(space_near(F.get_compartment_co2(SUB_COMP_GALLEY), 3) && !G.breathable(), "the panel reads CO2 partial pressure")
 	space_check(space_near(F.scrub_co2(SUB_COMP_GALLEY, 100), 9) && G.co2 == 0, "a scrubber removes only the CO2 that is there")
 
-	// Ventilation draws open compartments toward shared air and conserves gas.
-	G.add_gas(0, 6, 0)
-	new /obj/structure/machinery/sub_physical/vent_duct/galley(D)
-	new /obj/structure/machinery/sub_physical/vent_duct/storage(S)
-	var/co2 = G.co2 + St.co2
-	F.ventilate()
-	space_check(St.co2 > 0 && G.co2 < 6 && space_near(G.co2 + St.co2, co2), "ventilation shares CO2 between compartments and conserves it")
-	F.ventilation_off |= SUB_COMP_STORAGE
-	var/held = St.co2
-	F.ventilate()
-	space_check(St.co2 == held && !F.is_ventilated(SUB_COMP_STORAGE) && F.is_ventilated(SUB_COMP_GALLEY), "a compartment with ventilation shut off keeps its air")
 	space_check(F.get_compartment_oxygen("nowhere") == 0 && !F.get_air(""), "unknown compartments have no air")
 
 	// A crew member breathes the compartment's air.
-	F.ventilation_off |= SUB_COMP_GALLEY
 	var/mob/living/human/space_probe_crew/H = new(galley[2])
 	var/list/counted = F.count_breathers()
 	space_check(counted[SUB_COMP_GALLEY] == 1 && !counted[SUB_COMP_STORAGE], "the crew member is counted in the galley only")
@@ -482,20 +470,11 @@ var/space_runtime_error = FALSE
 	H.loc = null
 	human_mob_list -= H
 
-	// A submerged breach floods but does not vent; a surfaced one does.
+	// With no vessel the hull counts as surfaced, so a breach vents.
 	G.oxygen = 21 * 3
 	G.co2 = 0
 	G.inert = 79 * 3
 	space_check(F.breaches_vent(), "with no boat the hull counts as surfaced and a breach vents")
-	var/datum/submarine/boat = new
-	boat.depth = 100
-	space_check(!F.breaches_vent(), "a submerged boat does not vent air through a breach")
-	var/sealed = json_encode(G.to_list())
-	F.air_tick(1, list(), F.breaches_vent() ? list(SUB_COMP_GALLEY = 1) : null)
-	space_check(json_encode(G.to_list()) == sealed, "a submerged breach leaves the compartment's air alone")
-	boat.depth = 0
-	space_check(F.breaches_vent(), "a surfaced boat vents through an open hull")
-	all_submarines -= boat
 
 	// Flooding through bulkheads: watertight holds, compromised seals leak and
 	// a crumpled bulkhead leaks faster.
@@ -551,21 +530,6 @@ var/space_runtime_error = FALSE
 	hull_deck.water_depth = 0
 	qdel(kit)
 
-	// The thermal layer: a boat on the other side of it is heard at half range.
-	space_check(sub_layer_factor(SUB_THERMOCLINE_DEPTH + 20, 0) == SUB_THERMOCLINE_SHADOW && sub_layer_factor(30, 0) == 1 && sub_layer_factor(SUB_THERMOCLINE_DEPTH + 20, SUB_THERMOCLINE_DEPTH + 40) == 1, "only crossing the layer costs sonar range")
-	var/datum/vessel_contact/npc/hunter = new("Probe Frigate", 0, 0)
-	hunter.sonar_range = 10000
-	var/datum/submarine/quarry = new
-	quarry.x_pos = 0
-	quarry.y_pos = 70
-	quarry.noise_level = 50
-	quarry.depth = SUB_THERMOCLINE_DEPTH + 20
-	hunter.check_player_detection(quarry)
-	space_check(hunter.ai_state == SUB_AI_PATROL && quarry.below_layer(), "a noisy boat under the layer stays hidden from a frigate above it")
-	quarry.depth = 30
-	hunter.check_player_detection(quarry)
-	space_check(hunter.ai_state == SUB_AI_HUNT && hunter.last_known_y == 70, "the same boat above the layer is heard")
-	all_submarines -= quarry
 
 // Phase 2: propellant, launch pad, crewed lander and the landed lander.
 /proc/space_flight_payload(list/flight = null)

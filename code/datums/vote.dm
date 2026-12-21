@@ -285,6 +285,8 @@ var/global/last_persistence_save_vote_time = 0
 				text += "<b>The vote has ended.</b>"
 		else if (mode == "battle map")
 			text += "<b>Battle map vote: nobody voted, so the battle keeps its map.</b>"
+		else if (mode == "request")
+			text += "<b>Vote: nobody voted.</b>"
 		else
 			text += "<b>Vote Result: <span class = 'ping'>No</span> - Not enough YES votes (59% is needed)</b>"
 		log_vote(text)

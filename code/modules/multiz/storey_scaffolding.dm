@@ -103,7 +103,7 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return null
-	for (var/obj/structure/loft_stairs/scaffold/F in T)
+	for (var/obj/structure/loft_stairs/scaffold/F in T) // any storey: stairs carry the storeys they join
 		if (F != src && !QDELETED(F) && F.from_storey >= storey)
 			return "Take down the scaffolding above it first, from the top."
 	for (var/mob/living/M in T) // any storey: the storey is checked below
@@ -178,7 +178,7 @@
 	var/turf/T = loc
 	if (isturf(T))
 		// Whoever stands on it falls, harder the higher it was.
-		for (var/mob/living/human/H in T)
+		for (var/mob/living/human/H in T) // any storey: matched by the loft floor they stand on
 			if (H.loft_floor == src)
 				H.loft_leave(null, "fall")
 				if (storey > 1)

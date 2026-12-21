@@ -118,17 +118,17 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 	if (!C.finished)
 		to_chat(user, SPAN_WARNING("Lay out the design first: use \the [C] in hand."))
 		return TRUE
-	if (locate(/obj/structure/window) in get_turf(F))
+	if (storey_locate(/obj/structure/window, get_turf(F), F))
 		to_chat(user, SPAN_WARNING("The frame already holds glass."))
 		return TRUE
-	if (locate(/obj/structure/simple_door/key_door/anyone/casement) in get_turf(F))
+	if (storey_locate(/obj/structure/simple_door/key_door/anyone/casement, get_turf(F), F))
 		to_chat(user, SPAN_WARNING("The frame already holds a casement. Take it down first."))
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts leading a stained glass window into the frame."), SPAN_NOTICE("You start setting [C.painting_name_text()] into the frame."))
 	if (!do_after(user, STAINED_FIT_TIME, F) || QDELETED(C) || QDELETED(F) || QDELETED(user) || C.loc != user)
 		return TRUE
 	var/turf/T = get_turf(F)
-	if ((locate(/obj/structure/window) in T) || (locate(/obj/structure/simple_door/key_door/anyone/casement) in T))
+	if ((storey_locate(/obj/structure/window, T, F)) || (storey_locate(/obj/structure/simple_door/key_door/anyone/casement, T, F)))
 		to_chat(user, SPAN_WARNING("The frame is no longer empty. You keep the design."))
 		return TRUE
 	var/mob/living/glazier = user

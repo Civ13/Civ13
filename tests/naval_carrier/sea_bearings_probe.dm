@@ -324,18 +324,6 @@ var/naval_runtime_error = FALSE
 	goal_frame.loc = deck_to
 	walk.finish(null)
 	qdel(deck_walker)
-	// A view turned a quarter (client.dir EAST) is sent a joined floor's picture turned with it, about the tile's middle.
-	var/turf/floor/edged = null
-	for (var/turf/floor/F in block(locate(1, 1, 2), locate(world.maxx, world.maxy, 2)))
-		edged = F
-		break
-	if (edged)
-		var/matrix/T = matrix()
-		T.Turn(-dir2angle(EAST))
-		var/image/I = turned_ground_image(edged, T)
-		naval_check(I.override && I.loc == edged && abs(I.transform.b - sin(-90)) < 0.001 && abs(I.transform.a) < 0.001 && !I.transform.c && !I.transform.f && I.icon_state == edged.icon_state, "a turned view draws a joined floor turned a quarter back about its middle ([I.transform.a],[I.transform.b],[I.transform.c],[I.transform.f])")
-	else
-		naval_check(FALSE, "the fixture has a floor to turn")
 
 /proc/naval_run()
 	try

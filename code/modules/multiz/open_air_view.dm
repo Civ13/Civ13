@@ -286,7 +286,7 @@ var/global/list/open_air_proxies = list()
 	var/list/want = list(ground)
 	// A turf's contents also list movables that only overlap it (a body
 	// stepping between tiles): each is shown once, by the view of its loc.
-	for (var/atom/movable/A in below)
+	for (var/atom/movable/A in below) // any storey: the view shows the level below
 		if (A.loc == below && !QDELETED(A) && open_air_view_shows_movable(A))
 			if (open_air_view_proxies(A))
 				open_air_proxy_update(A)

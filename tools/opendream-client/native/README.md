@@ -525,10 +525,28 @@ launcher says an admin replied and lists it under "Civ13 tickets"
 built-in bot ids). Without the manifest, with `sdk_presence` off or with the
 companion missing, nothing here appears.
 
+#### Voice chat install and updates
+
+The footer's **Voice chat** box (Windows) downloads `civ13-voice.zip` from
+this launcher's own GitHub release, `launcher-v<version>`. The release
+workflow builds and attaches that file. The box then:
+- refuses the zip unless its SHA256 matches the digest GitHub records for
+  that file;
+- accepts only the voice app's known files;
+- installs into `voice\` beside `Civ13.exe`, with a
+  `civ13-voice-installed.json` stamp naming the release.
+
+On each start, a launcher from another release replaces a stamped install
+from its own release. While a game's voice app is running, its files are in
+use, so the update waits for the next start and the old app keeps working.
+Unticking the box removes `voice\`. A voice app unpacked by hand has no stamp
+and is never updated or replaced automatically. Nothing under
+`%LOCALAPPDATA%\Civ13` or `host.json` changes.
+
 #### Team chat (voice app)
 
 Team chat comes from the voice app, not the Social SDK companion. When
-`voice\civ13-voice.json` says `"team_chat": 1` (Build-VoiceProto writes it),
+`voice\civ13-voice.json` says `"team_chat": 1` (the released voice app ships it),
 the launcher starts `civ13-voice.exe` with `--chat 1`, keeps its stdin open and
 reads its stdout (`TeamChat.cs`, protocol in
 `companion/voice/team_chat.hpp`). While the voice app is in the player's team

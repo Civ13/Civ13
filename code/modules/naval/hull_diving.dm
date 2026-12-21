@@ -181,17 +181,19 @@
 	depth_disabled = FALSE
 	pressure_clear()
 
-// Refills her sealed, dry compartments from the bank.
-/// Tops up the air of the pressure rooms from the hull's air bank.
+// Refills her sealed, dry compartments from the bank. The air it takes to
+// blow her tanks is kept back, so she can always surface.
+/// Tops up the air of the pressure rooms from the hull's air bank, keeping back what it takes to blow her tanks.
 /datum/hull_ledger/proc/top_up_air()
 	pressure_scan()
 	for (var/key in pressure_rooms)
-		if (air_bank <= 0)
+		var/spare = air_bank - blow_cost()
+		if (spare <= 0)
 			return
 		var/now = pressure_air ? pressure_air[key] : null
 		if (isnum(now) && now >= HULL_AIR_TOP_UP_BELOW)
 			continue
-		var/give = min(HULL_PRESSURE_CELL_BREATHS - (isnum(now) ? now : 0), air_bank)
+		var/give = min(HULL_PRESSURE_CELL_BREATHS - (isnum(now) ? now : 0), spare)
 		if (give <= 0)
 			continue
 		LAZYINITLIST(pressure_air)

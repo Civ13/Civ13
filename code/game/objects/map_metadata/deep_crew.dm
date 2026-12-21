@@ -11,6 +11,7 @@
 #define DEEP_CREW_OFFERED 3       // missions on offer at once
 #define DEEP_CREW_TAKEN_MAX 2     // missions the crew may work at once
 #define DEEP_CREW_SURVEY_REACH 8  // tiles from a survey point a ping counts
+#define DEEP_CREW_PACE 4          // she makes way this many times faster than at sea
 
 // Sites the map marks for missions, and the boards: made lazily as they load.
 var/global/list/deep_crew_sites
@@ -106,6 +107,8 @@ var/global/list/deep_crew_sub_markers
 // cable run in deep_crew_wire_sub needs the bow's middle tile on an odd
 // column) and need a ballast tank for every 40 tiles.
 // # bulkhead   D watertight door in the rim (a lock-out while dived)
+// W watertight door in an inner bulkhead: the lock-out room is its own
+//   compartment, so the sea let in there never reaches the plant
 // G hull gun on the bow bulkhead, facing out
 // . deck       T tiller      V diving station   S sonar station
 // U gunnery station          R reactor desk     N naval reactor plant
@@ -113,38 +116,38 @@ var/global/list/deep_crew_sub_markers
 // K crew bunk  M medical locker
 /proc/deep_crew_boats()
 	return list(
-		"Patrol boat" = list("desc" = "7 by 15 tiles: a hull gun in her bow and a gunnery station, one stores locker.", "rows" = list(
+		"Patrol boat" = list("desc" = "7 by 15 tiles: a hull gun in her bow and a gunnery station, one stores locker, a lock-out room with its own pump.", "rows" = list(
 			"###G###",
 			"#S.U.V#",
 			"#..T..#",
 			"#K...K#",
 			"#K...K#",
-			"#.....#",
 			"#B...B#",
-			"D.....D",
+			"##W####",
+			"D...P.D",
+			"##W####",
 			"#..B..#",
-			"#.....#",
 			"#.R.N.#",
 			"#.....#",
 			"#L.P.M#",
 			"#.....#",
 			"#######")),
-		"Salvage boat" = list("desc" = "7 by 17 tiles: no gun, two pairs of lock-out doors, three stores lockers of diving gear and two pumps.", "rows" = list(
+		"Salvage boat" = list("desc" = "7 by 17 tiles: no gun, a lock-out room with two pairs of doors, its own pump and two stores lockers of diving gear, and a third locker aft.", "rows" = list(
 			"#######",
 			"#S.T.V#",
 			"#.....#",
 			"#K...K#",
 			"#K...K#",
-			"#.....#",
 			"#B...B#",
-			"D.....D",
-			"#..B..#",
+			"##W####",
+			"D...P.D",
+			"D.L.L.D",
+			"###W###",
+			"#.B...#",
 			"#.....#",
-			"#L...L#",
-			"D.....D",
 			"#.R.N.#",
 			"#.....#",
-			"#L.P.P#",
+			"#L.P..#",
 			"#....M#",
 			"#######")))
 
@@ -178,6 +181,9 @@ var/global/list/deep_crew_sub_markers
 		building_construct_roof(T, /obj/roof/concrete, null)
 	var/obj/structure/hull_tiller/tiller
 	var/obj/structure/engine/external/steam/nuclear/plant
+	var/list/cells_keys = list()
+	for (var/turf/T in cells)
+		cells_keys |= cells[T]
 	for (var/turf/T in cells)
 		var/key = cells[T]
 		switch (key)
@@ -186,6 +192,9 @@ var/global/list/deep_crew_sub_markers
 			if ("D")
 				var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/W = new(T)
 				W.dir = (T.x == origin.x) ? WEST : EAST
+			if ("W")
+				var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/W = new(T)
+				W.dir = NORTH
 			if ("G")
 				new /obj/structure/hull_bulkhead(T)
 				var/obj/structure/hull_gun/G = new(T)
@@ -215,7 +224,7 @@ var/global/list/deep_crew_sub_markers
 			if ("K")
 				new /obj/structure/bed/wood(T)
 			if ("L")
-				deep_crew_stock_locker(new /obj/structure/closet/crate/footlocker(T))
+				deep_crew_stock_locker(new /obj/structure/closet/crate/footlocker(T), ("G" in cells_keys))
 			if ("M")
 				deep_crew_stock_medical(new /obj/structure/closet/crate/footlocker(T))
 	deep_crew_wire_sub(origin, width, height)
@@ -225,6 +234,8 @@ var/global/list/deep_crew_sub_markers
 	if (why)
 		log_game("Deep Crew: her tiller could not commission her: [why]")
 		return null
+	// A round runs on jobs a few hundred tiles apart: she makes way like a battle map's ships.
+	tiller.craft.pace = DEEP_CREW_PACE
 	return tiller
 
 /// Anchors fitting O and turns it to facing (when given).
@@ -278,8 +289,8 @@ var/global/list/deep_crew_sub_markers
 		C.set_cable_shape(a, b)
 		. += C
 
-/// Fills the stores locker: shoring kits, steel, a welding tool, diving gear and hull gun slugs.
-/proc/deep_crew_stock_locker(obj/structure/closet/C)
+/// Fills the stores locker: shoring kits, steel, a welding tool, diving gear and, aboard a boat with a hull gun, its slugs.
+/proc/deep_crew_stock_locker(obj/structure/closet/C, slugs = TRUE)
 	for (var/i in 1 to 4)
 		new /obj/item/weapon/shoring_kit(C)
 	var/obj/item/stack/material/steel/S = new(C)
@@ -290,8 +301,9 @@ var/global/list/deep_crew_sub_markers
 		new /obj/item/clothing/suit/pressure_suit/diving(C)
 		new /obj/item/clothing/head/pressure_helmet/diving(C)
 		new /obj/item/pressure_tank/diving(C)
-	for (var/i in 1 to 8)
-		new /obj/item/hull_gun_slug(C)
+	if (slugs)
+		for (var/i in 1 to 8)
+			new /obj/item/hull_gun_slug(C)
 	return C
 
 /// Fills the medical locker.
@@ -329,6 +341,7 @@ var/global/list/deep_crew_sub_markers
 	var/turf/target       // where the job is
 	var/storey = 0        // its storey (salvage on the bottom, the predator's depth)
 	var/area/destination  // salvage and delivery: the outpost it goes to
+	var/area/origin       // delivery: the outpost its case waits at
 	var/atom/movable/thing // the case or the animal
 	var/state = "offered" // offered, taken, done, failed
 	var/reward = 1
@@ -343,8 +356,17 @@ var/global/list/deep_crew_sub_markers
 	thing = null
 	target = null
 	destination = null
+	origin = null
 	team = null
 	return ..()
+
+/// Returns " N tiles <bearing>" from turf from to the board of outpost A, or "" when it cannot be told.
+/proc/deep_crew_range_text(turf/from, area/A)
+	var/obj/structure/deep_crew_board/B = A ? deep_crew_board_in(A) : null
+	var/turf/T = B ? get_turf(B) : null
+	if (!from || !T || T.z != from.z || T == from)
+		return ""
+	return " ([get_dist(from, T)] tiles [dir2text(get_dir(from, T))])"
 
 /// Returns what the job asks, in words, with its bearing and range from turf from.
 /datum/deep_crew_mission/proc/describe(turf/from)
@@ -359,7 +381,10 @@ var/global/list/deep_crew_sub_markers
 		if ("salvage")
 			return "Salvage: bring up a sealed case from the bottom[where] and carry it to [destination ? destination.name : "any outpost"]."
 		if ("delivery")
-			return "Cargo: carry a sealed case from this outpost to [destination ? destination.name : "another outpost"][where]."
+			var/to_name = destination ? destination.name : "another outpost"
+			if (from && origin && deep_crew_outpost_of(from) == origin)
+				return "Cargo: carry a sealed case from this outpost to [to_name][deep_crew_range_text(from, destination)]."
+			return "Cargo: fetch a sealed case from [origin ? origin.name : "another outpost"][where] and carry it to [to_name]."
 		if ("cull")
 			if (istype(thing, /obj/structure/sea_leech_nest))
 				return "Cull: break up the leech nest on the bottom[where]."
@@ -441,6 +466,28 @@ var/global/list/deep_crew_sub_markers
 	if (!length(.))
 		return null
 
+/// Returns the crew's outpost spawn tiles in the outpost nearest her, or null when she is lost or the map has none.
+/datum/deep_crew_team/proc/near_spawn_turfs()
+	if (sub_lost())
+		return null
+	var/turf/at = get_turf(sub_tiller)
+	var/list/spawns = latejoin_turfs[spawn_location]
+	if (!at || !length(spawns))
+		return null
+	var/area/best = null
+	var/best_dist = INFINITY
+	for (var/turf/T in spawns)
+		var/area/A = deep_crew_outpost_of(T)
+		if (A && T.z == at.z && get_dist(T, at) < best_dist)
+			best = A
+			best_dist = get_dist(T, at)
+	if (!best)
+		return null
+	. = list()
+	for (var/turf/T in spawns)
+		if (deep_crew_outpost_of(T) == best)
+			. += T
+
 /// Returns the sub spawn marker of this crew, or null.
 /datum/deep_crew_team/proc/marker()
 	for (var/obj/effect/deep_crew_sub_spawn/S in deep_crew_sub_markers)
@@ -476,7 +523,7 @@ var/global/list/deep_crew_sub_markers
 	ID = MAP_DEEP_CREW
 	title = "Deep Crew"
 	description = "One crew runs a submarine out of a chain of sea outposts, taking salvage, cargo, survey and hunting jobs in the deep."
-	lobby_icon = 'icons/lobby/subcom13.png'
+	lobby_icon = 'icons/lobby/deep_crew.png'
 	faction_organization = list(CIVILIAN)
 	faction1 = CIVILIAN
 	faction2 = CIVILIAN
@@ -490,6 +537,8 @@ var/global/list/deep_crew_sub_markers
 	no_time_of_day_cycle = TRUE
 	gamemode_vote = FALSE
 	part_families = list("hull_guns", "sea_hunters")
+	current_win_condition = "The crew wins by finishing jobs from the mission boards before the season ends."
+	sea_seabed_floor = -11 // her jobs lie within her open-water rating; only the authored trench goes deeper
 	mission_start_message = "<font size=4>Your submarine lies at the outpost. Take jobs from the mission boards, work them in the deep and bring her home.</font>"
 	// Balance settings. Times are in deciseconds like the rest of the map code.
 	var/round_duration = 90 MINUTES
@@ -605,10 +654,14 @@ var/global/list/deep_crew_sub_markers
 
 /// Vote result: builds the boat chosen (choice is "name - description"), or the default.
 /obj/map_metadata/deep_crew/proc/boat_chosen(choice)
+	var/picked = FALSE
 	if (istext(choice))
 		for (var/name in deep_crew_boats())
 			if (findtext(choice, "[name] - ") == 1)
 				boat = name
+				picked = TRUE
+	if (!picked)
+		to_chat(world, "<font size=3>Nobody picked a submarine: the [lowertext(boat)] goes out.</font>")
 	build_boats(boat)
 
 /// Builds every crew's submarine as the boat called name, where it is not built yet.
@@ -718,6 +771,7 @@ var/global/list/deep_crew_sub_markers
 			M.destination = pick(outposts - from)
 			var/obj/structure/deep_crew_board/B = deep_crew_board_in(from)
 			M.target = B ? get_turf(B) : null
+			M.origin = from
 			M.storey = 0
 		if ("cull")
 			var/obj/effect/deep_crew_site/S = pick(deep_crew_sites_of("lair"))
@@ -760,6 +814,8 @@ var/global/list/deep_crew_sub_markers
 			C.mission = M
 			M.thing = C
 			M.target = get_turf(B)
+			// The case waits at the board that took the job.
+			M.origin = here
 		if ("cull")
 			// The quarry: the deep ray, or with the great hunters let out a trench brute or a leech nest (storey_sea_hunters.dm).
 			var/quarry = sea_hunters_on() ? pick("ray", "brute", "nest") : "ray"
@@ -844,6 +900,14 @@ var/global/list/deep_crew_sub_markers
 		latejoin_turfs[location] = aboard
 		H.job_spawn_location = location
 		H.deep_crew_spawn = location
+	else if (!first)
+		// Back after a death: at the outpost nearest her, where the relief submersible lies.
+		var/list/near = T.near_spawn_turfs()
+		if (near)
+			var/location = "DeepCrewNear[T.id]"
+			latejoin_turfs[location] = near
+			H.job_spawn_location = location
+			H.deep_crew_spawn = location
 	to_chat(H, "You are one of the crew of the [T.sub_name]. Lives left: [lives_of(key)]. Jobs done: [T.missions_done] of [missions_to_win].")
 	return TRUE
 
@@ -858,6 +922,20 @@ var/global/list/deep_crew_sub_markers
 /obj/map_metadata/proc/job_spawn_override(mob/living/human/H)
 	return null
 
+/// Map hook: why player P may not join the round as rank now (new_player.dm), or null.
+/obj/map_metadata/proc/late_spawn_refusal(mob/new_player/P, rank)
+	return null
+
+/// Joining: a crew member out of lives sits the rest of the season out.
+/obj/map_metadata/deep_crew/late_spawn_refusal(mob/new_player/P, rank)
+	return lives_refusal(P && P.client ? P.client.ckey : null)
+
+/// Returns why the player with key may not join again, or null.
+/obj/map_metadata/deep_crew/proc/lives_refusal(key)
+	if (key && !isnull(lives[key]) && lives[key] <= 0)
+		return "You are out of lives for this season. Watch the rest of it as a ghost; you can join again next round."
+	return null
+
 /// Handles crew member H dying.
 /obj/map_metadata/deep_crew/proc/crew_died(mob/living/human/H)
 	if (!H.deep_crew_team)
@@ -870,7 +948,7 @@ var/global/list/deep_crew_sub_markers
 	if (left > 0)
 		to_chat(H, SPAN_WARNING("You have [left] [left == 1 ? "life" : "lives"] left. You will come back at an outpost, where a relief submersible can take you out to her."))
 	else
-		to_chat(H, SPAN_WARNING("You are out of lives. You may come back at an outpost to work its boards, but not crew her again."))
+		to_chat(H, SPAN_WARNING("You are out of lives. You cannot join again this season."))
 
 /// Death hook that tells the Deep Crew mode a crew member has died.
 /hook/death/proc/deep_crew_death(mob/living/human/H, gibbed)
@@ -899,14 +977,19 @@ var/global/list/deep_crew_sub_markers
 	return ..()
 
 /// Returns the board's text for the jobs on offer and taken.
-/obj/structure/deep_crew_board/proc/board_text()
+/obj/structure/deep_crew_board/proc/board_text(mob/reader = null)
 	var/obj/map_metadata/deep_crew/M = map
 	if (!istype(M))
 		return "The board is empty."
 	var/turf/here = get_turf(src)
 	var/list/crews = M.all_teams()
+	// A crew reads its own line: the other crew's jobs are not pinned for them.
+	var/mob/living/human/H = reader
+	var/datum/deep_crew_team/own = (istype(H) && H.deep_crew_team) ? M.team(H.deep_crew_team) : null
 	var/list/lines = list()
 	for (var/datum/deep_crew_team/T in crews)
+		if (own && T != own)
+			continue
 		lines += "<b>[crews.len > 1 ? capitalize(T.name) : get_area(src)]</b>. Jobs done: [T.missions_done] of [M.missions_to_win]."
 		var/list/taken = M.taken(T)
 		if (taken.len)
@@ -922,13 +1005,13 @@ var/global/list/deep_crew_sub_markers
 
 /obj/structure/deep_crew_board/examine(mob/user)
 	. = ..()
-	to_chat(user, board_text())
+	to_chat(user, board_text(user))
 
 /obj/structure/deep_crew_board/attack_hand(mob/living/human/H)
 	var/obj/map_metadata/deep_crew/M = map
 	if (!istype(H) || !istype(M))
 		return
-	to_chat(H, board_text())
+	to_chat(H, board_text(H))
 	var/list/choices = list()
 	var/turf/here = get_turf(src)
 	for (var/datum/deep_crew_mission/J in M.offered())
@@ -966,7 +1049,7 @@ var/global/list/deep_crew_sub_markers
 /datum/job/civilian/deep_crew/engineer
 	title = "Engineer"
 	max_positions = 2
-	duty = "Run her reactor plant from the reactor desk: start it, keep the core cool, reset a scram, and keep her breakers closed."
+	duty = "Start her reactor plant at the plant itself, then run it from the reactor desk: keep the core cool, reset a scram, and keep her breakers closed."
 
 /datum/job/civilian/deep_crew/mechanic
 	title = "Mechanic"
@@ -976,7 +1059,7 @@ var/global/list/deep_crew_sub_markers
 /datum/job/civilian/deep_crew/gunner
 	title = "Gunner"
 	max_positions = 1
-	duty = "Man the gunnery station: load the hull gun, set friend codes at the sonar station, and keep the great predators off her. Read the sonar when she runs blind."
+	duty = "Read the sonar and, on a boat with a hull gun, man the gunnery station: load it, set friend codes at the sonar station, and keep the great predators off her."
 
 /datum/job/civilian/deep_crew/doctor
 	title = "Doctor"
@@ -1071,3 +1154,4 @@ var/global/list/deep_crew_sub_markers
 #undef DEEP_CREW_OFFERED
 #undef DEEP_CREW_TAKEN_MAX
 #undef DEEP_CREW_SURVEY_REACH
+#undef DEEP_CREW_PACE

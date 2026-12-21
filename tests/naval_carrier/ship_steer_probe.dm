@@ -445,6 +445,24 @@ var/naval_runtime_error = FALSE
 	naval_check(P && P[1] == 0 && length(P[2]) == 3, "a swing just begun has its three pieces to run")
 	naval_check(!turn_swing_progress(world.time - 40, 40, 3), "and none once its time is over")
 	qdel(walker)
+	// Carried on a deck: her carrying him along as she sails is not a step of his.
+	var/obj/structure/boat_post = new(locate(50, 25, 2))
+	var/mob/living/human/naval_probe/hand = new(locate(52, 25, 2))
+	var/datum/vehicle_offset/O = new(boat_post)
+	O.carry(hand)
+	turn_swing(hand, 50, 25, 90, 40, FALSE, 2)
+	var/list/deck_arc = hand.turn_swing_arc
+	naval_check(deck_arc && deck_arc[11], "a carried body's swing keeps his place on her deck")
+	boat_post.loc = locate(51, 26, 2)
+	hand.loc = locate(53, 26, 2)
+	hand.turn_swing_walked()
+	naval_check(deck_arc[6] == 2 && deck_arc[7] == 0, "carried a tile along with her, his arc stays laid where it was ([deck_arc[6]],[deck_arc[7]])")
+	hand.loc = locate(54, 26, 2)
+	hand.turn_swing_walked()
+	naval_check(deck_arc[6] == 3 && deck_arc[7] == 0, "a step of his own along her deck moves it ([deck_arc[6]],[deck_arc[7]])")
+	qdel(O)
+	qdel(hand)
+	qdel(boat_post)
 
 /proc/naval_run()
 	try

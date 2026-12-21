@@ -76,7 +76,7 @@ RIVAL_SUB_ORIGIN = (250, 61)
 RIVAL_OUTPOSTS = ('east', 'north')
 
 SITES = {
-    'wreck': [(100, 40), (180, 30), (220, 110), (60, 130), (150, 75), (240, 140)],
+    'wreck': [(100, 40), (150, 30), (220, 110), (60, 130), (150, 75), (240, 140)],
     'lair': [(200, 60), (110, 112), (285, 20), (170, 140)],
     'survey': [(90, 20), (160, 100), (230, 40), (40, 70), (255, 120), (130, 55)],
 }
@@ -89,7 +89,7 @@ DEPTHS = [
     # A ridge rising almost to the surface across the middle.
     {'at': (110, 60), 'width': 6, 'height': 30, 'seabed': -4, 'ceiling': 0},
     # A flooded cave under Farbank, its mouth open to the water west of it.
-    {'at': (258, 74), 'width': 22, 'height': 4, 'seabed': -12, 'ceiling': -3},
+    {'at': (258, 74), 'width': 22, 'height': 4, 'seabed': -11, 'ceiling': -3},
 ]
 
 

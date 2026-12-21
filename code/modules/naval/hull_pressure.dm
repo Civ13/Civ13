@@ -189,6 +189,34 @@
 		LAZYINITLIST(pressure_air)
 		pressure_air[key] = HULL_PRESSURE_CELL_BREATHS
 
+// A room's air (and the water standing on a storey over her deck) is kept by
+// the offset of its cell from her pivot (pressure_key). A quarter turn turns
+// every offset: left alone, every cell came out of the turn with no air, the
+// bank paid to fill them all again and her crew were out on the seabed until
+// it had.
+/// Carries her stored air and storey water over a turn, from the offsets in was to the offsets in now (paired by index).
+/datum/hull_ledger/proc/pressure_turn_keys(list/was, list/now)
+	if (!islist(was) || !islist(now) || was.len != now.len || (!pressure_air && !storey_water))
+		return
+	var/list/moved = list()
+	for (var/i in 1 to was.len)
+		var/list/A = was[i]
+		var/list/N = now[i]
+		moved["[A[1]],[A[2]]"] = "[N[1]],[N[2]]"
+	pressure_air = hull_offset_rekey(pressure_air, moved)
+	storey_water = hull_offset_rekey(storey_water, moved)
+	pressure_mapped_at = -1
+
+/// Returns a copy of L, keyed "storey,x,y" by cell offset, with each offset moved as moved maps it.
+/proc/hull_offset_rekey(list/L, list/moved)
+	if (!L)
+		return L
+	. = list()
+	for (var/key in L)
+		var/comma = findtext(key, ",")
+		var/onto = comma ? moved[copytext(key, comma + 1)] : null
+		.[onto ? "[copytext(key, 1, comma)],[onto]" : key] = L[key]
+
 /// Discards the stored room air and room map.
 /datum/hull_ledger/proc/pressure_clear()
 	pressure_air = null

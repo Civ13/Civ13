@@ -179,21 +179,23 @@ def brute_parts(dead=False):
         body(BRUTE_W, plate, plates),
         mirror(tri((9.0, 12.0), (2.0, 11.0), (-3.5, 19.5), PLATE_FIN)),          # paddle fins
         mirror(tri((-13.0, 6.2), (-17.5, 4.6), (-20.0, 10.5), PLATE_FIN, grow=0.15)),
-        mirror(tri((-24.0, 2.2), (-28.4, 1.0), (-31.0, 7.4), PLATE_FIN, grow=0.25)),    # the fluke
+        # the fluke: with its rim it ends 2px inside the 64px frame at every facing and sweep
+        mirror(tri((-24.0, 2.2), (-27.2, 1.0), (-29.0, 7.6), PLATE_FIN, grow=0.25)),
     ]
 
 
 def trench_brute(facing, step):
-    return paint(64, brute_parts(), facing, (32.0 - facing[0] * 1.0, 32.0 - facing[1] * 1.0), brute_sway(step))
+    return paint(64, brute_parts(), facing, (32.0, 32.0), brute_sway(step))
 
 
 def trench_brute_dead():
     def limp(u, v):
         if u < 4.0:
+            u = 4.0 + (u - 4.0) * 1.1                 # drawn a little short, so the fluke stays in the frame
             v -= 7.0 * ((4.0 - u) / 32.0) ** 1.6      # the tail has fallen to one side
         return u, v
 
-    return paint(64, brute_parts(dead=True), (-0.9659, -0.2588), (31.0, 31.0), limp)
+    return paint(64, brute_parts(dead=True), (-0.9659, -0.2588), (32.0, 31.0), limp)
 
 
 # ------------------------------------------------------------- leech nest

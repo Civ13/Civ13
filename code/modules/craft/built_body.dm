@@ -693,10 +693,14 @@
 				continue
 			S.water_level = water[S]
 			S.move_delay = initial(S.move_delay)
+		var/list/was_offsets = offsets
 		px = P[1]
 		py = P[2]
 		dir = heading
 		set_offsets(P[3])
+		// Her rooms' air and water are kept by offset from her pivot, and a turn turns every offset (naval/hull_pressure.dm).
+		if (angle && craft?.ledger)
+			craft.ledger.pressure_turn_keys(was_offsets, offsets)
 		if (angle)
 			for (var/list/riders in cargo + upper_cargo + lower_cargo)
 				for (var/atom/movable/M in riders)

@@ -93,7 +93,7 @@
 /proc/ledge_landing_clear(turf/T, allow_occupants = FALSE, past_railings = FALSE)
 	if (!T || T.density || istype(T, /turf/floor/dirt/underground) || istype(T, /turf/floor/lava))
 		return FALSE
-	if (locate(/obj/structure/multiz/ladder/ww2/tunneltop/pit) in T)
+	if (locate(/obj/structure/multiz/ladder/ww2/tunneltop/pit) in T) // any storey: a pit holds the whole tile
 		return FALSE
 	var/supported = !building_open_turf(T) || trapdoor_shut_at(T)
 	var/floored = FALSE
@@ -147,7 +147,7 @@
 		var/turf/here = get_turf(H)
 		var/level = multiz_level_above(here.z)
 		var/turf/overhead = level ? locate(here.x, here.y, level) : null
-		var/obj/structure/multiz/ladder/ww2/tunneltop/pit/shaft = overhead ? locate() in overhead : null
+		var/obj/structure/multiz/ladder/ww2/tunneltop/pit/shaft = overhead ? locate() in overhead : null // any storey: the shaft above is on another z-level
 		if (!overhead || overhead.density)
 			problem = "There is nothing above you to climb up to."
 		else if (!shaft && !building_open_turf(overhead))
@@ -155,7 +155,7 @@
 		else if (trapdoor_shut_at(overhead))
 			problem = "A shut trapdoor is in the way above you."
 		else
-			for (var/atom/movable/A in overhead)
+			for (var/atom/movable/A in overhead) // any storey: the shaft above is on another z-level
 				if (A != shaft && (A.density || istype(A, /obj/covers)))
 					problem = "Something above is blocking the opening."
 					break
@@ -281,4 +281,4 @@
 	var/turf/here = get_turf(H)
 	var/level = here ? multiz_level_above(here.z) : 0
 	var/turf/overhead = level ? locate(here.x, here.y, level) : null
-	return overhead && (locate(/obj/structure/multiz/ladder/ww2/tunneltop/pit) in overhead)
+	return overhead && (locate(/obj/structure/multiz/ladder/ww2/tunneltop/pit) in overhead) // any storey: the shaft above is on another z-level

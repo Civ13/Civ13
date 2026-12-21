@@ -77,7 +77,7 @@ var/global/storey_migration_holding = FALSE
 		return TRUE
 	if (locate(/obj/covers/airship_deck) in T)
 		return TRUE
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: migration moves the whole tile
 		if (istype(S, /obj/structure/vehicleparts) || istype(S, /obj/structure/vehicle) || istype(S, /obj/structure/airship_gas_cell) || istype(S, /obj/structure/airship_helm) || istype(S, /obj/structure/airship_bomb_hatch))
 			return TRUE
 	return FALSE

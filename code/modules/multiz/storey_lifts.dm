@@ -55,7 +55,7 @@
 
 /obj/structure/loft/lift_car/Destroy()
 	// Whoever is still on the car's floor when it goes falls down the shaft.
-	for (var/mob/living/human/H in loc)
+	for (var/mob/living/human/H in loc) // any storey: matched by the loft floor they stand on
 		if (H.loft_floor == src)
 			H.loft_leave(null, "fall")
 	return ..()

@@ -38,7 +38,8 @@ $commands = @(
     'if errorlevel 1 exit /b 1',
     "cl $flags /external:I`"$include`" /I`"$root/voice`" /Fo:`"$out/`" /Fe:`"$out/civ13-voice-proto.exe`" `"$root/voice/voice_proto.cpp`" `"$lib`" user32.lib",
     'if errorlevel 1 exit /b 1',
-    "cl $flags /external:I`"$include`" /I`"$root/voice`" /Fo:`"$out/`" /Fe:`"$out/civ13-voice.exe`" `"$root/voice/voice_client.cpp`" `"$lib`" ws2_32.lib winhttp.lib bcrypt.lib",
+    # civ13-voice.exe needs no SDK file at build time (voice_sdk_loader.cpp); Build-Voice.ps1 builds the release copy.
+    "cl $flags /I`"$root/voice`" /Fo:`"$out/`" /Fe:`"$out/civ13-voice.exe`" `"$root/voice/voice_client.cpp`" `"$root/voice/voice_sdk_loader.cpp`" ws2_32.lib winhttp.lib bcrypt.lib",
     'if errorlevel 1 exit /b 1',
     'exit /b 0'
 )
