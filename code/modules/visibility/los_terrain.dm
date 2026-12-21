@@ -482,7 +482,8 @@ var/global/los_eye_offsets_paused = FALSE
 	// Underground, BYOND's own view must not hide what lies past the ground's
 	// walls either: the same sight flags, after the presentation has masked
 	// what the earth hides (los_context.dm capture).
-	if (S.underground)
+	// Upstairs it must not hide what lies past a shut door on the ground below.
+	if (S.underground || S.over_ground)
 		S.see_over = TRUE
 		return
 	if (!S.terrain)

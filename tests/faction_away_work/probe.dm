@@ -136,10 +136,10 @@ var/away_p_runtime_error = FALSE
 	var/datum/agent_character/C = new
 	C.body = P
 	agent_characters[P] = C
-	worker.load = null
+	worker.haul_load = null
 	away_p_check(!worker.find_job(), "goods beside a player are left alone")
 	agent_characters -= P
-	away_p_check(worker.find_job() && worker.load == watched, "they are fetched once the player has gone")
+	away_p_check(worker.find_job() && worker.haul_load == watched, "they are fetched once the player has gone")
 	qdel(watched)
 
 	// Hungry at work: a meal from the larder.

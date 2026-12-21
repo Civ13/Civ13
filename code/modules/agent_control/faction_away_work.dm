@@ -1,7 +1,8 @@
 // Away workers, after Pocket Stronghold's. A faction member whose player is
 // away and who chose Work (character_away.dm) gets up by day, looks after
-// their own needs, and carries loose goods to the faction's stockpiles
-// (faction_stockpiles.dm). At night, or when hungry, hurt or cold, they walk
+// their own needs, and does the faction's work: carries loose goods to its
+// stockpiles (faction_stockpiles.dm), farms its fields and fells its woodlots
+// (faction_away_jobs.dm), as its work details allow. At night, or when hungry, hurt or cold, they walk
 // back to their own bed and sleep as they did before. No language model takes
 // part: it is the needs planner of disconnect protection (disconnect_needs.dm)
 // with work added.
@@ -57,7 +58,7 @@
 	hungry_at = AWAY_MEAL_LEVEL
 	var/obj/structure/bed/bed
 	var/turf/home // the leash is measured from here
-	var/obj/item/load // the goods in hand or being fetched
+	var/obj/item/haul_load // the goods in hand or being fetched
 	var/list/store // the stockpile row the load goes to
 	var/obj/item/meal // food or drink taken from a stockpile
 	var/carried = 0
@@ -67,7 +68,7 @@
 	var/allowed = TRUE
 	var/thinking = FALSE
 	var/old_intent
-	var/obj/structure/simple_door/opened
+	var/obj/structure/simple_door/opened_door
 
 // --- Who works, and when --------------------------------------------------------
 
@@ -126,12 +127,12 @@
 	W.body = H
 	W.owner = owner
 	W.account = owner_key_account(owner)
-	W.bed = B
+	SET_WEAK_ON(W, bed, B)
 	W.home = get_turf(B || H)
 	W.controller = new
 	W.controller.name = "away work"
 	W.controller.scripted = TRUE
-	if (!returning && !W.find_job())
+	if (!returning && !W.choose_work())
 		return null
 	if (H.inducedSSD)
 		if (!H.release_protected_sleep_buckle() || !H.finish_wake_up())
@@ -167,22 +168,25 @@
 		H.away_worker = null
 		if (H.m_intent == "walk" && old_intent)
 			H.m_intent = old_intent
-	load = null
+	SET_WEAK(haul_load, null)
 	store = null
-	meal = null
+	SET_WEAK(meal, null)
+	SET_WEAK(tool, null)
+	SET_WEAK(seeds, null)
+	SET_WEAK(work_spot, null)
 
 /// The player is in the body again: they take over at once and hear what was done.
 /datum/agent_character/disconnect/away/proc/player_back(mob/living/human/H)
-	var/done = carried
-	var/obj/item/holding = load && load.loc == H ? load : null
+	var/done = done_text()
+	var/obj/item/holding = haul_load && haul_load.loc == H ? haul_load : (borrowed && tool && tool.loc == H ? tool : null)
 	stop()
 	H.away_up = FALSE
-	to_chat(H, SPAN_NOTICE("You were up working for [H.civilization] while you were away. [done ? "You carried [done] load\s of goods to the stockpiles." : "You had not carried anything yet."][holding ? " You are holding \the [holding], meant for a stockpile." : ""]"))
+	to_chat(H, SPAN_NOTICE("You were up working for [H.civilization] while you were away. [done][holding ? " You are holding \the [holding], which belongs in a stockpile." : ""]"))
 
 // --- Doors on the way -------------------------------------------------------------
 
 /datum/agent_character/disconnect/away/route_step_safe(turf/T)
-	var/obj/structure/simple_door/D = T ? locate(/obj/structure/simple_door) in T : null
+	var/obj/structure/simple_door/D = T ? storey_locate(/obj/structure/simple_door, T, body) : null
 	if (!D || !D.density)
 		return ..()
 	// A locked door stays locked: they could not lock it again from outside.
@@ -190,7 +194,7 @@
 
 /datum/agent_character/disconnect/away/route_move(turf/T)
 	var/turf/from = get_turf(body)
-	var/obj/structure/simple_door/D = T ? locate(/obj/structure/simple_door) in T : null
+	var/obj/structure/simple_door/D = T ? storey_locate(/obj/structure/simple_door, T, body) : null
 	if (D && D.density)
 		// Walking into it opens it, as for a player.
 		..()
@@ -199,14 +203,14 @@
 			sleep(2)
 		if (QDELETED(D) || D.density || !route_can_move())
 			return FALSE
-		opened = D
+		SET_WEAK(opened_door, D)
 	. = ..()
 	// Through a door they opened: shut it behind them.
-	if (. && opened && from == get_turf(opened))
-		if (opened.state && !opened.door_wedge)
+	if (. && opened_door && from == get_turf(opened_door))
+		if (opened_door.state && !opened_door.door_wedge)
 			body.last_bumped = 0
-			opened.TryToSwitchState(body)
-		opened = null
+			opened_door.TryToSwitchState(body)
+		SET_WEAK(opened_door, null)
 
 // --- Goods and stockpiles -----------------------------------------------------------
 
@@ -223,8 +227,15 @@
 			continue
 		// What can be seen from the middle of the stockpile, so walls and shut doors hide goods.
 		for (var/obj/item/I in view(AWAY_SIGHT, locate(round((row["x1"] + row["x2"]) / 2), round((row["y1"] + row["y2"]) / 2), z)))
-			if (!(I in goods) && away_goods_loose(I) && !faction_stockpile_at(faction, I.loc, 0) && faction_stockpile_wanted(rows, I, 0, z))
+			if (!(I in goods) && away_goods_loose(I) && !faction_stockpile_stored_at(faction, I.loc, 0) && faction_stockpile_wanted(rows, I, 0, z))
 				goods += I
+		// What was reaped or felled lies in the field or woodlot itself.
+		if (!(row["kind"] in faction_work_area_kinds()))
+			continue
+		for (var/turf/T as anything in faction_stockpile_turfs(row))
+			for (var/obj/item/I in T)
+				if (!(I in goods) && away_goods_loose(I) && faction_stockpile_wanted(rows, I, 0, z))
+					goods += I
 	if (looked)
 		looked[key] = goods
 	return goods
@@ -245,12 +256,17 @@
 			return TRUE
 	return FALSE
 
-/// TRUE when another worker is after I.
-/datum/agent_character/disconnect/away/proc/claimed(obj/item/I)
+/// TRUE when another worker is after A: goods, a tool, seed, a plot or a tree.
+/datum/agent_character/disconnect/away/proc/claimed(atom/A)
 	for (var/mob/living/human/H in human_mob_list)
-		if (H.away_worker && H.away_worker != src && (H.away_worker.load == I || H.away_worker.meal == I))
+		var/datum/agent_character/disconnect/away/other = H.away_worker
+		if (other && other != src && (A in list(other.haul_load, other.meal, other.tool, other.seeds, other.work_spot)))
 			return TRUE
 	return FALSE
+
+/// TRUE when A is no farther from home than a worker goes.
+/datum/agent_character/disconnect/away/proc/within_leash(atom/A)
+	return get_dist(A, home) <= AWAY_LEASH
 
 /// Tiles of the stockpile that can take I: beside its own kind of stack first, then the emptiest.
 /datum/agent_character/disconnect/away/proc/store_tiles(list/row, obj/item/I)
@@ -288,12 +304,13 @@
 /// The stockpile I goes to, or null.
 /datum/agent_character/disconnect/away/proc/store_for(obj/item/I)
 	var/mob/living/human/H = body
+	var/turf/from = get_turf(I) // I may be in hand
 	var/best = INFINITY
 	for (var/list/row in map.faction_stockpiles(H.civilization))
-		if (row["storey"] || row["z"] != I.z || !faction_stockpile_takes(row["kind"], I))
+		if (row["storey"] || row["z"] != from.z || !faction_stockpile_takes(row["kind"], I))
 			continue
 		// A stockpile for this kind of goods comes before one for anything.
-		var/dist = get_dist(I, locate(row["x1"], row["y1"], row["z"])) + (row["kind"] == faction_stockpile_kind_of(I) ? 0 : 1000)
+		var/dist = get_dist(from, locate(row["x1"], row["y1"], row["z"])) + (row["kind"] == faction_stockpile_kind_of(I) ? 0 : 1000)
 		if (dist < best && length(store_tiles(row, I)))
 			best = dist
 			. = row
@@ -301,9 +318,11 @@
 /// Finds the nearest load to carry. Returns TRUE when load and store are set.
 /datum/agent_character/disconnect/away/proc/find_job()
 	var/mob/living/human/H = body
-	load = null
+	SET_WEAK(haul_load, null)
 	store = null
+	stashing = FALSE
 	var/best = INFINITY
+	var/obj/item/found
 	for (var/obj/item/I in map.faction_haul_goods(H.civilization, H.z))
 		var/dist = get_dist(I, H)
 		if (dist >= best || !away_goods_loose(I) || get_dist(I, home) > AWAY_LEASH || has_failed(I) || claimed(I) || away_player_near(I.loc))
@@ -312,9 +331,10 @@
 		if (!row)
 			continue
 		best = dist
-		load = I
+		found = I
 		store = row
-	return !!load
+	SET_WEAK(haul_load, found)
+	return !!haul_load
 
 /datum/agent_character/disconnect/away/proc/hand_free()
 	var/mob/living/human/H = body
@@ -337,40 +357,46 @@
 /datum/agent_character/disconnect/away/proc/deliver()
 	var/mob/living/human/H = body
 	var/turf/here = get_turf(H)
-	var/list/tiles = store_tiles(store, load)
+	var/list/tiles = store_tiles(store, haul_load)
 	if (here in tiles)
-		var/obj/item/stack/S = load
-		if (H.unEquip(load) && !QDELETED(S) && S.loc == here)
-			carried++
+		var/obj/item/stack/S = haul_load
+		if (H.unEquip(haul_load) && !QDELETED(S) && S.loc == here)
+			if (!stashing)
+				carried++
 			if (istype(S))
 				S.merge_landed_stack(here, S.landing_sequence)
 		else
 			note_failed(S)
-		load = null
+		SET_WEAK(haul_load, null)
 		store = null
 		return
 	if (!tiles.len || has_failed(tiles[1]))
 		// Nowhere to put it now: set it down and leave it a while.
-		note_failed(load)
-		H.unEquip(load)
-		load = null
+		note_failed(haul_load)
+		H.unEquip(haul_load)
+		SET_WEAK(haul_load, null)
 		store = null
 		return
 	walk_short_route(tiles, tiles[1])
 
-/// One piece of hauling. Returns FALSE when there is nothing to do.
+/// One piece of work. Returns FALSE when there is nothing to do.
 /datum/agent_character/disconnect/away/proc/work()
 	var/mob/living/human/H = body
-	if (load && load.loc == H)
+	if (haul_load && haul_load.loc == H)
 		deliver()
 		return TRUE
-	if (!hand_free())
-		return FALSE
-	if (load && (!away_goods_loose(load) || has_failed(load) || away_player_near(load.loc)))
-		load = null
-	if (!load && !find_job())
-		return FALSE
-	fetch(load)
+	if (haul_load && (!away_goods_loose(haul_load) || has_failed(haul_load) || away_player_near(haul_load.loc)))
+		SET_WEAK(haul_load, null)
+	if (!choose_work())
+		return put_away()
+	// Hauling comes before a tree, and needs a hand.
+	if (work_spot && (task != "fell" || !haul_load))
+		work_site()
+	else if (hand_free())
+		fetch(haul_load)
+	else
+		SET_WEAK(haul_load, null)
+		return put_away()
 	return TRUE
 
 // --- Meals from the stockpiles --------------------------------------------------------
@@ -379,7 +405,7 @@
 /datum/agent_character/disconnect/away/proc/tend_meal()
 	var/mob/living/human/H = body
 	if (meal && (QDELETED(meal) || has_failed(meal) || (meal.loc != H && !isturf(meal.loc))))
-		meal = null
+		SET_WEAK(meal, null)
 	var/thirsty = H.water < H.max_water * thirsty_at
 	var/hungry = H.nutrition < H.max_nutrition * hungry_at
 	if (meal && meal.loc == H)
@@ -388,19 +414,17 @@
 		// Done: what is left goes back to a stockpile.
 		thirsty_at = AWAY_MEAL_LEVEL
 		hungry_at = AWAY_MEAL_LEVEL
-		if (!load)
-			load = meal
-			store = store_for(meal)
-			if (!store)
-				load = null
-		meal = null
+		if (!haul_load || haul_load.loc != H)
+			SET_WEAK(haul_load, null)
+			stash(meal)
+		SET_WEAK(meal, null)
 		return FALSE
 	if ((!thirsty && !hungry) || !hand_free())
 		return FALSE
 	if (!meal)
-		meal = stored_meal(thirsty ? /obj/item/weapon/reagent_containers/food/drinks : /obj/item/weapon/reagent_containers/food/snacks)
+		SET_WEAK(meal, stored_meal(thirsty ? /obj/item/weapon/reagent_containers/food/drinks : /obj/item/weapon/reagent_containers/food/snacks))
 		if (!meal && thirsty && hungry)
-			meal = stored_meal(/obj/item/weapon/reagent_containers/food/snacks)
+			SET_WEAK(meal, stored_meal(/obj/item/weapon/reagent_containers/food/snacks))
 	if (!meal)
 		return FALSE
 	if (fetch(meal))
@@ -483,6 +507,12 @@
 	set waitfor = FALSE
 	if (thinking || route_running)
 		return
+	if (busy)
+		// Felling: only danger or the player's return ends it.
+		var/mob/living/simple_animal/hunter = still_registered() && can_drive(controller) ? threat_animal() : null
+		if (hunter)
+			flee_from(hunter)
+		return
 	thinking = TRUE
 	try
 		decide()
@@ -516,7 +546,7 @@
 		return
 	if (day_over())
 		// Goods in hand are put away first, unless they need their bed at once.
-		if (load && load.loc == H && away_fit(H, AWAY_STOP_LEVEL))
+		if (away_fit(H, AWAY_STOP_LEVEL) && ((haul_load && haul_load.loc == H) || put_away()))
 			deliver()
 			return
 		tend_rest()

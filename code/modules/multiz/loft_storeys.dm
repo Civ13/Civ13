@@ -1619,6 +1619,10 @@ var/global/list/loft_treads = null
 	step_y = 0
 	if (loft_tread)
 		loft_tread.follow(dest, dx, dy, time)
+	// On a deck under way their tile is drawn at her offset (craft/vehicle_offset.dm).
+	vehicle_offset_square_on_deck(src)
+	dx -= step_x
+	dy -= step_y
 	if (!time || (!dx && !dy))
 		return
 	pixel_x = base_x + dx

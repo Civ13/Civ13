@@ -461,7 +461,7 @@ class TileMotion(unittest.TestCase):
                    los_eye_bucket=lambda b:f'{(b.step_x+8)//16*16},{(b.step_y+8)//16*16}',
                    los_up_tree=lambda b:int(getattr(b,'up_tree',False)),
                    los_on_vehicle_deck=lambda b:int(getattr(b,'on_deck',False)),
-                   los_in_roof_hatch=lambda b:int(getattr(b,'in_hatch',False)))
+                   los_upstairs_storey=lambda b:0,los_in_roof_hatch=lambda b:int(getattr(b,'in_hatch',False)))
         def expression(code):
             if code=='config ? config.disable_fov : 1':return 1
             if ' ? ' in code:
@@ -639,6 +639,8 @@ class DistanceCamera(unittest.TestCase):
         env['los_own_tree']=lambda body,A:False
         env['los_body_underground']=lambda body:False
         env['los_deck']=lambda body:None
+        env['los_upstairs_storey']=lambda M:0
+        env['los_under_own_floor']=lambda M,T:False
         if '/proc/los_own_tree(' in source:
             env['root_tree_family']=lambda a:a.type.startswith('/obj/structure/wild/tree')
             P.project(source,'/proc/los_own_tree(',env)
@@ -818,6 +820,8 @@ class DistanceCamera(unittest.TestCase):
         env['root_tree_family']=lambda a:a.type.startswith('/obj/structure/wild/tree')
         env['los_body_underground']=lambda body:False
         env['los_deck']=lambda body:None
+        env['los_upstairs_storey']=lambda M:0
+        env['los_under_own_floor']=lambda M,T:False
         if '/proc/los_own_tree(' in source:
             env['los_own_tree']=A.project(source,'/proc/los_own_tree','body, A',env)
             env['los_turf_blocks_own_sight']=A.project(source,'/proc/los_turf_blocks_own_sight','body',env)

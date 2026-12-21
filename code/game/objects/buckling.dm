@@ -40,16 +40,17 @@
 /// settles it squarely on its tile, or it sits beside the seat and, being
 /// counted on the next tile east or north, gets run into by its own vehicle.
 /mob/living/proc/settle_on_tile()
-	if (!step_x && !step_y)
-		return
-	step_x = 0
-	step_y = 0
-	if (ishuman(src))
-		var/mob/living/human/H = src
-		H.human_subtile_offset_owned = FALSE
-	else if (istype(src, /mob/living/simple_animal))
-		var/mob/living/simple_animal/A = src
-		A.npc_subtile_offset_owned = FALSE
+	if (step_x || step_y)
+		step_x = 0
+		step_y = 0
+		if (ishuman(src))
+			var/mob/living/human/H = src
+			H.human_subtile_offset_owned = FALSE
+		else if (istype(src, /mob/living/simple_animal))
+			var/mob/living/simple_animal/A = src
+			A.npc_subtile_offset_owned = FALSE
+	// On a deck under way the tile is drawn at her offset (craft/vehicle_offset.dm).
+	vehicle_offset_square_on_deck(src)
 
 /// Unbuckles the buckled mob and returns it.
 /obj/proc/unbuckle_mob()

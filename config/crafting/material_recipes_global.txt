@@ -2577,6 +2577,8 @@ RECIPE: /material/aluminium/,irradiation capsule,/obj/item/irradiation_capsule,2
 RECIPE: /material/steel/,compact reactor,/obj/structure/reactor_core/compact,60,900,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,naval reactor plant,/obj/structure/engine/external/steam/nuclear,80,900,1,1,production,0,0,0,8,null
 RECIPE: /material/electronics/,reactor desk,/obj/structure/reactor_desk,25,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,thorium molten-salt reactor,/obj/structure/reactor_core/molten_salt,120,1200,1,1,production,0,0,0,8,null
+RECIPE: /material/aluminium/,radiator panel,/obj/structure/heat_radiator/unbolted,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null

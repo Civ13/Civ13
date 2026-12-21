@@ -199,6 +199,8 @@ var/global/list/los_active_contexts
 	var/list/deck
 	// The eye is down in a cellar or the rock: nothing on the ground over it blocks.
 	var/underground = FALSE
+	// The eye is upstairs, and something opaque on the ground was left out because it stands under the eye's own floor.
+	var/over_ground = FALSE
 
 // The flat list remains authoritative and is retained for sparse scenes and
 // snapshot fixtures. The grid is derived once per fresh capture, never shared.
@@ -679,7 +681,7 @@ var/global/list/los_active_contexts
 	// place or grabbing someone changes no verdict, so it must not cost a
 	// whole refresh and a fresh audit scene.
 	var/fov = config && !config.disable_fov
-	return "[revision]|\ref[body]|[body.x],[body.y],[body.z][offset_key]|[owner.view]|[owner.pixel_x],[owner.pixel_y]|[world.time <= owner.los_camera_union_until ? owner.los_camera_radius_x : 0],[world.time <= owner.los_camera_union_until ? owner.los_camera_radius_y : 0]|[owner.perspective]|[body.sight & ~body.los_height_sight]|[body.see_invisible]|[body.see_in_dark]|[fov ? body.dir : 0]|[body.resting],[body.lying],[body.prone],[los_up_tree(body)],[los_on_vehicle_deck(body)],[los_in_roof_hatch(body)]|[config ? config.disable_fov : 1]|[fov ? "\ref[body.pulling]" : null]"
+	return "[revision]|\ref[body]|[body.x],[body.y],[body.z][offset_key]|[owner.view]|[owner.pixel_x],[owner.pixel_y]|[world.time <= owner.los_camera_union_until ? owner.los_camera_radius_x : 0],[world.time <= owner.los_camera_union_until ? owner.los_camera_radius_y : 0]|[owner.perspective]|[body.sight & ~body.los_height_sight]|[body.see_invisible]|[body.see_in_dark]|[fov ? body.dir : 0]|[body.resting],[body.lying],[body.prone],[los_up_tree(body)],[los_on_vehicle_deck(body)],[los_in_roof_hatch(body)],[los_upstairs_storey(body)]|[config ? config.disable_fov : 1]|[fov ? "\ref[body.pulling]" : null]"
 
 /datum/los_context/proc/presentation_key()
 	return policy_key(TRUE)
@@ -808,10 +810,16 @@ var/global/list/los_active_contexts
 		high_y = min(high_y, max(body.y, focus.y) + 3)
 	if (S.underground)
 		high_x = low_x - 1
+	// Upstairs, what stands on the ground under the viewer's own floor is not in the way.
+	var/upstairs = los_upstairs_storey(body)
 	for (var/cx in low_x to high_x)
 		for (var/cy in low_y to high_y)
 			var/turf/T = locate(cx, cy, S.eye_z)
 			if (!T)
+				continue
+			if (upstairs && los_under_own_floor(body, T))
+				if (!S.over_ground && los_turf_blocks_sight(T, body))
+					S.over_ground = TRUE
 				continue
 			var/owner_count = 0
 			var/atom/cell_owner = null
@@ -973,7 +981,7 @@ var/global/list/los_active_contexts
 	// Reach only settles the closed-corner question. Contents sharing a tile
 	// with an opaque blocker (closed door, curtain, bookcase, wall) keep the
 	// ordinary geometric decision; touch reach never reveals what it hides.
-	if (!target.opacity && !los_body_underground(body))
+	if (!target.opacity && !los_body_underground(body) && !los_under_own_floor(body, T))
 		if (T.opacity)
 			return FALSE
 		for (var/atom/movable/A in T)
@@ -983,7 +991,9 @@ var/global/list/los_active_contexts
 	// curtains. Touch must not see through a corner where BOTH shared
 	// cardinal tiles block sight; it may only clear the closed-contact crack.
 	if (T.x != body.x && T.y != body.y && !los_body_underground(body))
-		if (los_turf_blocks_sight(locate(T.x, body.y, T.z), null, deck) && los_turf_blocks_sight(locate(body.x, T.y, T.z), null, deck))
+		var/turf/beside_x = locate(T.x, body.y, T.z)
+		var/turf/beside_y = locate(body.x, T.y, T.z)
+		if (los_turf_blocks_sight(beside_x, null, deck) && los_turf_blocks_sight(beside_y, null, deck) && !los_under_own_floor(body, beside_x) && !los_under_own_floor(body, beside_y))
 			return FALSE
 	return target.Adjacent(body)
 
@@ -998,6 +1008,26 @@ var/global/list/los_active_contexts
 /proc/los_body_underground(mob/body)
 	return body && body.loft_floor && !QDELETED(body.loft_floor) && body.loft_floor.earth_bound
 
+/// Returns the storey over the ground that body stands on, or 0 on the ground or below it.
+/proc/los_upstairs_storey(mob/body)
+	if (!body || !body.loft_floor || QDELETED(body.loft_floor) || body.loft_floor.earth_bound)
+		return 0
+	return max(0, body.loft_floor.storey)
+
+/// Returns TRUE when body is upstairs and the floor it stands on also covers T, with no wall of that storey there: what stands on the ground at T is underneath.
+/proc/los_under_own_floor(mob/body, turf/T)
+	var/storey = los_upstairs_storey(body)
+	if (!storey || !T)
+		return FALSE
+	var/covered = FALSE
+	for (var/obj/structure/loft/L in T)
+		if (QDELETED(L) || L.storey != storey)
+			continue
+		if (L.blocks)
+			return FALSE
+		covered = TRUE
+	return covered
+
 /proc/los_turf_blocks_own_sight(mob/body)
 	if (!body || !isturf(body.loc))
 		return TRUE
@@ -1005,6 +1035,8 @@ var/global/list/los_active_contexts
 	if (los_body_underground(body))
 		return FALSE
 	var/turf/T = body.loc
+	if (los_under_own_floor(body, T))
+		return FALSE
 	if (T.opacity)
 		return TRUE
 	var/list/deck = los_deck(body)

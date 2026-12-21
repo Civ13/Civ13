@@ -116,6 +116,13 @@ var/global/list/vehicle_offset_riders = list()
 	if (body)
 		footprint |= A
 
+// Drawn at once: settle() reads a thing's own offset from where it stands, so one
+// left undrawn until the next pulse would be read as standing short of its tile.
+/// Starts carrying A square on its tile of the vehicle and draws it there.
+/datum/vehicle_offset/proc/seat_square(atom/movable/A, body = FALSE)
+	carry_at(A, 0, 0, body)
+	draw_one(A)
+
 // Stops carrying A. With keep_place it stays where it is drawn (a rider getting
 // off steps off where the vehicle is); otherwise it gets its own offset back.
 /// Stops carrying A, optionally leaving it where it stands.
@@ -321,6 +328,12 @@ var/global/list/vehicle_offset_riders = list()
 			continue
 		if (!deck)
 			deck = deck_tiles()
+		// A whole-tile move of its own (a crate dragged, an animal's step, a step up on a loft): square on the deck tile it went to.
+		if (deck[A.loc] && A.vehicle_offset_moved_square())
+			own[1] = 0
+			own[2] = 0
+			draw_one(A)
+			continue
 		if (!file_on_deck(A, deck))
 			drop(A, TRUE)
 			vehicle_offset_refile(A)
@@ -329,6 +342,26 @@ var/global/list/vehicle_offset_riders = list()
 		own[2] = A.step_y - oy
 		own[3] = A.x * VEHICLE_OFFSET_TILE + A.step_x
 		own[4] = A.y * VEHICLE_OFFSET_TILE + A.step_y
+
+// Someone sat down or stepped a whole tile on the deck, and stands square on
+// their tile: they stand square on the deck as it is drawn, at once. Nothing
+// is changed for anyone not carried, or no longer on a deck tile.
+/// Puts A, if a vehicle offset carries it, square on the deck tile it is on.
+/proc/vehicle_offset_square_on_deck(atom/movable/A)
+	var/datum/vehicle_offset/O = vehicle_offset_riders[A]
+	if (!O || !isturf(A.loc) || (A in O.footprint) || !O.deck_tiles()[A.loc])
+		return
+	O.seat_square(A)
+
+/// Returns TRUE when this stands square on its tile after a move of its own, not part way through a walk by pixels.
+/atom/movable/proc/vehicle_offset_moved_square()
+	return !step_x && !step_y
+
+// A player walking by pixels can pass through the middle of a tile; one seated or up on a loft or a vehicle's top moves by whole tiles.
+/mob/living/human/vehicle_offset_moved_square()
+	if (step_x || step_y || human_subtile_transaction)
+		return FALSE
+	return !client || !human_subtile_enabled || buckled || loft_floor || vehicle_deck
 
 // The tiles the body is filed on (its drawn offset aside).
 /// Returns an assoc list of the turfs under the footprint.

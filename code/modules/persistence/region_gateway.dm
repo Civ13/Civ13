@@ -268,7 +268,7 @@
 			away_choices = "<div class='gw-away'>[region_gateway_roster_away("While away", "Works", "Rests", away[1], "gateway_away=[slot]")][isnull(away[2]) ? "" : region_gateway_roster_away("Members while away", "Work", "Rest", away[2], "gateway_away=[slot]", ";whose=faction")]</div>"
 		cards += "<div class='gw-card gw-char[row[3] == "current" ? " gw-current" : ""]'>[portrait]<div class='gw-who'><div class='gw-slot'>Slot [slot]</div><div class='gw-name'>[row[2]][pill]</div><div class='gw-detail'>[detail]</div>[region_gateway_roster_sheet(summary, row[2])][away_choices]</div>[button]</div>"
 	if(explain_away)
-		cards += "<p class='gw-note'>A character who works gets up by day while you are away and carries loose goods to their faction's stockpiles, then goes back to bed at night. They can be hurt or robbed while they are up.</p>"
+		cards += "<p class='gw-note'>A character who works gets up by day while you are away and hauls, farms or fells trees for their faction, then goes back to bed at night. They can be hurt or robbed while they are up.</p>"
 	cards += "<p class='gw-note'>New characters are made with Join in the land itself, not here.[region_gateway_practice_link()]</p></div>"
 	if(draws.len)
 		cards += "<script>[painting_draw_script()][jointext(draws, "")]</script>"

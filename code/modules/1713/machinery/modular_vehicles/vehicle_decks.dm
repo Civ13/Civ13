@@ -258,6 +258,8 @@
 	step_y = 0
 	if (loc != F.loc)
 		return FALSE
+	// Rolling, the roof is drawn at the vehicle's offset (craft/vehicle_offset.dm).
+	vehicle_offset_square_on_deck(src)
 	vehicle_deck = F
 	if (isnull(vehicle_deck_old_layer))
 		vehicle_deck_old_layer = layer
@@ -314,8 +316,8 @@
 /proc/vehicle_deck_landing_clear(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/AM in T)
-		if (AM.density && !ismob(AM))
+	for (var/atom/movable/AM in T) // any storey: vehicle_ground_leaves() checks the storey
+		if (AM.density && !ismob(AM) && !vehicle_ground_leaves(AM, T))
 			return FALSE
 	return TRUE
 
@@ -332,6 +334,7 @@
 		forceMove(dest)
 		step_x = 0
 		step_y = 0
+		vehicle_offset_square_on_deck(src)
 		vehicle_deck = next
 		pixel_y = vehicle_deck_pose_y()
 		vehicle_deck_refresh_sight()

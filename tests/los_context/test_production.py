@@ -1085,6 +1085,8 @@ class BlockingTreeSurface(unittest.TestCase):
         # Nobody here rides a hull under way.
         env['los_deck']=lambda M:None
         snapshot.deck=None
+        env['los_upstairs_storey']=lambda M:0
+        env['los_under_own_floor']=lambda M,T:False
         env['los_up_tree']=lambda M:getattr(M,'up_tree',False)
         env['los_on_vehicle_deck']=lambda M:getattr(M,'on_deck',False)
         snapshot.blocks_target=lambda tx,ty,tile_x,tile_y,opaque:any(env['los_target_blocked'](tx,ty,b.cell_x,b.cell_y,tile_x,tile_y,b.tile_x,b.tile_y,opaque) for b in snapshot.blockers)

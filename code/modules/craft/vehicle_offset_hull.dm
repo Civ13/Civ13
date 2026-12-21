@@ -84,11 +84,19 @@
 		if (M in carried)
 			continue
 		if (istype(M, /obj/covers))
-			carry(M, TRUE)
+			// A plank laid while she is under way lies square on her too.
+			if (M.vehicle_offset_moved_square())
+				seat_square(M, TRUE)
+			else
+				carry(M, TRUE)
 		else
 			newcomers += M
 	var/list/deck = newcomers.len ? deck_tiles() : null
 	for (var/atom/movable/M in newcomers)
+		// Put down on her deck, or moved there by a whole tile: square on her.
+		if (M.vehicle_offset_moved_square())
+			seat_square(M)
+			continue
 		// Someone boarding mid-step goes on with it from the plank they are filed on.
 		var/mob/living/human/H = M
 		var/in_step = istype(H) && H.human_subtile_transaction && !H.human_subtile_transaction.cancelled && human_subtile_same(H.human_subtile_transaction.expected, H.human_subtile_snapshot())

@@ -38,7 +38,10 @@ class FactionStockpilesSource(unittest.TestCase):
         self.assertIn('faction_stockpile_beside(row, H)', self.proc('faction_stockpile_tally'))
         self.assertNotIn('faction_stockpile_count(', self.proc('faction_stocks_sections'))
         self.assertIn('in view(', self.proc('faction_loose_goods'))
-        self.assertIn('host_lock(', self.proc('faction_stockpile_count'))
+        self.assertIn('faction_stockpile_inside(O)', self.proc('faction_stockpile_count'))
+        self.assertIn('faction_stockpile_in_sight(', self.proc('faction_stockpile_count'))
+        for lock in ('host_lock(', 'box.locked', 'is_shut()', 'storage_contents_accessible()'):
+            self.assertIn(lock, self.proc('faction_stockpile_inside'))
 
     def test_managing_is_rechecked_after_the_prompts(self):
         menu = self.proc('faction_stockpiles_menu')
