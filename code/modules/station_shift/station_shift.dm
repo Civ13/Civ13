@@ -17,6 +17,10 @@
 // Nothing ticks: every step is one timer. A round mode starts the shift with
 // station_shift_start().
 //
+// Newcomers join on the shuttle: the join points are in the escape dock, and
+// its doors always open from inside. Anyone who joined less than the docked
+// time ago is still stepping off and does not leave with it.
+//
 // Extended shifts (station_shift_start(TRUE)) never end: there is no vote, no
 // Central Command call and no calling or recalling. A scheduled shuttle docks
 // every half hour, waits with the dock doors open, and takes anyone aboard
@@ -172,13 +176,28 @@
 	timer_id = addtimer(CALLBACK(src, PROC_REF(shuttle_arrives)), SHIFT_TIMETABLE, TIMER_STOPPABLE)
 
 /// The living aboard the dock boxes: everyone inside, a locker or crate in the dock included.
+/// Newcomers who stepped off the shuttle only just now are still getting their bearings and stay.
 /datum/station_shift/proc/aboard_dock()
 	. = list()
+	var/datum/crew_roster/R = crew_roster()
 	for (var/obj/structure/escape_dock/E in world_escape_docks())
 		var/list/dock = E.dock_turfs()
 		for (var/mob/living/human/H in human_mob_list)
 			if (H.mind && H.stat != DEAD && (get_turf(H) in dock) && escape_storey_of(H) == E.storey_fitting)
+				var/datum/crew_member/M = R?.member(H.mind)
+				if (M && world.time - M.joined_at < SHIFT_DOCKED)
+					continue
 				. |= H
+
+/// TRUE when M stands inside an escape dock box on its storey: on the shuttle, arriving or leaving.
+/proc/station_in_dock(mob/M)
+	var/turf/T = get_turf(M)
+	if (!T)
+		return FALSE
+	for (var/obj/structure/escape_dock/E in world_escape_docks())
+		if ((T in E.dock_turfs()) && storey_of(M) == E.storey_fitting)
+			return TRUE
+	return FALSE
 
 /// The scheduled shuttle leaves: those aboard leave the station and the round, and the next one is sent.
 /datum/station_shift/proc/timetable_departs()
@@ -337,8 +356,11 @@
 	var/datum/station_shift/S = station_shift()
 	if (S && S.shuttle == "docked")
 		return FALSE
+	// Newcomers arrive on the shuttle at the dock: from inside, the doors always let people out.
+	if (ismob(user) && station_in_dock(user))
+		return FALSE
 	if (user)
-		to_chat(user, SPAN_WARNING("\The [src] stays shut until the escape shuttle docks."))
+		to_chat(user, SPAN_WARNING("\The [src] stays shut until the shuttle docks."))
 	return TRUE
 
 // ---------------------------------------------------------------- the report

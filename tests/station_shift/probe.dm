@@ -117,6 +117,16 @@
 	O.owner = cook
 	var/datum/objective/escape/O2 = new
 	O2.owner = medic
+	sh_check(!D.escape_dock_refuses(on_board) && D.escape_dock_refuses(outside), "from inside the dock the doors let newcomers out; from outside they stay shut")
+	// Everyone joined a while ago, except the newcomer who just stepped off the shuttle.
+	for (var/datum/crew_member/CM in R.members)
+		CM.joined_at -= 10000
+	var/datum/mind/newcomer = sh_person("Newcomer Fay", 6)
+	R.join(newcomer, "service", FALSE)
+	var/mob/living/human/shift_tester/fresh = new(locate(7, 7, 1))
+	fresh.mind = newcomer
+	newcomer.current = fresh
+	human_mob_list |= fresh
 	sh_check(S.shuttle_arrives() && S.shuttle == "docked" && !D.escape_dock_refuses(null), "the docked shuttle unlocks the dock doors")
 	for (var/i in 1 to 50)
 		if (!D.isSwitchingStates)
@@ -130,6 +140,7 @@
 		sleep(1)
 	sh_check(D.density && !D.isSwitchingStates, "the departing shuttle shuts the dock doors")
 	sh_check((cook in S.escaped) && !(tech in S.escaped) && !(medic in S.escaped), "the living inside the dock escape, the dead and those outside do not")
+	sh_check(!(newcomer in S.escaped), "a newcomer still stepping off the shuttle does not leave with it")
 	sh_check(station_crew_fate(cook, S) == "escaped" && station_crew_fate(medic, S) == "left behind" && station_crew_fate(tech, S) == "dead or gone", "each crew member's fate is told apart")
 	sh_check(findtext(S.report, "Escaped: 1") && findtext(S.report, "Cook Abel") && findtext(S.report, "No antagonists"), "the report counts and names the crew")
 	sh_check(O.check_completion() && !O2.check_completion(), "only those who got away complete the escape objective")
@@ -145,6 +156,7 @@
 	deltimer(X.timer_id)
 	var/datum/mind/leaver = sh_person("Leaver Dane", 7)
 	R.join(leaver, "service", FALSE)
+	R.member(leaver).joined_at -= 10000
 	var/mob/living/human/shift_tester/going = new(locate(6, 5, 1))
 	going.mind = leaver
 	leaver.current = going

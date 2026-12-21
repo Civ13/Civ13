@@ -120,8 +120,10 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(world.maxz == 1, "levels: [world.maxz]")
 		require(length(loft_pieces) > 15000, "storey pieces: [length(loft_pieces)]")
 		require(dock.storey_fitting == 4, "escape dock on storey [dock.storey_fitting]")
+		var/list/dock_box = dock.dock_turfs()
 		for (var/turf/J in latejoin_turfs["JoinLateStation"])
 			require(latejoin_storey_at("JoinLateStation", J) == 4 && loft_walkable(J, null, 4), "join point [J.x],[J.y] not on Deck 3's floor")
+			require(J in dock_box, "join point [J.x],[J.y] is not aboard the shuttle at the dock")
 		// The ring hall of each storey is one sealed room holding breathable air.
 		var/list/halls = list()
 		for (var/s in 0 to 4)
@@ -195,6 +197,8 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(inside, "no floor in the dock")
 		cook.forceMove(inside)
 		cook.loft_wake_on(dock.storey_fitting)
+		// Everyone joined on the shuttle moments ago; the cook has been aboard the station a while.
+		R.member(cook.mind).joined_at -= 10000
 		require(S.shuttle_departs(), "shuttle did not leave")
 		require((cook.mind in S.escaped) && !(captain.mind in S.escaped), "escapees wrong: [S.escaped.len]")
 		require(M.update_win_condition() && ticker.finished, "round did not end")
@@ -234,6 +238,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	cook.forceMove(inside)
 	cook.loft_wake_on(dock.storey_fitting)
 	var/cook_mind = cook.mind
+	R.member(cook_mind).joined_at -= 10000
 	require(S.shuttle_departs(), "scheduled shuttle did not leave")
 	require(QDELETED(cook) && !R.member(cook_mind) && !QDELETED(captain), "the leaver did not leave")
 	require(S.shuttle == "called" && !M.update_win_condition() && !ticker.finished, "the round ended")

@@ -367,27 +367,27 @@ X....!!!.e.r.#
 SHUTTLE_DOCK = Tmpl("Escape Shuttle Dock", """
 #############
 #p.e.e.!!!.s##
-=......!!!...X
-G..e.e.!!!..##
-G......,,,.c#
+=......!!!oo.X
+G..e.e.!!!o.##
+G......,,,oc#
 =.tCt..,,,.c#
 #..^...,,,.u#
 #p.....,,,.u#
-G..e.e.!!!..##
-=......!!!...X
+G..e.e.!!!o.##
+=......!!!oo.X
 #Z.e.e.!!!.s##
 #############
 """, floor="steel", door="gdoor",
-    L={"G": "door=edoor", "Z": "bin,escdock", "X": "airlock=Escape shuttle", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg"})
+    L={"G": "door=edoor", "Z": "bin,escdock", "X": "airlock=Escape shuttle", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg", "o": "jl"})
 
 ESC_LOUNGE = Tmpl("Departure Lounge", """
 ##############
 G..xy.t.xy..m=
-=..ooooooo..m=
+=...........m=
 #p.>t<.>t<..w#
 #k.>t<.>t<..i#
 ##############
-""", floor="steel", door="gdoor", chair="bchair", rugs=[("blue", 2, 1, 10, 4)], L={"x": "sofa_l", "y": "sofa_r", "o": "jl"})
+""", floor="steel", door="gdoor", chair="bchair", rugs=[("blue", 2, 1, 10, 4)], L={"x": "sofa_l", "y": "sofa_r"})
 
 ESC_SUPPLY = Tmpl("Emergency Supplies", """
 ############

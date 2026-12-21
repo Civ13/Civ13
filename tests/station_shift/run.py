@@ -29,6 +29,10 @@ CONTROLS = {
                       'FAIL: those aboard leave the station, the rest stay'),
     'roster-ignores-hiring': ('code/modules/crew_round/crew_roster.dm', '\tif (hire_only && deciding_member(target.department))\n', '\tif (FALSE)\n',
                               'FAIL: with a head aboard who can hire, nobody is handed a post'),
+    'locked-in': (SHIFT, '\tif (ismob(user) && station_in_dock(user))\n\t\treturn FALSE\n', '',
+                  'FAIL: from inside the dock the doors let newcomers out; from outside they stay shut'),
+    'no-arrival-grace': (SHIFT, '\t\t\t\tif (M && world.time - M.joined_at < SHIFT_DOCKED)\n', '\t\t\t\tif (M && FALSE)\n',
+                         'FAIL: a newcomer still stepping off the shuttle does not leave with it'),
 }
 
 
