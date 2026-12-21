@@ -17,8 +17,8 @@ pigeons on temperate, semiarid or savanna land.
    another delivery, or exchange birds trained at each settlement so
    both can write back. If a loft is destroyed or replaced, retrain its birds.
 
-Pigeons cannot route between levels. A roof, a blocked landing
-tile, or open water makes the route unavailable. The loft does not store
+Pigeons cannot route between levels. Within one land, a roof, a blocked
+landing tile, or open water makes the route unavailable. The loft does not store
 letters or notify people elsewhere. A pigeon can be injured like other
 animals, so leave it somewhere safe when not using it.
 
@@ -35,13 +35,15 @@ on its own. Code: `code/modules/persistence/pigeon_flights.dm`.
   that land wakes. It is kept in the saved state of the land it left.
 - **Landing:** at the loft, on clear ground within four tiles when the loft is
   gone or covered, else at the land's usual arrival point. A flight the home
-  land refuses comes back to where the bird was let go.
+  land refuses comes back to where the bird was let go, with the same
+  fallbacks when that spot is blocked.
 - **Transfer:** one payload of kind `freight`, route `pigeon`, in the same two
   steps as safe house freight (`/escrow`, then `/freight/safehouse/dispatch`
   once the bird is out of the saved list). A save that still holds a departed
   bird loses it again when the departure is replayed.
-- A land on an older build does not advertise `pigeon_post`; nothing is sent
-  to it, and a bird led there forgets its loft.
+- A running land on an older build does not advertise `pigeon_post`: birds
+  will not leave for it, and a bird led there forgets its loft. The sending
+  land's transfer agent must report `pigeon_route` in `/status`.
 
 ## Other ways to communicate
 

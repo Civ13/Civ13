@@ -329,7 +329,7 @@ Homing pigeons carry letters without wires or electricity. Build a **pigeon loft
 3. Stay with the bird for the short release. The bird and that same letter land together at the foot of its home loft, where anyone can pick the letter up, so seal it in an envelope if it is private.
 4. A pigeon only ever flies home. Carry it back to the sender for the next letter, or swap birds trained at each settlement so both sides can write back. If a loft is destroyed or rebuilt, its birds must be trained again.
 
-Pigeons cannot fly between levels, and a roof over the loft, a blocked landing spot or open water stops the flight. The loft does not store letters or tell anyone a letter has come. Pigeons can be hurt like other animals, so keep yours somewhere safe.
+Pigeons cannot fly between levels. Within one land, a roof over the loft, a blocked landing spot or open water stops the flight. The loft does not store letters or tell anyone a letter has come. Pigeons can be hurt like other animals, so keep yours somewhere safe.
 
 ### Letters between lands
 
@@ -337,7 +337,7 @@ A trained pigeon remembers its loft when you take it to another land. Lead it ac
 
 - It only flies home from lands next to its own. If its loft is too far away, the game tells you and you keep the bird and the letter.
 - The flight takes a few minutes. If nobody is awake in the bird's home land, it arrives once that land is running again.
-- It lands at its loft. If the loft is gone or covered, it comes down on clear ground nearby.
+- It lands at its loft. If the loft is gone or covered, it comes down on clear ground nearby, or at the place where travellers usually arrive in that land.
 
 To write in both directions, trade birds: keep a few that were trained at your friends' loft, and give them some that were trained at yours.
 

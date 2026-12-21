@@ -47,6 +47,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	// refuses any peer the operator has not enrolled.
 	var/list/peers = list()
 	var/polling = FALSE
+	// TRUE once the agent says it handles homing pigeons (pigeon_flights.dm).
+	var/pigeon_route = FALSE
 	// Deciseconds between arrival polls (config "poll_seconds", 1-300).
 	var/poll_interval = 300
 	// Requests that missed their deadline. rust_g keeps a thread for each one
@@ -499,6 +501,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/list/polled_applied = applied
 	var/list/state = status(applied.Copy())
 	if(!islist(state) || !islist(state["pending_transfers"]) || !islist(state["active"])) return
+	pigeon_route = state["pigeon_route"] ? TRUE : FALSE
 	// A save can acknowledge an effect or a load can replace the applied list
 	// while the status reply is in flight. Wait for a fresh snapshot then.
 	if(ready() && polled_ledger == ledger_base && polled_applied == applied && !persistence_active_operation && !persistence_save_active())

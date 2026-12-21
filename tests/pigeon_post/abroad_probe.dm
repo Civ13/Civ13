@@ -95,6 +95,12 @@ var/abroad_runtime = FALSE
 	relay.ledger_base = 0
 	transfer_bridge = relay
 
+	// A world that just loaded: the save it came from is not one that holds a new bird.
+	text2file("round-0", "map_saves/save_complete.txt")
+	abroad_check(pigeon_flight_last_save() == "round-0", "the save this world loaded counts as the last one from the start")
+	fdel("map_saves/save_complete.txt")
+	abroad_check(pigeon_home_valid(list("home-land_2", "loft", 1, 1, 1)), "a land's id may hold a hyphen or underscore")
+
 	// Trained on Gaia.
 	var/obj/structure/pigeon_loft/L = new(home)
 	var/mob/living/simple_animal/pigeon/P = new(field)
@@ -135,6 +141,11 @@ var/abroad_runtime = FALSE
 	shard_group.region = "asia"
 	abroad_check(findtext(P.pigeon_flight_leave(H, E), "too far") && !QDELETED(P) && E.loc == H, "a land across the world is too far and the letter stays in hand")
 	shard_group.region = "europe"
+	abroad_check(P.pigeon_flight_leave(H, E) && !QDELETED(P) && E.loc == H, "a relay that cannot carry pigeons keeps the bird here")
+	relay.pigeon_route = TRUE
+	shard_group.peers["gaia"]["pigeon_post"] = FALSE
+	abroad_check(P.pigeon_flight_leave(H, E) && !QDELETED(P) && E.loc == H, "a running home land on an older build keeps the bird here")
+	shard_group.peers["gaia"]["pigeon_post"] = TRUE
 	E.nodrop = TRUE
 	abroad_check(P.pigeon_flight_leave(H, E) && !QDELETED(P) && E.loc == H && !length(pigeon_flights()), "a letter that cannot leave the hand keeps the bird here")
 	E.nodrop = FALSE

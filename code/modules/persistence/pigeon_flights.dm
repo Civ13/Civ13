@@ -34,7 +34,7 @@
 
 /// Returns TRUE when home is a well formed home record.
 /proc/pigeon_home_valid(list/home)
-	if (!islist(home) || home.len != 5 || !istext(home[1]) || !length(home[1]) || length(home[1]) > 32 || ckey(home[1]) != home[1])
+	if (!islist(home) || home.len != 5 || !shard_id_valid(home[1]))
 		return FALSE
 	if (!istext(home[2]) || !length(home[2]) || length(home[2]) > 64)
 		return FALSE
@@ -84,6 +84,8 @@
 		return "The pigeon cannot find its way home from here."
 	if (isnull(distance) || distance > PIGEON_FLIGHT_RANGE)
 		return "The pigeon's home loft in [shard_group.region_name(id)] is too far away. Pigeons only fly home from neighboring lands."
+	if (!transfer_bridge.pigeon_route || !pigeon_flight_peer_ready(id))
+		return "The pigeon will not leave right now. Try again later."
 	if (persistence_sleep_transfer_blocked())
 		return "The world is saving. Try again in a moment."
 	if (length(pigeon_flights()) >= PIGEON_FLIGHT_MAX)
@@ -105,6 +107,8 @@
 
 /// Returns the generation of the last completed save, or null.
 /proc/pigeon_flight_last_save()
+	// Otherwise a world that just loaded would take the save it loaded for a newer one.
+	persistence_last_save_refresh()
 	return persistence_last_save ? persistence_last_save["generation"] : null
 
 /// Sends the letter I held by H with this pigeon to its loft in another land. Returns null, or why it stayed.
@@ -171,6 +175,9 @@
 // Called with every arrival poll. Hands over at most one bird for each land.
 /// Sends the pigeons whose flight is over to their home lands.
 /proc/pigeon_flight_poll(datum/transfer_bridge/bridge)
+	// An older agent cannot repeat a receipt whose reply was lost, so birds wait for a newer one.
+	if (!bridge.pigeon_route)
+		return
 	var/list/tried = list()
 	var/list/flights = pigeon_flights()
 	for (var/list/flight in flights.Copy())
