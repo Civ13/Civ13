@@ -1444,6 +1444,10 @@ class Host:
     def action_succeeded(self, action):
         """Hook called with the action lock held after a worker succeeds."""
 
+    def failure_fields(self, error):
+        """Hook: extra operation fields recorded with a worker's failure."""
+        return {}
+
     def action_failed(self, action):
         """Hook called with the action lock held after a worker fails."""
 
@@ -2484,7 +2488,7 @@ class Host:
                     self.history({'finished': action, 'operation': operation, 'phase': 'killed',
                                   'error': str(error)[:300]})
                 else:
-                    self.record(phase='failed', error=str(error)[:500])
+                    self.record(phase='failed', error=str(error)[:500], **self.failure_fields(error))
                     self.history({'finished': action, 'operation': operation, 'phase': 'failed',
                                   'error': str(error)[:300]})
                     self.action_failed(action)

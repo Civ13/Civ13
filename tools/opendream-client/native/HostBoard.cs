@@ -193,6 +193,12 @@ public static class BoardAdvice {
             + "Once master compiles, Build update again.", [Build]);
     }
 
+    // The gateway's build changed while this region was installing the one before it.
+    public static RegionProblem UpdateWaiting(string text, string stamp) =>
+        new("action", text, "Nothing is broken: the gateway's build was changing, so this region kept the build it had. "
+            + "A region that updates by itself tries again once the gateway's build is ready; to do it now, use Update.",
+            [Retry("update")!], ProblemSeverity.Waiting, stamp);
+
     // Offline regions update on the mainland's installed build without asking it; a running
     // region's update waits until the mainland answers that its build is active.
     public static RegionProblem BuildWaiting(string text, string? error) =>
@@ -374,7 +380,9 @@ public static class HostBoard {
                 && Str(operation, "action") is { } action && Str(operation, "phase") is { } phase) {
             var act = Words(action);
             if (Str(operation, "error") is { Length: > 0 } failed)
-                problems.Add(BoardAdvice.ActionFailed(Capital(act) + " failed: " + Short(failed), action, failed, Stamp(operation)));
+                problems.Add(action == "update" && phase == "failed" && Bool(operation, "retryable")
+                    ? BoardAdvice.UpdateWaiting("Update waiting: " + Short(failed), Stamp(operation))
+                    : BoardAdvice.ActionFailed(Capital(act) + " failed: " + Short(failed), action, failed, Stamp(operation)));
             else if (Bool(entry, "busy")) working = act + ": " + Words(phase);
             else notes.Add("last " + act + " " + Words(phase));
         } else if (Bool(entry, "busy")) working = "an action is running";
