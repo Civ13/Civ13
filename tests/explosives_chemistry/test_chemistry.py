@@ -101,6 +101,31 @@ class Temperature(unittest.TestCase):
             self.assertAlmostEqual(room + offset, expected)
 
 
+class ReviewFollowUps(unittest.TestCase):
+    HEAT = '/proc/reagent_heat_or_cool(obj/item/weapon/reagent_containers/container, atom/A, mob/user)'
+
+    def test_working_ovens_heat_mixtures_too(self):
+        self.assertIn('/proc/reagent_heating_source(atom/A)\n\treturn isflamesource(A) || pour_heat_source_lit(A)', TEMP)
+        self.assertIn('var/heating = reagent_heating_source(A)', proc(TEMP, self.HEAT))
+
+    def test_source_that_goes_out_gives_no_heat(self):
+        body = proc(TEMP, self.HEAT)
+        gone = body.index('if (heating && !reagent_heating_source(A))')
+        self.assertLess(body.index('do_after'), gone)
+        self.assertLess(gone, body.index('change_temperature_c(REAGENT_HEAT_STEP_C'))
+
+    def test_passing_puff_leaves_no_light_block(self):
+        fires = (ROOT / 'code/modules/1713/oil_fires.dm').read_text()
+        cleared = fires.index('puff.set_opacity(FALSE)')
+        self.assertLess(cleared, fires.index('under.recalc_atom_opacity()', cleared))
+
+    def test_restored_charge_is_not_shown_lit(self):
+        body = proc(CHARGES, '/obj/item/weapon/grenade/charge/after_load()')
+        self.assertIn('..()', body)
+        self.assertIn('item_state = initial(item_state)', body)
+        self.assertIn('update_held_icon()', body)
+
+
 if __name__ == '__main__':
     unittest.main()
 

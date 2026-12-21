@@ -169,11 +169,15 @@
 /proc/reagent_cooling_source(atom/A)
 	return istype(A, /obj/item/weapon/ice_block) || istype(A, /obj/item/stack/ore/ice) || istype(A, /turf/floor/winter) || istype(A, /turf/floor/blue_ice) || istype(A, /turf/floor/beach/water)
 
+/// Returns TRUE when A can heat a held container right now: an open flame, or a lit brazier or working oven, stove, griddle or fryer.
+/proc/reagent_heating_source(atom/A)
+	return isflamesource(A) || pour_heat_source_lit(A)
+
 /// Heats container over flame A, or cools it against A, for user on grab intent. Returns TRUE when the click was used.
 /proc/reagent_heat_or_cool(obj/item/weapon/reagent_containers/container, atom/A, mob/user)
 	if (!user || user.a_intent != I_GRAB || !container || !container.reagents || !A)
 		return FALSE
-	var/heating = isflamesource(A)
+	var/heating = reagent_heating_source(A)
 	if (!heating && !reagent_cooling_source(A))
 		return FALSE
 	if (!container.reagents.total_volume)
@@ -181,6 +185,10 @@
 		return TRUE
 	to_chat(user, SPAN_NOTICE(heating ? "You hold \the [container] over \the [A]..." : "You hold \the [container] against \the [A]..."))
 	if (!do_after(user, REAGENT_HEAT_ACTION_TIME, A) || QDELETED(container) || !container.reagents || user.get_active_hand() != container)
+		return TRUE
+	if (heating && !reagent_heating_source(A))
+		// It burned out or was switched off during the hold.
+		to_chat(user, SPAN_WARNING("\The [A] has gone out."))
 		return TRUE
 	if (heating)
 		container.reagents.change_temperature_c(REAGENT_HEAT_STEP_C, REAGENT_FLAME_LIMIT_C)
