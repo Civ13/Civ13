@@ -207,7 +207,26 @@ var/global/list/turn_swing_uprights = null
 /// Dream Seeker drops a client offset animation when the eye is moved to another tile, so a rider carried across a
 /// tile line in the middle of her quarter turn saw the camera jump to its end while she still swung: she slid off
 /// across the screen and back over the rest of the swing (about 140 px).
+/// Dream Seeker keeps an offset set on the tick the eye changes tile but drops an animation sent with it, so the
+/// camera is put in place now and swung on from the next tick (turn_swing_camera_swing_on()).
 /client/proc/turn_swing_camera_resync()
+	if (!turn_swing_camera_place(FALSE))
+		return
+	if (turn_swing_camera_pending)
+		return
+	turn_swing_camera_pending = TRUE
+	addtimer(CALLBACK(src, PROC_REF(turn_swing_camera_swing_on)), world.tick_lag)
+
+/client/var/tmp/turn_swing_camera_pending = FALSE // A swing-on of the camera is queued for the next tick.
+
+/// Swings the camera on along its arc from where the swing has got to, a tick after its rider crossed a tile line.
+/client/proc/turn_swing_camera_swing_on()
+	turn_swing_camera_pending = FALSE
+	turn_swing_camera_place(TRUE)
+
+/// Puts the camera where its swing round with its rider has got to; with swing_on, animates it on from there to the end.
+/// Returns FALSE when no swing is running.
+/client/proc/turn_swing_camera_place(swing_on)
 	var/list/S = turn_swing_camera
 	if (!S)
 		return
@@ -215,9 +234,9 @@ var/global/list/turn_swing_uprights = null
 	var/elapsed = world.time - S[1]
 	if (elapsed >= time)
 		turn_swing_camera = null
-		return
+		return FALSE
 	if (elapsed <= 0)
-		return
+		return FALSE
 	var/steps = S[3]
 	var/t = 0
 	var/k = 1
@@ -236,6 +255,8 @@ var/global/list/turn_swing_uprights = null
 	var/y1 = S[5] + round(a1[2] * world.icon_size, 1)
 	pixel_x = round(x0 + (x1 - x0) * g, 1)
 	pixel_y = round(y0 + (y1 - y0) * g, 1)
+	if (!swing_on)
+		return TRUE
 	// The rest of this piece, along its own easing in a few straight parts, ending when the rider's and the map's do.
 	var/f = clamp((elapsed - t) / max(piece[1], world.tick_lag), 0, 1)
 	var/left = t + piece[1] - elapsed
@@ -259,6 +280,7 @@ var/global/list/turn_swing_uprights = null
 			first = FALSE
 		else
 			animate(pixel_x = S[4] + round(at[1] * world.icon_size, 1), pixel_y = S[5] + round(at[2] * world.icon_size, 1), time = p[1], easing = p[2])
+	return TRUE
 
 // How many straight pieces a turn of angle is drawn in: one every 30 degrees,
 // or every 15 for a body 6 tiles or more across.
