@@ -34,6 +34,10 @@ var/global/list/pay_dirt_stock = list()
 /obj/item/stack/ore/pay_dirt/tin
 	grade = "tin"
 
+// Stacks of twenty: the pile grows at 6, 11 and 16.
+/obj/item/stack/ore/pay_dirt/update_icon()
+	icon_state = "[initial(icon_state)][pile_suffix(amount, list(6, 11, 16))]"
+
 /obj/item/stack/ore/pay_dirt/rich
 	grade = "rich"
 

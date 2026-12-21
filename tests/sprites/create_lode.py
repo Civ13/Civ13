@@ -210,6 +210,121 @@ def tailings():
     return f
 
 
+# ---------------------------------------------------------------- piles --
+# Bigger stacks: the same lumps and heaps, more of them. Size 1 is the
+# sprite above; sizes 2 to 4 are the _2, _3 and _4 states.
+
+PILE_HEAPS = {
+    2: [(15.5, 25, 11.0, 11)],
+    3: [(8.0, 26, 6.0, 6), (18.5, 26, 11.0, 13)],
+    4: [(15.5, 25, 12.0, 17), (6.5, 28, 5.5, 6), (25.5, 28, 5.0, 5)],
+}
+PILE_SLUMPS = {
+    2: [(15.5, 25, 12.5, 7)],
+    3: [(20.0, 22, 9.5, 7), (13.0, 26, 12.0, 7)],
+    4: [(16.0, 19, 9.0, 8), (21.5, 23, 9.5, 7), (11.5, 26, 11.0, 7)],
+}
+QUARTZ_PILES = {
+    2: [(15.5, 12.0, 4.4, 3.6), (9.0, 17.0, 4.4, 3.6), (22.0, 16.5, 4.6, 3.8),
+        (20.5, 22.5, 5.2, 4.2), (10.5, 23.0, 4.8, 3.8)],
+    3: [(12.0, 9.5, 4.2, 3.4), (19.5, 10.0, 4.2, 3.4), (8.0, 15.5, 4.4, 3.6), (15.5, 15.5, 4.6, 3.8),
+        (23.5, 16.0, 4.4, 3.6), (21.0, 22.5, 5.2, 4.2), (11.0, 23.0, 5.0, 4.0)],
+    4: [(15.5, 6.0, 4.0, 3.2), (10.5, 10.5, 4.2, 3.4), (20.5, 10.5, 4.2, 3.4), (6.5, 16.5, 4.2, 3.4),
+        (15.5, 15.5, 4.8, 3.8), (25.0, 16.5, 4.2, 3.4), (5.5, 23.5, 4.2, 3.4), (26.0, 23.5, 4.4, 3.4),
+        (20.0, 23.0, 5.2, 4.2), (11.5, 23.5, 5.2, 4.0)],
+}
+GALENA_PILES = {
+    2: [(12, 7, 7, 6, 3), (17, 10, 5, 4, 0), (4, 13, 7, 6, 3), (20, 14, 7, 6, 3),
+        (11, 16, 8, 6, 4), (6, 20, 8, 7, 3), (4, 23, 4, 4, 0), (17, 21, 9, 6, 4), (24, 19, 4, 4, 0)],
+    3: [(12, 3, 7, 6, 3), (7, 8, 7, 6, 3), (17, 7, 7, 6, 4), (2, 14, 7, 6, 3), (22, 13, 7, 6, 3),
+        (11, 13, 9, 7, 4), (6, 20, 8, 7, 3), (3, 23, 4, 4, 0), (17, 20, 9, 7, 4), (25, 19, 4, 4, 0),
+        (13, 22, 5, 5, 0)],
+    4: [(12, 1, 7, 5, 3), (7, 5, 7, 6, 3), (17, 5, 7, 6, 4), (2, 11, 7, 6, 3), (23, 11, 7, 6, 3),
+        (11, 10, 9, 7, 4), (0, 18, 6, 6, 0), (26, 18, 6, 6, 0), (6, 16, 8, 7, 3), (18, 16, 8, 7, 4),
+        (4, 22, 9, 6, 3), (19, 22, 9, 6, 4), (12, 21, 8, 7, 3), (2, 25, 4, 3, 0), (27, 25, 4, 3, 0)],
+}
+
+
+def quartz_pile(size):
+    f = Sprite()
+    for i, lump in enumerate(QUARTZ_PILES[size]):     # back row first
+        g = quartz_lump(*lump, seed=3 + i * 4)
+        g.outline(QUARTZ_EDGE)
+        f.stamp(g)
+        cx, cy = int(lump[0]), int(lump[1])
+        f.pts(QUARTZ[0], (cx - 2, cy - 2), (cx - 1, cy - 2))  # a clean broken face
+        if i % 2 == 0:                                # free gold in every other lump
+            f.put(cx + 1, cy, GOLD[0])
+            f.put(cx + 2, cy, GOLD[1])
+        elif i % 3 == 0:
+            f.put(cx - 1, cy + 1, GOLD[0])
+    f.pts(QUARTZ[3], (28, 28), (3, 28))               # chips broken off
+    f.put(16, 29, QUARTZ[2])
+    return f
+
+
+def galena_pile(size):
+    f = Sprite()
+    for i, (x0, y0, w, h, step) in enumerate(GALENA_PILES[size]):
+        g = Sprite()
+        galena_block(g, x0, y0, w, h, step)
+        g.outline(GALENA_EDGE)
+        f.stamp(g)
+        if w > 5:                                     # steel-bright cleavage glints
+            f.put(x0 + 2, y0 + 2, GALENA[0])
+            if i % 2 == 0:
+                f.put(x0 + 1, y0 + 1, SILVER)
+    for xy in ((15, 29), (29, 28), (1, 29)):          # fallen crumbs
+        if xy not in f.px:
+            f.put(xy[0], xy[1], GALENA[3])
+    return f
+
+
+def grit_pile(size, tones, edge, speck, seed):
+    """Crushed ore: one or three coarse heaps with specks of metal."""
+    f = Sprite()
+    for i, (cx, base, rx, h) in enumerate(PILE_HEAPS[size]):
+        g = heap(tones, edge, cx, base, rx, h, seed + i * 7)
+        inside = sorted(xy for xy, c in g.px.items() if c != edge)
+        for k in range(3 + int(rx)):                  # specks scattered over the face
+            x, y = inside[(k * 37 + seed + i * 11) % len(inside)]
+            if g.px.get((x, y + 1), edge) != edge and g.px.get((x, y - 2), edge) != edge:
+                g.put(x, y, speck)
+        f.stamp(g)
+    for x, y, t in ((3, 29, 2), (28, 29, 2), (22, 30, 2), (9, 30, 1)):
+        if (x, y) not in f.px:
+            f.put(x, y, tones[t])
+    return f
+
+
+def slime_pile(size, tones, edge, puddle=150):
+    """Tailings: wider, deeper slumps of slime, one sagging over the next.
+    tones is sheen, lit, mid, shade, deep."""
+    f = Sprite()
+    for i, (cx, base, rx, h) in enumerate(PILE_SLUMPS[size]):
+        g = heap(tones[1:], edge, cx, base, rx, h, 221 + i, smooth=True)
+        top = base - h
+        g.hline(int(cx - rx * 0.6), int(cx - rx * 0.1), top + 1, tones[0])    # wet sheen on the crown
+        g.hline(int(cx - rx * 0.45), int(cx - rx * 0.25), top + 2, tones[0])
+        g.put(int(cx + rx * 0.15), top + 1, tones[0])
+        g.hline(int(cx - rx * 0.2), int(cx + rx * 0.35), top + h // 2 + 1, tones[3])   # sag lines
+        g.hline(int(cx + rx * 0.4), int(cx + rx * 0.65), top + h // 2, tones[3])
+        g.hline(int(cx - rx * 0.75), int(cx - rx * 0.45), base - 1, tones[2])
+        f.stamp(g)
+    for x in range(1, 31):                            # the puddle it drains to
+        if (x, 29) not in f.px and (x, 28) in f.px and x % 4:
+            f.put(x, 29, tones[3] + (puddle,))
+    for xy in ((1, 28), (30, 28), (12, 30), (13, 30), (20, 30)):
+        if xy not in f.px:
+            f.put(xy[0], xy[1], tones[2] + (190,))
+    return f
+
+
+def piles(name, draw):
+    """[(state, frames, delay)] for the _2, _3 and _4 stacks of name."""
+    return [('%s_%d' % (name, size), [draw(size)], 0) for size in (2, 3, 4)]
+
+
 # ----------------------------------------------------------- stamp mill --
 
 STEMS = (7, 12, 17)                # left column of each two-wide stamp stem
@@ -440,7 +555,10 @@ def states():
         ('water_stamp_mill_on', [stamp_mill(i) for i in range(STAMP_FRAMES)], STAMP_DELAY),
         ('buddle', [buddle()], 0),
         ('buddle_working', [buddle(i) for i in range(BUDDLE_FRAMES)], BUDDLE_DELAY),
-    ]
+    ] + (piles('gold_quartz', quartz_pile) + piles('silver_lode', galena_pile)
+         + piles('crushed_gold', lambda n: grit_pile(n, GRIT, GRIT_EDGE, GOLD[0], 201))
+         + piles('crushed_silver', lambda n: grit_pile(n, SLATE, GALENA_EDGE, SILVER, 211))
+         + piles('tailings', lambda n: slime_pile(n, SLIME, SLIME_EDGE)))
 
 
 # --------------------------------------------------------- sheet in/out --
