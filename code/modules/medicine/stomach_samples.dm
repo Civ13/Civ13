@@ -27,7 +27,7 @@
 	if (!istype(T))
 		return null
 	var/obj/effect/decal/cleanable/vomit/V
-	for (var/obj/effect/decal/cleanable/vomit/each in T)
+	for (var/obj/effect/decal/cleanable/vomit/each in storey_contents(T, src))
 		V = each
 	if (!V)
 		return null

@@ -177,7 +177,7 @@ var/global/list/arcane_storm_marks = list()
 	if (!T || !arcane_storm_near(T))
 		return FALSE
 	var/obj/item/stack/material/wood/W = null
-	for (var/obj/item/stack/material/wood/pile in T)
+	for (var/obj/item/stack/material/wood/pile in storey_contents(T, src))
 		if (!pile.arcane_virtue() && pile.amount >= planks)
 			W = pile
 			break
@@ -208,7 +208,7 @@ var/global/list/arcane_storm_marks = list()
 	if (!T || !arcane_storm_near(T) || !arcane_magic_user() || !arcane_knows("omen") || !arcane_gather_ready())
 		return FALSE
 	var/obj/item/stack/ore/glass/G = null
-	for (var/obj/item/stack/ore/glass/pile in T)
+	for (var/obj/item/stack/ore/glass/pile in storey_contents(T, src))
 		if (!pile.arcane_virtue())
 			G = pile
 			break

@@ -359,11 +359,11 @@
 
 // Extra time to climb down over the edge on side direction of T: a shut
 // railing along it is in the way (edge_climbing.dm).
-/// Returns the extra climb delay for crossing a railing at T when moving in direction.
-/proc/railing_climb_delay(turf/T, direction)
+/// Returns the extra climb delay for crossing a railing at T on climber's storey when moving in direction.
+/proc/railing_climb_delay(turf/T, direction, mob/climber)
 	if (!T)
 		return 0
-	for (var/obj/structure/railing/R in T)
+	for (var/obj/structure/railing/R in storey_contents(T, climber))
 		if (!QDELETED(R) && R.dir == direction && R.density)
 			return RAILING_CLIMB_DOWN_EXTRA
 	return 0
@@ -372,20 +372,22 @@
 
 // Why a railing of new_type can't be built along side `facing` of T, or null.
 // facing is a direction, or the builder, whose facing is the side.
-/// Returns the reason a railing of new_type cannot be built at T facing the given way, or null.
-/proc/railing_build_refusal(turf/T, new_type, facing)
+/// Returns the reason a railing of new_type cannot be built on builder's storey of T facing the given way, or null.
+/proc/railing_build_refusal(turf/T, new_type, facing, mob/builder = null)
 	if (!T || !ispath(new_type, /obj/structure/railing))
 		return null
 	var/direction = facing
 	if (ismob(facing))
 		var/mob/M = facing
 		direction = M.dir
+		if (!builder)
+			builder = M
 	if (!(direction in cardinal))
 		return "Face the edge you want the railing along."
-	for (var/obj/structure/railing/R in T)
+	for (var/obj/structure/railing/R in storey_contents(T, builder))
 		if (!QDELETED(R) && R.dir == direction)
 			return "There is already \a [R] along that side."
-	for (var/obj/structure/window/barrier/B in T)
+	for (var/obj/structure/window/barrier/B in storey_contents(T, builder))
 		if (!QDELETED(B) && B.dir == direction && (B.flags & ON_BORDER))
 			return "There is already \a [B] along that side."
 	return null
@@ -398,12 +400,12 @@
 	if (!tile_has_floor(T))
 		to_chat(user, SPAN_WARNING("Stand on a floor to build a railing along its edge."))
 		return FALSE
-	var/refusal = railing_build_refusal(T, railing_type, direction)
+	var/refusal = railing_build_refusal(T, railing_type, direction, user)
 	if (refusal)
 		to_chat(user, SPAN_WARNING(refusal))
 		return FALSE
 	to_chat(user, SPAN_NOTICE("You start laying bricks along the [dir2text(direction)] edge..."))
-	if (!do_after(user, RAILING_BUILT_BRICK_TIME, src) || get_turf(user) != T || !tile_has_floor(T) || railing_build_refusal(T, railing_type, direction))
+	if (!do_after(user, RAILING_BUILT_BRICK_TIME, src) || get_turf(user) != T || !tile_has_floor(T) || railing_build_refusal(T, railing_type, direction, user))
 		return FALSE
 	var/obj/structure/railing/built/R = new railing_type(T)
 	R.set_dir(direction)
@@ -424,7 +426,7 @@
 	var/turf/behind = get_turf(R)
 	if (!(travel & turn(R.dir, 180)) || P.starting == behind)
 		return DIRECTIONAL_COVER_PASS
-	for (var/mob/living/L in behind)
+	for (var/mob/living/L in storey_contents(behind, R))
 		if (L.lying || L.prone)
 			return prob(RAILING_BALUSTRADE_COVER) ? DIRECTIONAL_COVER_BLOCK : DIRECTIONAL_COVER_PASS
 	return DIRECTIONAL_COVER_PASS

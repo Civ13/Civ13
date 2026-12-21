@@ -139,7 +139,7 @@
 			O.anchored = FALSE
 			transporting -= O
 	for (var/turf/T in crash_tiles())
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in storey_contents(T, src))
 			if (seen[AM] || AM.loc != T || !train_platform_carries(AM))
 				continue
 			seen[AM] = TRUE

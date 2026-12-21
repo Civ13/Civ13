@@ -58,13 +58,13 @@
 /obj/structure/wallframe/takes_wall_slot()
 	return TRUE
 
-/// Returns the wall or wall-slot object on turf T, or null.
-/proc/tile_wall_piece(turf/T)
+/// Returns the wall or wall-slot object on turf T on builder's storey (the ground without one), or null.
+/proc/tile_wall_piece(turf/T, mob/builder = null)
 	if (!T)
 		return null
 	if (istype(T, /turf/wall))
 		return T
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents(T, builder))
 		if (O.loc == T && O.takes_wall_slot() && !QDELETED(O))
 			return O
 	return null
@@ -145,9 +145,10 @@
 			return "There is already \a [floor] here. Remove it with a hammer first."
 		return null
 	if (type_is_window_door(new_type))
-		return window_door_build_refusal(T, new_type)
+		return window_door_build_refusal(T, new_type, user)
 	if (type_takes_wall_slot(new_type))
-		var/atom/piece = tile_wall_piece(T)
+		// Covers always stand on the ground storey, whoever lays them.
+		var/atom/piece = tile_wall_piece(T, ispath(new_type, /obj/covers) ? null : user)
 		if (!piece)
 			return null
 		if (ispath(new_type, /obj/structure/simple_door) && wall_piece_is_opening(piece))

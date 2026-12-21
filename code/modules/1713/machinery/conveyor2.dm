@@ -186,7 +186,7 @@ var/list/conveyor_switch_registry = null
 	if(C)
 		C.set_operable(dir, id, 0)
 
-	C = locate() in get_step(src, turn(dir,180))
+	C = storey_locate(/obj/machinery/conveyor, get_step(src, turn(dir,180)), src)
 	if(C)
 		C.set_operable(turn(dir,180), id, 0)
 

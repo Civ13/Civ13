@@ -111,7 +111,7 @@
 		if (B.banner_mount_dir == facing)
 			to_chat(user, SPAN_WARNING("A banner already hangs there."))
 			return
-	if (painting_frame_occupies(T, facing))
+	if (painting_frame_occupies(T, facing, src))
 		to_chat(user, SPAN_WARNING("A frame already hangs there."))
 		return
 	board_mount_dir = facing
