@@ -12,7 +12,7 @@
 // /icon is blended at runtime and nothing is added to the resource cache.
 
 #define TAILORING_MAX_FABRIC 8
-#define TAILORING_MAX_COLOURS 6
+#define TAILORING_MAX_COLOURS 7
 #define TAILORING_BOOK_MAX 20
 #define TAILORING_BOOK_FIELDS list("body", "colors", "pieces", "name", "maker", "author")
 
@@ -78,12 +78,15 @@ var/global/list/tailoring_catalogue = null
 	// order listed (patterns right on the cloth, closures over trim). Each
 	// lists its variants in menu order; the first is the default and null
 	// draws nothing.
-	var/list/sleeves = list("Short" = "tl_sleeve_short", "Long" = "tl_sleeve_long", "None" = null)
-	var/list/necks = list("Plain" = null, "Round collar" = "tl_neck_round", "V neck" = "tl_neck_v", "High collar" = "tl_neck_high")
+	var/list/sleeves = list("Short" = "tl_sleeve_short", "Long" = "tl_sleeve_long", "Ruffled" = "tl_sleeve_ruffled", "None" = null)
+	var/list/necks = list("Plain" = null, "Round collar" = "tl_neck_round", "V neck" = "tl_neck_v", "High collar" = "tl_neck_high", "Neck scarf" = "tl_neck_scarf")
 	var/list/waist = list("None" = null, "Belt" = "tl_belt", "Sash" = "tl_sash")
-	C["made_shirt"] = list("name" = "shirt", "slot" = "under", "art" = "tailoring", "base" = "tl_shirt", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Stripes" = "tl_shirt_stripes", "Checks" = "tl_shirt_checks", "Hem band" = "tl_shirt_hem"), "Sleeves" = sleeves.Copy(), "Neckline" = necks.Copy(), "Legwear" = list("Trousers" = "tl_legs_trousers", "Shorts" = "tl_legs_shorts", "Breeches" = "tl_legs_breeches", "Skirt" = "tl_legs_skirt"), "Waist" = waist.Copy()), "node" = "weaving", "cost" = 2, "covers" = UPPER_TORSO)
-	C["made_tunic"] = list("name" = "knee tunic", "slot" = "under", "art" = "tailoring", "base" = "tl_tunic", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Stripes" = "tl_tunic_stripes", "Checks" = "tl_tunic_checks", "Hem band" = "tl_tunic_hem"), "Sleeves" = sleeves.Copy(), "Neckline" = necks.Copy(), "Waist" = waist.Copy()), "node" = "weaving", "cost" = 3, "covers" = UPPER_TORSO|LOWER_TORSO)
-	C["made_gown"] = list("name" = "gown", "slot" = "under", "art" = "tailoring", "base" = "tl_gown", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Stripes" = "tl_gown_stripes", "Checks" = "tl_gown_checks", "Hem band" = "tl_gown_hem"), "Sleeves" = sleeves.Copy(), "Neckline" = necks.Copy(), "Waist" = waist.Copy()), "node" = "classical_dress", "cost" = 4, "covers" = UPPER_TORSO|LOWER_TORSO|LEGS)
+	// Sleeve trim comes last so designs saved before it keep their order. Each
+	// trim only shows on the sleeve it is sewn to (tailoring_piece_needs).
+	var/list/sleeve_trim = list("None" = null, "Cuffs" = "tl_cuff_band", "Ruffle edging" = "tl_sleeve_ruffle_edging")
+	C["made_shirt"] = list("name" = "shirt", "slot" = "under", "art" = "tailoring", "base" = "tl_shirt", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Stripes" = "tl_shirt_stripes", "Checks" = "tl_shirt_checks", "Hem band" = "tl_shirt_hem"), "Sleeves" = sleeves.Copy(), "Neckline" = necks.Copy(), "Legwear" = list("Trousers" = "tl_legs_trousers", "Shorts" = "tl_legs_shorts", "Breeches" = "tl_legs_breeches", "Skirt" = "tl_legs_skirt"), "Waist" = waist.Copy(), "Sleeve trim" = sleeve_trim.Copy()), "node" = "weaving", "cost" = 2, "covers" = UPPER_TORSO)
+	C["made_tunic"] = list("name" = "knee tunic", "slot" = "under", "art" = "tailoring", "base" = "tl_tunic", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Stripes" = "tl_tunic_stripes", "Checks" = "tl_tunic_checks", "Hem band" = "tl_tunic_hem"), "Sleeves" = sleeves.Copy(), "Neckline" = necks.Copy(), "Waist" = waist.Copy(), "Sleeve trim" = sleeve_trim.Copy()), "node" = "weaving", "cost" = 3, "covers" = UPPER_TORSO|LOWER_TORSO)
+	C["made_gown"] = list("name" = "gown", "slot" = "under", "art" = "tailoring", "base" = "tl_gown", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Stripes" = "tl_gown_stripes", "Checks" = "tl_gown_checks", "Hem band" = "tl_gown_hem"), "Sleeves" = sleeves.Copy(), "Neckline" = necks.Copy(), "Waist" = waist.Copy(), "Sleeve trim" = sleeve_trim.Copy()), "node" = "classical_dress", "cost" = 4, "covers" = UPPER_TORSO|LOWER_TORSO|LEGS)
 	var/list/coat_sleeves = list("Long" = "tl_coat_sleeve_long", "Cuffed" = "tl_coat_sleeve_cuffed", "None" = null)
 	var/list/collars = list("None" = null, "Stand collar" = "tl_collar_stand", "Lapels" = "tl_collar_lapels", "Fur collar" = "tl_collar_fur")
 	var/list/closures = list("None" = null, "Buttons" = "tl_buttons_single", "Double buttons" = "tl_buttons_double", "Toggles" = "tl_toggles")
@@ -128,6 +131,10 @@ var/global/list/tailoring_piece_info = tailoring_piece_info_table()
 /proc/tailoring_piece_info_table()
 	return list(
 	"tl_sleeve_long" = list("weaving", 1, ARMS),
+	"tl_sleeve_ruffled" = list("tailoring", 2, ARMS),
+	"tl_sleeve_ruffle_edging" = list("tailoring", 0, 0),
+	"tl_cuff_band" = list("tailoring", 0, 0),
+	"tl_neck_scarf" = list("classical_dress", 0, 0),
 	"tl_neck_v" = list("tailoring", 0, 0),
 	"tl_neck_high" = list("fine_garments", 0, 0),
 	"tl_legs_trousers" = list("weaving", 2, LOWER_TORSO|LEGS),
@@ -175,14 +182,32 @@ var/global/list/tailoring_piece_info = tailoring_piece_info_table()
 // arrows, and a tone multiplied into every dye (wool takes colour darker, and
 // leather shows its own tan through every dye). Leather is for gloves,
 // footwear and belts only, whose warmth and protection come from the item.
+// Silk has a sheen: a pale streak drawn over the cloth (tailoring_sheen_state).
 var/global/list/tailoring_fabrics = tailoring_fabrics_table()
 /proc/tailoring_fabrics_table()
 	return list(
 	"cloth" = list("stack" = /obj/item/stack/material/cloth, "name" = "linen", "under_cold" = 240, "suit_cold" = 225, "padding" = 0, "tone" = "#ffffff"),
 	"woolcloth" = list("stack" = /obj/item/stack/material/woolcloth, "name" = "wool", "under_cold" = 225, "suit_cold" = COAT_MIN_COLD_PROTECTION_TEMPERATURE, "padding" = 5, "tone" = "#e6dccb"),
+	"silk" = list("stack" = /obj/item/stack/material/silk, "name" = "silk", "under_cold" = 240, "suit_cold" = 225, "padding" = 0, "tone" = "#ffffff", "sheen" = TRUE),
 	"leather" = list("stack" = /obj/item/stack/material/leather, "name" = "leather", "under_cold" = 240, "suit_cold" = 225, "padding" = 0, "tone" = "#cfa97c"))
 
-#define TAILORING_WOVEN list("cloth", "woolcloth")
+#define TAILORING_WOVEN list("cloth", "woolcloth", "silk")
+// Pieces with a sheen state ("[state]_sheen") in the tailoring art.
+#define TAILORING_SHEEN_PIECES "|tl_shirt|tl_tunic|tl_gown|tl_jacket|tl_coat|tl_cloak|tl_sleeve_long|tl_sleeve_ruffled|tl_coat_sleeve_long|tl_coat_sleeve_cuffed|"
+#define TAILORING_SHEEN_ALPHA 120
+
+/// Returns the sheen state drawn over this piece on a shiny fabric, or null.
+/proc/tailoring_sheen_state(state)
+	return (istext(state) && findtext(TAILORING_SHEEN_PIECES, "|[state]|")) ? "[state]_sheen" : null
+
+/// Returns the piece state this piece is sewn to and cannot show without, or null.
+/proc/tailoring_piece_needs(state)
+	switch (state)
+		if ("tl_cuff_band")
+			return "tl_sleeve_long"
+		if ("tl_sleeve_ruffle_edging")
+			return "tl_sleeve_ruffled"
+	return null
 
 // Whether a body can be made of this material.
 /proc/tailoring_body_fits(body_id, fabric_kind)
@@ -306,6 +331,11 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	for (var/label in options)
 		var/list/variants = options[label]
 		states += variants[chosen[label]]
+	// A trim without its sleeve is not there: it draws nothing and costs nothing.
+	for (var/i = 1, i <= states.len, i++)
+		var/needs = tailoring_piece_needs(states[i])
+		if (needs && !(needs in states))
+			states[i] = null
 	return states
 
 /proc/tailoring_piece_node(state)
@@ -485,6 +515,11 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	var/image/main = image(icon = art, icon_state = (!worn && body["item_base"]) ? body["item_base"] : body["base"])
 	main.color = colors[1]
 	layers += main
+	var/shiny = fabric["sheen"] && body["art"] == "tailoring"
+	if (shiny && tailoring_sheen_state(body["base"]))
+		var/image/gloss = image(icon = art, icon_state = tailoring_sheen_state(body["base"]))
+		gloss.alpha = TAILORING_SHEEN_ALPHA
+		layers += gloss
 	var/list/panels = body["panels"]
 	var/index = 1
 	for (var/label in panels)
@@ -498,6 +533,10 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 		var/image/piece = image(icon = art, icon_state = state)
 		piece.color = colors[index]
 		layers += piece
+		if (shiny && tailoring_sheen_state(state))
+			var/image/gloss = image(icon = art, icon_state = tailoring_sheen_state(state))
+			gloss.alpha = TAILORING_SHEEN_ALPHA
+			layers += gloss
 	var/list/fixed = body["fixed"]
 	for (var/state in fixed)
 		layers += image(icon = art, icon_state = state)
@@ -509,6 +548,8 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 /proc/tailoring_picker_icon(body_id, colors_text, pieces_text = null, fabric_kind = null)
 	var/list/stack = list()
 	for (var/image/layer in tailoring_layers(body_id, colors_text, TRUE, pieces_text, fabric_kind))
+		if (layer.alpha < 255) // The picker stacks solid layers only; sheen shows in the live preview.
+			continue
 		stack += list(list(layer.icon, layer.icon_state, layer.color))
 	return stack.len ? picker_layers(stack) : null
 
@@ -880,7 +921,7 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 
 /obj/item/tailoring_project
 	name = "tailoring project"
-	desc = "Fabric or leather set aside for one garment. Use it in hand to choose what to make and colour each piece, then cut and sew it. Add more sheets of the same material to it for larger garments. Cloth and woolcloth make clothes and hats; leather makes gloves, footwear and belts. Cutting locks the design. While uncut, hold it in one hand and use a finished bag, quiver or bandolier on it to restyle that, or finished tailored clothing to make a minor alteration, for one sheet."
+	desc = "Fabric or leather set aside for one garment. Use it in hand to choose what to make and colour each piece, then cut and sew it. Add more sheets of the same material to it for larger garments. Cloth, woolcloth and silk make clothes and hats; leather makes gloves, footwear and belts. Cutting locks the design. While uncut, hold it in one hand and use a finished bag, quiver or bandolier on it to restyle that, or finished tailored clothing to make a minor alteration, for one sheet."
 	icon = 'icons/obj/materials.dmi'
 	icon_state = "sheet-cloth"
 	w_class = ITEM_SIZE_NORMAL
@@ -1022,7 +1063,7 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 					garments += list(picker_option(known_body["name"], "Worn as [tailoring_slot_name(known_body)]. [pieces.len > 1 ? "[pieces.len] pieces to colour." : "One colour."]",
 						tailoring_picker_icon(known[known_label], fitted, null, fabric_kind),
 						fabric < known_body["cost"] ? list("[known_body["cost"]] [material["name"]] sheet\s", "Project holds only [fabric]") : list("[known_body["cost"]] [material["name"]] sheet\s"), null, known_label))
-				var/selected = pick_option(user, "Choose what to make from [material["name"]]. Cloth and woolcloth make clothes and hats; leather makes gloves, footwear and belts. The list grows as you learn more tailoring.", "Garment", garments, design_body ? tailoring_known_label(known, design_body) : null)
+				var/selected = pick_option(user, "Choose what to make from [material["name"]]. Cloth, woolcloth and silk make clothes and hats; leather makes gloves, footwear and belts. The list grows as you learn more tailoring.", "Garment", garments, design_body ? tailoring_known_label(known, design_body) : null)
 				if (actor_ready(user, site, save_epoch) && stage == 0 && (selected in known) && tailoring_body_allowed(user, known[selected]) && tailoring_body_fits(known[selected], fabric_kind))
 					design_body = known[selected]
 					design_colors = jointext(tailoring_colors(design_body, design_colors), "|")
@@ -1103,9 +1144,13 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	var/label = menu[picked]
 	var/list/variants = options[label]
 	var/list/known = list()
+	var/list/states_now = tailoring_piece_states(design_body, design_pieces)
 	for (var/variant in variants)
 		var/state = variants[variant]
 		if (!tailoring_variant_allowed(user, body, state))
+			continue
+		var/needs = tailoring_piece_needs(state)
+		if (needs && !(needs in states_now))
 			continue
 		var/list/info = state ? tailoring_piece_info[state] : null
 		known[info && info[2] ? "[variant] (+[info[2]] fabric)" : variant] = variant
@@ -1812,5 +1857,7 @@ var/global/datum/tailoring_admin_panel/tailoring_admin = new
 
 #undef TAILORING_ANY_DYE_NODE
 #undef TAILORING_WOVEN
+#undef TAILORING_SHEEN_PIECES
+#undef TAILORING_SHEEN_ALPHA
 #undef TAILORING_MAX_FABRIC
 #undef TAILORING_MAX_COLOURS
