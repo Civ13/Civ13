@@ -111,7 +111,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(docks.len == 1, "escape docks: [docks.len]")
 		var/obj/structure/escape_dock/dock = docks[1]
 		var/list/dock_turfs = dock.dock_turfs()
-		require(dock_turfs.len == 40, "dock tiles: [dock_turfs.len]")
+		require(dock_turfs.len == 56, "dock tiles: [dock_turfs.len]")
 		var/list/doors = world_escape_doors()
 		require(doors.len >= 2, "escape dock doors: [doors.len]")
 		var/consoles = 0

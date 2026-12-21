@@ -22,6 +22,7 @@ ROOM_AREA = "/area/caribbean/roofed"
 HULL = "/turf/wall/sub_bulkhead/hull/reinforced"
 BULK = "/turf/wall/sub_bulkhead/hull"
 SHIELD = "/turf/wall/sub_bulkhead/sub_shielding"
+SHUTTLE_HULL = SHIELD  # the station shuttle's own plating, lighter than the station's shell
 
 # ---------------------------------------------------------------- palette: floors
 FLOORS = {
@@ -265,7 +266,15 @@ P = {
     "camera": S + "security_camera{pixel_y = 24}", "seccams": S + "camera_console", "secrecords": S + "security_records",
     "stunbaton": "/obj/item/weapon/melee/stunbaton",
     "edoor": S + "simple_door/key_door/anyone/doubledoor/steel/store_door{escape_dock = 1}",
-    "escdock": "/obj/structure/escape_dock{width = 11; height = 10}", "shuttlebox": "/obj/structure/escape_dock{width = 5; height = 8}", "shuttlehull": "/obj/structure/station_shuttle_hull{west = 1; south = 1; width = 7; height = 10}", "commsc": S + "comms_console",
+    "escdock": "/obj/structure/escape_dock{width = 11; height = 10}",
+        # The station shuttle (deck3.SHUTTLE): her cabin box, her hull box (the whole
+    # craft, engines and jets included) and the fittings only she carries.
+    "shuttlebox": "/obj/structure/escape_dock{width = 7; height = 8}",
+    "shuttlehull": "/obj/structure/station_shuttle_hull{west = 1; south = 4; width = 9; height = 16}",
+    "flightc": _n(S + "station_prop/attitude", "flight console"), "navc": _n(S + "station_prop/radar", "approach radar"),
+    "engine": S + 'rocket_section{piece = "V"; icon_state = "section_v"; anchored = 1}',
+    "briefcase": I + "weapon/storage/briefcase", "satchel": I + "weapon/storage/backpack/satchel", "backpack": I + "weapon/storage/backpack",
+    "commsc": S + "comms_console",
     "jl": "/obj/effect/landmark{name = \"JoinLateStation\"}", "meta": "/obj/map_metadata/station_crew", "wdoor": S + "simple_door/key_door/anyone/fire_door/steel/watertight",
     "window": S + "window/clean/reinforced/metal{dir = 5}", "bankglass": S + "window/clean/reinforced/bank_glass",
     "rail": S + "railing/built/steel_pipe", "grail": S + "railing/built/glass", "grille": S + "grille",
@@ -303,7 +312,7 @@ WALKABLE = {
     "folder_r", "folder_y", "book", "whiskey", "wine", "gin", "vodka", "rum", "cognac", "glass", "mug", "beermug",
     "shaker", "teapot", "beaker", "lbeaker", "bucket", "fireext", "box", "donuts", "plate", "bowl", "tray_i",
 }
-WALKABLE |= {"medbed", "jl", "escdock", "shuttlebox", "shuttlehull"} | {k for k in P if k.startswith(("s_", "paint", "poster", "flag_", "logo_", "edge_"))} | {"menu"}
+WALKABLE |= {"medbed", "jl", "escdock", "shuttlebox", "shuttlehull", "briefcase", "satchel", "backpack"} | {k for k in P if k.startswith(("s_", "paint", "poster", "flag_", "logo_", "edge_"))} | {"menu"}
 # Markings that do not count as furnishing in the bare-floor figure.
 MARKS_ONLY = {"light", "bulb", "redbulb", "cable", "cable_v", "hvcable", "dirt", "cobweb", "cobweb2", "jl", "escdock", "shuttlebox", "shuttlehull"} | {k for k in P if k.startswith("edge_")}
 
@@ -330,7 +339,7 @@ class Tmpl:
     """One room: ASCII rows (top to bottom, walls included) plus its legend and floors."""
 
     def __init__(self, name, art, floor="steel", f2=None, f3=None, L=None, chair="ochair", table="table",
-                 door="door", sign=None, rugs=(), names=None, label=True, top="pc", wall=None, hall=False):
+                 door="door", sign=None, rugs=(), names=None, label=True, top="pc", wall=None, hall=False, shell=None):
         rows = art.split("\n")
         if rows and rows[0] == "":
             rows = rows[1:]
@@ -348,6 +357,7 @@ class Tmpl:
         self.legend.update(L or {})
         self.chair, self.table, self.door, self.sign, self.top = chair, table, door, sign, top
         self.rugs, self.names, self.label, self.wall, self.hall = rugs, names or {}, label, wall, hall
+        self.shell = shell  # a wall type for the whole outline, outer walls too (a craft with a hull of its own)
 
 
 class Placed:
@@ -361,6 +371,7 @@ class Level:
         self.z, self.short, self.title, self.slug, self.deck = z, short, title, slug, deck
         self.kind, self.turf, self.area, self.objs = {}, {}, {}, {}
         self.bare_ok, self.walltype, self.exterior = {}, {}, set()
+        self.shell, self.mounts = {}, {}
         self.rooms, self.notes, self.airlocks, self.warnings = [], [], [], []
         self.halls, self.seeds, self.out, self.soft = [], [], {}, set()
         self.vend_i = self.item_i = 0
@@ -415,6 +426,8 @@ class Level:
                 old = self.kind.get((X, Y))
                 spec = self._spec(t, ch, rug.get((c, r)))
                 kind = spec[0]
+                if t.shell and kind in ("wall", "window"):
+                    self.shell[X, Y] = t.shell
                 if kind == "wall":
                     if old in ("door", "window"):
                         continue
@@ -547,10 +560,14 @@ class Level:
             raise SystemExit(f"z{self.z} put {key} at {x},{y}: not floor")
         self.objs[x, y].append(self._obj(key, d))
 
-    def outside(self, x, y, key, d=None):
+    def outside(self, x, y, key, d=None, mount=None):
+        """An object out in vacuum. mount names a floor for it to stand on (an open
+        grating frame off the hull); folded, that floor is the look of its rooftop piece."""
         if self.kind.get((x, y)) is not None:
             raise SystemExit(f"z{self.z} outside object {key} at {x},{y} is not in vacuum")
         self.out.setdefault((x, y), []).append(self._obj(key, d))
+        if mount:
+            self.mounts[x, y] = FLOORS[mount]
 
     # -- queries
     def blocked(self, x, y):
@@ -655,7 +672,7 @@ class Level:
             if k != "wall":
                 continue
             outer = any(vac(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
-            self.turf[x, y] = HULL if outer else (self.walltype.get((x, y)) or BULK)
+            self.turf[x, y] = self.shell.get((x, y)) or (HULL if outer else (self.walltype.get((x, y)) or BULK))
             self.area[x, y] = self.structure
         # 5. named sub-areas
         for (sx, sy, area, name) in self.seeds:
@@ -819,7 +836,7 @@ class Level:
         k = self.kind.get((x, y))
         if k is None:
             objs = self.out.get((x, y), [])
-            return ",".join([_fmt(o) for o in objs] + [SPACE, SPACE_AREA])
+            return ",".join([_fmt(o) for o in objs] + [self.mounts.get((x, y), SPACE), SPACE_AREA])
         objs = [_fmt(o, self.z - 1) for o in self.objs.get((x, y), []) if o[0] != "_"]
         if (x, y) in self.room_marks:
             objs.append(f'{ROOM_MARK}{{room_name = "{self.room_marks[x, y]}"; room_storey = {self.z - 1}}}')

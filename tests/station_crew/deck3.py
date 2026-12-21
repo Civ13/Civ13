@@ -1,5 +1,5 @@
 """Deck 3 - Command and crew: bridge, captain, crew cabins, recreation, escape pods and shuttle dock."""
-from station_kit import LINKS, START, TUBE_E, TUBE_W, Level, Tmpl, deck_skeleton, dress_halls, outrigger, flip, mirror, tube
+from station_kit import SHUTTLE_HULL, LINKS, START, TUBE_E, TUBE_W, Level, Tmpl, deck_skeleton, dress_halls, outrigger, flip, mirror, tube
 
 # ---------------------------------------------------------------- centre: bridge
 BRIDGE = Tmpl("Bridge", """
@@ -380,23 +380,53 @@ G..e.e.!!!..##
 """, floor="steel", door="gdoor",
     L={"G": "door=gdoor", "Z": "bin", "X": "door=edoor", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg"})
 
-# The station shuttle, docked against the east side of the dock: a hull of its
-# own (code/modules/station_shift/station_shuttle.dm) that flies out to a
-# holding point in open space and back. Newcomers ride in on it and leavers
-# ride out. Its two hatches meet the dock's two east doors.
+# The station shuttle, docked port side to the east of the dock: a craft with a
+# hull of its own (code/modules/station_shift/station_shuttle.dm) that flies
+# out to a holding point in open space and back. Newcomers ride in on it and
+# leavers ride out. Nose north: a stepped nose with the flight deck behind the
+# windscreen, the passenger cabin amidships (seats facing forward either side
+# of a carpeted aisle, luggage racks along the walls, emergency gear aft) and
+# the engine bay astern. Her two port hatches meet the dock's two east doors.
+# The engines and jet clusters outside are laid in shuttle_exterior(); her
+# hull box (station_kit "shuttlehull") is the box around all of it.
 SHUTTLE = Tmpl("Station Shuttle", """
-#######
-H..e.s#
-#o.e.e#
-#o.e.e#
-#o.e.c#
-#o.e.u#
-#o.e.e#
-#o.e.e#
-HZ.e.s#
-#######
-""", floor="steel", door="gdoor", rugs=[("blue", 1, 1, 2, 8)],
-    L={"H": "door=edoor", "Z": "shuttlebox,shuttlehull,jl", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg", "o": "jl"})
+   ===
+  =RFC=
+ #d<p>x#
+#EUBDBUA#
+H!n.c..w#
+#a^^o^^b=
+Iy^^o^^y#
+#b^^o^^a=
+#y^^o^^y#
+#a^^o^^b=
+#um.o.ks#
+H*..c..i#
+#XUBDBUY#
+ #T`q`g#
+ ###M###
+""", floor="white", door="gdoor", chair="bchair", shell=SHUTTLE_HULL,
+    names={"p": "Shuttle Flight Deck", "q": "Shuttle Engine Bay", "n": "Station Shuttle"},
+    L={"H": "door=edoor", "D": "door=hdoor", "U": "@", "B": "@,light",
+       "E": "@,ext", "A": "@,aid", "I": "@,speaker", "X": "@,s_exit", "Y": "@,info",
+       "!": "hatch", "*": "hatch,shuttlebox,shuttlehull,jl", "o": "~blue,jl", "c": "~blue",
+       "n": "", "p": "~dark", "<": "~dark,cmd:1", ">": "~dark,cmd:1", "d": "~dark,suitlocker", "x": "~dark,rack,firstaid",
+       "R": "~dark,navc", "F": "~dark,flightc", "C": "~dark,radioc",
+       "a": "rack,briefcase", "b": "rack,satchel", "y": "shelf,backpack",
+       "u": "v_emerg", "m": "rack,firstaid", "k": "rack,rtoolbox", "s": "suitlocker",
+       "q": "~hab", "`": "~hab,tech", "T": "~hab,o2tank", "g": "~hab,fuelcell", "M": "@,a11"})
+
+
+def shuttle_exterior(L, x, ytop):
+    """Her engines under the stern, a jet cluster off each quarter and two solar fins aft, on grating frames in open space inside her hull box."""
+    stern = ytop - SHUTTLE.h
+    for dx in (2, 4, 6):
+        L.outside(x + dx, stern, "engine", mount="hab")
+    for dx, dy in ((1, 1), (7, 1), (0, 13), (8, 13)):
+        L.outside(x + dx, ytop - dy, "rcs", mount="hab")
+    for dx in (0, 8):
+        L.outside(x + dx, ytop - 14, "solarwing", mount="hab")
+
 
 ESC_LOUNGE = Tmpl("Departure Lounge", """
 ##############
@@ -436,7 +466,8 @@ def build():
     L.strip(20, 61, "E", [EVA_PREP, DOCK_OFFICE], end=50)
     L.strip(20, 50, "E", [TUBE_W, POD_BAY], end=37)
     L.strip(108, 61, "W", [SHUTTLE_DOCK], end=50)
-    L.stamp(SHUTTLE, 122, 60)
+    L.stamp(SHUTTLE, 122, 63)
+    shuttle_exterior(L, 122, 63)
     L.strip(108, 50, "W", [TUBE_E, ESC_LOUNGE, ESC_SUPPLY], end=37)
     for (x, y, name) in L.airlocks:
         if name == "Escape pod":
