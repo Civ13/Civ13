@@ -51,6 +51,22 @@ The station is a set of sealed rooms in open space. Each room keeps its own air.
 | Blue | A known threat is aboard. Security may search people and rooms. | Any head |
 | Red | An emergency. Stay in your department unless told otherwise; security may use force. | The Captain |
 
+## Station goal and hazards
+
+Each shift starts with a station goal, announced to everyone and scored in the end of shift report. It is one of:
+
+- ship a number of semiconductor or gem crystals home on the freighter (each pays extra),
+- reach research tier 2,
+- end the shift with 6,000 credits in the budget.
+
+Every eight to fifteen minutes something goes wrong:
+
+| Hazard | Warning | What to do |
+| --- | --- | --- |
+| Debris | One minute, naming the deck | Suit up and keep out of the outer rooms. Point defences may shoot it down. On Deck 1 a hit leaves a girder in the hull: plate it back into a wall. On the upper decks it knocks the wall out: build a new one. |
+| Power surge | None | A few cable runs burn through and breakers trip. Engineering rewires the cables and resets the breakers. |
+| Radiation storm | One minute | Go down into a maintenance level, which is shielded, or wear a pressure suit, until the storm passes three minutes later. |
+
 ## The end of the shift
 
 The shift ends when the escape shuttle leaves.
@@ -65,3 +81,12 @@ After it leaves, everyone sees the end of shift report: who escaped, who was lef
 ## Traitors
 
 A few minutes into the shift, about one crew member in six may be made a traitor. Security and the Captain never are. A traitor gets goals such as killing someone or stealing something, and has to escape on the shuttle. Traitors know a few code phrases that other agents also know. Everything a traitor needs is in their notes.
+
+## Extended Station
+
+The Extended Station is the same station with no traitors and no end of shift.
+
+- When you join a department, its head hires you into a post at the department console. If the department has no head aboard, the Head of Personnel hires you, then the Captain. Only when nobody aboard can hire you does the duty roster give you your first choice.
+- Nobody calls the shuttle. A scheduled shuttle docks at the Escape Shuttle Dock every half hour and waits three minutes with the doors open.
+- To leave the station, board the shuttle. Everyone inside the dock when it leaves goes with it and returns to the lobby.
+- Station hazards still happen, and the station still has a goal.

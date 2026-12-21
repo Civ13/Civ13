@@ -45,6 +45,7 @@
 /obj/map_metadata/station_crew/proc/start_shift()
 	shift_started = TRUE
 	station_shift_start()
+	station_events_start()
 	addtimer(CALLBACK(src, PROC_REF(pick_traitors)), STATION_CREW_TRAITOR_DELAY)
 	to_chat(world, "<font size=3>The shift has begun. Report to your department.</font>")
 
@@ -59,9 +60,45 @@
 			count++
 	return traitor_pick(traitor_count_for(count), TRUE)
 
+// Maintenance A and B (storeys 1 and 3) lie between the decks, out of a radiation storm.
+/obj/map_metadata/station_crew/station_storm_shelter(storey)
+	return storey == 1 || storey == 3
+
 /obj/map_metadata/station_crew/update_win_condition()
 	var/datum/station_shift/S = station_shift()
 	return S && S.shuttle == "gone"
+
+// ---------------------------------------------------------------- Extended
+
+// The Extended station: the same station with no antagonists and no end. A
+// scheduled shuttle docks every half hour and takes away anyone leaving, and
+// posts are hired by department heads (the Head of Personnel, then the
+// Captain, for departments without one aboard). Selected by name
+// (station_extended, a copy of the station map with this metadata).
+/obj/map_metadata/station_crew/extended
+	ID = MAP_STATION_EXTENDED
+	title = "Extended Station"
+	description = "Live and work aboard a space station with no shift end and no traitors: get hired into a department, keep the station running, and leave on the scheduled shuttle when you are done."
+	gamemode = "Extended Station"
+	battle_name = "Extended Station"
+
+/obj/map_metadata/station_crew/extended/New()
+	..()
+	var/datum/crew_roster/R = crew_roster()
+	if (R)
+		R.hire_only = TRUE
+
+/obj/map_metadata/station_crew/extended/start_shift()
+	shift_started = TRUE
+	station_shift_start(TRUE)
+	station_events_start()
+	to_chat(world, "<font size=3>The station is open. Report to your department to be hired.</font>")
+
+/obj/map_metadata/station_crew/extended/pick_traitors()
+	return list()
+
+/obj/map_metadata/station_crew/extended/update_win_condition()
+	return FALSE
 
 // ---------------------------------------------------------------- jobs
 
@@ -88,7 +125,7 @@
 	return TRUE
 
 /datum/job/civilian/crew_round/station/captain
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Captain"
 	department_id = "command"
 	head = TRUE
@@ -96,14 +133,14 @@
 	uniform = /obj/item/clothing/under/generic_officer
 
 /datum/job/civilian/crew_round/station/command
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Command crew"
 	department_id = "command"
 	max_positions = 4
 	uniform = /obj/item/clothing/under/generic_officer
 
 /datum/job/civilian/crew_round/station/hop
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Head of Personnel"
 	department_id = "service"
 	head = TRUE
@@ -111,13 +148,13 @@
 	uniform = /obj/item/clothing/under/bartender
 
 /datum/job/civilian/crew_round/station/service
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Service crew"
 	department_id = "service"
 	uniform = /obj/item/clothing/under/bartender
 
 /datum/job/civilian/crew_round/station/hos
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Head of Security"
 	department_id = "security"
 	head = TRUE
@@ -126,7 +163,7 @@
 	shoes = /obj/item/clothing/shoes/combat
 
 /datum/job/civilian/crew_round/station/security
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Security crew"
 	department_id = "security"
 	max_positions = 6
@@ -134,19 +171,19 @@
 	shoes = /obj/item/clothing/shoes/combat
 
 /datum/job/civilian/crew_round/station/ce
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Chief Engineer"
 	department_id = "engineering"
 	head = TRUE
 	max_positions = 1
 
 /datum/job/civilian/crew_round/station/engineering
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Engineering crew"
 	department_id = "engineering"
 
 /datum/job/civilian/crew_round/station/cmo
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Chief Medical Officer"
 	department_id = "medical"
 	head = TRUE
@@ -154,13 +191,13 @@
 	uniform = /obj/item/clothing/under/doctor
 
 /datum/job/civilian/crew_round/station/medical
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Medical crew"
 	department_id = "medical"
 	uniform = /obj/item/clothing/under/scrubs/blue
 
 /datum/job/civilian/crew_round/station/rd
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Research Director"
 	department_id = "science"
 	head = TRUE
@@ -168,20 +205,20 @@
 	uniform = /obj/item/clothing/under/cleansuit
 
 /datum/job/civilian/crew_round/station/science
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Science crew"
 	department_id = "science"
 	uniform = /obj/item/clothing/under/cleansuit
 
 /datum/job/civilian/crew_round/station/qm
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Quartermaster"
 	department_id = "supply"
 	head = TRUE
 	max_positions = 1
 
 /datum/job/civilian/crew_round/station/supply
-	allowed_maps = list(MAP_STATION_CREW)
+	allowed_maps = list(MAP_STATION_CREW, MAP_STATION_EXTENDED)
 	title = "Supply crew"
 	department_id = "supply"
 

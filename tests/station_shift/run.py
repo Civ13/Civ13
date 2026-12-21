@@ -25,6 +25,10 @@ CONTROLS = {
                        'FAIL: the living inside the dock escape, the dead and those outside do not'),
     'open-dock': (SHIFT, '\tif (!escape_dock || state)\n\t\treturn FALSE\n\tvar/datum/station_shift/S = station_shift()\n', '\treturn FALSE\n\tvar/datum/station_shift/S = station_shift()\n',
                   'FAIL: dock doors stay shut until the shuttle docks'),
+    'nobody-leaves': (SHIFT, '\t\tR?.leave(H.mind)\n\t\tstation_leave_round(H)\n', '\t\tR?.leave(null)\n',
+                      'FAIL: those aboard leave the station, the rest stay'),
+    'roster-ignores-hiring': ('code/modules/crew_round/crew_roster.dm', '\tif (hire_only && deciding_member(target.department))\n', '\tif (FALSE)\n',
+                              'FAIL: with a head aboard who can hire, nobody is handed a post'),
 }
 
 

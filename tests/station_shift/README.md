@@ -18,3 +18,7 @@ world with the Station Crew departments. It checks
 
 Negative controls: `always-recall`, `nobody-escapes` and `open-dock` must each
 fail their own check.
+
+Extended shifts (`station_shift_start(TRUE)`): the scheduled shuttle is due in half an hour, calls and recalls are refused, those aboard when it leaves go off the station and the roster while others stay, the next shuttle is sent and the round goes on; a hire-only roster hands out no post while someone aboard can hire and does once nobody can. Controls `nobody-leaves` and `roster-ignores-hiring` fail those checks.
+
+Full boot of the Extended map: `python3 tests/station_crew/native_probe.py --byond-bin <bin> --output <empty dir> --extended`.

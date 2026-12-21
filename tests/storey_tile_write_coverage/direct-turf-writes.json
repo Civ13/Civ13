@@ -1360,6 +1360,14 @@
       "count": 1,
       "class": "physical-terrain",
       "why": "Hull construction rebuilds the physical ground tile (vacuum, lattice, plating, girder, wall); the attackby paths refuse a user on a nonzero storey (hull_on_ground), verified by tests/hull_construction/run.py."
+    },
+    {
+      "path": "code/modules/station_events/station_events.dm",
+      "scope": "/proc/station_hull_hole",
+      "source": "T = T.ChangeTurf(/turf/floor/plating, FALSE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Debris holes a ground-storey hull wall turf to plating with a girder; storey hull spots are loft wall pieces removed with qdel instead, verified by tests/station_events/run.py."
     }
   ]
 }
