@@ -724,25 +724,29 @@ var/global/list/loft_treads = null
 /mob/living/human/proc/loft_wall_sight_update()
 	rock_storey_sight_update() // storey_rock_sight.dm: the dark of a rock storey
 	var/list/hidden = null
-	var/turf/here = get_turf(src)
-	if (client && loft_floor && !QDELETED(loft_floor) && here)
+	// Through a camera, a drone or someone else's eyes, only the walls round a person watched hide anything (storey_remote_sight.dm).
+	var/atom/movable/watched = storey_remote_eye()
+	var/mob/living/human/seer = watched ? (ishuman(watched) ? watched : null) : src
+	var/obj/structure/loft/seer_floor = seer ? seer.loft_floor : null
+	var/turf/here = get_turf(seer)
+	if (client && seer_floor && !QDELETED(seer_floor) && here)
 		// No walls anywhere: nothing to hide, and nothing to work out (under the floorboards the slats still limit sight).
 		if (!length(loft_wall_pieces))
-			if (isnull(loft_floor.peek_sight) && !loft_floor.earth_bound)
+			if (isnull(seer_floor.peek_sight) && !seer_floor.earth_bound)
 				loft_wall_sight_clear()
 				return
 		// As far as they look: through a scope, past the edge of their own screen.
 		var/list/half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
 		// Same place, storey, view and walls as last time: the blanks still stand.
-		var/key = "[here.x],[here.y],[here.z],[loft_floor.storey],[half[1]]x[half[2]],[loft_wall_epoch]"
+		var/key = "[here.x],[here.y],[here.z],[seer_floor.storey],[half[1]]x[half[2]],[loft_wall_epoch]"
 		// In the rock, digs near count instead of the world's walls (storey_rock_index.dm).
-		if (loft_floor.earth_bound && rock_storey(loft_floor.storey))
+		if (seer_floor.earth_bound && rock_storey(seer_floor.storey))
 			key += ",[rock_sight_epochs_text(here.z, here.x - half[1], here.x + half[1], here.y - half[2], here.y + half[2])]"
 		if (key == loft_wall_key && world.time < loft_wall_keyed_at + LOFT_WALL_SIGHT_REFRESH)
 			return
 		loft_wall_key = key
 		loft_wall_keyed_at = world.time
-		hidden = loft_walls_hidden_turfs(half[1], half[2])
+		hidden = seer.loft_walls_hidden_turfs(half[1], half[2])
 	if (!hidden || !hidden.len)
 		loft_wall_sight_clear()
 		return
@@ -839,7 +843,7 @@ var/global/list/loft_treads = null
 /// Hides from this human what they should not see from their storey: the other storeys, and the ground under their floor or over their cellar (storey_sight_filter.dm).
 /mob/living/human/proc/loft_under_sight_update()
 	// Aboard a dived submarine her decks are all drawn at one level: each deck is told apart by the hull (naval/hull_sea_storeys.dm).
-	if (client && length(sea_dived_hulls) && sea_dived_hidden(src))
+	if (client && length(sea_dived_hulls) && sea_dived_hidden(src) && !storey_remote_eye())
 		var/list/dived_half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
 		var/turf/at = get_turf(src)
 		var/dived_key = "dived,[at?.x],[at?.y],[at?.z],[sea_dived_rel_storey(src)],[dived_half[1]]x[dived_half[2]]"
@@ -856,7 +860,12 @@ var/global/list/loft_treads = null
 	// Up on a storey, or looking into one from a hill level with it (storey_exterior.dm).
 	var/storey = 0
 	var/earth_bound = FALSE
-	if (loft_floor && !QDELETED(loft_floor))
+	// Through a camera, a drone or someone else's eyes: their storey (storey_remote_sight.dm).
+	var/atom/movable/watched = storey_remote_eye()
+	if (watched)
+		storey = storey_of(watched)
+		earth_bound = storey_eye_earth_bound(watched)
+	else if (loft_floor && !QDELETED(loft_floor))
 		storey = loft_floor.storey
 		earth_bound = loft_floor.earth_bound
 	else if (storey_hill_peek_storey > 0)
@@ -867,7 +876,7 @@ var/global/list/loft_treads = null
 	var/list/half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
 	var/reach = max(half[1], half[2])
 	// Worked out moments ago from this very spot: nothing new to blank yet.
-	var/turf/here = get_turf(src)
+	var/turf/here = get_turf(watched || src)
 	var/key = "[here?.x],[here?.y],[here?.z],[storey],[half[1]]x[half[2]]"
 	if (key == loft_under_key && world.time < loft_under_keyed_at + LOFT_UNDER_SIGHT_REFRESH)
 		return
@@ -2101,14 +2110,14 @@ var/global/list/loft_treads = null
 		loft_slide_release()
 		if (loft_tread || loft_label)
 			loft_cues_clear()
-		if (loft_wall_blanks)
+		if (loft_wall_blanks && !storey_remote_watched)
 			loft_wall_sight_clear()
 		rock_storey_sight_update() // storey_rock_sight.dm: clears the dark of a rock storey
 		if (dug_water_images || dug_water_key)
 			storey_dug_water_clear()
 		if (client && length(sea_dived_hulls) && sea_dived_hidden(src))
 			loft_under_sight_update() // her other decks, aboard a dived submarine (naval/hull_sea_storeys.dm)
-		else if (loft_under_blanks && !storey_hill_peek_storey)
+		else if (loft_under_blanks && !storey_hill_peek_storey && !storey_remote_watched)
 			loft_under_sight_clear()
 		if (storey_from_hide_level(invisibility) && !sea_dived_hidden(src))
 			invisibility = initial(invisibility)

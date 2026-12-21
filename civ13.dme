@@ -2306,6 +2306,7 @@
 #include "code\modules\multiz\storey_world_queries.dm"
 #include "code\modules\multiz\storey_routes.dm"
 #include "code\modules\multiz\storey_relocation.dm"
+#include "code\modules\multiz\storey_remote_sight.dm"
 #include "code\modules\multiz\storey_rock.dm"
 #include "code\modules\multiz\storey_rock_index.dm"
 #include "code\modules\multiz\storey_rock_sight.dm"

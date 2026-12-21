@@ -124,7 +124,8 @@ var/list/conveyor_switch_registry = null
 	if(operating == 0 || !movedir)
 		return
 	// Keep this tick's snapshot only until its delayed movement finishes.
-	var/list/affecting = loc.contents - src
+	// Only what lies on the belt's own storey: not who walks the floor over it.
+	var/list/affecting = storey_contents(loc, src) - src
 	if(!affecting.len)
 		return
 	spawn(1)	// slight delay to prevent infinite propagation due to map order	//TODO: please no spawn() in process(). It's a very bad idea
@@ -186,7 +187,7 @@ var/list/conveyor_switch_registry = null
 	if(C)
 		C.set_operable(dir, id, 0)
 
-	C = locate() in get_step(src, turn(dir,180))
+	C = storey_locate(/obj/machinery/conveyor, get_step(src, turn(dir,180)), src)
 	if(C)
 		C.set_operable(turn(dir,180), id, 0)
 

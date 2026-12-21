@@ -26,6 +26,13 @@ var/global/list/look_up_mask_clients
 	var/turf/here = loc
 	if (!isturf(here))
 		return look_up_refuse(why, "You can't see the sky from in here.")
+	// The storeys on this very tile come before the level above.
+	var/mine = storey_of(src)
+	if (mine < 0)
+		return look_up_refuse(why, "The floor over you blocks the view.")
+	for (var/obj/structure/loft/L in here)
+		if (!QDELETED(L) && L.storey > mine)
+			return look_up_refuse(why, "A floor above you blocks the view.")
 	var/above_z = multiz_level_above(here.z)
 	var/turf/above = above_z ? locate(here.x, here.y, above_z) : null
 	if (!above)

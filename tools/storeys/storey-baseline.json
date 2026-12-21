@@ -150,7 +150,6 @@
     "code/modules/1713/extraction/workshop_power.dm|/obj/item/extraction_generator_kit/install|for (var/obj/item/extraction_generator_kit/G in site)": 1,
     "code/modules/1713/fire_smoke.dm|/obj/effect/fire_smoke/process|for (var/mob/living/human/H in here)": 1,
     "code/modules/1713/flood_effects.dm|//flood_items_at|for (var/obj/item/I in T)": 1,
-    "code/modules/1713/machinery/conveyor2.dm|/obj/machinery/conveyor/broken|C = locate() in get_step(src, turn(dir,180))": 1,
     "code/modules/1713/mechanisms.dm|//mechanism_actuator_on|for (var/atom/movable/A in T)": 1,
     "code/modules/1713/milling.dm|/obj/structure/drill/stamp_mill/water/mill/trommel/stamp_one_stone|for (var/obj/item/stack/stack in T)": 1,
     "code/modules/1713/production.dm|/obj/structure/sawmill/cut_primitive_log|for (var/obj/item/stack/material/woodplank/existing in site)": 1,
