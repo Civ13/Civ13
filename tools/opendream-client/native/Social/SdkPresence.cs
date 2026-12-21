@@ -18,6 +18,9 @@ namespace Civ13.Launcher.Social;
 public sealed class SdkPresence : ILauncherPresence {
     public const string Folder = "social";
     public const string Executable = "civ13-social-companion.exe";
+    // Written by Build-Companion beside the exe: the wire extensions it speaks.
+    // A companion without it (2.5.0's) gets presence and Join only.
+    public const string Manifest = "civ13-social.json";
     private readonly CompanionProfile profile;
     private readonly CompanionProcessHost host;
     private readonly TimeProvider clock;
@@ -30,14 +33,18 @@ public sealed class SdkPresence : ILauncherPresence {
     private PresenceTransportResult? result;
     private bool publishing, disposed;
     public event Action<JoinIntent>? JoinRequested;
+    // Friends and DMs, when the installed companion declares social extension 1.
+    public FriendsSession? Social { get; }
     public bool UsingCompanion => fallback == null && !disposed;
 
     public SdkPresence(CompanionProfile profile, ICompanionProcessFactory factory, TimeProvider clock,
-        Func<ILauncherPresence> fallbackFactory, Action<string> log) {
+        Func<ILauncherPresence> fallbackFactory, Action<string> log, IEnumerable<ulong>? socialNoticeSenders = null) {
         ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(fallbackFactory); ArgumentNullException.ThrowIfNull(log);
         this.profile = profile; this.clock = clock ?? throw new ArgumentNullException(nameof(clock));
         this.fallbackFactory = fallbackFactory; this.log = log;
+        if (socialNoticeSenders != null)
+            Social = new FriendsSession(socialNoticeSenders, RequestSocial, (to, text) => transport?.SendDirectMessage(to, text) ?? 0);
         host = new CompanionProcessHost(profile, factory, clock);
         host.SetEnabled(true);
         if (!host.Begin()) Fail("the companion did not start");
@@ -54,6 +61,18 @@ public sealed class SdkPresence : ILauncherPresence {
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 
+    // Whether the installed companion speaks social extension 1.
+    public static bool DeclaresSocial(string? launcherDirectory = null) {
+        try {
+            var path = Path.Combine(launcherDirectory ?? AppContext.BaseDirectory, Folder, Manifest);
+            if (!File.Exists(path) || new FileInfo(path).Length > 4096) return false;
+            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+            return json.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                json.RootElement.TryGetProperty("social", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number &&
+                v.TryGetInt32(out var level) && level >= 1;
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException) { return false; }
+    }
+
     // The presence route for the window: the companion when opted in and
     // installed, otherwise the RPC pipe. Logs which one and why.
     public static ILauncherPresence Create(PresenceSettings settings, Action<string> log, Action<JoinIntent> join, string? launcherDirectory = null) {
@@ -65,9 +84,11 @@ public sealed class SdkPresence : ILauncherPresence {
             return Pipe();
         }
         var profile = new CompanionProfile(new GameTarget("Civ13.com", 1714), applicationId);
-        var presence = new SdkPresence(profile, new WindowsCompanionFactory(exe, TimeProvider.System, enabled: true), TimeProvider.System, Pipe, log);
+        var social = DeclaresSocial(launcherDirectory);
+        var presence = new SdkPresence(profile, new WindowsCompanionFactory(exe, TimeProvider.System, enabled: true), TimeProvider.System, Pipe, log,
+            social ? settings.NoticeSenders : null);
         presence.JoinRequested += join;
-        log("Discord presence goes through the Social SDK companion (Join enabled).");
+        log("Discord presence goes through the Social SDK companion (Join enabled" + (social ? ", friends and messages available)." : ")."));
         return presence;
     }
 
@@ -109,8 +130,14 @@ public sealed class SdkPresence : ILauncherPresence {
         host.Pump();
         if (host.Failure != CompanionHostFailure.None) { Fail("companion " + host.Failure); return; }
         if (host.State != CompanionHostState.Running || host.Channel is not { } channel) return;
-        transport ??= new CompanionPresenceTransport(profile, channel, clock);
+        if (transport == null) {
+            transport = new CompanionPresenceTransport(profile, channel, clock);
+            // Only a saved sign-in: nothing asks the player until they press Sign in.
+            if (Social != null) transport.RequestSocial(SocialMode.SavedSignIn);
+        }
         transport.RunCallbacks();
+        if (transport == null) return;
+        while (Social != null && transport.TryTakeSocial(out var update)) Social.Apply(update!);
         if (result is { } settled) {
             result = null; publishing = false;
             if (settled != PresenceTransportResult.Accepted) { Fail("Discord " + settled.ToString().ToLowerInvariant()); return; }
@@ -131,12 +158,18 @@ public sealed class SdkPresence : ILauncherPresence {
         foreach (var intent in joins) JoinRequested?.Invoke(intent);
     }
 
+    private bool RequestSocial(SocialMode mode) {
+        if (transport == null || fallback != null || disposed) return false;
+        transport.RequestSocial(mode); return true;
+    }
+
     private void Fail(string reason) {
         if (fallback != null || disposed) return;
         log("Discord SDK presence unavailable (" + reason + "); using the Discord app's presence instead.");
         try { transport?.Dispose(); } catch (Exception e) when (e is not OutOfMemoryException) { }
         transport = null; publishing = false;
         host.SetEnabled(false);
+        Social?.Unavailable();
         fallback = fallbackFactory();
         replay?.Invoke(fallback);
     }

@@ -65,6 +65,34 @@ server. The peer drops a malformed secret from Discord rather than closing. An
 older peer closes on op 8, so the launcher sends it only to the companion it
 ships with.
 
+### Social extension 1: friends and direct messages
+
+| Op | Name | Direction and payload (every payload starts with version byte 1) |
+| ---: | --- | --- |
+| 10 | Social | Launcher: mode byte, 0=off, 1=saved sign-in only, 2=may ask the player, 3=sign out |
+| 11 | SocialStatus | Peer: state (0 off, 1 unsupported, 2 signed out, 3 signing in, 4 connecting, 5 ready, 6 failed), own user id (uint64 LE, 0 unless ready), name length, name |
+| 12 | FriendUpdate | Peer: flags (1 Discord friend, 2 game friend, 4 provisional), status (Discord StatusType; invisible shows offline), user id, name/place/party lengths, then the three strings |
+| 13 | FriendRemoved | Peer: user id |
+| 14 | SendDm | Launcher: recipient id, the launcher's request id, then 1-200 UTF-8 bytes of text |
+| 15 | DmResult | Peer: 1=sent or 0=failed, request id |
+| 16 | Dm | Peer: flags (1 outgoing, 2 shortened to 200 bytes), author id, other party's id, sent time (Unix ms), text |
+
+The launcher sends Social only to a companion whose `social\civ13-social.json`
+declares `"social": 1` (Build-Companion writes it), and the peer sends social
+frames only after Social; a 2.5.0 companion or launcher never sees them. Peer
+social frames share Join's increasing peer IDs. Names are at most 64 bytes,
+places 96 and party ids 32; the peer shortens names, places and messages on a
+UTF-8 boundary and replaces control characters. A companion without the SDK's
+social entry points answers SocialStatus unsupported. The launcher asks for mode
+1 by itself and mode 2 only when the player presses Sign in.
+
+Sign-in happens inside the companion with the SDK's public-client OAuth flow
+(PKCE, `Client::Authorize`, then `GetToken`/`RefreshToken`); the launcher never
+sees a token. Only the refresh token is kept, encrypted with DPAPI for the
+current Windows user in `%LOCALAPPDATA%\Civ13\discord-social\discord-signin.bin`;
+Sign out deletes it. A refused refresh deletes it too. The application must
+allow public clients in the Discord Developer Portal for this to work.
+
 Providers/ports are exactly the existing catalog candidates. Provider and ID
 lengths must consume all Hello bytes. The peer must validate the canonical ID
 and catalog target before creating its SDK client; it must never fetch an ID,

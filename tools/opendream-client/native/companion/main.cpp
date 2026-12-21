@@ -77,7 +77,8 @@ int main(int argc, char **argv) {
   LoopbackBackend backend;
 #elif defined(CIV13_COMPANION_DISCORD_BACKEND)
   civ13::social::set_discord_api(civ13::social::load_discord_api());
-  civ13::social::DiscordBackend backend;
+  auto store = civ13::social::windows_token_store();
+  civ13::social::DiscordBackend backend(store.get());
 #else
   civ13::social::UnavailableBackend backend;
 #endif

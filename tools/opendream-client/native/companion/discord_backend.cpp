@@ -86,7 +86,8 @@ struct DiscordBackend::State {
 };
 void set_discord_api(const DiscordApi *value) noexcept { installed.store(value); }
 const DiscordApi *discord_api() noexcept { return installed.load(); }
-DiscordBackend::DiscordBackend() : state_(std::make_shared<State>()) {}
+DiscordBackend::DiscordBackend(TokenStore *store)
+    : state_(std::make_shared<State>()), store_(store) {}
 DiscordBackend::~DiscordBackend() { stop(); }
 bool DiscordBackend::start(uint64_t application) {
   auto &s = *state_;
@@ -110,6 +111,7 @@ bool DiscordBackend::start(uint64_t application) {
   }
   s.live = true;
   s.started = true;
+  application_ = application;
   api().Client_SetApplicationId(&s.client, application);
   // Registered before any presence so a Join clicked in Discord reaches us.
   api().Client_SetActivityJoinCallback(&s.client, State::joined,
@@ -190,6 +192,30 @@ std::optional<Result> DiscordBackend::pump() {
   s.result.reset();
   return result;
 }
+bool DiscordBackend::social(uint8_t mode) {
+  auto &s = *state_;
+  s.check();
+  if (!s.live)
+    return false;
+  if (!social_) {
+    if (mode == 0)
+      return true;
+    if (!discord_api()->social_complete())
+      return false;
+    social_ = std::make_unique<DiscordSocial>(&s.client, application_, store_);
+  }
+  return social_->mode(mode);
+}
+bool DiscordBackend::send_dm(uint64_t to, const std::string &text, uint64_t request) {
+  state_->check();
+  return state_->live && social_ && social_->send(to, text, request);
+}
+std::optional<SocialEvent> DiscordBackend::take_social() {
+  state_->check();
+  if (!state_->live || !social_)
+    return std::nullopt;
+  return social_->take();
+}
 std::optional<std::string> DiscordBackend::take_join() {
   auto &s = *state_;
   s.check();
@@ -227,7 +253,10 @@ void DiscordBackend::stop() noexcept {
     s.join.reset();
   }
   api().Client_ClearRichPresence(&s.client);
+  if (social_)
+    social_->stop();
   api().Client_Drop(&s.client);
+  social_.reset(); // Its callbacks were freed with the client
   // Deferred userdata keeps the global runtime lease until its free callback.
   s.runtime.reset();
 }
