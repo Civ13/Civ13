@@ -79,9 +79,15 @@ public sealed partial class PanelOperator {
         if (Regions().FirstOrDefault(region => region.Id == regionId) is not { Port: > 0 } region) return PanelResponse.Error(404, "No such region.");
         if (Arguments(action, body["args"] as JsonObject) is not { } args) return PanelResponse.Error(400, "Those details are not valid for " + action + ".");
         if (Halted(regionId) is { } stopped) return PanelResponse.Error(409, stopped);
-        if (!AllowRead(device.Id)) return PanelResponse.Error(429, "Too many lookups from this phone. Wait a minute.");
-        if (Token() is not { } token) return PanelResponse.Error(409, "The worlds have no key for the phone panel yet. The next daily update or a config apply on the PC writes it.");
+        if (!Allow(reads, device.Id, ReadsPerMinute)) return PanelResponse.Error(429, "Too many lookups from this phone. Wait a minute.");
+        var (error, result) = await Ask(device, region, action, args);
+        if (error != null) return error;
+        return PanelResponse.Json(200, new JsonObject { ["region"] = regionId, ["action"] = action, ["result"] = result });
+    }
 
+    // One request to a region's world as the panel agent. Returns an error answer for the phone, or the result.
+    private async Task<(PanelResponse? Error, JsonNode? Result)> Ask(PanelDevice device, (string Id, string Name, int Port) region, string action, JsonObject args) {
+        if (Token() is not { } token) return (PanelResponse.Error(409, "The worlds have no key for the phone panel yet. The next daily update or a config apply on the PC writes it."), null);
         var requestId = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
         var query = "?" + string.Join("&", new[] {
             ("agent_control", "1"), ("agent", Agent), ("token", token), ("action", action), ("args", args.ToJsonString()),
@@ -92,31 +98,153 @@ public sealed partial class PanelOperator {
             using var cancel = new CancellationTokenSource(Timeout);
             reply = await transport(region.Port, query, cancel.Token);
         } catch (Exception e) when (e is IOException or SocketException or OperationCanceledException) {
-            return PanelResponse.Error(502, region.Name + " did not answer. It may be stopped, asleep or busy.");
+            return (PanelResponse.Error(502, region.Name + " did not answer. It may be stopped, asleep or busy."), null);
         }
         JsonObject answer;
         try {
-            if (JsonNode.Parse(reply) is not JsonObject parsed) return PanelResponse.Error(502, "The world's answer was not readable.");
+            if (JsonNode.Parse(reply) is not JsonObject parsed) return (PanelResponse.Error(502, "The world's answer was not readable."), null);
             answer = parsed;
         } catch (JsonException) {
-            return PanelResponse.Error(502, "The world's answer was not readable.");
+            return (PanelResponse.Error(502, "The world's answer was not readable."), null);
         }
-        if (answer["request_id"]?.GetValue<string>() is { } echoed && echoed != requestId) return PanelResponse.Error(502, "The world's answer was for another request.");
+        if (answer["request_id"]?.GetValue<string>() is { } echoed && echoed != requestId) return (PanelResponse.Error(502, "The world's answer was for another request."), null);
         if (answer["ok"] is not JsonValue ok || !ok.TryGetValue<bool>(out var fine) || !fine) {
             var code = answer["error"] is JsonValue error && error.TryGetValue<string>(out var text) ? text : "failed";
             if (code is "unauthorized" or "locked_out") {
-                Halt(regionId, code == "locked_out"
+                Halt(region.Id, code == "locked_out"
                     ? "This world has locked out loopback sign-ins for a while. Operator lookups stay off until the PC's key changes or the launcher restarts."
                     : "This world refused the phone panel's key. Lookups stay off until the next daily update or a config apply writes the key, or the launcher restarts.");
                 log?.WriteLine($"Panel operator: {region.Name} answered {code}; lookups there are off until the key changes.");
-                return PanelResponse.Error(409, Halted(regionId)!);
+                return (PanelResponse.Error(409, Halted(region.Id)!), null);
             }
             var detail = answer["detail"] is JsonValue more && more.TryGetValue<string>(out var said) ? said : "";
-            return PanelResponse.Error(code is "not_found" or "bad_target" ? 404 : 409, Explain(code, detail));
+            return (PanelResponse.Error(code is "not_found" or "bad_target" ? 404 : 409, Explain(code, detail)), null);
         }
         var result = answer["result"]?.DeepClone();
-        if (Hidden(result)) return PanelResponse.Error(403, "That object's values stay on the PC.");
-        return PanelResponse.Json(200, new JsonObject { ["region"] = regionId, ["action"] = action, ["result"] = result });
+        if (Hidden(result)) return (PanelResponse.Error(403, "That object's values stay on the PC."), null);
+        return (null, result);
+    }
+
+    // ---- Changing one value (phase 3) ----
+    // The phone asks to change one value: the panel reads the value now and answers with a question and a confirmation
+    // (60 seconds, one per phone). On confirm it reads the value again and refuses if it changed since the phone saw it,
+    // sends one set_var (the world logs old and new under "AGENT panel (<phone> phone)"), reads it back and writes a
+    // receipt. Only plain values (numbers, short text, nothing) are set from the phone, at most WritesPerMinute a minute.
+
+    public const int WritesPerMinute = 10;
+    public const int MaxText = 200;
+    public static readonly TimeSpan ConfirmFor = TimeSpan.FromSeconds(60);
+    // Never changed from the phone, on top of the world's own locked and protected names.
+    private static readonly string[] NeverSet = ["ckey", "key", "client", "computer_id", "address", "lastKnownIP", "holder", "vars", "type", "parent_type",
+        "tag", "gc_destroyed", "loc", "locs", "contents", "x", "y", "z", "token", "password"];
+    private readonly Dictionary<string, Queue<DateTimeOffset>> writes = [];
+    private readonly Dictionary<string, PendingChange> pending = [];
+    private PanelReceipts? receipts;
+
+    private sealed record PendingChange(string Token, (string Id, string Name, int Port) Region, string Target, string Name, JsonNode? Value,
+        string Before, string Label, DateTimeOffset Expires);
+
+    public PanelOperator WithReceipts(PanelReceipts store) { receipts = store; return this; }
+
+    // A plain value for set_var, or false when the phone sent anything else.
+    public static bool PlainValue(JsonNode? value, out JsonNode? plain) {
+        plain = null;
+        if (value is null) return true;
+        if (value is not JsonValue item) return false;
+        if (item.TryGetValue<double>(out var number)) {
+            if (!double.IsFinite(number) || Math.Abs(number) > 1e15) return false;
+            plain = JsonValue.Create(number);
+            return true;
+        }
+        if (item.TryGetValue<string>(out var text) && text.Length <= MaxText && !text.Any(char.IsControl)) {
+            plain = JsonValue.Create(text);
+            return true;
+        }
+        return false;
+    }
+
+    public async Task<PanelResponse> PrepareChange(PanelDevice device, JsonObject body) {
+        if (!device.Operator) return PanelResponse.Error(403, "This phone does not have the operator page. Turn it on in the launcher on the PC.");
+        if (Text(body, "region", 32) is not { } regionId || Regions().FirstOrDefault(region => region.Id == regionId) is not { Port: > 0 } region)
+            return PanelResponse.Error(404, "No such region.");
+        if (Text(body, "target", 40) is not { } target || !TargetPattern().IsMatch(target) || Text(body, "name", 64) is not { } name || !VarPattern().IsMatch(name)
+                || NeverSet.Contains(name) || body.ContainsKey("value") is false || !PlainValue(body["value"], out var value))
+            return PanelResponse.Error(400, "Only a number, short text or nothing can be set from the phone, on an object's own value.");
+        if (Halted(regionId) is { } stopped) return PanelResponse.Error(409, stopped);
+        if (!Allow(reads, device.Id, ReadsPerMinute)) return PanelResponse.Error(429, "Too many lookups from this phone. Wait a minute.");
+        var (error, now) = await Current(device, region, target, name);
+        if (error != null) return error;
+        var (label, before) = now!.Value;
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+        lock (gate) pending[device.Id] = new PendingChange(token, region, target, name, value, before, label, this.now() + ConfirmFor);
+        return PanelResponse.Json(200, new JsonObject {
+            ["confirmation"] = token, ["expiresIn"] = (int)ConfirmFor.TotalSeconds, ["caution"] = true,
+            ["question"] = $"Change {name} on {label} in {region.Name} from {before} to {Show(value)}? The world logs it under this phone's name.",
+            ["before"] = before, ["after"] = Show(value),
+        });
+    }
+
+    public async Task<PanelResponse> ConfirmChange(PanelDevice device, JsonObject body) {
+        if (!device.Operator) return PanelResponse.Error(403, "This phone does not have the operator page. Turn it on in the launcher on the PC.");
+        if (Text(body, "confirmation", 64) is not { Length: 64 } token || !token.All(char.IsAsciiHexDigitLower)) return PanelResponse.Error(400, "Send the confirmation.");
+        var id = PanelReceipts.IdOf(token);
+        PendingChange change;
+        lock (gate) {
+            if (receipts?.Find(id) is { } done) return done.Device == device.Name ? PanelResponse.Json(200, done.ToJson()) : PanelResponse.Error(403, "That confirmation belongs to another phone.");
+            if (!pending.TryGetValue(device.Id, out var mine) || mine.Token != token || now() >= mine.Expires)
+                return PanelResponse.Error(410, "That confirmation has expired. Ask again.");
+            if (!Allow(writes, device.Id, WritesPerMinute)) return PanelResponse.Error(429, "Too many changes from this phone. Wait a minute.");
+            pending.Remove(device.Id);
+            change = mine;
+        }
+        if (Halted(change.Region.Id) is { } stopped) return PanelResponse.Error(409, stopped);
+        var label = $"Set {change.Name} on {change.Label}";
+        var receipt = new PanelReceipt(id, device.Name, label, change.Region.Id, "running", "Sent.", now(), null);
+        receipts?.Save(receipt);
+        PanelReceipt Finish(string result, string message) {
+            var final = receipt with { Result = result, Message = message, Finished = now() };
+            receipts?.Save(final);
+            log?.WriteLine($"Panel operator: {device.Name} {label} in {change.Region.Name}: {result}. {message}");
+            return final;
+        }
+        // Refuse when it changed since the phone looked, so a phone never overwrites a value it has not seen.
+        var (error, still) = await Current(device, change.Region, change.Target, change.Name);
+        if (error != null) return PanelResponse.Json(200, Finish("refused", "Not changed: " + Message(error)).ToJson());
+        if (still!.Value.Before != change.Before)
+            return PanelResponse.Json(200, Finish("refused", $"Not changed: it is {still.Value.Before} now, not {change.Before}. Look again first.").ToJson());
+        var args = new JsonObject { ["target"] = change.Target, ["name"] = change.Name, ["value"] = change.Value?.DeepClone() };
+        var (failed, _) = await Ask(device, change.Region, "set_var", args);
+        if (failed != null) return PanelResponse.Json(200, Finish("refused", "Not changed: " + Message(failed)).ToJson());
+        var (unread, after) = await Current(device, change.Region, change.Target, change.Name);
+        if (unread != null) return PanelResponse.Json(200, Finish("unknown", "Sent, but reading it back failed: " + Message(unread) + " Check it again.").ToJson());
+        var wanted = Show(change.Value);
+        return PanelResponse.Json(200, (after!.Value.Before == wanted
+            ? Finish("done", $"{change.Name} is {after.Value.Before} now (was {change.Before}).")
+            : Finish("unknown", $"Sent, but it reads {after.Value.Before} now, not {wanted}. The game may have changed it again.")).ToJson());
+    }
+
+    // The object's label and the value now, as shown to the phone.
+    private async Task<(PanelResponse? Error, (string Label, string Before)? Value)> Current(PanelDevice device, (string Id, string Name, int Port) region, string target, string name) {
+        var (error, result) = await Ask(device, region, "get_vars", new JsonObject { ["target"] = target, ["names"] = new JsonArray(name) });
+        if (error != null) return (error, null);
+        if (result is not JsonObject json || json["vars"] is not JsonObject vars || !vars.ContainsKey(name))
+            return (PanelResponse.Error(404, "It has no value called " + name + "."), null);
+        var label = json["target"] is JsonObject item && item["name"] is JsonValue called && called.TryGetValue<string>(out var text) && text.Length > 0 ? text : target;
+        var before = vars[name];
+        if (before is not null && before is not JsonValue) return (PanelResponse.Error(409, name + " holds an object or a list, which the phone does not change."), null);
+        return (null, (label.Length > 60 ? label[..60] : label, Show(before)));
+    }
+
+    private static string Show(JsonNode? value) => value switch {
+        null => "nothing",
+        JsonValue item when item.TryGetValue<string>(out var text) => "\"" + text + "\"",
+        JsonValue item when item.TryGetValue<double>(out var number) => number.ToString("0.############", System.Globalization.CultureInfo.InvariantCulture),
+        _ => value.ToJsonString(),
+    };
+
+    private static string Message(PanelResponse response) {
+        try { return JsonNode.Parse(response.Body)?["error"]?.GetValue<string>() ?? "it failed."; }
+        catch (JsonException) { return "it failed."; }
     }
 
     // Checked arguments for each read, rebuilt so nothing the phone sent passes through unread.
@@ -213,12 +341,12 @@ public sealed partial class PanelOperator {
         }
     }
 
-    private bool AllowRead(string device) {
+    private bool Allow(Dictionary<string, Queue<DateTimeOffset>> book, string device, int limit) {
         lock (gate) {
-            if (!reads.TryGetValue(device, out var times)) reads[device] = times = new Queue<DateTimeOffset>();
+            if (!book.TryGetValue(device, out var times)) book[device] = times = new Queue<DateTimeOffset>();
             var at = now();
             while (times.Count > 0 && at - times.Peek() >= TimeSpan.FromMinutes(1)) times.Dequeue();
-            if (times.Count >= ReadsPerMinute) return false;
+            if (times.Count >= limit) return false;
             times.Enqueue(at);
             return true;
         }

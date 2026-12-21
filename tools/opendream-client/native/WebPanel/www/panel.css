@@ -209,6 +209,9 @@ a.prob-body .prob-where { text-decoration: underline; text-underline-offset: 3px
 .sheet::backdrop { background: var(--shade); }
 .sheet h2 { margin: 0; color: var(--ink); font-size: 1.125rem; font-weight: 700; text-transform: none; letter-spacing: 0; }
 .sheet-q { margin-top: 8px; }
+.sheet-change { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 8px 12px; background: var(--raised); border-radius: 8px; font-weight: 600; }
+.sheet-change .was { color: var(--muted); font-weight: 400; }
+.sheet-change .glyph { color: var(--muted); }
 .sheet-left { margin-top: 10px; color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .sheet-acts { display: flex; gap: 10px; margin-top: 16px; }
 .sheet-acts .act { flex: 1 1 0; min-height: 48px; }
@@ -310,6 +313,38 @@ button.crumb:active { background: var(--raised); border-radius: 8px; }
 .v-eq { color: var(--muted); }
 .v-list .hint { margin: 4px 0 4px 14px; }
 
+/* Changing one value: a pencil on the row, the editor under it, then the result. */
+.val-row { display: flex; align-items: flex-start; gap: 8px; }
+.val-main { flex: 1; min-width: 0; }
+.val-edit { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -8px; background: transparent; color: var(--accent); border: 0; border-radius: 8px; font-size: 1.125rem; }
+.val-edit:active, .val-edit[aria-expanded="true"] { background: var(--raised); }
+.edit { display: flex; flex-direction: column; max-width: 480px; margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.edit .chips.small { margin-top: 0; }
+.chips.small .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.edit label { margin-top: 12px; color: var(--muted); font-weight: 400; font-size: .8125rem; }
+.edit .hint { margin-top: 12px; }
+.edit-acts { order: 1; display: flex; gap: 10px; margin-top: 12px; }
+.edit-acts .act { flex: 1 1 0; }
+.edit .error { margin-top: 12px; }
+.val-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: .9375rem; }
+.val-result p { flex: 1 1 12em; min-width: 0; }
+
+/* Admin verbs from the PC's list: a row or chip, its form under it, then what the world answered. */
+.verb-box { padding: 0 12px 12px; }
+.verb-box:empty, .verb-here:empty, .verb-note:empty { display: none; }
+.verb-box .edit { margin-top: 0; }
+.verb-box .edit .error { margin: 12px 0 0; }
+.edit > .hint:first-child, .edit > .field:first-child label { margin-top: 0; }
+.rows > li > .verb-result { margin: 0; padding: 0 12px 12px; }
+.verb-result { align-items: baseline; }
+.verb-what { flex: 1 1 8em; min-width: 0; font-weight: 600; }
+.val-result .verb-out { flex: 1 1 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.run-here .chips.small { margin-top: 0; }
+.run-here .verb-result { margin-top: 10px; }
+.verb-note .error { margin-top: 10px; }
+.chips.small .chip[aria-expanded="true"] { background: var(--surface); border-color: var(--accent); font-weight: 600; }
+.chip[aria-busy="true"] { opacity: .6; }
+
 .manager { padding: 10px 12px 10px 30px; list-style: disc; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: .875rem; }
 .manager li + li { margin-top: 4px; }
 .empty { padding: 20px 12px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--edge); border-radius: 10px; }
@@ -324,6 +359,6 @@ button.crumb:active { background: var(--raised); border-radius: 8px; }
   .pill, .prob, .banner, .error, .toast { border: 1px solid CanvasText; }
   .act.go { border: 2px solid ButtonText; }
   .tab[aria-current="page"] { border-bottom-color: Highlight; }
-  .chip[aria-pressed="true"] { border: 3px solid Highlight; }
+  .chip[aria-pressed="true"], .chips.small .chip[aria-pressed="true"], .chips.small .chip[aria-expanded="true"] { border: 3px solid Highlight; }
 }
 .act[aria-busy="true"] { opacity: .6; }

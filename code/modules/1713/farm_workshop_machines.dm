@@ -94,7 +94,7 @@
 		return FALSE
 	var/obj/item/stack/material/S = H.get_inactive_hand()
 	if (!istype(S) || !tailoring_fabric_kind_of(S))
-		to_chat(H, SPAN_WARNING("Hold a sheet of cloth, wool cloth or leather in your other hand to patch \the [C]."))
+		to_chat(H, SPAN_WARNING("Hold a sheet of cloth, wool cloth, silk or leather in your other hand to patch \the [C]."))
 		return FALSE
 	to_chat(H, SPAN_NOTICE("You start stitching a patch into \the [C]."))
 	var/datum/admission = persistence_admission_identity

@@ -209,14 +209,14 @@ public sealed class PanelBackend : IPanelBackend, IPanelOperator {
     private readonly PanelOperator operatorPage;
 
     public PanelBackend(HostProfile host, string stateDir, PanelRunners? runners = null, Func<DateTimeOffset>? clock = null, TextWriter? log = null,
-            OperatorTransport? operatorTransport = null) {
+            OperatorTransport? operatorTransport = null, Func<TimeSpan, Task>? operatorPause = null) {
         this.host = host;
         this.runners = runners ?? PanelRunners.System;
         now = clock ?? (() => DateTimeOffset.UtcNow);
         this.log = log;
         receipts = new PanelReceipts(stateDir);
         board = new PanelBoard(host, this.runners, now);
-        operatorPage = new PanelOperator(host, operatorTransport, now, log);
+        operatorPage = new PanelOperator(host, operatorTransport, now, log).WithReceipts(receipts).WithVerbs(stateDir, operatorPause);
         receipts.MarkInterrupted(now());
     }
 
@@ -228,7 +228,14 @@ public sealed class PanelBackend : IPanelBackend, IPanelOperator {
     public Task<PanelResponse> Operator(PanelDevice device, JsonObject body) {
         if (!device.Operator) return Task.FromResult(PanelResponse.Error(403, "This phone does not have the operator page. Turn it on in the launcher on the PC."));
         if (body["action"] is null) return Task.FromResult(PanelResponse.Json(200, operatorPage.RegionList()));
-        return operatorPage.Read(device, body);
+        return (body["action"] is JsonValue kind && kind.TryGetValue<string>(out var step) ? step : "") switch {
+            "change" => operatorPage.PrepareChange(device, body),
+            "confirm-change" => operatorPage.ConfirmChange(device, body),
+            "verbs" => operatorPage.Verbs(device, body),
+            "run-verb" => operatorPage.PrepareVerb(device, body),
+            "confirm-verb" => operatorPage.ConfirmVerb(device, body),
+            _ => operatorPage.Read(device, body),
+        };
     }
 
     // Waits for every dispatched action (tests).

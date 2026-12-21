@@ -13,8 +13,8 @@ def add_dressmaking(files, add, records):
     marker = '/obj/item/tailoring_project/proc/sew_garment'
     line = source[:source.index(marker)].count('\n') + 1
     routes = []
-    woven = ('Craft a tailoring project from one cloth sheet (woolcloth also works) in Clothing. Weaving is required.',
-             'Use more sheets of the same fabric on the project, up to eight. Wool garments are warmer and lightly padded; linen is lighter and takes dyes brighter.')
+    woven = ('Craft a tailoring project from one cloth sheet (woolcloth and silk also work) in Clothing. Weaving is required.',
+             'Use more sheets of the same fabric on the project, up to eight. Wool garments are warmer and lightly padded; linen is lighter and takes dyes brighter; silk has a sheen.')
     leather = ('Craft a tailoring project from one leather sheet in Clothing. Weaving is required.',
                'Use more leather sheets on the project if the design needs them. Leather shows its own tan through every dye. The finished piece protects and carries exactly like a plain one of its kind; the design is looks only.')
     for output, kind, start in (('/obj/item/clothing/under/tailored', 'clothing', woven),
