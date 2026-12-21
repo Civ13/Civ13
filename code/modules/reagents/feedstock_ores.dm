@@ -103,7 +103,7 @@
 // Thorium and beryllium for molten-salt reactor salt (reactor_salts.dm).
 /obj/item/stack/ore/feedstock/monazite
 	name = "monazite sand"
-	desc = "Heavy reddish-brown grains of a phosphate mineral, panned from old beach sands. Purified, it gives thorium."
+	desc = "Heavy reddish-brown grains of a phosphate mineral. Purified, it gives thorium."
 	icon_state = "ore_monazite"
 	element = "thorium"
 	element_node = "nuclear_power"
