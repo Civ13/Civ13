@@ -168,5 +168,8 @@ def project(source, declaration, args, env, method=False, *, defines=None):
             code = 'for ' + code[1:-1] + ':'
         lines.append('    ' * indent + code)
     translated = '\n'.join(lines) + '\n'
+    # A world without loft pieces: a tile's storey contents are the tile itself
+    # (code/modules/multiz/storey_world_queries.dm fast path).
+    env.setdefault('storey_contents', lambda tile, who: tile)
     exec(compile(translated, declaration, 'exec'), env)
     return env['projected']

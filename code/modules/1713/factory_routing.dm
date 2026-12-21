@@ -263,7 +263,7 @@ var/global/list/factory_powered_drives = list()
 		T = get_step(T, dir)
 		if (!T)
 			return null
-		var/obj/structure/factory_belt/tunnel_exit/E = locate() in T
+		var/obj/structure/factory_belt/tunnel_exit/E = storey_locate(/obj/structure/factory_belt/tunnel_exit, T, src)
 		if (E && E.dir == dir)
 			return E
 	return null
@@ -286,7 +286,7 @@ var/global/list/factory_powered_drives = list()
 		T = get_step(T, turn(dir, 180))
 		if (!T)
 			return
-		var/obj/structure/factory_belt/tunnel/entrance = locate() in T
+		var/obj/structure/factory_belt/tunnel/entrance = storey_locate(/obj/structure/factory_belt/tunnel, T, src)
 		if (entrance && entrance.dir == dir)
 			if (entrance.belt_active)
 				entrance.next_poll = 0

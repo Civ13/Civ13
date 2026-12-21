@@ -190,10 +190,10 @@ var/global/list/meteorites_lying = null // every meteorite item that exists
 		var/turf/floor/blue_ice/T = pick(blue_ice_turfs)
 		if (!istype(T) || T.density)
 			continue
-		if (locate(/obj/item/meteorite) in T)
+		if (storey_locate_at(/obj/item/meteorite, T, 0))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents_at(T, 0))
 			if (A.density)
 				blocked = TRUE
 				break

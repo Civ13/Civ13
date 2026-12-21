@@ -420,7 +420,7 @@
 			to_chat(user, SPAN_NOTICE("The bridge is laid. Bring the lines up to the edge of the pit, in line with the pivot."))
 		return
 	var/turf/pivot = get_turf(src)
-	var/obj/structure/rails/turntable/centre_rail = locate() in pivot
+	var/obj/structure/rails/turntable/centre_rail = storey_locate(/obj/structure/rails/turntable, pivot, src)
 	var/facing = dir
 	var/client/operator = user.client
 	var/list/options = list("A quarter turn to the left" = 90, "A quarter turn to the right" = -90, "Right round, to face the other way" = 180)

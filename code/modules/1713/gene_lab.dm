@@ -399,7 +399,7 @@
 	. = 0
 	if (!T)
 		return
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		if (istype(A, /obj/structure/farming/plant))
 			var/obj/structure/farming/plant/P = A
 			if (P.vstatic || (P.gene_flags & GM_HERBICIDE))

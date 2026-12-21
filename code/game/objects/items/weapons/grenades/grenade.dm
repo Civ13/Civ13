@@ -1054,7 +1054,7 @@
 		if (heavy)
 			playsound(T, 'sound/effects/bang.ogg', 80)
 			density = TRUE
-			for (var/mob/living/L in T)
+			for (var/mob/living/L in storey_contents(T, src))
 				L.gib()
 		explode()
 	return

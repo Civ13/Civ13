@@ -112,7 +112,7 @@
 		var/turf/T = air_bay_turf(D, text2num(at[1]), text2num(at[2]))
 		if (!T || !bay_floor(T))
 			return FALSE
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: the bay must be clear on every storey
 			if (M.simulated)
 				return FALSE
 	return TRUE

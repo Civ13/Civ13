@@ -76,7 +76,7 @@
 	var/turf/A = offshore_field_anchor(T)
 	if (!A)
 		return null
-	var/obj/structure/offshore_field_reserve/F = locate() in A
+	var/obj/structure/offshore_field_reserve/F = locate() in A // any storey: a hidden record, not something standing on a storey
 	if (F || !create || persistence_admission_blocked())
 		return F
 	var/richness = offshore_oil_richness(T)
@@ -121,7 +121,7 @@
 	var/obj/structure/vehicle/boat/seat = istype(H.loc, /obj/structure/vehicle/boat) ? H.loc : H.buckled
 	if (istype(seat) && seat.anchored && get_turf(seat) == T)
 		return TRUE
-	for (var/obj/structure/vehicle/boat/B in T)
+	for (var/obj/structure/vehicle/boat/B in T) // any storey: the boat is matched by its rider
 		if (B.anchored && (B.driver == H || (H in B.ontop)))
 			return TRUE
 	return FALSE
@@ -178,7 +178,7 @@
 		return "Wait for world saving or restoration to finish."
 	if (locate(/obj/covers) in T)
 		return "Something already covers that water."
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the bridge deck spans the whole tile
 		if (A.density || istype(A, /obj/structure/vehicleparts) || istype(A, /obj/structure/vehicle))
 			return "There is not enough room for the platform."
 	return null

@@ -419,7 +419,7 @@ var/global/list/faith_site_markers = null
 		return FALSE
 	if (faith_site_turf_kind(T) == marker_kind)
 		return TRUE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents(T, src))
 		if (O != src && faith_site_anchor_kind(O) == marker_kind)
 			return TRUE
 	return FALSE
@@ -544,7 +544,7 @@ var/global/list/faith_site_markers = null
 	if (!T || faith_interdicted(religion, T))
 		to_chat(src, SPAN_WARNING("No holy site of the [religion] faith may be dedicated here."))
 		return FALSE
-	if (locate(/obj/structure/altar) in T)
+	if (storey_locate(/obj/structure/altar, T, src))
 		to_chat(src, SPAN_WARNING("An altar or holy site already stands there."))
 		return FALSE
 	if (faith_sites_of(ckey) >= FAITH_SITES_EACH)

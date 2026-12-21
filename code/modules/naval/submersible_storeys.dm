@@ -30,7 +30,7 @@
 	if (!istype(T))
 		return "It is not in the water."
 	if (from_surface)
-		if (!istype(T, /turf/floor/beach/water) || T.iscovered() || (istype(T, /turf/floor/beach/water/ice) && !(locate(/obj/structure/ice_hole) in T)))
+		if (!istype(T, /turf/floor/beach/water) || T.iscovered() || (istype(T, /turf/floor/beach/water/ice) && !(locate(/obj/structure/ice_hole) in T))) // any storey: the ice hole is on the surface
 			return "The water is not deep and open enough here."
 	if (!sea_storey_is_water(T, storey))
 		var/seabed = sea_seabed_storey(T)
@@ -39,7 +39,7 @@
 		return "The water there is too deep for the hull."
 	if (sea_dived_holds_storey(T, storey))
 		return "A submarine's hull lies in the water there."
-	for (var/obj/structure/submersible/other in T)
+	for (var/obj/structure/submersible/other in T) // any storey: the target storey is checked below
 		if (other != src && other.storey_fitting == storey)
 			return "Something lies in the water there."
 	return null
@@ -92,11 +92,11 @@
 	var/turf/T = loc
 	if (!istype(T) || T.iscovered())
 		return null
-	if (istype(T, /turf/floor/beach/water/ice) && !(locate(/obj/structure/ice_hole) in T))
+	if (istype(T, /turf/floor/beach/water/ice) && !(locate(/obj/structure/ice_hole) in T)) // any storey: the ice hole is on the surface
 		return null
 	if (vessel_at(T) || craft_holding(T))
 		return null
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the surface is checked below
 		if (A != src && A.density && !storey_of(A))
 			return null
 	return T

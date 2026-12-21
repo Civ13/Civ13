@@ -275,14 +275,14 @@ var/global/list/storey_sagging_pieces = null
 	// Built up there, on this tile: it falls with the floor, to the next floor down
 	// or the ground. A heavy machine crushes whoever it lands on (storey_fittings.dm).
 	var/list/falling = list()
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: the storey is checked below
 		if (O != src && O.storey_fitting == storey && !QDELETED(O) && (istype(O, /obj/structure) || istype(O, /obj/machinery)))
 			falling += O
 	var/landing = storey_fall_landing(T, storey)
 	for (var/obj/O in falling)
 		if (O.storey_fall_heavy())
 			storey_fall_crush(O, T, landing)
-	for (var/mob/living/M in T)
+	for (var/mob/living/M in T) // any storey: the storey is checked below
 		var/s = storey_of(M)
 		if (s == storey && ishuman(M))
 			var/mob/living/human/H = M
@@ -339,7 +339,7 @@ var/global/list/storey_sagging_pieces = null
 
 /// O, heavy, falls through T's floor to storey landing: whoever stands under it there is crushed.
 /proc/storey_fall_crush(obj/O, turf/T, landing)
-	for (var/mob/living/M in T)
+	for (var/mob/living/M in T) // any storey: the storey is checked below
 		if (QDELETED(M) || storey_of(M) != landing)
 			continue
 		M.visible_message(SPAN_DANGER("\The [O] crashes down through the floor onto [M]!"), SPAN_DANGER("\The [O] crashes down through the ceiling onto you!"))

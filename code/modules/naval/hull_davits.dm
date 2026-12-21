@@ -95,7 +95,7 @@
 		return "There is no open water under \the [src] to lower the boat into."
 	if (hull_floor_in(T) || vessel_at(T) || craft_at(T))
 		return "A deck or hull is in the way below \the [src]."
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in T) // any storey: the water under the davit
 		if (istype(M, /obj/structure/vehicle) || istype(M, /obj/structure/vehicleparts) || (M.density && M.anchored))
 			return "\The [M] is in the way below \the [src]."
 	return null

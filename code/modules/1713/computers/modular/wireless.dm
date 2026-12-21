@@ -109,13 +109,13 @@
 			return COMPUTER_SIGNAL_BLOCKED
 		if (L && L.blocks)
 			. += L.wooden ? COMPUTER_SIGNAL_LIGHT : COMPUTER_SIGNAL_STONE
-		for (var/obj/structure/simple_door/D in T)
+		for (var/obj/structure/simple_door/D in T) // any storey: the storey is checked below
 			if (D.density && D.storey_fitting == storey)
 				. += COMPUTER_SIGNAL_LIGHT
 		return
 	if (istype(T, /turf/wall))
 		return COMPUTER_SIGNAL_METAL
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: the storey is checked below
 		if (!O.density || O.storey_fitting)
 			continue
 		if (istype(O, /obj/covers))

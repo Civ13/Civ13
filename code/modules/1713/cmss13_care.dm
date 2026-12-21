@@ -117,7 +117,7 @@
 /mob/living/human/proc/leave_drag_trail(turf/T, direction)
 	if (!isturf(T) || !direction)
 		return null
-	if (locate(/obj/effect/decal/cleanable/blood/drag) in T)
+	if (storey_locate(/obj/effect/decal/cleanable/blood/drag, T, src))
 		return null
 	var/obj/effect/decal/cleanable/blood/drag/D = new(T)
 	D.dir = direction

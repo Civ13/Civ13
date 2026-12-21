@@ -320,7 +320,7 @@
 			return "[B.boat_name] no longer fits in the slip."
 		if (T.density)
 			return "Something solid stands in the slip at [T.x], [T.y]."
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: the slip must be clear on every storey
 			if (M.loc != T || istype(M, /atom/movable/lighting_overlay))
 				continue
 			if (isliving(M))

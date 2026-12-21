@@ -235,7 +235,7 @@ var/global/list/region_look_around_cache = null
 		for (var/dir in cardinal)
 			var/turf/N = get_step(T, dir)
 			var/obj/structure/simple_door/door = null
-			for (var/obj/structure/simple_door/D in N)
+			for (var/obj/structure/simple_door/D in N) // any storey: the storey is checked below
 				// A trapdoor hidden under a rug or furniture is no way out (trapdoor_covers.dm).
 				if (!D.storey_fitting && !D.cover_hidden)
 					door = D
@@ -335,7 +335,7 @@ var/global/list/region_look_around_cache = null
 	var/area/A = get_area(T)
 	if (!A || A.location != AREA_INSIDE)
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: room_storey_holds() checks the storey
 		// Built up on a storey or down in a cellar: not part of the ground room.
 		if (!room_storey_holds(O, 0))
 			continue
@@ -349,7 +349,7 @@ var/global/list/region_look_around_cache = null
 /proc/room_description_turf_bounds(turf/T)
 	if (!isturf(T) || T.density)
 		return TRUE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: room_storey_holds() checks the storey
 		if (!room_storey_holds(O, 0))
 			continue
 		if (istype(O, /obj/structure/simple_door))

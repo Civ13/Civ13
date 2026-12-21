@@ -133,7 +133,7 @@ var/global/list/air_hull_crafts = list()
 /proc/air_ground_open(turf/T, datum/craft/air/own = null)
 	if (!istype(T, /turf/floor) || istype(T, /turf/sky) || istype(T, /turf/floor/broken_floor) || !T.aircraft_rough_ground())
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the storey is checked below
 		// Her own deck over it, up in the sky storey, is not in her way (air_hull_sky.dm).
 		if (A.loc != T || (own && A.aloft_in == own))
 			continue
@@ -195,7 +195,7 @@ var/global/list/air_hull_crafts = list()
 			if (C && !C.anchored)
 				return "Hold the airship in place at her helm before adding to her deck."
 			return null
-		if (aloft && (locate(/obj/structure/multiz) in N))
+		if (aloft && (locate(/obj/structure/multiz) in N)) // any storey: the storey is checked below
 			return null
 	if (!aloft)
 		return null
@@ -297,11 +297,11 @@ var/global/list/air_hull_crafts = list()
 	if (sky_why)
 		to_chat(user, SPAN_WARNING(sky_why))
 		return TRUE
-	if (locate(/obj/structure/airship_gas_cell) in T)
+	if (storey_locate(/obj/structure/airship_gas_cell, T, src))
 		to_chat(user, SPAN_WARNING("A gas cell already hangs over that tile."))
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts rigging a gas cell over the deck."), SPAN_NOTICE("You start rigging the gas cell..."))
-	if (!do_after(user, AIR_HULL_CELL_TIME, T) || QDELETED(src) || user.get_active_hand() != src || (locate(/obj/structure/airship_gas_cell) in T) || !(locate(/obj/covers/airship_deck) in T))
+	if (!do_after(user, AIR_HULL_CELL_TIME, T) || QDELETED(src) || user.get_active_hand() != src || (storey_locate(/obj/structure/airship_gas_cell, T, src)) || !(locate(/obj/covers/airship_deck) in T))
 		return TRUE
 	qdel(src)
 	var/obj/structure/airship_gas_cell/G = new cell_type(T)
@@ -437,7 +437,7 @@ var/global/list/air_hull_crafts = list()
 	visible_message(SPAN_DANGER("\The [src] bursts into flame!"))
 	playsound(get_turf(src), 'sound/effects/bang.ogg', 60, TRUE)
 	air_deck_catch_fire(get_turf(src))
-	for (var/mob/living/L in get_turf(src))
+	for (var/mob/living/L in storey_contents(get_turf(src), src))
 		L.fire_stacks = max(L.fire_stacks, 2)
 		L.IgniteMob()
 		L.adjustBurnLoss(rand(5, 15))
@@ -1286,7 +1286,7 @@ var/global/list/air_hull_crafts = list()
 	if (sky_why)
 		to_chat(user, SPAN_WARNING(sky_why))
 		return TRUE
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in storey_contents(T, src))
 		if (M.density && M.loc == T && !storey_apart(M, user))
 			to_chat(user, SPAN_WARNING("\The [M] is in the way."))
 			return TRUE

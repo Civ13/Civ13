@@ -332,7 +332,7 @@ var/global/storey_plan_epoch = 0
 		found = TRUE
 	if (!found)
 		return FALSE
-	for (var/obj/structure/F in T)
+	for (var/obj/structure/F in T) // any storey: the storey is checked below
 		if (F.storey_fitting == storey && F.density && !QDELETED(F))
 			return FALSE
 	return TRUE
@@ -561,21 +561,21 @@ var/global/storey_plan_epoch = 0
 
 /// The services key of storey s on T: risers and gear boxes first, then shafts, then cables, then pipes.
 /proc/storey_plan_service_key(turf/T, s)
-	for (var/obj/item/connector/riser/R in T)
+	for (var/obj/item/connector/riser/R in T) // any storey: the storey is checked below
 		if (!R.anchored || QDELETED(R) || storey_of(R) != s)
 			continue
 		return storey_plan_link_key(R, R.riser_partners(), "u", "d", "b", "!")
-	for (var/obj/structure/workshop_machine/transmission/gear_box/B in T)
+	for (var/obj/structure/workshop_machine/transmission/gear_box/B in T) // any storey: the storey is checked below
 		if (QDELETED(B) || storey_of(B) != s)
 			continue
 		return storey_plan_link_key(B, B.linked_parts(), "U", "D", "B", "?")
-	for (var/obj/structure/workshop_machine/transmission/line_shaft/L in T)
+	for (var/obj/structure/workshop_machine/transmission/line_shaft/L in T) // any storey: the storey is checked below
 		if (!QDELETED(L) && storey_of(L) == s)
 			return "s"
-	for (var/obj/structure/cable/C in T)
+	for (var/obj/structure/cable/C in T) // any storey: the storey is checked below
 		if (!QDELETED(C) && storey_of(C) == s)
 			return "c"
-	for (var/obj/structure/O in T)
+	for (var/obj/structure/O in T) // any storey: the storey is checked below
 		if (!QDELETED(O) && storey_of(O) == s && building_service_pipe(O))
 			return "p"
 	return " "
@@ -654,7 +654,7 @@ var/global/storey_plan_epoch = 0
 	if (!piece)
 		piece = storey_plan_stairs_key(T, 0)
 	if (!piece)
-		for (var/obj/structure/S in T)
+		for (var/obj/structure/S in T) // any storey: the storey is checked below
 			if (S.storey_fitting == 0 && S.anchored && S.density && !QDELETED(S) && !istype(S, /obj/structure/loft) && !istype(S, /obj/structure/loft_stairs))
 				piece = "E"
 				break
@@ -683,7 +683,7 @@ var/global/storey_plan_epoch = 0
 	if (!piece)
 		piece = storey_plan_stairs_key(T, s)
 	if (!piece)
-		for (var/obj/structure/S in T)
+		for (var/obj/structure/S in T) // any storey: the storey is checked below
 			if (S.storey_fitting == s && !QDELETED(S))
 				piece = istype(S, /obj/structure/simple_door) ? "D" : "E"
 				break
@@ -940,7 +940,7 @@ var/global/storey_plan_epoch = 0
 			return "A ladder to another level."
 		if ("D")
 			return "A door."
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the storey is checked below
 		if (!ismob(A) && A.name && storey_of(A) == s && (istype(A, /obj/structure) || istype(A, /obj/covers)) && !istype(A, /obj/structure/loft))
 			return "\The [A]."
 	return E["noexit"] ? "There is no way off this storey in the part you can see." : "Nothing stands here."

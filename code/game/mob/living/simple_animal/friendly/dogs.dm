@@ -28,7 +28,7 @@
 	//MICE!
 	if ((loc) && isturf(loc))
 		if (!stat && !resting && !buckled)
-			for (var/mob/living/simple_animal/mouse/M in loc)
+			for (var/mob/living/simple_animal/mouse/M in storey_contents(loc, src))
 				if (!M.stat && npc_subtile_contact_settled(M) && storey_same_actual_floor(src, M))
 					M.splat()
 					visible_emote(pick("bites \the [M]!","toys with \the [M].","chomps on \the [M]!"))

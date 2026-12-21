@@ -34,7 +34,7 @@
 /obj/effect/effect/smoke/chem/payload/zyklon_b/Move()
 	. = ..()
 	if (.)
-		for (var/atom/movable/AM in get_turf(src))
+		for (var/atom/movable/AM in storey_contents(get_turf(src), src))
 			if (!istype(AM, /obj/effect/effect/smoke/chem) && !istype(AM, /obj/item/weapon/reagent_containers))
 				reagents.splash(AM, splash_amount, copy = TRUE)
 		if (loc == destination)

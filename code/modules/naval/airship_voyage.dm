@@ -295,7 +295,7 @@
 					if (!isturf(engine.fueltank.loc) || connected_tanks[engine.fueltank])
 						return "Disconnect any shared or stowed fuel tanks before leaving."
 					var/turf/at = engine.fueltank.loc
-					for (var/obj/item/weapon/reagent_containers/glass/barrel/barrel in at)
+					for (var/obj/item/weapon/reagent_containers/glass/barrel/barrel in storey_contents(at, engine.fueltank))
 						if (barrel != engine.fueltank && !QDELETED(barrel))
 							return "Move the other barrel away from the connected fuel tank before leaving."
 					connected_tanks[engine.fueltank] = TRUE

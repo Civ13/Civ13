@@ -101,7 +101,7 @@
 	var/turf/A = groundwater_anchor(bx, by)
 	if (!A)
 		return null
-	var/obj/structure/groundwater_basin/B = locate() in A
+	var/obj/structure/groundwater_basin/B = locate() in A // any storey: a hidden record, not something standing on a storey
 	if (B || !create || persistence_admission_blocked())
 		return B
 	B = new(A)

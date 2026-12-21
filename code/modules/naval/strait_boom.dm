@@ -157,7 +157,7 @@
 		T = T ? get_step(T, dir) : null
 		if (!T)
 			break
-		var/obj/structure/strait_boom/B = locate() in T
+		var/obj/structure/strait_boom/B = storey_locate(/obj/structure/strait_boom, T, src)
 		if (!B)
 			break
 		. += B

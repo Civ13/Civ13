@@ -42,7 +42,7 @@
 	if (frame_storey)
 		storey_fitting_put(frame_storey)
 	if(!fixedsprite)
-		for (var/obj/structure/table/T in loc)
+		for (var/obj/structure/table/T in loc) // any storey: the storey is checked below
 			if (T != src && T.storey_fitting == storey_fitting)
 				qdel(T)
 		update_icon()

@@ -47,7 +47,10 @@ baseline. When it finds new raw references:
 
 The fixer converts a field whole or not at all: a field with any write it can't rewrite with
 certainty (inside an expression, through `vars[]`, or on a receiver whose type it can't confirm)
-is left as it was and listed for a person. Pull request code runs only in the read-only `tests`
+is left as it was and listed for a person. `fix --new`, `--prefix` and `--from-report` convert only
+lazy fields: a weak field they find is listed too, because `SET_WEAK` forgets a value that is being
+deleted (a room once lost a life support unit that was being removed). Convert one by hand with
+`fix --field owner.name` after checking its uses. Pull request code runs only in the read-only `tests`
 and `compile` jobs; the scan, fix and push jobs use the base branch's tool on an untouched
 checkout, and the push applies only the fixer's diff.
 

@@ -197,7 +197,7 @@ var/global/fluid_step_serial = 0
 		var/turf/T = get_step(P, d)
 		if (!T)
 			continue
-		for (var/obj/structure/fluid_pipe/N in T)
+		for (var/obj/structure/fluid_pipe/N in T) // any storey: the storey is checked below
 			if (N.fluid_open() && !QDELETED(N) && storey_of(N) == storey)
 				found += N
 	// Floor sleeves join pipes at the same spot one storey up or down, both ways,
@@ -207,7 +207,7 @@ var/global/fluid_step_serial = 0
 	for (var/up in list(TRUE, FALSE))
 		if (floor_sleeve_storey_partner(S, up))
 			var/other = storey + (up ? 1 : -1)
-			for (var/obj/structure/fluid_pipe/N in here)
+			for (var/obj/structure/fluid_pipe/N in here) // any storey: the storey is checked below
 				if (N != P && N.fluid_open() && !QDELETED(N) && storey_of(N) == other)
 					found += N
 			continue
@@ -216,7 +216,7 @@ var/global/fluid_step_serial = 0
 		var/turf/T = floor_sleeve_link(here, up)
 		if (!T)
 			continue
-		for (var/obj/structure/fluid_pipe/N in T)
+		for (var/obj/structure/fluid_pipe/N in T) // any storey: the storey is checked below
 			if (N.fluid_open() && !QDELETED(N) && !storey_of(N))
 				found += N
 	return found
@@ -527,7 +527,7 @@ var/global/fluid_step_serial = 0
 		var/turf/T = get_step(src, d)
 		if (!T)
 			continue
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the storey is checked below
 			if (storey_of(O) != storey)
 				continue
 			if (istype(O, /obj/structure/fluid_pipe))
@@ -549,7 +549,7 @@ var/global/fluid_step_serial = 0
 	if (!T)
 		return
 	for (var/d in cardinal)
-		for (var/obj/structure/S in get_step(T, d))
+		for (var/obj/structure/S in get_step(T, d)) // any storey: each fixture's refresh checks its own storey
 			S.fluid_inlet_refresh()
 
 /obj/structure/fluid_pipe/update_icon()

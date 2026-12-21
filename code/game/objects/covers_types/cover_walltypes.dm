@@ -61,7 +61,7 @@
 			var/turf/neighbor = get_step(wall_site, direction)
 			if (!neighbor)
 				continue
-			for (var/atom/movable/part in neighbor)
+			for (var/atom/movable/part in neighbor) // any storey: joins cross storeys, as at creation
 				if (!QDELETED(part) && part.can_join_with(src))
 					part.check_relatives(1, 0)
 

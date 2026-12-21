@@ -102,7 +102,7 @@ var/global/list/storey_fire_spent = null
 
 /// Returns the fire burning on storey level of T, or null.
 /proc/storey_fire_at(turf/T, level)
-	for (var/obj/effect/fire/F in T)
+	for (var/obj/effect/fire/F in T) // any storey: the storey is checked below
 		if (!QDELETED(F) && F.storey_fitting == level)
 			return F
 	return null

@@ -22,7 +22,7 @@ var/global/datum/deadline_queue/cleanable_piles
 	if (Q.holds(T))
 		return
 	var/storey = storey_of(src)
-	for (var/obj/effect/decal/cleanable/C in T)
+	for (var/obj/effect/decal/cleanable/C in T) // any storey: the storey is checked below
 		if (C != src && !QDELETED(C) && storey_of(C) == storey)
 			Q.schedule(T, world.time + CLEANABLE_PILE_DELAY)
 			return

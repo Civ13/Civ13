@@ -61,14 +61,14 @@
 /proc/flood_tile_ground(turf/T)
 	. = terrain_height_at(T)
 	var/crest = 0
-	for (var/obj/structure/window/barrier/B in T)
+	for (var/obj/structure/window/barrier/B in T) // any storey: flood crests stand on the ground
 		if (B.flood_crest > crest)
 			crest = B.flood_crest
-	for (var/obj/structure/sluice_gate/G in T)
+	for (var/obj/structure/sluice_gate/G in T) // any storey: flood crests stand on the ground
 		if (G.crest() > crest)
 			crest = G.crest()
 	// Flood walls and demountable barriers (flood_works.dm).
-	for (var/obj/structure/flood_wall/W in T)
+	for (var/obj/structure/flood_wall/W in T) // any storey: flood crests stand on the ground
 		if (W.crest() > crest)
 			crest = W.crest()
 	. += crest

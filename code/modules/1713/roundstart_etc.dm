@@ -105,7 +105,7 @@ var/GRACE_PERIOD_LENGTH = 7
 				if (G.uses_winter_overlay)
 					G.color = DEAD_COLOR
 
-				for (var/obj/structure/wild/W in G.contents)
+				for (var/obj/structure/wild/W in storey_contents_at(G, 0))
 					if (istype(W))
 						W.color = DEAD_COLOR
 						var/icon/W_icon = icon(W.icon, W.icon_state)
@@ -115,7 +115,7 @@ var/GRACE_PERIOD_LENGTH = 7
 			else if (G.season == "SUMMER")
 				if (G.uses_winter_overlay)
 					G.color = SUMMER_COLOR
-				for (var/obj/structure/wild/W in G.contents)
+				for (var/obj/structure/wild/W in storey_contents_at(G, 0))
 					if (istype(W))
 						var/obj/W_overlay = new(G)
 						W_overlay.icon = W.icon
@@ -131,7 +131,7 @@ var/GRACE_PERIOD_LENGTH = 7
 			else if (G.season == "FALL")
 				if (G.uses_winter_overlay)
 					G.color = FALL_COLOR
-				for (var/obj/structure/wild/W in G.contents)
+				for (var/obj/structure/wild/W in storey_contents_at(G, 0))
 					if (istype(W))
 						var/obj/W_overlay = new(G)
 						W_overlay.icon = W.icon

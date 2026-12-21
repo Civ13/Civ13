@@ -449,6 +449,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #sheetcol{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
 #deckbar,#sheetbar{flex:0 0 auto;display:flex;align-items:center;gap:6px;margin-bottom:6px}
 #deckbar button,#sheetbar button{white-space:nowrap}
+#deckbar,#levels{flex-wrap:wrap}
 #deckkey{flex:1 1 auto;min-width:0;text-align:right;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin:0 4px 0 10px}
 .k.g{background:#c3b18c;border:1px dashed #7a6547}.k.r{background:#7d5a35;border:2px solid var(--hi);border-radius:50%}
@@ -539,11 +540,11 @@ dl=dl||[];for(i=0;i<dl.length;i++){c=dl[i];deckOf(c[0])[key(c[1],c[2])]=[c[3],c[
 // ---- Her other decks: decks[level][key] = [piece, dir] ----
 function deckOf(l){if(!decks[l])decks[l]={};return decks[l];}
 function dk(l,k){return decks[l]?decks[l][k]:null;}
-function under(l){return l>1?l-1:0;}
+function under(l){return l>1?l-1:(l<-1?l+1:0);}
 function tileAt(l,k){return l?dk(l,k):cells[k];}
 function pieceOf(l,c){return c?(l?c[0]:c[1]):'';}
 function dirOf(l,c){return l?c[1]:c[2];}
-function takeUp(l,k){if(decks[l])delete decks[l][k];if(l>0&&LV[l+1])takeUp(l+1,k);}
+function takeUp(l,k){if(decks[l])delete decks[l][k];if(l>0&&LV[l+1])takeUp(l+1,k);if(l<0&&LV[l-1])takeUp(l-1,k);}
 function allowed(k,l){var P=NAMES[k];if(!P)return true;if(!l)return true;return P[5]&&!(P[6]&&!LV[l+1]);}
 function shown(i){return i&&i.complete&&i.naturalWidth>0;}
 function pic(n){if(!IMG[n]){var i=new Image();i.onload=function(){draw();icons();};i.src='shipd_'+n+'.png';IMG[n]=i;}return IMG[n];}
@@ -591,7 +592,7 @@ g.stroke();}
 // sunk under an inner shadow, and the head of every ladder climbing to the
 // deck is ringed.
 function wash(set,a){var k,p;g.fillStyle='rgba(74,52,28,'+a+')';for(k in set){p=k.split(',');g.fillRect(sx(+p[0]),sy(+p[1]),Z,Z);}}
-function drawDeck(){var k,c,p,x,y,px,py,base=under(lv),set=decks[lv]||{},below=lv>0?lv-1:0,f=LV[lv][1],o=Math.max(2,Math.round(Z/8)),dash=[Math.max(3,Z/4),Math.max(2,Z/6)];
+function drawDeck(){var k,c,p,x,y,px,py,base=under(lv),set=decks[lv]||{},below=lv?lv-1:0,f=LV[lv][1],o=Math.max(2,Math.round(Z/8)),dash=[Math.max(3,Z/4),Math.max(2,Z/6)];
 wash(cells,0.16);g.setLineDash(dash);outline(cells,'rgba(42,26,12,0.55)');
 if(base){wash(decks[base]||{},0.2);outline(decks[base]||{},'rgba(42,26,12,0.7)');}
 g.setLineDash([]);
@@ -599,7 +600,7 @@ if(lv>0){g.fillStyle='rgba(26,16,8,0.4)';for(k in set){p=k.split(',');g.fillRect
 for(k in set){c=set[k];p=k.split(',');x=+p[0];y=+p[1];px=sx(x);py=sy(y);floorAt(g,f,px,py,Z);
 if(lv<0){g.fillStyle='rgba(16,10,5,0.38)';if(!set[key(x,y+1)])g.fillRect(px,py,Z,o);if(!set[key(x-1,y)])g.fillRect(px,py,o,Z);}
 if(c[0]){pieceAt(g,c[0],c[1],px,py,Z);if(turns(c[0]))arrowAt(g,c[1],px,py,Z);}
-if(lv>0&&pieceOf(below,tileAt(below,k))=='X')headAt(g,px,py,Z);}
+if(lv&&pieceOf(below,tileAt(below,k))=='X')headAt(g,px,py,Z);}
 outline(set,INK);}
 // The head of a ladder from the deck below: a gold ring, dark under bright.
 function headAt(c,px,py,k){var w=Math.max(2,k/10),r=k/2-w-1;c.beginPath();c.arc(px+k/2,py+k/2,r,0,Math.PI*2);c.strokeStyle='rgba(20,12,6,0.85)';c.lineWidth=w+2;c.stroke();c.strokeStyle=GOLD;c.lineWidth=w;c.stroke();}
@@ -656,7 +657,7 @@ for(i=0;i<order.length;i++){l=order[i];var b=document.createElement('button');b.
 b.onclick=(function(n){return function(){level(n);};})(l);s.appendChild(b);}}
 // What the marks on the sheet mean on the deck in view, beside the switcher.
 function deckKey(){var h;if(!lv)h=(LV[1]?'<i class=\'k h\'></i>'+esc(LV[1][0])+' over it':'')+(LV[-1]?'<i class=\'k r\'></i>ladder up from the '+esc(LV[-1][0]):'');
-else h='<i class=\'k g\'></i>'+(lv<0?'her main deck, overhead':'the rest of her, beneath')+(lv>0?'<i class=\'k r\'></i>head of a ladder':'');$('deckkey').innerHTML=h;}
+else h='<i class=\'k g\'></i>'+(lv<0?'the rest of her, overhead':'the rest of her, beneath')+(lv>0||LV[lv-1]?'<i class=\'k r\'></i>head of a ladder':'');$('deckkey').innerHTML=h;}
 function level(n){if(lv==n)return;lv=n;if(t!='x'&&t!='u'&&(FNAMES[t]?lv:!allowed(t,lv)))t=lv?'u':FLOORS[0][0];palette();deckKey();mark();if(typeof part=='function')part();tell();draw();}
 function mark(){var b=document.getElementsByTagName('button'),i,id;for(i=0;i<b.length;i++){id=b[i].id;
 if(id.indexOf('t_')==0)b[i].className=id=='t_'+t?'tile on':'tile';if(id.indexOf('f_')==0)b[i].className=id=='f_'+fd?'on':'';if(id.indexOf('l_')==0)b[i].className=id=='l_'+lv?'on':'';}
@@ -667,7 +668,7 @@ function tool(x){t=x;mark();part();draw();}
 // pointer is on, else the picked tool.
 function partName(k){return FNAMES[k]?cap(FNAMES[k]):(k=='u'?(lv?cap(LV[lv][0])+' tile':'Deck above'):(k=='x'?'Erase':(NAMES[k]?cap(NAMES[k][1]):k)));}
 function part(){var f=litCheck(),k=f&&f.part?f.part:(peek||t),H=HELP[k],L=[['what','What'],['use','Use'],['how','How']],i;
-if(lv&&k=='x')H={what:'The eraser.',use:'Takes up one tile of her '+LV[lv][0]+' and what stands on it'+(lv>0&&LV[lv+1]?', with any deck resting on that tile':'')+'. Her main deck stays as drawn.',how:'Click or drag over tiles. Undo brings them back.'};
+if(lv&&k=='x')H={what:'The eraser.',use:'Takes up one tile of her '+LV[lv][0]+' and what stands on it'+(LV[lv>0?lv+1:lv-1]?', with any deck resting on that tile':'')+'. Her main deck stays as drawn.',how:'Click or drag over tiles. Undo brings them back.'};
 var h='<canvas id=\'pp\' width=\'32\' height=\'32\'></canvas><div class=\'pb\'><div class=\'pn\'>'+esc(partName(k))+'<span>'+(k==t?'picked to draw with'+(turns(k)?' &middot; R turns it':''):(f&&f.part?'named by the check':'click to pick it'))+'</span></div>';
 if(H)for(i=0;i<L.length;i++)if(H[L[i][0]])h+='<div class=\'pr\'><i>'+L[i][1]+'</i><span>'+esc(H[L[i][0]])+'</span></div>';
 $('part').innerHTML=h+'</div>';var c=$('pp');c.k=k;paintIcon([c,k]);}

@@ -103,7 +103,7 @@ var/global/list/dock_basin_turfs = list()
 		gates |= src
 	for (var/d in cardinal)
 		var/turf/N = get_step(start, d)
-		if (istype(N, /turf/floor/trench) && !(locate(/obj/structure/canal_lock/dock_gate) in N))
+		if (istype(N, /turf/floor/trench) && !(storey_locate(/obj/structure/canal_lock/dock_gate, N, src)))
 			queue += N
 			seen[N] = TRUE
 	while (queue.len)
@@ -116,7 +116,7 @@ var/global/list/dock_basin_turfs = list()
 			if (seen[N])
 				continue
 			seen[N] = TRUE
-			var/obj/structure/canal_lock/dock_gate/G = locate() in N
+			var/obj/structure/canal_lock/dock_gate/G = storey_locate(/obj/structure/canal_lock/dock_gate, N, src)
 			if (G)
 				if (gates)
 					gates |= G

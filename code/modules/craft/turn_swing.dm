@@ -173,23 +173,32 @@ var/global/list/turn_swing_uprights = null
 	var/client/C = rider.client
 	if (!C || C.eye != rider)
 		return
-	rest_x = C.pixel_x
-	rest_y = C.pixel_y
+	// Kept so the camera can be put back on its arc if the client drops the animation (client/proc/turn_swing_camera_resync()).
+	C.turn_swing_camera = list(world.time, time, steps, C.pixel_x, C.pixel_y, rx, ry, angle)
+	// A view turned with her carries the camera's swing on the map itself (naval/sea_view.dm, sea_view_swing()), so no tile
+	// the rider crosses mid-swing can make the client drop it; any other view swings the camera now.
+	if (!turn_swing_view_rider(rider))
+		C.turn_swing_camera_animate()
+
+/// Swings the camera round its rider's arc from the start, as kept in turn_swing_camera.
+/client/proc/turn_swing_camera_animate()
+	var/list/S = turn_swing_camera
+	if (!S)
+		return
+	var/steps = S[3]
 	for (var/k = 0, k <= steps, k++)
-		var/list/at = turn_swing_offset(rx, ry, -angle * (steps - k) / steps)
-		var/to_x = rest_x + round(at[1] * world.icon_size, 1)
-		var/to_y = rest_y + round(at[2] * world.icon_size, 1)
+		var/list/at = turn_swing_offset(S[6], S[7], -S[8] * (steps - k) / steps)
+		var/to_x = S[4] + round(at[1] * world.icon_size, 1)
+		var/to_y = S[5] + round(at[2] * world.icon_size, 1)
 		if (k == 0)
-			C.pixel_x = to_x
-			C.pixel_y = to_y
+			pixel_x = to_x
+			pixel_y = to_y
 			continue
-		var/list/piece = turn_swing_piece(k, steps, time)
+		var/list/piece = turn_swing_piece(k, steps, S[2])
 		if (k == 1)
-			animate(C, pixel_x = to_x, pixel_y = to_y, time = piece[1], easing = piece[2])
+			animate(src, pixel_x = to_x, pixel_y = to_y, time = piece[1], easing = piece[2])
 		else
 			animate(pixel_x = to_x, pixel_y = to_y, time = piece[1], easing = piece[2])
-	// Kept so the camera can be put back on its arc if the client drops the animation (client/proc/turn_swing_camera_resync()).
-	C.turn_swing_camera = list(world.time, time, steps, rest_x, rest_y, rx, ry, angle)
 
 /client/var/tmp/list/turn_swing_camera = null // The camera's swing round with its rider: list(start, time, steps, rest x, rest y, rx, ry, angle).
 

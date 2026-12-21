@@ -144,6 +144,13 @@ class CheckRefsTest(unittest.TestCase):
         # A tmp field that is never set stays weak (raw).
         self.assertIn('/datum/wait_job.lever', {f.key for _, f in code.raw_fields()})
 
+    def test_weak_fields_found_by_new_are_left_for_a_person(self):
+        out = self._run(['fix', '--new'], self.root / 'none.json')
+        self.assertNotIn('/obj/lever.user', out['fixed'])
+        self.assertIn('/obj/lever.door', out['fixed'])
+        self.assertIn('/obj/lever.user is a tmp field; SET_WEAK forgets a value that is being deleted', '\n'.join(out['manual']))
+        self.assertNotIn('SET_WEAK(user', (self.root / 'code/links.dm').read_text(encoding='utf-8'))
+
     def test_untyped_receiver_blocks_conversion(self):
         other = self.root / 'code/other.dm'
         other.write_text(other.read_text(encoding='utf-8') + '\n/proc/reset(S)\n\tS.door = null\n', encoding='utf-8')

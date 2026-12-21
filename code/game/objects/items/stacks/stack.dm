@@ -79,7 +79,7 @@
 	var/obj/item/stack/material/sheets = src
 	if (istype(sheets) && !sheets.material)
 		return
-	for (var/obj/item/stack/pile in landing)
+	for (var/obj/item/stack/pile in storey_contents(landing, src))
 		if (pile == src || pile.loc != landing || pile.throwing || pile.throw_flight_token || !factory_movable_item(pile))
 			continue
 		if (storey_out_of_reach(src, pile)) // a pile on another storey of this tile
@@ -1695,7 +1695,7 @@
 
 	if (ispath(recipe.result_type, /obj/structure))
 		if (!ispath(recipe.result_type, /obj/structure/noose))
-			for (var/obj/structure/multiz/M in get_turf(H))
+			for (var/obj/structure/multiz/M in storey_contents(get_turf(H), src))
 				if (recipe.title != "mine support")
 					to_chat(H, "<span class = 'danger'>You can't build a structure here.</span>")
 					secondary_refund(H)
@@ -1745,7 +1745,7 @@
 
 			var/structurecheck2 = FALSE
 			if (north)
-				for (var/obj/structure/S in north)
+				for (var/obj/structure/S in storey_contents(north, src))
 					if (S.density)
 						structurecheck2 = TRUE
 						break

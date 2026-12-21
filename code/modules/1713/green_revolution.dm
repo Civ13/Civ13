@@ -106,7 +106,7 @@
 	. = 0
 	if (!T)
 		return
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		if (herbicide_target(A))
 			qdel(A)
 			.++
@@ -120,7 +120,7 @@
 		return
 	if (R.has_reagent("pesticide", PESTICIDE_DOSE))
 		var/hit = FALSE
-		for (var/obj/structure/farming/plant/P in T)
+		for (var/obj/structure/farming/plant/P in storey_contents_at(T, 0))
 			if (P.pesticide_treat())
 				hit = TRUE
 		if (hit)
@@ -333,7 +333,7 @@
 		return
 	if (reagents.has_reagent("pesticide", CROP_DUST_DOSE))
 		var/hit = FALSE
-		for (var/obj/structure/farming/plant/P in T)
+		for (var/obj/structure/farming/plant/P in storey_contents_at(T, 0))
 			if (P.pesticide_treat())
 				hit = TRUE
 		if (hit)

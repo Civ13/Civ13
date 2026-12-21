@@ -194,7 +194,14 @@ var/naval_runtime_error = FALSE
 	naval_check(decked.buildable() && findtext(deck_notes, "No ladder is drawn up to a part of her deck above") && findtext(deck_notes, "a part of her second deck above") && (1 in deck_finding_decks) && (2 in deck_finding_decks), "decks above with no ladder are noted on their own decks, not refused ([deck_notes])")
 	decked.set_piece(3, 5, "X")
 	decked.set_deck_piece(1, 0, 5, "X")
-	naval_check(!decked.set_deck_piece(2, 0, 5, "X"), "nothing climbs above her top deck")
+	// A ladder on her second deck needs a third deck tile over it to lead anywhere.
+	var/top_ladder_set = decked.set_deck_piece(2, 0, 5, "X")
+	var/top_ladder_nowhere = FALSE
+	for (var/list/L in decked.nowhere_ladders())
+		if (L[1] == 2 && L[2] == "0,5")
+			top_ladder_nowhere = TRUE
+	naval_check(top_ladder_set && top_ladder_nowhere, "a ladder on her second deck with no third deck over it leads nowhere")
+	decked.set_deck_piece(2, 0, 5, null)
 	deck_report = decked.check_design()
 	deck_notes = jointext(deck_report.texts(DESIGN_NOTE), " ")
 	qdel(deck_report)

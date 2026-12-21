@@ -604,7 +604,7 @@
 		return
 	var/turf/target = get_step(user, user.dir)
 	var/turf/start = get_turf(user)
-	var/obj/roof/damaged = locate(target_type) in target
+	var/obj/roof/damaged = locate(target_type) in target // any storey: a roof covers the whole tile
 	if (damaged && damaged.health < initial(damaged.health))
 		damaged.repair_with(src, user)
 		return

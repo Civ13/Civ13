@@ -80,7 +80,7 @@
 	if (!T)
 		return null
 	var/obj/structure/closet/crate/chute_bin/best = null
-	for (var/obj/structure/closet/crate/chute_bin/B in T)
+	for (var/obj/structure/closet/crate/chute_bin/B in T) // any storey: the storey is checked below
 		if (QDELETED(B) || B.chute_kind != chute_kind || B.storey_fitting >= storey_fitting)
 			continue
 		if (!best || B.storey_fitting > best.storey_fitting)

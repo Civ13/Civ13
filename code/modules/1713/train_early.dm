@@ -44,7 +44,7 @@
 	. = 0
 	if (!pumped)
 		return
-	for (var/mob/living/human/H in loc)
+	for (var/mob/living/human/H in storey_contents(loc, src))
 		var/last = pumped["\ref[H]"]
 		if (!isnull(last) && world.time - last <= HANDCAR_CREW_TIME)
 			.++

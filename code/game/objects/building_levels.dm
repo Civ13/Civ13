@@ -680,7 +680,7 @@ var/global/building_assume_founded = FALSE
 		loc = null
 		// Walls, pillars and doors that stood on this floor fall and break.
 		building_floor_lost(T)
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents(T, src))
 			T.Entered(A)
 		for (var/obj/roof/above in range(3, T))
 			above.collapse_check()

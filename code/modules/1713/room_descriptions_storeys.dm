@@ -55,7 +55,7 @@ var/global/list/room_storey_routes = null
 	for (var/obj/structure/loft/L in T)
 		if (!QDELETED(L) && L.storey == storey && L.blocks)
 			return TRUE
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: the storey is checked below
 		if (S.storey_fitting != storey || QDELETED(S))
 			continue
 		if (istype(S, /obj/structure/simple_door))
@@ -144,7 +144,7 @@ var/global/list/room_storey_routes = null
 			var/turf/N = get_step(T, dir)
 			if (!N || in_room[N])
 				continue
-			for (var/obj/structure/simple_door/door in N)
+			for (var/obj/structure/simple_door/door in N) // any storey: the storey is checked below
 				if (QDELETED(door) || door.storey_fitting != storey || door.cover_hidden)
 					continue
 				var/key = room_storey_exit_key(N, storey)

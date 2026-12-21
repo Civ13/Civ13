@@ -46,7 +46,7 @@
 		return tree_climber
 	var/obj/covers/repairedfloor/crows_nest/N = nest_platform()
 	if (N)
-		for (var/mob/living/human/H in get_turf(N))
+		for (var/mob/living/human/H in get_turf(N)) // any storey: the crow's nest is above the mast
 			if (H.stat != DEAD)
 				return H
 	return null
@@ -251,7 +251,7 @@
 	var/turf/T = below ? locate(x, y, below) : null
 	if (!T)
 		return null
-	for (var/obj/structure/vehicleparts/movement/sail/M in T)
+	for (var/obj/structure/vehicleparts/movement/sail/M in T) // any storey: the level below
 		if (M.crows_nest && M.nest_platform() == src)
 			return M
 	return null
@@ -285,7 +285,7 @@
 	var/turf/landing = mast_turf
 	for (var/d in cardinal)
 		var/turf/T = get_step(mast_turf, d)
-		if (T && !T.density && !building_open_turf(T) && !(locate(/obj/structure) in T))
+		if (T && !T.density && !building_open_turf(T) && !(locate(/obj/structure) in T)) // any storey: the climber is still in the crow's nest
 			landing = T
 			break
 	if (!persistence_movement_allowed(src, landing))

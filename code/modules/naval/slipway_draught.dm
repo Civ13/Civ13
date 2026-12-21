@@ -39,7 +39,8 @@
 // fitting, then one per gunwale, then her other decks. order[i] is
 // list(sheet key "x,y", "floor", the piece key or "gunwale"); a gunwale's
 // entry adds its sheet direction. Her other decks are list(key, "hold"),
-// list(key, "deck"), list(key, "top"), list(key, "decked", level, piece) and
+// list(key, "deck"), list(key, "top"), list(key, "storey", level) for any
+// deck past those, list(key, "decked", level, piece) and
 // list(key, "ladder", level) for a ladder standing on that level.
 /datum/slipway_design/draught
 	name = "ship"
@@ -120,27 +121,28 @@
 			var/list/cost = list()
 			cost[floor == "s" ? "steel" : "wood"] = 2
 			P.stages += list(list("name" = slipway_draught_plural(what), "pieces" = n, "cost" = cost, "part" = "gunwale", "verb" = what))
-	// Her hold, then her deck above and her second deck above, each tile
-	// from stern to bow.
+	// Her decks in the order the code lists them, each resting on one already
+	// down: her hold and the decks under it, then her deck above and the decks
+	// over it, each tile from stern to bow. Decks past her hold and her second
+	// deck above are storeys like those a berth adds (hull_storey_upgrade.dm).
 	var/list/deck_kind = list("-1" = "hold", "1" = "deck", "2" = "top")
 	var/list/deck_stage = list("-1" = "Hold floors", "1" = "Deck above", "2" = "Second deck above")
-	var/list/deck_verb = list("-1" = "hold floor", "1" = "tile of deck above", "2" = "tile of second deck above")
-	for (var/level in list(-1, 1, 2))
-		var/list/deck = ship_draught_decks["[level]"]
+	for (var/level in ship_draught_decks)
+		var/list/deck = ship_draught_decks[level]
 		var/n = 0
 		for (var/key in keys)
-			if (D.decks["[level]"] && D.decks["[level]"][key])
-				P.order += list(list(key, deck_kind["[level]"]))
+			if (D.decks[level] && D.decks[level][key])
+				P.order += list(deck_kind[level] ? list(key, deck_kind[level]) : list(key, "storey", text2num(level)))
 				n++
 		if (n)
-			P.stages += list(list("name" = deck_stage["[level]"], "pieces" = n, "cost" = deck["cost"], "part" = "floor", "verb" = deck_verb["[level]"]))
+			P.stages += list(list("name" = deck_stage[level] || capitalize(deck["name"]), "pieces" = n, "cost" = deck["cost"], "part" = "floor", "verb" = level == "-1" ? "hold floor" : "tile of [deck["name"]]"))
 	// What stands on them, kind by kind; ladders last, once every deck they join is down.
 	for (var/piece in ship_draught_pieces())
 		var/list/F = ship_draught_pieces()[piece]
 		if (!F["decks"] || F["ladder"])
 			continue
 		var/n = 0
-		for (var/level in list(-1, 1, 2))
+		for (var/level in ship_draught_levels())
 			var/list/L = D.decks["[level]"]
 			if (!L)
 				continue
@@ -151,9 +153,17 @@
 					n++
 		if (n)
 			P.stages += list(list("name" = "[slipway_draught_plural(F["name"])] below and above", "pieces" = n, "cost" = F["cost"], "part" = "fitting", "verb" = F["name"]))
-	// A ladder climbs from the deck it stands on to the one above it.
+	// A ladder climbs from the deck it stands on to the one above it: lowest
+	// first, so each deck it leaves is down.
 	var/ladders = 0
-	for (var/level in list(-1, 0, 1))
+	var/list/ladder_levels = ship_draught_levels()
+	var/main = 1
+	while (main <= ladder_levels.len && ladder_levels[main] < 0)
+		main++
+	ladder_levels.Insert(main, 0)
+	for (var/level in ladder_levels)
+		if (!ship_draught_decks["[level + 1]"] && level + 1 != 0)
+			continue
 		for (var/key in keys)
 			var/list/xy = splittext(key, ",")
 			var/list/T = D.deck_cell(level, text2num(xy[1]), text2num(xy[2]))
@@ -322,7 +332,7 @@
 	if (!T)
 		return null
 	var/path
-	if (entry[2] in list("hold", "deck", "top", "decked", "ladder"))
+	if (entry[2] in list("hold", "deck", "top", "storey", "decked", "ladder"))
 		. = draught_place_deck(P, entry, T)
 		refresh_draught_tile(P, T, entry[1])
 		return
@@ -396,6 +406,9 @@
 				return null
 			hull_storey_roof_build(T, level, /obj/roof/wood)
 			return loft_at(T, level)
+		if ("storey")
+			// A deck past her hold or her second deck above (hull_storey_upgrade.dm).
+			return hull_storey_lay_piece(T, entry[3])
 		if ("decked")
 			var/level = entry[3]
 			// A piece on another deck stands on her deck tile, a fitting of that storey.
@@ -424,6 +437,9 @@
 			// a ladder up to the storey above (hull_storeys.dm).
 			if (entry[3] == -1)
 				return below_deck_hatch_fit(T)
+			// Under her hold, a hatch in the deck above leads down to it.
+			if (entry[3] < -1)
+				return hull_storey_hatch_fit(T, entry[3])
 			return hull_storey_ladder_fit(T, entry[3] + 1)
 	return null
 
@@ -445,7 +461,7 @@
 	var/list/F = null
 	if (entry[2] == "decked")
 		F = ship_draught_pieces()[entry[4]]
-	else if (!(entry[2] in list("hold", "deck", "top", "ladder", "gunwale", "floor")))
+	else if (!(entry[2] in list("hold", "deck", "top", "storey", "ladder", "gunwale", "floor")))
 		F = ship_draught_pieces()[entry[2]]
 	if (F && F["cc"] && ispath(F["path"], /obj/structure/engine/internal))
 		. += list(list(F["path"], F["cc"]))
@@ -598,7 +614,7 @@
 	var/list/helms = P.draught.helms()
 	var/list/xy = splittext(helms[1], ",")
 	var/turf/helm_at = draught_turf(P.draught, text2num(xy[1]), text2num(xy[2]))
-	var/obj/structure/hull_tiller/tiller = locate() in helm_at
+	var/obj/structure/hull_tiller/tiller = locate() in helm_at // any storey: her helm is on her deck, not the slipway
 	if (!tiller || !(helm_at in hull))
 		var/list/helm_cell = P.draught.cell(text2num(xy[1]), text2num(xy[2]))
 		return "Her helm is gone: set her [helm_cell[2] == "O" ? "steering oar" : "tiller"] back on its floor where the sheet shows it."
@@ -648,7 +664,7 @@
 // once the tile is built.
 /// Rebuilds the frame marker and floor state of one berth tile for plan P.
 /obj/structure/slipway/proc/refresh_draught_tile(datum/slipway_design/draught/P, turf/T, key)
-	for (var/obj/structure/slipway_frame/F in T)
+	for (var/obj/structure/slipway_frame/F in T) // any storey: frames are picked by slipway
 		if (F.slipway == src)
 			F.slipway = null
 			frames -= F

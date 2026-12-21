@@ -36,7 +36,7 @@
 /proc/civ_data_lan_at(turf/T, storey = null)
 	if (!isturf(T))
 		return null
-	for (var/obj/structure/data_lan_cable/C in T)
+	for (var/obj/structure/data_lan_cable/C in T) // any storey: the storey is checked below
 		if (!QDELETED(C) && (isnull(storey) || C.storey_fitting == storey))
 			return C
 	return null

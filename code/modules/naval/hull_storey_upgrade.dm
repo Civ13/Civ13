@@ -103,12 +103,29 @@
 		return loft_at(T, 1)
 	if (n == -1)
 		return below_deck_hold_lay(T)
+	return hull_storey_lay_piece(T, n)
+
+/// Lays a piece of storey n (2 or more above her deck, -2 or less below) of a hull's own tile T. Returns the piece, or null when one is there.
+/proc/hull_storey_lay_piece(turf/T, n)
+	if (!T || !n || loft_at(T, n))
+		return null
 	var/obj/structure/loft/F = n > 0 ? new /obj/structure/loft/upper_deck(T) : new /obj/structure/loft/below_deck/bilge(T)
 	F.storey = n
 	F.hide_level = storey_hide_level(n)
 	F.invisibility = F.hide_level
 	F.loft_ghost_show()
 	return F
+
+/// Fits a hatch on T in the deck over storey n (-2 or less) leading down to it. Returns it, or null.
+/proc/hull_storey_hatch_fit(turf/T, n)
+	if (!T || n > -2 || !storey_deck_piece_floor(T, n) || !storey_deck_piece_floor(T, n + 1))
+		return null
+	for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
+		if (storey_of(S) == n + 1)
+			return null
+	var/obj/structure/loft_stairs/below_deck/hatch/bilge/H = new(T)
+	H.storey_fitting_put(n + 1)
+	return H
 
 /// Fits the ladder (above) or hatch (below) between storey n and the one next to it toward her main deck. Returns it, or null.
 /obj/structure/hull_tiller/proc/storey_upgrade_join(n)
@@ -123,11 +140,10 @@
 				return below_deck_hatch_fit(T)
 			continue
 		if (n < -1)
-			if (!storey_deck_piece_floor(T, n) || !storey_deck_piece_floor(T, n + 1))
-				continue
-			var/obj/structure/loft_stairs/below_deck/hatch/bilge/H = new(T)
-			H.storey_fitting_put(n + 1)
-			return H
+			var/obj/structure/loft_stairs/H = hull_storey_hatch_fit(T, n)
+			if (H)
+				return H
+			continue
 		if (n == 1 ? !tile_floor_cover(T) : !storey_deck_piece_floor(T, n - 1))
 			continue
 		for (var/d in cardinal)

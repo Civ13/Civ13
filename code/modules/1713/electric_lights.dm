@@ -86,7 +86,7 @@
 				var/obj/structure/cable/chase = C.service_cable()
 				if (chase)
 					return chase
-	for (var/obj/structure/cable/C in get_turf(src))
+	for (var/obj/structure/cable/C in get_turf(src)) // any storey: the storey is checked below
 		if (!QDELETED(C) && storey_of(C) == my_storey)
 			return C
 	return null

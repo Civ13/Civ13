@@ -139,7 +139,7 @@
 		var/obj/item/stack/material/wood/W = new(T, wood_charge, FALSE)
 		wood_charge = 0
 		// A burning pile's callback only accounts for its original logs.
-		for (var/obj/item/stack/material/wood/pile in T)
+		for (var/obj/item/stack/material/wood/pile in storey_contents(T, src))
 			if (QDELETED(W))
 				break
 			if (pile == W || QDELETED(pile) || pile.onfire || pile.type != W.type)
