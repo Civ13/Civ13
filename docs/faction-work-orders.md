@@ -96,7 +96,8 @@ Spare logs and bark stay at the work sites.
 
 Feasible urgent orders take priority, followed by the amount already held
 and travel effort. With no paid order it can fill, the worker carries loose
-goods near a stockpile to fill a hauling order; it needs a free hand and a
+goods near a stockpile to fill a hauling order, if the faction's work details
+let it haul (`faction_work_details.dm`); it needs a free hand and a
 stockpile on the ground floor. The worker keeps checking for new orders during its
 two-minute assignment and waits before retrying a full, empty, or out-of-sight
 board. Low health, hunger, thirst, or a blocked route pauses work. Equip a

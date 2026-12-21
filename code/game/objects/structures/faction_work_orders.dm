@@ -276,7 +276,7 @@ var/global/list/faction_work_boards
 	if (!work_orders_haul_officer(H))
 		return "Only the faction leader or an officer with the stockpiles power can post hauling orders."
 	var/list/row = map.faction_stockpile_named(work_order_faction, stockpile)
-	if (!row)
+	if (!row || (row["kind"] in faction_work_area_kinds()))
 		return "Your faction has no such stockpile."
 	if (!isnum(quantity) || quantity != round(quantity) || quantity < 1 || quantity > WORK_ORDER_UNITS)
 		return "The quantity must be a whole number from 1 to [WORK_ORDER_UNITS]."
@@ -327,7 +327,7 @@ var/global/list/faction_work_boards
 		var/list/row = O.haul_row(civilization)
 		if (!row || !faction_stockpile_contains(row, I.loc, storey_of(I)) || !faction_stockpile_takes(row["kind"], I))
 			continue
-		if (map.faction_stockpile_at(civilization, from, I.haul_from_storey))
+		if (map.faction_stockpile_stored_at(civilization, from, I.haul_from_storey))
 			return // moved about inside the stores
 		var/list/counts = list()
 		faction_stockpile_count_item(I, counts)
@@ -516,6 +516,8 @@ var/global/list/faction_work_boards
 	if (haul_manager)
 		var/list/stores = list()
 		for (var/list/store in map.faction_stockpiles(work_order_faction))
+			if (store["kind"] in faction_work_area_kinds())
+				continue // a field or woodlot holds no goods
 			stores += list(panel_option(store["name"], "[store["name"]] ([store["kind"]])"))
 		if (stores.len)
 			LAZYINITLIST(forms)

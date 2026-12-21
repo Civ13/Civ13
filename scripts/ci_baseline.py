@@ -4224,6 +4224,7 @@ SUITES = {
                   'code/modules/agent_control/inactive_faction_haul.dm',
                   'code/modules/agent_control/inactive_faction_wood.dm'),
         'shared_paths': ('code/game/objects/structures/noticeboard.dm', 'code/game/mob/groups/faction_stockpiles.dm',
+                         'code/game/mob/groups/faction_work_details.dm',
                          'code/modules/persistence/character_away.dm', 'code/game/objects/items.dm', 'code/game/mob/inventory.dm',
                          'code/game/objects/structures/wild.dm', 'code/_helpers/mobs.dm',
                          'code/modules/research_tree/era_bills.dm',

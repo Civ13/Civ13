@@ -67,7 +67,7 @@
 /datum/agent_character/inactive_slot/proc/start_faction_haul(generation)
 	var/mob/living/human/H = body
 	clear_faction_haul()
-	if (QDELETED(faction_order_board) || !H.has_empty_hand() || storey_of(H))
+	if (QDELETED(faction_order_board) || !H.has_empty_hand() || storey_of(H) || !map.faction_job_allowed(H.civilization, "hauling", owner))
 		return FALSE
 	var/best = INFINITY
 	var/list/goods

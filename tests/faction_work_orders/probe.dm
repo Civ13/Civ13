@@ -588,6 +588,9 @@ var/list/work_fixture_failures = list()
 	// The inactive worker.
 	new /obj/item/stack/material/stone(locate(10, 7, 1), 3, FALSE)
 	new /obj/item/stack/material/stone(locate(11, 8, 1), 4, FALSE)
+	map.set_faction_work_mode("Eagles", "hauling", "nobody")
+	work_fixture_check(!J.start_faction_haul(J.queue_generation), "the leader's work details keep the worker from hauling")
+	map.set_faction_work_mode("Eagles", "hauling", "everybody")
 	var/fulfilled = work_fixture_plan_until(J, B, id)
 	var/stored = 0
 	for (var/turf/T in block(locate(8, 8, 1), locate(9, 9, 1)))
@@ -597,6 +600,8 @@ var/list/work_fixture_failures = list()
 
 	leader.forceMove(locate(5, 6, 1))
 	work_fixture_check(!B.work_orders_post_haul(leader, "Stones", 5) && B.work_orders_cancel(leader, B.work_order_serial) && !B.work_order_find(B.work_order_serial), "the leader cancels a hauling order")
+	map.add_faction_stockpile("Eagles", "Crops", "field", 11, 11, 1, 1, 1)
+	work_fixture_check(istext(B.work_orders_post_haul(leader, "Crops", 5)), "a field takes no hauling order")
 	B.work_orders_post_haul(leader, "Stones", 5)
 	map.remove_faction_stockpile("Eagles", map.faction_stockpile_named("Eagles", "Stones"))
 	work_fixture_check(!B.work_order_find(B.work_order_serial), "removing the stockpile takes its hauling order down")
