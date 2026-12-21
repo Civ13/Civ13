@@ -74,7 +74,13 @@ survey counts only for pings from the sonar of the crew that took it. Sites are 
   outpost.
 - Cargo: a sealed case waits at the board where the job was taken; carry it
   to the named outpost.
-- Cull: a deep ray waits at a lair a few storeys off the bottom; kill it.
+- Cull: the quarry waits at a lair and stays there even when nobody is near.
+  It is a deep ray to kill, or, with the mode's great hunters on (map part
+  family `sea_hunters`, `storey_sea_hunters.dm`), a trench brute to kill or a
+  leech nest on the bottom to break up. A stirred nest lets out up to three
+  plate leeches; a leech fastens on a dived hull and rasps a breach in the deck
+  it holds every 30 seconds until it is killed, hurt enough to let go, or shaken
+  off when the boat pulls away fast.
 - Survey: ping with a hull sonar station within 8 tiles of the survey point
   (`/obj/map_metadata/proc/sonar_pinged`, called from `hull_sonar.dm`).
 

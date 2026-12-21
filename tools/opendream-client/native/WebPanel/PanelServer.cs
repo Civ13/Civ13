@@ -215,7 +215,8 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
                 case "/favicon.ico": return new PanelResponse(204, "text/plain", [], []);
                 case "/api/session": {
                     var device = Device(request);
-                    return PanelResponse.Json(200, new JsonObject { ["paired"] = device != null, ["device"] = device?.Name });
+                    return PanelResponse.Json(200, new JsonObject { ["paired"] = device != null, ["device"] = device?.Name,
+                        ["operator"] = device?.Operator == true && backend is IPanelOperator });
                 }
                 case "/api/status":
                     if (Device(request) == null) return PanelResponse.Error(401, "This phone is not paired.");
@@ -253,12 +254,14 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
                 default: return PanelResponse.Error(403, "No pairing code is open. Make one in the launcher.");
             }
         }
-        if (request.Method == "POST" && request.Path is "/api/prepare" or "/api/act") {
+        if (request.Method == "POST" && request.Path is "/api/prepare" or "/api/act" or "/api/operator") {
             if (!request.Headers.TryGetValue("Origin", out var origin) || origin != ownOrigin) return PanelResponse.Error(403, "Cross-site request refused.");
             if (!request.Headers.TryGetValue("Content-Type", out var type) || type.Split(';')[0].Trim() != "application/json")
                 return PanelResponse.Error(415, "Send JSON.");
             if (Device(request) is not { } device) return PanelResponse.Error(401, "This phone is not paired.");
-            if (!AllowDeviceTry(device.Id)) return PanelResponse.Error(429, "Too many requests from this phone. Wait a minute.");
+            // The operator page has its own budget (PanelOperator.ReadsPerMinute reads plus region lists), apart from actions.
+            if (request.Path == "/api/operator" ? !AllowDeviceTry(device.Id + ":operator", 2 * PanelOperator.ReadsPerMinute) : !AllowDeviceTry(device.Id))
+                return PanelResponse.Error(429, "Too many requests from this phone. Wait a minute.");
             JsonObject body;
             try {
                 if (JsonNode.Parse(request.Body) is not JsonObject parsed) return PanelResponse.Error(400, "Send a JSON object.");
@@ -266,6 +269,8 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
             } catch (JsonException) {
                 return PanelResponse.Error(400, "Send a JSON object.");
             }
+            if (request.Path == "/api/operator")
+                return backend is IPanelOperator page ? await page.Operator(device, body) : PanelResponse.Error(404, "Not available.");
             return request.Path == "/api/prepare" ? await backend.Prepare(device, body) : backend.Act(device, body);
         }
         return PanelResponse.Error(request.Path.StartsWith("/api/", StringComparison.Ordinal) ? 405 : 404, "Not available.");
@@ -305,12 +310,12 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
     }
 
     // At most 30 action requests (questions and confirmations) a minute from one phone.
-    private bool AllowDeviceTry(string device) {
+    private bool AllowDeviceTry(string device, int limit = 30) {
         lock (pairGate) {
             var at = now();
             if (!deviceTries.TryGetValue(device, out var tries)) deviceTries[device] = tries = new();
             while (tries.Count > 0 && at - tries.Peek() >= TimeSpan.FromMinutes(1)) tries.Dequeue();
-            if (tries.Count >= 30) return false;
+            if (tries.Count >= limit) return false;
             tries.Enqueue(at);
             return true;
         }

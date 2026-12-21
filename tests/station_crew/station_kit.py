@@ -16,6 +16,7 @@ D = "/obj/effect/floor_decal/"
 I = "/obj/item/"
 
 SPACE = "/turf/floor/space/orbit"
+SHAFT = "/turf/floor/broken_floor"  # an open lift shaft on the levels over Deck 1
 SPACE_AREA = "/area/caribbean/nomads/orbit"
 ROOM_AREA = "/area/caribbean/roofed"
 HULL = "/turf/wall/sub_bulkhead/hull/reinforced"
@@ -239,7 +240,7 @@ P = {
     "warn": D + "industrial/warning", "warnc": D + "industrial/warning/corner", "warnfull": D + "industrial/warning/full",
     "danger": D + "industrial/danger", "hatch": D + "industrial/hatch/yellow", "hatchw": D + "industrial/hatch",
     "outline": D + "industrial/outline/yellow", "outline_b": D + "industrial/outline/blue", "loading": D + "industrial/loading",
-    "grid": D + "corner_steel_grid/full", "tech": D + "techfloor", "tech_o": D + "techfloor/orange",
+    "grid": D + "corner_steel_grid/diagonal", "tech": D + "techfloor", "tech_o": D + "techfloor/orange",
     "techgrid": D + "corner_techfloor_grid/full", "plaque": D + "plaque", "full_red": D + "corner/red/full",
     "full_yellow": D + "corner/yellow/full", "kafel_b": D + "corner_kafel/blue/full", "kafel_g": D + "corner_kafel/green/full",
     "kafel_r": D + "corner_kafel/red/full", "kafel_y": D + "corner_kafel/yellow/full", "kafel_p": D + "corner_kafel/purple/full",
@@ -264,7 +265,7 @@ P = {
     "camera": S + "security_camera{pixel_y = 24}", "seccams": S + "camera_console", "secrecords": S + "security_records",
     "stunbaton": "/obj/item/weapon/melee/stunbaton",
     "edoor": S + "simple_door/key_door/anyone/doubledoor/steel/store_door{escape_dock = 1}",
-    "escdock": "/obj/effect/escape_dock{width = 11; height = 10}", "commsc": S + "comms_console",
+    "escdock": "/obj/structure/escape_dock{width = 11; height = 10}", "commsc": S + "comms_console",
     "jl": "/obj/effect/landmark{name = \"JoinLateStation\"}", "meta": "/obj/map_metadata/station_crew", "wdoor": S + "simple_door/key_door/anyone/fire_door/steel/watertight",
     "window": S + "window/clean/reinforced/metal{dir = 5}", "bankglass": S + "window/clean/reinforced/bank_glass",
     "rail": S + "railing/built/steel_pipe", "grail": S + "railing/built/glass", "grille": S + "grille",
@@ -308,6 +309,8 @@ MARKS_ONLY = {"light", "bulb", "redbulb", "cable", "cable_v", "hvcable", "dirt",
 
 DOORS = {"+": None, "G": "gdoor", "K": "sdoor", "B": "bdoor", "H": "hdoor", "F": "fdoor", "J": "cdoor", "Q": "ddoor"}
 
+# The steel grid decal only comes as corner pieces (one to three quarters of a
+# tile), so a grating band lays both diagonals: a whole grid on every tile.
 # Legend shared by every template. A value is a comma list of palette keys,
 # each with an optional :dir; "@" hangs the objects on a wall tile, "~key"
 # sets the floor, "_" marks a tile covered by a larger neighbour sprite.
@@ -315,7 +318,7 @@ BASE = {
     "p": "plant", "P": "bigplant", "l": "locker", "c": "crate", "r": "rack", "s": "shelf", "f": "filing",
     "k": "bookcase", "w": "wcooler", "i": "bin", "n": "nightstand", "e": "bench", "j": "bigcrate",
     "L": "@,light", "E": "@,ext", "N": "@,notice", "V": "@,vent", "A": "@,thermo", "I": "@,speaker",
-    "!": "hatch", ",": "grid", "*": "outline", "\"": "loading", "`": "tech", "'": "dirt",
+    "!": "hatch", ",": "grid:2,grid:4", "*": "outline", "\"": "loading", "`": "tech", "'": "dirt",
     "_": "_",
 }
 CHAIR_DIRS = {"^": 1, "v": 2, ">": 4, "<": 8}
@@ -560,6 +563,59 @@ class Level:
     def plain_wall(self, x, y):
         return self.kind.get((x, y)) == "wall" and not self.objs.get((x, y))
 
+    def in_easement(self, x, y):
+        """True on the two tiles straight out from either side of a door: the clear
+        space someone needs to step through it and on past."""
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            for k in (1, 2):
+                if self.kind.get((x - dx * k, y - dy * k)) == "door":
+                    return all(self.kind.get((x - dx * j, y - dy * j)) == "floor" for j in range(1, k))
+        return False
+
+    def closet(self, x, y, limit=4):
+        """True when the floor behind a door at this tile is a walk-in cupboard of at most limit tiles."""
+        seen, queue = {(x, y)}, deque([(x, y)])
+        while queue:
+            cx, cy = queue.popleft()
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                c = (cx + dx, cy + dy)
+                if c not in seen and self.kind.get(c) == "floor":
+                    seen.add(c)
+                    if len(seen) > limit:
+                        return False
+                    queue.append(c)
+        return True
+
+    def easement_faults(self):
+        """Doors and halls without room to pass: a door whose landing is boxed in
+        (the tile beyond blocked and fewer than two ways on), a hall tile beyond
+        a door that is blocked, or a hall cross-section with under two clear tiles."""
+        faults = []
+        hall_areas = {f"{self.short} - {h[0]}" for h in self.halls}
+        for (x, y), k in sorted(self.kind.items()):
+            if k != "door":
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                a, b = (x + dx, y + dy), (x + 2 * dx, y + 2 * dy)
+                if self.kind.get(a) != "floor" or self.closet(*a):
+                    continue
+                beyond = self.kind.get(b) != "floor" or self.walkable(*b)
+                if self.area.get(a) in hall_areas:
+                    if not beyond:
+                        faults.append(f"hall tile {b} beyond the door at {x},{y} is blocked ({self.area[a]})")
+                    continue
+                sides = [(a[0] + dy, a[1] + dx), (a[0] - dy, a[1] - dx)]
+                if not beyond and sum(1 for c in sides if self.walkable(*c)) < 2:
+                    faults.append(f"door at {x},{y} opens onto a boxed-in tile {a} ({self.area[a]})")
+        for (name, x1, y1, x2, y2) in self.halls:
+            horizontal = (x2 - x1) > (y2 - y1)
+            for pos in (range(x1, x2 + 1) if horizontal else range(y1, y2 + 1)):
+                cells = [(pos, y) for y in range(y1, y2 + 1)] if horizontal else [(x, pos) for x in range(x1, x2 + 1)]
+                cells = [c for c in cells if self.kind.get(c) == "floor" and self.area.get(c) == f"{self.short} - {name}"]
+                if len(cells) >= 2 and sum(1 for c in cells if self.walkable(*c)) < 2:
+                    faults.append(f"{name} narrows to one clear tile at {cells[0]}")
+        return faults
+
     # -- finishing
     def finish(self, links, start):
         n4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -632,9 +688,14 @@ class Level:
                 self.area[c] = f"{self.short} - {label} shaft"
                 self.bare_ok[c] = False
             if kind == "lift":
-                for c in cells:
-                    self.objs[c].append(("lift", None))
-                self.objs[x1, y2].append(("liftcall", None))
+                # Folded onto storeys (storeys.json), a lift is a car on Deck 1 riding
+                # an open one-tile shaft over it; the rest of the cab is landing floor
+                # on every level, with the call button beside the shaft.
+                if self.z == 1:
+                    self.objs[x1, y1].append(("lift", None))
+                else:
+                    self.turf[x1, y1] = SHAFT
+                self.objs[x2, y1].append(("liftcall", None))
             else:
                 up, down = ("stair_up", "stair_down") if kind == "stairs" else ("ladder_up", "ladder_down")
                 if self.z < 5:
@@ -697,6 +758,27 @@ class Level:
                 if self.kind.get(c) == "floor" and self.blocked(*c):
                     self.warnings.append(f"cleared furniture in front of the door at {x},{y} ({self.area[c]})")
                     self.objs[c] = [o for o in self.objs[c] if o[0] in WALKABLE]
+        # 8b. easements: room to step through every door and to pass in every hall
+        faults = self.easement_faults()
+        if faults:
+            raise SystemExit(f"z{self.z}: {len(faults)} easement fault(s):\n  " + "\n  ".join(faults))
+        # 8c. a room name for Look Around on every storey (room_descriptions.dm): the folded
+        # map keeps Deck 1's areas under every storey, so upper rooms carry their name here.
+        self.room_marks = {}
+        done = set()
+        for c, k in sorted(self.kind.items()):
+            if k != "floor" or c in done or self.area[c].endswith(" shaft"):
+                continue
+            part, queue = {c}, deque([c])
+            while queue:
+                x, y = queue.popleft()
+                for dx, dy in n4:
+                    o = (x + dx, y + dy)
+                    if o not in part and self.kind.get(o) == "floor" and self.area.get(o) == self.area[c]:
+                        part.add(o)
+                        queue.append(o)
+            done |= part
+            self.room_marks[min(part, key=lambda t: (-t[1], t[0]))] = self.area[c]
         # 9. every room is reachable on foot
         seen, queue = {start}, deque([start])
         if not self.walkable(*start):
@@ -738,13 +820,31 @@ class Level:
         if k is None:
             objs = self.out.get((x, y), [])
             return ",".join([_fmt(o) for o in objs] + [SPACE, SPACE_AREA])
-        objs = [_fmt(o) for o in self.objs.get((x, y), []) if o[0] != "_"]
+        objs = [_fmt(o, self.z - 1) for o in self.objs.get((x, y), []) if o[0] != "_"]
+        if (x, y) in self.room_marks:
+            objs.append(f'{ROOM_MARK}{{room_name = "{self.room_marks[x, y]}"; room_storey = {self.z - 1}}}')
         return ",".join(objs + [self.turf[x, y], f'{ROOM_AREA}{{name = "{self.area[x, y]}"}}'])
 
 
-def _fmt(o):
+# Marks the storey map converter brings down to the surface tile: they keep
+# their storey in storey_fitting (code/modules/multiz/storey_spawns.dm).
+STOREY_MARKS = {"jl"}
+# Wild plants need the ground and cannot be storey fittings: over Deck 1 the
+# greenery is potted plants and flower beds.
+STOREY_SWAPS = {"bigplant": "plant", "fern": "plant", "tree": "plant", "cherry": "plant", "flowers": "flowerbed"}
+
+
+# A room's name for Look Around, one per room on each level (room_descriptions.dm).
+ROOM_MARK = "/obj/structure/room_description"
+
+
+def _fmt(o, storey=0):
     key, d = o
+    if storey:
+        key = STOREY_SWAPS.get(key, key)
     path = P[key]
+    if storey and key in STOREY_MARKS:
+        path = path[:-1] + f"; storey_fitting = {storey}}}"
     if d is None:
         return path
     if path.endswith("}"):
@@ -867,7 +967,7 @@ def dress_halls(L, colour="blue"):
                     continue
                 d = walls[0]
                 L.objs[c].append((f"edge_{colour}", d))
-                if wide < 3:
+                if wide < 3 or L.in_easement(x, y):
                     continue
                 dx, dy = n4[d]
                 along = (1, 0) if dy else (0, 1)
@@ -911,7 +1011,8 @@ def dress_tunnels(L):
                     dx, dy = n4[d]
                     across = (x - dx, y - dy)
                     pos = x if along == 4 else y
-                    if d in (1, 4) and pos % 3 == 0 and is_hall(across) and not L.blocked(*across):
+                    if d in (1, 4) and pos % 3 == 0 and is_hall(across) and not L.blocked(*across) and \
+                            min(x2 - x1, y2 - y1) >= 2 and not L.in_easement(x, y):
                         L.objs[c].append((junk[n % len(junk)], None))
                         n += 1
                         continue

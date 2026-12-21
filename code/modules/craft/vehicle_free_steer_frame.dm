@@ -323,6 +323,8 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		for (var/obj/structure/vehicleparts/movement/sail/S in A)
 			LAZYADD(masts, S)
 	for (var/obj/structure/vehicleparts/movement/sail/S in masts)
+		// Held off for the whole swing: a redraw of her lean meanwhile must not put it back turning with the mast.
+		S.sun_shadow_swing_until = max(S.sun_shadow_swing_until, world.time + time)
 		if (!S.sun_shadow_shown)
 			continue
 		S.sun_mast_shadow_clear()
@@ -341,6 +343,67 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 	if (istype(A, /obj/structure/cannon) || istype(A, /obj/structure/catapult) || istype(A, /obj/item/weapon/gun/projectile/automatic/stationary))
 		return FALSE
 	return TRUE
+
+/// After H took a step on a deck drawn leaning: H's own drawn offset follows her lean from where H now stands, so H is drawn walking along her planks, not the world's grid, and does not jump sideways when she is next redrawn.
+/proc/vehicle_tilt_follow(mob/living/human/H)
+	var/list/place = vehicle_offset_deck_place(H)
+	if (!place)
+		return
+	var/datum/vehicle_offset/O = place[1]
+	var/tilt = 0
+	var/list/drawn = null
+	var/list/set_at = null
+	var/cx = 0
+	var/cy = 0
+	var/n = 0
+	if (istype(O, /datum/vehicle_offset/hull))
+		var/datum/vehicle_offset/hull/HO = O
+		var/datum/craft/C = HO.craft
+		if (!C || !C.body || world.time < C.course_swing_until)
+			return
+		tilt = C.course_tilt
+		drawn = C.course_drawn
+		set_at = C.course_drawn_set
+		if (tilt && drawn && drawn[H])
+			for (var/turf/T in C.body.cells())
+				cx += T.x
+				cy += T.y
+				n++
+			if (n)
+				cx = cx / n * world.icon_size + O.ox
+				cy = cy / n * world.icon_size + O.oy
+	else if (istype(O.owner, /obj/structure/vehicleparts/axis))
+		var/obj/structure/vehicleparts/axis/A = O.owner
+		if (world.time < A.steer_swing_until)
+			return
+		tilt = A.steer_tilt
+		drawn = A.steer_drawn
+		set_at = A.steer_drawn_set
+		if (tilt && drawn && drawn[H])
+			for (var/obj/structure/vehicleparts/frame/F in A.components)
+				if (F.axis != A || !isturf(F.loc))
+					continue
+				cx += F.x * world.icon_size + F.step_x
+				cy += F.y * world.icon_size + F.step_y
+				n++
+			if (n)
+				cx /= n
+				cy /= n
+	if (!n || !set_at)
+		return
+	var/list/old = drawn[H]
+	var/list/was = list(old[1], old[2])
+	var/list/base = vehicle_tilt_base(H, old, set_at)
+	var/sx = H.x * world.icon_size + H.step_x + base[1] - cx
+	var/sy = H.y * world.icon_size + H.step_y + base[2] - cy
+	var/nx = round(sx * cos(tilt) + sy * sin(tilt) - sx, 1)
+	var/ny = round(-sx * sin(tilt) + sy * cos(tilt) - sy, 1)
+	if (nx == was[1] && ny == was[2])
+		return
+	vehicle_tilt_shift(H, was[1], was[2], nx, ny, set_at)
+	old[1] = nx
+	old[2] = ny
+	sea_view_rider_shifted(H, was, old) // naval/sea_view.dm
 
 /obj/structure/vehicleparts/axis/proc/steer_draw_body(tilt, aboard = FALSE)
 	var/was_tilt = steer_tilt
@@ -394,6 +457,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		if (!steer_drawn_set)
 			steer_drawn_set = list()
 		vehicle_tilt_shift(A, old ? old[1] : 0, old ? old[2] : 0, next ? next[1] : 0, next ? next[2] : 0, steer_drawn_set)
+		sea_view_rider_shifted(A, old, next) // naval/sea_view.dm
 		// People lean with the floor they stand on.
 		vehicle_deck_lean_set(A, next ? tilt : 0)
 		if (A.turn_swing_turns())

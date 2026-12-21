@@ -361,6 +361,8 @@ var/global/list/deep_crew_sub_markers
 		if ("delivery")
 			return "Cargo: carry a sealed case from this outpost to [destination ? destination.name : "another outpost"][where]."
 		if ("cull")
+			if (istype(thing, /obj/structure/sea_leech_nest))
+				return "Cull: break up the leech nest on the bottom[where]."
 			return "Cull: kill the [thing ? thing.name : "great predator"] hunting[where]."
 		if ("survey")
 			return "Survey: take her within [DEEP_CREW_SURVEY_REACH] tiles of the survey point[where] and ping it with her sonar."
@@ -378,7 +380,7 @@ var/global/list/deep_crew_sub_markers
 				state = "done"
 		if ("cull")
 			var/mob/living/L = thing
-			if (QDELETED(L) || L.stat == DEAD)
+			if (QDELETED(thing) || (istype(L) && L.stat == DEAD))
 				state = "done"
 		if ("survey")
 			if (pinged)
@@ -487,7 +489,7 @@ var/global/list/deep_crew_sub_markers
 	valid_weather_types = list(WEATHER_NONE)
 	no_time_of_day_cycle = TRUE
 	gamemode_vote = FALSE
-	part_families = list("hull_guns")
+	part_families = list("hull_guns", "sea_hunters")
 	mission_start_message = "<font size=4>Your submarine lies at the outpost. Take jobs from the mission boards, work them in the deep and bring her home.</font>"
 	// Balance settings. Times are in deciseconds like the rest of the map code.
 	var/round_duration = 90 MINUTES
@@ -759,13 +761,22 @@ var/global/list/deep_crew_sub_markers
 			M.thing = C
 			M.target = get_turf(B)
 		if ("cull")
-			var/mob/living/simple_animal/sea/predator/great/P = new /mob/living/simple_animal/sea/predator/great/deep_ray(M.target)
-			var/obj/structure/loft/sea_water/W = sea_storey_piece(M.target, M.storey)
-			if (W)
-				P.npc_loft_land_on(W)
-			P.home = M.target
-			P.territory = 12
-			M.thing = P
+			// The quarry: the deep ray, or with the great hunters let out a trench brute or a leech nest (storey_sea_hunters.dm).
+			var/quarry = sea_hunters_on() ? pick("ray", "brute", "nest") : "ray"
+			if (quarry == "nest")
+				var/obj/structure/sea_leech_nest/N = new(M.target)
+				sea_storey_lay_on_bottom(N, M.target)
+				M.thing = N
+			else
+				var/path = quarry == "brute" ? /mob/living/simple_animal/sea/predator/great/trench_brute : /mob/living/simple_animal/sea/predator/great/deep_ray
+				var/mob/living/simple_animal/sea/predator/great/P = new path(M.target)
+				var/obj/structure/loft/sea_water/W = sea_storey_piece(M.target, M.storey)
+				if (W)
+					P.npc_loft_land_on(W)
+				P.home = M.target
+				P.territory = max(P.territory, 12)
+				P.sea_keep = TRUE
+				M.thing = P
 	M.team = T
 	M.state = "taken"
 	return null

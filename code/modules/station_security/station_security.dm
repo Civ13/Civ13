@@ -319,9 +319,12 @@
 	..()
 	var/list/all = world_security_cameras()
 	all |= src
+
+/// Returns the camera's tag: the one it was given, else the room it watches on its own storey.
+/obj/structure/security_camera/proc/camera_tag()
 	if (!c_tag)
-		var/area/A = get_area(src)
-		c_tag = A ? A.name : "Camera"
+		c_tag = room_name_of(src) || "Camera"
+	return c_tag
 
 /obj/structure/security_camera/Destroy()
 	var/list/all = world_security_cameras()
@@ -392,7 +395,7 @@
 	var/list/names = list()
 	for (var/obj/structure/security_camera/C in world_security_cameras())
 		if (!C.broken && C.z == z)
-			names["[C.c_tag] ([C.x], [C.y])"] = C
+			names["[C.camera_tag()] ([C.x], [C.y])"] = C
 	if (!names.len)
 		to_chat(user, SPAN_WARNING("No working cameras answer."))
 		return
@@ -421,7 +424,7 @@
 	watch_from = get_turf(user)
 	user.set_using_object(src)
 	user.reset_view(C)
-	to_chat(user, SPAN_NOTICE("You watch through the [C.c_tag] camera. Step away, or use the console again, to stop."))
+	to_chat(user, SPAN_NOTICE("You watch through the [C.camera_tag()] camera. Step away, or use the console again, to stop."))
 	return TRUE
 
 /// Returns TRUE while the watcher can still see through the camera.
@@ -469,7 +472,7 @@
 	weakens = 0
 	flammable = FALSE
 	var/on = FALSE
-	var/obj/item/weapon/cell/cell = null // carried
+	var/obj/item/weapon/cell/cell = null // carried: the cell sits inside the baton
 	var/start_cell = /obj/item/weapon/cell/standard
 
 /obj/item/weapon/melee/stunbaton/New()

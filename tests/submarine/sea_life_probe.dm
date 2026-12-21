@@ -257,6 +257,7 @@ var/sea_life_runtime_error = FALSE
 	for (var/mob/living/simple_animal/sea/S in world)
 		qdel(S)
 	sea_life_predators()
+	sea_life_hunters()
 	sea_life_spawning()
 
 /proc/sea_life_predators()
@@ -351,6 +352,69 @@ var/sea_life_runtime_error = FALSE
 	sea_life_check(victim.getBruteLoss() > 0, "the abyssal hunter hunts a diver on sight ([victim.getBruteLoss()] damage)")
 	qdel(victim)
 	qdel(H)
+
+// Great hull hunters and nests, for crew submarine rounds only (storey_sea_hunters.dm).
+/proc/sea_life_hunters()
+	sea_life_check(!sea_hunters_on(), "the great hull hunters stay out unless the map lets them out")
+	map.part_families = list("sea_hunters")
+	sea_life_check(sea_hunters_on(), "a crew submarine round lets them out")
+	map.part_families = null
+
+	// ---- Plate leech on a submersible ----
+	var/obj/structure/submersible/P = new(locate(32, 20, 1))
+	P.storey_fitting = -14
+	var/mob/living/simple_animal/sea/predator/great/plate_leech/L = sea_life_place(/mob/living/simple_animal/sea/predator/great/plate_leech, locate(28, 20, 1), -14)
+	sea_life_check(L && L.sense_any_hull() && L.sense_any_hull()[1] == P, "a plate leech finds a boat even dark and quiet")
+	for (var/i = 1 to 12)
+		if (L.latched)
+			break
+		sea_life_tick(L)
+	sea_life_check(L.latched == P, "it swims up and fastens on her")
+	var/hull_before = P.health
+	L.tear_next = 0
+	sea_life_tick(L)
+	sea_life_check(P.health < hull_before, "and rasps at her plating ([hull_before] -> [P.health])")
+	sea_life_check(L.latched == P && L.tear_next > world.time, "then keeps at it, a while between tears")
+	P.forceMove(locate(40, 20, 1))
+	sea_life_tick(L)
+	sea_life_check(!L.latched && L.rest_until > world.time, "when she pulls away it is shaken loose")
+	sea_life_cycle(list())
+	sea_life_check(!QDELETED(L), "a hunter the round put there stays when nobody is near")
+	P.forceMove(locate(29, 20, 1))
+	L.rest_until = 0
+	L.fasten(P, -14)
+	L.health = L.maxHealth * 0.3
+	L.sea_alarm(null)
+	sea_life_check(!L.latched, "badly hurt, it tears itself free")
+	qdel(L)
+	qdel(P)
+
+	// ---- Trench brute ----
+	var/mob/living/simple_animal/sea/predator/great/trench_brute/B = sea_life_place(/mob/living/simple_animal/sea/predator/great/trench_brute, locate(28, 20, 1), -14)
+	var/mob/living/simple_animal/sea/predator/great/deep_ray/sample = /mob/living/simple_animal/sea/predator/great/deep_ray
+	sea_life_check(B && B.ram_limit > initial(sample.ram_limit) && B.ram_breach_chance > initial(sample.ram_breach_chance), "a trench brute rams longer and tears breaches more often than a deep ray")
+	qdel(B)
+
+	// ---- Leech nest ----
+	var/turf/bed = locate(28, 22, 1)
+	var/obj/structure/sea_leech_nest/N = new(bed)
+	sea_life_check(sea_storey_lay_on_bottom(N, bed) && storey_of(N) == sea_seabed_storey(bed), "a leech nest lies on the bottom ([storey_of(N)])")
+	sea_life_check(!N.stirred(), "with nobody near it lies quiet")
+	var/mob/living/sea_life_probe/diver = new(null)
+	sea_life_swim(diver, locate(28, 24, 1), storey_of(N) + 1)
+	sea_life_check(N.stirred(), "a diver nearby stirs it")
+	N.process()
+	sea_life_check(LAZYLEN(N.brood) == 1 && N.spawn_next > world.time, "it sends out a young leech, then waits")
+	N.process()
+	sea_life_check(LAZYLEN(N.brood) == 1, "not another at once")
+	for (var/i = 1 to 4)
+		N.brood_out()
+	sea_life_check(LAZYLEN(N.brood) == 3, "it keeps at most three out")
+	for (var/mob/living/simple_animal/sea/predator/great/plate_leech/Y in N.brood)
+		qdel(Y)
+	N.tear(1000, diver)
+	sea_life_check(QDELETED(N), "torn apart, it is gone")
+	qdel(diver)
 
 /proc/sea_life_spawning()
 	var/datum/on_demand_population/sea_life/P = on_demand_population(/datum/on_demand_population/sea_life)

@@ -134,11 +134,14 @@
 /proc/squad_camera_layer(atom/A)
 	if (A.plane != UNDERFLOOR_PLANE && A.plane != FLOOR_PLANE && A.plane != GAME_PLANE)
 		return 0
-	return max(0.01, A.layer)
+	return max(0.01, creature_depth_true_layer(A))
 
 /// Returns a copy of A's look for the picture, ox and oy pixels from the picture's bottom left corner.
 /proc/squad_camera_copy(atom/A, ox, oy, layer)
 	var/mutable_appearance/M = new(A)
+	// A creature drawn through depth images (creature_depth.dm) must still draw in the picture.
+	if (ismob(A) && A:creature_depth_hidden)
+		M.render_target = null
 	M.plane = FLOAT_PLANE
 	M.layer = layer
 	M.pixel_x += ox

@@ -80,6 +80,9 @@
 	H.forceMove(locate(4, 4, 1)) // left on a table
 	R.transfer(T, "medical", captain)
 	comms_check(("Medical" in H.channels) && !("Engineering" in H.channels), "moving departments rewrites the headset wherever it lies")
+	var/obj/comms_probe_set/SET = new(locate(1, 1, 1))
+	SET.freq = "Medical"
+	comms_check(radio_heard_freq(H, SET) == "Medical" && radio_heard_freq(H, H) == H.freq, "a headset names the department channel a standing set sends on")
 
 	var/list/manifest = crew_manifest_data()
 	var/list/eng = null
@@ -97,3 +100,7 @@
 	text2file("PASS: crew headsets follow the roster and carry their channels", "crew_comms_result.txt")
 	del(world)
 
+
+// Stands in for a standing radio set: any transmitter with a freq.
+/obj/comms_probe_set
+	var/freq

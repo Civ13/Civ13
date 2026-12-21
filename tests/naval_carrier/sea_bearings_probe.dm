@@ -222,6 +222,27 @@ var/naval_runtime_error = FALSE
 	naval_check(sea_turn.angle == 0 && sea_turn.angle_from == -90 && sea_turn.turn_time == 6 && sea_turn.swing_until == world.time + 6, "a quarter turn draws the map from the old quarter round to the new one over her swing ([sea_turn.angle_from] to [sea_turn.angle] in [sea_turn.turn_time])")
 	sea_turn.draw(null, -sea_vessel_tilt(FS))
 	naval_check(sea_turn.angle == -12 && sea_turn.angle_now() == -12, "the map is turned back by her tilt, so her decks stay square on the screen ([sea_turn.angle])")
+	// A player 2.5 tiles aft of her middle sees her middle the same place on the screen on both sides of a quarter turn: leaning 15 to starboard facing north, then 15 to port facing east.
+	var/mob/living/human/naval_probe/aft_rider = new(locate(6, 6, 2))
+	var/list/seen = list()
+	for (var/list/side in list(list(NORTH, 15, 0, -80), list(EAST, -15, -80, 0)))
+		var/t = side[2]
+		var/rx = side[3]
+		var/ry = side[4]
+		// Her lean about her middle shifts him off his tile; the camera stands on his tile.
+		aft_rider.pixel_x = round(rx * cos(t) + ry * sin(t) - rx, 1)
+		aft_rider.pixel_y = round(-rx * sin(t) + ry * cos(t) - ry, 1)
+		var/list/at = sea_map_turn_rider_at(aft_rider, side[1])
+		var/matrix/T = sea_turn.matrix_at(-t, at[1], at[2], 0, 0)
+		// Her middle from his tile, on a screen whose top is her bow.
+		var/a = dir2angle(side[1])
+		var/mx = round(-rx * cos(a) + ry * sin(a), 1)
+		var/my = round(-rx * sin(a) - ry * cos(a), 1)
+		seen += list(list(T.a * mx + T.b * my + T.c, T.d * mx + T.e * my + T.f))
+	var/list/s1 = seen[1]
+	var/list/s2 = seen[2]
+	naval_check(abs(s1[1] - s2[1]) <= 2 && abs(s1[2] - s2[2]) <= 2, "her middle stays put on an aft rider's screen across a quarter turn ([round(s1[1])],[round(s1[2])] then [round(s2[1])],[round(s2[2])])")
+	qdel(aft_rider)
 	qdel(sea_turn)
 	FS.steer_tilt = 0
 	map.camera_alignment = FALSE

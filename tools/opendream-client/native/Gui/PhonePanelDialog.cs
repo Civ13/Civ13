@@ -9,6 +9,8 @@ namespace Civ13.Launcher.Gui;
 // panel keeps running after this dialog closes. Nothing here touches a server.
 internal sealed class PhonePanelDialog : Form {
     private const int ContentWidth = 540;
+    private const string GiveOperator = "Give operator page…";
+    private const string TakeOperator = "Take operator page…";
     private const string Example = "{\"schema\": 1, \"enabled\": true}";
     private readonly string root;
     private readonly PanelHost panel;
@@ -23,6 +25,7 @@ internal sealed class PhonePanelDialog : Form {
         Width = ContentWidth, Height = 104, Margin = new Padding(0, 3, 0, 3), AccessibleName = "Paired phones"
     };
     private readonly Button remove = new() { Text = "Remove…", AutoSize = true, Enabled = false, AccessibleName = "Remove the selected phone" };
+    private readonly Button operatorPage = new() { Text = GiveOperator, AutoSize = true, Enabled = false, AccessibleName = "Give the selected phone the operator page" };
     private readonly Button refresh = new() { Text = "Refresh", AutoSize = true, AccessibleName = "Refresh the paired phones" };
     private readonly TextBox firewall = new() {
         Multiline = true, ReadOnly = true, WordWrap = true, Width = ContentWidth, Height = 58, Margin = new Padding(0, 3, 0, 3),
@@ -69,11 +72,13 @@ internal sealed class PhonePanelDialog : Form {
         layout.Controls.Add(setup);
 
         layout.Controls.Add(Heading("Paired phones"));
-        phones.Columns.Add("Name", 220);
-        phones.Columns.Add("Paired", 180);
+        phones.Columns.Add("Name", 180);
+        phones.Columns.Add("Paired", 150);
+        phones.Columns.Add("Operator", 80);
         phones.Columns.Add("Id", 110);
         layout.Controls.Add(phones);
         var manage = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
+        manage.Controls.Add(operatorPage);
         manage.Controls.Add(remove);
         manage.Controls.Add(refresh);
         layout.Controls.Add(manage);
@@ -100,9 +105,10 @@ internal sealed class PhonePanelDialog : Form {
                 result.Text = "Could not open " + root + ": " + e.Message;
             }
         };
-        phones.SelectedIndexChanged += (_, _) => remove.Enabled = !busy && phones.SelectedItems.Count == 1;
+        phones.SelectedIndexChanged += (_, _) => ShowSelection();
         phones.KeyDown += (_, e) => { if (e.KeyCode == Keys.Delete && remove.Enabled) { e.Handled = true; Remove(); } };
         remove.Click += (_, _) => Remove();
+        operatorPage.Click += (_, _) => Operator();
         refresh.Click += (_, _) => { result.Text = ""; ShowPhones(); };
         copyFirewall.Click += (_, _) => Copy(firewall.Text, "The firewall command");
         // The panel can stop by itself (its port is lost); keep the state line true while the dialog is open.
@@ -139,7 +145,9 @@ internal sealed class PhonePanelDialog : Form {
             foreach (var device in panel.Devices()) {
                 var item = new ListViewItem(device.Name) { Name = device.Id };
                 item.SubItems.Add(device.Paired.ToLocalTime().ToString("g"));
+                item.SubItems.Add(device.Operator ? "Yes" : "");
                 item.SubItems.Add(device.Id);
+                item.Tag = device.Operator;
                 phones.Items.Add(item);
                 if (device.Id == chosen) item.Selected = true;
             }
@@ -147,14 +155,27 @@ internal sealed class PhonePanelDialog : Form {
                 or InvalidOperationException or FormatException) {
             result.Text = "Could not read the paired phones: " + e.Message;
         } finally { phones.EndUpdate(); }
-        remove.Enabled = !busy && phones.SelectedItems.Count == 1;
+        ShowSelection();
+    }
+
+    // The two buttons act on the selected phone; the operator button says which way it goes.
+    private void ShowSelection() {
+        var one = !busy && phones.SelectedItems.Count == 1;
+        remove.Enabled = one;
+        operatorPage.Enabled = one;
+        var has = phones.SelectedItems.Count == 1 && phones.SelectedItems[0].Tag is true;
+        var text = has ? TakeOperator : GiveOperator;
+        if (operatorPage.Text != text) {
+            operatorPage.Text = text;
+            operatorPage.AccessibleName = has ? "Take the operator page from the selected phone" : "Give the selected phone the operator page";
+        }
     }
 
     // Start waits on the certificate and Stop on the listener (up to 5 seconds), so both run off the UI thread.
     private async Task Run(bool starting) {
         busy = true;
         ShowState();
-        remove.Enabled = false;
+        ShowSelection();
         result.Text = starting ? "Starting…" : "Stopping…";
         try {
             if (starting) {
@@ -185,6 +206,31 @@ internal sealed class PhonePanelDialog : Form {
             if (removed) hostLine($"Phone panel: removed the phone {name} ({id}).");
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) {
             result.Text = "Not removed: " + e.Message;
+        }
+        ShowPhones();
+        phones.Focus();
+    }
+
+    // Gives or takes the operator page (WebPanel/PanelOperator.cs): reads in the running worlds, set only here on the PC.
+    private void Operator() {
+        if (phones.SelectedItems.Count != 1) return;
+        var item = phones.SelectedItems[0];
+        var (id, name) = (item.Name, item.Text);
+        var give = item.Tag is not true;
+        var question = give
+            ? $"Give {name} ({id}) the operator page?\n\nIt lets this phone look up players, objects and their values in the running worlds. " +
+              "It is read only, and each lookup is logged on the world under the phone's name."
+            : $"Take the operator page from {name} ({id})?\n\nIt keeps the region board and its actions.";
+        if (MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, give ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        try {
+            var changed = panel.SetOperator(id, give);
+            result.Text = !changed ? $"{name} ({id}) is no longer paired."
+                : give ? $"{name} ({id}) has the operator page. Reload the page on the phone to see it."
+                : $"{name} ({id}) no longer has the operator page.";
+            if (changed) hostLine(give ? $"Phone panel: gave the phone {name} ({id}) the operator page." : $"Phone panel: took the operator page from the phone {name} ({id}).");
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) {
+            result.Text = "Not changed: " + e.Message;
         }
         ShowPhones();
         phones.Focus();

@@ -1,0 +1,6 @@
+{
+  "extends": "civ13",
+  "description": "Station Crew: the station's levels fold into storeys of Deck 1 (tests/station_crew/build_map.py --fold). Open space and an open lift shaft lay nothing; floor trims lie on the boards.",
+  "open": ["/turf/sky", "/turf/floor/broken_floor", "/turf/open", "/turf/floor/space"],
+  "decals": ["/obj/effect/floor_decal"]
+}

@@ -210,11 +210,11 @@
 //	if (prone)
 //		lying = 1
 	if (lying || stat < CONSCIOUS || prone)
-		layer = MOB_LAYER - 0.01
+		creature_depth_set_layer(MOB_LAYER - 0.01)
 	else if (riding && riding_mob)
-		layer = RIDER_LAYER
+		creature_depth_set_layer(RIDER_LAYER)
 	else
-		layer = MOB_LAYER
+		creature_depth_set_layer(MOB_LAYER)
 
 	//TODO: separate this out
 	// update the current life tick, can be used to e.g. only do something every 4 ticks

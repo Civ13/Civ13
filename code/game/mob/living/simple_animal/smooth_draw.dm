@@ -16,6 +16,7 @@
 	// Drawn lag behind the real position: it started at (from_x, from_y) at
 	// smooth_start and eases to 0 over smooth_time.
 	var/tmp/npc_smooth_start
+	var/tmp/npc_smooth_start_tod
 	var/tmp/npc_smooth_time = 0
 	var/tmp/npc_smooth_from_x = 0
 	var/tmp/npc_smooth_from_y = 0
@@ -32,7 +33,7 @@
 	var/lag_x = 0
 	var/lag_y = 0
 	if (isnum(npc_smooth_start) && npc_smooth_time > 0)
-		var/left = 1 - (world.time - npc_smooth_start) / npc_smooth_time
+		var/left = 1 - slide_elapsed(npc_smooth_start, npc_smooth_start_tod) / npc_smooth_time
 		if (left > 0)
 			lag_x = npc_smooth_from_x * left
 			lag_y = npc_smooth_from_y * left
@@ -43,12 +44,13 @@
 		lag_x = -dx
 		lag_y = -dy
 	npc_smooth_start = world.time
+	npc_smooth_start_tod = world.timeofday
 	npc_smooth_time = time
 	npc_smooth_from_x = lag_x
 	npc_smooth_from_y = lag_y
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
-	animate(src, pixel_w = 0, pixel_z = 0, time = time)
+	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
 
 /// Draws one free movement pulse of dx, dy pixels, pulses spaced by spacing.
 /mob/living/simple_animal/proc/npc_smooth_pulse(dx, dy, spacing)

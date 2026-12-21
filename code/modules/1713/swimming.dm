@@ -153,10 +153,27 @@
 /mob/living/human/proc/swim_skill_applies(turf/T)
 	return istype(T, /turf/floor/beach/water/deep) && !T.iscovered() && !river_ford_at(T)
 
+/// Returns TRUE when something laid over this water is walked on: a deck, bridge, dam walkway or a ship's frames. A boat or raft beside a swimmer is not.
+/turf/proc/walkway_over_water()
+	for (var/obj/covers/C in contents)
+		return TRUE
+	for (var/obj/structure/hydro_dam/HD in contents)
+		return TRUE
+	for (var/obj/structure/civ_generator/hydro_turbine/HT in contents)
+		return TRUE
+	for (var/obj/structure/vehicleparts/frame/ship/S in contents)
+		return TRUE
+	for (var/obj/structure/vehicleparts/axis/ship/SA in contents)
+		return TRUE
+	return FALSE
+
 // The step cost of water F for this person, footwear included.
 /mob/living/human/proc/water_step_delay(turf/floor/F)
+	// On a deck, bridge or walkway over the water: an ordinary step on the planks, not a wade or a swim.
+	if (F.walkway_over_water())
+		return 0
 	// Wading a low-water ford (flood_fords.dm).
-	if (!F.iscovered() && river_ford_at(F))
+	if (river_ford_at(F))
 		return river_ford_step_delay() * footwear_terrain_mult(src, "wade")
 	. = F.move_delay * footwear_terrain_mult(src, "wade")
 	if (swim_skill_applies(F))

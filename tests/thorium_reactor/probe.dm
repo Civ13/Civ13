@@ -59,6 +59,12 @@
 	msr_check(isnull(R.msr_order("Fill core")) && R.salt_in_core && R.fill_left, "the core fills from the drain tank")
 	R.settle(60)
 	msr_check(R.salt_in_core && !R.fill_left, "the salt reaches the core")
+	var/list/desk_keys = R.crewed_reactor_controls()
+	msr_check(R.crewed_reactor() && (("Fill core" in desk_keys) || ("Thaw freeze plug" in desk_keys)) && (("Sparge on" in desk_keys) || ("Sparge off" in desk_keys)), "the reactor desk shows the salt keys")
+	msr_check(length(R.crewed_reactor_gauges()) == length(R.msr_gauges()), "the reactor desk reads the salt gauges")
+	var/sparge_was = R.sparge
+	msr_check(isnull(R.crewed_reactor_order(sparge_was ? "Sparge off" : "Sparge on")) && R.sparge != sparge_was, "a desk key works the salt reactor")
+	R.crewed_reactor_order(sparge_was ? "Sparge on" : "Sparge off")
 
 	var/list/panels = list()
 	for (var/turf/T in list(locate(2, 3, 1), locate(4, 3, 1), locate(3, 2, 1), locate(3, 4, 1)))
