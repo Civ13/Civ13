@@ -216,7 +216,7 @@ public sealed class PanelBackend : IPanelBackend, IPanelOperator {
         this.log = log;
         receipts = new PanelReceipts(stateDir);
         board = new PanelBoard(host, this.runners, now);
-        operatorPage = new PanelOperator(host, operatorTransport, now, log);
+        operatorPage = new PanelOperator(host, operatorTransport, now, log).WithReceipts(receipts);
         receipts.MarkInterrupted(now());
     }
 
@@ -228,7 +228,9 @@ public sealed class PanelBackend : IPanelBackend, IPanelOperator {
     public Task<PanelResponse> Operator(PanelDevice device, JsonObject body) {
         if (!device.Operator) return Task.FromResult(PanelResponse.Error(403, "This phone does not have the operator page. Turn it on in the launcher on the PC."));
         if (body["action"] is null) return Task.FromResult(PanelResponse.Json(200, operatorPage.RegionList()));
-        return operatorPage.Read(device, body);
+        return body["action"] is JsonValue kind && kind.TryGetValue<string>(out var step) && step is "change" or "confirm-change"
+            ? step == "change" ? operatorPage.PrepareChange(device, body) : operatorPage.ConfirmChange(device, body)
+            : operatorPage.Read(device, body);
     }
 
     // Waits for every dispatched action (tests).

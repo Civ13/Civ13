@@ -1,5 +1,6 @@
 // Civ13 launcher web panel: pair this device, show the region board, and send actions to the launcher.
-// Phones the PC marked Operator also get the Operator page: read-only lookups in a running world (/api/operator).
+// Phones the PC marked Operator also get the Operator page: lookups in a running world, and changing one plain
+// value at a time (/api/operator). A change is asked for, confirmed in the same sheet, then sent once.
 // Every action is asked for first (/api/prepare), confirmed in the sheet, then sent once (/api/act).
 // Strict CSP: no inline script or style, and server text only ever goes in through textContent.
 (function () {
@@ -27,7 +28,8 @@
     cross: [0, 'M2.5 2.5l7 7M9.5 2.5l-7 7'],
     refresh: [0, 'M10 6a4 4 0 1 1-1.2-2.85M10.2 1.2v2.3H7.9'],
     next: [0, 'M4.2 2l4 4-4 4'],
-    back: [0, 'M7.8 2l-4 4 4 4']
+    back: [0, 'M7.8 2l-4 4 4 4'],
+    pencil: [0, 'M1.8 10.2l.7-2.9 5.9-5.9 2.2 2.2-5.9 5.9zM7.2 2.6l2.2 2.2']
   };
   // Same tone and glyph per state as StatusPaint.For(RegionRun) and For(RegionBuild).
   var RUN = {
@@ -160,7 +162,7 @@
   var recent = $('recent'), receiptList = $('receipts');
   var toast = $('toast'), toastIcon = $('toast-icon'), toastText = $('toast-text'), toastClose = $('toast-close');
   var sheet = $('confirm'), sheetTitle = $('confirm-title'), sheetQuestion = $('confirm-question'), sheetLeft = $('confirm-left');
-  var sheetError = $('confirm-error'), sheetCancel = $('confirm-cancel'), sheetGo = $('confirm-go');
+  var sheetError = $('confirm-error'), sheetCancel = $('confirm-cancel'), sheetGo = $('confirm-go'), sheetChange = $('confirm-change');
 
   var paired = false, busy = false, again = false, timer = null;
   var shownText = null, shownAt = null, lastTry = 0;
@@ -620,10 +622,23 @@
       if (window.confirm(question)) send(); else ask = null;
       return;
     }
-    sheetTitle.textContent = label;
+    showSheet(question, label, data.caution);
+  }
+
+  // Shows the open confirmation in the sheet. A value change also shows what it is now and what it becomes.
+  function showSheet(question, go, caution, before, after) {
+    sheetTitle.textContent = ask.label;
     sheetQuestion.textContent = question;
-    sheetGo.textContent = label;
-    sheetGo.className = 'act go' + (data.caution ? ' caution' : '');
+    sheetChange.textContent = '';
+    sheetChange.hidden = !(before && after);
+    if (before && after) {
+      sheetChange.appendChild(el('span', 'was mono', before));
+      sheetChange.appendChild(glyph('next'));
+      sheetChange.appendChild(el('span', 'sr', 'becomes'));
+      sheetChange.appendChild(el('span', 'mono', after));
+    }
+    sheetGo.textContent = go;
+    sheetGo.className = 'act go' + (caution ? ' caution' : '');
     sheetGo.disabled = false;
     sheetGo.removeAttribute('aria-busy');
     sheetCancel.disabled = false;
@@ -639,8 +654,9 @@
     if (left > 0) { sheetLeft.textContent = 'Confirm within ' + left + ' s'; return; }
     sheetLeft.textContent = 'Time is up.';
     if (ask.sending) return; // the answer on its way decides
-    var tried = ask.tried, label = ask.label;
+    var tried = ask.tried, label = ask.label, change = ask.change;
     closeAsk();
+    if (change) { if (!tried) changeExpired(change); return; }
     trouble(tried ? 'Could not find out whether "' + label + '" was sent before the confirmation ran out. Check Recent actions.'
       : 'The confirmation ran out, so "' + label + '" was not sent. Tap the action again.');
   }
@@ -658,6 +674,10 @@
   function closeAsk() {
     var was = dropAsk();
     if (!was) return;
+    if (was.change) { // tried and left unanswered: only looking again can tell
+      if (was.tried) changeUnsure(was.change, 'The launcher did not answer.'); else focusChange(was.change);
+      return;
+    }
     if (!content.contains(document.activeElement)) focusAction(was.key);
     if (was.tried) refresh(false); // it may have gone through: show what the launcher knows
   }
@@ -674,13 +694,15 @@
       sheetGo.setAttribute('aria-busy', 'true');
       setSheetError('');
     }
-    api('/api/act', { confirmation: mine.token }).then(function (result) {
+    var change = mine.change;
+    (change ? api('/api/operator', { action: 'confirm-change', confirmation: mine.token })
+      : api('/api/act', { confirmation: mine.token })).then(function (result) {
       mine.sending = false;
       var data = result.data;
       if (result.ok && data && typeof data === 'object' && str(data.id)) {
         mine.tried = false;
         if (ask === mine) closeAsk();
-        gotReceipt(data);
+        if (change) changeDone(change, data); else gotReceipt(data);
         return;
       }
       if (result.status === 401) { showPair(UNPAIRED); return; }
@@ -691,6 +713,11 @@
       // 410 expired, 409 busy, 403: this confirmation is used up, so the sheet closes.
       mine.tried = false;
       if (ask === mine) closeAsk();
+      if (change) {
+        if (result.status === 410) changeExpired(change);
+        else changeError(change, errorText(result, 'The launcher answered with error ' + result.status + '.') + ' Nothing was changed.');
+        return;
+      }
       trouble(errorText(result, result.status === 410 ? 'That confirmation has expired. Tap the action again.'
         : 'The launcher answered with error ' + result.status + '.'));
       refresh(false);
@@ -704,6 +731,12 @@
   function stumble(mine, reason) {
     var open = ask === mine && !mine.plain && Date.now() < mine.until;
     if (!open) {
+      if (mine.change) {
+        mine.tried = false;
+        if (ask === mine) closeAsk();
+        changeUnsure(mine.change, reason);
+        return;
+      }
       if (ask === mine) closeAsk(); else refresh(false);
       trouble(reason + ' It is not known whether "' + mine.label + '" was sent. Check Recent actions.');
       return;
@@ -751,12 +784,17 @@
     notice(result[0], result[1], text, receipt.result === 'done');
   }
 
-  function gotReceipt(receipt) {
+  // Puts a receipt this page was just handed into Recent actions; answers the copy that is listed.
+  function keepReceipt(receipt) {
     var id = str(receipt.id);
     setReceipts([receipt].concat(receipts.filter(function (item) { return str(item.id) !== id; })), true);
     var latest = receipts.find(function (item) { return str(item.id) === id; });
     kept[id] = { receipt: latest, at: Date.now() };
-    tell(latest);
+    return latest;
+  }
+
+  function gotReceipt(receipt) {
+    tell(keepReceipt(receipt));
     refresh(false);
   }
 
@@ -834,7 +872,7 @@
     recent.hidden = !shown.length;
   }
 
-  // ---- Operator page: read-only lookups in a running world, for phones the PC marked Operator ----
+  // ---- Operator page: lookups in a running world, for phones the PC marked Operator ----
 
   var REF = /^\[0x[0-9a-fA-F]{1,10}\]$/, CKEY = /^[a-z0-9]{1,30}$/, TYPE = /^\/[a-z0-9_\/]{1,120}$/;
   var IDLE_DS = 3000; // a player counts as idle after 5 minutes; the world reports tenths of a second
@@ -958,7 +996,7 @@
     tabs.hidden = !op.on;
     if (op.on) boardView.classList.add('has-tabs'); else boardView.classList.remove('has-tabs');
     var name = str(device);
-    opNote.textContent = 'Read only. The world logs each lookup under this phone\'s name' + (name ? ', ' + name : '') + '.';
+    opNote.textContent = 'The world logs each lookup and change under this phone\'s name' + (name ? ', ' + name : '') + '.';
     if (!op.on) return;
     // Mark this history entry, so the phone's Back button steps out of object views instead of leaving the page.
     try { if (window.history && window.history.replaceState) window.history.replaceState({ opDepth: 0 }, ''); } catch (e) { /* history is optional */ }
@@ -1190,6 +1228,7 @@
     wrap.appendChild(caption);
     wrap.appendChild(input);
     box.appendChild(wrap);
+    input.wrap = wrap;
     return input;
   }
 
@@ -1303,6 +1342,7 @@
   function cut(depth) {
     if (depth >= op.trail.length) return;
     var from = op.trail[depth].from;
+    if (ask && ask.change) dropAsk(); // the phone's Back button left the object a change was being confirmed on
     op.trail.length = depth;
     op.opening = false;
     showTop();
@@ -1423,7 +1463,8 @@
       if (answer.gone || seq !== op.seq || op.trail.indexOf(view) < 0) return;
       var result = answer.error ? null : answer.data.result;
       if (answer.error || !isObj(result) || !isObj(result.vars)) { fill(view.values, errorLine(answer.error || NOT_UNDERSTOOD)); return; }
-      showValues(view.values, result.vars);
+      view.editing = null;
+      showValues(view, result.vars);
     });
   }
 
@@ -1473,7 +1514,8 @@
     return node;
   }
 
-  function showValues(slot, vars) {
+  function showValues(view, vars) {
+    var slot = view.values;
     var names = Object.keys(vars).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0; });
     if (!names.length) { fill(slot, el('p', 'empty', 'No values.')); return; }
     var filter = el('input', 'filter');
@@ -1490,13 +1532,24 @@
     count.setAttribute('role', 'status');
     var items = el('ul', 'rows vals');
     var none = el('p', 'empty', 'No value matches.');
-    var rows = names.map(function (name) {
+    var rows = view.entries = names.map(function (name) {
       var item = el('li', 'val');
-      item.appendChild(el('span', 'val-name mono', name));
-      var cell = item.appendChild(el('div', 'val-v'));
-      cell.appendChild(valueNode(vars[name], item, false));
+      var line = item.appendChild(el('div', 'val-row'));
+      var main = line.appendChild(el('div', 'val-main'));
+      main.appendChild(el('span', 'val-name mono', name));
+      var entry = { node: item, name: name, cell: main.appendChild(el('div', 'val-v')), form: null };
+      entry.edit = line.appendChild(el('button', 'val-edit'));
+      entry.edit.type = 'button';
+      entry.edit.appendChild(glyph('pencil'));
+      entry.edit.setAttribute('aria-label', 'Change ' + name);
+      entry.edit.setAttribute('aria-expanded', 'false');
+      entry.edit.addEventListener('click', function () { toggleEditor(view, entry); });
+      entry.box = item.appendChild(el('div'));
+      entry.result = item.appendChild(el('div', 'val-result'));
+      entry.result.hidden = true;
+      drawValue(entry, vars[name]);
       items.appendChild(item);
-      return { node: item, words: (name + ' ' + valueText(vars[name])).toLowerCase() };
+      return entry;
     });
     function apply() {
       var words = str(filter.value).toLowerCase().split(/\s+/).filter(Boolean), kept = 0;
@@ -1512,6 +1565,223 @@
     filter.addEventListener('input', apply);
     apply();
     fill(slot, filter, count, items, none);
+  }
+
+  // ---- Operator: change one plain value (ask, confirm in the sheet, then the receipt in the row) ----
+
+  // Names the launcher never sets from a phone; their rows get no pencil.
+  var NEVER_SET = ['ckey', 'key', 'client', 'computer_id', 'address', 'lastKnownIP', 'holder', 'vars', 'type', 'parent_type',
+    'tag', 'gc_destroyed', 'loc', 'locs', 'contents', 'x', 'y', 'z', 'token', 'password'];
+  var VAR = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/, NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i, CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+  var MAX_TEXT = 200, MAX_NUMBER = 1e15;
+  var KINDS = [['number', 'Number'], ['text', 'Text'], ['nothing', 'Nothing']];
+
+  // number, text or nothing for a value the phone can change; '' for objects, lists and text it could not type back.
+  function kindOf(value) {
+    if (value == null) return 'nothing';
+    if (typeof value === 'number') return isFinite(value) ? 'number' : '';
+    return typeof value === 'string' && value.length <= MAX_TEXT && !CONTROL.test(value) ? 'text' : '';
+  }
+  function canChange(name, value) { return VAR.test(name) && NEVER_SET.indexOf(name) < 0 && !!kindOf(value); }
+
+  // What to send as the new value, or the sentence that says what to fix.
+  function newValue(kind, text) {
+    if (kind === 'nothing') return { value: null };
+    if (kind === 'text') {
+      text = String(text == null ? '' : text);
+      if (text.length > MAX_TEXT) return { error: 'Text can be ' + MAX_TEXT + ' characters at most.' };
+      if (CONTROL.test(text)) return { error: 'Text cannot have line breaks.' };
+      return { value: text };
+    }
+    var typed = str(text).replace(',', '.');
+    var number = NUMBER.test(typed) ? Number(typed) : NaN;
+    if (!isFinite(number)) return { error: 'Type a number, such as 7 or -0.5.' };
+    if (Math.abs(number) > MAX_NUMBER) return { error: 'That number is too large.' };
+    return { value: number };
+  }
+
+  function drawValue(entry, value) {
+    entry.value = value;
+    entry.words = (entry.name + ' ' + valueText(value)).toLowerCase();
+    fill(entry.cell, valueNode(value, entry.node, false));
+    entry.edit.hidden = !canChange(entry.name, value);
+  }
+
+  function closeEditor(view) {
+    var entry = view.editing;
+    view.editing = null;
+    if (!entry) return;
+    entry.form = null;
+    fill(entry.box);
+    entry.edit.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleEditor(view, entry) {
+    if (ask || (entry.form && entry.form.asking)) return;
+    var open = view.editing === entry;
+    closeEditor(view);
+    if (open) return;
+    if (!canChange(entry.name, entry.value)) return;
+    setError(entry.node, '');
+    fill(entry.result).hidden = true;
+
+    var form = entry.form = { node: el('form', 'edit'), kind: kindOf(entry.value), asking: false, again: false };
+    form.node.noValidate = true;
+    var kinds = form.node.appendChild(el('div', 'chips small'));
+    kinds.setAttribute('role', 'group');
+    kinds.setAttribute('aria-label', 'Kind of value');
+    var chips = KINDS.map(function (kind) {
+      var chip = kinds.appendChild(el('button', 'chip', kind[1]));
+      chip.type = 'button';
+      chip.addEventListener('click', function () { pick(kind[0]); form.input.focus(); });
+      return chip;
+    });
+    form.input = field(form.node, 'op-new-value', 'New value for ' + entry.name, { maxlength: String(MAX_TEXT), enterkeyhint: 'done' });
+    form.input.value = entry.value == null ? '' : String(entry.value);
+    form.none = form.node.appendChild(el('p', 'hint', 'Nothing clears the value. It is not the same as 0 or empty text.'));
+    var acts = form.node.appendChild(el('div', 'edit-acts'));
+    form.cancel = acts.appendChild(el('button', 'act', 'Cancel'));
+    form.cancel.type = 'button';
+    form.go = acts.appendChild(el('button', 'act go', 'Change'));
+    form.go.type = 'submit';
+
+    function fresh() { // what was typed changed, so an earlier complaint no longer applies
+      setError(form.node, '');
+      if (form.again) { form.again = false; form.go.textContent = 'Change'; }
+    }
+    function pick(kind) {
+      form.kind = kind;
+      KINDS.forEach(function (each, at) { chips[at].setAttribute('aria-pressed', each[0] === kind ? 'true' : 'false'); });
+      form.input.wrap.hidden = kind === 'nothing';
+      form.none.hidden = kind !== 'nothing';
+      form.input.className = kind === 'number' ? 'mono' : '';
+      fresh();
+    }
+    pick(form.kind);
+    form.input.addEventListener('input', fresh);
+    form.cancel.addEventListener('click', function () { if (form.asking) return; closeEditor(view); entry.edit.focus({ preventScroll: true }); });
+    form.node.addEventListener('submit', function (event) { event.preventDefault(); askChange(view, entry, form); });
+
+    view.editing = entry;
+    entry.edit.setAttribute('aria-expanded', 'true');
+    fill(entry.box, form.node);
+    if (form.kind === 'nothing') chips[2].focus({ preventScroll: true });
+    else { form.input.focus({ preventScroll: true }); if (typeof form.input.select === 'function') form.input.select(); }
+  }
+
+  // Asks the launcher for the change. It reads the value now and answers with the question to confirm.
+  function askChange(view, entry, form) {
+    if (form.asking || asking || ask) return;
+    var next = newValue(form.kind, form.input.value);
+    if (!next.error && next.value === entry.value) next = { error: 'It already has that value.' };
+    setError(form.node, next.error || '');
+    if (next.error) { if (form.kind !== 'nothing') form.input.focus(); return; }
+    var seq = op.seq;
+    asking = form.asking = true;
+    form.go.disabled = true;
+    form.go.textContent = 'Asking...';
+    opAsk({ action: 'change', region: op.region, target: view.target, name: entry.name, value: next.value }).then(function (answer) {
+      asking = form.asking = false;
+      form.go.disabled = false;
+      form.go.textContent = form.again ? 'Ask again' : 'Change';
+      if (answer.gone || seq !== op.seq || entry.form !== form || op.trail[op.trail.length - 1] !== view) return;
+      if (answer.error || !/^[0-9a-f]{64}$/.test(str(answer.data.confirmation))) {
+        setError(form.node, (answer.error || 'The launcher sent an answer this page does not understand.') + ' Nothing was changed.');
+        return;
+      }
+      form.again = false;
+      form.go.textContent = 'Change';
+      openChange(view, entry, answer.data);
+    });
+  }
+
+  function openChange(view, entry, data) {
+    var seconds = typeof data.expiresIn === 'number' && data.expiresIn > 0 ? data.expiresIn : 60;
+    var question = str(data.question) || 'Change ' + entry.name + ' on ' + view.name + '?';
+    ask = { token: str(data.confirmation), label: 'Change ' + entry.name, where: view.name, key: null, until: Date.now() + seconds * 1000,
+      sending: false, tried: false, plain: false, timer: null, change: { view: view, entry: entry } };
+    if (typeof sheet.showModal !== 'function') { // a browser without <dialog>: its own confirm box asks instead
+      ask.plain = true;
+      if (window.confirm(question)) send(); else ask = null;
+      return;
+    }
+    showSheet(question, 'Confirm', data.caution, str(data.before), str(data.after));
+  }
+
+  function changeShown(change) { return op.trail.indexOf(change.view) >= 0 && list(change.view.entries).indexOf(change.entry) >= 0; }
+
+  function focusChange(change) {
+    var form = change.entry.form;
+    (form ? form.go : change.entry.edit).focus({ preventScroll: true });
+  }
+
+  // The confirmation ran out or was replaced: the editor stays open with what was typed, ready to ask again.
+  function changeExpired(change) {
+    var form = change.entry.form;
+    if (form) { form.again = true; form.go.textContent = 'Ask again'; }
+    changeError(change, 'That confirmation has expired, so nothing was changed.');
+  }
+
+  function changeError(change, text) {
+    if (!changeShown(change)) { trouble(text); return; }
+    var form = change.entry.form;
+    setError(form ? form.node : change.entry.node, text);
+    live.textContent = text;
+  }
+
+  // The answer never arrived and the confirmation is gone, so only looking again can tell.
+  function changeUnsure(change, reason) {
+    showResult(change, { result: 'unknown', label: 'Set ' + change.entry.name, message: reason + ' It is not known whether ' + change.entry.name + ' was changed.' });
+  }
+
+  function changeDone(change, receipt) {
+    showResult(change, keepReceipt(receipt) || receipt);
+  }
+
+  var RESULT_TEXT = { done: 'Changed.', refused: 'Not changed.', running: 'Sent. Waiting for the result.', unknown: 'It is not known whether it changed.' };
+
+  // The receipt, in the row it is about. Done reads the value again; anything else keeps the old value and offers to look.
+  function showResult(change, receipt) {
+    var view = change.view, entry = change.entry;
+    if (!changeShown(change)) { tell(receipt); return; }
+    var result = RESULT[receipt.result] ? receipt.result : 'unknown';
+    var message = str(receipt.message) || RESULT_TEXT[result] || RESULT_TEXT.unknown;
+    if (view.editing === entry) closeEditor(view);
+    setError(entry.node, '');
+    var slot = fill(entry.result, pill(RESULT[result][0], RESULT[result][1], RESULT[result][2]), el('p', null, message));
+    slot.hidden = false;
+    live.textContent = (str(receipt.label) || 'Change') + ': ' + RESULT[result][2] + '. ' + message;
+    if (result === 'done') { reread(view, entry, null); entry.edit.focus({ preventScroll: true }); return; }
+    var look = slot.appendChild(el('button', 'act', 'Look again'));
+    look.type = 'button';
+    look.addEventListener('click', function () { reread(view, entry, look); });
+    look.focus({ preventScroll: true });
+  }
+
+  // Reads this one value again and redraws its row.
+  function reread(view, entry, button) {
+    if (entry.reading) return;
+    entry.reading = true;
+    var seq = op.seq;
+    if (button) { button.disabled = true; button.textContent = 'Looking...'; }
+    setError(entry.node, '');
+    read('get_vars', { target: view.target, names: [entry.name] }).then(function (answer) {
+      entry.reading = false;
+      if (button) { button.disabled = false; button.textContent = 'Look again'; }
+      if (answer.gone || seq !== op.seq || !changeShown({ view: view, entry: entry })) return;
+      var result = answer.error ? null : answer.data.result;
+      var vars = isObj(result) && isObj(result.vars) ? result.vars : null;
+      if (!vars || !Object.prototype.hasOwnProperty.call(vars, entry.name)) {
+        setError(entry.node, (answer.error || NOT_UNDERSTOOD) + ' The value shown may be out of date.');
+        return;
+      }
+      drawValue(entry, vars[entry.name]);
+      if (!button) return;
+      // The old result no longer describes what is shown.
+      fill(entry.result).hidden = true;
+      live.textContent = entry.name + ' updated.';
+      (entry.edit.hidden ? view.title : entry.edit).focus({ preventScroll: true });
+    });
   }
 
   function opReload() {
