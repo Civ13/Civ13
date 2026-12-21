@@ -274,6 +274,7 @@ var/global/sun_shadows_busy = FALSE
 		M.Turn(angles[1] + 180)
 		M.Translate(base_x - SUN_TREE_SHADOW_SPRITE / 2, base_y + 1 - SUN_TREE_SHADOW_SPRITE / 2)
 		I = new /obj/effect/sun_tree_shadow(null)
+		I.sun_cast_by(angles, list("tree", shape, size, base_x, base_y))
 		I.icon_state = shape
 		I.transform = M
 		// A low sun's long shadow is fainter than the short one under a high sun.
@@ -379,6 +380,7 @@ var/global/list/sun_silhouette_fits = null
 		M.Turn(angles[1] + 180)
 		M.Translate(fit[1] - half_x, fit[2] - half_y)
 		I = new /obj/effect/sun_tree_shadow(null)
+		I.sun_cast_by(angles, list("silhouette", icon_file, state))
 		I.icon = icon_file
 		I.icon_state = state
 		// Shade only: black never tints the black beyond line of sight.
@@ -406,6 +408,7 @@ var/global/list/sun_silhouette_fits = null
 	sun_shadow_overlay = want
 	if (want)
 		vis_contents += want
+		sun_shadow_shown_now(want)
 	return TRUE
 
 /// Registers this plant as a sun shadow caster and draws its shadow.
@@ -440,6 +443,7 @@ var/global/list/sun_silhouette_fits = null
 	if (sun_same_angles(angles, sun_tree_angles))
 		return
 	sun_tree_angles = angles
+	sun_shadow_turned_reset()
 	if (wall_sun)
 		wall_sun.set_phase(angles)
 	sun_shadows_busy = TRUE
@@ -459,6 +463,135 @@ var/global/list/sun_silhouette_fits = null
 	if (!a || !b)
 		return !a && !b
 	return a[1] == b[1] && a[2] == b[2]
+
+// ---- Turned views ----
+// A client whose map is turned (client.dir, the bow-up view at sea in
+// naval/sea_view.dm) sees every tile where it lies turned, but a picture's
+// transform is drawn on the screen, not on the map: a shared shadow would
+// keep its screen bearing while the map turned under it. Such a client is
+// sent, for each shadow the current sun casts, an override image of the same
+// shadow cast by a sun turned back by the view's turn, so it lies on the
+// map's bearing again. Each shadow remembers how it was cast (sun_cast_by)
+// to cast that twin.
+// Shared shadows the current sun casts, shadow = TRUE (lazy: GLOBALS RULE).
+var/global/list/sun_shadow_current = null
+// Clients whose map is turned (lazy).
+var/global/list/sun_shadow_turned_clients = null
+
+/obj/effect/sun_tree_shadow/var/tmp/sun_az = 0
+/obj/effect/sun_tree_shadow/var/tmp/sun_el = 0
+/obj/effect/sun_tree_shadow/var/tmp/list/sun_cast = null // how it was cast: list(kind, arguments...), see sun_turned_twin()
+/obj/effect/sun_tree_shadow/var/tmp/list/sun_turned_images = null // lazy: "degrees" = override image for a view turned that far
+
+/client/var/tmp/sun_shadow_turn = 0 // degrees clockwise the map was turned when this client was sent its turned shadows
+/client/var/tmp/list/sun_shadow_turned_shown = null // lazy: the turned shadow images sent
+
+/// Records that this shadow was cast by the sun angles list(azimuth, elevation) in the way cast describes (sun_turned_twin()).
+/obj/effect/sun_tree_shadow/proc/sun_cast_by(list/angles, list/cast)
+	sun_az = angles[1]
+	sun_el = angles[2]
+	sun_cast = cast
+
+/// Returns this shadow as cast by a sun turned back by a degrees: how a map turned a degrees clockwise must draw it. Null if it cannot be cast again.
+/obj/effect/sun_tree_shadow/proc/sun_turned_twin(a)
+	if (!sun_cast)
+		return null
+	var/az = sun_az - a
+	if (az < 0)
+		az += 360
+	var/list/angles = list(az, sun_el)
+	switch (sun_cast[1])
+		if ("tree")
+			return sun_tree_shadow_image(sun_cast[2], sun_cast[3], sun_cast[4], sun_cast[5], angles)
+		if ("silhouette")
+			return sun_silhouette_shadow_image(sun_cast[2], sun_cast[3], angles)
+		if ("mast")
+			return sun_mast_shadow_image(sun_cast[2], sun_cast[3], sun_cast[4], sun_cast[5], sun_cast[6], angles)
+		if ("deck", "tilted")
+			var/obj/effect/sun_tree_shadow/base = sun_cast[2]
+			var/obj/effect/sun_tree_shadow/twin = base ? base.sun_turned_twin(a) : null
+			if (!twin)
+				return null
+			return sun_cast[1] == "deck" ? sun_mast_deck_shadow(twin) : sun_mast_tilted_shadow(twin, sun_cast[3])
+	return null
+
+/// Returns the override image that draws this shadow for a client whose map is turned a degrees clockwise, or null.
+/obj/effect/sun_tree_shadow/proc/sun_turned_image(a)
+	var/image/I = sun_turned_images ? sun_turned_images["[a]"] : null
+	if (I)
+		return I
+	var/obj/effect/sun_tree_shadow/twin = sun_turned_twin(a)
+	if (!twin)
+		return null
+	I = sun_turned_override(src, twin)
+	LAZYINITLIST(sun_turned_images)
+	sun_turned_images["[a]"] = I
+	return I
+
+/// Returns an image drawing shadow twin in place of shadow S for whoever is sent it.
+/proc/sun_turned_override(obj/effect/sun_tree_shadow/S, obj/effect/sun_tree_shadow/twin)
+	var/image/I = new
+	I.appearance = twin.appearance
+	I.dir = twin.dir
+	I.override = TRUE
+	I.loc = S
+	return I
+
+/// Notes that shared shadow S is shown under the current sun, and sends its turned picture to every client whose map is turned.
+/proc/sun_shadow_shown_now(obj/effect/sun_tree_shadow/S)
+	if (!S || (sun_shadow_current && sun_shadow_current[S]))
+		return
+	LAZYINITLIST(sun_shadow_current)
+	sun_shadow_current[S] = TRUE
+	if (!sun_shadow_turned_clients)
+		return
+	for (var/client/C in sun_shadow_turned_clients)
+		C.sun_shadow_turned_give(S)
+
+/// A new sun casts new shadows: takes the last sun's turned shadows off every turned client (the new ones are sent as they are shown).
+/proc/sun_shadow_turned_reset()
+	sun_shadow_current = null
+	if (!sun_shadow_turned_clients)
+		return
+	for (var/client/C in sun_shadow_turned_clients)
+		C.sun_shadow_turned_take()
+
+/// Sends this client the turned picture of shadow S for its map's turn.
+/client/proc/sun_shadow_turned_give(obj/effect/sun_tree_shadow/S)
+	if (!sun_shadow_turn)
+		return
+	var/image/I = S.sun_turned_image(sun_shadow_turn)
+	if (!I)
+		return
+	LAZYINITLIST(sun_shadow_turned_shown)
+	sun_shadow_turned_shown |= I
+	images |= I
+
+/// Takes every turned shadow picture off this client.
+/client/proc/sun_shadow_turned_take()
+	if (sun_shadow_turned_shown)
+		images -= sun_shadow_turned_shown
+	sun_shadow_turned_shown = null
+
+/// Brings this client's shadows in line with its map's turn (client.dir): call after the turn changes.
+/client/proc/sun_shadow_turn_update()
+	var/a = dir2angle(dir) || 0
+	if (a == sun_shadow_turn)
+		return
+	sun_shadow_turned_take()
+	sun_shadow_turn = a
+	if (!a)
+		if (sun_shadow_turned_clients)
+			sun_shadow_turned_clients -= src
+		sun_shadow_turn_swings()
+		return
+	LAZYINITLIST(sun_shadow_turned_clients)
+	sun_shadow_turned_clients |= src
+	if (sun_shadow_current)
+		for (var/obj/effect/sun_tree_shadow/S in sun_shadow_current)
+			sun_shadow_turned_give(S)
+	sun_shadow_turn_swings()
+
 
 // ---- Ambient shadow ----
 // The game plane's soft drop shadow (plane_master.dm) leans away from the sun:

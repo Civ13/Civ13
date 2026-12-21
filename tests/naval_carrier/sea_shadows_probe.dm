@@ -128,6 +128,23 @@ var/naval_runtime_error = FALSE
 	var/matrix/L = leaning ? leaning.transform : matrix()
 	naval_check(abs(L.a - cos(12)) < 0.01 && abs(L.b - sin(12)) < 0.01 && abs(L.c - sq.c) < 0.01 && abs(L.f - sq.f) < 0.01 && leaning.layer == square.layer, "the turned mast's yard shadow turns with her, slid as far along the sun ([L.a],[L.b],[L.c],[L.f] vs [sq.c],[sq.f])")
 	naval_check(leaning && leaning.overlays.len == square.overlays.len, "the turned mast keeps her pole's shadow")
+	// A view turned a quarter clockwise (client.dir EAST) draws transforms on the screen: it is sent the same shadow cast by a sun a quarter back.
+	naval_check(sun_shadow_current && sun_shadow_current[leaning], "the shadow shown is noted as cast by the current sun")
+	var/obj/effect/sun_tree_shadow/twin = leaning ? leaning.sun_turned_twin(90) : null
+	var/matrix/TW = twin ? twin.transform : matrix()
+	var/twin_az = leaning ? leaning.sun_az - 90 : 0
+	if (twin_az < 0)
+		twin_az += 360
+	naval_check(twin && twin != leaning && twin.sun_az == twin_az && twin.layer == leaning.layer, "a quarter-turned view gets the same mast shadow cast by a sun a quarter back ([twin ? twin.sun_az : null] for [leaning ? leaning.sun_az : null], layer [twin ? twin.layer : null])")
+	naval_check(abs(TW.a - cos(12)) < 0.01 && abs(TW.b - sin(12)) < 0.01 && abs(TW.c) < 0.5 && TW.f < -10, "turned with her lean, its yard shadow slid down the turned screen instead of west ([TW.a],[TW.b],[TW.c],[TW.f])")
+	naval_check(twin && twin.overlays.len == leaning.overlays.len, "and keeps the pole's shadow")
+	var/image/turned = leaning ? leaning.sun_turned_image(90) : null
+	naval_check(turned && turned.override && turned.loc == leaning && turned.transform.c == TW.c && turned.transform.f == TW.f && leaning.sun_turned_image(90) == turned, "it is drawn by one override image on the shared shadow, made once")
+	var/image/swung = new
+	sun_mast_swing_draw(swung, TW, 40, 4, 90, 1000)
+	naval_check(swung.transform.a == TW.a && swung.transform.c == TW.c && swung.transform.f == TW.f, "a view turned after her swing is over draws the swinging copy as she lies")
+	var/obj/effect/sun_tree_shadow/tree = sun_tree_shadow_image("bare", 1.7, 16, 2, list(108, 15))
+	naval_check(tree.sun_turned_twin(90) == sun_tree_shadow_image("bare", 1.7, 16, 2, list(18, 15)) && tree.sun_turned_twin(180) == sun_tree_shadow_image("bare", 1.7, 16, 2, list(288, 15)), "a tree's shadow is cast again by the sun turned back")
 	holder.transform = matrix()
 	vehicle_tilt_turned(holder)
 	naval_check(M.sun_shadow_shown == square && (square in holder.vis_contents), "squared up again she casts the square shadow")
