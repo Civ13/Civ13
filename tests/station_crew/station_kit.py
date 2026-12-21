@@ -275,6 +275,8 @@ P = {
     "engine": S + 'rocket_section{piece = "V"; icon_state = "section_v"; anchored = 1}',
     "briefcase": I + "weapon/storage/briefcase", "satchel": I + "weapon/storage/backpack/satchel", "backpack": I + "weapon/storage/backpack",
     "commsc": S + "comms_console",
+    # Traffic control (code/modules/station_traffic/station_traffic.dm).
+    "trafficc": S + "traffic_console", "beacon": S + "approach_beacon",
     "jl": "/obj/effect/landmark{name = \"JoinLateStation\"}", "meta": "/obj/map_metadata/station_crew", "wdoor": S + "simple_door/key_door/anyone/fire_door/steel/watertight",
     "window": S + "window/clean/reinforced/metal{dir = 5}", "bankglass": S + "window/clean/reinforced/bank_glass",
     "rail": S + "railing/built/steel_pipe", "grail": S + "railing/built/glass", "grille": S + "grille",

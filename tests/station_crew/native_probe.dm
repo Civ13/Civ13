@@ -402,6 +402,16 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	for (var/obj/structure/traffic_console/C in world) // the probe may walk the world
 		consoles += C
 	require(consoles.len, "no traffic control console on the station")
+	// The console's picture: her dock end of the station on her deck, open space beyond, her blip and the beacon.
+	var/obj/structure/traffic_console/console = consoles[1]
+	var/list/view = console.picture_view(F)
+	var/terrain = console.picture_terrain(F, view)
+	require(length(terrain) == view["nx"] * view["ny"] && findtext(terrain, "w") && findtext(terrain, "f") && findtext(terrain, "."), "the traffic picture does not show station walls, floor and open space")
+	var/list/picture = console.picture_data(null)
+	var/list/blip = picture["s"]
+	var/list/tag = picture["t"]
+	require(blip && blip[1] == F.marker.dock_x && tag[1] == "DOCKED" && length(picture["b"]) == 1 && picture["a"] && !picture["o"], "the traffic picture of a docked shuttle is wrong ([json_encode(picture)])")
+	require(findtext(console.picture_page(view, terrain, picture), "<canvas") && console.picture_order(null, "hold"), "the traffic picture page did not build, or took an order from nobody")
 	require(T.hold("Probe controller"), "traffic control held a docked shuttle")
 	// Held outside: she waits at her holding point when she is due.
 	deltimer(S.ferry_timer)

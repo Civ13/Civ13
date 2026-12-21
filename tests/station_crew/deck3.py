@@ -238,7 +238,7 @@ MEETING = Tmpl("Meeting Room", """
 
 TRAFFIC = Tmpl("Space Traffic Control", """
 ############
-#srs.srs.ff#
+#sKs.srs.ff#
 #.^...^....#
 #,,,,,,,,,,#
 #tCt.tCt.xy#
@@ -246,7 +246,7 @@ TRAFFIC = Tmpl("Space Traffic Control", """
 #,,,,,,,,,,#
 #pw......mi#
 ##=+==S#####
-""", floor="tdark", sign="s_map", L={"s": "sonar", "r": "radar", "x": "sofa_l", "y": "sofa_r"})
+""", floor="tdark", sign="s_map", L={"s": "sonar", "r": "radar", "K": "trafficc", "x": "sofa_l", "y": "sofa_r"})
 
 COMMS = Tmpl("Communications", """
 ############
@@ -371,14 +371,14 @@ SHUTTLE_DOCK = Tmpl("Escape Shuttle Dock", """
 G..e.e.!!!..##
 G......,,,.c#
 =.tCt..,,,.c#
-#..^...,,,.u#
+#..^...,,,.A#
 #p.....,,,.u#
 G..e.e.!!!..##
 =......!!!...X
 #Z.e.e.!!!.s##
 #############
 """, floor="steel", door="gdoor",
-    L={"G": "door=gdoor", "Z": "bin", "X": "door=edoor", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg"})
+    L={"G": "door=gdoor", "Z": "bin", "X": "door=edoor", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg", "A": "beacon"})
 
 # The station shuttle, docked port side to the east of the dock: a craft with a
 # hull of its own (code/modules/station_shift/station_shuttle.dm) that flies
