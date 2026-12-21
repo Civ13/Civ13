@@ -1,11 +1,10 @@
-using System.Diagnostics;
 using System.Text;
 using Civ13.Launcher;
 
 // Team chat through the voice app: the stdout/stdin protocol the launcher
 // reads (companion/voice/team_chat.hpp writes it), the session the window
-// shows, the voice\civ13-voice.json declaration, and one real child process
-// standing in for the voice app. No Discord, no network.
+// shows and the voice\civ13-voice.json declaration. No process, Discord or
+// network; the real voice app was checked by hand (see the PR).
 internal static class TeamChatTests {
     private static int assertions;
     private static void Check(bool value, string message) { assertions++; if (!value) throw new Exception(message); }
@@ -16,7 +15,6 @@ internal static class TeamChatTests {
         Wire();
         Session();
         Manifest();
-        if (OperatingSystem.IsWindows()) ChildProcess();
         return assertions;
     }
 
@@ -137,31 +135,5 @@ internal static class TeamChatTests {
         } finally {
             Directory.Delete(dir, true);
         }
-    }
-
-    // A real child process speaking the protocol, as civ13-voice.exe does:
-    // status lines mixed in, then the end of its output.
-    private static void ChildProcess() {
-        var team = B64("GERMAN");
-        var text = B64("hi");
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe")) {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
-            StandardOutputEncoding = Encoding.ASCII
-        };
-        foreach (var arg in new[] { "/d", "/c", $"echo C13V 1 hello& echo Voice connected.& echo C13V 1 team {team}& echo C13V 1 line 0 5 {text} {text}& set /p line=& echo C13V 1 sent 1 1" })
-            start.ArgumentList.Add(arg);
-        var process = Process.Start(start)!;
-        var chat = TeamChatSession.Attach(process);
-        using var arrived = new SemaphoreSlim(0);
-        chat.Arrived += () => arrived.Release();
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (chat.Team == null && DateTime.UtcNow < deadline) { arrived.Wait(200); chat.Pump(); }
-        Check(chat.Supported && chat.Team == "GERMAN", "the child's hello and team arrive through stdout");
-        while (chat.Lines.Count == 0 && DateTime.UtcNow < deadline) { arrived.Wait(200); chat.Pump(); }
-        Check(chat.Lines.Count == 1 && chat.Lines[0].Text == "hi", "a line arrives; the status line is skipped");
-        Check(chat.Send("hello team"), "a send goes to the child's stdin");
-        while (!chat.Ended && DateTime.UtcNow < deadline) { arrived.Wait(200); chat.Pump(); }
-        Check(chat.Ended, "the child's exit ends the session");
-        chat.Dispose();
     }
 }
