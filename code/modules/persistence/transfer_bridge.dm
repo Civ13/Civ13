@@ -482,6 +482,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		sleep(poll_interval)
 		if(ready() && !persistence_save_active())
 			poll_once()
+			pigeon_flight_poll(src) // pigeon_flights.dm
 
 /datum/transfer_bridge/proc/poll_once()
 	// Retry only trips the world never applied. The agent refuses to void a

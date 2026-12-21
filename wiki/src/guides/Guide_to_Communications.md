@@ -325,11 +325,21 @@ Before radios, people told the time and raised alarms with these. Each can be cr
 Homing pigeons carry letters without wires or electricity. Build a **pigeon loft** (6 soft wood, **Paper & Printing**) on open, dry ground outdoors. Wild pigeons live on temperate, semiarid and savanna land.
 
 1. Pull a live pigeon next to the loft, right-click the loft and choose **Train Homing Pigeon**. Keep pulling the bird until training finishes.
-2. Take the pigeon anywhere else on the same level of the same land. On **Help** intent, use a sheet of paper on it, or a closed envelope holding exactly one sheet.
+2. Take the pigeon anywhere else on the same level of the same land, or to a [neighbouring land](#letters-between-lands). On **Help** intent, use a sheet of paper on it, or a closed envelope holding exactly one sheet.
 3. Stay with the bird for the short release. The bird and that same letter land together at the foot of its home loft, where anyone can pick the letter up, so seal it in an envelope if it is private.
 4. A pigeon only ever flies home. Carry it back to the sender for the next letter, or swap birds trained at each settlement so both sides can write back. If a loft is destroyed or rebuilt, its birds must be trained again.
 
-Pigeons cannot fly between lands or levels, and a roof over the loft, a blocked landing spot or open water stops the flight. The loft does not store letters or tell anyone a letter has come. Pigeons can be hurt like other animals, so keep yours somewhere safe.
+Pigeons cannot fly between levels, and a roof over the loft, a blocked landing spot or open water stops the flight. The loft does not store letters or tell anyone a letter has come. Pigeons can be hurt like other animals, so keep yours somewhere safe.
+
+### Letters between lands
+
+A trained pigeon remembers its loft when you take it to another land. Lead it across the land's edge, or bring it on the deck of a ship. Let it go there with a letter, as in step 2, and it flies home by itself.
+
+- It only flies home from lands next to its own. If its loft is too far away, the game tells you and you keep the bird and the letter.
+- The flight takes a few minutes. If nobody is awake in the bird's home land, it arrives once that land is running again.
+- It lands at its loft. If the loft is gone or covered, it comes down on clear ground nearby.
+
+To write in both directions, trade birds: keep a few that were trained at your friends' loft, and give them some that were trained at yours.
 
 ## Visual signals
 
