@@ -1,6 +1,7 @@
-// The cartographer's room: the gateway's lobby scene. The lobby picture is the
-// room (icons/lobby/gateway_room.dmi, drawn by Fable from existing sprites).
-// Four things in it can be clicked: the wall painting opens a closer view, the chart table opens the public World
+// The cartographer's room: the gateway's lobby scene. Lobby players look
+// through a camera into a real room on the gateway map, laid out as Fable drew
+// it (region_gateway_room_set.dm). Four things in it can be clicked: the
+// wall painting opens a closer view, the chart table opens the public World
 // Overview, the desk opens the private Characters screen, and the door
 // continues to the player's land. The room panel offers the last three as
 // ordinary buttons. Nothing here claims, wakes or moves a character by
@@ -9,69 +10,10 @@
 
 #define GATEWAY_ROOM_CLICK_DELAY 5
 
-/mob/new_player/var/tmp/list/gateway_room_spots = null // their clickable room objects
-/mob/new_player/var/tmp/obj/screen/gateway_room_glow/gateway_room_glow = null
-/mob/new_player/var/tmp/obj/screen/gateway_room_portrait/gateway_room_portrait = null
+/mob/new_player/var/tmp/image/gateway_room_glow = null // the outline round what the mouse is over
+/mob/new_player/var/tmp/image/gateway_room_portrait = null // their own picture over the painting
 /mob/new_player/var/tmp/list/gateway_room_portrait_data = null
-
-// A clickable part of the room. Its tiles are drawn by the lobby picture
-// underneath; the object itself only takes the mouse.
-/obj/screen/gateway_room_spot
-	icon = 'icons/mob/screen/1713Style.dmi'
-	icon_state = "blank"
-	plane = HUD_PLANE
-	layer = 22 // above the lobby picture
-	mouse_opacity = 2
-	var/action = ""
-	var/mob/new_player/lobby = null
-
-/obj/screen/gateway_room_spot/New(mob/new_player/owner, spot_action, spot_name, spot_desc, spot_loc)
-	lobby = owner
-	action = spot_action
-	name = spot_name
-	desc = spot_desc
-	screen_loc = spot_loc
-	// /obj/screen/New takes (name, screen_loc, parentmob): never pass this
-	// proc's own arguments up, or the base reads the spot name as a mob.
-	..(spot_name, spot_loc)
-
-/obj/screen/gateway_room_spot/Destroy()
-	lobby = null
-	return ..()
-
-/obj/screen/gateway_room_spot/Click()
-	if(!lobby || usr != lobby || !lobby.client)
-		return
-	region_gateway_room_act(lobby, action)
-
-// Examining the painting opens it, like a painting on a wall.
-/obj/screen/gateway_room_spot/examine(mob/user, distance = -1, infix = "", suffix = "")
-	..()
-	if(action == "painting" && lobby && user == lobby)
-		region_gateway_room_show_painting(lobby)
-
-/obj/screen/gateway_room_spot/MouseEntered()
-	if(lobby && usr == lobby)
-		lobby.gateway_room_highlight(action)
-
-/obj/screen/gateway_room_spot/MouseExited()
-	if(lobby && usr == lobby)
-		lobby.gateway_room_highlight(null)
-
-// The soft outline drawn round whatever the mouse is over.
-/obj/screen/gateway_room_glow
-	name = ""
-	plane = HUD_PLANE
-	layer = 21.5
-	mouse_opacity = 0
-
-// Private art over the baked volcano tile; the click target and glow are
-// separate objects. Never change the shared lobby image.
-/obj/screen/gateway_room_portrait
-	name = ""
-	plane = HUD_PLANE
-	layer = 21.25
-	mouse_opacity = 0
+/mob/new_player/var/tmp/gateway_room_watching = FALSE // their camera is on the room
 
 // Receives checked character-summary data, top row first. Use the exact same
 // picture frame as the volcano and preserve the portrait's saved palette.
@@ -100,71 +42,63 @@
 /proc/region_gateway_room_here()
 	return region_gateway_here() && !!region_gateway_roster_address()
 
-// Places the room's clickable objects over the lobby picture this player sees.
-// Called by show_lobby_image(), which runs again whenever the view changes.
+// Points this player's camera at the room (region_gateway_room_set.dm) in
+// place of the lobby picture. Called by show_lobby_image(), which runs again
+// whenever the view changes. The room is shared; the portrait on the wall and
+// the outline under the mouse are images only this player sees.
 /mob/new_player/proc/gateway_room_show()
 	gateway_room_clear()
 	if(!client || !region_gateway_room_here() || region_gateway_overview_session(client))
 		return
-	// The wide picture is the same room with three more tiles each side.
-	var/wide = (client.screen.Find(lobby_image_wide)) ? TRUE : FALSE
-	var/left = wide ? -10 : -7
-	var/frame_loc = region_gateway_room_rect(left, wide, 7, 13, 7, 13)
+	var/turf/middle = gateway_room_camera ? get_turf(gateway_room_camera) : null
+	if(!middle)
+		return // no room on this map: the lobby picture stays, and the panel still works
+	client.screen -= lobby_image
+	client.screen -= lobby_image_wide
+	client.eye = middle
+	client.perspective = EYE_PERSPECTIVE
+	gateway_room_watching = TRUE
 	var/list/summary = region_gateway_active_summary(client)
 	var/list/art = summary?["portrait"]
 	var/icon/portrait_icon = islist(art) ? region_gateway_room_portrait_icon(art) : null
-	if(portrait_icon)
+	var/obj/structure/gateway_room_painting/painting = locate() in locate(middle.x, middle.y + 6, middle.z)
+	if(portrait_icon && painting)
 		gateway_room_portrait_data = art
-		gateway_room_portrait = new
-		gateway_room_portrait.icon = portrait_icon
-		gateway_room_portrait.screen_loc = frame_loc
-		client.screen += gateway_room_portrait
-	gateway_room_spots = list(
-		new /obj/screen/gateway_room_spot(src, "painting", portrait_icon ? "character portrait" : "painting of a volcano", portrait_icon ? "A framed portrait of your last-played character." : "A small framed painting of the fire mountain of Gaia.", frame_loc),
-		new /obj/screen/gateway_room_spot(src, "overview", "World Overview", "The chart table: the public map, region status and player counts.", region_gateway_room_rect(left, wide, 7, 9, 12, 11)),
-		new /obj/screen/gateway_room_spot(src, "characters", "Your Characters", "The desk: your own characters and where they are.", region_gateway_room_rect(left, wide, 1, 6, 3, 8)),
-		new /obj/screen/gateway_room_spot(src, "wake", "Wake up", "The door: continue as your character.", region_gateway_room_rect(left, wide, 6, 0, 8, 1)))
-	client.screen += gateway_room_spots
-	gateway_room_glow = new
-	gateway_room_glow.icon = wide ? 'icons/lobby/gateway_room_wide.dmi' : 'icons/lobby/gateway_room.dmi'
-	gateway_room_glow.screen_loc = "CENTER[left],CENTER-7"
-
-// A screen_loc covering tiles x1..x2, y1..y2 of the 15x15 room, counted from
-// its bottom-left tile; left is the picture's left edge from the view centre.
-/proc/region_gateway_room_rect(left, wide, x1, y1, x2, y2)
-	var/shift = wide ? 3 : 0
-	return "[region_gateway_room_axis(left + x1 + shift)],[region_gateway_room_axis(y1 - 7)] to [region_gateway_room_axis(left + x2 + shift)],[region_gateway_room_axis(y2 - 7)]"
-
-/proc/region_gateway_room_axis(offset)
-	return offset < 0 ? "CENTER[offset]" : "CENTER+[offset]"
+		gateway_room_portrait = image(portrait_icon, painting)
+		gateway_room_portrait.override = TRUE
+		client.images += gateway_room_portrait
 
 /mob/new_player/proc/gateway_room_clear()
 	var/client/C = client || my_client
 	if(C)
-		if(gateway_room_spots)
-			C.screen -= gateway_room_spots
 		if(gateway_room_glow)
-			C.screen -= gateway_room_glow
+			C.images -= gateway_room_glow
 		if(gateway_room_portrait)
-			C.screen -= gateway_room_portrait
-	if(gateway_room_portrait)
-		qdel(gateway_room_portrait)
+			C.images -= gateway_room_portrait
+		if(gateway_room_watching && C.mob == src)
+			C.eye = src
+			C.perspective = MOB_PERSPECTIVE
+	gateway_room_watching = FALSE
 	gateway_room_portrait = null
 	gateway_room_portrait_data = null
-	QDEL_NULL_LIST(gateway_room_spots)
-	if(gateway_room_glow)
-		qdel(gateway_room_glow)
 	gateway_room_glow = null
 
+// Fable's soft outline round the chart table, desk, door or painting, hung
+// over the whole room from its bottom-left tile.
 /mob/new_player/proc/gateway_room_highlight(action)
-	if(!client || !gateway_room_glow)
+	if(!client || !gateway_room_watching)
 		return
-	if(!action)
-		client.screen -= gateway_room_glow
-		return
+	if(gateway_room_glow)
+		client.images -= gateway_room_glow
+		gateway_room_glow = null
 	var/list/states = list("painting" = "hover_painting", "overview" = "hover_atlas", "characters" = "hover_desk", "wake" = "hover_door")
-	gateway_room_glow.icon_state = states[action]
-	client.screen |= gateway_room_glow
+	var/turf/corner = region_gateway_room_corner()
+	if(!action || !states[action] || !corner)
+		return
+	gateway_room_glow = image('icons/lobby/gateway_room_wide.dmi', corner, states[action], 19)
+	gateway_room_glow.plane = GAME_PLANE
+	gateway_room_glow.mouse_opacity = 0
+	client.images += gateway_room_glow
 
 // The room panel: the same three choices as ordinary buttons.
 /proc/region_gateway_room_show(mob/new_player/lobby)

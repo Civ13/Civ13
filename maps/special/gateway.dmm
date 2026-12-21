@@ -1,20 +1,43 @@
-"a" = (/turf/floor/plating/concrete,/area/caribbean/gateway)
-"b" = (/obj/map_metadata/gateway,/turf/floor/plating/concrete,/area/caribbean/gateway)
+"aa" = (/obj/structure/gateway_room_prop/wall,/obj/map_metadata/gateway,/turf/floor/wood,/area/caribbean/gateway)
+"ab" = (/obj/structure/gateway_room_prop/wall,/turf/floor/wood,/area/caribbean/gateway)
+"ac" = (/turf/floor/wood,/area/caribbean/gateway)
+"ad" = (/obj/structure/gateway_room_prop,/turf/floor/wood,/area/caribbean/gateway)
+"ae" = (/obj/structure/gateway_room_prop/plant{icon_state = "plant-05e"},/turf/floor/wood,/area/caribbean/gateway)
+"af" = (/obj/structure/gateway_room_prop{icon_state = "book-5"},/turf/floor/wood,/area/caribbean/gateway)
+"ag" = (/obj/structure/gateway_room_prop/wall/brick,/turf/floor/wood,/area/caribbean/gateway)
+"ah" = (/obj/structure/gateway_room_prop/potted_plant,/turf/floor/wood,/area/caribbean/gateway)
+"ai" = (/obj/structure/gateway_room_prop{icon_state = "books-4"},/turf/floor/wood,/area/caribbean/gateway)
+"aj" = (/obj/structure/gateway_room_prop{icon_state = "book-3"},/turf/floor/wood,/area/caribbean/gateway)
+"ak" = (/obj/structure/gateway_room_prop/plant,/turf/floor/wood,/area/caribbean/gateway)
+"al" = (/obj/structure/gateway_room_prop/drawn/desk,/obj/effect/gateway_room_spot/characters,/turf/floor/wood,/area/caribbean/gateway)
+"am" = (/obj/effect/gateway_room_spot/characters,/turf/floor/wood,/area/caribbean/gateway)
+"an" = (/obj/item/weapon/flame/candle/eternal{pixel_x = -2; pixel_y = -4},/obj/effect/gateway_room_spot/characters,/turf/floor/wood,/area/caribbean/gateway)
+"ao" = (/obj/structure/gateway_room_prop/drawn/carpet,/turf/floor/wood,/area/caribbean/gateway)
+"ap" = (/obj/structure/gateway_room_prop/wall/brick,/obj/item/flashlight/torch/on/unlimited,/turf/floor/wood,/area/caribbean/gateway)
+"aq" = (/obj/structure/gateway_room_prop/wall,/obj/structure/gateway_room_prop/drawn/door,/obj/effect/gateway_room_spot/wake,/turf/floor/wood,/area/caribbean/gateway)
+"ar" = (/obj/effect/gateway_room_spot/wake,/turf/floor/wood,/area/caribbean/gateway)
+"as" = (/obj/structure/gateway_room_prop/wall,/obj/effect/gateway_room_spot/wake,/turf/floor/wood,/area/caribbean/gateway)
+"at" = (/obj/effect/gateway_room_camera,/turf/floor/wood,/area/caribbean/gateway)
+"au" = (/obj/structure/gateway_room_prop/drawn/chart_table,/obj/effect/gateway_room_spot/overview,/turf/floor/wood,/area/caribbean/gateway)
+"av" = (/obj/effect/gateway_room_spot/overview,/turf/floor/wood,/area/caribbean/gateway)
+"aw" = (/obj/structure/gateway_room_prop/wall/brick,/obj/structure/gateway_room_painting,/obj/effect/gateway_room_spot/painting,/turf/floor/wood,/area/caribbean/gateway)
+"ax" = (/obj/item/weapon/flame/candle/eternal{pixel_x = 3; pixel_y = -3},/obj/effect/gateway_room_spot/overview,/turf/floor/wood,/area/caribbean/gateway)
+"ay" = (/obj/structure/gateway_room_prop/potted_plant{dir = 6},/turf/floor/wood,/area/caribbean/gateway)
 
 (1,1,1) = {"
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaa
-baaaaaaaaaaaaaa
+ababababababababababababababababababababab
+abagagagagagagagapagawagapagagagagagagagab
+abafaiajaiafajahajaiacafajadaiafayafaiajab
+abacacacacacacacacacavavavavavaxacacacacab
+abacacacacacacacacacavavavavavavacacacacab
+abacacacacacacacacacauavavavavavacacacakab
+abaeacacamamamacacacacacacacacacajacacacab
+abacacacamamanacacacatacacacacacafacacacab
+abacacacalamamacacacacacacacacacacacacacab
+abadacacacacacacacacacacacacacacayacacacab
+abacacacakacacacacacacacacacacacacacacaiab
+abacacacacacacacaoacacacacacacacaeacacacab
+abacacacaiacacacacacacacacacacacacacacacab
+abacahacadacacacacarararacacacajafacayacab
+aaababababababababaqasasababababababababab
 "}

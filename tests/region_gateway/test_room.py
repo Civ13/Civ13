@@ -14,8 +14,12 @@ RELAY = (PERSISTENCE / "region_relay.dm").read_text()
 LOBBY = (ROOT / "code/game/mob/new_player/lobby_image.dm").read_text()
 DME = (ROOT / "civ13.dme").read_text()
 NEW_PLAYER = (ROOT / "code/game/mob/new_player/new_player.dm").read_text()
-SPOTS = {"painting": (7, 13, 7, 13), "overview": (7, 9, 12, 11), "characters": (1, 6, 3, 8),
-         "wake": (6, 0, 8, 1)}
+SET = (PERSISTENCE / "region_gateway_room_set.dm").read_text()
+MAP = (ROOT / "maps/special/gateway.dmm").read_text()
+# Hotspots in the wide picture's tiles from its bottom-left (the 15-tile
+# picture's tiles plus 3), as drawn by tests/sprites/gateway_room.
+SPOTS = {"painting": (10, 13, 10, 13), "overview": (10, 9, 15, 11), "characters": (4, 6, 6, 8),
+         "wake": (9, 0, 11, 1)}
 REST = (PERSISTENCE / "character_rest.dm").read_text()
 BED = (PERSISTENCE / "bed_return.dm").read_text()
 HELPERS = (ROOT / "code/game/mob/living/carbon/human/human_helpers.dm").read_text()
@@ -37,13 +41,20 @@ def dmi(path):
 
 
 class CartographersRoom(unittest.TestCase):
-    def test_room_is_included_and_is_the_gateway_lobby_picture(self):
+    def test_room_is_included_and_the_lobby_camera_replaces_the_picture(self):
         for name in ("region_gateway_room.dm", "region_gateway_room_page.dm",
-                     "region_gateway_room_painting.dm", "character_rest.dm"):
+                     "region_gateway_room_painting.dm", "region_gateway_room_set.dm", "character_rest.dm"):
             self.assertIn(f"code\\modules\\persistence\\{name}", DME)
+        # The picture stays the fallback when a map has no room.
         self.assertIn("lobby_icon = 'icons/lobby/gateway_room.dmi'", GATE)
-        self.assertIn("lobby_icon_wide = 'icons/lobby/gateway_room_wide.dmi'", GATE)
         self.assertIn("gateway_room_show()", proc(LOBBY, "/mob/new_player/proc/show_lobby_image()"))
+        show = proc(ROOM, "/mob/new_player/proc/gateway_room_show()")
+        self.assertLess(show.index("if(!middle)\n\t\treturn"), show.index("client.screen -= lobby_image"))
+        self.assertIn("client.eye = middle", show)
+        self.assertIn("client.perspective = EYE_PERSPECTIVE", show)
+        clear = proc(ROOM, "/mob/new_player/proc/gateway_room_clear()")
+        self.assertIn("C.eye = src", clear)
+        self.assertIn("C.perspective = MOB_PERSPECTIVE", clear)
 
     def test_pictures_have_the_lobby_states_and_frame_sizes(self):
         for path, size in (("icons/lobby/gateway_room.dmi", 480), ("icons/lobby/gateway_room_wide.dmi", 672)):
@@ -52,24 +63,52 @@ class CartographersRoom(unittest.TestCase):
             for state in ("lobby", "hover_painting", "hover_atlas", "hover_desk", "hover_door"):
                 self.assertIn(state, states, path)
 
-    def test_hotspots_match_the_drawn_rects_and_fit_the_room(self):
-        show = proc(ROOM, "/mob/new_player/proc/gateway_room_show()")
-        for action, rect in SPOTS.items():
-            self.assertIn(f'"{action}"', show)
-            self.assertIn("region_gateway_room_rect(left, wide, %d, %d, %d, %d)" % rect, show)
-            if action == "painting":
-                self.assertIn("gateway_room_portrait.screen_loc = frame_loc", show)
-                self.assertRegex(show, r'"painting"[^\n]+, frame_loc\)')
-            x1, y1, x2, y2 = rect
-            self.assertTrue(0 <= x1 <= x2 <= 14 and 0 <= y1 <= y2 <= 14)
+    def map_grid(self):
+        keys = dict(re.findall(r'^"(\w+)" = \((.*)\)$', MAP, re.M))
+        rows = MAP.split('(1,1,1) = {"\n', 1)[1].split('\n"}', 1)[0].split("\n")
+        width = len(rows[0]) // 2
+        self.assertEqual((21, 15), (width, len(rows)))
+        return {(x, len(rows) - 1 - y): keys[row[2 * x:2 * x + 2]] for y, row in enumerate(rows) for x in range(width)}
 
-    def test_spots_pass_only_screen_arguments_to_the_base_new(self):
-        # /obj/screen/New(_name, _screen_loc, _parentmob, ...) would read a
-        # bare ..() as the owner, action and spot name, and runtime on
-        # "<spot name>".client, so no spot loads.
-        new = proc(ROOM, "/obj/screen/gateway_room_spot/New(")
-        self.assertNotRegex(new, r"\.\.\(\s*\)")
-        self.assertIn("..(spot_name, spot_loc)", new)
+    def test_map_spots_cover_exactly_the_drawn_hotspots(self):
+        grid = self.map_grid()
+        for action, (x1, y1, x2, y2) in SPOTS.items():
+            want = {(x, y) for x in range(x1, x2 + 1) for y in range(y1, y2 + 1)}
+            have = {pos for pos, tile in grid.items() if f"/obj/effect/gateway_room_spot/{action}" in tile}
+            self.assertEqual(want, have, action)
+            self.assertIn(f"/obj/effect/gateway_room_spot/{action}\n", SET)
+        self.assertEqual([(10, 7)], [pos for pos, tile in grid.items() if "/obj/effect/gateway_room_camera" in tile])
+        self.assertEqual([(10, 13)], [pos for pos, tile in grid.items() if "/obj/structure/gateway_room_painting" in tile])
+        self.assertTrue(all(tile.endswith("/area/caribbean/gateway") for tile in grid.values()))
+        # The camera looks 6 tiles up for the painting and hangs the hover pictures from the corner.
+        self.assertIn("locate(middle.x, middle.y + 6, middle.z)", proc(ROOM, "/mob/new_player/proc/gateway_room_show()"))
+        self.assertIn("gateway_room_camera.x - 10, gateway_room_camera.y - 7", proc(SET, "/proc/region_gateway_room_corner()"))
+
+    def test_drawn_pieces_and_lights_match_the_picture(self):
+        grid = self.map_grid()
+        for piece, rect in (("carpet", (8, 3, 12, 8)), ("chart_table", (10, 9, 15, 11)), ("desk", (4, 6, 6, 8)),
+                            ("door", (9, 0, 11, 1))):
+            block = SET.split(f"/obj/structure/gateway_room_prop/drawn/{piece}\n", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("drawn_tiles = list(%d, %d, %d, %d)" % rect, block)
+            self.assertEqual([rect[:2]], [pos for pos, tile in grid.items() if f"/drawn/{piece}" in tile])
+        torches = sorted(pos for pos, tile in grid.items() if "/obj/item/flashlight/torch/on/unlimited" in tile)
+        self.assertEqual([(8, 13), (12, 13)], torches)
+        candles = sorted(pos for pos, tile in grid.items() if "/obj/item/weapon/flame/candle/eternal" in tile)
+        self.assertEqual([(6, 7), (15, 11)], candles)
+
+    def test_lights_never_burn_down(self):
+        self.assertIn("unlimited = TRUE", (ROOT / "code/modules/1713/lantern.dm").read_text().split(
+            "/obj/item/flashlight/torch/on/unlimited", 1)[1].split("\n\n", 1)[0])
+        burn = proc(SET, "/obj/item/weapon/flame/candle/eternal/process_interval(")
+        self.assertNotIn("wax", burn)
+        self.assertIn("lit = TRUE", proc(SET, "/obj/item/weapon/flame/candle/eternal/New()"))
+        self.assertIn("wax = initial(wax)", proc(SET, "/obj/item/weapon/flame/candle/eternal/New()"))
+
+    def test_spots_only_answer_lobby_players(self):
+        click = proc(SET, "/obj/effect/gateway_room_spot/Click(")
+        self.assertIn("if(!istype(lobby) || !lobby.client)", click)
+        self.assertIn("region_gateway_room_act(lobby, action)", click)
+        self.assertNotIn("region_gateway_forward", SET)
 
     def test_no_screen_object_forwards_mismatched_new_arguments(self):
         base = re.compile(r"^(/obj/screen[\w/]*)/New\(([^)]*)\)\n((?:[ \t].*\n|\n)*)", re.M)
@@ -201,10 +240,12 @@ class CartographersRoom(unittest.TestCase):
         self.assertIn("region_gateway_active_slot(C, state)", active)
         self.assertIn('summary["name"] != html_encode(named[1])', active)
         show = proc(ROOM, "/mob/new_player/proc/gateway_room_show()")
-        self.assertIn("client.screen += gateway_room_portrait", show)
-        self.assertNotIn("lobby_image.icon =", show)
+        # Only this player sees their portrait: an image over the shared painting.
+        self.assertIn("gateway_room_portrait.override = TRUE", show)
+        self.assertIn("client.images += gateway_room_portrait", show)
+        self.assertNotIn("painting.icon", show)
         clear = proc(ROOM, "/mob/new_player/proc/gateway_room_clear()")
-        self.assertIn("C.screen -= gateway_room_portrait", clear)
+        self.assertIn("C.images -= gateway_room_portrait", clear)
         self.assertIn("gateway_room_portrait_data = null", clear)
         examine = proc(ROOM, "/proc/region_gateway_room_show_painting(")
         self.assertLess(examine.index("region_gateway_overview_session(C)"), examine.index("lobby.gateway_room_portrait_data"))
