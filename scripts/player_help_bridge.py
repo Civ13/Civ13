@@ -1920,18 +1920,20 @@ SOURCE_QUERY_STOPWORDS = frozenset((
 
 
 def source_words(query):
-    """Up to six search stems of a source question: plain words with a trailing s or ing taken off
-    ("molds" -> "mold", "casting" -> "cast") and general code words left out."""
+    """Up to six (word, stem) pairs of a source question, general code words left out. The stem
+    drops a trailing s or ing ("molds" -> "mold", "casting" -> "cast"); it is the word itself
+    when nothing is dropped."""
     words = []
     for word in re.findall(r'[a-z0-9_]{3,}', query.lower()):
         if word in RETRIEVAL_STOPWORDS or word in SOURCE_QUERY_STOPWORDS:
             continue
+        stem = word
         if len(word) > 5 and word.endswith('ing'):
-            word = word[:-3]
-        elif len(word) > 3 and word.endswith('s') and not word.endswith('ss'):
-            word = word[:-1]
-        if word not in words:
-            words.append(word)
+            stem = word[:-3]
+        elif len(word) > 3 and word.endswith('s') and not word.endswith(('ss', 'us', 'is')):
+            stem = word[:-1]
+        if (word, stem) not in words:
+            words.append((word, stem))
     return words[:6]
 
 
@@ -1947,20 +1949,31 @@ def search_source(game_root, query, where, limit=TOOL_RESULT_CHARS):
         return f'The {where} source is not on this host.'
     files = source_files(game_root, folder, ext)
     # Rare words count for more, so "mold" outweighs a word found in hundreds of files.
-    weight = {word: math.log((len(files) + 1) / (1 + sum(word in lower for _, _, lower in files))) + 0.1 for word in words}
+    terms = {term for pair in words for term in pair}
+    weight = {term: math.log((len(files) + 1) / (1 + sum(term in lower for _, _, lower in files))) + 0.1 for term in terms}
+
+    def score(text):
+        # The word as asked counts fully; a match on its stem alone counts half.
+        total = 0
+        for word, stem in words:
+            if word in text:
+                total += weight[word]
+            elif stem != word and stem in text:
+                total += weight[stem] / 2
+        return total
+
     hits = []
     for relative, lines, lower in files:
-        if not any(word in lower for word in words):
+        if not any(stem in lower for _, stem in words):
             continue
         # A word in the file's own name ("mold" in molds.dm) counts once more on every line.
-        named = sum(weight[word] for word in words if word in relative.lower())
+        named = score(relative.lower())
         for number, line in enumerate(lines):
-            line_lower = line.lower()
-            found = sum(weight[word] for word in words if word in line_lower)
+            found = score(line.lower())
             if found:
                 hits.append((found + named, len(line) > 300, relative, number, lines))
     if not hits:
-        return 'No ' + where + ' lines match ' + ' '.join(words) + '.'
+        return 'No ' + where + ' lines match ' + ' '.join(word for word, _ in words) + '.'
     hits.sort(key=lambda hit: (-hit[0], hit[1], hit[2], hit[3]))
     parts, seen = [], set()
     for found, _, relative, number, lines in hits:

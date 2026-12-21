@@ -255,7 +255,8 @@ request with `"staff": true` (the bot's `/civstaff code`, Admin rank and up)
 also gets `search_source`, which reads lines of the region's deployed master
 checkout under `code/` (`.dm`) or `wiki/src` (`.md`) only, and lifts the
 hidden-systems rule for that answer. The source search drops general code words
-("file", "proc", "handle"), trims a trailing "s" or "ing" and weights each
+("file", "proc", "handle"), also tries each word without a trailing "s" or
+"ing" at half weight, and weights each
 word by how few files hold it, so "molds" outranks words found everywhere. The worker honours `staff` only on the
 Discord spool, which only the bot writes; game spools never get tools. A
 question makes at most `max_tool_calls` searches (default and maximum 3), each
