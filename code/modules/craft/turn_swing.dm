@@ -173,23 +173,32 @@ var/global/list/turn_swing_uprights = null
 	var/client/C = rider.client
 	if (!C || C.eye != rider)
 		return
-	rest_x = C.pixel_x
-	rest_y = C.pixel_y
+	// Kept so the camera can be put back on its arc if the client drops the animation (client/proc/turn_swing_camera_resync()).
+	C.turn_swing_camera = list(world.time, time, steps, C.pixel_x, C.pixel_y, rx, ry, angle)
+	// A view turned with her carries the camera's swing on the map itself (naval/sea_view.dm, sea_view_swing()), so no tile
+	// the rider crosses mid-swing can make the client drop it; any other view swings the camera now.
+	if (!turn_swing_view_rider(rider))
+		C.turn_swing_camera_animate()
+
+/// Swings the camera round its rider's arc from the start, as kept in turn_swing_camera.
+/client/proc/turn_swing_camera_animate()
+	var/list/S = turn_swing_camera
+	if (!S)
+		return
+	var/steps = S[3]
 	for (var/k = 0, k <= steps, k++)
-		var/list/at = turn_swing_offset(rx, ry, -angle * (steps - k) / steps)
-		var/to_x = rest_x + round(at[1] * world.icon_size, 1)
-		var/to_y = rest_y + round(at[2] * world.icon_size, 1)
+		var/list/at = turn_swing_offset(S[6], S[7], -S[8] * (steps - k) / steps)
+		var/to_x = S[4] + round(at[1] * world.icon_size, 1)
+		var/to_y = S[5] + round(at[2] * world.icon_size, 1)
 		if (k == 0)
-			C.pixel_x = to_x
-			C.pixel_y = to_y
+			pixel_x = to_x
+			pixel_y = to_y
 			continue
-		var/list/piece = turn_swing_piece(k, steps, time)
+		var/list/piece = turn_swing_piece(k, steps, S[2])
 		if (k == 1)
-			animate(C, pixel_x = to_x, pixel_y = to_y, time = piece[1], easing = piece[2])
+			animate(src, pixel_x = to_x, pixel_y = to_y, time = piece[1], easing = piece[2])
 		else
 			animate(pixel_x = to_x, pixel_y = to_y, time = piece[1], easing = piece[2])
-	// Kept so the camera can be put back on its arc if the client drops the animation (client/proc/turn_swing_camera_resync()).
-	C.turn_swing_camera = list(world.time, time, steps, rest_x, rest_y, rx, ry, angle)
 
 /client/var/tmp/list/turn_swing_camera = null // The camera's swing round with its rider: list(start, time, steps, rest x, rest y, rx, ry, angle).
 
@@ -207,7 +216,26 @@ var/global/list/turn_swing_uprights = null
 /// Dream Seeker drops a client offset animation when the eye is moved to another tile, so a rider carried across a
 /// tile line in the middle of her quarter turn saw the camera jump to its end while she still swung: she slid off
 /// across the screen and back over the rest of the swing (about 140 px).
+/// Dream Seeker keeps an offset set on the tick the eye changes tile but drops an animation sent with it, so the
+/// camera is put in place now and swung on from the next tick (turn_swing_camera_swing_on()).
 /client/proc/turn_swing_camera_resync()
+	if (!turn_swing_camera_place(FALSE))
+		return
+	if (turn_swing_camera_pending)
+		return
+	turn_swing_camera_pending = TRUE
+	addtimer(CALLBACK(src, PROC_REF(turn_swing_camera_swing_on)), world.tick_lag)
+
+/client/var/tmp/turn_swing_camera_pending = FALSE // A swing-on of the camera is queued for the next tick.
+
+/// Swings the camera on along its arc from where the swing has got to, a tick after its rider crossed a tile line.
+/client/proc/turn_swing_camera_swing_on()
+	turn_swing_camera_pending = FALSE
+	turn_swing_camera_place(TRUE)
+
+/// Puts the camera where its swing round with its rider has got to; with swing_on, animates it on from there to the end.
+/// Returns FALSE when no swing is running.
+/client/proc/turn_swing_camera_place(swing_on)
 	var/list/S = turn_swing_camera
 	if (!S)
 		return
@@ -215,9 +243,9 @@ var/global/list/turn_swing_uprights = null
 	var/elapsed = world.time - S[1]
 	if (elapsed >= time)
 		turn_swing_camera = null
-		return
+		return FALSE
 	if (elapsed <= 0)
-		return
+		return FALSE
 	var/steps = S[3]
 	var/t = 0
 	var/k = 1
@@ -236,6 +264,8 @@ var/global/list/turn_swing_uprights = null
 	var/y1 = S[5] + round(a1[2] * world.icon_size, 1)
 	pixel_x = round(x0 + (x1 - x0) * g, 1)
 	pixel_y = round(y0 + (y1 - y0) * g, 1)
+	if (!swing_on)
+		return TRUE
 	// The rest of this piece, along its own easing in a few straight parts, ending when the rider's and the map's do.
 	var/f = clamp((elapsed - t) / max(piece[1], world.tick_lag), 0, 1)
 	var/left = t + piece[1] - elapsed
@@ -259,6 +289,7 @@ var/global/list/turn_swing_uprights = null
 			first = FALSE
 		else
 			animate(pixel_x = S[4] + round(at[1] * world.icon_size, 1), pixel_y = S[5] + round(at[2] * world.icon_size, 1), time = p[1], easing = p[2])
+	return TRUE
 
 // How many straight pieces a turn of angle is drawn in: one every 30 degrees,
 // or every 15 for a body 6 tiles or more across.

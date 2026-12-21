@@ -217,9 +217,10 @@
 		if (!ismob(inside))
 			. += cargo_sale_value(inside)
 
-/// Hook: credits more that the freighter pays for A on this map. A station goal adds its goods here.
+/// Hook: credits more that the freighter pays for A on this map. The station goal (station_events.dm) adds its goods here.
 /obj/map_metadata/proc/cargo_sale_bonus(atom/movable/A)
-	return 0
+	var/datum/station_goal/G = station_events().goal
+	return G ? G.sold(A) : 0
 
 /datum/station_cargo/proc/refresh_displays()
 	for (var/obj/structure/budget_display/D in displays)

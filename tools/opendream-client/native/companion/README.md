@@ -90,11 +90,27 @@ The default build links `UnavailableBackend`, which refuses `start`, so Hello
 closes the session and the child exits without Ready.
 `CIV13_COMPANION_LOOPBACK_BACKEND` builds a vendor-free test child that accepts,
 reports `accepted` and echoes a joinable activity's secret back as a Join frame;
-it is used only by `tests/child_tests.cpp`. `Build-Companion.ps1 -SdkRoot <SDK>`
-builds the real child with `CIV13_COMPANION_DISCORD_BACKEND` (`DiscordBackend`,
-linked against the external SDK import library) into `build\social`, packed as
-`build\civ13-social.zip`. The launcher starts it only with `"sdk_presence": true`
-in `discord.json`.
+it is used only by `tests/child_tests.cpp`. `Build-Companion.ps1` builds the
+real child with `CIV13_COMPANION_DISCORD_BACKEND` (`DiscordBackend`) into
+`build\social`. It needs no SDK headers or import library: `discord_abi.hpp`
+declares the few C entry points used, and `discord_loader.cpp` loads
+`discord_partner_sdk.dll` from the child's own folder only (never the current
+directory or PATH) and resolves them at start. Without the DLL, or with any entry
+point missing, the child refuses Hello like the default build, so the launcher
+falls back to its RPC presence. `-SdkRoot <SDK>` or `-SdkRuntime <folder>` adds
+the SDK runtime DLL and its license notices and packs `build\civ13-social.zip`.
+The launcher starts it only with `"sdk_presence": true` in `discord.json`.
+
+### Release zip
+
+`Stage-Release.ps1` builds `civ13-social.zip` for a launcher release. The SDK
+runtime comes from `sdk-runtime.json`: a `.zip` release asset of this repository
+(`url`) holding `discord_partner_sdk.dll` and `License-Notices.txt`, each pinned
+by SHA256. A file that does not match fails the run. With an empty `url` it
+builds nothing, and the release ships without the companion. The
+`social-companion-release.yml` workflow runs it on every published `launcher-v*`
+release (or, dispatched from main, for an earlier tag with main's companion) and attaches `civ13-social.zip` once,
+never overwriting it.
 
 `DiscordBackend` also registers `SetActivityJoinCallback` at start (its userdata
 is freed by the SDK on client drop) and, for PublishJoin, sets the activity's
@@ -110,10 +126,9 @@ a 45-second limit.
 
 ```powershell
 ./Build-Offline.ps1
-./Build-Offline.ps1 -SdkInclude '<external official SDK include directory>'
 ```
 
-The first command compiles/runs the original parser/lifecycle tests with a fake
+It compiles/runs the original parser/lifecycle tests with a fake
 Backend and requires no vendor files. It also builds the production and loopback
 child executables, runs the portable endpoint tests (arguments, full session,
 lease expiry, EOF, I/O failure, cancellation, fragmented input, clock reversal
@@ -121,14 +136,15 @@ and faults with an injected clock), and runs `child-tests.exe`, which creates
 real current-user overlapped pipe pairs, launches the child with exactly three
 inherited handles and checks the exchange, parent EOF, lease expiry, malformed
 and mismatched Hello, refused production start, invalid arguments and a
-non-pipe stdin against the real Windows kernel. The optional second command also compiles
-the real `discord_backend.cpp` against external `cdiscord.h` and links **original
-fake C functions** from sdk_tests.cpp. It never links an SDK import library or
-loads the vendor DLL. It exercises the actual adapter's activity/result/userdata
+non-pipe stdin against the real Windows kernel, and the same refusal from the
+real-backend build when no SDK DLL is beside it. It also compiles the real
+`discord_backend.cpp` with `sdk_tests.cpp`, which hands it a table of **original
+fake C functions**, including missing and incomplete tables. It never links an
+SDK import library or loads the vendor DLL. It exercises the actual adapter's activity/result/userdata
 ownership, duplicate/late completion, deferred free, single-runtime lease,
 unavailable/failure mapping, cancellation and failure paths. Generated files stay
-under ignored build/. CI runs only the vendor-free first command and retains logs,
-not executables. Header-specific binding acceptance remains separately reported.
+under ignored build/. CI runs it and retains logs, not executables.
+(`-SdkInclude` is still accepted and ignored.)
 
 The inspected input is official SDK 1.10.19337, whose release is still listed in
 the [official release notes](https://discord.com/developers/docs/social-sdk/release_notes.html).
@@ -136,7 +152,9 @@ The supplied archive SHA256 is
 `d784097504685953849cc2842561d8a8013326fe0b8df65a1de63ddefde62045`;
 the cdiscord.h SHA256 is
 `86ef9280ab8432493952bb974bd18c5a25d7725011393b5dba05162bcfdb3371`.
-No headers, libraries, samples, notices or other SDK contents are vendored here.
+No SDK files are vendored here; `discord_abi.hpp` is our own declaration of
+the entry points used. Release zips carry only the runtime DLL and its license
+notices, pinned in `sdk-runtime.json`.
 
 ## Remaining gates
 

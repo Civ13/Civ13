@@ -203,6 +203,111 @@ var/naval_runtime_error = FALSE
 	var/datum/craft_body/built/SB = istype(launched, /obj/structure/hull_tiller) && skua_tiller && skua_tiller.craft ? skua_tiller.craft.body : null
 	naval_check(SB && SB.tile_count() == 12 && SB.upper_tile_count() == 9 && SB.top_tile_count() == 2, "she launches with both decks above ([istext(launched) ? launched : "launched"]; [SB ? "[SB.upper_tile_count()] above, [SB.top_tile_count()] second" : "no body"])")
 
+	deep_deck_checks()
+
+// ---- Three decks above and three below, from a sheet ----
+/proc/deep_deck_checks()
+	var/datum/ship_draught/D = new
+	D.name = "Fulmar"
+	for (var/x = 0, x < 5, x++)
+		for (var/y = 0, y < 6, y++)
+			D.set_floor(x, y, "w")
+			D.set_deck(-1, x, y, TRUE)
+	D.set_piece(2, 0, "T")
+	for (var/x = 1, x <= 3, x++)
+		for (var/y = 1, y <= 4, y++)
+			D.set_deck(-2, x, y, TRUE)
+			D.set_deck(1, x, y, TRUE)
+	for (var/list/xy in list(list(3, 2), list(3, 3), list(2, 2)))
+		D.set_deck(-3, xy[1], xy[2], TRUE)
+	for (var/x = 1, x <= 3, x++)
+		for (var/y = 2, y <= 3, y++)
+			D.set_deck(2, x, y, TRUE)
+	naval_check(D.set_deck(3, 2, 3, TRUE) && D.set_deck(3, 3, 3, TRUE), "a third deck above rests on her second")
+	naval_check(!D.set_deck(3, 1, 1, TRUE) && !D.set_deck(-3, 0, 0, TRUE), "no deck is drawn where the one under or over it is missing")
+	D.set_deck_piece(-1, 2, 4, "X")
+	D.set_deck_piece(-2, 1, 3, "X")
+	D.set_deck_piece(-3, 3, 2, "X")
+	D.set_piece(2, 1, "X")
+	D.set_deck_piece(1, 2, 3, "X")
+	D.set_deck_piece(2, 3, 3, "X")
+	D.set_piece(1, 2, "S")
+	D.set_deck_piece(1, 1, 2, "S")
+	D.set_deck_piece(2, 2, 2, "S")
+	naval_check(!D.set_deck_piece(3, 2, 3, "X"), "no ladder stands on her topmost deck")
+	naval_check(D.buildable(), "a sheet with three decks above and three below can be built ([jointext(D.problems(), " ")])")
+
+	// The code carries every deck.
+	var/datum/ship_draught/R = ship_draught_from_code(D.to_code())
+	naval_check(istype(R) && R.deck_tiles(-3) == 3 && R.deck_tiles(-2) == 12 && R.deck_tiles(3) == 2 && R.to_code() == D.to_code(), "her design code reads back with all six decks ([istype(R) ? "[R.deck_tiles(-3)], [R.deck_tiles(-2)], [R.deck_tiles(3)]" : "no draught"])")
+	if (istype(R))
+		qdel(R)
+
+	// A hull too narrow for her decks would roll over.
+	var/datum/ship_draught/N = new
+	N.name = "Narrow"
+	for (var/y = 0, y < 4, y++)
+		N.set_floor(0, y, "w")
+		N.set_floor(1, y, "w")
+		N.set_deck(1, 0, y, TRUE)
+		N.set_deck(1, 1, y, TRUE)
+		N.set_deck(2, 0, y, TRUE)
+		N.set_deck(3, 0, y, TRUE)
+	naval_check(findtext(jointext(N.problems(), " "), "no more than 2 decks above"), "a hull two tiles wide is refused a third deck above ([jointext(N.problems(), " ")])")
+	qdel(N)
+
+	// The slipway lays every deck, then the ladders and hatches between them.
+	var/datum/slipway_design/draught/plan = slipway_draught_plan(D)
+	var/list/stages = list()
+	for (var/list/stage in plan.stages)
+		stages += stage["name"]
+	naval_check(findtext(jointext(stages, "|"), "Hold floors|Deck under her hold|Lowest deck|Deck above|Second deck above|Third deck above"), "the slipway lays her decks each on the one before ([jointext(stages, "|")])")
+	plan.draught = null
+	qdel(plan)
+	var/obj/structure/slipway/ways = new(locate(5, 20, 2))
+	ways.dir = EAST
+	naval_check(!ways.draught_refusal(D), "the berth takes her ([ways.draught_refusal(D)])")
+	ways.lay_draught(D)
+	var/list/pay_paths = list("wood" = /obj/item/stack/material/wood, "steel" = /obj/item/stack/material/steel, "iron" = /obj/item/stack/material/iron, "planks" = /obj/item/stack/material/woodplank)
+	var/guard = 0
+	while (ways.next_piece() && guard++ < 200)
+		var/list/needed = ways.still_needed()
+		for (var/key in needed)
+			var/path = pay_paths[key]
+			var/obj/item/stack/stack = new path(ways.loc)
+			stack.amount = needed[key]
+			ways.pay(stack)
+	naval_check(ways.finished(), "every piece is built ([ways.status_text()])")
+	var/list/storeys = list()
+	var/list/joins = list()
+	for (var/turf/T in block(locate(1, 12, 2), locate(16, 28, 2)))
+		for (var/obj/structure/loft/F in T)
+			if (F.storey)
+				storeys["[F.storey]"] = (storeys["[F.storey]"] || 0) + 1
+		for (var/obj/structure/loft_stairs/S in T)
+			joins["[storey_of(S)]"] = (joins["[storey_of(S)]"] || 0) + 1
+	var/list/seen = list()
+	for (var/k in storeys)
+		seen += "[k]=[storeys[k]]"
+	var/list/seen_joins = list()
+	for (var/k in joins)
+		seen_joins += "[k]=[joins[k]]"
+	naval_check(storeys["-3"] == 3 && storeys["-2"] == 12 && storeys["3"] == 2 && storeys["2"] == 6 && storeys["1"] == 12, "her decks stand as storeys of her own tiles ([jointext(seen, " ")])")
+	naval_check(joins["-2"] == 1 && joins["-1"] == 1, "hatches lead down to her two lowest decks ([jointext(seen_joins, " ")])")
+	naval_check(joins["2"] == 1, "a ladder climbs from her second deck to her third ([jointext(seen_joins, " ")])")
+	var/obj/structure/hull_tiller/tiller = null
+	for (var/turf/T in block(locate(1, 12, 2), locate(16, 28, 2)))
+		if (!tiller)
+			tiller = locate(/obj/structure/hull_tiller) in T
+	var/launched = ways.launch()
+	naval_check(istype(launched, /obj/structure/hull_tiller) && tiller && tiller.craft, "she launches ([istext(launched) ? launched : "launched"])")
+	if (!tiller || !tiller.craft)
+		return
+	var/datum/ship_draught/lines = ship_draught_survey(tiller)
+	naval_check(istype(lines) && lines.deck_tiles(-3) == 3 && lines.deck_tiles(-2) == 12 && lines.deck_tiles(3) == 2, "her lines draw all six decks ([istype(lines) ? "[lines.deck_tiles(-3)], [lines.deck_tiles(-2)], [lines.deck_tiles(3)]" : lines])")
+	if (istype(lines))
+		qdel(lines)
+
 /proc/naval_run()
 	try
 		naval_checks()

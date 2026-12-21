@@ -85,6 +85,28 @@ display of M shows. It returns null when the window opened, or a refusal.
   what stops a dive. The pilot has the keys to dive, surface, dock and
   launch; anyone aboard works the lamps and the sonar. Every key goes
   through the same procs as the Submersible verbs. No keyboard.
+- Sonar station of a built hull (kind `hull`,
+  `code/modules/naval/hull_sonar.dm`): SONAR, opened from "Sonar display"
+  in the station's menu. A round scope, north up, with the boat in the
+  middle and rings of range: the contacts of the last sweep as numbered
+  marks where they bear (a diamond for a boat, a disc for an animal, a dart
+  over a mark that lies above her and under one below) and, after a ping,
+  the rock and the bottom as arcs each of the eight ways with their
+  distances in figures under the scope. An old sweep dims. Beside it the
+  last sweep and its age, the storey she listens at, both ranges, lamps for
+  the ping and the breaker, the contacts listed nearest first and the
+  Listen, Ping and Reset the breaker keys, which go through the same procs
+  as the menu. A refusal stands in place of the scope. No keyboard.
+- Reactor desk (kind `reactor`, `code/modules/naval/hull_reactor_desk.dm`):
+  REACTOR, opened from "Reactor display" in the desk's menu. How the
+  reactor stands (running, shut down, scrammed, ruined) and the desk's
+  breaker; the core temperature as a figure, the band it stands in and a
+  bar marked at full power (30), the alarm (45), the scram (60) and
+  burn-out (80); every other gauge the reactor sends, a bar for one with a
+  ceiling and a line for the rest; the notices; and a key for every control
+  the desk offers, the scram in red. The page draws whatever
+  `crewed_reactor_gauges()` lists, so every crewed reactor shows without a
+  layout of its own. A refusal stands in place of the gauges. No keyboard.
 - Aircraft: FLIGHT, ILS, AUTO and TRAFFIC (helicopters FLIGHT, ILS and TRAFFIC), see below.
 - Airships (kind `airship`, `code/modules/naval/air_hull_mfd.dm`): HELM and
   GAS, opened from "Helm displays" in the helm menu of a commissioned

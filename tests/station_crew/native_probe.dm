@@ -153,7 +153,8 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		mark("shift")
 		wait_for(src, "shift_running", 600, "the shift never started")
 		var/datum/station_shift/S = station_shift()
-		require(S.shuttle == "idle" && S.alert == "green", "shift did not start idle on green")
+		var/extended = istype(M, /obj/map_metadata/station_crew/extended)
+		require(S.shuttle == (extended ? "called" : "idle") && S.alert == "green", "shift did not start on green with the shuttle [extended ? "scheduled" : "away"]")
 		pass("shift_started")
 		mark("crew")
 		var/mob/living/human/captain = join("Captain", "probecaptain")
@@ -173,6 +174,9 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		mark("traitors")
 		for (var/mob/living/human/H in list(captain, officer, cook, tech, medic, clerk))
 			H.ckey = "[H.mind.key]"
+		if (istype(M, /obj/map_metadata/station_crew/extended))
+			extended_checks(M, S, R, dock, dock_turfs, captain, cook)
+			throw EXCEPTION("extended done")
 		var/list/traitors = M.pick_traitors()
 		require(traitors.len == 1, "traitors picked: [traitors.len]")
 		var/datum/antagonist/traitor/T = traitors[1]
@@ -197,8 +201,9 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(findtext(S.report, "Escaped: 1"), "report wrong")
 		pass("shuttle_round_end")
 	catch (var/exception/e)
-		failure = "[e.name] ([e.file]:[e.line])"
-		failed_phase = phase
+		if (e.name != "extended done")
+			failure = "[e.name] ([e.file]:[e.line])"
+			failed_phase = phase
 	mark("finished")
 	var/list/result = list("passed" = isnull(failure), "failure" = failure, "failed_phase" = failed_phase, "checks" = checks, "wall_ds" = world.timeofday - started_tod)
 	text2file(json_encode(result), "result.json")
@@ -209,3 +214,27 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 /// TRUE when this map's rooms hold air (compartments.dm).
 /datum/station_crew_probe/proc/room_compartments_on()
 	return map && map.room_compartments()
+
+/// The Extended station: no traitors, hiring, and the scheduled shuttle that never ends the round.
+/datum/station_crew_probe/proc/extended_checks(obj/map_metadata/station_crew/M, datum/station_shift/S, datum/crew_roster/R, obj/structure/escape_dock/dock, list/dock_turfs, mob/living/human/captain, mob/living/human/cook)
+	var/list/traitors = M.pick_traitors()
+	require(!traitors.len && R.hire_only, "extended: traitors [traitors.len], hire_only [R.hire_only]")
+	pass("no_traitors")
+	mark("scheduled shuttle")
+	require(S.extended && S.shuttle == "called", "extended shift shuttle [S.shuttle]")
+	require(S.call_shuttle(captain.real_name), "the scheduled shuttle took a call")
+	deltimer(S.timer_id)
+	require(S.shuttle_arrives(), "scheduled shuttle did not dock")
+	var/turf/inside = null
+	for (var/turf/D in dock_turfs)
+		if (loft_walkable(D, null, dock.storey_fitting))
+			inside = D
+			break
+	require(inside, "no floor in the dock")
+	cook.forceMove(inside)
+	cook.loft_wake_on(dock.storey_fitting)
+	var/cook_mind = cook.mind
+	require(S.shuttle_departs(), "scheduled shuttle did not leave")
+	require(QDELETED(cook) && !R.member(cook_mind) && !QDELETED(captain), "the leaver did not leave")
+	require(S.shuttle == "called" && !M.update_win_condition() && !ticker.finished, "the round ended")
+	pass("scheduled_shuttle", list("departed" = S.departed))

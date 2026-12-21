@@ -415,14 +415,36 @@
 			keys += part
 		var/name = ship_draught_decks[level]["name"]
 		var/what = parts.len == 1 ? "a part" : "[parts.len] parts"
-		if (level == "-1")
-			R.error("Her [name] has [what] with no ladder up to her deck: stand a ladder in it under a clear tile of deck.", keys, "X", -1)
+		if (text2num(level) < 0)
+			R.error("Her [name] has [what] with no ladder up out of it: stand a ladder in it under a clear tile of the deck above.", keys, "X", text2num(level))
 		else
 			R.note("No ladder is drawn up to [what] of her [name]: climb to it by stairs or a ladder stood up once she is afloat.", keys, "X", text2num(level))
-	for (var/level in list(1, 2))
+	for (var/level in ship_draught_levels())
+		if (level < 1)
+			continue
 		var/list/loose = D.unsupported_deck_tiles(level)
 		if (loose.len)
 			R.error("[loose.len] tile\s of her [ship_draught_level_name(level)] [loose.len == 1 ? "has" : "have"] nothing to carry [loose.len == 1 ? "it" : "them"]: stand a deck pillar within 3 tiles below, or a plank wall beside [loose.len == 1 ? "it" : "them"].", loose, "S", level)
+
+// No more decks above or below her main deck than she is tiles wide at her
+// narrowest, or she would roll over (as at her berth, hull_storey_upgrade.dm).
+/datum/design_check/ship/deck_beam
+	order = 98
+
+/datum/design_check/ship/deck_beam/ship_check(datum/ship_draught/D, datum/design_report/R)
+	if (!D.decks.len)
+		return
+	var/beam = D.beam()
+	for (var/above in list(TRUE, FALSE))
+		var/n = abs(D.deck_extent(above))
+		if (n <= beam)
+			continue
+		var/level = above ? beam + 1 : -(beam + 1)
+		var/list/keys = list()
+		var/list/L = D.decks["[level]"]
+		for (var/key in L)
+			keys += key
+		R.error("She is [beam] tile\s wide at her narrowest, so she can have no more than [beam] deck\s [above ? "above" : "below"] her main deck, or she would roll over. Take off her [ship_draught_level_name(level)] or draw her wider.", keys, "x", level)
 
 // ---- Submarines ----
 

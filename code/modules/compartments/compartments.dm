@@ -74,23 +74,20 @@
 	var/shuttered = FALSE
 	// Life support units working on this room's air; null until looked for.
 	var/list/machines
-	/// While settle() runs for a unit that is leaving, its "\ref" tag, so nested room_machines() calls still count it. A tag, not a reference: nothing holds the unit after settle returns.
-	var/tmp/leaving_tag = null
+	// \ref of a unit about to be unbolted or removed: it still works the time up to now (compartment_machine_changed).
+	var/tmp/leaving_unit = null
 
 /datum/compartment/proc/volume()
 	return max(1, turfs.len)
 
 /// Brings the air up to date: breaches vent it and let the cold in, and its life support units work, for all the time since it was last settled.
-/// leaving: a unit about to be unbolted or removed, which still works the time up to now (compartment_machine_changed).
-/datum/compartment/proc/settle(obj/structure/life_support/leaving = null)
+/datum/compartment/proc/settle()
 	var/seconds = (world.time - settled_at) / 10
 	settled_at = world.time
 	if (gone || seconds <= 0)
 		return
-	leaving_tag = leaving ? "\ref[leaving]" : null
-	var/list/units = room_machines(leaving)
+	var/list/units = room_machines()
 	if (!units.len)
-		leaving_tag = null
 		settle_leaks(seconds)
 		return
 	// Units chase targets, so a long span runs in a few large steps, each
@@ -101,7 +98,6 @@
 		settle_leaks(dt)
 		for (var/obj/structure/life_support/M in units)
 			M.work(air, dt)
-	leaving_tag = null
 
 /// Vents and cools the air through its breaches over seconds.
 /datum/compartment/proc/settle_leaks(seconds)
@@ -116,21 +112,18 @@
 	air.clamp_contents()
 
 /// Returns the life support units working on this room's air, looking for them when the room is new or one was added.
-/// leaving: a unit about to leave that still counts until it goes.
-/datum/compartment/proc/room_machines(obj/structure/life_support/leaving = null)
-	if (!leaving && leaving_tag)
-		leaving = locate(leaving_tag)
+/datum/compartment/proc/room_machines()
 	if (!machines)
 		machines = list()
 		for (var/i in 1 to turfs.len)
 			var/turf/T = turfs[i]
 			var/storey = storeys[i]
 			for (var/obj/structure/life_support/M in T)
-				if (M.storey_fitting == storey && (M.anchored || M == leaving) && !compartment_module_unit(M))
+				if (M.storey_fitting == storey && (M.anchored || (leaving_unit && "\ref[M]" == leaving_unit)) && !compartment_module_unit(M))
 					machines += M
 	for (var/obj/structure/life_support/M in machines)
 		var/turf/T = M.loc
-		if (M == leaving)
+		if (leaving_unit && "\ref[M]" == leaving_unit)
 			continue
 		if (QDELETED(M) || !M.anchored || !istype(T) || compartment_get(T, M.storey_fitting) != src)
 			machines -= M
@@ -158,7 +151,9 @@
 	var/datum/compartment/R = compartment_get(T, storey)
 	if (!R || R.gone)
 		return
-	R.settle(M)
+	R.leaving_unit = M ? "\ref[M]" : null
+	R.settle()
+	R.leaving_unit = null
 	R.machines = null
 
 /// Returns this room's air, settled to now.

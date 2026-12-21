@@ -138,6 +138,35 @@
 	var/datum/antagonist/traitor/T = captain.add_antag_datum(/datum/antagonist/traitor)
 	sh_check(T && istype(T.objectives[T.objectives.len], /datum/objective/escape), "with a shift running a traitor must escape")
 
+	// Extended: the scheduled shuttle, no calls, no end; those aboard leave the station.
+	var/datum/station_shift/X = station_shift_start(TRUE)
+	sh_check(X.extended && X.shuttle == "called" && X.arrive_at - world.time == 18000, "an extended shift sends the scheduled shuttle, due in half an hour")
+	sh_check(X.call_shuttle("Captain Vale") && X.recall_shuttle("Captain Vale") && X.shuttle == "called", "on an extended shift nobody calls or recalls the shuttle")
+	deltimer(X.timer_id)
+	var/datum/mind/leaver = sh_person("Leaver Dane", 7)
+	R.join(leaver, "service", FALSE)
+	var/mob/living/human/shift_tester/going = new(locate(6, 5, 1))
+	going.mind = leaver
+	leaver.current = going
+	going.real_name = "Leaver Dane"
+	var/mob/living/human/shift_tester/staying = new(locate(1, 7, 1))
+	staying.mind = medic
+	medic.current = staying
+	human_mob_list |= list(going, staying)
+	sh_check(X.shuttle_arrives() && X.shuttle == "docked" && !D.escape_dock_refuses(null), "the scheduled shuttle docks and unlocks the dock")
+	sh_check(X.shuttle_departs() && QDELETED(going) && !QDELETED(staying) && ("Leaver Dane" in X.departed), "those aboard leave the station, the rest stay")
+	sh_check(!R.member(leaver) && R.member(medic), "those who left are off the roster")
+	sh_check(X.shuttle == "called" && X.arrive_at - world.time == 18000 && !X.report && !(ticker && ticker.finished), "the next shuttle is sent and the shift goes on")
+	deltimer(X.timer_id)
+
+	// Extended hiring: the duty roster waits while someone aboard can hire.
+	var/datum/mind/hopeful = sh_person("Hopeful Eve", 8)
+	R.hire_only = TRUE
+	var/datum/crew_member/HM = R.join(hopeful, "engineering", FALSE)
+	sh_check(!R.auto_assign(HM) && !HM.post, "with a head aboard who can hire, nobody is handed a post")
+	R.leave(captain)
+	sh_check(R.auto_assign(HM) && HM.post, "with nobody aboard to hire, the duty roster gives the post")
+
 	text2file("PASS: alerts, the shuttle, the dock and the report work", "station_shift_result.txt")
 	del(world)
 
