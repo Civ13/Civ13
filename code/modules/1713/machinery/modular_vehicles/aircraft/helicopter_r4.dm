@@ -77,7 +77,7 @@
 /obj/structure/vehicleparts/frame/car/aircraft/r4/aft/mast/update_icon()
 	..()
 	var/spinning = FALSE
-	for (var/obj/structure/engine/E in loc)
+	for (var/obj/structure/engine/E in storey_contents(loc, src))
 		if (E.on)
 			spinning = TRUE
 			break

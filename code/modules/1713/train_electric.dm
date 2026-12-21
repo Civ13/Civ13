@@ -200,9 +200,9 @@ var/global/train_catenary_serial = 0
 	for (var/d in list(dir, NORTH, SOUTH, EAST, WEST))
 		var/turf/near = get_step(src, d)
 		var/turf/far = near ? get_step(near, d) : null
-		if (!far || near.density || (locate(/obj/structure/rails) in near))
+		if (!far || near.density || (storey_locate(/obj/structure/rails, near, src)))
 			continue
-		if (locate(/obj/structure/rails) in far)
+		if (storey_locate(/obj/structure/rails, far, src))
 			return d
 	return 0
 

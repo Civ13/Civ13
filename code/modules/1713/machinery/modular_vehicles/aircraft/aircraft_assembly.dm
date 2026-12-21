@@ -205,7 +205,7 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (F.axis != src)
 			continue
-		for (var/obj/structure/engine/internal/E in get_turf(F))
+		for (var/obj/structure/engine/internal/E in storey_contents(get_turf(F), src))
 			E.key_axis = src
 			E.engineclass = "carengine"
 			E.icon = 'icons/obj/vehicles/vehicleparts.dmi'
@@ -215,7 +215,7 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (F.axis != src)
 			continue
-		for (var/obj/structure/engine/internal/E in get_turf(F))
+		for (var/obj/structure/engine/internal/E in storey_contents(get_turf(F), src))
 			E.update_icon()
 	if (engine.fueltank)
 		engine.fueltank.icon_state = "fueltank_incar"

@@ -39,7 +39,7 @@
 		var/turf/T = locate(x, y, level)
 		if (!T)
 			continue
-		for (var/obj/item/connector/riser/R in T)
+		for (var/obj/item/connector/riser/R in storey_contents(T, src))
 			if (R == src || !R.anchored || QDELETED(R))
 				continue
 			if (wiring_frame ? (R.wiring_frame && R.wiring_frame.axis == wiring_frame.axis) : !R.wiring_frame)

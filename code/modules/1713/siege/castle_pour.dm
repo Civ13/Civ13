@@ -478,7 +478,7 @@
 	T.visible_message(SPAN_DANGER("\The [src] bursts into flame!"))
 	// A slick lies on the ground only (castle_pour): it burns those on the ground, not on a walk or loft over it (oil_fires.dm).
 	var/obj/effect/fire/flames = new /obj/effect/fire(T, 0)
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in storey_contents(T, src))
 		if (!fire_reaches(L, QDELETED(flames) ? null : flames))
 			continue
 		L.fire_stacks += 3

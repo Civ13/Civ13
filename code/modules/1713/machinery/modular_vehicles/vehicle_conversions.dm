@@ -290,7 +290,7 @@
 /// Returns a built tank turret standing on this vehicle's frames, or null.
 /obj/structure/vehicleparts/axis/proc/fitted_turret()
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		var/obj/structure/turret/built/B = locate() in get_turf(F)
+		var/obj/structure/turret/built/B = storey_locate(/obj/structure/turret/built, get_turf(F), src)
 		if (B)
 			return B
 	return null
@@ -301,7 +301,7 @@
 	if (.)
 		return
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		var/obj/structure/turret/T = locate() in get_turf(F)
+		var/obj/structure/turret/T = storey_locate(/obj/structure/turret, get_turf(F), src)
 		if (T)
 			return T
 	return null

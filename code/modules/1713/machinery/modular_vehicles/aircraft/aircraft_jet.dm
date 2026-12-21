@@ -46,7 +46,7 @@
 	var/turf/ahead = get_step(src, dir)
 	if (!ahead)
 		return FALSE
-	for (var/obj/structure/engine/E in ahead)
+	for (var/obj/structure/engine/E in storey_contents(ahead, src))
 		if (E.on)
 			return TRUE
 	return FALSE
