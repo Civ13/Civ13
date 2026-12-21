@@ -170,6 +170,9 @@ var/global/list/turn_swing_uprights = null
 	if (!ismob(M))
 		return
 	var/mob/rider = M
+	// Kept so a step he takes mid-swing redraws his arc from where he now stands (mob/proc/turn_swing_walked()).
+	if (!turned)
+		rider.turn_swing_arc = list(world.time, time, steps, rest_x, rest_y, rx, ry, angle, M.x * world.icon_size + M.step_x, M.y * world.icon_size + M.step_y)
 	var/client/C = rider.client
 	if (!C || C.eye != rider)
 		return
@@ -290,6 +293,112 @@ var/global/list/turn_swing_uprights = null
 		else
 			animate(pixel_x = S[4] + round(at[1] * world.icon_size, 1), pixel_y = S[5] + round(at[2] * world.icon_size, 1), time = p[1], easing = p[2])
 	return TRUE
+
+/mob/var/tmp/list/turn_swing_arc = null // A craft's swing drawing this body round with her: list(start, time, steps, rest x, rest y, rx, ry, angle, x, y), the last two where he stood (pixels) when rx, ry (tiles from the pivot) were taken.
+/mob/var/tmp/list/turn_swing_upright_arc = null // His picture kept upright on a view swinging with her: list(start, time, steps, angle, rest transform).
+
+/// Where a swing begun at start, drawn over time in steps pieces, has got to now, as pieces done (a fraction part-way through one, as its
+/// easing has got), and how it goes on: list(done, list(list(pieces done at the end of a part, time, easing), ...)). Null once it is over.
+/// The rest of a piece under way runs in a few straight parts along its easing: an animation always starts its easing from the beginning.
+/proc/turn_swing_progress(start, time, steps)
+	var/elapsed = world.time - start
+	if (steps < 1 || elapsed >= time)
+		return null
+	elapsed = max(elapsed, 0)
+	var/t = 0
+	var/k = 1
+	var/list/piece = null
+	for (k = 1, k <= steps, k++)
+		piece = turn_swing_piece(k, steps, time)
+		if (elapsed < t + piece[1] || k == steps)
+			break
+		t += piece[1]
+	var/f = clamp((elapsed - t) / max(piece[1], world.tick_lag), 0, 1)
+	var/list/rest = list()
+	var/left = t + piece[1] - elapsed
+	if (left > 0)
+		if (f <= 0)
+			rest += list(list(k, piece[1], piece[2]))
+		else
+			var/parts = piece[2] == LINEAR_EASING ? 1 : 3
+			for (var/j = 1, j <= parts, j++)
+				rest += list(list(k - 1 + turn_swing_eased(f + (1 - f) * j / parts, piece[2]), left / parts, LINEAR_EASING))
+	for (var/next = k + 1, next <= steps, next++)
+		var/list/p = turn_swing_piece(next, steps, time)
+		rest += list(list(next, p[1], p[2]))
+	return list(k - 1 + turn_swing_eased(f, piece[2]), rest)
+
+/// Where the swing kept in arc (as turn_swing_arc) draws its body, in pixels, done pieces in: straight between the pieces' ends, as animate() draws it.
+/proc/turn_swing_arc_at(list/arc, done)
+	var/steps = arc[3]
+	var/k0 = clamp(round(done), 0, steps)
+	var/k1 = min(k0 + 1, steps)
+	var/g = done - k0
+	var/list/a0 = turn_swing_offset(arc[6], arc[7], -arc[8] * (steps - k0) / steps)
+	var/list/a1 = turn_swing_offset(arc[6], arc[7], -arc[8] * (steps - k1) / steps)
+	var/x0 = arc[4] + round(a0[1] * world.icon_size, 1)
+	var/y0 = arc[5] + round(a0[2] * world.icon_size, 1)
+	var/x1 = arc[4] + round(a1[1] * world.icon_size, 1)
+	var/y1 = arc[5] + round(a1[2] * world.icon_size, 1)
+	return list(round(x0 + (x1 - x0) * g, 1), round(y0 + (y1 - y0) * g, 1))
+
+/// After a step taken while a craft's swing draws him round with her: his arc was laid from where he stood when she began to turn, so
+/// each step drew him off it, up to a tile outboard early in the swing (filmed 2026-12-21). It is laid again from where he stands now and
+/// runs on from where the swing has got to; his upright turn, and the camera or the map swinging round with him, go on with it.
+/// Call before the step's own drawing starts, which runs alongside (own_step_animate_flags()).
+/mob/proc/turn_swing_walked()
+	var/list/S = turn_swing_arc
+	if (!S)
+		return
+	var/list/P = turn_swing_progress(S[1], S[2], S[3])
+	if (!P)
+		turn_swing_arc = null
+		turn_swing_upright_arc = null
+		return
+	var/nx = x * world.icon_size + step_x
+	var/ny = y * world.icon_size + step_y
+	if (nx == S[9] && ny == S[10])
+		return
+	S[6] += (nx - S[9]) / world.icon_size
+	S[7] += (ny - S[10]) / world.icon_size
+	S[9] = nx
+	S[10] = ny
+	var/list/now = turn_swing_arc_at(S, P[1])
+	pixel_x = now[1]
+	pixel_y = now[2]
+	var/first = TRUE
+	for (var/list/part in P[2])
+		var/list/to_at = turn_swing_arc_at(S, part[1])
+		if (first)
+			animate(src, pixel_x = to_at[1], pixel_y = to_at[2], time = part[2], easing = part[3])
+			first = FALSE
+		else
+			animate(pixel_x = to_at[1], pixel_y = to_at[2], time = part[2], easing = part[3])
+	// That animation replaced every other one running on him: his upright turn goes on from where it has got to.
+	var/list/up_arc = turn_swing_upright_arc
+	var/list/up_now = null
+	if (up_arc)
+		up_now = turn_swing_progress(up_arc[1], up_arc[2], up_arc[3])
+	if (up_now)
+		var/matrix/T = matrix(up_arc[5])
+		T.Turn(up_arc[4] * (up_arc[3] - up_now[1]) / up_arc[3])
+		animate(src, transform = T, time = 0, flags = ANIMATION_PARALLEL)
+		for (var/list/part in up_now[2])
+			var/matrix/R = matrix(up_arc[5])
+			R.Turn(up_arc[4] * (up_arc[3] - part[1]) / up_arc[3])
+			animate(transform = R, time = part[2], easing = part[3])
+	var/client/C = client
+	if (!C || C.eye != src)
+		return
+	var/list/CS = C.turn_swing_camera
+	if (CS && CS[1] == S[1])
+		CS[6] = S[6]
+		CS[7] = S[7]
+		C.turn_swing_camera_place(TRUE)
+	// A view turned with her: the map swings round about him (naval/sea_view.dm).
+	var/datum/orbit_map_turn/sea/turn_now = C.orbit_map_turn
+	if (istype(turn_now))
+		turn_now.swing_walked(src, S)
 
 // How many straight pieces a turn of angle is drawn in: one every 30 degrees,
 // or every 15 for a body 6 tiles or more across.
@@ -413,6 +522,9 @@ var/global/list/turn_swing_uprights = null
 	if (turn_swing_uprights)
 		turn_swing_uprights[M] = angle
 	craft_drawing_mob(M, time)
+	if (ismob(M))
+		var/mob/rider = M
+		rider.turn_swing_upright_arc = list(world.time, time, turn_swing_steps(angle, span), angle, rest_t)
 	animate(M, transform = T, time = 0, flags = ANIMATION_PARALLEL)
 	// Back in the same pieces and easing as the swing, so it stays upright the whole way and does not rock.
 	var/steps = turn_swing_steps(angle, span)

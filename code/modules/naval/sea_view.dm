@@ -173,8 +173,72 @@
 		dir = want
 	// Shadows lie on the map, not the screen: a turned view is sent them turned with it (1713/sun_shadows.dm).
 	sun_shadow_turn_update()
+	turned_ground_update()
 	// After the new rotation: the map turns about where the rider is drawn on the screen as it now stands.
 	sea_map_turn_update()
+
+// ---- Ground in a turned view ----
+// client.dir turns where every tile is drawn but not the pictures on them, so ground joined to its neighbours by pictures laid along a
+// tile's sides (grass, sand and shore edges, floor_icon.dm) showed each edge on the wrong side once the view turned: square holes and
+// stray strips along a shore (spin video, 2026-12-21). A turned view is sent, for each joined floor around it, the same tile's picture
+// turned with the view: a square tile turned about its middle lies just as the world does.
+/client/var/tmp/turned_ground_dir = NORTH // the turn the pictures sent were made for
+/client/var/tmp/turf/turned_ground_at = null // where they were sent from
+/client/var/tmp/list/turned_ground_images = null // lazy: floor = list(image, the floor's appearance it was made from)
+
+/// Sends this client, while its map is turned, the joined floors around its eye drawn turned with the view; takes them back once it is north-up.
+/client/proc/turned_ground_update()
+	var/turf/at = get_turf(eye)
+	if (dir == turned_ground_dir && at == turned_ground_at)
+		return
+	if (dir != turned_ground_dir)
+		turned_ground_clear()
+	turned_ground_dir = dir
+	turned_ground_at = at
+	if (dir == NORTH || !at)
+		turned_ground_clear()
+		return
+	var/matrix/T = matrix()
+	T.Turn(-dir2angle(dir))
+	var/list/size = getviewsize(view)
+	var/reach = round(max(size[1], size[2]) / 2) + 2
+	var/list/kept = list()
+	for (var/turf/floor/F in range(reach, at))
+		if (!length(F.overlays))
+			continue
+		var/list/had = turned_ground_images ? turned_ground_images[F] : null
+		if (had && had[2] == F.appearance)
+			kept[F] = had
+			continue
+		if (had)
+			images -= had[1]
+		var/image/I = turned_ground_image(F, T)
+		images += I
+		kept[F] = list(I, F.appearance)
+	if (turned_ground_images)
+		for (var/turf/floor/F in turned_ground_images)
+			if (!kept[F])
+				var/list/had = turned_ground_images[F]
+				images -= had[1]
+	turned_ground_images = length(kept) ? kept : null
+
+/// Returns floor F's picture drawn turned by T, in place of F for whoever is sent it.
+/proc/turned_ground_image(turf/floor/F, matrix/T)
+	var/image/I = new
+	I.appearance = F.appearance
+	I.transform = T
+	I.override = TRUE
+	I.loc = F
+	return I
+
+/// Takes every turned floor picture off this client.
+/client/proc/turned_ground_clear()
+	if (turned_ground_images)
+		for (var/turf/floor/F in turned_ground_images)
+			var/list/had = turned_ground_images[F]
+			images -= had[1]
+	turned_ground_images = null
+	turned_ground_at = null
 
 /// Lets go of everything M's held movement keys are doing (walking, turret rotation, a drone's flight): when the view turns, their release would no longer match the turned axes.
 /proc/camera_align_let_go(mob/M)
@@ -362,6 +426,7 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 	centre = "middle"
 	tell = FALSE
 	var/swing_until = 0 // world.time the swing of her quarter turn is drawn until; the view swings with it and is not redrawn over it.
+	var/tmp/list/swing_rec = null // That swing, for a step he takes in it (swing_walked()): list(start, time, steps, angle, end, at x, at y, top).
 
 /datum/orbit_map_turn/sea/update(time = 0)
 	if (!owner || world.time < swing_until)
@@ -431,8 +496,10 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 	// dropped by the client whenever he crossed a tile mid-swing, and every way of putting it back showed for a frame.
 	var/list/arc = new /list(steps + 1)
 	var/list/S = owner ? owner.turn_swing_camera : null
+	swing_rec = null
 	if (S && S[1] == world.time && S[3] == steps)
 		owner.turn_swing_camera = null
+		swing_rec = list(world.time, time, steps, angle, end, at[1], at[2], top)
 		for (var/k = 0, k <= steps, k++)
 			var/list/o = turn_swing_offset(S[6], S[7], -S[8] * (steps - k) / steps)
 			arc[k + 1] = sea_view_screen_vector(round(o[1] * world.icon_size, 1), round(o[2] * world.icon_size, 1), top)
@@ -455,6 +522,45 @@ var/global/list/sea_view_swing_pieces = null // probes only: rider = pieces thei
 		sea_view_swing_pieces[M] = steps
 	swing_until = world.time + time
 	addtimer(CALLBACK(src, PROC_REF(update), 0), time + world.tick_lag)
+
+/// He took a step while the map swings round about him: his arc (arc, as mob.turn_swing_arc) is laid again from where he now stands
+/// (mob/proc/turn_swing_walked()), so the map's pivot follows it on from where the swing has got to.
+/datum/orbit_map_turn/sea/proc/swing_walked(mob/M, list/arc)
+	var/list/R = swing_rec
+	if (!R || world.time >= swing_until || R[1] != arc[1] || R[3] != arc[3])
+		return
+	var/list/P = turn_swing_progress(R[1], R[2], R[3])
+	if (!P)
+		return
+	var/steps = R[3]
+	var/list/keys = new /list(steps + 1)
+	for (var/k = 0, k <= steps, k++)
+		var/list/o = turn_swing_offset(arc[6], arc[7], -arc[8] * (steps - k) / steps)
+		keys[k + 1] = sea_view_screen_vector(round(o[1] * world.icon_size, 1), round(o[2] * world.icon_size, 1), R[8])
+	var/matrix/T = sea_swing_matrix_at(P[1], keys)
+	for (var/obj/screen/plane in turned)
+		plane.transform = T
+		var/first = TRUE
+		for (var/list/part in P[2])
+			var/matrix/to_m = sea_swing_matrix_at(part[1], keys)
+			if (first)
+				animate(plane, transform = to_m, time = part[2], easing = part[3])
+				first = FALSE
+			else
+				animate(transform = to_m, time = part[2], easing = part[3])
+
+/// The map's turn done pieces into its swing (swing_rec), about where he is drawn on his arc then (keys: his arc's offset on the screen at each piece's end).
+/datum/orbit_map_turn/sea/proc/sea_swing_matrix_at(done, list/keys)
+	var/list/R = swing_rec
+	var/steps = R[3]
+	var/k0 = clamp(round(done), 0, steps)
+	var/k1 = min(k0 + 1, steps)
+	var/g = done - k0
+	var/list/o0 = keys[k0 + 1]
+	var/list/o1 = keys[k1 + 1]
+	var/ox = o0[1] + (o1[1] - o0[1]) * g
+	var/oy = o0[2] + (o1[2] - o0[2]) * g
+	return matrix_at(orbit_map_turn_fold(R[5] - R[4] * (steps - done) / steps), R[6] + ox, R[7] + oy, back_x, back_y)
 
 /// Keeps this client's between-quarters map turn: made aboard a vessel under the camera rule, dropped once off her and square.
 /client/proc/sea_map_turn_update()
