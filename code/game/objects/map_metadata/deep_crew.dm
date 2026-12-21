@@ -814,6 +814,8 @@ var/global/list/deep_crew_sub_markers
 			C.mission = M
 			M.thing = C
 			M.target = get_turf(B)
+			// The case waits at the board that took the job.
+			M.origin = here
 		if ("cull")
 			// The quarry: the deep ray, or with the great hunters let out a trench brute or a leech nest (storey_sea_hunters.dm).
 			var/quarry = sea_hunters_on() ? pick("ray", "brute", "nest") : "ray"

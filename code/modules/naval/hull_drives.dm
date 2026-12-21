@@ -268,7 +268,7 @@
 /// Waterlogs the engines aboard that are wet and not running.
 /datum/hull_ledger/proc/step_waterlogged_engines()
 	var/datum/craft_body/built/B = craft?.body
-	if (!istype(B) || !B.placed() || (!water && !depth_disabled))
+	if (!istype(B) || !B.placed() || (!water && !length(storey_water) && !depth_disabled))
 		return
 	for (var/obj/structure/engine/E in B.aboard())
 		if ((!E.waterlogged || E.on) && ship_engine_wet(E, src) && E.ship_waterlog() && craft)

@@ -834,7 +834,11 @@ var/global/list/loft_treads = null
 			return
 		loft_under_key = dived_key
 		loft_under_keyed_at = world.time
-		loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, sea_dived_view_hidden(src, at, max(round(view_size[1] / 2), round(view_size[2] / 2)) + 1))
+		var/reach = max(round(view_size[1] / 2), round(view_size[2] / 2)) + 1
+		loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, sea_dived_view_hidden(src, at, reach))
+		// A ladder on the one tile, under their own deck; none on the main deck.
+		var/rel = sea_dived_rel_storey(src)
+		storey_ladder_images = storey_ladder_images_apply(client, storey_ladder_images, rel ? storey_view_far_ladders(at, rel, reach) : list())
 		return
 	// Up on a storey, or looking into one from a hill level with it (storey_exterior.dm).
 	var/storey = 0

@@ -218,7 +218,7 @@
 
 // Starting the turbine says why the core gives no heat, instead of asking for a furnace.
 /obj/structure/engine/external/steam/nuclear/turn_on(mob/user = null)
-	if (!on && user && core_loaded && core_left > 0 && !waterlogged && plant_power(FALSE) <= 0)
+	if (!on && user && core_loaded && core_left > 0 && !waterlogged && !ship_engine_wet(src) && plant_power(FALSE) <= 0)
 		if (plant_burnt())
 			to_chat(user, SPAN_WARNING("Its core has burnt out. Let it cool, then weld it."))
 		else if (plant_scrammed)

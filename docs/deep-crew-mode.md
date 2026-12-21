@@ -96,6 +96,8 @@ east pier and the Farbank and Northreach spawns belonging to the Farbank crew.
 
 ## Not yet
 
-- The SUBCOM13 round mode is retired (no vote entry, map, metadata, jobs or
-  admin panel). Its machines in `code/modules/submarine/` stay until the
-  Station Crew maps stop placing them as props, then that folder goes.
+- The SUBCOM13 round mode is retired with its machines. What stays in
+  `code/modules/submarine/` is shared: the flooding controller every
+  `/datum/vessel` builds, the shoring kit that built-hull breaches use, bunks
+  and the submarine turfs. Moving these elsewhere comes before that folder
+  can go.

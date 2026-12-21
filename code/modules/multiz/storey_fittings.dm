@@ -132,14 +132,14 @@
 /obj/proc/storey_fitting_from_builder(mob/builder)
 	// Set up by someone aboard an aircraft or airship in the sky storey, on her:
 	// it flies with her (aircraft_surface_flight.dm).
-	if (ismob(builder) && builder.aloft_in && isturf(loc) && get_dist(loc, builder) <= 1 && aloft_aboard(builder) && aloft_carrier_holds(builder.aloft_in, src))
+	// Its deck is set first: marking it aboard reads it (hull_sea_storeys.dm).
+	var/aboard = ismob(builder) && builder.aloft_in && isturf(loc) && get_dist(loc, builder) <= 1 && aloft_aboard(builder) && aloft_carrier_holds(builder.aloft_in, src)
+	if (!storey_fitting && ismob(builder) && builder.loft_floor && builder.loft_floor.room_for_fittings)
+		var/turf/T = get_turf(src)
+		if (T && T.z == builder.z && get_dist(T, builder) <= 1 && storey_fitting_type(type) && loft_at(T, builder.loft_floor.storey))
+			storey_fitting_put(builder.loft_floor.storey)
+	if (aboard)
 		aloft_mark(src, builder.aloft_in)
-	if (storey_fitting || !ismob(builder) || !builder.loft_floor || !builder.loft_floor.room_for_fittings)
-		return
-	var/turf/T = get_turf(src)
-	if (!T || T.z != builder.z || get_dist(T, builder) > 1 || !storey_fitting_type(type) || !loft_at(T, builder.loft_floor.storey))
-		return
-	storey_fitting_put(builder.loft_floor.storey)
 
 /// Makes this structure or machine a fitting of storey on its tile; storey 0 puts it back on the ground.
 /obj/proc/storey_fitting_put(storey)
