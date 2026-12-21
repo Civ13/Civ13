@@ -327,6 +327,33 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	C.air.oxygen *= 0.7
 	C.air.inert *= 0.7
 	var/cabin_kpa = C.air.pressure_kpa()
+	// Nobody on her deck holds her up: someone in her way is shoved ahead of her, or crushed against something solid.
+	var/west_x = F.body.px
+	for (var/turf/T in F.body.cells())
+		west_x = min(west_x, T.x)
+	var/obj/structure/loft/deck_floor = null
+	for (var/obj/structure/loft/L in get_turf(rider))
+		if (L.storey == F.deck_storey())
+			deck_floor = L
+	require(deck_floor, "no floor of her deck under the rider")
+	var/turf/in_path = locate(west_x - 1, rider.y, rider.z)
+	var/turf/past_path = locate(west_x - 2, rider.y, rider.z)
+	var/mob/living/human/station_crew_probe_actor/shoved = new(in_path)
+	shoved.loft_floor = deck_floor
+	F.clear_way(-1)
+	require(shoved.loc == past_path && shoved.stat != DEAD, "someone in her way was not shoved ahead of her (at [shoved.x],[shoved.y], stat [shoved.stat])")
+	var/obj/structure/station_prop/wall_behind = new(past_path)
+	wall_behind.storey_fitting = F.deck_storey()
+	var/mob/living/human/station_crew_probe_actor/pinned = new(in_path)
+	pinned.loft_floor = deck_floor
+	F.clear_way(-1)
+	require(QDELETED(pinned) || pinned.stat == DEAD, "someone pinned between her and something solid was not crushed")
+	shoved.loft_floor = null
+	qdel(shoved)
+	if (!QDELETED(pinned))
+		pinned.loft_floor = null
+		qdel(pinned)
+	qdel(wall_behind)
 	// Something built in her lane on her deck: she warns, waits, then swings wide around it.
 	var/turf/lane_tile = locate(F.marker.dock_x + F.lane - 3, rider.y, rider.z)
 	var/obj/structure/station_prop/in_the_way = new(lane_tile)
