@@ -34,7 +34,7 @@
 
 // Tunings of a dive down the water storeys (the founder fill mirrors hull_diving.dm's).
 #define HULL_DIVE_FOUNDER_FILL_SEA 0.80
-#define HULL_AIR_BANK_POWERED_SEA 10
+#define HULL_AIR_BANK_POWERED_SEA 5 // air a second her powered air plant makes: more than eight crew breathe
 #define HULL_REFLOAT_FILL_SEA 0.40
 
 // Submarines dived on the water storeys (made when the first dives).
@@ -323,7 +323,7 @@ var/global/list/sea_dived_hulls
 		return
 	var/obj/structure/hull_dive_station/S = dive_station()
 	if (S && S.has_power())
-		air_bank = min(HULL_AIR_BANK_MAX, air_bank + HULL_AIR_BANK_POWERED_SEA)
+		air_bank = min(HULL_AIR_BANK_MAX, air_bank + HULL_AIR_BANK_POWERED_SEA * seconds)
 	top_up_air()
 
 /// Settles her on the bottom: too heavy with water to hold her trim.

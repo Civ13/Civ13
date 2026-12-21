@@ -149,6 +149,24 @@
 	var/i = bay_cell_index(T)
 	return i && i <= cell_bay.len ? cell_bay[i] : 0
 
+// Water let in through a door or a breach in her bulkhead rim goes into the
+// compartment behind it, not shared over all of them.
+/// Returns the compartment at T or, when T is a bulkhead or door, the one beside it on her; 0 when none.
+/datum/hull_ledger/proc/bay_at_or_beside(turf/T)
+	. = bay_at(T)
+	if (. || !bays_split())
+		return
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B))
+		return 0
+	for (var/d in cardinal)
+		var/turf/N = get_step(T, d)
+		if (N && B.contains(N))
+			var/b = bay_at(N)
+			if (b)
+				return b
+	return 0
+
 // Bucketfuls a compartment holds when full.
 /// Returns the water capacity of compartment b, in proportion to its size.
 /datum/hull_ledger/proc/bay_capacity(b)
@@ -321,7 +339,7 @@
 /// Adds amount of water up to cap, into the compartment at at or spread over all compartments.
 /datum/hull_ledger/proc/bays_add(amount, cap, turf/at)
 	bays_sync()
-	var/b = at ? bay_at(at) : 0
+	var/b = at ? bay_at_or_beside(at) : 0
 	if (b)
 		var/brim = cap * bay_size[b] / max(1, tiles)
 		bay_water[b] = max(bay_water[b], min(brim, bay_water[b] + amount))
