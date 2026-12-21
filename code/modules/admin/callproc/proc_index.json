@@ -22795,6 +22795,8 @@
 ":tailoring_machine_wait": ["mob/living/human/user, delay, atom/target", "Waits for user to finish a tailoring task on target, using a nearby sewing machine when available. Returns TRUE on completion."],
 ":tailoring_pick_dye": ["mob/living/human/user, message, list/dyes, current, list/extra", "Asks user to pick one of dyes (name -> hex). Returns the hex, an extra row's value, or null."],
 ":tailoring_picker_icon": ["body_id, colors_text, pieces_text = null, fabric_kind = null", "Returns an icon source for pick_option() showing the design, or null when it is not valid."],
+":tailoring_piece_needs": ["state", "Returns the piece state this piece is sewn to and cannot show without, or null."],
+":tailoring_sheen_state": ["state", "Returns the sheen state drawn over this piece on a shiny fabric, or null."],
 ":take_machine_parts": ["mob/living/human/H, list/parts", "Uses up the metal parts from what H has within reach."],
 ":tank_crew_reading": ["station, obj/structure/vehicleparts/axis/A, obj/structure/turret/T", "Returns the HUD reading of the tank for a crew station."],
 ":tank_crew_station": ["mob/living/human/H", "Returns the crew station name of H in a tank, or null if not seated."],
