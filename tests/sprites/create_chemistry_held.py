@@ -55,6 +55,12 @@ NITRE = [(255, 240, 190), (255, 206, 79), (215, 214, 189), (194, 192, 156), (132
 # rope (materials.dmi)
 ROPE = [(244, 226, 184), (222, 196, 146), (192, 162, 112), (152, 122, 80), (110, 84, 54)]
 # froth and steam
+# the blasting cap's copper tube; the blasting machine's wooden box, steel plunger and brass plate
+COPPER = [(244, 170, 110), (212, 112, 60), (150, 70, 38)]
+BOX = [(150, 106, 62), (112, 76, 44), (78, 52, 32)]
+PLUNGER = [(196, 198, 204), (132, 134, 142)]
+BRASS = (232, 190, 74)
+
 FROTH = [(255, 255, 250), (240, 234, 214), (206, 196, 168), (158, 148, 122)]
 STEAM = (236, 240, 240)
 # a brown-grey line round the froth, so it shows against pale cloth as well as dark
@@ -67,6 +73,8 @@ KEY = {
     'G': KIT[0], 'b': KIT[1], 'B': KIT[2], 'n': KIT[3], 't': KIT_TOOL[0], 'T': KIT_TOOL[1],
     'N': NITRE[0], 'Y': NITRE[1], 'g': NITRE[2], 's': NITRE[3], 'x': NITRE[4],
     'R': ROPE[0], 'r': ROPE[1], 'o': ROPE[2], 'q': ROPE[3], 'k': ROPE[4],
+    'U': COPPER[0], 'u': COPPER[1], 'z': COPPER[2],
+    'W': BOX[0], 'X': BOX[1], 'y': BOX[2], 'S': PLUNGER[0], 'm': PLUNGER[1], 'a': BRASS,
 }
 
 # Each is drawn in the left fist of a figure facing south, at the size and in
@@ -108,6 +116,23 @@ ROPE_COIL = (19, 20, (
     'rqkqr',
     '.qqq.',
     '....q',
+))
+
+# a short copper tube lying across the fist
+BLASTING_CAP = (20, 18, (
+    'UUuz',
+    '.uz.',
+))
+
+# the box carried by its plunger: the T handle in the fist, the box under it
+BLASTING_MACHINE = (19, 15, (
+    '.SSm.',
+    '..S..',
+    '..m..',
+    'WWWWX',
+    'WXaXy',
+    'WXXXy',
+    'Xyyyy',
 ))
 
 # The rod is a one pixel line through the fist, up and outward.
@@ -205,6 +230,8 @@ def held_states():
         ('rope', [pixel_map(ROPE_COIL)]),
         ('thunderclap', [pot]),
         ('thunderclap_lit', [lit(pot, 0), lit(pot, 1)]),
+        ('blasting_cap', [pixel_map(BLASTING_CAP)]),
+        ('blasting_machine', [pixel_map(BLASTING_MACHINE)]),
     ]
     left, right = [], []
     for name, frames in arts:

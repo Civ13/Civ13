@@ -471,9 +471,18 @@ that application's name; `discord.json` beside the launcher
 
 ### Presence and Join through the Social SDK (opt-in)
 
+The footer's **Show Join button on Discord** box sets this up in one click
+(`Social/CompanionInstaller.cs`). It downloads `civ13-social.zip` from this
+launcher's own release (`launcher-v<version>`) and refuses it unless its SHA-256
+matches the digest GitHub records for that asset. The zip may hold only the
+companion's own files. It then installs them in `social\` beside `Civ13.exe`,
+replacing any earlier copy whole, and sets `"sdk_presence": true`. Clearing the
+box stops the companion, removes `social\` and sets it back to false. The
+player's Discord sign-in, if any, is not in that folder and stays.
+
 With `"sdk_presence": true` in `discord.json` and the companion installed in
-`social\civ13-social-companion.exe` beside `Civ13.exe` (unzip the release's
-`civ13-social.zip` into a `social` folder, or build it with
+`social\civ13-social-companion.exe` beside `Civ13.exe` (the box above, or unzip
+the release's `civ13-social.zip` into a `social` folder, or build it with
 `companion/Build-Companion.ps1 -SdkRoot <SDK folder>`), presence goes through the
 Discord Social SDK in that child process instead (`Social/SdkPresence.cs`).
 "Playing Civ13" then also shows the server's player count as a party with a

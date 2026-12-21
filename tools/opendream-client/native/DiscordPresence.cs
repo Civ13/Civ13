@@ -49,13 +49,18 @@ public sealed record PresenceSettings(bool ShowActivity, string? ApplicationId, 
 
     // Changes only show_activity: every other setting already in the file, such as
     // application_id or the Discord sign-in settings, is kept as it was.
-    public static void SaveShowActivity(string root, bool show) {
+    public static void SaveShowActivity(string root, bool show) => Save(root, "show_activity", show);
+
+    // Changes only sdk_presence, for "Show Join button on Discord".
+    public static void SaveSdkPresence(string root, bool on) => Save(root, "sdk_presence", on);
+
+    private static void Save(string root, string key, bool value) {
         var path = Path.Combine(root, FileName);
         var json = new System.Text.Json.Nodes.JsonObject();
         try {
             if (File.Exists(path) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject existing) json = existing;
         } catch (JsonException) { }
-        json["show_activity"] = show;
+        json[key] = value;
         File.WriteAllText(path, json.ToJsonString());
     }
 
