@@ -90,7 +90,7 @@
 		return "There is no open ground there."
 	if (istype(T, /turf/floor/beach/water))
 		return "The grass would only soak there."
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in storey_contents_at(T, 0))
 		if (AM.density && !ismob(AM))
 			return "Something is in the way."
 	return null

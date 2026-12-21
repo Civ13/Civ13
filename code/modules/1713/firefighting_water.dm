@@ -38,7 +38,7 @@
 	playsound(T, 'sound/effects/watersplash.ogg', 60, TRUE)
 	if (water >= FIRE_DOUSE_SPLASH_WATER)
 		// The splash stays on the fire's storey (oil_fires.dm fire_reaches).
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in T) // any storey: fire_reaches() checks the storey
 			if (L.on_fire && fire_reaches(L, F))
 				L.ExtinguishMob()
 		for (var/obj/effect/fire/near in range(1, T))

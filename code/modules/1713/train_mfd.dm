@@ -439,7 +439,7 @@
 			return null
 		T = route[1]
 		facing = route[2]
-		for (var/obj/structure/trains/TR in T)
+		for (var/obj/structure/trains/TR in storey_contents(T, src))
 			if (!(TR in own))
 				return TR
 	return null

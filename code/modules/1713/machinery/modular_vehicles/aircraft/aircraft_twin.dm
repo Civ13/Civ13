@@ -102,7 +102,7 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (F.axis != src)
 			continue
-		for (var/obj/structure/engine/internal/E in get_turf(F))
+		for (var/obj/structure/engine/internal/E in get_turf(F)) // any storey: a vehicle's parts share its frame's tile
 			if (E != engine && E.key_axis == src)
 				. += E
 
@@ -156,9 +156,9 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (F.axis != src)
 			continue
-		for (var/obj/structure/engine/internal/E in get_turf(F))
+		for (var/obj/structure/engine/internal/E in get_turf(F)) // any storey: a vehicle's parts share its frame's tile
 			engines += E
-		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in get_turf(F))
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in get_turf(F)) // any storey: a vehicle's parts share its frame's tile
 			tanks += K
 	for (var/obj/structure/engine/internal/E in engines)
 		if (E.fueltank)

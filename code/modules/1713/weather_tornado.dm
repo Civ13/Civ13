@@ -288,7 +288,7 @@ var/global/weather_tornado_cooldown_until = 0
 			var/turf/destination = get_step(A, direction)
 			affected += A
 			// Use real movement, never teleport through walls or push off land/into shafts.
-			if (weather_tornado_land(destination) && !destination.density && !(locate(/obj/structure/multiz/ladder/ww2/tunneltop) in destination) && A.Adjacent(destination))
+			if (weather_tornado_land(destination) && !destination.density && !(locate(/obj/structure/multiz/ladder/ww2/tunneltop) in destination) && A.Adjacent(destination)) // any storey: a tunnel entrance holds the whole tile
 				step(A, direction)
 			if (isliving(A))
 				var/mob/living/L = A

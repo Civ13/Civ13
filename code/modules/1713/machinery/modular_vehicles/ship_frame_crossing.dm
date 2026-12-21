@@ -21,7 +21,7 @@
 /// Returns the ship's wheel fitted to this ship, or null.
 /obj/structure/vehicleparts/axis/ship/proc/ship_wheel()
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/obj/structure/vehicleparts/shipwheel/W in get_turf(F))
+		for (var/obj/structure/vehicleparts/shipwheel/W in get_turf(F)) // any storey: a vehicle's parts share its frame's tile
 			if (W.ship == src)
 				return W
 	return null

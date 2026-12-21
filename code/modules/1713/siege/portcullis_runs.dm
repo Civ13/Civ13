@@ -17,7 +17,7 @@
 	var/turf/T = get_step(src, direction)
 	if (!T)
 		return null
-	return locate(/obj/structure/castle_gate/portcullis) in T
+	return storey_locate(/obj/structure/castle_gate/portcullis, T, src)
 
 // Which way this section's run goes: EAST for side by side, NORTH for stacked,
 // 0 on its own. Side by side wins when a section touches both.
@@ -80,7 +80,7 @@
 	. = ..()
 	if (T)
 		for (var/direction in cardinal)
-			var/obj/structure/castle_gate/portcullis/P = locate() in get_step(T, direction)
+			var/obj/structure/castle_gate/portcullis/P = storey_locate(/obj/structure/castle_gate/portcullis, get_step(T, direction), src)
 			if (P && !QDELETED(P) && P != src)
 				spawn (1)
 					if (!QDELETED(P))

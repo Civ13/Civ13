@@ -53,7 +53,7 @@
 /proc/greek_fire_ignite(turf/T, damage = 25)
 	if (!T || T.density || istype(T, /turf/floor/space))
 		return null
-	for (var/obj/effect/fire/greek/G in T)
+	for (var/obj/effect/fire/greek/G in T) // any storey: ignite() puts the flames on the thrower's storey
 		return G
 	// On the storey of whoever threw or pumped it (fire_storeys.dm).
 	var/obj/effect/fire/greek/flames = new(T)

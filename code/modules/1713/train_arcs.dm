@@ -321,7 +321,7 @@
 			if (problem)
 				return problem
 	for (var/turf/T in track)
-		if ((locate(/obj/structure/trains) in T) || (locate(/obj/structure/train_part) in T))
+		if ((storey_locate(/obj/structure/trains, T, src)) || (storey_locate(/obj/structure/train_part, T, src)))
 			return "Move the wagons off the track first."
 	return null
 

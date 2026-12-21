@@ -46,7 +46,7 @@
 /obj/structure/vehicleparts/axis/ship/submarine/proc/fitting_count(fitting_type)
 	. = 0
 	for (var/obj/structure/vehicleparts/frame/F in frames())
-		for (var/obj/O in get_turf(F))
+		for (var/obj/O in get_turf(F)) // any storey: a vehicle's parts share its frame's tile
 			if (istype(O, fitting_type))
 				.++
 

@@ -311,7 +311,7 @@
 /obj/structure/vehicleparts/frame/car/aircraft/huey/aft/mast/update_icon()
 	..()
 	var/spinning = FALSE
-	for (var/obj/structure/engine/E in loc)
+	for (var/obj/structure/engine/E in loc) // any storey: a vehicle's parts share its frame's tile
 		if (E.on)
 			spinning = TRUE
 			break
