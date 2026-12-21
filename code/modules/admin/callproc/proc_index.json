@@ -23174,6 +23174,7 @@
 ":turn_swing_time": ["span", "Returns how long a turn swing takes for a hull of the given span."],
 ":turn_swing_upright": ["atom/movable/M, angle, time, span = 0", "Keeps M upright on the screen of a rider whose view swings angle degrees with her over time: its picture is turned against the view's swing and comes back as the swing ends."],
 ":turn_swing_view_rider": ["mob/R", "TRUE for a player aboard whose view turns with the vessel under them (a body a player has left counts: they may come back mid-swing)."],
+":turned_ground_blank": ["icon/I", "Returns TRUE when picture I has nothing drawn on it."],
 ":turned_ground_cut": ["from, state, facing", "Returns the picture that state of from shows in direction facing, as an icon with no other directions."],
 ":turned_ground_image": ["turf/floor/F, matrix/T", "Returns floor F's picture drawn turned by T, in place of F for whoever is sent it."],
 ":turret_can_take_gun": ["obj/item/weapon/gun/projectile/automatic/stationary/G", "Returns TRUE when G is a stationary gun that a built turret can take."],

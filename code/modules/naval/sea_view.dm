@@ -263,8 +263,19 @@ var/global/list/turned_ground_cuts = null // lazy: "icon ref-state-dir" = that o
 	var/icon/cut = turned_ground_cuts[key]
 	if (!cut)
 		cut = icon(from, state, facing)
+		// A state with only one direction comes back empty when asked for another.
+		if (facing != SOUTH && turned_ground_blank(cut))
+			cut = icon(from, state, SOUTH)
 		turned_ground_cuts[key] = cut
 	return cut
+
+/// Returns TRUE when picture I has nothing drawn on it.
+/proc/turned_ground_blank(icon/I)
+	for (var/px = 1, px <= I.Width(), px++)
+		for (var/py = 1, py <= I.Height(), py++)
+			if (I.GetPixel(px, py))
+				return FALSE
+	return TRUE
 
 /// Takes every turned floor picture off this client.
 /client/proc/turned_ground_clear()
