@@ -104,6 +104,6 @@
 				for (var/obj/structure/loft/upper_deck/vessel/F in G)
 					if (F.storey == L.storey)
 						qdel(F)
-				for (var/obj/structure/loft_stairs/upper_ladder/vessel/up in G)
+				for (var/obj/structure/loft_stairs/upper_ladder/vessel/up in G) // any storey: the storey is checked below
 					if (up.storey == L.storey)
 						qdel(up)

@@ -164,7 +164,7 @@ var/global/ice_front_sweeps = 0
 		return
 	var/temp = ice_area_temp(T)
 	if (istype(T, /turf/floor/beach/water/ice))
-		if (temp <= ICE_MELT_TEMP || (locate(/obj/structure/broken_ice) in T))
+		if (temp <= ICE_MELT_TEMP || (storey_locate_at(/obj/structure/broken_ice, T, 0)))
 			return
 		var/edges = ice_front_melt_edges(T)
 		if (edges && prob(min(80, 15 + 10 * edges + 5 * (temp - ICE_MELT_TEMP))))
@@ -181,7 +181,7 @@ var/global/ice_front_sweeps = 0
 		return
 	if (temp > threshold + ICE_CURRENT_EXTRA && river_current_direction(T))
 		return
-	if ((locate(/obj/structure/broken_ice) in T) || ice_is_kept_open(T, now) || !ice_water_still(T))
+	if ((storey_locate_at(/obj/structure/broken_ice, T, 0)) || ice_is_kept_open(T, now) || !ice_water_still(T))
 		return
 	ice_front_freeze(T)
 
@@ -190,7 +190,7 @@ var/global/ice_front_sweeps = 0
 /proc/ice_water_still(turf/T)
 	if (T.iscovered())
 		return FALSE
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in storey_contents_at(T, 0))
 		if (ismob(M) || istype(M, /obj/structure/vehicle) || istype(M, /obj/structure/vehicleparts))
 			return FALSE
 	return TRUE
@@ -235,7 +235,7 @@ var/global/ice_front_sweeps = 0
 /// Melts ice turf T back into open water and removes any holes in it.
 /proc/ice_front_melt(turf/floor/beach/water/ice/T)
 	var/water_type = ice_open_water_type(T)
-	for (var/obj/structure/ice_hole/hole in T)
+	for (var/obj/structure/ice_hole/hole in storey_contents_at(T, 0))
 		qdel(hole)
 	var/turf/W = T.ChangeTurf(water_type)
 	if (W)
@@ -263,7 +263,7 @@ var/global/ice_front_sweeps = 0
 	if (iced != istype(T, /turf/floor/beach/water/ice))
 		return null
 	C.reagents.remove_reagent("sodiumchloride", ICE_SALT_UNITS)
-	var/obj/structure/broken_ice/M = locate() in T
+	var/obj/structure/broken_ice/M = storey_locate_at(/obj/structure/broken_ice, T, 0)
 	if (!M)
 		M = new(T)
 		if (iced)
@@ -304,7 +304,7 @@ var/global/ice_front_sweeps = 0
 // rotting by the sweep's reading of the air.
 /// Returns TRUE when the ice at turf T is thin, broken or warm enough to be unsafe.
 /proc/ice_thin_underfoot(turf/T)
-	var/obj/structure/broken_ice/B = locate() in T
+	var/obj/structure/broken_ice/B = storey_locate_at(/obj/structure/broken_ice, T, 0)
 	if (B && (B.thin || B.salted()))
 		return TRUE
 	return ice_dynamics_on() && ice_area_temp(T) > ICE_MELT_TEMP

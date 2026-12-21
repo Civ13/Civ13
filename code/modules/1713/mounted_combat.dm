@@ -50,7 +50,7 @@
 	if (!ahead)
 		return
 	// A braced point stops the horse before the rider's lance lands.
-	for (var/mob/living/human/D in ahead)
+	for (var/mob/living/human/D in storey_contents(ahead, src))
 		if (D != src && D.is_braced_against(src))
 			D.break_charge(src)
 			return
@@ -59,7 +59,7 @@
 	var/obj/item/W = get_active_hand()
 	if (!is_charge_polearm(W) || incapacitated())
 		return
-	for (var/mob/living/M in ahead)
+	for (var/mob/living/M in storey_contents(ahead, src))
 		if (M == src || M == riding_mob || M.stat == DEAD || M.lying)
 			continue
 		lance_strike(M, W)

@@ -422,7 +422,7 @@ var/global/list/postwar_air_conditioners
 	if (!T || !(istype(A, /turf) || istype(A, /obj/effect/decal/cleanable)))
 		return ..()
 	var/found = T.dirt
-	for (var/obj/effect/decal/cleanable/C in T)
+	for (var/obj/effect/decal/cleanable/C in storey_contents(T, src))
 		if (vacuum_can_lift(C))
 			found = TRUE
 			break
@@ -857,12 +857,12 @@ var/global/list/postwar_air_conditioners
 		T = T ? get_step(T, dir) : null
 		if (!T)
 			return null
-		var/obj/structure/cinema_screen/S = locate() in T
+		var/obj/structure/cinema_screen/S = storey_locate(/obj/structure/cinema_screen, T, src)
 		if (S)
 			return S
 		if (T.density)
 			return null
-		for (var/obj/O in T)
+		for (var/obj/O in storey_contents(T, src))
 			if (O.density && O.opacity)
 				return null
 	return null

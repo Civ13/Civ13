@@ -245,7 +245,7 @@
 		mains_discharge(urine_units + flush, FALSE)
 		return
 	var/turf/T = get_turf(src)
-	if (T && !(locate(/obj/effect/decal/cleanable/urine) in T))
+	if (T && !(storey_locate(/obj/effect/decal/cleanable/urine, T, src)))
 		new /obj/effect/decal/cleanable/urine(T)
 		visible_message(SPAN_WARNING("It runs out of \the [src] onto the floor. A drain beside it would take it away."))
 

@@ -46,6 +46,15 @@
 		if (storey_of(A) == own)
 			. += A
 
+/// Returns what is on T on storey (0: the ground), for a for-in loop over a tile; T itself while the world has no loft pieces.
+/proc/storey_contents_at(turf/T, storey = 0)
+	if (!T || !length(loft_pieces))
+		return T
+	. = list()
+	for (var/atom/movable/A in T)
+		if (storey_of(A) == storey)
+			. += A
+
 // Things made by someone or something up on a storey land on that storey: a
 // machine on a loft puts its output on the loft floor, and blood or a crafted
 // item from a person up there stays up there. The maker is the nearest proc on

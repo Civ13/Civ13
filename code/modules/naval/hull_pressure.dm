@@ -19,10 +19,10 @@
 
 /// Returns TRUE when turf T holds an intact bulkhead or closed watertight door on storey (0: her deck).
 /proc/hull_pressure_barrier(turf/T, storey = 0)
-	for (var/obj/structure/hull_bulkhead/W in T)
+	for (var/obj/structure/hull_bulkhead/W in T) // any storey: the storey is checked below
 		if (!QDELETED(W) && W.loc == T && W.storey_fitting == storey && W.health >= initial(W.health) * HULL_PRESSURE_MIN_INTEGRITY)
 			return TRUE
-	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T)
+	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T) // any storey: the storey is checked below
 		if (!QDELETED(D) && D.loc == T && D.storey_fitting == storey && !D.state && D.health >= initial(D.health) * HULL_PRESSURE_MIN_INTEGRITY)
 			return TRUE
 	return FALSE

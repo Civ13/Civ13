@@ -725,7 +725,7 @@
 	if (!shower_mains_tick())
 		return
 
-	for (var/thing in loc)
+	for (var/thing in storey_contents(loc, src))
 		var/atom/movable/AM = thing
 		var/mob/living/L = thing
 		if (istype(AM) && AM.simulated)

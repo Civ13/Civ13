@@ -202,7 +202,7 @@ var/list/seed_list_jungle
 	if (amount > 0)
 		var/obj/item/stack/material/wood/wooddrop = new /obj/item/stack/material/wood
 		wooddrop.amount = amount
-	for (var/obj/o in get_turf(src))
+	for (var/obj/o in storey_contents(get_turf(src), src))
 		if (o.special_id == "seasons")
 			qdel(o)
 	..()

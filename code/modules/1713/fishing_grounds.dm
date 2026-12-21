@@ -751,7 +751,7 @@ var/global/list/fishing_grounds_published = null
 	var/area/A = get_area(T)
 	if (!A || A.location != AREA_OUTSIDE)
 		return null
-	if (locate(/obj/item/weapon/reagent_containers/food/snacks/rawfish) in T)
+	if (storey_locate_at(/obj/item/weapon/reagent_containers/food/snacks/rawfish, T, 0))
 		return null
 	// The displayed depth can come from rain in a hollow. Only a river
 	// that reached this land above its effective rim can bring fish here.

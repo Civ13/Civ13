@@ -52,7 +52,7 @@
 	// side: the neighbour's tile; then which switcher facing on that side,
 	// for a left and a right hand, gives which half of the branch.
 	for (var/side in (vertical ? list(WEST, EAST) : list(SOUTH, NORTH)))
-		for (var/obj/structure/rails/split/switcher/S in get_step(src, side))
+		for (var/obj/structure/rails/split/switcher/S in get_step(src, side)) // any storey: each switch redraws itself
 			if (QDELETED(S))
 				continue
 			var/half = (side == WEST || side == NORTH) ? 1 : 2
@@ -140,7 +140,7 @@
 /// Redraws the regular rails next to this switch.
 /obj/structure/rails/split/switcher/proc/redraw_neighbours()
 	for (var/d in cardinal)
-		for (var/obj/structure/rails/regular/R in get_step(src, d))
+		for (var/obj/structure/rails/regular/R in get_step(src, d)) // any storey: each rail redraws itself
 			R.update_icon()
 
 /obj/structure/rails/split/switcher/New()
@@ -159,7 +159,7 @@
 	. = ..()
 	if (isturf(T))
 		for (var/d in cardinal)
-			for (var/obj/structure/rails/regular/R in get_step(T, d))
+			for (var/obj/structure/rails/regular/R in get_step(T, d)) // any storey: each rail redraws itself
 				R.update_icon()
 
 /obj/structure/rails/rotate
@@ -177,7 +177,7 @@
 	if (!istype(user, /mob/living/human))
 		return FALSE
 	set_dir(turn(dir, angle))
-	for (var/obj/structure/trains/TR in loc)
+	for (var/obj/structure/trains/TR in storey_contents(loc, src))
 		TR.dir = dir
 	playsound(loc, 'sound/effects/lever.ogg', 100, TRUE)
 	to_chat(user, "You rotate the platform to the [dir2text(dir)].")
@@ -386,7 +386,7 @@
 		parted_rolls(other, motion, way, other_way)
 		return TRUE
 	var/way = ahead ? train_heading() : OPPOSITE_DIR(train_heading())
-	for (var/obj/structure/trains/TR in get_step(src, way))
+	for (var/obj/structure/trains/TR in get_step(src, way)) // any storey: the storey is checked below
 		if (TR == src || !storey_same_actual_floor(src, TR) || (TR.dir != dir && TR.dir != OPPOSITE_DIR(dir)))
 			continue
 		// The end of TR that faces this car, and whether it is free.
@@ -478,7 +478,7 @@
 			return FALSE
 		if (ML.mob_size < MOB_MEDIUM || (ML.dir != dir && ML.dir != OPPOSITE_DIR(dir)))
 			return FALSE
-		for (var/obj/structure/trains/TR in tgt)
+		for (var/obj/structure/trains/TR in tgt) // any storey: the storey is checked below
 			if (storey_same_actual_floor(src, TR))
 				return FALSE
 	if (rail_canmove(AM.dir))
@@ -515,10 +515,10 @@
 			buckled_mob.train_glide_set_loc(loc)
 		else
 			buckled_mob = null
-	for (var/mob/living/L in oldloc)
+	for (var/mob/living/L in oldloc) // any storey: the storey is checked below
 		if (storey_same_actual_floor(src, L))
 			L.train_glide_set_loc(loc)
-	for (var/obj/O in oldloc)
+	for (var/obj/O in oldloc) // any storey: only the train's own load moves with it
 		if (O.anchored && (O in transporting))
 			O.train_glide_set_loc(loc)
 	if (connected && !train_solo_move)
@@ -543,7 +543,7 @@ var/global/train_solo_move = FALSE
 	if (!T)
 		return null
 	var/obj/structure/rails/found = null
-	for (var/obj/structure/rails/R in T)
+	for (var/obj/structure/rails/R in T) // any storey: the storey is checked below
 		if (R.storey_fitting || QDELETED(R))
 			continue
 		if (istype(R, /obj/structure/rails/split/switcher))
@@ -586,7 +586,7 @@ var/global/train_solo_move = FALSE
 		tgtt = get_step(RT, leave)
 		if (!leave || !tgtt)
 			return null
-		for (var/obj/structure/rails/R in tgtt)
+		for (var/obj/structure/rails/R in tgtt) // any storey: the storey is checked below
 			if (!R.storey_fitting && R.accepts(leave))
 				return list(tgtt, rail_arc_facing(tgtt, leave))
 		return null
@@ -600,7 +600,7 @@ var/global/train_solo_move = FALSE
 		tgtt = get_step(RT, fdir)
 	if (!tgtt)
 		return null
-	for (var/obj/structure/rails/R in tgtt)
+	for (var/obj/structure/rails/R in tgtt) // any storey: the storey is checked below
 		if (!R.storey_fitting && R.accepts(fdir))
 			return list(tgtt, rail_arc_facing(tgtt, fdir))
 	return null
@@ -621,7 +621,7 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/proc/rail_hit(turf/tgtt, fdir, impact = null)
 	if (isnull(impact))
 		impact = collision_impact()
-	for (var/obj/structure/trains/TF in tgtt)
+	for (var/obj/structure/trains/TF in tgtt) // any storey: the storey is checked below
 		if (!storey_same_actual_floor(src, TF))
 			continue
 		automovement = FALSE
@@ -641,7 +641,7 @@ var/global/train_solo_move = FALSE
 			TF.health -= round(5 * (impact - 1))
 		TF.shoved(strike, fdir)
 		return TRUE
-	for (var/obj/O in tgtt)
+	for (var/obj/O in tgtt) // any storey: the storey is checked below
 		if (!storey_same_actual_floor(src, O))
 			continue
 		// Deck and body tiles are the clearance check's business (train_consist_obstacle):
@@ -684,7 +684,7 @@ var/global/train_solo_move = FALSE
 			if (!wreck)
 				health -= round(15 * O.w_class * impact)
 			return TRUE
-	for (var/mob/living/L in tgtt)
+	for (var/mob/living/L in tgtt) // any storey: the storey is checked below
 		if (!storey_same_actual_floor(src, L))
 			continue
 		// A crawl shoves a person off the line; speed hurts in proportion.
@@ -759,7 +759,7 @@ var/global/train_solo_move = FALSE
 /// Returns the weight of the car with what it carries and who stands on it.
 /obj/structure/trains/proc/car_load_weight()
 	var/w = train_weight + transporting.len * 0.4
-	for (var/mob/living/L in loc)
+	for (var/mob/living/L in storey_contents(loc, src))
 		w += 0.1
 	return w
 
@@ -770,7 +770,7 @@ var/global/train_solo_move = FALSE
 	var/turf/tgtt = get_step(src,mdir)
 	if (!tgtt)
 		return FALSE
-	for (var/obj/structure/rails/R in tgtt)
+	for (var/obj/structure/rails/R in tgtt) // any storey: the storey is checked below
 		if (R.storey_fitting == storey_fitting && R.accepts(mdir))
 			return TRUE
 	return FALSE
@@ -1227,7 +1227,7 @@ var/global/train_solo_move = FALSE
 /// Returns the car coupled ahead of this one, or null.
 /obj/structure/trains/proc/lead_car()
 	for (var/d in cardinal)
-		for (var/obj/structure/trains/TR in get_step(src, d))
+		for (var/obj/structure/trains/TR in get_step(src, d)) // any storey: the storey is checked below
 			if (TR.connected == src && storey_same_actual_floor(src, TR))
 				return TR
 	for (var/obj/structure/trains/TR in range(2, src))

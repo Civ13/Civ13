@@ -207,7 +207,7 @@
 	for (var/obj/O in ladders)
 		O.forceMove(T)
 	tower_place_back_ladder()
-	for (var/obj/item/I in from)
+	for (var/obj/item/I in from) // any storey: the storey is checked below
 		if (I.loft_item && storey_of(I) > 0 && storey_of(I) <= top_deck())
 			I.forceMove(T)
 	for (var/mob/living/human/H in riders)

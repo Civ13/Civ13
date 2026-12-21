@@ -360,7 +360,7 @@
 	if (!before || !holds_hide_scraper(scraper_user, null))
 		return
 	var/overflow_type
-	for (var/obj/item/stack/material/S in site)
+	for (var/obj/item/stack/material/S in storey_contents(site, src))
 		if (QDELETED(S) || (!istype(S, /obj/item/stack/material/pelt) && !istype(S, /obj/item/stack/material/rawhide)))
 			continue
 		if ((S in before) && S.amount <= before[S])

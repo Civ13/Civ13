@@ -17,7 +17,7 @@
 	not_disassemblable = FALSE
 
 /obj/structure/bookcase/initialize()
-	for (var/obj/item/I in loc)
+	for (var/obj/item/I in storey_contents(loc, src))
 		if (istype(I, /obj/item/weapon/book))
 			I.loc = src
 	update_icon()

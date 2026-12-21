@@ -429,11 +429,11 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 			if (!T)
 				continue
 			var/crossing = FALSE
-			for (var/obj/structure/cable/old in T)
+			for (var/obj/structure/cable/old in T) // any storey: the storey is checked below
 				if (old.storey_fitting == storey)
 					crossing = TRUE
 			var/joined = FALSE
-			for (var/obj/item/connector/old in T)
+			for (var/obj/item/connector/old in T) // any storey: the storey is checked below
 				if (storey_of(old) == storey)
 					joined = TRUE
 			laid += orbit_station_cable(T, direction, storey)
@@ -454,7 +454,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	var/obj/O = new path(T)
 	if (storey)
 		O.storey_fitting_put(storey)
-	for (var/obj/structure/cable/C in T)
+	for (var/obj/structure/cable/C in T) // any storey: the storey is checked below
 		if (C.storey_fitting == storey)
 			orbit_station_attach(O, C)
 			break

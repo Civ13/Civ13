@@ -155,7 +155,7 @@
 /obj/structure/workshop_machine/hopper/threshing_machine/proc/thresher_pile(obj/item/stack/P, turf/T)
 	if (outgoing_belt())
 		return
-	for (var/obj/item/stack/existing in T)
+	for (var/obj/item/stack/existing in storey_contents(T, src))
 		if (existing != P && existing.type == P.type && existing.amount < existing.max_amount && existing.color == P.color && existing.radiation == P.radiation)
 			P.merge(existing)
 			if (QDELETED(P))
@@ -171,7 +171,7 @@
 /obj/structure/workshop_machine/hopper/threshing_machine/output_count(turf/T)
 	. = 0
 	var/list/types = product_types()
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in storey_contents(T, src))
 		if (I.type in types)
 			.++
 

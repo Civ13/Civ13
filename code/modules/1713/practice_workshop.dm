@@ -585,7 +585,7 @@
 		return null
 	var/turf/T = get_turf(H)
 	var/loose = 0
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in storey_contents(T, src))
 		loose++
 	if (loose >= 20)
 		to_chat(H, SPAN_WARNING("The pile at your feet is in the way. Pick some of it up or step aside first."))

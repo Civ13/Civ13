@@ -525,29 +525,36 @@ def main(argv=None):
         print(f'{len(problems)} problem(s)' if problems else 'No new raw references.')
         return 1 if problems else 0
 
-    targets = []
+    named = []
+    found = []
     raw = {f.key: (k, f) for k, f in code.raw_fields()}
     for key in args.field:
         if key in raw:
-            targets.append(raw[key])
+            named.append(raw[key])
         else:
             print(f'{key} is not a raw reference', file=sys.stderr)
     if args.prefix:
-        targets += [(k, f) for k, f in raw.values() if f.file.startswith(args.prefix.rstrip('/') + '/')]
+        found += [(k, f) for k, f in raw.values() if f.file.startswith(args.prefix.rstrip('/') + '/')]
     if args.new:
-        targets += [(k, f) for k, f in raw.values() if f.key not in baseline]
+        found += [(k, f) for k, f in raw.values() if f.key not in baseline]
     if args.from_report:
         for f in fields_from_report(code, args.from_report):
             k = code.kind(f)
             if k in ('lazy', 'weak'):
-                targets.append((k, f))
+                found.append((k, f))
     seen = set()
     fixed = set()
     fixer = Fixer(code)
-    for kind, f in targets:
+    for kind, f in named + found:
         if f.key in seen:
             continue
         seen.add(f.key)
+        if kind == 'weak' and (kind, f) not in named:
+            # SET_WEAK forgets a value that is being deleted, which can change what the code does
+            # (a unit being removed that should still count once). Only a person converts these.
+            fixer.manual.append(f'{f.file}:{f.line}: {f.key} is a tmp field; SET_WEAK forgets a value that is '
+                                f'being deleted, so check its uses and convert it with --field {f.key}')
+            continue
         if fixer.fix_field(f, kind):
             fixed.add(f.key)
     changed = fixer.apply(args.dry_run)

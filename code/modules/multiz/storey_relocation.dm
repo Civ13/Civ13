@@ -29,7 +29,7 @@
 /proc/storey_bed_return_storey(mob/living/human/H, turf/T)
 	if (!H || !T || !length(loft_pieces))
 		return 0
-	for (var/obj/structure/bed/B in T)
+	for (var/obj/structure/bed/B in T) // any storey: the storey is checked below
 		if (B.persistence_bed_owner_ckey && B.persistence_bed_owner_ckey == H.persistence_owner_ckey)
 			return B.storey_fitting
 	return 0

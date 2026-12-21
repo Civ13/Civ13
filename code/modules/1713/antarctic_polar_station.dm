@@ -127,7 +127,7 @@ var/global/list/polar_stations = null
 	var/turf/T = get_turf(src)
 	logs_written++
 	var/lying = 0
-	for (var/obj/item/weapon/paper/polar_log/L in T)
+	for (var/obj/item/weapon/paper/polar_log/L in storey_contents(T, src))
 		lying++
 	if (lying >= POLAR_LOG_PILE)
 		return null

@@ -70,7 +70,7 @@ var/global/list/flood_culverts = null
 
 /// Returns the flap gate on the culvert's tile, or null.
 /obj/structure/culvert/proc/flap_gate()
-	return locate(/obj/structure/sewer_flap_gate) in get_turf(src)
+	return storey_locate(/obj/structure/sewer_flap_gate, get_turf(src), src)
 
 // The hollow it drains, or 0.
 /// Returns the id of the flood hollow the culvert drains, or zero.
@@ -225,7 +225,7 @@ var/global/list/flood_culverts = null
 	if (isturf(T))
 		flood_ground_changed(T)
 		for (var/d in cardinal)
-			for (var/obj/structure/flood_wall/W in get_step(T, d))
+			for (var/obj/structure/flood_wall/W in storey_contents(get_step(T, d), src))
 				W.flood_wall_update_icon()
 
 /// Refreshes flood ground and the icons of this wall and its neighbours after it changed.
@@ -235,7 +235,7 @@ var/global/list/flood_culverts = null
 	flood_ground_changed(loc)
 	flood_wall_update_icon()
 	for (var/d in cardinal)
-		for (var/obj/structure/flood_wall/W in get_step(loc, d))
+		for (var/obj/structure/flood_wall/W in storey_contents(get_step(loc, d), src))
 			W.flood_wall_update_icon()
 
 // Joins up with the flood walls and barriers beside it (N=1, S=2, E=4, W=8).
@@ -244,7 +244,7 @@ var/global/list/flood_culverts = null
 	var/junction = 0
 	if (isturf(loc))
 		for (var/d in cardinal)
-			var/obj/structure/flood_wall/W = locate() in get_step(loc, d)
+			var/obj/structure/flood_wall/W = storey_locate(/obj/structure/flood_wall, get_step(loc, d), src)
 			if (W && !QDELETED(W))
 				junction |= d
 	icon_state = "[state_prefix][junction]"
@@ -312,7 +312,7 @@ var/global/list/flood_culverts = null
 	if (!do_after(user, 50, src))
 		return
 	if (!fitted)
-		for (var/atom/movable/A in loc)
+		for (var/atom/movable/A in storey_contents(loc, src))
 			if (A != src && A.density)
 				to_chat(user, SPAN_WARNING("Something is in the way."))
 				return

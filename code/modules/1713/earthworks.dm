@@ -112,7 +112,7 @@ var/global/list/road_roller_types = list(
 			return "there is no supported roadbed on this storey"
 		if (!storey_floor_finish_type(road_type) || L.finish_type)
 			return "that storey already has a finish or cannot take this paving"
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the storey is checked below
 			if (A != src && A.density && !(A.flags & ON_BORDER) && storey_of(A) == floor)
 				return "\the [A] is in the way"
 		return null
@@ -120,7 +120,7 @@ var/global/list/road_roller_types = list(
 		return "there is no ground"
 	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava))
 		return "the ground is not solid"
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the storey is checked below
 		if (A != src && A.density && !storey_of(A))
 			return "\the [A] is in the way"
 	return tile_build_refusal(T, road_type)

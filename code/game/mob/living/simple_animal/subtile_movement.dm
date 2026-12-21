@@ -1558,7 +1558,7 @@ var/global/npc_subtile_malformed_restores = 0
 			if (!T || T.density || T.vehicle_transforming)
 				npc_subtile_restore_aligned()
 				return .
-			for (var/atom/movable/A in T)
+			for (var/atom/movable/A in storey_contents(T, src))
 				if (A != src && !ismob(A) && !A.CanPass(src, T, 1.5, FALSE))
 					npc_subtile_restore_aligned()
 					return .

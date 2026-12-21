@@ -231,7 +231,7 @@
 	var/turf/T = get_turf(src)
 	aluminium_works_output(T, /obj/item/stack/ore/alumina)
 	alumina_made++
-	if (alumina_made % DIGESTER_RED_MUD_EVERY == 0 && !(locate(/obj/effect/decal/cleanable/red_mud) in T))
+	if (alumina_made % DIGESTER_RED_MUD_EVERY == 0 && !(storey_locate(/obj/effect/decal/cleanable/red_mud, T, src)))
 		new /obj/effect/decal/cleanable/red_mud(T)
 
 // Loads up to the digester's room from S; returns how many went in.

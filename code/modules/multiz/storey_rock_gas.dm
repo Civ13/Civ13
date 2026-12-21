@@ -65,7 +65,7 @@
 
 /// Returns the damp on storey at T, or null.
 /proc/rock_gas_damp_at(turf/T, storey)
-	for (var/obj/effect/mine_damp/D in T)
+	for (var/obj/effect/mine_damp/D in T) // any storey: the storey is checked below
 		if (D.storey == storey)
 			return D
 	return null

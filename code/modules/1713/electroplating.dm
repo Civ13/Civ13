@@ -317,7 +317,7 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 	return 1
 
 /obj/structure/plating_bath/factory_offer(to_dir = 0, filter_type = null)
-	for (var/obj/item/I in get_turf(src))
+	for (var/obj/item/I in storey_contents(get_turf(src), src))
 		if (I.plating && factory_movable_item(I) && (!filter_type || istype(I, filter_type)))
 			return I
 	return null

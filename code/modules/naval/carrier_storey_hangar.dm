@@ -40,7 +40,7 @@
 /obj/structure/vessel_lever/elevator/proc/deck_lever()
 	if (storey_fitting >= 0)
 		return src
-	for (var/obj/structure/vessel_lever/elevator/E in get_turf(src))
+	for (var/obj/structure/vessel_lever/elevator/E in get_turf(src)) // any storey: the other lever stands on the other deck
 		if (E.storey_fitting >= 0 && !QDELETED(E))
 			return E
 	return null
@@ -105,7 +105,7 @@
 	var/list/aircraft = list()
 	var/list/loose = list()
 	for (var/turf/T in tiles)
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: riders are picked by storey below
 			if (M.loc != T || QDELETED(M) || !M.craft_cargo() || vessel_storey_piece(M) || istype(M, /obj/structure/vessel_lever))
 				continue
 			if (istype(M, /obj/structure/vehicleparts/frame))

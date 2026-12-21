@@ -29,9 +29,9 @@
 /proc/hydro_dam_at(turf/T)
 	if (!T)
 		return null
-	for (var/obj/structure/hydro_dam/D in T)
+	for (var/obj/structure/hydro_dam/D in storey_contents_at(T, 0))
 		return D
-	for (var/obj/structure/civ_generator/hydro_turbine/H in T)
+	for (var/obj/structure/civ_generator/hydro_turbine/H in storey_contents_at(T, 0))
 		return H
 	return null
 

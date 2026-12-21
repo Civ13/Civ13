@@ -161,7 +161,7 @@
 			if (!engine)
 				continue
 			var/turf/at = locate(engine.x + E[3], engine.y + E[4], engine.z)
-			for (var/obj/item/weapon/reagent_containers/glass/barrel/B in at)
+			for (var/obj/item/weapon/reagent_containers/glass/barrel/B in at) // any storey: the storey is checked below
 				if (engines && (!(B in made) || storey_of(B) != storey_of(engine)))
 					continue
 				if (!coupled[B])

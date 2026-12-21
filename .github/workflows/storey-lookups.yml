@@ -1,0 +1,210 @@
+name: Storey lookups
+# Fails a pull request that adds tile lookups seeing every storey of a tile (locate() in T, for-in
+# over T) instead of asking about one storey (storey_locate, storey_contents). Same-repository
+# branches get a fix commit (check_storey_lookups.py fix --new) when it compiles; anything that
+# can't be pushed becomes a review, posted by raw-refs-review.yml. See docs/framework/storey-lookups.md.
+#
+# Pull request code (its tests and build script) runs only in the read-only "tests" and "compile"
+# jobs. The scan, the fix and the push use the base branch's tool on an untouched checkout, and the
+# push applies only the diff the fixer wrote. A manual run checks a branch against its own baseline
+# and fixes nothing.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '**.dm'
+      - '**.dme'
+      - 'tools/storeys/**'
+      - 'tools/refs/check_refs.py'
+      - 'tools/refs/ci_review.py'
+      - '.github/workflows/storey-lookups.yml'
+permissions:
+  contents: read
+concurrency:
+  group: storey-lookups-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  PR: ${{ github.event.pull_request.number }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+  HEAD_REF: ${{ github.event.pull_request.head.ref }}
+  SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+jobs:
+  tests:
+    if: github.repository == 'Civ13/Civ13'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - name: Storey lookup tool tests
+        run: |
+          python3 -B tools/storeys/test_check_storey_lookups.py
+          python3 -B tools/refs/test_ci_review.py
+
+  check:
+    if: github.repository == 'Civ13/Civ13'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      found: ${{ steps.check.outputs.found }}
+      changed: ${{ steps.fix.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check for new storey-blind lookups
+        id: check
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT="$RUNNER_TEMP/storey-lookups"
+          mkdir -p "$OUT/tool"
+          # The base branch's tools, settings and baseline decide; the pull request can't loosen them.
+          if ! git cat-file -e "$BASE_SHA:tools/storeys/check_storey_lookups.py" 2>/dev/null; then
+            echo "::notice::The base branch has no storey lookup check yet; it applies once the tool is on the base branch."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for f in refs/check_refs.py refs/ci_review.py storeys/check_storey_lookups.py storeys/storeys.json storeys/storey-baseline.json; do
+            git show "$BASE_SHA:tools/$f" > "$OUT/tool/${f#*/}" || { echo "::error::the base branch has no tools/$f"; exit 1; }
+          done
+          set +e
+          python3 -I "$OUT/tool/check_storey_lookups.py" check --dme civ13.dme --config "$OUT/tool/storeys.json" \
+            --baseline tools/storeys/storey-baseline.json --allowed-baseline "$OUT/tool/storey-baseline.json" --json > "$OUT/check.json"
+          status=$?
+          set -e
+          python3 -I "$OUT/tool/check_storey_lookups.py" check --dme civ13.dme --config "$OUT/tool/storeys.json" \
+            --baseline tools/storeys/storey-baseline.json --allowed-baseline "$OUT/tool/storey-baseline.json" || true
+          echo "found=$([ "$status" = 0 ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+      - name: Fail a manual run with storey-blind lookups
+        if: steps.check.outputs.found == 'true' && github.event_name != 'pull_request'
+        run: exit 1
+      - name: Fix them
+        id: fix
+        if: steps.check.outputs.found == 'true' && github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/storey-lookups"
+          # Lookups in procs with no storey of their own are listed under manual.
+          python3 -I "$OUT/tool/check_storey_lookups.py" fix --new --dme civ13.dme --config "$OUT/tool/storeys.json" \
+            --baseline tools/storeys/storey-baseline.json --allowed-baseline "$OUT/tool/storey-baseline.json" --json > "$OUT/fix.json"
+          cat "$OUT/fix.json"
+          git diff --binary > "$OUT/fix.patch"
+          git diff -U0 > "$OUT/fix.diff"
+          if [ -s "$OUT/fix.patch" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.check.outputs.found == 'true' && github.event_name == 'pull_request'
+        with:
+          name: storey-lookups-fix
+          path: ${{ runner.temp }}/storey-lookups
+          retention-days: 3
+
+  compile:
+    needs: check
+    if: needs.check.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: storey-lookups-fix
+          path: ${{ runner.temp }}/storey-lookups
+      - name: Apply the fix
+        run: git apply "$RUNNER_TEMP/storey-lookups/fix.patch"
+      - name: Compile the fixed tree
+        env:
+          BYOND_ARCHIVE_SOURCE: community-mirror
+        run: bash ./scripts/travis_pre_byond.sh
+
+  push:
+    needs: [check, compile]
+    if: needs.compile.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # pushes the fix commit to same-repository branches; forks never get here
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: storey-lookups-fix
+          path: ${{ runner.temp }}/storey-lookups
+      - name: Push the fix commit
+        id: push
+        shell: bash
+        env:
+          # Pushes made with the workflow token don't start new runs; REFS_FIX_TOKEN (optional) does.
+          PUSH_TOKEN: ${{ secrets.REFS_FIX_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/storey-lookups"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Exactly the fixer's diff, and only the files it says it changed.
+          git -c core.hooksPath=/dev/null apply --index "$OUT/fix.patch"
+          python3 -I - "$OUT/fix.json" <<'PY'
+          import json, subprocess, sys
+          listed = set(json.load(open(sys.argv[1]))['files'])
+          staged = set(subprocess.run(['git', 'diff', '--cached', '--name-only', '-z'], capture_output=True, check=True, text=True).stdout.split('\0')) - {''}
+          if not staged or not staged <= listed:
+              sys.exit(f'staged files {sorted(staged)} are not the fixer files {sorted(listed)}')
+          PY
+          git -c core.hooksPath=/dev/null commit -q -m 'Ask about one storey in new tile lookups' -m 'Made by check_storey_lookups.py fix --new (storey lookups check).'
+          if git -c core.hooksPath=/dev/null push "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${HEAD_REF}"; then
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+  report:
+    needs: [check, compile, push]
+    if: always() && needs.check.outputs.found == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: storey-lookups-fix
+          path: ${{ runner.temp }}/storey-lookups
+      - name: Write the review report
+        shell: bash
+        env:
+          PUSHED: ${{ needs.push.outputs.sha }}
+          CHANGED: ${{ needs.check.outputs.changed }}
+          COMPILE: ${{ needs.compile.result }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/storey-lookups"
+          if [ "$SAME_REPO" != 'true' ]; then reason='this pull request comes from a fork, so the check cannot push to it'
+          elif [ "$CHANGED" != 'true' ]; then reason='the tool could not rewrite these by itself'
+          elif [ "$COMPILE" != 'success' ]; then reason='the fixed code did not compile'
+          else reason='the push to this branch was refused'; fi
+          # The base branch's ci_review.py, read as data from the fix job's artifact.
+          python3 -I "$OUT/tool/ci_review.py" report --check "$OUT/check.json" --fix "$OUT/fix.json" --diff "$OUT/fix.diff" \
+            --pr "$PR" --head "$HEAD_SHA" ${PUSHED:+--pushed "$PUSHED"} --not-pushed-reason "$reason" --kind storeys --out "$OUT/report.json"
+          if [ -n "$PUSHED" ]; then
+            echo "::error::New storey-blind lookups found; fixed in $PUSHED, pushed to $HEAD_REF."
+          else
+            echo "::error::New storey-blind lookups found and not fixed ($reason); a review lists them."
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: storey-lookups-review
+          path: ${{ runner.temp }}/storey-lookups/report.json
+          retention-days: 3
+      - name: Fail on new storey-blind lookups
+        run: exit 1

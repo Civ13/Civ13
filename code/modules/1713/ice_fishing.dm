@@ -27,7 +27,7 @@
 	if (H.a_intent == I_HARM)
 		ice_break(T, W, H) // harm intent breaks the whole tile (ice_breaking.dm)
 		return null
-	if (locate(/obj/structure/ice_hole) in T)
+	if (storey_locate_at(/obj/structure/ice_hole, T, 0))
 		to_chat(H, SPAN_WARNING("There is already a hole here."))
 		return null
 	if (T.iscovered())
@@ -37,7 +37,7 @@
 	playsound(T, 'sound/effects/pickaxe.ogg', 60, TRUE)
 	if (!do_after(H, ice_hole_tool_delay(W), T) || QDELETED(W) || W.loc != H)
 		return null
-	if (!istype(T, /turf/floor/beach/water/ice) || (locate(/obj/structure/ice_hole) in T))
+	if (!istype(T, /turf/floor/beach/water/ice) || (storey_locate_at(/obj/structure/ice_hole, T, 0)))
 		return null
 	if (T.iscovered())
 		to_chat(H, SPAN_WARNING("Something was built over the ice while you were cutting."))

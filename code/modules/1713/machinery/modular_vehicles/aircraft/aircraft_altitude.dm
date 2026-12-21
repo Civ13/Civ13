@@ -49,7 +49,7 @@
 	. = balloon_cable_height(G)
 	if (.)
 		return
-	for (var/obj/O in G)
+	for (var/obj/O in G) // any storey: the storey is checked below
 		// What flies over it is not standing on it (aircraft_surface_flight.dm), nor is what stands on a storey under it.
 		if (!O.density || O.aloft_in || O.storey_fitting < 0)
 			continue
@@ -74,7 +74,7 @@
 		return "the ground"
 	if (G.density)
 		return istype(G, /turf/wall/rockwall) ? "the hillside" : "\the [G]"
-	for (var/obj/O in G)
+	for (var/obj/O in G) // any storey: the storey is checked below
 		if (O.density && !O.aloft_in && O.storey_fitting >= 0 && (istype(O, /obj/structure) || istype(O, /obj/covers)))
 			return "\the [O]"
 	return "the hillside"

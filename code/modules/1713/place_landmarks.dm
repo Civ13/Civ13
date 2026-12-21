@@ -159,7 +159,7 @@ var/global/list/place_landmark_reach = null
 /proc/place_landmark_at(turf/T, storey = 0)
 	if (!isturf(T))
 		return null
-	for (var/obj/structure/place_landmark/L in T)
+	for (var/obj/structure/place_landmark/L in T) // any storey: the storey is checked below
 		if (!QDELETED(L) && L.storey_fitting == storey)
 			return L
 

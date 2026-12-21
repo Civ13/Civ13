@@ -24,7 +24,7 @@
 /obj/structure/grille/New()
 	..()
 	intact_icon_state = icon_state
-	for (var/obj/structure/wild/W in get_turf(src))
+	for (var/obj/structure/wild/W in storey_contents(get_turf(src), src))
 		qdel(W)
 	if (fence_join_style)
 		update_icon()

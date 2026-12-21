@@ -172,7 +172,7 @@
 
 /// Returns TRUE when nothing aboard craft C stands dense on her deck tile D, so a diver passes between it and the water.
 /proc/sea_wreck_way_open(datum/craft/C, turf/D)
-	for (var/atom/movable/O in D)
+	for (var/atom/movable/O in D) // any storey: the storey is checked below
 		if (O.loc == D && O.density && !ismob(O) && O.aloft_in == C)
 			return FALSE
 	return TRUE

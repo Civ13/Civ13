@@ -182,7 +182,7 @@ var/list/conveyor_switch_registry = null
 	operable = 0
 	update()
 
-	var/obj/machinery/conveyor/C = locate() in get_step(src, dir)
+	var/obj/machinery/conveyor/C = storey_locate(/obj/machinery/conveyor, get_step(src, dir), src)
 	if(C)
 		C.set_operable(dir, id, 0)
 
@@ -201,7 +201,7 @@ var/list/conveyor_switch_registry = null
 	operable = op
 
 	update()
-	var/obj/machinery/conveyor/C = locate() in get_step(src, stepdir)
+	var/obj/machinery/conveyor/C = storey_locate(/obj/machinery/conveyor, get_step(src, stepdir), src)
 	if(C)
 		C.set_operable(stepdir, id, op)
 
@@ -378,7 +378,7 @@ var/list/conveyor_switch_registry = null
 	var/cdir = get_dir(T, user)
 	if(!(cdir in cardinal) || T == user.loc)
 		return
-	for(var/obj/machinery/conveyor/CB in T)
+	for(var/obj/machinery/conveyor/CB in storey_contents(T, src))
 		if(CB.dir == cdir || CB.dir == turn(cdir,180))
 			return
 		cdir |= CB.dir

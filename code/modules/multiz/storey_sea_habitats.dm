@@ -85,7 +85,7 @@
 /proc/habitat_storey_hatch_at(turf/T, storey)
 	if (!T)
 		return null
-	for (var/obj/structure/simple_door/habitat_hatch/H in T)
+	for (var/obj/structure/simple_door/habitat_hatch/H in T) // any storey: the storey is checked below
 		if (!QDELETED(H) && H.storey_fitting == storey)
 			return H
 	return null
@@ -94,7 +94,7 @@
 /proc/habitat_storey_core_on(turf/T, storey)
 	if (!T)
 		return null
-	for (var/obj/structure/habitat_core/C in T)
+	for (var/obj/structure/habitat_core/C in T) // any storey: the storey is checked below
 		if (!QDELETED(C) && C.storey_fitting == storey)
 			return C
 	return null
@@ -360,7 +360,7 @@
 			before[A] = TRUE
 	seabase_fit_command(command, builder)
 	for (var/turf/T in command.interior())
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the storey is checked below
 			if (before[O] || O.storey_fitting || istype(O, /obj/structure/loft))
 				continue
 			if (istype(O, /obj/structure) || istype(O, /obj/machinery))
@@ -477,7 +477,7 @@
 	if (!habitat_storey_hatch_at(N, S))
 		return null
 	var/found = FALSE
-	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T)
+	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T) // any storey: the storey is checked below
 		if (!QDELETED(D) && D.loc == T && D.storey_fitting == storey)
 			found = TRUE
 			break
@@ -493,7 +493,7 @@
 	var/obj/structure/simple_door/habitat_hatch/H = habitat_storey_hatch_at(N, S)
 	if (!H || H.density)
 		return null
-	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T)
+	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T) // any storey: the storey is checked below
 		if (!QDELETED(D) && D.loc == T && !D.storey_fitting)
 			return D.density ? null : list(D, H)
 	return null

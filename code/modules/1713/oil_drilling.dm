@@ -57,7 +57,7 @@
 		return "The springs of this land never run dry. There is no need to drill."
 	if (land_oil_ground_class(T) <= 0)
 		return "The derrick needs open natural ground under it."
-	if ((locate(/obj/structure/oil_spring) in T) || (locate(/obj/structure/gas_works/gas_wellhead) in T))
+	if ((storey_locate_at(/obj/structure/oil_spring, T, 0)) || (storey_locate_at(/obj/structure/gas_works/gas_wellhead, T, 0)))
 		return "There is already a spring or wellhead here."
 	if (bore >= bore_needed)
 		return "The bore is finished. Take the derrick down and set it up elsewhere."

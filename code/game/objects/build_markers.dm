@@ -69,7 +69,7 @@
 		return FALSE
 	var/list/row = build_marker_kinds()[kind]
 	if (row && row["type"])
-		for (var/obj/structure/S in T)
+		for (var/obj/structure/S in T) // any storey: the storey is checked below
 			if (S.type == row["type"] && !QDELETED(S) && S.storey_fitting == storey)
 				return TRUE
 		return FALSE
@@ -77,7 +77,7 @@
 		return build_marker_built_on_storey(kind, T, storey)
 	switch (kind)
 		if ("loftstairs")
-			for (var/obj/structure/loft_stairs/S in T)
+			for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 				if (S.from_storey == 0 && !QDELETED(S))
 					return TRUE
 			return FALSE
@@ -129,19 +129,19 @@
 				if (!L.blocks && L.storey == storey && !QDELETED(L))
 					return TRUE
 		if ("stairs", "loftstairs")
-			for (var/obj/structure/loft_stairs/S in T)
+			for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 				if (S.from_storey == storey && !QDELETED(S))
 					return TRUE
 		if ("door")
-			for (var/obj/structure/simple_door/D in T)
+			for (var/obj/structure/simple_door/D in T) // any storey: the storey is checked below
 				if (D.storey_fitting == storey && !QDELETED(D))
 					return TRUE
 		if ("window")
-			for (var/obj/structure/S in T)
+			for (var/obj/structure/S in T) // any storey: the storey is checked below
 				if ((istype(S, /obj/structure/window_frame) || istype(S, /obj/structure/window)) && S.storey_fitting == storey && !QDELETED(S))
 					return TRUE
 		if ("pillar")
-			for (var/obj/structure/S in T)
+			for (var/obj/structure/S in T) // any storey: the storey is checked below
 				if ((istype(S, /obj/structure/roof_support) || istype(S, /obj/structure/mine_support)) && S.storey_fitting == storey && !QDELETED(S))
 					return TRUE
 	return FALSE
@@ -181,7 +181,7 @@
 
 /// Returns the build marker of set_id on turf T (on loft storey storey), or null when there is none.
 /proc/build_marker_at(turf/T, set_id, storey = 0)
-	for (var/obj/effect/build_marker/M in T)
+	for (var/obj/effect/build_marker/M in T) // any storey: the storey is checked below
 		if (M.set_id == set_id && M.storey == storey && !QDELETED(M))
 			return M
 	return null

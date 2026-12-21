@@ -28,14 +28,14 @@
 
 /// Returns the cable running through this storey wall, or null.
 /obj/structure/loft/proc/storey_wall_cable()
-	for (var/obj/structure/cable/C in get_turf(src))
+	for (var/obj/structure/cable/C in get_turf(src)) // any storey: the storey is checked below
 		if (!QDELETED(C) && storey_of(C) == storey)
 			return C
 	return null
 
 /// Returns the pipe running through this storey wall, or null.
 /obj/structure/loft/proc/storey_wall_pipe()
-	for (var/obj/structure/O in get_turf(src))
+	for (var/obj/structure/O in get_turf(src)) // any storey: the storey is checked below
 		if (!QDELETED(O) && building_service_pipe(O) && storey_of(O) == storey)
 			return O
 	return null
@@ -112,7 +112,7 @@
 		return
 	var/turf/from = get_turf(user)
 	var/obj/structure/P
-	for (var/obj/structure/O in from)
+	for (var/obj/structure/O in from) // any storey: the storey is checked below
 		if (!QDELETED(O) && building_service_pipe(O) && storey_of(O) == storey)
 			P = O
 			break

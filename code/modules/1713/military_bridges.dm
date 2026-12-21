@@ -76,7 +76,7 @@
 			break
 		if (locate(/obj/covers) in at)
 			return "Something already covers the water ahead."
-		for (var/atom/movable/AM in at)
+		for (var/atom/movable/AM in at) // any storey: the bridge deck spans the whole tile
 			if (AM.density || istype(AM, /obj/structure/vehicleparts) || istype(AM, /obj/structure/vehicle))
 				return "\The [AM] is in the way."
 		. += at

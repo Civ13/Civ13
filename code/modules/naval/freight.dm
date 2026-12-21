@@ -81,7 +81,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 /// Returns the destination quay of this freight contract, or null.
 /obj/craft_contract/freight/proc/destination()
 	var/turf/T = locate(dest_x, dest_y, dest_z)
-	return T ? (locate(/obj/structure/berth/quay) in T) : null
+	return T ? (locate(/obj/structure/berth/quay) in T) : null // any storey: the quay at saved coordinates
 
 // The crate: in the record while the contract is on offer, out in the world
 // once it is taken, null when it has been destroyed.
@@ -439,7 +439,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 	if (QDELETED(dest) || !dest_site || dest.loc != dest_site || !(dest in sea_harbours))
 		return FALSE
 	// The saved contract routes to the board at these coordinates.
-	return (locate(/obj/structure/berth/quay) in dest_site) == dest
+	return (locate(/obj/structure/berth/quay) in dest_site) == dest // any storey: the quay at saved coordinates
 
 /// Chooses the destination and preserves the direct offer confirmation.
 /obj/structure/berth/quay/proc/freight_offer_menu(datum/freight_board_menu/menu)

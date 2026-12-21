@@ -250,7 +250,7 @@ obj/structure/closet/crate/loottreasurechest/New()
 		return FALSE
 
 	playsound(loc, 'sound/effects/rustle1.ogg', 15, TRUE, -3)
-	for (var/obj/item/weapon/barrier/sandbag/O in get_turf(src))
+	for (var/obj/item/weapon/barrier/sandbag/O in storey_contents(get_turf(src), src))
 		O.forceMove(src)
 	update_icon()
 	opened = FALSE

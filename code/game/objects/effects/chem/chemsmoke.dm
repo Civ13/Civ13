@@ -289,7 +289,7 @@
 			chemholder.reagents.touch_turf(T)
 		for (var/turf/T in targetTurfs)
 			chemholder.reagents.touch_turf(T)
-			for (var/atom/A in T.contents)
+			for (var/atom/A in T.contents) // any storey: the storey is checked below
 				if (istype(A, /obj/effect/effect/smoke/chem) || istype(A, /mob))
 					continue
 				if (length(loft_pieces) && storey_of(A) != smoke_storey)

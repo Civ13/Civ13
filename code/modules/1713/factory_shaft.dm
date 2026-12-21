@@ -227,10 +227,10 @@
 	var/turf/T = lift_turf()
 	if (!T || T.density || istype(T, /turf/floor/broken_floor))
 		return FALSE
-	var/obj/structure/factory_belt/next = locate() in T
+	var/obj/structure/factory_belt/next = storey_locate(/obj/structure/factory_belt, T, src)
 	if (next)
 		return hand_to_belt(I, next, 0)
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents(T, src))
 		if (istype(O, /obj/item) || O.factory_accepts(I, 0) <= 0)
 			continue
 		if (O.factory_insert(I, 0) <= 0)
@@ -239,7 +239,7 @@
 			cargo[cargo.len] = null
 			factory_reset_cargo_offset(I)
 		return TRUE
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in storey_contents(T, src))
 		if (AM.density)
 			return FALSE
 	if (!factory_place_on_turf(I, T))

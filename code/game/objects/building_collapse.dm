@@ -169,7 +169,7 @@ var/global/building_collapse_running = FALSE
 	var/weight = building_debris_weight(material)
 	visible_message(SPAN_DANGER("\The [src] topples down to the level below!"))
 	if (below)
-		for (var/mob/living/human/M in below)
+		for (var/mob/living/human/M in below) // any storey: the level below, whatever storey src stood on
 			M.adjustBruteLoss(round(rand(20, 35) * weight))
 			M.Weaken(10)
 			to_chat(M, SPAN_DANGER("\The [src] comes crashing down on you!"))

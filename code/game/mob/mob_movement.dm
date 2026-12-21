@@ -527,7 +527,7 @@
 				job_master.relocate(mob)
 		return
 
-	for (var/obj/structure/noose/N in get_turf(mob))
+	for (var/obj/structure/noose/N in storey_contents(get_turf(mob), mob))
 		if (N.hanging == mob)
 			return
 
@@ -626,7 +626,7 @@
 
 	var/turf/t1 = n
 
-	if (mob_is_observer && t1 && locate(/obj/noghost) in t1)
+	if (mob_is_observer && t1 && storey_locate(/obj/noghost, t1, mob))
 		if (!mob.client.holder || !check_rights(R_MOD, user = mob))
 			mob.dir = direct
 			return
@@ -953,7 +953,7 @@
 				move_delay += 1.25 * mob.pull_drag_mult()
 				if (istype(mob.pulling, /mob/living/human))
 					var/mob/living/human/HH = mob.pulling
-					for (var/obj/structure/noose/N in get_turf(HH))
+					for (var/obj/structure/noose/N in storey_contents(get_turf(HH), HH))
 						if (N.hanging == HH)
 							mob.stop_pulling()
 
@@ -1040,7 +1040,7 @@
 						L -= mob
 						var/mob/M = L[1]
 						if (M)
-							for (var/obj/structure/noose/N in get_turf(M))
+							for (var/obj/structure/noose/N in storey_contents(get_turf(M), M))
 								if (N.hanging == M)
 									goto skipgrab
 
