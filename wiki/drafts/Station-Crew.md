@@ -36,6 +36,18 @@ Doors with a card reader open for badges that carry the right access. Your badge
 
 The station is a set of sealed rooms in open space. Each room keeps its own air. A hole to space vents the room it opens, and fire doors shut on their own when a room's pressure drops too low. Use an airlock's panel to cycle it before you go outside, and wear a pressure suit.
 
+## Power
+
+The station makes its own power on Deck 1.
+
+- At the start of a shift the solar arrays and the battery bank in Power Storage carry the station. The batteries last about 20 minutes, so start the reactor before then.
+- To start it, press **Fill core** on the reactor and draw its control rods. Steam from its generators turns the three turbines in the Turbine Hall, which give up to 600 kW together.
+- Once the turbines run, click each battery until it is set to charge.
+- The Electrical Substation steps the power up and sends it along the cables in the maintenance levels. Risers take it to a **distribution panel** on the wall of each room, which feeds the machines within five tiles that it can see.
+- When power runs short, life support is the last thing to be cut.
+- If a room goes dark, look for a burnt cable in the maintenance level above or below it. Cables under the deck floors are hidden: use wirecutters' **Trace hidden runs** to see them.
+- Auxiliary Power on Deck 1 and the backup battery rooms in the maintenance levels start switched off. Switch on a room's batteries, inverter and transformer to feed the station from it.
+
 ## Departments at work
 
 - **Engineering** runs the thorium reactor that powers the station. See [Thorium Reactor](Thorium-Reactor.md).

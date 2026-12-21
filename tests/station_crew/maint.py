@@ -93,10 +93,10 @@ BATT = Tmpl("Backup Batteries", """
 #######
 #sssss#
 #,,,,,#
-#x.m.g#
+#.xX.g#
 #.'..c#
 ###+###
-""", L={"s": "smes", "x": "converter", "m": "meter", "g": "genset"}, **M)
+""", L={"s": "smes_full", "x": "inverter", "X": "xfmr", "g": "genset"}, **M)
 
 DATA = Tmpl("Data Trunk", """
 ######

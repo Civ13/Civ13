@@ -188,7 +188,7 @@
 	var/yield = efficiency * (1 - BOILER_SCALE_PENALTY * scale / BOILER_SCALE_MAX)
 	if (condenser)
 		yield *= BOILER_CONDENSER_BONUS
-		water -= boiled * (1 - BOILER_CONDENSER_RETURN)
+		water -= boiled * (1 - condenser.water_return())
 		condenser.condense(boiled)
 	else
 		water -= boiled
@@ -406,6 +406,10 @@
 /// Hook called when a boiler condenses amount units of boiled water through this condenser.
 /obj/structure/steam_condenser/proc/condense(amount)
 	return
+
+/// Returns the share of the boiled water this condenser gives back to the boiler.
+/obj/structure/steam_condenser/proc/water_return()
+	return BOILER_CONDENSER_RETURN
 
 /// Returns TRUE when the condenser is fixed in place beside open water for cooling.
 /obj/structure/steam_condenser/proc/working()

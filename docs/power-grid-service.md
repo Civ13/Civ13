@@ -49,7 +49,8 @@ and radioisotope generators give DC. Alternators, steam and hydro turbines,
 utility wind turbines and reactor plants give AC. An engine cabled straight to
 a grid drives a dynamo unless its generator is swapped to an alternator (a
 right-click verb while it is stopped). Lithium-ion banks, interconnectors and
-vehicle shore inlets follow their grid.
+vehicle shore inlets follow their grid. When every other source on a grid of AC
+machinery stops, a lithium-ion bank keeps it at AC; on its own cable it gives DC.
 
 The kind with the most live output wins; ties go to AC. Sources of the other
 kind stay connected but idle, are not billed for fuel, and the cable, meter
@@ -79,6 +80,16 @@ comes with transmission. Cables of different tiers never join, end to end or
 over an overhead wire. Machines draw only from LV cable, or from MV cable
 through a distribution transformer, which steps it down for the machines in
 its reach; outlets and poles on MV cable feed nothing.
+
+Converters settle after every other source, and a chain of them in order from
+its input end, so power passes down solar, inverter and transformer within the
+same second. The distribution panel (`power_point/outlet/panel`, map-placed) is
+a wall outlet with its own step-down gear: it serves machines within five tiles
+and in sight straight from medium voltage.
+
+Every traversal walks the whole grid, so a long line is dear. Machines that ask
+again within a second of the last traversal are answered from its totals, both
+when they are served and when the grid has no room for them.
 
 A step-up transformer is a converter (98%, 500 kW) whose two sides carry AC at
 different tiers: LV in, MV out as built; Alt-click while it is off to step

@@ -197,6 +197,13 @@ P = {
     "ctl": S + "transformer", "gridpanel": S + "grid_panel", "synchro": S + "synchroscope", "meter": S + "power_meter",
     "boiler": _n(S + "steam_boiler/supercritical", "steam generator"), "condenser": S + "steam_condenser",
     "vessel": S + "reactor_core/molten_salt{prefuel = 6}",
+    # The live plant (wiring.py): steam generators full of water, turbines and converters switched on, charged batteries.
+    "steamgen": S + "steam_boiler/steam_generator{water = 1500}", "turbine_on": S + "civ_generator/steam_turbine{enabled = 1}",
+    "sealcond": S + "steam_condenser/sealed", "steampipe": S + "fluid_pipe", "steamdrum": _n(S + "station_prop/tank", "steam drum"),
+    "smes_full": S + "battery/lithium_ion{anchored = 1; stored_energy = 48000}", "smes_live": S + 'battery/lithium_ion{anchored = 1; stored_energy = 48000; starts_live = 1}', "inverter_on": S + "civ_generator/power_converter/inverter{enabled = 1}",
+    "xfmr_on": S + "civ_generator/power_converter/transformer{enabled = 1}", "solarctl": S + "civ_generator/solar{enabled = 1}",
+    "solarprop": S + "station_prop/solar_panel", "dpanel": S + "power_point/outlet/panel/secured",
+    "riser": I + "connector/riser/secured", "riser_h": I + "connector/riser/secured{alpha = 0; mouse_opacity = 0}",
     "rcore": _n(S + "reactor_core/research", "reactor head"), "pool": S + "spent_fuel_pool",
     "cascade": S + "centrifuge_cascade", "fuelproc": S + "reactor_fuel_processor", "fuelbench": S + "fuel_fabrication_bench",
     "hwplant": _n(S + "heavy_water_plant", "salt purification column"), "convplant": _n(S + "conversion_plant", "fluorination plant"),
@@ -205,7 +212,7 @@ P = {
     "draintank": _n(S + "station_prop/tank", "fuel salt drain tank"),
     "o2tank": _n(S + "fluid_tank", "oxygen tank"), "n2tank": _n(S + "fluid_tank/plain", "nitrogen tank"),
     "watertank": _n(S + "fluid_tank/plain", "water tank"), "airtank": _n(S + "fluid_tank", "air mix tank"),
-    "waterpump": _n(S + "props/engineprops/waterpump", "coolant pump skid"), "fueltank": _n(S + "props/fueltank", "bulk tank"),
+    "waterpump": S + 'props/engineprops/waterpump{name = "coolant pump skid"; bound_x = 0}', "fueltank": _n(S + "props/fueltank", "bulk tank"),
     "pump": S + "fluid_pump", "fan": S + "coolingfan", "airfilter": S + "air_filter", "duct": S + "hvac_duct",
     "ahu": S + "hvac_unit/air_handler", "furnace": S + "hvac_unit/furnace", "splitac": _n(S + "split_outdoor_unit", "chiller unit"),
     "ventduct": S + "station_prop/vent_duct", "ballast": _n(S + "station_prop/valve", "manifold valve"),
@@ -297,6 +304,10 @@ P = {
     "fireext": I + "weapon/reagent_containers/glass/fire_extinguisher", "box": I + "weapon/storage/box",
     "donuts": I + "weapon/storage/fancy/donut_box", "plate": I + "kitchen/plate", "bowl": I + "kitchen/snack_bowl", "tray_i": I + "trash/tray",
 }
+# When the grid is short, the air plant is the last to be cut (a power meter's priority setting).
+for _key, _path in P.items():
+    if _path.startswith(S + "life_support"):
+        P[_key] = _path[:-1] + "; grid_power_priority = 1}" if _path.endswith("}") else _path + "{grid_power_priority = 1}"
 
 # Palette entries a person can walk through (everything else blocks a tile in the reachability check).
 WALKABLE = {
@@ -376,6 +387,7 @@ class Level:
         self.shell, self.mounts = {}, {}
         self.rooms, self.notes, self.airlocks, self.warnings = [], [], [], []
         self.halls, self.seeds, self.out, self.soft = [], [], {}, set()
+        self.cable_run = set()
         self.vend_i = self.item_i = 0
         self.structure = f"{short} - Hull and structure"
 
@@ -1026,7 +1038,7 @@ def dress_tunnels(L):
                     if d in (1, 8):
                         L.objs[c].append((pipes[hi % len(pipes)], along))
                     else:
-                        L.objs[c].append(("cable" if along == 4 else "cable_v", None))
+                        L.cable_run.add(c)  # wiring.py lays the station's trunk line along this wall
                     dx, dy = n4[d]
                     across = (x - dx, y - dy)
                     pos = x if along == 4 else y
@@ -1043,7 +1055,7 @@ def dress_tunnels(L):
                     L.objs[c].append(("cobweb", None))
 
 
-def outrigger(L, x, up=True, length=8, wing="solar", span=3):
+def outrigger(L, x, up=True, length=8, wing="solarprop", span=3):
     """A truss mast off the hull at column x, carrying panels on both sides (solar arrays, radiators)."""
     ys = [y for y in range(1, H + 1) if L.kind.get((x, y)) is not None]
     y0, step = (max(ys), 1) if up else (min(ys), -1)
