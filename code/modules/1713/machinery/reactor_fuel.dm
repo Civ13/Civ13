@@ -14,6 +14,9 @@
 #define DEBRIS_DOSE 20
 #define MILL_ORE_PER_CAKE 5
 #define FAB_CAKE_PER_SLUG 2
+#define FAB_ENRICHED_PER_FUEL_SALT 4 // measures of enriched uranium dissolved into one fuel salt canister
+#define FAB_SALT_PER_CANISTER 30 // units of each salt one canister takes
+#define FAB_SALT_POT 120 // units each salt pot holds
 #define POOL_SLOTS 12
 
 /// Returns TRUE when A sits inside something that shields its radiation: a lead safe, dry cask or fuel pool.
@@ -192,7 +195,7 @@
 
 /obj/structure/fuel_fabrication_bench
 	name = "fuel fabrication bench"
-	desc = "A glovebox, a small press and a canning jig. Press yellowcake into natural uranium fuel and seal it in its can: a slug for a graphite pile, a finned element for a gas-cooled reactor, or a bundle for a heavy water reactor."
+	desc = "A glovebox, a small press and a canning jig. Press yellowcake into natural uranium fuel and seal it in its can: a slug for a graphite pile, a finned element for a gas-cooled reactor, or a bundle for a heavy water reactor. Its salt pots take FLiBe and thorium fluoride poured from a beaker, to can molten-salt reactor fuel."
 	icon = 'icons/obj/reactors.dmi'
 	icon_state = "fuel_bench"
 	anchored = TRUE
@@ -202,13 +205,16 @@
 	not_disassemblable = FALSE
 	var/cake = 0
 	var/enriched = 0 // measures of enriched uranium oxide
+	// Units of fluoride salt poured into the salt pots, for molten-salt fuel (reactor_salts.dm).
+	var/list/salts = null
 	var/product = /obj/item/reactor_fuel_element/natural_slug
 	var/tmp/working = FALSE
 
 /obj/structure/fuel_fabrication_bench/persistence_runtime_var(key)
 	return key == "working" || ..()
 
-/// Returns what the bench makes: fuel path -> list(measures of feed, sheets it cans in, sheet text, label, TRUE when the feed is enriched uranium rather than yellowcake).
+/// Returns what the bench makes: fuel path -> list(measures of feed, sheets it cans in, sheet text, label, TRUE when the feed is enriched uranium rather than yellowcake,
+/// salt id = units from the salt pots, or null).
 /obj/structure/fuel_fabrication_bench/proc/products()
 	return list(
 		/obj/item/reactor_fuel_element/natural_slug = list(FAB_CAKE_PER_SLUG, list(/obj/item/stack/material/aluminium, /obj/item/stack/material/steel), "aluminium or steel", "natural uranium slug"),
@@ -216,7 +222,35 @@
 		/obj/item/reactor_fuel_element/candu = list(4, list(/obj/item/stack/material/steel), "steel", "heavy water reactor fuel bundle"),
 		/obj/item/reactor_fuel_element/light_water = list(3, list(/obj/item/stack/material/steel), "steel", "light water reactor fuel assembly", TRUE),
 		/obj/item/reactor_fuel_element/research = list(1, list(/obj/item/stack/material/steel), "steel", "research reactor fuel element", TRUE),
-		/obj/item/reactor_fuel_element/sealed_core = list(8, list(/obj/item/stack/material/steel), "steel", "sealed reactor core", TRUE))
+		/obj/item/reactor_fuel_element/sealed_core = list(8, list(/obj/item/stack/material/steel), "steel", "sealed reactor core", TRUE),
+		/obj/item/reactor_fuel_element/fuel_salt = list(FAB_ENRICHED_PER_FUEL_SALT, list(/obj/item/stack/material/steel), "steel", "fuel salt canister", TRUE, list("flibe" = FAB_SALT_PER_CANISTER)),
+		/obj/item/thorium_salt = list(0, list(/obj/item/stack/material/steel), "steel", "thorium salt canister", FALSE, list("flibe" = FAB_SALT_PER_CANISTER, "thorium_fluoride" = FAB_SALT_PER_CANISTER)))
+
+/// Returns the salt units the current product takes: id = units, or null.
+/obj/structure/fuel_fabrication_bench/proc/salts_needed()
+	var/list/entry = products()[product]
+	return (entry && entry.len >= 6) ? entry[6] : null
+
+/// Returns what salt the current product still lacks, in words, or null when the pots hold enough.
+/obj/structure/fuel_fabrication_bench/proc/salts_missing()
+	var/list/need = salts_needed()
+	if (!need)
+		return null
+	var/list/short = list()
+	for (var/id in need)
+		var/held = salts ? (salts[id] || 0) : 0
+		if (held < need[id])
+			short += "[need[id] - held] more units of [fab_salt_name(id)]"
+	return short.len ? english_list(short) : null
+
+/// Returns the name of salt id as the bench reads it.
+/proc/fab_salt_name(id)
+	switch (id)
+		if ("flibe")
+			return "FLiBe salt"
+		if ("thorium_fluoride")
+			return "thorium fluoride"
+	return id
 
 /// Returns TRUE when the current product is made from enriched uranium.
 /obj/structure/fuel_fabrication_bench/proc/uses_enriched()
@@ -245,7 +279,20 @@
 	var/list/entry = products()[product]
 	if (!entry)
 		return
-	to_chat(user, SPAN_NOTICE("It holds [cake] bag\s of yellowcake and [enriched] measure\s of enriched uranium. It is set to make a [entry[4]]: [entry[1]] [uses_enriched() ? "measures of enriched uranium" : "bags of yellowcake"] and a sheet of [entry[3]] for its can."))
+	to_chat(user, SPAN_NOTICE("It holds [cake] bag\s of yellowcake and [enriched] measure\s of enriched uranium."))
+	if (salts && salts.len)
+		var/list/held = list()
+		for (var/id in salts)
+			held += "[salts[id]] units of [fab_salt_name(id)]"
+		to_chat(user, SPAN_NOTICE("Its salt pots hold [english_list(held)]."))
+	var/list/parts = list()
+	if (entry[1])
+		parts += "[entry[1]] [uses_enriched() ? "measures of enriched uranium" : "bags of yellowcake"]"
+	var/list/need = salts_needed()
+	for (var/id in need)
+		parts += "[need[id]] units of [fab_salt_name(id)]"
+	parts += "a sheet of [entry[3]] for its can"
+	to_chat(user, SPAN_NOTICE("It is set to make a [entry[4]]: [english_list(parts)]."))
 
 /obj/structure/fuel_fabrication_bench/verb/choose_fuel()
 	set name = "Choose Fuel"
@@ -261,8 +308,39 @@
 	var/choice = player_input(L, "Which fuel should the bench make?", "Fuel fabrication", null, "anything", names, TRUE)
 	if (!choice || L.incapacitated() || !within_reach(L, src))
 		return
+	var/node_id = get_recipe_node_req("[names[choice]]")
+	if (node_id && ishuman(L) && !crafting_node_allowed_or_warn(L, node_id))
+		return
 	set_product(names[choice])
 	to_chat(L, SPAN_NOTICE("You set up the jigs for a [choice]."))
+
+/// Pours the FLiBe and thorium fluoride in container W into the salt pots. Returns the units poured.
+/obj/structure/fuel_fabrication_bench/proc/pour_salts(obj/item/W, mob/user)
+	var/poured = 0
+	for (var/id in list("flibe", "thorium_fluoride"))
+		var/held = salts ? (salts[id] || 0) : 0
+		var/take = min(W.reagents.get_reagent_amount(id), FAB_SALT_POT - held)
+		if (take <= 0)
+			continue
+		W.reagents.remove_reagent(id, take)
+		LAZYINITLIST(salts)
+		salts[id] = held + take
+		poured += take
+		if (user)
+			to_chat(user, SPAN_NOTICE("You pour [round(take, 0.1)] units of [fab_salt_name(id)] into the salt pot."))
+	return poured
+
+/// Uses up the feed and salt for made and leaves it on the bench's tile. Returns the new item.
+/obj/structure/fuel_fabrication_bench/proc/press(made)
+	var/need = cake_needed()
+	if (uses_enriched())
+		enriched -= need
+	else
+		cake -= need
+	var/list/salt_need = salts_needed()
+	for (var/id in salt_need)
+		salts[id] -= salt_need[id]
+	return new made(get_turf(src))
 
 /obj/structure/fuel_fabrication_bench/attackby(obj/item/W, mob/user)
 	if (is_tool(W, TOOL_WRENCH))
@@ -286,6 +364,10 @@
 		enriched += take
 		to_chat(user, SPAN_NOTICE("You load [take] measure\s of enriched uranium into the glovebox."))
 		return
+	if (istype(W, /obj/item/weapon/reagent_containers/glass) && W.reagents)
+		if (!pour_salts(W, user))
+			return ..()
+		return
 	if (istype(W, /obj/item/stack/material))
 		var/list/entry = products()[product]
 		var/fits = FALSE
@@ -305,14 +387,14 @@
 		if (feed_held() < need)
 			to_chat(user, SPAN_WARNING("Load [need] [rich ? "measures of enriched uranium" : "bags of yellowcake"] first."))
 			return
+		var/short = salts_missing()
+		if (short)
+			to_chat(user, SPAN_WARNING("Pour in [short] first."))
+			return
 		working = TRUE
 		var/made = product
-		if (do_after(user, 80, src) && product == made && feed_held() >= need && M.use(1))
-			if (rich)
-				enriched -= need
-			else
-				cake -= need
-			new made(get_turf(src))
+		if (do_after(user, 80, src) && product == made && feed_held() >= need && !salts_missing() && M.use(1))
+			press(made)
 			to_chat(user, SPAN_NOTICE("You press and can a [entry[4]]."))
 		working = FALSE
 		return
@@ -507,4 +589,7 @@
 #undef DEBRIS_DOSE
 #undef MILL_ORE_PER_CAKE
 #undef FAB_CAKE_PER_SLUG
+#undef FAB_ENRICHED_PER_FUEL_SALT
+#undef FAB_SALT_PER_CANISTER
+#undef FAB_SALT_POT
 #undef POOL_SLOTS
