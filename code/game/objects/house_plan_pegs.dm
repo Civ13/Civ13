@@ -27,7 +27,7 @@
 	var/peg_z = 0
 
 /// What a tile asks a builder for, as build marker wants: the piece first
-/// (the tag shows it), then the floor, then the roof. On a stack of lofts the
+/// (the tag shows it), then the floor, then the roof, then the furniture. On a stack of lofts the
 /// loft floor is asked for on the loft (from the roofing drawn under it) and
 /// the real roof on the room at the bottom (from the roofing drawn on top).
 /datum/house_plan/proc/tile_wants(s, x, y)
@@ -48,6 +48,7 @@
 	if (loft)
 		if (has_roof(s - 1, x, y))
 			. += "loftfloor=loft floor"
+		. += furniture_wants(s, x, y)
 		return
 	key = floor_key(s, x, y)
 	if (key && !house_plan_floors()[key]["cellar"])
@@ -57,6 +58,12 @@
 	key = s ? roof_key(stack_top(s), x, y) : null
 	if (key)
 		. += "roof=[house_plan_roofs()[key]["name"]]"
+	. += furniture_wants(s, x, y)
+
+/// The furniture want of a tile, in a list, or an empty one.
+/datum/house_plan/proc/furniture_wants(s, x, y)
+	var/key = furniture_key(s, x, y)
+	return key ? list("furniture_[key]=[house_plan_furniture()[key]["name"]]") : list()
 
 /// The level storey s of a house whose ground floor is on ground_z stands on,
 /// or 0 when no such level has been built yet.

@@ -589,8 +589,8 @@ var/global/list/air_crossing_planes = list()
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
 		if (F.axis != A)
 			continue
-		for (var/obj/structure/bed/chair/C in get_turf(F)) // any storey: the vehicle frame carries its whole tile
-			if (C.buckled_mob || istype(C, /obj/structure/bed/chair/drivers))
+		for (var/obj/structure/bed/chair/C in get_turf(F)) // any storey: vehicle_ground_leaves() checks the storey
+			if (C.buckled_mob || vehicle_ground_leaves(C, get_turf(F), A) || istype(C, /obj/structure/bed/chair/drivers))
 				continue
 			if (!best || get_dist(H, C) < get_dist(H, best))
 				best = C

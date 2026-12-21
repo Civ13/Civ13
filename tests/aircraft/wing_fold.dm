@@ -34,6 +34,11 @@
 	aircraft_check(findtext(why, "box") && J.is_stowed() && T.frames().len == 20, "wing fold: a box on the wing keeps it spread ([why])")
 	qdel(box)
 
+	// A hangar's upper floor over the wing is not on it.
+	var/obj/structure/loft/upper = new /obj/structure/loft(locate(15, 12, 1))
+	aircraft_check(isnull(J.move_refusal(T, "folded")), "wing fold: a hangar's upper floor over the wing doesn't keep it spread ([J.move_refusal(T, "folded")])")
+	qdel(upper)
+
 	// Folded: the outer column stands loose over the wing root's column, the gear moves in.
 	var/obj/structure/vehicleparts/frame/corner = vehicle_joint_frame_at(T, locate(15, 10, 1))
 	var/obj/structure/vehicleparts/movement/gear = corner ? corner.mwheel : null

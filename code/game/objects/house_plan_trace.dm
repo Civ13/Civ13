@@ -45,7 +45,7 @@
 		if (C.wall)
 			var/tier = C.building_support_tier() - building_brace_tier_bonus(C)
 			return tier >= BUILDING_TIER_CONCRETE ? "C" : (tier >= BUILDING_TIER_CLAY ? "S" : "T")
-	for (var/obj/structure/multiz/ladder/L in T)
+	for (var/obj/structure/multiz/ladder/L in T) // any storey: a ladder holds the whole tile
 		return "H"
 	return null
 
@@ -73,6 +73,13 @@
 		if (istype(R, /obj/roof/thatch))
 			return "t"
 		return "w"
+	return null
+
+/// The plan key of the furniture on storey storey of T, or null.
+/proc/house_trace_furniture(turf/T, storey = 0)
+	for (var/key in house_plan_furniture())
+		if (house_plan_furnished(key, T, storey))
+			return key
 	return null
 
 /// Whether a dug-out tile of the cave level lies on T.
@@ -133,9 +140,10 @@
 				piece = null
 			if (!floor)
 				floor = "d"
-		if (!piece && !floor && !roof)
+		var/furniture = piece ? null : house_trace_furniture(T)
+		if (!piece && !floor && !roof && !furniture)
 			continue
-		if (D.set_cell(s, x, y, floor, piece, roof))
+		if (D.set_cell(s, x, y, floor, piece, roof, furniture))
 			.++
 
 /// Draws loft storey storey that the tracer H stands on as storey s of plan D
@@ -166,7 +174,7 @@
 			continue
 		if (boards)
 			D.set_roof(s - 1, x, y, "w")
-		if (D.set_cell(s, x, y, null, piece, roof))
+		if (D.set_cell(s, x, y, null, piece, roof, piece || !boards ? null : house_trace_furniture(T, storey)))
 			.++
 
 /// "Trace the building around me" on a blank sheet, or "Trace the storey I
