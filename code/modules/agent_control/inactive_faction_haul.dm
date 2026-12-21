@@ -14,7 +14,7 @@
 	var/list/faction_haul_failed
 
 /datum/agent_character/inactive_slot/proc/clear_faction_haul()
-	faction_haul_item = null
+	SET_WEAK(faction_haul_item, null)
 	faction_haul_order = null
 	faction_haul_path = null
 
@@ -23,7 +23,7 @@
 	if (!away_goods_loose(I) || I.z != body.z || I.nodrop || I.nodrop_special_check() || I.extraction_surface_source || I.magic_repo_id || I.woodwork_owner || away_player_near(I.loc))
 		return FALSE
 	for (var/mob/living/human/H in human_mob_list)
-		if (H.away_worker?.load == I)
+		if (H.away_worker?.haul_load == I)
 			return FALSE
 	return TRUE
 
@@ -82,7 +82,7 @@
 			if (dist >= best || (faction_haul_failed && faction_haul_failed["\ref[I]"]) || !faction_stockpile_takes(row["kind"], I) || !faction_haul_loose(I))
 				continue
 			best = dist
-			faction_haul_item = I
+			SET_WEAK(faction_haul_item, I)
 			faction_haul_order = O.order_id
 	if (!faction_haul_item)
 		return FALSE
