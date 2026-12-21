@@ -70,11 +70,16 @@
 
 	var/datum/station_shift/S = station_shift_start()
 	sh_check(S.alert == "green" && S.shuttle == "idle", "a shift starts on green with the shuttle away")
+	sh_check(S.ferry == "docked" && S.ferry_seconds() == 180, "a shift starts with the station shuttle docked for three minutes")
+	deltimer(S.ferry_timer)
+	sh_check(!S.ferry_departs() && S.ferry == "away" && S.ferry_seconds() == 120, "the station shuttle leaves and comes back in two minutes")
 	sh_check(S.set_alert("blue", "Captain Vale") && S.alert == "blue" && !S.set_alert("blue") && !S.set_alert("purple"), "alert levels change once and only to known levels")
 
 	sh_check(!S.call_shuttle("Captain Vale") && S.shuttle == "called" && S.arrive_at - world.time == 6000, "a called shuttle takes ten minutes")
+	sh_check(S.ferry == "held" && !S.ferry_docks(), "calling the escape shuttle holds the station shuttle")
 	sh_check(S.call_shuttle("Captain Vale"), "a shuttle on its way cannot be called again")
 	sh_check(!S.recall_shuttle("Captain Vale") && S.shuttle == "idle", "a head can recall it early")
+	sh_check(S.ferry == "away" && S.ferry_seconds() == 120, "a recall sends the station shuttle back on its trips")
 	S.set_alert("red")
 	S.call_shuttle("Captain Vale")
 	sh_check(S.arrive_at - world.time == 3000, "on red alert it takes five minutes")
@@ -117,17 +122,18 @@
 	O.owner = cook
 	var/datum/objective/escape/O2 = new
 	O2.owner = medic
-	sh_check(!D.escape_dock_refuses(on_board) && D.escape_dock_refuses(outside), "from inside the dock the doors let newcomers out; from outside they stay shut")
-	// Everyone joined a while ago, except the newcomer who just stepped off the shuttle.
+	sh_check(D.escape_dock_refuses(on_board) && D.escape_dock_refuses(outside), "the hatches stay sealed for those inside and outside alike")
+	// Everyone joined a while ago, except the newcomer who joined after the shuttle docked.
 	for (var/datum/crew_member/CM in R.members)
 		CM.joined_at -= 10000
+	sh_check(S.shuttle_arrives() && S.shuttle == "docked" && !D.escape_dock_refuses(null), "the docked shuttle unlocks the dock doors")
+	S.docked_at -= 5000
 	var/datum/mind/newcomer = sh_person("Newcomer Fay", 6)
 	R.join(newcomer, "service", FALSE)
 	var/mob/living/human/shift_tester/fresh = new(locate(7, 7, 1))
 	fresh.mind = newcomer
 	newcomer.current = fresh
 	human_mob_list |= fresh
-	sh_check(S.shuttle_arrives() && S.shuttle == "docked" && !D.escape_dock_refuses(null), "the docked shuttle unlocks the dock doors")
 	for (var/i in 1 to 50)
 		if (!D.isSwitchingStates)
 			break
@@ -140,7 +146,7 @@
 		sleep(1)
 	sh_check(D.density && !D.isSwitchingStates, "the departing shuttle shuts the dock doors")
 	sh_check((cook in S.escaped) && !(tech in S.escaped) && !(medic in S.escaped), "the living inside the dock escape, the dead and those outside do not")
-	sh_check(!(newcomer in S.escaped), "a newcomer still stepping off the shuttle does not leave with it")
+	sh_check(!(newcomer in S.escaped), "a newcomer who joined after the shuttle docked does not leave with it")
 	sh_check(station_crew_fate(cook, S) == "escaped" && station_crew_fate(medic, S) == "left behind" && station_crew_fate(tech, S) == "dead or gone", "each crew member's fate is told apart")
 	sh_check(findtext(S.report, "Escaped: 1") && findtext(S.report, "Cook Abel") && findtext(S.report, "No antagonists"), "the report counts and names the crew")
 	sh_check(O.check_completion() && !O2.check_completion(), "only those who got away complete the escape objective")
@@ -149,11 +155,14 @@
 	var/datum/antagonist/traitor/T = captain.add_antag_datum(/datum/antagonist/traitor)
 	sh_check(T && istype(T.objectives[T.objectives.len], /datum/objective/escape), "with a shift running a traitor must escape")
 
-	// Extended: the scheduled shuttle, no calls, no end; those aboard leave the station.
+	// Extended: no escape shuttle and no end; the station shuttle takes those aboard off the station.
+	on_board.loc = locate(1, 6, 1) // the escapees are gone; clear the cabin
+	fresh.loc = locate(2, 6, 1)
 	var/datum/station_shift/X = station_shift_start(TRUE)
-	sh_check(X.extended && X.shuttle == "called" && X.arrive_at - world.time == 18000, "an extended shift sends the scheduled shuttle, due in half an hour")
-	sh_check(X.call_shuttle("Captain Vale") && X.recall_shuttle("Captain Vale") && X.shuttle == "called", "on an extended shift nobody calls or recalls the shuttle")
-	deltimer(X.timer_id)
+	sh_check(X.extended && X.shuttle == "idle" && X.ferry == "docked", "an extended shift starts with the station shuttle docked")
+	sh_check(X.call_shuttle("Captain Vale") && X.recall_shuttle("Captain Vale") && X.shuttle == "idle", "on an extended shift nobody calls or recalls the shuttle")
+	sh_check(!D.escape_dock_refuses(null), "the docked station shuttle opens its hatches")
+	deltimer(X.ferry_timer)
 	var/datum/mind/leaver = sh_person("Leaver Dane", 7)
 	R.join(leaver, "service", FALSE)
 	R.member(leaver).joined_at -= 10000
@@ -164,15 +173,23 @@
 	var/mob/living/human/shift_tester/staying = new(locate(1, 7, 1))
 	staying.mind = medic
 	medic.current = staying
-	human_mob_list |= list(going, staying)
-	sh_check(X.shuttle_arrives() && X.shuttle == "docked" && !D.escape_dock_refuses(null), "the scheduled shuttle docks and unlocks the dock")
-	sh_check(X.shuttle_departs() && QDELETED(going) && !QDELETED(staying) && ("Leaver Dane" in X.departed), "those aboard leave the station, the rest stay")
+	X.docked_at -= 5000
+	var/datum/mind/rider = sh_person("Rider Gil", 8)
+	R.join(rider, "service", FALSE)
+	var/mob/living/human/shift_tester/riding = new(locate(5, 6, 1))
+	riding.mind = rider
+	rider.current = riding
+	human_mob_list |= list(going, staying, riding)
+	sh_check(X.ferry_departs() == 1 && QDELETED(going) && !QDELETED(staying) && ("Leaver Dane" in X.departed), "those aboard leave the station, the rest stay")
+	sh_check(!QDELETED(riding) && R.member(rider), "a newcomer who joined after it docked rides back in")
 	sh_check(!R.member(leaver) && R.member(medic), "those who left are off the roster")
-	sh_check(X.shuttle == "called" && X.arrive_at - world.time == 18000 && !X.report && !(ticker && ticker.finished), "the next shuttle is sent and the shift goes on")
-	deltimer(X.timer_id)
+	sh_check(X.ferry == "away" && X.ferry_seconds() == 120 && D.escape_dock_refuses(null), "the station shuttle seals its hatches and comes back in two minutes")
+	deltimer(X.ferry_timer)
+	sh_check(X.ferry_docks() && X.ferry == "docked" && !X.report && !(ticker && ticker.finished), "it docks again and the shift goes on")
+	deltimer(X.ferry_timer)
 
 	// Extended hiring: the duty roster waits while someone aboard can hire.
-	var/datum/mind/hopeful = sh_person("Hopeful Eve", 8)
+	var/datum/mind/hopeful = sh_person("Hopeful Eve", 3)
 	R.hire_only = TRUE
 	var/datum/crew_member/HM = R.join(hopeful, "engineering", FALSE)
 	sh_check(!R.auto_assign(HM) && !HM.post, "with a head aboard who can hire, nobody is handed a post")

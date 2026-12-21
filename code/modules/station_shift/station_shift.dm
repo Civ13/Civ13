@@ -17,14 +17,17 @@
 // Nothing ticks: every step is one timer. A round mode starts the shift with
 // station_shift_start().
 //
-// Newcomers join on the shuttle: the join points are in the escape dock, and
-// its doors always open from inside. Anyone who joined less than the docked
-// time ago is still stepping off and does not leave with it.
+// The station shuttle is a real cabin on the map, docked at the escape dock.
+// Everyone joins inside it and rides in: it docks for three minutes with the
+// hatches open, then seals them and is away for two. Whoever is still aboard
+// when it leaves goes with it and leaves the round, except those who joined
+// after it docked (they ride back in on the next trip). Calling the escape
+// shuttle holds the station shuttle at Central Command; it comes back as the
+// escape shuttle, docks the same cabin, and its departure ends the shift.
 //
 // Extended shifts (station_shift_start(TRUE)) never end: there is no vote, no
-// Central Command call and no calling or recalling. A scheduled shuttle docks
-// every half hour, waits with the dock doors open, and takes anyone aboard
-// off the station (they leave the round and the roster), then comes again.
+// Central Command call and no calling or recalling. The station shuttle just
+// keeps coming and going.
 // ============================================================
 
 #define SHIFT_TRAVEL (10 MINUTES)
@@ -32,7 +35,7 @@
 #define SHIFT_DOCKED (3 MINUTES)
 #define SHIFT_VOTE_AT (60 MINUTES)
 #define SHIFT_AUTO_CALL_AT (90 MINUTES)
-#define SHIFT_TIMETABLE (30 MINUTES)
+#define SHIFT_FERRY_AWAY (2 MINUTES)
 
 /datum/station_shift
 	var/alert = "green"
@@ -46,14 +49,20 @@
 	var/tmp/arrive_at = 0
 	var/tmp/timer_id = null
 	var/list/datum/mind/escaped = list()
-	// TRUE for an Extended shift: no end, the scheduled shuttle instead of calls.
+	// TRUE for an Extended shift: no end and no escape shuttle.
 	var/extended = FALSE
-	// Names of those the scheduled shuttle has taken off the station.
+	// The station shuttle: "away" (flying in), "docked", or "held" at Central Command while the escape shuttle is called.
+	var/ferry = "away"
+	var/tmp/ferry_timer = null
+	var/tmp/ferry_due_at = 0
+	// When a shuttle last docked: those who joined after it are newcomers and do not leave with it.
+	var/tmp/docked_at = 0
+	// Names of those the station shuttle has taken off the station.
 	var/list/departed = list()
 	var/report = null
 
 /datum/station_shift/persistence_runtime_var(key)
-	return (key in list("started_at", "called_at", "arrive_at", "timer_id")) || ..(key)
+	return (key in list("started_at", "called_at", "arrive_at", "timer_id", "ferry_timer", "ferry_due_at", "docked_at")) || ..(key)
 
 /datum/station_shift_holder
 	var/datum/station_shift/shift = null
@@ -68,17 +77,17 @@
 /proc/station_shift()
 	return station_shift_holder().shift
 
-/// Starts a shift: the crew vote at one hour and Central Command's call at ninety minutes.
-/// An extended shift has the scheduled shuttle instead. Returns it.
+/// Starts a shift with the station shuttle docked (the first crew are aboard it), the crew vote at one hour
+/// and Central Command's call at ninety minutes. An extended shift has no vote or call. Returns it.
 /proc/station_shift_start(extended = FALSE)
 	var/datum/station_shift_holder/H = station_shift_holder()
 	if (H.shift)
 		qdel(H.shift)
 	H.shift = new /datum/station_shift
 	H.shift.started_at = world.time
+	H.shift.extended = extended
+	H.shift.ferry_docks()
 	if (extended)
-		H.shift.extended = TRUE
-		H.shift.timetable_next()
 		return H.shift
 	addtimer(CALLBACK(H.shift, TYPE_PROC_REF(/datum/station_shift, hold_vote)), SHIFT_VOTE_AT)
 	addtimer(CALLBACK(H.shift, TYPE_PROC_REF(/datum/station_shift, central_command_call)), SHIFT_AUTO_CALL_AT)
@@ -120,7 +129,7 @@
 /// Calls the shuttle. Returns null, or why it cannot be called.
 /datum/station_shift/proc/call_shuttle(by, central = FALSE)
 	if (extended)
-		return "The shuttle keeps its own timetable. The next one is due in [round(seconds_to_arrival() / 60)] minutes."
+		return "There is no escape shuttle on this station. The station shuttle comes and goes every few minutes."
 	// Central Command's call on a shuttle already coming makes it one nobody can recall.
 	if (central && shuttle == "called")
 		central_call = TRUE
@@ -134,13 +143,14 @@
 	called_at = world.time
 	arrive_at = world.time + travel
 	timer_id = addtimer(CALLBACK(src, PROC_REF(shuttle_arrives)), travel, TIMER_STOPPABLE)
+	ferry_hold()
 	station_announce("ESCAPE SHUTTLE CALLED", "The escape shuttle has been called[by ? " by [by]" : ""]. It arrives in [round(travel / 600)] minutes.")
 	return null
 
 /// Recalls the shuttle. Returns null, or why it cannot be recalled.
 /datum/station_shift/proc/recall_shuttle(by)
 	if (extended)
-		return "The scheduled shuttle cannot be recalled."
+		return "There is no escape shuttle on this station."
 	if (shuttle != "called")
 		return "There is no shuttle on its way."
 	if (central_call)
@@ -150,68 +160,118 @@
 	deltimer(timer_id)
 	timer_id = null
 	shuttle = "idle"
+	if (ferry == "held")
+		ferry_away()
 	station_announce("ESCAPE SHUTTLE RECALLED", "The escape shuttle has been recalled[by ? " by [by]" : ""].")
 	return null
 
-/// Docks the shuttle and opens the escape dock doors.
+/// Docks the escape shuttle (the station shuttle's cabin) and opens the hatches.
 /datum/station_shift/proc/shuttle_arrives()
 	if (shuttle != "called")
 		return FALSE
 	shuttle = "docked"
+	docked_at = world.time
 	timer_id = addtimer(CALLBACK(src, PROC_REF(shuttle_departs)), SHIFT_DOCKED, TIMER_STOPPABLE)
-	for (var/obj/structure/simple_door/D in world_escape_doors())
-		D.escape_dock_open(TRUE)
-	if (extended)
-		station_announce("SHUTTLE DOCKED", "The scheduled shuttle has docked. It leaves in [round(SHIFT_DOCKED / 600)] minutes. Anyone leaving the station, board it at the dock.")
-	else
-		station_announce("ESCAPE SHUTTLE DOCKED", "The escape shuttle has docked. It leaves in [round(SHIFT_DOCKED / 600)] minutes. Get to the escape dock.")
+	escape_hatches_open(TRUE)
+	station_announce("ESCAPE SHUTTLE DOCKED", "The escape shuttle has docked. It leaves in [round(SHIFT_DOCKED / 600)] minutes. Get to the escape dock.")
 	return TRUE
 
-/// Sends the next scheduled shuttle (extended shifts).
-/datum/station_shift/proc/timetable_next()
-	shuttle = "called"
-	called_by = null
-	called_at = world.time
-	arrive_at = world.time + SHIFT_TIMETABLE
-	timer_id = addtimer(CALLBACK(src, PROC_REF(shuttle_arrives)), SHIFT_TIMETABLE, TIMER_STOPPABLE)
+/// Opens or seals the shuttle hatches.
+/proc/escape_hatches_open(open)
+	for (var/obj/structure/simple_door/D in world_escape_doors())
+		D.escape_dock_open(open)
 
-/// The living aboard the dock boxes: everyone inside, a locker or crate in the dock included.
-/// Newcomers who stepped off the shuttle only just now are still getting their bearings and stay.
-/datum/station_shift/proc/aboard_dock()
-	. = list()
-	var/datum/crew_roster/R = crew_roster()
-	for (var/obj/structure/escape_dock/E in world_escape_docks())
-		var/list/dock = E.dock_turfs()
-		for (var/mob/living/human/H in human_mob_list)
-			if (H.mind && H.stat != DEAD && (get_turf(H) in dock) && escape_storey_of(H) == E.storey_fitting)
-				var/datum/crew_member/M = R?.member(H.mind)
-				if (M && world.time - M.joined_at < SHIFT_DOCKED)
-					continue
-				. |= H
+// ---------------------------------------------------------------- the station shuttle
 
-/// TRUE when M stands inside an escape dock box on its storey: on the shuttle, arriving or leaving.
-/proc/station_in_dock(mob/M)
-	var/turf/T = get_turf(M)
-	if (!T)
+/// Sends the station shuttle away: it docks again after the trip.
+/datum/station_shift/proc/ferry_away()
+	ferry = "away"
+	ferry_due_at = world.time + SHIFT_FERRY_AWAY
+	ferry_timer = addtimer(CALLBACK(src, PROC_REF(ferry_docks)), SHIFT_FERRY_AWAY, TIMER_STOPPABLE)
+
+/// The station shuttle docks and opens its hatches for a while.
+/datum/station_shift/proc/ferry_docks()
+	if (shuttle != "idle")
 		return FALSE
-	for (var/obj/structure/escape_dock/E in world_escape_docks())
-		if ((T in E.dock_turfs()) && storey_of(M) == E.storey_fitting)
-			return TRUE
-	return FALSE
+	ferry = "docked"
+	docked_at = world.time
+	ferry_due_at = world.time + SHIFT_DOCKED
+	ferry_timer = addtimer(CALLBACK(src, PROC_REF(ferry_departs)), SHIFT_DOCKED, TIMER_STOPPABLE)
+	escape_hatches_open(TRUE)
+	tell_cabin("The shuttle docks with a thump and the hatches open. It leaves again in [round(SHIFT_DOCKED / 600)] minutes: step off onto the station, or stay aboard to leave it.")
+	return TRUE
 
-/// The scheduled shuttle leaves: those aboard leave the station and the round, and the next one is sent.
-/datum/station_shift/proc/timetable_departs()
+/// The station shuttle seals its hatches and leaves: those aboard leave the station and the round.
+/// Returns how many left.
+/datum/station_shift/proc/ferry_departs()
+	if (ferry != "docked")
+		return FALSE
+	ferry_timer = null
+	escape_hatches_open(FALSE)
 	var/list/leaving = aboard_dock()
+	tell_cabin("The hatches seal and the shuttle pulls away from the station.")
 	var/datum/crew_roster/R = crew_roster()
 	for (var/mob/living/human/H in leaving)
 		departed += H.real_name
-		log_game("Station shift: [key_name(H)] left the station on the scheduled shuttle.")
+		log_game("Station shift: [key_name(H)] left the station on the station shuttle.")
 		R?.leave(H.mind)
 		station_leave_round(H)
-	shuttle = "idle"
-	station_announce("SHUTTLE DEPARTED", "The scheduled shuttle has left with [leaving.len] aboard. The next one is due in [round(SHIFT_TIMETABLE / 600)] minutes.")
-	timetable_next()
+	if (shuttle == "idle")
+		ferry_away()
+	else
+		ferry = "held"
 	return leaving.len
+
+/// Holds the station shuttle at Central Command (the escape shuttle is coming). A docked one finishes its stop first.
+/datum/station_shift/proc/ferry_hold()
+	if (ferry != "away")
+		return
+	deltimer(ferry_timer)
+	ferry_timer = null
+	ferry = "held"
+
+/// Returns the seconds until the station shuttle next docks or leaves, or 0.
+/datum/station_shift/proc/ferry_seconds()
+	return ferry == "held" ? 0 : max(0, round((ferry_due_at - world.time) / 10))
+
+/// Everyone alive in the shuttle cabins, a locker or crate in them included.
+/datum/station_shift/proc/in_cabin()
+	. = list()
+	for (var/obj/structure/escape_dock/E in world_escape_docks())
+		var/list/dock = E.dock_turfs()
+		for (var/mob/living/human/H in human_mob_list)
+			if (H.stat != DEAD && (get_turf(H) in dock) && escape_storey_of(H) == E.storey_fitting)
+				. |= H
+
+/// Tells only those in the cabin.
+/datum/station_shift/proc/tell_cabin(text)
+	for (var/mob/living/human/H in in_cabin())
+		to_chat(H, SPAN_NOTICE(text))
+
+/// Those who leave when a shuttle does: everyone aboard with a mind, except newcomers who joined after it docked.
+/datum/station_shift/proc/aboard_dock()
+	. = list()
+	var/datum/crew_roster/R = crew_roster()
+	for (var/mob/living/human/H in in_cabin())
+		if (!H.mind)
+			continue
+		var/datum/crew_member/M = R?.member(H.mind)
+		if (M && M.joined_at > docked_at)
+			continue
+		. += H
+
+/// Tells a newcomer where the station shuttle is. Called when a station job is equipped.
+/proc/station_shift_arrival_note(mob/living/human/H)
+	var/datum/station_shift/S = station_shift()
+	if (!S || !H)
+		return
+	switch (S.ferry)
+		if ("docked")
+			to_chat(H, SPAN_NOTICE("You are aboard the station shuttle, docked at the station. Step off through a hatch before it leaves in [max(1, -round(-S.ferry_seconds() / 60))] minute\s."))
+		if ("away")
+			to_chat(H, SPAN_NOTICE("You are aboard the station shuttle on its way in. It docks in [max(1, -round(-S.ferry_seconds() / 60))] minute\s."))
+		else
+			to_chat(H, SPAN_NOTICE("You are aboard the shuttle on its way to the station with the escape run."))
 
 /// Takes H out of the round: the player goes back to the lobby and the body leaves with the shuttle.
 /proc/station_leave_round(mob/living/human/H)
@@ -232,10 +292,7 @@
 	if (shuttle != "docked")
 		return FALSE
 	timer_id = null
-	for (var/obj/structure/simple_door/D in world_escape_doors())
-		D.escape_dock_open(FALSE)
-	if (extended)
-		return timetable_departs() >= 0
+	escape_hatches_open(FALSE)
 	shuttle = "gone"
 	escaped = list()
 	for (var/mob/living/human/H in aboard_dock())
@@ -325,7 +382,7 @@
 	return doors
 
 /obj/structure/simple_door
-	// A door onto the escape dock: locked until the shuttle docks (station_shift.dm).
+	// A shuttle hatch: sealed while the shuttle is away (station_shift.dm).
 	var/escape_dock = FALSE
 
 /// Registers an escape dock door. Called from door New().
@@ -349,18 +406,15 @@
 	else if (!density)
 		Close()
 
-/// Returns TRUE when this escape dock door stays shut because no shuttle is docked.
+/// Returns TRUE when this shuttle hatch stays sealed because no shuttle is docked.
 /obj/structure/simple_door/proc/escape_dock_refuses(mob/user)
 	if (!escape_dock || state)
 		return FALSE
 	var/datum/station_shift/S = station_shift()
-	if (S && S.shuttle == "docked")
-		return FALSE
-	// Newcomers arrive on the shuttle at the dock: from inside, the doors always let people out.
-	if (ismob(user) && station_in_dock(user))
+	if (S && (S.shuttle == "docked" || S.ferry == "docked"))
 		return FALSE
 	if (user)
-		to_chat(user, SPAN_WARNING("\The [src] stays shut until the shuttle docks."))
+		to_chat(user, SPAN_WARNING("\The [src] stays sealed while the shuttle is away from the station."))
 	return TRUE
 
 // ---------------------------------------------------------------- the report
@@ -455,7 +509,15 @@
 			where = "docked at the escape dock"
 		if ("gone")
 			where = "gone"
-	return "Alert level: [S.alert]. The escape shuttle is [where]."
+	var/ferry = "held at Central Command"
+	switch (S.ferry)
+		if ("docked")
+			ferry = "docked, leaving in [max(1, -round(-S.ferry_seconds() / 60))] minute\s"
+		if ("away")
+			ferry = "away, docking in [max(1, -round(-S.ferry_seconds() / 60))] minute\s"
+	if (S.extended)
+		return "Alert level: [S.alert]. The station shuttle is [ferry]."
+	return "Alert level: [S.alert]. The escape shuttle is [where]. The station shuttle is [ferry]."
 
 /obj/structure/comms_console/attack_hand(mob/living/user)
 	if (!istype(user) || !within_reach(user, src))
@@ -503,4 +565,4 @@
 #undef SHIFT_DOCKED
 #undef SHIFT_VOTE_AT
 #undef SHIFT_AUTO_CALL_AT
-#undef SHIFT_TIMETABLE
+#undef SHIFT_FERRY_AWAY

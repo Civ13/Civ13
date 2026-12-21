@@ -367,18 +367,35 @@ X....!!!.e.r.#
 SHUTTLE_DOCK = Tmpl("Escape Shuttle Dock", """
 #############
 #p.e.e.!!!.s##
-=......!!!oo.X
-G..e.e.!!!o.##
-G......,,,oc#
+=......!!!...X
+G..e.e.!!!..##
+G......,,,.c#
 =.tCt..,,,.c#
 #..^...,,,.u#
 #p.....,,,.u#
-G..e.e.!!!o.##
-=......!!!oo.X
+G..e.e.!!!..##
+=......!!!...X
 #Z.e.e.!!!.s##
 #############
 """, floor="steel", door="gdoor",
-    L={"G": "door=edoor", "Z": "bin,escdock", "X": "airlock=Escape shuttle", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg", "o": "jl"})
+    L={"G": "door=gdoor", "Z": "bin", "X": "door=edoor", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg"})
+
+# The shuttle itself, docked against the east side of the dock: newcomers ride in
+# on it and leavers ride out (code/modules/station_shift). Its hatches are the
+# dock's two east doors, shut while it is away.
+SHUTTLE = Tmpl("Station Shuttle", """
+#######
+#..e.s#
+#o.e.e#
+#o.e.e#
+#o.e.c#
+#o.e.u#
+#o.e.e#
+#o.e.e#
+#Z.e.s#
+#######
+""", floor="steel", door="gdoor", rugs=[("blue", 1, 1, 2, 8)],
+    L={"Z": "shuttlebox,jl", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg", "o": "jl"})
 
 ESC_LOUNGE = Tmpl("Departure Lounge", """
 ##############
@@ -418,6 +435,7 @@ def build():
     L.strip(20, 61, "E", [EVA_PREP, DOCK_OFFICE], end=50)
     L.strip(20, 50, "E", [TUBE_W, POD_BAY], end=37)
     L.strip(108, 61, "W", [SHUTTLE_DOCK], end=50)
+    L.stamp(SHUTTLE, 121, 60)
     L.strip(108, 50, "W", [TUBE_E, ESC_LOUNGE, ESC_SUPPLY], end=37)
     for (x, y, name) in L.airlocks:
         if name == "Escape pod":

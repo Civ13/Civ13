@@ -106,7 +106,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(docks.len == 1, "escape docks: [docks.len]")
 		var/obj/structure/escape_dock/dock = docks[1]
 		var/list/dock_turfs = dock.dock_turfs()
-		require(dock_turfs.len == 110, "dock tiles: [dock_turfs.len]")
+		require(dock_turfs.len == 40, "dock tiles: [dock_turfs.len]")
 		var/list/doors = world_escape_doors()
 		require(doors.len >= 2, "escape dock doors: [doors.len]")
 		var/consoles = 0
@@ -155,8 +155,7 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		mark("shift")
 		wait_for(src, "shift_running", 600, "the shift never started")
 		var/datum/station_shift/S = station_shift()
-		var/extended = istype(M, /obj/map_metadata/station_crew/extended)
-		require(S.shuttle == (extended ? "called" : "idle") && S.alert == "green", "shift did not start on green with the shuttle [extended ? "scheduled" : "away"]")
+		require(S.shuttle == "idle" && S.ferry == "docked" && S.alert == "green", "shift did not start on green with the station shuttle docked ([S.shuttle], [S.ferry])")
 		pass("shift_started")
 		mark("crew")
 		var/mob/living/human/captain = join("Captain", "probecaptain")
@@ -172,6 +171,18 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(R.members.len == 6, "roster members: [R.members.len] ([jointext(who, ", ")])")
 		require(access_allows(captain, list("command_head")) && access_allows(officer, list("security")), "badges not issued")
 		require(captain.w_uniform && cook.shoes, "kit not issued")
+		// Everyone rides in on the station shuttle; then they step off onto the station's ring hall.
+		var/turf/hall_tile = null
+		for (var/x in 60 to 107)
+			var/turf/T = locate(x, 40, 1)
+			if (loft_walkable(T, null, dock.storey_fitting) && !(T in dock_turfs))
+				hall_tile = T
+				break
+		require(hall_tile, "no ring hall floor on the shuttle's deck")
+		for (var/mob/living/human/H in list(captain, officer, cook, tech, medic, clerk))
+			require(get_turf(H) in dock_turfs, "[H.real_name] did not arrive aboard the shuttle ([H.x],[H.y])")
+			H.forceMove(hall_tile)
+			H.loft_wake_on(dock.storey_fitting)
 		pass("crew_joined", list("members" = R.members.len))
 		mark("traitors")
 		for (var/mob/living/human/H in list(captain, officer, cook, tech, medic, clerk))
@@ -188,6 +199,8 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		mark("shuttle")
 		require(!S.call_shuttle(captain.real_name), "shuttle refused the call")
 		deltimer(S.timer_id)
+		deltimer(S.ferry_timer)
+		require(!S.ferry_departs() && S.ferry == "held", "the station shuttle was not held for the escape run: [S.ferry]")
 		require(S.shuttle_arrives(), "shuttle did not dock")
 		var/turf/inside = null
 		for (var/turf/D in dock_turfs)
@@ -197,8 +210,6 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		require(inside, "no floor in the dock")
 		cook.forceMove(inside)
 		cook.loft_wake_on(dock.storey_fitting)
-		// Everyone joined on the shuttle moments ago; the cook has been aboard the station a while.
-		R.member(cook.mind).joined_at -= 10000
 		require(S.shuttle_departs(), "shuttle did not leave")
 		require((cook.mind in S.escaped) && !(captain.mind in S.escaped), "escapees wrong: [S.escaped.len]")
 		require(M.update_win_condition() && ticker.finished, "round did not end")
@@ -219,27 +230,27 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 /datum/station_crew_probe/proc/room_compartments_on()
 	return map && map.room_compartments()
 
-/// The Extended station: no traitors, hiring, and the scheduled shuttle that never ends the round.
+/// The Extended station: no traitors, hiring, and the station shuttle that never ends the round.
 /datum/station_crew_probe/proc/extended_checks(obj/map_metadata/station_crew/M, datum/station_shift/S, datum/crew_roster/R, obj/structure/escape_dock/dock, list/dock_turfs, mob/living/human/captain, mob/living/human/cook)
 	var/list/traitors = M.pick_traitors()
 	require(!traitors.len && R.hire_only, "extended: traitors [traitors.len], hire_only [R.hire_only]")
 	pass("no_traitors")
-	mark("scheduled shuttle")
-	require(S.extended && S.shuttle == "called", "extended shift shuttle [S.shuttle]")
-	require(S.call_shuttle(captain.real_name), "the scheduled shuttle took a call")
-	deltimer(S.timer_id)
-	require(S.shuttle_arrives(), "scheduled shuttle did not dock")
+	mark("station shuttle")
+	require(S.extended && S.shuttle == "idle" && S.ferry == "docked", "extended shift shuttles [S.shuttle], [S.ferry]")
+	require(S.call_shuttle(captain.real_name), "an extended shift took a call")
 	var/turf/inside = null
 	for (var/turf/D in dock_turfs)
 		if (loft_walkable(D, null, dock.storey_fitting))
 			inside = D
 			break
-	require(inside, "no floor in the dock")
+	require(inside, "no floor in the shuttle")
 	cook.forceMove(inside)
 	cook.loft_wake_on(dock.storey_fitting)
+	// The cook has been aboard the station a while and boards to leave.
 	var/cook_mind = cook.mind
-	R.member(cook_mind).joined_at -= 10000
-	require(S.shuttle_departs(), "scheduled shuttle did not leave")
+	R.member(cook_mind).joined_at = S.docked_at - 10
+	deltimer(S.ferry_timer)
+	require(S.ferry_departs() == 1, "the station shuttle did not take the cook")
 	require(QDELETED(cook) && !R.member(cook_mind) && !QDELETED(captain), "the leaver did not leave")
-	require(S.shuttle == "called" && !M.update_win_condition() && !ticker.finished, "the round ended")
+	require(S.ferry == "away" && !M.update_win_condition() && !ticker.finished, "the round ended")
 	pass("scheduled_shuttle", list("departed" = S.departed))
