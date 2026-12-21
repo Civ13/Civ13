@@ -537,10 +537,6 @@
 	update_directional_cover()
 	return TRUE
 
-// The body's position as BYOND's own lower-left filing: list(tile x, tile y,
-// offset x, offset y) with offsets 0-31. Pixel arithmetic that walks to the
-// next alignment or lists covered tiles uses this form.
-/// Returns the tile and pixel offset of this mob's lower left corner as a list.
 /// Like human_subtile_ll(), but on a deck carried at an offset (a ship or hull under way) the offsets are measured from her tile grid, not the world's: a step there ends where her planks line up, so walking fore or aft covers a whole plank whichever way she carries them.
 /mob/living/human/proc/human_subtile_deck_ll()
 	var/list/ll = human_subtile_ll()
@@ -551,6 +547,10 @@
 		ll[4] = ((ll[4] - O.oy) % 32 + 32) % 32
 	return ll
 
+// The body's position as BYOND's own lower-left filing: list(tile x, tile y,
+// offset x, offset y) with offsets 0-31. Pixel arithmetic that walks to the
+// next alignment or lists covered tiles uses this form.
+/// Returns the tile and pixel offset of this mob's lower left corner as a list.
 /mob/living/human/proc/human_subtile_ll()
 	var/tx = x
 	var/ty = y

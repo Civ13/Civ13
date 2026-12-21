@@ -236,11 +236,29 @@ var/global/list/turn_swing_uprights = null
 	var/y1 = S[5] + round(a1[2] * world.icon_size, 1)
 	pixel_x = round(x0 + (x1 - x0) * g, 1)
 	pixel_y = round(y0 + (y1 - y0) * g, 1)
-	animate(src, pixel_x = x1, pixel_y = y1, time = max(world.tick_lag, t + piece[1] - elapsed), easing = LINEAR_EASING)
+	// The rest of this piece, along its own easing in a few straight parts, ending when the rider's and the map's do.
+	var/f = clamp((elapsed - t) / max(piece[1], world.tick_lag), 0, 1)
+	var/left = t + piece[1] - elapsed
+	var/parts = piece[2] == LINEAR_EASING ? 1 : 3
+	var/first = TRUE
+	if (left > 0)
+		for (var/j = 1, j <= parts, j++)
+			var/gj = turn_swing_eased(f + (1 - f) * j / parts, piece[2])
+			var/px = round(x0 + (x1 - x0) * gj, 1)
+			var/py = round(y0 + (y1 - y0) * gj, 1)
+			if (first)
+				animate(src, pixel_x = px, pixel_y = py, time = left / parts, easing = LINEAR_EASING)
+				first = FALSE
+			else
+				animate(pixel_x = px, pixel_y = py, time = left / parts, easing = LINEAR_EASING)
 	for (var/next = k + 1, next <= steps, next++)
 		var/list/at = turn_swing_offset(S[6], S[7], -S[8] * (steps - next) / steps)
 		var/list/p = turn_swing_piece(next, steps, time)
-		animate(pixel_x = S[4] + round(at[1] * world.icon_size, 1), pixel_y = S[5] + round(at[2] * world.icon_size, 1), time = p[1], easing = p[2])
+		if (first)
+			animate(src, pixel_x = S[4] + round(at[1] * world.icon_size, 1), pixel_y = S[5] + round(at[2] * world.icon_size, 1), time = p[1], easing = p[2])
+			first = FALSE
+		else
+			animate(pixel_x = S[4] + round(at[1] * world.icon_size, 1), pixel_y = S[5] + round(at[2] * world.icon_size, 1), time = p[1], easing = p[2])
 
 // How many straight pieces a turn of angle is drawn in: one every 30 degrees,
 // or every 15 for a body 6 tiles or more across.
