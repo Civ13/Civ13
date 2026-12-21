@@ -149,7 +149,7 @@
 			if (!(H.loc in tiles) || (ground_crew && !H.travel_held()))
 				return fail(flight_crew ? "A member of the crew left the aircraft" : "A member of the crew left the vehicle")
 		for (var/turf/T in tiles)
-			for (var/atom/movable/O in T)
+			for (var/atom/movable/O in T) // any storey: the vehicle is stored with every deck
 				if (crew && (O in crew)) continue
 				if (istype(O, /atom/movable/lighting_overlay) || (ignore_ground && vehicle_storage_ground(O))) continue
 				if (include_wiring && istype(O, /obj/item/connector) && O.anchored)
@@ -242,7 +242,7 @@
 		for (var/turf/T in tiles)
 			var/turf/target = locate(destination.x + T.x-origin.x, destination.y + T.y-origin.y, destination.z)
 			if (!istype(target, /turf/floor) || target.density || (target in tiles)) return null
-			for (var/atom/movable/O in target)
+			for (var/atom/movable/O in target) // any storey: it arrives with every deck, so the whole tile must be clear
 				if (!istype(O, /atom/movable/lighting_overlay)) return null
 			targets[T] = target
 		return targets

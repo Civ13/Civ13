@@ -88,7 +88,7 @@
 		for (var/y in anchor.y to anchor.y + 2)
 			var/turf/T = locate(x, y, anchor.z)
 			if (!istype(T, /turf/floor/plating/extraction_house) || get_dist(T, S.house) > 4) return FALSE
-			for (var/atom/movable/O in T)
+			for (var/atom/movable/O in T) // any storey: it arrives with every deck, so the whole tile must be clear
 				if (!istype(O, /atom/movable/lighting_overlay)) return FALSE
 	return TRUE
 

@@ -75,7 +75,7 @@
 	if (!shell || QDELETED(shell) || !isturf(shell.loc))
 		return
 	var/list/codes = islist(codes_input.value) ? codes_input.value : null
-	var/result = turret_mount_fire(shell.loc, wiremod_entity(target_input.value), codes, shell.setter || "a circuit")
+	var/result = turret_mount_fire(shell.loc, wiremod_entity(target_input.value), codes, shell.setter || "a circuit", shell)
 	if (result == "fired")
 		fired_output.set_output(COMPONENT_SIGNAL)
 	else if (result == "friend" || result == "unseen")
@@ -83,4 +83,4 @@
 
 /// Fills Ammo with the live rounds left in the gun.
 /obj/item/circuit_component/turret_mount/proc/check_ammo(datum/port/input/input)
-	ammo_output.set_output((shell && isturf(shell.loc)) ? turret_mount_ammo(shell.loc) : null)
+	ammo_output.set_output((shell && isturf(shell.loc)) ? turret_mount_ammo(shell.loc, shell) : null)

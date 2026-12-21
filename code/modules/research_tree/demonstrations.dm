@@ -594,8 +594,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	var/node = experimental_node
 	var/use_left = experimental_node ? experimental_use_left : EXPERIMENTAL_LIFETIME
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/obj/structure/O in get_turf(F))
-			if (O == src || !O.experimental_node)
+		for (var/obj/structure/O in get_turf(F)) // any storey: vehicle_ground_leaves() checks the storey
+			if (O == src || !O.experimental_node || vehicle_ground_leaves(O, get_turf(F), src))
 				continue
 			node = node || O.experimental_node
 			// A part from an older build (real-time decay) brings a full lifetime.
@@ -624,8 +624,9 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	var/list/airframe = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		airframe += F
-		for (var/obj/structure/bed/chair/drivers/aircraft/seat in get_turf(F))
-			airframe += seat
+		for (var/obj/structure/bed/chair/drivers/aircraft/seat in get_turf(F)) // any storey: vehicle_ground_leaves() checks the storey
+			if (!vehicle_ground_leaves(seat, get_turf(F), src))
+				airframe += seat
 	visible_message(SPAN_WARNING("\The [src] [how]."))
 	if (components.len)
 		take_apart()
