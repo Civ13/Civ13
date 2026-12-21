@@ -47,12 +47,30 @@
 		los_invalidate(src, TRUE)
 	return ..()
 
+/// Draws the smoke as a round feathered wisp in the open air, where the square indoor state showed its edges, and as that state indoors.
+/obj/effect/fire_smoke/proc/show_open_air(open_air)
+	if (open_air == (icon_state == "haze"))
+		return
+	if (open_air)
+		icon = 'icons/effects/fire_haze.dmi'
+		icon_state = "haze"
+		// The wisp is two tiles wide; this centres it on its tile.
+		pixel_x = -16
+		pixel_y = -16
+	else
+		icon = initial(icon)
+		icon_state = initial(icon_state)
+		pixel_x = 0
+		pixel_y = 0
+
 /// Sets the smoke thickness to amount, updating its opacity, or deletes it when none is left.
 /obj/effect/fire_smoke/proc/set_thickness(amount)
 	thickness = clamp(round(amount), 0, FIRE_SMOKE_MAX)
 	// Under the open sky it blows away before it is thick enough to hide anything.
-	if (thickness >= FIRE_SMOKE_OPAQUE && isturf(loc) && !door_turf_indoors(loc))
+	var/open_air = isturf(loc) && !door_turf_indoors(loc)
+	if (thickness >= FIRE_SMOKE_OPAQUE && open_air)
 		thickness = FIRE_SMOKE_OPAQUE - 1
+	show_open_air(open_air)
 	if (thickness <= 0)
 		qdel(src)
 		return

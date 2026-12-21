@@ -127,6 +127,25 @@ static class LocalBotTests {
         File.WriteAllText(levelProfile, "{\"log_level\":\" Debug \"}");
         Require(LocalBot.ReadLogLevel(levelProfile) == "debug", "log_level case and spaces");
 
+        // Start when the launcher opens: off unless the file says "enabled": true; only a readable "not running" starts.
+        var autoRoot = Path.Combine(dir, "autostart");
+        Require(!BotAutoStart.Enabled(autoRoot), "auto-start on with no file (folder missing)");
+        BotAutoStart.Set(autoRoot, true);
+        Require(BotAutoStart.Enabled(autoRoot) && File.ReadAllText(Path.Combine(autoRoot, BotAutoStart.FileName)) == "{\"enabled\":true}", "auto-start not saved");
+        BotAutoStart.Set(autoRoot, false);
+        Require(!BotAutoStart.Enabled(autoRoot), "auto-start not turned off");
+        foreach (var junk in new[] { "", "not json", "[]", "{\"enabled\":\"true\"}", "{\"enabled\":1}" }) {
+            File.WriteAllText(Path.Combine(autoRoot, BotAutoStart.FileName), junk);
+            Require(!BotAutoStart.Enabled(autoRoot), "unreadable auto-start file read as on: " + junk);
+        }
+        var stopped = new BotStatus(true, false, false, null, null, null);
+        Require(BotAutoStart.ShouldStart(true, stopped), "stopped bot not started on open");
+        Require(!BotAutoStart.ShouldStart(false, stopped), "started with the box unticked");
+        Require(!BotAutoStart.ShouldStart(true, stopped with { Running = true }), "started a running bot");
+        Require(!BotAutoStart.ShouldStart(true, stopped with { StopPending = true }), "started past a stop request");
+        Require(!BotAutoStart.ShouldStart(true, stopped with { Ok = false, Error = "Usage" }), "started on an unreadable status");
+        Require(!BotAutoStart.ShouldStart(true, null), "started with no status");
+
         return assertions;
     }
 }

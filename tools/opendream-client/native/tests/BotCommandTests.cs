@@ -26,6 +26,18 @@ static class BotCommandTests {
         foreach (var bad in new[] { new[] { "--bot", "log-level", "verbose" }, ["--bot", "log-level", "info", "debug"], ["--bot", "log-level", "info", "--root"], ["--bot", "start", "info"] }) {
             try { BotCommand.ParseLogLevel(bad); throw new Exception("accepted " + string.Join(" ", bad)); } catch (Exception e) when (e is ArgumentException or IOException) { assertions++; }
         }
+        Require(BotCommand.ParseAutoStart(["--bot", "auto-start"]) == (null, null), "show auto-start");
+        Require(BotCommand.ParseAutoStart(["--bot", "auto-start", "on", "--root", dir]) == (true, dir), "auto-start on with root");
+        Require(BotCommand.ParseAutoStart(["--bot", "auto-start", "off"]) == (false, null), "auto-start off");
+        foreach (var bad in new[] { new[] { "--bot", "auto-start", "yes" }, ["--bot", "auto-start", "on", "off"], ["--bot", "auto-start", "on", "--root"], ["--bot", "log-level", "on"] }) {
+            try { BotCommand.ParseAutoStart(bad); throw new Exception("accepted " + string.Join(" ", bad)); } catch (Exception e) when (e is ArgumentException or IOException) { assertions++; }
+        }
+        var autoRoot = Path.Combine(dir, "auto-start-root");
+        var autoOutput = new StringWriter();
+        Require(BotCommand.AutoStart(autoRoot, null, autoOutput) == 0 && autoOutput.ToString().Contains("does not start"), "auto-start default shown");
+        autoOutput = new StringWriter();
+        Require(BotCommand.AutoStart(autoRoot, true, autoOutput) == 0 && BotAutoStart.Enabled(autoRoot) && autoOutput.ToString().Contains("starts when"), "auto-start on not saved");
+        Require(BotCommand.AutoStart(autoRoot, false, new StringWriter()) == 0 && !BotAutoStart.Enabled(autoRoot), "auto-start off not saved");
         var levelBot = bot with { Profile = Path.Combine(dir, "level.json") };
         File.WriteAllText(levelBot.Profile, "{\"schema\":\"civilizationbot.portable.v1\"}");
         var levelOutput = new StringWriter();

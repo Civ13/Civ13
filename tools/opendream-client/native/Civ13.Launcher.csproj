@@ -50,6 +50,7 @@
     <Compile Include="WmiHealth.cs" />
     <Compile Include="BotCommand.cs" />
     <Compile Include="BotRepair.cs" />
+    <Compile Include="BotAutoStart.cs" />
     <Compile Include="LocalHelp.cs" />
     <Compile Include="LocalTranslator.cs" />
     <Compile Include="StartMenuShortcut.cs" />
