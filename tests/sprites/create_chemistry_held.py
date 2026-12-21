@@ -70,13 +70,14 @@ KEY = {
 # the flat colours of the game's other small held things (the beaker and cable
 # coil in lefthand.dmi, the grenade in lefthand_weapons.dmi): no outline, two
 # to four colours, four or five pixels wide. (x, y, rows).
+# a round-bellied clay pot, lit from the upper left, the wick out of its neck
 THUNDERCLAP = (20, 16, (
-    '..w.',
-    '.pp.',
-    'cCcd',
-    'ccdd',
-    'cdde',
-    '.de.',
+    '..v.',
+    '.dd.',
+    'CHcd',
+    'CCcd',
+    'Ccdd',
+    '.dd.',
 ))
 THUNDERCLAP_WICK_TIP = (22, 15)
 
@@ -96,14 +97,14 @@ SALTPETER = (20, 19, (
     '.sx.',
 ))
 
-# A hank of rope hanging from the fist, bound at the waist, one end loose.
-ROPE_COIL = (20, 20, (
-    '.qq.',
-    'q..q',
-    'qkkq',
-    'q..q',
-    '.qq.',
-    '..k.',
+# A flat coil of rope held by its near side: pale turns, the dark eye of the
+# coil, the shaded underside and one loose end.
+ROPE_COIL = (19, 20, (
+    '.rrr.',
+    'rrkrr',
+    'rqkqr',
+    '.qqq.',
+    '....q',
 ))
 
 # The rod is a one pixel line through the fist, up and outward.
