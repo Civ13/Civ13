@@ -839,6 +839,7 @@ RECIPE: /material/silk/,dark hanfu,/obj/item/clothing/under/hanfu,2,100,0,1,clot
 RECIPE: /material/silk/,green hanfu,/obj/item/clothing/under/hanfu/green,2,100,0,1,clothing,0,0,38,8,null
 RECIPE: /material/silk/,customizable sash,/obj/item/clothing/accessory/custom/sash,1,30,0,1,accessories,0,0,0,8,null
 RECIPE: /material/silk/,customizable scarf,/obj/item/clothing/accessory/custom/scarf,1,30,0,1,accessories,0,0,70,8,null
+RECIPE: /material/silk/,tailoring project,/obj/item/tailoring_project,1,25,0,1,clothing,0,0,18,8,null
 RECIPE: /material/tarred_canvas/,foldable canopy,/obj/item/weapon/tent,4,75,0,1,furniture,0,0,19,8,null
 RECIPE: /material/tarred_canvas/,small tarred sail,/obj/item/sail/tarred,15,125,0,1,none,0,0,22,8,null
 RECIPE: /material/oilcloth/,customizable poncho,/obj/item/clothing/suit/storage/jacket/custom/poncho,2,100,0,1,jackets & vests,0,0,57,8,null
