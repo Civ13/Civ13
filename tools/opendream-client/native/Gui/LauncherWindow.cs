@@ -86,6 +86,10 @@ internal sealed partial class LauncherWindow : Form {
     private readonly System.Windows.Forms.Timer presencePump = new() { Interval = 100 };
     private PresenceSettings presenceSettings = new(false, null);
     private readonly CheckBox discordBox = new() { Text = "Show on Discord", AutoSize = true, Visible = false, Margin = new Padding(0, 1, 14, 0) };
+    // Friends and messages through the Social SDK companion; shown only when it declares them.
+    private readonly LinkLabel friendsLink = new() { Text = "Friends", AutoSize = true, Visible = false, Margin = new Padding(0, 3, 14, 0) };
+    private FriendsDialog? friendsDialog;
+    private Social.FriendsSession? friendsSession;
     // Optional Discord sign-in for Civ13 accounts; shown only when discord.json names the sign-in service.
     private DiscordSignIn? signIn;
     private HttpClient? signInHttp;
@@ -286,6 +290,8 @@ internal sealed partial class LauncherWindow : Form {
         var tools = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
         discordBox.CheckedChanged += (_, _) => SetDiscordPresence(discordBox.Checked, true);
         tools.Controls.Add(discordBox);
+        friendsLink.LinkClicked += (_, _) => ShowFriends();
+        tools.Controls.Add(friendsLink);
         signInLink.LinkClicked += async (_, _) => await ToggleSignIn();
         tools.Controls.Add(signInLink);
         var dataFolder = new LinkLabel { Text = "Launcher data folder", AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
@@ -1887,6 +1893,7 @@ internal sealed partial class LauncherWindow : Form {
         }
         if (!show || presenceSettings.ApplicationId == null) {
             presencePump.Stop();
+            AttachFriends(null);
             presence?.Clear();
             presence?.Dispose();
             presence = null;
@@ -1894,13 +1901,48 @@ internal sealed partial class LauncherWindow : Form {
         }
         if (presence == null) {
             presence = Social.SdkPresence.Create(presenceSettings, Console.WriteLine, intent => _ = JoinFromDiscord(intent));
-            if (presence is Social.SdkPresence) {
+            if (presence is Social.SdkPresence sdkPresence) {
+                AttachFriends(sdkPresence.Social);
                 presencePump.Tick -= PumpPresence;
                 presencePump.Tick += PumpPresence;
                 presencePump.Start();
             }
         }
         presence.Browsing();
+    }
+
+    private void AttachFriends(Social.FriendsSession? session) {
+        if (friendsSession != null) { friendsSession.Changed -= UpdateFriendsLink; friendsSession.TicketNotice -= ShowTicketNotice; }
+        friendsDialog?.Close();
+        friendsDialog = null;
+        friendsSession = session;
+        if (session != null) { session.Changed += UpdateFriendsLink; session.TicketNotice += ShowTicketNotice; }
+        UpdateFriendsLink();
+    }
+
+    private void UpdateFriendsLink() {
+        var session = friendsSession;
+        friendsLink.Visible = session != null && session.State != Social.SocialState.Unsupported;
+        if (session == null) return;
+        var online = session.Friends.Count(f => f.Online);
+        var unread = session.TotalUnread;
+        friendsLink.Text = "Friends" + (online > 0 ? $" ({online} online)" : "") + (unread > 0 ? $" - {unread} new" : "");
+    }
+
+    // The bot's DM after an admin answered the player's ticket. Only that it
+    // arrived is shown here; the message itself is in Friends and in Discord.
+    private void ShowTicketNotice(Social.DirectMessage message) {
+        if (IsDisposed) return;
+        notesLabel.Text = "An admin replied to your ticket. Open Friends or Discord to read it.";
+    }
+
+    private void ShowFriends() {
+        if (friendsSession == null) return;
+        if (friendsDialog is { IsDisposed: false }) { friendsDialog.Activate(); return; }
+        friendsDialog = new FriendsDialog(friendsSession, intent => _ = JoinFromDiscord(intent));
+        LauncherSkin.Apply(friendsDialog);
+        friendsDialog.FormClosed += (_, _) => friendsDialog = null;
+        friendsDialog.Show(this);
     }
 
     private void PumpPresence(object? sender, EventArgs e) {

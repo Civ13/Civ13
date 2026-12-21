@@ -3,6 +3,7 @@
 #include <source_location>
 #include <stdexcept>
 #include <thread>
+#include <tuple>
 using namespace civ13::social;
 namespace {
 int assertions = 0;
@@ -22,6 +23,28 @@ struct Fake final : Backend {
   std::optional<Result> result;
   std::optional<std::string> joined;
   int takes = 0;
+  // Social extension: off unless a test turns it on.
+  bool social_ok = false;
+  std::vector<uint8_t> modes;
+  std::vector<std::tuple<uint64_t, std::string, uint64_t>> sent;
+  std::vector<SocialEvent> social_out;
+  int social_takes = 0;
+  bool social(uint8_t mode) override {
+    modes.push_back(mode);
+    return social_ok;
+  }
+  bool send_dm(uint64_t to, const std::string &text, uint64_t request) override {
+    sent.emplace_back(to, text, request);
+    return true;
+  }
+  std::optional<SocialEvent> take_social() override {
+    ++social_takes;
+    if (social_out.empty())
+      return std::nullopt;
+    auto e = social_out.front();
+    social_out.erase(social_out.begin());
+    return e;
+  }
   std::optional<std::string> take_join() override {
     ++takes;
     auto j = std::move(joined);
@@ -491,6 +514,116 @@ void joins() {
     check(p.closed());
   }
 }
+std::vector<uint8_t> dm_request(uint64_t to, uint64_t request, const std::string &text) {
+  std::vector<uint8_t> b{social_version};
+  for (auto n : {to, request})
+    for (int i = 0; i < 8; ++i)
+      b.push_back(uint8_t(n >> (8 * i)));
+  b.insert(b.end(), text.begin(), text.end());
+  return b;
+}
+void social() {
+  {
+    // An older launcher never sends op social: no social frames, no takes.
+    Fake sdk;
+    sdk.social_ok = true;
+    sdk.social_out.push_back(friend_removed_event(5));
+    Peer p(profile(), sdk, 0);
+    ready(p);
+    for (int t = 1; t < 5; ++t)
+      p.tick(t);
+    check(!p.output() && sdk.social_takes == 0 && sdk.modes.empty());
+    // ...and send_dm without it is a protocol error.
+    send(p, {Op::send_dm, 2, dm_request(5, 1, "hi")}, 5);
+    check(p.closed() && sdk.sent.empty());
+  }
+  {
+    // op social before ready, a bad version or a bad mode closes.
+    for (auto payload : std::vector<std::vector<uint8_t>>{{social_version, 4}, {2, 1}, {social_version}}) {
+      Fake sdk;
+      Peer p(profile(), sdk, 0);
+      ready(p);
+      send(p, {Op::social, 2, payload});
+      check(p.closed());
+    }
+    Fake sdk;
+    Peer p(profile(), sdk, 0);
+    send(p, {Op::social, 1, {social_version, 1}});
+    check(p.closed());
+  }
+  {
+    // A backend without social reports unsupported once.
+    Fake sdk;
+    Peer p(profile(), sdk, 0);
+    ready(p);
+    send(p, {Op::social, 2, {social_version, 2}});
+    check(!p.closed() && sdk.modes == std::vector<uint8_t>{2});
+    p.tick(1);
+    check(p.output() && p.output()->op == Op::social_status && p.output()->id == 1);
+    check(p.output()->payload[1] == uint8_t(SocialState::unsupported));
+    p.acknowledge_output();
+    p.tick(2);
+    check(!p.output() && sdk.social_takes == 0);
+  }
+  {
+    // On: events flow one at a time, with increasing peer ids.
+    Fake sdk;
+    sdk.social_ok = true;
+    Peer p(profile(), sdk, 0);
+    ready(p);
+    send(p, {Op::social, 2, {social_version, 1}});
+    sdk.social_out = {social_status_event(SocialState::ready, 7, "Me"),
+                      friend_event({9, 1, 0, "Ada", "Civ13.com 1714", "civ13-official-1714"}),
+                      dm_event({9, 9, 42, false, "hello"})};
+    uint64_t last = 0;
+    int64_t now = 0;
+    for (auto want : {Op::social_status, Op::friend_update, Op::dm}) {
+      p.tick(++now);
+      check(p.output() && p.output()->op == want && p.output()->id > last);
+      last = p.output()->id;
+      p.tick(++now); // Slot busy: nothing more is taken
+      p.acknowledge_output();
+    }
+    check(sdk.social_takes == 3);
+    // send_dm: valid requests reach the backend; bad ones close.
+    send(p, {Op::send_dm, 3, dm_request(9, 1, "see you")}, ++now);
+    check(!p.closed() && sdk.sent.size() == 1 && std::get<1>(sdk.sent[0]) == "see you");
+    send(p, {Op::send_dm, 4, dm_request(9, 2, std::string(201, 'x'))}, ++now);
+    check(p.closed() && sdk.sent.size() == 1);
+  }
+  for (auto bad : {dm_request(0, 1, "x"), dm_request(9, 0, "x"), dm_request(9, 1, "a\x01")}) {
+    Fake sdk;
+    sdk.social_ok = true;
+    Peer p(profile(), sdk, 0);
+    ready(p);
+    send(p, {Op::social, 2, {social_version, 1}});
+    send(p, {Op::send_dm, 3, bad});
+    check(p.closed() && sdk.sent.empty());
+  }
+  {
+    // The launcher may never send peer-only social frames.
+    Fake sdk;
+    sdk.social_ok = true;
+    Peer p(profile(), sdk, 0);
+    ready(p);
+    send(p, {Op::social, 2, {social_version, 1}});
+    auto e = dm_event({9, 9, 1, false, "x"});
+    send(p, {e.op, 3, e.payload});
+    check(p.closed());
+  }
+  // Encoders.
+  auto f = friend_event({9, 0xff, 0, std::string(80, 'n'), "p", std::string(40, 'p')});
+  check(f.payload[1] == 7 && f.payload[11] == max_name && f.payload[13] == 0);
+  auto d = dm_event({1, 2, 3, true, std::string(250, 'z')});
+  check(d.payload[1] == 3 && d.payload.size() == 26 + max_dm);
+  bool threw = false;
+  try {
+    friend_event({0, 1, 0, "x", "", ""});
+  } catch (const std::invalid_argument &) {
+    threw = true;
+  }
+  check(threw);
+}
 } // namespace
 int main() {
   try {
@@ -499,6 +632,7 @@ int main() {
     lifecycle();
     clocks_and_owner();
     joins();
+    social();
     std::cout << "PASS " << assertions
               << " native peer assertions; fake backend, no SDK or I/O\n";
     return 0;
