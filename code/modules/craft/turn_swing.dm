@@ -172,7 +172,7 @@ var/global/list/turn_swing_uprights = null
 	var/mob/rider = M
 	// Kept so a step he takes mid-swing redraws his arc from where he now stands (mob/proc/turn_swing_walked()).
 	if (!turned)
-		rider.turn_swing_arc = list(world.time, time, steps, rest_x, rest_y, rx, ry, angle, M.x * world.icon_size + M.step_x, M.y * world.icon_size + M.step_y, vehicle_offset_deck_place(M))
+		rider.turn_swing_arc = list(world.time, time, steps, rest_x, rest_y, rx, ry, angle, M.x * world.icon_size + M.step_x, M.y * world.icon_size + M.step_y, turn_swing_deck_place(M))
 	var/client/C = rider.client
 	if (!C || C.eye != rider)
 		return
@@ -294,7 +294,7 @@ var/global/list/turn_swing_uprights = null
 			animate(pixel_x = S[4] + round(at[1] * world.icon_size, 1), pixel_y = S[5] + round(at[2] * world.icon_size, 1), time = p[1], easing = p[2])
 	return TRUE
 
-/mob/var/tmp/list/turn_swing_arc = null // A craft's swing drawing this body round with her: list(start, time, steps, rest x, rest y, rx, ry, angle, x, y, deck place), x and y where he stood (pixels) when rx, ry (tiles from the pivot) were taken, deck place as vehicle_offset_deck_place() then (null when nothing carries him).
+/mob/var/tmp/list/turn_swing_arc = null // A craft's swing drawing this body round with her: list(start, time, steps, rest x, rest y, rx, ry, angle, x, y, deck place), x and y where he stood (pixels) when rx, ry (tiles from the pivot) were taken, deck place as turn_swing_deck_place() then (null off any vehicle).
 /mob/var/tmp/list/turn_swing_upright_arc = null // His picture kept upright on a view swinging with her: list(start, time, steps, angle, rest transform).
 
 /// Where a swing begun at start, drawn over time in steps pieces, has got to now, as pieces done (a fraction part-way through one, as its
@@ -342,6 +342,34 @@ var/global/list/turn_swing_uprights = null
 	var/y1 = arc[5] + round(a1[2] * world.icon_size, 1)
 	return list(round(x0 + (x1 - x0) * g, 1), round(y0 + (y1 - y0) * g, 1))
 
+/// Where M stands on the vehicle under him, in pixels from a part of her that moves only as she does: list(vehicle, x, y), or null off any
+/// vehicle. Read from the vehicle itself: a frame ship coming round carries nobody by her shared offset (vehicle_offset_deck_place() is null).
+/proc/turn_swing_deck_place(mob/M)
+	var/V = camera_vehicle_at(M)
+	if (!V)
+		return null
+	var/turf/at = null
+	var/off_x = 0
+	var/off_y = 0
+	if (istype(V, /datum/craft))
+		var/datum/craft/C = V
+		at = C.body ? C.body.origin() : null
+		// A built hull's tiles hold still between her tile steps: her offset is on what she carries.
+		var/datum/vehicle_offset/O = vehicle_offset_riders[M]
+		if (O)
+			off_x = O.ox
+			off_y = O.oy
+	else
+		var/atom/movable/A = V
+		if (ismovable(A.loc))
+			A = A.loc // an aircraft's controls sit inside one of her frames
+		at = get_turf(A)
+		off_x = A.step_x
+		off_y = A.step_y
+	if (!at)
+		return null
+	return list(V, (M.x - at.x) * world.icon_size + M.step_x - off_x, (M.y - at.y) * world.icon_size + M.step_y - off_y)
+
 /// After a step taken while a craft's swing draws him round with her: his arc was laid from where he stood when she began to turn, so
 /// each step drew him off it, up to a tile outboard early in the swing (filmed 2026-12-21). It is laid again from where he stands now and
 /// runs on from where the swing has got to; his upright turn, and the camera or the map swinging round with him, go on with it.
@@ -362,11 +390,11 @@ var/global/list/turn_swing_uprights = null
 	var/nx = x * world.icon_size + step_x
 	var/ny = y * world.icon_size + step_y
 	if (was)
-		var/list/place = vehicle_offset_deck_place(src, was)
-		if (!place)
+		var/list/place = turn_swing_deck_place(src)
+		if (!place || place[1] != was[1])
 			return
-		dx = place[3] - was[3]
-		dy = place[4] - was[4]
+		dx = place[2] - was[2]
+		dy = place[3] - was[3]
 		S[11] = place
 	else
 		dx = nx - S[9]

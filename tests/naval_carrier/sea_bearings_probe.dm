@@ -324,6 +324,40 @@ var/naval_runtime_error = FALSE
 	goal_frame.loc = deck_to
 	walk.finish(null)
 	qdel(deck_walker)
+	// A view turned a quarter (client.dir EAST) is sent a joined floor's picture turned with it, about the tile's middle.
+	var/turf/floor/edged = null
+	for (var/turf/floor/F in block(locate(1, 1, 2), locate(world.maxx, world.maxy, 2)))
+		edged = F
+		break
+	if (edged)
+		var/matrix/T = matrix()
+		T.Turn(-dir2angle(EAST))
+		var/image/I = turned_ground_image(edged, T)
+		naval_check(I.override && I.loc == edged && abs(I.transform.b - sin(-90)) < 0.001 && abs(I.transform.a) < 0.001 && !I.transform.c && !I.transform.f && I.icon && I.icon_state == "", "a turned view draws a joined floor turned a quarter back about its middle ([I.transform.a],[I.transform.b],[I.transform.c],[I.transform.f])")
+	else
+		naval_check(FALSE, "the fixture has a floor to turn")
+	// An edge laid on a tile's north side is sent as that one picture, and a picture with one direction is not lost.
+	var/image/fringe = image('icons/turf/floors.dmi', "grass_edges", dir = NORTH)
+	edged.overlays += fringe
+	var/image/fringed = turned_ground_image(edged, matrix())
+	var/mutable_appearance/laid = null
+	for (var/piece in fringed.overlays)
+		laid = new(piece)
+	var/icon/north_edge = laid ? icon(laid.icon) : null
+	var/same = !!north_edge
+	var/filled = 0
+	var/icon/want_edge = icon('icons/turf/floors.dmi', "grass_edges", NORTH)
+	for (var/px = 1, px <= 32, px++)
+		for (var/py = 1, py <= 32, py++)
+			var/seen = north_edge ? north_edge.GetPixel(px, py) : null
+			if (seen)
+				filled++
+			if (seen != want_edge.GetPixel(px, py))
+				same = FALSE
+	edged.overlays -= fringe
+	var/icon/sea_cut = turned_ground_cut('icons/turf/beach.dmi', "seadeep", EAST)
+	naval_check(same && filled && laid.dir == SOUTH && laid.icon_state == "", "its edge is sent cut to the side it is laid on ([filled] pixels)")
+	naval_check(sea_cut.GetPixel(16, 16), "a floor with one direction keeps its picture whichever way it faces")
 
 /proc/naval_run()
 	try
