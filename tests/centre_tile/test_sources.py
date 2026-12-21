@@ -57,7 +57,10 @@ class CentreTileSources(unittest.TestCase):
                      '/mob/living/human/proc/human_subtile_pulse_climbs(dx, dy)',
                      '/mob/living/human/proc/human_subtile_climb_target(direction)',
                      '/mob/living/human/proc/human_subtile_trench_climb(direction)'):
-            self.assertIn('human_subtile_ll()', proc(SUBTILE, name), name)
+            body = proc(SUBTILE, name)
+            # The deck form is the lower-left form measured from a carrying deck's grid.
+            self.assertTrue('human_subtile_ll()' in body or 'human_subtile_deck_ll()' in body, name)
+        self.assertIn('var/list/ll = human_subtile_ll()', proc(SUBTILE, '/mob/living/human/proc/human_subtile_deck_ll()'))
         perform = proc(SUBTILE, '/datum/human_subtile_transaction/proc/perform(direction)')
         self.assertIn('actor.human_subtile_ll()', perform)
         self.assertNotIn('32 - actor.step_x', perform)

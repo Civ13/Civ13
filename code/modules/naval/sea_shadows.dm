@@ -82,11 +82,13 @@ var/global/list/sun_mast_tilted_shadows // lazy: "shadow ref|degrees" = that sha
 		holder.vis_contents += want
 		sun_shadow_shown = want
 		sun_shadow_holder = holder
-		// Back after her swing: it fades in rather than lying across her deck all at once.
-		if (sun_shadow_swing_until && world.time - sun_shadow_swing_until <= SUN_MAST_SHADOW_FADE)
+		// Back after her swing: it fades in rather than lying across her deck all at once. Her lean is redrawn often as she
+		// comes out of the turn, each time with a new shadow: each one carries on the fade from where it has got to, not from nothing.
+		var/faded = sun_shadow_swing_until ? world.time - sun_shadow_swing_until : SUN_MAST_SHADOW_FADE
+		if (faded >= 0 && faded < SUN_MAST_SHADOW_FADE)
 			var/full = want.alpha
-			want.alpha = 0
-			animate(want, alpha = full, time = SUN_MAST_SHADOW_FADE)
+			want.alpha = round(full * faded / SUN_MAST_SHADOW_FADE)
+			animate(want, alpha = full, time = SUN_MAST_SHADOW_FADE - faded)
 	return TRUE
 
 /// Returns the shadow I drawn over a ship's deck frames instead of on the ground under them.
