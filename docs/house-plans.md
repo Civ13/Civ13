@@ -137,7 +137,9 @@ case and none has been seen.
 ## The window
 
 One storey at a time, drawn with plan symbols on a canvas. The palette shows
-one group at a time: walls, floors and roofs, or furniture. The storey buttons
+one group at a time: walls, floors and roofs, or furniture. Small markers show
+what matters about a part; the only kind so far is "blocks the way". They come
+from `craft/design_marks.dm`, which other planner windows can use too. The storey buttons
 show which storeys hold something and which have a fault. Upstairs the pieces
 of the storey below show through faintly and the opening over stairs or a
 ladder is marked. "Drag a box" draws a room's outline with walls and fills with

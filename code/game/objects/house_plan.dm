@@ -136,6 +136,13 @@
 		)
 	return table
 
+/// The markers (design_marks.dm) of a part, given its row of house_plan_pieces()
+/// or house_plan_furniture().
+/proc/house_plan_marks(list/row)
+	. = list()
+	if (row["solid"])
+		. += "blocks"
+
 /// Whether furniture of key stands on storey storey of T (0 the room).
 /proc/house_plan_furnished(key, turf/T, storey = 0)
 	var/list/row = house_plan_furniture()[key]

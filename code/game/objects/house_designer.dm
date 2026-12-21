@@ -21,7 +21,13 @@
 // The sheet is drawn on a canvas with plan symbols, not sprites: a wall is a
 // filled tile, a door its swing, a pillar a disc, roofing a hatch.
 //
-// The page is house_designer_page() with one block of data at @@DATA@@:
+// A part's markers (craft/design_marks.dm: today that it blocks the way) show
+// on its palette button, in the Part panel and, for furniture, in the corner
+// of its tile on the sheet; the key under the sheet names them. Walls, windows
+// and pillars carry no marker on the sheet, where they plainly fill their tile.
+//
+// The page is house_designer_page() with the shared marker script at @@MARKS@@
+// and one block of data at @@DATA@@:
 //   REF       this designer's ref, for the window's links
 //   SIDE      the tiles of the sheet each way
 //   STOREYS   the storeys a plan holds
@@ -30,10 +36,11 @@
 //   NOTES     the most notes a plan holds; NOTELEN the characters of one
 //   PIECES    list(key, name, kind, storeys it carries, tiles it reaches,
 //             masonry, and for a brace: tiles out from its wall, storeys it
-//             adds, tiles its wall then reaches)
+//             adds, tiles its wall then reaches, then its marker ids)
 //   FLOORS    list(key, name, foundation, cellar only)
 //   ROOFS     list(key, name)
-//   FURN      the furniture: list(key, name, solid)
+//   FURN      the furniture: list(key, name, list(marker id, ...))
+//   MARKS     the kinds of marker: list(id, name) (craft/design_marks.dm)
 //   START     the plan (storey 0 is the cellar): list(name, list(list(storey, x, y, floor, piece, roof, furniture), ...),
 //             list(list(storey, x, y, note), ...), list(storey laid as a loft, ...))
 //   EXAMPLES  ready-made plans in the same form
@@ -131,7 +138,7 @@
 	var/list/table = house_plan_pieces()
 	for (var/key in table)
 		var/list/row = table[key]
-		pieces += list(list(key, row["name"], row["kind"], row["tier"], row["reach"], row["masonry"] ? 1 : 0, row["distance"] || 0, row["plus"] || 0, row["brace_reach"] || 0))
+		pieces += list(list(key, row["name"], row["kind"], row["tier"], row["reach"], row["masonry"] ? 1 : 0, row["distance"] || 0, row["plus"] || 0, row["brace_reach"] || 0, house_plan_marks(row)))
 	var/list/floors = list()
 	table = house_plan_floors()
 	for (var/key in table)
@@ -143,7 +150,7 @@
 	var/list/furniture = list()
 	table = house_plan_furniture()
 	for (var/key in table)
-		furniture += list(list(key, table[key]["name"], table[key]["solid"] ? 1 : 0))
+		furniture += list(list(key, table[key]["name"], house_plan_marks(table[key])))
 	var/list/examples = list()
 	for (var/datum/house_plan/E in house_plan_examples())
 		examples += list(house_designer_sheet(E))
@@ -160,6 +167,7 @@
 		"FLOORS" = floors,
 		"ROOFS" = roofs,
 		"FURN" = furniture,
+		"MARKS" = design_marks_data(),
 		"START" = house_designer_sheet(D),
 		"FIRST" = A ? A.first : 1,
 		"EXAMPLES" = examples,
@@ -169,7 +177,8 @@
 /// Returns the house designer page with the data for A and D filled in.
 /proc/house_designer_html(datum/house_designer/A, datum/house_plan/D)
 	var/list/halves = splittext(house_designer_page(), "@@DATA@@")
-	return halves[1] + json_encode(house_designer_data(A, D)) + halves[2]
+	var/list/head = splittext(halves[1], "@@MARKS@@")
+	return head[1] + design_marks_script() + head[2] + json_encode(house_designer_data(A, D)) + halves[2]
 
 /// What the window is told of a plan: its figures and its findings.
 /proc/house_designer_answer(datum/house_plan/D)
@@ -292,7 +301,8 @@
 	return null
 
 /// Raw string: no DM interpolation inside, and never a double quote followed
-/// by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
+/// by a closing brace. Plain ES5 for the embedded browser. One @@MARKS@@,
+/// then one @@DATA@@.
 /proc/house_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>House plan</title><style>
@@ -300,7 +310,7 @@ html,body{height:100%}
 body{background:#211c16;color:#e9dfc8;font-family:Verdana,sans-serif;font-size:12px;margin:0;overflow:hidden}
 #wrap{display:flex;align-items:flex-start;padding:6px 8px 0 8px}
 #plan{flex:0 0 528px;width:528px;margin-right:10px}
-#side{flex:0 0 268px;width:268px;margin-right:10px}
+#side{flex:0 0 276px;width:276px;margin-right:10px}
 #info{flex:1 1 0;min-width:0}
 .sec{border:1px solid #66513b;background:#30271e;margin-bottom:8px}
 .sec h2{font-size:13px;margin:0;padding:5px 8px;border-bottom:2px solid #b48c4d}
@@ -336,6 +346,10 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 #board{display:flex;justify-content:center;align-items:center;margin:2px 0}
 #board .lbl{flex:none;width:9px;line-height:11px;word-wrap:break-word;letter-spacing:0}
 #g{display:block;margin:0 3px;border:2px solid #0f0c09;background:#d9c9a3;cursor:crosshair;-webkit-user-select:none;-ms-user-select:none;user-select:none}
+#south{position:relative}
+#key{position:absolute;right:14px;top:-1px;font-size:11px;line-height:12px;letter-spacing:0;text-transform:none;color:#bfae96;white-space:nowrap}
+#key span{margin-left:12px}
+#key canvas.mk{margin:0 4px 0 0;vertical-align:-1px}
 #at{height:15px;margin-top:3px;color:#bfae96;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #view{display:flex;flex-wrap:wrap;align-items:center;margin:1px 0 4px 0}
 #view label{color:#bfae96;font-size:11px;line-height:19px;margin-right:12px;cursor:pointer;white-space:nowrap}
@@ -353,8 +367,11 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 /* Palette */
 .ph{color:#bfae96;font-size:11px;margin:5px 0 3px 0}
 .pal{display:flex;flex-wrap:wrap}
-.pal button{display:flex;align-items:center;text-align:left;width:131px;height:30px;line-height:12px;padding:1px 4px 1px 2px;margin:0 3px 3px 0;overflow:hidden;box-sizing:border-box}
-.pal button canvas{flex:none;width:24px;height:24px;margin-right:5px;border:1px solid #14100c;background:#d9c9a3}
+.pal button{display:flex;align-items:center;text-align:left;width:135px;height:30px;line-height:12px;padding:1px 3px 1px 2px;margin:0 3px 3px 0;overflow:hidden;box-sizing:border-box}
+.pal button .ic{flex:none;width:24px;height:24px;margin-right:4px;border:1px solid #14100c;background:#d9c9a3}
+.pal button .bl{display:flex;align-items:center}
+.pal button .bn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+canvas.mk{flex:none;margin-left:2px;vertical-align:-2px}
 .pal button .nm{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pal button .nm u{display:block;text-decoration:none;font-size:10px;color:#bfae96}
 .pal button.on .nm u{color:#3a2a14}
@@ -371,9 +388,12 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 /* Part, Notes and Checks */
 #part{height:150px;overflow:auto;line-height:1.35;box-sizing:border-box}
 .pn{font-size:13px;font-weight:bold;margin-bottom:4px;display:flex;align-items:center}
-.pn canvas{flex:none;width:28px;height:28px;margin-right:7px;border:1px solid #14100c;background:#d9c9a3}
+.pn .ic{flex:none;width:28px;height:28px;margin-right:7px;border:1px solid #14100c;background:#d9c9a3}
 .pn .w{flex:1 1 auto}
 .pn span.s{font-size:11px;font-weight:normal;color:#bfae96;margin-left:8px}
+.pn .pm{display:block;font-size:11px;font-weight:normal;line-height:14px}
+.pn .pm span{margin-right:10px;white-space:nowrap}
+.pn .pm canvas.mk{margin:0 4px 0 0}
 .pr{display:flex;margin-top:2px}
 .pr i{flex:0 0 38px;font-style:normal;color:#b48c4d;font-size:11px;padding-top:1px}
 .pr span{flex:1 1 auto;min-width:0}
@@ -409,7 +429,7 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 <div id='tabs'></div>
 <div class='lbl'>north</div>
 <div id='board'><div class='lbl'>west</div><canvas id='g' width='500' height='500'></canvas><div class='lbl'>east</div></div>
-<div class='lbl'>south</div>
+<div class='lbl' id='south'>south<div id='key'></div></div>
 <div id='at'></div>
 </div></div>
 <div class='sec'><h2>Figures<span id='figk'></span></h2><div class='in' style='padding:4px 8px'><div id='stats'><span class='hint'>Reckoning...</span></div></div></div>
@@ -426,7 +446,7 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 <div id='g_u'><div class='ph'>Furniture <span class='hint'>- on a tile with no piece</span></div><div class='pal' id='pu'></div></div>
 </div>
 <div class='ph'>Tools</div><div class='pal' id='pt'></div>
-<div id='view'><label><input type='checkbox' id='vr' checked onclick='draw()'>Show roofing</label><label><input type='checkbox' id='vb' checked onclick='draw()'>Show the storey below</label><label><input type='checkbox' id='bx' onclick='boxMode()'>Drag a box</label></div>
+<div id='view'><label><input type='checkbox' id='vr' checked onclick='draw()'>Show roofing</label><label><input type='checkbox' id='vb' checked onclick='draw()'>Show the storey below</label><label><input type='checkbox' id='bx' onclick='boxMode()'>Drag a box</label><label id='vml' title='Markers on the furniture of the plan'><input type='checkbox' id='vm' checked onclick='draw()'>Show markers</label></div>
 <div class='acts' style='margin-top:2px'><button id='brf' onclick='roofStorey()' title='Roofs every tile inside the walls of this storey, wall tiles included, with the picked roofing'>Roof this storey</button><button id='bcp' onclick='copyBelow()' title='Stands the walls, windows, pillars and braces of the storey below on this one'>Copy the walls below</button><button onclick='clearStorey()'>Clear storey</button></div>
 <div class='row' style='margin-top:3px'><button onclick='undo()' style='margin-right:3px'>Undo</button><button onclick='redo()' style='margin-right:8px'>Redo</button><span class='hint' style='white-space:nowrap'>Start from&nbsp;</span><select id='ex' style='flex:1 1 auto;min-width:0;margin-right:4px'><option value=''>-</option></select><button onclick='loadExample()'>Load</button></div>
 <div class='row'><button class='go' onclick='send(1)'>Save to the sheet</button><span id='st'></span></div>
@@ -441,8 +461,9 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 </div>
 
 </div><script>
+@@MARKS@@
 var DATA=@@DATA@@;
-var REF=DATA.REF,SIDE=DATA.SIDE,STOREYS=DATA.STOREYS,PART=DATA.PART,MAX=DATA.MAX,NOTES=DATA.NOTES,NOTELEN=DATA.NOTELEN,PIECES=DATA.PIECES,FLOORS=DATA.FLOORS,ROOFS=DATA.ROOFS,FURN=DATA.FURN||[],EXAMPLES=DATA.EXAMPLES||[],HELP=DATA.HELP||{};
+var REF=DATA.REF,SIDE=DATA.SIDE,STOREYS=DATA.STOREYS,PART=DATA.PART,MAX=DATA.MAX,NOTES=DATA.NOTES,NOTELEN=DATA.NOTELEN,PIECES=DATA.PIECES,FLOORS=DATA.FLOORS,ROOFS=DATA.ROOFS,FURN=DATA.FURN||[],MARKS=DATA.MARKS||[],EXAMPLES=DATA.EXAMPLES||[],HELP=DATA.HELP||{};
 var cells={},notes=[],lofts={},S=1,cur={l:'p',k:'T'},hist=[],fut=[],Z=25,g=null;
 var parts=null,busy=0,dirty=false,timer=null,rev=0,savedRev=0,sendRev=0;
 var CHK=[],lit=-1,pin=-1,peek=null,hov=null,drag=null,stroked=false,noteAt=null,tab='w',blocked='';
@@ -542,6 +563,17 @@ else if(u=='v'){fbox(c,px,py,k,0.12,0.12,0.76,0.76,'#55565c');c.strokeStyle='#d5
 else if(u=='y'){fbox(c,px,py,k,0.1,0.1,0.8,0.8,'#9a958b');m=Math.round(0.1*k);i=Math.round(0.8*k);a=Math.round(0.32*k);c.beginPath();c.moveTo(px+m,py+m);c.lineTo(px+a,py+a);c.moveTo(px+m+i,py+m);c.lineTo(px+m+i-a+m,py+a);c.moveTo(px+m,py+m+i);c.lineTo(px+a,py+m+i-a+m);c.moveTo(px+m+i,py+m+i);c.lineTo(px+m+i-a+m,py+m+i-a+m);c.stroke();c.fillStyle='#1d1712';c.fillRect(px+a,py+a,m+i-2*a+m,m+i-2*a+m);c.strokeRect(px+a+0.5,py+a+0.5,m+i-2*a+m-1,m+i-2*a+m-1);}
 else if(u=='i'){fbox(c,px,py,k,0.12,0.16,0.76,0.68,'#f4f5f2');fbox(c,px,py,k,0.22,0.4,0.56,0.34,'#bfe3f2');fbox(c,px,py,k,0.44,0.16,0.12,0.34,I);fdot(c,px,py,k,0.47,0.6,n,INK);}
 c.restore();}
+// ---- Markers ----
+// The marker ids of a part: a piece's close its row, furniture's are its third field.
+function marksOf(t){var r=t.l=='p'?row(PIECES,t.k):(t.l=='u'?row(FURN,t.k):null),m=r?r[t.l=='p'?9:2]:null;return m&&m.join?m:[];}
+function markName(id){var r=row(MARKS,id);return r?r[1]:'';}
+// A part's markers as small pictures, n pixels a side, each followed by its name when named is set.
+function markList(t,n,named){var m=marksOf(t),h='',i,nm;for(i=0;i<m.length;i++){nm=esc(markName(m[i]));h+=named?'<span>'+markHtml(m[i],n,'')+nm+'</span>':markHtml(m[i],n,nm);}return h;}
+// Furniture's markers sit in the bottom right corner of its tile, the first outermost; the corner holds two.
+function sheetMarks(c,u,px,py,k){var m=marksOf({l:'u',k:u}),n=9,i;for(i=0;i<m.length&&i<2;i++)drawMark(c,m[i],px+k-1-(i+1)*n-i,py+k-1-n,n);}
+// The key under the sheet: every marker a part of this window carries, in the markers' own order.
+function markKey(){var used={},h='',i,j,m;for(i=0;i<PIECES.length;i++){m=marksOf({l:'p',k:PIECES[i][0]});for(j=0;j<m.length;j++)used[m[j]]=1;}for(i=0;i<FURN.length;i++){m=marksOf({l:'u',k:FURN[i][0]});for(j=0;j<m.length;j++)used[m[j]]=1;}
+for(i=0;i<MARKS.length;i++)if(used[MARKS[i][0]]&&MARKS[i][1])h+='<span>'+markHtml(MARKS[i][0],10,'')+esc(MARKS[i][1])+'</span>';$('key').innerHTML=h;markPaint($('key'));$('vml').style.display=h?'':'none';}
 // The way a chair at x,y turns: to the first table, desk or workbench beside it, north, south, east then west.
 function chairSide(s,x,y){var D=[[0,-1],[0,1],[1,0],[-1,0]],i,u;for(i=0;i<4;i++){u=furnAt(s,x+D[i][0],y+D[i][1]);if(u=='t'||u=='e'||u=='b')return D[i];}return null;}
 // The opening over stairs or a ladder of the storey below.
@@ -560,7 +592,7 @@ function icon(cv,t){var c=cv.getContext('2d'),k=cv.width;c.fillStyle=PAPER;c.fil
 if(t.l=='p')drawPiece(c,t.k,0,0,k,true,false,[0,-1]);else if(t.l=='f')drawFloor(c,t.k,0,0,k);else if(t.l=='r')drawRoof(c,t.k,0,0,k,true);else if(t.l=='u')drawFurn(c,t.k,0,0,k,null);else if(t.l=='x')drawEraser(c,0,0,k);else if(t.l=='n'){c.fillStyle='#efe4c4';c.fillRect(3,3,k-6,k-6);drawPin(c,2,2,k-4,false);}}
 
 // ---- The sheet ----
-function draw(){var x,y,c,px,py,p,b,i,f,n,showR=$('vr').checked,showB=$('vb').checked,strong=cur.l=='r';
+function draw(){var x,y,c,px,py,p,b,i,f,n,showR=$('vr').checked,showB=$('vb').checked,showM=$('vm').checked,strong=cur.l=='r';
 if(S==0)drawRock(g,SIDE*Z,SIDE*Z);else{g.fillStyle=PAPER;g.fillRect(0,0,SIDE*Z,SIDE*Z);}
 for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++){px=(x-1)*Z;py=(y-1)*Z;c=at(S,x,y);
 if(S>1){if(isFloor(S,x,y)){g.fillStyle='#e7dcc0';g.fillRect(px,py,Z,Z);}else drawAir(g,px,py,Z);}
@@ -571,7 +603,7 @@ if(S>1&&wayUp(S-1,x,y)&&!(c&&c[1]))drawOpening(g,px,py,Z);
 // The shaft of a cellar ladder comes up through the ground floor tile above it.
 if(S==1&&shaft(x,y)&&!(c&&c[1]))drawOpening(g,px,py,Z);
 if(c&&c[1])drawPiece(g,c[1],px,py,Z,runsAcross(S,x,y),false,braceSide(S,x,y));
-else if(c&&c[3])drawFurn(g,c[3],px,py,Z,c[3]=='a'?chairSide(S,x,y):null);
+else if(c&&c[3]){drawFurn(g,c[3],px,py,Z,c[3]=='a'?chairSide(S,x,y):null);if(showM)sheetMarks(g,c[3],px,py,Z);}
 if(c&&c[2]&&showR)drawRoof(g,c[2],px,py,Z,strong);}
 g.strokeStyle='rgba(42,28,14,0.16)';g.lineWidth=1;g.beginPath();for(i=0;i<=SIDE;i++){g.moveTo(i*Z+0.5,0);g.lineTo(i*Z+0.5,SIDE*Z);g.moveTo(0,i*Z+0.5);g.lineTo(SIDE*Z,i*Z+0.5);}g.stroke();
 if(S==0)for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++)if(MINE[pieceAt(0,x,y)])drawHold(g,x,y,Z);
@@ -654,16 +686,16 @@ function tid(t){return 't_'+t.l+'_'+t.k;}
 // The palette shows one group at a time: walls and openings, floors and roofing, or furniture. A dot marks the group of the picked part.
 function tabOf(t){return t.l=='p'?'w':(t.l=='f'||t.l=='r'?'f':(t.l=='u'?'u':''));}
 function tabTo(x){tab=x;marks();}
-function pbtn(t,name,sub){return '<button id="'+tid(t)+'" onclick="tool(\''+t.l+'\',\''+t.k+'\')"><canvas width="24" height="24"></canvas><span class="nm">'+esc(cap(name))+(sub?'<u>'+esc(sub)+'</u>':'')+'</span></button>';}
+function pbtn(t,name,sub){return '<button id="'+tid(t)+'" onclick="tool(\''+t.l+'\',\''+t.k+'\')"><canvas class="ic" width="24" height="24"></canvas><span class="nm"><span class="bl"><span class="bn">'+esc(cap(name))+'</span>'+markList(t,10,false)+'</span>'+(sub?'<u>'+esc(sub)+'</u>':'')+'</span></button>';}
 function carries(r){if(r[0]=='Y')return 'holds the rock 2 tiles';if(r[2]=='brace')return (r[7]?'wall carries +'+r[7]:'')+(r[8]?(r[7]?', ':'wall ')+'reaches '+r[8]:'');return r[3]?'carries '+r[3]+(r[2]=='pillar'?', reaches '+r[4]:''):(KINDS[r[2]]||'');}
 function palette(){var h=['','','','','',''],i,r,b,t,all=[];
 for(i=0;i<PIECES.length;i++){r=PIECES[i];t={l:'p',k:r[0]};all.push(t);h[r[2]=='wall'||r[2]=='pillar'||r[2]=='brace'?0:1]+=pbtn(t,r[1],carries(r));}
 for(i=0;i<FLOORS.length;i++){r=FLOORS[i];t={l:'f',k:r[0]};all.push(t);h[2]+=pbtn(t,r[1],r[2]?'a foundation':(r[3]?'digs the cellar':''));}
 for(i=0;i<ROOFS.length;i++){r=ROOFS[i];t={l:'r',k:r[0]};all.push(t);h[3]+=pbtn(t,r[1].replace(/ roof$/,''),'');}
-for(i=0;i<FURN.length;i++){r=FURN[i];t={l:'u',k:r[0]};all.push(t);h[5]+=pbtn(t,r[1],r[2]?'blocks the way':'walk past it');}
+for(i=0;i<FURN.length;i++){r=FURN[i];t={l:'u',k:r[0]};all.push(t);h[5]+=pbtn(t,r[1],'');}
 t={l:'x',k:'x'};all.push(t);h[4]+=pbtn(t,'eraser','clears a tile');t={l:'n',k:'note'};all.push(t);h[4]+=pbtn(t,'note','pin words to a tile');
 $('pw').innerHTML=h[0];$('po').innerHTML=h[1];$('pf').innerHTML=h[2];$('pr').innerHTML=h[3];$('pt').innerHTML=h[4];$('pu').innerHTML=h[5];
-for(i=0;i<all.length;i++){b=$(tid(all[i]));if(b)icon(b.getElementsByTagName('canvas')[0],all[i]);}marks();}
+for(i=0;i<all.length;i++){b=$(tid(all[i]));if(b)icon(b.getElementsByTagName('canvas')[0],all[i]);}markPaint($('side'));markKey();marks();}
 // A tool that does not belong on this storey is greyed; the dug-out floor is offered only in the cellar.
 function marks(){var b=document.getElementsByTagName('button'),i,q,ok;for(i=0;i<b.length;i++)if(b[i].id.indexOf('t_')==0){q=b[i].id.split('_');ok=fits({l:q[1],k:q.slice(2).join('_')});b[i].className=(b[i].id==tid(cur)?'on':'')+(ok?'':' off');b[i].style.display=!ok&&q[1]=='f'?'none':'';}
 for(i=0;i<3;i++){q='wfu'.charAt(i);$('tb_'+q).className=(tab==q?'on':'')+(tabOf(cur)==q?' has':'');$('g_'+q).style.display=tab==q?'':'none';}
@@ -726,14 +758,14 @@ $('stats').innerHTML=o;$('figk').innerHTML=A.storeys||count(0)?(A.storeys?severa
 
 // ---- The Part and Checks panels ----
 function finding(){var i=lit>=0?lit:pin;return i>=0&&CHK[i]?CHK[i]:null;}
-function part(){var f=finding(),t,H,R=[['what','What'],['use','Use'],['how','How']],i,why,h,k;
+function part(){var f=finding(),t,H,R=[['what','What'],['use','Use'],['how','How']],i,why,h,k,m;
 if(f&&f.part){t=toolOfHelp(f.part);why='named by the check';}
 else if(peek){t=peek.t;why=peek.why;}
 else{t=cur;why='picked to draw with';}
 k=helpKey(t);H=HELP[k];
-h='<div class="pn"><canvas id="pic" width="28" height="28"></canvas><span class="w">'+esc(cap(toolName(t)))+'<span class="s">'+why+'</span></span></div>';
+m=markList(t,12,true);h='<div class="pn"><canvas id="pic" class="ic" width="28" height="28"></canvas><span class="w">'+esc(cap(toolName(t)))+'<span class="s">'+why+'</span>'+(m?'<span class="pm">'+m+'</span>':'')+'</span></div>';
 if(H)for(i=0;i<R.length;i++)if(H[R[i][0]])h+='<div class="pr"><i>'+R[i][1]+'</i><span>'+esc(H[R[i][0]])+'</span></div>';
-$('part').innerHTML=h;icon($('pic'),t);}
+$('part').innerHTML=h;icon($('pic'),t);markPaint($('part'));}
 function peekAt(){var c=hov?at(S,hov[0],hov[1]):null,p=null;if(c&&!drag){if(c[1])p={t:{l:'p',k:c[1]},why:'on the plan'};else if(c[3])p={t:{l:'u',k:c[3]},why:'on the plan'};else if(c[2])p={t:{l:'r',k:c[2]},why:'on the plan'};else if(c[0])p={t:{l:'f',k:c[0]},why:'on the plan'};}
 if((p?helpKey(p.t):'')!=(peek?helpKey(peek.t):'')){peek=p;part();}}
 function whereText(i){var f=CHK[i];return (i==pin?'&#9679; ringed on the ':'&#9675; '+several(f.cells.length,'tile')+' on the ')+esc(storeyName(f.deck).toLowerCase());}

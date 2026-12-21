@@ -337,7 +337,7 @@
 		"roof_c" = list("what" = "Clay tile roofing.", "use" = "Shelter from rain, snow and sun, and the floor of the storey above.", "how" = "Half a clay a tile, fired in a kiln. Draw it over every tile of the storey, wall tiles included."),
 		"roof_k" = list("what" = "Concrete roofing.", "use" = "Shelter that does not burn, and the floor of the storey above.", "how" = "1 concrete block a tile."),
 		"roof_g" = list("what" = "Glass roofing.", "use" = "A roof that lets the light through.", "how" = "1 glass a tile."),
-		"furn_t" = list("what" = "A table: any table.", "use" = "Somewhere to eat, work and put things down. It blocks the way.", "how" = "A wooden table takes 4 wood. Draw chairs or stools beside it."),
+		"furn_t" = list("what" = "A table: any table.", "use" = "Somewhere to eat, work and put things down.", "how" = "A wooden table takes 4 wood. Draw chairs or stools beside it."),
 		"furn_e" = list("what" = "A writing desk.", "use" = "Studying, writing and copying go faster beside it.", "how" = "6 wood."),
 		"furn_a" = list("what" = "A chair: any chair.", "use" = "A seat you can walk past.", "how" = "2 wood and a stool, by joinery."),
 		"furn_s" = list("what" = "A stool.", "use" = "A seat you can walk past and pick up.", "how" = "2 wood."),
