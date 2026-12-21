@@ -70,6 +70,26 @@ var/joint_runtime_error = FALSE
 	var/blocked = J.move_to("lowered")
 	joint_check(findtext(blocked, "post") && J.is_stowed() && A.joints_out == 0, "a post behind the car keeps the ramp up ([blocked])")
 	qdel(O)
+	// A building's upper floor over the car and behind it is no obstacle, and stays put with what is on it.
+	var/list/upper = list()
+	for (var/y = 3, y <= 4, y++)
+		for (var/x = 4, x <= 6, x++)
+			upper += new /obj/structure/loft(locate(x, y, 1))
+	var/obj/up_post = new /obj/structure(locate(4, 3, 1))
+	up_post.density = TRUE
+	up_post.storey_fitting_put(1)
+	var/obj/up_table = new /obj/structure(locate(5, 4, 1))
+	up_table.storey_fitting_put(1)
+	joint_check(vehicle_ground_leaves(up_post, locate(4, 3, 1), A), "a post on the floor above is not on the car's storey")
+	var/under = J.move_to("lowered")
+	var/obj/over_car = upper[4]
+	joint_check(!under && J.position == "lowered" && over_car.loc == locate(4, 4, 1) && up_table.loc == locate(5, 4, 1), "under a building's upper floor the ramp lowers and leaves the floor and its furniture where they are ([under])")
+	under = J.move_to("raised")
+	joint_check(!under && J.is_stowed() && over_car.loc == locate(4, 4, 1) && up_post.loc == locate(4, 3, 1), "and raises again without them ([under])")
+	qdel(up_post)
+	qdel(up_table)
+	for (var/obj/piece in upper)
+		qdel(piece)
 	A.currentspeed = 1
 	var/rolling = J.move_to("lowered")
 	joint_check(findtext(rolling, "stop"), "a moving vehicle can't let its ramp down ([rolling])")

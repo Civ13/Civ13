@@ -228,7 +228,12 @@
 	return TRUE
 
 /obj/structure/reactor_core/molten_salt/can_refuel(mob/user)
-	return ..() && msr_salt_ready(user)
+	if (!..())
+		return FALSE
+	// With the core drained, canisters go into the drain tank until it is full.
+	if (!salt_in_core && loaded_fuel().len < slots)
+		return TRUE
+	return msr_salt_ready(user)
 
 /// Returns TRUE when the grid powers the pumps, heaters, plug fan and sparge this step.
 /obj/structure/reactor_core/molten_salt/proc/msr_grid_power()
@@ -468,6 +473,8 @@
 			if (user)
 				to_chat(user, SPAN_NOTICE("The plug fan stops. The plug will thaw and drain the core in about [round((MSR_PLUG_THAW - plug_heat) / 60)] minutes."))
 		if ("Fill core")
+			if (!loaded_fuel().len)
+				return "The drain tank holds no salt. Add fuel salt canisters first."
 			if (msr_frozen())
 				return "The salt in the drain tank is frozen. Run the trace heaters until it is above [MSR_FREEZE_C] C."
 			if (plug_heat > 0)

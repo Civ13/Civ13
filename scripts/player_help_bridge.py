@@ -165,6 +165,7 @@ WIKI_GUIDES = {
     'guides/Guide_to_Power.md': 'power battery batteries electricity generator',
     'guides/Guide_to_Electrical_Grids.md': 'electrical grid grids ac dc alternating direct current voltage transformer substation pylon pole fuse breaker isolator overload frequency synchroscope rectifier inverter hvdc rectenna inductive pad wireless power beam line switch time switch daylight switch power strip plug-in adapter',
     'guides/Guide_to_Steam_and_Nuclear_Power.md': 'steam boiler boilers feedwater condenser cooling tower turbine turbo-alternator geothermal beam engine atmospheric engine nuclear reactor reactors graphite pile uranium yellowcake fuel slug control rods scram meltdown spent fuel pool dry cask heavy water enrichment centrifuge naval reactor sealed core isotope',
+    'guides/Guide_to_Thorium_Reactors.md': 'thorium molten salt reactor msr flibe thorium fluoride monazite beryl beryllium fuel salt canister radiator panel freeze plug drain tank trace heaters xenon sparge',
     'guides/Guide_to_Radiation.md': 'radiation radioactive exposure',
     'guides/Guide_to_Ranching.md': 'ranching livestock animal breeding',
     'guides/Guide_to_Wild_Animals.md': 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone',

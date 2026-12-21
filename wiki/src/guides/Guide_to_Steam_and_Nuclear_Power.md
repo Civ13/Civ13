@@ -55,6 +55,7 @@ A reactor is a heat source: set boilers against it and its heat raises steam. **
 | Light water reactor | Nuclear Power, 1969 | 150 concrete | 1000 kW | 9 fuel assemblies | 9 months (three 3-month cycles) | Shut down and cooled |
 | Research reactor | Research Reactors, 1969 | 60 concrete | 20 kW | 4 research fuel elements | 18 months | Shut down and cooled |
 | Compact reactor | Compact Reactors, 1969 | 60 steel | 150 kW | 1 sealed core | 12 months | Shut down and cooled |
+| Thorium molten-salt reactor | Molten-Salt Reactors, 1969 | 120 steel | 300 kW | 6 fuel salt canisters | 30 days each | While running |
 
 - **Graphite pile.** It cools itself with 10 kW of air. Cable it to a grid and its fans carry off 50 kW more.
 - **Gas-cooled reactor.** Its gas circulators need 40 kW of grid power. Without them no heat reaches the boilers and it overheats.
@@ -64,6 +65,7 @@ A reactor is a heat source: set boilers against it and its heat raises steam. **
   - Half an hour beside the core at full power turns a capsule into an **isotope heat source**. Lift it out with **Lift Out Capsules**.
   - Fit isotope heat sources into a radioisotope generator. Each adds 10 kW, up to three.
 - **Compact reactor.** A shielded skid for remote stations, underwater bases and islands. From 2026 it gives 300 kW.
+- **Thorium molten-salt reactor.** Its fuel is dissolved in molten salt, which must be kept above 459 C. It cools through radiator panels (Molten-Salt Reactors, 20 aluminium, 80 kW each) or steam generators beside it, and runs its pumps and heaters on grid power. See [Thorium Reactors](Guide_to_Thorium_Reactors.md).
 
 ### Refuelling
 
@@ -89,6 +91,10 @@ A reactor is a heat source: set boilers against it and its heat raises steam. **
 | Light water reactor fuel assembly | 3 enriched uranium | steel sheet |
 | Research reactor fuel element | 1 enriched uranium | steel sheet |
 | Sealed reactor core | 8 enriched uranium | steel sheet |
+| Fuel salt canister | 4 enriched uranium, 30 units of FLiBe salt | steel sheet |
+| Thorium salt canister | 30 units of FLiBe salt, 30 units of thorium fluoride | steel sheet |
+
+The two salt canisters need **Molten-Salt Reactors**. Pour FLiBe salt and thorium fluoride into the bench's salt pots from a beaker. Mix them in a beaker from purified elements: 2 lithium, 1 beryllium and 4 fluorine make 3 FLiBe salt, and 1 thorium with 4 fluorine makes 1 thorium fluoride. Lithium comes from spodumene, beryllium from beryl, thorium from monazite sand and fluorine from fluorite, each purified with an extraction kit.
 
 **Enrichment** (Nuclear Power) turns yellowcake into reactor-grade enriched uranium oxide:
 
