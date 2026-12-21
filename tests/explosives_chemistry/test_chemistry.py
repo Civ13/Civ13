@@ -119,6 +119,12 @@ class ReviewFollowUps(unittest.TestCase):
         cleared = fires.index('puff.set_opacity(FALSE)')
         self.assertLess(cleared, fires.index('under.recalc_atom_opacity()', cleared))
 
+    def test_brazier_passes_on_that_the_click_was_used(self):
+        fire = (ROOT / 'code/modules/1713/siege/fire.dm').read_text()
+        body = fire[fire.index('/obj/structure/brazier/attackby('):fire.index('/obj/structure/brazier/proc/do_light()')]
+        self.assertIn('\n\treturn ..()\n', body)
+        self.assertNotIn('\n\t..()\n', body)
+
     def test_restored_charge_is_not_shown_lit(self):
         body = proc(CHARGES, '/obj/item/weapon/grenade/charge/after_load()')
         self.assertIn('..()', body)
