@@ -22,6 +22,7 @@ def tool_reply(name, **arguments):
 
 class DiscordToolTests(unittest.TestCase):
     def make(self, replies, discord=True, game_root=None, **config):
+        bridge._source_cache.clear()
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         sent = []
@@ -90,6 +91,9 @@ class DiscordToolTests(unittest.TestCase):
         self.assertEqual('ok', instance.answer(self.request(staff=True))['status'])
         self.assertIn('search_source', [tool['function']['name'] for tool in sent[0]['tools']])
         self.assertIn('verified Civ13 staff', sent[0]['messages'][0]['content'])
+        self.assertIn('SOURCE SEARCH', sent[0]['messages'][0]['content'])
+        self.assertIn('code/modules/smelt.dm:1', sent[0]['messages'][0]['content'])
+        self.assertNotIn('hunter2', sent[0]['messages'][0]['content'])
         self.assertNotIn('hidden discoveries are for players', sent[0]['messages'][0]['content'])
         found = sent[1]['messages'][-1]['content']
         self.assertIn('code/modules/smelt.dm:1', found)
