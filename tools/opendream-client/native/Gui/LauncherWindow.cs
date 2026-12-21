@@ -86,6 +86,9 @@ internal sealed partial class LauncherWindow : Form {
     private readonly System.Windows.Forms.Timer presencePump = new() { Interval = 100 };
     private PresenceSettings presenceSettings = new(false, null);
     private readonly CheckBox discordBox = new() { Text = "Show on Discord", AutoSize = true, Visible = false, Margin = new Padding(0, 1, 14, 0) };
+    // One-click Social SDK companion: installs civ13-social.zip from this launcher's release and turns on sdk_presence.
+    private readonly CheckBox joinButtonBox = new() { Text = "Show Join button on Discord", AutoSize = true, Visible = false, Margin = new Padding(0, 1, 14, 0) };
+    private bool companionBusy;
     // Optional Discord sign-in for Civ13 accounts; shown only when discord.json names the sign-in service.
     private DiscordSignIn? signIn;
     private HttpClient? signInHttp;
@@ -286,6 +289,8 @@ internal sealed partial class LauncherWindow : Form {
         var tools = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
         discordBox.CheckedChanged += (_, _) => SetDiscordPresence(discordBox.Checked, true);
         tools.Controls.Add(discordBox);
+        joinButtonBox.CheckedChanged += async (_, _) => await SetCompanion(joinButtonBox.Checked);
+        tools.Controls.Add(joinButtonBox);
         signInLink.LinkClicked += async (_, _) => await ToggleSignIn();
         tools.Controls.Add(signInLink);
         var dataFolder = new LinkLabel { Text = "Launcher data folder", AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
@@ -596,6 +601,12 @@ internal sealed partial class LauncherWindow : Form {
         if (presenceSettings.ApplicationId != null) {
             discordBox.Checked = presenceSettings.ShowActivity;
             discordBox.Visible = true;
+            if (OperatingSystem.IsWindows()) {
+                companionBusy = true; // Showing the saved state is not a click.
+                joinButtonBox.Checked = presenceSettings.SdkPresence && Social.SdkPresence.Installed() != null;
+                companionBusy = false;
+                joinButtonBox.Visible = true;
+            }
             SetDiscordPresence(presenceSettings.ShowActivity, false);
         }
         if (DiscordSignInSettings.Load(root) is { } signInSettings) {
@@ -1877,6 +1888,44 @@ internal sealed partial class LauncherWindow : Form {
         // So may one region finishing while others still work.
         if (settled || (!locked && busyRegions.Count < lastBusyRegions)) _ = CheckAllUpdates();
         lastBusyRegions = busyRegions.Count;
+    }
+
+    // "Show Join button on Discord": install or remove the Social SDK companion
+    // (Social/CompanionInstaller.cs) and save sdk_presence. The companion is
+    // stopped first; presence restarts by whichever route is then in use.
+    private async Task SetCompanion(bool on) {
+        if (companionBusy) return;
+        companionBusy = true;
+        joinButtonBox.Enabled = false;
+        var directory = AppContext.BaseDirectory;
+        var showing = discordBox.Checked;
+        SetDiscordPresence(false, false); // Stops the companion if it runs
+        try {
+            if (on) {
+                var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version!;
+                notesLabel.Text = "Downloading the Discord companion for the Join button...";
+                using var transport = new ReleaseTransport();
+                using var record = new Social.GitHubReleaseRecord();
+                Console.WriteLine(await Social.CompanionInstaller.Install(directory, $"{v.Major}.{v.Minor}.{v.Build}", transport, record));
+                PresenceSettings.SaveSdkPresence(root, true);
+                notesLabel.Text = "Discord now shows a Join button while you play. Friends can join you from your profile.";
+            } else {
+                PresenceSettings.SaveSdkPresence(root, false);
+                if (Social.CompanionInstaller.Remove(directory)) Console.WriteLine("Removed the Discord companion.");
+                notesLabel.Text = "The Join button is off; Discord shows what you play without it.";
+            }
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException
+            or TaskCanceledException or JsonException or ArgumentException) {
+            Console.WriteLine("Discord companion " + (on ? "install" : "removal") + " failed: " + e.Message);
+            notesLabel.Text = on ? "Could not set up the Discord Join button: " + e.Message : "Could not remove the Discord companion: " + e.Message;
+            if (on) { try { PresenceSettings.SaveSdkPresence(root, false); } catch (Exception s) when (s is IOException or UnauthorizedAccessException) { } }
+        } finally {
+            presenceSettings = PresenceSettings.Load(root);
+            joinButtonBox.Checked = presenceSettings.SdkPresence && Social.SdkPresence.Installed() != null;
+            joinButtonBox.Enabled = true;
+            companionBusy = false;
+            SetDiscordPresence(showing, false);
+        }
     }
 
     // Turning it off clears the activity at once; the choice is kept in discord.json.
