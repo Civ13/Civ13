@@ -353,8 +353,10 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 /obj/map_metadata/proc/wind()
 	var/oldwind = winddirection
 	var/oldspeed = windspeedvar
-	winddirection = weather_veer(winddirection)
-	windspeedvar += pick(-1,0,1)
+	// With the weather switched off the wind holds steady and nothing is announced (weather_policy.dm).
+	if (!weather_switched_off())
+		winddirection = weather_veer(winddirection)
+		windspeedvar += pick(-1,0,1)
 	if (windspeedvar > 4)
 		windspeedvar = 4
 	if (windspeedvar < 0)

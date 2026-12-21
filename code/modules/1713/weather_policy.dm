@@ -64,3 +64,12 @@
 		if ((weather_policy_identifier(candidate) in targets) && (candidate == WEATHER_NONE || (candidate in valid_weather_types)))
 			choices += candidate
 	return choices // Empty intersection means hold current weather, never force clear.
+
+/// Returns TRUE when the weather is switched off here: the weather process is disabled, or the map allows no kind of weather.
+/obj/map_metadata/proc/weather_switched_off()
+	if (processes.weather && processes.weather.disabled)
+		return TRUE
+	for (var/kind in valid_weather_types)
+		if (kind != WEATHER_NONE)
+			return FALSE
+	return TRUE

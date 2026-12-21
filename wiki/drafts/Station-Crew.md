@@ -16,7 +16,7 @@ Pick a department job in the lobby. Each department has one head and a crew job:
 | Science | Research Director | Scientist, Roboticist, Xenobiologist |
 | Supply | Quartermaster | Cargo Technician, Salvage Technician, Shaft Miner |
 
-You arrive in the Departure Lounge on Deck 3 with your department's clothes, an ID badge and a headset.
+You arrive aboard the station shuttle with your department's clothes, an ID badge and a headset. If it is still out at its holding point, wait: in normal service it flies in within two minutes and docks at the Escape Shuttle Dock on Deck 3. Once it docks the hatches open for three minutes, so step off onto the station before it flies out again. While the escape shuttle is called, the station shuttle waits and flies in with the escape run instead.
 
 ## Posts and tasks
 
@@ -74,7 +74,8 @@ The shift ends when the escape shuttle leaves.
 - Heads call or recall the shuttle at the **communications console**. The Captain can also make announcements there.
 - The shuttle arrives ten minutes after it is called, or five on red alert. A head can recall it until it is halfway here.
 - An hour into the shift the crew votes on calling the shuttle. At ninety minutes Central Command sends it, and that shuttle can't be recalled.
-- When the shuttle docks, the doors to the Escape Shuttle Dock on Deck 3 open. It leaves three minutes later. Everyone alive inside the dock escapes.
+- Until then the station shuttle comes and goes: it docks for three minutes, then is away for two. Once the escape shuttle is called, the station shuttle stops running and comes back as the escape shuttle.
+- The escape shuttle docks at the Escape Shuttle Dock on Deck 3 and opens its hatches. It leaves three minutes later. Everyone alive aboard escapes, except anyone who joined after it docked.
 
 After it leaves, everyone sees the end of shift report: who escaped, who was left behind, who died, and how the traitors did.
 
@@ -87,6 +88,6 @@ A few minutes into the shift, about one crew member in six may be made a traitor
 The Extended Station is the same station with no traitors and no end of shift.
 
 - When you join a department, its head hires you into a post at the department console. If the department has no head aboard, the Head of Personnel hires you, then the Captain. Only when nobody aboard can hire you does the duty roster give you your first choice.
-- Nobody calls the shuttle. A scheduled shuttle docks at the Escape Shuttle Dock every half hour and waits three minutes with the doors open.
-- To leave the station, board the shuttle. Everyone inside the dock when it leaves goes with it and returns to the lobby.
+- There is no escape shuttle. The station shuttle keeps coming and going: it docks at the Escape Shuttle Dock for three minutes with the hatches open, then is away for two.
+- To leave the station, board the station shuttle while it is docked. Everyone aboard when it leaves goes with it and returns to the lobby, except anyone who joined after it docked.
 - Station hazards still happen, and the station still has a goal.

@@ -112,6 +112,56 @@
 	var/atom/container = holder.my_atom
 	if (container && !ismob(container))
 		container.visible_message(SPAN_WARNING("\The [container] froths and boils over!"))
+		chemistry_effect_on(container, /obj/effect/chemistry_effect/boil_over)
+
+// ---- Things seen at a container ----
+
+/// A short animation played once on whatever carries or holds a container. Art: tests/sprites/create_chemistry_held.py.
+/obj/effect/chemistry_effect
+	// Blank until its animation is played once with flick().
+	icon_state = null
+	anchored = TRUE
+	mouse_opacity = 0
+	should_save = FALSE
+	vis_flags = VIS_INHERIT_PLANE | VIS_INHERIT_LAYER
+	/// The state flicked once, and how long it runs.
+	var/played_state = null
+	var/play_time = 0
+
+/obj/effect/chemistry_effect/Destroy()
+	for (var/atom/movable/carrier in vis_locs)
+		carrier.vis_contents -= src
+	return ..()
+
+/// Froth welling over the rim, running down and steaming.
+/obj/effect/chemistry_effect/boil_over
+	name = "froth"
+	icon = 'icons/effects/boil_over.dmi'
+	played_state = "boil_over"
+	play_time = REAGENT_BOIL_OVER_TIME
+
+/// Dust thrown up from a barrel's mouth when powder or ore is tipped in. Grey, tinted by what went in.
+/obj/effect/chemistry_effect/powder_puff
+	name = "dust"
+	icon = 'icons/effects/powder_puff.dmi'
+	played_state = "powder_puff"
+	play_time = REAGENT_POWDER_PUFF_TIME
+
+/// Plays effect_type once on container: over the person holding it, the bench it stands in, or the container itself on the ground.
+/proc/chemistry_effect_on(atom/movable/container, effect_type, tint = null)
+	var/atom/movable/shown_on = container
+	while (shown_on && !isturf(shown_on.loc) && ismovable(shown_on.loc))
+		shown_on = shown_on.loc
+	if (!shown_on || !isturf(shown_on.loc))
+		return null
+	// It rides in the carrier's vis_contents, so it moves with them and is seen exactly where they are.
+	var/obj/effect/chemistry_effect/shown = new effect_type(null)
+	if (tint)
+		shown.color = tint
+	shown_on.vis_contents += shown
+	flick(shown.played_state, shown)
+	QDEL_IN(shown, shown.play_time)
+	return shown
 
 // ---- Heating and cooling by hand ----
 
@@ -136,6 +186,8 @@
 		container.reagents.change_temperature_c(REAGENT_HEAT_STEP_C, REAGENT_FLAME_LIMIT_C)
 	else
 		container.reagents.change_temperature_c(-REAGENT_COOL_STEP_C, 0)
+	// A mixture brought to the boil scalds when poured, and stops once cooled (castle_pour.dm).
+	container.pour_heat_from_temperature()
 	var/word = container.reagents.temperature_word()
 	to_chat(user, SPAN_NOTICE("\The [container] is now [word ? word : "about room temperature"]."))
 	return TRUE
@@ -147,6 +199,12 @@
 	desc = "A thin glass rod for stirring a mixture. Use it on an open container."
 	icon = 'icons/obj/explosives_chemistry.dmi'
 	icon_state = "stirring_rod"
+	// Carried art: tests/sprites/create_chemistry_held.py.
+	item_state = "stirring_rod"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_chemistry.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_chemistry.dmi',
+		)
 	w_class = ITEM_SIZE_TINY
 	value = 2
 

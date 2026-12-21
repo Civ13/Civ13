@@ -2164,8 +2164,9 @@ in, if the room has been described (see
   or open window lets it through.
 - Thick smoke blocks sight. Breathing it makes you cough, and thick smoke
   chokes you. A gas mask keeps you breathing.
-- Out in the open smoke clears quickly. Indoors it hangs about until the fire
-  is out, then slowly thins; open doors and windows to let it out.
+- Out in the open smoke clears quickly and never gets thick enough to block
+  sight. Indoors it hangs about until the fire is out, then slowly thins; open
+  doors and windows to let it out.
 
 ### Taking doors down
 

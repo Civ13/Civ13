@@ -352,7 +352,9 @@ var/global/list/nomads_fire_callbacks = list()
 		qdel(src)
 		return
 	if (!level && prob(3))
-		new/obj/effect/effect/smoke(loc)
+		// A passing puff to look at. What hides the view is the smoke that builds up indoors (fire_smoke.dm).
+		var/obj/effect/effect/smoke/puff = new(loc)
+		puff.set_opacity(FALSE)
 	var/area/A = get_area(get_turf(src))
 	if (!A)
 		return

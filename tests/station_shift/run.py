@@ -21,7 +21,7 @@ SHIFT = 'code/modules/station_shift/station_shift.dm'
 CONTROLS = {
     'always-recall': (SHIFT, '\tif (arrive_at - world.time < (arrive_at - called_at) / 2)\n\t\treturn "The shuttle is too close to turn back."\n', '',
                       'FAIL: a shuttle past half way cannot be recalled'),
-    'nobody-escapes': (SHIFT, '\t\t\t\tif (H.mind && H.stat != DEAD)\n', '\t\t\t\tif (FALSE)\n',
+    'nobody-escapes': (SHIFT, '\t\t\t\t. |= H\n\n/// Tells only', '\t\t\t\tcontinue\n\n/// Tells only',
                        'FAIL: the living inside the dock escape, the dead and those outside do not'),
     'open-dock': (SHIFT, '\tif (!escape_dock || state)\n\t\treturn FALSE\n\tvar/datum/station_shift/S = station_shift()\n', '\treturn FALSE\n\tvar/datum/station_shift/S = station_shift()\n',
                   'FAIL: dock doors stay shut until the shuttle docks'),
@@ -29,6 +29,10 @@ CONTROLS = {
                       'FAIL: those aboard leave the station, the rest stay'),
     'roster-ignores-hiring': ('code/modules/crew_round/crew_roster.dm', '\tif (hire_only && deciding_member(target.department))\n', '\tif (FALSE)\n',
                               'FAIL: with a head aboard who can hire, nobody is handed a post'),
+    'sealed-ferry': (SHIFT, 'S.shuttle == "docked" || S.ferry == "docked"', 'S.shuttle == "docked"',
+                     'FAIL: the docked station shuttle opens its hatches'),
+    'no-arrival-grace': (SHIFT, '\t\tif (M && M.joined_at >= docked_at)\n', '\t\tif (M && FALSE)\n',
+                         'FAIL: a newcomer who joined after the shuttle docked does not leave with it'),
 }
 
 

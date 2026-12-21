@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections import deque
 
-W, H = 128, 100
+W, H = 144, 100
 S = "/obj/structure/"
 D = "/obj/effect/floor_decal/"
 I = "/obj/item/"
@@ -22,6 +22,7 @@ ROOM_AREA = "/area/caribbean/roofed"
 HULL = "/turf/wall/sub_bulkhead/hull/reinforced"
 BULK = "/turf/wall/sub_bulkhead/hull"
 SHIELD = "/turf/wall/sub_bulkhead/sub_shielding"
+SHUTTLE_HULL = SHIELD  # the station shuttle's own plating, lighter than the station's shell
 
 # ---------------------------------------------------------------- palette: floors
 FLOORS = {
@@ -115,7 +116,7 @@ P = {
     "ext": S + "closet/cabinet/extinguisher_cabinet", "aid": S + "closet/cabinet/first_aid",
     "defib": S + "closet/cabinet/defibrillator", "notice": S + "noticeboard", "wclock": S + "sign/clock",
     "speaker": _n(S + "radio/receiver/loudspeaker", "intercom"), "vent": S + "hvac_vent",
-    "thermo": _n(S + "room_thermostat", "air alarm"), "mapdisp": S + "machinery/sub_control/map_display",
+    "thermo": _n(S + "room_thermostat", "air alarm"), "mapdisp": S + "station_prop/map_display",
     "info": _n(S + "props/computerprops/info_panel", "status display"), "liquor": S + "closet/cabinet/ceiling/liquer",
     "wallcab": S + "closet/cabinet/ceiling", "mirror": S + "mirror",
     "s_sec": S + "sign/securearea", "s_armory": S + "sign/armory", "s_med": S + "sign/redcross", "s_green": S + "sign/greencross",
@@ -133,11 +134,11 @@ P = {
     "flag_b": S + "sign/flag/blue", "flag_r": S + "sign/flag/red", "flag_un": S + "sign/flag/un", "flag_med": S + "sign/flag/medical",
     "logo_b": S + "sign/logo/blue", "logo_y": S + "sign/logo/yellow", "menu": S + "vending/sales/menu",
     # computers and electronics
-    "pc": _n(S + "props/computerprops/enclave", "workstation"), "console": S + "machinery/sub_control",
-    "helm": S + "machinery/sub_control/maneuver_panel", "radar": S + "machinery/sub_control/radar_panel",
-    "radioc": S + "machinery/sub_control/radio_console", "reactorc": S + "machinery/sub_control/reactor_panel",
-    "sonar": _n(S + "machinery/sub_control/sonar_panel", "traffic scope"), "weapons": _n(S + "machinery/sub_control/weapons_panel", "point-defence console"),
-    "compc": S + "machinery/sub_control/compartment_panel", "miscc": S + "machinery/sub_control/misc_systems",
+    "pc": _n(S + "props/computerprops/enclave", "workstation"), "console": S + "station_prop",
+    "helm": S + "station_prop/attitude", "radar": S + "station_prop/radar",
+    "radioc": S + "station_prop/radio", "reactorc": S + "station_prop/reactor_monitor",
+    "sonar": _n(S + "station_prop/scope", "traffic scope"), "weapons": _n(S + "station_prop/defence", "point-defence console"),
+    "compc": S + "station_prop/compartments", "miscc": S + "station_prop/auxiliary",
     "orbitc": S + "orbit_console", "survey": S + "survey_console", "habcore": S + "habitat_core",
     "lab": _n(S + "props/computerprops/lab", "lab terminal"), "lunar": _n(S + "props/computerprops/lunar", "analysis rack"),
     "lunar2": _n(S + "props/computerprops/lunar2", "data rack"), "panel": _n(S + "props/computerprops/machine", "control panel"),
@@ -169,7 +170,7 @@ P = {
     "oven": S + "oven", "stove": S + "oven/stove", "griddle": S + "oven/griddle", "fryer": S + "oven/fryer",
     "grill": S + "oven/grill/gas", "microwave": S + "oven/microwave", "spike": S + "kitchenspike",
     "board": S + "cutting_board", "grinder": S + "meat_grinder", "dishwasher": S + "postwar_appliance/dishwasher",
-    "galley": S + "machinery/sub_physical/galley", "v_drinks": S + "vending/sales/drinks", "v_cola": S + "vending/sales/drinks/cola",
+    "galley": S + "station_prop/galley", "v_drinks": S + "vending/sales/drinks", "v_cola": S + "vending/sales/drinks/cola",
     "v_hot": S + "vending/sales/drinks/hot", "v_food": S + "vending/sales/food", "v_meal": S + "vending/sales/food/hot",
     "v_snack": S + "vending/sales/food/snacks", "v_cig": S + "vending/sales/cigarettes", "v_cards": S + "vending/sales/cards",
     "v_gen": S + "vending/sales/vending", "v_emerg": S + "vending/submarine_emergency",
@@ -188,7 +189,7 @@ P = {
     "scrubber": S + "life_support/scrubber", "recycler": S + "life_support/water_recycler",
     "reclaim": S + "life_support/oxygen_reclaimer", "heatex": _n(S + "life_support/radiator", "salt-to-salt heat exchanger"),
     "heater": S + "life_support/heater", "fuelcell": S + "civ_generator/fuel_cell", "isotope": S + "civ_generator/isotope",
-    "turbine": S + "civ_generator/steam_turbine", "bigturbine": _n(S + "machinery/sub_physical/steam_turbine", "turbine generator set"),
+    "turbine": S + "civ_generator/steam_turbine", "bigturbine": _n(S + "station_prop/turbine", "turbine generator set"),
     "converter": S + "civ_generator/power_converter", "xfmr": S + "civ_generator/power_converter/transformer",
     "substation": S + "civ_generator/power_converter/transformer/substation", "inverter": S + "civ_generator/power_converter/inverter",
     "hvdc": S + "civ_generator/power_converter/hvdc_station", "alternator": S + "civ_generator/dynamo/alternator",
@@ -199,17 +200,17 @@ P = {
     "rcore": _n(S + "reactor_core/research", "reactor head"), "pool": S + "spent_fuel_pool",
     "cascade": S + "centrifuge_cascade", "fuelproc": S + "reactor_fuel_processor", "fuelbench": S + "fuel_fabrication_bench",
     "hwplant": _n(S + "heavy_water_plant", "salt purification column"), "convplant": _n(S + "conversion_plant", "fluorination plant"),
-    "umill": _n(S + "uranium_mill", "thorium mill"), "coolpump": S + "machinery/sub_physical/coolant_pump",
-    "salttank": _n(S + "machinery/sub_physical/fuel_storage", "coolant salt tank"),
-    "draintank": _n(S + "machinery/sub_physical/fuel_storage", "fuel salt drain tank"),
+    "umill": _n(S + "uranium_mill", "thorium mill"), "coolpump": S + "station_prop/pump",
+    "salttank": _n(S + "station_prop/tank", "coolant salt tank"),
+    "draintank": _n(S + "station_prop/tank", "fuel salt drain tank"),
     "o2tank": _n(S + "fluid_tank", "oxygen tank"), "n2tank": _n(S + "fluid_tank/plain", "nitrogen tank"),
     "watertank": _n(S + "fluid_tank/plain", "water tank"), "airtank": _n(S + "fluid_tank", "air mix tank"),
     "waterpump": _n(S + "props/engineprops/waterpump", "coolant pump skid"), "fueltank": _n(S + "props/fueltank", "bulk tank"),
     "pump": S + "fluid_pump", "fan": S + "coolingfan", "airfilter": S + "air_filter", "duct": S + "hvac_duct",
     "ahu": S + "hvac_unit/air_handler", "furnace": S + "hvac_unit/furnace", "splitac": _n(S + "split_outdoor_unit", "chiller unit"),
-    "ventduct": S + "machinery/sub_physical/vent_duct", "ballast": _n(S + "machinery/sub_physical/ballast_valve", "manifold valve"),
-    "bilge": _n(S + "machinery/sub_physical/bilge_pump", "sump pump"), "sealant": S + "machinery/sub_physical/breach_sealant",
-    "diesel": S + "machinery/sub_physical/diesel_engine", "bigxfmr": S + "props/power_transformer",
+    "ventduct": S + "station_prop/vent_duct", "ballast": _n(S + "station_prop/valve", "manifold valve"),
+    "bilge": _n(S + "station_prop/sump_pump", "sump pump"), "sealant": S + "station_prop/sealant",
+    "diesel": S + "station_prop/diesel", "bigxfmr": S + "props/power_transformer",
     # workshop and cargo
     "lathe": S + "workshop_machine/lathe/engine", "drillpress": S + "workshop_machine/fitting/drill_press",
     "press": S + "workshop_machine/fitting/hydraulic_press", "rollmill": S + "workshop_machine/rolling_mill",
@@ -224,7 +225,7 @@ P = {
     "gyro": S + "orbit_gyroscope", "rcs": S + "orbit_rcs_jets", "truss": S + "orbit_truss", "pod": S + "orbit_pod",
     "sat": S + "orbit_satellite", "dock": S + "docking_port",
     "radpanel": _n(S + "props/radiator", "radiator panel"),
-    "roddrive": _n(S + "machinery/sub_physical/coolant_pump", "control rod drive"),
+    "roddrive": _n(S + "station_prop/pump", "control rod drive"),
     "lift": S + "lift_platform/iron", "liftcall": S + "lift_call/button",
     "stair_up": S + "multiz/ladder/ww2/stairsup", "stair_down": S + "multiz/ladder/ww2/stairsdown",
     "ladder_up": S + "multiz/ladder/ww2/up", "ladder_down": S + "multiz/ladder/ww2",
@@ -265,7 +266,15 @@ P = {
     "camera": S + "security_camera{pixel_y = 24}", "seccams": S + "camera_console", "secrecords": S + "security_records",
     "stunbaton": "/obj/item/weapon/melee/stunbaton",
     "edoor": S + "simple_door/key_door/anyone/doubledoor/steel/store_door{escape_dock = 1}",
-    "escdock": "/obj/structure/escape_dock{width = 11; height = 10}", "commsc": S + "comms_console",
+    "escdock": "/obj/structure/escape_dock{width = 11; height = 10}",
+        # The station shuttle (deck3.SHUTTLE): her cabin box, her hull box (the whole
+    # craft, engines and jets included) and the fittings only she carries.
+    "shuttlebox": "/obj/structure/escape_dock{width = 7; height = 8}",
+    "shuttlehull": "/obj/structure/station_shuttle_hull{west = 1; south = 4; width = 9; height = 16}",
+    "flightc": _n(S + "station_prop/attitude", "flight console"), "navc": _n(S + "station_prop/radar", "approach radar"),
+    "engine": S + 'rocket_section{piece = "V"; icon_state = "section_v"; anchored = 1}',
+    "briefcase": I + "weapon/storage/briefcase", "satchel": I + "weapon/storage/backpack/satchel", "backpack": I + "weapon/storage/backpack",
+    "commsc": S + "comms_console",
     "jl": "/obj/effect/landmark{name = \"JoinLateStation\"}", "meta": "/obj/map_metadata/station_crew", "wdoor": S + "simple_door/key_door/anyone/fire_door/steel/watertight",
     "window": S + "window/clean/reinforced/metal{dir = 5}", "bankglass": S + "window/clean/reinforced/bank_glass",
     "rail": S + "railing/built/steel_pipe", "grail": S + "railing/built/glass", "grille": S + "grille",
@@ -303,9 +312,9 @@ WALKABLE = {
     "folder_r", "folder_y", "book", "whiskey", "wine", "gin", "vodka", "rum", "cognac", "glass", "mug", "beermug",
     "shaker", "teapot", "beaker", "lbeaker", "bucket", "fireext", "box", "donuts", "plate", "bowl", "tray_i",
 }
-WALKABLE |= {"medbed", "jl", "escdock"} | {k for k in P if k.startswith(("s_", "paint", "poster", "flag_", "logo_", "edge_"))} | {"menu"}
+WALKABLE |= {"medbed", "jl", "escdock", "shuttlebox", "shuttlehull", "briefcase", "satchel", "backpack"} | {k for k in P if k.startswith(("s_", "paint", "poster", "flag_", "logo_", "edge_"))} | {"menu"}
 # Markings that do not count as furnishing in the bare-floor figure.
-MARKS_ONLY = {"light", "bulb", "redbulb", "cable", "cable_v", "hvcable", "dirt", "cobweb", "cobweb2", "jl", "escdock"} | {k for k in P if k.startswith("edge_")}
+MARKS_ONLY = {"light", "bulb", "redbulb", "cable", "cable_v", "hvcable", "dirt", "cobweb", "cobweb2", "jl", "escdock", "shuttlebox", "shuttlehull"} | {k for k in P if k.startswith("edge_")}
 
 DOORS = {"+": None, "G": "gdoor", "K": "sdoor", "B": "bdoor", "H": "hdoor", "F": "fdoor", "J": "cdoor", "Q": "ddoor"}
 
@@ -330,7 +339,7 @@ class Tmpl:
     """One room: ASCII rows (top to bottom, walls included) plus its legend and floors."""
 
     def __init__(self, name, art, floor="steel", f2=None, f3=None, L=None, chair="ochair", table="table",
-                 door="door", sign=None, rugs=(), names=None, label=True, top="pc", wall=None, hall=False):
+                 door="door", sign=None, rugs=(), names=None, label=True, top="pc", wall=None, hall=False, shell=None):
         rows = art.split("\n")
         if rows and rows[0] == "":
             rows = rows[1:]
@@ -348,6 +357,7 @@ class Tmpl:
         self.legend.update(L or {})
         self.chair, self.table, self.door, self.sign, self.top = chair, table, door, sign, top
         self.rugs, self.names, self.label, self.wall, self.hall = rugs, names or {}, label, wall, hall
+        self.shell = shell  # a wall type for the whole outline, outer walls too (a craft with a hull of its own)
 
 
 class Placed:
@@ -361,6 +371,7 @@ class Level:
         self.z, self.short, self.title, self.slug, self.deck = z, short, title, slug, deck
         self.kind, self.turf, self.area, self.objs = {}, {}, {}, {}
         self.bare_ok, self.walltype, self.exterior = {}, {}, set()
+        self.shell, self.mounts = {}, {}
         self.rooms, self.notes, self.airlocks, self.warnings = [], [], [], []
         self.halls, self.seeds, self.out, self.soft = [], [], {}, set()
         self.vend_i = self.item_i = 0
@@ -415,6 +426,8 @@ class Level:
                 old = self.kind.get((X, Y))
                 spec = self._spec(t, ch, rug.get((c, r)))
                 kind = spec[0]
+                if t.shell and kind in ("wall", "window"):
+                    self.shell[X, Y] = t.shell
                 if kind == "wall":
                     if old in ("door", "window"):
                         continue
@@ -547,10 +560,14 @@ class Level:
             raise SystemExit(f"z{self.z} put {key} at {x},{y}: not floor")
         self.objs[x, y].append(self._obj(key, d))
 
-    def outside(self, x, y, key, d=None):
+    def outside(self, x, y, key, d=None, mount=None):
+        """An object out in vacuum. mount names a floor for it to stand on (an open
+        grating frame off the hull); folded, that floor is the look of its rooftop piece."""
         if self.kind.get((x, y)) is not None:
             raise SystemExit(f"z{self.z} outside object {key} at {x},{y} is not in vacuum")
         self.out.setdefault((x, y), []).append(self._obj(key, d))
+        if mount:
+            self.mounts[x, y] = FLOORS[mount]
 
     # -- queries
     def blocked(self, x, y):
@@ -655,7 +672,7 @@ class Level:
             if k != "wall":
                 continue
             outer = any(vac(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
-            self.turf[x, y] = HULL if outer else (self.walltype.get((x, y)) or BULK)
+            self.turf[x, y] = self.shell.get((x, y)) or (HULL if outer else (self.walltype.get((x, y)) or BULK))
             self.area[x, y] = self.structure
         # 5. named sub-areas
         for (sx, sy, area, name) in self.seeds:
@@ -819,7 +836,7 @@ class Level:
         k = self.kind.get((x, y))
         if k is None:
             objs = self.out.get((x, y), [])
-            return ",".join([_fmt(o) for o in objs] + [SPACE, SPACE_AREA])
+            return ",".join([_fmt(o) for o in objs] + [self.mounts.get((x, y), SPACE), SPACE_AREA])
         objs = [_fmt(o, self.z - 1) for o in self.objs.get((x, y), []) if o[0] != "_"]
         if (x, y) in self.room_marks:
             objs.append(f'{ROOM_MARK}{{room_name = "{self.room_marks[x, y]}"; room_storey = {self.z - 1}}}')

@@ -361,6 +361,12 @@
 	name = "saltpeter rock"
 	desc = "A yellowish cristal, consisting of potassium nitrate. A common precursor to many explosives, including gunpowder."
 	icon_state = "ore_saltpeter"
+	// Carried art: tests/sprites/create_chemistry_held.py.
+	item_state = "saltpeter"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_chemistry.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_chemistry.dmi',
+		)
 	singular_name = "rock"
 	flammable = TRUE
 	attackby(var/obj/W as obj, var/mob/living/human/H as mob)

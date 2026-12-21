@@ -10,6 +10,7 @@
 // - A tar kiln burns wood into pitch.
 
 #define POUR_HOT_TIME 1200		// ds a heated container stays hot
+#define POUR_COOLED_C 60		// held against snow or water until cooler than this, it no longer scalds
 #define POUR_BIG 60				// units that splash the tiles around the target too
 #define TAR_KILN_WOOD 10		// wood a tar kiln burns per batch
 #define TAR_KILN_TIME 1200		// ds a batch burns
@@ -26,6 +27,15 @@
 /// Returns TRUE when the container is still heated.
 /obj/item/weapon/reagent_containers/proc/is_hot()
 	return heated_until > world.time
+
+/// Keeps the pouring heat in step with a mixture heated or cooled a step at a time: hot from the boil up, not hot once it is cooler.
+/obj/item/weapon/reagent_containers/proc/pour_heat_from_temperature()
+	if (!reagents)
+		return
+	if (reagents.temperature_c() >= REAGENT_BENCH_BOIL_C)
+		heated_until = max(heated_until, world.time + POUR_HOT_TIME)
+	else if (reagents.temperature_c() < POUR_COOLED_C)
+		heated_until = 0
 
 // ---- new liquids ---------------------------------------------------------------
 
@@ -153,16 +163,23 @@
 	if (liquid == "quicklime_powder")
 		to_chat(user, SPAN_NOTICE("Quicklime needs no heating; it burns as it is."))
 		return TRUE
+	// A chemist's mixture takes the short hold that warms it one step (reaction_temperature.dm), and only that one.
+	if (liquid == "other")
+		return reagent_heat_or_cool(RG, source, user)
 	user.visible_message(SPAN_NOTICE("[user] holds \the [RG] over \the [source]."), SPAN_NOTICE("You hold \the [RG] over \the [source] to heat it."))
 	if (!do_after(user, pour_heat_time(liquid), source) || !pour_heat_source_lit(source))
 		return TRUE
 	RG.heated_until = world.time + POUR_HOT_TIME
+	// The one hold also brings what is in it to the boil for any reaction (reaction_temperature.dm).
+	if (RG.reagents.temperature_c() < REAGENT_BENCH_BOIL_C)
+		RG.reagents.set_temperature_c(REAGENT_BENCH_BOIL_C)
 	to_chat(user, SPAN_NOTICE(liquid == "lead" ? "The lead in \the [RG] melts and glows." : "\The [RG] is steaming hot. It stays hot for about two minutes."))
 	return TRUE
 
 /obj/structure/brazier/attackby(obj/item/W, mob/user)
+	// TRUE ends the click here: returning nothing let the reaction hold run straight after this one.
 	if (pour_heat_attackby(src, W, user))
-		return
+		return TRUE
 	return ..()
 
 /obj/structure/oven/attackby(obj/item/I, mob/living/human/H)
@@ -696,6 +713,7 @@
 	visible_message(SPAN_NOTICE("Thick black pitch has run into the pot of \the [src]."))
 
 #undef POUR_HOT_TIME
+#undef POUR_COOLED_C
 #undef POUR_BIG
 #undef TAR_KILN_WOOD
 #undef TAR_KILN_TIME
