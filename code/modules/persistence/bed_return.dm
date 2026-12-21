@@ -139,7 +139,7 @@
 /mob/living/human/proc/saved_bed_taken_here()
 	if(!client) return FALSE
 	var/found = FALSE
-	for(var/obj/structure/bed/B in get_turf(src))
+	for(var/obj/structure/bed/B in get_turf(src)) // any storey: the storey is checked below
 		if(!same_storey(B, src)) continue
 		if(!B.assigned_to_other(client.owner_key())) return FALSE
 		found = TRUE
@@ -160,7 +160,7 @@
 /mob/living/human/proc/saved_sleep_bed()
 	if(!client || !isturf(loc)) return null
 	var/obj/structure/bed/free
-	for(var/obj/structure/bed/B in loc)
+	for(var/obj/structure/bed/B in loc) // any storey: the storey is checked below
 		if(!same_storey(B, src)) continue
 		if(!B.valid_sleep_bed(src)) continue
 		if(B.persistence_bed_owner_ckey == client.owner_key()) return B
@@ -175,7 +175,7 @@
 	if(!isturf(loc)) return "Get out of what you are in, then try Sleep again."
 	var/obj/structure/bed/bed = saved_sleep_bed()
 	if(!bed)
-		for(var/obj/structure/bed/B in loc)
+		for(var/obj/structure/bed/B in loc) // any storey: the storey is checked below
 			if(!same_storey(B, src)) continue
 			if(B.assigned_to_other(client.owner_key())) return "This bed is assigned to someone else. Sleep in an unassigned bed or your own."
 			if(B.sleep_occupant(src)) return "Someone else is lying in this bed."

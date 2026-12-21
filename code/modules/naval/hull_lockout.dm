@@ -34,7 +34,7 @@
 			break
 	if (!edge)
 		return null
-	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T)
+	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T) // any storey: the storey is checked below
 		if (!QDELETED(D) && D.loc == T && D.storey_fitting == storey && !D.density)
 			return D
 	return null
@@ -69,7 +69,7 @@
 
 /// Returns TRUE when something dense other than mover stands on storey of T.
 /proc/sea_lockout_blocked(turf/T, storey, atom/movable/mover)
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the storey is checked below
 		if (A != mover && A.density && !istype(A, /obj/structure/loft) && storey_of_own(A) == storey)
 			return TRUE
 	return FALSE

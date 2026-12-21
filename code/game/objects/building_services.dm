@@ -258,7 +258,7 @@
 /proc/floor_sleeve_at(turf/T, storey = 0)
 	if (!T)
 		return null
-	for (var/obj/structure/floor_sleeve/S in T)
+	for (var/obj/structure/floor_sleeve/S in T) // any storey: the storey is checked below
 		if (!QDELETED(S) && S.storey_fitting == storey && !aloft_aboard(S))
 			return S
 	return null

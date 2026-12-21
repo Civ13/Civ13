@@ -114,7 +114,7 @@
 		return "The ground here can't be dug."
 	if (storey_tunnel_at(here))
 		return "A tunnel goes down here. Fill it in first."
-	for (var/obj/structure/loft_stairs/S in here)
+	for (var/obj/structure/loft_stairs/S in here) // any storey: the storey is checked below
 		if (S.from_storey == from || S.storey == from)
 			return "There are already steps here."
 	if (loft_at(ahead, from - 1))
@@ -251,7 +251,7 @@
 		H.loft_leave(null, "moved")
 	if (H.loft_floor)
 		return
-	for (var/obj/structure/multiz/M in destination)
+	for (var/obj/structure/multiz/M in destination) // any storey: the storey is checked below
 		if (M.storey_fitting >= 0)
 			continue
 		var/obj/structure/loft/L = loft_walkable(destination, H, M.storey_fitting) || loft_at(destination, M.storey_fitting)

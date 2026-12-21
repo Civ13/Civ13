@@ -63,7 +63,7 @@
 		return "A fire escape goes on the outside of a house, not under its roof."
 	if (storey_loft_under_roof_top(T, up))
 		return "There is already a floor over this tile."
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 		if (S.from_storey == from && !istype(S, /obj/structure/loft_stairs/built/fire_escape/drop_ladder))
 			return "Lay the landing where the stairs lead, not over them."
 	if (!storey_floor_reachable(T, up, from) && !storey_fire_escape_beside_house(T, up))
@@ -98,7 +98,7 @@
 	var/from = user ? storey_of(user) : 0
 	if (from != 0 && !(user.loft_floor == landing))
 		return "Stand under the landing, or on it, to hang the ladder."
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 		if (S.from_storey == 0)
 			return "Something already climbs from here."
 	return null
@@ -141,7 +141,7 @@
 // from up here the landing takes the clicks and passes them on to the ladder.
 /// Returns the drop ladder hung under this landing, or null.
 /obj/structure/loft/built/fire_escape/proc/hung_ladder()
-	for (var/obj/structure/loft_stairs/built/fire_escape/drop_ladder/D in loc)
+	for (var/obj/structure/loft_stairs/built/fire_escape/drop_ladder/D in loc) // any storey: the storey is checked below
 		if (!QDELETED(D) && D.storey == storey)
 			return D
 	return null

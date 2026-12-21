@@ -140,7 +140,7 @@
 	var/turf/floor/F = T
 	if (istype(F) && F.muddy)
 		return TRUE
-	for (var/obj/effect/flooding/FLD in T)
+	for (var/obj/effect/flooding/FLD in T) // any storey: the storey is checked below
 		if (!FLD.storey_fitting)
 			return TRUE
 	return flood_depth_at(T) > 0

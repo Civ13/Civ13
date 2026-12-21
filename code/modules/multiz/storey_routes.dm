@@ -248,7 +248,7 @@
 
 /// Returns TRUE when, on storey from tile T, a step toward N goes down stairs whose top is T.
 /proc/storey_route_stairs_down_toward(turf/T, turf/N, storey)
-	for (var/obj/structure/loft_stairs/S in N)
+	for (var/obj/structure/loft_stairs/S in N) // any storey: the storey is checked below
 		if (S.top_turf() == T && S.storey == storey)
 			return TRUE
 	return FALSE

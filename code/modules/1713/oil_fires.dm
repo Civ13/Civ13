@@ -128,7 +128,7 @@
 /// Makes the oil spring explode, burning nearby mobs and spawning fire.
 /obj/structure/oil_spring/proc/oil_explode()
 	playsound(loc, 'sound/effects/Explosion2.ogg', 100, FALSE, 12)
-	for (var/mob/living/LS1 in locate(x,y,z))
+	for (var/mob/living/LS1 in locate(x,y,z)) // any storey: fire_reaches() checks the storey
 		if (!fire_reaches(LS1))
 			continue
 		LS1.adjustBurnLoss(35)
@@ -136,7 +136,7 @@
 		LS1.IgniteMob()
 	new/obj/effect/fire(locate(x,y,z))
 
-	for (var/mob/living/LS2 in locate(x-1,y,z))
+	for (var/mob/living/LS2 in locate(x-1,y,z)) // any storey: fire_reaches() checks the storey
 		if (!fire_reaches(LS2))
 			continue
 		LS2.adjustBurnLoss(35)
@@ -144,7 +144,7 @@
 		LS2.IgniteMob()
 	new/obj/effect/fire(locate(x-1,y,z))
 
-	for (var/mob/living/LS3 in locate(x+1,y,z))
+	for (var/mob/living/LS3 in locate(x+1,y,z)) // any storey: fire_reaches() checks the storey
 		if (!fire_reaches(LS3))
 			continue
 		LS3.adjustBurnLoss(35)
@@ -152,7 +152,7 @@
 		LS3.IgniteMob()
 	new/obj/effect/fire(locate(x+1,y,z))
 
-	for (var/mob/living/LS21 in locate(x,y+1,z))
+	for (var/mob/living/LS21 in locate(x,y+1,z)) // any storey: fire_reaches() checks the storey
 		if (!fire_reaches(LS21))
 			continue
 		LS21.adjustBurnLoss(35)
@@ -160,7 +160,7 @@
 		LS21.IgniteMob()
 	new/obj/effect/fire(locate(x,y+1,z))
 
-	for (var/mob/living/LS22 in locate(x-1,y+1,z))
+	for (var/mob/living/LS22 in locate(x-1,y+1,z)) // any storey: fire_reaches() checks the storey
 		if (!fire_reaches(LS22))
 			continue
 		LS22.adjustBurnLoss(35)
@@ -168,7 +168,7 @@
 		LS22.IgniteMob()
 	new/obj/effect/fire(locate(x-1,y+1,z))
 
-	for (var/mob/living/LS23 in locate(x+1,y+1,z))
+	for (var/mob/living/LS23 in locate(x+1,y+1,z)) // any storey: fire_reaches() checks the storey
 		if (!fire_reaches(LS23))
 			continue
 		LS23.adjustBurnLoss(35)
@@ -176,7 +176,7 @@
 		LS23.IgniteMob()
 	new/obj/effect/fire(locate(x+1,y+1,z))
 
-	for (var/mob/living/LS31 in locate(x,y-1,z))
+	for (var/mob/living/LS31 in locate(x,y-1,z)) // any storey: fire_reaches() checks the storey
 		if (!fire_reaches(LS31))
 			continue
 		LS31.adjustBurnLoss(35)
@@ -184,7 +184,7 @@
 		LS31.IgniteMob()
 	new/obj/effect/fire(locate(x,y-1,z))
 
-	for (var/mob/living/LS32 in locate(x-1,y-1,z))
+	for (var/mob/living/LS32 in locate(x-1,y-1,z)) // any storey: fire_reaches() checks the storey
 		if (!fire_reaches(LS32))
 			continue
 		LS32.adjustBurnLoss(35)
@@ -192,7 +192,7 @@
 		LS32.IgniteMob()
 	new/obj/effect/fire(locate(x-1,y-1,z))
 
-	for (var/mob/living/LS33 in locate(x+1,y-1,z))
+	for (var/mob/living/LS33 in locate(x+1,y-1,z)) // any storey: fire_reaches() checks the storey
 		if (!fire_reaches(LS33))
 			continue
 		LS33.adjustBurnLoss(35)

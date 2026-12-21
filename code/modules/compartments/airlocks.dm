@@ -191,7 +191,7 @@
 	for (var/n in 1 to R.turfs.len)
 		var/turf/T = R.turfs[n]
 		var/storey = R.storeys[n]
-		for (var/obj/structure/simple_door/D in T)
+		for (var/obj/structure/simple_door/D in T) // any storey: the storey is checked below
 			if (D.storey_fitting == storey && D.state && !D.isSwitchingStates && D.is_fire_door())
 				D.visible_message(SPAN_DANGER("\The [D] slams shut against the falling pressure!"))
 				D.Close(TRUE)

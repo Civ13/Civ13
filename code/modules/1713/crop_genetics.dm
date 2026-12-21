@@ -732,7 +732,7 @@
 	if (!T || !R || !R.has_reagent("bordeaux_mixture", BORDEAUX_DOSE))
 		return
 	var/hit = FALSE
-	for (var/obj/structure/farming/plant/P in T)
+	for (var/obj/structure/farming/plant/P in storey_contents_at(T, 0))
 		if (P.crop_bordeaux_treat())
 			hit = TRUE
 	if (hit)

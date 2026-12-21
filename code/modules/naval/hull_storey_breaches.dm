@@ -125,7 +125,7 @@
 	if (!T)
 		return null
 	storey = breach_storey_at(T, storey)
-	for (var/obj/structure/hull_breach/old in T)
+	for (var/obj/structure/hull_breach/old in T) // any storey: the storey is checked below
 		if (old.storey_fitting == storey && !QDELETED(old))
 			if (old.shored)
 				// The strike knocks the shores out.

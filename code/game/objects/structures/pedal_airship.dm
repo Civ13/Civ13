@@ -22,7 +22,7 @@ var/global/list/aloft_pedal_airships = list()
 // Open air holds an airship that is aloft and its rider (aircraft_holds).
 /// Returns TRUE when A is aboard a pedal airship that is aloft over turf T.
 /proc/pedal_airship_holds(turf/T, atom/movable/A)
-	for (var/obj/structure/vehicle/bicycle/airship/S in T)
+	for (var/obj/structure/vehicle/bicycle/airship/S in T) // any storey: the storey is checked below
 		if (S.aloft && (A == S || (A in S.ontop)))
 			return TRUE
 	return FALSE
@@ -92,7 +92,7 @@ var/global/list/aloft_pedal_airships = list()
 		return "nothing"
 	if (!istype(G, /turf/floor) || G.density || istype(G, /turf/floor/broken_floor) || !G.aircraft_rough_ground())
 		return "\the [G]"
-	for (var/obj/O in G)
+	for (var/obj/O in G) // any storey: the storey is checked below
 		if (O.density && O != src && O.aloft_in != src)
 			return "\the [O]"
 	for (var/mob/living/L in G)

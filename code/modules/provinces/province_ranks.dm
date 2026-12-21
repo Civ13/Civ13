@@ -160,7 +160,7 @@ var/global/list/province_rank_checks = list()
 
 /// Returns the door or gate object on turf N, or null.
 /proc/province_ring_door(turf/N)
-	for (var/obj/O in N)
+	for (var/obj/O in N) // any storey: the storey is checked below
 		// A door up on a storey or down in a cellar is no gate in the ring (storey_fittings.dm).
 		if (O.storey_fitting)
 			continue
@@ -172,7 +172,7 @@ var/global/list/province_rank_checks = list()
 /proc/province_ring_wall(turf/N)
 	if (N.density)
 		return N
-	for (var/obj/O in N)
+	for (var/obj/O in N) // any storey: the storey is checked below
 		if (!O.density || O.storey_fitting)
 			continue
 		if (istype(O, /obj/structure/window/barrier/railing) || istype(O, /obj/structure/barricade/velvet_rope))

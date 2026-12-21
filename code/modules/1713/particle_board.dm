@@ -54,7 +54,7 @@ var/global/particle_board_timer_off
 		return TRUE
 	if (flood_depth_at(T) > 0)
 		return TRUE
-	for (var/obj/effect/flooding/F in T)
+	for (var/obj/effect/flooding/F in T) // any storey: the storey is checked below
 		if (F.storey_fitting == storey)
 			return TRUE
 	if (istype(T, /turf/floor/sub_deck))

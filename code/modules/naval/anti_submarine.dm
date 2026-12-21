@@ -53,7 +53,7 @@
 		return "A depth charge can only go over the side onto open water."
 	if (torpedo_craft_on(T, 0))
 		return "There is a hull there."
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in T) // any storey: the storey is checked below
 		if ((istype(M, /obj/covers) || istype(M, /obj/structure/vehicleparts/frame)) && !M.aloft_in)
 			return "There is a hull there."
 	return null

@@ -133,7 +133,7 @@ var/global/list/air_hull_crafts = list()
 /proc/air_ground_open(turf/T, datum/craft/air/own = null)
 	if (!istype(T, /turf/floor) || istype(T, /turf/sky) || istype(T, /turf/floor/broken_floor) || !T.aircraft_rough_ground())
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the storey is checked below
 		// Her own deck over it, up in the sky storey, is not in her way (air_hull_sky.dm).
 		if (A.loc != T || (own && A.aloft_in == own))
 			continue
@@ -195,7 +195,7 @@ var/global/list/air_hull_crafts = list()
 			if (C && !C.anchored)
 				return "Hold the airship in place at her helm before adding to her deck."
 			return null
-		if (aloft && (locate(/obj/structure/multiz) in N))
+		if (aloft && (locate(/obj/structure/multiz) in N)) // any storey: the storey is checked below
 			return null
 	if (!aloft)
 		return null

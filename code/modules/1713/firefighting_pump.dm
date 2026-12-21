@@ -245,12 +245,12 @@
 	if (!length(loft_pieces))
 		storey = null
 	var/out = 0
-	for (var/obj/effect/fire/F in T)
+	for (var/obj/effect/fire/F in T) // any storey: the storey is checked below
 		if (!isnull(storey) && F.storey_fitting != storey)
 			continue
 		qdel(F)
 		out++
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in T) // any storey: the storey is checked below
 		if (L.on_fire && (isnull(storey) || storey_of(L) == storey))
 			L.ExtinguishMob()
 	for (var/obj/effect/fire/near in range(1, T))

@@ -419,7 +419,7 @@ var/global/list/sea_dived_hulls
 		return "a ship over her at [D.x],[D.y]"
 	// Swimmers over her and divers down at her depth are in her way.
 	var/lowest = dive_storey + sea_lowest_deck()
-	for (var/atom/movable/M in D)
+	for (var/atom/movable/M in D) // any storey: the storey is checked below
 		if (M.loc == D && M.density && M.aloft_in != craft && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D) && storey_of(M) >= lowest && (!ceiling || storey_of(M) < ceiling))
 			return "[M.name] in the water at [D.x],[D.y]"
 	return null

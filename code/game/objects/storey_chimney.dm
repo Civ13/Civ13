@@ -74,7 +74,7 @@
 
 /// Returns a live chimney on the requested deck and carrier, or a floor of the land.
 /proc/chimney_on_deck(turf/T, storey, datum/carrier)
-	for (var/obj/structure/chimney/C in T)
+	for (var/obj/structure/chimney/C in T) // any storey: the storey is checked below
 		if (!QDELETED(C) && storey_of_own(C) == storey && storey_heat_carrier(C) == carrier)
 			return C
 

@@ -40,7 +40,7 @@
 		return "Clear the snow before packing the ground."
 	if (locate(/obj/covers) in D)
 		return "Something is already built here."
-	if (locate(/obj/structure/farming/plant) in D)
+	if (storey_locate_at(/obj/structure/farming/plant, D, 0))
 		return "Something is growing here."
 	return null
 
@@ -184,7 +184,7 @@
 		return "Clear the snow before grading the ground."
 	if (locate(/obj/covers) in T)
 		return "Something is built here."
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents_at(T, 0))
 		if (O.density || istype(O, /obj/structure/farming/plant))
 			return "Clear \the [O] off this spot first."
 	for (var/turf/floor/beach/water/W in range(1, T))
@@ -203,7 +203,7 @@
 /// Has user grade the ground at T up or down using tool. Returns TRUE when the work was done.
 /proc/terrain_grade_work(turf/T, mob/user, direction, obj/item/tool, turf/pile_at = null)
 	var/problem = terrain_grade_problem(T, direction)
-	if (!problem && direction > 0 && !(locate(/obj/item/weapon/barrier) in T) && !wheelbarrow_for(user, "dirt", FALSE))
+	if (!problem && direction > 0 && !(storey_locate_at(/obj/item/weapon/barrier, T, 0)) && !wheelbarrow_for(user, "dirt", FALSE))
 		problem = "Put a pile of dirt on the spot, or bring a loaded wheelbarrow, to build it up."
 	if (problem)
 		to_chat(user, SPAN_WARNING(problem))
@@ -220,7 +220,7 @@
 	if (!do_after(user, delay, T))
 		return FALSE
 	problem = terrain_grade_problem(T, direction)
-	var/obj/item/weapon/barrier/pile = direction > 0 ? locate(/obj/item/weapon/barrier) in T : null
+	var/obj/item/weapon/barrier/pile = direction > 0 ? storey_locate_at(/obj/item/weapon/barrier, T, 0) : null
 	var/obj/structure/wheelbarrow/barrow = direction > 0 && !pile ? wheelbarrow_for(user, "dirt", FALSE) : null
 	if (!problem && direction > 0 && !pile && !barrow)
 		problem = "The dirt pile is gone."

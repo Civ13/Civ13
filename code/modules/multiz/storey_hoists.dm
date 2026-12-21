@@ -46,13 +46,13 @@
 		if (!ledge_landing_clear(T) || loft_at(T, 0))
 			return FALSE
 		if (istype(load, /obj/structure))
-			for (var/obj/structure/S in T)
+			for (var/obj/structure/S in T) // any storey: the storey is checked below
 				if (S.density && !S.storey_fitting && S != load)
 					return FALSE
 		return TRUE
 	if (!loft_walkable(T, null, s))
 		return FALSE
-	for (var/mob/living/M in T)
+	for (var/mob/living/M in T) // any storey: the storey is checked below
 		if (storey_of(M) == s)
 			return FALSE
 	return TRUE

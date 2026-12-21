@@ -15,7 +15,7 @@ var/global/rail_network_serial = 0
 /proc/rail_at(turf/T, floor = 0)
 	if (!T)
 		return null
-	for (var/obj/structure/rails/R in T)
+	for (var/obj/structure/rails/R in T) // any storey: the storey is checked below
 		if (!QDELETED(R) && R.storey_fitting == floor)
 			return R
 
@@ -27,7 +27,7 @@ var/global/rail_network_serial = 0
 	if (!T || !(heading in cardinal))
 		return FALSE
 	var/found = FALSE
-	for (var/obj/structure/rails/R in T)
+	for (var/obj/structure/rails/R in T) // any storey: the storey is checked below
 		if (R.storey_fitting || QDELETED(R))
 			continue
 		if (istype(R, /obj/structure/rails/split) || istype(R, /obj/structure/rails/turn) || istype(R, /obj/structure/rails/arc) || istype(R, /obj/structure/rails/rotate) || istype(R, /obj/structure/rails/turntable))

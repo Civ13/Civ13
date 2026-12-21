@@ -1309,14 +1309,14 @@
 		return FALSE
 	var/stack_count = 0
 	var/free_amount = 0
-	for (var/obj/item/stack/S in T)
+	for (var/obj/item/stack/S in storey_contents_at(T, 0))
 		stack_count++
 		if (deposit_pile_matches(S, ore_type))
 			free_amount += max(0, S.max_amount - S.amount)
 	if (stack_count >= output_stack_limit && free_amount < quantity)
 		return FALSE
 	var/remaining = quantity
-	for (var/obj/item/stack/S in T)
+	for (var/obj/item/stack/S in storey_contents_at(T, 0))
 		if (!deposit_pile_matches(S, ore_type))
 			continue
 		var/transfer = min(remaining, max(0, S.max_amount - S.amount))

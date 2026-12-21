@@ -41,7 +41,7 @@
 /proc/sea_hull_any_at(turf/T)
 	if (!T)
 		return null
-	for (var/obj/structure/submersible/P in T)
+	for (var/obj/structure/submersible/P in T) // any storey: the storey is checked below
 		if (P.submerged())
 			return list(P, P.storey_fitting)
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(T)

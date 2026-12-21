@@ -34,7 +34,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 /proc/diving_bell_at(turf/T, storey = null)
 	if (!T)
 		return null
-	for (var/obj/structure/diving_bell/B in T)
+	for (var/obj/structure/diving_bell/B in T) // any storey: the storey is checked below
 		if (B.on_seabed() && B.air > 0 && (isnull(storey) || B.storey_fitting == storey))
 			return B
 	return null

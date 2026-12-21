@@ -100,7 +100,7 @@
 	if (!N)
 		return FALSE
 	var/back = cable_reverse_dir(dir)
-	for (var/obj/structure/cable/C in N)
+	for (var/obj/structure/cable/C in N) // any storey: the storey is checked below
 		if (C.matches_wiring_mount(mount) && (storey_of(C) == storey || seabed_storeys_meet(T, storey, N, storey_of(C))) && (back in C.cable_ends()) && !C.end_linked(back))
 			return TRUE
 	return FALSE
@@ -109,7 +109,7 @@
 // an adjacent cable would otherwise link them even without a connector.
 /// Returns TRUE when turf T has no cable already using the ends end_a and end_b on storey.
 /proc/cable_endpoints_available(turf/T, end_a, end_b, obj/structure/vehicleparts/frame/mount, storey = 0)
-	for (var/obj/structure/cable/C in T)
+	for (var/obj/structure/cable/C in T) // any storey: the storey is checked below
 		if (QDELETED(C) || C.wiring_frame != mount || storey_of(C) != storey)
 			continue
 		var/list/ends = C.cable_ends()

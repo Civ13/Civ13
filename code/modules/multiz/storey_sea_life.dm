@@ -86,7 +86,7 @@ var/global/list/sea_noises
 
 /// Returns the personal submersible out in the water on storey of T, or null.
 /proc/sea_submersible_at(turf/T, storey)
-	for (var/obj/structure/submersible/P in T)
+	for (var/obj/structure/submersible/P in T) // any storey: the storey is checked below
 		if (P.submerged() && P.storey_fitting == storey)
 			return P
 	return null
@@ -795,7 +795,7 @@ var/global/list/sea_noises
 		if (K.needs_crevice && !sea_crevice(T, storey))
 			continue
 		var/taken = FALSE
-		for (var/mob/living/L in T)
+		for (var/mob/living/L in T) // any storey: the storey is checked below
 			if (storey_of(L) == storey)
 				taken = TRUE
 				break

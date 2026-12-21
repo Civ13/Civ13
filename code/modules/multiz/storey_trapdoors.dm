@@ -13,7 +13,7 @@
 	var/turf/T = get_turf(S)
 	if (!T)
 		return null
-	for (var/obj/structure/simple_door/D in T)
+	for (var/obj/structure/simple_door/D in T) // any storey: the storey is checked below
 		if (D.storey_fitting == S.storey && !QDELETED(D) && D.is_trapdoor())
 			return D
 	return null
@@ -53,7 +53,7 @@
 /proc/storey_stairs_to(turf/T, storey)
 	if (!T)
 		return null
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 		if (S.storey == storey && !QDELETED(S))
 			return S
 	return null
@@ -73,7 +73,7 @@
 		return "There already is a trapdoor there."
 	if (persistence_save_in_progress)
 		return "You can't build while the world is saving."
-	for (var/mob/living/M in T)
+	for (var/mob/living/M in T) // any storey: the storey is checked below
 		if (storey_of(M) == up)
 			return "Someone is in the way."
 	return null

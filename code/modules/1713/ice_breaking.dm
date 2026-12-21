@@ -45,7 +45,7 @@
 /proc/ice_is_thin(turf/T)
 	if (!istype(T, /turf/floor/beach/water/ice))
 		return FALSE
-	var/obj/structure/broken_ice/B = locate() in T
+	var/obj/structure/broken_ice/B = storey_locate_at(/obj/structure/broken_ice, T, 0)
 	if (B && (B.thin || B.salted()))
 		return TRUE
 	return get_temp(T) > ICE_MELT_TEMP
@@ -84,7 +84,7 @@
 		return "Something is built over the ice here."
 	if (H && get_turf(H) == T)
 		return "You are standing on it. Step off onto the shore or the next tile first."
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in storey_contents_at(T, 0))
 		if (L != H)
 			return "[L] is standing on that ice."
 	return null
@@ -97,9 +97,9 @@
 		return null
 	var/salty = istype(T, /turf/floor/beach/water/ice/salty)
 	var/water_type = ice_open_water_type(T)
-	for (var/obj/structure/ice_hole/hole in T)
+	for (var/obj/structure/ice_hole/hole in storey_contents_at(T, 0))
 		qdel(hole)
-	var/obj/structure/broken_ice/B = locate() in T
+	var/obj/structure/broken_ice/B = storey_locate_at(/obj/structure/broken_ice, T, 0)
 	var/turf/W = T.ChangeTurf(water_type)
 	if (!W)
 		return null

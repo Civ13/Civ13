@@ -70,7 +70,7 @@ var/global/list/flood_culverts = null
 
 /// Returns the flap gate on the culvert's tile, or null.
 /obj/structure/culvert/proc/flap_gate()
-	return locate(/obj/structure/sewer_flap_gate) in get_turf(src)
+	return storey_locate(/obj/structure/sewer_flap_gate, get_turf(src), src)
 
 // The hollow it drains, or 0.
 /// Returns the id of the flood hollow the culvert drains, or zero.

@@ -231,7 +231,7 @@ var/global/list/habitat_cores = list()
 	if (!far)
 		return null
 	// A module on a water storey docks only to one on the same storey (storey_sea_habitats.dm).
-	for (var/obj/structure/habitat_core/N in far)
+	for (var/obj/structure/habitat_core/N in far) // any storey: the storey is checked below
 		if (!QDELETED(N) && N.storey_fitting == storey_fitting)
 			return N
 	return null

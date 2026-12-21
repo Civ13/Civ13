@@ -213,7 +213,7 @@
 		return
 	// On the water storeys only cable lying on the bottom is snagged.
 	var/bottom = sea_storey_diving_on() ? sea_seabed_storey(B) : null
-	for (var/obj/structure/cable/subsea/C in B)
+	for (var/obj/structure/cable/subsea/C in B) // any storey: the storey is checked below
 		if (bottom && storey_of(C) != bottom)
 			continue
 		if (C.sever())

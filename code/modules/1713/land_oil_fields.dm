@@ -161,7 +161,7 @@
 	var/turf/A = land_oil_anchor(cx, cy)
 	if (!A)
 		return null
-	var/obj/structure/land_oil_field/F = locate() in A
+	var/obj/structure/land_oil_field/F = locate() in A // any storey: a hidden record, not something standing on a storey
 	if (F || !create || persistence_admission_blocked())
 		return F
 	F = new(A)

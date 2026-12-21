@@ -145,7 +145,7 @@ var/global/list/spacecraft_helms = list()
 				far = far ? get_step(far, d) : null
 			if (!far)
 				continue
-			for (var/obj/structure/habitat_core/N in far)
+			for (var/obj/structure/habitat_core/N in far) // any storey: the storey is checked below
 				if (!QDELETED(N) && N.storey_fitting == C.storey_fitting)
 					next[N] = deck_of[C]
 		// A node shaft joins the deck beyond it (orbit_decks.dm).

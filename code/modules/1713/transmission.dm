@@ -273,7 +273,7 @@
 			. += G
 	// The storey over or under it on its own tile.
 	var/own_storey = storey_of(src)
-	for (var/obj/structure/workshop_machine/transmission/gear_box/G in here)
+	for (var/obj/structure/workshop_machine/transmission/gear_box/G in here) // any storey: the storey is checked below
 		if (G != src && abs(storey_of(G) - own_storey) == 1)
 			. += G
 
