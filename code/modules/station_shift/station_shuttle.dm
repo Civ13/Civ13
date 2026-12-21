@@ -68,6 +68,11 @@
 /datum/craft_body/turfs/station_shuttle
 	hull_name = "station shuttle"
 	glides = TRUE
+	// Her deck's storey: the storeys above and below her (other decks' airlocks and ports) stay put.
+	var/deck = 0
+
+/datum/craft_body/turfs/station_shuttle/takes_along(atom/movable/M)
+	return !deck || storey_of(M) == deck
 
 /datum/station_shuttle
 	LAZY_VAR(/obj/structure/station_shuttle_hull, marker)
@@ -123,6 +128,7 @@
 		M.dock_y = corner.y
 	body = new
 	body.open_turf = corner.type
+	body.deck = M.storey_fitting
 	body.z = corner.z
 	body.px = corner.x
 	body.py = corner.y
