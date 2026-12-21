@@ -356,7 +356,7 @@
 	// Its machines and cable stand on its storey.
 	var/list/before = list()
 	for (var/turf/T in command.interior())
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: compares the tile before and after building
 			before[A] = TRUE
 	seabase_fit_command(command, builder)
 	for (var/turf/T in command.interior())

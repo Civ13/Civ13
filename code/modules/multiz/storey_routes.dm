@@ -56,10 +56,10 @@
 	if (!B.CanPass(M, B))
 		return FALSE
 	var/d = get_dir(A, B)
-	for (var/obj/O in A)
+	for (var/obj/O in A) // any storey: storey_route_other_storey() checks the storey
 		if (O != M && !storey_route_other_storey(O) && !O.CheckExit(M, B, d))
 			return FALSE
-	for (var/atom/movable/O in B)
+	for (var/atom/movable/O in B) // any storey: storey_route_other_storey() checks the storey
 		if (O == M || O == M.pulling || ismob(O) || storey_route_other_storey(O))
 			continue
 		if (istype(O, /obj/structure/simple_door))
@@ -90,7 +90,7 @@
 
 /// Returns walk-on stairs on T that someone on storey takes up when stepping onto T in direction d, or null.
 /proc/storey_route_walk_on_stairs(turf/T, storey, d)
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: stairs carry the storeys they join
 		if (!S.walk_on_climbs || S.from_storey != storey || !(d & S.dir))
 			continue
 		// From the ground any walk-on stairs; from a storey, the built and cellar stairs (storey_building.dm).
@@ -126,7 +126,7 @@
 	var/list/targets = list()
 	var/goal_ok = goal_storey ? !!storey_route_floor(goal, goal_storey) : (!goal.density && !click_route_hazard_turf(goal))
 	if (goal_ok && !goal_storey)
-		for (var/atom/movable/O in goal)
+		for (var/atom/movable/O in goal) // any storey: storey_route_other_storey() checks the storey
 			if (O != M && !ismob(O) && O.density && !storey_route_other_storey(O) && !istype(O, /obj/structure/simple_door) && !O.CanPass(M, goal, TRUE, FALSE))
 				goal_ok = FALSE
 				break

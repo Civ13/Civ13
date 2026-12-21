@@ -37,7 +37,7 @@
 	not_disassemblable = TRUE
 	New()
 		. = ..()
-		for (var/obj/structure/multiz/M in loc)
+		for (var/obj/structure/multiz/M in loc) // any storey: a ladder or stairs holds the whole tile
 			if (M != src)
 				spawn(1)
 					world.log << "##MAP_ERROR: Multiple [initial(name)] at ([x],[y],[z])"
@@ -128,7 +128,7 @@
 
 /obj/structure/multiz/ladder/find_target()
 	var/turf/targetTurf = paired_turf()
-	set_target(targetTurf ? locate(/obj/structure/multiz/ladder) in targetTurf : null)
+	set_target(targetTurf ? locate(/obj/structure/multiz/ladder) in targetTurf : null) // any storey: the ladder's other end is on another z-level
 
 /obj/structure/multiz/ladder/up
 	icon_state = "ladderup"
@@ -572,7 +572,7 @@
 
 /obj/structure/multiz/stairs/active/find_target()
 	var/turf/targetTurf = paired_turf()
-	set_target(targetTurf ? locate(/obj/structure/multiz/stairs/enter) in targetTurf : null)
+	set_target(targetTurf ? locate(/obj/structure/multiz/stairs/enter) in targetTurf : null) // any storey: the stairs' other end is on another z-level
 
 /obj/structure/multiz/stairs/active/Bumped(var/atom/movable/M)
 	if (isnull(M))
