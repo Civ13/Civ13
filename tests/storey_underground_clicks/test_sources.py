@@ -67,7 +67,7 @@ class UndergroundClickSources(unittest.TestCase):
         self.assertIn('if (los_body_underground(body))\n\t\treturn FALSE', own)
         terrain = read('code/modules/visibility/los_terrain.dm')
         see_over = proc_body(terrain, '/proc/los_snapshot_see_over(datum/los_snapshot/S)\n')
-        self.assertIn('if (S.underground)\n\t\tS.see_over = TRUE', see_over)
+        self.assertIn('if (S.underground || S.over_ground)\n\t\tS.see_over = TRUE', see_over)
 
 
 if __name__ == '__main__':
