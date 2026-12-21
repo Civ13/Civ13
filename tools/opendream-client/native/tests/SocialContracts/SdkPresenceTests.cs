@@ -70,7 +70,7 @@ internal static class SdkPresenceTests {
     private sealed class Pipe : ILauncherPresence {
         internal readonly List<string> Calls = [];
         public void Browsing() => Calls.Add("browsing");
-        public void Playing(GameServer server, DateTimeOffset since) => Calls.Add("playing " + server.Name);
+        public void Playing(GameServer server, DateTimeOffset since, GamePresence.Place? place = null) => Calls.Add("playing " + server.Name + (place == null ? "" : " in " + place.Region));
         public void Clear() => Calls.Add("clear");
         public void Dispose() => Calls.Add("dispose");
     }
@@ -216,6 +216,10 @@ internal static class SdkPresenceTests {
         Check(SdkPresence.Activity(Server(players: 0)).Party!.Size == 1, "An empty server made an empty party.");
         Check(SdkPresence.Activity(Server(players: 150)).Party!.Max == 151, "A full party hid the Join button.");
         Check(SdkPresence.Activity(Server("Civ13.com", 1716)).Party == null, "Uncatalogued server became joinable.");
+        // Region and map from the game keep the joined server's Join.
+        var placed = SdkPresence.Activity(Server(), new GamePresence.Place("Gaia", "Nomads Gaia"));
+        Check(placed.Details == "Playing Civ13 on " + Server().Host && placed.State == "Region: Gaia - Map: Nomads Gaia", "Region and map did not reach the SDK activity.");
+        Check(placed.Party == SdkPresence.Activity(Server()).Party, "Following the region changed the Join party.");
     }
 
     // Peer-side social payloads, laid out as the companion's peer.cpp encodes them.

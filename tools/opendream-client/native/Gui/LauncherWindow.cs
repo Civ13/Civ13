@@ -820,8 +820,8 @@ internal sealed partial class LauncherWindow : Form {
             DormantFor(selected.Provider).Remove(selected.Target);
             KnownFor(selected.Provider)[selected.Target] = new KnownServer(verified.Status, $"Checked {verified.Status.CheckedAt:HH:mm:ss} UTC");
             Populate();
-            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, ticket);
-            WatchGame(game, verified.Status);
+            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket);
+            WatchGame(game, verified.Status, followed);
             joinStatus.Text = $"Started BYOND for {selected.Name}.";
         } catch (TopicWaitException wait) {
             joinStatus.Text = "";
@@ -851,8 +851,8 @@ internal sealed partial class LauncherWindow : Form {
             // The ticket comes first: the recheck's answer is only fresh for a short while.
             var ticket = await JoinTicket(selected.Target.Port);
             var verified = await discovery.Recheck(selected);
-            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, ticket);
-            WatchGame(game, verified.Status);
+            var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, out var followed, ticket);
+            WatchGame(game, verified.Status, followed);
             pending = null;
             if (KnownFor(selected.Provider).TryGetValue(selected.Target, out var entry)) {
                 entry.Server = verified.Status;
@@ -2031,13 +2031,40 @@ internal sealed partial class LauncherWindow : Form {
     }
 
     // "Playing" lasts while that DreamSeeker runs, then the launcher goes back to browsing.
-    private async void WatchGame(Process game, GameServer server) {
+    // With a presence session it follows the player's region and map as they travel.
+    private async void WatchGame(Process game, GameServer server, GamePresence.Session? session = null) {
         using (game) {
-            presence?.Playing(server, DateTimeOffset.UtcNow);
+            var since = DateTimeOffset.UtcNow;
+            presence?.Playing(server, since);
+            using var stop = new CancellationTokenSource();
+            var follow = session == null ? Task.CompletedTask : FollowPlayer(server, since, session, stop.Token);
             try { await game.WaitForExitAsync(); }
             catch (InvalidOperationException) { return; }
+            finally {
+                stop.Cancel();
+                try { await follow; } catch (OperationCanceledException) { }
+            }
         }
         if (!IsDisposed) presence?.Browsing();
+    }
+
+    // Asks the world where the player is every GamePresence.Interval and updates
+    // Discord when that changes. A world that does not answer the ask properly
+    // is not asked again for this game; a missed answer keeps the last place.
+    private async Task FollowPlayer(GameServer server, DateTimeOffset since, GamePresence.Session session, CancellationToken token) {
+        GamePresence.Place? shown = null;
+        var delay = TimeSpan.FromSeconds(5); // the first answer once the game has had time to connect
+        while (!token.IsCancellationRequested) {
+            await Task.Delay(delay, token);
+            delay = GamePresence.Interval;
+            GamePresence.Place? place;
+            try { place = await GamePresence.Ask(session, token); }
+            catch (IOException e) { Console.WriteLine("Discord presence stops following regions: " + e.Message); return; }
+            catch (Exception e) when (e is System.Net.Sockets.SocketException || e is OperationCanceledException && !token.IsCancellationRequested) { continue; }
+            if (place == null || place == shown || IsDisposed) continue;
+            shown = place;
+            presence?.Playing(server, since, place);
+        }
     }
 
     // Host action results go to the launcher log under the tabs, which every tab shares.

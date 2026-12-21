@@ -26,10 +26,12 @@ public sealed class GameServer {
     public string RoundId { get; }
     public int? RoundDurationSeconds { get; }
     public DateTimeOffset CheckedAt { get; }
+    // The world answers launcher presence asks (GamePresence): only then does a join carry a key.
+    public bool Presence { get; }
     internal GameServer(GameTarget target, int players, string map, string mode, string epoch,
-        string roundId, int? duration, DateTimeOffset checkedAt) {
+        string roundId, int? duration, DateTimeOffset checkedAt, bool presence = false) {
         Target = target; Players = players; Map = map; Mode = mode; Epoch = epoch;
-        RoundId = roundId; RoundDurationSeconds = duration; CheckedAt = checkedAt;
+        RoundId = roundId; RoundDurationSeconds = duration; CheckedAt = checkedAt; Presence = presence;
     }
     public void Validate(DateTimeOffset now) {
         Target.Validate();

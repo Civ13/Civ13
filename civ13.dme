@@ -2031,6 +2031,7 @@
 #include "code\modules\karma\karma_analysis.dm"
 #include "code\modules\karma\karma_give.dm"
 #include "code\modules\karma\karma_ledger.dm"
+#include "code\modules\launcher_presence\launcher_presence.dm"
 #include "code\modules\lighting\_lighting_defines.dm"
 #include "code\modules\lighting\lighting_area.dm"
 #include "code\modules\lighting\lighting_atom.dm"
