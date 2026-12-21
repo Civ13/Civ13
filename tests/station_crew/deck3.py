@@ -380,22 +380,23 @@ G..e.e.!!!..##
 """, floor="steel", door="gdoor",
     L={"G": "door=gdoor", "Z": "bin", "X": "door=edoor", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg"})
 
-# The shuttle itself, docked against the east side of the dock: newcomers ride in
-# on it and leavers ride out (code/modules/station_shift). Its hatches are the
-# dock's two east doors, shut while it is away.
+# The station shuttle, docked against the east side of the dock: a hull of its
+# own (code/modules/station_shift/station_shuttle.dm) that flies out to a
+# holding point in open space and back. Newcomers ride in on it and leavers
+# ride out. Its two hatches meet the dock's two east doors.
 SHUTTLE = Tmpl("Station Shuttle", """
 #######
-#..e.s#
+H..e.s#
 #o.e.e#
 #o.e.e#
 #o.e.c#
 #o.e.u#
 #o.e.e#
 #o.e.e#
-#Z.e.s#
+HZ.e.s#
 #######
 """, floor="steel", door="gdoor", rugs=[("blue", 1, 1, 2, 8)],
-    L={"Z": "shuttlebox,jl", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg", "o": "jl"})
+    L={"H": "door=edoor", "Z": "shuttlebox,shuttlehull,jl", "e": "bench:4", "s": "suitlocker", "c": "supply", "u": "v_emerg", "o": "jl"})
 
 ESC_LOUNGE = Tmpl("Departure Lounge", """
 ##############
@@ -435,7 +436,7 @@ def build():
     L.strip(20, 61, "E", [EVA_PREP, DOCK_OFFICE], end=50)
     L.strip(20, 50, "E", [TUBE_W, POD_BAY], end=37)
     L.strip(108, 61, "W", [SHUTTLE_DOCK], end=50)
-    L.stamp(SHUTTLE, 121, 60)
+    L.stamp(SHUTTLE, 122, 60)
     L.strip(108, 50, "W", [TUBE_E, ESC_LOUNGE, ESC_SUPPLY], end=37)
     for (x, y, name) in L.airlocks:
         if name == "Escape pod":

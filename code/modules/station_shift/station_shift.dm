@@ -51,7 +51,7 @@
 	var/list/datum/mind/escaped = list()
 	// TRUE for an Extended shift: no end and no escape shuttle.
 	var/extended = FALSE
-	// The station shuttle: "away" (flying in), "docked", or "held" at Central Command while the escape shuttle is called.
+	// The station shuttle: "away" (out at her holding point), "coming" (flying in), "docked", or "held" while the escape shuttle is called.
 	var/ferry = "away"
 	var/tmp/ferry_timer = null
 	var/tmp/ferry_due_at = 0
@@ -169,6 +169,11 @@
 /datum/station_shift/proc/shuttle_arrives()
 	if (shuttle != "called")
 		return FALSE
+	// The shuttle flies in from her holding point first (station_shuttle.dm).
+	var/datum/station_shuttle/F = station_shuttle()
+	if (F && !F.at_dock())
+		F.fly_home(CALLBACK(src, PROC_REF(shuttle_arrives)))
+		return TRUE
 	shuttle = "docked"
 	docked_at = world.time
 	timer_id = addtimer(CALLBACK(src, PROC_REF(shuttle_departs)), SHIFT_DOCKED, TIMER_STOPPABLE)
@@ -189,10 +194,18 @@
 	ferry_due_at = world.time + SHIFT_FERRY_AWAY
 	ferry_timer = addtimer(CALLBACK(src, PROC_REF(ferry_docks)), SHIFT_FERRY_AWAY, TIMER_STOPPABLE)
 
-/// The station shuttle docks and opens its hatches for a while.
+/// The station shuttle docks and opens its hatches for a while, flying in from her holding point first.
 /datum/station_shift/proc/ferry_docks()
+	ferry_timer = null
 	if (shuttle != "idle")
+		ferry = "held"
 		return FALSE
+	var/datum/station_shuttle/F = station_shuttle()
+	if (F && !F.at_dock())
+		ferry = "coming"
+		tell_cabin("The shuttle turns in toward the station.")
+		F.fly_home(CALLBACK(src, PROC_REF(ferry_docks)))
+		return TRUE
 	ferry = "docked"
 	docked_at = world.time
 	ferry_due_at = world.time + SHIFT_DOCKED
@@ -210,17 +223,29 @@
 	escape_hatches_open(FALSE)
 	var/list/leaving = aboard_dock()
 	tell_cabin("The hatches seal and the shuttle pulls away from the station.")
-	var/datum/crew_roster/R = crew_roster()
-	for (var/mob/living/human/H in leaving)
-		departed += H.real_name
-		log_game("Station shift: [key_name(H)] left the station on the station shuttle.")
-		R?.leave(H.mind)
-		station_leave_round(H)
 	if (shuttle == "idle")
 		ferry_away()
 	else
 		ferry = "held"
+	// Those leaving ride out with her and are gone once she is out of sight (station_shuttle.dm).
+	var/datum/station_shuttle/F = station_shuttle()
+	if (F)
+		F.fly_out(CALLBACK(src, PROC_REF(ferry_out_of_sight), leaving))
+	else
+		ferry_out_of_sight(leaving)
 	return leaving.len
+
+/// The station shuttle is out at her holding point: those who rode out with her leave the station and the round.
+/datum/station_shift/proc/ferry_out_of_sight(list/leaving)
+	var/datum/crew_roster/R = crew_roster()
+	var/list/aboard = in_cabin()
+	for (var/mob/living/human/H in leaving)
+		if (!(H in aboard))
+			continue
+		departed += H.real_name
+		log_game("Station shift: [key_name(H)] left the station on the station shuttle.")
+		R?.leave(H.mind)
+		station_leave_round(H)
 
 /// Holds the station shuttle at Central Command (the escape shuttle is coming). A docked one finishes its stop first.
 /datum/station_shift/proc/ferry_hold()
@@ -269,9 +294,11 @@
 		if ("docked")
 			to_chat(H, SPAN_NOTICE("You are aboard the station shuttle, docked at the station. Step off through a hatch before it leaves in [max(1, -round(-S.ferry_seconds() / 60))] minute\s."))
 		if ("away")
-			to_chat(H, SPAN_NOTICE("You are aboard the station shuttle on its way in. It docks in [max(1, -round(-S.ferry_seconds() / 60))] minute\s."))
+			to_chat(H, SPAN_NOTICE("You are aboard the station shuttle, waiting to fly in. It docks in [max(1, -round(-S.ferry_seconds() / 60))] minute\s."))
+		if ("coming")
+			to_chat(H, SPAN_NOTICE("You are aboard the station shuttle, flying in to dock."))
 		else
-			to_chat(H, SPAN_NOTICE("You are aboard the shuttle on its way to the station with the escape run."))
+			to_chat(H, SPAN_NOTICE("You are aboard the shuttle, waiting to fly in to the station with the escape run."))
 
 /// Takes H out of the round: the player goes back to the lobby and the body leaves with the shuttle.
 /proc/station_leave_round(mob/living/human/H)
@@ -294,6 +321,7 @@
 	timer_id = null
 	escape_hatches_open(FALSE)
 	shuttle = "gone"
+	station_shuttle()?.fly_out(null)
 	escaped = list()
 	for (var/mob/living/human/H in aboard_dock())
 		escaped |= H.mind
@@ -384,6 +412,7 @@
 /obj/structure/simple_door
 	// A shuttle hatch: sealed while the shuttle is away (station_shift.dm).
 	var/escape_dock = FALSE
+	var/tmp/escape_dock_wants_open = FALSE
 
 /// Registers an escape dock door. Called from door New().
 /obj/structure/simple_door/proc/escape_dock_register()
@@ -399,8 +428,19 @@
 		all -= src
 
 /// Opens (and unlocks) or closes the dock door.
+/// A door still opening or closing finishes first, then does what was last asked.
 /obj/structure/simple_door/proc/escape_dock_open(open)
-	if (open)
+	escape_dock_wants_open = open
+	if (isSwitchingStates)
+		addtimer(CALLBACK(src, PROC_REF(escape_dock_settle)), 5)
+		return
+	escape_dock_settle()
+
+/obj/structure/simple_door/proc/escape_dock_settle()
+	if (isSwitchingStates)
+		addtimer(CALLBACK(src, PROC_REF(escape_dock_settle)), 5)
+		return
+	if (escape_dock_wants_open)
 		if (density)
 			Open()
 	else if (!density)
@@ -515,6 +555,8 @@
 			ferry = "docked, leaving in [max(1, -round(-S.ferry_seconds() / 60))] minute\s"
 		if ("away")
 			ferry = "away, docking in [max(1, -round(-S.ferry_seconds() / 60))] minute\s"
+		if ("coming")
+			ferry = "flying in to dock"
 	if (S.extended)
 		return "Alert level: [S.alert]. The station shuttle is [ferry]."
 	return "Alert level: [S.alert]. The escape shuttle is [where]. The station shuttle is [ferry]."

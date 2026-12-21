@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections import deque
 
-W, H = 128, 100
+W, H = 144, 100
 S = "/obj/structure/"
 D = "/obj/effect/floor_decal/"
 I = "/obj/item/"
@@ -265,7 +265,7 @@ P = {
     "camera": S + "security_camera{pixel_y = 24}", "seccams": S + "camera_console", "secrecords": S + "security_records",
     "stunbaton": "/obj/item/weapon/melee/stunbaton",
     "edoor": S + "simple_door/key_door/anyone/doubledoor/steel/store_door{escape_dock = 1}",
-    "escdock": "/obj/structure/escape_dock{width = 11; height = 10}", "shuttlebox": "/obj/structure/escape_dock{width = 5; height = 8}", "commsc": S + "comms_console",
+    "escdock": "/obj/structure/escape_dock{width = 11; height = 10}", "shuttlebox": "/obj/structure/escape_dock{width = 5; height = 8}", "shuttlehull": "/obj/structure/station_shuttle_hull{west = 1; south = 1; width = 7; height = 10}", "commsc": S + "comms_console",
     "jl": "/obj/effect/landmark{name = \"JoinLateStation\"}", "meta": "/obj/map_metadata/station_crew", "wdoor": S + "simple_door/key_door/anyone/fire_door/steel/watertight",
     "window": S + "window/clean/reinforced/metal{dir = 5}", "bankglass": S + "window/clean/reinforced/bank_glass",
     "rail": S + "railing/built/steel_pipe", "grail": S + "railing/built/glass", "grille": S + "grille",
@@ -303,9 +303,9 @@ WALKABLE = {
     "folder_r", "folder_y", "book", "whiskey", "wine", "gin", "vodka", "rum", "cognac", "glass", "mug", "beermug",
     "shaker", "teapot", "beaker", "lbeaker", "bucket", "fireext", "box", "donuts", "plate", "bowl", "tray_i",
 }
-WALKABLE |= {"medbed", "jl", "escdock", "shuttlebox"} | {k for k in P if k.startswith(("s_", "paint", "poster", "flag_", "logo_", "edge_"))} | {"menu"}
+WALKABLE |= {"medbed", "jl", "escdock", "shuttlebox", "shuttlehull"} | {k for k in P if k.startswith(("s_", "paint", "poster", "flag_", "logo_", "edge_"))} | {"menu"}
 # Markings that do not count as furnishing in the bare-floor figure.
-MARKS_ONLY = {"light", "bulb", "redbulb", "cable", "cable_v", "hvcable", "dirt", "cobweb", "cobweb2", "jl", "escdock", "shuttlebox"} | {k for k in P if k.startswith("edge_")}
+MARKS_ONLY = {"light", "bulb", "redbulb", "cable", "cable_v", "hvcable", "dirt", "cobweb", "cobweb2", "jl", "escdock", "shuttlebox", "shuttlehull"} | {k for k in P if k.startswith("edge_")}
 
 DOORS = {"+": None, "G": "gdoor", "K": "sdoor", "B": "bdoor", "H": "hdoor", "F": "fdoor", "J": "cdoor", "Q": "ddoor"}
 

@@ -16,7 +16,7 @@ Pick a department job in the lobby. Each department has one head and a crew job:
 | Science | Research Director | Scientist, Roboticist, Xenobiologist |
 | Supply | Quartermaster | Cargo Technician, Salvage Technician, Shaft Miner |
 
-You arrive aboard the station shuttle with your department's clothes, an ID badge and a headset. If it is still on its way in, wait: it docks at the Escape Shuttle Dock on Deck 3 within two minutes. Once it docks the hatches open for three minutes, so step off onto the station before it leaves again.
+You arrive aboard the station shuttle with your department's clothes, an ID badge and a headset. If it is still out at its holding point, wait: within two minutes it flies in and docks at the Escape Shuttle Dock on Deck 3. Once it docks the hatches open for three minutes, so step off onto the station before it flies out again.
 
 ## Posts and tasks
 

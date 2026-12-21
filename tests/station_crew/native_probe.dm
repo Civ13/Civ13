@@ -184,6 +184,8 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 			H.forceMove(hall_tile)
 			H.loft_wake_on(dock.storey_fitting)
 		pass("crew_joined", list("members" = R.members.len))
+		mark("shuttle flight")
+		flight_checks(dock, dock_turfs, cook, hall_tile)
 		mark("traitors")
 		for (var/mob/living/human/H in list(captain, officer, cook, tech, medic, clerk))
 			H.ckey = "[H.mind.key]"
@@ -202,6 +204,8 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		deltimer(S.ferry_timer)
 		require(!S.ferry_departs() && S.ferry == "held", "the station shuttle was not held for the escape run: [S.ferry]")
 		require(S.shuttle_arrives(), "shuttle did not dock")
+		wait_for(src, "shuttle_home", 600, "the escape shuttle never flew in")
+		require(S.shuttle == "docked", "the escape shuttle flew in but did not dock: [S.shuttle]")
 		var/turf/inside = null
 		for (var/turf/D in dock_turfs)
 			if (loft_walkable(D, null, dock.storey_fitting))
@@ -251,6 +255,51 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	R.member(cook_mind).joined_at = S.docked_at - 10
 	deltimer(S.ferry_timer)
 	require(S.ferry_departs() == 1, "the station shuttle did not take the cook")
+	require(!QDELETED(cook), "the cook left before the shuttle was out of sight")
+	wait_for(src, "shuttle_out", 600, "the station shuttle never reached her holding point")
 	require(QDELETED(cook) && !R.member(cook_mind) && !QDELETED(captain), "the leaver did not leave")
 	require(S.ferry == "away" && !M.update_win_condition() && !ticker.finished, "the round ended")
 	pass("scheduled_shuttle", list("departed" = S.departed))
+
+/// The station shuttle flies out to her holding point with a rider and the join points aboard, and back to dock.
+/datum/station_crew_probe/proc/flight_checks(obj/structure/escape_dock/dock, list/dock_turfs, mob/living/human/rider, turf/hall_tile)
+	var/datum/station_shuttle/F = station_shuttle()
+	require(F && F.at_dock(), "no station shuttle at the dock ([F ? F.body.px : "none"])")
+	var/turf/seat = null
+	for (var/turf/D in dock_turfs)
+		if (loft_walkable(D, null, dock.storey_fitting))
+			seat = D
+			break
+	require(seat, "no floor in the shuttle")
+	rider.forceMove(seat)
+	rider.loft_wake_on(dock.storey_fitting)
+	var/start_x = rider.x
+	escape_hatches_open(FALSE)
+	sleep(30)
+	for (var/obj/structure/simple_door/D in world_escape_doors())
+		require(D.density, "hatch [D.x],[D.y] did not shut (state [D.state], switching [D.isSwitchingStates])")
+	F.fly_out(null)
+	wait_for(src, "shuttle_out", 600, "the shuttle never reached her holding point (at [F.body.px], [F.body.last_refusal])")
+	require(rider.x == start_x + F.lane && storey_of(rider) == dock.storey_fitting && rider.stat != DEAD, "the rider did not ride out with her: [rider.x],[rider.y] storey [storey_of(rider)]")
+	require(get_turf(rider) in dock.dock_turfs(), "the cabin box did not move with her")
+	for (var/turf/J in latejoin_turfs["JoinLateStation"])
+		require(F.body.contains(J) && latejoin_storey_at("JoinLateStation", J) == dock.storey_fitting, "join point [J.x],[J.y] was left behind")
+	var/datum/compartment/C = compartment_of(rider)
+	var/list/door_state = list()
+	for (var/obj/structure/simple_door/D in world_escape_doors())
+		door_state += "[D.x],[D.y]:[D.density]:[D.storey_fitting]"
+	require(C && !C.breaches, "her cabin is not a sealed room out there ([C ? "[C.breaches] breaches, [C.turfs.len] tiles" : "no room"]; doors [jointext(door_state, " ")])")
+	F.fly_home(null)
+	wait_for(src, "shuttle_home", 600, "the shuttle never came back to dock (at [F.body.px], [F.body.last_refusal])")
+	require(rider.x == start_x && storey_of(rider) == dock.storey_fitting, "the rider did not ride back")
+	rider.forceMove(hall_tile)
+	rider.loft_wake_on(dock.storey_fitting)
+	pass("shuttle_flight", list("lane" = F.lane))
+
+/datum/station_crew_probe/proc/shuttle_out()
+	var/datum/station_shuttle/F = station_shuttle()
+	return F && F.body.px == F.marker.dock_x + F.lane && !F.step_timer
+
+/datum/station_crew_probe/proc/shuttle_home()
+	var/datum/station_shuttle/F = station_shuttle()
+	return F && F.at_dock()
