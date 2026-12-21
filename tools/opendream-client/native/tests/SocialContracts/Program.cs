@@ -335,6 +335,7 @@ internal static class Program {
             assertions += CompanionHostTests.Run(); Console.WriteLine("PASS private channel/process startup and settlement contracts");
             assertions += WindowsProviderTests.Run(); Console.WriteLine("PASS inactive concrete Windows provider with injected OS lifecycle");
             assertions += SdkPresenceTests.Run(); Console.WriteLine("PASS SDK presence join wire, transport joins, companion/pipe route, friends and DMs");
+            assertions += CompanionInstallerTests.Run(); Console.WriteLine("PASS one-click companion install: release digest, download check, zip contents, swap and removal");
             Console.WriteLine($"PASS {assertions} offline assertions; no processes, sockets or SDK calls.");
             return 0;
         } catch (Exception error) { Console.Error.WriteLine(error); return 1; }
