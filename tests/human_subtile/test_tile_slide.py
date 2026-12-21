@@ -117,7 +117,7 @@ class TileSlideContracts(unittest.TestCase):
         self.assertLess(refresh.index('update_fire(1)'), refresh.index('human_tile_slide_redraw()'))
         redraw = proc_body('human_tile_slide_redraw')
         self.assertIn('slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod)', redraw)
-        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = left_time)', redraw)
+        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())', redraw)
         self.assertIn('if (client ||', redraw)
         # Inside Move() the body is already on the next tile while the last step's slide
         # is still stored: redrawing that slide there drew the body a tile ahead.

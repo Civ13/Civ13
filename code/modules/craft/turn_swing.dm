@@ -41,6 +41,44 @@ var/global/list/turn_swing_uprights = null
 /mob/proc/own_step_animate_flags()
 	return world.time < craft_drawn_until ? ANIMATION_PARALLEL : 0
 
+/// Draws a step's slide where pixel_w and pixel_z cannot: the body starts lag_x, lag_y pixels (east, north on the map) off its place and
+/// slides onto it over time. Those two run across the screen, so in a view turned from north the slide came in from the side, and in a
+/// craft's swing it ran along the deck as she will lie, not as she is drawn (both filmed 2026-12-21). Its own camera slides with it.
+/// Returns FALSE, having drawn nothing, when neither applies: the caller then slides it by pixel_w and pixel_z.
+/mob/proc/step_lag_drawn(lag_x, lag_y, time)
+	var/list/drawn = null
+	if (world.time < craft_drawn_until)
+		drawn = turn_swing_walked(lag_x, lag_y, time)
+		if (!drawn)
+			return FALSE
+		pixel_w = 0
+		pixel_z = 0
+	else if (length(sun_shadow_turned_clients)) // someone's map is turned (1713/sun_shadows.dm)
+		drawn = list(lag_x, lag_y)
+		var/rest_x = pixel_x // the place it settles in: animate() leaves its end here at once
+		var/rest_y = pixel_y
+		pixel_w = 0
+		pixel_z = 0
+		pixel_x = rest_x + lag_x
+		pixel_y = rest_y + lag_y
+		animate(src, pixel_x = rest_x, pixel_y = rest_y, time = time)
+	else
+		return FALSE
+	var/client/C = client
+	if (C && C.eye == src && !shakecamera)
+		var/list/at = step_lag_screen(drawn[1], drawn[2], C.dir)
+		C.pixel_w = at[1]
+		C.pixel_z = at[2]
+		animate(C, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
+	return TRUE
+
+/// Returns a map offset of x, y pixels as list(right, up) on a screen whose top is client_dir.
+/proc/step_lag_screen(x, y, client_dir)
+	if (!client_dir || client_dir == NORTH)
+		return list(x, y)
+	var/a = dir2angle(client_dir)
+	return list(round(x * cos(a) - y * sin(a), 0.01), round(x * sin(a) + y * cos(a), 0.01))
+
 // Tenths of a second a turn of a body this many tiles across is shown swinging round. The
 // far corners of a big body travel further, so it swings a little longer.
 /// Returns how long a turn swing takes for a hull of the given span.
@@ -329,18 +367,21 @@ var/global/list/turn_swing_uprights = null
 	return list(k - 1 + turn_swing_eased(f, piece[2]), rest)
 
 /// Where the swing kept in arc (as turn_swing_arc) draws its body, in pixels, done pieces in: straight between the pieces' ends, as animate() draws it.
-/proc/turn_swing_arc_at(list/arc, done)
+/// lag_x, lag_y: the body is drawn that many pixels off its place on the deck, along the deck as it lies once round.
+/proc/turn_swing_arc_at(list/arc, done, lag_x = 0, lag_y = 0)
 	var/steps = arc[3]
 	var/k0 = clamp(round(done), 0, steps)
 	var/k1 = min(k0 + 1, steps)
 	var/g = done - k0
-	var/list/a0 = turn_swing_offset(arc[6], arc[7], -arc[8] * (steps - k0) / steps)
-	var/list/a1 = turn_swing_offset(arc[6], arc[7], -arc[8] * (steps - k1) / steps)
+	var/rx = arc[6] + lag_x / world.icon_size
+	var/ry = arc[7] + lag_y / world.icon_size
+	var/list/a0 = turn_swing_offset(rx, ry, -arc[8] * (steps - k0) / steps)
+	var/list/a1 = turn_swing_offset(rx, ry, -arc[8] * (steps - k1) / steps)
 	var/x0 = arc[4] + round(a0[1] * world.icon_size, 1)
 	var/y0 = arc[5] + round(a0[2] * world.icon_size, 1)
 	var/x1 = arc[4] + round(a1[1] * world.icon_size, 1)
 	var/y1 = arc[5] + round(a1[2] * world.icon_size, 1)
-	return list(round(x0 + (x1 - x0) * g, 1), round(y0 + (y1 - y0) * g, 1))
+	return list(round(x0 + (x1 - x0) * g + lag_x, 1), round(y0 + (y1 - y0) * g + lag_y, 1))
 
 /// Where M stands on the vehicle under him, in pixels from a part of her that moves only as she does: list(vehicle, x, y), or null off any
 /// vehicle. Read from the vehicle itself: a frame ship coming round carries nobody by her shared offset (vehicle_offset_deck_place() is null).
@@ -370,11 +411,44 @@ var/global/list/turn_swing_uprights = null
 		return null
 	return list(V, (M.x - at.x) * world.icon_size + M.step_x - off_x, (M.y - at.y) * world.icon_size + M.step_y - off_y)
 
+/// The rest of the swing kept in arc from P (as turn_swing_progress()), for a body closing lag_x, lag_y pixels over lag_time as it goes:
+/// list(list(pixel x, pixel y, time, easing), ...). While the lag lasts it runs in short straight parts, since both change together.
+/proc/turn_swing_walk_keys(list/arc, list/P, lag_x, lag_y, lag_time)
+	. = list()
+	var/done = P[1]
+	var/gone = 0
+	for (var/list/part in P[2])
+		var/span = part[2]
+		var/left = (lag_x || lag_y) ? min(lag_time - gone, span) : 0
+		if (left <= 0)
+			var/list/at = turn_swing_arc_at(arc, part[1])
+			. += list(list(at[1], at[2], span, part[3]))
+		else
+			var/list/ends = list()
+			var/bits = max(1, -round(-left)) // one a decisecond
+			for (var/i = 1, i <= bits, i++)
+				ends += left * i / bits
+			if (left < span)
+				bits = part[3] == LINEAR_EASING ? 1 : 3
+				for (var/i = 1, i <= bits, i++)
+					ends += left + (span - left) * i / bits
+			var/last = 0
+			for (var/t in ends)
+				var/f = max(0, 1 - (gone + t) / lag_time)
+				var/list/at = turn_swing_arc_at(arc, done + (part[1] - done) * turn_swing_eased(t / span, part[3]), lag_x * f, lag_y * f)
+				. += list(list(at[1], at[2], t - last, LINEAR_EASING))
+				last = t
+		done = part[1]
+		gone += span
+	if ((lag_x || lag_y) && gone < lag_time)
+		. += list(list(arc[4], arc[5], lag_time - gone, LINEAR_EASING))
+
 /// After a step taken while a craft's swing draws him round with her: his arc was laid from where he stood when she began to turn, so
 /// each step drew him off it, up to a tile outboard early in the swing (filmed 2026-12-21). It is laid again from where he stands now and
 /// runs on from where the swing has got to; his upright turn, and the camera or the map swinging round with him, go on with it.
-/// Call before the step's own drawing starts, which runs alongside (own_step_animate_flags()).
-/mob/proc/turn_swing_walked()
+/// The step's own slide is drawn in it: he starts lag_x, lag_y pixels off his new place, along the deck as it lies once round, and closes
+/// that over lag_time. Returns how far off that draws him now, as list(x, y) pixels on the map, or null when no swing was drawn.
+/mob/proc/turn_swing_walked(lag_x = 0, lag_y = 0, lag_time = 0)
 	var/list/S = turn_swing_arc
 	if (!S)
 		return
@@ -401,21 +475,25 @@ var/global/list/turn_swing_uprights = null
 		dy = ny - S[10]
 	S[9] = nx
 	S[10] = ny
-	if (!dx && !dy)
+	if (lag_time <= 0)
+		lag_x = 0
+		lag_y = 0
+	if (!dx && !dy && !lag_x && !lag_y)
 		return
 	S[6] += dx / world.icon_size
 	S[7] += dy / world.icon_size
-	var/list/now = turn_swing_arc_at(S, P[1])
+	var/list/now = turn_swing_arc_at(S, P[1], lag_x, lag_y)
+	var/list/settled = turn_swing_arc_at(S, P[1])
+	. = list(now[1] - settled[1], now[2] - settled[2])
 	pixel_x = now[1]
 	pixel_y = now[2]
 	var/first = TRUE
-	for (var/list/part in P[2])
-		var/list/to_at = turn_swing_arc_at(S, part[1])
+	for (var/list/key in turn_swing_walk_keys(S, P, lag_x, lag_y, lag_time))
 		if (first)
-			animate(src, pixel_x = to_at[1], pixel_y = to_at[2], time = part[2], easing = part[3])
+			animate(src, pixel_x = key[1], pixel_y = key[2], time = key[3], easing = key[4])
 			first = FALSE
 		else
-			animate(pixel_x = to_at[1], pixel_y = to_at[2], time = part[2], easing = part[3])
+			animate(pixel_x = key[1], pixel_y = key[2], time = key[3], easing = key[4])
 	// That animation replaced every other one running on him: his upright turn goes on from where it has got to.
 	var/list/up_arc = turn_swing_upright_arc
 	var/list/up_now = null

@@ -199,9 +199,12 @@
 	// camera, so they run on the same timeline. Parallel sequences stacked
 	// every pulse and drew the body several pixels off the camera (measured
 	// in Dream Seeker 516.1693 with tests/human_subtile/glide_probe).
-	// A step in a craft's swing: his arc round with her is laid again from where he now stands (craft/turn_swing.dm).
-	if (world.time < craft_drawn_until)
-		turn_swing_walked()
+	// In a craft's swing or a turned view the slide is drawn along the deck or the map instead (craft/turn_swing.dm).
+	if (step_lag_drawn(draw_x, draw_y, time))
+		var/mob/living/carrier = riding ? riding_mob : null
+		if (istype(carrier) && !isDeleted(carrier) && carrier.loc != src && isturf(carrier.loc))
+			carrier.step_lag_drawn(draw_x, draw_y, time)
+		return
 	pixel_w = draw_x
 	pixel_z = draw_y
 	// A craft's turn drawing the body round with her is not cut off (craft/turn_swing.dm).
@@ -279,11 +282,11 @@
 		lag_x = -dx
 		lag_y = -dy
 	time += HUMAN_TILE_SLIDE_BUFFER * world.tick_lag
-	if (world.time < craft_drawn_until)
-		turn_swing_walked()
-	pixel_w = round(lag_x, 0.01)
-	pixel_z = round(lag_y, 0.01)
-	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
+	// In a craft's swing or a turned view the slide is drawn along the deck or the map instead (craft/turn_swing.dm).
+	if (!step_lag_drawn(round(lag_x, 0.01), round(lag_y, 0.01), time))
+		pixel_w = round(lag_x, 0.01)
+		pixel_z = round(lag_y, 0.01)
+		animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
 	// The following camera's redraw (human_tile_follow_resync) reads the same slide.
 	human_tile_slide_start = world.time
 	human_tile_slide_start_tod = world.timeofday
@@ -318,6 +321,8 @@
 	if (left_time <= 0)
 		return
 	var/left = left_time / human_tile_slide_time
+	if (step_lag_drawn(round(-human_tile_slide_dx * left, 0.01), round(-human_tile_slide_dy * left, 0.01), left_time))
+		return
 	pixel_w = round(-human_tile_slide_dx * left, 0.01)
 	pixel_z = round(-human_tile_slide_dy * left, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())
@@ -344,8 +349,9 @@
 	var/draw_x = round(-human_tile_slide_dx * left, 0.01)
 	var/draw_y = round(-human_tile_slide_dy * left, 0.01)
 	for (var/client/C in followers)
-		C.pixel_w = draw_x
-		C.pixel_z = draw_y
+		var/list/at = step_lag_screen(draw_x, draw_y, C.dir)
+		C.pixel_w = at[1]
+		C.pixel_z = at[2]
 		animate(C, pixel_w = 0, pixel_z = 0, time = left_time)
 	return TRUE
 

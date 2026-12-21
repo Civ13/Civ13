@@ -457,6 +457,35 @@ var/naval_runtime_error = FALSE
 	var/list/P = turn_swing_progress(world.time, 40, 3)
 	naval_check(P && P[1] == 0 && length(P[2]) == 3, "a swing just begun has its three pieces to run")
 	naval_check(!turn_swing_progress(world.time - 40, 40, 3), "and none once its time is over")
+	// The step's slide is drawn along the deck as it is drawn: he starts it where he was drawn before the step, not a tile off to one side.
+	var/list/before_step = turn_swing_arc_at(arc, 0.5)
+	arc[6] += 1
+	var/list/after_step = turn_swing_arc_at(arc, 0.5, -32, 0)
+	naval_check(abs(after_step[1] + 32 - before_step[1]) <= 1 && abs(after_step[2] - before_step[2]) <= 1, "a tile step in the swing starts drawn where he stood ([before_step[1]],[before_step[2]] to [after_step[1] + 32],[after_step[2]])")
+	var/list/walk_keys = turn_swing_walk_keys(arc, turn_swing_progress(world.time - 10, 40, 3), -32, 0, 5)
+	var/list/last_key = walk_keys[walk_keys.len]
+	var/keys_time = 0
+	for (var/list/key in walk_keys)
+		keys_time += key[3]
+	naval_check(abs(keys_time - 30) < 0.01 && last_key[1] == arc[4] && last_key[2] == arc[5], "and closes it while the swing runs out on time ([keys_time] ds, to [last_key[1]],[last_key[2]])")
+	walk_keys = turn_swing_walk_keys(arc, turn_swing_progress(world.time - 38, 40, 3), -32, 0, 5)
+	last_key = walk_keys[walk_keys.len]
+	keys_time = 0
+	for (var/list/key in walk_keys)
+		keys_time += key[3]
+	naval_check(abs(keys_time - 5) < 0.01 && last_key[1] == arc[4] && last_key[2] == arc[5], "a slide that outlasts the swing still ends on his place ([keys_time] ds)")
+	// In a turned view the slide runs over the map, and a camera takes it as its own screen shows it.
+	walker.craft_drawn_until = 0
+	walker.pixel_x = 3
+	var/list/had_turned = sun_shadow_turned_clients
+	sun_shadow_turned_clients = null
+	var/north_up = walker.step_lag_drawn(-32, 0, 5)
+	sun_shadow_turned_clients = list("a turned view")
+	var/turned_up = walker.step_lag_drawn(-32, 0, 5)
+	sun_shadow_turned_clients = had_turned
+	var/list/east_up = step_lag_screen(-32, 0, EAST)
+	naval_check(!north_up && turned_up && walker.pixel_x == 3 && !walker.pixel_w, "a turned view draws a step's slide over the map and leaves him on his place ([walker.pixel_x], [walker.pixel_w])")
+	naval_check(east_up[1] == 0 && east_up[2] == -32, "with east up a slide from the west comes from the bottom of the screen ([east_up[1]],[east_up[2]])")
 	qdel(walker)
 
 /proc/naval_run()
