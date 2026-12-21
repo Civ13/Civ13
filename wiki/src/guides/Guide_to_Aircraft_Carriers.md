@@ -96,8 +96,6 @@ The flight deck is a runway, so the [usual rules](Guide_to_Aircraft.md#flying) a
 
 ## Damage control
 
-The carrier is hurt the way a [Submarine Commander](../gamemodes/subcom.md) boat is, and the same tools mend it.
-
 - **Flight deck:** a shell or bomb that bursts on the deck **craters** the plating. A crater is not runway: a plane cannot take off over it and the wires do not count where it lies, so weld the crater shut with a **welding tool** before the next landing. Craters move with the ship. The island deck craters the same way.
 - **Hull:** blasts against the hull below the waterline crack it, and a heavy one **breaches** it. Seawater pours through a breach into that compartment. Close the **blast door** on the bulkhead to keep the water in one compartment, wedge the breach to a seep with a **shoring kit**, and **weld** it shut with a welding tool; welding takes a while, so start early. Bulkheads buckle under heavy blasts and leak until welded.
 - **Magazine:** a heavy blast that reaches a bomb rack sets off every filled bomb in it, and the burst cracks the hull beside the magazine. Keep the magazine's blast door shut, fill bombs only when they are about to be hung, and do not store them anywhere else aboard.

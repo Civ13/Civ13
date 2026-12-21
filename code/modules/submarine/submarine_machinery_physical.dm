@@ -24,13 +24,9 @@ var/global/list/sub_physical_machines = list()
 	sub_physical_machines -= src
 	..()
 
-/// Returns TRUE when user may operate this machine, being alive, adjacent and able, or a ghost in single-player mode.
+/// Returns TRUE when user may operate this machine, being alive, adjacent and able.
 /obj/structure/machinery/sub_physical/proc/can_use_sub(mob/user)
-	// Ghost/dead check: allowed only in single-player mode (skip distance check)
 	if(user.stat == DEAD || isobserver(user))
-		var/obj/map_metadata/subcom13/SM = map
-		if(istype(SM) && SM.single_player)
-			return TRUE
 		return FALSE
 	// Standard check: alive, adjacent, not incapacitated
 	if(user.incapacitated() || user.lying) return FALSE
@@ -39,13 +35,6 @@ var/global/list/sub_physical_machines = list()
 
 /obj/structure/machinery/sub_physical/attack_hand(mob/user)
 	if(!can_use_sub(user)) return
-	..()
-
-/obj/structure/machinery/sub_physical/attack_ghost(mob/observer/ghost/user)
-	var/obj/map_metadata/subcom13/SM = map
-	if(istype(SM) && SM.single_player)
-		attack_hand(user)
-		return
 	..()
 
 /// Returns the machine's efficiency as its health fraction, from 0 to 1.
