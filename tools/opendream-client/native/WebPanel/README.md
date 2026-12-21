@@ -55,6 +55,13 @@ Give or take it in Host tab > **Phone panel...** (select the phone, then **Give 
 `Civ13.exe --web-panel --operator <id> on|off`. New phones start without it; reload the page on the phone after
 changing it.
 
+The page's **Verbs** list holds the admin verbs the PC owner chose: Host tab > **Phone panel...** > **Phone verbs...**, or
+`Civ13.exe --web-panel --verbs`, `--verb add <name> [target|number|text ...]` and `--verb remove <name>`. It starts empty.
+Verbs that delete, spawn, kick or ban, restart, send messages, call procs or change permissions are always refused, and
+the world must also offer the verb to the panel. A verb's target is the open object (**Run on this**), a player
+(`ckey:name`) or a map tile (`turf:x,y,z`). Every run is confirmed on the phone within 60 seconds, counts as one of the
+10 changes a minute, and is logged under the phone's name with the world's answer in the receipt.
+
 ## Set up (once)
 
 1. Open the launcher. The Host tab logs "Phone panel on https://...". The first
@@ -115,8 +122,8 @@ Removing signs a phone out at once.
 ## Files
 
 `%LOCALAPPDATA%\Civ13\web-panel\`: `ca.cer` (public), `server.pfx` (the panel's
-certificate and key; keep the folder private), `devices.json`, `pairing.json`
-while a code is open, `receipts\` (the last 200 phone actions).
+certificate and key; keep the folder private), `devices.json`, `operator-verbs.json`
+(the verbs phones may run), `pairing.json` while a code is open, `receipts\` (the last 200 phone actions).
 
 The older `scripts/gaia-host/mobile_host.py` draft (LAN client certificates,
 one server, never activated) was removed in favour of this panel, and so was

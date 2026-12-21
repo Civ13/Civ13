@@ -329,6 +329,22 @@ button.crumb:active { background: var(--raised); border-radius: 8px; }
 .val-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: .9375rem; }
 .val-result p { flex: 1 1 12em; min-width: 0; }
 
+/* Admin verbs from the PC's list: a row or chip, its form under it, then what the world answered. */
+.verb-box { padding: 0 12px 12px; }
+.verb-box:empty, .verb-here:empty, .verb-note:empty { display: none; }
+.verb-box .edit { margin-top: 0; }
+.verb-box .edit .error { margin: 12px 0 0; }
+.edit > .hint:first-child, .edit > .field:first-child label { margin-top: 0; }
+.rows > li > .verb-result { margin: 0; padding: 0 12px 12px; }
+.verb-result { align-items: baseline; }
+.verb-what { flex: 1 1 8em; min-width: 0; font-weight: 600; }
+.val-result .verb-out { flex: 1 1 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.run-here .chips.small { margin-top: 0; }
+.run-here .verb-result { margin-top: 10px; }
+.verb-note .error { margin-top: 10px; }
+.chips.small .chip[aria-expanded="true"] { background: var(--surface); border-color: var(--accent); font-weight: 600; }
+.chip[aria-busy="true"] { opacity: .6; }
+
 .manager { padding: 10px 12px 10px 30px; list-style: disc; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: .875rem; }
 .manager li + li { margin-top: 4px; }
 .empty { padding: 20px 12px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--edge); border-radius: 10px; }
@@ -343,6 +359,6 @@ button.crumb:active { background: var(--raised); border-radius: 8px; }
   .pill, .prob, .banner, .error, .toast { border: 1px solid CanvasText; }
   .act.go { border: 2px solid ButtonText; }
   .tab[aria-current="page"] { border-bottom-color: Highlight; }
-  .chip[aria-pressed="true"], .chips.small .chip[aria-pressed="true"] { border: 3px solid Highlight; }
+  .chip[aria-pressed="true"], .chips.small .chip[aria-pressed="true"], .chips.small .chip[aria-expanded="true"] { border: 3px solid Highlight; }
 }
 .act[aria-busy="true"] { opacity: .6; }
