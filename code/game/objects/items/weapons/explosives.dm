@@ -57,13 +57,18 @@
 			message_admins("[key_name(user, user.client)](<A HREF='?_src_=holder;adminmoreinfo=\ref[user]'>?</A>) planted [name] on [target.name] at ([target.x],[target.y],[target.z] - <A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[target.x];Y=[target.y];Z=[target.z]'>JMP</a>) with [timer] second fuse", key_name(user, user.client))
 			log_game("[key_name(user)] planted [name] on [target.name] at ([target.x],[target.y],[target.z]) with [timer] second fuse")
 
+		// Planted on a bare floor or wall, it lies on the planter's storey.
+		var/planted_storey = isturf(target) ? storey_of(user) : storey_of(target)
 		target.overlays += image_overlay
 		to_chat(user, "Bomb has been planted. Timer counting down from [timer].")
 		spawn(timer*10)
 			// Follow a moving target while it has a turf. If it is gone, keep
 			// the original planting site and let the same fuse run out.
 			var/turf/current_turf = get_turf(target)
-			explode(current_turf ? current_turf : planted_turf)
+			if (current_turf && !isturf(target))
+				explode(current_turf, storey_of(target), target)
+			else
+				explode(current_turf ? current_turf : planted_turf, planted_storey)
 
 // Planting intentionally hides an active charge in nullspace. Reject before
 // inventory changes during a save, and recheck after drop callbacks.
@@ -73,18 +78,18 @@
 	user.drop_item()
 	return persistence_set_loc(null)
 
-/// Detonates the charge at location.
-/obj/item/weapon/plastique/proc/explode(var/turf/location)
+/// Detonates the charge at location, on storey (0: the ground). carrier is what it was planted on, when that still stands there.
+/obj/item/weapon/plastique/proc/explode(var/turf/location, storey = 0, atom/movable/carrier = null)
 	var/original_mobs = list()
 	var/original_objs = list()
 
 	if (location)
-		explosion(location, 1, 1, 3, 3)
-		for (var/mob/living/L in location.contents)
+		explosion(carrier ? carrier : location, 1, 1, 3, 3, storey = storey)
+		for (var/mob/living/L in storey_contents_at(location, storey))
 			original_mobs += L
 			if (L.client)
 				L.canmove = FALSE
-		for (var/obj/O in location.contents)
+		for (var/obj/O in storey_contents_at(location, storey))
 			original_objs += O
 		playsound(location, "explosion", 100, TRUE)
 		spawn (1)

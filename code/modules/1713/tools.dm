@@ -748,11 +748,11 @@
 		var/turf/nT = get_step(last_turf,dir)
 		last_turf = nT
 		if (i>=2)
-			for (var/obj/structure/barricade/ship/Ship in nT)
+			for (var/obj/structure/barricade/ship/Ship in storey_contents(nT, src))
 				var/obj/covers/repairedfloor/rope/end/endpart = new/obj/covers/repairedfloor/rope/end(nT)
 				endpart.develop(src)
 				return
-			for (var/obj/structure/window/barrier/Ship in nT)
+			for (var/obj/structure/window/barrier/Ship in storey_contents(nT, src))
 				var/obj/covers/repairedfloor/rope/end/endpart = new/obj/covers/repairedfloor/rope/end(nT)
 				endpart.develop(src)
 				return

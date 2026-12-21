@@ -106,7 +106,7 @@ var/global/list/cellar_windows = null
 		return "There is no open ground outside there for the window to look out on."
 	if (storey_tunnel_at(outside))
 		return "A tunnel goes down outside there."
-	for (var/obj/structure/cellar_window/W in T)
+	for (var/obj/structure/cellar_window/W in storey_contents(T, user))
 		if (!QDELETED(W) && W.dir == user.dir)
 			return "There is already a window in that wall."
 	return null

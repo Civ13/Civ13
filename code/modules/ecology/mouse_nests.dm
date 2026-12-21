@@ -405,9 +405,9 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 		return "floor"
 	if (turf_is_above_ground(T)) // mice keep to the ground floor and cellars
 		return "upstairs"
-	if (locate(/obj/structure/mouse_nest) in T)
+	if (storey_locate_at(/obj/structure/mouse_nest, T, 0))
 		return "nest"
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		if (A.density)
 			return "blocked"
 	var/near = 0

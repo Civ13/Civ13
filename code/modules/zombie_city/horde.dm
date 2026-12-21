@@ -195,7 +195,7 @@ var/global/list/zombie_horde_density_counts = list(
 		if (d < ZOMBIE_HORDE_MIN_SPAWN_DIST || d > ZOMBIE_HORDE_ACTIVE_RANGE)
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents_at(T, 0))
 			if (A.density)
 				blocked = TRUE
 				break

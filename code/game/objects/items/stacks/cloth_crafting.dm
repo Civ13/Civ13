@@ -65,7 +65,7 @@
 	if (persistence_admission_changed(save_epoch)) return FALSE
 	if (stock.loc != stock_loc || !stock.crafting_stack_accessible(actor) || get_turf(actor) != site || !stock.can_use(primary_cost)) return FALSE
 	if (primary_cloth && !is_cloth_sheet(stock)) return FALSE
-	if (recipe.one_per_turf && (locate(recipe.result_type) in site)) return FALSE
+	if (recipe.one_per_turf && (storey_locate(recipe.result_type, site, actor))) return FALSE
 	var/node = get_recipe_node_req("[recipe.result_type]")
 	if (node && !crafting_node_allowed(actor, node)) return FALSE
 	var/paid = 0
