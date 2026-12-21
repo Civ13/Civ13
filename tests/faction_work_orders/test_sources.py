@@ -39,6 +39,23 @@ class FactionWorkOrderSource(unittest.TestCase):
         self.assertIn("generation != queue_generation", worker)
         self.assertIn("gather_current(R, generation, origin)", worker)
 
+    def test_hauling_orders_are_unpaid_and_counted_in_the_stockpile(self):
+        source = read("code/game/objects/structures/faction_work_orders.dm")
+        post = source.split("/obj/structure/noticeboard/proc/work_orders_post_haul(", 1)[1].split("\n/", 1)[0]
+        self.assertIn("work_orders_haul_officer(H)", post)
+        self.assertIn("O.unit_pay = 0", post)
+        self.assertIn("map.can_manage_stockpiles(H, work_order_faction)", source)
+        self.assertIn("stooper.body_motion_stoop(stoop_from)\n\t\t\t\thaul_from = stoop_from", read("code/game/objects/items.dm").replace("\r", ""))
+        self.assertIn("faction_haul_set_down(W)", read("code/game/mob/inventory.dm"))
+        self.assertIn("work_orders_drop_hauls(row", read("code/game/mob/groups/faction_stockpiles.dm"))
+        haul = read("code/modules/agent_control/inactive_faction_haul.dm")
+        self.assertIn("verify_custody(generation)", haul)
+        self.assertIn("away_player_near(I.loc)", haul)
+
+    def test_leader_rest_choice_stops_board_work(self):
+        for path in ("inactive_slot_jobs.dm", "inactive_faction_orders.dm"):
+            self.assertIn("map.faction_away_works(H.civilization)", read("code/modules/agent_control/" + path))
+
     def test_plank_trip_uses_normal_waits_and_only_collects_its_own_yield(self):
         source = read("code/modules/agent_control/inactive_faction_wood.dm")
         waits = read("code/_helpers/mobs.dm").split("/proc/do_after(", 1)[1]

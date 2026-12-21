@@ -197,6 +197,7 @@
 	var/list/rows = S[faction]
 	if (islist(rows))
 		rows -= list(row)
+	faction_work_board(faction)?.work_orders_drop_hauls(row["name"])
 
 // --- Counting -----------------------------------------------------------------
 

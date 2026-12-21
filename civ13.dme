@@ -1865,6 +1865,7 @@
 #include "code\modules\agent_control\disconnect_protection.dm"
 #include "code\modules\agent_control\faction_away_work.dm"
 #include "code\modules\agent_control\inactive_slot_jobs.dm"
+#include "code\modules\agent_control\inactive_faction_haul.dm"
 #include "code\modules\agent_control\inactive_faction_orders.dm"
 #include "code\modules\agent_control\inactive_faction_wood.dm"
 #include "code\modules\agent_control\inactive_work_orders.dm"

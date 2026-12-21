@@ -233,6 +233,8 @@ var/list/slot_equipment_priority = list( \
 			var/obj/item/ammo_casing/NI = W
 			NI.randomrotation()
 		update_icons()
+		if (W.haul_from)
+			faction_haul_set_down(W) // faction_work_orders.dm
 		return TRUE
 	return FALSE
 

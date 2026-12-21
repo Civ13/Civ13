@@ -460,12 +460,24 @@ var/list/work_fixture_failures = list()
 	persistence_player_claims[exact_owner] = H
 	work_fixture_check(!!agent_control.start_inactive_slot_job(account, 1, 2, "complete_work_orders"), "an in-progress reconnect claim blocks an inactive assignment")
 	persistence_player_claims -= exact_owner
+	var/leader_owner = leader.persistence_owner_ckey
+	leader.persistence_owner_ckey = owner_key_for("restleader", 1)
+	character_away_choose("restleader", 1, FALSE, TRUE)
+	var/rest_refusal = agent_control.start_inactive_slot_job(account, 1, 2, "complete_work_orders")
+	work_fixture_check(!map.faction_away_works("Eagles") && findtext(rest_refusal, "members rest"), "a leader who has members rest stops board work from starting: [rest_refusal]")
+	character_away_choose("restleader", 1, TRUE, TRUE)
 	var/refusal = agent_control.start_inactive_slot_job(account, 1, 2, "complete_work_orders")
 	work_fixture_check(!refusal, "the verified account can grant the exact inactive slot: [refusal]")
 	if (refusal)
 		return
 	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs[account]
+	character_away_choose("restleader", 1, FALSE, TRUE)
 	J.work_order_cycle(J.queue_generation)
+	work_fixture_check(J.current() && J.status == "waiting" && findtext(J.detail, "members rest") && J.faction_work_timer, "a leader's rest choice pauses a running worker, who keeps checking: [J.detail]")
+	character_away_choose("restleader", 1, TRUE, TRUE)
+	leader.persistence_owner_ckey = leader_owner
+	J.work_order_cycle(J.queue_generation)
+	work_fixture_check(!findtext(J.detail, "members rest"), "the worker goes on when the leader lets members work again")
 	work_fixture_check(!J.faction_wood_plan && !mill.flint_blade_uses && !QDELETED(tree), "missing ordinary sawmill research prevents starting a commission")
 	H.known_recipe_nodes = list("resource_processing")
 	work_fixture_check(crafting_recipe_allowed(H, "[mill.type]") && B.work_order_find(4), "the worker now knows the ordinary recipe and the real funded order remains open")
@@ -490,6 +502,7 @@ var/list/work_fixture_failures = list()
 	var/pay_after_work = work_fixture_coins(pack)
 	if (fulfilled)
 		work_fixture_continue_orders(J, B, leader, mill, pack)
+		work_fixture_hauling(J, B, leader)
 		pay_after_work = work_fixture_coins(pack)
 	var/generation = J.queue_generation
 	persistence_player_claims[exact_owner] = H
@@ -529,6 +542,65 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(B.work_orders_post(leader, "planks", 1, "copper", 1, TRUE), "the board accepts another commission on the same grant")
 	fulfilled = work_fixture_plan_until(J, B, B.work_order_serial)
 	work_fixture_check(fulfilled && QDELETED(next) && J.still_registered() && work_fixture_coins(pack) == 4 && mill.flint_blade_uses == 18, "the worker reuses its own blade for a second commission and keeps each payout")
+
+// Unpaid hauling orders: a member by hand, then the inactive worker on the same grant.
+/proc/work_fixture_hauling(datum/agent_character/inactive_slot/J, obj/structure/noticeboard/B, mob/living/human/leader)
+	var/turf/away = leader.loc
+	leader.forceMove(locate(5, 6, 1))
+	work_fixture_check(istext(B.work_orders_post_haul(leader, "Stones", 5)), "no hauling order without a stockpile")
+	map.add_faction_stockpile("Eagles", "Stones", "stone and clay", 8, 8, 1, 2, 2)
+	work_fixture_check(istext(B.work_orders_post_haul(J.body, "Stones", 5)) && istext(B.work_orders_post_haul(leader, "Stones", 0)), "a member without stores power, or an empty order, is refused")
+	B.ui_act("work_haul", list("stockpile" = "Stones", "quantity" = "9"), leader, null)
+	var/id = B.work_order_serial
+	var/obj/item/faction_work_order/O = B.work_order_find(id)
+	work_fixture_check(O?.stockpile_name == "Stones" && O.remaining == 9 && istext(B.work_orders_post_haul(leader, "Stones", 5)), "the board form posts one hauling order for a stockpile")
+	if (!O)
+		return
+	var/list/panel = B.work_orders_panel(leader)
+	work_fixture_check(findtext(json_encode(panel), "Haul stone and clay to the Stones stockpile") && !findtext(json_encode(panel["items"]), "Deliver held goods"), "the order reads as unpaid hauling with nothing to turn in at the board")
+	work_fixture_check(!length(B.work_orders_read(leader, TRUE)), "letters list paid orders only")
+
+	// By hand.
+	var/turf/store = locate(8, 8, 1)
+	var/obj/item/stack/material/stone/carried = new(locate(7, 8, 1), 2, FALSE)
+	leader.forceMove(locate(7, 8, 1))
+	leader.drop_l_hand()
+	leader.drop_r_hand()
+	carried.attack_hand(leader)
+	work_fixture_check(carried.loc == leader && carried.haul_from == locate(7, 8, 1), "picking goods up remembers where they lay")
+	leader.drop_from_inventory(carried)
+	work_fixture_check(O.remaining == 9, "putting them down outside the stockpile counts nothing")
+	carried.attack_hand(leader)
+	leader.forceMove(store)
+	leader.drop_from_inventory(carried)
+	work_fixture_check(O.remaining == 7 && carried.loc == store, "goods brought to the stockpile count by amount ([O.remaining])")
+	carried.attack_hand(leader)
+	leader.drop_from_inventory(carried)
+	work_fixture_check(O.remaining == 7, "goods lifted inside the stockpile do not count twice ([O.remaining])")
+	var/obj/item/stack/material/wood/log = new(locate(7, 8, 1), 1, FALSE)
+	leader.forceMove(locate(7, 8, 1))
+	log.attack_hand(leader)
+	leader.forceMove(store)
+	leader.drop_from_inventory(log)
+	work_fixture_check(O.remaining == 7, "goods of another kind do not count")
+	leader.forceMove(away)
+
+	// The inactive worker.
+	new /obj/item/stack/material/stone(locate(10, 7, 1), 3, FALSE)
+	new /obj/item/stack/material/stone(locate(11, 8, 1), 4, FALSE)
+	var/fulfilled = work_fixture_plan_until(J, B, id)
+	var/stored = 0
+	for (var/turf/T in block(locate(8, 8, 1), locate(9, 9, 1)))
+		for (var/obj/item/stack/material/stone/S in T)
+			stored += S.amount
+	work_fixture_check(fulfilled && stored == 9 && J.still_registered(), "the inactive worker carries both loose loads to the stockpile and fills the order ([J.status], [J.detail], stored [stored])")
+
+	leader.forceMove(locate(5, 6, 1))
+	work_fixture_check(!B.work_orders_post_haul(leader, "Stones", 5) && B.work_orders_cancel(leader, B.work_order_serial) && !B.work_order_find(B.work_order_serial), "the leader cancels a hauling order")
+	B.work_orders_post_haul(leader, "Stones", 5)
+	map.remove_faction_stockpile("Eagles", map.faction_stockpile_named("Eagles", "Stones"))
+	work_fixture_check(!B.work_order_find(B.work_order_serial), "removing the stockpile takes its hauling order down")
+	leader.forceMove(away)
 
 /proc/work_fixture_reclaim_felling(obj/structure/noticeboard/B, mob/living/human/leader, mob/living/human/H, account, owner)
 	var/obj/item/stack/money/payment = H.get_inactive_hand()

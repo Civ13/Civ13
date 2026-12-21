@@ -57,6 +57,21 @@ station to conduct the research after collecting goods from the board.
 Terrain, fixed stations, character knowledge and legacy research points have
 no inventory delivery. Optional bench boosts lack a required material bill.
 
+## Hauling orders
+
+The leader, or an officer with **stores** power, can post an unpaid order at
+the board for 1 to 100 units to be carried to one of the faction's
+stockpiles. A stockpile has one hauling order at a time, and hauling orders
+share the board's eight-order limit. Removing the stockpile removes its order.
+
+Units count when a member picks goods up off the ground outside the faction's
+stockpiles and sets them down inside the named one, if the stockpile takes
+that kind. The same hook counts goods brought by players, away workers
+(`faction_away_work.dm`) and Complete Work Orders
+(`inactive_faction_haul.dm`). Moving goods about inside the stockpiles, or
+taking them out of a chest, counts nothing. The Discord order list leaves
+hauling orders out.
+
 ## Complete Work Orders
 
 On an opted-in persistent world, open **Characters** and choose
@@ -80,12 +95,19 @@ felled log per plank trip and can reuse the blade for later commissions.
 Spare logs and bark stay at the work sites.
 
 Feasible urgent orders take priority, followed by the amount already held
-and travel effort. The worker keeps checking for new orders during its
+and travel effort. With no paid order it can fill, the worker carries loose
+goods near a stockpile to fill a hauling order; it needs a free hand and a
+stockpile on the ground floor. The worker keeps checking for new orders during its
 two-minute assignment and waits before retrying a full, empty, or out-of-sight
 board. Low health, hunger, thirst, or a blocked route pauses work. Equip a
 backpack with room for the worker to put away its pay and free a hand for
 later trips. The board accepts only the units still requested on return.
 Any goods it cannot accept stay with the worker.
+
+When the faction's leader chooses **Members rest** (While Away, or the
+gateway's Characters desk), new assignments are refused and a running worker
+pauses until members may work again. A member's own Work or Rest choice only
+covers working while logged off.
 
 ## Server integration
 
