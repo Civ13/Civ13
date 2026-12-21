@@ -14,6 +14,8 @@
 		verbs += /mob/living/human/proc/nation_menu
 		verbs += /mob/living/human/proc/faction_offices
 		verbs += /mob/living/human/proc/faction_justice
+		verbs += /mob/living/human/proc/faction_stockpiles_menu
+		verbs += /mob/living/human/proc/while_away_menu
 		verbs += /mob/living/human/proc/faction_papers
 		verbs += /mob/living/human/proc/faction_treaties
 		verbs += /mob/living/human/proc/province_holdings
@@ -37,6 +39,8 @@
 		verbs += /mob/living/human/proc/nation_menu
 		verbs += /mob/living/human/proc/faction_offices
 		verbs += /mob/living/human/proc/faction_justice
+		verbs += /mob/living/human/proc/faction_stockpiles_menu
+		verbs += /mob/living/human/proc/while_away_menu
 		verbs += /mob/living/human/proc/faction_papers
 		verbs += /mob/living/human/proc/faction_treaties
 		verbs += /mob/living/human/proc/province_holdings

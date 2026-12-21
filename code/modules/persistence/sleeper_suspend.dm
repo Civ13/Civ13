@@ -12,9 +12,9 @@
 /mob/living/human/proc/note_played_now()
 	last_played_realtime = world.realtime
 
-/// TRUE for a living body its player put to sleep and then left.
+/// TRUE for a living body its player put to sleep and then left, also while it is up working (faction_away_work.dm).
 /mob/living/human/proc/sleeper_waiting_offline()
-	return inducedSSD && !client && stat != DEAD && !gc_destroyed && !gcDestroyed
+	return (inducedSSD || away_up) && !client && stat != DEAD && !gc_destroyed && !gcDestroyed
 
 /// Seconds since the most recently online sleeper in this world was last in the game,
 /// or null when nobody sleeps here (or no sleeper has a known time).
