@@ -22,6 +22,7 @@ def tool_reply(name, **arguments):
 
 class DiscordToolTests(unittest.TestCase):
     def make(self, replies, discord=True, game_root=None, **config):
+        bridge._source_cache.clear()
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         sent = []
@@ -90,6 +91,9 @@ class DiscordToolTests(unittest.TestCase):
         self.assertEqual('ok', instance.answer(self.request(staff=True))['status'])
         self.assertIn('search_source', [tool['function']['name'] for tool in sent[0]['tools']])
         self.assertIn('verified Civ13 staff', sent[0]['messages'][0]['content'])
+        self.assertIn('SOURCE SEARCH', sent[0]['messages'][0]['content'])
+        self.assertIn('code/modules/smelt.dm:1', sent[0]['messages'][0]['content'])
+        self.assertNotIn('hunter2', sent[0]['messages'][0]['content'])
         self.assertNotIn('hidden discoveries are for players', sent[0]['messages'][0]['content'])
         found = sent[1]['messages'][-1]['content']
         self.assertIn('code/modules/smelt.dm:1', found)
@@ -105,6 +109,22 @@ class DiscordToolTests(unittest.TestCase):
         instance, sent = self.make([{'message': {'content': 'Smelt copper and tin.'}}], discord_tools=False)
         instance.answer(self.request())
         self.assertNotIn('tools', sent[0])
+
+
+    def test_discord_answers_may_run_longer_than_game_answers(self):
+        long = 'Step. ' * 1200  # 7,200 characters
+        instance, sent = self.make([{'message': {'content': long}}])
+        result = instance.answer(self.request())
+        self.assertEqual('ok', result['status'])
+        self.assertEqual(long.strip(), result['answer'].strip())
+        self.assertEqual(bridge.DISCORD_NUM_PREDICT, sent[0]['options']['num_predict'])
+        instance, sent = self.make([{'message': {'content': long}}], discord=False)
+        result = instance.answer(self.request())
+        self.assertLessEqual(len(result['answer']), 4000)
+        self.assertEqual(bridge.NUM_PREDICT, sent[0]['options']['num_predict'])
+        instance, sent = self.make([{'message': {'content': 'ok'}}], discord_num_predict=99999)
+        instance.answer(self.request())
+        self.assertEqual(2000, sent[0]['options']['num_predict'])
 
 
 if __name__ == '__main__':
