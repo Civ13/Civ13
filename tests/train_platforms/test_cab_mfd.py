@@ -366,11 +366,11 @@ class DivingDisplayPages(unittest.TestCase):
         self.assertEqual(mine.count('go('), 2)
         self.assertIn('onclick="dvOrd(\'+i+\')"', hull)
         self.assertIn('onclick="sbOrd(\'+i+\')"', sub)
-        # The diving station takes Dive or Surface; the tiller offers no key and the page says where the keys are.
+        # The diving station takes the keys its ledger offers (Dive or Surface, and Deeper and Rise down the water storeys); the tiller offers no key and the page says where the keys are.
         station = HULL[HULL.index('/obj/structure/hull_dive_station/mfd_reading('):]
-        self.assertIn('R["controls"] = list(L.dived ? "Surface" : "Dive")', station)
+        self.assertIn('R["controls"] = L.dive_controls()', station)
         self.assertIn('if (order != "control")', station)
-        self.assertIn('if (value != (L.dived ? "Surface" : "Dive"))', station)
+        self.assertIn('if (!(value in L.dive_controls()))', station)
         tiller = HULL[HULL.index('if ("DIVE")'):HULL.index('/obj/structure/hull_tiller/mfd_order(')]
         self.assertIn('R["controls"] = list()', tiller)
         self.assertIn('dive and surface her at the diving station', hull)
@@ -415,7 +415,8 @@ class DivingDisplayPages(unittest.TestCase):
         self.assertIn('return dive_station() && ballast() >= tiles', DIVING)
         self.assertIn('wet=df>0&&fill>=df,heavy=ff>0&&fill>=ff', hull)
         self.assertIn('if (fill() >= HULL_DIVE_MAX_FILL)', DIVING)
-        self.assertIn('if (fill() >= HULL_DIVE_FOUNDER_FILL)', DIVING)
+        self.assertIn('"founder_fill" = HULL_DIVE_FOUNDER_FILL', DIVING)
+        self.assertIn('if (fill() >= HULL_DIVE_FOUNDER_FILL_SEA)', (ROOT / 'code/modules/naval/hull_sea_storeys.dm').read_text(encoding='utf-8'))
         # The refusal has a box of its own, and its words are the ledger's.
         self.assertIn('class="dvref', hull)
         self.assertIn("'CANNOT SURFACE':'CANNOT DIVE'", hull)
@@ -526,17 +527,20 @@ class CrewStationPages(unittest.TestCase):
             self.assertIn('D["%s"]' % key, desk)
             self.assertIn('d.%s' % key, mine)
         gauge = REACTOR_CREWED[REACTOR_CREWED.index('/proc/crewed_gauge('):REACTOR_CREWED.index('// ---- The shared fission core')]
-        for key in ('name', 'value', 'unit', 'warn', 'max'):
+        for key in ('name', 'value', 'unit', 'warn', 'max', 'bands'):
             self.assertIn('"%s"' % key, gauge)
             self.assertIn('g.%s' % key, mine)
         # The states the page colours and the bands it marks are the ones the reactors use.
         for state in ('running', 'shut down', 'scrammed', 'ruined'):
             self.assertIn('"%s"' % state, REACTOR_CREWED)
             self.assertIn("st=='%s'" % state, mine)
+        # Each reactor sends its own marks with its core temperature; the page falls back to the plant's.
         for name, mark in (('PLANT_TEMP_FULL', 30), ('PLANT_ALARM_TEMP', 45), ('PLANT_SCRAM_TEMP', 60), ('PLANT_BURN_TEMP', 80)):
             self.assertRegex(REACTOR_CREWED, r'#define %s %d\b' % (name, mark))
-            self.assertIn('left:%d%%' % mark, mine)
-        self.assertIn('return t>=80?3:t>=60?2:t>=45?1:0;', mine)
+        self.assertIn('list(PLANT_TEMP_FULL, PLANT_ALARM_TEMP, PLANT_SCRAM_TEMP, PLANT_BURN_TEMP)', REACTOR_CREWED)
+        self.assertIn('list(null, round(scram_temp() * 0.75), scram_temp(), 100)', REACTOR_CREWED)
+        self.assertIn('dflt=[30,45,60,80]', mine)
+        self.assertIn('rpBand(v,M)', mine)
 
 
 if __name__ == '__main__':
