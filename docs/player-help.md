@@ -263,6 +263,11 @@ evidence instead. Set `"discord_tools": false` to turn the tools off. Each
 search adds one model round trip (about 2 to 10 seconds on a local GPU) and
 holds a shared worker slot for that long.
 
+Discord answers may also run longer than in-game ones: the Discord spool asks
+for up to `discord_num_predict` tokens (default 1500, 100 to 2000; the game
+uses 450) and keeps answers of up to 8,000 characters, which the bot splits
+over several messages.
+
 ## Running a standalone bridge
 
 The worker atomically claims `SQL/player-help/worker.lock`; a second instance

@@ -107,5 +107,21 @@ class DiscordToolTests(unittest.TestCase):
         self.assertNotIn('tools', sent[0])
 
 
+    def test_discord_answers_may_run_longer_than_game_answers(self):
+        long = 'Step. ' * 1200  # 7,200 characters
+        instance, sent = self.make([{'message': {'content': long}}])
+        result = instance.answer(self.request())
+        self.assertEqual('ok', result['status'])
+        self.assertEqual(long.strip(), result['answer'].strip())
+        self.assertEqual(bridge.DISCORD_NUM_PREDICT, sent[0]['options']['num_predict'])
+        instance, sent = self.make([{'message': {'content': long}}], discord=False)
+        result = instance.answer(self.request())
+        self.assertLessEqual(len(result['answer']), 4000)
+        self.assertEqual(bridge.NUM_PREDICT, sent[0]['options']['num_predict'])
+        instance, sent = self.make([{'message': {'content': 'ok'}}], discord_num_predict=99999)
+        instance.answer(self.request())
+        self.assertEqual(2000, sent[0]['options']['num_predict'])
+
+
 if __name__ == '__main__':
     unittest.main()
