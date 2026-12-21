@@ -93,6 +93,16 @@ class PileIconTest(unittest.TestCase):
         changed = dict(entry, replacement=shifted)
         self.assertTrue(pile_errors([changed], lambda path: source))
 
+    def test_single_sprite_ores_keep_their_sprite(self):
+        # Ore sheets drawn with one sprite (tailings, crushed ore, amalgam)
+        # have no _2/_3/_4 pile sprites; big stacks must not turn invisible.
+        source = self.read('code/modules/1713/ores.dm')
+        body = proc_body(source, '/obj/item/stack/ore/update_icon()')
+        self.assertIn('if (!ore_sheet_has_state(icon, icon_state))\n\t\ticon_state = initial(icon_state)', body)
+        helper = proc_body(source, '/proc/ore_sheet_has_state(sheet, state)')
+        self.assertIn('icon_states(sheet)', helper)
+
+
 
 class JoinNeighboursTest(unittest.TestCase):
     def test_joiners_share_one_body(self):

@@ -36,6 +36,27 @@
 
 /obj/item/stack/ore/update_icon()
 	icon_state = "[initial(icon_state)][pile_suffix(amount, list(13, 25, 37))]"
+	// Ores drawn with one sprite keep it at every stack size.
+	if (!ore_sheet_has_state(icon, icon_state))
+		icon_state = initial(icon_state)
+
+// Sprite names in each ore sheet, read the first time a stack of it is drawn.
+var/global/list/ore_sheet_states
+
+/// Returns TRUE if the sheet has a sprite called state.
+/proc/ore_sheet_has_state(sheet, state)
+	if (!sheet)
+		return TRUE
+	if (!ore_sheet_states)
+		ore_sheet_states = list()
+	var/key = "\ref[sheet]"
+	var/list/states = ore_sheet_states[key]
+	if (!states)
+		states = list()
+		for (var/name in icon_states(sheet))
+			states[name] = TRUE
+		ore_sheet_states[key] = states
+	return states[state] ? TRUE : FALSE
 
 /obj/item/stack/ore/iron
 	name = "iron ore"
