@@ -624,3 +624,34 @@ var/list/work_fixture_failures = list()
 	qdel(staff)
 	var/list/demoted = work_fixture_bridge("discord_view", list("discord" = "444444444444444444", "ckey" = "workfixturemember", "slot" = 2))
 	work_fixture_check(!demoted[1] && demoted[2] == "refused", "without the rank the same account is refused")
+	work_fixture_panel_view(first)
+
+/proc/work_fixture_panel_call(list/req)
+	var/datum/agent_identity/A = new
+	A.name = "panel"
+	A.scopes = list("observe")
+	try
+		return list(TRUE, agent_control.dispatch("panel_view", A, req), null)
+	catch (var/exception/e)
+		if (e.name != "agent_control_error")
+			throw e
+		return list(FALSE, copytext(e.desc, 1, findtext(e.desc, ":")), copytext(e.desc, findtext(e.desc, ":") + 1))
+
+// The phone operator page's picture: around a mob, around a tile, and refused for an area.
+/proc/work_fixture_panel_view(mob/living/human/first)
+	var/list/mob_view = work_fixture_panel_call(list("target" = agent_ref(first)))
+	work_fixture_check(mob_view[1] && mob_view[2]["part"] == 1 && mob_view[2]["name"] == "[first]" && length(mob_view[2]["text"]), "the operator page views around a mob")
+	var/turf/T = get_turf(first)
+	var/list/tile_view = work_fixture_panel_call(list("target" = agent_ref(T), "radius" = 3))
+	work_fixture_check(tile_view[1] && tile_view[2]["name"] == "[T.x], [T.y], [T.z]", "the operator page views around a tile")
+	var/list/text = list()
+	var/parts = tile_view[1] ? tile_view[2]["parts"] : 0
+	if (tile_view[1])
+		text += tile_view[2]["text"]
+		for (var/n in 2 to parts)
+			var/list/more = work_fixture_panel_call(list("part" = n, "view" = tile_view[2]["view"]))
+			text += more[1] ? more[2]["text"] : ""
+	var/list/dump = parts ? json_decode(jointext(text, "")) : null
+	work_fixture_check(islist(dump) && dump["hud"] == 0 && length(dump["cells"]) && dump["region"][1] == max(1, T.x - 3), "a tile view joins into a dump with tiles and no HUD")
+	var/list/area_view = work_fixture_panel_call(list("target" = agent_ref(get_area(first))))
+	work_fixture_check(!area_view[1] && area_view[2] == "bad_target", "an area has no view")

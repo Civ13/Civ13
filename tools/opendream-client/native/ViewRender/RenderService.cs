@@ -39,6 +39,8 @@ public sealed class RenderService : IDisposable {
     public string Token { get; private set; } = "";
     public string AnnouncePath => Path.Combine(groupRoot, FileName);
     public bool Running => loop is { IsCompleted: false };
+    // The renderer, shared with the phone panel's pictures so both draw one at a time.
+    public ViewRenderer Renderer => renderer;
 
     // The group root from shard_group's config ("root"), or null when it is not set up.
     public static string? GroupRoot(HostProfile host) {

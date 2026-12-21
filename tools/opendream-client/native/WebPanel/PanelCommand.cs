@@ -112,7 +112,8 @@ public static class PanelCommand {
         if (host.Control.Group != null) output.WriteLine(picturesLine);
         var (certificate, authorityDer, made) = PanelCertificates.Ensure(stateDir, settings!.Addresses, DateTimeOffset.UtcNow);
         using (certificate) {
-            var backend = new PanelBackend(host, stateDir, log: output);
+            var backend = new PanelBackend(host, stateDir, log: output,
+                draw: (pictures?.Renderer ?? new ViewRender.ViewRenderer(root, host.GameDirectory)).Render);
             var server = new PanelServer(settings, stateDir, certificate, authorityDer, backend, log: output);
             output.WriteLine("Web panel on " + string.Join(", ", settings.Origins) + " (" + settings.Describe + "). Ctrl+C stops it; servers keep running.");
             if (made) output.WriteLine("A new panel certificate was made. Phones must install the new one (run --web-panel --pair for the steps).");

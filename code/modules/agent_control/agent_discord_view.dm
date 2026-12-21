@@ -71,11 +71,8 @@
 		var/mob/living/human/H = agent_discord_view_body(accounts, slot)
 		if (!H)
 			agent_fail("absent", slot ? "That character is not living in this land." : "No character is being played in this land now.")
-		var/list/dump = agent_view_dump(H, DISCORD_VIEW_RADIUS)
-		// The HUD stays private to the player.
-		dump["screen"] = list()
-		dump["hud"] = 0
-		dump["view"] = null
+		// The HUD stays private to the player: none of it is collected.
+		var/list/dump = agent_view_dump(H, DISCORD_VIEW_RADIUS, null, TRUE)
 		dump["provenance"] = list("truthLayer" = "live-character-view")
 		var/text = json_encode(dump)
 		if (length(text) > DISCORD_VIEW_MAX_BYTES)
