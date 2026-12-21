@@ -89,6 +89,13 @@ var/global/list/sun_mast_swinging // lazy: masts whose shadow is swinging round 
 			var/full = want.alpha
 			want.alpha = round(full * faded / SUN_MAST_SHADOW_FADE)
 			animate(want, alpha = full, time = SUN_MAST_SHADOW_FADE - faded)
+			// A turned view draws it by an image of its own (sun_turned_image()): that fades in with it.
+			if (want.sun_turned_images)
+				for (var/turn in want.sun_turned_images)
+					var/image/I = want.sun_turned_images[turn]
+					var/image_full = I.alpha
+					I.alpha = round(image_full * faded / SUN_MAST_SHADOW_FADE)
+					animate(I, alpha = image_full, time = SUN_MAST_SHADOW_FADE - faded)
 	return TRUE
 
 /// Returns the shadow this mast casts under the current sun as holder draws it now (deck layer, turned with her lean), or null.
@@ -151,21 +158,41 @@ var/global/list/sun_mast_swinging // lazy: masts whose shadow is swinging round 
 			break
 		gone += piece[1]
 		k0++
+	var/into = (k0 < steps && elapsed > gone) ? elapsed - gone : 0 // deciseconds into piece k0 + 1 already gone
+	var/matrix/start = sun_mast_swing_pose(base, time, steps, spin, elapsed)
 	if (istype(target, /image))
 		var/image/I = target
-		I.transform = poses[k0 + 1]
+		I.transform = start
 	else
 		var/atom/movable/A = target
-		A.transform = poses[k0 + 1]
+		A.transform = start
 	for (var/k = k0 + 1, k <= steps, k++)
 		var/list/piece = turn_swing_piece(k, steps, time)
-		var/left = piece[1]
 		if (k == k0 + 1)
-			if (elapsed > gone)
-				left = max(left - (elapsed - gone), 1)
-			animate(target, transform = poses[k + 1], time = left, easing = piece[2])
+			if (into)
+				animate(target, transform = poses[k + 1], time = max(piece[1] - into, 1), easing = LINEAR_EASING)
+			else
+				animate(target, transform = poses[k + 1], time = piece[1], easing = piece[2])
 		else
-			animate(transform = poses[k + 1], time = left, easing = piece[2])
+			animate(transform = poses[k + 1], time = piece[1], easing = piece[2])
+
+/// Returns where a shadow swinging to base (as sun_mast_swing_draw()) is drawn elapsed deciseconds into the swing: part-way through a piece, as far as that piece's easing has got.
+/proc/sun_mast_swing_pose(matrix/base, time, steps, spin, elapsed)
+	var/tilt = (base.b || base.d) ? round(arctan(base.a, base.b)) : 0
+	var/done = 0 // pieces done, with the eased share of the one under way
+	var/gone = 0
+	for (var/k = 1, k <= steps, k++)
+		var/list/piece = turn_swing_piece(k, steps, time)
+		if (gone + piece[1] > elapsed)
+			if (elapsed > gone)
+				done += turn_swing_eased((elapsed - gone) / piece[1], piece[2])
+			break
+		gone += piece[1]
+		done++
+	var/matrix/T = matrix()
+	T.Turn(tilt + spin * (steps - done) / steps)
+	T.Translate(base.c, base.f)
+	return T
 
 /// Sends client V, if its map is turned, its own image of this mast's swinging shadow, on the map's bearing and as far through the swing as she is.
 /obj/structure/vehicleparts/movement/sail/proc/sun_mast_swing_give(client/V)

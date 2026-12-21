@@ -567,7 +567,7 @@ var/global/list/sun_shadow_turned_clients = null
 	sun_shadow_turned_shown |= I
 	images |= I
 
-/// Takes every turned shadow picture off this client.
+/// Takes the turned pictures of shared shadows off this client (a swinging mast's own picture is taken by the mast, sun_mast_shadow_clear()).
 /client/proc/sun_shadow_turned_take()
 	if (sun_shadow_turned_shown)
 		images -= sun_shadow_turned_shown

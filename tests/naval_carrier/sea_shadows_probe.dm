@@ -143,6 +143,13 @@ var/naval_runtime_error = FALSE
 	var/image/swung = new
 	sun_mast_swing_draw(swung, TW, 40, 4, 90, 1000)
 	naval_check(swung.transform.a == TW.a && swung.transform.c == TW.c && swung.transform.f == TW.f, "a view turned after her swing is over draws the swinging copy as she lies")
+	// Half-way through the first piece of a four-piece swing (eased in), 90 degrees back: a view turned then starts the copy there, not at the piece's start.
+	var/list/first_piece = turn_swing_piece(1, 4, 40)
+	var/matrix/mid = sun_mast_swing_pose(matrix(), 40, 4, 90, first_piece[1] / 2)
+	var/expect_mid = 90 - 22.5 * turn_swing_eased(0.5, first_piece[2])
+	var/matrix/at_start = sun_mast_swing_pose(matrix(), 40, 4, 90, 0)
+	var/matrix/at_end = sun_mast_swing_pose(matrix(), 40, 4, 90, 1000)
+	naval_check(abs(mid.a - cos(expect_mid)) < 0.001 && abs(mid.b - sin(expect_mid)) < 0.001 && abs(at_start.b - 1) < 0.001 && abs(at_end.a - 1) < 0.001, "a view turned part-way through her swing draws the copy where the swing has got to ([mid.a],[mid.b] for [expect_mid])")
 	var/obj/effect/sun_tree_shadow/tree = sun_tree_shadow_image("bare", 1.7, 16, 2, list(108, 15))
 	naval_check(tree.sun_turned_twin(90) == sun_tree_shadow_image("bare", 1.7, 16, 2, list(18, 15)) && tree.sun_turned_twin(180) == sun_tree_shadow_image("bare", 1.7, 16, 2, list(288, 15)), "a tree's shadow is cast again by the sun turned back")
 	holder.transform = matrix()
