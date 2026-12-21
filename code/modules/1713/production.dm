@@ -1151,7 +1151,7 @@
 /proc/reveal_dehydrator_drops(turf/T)
 	if (!T)
 		return
-	for (var/obj/item/E in T)
+	for (var/obj/item/E in T) // any storey: this rack's encoded drops, found by name
 		if (findtext(E.name, "ON_DEHYDRATOR"))
 			E.mouse_opacity = initial(E.mouse_opacity)
 

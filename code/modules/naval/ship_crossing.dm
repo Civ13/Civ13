@@ -209,7 +209,7 @@
 		return FALSE
 	if (vessel_at(T) || craft_at(T))
 		return FALSE
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in T) // any storey: she arrives with every deck, so the whole tile must be clear
 		if (M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, T))
 			return FALSE
 	return TRUE
@@ -475,7 +475,7 @@
 	// on that storey.
 	var/fitting_storey = 0
 	var/fitting_at = 0
-	for (var/atom/movable/M in T)
+	for (var/atom/movable/M in T) // any storey: a hull or vehicle carries its whole tile
 		if (fitting_storey && entries.len > fitting_at)
 			entries += list(list("y", fitting_storey))
 		fitting_storey = 0
@@ -1038,7 +1038,7 @@ var/global/list/sea_crossing_marked = list()
 			if (QDELETED(A))
 				continue
 			if (istype(A, /obj/structure/closet) || istype(A, /mob))
-				for (var/atom/movable/inside in A)
+				for (var/atom/movable/inside in A) // any storey: a hull or vehicle carries its whole tile
 					qdel(inside)
 			qdel(A)
 		for (var/turf/L in hollowed)
@@ -1896,7 +1896,7 @@ var/global/list/sea_crossing_tillers = list()
 	var/list/R = P["ship"]
 	var/list/from = R["from"]
 	var/turf/T = locate(from[1], from[2], from[3])
-	var/obj/structure/hull_tiller/tiller = T ? locate(/obj/structure/hull_tiller) in T : null
+	var/obj/structure/hull_tiller/tiller = T ? locate(/obj/structure/hull_tiller) in T : null // any storey: the helm is found by its craft
 	if (tiller && tiller.craft && tiller.craft.name == R["name"])
 		sea_crossing_strip(tiller, TRUE)
 		qdel(tiller)

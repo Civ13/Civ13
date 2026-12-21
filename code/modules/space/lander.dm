@@ -429,7 +429,7 @@ var/global/list/space_cargo_stacks = list(
 /// Returns the strapped-in, conscious players standing on the lander.
 /obj/structure/crewed_lander/proc/crew()
 	var/list/found = list()
-	for (var/mob/living/human/H in get_turf(src))
+	for (var/mob/living/human/H in get_turf(src)) // any storey: strapped crew are found by ckey
 		if (H.client && H.stat == CONSCIOUS && (H.client.ckey in strapped))
 			found += H
 	return found
@@ -958,7 +958,7 @@ var/global/list/landed_landers = list()
 /// Returns the strapped-in, conscious players standing on the lander.
 /obj/structure/landed_lander/proc/crew()
 	var/list/found = list()
-	for (var/mob/living/human/H in get_turf(src))
+	for (var/mob/living/human/H in get_turf(src)) // any storey: strapped crew are found by ckey
 		if (H.client && H.stat == CONSCIOUS && (H.client.ckey in strapped))
 			found += H
 	return found
@@ -1259,7 +1259,7 @@ var/global/list/space_home_landings
 /proc/space_flight_replayed(mob/living/human/H, list/P)
 	if (!istype(H) || !islist(P) || !length(P["cargo"]))
 		return
-	for (var/obj/structure/crewed_lander/L in get_turf(H))
+	for (var/obj/structure/crewed_lander/L in storey_contents(get_turf(H), H))
 		for (var/obj/item/I in L.hold())
 			qdel(I)
 		qdel(L)

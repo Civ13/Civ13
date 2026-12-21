@@ -177,7 +177,7 @@ var/global/list/barracks_factions = null
 	sleep(10)
 	if (QDELETED(src) || !state || isSwitchingStates)
 		return
-	for (var/mob/living/L in loc)
+	for (var/mob/living/L in storey_contents(loc, src))
 		return
 	Close()
 

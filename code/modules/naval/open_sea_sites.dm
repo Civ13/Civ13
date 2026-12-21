@@ -335,7 +335,7 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 	var/crates = 1 + dice.cast(3)
 	for (var/i = 1, i <= crates, i++)
 		var/turf/T = deck[dice.cast(deck.len)]
-		if (locate(/obj/structure/closet/crate) in T)
+		if (storey_locate_at(/obj/structure/closet/crate, T, 0))
 			continue
 		var/obj/structure/closet/crate/C = new(T)
 		C.salvage_of = id

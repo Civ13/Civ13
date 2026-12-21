@@ -68,7 +68,7 @@
 /proc/portable_generator_room(turf/T, mob/user)
 	if (!T || T.density || T.z != user.z || get_dist(T, user) > 1)
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents(T, user))
 		if (O.density && !istype(O, /obj/structure/cable))
 			return FALSE
 		if (istype(O, /obj/structure/civ_generator) || istype(O, /obj/structure/power_point))

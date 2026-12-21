@@ -171,7 +171,7 @@
 	if (!T || T == from)
 		return
 	var/list/riders = list()
-	for (var/atom/movable/M in from)
+	for (var/atom/movable/M in from) // any storey: the vehicle frame carries its whole tile
 		if (M == F || M == A || M.loc != from || istype(M, /obj/effect/pseudovehicle) || istype(M, /atom/movable/lighting_overlay))
 			continue
 		if (istype(M, /obj/structure/vehicleparts/frame))
@@ -472,7 +472,7 @@
 
 /// Returns the crane turntable on T fitted to a vehicle, or null.
 /proc/vehicle_crane_turntable_at(turf/T)
-	for (var/obj/structure/vehicle_joint/rotor/R in T)
+	for (var/obj/structure/vehicle_joint/rotor/R in T) // any storey: the vehicle frame carries its whole tile
 		if (R.joint_axis())
 			return R
 	return null

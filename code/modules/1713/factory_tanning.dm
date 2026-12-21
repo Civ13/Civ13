@@ -328,7 +328,7 @@ var/global/list/factory_active_tanning_drums = list()
 			break
 	// Supplies and output space are checked before power is reserved, so an
 	// idle drum does not hold grid capacity it cannot use.
-	if (!target && factory_loose_items(T) >= TANNING_DRUM_OUTPUT_LIMIT)
+	if (!target && factory_loose_items(T, src) >= TANNING_DRUM_OUTPUT_LIMIT)
 		return drum_wait("its tile is full")
 	var/wash = tanning_drum_needs_wash(text2path("[key]"))
 	if (!drum_can_brew())

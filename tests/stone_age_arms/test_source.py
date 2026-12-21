@@ -146,7 +146,7 @@ class StoneAgeArms(unittest.TestCase):
         self.assertIn('if (!harvesting)', harvest)
         products = self.source[self.source.index('/mob/living/simple_animal/harvest_products('):]
         products = products[:products.index('\n\n')]
-        self.assertLess(products.index('hide_stack_amounts(site)'), products.index('..()'))
+        self.assertLess(products.index('hide_stack_amounts(site, scraper_user)'), products.index('..()'))
         self.assertIn('holds_hide_scraper(scraper_user, null)', products)
         self.assertIn('S.amount <= before[S]', products)
 

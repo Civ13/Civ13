@@ -263,10 +263,10 @@
 // A tile an animal can stand on. Train edges block crossing the border,
 // while a solid body occupies the tile itself.
 /// Returns TRUE when turf T has room for livestock.
-/proc/train_livestock_room(turf/T)
+/proc/train_livestock_room(turf/T, atom/who = null)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in storey_contents(T, who))
 		if (isliving(AM) || (AM.density && !istype(AM, /obj/structure/train_part/edge)))
 			return FALSE
 	return TRUE
@@ -331,7 +331,7 @@
 		return
 	var/list/room = list()
 	for (var/turf/T in deck_tiles())
-		if (train_livestock_room(T))
+		if (train_livestock_room(T, src))
 			room += T
 	for (var/turf/T in pen_tiles())
 		for (var/mob/living/simple_animal/A in T)
@@ -354,7 +354,7 @@
 		return
 	var/list/room = list()
 	for (var/turf/T in pen_tiles())
-		if (T != get_turf(src) && train_livestock_room(T))
+		if (T != get_turf(src) && train_livestock_room(T, src))
 			room += T
 	for (var/turf/T in deck_tiles())
 		for (var/mob/living/simple_animal/A in T)

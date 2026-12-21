@@ -45,7 +45,7 @@ class Press:
         self.released = 0
         self.drawn = 0
         env = dict(isturf=lambda t: getattr(t, 'type', '') == '/turf', tablet_press_year_allowed=lambda: True,
-                   factory_loose_items=lambda t: 0, FLUID_PRESS_OUTPUT_LIMIT=10,
+                   factory_loose_items=lambda t, who=None: 0, FLUID_PRESS_OUTPUT_LIMIT=10,
                    construct=lambda *a: NS(name='', reagents=NS(add_reagent=lambda *b: None)))
         can = project(text, PRESS + '/proc/can_press()', 'self', env)
         self.can_press = lambda: can(self)

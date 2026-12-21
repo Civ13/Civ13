@@ -240,7 +240,7 @@ var/global/obj/structure/sea_registry/sea_registry = null
 		var/turf/T = locate(1, 1, open_sea_level())
 		if (!T)
 			return null
-		sea_registry = locate(/obj/structure/sea_registry) in T
+		sea_registry = locate(/obj/structure/sea_registry) in T // any storey: the one registry object on its tile
 		if (!sea_registry)
 			sea_registry = new /obj/structure/sea_registry(T)
 	return sea_registry

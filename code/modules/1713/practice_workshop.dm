@@ -122,7 +122,7 @@
 	var/turf/exit = locate(centre.x, centre.y - spacing - radius - 1, centre.z)
 	if (!airlock_site || !exit || !P.practice.owns_rect(exit, paved) || exit.density || istype(exit, /turf/floor/habitat) || habitat_module_refusal(airlock_site, P))
 		return "Keep the ground south of the module clear for the airlock and its exit."
-	for (var/atom/movable/A in exit)
+	for (var/atom/movable/A in storey_contents_at(exit, 0))
 		if (A.density)
 			return "Keep the ground south of the module clear for the airlock and its exit."
 	return null

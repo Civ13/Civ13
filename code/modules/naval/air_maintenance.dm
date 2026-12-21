@@ -303,7 +303,7 @@
 				K.deck_condition = W[3]
 				K.refresh_deck_wear()
 		if (!isnull(W[4]))
-			for (var/obj/structure/engine/E in T)
+			for (var/obj/structure/engine/E in T) // any storey: a hull or vehicle carries its whole tile
 				if (E in made)
 					E.airscrew_condition = W[4]
 

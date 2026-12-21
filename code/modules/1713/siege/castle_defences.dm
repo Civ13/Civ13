@@ -72,7 +72,7 @@
 	// Coming in from outside.
 	if (travel & back)
 		if (is_battlement && inside)
-			for (var/mob/living/L in inside)
+			for (var/mob/living/L in storey_contents(inside, A))
 				if (L.lying || L.prone)
 					return DIRECTIONAL_COVER_BLOCK
 		return prob(in_block) ? DIRECTIONAL_COVER_BLOCK : DIRECTIONAL_COVER_PASS
@@ -90,7 +90,7 @@
 		return DIRECTIONAL_COVER_PASS
 	if (!(travel & turn(out, 180)) || P.starting == behind)
 		return DIRECTIONAL_COVER_DEFAULT
-	for (var/mob/living/L in behind)
+	for (var/mob/living/L in storey_contents(behind, W))
 		if (L.lying || L.prone)
 			return DIRECTIONAL_COVER_BLOCK
 	return prob(BATTLEMENT_IN_BLOCK) ? DIRECTIONAL_COVER_BLOCK : DIRECTIONAL_COVER_PASS

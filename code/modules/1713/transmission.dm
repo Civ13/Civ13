@@ -269,7 +269,7 @@
 		if (!z)
 			continue
 		var/turf/T = locate(here.x, here.y, z)
-		for (var/obj/structure/workshop_machine/transmission/gear_box/G in T)
+		for (var/obj/structure/workshop_machine/transmission/gear_box/G in T) // any storey: a gear box on another z-level
 			. += G
 	// The storey over or under it on its own tile.
 	var/own_storey = storey_of(src)

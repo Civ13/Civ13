@@ -435,7 +435,7 @@
 	// Roofed tiles answer WEATHER_NONE, but not to whoever is up on the rooftop (storey_sky.dm).
 	if (weather_at(src) != WEATHER_WET)
 		return 0
-	if (under_canopy(T) || storey_covered(src))
+	if (under_canopy(T, src) || storey_covered(src))
 		return 0
 	switch (weather_look_at(src))
 		if ("rain1")

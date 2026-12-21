@@ -156,7 +156,7 @@
 /proc/train_arc_at(turf/T)
 	if (!T)
 		return null
-	return locate(/obj/structure/rails/arc) in T
+	return storey_locate_at(/obj/structure/rails/arc, T, 0)
 
 // A sharp corner has no wear allowance on a curve; a wide curve has its own
 // limit (train_derail.dm). 0 off a curve.

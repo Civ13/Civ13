@@ -409,7 +409,7 @@ var/global/list/barracks_gate_progress = list()
 		if (L.stat != DEAD)
 			return TRUE
 	for (var/obj/structure/vehicleparts/frame/F in V.components)
-		for (var/mob/living/L in get_turf(F))
+		for (var/mob/living/L in get_turf(F)) // any storey: the vehicle frame carries its whole tile
 			if (L.stat != DEAD)
 				return TRUE
 	return FALSE
@@ -466,7 +466,7 @@ var/global/list/barracks_gate_progress = list()
 			turfs |= T
 	var/list/doomed = list()
 	for (var/turf/T in turfs)
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: the vehicle frame carries its whole tile
 			if (O == V || (O in V.components) || (O in V.transporting) || istype(O, /obj/structure/vehicleparts) || istype(O, /obj/structure/engine) || istype(O, /obj/structure/bed/chair/drivers) || istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank))
 				doomed |= O
 	doomed |= V

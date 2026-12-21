@@ -786,7 +786,7 @@ var/global/dug_underground_forming = FALSE
 	if (below?.quarry_hardness())
 		to_chat(user, SPAN_WARNING("A hard quarry band blocks the shaft. Try a nearby tile."))
 		return null
-	if (!below || istype(below, /turf/wall) || istype(below, /turf/floor/dirt/underground/hot) || (locate(/obj/structure/multiz) in below))
+	if (!below || istype(below, /turf/wall) || istype(below, /turf/floor/dirt/underground/hot) || (locate(/obj/structure/multiz) in below)) // any storey: another z-level
 		if (istype(below, /turf/floor/dirt/underground/hot))
 			to_chat(user, SPAN_WARNING("The rock below is searing hot. You cannot dig down here."))
 		else
