@@ -151,21 +151,22 @@
 
 // Water let in through a door or a breach in her bulkhead rim goes into the
 // compartment behind it, not shared over all of them.
-/// Returns the compartment at T or, when T is a bulkhead or door, the one beside it on her; 0 when none.
+/// Returns the compartment at T or, when T is a bulkhead or door, the open one beside it on her; 0 when none.
 /datum/hull_ledger/proc/bay_at_or_beside(turf/T)
 	. = bay_at(T)
-	if (. || !bays_split())
+	if (!bays_split() || !hull_divides(T))
 		return
+	// A dividing tile is booked with whichever compartment the walk met first:
+	// the water goes into the open one beside it instead.
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B))
-		return 0
+		return
 	for (var/d in cardinal)
 		var/turf/N = get_step(T, d)
-		if (N && B.contains(N))
+		if (N && B.contains(N) && !hull_divides(N))
 			var/b = bay_at(N)
 			if (b)
 				return b
-	return 0
 
 // Bucketfuls a compartment holds when full.
 /// Returns the water capacity of compartment b, in proportion to its size.
