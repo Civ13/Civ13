@@ -54,7 +54,6 @@
     "code/game/objects/items/item_piles.dm|//item_pile_refresh|for (var/obj/item/I in T)": 2,
     "code/game/objects/items/paper/photography.dm|//generate_image|for(var/atom/A in T)": 1,
     "code/game/objects/items/paper/photography.dm|/obj/item/camera/get_mobs|for(var/mob/living/human/A in the_turf)": 1,
-    "code/game/objects/items/soap.dm|/mob/living/human/soap_wash_available|return T && (is_liquid_water(user.loc) || bath_water_at(T, src) || (locate(/obj/structure/sink) in T.contents))": 1,
     "code/game/objects/items/stacks/cloth_crafting.dm|/datum/cloth_recipe_payment/valid|if (recipe.one_per_turf && (locate(recipe.result_type) in site)) return FALSE": 1,
     "code/game/objects/items/stacks/furniture_joinery.dm|/datum/furniture_joinery_action/New|for (var/atom/movable/A in site)": 1,
     "code/game/objects/items/stacks/furniture_joinery.dm|/datum/furniture_joinery_action/New|for (var/obj/item/B in site)": 1,
