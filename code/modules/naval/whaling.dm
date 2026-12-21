@@ -139,7 +139,7 @@
 		dir = pick(alldirs)
 	for (var/try_dir in list(dir, turn(dir, 45), turn(dir, -45), turn(dir, 90), turn(dir, -90)))
 		var/turf/T = get_step(src, try_dir)
-		if (T && mammal_can_enter(T) && !(locate(/mob/living) in T))
+		if (T && mammal_can_enter(T) && !(storey_locate(/mob/living, T, src)))
 			set_dir(try_dir)
 			if (ai_step(T, swim_interval))
 				return TRUE

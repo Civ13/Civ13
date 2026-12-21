@@ -52,7 +52,7 @@
 			return FALSE
 	else if (dived || !istype(T, /turf/floor/beach/water))
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the dive storey is checked below
 		if (A.density && storey_of(A) == storey)
 			return FALSE
 	return TRUE

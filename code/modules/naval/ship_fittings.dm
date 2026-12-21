@@ -142,10 +142,10 @@
 		var/turf/tank_turf = draught_turf(D, tank_at[1], tank_at[2])
 		if (!engine_turf || !tank_turf)
 			continue
-		var/obj/structure/engine/internal/E = locate() in engine_turf
+		var/obj/structure/engine/internal/E = locate() in engine_turf // any storey: her engine may sit in the hold
 		if (!E || E.fueltank)
 			continue
-		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in tank_turf)
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in tank_turf) // any storey: her tank may sit in the hold
 			if (K.anchored)
 				continue
 			E.fueltank = K

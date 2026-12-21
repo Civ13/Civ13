@@ -104,10 +104,10 @@
 		for (var/obj/structure/vehicleparts/axis/ship/submarine/S in sea_dived_hulls)
 			if (!QDELETED(S) && S.storey_dived() && S.dive_storey == storey && get_dist(S.boat_turf(), T) <= 1)
 				return list(S, T)
-		for (var/obj/structure/submersible/P in T)
+		for (var/obj/structure/submersible/P in T) // any storey: the target storey is checked below
 			if (P.submerged() && P.storey_fitting == storey)
 				return list(P, T)
-		for (var/mob/living/simple_animal/sea/A in T)
+		for (var/mob/living/simple_animal/sea/A in T) // any storey: the target storey is checked below
 			if (A.stat != DEAD && storey_of(A) == storey)
 				return list(A, T)
 		if (!sea_storey_is_water(T, storey))

@@ -173,7 +173,7 @@
 	var/storey = B.dive_storey
 	if (!sea_storey_is_water(T, storey) || sea_frame_sub_at(T) || sea_dived_holds_storey(T, storey))
 		return null
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the dive storey is checked below
 		if (A.density && storey_of(A) == storey)
 			return null
 	return T

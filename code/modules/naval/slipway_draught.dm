@@ -598,7 +598,7 @@
 	var/list/helms = P.draught.helms()
 	var/list/xy = splittext(helms[1], ",")
 	var/turf/helm_at = draught_turf(P.draught, text2num(xy[1]), text2num(xy[2]))
-	var/obj/structure/hull_tiller/tiller = locate() in helm_at
+	var/obj/structure/hull_tiller/tiller = locate() in helm_at // any storey: her helm is on her deck, not the slipway
 	if (!tiller || !(helm_at in hull))
 		var/list/helm_cell = P.draught.cell(text2num(xy[1]), text2num(xy[2]))
 		return "Her helm is gone: set her [helm_cell[2] == "O" ? "steering oar" : "tiller"] back on its floor where the sheet shows it."
@@ -648,7 +648,7 @@
 // once the tile is built.
 /// Rebuilds the frame marker and floor state of one berth tile for plan P.
 /obj/structure/slipway/proc/refresh_draught_tile(datum/slipway_design/draught/P, turf/T, key)
-	for (var/obj/structure/slipway_frame/F in T)
+	for (var/obj/structure/slipway_frame/F in T) // any storey: frames are picked by slipway
 		if (F.slipway == src)
 			F.slipway = null
 			frames -= F
