@@ -1,7 +1,7 @@
 // The cartographer's room: the gateway's lobby scene. Lobby players look
-// through a camera into a real room on the gateway map, laid out as Fable drew
-// it (region_gateway_room_set.dm). Four things in it can be clicked: the
-// wall painting opens a closer view, the chart table opens the public World
+// through a camera into a real room on the gateway map, laid out under the
+// set-design rules (region_gateway_room_set.dm). Four things in it can be
+// clicked: the wall painting opens a closer view, the chart table opens the public World
 // Overview, the desk opens the private Characters screen, and the door
 // continues to the player's land. The room panel offers the last three as
 // ordinary buttons. Nothing here claims, wakes or moves a character by
@@ -10,7 +10,7 @@
 
 #define GATEWAY_ROOM_CLICK_DELAY 5
 
-/mob/new_player/var/tmp/image/gateway_room_glow = null // the outline round what the mouse is over
+/mob/new_player/var/tmp/list/gateway_room_glow = null // the outline images round what the mouse is over
 /mob/new_player/var/tmp/image/gateway_room_portrait = null // their own picture over the painting
 /mob/new_player/var/tmp/list/gateway_room_portrait_data = null
 /mob/new_player/var/tmp/gateway_room_watching = FALSE // their camera is on the room
@@ -83,22 +83,35 @@
 	gateway_room_portrait_data = null
 	gateway_room_glow = null
 
-// Fable's soft outline round the chart table, desk, door or painting, hung
-// over the whole room from its bottom-left tile.
+// A soft warm outline round the chart table, desk, door or painting: a copy
+// of each piece under that action's spots, drawn just beneath it with an
+// outline filter, so only the outline shows. Only this player sees it.
 /mob/new_player/proc/gateway_room_highlight(action)
 	if(!client || !gateway_room_watching)
 		return
 	if(gateway_room_glow)
 		client.images -= gateway_room_glow
 		gateway_room_glow = null
-	var/list/states = list("painting" = "hover_painting", "overview" = "hover_atlas", "characters" = "hover_desk", "wake" = "hover_door")
-	var/turf/corner = region_gateway_room_corner()
-	if(!action || !states[action] || !corner)
+	if(!action)
 		return
-	gateway_room_glow = image('icons/lobby/gateway_room_wide.dmi', corner, states[action], 19)
-	gateway_room_glow.plane = GAME_PLANE
-	gateway_room_glow.mouse_opacity = 0
-	client.images += gateway_room_glow
+	var/list/glow = list()
+	for(var/obj/effect/gateway_room_spot/S in gateway_room_spots)
+		if(S.action != action || !isturf(S.loc))
+			continue
+		for(var/obj/O in S.loc)
+			if(O == S || O.invisibility || !O.icon || istype(O, /obj/map_metadata))
+				continue
+			var/image/I = image(loc = O)
+			I.appearance = gateway_room_portrait && O == gateway_room_portrait.loc ? gateway_room_portrait.appearance : O.appearance
+			I.override = FALSE
+			I.layer = O.layer - 0.001
+			I.plane = O.plane
+			I.mouse_opacity = 0
+			I.appearance_flags |= KEEP_TOGETHER
+			I.filters = filter(type = "outline", size = 1, color = "#ffde96")
+			glow += I
+	gateway_room_glow = glow
+	client.images += glow
 
 // The room panel: the same three choices as ordinary buttons.
 /proc/region_gateway_room_show(mob/new_player/lobby)

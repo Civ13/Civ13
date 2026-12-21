@@ -1,13 +1,13 @@
 // The cartographer's room as a real room on the gateway map (maps/special/gateway.dmm).
 // Lobby players look into it through a camera (region_gateway_room.dm); nobody
-// walks in it. It is laid out exactly as Fable drew the room in
-// icons/lobby/gateway_room_wide.dmi: the walls, shelves and plants are
-// ordinary sprites, the carpet, chart table, desk and door are cut from that
-// picture, and the torches and candles are real lit lights that never burn
-// down. Map tiles here are counted from the room's bottom-left tile, as in the
-// wide picture (21x15).
+// walks in it. The house follows the video set-design rules (Val, 2026-12-21):
+// a stone study with one door onto a lane, windows east and west, and flame
+// light only. Walls, furniture and the wild growth outside are game sprites on
+// inert props, set in the map; the torches and candles are real lit lights
+// that never burn down. The map is the lobby's widest view, 21x15.
 
 /var/obj/effect/gateway_room_camera/gateway_room_camera = null
+/var/list/gateway_room_spots = null // made by the first spot
 
 // Where the lobby camera looks: the middle tile of the room.
 /obj/effect/gateway_room_camera
@@ -27,12 +27,6 @@
 		gateway_room_camera = null
 	return ..()
 
-/// The room's bottom-left tile, where the full-room hover pictures are hung.
-/proc/region_gateway_room_corner()
-	if(!gateway_room_camera || !isturf(gateway_room_camera.loc))
-		return null
-	return locate(gateway_room_camera.x - 10, gateway_room_camera.y - 7, gateway_room_camera.z)
-
 // Furniture and walls: pictures only. A lobby player's click does nothing
 // (/mob/new_player/ClickOn), and nobody else is ever in the room.
 /obj/structure/gateway_room_prop
@@ -51,18 +45,6 @@
 	// the faint shadow the picture draws under each piece of furniture
 	filters += filter(type = "drop_shadow", x = 1, y = -2, size = 0, color = "#00000046")
 
-/obj/structure/gateway_room_prop/plant
-	name = "potted plant"
-	desc = "A potted plant."
-	icon = 'icons/obj/flora/filled_plantpots.dmi'
-	icon_state = "plant-05h"
-
-/obj/structure/gateway_room_prop/potted_plant
-	name = "potted plant"
-	desc = "A potted plant."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "potted_plant"
-
 /obj/structure/gateway_room_prop/wall
 	name = "stone wall"
 	desc = "A smooth stone wall."
@@ -78,61 +60,6 @@
 	name = "brick wall"
 	desc = "A brick wall."
 	icon_state = "new_brick12"
-
-// A piece of the room cut from Fable's wide picture, drawn from this tile up
-// and to the right. drawn_tiles is x1, y1, x2, y2 in room tiles; drawn_margin
-// adds that many pixels on every side, for a border drawn past the tiles.
-/obj/structure/gateway_room_prop/drawn
-	icon = null
-	icon_state = null
-	layer = TURF_LAYER + 0.2
-	var/list/drawn_tiles = null
-	var/drawn_margin = 0
-
-/obj/structure/gateway_room_prop/drawn/New()
-	..()
-	filters = null
-	icon = region_gateway_room_cut(drawn_tiles, drawn_margin)
-	pixel_x = -drawn_margin
-	pixel_y = -drawn_margin
-
-/obj/structure/gateway_room_prop/drawn/carpet
-	name = "carpet"
-	desc = "A green patterned carpet with a gold binding."
-	density = FALSE
-	layer = TURF_LAYER + 0.05
-	drawn_tiles = list(8, 3, 12, 8)
-	drawn_margin = 2
-
-/obj/structure/gateway_room_prop/drawn/chart_table
-	name = "chart table"
-	desc = "A chart of the known world, under a quill."
-	drawn_tiles = list(10, 9, 15, 11)
-
-/obj/structure/gateway_room_prop/drawn/desk
-	name = "desk"
-	desc = "The cartographer's desk, with shelves and a globe behind it."
-	drawn_tiles = list(4, 6, 6, 8)
-
-/obj/structure/gateway_room_prop/drawn/door
-	name = "door"
-	desc = "A heavy double door."
-	layer = TURF_LAYER + 0.3
-	drawn_tiles = list(9, 0, 11, 1)
-
-/// The part of the wide room picture covering room tiles x1..x2, y1..y2, with margin pixels round it.
-/proc/region_gateway_room_cut(list/tiles, margin)
-	var/static/list/cuts = null
-	if(!islist(tiles) || tiles.len != 4)
-		return null
-	var/key = "[jointext(tiles, ",")]/[margin]"
-	if(!cuts)
-		cuts = list()
-	if(!cuts[key])
-		var/icon/I = icon('icons/lobby/gateway_room_wide.dmi', "lobby")
-		I.Crop(tiles[1] * 32 + 1 - margin, tiles[2] * 32 + 1 - margin, (tiles[3] + 1) * 32 + margin, (tiles[4] + 1) * 32 + margin)
-		cuts[key] = I
-	return cuts[key]
 
 // The volcano on the back wall, hung as an ordinary finished wall canvas
 // would look. Each viewer may see their own character's portrait over it
@@ -195,6 +122,14 @@
 	layer = 20
 	mouse_opacity = 2
 	var/action = ""
+
+/obj/effect/gateway_room_spot/New()
+	..()
+	LAZYADD(gateway_room_spots, src)
+
+/obj/effect/gateway_room_spot/Destroy()
+	LAZYREMOVE(gateway_room_spots, src)
+	return ..()
 
 /obj/effect/gateway_room_spot/Click(location, control, params)
 	var/mob/new_player/lobby = usr

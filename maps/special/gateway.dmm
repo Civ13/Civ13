@@ -1,43 +1,63 @@
-"aa" = (/obj/structure/gateway_room_prop/wall,/obj/map_metadata/gateway,/turf/floor/wood,/area/caribbean/gateway)
-"ab" = (/obj/structure/gateway_room_prop/wall,/turf/floor/wood,/area/caribbean/gateway)
-"ac" = (/turf/floor/wood,/area/caribbean/gateway)
-"ad" = (/obj/structure/gateway_room_prop,/turf/floor/wood,/area/caribbean/gateway)
-"ae" = (/obj/structure/gateway_room_prop/plant{icon_state = "plant-05e"},/turf/floor/wood,/area/caribbean/gateway)
-"af" = (/obj/structure/gateway_room_prop{icon_state = "book-5"},/turf/floor/wood,/area/caribbean/gateway)
-"ag" = (/obj/structure/gateway_room_prop/wall/brick,/turf/floor/wood,/area/caribbean/gateway)
-"ah" = (/obj/structure/gateway_room_prop/potted_plant,/turf/floor/wood,/area/caribbean/gateway)
-"ai" = (/obj/structure/gateway_room_prop{icon_state = "books-4"},/turf/floor/wood,/area/caribbean/gateway)
-"aj" = (/obj/structure/gateway_room_prop{icon_state = "book-3"},/turf/floor/wood,/area/caribbean/gateway)
-"ak" = (/obj/structure/gateway_room_prop/plant,/turf/floor/wood,/area/caribbean/gateway)
-"al" = (/obj/structure/gateway_room_prop/drawn/desk,/obj/effect/gateway_room_spot/characters,/turf/floor/wood,/area/caribbean/gateway)
-"am" = (/obj/effect/gateway_room_spot/characters,/turf/floor/wood,/area/caribbean/gateway)
-"an" = (/obj/item/weapon/flame/candle/eternal{pixel_x = -2; pixel_y = -4},/obj/effect/gateway_room_spot/characters,/turf/floor/wood,/area/caribbean/gateway)
-"ao" = (/obj/structure/gateway_room_prop/drawn/carpet,/turf/floor/wood,/area/caribbean/gateway)
-"ap" = (/obj/structure/gateway_room_prop/wall/brick,/obj/item/flashlight/torch/on/unlimited,/turf/floor/wood,/area/caribbean/gateway)
-"aq" = (/obj/structure/gateway_room_prop/wall,/obj/structure/gateway_room_prop/drawn/door,/obj/effect/gateway_room_spot/wake,/turf/floor/wood,/area/caribbean/gateway)
-"ar" = (/obj/effect/gateway_room_spot/wake,/turf/floor/wood,/area/caribbean/gateway)
-"as" = (/obj/structure/gateway_room_prop/wall,/obj/effect/gateway_room_spot/wake,/turf/floor/wood,/area/caribbean/gateway)
-"at" = (/obj/effect/gateway_room_camera,/turf/floor/wood,/area/caribbean/gateway)
-"au" = (/obj/structure/gateway_room_prop/drawn/chart_table,/obj/effect/gateway_room_spot/overview,/turf/floor/wood,/area/caribbean/gateway)
-"av" = (/obj/effect/gateway_room_spot/overview,/turf/floor/wood,/area/caribbean/gateway)
-"aw" = (/obj/structure/gateway_room_prop/wall/brick,/obj/structure/gateway_room_painting,/obj/effect/gateway_room_spot/painting,/turf/floor/wood,/area/caribbean/gateway)
-"ax" = (/obj/item/weapon/flame/candle/eternal{pixel_x = 3; pixel_y = -3},/obj/effect/gateway_room_spot/overview,/turf/floor/wood,/area/caribbean/gateway)
-"ay" = (/obj/structure/gateway_room_prop/potted_plant{dir = 6},/turf/floor/wood,/area/caribbean/gateway)
+"aA" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/turf/walls.dmi'; icon_state = "new_stonebrick12"; name = "stone wall"; desc = "A wall of dressed stone blocks."},/obj/item/flashlight/torch/on/unlimited,/turf/floor/wood,/area/caribbean/gateway)
+"aB" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/structures.dmi'; icon_state = "wood_table"; name = "table"; desc = "A wooden table."},/obj/effect/gateway_room_spot/overview,/turf/floor/wood,/area/caribbean/gateway)
+"aC" = (/turf/floor/carpet/greencarpet,/area/caribbean/gateway)
+"aD" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/structures.dmi'; icon_state = "wood_table"; name = "table"; desc = "A wooden table."},/obj/structure/gateway_room_prop{icon = 'icons/obj/library.dmi'; icon_state = "scrolls4"; name = "charts"; desc = "Rolled charts of the known lands."; density = 0; layer = 3.1},/obj/effect/gateway_room_spot/overview,/turf/floor/wood,/area/caribbean/gateway)
+"aE" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/bed_chair.dmi'; icon_state = "stool_wood"; name = "stool"; desc = "A wooden stool."; dir = 1},/turf/floor/wood,/area/caribbean/gateway)
+"aF" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/turf/walls.dmi'; icon_state = "new_stonebrick8"; name = "stone wall"; desc = "A wall of dressed stone blocks."},/turf/floor/wood,/area/caribbean/gateway)
+"aG" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/turf/walls.dmi'; icon_state = "new_stonebrick12"; name = "stone wall"; desc = "A wall of dressed stone blocks."},/obj/structure/gateway_room_painting,/obj/effect/gateway_room_spot/painting,/turf/floor/wood,/area/caribbean/gateway)
+"aH" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/structures.dmi'; icon_state = "wood_table"; name = "table"; desc = "A wooden table."},/obj/structure/gateway_room_prop{icon = 'icons/obj/library.dmi'; icon_state = "scroll1"; name = "chart"; desc = "A chart of the known world, held flat for reading."; density = 0; layer = 3.1},/obj/effect/gateway_room_spot/overview,/turf/floor/wood,/area/caribbean/gateway)
+"aI" = (/obj/effect/gateway_room_camera,/turf/floor/carpet/greencarpet,/area/caribbean/gateway)
+"aJ" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/doors/material_doors_leonister.dmi'; icon_state = "wood"; name = "door"; desc = "A plain wooden door."; dir = 2; layer = 2.3},/obj/effect/gateway_room_spot/wake,/turf/floor/wood,/area/caribbean/gateway)
+"aK" = (/turf/floor/plating/cobblestone/vertical,/area/caribbean/gateway)
+"aL" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/turf/walls.dmi'; icon_state = "new_stonebrick4"; name = "stone wall"; desc = "A wall of dressed stone blocks."},/turf/floor/wood,/area/caribbean/gateway)
+"aM" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/structures.dmi'; icon_state = "wood_table"; name = "table"; desc = "A wooden table."},/obj/item/weapon/flame/candle/eternal{pixel_y = 6},/obj/effect/gateway_room_spot/overview,/turf/floor/wood,/area/caribbean/gateway)
+"aN" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/ausflora.dmi'; icon_state = "flower2"; name = "flowers"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
+"aO" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/structures.dmi'; icon_state = "wood_table"; name = "table"; desc = "A wooden table."},/obj/structure/gateway_room_prop{icon = 'icons/obj/structures.dmi'; icon_state = "globe"; name = "globe"; desc = "A globe of the world."; pixel_y = 6; density = 0; layer = 3.1},/turf/floor/wood,/area/caribbean/gateway)
+"aP" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/filled_plantpots.dmi'; icon_state = "plant-05e"; name = "potted plant"; desc = "A potted plant."},/turf/floor/wood,/area/caribbean/gateway)
+"aQ" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/turf/walls.dmi'; icon_state = "new_stonebrick10"; name = "stone wall"; desc = "A wall of dressed stone blocks."},/turf/floor/wood,/area/caribbean/gateway)
+"aR" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/turf/walls.dmi'; icon_state = "new_stonebrick9"; name = "stone wall"; desc = "A wall of dressed stone blocks."},/turf/floor/wood,/area/caribbean/gateway)
+"aS" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/ausflora.dmi'; icon_state = "flower1"; name = "flowers"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
+"aa" = (/turf/floor/grass,/area/caribbean/gateway)
+"ab" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/wild.dmi'; icon_state = "tall_grass_9"; name = "tall grass"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
+"ac" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/wild.dmi'; icon_state = "tall_grass_1"; name = "tall grass"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
+"ad" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/wild.dmi'; icon_state = "tall_grass_7"; name = "tall grass"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
+"ae" = (/turf/floor/plating/cobblestone,/area/caribbean/gateway)
+"af" = (/obj/map_metadata/gateway,/turf/floor/plating/cobblestone,/area/caribbean/gateway)
+"ag" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/ausflora.dmi'; icon_state = "flower4"; name = "flowers"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
+"ah" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/wild.dmi'; icon_state = "tall_grass_6"; name = "tall grass"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
+"ai" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/wild.dmi'; icon_state = "tall_grass_8"; name = "tall grass"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
+"aj" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/ausflora.dmi'; icon_state = "flower5"; name = "flowers"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
+"ak" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/turf/walls.dmi'; icon_state = "new_stonebrick6"; name = "stone wall"; desc = "A wall of dressed stone blocks."},/turf/floor/wood,/area/caribbean/gateway)
+"al" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/turf/walls.dmi'; icon_state = "new_stonebrick3"; name = "stone wall"; desc = "A wall of dressed stone blocks."},/turf/floor/wood,/area/caribbean/gateway)
+"am" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/obj/windows_joined.dmi'; icon_state = "new_stonebrick_window3"; name = "window"; desc = "A glazed window in the stone wall."},/turf/floor/wood,/area/caribbean/gateway)
+"an" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/turf/walls.dmi'; icon_state = "new_stonebrick5"; name = "stone wall"; desc = "A wall of dressed stone blocks."},/turf/floor/wood,/area/caribbean/gateway)
+"ao" = (/obj/structure/gateway_room_prop/wall{icon = 'icons/turf/walls.dmi'; icon_state = "new_stonebrick12"; name = "stone wall"; desc = "A wall of dressed stone blocks."},/turf/floor/wood,/area/caribbean/gateway)
+"ap" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/library.dmi'; icon_state = "book-5"; name = "bookcase"; desc = "Shelves of charts and travellers' journals."},/turf/floor/wood,/area/caribbean/gateway)
+"aq" = (/turf/floor/wood,/area/caribbean/gateway)
+"ar" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/library.dmi'; icon_state = "book-3"; name = "bookcase"; desc = "Shelves of charts and travellers' journals."},/turf/floor/wood,/area/caribbean/gateway)
+"as" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/library.dmi'; icon_state = "book-0"; name = "bookcase"; desc = "Shelves of charts and travellers' journals."},/turf/floor/wood,/area/caribbean/gateway)
+"at" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/wild.dmi'; icon_state = "tall_grass_3"; name = "tall grass"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
+"au" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/library.dmi'; icon_state = "books-4"; name = "bookcase"; desc = "Shelves of charts and travellers' journals."},/turf/floor/wood,/area/caribbean/gateway)
+"av" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/structures.dmi'; icon_state = "good_desk"; name = "desk"; desc = "The cartographer's writing desk."},/obj/structure/gateway_room_prop{icon = 'icons/obj/library.dmi'; icon_state = "book1"; name = "journal"; desc = "A thick travel journal."; density = 0; layer = 3.1},/obj/effect/gateway_room_spot/characters,/turf/floor/wood,/area/caribbean/gateway)
+"aw" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/bed_chair.dmi'; icon_state = "chair"; name = "chair"; desc = "A wooden chair."; dir = 1},/turf/floor/wood,/area/caribbean/gateway)
+"ax" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/structures.dmi'; icon_state = "good_desk"; name = "desk"; desc = "The cartographer's writing desk."},/obj/item/weapon/flame/candle/eternal{pixel_y = 6},/obj/effect/gateway_room_spot/characters,/turf/floor/wood,/area/caribbean/gateway)
+"ay" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/filled_plantpots.dmi'; icon_state = "plant-05h"; name = "potted plant"; desc = "A potted plant."},/turf/floor/wood,/area/caribbean/gateway)
+"az" = (/obj/structure/gateway_room_prop{icon = 'icons/obj/flora/wild.dmi'; icon_state = "tall_grass_4"; name = "tall grass"; density = 0; layer = 3.2},/turf/floor/grass,/area/caribbean/gateway)
 
 (1,1,1) = {"
-ababababababababababababababababababababab
-abagagagagagagagapagawagapagagagagagagagab
-abafaiajaiafajahajaiacafajadaiafayafaiajab
-abacacacacacacacacacavavavavavaxacacacacab
-abacacacacacacacacacavavavavavavacacacacab
-abacacacacacacacacacauavavavavavacacacakab
-abaeacacamamamacacacacacacacacacajacacacab
-abacacacamamanacacacatacacacacacafacacacab
-abacacacalamamacacacacacacacacacacacacacab
-abadacacacacacacacacacacacacacacayacacacab
-abacacacakacacacacacacacacacacacacacacaiab
-abacacacacacacacaoacacacacacacacaeacacacab
-abacacacaiacacacacacacacacacacacacacacacab
-abacahacadacacacacarararacacacajafacayacab
-aaababababababababaqasasababababababababab
+aaaaaaaaabacabazaaadaaacaaaaaaaaazaaaaaiaa
+aaaaakaoaoaoaoaoaAaoaGaoaAaoaoaoaoaoaQaaat
+aaaaalapauarasapaqaqaqaqaqauarasapaualaaaz
+aaaaalaqaqaqaqaqaqaqaqaqaqaqaqaqaqaqaladaa
+aaaaalaqaqaqaqaqaBaDaHaBaMaqaqaqaqaPalaaab
+aaagalaqaqaqaqaqaqaEaqaEaqaqaqaqaOaqalabah
+aaacamaqavaxaqaqaqaqaqaqaqaqaqaqaqaqamaaaa
+abahalaqawaqaqaqaCaCaIaCaCaqaqaqaqaqalagaa
+aaaialaqaqaqaqaqaCaCaCaCaCaqaqaqaqaualadaa
+aaaaalaraqaqaqaqaCaCaCaCaCaqaqaqaqapalabaa
+acaaalasaqayaqaqaqaqaqaqaqaqaqayaqasalaSaa
+adajanaoaoaoaoaoaoaFaJaLaoaoaoaoaoaoaRaaat
+aaabadataaaaaaaaababaKadaaaaaNaNaaabaaaaat
+aeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeae
+afaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeae
 "}

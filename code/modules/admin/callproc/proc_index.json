@@ -21203,8 +21203,6 @@
 ":region_event_send_home_panel": ["mob/requester", "Lets requester pick connected players and send them home from an event region."],
 ":region_event_send_panel": ["mob/requester", "Walks requester through choosing an event region and which players to send there."],
 ":region_gateway_region_kind": ["id", "Returns the kind of region id in this group, this world's own included, or null."],
-":region_gateway_room_corner": ["", "The room's bottom-left tile, where the full-room hover pictures are hung."],
-":region_gateway_room_cut": ["list/tiles, margin", "The part of the wide room picture covering room tiles x1..x2, y1..y2, with margin pixels round it."],
 ":region_look_around": ["", "Returns this region's default Look Around name and text as list(name, text), or null."],
 ":region_travel_device_types": ["", "Returns device key -> artificial organ type for every device that travels."],
 ":region_travel_fitted_clean": ["list/F", "Returns F with every entry this world does not know dropped."],

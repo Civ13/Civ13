@@ -16,10 +16,10 @@ DME = (ROOT / "civ13.dme").read_text()
 NEW_PLAYER = (ROOT / "code/game/mob/new_player/new_player.dm").read_text()
 SET = (PERSISTENCE / "region_gateway_room_set.dm").read_text()
 MAP = (ROOT / "maps/special/gateway.dmm").read_text()
-# Hotspots in the wide picture's tiles from its bottom-left (the 15-tile
-# picture's tiles plus 3), as drawn by tests/sprites/gateway_room.
-SPOTS = {"painting": (10, 13, 10, 13), "overview": (10, 9, 15, 11), "characters": (4, 6, 6, 8),
-         "wake": (9, 0, 11, 1)}
+# Hotspots in map tiles from the room's bottom-left (21x15): the painting on
+# the back wall, the chart table, the desk and the front door.
+SPOTS = {"painting": (10, 13, 10, 13), "overview": (8, 10, 12, 10), "characters": (4, 8, 5, 8),
+         "wake": (10, 3, 10, 3)}
 REST = (PERSISTENCE / "character_rest.dm").read_text()
 BED = (PERSISTENCE / "bed_return.dm").read_text()
 HELPERS = (ROOT / "code/game/mob/living/carbon/human/human_helpers.dm").read_text()
@@ -80,21 +80,31 @@ class CartographersRoom(unittest.TestCase):
         self.assertEqual([(10, 7)], [pos for pos, tile in grid.items() if "/obj/effect/gateway_room_camera" in tile])
         self.assertEqual([(10, 13)], [pos for pos, tile in grid.items() if "/obj/structure/gateway_room_painting" in tile])
         self.assertTrue(all(tile.endswith("/area/caribbean/gateway") for tile in grid.values()))
-        # The camera looks 6 tiles up for the painting and hangs the hover pictures from the corner.
+        # The camera looks 6 tiles up for the painting.
         self.assertIn("locate(middle.x, middle.y + 6, middle.z)", proc(ROOM, "/mob/new_player/proc/gateway_room_show()"))
-        self.assertIn("gateway_room_camera.x - 10, gateway_room_camera.y - 7", proc(SET, "/proc/region_gateway_room_corner()"))
 
-    def test_drawn_pieces_and_lights_match_the_picture(self):
+    def test_spots_sit_on_their_furniture_and_lights_are_lit(self):
         grid = self.map_grid()
-        for piece, rect in (("carpet", (8, 3, 12, 8)), ("chart_table", (10, 9, 15, 11)), ("desk", (4, 6, 6, 8)),
-                            ("door", (9, 0, 11, 1))):
-            block = SET.split(f"/obj/structure/gateway_room_prop/drawn/{piece}\n", 1)[1].split("\n\n", 1)[0]
-            self.assertIn("drawn_tiles = list(%d, %d, %d, %d)" % rect, block)
-            self.assertEqual([rect[:2]], [pos for pos, tile in grid.items() if f"/drawn/{piece}" in tile])
+        for action, (x1, y1, x2, y2) in SPOTS.items():
+            want = {"painting": "/obj/structure/gateway_room_painting", "overview": "wood_table",
+                    "characters": "good_desk", "wake": "icon_state = \"wood\""}[action]
+            for x in range(x1, x2 + 1):
+                for y in range(y1, y2 + 1):
+                    self.assertIn(want, grid[(x, y)], (action, x, y))
         torches = sorted(pos for pos, tile in grid.items() if "/obj/item/flashlight/torch/on/unlimited" in tile)
         self.assertEqual([(8, 13), (12, 13)], torches)
         candles = sorted(pos for pos, tile in grid.items() if "/obj/item/weapon/flame/candle/eternal" in tile)
-        self.assertEqual([(6, 7), (15, 11)], candles)
+        self.assertEqual([(5, 8), (12, 10)], candles)
+        # One plain door in the south wall, onto the path to the lane.
+        self.assertIn("/turf/floor/plating/cobblestone", grid[(10, 2)])
+        self.assertEqual(1, sum("material_doors_leonister" in tile for tile in grid.values()))
+
+    def test_highlight_is_private_and_outlines_the_spot_furniture(self):
+        glow = proc(ROOM, "/mob/new_player/proc/gateway_room_highlight(")
+        self.assertIn("for(var/obj/effect/gateway_room_spot/S in gateway_room_spots)", glow)
+        self.assertIn('filter(type = "outline"', glow)
+        self.assertIn("client.images += glow", glow)
+        self.assertIn("LAZYADD(gateway_room_spots, src)", proc(SET, "/obj/effect/gateway_room_spot/New()"))
 
     def test_lights_never_burn_down(self):
         self.assertIn("unlimited = TRUE", (ROOT / "code/modules/1713/lantern.dm").read_text().split(
