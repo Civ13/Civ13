@@ -245,6 +245,15 @@ var/sub_storeys_runtime_error = FALSE
 	L.pressure_mapped_at = -1
 	sub_storeys_check(!sunken_hull_pressure_sheltered(down_mid, 1) && sunken_hull_pressure_breath(down_mid, FALSE, 0), "an open deckhead floods her upper deck, but not her deck under the shut scuttle")
 	corner.overhead_sealed = TRUE
+	// Something set up on her upper deck while dived is drawn on that deck, not her main deck.
+	aloft_mark(up_crew, L.craft)
+	aloft_mark(deck_crew, L.craft)
+	var/obj/structure/hull_bulkhead/built_up = new(locate(4, 5, 3))
+	built_up.storey_fitting_from_builder(up_crew)
+	sub_storeys_check(built_up.storey_fitting == 1 && sea_dived_rel_storey(built_up) == 1 && !sea_dived_view_hidden(up_crew, down_mid, 2)[built_up] && sea_dived_view_hidden(deck_crew, down_mid, 2)[built_up], "set up on her upper deck while dived, it shows on that deck ([built_up.storey_fitting], [sea_dived_rel_storey(built_up)])")
+	qdel(built_up)
+	deck_crew.aloft_in = null
+	up_crew.aloft_in = null
 	up_crew.loft_floor = null
 	qdel(up_crew)
 	qdel(deck_crew)
