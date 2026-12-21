@@ -171,6 +171,8 @@
 	if (dir != want)
 		camera_align_let_go(mob)
 		dir = want
+	// Shadows lie on the map, not the screen: a turned view is sent them turned with it (1713/sun_shadows.dm).
+	sun_shadow_turn_update()
 	// After the new rotation: the map turns about where the rider is drawn on the screen as it now stands.
 	sea_map_turn_update()
 
