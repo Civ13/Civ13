@@ -239,17 +239,24 @@ public static class Program {
     }
 
     // Returns the started DreamSeeker; the caller disposes it.
-    public static Process StartNativeGame(VerifiedGameServer verified, string byond, IByondDesktop desktop, TextWriter output, string? ticket = null) {
+    public static Process StartNativeGame(VerifiedGameServer verified, string byond, IByondDesktop desktop, TextWriter output, string? ticket = null) =>
+        StartNativeGame(verified, byond, desktop, output, out _, ticket);
+
+    // presence: the session to ask where the player is, when the world answers such asks.
+    public static Process StartNativeGame(VerifiedGameServer verified, string byond, IByondDesktop desktop, TextWriter output,
+        out GamePresence.Session? presence, string? ticket = null) {
         var server = verified.Status;
         output.WriteLine($"Connecting to {server.Name} using BYOND {RequiredByond().Version} on port {server.Port}" +
             (ticket == null ? "." : ", signed in with Discord."));
         var voiceExe = OperatingSystem.IsWindows() ? VoiceChat.Installed() : null;
         var voiceKey = voiceExe == null ? null : VoiceChat.NewKey();
         var midiKey = MidiKeyboard.InputCount() > 0 ? MidiKeyboard.NewKey() : null;
+        var presenceKey = server.Presence ? GamePresence.NewKey() : null;
+        presence = presenceKey == null ? null : new GamePresence.Session(System.Net.IPAddress.Parse(verified.Endpoint.Validate(server.Host)), server.Port, presenceKey);
         Process game;
         try {
             game = Process.Start(ServerCatalog.NativeStart(verified, byond, RequiredByond(),
-                path => OperatingSystem.IsWindows() && desktop.Matches(path, RequiredByond()), ticket: ticket, voiceKey: voiceKey, midiKey: midiKey))
+                path => OperatingSystem.IsWindows() && desktop.Matches(path, RequiredByond()), ticket: ticket, voiceKey: voiceKey, midiKey: midiKey, presenceKey: presenceKey))
                 ?? throw new IOException("BYOND client did not start.");
         } catch (System.ComponentModel.Win32Exception e) {
             throw new IOException("BYOND client could not start.", e);

@@ -65,6 +65,8 @@
 	//.["revision_date"] = GLOB.revdata.date
 	// Whether the BYOND hub lists this world right now (hub.dm, configuration.dm).
 	.["hub"] = world.visibility ? 1 : 0
+	// The launcher may ask where its player is (launcher_presence.dm).
+	.["launcher_presence"] = 1
 
 	//var/list/adm = get_admin_counts()
 	//var/list/presentmins = adm["present"]

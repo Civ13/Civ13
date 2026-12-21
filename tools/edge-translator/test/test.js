@@ -4,7 +4,7 @@
 const assert = require('assert');
 const http = require('http');
 const { detect } = require('../detect');
-const { createService, PAGE } = require('../edge_translator');
+const { createService, launchWithRetry, PAGE } = require('../edge_translator');
 const vm = require('vm');
 
 const cases = [
@@ -95,5 +95,16 @@ function post(port, body) {
   click();
   await new Promise(r => setTimeout(r, 10));
   assert.deepStrictEqual(JSON.parse(JSON.stringify(await win.translateWith('es', 'en', 'hola'))), { text: 'EN:hola' }, 'made again');
+  // An Edge start that dies (Edge swapping in an update) is tried again.
+  let starts = 0;
+  const logged = [];
+  const flaky = async () => { if (++starts < 3) throw new Error('Target page, context or browser has been closed\nBrowser logs:'); return 'context'; };
+  assert.strictEqual(await launchWithRetry(flaky, 3, 1, m => logged.push(m)), 'context');
+  assert.strictEqual(starts, 3);
+  assert.strictEqual(logged.length, 2);
+  assert.ok(!logged[0].includes('Browser logs'), 'only the first line is logged');
+  starts = 0;
+  await assert.rejects(launchWithRetry(async () => { starts++; throw new Error('no Edge'); }, 2, 1, () => {}), /no Edge/);
+  assert.strictEqual(starts, 2, 'gives up after the last attempt');
   console.log('edge translator: all checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

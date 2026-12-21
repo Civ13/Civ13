@@ -108,7 +108,7 @@
 	if(!url)
 		return FALSE
 	C.next_region_go = world.time + (5 SECONDS)
-	C << link(url)
+	C << link(launcher_presence_link(C, url, shard_group.gate))
 	return TRUE
 
 // Requested only as a UI hint. Never pass a slot, owner key, or route on a
@@ -117,7 +117,7 @@
 	var/address = region_gateway_roster_address()
 	if(!accolade_client_ckey(C) || !address || character_lobby_departure_refusal(C))
 		return FALSE
-	C << link("byond://[address]?character_lobby=1")
+	C << link(launcher_presence_link(C, "byond://[address]?character_lobby=1", shard_group.gate))
 	return TRUE
 
 /proc/region_gateway_roster_enabled(client/C)

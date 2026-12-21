@@ -104,6 +104,7 @@
 	var/abandon_allowed = TRUE
 	var/ooc_allowed = TRUE
 	var/looc_allowed = TRUE
+	var/tooc_allowed = TRUE // Team OOC (team_ooc.dm)
 	var/dooc_allowed = TRUE
 	var/dsay_allowed = TRUE
 
@@ -434,6 +435,7 @@
 				if ("disable_ooc")
 					config.ooc_allowed = FALSE
 					config.looc_allowed = FALSE
+					config.tooc_allowed = FALSE
 
 				if ("disable_entry")
 					GLOB.enter_allowed = FALSE

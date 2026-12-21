@@ -149,6 +149,12 @@ var/list/_client_preferences_by_type
 	enabled_description = "Show"
 	disabled_description = "Hide"
 
+/datum/client_preference/show_tooc
+	description ="Team OOC chat"
+	key = "CHAT_TOOC"
+	enabled_description = "Show"
+	disabled_description = "Hide"
+
 /datum/client_preference/show_dsay
 	description ="Dead chat"
 	key = "CHAT_DEAD"

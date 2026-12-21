@@ -265,6 +265,11 @@ var/world_topic_spam_protect_time = world.timeofday
 	if (findtext(T, "civ13_voice_state=") && length(T) <= 128)
 		return voice_chat.handle_topic(params2list(T), addr)
 
+	// Launcher Discord presence asks, with their own limiter
+	// (code/modules/launcher_presence/launcher_presence.dm).
+	if (findtext(T, "civ13_presence=") && length(T) <= 128)
+		return launcher_presence().handle_topic(params2list(T))
+
 	var/list/filtering_whitelist = config.topic_filtering_whitelist
 	var/host = splittext_char(addr, ":")
 	if(!(host[1] in filtering_whitelist)) // Supports the configured positional host list and associative keys.
@@ -721,6 +726,8 @@ var/global/persistence_reboot_due = FALSE
 					discord_lobby_show(lsender, ltext)
 			fdel(L)
 			to_chat(L, "")
+
+		team_ooc_poll_discord()
 
 		var/G = file("SQL/discord2admin.txt")
 		if (fexists(G))

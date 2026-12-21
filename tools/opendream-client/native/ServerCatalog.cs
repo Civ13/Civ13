@@ -40,7 +40,7 @@ public static class ServerCatalog {
 
     public static ProcessStartInfo NativeStart(VerifiedGameServer verified, string bin,
         ByondRequirement requirement, Func<string, bool> matchesClient, DateTimeOffset? now = null, string? ticket = null,
-        string? voiceKey = null, string? midiKey = null) {
+        string? voiceKey = null, string? midiKey = null, string? presenceKey = null) {
         var server = verified.Status;
         server.Target.Validate();
         requirement.Validate();
@@ -61,10 +61,13 @@ public static class ServerCatalog {
         if (voiceKey != null && !VoiceChat.ValidKey(voiceKey)) throw new IOException("Voice key is malformed.");
         // An optional MIDI keyboard key: random per join, shared only with that world.
         if (midiKey != null && !MidiKeyboard.ValidKey(midiKey)) throw new IOException("MIDI key is malformed.");
+        // An optional presence key: random per join, carried by the game from region to region.
+        if (presenceKey != null && !GamePresence.ValidKey(presenceKey)) throw new IOException("Presence key is malformed.");
         var query = new List<string>();
         if (ticket != null) query.Add("civ13_ticket=" + ticket);
         if (voiceKey != null) query.Add("civ13_voice=" + voiceKey);
         if (midiKey != null) query.Add("civ13_midi=" + midiKey);
+        if (presenceKey != null) query.Add("civ13_presence=" + presenceKey);
         start.ArgumentList.Add($"byond://{address}:{server.Port}" + (query.Count == 0 ? "" : "?" + string.Join("&", query)));
         return start;
     }

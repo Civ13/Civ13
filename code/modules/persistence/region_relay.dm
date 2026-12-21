@@ -122,11 +122,11 @@
 // Sleeps (the relay and, with wake, the doorman are asked). TRUE when linked.
 /datum/shard_group/proc/send_player(client/C, id, wake = TRUE, expected_slot = 0)
 	var/url = prepare_player_link(C, id, wake, expected_slot)
-	return open_player_link(C, url)
+	return open_player_link(C, url, id)
 
-/datum/shard_group/proc/open_player_link(client/C, url)
+/datum/shard_group/proc/open_player_link(client/C, url, id = null)
 	if(!C || !url) return FALSE
-	C << link(url)
+	C << link(launcher_presence_link(C, url, id))
 	return TRUE
 
 // Resolve the route before an event return changes the character waiting at home.
