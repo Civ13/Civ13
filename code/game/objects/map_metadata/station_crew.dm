@@ -71,14 +71,14 @@
 // ---------------------------------------------------------------- Extended
 
 // The Extended station: the same station with no antagonists and no end. A
-// scheduled shuttle docks every half hour and takes away anyone leaving, and
-// posts are hired by department heads (the Head of Personnel, then the
+// station shuttle comes and goes every few minutes and takes away anyone
+// still aboard when it leaves, and posts are hired by department heads (the Head of Personnel, then the
 // Captain, for departments without one aboard). Selected by name
 // (station_extended, a copy of the station map with this metadata).
 /obj/map_metadata/station_crew/extended
 	ID = MAP_STATION_EXTENDED
 	title = "Extended Station"
-	description = "Live and work aboard a space station with no shift end and no traitors: get hired into a department, keep the station running, and leave on the scheduled shuttle when you are done."
+	description = "Live and work aboard a space station with no shift end and no traitors: get hired into a department, keep the station running, and leave on the station shuttle when you are done."
 	gamemode = "Extended Station"
 	battle_name = "Extended Station"
 
@@ -119,6 +119,7 @@
 	H.equip_to_slot_or_del(new /obj/item/weapon/storage/backpack/satchel(H), slot_back)
 	give_random_name(H)
 	join_roster(H)
+	station_shift_arrival_note(H) // station_shift.dm
 	H.setStat("crafting", STAT_NORMAL)
 	H.setStat("medical", STAT_NORMAL)
 	H.setStat("pistol", STAT_NORMAL)

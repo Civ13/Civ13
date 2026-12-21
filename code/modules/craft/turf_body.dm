@@ -109,13 +109,17 @@
 /datum/craft_body/turfs/proc/tile_refusal(turf/D)
 	return blocker(D)
 
+/// Returns TRUE when M rides with the hull and counts as in her way. A hull on one storey of a storey map leaves the other storeys' things alone.
+/datum/craft_body/turfs/proc/takes_along(atom/movable/M)
+	return TRUE
+
 // What stands in a tile that is not open space, as a reason, or null.
 /// Returns the reason something at D blocks the hull, or null when nothing does.
 /datum/craft_body/turfs/proc/blocker(turf/D)
 	if (open_turf && D.type != open_turf)
 		return "[D.name] in the way at [D.x],[D.y]"
 	for (var/atom/movable/M in D)
-		if (M.loc != D || istype(M, /atom/movable/lighting_overlay) || istype(M, /atom/movable/lighting_fullbright) || isobserver(M))
+		if (M.loc != D || istype(M, /atom/movable/lighting_overlay) || istype(M, /atom/movable/lighting_fullbright) || isobserver(M) || !takes_along(M))
 			continue
 		if (istype(M, /obj/structure/strait_boom) && !M.density) // a lowered or broken boom (naval/strait_boom.dm)
 			continue
@@ -197,7 +201,7 @@
 			facings += S.dir
 			var/list/riders = list()
 			for (var/atom/movable/M in S)
-				if (M.loc != S || QDELETED(M) || !M.craft_cargo())
+				if (M.loc != S || QDELETED(M) || !M.craft_cargo() || !takes_along(M))
 					continue
 				riders += M
 			cargo += list(riders)
