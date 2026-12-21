@@ -21652,6 +21652,7 @@
 ":sea_dived_blocks": ["turf/T, atom/movable/mover", "Returns TRUE when mover may not come onto water tile T: the deck of a dived submarine lies under it, and mover swims at her depth or over her."],
 ":sea_dived_carrier": ["C", "Returns TRUE when carrier C is a submarine dived on the water storeys (not an airship or aircraft)."],
 ":sea_dived_draw": ["atom/movable/M", "Draws M, aboard a dived submarine, at the hide level of her storey."],
+":sea_dived_floor_hidden": ["mob/viewer, turf/centre, radius", "Returns, as an assoc list (turf = TRUE), the tiles of the dived submarine viewer is aboard within radius of centre, whose ground they should not see."],
 ":sea_dived_hidden": ["atom/movable/M", "Returns TRUE when M is aboard a submarine dived on the water storeys."],
 ":sea_dived_hide_level": ["C", "Returns the hide level what is aboard submarine C is drawn at: her storey's."],
 ":sea_dived_holds_other": ["turf/T, storey, own", "Returns TRUE when another dived submarine fills storey on T."],

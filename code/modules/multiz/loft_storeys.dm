@@ -835,7 +835,9 @@ var/global/list/loft_treads = null
 		loft_under_key = dived_key
 		loft_under_keyed_at = world.time
 		var/reach = max(round(view_size[1] / 2), round(view_size[2] / 2)) + 1
-		loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, sea_dived_view_hidden(src, at, reach))
+		var/list/dived_hidden = sea_dived_view_hidden(src, at, reach)
+		dived_hidden |= sea_dived_floor_hidden(src, at, reach)
+		loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, dived_hidden)
 		// A ladder on the one tile, under their own deck; none on the main deck.
 		var/rel = sea_dived_rel_storey(src)
 		storey_ladder_images = storey_ladder_images_apply(client, storey_ladder_images, rel ? storey_view_far_ladders(at, rel, reach) : list())

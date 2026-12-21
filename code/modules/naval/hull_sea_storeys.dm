@@ -174,6 +174,20 @@ var/global/list/sea_dived_hulls
 				continue
 		.[A] = TRUE
 
+// Under way she is drawn up to half a tile off her own tiles (vehicle_offset_hull.dm),
+// and sight is worked out for the ground and for the deck on it apart, so at
+// the edge of their sight her crew saw the sea's surface where her deck was
+// not shown. The ground under her is drawn as nothing to them.
+/// Returns, as an assoc list (turf = TRUE), the tiles of the dived submarine viewer is aboard within radius of centre, whose ground they should not see.
+/proc/sea_dived_floor_hidden(mob/viewer, turf/centre, radius)
+	. = list()
+	var/datum/craft/K = viewer ? viewer.aloft_in : null
+	if (!istype(K) || !K.body || !centre || !K.sea_dived())
+		return
+	for (var/turf/T in K.body.cells())
+		if (T.z == centre.z && abs(T.x - centre.x) <= radius && abs(T.y - centre.y) <= radius)
+			.[T] = TRUE
+
 /// Keeps what is aboard her drawn at her storey, and lets off what is no longer on her deck.
 /datum/craft/proc/sea_dived_redraw()
 	if (!aloft_aboard)
@@ -187,6 +201,10 @@ var/global/list/sea_dived_hulls
 			sea_dived_draw(M)
 		else
 			aloft_unmark(M)
+	// Her crew's sight goes with her at once, not at their next Life tick.
+	for (var/mob/living/human/H in aloft_aboard)
+		if (H.client)
+			H.loft_under_sight_update()
 
 // ---- Going down and coming up ----
 

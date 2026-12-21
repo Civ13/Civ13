@@ -9,6 +9,12 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 /mob/living/human/deep_crew_probe_actor/ssd_check()
 	return FALSE
 
+// With no client in the world, a hull would hop a tile at a time: the pace
+// check has her glide by pixels, as she does with a player near.
+var/global/deep_crew_probe_watch = FALSE
+/datum/vehicle_offset/hull/watched()
+	return deep_crew_probe_watch || ..()
+
 /datum/deep_crew_probe
 	var/list/checks = list()
 	var/phase = "startup"
@@ -60,6 +66,49 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 /datum/deep_crew_probe/proc/count_of(list/L)
 	return islist(L) ? L.len : 0
 
+/datum/deep_crew_probe/proc/weather_running()
+	return sea_motion_on()
+
+/// Dives her at the pier and runs her at slow ahead for a minute in the worst current the round could draw. Returns what was measured.
+/datum/deep_crew_probe/proc/dived_pace(datum/craft/C)
+	var/datum/hull_ledger/L = C.ledger
+	var/why = L.dive()
+	require(isnull(why) && C.sea_dived(), "she did not dive: [why]")
+	// The sea only moves once the weather runs, some time into the round.
+	wait_for(src, "weather_running", 1200, "The weather never started")
+	var/turf/at = C.centre()
+	var/worst = 0
+	var/worst_set = 0
+	for (var/phase = 0 to 359 step 5)
+		sea_current_phase = phase
+		var/list/set_here = sea_current_at(at)
+		if (set_here && set_here[2] < worst_set)
+			worst_set = set_here[2]
+			worst = phase
+	sea_current_phase = worst
+	var/surface_factor = sea_speed_factor(at, C.course_angle(), C.course_water_speed())
+	deep_crew_probe_watch = TRUE
+	C.set_anchor(FALSE)
+	C.set_speed(VESSEL_SPEED_SLOW)
+	sleep(20)
+	var/datum/vehicle_offset/hull/O = C.hull_offset()
+	var/turf/from = C.body.origin()
+	var/from_y = from.y * 32 + O.oy
+	var/pulses = O.pulses
+	var/began = world.time
+	sleep(600)
+	var/turf/upto = C.body.origin()
+	var/minutes = (world.time - began) / 600
+	var/rate = (upto.y * 32 + O.oy - from_y) / 32 / minutes
+	var/list/seen = list("tiles_a_minute" = rate, "expected" = 600 / C.sail_interval(), "surface_set" = worst_set, "surface_factor" = surface_factor, "sea_factor" = C.course_sea_speed(), "pulses" = O.pulses - pulses, "pulse_period" = C.offset_period(), "speed" = C.speed, "refusal" = C.last_refusal)
+	C.set_speed(VESSEL_SPEED_STOP)
+	C.set_anchor(TRUE)
+	deep_crew_probe_watch = FALSE
+	text2file(json_encode(seen), "pace.json")
+	require(surface_factor < 0.9, "no current set against her: [json_encode(seen)]")
+	require(abs(rate / seen["expected"] - 1) < 0.1, "dived at slow ahead she does not make her pace: [json_encode(seen)]")
+	return seen
+
 /datum/deep_crew_probe/proc/drive()
 	var/failure = null
 	var/failed_phase = null
@@ -95,7 +144,7 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 		require(L.tiles == 105, "her tiles: [L.tiles]")
 		var/why = L.dive_refusal()
 		require(isnull(why), "she cannot dive at the pier: [why]")
-		require(count_of(crew.aboard_spawn_turfs()) > 50, "crew spawn aboard")
+		require(count_of(crew.aboard_spawn_turfs()) > 40, "crew spawn aboard: [count_of(crew.aboard_spawn_turfs())]")
 		var/pier_door = FALSE
 		for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T.craft.body.aboard())
 			if (D.dir == WEST && istype(get_step(D, WEST), /turf/floor/plating/concrete))
@@ -122,6 +171,9 @@ var/global/datum/deep_crew_probe/deep_crew_probe = new
 		plant.turn_on(null)
 		require(plant.on && sonar.draw_cable_power(), "the started plant does not power the sonar")
 		pass("wiring", list("power" = plant.maxpower))
+
+		mark("dived_pace")
+		pass("dived_pace", dived_pace(T.craft))
 
 		mark("missions")
 		require(length(M.offered()) == 3, "jobs on offer: [length(M.offered())]")

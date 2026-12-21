@@ -93,11 +93,12 @@
 		return blanks
 	if (!blanks)
 		blanks = list()
-	for (var/atom/movable/A in blanks)
+	// Things, and the tiles under a dived submarine (naval/hull_sea_storeys.dm).
+	for (var/atom/A in blanks)
 		if (QDELETED(A) || !hidden[A])
 			C.images -= blanks[A]
 			blanks -= A
-	for (var/atom/movable/A in hidden)
+	for (var/atom/A in hidden)
 		if (blanks[A])
 			continue
 		var/image/blank = loft_sight_blank(A)
