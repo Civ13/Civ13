@@ -733,6 +733,8 @@ var/list/vehicle_offset_probe_receipt = list()
 	qdel(W)
 	vehicle_offset_probe_assert(!vehicle_offset_riders.len || !(locate(/obj/structure/vehicle_offset_probe_deck) in vehicle_offset_riders), "riders_cleared_on_destroy")
 
+	vehicle_offset_probe_whole_tiles()
+
 	// Phase 2 (vehicle_offset_frame.dm): a frame car in gear rolls by pixels,
 	// everything aboard on one offset, coasts square out of gear, squares
 	// before a turn and stops flush and square before a wall.
@@ -1384,6 +1386,41 @@ var/list/vehicle_offset_probe_receipt = list()
 		H.carry(new /obj/structure/vehicle_offset_probe_crate(locate(1 + (i % 40), 30 + round(i / 400), 1)))
 	vehicle_offset_probe_assert(H.carried.len == 1000, "hull_load")
 	vehicle_offset_probe_receipt["hull_1000_ms_per_pulse"] = vehicle_offset_probe_time(H, 2000)
+
+// Things that move a whole tile at a time on a deck under way: they stand square on her, not up to half a tile beside their tile.
+/proc/vehicle_offset_probe_whole_tiles()
+	var/datum/vehicle_offset/D = new(null)
+	for (var/dx = 0 to 2)
+		D.carry(new /obj/structure/vehicle_offset_probe_deck(locate(30 + dx, 14, 1)), TRUE)
+	var/mob/living/human/vehicle_offset_probe_rider/passenger = new(locate(31, 14, 1))
+	passenger.human_subtile_enabled = TRUE
+	var/obj/structure/bed/chair/seat = new(locate(31, 14, 1))
+	var/obj/structure/closet/crate/crate = new(locate(30, 14, 1))
+	var/mob/living/human/vehicle_offset_probe_rider/upstairs = new(locate(30, 14, 1))
+	for (var/atom/movable/A in list(passenger, seat, crate, upstairs))
+		D.carry(A)
+	D.speed_x = 4
+	D.pulse()
+	D.pulse()
+	D.pulse()
+	// Walked part way over the tile, then sat down on it.
+	passenger.step_x += 6
+	D.pulse()
+	var/sat = seat.buckle_mob(passenger)
+	// Dragged a tile along the deck.
+	crate.forceMove(locate(31, 14, 1))
+	crate.step_x = 0
+	// A step up on her loft.
+	upstairs.loft_glide_to(locate(31, 14, 1), 0)
+	D.speed_x = 0
+	D.pulse()
+	vehicle_offset_probe_assert(D.ox, "whole_tiles_deck_moved ([D.ox])")
+	vehicle_offset_probe_assert(sat && passenger.step_x == D.ox && crate.step_x == D.ox && upstairs.step_x == D.ox, "whole_tile_moves_stand_square (deck [D.ox], seat [seat.step_x], sitter [passenger.step_x], crate [crate.step_x], upstairs [upstairs.step_x])")
+	D.snap()
+	vehicle_offset_probe_assert(!passenger.step_x && !crate.step_x && !upstairs.step_x, "whole_tile_moves_end_square")
+	for (var/atom/movable/A in D.carried.Copy())
+		qdel(A)
+	qdel(D)
 
 /world/New()
 	OpenPort("none")
