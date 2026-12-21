@@ -229,9 +229,15 @@ var/crew_runtime_error = FALSE
 	M.missions += third
 	crew_probe_check(isnull(M.take_mission(cull, north)) && isnull(M.take_mission(survey, north)), "the crew takes a cull and a survey")
 	crew_probe_check(findtext(M.take_mission(third, north), "already has"), "but not a third job at once")
-	var/mob/living/simple_animal/sea/predator/great/P = cull.thing
-	crew_probe_check(istype(P) && P.stat != DEAD && storey_of(P) == cull.storey && storey_of(P) < 0, "the great predator waits in the water at its depth ([P ? storey_of(P) : "none"])")
-	P.death()
+	// The quarry is a great hunter or, with the hunters let out, a leech nest.
+	var/atom/movable/quarry = cull.thing
+	var/mob/living/simple_animal/sea/predator/great/P = quarry
+	var/obj/structure/sea_leech_nest/nest = quarry
+	crew_probe_check((istype(P) && P.stat != DEAD && storey_of(quarry) == cull.storey || istype(nest)) && storey_of(quarry) < 0, "the cull quarry waits in the water at its depth ([quarry ? "[quarry.type] [storey_of(quarry)]" : "none"])")
+	if (istype(P))
+		P.death()
+	else if (quarry)
+		qdel(quarry)
 	M.mission_tick()
 	crew_probe_check(crew.missions_done == 3, "killed, the cull is done")
 	M.sonar_pinged(sonar)
@@ -262,8 +268,12 @@ var/crew_runtime_error = FALSE
 		var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/rim = null
 		var/rim_bay = 0
 		for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/W in salvager.craft.body.aboard())
+			var/on_rim = FALSE
+			for (var/d in cardinal)
+				if (!SL.bay_cell_index(get_step(W, d)))
+					on_rim = TRUE
 			var/b = SL.bay_at_or_beside(get_turf(W))
-			if (b && (!rim_bay || SL.bay_size[b] < SL.bay_size[rim_bay]))
+			if (on_rim && b && (!rim_bay || SL.bay_size[b] < SL.bay_size[rim_bay]))
 				rim = W
 				rim_bay = b
 		if (rim)
