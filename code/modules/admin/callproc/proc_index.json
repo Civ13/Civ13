@@ -1574,6 +1574,7 @@
 "/datum/craft_body/turfs:ready_refusal": ["", "Returns the reason the hull cannot move now, or null when it is ready."],
 "/datum/craft_body/turfs:set_offsets": ["list/new_offsets", "Sets the hull's cell offsets and rebuilds the offset index."],
 "/datum/craft_body/turfs:shift": ["x, y, level", "Moves the hull to x, y, level. Returns TRUE on success and sets last_refusal otherwise."],
+"/datum/craft_body/turfs:takes_along": ["atom/movable/M", "Returns TRUE when M rides with the hull and counts as in her way. A hull on one storey of a storey map leaves the other storeys' things alone."],
 "/datum/craft_body/turfs:tile_refusal": ["turf/D", "Returns the reason turf D blocks the hull, or null when the tile is clear."],
 "/datum/craft_body:aboard": ["", "Returns the things on the body's cells that move with it."],
 "/datum/craft_body:beam_tiles": ["", "Returns the body's width in tiles."],
