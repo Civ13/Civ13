@@ -136,6 +136,14 @@ Officers here are members with the treasury, land register or hall and fixtures 
 
 Posts and orders put up since your last look are marked **New**. The board remembers each player house's visit separately.
 
+### Stockpiles and hauling
+
+The leader, or an officer with treasury, land register or hall and fixtures power, can use **Stockpiles** on the **IC** tab to mark a rectangular stockpile up to 10 by 10 tiles. Stand where its south-west corner should be, pick a goods kind and size, and name it. A faction can have up to 20 stockpiles, and stockpiles cannot overlap. Floor tiles show a tint for the stockpile's goods kind. The **Stockpiles** verb shows what is inside each stockpile and what loose goods are outside stockpiles on your level.
+
+An officer can choose **Post hauling orders** from **Stockpiles** or at the work board. A stockpile gets an unpaid hauling order when at least five matching loose units lie on the board's level and no open hauling order already names it. Hauling orders share the board's eight-order limit and never reserve coins.
+
+The work board also has an **Offline work** section. The leader or an officer with works, treasury or land register power can pause all offline faction work orders or let a member house rest while its player is away. A member can choose whether their own house rests. These controls apply only to **Complete Work Orders**. Personal study, flint and workshop jobs keep their own rules.
+
 ### Credit before coin
 
 A town with no coin can still pay for work. When a treasurer posts a work order, they can choose **Credit (tally sticks)** as the payment. A credit order sets nothing aside and needs no strongbox. Each delivery earns a notched **tally stick** for the pay, and the board keeps the other half in its credit book.

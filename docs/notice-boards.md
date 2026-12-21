@@ -6,7 +6,9 @@ A faction's work board (`faction_work_orders.dm`) is the town's front door. Code
 
 - **Start Here** (faction work boards only): the leader and office holders, where the nearest designated recruitment station stands and its policy, then the notes officers pinned here.
 - **Notices**: every other pinned post. Officers can mark a notice members only. Outsiders see "Sealed notice for members of ..." and cannot read or take it down.
-- **Work orders**: anyone standing at the board can read the open orders. Only members deliver and are paid.
+- **Work orders**: anyone standing at the board can read the open orders. Only members deliver and are paid. Unpaid hauling orders also appear here.
+- **Stockpiles**: faction members can see marked stockpiles at the board; officers can post hauling orders.
+- **Offline work**: members can see whether the faction paused offline work orders and whether each house rests while away. Officers and each house's own member can change the house's setting.
 
 Officers are members with the faction's works, treasury or registry power (the leader has all of them). Only they pin to Start Here, mark notices, or take down a Start Here note. The glass cover and lock still apply to everyone.
 

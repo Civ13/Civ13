@@ -78,6 +78,8 @@
 	bill_normalize()
 	papers_normalize()
 	treaty_normalize()
+	stockpile_normalize()
+	faction_labour_normalize()
 
 // The faction's roster with idle accounts removed.
 /// Returns the faction's roster after dropping malformed or long idle entries.
@@ -189,3 +191,5 @@
 	bill_rename(old_name, new_name)
 	papers_rename(old_name, new_name)
 	treaty_rename(old_name, new_name)
+	faction_stockpile_rename(old_name, new_name)
+	faction_labour_rename(old_name, new_name)

@@ -57,6 +57,35 @@ station to conduct the research after collecting goods from the board.
 Terrain, fixed stations, character knowledge and legacy research points have
 no inventory delivery. Optional bench boosts lack a required material bill.
 
+## Stockpiles and hauling
+
+A faction leader or an officer with works, treasury or registry power can
+mark out rectangular stockpiles from the **Stockpiles** IC verb. Stand on the
+south-west tile, choose the goods kind and dimensions up to 10 by 10, and name
+the stockpile. A faction can keep up to 20 stockpiles. Floor tiles show a tint
+for the stockpile's goods kind, and stockpiles cannot overlap.
+
+Stockpiles count items lying on their tiles and up to one level inside items or
+structures there. **Stockpiles** shows each stockpile's counts and the loose
+goods outside stockpiles on the current level. Loose hauling goods exclude fixed
+or special items, tables, and anything already inside a stockpile.
+
+An officer with works, treasury or registry power can post unpaid hauling
+orders from the verb or the board's **Post hauling orders** button. A stockpile
+gets an order only when at least five matching loose units lie on the board's
+level and no open hauling order already names it. Hauling orders share the
+board's eight-order limit and never reserve coins. Marked hauling goods still
+count as goods for paid orders if someone brings them to the board.
+
+## Offline work controls
+
+Members at a faction work board can see its **Offline work** section. The
+leader or an officer can pause all offline faction work orders, or allow a
+member house to rest while away. A house's own member can also choose whether
+their house rests. These controls apply to **Complete Work Orders** only.
+Personal study, flint and workshop jobs keep their own rules. Paused work waits
+until the faction or house allows it again.
+
 ## Complete Work Orders
 
 On an opted-in persistent world, open **Characters** and choose
@@ -80,7 +109,9 @@ felled log per plank trip and can reuse the blade for later commissions.
 Spare logs and bark stay at the work sites.
 
 Feasible urgent orders take priority, followed by the amount already held
-and travel effort. The worker keeps checking for new orders during its
+and travel effort. When no paid order is feasible, the worker carries loose
+hauling goods to a named stockpile, sets them down, and reports the units to
+the hauling order. The worker keeps checking for new orders during its
 two-minute assignment and waits before retrying a full, empty, or out-of-sight
 board. Low health, hunger, thirst, or a blocked route pauses work. Equip a
 backpack with room for the worker to put away its pay and free a hand for
@@ -92,7 +123,9 @@ Any goods it cannot accept stay with the worker.
 Use `work_orders_read(H)` on a physical noticeboard after the character
 reaches it. Unauthorized reads return null, while an empty list means the
 board has no open work. Each row is a detached list with `id`, `item`,
-`remaining`, `pay`, `coin`, and `urgent`. A job may choose from this
+`remaining`, `pay`, `coin`, `urgent`, `kind`, and `stockpile`. Hauling rows
+use `kind = "haul"`, `coin = "haul"`, `pay = 0`, and the target stockpile's
+name. A job may choose from this
 snapshot and then collect or craft through its ordinary authorized actions.
 
 After returning to the board, call `work_orders_deliver(H, id, held_item)`.

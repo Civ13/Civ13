@@ -57,6 +57,21 @@ var/global/character_slots_max = 3
 	return
 /obj/map_metadata/proc/treaty_rename(old_name, new_name)
 	return
+/obj/map_metadata/proc/stockpile_normalize()
+	return FALSE
+/obj/map_metadata/proc/faction_labour_normalize()
+	return FALSE
+/obj/map_metadata/proc/faction_stockpile_rename(old_name, new_name)
+	return
+/obj/map_metadata/proc/faction_labour_rename(old_name, new_name)
+	return
+/obj/map_metadata/proc/faction_work_board(faction)
+	return null
+/obj/structure/noticeboard
+	var/work_order_faction = ""
+/obj/structure/noticeboard/proc/work_orders_register()
+	return
+#define QDELETED(X) (!(X))
 /proc/sanitize(input, max_length = 1024, encode = TRUE)
 	if (!input)
 		return

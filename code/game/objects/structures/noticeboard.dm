@@ -228,7 +228,7 @@
 		..()
 
 /obj/structure/noticeboard/ui_actions(ui_key)
-	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect", "credit_price", "credit_redeem", "landmark_walk")
+	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect", "work_haul_post", "labour_toggle", "labour_house", "credit_price", "credit_redeem", "landmark_walk")
 
 /obj/structure/noticeboard/ui_action_fields(ui_key, action)
 	if (action == "work_post" || action == "work_research_post")
@@ -269,6 +269,57 @@
 			return TRUE
 		if ("work_designate")
 			succeeded = work_orders_designate(H)
+		if ("work_haul_post")
+			if (!istype(H) || !work_orders_member(H))
+				to_chat(user, SPAN_WARNING("Only faction members at the work board can post hauling orders."))
+				return TRUE
+			var/refusal = work_orders_post_hauling_refusal(H)
+			if (refusal)
+				to_chat(user, SPAN_WARNING(refusal))
+				return TRUE
+			var/posted = work_orders_post_hauling(H)
+			if (posted)
+				to_chat(H, SPAN_NOTICE("You post hauling orders on the work board: [posted] posted."))
+				noticeboard_refresh()
+			else
+				to_chat(H, SPAN_NOTICE("Nothing loose needs hauling, or every stockpile already has an open hauling order or the board is full."))
+			return TRUE
+		if ("labour_toggle")
+			if (!istype(H) || !work_orders_member(H))
+				to_chat(user, SPAN_WARNING("Only faction members at the work board can change offline work."))
+				return TRUE
+			if (!map.faction_stockpile_manager(H))
+				to_chat(user, SPAN_WARNING("Only the faction leader or an officer with works, treasury or registry power can change offline work."))
+				return TRUE
+			if (persistence_admission_blocked())
+				to_chat(user, SPAN_WARNING("This land is saving or closing. Try again later."))
+				return TRUE
+			var/now = !map.faction_labour_enabled(work_order_faction)
+			if (map.faction_labour_set_enabled(work_order_faction, now))
+				to_chat(H, SPAN_NOTICE(now ? "Offline faction work orders are allowed again." : "Offline faction work orders are paused."))
+				noticeboard_refresh()
+			return TRUE
+		if ("labour_house")
+			if (!istype(H) || !work_orders_member(H))
+				to_chat(user, SPAN_WARNING("Only faction members at the work board can change offline work."))
+				return TRUE
+			var/list/rows = map.faction_labour_member_rows(work_order_faction)
+			var/index = text2num("[params["value"]]")
+			if (!isnum(index) || index != round(index) || index < 1 || index > rows.len)
+				return TRUE
+			var/list/row = rows[index]
+			var/house = row["house"]
+			if (!map.faction_labour_can_manage_house(H, work_order_faction, house))
+				to_chat(H, SPAN_WARNING("Only the faction leader, an officer, or the house itself at the board can change that house's offline work."))
+				return TRUE
+			if (persistence_admission_blocked())
+				to_chat(H, SPAN_WARNING("This land is saving or closing. Try again later."))
+				return TRUE
+			var/rest = !row["resting"]
+			if (map.faction_labour_set_house_rest(work_order_faction, house, rest))
+				to_chat(H, SPAN_NOTICE(rest ? "[row["name"]] rests from faction work orders while away." : "[row["name"]] works faction orders while away."))
+				noticeboard_refresh()
+			return TRUE
 		if ("work_post", "work_research_post")
 			var/commodity = params["commodity"]
 			if (action == "work_research_post" && work_orders_officer(H))

@@ -23,12 +23,7 @@
 
 /// Returns the shown name of a work order row from work_orders_public().
 /proc/noticeboard_order_label(list/row)
-	var/list/labels = faction_work_commodities()
-	var/label = labels[row["item"]]
-	if (!label)
-		var/datum/research_work_good/good = faction_research_order_good(row["item"])
-		label = good?.label || "Unavailable research good"
-	return "#[row["id"]] [label][row["urgent"] ? " (Urgent)" : ""]"
+	return faction_work_order_name(row)
 
 // Members get the working section from faction_work_orders.dm, with one line
 // naming the orders posted since their last visit. Anyone else at the board
@@ -50,7 +45,8 @@
 	var/list/items = list()
 	for (var/list/row in orders)
 		var/fresh = noticeboard_is_new(row["posted_tick"], since) ? "New - " : ""
-		items += list(panel_item("[fresh][noticeboard_order_label(row)]", "[row["remaining"]] wanted, [faction_work_pay_text(row)]"))
+		var/detail = row["kind"] == "haul" ? "[row["remaining"]] units left, [faction_work_pay_text(row)]" : "[row["remaining"]] wanted, [faction_work_pay_text(row)]"
+		items += list(panel_item("[fresh][noticeboard_order_label(row)]", detail))
 	var/list/notes = list("Only members of [work_order_faction] deliver these and are paid. See Start Here to join.")
 	return panel_section("[work_order_faction] work orders", notes = notes, items = items, empty = "There are no open work orders.")
 
@@ -124,6 +120,51 @@
 		return null
 	return panel_section("Around town", notes = list("Named places near this board, counted from where it stands."), items = places)
 
+/// Returns the Stockpiles section for faction members at this board.
+/obj/structure/noticeboard/proc/noticeboard_stock_section(mob/user)
+	var/mob/living/human/H = user
+	if (!work_order_faction || !istype(H) || !noticeboard_member(H) || !map)
+		return null
+	map.faction_stockpiles_ensure_drawn(work_order_faction)
+	var/list/records = map.faction_stockpile_records(work_order_faction)
+	var/manager = map.faction_stockpile_manager(H)
+	if (!records.len && !manager)
+		return null
+	var/list/items = list()
+	for (var/datum/faction_stockpile/S in records)
+		var/width = S.x2 - S.x1 + 1
+		var/height = S.y2 - S.y1 + 1
+		items += list(panel_item(S.name, "[faction_stockpile_kind_label(S.kind)] stockpile, [width]x[height] at ([S.x1], [S.y1]): [faction_stockpile_count_text(S.count())]"))
+	var/list/buttons
+	if (manager)
+		buttons = list(panel_button("Post hauling orders", "work_haul_post"))
+	return panel_section("Stockpiles", notes = list("Stockpiles are marked on the floor. Use the Stockpiles verb to see loose goods and mark out or remove a stockpile."), items = items, buttons = buttons, empty = "No stockpiles are marked out yet.")
+
+/// Returns the Offline work section for faction members at this board.
+/obj/structure/noticeboard/proc/noticeboard_labour_section(mob/user)
+	var/mob/living/human/H = user
+	if (!work_order_faction || !istype(H) || !noticeboard_member(H) || !map)
+		return null
+	var/enabled = map.faction_labour_enabled(work_order_faction)
+	var/manager = map.faction_stockpile_manager(H)
+	var/own_house = faction_house_key(H)
+	var/list/rows = map.faction_labour_member_rows(work_order_faction)
+	var/list/items = list()
+	for (var/i = 1 to rows.len)
+		var/list/row = rows[i]
+		var/list/buttons
+		if (manager || (own_house && faction_house_same(own_house, row["house"])))
+			buttons = list(panel_button(row["resting"] ? "Allow work" : "Rest", "labour_house", i))
+		items += list(panel_item(row["name"], row["resting"] ? "Rests while away." : "Works faction orders while away.", buttons))
+	var/list/buttons
+	if (manager)
+		buttons = list(panel_button(enabled ? "Pause offline work" : "Allow offline work", "labour_toggle"))
+	var/list/notes = list(enabled ? "Offline faction work orders are running." : "Offline faction work orders are paused.")
+	if (own_house)
+		notes += map.faction_labour_house_resting(work_order_faction, own_house) ? "Your house rests while away." : "Your house works faction orders while away."
+	notes += "Personal study and workshop jobs are not affected."
+	return panel_section("Offline work", notes = notes, items = items, buttons = buttons, empty = "Your faction has no member houses on its roster.")
+
 /// Returns the panel sections of the notice board window as user sees it.
 /obj/structure/noticeboard/proc/noticeboard_sections(mob/user)
 	var/can_handle = noticeboard_can_handle(user)
@@ -159,6 +200,12 @@
 	var/list/work = noticeboard_work_section(user, since)
 	if (work)
 		sections += list(work)
+	var/list/stock = noticeboard_stock_section(user)
+	if (stock)
+		sections += list(stock)
+	var/list/labour = noticeboard_labour_section(user)
+	if (labour)
+		sections += list(labour)
 	var/list/credit = noticeboard_credit_section(user)
 	if (credit)
 		sections += list(credit)

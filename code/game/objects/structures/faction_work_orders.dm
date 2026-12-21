@@ -24,6 +24,8 @@ var/global/list/faction_work_boards
 	var/remaining
 	var/unit_pay
 	var/urgent = FALSE
+	var/order_kind = "delivery" // delivery (paid) or haul (unpaid stockpile work)
+	var/stockpile_name
 	var/poster_owner // the posting character's owner key, for the "order filled" Discord notice
 	var/poster_name
 
@@ -76,6 +78,29 @@ var/global/list/faction_work_boards
 			return good ? good.units(I) : 0
 	var/obj/item/stack/S = I
 	return isnum(S.amount) && S.amount == round(S.amount) && S.amount > 0 ? S.amount : 0
+
+/// Returns TRUE when O is an unpaid hauling order to a stockpile.
+/proc/faction_work_order_is_haul(obj/item/faction_work_order/O)
+	return istype(O) && !QDELETED(O) && O.order_kind == "haul"
+
+/// Returns the shown title of a work order row from work_orders_read().
+/proc/faction_work_order_name(list/row)
+	if (!islist(row))
+		return "Work order"
+	if (row["kind"] == "haul")
+		var/kind = row["item"]
+		var/what = kind == "anything" ? "goods" : kind
+		return "#[row["id"]] Haul [what] to the [row["stockpile"]] stockpile"
+	var/list/labels = faction_work_commodities()
+	var/label = labels[row["item"]]
+	if (!label)
+		var/datum/research_work_good/good = faction_research_order_good(row["item"])
+		label = good?.label || "Unavailable research good"
+	return "#[row["id"]] [label][row["urgent"] ? " (Urgent)" : ""]"
+
+/// Returns the row kind stored on an order packet.
+/proc/faction_work_order_kind(obj/item/faction_work_order/O)
+	return faction_work_order_is_haul(O) ? "haul" : "delivery"
 
 /proc/faction_work_board(faction)
 	if (!length(faction))
@@ -149,7 +174,7 @@ var/global/list/faction_work_boards
 	var/list/rows = list()
 	for (var/obj/item/faction_work_order/O in contents)
 		if (O.order_id > 0 && O.remaining > 0 && !QDELETED(O))
-			rows += list(list("id" = O.order_id, "item" = O.commodity, "remaining" = O.remaining, "pay" = O.unit_pay, "coin" = O.denomination, "urgent" = O.urgent))
+			rows += list(list("id" = O.order_id, "item" = O.commodity, "remaining" = O.remaining, "pay" = O.unit_pay, "coin" = O.denomination, "urgent" = O.urgent, "kind" = faction_work_order_kind(O), "stockpile" = O.stockpile_name))
 	return rows
 
 // Within one denomination there is no conversion or rounding. Callers plan
@@ -248,6 +273,7 @@ var/global/list/faction_work_boards
 	O.remaining = quantity
 	O.unit_pay = pay
 	O.urgent = !!urgent
+	O.order_kind = "delivery"
 	O.posted_tick = noticeboard_tick() // notice_board_sections.dm
 	O.poster_owner = H.persistence_owner_ckey
 	O.poster_name = H.real_name
@@ -256,15 +282,26 @@ var/global/list/faction_work_boards
 	return TRUE
 
 /obj/structure/noticeboard/proc/work_orders_cancel(mob/living/human/H, id, remote = FALSE)
-	if (work_order_busy || persistence_admission_blocked() || !(remote ? work_orders_remote_officer(H) : work_orders_officer(H)))
+	if (work_order_busy || persistence_admission_blocked())
 		return FALSE
 	var/obj/item/faction_work_order/O = work_order_find(id)
-	if (O && faction_work_pays_credit(O.denomination))
+	if (!O)
+		return FALSE
+	if (faction_work_order_is_haul(O))
+		if (!(remote ? work_orders_remote_officer(H) : noticeboard_officer(H)))
+			return FALSE
+		var/haul_name = O.stockpile_name
+		qdel(O) // hauling orders never reserved coins
+		map.treasury_log(work_order_faction, "[H.real_name] cancelled hauling order #[id] for the [haul_name] stockpile.")
+		return TRUE
+	if (!(remote ? work_orders_remote_officer(H) : work_orders_officer(H)))
+		return FALSE
+	if (faction_work_pays_credit(O.denomination))
 		qdel(O) // nothing was reserved, so nothing goes back
 		map.treasury_log(work_order_faction, "[H.real_name] cancelled credit work order #[id].")
 		return TRUE
 	var/obj/structure/closet/crate/faction_strongbox/B = work_orders_treasury()
-	if (!O || !B)
+	if (!B)
 		return FALSE
 	var/list/reserve = faction_work_coin_plan(O, O.denomination, O.remaining * O.unit_pay)
 	if (!reserve)
@@ -314,7 +351,7 @@ var/global/list/faction_work_boards
 	if (work_order_busy || persistence_admission_blocked() || !work_orders_member(H) || QDELETED(I) || I.loc != H || !H.item_is_in_hands(I) || !work_order_delivery_space())
 		return 0
 	var/obj/item/faction_work_order/O = work_order_find(id)
-	if (!O)
+	if (!O || faction_work_order_is_haul(O))
 		return 0
 	var/held = faction_work_item_units(I, O.commodity)
 	var/count = min(held, O.remaining)
@@ -378,8 +415,113 @@ var/global/list/faction_work_boards
 		return FALSE
 	return FALSE
 
-/// Returns the shown pay of an order row: coin by its metal, credit in tally sticks.
+/// Returns why hauling orders cannot be posted now, or null when they can.
+/obj/structure/noticeboard/proc/work_orders_post_hauling_refusal(mob/living/human/H, remote = FALSE)
+	if (work_order_busy)
+		return "The board is busy with another order. Try again in a moment."
+	if (persistence_admission_blocked())
+		return "This land is saving or closing. Try again later."
+	var/allowed = remote ? work_orders_remote_officer(H) : noticeboard_officer(H)
+	if (!allowed)
+		return "Only the faction leader or an officer with works, treasury or registry power can post hauling orders."
+	if (!length(work_order_faction))
+		return "This is not a faction work board."
+	return null
+
+/// Returns the open hauling order for stockpile_name on this board, or null.
+/obj/structure/noticeboard/proc/work_orders_haul_order_for(stockpile_name)
+	for (var/obj/item/faction_work_order/O in contents)
+		if (!QDELETED(O) && O.remaining > 0 && faction_work_order_is_haul(O) && O.stockpile_name == stockpile_name)
+			return O
+	return null
+
+/// Posts unpaid hauling orders for this faction's stockpiles on the board's level. Returns how many were posted.
+/obj/structure/noticeboard/proc/work_orders_post_hauling(mob/living/human/H, remote = FALSE)
+	if (work_orders_post_hauling_refusal(H, remote))
+		return 0
+	if (!isturf(loc) || !map)
+		return 0
+	map.faction_stockpiles_ensure_drawn(work_order_faction)
+	var/list/loose = map.faction_stockpile_loose_goods(work_order_faction, loc.z)
+	if (!length(loose))
+		return 0
+	var/list/stockpiles = map.faction_stockpile_records(work_order_faction)
+	var/orders = 0
+	for (var/obj/item/faction_work_order/O in contents)
+		if (!QDELETED(O))
+			orders++
+	var/posted = 0
+	for (var/datum/faction_stockpile/S in stockpiles)
+		if (S.z != loc.z || work_orders_haul_order_for(S.name))
+			continue
+		var/amount = 0
+		if (S.kind == "anything")
+			for (var/kind in loose)
+				amount += loose[kind]
+		else
+			amount = loose[S.kind] || 0
+		if (amount < faction_stockpile_haul_minimum())
+			continue
+		if (orders >= WORK_ORDER_LIMIT)
+			break
+		work_order_busy = TRUE
+		var/obj/item/faction_work_order/O = new(src)
+		O.order_id = ++work_order_serial
+		O.order_kind = "haul"
+		O.commodity = S.kind
+		O.denomination = "haul"
+		O.remaining = amount
+		O.unit_pay = 0
+		O.urgent = FALSE
+		O.stockpile_name = S.name
+		O.posted_tick = noticeboard_tick()
+		O.poster_owner = H.persistence_owner_ckey
+		O.poster_name = H.real_name
+		work_order_busy = FALSE
+		orders++
+		posted++
+		map.treasury_log(work_order_faction, "[H.real_name] posted hauling order #[O.order_id] for the [S.name] stockpile.")
+		if (S.kind == "anything")
+			loose = list()
+		else
+			loose -= S.kind
+	return posted
+
+/// Records goods set down in a stockpile against its open hauling order. Returns units counted.
+/obj/structure/noticeboard/proc/work_orders_haul_deliver(mob/living/human/H, obj/item/I, stockpile_name)
+	if (persistence_admission_blocked() || !istype(H) || QDELETED(H) || H.stat == DEAD || !istext(stockpile_name) || !length(work_order_faction) || H.civilization != work_order_faction || !(work_order_faction in map?.custom_civs))
+		return 0
+	if (!istype(I) || QDELETED(I) || !isturf(I.loc) || faction_stockpile_item_blocked(I))
+		return 0
+	var/datum/faction_stockpile/S = map.faction_stockpile_named(work_order_faction, stockpile_name)
+	if (!S || !S.contains(I.loc) || !S.takes(I))
+		return 0
+	var/obj/item/faction_work_order/O = work_orders_haul_order_for(stockpile_name)
+	if (!O)
+		return 0
+	var/units = min(faction_stockpile_item_units(I), O.remaining)
+	if (units < 1)
+		return 0
+	O.remaining -= units
+	if (O.remaining <= 0)
+		var/id = O.order_id
+		discord_notice_order_filled(O, work_order_faction) // discord_notices.dm
+		qdel(O)
+		map.treasury_log(work_order_faction, "[H.real_name] finished hauling order #[id] for the [stockpile_name] stockpile.")
+	return units
+
+/// Cancels open hauling orders for a removed stockpile.
+/obj/structure/noticeboard/proc/work_orders_cancel_haul_stockpile(stockpile_name)
+	if (!istext(stockpile_name))
+		return
+	for (var/obj/item/faction_work_order/O in contents.Copy())
+		if (!QDELETED(O) && faction_work_order_is_haul(O) && O.stockpile_name == stockpile_name)
+			qdel(O)
+
+/// Returns the shown pay of an order row: coin by its metal, credit in tally sticks, or unpaid hauling.
 /proc/faction_work_pay_text(list/row)
+	if (row["kind"] == "haul" || row["coin"] == "haul")
+		return "unpaid hauling"
 	if (faction_work_pays_credit(row["coin"]))
 		return "[row["pay"]] credit(s) per unit, paid in tally sticks"
 	return "[row["pay"]] [row["coin"]] coin(s) per unit"
@@ -391,19 +533,20 @@ var/global/list/faction_work_boards
 	if (!islist(orders))
 		return null
 	var/manager = work_orders_officer(H)
+	var/haul_manager = map.faction_stockpile_manager(H)
 	var/list/labels = faction_work_commodities()
 	var/list/items = list()
 	for (var/list/row in orders)
 		var/id = row["id"]
-		var/list/buttons = list(panel_button("Deliver held goods", "work_deliver", id))
-		if (manager)
-			buttons += list(panel_button("Cancel and refund", "work_cancel", id))
-		var/label = labels[row["item"]]
-		if (!label)
-			var/datum/research_work_good/good = faction_research_order_good(row["item"])
-			label = good?.label || "Unavailable research good"
-		var/title = "#[id] [label][row["urgent"] ? " (Urgent)" : ""]"
-		items += list(panel_item(title, "[row["remaining"]] wanted, [faction_work_pay_text(row)]", buttons))
+		var/haul = row["kind"] == "haul"
+		var/list/buttons = list()
+		if (!haul)
+			buttons += list(panel_button("Deliver held goods", "work_deliver", id))
+		if (manager || (haul && haul_manager))
+			buttons += list(panel_button(haul ? "Cancel" : "Cancel and refund", "work_cancel", id))
+		var/title = faction_work_order_name(row)
+		var/detail = haul ? "[row["remaining"]] units left, [faction_work_pay_text(row)]" : "[row["remaining"]] wanted, [faction_work_pay_text(row)]"
+		items += list(panel_item(title, detail, buttons))
 	var/list/forms
 	var/list/controls
 	if (manager)

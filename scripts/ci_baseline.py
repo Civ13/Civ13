@@ -3785,6 +3785,14 @@ SUITES = {
             'code/game/mob/groups/factions.dm', 'code/game/mob/living/carbon/give.dm',
             'code/game/mob/groups/faction_creation.dm', 'code/game/mob/groups/colony_charter.dm',
             'code/game/mob/groups/faction_start.dm', 'code/modules/research_tree/research_faction.dm', 'civ13.dme')},
+    # Stockpile zones, hauling work orders and offline faction work controls.
+    'faction_stockpiles': {'files': ('tests/faction_stockpiles/test_source.py',),
+        'paths': ('tests/faction_stockpiles/', 'code/game/mob/groups/faction_stockpiles.dm',
+            'code/modules/agent_control/inactive_faction_orders.dm'),
+        'shared_paths': ('code/game/mob/groups/faction_roster.dm', 'code/game/objects/structures/faction_work_orders.dm',
+            'code/game/objects/structures/noticeboard.dm', 'code/game/objects/structures/notice_board_sections_view.dm',
+            'code/modules/agent_control/inactive_slot_jobs.dm', 'code/modules/accolades/character_slots.dm',
+            'code/modules/webhooks/discord_notices.dm', 'code/modules/agent_control/agent_discord_bridge.dm', 'civ13.dme')},
     # Admin > Houses: staff view and moves of player houses (native probe tests/house_staff/probe.dm).
     'house_staff': {'files': ('tests/house_staff/test_source.py',),
         'paths': ('tests/house_staff/', 'code/modules/admin/house_staff.dm', 'code/modules/admin/house_staff_view.dm'),

@@ -5,12 +5,17 @@
 #define FACTION_WORK_RETRY (5 SECONDS)
 #define FACTION_WORK_NODES 96
 #define FACTION_WORK_VIEW 7
+#define FACTION_HAUL_ROUTE 160
+#define FACTION_HAUL_STACK 10
 
 /datum/agent_character/inactive_slot
 	var/obj/structure/noticeboard/faction_order_board
 	var/list/faction_orders_seen
 	var/obj/structure/wild/rock/faction_order_rock
 	var/faction_work_timer
+	var/obj/item/faction_haul_item
+	var/faction_haul_stockpile
+	var/faction_haul_order_id
 
 /datum/agent_character/inactive_slot/proc/work_order_survival_ready()
 	var/mob/living/human/H = body
@@ -65,7 +70,7 @@
 	var/best_travel = 1e6
 	var/list/worker_goods = faction_work_commodities()
 	for (var/list/row in orders)
-		if (!(row["item"] in worker_goods))
+		if (row["kind"] == "haul" || !(row["item"] in worker_goods))
 			continue
 		var/obj/item/I = work_order_held(H, row["item"])
 		var/datum/faction_wood_work/plan = wood?[row["item"]]
@@ -98,6 +103,199 @@
 	faction_orders_seen = null
 	faction_order_rock = null
 	faction_wood_plan = null
+	clear_haul_state()
+
+/datum/agent_character/inactive_slot/proc/clear_haul_state()
+	faction_haul_item = null
+	faction_haul_stockpile = null
+	faction_haul_order_id = null
+
+/// Returns a safe loose item a hauling worker may pick up for an open order.
+/datum/agent_character/inactive_slot/proc/work_order_haul_candidate(obj/item/I, mob/living/human/H, datum/faction_stockpile/S)
+	if (!I || QDELETED(I) || !map.faction_stockpile_loose_item(I) || I.z != H.z || I.invisibility > H.see_invisible || storey_blocks(H, I))
+		return FALSE
+	if (!S.takes(I))
+		return FALSE
+	if (get_dist(H, I) < 1)
+		return FALSE
+	if (I.loc == H.loc && I.density)
+		return FALSE
+	if (locate(/obj/structure/closet) in I.loc || locate(/obj/structure/table) in I.loc)
+		return FALSE
+	return TRUE
+
+/// Returns a safe stockpile tile for setting down goods, or null.
+/datum/agent_character/inactive_slot/proc/work_order_haul_drop_tile(datum/faction_stockpile/S, mob/living/human/H)
+	var/best
+	var/best_count
+	for (var/turf/T in S.turfs())
+		if (T.z != H.z || T.density || locate(/obj/structure/table) in T || locate(/obj/structure/closet) in T || persistence_character_turf_safe(T, H) || click_route_hazard_turf(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T) || (locate(/obj/structure/barbwire) in T))
+			continue
+		var/count = length(T.contents)
+		if (count >= FACTION_HAUL_STACK)
+			continue
+		if (!best || count < best_count)
+			best = T
+			best_count = count
+	return best
+
+/// Returns the open hauling order row a worker should fill next, or null.
+/datum/agent_character/inactive_slot/proc/work_order_haul_pick(mob/living/human/H, list/orders)
+	var/list/best
+	var/list/best_path
+	for (var/list/row in orders)
+		if (row["kind"] != "haul" || row["remaining"] <= 0)
+			continue
+		var/datum/faction_stockpile/S = map.faction_stockpile_named(H.civilization, row["stockpile"])
+		if (!S)
+			continue
+		var/turf/drop = work_order_haul_drop_tile(S, H)
+		if (!drop)
+			continue
+		var/list/path = agent_route_search(H.loc, drop, 0, FALSE, FACTION_HAUL_ROUTE)
+		if (!path?.len)
+			continue
+		if (!best || path.len < best_path.len)
+			best = row
+			best_path = path
+	return best ? list("row" = best, "path" = best_path) : null
+
+/// Returns the nearest safe loose item a hauling worker can carry for S.
+/datum/agent_character/inactive_slot/proc/work_order_haul_find_item(mob/living/human/H, datum/faction_stockpile/S)
+	var/list/best
+	var/list/best_path
+	var/turf/own_tile
+	var/obj/item/on_own_tile
+	var/scanned = 0
+	for (var/turf/T in view(FACTION_WORK_VIEW, H))
+		if (++scanned > 64)
+			break
+		if (T.z != H.z || T.density || locate(/obj/structure/closet) in T)
+			continue
+		var/obj/item/found_here
+		for (var/obj/item/I in T)
+			if (!work_order_haul_candidate(I, H, S))
+				continue
+			found_here = I
+			break
+		if (!found_here)
+			continue
+		if (T == H.loc)
+			own_tile = T
+			on_own_tile = found_here
+			continue
+		if (get_dist(T, H.loc) == 1)
+			if (!best || best_path.len > 0)
+				best = found_here
+				best_path = list(T)
+			continue
+		var/list/path = agent_route_search(H.loc, T, 1, FALSE, FACTION_HAUL_ROUTE)
+		if (!path?.len)
+			continue
+		if (!best || path.len < best_path.len)
+			best = found_here
+			best_path = path
+	if (on_own_tile)
+		return list("item" = on_own_tile, "tile" = own_tile, "path" = list(own_tile))
+	return best ? list("item" = best, "tile" = best_path[best_path.len], "path" = best_path) : null
+
+/// Continues an already carried hauling drop, returning TRUE when it took the cycle.
+/datum/agent_character/inactive_slot/proc/work_order_haul_carry(mob/living/human/H, generation, list/orders)
+	var/obj/item/I = faction_haul_item
+	if (!istype(I) || QDELETED(I) || I.loc != H || !H.item_is_in_hands(I))
+		clear_haul_state()
+		return FALSE
+	var/datum/faction_stockpile/S = map.faction_stockpile_named(H.civilization, faction_haul_stockpile)
+	if (!S || !S.takes(I))
+		clear_haul_state()
+		return FALSE
+	var/obj/item/faction_work_order/O
+	if (islist(orders))
+		O = null
+		for (var/list/row in orders)
+			if (row["id"] == faction_haul_order_id && row["kind"] == "haul" && row["stockpile"] == S.name)
+				O = row
+				break
+	if (!O && islist(orders))
+		clear_haul_state()
+		work_order_wait(generation, FACTION_WORK_RETRY, "The hauling order changed. Checking orders again.")
+		return TRUE
+	var/turf/T = get_turf(H)
+	if (!T || !S.contains(T))
+		var/target = work_order_haul_drop_tile(S, H)
+		if (!target)
+			clear_haul_state()
+			work_order_wait(generation, FACTION_WORK_RETRY, "No safe place to set down goods in the stockpile.")
+			return TRUE
+		var/list/path = agent_route_search(H.loc, target, 0, FALSE, FACTION_HAUL_ROUTE)
+		var/moved = path?.len >= 2 && work_order_route_step(path[2])
+		work_order_wait(generation, moved ? max(1, next_action - world.time) : FACTION_WORK_RETRY, moved ? "Carrying goods to the [S.name] stockpile." : "No clear route to the [S.name] stockpile.")
+		return TRUE
+	if (!verify_custody(generation))
+		return TRUE
+	if (!work_order_survival_ready())
+		work_order_wait(generation, FACTION_WORK_RETRY, "Paused for safety before setting down goods.")
+		return TRUE
+	if (I.loc != H || !H.item_is_in_hands(I) || faction_stockpile_item_blocked(I) || !H.drop_from_inventory(I, T) || I.loc != T)
+		work_order_wait(generation, FACTION_WORK_RETRY, "The goods could not be set down in the stockpile.")
+		return TRUE
+	var/count = 0
+	var/obj/structure/noticeboard/B = faction_order_board
+	if (B && !QDELETED(B))
+		count = B.work_orders_haul_deliver(H, I, S.name)
+	clear_haul_state()
+	work_order_wait(generation, count ? 1 : FACTION_WORK_RETRY, count ? "Set down [count] unit(s) in the [S.name] stockpile." : "The stockpile did not need those goods.")
+	return TRUE
+
+/// Picks a loose item and starts carrying it toward stockpile S.
+/datum/agent_character/inactive_slot/proc/work_order_haul_start(mob/living/human/H, generation, list/orders, list/target_order)
+	var/list/row = target_order
+	var/datum/faction_stockpile/S = map.faction_stockpile_named(H.civilization, row["stockpile"])
+	if (!S)
+		clear_haul_state()
+		work_order_wait(generation, FACTION_WORK_RETRY, "The stockpile is gone. Checking orders again.")
+		return TRUE
+	if (!work_order_haul_drop_tile(S, H))
+		clear_haul_state()
+		work_order_wait(generation, FACTION_WORK_RETRY, "The stockpile has no safe place for goods.")
+		return TRUE
+	var/list/found = work_order_haul_find_item(H, S)
+	if (!found)
+		return FALSE
+	if (!H.has_empty_hand())
+		work_order_wait(generation, FACTION_WORK_RETRY, "A free hand is needed to carry goods.")
+		return TRUE
+	var/obj/item/I = found["item"]
+	var/turf/target_tile = found["tile"]
+	var/distance = get_dist(H.loc, target_tile)
+	if (distance > 1)
+		if (distance > 2)
+			var/list/path = agent_route_search(H.loc, target_tile, 1, FALSE, FACTION_HAUL_ROUTE)
+			if (path?.len >= 2 && work_order_route_step(path[2]))
+				work_order_wait(generation, max(1, next_action - world.time), "Walking to loose goods for the [S.name] stockpile.")
+				return TRUE
+			work_order_wait(generation, FACTION_WORK_RETRY, "No safe route to loose goods for the [S.name] stockpile.")
+			return TRUE
+	var/turf/T = get_turf(I)
+	if (!T || !H.Adjacent(I) || !work_order_haul_candidate(I, H, S))
+		work_order_wait(generation, FACTION_WORK_RETRY, "The loose goods cannot be picked up now.")
+		return TRUE
+	if (!verify_custody(generation))
+		clear_haul_state()
+		return TRUE
+	if (!work_order_survival_ready() || !work_order_haul_candidate(I, H, S))
+		clear_haul_state()
+		work_order_wait(generation, FACTION_WORK_RETRY, "The loose goods cannot be picked up now.")
+		return TRUE
+	if (!H.put_in_hands(I) || I.loc != H || !H.item_is_in_hands(I))
+		clear_haul_state()
+		work_order_wait(generation, FACTION_WORK_RETRY, "The loose goods could not be picked up.")
+		return TRUE
+	faction_haul_item = I
+	faction_haul_stockpile = S.name
+	faction_haul_order_id = row["id"]
+	work_order_wait(generation, 1, "Picked up goods for the [S.name] stockpile.")
+	return TRUE
 
 /datum/agent_character/inactive_slot/proc/work_order_wait(generation, delay, reason)
 	if (generation != queue_generation || !still_registered())
@@ -122,9 +320,20 @@
 	if (generation != queue_generation || action != "complete_work_orders" || !current())
 		return
 	var/mob/living/human/H = body
+	var/pause_reason = map.faction_labour_pause_reason(H)
+	if (pause_reason)
+		work_order_wait(generation, FACTION_WORK_RETRY, pause_reason)
+		return
 	if (!work_order_survival_ready())
 		work_order_wait(generation, FACTION_WORK_RETRY, "Paused for health, hunger, thirst or safe movement.")
 		return
+	if (faction_haul_item && !QDELETED(faction_haul_item) && faction_haul_item.loc == H && H.item_is_in_hands(faction_haul_item))
+		var/list/carry_orders = faction_order_board && !QDELETED(faction_order_board) ? faction_order_board.work_orders_read(H) : null
+		if (faction_order_board && !QDELETED(faction_order_board) && work_order_haul_carry(H, generation, carry_orders))
+			return
+		clear_haul_state()
+	else
+		clear_haul_state()
 	var/obj/structure/noticeboard/B = faction_order_board
 	if (QDELETED(B) || B.invisibility > H.see_invisible || B.work_order_faction != H.civilization || !B.anchored || !isturf(B.loc) || B.z != H.z)
 		B = null
@@ -140,10 +349,16 @@
 	if (!B)
 		work_order_wait(generation, FACTION_WORK_RETRY, "No faction work board in sight.")
 		return
+	map.faction_stockpiles_ensure_drawn(H.civilization)
 	var/list/orders = B.work_orders_read(H)
 	if (islist(orders))
 		faction_orders_seen = orders
-		if (orders.len && !B.work_order_delivery_space())
+		var/paid_open = FALSE
+		for (var/list/row in orders)
+			if (row["kind"] != "haul")
+				paid_open = TRUE
+				break
+		if (paid_open && !B.work_order_delivery_space())
 			work_order_wait(generation, FACTION_WORK_RETRY, "The faction work board needs room for deliveries.")
 			return
 		if (faction_wood_plan)
@@ -170,6 +385,8 @@
 	var/list/wood = list()
 	var/checked_flint = FALSE
 	for (var/list/row in faction_orders_seen)
+		if (row["kind"] == "haul")
+			continue
 		var/commodity = row["item"]
 		if (!checked_flint && commodity == "flint" && !work_order_held(H, "flint"))
 			checked_flint = TRUE
@@ -179,6 +396,10 @@
 	var/list/selected = work_order_choose(H, faction_orders_seen, flint, wood)
 	if (!selected)
 		faction_order_rock = null
+		var/list/haul = islist(orders) ? work_order_haul_pick(H, faction_orders_seen) : null
+		if (haul)
+			if (work_order_haul_start(H, generation, orders, haul["row"]))
+				return
 		work_order_wait(generation, FACTION_WORK_RETRY, "No feasible order. Check held goods, free hands, reachable resources, and tools or research.")
 		return
 	var/obj/item/I = work_order_held(H, selected["item"])
@@ -223,6 +444,8 @@
 	faction_order_rock = null
 	work_order_wait(generation, gathered ? 1 : FACTION_WORK_RETRY, gathered ? "Returning with flint." : "The rock yielded no available flint.")
 
+#undef FACTION_HAUL_STACK
+#undef FACTION_HAUL_ROUTE
 #undef FACTION_WORK_VIEW
 #undef FACTION_WORK_NODES
 #undef FACTION_WORK_RETRY

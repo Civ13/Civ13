@@ -133,6 +133,10 @@
 		return "That slot needs an eligible awake local body and a clear return cooldown."
 	if (action == "complete_work_orders" && !(H.civilization in map.custom_civs))
 		return "The inactive character needs to belong to a faction."
+	if (action == "complete_work_orders")
+		var/labour_pause = map.faction_labour_pause_reason(H)
+		if (labour_pause)
+			return labour_pause
 	if (action == "wood_orders" && !inactive_work_chest_ready(H, H.inactive_work_chest))
 		return "The character must be by their designated unlocked log chest."
 	var/obj/item/weapon/book/book
