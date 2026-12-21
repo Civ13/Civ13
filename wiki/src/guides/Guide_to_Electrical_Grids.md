@@ -25,7 +25,7 @@ Most machines run on either kind. The **electroplating bath**, **electrolysis ta
 
 AC wins for long lines from one big plant. DC suits a small battery or solar setup, a workshop with electrolysis, or, late on, an HVDC link for the longest runs.
 
-When AC and DC sources share one grid, the grid takes the kind with more live output. The smaller side stands idle and is not used. Nothing is damaged, and examine says which sources are idle. A lead-acid accumulator stores DC: it does not charge or discharge on an AC grid. A lithium-ion bank works on either.
+When AC and DC sources share one grid, the grid takes the kind with more live output. The smaller side stands idle and is not used. Nothing is damaged, and examine says which sources are idle. A lead-acid accumulator stores DC: it does not charge or discharge on an AC grid. A lithium-ion bank works on either. When the generators of an AC grid stop, a discharging lithium-ion bank keeps it running on AC, so its transformers and AC machines still work.
 
 All of these need **Electricity** research:
 
