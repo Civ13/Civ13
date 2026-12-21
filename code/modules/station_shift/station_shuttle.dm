@@ -176,6 +176,11 @@
 /// One tile along the lane. Waits a second when something is in her way.
 /datum/station_shuttle/proc/fly_step()
 	step_timer = null
+	// She leaves her dock only once every hatch has finished closing.
+	if (body.px == marker.dock_x && !escape_hatches_sealed())
+		escape_hatches_open(FALSE)
+		step_timer = addtimer(CALLBACK(src, PROC_REF(fly_step)), 5, TIMER_STOPPABLE)
+		return
 	var/dx = target_x > body.px ? 1 : -1
 	var/list/old = body.cells()
 	body.glide_time = STATION_SHUTTLE_STEP

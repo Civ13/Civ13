@@ -283,10 +283,14 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	rider.forceMove(seat)
 	rider.loft_wake_on(dock.storey_fitting)
 	var/start_x = rider.x
+	// A hatch that starts opening just before she leaves: she waits for it to finish and shut again.
 	escape_hatches_open(FALSE)
 	sleep(30)
+	var/obj/structure/simple_door/opening = null
 	for (var/obj/structure/simple_door/D in world_escape_doors())
-		require(D.density, "hatch [D.x],[D.y] did not shut (state [D.state], switching [D.isSwitchingStates])")
+		opening = D
+		break
+	require(opening, "no shuttle hatch")
 	// Other decks' things under or over her box (their airlocks' docking ports) stay with the station.
 	var/list/stay = list()
 	for (var/list/off in F.body.offsets)
@@ -296,7 +300,14 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 				stay[O] = B
 	require(stay.len, "nothing of another deck in her box to check")
 	F.fly_out(null)
+	sleep(15)
+	opening.Open()
+	// Her old fixed 20-tick wait ended before the hatch had opened; it is open now.
+	sleep(12)
+	require(F.body.px == F.marker.dock_x || opening.density, "she left with hatch [opening.x],[opening.y] still open (at [F.body.px], dock [F.marker.dock_x], sealed [escape_hatches_sealed()], switching [opening.isSwitchingStates], wants [opening.escape_dock_wants_open])")
 	wait_for(src, "shuttle_out", 600, "the shuttle never reached her holding point (at [F.body.px], [F.body.last_refusal])")
+	for (var/obj/structure/simple_door/D in world_escape_doors())
+		require(D.density, "hatch [D.x],[D.y] did not shut (state [D.state], switching [D.isSwitchingStates])")
 	require(rider.x == start_x + F.lane && storey_of(rider) == dock.storey_fitting && rider.stat != DEAD, "the rider did not ride out with her: [rider.x],[rider.y] storey [storey_of(rider)]")
 	require(get_turf(rider) in dock.dock_turfs(), "the cabin box did not move with her")
 	for (var/obj/structure/O in stay)

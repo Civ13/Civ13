@@ -186,6 +186,13 @@
 	for (var/obj/structure/simple_door/D in world_escape_doors())
 		D.escape_dock_open(open)
 
+/// Returns TRUE when every shuttle hatch is shut and none is opening or closing.
+/proc/escape_hatches_sealed()
+	for (var/obj/structure/simple_door/D in world_escape_doors())
+		if (!D.density || D.isSwitchingStates || D.escape_dock_wants_open)
+			return FALSE
+	return TRUE
+
 // ---------------------------------------------------------------- the station shuttle
 
 /// Sends the station shuttle away: it docks again after the trip.

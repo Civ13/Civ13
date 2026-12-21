@@ -18161,6 +18161,7 @@
 ":era_pick": ["list/by_era, fallback = null", "Returns the entry of by_era that matches the current era, or fallback when none applies."],
 ":error": ["msg", "Logs an error message to the world log and sends it to the runtime webhook."],
 ":escape_hatches_open": ["open", "Opens or seals the shuttle hatches."],
+":escape_hatches_sealed": ["", "Returns TRUE when every shuttle hatch is shut and none is opening or closing."],
 ":escape_menu_persistent": ["", "Returns TRUE when the persistent world's bed return option is enabled."],
 ":escape_storey_of": ["mob/living/human/H", "Closes the dock, counts who escaped and ends the round with the report. Returns the storey someone leaves on: their own on a floor, else that of the outermost locker or crate holding them."],
 ":euclidean_distance": ["var/x1, var/y1, var/x2, var/y2", "Returns the straight line distance between two points."],
