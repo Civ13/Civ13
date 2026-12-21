@@ -70,6 +70,7 @@ A faction has three layers of authority.
 | Papers | Issue citizenship papers, travel passes, permits and licences; record name changes; keep the island border and grant visitor passes |
 | Diplomacy | Draft and sign treaties between factions |
 | Hall and fixtures | Fasten, unfasten and move the hall, stations, charter and strongbox |
+| Stockpiles | Mark out and remove the faction's [stockpiles](#stockpiles) |
 
 The leader appoints a member for a set number of days or with no limit. A **faction seal** cut for an office carries its powers: hand the seal over to lend the office, and revoke it to take it back. An office belongs to the holder's house, so any of their characters in the faction can act for it. Offices can also be filled by a 30-minute **election**, where each house stands once and votes once. See [Offices and elections](../gamemodes/Civilizations_and_Nomads.md#offices-and-elections).
 
@@ -145,6 +146,20 @@ A town with no coin can still pay for work. When a treasurer posts a work order,
 - A treasurer sets a credit price for each good the board holds, such as flint. Anyone standing at the board with a stick in hand can hand it in for goods at those prices. Any credit left over comes back as a new stick.
 - A stick pays once. A copy, a spent stick or another town's stick pays nothing.
 - The board's **Credit** section shows how many credits the faction owes, its prices and the goods it holds. Nothing limits how much a faction promises, so check what it owes before you trust its sticks.
+
+## Stockpiles
+
+A stockpile is a named patch of floor where your faction keeps one kind of goods, or anything. Use **Stockpiles** on the **Faction tab**.
+
+**Marking one out.** The leader, or an officer with the stockpiles power, stands where the south-west corner should be and chooses **Mark out a stockpile here**. Pick the kind of goods, the size (up to 10 by 10 tiles) and a name. Stockpiles can't overlap, and a faction can have up to 20. To remove one, stand in it and choose **Remove the stockpile here**. The goods stay where they are.
+
+**Kinds of goods:** food, drink, seeds, wood, stone and clay, ore, metal, cloth and hides, tools, weapons, clothing, medicine, or anything.
+
+**Counting.** Any member can choose **See the stocks**. Stand in or beside a stockpile to count it. Stacks count by their amount, and goods in unlocked bags, chests and crates count too. For the other stockpiles you see the last count, who made it and on what date. The window also lists goods lying loose in your sight that belong in a stockpile.
+
+**Show the borders** tints your faction's stockpiles on your own screen for a minute.
+
+A stockpile does not guard its goods. Anyone who can walk in can take them, so put it behind a lock or a guard.
 
 ## Provinces: holding land on a continent
 
