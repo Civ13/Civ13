@@ -22,12 +22,13 @@ ROOT = Path(__file__).resolve().parents[2]
 BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
 RUNTIME = re.compile(r"runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)")
 REQUIRED_CHECKS = ("map_objects", "shift_started", "crew_joined", "traitor_picked", "shuttle_round_end")
+EXTENDED_CHECKS = ("map_objects", "shift_started", "crew_joined", "no_traitors", "scheduled_shuttle")
 
 
-def generate(prefix):
+def generate(prefix, map_name="station_crew"):
     dme = (ROOT / "civ13.dme").read_text(encoding="utf-8-sig")
     start, stop = dme.index(BEGIN), dme.index(END)
-    dme = dme[:start] + BEGIN + '\n#include "maps\\EFT\\station_crew.dmm"\n' + dme[stop:]
+    dme = dme[:start] + BEGIN + f'\n#include "maps\\EFT\\{map_name}.dmm"\n' + dme[stop:]
     dme += '\n#include "tests\\station_crew\\native_probe.dm"\n'
     path = ROOT / (prefix + ".dme")
     path.write_text(dme, encoding="utf-8")
@@ -51,6 +52,7 @@ def main():
     parser.add_argument("--byond-bin", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True, help="fresh evidence directory")
     parser.add_argument("--deadline", type=int, default=900)
+    parser.add_argument("--extended", action="store_true", help="boot the Extended station (maps/EFT/station_extended.dmm)")
     args = parser.parse_args()
     args.byond_bin = args.byond_bin.resolve()
     output = args.output.resolve()
@@ -58,7 +60,8 @@ def main():
         raise SystemExit(f"Evidence directory is not empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
     prefix = "station_crew_probe_" + uuid.uuid4().hex[:8]
-    source = generate(prefix)
+    source = generate(prefix, "station_extended" if args.extended else "station_crew")
+    required = EXTENDED_CHECKS if args.extended else REQUIRED_CHECKS
     created = [source, source.with_suffix(".dmb"), source.with_suffix(".rsc"), source.with_suffix(".int"), source.with_suffix(".lk")]
     try:
         build = subprocess.run([str(args.byond_bin / "DreamMaker"), "-max_errors", "0", source.name], cwd=ROOT,
@@ -93,7 +96,7 @@ def main():
             raise RuntimeError(f"No result.json (daemon exit {process.returncode}); see {output}")
         result = json.loads((output / "result.json").read_text())
         passed = [row["check"] for row in result.get("checks", []) if row.get("passed")]
-        missing = [name for name in REQUIRED_CHECKS if name not in passed]
+        missing = [name for name in required if name not in passed]
         mode_errors = {key: count for key, count in errors.items() if "station_" in key or "crew_round" in key}
         summary = {"passed": bool(result.get("passed")) and not missing and not mode_errors,
                    "failure": result.get("failure"), "failed_phase": result.get("failed_phase"),

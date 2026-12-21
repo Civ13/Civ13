@@ -3,7 +3,8 @@
 // department; posts are handed out by the head, or when the head is absent by
 // the next authority up the chain (for Station Crew the Head of Personnel,
 // then the Captain). Anyone still without a post after the grace time takes
-// their first choice.
+// their first choice, unless the roster is hire_only and someone aboard can
+// hire them.
 //
 // Game-neutral framework code: a mode declares its departments as
 // /datum/department subtypes and calls crew_roster_start(types). Jobs in the
@@ -69,6 +70,9 @@
 /datum/crew_roster
 	var/list/departments = list() // id -> /datum/department, in declared order
 	var/list/members = list() // /datum/crew_member
+	// TRUE when posts are only hired: the duty roster hands out a post only
+	// while nobody aboard can hire for that department (Extended station).
+	var/hire_only = FALSE
 
 /datum/crew_roster/New(list/department_types)
 	..()
@@ -228,6 +232,11 @@
 /// After the auto time, gives target their first choice (or the department's first post).
 /datum/crew_roster/proc/auto_assign(datum/crew_member/target)
 	if (QDELETED(src) || !(target in members) || target.post || target.head)
+		return FALSE
+	if (hire_only && deciding_member(target.department))
+		// Ask again later: if everyone who could hire leaves, the duty roster steps in.
+		grace_check(target)
+		addtimer(CALLBACK(src, PROC_REF(auto_assign), target), CREW_ASSIGN_AUTO)
 		return FALSE
 	var/post = null
 	for (var/wanted in target.preferences)

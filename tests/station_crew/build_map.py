@@ -58,6 +58,7 @@ from station_kit import H, LINKS, W  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 MAP_PATH = ROOT / "maps/WIP/station_crew_levels.dmm"
 PLAYED_PATH = ROOT / "maps/EFT/station_crew.dmm"
+EXTENDED_PATH = ROOT / "maps/EFT/station_extended.dmm"
 PROFILE = Path(__file__).resolve().parent / "storeys.json"
 
 
@@ -227,7 +228,23 @@ def fold(devtools, byond):
     while lines and lines[0].startswith("//"):
         lines.pop(0)
     PLAYED_PATH.write_text(head + "\n".join(lines))
+    write_extended()
     return report
+
+
+def extended_text():
+    """The Extended station: the played map with the Extended metadata in place of the round's."""
+    text = PLAYED_PATH.read_text()
+    marker = "(/obj/map_metadata/station_crew,"
+    if text.count(marker) != 1:
+        raise SystemExit("the played map must hold the station_crew metadata exactly once")
+    text = text.replace(marker, "(/obj/map_metadata/station_crew/extended,", 1)
+    return text.replace("// Station Crew station,", "// Extended station (Station Crew map with the Extended metadata),", 1)
+
+
+def write_extended():
+    """Writes maps/EFT/station_extended.dmm from the played map."""
+    EXTENDED_PATH.write_text(extended_text())
 
 
 def _fold_steps(cli, rel, byond):
@@ -315,12 +332,16 @@ def main(argv=None):
     parser.add_argument("--fold", metavar="DEVTOOLS", help="fold the levels into storeys with this byond-devtools checkout")
     parser.add_argument("--byond", metavar="BIN", help="BYOND bin directory, for --fold's type tree")
     parser.add_argument("--storey-renders", metavar="DIR", help="with --fold: render each storey of the played map into DIR (then labelled with --label DIR)")
+    parser.add_argument("--extended", action="store_true", help="rewrite maps/EFT/station_extended.dmm from the played map (--fold does this too)")
     args = parser.parse_args(argv)
     levels = build_levels()
     text = render_dmm(levels)
     if args.check:
         if not MAP_PATH.exists() or MAP_PATH.read_text() != text:
             print(f"{MAP_PATH.relative_to(ROOT)} is stale; run tests/station_crew/build_map.py", file=sys.stderr)
+            return 1
+        if not EXTENDED_PATH.exists() or EXTENDED_PATH.read_text() != extended_text():
+            print(f"{EXTENDED_PATH.relative_to(ROOT)} is stale; run tests/station_crew/build_map.py --extended", file=sys.stderr)
             return 1
         print("station crew map is current")
         return 0
@@ -336,12 +357,15 @@ def main(argv=None):
                 print(f"    {name}: {n} tiles, {b:.0%} bare, {o:.0%} open to walk")
             for w in L.warnings:
                 print(f"    warning: {w}")
+    if args.extended:
+        write_extended()
+        print(f"wrote {EXTENDED_PATH.relative_to(ROOT)}")
     if args.fold:
         if not args.byond:
             parser.error("--fold needs --byond")
         report = fold(args.fold, args.byond)
         keep = {k: report[k] for k in ("storeys", "floors", "rooftops", "walls", "ladders", "fittings", "items", "decals", "landmarks", "leftBehindCount", "unresolvedCount") if k in report}
-        print(f"wrote {PLAYED_PATH.relative_to(ROOT)} (storeys): {json.dumps(keep)}")
+        print(f"wrote {PLAYED_PATH.relative_to(ROOT)} and {EXTENDED_PATH.relative_to(ROOT)} (storeys): {json.dumps(keep)}")
         for row in (report.get("leftBehind") or [])[:20]:
             print(f"    left behind: {row}")
         if args.storey_renders:

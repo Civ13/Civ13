@@ -81,3 +81,12 @@ After it leaves, everyone sees the end of shift report: who escaped, who was lef
 ## Traitors
 
 A few minutes into the shift, about one crew member in six may be made a traitor. Security and the Captain never are. A traitor gets goals such as killing someone or stealing something, and has to escape on the shuttle. Traitors know a few code phrases that other agents also know. Everything a traitor needs is in their notes.
+
+## Extended Station
+
+The Extended Station is the same station with no traitors and no end of shift.
+
+- When you join a department, its head hires you into a post at the department console. If the department has no head aboard, the Head of Personnel hires you, then the Captain. Only when nobody aboard can hire you does the duty roster give you your first choice.
+- Nobody calls the shuttle. A scheduled shuttle docks at the Escape Shuttle Dock every half hour and waits three minutes with the doors open.
+- To leave the station, board the shuttle. Everyone inside the dock when it leaves goes with it and returns to the lobby.
+- Station hazards still happen, and the station still has a goal.

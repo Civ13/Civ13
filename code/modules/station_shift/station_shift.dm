@@ -16,6 +16,11 @@
 //
 // Nothing ticks: every step is one timer. A round mode starts the shift with
 // station_shift_start().
+//
+// Extended shifts (station_shift_start(TRUE)) never end: there is no vote, no
+// Central Command call and no calling or recalling. A scheduled shuttle docks
+// every half hour, waits with the dock doors open, and takes anyone aboard
+// off the station (they leave the round and the roster), then comes again.
 // ============================================================
 
 #define SHIFT_TRAVEL (10 MINUTES)
@@ -23,6 +28,7 @@
 #define SHIFT_DOCKED (3 MINUTES)
 #define SHIFT_VOTE_AT (60 MINUTES)
 #define SHIFT_AUTO_CALL_AT (90 MINUTES)
+#define SHIFT_TIMETABLE (30 MINUTES)
 
 /datum/station_shift
 	var/alert = "green"
@@ -36,6 +42,10 @@
 	var/tmp/arrive_at = 0
 	var/tmp/timer_id = null
 	var/list/datum/mind/escaped = list()
+	// TRUE for an Extended shift: no end, the scheduled shuttle instead of calls.
+	var/extended = FALSE
+	// Names of those the scheduled shuttle has taken off the station.
+	var/list/departed = list()
 	var/report = null
 
 /datum/station_shift/persistence_runtime_var(key)
@@ -54,13 +64,18 @@
 /proc/station_shift()
 	return station_shift_holder().shift
 
-/// Starts a shift: the crew vote at one hour and Central Command's call at ninety minutes. Returns it.
-/proc/station_shift_start()
+/// Starts a shift: the crew vote at one hour and Central Command's call at ninety minutes.
+/// An extended shift has the scheduled shuttle instead. Returns it.
+/proc/station_shift_start(extended = FALSE)
 	var/datum/station_shift_holder/H = station_shift_holder()
 	if (H.shift)
 		qdel(H.shift)
 	H.shift = new /datum/station_shift
 	H.shift.started_at = world.time
+	if (extended)
+		H.shift.extended = TRUE
+		H.shift.timetable_next()
+		return H.shift
 	addtimer(CALLBACK(H.shift, TYPE_PROC_REF(/datum/station_shift, hold_vote)), SHIFT_VOTE_AT)
 	addtimer(CALLBACK(H.shift, TYPE_PROC_REF(/datum/station_shift, central_command_call)), SHIFT_AUTO_CALL_AT)
 	return H.shift
@@ -100,6 +115,8 @@
 
 /// Calls the shuttle. Returns null, or why it cannot be called.
 /datum/station_shift/proc/call_shuttle(by, central = FALSE)
+	if (extended)
+		return "The shuttle keeps its own timetable. The next one is due in [round(seconds_to_arrival() / 60)] minutes."
 	// Central Command's call on a shuttle already coming makes it one nobody can recall.
 	if (central && shuttle == "called")
 		central_call = TRUE
@@ -118,6 +135,8 @@
 
 /// Recalls the shuttle. Returns null, or why it cannot be recalled.
 /datum/station_shift/proc/recall_shuttle(by)
+	if (extended)
+		return "The scheduled shuttle cannot be recalled."
 	if (shuttle != "called")
 		return "There is no shuttle on its way."
 	if (central_call)
@@ -138,8 +157,49 @@
 	timer_id = addtimer(CALLBACK(src, PROC_REF(shuttle_departs)), SHIFT_DOCKED, TIMER_STOPPABLE)
 	for (var/obj/structure/simple_door/D in world_escape_doors())
 		D.escape_dock_open(TRUE)
-	station_announce("ESCAPE SHUTTLE DOCKED", "The escape shuttle has docked. It leaves in [round(SHIFT_DOCKED / 600)] minutes. Get to the escape dock.")
+	if (extended)
+		station_announce("SHUTTLE DOCKED", "The scheduled shuttle has docked. It leaves in [round(SHIFT_DOCKED / 600)] minutes. Anyone leaving the station, board it at the dock.")
+	else
+		station_announce("ESCAPE SHUTTLE DOCKED", "The escape shuttle has docked. It leaves in [round(SHIFT_DOCKED / 600)] minutes. Get to the escape dock.")
 	return TRUE
+
+/// Sends the next scheduled shuttle (extended shifts).
+/datum/station_shift/proc/timetable_next()
+	shuttle = "called"
+	called_by = null
+	called_at = world.time
+	arrive_at = world.time + SHIFT_TIMETABLE
+	timer_id = addtimer(CALLBACK(src, PROC_REF(shuttle_arrives)), SHIFT_TIMETABLE, TIMER_STOPPABLE)
+
+/// The living aboard the dock boxes: everyone inside, a locker or crate in the dock included.
+/datum/station_shift/proc/aboard_dock()
+	. = list()
+	for (var/obj/structure/escape_dock/E in world_escape_docks())
+		var/list/dock = E.dock_turfs()
+		for (var/mob/living/human/H in human_mob_list)
+			if (H.mind && H.stat != DEAD && (get_turf(H) in dock) && escape_storey_of(H) == E.storey_fitting)
+				. |= H
+
+/// The scheduled shuttle leaves: those aboard leave the station and the round, and the next one is sent.
+/datum/station_shift/proc/timetable_departs()
+	var/list/leaving = aboard_dock()
+	var/datum/crew_roster/R = crew_roster()
+	for (var/mob/living/human/H in leaving)
+		departed += H.real_name
+		log_game("Station shift: [key_name(H)] left the station on the scheduled shuttle.")
+		R?.leave(H.mind)
+		station_leave_round(H)
+	shuttle = "idle"
+	station_announce("SHUTTLE DEPARTED", "The scheduled shuttle has left with [leaving.len] aboard. The next one is due in [round(SHIFT_TIMETABLE / 600)] minutes.")
+	timetable_next()
+	return leaving.len
+
+/// Takes H out of the round: the player goes back to the lobby and the body leaves with the shuttle.
+/proc/station_leave_round(mob/living/human/H)
+	if (H.client)
+		var/mob/new_player/lobby = new /mob/new_player()
+		lobby.key = H.key
+	qdel(H)
 
 /// Closes the dock, counts who escaped and ends the round with the report.
 /// Returns the storey someone leaves on: their own on a floor, else that of the outermost locker or crate holding them.
@@ -152,17 +212,15 @@
 /datum/station_shift/proc/shuttle_departs()
 	if (shuttle != "docked")
 		return FALSE
-	shuttle = "gone"
 	timer_id = null
 	for (var/obj/structure/simple_door/D in world_escape_doors())
 		D.escape_dock_open(FALSE)
+	if (extended)
+		return timetable_departs() >= 0
+	shuttle = "gone"
 	escaped = list()
-	for (var/obj/structure/escape_dock/E in world_escape_docks())
-		var/list/dock = E.dock_turfs()
-		// Anyone inside, a locker or crate in the dock included.
-		for (var/mob/living/human/H in human_mob_list)
-			if (H.mind && H.stat != DEAD && (get_turf(H) in dock) && escape_storey_of(H) == E.storey_fitting)
-				escaped |= H.mind
+	for (var/mob/living/human/H in aboard_dock())
+		escaped |= H.mind
 	report = station_roundend_report(src)
 	station_announce("THE SHIFT IS OVER", "The escape shuttle has left with [escaped.len] aboard.")
 	for (var/client/C in clients)
@@ -423,3 +481,4 @@
 #undef SHIFT_DOCKED
 #undef SHIFT_VOTE_AT
 #undef SHIFT_AUTO_CALL_AT
+#undef SHIFT_TIMETABLE
