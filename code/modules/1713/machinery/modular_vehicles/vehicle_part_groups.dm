@@ -139,8 +139,9 @@
 		var/turf/T = get_turf(F)
 		if (!T)
 			continue
-		for (var/obj/structure/S in T) // any storey: the vehicle frame carries its whole tile
-			. |= S
+		for (var/obj/structure/S in T) // any storey: vehicle_ground_leaves() checks the storey
+			if (!vehicle_ground_leaves(S, T, src))
+				. |= S
 
 /// Returns list(part, function) pairs for every part function aboard that a group can work.
 /obj/structure/vehicleparts/axis/proc/vehicle_group_candidates()

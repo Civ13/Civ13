@@ -194,8 +194,8 @@
 	log_game("The vehicle [name] rolled over at [x],[y],[z].")
 	deck_jolt(100, fall_dir, "The vehicle rolls over and throws you off!")
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/mob/living/L in get_turf(F)) // any storey: the vehicle frame carries its whole tile
-			if (!L.buckled)
+		for (var/mob/living/L in get_turf(F)) // any storey: vehicle_ground_leaves() checks the storey
+			if (!L.buckled || vehicle_ground_leaves(L, get_turf(F), src))
 				continue
 			L.Weaken(4)
 			L.adjustBruteLoss(rand(5, 15))

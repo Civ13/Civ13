@@ -319,8 +319,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 					moving = FALSE
 					stopmovementloop()
 					return FALSE
-			for(var/obj/item/ammo_casing/AC in T)
-				if(!AC.BB)
+			for(var/obj/item/ammo_casing/AC in T) // any storey: vehicle_ground_leaves() checks the storey
+				if(!AC.BB && !vehicle_ground_leaves(AC, T, src))
 					qdel(AC) //to prevent the "empty empty empty empty"... spam
 			// Items two tiles ahead are crushed, unless they ride on a frame of
 			// this vehicle: a long hull's rear frames look ahead onto its own
@@ -329,8 +329,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				for(var/obj/item/I in TT) // any storey: vehicle_ground_leaves() checks the storey
 					if (!(I in transporting) && !istype(I, /obj/item/weapon/grenade) && !vehicle_ground_leaves(I, TT, src))
 						qdel(I)
-			for(var/obj/effect/fire/BO in T)
-				if (!(BO in transporting))
+			for(var/obj/effect/fire/BO in T) // any storey: vehicle_ground_leaves() checks the storey
+				if (!(BO in transporting) && !vehicle_ground_leaves(BO, T, src))
 					qdel(BO)
 			var/canpass = FALSE
 			for(var/obj/covers/CVV in T)

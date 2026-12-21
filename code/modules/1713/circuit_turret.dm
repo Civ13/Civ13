@@ -16,13 +16,13 @@
 #define IFF_BADGE_CODE_MAX 999
 
 /// Returns the gun rest or turret with a gun on T, or null.
-/proc/turret_mount_gun_holder(turf/T)
+/proc/turret_mount_gun_holder(turf/T, atom/who = null)
 	if (!T)
 		return null
-	for (var/obj/structure/spring_gun/S in T)
+	for (var/obj/structure/spring_gun/S in storey_contents(T, who))
 		if (S.held_gun)
 			return S
-	for (var/obj/structure/turret/U in T)
+	for (var/obj/structure/turret/U in storey_contents(T, who))
 		if (!U.broken && U.weapons.len >= U.selected_weapon && istype(U.weapons[U.selected_weapon], /obj/item/weapon/gun/projectile))
 			return U
 	return null
@@ -76,8 +76,8 @@
 	return FALSE
 
 /// Fires the gun on T at target unless target answers with one of codes. Returns "fired", "friend", "unseen", "no gun" or "not ready".
-/proc/turret_mount_fire(turf/T, atom/target, list/codes, setter = "a circuit")
-	var/obj/structure/holder = turret_mount_gun_holder(T)
+/proc/turret_mount_fire(turf/T, atom/target, list/codes, setter = "a circuit", atom/who = null)
+	var/obj/structure/holder = turret_mount_gun_holder(T, who)
 	if (!holder)
 		return "no gun"
 	var/turf/aim = get_turf(target)
@@ -98,8 +98,8 @@
 	return G.fire_unattended(aim, holder, setter) ? "fired" : "not ready"
 
 /// Returns the rounds left in the gun on T, or null when there is none.
-/proc/turret_mount_ammo(turf/T)
-	var/obj/item/weapon/gun/projectile/G = turret_mount_gun(turret_mount_gun_holder(T))
+/proc/turret_mount_ammo(turf/T, atom/who = null)
+	var/obj/item/weapon/gun/projectile/G = turret_mount_gun(turret_mount_gun_holder(T, who))
 	if (!G)
 		return null
 	. = 0

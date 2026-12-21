@@ -86,8 +86,8 @@
 	if (C)
 		return "a padlock holds a wheel; open it or cut it off first"
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		for (var/mob/living/L in get_turf(F)) // any storey: the vehicle frame carries its whole tile
-			if (L.buckled)
+		for (var/mob/living/L in get_turf(F)) // any storey: vehicle_ground_leaves() checks the storey
+			if (L.buckled && !vehicle_ground_leaves(L, get_turf(F), src))
 				return "[L] is still seated in it"
 	if (H && !field_strip_tool(H))
 		return "you need [field_strip_tool_words()] in hand"

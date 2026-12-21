@@ -98,7 +98,7 @@
 				if (C.stairs && !QDELETED(C))
 					return TRUE
 		if ("ladder")
-			return (locate(/obj/structure/multiz/ladder) in T) ? TRUE : FALSE
+			return (locate(/obj/structure/multiz/ladder) in T) ? TRUE : FALSE // any storey: a ladder holds the whole tile
 		if ("floor")
 			// The upper face of the ceiling below is the storey's own floor,
 			// not a floor laid on it.
@@ -111,7 +111,7 @@
 			// Rock and cave-in rubble are still to dig.
 			return istype(T, /turf/floor) && !istype(T, /turf/floor/dirt/underground) && !T.density && !dug_underground_unformed(T)
 		if ("shaft")
-			return (locate(/obj/structure/multiz) in T) ? TRUE : FALSE
+			return (locate(/obj/structure/multiz) in T) ? TRUE : FALSE // any storey: a ladder holds the whole tile
 		if ("rail")
 			// Finished track only: loose sleepers are /obj/structure/rail_bed.
 			return (locate(/obj/structure/rails) in T) ? TRUE : FALSE
