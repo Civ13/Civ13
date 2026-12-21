@@ -18,7 +18,7 @@
     "code/game/atoms_movable.dm|/atom/movable/hit_check|for (var/atom/movable/A in here)": 1,
     "code/game/atoms_movable.dm|/atom/movable/hit_check|if (locate(/obj/structure/window/barrier) in get_turf(src))": 1,
     "code/game/jobs/job_controller.dm|/datum/controller/occupations/relocate|for(var/obj/O in spawnloc)": 1,
-    "code/game/jobs/job_controller.dm|/datum/controller/occupations/relocate|if (!locate(/mob) in spawnpoint && !locate(/obj/structure) in spawnpoint)": 2,
+    "code/game/jobs/job_controller.dm|/datum/controller/occupations/relocate|if (spawn_storey ? loft_walkable(spawnpoint, null, spawn_storey) : (!locate(/mob) in spawnpoint && !locate(/obj/structure) in spawnpoint))": 2,
     "code/game/mob/groups/factions.dm|/obj/structure/banner/banner_wall_occupied|for (var/obj/structure/banner/B in T)": 1,
     "code/game/mob/groups/factions.dm|/obj/structure/banner/banner_wall_occupied|for (var/obj/structure/noticeboard/B in T)": 1,
     "code/game/mob/groups/factions.dm|/obj/structure/banner/banner_wall_occupied|for (var/obj/structure/painting_frame/F in T)": 1,
