@@ -1639,6 +1639,9 @@
 			expected = after
 			if (HUMAN_SUBTILE_SMOOTH_DRAW)
 				actor.human_subtile_smooth_pulse(actual_x, actual_y, duration / pulse_count)
+			// On a deck drawn leaning, the lean follows where the step took the body (craft/vehicle_free_steer_frame.dm).
+			if (actual_x || actual_y)
+				vehicle_tilt_follow(actor)
 			if (actor.human_subtile_save_request)
 				actor.human_subtile_save_request.acknowledge(actor, src)
 			if (total_distance > 0)

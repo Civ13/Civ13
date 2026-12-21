@@ -128,6 +128,9 @@
 	if (!M || !M.client || M.client.sea_view != src)
 		watch(null)
 		return
+	// Carried across a tile line mid-swing: the client dropped its camera's swing (craft/turn_swing.dm).
+	if (M.client.turn_swing_camera && old_loc != new_loc)
+		M.client.turn_swing_camera_resync()
 	M.client.camera_align_update()
 
 /datum/sea_view/Destroy()

@@ -128,6 +128,43 @@ var/naval_runtime_error = FALSE
 		var/list/plank_to = steer_px(under)
 		along += (walker_to[2] - walker_from[2]) - (plank_to[2] - plank_from[2])
 	naval_check(along[1] == -world.icon_size && along[2] == world.icon_size, "under way a step aft and a step fore each cover a whole plank of her deck ([along[1]] aft, [along[2]] fore)")
+	// On her deck drawn leaning, a sailor's own drawn offset follows her lean from where their step took them, so they walk along her planks.
+	var/had_tilt = S.steer_tilt
+	var/list/had_drawn = S.steer_drawn
+	var/list/had_set = S.steer_drawn_set
+	var/had_swing = S.steer_swing_until
+	var/had_px = sailor.pixel_x
+	var/had_py = sailor.pixel_y
+	S.steer_tilt = 10
+	S.steer_drawn = list()
+	S.steer_drawn[sailor] = list(0, 0)
+	S.steer_drawn_set = list()
+	S.steer_swing_until = 0
+	sailor.pixel_x = 0
+	sailor.pixel_y = 0
+	vehicle_tilt_follow(sailor)
+	var/mx = 0
+	var/my = 0
+	var/frames_n = 0
+	for (var/obj/structure/vehicleparts/frame/F in S.components)
+		if (F.axis == S && isturf(F.loc))
+			mx += F.x * world.icon_size + F.step_x
+			my += F.y * world.icon_size + F.step_y
+			frames_n++
+	mx /= max(1, frames_n)
+	my /= max(1, frames_n)
+	var/fx = sailor.x * world.icon_size + sailor.step_x - mx
+	var/fy = sailor.y * world.icon_size + sailor.step_y - my
+	var/want_x = round(fx * cos(10) + fy * sin(10) - fx, 1)
+	var/want_y = round(-fx * sin(10) + fy * cos(10) - fy, 1)
+	var/list/follow_drawn = S.steer_drawn[sailor]
+	naval_check((want_x || want_y) && sailor.pixel_x == want_x && sailor.pixel_y == want_y && follow_drawn[1] == want_x, "a sailor's drawn offset follows her lean from where they stand ([sailor.pixel_x],[sailor.pixel_y] against [want_x],[want_y])")
+	S.steer_tilt = had_tilt
+	S.steer_drawn = had_drawn
+	S.steer_drawn_set = had_set
+	S.steer_swing_until = had_swing
+	sailor.pixel_x = had_px
+	sailor.pixel_y = had_py
 	// Standing still on her moving deck is standing still: a navigator's wait is not cut short by the deck carrying them.
 	var/list/deck_place = vehicle_offset_deck_place(sailor)
 	var/list/carried_from = steer_px(sailor)
