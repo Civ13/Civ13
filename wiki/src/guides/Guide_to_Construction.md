@@ -43,7 +43,7 @@ A [design sheet](Guide_to_Boats.md#design-sheets) (1 wood, Papermaking) can hold
 
 Hold a blank design sheet with a pen, pencil or pigment in your other hand, use the sheet and choose **Draw a house on the sheet**.
 
-<img src="../images/house_plan_designer.png" alt="The house plan window showing the second storey of a timber house: the sheet on the left, the parts to draw with in the middle, and the part description, notes and checks on the right">
+<img src="../images/house_plan_designer.png" alt="The house plan window showing the ground floor of a furnished timber cabin: the sheet on the left, the furniture to draw with in the middle, and the part description, notes and checks on the right">
 
 - **The sheet** is 20 by 20 tiles with north at the top and shows one storey at a time. The **Storey** buttons go from the ground floor up to the sixth storey. A dot on a button shows that storey has something drawn on it, and the dot turns red when a check found a fault there.
 - **Each tile holds** one floor, one roofing, and either one piece (a wall, door, window, pillar, roof support, stairs, ladder or brace) or one item of furniture. The **Walls**, **Floors and roofs** and **Furniture** buttons switch the list of parts. Pick a part and click or drag to draw it. Right-click clears what the picked tool draws, and the eraser clears the whole tile.
