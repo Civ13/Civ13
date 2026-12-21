@@ -327,12 +327,35 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	C.air.oxygen *= 0.7
 	C.air.inert *= 0.7
 	var/cabin_kpa = C.air.pressure_kpa()
+	// Something built in her lane on her deck: she warns, waits, then swings wide around it.
+	var/turf/lane_tile = locate(F.marker.dock_x + F.lane - 3, rider.y, rider.z)
+	var/obj/structure/station_prop/in_the_way = new(lane_tile)
+	in_the_way.storey_fitting = F.deck_storey()
+	var/flown_at = world.time
 	F.fly_home(null)
 	wait_for(src, "shuttle_home", 600, "the shuttle never came back to dock (at [F.body.px], [F.body.last_refusal])")
+	require(world.time - flown_at >= 150 && in_the_way.loc == lane_tile, "she did not wait for the thing in her lane before swinging around it ([world.time - flown_at] ticks)")
+	qdel(in_the_way)
 	var/datum/compartment/home = compartment_of(rider)
 	var/home_kpa = home ? home.air().pressure_kpa() : 0
 	require(home && abs(home_kpa - cabin_kpa) < cabin_kpa * 0.02, "her cabin's air did not go with her: [cabin_kpa] kPa out there, [home_kpa] kPa at the dock")
 	require(rider.x == start_x && storey_of(rider) == dock.storey_fitting, "the rider did not ride back")
+	// The docking collar: open hatches join her cabin and the dock room into one room; shut, each holds its own air.
+	var/obj/structure/simple_door/station_side = null
+	for (var/obj/structure/simple_door/D in world_escape_doors())
+		if (!station_side || D.x < station_side.x)
+			station_side = D
+	var/turf/dock_room_tile = locate(station_side.x - 1, station_side.y, station_side.z)
+	var/deck = F.deck_storey()
+	escape_hatches_open(TRUE)
+	sleep(25)
+	var/datum/compartment/joined = compartment_of(rider)
+	require(joined && joined == compartment_at(dock_room_tile, deck) && !joined.breaches, "her cabin and the dock room did not join through the open hatches")
+	escape_hatches_open(FALSE)
+	sleep(25)
+	var/datum/compartment/cabin_room = compartment_of(rider)
+	var/datum/compartment/dock_room = compartment_at(dock_room_tile, deck)
+	require(cabin_room && dock_room && cabin_room != dock_room && !cabin_room.breaches && !dock_room.breaches, "the shut hatches did not seal her cabin and the dock room apart")
 	rider.forceMove(hall_tile)
 	rider.loft_wake_on(dock.storey_fitting)
 	pass("shuttle_flight", list("lane" = F.lane))

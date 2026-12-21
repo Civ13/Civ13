@@ -22,6 +22,7 @@
 
 #define STATION_SHUTTLE_STEP 5   // Ticks per tile flown.
 #define STATION_SHUTTLE_LANE 14  // Tiles from the dock to the holding point.
+#define STATION_SHUTTLE_SWING (20 SECONDS) // How long something in her lane holds her before she swings wide around it.
 
 /obj/structure/station_shuttle_hull
 	name = "station shuttle hull"
@@ -82,10 +83,12 @@
 	var/tmp/datum/callback/on_arrival = null
 	var/tmp/step_timer = null
 	var/tmp/held = FALSE    // Waiting for a tile in her way to clear.
+	var/tmp/held_since = 0
+	var/tmp/told_admins = FALSE
 	var/broken = null       // Why she could not be built, or null.
 
 /datum/station_shuttle/persistence_runtime_var(key)
-	return (key in list("target_x", "on_arrival", "step_timer", "held")) || ..(key)
+	return (key in list("target_x", "on_arrival", "step_timer", "held", "held_since", "told_admins")) || ..(key)
 
 /datum/station_shuttle_holder
 	var/datum/station_shuttle/shuttle = null
@@ -194,7 +197,11 @@
 	if (!moved)
 		if (!held)
 			held = TRUE
+			held_since = world.time
 			log_game("Station shuttle: held at [body.px],[body.py] ([body.last_refusal]).")
+			warn_lane(dx)
+		if (world.time - held_since >= STATION_SHUTTLE_SWING && swing_wide())
+			return
 		step_timer = addtimer(CALLBACK(src, PROC_REF(fly_step)), 1 SECOND, TIMER_STOPPABLE)
 		return
 	held = FALSE
@@ -203,6 +210,35 @@
 		arrived()
 		return
 	step_timer = addtimer(CALLBACK(src, PROC_REF(fly_step)), STATION_SHUTTLE_STEP, TIMER_STOPPABLE)
+
+/// Tells anyone on her deck in the tiles ahead of her to get clear.
+/datum/station_shuttle/proc/warn_lane(dx)
+	var/deck = deck_storey()
+	for (var/turf/T in body.cells())
+		var/turf/ahead = locate(T.x + dx, T.y, T.z)
+		if (!ahead || body.contains(ahead))
+			continue
+		for (var/mob/living/M in ahead) // any storey: the storey is checked below
+			if (storey_of(M) == deck)
+				to_chat(M, SPAN_WARNING("The station shuttle is coming through. Get clear of her path!"))
+
+/// Something in her lane has held her too long: she swings wide around it and comes in at the end of her trip at once.
+/// Returns TRUE when she got there; FALSE when the end of her trip is blocked too (admins are told once).
+/datum/station_shuttle/proc/swing_wide()
+	var/list/old = body.cells()
+	var/list/cabin_air = cabin_air()
+	var/from_x = body.px
+	if (!body.shift(target_x, body.py, body.z))
+		if (!told_admins)
+			told_admins = TRUE
+			message_admins("The station shuttle is stuck at [body.px],[body.py] and cannot reach column [target_x]: [body.last_refusal]")
+		return FALSE
+	held = FALSE
+	told_admins = FALSE
+	log_game("Station shuttle: swung wide from [from_x] to [target_x] around something in her lane.")
+	moved_by(old, target_x - from_x, cabin_air)
+	arrived()
+	return TRUE
 
 /datum/station_shuttle/proc/arrived()
 	var/datum/callback/C = on_arrival
@@ -265,3 +301,4 @@
 
 #undef STATION_SHUTTLE_STEP
 #undef STATION_SHUTTLE_LANE
+#undef STATION_SHUTTLE_SWING

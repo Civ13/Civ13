@@ -3776,6 +3776,8 @@
 "/datum/station_shuttle:fly_step": ["", "One tile along the lane. Waits a second when something is in her way."],
 "/datum/station_shuttle:fly_to": ["x, datum/callback/arrival, delay = STATION_SHUTTLE_STEP", "Flies her along her lane to column x and calls back on arrival (at once when she is there)."],
 "/datum/station_shuttle:moved_by": ["list/old, dx, list/cabin_air = null", "After a step of dx: her join points follow her, the rooms she left and entered are found again, and her sealed cabin keeps its own air."],
+"/datum/station_shuttle:swing_wide": ["", "Something in her lane has held her too long: she swings wide around it and comes in at the end of her trip at once. Returns TRUE when she got there; FALSE when the end of her trip is blocked too (admins are told once)."],
+"/datum/station_shuttle:warn_lane": ["dx", "Tells anyone on her deck in the tiles ahead of her to get clear."],
 "/datum/sticker:rarity_color": ["", "Returns the hex colour used to display this sticker's rarity."],
 "/datum/sticker:rarity_name": ["", "Returns the rarity of this sticker as text, such as Common or Legendary."],
 "/datum/storage_window:auto_target": ["obj/item/I", "Returns the worn storage that item I fits into, if any."],
