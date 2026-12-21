@@ -132,6 +132,48 @@ var/global/list/sea_dived_hulls
 		if (W.client)
 			W.update_sight()
 
+// Everything aboard is drawn at the one level of her storey, so her crew see
+// all her decks at once: the upper deck (her old roof) would lie over her main
+// deck and hide everyone on it. Each of her crew is shown only the deck they
+// stand on, as on the surface (storey_sight_filter.dm): the others get blank
+// pictures from loft_under_sight_update (loft_storeys.dm).
+/// Returns the deck of a dived submarine A stands on, as a storey of her own: 0 her main deck, 1 the deck over it, -1 a hold under it.
+/proc/sea_dived_rel_storey(atom/movable/A)
+	if (istype(A, /obj/structure/loft))
+		var/obj/structure/loft/P = A
+		return P.storey
+	if (ismob(A))
+		var/mob/M = A
+		return (M.loft_floor && !QDELETED(M.loft_floor)) ? M.loft_floor.storey : 0
+	return isnull(A.sea_old_invisibility) ? 0 : storey_from_hide_level(A.sea_old_invisibility)
+
+/// Returns, as an assoc list (thing = TRUE), what aboard the dived submarine viewer is on they should not see from their deck: the things of her other decks, except a lower deck where no floor of theirs covers it.
+/proc/sea_dived_view_hidden(mob/viewer, turf/centre, radius)
+	. = list()
+	var/datum/craft/K = viewer ? viewer.aloft_in : null
+	if (!K || !centre)
+		return
+	var/view = sea_dived_rel_storey(viewer)
+	var/list/covered = view > 0 ? list() : null
+	for (var/atom/movable/A in range(radius, centre))
+		if (A == viewer || A.aloft_in != K || !(isobj(A) || ismob(A)))
+			continue
+		// Stairs are in sight from either end.
+		if (istype(A, /obj/structure/loft_stairs))
+			var/obj/structure/loft_stairs/S = A
+			if (S.storey == view || S.from_storey == view || S.storey_fitting == view)
+				continue
+		var/rel = sea_dived_rel_storey(A)
+		if (rel == view)
+			continue
+		// From her upper deck, each tile shows the highest deck at or under it: her main deck past the edge of theirs.
+		if (view > 0 && isturf(A.loc))
+			if (isnull(covered[A.loc]))
+				covered[A.loc] = storey_view_top(A.loc, view)
+			if (rel == covered[A.loc])
+				continue
+		.[A] = TRUE
+
 /// Keeps what is aboard her drawn at her storey, and lets off what is no longer on her deck.
 /datum/craft/proc/sea_dived_redraw()
 	if (!aloft_aboard)
