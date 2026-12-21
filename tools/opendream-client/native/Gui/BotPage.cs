@@ -7,7 +7,8 @@ namespace Civ13.Launcher.Gui;
 
 // Civilizationbot tab: start, stop, restart and update the configured bot through its control.php,
 // and follow its logs. A bot this window starts stops when the window closes; one started some
-// other way is left running.
+// other way is left running. With "Start when the launcher opens" ticked (BotAutoStart), the window
+// starts a stopped bot as it opens.
 internal sealed partial class LauncherWindow {
     private static readonly TimeSpan BotStopWait = TimeSpan.FromSeconds(90);
     private readonly OwnedBot ownedBot = new();
@@ -39,6 +40,20 @@ internal sealed partial class LauncherWindow {
         Row("Bot folder", bot.Root);
         Row("Profile", bot.Profile);
         Row("When the launcher closes", "A bot started here is stopped first; one started outside the launcher keeps running");
+        layout.Controls.Add(new Label { Text = "When the launcher opens", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 7, 12, 3) });
+        var autoStart = new CheckBox {
+            Text = "Start Civilizationbot if it is not already running", AutoSize = true, Margin = new Padding(0, 5, 0, 3),
+            Checked = BotAutoStart.Enabled(root)
+        };
+        autoStart.CheckedChanged += (_, _) => {
+            try {
+                BotAutoStart.Set(root, autoStart.Checked);
+                BotLine(autoStart.Checked ? "Civilizationbot will start when the launcher opens, if it is not already running." : "Civilizationbot will no longer start when the launcher opens.");
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+                BotLine("Could not save the start-up choice: " + e.Message);
+            }
+        };
+        layout.Controls.Add(autoStart);
         layout.Controls.Add(new Label { Text = "Log level", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 7, 12, 3) });
         var levelRow = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0), WrapContents = false };
         botLogLevel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110, Margin = new Padding(0, 3, 8, 3) };
@@ -89,7 +104,7 @@ internal sealed partial class LauncherWindow {
         };
         layout.Controls.Add(botLog);
         layout.SetColumnSpan(botLog, 2);
-        for (var row = 0; row < 6; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (var row = 0; row < 7; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         page.Controls.Add(layout);
         // Status every few seconds while anything could change: the tab is open, or a bot here is running.
@@ -99,8 +114,23 @@ internal sealed partial class LauncherWindow {
             if (tabs.SelectedTab == page) RefreshBotLog(false);
         };
         page.Enter += async (_, _) => { await RefreshBot(); RefreshBotLog(true); };
-        _ = RefreshBot();
+        _ = StartBotOnOpen();
         return page;
+    }
+
+    // The first status read as the window opens; with the start-up box ticked, a stopped bot is then
+    // started the same way as the Start button (so it also stops when this launcher closes).
+    private async Task StartBotOnOpen() {
+        await RefreshBot();
+        if (!BotAutoStart.Enabled(root) || botBusy || ownedBot.Running) return;
+        if (BotAutoStart.ShouldStart(true, botStatus)) {
+            HostLine("Starting Civilizationbot, which was not running (start when the launcher opens is on).");
+            await StartBot();
+        } else if (botStatus is { Ok: false, Running: false } status) {
+            BotLine("Not started on open: the bot's status could not be read (" + status.Error + ").");
+        } else if (botStatus is { Running: false, StopPending: true }) {
+            BotLine("Not started on open: an old stop request is blocking start.");
+        }
     }
 
     // Saves the chosen level in the bot's profile. A running bot only reads it when it starts, so offer a restart.

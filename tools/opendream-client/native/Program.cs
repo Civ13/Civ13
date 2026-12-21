@@ -104,6 +104,12 @@ public static class Program {
             if (args.Length > 0 && args[0] == WmiHealth.Option) return WmiHealth.Command(args, Console.Out);
             if (args.Length > 0 && args[0] == MidiKeyboard.Option) return MidiKeyboard.Run(args, Console.In);
             if (args.Length > 0 && args[0] == BotCommand.Option) {
+                if (args.Length > 1 && args[1] == BotCommand.AutoStartAction) {
+                    var (enabled, autoRoot) = BotCommand.ParseAutoStart(args);
+                    var dataRoot = autoRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Civ13");
+                    BotCommand.Load(dataRoot);
+                    return BotCommand.AutoStart(dataRoot, enabled, Console.Out);
+                }
                 if (args.Length > 1 && args[1] == BotCommand.LogLevelAction) {
                     var (level, levelRoot) = BotCommand.ParseLogLevel(args);
                     var levelBot = BotCommand.Load(levelRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Civ13"));
