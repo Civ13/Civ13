@@ -310,6 +310,7 @@
 		if (!course_drawn_set)
 			course_drawn_set = list()
 		vehicle_tilt_shift(A, old ? old[1] : 0, old ? old[2] : 0, next ? next[1] : 0, next ? next[2] : 0, course_drawn_set)
+		sea_view_rider_shifted(A, old, next) // naval/sea_view.dm
 		// People lean with the deck they stand on (craft/vehicle_free_steer_frame.dm).
 		vehicle_deck_lean_set(A, next ? tilt : 0)
 		if ((old && old[3]) || (next && next[3]))

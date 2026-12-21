@@ -396,6 +396,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		if (!steer_drawn_set)
 			steer_drawn_set = list()
 		vehicle_tilt_shift(A, old ? old[1] : 0, old ? old[2] : 0, next ? next[1] : 0, next ? next[2] : 0, steer_drawn_set)
+		sea_view_rider_shifted(A, old, next) // naval/sea_view.dm
 		// People lean with the floor they stand on.
 		vehicle_deck_lean_set(A, next ? tilt : 0)
 		if (A.turn_swing_turns())
