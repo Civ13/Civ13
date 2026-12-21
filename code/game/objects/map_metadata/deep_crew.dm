@@ -523,7 +523,7 @@ var/global/list/deep_crew_sub_markers
 	ID = MAP_DEEP_CREW
 	title = "Deep Crew"
 	description = "One crew runs a submarine out of a chain of sea outposts, taking salvage, cargo, survey and hunting jobs in the deep."
-	lobby_icon = 'icons/lobby/subcom13.png'
+	lobby_icon = 'icons/lobby/deep_crew.png'
 	faction_organization = list(CIVILIAN)
 	faction1 = CIVILIAN
 	faction2 = CIVILIAN

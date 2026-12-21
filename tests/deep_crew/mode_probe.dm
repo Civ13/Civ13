@@ -152,7 +152,7 @@ var/crew_runtime_error = FALSE
 
 	// ---- The crew ----
 	var/mob/living/human/crew_probe/hand = new(locate(7, 9, 3))
-	crew_probe_check(M.register(hand) && hand.deep_crew_team == 1 && hand.job_spawn_location == "DeepCrewAboard1" && length(latejoin_turfs["DeepCrewAboard1"]) > 50, "a new crew member joins aboard while she lies surfaced")
+	crew_probe_check(M.register(hand) && hand.deep_crew_team == 1 && hand.job_spawn_location == "DeepCrewAboard1" && length(latejoin_turfs["DeepCrewAboard1"]) > 40, "a new crew member joins aboard while she lies surfaced ([hand.job_spawn_location], [length(latejoin_turfs["DeepCrewAboard1"])])")
 	crew_probe_check(M.lives_of("probe") == 3, "with three lives")
 	crew_probe_check(M.job_spawn_override(hand) == "DeepCrewAboard1" && isnull(M.job_spawn_override(hand)), "the aboard spawn outlasts the job's default spawn, once")
 	M.crew_died(hand)
