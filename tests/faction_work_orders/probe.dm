@@ -701,7 +701,40 @@ var/list/work_fixture_failures = list()
 	qdel(staff)
 	var/list/demoted = work_fixture_bridge("discord_view", list("discord" = "444444444444444444", "ckey" = "workfixturemember", "slot" = 2))
 	work_fixture_check(!demoted[1] && demoted[2] == "refused", "without the rank the same account is refused")
+	work_fixture_discord_watch(first)
 	work_fixture_panel_view(first)
+
+/proc/work_fixture_watch(list/req)
+	return work_fixture_bridge("discord_watch", list("discord" = "222222222222222222") + req)
+
+// The play-in-Discord view: the same rule as the view card on every frame, and each picture sent once.
+/proc/work_fixture_discord_watch(mob/living/human/first)
+	var/list/opened = work_fixture_watch(list("slot" = 2))
+	work_fixture_check(opened[1] && opened[2]["frame"] == 1 && length(opened[2]["text"]), "a player starts watching their own character")
+	if (!opened[1])
+		return
+	var/watch = opened[2]["watch"]
+	var/list/text = list(opened[2]["text"])
+	for (var/n in 2 to opened[2]["parts"])
+		var/list/more = work_fixture_watch(list("watch" = watch, "frame" = 1, "part" = n))
+		text += more[1] ? more[2]["text"] : ""
+	var/list/scene = json_decode(jointext(text, ""))
+	work_fixture_check(scene["reset"] == 1 && scene["name"] == first.real_name && length(scene["appearances"]) && !("screen" in scene), "the first frame holds its appearances and no HUD")
+	var/list/same = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	work_fixture_check(same[1] && same[2]["same"] && !same[2]["text"], "nothing changed, nothing sent")
+	new /obj/item/stack/material/wood(get_turf(first))
+	var/list/next = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	var/list/changed = next[1] && next[2]["parts"] == 1 ? json_decode(next[2]["text"]) : null
+	work_fixture_check(islist(changed) && !changed["reset"] && length(changed["appearances"]) < length(scene["appearances"]), "a change sends the scene with only its new appearances")
+	var/list/other = work_fixture_watch(list("ckey" = "workfixturestaff"))
+	work_fixture_check(!other[1] && other[2] == "refused", "a player cannot watch someone else's character")
+	var/owner = first.persistence_owner_ckey
+	first.persistence_owner_ckey = "someoneelse"
+	var/list/lost = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	work_fixture_check(!lost[1] && lost[2] == "absent", "a watch ends when the character is no longer theirs")
+	first.persistence_owner_ckey = owner
+	var/list/stale = work_fixture_watch(list("slot" = 2, "watch" = watch + 1))
+	work_fixture_check(!stale[1] && stale[2] == "watch_gone", "an old watch is refused")
 
 /proc/work_fixture_panel_call(list/req)
 	var/datum/agent_identity/A = new

@@ -1,0 +1,62 @@
+# Civ13 inside Discord
+
+A [Discord Activity](https://docs.discord.com/developers/activities/overview): a
+page that opens inside Discord and shows a player the 15x15 tiles around their
+own character, live. It is read only.
+
+```
+Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> each land's world/Topic
+```
+
+- **Who is asking** comes from Discord: with proxy authentication on, its proxy
+  signs every request with the application's key. There is no sign-in, password
+  or client secret. A request without a valid signature gets only the page.
+- **Who may see what** is decided by the game on every frame: a player sees the
+  characters of the BYOND keys verified to their Discord account, nobody else's
+  ([docs/agent-control.md](../../docs/agent-control.md), "Discord Activity").
+- **Its token** (`<group root>/discordplay-token.txt`) can only watch. It stays
+  on the host and is never sent to the page or logged.
+- The page draws with byond-devtools' renderer. Each picture is sent once, and
+  whole icon files are never sent.
+
+## Run it
+
+Needs Node 22 or newer and a checkout of
+[byond-devtools](https://github.com/Civ13/byond-devtools), on the machine that
+hosts the group.
+
+```
+node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
+```
+
+```json
+{
+  "port": 47302,
+  "application_id": "<Discord application ID>",
+  "public_key": "<its public key, from General Information>",
+  "group_root": "D:/Civ13Regions/earth",
+  "devtools": "D:/GitHub/byond-devtools",
+  "servers": ["<Discord server ID>"]
+}
+```
+
+- `servers` lists the Discord servers whose members may use it. `players` (user
+  IDs) lets single people in anywhere, and `"everyone": true` lets in anyone who
+  can open it. With none of them it answers nobody.
+- Set `"discord_play_agent": true` in the group file and run `config-apply`, so
+  the worlds accept its token. No restart is needed.
+
+## Set up the Discord application
+
+1. In the [Developer Portal](https://discord.com/developers/applications), open
+   the application and turn on **Activities**.
+2. In the Activities settings, turn on **proxy authentication** and tick the
+   platforms it should open on.
+3. Under **URL Mappings**, point `/` at the tunnel's host name.
+4. Add that host name to the tunnel, pointing at `http://127.0.0.1:47302`.
+
+## Tests
+
+`python3 tests/agent_control/test_discord_watch.py` runs the source contracts
+and, where Node is installed, `tests/discord_activity/activity.test.mjs`. The
+native checks are in `tests/faction_work_orders/probe.dm`.

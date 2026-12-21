@@ -1,0 +1,16 @@
+:root { color-scheme: dark; --edge: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px)); }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #111; color: #e8e4da; font: 15px/1.4 system-ui, sans-serif; padding: var(--edge) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; }
+h1 { margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+label { display: flex; align-items: center; gap: 8px; white-space: nowrap; color: #b9b3a5; }
+select { font: inherit; color: #e8e4da; background: #222; border: 1px solid #555; border-radius: 4px; min-height: 36px; padding: 0 8px; }
+select:focus-visible { outline: 2px solid #d9b45b; outline-offset: 1px; }
+main { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+main > * { grid-area: 1 / 1; }
+canvas { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); image-rendering: pixelated; background: #000; }
+canvas.stale { opacity: .35; }
+#note { max-width: 32ch; margin: 0; padding: 10px 14px; text-align: center; background: #111d; border-radius: 6px; }
+#note:empty { display: none; }
+button { font: inherit; min-height: 36px; margin-top: 8px; padding: 0 14px; color: #111; background: #d9b45b; border: 0; border-radius: 4px; }

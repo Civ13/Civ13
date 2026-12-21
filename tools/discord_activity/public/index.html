@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Civ13</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js" data-application="APPLICATION_ID"></script>
+</head>
+<body>
+<header>
+  <h1 id="who">Civ13</h1>
+  <label>Character
+    <select id="slot">
+      <option value="">Playing now</option>
+      <option value="1">Slot 1</option>
+      <option value="2">Slot 2</option>
+      <option value="3">Slot 3</option>
+      <option value="4">Slot 4</option>
+    </select>
+  </label>
+</header>
+<main>
+  <canvas id="view" width="480" height="480" role="img" aria-label="The area around your character"></canvas>
+  <p id="note" role="status">Connecting to the game</p>
+</main>
+</body>
+</html>

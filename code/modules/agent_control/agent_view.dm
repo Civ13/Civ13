@@ -26,6 +26,10 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	var/list/icon_rows = list()
 	var/runtime_icons = 0
 	var/skipped_icons = 0
+	var/max_runtime_icons = AGENT_VIEW_MAX_RUNTIME_ICONS
+	// Set for a dump used frame after frame (agent_discord_watch.dm): the appearances it has numbered.
+	// Holding them keeps their refs, and their icons' refs, from being given to something else.
+	var/list/held
 
 /// Returns the index of icon in the dump's icon table, adding it when new.
 /datum/agent_view_dump/proc/icon_index(icon)
@@ -37,7 +41,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 		return icons[key]
 	var/list/row = list("source" = named ? "[icon]" : null)
 	if (!named)
-		var/data = runtime_icons < AGENT_VIEW_MAX_RUNTIME_ICONS ? agent_icon_base64(icon) : null
+		var/data = runtime_icons < max_runtime_icons ? agent_icon_base64(icon) : null
 		if (data && length(data) <= AGENT_VIEW_MAX_ICON_BYTES)
 			runtime_icons++
 			row["base64"] = data
@@ -65,6 +69,9 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	app_rows += list(null)
 	var/n = app_rows.len
 	apps[ref_key] = n
+	if (held)
+		var/atom/A = isatom(source) ? source : null
+		held += A ? A.appearance : source
 	var/list/row = list(
 		"icon" = icon_index(M.icon), "icon_state" = "[M.icon_state]", "dir" = M.dir,
 		"layer" = M.layer, "plane" = M.plane, "pixel_x" = M.pixel_x, "pixel_y" = M.pixel_y,
@@ -120,9 +127,10 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 // (the renderer draws them black, as a player's screen would).
 // extra_screen: screen objects to draw for a body nobody is playing, which has no client to
 // hold them (fixtures showing a HUD part headless). no_hud: leave the player's HUD out entirely, so none of its
-// appearances, icons or text reach the dump (views shown to someone else).
+// appearances, icons or text reach the dump (views shown to someone else). D: a dump to go on
+// numbering in, for a view read frame after frame.
 /// Builds a dump of everything M can see within radius, for agent clients to render.
-/proc/agent_view_dump(atom/center, radius, list/extra_screen, no_hud = FALSE)
+/proc/agent_view_dump(atom/center, radius, list/extra_screen, no_hud = FALSE, datum/agent_view_dump/D = null)
 	// A mob sees with its own sight; a tile (the phone operator page) is seen as a living eye there would.
 	var/mob/M = ismob(center) ? center : null
 	var/see = M ? M.see_invisible : SEE_INVISIBLE_LIVING
@@ -131,7 +139,8 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 		agent_fail("invalid_state", "the character is not on the map")
 	var/x1 = max(1, here.x - radius), y1 = max(1, here.y - radius)
 	var/x2 = min(world.maxx, here.x + radius), y2 = min(world.maxy, here.y + radius)
-	var/datum/agent_view_dump/D = new
+	if (!D)
+		D = new
 	var/list/cells = list()
 	var/vis = 0
 	// What the storey filter keeps out of their sight (multiz/storey_sight_filter.dm). A
