@@ -77,6 +77,7 @@ AGENT_CONTROL_OFFLINE_TESTS = frozenset({
     'tests/agent_control/test_needs_routines.py',
     'tests/agent_control/test_voice.py',
     'tests/agent_control/test_inactive_jobs.py',
+    'tests/agent_control/test_discord_view.py',
 })
 # Explicitly opt-in source-bound fixture; do not admit its native runner to CI.
 AGENT_CONTROL_MANUAL_NATIVE = frozenset({
