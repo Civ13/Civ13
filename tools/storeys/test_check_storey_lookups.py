@@ -95,7 +95,45 @@ class StoreyLookupsTest(unittest.TestCase):
         cs.write_baseline(base, {k: v for k, v in counts.items() if k != first})
         cs.write_baseline(self.baseline, counts)
         status, out = self.run_tool(['check', '--allowed-baseline', str(base)])
-        self.assertEqual([p['key'] for p in out['problems']], [first])
+        # The lookup the base doesn't allow is new, and the baseline that lists it grew.
+        self.assertEqual(sorted((p['kind'], p['key']) for p in out['problems']), [('grown', first), ('storey', first)])
+
+    def test_baseline_cannot_raise_a_count(self):
+        scanner = cs.Scanner(self.dme)
+        counts = scanner.keys()
+        first = sorted(counts)[0]
+        base = self.root / 'base.json'
+        cs.write_baseline(base, counts)
+        cs.write_baseline(self.baseline, dict(counts, **{first: counts[first] + 1}))
+        status, out = self.run_tool(['check', '--allowed-baseline', str(base)])
+        self.assertEqual(status, 1)
+        self.assertEqual([(p['kind'], p['key']) for p in out['problems']], [('grown', first)])
+
+    def test_strings_contents_inferred_types_and_instances(self):
+        (self.root / 'code/beds.dm').write_text('''/mob/sleeper/proc/talk()
+	var/note = "locate(/obj/bed) in loc"
+	var/said = "[locate(/obj/bed) in loc]"
+	var/obj/roof/R = locate() in loc
+	for (var/mob/M in loc.contents)
+		M.wake()
+	if (locate(src) in get_step(src, 1))
+		return R
+''', encoding='utf-8')
+        scanner = cs.Scanner(self.dme, {'any_storey_types': ['/obj/roof']})
+        # Not: text inside a string (line 2), a roof found by its variable's type (line 4).
+        self.assertEqual(sorted(l.line for l in scanner.lookups), [3, 5, 7])
+        status, out = self.run_tool(['fix', '--new', '--config', str(self.write_config({'any_storey_types': ['/obj/roof']}))])
+        text = (self.root / 'code/beds.dm').read_text(encoding='utf-8').split('\n')
+        self.assertEqual(text[1], '\tvar/note = "locate(/obj/bed) in loc"')
+        self.assertEqual(text[2], '\tvar/said = "[storey_locate(/obj/bed, loc, src)]"')
+        self.assertEqual(text[4], '\tfor (var/mob/M in storey_contents(loc, src))')
+        self.assertEqual(text[6], '\tif (locate(src) in get_step(src, 1))')
+        self.assertIn('code/beds.dm:7: locate(src) looks for one thing', '\n'.join(out['manual']))
+
+    def write_config(self, config):
+        path = self.root / 'storeys.json'
+        path.write_text(json.dumps(config), encoding='utf-8')
+        return path
 
     def test_fix_new_rewrites_atom_procs_and_lists_the_rest(self):
         status, out = self.run_tool(['fix', '--new'])

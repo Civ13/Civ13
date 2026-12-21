@@ -227,7 +227,7 @@ var/global/photo_count = 0
 /// Returns a text description of the humans on the_turf, including what they hold.
 /obj/item/camera/proc/get_mobs(turf/the_turf as turf)
 	var/mob_detail
-	for(var/mob/living/human/A in storey_contents(the_turf, src))
+	for(var/mob/living/human/A in the_turf)
 		if(A.invisibility) continue
 		var/holding = null
 		if(A.l_hand || A.r_hand)

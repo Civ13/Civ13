@@ -199,7 +199,7 @@
 	if (B != T)
 		below_storey = 0
 	var/power = 0
-	for (var/obj/structure/S in storey_contents(B, src))
+	for (var/obj/structure/S in B) // any storey: the fireplace stands on the storey below
 		if (!QDELETED(S) && !istype(S, /obj/structure/chimney) && storey_of_own(S) == below_storey && storey_heat_carrier(S) == carrier)
 			power += building_heat_power(S)
 	return power * CHIMNEY_CARRY

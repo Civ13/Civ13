@@ -92,10 +92,10 @@ var/global/list/aloft_pedal_airships = list()
 		return "nothing"
 	if (!istype(G, /turf/floor) || G.density || istype(G, /turf/floor/broken_floor) || !G.aircraft_rough_ground())
 		return "\the [G]"
-	for (var/obj/O in storey_contents(G, src))
+	for (var/obj/O in G)
 		if (O.density && O != src && O.aloft_in != src)
 			return "\the [O]"
-	for (var/mob/living/L in storey_contents(G, src))
+	for (var/mob/living/L in G)
 		if (L.density && !(L in ontop))
 			return "[L]"
 	return null

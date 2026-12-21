@@ -27,7 +27,7 @@
 		if (T && reagents)
 			reagents.touch_turf(T)
 			var/mob/M
-			for (var/atom/A in storey_contents(T, src))
+			for (var/atom/A in T)
 				if (!ismob(A) && A.simulated) // Mobs are handled differently
 					reagents.touch(A)
 				else if (ismob(A) && !M)

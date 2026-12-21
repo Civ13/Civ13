@@ -6,8 +6,10 @@ name: Storey lookups
 #
 # Pull request code (its tests and build script) runs only in the read-only "tests" and "compile"
 # jobs. The scan, the fix and the push use the base branch's tool on an untouched checkout, and the
-# push applies only the diff the fixer wrote.
+# push applies only the diff the fixer wrote. A manual run checks a branch against its own baseline
+# and fixes nothing.
 on:
+  workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
@@ -20,12 +22,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: storey-lookups-${{ github.event.pull_request.number }}
+  group: storey-lookups-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 env:
   PR: ${{ github.event.pull_request.number }}
-  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
   HEAD_REF: ${{ github.event.pull_request.head.ref }}
   SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
 jobs:
@@ -36,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ env.HEAD_SHA }}
           persist-credentials: false
       - name: Storey lookup tool tests
         run: |
@@ -53,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ env.HEAD_SHA }}
           fetch-depth: 0
           persist-credentials: false
       - name: Check for new storey-blind lookups
@@ -64,8 +66,13 @@ jobs:
           OUT="$RUNNER_TEMP/storey-lookups"
           mkdir -p "$OUT/tool"
           # The base branch's tools, settings and baseline decide; the pull request can't loosen them.
+          if ! git cat-file -e "$BASE_SHA:tools/storeys/check_storey_lookups.py" 2>/dev/null; then
+            echo "::notice::The base branch has no storey lookup check yet; it applies once the tool is on the base branch."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           for f in refs/check_refs.py refs/ci_review.py storeys/check_storey_lookups.py storeys/storeys.json storeys/storey-baseline.json; do
-            git show "$BASE_SHA:tools/$f" > "$OUT/tool/${f#*/}" 2>/dev/null || cp "tools/$f" "$OUT/tool/${f#*/}"
+            git show "$BASE_SHA:tools/$f" > "$OUT/tool/${f#*/}" || { echo "::error::the base branch has no tools/$f"; exit 1; }
           done
           set +e
           python3 -I "$OUT/tool/check_storey_lookups.py" check --dme civ13.dme --config "$OUT/tool/storeys.json" \
@@ -75,9 +82,12 @@ jobs:
           python3 -I "$OUT/tool/check_storey_lookups.py" check --dme civ13.dme --config "$OUT/tool/storeys.json" \
             --baseline tools/storeys/storey-baseline.json --allowed-baseline "$OUT/tool/storey-baseline.json" || true
           echo "found=$([ "$status" = 0 ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+      - name: Fail a manual run with storey-blind lookups
+        if: steps.check.outputs.found == 'true' && github.event_name != 'pull_request'
+        run: exit 1
       - name: Fix them
         id: fix
-        if: steps.check.outputs.found == 'true'
+        if: steps.check.outputs.found == 'true' && github.event_name == 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
@@ -90,7 +100,7 @@ jobs:
           git diff -U0 > "$OUT/fix.diff"
           if [ -s "$OUT/fix.patch" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: steps.check.outputs.found == 'true'
+        if: steps.check.outputs.found == 'true' && github.event_name == 'pull_request'
         with:
           name: storey-lookups-fix
           path: ${{ runner.temp }}/storey-lookups
@@ -162,7 +172,7 @@ jobs:
 
   report:
     needs: [check, compile, push]
-    if: always() && needs.check.outputs.found == 'true'
+    if: always() && needs.check.outputs.found == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

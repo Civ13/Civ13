@@ -48,6 +48,50 @@ LOCATE_IN = re.compile(r'\blocate\s*\((?P<type>[^()]*?)\)\s+in\s+(?P<expr>[\w.]+
 FOR_IN = re.compile(r'\bfor\s*\(\s*var/(?:(?P<type>[\w/]+)/)?\w+(?:\s+as\s+[\w|]+)?\s+in\s+(?P<expr>[\w.]+(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?)\s*\)')
 
 
+def mask_strings(text):
+    """Blanks the literal text of DM strings, keeping [interpolations] and the line's length, so a lookup
+    written inside a string is neither flagged nor rewritten."""
+    out = []
+    in_string = False
+    depth = 0
+    escaped = False
+    for ch in text:
+        if in_string and depth == 0:
+            if escaped:
+                escaped = False
+                out.append(' ')
+            elif ch == '\\':
+                escaped = True
+                out.append(' ')
+            elif ch == '"':
+                in_string = False
+                out.append(ch)
+            elif ch == '[':
+                depth = 1
+                out.append(ch)
+            else:
+                out.append(' ')
+            continue
+        if in_string:
+            # Inside an [interpolation]: code, which may nest brackets.
+            if ch == '[':
+                depth += 1
+            elif ch == ']':
+                depth -= 1
+            out.append(ch)
+            continue
+        if ch == '"':
+            in_string = True
+        out.append(ch)
+    return ''.join(out)
+
+
+def inferred_type(text, start):
+    """The type an untyped locate() takes from the variable it is assigned to (var/obj/x = locate() in T), or ''."""
+    declared = re.search(r'\bvar/((?:\w+/)+)\w+\s*=\s*$', text[:start])
+    return '/' + declared.group(1).rstrip('/') if declared else ''
+
+
 def proc_label(proc):
     owner = proc.owner.rstrip('/')
     return f'{owner}/{proc.name}' if owner else f'/proc/{proc.name}'
@@ -91,10 +135,12 @@ class Scanner:
                 text = strip_comment(original)
                 if ' in ' not in text:
                     continue
-                for m in LOCATE_IN.finditer(text):
-                    if self.is_tile(proc, m.group('expr')) and not self.any_storey(m.group('type')):
+                code = mask_strings(text)
+                for m in LOCATE_IN.finditer(code):
+                    looked = m.group('type').strip() or inferred_type(text, m.start())
+                    if self.is_tile(proc, m.group('expr')) and not self.any_storey(looked):
                         self.lookups.append(Lookup(proc, number, 'locate', m, text))
-                for m in FOR_IN.finditer(text):
+                for m in FOR_IN.finditer(code):
                     if self.is_tile(proc, m.group('expr')) and not self.any_storey(m.group('type')):
                         self.lookups.append(Lookup(proc, number, 'for', m, text))
 
@@ -108,6 +154,8 @@ class Scanner:
         return under(looked, self.config['any_storey_types'])
 
     def is_tile(self, proc, expr):
+        if expr.endswith('.contents') and expr != '.contents':
+            return self.is_tile(proc, expr[: -len('.contents')])
         if TILE_CALL.match(expr):
             return True
         if re.fullmatch(r'locate\s*\([^,()]+,[^,()]+,[^,()]+\)', expr):
@@ -149,6 +197,14 @@ def allowed(baseline, base):
     return {k: min(v, base.get(k, 0)) for k, v in baseline.items() if base.get(k, 0)}
 
 
+def grown(baseline, base):
+    """Entries the submitted baseline adds or raises above the base branch's: the baseline only shrinks."""
+    return [{'file': None, 'line': None, 'key': k, 'kind': 'grown',
+             'message': f'{k} is listed {v} time(s), more than the base branch allows ({base.get(k, 0)}); '
+                        f'the baseline only shrinks, so fix the lookup instead'}
+            for k, v in sorted(baseline.items()) if v > base.get(k, 0)]
+
+
 def check(scanner, baseline):
     problems = []
     seen = {}
@@ -185,20 +241,26 @@ def fix(scanner, targets):
         lines = edits.setdefault(lookup.file, {})
         current = lines.get(lookup.line - 1, scanner.code.lines[lookup.file][lookup.line - 1])
         expr = lookup.match.group('expr')
+        # The helpers take the tile itself: T.contents is asked about as T.
+        tile = expr[: -len('.contents')] if expr.endswith('.contents') else expr
         if lookup.kind == 'locate':
             old = lookup.match.group(0)
             wanted = lookup.match.group('type').strip()
             if not wanted:
                 # locate() in T takes its type from the variable it is assigned to.
-                declared = re.search(r'\bvar/((?:\w+/)+)\w+\s*=\s*$', current[: current.find(old)] if old in current else '')
-                if not declared:
+                wanted = inferred_type(current, current.find(old)) if old in current else ''
+                if not wanted:
                     manual.append(f'{lookup.file}:{lookup.line}: locate() with no type; name the type and use {config["locate"]}()')
                     continue
-                wanted = '/' + declared.group(1).rstrip('/')
-            new = f'{config["locate"]}({wanted}, {expr}, src)'
+            if not wanted.startswith('/'):
+                # locate(src) in T asks whether that very thing is there; a type helper would match any of its kind.
+                manual.append(f'{lookup.file}:{lookup.line}: locate({wanted}) looks for one thing or a type held in a variable; '
+                              f'rewrite it by hand, for example ({wanted} in {config["contents"]}({tile}, src))')
+                continue
+            new = f'{config["locate"]}({wanted}, {tile}, src)'
         else:
             old = lookup.match.group(0)
-            new = old[: old.rindex(expr)] + f'{config["contents"]}({expr}, src)' + old[old.rindex(expr) + len(expr):]
+            new = old[: old.rindex(expr)] + f'{config["contents"]}({tile}, src)' + old[old.rindex(expr) + len(expr):]
         if old not in current:
             manual.append(f'{lookup.file}:{lookup.line}: tile lookup the tool could not rewrite; rewrite it by hand')
             continue
@@ -255,10 +317,13 @@ def main(argv=None):
         print(f'{len(scanner.lookups)} lookups written to {args.baseline}')
         return 0
     baseline = load_baseline(args.baseline)
+    grown_problems = []
     if args.allowed_baseline:
-        baseline = allowed(baseline, load_baseline(args.allowed_baseline))
+        base = load_baseline(args.allowed_baseline)
+        grown_problems = grown(baseline, base)
+        baseline = allowed(baseline, base)
     if args.command == 'check':
-        problems = check(scanner, baseline)
+        problems = check(scanner, baseline) + grown_problems
         if args.json:
             print(json.dumps({'problems': problems}, indent=2))
         else:

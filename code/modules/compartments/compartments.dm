@@ -74,6 +74,8 @@
 	var/shuttered = FALSE
 	// Life support units working on this room's air; null until looked for.
 	var/list/machines
+	/// While settle() runs for a unit that is leaving, its "\ref" tag, so nested room_machines() calls still count it. A tag, not a reference: nothing holds the unit after settle returns.
+	var/tmp/leaving_tag = null
 
 /datum/compartment/proc/volume()
 	return max(1, turfs.len)
@@ -85,8 +87,10 @@
 	settled_at = world.time
 	if (gone || seconds <= 0)
 		return
+	leaving_tag = leaving ? "\ref[leaving]" : null
 	var/list/units = room_machines(leaving)
 	if (!units.len)
+		leaving_tag = null
 		settle_leaks(seconds)
 		return
 	// Units chase targets, so a long span runs in a few large steps, each
@@ -97,6 +101,7 @@
 		settle_leaks(dt)
 		for (var/obj/structure/life_support/M in units)
 			M.work(air, dt)
+	leaving_tag = null
 
 /// Vents and cools the air through its breaches over seconds.
 /datum/compartment/proc/settle_leaks(seconds)
@@ -113,6 +118,8 @@
 /// Returns the life support units working on this room's air, looking for them when the room is new or one was added.
 /// leaving: a unit about to leave that still counts until it goes.
 /datum/compartment/proc/room_machines(obj/structure/life_support/leaving = null)
+	if (!leaving && leaving_tag)
+		leaving = locate(leaving_tag)
 	if (!machines)
 		machines = list()
 		for (var/i in 1 to turfs.len)
