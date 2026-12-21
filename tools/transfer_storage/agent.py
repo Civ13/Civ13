@@ -315,6 +315,26 @@ def _open_store(path):
     return RegionStore(path, meta['region'], meta['group'])
 
 
+class _ReadOnlyStore:
+    """The store as `stuck` reads it: a read-only connection that never migrates or
+    takes the write lock, so the report answers while the live agent is writing.
+    Opening a RegionStore here ran BEGIN IMMEDIATE and failed with "database is
+    locked" whenever the agent held a write, which the manager reported as T9."""
+
+    def __init__(self, path):
+        import sqlite3
+        if not os.path.isfile(path):
+            raise SystemExit('no transfer store at %s' % path)
+        self.db = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True, timeout=15)
+
+    def _meta(self, key):
+        row = self.db.execute('SELECT value FROM meta WHERE key = ?', (key,)).fetchone()
+        return row[0] if row else ''
+
+    def close(self):
+        self.db.close()
+
+
 def maintenance(argv):
     """`stuck --store DB --older-than S` and
     `abort-stale --store DB --transfer ID --min-age S --peer-store PEER_DB`.
@@ -332,7 +352,7 @@ def maintenance(argv):
         parser.add_argument('--min-age', type=int, required=True)
         parser.add_argument('--peer-store')
     args = parser.parse_args(argv[1:])
-    store = _open_store(args.store)
+    store = _ReadOnlyStore(args.store) if argv[0] == 'stuck' else _open_store(args.store)
     try:
         now = time.time()
         if argv[0] == 'stuck':
