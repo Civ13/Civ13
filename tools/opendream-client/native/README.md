@@ -469,6 +469,17 @@ that application's name; `discord.json` beside the launcher
 **Show on Discord** box saves the player's choice there.
 `tests/DiscordPresenceTests.cs` replaces the pipe with an in-memory stream.
 
+The region and map follow the player. Every region behind a host's relay shares
+one public port, so the joined world's name goes stale once the player travels.
+When the joined world's status carries `launcher_presence` (Civ13
+`code/modules/launcher_presence/`), the join link gets a fresh random
+`civ13_presence` key that the game carries on every region link, and the
+launcher asks that address every 30 seconds with `?civ13_presence=<sha1 of
+"civ13-presence:" + key>` (`GamePresence.cs`). Discord then shows "Playing Civ13
+on host" over "Region: Gaia - Map: ...". The answer names only the region and
+map; a world without the flag never gets a key or an ask, and a world that
+answers anything malformed is not asked again for that game.
+
 ### Presence and Join through the Social SDK (opt-in)
 
 The footer's **Show Join button on Discord** box sets this up in one click

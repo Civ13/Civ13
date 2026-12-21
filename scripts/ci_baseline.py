@@ -3862,6 +3862,8 @@ SUITES = {
                   'icons/obj/firefighting.dmi', 'tests/sprites/create_firefighting.py')},
     'voice_chat': {'files': ('tests/voice_chat/test_voice_chat.py',),
         'paths': ('tests/voice_chat/', 'code/modules/voice/')},
+    'launcher_presence': {'files': ('tests/launcher_presence/test_launcher_presence.py',),
+        'paths': ('tests/launcher_presence/', 'code/modules/launcher_presence/')},
     'ahelp_tickets': {'files': ('tests/ahelp_tickets/test_ahelp_tickets.py',),
         'paths': ('tests/ahelp_tickets/', 'code/modules/admin/verbs/ahelp_tickets.dm', 'code/modules/admin/verbs/adminhelp.dm',
                   'code/modules/admin/verbs/mentorhelp.dm', 'code/modules/admin/verbs/adminpm.dm', 'code/modules/admin/admin_verbs.dm')},

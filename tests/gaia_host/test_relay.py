@@ -134,9 +134,9 @@ class RelayedRegionSendsOnTest(unittest.TestCase):
     def test_send_player_opens_only_a_prepared_link(self):
         send = self.proc_body('/datum/shard_group/proc/send_player(')
         self.assertIn('var/url = prepare_player_link(C, id, wake, expected_slot)', send)
-        self.assertIn('return open_player_link(C, url)', send)
+        self.assertIn('return open_player_link(C, url, id)', send)
         dispatch = self.proc_body('/datum/shard_group/proc/open_player_link(')
-        self.assertLess(dispatch.index('if(!C || !url) return FALSE'), dispatch.index('C << link(url)'))
+        self.assertLess(dispatch.index('if(!C || !url) return FALSE'), dispatch.index('C << link(launcher_presence_link(C, url, id))'))
 
     def test_send_player_links_the_host_straight_to_loopback(self):
         # The host joining the gateway from 127.0.0.1 is never routed out
