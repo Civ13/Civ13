@@ -313,6 +313,11 @@ var/global/list/vehicle_offset_riders = list()
 			drop(A, TRUE)
 			continue
 		if (A.x * VEHICLE_OFFSET_TILE + A.step_x == own[3] && A.y * VEHICLE_OFFSET_TILE + A.step_y == own[4])
+			// Drawn where it was left, but perhaps filed on another tile by its own step since (a walker who was
+			// filed ahead on the deck and stepped back onto his old tile without getting anywhere): its own offset
+			// is read from the tile it is on now, or the next draw would put it a tile away.
+			own[1] = A.step_x - ox
+			own[2] = A.step_y - oy
 			continue
 		if (!deck)
 			deck = deck_tiles()
