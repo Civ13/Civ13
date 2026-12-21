@@ -17734,7 +17734,7 @@
 ":crew_program_ui_data": ["list/data, active, mob/user", "Adds the active crew program's data to a computer window's data list."],
 ":crew_roster": ["", "Returns the running crew roster, or null when this round is not a crew round."],
 ":crew_roster_start": ["list/department_types", "Starts a crew roster with one department of each type in department_types. Returns it."],
-":crewed_gauge": ["name, value, unit = \"\", warn = FALSE, max = null", "Returns one gauge for a reactor desk."],
+":crewed_gauge": ["name, value, unit = \"\", warn = FALSE, max = null, list/bands = null", "Returns one gauge for a reactor desk. A core temperature gauge may add bands: list(full power, alarm, scram, burn), null where a reactor has no such mark."],
 ":crock_can_pickle": ["obj/item/weapon/reagent_containers/food/snacks/S", "Returns TRUE when the food S is fresh grown produce that can be pickled in a crock."],
 ":crock_can_pot": ["obj/item/weapon/reagent_containers/food/snacks/S", "Returns TRUE when food S is fresh and edible enough to be potted in a crock."],
 ":crock_food_decay_step": ["obj/item/weapon/reagent_containers/food/F, obj/item/weapon/reagent_containers/glass/crock/C", "Returns the decay step for food F in crock C, slower when potted food stays in a closed crock."],

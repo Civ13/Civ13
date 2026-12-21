@@ -15,6 +15,9 @@ AIRSHIP = (ROOT / 'code/modules/naval/air_hull_mfd.dm').read_text(encoding='utf-
 DIVING = (ROOT / 'code/modules/naval/hull_diving.dm').read_text(encoding='utf-8')
 SUBMERSIBLE = (ROOT / 'code/modules/naval/personal_submersible.dm').read_text(encoding='utf-8')
 SUBMERSIBLE_MFD = (ROOT / 'code/modules/naval/submersible_mfd.dm').read_text(encoding='utf-8')
+SONAR = (ROOT / 'code/modules/naval/hull_sonar.dm').read_text(encoding='utf-8')
+REACTOR_DESK = (ROOT / 'code/modules/naval/hull_reactor_desk.dm').read_text(encoding='utf-8')
+REACTOR_CREWED = (ROOT / 'code/modules/1713/machinery/reactor_crewed.dm').read_text(encoding='utf-8')
 
 
 def page_html():
@@ -363,11 +366,11 @@ class DivingDisplayPages(unittest.TestCase):
         self.assertEqual(mine.count('go('), 2)
         self.assertIn('onclick="dvOrd(\'+i+\')"', hull)
         self.assertIn('onclick="sbOrd(\'+i+\')"', sub)
-        # The diving station takes Dive or Surface; the tiller offers no key and the page says where the keys are.
+        # The diving station takes the keys its ledger offers (Dive or Surface, and Deeper and Rise down the water storeys); the tiller offers no key and the page says where the keys are.
         station = HULL[HULL.index('/obj/structure/hull_dive_station/mfd_reading('):]
-        self.assertIn('R["controls"] = list(L.dived ? "Surface" : "Dive")', station)
+        self.assertIn('R["controls"] = L.dive_controls()', station)
         self.assertIn('if (order != "control")', station)
-        self.assertIn('if (value != (L.dived ? "Surface" : "Dive"))', station)
+        self.assertIn('if (!(value in L.dive_controls()))', station)
         tiller = HULL[HULL.index('if ("DIVE")'):HULL.index('/obj/structure/hull_tiller/mfd_order(')]
         self.assertIn('R["controls"] = list()', tiller)
         self.assertIn('dive and surface her at the diving station', hull)
@@ -412,7 +415,8 @@ class DivingDisplayPages(unittest.TestCase):
         self.assertIn('return dive_station() && ballast() >= tiles', DIVING)
         self.assertIn('wet=df>0&&fill>=df,heavy=ff>0&&fill>=ff', hull)
         self.assertIn('if (fill() >= HULL_DIVE_MAX_FILL)', DIVING)
-        self.assertIn('if (fill() >= HULL_DIVE_FOUNDER_FILL)', DIVING)
+        self.assertIn('"founder_fill" = HULL_DIVE_FOUNDER_FILL', DIVING)
+        self.assertIn('if (fill() >= HULL_DIVE_FOUNDER_FILL_SEA)', (ROOT / 'code/modules/naval/hull_sea_storeys.dm').read_text(encoding='utf-8'))
         # The refusal has a box of its own, and its words are the ledger's.
         self.assertIn('class="dvref', hull)
         self.assertIn("'CANNOT SURFACE':'CANNOT DIVE'", hull)
@@ -454,6 +458,89 @@ class DivingDisplayPages(unittest.TestCase):
         self.assertIn("kb.className='';kb.innerHTML=h;if(kb.scrollWidth>kb.clientWidth)kb.className='tight';", html)
         self.assertIn("+'#'+kb.clientWidth;", html)
         self.assertIn('#keys.tight .sk{min-width:0;', html)
+
+
+class CrewStationPages(unittest.TestCase):
+    """SONAR at a built hull's sonar station (kind "hull") and REACTOR at a reactor desk (kind "reactor")."""
+
+    def script(self):
+        script = page_html().split('<script>')[1]
+        return script, script[script.index('// ---- the crew stations of a submarine'):script.index('document.onkeydown=')]
+
+    def test_both_pages_have_a_layout(self):
+        html = page_html()
+        self.assertIn('/obj/structure/hull_sonar_station/mfd_kind()\n\treturn "hull"', SONAR)
+        self.assertIn('return ledger() ? list("SONAR") : null', SONAR)
+        self.assertIn('/obj/structure/reactor_desk/mfd_kind()\n\treturn "reactor"', REACTOR_DESK)
+        self.assertIn('return list("REACTOR")', REACTOR_DESK)
+        for key, renderer in (('hull/SONAR', 'snSonar'), ('reactor/REACTOR', 'rpReactor')):
+            self.assertEqual(html.count("id='p_%s'" % key.replace('/', '_')), 1)
+            self.assertIn("'%s':%s" % (key, renderer), html)
+            self.assertEqual(html.count('function %s(d){' % renderer), 1)
+            self.assertIn("key=='%s'" % key, html)
+
+    def test_script_keeps_to_its_own_names(self):
+        script, mine = self.script()
+        names = re.findall(r'(?m)^function ([A-Za-z_$][\w$]*)\(', script)
+        added = re.findall(r'(?m)^function ([A-Za-z_$][\w$]*)\(', mine)
+        own = [n for n in added if re.match(r'(sn|rp)[A-Z]', n)]
+        self.assertGreaterEqual(len(own), 10)
+        for name in own:
+            self.assertEqual(names.count(name), 1, name)
+        self.assertLessEqual(set(added) - set(own), {'pt', 'seg', 'wedge', 'tag'})
+        self.assertEqual(re.findall(r'(?m)^var ([A-Z_]{3,})=', mine), ['SND', 'RPB'])
+        html = page_html()
+        ids = set(re.findall(r"id='((?:sn|rp)_\w+)'", html))
+        self.assertGreaterEqual(len(ids), 20)
+        for ident in ids:
+            self.assertEqual(html.count("id='%s'" % ident), 1, ident)
+
+    def test_keys_send_only_the_controls_the_reading_offers(self):
+        script, mine = self.script()
+        self.assertIn("function snOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='hull'&&R.page=='SONAR'&&i>=0&&i<cs.length)go('control',cs[i]);}", mine)
+        self.assertIn("function rpOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='reactor'&&R.page=='REACTOR'&&i>=0&&i<cs.length)go('control',cs[i]);}", mine)
+        self.assertEqual(len(re.findall(r'\bgo\(', mine)), 2)
+        order = SONAR[SONAR.index('/obj/structure/hull_sonar_station/mfd_order('):]
+        self.assertIn('if (order != "control" || page != "SONAR")', order)
+        for control in ('Listen', 'Ping', 'Reset the breaker'):
+            self.assertIn('if ("%s")' % control, order)
+        self.assertIn('if (order != "control" || page != "REACTOR")', REACTOR_DESK)
+        keys = page_html().split('document.onkeydown=')[1].split('window.onresize')[0]
+        self.assertNotIn('SONAR', keys)
+        self.assertNotIn('REACTOR', keys)
+
+    def test_pages_read_what_the_stations_send(self):
+        script, mine = self.script()
+        reading = SONAR[SONAR.index('/obj/structure/hull_sonar_station/mfd_reading('):SONAR.index('/obj/structure/hull_sonar_station/mfd_order(')]
+        for key in ('refusal', 'storey', 'listen_range', 'ping_range', 'ping_ready', 'breaker', 'mode', 'age', 'contacts', 'echoes', 'controls'):
+            self.assertIn('R["%s"]' % key, reading)
+            self.assertIn('d.%s' % key, mine)
+        contact = SONAR[SONAR.index('/proc/sonar_contact('):SONAR.index('/proc/sonar_contacts(')]
+        for key in ('what', 'kind', 'bearing', 'tiles', 'level', 'dx', 'dy'):
+            self.assertIn('"%s" = ' % key, contact)
+            self.assertIn('c.%s' % key, mine)
+        # The echoes come keyed by dir2text's eight words.
+        for word in ('north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'):
+            self.assertIn("'%s'" % word, mine)
+        desk = REACTOR_DESK[REACTOR_DESK.index('/obj/structure/reactor_desk/mfd_reading('):REACTOR_DESK.index('/obj/structure/reactor_desk/mfd_order(')]
+        for key in ('refusal', 'breaker', 'reactor', 'state', 'gauges', 'controls'):
+            self.assertIn('D["%s"]' % key, desk)
+            self.assertIn('d.%s' % key, mine)
+        gauge = REACTOR_CREWED[REACTOR_CREWED.index('/proc/crewed_gauge('):REACTOR_CREWED.index('// ---- The shared fission core')]
+        for key in ('name', 'value', 'unit', 'warn', 'max', 'bands'):
+            self.assertIn('"%s"' % key, gauge)
+            self.assertIn('g.%s' % key, mine)
+        # The states the page colours and the bands it marks are the ones the reactors use.
+        for state in ('running', 'shut down', 'scrammed', 'ruined'):
+            self.assertIn('"%s"' % state, REACTOR_CREWED)
+            self.assertIn("st=='%s'" % state, mine)
+        # Each reactor sends its own marks with its core temperature; the page falls back to the plant's.
+        for name, mark in (('PLANT_TEMP_FULL', 30), ('PLANT_ALARM_TEMP', 45), ('PLANT_SCRAM_TEMP', 60), ('PLANT_BURN_TEMP', 80)):
+            self.assertRegex(REACTOR_CREWED, r'#define %s %d\b' % (name, mark))
+        self.assertIn('list(PLANT_TEMP_FULL, PLANT_ALARM_TEMP, PLANT_SCRAM_TEMP, PLANT_BURN_TEMP)', REACTOR_CREWED)
+        self.assertIn('list(null, round(scram_temp() * 0.75), scram_temp(), 100)', REACTOR_CREWED)
+        self.assertIn('dflt=[30,45,60,80]', mine)
+        self.assertIn('rpBand(v,M)', mine)
 
 
 if __name__ == '__main__':

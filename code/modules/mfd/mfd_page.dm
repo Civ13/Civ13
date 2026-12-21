@@ -21,7 +21,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK', 'spacecraft/DOCK', 'evidence/PEOPLE', 'grid/GRID'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'hull/SONAR', 'reactor/REACTOR', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK', 'spacecraft/DOCK', 'evidence/PEOPLE', 'grid/GRID'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -110,6 +110,17 @@
 //   each sealed compartment, lowest first; the deep plating; the station and
 //   its power; what stops her in a box of its own; and the Dive or Surface
 //   key. No keyboard.
+// - SONAR (the sonar station of a built hull, hull_sonar.dm): a round scope,
+//   north up, the boat in the middle, with rings of range out to the reach
+//   of the last sweep; the contacts as numbered marks where they bear (a
+//   diamond for a boat, a disc for an animal, a dart over a mark that lies
+//   above her and under one below); the rock and the bottom a ping met as
+//   arcs each of the eight ways, shaded beyond (amber, red within three
+//   tiles), with the eight distances in figures under the scope. An old
+//   sweep dims. Beside it the last sweep (LISTEN or PING) and its age, the
+//   storey she listens at, both ranges, lamps for the ping and the breaker,
+//   the contacts listed nearest first and the keys the board offers. A
+//   refusal stands in place of the scope. No keyboard.
 //
 // A car, truck, APC or tank (kind "vehicle",
 // code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm):
@@ -145,6 +156,18 @@
 //   burns; a red frame and marks for holes, a red cross for a burnt cell.
 //   Beside it the cells listed worst first, a band for the worst of her
 //   state, lift against load with what is to spare, and the warnings.
+//
+// The reactor desk (kind "reactor", code/modules/naval/hull_reactor_desk.dm):
+//
+// - REACTOR: how the reactor stands, large (running, shut down, scrammed,
+//   ruined), and the desk's breaker; the core temperature as a figure, the
+//   band it stands in and a bar marked where the reactor sends its marks (full power, alarm,
+//   scram, burn-out; the naval plant's 30, 45, 60 and 80 otherwise); every other gauge the reactor sends,
+//   a bar for one with a ceiling and a line for the rest, amber when it
+//   warns; the notices; and a key for every control the desk offers, the
+//   scram in red across the foot. The gauges are drawn from the list, so
+//   any crewed reactor shows. A refusal stands in place of the gauges. No
+//   keyboard.
 //
 // The personal submersible (kind "submersible", code/modules/naval/submersible_mfd.dm):
 //
@@ -1333,6 +1356,67 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 .c2 .cl,.c2 .ct{height:16px;line-height:16px}
 .c2 .ch{height:14px;line-height:14px}
 }
+#sn_scope{flex:1.75 1 0}
+#sn_dark{position:absolute;left:0;top:0;right:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:#03070a;padding:0 18px}
+#sn_dark.on{display:flex}
+.sndt{color:#4f8f9a;letter-spacing:3px;font-size:18px;margin-bottom:10px;text-align:center}
+#sn_dark .dvref,#rp_dead .dvref{max-width:360px;box-sizing:border-box}
+.sne{display:flex;padding:5px 6px}
+.sne div{flex:1 1 0;min-width:0;box-sizing:border-box;border:1px solid #0e2a33;margin-left:4px;padding:3px 0 2px 0;text-align:center;white-space:nowrap;overflow:hidden}
+.sne div.first{margin-left:0}
+.sne .k{display:block}
+.sne b{display:block;font-weight:normal;font-size:15px;line-height:18px;color:#e6fdff}
+.sne b.sno{font-size:10px;letter-spacing:1px}
+.snr{display:flex;align-items:center;padding:3px 2px 3px 4px;border-bottom:1px solid #0e2a33;white-space:nowrap}
+.snr .n{flex:0 0 16px;width:16px;color:#e6fdff;font-weight:bold}
+.sng{flex:0 0 9px;width:9px;height:9px;margin:0 9px 0 2px;box-sizing:border-box}
+.sng.b{background:#ffb53d;-ms-transform:rotate(45deg);transform:rotate(45deg)}
+.sng.a{background:#7be495;border-radius:50%}
+.snr .t{flex:1 1 0;min-width:0;overflow:hidden}
+.snr .t b{display:block;font-weight:normal;color:#e6fdff;letter-spacing:1px;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.snr .t small{display:block;color:#4f8f9a;font-size:10px;letter-spacing:1px;overflow:hidden;text-overflow:ellipsis}
+.snr .l{flex:0 0 auto;margin-left:6px;font-size:10px;letter-spacing:1px;color:#9fe8f0}
+.snn{color:#4f8f9a;padding:5px 2px;line-height:15px}
+#sn_ksec{margin:6px 0 0 0}
+#rp_main{flex:1.45 1 0}
+#rp_dead{display:none;height:100%;flex-direction:column;align-items:center;justify-content:center}
+#rp_dead.on{display:flex}
+#rp_dead .lamps{margin-top:8px}
+.rpf{display:flex;align-items:center;justify-content:space-between;white-space:nowrap}
+.rpv{font-size:38px;line-height:40px;color:#e6fdff}
+.rpv small{font-size:13px;color:#4f8f9a;margin-left:6px}
+.rpf .lamp{margin:0;padding:6px 12px;font-size:14px;letter-spacing:2px}
+.rpm{position:relative;height:12px;font-size:9px;line-height:12px;letter-spacing:1px;color:#4f8f9a}
+.rpm span{position:absolute;top:0;white-space:nowrap;-ms-transform:translateX(-50%);transform:translateX(-50%)}
+.rpt{position:relative;height:30px;border:1px solid #2a7f8f;background:#04090c;margin:1px 0 2px 0}
+.rpt s{position:absolute;top:0;bottom:0;text-decoration:none}
+.rpt s.a{background:#3a2c0c}
+.rpt s.s{background:#3f1410}
+.rpt s.b{background:#6b2018}
+.rpt i{position:absolute;left:0;top:8px;bottom:8px;background:#9fe8f0}
+.rpt b{position:absolute;top:0;bottom:0;width:1px;background:#04090c}
+.rpt b.g{top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#7be495}
+.rpt u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#e6fdff;text-decoration:none}
+.rpb{margin-top:1px}
+.rpb.wn{border-color:#ffb53d}
+.rpb.wn i{background:#ffb53d}
+#rp_gauges .gr{margin-top:1px}
+#rp_gauges .bar{margin-bottom:8px}
+#rp_cells{margin-top:2px;border-top:1px solid #0e2a33;padding-top:4px}
+#rp_cells .c{padding:3px 2px 4px 2px}
+.rpk button.rps{width:calc(100% - 4px);height:38px;text-align:center;font-size:14px;letter-spacing:3px;border-color:#ff5d4a;color:#ff7a66}
+.rpk button.rps:hover{border-color:#e6fdff;color:#e6fdff}
+.rpk button.rps:active{background:#ff5d4a;color:#04090c}
+.dvs .rpk button{width:calc(100% - 4px)}
+.dvs .rpv{font-size:30px}
+.dvs .rpf .lamp{padding:5px 8px;font-size:12px;letter-spacing:1px}
+.rpc .bar{height:7px;margin:1px 0 4px 0}
+.rpc #rp_cells .c{flex:0 0 50%;width:50%;padding:1px 6px 2px 2px}
+.rpc #rp_cells .v{font-size:12px}
+.dvs #sn_lamps .lamp{font-size:10px;letter-spacing:0}
+.dvs .snr .t b{letter-spacing:0}
+.dvs .snr .t small{letter-spacing:0}
+#sn_dark .dvref,#rp_dead .dvref{padding:8px 10px;font-size:13px;line-height:17px}
 </style></head><body><div id='bezel'>
 <div id='top'><span id='slot'></span><span id='title'></span><span id='pname'></span></div>
 <div id='screen'><div id='view'>
@@ -1684,6 +1768,26 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec secf' id='gd_dsec'><h2>SWITCHGEAR <span id='gd_dn'></span></h2><div class='scr' id='gd_dev'></div></div>
 <div class='sec secf' id='gd_csec'><h2>TRANSFORMERS &amp; CONVERTERS <span id='gd_cn'></span></h2><div class='scr' id='gd_conv'></div></div>
 </div></div></div>
+<div class='pg' id='p_hull_SONAR'><div style='display:flex;height:100%'>
+<div class='col vc first' id='sn_scope'><div class='sec fill secf'><h2>SONAR <span id='sn_sh'></span></h2><div class='cvbox' id='sn_box'><canvas id='sn_cv' width='10' height='10'></canvas><div id='sn_dark'></div></div><h2>ROCK AND BOTTOM <span id='sn_en'></span></h2><div class='sne' id='sn_echo'></div></div></div>
+<div class='col vc'>
+<div class='anrow'><div class='an' id='sn_mode'></div></div>
+<div class='sec'><h2>STATION</h2><div class='in' style='padding-bottom:1px'><div class='g' id='sn_figs'></div><div class='lamps' id='sn_lamps' style='margin-top:4px'></div></div></div>
+<div class='sec secf'><h2>CONTACTS <span id='sn_cn'></span></h2><div class='in scr' style='padding-top:2px' id='sn_list'></div></div>
+<div class='sec' id='sn_ksec'><h2>KEYS</h2><div class='in' style='padding-bottom:1px'><div class='pad' id='sn_ctl'></div><div id='sn_note'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_reactor_REACTOR'><div style='display:flex;height:100%'>
+<div class='col vc first' id='rp_main'>
+<div id='rp_dead'></div>
+<div class='col' id='rp_live'>
+<div class='anrow'><div class='an' id='rp_state'></div><div class='an fix r' id='rp_brk'></div></div>
+<div class='sec' id='rp_tsec'><h2><span id='rp_tn'></span><b id='rp_tname' style='font-weight:normal'></b></h2><div class='in' style='padding-bottom:3px' id='rp_temp'></div></div>
+<div class='sec fill secf' id='rp_gsec'><h2>GAUGES <span id='rp_gn'></span></h2><div class='in scr' id='rp_gin' style='padding-bottom:1px'><div id='rp_gauges'></div><div class='g' id='rp_cells'></div></div></div>
+</div></div>
+<div class='col vc'>
+<div class='sec' id='rp_wsec'><h2>NOTICES <span id='rp_wn'></span></h2><div class='in' style='padding-bottom:2px' id='rp_warns'></div></div>
+<div class='sec fill'><h2>DESK KEYS <span id='rp_kn'></span></h2><div class='in' style='padding-bottom:1px'><div class='pad rpk' id='rp_ctl'></div><div id='rp_note'></div></div></div>
+</div></div></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
 </div><div id='status'></div></div>
@@ -1745,6 +1849,8 @@ else if(key=='vehicle/STORES')t='Every crate, locker, hold and barrel aboard wit
 else if(key=='airship/HELM')t=d.summary||'';
 else if(key=='airship/GAS')t='Her gas cells from above, the bow up, each where it hangs from the helm, its gas standing in it from the foot. She sinks with her lift under her load and falls with it under half.';
 else if(key=='hull/DIVE')t='She dives with her tanks trimming every tile of her hull, sealed, patched and pumped dry. Blowing her tanks to surface takes a breath of air for every tile of hull.';
+else if(key=='hull/SONAR')t='North is up and the boat is in the middle. A diamond is a boat, a disc an animal. A dart over or under a mark means it lies above or below her.';
+else if(key=='reactor/REACTOR')t='The core temperature bar is marked where the alarm sounds, where the rods drop in and where the core burns out, as this reactor sets them. The green mark, where there is one, is full power.';
 else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: each beam runs out to the rock it met, or to the rim over open water. A hull under half its strength is rated a zone shallower.';
 else if(R.kind=='building'&&key.indexOf('building/')==0)t=bSay(d);
 else if(key=='room/ROOM')t=roomSay(d);
@@ -3710,7 +3816,7 @@ put('vs_ln',ln?String(ln):'');
 vList('vs_loose',vItems(ls)||'<div class="vsn">Nothing lies loose.</div>');
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'aircraft/TRAFFIC':traffic,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'vehicle/STORES':vStores,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'aircraft/TRAFFIC':traffic,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'vehicle/STORES':vStores,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage,'hull/SONAR':snSonar,'reactor/REACTOR':rpReactor};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come
@@ -4678,6 +4784,169 @@ function gridSay(d){
 var cur=String(d.current||'');
 if(cur!='AC'&&cur!='DC')return 'The grid is dead: nothing feeds it. Its switchgear is still listed, and a breaker or isolator can be closed from here.';
 return 'On the bar the green mark is the supply and the red one the weakest cable. OPEN and CLOSE work a breaker or isolator from here; a fuse is changed by hand. Close on a green synchroscope only.';
+}
+// ---- the crew stations of a submarine: the sonar station (hull/SONAR) and the reactor desk (reactor/REACTOR)
+var SND=['north','northeast','east','southeast','south','southwest','west','northwest'],SNS=['N','NE','E','SE','S','SW','W','NW'];
+function snOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='hull'&&R.page=='SONAR'&&i>=0&&i<cs.length)go('control',cs[i]);}
+// where a contact bears, in degrees clockwise from north: from its offset when it has one, else from its bearing word; null overhead
+function snDeg(c){
+var dx=Number(c.dx),dy=Number(c.dy),i;
+if(!isNaN(dx)&&!isNaN(dy)&&(dx||dy))return Math.atan2(dx,dy)*180/Math.PI;
+for(i=0;i<8;i++)if(SND[i]==c.bearing)return i*45;
+return null;
+}
+function snAgo(s){s=Math.max(0,Math.round(Number(s)||0));return s<60?s+' s AGO':s<3600?Math.floor(s/60)+' min AGO':'OVER AN HOUR AGO';}
+// an old sweep dims on the scope: full for five seconds, then down to about half over a minute
+function snFade(age){age=Number(age)||0;return age<=5?1:Math.max(0.55,1-(age-5)/120);}
+// a contact's mark at x,y: a diamond for a boat and a disc for an animal, with a dart over it when it lies above and under it when below
+function snMark(g,c,x,y){
+var boat=c.kind!='animal',col=boat?C.amber:C.green,s=boat?6:5,lv=String(c.level||'');
+g.fillStyle=col;g.strokeStyle=C.bg;g.lineWidth=2;g.beginPath();
+if(boat){g.moveTo(x,y-s);g.lineTo(x+s,y);g.lineTo(x,y+s);g.lineTo(x-s,y);g.closePath();}else g.arc(x,y,s,0,Math.PI*2);
+g.stroke();g.fill();
+if(lv=='above'||lv=='below'){var u=lv=='above'?-1:1,b=y+u*(s+3);g.beginPath();g.moveTo(x-4,b);g.lineTo(x+4,b);g.lineTo(x,b+u*5);g.closePath();g.fill();}
+}
+// the scope, north up, the boat in the middle: rings of range, the rock a ping met as arcs, the contacts as numbered marks
+function snScope(d,cs,es,range,live){
+var cv=$('sn_cv'),g=canvasIn($('sn_box'),cv);if(!g)return;
+var W=cv.width,H=cv.height,cx=Math.round(W/2),cy=Math.round(H/2),r=Math.max(30,Math.min(W/2-22,H/2-20)),S=r/range,rad=Math.PI/180,i,k,p,q,step=range%3==0?range/3:range/2,fade=live?snFade(d.age):1;
+function pt(deg,far){var t=deg*rad;return [cx+Math.sin(t)*far,cy-Math.cos(t)*far];}
+function seg(m,n){g.beginPath();g.moveTo(m[0],m[1]);g.lineTo(n[0],n[1]);g.stroke();}
+function wedge(deg,r0,r1,half){g.beginPath();g.arc(cx,cy,r1,(deg-half-90)*rad,(deg+half-90)*rad);g.arc(cx,cy,r0,(deg+half-90)*rad,(deg-half-90)*rad,true);g.closePath();}
+function tag(text,x,y,col,font){g.font=font;g.textAlign='center';var w=g.measureText(text).width;g.fillStyle=C.bg;g.fillRect(x-w/2-2,y-9,w+4,12);g.fillStyle=col;g.fillText(text,x,y);}
+// the water, the cross and the rings
+g.fillStyle='#041018';g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.fill();
+g.strokeStyle=C.grid;g.lineWidth=1;
+for(i=0;i<8;i++)seg(pt(i*45,i%2?step*S:0),pt(i*45,r));
+for(k=step;k<range;k+=step){g.beginPath();g.arc(cx,cy,k*S,0,Math.PI*2);g.stroke();}
+g.strokeStyle=C.ring;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+for(i=0;i<360;i+=15){var major=i%90==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?8:i%45==0?6:3)));}
+g.font='bold 12px '+FONT;g.textAlign='center';g.textBaseline='middle';
+for(i=0;i<8;i+=(r>=110?1:2)){p=pt(i*45,r+(i%2?13:10));g.font=(i%2?'10px ':'bold 12px ')+FONT;g.fillStyle=i==0?C.hot:C.dim;g.fillText(SNS[i],p[0],p[1]+1);}
+g.textBaseline='alphabetic';
+// the rock and the bottom a ping came back from, each way: the arc where it met them, shaded beyond
+if(live&&es){g.globalAlpha=fade;
+for(i=0;i<8;i++){var e=Number(es[SND[i]])||0;if(e<=0)continue;
+var deg=i*45,re=Math.min(r,e*S),near=e<=3,col=near?C.red:C.amber;
+if(re<r-2){g.fillStyle=near?'#2a0f0c':'#2a220c';wedge(deg,re,r-1,22.5);g.fill();}
+g.strokeStyle=col;g.lineWidth=3;g.beginPath();g.arc(cx,cy,re,(deg-22.5-90)*rad,(deg+22.5-90)*rad);g.stroke();}
+g.globalAlpha=1;}
+// the rings' ranges, over the rock
+for(k=step;k<=range;k+=step){p=pt(22.5,k*S);tag(dvN(k),p[0],p[1]+(k>=range?12:4),C.dim,'10px '+FONT);}
+if(live&&es){g.globalAlpha=fade;
+for(i=0;i<8;i++){var t=Number(es[SND[i]])||0;if(t<=0)continue;var te=Math.min(r,t*S);p=pt(i*45,te<r-26?te+13:te-12);tag(dvN(t),p[0],p[1]+4,t<=3?C.red:C.amber,'bold 11px '+FONT);}
+g.globalAlpha=1;}
+// the contacts, the farthest first so the nearest lies on top
+if(live){g.globalAlpha=fade;
+for(i=cs.length-1;i>=0;i--){var c=cs[i]||{},cd=snDeg(c),far=Math.min(range,Math.max(1,Number(c.tiles)||0))*S;
+p=cd===null?[cx,cy-17]:pt(cd,far);
+if(cd!==null){g.strokeStyle=C.mid;g.lineWidth=1;if(g.setLineDash)g.setLineDash([2,4]);seg(pt(cd,8),pt(cd,Math.max(8,far-9)));if(g.setLineDash)g.setLineDash([]);}
+snMark(g,c,p[0],p[1]);
+tag(String(i+1),p[0]+(p[0]>cx+r-24?-14:14),p[1]+4,C.hot,'bold 11px '+FONT);}
+g.globalAlpha=1;}
+// the boat, in the middle
+g.fillStyle=C.bg;g.strokeStyle=live?C.hot:C.dim;g.lineWidth=2;g.beginPath();g.arc(cx,cy,5,0,Math.PI*2);g.fill();g.stroke();
+g.fillStyle=live?C.hot:C.dim;g.beginPath();g.arc(cx,cy,2,0,Math.PI*2);g.fill();
+if(!live){tag('NO SWEEP YET',cx,cy+r/2+4,C.fg,'bold 12px '+FONT);tag('LISTEN OR PING TO FILL THE SCOPE',cx,cy+r/2+20,C.dim,'10px '+FONT);}
+// what the marks mean, in the corners the scope leaves free
+if(W-2*r>=120){var kx=8,ky=H-40;g.font='10px '+FONT;g.textAlign='left';
+snMark(g,{kind:'boat'},kx+6,ky);g.fillStyle=C.dim;g.fillText('BOAT',kx+18,ky+4);
+snMark(g,{kind:'animal'},kx+6,ky+15);g.fillStyle=C.dim;g.fillText('ANIMAL',kx+18,ky+19);
+g.strokeStyle=C.amber;g.lineWidth=3;g.beginPath();g.moveTo(kx,ky+30);g.lineTo(kx+12,ky+30);g.stroke();g.fillStyle=C.dim;g.fillText('ROCK',kx+18,ky+34);
+g.textAlign='right';kx=W-8;g.fillText('ABOVE HER',kx,ky+19);g.fillText('BELOW HER',kx,ky+34);
+g.fillStyle=C.fg;g.beginPath();g.moveTo(kx-66,ky+18);g.lineTo(kx-58,ky+18);g.lineTo(kx-62,ky+12);g.closePath();g.fill();
+g.beginPath();g.moveTo(kx-66,ky+27);g.lineTo(kx-58,ky+27);g.lineTo(kx-62,ky+33);g.closePath();g.fill();}
+}
+function snSonar(d){
+var h='',i,slim=dvSlim('p_hull_SONAR'),cs=d.controls||[],why=d.refusal?String(d.refusal):'',live=!why&&known(d.mode),ping=d.mode=='PING',con=live&&d.contacts instanceof Array?d.contacts:[],es=live&&ping&&d.echoes&&typeof d.echoes=='object'?d.echoes:null;
+var lr=Math.max(1,Number(d.listen_range)||0),pr=Math.max(1,Number(d.ping_range)||0),range=live&&ping?pr:lr,st=Math.abs(Number(d.storey)||0),trip=d.breaker=='tripped';
+// the last sweep, large
+var e=$('sn_mode');e.className='an '+(why?'red':live?(ping?'amber':'cyan'):'off');
+e.innerHTML=why?'SONAR<b>CANNOT SWEEP</b>':live?'LAST SWEEP &middot; '+snAgo(d.age)+'<b>'+(ping?'PING':'LISTEN')+'</b>':'LAST SWEEP<b>NONE YET</b>';
+$('sn_sh').innerHTML=why?'':live?'NORTH UP &middot; '+(slim?'':'OUT TO ')+dvN(range)+' TILES':'NORTH UP';
+// the station's figures and lamps
+put('sn_figs',cell('LISTENS AT',st+(st==1?' STOREY':' STOREYS')+' DOWN','','wide')+(slim?cell('RANGE','<small>LISTEN</small> '+dvN(lr)+' <small>&middot; PING</small> '+dvN(pr),'','wide'):cell('LISTEN RANGE',dvN(lr)+' <small>tiles</small>','','wide')+cell('PING RANGE',dvN(pr)+' <small>tiles</small>','','wide')));
+put('sn_lamps',lampH(d.ping_ready?'PING READY':'PING RINGING',d.ping_ready?'green':'amber')+lampH(trip?'BREAKER TRIPPED':'BREAKER CLOSED',trip?'red':'green'));
+// the contacts, nearest first as the station lists them, numbered as on the scope
+for(i=0;i<con.length;i++){var c=con[i]||{},t=Math.max(1,Number(c.tiles)||0),lv=String(c.level||'level'),br=String(c.bearing||'');
+h+='<div class="snr" title="'+esc(cap(c.what||''))+'"><span class="n">'+(i+1)+'</span><span class="sng '+(c.kind=='animal'?'a':'b')+'"></span><span class="t"><b>'+up(c.what||'contact')+'</b><small>'+up(br)+' &middot; '+dvN(t)+(t==1?' TILE':' TILES')+'</small></span><span class="l" title="'+(lv=='above'?'Above her':lv=='below'?'Below her':'At her depth')+'">'+(lv=='above'?'&#9650;'+(slim?'':' ABOVE'):lv=='below'?'&#9660;'+(slim?'':' BELOW'):slim?'=':'LEVEL')+'</span></div>';}
+if(!con.length)h='<div class="snn">'+(why?'The board shows nothing.':!live?'Nothing swept yet.':ping?'The pulse comes back from nothing out to '+dvN(pr)+' tiles.':'Only the sea.')+'</div>';
+vList('sn_list',h);$('sn_cn').innerHTML=con.length?String(con.length):'';
+// the rock each way, in figures under the scope
+h='';
+for(i=0;i<8;i++){var v=es?Number(es[SND[i]])||0:0;h+='<div'+(i?'':' class="first"')+'><span class="k">'+SNS[i]+'</span>'+(!es?'<b class="dim sno">- -</b>':v>0?'<b class="'+(v<=3?'bad':'amb')+'">'+dvN(v)+'</b>':'<b class="ok sno">'+(slim?'CLR':'OPEN')+'</b>')+'</div>';}
+put('sn_echo',h);$('sn_en').innerHTML=es?'TILES TO THE ROCK':why?'':'SHOWS ON A PING';
+// the keys the board offers
+h='';
+for(i=0;i<cs.length;i++){var n=String(cs[i]);h+='<button id="snk'+i+'" class="'+(n=='Ping'||/^Reset/.test(n)?'stop':'')+(/^Reset/.test(n)||(cs.length%2&&i==cs.length-1)?' wide':'')+'" onclick="snOrd('+i+')" title="'+esc(n)+'">'+esc(n)+'</button>';}
+put('sn_ctl',h);put('sn_note',cs.length?(slim?'':'<div class="hint">Everything in the water hears a ping.</div>'):'<div class="watch">No key is to hand just now.</div>');
+// what stops the board, in place of the scope
+e=$('sn_dark');e.className=why?'on':'';
+put('sn_dark',why?'<div class="dvref red">'+esc(why)+'</div>':'');
+// the canvas last, once its box has its size
+if(!why)snScope(d,con,es,range,live);
+}
+// ---- REACTOR: the desk of any crewed reactor, its gauges drawn from the list it sends
+var RPB=[['NORMAL','green','ok'],['ALARM','amber','amb'],['SCRAM','red','bad'],['BURN-OUT','red','bad']];
+function rpOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='reactor'&&R.page=='REACTOR'&&i>=0&&i<cs.length)go('control',cs[i]);}
+function rpIsNum(v){return typeof v=='number'&&!isNaN(v);}
+function rpVal(g){var u=g.unit?' <small>'+esc(g.unit)+'</small>':'';return rpIsNum(g.value)?fig(g.value)+u:up(g.value)+u;}
+// the band a core temperature stands in on the 0 to 100 scale every reactor reads on
+// the marks the reactor sends with its gauge (full power, alarm, scram, burn), else the naval plant's
+function rpMarks(g){var b=g&&g.bands instanceof Array?g.bands:null,dflt=[30,45,60,80],o=[],i;for(i=0;i<4;i++){var v=b?b[i]:dflt[i];o.push(v===null||v===undefined||isNaN(Number(v))?null:Number(v));}return o;}
+function rpBand(t,m){m=m||[30,45,60,80];return m[3]!==null&&t>=m[3]?3:m[2]!==null&&t>=m[2]?2:m[1]!==null&&t>=m[1]?1:0;}
+// a gauge with a ceiling as a bar, amber when it warns
+function rpBar(g){
+var mx=Number(g.max)||0,v=Number(g.value)||0,u=g.unit?String(g.unit):'',right=fig(v)+(u=='%'&&mx==100?' <small>%</small>':' <small>/ '+fig(mx)+(u?' '+esc(u):'')+'</small>');
+return '<div class="gr"><span class="k">'+up(g.name)+'</span><span class="v'+(g.warn?' amb':'')+'">'+right+'</span></div><div class="bar tall rpb'+(g.warn?' wn':'')+'"><i style="width:'+pct(v/mx)+'%"></i></div>';
+}
+// the core temperature, large: its figure, the band it stands in and a bar with the bands marked
+function rpTemp(g){
+var mx=Number(g.max)||0,v=Number(g.value)||0,banded=mx==100,M=rpMarks(g),bd=banded?rpBand(v,M):(g.warn?1:0),B=banded?RPB[bd]:(g.warn?['HIGH','amber','amb']:RPB[0]),col=bd>=2?C.red:bd==1?C.amber:C.fg,p=pct(v/mx);
+var h='<div class="rpf"><span class="rpv '+(bd?B[2]:'')+'">'+fig(v)+'<small>'+(g.unit?esc(g.unit):'')+(banded?'':' / '+fig(mx))+'</small></span>'+lampH(B[0],B[1])+'</div>';
+if(banded){
+// marks and bands where this reactor puts them; a band runs to the next mark or the top
+var F=M[0],A=M[1],S=M[2],U=M[3],top=function(x){var j,n=100;for(j=0;j<4;j++)if(M[j]!==null&&M[j]>x&&M[j]<n)n=M[j];return n;},mk='',bs='',ln='',lb='',lo=A!==null?A:S!==null?S:U!==null?U:100;
+if(F!==null){mk+='<span style="left:'+F+'%" class="ok">'+fig(F)+'</span>';ln+='<b class="g" style="left:'+F+'%"></b>';}
+if(A!==null){mk+='<span style="left:'+A+'%">'+fig(A)+'</span>';bs+='<s class="a" style="left:'+A+'%;width:'+(top(A)-A)+'%"></s>';ln+='<b style="left:'+A+'%"></b>';lb+='<span style="left:'+((A+top(A))/2)+'%" class="amb">ALARM</span>';}
+if(S!==null){mk+='<span style="left:'+S+'%">'+fig(S)+'</span>';bs+='<s class="s" style="left:'+S+'%;width:'+(top(S)-S)+'%"></s>';ln+='<b style="left:'+S+'%"></b>';lb+='<span style="left:'+((S+top(S))/2)+'%" class="bad">SCRAM</span>';}
+if(U!==null&&U<100){mk+='<span style="left:'+U+'%">'+fig(U)+'</span>';bs+='<s class="b" style="left:'+U+'%;width:'+(100-U)+'%"></s>';ln+='<b style="left:'+U+'%"></b>';lb+='<span style="left:'+((U+100)/2)+'%" class="bad">BURN-OUT</span>';}
+lb='<span style="left:'+(lo/2)+'%">NORMAL</span>'+lb;
+h+='<div class="rpm">'+mk+'</div><div class="rpt">'+bs+'<i style="width:'+p+'%;background:'+col+'"></i>'+ln+'<u style="left:'+p+'%"></u></div><div class="rpm">'+lb+'</div>';}
+else h+='<div class="rpt"><i style="width:'+p+'%;background:'+col+'"></i><u style="left:'+p+'%"></u></div>';
+return h;
+}
+function rpReactor(d){
+var h='',hc='',i,slim=dvSlim('p_reactor_REACTOR'),cs=d.controls||[],gs=d.gauges instanceof Array?d.gauges:[],why=d.refusal?String(d.refusal):'',trip=d.breaker=='tripped',dead=!!why||!known(d.state),st=String(d.state||''),tg=null,ws=[],bars=0;
+// what stops the desk, in place of its gauges
+$('rp_dead').className=dead?'on':'';$('rp_live').style.display=dead?'none':'';
+put('rp_dead',dead?'<div class="sndt">NO READING</div>'+(why?'<div class="dvref red">'+esc(why)+'</div>':'')+'<div class="lamps">'+lampH(trip?'DESK BREAKER TRIPPED':'DESK BREAKER CLOSED',trip?'red':'green')+'</div>':'');
+// how the reactor stands, large, and the desk's breaker beside it
+var sc=st=='running'?'green':st=='scrammed'||st=='ruined'?'red':st=='shut down'?'off':'cyan';
+var e=$('rp_state');e.className='an '+sc;e.innerHTML=up(d.reactor||'reactor')+'<b>'+up(st||'- -')+'</b>';
+e=$('rp_brk');e.className='an fix r '+(trip?'red':'green');e.innerHTML='DESK BREAKER<b>'+(trip?'TRIPPED':'CLOSED')+'</b>';
+// the core temperature has the large bar; the first gauge named for it with a figure and a ceiling
+for(i=0;i<gs.length;i++){var g=gs[i]||{};if(!tg&&/temperature/i.test(String(g.name))&&rpIsNum(g.value)&&Number(g.max)>0){tg=g;continue;}
+if(rpIsNum(g.value)&&Number(g.max)>0){h+=rpBar(g);bars++;}
+else hc+=cell(up(g.name),rpVal(g),g.warn?'amb':'','wide');
+if(g.warn)ws.push([cap(g.name)+': '+(rpIsNum(g.value)?fig(g.value):String(g.value))+(g.unit?' '+g.unit:'')+'.',C.amber,0,String(g.name).toUpperCase()]);}
+$('rp_tsec').style.display=tg?'':'none';
+if(tg){put('rp_temp',rpTemp(tg));$('rp_tname').innerHTML=up(tg.name);$('rp_tn').innerHTML=Number(tg.max)==100&&rpMarks(tg)[0]!==null?'GREEN MARK: FULL POWER':'';
+var bd=Number(tg.max)==100?rpBand(Number(tg.value)||0,rpMarks(tg)):(tg.warn?1:0);
+if(bd)ws.unshift([cap(tg.name)+': '+fig(tg.value)+(tg.unit?' '+tg.unit:'')+'.',bd>=2?C.red:C.amber,0,String(tg.name).toUpperCase()]);}
+put('rp_gauges',h);put('rp_cells',hc);$('rp_cells').style.display=hc?'':'none';$('rp_gn').innerHTML=gs.length?String(gs.length-(tg?1:0)):'';
+if(st=='scrammed')ws.unshift(['Scrammed: the rods are in.',C.red,0,'SCRAMMED']);
+if(st=='ruined')ws.unshift(['The core is ruined.',C.red,0,'RUINED']);
+$('rp_wsec').style.display=dead?'none':'';
+asWarns('rp_warns','rp_wn',ws,ws.length,0);
+// gauges too many for the desk close up
+var gsec=$('rp_gsec');gsec.className='sec fill secf';if(gsec.scrollHeight>gsec.clientHeight+1||$('rp_gin').scrollHeight>$('rp_gin').clientHeight+1)gsec.className='sec fill secf rpc';
+// the keys the desk offers: the scram across the foot, guarded in red
+h='';
+for(i=0;i<cs.length;i++){var n=String(cs[i]),big=n=='Scram',odd=!big&&((cs.length-(has(cs,'Scram')?1:0))%2)&&i==cs.length-(has(cs,'Scram')?2:1);
+h+='<button id="rpk'+i+'" class="'+(big?'rps':/^Reset/.test(n)?'stop':'')+(odd?' wide':'')+'" onclick="rpOrd('+i+')" title="'+esc(n)+'">'+(big?'SCRAM':esc(n))+'</button>';}
+put('rp_ctl',h);$('rp_kn').innerHTML=cs.length?String(cs.length):'';
+put('rp_note',cs.length?'':'<div class="watch">No key is to hand just now.</div>');
 }
 
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
