@@ -253,7 +253,6 @@ var/global/list/sub_blast_doors = list()
 			anyone = TRUE
 		L.advance(seconds, n, inflow_by_compartment ? inflow_by_compartment[cid] : 0)
 	if(anyone)
-		ventilate()
 		apply_air_effects()
 
 // Air runs only while someone is connected to the world; an empty world
@@ -269,8 +268,6 @@ var/global/list/sub_blast_doors = list()
 /datum/flooding_controller/proc/breaches_vent()
 	if(vessel)
 		return vessel.breaches_vent()
-	for(var/datum/submarine/S in all_submarines)
-		return S.depth <= 0
 	return TRUE
 
 // Living humans on each compartment's deck (compartment_id -> count).
@@ -284,36 +281,6 @@ var/global/list/sub_blast_doors = list()
 		if(istype(T) && T.flooding_owner == src && T.compartment_id && compartment_air[T.compartment_id])
 			counts[T.compartment_id] += 1
 	return counts
-
-// Ventilated compartments with a working duct draw toward the shared partial
-// pressures of the ventilation system. Gas is conserved.
-/// Runs the vent ducts, moving air between compartments.
-/datum/flooding_controller/proc/ventilate()
-	var/list/pool = list()
-	for(var/obj/structure/machinery/sub_physical/vent_duct/D in sub_physical_machines)
-		if(QDELETED(D) || !D.active || D.health <= 0)
-			continue
-		var/turf/floor/sub_deck/T = get_turf(D)
-		if(istype(T) && is_ventilated(T.compartment_id))
-			pool |= compartment_air[T.compartment_id]
-	if(pool.len < 2)
-		return
-	var/volume = 0
-	var/o = 0
-	var/c = 0
-	var/n = 0
-	for(var/datum/habitat_ledger/L in pool)
-		volume += L.volume
-		o += L.oxygen
-		c += L.co2
-		n += L.inert
-	if(volume <= 0)
-		return
-	for(var/datum/habitat_ledger/L in pool)
-		var/share = L.volume / volume
-		L.oxygen += (o * share - L.oxygen) * SUB_AIR_VENT_FLOW
-		L.co2 += (c * share - L.co2) * SUB_AIR_VENT_FLOW
-		L.inert += (n * share - L.inert) * SUB_AIR_VENT_FLOW
 
 // Bad air hurts whoever breathes it.
 /// Applies the effects of compartment air quality to the people inside.
