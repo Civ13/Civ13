@@ -117,7 +117,8 @@ var/global/sea_current_phase = null
 
 /// Returns degrees a second the sea swings her course, or 0 when it does not (stopped, at anchor, or no free course).
 /datum/craft/proc/course_sea_yaw()
-	if (!course_free() || anchored || speed <= 0)
+	// Dived, she is under the wind's drift and the swell (hull_sea_storeys.dm).
+	if (!course_free() || anchored || speed <= 0 || sea_dived())
 		return 0
 	var/turf/T = centre()
 	return T ? sea_yaw_rate(T, course_angle(), course_water_speed()) : 0

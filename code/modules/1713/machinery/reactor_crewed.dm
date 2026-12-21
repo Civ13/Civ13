@@ -216,6 +216,18 @@
 	else
 		processing_objects -= src
 
+// Starting the turbine says why the core gives no heat, instead of asking for a furnace.
+/obj/structure/engine/external/steam/nuclear/turn_on(mob/user = null)
+	if (!on && user && core_loaded && core_left > 0 && !waterlogged && !ship_engine_wet(src) && plant_power(FALSE) <= 0)
+		if (plant_burnt())
+			to_chat(user, SPAN_WARNING("Its core has burnt out. Let it cool, then weld it."))
+		else if (plant_scrammed)
+			to_chat(user, SPAN_WARNING(plant_manual ? "It has scrammed. Reset the scram from the reactor desk once the core is below [PLANT_RESET_TEMP]%." : "It has scrammed. It resets itself once the core is below [PLANT_RESET_TEMP]% (now [round(plant_temp)]%), or reset it from the reactor desk."))
+		else
+			to_chat(user, SPAN_WARNING("Its rods are all in. Draw them out from the reactor desk, or put them on automatic."))
+		return
+	return ..()
+
 /obj/structure/engine/external/steam/nuclear/process()
 	if (on)
 		return // a running turbine settles the plant on each draw

@@ -1245,6 +1245,13 @@ var/global/redirect_all_players = null
 		if (!nomsg)
 			WWalert(src, "Please correct your character traits: [get_trait_selection_error(client.prefs.traits)]", "Error")
 		return FALSE
+	// A round mode may turn a player away, such as one out of lives.
+	var/map_refusal = map ? map.late_spawn_refusal(src, rank) : null
+	if (map_refusal)
+		lobby_join_trace("spawn_denied", "map_refused")
+		if (!nomsg)
+			WWalert(src, map_refusal, "Cannot join")
+		return FALSE
 	// Durable Nomads maps use the job's named registry. Deny before body/mind
 	// creation if an authoritative restore deliberately removed that group.
 	if(persistence_spawns_authoritative && map && map.uses_durable_metadata() && !map.uses_random_new_player_spawn(job_master.GetJob(rank)))

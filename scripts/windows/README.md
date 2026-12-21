@@ -48,7 +48,7 @@ scripts\select_map.bat
 
 REM Direct - pass a map name
 scripts\launch_map.bat nomads
-scripts\launch_map.bat SUBCOM13
+scripts\launch_map.bat ANTARCTICA
 ```
 
 `launch_map.bat` resolves maps in this order:

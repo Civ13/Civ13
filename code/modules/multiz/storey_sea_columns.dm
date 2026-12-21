@@ -34,6 +34,10 @@
 // otherwise the seabed storey (negative).
 /turf/var/tmp/sea_seabed_cache = 0
 
+/obj/map_metadata
+	// The deepest a worked-out seabed goes on this map (negative storey), 0 for no limit. Authored boxes still go deeper.
+	var/sea_seabed_floor = 0
+
 /// Returns TRUE when T is deep water on the surface that has a water column under it.
 /proc/sea_column_water(turf/T)
 	if (istype(T, /turf/floor/beach/water/ice/deep) || istype(T, /turf/floor/beach/water/ice/salty/deep))
@@ -109,7 +113,8 @@
 	// Banks and seamounts lift the bottom, trenches drop it; never shallower than the shelf.
 	var/noise = dug_underground_noise("seabed", T.x, T.y)
 	seabed += round((noise - 0.5) * 2 * SEA_NOISE_STOREYS, 1)
-	return clamp(seabed, SEA_ABYSS_BOTTOM, SEA_SHELF_TOP)
+	var/floor = map ? map.sea_seabed_floor : 0
+	return clamp(seabed, (isnum(floor) && floor < 0) ? max(SEA_ABYSS_BOTTOM, floor) : SEA_ABYSS_BOTTOM, SEA_SHELF_TOP)
 
 /// Returns TRUE when storey under T is open water: from -1 (or under an authored rock ceiling) down to the seabed storey. A gallery dug there stays dry whatever the bottom works out to later.
 /proc/sea_storey_is_water(turf/T, storey)

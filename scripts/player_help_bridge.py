@@ -253,7 +253,7 @@ WIKI_GUIDES = {
     'gamemodes/Football.md': 'football soccer match goal ball team',
     'gamemodes/TDM_Barracks.md': 'tdm barracks loadout class classes kit unlock team deathmatch',
     'gamemodes/The_Art_of_the_Deal.md': 'art of the deal business corporation corporations disks money mode',
-    'gamemodes/subcom.md': 'subcom subcom13 submarine command mode',
+    'gamemodes/Deep_Crew.md': 'deep crew submarine sub mode outpost mission board reactor sonar crew',
     'regions/Europe.md': 'europe european land region continent climate resources coal calamine',
     'regions/Africa.md': 'africa african land region continent climate resources desert savanna',
     'regions/Asia.md': 'asia asian land region continent climate resources steppe',

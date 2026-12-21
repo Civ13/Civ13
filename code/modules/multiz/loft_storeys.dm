@@ -825,6 +825,21 @@ var/global/list/loft_treads = null
 
 /// Hides from this human what they should not see from their storey: the other storeys, and the ground under their floor or over their cellar (storey_sight_filter.dm).
 /mob/living/human/proc/loft_under_sight_update()
+	// Aboard a dived submarine her decks are all drawn at one level: each deck is told apart by the hull (naval/hull_sea_storeys.dm).
+	if (client && length(sea_dived_hulls) && sea_dived_hidden(src))
+		var/list/view_size = getviewsize(client.view)
+		var/turf/at = get_turf(src)
+		var/dived_key = "dived,[at?.x],[at?.y],[at?.z],[sea_dived_rel_storey(src)],[view_size[1]]x[view_size[2]]"
+		if (dived_key == loft_under_key && world.time < loft_under_keyed_at + LOFT_UNDER_SIGHT_REFRESH)
+			return
+		loft_under_key = dived_key
+		loft_under_keyed_at = world.time
+		var/reach = max(round(view_size[1] / 2), round(view_size[2] / 2)) + 1
+		loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, sea_dived_view_hidden(src, at, reach))
+		// A ladder on the one tile, under their own deck; none on the main deck.
+		var/rel = sea_dived_rel_storey(src)
+		storey_ladder_images = storey_ladder_images_apply(client, storey_ladder_images, rel ? storey_view_far_ladders(at, rel, reach) : list())
+		return
 	// Up on a storey, or looking into one from a hill level with it (storey_exterior.dm).
 	var/storey = 0
 	var/earth_bound = FALSE
@@ -2043,7 +2058,9 @@ var/global/list/loft_treads = null
 		rock_storey_sight_update() // storey_rock_sight.dm: clears the dark of a rock storey
 		if (dug_water_images || dug_water_key)
 			storey_dug_water_clear()
-		if (loft_under_blanks && !storey_hill_peek_storey)
+		if (client && length(sea_dived_hulls) && sea_dived_hidden(src))
+			loft_under_sight_update() // her other decks, aboard a dived submarine (naval/hull_sea_storeys.dm)
+		else if (loft_under_blanks && !storey_hill_peek_storey)
 			loft_under_sight_clear()
 		if (storey_from_hide_level(invisibility) && !sea_dived_hidden(src))
 			invisibility = initial(invisibility)
