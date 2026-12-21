@@ -32,7 +32,7 @@ static class WebPanelTests {
         await Operator(root);
         await OperatorView(root);
         await Https(root);
-        Console.WriteLine($"PASS web panel: {assertions} assertions; home-subnet settings, automatic home networks, multi-address CA with discarded key, pairing codes/tries/revoke, strict request parsing, origin/host/cookie checks, certificate download only while pairing, status allowlist, cached board, phone actions (offer rules, Gateway hour, confirm, replay, expiry, busy, desktop-only refusals, unsaved deploy, bot, ack, interrupted receipts), operator reads (role, allowlist, argument checks, hidden types, stop on first unauthorized, read limit, loopback Topic framing), operator value changes (plain values, never-set names, confirm, changed-since-look refusal, one set_var, read-back, replay, expiry, write limit), operator verbs (PC list, refused names, offered by the world, arguments, confirm, job follow, output, replay, taken off the list), operator pictures (role, target and radius checks, parts in order with pacing, view swapped mid-read, renderer errors, picture limit, stop on unauthorized), loopback HTTPS.");
+        Console.WriteLine($"PASS web panel: {assertions} assertions; home-subnet settings, automatic home networks, multi-address CA with discarded key, pairing codes/tries/revoke, strict request parsing, origin/host/cookie checks, certificate download only while pairing, status allowlist, cached board, phone actions (offer rules, Gateway hour, confirm, replay, expiry, busy, desktop-only refusals, unsaved deploy, bot, ack, interrupted receipts), operator reads (role, allowlist, argument checks, hidden types, stop on first unauthorized, read limit, loopback Topic framing), operator value changes (plain values, never-set names, confirm, changed-since-look refusal, one set_var, read-back, replay, expiry, write limit), operator verbs (PC list, refused names, offered by the world, arguments, confirm, job follow, output, replay, taken off the list), operator pictures (job and poll, owner only, handed over once, renderer details kept on the PC, role, target and radius checks, parts in order with pacing, view swapped mid-read, renderer errors, picture limit, stop on unauthorized), loopback HTTPS.");
         return assertions;
     }
 
@@ -646,17 +646,29 @@ static class WebPanelTests {
             var response = await page.Operator(device, JsonNode.Parse(body)!.AsObject());
             return (response.Status, JsonNode.Parse(response.Body)!.AsObject());
         }
+        // A picture is a job: "view" answers with its id at once, "view-result" with the picture once it is drawn.
+        async Task<(int Status, JsonObject Json)> Picture(PanelDevice device, string body, IPanelOperator? on = null) {
+            on ??= page;
+            var started = await on.Operator(device, JsonNode.Parse(body)!.AsObject());
+            var json = JsonNode.Parse(started.Body)!.AsObject();
+            for (var tries = 0; started.Status == 200 && json["pending"] != null && tries < 500; tries++) {
+                await Task.Delay(5);
+                started = await on.Operator(device, new JsonObject { ["action"] = "view-result", ["job"] = json["job"]!.GetValue<string>() });
+                json = JsonNode.Parse(started.Body)!.AsObject();
+            }
+            return (started.Status, json);
+        }
 
-        Require((await Ask(plain, """{"region":"gaia","action":"view","target":"ckey:ada"}""")).Status == 403 && sent.Count == 0, "pictures need the operator page");
+        Require((await Picture(plain, """{"region":"gaia","action":"view","target":"ckey:ada"}""")).Status == 403 && sent.Count == 0, "pictures need the operator page");
         foreach (var refused in new[] {
                 """{"region":"gaia","action":"view"}""", """{"region":"gaia","action":"view","target":"global"}""",
                 """{"region":"gaia","action":"view","target":"client:ada"}""", """{"region":"gaia","action":"view","target":"ckey:ada","radius":8}""",
                 """{"region":"gaia","action":"view","target":"ckey:ada","radius":0}""", """{"region":"gaia","action":"view","target":"ckey:ada","radius":"7"}""",
                 """{"region":"gaia","action":"view","target":"ckey:ada","view":3}""" })
-            Require((await Ask(val, refused)).Status == 400, "picture request refused: " + refused);
-        Require((await Ask(val, """{"region":"mars","action":"view","target":"ckey:ada"}""")).Status == 404 && sent.Count == 0, "unknown region refused before sending");
+            Require((await Picture(val, refused)).Status == 400, "picture request refused: " + refused);
+        Require((await Picture(val, """{"region":"mars","action":"view","target":"ckey:ada"}""")).Status == 404 && sent.Count == 0, "unknown region refused before sending");
 
-        var picture = await Ask(val, """{"region":"gaia","action":"view","target":"turf:10,12,1","radius":3}""");
+        var picture = await Picture(val, """{"region":"gaia","action":"view","target":"turf:10,12,1","radius":3}""");
         Require(picture.Status == 200 && picture.Json["name"]!.GetValue<string>() == "Ada" && picture.Json["radius"]!.GetValue<int>() == 3
             && Convert.FromBase64String(picture.Json["png"]!.GetValue<string>()).SequenceEqual(drawResult.Png!), "picture drawn and sent as PNG");
         Require(drawn.Single() == dump, "parts joined in order, unchanged");
@@ -677,29 +689,44 @@ static class WebPanelTests {
         }
         var swapped = new PanelBackend(host, Path.Combine(dir, "state2"), new PanelRunners((_ => (0, "{}")), ((_, _) => 0), BotCommand.System, ((_, _, _, _, _) => "")),
             () => now, null, Swapping, _ => Task.CompletedTask, Draw);
-        var gone = await swapped.Operator(val, JsonNode.Parse("""{"region":"gaia","action":"view","target":"ckey:ada"}""")!.AsObject());
+        var gone = await Picture(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""", swapped);
         Require(gone.Status == 502 && drawn.Count == 0 && sent.Count == 3, "a part from a replaced view stops the picture");
 
         drawResult = Civ13.Launcher.ViewRender.RenderResult.Fail(503, "Node.js 22 or newer is not installed on this PC (it draws the views).");
-        var noNode = await Ask(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""");
+        var noNode = await Picture(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""");
         Require(noNode.Status == 503 && noNode.Json["error"]!.GetValue<string>().Contains("Node.js 22"), "renderer problem explained");
+        drawResult = Civ13.Launcher.ViewRender.RenderResult.Fail(500, "The renderer failed: C:\\Users\\someone\\AppData\\Local\\Civ13\\byond-devtools: boom");
+        var hidden = await Picture(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""");
+        Require(hidden.Status == 503 && !hidden.Json["error"]!.GetValue<string>().Contains("Users") && hidden.Json["error"]!.GetValue<string>().Contains("log"), "renderer details stay on the PC");
+        now += TimeSpan.FromMinutes(1);
         drawResult = new Civ13.Launcher.ViewRender.RenderResult(200, [0x89, 0x50, 0x4E, 0x47], null);
 
-        for (var made = 2; made < PanelOperator.ViewsPerMinute; made++)
-            Require((await Ask(val, """{"region":"gaia","action":"view","target":"ckey:ada","radius":1}""")).Status == 200, "picture within the limit");
+        // Jobs: an unknown or another phone's job is gone; a finished answer is handed over once.
+        Require((await Ask(val, """{"action":"view-result","job":"00000000000000000000000000000000"}""")).Status == 410, "unknown job is gone");
+        Require((await Ask(val, """{"action":"view-result"}""")).Status == 400 && (await Ask(val, """{"action":"view-result","job":"x","more":1}""")).Status == 400, "job id checked");
+        var job = (await Ask(val, """{"region":"gaia","action":"view","target":"ckey:ada","radius":1}""")).Json["job"]!.GetValue<string>();
+        await Task.Delay(50);
+        Require((await Ask(plain, $$"""{"action":"view-result","job":"{{job}}"}""")).Status == 403, "a phone without the page gets no job");
+        var other = new PanelDevice("cccc0003", "Other", now, true);
+        Require((await Ask(other, $$"""{"action":"view-result","job":"{{job}}"}""")).Status == 410, "another phone's job is gone to it");
+        Require((await Ask(val, $$"""{"action":"view-result","job":"{{job}}"}""")).Json["png"] != null, "the owner collects the picture");
+        Require((await Ask(val, $$"""{"action":"view-result","job":"{{job}}"}""")).Status == 410, "a picture is handed over once");
+
+        for (var made = 1; made < PanelOperator.ViewsPerMinute; made++)
+            Require((await Picture(val, """{"region":"gaia","action":"view","target":"ckey:ada","radius":1}""")).Status == 200, "picture within the limit");
         var before = sent.Count;
-        Require((await Ask(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""")).Status == 429 && sent.Count == before, "picture limit per phone");
+        Require((await Picture(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""")).Status == 429 && sent.Count == before, "picture limit per phone");
         now += TimeSpan.FromMinutes(1);
 
         failWith = "not_found";
-        Require((await Ask(val, """{"region":"gaia","action":"view","target":"[0x2000017]"}""")).Status == 404, "missing target explained");
+        Require((await Picture(val, """{"region":"gaia","action":"view","target":"[0x2000017]"}""")).Status == 404, "missing target explained");
         failWith = "unauthorized";
-        Require((await Ask(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""")).Status == 409, "refused key stops the region");
+        Require((await Picture(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""")).Status == 409, "refused key stops the region");
         before = sent.Count;
-        Require((await Ask(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""")).Status == 409 && sent.Count == before, "nothing more is sent after unauthorized");
+        Require((await Picture(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""")).Status == 409 && sent.Count == before, "nothing more is sent after unauthorized");
 
         var none = new PanelBackend(host, Path.Combine(dir, "state3"), new PanelRunners((_ => (0, "{}")), ((_, _) => 0), BotCommand.System, ((_, _, _, _, _) => "")), () => now, null, Transport);
-        Require((await none.Operator(val, JsonNode.Parse("""{"region":"gaia","action":"view","target":"ckey:ada"}""")!.AsObject())).Status == 503, "no renderer: refused");
+        Require((await Picture(val, """{"region":"gaia","action":"view","target":"ckey:ada"}""", none)).Status == 503, "no renderer: refused");
     }
 
     private static async Task Actions(string root) {

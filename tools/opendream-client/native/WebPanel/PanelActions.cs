@@ -234,7 +234,8 @@ public sealed class PanelBackend : IPanelBackend, IPanelOperator {
             "verbs" => operatorPage.Verbs(device, body),
             "run-verb" => operatorPage.PrepareVerb(device, body),
             "confirm-verb" => operatorPage.ConfirmVerb(device, body),
-            "view" => operatorPage.View(device, body),
+            "view" => Task.FromResult(operatorPage.View(device, body)),
+            "view-result" => Task.FromResult(operatorPage.ViewResult(device, body)),
             _ => operatorPage.Read(device, body),
         };
     }

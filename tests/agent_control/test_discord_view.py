@@ -32,8 +32,7 @@ class DiscordViewSource(unittest.TestCase):
     def test_view_is_fifteen_tiles_without_the_hud(self):
         self.assertIn("#define DISCORD_VIEW_RADIUS 7", VIEW)
         act = proc("/datum/agent_control/proc/act_discord_view(datum/agent_identity/A, list/req)")
-        self.assertIn('dump["screen"] = list()', act)
-        self.assertIn('dump["hud"] = 0', act)
+        self.assertIn('agent_view_dump(H, DISCORD_VIEW_RADIUS, null, TRUE)', act)  # no HUD collected
         self.assertIn("audit_read(A,", act)
 
     def test_parts_belong_to_one_view(self):
@@ -69,8 +68,7 @@ class PanelViewSource(unittest.TestCase):
         control = (ROOT / "code/modules/agent_control/agent_control.dm").read_text(encoding="utf-8")
         self.assertIn('"panel_view" = list("scope" = "observe")', control)
         act = self.body("/datum/agent_control/proc/act_panel_view(datum/agent_identity/A, list/req)")
-        self.assertIn('dump["screen"] = list()', act)
-        self.assertIn('dump["hud"] = 0', act)
+        self.assertIn('agent_view_dump(center, radius, null, TRUE)', act)  # no HUD collected
         self.assertIn("audit_read(A,", act)
         self.assertIn("clamp(round(text2num(\"[req[\"radius\"]]\") || 7), 1, 7)", act)
         self.assertIn("copytext_char(", act)
@@ -83,3 +81,8 @@ class PanelViewSource(unittest.TestCase):
         view = (ROOT / "code/modules/agent_control/agent_view.dm").read_text(encoding="utf-8")
         self.assertIn("var/see = M ? M.see_invisible : SEE_INVISIBLE_LIVING", view)
         self.assertIn("view(radius, M || here)", view)
+
+    def test_no_hud_collects_nothing_from_the_screen(self):
+        view = (ROOT / "code/modules/agent_control/agent_view.dm").read_text(encoding="utf-8")
+        self.assertIn("/proc/agent_view_dump(atom/center, radius, list/extra_screen, no_hud = FALSE)", view)
+        self.assertIn("var/list/shown = no_hud ? null : (hud ? M.client.screen : extra_screen)", view)

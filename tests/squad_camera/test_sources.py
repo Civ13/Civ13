@@ -72,7 +72,7 @@ class Wiring(unittest.TestCase):
     def test_view_dump_carries_the_label_and_headless_screen(self):
         view = code('code/modules/agent_control/agent_view.dm')
         self.assertIn('row["maptext_text"] = "[M.maptext]"', view)
-        self.assertIn('var/list/shown = M && M.client ? M.client.screen : extra_screen', view)
+        self.assertIn('var/list/shown = no_hud ? null : (hud ? M.client.screen : extra_screen)', view)
 
 
 class Art(unittest.TestCase):

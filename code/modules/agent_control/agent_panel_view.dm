@@ -39,11 +39,8 @@
 			agent_fail("bad_target", "a view needs a mob, an object or a tile")
 		var/radius = clamp(round(text2num("[req["radius"]]") || 7), 1, 7)
 		var/atom/center = agent_panel_view_center(target)
-		var/list/dump = agent_view_dump(center, radius)
-		// The HUD stays private to the player.
-		dump["screen"] = list()
-		dump["hud"] = 0
-		dump["view"] = null
+		// The HUD stays private to the player: none of it is collected.
+		var/list/dump = agent_view_dump(center, radius, null, TRUE)
 		dump["provenance"] = list("truthLayer" = "live-operator-view")
 		var/text = json_encode(dump)
 		if (length(text) > PANEL_VIEW_MAX_BYTES)

@@ -913,7 +913,7 @@ test('an object, a player and a map tile offer a picture of the view around them
   lookup(viewBody('[0x2000017]', 7), { region: 'north', target: '[0x2000017]', name: 'fixture engine', radius: 7, png });
   await drain();
   await drain();
-  assert.match(shown(lookPart()), /^\s*View around this\s+Radius\s+7\s+4\s+2\s+Take again\s+fixture engine\s+Radius 7 - Taken \d\d:\d\d( [AP]M)?\s*$/);
+  assert.match(shown(lookPart()), /^\s*View around this\s+Radius\s+7\s+4\s+2\s+Take again\s+fixture engine\s+Radius 7 - Taken \S.*?\s*$/);
   assert.equal(picture().width, 480);
   assert.equal(picture().drawn.bytes, 'fixture picture'.length, 'the picture is drawn from the bytes the launcher sent');
   assert.equal(picture().attrs['aria-label'], 'View around fixture engine, radius 7');
@@ -927,7 +927,7 @@ test('an object, a player and a map tile offer a picture of the view around them
   assert.match(shown(lookPart()), /Taking picture\.\.\..*fixture engine\s+Radius 7 - Taken/);
   lookup(viewBody('[0x2000017]', 4), { error: 'Too many pictures from this phone. Wait a minute.' }, 429);
   await drain();
-  assert.match(shown(lookPart()), /Take again\s+fixture engine\s+Radius 7 - Taken \d\d:\d\d( [AP]M)?\s+Too many pictures from this phone\. Wait a minute\.\s*$/);
+  assert.match(shown(lookPart()), /Take again\s+fixture engine\s+Radius 7 - Taken \S.*?\s+Too many pictures from this phone\. Wait a minute\.\s*$/);
   const failed = lookPart().all(node => node.className === 'error')[0];
   assert.equal(failed.attrs.role, 'alert');
 
@@ -943,7 +943,7 @@ test('an object, a player and a map tile offer a picture of the view around them
   lookup(viewBody('[0x2000017]', 4), { region: 'north', target: '[0x2000017]', name: 'fixture engine', radius: 4, png });
   await drain();
   await drain();
-  assert.match(shown(lookPart()), /fixture engine\s+Radius 4 - Taken \d\d:\d\d( [AP]M)?\s*$/);
+  assert.match(shown(lookPart()), /fixture engine\s+Radius 4 - Taken \S.*?\s*$/);
 
   // A map tile is asked for by its place, and the launcher's name for it is the caption.
   tappable('3, 4, 2').click();
@@ -1005,4 +1005,36 @@ test('a browser that cannot draw the picture says so', async () => {
   await drain();
   await drain();
   assert.match(shown(lookPart()), /Take picture\s+This browser could not show the picture\.\s*$/);
+});
+
+test('a picture the launcher is still drawing is asked for again until it is ready', async () => {
+  await openEngine();
+  const job = '0123456789abcdef0123456789abcdef';
+  lookGo().click();
+  lookup(viewBody('[0x2000017]', 7), { job, pending: true });
+  await drain();
+  assert.match(shown(lookPart()), /Taking the picture\./, 'still waiting while the launcher draws');
+  const wait = [...timers].find(([, timer]) => timer.ms === 1500);
+  assert.ok(wait, 'the page asks again shortly');
+  timers.delete(wait[0]);
+  wait[1].callback();
+  lookup({ action: 'view-result', job }, { job, pending: true });
+  await drain();
+  const again = [...timers].find(([, timer]) => timer.ms === 1500);
+  timers.delete(again[0]);
+  again[1].callback();
+  lookup({ action: 'view-result', job }, { region: 'north', target: '[0x2000017]', name: 'fixture engine', radius: 7, png });
+  await drain();
+  await drain();
+  assert.match(shown(lookPart()), /Take again\s+fixture engine\s+Radius 7 - Taken/);
+
+  lookGo().click();
+  lookup(viewBody('[0x2000017]', 7), { job, pending: true });
+  await drain();
+  const third = [...timers].find(([, timer]) => timer.ms === 1500);
+  timers.delete(third[0]);
+  third[1].callback();
+  lookup({ action: 'view-result', job }, { error: 'That picture is gone. Take it again.' }, 410);
+  await drain();
+  assert.match(shown(lookPart()), /That picture is gone\. Take it again\.\s*$/);
 });

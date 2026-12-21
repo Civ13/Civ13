@@ -119,9 +119,10 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 // The dump for the turfs the character can see within radius; unseen tiles are left out
 // (the renderer draws them black, as a player's screen would).
 // extra_screen: screen objects to draw for a body nobody is playing, which has no client to
-// hold them (fixtures showing a HUD part headless).
+// hold them (fixtures showing a HUD part headless). no_hud: leave the player's HUD out entirely, so none of its
+// appearances, icons or text reach the dump (views shown to someone else).
 /// Builds a dump of everything M can see within radius, for agent clients to render.
-/proc/agent_view_dump(atom/center, radius, list/extra_screen)
+/proc/agent_view_dump(atom/center, radius, list/extra_screen, no_hud = FALSE)
 	// A mob sees with its own sight; a tile (the phone operator page) is seen as a living eye there would.
 	var/mob/M = ismob(center) ? center : null
 	var/see = M ? M.see_invisible : SEE_INVISIBLE_LIVING
@@ -162,8 +163,9 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	// driven only through agent control has no client and so no HUD.
 	var/list/screen = list()
 	var/view_size = null
-	var/list/shown = M && M.client ? M.client.screen : extra_screen
-	if (M && M.client)
+	var/hud = !no_hud && M && M.client
+	var/list/shown = no_hud ? null : (hud ? M.client.screen : extra_screen)
+	if (hud)
 		view_size = M.client.view
 	if (shown)
 		for (var/atom/movable/O in shown)
@@ -177,7 +179,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 		"maxx" = world.maxx, "maxy" = world.maxy, "maxz" = world.maxz, "region" = list(x1, y1, x2, y2, here.z),
 		"center" = list(here.x, here.y), "see_invisible" = see, "time_of_day" = time_of_day, "profile" = "civ13",
 		"world_time" = world.time, "vis_contents" = vis, "plane_masters" = masters, "appearances" = D.app_rows,
-		"icons" = D.icon_rows, "cells" = cells, "skipped_icons" = D.skipped_icons, "screen" = screen, "view" = view_size, "hud" = M && M.client ? 1 : 0,
+		"icons" = D.icon_rows, "cells" = cells, "skipped_icons" = D.skipped_icons, "screen" = screen, "view" = view_size, "hud" = hud ? 1 : 0,
 		"provenance" = list("truthLayer" = "live-character-view", "character" = M ? agent_ref(M) : null))
 
 /// Agent action: returns one part of the character's view dump.

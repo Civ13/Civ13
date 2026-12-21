@@ -899,6 +899,8 @@
   var NOT_UNDERSTOOD = 'The world sent an answer this page does not understand.';
   var LOOK_RADII = [7, 4, 2]; // tiles each way: 15 x 15, 9 x 9 and 5 x 5
   var BASE64 = /^[A-Za-z0-9+\/]+={0,2}$/;
+  var JOB = /^[0-9a-f]{32}$/;
+  var LOOK_POLL_MS = 1500, LOOK_WAIT_MS = 4 * 60 * 1000; // the first picture also sets up the renderer on the PC
 
   var tabs = $('tabs'), tabBoard = $('tab-board'), tabOp = $('tab-op'), boardPage = $('board-page');
   var opPage = $('op'), opNote = $('op-note'), opView = $('op-view');
@@ -2146,10 +2148,21 @@
       live.textContent = error || 'Picture of ' + look.shot.name + ' shown.';
       if (op.trail.indexOf(view) >= 0) showLook(view);
     }
-    opAsk({ action: 'view', region: op.region, target: view.target, radius: radius }).then(function (answer) {
+    // The launcher answers with a job at once and draws in the background; the page asks for the result until it is ready.
+    var deadline = Date.now() + LOOK_WAIT_MS;
+    function settle(answer) {
       if (answer.gone) { look.busy = false; if (op.looking === mark) op.looking = null; return; }
       if (answer.error) { done(answer.error); return; }
-      var data = answer.data, png = str(data.png);
+      var data = answer.data;
+      if (data.pending === true && JOB.test(str(data.job))) {
+        if (Date.now() > deadline) { done('The picture is taking too long. Try again in a moment.'); return; }
+        setTimeout(function () {
+          if (seq !== op.seq) { done(''); return; }
+          opAsk({ action: 'view-result', job: data.job }).then(settle);
+        }, LOOK_POLL_MS);
+        return;
+      }
+      var png = str(data.png);
       if (!BASE64.test(png)) { done(NOT_UNDERSTOOD); return; }
       drawPicture(png).then(function (canvas) {
         var name = str(data.name) || view.name, shown = whole(data.radius, LOOK_RADII[0]) ? data.radius : radius;
@@ -2158,7 +2171,8 @@
         look.shot = { canvas: canvas, name: name, radius: shown, at: new Date() };
         done('');
       }, function () { done('This browser could not show the picture.'); });
-    });
+    }
+    opAsk({ action: 'view', region: op.region, target: view.target, radius: radius }).then(settle);
   }
 
   // The PNG is drawn onto a canvas from its bytes, since the page's security policy loads no picture from a data address.
@@ -2181,11 +2195,8 @@
         }).then(null, reject);
         return;
       }
-      if (typeof window.Image !== 'function') { reject(new Error('no decoder')); return; }
-      var image = new window.Image();
-      image.onload = function () { try { paint(image); } catch (e) { reject(e); } };
-      image.onerror = function () { reject(new Error('not shown')); };
-      image.src = 'data:image/png;base64,' + png;
+      // No data: or blob: pictures under the page's policy, so a browser without createImageBitmap cannot show it.
+      reject(new Error('no decoder'));
     });
   }
 

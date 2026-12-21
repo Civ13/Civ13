@@ -65,7 +65,8 @@ the world must also offer the verb to the panel. A verb's target is the open obj
 **View around this** on an open player, object or tile shows a picture of the tiles around it (radius 7, 4 or 2, no
 player HUD). The PC asks the world for the view as the phone, draws it with the same renderer as the bot's Discord
 pictures (Node.js 22 or newer on the PC) and sends the phone only the picture. One picture is drawn at a time, at most
-6 a minute per phone, and the world logs each one under the phone's name.
+6 a minute per phone, and the world logs each one under the phone's name. The phone starts the picture and asks for it
+until it is drawn (the first one also sets up the renderer); a finished picture waits 2 minutes to be collected.
 
 ## Set up (once)
 
