@@ -1911,24 +1911,52 @@ def source_files(game_root, folder, ext, now=None):
     return files
 
 
+# Words that describe code in general ("which file and proc handles ...") and match almost every file.
+SOURCE_QUERY_STOPWORDS = frozenset((
+    'file', 'files', 'proc', 'procs', 'handle', 'handles', 'handled', 'handling', 'code', 'codes',
+    'function', 'functions', 'which', 'where', 'what', 'does', 'work', 'works', 'var', 'vars',
+    'define', 'defined', 'type', 'types', 'path', 'line', 'lines', 'source', 'game',
+))
+
+
+def source_words(query):
+    """Up to six search stems of a source question: plain words with a trailing s or ing taken off
+    ("molds" -> "mold", "casting" -> "cast") and general code words left out."""
+    words = []
+    for word in re.findall(r'[a-z0-9_]{3,}', query.lower()):
+        if word in RETRIEVAL_STOPWORDS or word in SOURCE_QUERY_STOPWORDS:
+            continue
+        if len(word) > 5 and word.endswith('ing'):
+            word = word[:-3]
+        elif len(word) > 3 and word.endswith('s') and not word.endswith('ss'):
+            word = word[:-1]
+        if word not in words:
+            words.append(word)
+    return words[:6]
+
+
 def search_source(game_root, query, where, limit=TOOL_RESULT_CHARS):
     """Staff-only: lines of the deployed master checkout's code/ (.dm) or wiki/src (.md)
     holding the most query words, as path:line with one line around. Read-only,
     never outside those two folders."""
-    words = [word for word in re.findall(r'[a-z0-9_]{3,}', query.lower()) if word not in RETRIEVAL_STOPWORDS][:6]
+    words = source_words(query)
     if not words:
         return 'Give a few words to search for.'
     folder, ext = next((folder, ext) for name, folder, ext in SOURCE_SEARCH_ROOTS if name == where)
     if not (Path(game_root) / folder).is_dir():
         return f'The {where} source is not on this host.'
+    files = source_files(game_root, folder, ext)
+    # Rare words count for more, so "mold" outweighs a word found in hundreds of files.
+    weight = {word: math.log((len(files) + 1) / (1 + sum(word in lower for _, _, lower in files))) + 0.1 for word in words}
     hits = []
-    for relative, lines, lower in source_files(game_root, folder, ext):
+    for relative, lines, lower in files:
         if not any(word in lower for word in words):
             continue
-        # A word in the file's own name ("molds" in molds.dm) counts once more on every line.
-        named = sum(word in relative.lower() for word in words)
+        # A word in the file's own name ("mold" in molds.dm) counts once more on every line.
+        named = sum(weight[word] for word in words if word in relative.lower())
         for number, line in enumerate(lines):
-            found = sum(word in line.lower() for word in words)
+            line_lower = line.lower()
+            found = sum(weight[word] for word in words if word in line_lower)
             if found:
                 hits.append((found + named, len(line) > 300, relative, number, lines))
     if not hits:
