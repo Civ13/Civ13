@@ -53,6 +53,30 @@ public static class BotCommand {
         return 0;
     }
 
+    // Civ13.exe --bot auto-start [on|off] [--root FOLDER]: shows or sets whether the launcher window starts a
+    // stopped bot when it opens (BotAutoStart, the Civilizationbot tab's tick box).
+    public const string AutoStartAction = "auto-start";
+    private const string AutoStartUsage = "Usage: --bot auto-start [on|off] [--root <absolute folder>]";
+
+    public static (bool? Enabled, string? Root) ParseAutoStart(string[] args) {
+        if (args.Length < 2 || args[0] != Option || args[1] != AutoStartAction) throw new ArgumentException(AutoStartUsage);
+        var rest = args[2..];
+        bool? enabled = null;
+        string? root = null;
+        if (rest.Length is 1 or 3 && rest[0] is "on" or "off") { enabled = rest[0] == "on"; rest = rest[1..]; }
+        if (rest.Length == 2 && rest[0] == "--root") { root = LocalDreamDaemon.RequirePath(rest[1]); rest = []; }
+        if (rest.Length != 0) throw new ArgumentException(AutoStartUsage);
+        return (enabled, root);
+    }
+
+    public static int AutoStart(string root, bool? enabled, TextWriter output) {
+        if (enabled is { } value) BotAutoStart.Set(root, value);
+        var on = BotAutoStart.Enabled(root);
+        output.WriteLine(on ? "Civilizationbot starts when the launcher window opens, if it is not already running."
+            : "Civilizationbot does not start when the launcher window opens.");
+        return 0;
+    }
+
     public static HostBot Load(string root) {
         var host = LocalHosting.Load(root) ?? throw new IOException("No host.json in " + root + "; configure local hosting first.");
         return host.Bot ?? throw new IOException("host.json has no \"bot\" section.");
