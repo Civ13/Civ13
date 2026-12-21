@@ -70,7 +70,7 @@ A faction has three layers of authority.
 | Papers | Issue citizenship papers, travel passes, permits and licences; record name changes; keep the island border and grant visitor passes |
 | Diplomacy | Draft and sign treaties between factions |
 | Hall and fixtures | Fasten, unfasten and move the hall, stations, charter and strongbox |
-| Stockpiles | Mark out and remove the faction's [stockpiles](#stockpiles) |
+| Stockpiles | Mark out and remove the faction's [stockpiles](#stockpiles), and set its [work details](#work-details) |
 
 The leader appoints a member for a set number of days or with no limit. A **faction seal** cut for an office carries its powers: hand the seal over to lend the office, and revoke it to take it back. An office belongs to the holder's house, so any of their characters in the faction can act for it. Offices can also be filled by a 30-minute **election**, where each house stands once and votes once. See [Offices and elections](../gamemodes/Civilizations_and_Nomads.md#offices-and-elections).
 
@@ -163,19 +163,35 @@ A stockpile does not guard its goods. Anyone who can walk in can take them, so p
 
 ### Working while you are away
 
-Your character can keep the stockpiles in order while you are logged off. It is off until you turn it on.
+Your character can work for your faction while you are logged off. It is off until you turn it on.
 
 **Turning it on.** Choose **Works** beside your character on the gateway's **Characters** screen, or **Work** under **While Away** on the **Faction tab**. Each character has their own choice. A faction's leader can also decide whether members may work at all, in the same two places. The leader's choice appears on the Characters screen after they have slept in their bed.
 
-**What they do.** About two minutes after you leave, if it is day and goods are lying loose near a stockpile, your character gets out of bed and carries them to a stockpile that takes them. They eat and drink safe food and drink that they carry or that lies in your stockpiles, warm up at a lit fire in sight, and run from hunting animals. They never fight. At night, or when there is nothing left to do, they go back to their own bed and sleep.
+**What they do.** About two minutes after you leave, if it is day and there is work to do, your character gets out of bed. They farm the faction's fields, carry loose goods to a stockpile that takes them, and fell the trees in its woodlots, in that order. They eat and drink safe food and drink that they carry or that lies in your stockpiles, warm up at a lit fire in sight, and run from hunting animals. They never fight. At night, or when there is nothing left to do, they go back to their own bed and sleep.
 
 **What to know first:**
 
 - A character who is up has none of a sleeper's [protection](#sleeping-safely). They can be hurt or robbed until they are asleep again.
+- They use a tool they carry, or borrow one from a stockpile and put it back.
 - They stay in bed when hungry, thirsty, hurt, ill or cold.
 - They work on the ground floor within 28 tiles of their bed, and need a hand free. They shut doors behind them, but a locked door keeps them in.
 - They leave goods on tables, shelves and beds, in containers, and close to anyone who is playing.
 - If you come back while they are up, you take over where they stand and are told how much they carried.
+
+### Work details
+
+Work details decide which members farm, haul and fell trees while they are away. They never bind a character someone is playing.
+
+**Fields and woodlots.** Mark them out like a stockpile, with **Mark out a stockpile here**, and pick **field** or **woodlot** as what it is for.
+
+- **Field:** members reap ripe crops, clear dead ones and sow the bare ploughed plots. They sow the crop that stood there last when there is seed for it in the field or a stockpile, and only crops that grow in the present season. Ploughing and watering are left to you. Reaping needs a knife, sickle, scythe or hatchet.
+- **Woodlot:** members fell the trees. This needs an axe or another tool that chops trees.
+
+**Setting them.** Any member can read **Work Details** on the **Faction tab**. The leader, or an officer with the stockpiles power, picks a job there and who does it:
+
+- **Everybody:** every member who works while away. Each job starts this way.
+- **Only selected members:** the members you pick from the list.
+- **Nobody:** no one. The members you selected are kept for later.
 
 ## Provinces: holding land on a continent
 
