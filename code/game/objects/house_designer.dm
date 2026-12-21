@@ -21,6 +21,13 @@
 // The sheet is drawn on a canvas with plan symbols, not sprites: a wall is a
 // filled tile, a door its swing, a pillar a disc, roofing a hatch.
 //
+// "Plan a room" (room_plans.dm) puts a panel in the place of the palette: what
+// the room is for, its size, the way its door faces, timber or stone walls and
+// whether the furniture is all wooden. Each pick draws the room on the sheet in
+// place of what was there, and "Another layout" steps through its layouts.
+// "Use this room" keeps it, with the earlier drawing one undo step back;
+// "Cancel" puts the earlier drawing back.
+//
 // A part's markers (craft/design_marks.dm: today that it blocks the way) show
 // on its palette button, in the Part panel and, for furniture, in the corner
 // of its tile on the sheet; the key under the sheet names them. Walls, windows
@@ -44,12 +51,16 @@
 //   START     the plan (storey 0 is the cellar): list(name, list(list(storey, x, y, floor, piece, roof, furniture), ...),
 //             list(list(storey, x, y, note), ...), list(storey laid as a loft, ...))
 //   EXAMPLES  ready-made plans in the same form
+//   ROOMS     the choices of "Plan a room" (room_plan_choices() in room_plans.dm)
+//   PLANROOM  1 to open with "Plan a room" shown
 //   HELP      the part book: key -> list(what, use, how)
 // A drawing can be longer than one link holds, so the window sends it in
 // parts: ?src=REF;house=begin;n=<parts>;mode=preview|save|export (or house=import);name=<name>, then
 // house=part;i=<index>;d=<text> for each as the server acknowledges the last
 // (houseAck), then house=end. The server answers with housePlan(json of
 // house_designer_answer()), houseStatus(text) and, after a save, houseSaved().
+// "Plan a room" asks with ?src=REF;house=room;kind=<id>;size=<id>;layout=<n from 0>;side=<S|N|E|W>;stone=<0|1>;wooden=<0|1>
+// and is answered with houseRoom(json of list("sheet" = a plan as START, "layout", "layouts"), or null).
 // ============================================================
 
 #define HOUSE_DESIGNER_WINDOW "house_designer"
@@ -73,7 +84,9 @@
 	var/upload_mode = null
 	var/upload_name = null
 	var/last_preview = null
+	var/last_room = null /// when a ready room was last sent
 	var/first = 1 /// the storey the window opens on
+	var/rooms = FALSE /// opens with "Plan a room" shown
 
 /datum/house_designer/Destroy()
 	var/list/open = house_designers()
@@ -84,8 +97,8 @@
 	upload_parts = null
 	return ..()
 
-/// Opens the house designer for H when they hold the sheet and a writing tool, refusing if the sheet holds another drawing. first is the storey shown first.
-/obj/item/ship_draught/proc/open_house_designer(mob/living/human/H, first = 1)
+/// Opens the house designer for H when they hold the sheet and a writing tool, refusing if the sheet holds another drawing. first is the storey shown first; rooms opens it with "Plan a room" shown.
+/obj/item/ship_draught/proc/open_house_designer(mob/living/human/H, first = 1, rooms = FALSE)
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
@@ -101,6 +114,7 @@
 	A.sheet = src
 	if (isnum(first) && first >= 0 && first <= HOUSE_PLAN_STOREYS)
 		A.first = round(first)
+	A.rooms = rooms
 	open[H] = A
 	var/datum/house_plan/D = house_plan()
 	if (!D)
@@ -171,6 +185,8 @@
 		"START" = house_designer_sheet(D),
 		"FIRST" = A ? A.first : 1,
 		"EXAMPLES" = examples,
+		"ROOMS" = room_plan_choices(),
+		"PLANROOM" = A && A.rooms ? 1 : 0,
 		"HELP" = design_part_help_for("house_plan"),
 	)
 
@@ -241,6 +257,8 @@
 		house_designer_status(H, "The sheet already holds another drawing.")
 		return
 	switch (href_list["house"])
+		if ("room")
+			send_room(H, href_list)
 		if ("begin")
 			var/n = text2num(href_list["n"])
 			var/max_parts = CEILING(DESIGN_CODE_HOUSE_MAX / HOUSE_DESIGNER_PART, 1)
@@ -273,6 +291,25 @@
 				house_designer_status(H, result)
 			if (export && result == "Saved on the sheet.")
 				sheet.draught_export(H, house_plan_clean_name(upload_name))
+
+/// Answers the designer window's ask for a ready room with houseRoom(json): the
+/// plan as house_designer_sheet() gives it, the layout's number and how many
+/// there are; null when there is no such room.
+/datum/house_designer/proc/send_room(mob/living/human/H, list/href_list)
+	if (!isnull(last_room) && world.time < last_room + HOUSE_DESIGNER_PREVIEW_GAP)
+		house_designer_status(H, "One moment, then try again.")
+		return
+	last_room = world.time
+	var/kind = href_list["kind"]
+	var/size = href_list["size"]
+	var/layout = text2num(href_list["layout"])
+	var/datum/house_plan/D = room_plan(kind, size, layout, href_list["side"], href_list["stone"] == "1", href_list["wooden"] == "1")
+	var/list/answer = null
+	if (D)
+		var/layouts = room_plan_layouts(kind, size)
+		answer = list("sheet" = house_designer_sheet(D), "layout" = layout % layouts, "layouts" = layouts)
+		qdel(D)
+	H << output(list2params(list(json_encode(answer))), "[HOUSE_DESIGNER_WINDOW].browser:houseRoom")
 
 // Reads a drawing sent from the window. A preview answers with the figures;
 // a save keeps it on the sheet. Returns a status line, or null when the
@@ -385,6 +422,22 @@ canvas.mk{flex:none;margin-left:2px;vertical-align:-2px}
 #tb button.on i{background:#211c16}
 #pg{height:342px;overflow:hidden}
 
+/* Plan a room */
+#rm{display:none;box-sizing:border-box;margin-bottom:5px}
+#rm .rh{font-size:13px;font-weight:bold;padding:0 0 4px 0;margin-bottom:5px;border-bottom:2px solid #b48c4d}
+#rm .ph{margin:5px 0 3px 0}
+.rb{display:flex;flex-wrap:wrap}
+.rb button{flex:none;width:100%;height:22px;padding-top:2px;padding-bottom:2px;margin:0 0 3px 0;padding:3px 7px;text-align:left;white-space:nowrap;overflow:hidden;box-sizing:border-box}
+.rb.two button{width:135px;margin-right:3px}
+#rm .row{margin:5px 0 0 0}
+#rm .row label{flex:0 0 68px}
+#rm .sg button{flex:1 1 0;height:24px;margin-left:3px;padding:3px 0}
+#rm .sg label+button{margin-left:0}
+#rm .ck2{display:block;margin-top:8px;color:#e9dfc8;font-size:11px;cursor:pointer}
+#rm .ck2 input{height:auto;vertical-align:-2px;margin:0 4px 0 0}
+#rly{margin-left:9px}
+#rm .end{margin-top:7px;padding-top:7px;border-top:1px solid #66513b}
+
 /* Part, Notes and Checks */
 #part{height:150px;overflow:auto;line-height:1.35;box-sizing:border-box}
 .pn{font-size:13px;font-weight:bold;margin-bottom:4px;display:flex;align-items:center}
@@ -437,6 +490,7 @@ canvas.mk{flex:none;margin-left:2px;vertical-align:-2px}
 
 <div id='side'>
 <div class='row'><label for='nm'>Name</label><input id='nm' maxlength='40' style='flex:1 1 auto;min-width:0' onchange='changed()' onkeyup='changed()'></div>
+<div id='dw'>
 <div id='tb'><button id='tb_w' onclick='tabTo("w")'>Walls<i></i></button><button id='tb_f' onclick='tabTo("f")'>Floors and roofs<i></i></button><button id='tb_u' onclick='tabTo("u")'>Furniture<i></i></button></div>
 <div id='pg'>
 <div id='g_w'><div class='ph'>Walls and supports <span class='hint'>- they hold the roof</span></div><div class='pal' id='pw'></div>
@@ -447,11 +501,24 @@ canvas.mk{flex:none;margin-left:2px;vertical-align:-2px}
 </div>
 <div class='ph'>Tools</div><div class='pal' id='pt'></div>
 <div id='view'><label><input type='checkbox' id='vr' checked onclick='draw()'>Show roofing</label><label><input type='checkbox' id='vb' checked onclick='draw()'>Show the storey below</label><label><input type='checkbox' id='bx' onclick='boxMode()'>Drag a box</label><label id='vml' title='Markers on the furniture of the plan'><input type='checkbox' id='vm' checked onclick='draw()'>Show markers</label></div>
-<div class='acts' style='margin-top:2px'><button id='brf' onclick='roofStorey()' title='Roofs every tile inside the walls of this storey, wall tiles included, with the picked roofing'>Roof this storey</button><button id='bcp' onclick='copyBelow()' title='Stands the walls, windows, pillars and braces of the storey below on this one'>Copy the walls below</button><button onclick='clearStorey()'>Clear storey</button></div>
-<div class='row' style='margin-top:3px'><button onclick='undo()' style='margin-right:3px'>Undo</button><button onclick='redo()' style='margin-right:8px'>Redo</button><span class='hint' style='white-space:nowrap'>Start from&nbsp;</span><select id='ex' style='flex:1 1 auto;min-width:0;margin-right:4px'><option value=''>-</option></select><button onclick='loadExample()'>Load</button></div>
+<div class='acts' style='margin-top:2px'><button id='brf' onclick='roofStorey()' title='Roofs every tile inside the walls of this storey, wall tiles included, with the picked roofing'>Roof this storey</button><button id='bcp' onclick='copyBelow()' title='Stands the walls, windows, pillars and braces of the storey below on this one'>Copy the walls below</button><button onclick='clearStorey()'>Clear storey</button><button onclick='undo()'>Undo</button><button onclick='redo()'>Redo</button></div>
+<div class='row' style='margin-top:3px'><span class='hint' style='white-space:nowrap'>Start from&nbsp;</span><select id='ex' style='flex:1 1 auto;min-width:0;margin-right:3px'><option value=''>-</option></select><button onclick='loadExample()' style='margin-right:8px'>Load</button><button id='brm' onclick='roomOpen()' style='flex:none;white-space:nowrap' title='Draws a furnished room from a few choices, in place of what is on the sheet'>Plan a room</button></div>
+</div>
+<div id='rm'>
+<div class='rh'>Plan a room</div>
+<div class='hint'>Pick what the room is for. It is drawn on the sheet in place of what is there now.</div>
+<div id='rks'></div>
+<div class='ph'>Size <span class='hint'>- the floor inside the walls</span></div><div class='rb two' id='rzs'></div>
+<div class='row sg' id='rsd'></div>
+<div class='row sg' id='rwl'></div>
+<label class='ck2' title='A campfire for the stove, wooden shelves for the racks'><input type='checkbox' id='rwd' onclick='roomWood()'>Wooden furniture only</label>
+<div class='row'><button id='rnx' onclick='roomNext()'>Another layout</button><span class='hint' id='rly'></span></div>
+<div class='row end'><button class='go' id='rus' onclick='roomShut(1)' style='margin-right:6px' title='Keeps the room to draw on. Undo brings back the earlier drawing.'>Use this room</button><button id='rcn' onclick='roomShut(0)'>Cancel</button></div>
+<div class='hint' style='margin-top:5px'>Cancel brings back the earlier drawing.</div>
+</div>
 <div class='row'><button class='go' onclick='send(1)'>Save to the sheet</button><span id='st'></span></div>
 <div class='row' style='margin-bottom:0'><button class='cd' onclick='exportCode()' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button class='cd' onclick='importCode()' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button></div>
-<div class='hint' style='margin-top:6px'>Click or drag to draw with the picked part. A tile holds one floor, one roofing, and either a piece or furniture. Right-click clears what the picked tool draws.</div>
+<div class='hint' id='dh' style='margin-top:6px'>Click or drag to draw with the picked part. A tile holds one floor, one roofing, and either a piece or furniture. Right-click clears what the picked tool draws.</div>
 </div>
 
 <div id='info'>
@@ -467,6 +534,8 @@ var REF=DATA.REF,SIDE=DATA.SIDE,STOREYS=DATA.STOREYS,PART=DATA.PART,MAX=DATA.MAX
 var cells={},notes=[],lofts={},S=1,cur={l:'p',k:'T'},hist=[],fut=[],Z=25,g=null;
 var parts=null,busy=0,dirty=false,timer=null,rev=0,savedRev=0,sendRev=0;
 var CHK=[],lit=-1,pin=-1,peek=null,hov=null,drag=null,stroked=false,noteAt=null,tab='w',blocked='';
+var ROOMS=DATA.ROOMS||{},RKINDS=ROOMS.kinds||[],RSIZES=ROOMS.sizes||[];
+var rp={open:false,kind:'',size:'',side:'S',stone:0,wooden:0,layout:0,layouts:0,drawn:false,before:null,hist:null,fut:null,rev:0,name:'',flight:false,want:false,stale:false,sent:0,tries:0,timer:null},autoNames={house:1};
 var LEVEL={error:['Fix','#c0391b'],warning:['Warning','#a8780a'],note:['Note','#4a5f7a']};
 var INK='#2a1c0e',PAPER='#d9c9a3',WALL={T:'#8a5a2b',S:'#77726a',C:'#b5b2a8',N:'#8a5a2b',M:'#77726a',D:'#8a5a2b',B:'#77726a',F:'#77726a',K:'#77726a',W:'#8a5a2b'};
 var FLOORC={w:'#c9a56b',s:'#aaa69b',c:'#c6c4bb',d:'#bfa57e'},ROCK='#5f5145',MINE={Y:1,P:1,Q:1},ROOFC={t:'#a8860f',w:'#6e4520',c:'#b5522d',k:'#55524c',g:'#2f7fa3'};
@@ -476,7 +545,7 @@ function esc(s){return (s+'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace
 function key(s,x,y){return s+','+x+','+y;}
 function row(list,k){for(var i=0;i<list.length;i++)if(list[i][0]==k)return list[i];return null;}
 function several(n,one){return n+' '+one+(n==1?'':'s');}
-function plural(n,s){return n==1||/s$/.test(s)?s:s+'s';}
+function plural(n,s){return n==1||/s$/.test(s)?s:(/shelf$/.test(s)?s.replace(/f$/,'ves'):s+'s');}
 function cap(s){s=s+'';return s.charAt(0).toUpperCase()+s.substring(1);}
 function inGrid(x,y){return x>=1&&y>=1&&x<=SIDE&&y<=SIDE;}
 function storeyName(s){return s==0?'Cellar':s==1?'Ground floor':['','','Second','Third','Fourth','Fifth','Sixth'][s]+' storey';}
@@ -538,7 +607,7 @@ else if(t[7]>0){c.moveTo(-k*0.38,-m);c.lineTo(k*0.38,-m);c.lineTo(k*0.15,m-2);c.
 else{c.moveTo(-k*0.3,-m);c.lineTo(k*0.3,-m);c.lineTo(k*0.1,-m+k*0.36);c.lineTo(-k*0.1,-m+k*0.36);c.closePath();}
 c.fill();c.stroke();c.setLineDash([]);}
 c.restore();}
-// Furniture, seen from above unless that says nothing: shelves, a bookcase and a rack show their front. Nothing stores which way a thing faces;
+// Furniture, seen from above unless that says nothing: shelves, a bookcase, a rack and a wardrobe show their front. Nothing stores which way a thing faces;
 // face turns a chair to the table beside it, [dx,dy].
 function fbox(c,px,py,k,x,y,w,h,f){var X=px+Math.round(x*k),Y=py+Math.round(y*k),W=Math.round(w*k),H=Math.round(h*k);if(f){c.fillStyle=f;c.fillRect(X,Y,W,H);}c.strokeRect(X+0.5,Y+0.5,W-1,H-1);}
 function fdisc(c,px,py,k,x,y,r,f){c.beginPath();c.arc(px+x*k,py+y*k,r*k,0,Math.PI*2);if(f){c.fillStyle=f;c.fill();}c.stroke();}
@@ -550,7 +619,7 @@ else if(u=='e'){fbox(c,px,py,k,0.06,0.24,0.88,0.52,W);fbox(c,px,py,k,0.16,0.34,0
 else if(u=='a'){m=Math.round(k/2);c.translate(px+m,py+m);if(face)c.rotate(Math.atan2(face[0],-face[1]));i=Math.round(k*0.26);a=Math.round(k*0.14);c.fillStyle=W;c.fillRect(-i,-i,2*i,2*i-a+1);c.strokeRect(-i+0.5,-i+0.5,2*i-1,2*i-a);c.fillStyle=D;c.fillRect(-i-1,i-a,2*i+2,a+1);c.strokeRect(-i-0.5,i-a+0.5,2*i+1,a);}
 else if(u=='s'){fdisc(c,px,py,k,0.5,0.5,0.26,W);c.strokeStyle='rgba(42,28,14,0.45)';fdisc(c,px,py,k,0.5,0.5,0.13,null);}
 else if(u=='d'){fbox(c,px,py,k,0.2,0.04,0.6,0.92,W);fbox(c,px,py,k,0.2,0.36,0.6,0.6,'#9c5a4a');fbox(c,px,py,k,0.28,0.1,0.44,0.2,L);}
-else if(u=='w'){fbox(c,px,py,k,0.06,0.22,0.88,0.56,D);fline(c,px,py,k,[0.5,0.22,0.5,0.76]);fdot(c,px,py,k,0.38,0.46,n,L);fdot(c,px,py,k,0.56,0.46,n,L);}
+else if(u=='w'){fbox(c,px,py,k,0,0,1,1,D);fline(c,px,py,k,[0,0.16,0.96,0.16,0.48,0.16,0.48,0.96]);c.strokeStyle='rgba(42,28,14,0.45)';fbox(c,px,py,k,0.12,0.28,0.24,0.6,null);fbox(c,px,py,k,0.64,0.28,0.24,0.6,null);fdot(c,px,py,k,0.38,0.48,n,L);fdot(c,px,py,k,0.55,0.48,n,L);}
 else if(u=='n'){fbox(c,px,py,k,0.1,0.24,0.8,0.52,W);fline(c,px,py,k,[0.1,0.42,0.88,0.42,0.26,0.24,0.26,0.74,0.72,0.24,0.72,0.74]);fbox(c,px,py,k,0.42,0.36,0.16,0.16,I);}
 else if(u=='c'){fbox(c,px,py,k,0.14,0.14,0.72,0.72,W);m=Math.round(0.14*k);i=Math.round(0.72*k);c.beginPath();c.moveTo(px+m+0.5,py+m+0.5);c.lineTo(px+m+i-0.5,py+m+i-0.5);c.moveTo(px+m+i-0.5,py+m+0.5);c.lineTo(px+m+0.5,py+m+i-0.5);c.stroke();}
 else if(u=='l'){fdisc(c,px,py,k,0.5,0.5,0.4,D);fdisc(c,px,py,k,0.5,0.5,0.27,W);fdisc(c,px,py,k,0.5,0.5,0.07,INK);}
@@ -650,6 +719,7 @@ for(y=b[1];y<=b[3];y++)for(x=b[0];x<=b[2];x++){if(ring&&x>b[0]&&x<b[2]&&y>b[1]&&
 function pos(e){var cv=$('g'),r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left-2)/Z)+1,y=Math.floor((e.clientY-r.top-2)/Z)+1;return inGrid(x,y)?[x,y]:null;}
 function boxMode(){drag=null;}
 function hook(){var cv=$('g');cv.onmousedown=function(e){e=e||window.event;var p=pos(e),right=e.button==2;if(!p||e.button==1)return;if(e.preventDefault)e.preventDefault();
+if(rp.open){status(rp.drawn?'Choose Use this room, then draw on it.':'Pick a room, or Cancel to draw by hand.');return;}
 if(cur.l=='n'&&!right){noteOpen(p[0],p[1]);return;}
 drag={x0:p[0],y0:p[1],x:p[0],y:p[1],right:right,box:$('bx').checked,before:snap()};stroked=false;blocked='';status('');
 if(!drag.box&&one(p[0],p[1],right)){stroked=true;}draw();};
@@ -707,7 +777,7 @@ function toolName(t){var r;if(t.l=='x')return 'eraser';if(t.l=='n')return 'note'
 // ---- Notes ----
 function cleanNote(t){return (t+'').replace(/_/g,' ').replace(/[^A-Za-z0-9 !()+\-.:=?]/g,'').replace(/^\s+|\s+$/g,'').substring(0,NOTELEN);}
 function noteIndex(s,x,y){for(var i=0;i<notes.length;i++)if(notes[i][0]==s&&notes[i][1]==x&&notes[i][2]==y)return i;return -1;}
-function noteOpen(x,y){var i=noteIndex(S,x,y);noteAt=[S,x,y];$('ned').style.display='block';$('nwh').innerHTML=esc(storeyName(S)+', tile '+x+','+y);$('ntx').value=i>=0?notes[i][3]:'';draw();listNotes();try{$('ntx').focus();}catch(e){}}
+function noteOpen(x,y){var i=noteIndex(S,x,y);if(rp.open)return;noteAt=[S,x,y];$('ned').style.display='block';$('nwh').innerHTML=esc(storeyName(S)+', tile '+x+','+y);$('ntx').value=i>=0?notes[i][3]:'';draw();listNotes();try{$('ntx').focus();}catch(e){}}
 function noteShut(){if(!noteAt)return;noteAt=null;$('ned').style.display='none';draw();listNotes();}
 function noteSave(){var t=cleanNote($('ntx').value),i,before=snap();if(!noteAt)return;if(!t){noteDrop();return;}i=noteIndex(noteAt[0],noteAt[1],noteAt[2]);
 if(i<0&&notes.length>=NOTES){status('A plan holds '+NOTES+' notes. Take one off first.');return;}
@@ -740,7 +810,8 @@ function done(){parts=null;if(dirty){dirty=false;changed();}}
 // is never the one it skips.
 function changed(){if(timer)clearTimeout(timer);timer=setTimeout(function(){timer=null;send(0);},450);}
 function status(t){$('st').innerHTML=t;}
-function houseStatus(t){if(t!=='')status(esc(t));done();}
+// A status in place of a room: the ask came too soon, so it is sent again.
+function houseStatus(t){if(rp.flight&&t=='One moment, then try again.'){rp.flight=false;rp.sent=new Date().getTime();if(rp.tries++<5){rp.want=true;roomPump();}else{status(esc(t));roomPaint();}return;}if(t!=='')status(esc(t));done();}
 function houseSaved(){savedRev=sendRev;}
 // Leaving with changes the sheet does not hold yet says so beside Save.
 function unsaved(){return rev!=savedRev;}
@@ -755,6 +826,50 @@ for(i=0;i<(A.materials||[]).length;i++)m.push('<b>'+(+A.materials[i][1])+'</b> '
 o+='<div><span class="hint">Parts</span> &nbsp;'+(p.length?p.join(', '):'none yet')+'</div>';
 if(m.length)o+='<div style="margin-top:3px"><span class="hint">About</span> &nbsp;'+m.join(', ')+' <span class="hint">by the usual recipes</span></div>';
 $('stats').innerHTML=o;$('figk').innerHTML=A.storeys||count(0)?(A.storeys?several(+A.storeys,'storey')+(count(0)?' and a cellar':''):'a cellar')+' &middot; '+(+A.wide)+' by '+(+A.deep)+' tiles':'nothing drawn';checks(A.checks||[]);done();}
+
+// ---- Plan a room ----
+// The panel takes the place of the palette. A pick asks the server for the room and it is drawn on the sheet, in place of
+// what was there. Everything picked while the panel is open is one undo step: Use this room keeps the room, with the
+// drawing from before as the step back; Cancel puts that drawing back.
+// One ask is out at a time and at least 0.4 s after the last (the server answers one per 0.3 s); the newest choice is sent when the answer comes.
+function roomWord(n){return ['no','one','two','three','four','five','six'][n]||n;}
+function roomBtn(f,v,name,on,off){return '<button'+(on?' class="on"':'')+(off?' disabled':'')+' onclick="roomPick(\''+f+'\',\''+(v+'').replace(/\W/g,'')+'\')">'+esc(name)+'</button>';}
+function roomPaint(){var h='',i,r,last=-1,turned=rp.side=='E'||rp.side=='W',D=[['N','North'],['E','East'],['S','South'],['W','West']];
+for(i=0;i<RKINDS.length;i++){r=RKINDS[i];if(r[2]!=last){h+=(last<0?'':'</div>')+'<div class="ph">'+(r[2]==1?'On one floor':'On '+roomWord(+r[2])+' floors')+'</div><div class="rb'+(r[2]==1?' two':'')+'">';last=r[2];}h+=roomBtn('kind',r[0],r[1],rp.kind==r[0]);}
+$('rks').innerHTML=h+(last<0?'':'</div>');h='';
+// A room turned to face east or west is as wide as it was deep.
+for(i=0;i<RSIZES.length;i++){r=RSIZES[i];h+=roomBtn('size',r[0],r[1]+', '+(turned?r[3]:r[2])+' by '+(turned?r[2]:r[3]),rp.size==r[0]);}$('rzs').innerHTML=h;
+h='<label>Door faces</label>';for(i=0;i<4;i++)h+=roomBtn('side',D[i][0],D[i][1],rp.side==D[i][0]);$('rsd').innerHTML=h;
+$('rwl').innerHTML='<label>Walls</label>'+roomBtn('stone','0','Timber',!rp.stone)+roomBtn('stone','1','Stone',!!rp.stone);
+$('rwd').checked=!!rp.wooden;$('rnx').disabled=!rp.drawn||rp.layouts<2;$('rus').disabled=!rp.drawn;
+$('rly').innerHTML=rp.drawn&&rp.layouts?'Layout '+(rp.layout%rp.layouts+1)+' of '+rp.layouts:'';}
+function roomPick(f,v){if(f=='stone')v=+v;if(rp[f]===v)return;rp[f]=v;if(f=='kind'||f=='size')rp.layout=0;roomPaint();roomAsk();}
+function roomWood(){rp.wooden=$('rwd').checked?1:0;roomAsk();}
+function roomNext(){rp.layout=rp.layouts?(rp.layout+1)%rp.layouts:rp.layout+1;roomPaint();roomAsk();}
+function roomAsk(){rp.want=true;status('');roomPump();}
+function roomPump(){var now=new Date().getTime(),gap=400-(now-rp.sent);if(rp.timer){clearTimeout(rp.timer);rp.timer=null;}if(!rp.open||!rp.want||!rp.kind||!rp.size)return;if(rp.flight&&now-rp.sent<4000)return;
+if(gap>0){rp.timer=setTimeout(function(){rp.timer=null;roomPump();},gap);return;}
+rp.want=false;rp.flight=true;rp.stale=false;rp.sent=now;go('house=room&kind='+encodeURIComponent(rp.kind)+'&size='+encodeURIComponent(rp.size)+'&layout='+rp.layout+'&side='+rp.side+'&stone='+(rp.stone?1:0)+'&wooden='+(rp.wooden?1:0));}
+// The name of a loaded room goes in the name field unless the player typed the one there.
+function roomName(was,got){var k=(was+'').replace(/^\s+|\s+$/g,'').toLowerCase();if(k===''||autoNames[k]){$('nm').value=got;autoNames[(got+'').toLowerCase()]=1;}else $('nm').value=was;}
+// The server's answer to an ask: the room as load() takes it, its layout and how many there are, or null.
+function houseRoom(s){var A=parse(s),was;rp.flight=false;rp.tries=0;if(rp.stale||!rp.open){rp.stale=false;roomPump();return;}
+// A newer choice waits: this room is passed over for it.
+if(rp.want){roomPump();return;}
+if(!A||!A.sheet){status('There is no room like that. Pick another.');return;}
+was=$('nm').value;load(A.sheet);roomName(was,A.sheet[0]);rp.layout=+A.layout||0;rp.layouts=+A.layouts||0;rp.drawn=true;
+if(!count(S))S=1;hov=null;fitTool();roomPaint();status('');after();}
+function roomOpen(){var i;if(rp.open||!RKINDS.length||!RSIZES.length)return;noteShut();
+for(i=0;i<RKINDS.length;i++)autoNames[(RKINDS[i][1]+'').toLowerCase()]=1;for(i=0;i<EXAMPLES.length;i++)autoNames[(EXAMPLES[i][0]+'').toLowerCase()]=1;
+rp.open=true;rp.before=snap();rp.hist=hist.slice();rp.fut=fut.slice();rp.rev=rev;rp.name=$('nm').value;rp.drawn=false;rp.kind='';rp.layout=0;rp.layouts=0;rp.want=false;rp.tries=0;
+if(!row(RSIZES,rp.size))rp.size=(RSIZES[1]||RSIZES[0])[0];
+// The panel is as tall as the palette it covers, so the buttons under it stay where they are.
+$('rm').style.minHeight=$('dw').offsetHeight+'px';$('dw').style.display='none';$('rm').style.display='block';$('dh').style.visibility='hidden';status('');roomPaint();fit();}
+function roomShut(keep){if(!rp.open)return;rp.open=false;rp.want=false;if(rp.timer){clearTimeout(rp.timer);rp.timer=null;}if(rp.flight)rp.stale=true;
+$('rm').style.display='none';$('dw').style.display='';$('dh').style.visibility='';status('');
+if(rp.drawn&&keep){hist=rp.hist;hist.push(rp.before);if(hist.length>60)hist.shift();fut=[];}
+else if(rp.drawn){restore(rp.before);hist=rp.hist;fut=rp.fut;$('nm').value=rp.name;rev=rp.rev-1;if(S>1&&!count(S))S=1;fitTool();after();}
+rp.before=rp.hist=rp.fut=null;rp.drawn=false;fit();}
 
 // ---- The Part and Checks panels ----
 function finding(){var i=lit>=0?lit:pin;return i>=0&&CHK[i]?CHK[i]:null;}
@@ -793,7 +908,7 @@ if((p?helpKey(p.t):'')!=(peek?helpKey(peek.t):'')){peek=p;part();}};
 function fit(){var h=(window.innerHeight||document.documentElement.clientHeight||770),c=$('checks'),top=c.getBoundingClientRect().top;c.style.height=Math.max(110,h-top-9)+'px';}
 window.onresize=fit;
 (function(){var e=$('ex'),j,o;for(j=0;j<EXAMPLES.length;j++){o=document.createElement('option');o.value=j;o.innerHTML=esc(EXAMPLES[j][0]);e.appendChild(o);}
-g=$('g').getContext('2d');$('g').width=SIDE*Z;$('g').height=SIDE*Z;load(DATA.START);palette();hook();listNotes();draw();part();fit();changed();if(DATA.FIRST!=1&&DATA.FIRST>=0&&DATA.FIRST<=STOREYS)storey(DATA.FIRST);})();
+g=$('g').getContext('2d');$('g').width=SIDE*Z;$('g').height=SIDE*Z;load(DATA.START);palette();hook();listNotes();draw();part();fit();changed();if(!RKINDS.length||!RSIZES.length)$('brm').style.display='none';else if(DATA.PLANROOM)roomOpen();if(DATA.FIRST!=1&&DATA.FIRST>=0&&DATA.FIRST<=STOREYS)storey(DATA.FIRST);})();
 </script></body></html>"}
 
 #undef HOUSE_DESIGNER_WINDOW

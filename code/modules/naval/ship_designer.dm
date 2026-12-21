@@ -374,7 +374,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 // palette is built from PIECES and FLOORS, so the tables in ship_draught.dm
 // stay the only list of what a ship can be drawn with.
 //   PIECES: list(key, name, turns, palette group, helm, may stand off the
-//           main deck, climbs to the deck above)
+//           main deck, climbs to the deck above, its marker ids)
 //   FLOORS: list(key, name)
 //   DECKS: list(level, name, floor key) for every deck but the main one
 /// Returns the ship designer page HTML for sheet S and draught D.
@@ -385,7 +385,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 		// Engines too new for this era stay off the palette (#7789).
 		if (P["drive"] == "engine" && !engine_age_allowed(P["path"]))
 			continue
-		pieces += list(list(key, P["name"], P["turns"] ? 1 : 0, ship_designer_group(key), P["helm"] ? 1 : 0, P["decks"] ? 1 : 0, P["ladder"] ? 1 : 0))
+		pieces += list(list(key, P["name"], P["turns"] ? 1 : 0, ship_designer_group(key), P["helm"] ? 1 : 0, P["decks"] ? 1 : 0, P["ladder"] ? 1 : 0, ship_draught_marks(P)))
 	var/list/floors = list()
 	for (var/key in ship_draught_floors())
 		var/list/F = ship_draught_floors()[key]
@@ -408,6 +408,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 		"PART" = SHIP_DESIGNER_PART,
 		"PIECES" = pieces,
 		"FLOORS" = floors,
+		"MARKS" = design_marks_data(),
 		"DECKS" = decks,
 		"EXAMPLES" = examples,
 		"START" = start[1],
@@ -416,9 +417,18 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 		"HELP" = design_part_help_for("ship"),
 	)
 	var/list/halves = splittext(ship_designer_page(), "@@DATA@@")
-	return halves[1] + json_encode(data) + halves[2]
+	var/list/head = splittext(halves[1], "@@MARKS@@")
+	return head[1] + design_marks_script() + head[2] + json_encode(data) + halves[2]
 
-// Raw string: no DM interpolation inside, and no double quotes.
+// Raw string: no DM interpolation inside, and no double quotes. One
+// @@MARKS@@ (the shared marker script, craft/design_marks.dm), then one
+// @@DATA@@.
+// A piece's markers (today that it blocks the way) show in the corner of its
+// palette picture, beside its name in the Part panel and in the corner of its
+// tile on the sheet, from 16 pixels a tile up; the key is in the Draw panel's
+// heading. Walls, windows and the pieces of her sides carry none on the sheet,
+// where they plainly close their tile. "Markers" over the sheet turns the
+// sheet's own off.
 // The sheet is a view onto the 40x40 grid: Z pixels a tile, moved and zoomed
 // freely. A click is turned into a tile from the canvas's own rectangle, so
 // the drawing lands under the pointer however the window is sized.
@@ -468,7 +478,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #pal>div{max-width:100%}
 .pal{display:flex;flex-wrap:wrap;gap:3px}
 button.tile{width:38px;height:38px;padding:1px;border:2px solid transparent;font-weight:normal;flex:0 0 auto}
+button.tile{position:relative}
 button.tile canvas{width:32px;height:32px;display:block;border-radius:2px;image-rendering:pixelated}
+button.tile canvas.mk{position:absolute;bottom:1px;border-radius:0;image-rendering:auto}
+canvas.mk{vertical-align:-2px}
+#mkey canvas.mk{margin:0 4px 0 10px}
+#mkl{color:var(--dim);white-space:nowrap;cursor:pointer;margin-left:6px}
+#mkl input{vertical-align:-2px;margin:0 4px 0 0;padding:0}
 button.tile.on,button.tile.on:hover{border-color:var(--hi);background:#5a4526;color:var(--text);font-weight:normal}
 .row{display:flex;align-items:center;gap:4px;margin-top:6px}.row .lab{color:var(--dim);width:52px}
 .row.off .seg{opacity:0.4}
@@ -486,6 +502,8 @@ table{border-collapse:collapse;width:100%}td{padding:4px 0;border-bottom:1px sol
 #part canvas{float:left;width:32px;height:32px;margin:1px 10px 0 0;border:1px solid var(--line);border-radius:2px;image-rendering:pixelated}
 #part .pn{font-size:14px;font-weight:bold;margin-bottom:3px}
 #part .pn span{font-size:11px;font-weight:normal;color:var(--dim);margin-left:8px}
+#part .pn span.pm{color:var(--text);margin-left:14px;white-space:nowrap}
+#part canvas.mk{float:none;margin:0 4px 0 0;border:0;border-radius:0;image-rendering:auto}
 #part .pb{overflow:hidden}
 #part .pr{display:flex;margin-top:2px}
 #part .pr i{flex:0 0 40px;font-style:normal;color:var(--accent);font-size:11px;padding-top:1px}
@@ -506,19 +524,21 @@ table{border-collapse:collapse;width:100%}td{padding:4px 0;border-bottom:1px sol
 <div id='top'><h1>Ship sheet</h1><input id='nm' maxlength='40' style='width:210px' title='Her name'><span id='st'></span><span class='sp'></span><span class='dim'>Start from</span><select id='ex' title='Ready-made ships to start from'><option value=''>a ready-made ship...</option></select><button class='primary' id='save'>Save to the sheet</button><button id='b_export' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button id='b_import' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button></div>
 <div id='main'><div id='sheetcol'>
 <div id='deckbar'><span class='dim'>Deck</span><span class='seg' id='levels'></span><span id='deckkey'></span></div>
-<div id='sheetbar'><span class='dim'>Zoom</span><span class='seg'><button id='z_sheet'>Whole sheet</button><button id='z_ship'>Fit ship</button><button id='z_in' title='Closer (mouse wheel)'>+</button><button id='z_out' title='Further (mouse wheel)'>-</button></span><span class='sp'></span><button id='b_undo' title='Undo'>Undo <kbd>Ctrl Z</kbd></button><button id='b_redo' title='Redo (Ctrl Y)'>Redo</button><button id='b_clear' title='Wipe the sheet (Undo brings it back)'>Clear</button></div>
+<div id='sheetbar'><span class='dim'>Zoom</span><span class='seg'><button id='z_sheet'>Whole sheet</button><button id='z_ship'>Fit ship</button><button id='z_in' title='Closer (mouse wheel)'>+</button><button id='z_out' title='Further (mouse wheel)'>-</button></span><label id='mkl' title='Markers on the fittings of the sheet, when it is close enough to show them'><input type='checkbox' id='mk' checked>Markers</label><span class='sp'></span><button id='b_undo' title='Undo'>Undo <kbd>Ctrl Z</kbd></button><button id='b_redo' title='Redo (Ctrl Y)'>Redo</button><button id='b_clear' title='Wipe the sheet (Undo brings it back)'>Clear</button></div>
 <div id='frame'><canvas id='c'></canvas><div class='edge' style='left:50%;top:5px;transform:translateX(-50%)'>BOW</div><div class='edge' style='left:50%;bottom:5px;transform:translateX(-50%)'>STERN</div><div class='edge' style='left:5px;top:50%;transform:translateY(-50%)'>PORT</div><div class='edge' style='right:5px;top:50%;transform:translateY(-50%)'>STARBOARD</div></div>
 <div id='hover'></div><div id='part'></div></div>
 <div id='side'>
-<div class='sec'><h2>Draw</h2><div class='in'><div id='pal'></div>
+<div class='sec'><h2>Draw<span class='cnt' id='mkey'></span></h2><div class='in'><div id='pal'></div>
 <div class='row' id='facerow'><span class='lab'>Facing</span><span class='seg'><button id='f_1' title='Facing the bow'>&uarr;</button><button id='f_4' title='Facing starboard'>&rarr;</button><button id='f_2' title='Facing the stern'>&darr;</button><button id='f_8' title='Facing port'>&larr;</button></span><kbd title='R turns the piece'>R</kbd><span class='sp'></span><span class='seg'><button id='m_free' title='Draw tile by tile'>Freehand</button><button id='m_box' title='Drag out a box of tiles'>Box</button></span></div>
 <div class='row'><span class='lab'>Mirror</span><span class='seg'><button id='m_on'>On</button><button id='m_off'>Off</button></span><span class='dim' style='font-size:11px;margin-left:4px'>port and starboard match</span></div>
 </div></div>
 <div class='sec'><h2>Checks<span class='cnt' id='chkn'></span></h2><div class='in' id='chk'><span class='dim'>Reckoning...</span></div></div>
 <div class='sec'><h2>Her figures</h2><div class='in' id='fig'><span class='dim'>Reckoning...</span></div></div>
 </div></div>
-<script>var DATA=@@DATA@@;
-var N=DATA.N,SMALL=DATA.SMALL,MID=DATA.MID,REF=DATA.REF,PART=DATA.PART,PIECES=DATA.PIECES,FLOORS=DATA.FLOORS,EXAMPLES=DATA.EXAMPLES,DECKS=DATA.DECKS;
+<script>
+@@MARKS@@
+var DATA=@@DATA@@;
+var N=DATA.N,SMALL=DATA.SMALL,MID=DATA.MID,REF=DATA.REF,PART=DATA.PART,PIECES=DATA.PIECES,FLOORS=DATA.FLOORS,EXAMPLES=DATA.EXAMPLES,DECKS=DATA.DECKS,MARKS=DATA.MARKS||[];
 function $(i){return document.getElementById(i);}
 var cv=$('c'),g=cv.getContext('2d'),frame=$('frame');
 var cells={},decks={},lv=0,t=FLOORS[0][0],fd=1,box=false,mirror=false,undos=[],redos=[],down=null,pan=null,hov=null,before=null;
@@ -550,6 +570,19 @@ function shown(i){return i&&i.complete&&i.naturalWidth>0;}
 function pic(n){if(!IMG[n]){var i=new Image();i.onload=function(){draw();icons();};i.src='shipd_'+n+'.png';IMG[n]=i;}return IMG[n];}
 function pieceName(k,d){return 'piece_'+k+(NAMES[k]&&NAMES[k][2]?'_'+d:'');}
 function turns(k){return NAMES[k]&&NAMES[k][2];}
+// ---- Markers (craft/design_marks.dm): a piece's are the last field of its row ----
+// Walls, windows and the gates and ports of her sides plainly close their tile: no marker on the sheet.
+var PLAIN={W:1,WB:1,G:1,V:1,Y:1,GP:1,GS:1};
+function marksOf(k){var P=NAMES[k],m=P?P[7]:null;return m&&m.join?m:[];}
+function markName(id){for(var i=0;i<MARKS.length;i++)if(MARKS[i][0]==id)return MARKS[i][1];return '';}
+// The names of a piece's markers, for a tooltip.
+function markWords(k){var m=marksOf(k),o=[],i,n;for(i=0;i<m.length;i++){n=markName(m[i]);if(n)o.push(n);}return o.join(', ');}
+// On the sheet a piece's markers sit in the bottom right corner of its tile, the first outermost; the corner holds two.
+// Under 16 pixels a tile they would hide the piece, so the sheet shows none.
+function sheetMarks(c,p,px,py,k){var m,n,i;if(k<16||PLAIN[p]||!$('mk').checked)return;m=marksOf(p);n=Math.min(12,Math.max(8,Math.round(k*0.34)));for(i=0;i<m.length&&i<2;i++)drawMark(c,m[i],px+k-1-(i+1)*n-i,py+k-1-n,n);}
+// The key in the Draw panel's heading: every marker a piece of this window carries, in the markers' own order.
+function markKey(){var used={},h='',i,j,m;for(i=0;i<PIECES.length;i++){m=marksOf(PIECES[i][0]);for(j=0;j<m.length;j++)used[m[j]]=1;}
+for(i=0;i<MARKS.length;i++)if(used[MARKS[i][0]]&&MARKS[i][1])h+=markHtml(MARKS[i][0],11,'')+esc(MARKS[i][1]);$('mkey').innerHTML=h;markPaint($('mkey'));$('mkl').style.display=h?'':'none';}
 
 // ---- The view: Z pixels a tile, (vx, vy) the corner of the frame on the sheet ----
 function clampView(){var W=cv.width,H=cv.height,S=N*Z;
@@ -600,7 +633,7 @@ if(lv>0){g.fillStyle='rgba(26,16,8,0.4)';for(k in set){p=k.split(',');g.fillRect
 for(k in set){c=set[k];p=k.split(',');x=+p[0];y=+p[1];px=sx(x);py=sy(y);floorAt(g,f,px,py,Z);
 if(lv<0){g.fillStyle='rgba(16,10,5,0.38)';if(!set[key(x,y+1)])g.fillRect(px,py,Z,o);if(!set[key(x-1,y)])g.fillRect(px,py,o,Z);}
 if(c[0]){pieceAt(g,c[0],c[1],px,py,Z);if(turns(c[0]))arrowAt(g,c[1],px,py,Z);}
-if(lv&&pieceOf(below,tileAt(below,k))=='X')headAt(g,px,py,Z);}
+if(lv&&pieceOf(below,tileAt(below,k))=='X')headAt(g,px,py,Z);if(c[0])sheetMarks(g,c[0],px,py,Z);}
 outline(set,INK);}
 // The head of a ladder from the deck below: a gold ring, dark under bright.
 function headAt(c,px,py,k){var w=Math.max(2,k/10),r=k/2-w-1;c.beginPath();c.arc(px+k/2,py+k/2,r,0,Math.PI*2);c.strokeStyle='rgba(20,12,6,0.85)';c.lineWidth=w+2;c.stroke();c.strokeStyle=GOLD;c.lineWidth=w;c.stroke();}
@@ -620,6 +653,8 @@ for(k in cells){c=cells[k];if('WDGVI'.indexOf(c[1]||'-')>=0)continue;p=k.split('
 if(!cells[key(x+1,y)]&&!(c[1]=='Y'&&c[2]==4)){g.moveTo(px+Z-r,py);g.lineTo(px+Z-r,py+Z);}if(!cells[key(x-1,y)]&&!(c[1]=='Y'&&c[2]==8)){g.moveTo(px+r,py);g.lineTo(px+r,py+Z);}
 if(!cells[key(x,y+1)]&&!(c[1]=='Y'&&c[2]==1)){g.moveTo(px,py+r);g.lineTo(px+Z,py+r);}if(!cells[key(x,y-1)]&&!(c[1]=='Y'&&c[2]==2)){g.moveTo(px,py+Z-r);g.lineTo(px+Z,py+Z-r);}}
 g.stroke();}
+// Her main deck's markers go on last, over her gunwales.
+if(!lv)for(k in cells){c=cells[k];if(c[1]){p=k.split(',');sheetMarks(g,c[1],sx(+p[0]),sy(+p[1]),Z);}}
 g.setLineDash([6,5]);g.strokeStyle='rgba(120,60,30,0.75)';g.lineWidth=1;g.beginPath();g.moveTo(ox+(MID+0.5)*Z,oy);g.lineTo(ox+(MID+0.5)*Z,oy+S);g.stroke();g.setLineDash([]);
 lightCells();
 if(pan||!hov)return;
@@ -644,14 +679,14 @@ if(k=='x'){c.fillStyle=PAPER;c.fillRect(0,0,32,32);c.strokeStyle='#c0492b';c.lin
 c.fillStyle='#1b1611';c.fillRect(0,0,32,32);pieceAt(c,k,turns(k)?fd:1,0,0,32);}
 function icons(){for(var i=0;i<ICONS.length;i++)paintIcon(ICONS[i]);var c=$('pp');if(c)paintIcon([c,c.k]);}
 function tile(into,k,name,tip){var b=document.createElement('button'),c=document.createElement('canvas');b.className='tile';b.id='t_'+k;b.title=tip;c.width=32;c.height=32;
-b.appendChild(c);b.setAttribute('aria-label',name);b.onclick=function(){tool(k);};b.onmouseenter=b.onfocus=function(){peek=k;part();};b.onmouseleave=b.onblur=function(){if(peek==k){peek=null;part();}};into.appendChild(b);ICONS.push([c,k]);}
+b.appendChild(c);var m=marksOf(k),w=markWords(k),j;for(j=0;j<m.length&&j<2;j++){b.insertAdjacentHTML('beforeend',markHtml(m[j],11,''));b.lastChild.style.right=(1+j*12)+'px';}if(w)b.title=tip+' - '+w;b.setAttribute('aria-label',name+(w?', '+w:''));b.onclick=function(){tool(k);};b.onmouseenter=b.onfocus=function(){peek=k;part();};b.onmouseleave=b.onblur=function(){if(peek==k){peek=null;part();}};into.appendChild(b);ICONS.push([c,k]);}
 function group(name){var w=document.createElement('div'),h=document.createElement('div'),d=document.createElement('div');h.className='grp';h.appendChild(document.createTextNode(name));d.className='pal';w.appendChild(h);w.appendChild(d);$('pal').appendChild(w);return d;}
 function palette(){$('pal').innerHTML='';ICONS=[];var hull=group(lv?cap(LV[lv][0]):'Hull'),G={},i;
 if(lv){tile(hull,'u',partName('u'),'A tile of '+LV[lv][0]+', over a tile of the '+LV[under(lv)][0]+'. Right-click takes it up.');tile(hull,'x','Erase','Take this tile of '+LV[lv][0]+' up');}
 else{for(i=0;i<FLOORS.length;i++)tile(hull,FLOORS[i][0],cap(FLOORS[i][1]),'Lay '+FLOORS[i][1]);
 tile(hull,'u','Deck above','A deck on the level above this tile. Right-click takes it off.');tile(hull,'x','Erase','Take the whole tile off the sheet, with every deck on it');}
 for(i=0;i<PIECES.length;i++){var P=PIECES[i];if(!allowed(P[0],lv))continue;if(!G[P[3]])G[P[3]]=group(P[3]);tile(G[P[3]],P[0],cap(P[1]),cap(P[1])+(P[2]?' (turn it with R)':'')+(P[6]?': stands under a clear tile of the deck above':''));}
-icons();}
+markPaint($('pal'));icons();}
 function levels(){var s=$('levels'),order=[],i,l;s.innerHTML='';for(l in LV)order.push(+l);order.sort(function(a,b){return b-a;});
 for(i=0;i<order.length;i++){l=order[i];var b=document.createElement('button');b.id='l_'+l;b.title=l==0?'Her main deck: the hull she floats on':(l<0?'Her '+LV[l][0]+', under her main deck':'Her '+LV[l][0]+', resting on her '+LV[under(l)][0]);b.appendChild(document.createTextNode(cap(LV[l][0])));
 b.onclick=(function(n){return function(){level(n);};})(l);s.appendChild(b);}}
@@ -669,9 +704,11 @@ function tool(x){t=x;mark();part();draw();}
 function partName(k){return FNAMES[k]?cap(FNAMES[k]):(k=='u'?(lv?cap(LV[lv][0])+' tile':'Deck above'):(k=='x'?'Erase':(NAMES[k]?cap(NAMES[k][1]):k)));}
 function part(){var f=litCheck(),k=f&&f.part?f.part:(peek||t),H=HELP[k],L=[['what','What'],['use','Use'],['how','How']],i;
 if(lv&&k=='x')H={what:'The eraser.',use:'Takes up one tile of her '+LV[lv][0]+' and what stands on it'+(LV[lv>0?lv+1:lv-1]?', with any deck resting on that tile':'')+'. Her main deck stays as drawn.',how:'Click or drag over tiles. Undo brings them back.'};
-var h='<canvas id=\'pp\' width=\'32\' height=\'32\'></canvas><div class=\'pb\'><div class=\'pn\'>'+esc(partName(k))+'<span>'+(k==t?'picked to draw with'+(turns(k)?' &middot; R turns it':''):(f&&f.part?'named by the check':'click to pick it'))+'</span></div>';
+var h='<canvas id=\'pp\' width=\'32\' height=\'32\'></canvas><div class=\'pb\'><div class=\'pn\'>'+esc(partName(k))+'<span>'+(k==t?'picked to draw with'+(turns(k)?' &middot; R turns it':''):(f&&f.part?'named by the check':'click to pick it'))+'</span>'+partMarks(k)+'</div>';
 if(H)for(i=0;i<L.length;i++)if(H[L[i][0]])h+='<div class=\'pr\'><i>'+L[i][1]+'</i><span>'+esc(H[L[i][0]])+'</span></div>';
-$('part').innerHTML=h+'</div>';var c=$('pp');c.k=k;paintIcon([c,k]);}
+$('part').innerHTML=h+'</div>';var c=$('pp');c.k=k;paintIcon([c,k]);markPaint($('part'));}
+// A piece's markers beside its name in the Part panel, each with its name.
+function partMarks(k){var m=marksOf(k),h='',i;for(i=0;i<m.length;i++)h+='<span class=\'pm\'>'+markHtml(m[i],12,'')+esc(markName(m[i]))+'</span>';return h;}
 function face(d){fd=d;icons();mark();draw();}
 function turn(){face({1:4,4:2,2:8,8:1}[fd]);}
 
@@ -777,9 +814,9 @@ $('m_on').onclick=function(){mirror=true;mark();draw();};$('m_off').onclick=func
 $('z_sheet').onclick=function(){setFit('sheet');};$('z_ship').onclick=function(){setFit('ship');};
 $('z_in').onclick=function(){zoom(1,cv.width/2,cv.height/2);};$('z_out').onclick=function(){zoom(-1,cv.width/2,cv.height/2);};
 $('b_undo').onclick=undo;$('b_redo').onclick=redo;$('b_clear').onclick=clearAll;$('save').onclick=function(){send('save');};$('b_export').onclick=function(){send('export');};$('b_import').onclick=function(){go('ship=import');};
-$('ex').onchange=loadExample;$('nm').oninput=function(){changed();};
+$('mk').onclick=function(){draw();};$('ex').onchange=loadExample;$('nm').oninput=function(){changed();};
 (function(){var s=$('ex');for(var i=0;i<EXAMPLES.length;i++){var o=document.createElement('option');o.value=i;o.appendChild(document.createTextNode(cap(EXAMPLES[i][0])));s.appendChild(o);}})();
-$('nm').value=DATA.NAME;load(DATA.START,DATA.START_DECKS);levels();deckKey();palette();mark();part();tell();resize();window.onresize=resize;
+$('nm').value=DATA.NAME;load(DATA.START,DATA.START_DECKS);levels();deckKey();markKey();palette();mark();part();tell();resize();window.onresize=resize;
 </script></body></html>
 "}
 
