@@ -112,6 +112,22 @@ var/naval_runtime_error = FALSE
 	var/list/deck_to = steer_px(under)
 	var/across = (sailor_to[1] - sailor_from[1]) - (deck_to[1] - deck_from[1])
 	naval_check(walked && across == world.icon_size && sailor.step_y, "under way a sailor walks a tile across her deck ([across] px, offset [sailor.step_y], walked [walked], at [sailor.x],[sailor.y] from [S.x],[S.y], ox [S.offset_mover ? S.offset_mover.oy : null])")
+	// Fore and aft along her moving deck a step covers a whole plank: it ends where her planks line up, not where the world's tiles do.
+	var/list/along = list()
+	for (var/wd in list(SOUTH, NORTH))
+		naval_sailing = TRUE
+		spawn(0)
+			while (naval_sailing)
+				steer_sail(S, 1)
+				sleep(world.tick_lag)
+		var/list/walker_from = steer_px(sailor)
+		var/list/plank_from = steer_px(under)
+		sailor.human_subtile_travel(get_step(sailor, wd), wd, world.time + 4)
+		naval_sailing = FALSE
+		var/list/walker_to = steer_px(sailor)
+		var/list/plank_to = steer_px(under)
+		along += (walker_to[2] - walker_from[2]) - (plank_to[2] - plank_from[2])
+	naval_check(along[1] == -world.icon_size && along[2] == world.icon_size, "under way a step aft and a step fore each cover a whole plank of her deck ([along[1]] aft, [along[2]] fore)")
 	// Standing still on her moving deck is standing still: a navigator's wait is not cut short by the deck carrying them.
 	var/list/deck_place = vehicle_offset_deck_place(sailor)
 	var/list/carried_from = steer_px(sailor)

@@ -541,6 +541,16 @@
 // offset x, offset y) with offsets 0-31. Pixel arithmetic that walks to the
 // next alignment or lists covered tiles uses this form.
 /// Returns the tile and pixel offset of this mob's lower left corner as a list.
+/// Like human_subtile_ll(), but on a deck carried at an offset (a ship or hull under way) the offsets are measured from her tile grid, not the world's: a step there ends where her planks line up, so walking fore or aft covers a whole plank whichever way she carries them.
+/mob/living/human/proc/human_subtile_deck_ll()
+	var/list/ll = human_subtile_ll()
+	var/list/place = vehicle_offset_deck_place(src)
+	var/datum/vehicle_offset/O = place ? place[1] : null
+	if (O && (O.ox || O.oy))
+		ll[3] = ((ll[3] - O.ox) % 32 + 32) % 32
+		ll[4] = ((ll[4] - O.oy) % 32 + 32) % 32
+	return ll
+
 /mob/living/human/proc/human_subtile_ll()
 	var/tx = x
 	var/ty = y
@@ -1369,7 +1379,7 @@
 // Share of a whole tile left before each moving axis reaches its alignment.
 /// Returns the fraction of a tile left to travel before this mob is aligned in direction.
 /mob/living/human/proc/human_subtile_remaining_fraction(direction)
-	var/list/ll = human_subtile_ll()
+	var/list/ll = human_subtile_deck_ll()
 	var/lx = ll[3]
 	var/ly = ll[4]
 	var/remaining_x = (direction & EAST) ? 32 - lx : (direction & WEST) ? (lx ? lx : 32) : 0
@@ -1477,7 +1487,7 @@
 	// At an interrupted offset, stop each moving axis at its next alignment.
 	// This consumes the same admitted costs/cooldown, and every pixel still
 	// uses native collision. A reverse input can therefore escape a 2px offset.
-	var/list/start_ll = actor.human_subtile_ll()
+	var/list/start_ll = actor.human_subtile_deck_ll()
 	var/remaining_x = (direction & EAST) ? 32 - start_ll[3] : (direction & WEST) ? (start_ll[3] ? start_ll[3] : 32) : 0
 	var/remaining_y = (direction & NORTH) ? 32 - start_ll[4] : (direction & SOUTH) ? (start_ll[4] ? start_ll[4] : 32) : 0
 	if (fine_step == FINE_STEP_NUDGE)
@@ -1516,7 +1526,7 @@
 			tap_finishing = TRUE
 			// Before the first pulse the tap still owes the whole tile.
 			if (((direction & (EAST | WEST)) && remaining_x < 32) || ((direction & (NORTH | SOUTH)) && remaining_y < 32))
-				var/list/tap_ll = actor.human_subtile_ll()
+				var/list/tap_ll = actor.human_subtile_deck_ll()
 				if (direction & EAST)
 					remaining_x = min(remaining_x, tap_ll[3] ? 32 - tap_ll[3] : 0)
 				else if (direction & WEST)
