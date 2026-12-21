@@ -112,7 +112,7 @@ class StoreyLookupsTest(unittest.TestCase):
     def test_strings_contents_inferred_types_and_instances(self):
         (self.root / 'code/beds.dm').write_text('''/mob/sleeper/proc/talk()
 	var/note = "locate(/obj/bed) in loc"
-	var/said = "[locate(/obj/bed) in loc]"
+	var/said = "locate(/obj/bed) in loc [locate(/obj/bed) in loc]"
 	var/obj/roof/R = locate() in loc
 	for (var/mob/M in loc.contents)
 		M.wake()
@@ -125,7 +125,7 @@ class StoreyLookupsTest(unittest.TestCase):
         status, out = self.run_tool(['fix', '--new', '--config', str(self.write_config({'any_storey_types': ['/obj/roof']}))])
         text = (self.root / 'code/beds.dm').read_text(encoding='utf-8').split('\n')
         self.assertEqual(text[1], '\tvar/note = "locate(/obj/bed) in loc"')
-        self.assertEqual(text[2], '\tvar/said = "[storey_locate(/obj/bed, loc, src)]"')
+        self.assertEqual(text[2], '\tvar/said = "locate(/obj/bed) in loc [storey_locate(/obj/bed, loc, src)]"')
         self.assertEqual(text[4], '\tfor (var/mob/M in storey_contents(loc, src))')
         self.assertEqual(text[6], '\tif (locate(src) in get_step(src, 1))')
         self.assertIn('code/beds.dm:7: locate(src) looks for one thing', '\n'.join(out['manual']))

@@ -261,10 +261,12 @@ def fix(scanner, targets):
         else:
             old = lookup.match.group(0)
             new = old[: old.rindex(expr)] + f'{config["contents"]}({tile}, src)' + old[old.rindex(expr) + len(expr):]
-        if old not in current:
+        # Find the lookup in code, not in string text: a string can hold the same words before it.
+        at = mask_strings(current).find(old)
+        if at < 0 or current[at:at + len(old)] != old:
             manual.append(f'{lookup.file}:{lookup.line}: tile lookup the tool could not rewrite; rewrite it by hand')
             continue
-        lines[lookup.line - 1] = current.replace(old, new, 1)
+        lines[lookup.line - 1] = current[:at] + new + current[at + len(old):]
         fixed[lookup.key] = fixed.get(lookup.key, 0) + 1
     return edits, fixed, manual
 
