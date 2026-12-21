@@ -419,7 +419,7 @@ var/global/list/sea_dived_hulls
 		return "a ship over her at [D.x],[D.y]"
 	// Swimmers over her and divers down at her depth are in her way.
 	var/lowest = dive_storey + sea_lowest_deck()
-	for (var/atom/movable/M in D)
+	for (var/atom/movable/M in D) // any storey: the storey is checked below
 		if (M.loc == D && M.density && M.aloft_in != craft && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D) && storey_of(M) >= lowest && (!ceiling || storey_of(M) < ceiling))
 			return "[M.name] in the water at [D.x],[D.y]"
 	return null
@@ -456,10 +456,10 @@ var/global/list/sea_dived_hulls
 			return TRUE
 		to_chat(src, SPAN_WARNING("The sea presses on her hull all round. Surface her to go out on deck."))
 		return FALSE
-	for (var/atom/movable/O in here)
+	for (var/atom/movable/O in here) // any storey: aloft_in picks who rides
 		if (O != src && O.aloft_in == C && (O.flags & ON_BORDER) && !O.CheckExit(src, dest))
 			return FALSE
-	for (var/atom/movable/O in dest)
+	for (var/atom/movable/O in dest) // any storey: aloft_in picks who rides
 		if (O != src && O.density && O.aloft_in == C && !O.CanPass(src, here))
 			return FALSE
 	forceMove(dest)

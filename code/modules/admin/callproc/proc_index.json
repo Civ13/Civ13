@@ -22351,6 +22351,7 @@
 ":storey_column_open": ["turf/T, low, high", "Returns TRUE when every floor between storeys low and high is open on T."],
 ":storey_connected": ["atom/A, atom/B", "Returns TRUE when A and B are connected like adjacent z-levels: the same storey, either is loft stairs (they belong to both ends), or the floors between their storeys are open where A or B stands. Turfs are the ground of every storey. Range is left to the caller."],
 ":storey_contents": ["turf/T, atom/who", "Returns what is on T on who's storey (storey_of), for a for-in loop over a tile; T itself while the world has no loft pieces."],
+":storey_contents_at": ["turf/T, storey = 0", "Returns what is on T on storey (0: the ground), for a for-in loop over a tile; T itself while the world has no loft pieces."],
 ":storey_context_menu_rows": ["mob/M, turf/T", "Returns list(\"menu\" = rows shown, \"left_out\" = rows left out) for what right-clicking T would list for M. Each row: ref, type, name and, for left-out rows, why."],
 ":storey_count_at": ["turf/T", "Returns how many storeys stand on T over the ground, counting the ground floor: 1 with no loft. Ships' decks are left out."],
 ":storey_covered": ["atom/A", "Returns TRUE when a storey above A's own covers it on A's tile."],

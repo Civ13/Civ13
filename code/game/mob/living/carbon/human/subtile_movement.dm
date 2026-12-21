@@ -980,7 +980,7 @@
 /mob/living/human/proc/human_subtile_slide_open(turf/T)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents(T, src))
 		if (A != src && A.density && !istype(A, /mob))
 			return FALSE
 	return TRUE
@@ -1794,7 +1794,7 @@
 			var/turf/T = locate(tx, ty, S["z"])
 			if (!T || T.density || T.vehicle_transforming)
 				return FALSE
-			for (var/atom/movable/A in T)
+			for (var/atom/movable/A in storey_contents(T, src))
 				// Bodies may overlap; only dense objects block a restore.
 				if (A != src && !ismob(A) && !A.CanPass(src, T, 1.5, FALSE))
 					return FALSE

@@ -353,7 +353,7 @@ steam.start() -- spawns the effect
 
 /obj/effect/effect/smoke/bad/Move()
 	..()
-	for (var/mob/living/human/M in get_turf(src))
+	for (var/mob/living/human/M in get_turf(src)) // any storey: affect() checks which storeys the smoke reaches
 		affect(M)
 
 // Thick smoke stings and chokes: about one point of breath loss a second for
@@ -382,7 +382,7 @@ steam.start() -- spawns the effect
 
 /obj/effect/effect/smoke/sleepy/Move()
 	..()
-	for (var/mob/living/human/M in get_turf(src))
+	for (var/mob/living/human/M in get_turf(src)) // any storey: affect() checks which storeys the smoke reaches
 		affect(M)
 
 // Each breath without a gas mask adds drowsiness; about five seconds in the
@@ -411,7 +411,7 @@ steam.start() -- spawns the effect
 
 /obj/effect/effect/smoke/mustard/Move()
 	..()
-	for (var/mob/living/human/R in get_turf(src))
+	for (var/mob/living/human/R in get_turf(src)) // any storey: affect() checks which storeys the smoke reaches
 		affect(R)
 
 // Mustard gas blisters skin, eyes and lungs. A suit or coat keeps it off the

@@ -54,7 +54,7 @@
 	var/V = sea_vessel_at(T)
 	if (V)
 		return V
-	for (var/obj/structure/trains/wagon in T)
+	for (var/obj/structure/trains/wagon in T) // any storey: the storey is checked below
 		if (!M || storey_same_actual_floor(wagon, M))
 			return wagon
 	return null

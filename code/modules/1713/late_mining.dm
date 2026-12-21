@@ -94,7 +94,7 @@
 	var/turf/T = get_step(src, dir)
 	if (!T || !T.can_sift_resources())
 		return "\The [src] must be aimed at an uncovered dirt or sand bank."
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the storey is checked below
 		if (A.density && !storey_of(A))
 			return "Something is in the way of the jet."
 	return null

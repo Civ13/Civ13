@@ -101,25 +101,25 @@
 			if (UpdateNeighbors)
 				R.update_icon(0)
 
-	for (var/obj/structure/railing/R in get_step(src, Lturn))
+	for (var/obj/structure/railing/R in storey_contents(get_step(src, Lturn), src))
 		if ((R.dir == dir) && R.anchored)
 			//LeftSide[2] = TRUE
 			check |= 16
 			if (UpdateNeighbors)
 				R.update_icon(0)
-	for (var/obj/structure/railing/R in get_step(src, Rturn))
+	for (var/obj/structure/railing/R in storey_contents(get_step(src, Rturn), src))
 		if ((R.dir == dir) && R.anchored)
 			//RightSide[2] = TRUE
 			check |= TRUE
 			if (UpdateNeighbors)
 				R.update_icon(0)
 
-	for (var/obj/structure/railing/R in get_step(src, (Lturn + dir)))
+	for (var/obj/structure/railing/R in storey_contents(get_step(src, (Lturn + dir)), src))
 		if ((R.dir == Rturn) && R.anchored)
 			check |= 64
 			if (UpdateNeighbors)
 				R.update_icon(0)
-	for (var/obj/structure/railing/R in get_step(src, (Rturn + dir)))
+	for (var/obj/structure/railing/R in storey_contents(get_step(src, (Rturn + dir)), src))
 		if ((R.dir == Lturn) && R.anchored)
 			check |= 4
 			if (UpdateNeighbors)

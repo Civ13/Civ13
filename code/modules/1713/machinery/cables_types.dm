@@ -293,7 +293,7 @@
 	C.add_fingerprint(user)
 	C.link_end_neighbors(user)
 	// Crossing directions join only through a secured connector.
-	for (var/obj/item/connector/junction in T)
+	for (var/obj/item/connector/junction in T) // any storey: the storey is checked below
 		if (junction.anchored)
 			if (junction.wiring_frame != mount || storey_of(junction) != lay_storey)
 				continue

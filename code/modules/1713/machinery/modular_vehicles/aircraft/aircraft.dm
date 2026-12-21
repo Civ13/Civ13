@@ -240,7 +240,7 @@ var/global/list/airborne_aircraft = list()
 	for (var/obj/covers/C in T)
 		if (C.density)
 			return C
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: the storey is checked below
 		// What stands on a storey under the ground or under a deck is not in her way.
 		if (!S.density || S.storey_fitting < 0 || (S in transporting) || (S in components) || S == src || S.aloft_in == src)
 			continue

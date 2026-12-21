@@ -181,7 +181,7 @@
 /proc/storey_fitting_blocks(turf/T, storey)
 	if (!T)
 		return FALSE
-	for (var/obj/S in T)
+	for (var/obj/S in T) // any storey: the storey is checked below
 		if (S.storey_fitting && S.storey_fitting == storey && S.density && !(S.flags & ON_BORDER))
 			return TRUE
 	return FALSE
@@ -196,11 +196,11 @@
 	if (tower_rule)
 		return tower_rule > 0
 	var/way = get_dir(here, dest)
-	for (var/obj/S in here)
+	for (var/obj/S in here) // any storey: the storey is checked below
 		if (S.storey_fitting && S.storey_fitting == storey && S.density && (S.flags & ON_BORDER) && (S.dir & way))
 			return TRUE
 	var/back = get_dir(dest, here)
-	for (var/obj/S in dest)
+	for (var/obj/S in dest) // any storey: the storey is checked below
 		if (S.storey_fitting && S.storey_fitting == storey && S.density && (S.flags & ON_BORDER) && (S.dir & back))
 			return TRUE
 	return FALSE
@@ -223,7 +223,7 @@
 /proc/storey_fitting_surface(turf/T, storey)
 	if (!T)
 		return FALSE
-	for (var/obj/structure/table/S in T)
+	for (var/obj/structure/table/S in T) // any storey: the storey is checked below
 		if (S.storey_fitting && S.storey_fitting == storey)
 			return TRUE
 	return FALSE

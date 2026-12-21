@@ -105,7 +105,7 @@
 	var/hi_dir = dir
 	for (var/d in cardinal)
 		var/turf/W = get_step(T, d)
-		if (!is_open_water(W) || (locate(/obj/structure/canal_lock) in W))
+		if (!is_open_water(W) || (storey_locate(/obj/structure/canal_lock, W, src)))
 			continue
 		var/level = canal_level(W)
 		if (isnull(low) || level < low)

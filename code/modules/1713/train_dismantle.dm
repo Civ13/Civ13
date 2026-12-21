@@ -44,7 +44,7 @@
 		return "Somebody is buckled to \the [src]."
 	if (transporting.len)
 		return "Unload \the [src] first."
-	for (var/mob/living/M in loc)
+	for (var/mob/living/M in storey_contents(loc, src))
 		return "\The [M] is on \the [src]."
 	return null
 

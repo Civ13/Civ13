@@ -459,7 +459,7 @@
 /proc/rocket_storey_at(turf/T, s)
 	if (!T)
 		return null
-	for (var/obj/structure/rocket_storey/top in T)
+	for (var/obj/structure/rocket_storey/top in T) // any storey: the storey is checked below
 		if (!QDELETED(top) && top.storey_fitting == s)
 			return top
 	return null

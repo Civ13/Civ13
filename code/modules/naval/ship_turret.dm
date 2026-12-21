@@ -60,7 +60,7 @@
 	// Her hold is a storey under her deck (naval/below_deck.dm): the rack
 	// stands on the turret's own tile, one or two storeys down.
 	var/mine = storey_of(src)
-	for (var/obj/structure/shellrack/R in T)
+	for (var/obj/structure/shellrack/R in T) // any storey: the rack is storeys under the turret
 		var/depth = mine - storey_of(R)
 		if (depth >= 1 && depth <= SHIP_TURRET_DEPTH && !istype(R, /obj/structure/shellrack/bombs))
 			return R
@@ -70,7 +70,7 @@
 		var/turf/B = below ? locate(T.x, T.y, below) : null
 		if (!B || (C && !C.body.carries(B)))
 			return null
-		for (var/obj/structure/shellrack/R in B)
+		for (var/obj/structure/shellrack/R in B) // any storey: the level below
 			if (!istype(R, /obj/structure/shellrack/bombs))
 				return R
 		T = B

@@ -120,13 +120,13 @@
 	else if (state < 2)
 		to_chat(user, SPAN_NOTICE("The sleepers under \the [src] are sound[state ? ": a hammer will pack them" : ""]."))
 		return TRUE
-	if (locate(/obj/structure/trains) in get_turf(src))
+	if (storey_locate(/obj/structure/trains, get_turf(src), src))
 		to_chat(user, SPAN_WARNING("Move the train off this track first."))
 		return TRUE
 	user.visible_message("[user] starts [hammer ? "packing and spiking" : "putting new sleepers under"] the track.", "You start [hammer ? "packing the sleepers and driving the spikes home" : "drawing the old sleepers and putting in new ones"].")
 	if (!do_after(user, hammer ? TRACK_PACK_TIME : TRACK_RESLEEPER_TIME, src) || QDELETED(src))
 		return TRUE
-	if (locate(/obj/structure/trains) in get_turf(src))
+	if (storey_locate(/obj/structure/trains, get_turf(src), src))
 		return TRUE
 	if (hammer)
 		if (wear_state() >= 3)

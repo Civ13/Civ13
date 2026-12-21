@@ -87,7 +87,7 @@
 			return "The boat can't surface here: ice covers the water over her."
 		if (vessel_at(T) || craft_holding(T))
 			return "The boat can't surface here: a ship lies over her."
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the storey is checked below
 			if (A.loc == T && A.density && A.aloft_in != src && !storey_of(A) && !istype(A, /atom/movable/lighting_overlay))
 				return "The boat can't surface here: [A] is above."
 	return null
@@ -192,7 +192,7 @@
 		if (!N || !sea_storey_is_water(N, storey) || sea_frame_sub_at(N) || sea_dived_holds_storey(N, storey))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in N)
+		for (var/atom/movable/A in N) // any storey: the storey is checked below
 			if (A.density && storey_of(A) == storey)
 				blocked = TRUE
 				break

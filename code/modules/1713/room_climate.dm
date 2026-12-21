@@ -321,7 +321,7 @@
 		return "\The [src] has to stand on the ground first."
 	if (!side || !room_climate_vents_outside(loc, side))
 		return "\The [src] has to sit in an outside wall or window, with open air beyond it."
-	for (var/obj/structure/S in loc)
+	for (var/obj/structure/S in storey_contents(loc, src))
 		if (S != src && S.wall_mount_dir == side)
 			return "\The [S] is already fixed to that wall."
 	return null

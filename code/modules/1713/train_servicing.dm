@@ -586,7 +586,7 @@ var/global/list/train_axle_oils = list("castor_oil", "fat_oil", "olive_oil", "co
 		if (ash <= 0)
 			to_chat(user, "\The [src] is empty.")
 			return
-		for (var/obj/structure/trains/T in loc)
+		for (var/obj/structure/trains/T in storey_contents(loc, src))
 			to_chat(user, SPAN_WARNING("\The [T] stands over it."))
 			return
 		user.visible_message("[user] starts digging out \the [src]...", "You start digging the ash out of \the [src]...")

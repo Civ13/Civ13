@@ -323,7 +323,7 @@ var/global/list/civil_defence_filters
 
 /obj/structure/multiz/ladder/shelter_hatch/find_target()
 	var/turf/T = paired_turf()
-	target = T ? locate(/obj/structure/multiz/ladder/up/shelter_hatch) in T : null
+	target = T ? locate(/obj/structure/multiz/ladder/up/shelter_hatch) in T : null // any storey: the hatch ladders pair across the whole tile
 	return target
 
 // The ladder under it, set up on clear ground below when there is none yet.
@@ -334,7 +334,7 @@ var/global/list/civil_defence_filters
 	if (find_target())
 		return target
 	var/turf/T = paired_turf()
-	if (!T || (locate(/obj/structure/multiz) in T) || !ledge_landing_clear(T, TRUE))
+	if (!T || (locate(/obj/structure/multiz) in T) || !ledge_landing_clear(T, TRUE)) // any storey: a tunnel entrance holds the whole tile
 		return null
 	var/obj/structure/multiz/ladder/up/shelter_hatch/L = new(T)
 	L.target = src
@@ -448,7 +448,7 @@ var/global/list/civil_defence_filters
 
 /obj/structure/multiz/ladder/shelter_hatch/Destroy()
 	if (isturf(loc))
-		for (var/obj/structure/shelter_ladder/L in loc)
+		for (var/obj/structure/shelter_ladder/L in loc) // any storey: the storey is checked below
 			if (L.storey_fitting == storey_fitting - 1)
 				qdel(L)
 	return ..()
@@ -470,7 +470,7 @@ var/global/list/civil_defence_filters
 	var/turf/T = get_turf(src)
 	if (!T || !shelter_on_storeys())
 		return null
-	for (var/obj/structure/shelter_ladder/L in T)
+	for (var/obj/structure/shelter_ladder/L in T) // any storey: the storey is checked below
 		if (!QDELETED(L) && L.storey_fitting == storey_fitting - 1)
 			return L
 	if (!shelter_floor_below())
@@ -536,7 +536,7 @@ var/global/list/civil_defence_filters
 
 /// Returns the shelter hatch over this ladder, or null.
 /obj/structure/shelter_ladder/proc/shelter_top()
-	for (var/obj/structure/multiz/ladder/shelter_hatch/top in get_turf(src))
+	for (var/obj/structure/multiz/ladder/shelter_hatch/top in get_turf(src)) // any storey: the storey is checked below
 		if (!QDELETED(top) && top.storey_fitting == storey_fitting + 1)
 			return top
 	return null
@@ -579,7 +579,7 @@ var/global/list/civil_defence_filters
 /proc/shelter_hatch_floor_dug(turf/T, storey)
 	if (!T)
 		return
-	for (var/obj/structure/multiz/ladder/shelter_hatch/top in T)
+	for (var/obj/structure/multiz/ladder/shelter_hatch/top in T) // any storey: the storey is checked below
 		if (top.storey_fitting == storey + 1)
 			top.shelter_ladder_below()
 
@@ -594,7 +594,7 @@ var/global/list/civil_defence_filters
 
 /obj/structure/multiz/ladder/up/shelter_hatch/find_target()
 	var/turf/T = paired_turf()
-	target = T ? locate(/obj/structure/multiz/ladder/shelter_hatch) in T : null
+	target = T ? locate(/obj/structure/multiz/ladder/shelter_hatch) in T : null // any storey: the hatch ladders pair across the whole tile
 	return target
 
 /obj/structure/multiz/ladder/up/shelter_hatch/Destroy()
@@ -863,7 +863,7 @@ var/global/list/civil_defence_filters
 // fire door, or a window, built down there.
 /// Returns TRUE when a fitting of storey on T is sealed against the air beyond it.
 /proc/civil_defence_storey_seals(turf/T, storey)
-	for (var/obj/structure/O in T)
+	for (var/obj/structure/O in T) // any storey: the storey is checked below
 		if (O.storey_fitting != storey)
 			continue
 		if (istype(O, /obj/structure/simple_door))
@@ -881,7 +881,7 @@ var/global/list/civil_defence_filters
 /// Returns the tiles the air of T on storey reaches, as turf, storey pairs, or null when a tunnel opens there.
 /proc/civil_defence_storey_ways(turf/T, storey)
 	. = list()
-	for (var/obj/structure/multiz/M in T)
+	for (var/obj/structure/multiz/M in T) // any storey: the storey is checked below
 		if (M.shelter_on_storeys())
 			var/obj/structure/multiz/ladder/shelter_hatch/hatch = M
 			if (hatch.open && hatch.storey_fitting == storey + 1)
@@ -889,7 +889,7 @@ var/global/list/civil_defence_filters
 				. += storey + 1
 		else if (M.storey_fitting == storey)
 			return null
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 		if (S.from_storey == storey)
 			. += S.top_turf()
 			. += S.storey
@@ -901,7 +901,7 @@ var/global/list/civil_defence_filters
 		if (!N)
 			continue
 		// Steps on the next tile that come down, or up, to this one.
-		for (var/obj/structure/loft_stairs/S in N)
+		for (var/obj/structure/loft_stairs/S in N) // any storey: the storey is checked below
 			if (S.storey == storey && S.top_turf() == T)
 				. += N
 				. += S.from_storey

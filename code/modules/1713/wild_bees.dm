@@ -197,7 +197,7 @@ var/global/list/wild_bee_nests = list()
 	if (trunk_center_x && wild_bee_nests.len && !persistence_active_operation && !persistence_save_in_progress)
 		var/turf/T = get_turf(src)
 		if (T)
-			for (var/obj/structure/wild_bee_nest/N in T)
+			for (var/obj/structure/wild_bee_nest/N in storey_contents(T, src))
 				N.tree_felled()
 	return ..()
 

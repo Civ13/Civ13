@@ -84,7 +84,7 @@
 		return FALSE
 	if (building_open_turf(T))
 		return TRUE
-	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/hole = locate() in T
+	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/hole = locate() in T // any storey: the storey is checked below
 	if (QDELETED(hole) || hole.leaf_covered || hole.storey_fitting)
 		return FALSE
 	var/turf/below = lift_turf_on(T, multiz_level_below(T.z))
@@ -100,7 +100,7 @@
 /proc/lift_platform_on_storey(turf/T, storey)
 	if (!T)
 		return null
-	for (var/obj/structure/lift_platform/P in T)
+	for (var/obj/structure/lift_platform/P in T) // any storey: the storey is checked below
 		if (!QDELETED(P) && P.storey_fitting == storey)
 			return P
 	return null
@@ -329,7 +329,7 @@
 
 /// Returns TRUE if a fixed rail on this floor points toward the next tile.
 /proc/lift_freight_rail_at(turf/T, floor, heading)
-	for (var/obj/structure/rails/R in T)
+	for (var/obj/structure/rails/R in T) // any storey: the storey is checked below
 		if (!QDELETED(R) && R.storey_fitting == floor && (heading in R.exits()))
 			return TRUE
 	return FALSE
@@ -357,7 +357,7 @@
 		return FALSE
 	if ((!floor && (target.density || (!target_lift && building_open_turf(target)))) || (floor && (!loft_at(target, floor) || loft_at(target, floor).blocks || storey_fitting_edge_blocks(start, target, floor))))
 		return FALSE
-	for (var/atom/movable/B in target)
+	for (var/atom/movable/B in target) // any storey: the storey is checked below
 		if (!QDELETED(B) && storey_of(B) == floor && (B.density || isliving(B)))
 			return FALSE
 	// The ordinary wagon Move gathers unrelated people from its old turf.
@@ -400,7 +400,7 @@
 	if (open_only)
 		if (!high && trapdoor_shut_at(T))
 			return FALSE
-		for (var/obj/structure/simple_door/D in T)
+		for (var/obj/structure/simple_door/D in T) // any storey: the storey is checked below
 			if (!QDELETED(D) && D.storey_fitting == high && D.is_trapdoor() && !D.state)
 				return FALSE
 	for (var/obj/structure/loft_stairs/upper_ladder/S in T)
@@ -418,7 +418,7 @@
 	var/obj/structure/loft/L = floor ? loft_at(T, floor) : null
 	if (floor && (!L || L.blocks || istype(L, /obj/structure/loft/sea_water)))
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the storey is checked below
 		if (A != src && !QDELETED(A) && storey_of(A) == floor && (A.density || isliving(A) || istype(A, /obj/structure/lift_platform)))
 			return FALSE
 	return TRUE
@@ -464,7 +464,7 @@
 		return TRUE
 	if (!carries_heavy || !Adjacent(user))
 		return FALSE
-	for (var/obj/structure/trains/storage/miningcart/C in get_turf(src))
+	for (var/obj/structure/trains/storage/miningcart/C in get_turf(src)) // any storey: the storey is checked below
 		if (storey_same_actual_floor(src, C))
 			return TRUE
 	return FALSE
@@ -519,7 +519,7 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: the storey is checked below
 		if (A == src || isobserver(A) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright) || istype(A, /obj/effect))
 			continue
 		if ((A.anchored && !ismob(A) && !istype(A, /obj/structure/trains/storage/miningcart)) || !storey_same_actual_floor(src, A))
@@ -595,7 +595,7 @@
 	if (load_refusal(carried))
 		return FALSE
 	for (var/obj/structure/trains/storage/miningcart/C in carried)
-		for (var/mob/living/M in there)
+		for (var/mob/living/M in there) // any storey: the storey is checked below
 			if (storey_same_actual_floor(src, M))
 				return FALSE
 		break

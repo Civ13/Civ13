@@ -475,7 +475,7 @@
 	var/turf/T = get_turf(user)
 	if (!istype(user) || !T)
 		return
-	if (locate(/obj/structure/mechanism) in T)
+	if (storey_locate(/obj/structure/mechanism, T, src))
 		to_chat(user, SPAN_WARNING("There is already a mechanism here."))
 		return
 	if (!do_after(user, 40, T) || QDELETED(src))

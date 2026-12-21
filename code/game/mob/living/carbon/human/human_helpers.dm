@@ -170,7 +170,7 @@
 	var/turf/sleep_turf = get_turf(src)
 	var/sleep_storey = storey_of(src)
 	var/found = FALSE
-	for (var/obj/structure/bed/B in sleep_turf)
+	for (var/obj/structure/bed/B in storey_contents(sleep_turf, src))
 		if (B && same_storey(B, src))
 			found = TRUE
 	if (!found)
@@ -218,7 +218,7 @@
 				return
 			else
 				found = FALSE
-				for (var/obj/structure/bed/B in get_turf(src))
+				for (var/obj/structure/bed/B in storey_contents(get_turf(src), src))
 					if (B && same_storey(B, src))
 						found = TRUE
 				if (!found)

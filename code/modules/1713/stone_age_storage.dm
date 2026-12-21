@@ -466,7 +466,7 @@
 	if (!storage_pit_ground_ok(T))
 		to_chat(user, SPAN_WARNING("A storage pit has to be dug in bare ground: grass, dirt, sand or snow."))
 		return TRUE
-	if (locate(/obj/structure/storage_container/storage_pit) in T)
+	if (storey_locate(/obj/structure/storage_container/storage_pit, T, src))
 		to_chat(user, SPAN_WARNING("There is already a storage pit there."))
 		return TRUE
 	var/obj/item/tool = user.get_inactive_hand()
@@ -477,7 +477,7 @@
 		to_chat(user, SPAN_WARNING("Hold a shovel or a digging stick in your other hand to dig the pit."))
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts digging a storage pit."), SPAN_NOTICE("You start digging a storage pit with \the [tool]."))
-	if (!do_after(user, delay, T) || QDELETED(src) || loc != user || user.get_inactive_hand() != tool || !storage_pit_ground_ok(T) || (locate(/obj/structure/storage_container/storage_pit) in T))
+	if (!do_after(user, delay, T) || QDELETED(src) || loc != user || user.get_inactive_hand() != tool || !storage_pit_ground_ok(T) || (storey_locate(/obj/structure/storage_container/storage_pit, T, src)))
 		return TRUE
 	new /obj/structure/storage_container/storage_pit(T)
 	user.visible_message(SPAN_NOTICE("[user] digs and lines a storage pit."), SPAN_NOTICE("You dig the pit and line it."))

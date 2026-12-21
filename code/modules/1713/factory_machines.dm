@@ -184,7 +184,7 @@ var/global/list/factory_active_mills = list()
 		return
 	var/turf/T = get_turf(src)
 	var/obj/item/stack/material/woodplank/target = null
-	for (var/obj/item/stack/material/woodplank/P in T)
+	for (var/obj/item/stack/material/woodplank/P in storey_contents(T, src))
 		if (P.type == /obj/item/stack/material/woodplank && !P.color && P.amount + FACTORY_MILL_PLANKS <= P.max_amount)
 			target = P
 			break

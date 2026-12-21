@@ -542,7 +542,7 @@
 			if (O.stat == DEAD && ckey(O.lastKnownCkey) == ckey(M.ckey))
 				var/turf/O_turf = get_turf(O)
 				if (O_turf)
-					for (var/obj/item/weapon/material/magic/wand/W in O_turf)
+					for (var/obj/item/weapon/material/magic/wand/W in storey_contents(O_turf, src))
 						qdel(W)
 				qdel(O)
 
@@ -876,7 +876,7 @@
 			else
 				if (client.add_stat_tab("Turf") || client.statpanel_tab == "Turf")
 					client.add_stat("[listed_turf]")
-					for (var/atom/A in listed_turf)
+					for (var/atom/A in storey_contents(listed_turf, src))
 						if (!A.mouse_opacity)
 							continue
 						if (A.invisibility > see_invisible)
@@ -942,7 +942,7 @@
 		HMG.stopped_using(src)
 
 	var/gallows = FALSE
-	for (var/obj/structure/noose/N in get_turf(src))
+	for (var/obj/structure/noose/N in storey_contents(get_turf(src), src))
 		if (N.hanging == src)
 			lying = FALSE
 			canmove = FALSE
@@ -950,7 +950,7 @@
 			gallows = TRUE
 			prone = FALSE
 			update_icons()
-	for (var/obj/structure/gallows/G in get_turf(src))
+	for (var/obj/structure/gallows/G in storey_contents(get_turf(src), src))
 		if (G.hanging == src)
 			lying = FALSE
 			canmove = FALSE
@@ -958,7 +958,7 @@
 			gallows = TRUE
 			prone = FALSE
 			update_icons()
-	for (var/obj/structure/cross/G in get_turf(src))
+	for (var/obj/structure/cross/G in storey_contents(get_turf(src), src))
 		if (G.hanging == src)
 			lying = FALSE
 			canmove = FALSE
@@ -966,7 +966,7 @@
 			gallows = TRUE
 			prone = FALSE
 			update_icons()
-	for (var/obj/structure/pillory/G in get_turf(src))
+	for (var/obj/structure/pillory/G in storey_contents(get_turf(src), src))
 		if (G.hanging == src)
 			lying = FALSE
 			canmove = FALSE
@@ -974,7 +974,7 @@
 			gallows = TRUE
 			prone = FALSE
 			update_icons()
-	for (var/obj/structure/post_execution/G in get_turf(src))
+	for (var/obj/structure/post_execution/G in storey_contents(get_turf(src), src))
 		if (G.hanging == src)
 			lying = FALSE
 			canmove = FALSE

@@ -1066,7 +1066,7 @@
 /mob/living/simple_animal/proc/DestroySurroundings()
 	if (prob(break_stuff_probability))
 		for (var/dir in cardinal)
-			for (var/obj/structure/window/obstacle in get_step(src, dir))
+			for (var/obj/structure/window/obstacle in storey_contents(get_step(src, dir), src))
 				if (obstacle.dir == reverse_dir[dir])
 					obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
 					return

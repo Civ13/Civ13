@@ -71,7 +71,7 @@
 	if (!T)
 		return null
 	var/obj/structure/vehicleparts/frame/mount = powersource ? powersource.wiring_frame : null
-	for (var/obj/structure/cable/C in T)
+	for (var/obj/structure/cable/C in T) // any storey: the storey is checked below
 		if (!QDELETED(C) && storey_of(C) == storey_of(src) && C.wiring_frame == mount && C.conducts())
 			return C
 	return null

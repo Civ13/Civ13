@@ -23,14 +23,31 @@ MAX_COMMENTS = 50
 MAX_TEXT = 4000
 HUNK = re.compile(r'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@')
 SHA = re.compile(r'^[0-9a-f]{40}$')
-FOOTER = '\n\n---\n_Posted by the raw reference check (`check_refs.py`)._'
-DEFAULT_FIX = 'python3 tools/refs/check_refs.py fix --new --dme <game>.dme --baseline <baseline>'
+# What each check's review says. report --kind picks one; the report carries it to post.
+CHECKS = {
+    'refs': {
+        'footer': '\n\n---\n_Posted by the raw reference check (`check_refs.py`)._',
+        'fix': 'python3 tools/refs/check_refs.py fix --new --dme <game>.dme --baseline <baseline>',
+        'suggest': 'Rewrite with a lazy or weak reference (what `check_refs.py fix --new` would do):',
+        'pushed': 'rewrites the new raw references with `check_refs.py fix --new`',
+        'found': 'This change adds raw references (fields pointing straight at other objects).',
+    },
+    'storeys': {
+        'footer': '\n\n---\n_Posted by the storey lookup check (`check_storey_lookups.py`)._',
+        'fix': 'python3 tools/storeys/check_storey_lookups.py fix --new --dme <game>.dme --baseline <baseline>',
+        'suggest': 'Ask about one storey (what `check_storey_lookups.py fix --new` would do):',
+        'pushed': 'rewrites the new tile lookups with `check_storey_lookups.py fix --new`',
+        'found': 'This change adds tile lookups that see every storey of a tile (a loft above or a cellar below answers for the tile beside you).',
+    },
+}
+FOOTER = CHECKS['refs']['footer']
+DEFAULT_FIX = CHECKS['refs']['fix']
 
 
 # ---------------------------------------------------------------------------
 # report (pull request job)
 
-def suggestions_from_diff(text):
+def suggestions_from_diff(text, kind='refs'):
     """Each -U0 hunk that replaces lines becomes a suggestion on the old (head) lines."""
     out = []
     path = None
@@ -54,7 +71,7 @@ def suggestions_from_diff(text):
         if hunk is not None and line.startswith('+'):
             hunk['new'].append(line[1:])
     for item in out:
-        item['body'] = 'Rewrite with a lazy or weak reference (what `check_refs.py fix --new` would do):\n```suggestion\n' + '\n'.join(item.pop('new')) + '\n```'
+        item['body'] = CHECKS[kind]['suggest'] + '\n```suggestion\n' + '\n'.join(item.pop('new')) + '\n```'
         if item['start_line'] == item['line']:
             del item['start_line']
     return out
@@ -71,16 +88,17 @@ def manual_items(fix):
     return out
 
 
-def build_report(check, fix, diff_text, pr, head, pushed=None, reason=None):
+def build_report(check, fix, diff_text, pr, head, pushed=None, reason=None, kind='refs'):
     problems = check.get('problems', [])
     return {
         'schema': 1,
+        'kind': kind,
         'pr': pr,
         'head': head,
         'pushed': pushed,
         'not_pushed_reason': reason,
         'problems': [{'path': p.get('file'), 'line': p.get('line'), 'key': p.get('key'), 'body': p.get('message')} for p in problems],
-        'suggestions': [] if pushed else suggestions_from_diff(diff_text or ''),
+        'suggestions': [] if pushed else suggestions_from_diff(diff_text or '', kind),
         'manual': manual_items(fix or {}),
     }
 
@@ -104,6 +122,8 @@ def validate(report):
     for name in ('problems', 'suggestions', 'manual'):
         if not isinstance(report.get(name, []), list):
             raise ValueError(f'{name} is not a list')
+    if report.get('kind', 'refs') not in CHECKS:
+        raise ValueError('unknown check kind')
     return report
 
 
@@ -142,7 +162,10 @@ def place(item, lines):
     return None
 
 
-def build_review(report, files, fix_command=DEFAULT_FIX):
+def build_review(report, files, fix_command=None):
+    words = CHECKS[report.get('kind', 'refs')]
+    fix_command = fix_command or words['fix']
+    footer = words['footer']
     lines = commentable_lines(files)
     comments = []
     leftovers = []
@@ -156,11 +179,10 @@ def build_review(report, files, fix_command=DEFAULT_FIX):
             leftovers.append(f'- {label}{where}{clean_text(item.get("body"))}')
 
     if report.get('pushed'):
-        body = (f"Pushed {report['pushed']}, which rewrites the new raw references with "
-                f"`check_refs.py fix --new`. Pull it before you push again.")
+        body = f"Pushed {report['pushed']}, which {words['pushed']}. Pull it before you push again."
     else:
         reason = clean_text(report.get('not_pushed_reason')) or 'the fix could not be pushed to this branch'
-        body = (f"This change adds raw references (fields pointing straight at other objects). "
+        body = (f"{words['found']} "
                 f"No fix commit was pushed: {reason}. Apply the suggestions below, or run "
                 f"`{fix_command}` and commit the result.")
         suggested = set()
@@ -174,7 +196,7 @@ def build_review(report, files, fix_command=DEFAULT_FIX):
         add(item, 'By hand: ')
     if leftovers:
         body += '\n\n' + '\n'.join(leftovers[:MAX_COMMENTS])
-    return {'commit_id': report['head'], 'event': 'COMMENT', 'body': body + FOOTER, 'comments': comments}
+    return {'commit_id': report['head'], 'event': 'COMMENT', 'body': body + footer, 'comments': comments}
 
 
 def api(method, url, token, payload=None):
@@ -189,7 +211,7 @@ def api(method, url, token, payload=None):
         return json.loads(response.read() or b'null')
 
 
-def post(report_path, repo, run_head, fix_command=DEFAULT_FIX):
+def post(report_path, repo, run_head, fix_command=None):
     token = os.environ['GITHUB_TOKEN']
     report = validate(json.loads(Path(report_path).read_text(encoding='utf-8')))
     if report['head'] != run_head:
@@ -214,8 +236,9 @@ def post(report_path, repo, run_head, fix_command=DEFAULT_FIX):
             raise
         # A line GitHub won't take: post everything in the body instead.
         extra = '\n'.join(f"- {c['path']}:{c['line']}: {c['body']}" for c in review['comments'])
+        footer = CHECKS[report.get('kind', 'refs')]['footer']
         review = {'commit_id': review['commit_id'], 'event': 'COMMENT',
-                  'body': review['body'].replace(FOOTER, '') + '\n\n' + extra + FOOTER}
+                  'body': review['body'].replace(footer, '') + '\n\n' + extra + footer}
         api('POST', f"{base}/pulls/{report['pr']}/reviews", token, review)
     print(f"Posted a review with {len(review.get('comments', []))} comment(s).")
     return 0
@@ -233,16 +256,17 @@ def main(argv=None):
     rep.add_argument('--pushed')
     rep.add_argument('--not-pushed-reason')
     rep.add_argument('--out', required=True)
+    rep.add_argument('--kind', default='refs', choices=sorted(CHECKS), help='which check made the report')
     pst = sub.add_parser('post')
     pst.add_argument('--report', required=True)
     pst.add_argument('--repo', required=True)
     pst.add_argument('--run-head', required=True)
-    pst.add_argument('--fix-command', default=DEFAULT_FIX, help='the fix command the review tells people to run')
+    pst.add_argument('--fix-command', help="the fix command the review tells people to run (default: the check's own)")
     args = parser.parse_args(argv)
     if args.command == 'report':
         read = lambda p: json.loads(Path(p).read_text(encoding='utf-8')) if p and Path(p).exists() and Path(p).stat().st_size else {}
         diff_text = Path(args.diff).read_text(encoding='utf-8', errors='replace') if args.diff and Path(args.diff).exists() else ''
-        report = build_report(read(args.check), read(args.fix), diff_text, args.pr, args.head, args.pushed or None, args.not_pushed_reason)
+        report = build_report(read(args.check), read(args.fix), diff_text, args.pr, args.head, args.pushed or None, args.not_pushed_reason, args.kind)
         validate(report)
         Path(args.out).write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
         return 0

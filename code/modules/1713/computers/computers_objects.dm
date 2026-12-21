@@ -543,9 +543,9 @@
 	if (on)
 		to_chat(H, "The assembler is busy, please wait...")
 		return
-	for(var/obj/structure/assembler/processor/A in locate(x+1,y,z))
+	for(var/obj/structure/assembler/processor/A in storey_contents(locate(x+1,y,z), src))
 		found1 = TRUE
-	for(var/obj/structure/assembler/unloader/A in locate(x+2,y,z))
+	for(var/obj/structure/assembler/unloader/A in storey_contents(locate(x+2,y,z), src))
 		found2 = TRUE
 	if (!found1 || !found2)
 		to_chat(H, "The assembler is incomplete and cannot be used.")
@@ -569,7 +569,7 @@
 			if (P)
 				on = FALSE
 				update_icon()
-				for(var/obj/structure/assembler/processor/A in locate(x+1,y,z))
+				for(var/obj/structure/assembler/processor/A in storey_contents(locate(x+1,y,z), src))
 					A.manufacture(P)
 					return
 			else
@@ -586,7 +586,7 @@
 	spawn(500)
 		on = FALSE
 		update_icon()
-		for(var/obj/structure/assembler/unloader/A in locate(x+1,y,z))
+		for(var/obj/structure/assembler/unloader/A in storey_contents(locate(x+1,y,z), src))
 			A.manufacture(P)
 			return
 /obj/structure/assembler/unloader/manufacture(var/obj/item/stack/precursor/P,var/mob/living/human/H)

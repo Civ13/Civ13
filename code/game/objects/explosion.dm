@@ -97,7 +97,7 @@
 /proc/ignite_turf_lowchance(turf/target, duration, damage, storey = null)
 	if (isnull(storey))
 		storey = storey_fire_lit_from(target)
-	for (var/mob/living/HM in target)
+	for (var/mob/living/HM in target) // any storey: the storey is checked below
 		if (length(loft_pieces) && storey_of(HM) != storey)
 			continue
 		HM.adjustBurnLoss(damage)

@@ -213,13 +213,13 @@ var/global/list/factory_active_arms = list()
 	var/turf/T = target_turf()
 	if (!T || T.density)
 		return null
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents(T, src))
 		if (istype(O, /obj/item) || O == src)
 			continue
 		if (O.factory_accepts(I, turn(dir, 180)) > 0)
 			return O
 	var/loose = 0
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in storey_contents(T, src))
 		if (AM.density)
 			return null
 		if (istype(AM, /obj/item))
@@ -233,13 +233,13 @@ var/global/list/factory_active_arms = list()
 	var/turf/T = source_turf()
 	if (!T)
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents(T, src))
 		if (istype(O, /obj/item) || istype(O, /obj/structure/factory_arm))
 			continue
 		var/obj/item/offered = O.factory_offer(dir, kind || filter_type)
 		if (offered && wanted(offered, kind) && find_target(offered))
 			return O.factory_take(offered, src)
-	for (var/obj/item/I in T)
+	for (var/obj/item/I in storey_contents(T, src))
 		if (!factory_belt_cargo_item(I) || !wanted(I, kind) || !find_target(I))
 			continue
 		I.forceMove(src)

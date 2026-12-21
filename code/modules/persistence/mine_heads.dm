@@ -135,13 +135,13 @@ var/global/mine_heads_read_at = 0
 			return "A tunnel goes down here. Fill it in first."
 		if(rock_flood_share(T, storey) >= STOREY_WATER_WET)
 			return "Water stands here. Drain the gallery first."
-		for(var/obj/O in T)
+		for(var/obj/O in T) // any storey: the storey is checked below
 			if(O.storey_fitting == storey && (O.density || istype(O, /obj/structure)))
 				return "There is something in the way here."
 	else
 		if(!istype(T, /turf/floor) || !T.is_diggable || T.density)
 			return "You cannot dig a mine head here."
-		for(var/obj/O in T)
+		for(var/obj/O in T) // any storey: the storey is checked below
 			// A gallery dug in the rock far under the tile, or what stands in it, is not in the way up here.
 			if(rock_storey(O.storey_fitting) || istype(O, /obj/structure/loft/cellar/rock))
 				continue

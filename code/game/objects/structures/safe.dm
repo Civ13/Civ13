@@ -32,7 +32,7 @@ FLOOR SAFES
 
 
 /obj/structure/safe/initialize()
-	for (var/obj/item/I in loc)
+	for (var/obj/item/I in storey_contents(loc, src))
 		if (space >= maxspace)
 			return
 		if (I.w_class + space <= maxspace)

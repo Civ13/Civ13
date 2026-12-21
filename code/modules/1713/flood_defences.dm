@@ -35,7 +35,7 @@
 	if (!istype(T))
 		return
 	var/raise = 0
-	for (var/obj/structure/flood_platform/P in T)
+	for (var/obj/structure/flood_platform/P in storey_contents_at(T, 0))
 		if (!QDELETED(P) && P.raise > raise)
 			raise = P.raise
 	T.flood_raise = raise

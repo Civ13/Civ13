@@ -163,10 +163,10 @@
 /proc/storey_fish_fitting(turf/N, s, back)
 	if (!N)
 		return null
-	for (var/obj/structure/power_point/outlet/O in N)
+	for (var/obj/structure/power_point/outlet/O in N) // any storey: the storey is checked below
 		if (!QDELETED(O) && storey_of(O) == s && (!O.anchored || O.dir == back))
 			return O
-	for (var/obj/structure/power_protection/P in N)
+	for (var/obj/structure/power_protection/P in N) // any storey: the storey is checked below
 		if (!QDELETED(P) && storey_of(P) == s)
 			return P
 	return null
@@ -175,7 +175,7 @@
 /proc/storey_fish_cable_end(turf/N, s, back)
 	if (!N)
 		return null
-	for (var/obj/structure/cable/C in N)
+	for (var/obj/structure/cable/C in N) // any storey: the storey is checked below
 		if (!QDELETED(C) && storey_of(C) == s && (back in C.cable_ends()))
 			return C
 	return null
@@ -361,7 +361,7 @@
 		var/turf/N = get_step(W, d)
 		if (!N || service_wall_at(N, s))
 			continue
-		for (var/obj/structure/O in N)
+		for (var/obj/structure/O in N) // any storey: the storey is checked below
 			if (QDELETED(O) || !building_service_pipe(O) || storey_of(O) != s)
 				continue
 			var/dist = get_dist(O, H)

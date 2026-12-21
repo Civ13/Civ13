@@ -59,7 +59,7 @@
 	var/obj/effect/fire/greek/flames = new(T)
 	if (QDELETED(flames))
 		return null
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in T) // any storey: fire_reaches() checks the storey
 		if (!fire_reaches(L, flames))
 			continue
 		L.adjustBurnLoss(damage)

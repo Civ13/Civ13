@@ -116,7 +116,7 @@
 	. = 0
 	if (!T || !D)
 		return
-	for (var/obj/effect/decal/cleanable/C in T)
+	for (var/obj/effect/decal/cleanable/C in T) // any storey: the storey is checked below
 		if (QDELETED(C) || C.storey_fitting != storey || !floor_drain_liquid(C))
 			continue
 		qdel(C)
@@ -183,7 +183,7 @@
 	if (floor_drain_near(T, storey_of(src)))
 		return TRUE
 	if (!istype(src, /obj/structure/shower/bathtub))
-		for (var/obj/structure/curtain/C in T)
+		for (var/obj/structure/curtain/C in T) // any storey: the storey is checked below
 			if (C.opacity && storey_same_actual_floor(src, C))
 				return TRUE
 	return FALSE
@@ -210,7 +210,7 @@
 		if (!istype(N, /turf/floor) || N.density || (storey_of(src) && !loft_at(N, storey_of(src))))
 			continue
 		var/blocked = FALSE
-		for (var/obj/O in N)
+		for (var/obj/O in N) // any storey: the storey is checked below
 			if (O.density && storey_of(O) == storey_of(src))
 				blocked = TRUE
 				break
@@ -270,7 +270,7 @@
 
 /// Returns the bath mat on turf T on the given storey, or null.
 /proc/bath_mat_on(turf/T, storey = 0)
-	for (var/obj/item/bath_mat/M in T)
+	for (var/obj/item/bath_mat/M in T) // any storey: the storey is checked below
 		if (!QDELETED(M) && storey_of(M) == storey)
 			return M
 	return null

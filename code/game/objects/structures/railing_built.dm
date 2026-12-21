@@ -144,7 +144,7 @@
 /obj/structure/railing/built/proc/railing_join_post(side, end_letter)
 	var/upright = (dir & (NORTH|SOUTH))
 	// Straight on into the next tile: no post.
-	for (var/obj/structure/railing/built/R in get_step(src, side))
+	for (var/obj/structure/railing/built/R in storey_contents(get_step(src, side), src))
 		if (R.dir == dir && railing_join_partner(R))
 			return
 	// A corner on this tile: the north or south railing draws the post.
@@ -155,7 +155,7 @@
 			return
 	// An outer corner with the railing on the diagonal tile: the north or
 	// south railing draws the post, moved over the head of the other one.
-	for (var/obj/structure/railing/built/R in get_step(src, side|dir))
+	for (var/obj/structure/railing/built/R in storey_contents(get_step(src, side|dir), src))
 		if (R.dir == turn(side, 180) && railing_join_partner(R))
 			if (upright)
 				railing_join_add_post(end_letter, side == EAST ? railing_post_width : -railing_post_width)

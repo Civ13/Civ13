@@ -444,7 +444,7 @@
 			var/turf/G = cell_turf(L, u, v, ox, oy, dir)
 			if (!G || !(locate(/obj/structure/loft/below_deck/vessel) in G))
 				continue
-			for (var/atom/movable/M in G)
+			for (var/atom/movable/M in G) // any storey: the storey is checked below
 				if (M.loc != G || QDELETED(M) || vessel_storey_piece(M) || storey_of(M) != L.storey)
 					continue
 				if (ishuman(M))
@@ -474,7 +474,7 @@
 			var/turf/G = cell_turf(L, u, v, ox, oy, dir)
 			if (!G)
 				continue
-			for (var/obj/structure/loft_stairs/below_deck/hatch/vessel/down in G)
+			for (var/obj/structure/loft_stairs/below_deck/hatch/vessel/down in G) // any storey: the storey is checked below
 				if (down.storey == L.storey)
 					qdel(down)
 			for (var/obj/structure/loft/below_deck/vessel/P in G)
@@ -499,7 +499,7 @@
 			var/turf/G = cell_turf(L, u, v, ox, oy, dir)
 			if (!G)
 				continue
-			for (var/obj/structure/loft_stairs/below_deck/hatch/vessel/down in G)
+			for (var/obj/structure/loft_stairs/below_deck/hatch/vessel/down in G) // any storey: the storey is checked below
 				if (down.storey == L.storey)
 					hatches += G
 					qdel(down)

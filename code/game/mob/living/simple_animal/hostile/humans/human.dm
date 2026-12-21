@@ -878,7 +878,7 @@ var/global/list/npc_appearance_cache = list()
 	if (tdir)
 		var/found_cover = FALSE
 		var/turf/GST = get_step(loc, tdir)
-		for(var/obj/structure/ST in GST)
+		for(var/obj/structure/ST in storey_contents(GST, src))
 			if (ST.density == TRUE || (istype(ST, /obj/structure/window/barrier) && ST.dir == tdir))
 				found_cover = TRUE
 				break

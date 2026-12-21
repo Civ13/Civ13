@@ -79,7 +79,7 @@
 		return "You can only reclaim a road laid over ordinary grass or bare soil."
 	if (ground.weather_snow > 0 || ground.water_level > 0 || origin_water_level > 0 || flood_depth_at(ground) > 0)
 		return "Clear the snow or water before reclaiming this road."
-	for (var/obj/blocker in ground)
+	for (var/obj/blocker in storey_contents(ground, src))
 		if (blocker != src && (blocker.density || istype(blocker, /obj/covers) || istype(blocker, /obj/structure) || istype(blocker, /obj/roof)))
 			return "Clear what is built or growing on the road before reclaiming it."
 	return null

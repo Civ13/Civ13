@@ -368,7 +368,7 @@ var/global/list/field_marks = list()
 		if (!next || next.opacity || next.density)
 			break
 		var/blocked = FALSE
-		for (var/atom/movable/AM in next)
+		for (var/atom/movable/AM in storey_contents(next, src))
 			if (AM.opacity)
 				blocked = TRUE
 				break

@@ -59,7 +59,7 @@
 			for (var/obj/structure/loft/P in T)
 				if (!QDELETED(P) && P.storey == from && P.blocks)
 					return "There is already a wall here."
-			for (var/obj/structure/loft_stairs/S in T)
+			for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 				if (S.from_storey == from || S.storey == from)
 					return "The steps are in the way."
 			return null
@@ -70,7 +70,7 @@
 		for (var/obj/structure/loft/P in T)
 			if (!QDELETED(P) && P.storey == from && P.blocks)
 				return "There is already a wall here."
-		for (var/obj/structure/loft_stairs/S in T)
+		for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 			if (S.from_storey == from)
 				return "The stairs are in the way."
 		return null
@@ -78,7 +78,7 @@
 	if (!storey_hide_level(up))
 		return "The building can't go any higher here."
 	if (ispath(new_type, /obj/structure/loft_stairs/built))
-		for (var/obj/structure/loft_stairs/S in T)
+		for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 			if (S.from_storey == from)
 				return "Something already climbs from here."
 		if (storey_loft_under_roof_top(T, up)) // storey_levels_retired.dm: a rooftop goes up over them
@@ -88,7 +88,7 @@
 		return "A loft goes under a roof: roof this tile first."
 	if (storey_loft_under_roof_top(T, up))
 		return up == 1 ? "There is already a loft floor over this tile." : "There is already a floor over this tile."
-	for (var/obj/structure/loft_stairs/S in T)
+	for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
 		if (S.from_storey == from)
 			return "Lay the boards where the stairs lead, not over them."
 	if (!storey_floor_reachable(T, up, from))
@@ -104,7 +104,7 @@
 		var/obj/structure/loft/L = loft_at(N, up)
 		if (L && !L.blocks)
 			return TRUE
-		for (var/obj/structure/loft_stairs/S in N)
+		for (var/obj/structure/loft_stairs/S in N) // any storey: the storey is checked below
 			if (S.storey == up && S.from_storey == from && S.top_turf() == T)
 				return TRUE
 	return FALSE

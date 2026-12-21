@@ -186,16 +186,16 @@
 	if (isliving(A) && prob(33))
 		var/mob/living/TARGETMOB = A
 		visible_message("<span class = 'danger'>[TARGETMOB] is pushed back!")
-		for (var/obj/structure/noose/N in get_turf(TARGETMOB))
+		for (var/obj/structure/noose/N in storey_contents(get_turf(TARGETMOB), src))
 			if (N.hanging == TARGETMOB)
 				return
 
-		for (var/obj/structure/bed/B in get_turf(TARGETMOB))
+		for (var/obj/structure/bed/B in storey_contents(get_turf(TARGETMOB), src))
 			if (B.buckled_mob == TARGETMOB)
 				return
 		var/turf/behind = get_turf(get_step(TARGETMOB, user.dir))
 		if (behind)
-			if (behind.density || locate(/obj/structure) in behind)
+			if (behind.density || storey_locate(/obj/structure, behind, src))
 				var/turf/slammed_into = behind
 				if (!slammed_into.density)
 					for (var/obj/structure/S in slammed_into.contents)
@@ -205,24 +205,24 @@
 				if (slammed_into.density)
 					visible_message("<span class = 'danger'>[TARGETMOB] is pushed back into \the [slammed_into]!</span>")
 					TARGETMOB.adjustBruteLoss(rand(3,6))
-					for (var/obj/structure/window/W in get_turf(slammed_into))
+					for (var/obj/structure/window/W in storey_contents(get_turf(slammed_into), src))
 						W.shatter()
 			else
 				if (!map || !map.check_caribbean_block(TARGETMOB, behind))
 					TARGETMOB.forceMove(behind)
-		for (var/obj/structure/ST in get_step(loc, user.dir))
+		for (var/obj/structure/ST in storey_contents(get_step(loc, user.dir), src))
 			if (ST.density == TRUE)
 				return
 		for (var/obj/covers/CV in get_step(loc, user.dir))
 			if (CV.density == TRUE)
 				return
-		for (var/turf/wall/TS in get_step(loc, user.dir))
+		for (var/turf/wall/TS in storey_contents(get_step(loc, user.dir), src))
 			if (TS.density == TRUE)
 				return
-		for (var/obj/structure/noose/N in get_turf(TARGETMOB))
+		for (var/obj/structure/noose/N in storey_contents(get_turf(TARGETMOB), src))
 			if (N.hanging == TARGETMOB)
 				return
-		for (var/obj/structure/bed/B in get_turf(TARGETMOB))
+		for (var/obj/structure/bed/B in storey_contents(get_turf(TARGETMOB), src))
 			if (B.buckled_mob == TARGETMOB)
 				return
 
@@ -865,18 +865,18 @@
 				deployed = FALSE
 				update_icon()
 				return
-		for (var/mob/living/TARGETMOB in get_step(loc, ownerdir))
-			for (var/obj/structure/noose/N in get_turf(TARGETMOB))
+		for (var/mob/living/TARGETMOB in storey_contents(get_step(loc, ownerdir), src))
+			for (var/obj/structure/noose/N in storey_contents(get_turf(TARGETMOB), src))
 				if (N.hanging == TARGETMOB)
 					return
 
-			for (var/obj/structure/bed/B in get_turf(TARGETMOB))
+			for (var/obj/structure/bed/B in storey_contents(get_turf(TARGETMOB), src))
 				if (B.buckled_mob == TARGETMOB)
 					return
 			if (prob(60))
 				var/turf/behind = get_turf(get_step(TARGETMOB, ownerdir))
 				if (behind)
-					if (behind.density || locate(/obj/structure) in behind)
+					if (behind.density || storey_locate(/obj/structure, behind, src))
 						var/turf/slammed_into = behind
 						if (!slammed_into.density)
 							for (var/obj/structure/S in slammed_into.contents)
@@ -886,32 +886,32 @@
 						if (slammed_into.density)
 							visible_message("<span class = 'danger'>[TARGETMOB] is pushed back into \the [slammed_into]!</span>")
 							TARGETMOB.adjustBruteLoss(rand(3,6))
-							for (var/obj/structure/window/W in get_turf(slammed_into))
+							for (var/obj/structure/window/W in storey_contents(get_turf(slammed_into), src))
 								W.shatter()
 					else
 						if (!map || !map.check_caribbean_block(TARGETMOB, behind))
 							TARGETMOB.forceMove(behind)
 
-		for (var/mob/living/TARGETMOB in get_step(get_step(loc, ownerdir),ownerdir))
-			for (var/obj/structure/ST in get_step(loc, ownerdir))
+		for (var/mob/living/TARGETMOB in storey_contents(get_step(get_step(loc, ownerdir),ownerdir), src))
+			for (var/obj/structure/ST in storey_contents(get_step(loc, ownerdir), src))
 				if (ST.density == TRUE)
 					return
 			for (var/obj/covers/CV in get_step(loc, ownerdir))
 				if (CV.density == TRUE)
 					return
-			for (var/turf/wall/TS in get_step(loc, ownerdir))
+			for (var/turf/wall/TS in storey_contents(get_step(loc, ownerdir), src))
 				if (TS.density == TRUE)
 					return
-			for (var/obj/structure/noose/N in get_turf(TARGETMOB))
+			for (var/obj/structure/noose/N in storey_contents(get_turf(TARGETMOB), src))
 				if (N.hanging == TARGETMOB)
 					return
-			for (var/obj/structure/bed/B in get_turf(TARGETMOB))
+			for (var/obj/structure/bed/B in storey_contents(get_turf(TARGETMOB), src))
 				if (B.buckled_mob == TARGETMOB)
 					return
 			if (prob(80))
 				var/turf/behind = get_turf(get_step(TARGETMOB, ownerdir))
 				if (behind)
-					if (behind.density || locate(/obj/structure) in behind)
+					if (behind.density || storey_locate(/obj/structure, behind, src))
 						var/turf/slammed_into = behind
 						if (!slammed_into.density)
 							for (var/obj/structure/S in slammed_into.contents)
@@ -921,7 +921,7 @@
 						if (slammed_into.density)
 							visible_message("<span class = 'danger'>[TARGETMOB] is pushed back into \the [slammed_into]!</span>")
 							TARGETMOB.adjustBruteLoss(rand(3,6))
-							for (var/obj/structure/window/W in get_turf(slammed_into))
+							for (var/obj/structure/window/W in storey_contents(get_turf(slammed_into), src))
 								W.shatter()
 					else
 						if (!map || !map.check_caribbean_block(TARGETMOB, behind))

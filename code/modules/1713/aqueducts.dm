@@ -227,10 +227,10 @@ var/global/list/aqueduct_cisterns
 	if (!T)
 		return FALSE
 	var/storey = storey_of(src)
-	for (var/mob/living/L in T)
+	for (var/mob/living/L in T) // any storey: the storey is checked below
 		if (L.stat == DEAD && storey_of(L) == storey)
 			return TRUE
-	for (var/obj/item/weapon/reagent_containers/food/snacks/poo/P in T)
+	for (var/obj/item/weapon/reagent_containers/food/snacks/poo/P in T) // any storey: the storey is checked below
 		if (!istype(P, /obj/item/weapon/reagent_containers/food/snacks/poo/fertilizer) && storey_of(P) == storey)
 			return TRUE
 	return FALSE
@@ -300,7 +300,7 @@ var/global/list/aqueduct_cisterns
 /proc/aqueduct_piece_at(turf/T, obj/structure/aqueduct/except, storey = 0)
 	if (!T)
 		return null
-	for (var/obj/structure/aqueduct/P in T)
+	for (var/obj/structure/aqueduct/P in T) // any storey: the storey is checked below
 		if (P != except && !QDELETED(P) && storey_of(P) == storey)
 			return P
 	return null
@@ -360,7 +360,7 @@ var/global/list/aqueduct_cisterns
 /proc/aqueduct_joining_fixture_at(turf/T, storey = 0)
 	if (!T)
 		return null
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: the storey is checked below
 		if (!QDELETED(S) && S.aqueduct_joins() && storey_of(S) == storey)
 			return S
 	return null

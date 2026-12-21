@@ -279,7 +279,7 @@
 		if (!T || T.density)
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in storey_contents(T, src))
 			if (A.density)
 				blocked = TRUE
 				break
@@ -327,7 +327,7 @@
 		return FALSE
 	// Only what is on its own storey is in its way (submersible_storeys.dm).
 	var/own = storey_of(src)
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents(T, src))
 		if (A.density && A != src && storey_of(A) == own)
 			return FALSE
 	if (storey_fitting < 0)

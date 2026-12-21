@@ -163,7 +163,7 @@ var/global/list/computer_lan_state = null
 			if (D.anchored && D.storey_fitting == S.storey_fitting)
 				N.dishes += D
 		for (var/side in list(NORTH, SOUTH, EAST, WEST))
-			for (var/obj/structure/data_router/R in get_step(S, side))
+			for (var/obj/structure/data_router/R in get_step(S, side)) // any storey: the storey is checked below
 				if (R.anchored && R.storey_fitting == S.storey_fitting && get_step(R, R.dir) == S.loc)
 					N.routers |= R
 	// Insertion sort by position: addresses stay put across rebuilds.

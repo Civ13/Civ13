@@ -101,7 +101,7 @@
 // The dug waterhole or well on a tile, or null.
 /// Returns the dug well structure on turf T, or null.
 /proc/well_dug_at(turf/T)
-	for (var/obj/structure/sink/S in T)
+	for (var/obj/structure/sink/S in storey_contents_at(T, 0))
 		if (S.dug_depth && !QDELETED(S))
 			return S
 	return null
@@ -117,7 +117,7 @@
 // that takes a new lining.
 /// Returns the puddle or dug well on turf T that a well can be built over, or null.
 /proc/well_build_site(turf/T)
-	return (locate(/obj/structure/sink/puddle) in T) || well_dug_at(T)
+	return (storey_locate_at(/obj/structure/sink/puddle, T, 0)) || well_dug_at(T)
 
 // A lining recipe may replace the dug well already on the tile with another kind.
 /// Returns TRUE when building result_type on turf T would reline an existing dug well with a different lining.
@@ -134,11 +134,11 @@
 		return "You can't dig a well here."
 	if (istype(T, /turf/floor/wood) || istype(T, /turf/floor/wood_broken) || istype(T, /turf/floor/ship) || istype(T, /turf/floor/carpet) || istype(T, /turf/floor/broken_floor) || istype(T, /turf/floor/plating))
 		return "You can't dig a well here."
-	if (locate(/obj/structure/multiz) in T)
+	if (locate(/obj/structure/multiz) in T) // any storey: a tunnel entrance holds the whole tile
 		return "There is a tunnel entrance here!"
-	if (sewer_piece_at(T) || (locate(/obj/structure/toilet) in T))
+	if (sewer_piece_at(T) || (storey_locate_at(/obj/structure/toilet, T, 0)))
 		return "A well cannot share its hole with a drain or a latrine."
-	if (locate(/obj/structure/sink) in T)
+	if (storey_locate_at(/obj/structure/sink, T, 0))
 		return "There is water here already. Build a well over it."
 	return null
 
@@ -432,7 +432,7 @@
 
 /// Takes over the depth and state of any dug well on this tile.
 /obj/structure/sink/well/proc/well_adopt_site()
-	for (var/obj/structure/sink/S in loc)
+	for (var/obj/structure/sink/S in storey_contents(loc, src))
 		if (S == src || !S.dug_depth)
 			continue
 		dug_depth = max(dug_depth, S.dug_depth)
@@ -1053,7 +1053,7 @@
 	return null
 
 /obj/structure/sink/well/well_fitting()
-	return locate(/obj/structure/well_fitting) in loc
+	return storey_locate(/obj/structure/well_fitting, loc, src)
 
 /obj/structure/sink/well
 	var/tmp/obj/structure/sink/well/well_reline_receiver
@@ -1064,7 +1064,7 @@
 	if (!QDELETED(well_reline_receiver) && well_reline_receiver != src && well_reline_receiver.dug_depth && well_reline_receiver.loc == loc && isturf(loc))
 		retained = well_fitting()
 	well_reline_receiver = null
-	for (var/obj/structure/well_fitting/F in loc)
+	for (var/obj/structure/well_fitting/F in storey_contents(loc, src))
 		if (F != retained)
 			qdel(F)
 	. = ..()
@@ -1086,12 +1086,12 @@
 
 /// Returns the well this fitting is on, or null.
 /obj/structure/well_fitting/proc/well()
-	return locate(/obj/structure/sink/well) in loc
+	return storey_locate(/obj/structure/sink/well, loc, src)
 
 // A newer fitting takes the place of the one on the well.
 /obj/structure/well_fitting/on_runtime_spawn()
 	..()
-	for (var/obj/structure/well_fitting/F in loc)
+	for (var/obj/structure/well_fitting/F in storey_contents(loc, src))
 		if (F != src)
 			qdel(F)
 

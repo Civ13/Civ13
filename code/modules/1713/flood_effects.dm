@@ -39,7 +39,7 @@
 /// Returns the movement delay that standing water adds on floor F.
 /proc/standing_water_delay(turf/floor/F)
 	. = 0
-	for (var/obj/effect/flooding/FLD in F)
+	for (var/obj/effect/flooding/FLD in F) // any storey: the storey is checked below
 		if (FLD.storey_fitting)
 			continue
 		switch (FLD.flood_level)
@@ -187,7 +187,7 @@ var/global/flood_items_revision = -1
 	fish_flood_stranding(T, band) // fishing_grounds.dm
 	var/ground_sheltered = FALSE
 	if (band < FLOOD_BAND_WAIST)
-		for (var/obj/structure/table/table in T)
+		for (var/obj/structure/table/table in T) // any storey: the storey is checked below
 			if (!QDELETED(table) && !storey_of(table))
 				ground_sheltered = TRUE
 				break

@@ -315,7 +315,7 @@ var/global/list/rock_faces_loaded = null
 	// No face bit: no face, without walking the tile (storey_rock_index.dm).
 	if (!rock_face_here(T, storey))
 		return null
-	for (var/obj/structure/rock_face/F in T)
+	for (var/obj/structure/rock_face/F in T) // any storey: the storey is checked below
 		if (!QDELETED(F) && F.storey_fitting == storey)
 			return F
 	return null
@@ -629,7 +629,7 @@ var/global/list/rock_faces_loaded = null
 		return "Face the way the steps should go down."
 	if (storey_tunnel_at(here))
 		return "A tunnel goes down here. Fill it in first."
-	for (var/obj/structure/loft_stairs/S in here)
+	for (var/obj/structure/loft_stairs/S in here) // any storey: the storey is checked below
 		if (S.from_storey == from || S.storey == from)
 			return "There are already steps here."
 	if (loft_at(ahead, from - 1))

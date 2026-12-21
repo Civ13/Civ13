@@ -296,7 +296,7 @@
 	var/turf/T = get_turf(user)
 	if (!istype(user) || !T)
 		return
-	if (locate(/obj/structure/tripwire_alarm) in T)
+	if (storey_locate(/obj/structure/tripwire_alarm, T, src))
 		to_chat(user, SPAN_WARNING("There is already a tripwire here."))
 		return
 	if (!do_after(user, 30, T))

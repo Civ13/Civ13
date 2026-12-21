@@ -527,7 +527,7 @@
 /proc/storey_murder_hole_at(turf/T, storey)
 	if (!T || !storey)
 		return null
-	for (var/obj/structure/murder_hole/M in T)
+	for (var/obj/structure/murder_hole/M in T) // any storey: the storey is checked below
 		if (!QDELETED(M) && M.storey_fitting == storey)
 			return M
 	return null

@@ -171,7 +171,7 @@ default behaviour is:
 				if (!AM.anchored && !own_rope)
 					var/t = get_dir(src, AM)
 					if (istype(AM, /obj/structure/window))
-						for (var/obj/structure/window/win in get_step(AM,t))
+						for (var/obj/structure/window/win in storey_contents(get_step(AM,t), src))
 							now_pushing = FALSE
 							return
 					step(AM, t)
@@ -240,7 +240,7 @@ default behaviour is:
 	var/turf/T = get_turf(swapper)
 	if (T.density)
 		return TRUE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents(T, swapper))
 		if (A == swapper)
 			continue
 		if (!A.CanPass(swapee, T, TRUE))
@@ -787,7 +787,7 @@ default behaviour is:
 						if (istype(pulling, /obj/structure/window))
 							var/obj/structure/window/W = pulling
 							if (W.is_full_window())
-								for (var/obj/structure/window/win in get_step(pulling,get_dir(pulling.loc, T)))
+								for (var/obj/structure/window/win in storey_contents(get_step(pulling,get_dir(pulling.loc, T)), src))
 									stop_pulling()
 					if (pulling)
 						step(pulling, get_dir(pulling.loc, T))

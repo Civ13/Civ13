@@ -89,7 +89,7 @@
 		if (L.blocks || istype(L, /obj/structure/loft/sea_water) || istype(L, /obj/structure/loft/built/roof_top))
 			return STOREY_LIFT_BLOCKED
 		floor = TRUE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: the storey is checked below
 		if (O != src && !QDELETED(O) && O.density && storey_of(O) == s && !istype(O, /obj/structure/loft))
 			return STOREY_LIFT_BLOCKED
 	if (!s || floor)
@@ -216,7 +216,7 @@
 		to_chat(user, SPAN_WARNING(refusal))
 		storey_glide_settle(0)
 		return FALSE
-	for (var/mob/living/M in loc)
+	for (var/mob/living/M in loc) // any storey: the storey is checked below
 		if (!(M in carried) && storey_of(M) == s)
 			to_chat(user, SPAN_WARNING("[M] is standing in the way at the [storey_lift_stop_name(s)]."))
 			storey_glide_settle(0)
@@ -329,7 +329,7 @@
 		return FALSE
 	if (P.hand_wound(P.best_drive()))
 		user.visible_message(SPAN_NOTICE("[user] rings \the [src]."), SPAN_NOTICE("You ring \the [src]. Whoever rides the lift must wind it here."))
-		for (var/mob/living/M in get_turf(P))
+		for (var/mob/living/M in get_turf(P)) // any storey: the storey is checked below
 			if (storey_same_actual_floor(P, M))
 				to_chat(M, SPAN_NOTICE("You hear the lift bell ring at the [storey_lift_stop_name(s)]."))
 		return TRUE

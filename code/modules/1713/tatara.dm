@@ -544,7 +544,7 @@ var/global/list/kanna_channel_stock = list()
 	I = H.get_active_hand()
 	if (is_hardening_clay(I))
 		return I
-	for (var/obj/item/O in get_turf(src))
+	for (var/obj/item/O in storey_contents(get_turf(src), src))
 		if (is_hardening_clay(O))
 			return O
 	return null

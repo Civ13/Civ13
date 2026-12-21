@@ -163,7 +163,7 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return null
-	for (var/obj/item/stack/S in T)
+	for (var/obj/item/stack/S in storey_contents(T, src))
 		if (filter_type && !istype(S, filter_type))
 			continue
 		if (factory_movable_item(S))

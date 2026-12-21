@@ -83,7 +83,7 @@ var/global/hvac_generation = 0
 /proc/hvac_duct_at(turf/T, storey = 0)
 	if (!T)
 		return null
-	for (var/obj/structure/hvac_duct/D in T)
+	for (var/obj/structure/hvac_duct/D in T) // any storey: the storey is checked below
 		if (!QDELETED(D) && D.storey_fitting == storey)
 			return D
 	return null
@@ -92,7 +92,7 @@ var/global/hvac_generation = 0
 /proc/hvac_vent_at(turf/T, storey = 0)
 	if (!T)
 		return null
-	for (var/obj/structure/hvac_vent/V in T)
+	for (var/obj/structure/hvac_vent/V in T) // any storey: the storey is checked below
 		if (!QDELETED(V) && V.storey_fitting == storey)
 			return V
 	return null
@@ -182,7 +182,7 @@ var/global/hvac_generation = 0
 		return L && L.blocks
 	if (T.density)
 		return TRUE
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: the storey is checked below
 		if (S.density && !S.storey_fitting && S.anchored && S.opacity)
 			return TRUE
 	return FALSE
@@ -597,7 +597,7 @@ var/global/hvac_generation = 0
 		to_chat(H, SPAN_WARNING("Something on the floor blocks \the [src]."))
 		return FALSE
 	if (!storey_fitting)
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in T) // any storey: the storey is checked below
 			var/obj/O = isobj(AM) ? AM : null
 			if (AM.density && !(O && O.storey_fitting) && AM != H && !istype(AM, /obj/structure/hvac_unit))
 				to_chat(H, SPAN_WARNING("\The [AM] blocks \the [src]."))

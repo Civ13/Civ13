@@ -1088,7 +1088,7 @@ var/global/train_step_plain = FALSE
 					continue
 				if (T.density)
 					return T
-				for (var/atom/movable/AM in T)
+				for (var/atom/movable/AM in T) // any storey: the storey is checked below
 					if (!storey_same_actual_floor(car, AM))
 						continue
 					if (istype(AM, /obj/structure/trains) || istype(AM, /obj/structure/train_part))

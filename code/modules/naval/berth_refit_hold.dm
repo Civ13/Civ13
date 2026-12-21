@@ -60,7 +60,7 @@
 	if (W[1] == "ladder")
 		if (!below_deck_at(T))
 			return "Floor her hold at [T.x],[T.y] before the ladder down to it is fitted."
-		if ((locate(/obj/structure/multiz) in T) || (locate(/obj/structure/loft_stairs) in T))
+		if ((locate(/obj/structure/multiz) in T) || (locate(/obj/structure/loft_stairs) in T)) // any storey: one climb per tile, deck or hold
 			return "Something already climbs from her deck at [T.x],[T.y]."
 		return null
 	if (!tile_floor_cover(T))

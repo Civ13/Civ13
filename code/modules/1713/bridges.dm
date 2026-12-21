@@ -81,13 +81,13 @@
 			return "Take \the [C] off the deck first."
 	if (rail_at(T))
 		return "Take the railway track off the deck first."
-	if (locate(/obj/structure/rail_bed) in T)
+	if (locate(/obj/structure/rail_bed) in T) // any storey: the bridge deck spans the whole tile
 		return "Take the railway sleepers off the deck first."
-	if ((locate(/obj/structure/vehicleparts) in T) || (locate(/obj/structure/vehicle) in T))
+	if ((locate(/obj/structure/vehicleparts) in T) || (locate(/obj/structure/vehicle) in T)) // any storey: the bridge deck spans the whole tile
 		return "Move the vehicle off the deck first."
-	if (locate(/obj/structure/oilwell/offshore) in T)
+	if (locate(/obj/structure/oilwell/offshore) in T) // any storey: the bridge deck spans the whole tile
 		return "Take the offshore drilling rig off the deck first."
-	if (locate(/mob/living) in T)
+	if (locate(/mob/living) in T) // any storey: the bridge deck spans the whole tile
 		return "Nobody can stand on the deck while it comes apart."
 	return null
 
@@ -96,7 +96,7 @@
 	var/turf/T = get_turf(src)
 	. = ..()
 	if (istype(T, /turf/floor/beach/water) && !bridge_deck_at_except(T, src))
-		for (var/obj/structure/O in T)
+		for (var/obj/structure/O in T) // any storey: the bridge deck spans the whole tile
 			if (istype(O, /obj/structure/rails) || istype(O, /obj/structure/rail_bed))
 				O.visible_message(SPAN_DANGER("\The [O] falls into the water!"))
 				qdel(O)
@@ -186,13 +186,13 @@
 		return "Bridge spans go over water. Lay an ordinary floor or road on dry land."
 	if (locate(/obj/covers) in T)
 		return "Something already covers that water."
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in T) // any storey: the bridge deck spans the whole tile
 		if (AM.density || istype(AM, /obj/structure/vehicleparts) || istype(AM, /obj/structure/vehicle))
 			return "\The [AM] is in the way."
 	var/turf/footing = get_turf(user)
 	if (istype(footing, /turf/floor/beach/water/deep) && !footing.iscovered())
 		return "You need firm footing: stand on the shore, in the shallows or on the bridge."
-	if (istype(footing, /turf/floor/beach/water) && locate(/obj/structure/vehicle) in footing)
+	if (istype(footing, /turf/floor/beach/water) && locate(/obj/structure/vehicle) in footing) // any storey: the bridge deck spans the whole tile
 		return "You need firm footing: stand on the shore, in the shallows or on the bridge."
 	return null
 

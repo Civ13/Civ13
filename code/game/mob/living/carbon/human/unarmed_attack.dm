@@ -84,7 +84,7 @@ var/global/list/sparring_attack_cache = list()
 						else
 							target.adjustBruteLoss(rand(10,15))
 						playsound(get_turf(target), 'sound/effects/gore/fallsmash.ogg', 100)
-						for (var/obj/structure/window/W in T)
+						for (var/obj/structure/window/W in storey_contents(T, target))
 							W.shatter()
 					if (prob(50))
 						target.set_dir(reverse_dir[target.dir])
