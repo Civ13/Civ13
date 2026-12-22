@@ -104,6 +104,7 @@
 	solids = list()
 	settled = list()
 	lights = list()
+	carried_light = list()
 	raised_for = null
 
 /// Returns the colour of the light on turf T now, white where nothing shades it.
@@ -213,7 +214,8 @@
 	var/sky = "[time_of_day]"
 	if (daylight_on_client())
 		sky += json_encode(sun_daylight_tint())
-	var/list/changed = list()
+	var/list/changed = carried_light
+	carried_light = list()
 	// Every tile afresh when the daylight changes, and now and then for what else lets it in; between, those whose own light has.
 	var/afresh = sky != lights_sky || !(looks % 20)
 	lights_sky = sky

@@ -10,11 +10,12 @@
 //
 // The helm steers along each leg in turn with the same rudder as a
 // Ctrl+clicked spot, and brings her back onto the line when a current or a
-// swell has set her off it. Her speed stays what the helm rang, but a built
-// hull eases to slow ahead for the last few tiles and stops at the end, or
-// anchors there when asked. If she makes no headway for a while the passage
+// swell has set her off it. Her speed stays what the helm rang, but she
+// eases to slow ahead for the last few tiles and stops at the end, or
+// anchors there when asked (a frame ship under sail always anchors). If she makes no headway for a while the passage
 // is plotted again from where she lies; a hull that can go astern
-// (hull_astern.dm) backs off first. A rudder order, a compass heading, a turn
+// (hull_astern.dm) backs off first. She puts her rudder over early
+// enough before a turning point to come round onto the next leg. A rudder order, a compass heading, a turn
 // key or another spot takes the helm back.
 //
 // On the CHART page of the helm displays (hull_mfd.dm) a crew lays a line
@@ -35,6 +36,7 @@
 #define SEA_PASSAGE_AHEAD 6      // Tiles further along the line that the helm steers for.
 #define SEA_PASSAGE_ON_IT 0.75   // Tiles off the line that still count as on it.
 #define SEA_PASSAGE_PASSED 4     // Tiles off a turning point that still count once she has run past it.
+#define SEA_PASSAGE_SHARPEST 130 // Degrees: a sharper turn is begun no earlier than this one.
 #define SEA_PASSAGE_EASE 8       // Tiles from the end where a built hull eases to slow ahead.
 
 /datum/sea_passage
@@ -327,13 +329,16 @@
 		return null
 	if (world.time < backing_until)
 		return points[1]
+	// Coming in along leading marks she is watched against the line (harbour_approach.dm).
+	if (channel && !channel_watch(from))
+		return null
 	if (craft && craft.astern && backing_until)
 		backing_until = 0
 		craft.astern = FALSE
 		craft.set_speed(VESSEL_SPEED_SLOW)
 	var/turf/T = points[1]
 	var/dist = get_dist(from, T)
-	if (dist <= SEA_PASSAGE_ARRIVED || (dist <= SEA_PASSAGE_PASSED && run_past(from)))
+	if (dist <= SEA_PASSAGE_ARRIVED || (dist <= SEA_PASSAGE_PASSED && run_past(from)) || wheel_over(from))
 		if (length(goal_points) && goal_points[1] == T)
 			goal_points.Cut(1, 2)
 			goals.Cut(1, 2)
@@ -347,11 +352,9 @@
 			return null
 		T = points[1]
 		dist = get_dist(from, T)
-	// A built hull comes up on the end at slow ahead. Rung faster again, she stays so.
-	if (craft && !eased && points.len == 1 && dist <= SEA_PASSAGE_EASE)
-		eased = TRUE
-		if (craft.speed > VESSEL_SPEED_SLOW)
-			craft.set_speed(VESSEL_SPEED_SLOW)
+	// She comes up on the end at slow ahead (harbour_approach.dm). Rung faster again, she stays so.
+	if (!eased && points.len == 1 && dist <= SEA_PASSAGE_EASE)
+		ease()
 	if (isnull(best) || dist < best)
 		best = dist
 		best_at = world.time
@@ -361,16 +364,30 @@
 	aim()
 	return T
 
-/// She is at the end: a built hull stops, and anchors when asked; a frame ship's helmsman takes her on.
+/// She is at the end: she stops, and anchors when asked. In from a channel, a hull makes for a berth that takes her, if one is close.
 /datum/sea_passage/proc/arrive()
 	var/datum/craft/C = craft
-	var/anchor = anchor_at_end
-	finish(SPAN_NOTICE("She comes up on the end of the passage[C && anchor ? " and drops anchor" : ""]."))
-	if (!C)
-		return
-	C.set_speed(VESSEL_SPEED_STOP)
-	if (anchor)
+	var/obj/structure/vehicleparts/axis/ship/S = frame_ship
+	var/way_in = channel
+	var/anchor = anchor_at_end || (S && !S.engine)
+	var/place = way_in ? "She is in by [way_in]" : "She comes up on the end of the passage"
+	if (C && way_in)
+		finish(null)
+		C.set_speed(VESSEL_SPEED_STOP)
+		var/obj/structure/berth/quay/Q = channel_berth(C)
+		if (Q)
+			C.crew_message(SPAN_NOTICE("[place] and makes for [Q.berth_name()]."))
+			return
+		C.crew_message(SPAN_NOTICE("[place] and drops anchor."))
 		C.set_anchor(TRUE)
+		return
+	finish(SPAN_NOTICE("[place][anchor ? " and drops anchor" : ""]."))
+	if (C)
+		C.set_speed(VESSEL_SPEED_STOP)
+		if (anchor)
+			C.set_anchor(TRUE)
+	else if (S)
+		S.passage_stop(anchor)
 
 /// Returns list(tiles along the leg, tiles off it, starboard positive, the leg's length, its bearing) for the place x, y, or null when she sails no leg.
 /datum/sea_passage/proc/leg_place(x, y)
@@ -381,6 +398,37 @@
 	var/rx = x - leg_from.x
 	var/ry = y - leg_from.y
 	return list(rx * sin(bearing) + ry * cos(bearing), rx * cos(bearing) - ry * sin(bearing), sqrt((next.x - leg_from.x) ** 2 + (next.y - leg_from.y) ** 2), bearing)
+
+/// Returns list(her pace in tiles a second, how fast her bow swings hard over in degrees a second), or null when she is stopped.
+/datum/sea_passage/proc/way_on()
+	if (craft)
+		var/rate = craft.course_turn_rate(2)
+		return rate > 0 ? list(craft.course_pace_now(), rate) : null
+	if (frame_ship && frame_ship.moving && frame_ship.vehicle_m_delay > 0)
+		return list(10 / frame_ship.vehicle_m_delay, frame_ship.ship_turn_rate())
+	return null
+
+/// Returns TRUE when a vessel at from must put her rudder over now to come round onto the next leg instead of running past it.
+/datum/sea_passage/proc/wheel_over(turf/from)
+	if (length(points) < 2 || !leg_from)
+		return FALSE
+	var/turf/T = points[1]
+	var/turf/next = points[2]
+	var/bearing = steer_spot_bearing(T, next)
+	var/turn = min(abs(orbit_heading_delta(steer_spot_bearing(from, T), bearing)), SEA_PASSAGE_SHARPEST)
+	if (turn < 20)
+		return FALSE
+	var/list/way = way_on()
+	if (!way)
+		return FALSE
+	var/length = sqrt((next.x - T.x) ** 2 + (next.y - T.y) ** 2)
+	// The radius of her turning circle, and how far from the corner a circle that touches both legs leaves the first.
+	var/lead = min(way[1] * 57.3 / way[2] * tan(turn / 2), length / 2)
+	if (sqrt((T.x - from.x) ** 2 + (T.y - from.y) ** 2) > lead)
+		return FALSE
+	// Only where the corner she cuts is clear water.
+	var/turf/onto = locate(round(T.x + lead * sin(bearing), 1), round(T.y + lead * cos(bearing), 1), T.z)
+	return onto && line_fits(from, onto, list())
 
 /// Returns TRUE when from lies beyond the end of the leg she sails.
 /datum/sea_passage/proc/run_past(turf/from)
@@ -595,3 +643,4 @@
 #undef SEA_PASSAGE_ON_IT
 #undef SEA_PASSAGE_PASSED
 #undef SEA_PASSAGE_EASE
+#undef SEA_PASSAGE_SHARPEST

@@ -155,6 +155,11 @@ class CraftGuardTest(unittest.TestCase):
                       '\t\t\tif (ship_craft)\n\t\t\t\tship_craft.align(build_override_supply)', supplier)
         self.assertLess(supplier.index('ship_craft.align(build_override_supply)'), supplier.index('qdel(O)'))
 
+    def test_a_pixel_roll_takes_along_what_turned_views_keep_by_tile(self):
+        frame = (ROOT / 'code/modules/craft/vehicle_offset_frame.dm').read_text()
+        step = frame.split('/obj/structure/vehicleparts/axis/glide_step(list/moved)', 1)[1].split('\n\n', 1)[0]
+        self.assertLess(step.index('free_view_carried_things(moved)'), step.index('return'))
+
     def test_projection_wraps_both_signs_and_rejects_a_walk(self):
         offsets = (ROOT / 'code/modules/craft/vehicle_offset.dm').read_text()
         self.assertIn('A.x + round((A.step_x - ox + VEHICLE_OFFSET_HALF) / VEHICLE_OFFSET_TILE)', offsets)
