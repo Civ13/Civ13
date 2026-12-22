@@ -99,7 +99,9 @@ are retired; do not use them.
 
 1. Install the pinned compiler. On Windows install BYOND 516.1693; on Linux or a
    cloud session run `bash scripts/cloud_byond_setup.sh`.
-2. Compile: `compile.bat` or `dm.exe civ13.dme` on Windows,
+2. Fetch the shared core: `git submodule update --init`. Run it again after a pull
+   that changes `core`. `compile.bat` only fetches it the first time.
+3. Compile: `compile.bat` or `dm.exe civ13.dme` on Windows,
    `DreamMaker -max_errors 0 civ13.dme` on Linux.
    The Dream Maker IDE re-sorts `civ13.dme` alphabetically when it saves (for
    example after you tick or untick a file). The game still compiles that way,
@@ -107,11 +109,19 @@ are retired; do not use them.
    with `git checkout civ13.dme` before you commit, and add new `#include`
    lines by hand. Put a define that other files use in `code/__defines/`;
    `tests/dme_order` checks this for both orders.
-3. Run the focused tests for the area you changed (under `tests/`, each with its
+4. Run the focused tests for the area you changed (under `tests/`, each with its
    own README or runner).
-4. Before pushing, run `python3 scripts/agent_preflight.py all --write`. It finds
+5. Before pushing, run `python3 scripts/agent_preflight.py all --write`. It finds
    tests pinned to the files you touched, regenerates the crafting atlas and
    recipe audit index, runs the lint ratchets and every offline CI suite.
+
+### The shared core
+
+`core/` is [Civ13 core](https://github.com/valzargaming/civ13-core), the engine layer
+Civ13 shares with other games, as a Git submodule. It holds datums, signals, callbacks,
+saved references, repositories, the storey helpers and Markdown. Civ13 answers its
+questions in `code/datums/core_hooks_civ13.dm`. Fix core code in that repository, then
+move the submodule here to the merged commit.
 
 CI selection and the offline baseline are described in
 [docs/ci-selection.md](docs/ci-selection.md). Lint uses SpacemanDMM `dreamchecker`

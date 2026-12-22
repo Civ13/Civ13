@@ -1438,7 +1438,10 @@ var/global/list/loft_treads = null
 		// On the boards, under anything left up there.
 		D.layer = LOFT_FLOOR_LAYER + 0.05
 
-/proc/storey_of(atom/A)
+// The core's storey_of() (core/datums/places.dm) asks this through core_hooks(), about whatever
+// stands on the tile: a held or stored thing is on its holder's storey.
+/// Returns the storey A, which stands on a tile, is on.
+/proc/civ_storey_of(atom/A)
 	// Aboard an aircraft in the sky (aircraft_surface_flight.dm).
 	if (ismovable(A))
 		var/atom/movable/AM = A
@@ -1520,18 +1523,8 @@ var/global/list/loft_treads = null
 
 // The storey-aware half of in_range() and Adjacent(): TRUE when A and B are
 // on different storeys of one tile area. Stairs belong to both ends; a turf
-// is the ground of every storey (building there checks its own rules). Free
-// while the world has no loft pieces at all.
-/// Returns TRUE when A and B stand on different storeys, so neither can reach the other.
-/proc/storey_out_of_reach(atom/A, atom/B)
-	if ((!length(loft_pieces) && !aloft_any()) || A == B || !isatom(A) || !isatom(B) || isturf(A) || isturf(B) || isarea(A) || isarea(B))
-		return FALSE
-	if (istype(A, /obj/structure/loft_stairs) || istype(B, /obj/structure/loft_stairs))
-		return FALSE
-	// A trapdoor over stairs is in reach of whoever stands on them (storey_trapdoors.dm).
-	if (storey_trapdoor_reach(A, B) || storey_trapdoor_reach(B, A))
-		return FALSE
-	return storey_of(A) != storey_of(B)
+// is the ground of every storey (building there checks its own rules).
+// storey_out_of_reach() is the core's (core/datums/places.dm).
 
 // Storey connectors: the storey equivalents of the z-level primitives
 // (HasAbove/HasBelow with open_space, z stairs and ladders, helpers.dm and
@@ -1539,52 +1532,20 @@ var/global/list/loft_treads = null
 // let anything through; a floor is a floor. Between storeys the floor of the
 // upper storey is the barrier: a loft piece of storey s+1 for s >= 0, the
 // crawlspace piece itself (its floorboards) for s < 0. A tile with no such
-// piece is open loft floor, the storey's open_space. Every helper is free
-// while the world has no loft pieces.
-
-/// Returns TRUE when nothing separates storey from storey + 1 on T (no boards, wall or crawlspace boards): the storey HasAbove with open space.
-/proc/storey_open_above(turf/T, storey = 0)
-	if (!length(loft_pieces))
-		return TRUE
-	if (!T)
-		return FALSE
-	// The barrier between storey and the one above it.
-	var/barrier = storey >= 0 ? storey + 1 : storey
-	for (var/obj/structure/loft/L in T)
-		if (!QDELETED(L) && L.storey == barrier)
-			return FALSE
-	return TRUE
-
-/// Returns TRUE when nothing separates storey from storey - 1 on T: the storey HasBelow with open space.
-/proc/storey_open_below(turf/T, storey = 0)
-	return storey_open_above(T, storey - 1)
-
-/// Returns TRUE when every floor between storeys low and high is open on T.
-/proc/storey_column_open(turf/T, low, high)
-	for (var/s = low to high - 1)
-		if (!storey_open_above(T, s))
-			return FALSE
-	return TRUE
+// piece is open loft floor, the storey's open_space. storey_open_above(),
+// storey_open_below() and storey_column_open() are the core's; it asks which
+// floors there are through core_hooks() (code/datums/core_hooks_civ13.dm).
 
 /// Returns TRUE when A and B are connected like adjacent z-levels: the same storey, either is loft stairs (they belong to both ends), or the floors between their storeys are open where A or B stands. Turfs are the ground of every storey. Range is left to the caller.
 /proc/storey_connected(atom/A, atom/B)
-	if (!length(loft_pieces) || A == B || !isatom(A) || !isatom(B) || isarea(A) || isarea(B) || isturf(A) || isturf(B))
+	if (!length(loft_pieces))
 		return TRUE
-	if (istype(A, /obj/structure/loft_stairs) || istype(B, /obj/structure/loft_stairs))
-		return TRUE
-	var/sa = storey_of(A)
-	var/sb = storey_of(B)
-	if (sa == sb)
-		return TRUE
-	var/low = min(sa, sb)
-	var/high = max(sa, sb)
+	// Like range, z-levels are left to the caller: a ghost that hears every level hears this one's ground storey plainly.
 	var/turf/TA = get_turf(A)
 	var/turf/TB = get_turf(B)
-	if (TA && storey_column_open(TA, low, high))
-		return TRUE
-	if (TB && TB != TA && storey_column_open(TB, low, high))
-		return TRUE
-	return FALSE
+	if (!TA || !TB || TA.z != TB.z)
+		return storey_of(A) == storey_of(B)
+	return places_connected(A, B)
 
 /// Returns TRUE when a storey floor stands between A and B with no connector: the inverse of storey_connected, for effect checks.
 /proc/storey_blocks(atom/A, atom/B)

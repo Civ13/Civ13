@@ -8,10 +8,13 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from source_export import populated_submodules
 WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/storey_reach_slice3']
 
 
@@ -49,7 +52,7 @@ def main():
     work = Path(tempfile.mkdtemp(prefix='civ13-sr3-'))
     try:
         src = args.source.resolve() if args.source else ROOT
-        for w in WANTED:
+        for w in [*WANTED, *populated_submodules(src)]:
             p = (ROOT if w.startswith('tests') else src) / w
             if p.is_dir():
                 shutil.copytree(p, work / w)

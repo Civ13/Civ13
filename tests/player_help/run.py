@@ -78,12 +78,6 @@ var/datum/probe_activity/player_activity = new
     parent_type = /mob/probe_client
 /proc/IsGuestKey(key)
     return findtext(key, "guest") == 1
-/proc/trim(text)
-    while (length(text) && copytext(text, 1, 2) == " ")
-        text = copytext(text, 2)
-    while (length(text) && copytext(text, length(text)) == " ")
-        text = copytext(text, 1, length(text))
-    return text
 /area
     var/location = AREA_OUTSIDE
     var/weather = WEATHER_WET
@@ -461,6 +455,8 @@ def main():
         temp = Path(directory)
         (temp / 'spool').mkdir()
         production = (ROOT / 'code/game/mob/player_help.dm').read_text(encoding='utf-8')
+        # The shared core's answer renderer and text helpers.
+        core = '\n'.join((ROOT / 'core/core/datums' / name).read_text(encoding='utf-8') for name in ('markdown.dm', 'text.dm'))
         (temp / 'render-cases.json').write_bytes((ROOT / 'tests/player_help/render-cases.json').read_bytes())
         if production.count('/client/verb/ask_player_help()') != 1 or '/mob/verb/ask_player_help()' in production:
             raise SystemExit('Help must have one client-owned verb, matching Adminhelp ownership')
@@ -491,15 +487,15 @@ def main():
         elif args.negative_control == 'player-context':
             production = production.replace('round(100 * H.health / max(1, H.maxHealth))', '100')
         elif args.negative_control == 'escaping':
-            target = '/datum/player_help_service/proc/markdown_text(value)\n\treturn html_encode(value)'
-            if production.count(target) != 1:
+            target = '/datum/markdown/proc/escape(value)\n\treturn html_encode(value)'
+            if core.count(target) != 1:
                 raise SystemExit('Escaping control target changed')
-            production = production.replace(target, '/datum/player_help_service/proc/markdown_text(value)\n\treturn value')
+            core = core.replace(target, '/datum/markdown/proc/escape(value)\n\treturn value')
         elif args.negative_control == 'heartbeat':
             production = production.replace('return heartbeat_confirmed && world.time - heartbeat_time < 100', 'return TRUE')
         elif args.negative_control == 'identity':
             production = production.replace('islist(response) && response["id"] == id', 'islist(response)')
-        (temp / 'production.dm').write_text(production, encoding='utf-8')
+        (temp / 'production.dm').write_text(core + '\n' + production, encoding='utf-8')
         conversation_probe = (ROOT / 'tests/player_help/conversation_probe.dm').read_text(encoding='utf-8')
         injury_probe = (ROOT / 'tests/player_help/injury_probe.dm').read_text(encoding='utf-8')
         probe = PROBE.replace('    world.log << "RESULT: [failures]"', conversation_probe + '\n' + injury_probe + '\n    world.log << "RESULT: [failures]"')
@@ -508,6 +504,7 @@ def main():
             (temp / 'prepared.json').write_text(json.dumps({
                 'control': args.negative_control,
                 'production_sha256': hashlib.sha256((ROOT / 'code/game/mob/player_help.dm').read_bytes()).hexdigest(),
+                'core_sha256': hashlib.sha256((ROOT / 'core/core/datums/markdown.dm').read_bytes()).hexdigest(),
                 'files': {name: hashlib.sha256((temp / name).read_bytes()).hexdigest()
                           for name in ('production.dm', 'probe.dme', 'render-cases.json')},
                 'no_processes_launched': True,

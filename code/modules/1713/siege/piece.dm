@@ -237,9 +237,13 @@
 	else
 		interact(attacker)
 
+/// Returns TRUE when this piece can be loaded with I.
+/obj/structure/cannon/proc/accepts_round(obj/item/I)
+	return istype(I, ammotype)
+
 /obj/structure/cannon/attackby(obj/item/W as obj, mob/M as mob)
 	if (!broken)
-		if (istype(W, ammotype))
+		if (accepts_round(W))
 			if (loaded.len >= max_loaded)
 				to_chat(M, SPAN_WARNING("There's already a [loaded[1]] loaded."))
 				return
@@ -386,9 +390,10 @@
 		if (!loaded.len)
 			if (!autoloader)
 				var/obj/item/cannon_ball/M = user.get_active_hand()
-				if (istype(M, ammotype))
+				if (accepts_round(M))
 					var/obj/item/cannon_ball/shell/tank/TS = M
-					if (caliber != TS.caliber && caliber != null && caliber != 0)
+					// A hand grenade in a Type 89 has no calibre to check.
+					if (istype(M, /obj/item/cannon_ball) && caliber != TS.caliber && caliber != null && caliber != 0)
 						to_chat(user, SPAN_WARNING("\The [TS] is of the wrong caliber! You need [caliber] mm shells for this cannon."))
 						return
 					// load first and only slot
@@ -404,7 +409,9 @@
 					if (do_after(user, loadtime, src, can_move = TRUE))
 						if (user && (locate(user) in range(1,src)))
 							if (loaded.len >= max_loaded)
-								to_chat(M, SPAN_WARNING("There's already a [loaded[1]] loaded."))
+								to_chat(user, SPAN_WARNING("There's already a [loaded[1]] loaded."))
+								return
+							if (M.loc != user || !accepts_round(M))
 								return
 							user.remove_from_mob(M)
 							M.loc = src
@@ -1340,7 +1347,9 @@
 				explosion = FALSE
 				reagent_payload = fired_shell.reagent_payload
 
-			if (fired_shell.atype == "INCENDIARY")
+			// A hand grenade (Type 89 mortar) goes off as itself where it lands.
+			var/grenade_type = istype(fired_shell, /obj/item/weapon/grenade) ? fired_shell.type : null
+			if (!grenade_type && fired_shell.atype == "INCENDIARY")
 				explosion = FALSE
 				incendiary = TRUE
 
@@ -1394,7 +1403,10 @@
 					playsound(target, "artillery_in", 280, FALSE, 8)
 					spawn (10)
 						if (explosion)
-							if (istype(fired_shell, /obj/item/cannon_ball/mortar_shell))
+							if (grenade_type)
+								var/obj/item/weapon/grenade/G = new grenade_type(target)
+								G.prime()
+							else if (istype(fired_shell, /obj/item/cannon_ball/mortar_shell))
 								if (locate(/obj/structure/vehicleparts/frame) in target)
 									for (var/obj/structure/vehicleparts/frame/F in range(1,target))
 										if (F.axis)

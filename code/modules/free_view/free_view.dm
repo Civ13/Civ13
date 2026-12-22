@@ -816,6 +816,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	centre = "middle"
 	tell = FALSE
 	var/list/edges = null // the four covers round the player's own view
+	var/edge_plane = HUD_PLANE // the plane those are on
 	var/covered_view = null // the wider view they were placed for
 	var/obj/screen/free_view_edge/ahead = null // owned: holds pictures the client will need, under one of the covers.
 
@@ -889,7 +890,9 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	if (!edges)
 		edges = list()
 		for (var/k = 1 to 4)
-			edges += new /obj/screen/free_view_edge
+			var/obj/screen/free_view_edge/E = new
+			E.plane = edge_plane
+			edges += E
 	// Stretched out from the middle by their transforms: laid out by screen_loc they reached the client before the wider
 	// view did, and it drew the whole map off to one side until that came.
 	for (var/k = 1 to 4)

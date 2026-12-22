@@ -1,0 +1,57 @@
+---
+name: civ13-shared-core
+description: Work with the shared core submodule (core/, the civ13-core repository) - filling it, telling core code from game code, changing the core, moving its pin here, answering its hooks, and copying source for a test. Use when a file under core/ is involved, a build says core_base.dme is missing, or a fix belongs in datums, signals, callbacks, saved references, repositories, storey helpers or Markdown.
+---
+
+# Shared core
+
+`core/` is a Git submodule: the civ13-core repository at one pinned commit.
+Civ13 includes only its base, `core/core_base.dme`: datum lifecycle, signals,
+callbacks, saved references, repositories, storey helpers, text and Markdown.
+The rest of the core (its own subsystems and services, in `core/core.dme`) is
+not part of Civ13 until its Civ13 counterpart is retired.
+
+## Fill it
+
+- After a clone, a pull that moves the pin, or `git worktree add`:
+  `git submodule update --init`. A missing `core_base.dme` means this step was
+  skipped.
+- `git status` showing `M core` that you did not intend means the pin moved in
+  your checkout: `git submodule update` puts it back. Never commit it.
+
+## Fix core code
+
+1. Decide where the fix belongs. Anything that names a Civ13 map, job, faction,
+   era or item is game code. If the core needs to know such a thing, it asks
+   through a proc on `/datum/core_hooks`; Civ13 answers in
+   `code/datums/core_hooks_civ13.dm`.
+2. Change and merge it in civ13-core first, by that repository's `AGENTS.md`
+   (its compile and smoke test). Never edit `core/` in place: a commit only you
+   have breaks every other checkout and every server.
+3. Move the pin here to a commit on civ13-core's `main`:
+
+   ```sh
+   git -C core fetch origin main
+   git -C core checkout <commit>
+   git add core
+   python3 scripts/agent_preflight.py generated --write
+   ```
+
+4. Compile, then run `agent_preflight.py all --write`. A moved pin selects every
+   offline suite in CI. Name the core commit and what it brings in the PR.
+
+## Traps
+
+- BYOND accepts a second `#define` of the same name without a warning, and the
+  later one wins. Before the core gains a define, search Civ13 for its name, and
+  the other way round.
+- `core_base.dme` is included above `// BEGIN_INCLUDE` in `civ13.dme`, so its
+  defines come first and the Dream Maker IDE leaves it alone. Keep it there.
+- Never override a core proc of the same type from a Civ13 file. Use a hook.
+- `git archive` and `git worktree add` leave `core/` empty. A runner that copies
+  the game uses `export_commit` from `scripts/source_export.py`; one that links
+  folders adds `populated_submodules(ROOT)` to its list. Read the list of
+  compiled files with `included_files` from `scripts/dme_sources.py`.
+- Servers fetch the core themselves when they update
+  (`scripts/gaia-host/source_modules.py`). CI jobs that hold a write token never
+  fetch it. See [Submodules](../../../docs/ci-selection.md#submodules).

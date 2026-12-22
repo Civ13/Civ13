@@ -2,7 +2,7 @@
 
 `code/modules/antagonists/` is the framework layer for round antagonists.
 Modelled on /tg/station's antag datums by way of Pocket Stronghold 13, but
-Civ13's own: roles and teams live in repositories (`code/datums/repository.dm`),
+Civ13's own: roles and teams live in repositories (`core/core/datums/repository.dm`),
 not global lists, and a round mode decides which roles it hands out.
 
 | Piece | What it does |

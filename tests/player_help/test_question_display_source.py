@@ -35,7 +35,7 @@ class QuestionDisplaySourceTests(unittest.TestCase):
         self.assertIn('Do not enter personal information', renderer)
         markup = text.split('/datum/player_help_service/proc/answer_markup(', 1)[1].split('/datum/player_help_service/proc/render_window(', 1)[0]
         self.assertIn('"<pre>[html_encode(answer)]</pre>"', markup)
-        self.assertIn('return markdown_answer(answer)', markup)
+        self.assertIn('return markdown_to_html(answer)', markup)
 
     def test_window_questions_revalidate_and_a_chosen_exchange_is_the_only_context(self):
         text = SOURCE.read_text(encoding='utf-8')

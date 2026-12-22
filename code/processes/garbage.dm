@@ -131,38 +131,27 @@ var/list/delayed_hard_garbage = list()
 /process/garbage/htmlProcess()
 	return ..() + "[garbage_collect ? "On" : "Off"], [destroyed.len] queued, [queue_high_water] peak, [oldest_queue_seconds()]s oldest, [enqueued] enqueued, [hard_references.len] forced owners, [pooled_count] pooled<br>Queue outcomes: [total_dels] legacy total, [soft_dels] absent/stale, [hard_dels] forced calls, [tick_dels] drained last run"
 
-/// Should be treated as a replacement for the 'del' keyword.
-/// Datums passed to this will be given a chance to clean up references to allow the GC to collect them.
-/proc/qdel(var/datum/A)
-	if (!A)
-		return
-	if (!istype(A))
-		warning("qdel() passed object of type [A.type]. qdel() can only handle /datum types.")
-		crash_with("qdel() passed object of type [A.type]. qdel() can only handle /datum types.")
-		del(A)
-		if (processes.garbage)
-			processes.garbage.total_dels++
-			processes.garbage.hard_dels++
-	if (A.gcDestroyed || A.gc_destroyed)
-		return
-	// Guard reentry without changing legacy cleanup checks inside Destroy.
-	A.gc_destroyed = GC_CURRENTLY_BEING_QDELETED
-	var/profile_type = "[A.type]"
-	var/profile_ref = "\ref[A]"
+// qdel() is the core's (core/datums/datum.dm). It reports here through code/datums/core_hooks_civ13.dm.
+
+/// Runs D's Destroy() for qdel() and records what it cost. Returns its hint.
+/proc/garbage_destroy(datum/D, force)
+	var/profile_type = "[D.type]"
+	var/profile_ref = "\ref[D]"
 	var/cleanup_started = world.timeofday
 	var/cleanup_tick = world.time
-	var/hint = A.Destroy()
-	if (processes.garbage)
-		processes.garbage.profile_cost(profile_type, FALSE, cleanup_started, cleanup_tick)
-	if (!A)
-		if (processes.garbage)
-			processes.garbage.triage_outcome("", locate(profile_ref) ? "direct_incomplete" : "direct_deleted", profile_type)
+	. = D.Destroy(force)
+	if (!processes.garbage)
 		return
-	if (hint == QDEL_HINT_LETMELIVE)
-		A.gc_destroyed = 0
-		if (processes.garbage)
-			processes.garbage.triage_outcome("", "let_live", profile_type)
-		return
+	processes.garbage.profile_cost(profile_type, FALSE, cleanup_started, cleanup_tick)
+	if (!D)
+		processes.garbage.triage_outcome("", locate(profile_ref) ? "direct_incomplete" : "direct_deleted", profile_type)
+	else if (. == QDEL_HINT_LETMELIVE && !force)
+		processes.garbage.triage_outcome("", "let_live", profile_type)
+
+/// Hides A, which qdel() has destroyed, and hands it to the collector, or deletes it at once when its hint asks for that.
+/proc/garbage_finish(datum/A, hint)
+	var/profile_type = "[A.type]"
+	var/profile_ref = "\ref[A]"
 	A.gc_destroyed = GC_QUEUED_FOR_QUEUING
 	// Pending callbacks must not retain or retire a reused target.
 	if (processes.callproc)

@@ -12,9 +12,10 @@ PINNED_BANNER = 'DM compiler version ' + PINNED_BYOND
 
 BASELINE = 'f556e39b93fc97f41020b2d8c5f2abed63fab497'
 SUITE = 'callback_ownership'
-SOURCE = 'code/datums/callback.dm'
+SOURCE = 'core/core/datums/callback.dm'
+BASELINE_SOURCE = 'code/datums/callback.dm'
 PATTERNS = []
-EXPECTED_FAILURES = set(['dynamic callback releases target', 'argumentless invocation cannot reuse stale target', 'async target is local before wait completes', 'overlapping async target remains local'])
+EXPECTED_FAILURES = set(['destroyed target is not called', 'destroyed target is not called later'])
 parser = argparse.ArgumentParser()
 parser.add_argument('--byond-bin', required=True, type=Path)
 parser.add_argument('--baseline', action='store_true')
@@ -23,7 +24,7 @@ args = parser.parse_args()
 repo = Path(__file__).resolve().parents[2]
 source = (repo / SOURCE).read_text()
 if args.baseline:
-    source = subprocess.run(['git', 'show', BASELINE + ':' + SOURCE], cwd=repo,
+    source = subprocess.run(['git', 'show', BASELINE + ':' + BASELINE_SOURCE], cwd=repo,
                             check=True, capture_output=True, text=True).stdout
 if PATTERNS:
     source = '\n'.join(re.search(pattern, source).group() for pattern in PATTERNS)

@@ -213,8 +213,9 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 		if (howl)
 			verb = "howls"
 		to_chat(M, speech_bubble)
-		// Through a floor the words come muffled (storey_hearing.dm).
-		if (storey_out_of_reach(M, src))
+		// Through a floor the words come muffled (storey_hearing.dm). A ghost that hears another level hears it plainly.
+		var/turf/ear = get_turf(M)
+		if (ear && ear.z == T?.z && storey_out_of_reach(M, src))
 			M.hear_say(storey_heard_words(M, src, message), verb, speaking, alt_name, italics, src, speech_sound, sound_vol, null, animal, original_message)
 		else
 			M.hear_say(message, verb, speaking, alt_name, italics, src, speech_sound, sound_vol, alt_message, animal, original_message)

@@ -14,9 +14,9 @@ alive. The goal is that every such field is a lazy field, a weak field, or marke
 | A turf | Leave it; turfs are found again by place |
 
 Reading a lazy field is plain `name`: it holds the object while it is loaded, and comes back on
-its own when the target loads. The macros live in `code/__defines/lazy_refs.dm`; the code is
-`code/datums/lazy_fields.dm` and `code/datums/lazy_ref.dm`. Both mirror the civ13-core files
-until Civ13 builds on the core submodule.
+its own when the target loads. They come from the shared core (the `core` submodule): the macros are in
+`core/core/__defines/core.dm`, the code in `core/core/datums/lazy_fields.dm` and
+`core/core/datums/lazy_ref.dm`.
 
 ## At save time
 
