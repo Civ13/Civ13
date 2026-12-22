@@ -153,6 +153,7 @@ var/global/list/divine_invocation_names = list(
 	arcane_rested()
 	taboo_rested() // taboo_thresholds.dm
 	pantheon_rested() // pantheon.dm
+	divine_dream() // divine_portents.dm
 
 /mob/living/human/proc/divine_focus()
 	var/obj/item/I = get_active_hand()
