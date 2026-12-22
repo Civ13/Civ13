@@ -388,6 +388,12 @@ class Run:
                 self.save(phase='waiting for the mainland to settle', waiting=str(deferred)[:200])
                 self.sleep(POLL_SECONDS)
 
+    @staticmethod
+    def left_stopped(host):
+        """Whether a person stopped this world (the host service starts one that crashed again)."""
+        return not (host.frozen() or host.lock.exists() or host.running_file.exists()
+                    or host.platform.listening(host.config['port']))
+
     def forward_build(self, current, target):
         if not self.this.HEX40.fullmatch(current or ''):
             return False
@@ -438,6 +444,10 @@ class Run:
         if mainland_pair is None:
             raise Refused('the mainland is not available to establish the update build')
         mainland = mainland_pair[1]
+        if mainland_pair[0]['kind'] == 'STATION' and self.left_stopped(mainland):
+            # The station is the only world of its group and often switched off: no failed run every day for it.
+            self.note(group['mainland'], result='left stopped: its next start installs the update')
+            return {'revision': None, 'problems': {}}
         self.save(phase='checking the mainland build')
         current_mainland = self.mainland_revision(mainland)
         if self.match_mainland and authority_pair:

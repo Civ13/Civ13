@@ -30,6 +30,7 @@ build, config and map_saves, so regions never share a save or a lock:
     python shard_group.py --config group.json set-gate --region ID [--apply]  # make ID the front door (group_ports.py)
     python shard_group.py --config group.json set-port --region ID --port N [--apply]
     python shard_group.py --config group.json add-gateway [--region ID] [--apply]  # an always-up world for the front door
+    python shard_group.py --config group.json add-station [--port N] [--apply]  # the persistent station, a server of its own
 
 Sleeping (freeze after idle, wake on a connection or a launcher request, cold
 start after a power-down) is done by the host service:
@@ -99,7 +100,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'discord-app-status', 'discord-app-start', 'discord-app-stop', 'maintenance', 'maintenance-status', 'match-mainland',
-                 'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'clear-travel-hold', 'diagnose', 'heal',
+                 'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'add-station', 'clear-travel-hold', 'diagnose', 'heal',
                  'switch-game')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
@@ -271,6 +272,18 @@ EXPEDITION_SLOTS = (
     ('far3', 'Far Land 3', 1813, 1833),
     ('far4', 'Far Land 4', 1814, 1834),
 )
+# The persistent station add-station sets up beside a group (docs/persistent-station.md). The
+# first port tried is far above the Earth regions and expedition slots, which grow upwards.
+STATION_ID, STATION_NAME, STATION_MAP = 'station', 'Extended Station', 'maps/EFT/station_extended.dmm'
+STATION_PORT = 1901
+STATION_SAVE_MINUTES = 60
+STATION_HUB_NAME = 'Civilization 13 - Extended Station'  # its first SERVER_NAME; the launcher's Hub names changes it
+# What the station takes over from the main group's file: this machine's tools and address, and
+# how its worlds are updated and backed up. Never its regions, bot, helpers or relay.
+STATION_SHARED_KEYS = ('live', 'repository', 'revision', 'fetch', 'compiler', 'daemon', 'git', 'public_host', 'python', 'rust_g',
+                       'byond_bin', 'systemd_scope', 'doorman_port', 'doorman_bind', 'save_timeout_seconds', 'start_timeout_seconds',
+                       'backups_kept', 'min_free_disk_mb', 'shutdown_warning_seconds', 'update_when_empty', 'update_check_minutes',
+                       'update_quiet_minutes')
 
 
 def unused_backup_path(path):
@@ -458,6 +471,7 @@ def fill_ports(group, listening=None):
     taken = {number(r.get(key)) for r in regions for key in ('port', 'transfer_port', 'standby_port')}
     taken |= {number(group.get('relay_port')), number(group.get('relay_control_port')),
               number(group.get('doorman_port')) or gaia_host.FREEZE_DEFAULTS['doorman_port']}
+    taken |= companion_ports(group)  # a stopped station does not listen, but its port is its own
     taken.discard(None)
     reserved = () if group.get('live') is True else RESERVED_PORTS
 
@@ -690,6 +704,13 @@ def check_group(group, path):
     if group.get('switch_to') is not None and (type(group['switch_to']) is not str
                                                or not Path(group['switch_to']).is_absolute()):
         raise ValueError("switch_to must be the absolute path of the other game's group config")
+    # Other group configs the same host service serves beside this one (the persistent station,
+    # add-station), and in such a group's own file the group that names it.
+    served = group.get('also_serve')
+    if served is not None and (type(served) is not list or not all(type(p) is str and Path(p).is_absolute() for p in served)):
+        raise ValueError('also_serve must be a list of absolute paths of group configs')
+    if group.get('served_by') is not None and (type(group['served_by']) is not str or not Path(group['served_by']).is_absolute()):
+        raise ValueError('served_by must be the absolute path of the group config that serves this one')
     group.setdefault('switch_after_minutes', 30)
     if type(group['switch_after_minutes']) is not int or not 1 <= group['switch_after_minutes'] <= 240:
         raise ValueError('switch_after_minutes must be a whole number of minutes from 1 to 240')
@@ -824,6 +845,34 @@ def dormant(group):
     return bool(group['regions']) and all(r.get('keep_down') for r in group['regions'])
 
 
+def companions(group):
+    """The groups one host service serves beside this one: those its also_serve names, or for such
+    a group the one in served_by and its others. A file that cannot be read is left out."""
+    def read(path):
+        try:
+            other = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+            return check_group(other, path) if isinstance(other, dict) else None
+        except (OSError, ValueError):
+            return None
+
+    names = lambda value: [p for p in value if type(p) is str] if type(value) is list else []
+    paths = names(group.get('also_serve'))
+    if type(group.get('served_by')) is str:
+        paths.append(group['served_by'])
+        paths += names((read(group['served_by']) or {}).get('also_serve'))
+    found = {}
+    for path in paths:
+        key = str(Path(path).resolve())
+        if key not in found:
+            found[key] = read(path)
+    return [other for other in found.values() if other and other['group'] != group.get('group')]
+
+
+def companion_ports(group):
+    """Every port the groups served beside this one use. A dormant one uses none."""
+    return {port for other in companions(group) if not dormant(other) for port in listening_ports(other)}
+
+
 def check_groups_together(groups):
     """Val (2026-12-15): one host may run several games at once (TDM, Persistence and Pocket
     Stronghold side by side), each lobby on its own port. Refuse groups that cannot share
@@ -864,6 +913,7 @@ def resolve_standby_ports(group):
     if group.get('relay_port'):
         taken |= {group['relay_port'], group['relay_control_port']}
     taken.add(group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port']))
+    beside = written_ports(group.get('also_serve') or ())
     for region in regions:
         standby = region.get('standby_port')
         if standby is None:
@@ -876,12 +926,24 @@ def resolve_standby_ports(group):
         if region.get('standby_port') is not None:
             continue
         standby = region['port'] + STANDBY_PORT_OFFSET
-        while standby in taken or standby in RESERVED_PORTS:
+        while standby in taken or standby in RESERVED_PORTS or standby in beside:
             standby += 1
         if standby > 65535:
             raise ValueError('region %s has no free standby port; set standby_port' % region['id'])
         region['standby_port'] = standby
         taken.add(standby)
+
+
+def written_ports(paths):
+    """The region ports these group files name themselves."""
+    ports = set()
+    for path in paths:
+        try:
+            regions = json.loads(Path(path).read_text(encoding='utf-8-sig'))['regions']
+            ports |= {r.get(key) for r in regions for key in ('port', 'transfer_port', 'standby_port')}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue  # reported where the group is loaded
+    return ports
 
 
 def region_dir(group, region_id):
@@ -4842,7 +4904,7 @@ def add_regions(group, apply=False, platform=None):
     path = Path(group['_path'])
     raw = json.loads(path.read_text(encoding='utf-8-sig'))
     taken = {r.get(key) for r in raw['regions'] for key in ('port', 'transfer_port', 'standby_port')}
-    taken |= {raw.get(key) for key in ('relay_port', 'relay_control_port', 'doorman_port')}
+    taken |= {raw.get(key) for key in ('relay_port', 'relay_control_port', 'doorman_port')} | companion_ports(group)
     for region_id, name, kind, map_path, port, transfer in missing:
         entry = {'id': region_id, 'name': name, 'kind': kind, 'map': map_path}
         if port not in taken and not platform.listening(port):
@@ -4883,6 +4945,146 @@ def add_regions(group, apply=False, platform=None):
         except Refused as error:
             done[r['id']] = {'refused': str(error)}
     return {'plan': plan, 'accepted': True, 'setup': done}
+
+
+def station_group(group):
+    """The group in also_serve whose one world is the persistent station, or None."""
+    return next((other for other in companions(group) if other['regions'][0]['kind'] == 'STATION'), None)
+
+
+def later(clock, hours):
+    """'HH:MM' that many hours on."""
+    hour, minute = daily_maintenance.parse_time(clock)
+    return '%02d:%02d' % ((hour + hours) % 24, minute)
+
+
+def plan_station(group, path, port, platform):
+    """The group file of a new persistent station beside this group (written to path by
+    add_station), and what the host should know about it."""
+    raw = json.loads(Path(group['_path']).read_text(encoding='utf-8-sig'))
+    root = Path(group['root'])
+    taken = set(listening_ports(group)) | companion_ports(group) | {group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port'])}
+    free = lambda p: p not in taken and p not in RESERVED_PORTS and not platform.listening(p)
+    chosen = STATION_PORT if port is None else port
+    while port is None and not free(chosen):
+        chosen += 1
+    if not free(chosen):
+        raise Refused('port %d is already in use on this machine; choose another one' % chosen)
+    region = {'id': STATION_ID, 'name': STATION_NAME, 'kind': 'STATION', 'port': chosen, 'map': STATION_MAP,
+              # Its own host settings (config/config.local.txt), which the launcher edits.
+              'overlay': (root.parent / 'overlay' / STATION_ID).as_posix(),
+              # On the BYOND hub when the main world is.
+              'public': region_config(group, next(r for r in group['regions'] if r['id'] == front_region(group)))['public']}
+    # Named, so the main group's own default standby ports keep off it (resolve_standby_ports).
+    region['standby_port'] = next(p for p in range(chosen + STANDBY_PORT_OFFSET, 65536) if free(p))
+    station = {'group': STATION_ID, 'persistent': True, 'save_minutes': STATION_SAVE_MINUTES,
+               'root': (root.parent / STATION_ID).as_posix(), 'served_by': Path(group['_path']).as_posix()}
+    station.update({key: raw[key] for key in STATION_SHARED_KEYS if key in raw})
+    # An hour after the main world's, so the two never compile and save at once.
+    maintenance = dict(raw.get('maintenance') or {})
+    maintenance['time'] = later(group['maintenance']['time'], 1)
+    station['maintenance'] = maintenance
+    warnings = []
+    if raw.get('overlay'):
+        local = Path(raw['overlay']) / LOCAL_CONFIG
+        if local.is_file() and front_config_lines(local.read_text(encoding='utf-8-sig')):
+            warnings.append('The shared overlay %s holds the bot link, which belongs to the main world, so the station does not use it.'
+                            % raw['overlay'])
+        else:
+            station['overlay'] = raw['overlay']
+    station['regions'] = [region]
+    return station, warnings
+
+
+def add_station(group, port=None, apply=False, platform=None):
+    """Set up the persistent orbital station as a server of its own beside this group.
+
+    Writes station.json beside the group file (a group of one STATION region with its own
+    root, port, saves and daily maintenance), sets its folder up and names the file in this
+    group's also_serve, so the host service runs both from its next restart. The station is
+    left stopped: its first start compiles it. Without apply, only the plan. This group's
+    file is changed last, so a setup that fails leaves the main world's host as it was; run
+    again, it carries on from what is there."""
+    platform = platform or Platform()
+    if group['game'] != 'civ13' or not group['persistent']:
+        raise Refused('the station goes beside a Civ13 group that saves (persistent)')
+    if group.get('served_by') or any(r['kind'] == 'STATION' for r in group['regions']):
+        raise Refused('this group is the station; run add-station on the main group')
+    path = Path(group['_path']).with_name('%s.json' % STATION_ID)
+    listed = station_group(group)
+    problems, warnings, station, new = [], [], listed, False
+    if not station and path.exists():
+        # Written by a run that did not finish, or taken out of also_serve earlier.
+        try:
+            station = check_group(json.loads(path.read_text(encoding='utf-8-sig')), path)
+            if station['regions'][0]['kind'] != 'STATION':
+                raise ValueError('it is not a station group')
+        except (OSError, ValueError) as error:
+            raise Refused('%s cannot be used: %s; correct it or move it away' % (path, error))
+    if not station:
+        new = True
+        written, warnings = plan_station(group, path, port, platform)
+        try:
+            station = check_group(json.loads(json.dumps(written)), path)
+        except ValueError as error:
+            raise Refused(str(error))
+    region = station['regions'][0]
+    if not new and port is not None and port != region['port']:
+        raise Refused('the station is already set up on port %d; use set-port on %s to move it' % (region['port'], station['_path']))
+    try:
+        check_groups_together([group] + [g for g in companions(group) if g['_path'] != station['_path']] + [station])
+    except ValueError as error:
+        problems.append(str(error))
+    made = (region_dir(station, region['id']) / '.git').exists()
+    plan = {'config': station['_path'], 'region': region['id'], 'name': region['name'], 'port': region['port'],
+            'already': bool(listed) and made, 'problems': problems, 'warnings': warnings,
+            'steps': ['%s is already set up on port %d.' % (region['name'], region['port'])]}
+    if plan['already']:
+        return {'plan': plan, 'accepted': False}
+    code, _out = platform.run([group['git'], 'cat-file', '-e', '%s:%s' % (station['revision'], region['map'])],
+                              cwd=group['repository'], timeout=60)
+    if not made and code != 0:
+        problems.append('the host\'s copy of the game has no station map yet; update the server first')
+    steps = []
+    if new:
+        steps.append('Write %s: %s as a server of its own on port %d, saved every %d minutes in %s.'
+                     % (path, region['name'], region['port'], station['save_minutes'], station['root']))
+    if not made:
+        steps.append('Make its folder there. It is not started; its first start compiles it.')
+    admins = shared_file(group, 'admins.txt')
+    copy_admins = not front_shared(station) and not (region_dir(station, region['id']) / 'SQL' / 'admins.txt').is_file() and admins.is_file()
+    if copy_admins:
+        steps.append('Copy the main world\'s admin list to it. Later changes to one list do not reach the other.')
+    if not listed:
+        steps.append('Add it to %s, so the host service runs both. The main world keeps running.' % group['_path'])
+    plan['steps'] = steps
+    warnings.append('Players join it on port %d: forward that port on the router too.' % region['port'])
+    if not apply:
+        return {'plan': plan, 'accepted': False}
+    if problems:
+        raise Refused(problems[0])
+    if new:
+        local = Path(region['overlay']) / LOCAL_CONFIG
+        if not local.exists():
+            local.parent.mkdir(parents=True, exist_ok=True)
+            local.write_text('SERVER_NAME %s\n' % STATION_HUB_NAME, encoding='utf-8')
+        write_json_atomic(path, written)
+    station = load_group(str(path) if new else station['_path'])
+    done = {'created': []} if made else setup(station, platform)
+    if copy_admins:
+        target = front_dir(station) / 'SQL' / 'admins.txt'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(admins, target)
+    if not listed:
+        main = Path(group['_path'])
+        raw = json.loads(main.read_text(encoding='utf-8-sig'))
+        kept = [entry for entry in raw.get('also_serve') or [] if Path(entry).resolve() != Path(station['_path'])]
+        raw['also_serve'] = kept + [Path(station['_path']).as_posix()]
+        check_group(json.loads(json.dumps(raw)), main)
+        shutil.copy2(main, unused_backup_path(main))
+        write_json_atomic(main, raw)
+    return {'plan': plan, 'accepted': True, 'setup': done,
+            'next': 'restart the host service (restart-host.bat), then start the station'}
 
 
 def relay_settings(group):
@@ -6851,10 +7053,10 @@ def main(argv=None):
     parser.add_argument('--send', action='store_true', help='send-players: really send (without it, only the dry run)')
     parser.add_argument('--stop-run', type=int, help='agents: stop this AI character run (its watcher plays the character again)')
     parser.add_argument('--restart-watcher', type=int, help='agents: restart this AI character watcher as it was started')
-    parser.add_argument('--port', type=int, help='set-port: the game port')
+    parser.add_argument('--port', type=int, help='set-port: the game port; add-station: its port (default: a free one)')
     parser.add_argument('--transfer-port', type=int, help='set-port: the transfer agent port')
     parser.add_argument('--standby-port', type=int, help='set-port: the handover standby port')
-    parser.add_argument('--apply', action='store_true', help='set-gate, set-port, add-gateway, add-regions, clear-travel-hold: carry the plan out (without it, only the plan)')
+    parser.add_argument('--apply', action='store_true', help='set-gate, set-port, add-gateway, add-regions, add-station, clear-travel-hold: carry the plan out (without it, only the plan)')
     parser.add_argument('--bot-profile', help='set-gate: the bot profile.json to repoint (default: the group\'s bot_profile)')
     parser.add_argument('--ckey', help='records: every record about one player key; accounts: the player key to look up')
     parser.add_argument('--search', help='records: records whose key or text holds this')
@@ -7040,6 +7242,10 @@ def main(argv=None):
             if args.region:
                 raise Refused('add-regions adds every missing Earth region; leave out --region')
             result = add_regions(group, args.apply)
+        elif args.action == 'add-station':
+            if args.region:
+                raise Refused('add-station adds one group of its own; leave out --region')
+            result = add_station(group, args.port, args.apply)
         elif args.action == 'config-migrate':
             result = migrate_config(group)
         elif args.action == 'expedition-land':

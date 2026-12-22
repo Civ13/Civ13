@@ -163,8 +163,8 @@ class WaitGroupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'no region asia'):
             wait_group.deploy_plan(group, ['asia'])
 
-    def apply_mainland(self, answers):
-        group = {'persistent': True, 'mainland': 'gaia', 'regions': [{'id': 'gaia', 'kind': 'SURFACE'}]}
+    def apply_mainland(self, answers, kind='SURFACE'):
+        group = {'persistent': True, 'mainland': 'gaia', 'regions': [{'id': 'gaia', 'kind': kind}]}
         with mock.patch.object(wait_group, 'read_deploy_config', return_value=group), \
                 mock.patch.object(wait_group, 'run_shard', side_effect=answers) as shard, \
                 mock.patch.object(wait_group.time, 'sleep'):
@@ -178,6 +178,12 @@ class WaitGroupTests(unittest.TestCase):
         state['stage'] = {'phase': 'ready', 'revision': 'b' * 40}
         state['world'].update(clients=4, revision=('b' if updated else 'a') * 40, busy=world_busy)
         return {'regions': {'gaia': state}}
+
+    def test_a_stopped_station_keeps_its_build_for_the_next_start(self):
+        stopped = self.mainland_status(action='stop', operation='stop')
+        stopped['regions']['gaia'].update(state='stopped', listening=False, world=None)
+        self.assertEqual((0, [('status', 'gaia')]), self.apply_mainland([stopped], kind='STATION'))
+        self.assertEqual(1, self.apply_mainland([stopped])[0], 'a main world must be running, as before')
 
     def test_launcher_mainland_requests_warned_manual_handover_even_with_players(self):
         current = self.mainland_status(action='start', operation='start')
