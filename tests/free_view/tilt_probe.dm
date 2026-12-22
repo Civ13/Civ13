@@ -172,6 +172,27 @@ var/tilt_runtime_error = FALSE
 			if (piece[5] >= TILT_CREATURES)
 				covers++
 		tilt_check(rear.len == 3 && covers == 2, "and from behind, only its back does ([rear.len] pieces, [covers])")
+	// A table's sides hang from the ends of its top, which is narrower than its tile.
+	for (var/kind in list(/obj/structure/table/wood, /obj/structure/table/glass, /obj/structure/bed/wood))
+		var/obj/structure/flat_top = new kind(here)
+		var/list/pieces = S.solid_pieces(flat_top, TILT_SHAPE_TABLE, NORTH | SOUTH | EAST | WEST)
+		tilt_check(pieces.len == 5, "[kind] has a top and four sides ([pieces.len])")
+		if (pieces.len == 5)
+			var/image/lid = pieces[1][1]
+			var/icon/drawn = icon(lid.icon, lid.icon_state)
+			var/first = 0
+			var/last = 0
+			for (var/x = 1 to 32)
+				for (var/y = 1 to 32)
+					if (drawn.GetPixel(x, y))
+						first = first || x
+						last = x
+						break
+			// cardinal is north, south, east, west. A piece's tenth is where its middle is.
+			var/list/east = pieces[4][10]
+			var/list/west = pieces[5][10]
+			tilt_check(east[1] == last - 16 && west[1] == first - 17, "and those meet it ([kind]: [west[1]] to [east[1]], its top [first - 17] to [last - 16])")
+		qdel(flat_top)
 	// A railing is placed by the rows of its front, which the client must show from every quarter.
 	var/obj/structure/railing/built/gunwale/rail = new(here)
 	rail.dir = EAST

@@ -234,7 +234,7 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 	. = list(x1, x2, y1, y2, side, copytext(lid, 1, 8))
 	tilt_art_cache[key] = .
 
-/// Returns a table's picture in two: list(its top, filling the tile, and its legs). alone: the picture of such a table with none beside it, whose legs show where the floor is. With legs FALSE the whole picture is top, since a table in front of it stands where its legs would be.
+/// Returns a table's picture in two, and where its top ends: list(its top, filling the tile, and its legs, then the pixels from the tile's middle to the top's west, east and north edge). alone: the picture of such a table with none beside it, whose legs show where the floor is. With legs FALSE the whole picture is top, since a table in front of it stands where its legs would be.
 /proc/tilt_table_art(from, state, dir, legs, alone)
 	LAZYINITLIST(tilt_table_cache)
 	var/key = "\ref[from]|[state]|[dir]|[legs]"
@@ -243,8 +243,8 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 		return
 	var/icon/top = icon(from, state, dir, 1)
 	var/icon/skirt = null
+	var/list/art = tilt_art(from, state, dir)
 	if (legs)
-		var/list/art = tilt_art(from, state, dir)
 		var/list/single = tilt_art(from, alone, SOUTH) || art
 		var/first = single ? single[3] : 1
 		skirt = icon(from, state, dir, 1)
@@ -252,7 +252,7 @@ var/global/list/tilt_table_cache = null // lazy: picture = list(top, legs)
 		skirt.Scale(32, 32)
 		top.Crop(1, first + SOLID_LEGS, 32, art ? art[4] : 32)
 		top.Scale(32, 32)
-	. = list(top, skirt)
+	. = list(top, skirt, art ? 17 - art[1] : 16, art ? art[2] - 16 : 16, art && !legs ? art[4] - 16 : 16)
 	tilt_table_cache[key] = .
 
 var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back, rear, middle, width, height of the back)
@@ -385,7 +385,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 			for (var/way in cardinal)
 				if (!(seen & way) || (way == SOUTH ? front : tilt_joined(A, way, /obj/structure/table)))
 					continue
-				. += list(solid_side(A, art[2] || art[1], way, 16, 16, lift, SOLID_TABLE_UP, storey))
+				. += list(solid_side(A, art[2] || art[1], way, way == WEST ? art[3] : art[4], way == NORTH ? art[5] : 16, lift, SOLID_TABLE_UP, storey))
 		if (TILT_SHAPE_BOX)
 			var/list/art = tilt_art(A.icon, A.icon_state, SOUTH)
 			if (!art)
