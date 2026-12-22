@@ -11914,6 +11914,7 @@
 "/obj/structure/concert/light/panel:go_dark": ["run", "Shows the dead panel once the picture has faded."],
 "/obj/structure/concert/light/strobe:colour_steps": ["", "One short flash, then dark until the next is due."],
 "/obj/structure/concert/light:aim_dir": ["", "Returns the way the lamp points over the ground. Its picture shows that side of it, from in front or from behind."],
+"/obj/structure/concert/light:aimed": ["angle", "Returns the transform that turns its beam this many degrees clockwise from straight down."],
 "/obj/structure/concert/light:begin_loops": ["run = cue_run", "Starts the endless moves and colours of its look from where the lamp stands now. A run that a later cue overtook does nothing."],
 "/obj/structure/concert/light:blend_colours": ["list/L", "Returns the middle of a list of colours, for the light on the floor and walls."],
 "/obj/structure/concert/light:colour_steps": ["", "Returns the colours of its look as a list of list(colour, time), which ends as it starts so that the loop has no seam."],

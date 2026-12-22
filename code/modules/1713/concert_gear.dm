@@ -83,6 +83,7 @@
 	vis_flags = VIS_INHERIT_PLANE
 	appearance_flags = RESET_COLOR | PIXEL_SCALE
 
+/// tilt_icon has the gear drawn from sixteen sides for the 2.5D view (tests/sprites/create_concert_solids.py).
 /obj/structure/concert
 	name = "stage gear"
 	icon = 'icons/obj/concert.dmi'
@@ -92,6 +93,8 @@
 	flammable = FALSE
 	not_movable = FALSE
 	not_disassemblable = FALSE
+	tilt_icon = 'icons/obj/concert_tilt.dmi'
+	tilt_foot = 40
 
 // ---- sound -------------------------------------------------------------------
 
@@ -99,18 +102,21 @@
 	name = "subwoofer"
 	desc = "A heavy cabinet with one large speaker for the low notes."
 	icon_state = "sub"
+	tilt_state = "sub"
 
 /obj/structure/concert/wedge
 	name = "stage monitor"
 	desc = "A wedge-shaped speaker that lets the people on stage hear themselves."
 	icon_state = "wedge"
 	density = FALSE
+	tilt_state = "wedge"
 
 /obj/structure/concert/tower
 	name = "speaker tower"
 	desc = "Two speaker cabinets on top of a subwoofer."
 	icon = 'icons/obj/concert_tall.dmi'
 	icon_state = "tower"
+	tilt_state = "tower"
 
 /obj/structure/concert/line_array
 	name = "hanging speakers"
@@ -119,12 +125,14 @@
 	icon_state = "line_array"
 	density = FALSE
 	layer = LIGHT_FIXTURE_CEILING_LAYER
+	tilt_state = "line_array"
 
 /obj/structure/concert/amp_rack
 	name = "amplifier rack"
 	desc = "A tall case of amplifiers that drives the big speakers."
 	icon = 'icons/obj/concert_tall.dmi'
 	icon_state = "amp_rack_on"
+	tilt_state = "amp_rack"
 
 /obj/structure/concert/decks
 	name = "DJ decks"
@@ -134,6 +142,7 @@
 	bound_width = 64
 	pixel_y = 10
 	layer = 4.2
+	tilt_state = "dj_decks"
 
 /obj/structure/concert/sound_desk
 	name = "sound desk"
@@ -141,6 +150,7 @@
 	icon = 'icons/obj/concert_wide.dmi'
 	icon_state = "sound_desk_on"
 	bound_width = 64
+	tilt_state = "sound_desk"
 
 // ---- the band ----------------------------------------------------------------
 // The arms of whoever plays move by themselves (limb_music.dm). The kit and the
@@ -155,6 +165,7 @@
 	pixel_y = 13
 	layer = 4.2
 	var/tmp/playing = FALSE
+	tilt_state = "drum_kit"
 
 /obj/structure/concert/drum_kit/attack_hand(mob/living/human/H)
 	if (!istype(H) || H.incapacitated() || playing)
@@ -186,6 +197,9 @@
 	pixel_y = 15
 	layer = 4.2
 	flammable = FALSE
+	tilt_state = "stage_keyboard"
+	tilt_icon = 'icons/obj/concert_tilt.dmi'
+	tilt_foot = 40
 
 /obj/item/shamisen/era/guitar/electric/bass
 	name = "electric bass"
@@ -221,11 +235,13 @@
 	desc = "An upright of black aluminium framework that holds up a lighting truss."
 	icon = 'icons/obj/concert_tall.dmi'
 	icon_state = "truss_leg"
+	tilt_state = "truss_leg"
 
 /obj/structure/concert/flight_case
 	name = "flight case"
 	desc = "A padded case with steel corners for moving stage gear."
 	icon_state = "flight_case"
+	tilt_state = "flight_case"
 
 /obj/structure/concert/hazer
 	name = "haze machine"
@@ -255,6 +271,7 @@
 	not_movable = TRUE
 	amount = 0
 	layer = 1.99
+	deck_height = 14
 
 /obj/covers/stage_deck/lip
 	name = "stage edge"
@@ -743,6 +760,7 @@
 	bound_width = 64
 	var/look = CONCERT_LOOK_BOTH
 	var/beat = CONCERT_BEAT
+	tilt_state = "light_desk"
 
 /// Returns the stage lights this desk runs, on every storey.
 /obj/structure/concert/light_desk/proc/lights()
