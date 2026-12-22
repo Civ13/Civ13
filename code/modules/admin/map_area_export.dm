@@ -71,7 +71,7 @@
 		for(var/x = x1 to x2)
 			var/turf/T = locate(x, y, z)
 			var/list/parts = list()
-			for(var/atom/movable/AM in T)
+			for(var/atom/movable/AM in T) // any storey: an export copies the whole tile
 				if(ismob(AM))
 					map_export_count(report, "mobs_left_out", 1 + map_export_nested(AM))
 					continue

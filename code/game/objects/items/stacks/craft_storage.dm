@@ -42,7 +42,7 @@
 	if (near && !QDELETED(near) && isturf(near.loc) && near.Adjacent(H))
 		sites |= craft_storage_reach_turfs(near)
 	for (var/turf/T in sites)
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the storey is checked below
 			if (A == H || A == near)
 				continue
 			// A chest on the loft above or in the cellar below the same tile is out of reach (loft_storeys.dm).

@@ -415,7 +415,7 @@
 			if (I.override && !I.mouse_opacity && I.loc)
 				blanked[I.loc] = TRUE
 	var/list/atoms = list(T)
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in T) // any storey: each thing says why it is hidden
 		atoms += A
 	for (var/atom/A in atoms)
 		var/why = null

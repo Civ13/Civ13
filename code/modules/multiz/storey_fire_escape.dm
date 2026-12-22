@@ -80,7 +80,7 @@
 			continue
 		if (istype(N, /turf/wall) || loft_at(N, storey))
 			return TRUE
-		for (var/atom/A in N)
+		for (var/atom/A in N) // any storey: a wall of the ground storey stands up beside the landing
 			if (A.density && A.building_support_tier())
 				return TRUE
 	return FALSE

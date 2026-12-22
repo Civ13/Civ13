@@ -112,7 +112,7 @@
 			qdel(src)
 
 		for (var/turf/T in view(1, src) - oldlocs)
-			for (var/atom/movable/AM in T)
+			for (var/atom/movable/AM in T) // any storey: smoke_reaches() compares the storeys
 				if (!istype(AM, /obj/effect/effect/smoke/chem) && !istype(AM, /obj/item/weapon/reagent_containers) && smoke_reaches(AM))
 					reagents.splash(AM, splash_amount, copy = TRUE)
 		if (loc == destination)
@@ -132,7 +132,7 @@
 	if (!reagents || !reagents.total_volume)
 		return
 	for (var/turf/T in view(1, src))
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in T) // any storey: smoke_reaches() compares the storeys
 			if (!istype(AM, /obj/effect/effect/smoke/chem) && !istype(AM, /obj/item/weapon/reagent_containers) && smoke_reaches(AM))
 				if (splashed_keys)
 					var/key = "\ref[AM]"

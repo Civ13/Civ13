@@ -140,7 +140,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 		var/list/xyz = splittext(spot, ",")
 		var/turf/T = xyz.len == 3 ? locate(text2num(xyz[1]), text2num(xyz[2]), text2num(xyz[3])) : null
 		var/obj/found = null
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: found by its owner's mark
 			if (arcane_altar_surface(O) && O.arcane_altar_by == ckey && O.arcane_altar_live())
 				found = O
 				break

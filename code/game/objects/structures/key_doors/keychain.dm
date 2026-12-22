@@ -16,7 +16,7 @@
 	return FALSE
 
 /obj/item/weapon/storage/belt/keychain/examine(mob/user)
-	if (locate(src) in get_step(user, user.dir) || user.contents.Find(src))
+	if (locate(src) in get_step(user, user.dir) || user.contents.Find(src)) // any storey: the keychain looks for itself
 		to_chat(user, "<span class = 'notice'>[desc]. Right now it's holding [print_keys()].</span>")
 
 /// Returns the list of keys stored in the keychain.
@@ -65,7 +65,7 @@
 	var/obj/item/weapon/key/which = pick_option(user, "Take out which key?", "Keychain", rows)
 	if (!istype(which) || QDELETED(which) || !(which in choices) || which.loc != src)
 		return
-	if (!(loc == user || locate(src) in get_step(user, user.dir) || locate(src) in get_turf(user)) || (loc != user && storey_out_of_reach(user, src)))
+	if (!(loc == user || locate(src) in get_step(user, user.dir) || locate(src) in get_turf(user)) || (loc != user && storey_out_of_reach(user, src))) // any storey: the keychain looks for itself
 		return
 	user.put_in_hands(which)
 	if (which.loc == src)

@@ -744,7 +744,7 @@ var/global/building_assume_founded = FALSE
 			continue
 		C.amount = 0 // the fall's rubble is its salvage
 		C.building_fall(C.material, C.building_wall_salvage())
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey: everything on the lost floor falls
 		if (QDELETED(S) || !(S.building_support_tier() || S.falls_with_floor()))
 			continue
 		S.building_fall(S.structure_impact_material(), null)
