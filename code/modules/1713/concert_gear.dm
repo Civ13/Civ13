@@ -360,6 +360,8 @@
 
 /obj/structure/concert/light/New()
 	..()
+	if (throws)
+		set_dir(aim_dir())
 	if (on)
 		switch_on()
 	else
@@ -376,6 +378,10 @@
 /obj/structure/concert/light/Destroy()
 	drop_beam()
 	return ..()
+
+/// Returns the way the lamp points over the ground. Its picture shows that side of it, from in front or from behind.
+/obj/structure/concert/light/proc/aim_dir()
+	return angle2dir(rest_angle + 180)
 
 /obj/structure/concert/light/update_icon()
 	icon_state = on ? "[base_state]_on" : base_state

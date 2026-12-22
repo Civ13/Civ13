@@ -49,6 +49,17 @@ class Venue(unittest.TestCase):
             beside = {rig.char.get((x + dx, y + dy), " ") for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0))}
             self.assertTrue(beside - set(" #="), (x, y))
 
+    def test_lamps_face_out_from_their_walkway(self):
+        """Nobody hangs a lamp to shine at the catwalk it is reached from."""
+        rig, seen = self.levels[2], 0
+        for (x, y), things in rig.things.items():
+            for lamp in (t for t in things if "/light/mover" in t or "/light/laser" in t):
+                aim = float(re.search(r"rest_angle = (-?[\d.]+)", lamp).group(1))
+                out = 180 if y == 16 else -75 if x == build_map.BX + 4 and 16 < y < 27 else 75 if x == build_map.BX + 27 and 16 < y < 27 else 0
+                self.assertLessEqual(abs((aim - out + 180) % 360 - 180), 30, (x, y))
+                seen += 1
+        self.assertGreater(seen, 30)
+
     def test_sofas_have_an_arm_at_each_end(self):
         """The l and r pieces are the left and right arms of whoever sits there, so facing south r is the west end."""
         ends = 0

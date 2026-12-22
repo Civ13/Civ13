@@ -291,7 +291,7 @@ def special(level, ch, c, y, finish=None):
     if ch == "*":
         return out + [lamp("stand", 0.1 if c < 16 else 0.6, ROSE, VIOLET, INDIGO)]
     if ch == "+":
-        return out + [lamp("par", 0.35 if c < 16 else 0.85, SEA, INDIGO, VIOLET)]
+        return out + [lamp("par", 0.35 if c < 16 else 0.85, SEA, INDIGO, VIOLET, rest_angle=180)]
     if ch == "!":
         turn = 0 if 7 <= c <= 24 else (-68 if c < 16 else 68)
         return out + [thing("=" + C + "light/follow_spot", on=1, rest_angle=turn, swing=14, head_start=round((c * 7 + y * 3) % 10 / 10, 1))]
@@ -427,29 +427,31 @@ def build():
     # The rig. Truss runs along both sides of the front catwalk, along the front of the back one, over the top of the
     # video screen, and down the edge of each side gallery, so every lamp has a walkway next to it. None of it crosses
     # the band, from above or in a tilted view: that draws the second gallery four rows further back, so the front rig
-    # hangs over the dance floor rather than over the foot of the stage.
+    # hangs over the dance floor rather than over the foot of the stage. Every lamp faces out from the walkway beside it:
+    # the rig on the stage side of the front catwalk lights the band, the other side the crowd.
     for y, up in ((27, 14), (16, -12), (14, 12)):
         for c in range(4, 28):
             second.add(BX + c, y, thing("=" + C + "truss", pixel_y=up))
+        ahead = (lambda fan: 180 - fan) if y == 16 else (lambda fan: fan)
         for i, c in enumerate((5, 7, 10, 12, 19, 21, 24, 26) if y != 14 else (4, 6, 9, 11, 13, 18, 20, 22, 25, 27)):
             pair = (VIOLET, SEA) if i % 2 == (y == 14) else (ROSE, INDIGO)
-            second.add(BX + c, y, lamp("mover", round((i * 3 + y) % 8 / 8, 3), *pair, rest_angle=round((15.5 - c) * -1.6), pixel_y=up))
+            second.add(BX + c, y, lamp("mover", round((i * 3 + y) % 8 / 8, 3), *pair, rest_angle=ahead(round((15.5 - c) * -1.6)), pixel_y=up))
         for c in (9, 22) if y == 27 else (15, 16) if y == 16 else (8, 23):
-            second.add(BX + c, y, thing("=" + C + "light/laser", on=1, head_start=0.25 if c < 16 else 0.75, rest_angle=(15 - c) * -2, pixel_y=up))
+            second.add(BX + c, y, thing("=" + C + "light/laser", on=1, head_start=0.25 if c < 16 else 0.75, rest_angle=ahead((15 - c) * -2), pixel_y=up))
         for c in (14, 17) if y == 27 else () if y == 16 else (5, 15, 16, 26):
             second.add(BX + c, y, thing("=" + C + "light/strobe", on=1, pixel_y=up))
     for c, side in ((4, -1), (27, 1)):
         for y in range(17, 27):
             second.add(BX + c, y, thing("=" + C + "truss/vertical", pixel_x=side * 12))
         for i, y in enumerate((18, 21, 23, 25)):
-            second.add(BX + c, y, lamp("mover", round((i * 3 + c) % 8 / 8, 3), AMBER, ROSE, rest_angle=side * 62, pixel_x=side * 12))
+            second.add(BX + c, y, lamp("mover", round((i * 3 + c) % 8 / 8, 3), AMBER, ROSE, rest_angle=side * 75, pixel_x=side * 12))
     for c in (6, 25):
         second.add(BX + c, 25, thing("=" + C + "line_array", pixel_y=16))
     second.add(BX + 15, 18, thing("=" + C + "mirror_ball", pixel_x=16))
 
     # Lamps at the foot of the stage, so that the singer and the DJ don't stand in the dark between the beams.
     for c, y in ((14, 20), (17, 20), (13, 23), (18, 23)):
-        ground.add(BX + c, y, lamp("par", c / 31, AMBER, ROSE, VIOLET))
+        ground.add(BX + c, y, lamp("par", c / 31, AMBER, ROSE, VIOLET, rest_angle=180))
 
     hall_x, hall_y = range(BX + 1, BX + 31), range(14, 31)
     rails(first, hall_x, hall_y, FRONT)

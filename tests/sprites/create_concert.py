@@ -148,40 +148,91 @@ def wedge(direction):
     return c
 
 
-def par(on):
+# Lamps have a picture for each way they can point, in the order a .dmi keeps them. AIM is right and towards the viewer.
+WAYS = ("S", "N", "E", "W", "SE", "SW", "NE", "NW")
+AIM = {"S": (0, 1), "N": (0, -1), "E": (1, 0), "W": (-1, 0), "SE": (0.7, 0.7), "SW": (-0.7, 0.7), "NE": (0.7, -0.7), "NW": (-0.7, -0.7)}
+
+
+def can(c, cx, cy, r, length, way, tilt, on, body=CASE):
+    """A round lamp on its pivot at (cx, cy), pointing `way` over the ground and tipped down by tilt degrees (up if negative)."""
+    dx, dy = AIM[way]
+    flat, down = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+    vx, vy = dx * flat * length, (down * 0.85 + dy * flat * 0.4) * length
+    at = lambda t: (cx + vx * t, cy + vy * t)
+    steps = [i / 12 for i in range(-4, 9)]
+    for grow, shade in ((0.95, INK), (0, body)):
+        for t in steps:
+            c.disc(*at(t), r + grow - (0.9 if t < -0.2 else 0), shade)
+    for t in steps[2:9]:  # light along the top
+        x, y = at(t)
+        c.p(round(x - r * 0.35), round(y - r * 0.78), sh(body, 1.45))
+        c.p(round(x - r * 0.05), round(y - r * 0.82), sh(body, 1.3))
+    x, y = at(0.67)
+    size = math.hypot(vx, vy) or 1
+    ux, uy = vx / size, vy / size
+    seen = max(0, min(1, dy * flat * 0.75 - down * 0.1 + 0.42))
+    if dy > -0.5:
+        for rim, colour in ((r - 0.7, INK), (r - 1.6, LAMP_ON if on else LAMP_OFF), (r - 3.7, (255, 255, 250) if on else sh(LAMP_OFF, 1.35))):
+            if rim > 0:
+                for py in range(c.h):
+                    for px in range(c.w):
+                        a, b = (px - x) * ux + (py - y) * uy, -(px - x) * uy + (py - y) * ux
+                        if (a / max(0.62, rim * seen)) ** 2 + (b / rim) ** 2 <= 1:
+                            c.p(px, py, colour)
+    else:  # its back: cooling slots, and a rim of light past the far edge
+        bx, by = at(-0.2)
+        for k in (-2, 0, 2):
+            w = round(r * 0.45)
+            c.rect(round(bx - w), round(by + k), round(bx + w), round(by + k), CASE_LO)
+        if on and dx:
+            for k in range(-2, 3):
+                c.p(round(x + ux * (r - 0.4) - uy * k), round(y + uy * (r - 0.4) + ux * k), LAMP_ON)
+
+
+def yoke(c, cx, top, bottom, reach, way, front):
+    """The arms of a yoke, which stand to the left and right of the way the lamp points. Draws the ones behind the lamp, or in front."""
+    dx, dy = AIM[way]
+    for side in (-1, 1):
+        ax, ay = cx - dy * reach * side, dx * side
+        if (ay > 0.3 if front else ay <= 0.3):
+            x = round(ax - 1.5)
+            if abs(dy) > 0.3 or front:
+                c.box(x, top, x + 3, bottom + (1 if ay > 0.3 else 0), CASE_HI)
+
+
+def par(on, way="S"):
     """A round floor can on a yoke, tipped up."""
     c = Pic()
-    c.rect(8, 27, 23, 28, INK)
-    c.rect(9, 27, 22, 27, STEEL_LO)
-    c.line(8, 16, 8, 27, STEEL_LO)
-    c.line(23, 16, 23, 27, STEEL_LO)
-    c.disc(15.5, 17, 7.6, INK)
-    c.disc(15.5, 17, 6.7, CASE_HI)
-    c.disc(15.5, 17, 5.4, INK)
-    c.disc(15.5, 17, 4.7, LAMP_ON if on else LAMP_OFF)
-    if on:
-        c.disc(15, 16.5, 2.6, (255, 255, 248))
-    else:
-        c.disc(14.5, 15.5, 1.8, sh(LAMP_OFF, 1.35))
-    c.shadow(7, 24, 29)
+    dx, dy = AIM[way]
+    w = 7 if abs(dy) > 0.3 else 4
+    c.rect(15 - w, 27, 16 + w, 28, INK)
+    c.rect(16 - w, 27, 15 + w, 27, STEEL_LO)
+    if abs(dy) > 0.3:
+        c.line(8, 17, 8, 27, STEEL_LO)
+        c.line(23, 17, 23, 27, STEEL_LO)
+    can(c, 15.5, 18 if dy >= 0 else 17, 6.3, 9 if dy >= 0 else 5, way, -28 if dy <= 0 else -6, on, CASE_HI)
+    if not dy:
+        c.rect(15, 18, 16, 27, STEEL_LO)
+    c.shadow(8, 24, 29)
     return c
 
 
-def mover(on):
-    """A moving head hung from a clamp: base above, yoke, head below."""
+def mover(on, way="S"):
+    """A moving head hung from a clamp: base above, yoke, head below, pointing the given way."""
     c = Pic()
     c.rect(14, 0, 17, 2, STEEL)
     c.rect(14, 0, 14, 2, STEEL_HI)
-    c.box(8, 3, 23, 9, CASE)
-    c.rect(11, 5, 15, 6, (40, 86, 92))
-    c.p(20, 6, (112, 196, 120))
-    c.box(8, 10, 11, 20, CASE_HI)
-    c.box(20, 10, 23, 20, CASE_HI)
-    c.disc(15.5, 18.5, 6.6, INK)
-    c.disc(15.5, 18.5, 5.7, CASE)
-    c.disc(15.5, 20, 4.4, INK)
-    c.disc(15.5, 20, 3.6, LAMP_ON if on else LAMP_OFF)
-    c.disc(15, 19.4, 1.5, (255, 255, 250) if on else sh(LAMP_OFF, 1.35))
+    side = way in ("E", "W")
+    c.box(10 if side else 8, 3, 21 if side else 23, 9, CASE)
+    if way in ("S", "SE", "SW"):
+        c.rect(11, 5, 15, 6, (40, 86, 92))
+        c.p(20, 6, (112, 196, 120))
+    else:
+        for x in range(12, 20, 2):
+            c.rect(x, 5, x, 7, CASE_LO)
+    yoke(c, 15.5, 10, 19, 6, way, False)
+    can(c, 15.5, 17, 5.4, 7, way, 32, on)
+    yoke(c, 15.5, 10, 19, 6, way, True)
     return c
 
 
@@ -470,30 +521,58 @@ def mic_stand():
     return c
 
 
-def strobe(on):
+def strobe(on, way="S"):
     """A wide flash lamp on a short bracket."""
     c = Pic()
-    c.rect(8, 26, 23, 28, INK)
-    c.rect(9, 26, 22, 26, STEEL_LO)
-    c.box(4, 14, 27, 25, CASE)
-    c.rect(6, 16, 25, 23, INK)
-    c.rect(7, 17, 24, 22, LAMP_ON if on else (118, 124, 138))
-    c.rect(8, 19, 23, 20, (255, 255, 252) if on else (168, 174, 186))
-    c.shadow(7, 24, 29)
+    side = way in ("E", "W")
+    a, b = (11, 20) if side else (4, 27)
+    c.rect(max(a, 8), 26, min(b, 23), 28, INK)
+    c.rect(max(a, 8) + 1, 26, min(b, 23) - 1, 26, STEEL_LO)
+    c.box(a, 14, b, 25, CASE)
+    glass = LAMP_ON if on else (118, 124, 138)
+    if way == "S":
+        c.rect(6, 16, 25, 23, INK)
+        c.rect(7, 17, 24, 22, glass)
+        c.rect(8, 19, 23, 20, (255, 255, 252) if on else (168, 174, 186))
+    elif way == "N":
+        for y in (17, 19, 21):
+            c.rect(8, y, 23, y, CASE_LO)
+        c.rect(14, 23, 17, 23, STEEL_LO)
+    else:
+        x = b - 1 if way == "E" else a + 1
+        c.rect(x, 16, x, 23, glass)
+        c.rect(13, 18, 18, 18, CASE_LO)
+        c.rect(13, 20, 18, 20, CASE_LO)
+    c.shadow(max(a, 7), min(b, 24), 29)
     return c
 
 
-def laser(on):
+def laser(on, way="S"):
     """A small laser projector hung from a clamp, with a slit it throws a fan of thin beams from."""
     c = Pic()
     c.rect(14, 5, 17, 8, STEEL_LO)
-    c.box(7, 9, 24, 21, CASE)
-    for y in (12, 14):
-        c.rect(9, y, 14, y, CASE_LO)
-    c.rect(16, 12, 22, 13, INK)
-    c.rect(10, 17, 21, 19, INK)
-    c.rect(11, 18, 20, 18, (214, 255, 226) if on else (62, 84, 74))
-    c.p(18, 12, (112, 196, 120) if on else CASE_HI)
+    side = way in ("E", "W")
+    a, b = (9, 22) if side else (7, 24)
+    c.box(a, 9, b, 21, CASE)
+    glow = (214, 255, 226) if on else (62, 84, 74)
+    if way == "S":
+        for y in (12, 14):
+            c.rect(9, y, 14, y, CASE_LO)
+        c.rect(16, 12, 22, 13, INK)
+        c.rect(10, 17, 21, 19, INK)
+        c.rect(11, 18, 20, 18, glow)
+        c.p(18, 12, (112, 196, 120) if on else CASE_HI)
+    elif way == "N":
+        c.disc(12, 15, 3.4, INK)
+        c.disc(12, 15, 2.4, CASE_LO)
+        c.rect(18, 13, 21, 14, INK)
+        c.rect(18, 17, 21, 17, STEEL_LO)
+    else:
+        for y in (12, 14, 16):
+            c.rect(12, y, 19, y, CASE_LO)
+        x = b if way == "E" else a
+        c.rect(x - (way == "E"), 17, x + (way == "W"), 19, INK)
+        c.p(x, 18, glow)
     return c
 
 
@@ -571,41 +650,38 @@ def screen(piece, on):
     return c
 
 
-def light_stand(on):
-    """Two pars on a T bar and tripod."""
+def light_stand(on, way="S"):
+    """Two lamps side by side on the bar of a tall stand."""
     c = Pic(32, 64)
-    c.rect(15, 16, 16, 58, STEEL_LO)
-    c.rect(15, 16, 15, 58, STEEL)
-    c.line(15, 50, 7, 61, STEEL_LO)
-    c.line(16, 50, 24, 61, STEEL_LO)
-    c.rect(2, 14, 29, 16, INK)
-    c.rect(3, 15, 28, 15, STEEL)
-    for cx in (7.5, 23.5):
-        c.disc(cx, 21, 6, INK)
-        c.disc(cx, 21, 5.1, CASE_HI)
-        c.disc(cx, 21.5, 3.9, INK)
-        c.disc(cx, 21.5, 3.2, LAMP_ON if on else LAMP_OFF)
-        c.disc(cx - 0.6, 20.8, 1.3, (255, 255, 250) if on else sh(LAMP_OFF, 1.35))
-    c.shadow(8, 23, 62)
+    c.rect(15, 18, 16, 57, STEEL_LO)
+    c.rect(15, 18, 15, 57, STEEL)
+    c.line(15, 48, 6, 61, STEEL_LO)
+    c.line(16, 48, 25, 61, STEEL_LO)
+    dx, dy = AIM[way]
+    if dy:
+        c.rect(3, 16, 28, 17, STEEL_LO)
+        can(c, 8, 20, 4.4, 6, way, 18, on, CASE_HI)
+        can(c, 23, 20, 4.4, 6, way, 18, on, CASE_HI)
+    else:
+        c.rect(13, 16, 18, 17, STEEL_LO)
+        can(c, 15.5, 20, 4.4, 9, way, 18, on, CASE_HI)
+    c.shadow(7, 24, 62)
     return c
 
 
-def follow_spot(on):
+def follow_spot(on, way="S"):
     c = Pic(32, 64)
     c.rect(15, 32, 16, 57, STEEL_LO)
     c.rect(15, 32, 15, 57, STEEL)
     c.line(15, 48, 6, 61, STEEL_LO)
     c.line(16, 48, 25, 61, STEEL_LO)
-    c.line(9, 24, 9, 33, STEEL_LO)
-    c.line(22, 24, 22, 33, STEEL_LO)
-    c.rect(9, 33, 22, 34, STEEL_LO)
-    c.box(9, 12, 22, 28, CASE_HI)
-    for y in (15, 17, 19):
-        c.rect(12, y, 19, y, CASE_LO)
-    c.disc(15.5, 27, 6.4, INK)
-    c.disc(15.5, 27, 5.4, CASE)
-    c.disc(15.5, 27, 4.4, LAMP_ON if on else LAMP_OFF)
-    c.disc(14.8, 26.3, 2, (255, 255, 250) if on else sh(LAMP_OFF, 1.35))
+    dy = AIM[way][1]
+    w = round(3 + 4 * abs(dy))
+    c.rect(15 - w, 33, 16 + w, 34, STEEL_LO)
+    c.line(15 - w, 23, 15 - w, 33, STEEL_LO)
+    can(c, 15.5, 22, 6.2, 15, way, 14, on, CASE_HI)
+    if way not in ("SE", "SW"):
+        c.line(16 + w, 23, 16 + w, 33, STEEL_LO)
     c.shadow(7, 24, 62)
     return c
 
@@ -821,12 +897,13 @@ def pool():
 def sheets():
     """-> {path: (width, height, [(state, dirs, [images])])}"""
     one = lambda name, pic: (name, 1, [pic.im])
+    aimed = lambda name, draw, ways: [(name + ("_on" if on else ""), ways, [draw(on, way).im for way in WAYS[:ways]]) for on in (False, True)]
     return {
         "icons/obj/concert.dmi": (32, 32, [
             one("sub", sub()),
             ("wedge", 4, [wedge(d).im for d in "SNEW"]),
-            one("par", par(False)), one("par_on", par(True)),
-            one("mover", mover(False)), one("mover_on", mover(True)),
+            *aimed("par", par, 8),
+            *aimed("mover", mover, 8),
             one("truss", truss()), one("truss_v", truss(True)), one("truss_corner", truss_corner()),
             one("hazer", hazer(False)), one("hazer_on", hazer(True)),
             one("flight_case", flight_case()), one("cable_ramp", cable_ramp()),
@@ -837,14 +914,14 @@ def sheets():
             one("mirror_ball", mirror_ball()), one("confetti", confetti()),
             one("glow_stick", glow_stick(False)), one("glow_stick_on", glow_stick(True)), one("headphones", headphones()),
             one("electric_bass", electric_bass()), one("mic_stand", mic_stand()),
-            one("strobe", strobe(False)), one("strobe_on", strobe(True)), one("laser", laser(False)), one("laser_on", laser(True)),
+            *aimed("strobe", strobe, 4), *aimed("laser", laser, 4),
             ("led_strip", 4, led_strip(False)), ("led_strip_on", 4, led_strip(True)),
         ]),
         "icons/obj/concert_tall.dmi": (32, 64, [
             one("tower", tower()), one("line_array", line_array()),
             *[one(f"screen_{p}{'_on' if on else ''}", screen(p, on)) for on in (False, True) for p in "lmr"],
-            one("light_stand", light_stand(False)), one("light_stand_on", light_stand(True)),
-            one("follow_spot", follow_spot(False)), one("follow_spot_on", follow_spot(True)),
+            *aimed("light_stand", light_stand, 4),
+            *aimed("follow_spot", follow_spot, 8),
             one("amp_rack", amp_rack(False)), one("amp_rack_on", amp_rack(True)), one("truss_leg", truss_leg()),
         ]),
         "icons/obj/concert_wide.dmi": (64, 32, [
