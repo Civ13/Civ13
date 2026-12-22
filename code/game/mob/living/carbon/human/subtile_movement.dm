@@ -31,6 +31,13 @@
 	var/tmp/human_tile_walking_step = FALSE
 	// That step's time, so a body it drags slides at the same pace (human_tile_moved).
 	var/tmp/human_tile_walk_time = 0
+	// The slide drawn for what it drags (human_tile_drag_slide), by the dragged thing's ref text.
+	var/tmp/human_tile_drag_ref
+	var/tmp/human_tile_drag_start
+	var/tmp/human_tile_drag_start_tod
+	var/tmp/human_tile_drag_time = 0
+	var/tmp/human_tile_drag_dx = 0
+	var/tmp/human_tile_drag_dy = 0
 	var/tmp/human_tile_follow_loop = FALSE
 	// Probe switch: TRUE skips the per-tick camera redraw (the old one-shot camera slide).
 	var/tmp/human_tile_follow_oneshot = FALSE
@@ -288,7 +295,7 @@
 	pixel_w = round(lag_x, 0.01)
 	pixel_z = round(lag_y, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = own_step_animate_flags())
-	human_tile_slide_mount(time)
+	human_tile_slide_mount(lag_x, lag_y, time)
 	// The following camera's redraw (human_tile_follow_resync) reads the same slide.
 	human_tile_slide_start = world.time
 	human_tile_slide_start_tod = world.timeofday
@@ -323,18 +330,23 @@
 	if (left_time <= 0)
 		return
 	var/left = left_time / human_tile_slide_time
-	pixel_w = round(-human_tile_slide_dx * left, 0.01)
-	pixel_z = round(-human_tile_slide_dy * left, 0.01)
+	var/draw_x = -human_tile_slide_dx * left
+	var/draw_y = -human_tile_slide_dy * left
+	pixel_w = round(draw_x, 0.01)
+	pixel_z = round(draw_y, 0.01)
 	animate(src, pixel_w = 0, pixel_z = 0, time = left_time, flags = own_step_animate_flags())
-	human_tile_slide_mount(left_time)
+	human_tile_slide_mount(draw_x, draw_y, left_time)
 
 /// Draws a ridden mount on the same slide as its rider, which it follows by forceMove.
-/mob/living/human/proc/human_tile_slide_mount(time)
+// Pass the start offsets: animate() has already set the rider's pixel_w/pixel_z
+// to their end values on the server, so reading them gave the mount no slide
+// (all modes video: the horse stepped a whole tile ahead of its rider).
+/mob/living/human/proc/human_tile_slide_mount(draw_x, draw_y, time)
 	var/mob/living/mount = riding ? riding_mob : null
 	if (!istype(mount) || isDeleted(mount) || mount.client || !isturf(mount.loc) || mount.loc != loc)
 		return
-	mount.pixel_w = pixel_w
-	mount.pixel_z = pixel_z
+	mount.pixel_w = round(draw_x, 0.01)
+	mount.pixel_z = round(draw_y, 0.01)
 	animate(mount, pixel_w = 0, pixel_z = 0, time = time)
 
 // A clientless body hands its step drawing to human_tile_step_slide, so a
@@ -359,17 +371,54 @@
 	return human_tile_walking_step
 
 // A thing dragged by a clientless walker moved a whole tile in one frame
-// (all modes video: logs, crates, barrels). Bodies slide themselves
-// (human_tile_moved, npc_tile_step_moved); anything else is slid here.
-/// Draws an object a clientless walker dragged dx, dy pixels as a slide over time.
-/proc/tile_drag_slide(atom/movable/dragged, dx, dy, time)
-	if (!istype(dragged) || ismob(dragged) || !isturf(dragged.loc) || (!dx && !dy) || time <= 0)
+// (all modes video: logs, crates, barrels, sheep). The walker draws it on a
+// slide of the walker's pace that carries on from where it is drawn, as its
+// own steps do. A dragged body slides itself at that pace (human_tile_moved).
+/// Draws what this clientless walker dragged from from as a slide over the walker's step time.
+/mob/living/human/proc/human_tile_drag_slide(atom/movable/dragged, turf/from, time)
+	if (!istype(dragged) || !isturf(from) || !isturf(dragged.loc) || dragged.z != from.z || ishuman(dragged))
 		return
+	var/dx = (dragged.x - from.x) * 32
+	var/dy = (dragged.y - from.y) * 32
+	if (!dx && !dy)
+		return
+	time = max(1, time) + HUMAN_TILE_SLIDE_BUFFER * world.tick_lag
+	if (istype(dragged, /mob/living/simple_animal))
+		// Its own step hook stands down while it is dragged (npc_tile_step_moved).
+		var/mob/living/simple_animal/animal = dragged
+		animal.npc_smooth_slide(dx, dy, time)
+		return
+	if (ismob(dragged))
+		return
+	var/lag_x = 0
+	var/lag_y = 0
+	var/ref = "\ref[dragged]"
+	if (human_tile_drag_ref == ref && isnum(human_tile_drag_start) && human_tile_drag_time > 0)
+		var/left = 1 - slide_elapsed(human_tile_drag_start, human_tile_drag_start_tod) / human_tile_drag_time
+		if (left > 0)
+			lag_x = -human_tile_drag_dx * left
+			lag_y = -human_tile_drag_dy * left
+	lag_x -= dx
+	lag_y -= dy
+	if (abs(lag_x) > HUMAN_TILE_SLIDE_MAX || abs(lag_y) > HUMAN_TILE_SLIDE_MAX)
+		lag_x = -dx
+		lag_y = -dy
+	// The engine's own one-tick step drawing fought the slide (the crate jerked
+	// 11-36 px back and forth). Dream Seeker does not glide whole-tile steps
+	// anyway, so a dragged object keeps NO_STEPS.
+	dragged.animate_movement = NO_STEPS
+	// animate() leaves the end values on the server, so these are its own offsets.
 	var/base_w = dragged.pixel_w
 	var/base_z = dragged.pixel_z
-	dragged.pixel_w = base_w - dx
-	dragged.pixel_z = base_z - dy
-	animate(dragged, pixel_w = base_w, pixel_z = base_z, time = time, flags = ANIMATION_PARALLEL)
+	dragged.pixel_w = base_w + round(lag_x, 0.01)
+	dragged.pixel_z = base_z + round(lag_y, 0.01)
+	animate(dragged, pixel_w = base_w, pixel_z = base_z, time = time)
+	human_tile_drag_ref = ref
+	human_tile_drag_start = world.time
+	human_tile_drag_start_tod = world.timeofday
+	human_tile_drag_time = time
+	human_tile_drag_dx = -lag_x
+	human_tile_drag_dy = -lag_y
 
 /// The clients whose camera follows this clientless body.
 /mob/living/human/proc/human_tile_followers()
