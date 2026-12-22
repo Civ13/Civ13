@@ -31,14 +31,17 @@
 
 /obj/structure/vehicle/magic/mop/New()
 	..()
+	mop_overlay = image(icon, "mop_overlay")
+	mop_overlay.layer = MOB_LAYER + 2.1
+	// A save brings its own wheel and axis.
+	if (persistence_saved_atom_construction)
+		return
 	// Brooms don't use mechanical engines or fuel tanks, but need an axis/wheel for movement logic
 	engine = null
 	fueltank = null
 	axis = new/obj/structure/vehicleparts/axis/bike
 	dwheel = new/obj/item/vehicleparts/wheel/handle/mop_handle
 	SET_LAZY_ON(dwheel, origin, src)
-	mop_overlay = image(icon, "mop_overlay")
-	mop_overlay.layer = MOB_LAYER + 2.1
 
 /obj/structure/vehicle/magic/mop/do_vehicle_check()
 	if (!driver)

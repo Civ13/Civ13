@@ -51,6 +51,9 @@
 
 /obj/structure/vehicle/motorcycle/forklift/New()
 	..()
+	// A save or crossing rebuild brings its own engine, tank and controls.
+	if (persistence_saved_atom_construction)
+		return
 	fueltank = new /obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike(src)
 	engine = new /obj/structure/engine/internal/diesel(src)
 	engine.enginesize = 1500

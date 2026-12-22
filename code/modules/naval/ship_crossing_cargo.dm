@@ -75,6 +75,7 @@
 		fueltank = locate(/obj/item/weapon/reagent_containers/glass/barrel/fueltank) in src
 	if (dwheel && dwheel.loc != src && (locate(dwheel.type) in src))
 		dwheel = locate(dwheel.type) in src
+	if (dwheel)
 		SET_LAZY_ON(dwheel, origin, src)
 	if (!engine || engine.loc != src)
 		return
