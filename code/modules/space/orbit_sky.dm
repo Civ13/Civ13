@@ -281,9 +281,6 @@ var/global/list/orbit_sky_edges = null
 
 /// Returns the cell the light-only plane holds over open vacuum (vacuum_light), as a colour matrix that turns whatever covers a pixel into it: no light of its own, the daylight where the client does not add it itself (the plane master does where it does, plane_master.dm), and full alpha. Null where lighting has no light-only plane.
 /proc/orbit_sky_edge_light()
-	#ifdef OPENDREAM
-	return null
-	#else
 	#if LIGHTING_COMPOSITION_V2
 	var/lum = daylight_on_client() ? 0 : daylight_lum()
 	var/list/tint = sun_daylight_tint()
@@ -298,7 +295,6 @@ var/global/list/orbit_sky_edges = null
 	return list(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, r, g, b, 1)
 	#else
 	return null
-	#endif
 	#endif
 
 /// Returns one image that carries an edge turf's vacuum outward on the side (dx, dy): black on SPACE_PLANE, so the sky's mask goes on past the edge. The mouse passes through it.
@@ -446,18 +442,18 @@ var/global/list/orbit_sky_edges = null
 
 /datum/orbit_sky
 	var/client/owner = null
-	var/obj/screen/orbit_sky/space_mask/space_mask
-	var/obj/screen/orbit_sky/master/master
-	var/obj/screen/orbit_sky/vacuum_light/vacuum_light
-	var/obj/screen/orbit_sky/stars/stars
-	var/obj/screen/orbit_sky/sun/sun
-	var/obj/screen/orbit_sky/limb/limb
-	var/obj/screen/orbit_sky/body/body
+	var/obj/screen/orbit_sky/space_mask/space_mask // owned
+	var/obj/screen/orbit_sky/master/master // owned
+	var/obj/screen/orbit_sky/vacuum_light/vacuum_light // owned
+	var/obj/screen/orbit_sky/stars/stars // owned
+	var/obj/screen/orbit_sky/sun/sun // owned
+	var/obj/screen/orbit_sky/limb/limb // owned
+	var/obj/screen/orbit_sky/body/body // owned
 	// Far-off asteroids drifting across the sky (orbit_sky_rocks.dm).
-	var/obj/screen/orbit_sky/rocks/rocks
-	var/obj/screen/orbit_compass/compass
-	var/obj/screen/orbit_compass/drift/drift
-	var/obj/screen/orbit_compass/needle/needle
+	var/obj/screen/orbit_sky/rocks/rocks // owned
+	var/obj/screen/orbit_compass/compass // owned
+	var/obj/screen/orbit_compass/drift/drift // owned
+	var/obj/screen/orbit_compass/needle/needle // owned
 	// What is drawn now; null until the first aim().
 	var/mode = null
 	var/heading = null

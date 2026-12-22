@@ -24,21 +24,26 @@ var/global/list/car_workshop_prototypes = list()
 /proc/car_workshop_build_refusal(mob/user, result_type)
 	if (!ispath(result_type, /obj/structure/car_workshop))
 		return null
+	return car_workshop_prototype(result_type).build_refusal(user, get_turf(user))
+
+/// The unplaced press of result_type that answers questions about it.
+/proc/car_workshop_prototype(result_type)
+	RETURN_TYPE(/obj/structure/car_workshop)
 	var/obj/structure/car_workshop/P = car_workshop_prototypes[result_type]
 	if (QDELETED(P))
 		P = new result_type(null)
 		P.should_save = FALSE
 		car_workshop_prototypes[result_type] = P
-	return P.build_refusal(user, get_turf(user))
+	return P
 
 /obj/structure/car_workshop/persistence_runtime_var(key)
-	return (key in list("busy", "assembly_time", "powerneeded", "powersource", "project_frames")) || ..(key)
+	return (key in list("busy", "assembly_time", "powerneeded", "powersource_ref", "project_frames")) || ..(key)
 
 /obj/structure/car_workshop/after_load()
 	..()
 	busy = FALSE
 	powerneeded = 0
-	powersource = null
+	SET_LAZY(powersource, null)
 	// A press saved before it had its own art comes back with it.
 	icon = initial(icon)
 	icon_state = initial(icon_state)
@@ -116,6 +121,10 @@ var/global/list/car_workshop_prototypes = list()
 /// Returns TRUE when T is a dry, open floor turf usable as part of the assembly bay.
 /obj/structure/car_workshop/proc/bay_floor(turf/T)
 	return istype(T, /turf/floor) && !istype(T, /turf/floor/beach/water) && !T.density
+
+/// Returns TRUE when what the workshop builds is launched into deep water beside it.
+/obj/structure/car_workshop/proc/builds_afloat()
+	return FALSE
 
 /// Returns the footprint size of the largest model the workshop can build.
 /obj/structure/car_workshop/proc/largest_model_size()
@@ -200,14 +209,19 @@ var/global/list/car_workshop_prototypes = list()
 		return
 	var/key = stock_key(I)
 	if (key)
-		var/obj/item/stack/S = I
-		var/wool_payment = key == "cloth" && istype(S, /obj/item/stack/material/woolcloth)
-		var/payment = min(S.amount, stock_cap(key) - (stock[key] || 0))
-		if (payment > 0 && S.use(payment))
-			stock[key] = (stock[key] || 0) + payment
-			if (wool_payment) stock["woolcloth"] = (stock["woolcloth"] || 0) + payment
+		take_stock(I, key)
 		return
 	return ..()
+
+/// Puts up to most of the stack S into the stock as key, as far as there is room. Returns the amount taken.
+/obj/structure/car_workshop/proc/take_stock(obj/item/stack/S, key, most = INFINITY)
+	var/wool_payment = key == "cloth" && istype(S, /obj/item/stack/material/woolcloth)
+	var/payment = min(S.amount, stock_cap(key) - (stock[key] || 0), most)
+	if (payment <= 0 || !S.use(payment))
+		return 0
+	stock[key] = (stock[key] || 0) + payment
+	if (wool_payment) stock["woolcloth"] = (stock["woolcloth"] || 0) + payment
+	return payment
 
 // Wheels are structures: drag an unused wheel onto the workshop.
 /obj/structure/car_workshop/MouseDrop_T(atom/movable/O, mob/living/human/H)
@@ -218,7 +232,7 @@ var/global/list/car_workshop_prototypes = list()
 		if (powersource)
 			powersource.update_power(0, 1, src)
 			powersource.connections -= src
-		powersource = O
+		SET_LAZY(powersource, O)
 		powersource.connections |= src
 		to_chat(H, SPAN_NOTICE("You connect \the [src] to the power cable."))
 		return
@@ -386,7 +400,7 @@ var/global/list/car_workshop_prototypes = list()
 	power_point_forget_owner()
 	if (powersource)
 		power_point_unlink_source()
-	powersource = best
+	SET_LAZY(powersource, best)
 	best.connections |= src
 
 // The cable a press picked (or kept from an earlier pick) can be a dead stub
@@ -408,7 +422,7 @@ var/global/list/car_workshop_prototypes = list()
 		power_point_forget_owner()
 		if (powersource)
 			power_point_unlink_source()
-		powersource = C
+		SET_LAZY(powersource, C)
 		C.connections |= src
 		if (..())
 			return TRUE
@@ -490,17 +504,17 @@ var/global/list/car_workshop_prototypes = list()
 			O.anchored = TRUE
 			if (istype(O, /obj/structure/vehicleparts/frame))
 				var/obj/structure/vehicleparts/frame/F = O
-				F.axis = A
+				SET_LAZY_ON(F, axis, A)
 				A.components += F
 			if (istype(O, /obj/structure/engine/internal))
-				A.engine = O
-				A.engine.key_axis = A
+				SET_LAZY_ON(A, engine, O)
+				SET_LAZY_ON(A.engine, key_axis, A)
 				A.engine.engineclass = istype(A, /obj/structure/vehicleparts/axis/car) ? "carengine" : "engine"
 				A.engine.icon = 'icons/obj/vehicles/vehicleparts.dmi'
 			// A traction engine's steam engine keeps its own look (traction_engine.dm).
 			else if (istype(O, /obj/structure/engine) && A.runs_on_steam())
-				A.engine = O
-				A.engine.key_axis = A
+				SET_LAZY_ON(A, engine, O)
+				SET_LAZY_ON(A.engine, key_axis, A)
 			if (istype(O, /obj/structure/bed/chair/drivers))
 				D = O
 	if (!D || !A.engine)
@@ -510,19 +524,19 @@ var/global/list/car_workshop_prototypes = list()
 		return null
 	A.check_corners()
 	A.loc = A.corners[2]
-	D.axis = A
-	A.wheel = D.wheel
-	A.wheel.control = locate(/obj/structure/vehicleparts/frame) in D.loc
+	SET_LAZY_ON(D, axis, A)
+	SET_LAZY_ON(A, wheel, D.wheel)
+	SET_LAZY_ON(A.wheel, control, locate(/obj/structure/vehicleparts/frame) in D.loc)
 	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/F in parts)
-		A.engine.fueltank = F
+		SET_LAZY_ON(A.engine, fueltank, F)
 		F.icon_state = "fueltank_incar"
 	for (var/obj/structure/vehicleparts/movement/W in parts)
 		var/obj/structure/vehicleparts/frame/F = locate() in W.loc
 		W.MouseDrop(F)
 	for (var/obj/structure/lamp/lamp_small/tank/L in parts)
-		L.connection = A.engine
+		SET_LAZY_ON(L, connection, A.engine)
 	for (var/obj/structure/vehicleparts/license_plate/P in parts)
-		P.axis = A
+		SET_LAZY_ON(P, axis, A)
 		P.reg_number = A.reg_number
 		P.name = A.reg_number
 	// The turning matrix is square, including empty space alongside the body.
@@ -531,7 +545,7 @@ var/global/list/car_workshop_prototypes = list()
 			var/turf/T = locate(x + dx, y + dy, z)
 			if (!(locate(/obj/structure/vehicleparts/frame) in T))
 				var/obj/effect/pseudovehicle/P = new(T)
-				P.link = A
+				SET_LAZY_ON(P, link, A)
 				P.dir = SOUTH
 				A.components += P
 	A.check_matrix()

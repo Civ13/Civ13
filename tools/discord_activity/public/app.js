@@ -1,7 +1,13 @@
-// The page Discord opens: says hello to the Discord client, then follows the live view.
-import { showPlanners, hidePlanners } from '/planners.js';
+// The page Discord opens: says hello to the Discord client, follows the character on view and
+// draws them, and starts or stops playing them (play.js).
+import { Painter, unpack } from './paint.js';
+import { showPlanners, hidePlanners } from './planners.js';
+import { connect, hear, isPlaying, join, openSetup, quiet, start, stop } from './play.js';
+import { startVerify } from './verify.js';
+import { asDump, Scene, TILES, VIEW } from './scene.js';
 
-const TILES = 15, applicationId = document.querySelector('script[data-application]').dataset.application;
+const applicationId = document.querySelector('script[data-application]').dataset.application;
+const LINES = 4; // requests kept open, so that frames keep coming however long one travels
 const $ = id => document.getElementById(id), canvas = $('view'), note = $('note'), slot = $('slot');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -9,24 +15,86 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Discord keeps its loading screen up.
 const params = new URLSearchParams(location.search), frame = params.get('frame_id');
 if (frame && window.parent !== window) {
-  (window.parent.opener ?? window.parent).postMessage([0, { v: 1, encoding: 'json', client_id: applicationId, frame_id: frame, ...(params.get('platform') === 'desktop' ? { sdk_version: '2.5.0' } : {}) }], document.referrer || '*');
+  discord([0, { v: 1, encoding: 'json', client_id: applicationId, frame_id: frame, ...(params.get('platform') === 'desktop' ? { sdk_version: '2.5.0' } : {}) }]);
+}
+function discord(message) { (window.parent.opener ?? window.parent).postMessage(message, document.referrer || '*'); }
+/** Opens a web page in the player's browser. Only Discord may leave this page. */
+function browse(url) {
+  if (frame && window.parent !== window) discord([1, { cmd: 'OPEN_EXTERNAL_LINK', args: { url }, nonce: crypto.randomUUID() }]);
+  else window.open(url, '_blank', 'noopener');
 }
 
-const drawer = new Worker('/draw.js', { type: 'module' });
-let drawn = null;
-drawer.onmessage = ({ data }) => { paint(data); drawn?.(); };
-drawer.onerror = () => { say('The picture could not be drawn on this device.'); drawn?.(); };
+// --- Drawing -----------------------------------------------------------------------------
 
-function paint({ width, height, rgba, region: [x1, , , y2], center: [cx, cy], number, ms }) {
-  const size = canvas.width / TILES, g = canvas.getContext('2d');
+const scene = new Scene();
+let painter = null, drawer = null, news = [], changed = false;
+try { painter = new Painter(canvas); painter.onRestored = () => { for (const sprite of scene.sprites.values()) painter.add(sprite); changed = true; }; }
+catch {
+  // No graphics chip to draw with: a worker draws each picture whole.
+  drawer = new Worker('/draw.js', { type: 'module' });
+  drawer.onmessage = ({ data }) => { drawer.busy = false; paste(data); };
+  drawer.onerror = () => say('The picture could not be drawn on this device.');
+}
+
+function paste({ width, height, rgba, region: [x1, , , y2], center: [cx, cy] }) {
+  if (canvas.width !== VIEW) canvas.width = canvas.height = VIEW;
+  const g = canvas.getContext('2d'), half = (TILES - 1) / 2, size = VIEW / TILES;
   // Near the edge of the world the picture is cut short: keep the character in the middle.
-  const left = (x1 - (cx - (TILES - 1) / 2)) * size, top = (cy + (TILES - 1) / 2 - y2) * size;
   g.fillStyle = '#000';
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  g.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer), width, height), left, top);
-  canvas.classList.remove('stale');
-  canvas.dataset.frame = number;
-  canvas.dataset.ms = ms.toFixed(0);
+  g.fillRect(0, 0, VIEW, VIEW);
+  g.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer), width, height), (x1 - (cx - half)) * size, (cy + half - y2) * size);
+}
+
+/** Drawings and frames of the last second, for the tests. */
+const count = { drawn: 0, told: 0, ms: 0 };
+setInterval(() => { Object.assign(canvas.dataset, { drawn: count.drawn, told: count.told, ms: (count.ms / (count.drawn || 1)).toFixed(1) }); count.drawn = count.told = count.ms = 0; }, 1000);
+
+/** How finely the view is drawn: a whole number of canvas pixels to each of the game's, so that none
+ * is wider than another. A device that can't keep up gets fewer. */
+let finest = 3, late = 0, last = 0;
+function fineness(now) {
+  const want = Math.max(1, Math.min(finest, Math.ceil(canvas.clientWidth * devicePixelRatio / VIEW - 0.05)));
+  late = now - last < 200 ? Math.max(0, late + (now - last > 34 ? 1 : -1)) : late;
+  last = now;
+  if (late > 20 && want > 1) { finest = want - 1; late = 0; }
+  return Math.min(want, finest);
+}
+
+function draw(now) {
+  requestAnimationFrame(draw);
+  if (!scene.center || $('live').hidden) return;
+  if (drawer) {
+    if (!changed || drawer.busy) return;
+    drawer.busy = true;
+    drawer.postMessage({ news, dump: asDump(scene, now) });
+    news = [];
+  } else {
+    if (!changed && !scene.moving(now)) return;
+    const began = performance.now();
+    painter.paint(scene, now, VIEW * fineness(now));
+    count.ms += performance.now() - began;
+  }
+  changed = false;
+  count.drawn++;
+}
+requestAnimationFrame(draw);
+new ResizeObserver(() => { changed = true; }).observe(canvas);
+
+function take(body) {
+  if (body.reset) painter?.clear();
+  for (const sprite of body.sprites) { unpack(sprite); painter?.add(sprite); }
+  if (drawer) news.push({ reset: body.reset, sprites: body.sprites, appearances: body.appearances });
+  scene.apply(body, performance.now());
+  changed = true;
+  count.told++;
+  canvas.dataset.frame = body.number;
+  $('who').textContent = body.name;
+  hear(body);
+  $('play').hidden = Boolean(body.playing || body.in_game);
+  $('stop').hidden = !body.playing || Boolean(body.lobby);
+  birth(Boolean(body.lobby));
+  if (!body.lobby) made = true;
+  say('');
 }
 
 function say(text) {
@@ -34,51 +102,107 @@ function say(text) {
   canvas.classList.toggle('stale', text !== '');
 }
 
+// --- Following -------------------------------------------------------------------------------
+
 async function ask(url, options) {
   const response = await fetch(url, options), body = await response.json().catch(() => ({}));
   return { status: response.status, body };
 }
+const post = (url, body) => ask(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-let run = 0;
-async function follow() {
+let run = 0, view = null;
+let made = false; // the view shows a character, not character setup
+/** Reads the frames of one view until it ends. Returns what stopped it: {status, body}. */
+async function read(id, mine) {
+  const early = new Map(); // frames that overtook an earlier one
+  let got = 0, over = null, missed = 0;
+  const one = async () => {
+    while (!over && mine === run) {
+      const lost = missed;
+      missed = 0;
+      const { status, body } = await ask(`/api/frame?view=${id}&got=${got}${lost ? `&lost=${lost}` : ''}`);
+      if (over || mine !== run) return;
+      if (status !== 200 || body.waiting || body.restart) { over = { status, body }; return; }
+      if (body.same) { if (early.size) missed = got + 1; continue; }
+      if (body.number > got) early.set(body.number, body);
+      while (early.has(got + 1)) { const next = early.get(++got); early.delete(got); take(next); }
+      if (early.size > LINES) missed = got + 1;
+    }
+  };
+  // One request alone first: it finds the character, and the first frame is the large one.
+  await Promise.all(Array.from({ length: LINES }, async (_, i) => { while (i && !got && !over && mine === run) await sleep(20); return one(); }));
+  return over;
+}
+
+/** Character setup for a new character: shown over the empty view until it is made. */
+function birth(on) {
+  $('birth').hidden = !on;
+  document.body.classList.toggle('lobby', on);
+}
+
+/** Follows the character on view, or with `fresh` sets up a new one. `ask` puts the player's case to staff. */
+async function follow({ fresh = false, ask = false } = {}) {
   const mine = ++run;
-  let view = null, after = 0, wait = 1000;
+  let wait = 1000;
+  quiet();
+  birth(false);
+  $('play').hidden = $('stop').hidden = true;
   say('Connecting to the game');
   while (mine === run) {
     try {
-      if (!view) {
-        const opened = await ask('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot: Number(slot.value) || null }) });
-        if (opened.status !== 200) {
-          say(opened.body.message ?? "The game isn't answering right now.");
-          if (opened.status === 401 || opened.status === 403) return;
-          offer('Open the planners', () => show('plan'));
-          await sleep(5000);
-          continue;
-        }
-        view = opened.body.view; after = 0;
-      }
-      const { status, body } = await ask(`/api/frame?view=${view}&after=${after}`);
+      const opened = await post('/api/watch', { slot: fresh ? null : Number(slot.value) || null, fresh, ask });
       if (mine !== run) return;
-      if (status === 410) { say(body.message); return offer('Watch here', follow); }
+      if (opened.status !== 200) {
+        say(opened.body.message ?? "The game isn't answering right now.");
+        if (opened.status === 401 || opened.status === 403) return;
+        offer('Open the planners', () => show('plan'));
+        await sleep(5000);
+        continue;
+      }
+      view = opened.body.view;
+      made = false;
+      const ended = await read(view, mine);
+      if (mine !== run) return;
+      if (made) fresh = ask = false; // the new character is in the game: follow them from here
+      const { status, body } = ended;
+      wait = 1000;
+      if (body.restart) continue;
+      if (status === 410) { quiet(); say(body.message); return offer('Watch here', () => follow()); }
       if (status === 401 || status === 403) return say(body.message);
       if (status !== 200) throw new Error(String(status));
-      wait = 1000;
-      if (body.waiting) { say(body.message); offer('Open the planners', () => show('plan')); await sleep(3000); continue; }
-      if (body.same) continue;
-      const done = new Promise(r => { drawn = r; });
-      drawer.postMessage(body);
-      after = body.number;
-      $('who').textContent = body.name;
-      say('');
-      await done;
-    } catch {
+      quiet();
+      birth(false);
+      $('play').hidden = $('stop').hidden = true;
+      say(body.message);
+      if (body.waiting === 'died' && !slot.value) return offer('Start a new character', () => follow({ fresh: true }));
+      if (fresh && body.waiting !== 'wait') {
+        // The land said no, or setup was closed: nothing changes until the player does something.
+        if (body.waiting === 'review') return offer('Ask staff to let me in', () => follow({ fresh, ask: true }));
+        return offer('Back', () => follow());
+      }
+      ask = false;
+      if (!fresh && body.waiting === 'absent' && !slot.value) offer('Start a new character', () => follow({ fresh: true }));
+      else offer('Open the planners', () => show('plan'));
+      await sleep(3000);
+    } catch (error) {
       if (mine !== run) return;
+      console.warn(error);
       say('The connection dropped. Trying again.');
       await sleep(wait);
       wait = Math.min(wait * 2, 15000);
     }
   }
 }
+
+connect({
+  scene,
+  async post(body) {
+    try {
+      const { body: answer } = await post('/api/play', { view, ...body });
+      return answer.error && !answer.message ? { ...answer, message: 'That did not work. Try again.' } : answer;
+    } catch { return { error: 'offline', message: 'The connection dropped. Try again.' }; }
+  },
+});
 
 /** One button under the note. */
 function offer(text, action) {
@@ -89,18 +213,35 @@ function offer(text, action) {
   note.append(document.createElement('br'), button);
 }
 
-/** Shows one of the two halves of the page: 'live' or 'plan'. */
+/** Shows one of the two halves of the page: 'live' or 'plan'. A character being played stays so. */
 function show(tab) {
-  const live = tab === 'live';
+  const live = tab === 'live', followed = run && isPlaying();
   for (const [name, on] of [['live', live], ['plan', !live]]) {
     $(name).hidden = !on;
     $(`tab-${name}`).setAttribute('aria-pressed', on);
   }
   $('character').hidden = !live;
-  if (live) { hidePlanners(); follow(); } else { run++; showPlanners(); }
+  changed = true;
+  if (live) { hidePlanners(); if (!followed) follow(); } else { if (!followed) run++; showPlanners(); }
 }
 
-slot.onchange = follow;
+$('play').onclick = async () => {
+  $('play').disabled = true;
+  const why = await start();
+  $('play').disabled = false;
+  if (why) { say(why); offer('Watch', () => say('')); }
+};
+$('stop').onclick = () => stop();
+$('join').onclick = async () => {
+  $('join').disabled = true;
+  $('birth-said').textContent = '';
+  $('birth-said').textContent = await join();
+  $('join').disabled = false;
+};
+$('setup').onclick = () => openSetup();
+$('leave').onclick = async () => { await stop(); follow(); };
+slot.onchange = async () => { if (isPlaying()) await stop(); follow(); };
+startVerify({ post, browse });
 $('tab-live').onclick = () => show('live');
 $('tab-plan').onclick = () => show('plan');
 show('live');

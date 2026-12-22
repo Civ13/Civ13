@@ -268,7 +268,7 @@ var/global/list/deep_crew_sub_markers
 		K.link_end_neighbors(null, FALSE)
 	// Fittings standing on the run join it, as they do on map-placed cable.
 	for (var/obj/structure/cable/K in cables)
-		for (var/obj/O in K.loc)
+		for (var/obj/O in storey_contents(K.loc, K))
 			if (O != K && !istype(O, /obj/structure/cable) && !istype(O, /obj/item))
 				O.map_cable_attach(K)
 
@@ -924,6 +924,18 @@ var/global/list/deep_crew_sub_markers
 
 /// Map hook: why player P may not join the round as rank now (new_player.dm), or null.
 /obj/map_metadata/proc/late_spawn_refusal(mob/new_player/P, rank)
+	return null
+
+/// Map hook: the round types players vote on at the start, each with the players it needs, or null for the usual gamemode vote.
+/obj/map_metadata/proc/round_types()
+	return null
+
+/// Map hook: the round type played with this many players when nobody votes.
+/obj/map_metadata/proc/default_round_type(players)
+	return null
+
+/// Map hook: the tile H starts on (job_controller.dm), or null for the job's own landmarks.
+/obj/map_metadata/proc/join_spot(mob/living/human/H)
 	return null
 
 /// Joining: a crew member out of lives sits the rest of the season out.

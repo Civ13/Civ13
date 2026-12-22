@@ -94,7 +94,7 @@
 			for (var/list/N in part_nodes) ids[N["id"]] = TRUE
 		for (var/i in 1 to entries.len)
 			var/list/E = entries[i]
-			var/reach = length(part_nodes) && islist(part_nodes[1]) && istext(part_nodes[1]["type"]) && ispath(text2path(part_nodes[1]["type"]), /obj/structure/vehicleparts/axis/aircraft) ? 6 : 3
+			var/reach = length(part_nodes) && islist(part_nodes[1]) && istext(part_nodes[1]["type"]) && ispath(text2path(part_nodes[1]["type"]), /obj/structure/vehicleparts/axis/aircraft) ? 8 : 3
 			if (!islist(E) || !istext(E["id"]) || !isnum(E["dx"]) || !isnum(E["dy"]) || abs(E["dx"]) > reach || abs(E["dy"]) > reach || round(E["dx"]) != E["dx"] || round(E["dy"]) != E["dy"]) return FALSE
 			var/list/graph = E["equipment"]
 			if (!C.validate(graph) || graph["schema"] != 2 || graph["nodes"][1]["id"] != E["id"]) return FALSE

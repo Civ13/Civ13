@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests/save_movement'))
-from source_adapter import extract, project
+from source_adapter import extract, plain_links, project
 
 DEATH = '/mob/living/simple_animal/death'
 RIDING = ROOT / 'code/game/mob/living/simple_animal/riding.dm'
@@ -132,7 +132,7 @@ class DeathTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.before = BEFORE.read_text()
-        cls.after = RIDING.read_text()
+        cls.after = plain_links(RIDING.read_text())
 
     def test_frozen_preimage_diff_is_only_the_guarded_clear(self):
         inserted = '\t\tif (rider.riding_mob == src)\n\t\t\trider.riding_mob = null\n'
@@ -274,6 +274,7 @@ class CorpseTests(unittest.TestCase):
         env = dict(parent=parent, DEAD=self.DEAD, HOSTILE=object(), WIZARD_MAP=object(), map=None,
                    istype=lambda value, kind: False, ishuman=lambda value: False,
                    walk=lambda target, direction: trace.append(('walk', direction)),
+                   gait_stop=lambda: None,  # gaits.dm
                    delayed_decay=lambda target, timer: trace.append(('decay', timer)),
                    wildlife_deaths=N(record=lambda target: trace.append('tally')),
                    accolade_animal_killed=lambda target: None,  # accolades.dm

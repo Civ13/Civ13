@@ -44,17 +44,17 @@
 	var/b_type = "A+"	//Player's bloodtype
 
 	//Equipment slots
-	var/obj/item/wear_suit = null
-	var/obj/item/w_uniform = null
-	var/obj/item/shoes = null
-	var/obj/item/belt = null
-	var/obj/item/gloves = null
-	var/obj/item/head = null
-	var/obj/item/l_ear = null
-	var/obj/item/r_ear = null
-	var/obj/item/wear_id = null
-	var/obj/item/r_store = null
-	var/obj/item/l_store = null
+	var/obj/item/wear_suit = null // carried
+	var/obj/item/w_uniform = null // carried
+	var/obj/item/shoes = null // carried
+	var/obj/item/belt = null // carried
+	var/obj/item/gloves = null // carried
+	var/obj/item/head = null // carried
+	var/obj/item/l_ear = null // carried
+	var/obj/item/r_ear = null // carried
+	var/obj/item/wear_id = null // carried
+	var/obj/item/r_store = null // carried
+	var/obj/item/l_store = null // carried
 
 	var/icon/stand_icon = null
 
@@ -195,8 +195,8 @@
 	var/lastz = 0
 
 	var/driver = FALSE
-	var/obj/structure/vehicle/driver_vehicle = null
+	LAZY_VAR(/obj/structure/vehicle, driver_vehicle)
 	var/riding = FALSE // if riding a horse
-	var/mob/living/simple_animal/riding_mob = null
+	LAZY_VAR(/mob/living/simple_animal, riding_mob)
 
 	map_storage_saved_vars  = "name;real_name;r_eyes;g_eyes;b_eyes;s_tone;r_skin;g_skin;b_skin;lip_style;age;b_type;w_uniform;shoes;belt;gloves;l_ear;r_ear;wear_id;r_store;l_store;head;toxloss;oxyloss;cloneloss;brainloss;internal_organs;organs;wear_mask;wear_suit;dna;species;back;gender;r_hand;l_hand;flavor_text"

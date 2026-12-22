@@ -383,7 +383,7 @@ var/global/list/police_paper_bins = list()
 	base_icon = "police_record"
 	name = "Arrest Warrant"
 	var/reason = "Mischief"
-	var/mob/living/human/tgt_mob = null
+	LAZY_VAR(/mob/living/human, tgt_mob)
 	var/tgt = "Unknown"
 	var/tgtcmp = "Unknown"
 	var/arn = 0
@@ -616,7 +616,7 @@ var/global/list/police_paper_bins = list()
 	var/list/turf/emptyTurfs = new
 	for(var/turf/T in range(max_range,src))
 		var/invalid = FALSE
-		for (var/obj/structure/simple_door/SD in T)
+		for (var/obj/structure/simple_door/SD in storey_contents_at(T, 0))
 			invalid = TRUE
 		if (!invalid)
 			emptyTurfs += T

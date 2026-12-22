@@ -21,6 +21,7 @@
 	desc = "A rigging shed and slipway for crewed airships. Feed it wood, aluminium, steel, cloth, plastic and sausage casings, then use an airship sheet on it: it lays her deck on the clear, level ground to the northeast and commissions her."
 	icon_state = "airship_yard"
 	piece_projects = FALSE
+	var/tmp/laying_code = null // the sheet whose deck is being laid now
 
 /obj/structure/car_workshop/airship_yard/models()
 	return list()
@@ -117,8 +118,8 @@
 				return FALSE
 	return TRUE
 
-/// Returns the reason H cannot build airship design D here, or null if they can.
-/obj/structure/car_workshop/airship_yard/proc/air_refusal(mob/living/human/H, datum/air_draught/D)
+/// Returns the reason H cannot build airship design D here whatever is in stock, or null if they can.
+/obj/structure/car_workshop/airship_yard/proc/air_sheet_refusal(mob/living/human/H, datum/air_draught/D)
 	if (!D)
 		return "The sheet cannot be read."
 	var/list/errors = D.problems()
@@ -135,6 +136,13 @@
 		return "[english_list(research)] research [research.len == 1 ? "is" : "are"] required to build the [D.name]."
 	if (!air_bay_clear(D))
 		return "The [D.name] needs the ground she covers northeast of the yard clear: dry, level, open ground with nothing on it, [D.width] tiles east and [D.length] north."
+	return null
+
+/// Returns the reason H cannot build airship design D here, or null if they can.
+/obj/structure/car_workshop/airship_yard/proc/air_refusal(mob/living/human/H, datum/air_draught/D)
+	. = air_sheet_refusal(H, D)
+	if (.)
+		return
 	// Its engines take metal machine parts from the builder, as at the engine maker.
 	var/parts_refusal = machine_parts_refusal(H, engine_parts_total(D.engine_builds()), "The [D.name]'s engine")
 	if (parts_refusal)
@@ -156,9 +164,21 @@
 		to_chat(H, SPAN_WARNING(refusal))
 		qdel(D)
 		return null
-	var/list/deck = D.deck_cells()
-	var/choice = WWinput(H, "Build the [D.name], [deck.len] tiles of deck in a [D.width] by [D.length] rectangle, for [D.costs_text()]? She will be laid facing north on the ground northeast of the yard and commissioned under her name, held in place with her gas cells and tanks empty.", name, "Cancel", list("Build her", "Cancel"))
-	if (choice != "Build her" || busy || !Adjacent(H) || !allowed(H) || S.loc != H)
+	var/choice = WWinput(H, "Build the [D.name], [length(D.deck_cells())] tiles of deck in a [D.width] by [D.length] rectangle, for [D.costs_text()]? She will be laid facing north on the ground northeast of the yard and commissioned under her name, held in place with her gas cells and tanks empty.", name, "Cancel", list("Build her", "Cancel"))
+	qdel(D)
+	if (choice != "Build her")
+		return null
+	return lay_air_sheet(H, S)
+
+/// Has H build the airship on sheet S, in hand, without asking. Returns the helm of the airship built, or null.
+/obj/structure/car_workshop/airship_yard/proc/lay_air_sheet(mob/living/human/H, obj/item/ship_draught/S)
+	if (busy || QDELETED(S) || S.loc != H || !Adjacent(H) || !allowed(H))
+		return null
+	var/code = S.draught_code
+	var/datum/air_draught/D = S.air_draught()
+	var/refusal = air_refusal(H, D)
+	if (refusal)
+		to_chat(H, SPAN_WARNING(refusal))
 		qdel(D)
 		return null
 	busy = TRUE
@@ -168,7 +188,10 @@
 		to_chat(H, SPAN_WARNING("Connect an active cable supply with 20 available power."))
 		qdel(D)
 		return null
+	laying_code = code
+	faction_plan_laid_by(src, code, H) // faction_plans.dm
 	var/completed = wait_for_assembly(H)
+	laying_code = null
 	if (QDELETED(src))
 		qdel(D)
 		return null
@@ -184,7 +207,10 @@
 			else
 				helm = result
 				take_machine_parts(H, engine_parts_total(D.engine_builds()))
-				log_game("[key_name(H)] built the airship [D.name] ([deck.len] tiles) at the airship yard at [x],[y],[z].")
+				var/faction = faction_plan_finished_at(src, code, H)
+				if (faction)
+					map.record_faction_airship(faction, helm, code, H) // faction_vehicles.dm
+				log_game("[key_name(H)] built the airship [D.name] ([length(D.deck_cells())] tiles) at the airship yard at [x],[y],[z].")
 				to_chat(H, SPAN_NOTICE("The [D.name] is laid and commissioned, holding her position. Fill her gas cells with hydrogen or helium[D.count_parts("E") ? " and her tanks with fuel" : ""], then cast off and lift off at her helm."))
 	finish_work()
 	qdel(D)
@@ -250,7 +276,7 @@
 			if (!best || get_dist(E, F) < get_dist(E, best))
 				best = F
 		if (best)
-			E.fueltank = best
+			SET_LAZY_ON(E, fueltank, best)
 			tanks -= best
 	var/problem = helm.commission(D.name, NORTH)
 	if (problem)

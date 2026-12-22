@@ -167,7 +167,8 @@
 	if (npc_subtile_transaction || world.time < npc_subtile_until || !npc_subtile_intent_valid(intent_owner) || ecology_animal_frozen(src))
 		return FALSE
 	npc_subtile_auto_admit()
-	var/direction = get_dir(src, destination)
+	// A wide body lies over the tiles north and east of its own, where get_dir from it finds no direction.
+	var/direction = get_dir(isnull(wide_bound_left) ? src : loc, destination)
 	if (!npc_subtile_enabled || !npc_subtile_ready() || !(direction in alldirs) || destination != get_step(src, direction) || !isnum(interval) || interval < world.tick_lag || interval > 100)
 		if (pulse_only)
 			return FALSE
@@ -278,7 +279,6 @@
 		return FALSE
 	npc_subtile_prune_pending()
 	walk(src, 0)
-	walk_id = 0
 	if (moving)
 		moving = FALSE
 		found_path = list()
@@ -391,7 +391,7 @@
 
 /datum/npc_subtile_pending_intent
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/atom/target
 	var/kind
 	var/mode
@@ -501,7 +501,7 @@
 			if ("towards")
 				walk_towards(src, target, lag)
 			if ("away")
-				walk_away_od(src, target, distance_limit, lag)
+				walk_away(src, target, distance_limit, lag)
 			if ("path")
 				walk_to(src, target, distance_limit, lag)
 			if ("direction")
@@ -540,7 +540,6 @@
 	npc_subtile_stop_pet_walk()
 	npc_subtile_stop_pursuit()
 	walk(src, 0)
-	walk_id = 0
 	if (moving)
 		moving = FALSE
 		target_obj = null
@@ -586,7 +585,7 @@
 
 /datum/npc_subtile_wild_walk
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/atom/target
 	var/mode
 	var/interval
@@ -770,7 +769,7 @@
 
 /datum/npc_subtile_recovery
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/generation
 	var/expected_stance
 	var/mob/living/expected_combat_target
@@ -836,7 +835,6 @@
 	npc_subtile_stop_wild_walk()
 	npc_subtile_stop_pet_walk()
 	walk(src, 0)
-	walk_id = 0
 	if (moving)
 		moving = FALSE
 		target_obj = null
@@ -868,7 +866,7 @@
 
 /datum/npc_subtile_follow
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/atom/target
 	var/generation
 	var/expected_stance
@@ -956,7 +954,6 @@
 	npc_subtile_stop_pet_walk()
 	npc_subtile_stop_wild_walk()
 	walk(src, 0)
-	walk_id = 0
 	if (moving)
 		moving = FALSE
 		target_obj = null
@@ -1012,7 +1009,7 @@
 
 /datum/npc_subtile_flee
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/atom/target
 	var/max_distance
 	var/interval
@@ -1081,7 +1078,6 @@
 	npc_subtile_stop_pursuit()
 	npc_subtile_stop_wild_walk()
 	walk(src, 0)
-	walk_id = 0
 	if (moving)
 		moving = FALSE
 		target_obj = null
@@ -1117,7 +1113,7 @@
 
 /datum/npc_subtile_pet_walk
 	should_save = FALSE
-	var/mob/living/simple_animal/pet/actor
+	var/mob/living/simple_animal/pet/actor // holder
 	var/atom/target
 	var/mode
 	var/distance_limit
@@ -1176,7 +1172,7 @@
 
 /datum/npc_subtile_pulse
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/turf/destination
 	var/direction
 	var/sx
@@ -1192,7 +1188,7 @@
 // column in the same pulse. Keep diagonals and direction changes unsupported.
 /datum/npc_subtile_large_frame
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/datum/npc_subtile_pulse/pulse
 	var/datum/npc_subtile_transaction/transaction
 	var/list/start
@@ -1248,7 +1244,7 @@
 
 /// Starts a large-animal exit frame for pulse P and returns it, or null when the pulse is not eligible.
 /mob/living/simple_animal/proc/npc_subtile_begin_large_frame(datum/npc_subtile_pulse/P)
-	if (!npc_subtile_large_exit_enabled || npc_subtile_large_frame || !P || P.armed || P.restoring || P.actor != src || P != npc_subtile_pulse || !npc_subtile_transaction || client || !isturf(loc) || world.icon_size != 32 || !(P.direction in list(NORTH, SOUTH, EAST, WEST)) || dir != P.direction || bound_y != 0 || !(bound_x in list(0, 64)) || bound_width != 96 || bound_height != 96 || !(istype(src, /mob/living/simple_animal/hostile/mammoth) || istype(src, /mob/living/simple_animal/hostile/dinosaur/trex)) || !human_subtile_same(P.before, npc_subtile_snapshot()))
+	if (!npc_subtile_large_exit_enabled || npc_subtile_large_frame || !P || P.armed || P.restoring || P.actor != src || P != npc_subtile_pulse || !npc_subtile_transaction || client || !isturf(loc) || world.icon_size != 32 || !(P.direction in list(NORTH, SOUTH, EAST, WEST)) || dir != P.direction || bound_y != 0 || !(bound_x in list(0, wide_bound_left)) || bound_width != 96 || bound_height != 96 || !(istype(src, /mob/living/simple_animal/hostile/mammoth) || istype(src, /mob/living/simple_animal/hostile/dinosaur/trex)) || !human_subtile_same(P.before, npc_subtile_snapshot()))
 		return null
 	if (!P.destination || P.destination.z != z || !isnum(P.sx) || !isnum(P.sy) || P.sx != round(P.sx) || P.sy != round(P.sy) || P.sx < 0 || P.sx >= 32 || P.sy < 0 || P.sy >= 32)
 		return null
@@ -1295,7 +1291,7 @@
 
 /datum/npc_subtile_transaction
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/datum/intent_owner
 	var/direction
 	var/start_time
@@ -1364,7 +1360,7 @@
 		var/turf/front = get_step(actor, front_direction)
 		if (map && front && map.check_caribbean_block(actor, front))
 			return FALSE
-	for (var/obj/structure/noose/N in actor.loc)
+	for (var/obj/structure/noose/N in actor.loc) // any storey: a noose knows who hangs from it
 		if (N.hanging == actor)
 			return FALSE
 	var/datum/npc_subtile_pulse/P = new

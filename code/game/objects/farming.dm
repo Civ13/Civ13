@@ -1069,7 +1069,7 @@
 	var/area/A = get_area(T)
 	if (!A || A.location != AREA_OUTSIDE || A.is_void_area || (locate(/obj/roof) in T))
 		return "Trees need an outdoor plot with open sky."
-	for (var/atom/movable/blocker in T)
+	for (var/atom/movable/blocker in T) // any storey: a tree needs the whole tile clear up to the sky
 		if (blocker != seedling && (blocker.density || istype(blocker, /mob/living) || istype(blocker, /obj/structure/farming/plant)))
 			return "Clear the plot before growing a tree here."
 	return null

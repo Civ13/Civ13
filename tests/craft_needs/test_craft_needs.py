@@ -36,6 +36,7 @@ OTHER_STACKS = {
     '/obj/item/stack/teeth': 'code/modules/organs/organ_external.dm',
     '/obj/item/stack/grass_cuttings': 'code/modules/1713/animal_harvest.dm',
     '/obj/item/stack/material/aluminium': 'code/modules/1713/aluminium.dm',
+    '/obj/item/stack/cable_coil': 'code/modules/1713/machinery/cables_types.dm',
 }
 LOOSE_INPUTS = {
     '/obj/item/dentures/porcelain': 'code/modules/1713/dentistry.dm',
@@ -232,7 +233,8 @@ class CraftNeeds(unittest.TestCase):
         candidates = SOURCE[SOURCE.index('/proc/craft_need_candidates('):SOURCE.index('/proc/craft_need_tool(')]
         self.assertIn('slot_equipment_priority', candidates)
         self.assertIn('++visited > 64', candidates)
-        self.assertNotIn('contents', candidates)
+        self.assertNotIn('.contents', candidates)
+        self.assertNotIn('get_contents', candidates)
         self.assertIn('range(1, site)', candidates)
         self.assertIn('T.Adjacent(H)', candidates)
 
@@ -275,7 +277,7 @@ class CraftNeeds(unittest.TestCase):
             self.assertIn(condition, loose)
         candidates = SOURCE.split('/proc/craft_need_candidates(', 1)[1].split('\n/', 1)[0]
         self.assertIn('range(1, site)', candidates)
-        self.assertIn('for (var/obj/item/I in T)', candidates)
+        self.assertIn('for (var/obj/item/I in storey_contents(T, H))', candidates)
         self.assertIn('if (craft_nearby_loose_item(H, I))', candidates)
         self.assertNotIn('get_contents', candidates)
 

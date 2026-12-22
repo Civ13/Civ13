@@ -208,7 +208,7 @@ var/global/storey_migration_holding = FALSE
 			var/list/roofs = list()
 			var/list/rest = list()
 			var/list/flights = list()
-			for (var/atom/movable/AM in T)
+			for (var/atom/movable/AM in T) // any storey: the tile is on an old upper level
 				if (storey_migration_ignored(AM))
 					continue
 				if (istype(AM, /obj/covers))
@@ -354,7 +354,7 @@ var/global/storey_migration_holding = FALSE
 		var/z = text2num(key)
 		var/storey = levels[key]
 		for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
-			for (var/obj/item/I in T)
+			for (var/obj/item/I in T) // any storey: the tile is on an old upper level
 				if (QDELETED(I) || I.loc != T || storey_migration_ignored(I))
 					continue
 				var/turf/G = locate(T.x, T.y, surface)
@@ -406,7 +406,7 @@ var/global/storey_migration_holding = FALSE
 			continue
 		var/list/aboard = list()
 		for (var/turf/T in B.cells())
-			for (var/atom/movable/M in T)
+			for (var/atom/movable/M in T) // any storey: the tile is on an old upper level
 				if (M.loc == T && !QDELETED(M) && M.craft_cargo() && !storey_migration_ignored(M))
 					aboard += M
 		var/turf/at = B.origin()
@@ -441,7 +441,7 @@ var/global/storey_migration_holding = FALSE
 			continue
 		var/turf/G = locate(F.x, F.y, surface)
 		var/list/riders = list()
-		for (var/obj/item/I in F.loc)
+		for (var/obj/item/I in F.loc) // any storey: the tile is on an old upper level
 			riders += I
 		F.forceMove(G)
 		for (var/obj/item/I in riders)

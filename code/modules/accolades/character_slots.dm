@@ -19,6 +19,7 @@
 //   character_slot  - list(slot, points): the slot was bought; id md5(kind|ckey|slot)
 //   character_switch - list(slot, from): the account now plays slot
 //   character_named - list(slot, name): a character's name, for kin lines
+//   character_adopted, character_retired - discord_adoption.dm
 #define CHARACTER_SLOT_RETURN_WAIT 90 // seconds before a slot left can be played again
 #define CHARACTER_SLOT_HURT_WAIT 6000 // deciseconds after being hurt before switching
 #define CHARACTER_SLOT_IDLE_MINUTES 30 // a body left in the lobby this long may be switched from
@@ -309,6 +310,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	if(!ckey)
 		character_slot = 1
 		return
+	discord_character_settle(ckey, src) // one made in Discord before the accounts were linked
 	var/list/state = character_slot_state(ckey)
 	var/slot = state["active"]
 	if(slot > 1 && (!character_slot_open(state, slot) || !character_slots_verified(src)))
@@ -394,6 +396,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 // Called every minute from the accolades process.
 /// Periodic tick: records names of played characters and counts idle minutes of unplayed ones.
 /proc/character_slots_tick()
+	character_retired_sweep() // discord_adoption.dm
 	for(var/mob/living/human/H in human_mob_list)
 		if(QDELETED(H) || !H.persistence_owner_ckey)
 			continue
@@ -504,7 +507,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 /datum/character_slot_window/ui_actions(ui_key)
 	if(sleep_picker_body)
 		return list("wake_local", "gateway_roster", "cancel_sleep_sailing", "cancel_ai_sea_crossing")
-	return list("unlock", "switch", "start_flint_job", "start_study_job", "start_faction_work", "start_wood_orders", "resume_workshop", "queue_planks", "queue_bricks", "reclaim_job", "check_job")
+	return list("unlock", "switch", "keep_discord", "drop_discord", "start_flint_job", "start_study_job", "start_faction_work", "start_wood_orders", "resume_workshop", "queue_planks", "queue_bricks", "reclaim_job", "check_job")
 
 /datum/character_slot_window/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if(!can_use_window(user))
@@ -655,7 +658,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		"Your characters are kin, and this is public: anyone who examines one of them sees the names of the others.",
 		"Splitting one group into several factions, or using kin, to get around claim limits is structuring. It is not allowed, and admins will step in to break it up.")
 	return list(
-		panel_section("Your characters", notes = summary_notes, rows = rows),
+		panel_section("Your characters", notes = summary_notes, rows = rows)) + discord_character_sections(owner, state) + list(
 		panel_section("Character slots", notes = slot_notes, items = items),
 		panel_section("Rules", notes = rules))
 
@@ -779,6 +782,11 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 				var/why = agent_control.start_inactive_slot_job(account, C.character_slot, slot, job_action, C)
 				if(why)
 					to_chat(C, SPAN_WARNING(why))
+			return TRUE
+		if("keep_discord", "drop_discord")
+			var/why = discord_character_choose(C, action == "keep_discord" ? text2num(params["value"]) : 0)
+			if(why)
+				to_chat(C, SPAN_WARNING(why))
 			return TRUE
 		if("unlock")
 			var/result = character_slot_unlock(C)

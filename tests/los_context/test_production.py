@@ -1541,7 +1541,7 @@ def atom(x,y,*,tree=False,opaque=False,turf=False):
 
 def model(source=None):
     source=source or SOURCE.read_text()
-    body=atom(10,10);owner=N(images=List(),item_pile_images=List(),root_tree_presenter=None)
+    body=atom(10,10);owner=N(images=List(),item_pile_images=List(),free_view=None,root_tree_presenter=None,los_held_at=-1)
     context=N(body=body,revision=1,policy_key=lambda:'fresh',eligible=lambda:True,
               verified_snapshot=None,verified_snapshot_time=-1,clear_audit_scene=lambda:None)
     presenter=N(owner=owner,context=context,retired=False,dirty=True,deck=None,
@@ -1607,6 +1607,33 @@ class FallbackTreeSource(unittest.TestCase):
         self.assertNotIn(label, m.C.images)
         self.assertNotIn(item, m.C.item_pile_images)
 
+    def test_turned_view_drops_what_sight_hides_and_draws_what_it_shows_again(self):
+        m = model()
+        crate = atom(12, 10)
+        m.include(crate)
+        hidden, drawn = [], []
+        m.C.free_view = N(shown=List(), hide_thing=hidden.append, show_thing=drawn.append)
+        m.outcomes[crate] = 0
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertIn(crate, hidden)
+        self.assertEqual(drawn, [])
+        m.outcomes[crate] = 1
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(drawn, [crate])
+
+    def test_turned_view_draws_its_own_trees(self):
+        m = model()
+        tree = atom(12, 10, tree=True, opaque=True)
+        m.include(tree)
+        m.C.free_view = N(shown=List(), hide_thing=lambda a: None, show_thing=lambda a: None)
+        m.C.free_view.shown[tree] = True
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertIsNone(m.P.tree_images[tree])
+        self.assertTrue(m.P.visible_targets[tree])
+        m.C.free_view = None
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertIsNotNone(m.P.tree_images[tree])
+
     def test_refresh_leaves_atoms_drawn_above_the_body_sight_unmasked(self):
         m = model()
         upstairs = atom(12, 10)
@@ -1621,6 +1648,35 @@ class FallbackTreeSource(unittest.TestCase):
         self.assertIsNone(m.P.images[upstairs])
         self.assertIn(ground, decided)
         self.assertIsNotNone(m.P.images[ground])
+
+    def test_hull_moving_her_parts_leaves_masks_until_all_have_moved(self):
+        m = model()
+        door = atom(12, 10, opaque=True)
+        behind = atom(14, 10)
+        for held in (True, False):
+            m.P.visible_targets = List([behind])
+            m.P.images = List()
+            m.P.owned_images = List()
+            m.C.images = List()
+            m.C.los_dirty = m.P.dirty = False
+            m.C.los_held_at = 1 if held else 0  # The fixture's world.time is 1.
+            m.P.invalidate(door, True)
+            self.assertTrue(m.P.dirty and m.C.los_dirty)
+            self.assertEqual(len(list(m.C.images)), 0 if held else 1)
+
+    def test_hull_move_decides_her_crews_sight_once_at_the_end(self):
+        source = (ROOT / 'code/modules/craft/vehicle_offset_hull.dm').read_text()
+        declaration = '/datum/vehicle_offset/hull/commit(dir)'
+        body = source.split(declaration, 1)[1].split('\n\n', 1)[0]
+        hold = body.index('los_held_at = world.time')
+        move = body.index('craft.offset_commit(dir)')
+        lift = body.index('los_held_at = -1')
+        decide = body.index('reconcile_geometric_los()')
+        self.assertTrue(hold < move < lift < decide)
+        life = (ROOT / 'code/modules/visibility/los_lifecycle.dm').read_text()
+        reconcile = life.split('/client/proc/reconcile_geometric_los()', 1)[1]
+        self.assertTrue(reconcile.startswith(
+            '\n\tif(los_held_at == world.time)\n\t\tlos_dirty = TRUE\n\t\treturn TRUE\n'))
 
     def test_hidden_deck_under_way_is_black_itself_not_its_tile(self):
         m = model()
@@ -1639,6 +1695,8 @@ class FallbackTreeSource(unittest.TestCase):
             made.overlays = List()
             return made
         m.env['image'] = image
+        walled = []
+        m.env['los_deck_walled'] = lambda deck, T: T in walled
         m.V.decision_snapshot = lambda target, snapshot, operation: 0
         black = lambda target: getattr(m.P.images[target], 'icon_state', None) == 'black'
         self.assertTrue(m.P.refresh(m.S))
@@ -1648,6 +1706,16 @@ class FallbackTreeSource(unittest.TestCase):
         m.S.deck[plank] = [0, 0]
         self.assertTrue(m.P.refresh(m.S))
         self.assertEqual([black(a) for a in (plank.loc, plank, shore.loc, shore)], [False, True, True, False])
+        # The water under a wall of hers is hidden even where the wall is seen.
+        m.V.decision_snapshot = lambda target, snapshot, operation: 1
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertIsNone(m.P.images[plank.loc])
+        walled.append(plank.loc)
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertIsNotNone(m.P.images[plank.loc])
+        self.assertFalse(black(plank.loc))
+        self.assertIsNone(m.P.images[plank])
+        m.V.decision_snapshot = lambda target, snapshot, operation: 0
         m.S.deck = None
         self.assertTrue(m.P.refresh(m.S))
         self.assertEqual([black(a) for a in (plank.loc, plank, shore.loc, shore)], [True, False, True, False])

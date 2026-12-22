@@ -50,7 +50,7 @@ var/global/list/aloft_pedal_airships = list()
 	vehicle_m_delay = 3
 	var/aloft = FALSE
 	var/tmp/changing_height = FALSE
-	var/tmp/obj/effect/aircraft_shadow/shadow
+	var/tmp/obj/effect/aircraft_shadow/shadow // owned
 	var/tmp/turf/shadow_turf
 	// It and its rider, marked aboard it in the sky storey (aircraft_surface_flight.dm).
 	var/tmp/list/aloft_aboard
@@ -80,7 +80,7 @@ var/global/list/aloft_pedal_airships = list()
 /proc/pedal_airship_open_air(turf/T)
 	if (!istype(T, /turf/sky/building) || (locate(/obj/covers) in T))
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in storey_contents_at(T, 0))
 		if (O.density && !istype(O, /obj/structure/vehicle/bicycle/airship))
 			return FALSE
 	return TRUE

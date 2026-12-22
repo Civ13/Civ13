@@ -22,10 +22,10 @@
 	w_class = ITEM_SIZE_NORMAL
 
 /obj/structure/turret
-	var/obj/item/ammo_feed/ammo_feed = null
+	var/obj/item/ammo_feed/ammo_feed = null // carried
 
 /obj/structure/spring_gun
-	var/obj/item/ammo_feed/ammo_feed = null
+	var/obj/item/ammo_feed/ammo_feed = null // carried
 
 /// Returns the belt feed fitted to host (a turret or gun rest), or null.
 /proc/ammo_feed_of(atom/host)

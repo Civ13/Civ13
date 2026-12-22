@@ -78,6 +78,7 @@ from byond_topic import frame_query  # noqa: E402
 from gaia_host import Host, Platform, Refused  # noqa: E402
 import process_safety  # noqa: E402
 from process_safety import Unverified  # noqa: E402
+import source_modules  # noqa: E402
 sys.path.insert(0, str(HERE))
 import expedition_slots  # noqa: E402
 import ps13_slots  # noqa: E402
@@ -141,6 +142,7 @@ ASK_SECONDS = 180
 STANDBY_ENDED = 'the loaded standby was ended, and the host service starts the region again from the save'
 STAGE_LOCK_HOURS = 3  # a stage lock older than this belongs to a worker that died
 DEFAULT_UPDATE_CHECK_MINUTES = 5  # how often an empty or sleeping region fetches to look for an update
+DEFAULT_UPDATE_QUIET_MINUTES = 10  # how long a saving group's revision must rest before a background build
 DEFAULT_MIN_FREE_DISK_MB = 2048  # stage and handover refuse below this much free disk (min_free_disk_mb)
 # Runtime state a stopped standalone server keeps outside map_saves (bans, admins,
 # player notes, faction symbols, ...). adopt copies whichever of these exist.
@@ -623,12 +625,9 @@ def check_group(group, path):
     # Small mines (docs/multi-depth-mining.md): mine heads may be dug; off until Val turns them on.
     if type(group.setdefault('mines', False)) is not bool:
         raise ValueError('mines must be true or false')
-    # Buried Ruins (docs/treasure-maps/README.md): treasure maps to ruins found on lands.
-    # They ride the mine slots, so they need mines on too; off until Val turns them on.
+    # Treasure maps to buried sites (docs/buried-sites.md); off until Val turns them on.
     if type(group.setdefault('ruins', False)) is not bool:
         raise ValueError('ruins must be true or false')
-    if group['ruins'] and not group['mines']:
-        raise ValueError('ruins needs mines on: a buried ruin opens in the mine slots')
     # Routing relay (scripts/gaia-host/relay.py): one public port for every region.
     # Players join the gate region directly; it (or any region sending a traveller)
     # writes a route for the player's address and links them to relay_port.
@@ -741,6 +740,12 @@ def check_group(group, path):
     minutes = group.setdefault('update_check_minutes', DEFAULT_UPDATE_CHECK_MINUTES)
     if type(minutes) is not int or not 1 <= minutes <= 1440:
         raise ValueError('update_check_minutes must be a whole number of minutes, 1-1440')
+    # Background updates wait until the newest commit is this old, so a run of merges costs one
+    # round of compiles instead of one each (RegionHost.revision_settling). 0: no wait.
+    quiet = group.setdefault('update_quiet_minutes',
+                             DEFAULT_UPDATE_QUIET_MINUTES if group.get('persistent', True) else 0)
+    if type(quiet) is not int or not 0 <= quiet <= 1440:
+        raise ValueError('update_quiet_minutes must be a whole number of minutes, 0-1440')
     # stage and handover refuse while the region's drive has less than this free: a handover
     # copies the build, writes a whole save and backs it up, and a full drive fails it midway.
     group.setdefault('min_free_disk_mb', DEFAULT_MIN_FREE_DISK_MB)
@@ -2105,7 +2110,7 @@ class RegionHost(Host):
             ready = True
         except Exception as error:  # stage.json is the only place a detached worker can report
             self.stage_record(phase='failed', error=str(error)[:500],
-                              retryable=isinstance(error, MainlandUpdateDeferred))
+                              retryable=isinstance(error, (MainlandUpdateDeferred, source_modules.ModulesUnavailable)))
         finally:
             install = self.install_marker.exists()
             gaia_host.remove_file(self.install_marker)
@@ -2188,6 +2193,8 @@ class RegionHost(Host):
             if peer.lock.exists():
                 blockers.append(name)
                 continue
+            if not peer.frozen() and not peer.platform.listening(peer.config['port']):
+                continue  # cold or stopped: it is brought current before it next runs
             try:
                 active = peer.built_revision()
                 reached = active == revision
@@ -2422,6 +2429,24 @@ class RegionHost(Host):
             return None
         return 30
 
+    # Val (2026-12-22): every merge started a round of about 15 compiles, and merges came faster
+    # than a round finished, so the PC compiled all night.
+    def revision_settling(self, revision):
+        """Whether revision is too new for a background build (update_quiet_minutes). Only the
+        region that follows the group revision waits; the others follow its installed build.
+        A commit whose time cannot be read does not wait."""
+        try:
+            group = load_group(self.config['group_config'])
+            quiet = group['update_quiet_minutes'] * 60
+            if not quiet or self.bounded_by_mainland(group):
+                return False
+            code, out = self.platform.run([self.config['git'], 'show', '-s', '--format=%ct', revision],
+                                          cwd=group['repository'], timeout=60)
+            age = self.platform.now() - int(out.strip())
+        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError):
+            return False
+        return code == 0 and -300 <= age < quiet  # -300: the committer's clock may run a little ahead
+
     def stage_if_behind(self):
         """Stage the latest revision when the region's build is behind it; at most once per
         update_check_minutes (each check fetches). True when a stage was started."""
@@ -2435,6 +2460,9 @@ class RegionHost(Host):
             self.log({'update_check_failed': str(error)[:300]})
             return False
         if not HEX40.match(latest or '') or latest == self.built_revision() or latest == self.staged_revision():
+            return False
+        if self.revision_settling(latest):
+            self.log({'update_waiting': 'new commits are still arriving', 'revision': latest})
             return False
         stage = self.read_json(self.stage_file) or {}
         if stage.get('phase') == 'failed' and stage.get('revision') == latest and not stage.get('retryable'):
@@ -2567,11 +2595,14 @@ class RegionHost(Host):
         return False
 
     def keep_sleeper_current(self):
-        """An asleep or cold region: build the latest revision, so it is ready for a handover
-        once the region is awake, empty and saved again (an asleep region keeps its old build
-        until then), or for a cold region's next start."""
-        if self.update_when_empty():
-            self.stage_if_behind()
+        """An asleep region: build the latest revision, so it is ready for a handover once the
+        region is awake, empty and saved again (it keeps its old build until then). A cold
+        region has no players next door, so it is not built for: its next start builds the
+        update first, and the daily maintenance updates every region. One whose start keeps
+        its installed build (an ocean) is still built while cold."""
+        if not self.update_when_empty() or (self.cold() and self.automatic_start_action() != 'start-current'):
+            return
+        self.stage_if_behind()
 
     def update_asleep(self):
         """Update an asleep region without waking it (Val, 2026-11-13: asleep regions must be
@@ -3081,7 +3112,69 @@ class RegionHost(Host):
                 session = before.get('session', '')
                 if not gaia_host.HEX32.match(session or '') or not guards_empty_handover(before):
                     raise RuntimeError('the world no longer supports a safe handover')
-            self.handover_work(operation, group, region, revision, port, spare_port, token, before, session, automatic)
+            self.renewed_natives = []
+            # Files the host supplies itself (rust_g, overlays): prepare_tree puts those in place.
+            self.own_natives = {os.path.normcase(item.name) for source in (group.get('overlay'), region.get('overlay'))
+                                if source and Path(source).is_dir() for item in Path(source).iterdir()}
+            self.own_natives.add(os.path.normcase(Path(group.get('rust_g') or '').name))
+            try:
+                self.handover_work(operation, group, region, revision, port, spare_port, token, before, session, automatic)
+            except BaseException:
+                self.restore_natives()  # the old build stays the region, so its own files go back
+                raise
+
+    def renew_natives(self, operation, revision, pattern):
+        """Put revision's tracked top-level files matching pattern in place while the old world runs.
+
+        Windows refuses to delete or overwrite a library a world has loaded, but lets it be
+        renamed. A handover's checkout ran with the new world already up on the old file, so
+        savestream.dll never changed on a region that only updates by handover (Gaia, 2026-12-21).
+        Best effort: a file that cannot be renewed keeps the old one, as before."""
+        git = self.config['git']
+        code, out = self.platform.run([git, 'diff', '--name-only', '--diff-filter=MD', revision, '--', ':(glob)' + pattern],
+                                      cwd=self.repo, timeout=120)
+        if code != 0:
+            self.record(library_warning='could not compare %s: %s' % (pattern, out.strip()[-250:]))
+            return
+        for name in out.split('\n'):
+            name = name.strip()
+            if not name or Path(name).name != name or os.path.normcase(name) in self.own_natives:
+                continue
+            target, aside = self.repo / name, self.repo / ('%s.old-%s' % (name, operation))
+            try:
+                if target.exists():
+                    os.rename(target, aside)
+                self.renewed_natives.append((target, aside))
+                failed, out = self.platform.run([git, 'checkout', '--force', revision, '--', name], cwd=self.repo, timeout=120)
+                if failed or not target.is_file():
+                    raise OSError('git did not write it: ' + out.strip()[-200:])
+            except OSError as error:
+                self.record(library_warning='%s: %s' % (name, str(error)[:250]))
+                if self.renewed_natives and self.renewed_natives[-1][0] == target:
+                    self.restore_natives(self.renewed_natives.pop())
+
+    def restore_natives(self, *renewed):
+        """Undo renew_natives for the given files, or for every one of this handover."""
+        if not renewed:
+            renewed, self.renewed_natives = self.renewed_natives, []
+        for target, aside in renewed:
+            try:
+                if aside.exists():
+                    if target.exists():  # a standby that did not end may hold it: rename, never overwrite
+                        os.rename(target, aside.with_name(aside.name + '-new'))
+                    os.rename(aside, target)
+            except OSError as error:
+                self.record(library_warning='%s was not put back: %s' % (target.name, str(error)[:250]))
+
+    def drop_old_natives(self):
+        """Delete the renamed files, this handover's and any an earlier one could not."""
+        self.renewed_natives = []
+        for pattern in ('*.dll.old-*', '*.exe.old-*'):
+            for aside in self.repo.glob(pattern):
+                try:
+                    aside.unlink()
+                except OSError:
+                    pass  # still loaded; the next handover deletes it
 
     def handover_work(self, operation, group, region, revision, port, spare_port, token, before, session, automatic=False):
         try:
@@ -3097,6 +3190,10 @@ class RegionHost(Host):
                 raise
         if self.platform.listening(spare_port):
             raise RuntimeError('port %d (the standby port) is in use' % spare_port)
+        # The standby reads config.txt as it starts, and an earlier update may have left it bare.
+        write_region_settings(group, region, self.repo, self.platform, self.config['git'])
+        if saving_turned_off(group, region, self.repo):
+            raise RuntimeError('config.txt turns saving off for this region; the running world was kept')
         spare = self.spare_dmb_name()
         self.record(phase='copying the staged build', revision=revision, build=spare, standby_port=spare_port)
         staged_record = self.read_json(self.staged_file) or {}
@@ -3112,6 +3209,7 @@ class RegionHost(Host):
                  and self.read_json(self.staged_file) != staged_record))):
             self.record(retryable=True)
             raise RuntimeError('the staged build changed before the standby boot')
+        self.renew_natives(operation, revision, '*.dll')  # before the standby loads them
         self.record(phase='booting the standby')
         standby_pid = self.platform.start_standby(spare, spare_port)
         # A standby prepares the whole map before it waits, so a large land
@@ -3174,6 +3272,8 @@ class RegionHost(Host):
                     break
                 self.platform.sleep(2)
             generation = gaia_host.check_save(saves)
+            # The old world saved with its own helper programs; the standby loads with the new ones.
+            self.renew_natives(operation, revision, '*.exe')
             backups = self.state_dir / 'backups'
             # The backup copies while the standby loads (Val, 2026-11-13: the copy before the
             # load added to the pause). Both only read map_saves; the switch waits for it.
@@ -3274,6 +3374,7 @@ class RegionHost(Host):
                 raise RuntimeError('the new world did not open port %d; %s' % (port, STANDBY_ENDED))
             self.platform.sleep(2)
         self.stop_if_killed(operation)  # a forced stop now must not leave running.json for the watchdog
+        self.drop_old_natives()  # the new world is the region now, whatever a later step does
         self.mark_running()
         gaia_host.remove_file(self.freeze_file)
         gaia_host.remove_file(self.cold_file)
@@ -3284,7 +3385,7 @@ class RegionHost(Host):
         self.write_player_changelog(revision)
         self.record(phase='checking out', revision=revision)
         try:  # the sources beside the new build; the world itself needs nothing from them
-            prepare_tree(group, region, self.repo, revision, self.platform, self.config['git'])
+            prepare_tree(group, region, self.repo, revision, self.platform, self.config['git'], compiles=False)
         except (OSError, RuntimeError) as error:
             self.record(checkout_warning=str(error)[:300])
         self.record(phase='handed over', revision=revision, generation=generation, build=spare, staged=True)
@@ -3510,7 +3611,7 @@ class RegionHost(Host):
             group = load_group(self.config['group_config'])
             region = next(r for r in group['regions'] if r['id'] == self.config['region'])
             self.record(phase='installing the staged build', revision=staged)
-            prepare_tree(group, region, self.repo, staged, self.platform, self.config['git'])
+            prepare_tree(group, region, self.repo, staged, self.platform, self.config['git'], compiles=False)
             if self.platform.listening(self.config['port']):
                 raise RuntimeError('the region started during the update; not installing')
             if self.install_staged(staged):
@@ -3541,7 +3642,7 @@ class RegionHost(Host):
             self.require_mainland_update_ready(group, revision)
             if self.staged_revision() != revision:
                 raise MainlandUpdateDeferred('the mainland target changed while waiting for the staged build; try the update again')
-        prepare_tree(group, region, path, revision, self.platform, git)
+        prepare_tree(group, region, path, revision, self.platform, git, compiles=False)
         if self.platform.listening(self.config['port']):
             raise RuntimeError('the region started during the update; not compiling')
         if self.install_staged(revision):
@@ -3560,6 +3661,8 @@ class RegionHost(Host):
             if shared_compiles(group):
                 build = shared_compile_tree(group, revision, self.platform, git)
                 prepare_tree(group, region, build, revision, self.platform, git)
+            else:
+                fill_modules(build, self.platform, git)
             if game_profile(group).get('prebuild'):
                 self.record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']), revision=revision)
                 prebuild_tree(group, build, self.platform)
@@ -3652,6 +3755,12 @@ def checkout_revision(path, revision, platform, git):
     return code, out
 
 
+def fill_modules(path, platform, git):
+    """The submodules of a group worktree at their recorded commits; nothing without any."""
+    if (path / '.gitmodules').is_file():
+        source_modules.populate(path, platform.run, git, force=True, sleep=platform.sleep)
+
+
 def shared_compile_tree(group, revision, platform, git):
     """Prepare the one disposable source checkout. The caller holds the group compile slot."""
     staging = Path(group['root']).absolute().resolve() / '.staging'
@@ -3715,16 +3824,68 @@ def publish_compile_outputs(source, destination, slot=DMB_SLOTS[0], validate=Non
             temporary.unlink(missing_ok=True)
 
 
-def prepare_tree(group, region, path, revision, platform, git, live=False):
+def prepare_tree(group, region, path, revision, platform, git, live=False, compiles=True):
     """Check a region's worktree (or its staging worktree) out at revision and write
-    everything its compile needs: overlays, the persistent config, rust_g and region.dme.
+    everything its compile needs: submodules, overlays, the persistent config, rust_g and
+    region.dme.
 
     live: the world is still running from this worktree (a TDM battle taking an update
-    between rounds), so rust_g, which it has loaded, is replaced only when it changed."""
+    between rounds), so rust_g, which it has loaded, is replaced only when it changed.
+    compiles=False: the build comes from another tree, so a submodule that cannot be
+    fetched is reported and does not hold up a start or an install."""
+    config = path / game_profile(group)['config_dir'] / 'config.txt'
+    before = config.read_bytes() if config.is_file() else None
+    try:
+        write_tree(group, region, path, revision, platform, git, live, compiles)
+    except BaseException:
+        # A checkout that stops halfway (a file Windows holds) has already put the repository's
+        # config.txt back, which never saves. The next world here would start with it: Gaia ran
+        # with saving off from 9 PM on 2026-12-21.
+        try:
+            write_region_settings(group, region, path, platform, git)
+        except (OSError, RuntimeError):
+            if before is not None:
+                config.write_bytes(before)
+        raise
+
+
+def write_region_settings(group, region, path, platform, git):
+    """Put the repository's config.txt back in a region's worktree, then the host's own
+    settings over it. Returns what the overlays copied."""
+    config = game_profile(group)['config_dir'] + '/config.txt'
+    code, out = platform.run([git, 'checkout', '--force', 'HEAD', '--', config], cwd=path, timeout=120)
+    if code != 0:
+        raise RuntimeError('could not restore %s: %s' % (config, out.strip()[-300:]))
+    copied = apply_overlays(group, region, path)
+    if group.get('game', 'civ13') == 'ps13':
+        ps13_config(group, region, path)
+    else:
+        region_mode_config(group, region, path / 'config' / 'config.txt')
+    return copied
+
+
+def saving_turned_off(group, region, path):
+    """True when a region whose world must save has a config.txt that turns saving off."""
+    if (group.get('game', 'civ13') != 'civ13' or not group['persistent'] or region.get('reset_minutes')
+            or region['kind'] in ('TUTORIAL', 'GATEWAY')):
+        return False
+    config = path / 'config' / 'config.txt'
+    lines = config.read_text(encoding='utf-8').splitlines() if config.is_file() else []
+    return 'SKIP_PERSISTENCE_SAVING' in [config_key(line) for line in lines]
+
+
+def write_tree(group, region, path, revision, platform, git, live, compiles=True):
+    """The steps of prepare_tree."""
     # --force: the region's config/config.txt override below is rewritten every update.
     code, out = checkout_revision(path, revision, platform, git)
     if code != 0:
         raise RuntimeError('checkout failed: ' + out.strip()[-300:])
+    try:
+        fill_modules(path, platform, git)
+    except source_modules.ModulesUnavailable as error:
+        if compiles and not live:
+            raise
+        print(json.dumps({'region': region['id'], 'submodules': str(error)[:300]}), file=sys.stderr, flush=True)
     apply_overlays(group, region, path)
     if group.get('game', 'civ13') == 'ps13':
         prepare_ps13_tree(group, region, path)
@@ -4036,17 +4197,8 @@ def apply_config(group, region_id=None, platform=None):
         if not (path / '.git').exists():
             refused[region['id']] = 'the region is not set up; run setup first'
             continue
-        config = game_profile(group)['config_dir'] + '/config.txt'
-        code, out = platform.run([group['git'], 'checkout', '--force', 'HEAD', '--', config], cwd=path, timeout=120)
-        if code != 0:
-            refused[region['id']] = 'could not restore %s: %s' % (config, out.strip()[-300:])
-            continue
         try:
-            copied = apply_overlays(group, region, path)
-            if group.get('game', 'civ13') == 'ps13':
-                ps13_config(group, region, path)
-            else:
-                region_mode_config(group, region, path / 'config' / 'config.txt')
+            copied = write_region_settings(group, region, path, platform, group['git'])
         except (RuntimeError, OSError) as error:
             refused[region['id']] = str(error)
             continue
@@ -4577,7 +4729,7 @@ def write_operator_agent(group, path):
     launcher's operator page; the launcher limits verbs further and names the
     phone in each request's actor field. The play-in-Discord page (group key
     discord_play_agent, on only with discord_activity): its own token (root/discordplay-token.txt)
-    and only the discord_watch and discord_plan scopes. The world re-reads the file when it changes,
+    and only the discord_watch, discord_plan and discord_play scopes. The world re-reads the file when it changes,
     so no restart is needed. Other agent lines (from an overlay or the host) are
     kept. Returns True when it wrote."""
     managed = {}
@@ -4588,7 +4740,7 @@ def write_operator_agent(group, path):
     if group.get('panel_agent', True):
         managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
     if group.get('discord_play_agent', False):
-        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan' % (DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'))
+        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan,discord_play' % (DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'))
     target = Path(path) / AGENT_CONTROL
     old = target.read_text(encoding='utf-8-sig') if target.exists() else ''
     lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT], [PANEL_AGENT], [DISCORD_PLAY_AGENT])]
@@ -6184,6 +6336,34 @@ def ingest_player_activity(group, now=None):
     return read
 
 
+_activity_reads = {}  # group root -> the thread reading its player activity
+
+
+def start_player_activity(group, read=ingest_player_activity):
+    """Runs ingest_player_activity in a thread of its own, one per group. On a busy disk a read
+    has taken 11 minutes, and the host service watches every world from the thread that asks."""
+    root = str(group['root'])
+    running = _activity_reads.get(root)
+    if running and running.is_alive():
+        return running
+
+    def work():
+        said = {'time': int(time.time())}
+        try:
+            count = read(group)
+            if count is None:
+                return
+            said['player_activity'] = count
+        except Exception as error:  # a side job: said, and tried again on the next pass
+            said['player_activity_error'] = str(error)[:300]
+        said['seconds'] = round(time.time() - said['time'])
+        print(json.dumps(said), flush=True)
+
+    _activity_reads[root] = threading.Thread(target=work, name='player-activity', daemon=True)
+    _activity_reads[root].start()
+    return _activity_reads[root]
+
+
 def player_activity_module():
     if str(TRANSFER_TOOLS.parents[1]) not in sys.path:
         sys.path.insert(0, str(TRANSFER_TOOLS.parents[1]))
@@ -6289,14 +6469,9 @@ def supervise(group, start=detach):
             started['expeditions'] = opened
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         started['expeditions_error'] = str(error)[:300]
-    # Player activity (docs/player-activity.md) is read into the host database
-    # every PLAYER_ACTIVITY_MINUTES; a side job that never touches the helpers.
-    try:
-        read = ingest_player_activity(group)
-        if read is not None:
-            started['player_activity'] = read
-    except (OSError, ValueError, KeyError, sqlite3.Error) as error:
-        started['player_activity_error'] = str(error)[:300]
+    # Player activity (docs/player-activity.md) is read into the host database every
+    # PLAYER_ACTIVITY_MINUTES, beside this pass so a slow disk holds nothing else up.
+    start_player_activity(group)
     # Daily maintenance (daily_maintenance.py): today's run starts at its time; a side job too.
     try:
         day = daily_maintenance.ensure(_THIS, group, start)

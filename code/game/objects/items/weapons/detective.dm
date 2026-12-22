@@ -1,8 +1,5 @@
 #define BURNING_RAG_LIFE_TICKS 10000 // pretty much forever
 
-/obj/item/clothing/gloves
-	var/mob/living/human/bloody_hands_mob
-
 /obj/item/clothing/shoes/
 	var/track_blood = FALSE
 

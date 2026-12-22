@@ -1,6 +1,8 @@
 """Offline: supervised map swaps build, install and stop without root or relaunch."""
 import importlib.util
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -62,12 +64,12 @@ class SupervisedSwapTests(unittest.TestCase):
         self.cwd = os.getcwd()
         self.addCleanup(os.chdir, self.cwd)
 
-    def run_swap(self, build_code):
+    def run_swap(self, build_code, submodule_code=0):
         calls = []
 
-        def fake_run(command, check=False):
+        def fake_run(command, check=False, cwd=None, timeout=None):
             calls.append(command)
-            code = build_code if command[0] == "DreamMaker" else 0
+            code = build_code if command[0] == "DreamMaker" else submodule_code if "submodule" in command else 0
             if command[0] == "DreamMaker" and not code:
                 (self.git / "civ13.dmb").write_text("new")
                 (self.git / "civ13.rsc").write_text("rsc")
@@ -98,6 +100,78 @@ class SupervisedSwapTests(unittest.TestCase):
         self.assertEqual((self.live / "civ13.dmb").read_text(), "old")
         kill.assert_not_called()
         self.assertFalse(any("copyconfigfiles" in part for command in calls for part in command))
+
+
+    def test_submodules_are_filled_before_the_build(self):
+        result, calls, _, _ = self.run_swap(0)
+        self.assertFalse(any("submodule" in command for command in calls), "no .gitmodules, no command")
+        (self.git / ".gitmodules").write_text('[submodule "core"]\n')
+        result, calls, _, _ = self.run_swap(0)
+        self.assertEqual(result, 0)
+        names = [command[1] if command[0] == "git" else command[0] for command in calls]
+        self.assertEqual(names[:4], ["fetch", "reset", "submodule", "DreamMaker"])
+
+    def test_an_unreachable_submodule_leaves_the_running_world(self):
+        (self.git / ".gitmodules").write_text('[submodule "core"]\n')
+        result, calls, kill, _ = self.run_swap(0, submodule_code=1)
+        self.assertEqual(result, 1)
+        self.assertEqual(3, sum("submodule" in command for command in calls))
+        self.assertFalse(any(command[0] == "DreamMaker" for command in calls))
+        self.assertEqual((self.live / "civ13.dmb").read_text(), "old")
+        kill.assert_not_called()
+
+
+@unittest.skipIf(os.name == "nt", "the Linux scripts run through sudo and sh")
+class LegacyUpdateScriptTests(unittest.TestCase):
+    """The unsupervised scripts, run whole with stand-ins for sudo, git, the compiler and the server."""
+    def run_script(self, name, submodules, reachable=True):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            git, live, programs = root / "civ13-git", root / "live", root / "bin"
+            for path in (git, live / "scripts", programs):
+                path.mkdir(parents=True)
+            if submodules:
+                (git / ".gitmodules").write_text('[submodule "core"]\n')
+            shutil.copy(ROOT / "scripts" / name, live / "scripts" / "update.py")
+            (live / "scripts" / "paths.txt").write_text("//\nmdir:%s/\ncdir:live/\nport:1714\nbyond_dir:%s\n" % (root, root))
+            (git / "scripts").mkdir()
+            (git / "scripts" / "build-crafting-atlas.py").write_text("")
+            log = root / "log"
+            (programs / "sudo").write_text(
+                '#!/bin/sh\necho "$*" >> "%s"\ncase "$*" in\n*submodule*) exit %d;;\n'
+                '*DreamMaker*) echo new > civ13.dmb; echo new > civ13.rsc;;\nesac\n' % (log, 0 if reachable else 1))
+            (programs / "sudo").chmod(0o755)
+            for path in ("civ13.dmb", "civ13.rsc"):
+                (live / path).write_text("old\n")
+            done = subprocess.run([sys.executable, "-B", str(live / "scripts" / "update.py")], capture_output=True, text=True,
+                                  env=dict(os.environ, PATH=str(programs) + os.pathsep + os.environ["PATH"]), timeout=60)
+            return done.returncode, log.read_text(), (live / "civ13.dmb").read_text().strip(), done.stdout + done.stderr
+
+    def test_no_submodules_no_command(self):
+        for name in ("launch.py", "updateserver.py", "updateserverabspaths.py"):
+            with self.subTest(name):
+                code, log, build, output = self.run_script(name, submodules=False)
+                self.assertEqual((code, build), (0, "new"), output)
+                self.assertNotIn("submodule", log)
+
+    def test_filled_between_the_pull_and_the_compile(self):
+        for name in ("launch.py", "updateserver.py", "updateserverabspaths.py"):
+            with self.subTest(name):
+                code, log, build, output = self.run_script(name, submodules=True)
+                self.assertEqual((code, build), (0, "new"), output)
+                self.assertLess(log.index("git reset"), log.index("git submodule update --init"))
+                self.assertLess(log.index("git submodule update --init"), log.index("DreamMaker"))
+
+    def test_unreachable_keeps_the_installed_build(self):
+        for name in ("launch.py", "updateserver.py", "updateserverabspaths.py"):
+            with self.subTest(name):
+                code, log, build, output = self.run_script(name, submodules=True, reachable=False)
+                self.assertEqual(build, "old")
+                self.assertNotIn("DreamMaker", log)
+                self.assertIn("not building", output)
+                # A machine that boots without a network still gets its server, on the last build.
+                self.assertEqual(name == "launch.py", code == 0)
+                self.assertEqual(name == "launch.py", "DreamDaemon" in output + log or "Started server" in output)
 
 
 class ScriptRunnerSourceTests(unittest.TestCase):

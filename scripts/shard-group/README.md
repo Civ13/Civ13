@@ -150,7 +150,8 @@ python3 scripts/shard-group/group_deploy.py --config /home/civ13/tdm.json status
 `start` answers one JSON line within seconds and leaves the work to a detached
 worker. The worker refuses a source checkout (`--source`, default the group's
 `repository`) with local changes, runs `git pull --ff-only` there, restarts the
-host unit only when `scripts/` changed, then `restart`s every region except
+host unit only when `scripts/` changed, fetches the submodules when there are any
+(a failed download stops here), then `restart`s every region except
 `GATEWAY` ones with the freshly pulled `shard_group.py`, and waits for each to
 report `done` or `failed`. Progress is in `<root>/.deploy/status.json` (the
 worker's output in `deploy.log`); one deploy runs at a time.
@@ -247,8 +248,10 @@ fortresses, one at a time (`ps13_slots.py`). Every host service pass (about ever
    many fortresses fit in free memory, at about 700 MB each. The lobby shows that to admins as
    the recommended limit.
 2. While fewer fortresses run than the lobby's limit, the first fortress in its queue gets a free
-   slot. The slot's `cfg/fortress.json` is written from the fortress record (its site, its roster
-   and whether it is public, plus the lobby's port), and its saved world goes into
+   slot. The slot's `cfg/fortress.json` is what the lobby wrote for it in `slot.json` beside the
+   record (site, first wagon, home civilization, neighbours, prices), or the record's own site
+   and wagon from an older lobby, plus its roster, whether it is public and the lobby's port.
+   PS13 owns that format, so new settings need no change here. Its saved world goes into
    `data/world_save/current`. Then the slot starts, and the lobby hears `loading`, and later
    `running` with the port, and sends the waiting players there.
 3. A slot that has been empty for 10 minutes, or that sleeps, is stopped. Stopping saves it. Its
@@ -348,6 +351,13 @@ lines (`ALLOWED_GAMEMODES PERSISTENCE`, saving on) are still applied last.
 - `fetch` (a remote name such as `origin`): `setup`, `update` and
   `check-update` run `git fetch` there once first, so `revision` can be
   `origin/master`.
+- When the source has git submodules (a `.gitmodules` file), every worktree is
+  brought to their recorded commits after its checkout and before it compiles
+  (`scripts/gaia-host/source_modules.py`). A commit another worktree of the group
+  or the source checkout already has is copied from there; only the first build of
+  a new commit downloads it, beside the running worlds. When that download fails
+  the build is refused before the compiler runs, the worlds keep running and the
+  next update check tries again.
 
 `adopt --region gaia --from D:/GitHub/Civ13` moves a stopped standalone server
 into a region that has no save yet: it copies `map_saves` (checking each
@@ -824,10 +834,17 @@ world plays on; that build is not tried again unattended, and a refused handover
 for players again after the standby boots and defers if anyone has joined; this
 status check is not atomic with the subsequent save request. A failed build leaves the world
 running (and is not retried until the revision changes or a Build update runs).
+Background builds also wait until the newest commit is `update_quiet_minutes` old
+(group key, default 10 for a group that saves and 0 otherwise; 0 turns the wait off),
+so a run of merges costs one round of compiles. Only the region that follows the
+group revision (the gateway) waits; the others build what it runs. A build a person
+asks for and the daily maintenance do not wait.
+
 An ocean can stage a build once the mainland has reached it. It only installs a different revision
-after every configured surface land bordering that ocean in the world-links table
+after every awake or asleep configured surface land bordering that ocean in the world-links table
 has a verified active build containing that revision (including islands inside
-the ocean). Other oceans, the gateway and unconfigured lands do not count. A
+the ocean). A cold or stopped land does not hold the ocean back, because it is
+brought current before it next runs. Other oceans, the gateway and unconfigured lands do not count. A
 source checkout or staged artifact is not an installed build. A blocked ocean
 keeps its current build, including when it wakes or recovers after a stop;
 ordinary land updates do not wait on oceans. After updating the mainland, daily
@@ -836,7 +853,9 @@ land updates finish. If
 a coastal update is cancelled or fails, maintenance reports why that ocean
 stayed on its current build.
 
-Asleep and cold regions are staged the same way. The mainland keeps its old
+Asleep regions are staged the same way. A cold region is not: it has no players
+next door, so its update is built when it next starts, or by the daily maintenance.
+A cold ocean is still staged, because its start keeps the build it has. The mainland keeps its old
 build while asleep or cold and automatically starts that recorded build on a
 wake or watchdog recovery; it takes an update only after an awake, empty and
 saved standby handover. An older mainland build without handover support defers
@@ -845,7 +864,7 @@ mainland likewise defers, because it has no save for the standby to validate.
 If the recorded mainland build is missing or changed, automatic recovery is
 refused for manual investigation. A rejected handover revision stays rejected
 across recovery; an explicit handover retry or a different revision can proceed.
-Non-mainland cold regions can take the build at their next start. It
+Non-mainland cold regions take the build at their next start. It
 never wipes a world. The key is read at each
 check, so the launcher's **Update when empty** toggle applies without a setup;
 turning it on also sets `fetch: origin` and `revision: origin/master` for a

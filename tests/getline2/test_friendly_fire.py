@@ -21,6 +21,7 @@ class Turf:
     def __init__(self, x, y, z=1):
         self.x, self.y, self.z = x, y, z
         self.contents = []
+        self.storey = 0
     def __iter__(self):
         return iter(self.contents)
 
@@ -28,6 +29,7 @@ class Mob:
     def __init__(self, kind, faction='ally', dead=False):
         self.kind, self.faction, self.faction_text = kind, faction, faction
         self.stat = 2 if dead else 0
+        self.storey = 0
 
 
 def project(body, tiles, include_start=False):
@@ -43,7 +45,7 @@ def project(body, tiles, include_start=False):
         return (v for v in values if (isinstance(v, Turf) if path == '/turf' else isinstance(v, Mob)))
     env = {'get_turf': lambda x: x, 'getline2': getline, 'typed_iter': typed_iter,
            'ishuman': lambda x: x.kind == 'human', 'istype': lambda x, path: x.kind == path,
-           'DEAD': 2}
+           'DEAD': 2, 'same_storey': lambda a, b: a.storey == b.storey}
     return adapter.project('/proc/friendly_projection()\n' + body + '\n', '/proc/friendly_projection',
                            'src, target, faction', env)
 
@@ -73,6 +75,11 @@ class FriendlyFireLine(unittest.TestCase):
                         self.assertNotIn((start.x, start.y, start.z), points)
                         expected = max(abs(dx), abs(dy)) > 1 and faction == 'ally' and not dead and kind in ('human', 'npc')
                         self.assertEqual(bool(new(start, end, 'ally')), expected)
+                        # Friends on a storey the shot neither leaves nor goes to are not in its way.
+                        for tile in tiles.values():
+                            for mob in tile.contents:
+                                mob.storey = 1
+                        self.assertFalse(new(start, end, 'ally'))
 
     def test_negative_controls_detect_start_and_target_regressions(self):
         start, end, middle = Turf(1, 1), Turf(3, 1), Turf(2, 1)

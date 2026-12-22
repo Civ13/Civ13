@@ -488,7 +488,7 @@ var/global/list/faith_site_markers = null
 		kind = faith_site_turf_kind(T)
 		if (kind == "springs and wells")
 			.["the water [T == here ? "here" : dir2text(get_dir(here, T))]"] = list(T, kind, null)
-		for (var/obj/O in T)
+		for (var/obj/O in storey_contents(T, src))
 			kind = faith_site_anchor_kind(O)
 			if (kind)
 				.["\the [O] [T == here ? "here" : dir2text(get_dir(here, T))]"] = list(T, kind, O)

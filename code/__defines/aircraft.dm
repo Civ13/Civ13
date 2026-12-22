@@ -21,6 +21,15 @@
 /// craft/vehicle_draught.dm): the airliner's six sections, nose to tail.
 #define AIRCRAFT_MAX_LENGTH 6
 
+// Bomb racks (aircraft/aircraft_bombs.dm): places for stores under a small
+// wing, under an engined or jet wing, and in a bomb bay. A standard bomb, a
+// rocket pod and a missile each take two.
+#define AIRCRAFT_RACK_WING 2
+#define AIRCRAFT_RACK_BIG_WING 4
+#define AIRCRAFT_RACK_BAY 8
+/// The most bombs one press lets go in train.
+#define AIRCRAFT_BOMB_TRAIN 6
+
 // Helicopters (aircraft/helicopter.dm, helicopter_controls.dm and the
 // pilot's instrument panel in _onclick/hud/hud_helicopter.dm).
 /// Deciseconds the rotor needs to spool up before the skids leave the ground.

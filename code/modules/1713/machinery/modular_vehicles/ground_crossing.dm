@@ -495,9 +495,9 @@ var/global/list/ground_crossing_vehicles = null
 	// It was already running under this driver's key when it set out, so the
 	// key check is not asked again; fuel, air and damage still are.
 	var/key_holder = A.engine.key_axis
-	A.engine.key_axis = null
+	SET_LAZY_ON(A.engine, key_axis, null)
 	A.engine.turn_on(H)
-	A.engine.key_axis = key_holder
+	SET_LAZY_ON(A.engine, key_axis, key_holder)
 	return A.engine.on
 
 // Puts crew aboard A, and driver (if any) in the driving seat.

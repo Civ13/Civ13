@@ -46,7 +46,7 @@
 	appearance_flags = NO_CLIENT_COLOR | RESET_COLOR
 
 /client
-	var/tmp/obj/screen/sight_fog/sight_fog = null
+	var/tmp/obj/screen/sight_fog/sight_fog = null // owned
 	var/tmp/sight_fog_view = null
 	var/tmp/turf/sight_fog_turf = null
 	var/tmp/sight_fog_squinting = FALSE

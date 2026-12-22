@@ -220,7 +220,7 @@
 	if (!anchored)
 		return
 
-	usr.using_object = src
+	SET_WEAK_ON(usr, using_object, src)
 	instrument_panel(src, user, "Piano", "piano", MAX_LINES)
 
 /obj/structure/piano/Topic(href, href_list)

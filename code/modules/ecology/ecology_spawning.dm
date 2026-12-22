@@ -425,7 +425,7 @@ var/global/list/ecology_species_table = null
 // A regrowing stump can ignore itself; all other occupants use the same rules.
 /// Returns TRUE when something dense or built on T blocks a spawn, ignoring the given atom.
 /proc/ecology_site_blocked(turf/T, atom/movable/ignored = null)
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in T) // any storey: nothing wild appears under a building
 		if (AM == ignored)
 			continue
 		if (AM.density || istype(AM, /mob/living) || istype(AM, /obj/structure) || istype(AM, /obj/covers))

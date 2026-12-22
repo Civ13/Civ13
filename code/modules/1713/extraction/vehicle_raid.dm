@@ -56,6 +56,7 @@
 	if (!record_insurance_recovery(candidate, loot) || !record_insurance_recovery(candidate, vehicle["cargo"])) return FALSE
 	if (!service.store.recovery_ownership_clear(owner, candidate)) return FALSE
 	candidate["state"] = "home"
+	extraction_left_alive(candidate, map?.ID)
 	candidate["vehicle_returned"] = list("id" = vehicle["id"], "sequence" = sequence)
 	return commit(candidate)
 
@@ -70,7 +71,7 @@
 
 /// Returns TRUE when a vehicle may leave the mission through exit E.
 /obj/map_metadata/extraction_survival/proc/vehicle_exit_allowed(obj/effect/extraction_exit/E)
-	return E && mission_z(E.z) && !E.forbid_backpack && !istype(E, /obj/effect/extraction_exit/locked_room)
+	return E && mission_z(E.z) && !E.forbid_backpack && !E.players_only && !istype(E, /obj/effect/extraction_exit/locked_room)
 
 /// Returns TRUE when vehicle A is close enough to exit E and E accepts vehicles.
 /obj/map_metadata/extraction_survival/proc/vehicle_at_exit(obj/structure/vehicleparts/axis/A, obj/effect/extraction_exit/E)
@@ -161,6 +162,7 @@
 		track_loot(I)
 	H.forceMove(arrival)
 	H.status_flags &= ~GODMODE
+	room_raid_benefits(H)
 	S.transitioning = FALSE
 	to_chat(H, "Car and cargo deployed. Park near a vehicle extraction point, stop the engine and leave the seats before extracting. Failed raids forfeit this car.")
 	return TRUE
@@ -227,7 +229,7 @@
 
 /// Asks H to confirm leaving the car and paying fee to extract to their own house. Returns the chosen answer.
 /obj/map_metadata/extraction_survival/proc/confirm_vehicle_return(mob/living/human/H, car_owner, fee = 0)
-	return WWinput(H, "Leave your car seat, pay [fee] game credits and extract your carried equipment to your own house? The car and boot cargo return to [car_owner]'s garage only after every rider account is committed.", "Passenger extraction", "Decline", list("Extract", "Decline")) == "Extract"
+	return WWinput(H, "Leave your car seat, pay [fee] market credits and extract your carried equipment to your own house? The car and boot cargo return to [car_owner]'s garage only after every rider account is committed.", "Passenger extraction", "Decline", list("Extract", "Decline")) == "Extract"
 
 /// Extracts a driven vehicle together with its riders through exit E. Returns TRUE when the extraction started.
 /obj/map_metadata/extraction_survival/proc/extract_vehicle_riders(mob/living/human/driver, obj/effect/extraction_exit/E, obj/structure/vehicleparts/axis/A)
@@ -313,6 +315,7 @@
 		H.forceMove(get_turf(H.extraction_session.house))
 		H.status_flags |= GODMODE
 		H.extraction_session.transitioning = FALSE
+		end_raid(H.extraction_session, TRUE, "You drove out")
 	last_vehicle_return_error = null
 	return TRUE
 

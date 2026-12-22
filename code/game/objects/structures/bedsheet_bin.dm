@@ -95,7 +95,7 @@ LINEN BINS
 	anchored = TRUE
 	var/amount = 20
 	var/list/sheets = list()
-	var/obj/item/hidden = null
+	var/obj/item/hidden = null // carried
 
 
 /obj/structure/bedsheetbin/examine(mob/user)

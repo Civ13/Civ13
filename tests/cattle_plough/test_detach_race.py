@@ -46,7 +46,7 @@ class Harness:
         self.items, self.waits = [], 0
         self.during_wait = during_wait
         env = {'to_chat': lambda *a: None, 'spawn_item': self.spawn, 'do_after': self.do_after,
-               'DEAD': DEAD}
+               'DEAD': DEAD, 'gait_stop': lambda: None}
         self.detach = project(projected_source(), DECL, 'src, user', env)
 
     def spawn(self, path, loc):

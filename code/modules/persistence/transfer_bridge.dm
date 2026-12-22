@@ -249,13 +249,21 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	// The save's capture holds at most TRANSFER_CAPTURE_MAX effect ids; keep
 	// room for a replay and wait for the next save to clear the list.
 	if(!ready() || persistence_save_active() || length(applied) >= TRANSFER_CAPTURE_MAX / 2) return null
+	var/list/asked_under = loaded_capture
 	var/list/answer = request(path, body)
 	if(!answer || !answer["ok"]) return null
 	var/list/result = answer["result"]
 	if(!islist(result) || !istext(result["effect_id"])) return null
-	// A save may have started while the request was in flight; the effect is
-	// still tentative in the agent and will be voided, so refuse it here.
-	if(persistence_save_active()) return null
+	// A save may have started while the request was in flight. An ordinary effect
+	// is still tentative in the agent and will be voided, so refuse it here. A fast
+	// one is already on its way: refusing it would leave the traveller or cargo in
+	// both regions, so it waits for the save, which doesn't list it, to finish.
+	if(persistence_save_active())
+		if(!body["fast"]) return null
+		while(persistence_save_active())
+			sleep(10)
+		// A world loaded meanwhile replays the effect, and a listed one is never applied twice.
+		if(asked_under != loaded_capture || !ready() || (result["effect_id"] in applied)) return null
 	applied += result["effect_id"]
 	return result
 

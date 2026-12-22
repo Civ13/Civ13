@@ -54,6 +54,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
       - name: Prepare exact comparison commit
         id: prepare
         timeout-minutes: 2

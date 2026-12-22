@@ -10,7 +10,7 @@
 // pool as a whole, never per component.
 
 /datum/wiremod_memory_pool
-	var/obj/item/circuit_shell/owner
+	var/obj/item/circuit_shell/owner // holder
 	// Page number to a flat list of alternating high and low 16-bit halves. A page exists only once written to.
 	var/list/pages = list()
 	var/dirty = TRUE

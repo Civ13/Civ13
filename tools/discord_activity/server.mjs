@@ -1,5 +1,5 @@
 /**
- * Civ13 inside Discord: the web page of the Discord Activity, with the live view and the
+ * Civ13 inside Discord: the web page of the Discord Activity, with the live view, play and the
  * planners behind it.
  *
  *   node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
@@ -9,28 +9,34 @@
  * page itself. Standard library only, plus byond-devtools' icon reader and renderer.
  */
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { Game, GameError } from './topic.mjs';
-import { Planners, planRequest } from './planners.mjs';
-import { IconFiles, spriteOf } from './sprites.mjs';
+import { Planners, pageForFrame, planRequest } from './planners.mjs';
+import { IconFiles, pngOf, spriteOf } from './sprites.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FRAME_MS = 200;     // at most five frames a second for one viewer
+const FRAME_MS = 50;      // twenty frames a second for one viewer
+const QUIET_MS = 200;     // between looks while nothing has moved for LIVELY_MS and nobody plays
+const LIVELY_MS = 3000;
+const LAND_PER_SECOND = 120; // looks at one land by all viewers together, about 15% of its time
+const UNREAD = 40;        // frames kept for a page that has not confirmed them
 const HOLD_MS = 15000;    // how long a request waits for something to change
 const IDLE_MS = 60000;
 const MAX_VIEWERS = 20;
 const SLOTS = [1, 2, 3, 4]; // character_slots_max in the game
 const REJOIN_MS = 10000;  // how often a view of a saved character looks for one being played
-const MAX_BODY = 1024, MAX_DESIGN = 32768;
+const MAX_BODY = 1024, MAX_DESIGN = 32768, MAX_PLAY = 32768;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const MESSAGES = {
   absent: "None of your characters is in the open in a land that is awake now.",
   absent_slot: "That character isn't in the open in a land that is awake now. They may be inside something, away or dead.",
-  not_found: 'Your Discord account has no verified BYOND key. Use Verify Discord in the game first.',
+  absent_new: 'No land that is awake takes new characters now. Try again later.',
+  not_found: 'Discord did not say who you are. Close this and open it again.',
+  asleep: 'Your next character starts in a land that is asleep now. Try again later.',
   offline: "The game isn't answering right now.",
   no_reply: "The game isn't answering right now.",
   unconfigured: "The game isn't set up for Discord yet.",
@@ -38,7 +44,14 @@ const MESSAGES = {
   locked_out: "The game isn't letting this app in right now. It will try again in a few minutes.",
   bad_design: "That design code couldn't be read.",
   too_large: 'There is too much in view to show here.',
+  not_playing: 'You are not playing this character now.',
+  watch_gone: 'The view was started again. Try once more.',
+  forbidden: "This land can't be played from here yet.",
+  unknown_action: "This land can't be played from here yet.",
 };
+const SAID = new Set(['refused', 'banned', 'review', 'closed', 'wait', 'died']); // the world says why in words a player can read
+const VERIFY_MS = 30000;  // how long the bot may take to look at a BYOND profile
+const DEVICE_DAYS = 400;  // the longest a browser keeps a cookie
 const isId = v => typeof v === 'string' && /^[1-9]\d{16,19}$/.test(v);
 
 /** Checks a config object and fills its defaults. */
@@ -66,28 +79,88 @@ export function signedUser(headers, applicationId, key, now = Date.now() / 1000)
   } catch { return null; }
 }
 
+/** The device id a page's cookie holds, or null. A ban follows it, as it follows a computer in the game. */
+export const deviceOf = headers => /(?:^|;\s*)civ13_device=([0-9a-f]{32})(?:;|$)/.exec(headers.cookie ?? '')?.[1] ?? null;
+
 /** An ed25519 public key object from its 32 bytes in hex. */
 export const publicKey = hex => createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(hex, 'hex')]), format: 'der', type: 'spki' });
 
-/** One person's live view. Each answer carries what is new since the last one they confirmed. */
+const INPUTS = {
+  walk: ['dir'], say: ['text'], emote: ['text'], press: ['key'], answer: ['ask', 'value'], close: ['window'], link: ['window', 'href'],
+  click: ['id', 'x', 'y', 'button', 'shift', 'ctrl', 'alt', 'ix', 'iy', 'sx', 'sy'], double: ['id', 'x', 'y', 'button', 'ix', 'iy', 'sx', 'sy'],
+  drag: ['id', 'x', 'y', 'to', 'tx', 'ty'], verb: ['verb', 'id', 'x', 'y', 'own'],
+};
+const plain = v => v === null || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 20000);
+/** Only the fields the world knows, or null when `from` holds anything else than text and numbers. */
+function pick(from, keys) {
+  const out = {};
+  for (const key of keys) if (from[key] !== undefined) { if (!plain(from[key])) return null; out[key] = from[key]; }
+  return out;
+}
+
+/** The world's arguments for what a player sent, or null when it isn't a play request. */
+export function playRequest(body) {
+  const { op, inputs } = body ?? {};
+  if (['start', 'stop', 'join', 'setup', 'commands'].includes(op)) return { op };
+  if (op === 'menu') { const at = pick(body, ['id', 'x', 'y']); return at && { op, ...at }; }
+  if (op !== 'input' || !Array.isArray(inputs) || !inputs.length || inputs.length > 12) return null;
+  const rows = inputs.map(row => {
+    const keys = typeof row?.do === 'string' && Object.hasOwn(INPUTS, row.do) ? INPUTS[row.do] : null, fields = keys && pick(row, keys);
+    return fields && { do: row.do, ...fields };
+  });
+  return rows.every(Boolean) ? { op, inputs: rows } : null;
+}
+
+/**
+ * One person's live view. The page keeps several requests open, and each is answered with one
+ * frame, so frames keep coming however long an answer travels. A frame is only read from the
+ * world while a request waits for it: a slow connection gets fewer, never late ones.
+ */
 class Viewer {
-  constructor(app, user, slot) {
-    Object.assign(this, { app, user, slot, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, last: null, land: null, watch: null, icons: [], sent: new Set(), polled: 0, used: Date.now(), busy: false, closed: false });
+  constructor(app, user, slot, before, { device = null, fresh = false, ask = false } = {}) {
+    // The world keeps one watch for each person, so their last view has to finish first.
+    Object.assign(this, { app, before: before?.ran, ran: null, user, slot, device, fresh, asks: ask, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, unread: new Map(), waiting: [], running: false,
+      playing: false, moved: Date.now(), land: null, watch: null, icons: [], sent: new Set(), polled: 0, used: Date.now(), closed: false });
   }
 
   /** The character in one slot, or with none the one being played, in whichever land holds them. */
   async #look(slot) {
-    const args = { discord: this.user, ...(slot ? { slot } : {}) };
+    const args = { discord: this.user, ...(this.device && { device: this.device }), ...(slot ? { slot } : {}) };
     let last = new GameError('absent');
     for (const land of await this.app.game.lands()) {
+      if (this.closed) break;
       try {
         const got = await this.app.game.frame(land.port, args);
         this.land = land; this.watch = got.watch; this.at = slot;
         return got.frame;
       } catch (error) {
-        if (error.code === 'not_found' || error.code === 'unconfigured') throw error;
+        if (['not_found', 'unconfigured', 'banned'].includes(error.code)) throw error;
         // One land that doesn't answer must not hide a character who is in another.
         if (error.code !== 'absent' && last.code === 'absent') last = error;
+      }
+    }
+    throw last;
+  }
+
+  /** Character setup for a new character, in the land the world directory names for it. */
+  async #enter() {
+    const args = { discord: this.user, new: 1, ...(this.device && { device: this.device }), ...(this.asks && { ask: 1 }) };
+    const lands = await this.app.game.lands(), tried = new Set();
+    let last = new GameError('offline'), next = lands[0];
+    while (next && !this.closed) {
+      tried.add(next.id);
+      const land = next;
+      next = lands.find(l => !tried.has(l.id));
+      try {
+        const got = await this.app.game.frame(land.port, args);
+        this.land = land; this.watch = got.watch;
+        return got.frame;
+      } catch (error) {
+        if (error.code === 'elsewhere') {
+          next = lands.find(l => l.id === error.message && !tried.has(l.id));
+          last = new GameError('asleep');
+        } else if (SAID.has(error.code) || error.code === 'unconfigured') throw error;
+        else if (error.code !== 'absent' || last.code === 'offline') last = error;
       }
     }
     throw last;
@@ -100,18 +173,26 @@ class Viewer {
     let last = new GameError('absent');
     for (const slot of [null, ...SLOTS]) {
       try { return await this.#look(slot); } catch (error) {
-        if (error.code === 'not_found' || error.code === 'unconfigured') throw error;
+        if (['not_found', 'unconfigured', 'banned'].includes(error.code)) throw error;
         if (last.code === 'absent') last = error;
       }
     }
     throw last;
   }
 
+  /** Milliseconds between two looks. Everyone watching one land shares what it can spare. */
+  #pace() {
+    if (!this.playing && Date.now() - this.moved > LIVELY_MS) return QUIET_MS;
+    let busy = 0;
+    for (const v of this.app.viewers.values()) if (v.running && v.land?.id === this.land?.id) busy++;
+    return Math.max(FRAME_MS, busy * 1000 / LAND_PER_SECOND);
+  }
+
   async #read() {
-    const wait = this.polled + FRAME_MS - Date.now();
+    const wait = this.polled + this.#pace() - Date.now();
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     this.polled = Date.now();
-    if (!this.land) return this.#find();
+    if (!this.land) return this.fresh ? this.#enter() : this.#find();
     if (!this.slot && this.at && Date.now() - this.tried > REJOIN_MS) {
       this.tried = Date.now();
       try { return await this.#look(null); } catch { /* still playing none: keep watching this one */ }
@@ -121,7 +202,9 @@ class Viewer {
     } catch (error) {
       // Travelled, logged off, or the land restarted: look for them again.
       this.land = this.watch = null;
-      return this.#find();
+      if (this.fresh) throw error;
+      // Another of their characters takes the view. With none left, the page says who died.
+      return this.#find().catch(e => { throw error.code === 'died' && e.code === 'absent' ? error : e; });
     }
   }
 
@@ -136,22 +219,64 @@ class Viewer {
       const sprite = spriteOf(icon, a.icon, a.icon_state);
       if (sprite) sprites.push(sprite);
     }
-    const { icons, ...scene } = frame;
-    return { number: ++this.number, land: this.land.id, ...scene, sprites };
+    const { icons, ...scene } = frame, { play } = scene, land = this.land.id;
+    this.playing = Boolean(frame.playing);
+    if (!frame.lobby) this.fresh = false; // the character is made: from now on it is watched like any other
+    for (const [name, [source, state]] of Object.entries(play?.pictures ?? {})) this.app.pictures.set(name, { root, source, state });
+    delete play?.pictures;
+    for (const page of Object.values(play?.pages ?? {})) page.html = pageForFrame(page.html, `/window/${land}/`, '/game-page.js');
+    return { number: ++this.number, land, ...scene, sprites };
   }
 
-  /** The answer after number `after`: the one they missed again, or the next thing that changes. */
-  async next(after, gone) {
+  /** Reads frames for as long as a request waits for one. */
+  async #run() {
+    this.running = true;
+    try {
+      await this.before;
+      this.before = null;
+      while (this.waiting.length && !this.closed) {
+        const frame = await this.#read();
+        if (!frame) continue;
+        this.moved = Date.now();
+        const answer = await this.#answer(frame);
+        this.unread.set(answer.number, answer);
+        this.unread.delete(answer.number - UNREAD);
+        this.waiting.shift()?.(answer);
+      }
+    } catch (error) {
+      for (const give of this.waiting.splice(0)) give(error);
+    } finally { this.running = false; }
+  }
+
+  /** The answer to a page that has every frame up to `got`: the one it says it lost, or the next one that is new. */
+  async next(got, lost, res) {
     this.used = Date.now();
-    if (this.last && after !== this.last.number) return this.last;
-    const until = Date.now() + HOLD_MS;
-    while (!gone()) {
-      const frame = await this.#read();
-      this.used = Date.now();
-      if (frame) return this.last = await this.#answer(frame);
-      if (Date.now() >= until) break;
-    }
-    return { same: true };
+    for (const number of this.unread.keys()) if (number <= got) this.unread.delete(number);
+    if (lost && this.unread.has(lost)) return this.unread.get(lost);
+    if (lost && lost <= this.number) return { restart: true }; // too old: the page starts again
+    const answer = await new Promise(resolve => {
+      const leave = () => { this.waiting = this.waiting.filter(w => w !== give); resolve({ same: true }); };
+      const timer = setTimeout(leave, HOLD_MS), give = value => { clearTimeout(timer); res.off('close', leave); resolve(value); };
+      res.on('close', leave);
+      this.waiting.push(give);
+      if (!this.running) this.ran = this.#run();
+    });
+    this.used = Date.now();
+    if (answer instanceof Error) throw answer;
+    return answer;
+  }
+
+  /** Ends the view, and every request still waiting on it. */
+  close() {
+    this.closed = true;
+    for (const give of this.waiting.splice(0)) give({ same: true });
+  }
+
+  /** Passes what a player did to the land their character is in. */
+  async play(ask) {
+    this.used = Date.now();
+    if (!this.land) throw new GameError('absent');
+    return this.app.game.play(this.land.port, { discord: this.user, watch: this.watch, ...ask });
   }
 }
 
@@ -159,19 +284,14 @@ export async function createApp(raw, { game } = {}) {
   const config = checkConfig(raw), key = publicKey(config.public_key);
   const devtools = path.resolve(config.devtools);
   const { decodeDmi } = await import(pathToFileURL(path.join(devtools, 'src', 'dmi.js')));
-  const app = { config, game: game ?? new Game(config.group_root), files: new IconFiles(decodeDmi) };
-  const viewers = new Map(); // Discord user ID -> their one view
-  const planners = new Planners(app.game, config.group_root), planning = new Set();
+  const app = { config, game: game ?? new Game(config.group_root), files: new IconFiles(decodeDmi),
+    viewers: new Map(), // Discord user ID -> their one view
+    pictures: new Map() }; // file name a game window uses -> {root, source, state}
+  const { viewers } = app;
+  const planners = new Planners(app.game, config.group_root), planning = new Set(), verifying = new Set();
   const page = async (file, type) => ({ body: await readFile(file), type });
-  const statics = {
-    '/': await page(path.join(HERE, 'public', 'index.html'), '.html'),
-    '/app.js': await page(path.join(HERE, 'public', 'app.js'), '.js'),
-    '/planners.js': await page(path.join(HERE, 'public', 'planners.js'), '.js'),
-    '/plan-page.js': await page(path.join(HERE, 'public', 'plan-page.js'), '.js'),
-    '/draw.js': await page(path.join(HERE, 'public', 'draw.js'), '.js'),
-    '/style.css': await page(path.join(HERE, 'public', 'style.css'), '.css'),
-    '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js'),
-  };
+  const statics = { '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js') };
+  for (const name of await readdir(path.join(HERE, 'public'))) statics[name === 'index.html' ? '/' : `/${name}`] = await page(path.join(HERE, 'public', name), path.extname(name));
   statics['/'].body = Buffer.from(statics['/'].body.toString('utf8').replace('APPLICATION_ID', config.application_id));
 
   const send = (req, res, status, body, type = 'application/json; charset=utf-8') => {
@@ -181,6 +301,41 @@ export async function createApp(raw, { game } = {}) {
     res.writeHead(status, { ...headers, 'Content-Length': bytes.length });
     res.end(bytes);
   };
+
+  /** A file a game window asks for: a picture it was given, or its own land's scripts and styles. */
+  async function windowFile(url) {
+    const [, land, name] = /^\/window\/([a-z0-9_-]{1,24})\/([\w.-]{1,80})$/.exec(url) ?? [];
+    const picture = app.pictures.get(name);
+    if (picture) {
+      const icon = await app.files.load(picture.root, { source: picture.source });
+      return icon && { body: pngOf(icon, picture.state), type: 'image/png' };
+    }
+    const [, base, ext] = /^(civ13-tgui(?:-bootstrap)?)(?:\.[0-9a-f]{1,32})?\.(js|css)$/.exec(name ?? '') ?? [];
+    if (!base) return null;
+    for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
+      try { return { body: await readFile(path.join(root, 'UI', 'tgui', `${base}.${ext}`)), type: TYPES[`.${ext}`] }; } catch { /* not kept there */ }
+    }
+    return null;
+  }
+
+  /** Asks the first land that answers about a player's BYOND account, and waits there for the bot's word. */
+  async function verified(who, ask) {
+    let last = new GameError('offline');
+    for (const { port } of await app.game.lands()) {
+      let got;
+      try { got = await app.game.play(port, { ...who, ...ask }); } catch (error) {
+        if (error.code === 'refused' || error.code === 'banned') throw error;
+        last = error;
+        continue;
+      }
+      for (const until = Date.now() + VERIFY_MS; got.busy && Date.now() < until;) {
+        await new Promise(r => setTimeout(r, 500));
+        got = await app.game.play(port, who);
+      }
+      return got;
+    }
+    throw last;
+  }
 
   async function readBody(req, max = MAX_BODY) {
     let text = '';
@@ -194,27 +349,51 @@ export async function createApp(raw, { game } = {}) {
     const { user, server } = who;
     if (!config.everyone && !config.servers.includes(server) && !config.players.includes(user)) return send(req, res, 403, { error: 'not_invited', message: "This app isn't open here yet." });
     if (req.method === 'POST' && url.pathname === '/api/watch') {
-      let slot;
-      try { ({ slot = null } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      let slot, fresh, ask;
+      try { ({ slot = null, fresh = false, ask = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
       if (slot !== null && !(Number.isInteger(slot) && slot >= 1 && slot <= 16)) return send(req, res, 400, { error: 'bad_request' });
-      for (const [id, v] of viewers) if (Date.now() - v.used > IDLE_MS) { v.closed = true; viewers.delete(id); }
+      for (const [id, v] of viewers) if (Date.now() - v.used > IDLE_MS) { v.close(); viewers.delete(id); }
       if (!viewers.has(user) && viewers.size >= MAX_VIEWERS) return send(req, res, 503, { error: 'full', message: 'Too many people are watching. Try again later.' });
-      if (viewers.has(user)) viewers.get(user).closed = true; // opened again somewhere else
-      const viewer = new Viewer(app, user, slot);
+      const before = viewers.get(user), viewer = new Viewer(app, user, slot, before, { device: deviceOf(req.headers), fresh: fresh === true, ask: ask === true });
+      before?.close(); // opened again somewhere else
       viewers.set(user, viewer);
       return send(req, res, 200, { view: viewer.id });
     }
     if (req.method === 'GET' && url.pathname === '/api/frame') {
       const viewer = viewers.get(user);
       if (!viewer || viewer.id !== url.searchParams.get('view')) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
-      if (viewer.busy) return send(req, res, 409, { error: 'busy' });
-      viewer.busy = true;
       try {
-        return send(req, res, 200, await viewer.next(Number(url.searchParams.get('after')) || 0, () => viewer.closed || res.destroyed));
+        return send(req, res, 200, await viewer.next(Number(url.searchParams.get('got')) || 0, Number(url.searchParams.get('lost')) || 0, res));
       } catch (error) {
         if (!(error instanceof GameError)) throw error;
-        return send(req, res, 200, { waiting: error.code, message: MESSAGES[error.code === 'absent' && viewer.slot ? 'absent_slot' : error.code] ?? MESSAGES.offline });
-      } finally { viewer.busy = false; }
+        return send(req, res, 200, { waiting: error.code, message: (SAID.has(error.code) && error.message) || (MESSAGES[error.code !== 'absent' ? error.code : viewer.fresh ? 'absent_new' : viewer.slot ? 'absent_slot' : 'absent'] ?? MESSAGES.offline) });
+      }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/play') {
+      let body, ask = null;
+      try { body = await readBody(req, MAX_PLAY); ask = playRequest(body); } catch { /* refused below */ }
+      if (!ask) return send(req, res, 400, { error: 'bad_request' });
+      const viewer = viewers.get(user);
+      if (!viewer || viewer.id !== body.view) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
+      try {
+        return send(req, res, 200, await viewer.play(ask));
+      } catch (error) {
+        if (!(error instanceof GameError)) throw error;
+        return send(req, res, 200, { error: error.code, message: SAID.has(error.code) && error.message || MESSAGES[error.code] || MESSAGES.offline });
+      }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/verify') {
+      let name, check;
+      try { ({ name = null, check = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      if (name !== null && !(typeof name === 'string' && name.length <= 64)) return send(req, res, 400, { error: 'bad_request' });
+      if (verifying.has(user)) return send(req, res, 409, { error: 'busy', message: 'Your last request is still running.' });
+      if (name !== null) verifying.add(user);
+      try {
+        return send(req, res, 200, await verified({ discord: user, op: 'verify' }, name === null ? {} : { name, check: check ? 1 : 0, ...(deviceOf(req.headers) && { device: deviceOf(req.headers) }) }));
+      } catch (error) {
+        if (!(error instanceof GameError)) throw error;
+        return send(req, res, 200, { error: error.code, message: SAID.has(error.code) && error.message || MESSAGES.offline });
+      } finally { if (name !== null) verifying.delete(user); }
     }
     if (req.method === 'POST' && url.pathname === '/api/plan') {
       let ask = null;
@@ -235,9 +414,15 @@ export async function createApp(raw, { game } = {}) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const file = req.method === 'GET' && Object.hasOwn(statics, url.pathname) ? statics[url.pathname] : null;
+    if (file && url.pathname === '/' && !deviceOf(req.headers)) {
+      res.setHeader('Set-Cookie', `civ13_device=${randomBytes(16).toString('hex')}; Path=/; Max-Age=${DEVICE_DAYS * 86400}; HttpOnly; Secure; SameSite=None; Partitioned`);
+    }
     if (file) return send(req, res, 200, file.body, TYPES[file.type]);
     if (req.method === 'GET' && url.pathname.startsWith('/plan/')) {
       return planners.picture(url.pathname).then(png => png ? send(req, res, 200, png, 'image/png') : send(req, res, 404, { error: 'not_found' }));
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/window/')) {
+      return windowFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type) : send(req, res, 404, { error: 'not_found' }));
     }
     if (!url.pathname.startsWith('/api/')) return send(req, res, 404, { error: 'not_found' });
     api(req, res, url).catch(error => {

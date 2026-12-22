@@ -23,6 +23,10 @@ var/GRACE_PERIOD_LENGTH = 7
 						time_of_day = "Night"
 					if (MAP_LIGHTS_OUT)
 						time_of_day = "Dark Night"
+					if (MAP_LIMINAL_FACILITY, MAP_LIMINAL_FACILITY_2, MAP_LIMINAL_FACILITY_3)
+						time_of_day = "Night" // no daylight through the walls
+				var/starting = map.starting_time_of_day()
+				if (starting) time_of_day = starting
 			if (world_calendar_daynight())
 				time_of_day = world_calendar_phase()
 			update_lighting(time_of_day, null, FALSE)
@@ -48,12 +52,18 @@ var/GRACE_PERIOD_LENGTH = 7
 			map.seed_the_map()
 	return TRUE
 
+/// Returns TRUE when a fresh map should have wild plants and rocks scattered on it.
+/obj/map_metadata/proc/seeds_plants()
+	return TRUE
+
 /// Seeds the map at round start, planting floors and populating jungle turfs.
 /obj/map_metadata/proc/seed_the_map()
 	var/list/jungleriverturfs = list()
 	var/list/jungleturfs = list()
+	var/scatter = seeds_plants()
 	for (var/turf/floor/F in world)
-		F.plant()
+		if (scatter)
+			F.plant()
 		if (istype(F, /turf/floor/dirt/jungledirt))
 			jungleturfs += F
 		else if (istype(F, /turf/floor/beach/water/jungle) || istype(F, /turf/floor/beach/water/deep/jungle))

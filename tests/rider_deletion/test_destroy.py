@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests/save_movement'))
-from source_adapter import extract, project
+from source_adapter import extract, plain_links, project
 
 SOURCE = ROOT / 'code/game/mob/living/carbon/human/human.dm'
 CARBON = ROOT / 'code/game/mob/living/carbon/carbon.dm'
@@ -102,6 +102,10 @@ class Human:
         # only observes the rider and mount teardown ordering.
         pass
 
+    def limb_rig_drop(self):
+        # Lets go of the moving limbs' pictures (dancing.dm); drawing only.
+        pass
+
     def cancel_exercise(self):
         self.world.effect('exercise')
 
@@ -143,7 +147,7 @@ class Animal:
 
 def projected_layer(text, parent, world):
     body = extract(text, DECLARATION)
-    for field in ('riding_mob', 'riding', 'close_faction_symbol_editor', 'faction_seat_departs', 'cancel_exercise', 'unregister_corpse_decay',
+    for field in ('riding_mob', 'riding', 'close_faction_symbol_editor', 'faction_seat_departs', 'limb_rig_drop', 'cancel_exercise', 'unregister_corpse_decay',
                   'organs', 'ingested', 'touching', 'internal_organs', 'stomach_contents'):
         body = re.sub(r'(?<![\w.])' + field + r'\b', 'src.' + field, body)
     for field in ('human_mob_list', 'human_clients_mob_list', 'faction_hud_users'):
@@ -201,7 +205,7 @@ EFFECTS = ['exercise', 'corpse', 'remove', 'remove', 'remove', 'qdel-external-a'
 class RiderDestroyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.before, cls.after = BEFORE.read_text(), SOURCE.read_text()
+        cls.before, cls.after = BEFORE.read_text(), plain_links(SOURCE.read_text())
 
     def test_matching_cleanup_precedes_icons_and_all_existing_effects(self):
         old, new = World(self.before), World(self.after)

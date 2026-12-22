@@ -80,7 +80,7 @@
 		to_chat(usr, SPAN_WARNING("You can't flip the table, it's too heavy."))
 		return
 	else
-		for (var/obj/I in get_turf(src))
+		for (var/obj/I in storey_contents(get_turf(src), src))
 			if (istype(I, /obj/structure/table))
 				var/obj/structure/table/table = I
 				if (table != src) // Check to make sure we aren't trying to flip a table onto the same table in the same flip dir.
@@ -90,7 +90,7 @@
 
 		to_chat(usr, SPAN_NOTICE("You start flipping the table..."))
 		if (do_after(usr, 12, src))
-			for (var/obj/O in get_turf(src))
+			for (var/obj/O in storey_contents(get_turf(src), src))
 				if (istype(O, /obj/structure/table))
 					var/obj/structure/table/table = O
 					if(table != src) // Re-check to make sure we aren't trying to flip a table onto the same table in the same flip dir.
@@ -129,7 +129,7 @@
 				return
 
 	// Check if there's a barrier with opposite direction facing the climbing direction
-	for (var/obj/I in T)
+	for (var/obj/I in storey_contents(T, src))
 		if (I.dir == opposite_dir && istype(I, /obj/structure/window/barrier))
 			to_chat(user, SPAN_WARNING("You can't vault this table. \A [I.name] is blocking the way."))
 			return
@@ -245,7 +245,7 @@
 						inv_direction = 6
 					if (10)
 						inv_direction = 5
-				for (var/obj/structure/window/W in get_step(src,direction))
+				for (var/obj/structure/window/W in storey_contents(get_step(src,direction), src))
 					if (W.dir == inv_direction) //So smooth tables don't go smooth through windows when the window is on the other table's tile
 						skip_sum = TRUE
 						continue

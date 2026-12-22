@@ -1,8 +1,8 @@
 /obj/item/weapon/gun
 	var/gun_safety = FALSE
 	var/safetyon = FALSE
-	var/obj/item/weapon/attachment/scope/scope = null
-	var/obj/item/weapon/attachment/under/under = null
+	var/obj/item/weapon/attachment/scope/scope = null // carried
+	var/obj/item/weapon/attachment/under/under = null // carried
 	var/pocket = FALSE
 
 /obj/item/weapon/gun/Destroy()

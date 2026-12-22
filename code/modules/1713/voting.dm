@@ -21,7 +21,7 @@
 	var/found_captain = FALSE
 	var/found_boatswain = FALSE
 	var/found_quartermaster = FALSE
-	var/mob/living/human/person = null
+	var/tmp/mob/living/human/person = null
 	var/person_role = ""
 
 //
@@ -137,6 +137,8 @@
 		to_chat(user, "<b>No current vote.</b>")
 
 /obj/structure/voting/attack_hand(var/mob/living/human/user as mob)
+	if (divine_avatar_voteless(user)) // divine_avatar_touch.dm
+		return
 	if (in_election)
 		if (!(user in voted))
 			total_votes += 1
@@ -175,7 +177,7 @@
 			special_election = TRUE
 			in_election = TRUE
 			election_desc = "Shall [user] be the new [choose_officer]?"
-			person = user
+			SET_WEAK(person, user)
 			person_role = choose_officer
 			vote_options = list("Yes","No")
 		else
@@ -240,6 +242,6 @@
 					person.make_commander()
 					person.make_artillery_officer()
 					WWalert(person, "You are the new [person_role]!","Election Winner")
-			person = null // Reset variables.
+			SET_WEAK(person, null)
 			person_role = ""
 	return

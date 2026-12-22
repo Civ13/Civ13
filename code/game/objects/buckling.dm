@@ -19,16 +19,17 @@
 		return FALSE
 
 	M.settle_on_tile()
-	M.buckled = src
+	SET_LAZY_ON(M, buckled, src)
 	M.facing_dir = null
 	M.set_dir(buckle_dir ? buckle_dir : dir)
 	M.update_canmove()
-	buckled_mob = M
+	SET_LAZY(buckled_mob, M)
 	post_buckle_mob(M)
 	seat_buttons_refresh(src, M, TRUE) // vehicle_part_groups.dm
 	if (ishuman(M) && !M.lying)
 		var/mob/living/human/H = M
 		H.body_motion_settle()
+		H.limb_seat()
 	if (istype(src, /obj/structure/bed/bedroll) && istype(M, /mob/living/human))
 		var/obj/structure/bed/bedroll/BR = src
 		BR.used = TRUE
@@ -56,16 +57,16 @@
 /obj/proc/unbuckle_mob()
 	if (buckled_mob && buckled_mob.buckled == src)
 		. = buckled_mob
-		buckled_mob.buckled = null
+		SET_LAZY_ON(buckled_mob, buckled, null)
 		buckled_mob.anchored = initial(buckled_mob.anchored)
 		buckled_mob.update_canmove()
 		buckled_mob.pixel_x = 0
 		buckled_mob.pixel_y = 0
-		buckled_mob = null
+		SET_LAZY(buckled_mob, null)
 		if (istype(src, /obj/structure/bed/chair/drivers))
 			var/obj/structure/bed/chair/drivers/DC = src
 			if (DC.axis)
-				DC.axis.driver = null
+				SET_LAZY_ON(DC.axis, driver, null)
 		if (istype(src, /obj/structure/bed/bedroll) && istype(., /mob/living/human))
 			var/obj/structure/bed/bedroll/BR = src
 			BR.used = FALSE

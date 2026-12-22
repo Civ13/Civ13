@@ -197,7 +197,7 @@ class BedrollTemperatureChecks(unittest.TestCase):
         start = source.index('\tif (loc_temp < 22)\n\t\tfor (var/obj/structure/bed/bedroll/BRL')
         end = source.index('\n\n\tvar/pain_held', start)
         after = source[start:end]
-        before = ('\tfor (var/obj/structure/bed/bedroll/BRL in src.loc)\n'
+        before = ('\tfor (var/obj/structure/bed/bedroll/BRL in storey_contents(src.loc, src))\n'
                   '\t\tif (BRL.used == TRUE && BRL.buckled_mob == src)\n'
                   '\t\t\tif (loc_temp < 22)\n'
                   '\t\t\t\tloc_temp = 22\n'

@@ -646,14 +646,14 @@
 			H.handle_piss()
 			H.handle_shit()
 		if (isturf(T))
-			clean_target = locate(/obj/effect/decal/cleanable, T)
+			clean_target = storey_locate(/obj/effect/decal/cleanable, T, target)
 		if (istype(target, /mob/living/human) && prob(50))
 			var/obj/item/weapon/reagent_containers/food/snacks/poo/P = new(target.loc)
 			if (P)
 				clean_target = P
 		if (clean_target)
 			for (var/mob/living/simple_animal/wizard/goblin_cleaner/GC in view(10, T))
-				GC.clean_target = clean_target
+				SET_WEAK_ON(GC, clean_target, clean_target)
 				if (GC.loc && clean_target.loc)
 					walk_towards(GC, clean_target, 6)
 
@@ -661,10 +661,10 @@
 	var/turf/T = get_turf(A)
 	if (T)
 		new /obj/effect/decal/cleanable/poo(T)
-		var/atom/clean_target = locate(/obj/effect/decal/cleanable, T)
+		var/atom/clean_target = storey_locate(/obj/effect/decal/cleanable, T, A)
 		if (clean_target)
 			for (var/mob/living/simple_animal/wizard/goblin_cleaner/GC in view(10, T))
-				GC.clean_target = clean_target
+				SET_WEAK_ON(GC, clean_target, clean_target)
 				if (GC.loc && clean_target.loc)
 					walk_towards(GC, clean_target, 6)
 	return ..(A)
@@ -678,10 +678,10 @@
 	// Shatter any glass or clay bottles on the impact turf
 	var/turf/T = get_turf(A)
 	if (T)
-		for (var/obj/item/weapon/reagent_containers/food/drinks/bottle/B in T)
+		for (var/obj/item/weapon/reagent_containers/food/drinks/bottle/B in storey_contents(T, A))
 			if (B.isGlass)
 				B.shatter(B.loc, B, 0)
-		for (var/obj/item/weapon/reagent_containers/food/drinks/clay/C in T)
+		for (var/obj/item/weapon/reagent_containers/food/drinks/clay/C in storey_contents(T, A))
 			C.shatter(C.loc, C, 0)
 	return ..(A, play_sound)
 

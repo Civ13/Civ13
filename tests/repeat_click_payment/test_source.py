@@ -28,7 +28,7 @@ def proc(path, declaration):
 class RepeatClickPayment(unittest.TestCase):
     def test_grille_repair_requires_payment_and_restores_subtype_defaults(self):
         body = proc('code/game/objects/items/stacks/rods.dm', '/obj/item/stack/rods/attack_self')
-        branch = body[body.index('\t\tfor (var/obj/structure/grille/G in user.loc)'):
+        branch = body[body.index('\t\tfor (var/obj/structure/grille/G in storey_contents(user.loc, user))'):
                       body.index('\n\telse if (!in_use)')]
 
         declaration = '/obj/structure/grille/update_icon'
@@ -506,7 +506,7 @@ class RepeatClickPayment(unittest.TestCase):
                          '/obj/item/weapon/grenade/antitank/proc/place_as_antitank_mine')
         self.assert_order(placement, 'if (secondary_action)', 'WWinput(', 'if (inp == "Yes")',
                           'if (do_after(user, 60, src))', 'if (!QDELETED(src) && loc == user)',
-                          'BT = new', 'BT.origin = src.type', 'firer = user', 'qdel(src)')
+                          'BT = new', 'BT.origin = src.type', 'SET_LAZY(firer, user)', 'qdel(src)')
         shells = proc('code/modules/projectiles/ammo_crafting.dm', '/obj/item/stack/ammopart/casing/tank/attack_self')
         self.assert_order(shells, 'if (crafting_shells)', 'crafting_shells = TRUE', 'Which type of shell',
                           'if (QDELETED(src) || loc != user)', 'new/obj/item/cannon_ball/shell/tank', 'crafting_shells = FALSE\n\t\tto_chat', 'qdel(src)')

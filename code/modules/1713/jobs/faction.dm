@@ -45,7 +45,7 @@ var/global/soldiers[27]
 	// redefine these since they don't exist in /datum
 	var/icon = 'icons/mob/hud_1713.dmi'
 	var/icon_state = ""
-	var/mob/living/human/holder = null
+	var/mob/living/human/holder = null // holder
 	var/title = "Something that shouldn't exist"
 	var/list/objectives = list()
 	var/team = null

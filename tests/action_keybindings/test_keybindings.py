@@ -131,11 +131,12 @@ class Keybindings(unittest.TestCase):
     def test_held_keys_have_paired_press_and_release_slots(self):
         source = read(SOURCE)
         held = held_catalog(source)
-        self.assertEqual(set(held), {'voice_talk', 'voice_team'})
+        self.assertEqual(set(held), {'voice_talk', 'voice_team', 'view_left', 'view_right', 'view_square'})
         self.assertEqual(held['voice_talk'][1:], ('voice-talk', ['F5'], ['F5']))
         self.assertEqual(held['voice_team'][1:], ('voice-team', ['F6'], ['F6']))
+        self.assertEqual([held[a][3] for a in ('view_left', 'view_right', 'view_square')], [['F7'], ['F8'], ['F9']])
         self.assertEqual(held_candidates(source), {'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'Numpad0'})
-        voice = read('code/modules/voice/voice_chat.dm')
+        verbs = read('code/modules/voice/voice_chat.dm') + read('code/modules/free_view/free_view.dm')
         for mode, rows in skin(read('interface/skin.dmf')).items():
             slots = {row['id']: row for row in rows if row['id'].startswith('held_')}
             self.assertEqual(len(slots), 2 * len(held))
@@ -145,7 +146,7 @@ class Keybindings(unittest.TestCase):
                 self.assertEqual((press['key'], press['command'], press['disabled']), (key, f'{command}-down', False))
                 self.assertEqual((release['key'], release['command'], release['disabled']), (key + '+UP', f'{command}-up', False))
                 for edge, down in (('down', 'TRUE'), ('up', 'FALSE')):
-                    verb = voice.split(f'set name = "{command}-{edge}"')[1].split('\n/')[0]
+                    verb = verbs.split(f'set name = "{command}-{edge}"')[1].split('\n/')[0]
                     self.assertIn('set hidden = TRUE', verb)
                     self.assertIn(f'hold_action("{action}", {down})', verb)
         apply = source.split('/client/proc/apply_held_keybindings(')[1].split('/client/proc/')[0]
@@ -196,10 +197,10 @@ class Keybindings(unittest.TestCase):
 
     def test_new_storage_defaults_yield_to_older_saved_keys(self):
         source = read(SOURCE)
-        entries = catalog(source)
+        entries = catalog(source) | held_catalog(source)
         body = source.split('/proc/action_keybinding_yielding()')[1].split('/proc/')[0]
         yielding = strings(body)
-        self.assertEqual(yielding, ['storage', 'storage_back', 'storage_belt', 'storage_clothing', 'resist', 'craft', 'sprint', 'crouch'])
+        self.assertEqual(yielding, ['storage', 'storage_back', 'storage_belt', 'storage_clothing', 'resist', 'craft', 'sprint', 'crouch', 'view_left', 'view_right', 'view_square'])
         for action in yielding:
             self.assertIn(action, entries)
         self.assertEqual(entries['storage_belt'][1], 'open-belt-storage')
@@ -220,7 +221,7 @@ class Keybindings(unittest.TestCase):
         window = read('code/game/objects/items/stacks/crafting_window.dm')
         self.assertIn('set name = "craft-within-reach"', window)
         opener = window.split('/mob/living/human/proc/open_crafting_within_reach()')[1].split('\n/')[0]
-        self.assertLess(opener.index('!client || stat || restrained()'), opener.index('crafting_stacks_within_reach()'))
+        self.assertLess(opener.index('!window_viewer(src) || stat || restrained()'), opener.index('crafting_stacks_within_reach()'))
         for action in ('put_in_hands', 'drop', 'produce_recipe', '.use('):
             self.assertNotIn(action, opener)
         reach = window.split('/mob/living/human/proc/crafting_stacks_within_reach()')[1].split('\n/')[0]

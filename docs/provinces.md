@@ -159,7 +159,9 @@ Code: `code/modules/provinces/province_town_start.dm`.
 On a land with random starts, the lobby's "Where should your new character
 start?" list offers every held settlement of Village rank or higher that has
 a standing seat on the starting level, best rank first: "Near the Town of
-Rivermen in the Lowlands". The character starts 44 to 60 tiles from the seat,
+Rivermen in the Lowlands", or "Near the Town of Newport (Rivermen) in the
+Lowlands" when the seat stands in a town its faction has named
+(`docs/faction-towns.md`). The character starts 44 to 60 tiles from the seat,
 outside the settlement, on a tile that passes the usual safe-start checks,
 and is told which way the hall is; awake people within 40 tiles of the seat
 hear that a newcomer is on the way. Nobody is put into a faction. The town is
@@ -357,8 +359,8 @@ Code: `code/modules/provinces/province_rich.dm`.
 | nomads_earth_africa | North-east Sands (sulphur); East Jungle (tin); Central Jungle (sulphur) |
 | nomads_earth_asia | Central Riverlands (saltpeter); North-west Lowlands (silver); South Riverlands (saltpeter) |
 | nomads_earth_oceania | Central Plains (bauxite); Central Lowlands (uranium); North-west Jungle (bauxite) |
-| nomads_earth_greenland | South Lowlands (zinc); North-west Coast (lead); North-east Lowlands (gold) |
-| nomads_earth_antarctica | Central Coast (coal); South-east Plains (coal); North Lowlands (coal) |
+| nomads_earth_greenland | South-west Lowlands (zinc); North-east Coast (lead); North-west Coast (gold) |
+| nomads_earth_antarctica | East Coast (coal); South-east Lowlands (coal); North Lowlands (coal) |
 
 Still to come from the plan: an air cargo cap, rubber trees, land oil only in
 the Desert, Gaia's crop bonus.

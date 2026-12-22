@@ -17,13 +17,13 @@
 	icon_state = "morgue1"
 	dir = EAST
 	density = TRUE
-	var/obj/structure/m_tray/connected = null
+	LAZY_VAR(/obj/structure/m_tray, connected)
 	anchored = 1.0
 
 /obj/structure/morgue/Destroy()
 	if (connected)
 		qdel(connected)
-		connected = null
+		SET_LAZY(connected, null)
 	return ..()
 
 /// Updates the morgue icon from whether the tray is out.
@@ -65,9 +65,9 @@
 /obj/structure/morgue/proc/finish_tray_extension(turf/destination)
 	if (!destination.contents.Find(connected))
 		qdel(connected)
-		connected = null
+		SET_LAZY(connected, null)
 		return FALSE
-	connected.connected = src
+	SET_LAZY_ON(connected, connected, src)
 	icon_state = "morgue0"
 	for (var/atom/movable/A as mob|obj in src)
 		A.forceMove(connected.loc)
@@ -76,15 +76,15 @@
 
 /obj/structure/morgue/attack_hand(mob/user as mob)
 	if (connected)
-		for (var/atom/movable/A as mob|obj in connected.loc)
+		for (var/atom/movable/A as mob|obj in storey_contents(connected.loc, connected))
 			if (!( A.anchored ))
 				A.forceMove(src)
 		playsound(loc, 'sound/items/Deconstruct.ogg', 50, TRUE)
 		qdel(connected)
-		connected = null
+		SET_LAZY(connected, null)
 	else
 		playsound(loc, 'sound/items/Deconstruct.ogg', 50, TRUE)
-		connected = new /obj/structure/m_tray( loc )
+		SET_LAZY(connected, new /obj/structure/m_tray( loc ))
 		step(connected, dir)
 		connected.layer = OBJ_LAYER
 		if (finish_tray_extension(get_step(src, dir)))
@@ -112,7 +112,7 @@
 	if (..(user))
 		if (user.stat)
 			return
-		connected = new /obj/structure/m_tray( loc )
+		SET_LAZY(connected, new /obj/structure/m_tray( loc ))
 		step(connected, EAST)
 		connected.layer = OBJ_LAYER
 		finish_tray_extension(get_step(src, EAST))
@@ -129,14 +129,14 @@
 	icon_state = "morguet"
 	density = TRUE
 	layer = 2.0
-	var/obj/structure/morgue/connected = null
+	LAZY_VAR(/obj/structure/morgue, connected)
 	anchored = TRUE
 	throwpass = TRUE
 
 /obj/structure/m_tray/Destroy()
 	if (connected && connected.connected == src)
-		connected.connected = null
-	connected = null
+		SET_LAZY_ON(connected, connected, null)
+	SET_LAZY(connected, null)
 	return ..()
 
 /obj/structure/m_tray/attack_hand(mob/user as mob)
@@ -145,7 +145,7 @@
 			if (!( A.anchored ))
 				A.forceMove(connected)
 			//Foreach goto(26)
-		connected.connected = null
+		SET_LAZY_ON(connected, connected, null)
 		connected.update()
 		add_fingerprint(user)
 		//SN src = null
@@ -183,7 +183,7 @@
 	icon = 'icons/obj/morgue.dmi'
 	icon_state = "crema1"
 	density = TRUE
-	var/obj/structure/c_tray/connected = null
+	LAZY_VAR(/obj/structure/c_tray, connected)
 	anchored = TRUE
 	var/cremating = FALSE
 	var/id = TRUE
@@ -192,7 +192,7 @@
 /obj/structure/cremator/Destroy()
 	if (connected)
 		qdel(connected)
-		connected = null
+		SET_LAZY(connected, null)
 	return ..()
 
 /// Updates the cremator icon from whether it is burning or open.
@@ -240,10 +240,10 @@
 				A.forceMove(src)
 		playsound(src.loc, 'sound/items/Deconstruct.ogg', 50, TRUE)
 		qdel(connected)
-		src.connected = null
+		SET_LAZY(connected, null)
 	else if (src.locked == FALSE)
 		playsound(src.loc, 'sound/items/Deconstruct.ogg', 50, TRUE)
-		src.connected = new /obj/structure/c_tray(src.loc)
+		SET_LAZY(connected, new /obj/structure/c_tray(src.loc))
 		step(src.connected, dir)
 		connected.layer = OBJ_LAYER
 		if (finish_tray_extension(get_step(src, dir)))
@@ -255,9 +255,9 @@
 /obj/structure/cremator/proc/finish_tray_extension(turf/destination)
 	if (!destination.contents.Find(connected))
 		qdel(connected)
-		connected = null
+		SET_LAZY(connected, null)
 		return FALSE
-	connected.connected = src
+	SET_LAZY_ON(connected, connected, src)
 	icon_state = "crema0"
 	for (var/atom/movable/A as mob|obj in src)
 		A.forceMove(connected.loc)
@@ -281,7 +281,7 @@
 /obj/structure/cremator/relaymove(mob/user as mob)
 	if (user.stat || locked)
 		return
-	src.connected = new /obj/structure/c_tray( loc )
+	SET_LAZY(connected, new /obj/structure/c_tray( loc ))
 	step(src.connected, SOUTH)
 	connected.layer = OBJ_LAYER
 	finish_tray_extension(get_step(src, SOUTH))
@@ -338,14 +338,14 @@
 	icon_state = "cremat"
 	density = TRUE
 	layer = 2.0
-	var/obj/structure/cremator/connected = null
+	LAZY_VAR(/obj/structure/cremator, connected)
 	anchored = TRUE
 	throwpass = TRUE
 
 /obj/structure/c_tray/Destroy()
 	if (connected && connected.connected == src)
-		connected.connected = null
-	connected = null
+		SET_LAZY_ON(connected, connected, null)
+	SET_LAZY(connected, null)
 	return ..()
 
 /obj/structure/c_tray/attack_hand(mob/user as mob)
@@ -353,7 +353,7 @@
 		for (var/atom/movable/A as mob|obj in storey_contents(src.loc, src))
 			if (!( A.anchored ))
 				A.forceMove(src.connected)
-		src.connected.connected = null
+		SET_LAZY_ON(src.connected, connected, null)
 		src.connected.update()
 		add_fingerprint(user)
 		qdel(src)

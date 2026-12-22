@@ -37,7 +37,7 @@ would spawn and follow the beaker, even if it is carried or thrown.
 	var/number = 3
 	var/cardinals = FALSE
 	var/turf/location
-	var/atom/holder
+	var/atom/holder // holder
 	var/setup = FALSE
 	var/tmp/list/system_lifetime
 
@@ -127,7 +127,7 @@ steam.start() -- spawns the effect
 					if (QDELETED(steam) || !steam.loc || steam.effect_lifetime != effect_activation || system_lifetime != activation)
 						break
 					step(steam,direction)
-				// Hold reference until qdel to prevent OpenDream GC calling del() directly
+				// Hold a reference until qdel, so it is not deleted before that.
 				sleep(20)
 				if (!QDELETED(steam) && steam.effect_lifetime == effect_activation)
 					qdel(steam)

@@ -23,7 +23,7 @@ var/list/seed_list_jungle
 	not_movable = TRUE
 	not_disassemblable = TRUE
 	var/seedtimer = 1
-	var/mob/living/human/stored_unit = null
+	var/mob/living/human/stored_unit = null // carried
 	var/edible = FALSE
 	var/leaves = 0
 	var/max_leaves = 0
@@ -644,12 +644,6 @@ var/list/seed_list_jungle
 /obj/structure/wild/tree/live_tree/pine/New()
 	..()
 	icon_state = "new_pine_[rand(1,3)]"
-	if (map.ID == MAP_HUNGERGAMES)
-		spawn(6000)
-			if(prob(75))
-				qdel(src)
-			else
-				return
 
 /obj/structure/wild/tree/live_tree/pine/update_icon()
 	..()

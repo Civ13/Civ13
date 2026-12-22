@@ -1004,8 +1004,8 @@ default behaviour is:
 	if (paired_move)
 		paired_move.lifecycle_stop("pull_stopped")
 	if (pulling)
-		pulling.pulledby = null
-		pulling = null
+		SET_LAZY_ON(pulling, pulledby, null)
+		SET_LAZY(pulling, null)
 /*		if (pullin)
 			pullin.icon_state = "pull0"*/
 		if (HUDneed.Find("pull"))
@@ -1071,8 +1071,8 @@ default behaviour is:
 		if (pulling_old == AM)
 			return
 
-	pulling = AM
-	AM.pulledby = src
+	SET_LAZY(pulling, AM)
+	SET_LAZY_ON(AM, pulledby, src)
 
 	if (HUDneed.Find("pull"))
 		var/obj/screen/HUDthrow/HUD = HUDneed["pull"]
@@ -1087,7 +1087,8 @@ default behaviour is:
 /atom/movable/proc/receive_damage(atom/A)
 	var/pixel_x_diff = rand(-3,3)
 	var/pixel_y_diff = rand(-3,3)
-	animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2)
+	// Parallel, so a hit does not cut a walker's step slide (see do_attack_animation).
+	animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2, flags = ANIMATION_PARALLEL)
 	animate(pixel_x = initial(pixel_x), pixel_y = initial(pixel_y), time = 2)
 
 /mob/living/receive_damage(atom/A)

@@ -192,7 +192,7 @@
 			return "Something is in the way at [T.x],[T.y]."
 		if (rock_face_at(T, storey) || sea_dived_holds_storey(T, storey))
 			return "Something is in the way at [T.x],[T.y]."
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the storey is checked below
 			if (A == user || storey_of(A) != storey)
 				continue
 			if (istype(A, /obj/structure/loft/sea_water))
@@ -228,13 +228,13 @@
 			if (old.storey == storey && !QDELETED(old))
 				W = old
 		if (W)
-			for (var/mob/living/human/M in T)
+			for (var/mob/living/human/M in T) // any storey: their floor is checked below
 				if (M.loft_floor == W)
 					M.sea_storey_move(P)
 					M.free_diving = FALSE
 			qdel(W)
 		if (!on_ring)
-			for (var/atom/movable/A in T)
+			for (var/atom/movable/A in T) // any storey: what was there before is told from what came
 				before[A] = TRUE
 	// A hatch in the middle of each shared wall.
 	for (var/dir in docked_dirs)
@@ -255,7 +255,7 @@
 		habitat_furnish(C, kind, builder)
 		// What it brought stands on its storey.
 		for (var/turf/T in C.interior())
-			for (var/obj/O in T)
+			for (var/obj/O in T) // any storey: what was there before is told from what came
 				if (!before[O] && O != C && !O.storey_fitting && (istype(O, /obj/structure) || istype(O, /obj/machinery)) && !istype(O, /obj/structure/loft))
 					O.storey_fitting_put(storey)
 	return C
@@ -389,7 +389,7 @@
 		if (here && !istype(here, /obj/structure/loft/sea_water))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the storey is checked below
 			if (A.density && storey_of(A) == storey)
 				blocked = TRUE
 				break
@@ -403,7 +403,7 @@
 		if (T == get_turf(C) || !habitat_storey_floor_at(T, C.storey_fitting))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/A in T)
+		for (var/atom/movable/A in T) // any storey: the storey is checked below
 			if (A.density && storey_of(A) == C.storey_fitting)
 				blocked = TRUE
 				break

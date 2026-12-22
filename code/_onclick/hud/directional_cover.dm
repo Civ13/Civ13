@@ -50,7 +50,7 @@
 /// Returns the directions of parapet barriers on turf T that the viewer can see.
 /proc/directional_cover_parapet_edges(turf/T, viewer_see_invisible)
 	var/edges = 0
-	for (var/obj/structure/window/barrier/B in T)
+	for (var/obj/structure/window/barrier/B in T) // any storey: a parapet hidden from this viewer is skipped below
 		if (QDELETED(B) || B.loc != T || B.incomplete || B.alpha <= 0 || B.invisibility > viewer_see_invisible || !(B.dir in cardinal))
 			continue
 		if (istype(B, /obj/structure/window/barrier/rock/parapet) || istype(B, /obj/structure/window/barrier/sandstone/parapet))

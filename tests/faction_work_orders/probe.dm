@@ -689,7 +689,7 @@ var/list/work_fixture_failures = list()
 	var/list/other = work_fixture_bridge("discord_view", list("discord" = "222222222222222222", "ckey" = "workfixturestaff"))
 	work_fixture_check(!other[1] && other[2] == "refused", "a player cannot view someone else's character")
 	var/list/nobody = work_fixture_bridge("discord_view", list("discord" = "333333333333333333"))
-	work_fixture_check(!nobody[1] && nobody[2] == "not_found", "an unverified account has nothing to view")
+	work_fixture_check(!nobody[1] && nobody[2] == "absent", "an account without a character here has nothing to view")
 	var/list/elsewhere = work_fixture_bridge("discord_view", list("discord" = "222222222222222222", "slot" = 3))
 	work_fixture_check(!elsewhere[1] && elsewhere[2] == "absent", "a character not living in this land is absent, not an account problem")
 	var/list/stale = work_fixture_bridge("discord_view", list("discord" = "222222222222222222", "part" = 2, "view" = -1))
@@ -727,6 +727,8 @@ var/list/work_fixture_failures = list()
 	var/list/next = work_fixture_watch(list("slot" = 2, "watch" = watch))
 	var/list/changed = next[1] && next[2]["parts"] == 1 ? json_decode(next[2]["text"]) : null
 	work_fixture_check(islist(changed) && !changed["reset"] && length(changed["appearances"]) < length(scene["appearances"]), "a change sends the scene with only its new appearances")
+	work_fixture_check(length(changed["cells"]) == 1, "a change sends only the tile it is on")
+	work_fixture_discord_play(first, watch)
 	var/list/other = work_fixture_watch(list("ckey" = "workfixturestaff"))
 	work_fixture_check(!other[1] && other[2] == "refused", "a player cannot watch someone else's character")
 	var/owner = first.persistence_owner_ckey
@@ -736,6 +738,52 @@ var/list/work_fixture_failures = list()
 	first.persistence_owner_ckey = owner
 	var/list/stale = work_fixture_watch(list("slot" = 2, "watch" = watch + 1))
 	work_fixture_check(!stale[1] && stale[2] == "watch_gone", "an old watch is refused")
+
+/proc/work_fixture_play(watch, op, list/req = list())
+	return work_fixture_bridge("discord_play", list("discord" = "222222222222222222", "watch" = watch, "op" = op) + req)
+
+// Playing from the page: only their own character, through the procs a game client reaches.
+/proc/work_fixture_discord_play(mob/living/human/first, watch)
+	var/list/early = work_fixture_play(watch, "input", list("inputs" = list(list("do" = "press", "key" = "help"))))
+	work_fixture_check(!early[1] && early[2] == "not_playing", "watching alone moves nothing")
+	var/owner = first.persistence_owner_ckey
+	first.persistence_owner_ckey = "someoneelse"
+	var/list/stolen = work_fixture_play(watch, "start")
+	work_fixture_check(!stolen[1] && stolen[2] == "refused" && !discord_play_session(first), "nobody plays someone else's character")
+	first.persistence_owner_ckey = owner
+	var/list/started = work_fixture_play(watch, "start")
+	work_fixture_check(started[1] && discord_play_session(first), "a player plays their own saved character")
+	work_fixture_check(discord_players() == 1 && persistence_active_players() == 1, "the world counts them as a player")
+	if (!started[1])
+		return
+	to_chat(first, "<span class='notice'>fixture line</span>")
+	var/list/got = work_fixture_watch(list("slot" = 2, "watch" = watch))
+	var/list/scene = got[1] && got[2]["parts"] == 1 ? json_decode(got[2]["text"]) : list()
+	var/list/told = scene["play"]
+	work_fixture_check(scene["playing"] && length(scene["screen"]) > 20, "the frames then hold the HUD")
+	work_fixture_check(islist(told) && findtext(jointext(told["lines"], ""), "fixture line"), "and what the game says to them")
+	var/list/menu = work_fixture_play(watch, "menu", list("x" = first.x, "y" = first.y))
+	var/obj/item/stack/material/wood/log = locate() in get_turf(first)
+	var/log_id = 0
+	for (var/list/thing in menu[1] ? menu[2]["things"] : list())
+		if (log && thing["name"] == log.name && thing["commands"]["examinate"] && thing["commands"]["pulled"])
+			log_id = thing["id"]
+	work_fixture_check(log_id, "the right-click menu lists a thing with its commands")
+	first.next_move = 0
+	work_fixture_play(watch, "input", list("inputs" = list(list("do" = "click", "id" = log_id))))
+	work_fixture_check(log && first.get_active_hand() == log, "a click picks up what the game client's click would")
+	work_fixture_play(watch, "input", list("inputs" = list(list("do" = "press", "key" = "drop"), list("do" = "verb", "verb" = "no_such_verb", "own" = 1), list("do" = "click", "id" = 99999))))
+	work_fixture_check(log && isturf(log.loc), "a key drops it, and unknown commands and things do nothing")
+	first.aiming = null
+	work_fixture_play(watch, "input", list("inputs" = list(list("do" = "verb", "verb" = "toggle_gun_mode", "own" = 1))))
+	work_fixture_check(first.aiming?.active && first.aiming.owner == first, "their aiming is on")
+	work_fixture_check(first.persistence_runtime_var("aiming") && first.persistence_runtime_var("aimed"), "aiming is not saved, since its overlay would come back without an owner")
+	first.aiming?.toggle_active(FALSE)
+	var/list/other = work_fixture_bridge("discord_play", list("discord" = "333333333333333333", "watch" = watch, "op" = "stop"))
+	work_fixture_check(!other[1] && other[2] == "watch_gone", "another account cannot reach the play")
+	work_fixture_play(watch, "stop")
+	work_fixture_check(!discord_players() && !persistence_active_players(), "and no longer once they stop")
+	work_fixture_check(!discord_play_session(first) && !length(first.HUDneed), "stopping lets go of the character and its HUD")
 
 /proc/work_fixture_plan(list/req)
 	var/list/got = work_fixture_bridge("discord_plan", req)

@@ -11,18 +11,18 @@ var/datum/global_hud/global_hud = new()
 */
 
 /datum/global_hud
-	var/obj/screen/druggy
-	var/obj/screen/blurry
+	var/obj/screen/druggy // owned
+	var/obj/screen/blurry // owned
 	var/list/vimpaired
 	var/list/darkMask
-	var/obj/screen/nvg
-	var/obj/screen/gasmask
-	var/obj/screen/thermal
-	var/obj/screen/fov
-	var/obj/screen/fishbed
-	var/obj/screen/noise
-	var/obj/screen/cover
-	var/obj/screen/aim_cross
+	var/obj/screen/nvg // owned
+	var/obj/screen/gasmask // owned
+	var/obj/screen/thermal // owned
+	var/obj/screen/fov // owned
+	var/obj/screen/fishbed // owned
+	var/obj/screen/noise // owned
+	var/obj/screen/cover // owned
+	var/obj/screen/aim_cross // owned
 
 /// Creates and returns a full-screen overlay with the given icon_state.
 /datum/global_hud/proc/setup_overlay(var/icon_state)
@@ -195,12 +195,12 @@ var/datum/global_hud/global_hud = new()
 	update_action_buttons()
 
 /datum/hud
-	var/mob/mymob
+	var/mob/mymob // holder
 	var/list/obj/screen/plane_master/plane_masters = list()
-	var/obj/screen/void_backdrop/void_backdrop
+	var/obj/screen/void_backdrop/void_backdrop // owned
 	var/list/obj/screen/vehicle/vehicle_hud = list()
 	var/list/wizard_hud = list()
-	var/obj/screen/spell_selector/spell_selector = null
+	var/obj/screen/spell_selector/spell_selector = null // owned
 
 /// Adds the vehicle control buttons to H's screen.
 /datum/hud/proc/add_vehicle_hud(var/mob/living/human/H)
@@ -262,12 +262,8 @@ var/datum/global_hud/global_hud = new()
 	//instantiate()
 	for(var/mytype in subtypesof(/obj/screen/plane_master))
 		if(mytype == /obj/screen/plane_master/light_mask)
-			#ifdef OPENDREAM
-			continue
-			#else
 			if(!LIGHTING_COMPOSITION_V2)
 				continue
-			#endif
 		var/obj/screen/plane_master/instance = new mytype()
 		plane_masters["[instance.plane]"] = instance
 		instance.backdrop(mymob)

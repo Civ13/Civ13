@@ -29,6 +29,10 @@ A debased coin looks the same as a full one, but it's only worth the metal in it
 
 Coins only stack with coins of the same metal, the same faction and the same fineness. Unmarked coins stay separate from marked ones. Splitting a pile keeps its mark.
 
+### Flipping a coin
+
+Use a coin in your hand to flip it. It lands on heads or tails with an even chance, and everyone nearby sees the result. If you let go of it while it is in the air, it drops before it can be read.
+
 ## Melting coins
 
 A coin smelter melts coins back by their metal: 10 full coins make one sheet. A debased coin gives back its share of the precious metal, and its copper.
@@ -79,7 +83,35 @@ A **bank counter** (10 wood, needs the Printing Press) lets a player run a bank:
 - **Deposits and notes.** Anyone can use struck metal coin on the counter and pick **Deposit**. The coin goes into the vault and you get a **bank note** for its weighed worth. The note earns the bank's deposit rate (up to 2 percent a day, for at most 90 days). Whoever brings the note back is paid its worth that day, largest coins first. A note is only good at the bank that wrote it.
 - **Loans.** The keeper picks **Lend coin**, chooses someone at the counter, the sum, a daily rate (up to 10 percent) and a term (1 to 60 days). The borrower has to accept. What they owe grows by simple interest but never past twice the sum. Repay by using coin on the counter and picking **Repay my loan**.
 - **Marine insurance.** If the keeper sets a premium, anyone can pick **Insure a ship** for a ship registered to their party: choose the cover and 1 to 30 days and pay the premium. If the ship sinks on deep water while the policy is in force, bring the policy back to the counter and the bank pays the full cover.
+- **Changing money.** A bank can swap coin and printed money for each other. See [Bank exchange](#bank-exchange).
 - **The books are public.** Examine the counter to read every loan, how overdue it is, and any claim the vault could not meet. Days are real days, so terms keep running across restarts.
+
+### Bank exchange
+
+A bank can change any faction's coin and any printed currency at rates its keeper sets. Examine the counter to read the rates and what the vault holds.
+
+**To change money**, use your coin or notes on the counter. For coin, pick **Change it for other money**. You see everything the bank can give you, and how much of yours each one costs. If the vault can only cover part of your money, you keep the rest.
+
+**To run an exchange**, use your own counter and pick **Set exchange rates**:
+
+1. Choose **Set a rate** and pick the money. To add a printed currency, hold one of its notes or put one in the vault.
+2. Set what the bank pays and what it charges. For coin, both are a percentage of its weighed worth. For printed money, both are the price of 100 notes in silver. You can't charge less than you pay, and the difference is your profit. Enter 0 if you only want to buy or only want to sell.
+3. For printed money, also set the most notes you will hold. Whoever owns the printer can always print more, so keep this low for a currency you don't trust.
+4. Stock the vault by using coin and notes on the closed counter.
+5. Choose **Keep coin back** to stop the exchange from spending coin you owe your depositors.
+
+For example, a bank that buys 100 Wolf Crowns for 40 silver and sells 100 for 50 earns 10 silver on every 100 that pass through.
+
+A bank within two tiles of a telegraph can pick **Read other banks' rates by wire**. It lists the rates of every bank with a telegraph on the same line, so you can see where a currency is worth more.
+
+**The exchange board.** In the Modern era, a cable network terminal or [land data terminal](Guide_to_Communications.md#data-cables) has an **Exchange board** page. It covers every bank that has a powered terminal within two tiles of its counter on the same network. The board shows:
+
+- the market rate of each currency, which is the average of the last 3 days' trades
+- which bank pays the most for a currency and which charges the least
+- a chart of up to 14 days of past trades
+- offers between banks
+
+A banker using the terminal beside their own counter can post up to five offers there, such as 500 of one currency for 200 of another. An offer is a notice. The two banks settle it by carrying or sending the money.
 
 ## Land and deeds
 

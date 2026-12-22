@@ -167,7 +167,11 @@ note dizziness decrements automatically in the mob's Life() proc.
 		if (SOUTHWEST)
 			pixel_x_diff = -8
 			pixel_y_diff = -8
-	animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2)
+	// Parallel: a plain animate replaces every running animation of the atom,
+	// and cut a walker's own step slide (pixel_w/pixel_z, human_tile_step_slide):
+	// a fighter with no player who struck mid-step, or just after a dodge, was
+	// drawn a whole tile ahead at once (all modes video).
+	animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2, flags = ANIMATION_PARALLEL)
 	animate(pixel_x = rest_pixel_x(), pixel_y = rest_pixel_y(), time = 2)
 
 /// Where attack animations return to; a tree climber rests at the treetop.
@@ -286,6 +290,10 @@ note dizziness decrements automatically in the mob's Life() proc.
 /// Draws one tool strike image on the target and shows it to nearby viewers.
 /datum/resource_work_animation/proc/show_strike()
 	clear_strike()
+	if (ishuman(actor))
+		var/mob/living/human/worker = actor
+		if (worker.dance_rig && worker.dance_rig.mode == LIMBS_WORK)
+			return // the tool in their hand does the striking (limb_work.dm)
 	strike = image(tool.icon, target, tool.icon_state, target.layer + 1)
 	strike.transform *= 0.75
 	// The worker's body leans into the strike (body_motion.dm, transform

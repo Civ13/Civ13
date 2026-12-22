@@ -9,12 +9,15 @@ animal. The negative-control target in run.py must still exist.
 import ast
 import re
 import struct
+import sys
 import unittest
 import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from dme_sources import included_files
 BASE = '/mob/living/simple_animal'
 
 
@@ -60,17 +63,9 @@ def known_entries():
     return entries
 
 
-def included_sources():
-    dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
-    for rel in re.findall(r'^#include "(.*\.dm)"\s*$', dme, re.M):
-        path = ROOT / rel.replace('\\', '/')
-        if path.exists():
-            yield path
-
-
 def blocks():
     """Yields (path, header, body lines) for each top-level DM block."""
-    for path in included_sources():
+    for path in included_files(ROOT / 'civ13.dme'):
         header, body = None, []
         for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
             if line and not line[0].isspace() and not line.startswith('//') and not line.startswith('#'):

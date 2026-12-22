@@ -188,7 +188,7 @@
 		if (ecology_visible_to_players(get_turf(far), 9))
 			continue
 		spawned_mobs -= far
-		far.origin = null
+		SET_LAZY_ON(far, origin, null)
 		qdel(far)
 		removed++
 		excess--
@@ -217,7 +217,7 @@
 		var/invalid = FALSE
 		if (istype(T, /turf/wall) || istype(T, /turf/floor/dirt/underground) || istype (T, /turf/floor/beach/water))
 			invalid = TRUE
-		for(var/obj/structure/OB in T)
+		for(var/obj/structure/OB in storey_contents_at(T, 0))
 			invalid = TRUE
 		for(var/obj/covers/OB in T)
 			invalid = TRUE
@@ -231,7 +231,7 @@
 	var/turf/emptyTurf = getEmptyTurf()
 	if (emptyTurf)
 		var/mob/living/simple_animal/spawnedMob = new create_path(emptyTurf)
-		spawnedMob.origin = src
+		SET_LAZY_ON(spawnedMob, origin, src)
 		spawnedMob.make_wild()
 		register_spawned(spawnedMob)
 		if (istype(spawnedMob, /mob/living/simple_animal/hostile/bear))
@@ -949,7 +949,7 @@
 		var/invalid = FALSE
 		if (istype(T, /turf/wall) || istype(T, /turf/floor/dirt/underground) || istype (T, /turf/floor/beach/water))
 			continue
-		for(var/obj/structure/OB in T)
+		for(var/obj/structure/OB in storey_contents_at(T, 0))
 			invalid = TRUE
 			break
 		if (invalid)

@@ -645,7 +645,7 @@ obj/structure/religious/monument
 	if (!open)		// if closed, any item at the crate's loc is put in the contents
 		var/obj/item/I
 		icon_state = "grave_filled"
-		for (I in loc)
+		for (I in storey_contents(loc, src))
 			if (I.density || I.anchored || I == src || !grave_takes(I)) continue
 			I.forceMove(src)
 	update_icon()

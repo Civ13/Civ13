@@ -78,9 +78,11 @@
 	C.images += I
 
 	var/lifetime = balloon_alert_lifetime(text)
-	animate(I, pixel_y = world.icon_size * 1.2, time = lifetime, easing = SINE_EASING | EASE_OUT)
+	animate(I, pixel_z = world.icon_size * 1.2, time = lifetime, easing = SINE_EASING | EASE_OUT)
 	animate(alpha = 255, time = BALLOON_TEXT_SPAWN_TIME, easing = CUBIC_EASING | EASE_OUT, flags = ANIMATION_PARALLEL)
 	animate(alpha = 0, time = lifetime - BALLOON_TEXT_SPAWN_TIME, easing = CUBIC_EASING | EASE_IN)
+	if (C.free_view)
+		C.free_view.stand_text(I)
 	sleep(lifetime)
 	if (C)
 		C.images -= I

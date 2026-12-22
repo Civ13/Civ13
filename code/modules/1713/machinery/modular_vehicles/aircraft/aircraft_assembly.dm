@@ -1,7 +1,7 @@
 // Hand-built aircraft (craft/vehicle_assembly.dm): the same frames-and-axis
 // assembly as cars and boats. A builder lays crafted airframe sections in a
-// rectangle 3 sections wide and 3 to 6 long (or 5 wide and 4 to 6 long for a
-// twin), stands the parts on them (an engine, a fuel tank,
+// rectangle 3 sections wide and 3 to 6 long, 5 wide and 4 to 6 long for a
+// twin, or larger (aircraft_large.dm), stands the parts on them (an engine, a fuel tank,
 // a pilot's seat, wheels on the four corners, passenger seats anywhere) and
 // sets the airframe controls down on any section. Assembling turns every
 // section into the piece of plane its place calls for, counted from the front
@@ -31,7 +31,7 @@
 
 /obj/structure/vehicleparts/axis/aircraft/airframe
 	name = "airframe controls"
-	desc = "Control runs, trim and instruments for a hand-built aircraft. Lay airframe sections in a rectangle 3 sections wide and 3 to 6 long (or 5 wide and 4 to 6 long for a twin-engine plane), stand an engine, a fuel tank, a pilot's seat and corner wheels on them, set this down on any section and click it to assemble."
+	desc = "Control runs, trim and instruments for a hand-built aircraft. Lay airframe sections in a rectangle 3 sections wide and 3 to 6 long (5 wide and 4 to 6 long for a twin-engine plane, or up to 9 by 9 for a large one), stand an engine, a fuel tank, a pilot's seat and corner wheels on them, set this down on any section and click it to assemble."
 	icon = 'icons/obj/vehicles/vehicleparts.dmi'
 	icon_state = "axis_powered"
 	anchored = FALSE
@@ -55,18 +55,19 @@
 /obj/structure/vehicleparts/axis/aircraft/assembly_refusal(datum/vehicle_survey/S)
 	if (aircraft_airframe_size_ok(S.width, S.height) || aircraft_airframe_size_ok(S.height, S.width))
 		return null
+	if (max(S.width, S.height) > AIRCRAFT_MAX_LENGTH || min(S.width, S.height) > AIRCRAFT_TWIN_SPAN)
+		return "the airframe is [S.width] by [S.height] sections; a large plane is [aircraft_large_sizes_text()], and a smaller one up to [AIRCRAFT_TWIN_SPAN] wide and [AIRCRAFT_MAX_LENGTH] long"
 	return "the airframe is [S.width] by [S.height] sections; a plane is [AIRCRAFT_ASSEMBLY_SPAN] sections wide (a wing each side of the cockpit) and [AIRCRAFT_ASSEMBLY_SPAN] to [AIRCRAFT_MAX_LENGTH] long, or a twin-engine plane [AIRCRAFT_TWIN_SPAN] wide and [AIRCRAFT_TWIN_LENGTH] to [AIRCRAFT_MAX_LENGTH] long"
 
-// An airframe's longest side: the airliner's length.
+// An airframe's longest side: the heavy bomber's (aircraft_large.dm).
 /obj/structure/vehicleparts/axis/aircraft/assembly_max_size()
-	return max(..(), AIRCRAFT_MAX_LENGTH)
+	return VEHICLE_MAX_TURNING_SQUARE
 
-// The longest twin's airframe: five sections across, as the airliner.
 /obj/structure/vehicleparts/axis/aircraft/assembly_max_frames()
-	return max(..(), AIRCRAFT_TWIN_SPAN * AIRCRAFT_MAX_LENGTH)
+	return VEHICLE_MAX_TURNING_SQUARE * VEHICLE_MAX_TURNING_SQUARE
 
 // TRUE when an airframe may be span sections across the wings and length
-// from nose to tail: a single-engine plane or a twin (craft/vehicle_draught.dm
+// from nose to tail: a single-engine plane, a twin or a large plane (craft/vehicle_draught.dm
 // draws the same sizes).
 /// Returns TRUE when an airframe with this span and length is an allowed size.
 /proc/aircraft_airframe_size_ok(span, length)
@@ -74,12 +75,16 @@
 		return length >= AIRCRAFT_ASSEMBLY_SPAN && length <= AIRCRAFT_MAX_LENGTH
 	if (span == AIRCRAFT_TWIN_SPAN)
 		return length >= AIRCRAFT_TWIN_LENGTH && length <= AIRCRAFT_MAX_LENGTH
-	return FALSE
+	return aircraft_large_size_ok(span, length)
 
 // The airframe piece for a section in row (1 = nose) of rows, column (1 = the
 // plane's left) of cols; cockpit marks the pilot's tile in the wing row.
-/// Returns the aircraft section type for a grid position of the airframe.
+/// Returns the aircraft section type for a grid position of an airframe of any size.
 /proc/aircraft_section_type(row, rows, col, cols, cockpit)
+	if (cols == AIRCRAFT_TWIN_SPAN)
+		return aircraft_twin_section_type(row, col, cockpit, rows)
+	if (aircraft_large_span(cols))
+		return aircraft_large_section_type(row, rows, col, cols)
 	var/side = col == 1 ? "left" : (col == cols ? "right" : "center")
 	var/middle = col == round((cols + 1) / 2)
 	if (row == 1)
@@ -121,15 +126,15 @@
 		cols = (facing & (NORTH | SOUTH)) ? S.width : S.height
 		var/turf/T = get_turf(F)
 		var/cockpit = row == 2 && S.seat && get_turf(S.seat) == T
-		var/path = cols == AIRCRAFT_TWIN_SPAN ? aircraft_twin_section_type(row, col, cockpit, rows) : aircraft_section_type(row, rows, col, cols, cockpit)
+		var/path = aircraft_section_type(row, rows, col, cols, cockpit)
 		if (!path || F.type == path)
 			continue
 		var/obj/structure/vehicleparts/frame/N = new path(T)
 		N.dir = facing
 		N.override_color = F.override_color
 		if (F.mwheel)
-			N.mwheel = F.mwheel
-			F.mwheel = null
+			SET_LAZY_ON(N, mwheel, F.mwheel)
+			SET_LAZY_ON(F, mwheel, null)
 		// An experimental section's piece is experimental too (demonstrations.dm).
 		if (F.experimental_node)
 			N.make_experimental(F.experimental_node)
@@ -153,9 +158,9 @@
 	var/mob/living/human/builder = usr
 	if (twin && istype(builder) && map && !research_node_known(builder, aircraft_model_node("Twin-engine plane")))
 		var/datum/research_node/N = get_research_node(aircraft_model_node("Twin-engine plane"))
-		return "a twin-engine airframe needs [N ? N.name : "more"] research"
+		return "an airframe with engines on its wings needs [N ? N.name : "more"] research"
 	if (!aircraft_airframe_size_ok(span, sections_long))
-		return twin ? "its wings would be [span] sections across; a twin-engine plane's wings run along the 5-section side" : "its wings would be [span] sections across; point the nose along the airframe's long side"
+		return twin ? "its wings would be [span] sections across; a plane that long needs its wings along the [span == S.width ? S.height : S.width]-section side" : "its wings would be [span] sections across; point the nose along the airframe's long side"
 	shape_airframe(S, facing)
 	. = ..(facing)
 	if (.)
@@ -168,15 +173,17 @@
 	// Two engines lift a twin's weight, as the hangar's twin-engine plane; a
 	// longer cabin's wings bear more, up to the airliner's.
 	if (twin)
-		maxpower = max(maxpower, aircraft_twin_wing_load(sections_long))
+		maxpower = max(maxpower, aircraft_large_span(span) ? aircraft_large_wing_load(span, sections_long) : aircraft_twin_wing_load(sections_long))
 	finish_airframe_parts()
 	// Experimental parts make the whole plane experimental (demonstrations.dm).
 	absorb_experimental_parts()
 	for (var/obj/O in components)
 		O.update_icon()
 
-/// Returns the runway tiles a hand-built airframe of that many sections adds to the light plane's takeoff roll.
+/// Returns the runway tiles a hand-built airframe of that many sections adds to the light plane's takeoff roll. Past the airliner's thirty, a section adds less.
 /proc/aircraft_airframe_extra_roll(sections)
+	if (sections > 30)
+		return round(9 + (sections - 30) / 8)
 	return max(0, round((sections - 12) / 2))
 
 // A twin's wing engines and their tanks come loose with the rest.
@@ -186,10 +193,10 @@
 	for (var/obj/structure/engine/internal/E in loose)
 		E.on = FALSE
 		E.anchored = FALSE
-		E.key_axis = null
+		SET_LAZY_ON(E, key_axis, null)
 		if (E.fueltank)
 			E.fueltank.anchored = FALSE
-			E.fueltank = null
+			SET_LAZY_ON(E, fueltank, null)
 		E.update_icon()
 
 /obj/structure/vehicleparts/axis/aircraft/fit_parts()
@@ -206,7 +213,7 @@
 		if (F.axis != src)
 			continue
 		for (var/obj/structure/engine/internal/E in get_turf(F)) // any storey: a vehicle's parts share its frame's tile
-			E.key_axis = src
+			SET_LAZY_ON(E, key_axis, src)
 			E.engineclass = "carengine"
 			E.icon = 'icons/obj/vehicles/vehicleparts.dmi'
 			E.anchored = TRUE

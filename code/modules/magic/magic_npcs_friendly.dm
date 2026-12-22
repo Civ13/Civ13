@@ -251,7 +251,7 @@
 	move_to_delay = 4
 	wander = TRUE
 	speak_chance = 1
-	var/atom/clean_target = null
+	var/tmp/atom/clean_target = null
 	var/cleaning_cooldown = 0
 	var/list/flavour_text_goblins = list(
 		"A first-year threw a dirty gym sock at me to 'free' me. I threw it back. It's raining outside, I'm not leaving the boiler room.",
@@ -284,14 +284,14 @@
 	if (world.time < cleaning_cooldown)
 		return FALSE
 	if (!clean_target || !isturf(clean_target.loc))
-		clean_target = null
+		SET_WEAK(clean_target, null)
 		for (var/obj/effect/decal/cleanable/C in range(7, src))
 			if (!clean_target || get_dist(src, C) < get_dist(src, clean_target))
-				clean_target = C
+				SET_WEAK(clean_target, C)
 		for (var/obj/item/weapon/reagent_containers/food/snacks/poo/P in range(7, src))
 			if (isturf(P.loc))
 				if (!clean_target || get_dist(src, P) < get_dist(src, clean_target))
-					clean_target = P
+					SET_WEAK(clean_target, P)
 	if (!clean_target)
 		return FALSE
 
@@ -303,7 +303,7 @@
 		else
 			src.say(pick(flavour_text_goblins))
 		qdel(clean_target)
-		clean_target = null
+		SET_WEAK(clean_target, null)
 		cleaning_cooldown = world.time + 100
 		return TRUE
 
@@ -423,7 +423,7 @@
 	stance = HOSTILE_STANCE_ATTACK
 	var/dist = get_dist(src, target_mob)
 	if (dist <= 3)
-		walk_away_od(src, target_mob, 5, speed)
+		walk_away(src, target_mob, 5, speed)
 	else if (dist > 7)
 		walk_to(src, target_mob, 5, speed)
 	else
@@ -540,7 +540,7 @@
 	stance = HOSTILE_STANCE_ATTACK
 	var/dist = get_dist(src, target_mob)
 	if (dist <= 3)
-		walk_away_od(src, target_mob, 5, speed)
+		walk_away(src, target_mob, 5, speed)
 	else if (dist > 7)
 		walk_to(src, target_mob, 5, speed)
 	else

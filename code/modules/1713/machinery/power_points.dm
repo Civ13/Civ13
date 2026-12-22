@@ -142,7 +142,7 @@ var/global/list/power_point_dirty_turfs
 		if (!QDELETED(C))
 			C.update_power(-powerneeded, 1, src)
 		C.connections -= src
-	powersource = null
+	SET_LAZY(powersource, null)
 	powered = FALSE
 	C?.update_power_leads()
 
@@ -153,7 +153,7 @@ var/global/list/power_point_dirty_turfs
 	O.power_point_forget_owner()
 	if (O.powersource && O.powersource != powersource)
 		O.power_point_unlink_source()
-	O.powersource = powersource
+	SET_LAZY_ON(O, powersource, powersource)
 	powersource.connections |= O
 	O.power_point = src
 	served |= O
@@ -203,7 +203,7 @@ var/global/list/power_point_dirty_turfs
 		var/obj/structure/cable/C = restored_port_cable(src, TRUE)
 		if (!C)
 			return FALSE
-		powersource = C
+		SET_LAZY(powersource, C)
 	powersource.connections |= src
 	update_icon()
 	return TRUE
@@ -214,7 +214,7 @@ var/global/list/power_point_dirty_turfs
 	release_all()
 	if (powersource)
 		powersource.connections -= src
-		powersource = null
+		SET_LAZY(powersource, null)
 	update_icon()
 	for (var/obj/O in previous)
 		if (!QDELETED(O) && !O.power_point && !O.powersource)
@@ -224,7 +224,7 @@ var/global/list/power_point_dirty_turfs
 	..()
 	served = list()
 	if (anchored && isturf(loc))
-		powersource = restored_port_cable(src)
+		SET_LAZY(powersource, restored_port_cable(src))
 		if (powersource)
 			serve_nearby()
 	update_icon()
@@ -277,7 +277,7 @@ var/global/list/power_point_dirty_turfs
 		var/obj/structure/cable/C = CC.place_turf(get_turf(src), user, turn(get_dir(user, src), 180))
 		if (!C)
 			return
-		powersource = C
+		SET_LAZY(powersource, C)
 		attach_cable()
 		var/count = serve_nearby()
 		C.rebuild_supply()

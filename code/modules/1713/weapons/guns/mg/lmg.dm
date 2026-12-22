@@ -29,7 +29,7 @@
 	var/jamcheck = 0
 	var/last_fire = -1
 
-	var/obj/structure/bed/chair/mgunner/mount = null
+	LAZY_VAR(/obj/structure/bed/chair/mgunner, mount)
 
 	can_tactical_reload = TRUE
 

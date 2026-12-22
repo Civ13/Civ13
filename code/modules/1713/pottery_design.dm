@@ -123,7 +123,7 @@ var/global/list/pottery_band_cache = list()
 	var/band_palette = null
 	var/band_data = null
 	var/band_by = null
-	var/tmp/obj/item/canvas/pottery_band/band_canvas = null
+	var/tmp/obj/item/canvas/pottery_band/band_canvas = null // owned
 
 /obj/item/weapon/clay/vessel/persistence_runtime_var(key)
 	return key == "band_canvas" || key == "overlays" || ..()

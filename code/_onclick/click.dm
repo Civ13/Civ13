@@ -105,12 +105,12 @@
 			if (H.football)
 				var/obj/item/football/FB = H.football
 				H.do_attack_animation(H.football)
-				H.football = null
-				FB.owner = null
-				FB.last_owner = H
+				SET_WEAK_ON(H, football, null)
+				SET_WEAK_ON(FB, owner, null)
+				SET_WEAK_ON(FB, last_owner, H)
 				FB.throw_at(A, FB.throw_range, FB.throw_speed, H)
-				FB.owner = null
-				H.football = null
+				SET_WEAK_ON(FB, owner, null)
+				SET_WEAK_ON(H, football, null)
 				H.do_attack_animation(get_step(H,H.dir))
 				playsound(loc, 'sound/effects/football_kick.ogg', 100, 1)
 				visible_message("[src] kicks \the [FB.name].")
@@ -170,7 +170,7 @@
 			var/obj/item/weapon/attachment/scope/adjustable/binoculars/binoculars/P = H.get_active_hand()
 			P.rangecheck(H,A)
 			H.RangedAttack(A)
-	for (var/obj/structure/noose/N in get_turf(src)) // can't click on anything when we're hanged
+	for (var/obj/structure/noose/N in get_turf(src)) // can't click on anything when we're hanged // any storey: a noose knows who hangs from it
 		if (N.hanging == src)
 			blackout_click_trace("hanging")
 			return
@@ -607,9 +607,9 @@
 		if (ishuman(M))
 			var/mob/living/human/H = M
 			if (H.football)
-				H.football.owner = null
-				H.football.last_owner = H
-				H.football = null
+				SET_WEAK_ON(H.football, owner, null)
+				SET_WEAK_ON(H.football, last_owner, H)
+				SET_WEAK_ON(H, football, null)
 		jump_act(src, M)
 	else
 		if ((M.middle_click_intent == "kick" || M.middle_click_intent == "jump" || M.middle_click_intent == "bite") && ismob(src) && tree_melee_refused(M, src))

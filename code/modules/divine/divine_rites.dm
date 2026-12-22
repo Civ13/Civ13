@@ -23,10 +23,19 @@
 /proc/divine_rite_kinds()
 	return list("rain" = "Send rain", "tempest" = "Send a tempest", "heat" = "Send a heat wave", "clear" = "Clear the sky", "cure" = "Lift a sickness", "sicken" = "Send a sickness")
 
-/proc/divine_rite_cost(kind)
+// A god of the storms or the sky pays half for the weather, and a god of
+// healing half for sickness. Ethos prices the sickness rites (divine_domains.dm).
+/proc/divine_rite_cost(kind, god)
 	var/list/C = god_balance("rite_costs")
 	var/base = islist(C) && isnum(C[kind]) ? C[kind] : list("rain" = 100, "tempest" = 300, "heat" = 150, "clear" = 75, "cure" = 60, "sicken" = 150)[kind]
-	return isnum(base) ? max(0, round(magic_era_cost(base))) : 0 // magic_era.dm
+	if (!isnum(base))
+		return 0
+	var/sickness = kind == "cure" || kind == "sicken"
+	if (god && (sickness ? divine_has_domain(god, "healing") : (divine_has_domain(god, "storms") || divine_has_domain(god, "sky"))))
+		base *= 0.5
+	if (sickness)
+		base *= divine_ethos_mult(god, kind == "cure" ? 1 : -1)
+	return max(0, round(magic_era_cost(base))) // magic_era.dm
 
 // Why god can't work any rite now, or null.
 /proc/divine_rite_refusal(god, kind)
@@ -40,8 +49,8 @@
 		return "no such rite"
 	if (pantheon_daily_count(god, "rite") >= god_balance_num("rite_daily", 3))
 		return "you have worked [god_balance_num("rite_daily", 3)] rites today already"
-	if (divine_reserve_of(god) < divine_rite_cost(kind))
-		return "your reserve holds less than [divine_rite_cost(kind)]"
+	if (divine_means_of(god) < divine_rite_cost(kind, god)) // divine_alliances.dm
+		return "your reserve holds less than [divine_rite_cost(kind, god)]"
 	return null
 
 // The temples and holy sites of god's faiths in this land, by a label naming the faith and place.
@@ -65,7 +74,7 @@
 	if (!pantheon_daily_use(god, "rite", god_balance_num("rite_daily", 3)))
 		return FALSE
 	var/list/names = divine_rite_kinds()
-	return divine_reserve_spend(god, divine_rite_cost(kind), actor, lowertext(names[kind]), target)
+	return divine_spend_shared(god, divine_rite_cost(kind, god), actor, lowertext(names[kind]), target)
 
 // The sky rites over A, a temple or holy site from divine_rite_altars(). TRUE when the sky answers.
 /proc/divine_rite_sky(god, kind, obj/A, actor)

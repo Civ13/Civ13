@@ -56,7 +56,7 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 			if (T.density || T.water_level || istype(T, /turf/floor/beach/water))
 				continue
 			var/blocked = FALSE
-			for (var/atom/movable/AM in T)
+			for (var/atom/movable/AM in storey_contents_at(T, 0))
 				if (AM.density)
 					blocked = TRUE
 					break

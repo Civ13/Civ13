@@ -16,14 +16,14 @@
 	var/max_storage_space = 8 //The sum of the storage costs of all the items in this storage item.
 	var/storage_slots = null //The number of storage slots in this container.
 
-	var/obj/screen/storage/boxes = null
-	var/obj/screen/storage/storage_start = null //storage UI
-	var/obj/screen/storage/storage_continue = null
-	var/obj/screen/storage/storage_end = null
-	var/obj/screen/storage/stored_start = null
-	var/obj/screen/storage/stored_continue = null
-	var/obj/screen/storage/stored_end = null
-	var/obj/screen/close/closer = null
+	var/obj/screen/storage/boxes = null // owned
+	var/obj/screen/storage/storage_start = null // owned: storage UI
+	var/obj/screen/storage/storage_continue = null // owned
+	var/obj/screen/storage/storage_end = null // owned
+	var/obj/screen/storage/stored_start = null // owned
+	var/obj/screen/storage/stored_continue = null // owned
+	var/obj/screen/storage/stored_end = null // owned
+	var/obj/screen/close/closer = null // owned
 	// Whole-tile shift of the storage window, set from the viewer's HUD layout.
 	var/hud_shift_x = 0
 	var/hud_shift_y = 0
@@ -161,6 +161,10 @@
 			if (I.on_found(user))
 				return
 	if (!user.client)
+		if (discord_play_session(user)) // the page draws s_active itself (agent_discord_play.dm)
+			user.s_active?.hide_from(user)
+			user.s_active = src
+			is_seeing |= user
 		return
 	if (user.s_active)
 		user.s_active.hide_from(user)
@@ -222,7 +226,7 @@
 		// Reattach the repaired controls only to viewers still viewing this storage.
 		var/list/viewers = is_seeing.Copy()
 		for (var/mob/M in viewers)
-			if (M.client && M.s_active == src)
+			if (window_viewer(M) && M.s_active == src)
 				show_to(M)
 			else
 				is_seeing -= M
@@ -245,7 +249,7 @@
 /obj/item/weapon/storage/proc/can_see_contents()
 	var/list/cansee = list()
 	for (var/mob/M in is_seeing)
-		if (M.s_active == src && M.client)
+		if (M.s_active == src && window_viewer(M))
 			cansee |= M
 		else
 			is_seeing -= M

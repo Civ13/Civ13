@@ -12,7 +12,7 @@
 
 	var/mob/living/aiming_at   // Who are we currently targeting, if anyone?
 	var/obj/item/aiming_with   // What are we targeting with?
-	var/mob/living/owner	   // Who do we belong to?
+	var/mob/living/owner // holder: Who do we belong to?
 	var/locked =	FALSE		  // Have we locked on?
 	var/lock_time = FALSE		  // When -will- we lock on?
 	var/active =	FALSE		  // Is our owner intending to take hostages?
@@ -195,12 +195,12 @@ obj/aiming_overlay/proc/update_aiming_deferred()
 	if (!active)
 		cancel_aiming()
 
+	if (window_viewer(owner))
+		to_chat(owner, "<span class='notice'>You will [active ? "now" : "no longer"] aim rather than fire.</span>")
 	if (owner.client)
 		if (active)
-			to_chat(owner, "<span class='notice'>You will now aim rather than fire.</span>")
 			owner.client.add_gun_icons()
 		else
-			to_chat(owner, "<span class='notice'>You will no longer aim rather than fire.</span>")
 			owner.client.remove_gun_icons()
 
 /// Stops aiming, lowering the weapon. no_message suppresses the message.

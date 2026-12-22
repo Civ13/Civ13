@@ -82,6 +82,11 @@ replaces existing action-time confirmations, held-runner rules or runtime guards
 - `scripts/launch.py` - pulls from git, rebuilds, copies config, runs `DreamDaemon`.
 - `scripts/paths.txt` defines server paths and ports.
 - Config in `config/config.txt` controls gamemodes, ports, hub visibility, logging, etc.
+- A checkout, merge or `git worktree add` does not move a submodule's files. Any script that
+  moves a source tree and compiles it calls `scripts/gaia-host/source_modules.py` `populate()`
+  in between (the older standalone scripts run `git submodule update --init --recursive`), and
+  a failed download stops before the compiler. `stage.bat` and `update-offline.bat` replace
+  themselves with their own pull, so never change a line above the pull in either file.
 - Discord integration via Civilizationbot (file-based IPC through `SQL/discord2*.txt` files).
 - Region groups update running worlds with a handover (`scripts/shard-group/README.md`): a
   standby world (`-params standby=PORT`) boots the staged build beside the running one, the
@@ -236,14 +241,6 @@ block uncertain replay. See tools/changelog/README.md before activation.
 <!-- 2026-10-11: hosted API reference -->
 Source docs publish from master via api-pages.yml to https://civ13.github.io/Civ13/.
 The generator validates emitted links and search anchors; search covers documented output only.
-
-<!-- 2026-10-12: OpenDream local controls -->
-`scripts/opendream/control.py` owns only its launched local server. OpenDream
-restart/map votes enqueue fixed requests with a ready marker; do not use shell
-or native PID discovery. Reused temporary resources can make OpenDream `fcopy`
-copy stale bytes. Write the final spool file before its marker and verify actual
-disk bytes independently of DM resource reads. `verify-dm-controls.py` exercises
-production request/reboot/whitelist bodies in a disposable OpenDream world.
 
 <!-- 2026-10-19: bot helper contention -->
 Bot control uses nonblocking flock and returns busy (75) without systemctl or

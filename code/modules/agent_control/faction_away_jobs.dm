@@ -17,7 +17,7 @@
 	var/borrowed = FALSE // the tool is from a stockpile
 	var/obj/item/stack/farming/seeds/seeds // seed in hand or being fetched, for sowing
 	var/atom/work_spot // the plant, plot or tree to work on
-	var/task // "reap", "sow", "fell", "build", "finish", "vehicle" or "trip"
+	var/task // "reap", "sow", "fell", "build", "finish", "vehicle", "trip", "order" or "propose"
 	var/list/site_row
 	var/busy = FALSE // felling or building
 	var/stashing = FALSE // the load is a tool, seed or leftover being put back
@@ -60,7 +60,7 @@
 		for (var/turf/T as anything in faction_stockpile_turfs(row))
 			if (!within_leash(T))
 				continue
-			for (var/obj/item/I in T)
+			for (var/obj/item/I in T) // any storey: away_goods_loose() keeps to the ground
 				if (away_goods_loose(I))
 					. += I
 
@@ -196,7 +196,7 @@
 		return seeds
 	var/list/found = stored_items()
 	for (var/turf/T as anything in faction_stockpile_turfs(row))
-		for (var/obj/item/stack/farming/seeds/S in T)
+		for (var/obj/item/stack/farming/seeds/S in T) // any storey: away_goods_loose() keeps to the ground
 			if (away_goods_loose(S))
 				found += S
 	var/best = INFINITY
@@ -249,6 +249,10 @@
 		return vehicle_wanted()
 	if (task == "trip")
 		return trip_wanted()
+	if (task == "repair")
+		return repair_wanted()
+	if (task == "order" || task == "propose")
+		return order_wanted()
 	if (QDELETED(work_spot) || !site_open(work_spot) || !may_do(task == "fell" ? "woodcutting" : "farming"))
 		return FALSE
 	if (task == "fell")
@@ -267,6 +271,12 @@
 		return
 	if (task == "trip")
 		work_trip()
+		return
+	if (task == "repair")
+		work_repair()
+		return
+	if (task == "order" || task == "propose")
+		work_order()
 		return
 	if (task == "sow")
 		if (!seeds || QDELETED(seeds) || has_failed(seeds) || (seeds.loc != H && !away_goods_loose(seeds)))
@@ -335,7 +345,7 @@
 	felled++
 	return TRUE
 
-/// Farming, then a truck when one is needed, then hauling, then building, then felling, each if this member does it. Returns TRUE when site or load is set.
+/// Farming, then a truck when one is needed, then orders with no place, then hauling, then building, then felling, each if this member does it. Returns TRUE when site or load is set.
 /datum/agent_character/disconnect/away/proc/choose_work()
 	if (work_spot && !site_wanted())
 		SET_WEAK(work_spot, null)
@@ -347,6 +357,13 @@
 			return TRUE
 		SET_WEAK(work_spot, tree)
 		next_field_look = world.time + AWAY_LOOK_TIME
+	// A worn vehicle is mended before it is driven again.
+	if (!haul_load && world.time >= next_repair_look && may_do("vehicles"))
+		var/atom/tree = work_spot
+		if (find_repair())
+			return TRUE
+		SET_WEAK(work_spot, tree)
+		next_repair_look = world.time + AWAY_LOOK_TIME
 	// Goods far off are fetched with the faction's truck when it has one.
 	if (!haul_load && world.time >= next_trip_look && may_do("vehicles") && may_do("hauling"))
 		var/atom/tree = work_spot
@@ -361,6 +378,12 @@
 			return TRUE
 		SET_WEAK(work_spot, tree)
 		next_works_look = world.time + AWAY_LOOK_TIME
+	// An order with no place gets one, and its building goes on with the others.
+	if (!haul_load && world.time >= next_order_look && may_do("building"))
+		var/atom/tree = work_spot
+		if (find_order())
+			return TRUE
+		SET_WEAK(work_spot, tree)
 	if (haul_load || (may_do("hauling") && find_job()))
 		return TRUE
 	if (!work_spot && world.time >= next_build_look && may_do("building") && !find_building())
@@ -378,10 +401,16 @@
 		parts += "reaped [reaped] crop\s"
 	if (sown)
 		parts += "sowed [sown] plot\s"
+	if (sites_pegged)
+		parts += "pegged out [sites_pegged] building\s"
+	if (works_built)
+		parts += "built [works_built] workshop\s"
 	if (built)
 		parts += "built [built] part\s of what was pegged out"
 	if (vehicles_built)
 		parts += "built [vehicles_built] vehicle\s at the workshop"
+	if (mended)
+		parts += "made [mended] repair\s to the faction's vehicles"
 	if (trips)
 		parts += "made [trips] trip\s with a truck"
 	if (felled)

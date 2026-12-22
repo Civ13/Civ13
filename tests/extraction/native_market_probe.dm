@@ -89,8 +89,28 @@
 		if (I.extraction_item_id == loot_id) count++
 	equipment_assert(count == 1 && !M.native_market_confirm(B, cancel), "native cancellation preserves one copy and rejects replay")
 	equipment_assert(M.admit(A) && M.party_by_owner["pool1"] == P, "released seller reopens conserved account and existing party")
+	// Players see roubles: €1 of price is 90 roubles here, credits only settle.
+	var/old_rates = exchange_rates
+	exchange_rates = traders_rates()
+	M.test_trade_confirmation = TRUE
+	A.forceMove(get_turf(A.extraction_session.house))
+	B.forceMove(get_turf(B.extraction_session.house))
+	equipment_assert(M.review_native_market(B, list("sale_kind" = "player_listing", "item_ids" = list(loot_id))), "a listing is confirmed through the player's own menu")
+	equipment_assert(!M.game_credits(B.extraction_session) && M.money_total(B.extraction_session, "RUB") == (100 - price) * 90, "waiting market credits are paid out in roubles")
+	M.release(B.extraction_session, TRUE, FALSE)
+	equipment_assert(M.trader_ready(A) && !M.game_credits(A.extraction_session), "the seller's earlier credits are roubles too")
+	var/roubles = M.money_total(A.extraction_session, "RUB")
+	equipment_assert(roubles == (amount + price) * 90, "every market credit paid 90 roubles")
+	listings = M.native_market_catalog(A)["data"]["listings"]
+	listing_id = listings[1]["listing_id"]
+	price = listings[1]["price"]["amount"]
+	M.test_trade_confirmation = FALSE
+	equipment_assert(!M.review_native_market(A, list("sale_kind" = "player_purchase", "listing_id" = listing_id), price) && M.money_total(A.extraction_session, "RUB") == roubles && !M.game_credits(A.extraction_session), "a declined purchase gives back exactly the roubles it took")
+	M.test_trade_confirmation = TRUE
+	equipment_assert(M.review_native_market(A, list("sale_kind" = "player_purchase", "listing_id" = listing_id), price) && M.money_total(A.extraction_session, "RUB") == roubles - price * 90 && !M.game_credits(A.extraction_session), "a confirmed purchase costs its rouble price and leaves no credits")
+	exchange_rates = old_rates
 	M.release(A.extraction_session)
-	M.release(B.extraction_session)
+	if (B.extraction_session) M.release(B.extraction_session)
 	qdel(A)
 	qdel(B)
 	equipment_assert(!M.accounts.sessions.len, "native market fixture releases actual bodies and sessions")

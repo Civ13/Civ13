@@ -68,7 +68,124 @@ var/equipment_completed = FALSE
 			equipment_assert(!C.validate(graph), "pharmacy stack rejects empty fractional and oversized quantity")
 		qdel(I)
 		qdel(restored)
-	equipment_assert(!C.supported(/obj/item/stack/medical/bruise_pack/bint/medic) && !C.supported(/obj/item/stack/medical/splint/small), "pharmacy codec does not admit uncatalogued medical subtypes")
+	equipment_assert(!C.supported(/obj/item/stack/medical/bruise_pack/bint/medic) && !C.supported(/obj/item/stack/medical/splint/wooden), "pharmacy codec does not admit uncatalogued medical subtypes")
+
+// Every listed consumable survives a save and a load exactly, and one changed
+// while carried comes back changed.
+/proc/equipment_consumables_probe(datum/extraction_equipment_codec/C)
+	var/turf/T = locate(3,7,1)
+	for (var/path in extraction_consumables())
+		var/obj/item/I = new path(null)
+		var/list/graph = C.encode(I)
+		equipment_assert(graph, "consumable saves: [path] [C.refusal]")
+		graph = json_decode(json_encode(graph))
+		var/obj/item/restored = C.decode(graph, T)
+		equipment_assert(restored && restored.type == path && restored.loc == T, "consumable loads: [path]")
+		equipment_assert(json_encode(C.encode(restored)) == json_encode(graph), "consumable is unchanged by a save and a load: [path]")
+		if (I.reagents) equipment_assert(restored.reagents.total_volume == I.reagents.total_volume, "consumable keeps its amount: [path]")
+		qdel(I)
+		qdel(restored)
+	// A pen used in the raid stays used, and a full one stays usable.
+	var/obj/item/weapon/reagent_containers/syringe/autoinjector/morphine/pen = new(null)
+	var/obj/item/weapon/reagent_containers/syringe/autoinjector/morphine/pen_restored = C.decode(C.encode(pen), T)
+	equipment_assert(!pen_restored.used && pen_restored.reagents.get_reagent_amount("morphine") == 5, "a full autoinjector is not used up by a save")
+	qdel(pen_restored)
+	pen.reagents.clear_reagents()
+	pen_restored = C.decode(C.encode(pen), T)
+	equipment_assert(pen_restored.used && !pen_restored.reagents.total_volume, "a spent autoinjector is not refilled by a save")
+	qdel(pen)
+	qdel(pen_restored)
+	// Half a bottle comes back as half a bottle, still open.
+	var/obj/item/weapon/reagent_containers/food/drinks/can/cola/can = new(null)
+	can.reagents.remove_reagent("cola", 15)
+	can.flags |= OPENCONTAINER
+	var/list/record = C.encode(can)
+	var/obj/item/weapon/reagent_containers/food/drinks/can/cola/can_restored = C.decode(record, T)
+	equipment_assert(can_restored.reagents.get_reagent_amount("cola") == 20 && can_restored.is_open_container(), "a half finished can stays half finished and open")
+	qdel(can_restored)
+	for (var/case in 1 to 5)
+		var/list/bad = json_decode(json_encode(record))
+		var/list/node = bad["nodes"][1]
+		switch (case)
+			if (1) node["chemicals"][1]["volume"] = 36
+			if (2) node["chemicals"][1]["id"] = "no such chemical"
+			if (3) node["chemicals"] += list(list("id" = "cola", "volume" = 1))
+			if (4) node["chemicals"] = null
+			if (5) node["chemicals"][1]["flavours"] = list(list("name" = "meat", "strength" = 1))
+		equipment_assert(!C.validate(bad), "forged can contents are refused [case]")
+	qdel(can)
+	// A first-aid kit goes home with everything in it.
+	var/obj/item/weapon/storage/firstaid/ifak/kit = new(null)
+	var/kit_items = kit.contents.len
+	record = C.encode(kit)
+	equipment_assert(record, "a stocked first-aid kit saves: [C.refusal]")
+	var/obj/item/weapon/storage/firstaid/ifak/kit_restored = C.decode(record, T)
+	var/obj/item/weapon/pill_pack/paracetamol/pack = locate() in kit_restored
+	equipment_assert(kit_restored.contents.len == kit_items && pack && pack.contents.len == 6, "a stocked first-aid kit comes back whole")
+	qdel(kit)
+	qdel(kit_restored)
+	// A live grenade never becomes a safe one in the stash.
+	var/obj/item/weapon/grenade/coldwar/m67/G = new(null)
+	G.active = TRUE
+	var/obj/item/weapon/storage/backpack/bag = new(null)
+	G.forceMove(bag)
+	equipment_assert(!C.encode(bag) && C.refusal == "[G.name] is live", "a live grenade in a bag is refused by name")
+	G.active = FALSE
+	equipment_assert(C.encode(bag) && !C.refusal, "the same bag saves once the grenade is safe")
+	qdel(bag)
+	var/obj/item/weapon/dogtag/tag = new(null, "Test Raider", CIVILIAN)
+	var/obj/item/weapon/dogtag/tag_restored = C.decode(C.encode(tag), T)
+	equipment_assert(tag_restored.tag_name == "Test Raider" && tag_restored.tag_faction == CIVILIAN && tag_restored.name == tag.name, "dog tags keep whose they were")
+	qdel(tag)
+	qdel(tag_restored)
+	var/obj/item/weapon/crowbar/bar = new(null)
+	equipment_assert(!C.encode(bar) && C.refusal == "[bar.name] cannot be stored", "an item that cannot go home is named")
+	qdel(bar)
+
+// Every find and every trader's stock can be built, saved, brought back and sold.
+/proc/equipment_goods_probe(datum/extraction_equipment_codec/C)
+	var/turf/T = locate(4,1,1)
+	var/list/tables = extraction_loot_tables()
+	var/unpriced = ""
+	for (var/kind in tables)
+		var/datum/extraction_loot_pool/P = new(kind)
+		equipment_assert(P.valid(), "[kind] loot table is valid")
+		for (var/list/outcome in P.outcomes)
+			var/path = text2path(outcome["type"])
+			var/obj/item/I = new path(null)
+			var/list/record = C.encode(I)
+			equipment_assert(record && C.validate(record), "[path] from [kind] can be taken home: [C.refusal] [C.last_error]")
+			var/obj/item/restored = C.decode(record, T)
+			equipment_assert(restored && restored.type == path && restored.icon_state && (restored.icon_state in icon_states(restored.icon)), "[path] comes back with its picture")
+			if (!extraction_currency_notes()[path] && !ispath(path, /obj/item/stack/material) && !ispath(path, /obj/item/stack/cable_coil) && !ispath(path, /obj/item/weapon/key) && !ispath(path, /obj/item/weapon/reagent_containers/glass) && !equipment_goods_price(record))
+				unpriced += "[path]: [equipment_goods_unpriced(record)]; "
+			qdel(I)
+			qdel(restored)
+	equipment_assert(!unpriced, "every find has a price: [unpriced]")
+	equipment_assert(!new /datum/extraction_loot_pool("nothing"):valid(), "an unknown container kind has no loot")
+	var/obj/item/weapon/reagent_containers/food/drinks/can/water/can = new(null)
+	equipment_assert(equipment_goods_price(C.encode(can)) == 2, "a sealed can has its price")
+	can.reagents.remove_any(10)
+	can.open(null)
+	equipment_assert(!equipment_goods_price(C.encode(can)), "an opened can is worth nothing")
+	qdel(can)
+	var/obj/item/stack/medical/bruise_pack/gauze/gauze = new(null)
+	gauze.amount = 3
+	equipment_assert(equipment_goods_price(C.encode(gauze)) == 6, "gauze is priced by the length")
+	qdel(gauze)
+
+/// Returns the full-condition value of a saved item, as the fence would count it before their cut.
+/proc/equipment_goods_price(list/record)
+	. = 0
+	if (length(equipment_goods_unpriced(record))) return 0
+	for (var/list/node in record["nodes"])
+		. += extraction_trader_policy.value(node, "legacy")
+
+/// Returns the types in a saved item that no trader has a price for, rounds aside.
+/proc/equipment_goods_unpriced(list/record)
+	. = ""
+	for (var/list/node in record["nodes"])
+		if (!extraction_goods_built_in(node) && !extraction_trader_policy.value(node, "legacy")) . += "[node["type"]] "
 
 /proc/equipment_workshop_material_probe(datum/extraction_equipment_codec/C)
 	equipment_workshop_wheel_install_probe()
@@ -267,6 +384,8 @@ var/equipment_completed = FALSE
 		container_key_sprite_codec_probe()
 		vehicle_key_identity_probe(C)
 		equipment_medical_stack_probe(C)
+		equipment_consumables_probe(C)
+		equipment_goods_probe(C)
 		equipment_workshop_material_probe(C)
 		equipment_workshop_reservation_probe(C)
 		var/obj/item/weapon/gun/projectile/pistol/m9beretta/G = new(locate(1,1,1))

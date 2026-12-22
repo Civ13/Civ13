@@ -649,7 +649,7 @@
 			train_arc_pose(car, null, car.dir)
 		if(cars.len)
 			var/obj/structure/trains/previous = cars[cars.len]
-			previous.connected = car
+			SET_LAZY_ON(previous, connected, car)
 		cars += car
 	for(var/obj/structure/trains/car in cars) car.update_couplers()
 	for(var/list/E in M["entities"])

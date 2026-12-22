@@ -439,9 +439,12 @@ var/aircraft_runtime_error = FALSE
 	aircraft_roll(A, A.takeoff_roll)
 	aircraft_check(A.airborne(), "the repaired aircraft takes off again")
 	E.on = FALSE
+	A.flight_watch_tick()
+	aircraft_check(A.airborne() && A.gliding && A.stall_seconds == 0, "with the engine off it glides at speed instead of stalling")
+	A.currentspeed = A.stall_gear - 1
 	for (var/i = 1, i <= 3, i++)
 		A.flight_watch_tick()
-	aircraft_check(!A.airborne() && aircraft_frames_z(A, 1), "with the engine off it stalls and comes down after three watch ticks")
+	aircraft_check(!A.airborne() && aircraft_frames_z(A, 1), "too slow and near the ground it stalls and comes down after three watch ticks")
 
 	// Off the runway a landing must be forced with a second Descend.
 	aircraft_repair(A)
@@ -952,6 +955,9 @@ var/aircraft_runtime_error = FALSE
 #include "crossing_models.dm"
 #include "sky_combat.dm"
 #include "restore_aboard.dm"
+#include "bombs.dm"
+#include "aero.dm"
+#include "large.dm"
 
 /proc/aircraft_run()
 	try
@@ -977,6 +983,9 @@ var/aircraft_runtime_error = FALSE
 		aircraft_crossing_recovery_checks()
 		aircraft_crossing_models_checks()
 		aircraft_sky_combat_checks()
+		aircraft_bomb_checks()
+		aircraft_aero_checks()
+		aircraft_large_checks()
 	catch(var/exception/e)
 		aircraft_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = aircraft_failures, "runtime_error" = aircraft_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

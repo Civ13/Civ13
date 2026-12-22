@@ -38,8 +38,8 @@
 			for (var/buyer in traders)
 				var/value = 0
 				for (var/list/node in graph["nodes"])
-					value += extraction_trader_policy.value(node, traders[buyer]["policy"])
-				equipment_assert(round(value * (traders[buyer]["spread_bps"] + 1500) / 10000) <= entry["price"] * 0.85, "with a level 3 desk, [buyer] still pays less than [seller] charges for [entry["label"]]")
+					value += traders[buyer]["policy"] ? extraction_trader_policy.value(node, traders[buyer]["policy"]) : 0
+				equipment_assert(round(value * (traders[buyer]["spread_bps"] + 1500) / 10000) <= entry["price"] * 0.8, "with a level 3 desk and full standing, [buyer] still pays less than [seller] charges for [entry["label"]]")
 			qdel(product)
 	for (var/recipe_id in extraction_safehouse_recipes())
 		var/obj/item/output = extraction_trader_product(extraction_safehouse_recipes()[recipe_id])
@@ -47,12 +47,8 @@
 		equipment_assert(output_graph && M.codec.validate(output_graph), "[recipe_id] makes supported stash equipment")
 		qdel(output)
 
-	var/old = extraction_fx
-	var/datum/extraction_fx/fx = new
-	fx.fetching = FALSE
-	fx.cache_loaded = TRUE
-	fx.accept(fx.parse(traders_ecb_xml(time2text(world.realtime, "YYYY-MM-DD"), "0.87710"), "probe"), FALSE)
-	extraction_fx = fx
+	var/old = exchange_rates
+	exchange_rates = traders_rates()
 	var/mob/living/human/H = new(locate(3,3,1))
 	H.m_intent = "stealth"
 	M.test_owners[H] = "roombuilder"
@@ -99,7 +95,35 @@
 	var/list/tampered = S.copy_profile()
 	tampered["rooms"]["contacts"] = 3
 	equipment_assert(!M.accounts.store.valid_profile(tampered, S.owner), "a saved desk above the house level is refused")
+	// Generator, kitchen, water collector and shooting range.
+	candidate = S.copy_profile()
+	candidate["level"] = 3
+	candidate["rooms"]["generator"] = 2
+	candidate["rooms"]["kitchen"] = 1
+	candidate["rooms"]["water"] = 1
+	candidate["rooms"]["range"] = 3
+	equipment_assert(S.commit(candidate), "the new rooms are saved")
+	var/list/rice = extraction_safehouse_recipes()["boiled_rice"]
+	equipment_assert(extraction_room_minutes(S.profile, rice) == 10 && !M.room_refuel(H), "an empty generator speeds nothing up")
+	var/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/can = new(room)
+	can.reagents.add_reagent("gasoline", 20)
+	equipment_assert(!M.room_refuel(H) && !QDELETED(can), "a nearly empty can isn't enough")
+	can.reagents.add_reagent("gasoline", 100)
+	equipment_assert(M.room_refuel(H) && QDELETED(can) && S.profile["generator_fuel"] == 10 && extraction_room_minutes(S.profile, rice) == 6, "a full can runs it and work goes 40% faster")
+	equipment_assert(!M.room_start(H, "boiled_rice"), "cooking needs rice and water")
+	new /obj/item/weapon/reagent_containers/food/snacks/rice(room)
+	new /obj/item/weapon/reagent_containers/food/drinks/can/water(room)
+	equipment_assert(M.room_start(H, "boiled_rice") && S.profile["generator_fuel"] == 9 && !(locate(/obj/item/weapon/reagent_containers/food/snacks/rice) in room), "cooking uses the rice and one job of fuel")
+	new /obj/item/stack/material/cloth(room, 1)
+	equipment_assert(M.room_start(H, "water_bottle") && length(S.profile["jobs"]) == 2, "the water collector works beside the kitchen")
+	H.nutrition = 10
+	H.water = 10
+	M.room_raid_benefits(H)
+	equipment_assert(H.nutrition == H.max_nutrition && H.water == H.max_water && H.getStat("rifle") >= 120, "a raider leaves fed, watered and practised")
+	tampered = S.copy_profile()
+	tampered["generator_fuel"] = 31
+	equipment_assert(!M.accounts.store.valid_profile(tampered, S.owner), "more fuel than the tank holds is refused")
 	equipment_assert(M.release(S), "room fixture releases its account")
 	M.round_participants -= "roombuilder"
 	qdel(H)
-	extraction_fx = old
+	exchange_rates = old

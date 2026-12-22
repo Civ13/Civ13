@@ -6,12 +6,14 @@ import re
 import tempfile
 import unittest
 from tools.liminal_maps.prototype import preset,generate
-from tools.liminal_maps.native import (BULB,ESCAPE_TYPES,LIGHT_PLAN,THREAT_MIN_DISTANCE,TUBE,ExportError,build_cells,escape_cells,
-                                       export,furnishing,gated_cells,native_catalog,parse_dmm,room_lights,threat_site,verify_export)
+from tools.liminal_maps.catalog import ARCHETYPES,PLANS
+from tools.liminal_maps.native import (DEAD_LIGHT,ESCAPE_TYPES,LIGHT,SWALLOWED,THREAT_MIN_DISTANCE,THREAT_ROLES,ExportError,build_cells,
+                                       escape_cells,export,gated_cells,parse_dmm,room_lights,threat_site,verify_export)
+from tools.liminal_maps.rooms import ASSETS,WALL_LOOKS
 from test_export import DEFAULT_MAP_SHA256,ROOT,defined_types
 
-# Update together with an intended change to the layouts, native catalog, exporter or escape binding.
-ESCAPE_MAP_SHA256='707347bbbcd4ff2a0b8fe4dd1c19b0901b3911ad704e1960093bc9f43a4d4740'
+# Update together with an intended change to the rooms, turfs, exporter or escape binding.
+ESCAPE_MAP_SHA256='a8834e947ea1ba318ca74414d7772da8fc38f785293ff0fc704f64c8ec22d297'
 ROUND_DM=ROOT/'code/modules/1713/liminal/liminal_round.dm'
 META_DM=ROOT/'code/game/objects/map_metadata/liminal_facility.dm'
 
@@ -44,8 +46,8 @@ class ModeTests(unittest.TestCase):
         def at(xy):return self.grid[(xy[0]-1,xy[1]-1)]
         self.assertEqual('ESCAPE_MODE_BOUND',self.side['status'])
         objective={o['grants_flag']:o['at'] for o in self.side['objectives']}
-        self.assertIn(ESCAPE_TYPES['FOUND_MARKER'],at(objective['FOUND_MARKER']))
-        self.assertIn(ESCAPE_TYPES['SERVICE_DONE'],at(objective['SERVICE_DONE']))
+        self.assertIn(ESCAPE_TYPES['FOUND_MARKER']+'{pixel_y = 27}',at(objective['FOUND_MARKER']))  # hung on the wall above
+        self.assertIn(ESCAPE_TYPES['SERVICE_DONE']+'{pixel_y = 27}',at(objective['SERVICE_DONE']))
         self.assertIn(ESCAPE_TYPES['spawn'],at(self.side['spawns'][0]['at']))
         self.assertEqual(ESCAPE_TYPES['extraction'],at(self.side['exits'][0]['at'])[-1])
         self.assertEqual(ESCAPE_TYPES['metadata'],self.grid[(0,0)][0])
@@ -55,7 +57,7 @@ class ModeTests(unittest.TestCase):
         gates=sorted(p for p,e in self.grid.items() if ESCAPE_TYPES['gate'] in e)
         self.assertEqual(sorted((x-1,y-1) for x,y in self.side['gates']['service--exit']),gates)
         self.assertEqual(3,len(gates))
-        for p in gates:self.assertEqual((ESCAPE_TYPES['gate'],native_catalog()['turfs']['hall_floor'],ESCAPE_TYPES['extraction']),self.grid[p])
+        for p in gates:self.assertEqual((ESCAPE_TYPES['gate'],ESCAPE_TYPES['extraction']),(self.grid[p][0],self.grid[p][-1]))
         self.assertEqual(['SEALED_UNTIL_FLAGS'],[l['native'] for l in self.side['links'] if l['requires_flags']])
     def test_extraction_area_is_the_exit_room(self):
         _,notes=build_cells(self.doc)
@@ -75,22 +77,32 @@ class ModeTests(unittest.TestCase):
         text=ROUND_DM.read_text()
         props=set(dm_list(text,'props'))
         used={part.split('{')[0] for entry in self.grid.values() for part in entry[:-2]}-{ESCAPE_TYPES['metadata'],ESCAPE_TYPES['spawn'].split('{')[0]}
-        catalog={o['type'] for o in native_catalog()['objects'].values() if o['type']}
-        self.assertEqual(props,catalog|{ESCAPE_TYPES['FOUND_MARKER'],ESCAPE_TYPES['SERVICE_DONE'],ESCAPE_TYPES['gate'],TUBE,BULB})
+        pieces={ASSETS[o['asset']][0] for plan in PLANS.values() for o in plan['objects'] if o['asset'] not in WALL_LOOKS}
+        self.assertEqual(props,pieces|{ESCAPE_TYPES['FOUND_MARKER'],ESCAPE_TYPES['SERVICE_DONE'],ESCAPE_TYPES['gate'],SWALLOWED,LIGHT,DEAD_LIGHT})
         self.assertLessEqual(used,props)
     def test_issued_kit_is_on_the_equipment_allowlist(self):
         equipment=set(dm_list(ROUND_DM.read_text(),'equipment'))
         issued=set(re.findall(r'P\.issue\((/[a-z0-9_/]+)',META_DM.read_text()))
         self.assertTrue(issued);self.assertLessEqual(issued,equipment)
         self.assertNotIn('new /obj/item',META_DM.read_text())
-    def test_mode_is_not_selectable_and_avoids_lights_out_hazards(self):
+    def test_only_the_pve_vote_offers_the_mode_and_avoids_lights_out_hazards(self):
         users=sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'code').rglob('*.dm') if 'MAP_LIMINAL_FACILITY' in p.read_text(encoding='utf-8',errors='ignore'))
-        self.assertEqual(['code/__defines/maps.dm','code/game/objects/map_metadata/liminal_facility.dm'],users)
+        self.assertEqual(['code/__defines/maps.dm','code/game/objects/map_metadata/liminal_facility.dm','code/modules/1713/roundstart_etc.dm','code/processes/mapswap.dm'],users)
+        defines=(ROOT/'code/__defines/maps.dm').read_text(encoding='utf-8')
+        ids=re.findall(r'#define (MAP_LIMINAL_FACILITY\w*) "(\w+)"',defines)
+        self.assertEqual(3,len(ids))
+        pve=(ROOT/'code/processes/mapswap.dm').read_text(encoding='utf-8').split('if ("PvE (Voyage, Antarctica, etc)")')[1].split('if ("')[0]
+        for name,map_id in ids:
+            self.assertRegex(pve,rf'(?m)^\t+{name} = 0,')
+            # scripts/mapswap.py finds the map by its file name.
+            self.assertTrue((ROOT/'maps/liminal'/(map_id.lower()+'.dmm')).is_file(),map_id)
         dme=(ROOT/'civ13.dme').read_text()
         selected=dme[dme.index('// BEGIN_SELECTED_MAP'):dme.index('// END_SELECTED_MAP')]
         self.assertNotIn('liminal',selected.lower())
         meta="\n".join(l for l in META_DM.read_text().splitlines() if not l.lstrip().startswith("//"))
-        for hazard in ['spawn_canopy_stranglers','piranha','qdel(','extraction_timer++','gamemode_vote = TRUE']:self.assertNotIn(hazard,meta)
+        for hazard in ['spawn_canopy_stranglers','piranha','extraction_timer++','gamemode_vote = TRUE']:self.assertNotIn(hazard,meta)
+        # Nothing is deleted but the body of someone who got out of a Scattered round.
+        self.assertEqual(1,meta.count('qdel('));self.assertIn('H.ghostize(FALSE)\n\t\tqdel(H)',meta)
         self.assertIn('gamemode_vote = FALSE',meta)
         self.assertFalse((ROOT/'config/crafting/material_recipes_liminal.txt').exists())
     def test_timer_uses_elapsed_time(self):
@@ -122,61 +134,40 @@ class ModeTests(unittest.TestCase):
         room=self.side['threat']['room']
         reserved={s['room'] for s in self.doc['spawns']}|{o['room'] for o in self.doc['objectives']}|{e['room'] for e in self.doc['exits']}
         self.assertNotIn(room,reserved)
-        _,derived,_=furnishing()
-        self.assertIn(derived['archetypes'][next(r for r in self.doc['rooms'] if r['id']==room)['archetype']]['role'],('HUB','TRANSITION'))
-        self.assertEqual('threshold',room)  # the reachable eligible room farthest from the arrival
+        self.assertIn(ARCHETYPES[next(r for r in self.doc['rooms'] if r['id']==room)['archetype']]['role'],THREAT_ROLES)
+        self.assertEqual('lower2',room)  # the reachable eligible room farthest from the arrival
         for s in self.side['spawns']:
             self.assertGreaterEqual(abs(s['at'][0]-sites[0][0]-1)+abs(s['at'][1]-sites[0][1]-1),THREAT_MIN_DISTANCE)
         self.assertEqual('F',self.doc['blueprint']['rows'][sites[0][1]][sites[0][0]])
-        self.assertEqual(3,len(self.grid[sites[0]]))  # landmark, turf, area: nothing else on the site
+        self.assertFalse([e for e in self.grid[sites[0]][1:-2] if not e.startswith(LIGHT)])  # nothing but a light may share the site
         self.assertTrue(ESCAPE_TYPES['threat'].startswith('/obj/effect/landmark'))  # never on the era-policy prop list
     def test_threat_site_is_dropped_when_no_room_qualifies(self):
         doc=deepcopy(self.doc);cells,notes=build_cells(doc)
-        doc['spawns']=doc['spawns']+[dict(id='spawn-x',room='threshold',local_at=[2,2])]
-        self.assertEqual('hub',threat_site(doc,cells,notes,{})[1])  # the next eligible room
-        doc['spawns']=doc['spawns']+[dict(id='spawn-y',room='hub',local_at=[2,2])]
+        def block(room):doc['spawns']=doc['spawns']+[dict(id='spawn-'+room,room=room,local_at=[2,2])]
+        block('lower2');self.assertEqual('hub3',threat_site(doc,cells,notes,{})[1])  # now the farthest from both starts
+        for room in ('lower1','stairs','hub1','hub2','hub3'):block(room)
         self.assertEqual((None,None),threat_site(doc,cells,notes,{}))
-    def test_every_room_gets_its_intended_light(self):
-        _,notes=build_cells(self.doc)
-        _,derived,_=furnishing()
-        lit={}
-        for p,entry in self.grid.items():
-            for e in entry:
-                if e.split('{')[0] in (TUBE,BULB):lit.setdefault(notes['owner'][p],[]).append(e.split('{')[0])
+    def test_every_room_is_lit(self):
+        _,notes=build_cells(self.doc);lights=room_lights(self.doc)
         for room in self.doc['rooms']:
-            intent=derived['archetypes'][room['archetype']]['tags']['light_intent']
-            self.assertIn(room['id'],lit,room['id'])
-            self.assertEqual({LIGHT_PLAN[intent][0]},set(lit[room['id']]),room['id'])
-        self.assertEqual(sum(len(v) for v in lit.values()),len(self.side['lights']))
-    def test_lights_stay_off_walkways_anchors_and_apertures(self):
-        _,notes=build_cells(self.doc);apertures=set(notes['apertures'])
-        anchors={tuple(a['at']) for a in self.side['spawns']+self.side['objectives']+self.side['exits']}
-        for x,y in self.side['lights']:
-            entry=self.grid[(x-1,y-1)]
-            self.assertEqual('F',self.doc['blueprint']['rows'][y-1][x-1])
-            self.assertNotIn((x-1,y-1),apertures);self.assertNotIn((x,y),anchors)
-            self.assertEqual(3,len(entry),entry)  # light, turf, area: nothing else shares the cell
+            here=[kind for p,kind in lights.items() if notes['owner'][p]==room['id']];intent=ARCHETYPES[room['archetype']]['tags']['light_intent']
+            self.assertIn(LIGHT,here,room['id'])
+            if intent=='DIM':self.assertEqual([LIGHT],here,room['id'])
+            if intent=='ON':self.assertNotIn(DEAD_LIGHT,here,room['id'])
+        placed=[p for p,e in self.grid.items() if LIGHT in e];self.assertEqual(sorted([x+1,y+1] for x,y in placed),self.side['lights'])
+    def test_lights_hang_over_open_tiles(self):
+        for x,y in room_lights(self.doc):self.assertIn(self.doc['blueprint']['rows'][y][x],'FB')
         text=ROUND_DM.read_text()
         self.assertIn('location = AREA_INSIDE',text.split('/area/caribbean/liminal\n')[1].split('\n\n')[0])
         self.assertIn('times_of_day = list("Night")',META_DM.read_text())
     def test_lamp_types_need_no_power(self):
-        text=(ROOT/'code/modules/1713/modern_items.dm').read_text()
-        for path in (TUBE,BULB):
-            parent=path.rsplit('/',1)[0]
-            self.assertIn(parent+'\n\tpowerneeded = 0\n\ton = TRUE',text,path)
-            self.assertIn(path+'\n',text)
+        text=(ROOT/'code/modules/1713/modern_items.dm').read_text();parent=LIGHT.rpartition('/')[0]
+        self.assertIn(parent+'\n\tpowerneeded = 0\n\ton = TRUE',text)
     def test_threat_site_is_never_behind_a_gate(self):
         doc=deepcopy(self.doc);cells,notes=build_cells(doc)
         for l in doc['links']:
-            if l['id']=='threshold--service':l['requires_flags']=['SERVICE_DONE']
-        # threshold is now reachable only through the hub; nothing past the gate qualifies
-        self.assertEqual('threshold',threat_site(doc,cells,notes,{})[1])
+            if l['id']=='lower1--lower2':l['requires_flags']=['SERVICE_DONE']
+        self.assertEqual('lower1',threat_site(doc,cells,notes,{})[1])  # nothing past the gate qualifies
         for l in doc['links']:
-            if l['id']=='hub--threshold':l['requires_flags']=['SERVICE_DONE']
-        self.assertEqual('hub',threat_site(doc,cells,notes,{})[1])
-    def test_room_without_free_floor_refuses_its_light(self):
-        cells,notes=build_cells(self.doc)
-        added={p:['/obj/x'] for p,o in notes['owner'].items() if o=='alcove'}
-        with self.assertRaises(ExportError) as caught:room_lights(self.doc,cells,notes,added)
-        self.assertIn('LIGHT',str(caught.exception))
-
+            if l['id']=='stairs--lower1':l['requires_flags']=['SERVICE_DONE']
+        self.assertEqual('stairs',threat_site(doc,cells,notes,{})[1])

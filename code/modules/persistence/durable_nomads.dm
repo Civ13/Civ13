@@ -199,7 +199,7 @@
 // Failure latches the barrier even after all remaining work drains. A deadline
 // alone cannot prove completion when the scheduler is delayed or a phase yields.
 /datum/durable_nomads_event
-	var/obj/map_metadata/owner
+	var/obj/map_metadata/owner // holder
 	var/pending = 1
 	var/failed = FALSE
 /datum/durable_nomads_event/New(obj/map_metadata/target)

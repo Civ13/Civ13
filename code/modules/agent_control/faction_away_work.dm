@@ -103,12 +103,14 @@
 
 /// Gets H up for work if they should be working now. Returns the worker, or null.
 /proc/away_work_start(mob/living/human/H)
+	if (length(H.away_errand))
+		return away_travel_resume(H) // faction_away_travel.dm
 	var/owner = H.persistence_owner_ckey
 	// Left out of bed by a restart: no work, only the way back.
 	var/returning = H.away_up && !H.inducedSSD
 	if (H.away_worker || !owner || !persistence_owner_valid(owner) || !away_body_free(H, owner) || !away_on_ground(H) || H.last_played_realtime > world.realtime - AWAY_GRACE)
 		return null
-	if (!returning && (!away_work_hours() || !H.civilization || H.civilization == "none" || !length(map.faction_stockpiles(H.civilization)) || !away_fit(H, AWAY_START_LEVEL)))
+	if (!returning && (!away_work_hours() || !H.civilization || H.civilization == "none" || !length(map.faction_stockpiles(H.civilization)) && !away_travel_allowed(H) || !away_fit(H, AWAY_START_LEVEL)))
 		return null
 	var/obj/structure/bed/B
 	if (H.inducedSSD)
@@ -133,7 +135,7 @@
 	W.controller = new
 	W.controller.name = "away work"
 	W.controller.scripted = TRUE
-	if (!returning && !W.choose_work())
+	if (!returning && !W.find_errand() && !W.choose_work())
 		return null
 	if (H.inducedSSD)
 		if (!H.release_protected_sleep_buckle() || !H.finish_wake_up())
@@ -181,18 +183,20 @@
 
 /// The player is in the body again: they take over at once and hear what was done.
 /datum/agent_character/disconnect/away/proc/player_back(mob/living/human/H)
+	var/trip = errand_text()
 	var/done = done_text()
 	var/obj/item/holding = haul_load && haul_load.loc == H ? haul_load : (borrowed && tool && tool.loc == H ? tool : (stock && stock.loc == H ? stock : null))
 	stop()
 	H.away_up = FALSE
-	to_chat(H, SPAN_NOTICE("You were up working for [H.civilization] while you were away. [done][holding ? " You are holding \the [holding], which belongs in a stockpile." : ""]"))
+	var/employer = H.civilization && H.civilization != "none" ? H.civilization : "your faction"
+	to_chat(H, SPAN_NOTICE("You were up working for [employer] while you were away. [done][holding ? " You are holding \the [holding], which belongs in a stockpile." : ""][trip]"))
 
 // --- Doors on the way -------------------------------------------------------------
 
 /datum/agent_character/disconnect/away/route_step_safe(turf/T)
 	var/obj/structure/simple_door/D = T ? storey_locate(/obj/structure/simple_door, T, body) : null
 	if (!D || !D.density)
-		return ..()
+		return ..() || border_step_safe(T)
 	// A locked door stays locked: they could not lock it again from outside.
 	return T.z == body.z && !T.density && !D.door_lock?.blocks() && D.door_route_passable(body) && !justice_exile_refusal(body, T)
 
@@ -237,7 +241,7 @@
 		if (!(row["kind"] in faction_work_area_kinds()))
 			continue
 		for (var/turf/T as anything in faction_stockpile_turfs(row))
-			for (var/obj/item/I in T)
+			for (var/obj/item/I in T) // any storey: away_goods_loose() keeps to the ground
 				if (!(I in goods) && away_goods_loose(I) && faction_stockpile_wanted(rows, I, 0, z))
 					goods += I
 	if (looked)
@@ -272,6 +276,10 @@
 /datum/agent_character/disconnect/away/proc/within_leash(atom/A)
 	return get_dist(A, home) <= AWAY_LEASH
 
+/// How far from home a worker looks for a place to build.
+/datum/agent_character/disconnect/away/proc/site_reach()
+	return AWAY_LEASH
+
 /// Tiles of the stockpile that can take I: beside its own kind of stack first, then the emptiest.
 /datum/agent_character/disconnect/away/proc/store_tiles(list/row, obj/item/I)
 	var/list/tiles = list()
@@ -281,7 +289,7 @@
 			continue
 		var/count = 0
 		var/same = FALSE
-		for (var/obj/item/other in T)
+		for (var/obj/item/other in T) // any storey: the storey is checked below
 			if (storey_of(other))
 				continue
 			count++
@@ -391,8 +399,12 @@
 		return TRUE
 	if (haul_load && (!away_goods_loose(haul_load) || has_failed(haul_load) || away_player_near(haul_load.loc)))
 		SET_WEAK(haul_load, null)
+	if (fetch_errand())
+		return TRUE
 	if (!choose_work())
 		return put_away()
+	if (haul_load && haul_load.loc == H) // set aside for what they do next (find_repair())
+		return TRUE
 	// Hauling comes before a tree, and needs a hand.
 	if (work_spot && (task != "fell" || !haul_load))
 		work_site()
@@ -449,7 +461,7 @@
 			var/dist = get_dist(T, H)
 			if (dist >= best || get_dist(T, home) > AWAY_LEASH)
 				continue
-			for (var/obj/item/I in T)
+			for (var/obj/item/I in T) // any storey: away_goods_loose() keeps to the ground
 				if (istype(I, type) && away_goods_loose(I) && consumable(I) && !claimed(I))
 					best = dist
 					. = I
@@ -509,7 +521,7 @@
 /// One decision: danger, needs, then work, then bed.
 /datum/agent_character/disconnect/away/think()
 	set waitfor = FALSE
-	if (thinking || route_running)
+	if (thinking || route_running || crossing())
 		return
 	if (busy)
 		// Felling, building or driving: only danger or the player's return ends it. At the wheel they drive on.
@@ -545,7 +557,7 @@
 	if (world.time < next_need_at || !route_can_move())
 		return
 	next_need_at = world.time + AWAY_NEED_DELAY
-	if (tend_thirst() || tend_hunger() || tend_warmth() || tend_meal())
+	if (tend_thirst() || tend_hunger() || tend_warmth() || tend_meal() || travel_errand())
 		settle_at = 0
 		return
 	if (day_over())

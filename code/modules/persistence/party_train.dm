@@ -53,7 +53,7 @@ var/global/list/party_train_requirements = party_train_requirements_table()
 
 /proc/party_train_valid_party(party)
 	if(!istext(party) || length(party) > 100) return FALSE
-	if(findtext(party, "ckey:") == 1) return length(party) > 5 && ckey(owner_key_account(copytext(party, 6))) == owner_key_account(copytext(party, 6))
+	if(findtext(party, "ckey:") == 1) return length(party) > 5 && record_account(owner_key_account(copytext(party, 6))) == owner_key_account(copytext(party, 6))
 	return findtext(party, "civ:") == 1 && findtext(party, ":", 5) > 5 && findtext(party, ":", 5) < length(party)
 
 /proc/party_train_party_name(party)

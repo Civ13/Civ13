@@ -6,7 +6,7 @@ import time
 from tools.transfer_storage.inactive_assignments import OPERATIONS
 from tools.transfer_storage.region import TransferError
 
-OWNER_KEY = re.compile(r'(?:@[234])?[a-z0-9]{1,32}')
+OWNER_KEY = re.compile(r'(?:@[234])?(?:[a-z0-9]{1,32}|d:[1-9][0-9]{16,19})')
 PARKED_HOME = re.compile(r'land:(0|[1-9][0-9]{0,2}),(0|[1-9][0-9]{0,2})')
 REQUEST_LIFETIME = 15
 RESULT_LIFETIME = 5

@@ -76,8 +76,8 @@
 	var/move_delay = 1
 	var/list/burst_accuracy = list(0)
 
-	var/obj/item/weapon/attachment/bayonet = null
-	var/obj/item/weapon/gun/launcher/grenade/underslung/launcher = null
+	var/obj/item/weapon/attachment/bayonet = null // carried
+	var/obj/item/weapon/gun/launcher/grenade/underslung/launcher = null // carried
 	var/use_launcher = FALSE
 
 	var/gun_type = GUN_TYPE_GENERIC
@@ -142,7 +142,7 @@
 	if (!user.aiming)
 		user.aiming = new(user)
 
-	if (user && user.client && user.aiming && user.aiming.active && user.aiming.aiming_at != A)
+	if (user && window_viewer(user) && user.aiming && user.aiming.active && user.aiming.aiming_at != A)
 		PreFire(A,user,params) //They're using the new gun system, locate what they're aiming at.
 		return
 
@@ -316,13 +316,6 @@
 	var/_fire_delay = isnull(firemode.fire_delay) ? fire_delay : firemode.fire_delay
 	var/_move_delay = firemode.move_delay
 
-	#ifdef OPENDREAM
-	if (full_auto && _burst == 1)
-		// OpenDream clients don't send MouseDown/MouseUp correctly for hold-to-fire.
-		// Translate full-auto into a burst mechanism per-click.
-		// Calculate burst size so it shoots roughly 0.5 seconds worth of bullets.
-		_burst = max(3, round(10 / max(1, _burst_delay*2)))
-	#endif
 
 	if (forceburst != -1)
 		_burst = forceburst

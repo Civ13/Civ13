@@ -319,6 +319,9 @@ var/global/list/region_travel_carry_types = list(
 	var/list/progress = accolade_progress_clean(accolade_progress)
 	if(progress.len)
 		P["accolades"] = progress
+	// A trip they are on while their player is away (faction_away_travel.dm).
+	if(length(away_errand))
+		P["away_errand"] = away_errand_clean(away_errand)
 	// Wounds travel as overall damage, so a trip never heals (raid exits let
 	// hurt raiders leave; other gates still ask for full health).
 	var/brute = clamp(round(getBruteLoss()), 0, 200)
@@ -343,10 +346,12 @@ var/global/list/region_travel_carry_types = list(
 		P["party"] = party
 	// The traveller's faction, named with the land it was founded in, so its
 	// members rejoin it or its colony on arrival (colony_charter.dm).
-	var/faction_id = colony_faction_id(src)
+	// Someone without a faction here is still a member of the one they came with.
+	var/visitor = (!civilization || civilization == "none") && colony_parent_valid(colony_origin)
+	var/faction_id = visitor ? colony_origin : colony_faction_id(src)
 	if(faction_id)
 		P["faction"] = faction_id
-		if(map.is_faction_leader(src, civilization))
+		if(visitor ? colony_origin_leader : map.is_faction_leader(src, civilization))
 			P["faction_leader"] = 1
 	// A crewed flight (space/lander.dm) says which lander and where it lands.
 	for(var/key in extra)
@@ -479,6 +484,8 @@ var/global/list/region_travel_carry_types = list(
 	if(!train_edge_payload_ok(P)) return null
 	if(!ground_crossing_payload_ok(P)) return null
 	if(!region_admin_send_payload_ok(P)) return null
+	if("away_errand" in P)
+		P["away_errand"] = away_errand_clean(P["away_errand"])
 	// A region need not share the exact sprite roster to accept a character.
 	if (("hair_design" in P) && !grooming_design_valid(P["hair_design"]))
 		P -= "hair_design"
@@ -867,6 +874,7 @@ var/global/list/region_travel_carry_types = list(
 	// until its next save and load. Grant them now, as after_load() does.
 	H.restore_role_verbs()
 	region_raid_note_origin(H, P)
+	H.away_errand = P["away_errand"]
 	H.region_arrival_pending = TRUE
 	H.hair_tied_back = isnum(P["hair_tied_back"]) && P["hair_tied_back"] == 1 && H.hair_can_tie_back()
 	H.update_hair(FALSE)
@@ -1144,8 +1152,10 @@ var/global/list/region_travel_carry_types = list(
 		to_chat(H, SPAN_WARNING(result))
 		player_activity.travel_refused(H, destination, result)
 
+/// The account H travels under without a player, or null. Asked again after a sleeping land woke, when it is known
+/// whether that land reads a trip.
 /obj/structure/region_gate/proc/departure_account(mob/living/human/H)
-	return agent_travel_account(H)
+	return agent_travel_account(H) || (away_travel_peer_ready(destination) ? away_travel_account(H) : null)
 
 // A player turned back because the destination's server is stopped and kept
 // down: tell the admins once per land every REGION_STOPPED_ALERT_COOLDOWN, since

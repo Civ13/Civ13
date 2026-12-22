@@ -385,6 +385,24 @@ macro "macro"
 	elem "held_voice_team_1_up"
 		name = "F6+UP"
 		command = "voice-team-up"
+	elem "held_view_left_1"
+		name = "F7"
+		command = "view-left-down"
+	elem "held_view_left_1_up"
+		name = "F7+UP"
+		command = "view-left-up"
+	elem "held_view_right_1"
+		name = "F8"
+		command = "view-right-down"
+	elem "held_view_right_1_up"
+		name = "F8+UP"
+		command = "view-right-up"
+	elem "held_view_square_1"
+		name = "F9"
+		command = "view-square-down"
+	elem "held_view_square_1_up"
+		name = "F9+UP"
+		command = "view-square-up"
 macro "hotkeymode"
 	elem 
 		name = "Return"
@@ -868,6 +886,24 @@ macro "hotkeymode"
 	elem "held_voice_team_1_up"
 		name = "F6+UP"
 		command = "voice-team-up"
+	elem "held_view_left_1"
+		name = "F7"
+		command = "view-left-down"
+	elem "held_view_left_1_up"
+		name = "F7+UP"
+		command = "view-left-up"
+	elem "held_view_right_1"
+		name = "F8"
+		command = "view-right-down"
+	elem "held_view_right_1_up"
+		name = "F8+UP"
+		command = "view-right-up"
+	elem "held_view_square_1"
+		name = "F9"
+		command = "view-square-down"
+	elem "held_view_square_1_up"
+		name = "F9+UP"
+		command = "view-square-up"
 menu "menu"
 	elem "action-keybindings"
 		name = "&Keybindings"
@@ -1181,6 +1217,30 @@ window "squad_camera_window"
 		type = MAP
 		pos = 0,0
 		size = 576x512
+		anchor1 = 0,0
+		anchor2 = 100,100
+		is-default = false
+		saved-params = ""
+		zoom = 0
+		letterbox = true
+window "side_view_window"
+	elem "side_view_window"
+		type = MAIN
+		pos = 281,40
+		size = 960x448
+		anchor1 = -1,-1
+		anchor2 = -1,-1
+		background-color = #7f97a3
+		is-visible = false
+		saved-params = "pos;size"
+		title = "Side View"
+		statusbar = false
+		can-minimize = false
+		on-close = ".side_view_window_closed"
+	elem "side_view_map"
+		type = MAP
+		pos = 0,0
+		size = 960x448
 		anchor1 = 0,0
 		anchor2 = 100,100
 		is-default = false

@@ -275,7 +275,7 @@
 	item_state = "latex"
 	color = "#ffffff"
 
-/mob/living/human/var/obj/item/football/football = null
+/mob/living/human/var/tmp/obj/item/football/football = null
 
 /obj/item/football
 	name = "ball"
@@ -293,8 +293,8 @@
 	density = FALSE
 	allow_spin = FALSE
 
-	var/mob/living/human/owner = null
-	var/mob/living/human/last_owner = null
+	var/tmp/mob/living/human/owner = null
+	var/tmp/mob/living/human/last_owner = null
 /// Keeps the ball with its owner, matching their direction and place.
 /obj/item/football/proc/update_movement()
 	if (owner)
@@ -305,8 +305,8 @@
 /obj/item/football/Crossed(mob/living/human/user)
 	if (ishuman(user))
 		if (!owner && !user.football)
-			owner = user
-			user.football = src
+			SET_WEAK(owner, user)
+			SET_WEAK_ON(user, football, src)
 			return
 		else
 			..()
@@ -323,8 +323,8 @@
 			return
 		else
 			if (owner)
-				owner.football = null
-				owner = null
+				SET_WEAK_ON(owner, football, null)
+				SET_WEAK(owner, null)
 	..()
 //goal posts
 /obj/effect/step_trigger/goal
@@ -347,9 +347,9 @@
 			MF.teams[team][2] += 1
 			var/obj/item/football/FB = A
 			to_chat(world, "<font size=4 color='orange'>GOAL! <b>[FB.last_owner ? FB.last_owner : "Unknown"] [FB.last_owner ? "([FB.last_owner.ckey])" : ""]</b> scores for <b>[team]</b>!</font>")
-			var/scorer = " [FB.last_owner.name] ([FB.last_owner.ckey]) <b>([FB.last_owner.team])</b>"
-			FB.last_owner = null
-			FB.owner = null
+			var/scorer = FB.last_owner ? " [FB.last_owner.name] ([FB.last_owner.ckey]) <b>([FB.last_owner.team])</b>" : " Unknown"
+			SET_WEAK_ON(FB, last_owner, null)
+			SET_WEAK_ON(FB, owner, null)
 			if (MF.scorers[scorer])
 				MF.scorers[scorer] += 1
 			else

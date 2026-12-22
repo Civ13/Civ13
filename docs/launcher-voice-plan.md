@@ -83,7 +83,7 @@ Do not store recordings. Redact tokens, lobby secrets and personal audio/logs.
 Private real-audio acceptance is a distinct step, not satisfied by a fake backend.
 
 Status (2026-11-15): source implemented as a standalone prototype,
-[`civ13-voice-proto.exe`](../tools/opendream-client/native/companion/voice/README.md),
+[`civ13-voice-proto.exe`](../tools/launcher/native/companion/voice/README.md),
 outside the companion and launcher. Its portable rules are offline tested in CI
 (`voice-tests`). The [Phase 2 acceptance update on #5122](https://github.com/Civ13/Civ13/issues/5122)
 records push-to-talk audio on two separate Windows PCs with the standalone
@@ -114,7 +114,12 @@ faction in the region hears you.
 - The launcher joins with `byond://host:port?civ13_voice=<key>`, a random
   per-connection secret. The game lists `{ckey, key, team}` for every voice
   player in a roster it POSTs to the bot (`/webhook/<server>/voice_roster`,
-  webhook key in a header, https or loopback only). The bot answers with
+  webhook key in a header, https or loopback only). A member also carries
+  `"age": 1` when the player confirmed Discord's minimum age: launcher 2.18.0
+  and later asks and, only on confirmation, adds `civ13_age=1` to the join
+  link beside `civ13_voice`. The field is omitted otherwise (never 0), and the
+  bot refuses a member without it, so launchers before 2.18.0 (or players who
+  did not confirm) get no voice. The bot answers with
   `{"ids": {ckey: Discord user ID}}`. Stable rosters refresh every 20 seconds
   so the proposed [45-second bot lease](https://github.com/Valgorithms/Civilizationbot/pull/129)
   does not expire healthy sessions between updates. Stage this sender change
@@ -146,7 +151,7 @@ faction in the region hears you.
   10 tiles; volume 100 within 2 tiles, then 75, 50 and 30.
 - The launcher turns voice on when `voice\civ13-voice.exe` sits beside it,
   adds the key to the join link and hands it to that app on stdin
-  (`tools/opendream-client/native/VoiceChat.cs`,
+  (`tools/launcher/native/VoiceChat.cs`,
   `companion/voice/voice_client.cpp`). Without the app, joining is unchanged.
 - Status: game side source implemented and native-probe tested
   (`tests/voice_chat/`, `tests/action_keybindings/`). Bot side in

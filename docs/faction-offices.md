@@ -15,7 +15,7 @@ member (for 0-60 days, 0 for no term), dismiss a holder, and set the faction's t
 | Power | Lets the holder |
 | --- | --- |
 | treasury | open the strongbox and collect taxes (`docs/faction-treasury.md`) |
-| registry | register land and manage plots (`docs/land-registry.md`) |
+| registry | register land and manage plots (`docs/land-registry.md`), name towns and mark what belongs to them (`docs/faction-towns.md`) |
 | seals | cut and revoke faction seals (`docs/faction-seals.md`) |
 | mint | cut coin dies (`docs/coin-mint.md`) |
 | justice | hold court (`docs/faction-justice.md`) |

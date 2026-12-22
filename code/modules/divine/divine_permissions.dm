@@ -162,20 +162,25 @@ var/global/list/divine_recent_uses = null
 	var/mob/living/human/caster = R.covenant.caster
 	var/god = R.covenant.deity_id
 	var/atom/target = R.target
-	var/line = "[time2text(world.realtime, "DD Month hh:mm")]: [caster.real_name] ([caster.ckey]) used [divine_invocation_names[R.spell_id]]"
+	// Two wordings: staff see keys, a God-role player only names (divine_god_role.dm).
+	var/when = time2text(world.realtime, "DD Month hh:mm")
+	var/used = divine_invocation_names[R.spell_id]
+	var/staff_line = "[when]: [caster.real_name] ([caster.ckey]) used [used]"
+	var/god_line = "[when]: [caster.real_name] used [used]"
 	if (target != caster)
 		var/mob/M = target
-		line += " on [ismob(M) ? "[M.real_name] ([M.ckey ? M.ckey : "no player"])" : "[target]"]"
+		staff_line += " on [ismob(M) ? "[M.real_name] ([M.ckey ? M.ckey : "no player"])" : "[target]"]"
+		god_line += " on [ismob(M) ? M.real_name : "[target]"]"
 	if (!islist(divine_recent_uses))
 		divine_recent_uses = list()
 	if (!islist(divine_recent_uses[god]))
 		divine_recent_uses[god] = list()
 	var/list/lines = divine_recent_uses[god]
-	lines += line
+	lines += list(list("staff" = staff_line, "god" = god_line))
 	if (lines.len > DIVINE_RECENT_USES_MAX)
 		lines.Cut(1, lines.len - DIVINE_RECENT_USES_MAX + 1)
 	for (var/client/C in divine_online_operators(caster.divine_patron))
-		to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'>[caster.divine_patron]: [line].</span>"))
+		to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'>[caster.divine_patron]: [divine_staff_client(C) ? staff_line : god_line].</span>"))
 
 #undef DIVINE_PERMISSIONS_FILE
 #undef DIVINE_RECENT_USES_MAX

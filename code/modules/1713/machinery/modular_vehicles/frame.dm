@@ -13,7 +13,7 @@
 	anchored = TRUE
 
 	var/resistance = 150
-	var/obj/structure/vehicleparts/axis/axis = null
+	LAZY_VAR(/obj/structure/vehicleparts/axis, axis)
 
 	/// New wall system
 	var/datum/vehicle_walls/walls = null
@@ -23,7 +23,7 @@
 	var/list/w_back = list("",FALSE,FALSE,0,0,FALSE,FALSE,FALSE)
 	var/list/w_left = list("",FALSE,FALSE,0,0,FALSE,FALSE,FALSE)
 	var/list/w_right = list("",FALSE,FALSE,0,0,FALSE,FALSE,FALSE)
-	var/obj/structure/vehicleparts/movement/mwheel = null
+	LAZY_VAR(/obj/structure/vehicleparts/movement, mwheel)
 
 	var/doorcode = 0 //if it has a door on it, what the key code is
 	var/image/roof
@@ -39,7 +39,7 @@
 	var/broken = FALSE
 	var/override_color = null
 	var/hasoverlay = null
-	var/obj/structure/emergency_lights/lights = null
+	LAZY_VAR(/obj/structure/emergency_lights, lights)
 
 	New()
 		..()
@@ -123,7 +123,7 @@
 			if (FR != src && FR.axis == VP.axis)
 				playsound(loc, 'sound/effects/lever.ogg',100, TRUE)
 				to_chat(usr, "You connect \the [src] to \the [VP.axis].")
-				axis = VP.axis
+				SET_LAZY(axis, VP.axis)
 				name = VP.axis.name
 				var/found = FALSE
 				for (var/obj/structure/vehicleparts/frame/F in axis.components)
@@ -139,7 +139,7 @@
 		var/obj/structure/engine/internal/E = VP
 		playsound(loc, 'sound/effects/lever.ogg',100, TRUE)
 		to_chat(usr, "You connect \the [VP] to \the [axis].")
-		axis.engine = VP
+		SET_LAZY_ON(axis, engine, VP)
 		VP.forceMove(loc)
 		VP.anchored = TRUE
 		E.icon = 'icons/obj/vehicles/vehicleparts.dmi'
@@ -152,12 +152,12 @@
 		VP.forceMove(loc)
 		VP.anchored = TRUE
 		var/obj/structure/bed/chair/drivers/VPP = VP
-		axis.wheel = VPP.wheel
-		axis.wheel.control = src
+		SET_LAZY_ON(axis, wheel, VPP.wheel)
+		SET_LAZY_ON(axis.wheel, control, src)
 		return
 	else if (istype(VP, /obj/structure/lamp/lamp_small/tank) && !VP.anchored)
 		var/obj/structure/lamp/lamp_small/tank/TL = VP
-		TL.connection = src
+		SET_LAZY_ON(TL, connection, src)
 		to_chat(usr, "You place \the [VP] in \the [axis].")
 
 /obj/structure/vehicleparts/frame/CheckExit(atom/movable/O as mob|obj, target as turf, exit_direction = null)
@@ -615,8 +615,8 @@
 		// The vehicle checks whether it is now cut in two (vehicle_wrecks.dm).
 		if (axis)
 			axis.frame_lost(src)
-		axis = null
-		mwheel = null
+		SET_LAZY(axis, null)
+		SET_LAZY(mwheel, null)
 		..()
 
 /obj/structure/vehicleparts/frame/forceMove(atom/destination, special_event, list/throw_hop_token = null)

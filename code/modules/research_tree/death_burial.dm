@@ -244,7 +244,7 @@
 		var/turf/T = locate(text2num(at[1]), text2num(at[2]), text2num(at[3]))
 		if (!T || !here || T.z != here.z || get_dist(T, here) > BURIAL_FEAST_RANGE)
 			continue
-		var/obj/structure/religious/grave/G = locate() in T
+		var/obj/structure/religious/grave/G = locate() in T // any storey: graves are only dug in the ground
 		if (!G || G.open || !G.burial_marked_over())
 			continue
 		R["level"] = 3

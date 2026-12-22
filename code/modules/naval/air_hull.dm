@@ -629,7 +629,7 @@ var/global/list/air_hull_crafts = list()
 
 /datum/craft/air
 	name = "airship"
-	var/tmp/obj/effect/air_hull_shadow/shadow
+	var/tmp/obj/effect/air_hull_shadow/shadow // owned
 	var/tmp/turf/shadow_anchor
 
 /datum/craft/air/New(datum/craft_body/new_body)
@@ -1203,8 +1203,12 @@ var/global/list/air_hull_crafts = list()
 
 /obj/structure/airship_bomb_hatch/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/aircraft_bomb))
-		if (length(bombs()) >= AIR_HULL_HATCH_BOMBS)
-			to_chat(user, SPAN_WARNING("The cradle is full."))
+		// The cradle has room for AIR_HULL_HATCH_BOMBS standard bombs.
+		var/room = AIR_HULL_HATCH_BOMBS * AIRCRAFT_RACK_WING
+		for (var/obj/item/weapon/aircraft_bomb/held in bombs())
+			room -= held.store_size
+		if (aircraft_store_size(W) > room)
+			to_chat(user, SPAN_WARNING("The cradle has no room for \the [W]."))
 			return
 		if (!user.unEquip(W))
 			return

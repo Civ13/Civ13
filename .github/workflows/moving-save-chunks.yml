@@ -88,6 +88,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
       - name: Offline source and resource-policy controls
         run: python3 -B -m unittest discover -s tests/movement_save_chunks -v
       - name: Debug recovery source and fixture contracts
@@ -208,6 +209,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
       - name: Verify reviewed fixture and offline controls
         env:
           REVIEWED_HEAD: ${{ inputs.reviewed_head }}
@@ -287,6 +289,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
       - name: Verify approved immutable head and offline source contracts
         env:
           REVIEWED_HEAD: ${{ inputs.reviewed_head }}
@@ -368,6 +371,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
       - name: Verify reviewed source, scope, disk and offline controls
         env:
           REVIEWED_HEAD: ${{ inputs.reviewed_head }}
@@ -444,6 +448,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
       - name: Verify reviewed fixture and offline controls
         env:
           REVIEWED_HEAD: ${{ inputs.reviewed_head }}
@@ -523,6 +528,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
       - name: Verify reviewed fixture and offline controls
         env:
           REVIEWED_HEAD: ${{ inputs.reviewed_head }}
@@ -615,6 +621,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
       - name: Prepare exact source manifest without native execution
         timeout-minutes: 2
         run: |

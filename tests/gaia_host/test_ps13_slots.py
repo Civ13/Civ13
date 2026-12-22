@@ -95,7 +95,7 @@ class Machine:
         folder.mkdir(parents=True)
         record = {'id': fortress_id, 'name': 'Hold ' + fortress_id, 'owner': owner, 'members': [owner, 'friendkey'],
                   'whitelist': ['allowedkey'], 'requests': {}, 'public': public,
-                  'site': {'seed': 4242, 'relief': 70, 'river': 'brook', 'magma': 'ignored'},
+                  'site': {'seed': 4242, 'relief': 70, 'river': 'brook', 'magma': 'kept'},
                   'state': state, 'slot': 0, 'queue_number': len(self.queue) + 1}
         (folder / 'fortress.json').write_text(json.dumps(record))
         if state == 'queued':
@@ -163,13 +163,39 @@ class Ps13SlotTests(unittest.TestCase):
         self.assertEqual(('a1b2c3d4', 1740, 4242), (config['fortress_id'], config['lobby_port'], config['seed']))
         self.assertEqual(['ownerkey', 'friendkey', 'allowedkey'], config['roster'])
         self.assertTrue(config['public'], 'a private fortress is public while the host allows none')
-        self.assertNotIn('magma', config, 'only site settings PS13 knows go to the slot')
+        self.assertEqual('kept', config['magma'], 'PS13 owns the format: site settings go through as they are')
         self.assertEqual(('a1b2c3d4', 'loading', '1741'), self.machine.reports[-1])
         self.assertEqual(['2'], self.machine.recommended, 'the lobby hears what fits in free memory')
         self.host('fort1').status = {'ready': True, 'clients': 2}
         self.serve()
         self.assertEqual(('a1b2c3d4', 'running', '1741'), self.machine.reports[-1])
         self.assertEqual(['start'], self.host('fort2').requests + self.host('fort1').requests)
+
+    def test_the_first_wagon_and_neighbours_reach_the_slot(self):
+        record = self.machine.add('a1b2c3d4')
+        record['site'].update(home={'name': 'The Iron Halls'}, neighbours=[{'name': 'Gorehold'}])
+        record.update(embark={'dwarves': [], 'supplies': {}}, banned={'badkey': '2026-12-21 10:00'}, ai_work=False, ai_rest=['friendkey'])
+        path = self.machine.store / 'a1b2c3d4' / 'fortress.json'
+        path.write_text(json.dumps(record))
+        self.serve()
+        config = json.loads((self.host('fort1').repo / 'cfg' / 'fortress.json').read_text())
+        self.assertEqual({'name': 'The Iron Halls'}, config['home'])
+        self.assertEqual([{'name': 'Gorehold'}], config['neighbours'])
+        self.assertEqual({'dwarves': [], 'supplies': {}}, config['embark'])
+        self.assertEqual((['badkey'], False, ['friendkey']), (config['banned'], config['ai_work'], config['ai_rest']))
+
+    def test_the_lobbys_own_slot_config_wins(self):
+        self.machine.add('a1b2c3d4')
+        written = {'fortress_id': 'a1b2c3d4', 'seed': 77, 'prices': {'The Iron Halls': {'food': 2}}, 'lobby_port': 1, 'public': False}
+        path = self.machine.store / 'a1b2c3d4' / 'slot.json'
+        path.write_text(json.dumps(written))
+        self.serve()
+        config = json.loads((self.host('fort1').repo / 'cfg' / 'fortress.json').read_text())
+        self.assertEqual((77, {'The Iron Halls': {'food': 2}}), (config['seed'], config['prices']))
+        self.assertEqual((1740, True), (config['lobby_port'], config['public']), 'the host still sets the port and who may come in')
+        self.assertEqual(['ownerkey', 'friendkey', 'allowedkey'], config['roster'])
+        path.write_text(json.dumps(dict(written, fortress_id='b1b2c3d4')))
+        self.assertIsNone(ps13_slots.read_slot_config(self.machine.store, 'a1b2c3d4'), 'a config for another fortress is refused')
 
     def test_private_fortresses_stay_private_when_the_host_allows_them(self):
         self.machine.allow_private = True

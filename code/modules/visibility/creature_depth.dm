@@ -51,6 +51,8 @@
 /mob/var/tmp/list/creature_depth_images = null
 /// TRUE while this mob is drawn only through depth images.
 /mob/var/tmp/creature_depth_hidden = FALSE
+/// TRUE while it is hidden if its clothes are not usually drawn in one piece with it: a view turned part way turns the piece, and clothes left out of it would lean.
+/mob/var/tmp/creature_depth_loose = FALSE
 /// This mob's real layer while it is hidden (its own layer is FLOAT_LAYER then).
 /mob/var/tmp/creature_depth_layer_kept = MOB_LAYER
 /// Mob = the image of it this client shows.
@@ -79,7 +81,11 @@
 
 /// Returns the layer A's depth image takes on a screen turned to d.
 /proc/creature_depth_layer(atom/A, d)
-	var/key = ((creature_depth_key(A, d) % CREATURE_DEPTH_WRAP) + CREATURE_DEPTH_WRAP) % CREATURE_DEPTH_WRAP
+	return creature_depth_layer_at(A, creature_depth_key(A, d))
+
+/// Returns the layer A's depth image takes for a depth of depth tiles down the screen, whole or not.
+/proc/creature_depth_layer_at(atom/A, depth)
+	var/key = ((depth %% CREATURE_DEPTH_WRAP) + CREATURE_DEPTH_WRAP) %% CREATURE_DEPTH_WRAP
 	return MOB_LAYER + (key - CREATURE_DEPTH_WRAP / 2) * CREATURE_DEPTH_STEP + (creature_depth_true_layer(A) - MOB_LAYER) * CREATURE_DEPTH_SUBLAYER
 
 /// Returns TRUE when M can be drawn through depth images.
@@ -100,15 +106,21 @@
 /client/proc/creature_depth_centre()
 	return eye ? get_turf(eye) : null
 
+/// Returns a new live picture of this hidden mob, for one player or for every player turned the same way.
+/mob/proc/creature_depth_picture()
+	var/image/I = image(null, src)
+	I.render_source = render_target
+	// An image on an atom inherits its colour, alpha and transform like an overlay, but the target already has them.
+	// The mob is kept in one piece (creature_depth_hide()), and the picture apart from it, or it would be drawn into its own source.
+	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_TOGETHER | KEEP_APART
+	return I
+
 /// Returns this mob's depth image for direction d, with its layer brought up to date.
 /mob/proc/creature_depth_image(d)
 	var/key = "[d]"
 	var/image/I = creature_depth_images ? creature_depth_images[key] : null
 	if (!I)
-		I = image(null, src)
-		I.render_source = render_target
-		// An image on an atom inherits its colour, alpha and transform like an overlay, but the target already has them.
-		I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_TOGETHER
+		I = creature_depth_picture()
 		LAZYSET(creature_depth_images, key, I)
 	if (I.plane != plane)
 		I.plane = plane
@@ -126,6 +138,8 @@
 		return
 	creature_depth_hidden = TRUE
 	render_target = "*creature-\ref[src]"
+	creature_depth_loose = !(appearance_flags & KEEP_TOGETHER)
+	appearance_flags |= KEEP_TOGETHER
 
 /// Sets this mob's layer, keeping it aside while the mob is drawn through depth images. Use it for layers set every tick, so overlays don't come apart until the next pass.
 /mob/proc/creature_depth_set_layer(value)
@@ -147,6 +161,8 @@
 	if (creature_depth_hidden)
 		creature_depth_hidden = FALSE
 		render_target = null
+		if (creature_depth_loose)
+			appearance_flags &= ~KEEP_TOGETHER
 		if (layer == FLOAT_LAYER)
 			layer = creature_depth_layer_kept
 
@@ -178,7 +194,7 @@
 	var/list/want = list()
 	for (var/mob/living/L in range(creature_depth_radius(), centre))
 		if (L.creature_depth_hidden && !(blanked && blanked[L]))
-			want[L] = L.creature_depth_image(d)
+			want[L] = free_view ? free_view.creature_picture(L) : L.creature_depth_image(d)
 	if (creature_depth_shown)
 		for (var/mob/M in creature_depth_shown)
 			if (want[M] != creature_depth_shown[M])
@@ -186,14 +202,25 @@
 	for (var/mob/M in want)
 		if (!creature_depth_shown || creature_depth_shown[M] != want[M])
 			images += want[M]
+	if (free_view)
+		for (var/mob/M in free_view.creatures)
+			if (!want[M])
+				free_view.creatures -= M
 	creature_depth_shown = want.len ? want : null
 
+var/global/list/creature_depth_hidden_list = null // lazy: mob = TRUE for every creature drawn only through depth images now
+
+/// Returns the list of creatures drawn only through depth images now.
+/proc/creature_depth_hidden_mobs()
+	LAZYINITLIST(creature_depth_hidden_list)
+	return creature_depth_hidden_list
+
 /// One pass for the whole world: hides the creatures near players whose map is turned, shows the rest, and brings every nearby player's images up to date. Called by /process/creature_depth.
-/proc/creature_depth_update(list/hidden)
+/proc/creature_depth_update(list/hidden = creature_depth_hidden_mobs())
 	// Creatures near a turned player.
 	var/list/near = list()
 	for (var/client/C in clients)
-		if (C.dir == NORTH || !C.mob)
+		if (!C.view_turned() || !C.mob)
 			continue
 		var/turf/centre = C.creature_depth_centre()
 		if (!centre)
@@ -214,7 +241,7 @@
 	for (var/client/C in clients)
 		if (!hidden.len)
 			C.creature_depth_clear()
-		else if (C.dir != NORTH || C.creature_depth_shown || C.creature_depth_sees_any(hidden))
+		else if (C.view_turned() || C.creature_depth_shown || C.creature_depth_sees_any(hidden))
 			C.creature_depth_refresh()
 
 /// Returns TRUE when a hidden creature is within this client's reach.

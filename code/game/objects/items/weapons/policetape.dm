@@ -110,7 +110,7 @@ var/list/image/hazard_overlays
 				if(T && T.density)
 					possible_dirs += dir
 				else
-					for(var/obj/structure/window/W in T)
+					for(var/obj/structure/window/W in storey_contents(T, src))
 						if(W.is_fulltile() || W.dir == reverse_dir[dir])
 							possible_dirs += dir
 			if(!possible_dirs)
@@ -170,14 +170,14 @@ var/list/image/hazard_overlays
 				var/turf/T = get_step(start, reverse_dir[orientation])
 				if(T && !T.density)
 					tape_dir = orientation
-					for(var/obj/structure/window/W in T)
+					for(var/obj/structure/window/W in storey_contents(T, src))
 						if(W.is_fulltile() || W.dir == orientation)
 							tape_dir = dir
 			else if(cur == end)
 				var/turf/T = get_step(end, orientation)
 				if(T && !T.density)
 					tape_dir = reverse_dir[orientation]
-					for(var/obj/structure/window/W in T)
+					for(var/obj/structure/window/W in storey_contents(T, src))
 						if(W.is_fulltile() || W.dir == reverse_dir[orientation])
 							tape_dir = dir
 			for(var/obj/item/tape/T in storey_contents(cur, src))

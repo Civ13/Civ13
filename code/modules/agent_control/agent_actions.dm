@@ -105,7 +105,7 @@
 	for (var/turf/T in block(locate(max(1, center.x - radius), max(1, center.y - radius), center.z), locate(min(world.maxx, center.x + radius), min(world.maxy, center.y + radius), center.z)))
 		var/list/row = list("x" = T.x, "y" = T.y, "type" = "[T.type]", "name" = T.name, "density" = T.density)
 		var/list/things = list()
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: what stands on a storey is invisible from here and left out
 			if (M.invisibility > 0 || ++count > 256)
 				continue
 			things += list(list("ref" = agent_ref(M), "type" = "[M.type]", "name" = M.name, "density" = M.density))

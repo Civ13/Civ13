@@ -20,7 +20,7 @@
 #define SPIRIT_MOVE_DELAY 1.5
 
 /mob/observer/ghost
-	var/tmp/obj/screen/spirit_sight/spirit_sight = null
+	var/tmp/obj/screen/spirit_sight/spirit_sight = null // owned
 
 /obj/screen/spirit_sight
 	name = ""
@@ -127,7 +127,7 @@
 		return TRUE
 	if (T.density)
 		return TRUE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: nothing up on a storey is opaque
 		if (O.density && O.opacity && O.anchored)
 			return TRUE
 	return FALSE

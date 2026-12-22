@@ -13,6 +13,8 @@
 	var/ticon = normal_icon
 	if (!axis)
 		dir = 1
+	// A car drawn as one body (vehicle_body_art.dm).
+	var/list/body = body_look()
 	if (axis && mwheel)
 		if (broken)
 			icon = broken_icon
@@ -76,12 +78,18 @@
 				if (WEST)
 					if (axis.corners[2] == src || axis.corners[4] == src) // Show near-side (Left) wheels
 						movemento.pixel_x = 0
-						movemento.pixel_y = -22
+						movemento.pixel_y = body ? body_wheel_drop() : -22
 				if (EAST)
 					if (axis.corners[1] == src || axis.corners[3] == src) // Show near-side (Right) wheels
 						movemento.pixel_x = 0
-						movemento.pixel_y = -22
-			overlays += movemento
+						movemento.pixel_y = body ? body_wheel_drop() : -22
+			// From the side, the wheels on the far side are out of sight behind the body.
+			if (!body || movemento.pixel_x || movemento.pixel_y)
+				overlays += movemento
+	body_floor(body ? body[3] : null)
+	if (body)
+		draw_body(body)
+		return
 	if (!noroof && axis)
 		roof = image(icon=icon, loc=src, icon_state="roof_steel[rand(1,4)]", layer=10)
 		roof.overlays.Cut()
@@ -422,16 +430,7 @@
 				overlays += tmpimg1
 	if (hasoverlay)
 		overlays += image(icon=ticon, icon_state=hasoverlay, layer=11, dir=OPPOSITE_DIR(src.dir))
-	if (lights && !noroof)
-		var/image/IMG = image(icon=ticon, icon_state="[lights.atype]_lights[lights.on ? "_on" : ""]", layer=11.1, dir=src.dir)
-		if (!lights.centered)
-			IMG.pixel_x = lights.pixel_x
-			IMG.pixel_y = lights.pixel_y
-		IMG.color = "#FFFFFF"
-		var/matrix/M = matrix()
-		M.Scale(1.5)
-		IMG.transform = M
-		roof.overlays += IMG
+	add_roof_lights()
 	if (axis)
 		var/image/overtracks = null
 		for (var/image/II in overlays)
@@ -441,3 +440,17 @@
 				overtracks.color = ""
 		if (overtracks)
 			overlays += overtracks
+
+/// Draws the emergency lights on the roof of this frame.
+/obj/structure/vehicleparts/frame/proc/add_roof_lights()
+	if (!lights || noroof)
+		return
+	var/image/IMG = image(icon=normal_icon, icon_state="[lights.atype]_lights[lights.on ? "_on" : ""]", layer=11.1, dir=src.dir)
+	if (!lights.centered)
+		IMG.pixel_x = lights.pixel_x
+		IMG.pixel_y = lights.pixel_y
+	IMG.color = "#FFFFFF"
+	var/matrix/M = matrix()
+	M.Scale(1.5)
+	IMG.transform = M
+	roof.overlays += IMG

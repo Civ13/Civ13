@@ -251,9 +251,9 @@ var/global/list/train_raid_loot_pads = list()
 	for (var/area/A in world)
 		if (!istype(A, /area/train_raid/hauler) && !istype(A, /area/train_raid/station)) continue
 		for (var/turf/T in A)
-			for (var/mob/living/human/H in T)
+			for (var/mob/living/human/H in T) // any storey: everyone aboard is lost, on every storey
 				if (H.stat != DEAD) lost += H
-			for (var/obj/item/I in T)
+			for (var/obj/item/I in T) // any storey: everything aboard is lost, on every storey
 				qdel(I)
 	for (var/mob/living/human/H in lost)
 		to_chat(H, SPAN_DANGER("You were still on the Hauler when the line collapsed."))
@@ -564,7 +564,7 @@ var/global/list/train_raid_loot_pads = list()
 	for (var/area/A in world)
 		if (!aboard(A)) continue
 		for (var/turf/T in A)
-			for (var/atom/movable/AM in T)
+			for (var/atom/movable/AM in T) // any storey: everything aboard counts, on every storey
 				if (istype(AM, /obj/item) || istype(AM, /obj/structure/closet) || ishuman(AM))
 					total += mode.value_of(AM)
 	return total

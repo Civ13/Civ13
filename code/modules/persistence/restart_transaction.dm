@@ -241,11 +241,7 @@ var/global/list/persistence_freeze_notified = list()
 	message_admins("World restart transaction: [message]")
 
 /datum/persistence_restart_transaction/proc/supported()
-#ifdef OPENDREAM
-	return FALSE
-#else
 	return map && map.uses_durable_metadata() && ticker
-#endif
 
 /datum/persistence_restart_transaction/proc/save_generation()
 	return ticker.savemap(src)
@@ -299,6 +295,7 @@ var/global/list/persistence_freeze_notified = list()
 	// Startup ownership is admitted explicitly; never clear another operation.
 	var/game_ready_hook = text2path("/proc/game_ready_startup_event")
 	var/datum/startup_ready = game_ready_hook ? call(game_ready_hook)("restart_ticket", src) : null
+	shared_records.refresh() // saved bodies ask whose they are (discord_adoption.dm)
 	return ticker.loadmap(src, expected_intent, startup_ready)
 
 /datum/persistence_restart_transaction/proc/request_restart()

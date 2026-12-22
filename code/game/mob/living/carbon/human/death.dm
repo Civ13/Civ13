@@ -301,13 +301,13 @@
 										SW.cmp = comp_to_warrant
 										SW.spawntimer = 18000
 										var/obj/item/weapon/paper/police/warrant/AW = new /obj/item/weapon/paper/police/warrant(PAR.loc)
-										AW.tgt_mob = Huser
+										SET_LAZY_ON(AW, tgt_mob, Huser)
 										AW.tgt = Huser.real_name
 										AW.tgtcmp = Huser.civilization
 										AW.reason = "Murder of a Law Enforcement Officer"
 										AW.spawntimer = 12000
 									var/obj/item/weapon/paper/police/warrant/AW2 = new /obj/item/weapon/paper/police/warrant(null)
-									AW2.tgt_mob = Huser
+									SET_LAZY_ON(AW2, tgt_mob, Huser)
 									AW2.tgt = Huser.real_name
 									AW2.tgtcmp = Huser.civilization
 									AW2.reason = "Murder of a Law Enforcement Officer"
@@ -346,13 +346,13 @@
 										var/obj/item/weapon/paper_bin/police/PAR = first_police_paper_bin()
 										if (PAR)
 											var/obj/item/weapon/paper/police/warrant/AW = new /obj/item/weapon/paper/police/warrant(PAR.loc)
-											AW.tgt_mob = Huser
+											SET_LAZY_ON(AW, tgt_mob, Huser)
 											AW.tgt = Huser.real_name
 											AW.tgtcmp = Huser.civilization
 											AW.reason = reason
 											AW.spawntimer = 12000
 										var/obj/item/weapon/paper/police/warrant/AW2 = new /obj/item/weapon/paper/police/warrant(null)
-										AW2.tgt_mob = Huser
+										SET_LAZY_ON(AW2, tgt_mob, Huser)
 										AW2.tgt = Huser.real_name
 										AW2.tgtcmp = Huser.civilization
 										AW2.reason = reason
@@ -518,6 +518,9 @@
 					client.next_normal_respawn = world.realtime + normal_respawn_delay
 					if (map.gamemode != "Hardcore")
 						to_chat(client, RESPAWN_MESSAGE)
+	else if (discord_play_session(src) && processes.client) // the same wait for a player on the page inside Discord
+		processes.client.logged_next_normal_respawns[owner_key_account(persistence_owner_ckey)] = world.realtime + normal_respawn_delay
+	if (client)
 		spirit_bind(src) // spirit_wait.dm: persistent worlds only
 
 

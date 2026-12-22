@@ -25,7 +25,7 @@ var/global/list/npc_appearance_cache = list()
 	var/last_fire = 0
 	var/casingtype = null
 	var/projectiletype = null
-	var/obj/item/weapon/gun/projectile/gun = null
+	var/obj/item/weapon/gun/projectile/gun = null // carried
 	var/grenades = 0 //number of grenades
 	var/grenade_type = /obj/item/weapon/grenade
 
@@ -197,6 +197,7 @@ var/global/list/npc_appearance_cache = list()
 		new weapon (src.loc)
 	if(gun)
 		gun.forceMove(src.loc)
+		gun = null
 	if (corpse)
 		qdel(src)
 	return
@@ -553,7 +554,7 @@ var/global/list/npc_appearance_cache = list()
 			return
 			
 		if(dist <= 3)
-			walk_away_od(src, target_mob, 5, 7)
+			walk_away(src, target_mob, 5, 7)
 		else
 			if (!istype(loc, /turf/floor/trench))
 				do_movement(target_mob)
@@ -626,7 +627,7 @@ var/global/list/npc_appearance_cache = list()
 
 	for(var/obj/item/weapon/grenade/G in view(2,src))
 		if (G.active)
-			walk_away_od(src, G, 5, 7)
+			walk_away(src, G, 5, 7)
 			spawn(20)
 				walk(src,0)
 				do_movement(loc)
@@ -837,7 +838,7 @@ var/global/list/npc_appearance_cache = list()
 
 /mob/living/simple_animal/hostile/human/proc/retreat()
 	if (target_mob)
-		walk_away_od(src,target_mob.loc,10,5)
+		walk_away(src,target_mob.loc,10,5)
 		target_mob = null
 		spawn(80)
 			walk(src,0)
@@ -853,7 +854,7 @@ var/global/list/npc_appearance_cache = list()
 				EN = PEN
 				break
 		if (EN)
-			walk_away_od(src,EN,10,5)
+			walk_away(src,EN,10,5)
 		spawn(40)
 			target_mob = null
 		spawn(45)

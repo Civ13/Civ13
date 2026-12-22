@@ -44,7 +44,7 @@
 	var/list/connections = list()
 	var/list/turflist = list()
 	var/list/junction_pairs = list()
-	var/obj/structure/vehicleparts/frame/wiring_frame
+	LAZY_VAR(/obj/structure/vehicleparts/frame, wiring_frame)
 	var/tilepos = "over"
 	flags = CONDUCT
 
@@ -78,7 +78,7 @@
 			return
 	user.drop_from_inventory(src)
 	anchored = TRUE
-	wiring_frame = mount
+	SET_LAZY(wiring_frame, mount)
 	connect_cables()
 	to_chat(user, "You connect the cables on this tile.")
 	return
@@ -177,7 +177,7 @@
 	if (. && loc != previous)
 		disconnect_cables()
 		anchored = FALSE
-		wiring_frame = null
+		SET_LAZY(wiring_frame, null)
 /obj/item/connector/forceMove(atom/destination, special_event)
 	var/atom/previous = loc
 	. = ..()
@@ -185,7 +185,7 @@
 	if (. && loc != previous && !craft_carrying())
 		disconnect_cables()
 		anchored = FALSE
-		wiring_frame = null
+		SET_LAZY(wiring_frame, null)
 /obj/item/connector/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (is_tool(W, TOOL_WRENCH))
 		var/mob/living/human/H = user
@@ -198,11 +198,11 @@
 					return
 		toggle_anchor(user)
 		if (anchored)
-			wiring_frame = mount
+			SET_LAZY(wiring_frame, mount)
 			connect_cables()
 		else
 			disconnect_cables()
-			wiring_frame = null
+			SET_LAZY(wiring_frame, null)
 		return
 
 ///////////////////////////////////
@@ -283,7 +283,7 @@
 	var/obj/structure/cable/C = new cable_type(T)
 	if (lay_storey && C.storey_fitting != lay_storey)
 		C.storey_fitting_put(lay_storey)
-	C.wiring_frame = mount
+	SET_LAZY_ON(C, wiring_frame, mount)
 	C.color = color
 	C.cable_color = cable_color
 	amount -= 1

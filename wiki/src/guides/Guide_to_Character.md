@@ -253,7 +253,7 @@ Click the icon to switch or use the N hotkey in the hotkeys mode.
 
 **Kick** - when the enemy thinks handcuffing you is enough.
 
-**Jump** - when the enemy thinks you are cornered (maximum jumping distance is 2 tiles).
+**Jump** - when the enemy thinks you are cornered (maximum jumping distance is 2 tiles). You jump toward the tile you middle-click.
 
 These are tied to the middle mouse button. Could be switched with the U hotkey in the hotkeys mode.
 

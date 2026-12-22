@@ -366,6 +366,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 /obj/structure/vehicleparts/axis/proc/engine_pull_power(obj/structure/engine/E = engine)
 	return E ? E.vehicle_pull_power() : 0
 
+/// Says why the engine stalls under too much weight.
+/obj/structure/vehicleparts/axis/proc/engine_overload_message(text)
+	visible_message(SPAN_WARNING(text))
+
 /// Returns TRUE when the engine exists, has fuel and can pull the vehicle's weight.
 /obj/structure/vehicleparts/axis/proc/check_engine()
 	if (!engine)
@@ -376,7 +380,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	var/weight = get_weight()
 	var/overload = engine_load_refusal(weight, engine_pull_power())
 	if (overload)
-		visible_message(SPAN_WARNING(overload))
+		engine_overload_message(overload)
 		return FALSE
 	else
 		if (engine && engine.fueltank && engine.fueltank.reagents && engine.fueltank.reagents.total_volume <= 0)
@@ -591,7 +595,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	var/turf/here = get_turf(src)
 	var/list/aboard = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		if (!F || F.axis != src || !here || F.z != here.z || get_dist(F, here) > 7)
+		if (!F || F.axis != src || !here || F.z != here.z || get_dist(F, here) >= VEHICLE_MAX_TURNING_SQUARE)
 			components -= F
 			continue
 		var/turf/T = get_turf(F)
@@ -641,7 +645,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		if (!persistence_movement_allowed(src, VP)) return FALSE
 		playsound(loc, 'sound/effects/lever.ogg',100, TRUE)
 		to_chat(usr, "You connect \the [src] to \the [VP].")
-		VP.axis = src
+		SET_LAZY_ON(VP, axis, src)
 		VP.anchored = TRUE
 		components += VP
 		VP.name = "[name] axis"
@@ -774,9 +778,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	for(var/obj/structure/vehicleparts/frame/FM in components)
 		for(var/obj/structure/vehicleparts/movement/MV in wheels)
 			if (!MV.axis && MV.x == FM.x && MV.y == FM.y && MV.z == FM.z)
-				MV.axis = src
-				MV.connected = FM
-				FM.mwheel = MV
+				SET_LAZY_ON(MV, axis, src)
+				SET_LAZY_ON(MV, connected, FM)
+				SET_LAZY_ON(FM, mwheel, MV)
 	
 	for(var/obj/structure/vehicleparts/movement/MV in wheels)
 		//Front-Right, Front-Left, Back-Right,Back-Left; FR, FL, BR, BL
@@ -997,6 +1001,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	for (var/turf/T in turn_turfs)
 		T.vehicle_transforming = src
 	var/list/wiring_carry = craft_rigid_begin(was_at)
+	// The views aboard turn once she has (naval/sea_view.dm).
+	var/views_held = camera_align_hold()
 	try
 		for (var/obj/item/weapon/reagent_containers/glass/barrel/B in turn_barrels)
 			if (B.loc != turn_barrels[B])
@@ -1080,6 +1086,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		craft_glide_holder = was_glide_holder
 		release_transform_tiles(turn_turfs)
 		craft_rigid_settle(wiring_carry)
+		if (views_held)
+			camera_align_release()
 		throw e
 	craft_glide_holder = was_glide_holder
 	release_transform_tiles(turn_turfs)
@@ -1089,6 +1097,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	// Crew cameras turn with her (naval/sea_view.dm).
 	for (var/mob/living/rider in transporting)
 		camera_align_update(rider)
+	if (views_held)
+		camera_align_release()
 	// A hard turn at speed can fling riders off the outside of the turn.
 	if (currentspeed >= 3)
 		deck_jolt((currentspeed - 2) * 35, turn(olddir, tdir == "left" ? -90 : 90), "The turn flings you off!")
@@ -1107,10 +1117,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
-	var/obj/structure/vehicleparts/axis/link = null
+	LAZY_VAR(/obj/structure/vehicleparts/axis, link)
 	get_saved_vars()
 		. = ..()
-		. |= "link"
+		. |= "link_ref"
 
 	New()
 		..()

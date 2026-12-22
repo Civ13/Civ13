@@ -79,6 +79,9 @@
 // blind_message (optional) is what blind people will hear e.g. "You hear something!"
 
 /mob/visible_message(var/message, var/self_message, var/blind_message)
+	if (ishuman(src))
+		var/mob/living/human/worker = src
+		worker.limb_work_said(message) // limb_work.dm
 	var/list/see = get_mobs_or_objects_in_view(7,src,TRUE,FALSE) | viewers(7,src)
 	// People named in the line are shown by the name each viewer knows (recognition.dm).
 	var/list/subjects = recognition_subjects(message, see)
@@ -649,8 +652,8 @@
 	set category = "IC"
 
 	if (pulling)
-		pulling.pulledby = null
-		pulling = null
+		SET_LAZY_ON(pulling, pulledby, null)
+		SET_LAZY(pulling, null)
 		/*if (pullin)
 			pullin.icon_state = "pull0"*/
 
@@ -713,8 +716,8 @@
 		if (pulling_old == AM)
 			return
 
-	pulling = AM
-	AM.pulledby = src
+	SET_LAZY(pulling, AM)
+	SET_LAZY_ON(AM, pulledby, src)
 
 	/*if (pullin)
 		pullin.icon_state = "pull1"*/

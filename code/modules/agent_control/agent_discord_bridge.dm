@@ -18,11 +18,17 @@
 			accounts |= key
 	return accounts
 
+/// Returns the accounts whose characters Discord user id may use: the ckeys verified to it, else its own account key.
+/// A character made before the accounts were linked waits until it has a slot (discord_adoption.dm).
+/proc/agent_discord_player_accounts(id)
+	var/list/accounts = agent_discord_accounts(id)
+	return length(accounts) > 1 ? accounts - "d:[id]" : accounts
+
 /// Returns slot -> human for the living characters of Discord user id in this land.
 /proc/agent_discord_characters(id)
 	var/list/found = list()
 	var/list/owners = list()
-	for (var/account in agent_discord_accounts(id))
+	for (var/account in agent_discord_player_accounts(id))
 		for (var/slot in 1 to character_slots_max)
 			var/owner = owner_key_for(account, slot)
 			if (owner)

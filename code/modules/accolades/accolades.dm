@@ -76,6 +76,10 @@
 			"teacher" = list("Teacher", 20, "Community", "3 other players learn a subject from a chapter you wrote."),
 			"magistrate" = list("Magistrate", 20, "Community", "Judge 5 different players at your faction's court."),
 			"devoted" = list("Devoted", 20, "Community", "Offer yourself at an altar of your faith."))
+	// Only where old treasure maps can be found (persistence/ruin_maps.dm).
+	if(ruins_enabled() && !catalog["treasure_hunter"])
+		catalog["treasure_hunter"] = list("Treasure Hunter", 15, "Travel", "Dig at the X of an old treasure map and open the way down.")
+		catalog["antiquary"] = list("Antiquary", 20, "Knowledge", "Record 5 different things in one buried place.")
 	return catalog
 
 /// Returns the display name of accolade id, or null.
@@ -94,8 +98,7 @@
 // Discord account key. Guests and host agents never earn.
 /// Returns the base account key that accolades are recorded under for account, or null for guests and agents.
 /proc/accolade_account_ckey(account)
-	if(owner_key_slot(account) > 1) // another character slot of the same person
-		account = owner_key_account(account)
+	account = owner_key_account(account) // the person, whichever slot this is
 	if(!istext(account) || !length(account) || is_agent_account(account))
 		return null
 	if(is_account_key(account))

@@ -187,10 +187,6 @@ helpers. After merge, other coverage becomes opt-in on subsequent PRs.
 Adding a helper alongside new coverage selects its
 suite too; this is file-based selection, not a claim about a PR's intent.
 
-The explicitly registered `scripts/opendream/bounded_build/test_guard.py` and
-`test_windows.py` also select their injected adapter suite when introduced.
-These offline tests do not exercise native Windows containment or launch builds.
-
 When introducing a new suite, add a guarded step/job using the reusable
 `ci-selection.yml` output. Example for a game suite:
 
@@ -207,6 +203,25 @@ New standalone workflows must expose `workflow_dispatch` and use the same
 introduced-test guard on their test job. The detector does not execute arbitrary
 new tests: a reviewed workflow step must register the suite runner. Grouped
 runners execute the registered group when one member introduces coverage.
+
+## Submodules
+
+`core/` holds the game-neutral framework (valzargaming/civ13-core) as a Git
+submodule once `.gitmodules` names it. Every job that compiles the game, lints
+it or runs tests that read its source checks out with `submodules: true` and
+`persist-credentials: false`. Jobs that hold a write token (`push`, `publish`)
+or start from `workflow_run` or a comment never fetch it: a pull request can
+change the address in `.gitmodules`.
+
+A changed pointer appears as the path `core`. It and `.gitmodules` compile the
+game, select every offline suite, run the native runner sweep and the raw
+reference and storey lookup checks, and cannot be waived with `skip-ci:`.
+
+`git archive` and `git worktree add` leave a submodule's folder empty. Copy
+committed source with `export_commit` from `scripts/source_export.py`, and list
+the compiled files with `included_files` from `scripts/dme_sources.py`, which
+follows a nested `.dme`. An empty folder is refused with the command that fills
+it: `git submodule update --init`.
 
 ## Reviewed offline baseline
 

@@ -32,7 +32,7 @@
 		//now connect all the frames
 		for (var/obj/structure/vehicleparts/frame/A in rangeto)
 			if (!A.axis)
-				A.axis = central.axis
+				SET_LAZY_ON(A, axis, central.axis)
 				var/found = FALSE
 				for (var/obj/structure/vehicleparts/frame/F in central.axis.components)
 					if (F == src)
@@ -46,7 +46,7 @@
 					A.doorcode = central.axis.doorcode
 		for (var/obj/structure/vehicleparts/frame/AA in loc)
 			if (!AA.axis)
-				AA.axis = central.axis
+				SET_LAZY_ON(AA, axis, central.axis)
 				var/found = FALSE
 				for (var/obj/structure/vehicleparts/frame/F in central.axis.components)
 					if (F == src)
@@ -64,7 +64,7 @@
 			if (!done2)
 				for (var/obj/structure/vehicleparts/frame/F in E.loc)
 					if (!done2)
-						central.axis.engine = E
+						SET_LAZY_ON(central.axis, engine, E)
 						E.anchored = TRUE
 						if (istype(E, /obj/structure/engine/internal))
 							if (istype(central.axis,/obj/structure/vehicleparts/axis/car))
@@ -93,7 +93,7 @@
 			if (!done3)
 				if (istype(central.axis,/obj/structure/vehicleparts/axis/car))
 					E.icon_state = "fueltank_incar"
-				central.axis.engine.fueltank = E
+				SET_LAZY_ON(central.axis.engine, fueltank, E)
 				E.anchored = TRUE
 				done3 = TRUE
 //		if (!done3)
@@ -107,9 +107,9 @@
 					if (!done4)
 						D.anchored = TRUE
 						D.dir = central.axis.dir
-						D.axis = central.axis
-						central.axis.wheel = D.wheel
-						central.axis.wheel.control = F
+						SET_LAZY_ON(D, axis, central.axis)
+						SET_LAZY_ON(central.axis, wheel, D.wheel)
+						SET_LAZY_ON(central.axis.wheel, control, F)
 						done4 = TRUE
 		for (var/obj/structure/vehicleparts/shipwheel/D in rangeto)
 			if (!done4)
@@ -117,7 +117,7 @@
 					if (!done4)
 						D.anchored = TRUE
 						D.dir = central.axis.dir
-						D.ship = central.axis
+						SET_LAZY_ON(D, ship, central.axis)
 						done4 = TRUE
 //		if (!done4)
 //			world.log << "<b>Driver's Seat error! ([x],[y])</b>"
@@ -138,7 +138,7 @@
 						doneps = TRUE
 				if (!doneps)
 					var/obj/effect/pseudovehicle/PV = new/obj/effect/pseudovehicle(T)
-					PV.link = central.axis
+					SET_LAZY_ON(PV, link, central.axis)
 					PV.dir = central.axis.dir
 					central.axis.components += PV
 		if (isemptylist(central.axis.matrix))
@@ -150,7 +150,7 @@
 					M.MouseDrop(F)
 		for (var/obj/structure/lamp/lamp_small/tank/TL in rangeto)
 			for (var/obj/structure/vehicleparts/frame/F in TL.loc)
-				TL.connection = central.axis.engine
+				SET_LAZY_ON(TL, connection, central.axis.engine)
 		for (var/obj/structure/vehicleparts/VP in range(3,src))
 			VP.dir = central.axis.dir
 			VP.update_icon()
@@ -159,7 +159,7 @@
 			central.axis.new_number()
 		for (var/obj/structure/vehicleparts/license_plate/LP in rangeto)
 			if (!LP.axis || LP.axis != src)
-				LP.axis = central.axis
+				SET_LAZY_ON(LP, axis, central.axis)
 				LP.reg_number = central.axis.reg_number
 				LP.name = "[LP.reg_number]"
 				LP.desc = "A vehicle registration plate reading <b>[LP.reg_number]</b>."

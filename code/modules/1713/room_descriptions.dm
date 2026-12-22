@@ -622,6 +622,7 @@ var/global/list/region_look_around_cache = null
 /// Shows the description of a room this human just walked into, once per visit.
 /mob/living/human/proc/room_description_step()
 	place_landmark_step() // place_landmarks.dm
+	faction_town_step() // faction_towns.dm
 	if (!room_description_index || !ckey || !client)
 		return
 	var/last = room_description_last_seen ? room_description_last_seen[ckey] : null
@@ -782,6 +783,9 @@ var/global/datum/topic_state/room_view/room_view_state = new
 		if (!found)
 			selected_detail = null
 	var/list/sections = room_view_sections(tiles, markers, refusal)
+	var/list/towns = editing ? null : faction_town_here_section(viewer) // faction_towns.dm
+	if (towns)
+		sections += list(towns)
 	open_tgui(user, ui_key, "panel.tmpl", room_view_title(markers), 460, editing ? 560 : 380, list("sections" = sections), ui, force_open, room_view_state, TRUE)
 
 /datum/room_view/ui_act(action, list/params, mob/user, datum/nanoui/ui)

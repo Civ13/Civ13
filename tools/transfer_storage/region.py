@@ -50,6 +50,7 @@ TENTATIVE, CONFIRMED, JOURNALED = 'tentative', 'confirmed', 'journaled'
 
 ACCOUNT_OPS = ('claim', 'arrive', 'depart', 'release', 'colony', 'colony_used', 'start')
 HOME_STATUS_MAX_AGE = 30  # seconds since this process applied a coordinator snapshot
+_DISCORD_ACCOUNT = re.compile(r'(?:@[234])?d:[1-9][0-9]{16,19}')
 _MANAGED_DEATH_OWNER = re.compile(r'(?:@[234])?managed@[a-z0-9]{1,24}')
 _MANAGED_DEATH_ID = re.compile(r'[0-9a-f]{32}')
 _MANAGED_DEATH_GENERATION = re.compile(r'round-v[12]:[0-9a-f]{32}')
@@ -85,8 +86,6 @@ MAX_MINE_REQUESTS = 100
 MAX_MINES = 500  # mines one land's snapshot lists
 MINE_RESULT_SECONDS = 24 * 3600
 MINE_FLAVORS = ('pit', 'deep', 'drift')
-# Buried Ruins (docs/treasure-maps/README.md) ask for a slot the same way, with the epoch of their map.
-RUIN_FLAVORS = ('ruin_survey', 'ruin_expedition', 'ruin_deep')
 _MINE_ID = re.compile(r'^mine-[1-9][0-9]{0,6}$')
 _MAP_ID = re.compile(r'^[A-Z][A-Z0-9_]{0,63}$')
 FACTION_NAME_MAX = 64
@@ -108,7 +107,10 @@ def colony_valid(c):
 
 def account_key_valid(ckey):
     """A BYOND ckey: lowercase letters, digits and @, 1 to 32 characters. A character
-    slot key is "@<slot><ckey>" (docs/character-slots.md), so it may run two longer."""
+    slot key is "@<slot><ckey>" (docs/character-slots.md), so it may run two longer.
+    Someone without a ckey is "d:<Discord ID>" (docs/accounts/discord-accounts.md)."""
+    if isinstance(ckey, str) and _DISCORD_ACCOUNT.fullmatch(ckey):
+        return True
     limit = 34 if isinstance(ckey, str) and ckey.startswith('@') else 32
     return isinstance(ckey, str) and 0 < len(ckey) <= limit and all(c.isdigit() or ('a' <= c <= 'z') or c == '@' for c in ckey)
 
@@ -129,8 +131,8 @@ def mine_request_valid(request):
     op = request.get('op')
     if op == 'dig':
         head = request.get('head')
-        if set(request) - {'op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent', 'epoch'} \
-                or request.get('flavor') not in MINE_FLAVORS + RUIN_FLAVORS or type(head) is not dict \
+        if set(request) - {'op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent'} \
+                or request.get('flavor') not in MINE_FLAVORS or type(head) is not dict \
                 or set(head) not in ({'depth', 'x', 'y'}, {'depth', 'x', 'y', 'storey'}) \
                 or not all(type(head[k]) is int and 0 <= head[k] <= 4096 for k in ('depth', 'x', 'y')):
             return False
@@ -138,11 +140,6 @@ def mine_request_valid(request):
                                 or request['flavor'] != 'deep' or head['depth'] != 4):
             return False
         if type(request.get('top_depth')) is not int or not 1 <= request['top_depth'] <= 8:
-            return False
-        if request['flavor'] in RUIN_FLAVORS:
-            if type(request.get('epoch')) is not int or not 0 <= request['epoch'] <= 9:
-                return False
-        elif 'epoch' in request:
             return False
         if request['flavor'] == 'drift':
             return mine_id_valid(request.get('parent')) and request.get('origin_map') is None

@@ -146,7 +146,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 			if (!weather_storm_count)
 				continue
 			var/x = col * 16 + 8
-			if (weather_storm_strength(x, y) >= WEATHER_BAND_LIGHT && temp[i] <= 0 && weather_centres_temperature_at(x, y) >= 1)
+			if (temp[i] <= 0 && weather_centres_temperature_at(x, y) >= 1 && weather_storm_strength(x, y) >= WEATHER_BAND_LIGHT)
 				glaze_until[i] = world.time + WEATHER_GLAZE_TIME
 
 // Share of a storm's rain that reaches x, y: more on windward slopes, less

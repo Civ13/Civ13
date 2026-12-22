@@ -309,7 +309,7 @@
 				MAP_BATTLEROYALE_IMPERIAL = 0,
 				MAP_BATTLEROYALE_WILDWEST = 0,
 				MAP_BATTLEROYALE_MODERN = 0,
-//					MAP_HUNGERGAMES = 0,
+				MAP_HUNGERGAMES = 4,
 			)
 		if ("MilSim (BETA TESTING)")
 //			MilSim 2014 to 2023 - TDM
@@ -324,6 +324,9 @@
 			. = list(
 				MAP_ANTARCTICA = 0,
 				MAP_DEEP_CREW = 0,
+				MAP_LIMINAL_FACILITY = 0,
+				MAP_LIMINAL_FACILITY_2 = 0,
+				MAP_LIMINAL_FACILITY_3 = 0,
 				MAP_LIGHTS_OUT = 0,
 				MAP_WIZARD_BOY = 0,
 				MAP_FOOTBALL = 4,
@@ -402,13 +405,8 @@
 	if (!maps.Find(winner))
 		winner = pick(maps)
 	if (!done)
-		#ifdef OPENDREAM
-		if (execute_map_swap(winner))
-			done = TRUE
-		#else
 		execute_map_swap(winner)
 		done = TRUE
-		#endif
 
 /process/gamemode
 	var/ready = TRUE
@@ -437,7 +435,9 @@
 		"Kills"                          = "A direct confrontation where teams compete for the most eliminations.",
 		"After the Fall"                 = "Survival in a desolate, post-apocalyptic world.",
 		"Nuclear"                        = "Survival mode where a nuclear strike is imminent.",
-		"Zombie Apocalypse"              = "Survive against the undead horde in a fallen society."
+		"Zombie Apocalypse"              = "Survive against the undead horde in a fallen society.",
+		"Team Escape"                    = "Up to 12 players start together and hold the exit together.",
+		"Scattered"                      = "Up to 24 players start apart and get out one by one. Every death brings another creature."
 	)
 
 /process/gamemode/setup()

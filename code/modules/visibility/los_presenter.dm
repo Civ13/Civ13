@@ -43,6 +43,9 @@
 		return
 	dirty = TRUE
 	owner.los_dirty = TRUE
+	// Her masks stay as they are until all of the hull has moved (los_held_at).
+	if(owner.los_held_at == world.time)
+		return
 	// Only the non-yielding post-move refresh may retain an unchanged lease.
 	// Pre-write invalidation, opaque movers and unknown contexts still withdraw.
 	if(viewer_refresh && changed == context.body && !possible_opacity && !changed.opacity)
@@ -115,6 +118,9 @@
 		owner.images -= owner.item_pile_images[A]
 		owner.item_pile_images -= A
 	withdraw_tree_image(A)
+	// A turned view's own picture of it would show it again.
+	if(owner && owner.free_view)
+		owner.free_view.hide_thing(A)
 	var/image/I = images[A]
 	if(I)
 		return I
@@ -222,13 +228,15 @@
 			var/turf/T = locate(cx, cy, S.eye_z)
 			if(!T)
 				continue
-			if(context.decision_snapshot(T, S, "visual") == LOS_DENY)
+			// The water under a wall of a hull under way is hidden with what lies
+			// beyond: the wall slides off it by up to half a tile.
+			if(context.decision_snapshot(T, S, "visual") == LOS_DENY || (deck && los_deck_walled(deck, T)))
 				var/image/turf_mask = hidden_image(T)
 				next[T] = turf_mask
 				next_owned[turf_mask] = TRUE
 			else
 				next_visible[T] = TRUE
-			for(var/atom/movable/A in T)
+			for(var/atom/movable/A in T) // any storey: every storey the client may draw is masked
 				// Native contents repeats atoms whose bounds overlap turfs.
 				if(next_visible[A] || next[A])
 					continue
@@ -241,7 +249,7 @@
 					next_owned[atom_mask] = TRUE
 				else
 					next_visible[A] = TRUE
-					if(visual_operation == "visual_tree")
+					if(visual_operation == "visual_tree" && !(owner.free_view && owner.free_view.shown[A]))
 						var/image/tree_image = native_tree_image(A)
 						next_trees[A] = tree_image
 						next_appearances[A] = A.appearance
@@ -263,7 +271,7 @@
 				var/turf/T = locate(cx, cy, S.eye_z)
 				if(!T)
 					continue
-				for(var/atom/movable/A in T)
+				for(var/atom/movable/A in T) // any storey: every storey the client may draw is masked
 					if(!A.opacity || !root_tree_family(A) || next_visible[A] || next[A] || !owns_atom(A))
 						continue
 					if(context.decision_snapshot(A, S, "visual_tree") == LOS_DENY)
@@ -272,6 +280,8 @@
 						next_owned[edge_mask] = TRUE
 					else
 						next_visible[A] = TRUE
+						if(owner.free_view && owner.free_view.shown[A])
+							continue
 						var/image/edge_tree = native_tree_image(A)
 						next_trees[A] = edge_tree
 						next_appearances[A] = A.appearance
@@ -305,6 +315,10 @@
 	last_policy = S.policy
 	last_refresh = world.time
 	dirty = FALSE
+	// What just came into sight is drawn turned from its first frame.
+	if(owner.free_view && stale_images)
+		for(var/image/I in stale_images)
+			owner.free_view.show_thing(I.loc)
 	return TRUE
 
 // Re-decide only these atoms against a fresh capture: transparent movers,
@@ -338,6 +352,8 @@
 			owner.images -= old
 			owned_images -= old
 			images -= A
+			if(owner.free_view)
+				owner.free_view.show_thing(A)
 		if(inside)
 			visible_targets[A] = TRUE
 		else

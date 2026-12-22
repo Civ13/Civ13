@@ -1,0 +1,155 @@
+// Short movements that go with one act (dancing.dm draws them): beating a shield
+// and flipping a coin.
+
+/// Tenths of a second from the flick of a coin to the catch.
+#define COIN_FLIGHT 12
+
+/// Plays one short movement, unless the limbs are busy or cannot be seen. moves is a list of list(time, easing, pose); hold is the rig's grip on held things. Returns TRUE when it plays.
+/mob/living/human/proc/limb_gesture(list/moves, hold = 1)
+	if (lying || prone || riding || buckled || pulledby || !body_motion_watched() || !limbs_can())
+		return FALSE
+	if (dance_rig && dance_rig.mode != LIMBS_IDLE && dance_rig.mode != LIMBS_GAIT && dance_rig.mode != LIMBS_ONCE)
+		return FALSE
+	var/obj/effect/dance_rig/R = limb_rig()
+	R.once(moves, hold)
+	return TRUE
+
+/// Beats a shield, or a tray, with whatever is in the other hand: a wind-up and one blow. Returns the time until the blow lands, or 0 when nothing plays.
+/mob/living/human/proc/limb_beat_shield(obj/item/shield)
+	var/way = dance_facing(dir)
+	var/side = way & (EAST | WEST)
+	var/f = way == WEST ? -1 : 1
+	// The shield is on the left arm here; swapped below when it is on the right.
+	var/list/wound = side ? dance_pose(ra = 118, re = 50, la = 62, le = 22, rl = 16, rk = -14, ll = -14, lk = -10, lean = -6 * f) : dance_pose(ra = 74, re = 30, la = 30, le = -62, rl = 14, rk = -16, ll = 14, lk = -16, lean = -5, head = 3)
+	var/list/struck = side ? dance_pose(ra = 74, re = 34, la = 76, le = 26, rl = 22, rk = -26, ll = -16, lk = -14, lean = 7 * f, nod = 0.5) : dance_pose(ra = 40, re = -112, la = 38, le = -84, rl = 16, rk = -26, ll = 16, lk = -26, lean = 4, nod = 1)
+	var/list/shout = side ? dance_pose(ra = 104, re = 40, la = 70, le = 20, rl = 16, rk = -14, ll = -14, lk = -10, lean = -4 * f, head = -8 * f) : dance_pose(ra = 66, re = 24, la = 34, le = -54, rl = 14, rk = -16, ll = 14, lk = -16, head = -4)
+	if (shield == r_hand)
+		wound = limb_swap_arms(wound, way)
+		struck = limb_swap_arms(struck, way)
+		shout = limb_swap_arms(shout, way)
+	if (!limb_gesture(list(list(2.5, "ease", wound), list(1, "in", struck), list(1, "line", struck), list(2.5, "out", shout), list(2, "line", shout)), 0.25))
+		return 0
+	return 3.5
+
+/// Returns a pose for the other hand: mirrored seen from the front or back, only the arms swapped side on.
+/proc/limb_swap_arms(list/P, way)
+	return (way & (EAST | WEST)) ? limb_other_hand(P) : dance_mirrored(P)
+
+/// Flicks a coin off the thumb, watches it and catches it.
+/mob/living/human/proc/limb_flip_coin(obj/item/coin)
+	var/way = dance_facing(dir)
+	var/side = way & (EAST | WEST)
+	var/f = way == WEST ? -1 : 1
+	var/list/ready = side ? dance_pose(ra = 40, re = 62, la = 4, le = 10, head = 4 * f) : dance_pose(ra = 26, re = -98, la = 6, nod = 1)
+	var/list/flicked = side ? dance_pose(ra = 58, re = 70, la = 4, le = 10, lean = -2 * f, head = -8 * f) : dance_pose(ra = 36, re = -118, la = 6, nod = -1)
+	var/list/watching = side ? dance_pose(ra = 44, re = 52, la = 4, le = 10, lean = -2 * f, head = -10 * f) : dance_pose(ra = 28, re = -96, la = 6, nod = -1)
+	var/list/caught = side ? dance_pose(ra = 34, re = 60, la = 4, le = 10, rl = 6, rk = -10, ll = 4, lk = -8, head = 8 * f) : dance_pose(ra = 24, re = -92, la = 6, rl = 5, rk = -10, ll = 5, lk = -10, nod = 1.5)
+	var/list/shown = side ? dance_pose(ra = 46, re = 48, la = 4, le = 10, head = 6 * f) : dance_pose(ra = 30, re = -100, la = 6, nod = 1)
+	var/list/moves = list(list(2, "ease", ready), list(1, "out", flicked), list(3, "ease", watching), list(COIN_FLIGHT - 4, "line", watching), list(1, "in", caught), list(3, "ease", shown), list(10, "line", shown))
+	if (coin == l_hand)
+		for (var/list/move in moves)
+			move[3] = limb_swap_arms(move[3], way)
+	return limb_gesture(moves)
+
+/// A coin in the air above somebody, turning over as it goes.
+/obj/effect/flipped_coin
+	name = "coin"
+	anchored = TRUE
+	density = FALSE
+	simulated = FALSE
+	should_save = FALSE
+	mouse_opacity = 0
+	vis_flags = VIS_INHERIT_PLANE
+	appearance_flags = KEEP_APART | RESET_ALPHA | RESET_COLOR | RESET_TRANSFORM | PIXEL_SCALE
+
+/// Throws this coin up from user's hand so that it comes down on heads or tails. It turns over once more for tails.
+/obj/item/stack/money/proc/coin_flight(mob/user, heads)
+	set waitfor = FALSE
+	var/obj/effect/flipped_coin/C = new(null)
+	C.icon = icon
+	C.icon_state = initial(icon_state)
+	C.layer = user.layer + 0.02
+	var/way = dance_facing(user.dir)
+	var/side = way & (EAST | WEST)
+	var/hand_x = side ? (way == WEST ? -8 : 8) : ((user.get_active_hand() == src && user.hand) ? 3 : -3) * (way == NORTH ? -1 : 1)
+	C.pixel_x = hand_x
+	C.pixel_y = 0
+	var/matrix/flat = matrix() * 0.7
+	var/matrix/edge = matrix(0.7, 0, 0, 0, 0.08, 0)
+	var/matrix/over = matrix(0.7, 0, 0, 0, -0.7, 0)
+	C.transform = flat
+	user.vis_contents += C
+	var/turns = heads ? 6 : 7
+	var/half = COIN_FLIGHT / turns / 2
+	animate(C, pixel_z = 30, time = COIN_FLIGHT / 2, easing = QUAD_EASING | EASE_OUT)
+	animate(pixel_z = 0, time = COIN_FLIGHT / 2, easing = QUAD_EASING | EASE_IN)
+	for (var/i = 1 to turns)
+		var/tails_up = i % 2
+		if (i == 1)
+			animate(C, transform = edge, time = half, flags = ANIMATION_PARALLEL)
+		else
+			animate(transform = edge, time = half)
+		// The back of the coin is the same picture the other way up, a shade darker.
+		animate(color = tails_up ? "#cfcfcf" : "#ffffff", time = 0)
+		animate(transform = tails_up ? over : flat, time = half)
+	sleep(COIN_FLIGHT)
+	if (!QDELETED(user) && !QDELETED(src) && loc == user)
+		// Held up to see: larger, with the side it shows named above it.
+		var/obj/effect/flipped_coin/T = new(null)
+		T.layer = C.layer
+		T.maptext = "<span style='font-size:7px;text-align:center;color:#ffffff;-dm-text-outline:1px #202020'>[heads ? "Heads" : "Tails"]</span>"
+		T.maptext_width = 48
+		T.maptext_x = -8
+		T.maptext_y = 24
+		C.vis_contents += T
+		animate(C, pixel_z = 24, transform = heads ? matrix() : matrix(1, 0, 0, 0, -1, 0), time = 3, easing = QUAD_EASING | EASE_OUT)
+		sleep(18)
+		animate(C, alpha = 0, time = 3)
+		sleep(3)
+		C.vis_contents -= T
+		qdel(T)
+	if (user)
+		user.vis_contents -= C
+	qdel(C)
+
+/obj/item/stack/money
+	/// Set while a coin of this stack is in the air.
+	var/tmp/flipping = FALSE
+
+/// Returns TRUE when this money is coins, not notes, nuggets or gems.
+/obj/item/stack/money/proc/is_coin()
+	return findtext(singular_name, "coin") || findtext(initial(icon_state), "coin")
+
+/obj/item/stack/money/attack_self(mob/user)
+	if (!is_coin())
+		return ..()
+	flip_coin(user)
+
+/// Flips one of these coins: a fair toss, shown and told to everyone near.
+/obj/item/stack/money/proc/flip_coin(mob/user)
+	set waitfor = FALSE
+	if (flipping || !user || user.incapacitated())
+		return
+	flipping = TRUE
+	var/heads = prob(50)
+	var/coin = findtext(singular_name, "coin") ? singular_name : "coin"
+	user.visible_message(SPAN_NOTICE("[user] flips a [coin]."), SPAN_NOTICE("You flip a [coin]."))
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		if (H.limb_flip_coin(src))
+			sleep(2)
+	if (!QDELETED(src) && !QDELETED(user) && loc == user)
+		playsound(user.loc, 'sound/items/zippo_on.ogg', 20, TRUE)
+		coin_flight(user, heads)
+		sleep(COIN_FLIGHT)
+	if (QDELETED(src))
+		return
+	flipping = FALSE
+	if (QDELETED(user))
+		return
+	if (loc != user || user.incapacitated())
+		user.visible_message(SPAN_NOTICE("[user]'s coin drops before it can be read."), SPAN_NOTICE("Your coin drops before you can read it."))
+		return
+	user.visible_message(SPAN_NOTICE("[user]'s coin shows [heads ? "heads" : "tails"]."), SPAN_NOTICE("Your coin shows [heads ? "heads" : "tails"]."))
+
+#undef COIN_FLIGHT

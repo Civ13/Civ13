@@ -7,7 +7,7 @@
 
 /datum/light_source
 	var/atom/top_atom	   // The atom we're emitting light from (for example a mob if we're from a flashlight that's being held).
-	var/atom/source_atom	// The atom that we belong to.
+	var/atom/source_atom // holder: The atom that we belong to.
 
 	var/turf/source_turf	// The turf under the above.
 	var/light_power		 // Intensity of the emitter light.

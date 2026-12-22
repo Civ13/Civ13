@@ -68,7 +68,7 @@
 	var/friendly = "nuzzles"
 	var/environment_smash = FALSE
 	var/resistance		  = FALSE	// Damage reduction
-	var/obj/origin = null
+	LAZY_VAR(/obj, origin)
 	var/mob/living/following_mob = null
 	var/datum/lazy_ref/following_ref = null // saved form of following_mob (npc_set_following)
 
@@ -552,7 +552,7 @@
 		if (npc_subtile_pet_enabled && npc_subtile_enabled)
 			npc_subtile_start_pet_walk(flee_target, "away", 7, npc_subtile_native_interval(2))
 		else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("pet"))
-			walk_away_od(src, flee_target, 7, 2)
+			walk_away(src, flee_target, 7, 2)
 
 /mob/living/simple_animal/pet/proc/set_flee_target(atom/A)
 	if (A)
@@ -742,14 +742,14 @@
 	if (origin != null)
 		if (istype(origin, /obj/effect/spawner/mobspawner))
 			var/obj/effect/spawner/mobspawner/O = origin
-			origin = null
+			SET_LAZY(origin, null)
 			O.unregister_spawned(src)
 		else if (istype(origin, /obj/structure/sink))
 			var/obj/structure/sink/O = origin
 			O.mosquito_count--
 			if (O.mosquito_count < 0)
 				O.mosquito_count = 0
-			origin = null
+			SET_LAZY(origin, null)
 
 /mob/living/simple_animal/Destroy()
 	// A native Move may never return to its DM wrapper after src is deleted.
@@ -762,7 +762,7 @@
 	npc_subtile_pending_intent = null
 	if (!QDELETED(rider) && rider.riding_mob == src)
 		rider.riding = FALSE
-		rider.riding_mob = null
+		SET_LAZY_ON(rider, riding_mob, null)
 	unregisterSpawner()
 	..()
 
@@ -770,6 +770,7 @@
 	npc_subtile_pending_intent = null
 	if (stat == DEAD)
 		return FALSE // Matches the parent guard; a corpse never schedules a second decay.
+	gait_stop()
 	icon_state = icon_dead
 	density = FALSE
 

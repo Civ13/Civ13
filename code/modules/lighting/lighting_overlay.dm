@@ -7,16 +7,12 @@
 // DAYNIGHT_CLIENT_TINT) until the look is signed off.
 /// Returns TRUE when daylight tint is applied on the client side.
 /proc/daylight_on_client()
-	#ifdef OPENDREAM
-	return FALSE
-	#else
 	return LIGHTING_COMPOSITION_V2 && config && config.daynight_client_tint
-	#endif
 
 // The daylight term for a cell: its luminosity times its window coefficient.
 /// Returns the current daylight luminosity scaled by window_coeff.
 /proc/daylight_lum(window_coeff = 1)
-	return time_of_day2luminosity[time_of_day] * window_coeff
+	return daylight_level() * window_coeff
 
 // BYOND only shows a dark turf (luminosity 0) within the viewer's see_in_dark,
 // so native visibility must count daylight even when the client draws it.
@@ -24,7 +20,7 @@
 // as unseen: a climber's or Look into Distance's far view came out black.
 /// Returns TRUE when the current time of day is bright enough to reveal turfs.
 /proc/daylight_reveals_turfs()
-	return time_of_day2luminosity[time_of_day] > 0
+	return daylight_level() > 0
 
 /atom/movable/lighting_overlay
 	name			 = ""
@@ -67,15 +63,9 @@
 		qdel(src)
 		return
 	. = ..()
-	#ifdef OPENDREAM
-	blend_mode = BLEND_ADD
-	invisibility = 0
-	#endif
-	#ifndef OPENDREAM
 	#if LIGHTING_COMPOSITION_V2
 	plane = LIGHTING_MASK_PLANE
 	blend_mode = BLEND_OVERLAY
-	#endif
 	#endif
 	verbs.Cut()
 
@@ -94,9 +84,6 @@
 	// so observers can actually see things
 	if (!ticker || ticker.current_state == GAME_STATE_PREGAME)
 		invisibility = 100
-	#ifdef OPENDREAM
-	invisibility = 0
-	#endif
 
 	lighting_overlay_register()
 
@@ -176,20 +163,11 @@
 		TOD_r = TOD_lum
 		TOD_g = TOD_lum
 		TOD_b = TOD_lum
-	#ifdef OPENDREAM
-	blend_mode = BLEND_ADD
-	#endif
-	#ifndef OPENDREAM
 	// Opt-in masks compose on a separate light-only plane.
 	blend_mode = LIGHTING_COMPOSITION_V2 ? BLEND_OVERLAY : BLEND_MULTIPLY
-	#endif
 	var/current_color = color
 	var/list/current_matrix = islist(current_color) ? current_color : null
 	var/list/L = current_matrix ? current_matrix.Copy() : list()
-	#ifdef OPENDREAM
-	if (!current_color)
-		L = LIGHTING_BASE_MATRIX
-	#endif
 
 	var/anylums = FALSE
 
@@ -253,10 +231,6 @@
 	#endif
 	// Update last values and apply changes
 	last_luminosity = new_luminosity
-	#ifdef OPENDREAM
-	color = L.Copy()
-	#else
 	color = L
-	#endif
 	color_committed = TRUE
 	luminosity = new_luminosity

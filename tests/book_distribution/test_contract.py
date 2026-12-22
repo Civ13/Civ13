@@ -165,7 +165,7 @@ class LiveSweepContract(unittest.TestCase):
         source = read("code/modules/1713/machinery/modular_vehicles/car_workshop.dm")
         draw = proc(source, "/obj/structure/car_workshop/draw_cable_power")
         self.assertIn("for (var/obj/structure/cable/C in range(1, src))", draw)
-        self.assertLess(draw.index("power_point_unlink_source()"), draw.index("powersource = C"))
+        self.assertLess(draw.index("power_point_unlink_source()"), draw.index("SET_LAZY(powersource, C)"))
 
     def test_lighting_corner_sweep_runs_in_background(self):
         source = read("code/modules/lighting/lighting_system.dm")

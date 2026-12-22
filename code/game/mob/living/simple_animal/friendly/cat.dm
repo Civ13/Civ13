@@ -88,7 +88,7 @@
 */
 //Basic friend AI
 /mob/living/simple_animal/pet/cat/fluff
-	var/mob/living/human/friend
+	LAZY_VAR(/mob/living/human, friend)
 
 /mob/living/simple_animal/pet/cat/fluff/handle_movement_target()
 	if (friend)
@@ -164,7 +164,7 @@
 		return
 
 	if (ishuman(usr))
-		friend = usr
+		SET_LAZY(friend, usr)
 		set_dir(get_dir(src, friend))
 		say("Meow!")
 		return

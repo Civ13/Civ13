@@ -272,7 +272,7 @@
 	jostle_drop_chance = 60
 	should_save = FALSE
 	var/tmp/obj/structure/vehicleparts/frame/door_frame = null
-	var/tmp/mob/living/human/holder = null
+	var/tmp/mob/living/human/holder = null // holder
 	var/tmp/hold_started = 0
 	var/tmp/strain = 0
 	var/tmp/strain_time = 0

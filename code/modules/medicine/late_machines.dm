@@ -339,7 +339,7 @@
 	icon_state = "chemo_pump"
 	base_state = "chemo_pump"
 	power_draw = CHEMO_PUMP_POWER
-	var/obj/item/weapon/reagent_containers/bag = null
+	var/obj/item/weapon/reagent_containers/bag = null // carried
 	var/rate = 1
 
 /obj/structure/late_medicine/bedside/chemo_pump/Destroy()

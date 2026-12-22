@@ -483,7 +483,7 @@
 	var/tribe
 
 /obj/structure/stone_age_trap/pit/persistence_runtime_var(key)
-	return key == "buckled_mob" || ..()
+	return key == "buckled_mob_ref" || ..()
 
 /obj/structure/stone_age_trap/pit/after_load()
 	..()

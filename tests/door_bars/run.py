@@ -8,11 +8,11 @@ import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from source_export import export_commit
 from door_probe import run_door_probe
 
 WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/door_bars']
@@ -49,12 +49,7 @@ def main():
     args = parser.parse_args()
     work = Path(tempfile.mkdtemp(prefix='civ13-door-bars-'))
     try:
-        archive = subprocess.Popen(['git', '-C', str(ROOT), 'archive', '--format=tar', 'HEAD', '--', *WANTED],
-                                   stdout=subprocess.PIPE)
-        with tarfile.open(fileobj=archive.stdout, mode='r|') as tar:
-            tar.extractall(work, filter='data')
-        if archive.wait() != 0:
-            raise RuntimeError('git archive failed')
+        export_commit(ROOT, work, WANTED)
         isolate(work)
         compiled = subprocess.run([str(args.byond_bin / 'DreamMaker'), '-max_errors', '0', 'civ13.dme'],
                                   cwd=work, capture_output=True, text=True)

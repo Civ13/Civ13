@@ -5,6 +5,7 @@
 // Walkable platform cars (1713/train_platforms.dm, train_draught.dm).
 #define TRAIN_CAR_LENGTH 4 /// the four-wheel stock and the heavy locomotives
 #define TRAIN_LONG_CAR_LENGTH 8 // bogie stock
+#define TRAIN_DECK_THING 0.2 // what a seat, crate or other structure on a car's deck weighs
 #define TRAIN_LEFT -1
 #define TRAIN_RIGHT 1
 

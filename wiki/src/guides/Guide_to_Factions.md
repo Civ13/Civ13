@@ -63,7 +63,7 @@ A faction has three layers of authority.
 | Power | Lets the holder |
 | --- | --- |
 | Treasury | Open the strongbox, collect taxes, draw bills and notes |
-| Land register | Register and transfer plots and deeds |
+| Land register | Register and transfer plots and deeds, name [towns](#towns) and mark what belongs to them |
 | Seals | Cut and revoke faction seals |
 | Coin dies | Cut the dies for the faction's coins |
 | Justice | Hold trials, issue warrants and pardons, set cell timers |
@@ -134,6 +134,8 @@ A faction can make one notice board its **work board**. The leader or a treasure
 - **Notices** holds everything else that is pinned. Officers can mark a notice **Members only**. Outsiders see a sealed notice that they can't read or take down.
 - **Work orders** are jobs paid from the strongbox. A treasurer posts an order for logs, sawmill planks, unworked flint or a research good, with a number of units and a coin price per unit. The coins are set aside when the order goes up. Anyone at the board can read the orders, but only members can deliver: hold the goods and press **Deliver held goods** to be paid at once. Officers collect what was delivered from the board.
 
+Companies can post [jobs that anyone can do](Guide_to_Companies.md#company-jobs) on the same board. A treasurer can take one down, and the company then collects its coins from the board.
+
 Officers here are members with the treasury, land register or hall and fixtures power, and the leader. Only they can pin a notice under Start Here, seal one for members, or take down a Start Here note.
 
 Posts and orders put up since your last look are marked **New**. The board remembers each player house's visit separately.
@@ -144,9 +146,17 @@ Members can post design sheets on the work board, so everyone knows what the fac
 
 **Posting a building.** Draw it and [peg it out](Guide_to_Construction.md) where it should stand. This works for house plans, rail plans and waterworks. Then hold the sheet at the board and press **Post** or **Propose**.
 
+**A building with no site.** A house plan can also be posted without pegs. Set **A house goes** to **where members who work while away choose**. The site is then set by the first member who pegs out a copy of the sheet, or by a member [working while away](#building-while-away).
+
+**Ordering a room.** **Order a room** needs no sheet. Pick the room (living room, bedroom, kitchen, workshop, store, tavern or meeting hall), its size, and timber or stone. It has no site until someone chooses one, as above.
+
+**Ordering a workshop.** **Order a workshop** asks for an automobile workshop, aircraft hangar, airship yard, submarine pen, shipyard office, slipway or rail works. It counts as built when any member builds one.
+
+**Ordering a runway.** **Order a runway** asks for a strip 3 by 16, 5 by 24 or 5 by 32 tiles, at 1 stone a tile. A member [working while away](#building-while-away) chooses the ground and pegs it out. Then anyone in the faction can lay the tiles. To choose the ground yourself, [lay it by hand](Guide_to_Aircraft.md#laying-a-runway) without an order.
+
 **Posting a vehicle.** Any ship, submarine, land vehicle, plane, airship, train, spacecraft or rocket sheet can be posted. To choose where it is built, stand beside the workshop, slipway or rail works, use the sheet and pick **Mark this as the place to build it**. At the board, enter how many to build.
 
-**Approval.** Plans from the leader, or an officer with the building and vehicle plans power, go up at once. A plan from any other member waits until one of them presses **Approve**. They can also move a plan up the list, pause it or take it down.
+**Approval.** Plans from the leader, or an officer with the building and vehicle plans power, go up at once. A plan from any other member waits until one of them presses **Approve**. They can also move a plan up the list, pause it or take it down. They hear of a new request in chat, and can answer it [from Discord](Guide_to_the_Discord_Bot.md#requests-waiting-for-approval) when they are away.
 
 **Working on a plan:**
 
@@ -204,6 +214,18 @@ Your character can work for your faction while you are logged off. It is off unt
 - They leave goods on tables, shelves and beds, in containers, and close to anyone who is playing.
 - If you come back while they are up, you take over where they stand and are told how much they carried.
 
+#### Carrying goods to another land
+
+Your character can also carry a bale to a neighbouring land and come back, on linked servers. This has its own choice, which starts off: choose **Travel** under **While Away** on the **Faction tab**, as well as **Work**. **Stay in this land** turns it off again.
+
+The leader, or an officer with the stockpiles power, picks the bale at a freight depot or mooring post: **Freight**, **Freight for other lands**, **Ask a member to carry one**. Picking the same bale again calls it off. It must be bound for a land that can be [reached on foot](Guide_to_Travel.md).
+
+By day, one member who may travel takes the bale. They need a hand free, and the [deposit](Guide_to_Tanks.md#freight-for-other-lands) in coins in their hands or pockets. The depot must be within 28 tiles of their bed. They walk to the border and over it, hand the bale in at the nearest depot, keep the pay, bring the receipt back for the deposit, and go to bed. Work details for hauling decide who may be sent.
+
+- They are out in the open the whole way, day and night, and can be hurt or robbed.
+- If you come back during the trip, you play them where they are, even in the other land, and are told what they were carrying. When you leave again they carry on.
+- If they can't get there, or you turn Travel off, they bring the bale back to the depot it came from and get the deposit back. If they can't reach that depot either, they go home with the bale, and you can hand it in there yourself.
+
 ### Work details
 
 Work details decide which members farm, haul, build, make vehicles and fell trees while they are away. They never bind a character someone is playing.
@@ -222,15 +244,18 @@ Peg a house plan out on the ground and choose **Show the pegs to my faction** on
 - **Which building first:** the plans on the [work board](#plans-what-to-build-next), from the top down. When nothing can be done on one, they work on the next. They leave paused plans alone. Shared pegs that were never posted come last.
 - **Order within a building:** floors, walls and windows, doors, stairs, roofs, then furniture. They pass over what there is no material for.
 - **Log walls:** they notch and chink the walls they raise when a stockpile holds a hatchet and clay, hay or straw.
+- **Buildings with no site:** a member chooses open, dry ground near your stockpiles and within 28 tiles of their bed, then pegs the building out. This takes a blank design sheet, or planks to make one. They keep off roads, fields, stockpiles, plots that somebody holds and land near another faction's stockpiles. The leader, or an officer with the building and vehicle plans power, can press **Choose another site** on the board until the first piece stands.
+- **Runways:** they lay one only when it is ordered on the board. They choose open ground near a hangar your faction built, or near your stockpiles if there is none, then peg it out with a sheet as they do a building. They need to know how to lay a runway.
+- **Workshops:** they build one only when it is ordered on the board. It needs open ground beside a laid power cable, or deep sea for submarines and ships. A slipway needs no cable, but a shore with enough open water ahead for the biggest ship on the board. Either way they need one stack in a stockpile that holds all its material. The board says what an order is waiting for.
 - **Left to you:** cellars, lofts, ladders, buttresses, corbels, and things that stand loose, such as stools and barrels.
 
 They won't close the last way between their bed and your stockpiles, so draw a door.
 
 #### Building vehicles while away
 
-Members who work while away can build a vehicle at an automobile workshop. They take a land vehicle posted on the [work board](#the-work-board) first. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own.
+Members who work while away can build a vehicle at a workshop your faction built, one a posted plan names, or one in sight of your stockpiles. They take vehicles posted on the [work board](#the-work-board) first: land vehicles at an automobile workshop, planes at an aircraft hangar, submarines at a submarine pen, ships at a [slipway](#building-ships-while-away), [airships](#building-airships-while-away) at an airship yard and [trains](#building-trains-while-away) at a rail works. The board says what a plan is waiting for. If none can be built, and there are far more loose goods than they can carry on foot, they design a truck of their own. They don't fly planes and airships, sail ships and submarines, or drive trains.
 
-- **The workshop:** it needs power, a free bay and a coil of cable laid beside it.
+- **The workshop:** it needs power, a free bay and a coil of cable laid beside it. If a posted vehicle has no workshop that can build it, a member proposes one on the work board. They also propose one when your faction needs a truck and has fuel for it. Nobody builds it until the leader or an officer approves it.
 - **Materials:** your stockpiles must hold everything the vehicle takes before they start. They make the wheels from steel, and the design sheet from planks if there is no blank one.
 - **Knowledge:** the member needs the same research and skill as a player building that vehicle.
 - **Their own truck:** it is the cheapest one that can pull a full load and burns a fuel you have in store.
@@ -243,13 +268,58 @@ Members who work while away can build a vehicle at an automobile workshop. They 
 - **People and animals:** they stay in first gear and stop when anyone is close to the way ahead.
 - **If you come back while they drive:** the truck stops and you are in the driver's seat.
 
-**Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar or submarine pen. It shows who built each one and where it was last seen.
+### Mending vehicles while away
+
+Members with the vehicles job also mend the vehicles your faction built, those listed under **Faction Vehicles**. A vehicle must stand parked and empty within reach of their bed.
+
+- **What they mend:** broken engines, worn wheels and tracks, holed fuel tanks, damaged walls and glass, and a plane's airframe, landing gear, blades and canopy.
+- **What it takes:** the same tools, material and time as the [Inspect window](Guide_to_Vehicle_Maintenance.md#the-inspect-window). Keep a welding tool, a wrench, steel, glass and cloth in your stockpiles. They put the tools back when they are done.
+- **What they leave to you:** fitting missing parts, spare wheels, lights and upgrades, and all work on ships, airships and trains.
+
+**Faction Vehicles** on the **Faction tab** lists these vehicles, and any built from a posted plan at an automobile workshop, aircraft hangar, submarine pen, slipway, airship yard or rail works. It shows who built each one and where it was last seen.
+
+##### Building ships while away
+
+- **The slipway:** they use one your faction built or one the plan names. If there is none, a member proposes one on the work board.
+- **The berth:** the slipway must face open water with room for the ship. If it faces the wrong way, they turn it with a wrench from a stockpile.
+- **The ship:** your stockpiles must hold everything she takes, engine parts included. They fit her piece by piece from the slipway.
+- **The launch:** they launch her once nobody is aboard or standing close by.
+
+##### Building airships while away
+
+- **The yard:** they use an airship yard your faction built, one the plan names, or one in sight of your stockpiles. If there is none, a member proposes one on the work board. It needs a cable that carries 20 power, and clear, level ground to the northeast as large as the airship.
+- **Materials:** once your stockpiles hold everything she takes, they load the yard with it, and only as much as she costs. They set the engine's machine parts down beside the yard.
+- **When it is done:** she stands on the ground by the yard, held in place. Fill her gas cells and fuel tanks before you [cast off](Guide_to_Aircraft.md#crewed-airships).
+
+##### Building trains while away
+
+- **The rail works:** they use one your faction built or one the plan names. If there is none, a member proposes one on the work board.
+- **The track:** lay it yourself. It must be straight, as long as the longest train on the board, with a clear tile either side. An ordered rail works goes beside track like that near your stockpiles.
+- **Materials:** once your stockpiles hold everything the train takes, they load the works with it, and only as much as it costs.
+- **When it is done:** the train stands on the track, coupled up. Fuel and water its engines before you [drive](Guide_to_Trains.md). Nobody may stand where it is to be built.
 
 **Setting them.** Any member can read **Work Details** on the **Faction tab**. The leader, or an officer with the stockpiles power, picks a job there and who does it:
 
 - **Everybody:** every member who works while away. Each job starts this way.
 - **Only selected members:** the members you pick from the list.
 - **Nobody:** no one. The members you selected are kept for later.
+
+## Towns
+
+A faction can name its towns and mark the ground and buildings that belong to them. Use **Towns** on the **Faction tab**. Marking is done by the leader, or an officer with the land register power.
+
+**A town is a name, not a claim.** Marking ground locks no doors, stops nobody from building there and adds nothing to your [stake](#stake-and-leading). Two factions can mark the same ground, and both names are shown there. To own land, register it as a [plot](Guide_to_Money.md#land-and-deeds).
+
+- **An area:** stand at one corner and choose **Start an area here**. Walk to the opposite corner and choose **Finish the area here**. Pick a town or name a new one, then name the area, such as *Harbour*. Leave the area's name empty to use the town's name. An area can be up to 128 by 128 tiles.
+- **Growing a town:** stand outside an area, where its new edge should be, and choose **Expand an area to here**. The area stretches to take in that spot. You can also add new areas to the same town at any time.
+- **A building:** stand inside, under its roof, and choose **Name this building**. The rooms joined by inner doors and their walls are marked, with any cellar and upper floors. After rebuilding, name it again with the same name to mark its new shape.
+- **Changes:** stand on the mark and choose **Change a name or mark here** to rename it, rename its town or remove it. A town is gone when its last mark is removed. You can also remove marks left by a faction with nobody alive.
+
+A faction can have 8 towns, each with up to 40 areas and buildings.
+
+**Finding out where you are.** When you walk into a marked area or building, its name, town and faction appear in the **Flavor** chat tab. **Look Around** on the **IC tab** lists the towns you are standing in. Anyone, in a faction or not, can use **Towns** to read the same list, or choose **Show the borders** to tint the edges of every town near them for a minute.
+
+If your [settlement's](#settlements-camp-to-city) hall stands in a town you have named, new characters who choose where to start see that name.
 
 ## Provinces: holding land on a continent
 

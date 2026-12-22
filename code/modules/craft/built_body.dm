@@ -58,6 +58,7 @@
 		offset_index["[O[1]],[O[2]]"] = TRUE
 	offset_box = null
 	offset_box = box(offsets)
+	hull_shape_changed() // ships/hull_shape.dm
 
 /datum/craft_body/built/cells()
 	. = list()
@@ -158,7 +159,7 @@
 	. = ..()
 	var/list/upper = upper_cells()
 	for (var/turf/U in upper + top_cells(upper) + lower_cells())
-		for (var/atom/movable/M in U)
+		for (var/atom/movable/M in U) // any storey: every tile here is hers, whatever deck it is
 			if (M.loc != U || QDELETED(M))
 				continue
 			if (!M.craft_cargo())
@@ -182,10 +183,10 @@
 	for (var/obj/covers/C in D)
 		if (C.loc == D)
 			return "a floor in the way of her upper deck at [D.x],[D.y]"
-	for (var/obj/structure/multiz/L in D)
+	for (var/obj/structure/multiz/L in D) // any storey: the tile is on the level above
 		if (L.loc == D)
 			return "a ladder in the way of her upper deck at [D.x],[D.y]"
-	for (var/atom/movable/M in D)
+	for (var/atom/movable/M in D) // any storey: the tile is on the level above
 		if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay))
 			return "[M.name] in the way of her upper deck at [D.x],[D.y]"
 	return null
@@ -201,7 +202,7 @@
 	for (var/obj/covers/C in D)
 		if (C.loc == D)
 			return "a floor over her mast at [D.x],[D.y]"
-	for (var/atom/movable/M in D)
+	for (var/atom/movable/M in D) // any storey: the tile is on the level above
 		if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay))
 			return "[M.name] in the way of her mast at [D.x],[D.y]"
 	return null
@@ -541,6 +542,7 @@
 	var/angle = craft_turn_angle(dir, heading)
 	moving = TRUE
 	var/list/carry = null
+	var/views_held = FALSE
 	// A step of one tile without a turn is shown as a glide (glide.dm).
 	var/gliding = (glides && glide_time > 0 && !angle && abs(P[1] - px) + abs(P[2] - py) == 1) ? glide_time : 0
 	try
@@ -629,6 +631,9 @@
 		// A turn is drawn swinging round (turn_swing.dm): the engine shows
 		// the moves themselves at once, and the facings before it are kept.
 		var/list/swing_dirs = null
+		// The views aboard turn once she has (naval/sea_view.dm).
+		if (angle)
+			views_held = camera_align_hold()
 		if (glides && angle)
 			if (!glide_was)
 				glide_was = list()
@@ -756,13 +761,19 @@
 	catch (var/exception/e)
 		moving = FALSE
 		craft_rigid_settle(carry)
+		if (views_held)
+			camera_align_release()
 		throw e
+	if (views_held)
+		camera_align_release()
 	moving = FALSE
 	last_move_ms = (world.timeofday - started) * 100
 	if (craft)
 		craft.on_hop(old_origin)
 		if (angle)
 			craft.on_turn(angle)
+	if (angle)
+		hull_shape_refresh()
 	return TRUE
 
 // Adds each thing of riders that a turn carried from S to D to was_at (S is
@@ -900,6 +911,8 @@
 	for (var/turf/T in cells())
 		for (var/obj/covers/C in T)
 			C.afloat = state
+			if (!state)
+				hull_shape_clear(C)
 
 // The body as plain numbers for a saved field, and back around a pivot.
 /// Returns the hull's name, direction and cells as a list for saving.

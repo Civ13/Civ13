@@ -5,7 +5,7 @@ that runs from a Windows scheduled task, the way live Gaia is hosted. The
 Discord bot and the launcher both call it, so there is one control path.
 
 Phones reach the same control path through the launcher's phone panel
-(`tools/opendream-client/native/WebPanel/README.md`), never through the public doorman.
+(`tools/launcher/native/WebPanel/README.md`), never through the public doorman.
 
 ```powershell
 py -3 scripts/gaia-host/gaia_host.py --config D:/private/gaia-host.json status
@@ -18,7 +18,7 @@ py -3 scripts/gaia-host/gaia_host.py --config D:/private/gaia-host.json start
 | `start` | Checks `map_saves` (empty for a fresh world, or a complete save whose marker, `round.json`, `map.txt` and level files agree; a restart intent must belong to that save), fetches `origin/<branch>` and runs `update` unless the last build (`<state_dir>/build.json`, the revision and the `.dmb` it produced) is already of that revision, writes `config/lifecycle-revision.txt` from git HEAD and runs the scheduled task. A failed fetch or compile leaves the server stopped with the error, so it never runs a stale build. |
 | `stop` | Asks the running world to save and shut down through its authenticated lifecycle topic, waits for the port to close, then copies `map_saves` to `<state_dir>/backups/<operation>` and checks every file's SHA-256. The newest `backups_kept` copies are kept. Players online first get a countdown of `shutdown_warning_seconds` (default 120, 0-3600) in chat, on the Status tab and on Discord. |
 | `restart` | `stop`, then `start` (with its pull and compile). |
-| `update` | Only while stopped: `git fetch` and a fast-forward merge of the branch, then `dm.exe civ13.dme`, which must report 0 errors. |
+| `update` | Only while stopped: `git fetch` and a fast-forward merge of the branch, `git submodule update --init --recursive` when the source has submodules, then `dm.exe civ13.dme`, which must report 0 errors. |
 | `freeze` | Only with no clients online and the world ready and not busy: suspends the dd.exe that listens on the port (optionally trimming its memory to the pagefile). The same process keeps every object exactly as it was. Answers at once. |
 | `thaw` | Resumes the frozen process. `stop`, `restart` and `update` thaw first on their own. |
 | `watch` | Runs until killed: freezes the server after `freeze_idle_minutes` with no clients and thaws it within a fraction of a second when a connection from an address outside `wake_ignore` reaches the port. Prints one JSON line per freeze or thaw. |
@@ -268,6 +268,11 @@ A region's own `data/shard-host/host.json` (written by `shard_group.py setup`)
 can be passed as `--config`: it is driven as that region (DreamDaemon started
 directly, its agent first). Point the bot's `gaia_host` option and the
 launcher's `control.config` at it once Gaia runs as a region.
+
+The scheduled service runs under `pythonw`, which has no output, so what it
+reports (helpers started, errors, a `supervise` pass over 20 seconds) goes to
+`host-service.log` in the first group's root. Past 2 MB the older part moves to
+`host-service.log.1`.
 
 ## Update and restart without saving (`update-unsaved`)
 

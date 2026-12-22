@@ -15,6 +15,7 @@
 		verbs += /mob/living/human/proc/faction_offices
 		verbs += /mob/living/human/proc/faction_justice
 		verbs += /mob/living/human/proc/faction_stockpiles_menu
+		verbs += /mob/living/human/proc/faction_towns_menu
 		verbs += /mob/living/human/proc/faction_work_details_menu
 		verbs += /mob/living/human/proc/faction_vehicles_menu
 		verbs += /mob/living/human/proc/while_away_menu
@@ -42,6 +43,7 @@
 		verbs += /mob/living/human/proc/faction_offices
 		verbs += /mob/living/human/proc/faction_justice
 		verbs += /mob/living/human/proc/faction_stockpiles_menu
+		verbs += /mob/living/human/proc/faction_towns_menu
 		verbs += /mob/living/human/proc/faction_work_details_menu
 		verbs += /mob/living/human/proc/faction_vehicles_menu
 		verbs += /mob/living/human/proc/while_away_menu
@@ -133,6 +135,9 @@
 	if (!map || !map.allows_custom_factions())
 		to_chat(usr, SPAN_WARNING("You cannot create a faction in this map."))
 		return
+	if (faction_barred)
+		to_chat(usr, SPAN_WARNING("You can't belong to a faction."))
+		return
 	if (civilization != "none")
 		to_chat(usr, SPAN_WARNING("You are already in a faction. Abandon it first."))
 		return
@@ -196,6 +201,9 @@
 	if (map && map.faction_research_director[civilization] == src)
 		map.faction_research_director[civilization] = null
 	civilization = "none"
+	// Whoever leaves for good does not travel as a member any more (colony_charter.dm).
+	colony_origin = null
+	colony_origin_leader = FALSE
 	clear_faction_privileges()
 	return TRUE
 
@@ -451,17 +459,17 @@
 
 /// Returns TRUE when another banner, board or frame already hangs on that side of turf T.
 /obj/structure/banner/proc/banner_wall_occupied(turf/T, facing)
-	for (var/obj/structure/banner/B in T)
+	for (var/obj/structure/banner/B in storey_contents(T, src))
 		if (B != src && B.banner_mount_dir == facing)
 			return TRUE
-	for (var/obj/structure/noticeboard/B in T)
+	for (var/obj/structure/noticeboard/B in storey_contents(T, src))
 		if (B.board_mount_dir == facing)
 			return TRUE
-	for (var/obj/structure/painting_frame/F in T)
+	for (var/obj/structure/painting_frame/F in storey_contents(T, src))
 		if (F.dir == facing)
 			return TRUE
 	if (facing == NORTH)
-		for (var/obj/structure/painting_frame/F in get_step(T, WEST))
+		for (var/obj/structure/painting_frame/F in storey_contents(get_step(T, WEST), src))
 			var/obj/item/canvas/C = F.held_canvas()
 			if (F.dir == NORTH && C && C.wide_hang)
 				return TRUE

@@ -27,7 +27,6 @@
 	var/desired_job = null // job title. This is for join queues.
 	var/datum/job/delayed_spawning_as_job = null // job title. Self explanatory.
 
-	var/pregameBrowserLoaded = FALSE
 
 	universal_speak = TRUE
 
@@ -264,9 +263,6 @@ var/global/redirect_all_players = null
 			src << sound(null, repeat = FALSE, wait = FALSE, volume = 85, channel = TRUE) // MAD JAMS can't last forever yo
 
 			observer.started_as_observer = TRUE
-			#ifdef OPENDREAM
-			client?.unload_pregame()
-			#endif
 			close_spawn_windows()
 			var/turf/T = spirit_observer_start_turf() // spirit_observe.dm
 			if (!T)
@@ -1640,6 +1636,10 @@ var/global/redirect_all_players = null
 	if (character.client?.mob == character)
 		character.client.gateway_expected_slot = 0
 
+/// Whether the new character may keep the looks chosen in character setup.
+/mob/new_player/proc/keeps_spawn_appearance()
+	return can_keep_spawn_appearance(client)
+
 /// Creates the player's character of mobtype from their preferences. Returns null when it cannot be created.
 /mob/new_player/proc/create_character(mobtype)
 	if(!fresh_character_admitted()) return null
@@ -1716,7 +1716,7 @@ var/global/redirect_all_players = null
 			spawning = FALSE
 			return null
 
-	if (persistence_round_active() && !can_keep_spawn_appearance(client))
+	if (persistence_round_active() && !keeps_spawn_appearance())
 		var/area/birthplace = get_area(initial_location)
 		new_character.randomize_persistence_spawn_appearance(birthplace?.climate)
 
@@ -1738,7 +1738,7 @@ var/global/redirect_all_players = null
 
 	if (mind)
 		mind.active = FALSE					//we wish to transfer the key manually
-		mind.original = new_character
+		SET_LAZY_ON(mind, original, new_character)
 		mind.transfer_to(new_character)					//won't transfer key since the mind is not active
 	new_character.original_job = original_job
 	new_character.name = real_name
@@ -1762,12 +1762,9 @@ var/global/redirect_all_players = null
 /mob/new_player/Move()
 	return FALSE
 
-/// Closes player setup and unloads the pregame screen when the client provides one.
+/// Closes the player setup window.
 /mob/new_player/proc/close_spawn_windows()
 	show_browse(src, null, "window=playersetup") //closes the player setup window)
-	#ifdef OPENDREAM
-	client?.unload_pregame()
-	#endif
 /// Returns TRUE when this player has admin rights.
 /mob/new_player/proc/has_admin_rights()
 	return check_rights(R_ADMIN, FALSE, src)

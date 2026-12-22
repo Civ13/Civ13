@@ -273,7 +273,7 @@
 	desc = "A signal flare for signalling spot to aircraft above. There are instructions on the side reading 'pull cord, make light'. Lasts for about 2 minutes."
 	icon_state = "flareW"
 	flame_base_tint = "#07d800"
-	var/mob/living/human/callers = null
+	var/tmp/mob/living/human/callers = null
 	
 	var/attack_direction = "NORTH"
 	var/list/attack_direction_list = list("NORTH", "EAST", "SOUTH", "WEST")
@@ -296,7 +296,7 @@
 
 	// All good, turn it on.
 	if(src)
-		callers = H
+		SET_WEAK(callers, H)
 		user.visible_message(SPAN_NOTICE("[user] activates the flare."), SPAN_NOTICE("You pull the cord on the flare, activating it!"))
 		playsound(src, turn_on_sound, 75, TRUE)
 		turn_on()

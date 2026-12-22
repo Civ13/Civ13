@@ -13,7 +13,7 @@
 	for(var/turf/T in turfs)
 		if(T == end) break
 		if(T.opacity) return FALSE
-		for(var/atom/A in T)
+		for(var/atom/A in T) // any storey: nothing up on a storey is opaque
 			if(A.opacity) return FALSE
 	return TRUE
 
@@ -118,8 +118,10 @@
 	var/list/turfs = getline2(start, end, FALSE)
 	for(var/turf/T in turfs)
 		if(T == end) continue
-		for(var/mob/living/L in T)
+		for(var/mob/living/L in T) // any storey: the storey is checked below
 			if(L.stat == DEAD) continue
+			// Only friends on the storey the shot leaves or the one it goes to can be hit.
+			if(!same_storey(L, src) && !same_storey(L, target)) continue
 			if(ishuman(L))
 				var/mob/living/human/H = L
 				if(H.faction_text == faction)
@@ -394,9 +396,8 @@
 	npc_subtile_stop_flee()
 	npc_subtile_stop_pet_walk()
 	npc_subtile_stop_wild_walk()
-	// Stop native and OpenDream flee walkers before taking movement ownership.
+	// Stop the engine's flee walk before taking movement ownership.
 	walk(src, 0)
-	walk_id = 0
 	// Invalidate any older do_movement loop before taking its path state.
 	move_gen++
 	target_obj = target
@@ -418,7 +419,7 @@
 
 /datum/npc_subtile_pursuit
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/mob/living/target
 	var/generation
 	var/expected_stance
@@ -736,6 +737,10 @@
 
 // Wild predators only go for a person who is too close, who hurt them, or when starving.
 /mob/living/simple_animal/proc/predator_will_hunt(mob/living/L)
+	if (ishuman(L) && L != provoked_by && uses_paced_bites())
+		var/mob/living/human/H = L
+		if (H.divine_gift("wilds")) // divine_domains.dm
+			return FALSE
 	if (!ishuman(L) || !is_natural_predator() || L == provoked_by)
 		return TRUE
 	// Busy with thrown meat: people are left alone until it is eaten or gone.
@@ -1021,7 +1026,7 @@
 			spawn(flee_remaining)
 				npc_subtile_stop_flee_ticket(flee_ticket)
 	else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("flee"))
-		walk_away_od(src, attacker, flee_distance, 2)
+		walk_away(src, attacker, flee_distance, 2)
 		schedule_native_flee_stop()
 	return TRUE
 
@@ -1070,7 +1075,7 @@
 				if (obstacle.dir == reverse_dir[dir])
 					obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
 					return
-			var/obj/structure/obstacle = locate(/obj/structure, get_step(src, dir))
+			var/obj/structure/obstacle = storey_locate(/obj/structure, get_step(src, dir), src)
 			if (istype(obstacle, /obj/structure/window) || istype(obstacle, /obj/structure/closet) || istype(obstacle, /obj/structure/table) || istype(obstacle, /obj/structure/grille))
 				obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
 			else if (istype(obstacle, /obj/structure/simple_door))

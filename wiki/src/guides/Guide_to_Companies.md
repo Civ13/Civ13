@@ -29,7 +29,29 @@ Current stewards of a company's controlling house can build, stock and manage it
 
 To stock a stall, use an item on it and set its price. A price of 0 gives the item away free. Stacks add to an existing product line. An authorised operator can use a wrench to secure or unsecure a stall. You cannot buy from a company vending stall if you hold shares in the company or operate it as a steward.
 
-Customers put coins (or the stall's fiat currency) into the stall, then pick a product. If you pick a product before putting in enough money, the stall waits; put in the rest and the purchase completes. If the customer belongs to a faction, its **sales tax** is added on top of the price and goes to that faction's treasury. The rest goes into the company's undistributed profits.
+Customers put coins (or the stall's fiat currency) into the stall, then pick a product. If you pick a product before putting in enough money, the stall waits; put in the rest and the purchase completes. If the customer belongs to a faction, its **sales tax** is added on top of the price and goes to that faction's treasury. The rest stays in the stall's till.
+
+### The till
+
+Coins paid at a company's stall or fuel pump stay inside it until somebody takes them out. Use **Open Till** (right-click the stall or pump) to see the coins, take them, and read the till's book of sales, stocking and wages.
+
+- **The key:** the till is locked. The first person who runs the company and opens it gets its only key. Cut copies on blank keys for your partners, and keep it safe: whoever carries a key can empty the till.
+- **Change:** change is paid from the coins in the till. If they can't make it, the sale is refused and the customer can pay the exact price or take the money back. Use coins on your own stall to put some change in. Copper and silver are the most useful.
+- **Theft:** the lock can be picked, or broken with a crowbar on harm intent. Empty the till often and carry the money somewhere safe. If the lock is broken, use a new lock on the stall with a screwdriver in your other hand.
+
+To share takings as profit, carry the coins to a stock market and use them on it, then choose the company.
+
+### Clerks
+
+A clerk can keep your stall stocked without holding shares. Use **Manage** on the stall and press **Cut a stock key**. Whoever carries that key can add to goods already on sale. They can't set prices, sell new goods, take goods out or open the till. **Change the stock lock** makes every old stock key useless.
+
+To pay a clerk, carry the coins and use **Set aside wages** in the same window. The coins are kept in the stall. Each real day the clerk stocks something earns one day's wage, and they draw it with **Manage** on the stall. You can take back the days that were not earned.
+
+## Company jobs
+
+A company can pay anyone to bring it goods. Carry the pay and use a fastened **notice board**. Under **Company jobs**, choose the company, the goods, how many, and the coins paid for each. The goods can be logs, sawmill planks, unworked flint, or more of whatever you are holding. All the pay is locked in the board when you post.
+
+Anyone at the board can take the job, whatever their faction: hold the goods and press **Hand in goods** to be paid on the spot. The company takes its goods from the board with **Collect goods**. Taking a job down returns the pay that was not spent. If the board is destroyed, the coins and goods in it fall to the ground.
 
 ## The stock market
 
@@ -42,7 +64,7 @@ Build a **stock market** from 25 soft wood (economy & production category). In t
 
 ## Profits
 
-Sales build up in the company's undistributed profits. **Distribute** splits that pool between the shareholders by their shares. Each shareholder then uses **Withdraw** to collect their part, paid in gold coins with silver for the change.
+Coins from your tills become the company's undistributed profits when somebody uses them on a stock market. **Distribute** splits that pool between the shareholders by their shares. Each shareholder then uses **Withdraw** to collect their part, paid in gold coins with silver for the change.
 
 When you withdraw, your faction takes its **business tax**. Faction leaders set the sales tax and business tax (0-30% each). A faction with a [treasury strongbox](Guide_to_Money.md#faction-treasury) collects its taxes there as coin. Without one, the leader withdraws them from the stock market's Faction Treasury section.
 
