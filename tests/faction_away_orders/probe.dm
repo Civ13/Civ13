@@ -191,8 +191,8 @@
 	config.webhook_can_fire = TRUE
 	config.webhook_address = "http://127.0.0.1:1/"
 	config.webhook_key = "probe"
-	webhook_dispatcher.queue = list()
-	webhook_dispatcher.running = TRUE // nothing is sent
+	discord_bridge().queue = list()
+	discord_bridge().running = TRUE // nothing is sent
 	for (var/list/old in map.faction_plans("Eagles").Copy())
 		map.remove_faction_plan("Eagles", old)
 	L.persistence_owner_ckey = "d:111111111111111111"
@@ -200,9 +200,9 @@
 	L.stat = UNCONSCIOUS
 	build_p_check(!map.can_manage_plans(L, "Eagles") && map.faction_power_standing(L, "Eagles", "plans"), "the leader is asleep")
 	map.order_faction_works("Eagles", "car", 1, TRUE, W.real_name, W.persistence_owner_ckey)
-	build_p_check(!length(webhook_dispatcher.queue), "an approved order tells nobody")
+	build_p_check(!length(discord_bridge().queue), "an approved order tells nobody")
 	var/list/asked = map.order_faction_works("Eagles", "hangar", 2, FALSE, W.real_name, W.persistence_owner_ckey)
-	var/list/sent = webhook_dispatcher.queue
+	var/list/sent = discord_bridge().queue
 	var/ticket = faction_plan_ticket(asked)
 	var/notice = length(sent) == 1 ? url_decode(json_encode(sent)) : ""
 	build_p_check(findtext(notice, "plan_waiting") && findtext(notice, "111111111111111111") && findtext(notice, ticket) && !findtext(notice, asked["id"]), "a proposal tells the leader, once: [length(sent)] [notice]")

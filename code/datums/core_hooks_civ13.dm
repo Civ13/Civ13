@@ -10,6 +10,10 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	host_countdown_type = /datum/host_countdown/civ13
 	chat_translator_type = /datum/chat_translator/civ13
 	mfd_frame_type = /datum/mfd_frame/civ13
+	discord_bridge_type = /datum/discord_bridge/civ13
+	discord_link_type = /datum/discord_link/civ13
+	discord_tickets_type = /datum/discord_tickets/civ13
+	discord_voice_type = /datum/discord_voice/civ13
 	return TRUE
 
 /datum/core_hooks/civ13/world_id()
@@ -44,29 +48,38 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 /datum/core_hooks/civ13/http_get(url, list/headers)
 	return core_http_request(RUSTG_HTTP_METHOD_GET, url, "", headers)
 
-// Requests given up on that rust_g still holds; past the limit nothing new is sent until one ends.
+// Requests given up on that rust_g still holds, by service. Past the limit nothing new is sent to that
+// service until one ends; a service that hangs never holds up the others.
 var/global/list/core_http_abandoned = null
+var/global/core_http_missing = FALSE // rust_g could not be called; said once
 #define CORE_HTTP_ABANDONED_LIMIT 4
 
 /// One HTTP request through rust_g. Returns the body as text, or null when it could not be sent, did
-/// not answer within ticks deciseconds or answered with an error status. Sleeps.
-/proc/core_http_request(method, url, body, list/headers, ticks = 50)
-	for (var/datum/http_request/stale in core_http_abandoned?.Copy())
+/// not answer within ticks deciseconds or answered with an error status. service names who is asked. Sleeps.
+/proc/core_http_request(method, url, body, list/headers, ticks = 50, service = "other")
+	var/list/abandoned = core_http_abandoned?[service]
+	for (var/datum/http_request/stale in abandoned?.Copy())
 		if (stale.is_complete())
-			LAZYREMOVE(core_http_abandoned, stale)
-	if (length(core_http_abandoned) >= CORE_HTTP_ABANDONED_LIMIT)
+			abandoned -= stale
+	if (length(abandoned) >= CORE_HTTP_ABANDONED_LIMIT)
 		return null
 	var/datum/http_request/R = new
 	R.prepare(method, url, body, headers || list())
 	try
 		R.begin_async()
 	catch // the rust_g library is missing
+		if (!core_http_missing)
+			core_http_missing = TRUE
+			world.log << "HTTP: rust_g is unavailable; Discord, voice and chat translation are off."
 		return null
 	// Real time: a busy world's own clock would make the wait longer.
 	var/deadline = world.timeofday + ticks
 	while (!R.is_complete())
 		if (world.timeofday > deadline || world.timeofday < deadline - ticks * 2)
-			LAZYADD(core_http_abandoned, R)
+			if (!abandoned)
+				abandoned = list()
+				LAZYSET(core_http_abandoned, service, abandoned)
+			abandoned += R
 			return null
 		sleep(1)
 	var/datum/http_response/response = R.into_response()

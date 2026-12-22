@@ -68,7 +68,8 @@ class RegionOoc(unittest.TestCase):
         self.assertIn('file("ooc.log")', poster)
         self.assertIn('([region_name]) OOC:', poster)
         hooks = read('code/modules/webhooks/webhooks.dm')
-        self.assertIn('if (!webhook_enabled())', proc(hooks, '/proc/webhook_send'))
+        self.assertIn('discord_bridge().send(method, data)', proc(hooks, '/proc/webhook_send'))
+        self.assertIn('address = webhook_enabled() ?', proc(hooks, '/datum/discord_bridge/civ13/enabled'))
         for check in ('config.ooc_allowed', 'region_ooc_ckey_banned', 'show_ooc', 'findtext(msg, "<")',
                       'source == shard_group.region', 'html_encode(name)'):
             self.assertIn(check, receive)
@@ -76,8 +77,9 @@ class RegionOoc(unittest.TestCase):
 
     def test_discord_messages_reach_the_other_regions_once(self):
         # The bot writes discord2ooc.txt for the mainland only (2026-11-08).
-        loop = proc(read('code/world.dm'), '/proc/start_messaging_loop')
-        self.assertLess(loop.index('discord_ooc_show(dsender, dtext)'), loop.index('region_ooc_outbound_discord(dsender, dtext)'))
+        self.assertIn('discord_bridge().poll()', proc(read('code/world.dm'), '/proc/start_messaging_loop'))
+        record = proc(read('code/modules/webhooks/discord_records.dm'), '/proc/discord_record_ooc')
+        self.assertLess(record.index('discord_ooc_show(sender, text)'), record.index('region_ooc_outbound_discord(sender, text)'))
         outbound = proc(OOC, '/proc/region_ooc_outbound_discord')
         self.assertIn('"discord" = TRUE, "posted" = TRUE', outbound)
         self.assertIn('region_ooc_linked()', outbound)

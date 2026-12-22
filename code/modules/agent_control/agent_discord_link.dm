@@ -47,7 +47,7 @@
 /datum/agent_control/proc/discord_link_send(id, ckey, device, check, list/asked)
 	set waitfor = FALSE
 	var/list/answer = list("ok" = 0, "message" = "The Discord bot did not answer. Try again in a minute.")
-	var/url = webhook_enabled() ? discord_verify_endpoint(config.webhook_address, "discord_link") : null
+	var/url = webhook_enabled() ? discord_link().endpoint_for(config.webhook_address, "discord_link") : null
 	if (url)
 		var/list/known = shared_records.accounts_with(device) - "d:[id]"
 		var/list/reply = null
