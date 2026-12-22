@@ -27,9 +27,18 @@
 		I.overlays = on
 	return I
 
+/// Returns the way picture I, an image or an appearance, is drawn on a thing facing facing. One never given a direction is drawn the way of the thing, but its dir reads SOUTH, as if it had been given that.
+/proc/picture_dir(I, facing)
+	var/mutable_appearance/P = new(I)
+	if (P.dir != SOUTH)
+		return P.dir || facing
+	var/before = P.appearance
+	P.dir = SOUTH
+	return P.appearance == before ? SOUTH : facing
+
 /// Gives I, an image or an appearance, the placed picture of its own state.
 /proc/place_picture(image/I, facing, list/places)
-	I.icon = placed_sheet(I.icon, I.icon_state, places, dir2angle(I.dir || facing) - dir2angle(facing))
+	I.icon = placed_sheet(I.icon, I.icon_state, places, dir2angle(picture_dir(I, facing)) - dir2angle(facing))
 	I.icon_state = ""
 
 /// Returns state of sheet moved off the middle of a larger picture, a direction for every heading in places. turned is how many degrees clockwise from the vehicle's heading the picture faces.

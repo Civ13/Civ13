@@ -546,6 +546,8 @@
 	if (added.len)
 		client.images |= added
 	client.turret_images_shown = want.len ? want : null
+	if (client.free_view)
+		client.free_view.vehicle_tops_update()
 
 /client/var/tmp/list/vehicle_roof_images_shown
 
@@ -575,6 +577,8 @@
 	var/view_loc = locate(x + view_x_offset, y + view_y_offset, z)
 
 	client.vehicle_roof_images_shown = sync_vehicle_roofs(client.images, client.vehicle_roof_images_shown, view_loc, view_dist)
+	if (client.free_view)
+		client.free_view.vehicle_tops_update()
 
 // Track the exact images this view added. A frame may replace its roof image
 // during a redraw, and an older image can still cover the cabin after boarding.

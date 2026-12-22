@@ -575,6 +575,107 @@ var/looks_runtime_error = FALSE
 	qdel(deck)
 	qdel(P)
 
+/// Stands in for a player's client: what a turned view reads and writes of it for vehicles.
+/datum/looks_client
+	var/list/images = list()
+	var/list/vehicle_roof_images_shown = null
+	var/list/turret_images_shown = null
+	var/view_squash = 1
+
+/// Returns TRUE when icon I has anything drawn on it.
+/proc/looks_drawn(icon/I)
+	return !turned_ground_blank(I)
+
+/// Vehicles in a view turned to any angle (free_view/vehicles.dm).
+/proc/looks_free_view()
+	// Which way a picture faces: one never given a direction goes with what it is on, though both read SOUTH.
+	looks_check(picture_dir(image(icon = 'icons/obj/vehicles/vehicleparts.dmi', icon_state = "license_plate_us"), EAST) == EAST, "a picture with no direction of its own faces the way of what it is on")
+	looks_check(picture_dir(image(icon = 'icons/obj/vehicles/vehicleparts.dmi', icon_state = "license_plate_us", dir = SOUTH), EAST) == SOUTH && picture_dir(image(icon = 'icons/obj/vehicles/vehicleparts.dmi', icon_state = "license_plate_us", dir = WEST), EAST) == WEST, "one given a direction keeps it")
+	// The far end of an open truck's bed is drawn from the south only, a motorcycle's axis has one picture for every side.
+	looks_check(looks_drawn(turned_ground_cut('icons/obj/vehicles/car_bodies/isuzu.dmi', "cdd_lp_p", SOUTH)) && !looks_drawn(turned_ground_cut('icons/obj/vehicles/car_bodies/isuzu.dmi', "cdd_lp_p", NORTH)), "a part out of sight from one side stays out of sight on a turned screen")
+	looks_check(looks_drawn(turned_ground_cut('icons/obj/vehicles/vehicleparts.dmi', "axis_motorcycle", NORTH)), "a picture with one direction is drawn from every side")
+
+	var/datum/free_view/V = new(null)
+	var/datum/looks_client/C = new
+	V.owner = C
+	var/obj/structure/vehicleparts/axis/A = looks_works(/obj/effects/premadevehicles/tank/t34, EAST)
+	var/obj/structure/turret/turret = null
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		for (var/obj/structure/turret/T in F.loc)
+			turret = T
+	turret.azimuth = 90
+	turret.update_icon()
+	C.vehicle_roof_images_shown = list()
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		if (F.roof)
+			C.vehicle_roof_images_shown[F.roof] = TRUE
+	C.turret_images_shown = list()
+	C.turret_images_shown[turret.turret_image] = TRUE
+	var/list/sent = C.vehicle_roof_images_shown + C.turret_images_shown
+	C.images = sent.Copy()
+	for (var/quarter in list(90, 180, 270))
+		V.quarter = quarter
+		var/off = 0
+		for (var/obj/structure/vehicleparts/frame/F in A.components)
+			var/image/I = V.lying_picture(F)[1]
+			if (I.pixel_w + F.pixel_w != -32 || I.pixel_z + F.pixel_z != -32)
+				off++
+		looks_check(!off, "a big tank's hull stays on its tiles with [quarter] at the top of the screen ([off] off)")
+	V.quarter = 90
+	V.vehicle_tops_update()
+	var/list/copy = V.tops[turret.turret_image]
+	var/image/barrel = copy[1]
+	looks_check(barrel.pixel_w == -112 && barrel.pixel_z == -112 && barrel.transform.b == -1, "its turret is turned with it about its own tile ([barrel.pixel_w], [barrel.transform.b])")
+	var/icon/east = icon(turret.turret_image.icon, turret.turret_image.icon_state, EAST)
+	var/icon/shown = icon(barrel.icon)
+	var/unlike = 0
+	for (var/x = 1, x <= 256, x += 5)
+		if (east.GetPixel(x, 129) != shown.GetPixel(x, 129))
+			unlike++
+	looks_check(!unlike, "from the picture for the way it points")
+	looks_check(V.tops.len == sent.len && C.images.len == sent.len && !length(C.images & sent), "every roof and turret has a turned copy in its place ([V.tops.len] of [sent.len])")
+	var/image/lifted = sent[1]
+	C.vehicle_roof_images_shown -= lifted
+	V.vehicle_tops_update()
+	looks_check(C.images.len == sent.len - 1 && !(lifted in C.images), "a roof taken off for someone who gets in goes, copy and all")
+	V.vehicles_clear()
+	looks_check(!V.tops.len && C.images.len == sent.len - 1 && length(C.images & sent) == sent.len - 1, "and a view turned back has the pictures it was sent")
+
+	// Seats and crew under a roof on a tilted screen.
+	V.vehicle_roofs_note()
+	var/obj/item/weapon/inside = new(turret.loc)
+	looks_check(V.under_vehicle_roof(inside), "what is in the tank is under its roof")
+	inside.layer = 11.5
+	looks_check(!V.under_vehicle_roof(inside), "someone on top of it is not")
+	inside.layer = 4
+	inside.loc = locate(1, 1, 1)
+	looks_check(!V.under_vehicle_roof(inside), "nor is anything beside it")
+	qdel(inside)
+	looks_scrap(A)
+
+	// The hull round a boat's deck.
+	var/obj/structure/vehicleparts/axis/boat = looks_boat(3, 4, FALSE, WEST)
+	C.images = list()
+	C.vehicle_roof_images_shown = null
+	C.turret_images_shown = null
+	V.quarter = 180
+	var/list/hulls = list()
+	for (var/obj/structure/vehicleparts/frame/F in boat.components)
+		V.lay_hung(F)
+		for (var/obj/effect/hull_shape/H in F.vis_contents)
+			hulls[H] = F
+	var/bad = 0
+	for (var/obj/effect/hull_shape/H in hulls)
+		var/image/I = V.hung[H]
+		if (!I || I.loc != H || !I.override || I.transform.a != -1 || !(I in C.images) || I.overlays.len != H.overlays.len)
+			bad++
+	looks_check(hulls.len && V.hung.len == hulls.len && !bad, "every piece of a boat's hull is turned with her deck, once ([hulls.len] pieces, [bad] wrong)")
+	V.vehicles_clear()
+	looks_check(!V.hung.len && !C.images.len, "and given back")
+	looks_scrap(boat)
+	V.owner = null
+	qdel(V)
+
 /proc/looks_state(atom/A, state)
 	for (var/entry in A.overlays)
 		var/image/I = entry
@@ -592,6 +693,7 @@ var/looks_runtime_error = FALSE
 		looks_planes()
 		looks_boats()
 		looks_turned()
+		looks_free_view()
 	catch(var/exception/e)
 		looks_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = looks_failures, "runtime_error" = looks_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
