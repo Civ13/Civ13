@@ -351,10 +351,18 @@ DOCK (kind `spacecraft`, adapters at the end of
 `code/modules/space/docking_view.dm`): an orbital pod or a spacecraft's helm
 shows the docking view's own reading (`docking_reading()`): propellant, drift
 or pace, the chosen site or port with range and closing speed, the lamps,
-warnings and why the thrusters are dead. The one order is `open`, which opens
-the docking view (`docking_view_open()`); flying stays there. Pods and orbital
+warnings and why the thrusters are dead. At a port with a lit docking beacon
+it adds the centre-line needle and the closing-speed gauge. Orders: `open`,
+which opens the docking view (`docking_view_open()`), and for a spacecraft
+`auto`, which starts or ends her docking autopilot. Pods and orbital
 helms call `mfd_context_station_used()` from `attack_hand`. Checks: the
 context display section of `tests/orbit_world/docking_view_probe.dm`.
+
+TRAFFIC (kind `spacecraft`, `code/modules/space_traffic/space_traffic_page.dm`):
+the craft, rocks, satellites, modules and docking corridors round her, north
+up, with a warning when one is on a path that meets hers; the traffic
+console's last call; and keys for the answers, her transponder and her
+autopilot. Orders: `answer`, `xpdr`, `auto`. Checks: `tests/space_traffic/`.
 
 ## Evidence display
 
