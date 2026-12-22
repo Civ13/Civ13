@@ -278,14 +278,14 @@ def equipment(root, compiler, daemon, flags, probe, provenance_control=False, vo
             control.write_text(city_source.replace(marker, 'if (!H?.extraction_session) return FALSE', 1), encoding='utf-8')
             source = source.replace('code\\modules\\1713\\extraction\\modern_city.dm', control.name)
         if supply_control:
-            progression_source = (root / 'code/modules/1713/extraction/progression.dm').read_text(encoding='utf-8')
-            marker = 'candidate["credits"] = game_credits(S) - offer["price"]'
-            if progression_source.count(marker) != 1:
+            trade_source = (root / 'code/modules/1713/extraction/currency_traders.dm').read_text(encoding='utf-8')
+            marker = 'if (trader_commit(S, plan["take"], list(), list(product), 0, null, plan["money"])) return TRUE'
+            if trade_source.count(marker) != 1:
                 raise RuntimeError('Supply payment mutation marker changed')
-            control = root / (prefix + '_progression.dm')
+            control = root / (prefix + '_currency_traders.dm')
             generated.append(control)
-            control.write_text(progression_source.replace(marker, 'candidate["credits"] = game_credits(S)'), encoding='utf-8')
-            source = source.replace('code\\modules\\1713\\extraction\\progression.dm', control.name)
+            control.write_text(trade_source.replace(marker, 'if (trader_commit(S, list(), list(), list(product))) return TRUE'), encoding='utf-8')
+            source = source.replace('code\\modules\\1713\\extraction\\currency_traders.dm', control.name)
         if vehicle_raid_control:
             raid_source = (root / 'code/modules/1713/extraction/vehicle_raid.dm').read_text(encoding='utf-8')
             marker = '\tcandidate["garage"] = list()' if vehicle_raid_control == 'debit' else '\tcandidate["garage"] = list(vehicle)'
