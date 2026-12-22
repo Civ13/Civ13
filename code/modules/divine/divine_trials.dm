@@ -113,7 +113,10 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 /proc/divine_champion_clean(list/row)
 	if (!islist(row) || !istext(row["account"]) || !istext(row["name"]))
 		return null
-	return list("account" = row["account"], "name" = row["name"], "since" = isnum(row["since"]) ? row["since"] : world.realtime)
+	. = list("account" = row["account"], "name" = row["name"], "since" = isnum(row["since"]) ? row["since"] : world.realtime)
+	for (var/field in list("trials", "counted")) // divine_rising.dm
+		if (isnum(row[field]))
+			.[field] = row[field]
 
 // ---- Reading -----------------------------------------------------------------------------
 
@@ -261,6 +264,7 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 			var/rank = H.faith_rank_now()
 			var/next = rank == "member" ? "novice" : (rank == "novice" ? "clergy" : null)
 			paid = next ? H.faith_set_rank(next) : FALSE
+	divine_rising_note(god, H) // divine_rising.dm
 	to_chat(H, SPAN_NOTICE("<i>You feel that your god is pleased with you. A trial is fulfilled.</i>"))
 	divine_log_add(god, null, "trial fulfilled", H.magic_key(), 0, "[H.real_name]: [divine_trial_kind_text(T)]; reward [what][paid ? "" : " (could not be given)"]")
 	for (var/who in divine_staff_for(god))
@@ -354,6 +358,7 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 	if (!islist(row))
 		return FALSE
 	var/list/old = row["champion"]
+	row -= "rising" // a call was for the old Champion
 	if (H)
 		row["champion"] = list("account" = H.magic_key(), "name" = H.real_name, "since" = world.realtime)
 	else
@@ -403,6 +408,11 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 		verbs |= /mob/living/human/proc/divine_champion_echo
 	else
 		verbs -= /mob/living/human/proc/divine_champion_echo
+	var/list/rising = champion ? divine_rising_of(champion) : null
+	if (rising && !rising["god"] && rising["account"] == magic_key())
+		verbs |= /mob/living/human/proc/divine_rising_answer_verb // admin/verbs/divine_rising.dm
+	else
+		verbs -= /mob/living/human/proc/divine_rising_answer_verb
 	divine_challenge_refresh_verbs(champion) // divine_holy_war.dm
 
 /mob/living/human/proc/divine_champion_echo()

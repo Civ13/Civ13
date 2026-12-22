@@ -5230,6 +5230,7 @@
 "/mob/living/human:divine_call_challenge": ["", "As Champion in a holy war, challenge the enemy's Champion to a witnessed fight.", "Call a challenge"],
 "/mob/living/human:divine_champion_echo": ["", "As Champion, proclaim your god's latest words to everyone in this land.", "Echo your god"],
 "/mob/living/human:divine_leave_avatar": ["", "Let this body go and return to Divine Sight.", "Leave the avatar"],
+"/mob/living/human:divine_rising_answer_verb": ["", "Your god calls you to become a god beside it.", "Answer your god's call"],
 "/mob/living/human:divine_touch_bless": ["mob/living/human/H in oview(1)", "Give someone beside you your favour, for less than it costs from afar.", "Bless by touch"],
 "/mob/living/human:divine_touch_heal": ["mob/living/human/H in oview(1)", "Stop someone's bleeding and ease their pain. The wounds still have to heal.", "Heal by touch"],
 "/mob/living/human:do_floor_exercise": ["kind", "Runs one repetition of the floor exercise kind, or ends the exercise when one is already running."],

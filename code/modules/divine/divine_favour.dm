@@ -93,6 +93,8 @@ var/global/divine_reserve_next_flush = 0
 	return divine_reserve_data
 
 /proc/divine_reserve_capacity(god)
+	if (divine_minor_patron(god)) // divine_rising.dm
+		return god_balance_num("minor_reserve", 400)
 	return round(god_balance_num("reserve_capacity", 2000) * magic_god_might(god))
 
 // Writes the feeds gathered here into the shared file, under the daily cap.
