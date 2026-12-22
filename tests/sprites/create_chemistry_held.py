@@ -56,7 +56,9 @@ NITRE = [(255, 240, 190), (255, 206, 79), (215, 214, 189), (194, 192, 156), (132
 ROPE = [(244, 226, 184), (222, 196, 146), (192, 162, 112), (152, 122, 80), (110, 84, 54)]
 # froth and steam
 # the blasting cap's copper tube; the blasting machine's wooden box, steel plunger and brass plate
-COPPER = [(255, 176, 84), (196, 92, 30), (104, 46, 20)]
+COPPER = [(232, 150, 92), (196, 112, 60), (112, 56, 30)]
+CAP_MOUTH = (20, 16, 10)
+CAP_CLOSED = (118, 116, 112)
 BOX = [(150, 106, 62), (112, 76, 44), (78, 52, 32)]
 PLUNGER = [(196, 198, 204), (132, 134, 142)]
 BRASS = (232, 190, 74)
@@ -67,15 +69,22 @@ STEAM = (236, 240, 240)
 FROTH_EDGE = (104, 92, 72)
 FROTH_EDGE_ALPHA = 190
 
-# the radio detonator's olive case, aerial and lamp; plastic explosive in its wrap
-RADIO = [(124, 130, 92), (84, 90, 62), (52, 56, 40)]
-AERIAL = (58, 58, 62)
-LAMP = [(112, 22, 26), (255, 64, 60)]
-PLASTIC = [(84, 108, 72), (54, 74, 50), (22, 26, 22)]
+# the radio detonator's olive case, dark face, steel aerial, lamp and buttons
+# (explosives_chemistry.dmi, a step lighter so it reads at this size)
+RADIO = [(142, 156, 108), (101, 113, 79), (58, 62, 44)]
+RADIO_FACE = (30, 28, 28)
+AERIAL = [(150, 154, 158), (62, 64, 71)]
+LAMP = [(150, 16, 20), (255, 72, 70)]
+BUTTONS = (206, 180, 62)
+# plastic explosive's green wrap and black tape (grenade.dmi, a step lighter)
+PLASTIC = [(98, 134, 88), (66, 95, 61), (42, 62, 38)]
+TAPE = (20, 20, 20)
 
 KEY = {
-    'J': RADIO[0], 'j': RADIO[1], 'i': RADIO[2], 'A': AERIAL, 'l': LAMP[0], 'L': LAMP[1],
-    'P': PLASTIC[0], 'f': PLASTIC[1], 'F': PLASTIC[2],
+    'J': RADIO[0], 'j': RADIO[1], 'i': RADIO[2], 'K': RADIO_FACE, 'A': AERIAL[0], 'E': AERIAL[1],
+    'l': LAMP[0], 'L': LAMP[1], 'M': BUTTONS,
+    'P': PLASTIC[0], 'f': PLASTIC[1], 'F': PLASTIC[2], 'O': TAPE,
+    'D': CAP_MOUTH, 'I': CAP_CLOSED,
     'H': CLAY[0], 'C': CLAY[1], 'c': CLAY[2], 'd': CLAY[3], 'e': CLAY[4],
     'p': PITCH, 'w': WICK[0], 'v': WICK[1],
     'G': KIT[0], 'b': KIT[1], 'B': KIT[2], 'n': KIT[3], 't': KIT_TOOL[0], 'T': KIT_TOOL[1],
@@ -126,17 +135,17 @@ ROPE_COIL = (19, 20, (
     '....q',
 ))
 
-# a copper tube lying across the fist, its bright side up; filled, the open
-# end shows the dark cap compound
-BLASTING_CAP = (19, 18, (
-    'UUUUz',
-    'uuuuz',
-    '.zzz.',
+# a slim copper tube lying across the fist, its bright side up. As on its
+# icon, an empty one has a dark open end; a filled one is crimped and closed.
+BLASTING_CAP = (19, 19, (
+    'UUUUD',
+    'uuuuD',
+    'zzzz.',
 ))
-BLASTING_CAP_FILLED = (19, 18, (
-    'UUUpp',
-    'uuupp',
-    '.zzz.',
+BLASTING_CAP_FILLED = (19, 19, (
+    'UUzUI',
+    'uuzuI',
+    'zzzz.',
 ))
 
 # the box carried by its plunger: the T handle in the fist, the box under it
@@ -149,29 +158,36 @@ BLASTING_MACHINE = (19, 15, (
     'WXXXy',
     'Xyyyy',
 ))
-# a handheld transmitter: the aerial up out of the fist, a lamp on its face
-RADIO_DETONATOR = (20, 14, (
-    'A...',
-    'A...',
-    'JJj.',
-    'Jlji',
-    'Jjji',
+# a handheld transmitter, taller than wide: the aerial up from its outer
+# corner, a lamp in the dark face, buttons under it and a ribbed grip
+RADIO_DETONATOR = (20, 13, (
+    '...A',
+    '...E',
+    '...E',
+    'JJJi',
+    'JKKi',
+    'JlKi',
+    'JMji',
     'jjii',
 ))
-# the button pressed: the lamp lit
-RADIO_DETONATOR_ACTIVE = (20, 14, (
-    'A...',
-    'A...',
-    'JJj.',
-    'JLji',
-    'Jjji',
+# the button pressed: the lamp lit, its light on the face
+RADIO_DETONATOR_ACTIVE = (20, 13, (
+    '...A',
+    '...E',
+    '...E',
+    'JJJi',
+    'JLli',
+    'JLLi',
+    'JMji',
     'jjii',
 ))
-# a wrapped block of plastic explosive, a dark strap round its middle
+# two blocks of plastic explosive in their green wrap, taped together
 PLASTIC_EXPLOSIVE = (19, 17, (
-    'PPFPf',
-    'PfFff',
-    'ffFff',
+    '.PPOP',
+    'PffOf',
+    'FFFOF',
+    'PffOf',
+    'fFFO.',
 ))
 # the plunger pushed home, the handle down on the box
 BLASTING_MACHINE_ACTIVE = (19, 15, (
