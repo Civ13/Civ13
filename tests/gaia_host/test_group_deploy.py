@@ -19,7 +19,7 @@ class FakeMachine:
     """Answers the commands a deploy runs; records every argv."""
 
     def __init__(self, dirty='', pull=0, scripts_changed=True, restart_answers=None, final_phase='done',
-                 host_restart=0):
+                 host_restart=0, submodules=0):
         self.calls = []
         self.head = OLD
         self.dirty = dirty
@@ -28,6 +28,7 @@ class FakeMachine:
         self.restart_answers = restart_answers or {}
         self.final_phase = final_phase
         self.host_restart = host_restart
+        self.submodules = submodules
 
     def __call__(self, argv, timeout):
         self.calls.append(list(argv))
@@ -39,6 +40,8 @@ class FakeMachine:
             if self.pull_code == 0:
                 self.head = NEW
             return self.pull_code, '' if self.pull_code == 0 else 'fatal: Not possible to fast-forward'
+        if 'submodule' in argv:
+            return self.submodules, '' if self.submodules == 0 else 'Could not resolve host'
         if 'diff' in argv:
             return (1 if self.scripts_changed else 0), ''
         if argv[-2:] == ['restart', 'civ13-tdm-host.service'] and 'systemctl' in argv[-3]:
@@ -130,6 +133,29 @@ class DeployTests(unittest.TestCase):
         deploy = self.deploy(machine)
         self.assertEqual(1, self.run_worker(deploy))
         self.assertIn('ff-only', deploy.status()['error'])
+        self.assertFalse(any('--region=' in ' '.join(call) for call in machine.calls))
+
+    def test_submodules_are_fetched_after_the_pull_and_before_any_region_restart(self):
+        machine = FakeMachine()
+        self.assertEqual(0, self.run_worker(self.deploy(machine)))
+        self.assertFalse(any('submodule' in call for call in machine.calls), 'no .gitmodules, no command')
+        (self.source / '.gitmodules').write_text('[submodule "core"]\n')
+        machine = FakeMachine()
+        self.assertEqual(0, self.run_worker(self.deploy(machine)))
+        flat = [' '.join(call) for call in machine.calls]
+        update = flat.index('git -C %s submodule update --init --recursive' % self.source)
+        self.assertLess(next(i for i, call in enumerate(flat) if ' pull ' in call), update)
+        self.assertLess(update, next(i for i, call in enumerate(flat) if 'restart --region=' in call))
+        self.assertIn('--ignore-submodules=all', flat[0], 'a submodule behind its recorded commit is no local edit')
+
+    def test_an_unreachable_submodule_stops_the_deploy_with_the_worlds_running(self):
+        (self.source / '.gitmodules').write_text('[submodule "core"]\n')
+        machine = FakeMachine(submodules=1)
+        deploy = self.deploy(machine)
+        self.assertEqual(1, self.run_worker(deploy))
+        status = deploy.status()
+        self.assertIn('no region was restarted: Could not resolve host', status['error'])
+        self.assertTrue(status['host_restarted'], 'the pulled host scripts are loaded all the same')
         self.assertFalse(any('--region=' in ' '.join(call) for call in machine.calls))
 
     def test_failed_host_restart_stops_before_region_restarts(self):

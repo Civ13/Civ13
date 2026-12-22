@@ -269,9 +269,19 @@ def open_pr(branch):
     return rows[0] if rows else None
 
 
+def fill_submodules():
+    """Download a submodule that was never downloaded; one that is there stays as it is."""
+    if (ROOT / '.gitmodules').is_file() and any(line.startswith('-') for line in subprocess.check_output(
+            ['git', 'submodule', 'status'], cwd=ROOT, timeout=120).decode().splitlines()):
+        say('downloading the submodules')
+        subprocess.run(['git', 'submodule', 'update', '--init', '--recursive'], cwd=ROOT, check=True, timeout=600)
+
+
 def require_clean():
     dirty = git('status', '--porcelain', '--untracked-files=normal')
     if dirty:
+        if (ROOT / '.gitmodules').is_file():
+            dirty += '\nA submodule left at an older commit is listed too: git submodule update --init --recursive'
         raise RuntimeError('Working tree is not clean; commit or stash first:\n' + dirty)
 
 
@@ -287,6 +297,7 @@ def local_run(args):
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
+    fill_submodules()
     require_clean()
     head, tree = git('rev-parse', 'HEAD'), git('rev-parse', 'HEAD^{tree}')
     branch = args.branch or git('rev-parse', '--abbrev-ref', 'HEAD')

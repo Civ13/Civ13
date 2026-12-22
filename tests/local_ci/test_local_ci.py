@@ -1,7 +1,9 @@
 """Offline checks for scripts/local_ci.py: every forged or stale pass must fall back to hosted CI."""
 import importlib.util
 import json
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -50,6 +52,36 @@ def decide(selection, statuses=(), comments=None, labels=(), label_events=(), tr
                            get_comment=lambda number: (comments or {}).get(number),
                            attesters={VAL, TAISLIN}, version=version, labels=list(labels),
                            label_events=list(label_events))
+
+
+class SubmoduleTests(unittest.TestCase):
+    def test_only_a_submodule_never_downloaded_is_filled(self):
+        environment = dict(GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='protocol.file.allow', GIT_CONFIG_VALUE_0='always')
+        with tempfile.TemporaryDirectory(prefix='local-ci-') as folder, mock.patch.dict(os.environ, environment):
+            base = Path(folder)
+
+            def git(cwd, *args):
+                return subprocess.run(['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', *args],
+                                      cwd=cwd, check=True, capture_output=True, text=True).stdout
+            for name in ('core', 'origin'):
+                git(base, 'init', '-q', '-b', 'master', name)
+                (base / name / 'file.dm').write_text('one')
+                git(base / name, 'add', '.')
+                git(base / name, 'commit', '-qm', 'one')
+            git(base, 'clone', '-q', 'origin', 'plain')
+            git(base / 'origin', 'submodule', 'add', '-q', str(base / 'core'), 'core')
+            git(base / 'origin', 'commit', '-qm', 'core')
+            git(base, 'clone', '-q', 'origin', 'clone')
+            with mock.patch.object(local_ci, 'ROOT', base / 'plain'), \
+                    mock.patch.object(local_ci.subprocess, 'run', side_effect=AssertionError('no command')):
+                local_ci.fill_submodules()
+            with mock.patch.object(local_ci, 'ROOT', base / 'clone'):
+                local_ci.fill_submodules()
+                self.assertEqual((base / 'clone/core/file.dm').read_text(), 'one')
+                (base / 'clone/core/file.dm').write_text('my work')
+                git(base / 'clone/core', 'commit', '-qam', 'my work')
+                local_ci.fill_submodules()
+                self.assertEqual((base / 'clone/core/file.dm').read_text(), 'my work')
 
 
 class AttestationTests(unittest.TestCase):
