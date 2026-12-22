@@ -72,7 +72,8 @@ var/global/list/animal_gait_states = null
 	if (!sheet || !animal_gait_has(sheet, own_state))
 		return
 	var/running = gait_state && gait_state != own_state
-	running = sqrt(dx * dx + dy * dy) / time >= (running ? GAIT_WALK_SPEED : GAIT_RUN_SPEED)
+	// The first step after a rest is a walk: a grazing animal that takes one quick step doesn't gallop for it.
+	running = gait_state && sqrt(dx * dx + dy * dy) / time >= (running ? GAIT_WALK_SPEED : GAIT_RUN_SPEED)
 	var/new_state = running ? "[own_state]-run" : own_state
 	gait_until = world.time + time + GAIT_LINGER
 	if (gait_state == new_state)

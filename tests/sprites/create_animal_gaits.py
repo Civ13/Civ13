@@ -5,6 +5,7 @@ the sprite below the belly line; its rows are shifted sideways, more the lower
 they are, so the hoof swings while the top of the leg stays on the body, and a
 lifted leg is drawn a little shorter. The trunk stays level. Where the standing
 sprite shows only one leg of a pair, the other is a darker copy behind it.
+Horses, foals and camels are drawn on jointed legs instead, by jointed_gaits.py.
 Animals without such legs hop, waddle, scuttle or wind along instead.
 
 The game plays the cycles from code/game/mob/living/simple_animal/gaits.dm:
@@ -21,10 +22,13 @@ import sys
 
 from PIL import Image, PngImagePlugin
 
+from jointed_gaits import CAMEL, FOAL, HORSE, beside, views as jointed_views
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'icons/mob'
 OUT = SOURCE / 'gaits'
 FRAMES = 8
+SMOOTH = 12      # frames of a jointed cycle
 SOUTH, NORTH, EAST, WEST = range(4)
 SOLID = 200      # fainter pixels are the shadow on the ground, which stays put
 STANCE = 0.6     # share of a round a foot is on the ground
@@ -32,6 +36,7 @@ FAR = 0.72       # brightness of a leg copied for the far side
 
 # How an animal moves: kind, then settings.
 #   legs    walks on the legs found below the belly; "run" is a trot, or a gallop with gallop=True
+#   jointed legs drawn anew with knees and hocks, see jointed_gaits.py; it needs a plan of the animal
 #   biped   the same with two legs
 #   hop     the whole animal leaves the ground
 #   waddle  leans from foot to foot
@@ -75,8 +80,10 @@ SHEETS = {
         (r'monkey(_infant)?', 'biped', dict(round=SMALL, length=5)),
     ],
     'animal_64': [
-        (r'horse[234]?|foal[234]?', 'legs', dict(round=MIDDLE, gallop=True)),
-        (r'(pack_)?camel', 'legs', dict(round=BIG)),
+        (r'horse[234]?', 'jointed', dict(round=(6, 5.5), plan=HORSE)),
+        (r'foal[234]?', 'jointed', dict(round=(4.6, 4.2), plan=FOAL)),
+        (r'camel', 'jointed', dict(round=(6.6, 5.5), plan=CAMEL)),
+        (r'pack_camel', 'jointed', dict(round=(6.6, 5.5), plan=beside(CAMEL, -3))),
         (r'giantgroundsloth_living', 'legs', dict(round=BIG, tail=True)),
         (r'buffalo|bisonbull|bison_(cow|calf)', 'legs', dict(round=BIG, gallop=True)),
         (r'sabertooth_(white|brown)', 'legs', dict(round=MIDDLE, gallop=True)),
@@ -516,6 +523,9 @@ def cycle(states, name, kind, look, run):
     dirs, frames, cells = states[name]
     if kind == 'frames':
         return [cells[f * 4:f * 4 + 4] for f in range(frames)]
+    if kind == 'jointed':
+        views = jointed_views(cells, look['plan'], run, SMOOTH)
+        return [[views[d][f] for d in range(4)] for f in range(SMOOTH)]
     if kind in ('legs', 'biped'):
         views = [walk_cycle(cells, d, look, run, kind == 'biped') for d in range(4)]
     else:
@@ -545,8 +555,11 @@ def build(sheet_name):
             if rider in states:
                 # What of a mount is drawn over its rider's legs steps with the mount.
                 part = states[rider][2]
-                views = [walk_cycle(part, d, look, run, False, states[name][2]) for d in range(4)]
-                made.append((rider, [[views[d][f] for d in range(4)] for f in range(FRAMES)]))
+                if kind == 'jointed':
+                    made.append((rider, cycle(states, rider, kind, look, run)))
+                else:
+                    views = [walk_cycle(part, d, look, run, False, states[name][2]) for d in range(4)]
+                    made.append((rider, [[views[d][f] for d in range(4)] for f in range(FRAMES)]))
             for state, frames in made:
                 delay = round(look['round'][run] / len(frames), 3)
                 text += f'state = "{state}{"-run" if run else ""}"\n\tdirs = 4\n\tframes = {len(frames)}\n\tdelay = {",".join([str(delay)] * len(frames))}\n'
