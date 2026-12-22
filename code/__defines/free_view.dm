@@ -1,0 +1,11 @@
+// The 2.5D view (code/modules/free_view/tilt.dm).
+
+/// Pixels from one storey's floor to the next on a tilted screen.
+#define TILT_STOREY 40
+/// Of a tile's depth, how much is left on a tilted screen.
+#define TILT_SQUASH 0.625
+// What is drawn on one storey of a tile, back to front.
+#define TILT_FACE 0
+#define TILT_TOP 1
+#define TILT_THINGS 2
+#define TILT_CREATURES 3

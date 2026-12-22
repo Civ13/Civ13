@@ -61,13 +61,16 @@
 			return list(y, -x)
 	return list(x, y)
 
-/// Returns the matrix that keeps a standing picture upright on a map drawn turned off its quarter by off degrees: turned back by the same, about its foot, which is rise pixels under its middle. own is the thing's own transform.
-/proc/free_view_upright(off, rise = 0, matrix/own = null)
+/// Returns the matrix that keeps a standing picture upright on a map drawn turned off its quarter by off degrees and then squashed to squash of its height: turned back by the same, about its foot, which is rise pixels under its middle. lift is how far up the screen it is raised. own is the thing's own transform.
+/proc/free_view_upright(off, rise = 0, matrix/own = null, squash = 1, lift = 0)
 	var/matrix/M = own ? matrix(own) : matrix()
+	if (squash != 1)
+		M.Scale(1, 1 / squash)
 	if (off)
 		M.Turn(off)
-		if (rise)
-			M.Translate(rise * sin(off), rise * (cos(off) - 1))
+	var/up = (rise + lift) / squash
+	if (up || rise)
+		M.Translate(up * sin(off), up * cos(off) - rise)
 	return M
 
 // ---- One player's turned view ----
@@ -195,7 +198,7 @@
 	draw()
 	owner.camera_align_apply()
 	if (!way)
-		if (!off && !quarter)
+		if (!off && !quarter && owner.view_squash == 1)
 			qdel(src)
 		return
 	leg_timer = addtimer(CALLBACK(src, PROC_REF(next_leg)), turn_time, TIMER_STOPPABLE)
@@ -228,7 +231,11 @@
 	var/list/angles = leg_angles()
 	var/list/ground = list()
 	for (var/a in angles)
-		ground += orbit_map_turn_matrix(-a)
+		var/matrix/G = orbit_map_turn_matrix(-a)
+		if (owner.view_squash != 1)
+			G.Scale(1, owner.view_squash)
+			G.Translate(0, -view_storey * TILT_STOREY)
+		ground += G
 	var/each = angles.len > 1 ? turn_time / (angles.len - 1) : 0
 	for (var/obj/screen/P in planes)
 		free_view_run(P, ground, each)
@@ -236,9 +243,10 @@
 	for (var/atom/A in shown)
 		var/list/pic = shown[A]
 		if (pic[FREE_PIC_STANDS])
-			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets)
+			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
 	for (var/mob/M in creatures)
-		run_upright(creatures[M], angles, each, 0, null, sets)
+		run_upright(creatures[M], angles, each, 0, null, sets, lift_of(M))
+	draw_raised(angles, each)
 
 /// Returns the angles off the quarter that the rest of the leg in hand passes through, from now to its end; only one when nothing turns.
 /datum/free_view/proc/leg_angles()
@@ -252,15 +260,16 @@
 		. += begin + (end - begin) * k / pieces
 
 /// Turns picture I upright through angles, each lasting each. sets keeps the matrices, which every picture with the same foot shares: made one by one they took most of a turn's time.
-/datum/free_view/proc/run_upright(image/I, list/angles, each, rise, matrix/own, list/sets)
+/datum/free_view/proc/run_upright(image/I, list/angles, each, rise, matrix/own, list/sets, lift = 0)
 	var/plain = !own || (own.a == 1 && !own.b && !own.c && !own.d && own.e == 1 && !own.f)
-	var/list/M = plain ? sets["[rise]"] : null
+	var/key = "[rise],[lift]"
+	var/list/M = plain ? sets[key] : null
 	if (!M)
 		M = list()
 		for (var/a in angles)
-			M += free_view_upright(a, rise, plain ? null : own)
+			M += free_view_upright(a, rise, plain ? null : own, owner.view_squash, lift)
 		if (plain)
-			sets["[rise]"] = M
+			sets[key] = M
 	free_view_run(I, M, each)
 
 /// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each.
@@ -281,6 +290,7 @@
 			gone += shown[A][FREE_PIC_IMAGE]
 		owner.images -= gone
 	shown = list()
+	clear_raised()
 
 /// Brings the pictures in line with what is around the player: new things, changed ones and those left behind. Runs while the view is turned.
 /datum/free_view/proc/look_over(crossing = FALSE)
@@ -301,17 +311,22 @@
 		T.update() // a scope or another window size changes what must be covered
 	var/turning = turn_time > 0 && world.time < turn_start + turn_time
 	var/off = off_quarter(bearing_now())
-	if (!quarter && !off && !turning)
+	var/tilted = owner.view_squash != 1
+	if (!quarter && !off && !turning && !tilted)
 		if (!crossing && !leg_timer)
 			clear_pictures()
 		return
-	var/leaning = off || turning || crossing
+	var/leaning = off || turning || crossing || tilted
 	// The player sees a rectangle of their own view's size, turned: a circle round its corners.
 	var/list/size = getviewsize(owner.shown_view())
-	var/reach = round(sqrt(size[1] * size[1] + size[2] * size[2]) / 2) + 2
+	var/reach = round(sqrt(size[1] * size[1] + size[2] * size[2] / owner.view_squash ** 2) / 2) + 2
 	var/list/angles = leg_angles()
 	var/each = angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0
 	var/bearing = quarter + off
+	var/reorder = tilted && depth_update(bearing)
+	if (reorder)
+		for (var/mob/M in creatures)
+			creature_picture(M)
 	var/list/sets = list()
 	var/list/kept = list()
 	var/list/fresh = list()
@@ -324,12 +339,15 @@
 		var/list/had = shown[A]
 		if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
 			kept[A] = had
+			if (reorder && stands)
+				var/image/I = had[FREE_PIC_IMAGE]
+				I.layer = depth_layer(A, storey_of(A), TILT_THINGS)
 			continue
 		if (had)
 			gone += had[FREE_PIC_IMAGE]
 		var/list/pic = stands ? standing_picture(A, bearing) : lying_picture(A)
 		if (stands)
-			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets)
+			run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], A.transform, sets, lift_of(A))
 		fresh += pic[FREE_PIC_IMAGE]
 		kept[A] = pic
 		take_tree(A)
@@ -341,6 +359,8 @@
 	if (fresh.len)
 		owner.images += fresh
 	shown = kept
+	if (tilted)
+		look_raised(reach, angles, each, bearing, crossing)
 
 /// Returns how A must be drawn on this turned screen: FREE_VIEW_LIES, FREE_VIEW_STANDS, or 0 when its own picture will do or it is not to be seen. leaning is whether the map is drawn off its quarter, or about to be.
 /datum/free_view/proc/way_drawn(atom/A, leaning)
@@ -380,12 +400,12 @@
 		return
 	var/list/angles = leg_angles()
 	var/off = off_quarter(bearing_now())
-	var/way = way_drawn(A, off || angles.len > 1)
+	var/way = way_drawn(A, off || angles.len > 1 || owner.view_squash != 1)
 	if (!way)
 		return
 	var/list/pic = way == FREE_VIEW_STANDS ? standing_picture(A, quarter + off) : lying_picture(A)
 	if (way == FREE_VIEW_STANDS)
-		run_upright(pic[FREE_PIC_IMAGE], angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, pic[FREE_PIC_RISE], A.transform, list())
+		run_upright(pic[FREE_PIC_IMAGE], angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, pic[FREE_PIC_RISE], A.transform, list(), lift_of(A))
 	owner.images += pic[FREE_PIC_IMAGE]
 	shown[A] = pic
 	take_tree(A)
@@ -394,10 +414,10 @@
 /datum/free_view/proc/stand_for(atom/A, image/I)
 	hide_thing(A)
 	var/list/angles = leg_angles()
-	if (angles.len < 2 && !angles[1])
+	if (angles.len < 2 && !angles[1] && owner.view_squash == 1)
 		return
 	var/list/size = free_view_icon_size(A.icon)
-	run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, (size[2] - 32) / 2, A.transform, list())
+	run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, (size[2] - 32) / 2, A.transform, list(), lift_of(A))
 
 /// Drops the sight code's own copy of tree A, which would lean beside the one drawn here.
 /datum/free_view/proc/take_tree(atom/A)
@@ -490,6 +510,10 @@
 			I.overlays = standing_overlays(A.overlays)
 	if (!isitem(A))
 		I.layer = A.layer + FREE_VIEW_DEPTH * (view_depth_key(A, bearing) %% 64) / 64
+	if (owner.view_squash != 1)
+		I.layer = depth_layer(A, storey_of(A), TILT_THINGS)
+		I.plane = GAME_PLANE
+		I.appearance_flags |= KEEP_TOGETHER
 	return list(I, A.appearance, A.dir, TRUE, (size[2] - 32) / 2)
 
 /// Returns these overlays with their offsets kept to the screen, since the thing they are on stays upright.
@@ -523,8 +547,8 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		I = L.creature_depth_picture()
 		creatures[L] = I
 		var/list/angles = leg_angles()
-		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list())
-	var/want = creature_depth_layer_at(L, view_depth_key(L, bearing_now()))
+		run_upright(I, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, 0, null, list(), lift_of(L))
+	var/want = owner.view_squash != 1 ? depth_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, view_depth_key(L, bearing_now()))
 	if (I.layer != want)
 		I.layer = want
 	if (I.plane != L.plane)
