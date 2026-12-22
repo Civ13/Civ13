@@ -50,7 +50,7 @@ def run(name, byond, output, deadline):
     errors = sorted({f'{f}:{line}: {message.strip()} ({proc.strip()})' for message, proc, f, line in RUNTIME.findall(text)})
     result = json.loads((output / 'result.json').read_text()) if (output / 'result.json').exists() else dict(passed=False, failure='no result.json', checks=[])
     done = [c['check'] for c in result['checks']]
-    return dict(map=name, passed=bool(result['passed']) and done == CHECKS and not any('liminal' in e or 'listener' in e for e in errors),
+    return dict(map=name, passed=bool(result['passed']) and done == CHECKS and not any(name in e for name in ('liminal', 'listener', 'prowler') for e in errors),
                 failure=result['failure'], checks={c['check']: c['details'] for c in result['checks']}, runtime_errors=errors)
 
 

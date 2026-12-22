@@ -118,6 +118,143 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 	agent_characters[H] = C
 	return H
 
+/// The listener goes to a noise and strikes. Returns the harm done.
+/datum/liminal_round_probe/proc/check_listener(mob/living/simple_animal/hostile/echofiend/listener/L, mob/living/human/first, mob/living/human/second)
+	require(istype(L), "the creature is [L.type]")
+	var/turf/lair = get_turf(L)
+	var/list/way = route(lair, list(get_turf(first)))
+	require(way && way.len > 10, "it cannot reach the surveyors on foot")
+	// A noise ten steps from it brings it there.
+	var/turf/noise = way[10]
+	L.hear_sound(noise)
+	var/until = world.time + 200
+	while (get_turf(L) != noise && world.time < until)
+		sleep(2)
+	require(get_dist(L, noise) <= 1, "it heard a noise at [noise.x],[noise.y] and got to [L.x],[L.y] from [lair.x],[lair.y]")
+	var/turf/victim_spot = null
+	for (var/D in cardinal)
+		var/turf/N = get_step(L, D)
+		if (open_floor(N))
+			victim_spot = N
+			break
+	second.forceMove(victim_spot)
+	var/before = second.getBruteLoss()
+	L.npc_set_combat_target(second)
+	L.AttackingTarget()
+	require(second.getBruteLoss() > before, "its strike did no harm")
+	require(L.dir == get_dir(L, second), "it struck without facing its victim")
+	L.death()
+	require(L.icon_state == "listener_dead", "dead state is [L.icon_state]")
+	return second.getBruteLoss() - before
+
+/// Returns open tiles 3 to 6 steps from T in a straight clear line, as tile = direction from T.
+/datum/liminal_round_probe/proc/open_lines(turf/T)
+	. = list()
+	for (var/D in cardinal)
+		var/turf/N = T
+		for (var/i = 1 to 6)
+			N = get_step(N, D)
+			if (!open_floor(N))
+				break
+			if (i >= 3)
+				.[N] = D
+
+/// Puts the creature L and its victim H on a clear line. Returns the direction from L to H, or null.
+/datum/liminal_round_probe/proc/face_off(mob/living/L, mob/living/human/H, want_light)
+	for (var/turf/T in block(locate(1, 1, L.z), locate(world.maxx, world.maxy, L.z)))
+		if (!open_floor(T) || istype(T.loc, /area/caribbean/liminal/extraction))
+			continue
+		var/list/lines = open_lines(T)
+		for (var/turf/N in lines)
+			if (liminal_lit(N) == want_light && (!want_light || liminal_lit(T)))
+				L.forceMove(T)
+				H.forceMove(N)
+				return lines[N]
+	return null
+
+/// Waits until L is beside H. Returns TRUE when it got there.
+/datum/liminal_round_probe/proc/comes_to(mob/living/L, mob/living/human/H, deadline_ds)
+	var/until = world.time + deadline_ds
+	while (get_dist(L, H) > 1 && world.time < until)
+		sleep(2)
+	return get_dist(L, H) <= 1
+
+/// L, beside H, strikes. Returns the harm done.
+/datum/liminal_round_probe/proc/strike(mob/living/simple_animal/L, mob/living/human/H)
+	var/before = H.getBruteLoss()
+	L.npc_set_combat_target(H)
+	L.AttackingTarget()
+	return H.getBruteLoss() - before
+
+/// The attendant prowls, passes someone in the dark, and hunts someone in the light.
+/datum/liminal_round_probe/proc/check_attendant(mob/living/simple_animal/hostile/prowler/attendant/L, mob/living/human/first, mob/living/human/second)
+	var/turf/lair = get_turf(L)
+	sleep(100)
+	require(get_turf(L) != lair, "it never left [lair.x],[lair.y]")
+	var/lit = 0
+	var/dark = 0
+	for (var/turf/T in block(locate(1, 1, L.z), locate(world.maxx, world.maxy, L.z)))
+		if (open_floor(T))
+			if (liminal_lit(T))
+				lit++
+			else
+				dark++
+	require(dark > 0.2 * (lit + dark) && lit > 0.2 * (lit + dark), "[lit] lit and [dark] dark tiles")
+	require(face_off(L, second, FALSE), "no dark tile in a clear line ([lit] lit, [dark] dark)")
+	L.set_heading(get_turf(L))
+	L.think()
+	require(!L.target_mob, "it saw someone in the dark")
+	var/obj/item/flashlight/flashlight/F = locate() in second
+	require(F, "no flashlight")
+	F.attack_self(second)
+	sleep(5)
+	require(F.on && liminal_lit(second), "a flashlight does not light its holder ([F.on])")
+	L.think()
+	require(L.target_mob == second && L.icon_state == "attendant_lit", "it missed someone with a flashlight on")
+	F.attack_self(second)
+	sleep(5)
+	L.set_light(0)
+	sleep(5)
+	if (get_dist(L, second) > 1)
+		L.think()
+		require(!L.target_mob && L.icon_state == "attendant", "it kept after someone who went dark")
+	require(face_off(L, second, TRUE), "no lit tile in a clear line")
+	L.think()
+	require(L.target_mob == second, "it missed someone in the light")
+	require(comes_to(L, second, 150), "it did not reach someone in the light, [get_dist(L, second)] tiles away")
+	. = strike(L, second)
+	require(. > 0, "its strike did no harm")
+	L.death()
+	require(L.icon_state == "attendant_dead", "dead state is [L.icon_state]")
+	return "[lit] lit and [dark] dark tiles, [.] harm"
+
+/// The guest holds still while someone looks at it, and comes when they turn away.
+/datum/liminal_round_probe/proc/check_guest(mob/living/simple_animal/hostile/prowler/guest/L, mob/living/human/first, mob/living/human/second)
+	var/turf/lair = get_turf(L)
+	sleep(100)
+	require(get_turf(L) != lair, "it never left [lair.x],[lair.y]")
+	var/D = face_off(L, second, TRUE)
+	require(D, "no lit tiles in a clear line")
+	second.set_dir(turn(D, 180))
+	require(L.watched(), "it does not know it is looked at")
+	var/turf/spot = get_turf(L)
+	var/facing = L.dir
+	L.think()
+	sleep(60)
+	require(L.target_mob == second, "it has no eye for someone in plain sight")
+	require(get_turf(L) == spot && !L.step_x && !L.step_y && L.dir == facing, "it moved while it was looked at")
+	second.set_dir(D)
+	require(!L.watched(), "it holds still for someone's back")
+	require(comes_to(L, second, 150), "it did not come up behind them, [get_dist(L, second)] tiles away")
+	require(L.icon_state == "guest_reach", "its hands are down beside its victim")
+	second.set_dir(get_dir(second, L))
+	require(!strike(L, second), "it struck while it was looked at")
+	second.set_dir(turn(get_dir(second, L), 180))
+	. = strike(L, second)
+	require(. > 0, "its strike did no harm")
+	L.death()
+	require(L.icon_state == "guest_dead", "dead state is [L.icon_state]")
+
 /datum/liminal_round_probe/proc/drive()
 	var/failure = null
 	try
@@ -192,33 +329,15 @@ var/global/datum/liminal_round_probe/liminal_round_probe = new
 
 		phase = "creature"
 		wait_for("threat_out", 900, "no creature came")
-		var/mob/living/simple_animal/hostile/echofiend/listener/L = M.threat
-		require(istype(L), "the creature is [L.type]")
-		var/turf/lair = get_turf(L)
-		var/list/way = route(lair, list(get_turf(first)))
-		require(way && way.len > 10, "it cannot reach the surveyors on foot")
-		// A noise ten steps from it brings it there.
-		var/turf/noise = way[10]
-		L.hear_sound(noise)
-		var/until = world.time + 200
-		while (get_turf(L) != noise && world.time < until)
-			sleep(2)
-		require(get_dist(L, noise) <= 1, "it heard a noise at [noise.x],[noise.y] and got to [L.x],[L.y] from [lair.x],[lair.y]")
-		var/turf/victim_spot = null
-		for (var/D in cardinal)
-			var/turf/N = get_step(L, D)
-			if (open_floor(N))
-				victim_spot = N
-				break
-		second.forceMove(victim_spot)
-		var/before = second.getBruteLoss()
-		L.npc_set_combat_target(second)
-		L.AttackingTarget()
-		require(second.getBruteLoss() > before, "its strike did no harm")
-		require(L.dir == get_dir(L, second), "it struck without facing its victim")
-		L.death()
-		require(L.icon_state == "listener_dead", "dead state is [L.icon_state]")
-		pass("creature", second.getBruteLoss() - before)
+		require(istype(M.threat, M.threat_type), "the creature is [M.threat.type]")
+		var/found
+		if (istype(M.threat, /mob/living/simple_animal/hostile/prowler/attendant))
+			found = check_attendant(M.threat, first, second)
+		else if (istype(M.threat, /mob/living/simple_animal/hostile/prowler/guest))
+			found = check_guest(M.threat, first, second)
+		else
+			found = check_listener(M.threat, first, second)
+		pass("creature", "[M.threat.name]: [found]")
 
 		phase = "panel"
 		steps = walk_way(first, beside(panel), "the panel")
