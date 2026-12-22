@@ -45,7 +45,7 @@
 
 /obj/structure/docking_port
 	var/tmp/datum/weakref/approach_craft // the craft whose autopilot flies in to this port
-	var/tmp/obj/structure/ils/docking_beacon/approach_lit_by
+	var/tmp/obj/structure/ils/docking_beacon/approach_lit_by // set with SET_WEAK
 	var/tmp/approach_checked = -1000
 
 // A port on a habitat hatch opens away from its module (docking_view.dm). A
@@ -95,11 +95,12 @@
 /obj/structure/docking_port/proc/approach_beacon()
 	if (world.time >= approach_checked + DOCK_BEACON_CACHE || (approach_lit_by && QDELETED(approach_lit_by)))
 		approach_checked = world.time
-		approach_lit_by = null
+		var/obj/structure/ils/docking_beacon/lit
 		for (var/obj/structure/ils/docking_beacon/B in ils_stations)
 			if (!QDELETED(B) && B.z == z && B.beacon_port() == src)
-				approach_lit_by = B
+				lit = B
 				break
+		SET_WEAK(approach_lit_by, lit)
 	return (approach_lit_by && approach_lit_by.ils_powered()) ? approach_lit_by : null
 
 /// Has the port look for its beacon again on the next reading.

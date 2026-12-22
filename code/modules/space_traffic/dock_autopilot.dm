@@ -38,7 +38,7 @@
 #define DOCK_SEARCH_EDGE 26 // tiles of room round her and the port she looks for a way through
 
 /datum/dock_autopilot
-	var/obj/structure/craft
+	var/tmp/obj/structure/flown // set with SET_WEAK
 	var/datum/weakref/port_ref
 	var/phase = "off"
 	var/held_phase // what she was doing when a controller told her to hold
@@ -61,11 +61,11 @@
 
 /datum/dock_autopilot/New(obj/structure/S = null)
 	..()
-	craft = S
+	SET_WEAK(flown, S)
 
 /datum/dock_autopilot/Destroy()
 	stop_timer()
-	craft = null
+	SET_WEAK(flown, null)
 	grid = null
 	grid_sum = null
 	route = null
@@ -113,7 +113,7 @@
 /datum/dock_autopilot/proc/port_refusal(obj/structure/docking_port/P)
 	if (!P || QDELETED(P) || !isturf(P.loc) || !P.approach_way())
 		return "the port is gone"
-	return P.approach_busy(craft)
+	return P.approach_busy(flown)
 
 /// Tells whoever is aboard, or watching, what the autopilot does.
 /datum/dock_autopilot/proc/tell(text, bad = FALSE)
@@ -186,7 +186,7 @@
 	slowed = FALSE
 	held_phase = null
 	var/obj/structure/docking_port/P = port()
-	if (P && P.approach_craft && P.approach_craft.resolve() == craft)
+	if (P && P.approach_craft && P.approach_craft.resolve() == flown)
 		P.approach_craft = null
 
 /// Gives the craft back to her pilot at once.
@@ -206,7 +206,7 @@
 	if (running())
 		switch_off()
 	port_ref = WEAKREF(P)
-	P.approach_craft = WEAKREF(craft)
+	P.approach_craft = WEAKREF(flown)
 	reason = ""
 	replans = 0
 	route = null
@@ -278,7 +278,7 @@
 /datum/dock_autopilot/proc/turn_now()
 	set waitfor = FALSE
 	timer = null
-	if (QDELETED(src) || !craft || QDELETED(craft))
+	if (QDELETED(src) || !flown || QDELETED(flown))
 		return
 	// The last turn is still looking for a way: an order came in meanwhile.
 	if (thinking)
@@ -484,7 +484,7 @@
 	var/list/own = list()
 	for (var/list/O in tiles_of)
 		own["[O[1]],[O[2]]"] = TRUE
-	var/turf/here = get_turf(craft)
+	var/turf/here = get_turf(flown)
 	var/list/edge = flight_room()
 	for (var/n in 1 to max(1, tiles))
 		for (var/list/O in tiles_of)
@@ -499,10 +499,10 @@
 			if (.)
 				return
 			// A pod stands on one tile and reaches over more (orbit_pods.dm).
-			var/obj/structure/orbit_pod/P = orbit_pod_hull_at(T, craft)
+			var/obj/structure/orbit_pod/P = orbit_pod_hull_at(T, flown)
 			if (P && wide_counts(P))
 				return "[P.name] in the way at [T.x],[T.y]"
-			if (space_freighter_hull_at(T, craft))
+			if (space_freighter_hull_at(T, flown))
 				return "a freighter in the way at [T.x],[T.y]"
 
 // The room round her and the port, one entry a tile: TRUE where something
@@ -512,7 +512,7 @@
 /datum/dock_autopilot/proc/read_grid(px, py)
 	var/list/at = hatch_at()
 	var/list/edge = flight_room()
-	var/turf/here = get_turf(craft)
+	var/turf/here = get_turf(flown)
 	grid_x = max(edge[1], min(at[1], px) - DOCK_SEARCH_EDGE)
 	grid_y = max(edge[2], min(at[2], py) - DOCK_SEARCH_EDGE)
 	grid_w = min(edge[3], max(at[1], px) + DOCK_SEARCH_EDGE) - grid_x + 1
@@ -534,13 +534,13 @@
 		CHECK_TICK
 	// Pods and other wide things stand on one tile and reach over more.
 	for (var/obj/structure/orbit_pod/P in orbit_pods)
-		if (!QDELETED(P) && P.z == z0 && P != craft && wide_counts(P))
+		if (!QDELETED(P) && P.z == z0 && P != flown && wide_counts(P))
 			mark_wide(found, P.x, P.y, 2)
 	for (var/obj/structure/orbit_satellite/S in orbit_satellites)
 		if (!QDELETED(S) && S.z == z0 && wide_counts(S))
 			mark_wide(found, S.x, S.y, 1)
 	for (var/obj/structure/space_freighter/F in space_freighters())
-		if (QDELETED(F) || !F.density || F.z != z0 || F == craft)
+		if (QDELETED(F) || !F.density || F.z != z0 || F == flown)
 			continue
 		for (var/ty in max(grid_y, F.y) to min(grid_y + grid_h - 1, F.y + F.high() - 1))
 			for (var/tx in max(grid_x, F.x) to min(grid_x + grid_w - 1, F.x + F.wide() - 1))

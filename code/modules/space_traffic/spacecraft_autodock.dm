@@ -223,7 +223,7 @@
 
 /// Returns the ship's helm.
 /datum/dock_autopilot/ship/proc/helm()
-	var/obj/structure/chart_helm/orbit/O = craft
+	var/obj/structure/chart_helm/orbit/O = flown
 	return istype(O) ? O : null
 
 // Her outer hatches that face port P, on its deck: list(dx, dy) from the helm.
@@ -238,7 +238,7 @@
 			. += list(list(T.x - O.x, T.y - O.y))
 
 /datum/dock_autopilot/ship/hatch_at()
-	return (craft && hatch) ? list(craft.x + hatch[1], craft.y + hatch[2]) : null
+	return (flown && hatch) ? list(flown.x + hatch[1], flown.y + hatch[2]) : null
 
 /datum/dock_autopilot/ship/hull()
 	. = list()
@@ -261,7 +261,7 @@
 
 // She keeps to the lot she lies in, a tile in from its edges, as by hand.
 /datum/dock_autopilot/ship/flight_room()
-	var/list/box = orbit_lot_box(orbit_lot_of(craft))
+	var/list/box = orbit_lot_box(orbit_lot_of(flown))
 	return box ? list(box[1] + 1, box[2] + 1, box[3] - 1, box[4] - 1) : ..()
 
 /datum/dock_autopilot/ship/velocity()

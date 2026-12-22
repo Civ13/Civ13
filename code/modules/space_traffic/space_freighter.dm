@@ -62,7 +62,7 @@
 
 /obj/structure/space_freighter
 	name = "cargo freighter"
-	desc = "An uncrewed cargo freighter: a pressurised hold with a docking ring in front, six containers strapped to an open truss, and two engines behind. She flies herself."
+	desc = "A cargo freighter that flies herself, with nobody aboard. She has a pressurised hold with a docking ring in front, six containers strapped to an open truss, and two engines behind."
 	icon = 'icons/obj/space_freighter.dmi'
 	icon_state = "freighter"
 	layer = 3.5
@@ -382,7 +382,7 @@
 
 /// Returns the freighter this autopilot flies.
 /datum/dock_autopilot/freighter/proc/freighter()
-	var/obj/structure/space_freighter/F = craft
+	var/obj/structure/space_freighter/F = flown
 	return istype(F) ? F : null
 
 /datum/dock_autopilot/freighter/hatch_at()
@@ -404,28 +404,28 @@
 
 // Before she is in sight she takes up no room.
 /datum/dock_autopilot/freighter/own_tiles()
-	return craft.density ? ..() : list()
+	return flown.density ? ..() : list()
 
 // She is one storey high: what stands on the station's other decks is not in her way.
 /datum/dock_autopilot/freighter/tile_blocked(turf/T)
 	if (!T)
 		return "the edge of the world"
-	var/storey = craft.storey_fitting
+	var/storey = flown.storey_fitting
 	if (storey ? loft_at(T, storey) : (T.density || !istype(T, /turf/floor/space)))
 		return "a hull in the way at [T.x],[T.y]"
 	if (keep_out && T.x >= keep_out[1] && T.y >= keep_out[2] && T.x <= keep_out[3] && T.y <= keep_out[4])
 		return "the station shuttle's lane"
 	for (var/atom/movable/A in T) // any storey: the storey is checked below
-		if (A == craft || isobserver(A) || (!A.density && !isliving(A)) || storey_of(A) != storey)
+		if (A == flown || isobserver(A) || (!A.density && !isliving(A)) || storey_of(A) != storey)
 			continue
 		return "[A.name] in the way at [T.x],[T.y]"
 	return null
 
 /datum/dock_autopilot/freighter/wide_counts(obj/structure/S)
-	return orbit_world() || same_storey(S, craft)
+	return orbit_world() || same_storey(S, flown)
 
 /datum/dock_autopilot/freighter/flight_room()
-	var/list/box = orbit_world() ? orbit_lot_box(orbit_lot_of(craft)) : null
+	var/list/box = orbit_world() ? orbit_lot_box(orbit_lot_of(flown)) : null
 	return box || ..()
 
 // With no lit beacon at the port she comes in by eye, slowly.
@@ -436,7 +436,7 @@
 		. = max(., round(10 / DOCK_SPEED_NEAR))
 
 /datum/dock_autopilot/freighter/velocity()
-	return craft.traffic_velocity()
+	return flown.traffic_velocity()
 
 /datum/dock_autopilot/freighter/step_craft(dir, delay)
 	var/obj/structure/space_freighter/F = freighter()
@@ -451,9 +451,9 @@
 	. = ..()
 	if (.)
 		return
-	if (turn(P.approach_way(), 180) != craft.dir)
+	if (turn(P.approach_way(), 180) != flown.dir)
 		return "that port faces another way than she can dock"
-	if (P.storey_fitting != craft.storey_fitting)
+	if (P.storey_fitting != flown.storey_fitting)
 		return "that port is on another deck"
 	return (orbit_world() ? orbit_attitude_docking_refusal(P.owner()) : null) // orbit_attitude.dm
 
