@@ -52,6 +52,11 @@
 				return S
 	return null
 
+/// Returns which way the deck under the mast faces: the mast of a ship of frames takes her facing only at her first turn.
+/obj/structure/vehicleparts/movement/sail/proc/deck_facing()
+	var/obj/structure/vehicleparts/axis/ship/S = frame_ship()
+	return S ? S.dir : dir
+
 /// Returns the frame or floor of this mast's vessel on T, which sails with her, or null.
 /obj/structure/vehicleparts/movement/sail/proc/deck_part(turf/T)
 	var/obj/structure/vehicleparts/axis/ship/S = frame_ship()
@@ -158,14 +163,15 @@
 	// Under way she carries everything aboard off its tile alike: his place is kept against the mast's.
 	tree_climb_from_x = step_x - M.step_x
 	tree_climb_from_y = step_y - M.step_y
+	tree_climb_from_facing = M.deck_facing()
 	if (loc != M.loc)
 		forceMove(M.loc)
-		step_x = M.step_x
-		step_y = M.step_y
 	if (loc != M.loc)
 		tree_climb_from = null
 		tree_climb_from_deck = null
 		return FALSE
+	step_x = M.step_x
+	step_y = M.step_y
 	climbed_tree = M
 	SET_WEAK_ON(M, tree_climber, src)
 	masts_aloft |= M
@@ -208,7 +214,7 @@
 		to_chat(H, SPAN_WARNING("Someone is up \the [src]."))
 		return TRUE
 	H.visible_message(SPAN_NOTICE("[H] starts building a crow's nest on \the [src]."), SPAN_NOTICE("You start building a crow's nest at the masthead..."))
-	if (!hull_wait(H, MAST_NEST_TIME, src) || QDELETED(src) || QDELETED(S) || crows_nest || S.amount < MAST_NEST_WOOD)
+	if (!hull_wait(H, MAST_NEST_TIME, src) || QDELETED(src) || QDELETED(S) || !within_reach(H, src) || crows_nest || S.amount < MAST_NEST_WOOD)
 		return TRUE
 	S.use(MAST_NEST_WOOD)
 	crows_nest = TRUE

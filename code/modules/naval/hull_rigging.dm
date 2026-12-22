@@ -110,7 +110,7 @@
 			climb_motion = climber.body_motion_climb(climb > 0, time)
 		// On a deck under way he only has to stay where he is on it.
 		var/aboard = vehicle_offset_deck_place(H) ? TRUE : FALSE
-		var/done = aboard ? (sea_wait_aboard(H, time, null) && !QDELETED(target)) : do_after(H, time, target)
+		var/done = aboard ? (sea_wait_aboard(H, time, null, target)) : do_after(H, time, target)
 		if (climb_motion)
 			var/mob/living/human/climber = H
 			climber.body_motion_stop(climb_motion)

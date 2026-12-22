@@ -292,8 +292,8 @@ var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 // only that they keep their place on the deck (craft/vehicle_offset.dm),
 // checked all through it, so a walk away and back still breaks it off. A
 // quarter turn of the vessel under them breaks it off too.
-/// Waits delay for user at target as do_after does, letting a moving deck carry them. Returns TRUE when it was not interrupted.
-/proc/sea_wait_aboard(mob/user, delay, atom/target)
+/// Waits delay for user at target as do_after does, letting a moving deck carry them. With beside, that thing must stay as near as it was. Returns TRUE when it was not interrupted.
+/proc/sea_wait_aboard(mob/user, delay, atom/target, atom/beside = null)
 	var/list/place = vehicle_offset_deck_place(user)
 	if (!place)
 		return do_after(user, delay, target)
@@ -302,9 +302,11 @@ var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 		target = null
 	var/datum/progressbar/bar = new(user, delay, target || user)
 	var/start = world.time
+	// Two things on one deck can cross into their next tiles a moment apart.
+	var/reach = beside ? max(1, get_dist(user, beside)) + 1 : 0
 	. = TRUE
 	while (world.time < start + delay)
-		if (!do_after(user, 1, target, progress = FALSE, can_move = TRUE) || !vehicle_offset_deck_still(user, place))
+		if (!do_after(user, 1, target, progress = FALSE, can_move = TRUE) || !vehicle_offset_deck_still(user, place) || (beside && (QDELETED(beside) || get_dist(user, beside) > reach)))
 			. = FALSE
 			break
 		bar.update(world.time - start)

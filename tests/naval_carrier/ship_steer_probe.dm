@@ -588,11 +588,21 @@ var/naval_runtime_error = FALSE
 		if (abs(orbit_heading_delta(S.steer_angle(), 270)) < 10)
 			break
 	S.set_rudder(0)
+	switch (turn(S.dir, -90))
+		if (NORTH)
+			topman.step_y += 8
+		if (SOUTH)
+			topman.step_y -= 8
+		if (EAST)
+			topman.step_x += 8
+		if (WEST)
+			topman.step_x -= 8
 	naval_sailing = TRUE
 	spawn(0)
 		while (naval_sailing)
 			steer_sail(S, 1)
 			sleep(world.tick_lag)
+	naval_check(!hull_wait(topman, 40, get_turf(topman)), "work on something she sails away from is broken off")
 	var/list/sailed_from = steer_px(S)
 	naval_check(topman.climb_mast(M) && topman.climbed_tree == M, "climbed while she sails")
 	var/list/sailed_to = steer_px(S)
@@ -631,6 +641,10 @@ var/naval_runtime_error = FALSE
 	naval_check(rest[1] == topman.pixel_x && rest[2] == topman.pixel_y, "an attack's motion brings him back there")
 	S.set_rudder(0)
 	topman.climb_down_tree()
+	// Eight pixels to the right of the plank's middle as she faced, he comes down eight to its right as she faces now.
+	var/right = turn(S.dir, -90)
+	var/list/stands = list(topman.step_x - M.step_x, topman.step_y - M.step_y)
+	naval_check(stands[1] == (right == EAST ? 8 : (right == WEST ? -8 : 0)) && stands[2] == (right == NORTH ? 8 : (right == SOUTH ? -8 : 0)), "at the same place on it after her turns ([jointext(stands, ",")] facing [S.dir])")
 	naval_check(topman.loc == deck.loc && !topman.climbed_tree && !S.passage && craft_of_axis(S).aloft_reach() == 0, "and comes down on the plank he climbed from, wherever she has sailed ([topman.x],[topman.y] for [deck.x],[deck.y])")
 	steer_sail(S, 3)
 	naval_check(topman.loc == deck.loc, "where she carries him on")

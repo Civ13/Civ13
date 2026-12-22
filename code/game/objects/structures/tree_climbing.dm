@@ -74,6 +74,7 @@ var/global/list/tree_canopy_tops = list()
 /mob/living/human/var/tmp/datum/weakref/tree_climb_from_deck = null // Up a mast: the part of her deck he climbed from, which sails with her (naval/hull_masts.dm).
 /mob/living/human/var/tmp/tree_climb_from_x = 0
 /mob/living/human/var/tmp/tree_climb_from_y = 0
+/mob/living/human/var/tmp/tree_climb_from_facing = 0 // Up a mast: the way her deck faced when he climbed, 0 up a tree.
 /mob/living/human/var/tmp/tree_climb_busy = FALSE
 /mob/living/human/var/tmp/tree_climb_pixel_x = 0
 /mob/living/human/var/tmp/tree_climb_pixel_y = 0
@@ -319,8 +320,24 @@ var/global/list/tree_canopy_tops = list()
 		tree_climb_from_deck = null
 	if (!fall && isturf(from) && isturf(loc) && from.z == z && get_dist(from, loc) <= 1 && (!W || W.loc == loc))
 		forceMove(from)
-		step_x = tree_climb_from_x + (W ? W.step_x : 0)
-		step_y = tree_climb_from_y + (W ? W.step_y : 0)
+		var/off_x = tree_climb_from_x
+		var/off_y = tree_climb_from_y
+		var/obj/structure/vehicleparts/movement/sail/M = W
+		if (istype(M) && tree_climb_from_facing)
+			// The deck has turned under him: the same place on the plank, not the same compass offset.
+			switch (round(dir2angle(M.deck_facing()) - dir2angle(tree_climb_from_facing) + 360, 90) % 360)
+				if (90)
+					off_x = tree_climb_from_y
+					off_y = -tree_climb_from_x
+				if (180)
+					off_x = -tree_climb_from_x
+					off_y = -tree_climb_from_y
+				if (270)
+					off_x = -tree_climb_from_y
+					off_y = tree_climb_from_x
+		step_x = off_x + (W ? W.step_x : 0)
+		step_y = off_y + (W ? W.step_y : 0)
+	tree_climb_from_facing = 0
 	vehicle_tilt_rest(src, initial(pixel_x), initial(pixel_y))
 	if (fall)
 		var/from_what = istype(W, /obj/structure/wild) || !W ? "out of the tree" : "from \the [W]"
