@@ -1174,6 +1174,7 @@
 #include "code\modules\1713\cane.dm"
 #include "code\modules\1713\canopy_shelter.dm"
 #include "code\modules\1713\climate_normals.dm"
+#include "code\modules\1713\cloud_shadows.dm"
 #include "code\modules\1713\crop_frost.dm"
 #include "code\modules\1713\crop_genetics.dm"
 #include "code\modules\1713\crop_watering.dm"

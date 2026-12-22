@@ -94,5 +94,4 @@ The spellbook also sells items: a **scroll of passage** (1 point, takes the wiza
 
 ## Safes
 
-
 Every safe opens to its combination, which is two numbers. Type them in the safe's window and choose **Dial**. With a stethoscope in your hand you can listen to the tumblers instead, which tells you the numbers. That takes 45 seconds on the safe in the Captain's Office and five minutes on any other. An open safe shows its own combination. After you shut the door, choose **Spin the dial** to lock it.
