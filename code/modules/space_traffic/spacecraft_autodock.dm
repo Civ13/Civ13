@@ -105,7 +105,8 @@
 	. = autodock.port_refusal(P)
 
 // The port a controller gave her comes first, then the one chosen in the
-// docking view, then the nearest that will have her.
+// docking view, then the nearest that will have her. When every lit port
+// refuses her, the nearest of those: autodock_refusal() then says why.
 /// Returns the docking port the ship would fly herself in to, or null.
 /obj/structure/chart_helm/orbit/proc/autodock_port(port_id = null)
 	var/obj/structure/docking_port/given = tower_given_port()
@@ -113,13 +114,18 @@
 		return given
 	var/datum/dock_autopilot/ship/A = autodock_set()
 	var/obj/structure/docking_port/best = null
+	var/obj/structure/docking_port/refused = null
 	for (var/list/row in docking_ports_near()) // docking_view.dm: nearest first
 		var/obj/structure/docking_port/P = row[5]
 		if (port_id && row[1] == port_id)
 			return P
-		if (!best && P.approach_beacon() && length(A.hatches_for(P)) && !A.port_refusal(P))
+		if (best || !P.approach_beacon() || !length(A.hatches_for(P)))
+			continue
+		if (!A.port_refusal(P))
 			best = P
-	return best
+		else if (!refused)
+			refused = P
+	return best || refused
 
 /// Has the ship fly in to a port and hard dock by herself. port_id is a port of the docking view, null for the best near. Returns why she cannot, or null.
 /obj/structure/chart_helm/orbit/proc/autodock_in(mob/user, port_id = null)
