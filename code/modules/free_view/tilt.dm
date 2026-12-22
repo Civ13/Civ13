@@ -1,0 +1,634 @@
+// The 2.5D view: the ground squashed as if seen from above at an angle, with walls, upper floors and roofs raised off it.
+//
+// It is the turned view (free_view.dm) with one more step on the ground's planes: after the turn they are squashed to
+// client.view_squash of their height. With P for the two together, what stands is given the inverse of P about its foot
+// (free_view_upright()), and everything raised is raised by the inverse of P times (0, height): a height is a distance up
+// the screen, so it can't be a pixel offset, which the planes would turn and squash. A wall's side is a picture whose width
+// lies along the tile's edge and whose height goes up the screen, so it stays joined to the ground at every angle.
+//
+// Everything with a height is on a plane of its own (TILT_PLANE), ordered by how near the viewer it is (view_depth_layer()).
+// That plane is over the light, which lies flat on the ground and would light a wall by the tile behind it, so each picture
+// takes the colour of the light on its own tile, and a wall's side that of the tile it faces (tile_light()).
+
+#define TILT_LAYER 5
+#define TILT_ROWS 60 // most rows from the middle that are kept in order
+#define TILT_STUB 8 // pixels left of a wall that is cut away in front of the player
+#define TILT_RESCAN 20 // deciseconds a tile's walls and floors are kept for
+#define TILT_HALL 20 // tiles to the walls round a hall that is open to its roof
+#define TILT_HALL_STOREYS 4 // and the most storeys of galleries seen across it
+#define TILT_CUT 4 // rows in front of the player in which a building or wall of one storey hides them,
+#define TILT_CUT_STOREYS 3 // and the storeys more that are looked for, at TILT_CUT_MORE rows each
+#define TILT_CUT_MORE 3
+#define TILT_DOOR 42 // pixels a door is tall in its wall,
+#define TILT_PANE 38 // and a window,
+#define TILT_SILL 11 // which begins this far up
+#define TILT_RUN 40 // tiles a wall is cut away along
+#define TILT_SIDE 0.25 // how far a side must face the viewer to count, as the sine of its angle
+// Places in a raised tile's record.
+#define TILT_UNSEEN -1
+#define TILT_SEEN 1
+#define TILT_REC_KEY 1
+#define TILT_REC_PIECES 2 // list(list(image, side, up, layer part, storey))
+
+/// How much of its height the ground is drawn at: 1 looks straight down.
+/client/var/tmp/view_squash = 1
+
+/// Returns the layer of a picture of A on a tilted screen whose top is at bearing: farther rows first, then lower storeys, then part. zero is the depth (view_depth_key()) that lies in the middle of the layers.
+/proc/view_depth_layer(atom/A, bearing, storey = 0, part = 0, zero = 0)
+	. = TILT_LAYER + clamp(view_depth_key(A, bearing) - zero, -TILT_ROWS, TILT_ROWS) * TILT_ROW + storey * TILT_LEVEL + part * TILT_PART
+	if (part >= TILT_THINGS)
+		. += clamp(creature_depth_true_layer(A) - TURF_LAYER, 0, 5) * TILT_PART * 0.15
+
+/datum/free_view
+	var/list/raised = list() // turf = list(TILT_REC_...), the walls, upper floors and roofs drawn
+	var/list/solids = list() // thing = list(its look, what else its shape goes by, its pieces), the furniture with a shape (solid.dm)
+	var/list/scanned = list() // turf = when its walls and floors are to be read again
+	var/list/sites = list() // turf = what tile_parts() reads there, where a tile has any walls, upper floors or roof, seen or not
+	var/list/cuts = list() // turf = the storey it is cut away from, as of the last look
+	var/list/cut_whole = list() // buildings and walls that would hide the player = TRUE
+	var/list/cut_own = list() // the building the player is in, or those round their hall = TRUE
+	var/list/near_ways = list() // the sides of a tile that face the viewer
+	var/datum/side_view/reader = null // owned
+	var/raised_for = null // the bearing and middle the pieces were last ordered for
+	var/list/lights = list() // turf = the colour of its light, as of the last look
+	var/lights_at = 0 // when that was
+	var/lights_sky = null // and the daylight then
+	var/turf/raised_from = null // where the player stood when walls and roofs were last gone over
+	var/in_hall = FALSE // whether they are in an indoor hall that is open to its roof
+	var/hall_top = 0 // the highest storey of the galleries that they see across that hall from its floor, or 0
+	var/view_storey = 0 // the storey the player stands on
+	var/view_ceiling = 1 // and the next one up that has a floor or roof over them
+
+/// Returns how far up the screen A stands off the ground.
+/datum/free_view/proc/lift_of(atom/A)
+	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_seat(A) + on_climb(A) - tilt_in_pit(A)
+
+/// Returns the layer of a picture of A on this screen.
+/datum/free_view/proc/tilt_layer(atom/A, storey, part)
+	return view_depth_layer(A, depth_bearing, storey, part, depth_zero)
+
+/// Takes the raised pieces off the player.
+/datum/free_view/proc/clear_raised()
+	clear_covers()
+	climbs = list()
+	if (!raised.len && !solids.len)
+		return
+	if (owner)
+		var/list/gone = list()
+		for (var/atom/A as anything in solids)
+			for (var/list/piece in solids[A][3])
+				gone += piece[1]
+		for (var/turf/T in raised)
+			for (var/list/piece in raised[T][TILT_REC_PIECES])
+				gone += piece[1]
+		owner.images -= gone
+	raised = list()
+	solids = list()
+	scanned = list()
+	sites = list()
+	lights = list()
+	raised_for = null
+
+/// Returns the colour of the light on turf T now, white where nothing shades it.
+/datum/free_view/proc/tile_light(turf/T)
+	if (!T)
+		return "#ffffff"
+	. = lights[T]
+	if (.)
+		return
+	. = tilt_light(T)
+	lights[T] = .
+
+/// Works out the colour of the light on turf T: the mean of its four corners, with the daylight the client adds itself.
+/proc/tilt_light(turf/T)
+	var/atom/movable/lighting_overlay/O = T.lighting_overlay
+	var/list/M = O ? O.color : null
+	if (!islist(M) || M.len < 15)
+		return "#ffffff"
+	var/red = (M[1] + M[5] + M[9] + M[13]) / 4
+	var/green = (M[2] + M[6] + M[10] + M[14]) / 4
+	var/blue = (M[3] + M[7] + M[11] + M[15]) / 4
+	if (daylight_on_client())
+		var/day = daylight_lum(T.get_window_coeff())
+		var/list/sun = sun_daylight_tint()
+		red += sun ? day * sun[1] : day
+		green += sun ? day * sun[2] : day
+		blue += sun ? day * sun[3] : day
+	// In whole steps, so a flicker too small to see sends nothing.
+	return rgb(round(clamp(red, 0, 1) * 255, 5), round(clamp(green, 0, 1) * 255, 5), round(clamp(blue, 0, 1) * 255, 5))
+
+/// Returns colour as it looks in light.
+/proc/tilt_lit(colour, light)
+	if (light == "#ffffff")
+		return colour
+	if (!colour)
+		return light
+	if (!istext(colour))
+		return colour
+	var/list/C = rgb2num(colour)
+	var/list/L = rgb2num(light)
+	return rgb(C[1] * L[1] / 255, C[2] * L[2] / 255, C[3] * L[3] / 255)
+
+/// Puts the light of now on everything that stands on this screen.
+/datum/free_view/proc/look_light()
+	var/sky = "[time_of_day]"
+	if (daylight_on_client())
+		sky += json_encode(sun_daylight_tint())
+	var/list/changed = list()
+	// Every tile afresh when the daylight changes, and now and then for what else lets it in; between, those whose own light has.
+	var/afresh = sky != lights_sky || !(looks % 20)
+	lights_sky = sky
+	for (var/turf/T as anything in lights)
+		var/atom/movable/lighting_overlay/O = T.lighting_overlay
+		if (!afresh && (!O || O.changed_at < lights_at))
+			continue
+		var/now = tilt_light(T)
+		if (now != lights[T])
+			lights[T] = now
+			changed[T] = TRUE
+	lights_at = world.time
+	if (changed.len)
+		for (var/turf/T as anything in raised)
+			light_pieces(raised[T][TILT_REC_PIECES], changed)
+		for (var/atom/A as anything in solids)
+			light_pieces(solids[A][3], changed)
+	for (var/mob/M in creatures)
+		var/image/I = creatures[M]
+		var/light = tile_light(get_turf(M))
+		if (I.color != light)
+			I.color = light
+
+/// Puts the light of now on those of these pieces that take it from a tile in changed.
+/datum/free_view/proc/light_pieces(list/pieces, list/changed)
+	for (var/list/piece as anything in pieces)
+		if (!piece[7] || !changed[piece[8]])
+			continue
+		var/light = lights[piece[8]]
+		piece[9] = light
+		var/image/I = piece[1]
+		I.color = tilt_lit(piece[7], light)
+
+/// Returns the matrix of a raised piece on ground turned off by off degrees: side is "top" (flat, up pixels up), or "front", "left" or "right" (that side of the tile, from up to up + tall pixels).
+/proc/tilt_matrix(side, off, squash, up, tall)
+	// One pixel up the screen, on the ground's plane.
+	var/qx = sin(off) / squash
+	var/qy = cos(off) / squash
+	if (side == "top")
+		return matrix(1, 0, up * qx, 0, 1, up * qy)
+	var/k = tall / 32
+	var/mid = up + tall / 2
+	switch (side)
+		if ("left")
+			return matrix(0, k * qx, mid * qx - 16, -1, k * qy, mid * qy)
+		if ("right")
+			return matrix(0, k * qx, mid * qx + 16, 1, k * qy, mid * qy)
+	return matrix(1, k * qx, mid * qx, 0, k * qy, mid * qy - 16)
+
+/// Runs piece through angles, each lasting each. sets keeps the matrices the pieces share.
+/datum/free_view/proc/run_raised(list/piece, list/angles, each, list/sets)
+	var/key = "[piece[2]],[piece[3]],[piece[4]]"
+	var/list/M = sets[key]
+	if (!M)
+		M = list()
+		for (var/k = 1 to angles.len)
+			var/tip = tip_of(k)
+			var/up = piece[3] * tip
+			var/tall = piece[4] * max(tip, 0.01) // a face with no height at all has no matrix
+			M += piece.len > 9 ? tilt_face_matrix(piece[10], angles[k], squash_at(k), up, tall) : tilt_matrix(piece[2], angles[k], squash_at(k), up, tall)
+		sets[key] = M
+	// From indoors, the storeys over the player were not there in the flat view.
+	var/list/alphas = null
+	if (tips && piece[6] > view_storey && cut_own.len)
+		alphas = tip_fade()
+	else if (tips && piece.len > 9)
+		alphas = tip_shapes()
+	free_view_run(piece[1], M, each, alphas)
+
+/datum/free_view/proc/draw_raised(list/angles, each)
+	var/list/sets = list()
+	for (var/turf/T in raised)
+		for (var/list/piece in raised[T][TILT_REC_PIECES])
+			run_raised(piece, angles, each, sets)
+	for (var/atom/A as anything in solids)
+		for (var/list/piece in solids[A][3])
+			run_raised(piece, angles, each, sets)
+	draw_covers(angles, each)
+
+/// Brings the raised pieces in line with the walls, floors and roofs around the player.
+/datum/free_view/proc/look_raised(list/tiles, reach, list/angles, each, bearing)
+	if (!reader)
+		reader = new /datum/side_view(null, null)
+	var/mob/M = owner.mob
+	var/storey = max(0, storey_of(M))
+	if (storey != view_storey)
+		view_storey = storey
+		draw()
+	var/turf/inside = null
+	var/list/own = list()
+	for (var/turf/T in tilt_inside())
+		if (!inside)
+			inside = T
+		own[reader.buildings[T]] = TRUE
+	in_hall = inside && inside != centre
+	var/list/over = reader.tile_parts(centre, 0)
+	var/list/over_floors = over[3]
+	view_ceiling = storey + 1
+	if (in_hall)
+		// Open right up to the roof, as high as the galleries round it go.
+		over = reader.tile_parts(inside, 0)
+		view_ceiling = max(view_ceiling, istype(over[3]["[over[4]]"], /obj/structure/loft/built/roof_top) ? over[4] : over[4] + 1)
+	else
+		while (view_ceiling < over[4] && !over_floors["[view_ceiling]"])
+			view_ceiling++
+	hall_look(in_hall && !storey ? min(view_ceiling - 1, TILT_HALL_STOREYS) : 0)
+	var/list/sets = list()
+	var/list/fresh = list()
+	var/list/gone = list()
+	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : null
+	var/order = "[depth_bearing],[depth_zero]"
+	var/reorder = raised_for != order
+	var/list/known = list() // the buildings the player sees some part of
+	var/list/unseen = list() // the tiles of buildings that are out of sight
+	raised_for = order
+	cut_update(bearing, own)
+	for (var/turf/T in raised)
+		if (get_dist(T, centre) > reach)
+			for (var/list/piece in raised[T][TILT_REC_PIECES])
+				gone += piece[1]
+			raised -= T
+	for (var/turf/T in scanned)
+		if (get_dist(T, centre) > reach)
+			scanned -= T
+			sites -= T
+	for (var/turf/T as anything in tiles)
+		var/stale = world.time >= scanned[T]
+		if (stale)
+			// Spread out, so the tiles are not all read again in one tick.
+			scanned[T] = world.time + TILT_RESCAN + (T.x * 3 + T.y * 7) % 10
+			var/list/parts = tilt_site(T)
+			if (parts)
+				sites[T] = parts
+			else
+				sites -= T
+		var/list/had = raised[T]
+		if (!sites[T] && !had)
+			continue
+		var/sight = hidden ? tilt_sight(T, hidden) : TILT_SEEN
+		if (sight == TILT_SEEN && !isnull(reader.building_level(T)))
+			known[reader.buildings[T]] = TRUE
+		if (sight == TILT_UNSEEN && had && had[TILT_REC_KEY] != TILT_UNSEEN)
+			// Out of sight now.
+			for (var/list/piece in had[TILT_REC_PIECES])
+				gone += piece[1]
+			raised -= T
+		if (sight == TILT_UNSEEN)
+			if (!isnull(reader.building_level(T)))
+				unseen += T
+			continue
+		var/cut = tilt_cut(T)
+		var/key = "[cut]"
+		for (var/way in near_ways)
+			var/turf/N = get_step(T, way)
+			key += N ? ",[tilt_cut(N)]" : ","
+		if (!stale && had && had[TILT_REC_KEY] == key)
+			if (reorder)
+				for (var/list/piece in had[TILT_REC_PIECES])
+					var/image/I = piece[1]
+					I.layer = tilt_layer(T, piece[6], piece[5])
+			continue
+		var/list/pieces = raised_pieces(T, cut)
+		if (had)
+			for (var/list/piece in had[TILT_REC_PIECES])
+				gone += piece[1]
+			raised -= T
+		raised[T] = list(key, pieces)
+		for (var/list/piece in pieces)
+			run_raised(piece, angles, each, sets)
+			fresh += piece[1]
+	if (hall_top)
+		hall_hide(tiles)
+	// A building in sight shows its whole roof: only the part over the tiles in sight would leave holes in it.
+	for (var/turf/T in unseen)
+		var/list/had = raised[T]
+		if (!known[reader.buildings[T]] || own[reader.buildings[T]] || tilt_cut(T) != 99)
+			if (had)
+				for (var/list/piece in had[TILT_REC_PIECES])
+					gone += piece[1]
+				raised -= T
+			continue
+		if (had)
+			if (reorder)
+				for (var/list/piece in had[TILT_REC_PIECES])
+					var/image/I = piece[1]
+					I.layer = tilt_layer(T, piece[6], piece[5])
+			continue
+		var/list/piece = roof_piece(T)
+		raised[T] = list(TILT_UNSEEN, piece ? list(piece) : list())
+		if (!piece)
+			continue
+		run_raised(piece, angles, each, sets)
+		fresh += piece[1]
+	if (gone.len)
+		owner.images -= gone
+	if (fresh.len)
+		owner.images += fresh
+
+/// Returns the player's own tile when it is in a building. In an indoor hall that is open to its roof, the nearest tiles of the building on each side of it. An empty list out of doors.
+/datum/free_view/proc/tilt_inside()
+	if (!isnull(reader.building_level(centre)))
+		return list(centre)
+	. = list()
+	var/area/A = get_area(centre)
+	if (!A || A.location != AREA_INSIDE)
+		return
+	var/list/ways = list(centre, centre, centre, centre)
+	for (var/i = 1 to TILT_HALL)
+		for (var/k = 1 to 4)
+			var/turf/T = ways[k]
+			T = T ? get_step(T, cardinal[k]) : null
+			if (T && !isnull(reader.building_level(T)))
+				. += T
+				T = null
+			ways[k] = T
+
+/// Returns the walls, openings, upper floors and roof of T as the side view reads them, or null when it has none.
+/datum/free_view/proc/tilt_site(turf/T)
+	var/list/parts = reader.tile_parts(T, 0)
+	var/list/walls = parts[1]
+	var/list/openings = parts[2]
+	return walls.len || openings.len || parts[4] || parts[5] ? parts : null
+
+/// Returns whether the player sees T, or the wall that stands on it, by the pictures their line of sight hides.
+/proc/tilt_sight(turf/T, list/hidden)
+	if (!hidden[T])
+		return TILT_SEEN
+	for (var/obj/A in T) // any storey
+		if (!A.density || hidden[A])
+			continue
+		if (istype(A, /obj/covers) || istype(A, /obj/structure/simple_door) || istype(A, /obj/structure/window) || istype(A, /obj/structure/window_frame))
+			return TILT_SEEN
+	return TILT_UNSEEN
+
+/// Returns the raised piece for the roof of T, or null when it has none.
+/datum/free_view/proc/roof_piece(turf/T)
+	var/list/parts = site_parts(T)
+	if (!parts || !parts[5])
+		return null
+	return raised_piece(T, null, side_view_colour(parts[5]), "top", (parts[4] + 1) * TILT_STOREY, 0, TILT_CREATURES, parts[4])
+
+/// Works out what is cut away for the player this look: the sides of a tile that face the viewer, and the buildings and walls that would hide the player.
+/datum/free_view/proc/cut_update(bearing, list/own)
+	cut_own = own
+	cuts = list()
+	near_ways = list()
+	var/x = -sin(bearing) // the way to the viewer, along the map
+	var/y = -cos(bearing)
+	if (abs(x) > TILT_SIDE)
+		near_ways += x > 0 ? EAST : WEST
+	if (abs(y) > TILT_SIDE)
+		near_ways += y > 0 ? NORTH : SOUTH
+	cut_whole = list()
+	for (var/k = 1 to TILT_CUT + TILT_CUT_MORE * TILT_CUT_STOREYS)
+		for (var/across = -1 to 1)
+			var/turf/T = locate(round(centre.x + x * k + y * across, 1), round(centre.y + y * k - x * across, 1), centre.z)
+			if (!T || T == centre)
+				continue
+			var/list/parts = site_parts(T)
+			if (!parts)
+				continue
+			if (k > TILT_CUT + TILT_CUT_MORE * parts[4])
+				continue
+			if (!isnull(reader.building_level(T)))
+				cut_whole[reader.buildings[T]] = TRUE
+				continue
+			if (!walled(T, view_storey))
+				continue
+			// A wall with no building behind it goes down along its whole straight length, not tile by tile.
+			cut_whole[T] = TRUE
+			for (var/way in cardinal)
+				var/turf/N = get_step(T, way)
+				for (var/i = 1 to TILT_RUN)
+					if (!N || !walled(N, view_storey))
+						break
+					cut_whole[N] = TRUE
+					N = get_step(N, way)
+
+/// Returns what tile T has raised, as the side view's tile_parts() does, or null when it has nothing.
+/datum/free_view/proc/site_parts(turf/T)
+	return scanned[T] ? sites[T] : tilt_site(T)
+
+/// Sets how far up the galleries round the player's hall are in sight of its floor. Upper storeys are kept from people on the ground by their level of invisibility (storey_hide_level()).
+/datum/free_view/proc/hall_look(top)
+	if (top == hall_top)
+		return
+	hall_top = top
+	if (!ishuman(owner?.mob))
+		return
+	var/mob/living/human/H = owner.mob
+	if (top)
+		H.see_invisible = max(H.see_invisible, storey_hide_level(top))
+	else
+		H.update_sight()
+		H.loft_under_sight_clear()
+
+/// Returns the highest storey of galleries this mob sees from the floor of a hall in a tilted view, or 0.
+/mob/living/proc/galleries_seen()
+	return client && client.free_view ? client.free_view.hall_top : 0
+
+/// Hides what is on upper storeys anywhere but on the galleries shown across the hall.
+/datum/free_view/proc/hall_hide(list/tiles)
+	if (!ishuman(owner.mob))
+		return
+	var/list/kept_out = list()
+	for (var/turf/T as anything in tiles)
+		if (!sites[T])
+			continue
+		var/cut = tilt_cut(T)
+		var/shown_to = cut == 99 || cut <= view_storey ? 0 : cut
+		for (var/atom/movable/A in T) // any storey
+			var/level = A.invisibility ? storey_from_hide_level(A.invisibility) : 0
+			if (level > shown_to || level < 0)
+				kept_out[A] = TRUE
+	var/mob/living/human/H = owner.mob
+	H.loft_under_blanks = storey_sight_blanks_apply(owner, H.loft_under_blanks, kept_out)
+
+/// Returns whether T has a wall, door or window on storey s.
+/datum/free_view/proc/walled(turf/T, s)
+	var/list/parts = site_parts(T)
+	if (!parts)
+		return FALSE
+	var/list/walls = parts[1]
+	var/list/openings = parts[2]
+	return !!(walls["[s]"] || openings["[s]"])
+
+/// Returns the lowest storey of T whose walls are cut away so the player is not hidden, or a storey above every roof.
+/datum/free_view/proc/tilt_cut(turf/T)
+	. = cuts[T]
+	if (!isnull(.))
+		return
+	. = 99
+	var/building = isnull(reader.building_level(T)) ? null : reader.buildings[T]
+	if (building && cut_own[building])
+		// Their own building is open above them. Under a high ceiling the storeys behind and beside them show as far up as it goes.
+		. = view_ceiling - 0.5
+		if (!in_hall && walled(T, view_storey) ? hides_room(T) : ahead(T))
+			. = view_storey
+	else if (cut_whole[building || T])
+		. = view_storey
+	cuts[T] = .
+
+/// Returns whether T lies on the viewer's side of the player. It goes by whole rows of the map, so what is cut ends in a straight line.
+/datum/free_view/proc/ahead(turf/T)
+	for (var/way in near_ways)
+		if (way & (EAST | WEST) ? (way == EAST ? T.x > centre.x : T.x < centre.x) : (way == NORTH ? T.y > centre.y : T.y < centre.y))
+			return TRUE
+	return FALSE
+
+/// Returns whether a wall on T stands between the viewer and a room of the player's building. This is the same along a straight wall, wherever the player stands.
+/datum/free_view/proc/hides_room(turf/T)
+	var/corner = 0
+	for (var/way in near_ways)
+		corner |= way
+		if (room(get_step(T, turn(way, 180))))
+			return TRUE
+	return near_ways.len > 1 && room(get_step(T, turn(corner, 180)))
+
+/// Returns whether T is open floor in the player's building.
+/datum/free_view/proc/room(turf/T)
+	return T && !isnull(reader.building_level(T)) && cut_own[reader.buildings[T]] && !walled(T, view_storey)
+
+/// Returns the turf one tile to a side of T on this screen.
+/datum/free_view/proc/beside(turf/T, side)
+	var/way = quarter + (side == "front" ? 180 : side == "right" ? 90 : 270)
+	return get_step(T, angle2dir(way % 360))
+
+/// Returns what a tile shows raised, as list(list(image, side, up, tall, part, storey, colour, the turf whose light it takes, that light)): its walls up to storey cut (a half: whole up to there, and open above), its upper floors and its roof.
+/datum/free_view/proc/raised_pieces(turf/T, cut)
+	. = list()
+	var/list/parts = site_parts(T)
+	if (!parts)
+		return
+	var/list/walls = parts[1]
+	var/list/openings = parts[2]
+	var/list/floors = parts[3]
+	var/top = parts[4]
+	var/obj/roof/roof = parts[5]
+	// What lies flat over the tile in a square view: the upper floors and the roof.
+	for (var/obj/A in T) // any storey
+		if (A.loc == T && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && storey_of(A) > 0)))
+			. += list(blank_piece(A))
+	// The walls beside it, and how high those are left: a side is only drawn where it shows.
+	var/list/next = list()
+	var/list/next_cut = list()
+	for (var/side in list("front", "left", "right"))
+		var/turf/N = beside(T, side)
+		var/list/beyond = N ? site_parts(N) : null
+		next[side] = beyond ? beyond[1] : list()
+		next_cut[side] = N ? tilt_cut(N) : 0
+	for (var/s = 0 to min(top, round(cut)))
+		var/up = s * TILT_STOREY
+		if (s && floors["[s]"] && !walls["[s]"])
+			. += list(raised_piece(T, null, side_view_colour(floors["[s]"]), "top", up, 0, TILT_TOP, s))
+		var/atom/opening = openings["[s]"]
+		var/atom/wall = walls["[s]"] || opening
+		if (!wall)
+			continue
+		var/stub = s == cut
+		if (stub && opening)
+			continue
+		var/tall = stub ? TILT_STUB : TILT_STOREY
+		var/colour = side_view_colour(wall)
+		var/atom/hung = s ? T : (opening || wall)
+		for (var/side in next)
+			if (next[side]["[s]"] && (stub || next_cut[side] > s))
+				continue
+			. += list(raised_piece(hung, opening, side_view_blend(colour, "#000000", side == "front" ? 0.1 : 0.3), side, up, tall, TILT_FACE, s, FALSE, beside(T, side) || T))
+		. += list(raised_piece(hung, null, side_view_blend(colour, "#000000", 0.4), "top", up + tall, 0, TILT_TOP, s, !s))
+	if (roof && cut > top + 1)
+		. += list(raised_piece(T, null, side_view_colour(roof), "top", (top + 1) * TILT_STOREY, 0, TILT_CREATURES, top))
+
+/// Returns a piece that hides A's own picture.
+/datum/free_view/proc/blank_piece(atom/A)
+	var/image/free_view_picture/I = new(null, A)
+	I.override = TRUE
+	return list(I, "top", 0, 0, TILT_FACE, 0, null, null, null)
+
+/// Returns one raised piece, hung on atom hung: plain in colour, or with opening's own picture on it. over: it stands in for the atom's own picture.
+/datum/free_view/proc/raised_piece(atom/hung, atom/opening, colour, side, up, tall, part, storey, over = FALSE, turf/lit_by = null)
+	var/image/I = new /image/free_view_picture('icons/effects/effects.dmi', hung, "white")
+	if (!lit_by)
+		lit_by = get_turf(hung)
+	var/light = tile_light(lit_by)
+	I.color = tilt_lit(colour, light)
+	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER
+	I.plane = TILT_PLANE
+	I.layer = tilt_layer(hung, storey, part)
+	I.override = over
+	if (opening && side != "top")
+		var/mutable_appearance/M = new
+		var/pane = !istype(opening, /obj/structure/simple_door)
+		M.icon = pane ? 'icons/mob/screen/side_view.dmi' : opening.icon
+		M.icon_state = pane ? "window" : opening.icon_state
+		M.appearance_flags = RESET_COLOR
+		M.color = light
+		M.plane = FLOAT_PLANE
+		M.layer = FLOAT_LAYER
+		// The wall's face is a tile's picture drawn out to the wall's height, and its opening is only so tall.
+		var/list/size = free_view_icon_size(M.icon)
+		var/part_of = (pane ? TILT_PANE : TILT_DOOR) * 32 / (tall * size[2])
+		var/matrix/fit = matrix()
+		fit.Scale(1, part_of)
+		fit.Translate(0, (pane ? TILT_SILL * 32 / tall : 0) - size[2] / 2 * (1 - part_of))
+		M.transform = fit
+		I.overlays += M
+	return list(I, side, up, tall, part, storey, colour, lit_by, light)
+
+/datum/orbit_map_turn/free/planes()
+	. = ..()
+	if (owner && owner.view_squash != 1)
+		. += TILT_PLANE
+
+// ---- Turning it on ----
+/// Tilts this client's view, or looks straight down again.
+/client/proc/tilt_view(on)
+	var/want = on ? TILT_SQUASH : 1
+	if (want == view_squash || (on && !free_view_allowed(src)))
+		return
+	var/datum/free_view/V = free_view
+	if (V)
+		V.clear_pictures()
+		V.tip_end()
+	view_squash = want
+	V = free_view_get()
+	if (!V)
+		view_squash = 1
+		return
+	V.creatures = list()
+	V.turn_by(0)
+	creature_depth_update()
+	V.look_over(TRUE)
+
+/client/verb/tilt_view_verb()
+	set name = "Tilted View"
+	set category = "OOC"
+	set desc = "Look at the world from above at an angle, with walls and roofs standing up."
+	tilt_tip(view_squash == 1 || (free_view && !free_view.tip_to) ? 1 : 0, TIP_TIME)
+
+#undef TILT_LAYER
+#undef TILT_ROWS
+#undef TILT_STUB
+#undef TILT_RESCAN
+#undef TILT_CUT
+#undef TILT_CUT_STOREYS
+#undef TILT_CUT_MORE
+#undef TILT_DOOR
+#undef TILT_PANE
+#undef TILT_SILL
+#undef TILT_RUN
+#undef TILT_SIDE
+#undef TILT_HALL
+#undef TILT_HALL_STOREYS
+#undef TILT_UNSEEN
+#undef TILT_SEEN
+#undef TILT_REC_KEY
+#undef TILT_REC_PIECES
