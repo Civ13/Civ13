@@ -634,7 +634,7 @@
 			top = C
 	. = raised_piece(T, null, "#ffffff", "laid", up, 0, TILT_TOP, s)
 	var/mutable_appearance/M = new
-	M.icon = turned_ground_cut(top.icon, top.icon_state, top.dir)
+	M.icon = tilt_floor_picture(top)
 	M.color = top.color
 	M.appearance_flags = RESET_COLOR
 	M.blend_mode = BLEND_MULTIPLY // on the light, which is the piece itself
@@ -642,6 +642,20 @@
 	M.layer = FLOAT_LAYER
 	var/image/I = .[1]
 	I.overlays += M
+
+var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its holes filled
+/// Returns the picture of floor A with something dark in its holes, as a grating has: light falls on the whole tile, and would shine through them.
+/proc/tilt_floor_picture(atom/A)
+	LAZYINITLIST(tilt_floor_pictures)
+	var/icon/cut = turned_ground_cut(A.icon, A.icon_state, A.dir)
+	. = tilt_floor_pictures[cut]
+	if (.)
+		return
+	var/icon/whole = icon('icons/effects/effects.dmi', "white")
+	whole.Blend("#181818", ICON_MULTIPLY)
+	whole.Blend(cut, ICON_OVERLAY)
+	tilt_floor_pictures[cut] = whole
+	return whole
 
 /// Returns whether A is a floor laid on an upper storey, which is drawn as that storey's floor (floor_piece()).
 /proc/tilt_floor_up(atom/A)
