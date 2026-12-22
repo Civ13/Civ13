@@ -100,7 +100,8 @@
 	var/where = jointext(places, ", ", 1, min(places.len, AIR_ALARM_ROOMS_NAMED) + 1)
 	if (places.len > AIR_ALARM_ROOMS_NAMED)
 		where += " and [places.len - AIR_ALARM_ROOMS_NAMED] more"
-	crew_channel_notice(AIR_ALARM_CHANNEL, "Air alarm in [where]: [round(air.pressure_kpa())] kPa[breaches ? " and losing air" : ", not safe to breathe"].")
+	var/fault = breaches ? "losing air" : air.breathable() ? "low pressure" : "not safe to breathe"
+	crew_channel_notice(AIR_ALARM_CHANNEL, "Air alarm in [where]: [fault], [round(air.pressure_kpa())] kPa.")
 
 /// Quiets this room's alarms.
 /datum/compartment/proc/calm_alarm()
