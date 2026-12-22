@@ -101,6 +101,14 @@
 		return blanks
 	if (!blanks)
 		blanks = list()
+	// The light a hidden lamp throws hangs in its vis_contents, which a blank does not hide.
+	var/list/lights = list()
+	for (var/obj/structure/S in hidden)
+		var/list/beam = S.view_beam()
+		if (beam)
+			lights += beam[1]
+	for (var/obj/light in lights)
+		hidden[light] = TRUE
 	// Things, and the tiles under a dived submarine (naval/hull_sea_storeys.dm).
 	for (var/atom/A in blanks)
 		if (QDELETED(A) || !hidden[A])

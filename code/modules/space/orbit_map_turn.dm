@@ -553,6 +553,8 @@
 			if (!mine)
 				mine = new /obj/screen/orbit_sky/map_plane()
 				mine.plane = number
+				if (number == CONCERT_LIGHT_PLANE) // light is added to what is under it: laid over it in one picture, it would darken it
+					mine.blend_mode = BLEND_ADD
 				own[key] = mine
 			P = mine
 			if (owner)

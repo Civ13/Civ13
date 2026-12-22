@@ -12150,6 +12150,7 @@
 "/obj/structure/concert/light:colour_steps": ["", "Returns the colours of its look as a list of list(colour, time), which ends as it starts so that the loop has no seam."],
 "/obj/structure/concert/light:first_colour": ["", "Returns the place in the palette that its wash starts at."],
 "/obj/structure/concert/light:flash_gap": ["", "Returns the time from one flash to the next: a beat, or as many as it takes to keep to CONCERT_FLASH_GAP."],
+"/obj/structure/concert/light:hang_beam": ["", "Hangs a new beam in the lamp, starting on its lens."],
 "/obj/structure/concert/light:lead_in": ["", "Returns how long the lamp takes to go over to a new look: the slow looks ease in, the fast ones start on the next beat."],
 "/obj/structure/concert/light:lens_at": ["shown = dir", "Returns where its light starts as list(right, up) when it is seen facing this way. A turned view asks for the turned direction."],
 "/obj/structure/concert/light:lens_spots": ["", "Returns where its light starts in each picture, in pixels right of and above the middle of its tile: facing south, south-east, east, north-east and north. A lens that faces away is hidden, so the light starts at the lamp's far edge. These are the numbers of LENS in tests/sprites/create_concert.py, which draws the pictures."],

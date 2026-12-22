@@ -383,6 +383,8 @@
 	/// Tenths of a second in a beat.
 	var/beat = CONCERT_BEAT
 	var/tmp/obj/effect/concert_beam/beam = null // owned
+	/// The same light once more, moving in step with the first, for players whose view is turned (free_view/beams.dm).
+	var/tmp/obj/effect/concert_beam/spare_beam = null // owned
 	/// Raised with each cue, so that only the newest one starts its loops.
 	var/tmp/cue_run = 0
 
@@ -401,7 +403,7 @@
 		switch_on()
 
 /obj/structure/concert/light/persistence_runtime_var(key)
-	return key == "beam" || key == "cue_run" || ..()
+	return key == "beam" || key == "spare_beam" || key == "cue_run" || ..()
 
 /obj/structure/concert/light/Destroy()
 	drop_beam()
@@ -449,6 +451,20 @@
 	if (beam)
 		vis_contents -= beam
 		QDEL_NULL(beam)
+		QDEL_NULL(spare_beam)
+
+/// Hangs a new beam in the lamp, starting on its lens.
+/obj/structure/concert/light/proc/hang_beam()
+	drop_beam()
+	beam = new(null, throws, lens_at())
+	vis_contents += beam
+	spare_beam = new(null, throws, list(0, 0))
+
+/obj/structure/concert/light/view_beam()
+	return beam ? list(beam.glow, spare_beam) : null
+
+/obj/structure/concert/light/view_beam_start(shown)
+	return lens_at(shown)
 
 /// Returns the time from one flash to the next: a beat, or as many as it takes to keep to CONCERT_FLASH_GAP.
 /obj/structure/concert/light/proc/flash_gap()
@@ -466,14 +482,13 @@
 /obj/structure/concert/light/proc/switch_on()
 	on = TRUE
 	update_icon()
-	drop_beam()
+	hang_beam()
 	var/list/fade = palette()
-	beam = new(null, throws, lens_at())
-	vis_contents += beam
-	beam.alpha = 0
-	beam.transform = aimed(rest_angle + start_angle())
-	beam.glow.color = tint(fade[first_colour()], CONCERT_DIMMEST)
-	animate(beam, alpha = 255, time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
+	for (var/obj/effect/concert_beam/B in list(beam, spare_beam))
+		B.alpha = 0
+		B.transform = aimed(rest_angle + start_angle())
+		B.glow.color = tint(fade[first_colour()], CONCERT_DIMMEST)
+		animate(B, alpha = 255, time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
 	set_light(lit_range, lit_power, blend_colours(fade))
 	begin_loops()
 
@@ -483,8 +498,8 @@
 	cue_run++
 	update_icon()
 	set_light(0)
-	if (beam)
-		animate(beam, alpha = 0, time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
+	for (var/obj/effect/concert_beam/B in list(beam, spare_beam))
+		animate(B, alpha = 0, time = slow(CONCERT_FADE_BEATS), easing = SINE_EASING)
 
 /// Returns the middle of a list of colours, for the light on the floor and walls.
 /obj/structure/concert/light/proc/blend_colours(list/L)
@@ -515,8 +530,9 @@
 		return
 	var/list/fade = palette()
 	var/time = lead_in()
-	animate(beam, transform = aimed(rest_angle + start_angle()), alpha = 255, time = time, easing = SINE_EASING)
-	animate(beam.glow, color = tint(fade[first_colour()], CONCERT_DIMMEST), time = time, easing = SINE_EASING)
+	for (var/obj/effect/concert_beam/B in list(beam, spare_beam))
+		animate(B, transform = aimed(rest_angle + start_angle()), alpha = 255, time = time, easing = SINE_EASING)
+		animate(B.glow, color = tint(fade[first_colour()], CONCERT_DIMMEST), time = time, easing = SINE_EASING)
 	addtimer(CALLBACK(src, PROC_REF(begin_loops), ++cue_run), time)
 
 /// Starts the endless moves and colours of its look from where the lamp stands now. A run that a later cue overtook does nothing.
@@ -528,10 +544,13 @@
 		var/start = start_angle()
 		var/way = head_start < 0.25 || head_start >= 0.75 ? 1 : -1
 		var/quarter = look == CONCERT_LOOK_FAST ? 2 * max(beat, CONCERT_BEAT_MIN) : slow(8)
-		animate(beam, transform = aimed(rest_angle + swing * way), time = quarter * abs(way - start / swing), easing = SINE_EASING, loop = -1, flags = ANIMATION_PARALLEL)
-		animate(transform = aimed(rest_angle - swing * way), time = quarter * 2, easing = SINE_EASING)
-		animate(transform = aimed(rest_angle + start), time = quarter * abs(way + start / swing), easing = SINE_EASING)
-	play_steps(beam.glow, colour_steps())
+		for (var/obj/effect/concert_beam/B in list(beam, spare_beam))
+			animate(B, transform = aimed(rest_angle + swing * way), time = quarter * abs(way - start / swing), easing = SINE_EASING, loop = -1, flags = ANIMATION_PARALLEL)
+			animate(transform = aimed(rest_angle - swing * way), time = quarter * 2, easing = SINE_EASING)
+			animate(transform = aimed(rest_angle + start), time = quarter * abs(way + start / swing), easing = SINE_EASING)
+	var/list/steps = colour_steps()
+	play_steps(beam.glow, steps)
+	play_steps(spare_beam.glow, steps)
 
 /// Runs a list of list(colour, time) on A over and over.
 /obj/structure/concert/light/proc/play_steps(atom/A, list/steps)
@@ -761,10 +780,9 @@
 /obj/structure/concert/light/strobe/switch_on()
 	on = TRUE
 	update_icon()
-	drop_beam()
-	beam = new(null, throws, lens_at())
-	vis_contents += beam
+	hang_beam()
 	beam.glow.color = "#000000"
+	spare_beam.glow.color = "#000000"
 	begin_loops()
 
 /obj/structure/concert/light/strobe/run_look()
