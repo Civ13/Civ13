@@ -358,6 +358,9 @@
 	var/obj/structure/car_workshop/airship_yard/yard = workshop
 	if (istype(yard) && yard.laying_code == code)
 		return list(0, 1) // laid in one go
+	var/obj/structure/rail_works/rail = workshop
+	if (istype(rail) && rail.laying_code == code)
+		return list(0, 1) // the same
 	var/obj/structure/slipway/slip = workshop
 	if (istype(slip) && slip.draught_code == code)
 		var/datum/piece_plan/P = slip.get_design()
