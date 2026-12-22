@@ -134,6 +134,27 @@ var/free_view_runtime_error = FALSE
 	L.quarter = 180
 	second = L.lying_picture(one)[FREE_PIC_IMAGE]
 	free_view_check(first.appearance != second.appearance, "and so has the same thing on another quarter")
+
+	// ---- What lies on a deck that leans ----
+	var/obj/structure/vehicleparts/frame/plank = new(here)
+	var/list/made = L.lying_picture(plank, TRUE)
+	var/image/free_view_picture/ride = made[FREE_PIC_IMAGE]
+	free_view_check(ride.core && !(ride.appearance_flags & RESET_TRANSFORM), "a picture of a plank leans and swings with the plank")
+	var/matrix/lean = matrix()
+	lean.Scale(1.04)
+	lean.Turn(12)
+	plank.transform = lean
+	plank.pixel_x = 7
+	free_view_check(L.lying_same(plank, ride), "a plank that only leans keeps its picture")
+	plank.color = "#FF0000"
+	free_view_check(!L.lying_same(plank, ride), "one that looks different does not")
+	plank.color = null
+	plank.transform = matrix(1, 0, 9, 0, 1, 0)
+	free_view_check(!L.lying_same(plank, ride) && !free_view_rides(matrix(2, 0, 0, 0, 1, 0)), "nor one its transform shifts or stretches")
+	ride = L.lying_picture(plank, TRUE)[FREE_PIC_IMAGE]
+	free_view_check(!ride.core && (ride.appearance_flags & RESET_TRANSFORM), "whose picture copies the transform instead")
+	free_view_check(length(L.turns_ahead(plank)) == 3 && !length(L.turns_ahead(one)), "a plank's other three facings are sent before she turns")
+	qdel(plank)
 	var/image/bit = image(one.icon, one.icon_state)
 	free_view_check(!L.standing_overlays(list(bit)), "overlays without an offset stay as they are")
 	bit.pixel_x = 5

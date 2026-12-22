@@ -504,6 +504,9 @@
 					continue
 			var/stands = way == FREE_VIEW_STANDS
 			var/list/had = shown[A]
+			// What only leaned or swung since its picture was made still suits it (lying.dm). One forgotten on purpose is made again.
+			if (had && !stands && !had[FREE_PIC_STANDS] && had[FREE_PIC_LOOK] && had[FREE_PIC_LOOK] != A.appearance && had[FREE_PIC_DIR] == A.dir && lying_same(A, had[FREE_PIC_IMAGE]))
+				had[FREE_PIC_LOOK] = A.appearance
 			if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
 				kept[A] = had
 				if (at && stands && (reorder || tilted))
@@ -517,7 +520,7 @@
 				continue
 			if (had)
 				gone += had[FREE_PIC_IMAGE]
-			var/list/pic = stands ? standing_picture(A) : lying_picture(A)
+			var/list/pic = stands ? standing_picture(A) : lying_picture(A, TRUE)
 			if (stands)
 				run_picture(A, pic, angles, each, sets)
 			fresh += pic[FREE_PIC_IMAGE]
@@ -637,6 +640,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 			. += L.appearance
 			if (ismovable(A))
 				. += hung_ahead(A, seen)
+				. += turns_ahead(A)
 		else
 			continue
 		seen[A.appearance] = TRUE
@@ -693,7 +697,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	var/way = way_drawn(A, off || angles.len > 1 || owner.view_squash != 1)
 	if (!way || (owner.view_squash != 1 && tilt_solid(A))) // those come with the next look
 		return
-	var/list/pic = way == FREE_VIEW_STANDS ? standing_picture(A) : lying_picture(A)
+	var/list/pic = way == FREE_VIEW_STANDS ? standing_picture(A) : lying_picture(A, TRUE)
 	if (way == FREE_VIEW_STANDS)
 		run_picture(A, pic, angles, angles.len > 1 ? (turn_start + turn_time - world.time) / (angles.len - 1) : 0, list())
 	owner.images += pic[FREE_PIC_IMAGE]
@@ -753,33 +757,37 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 				lamps_due += A
 	return I
 
-var/global/list/free_view_lying = null // lazy: "quarter,facing" = list(appearance = the finished look of its lying picture), shared by every player
+var/global/list/free_view_lying = null // lazy: "quarter,facing,rides" = list(appearance = the finished look of its lying picture), shared by every player
 var/global/free_view_lying_count = 0 // looks kept in it
 
-/// Returns the record of a picture of A, which lies on the ground, turned to lie as it does in the world. Equal floors share one finished look: a hall has hundreds, and each change to a picture costs time.
-/datum/free_view/proc/lying_picture(atom/A)
+/// Returns the record of a picture of A, which lies on the ground, turned to lie as it does in the world. Equal floors share one finished look: a hall has hundreds, and each change to a picture costs time. With rides it hangs on A and leans and swings with it (lying.dm).
+/datum/free_view/proc/lying_picture(atom/A, rides = FALSE)
 	var/look = A.appearance
 	var/facing = A.dir
 	var/shares = !A.opacity
 	if (shares && ismovable(A))
 		var/atom/movable/AM = A
 		shares = !AM.vis_contents.len
+	rides = rides && ismovable(A) && free_view_rides(A.transform)
+	var/core = rides ? free_view_core(A) : null
 	var/list/looks = null
 	if (shares)
-		var/key = "[quarter],[facing]"
+		var/key = "[quarter],[facing],[rides]"
 		LAZYINITLIST(free_view_lying)
 		looks = free_view_lying[key]
 		if (!looks)
 			looks = list()
 			free_view_lying[key] = looks
-		var/made = looks[look]
+		var/made = looks[core || look]
 		if (made)
 			var/image/free_view_picture/same = new
 			same.appearance = made
 			same.override = TRUE
 			same.loc = A
+			same.core = core
 			return list(same, look, facing, FALSE, 0, null)
-	var/image/I = picture_of(A)
+	var/image/free_view_picture/I = picture_of(A)
+	I.core = core
 	I.vis_contents.Cut() // they are still drawn on A itself (lay_hung())
 	I.icon = turned_ground_cut(A.icon, A.icon_state, A.dir)
 	I.icon_state = ""
@@ -789,7 +797,9 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	I.pixel_z = corner[2] - A.pixel_z
 	if (A.overlays.len)
 		I.overlays = lying_overlays(A.overlays, A.dir, A.pixel_w, A.pixel_z, corner)
-	var/matrix/T = A.transform ? matrix(A.transform) : matrix()
+	if (rides)
+		I.appearance_flags &= ~RESET_TRANSFORM
+	var/matrix/T = A.transform && !rides ? matrix(A.transform) : matrix()
 	T.Turn(-quarter)
 	I.transform = T
 	if (shares)
@@ -797,7 +807,7 @@ var/global/free_view_lying_count = 0 // looks kept in it
 			free_view_lying = null
 			free_view_lying_count = 0
 		else
-			looks[look] = I.appearance
+			looks[core || look] = I.appearance
 	return list(I, look, facing, FALSE, 0, null)
 
 /// Returns where on the turned screen the lower left corner of a picture lies, as list(x, y) from its tile's. In the world that corner is x, y from it. A picture hangs from that corner, which stays the lower left on a turned screen, so its middle is put where the world has it.
