@@ -2562,8 +2562,10 @@ SUITES = {
             'tests/agent_control/test_voice.py',
             'tests/agent_control/test_inactive_jobs.py',
             'tests/agent_control/test_discord_view.py',
+            'tests/agent_control/test_discord_watch.py',
             'tools/agent-control/benchmarks/test_gateway_benchmark.py'),
-        'paths': ('tests/agent_control/', 'tools/agent-control/', 'code/modules/agent_control/'), 'shared_paths': (
+        'paths': ('tests/agent_control/', 'tools/agent-control/', 'code/modules/agent_control/',
+            'tools/discord_activity/', 'tests/discord_activity/'), 'shared_paths': (
             'code/_helpers/admin.dm', 'code/world.dm', '.gitignore')},
     # Map and sprite review git/summary logic on a temporary repository; the
     # byond-devtools parts skip here and run in the map-review workflow.
@@ -4221,8 +4223,11 @@ SUITES = {
                   'code/game/objects/structures/faction_letters.dm',
                   'code/game/objects/structures/research_work_catalog.dm',
                   'code/modules/agent_control/inactive_faction_orders.dm',
+                  'code/modules/agent_control/inactive_faction_haul.dm',
                   'code/modules/agent_control/inactive_faction_wood.dm'),
-        'shared_paths': ('code/game/objects/structures/noticeboard.dm',
+        'shared_paths': ('code/game/objects/structures/noticeboard.dm', 'code/game/mob/groups/faction_stockpiles.dm',
+                         'code/game/mob/groups/faction_work_details.dm',
+                         'code/modules/persistence/character_away.dm', 'code/game/objects/items.dm', 'code/game/mob/inventory.dm',
                          'code/game/objects/structures/wild.dm', 'code/_helpers/mobs.dm',
                          'code/modules/research_tree/era_bills.dm',
                          'code/modules/research_tree/demonstrations.dm',

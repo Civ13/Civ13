@@ -14,6 +14,12 @@
 		return
 	if (client || anchored || clients.len <= 0)
 		return
+	// A ridden animal goes where its rider takes it. take_rider() sets
+	// stop_automated_movement, but that still falls through to wandering below:
+	// a mount under a rider with no player walked off and left the rider behind
+	// (all modes video).
+	if (ride && rider && rider.riding_mob == src)
+		return
 	if (stop_automated_movement || !wander)
 		if (stance == HOSTILE_STANCE_ATTACK || stance == HOSTILE_STANCE_ALERT)
 			ai_tick_delay = 0

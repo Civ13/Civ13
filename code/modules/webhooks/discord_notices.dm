@@ -86,7 +86,7 @@ var/global/list/discord_notice_hurt_at // owner key -> world.time of the last hu
 /proc/discord_notice_order_filled(obj/item/faction_work_order/O, faction)
 	if (!O || !istext(O.poster_owner))
 		return
-	var/what = faction_work_commodities()[O.commodity] || "goods"
+	var/what = O.stockpile_name ? "goods for the [O.stockpile_name] stockpile" : (faction_work_commodities()[O.commodity] || "goods")
 	discord_notice(O.poster_owner, "order_filled", "Work order #[O.order_id] ([what]) on [faction || "your faction"]'s board was filled.", O.poster_name)
 
 /// Hook (inactive_slot_jobs.dm finish_job): an AI job for an inactive character ended.

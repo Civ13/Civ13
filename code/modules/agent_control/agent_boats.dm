@@ -113,7 +113,7 @@
 		kind = T.iscovered() ? AGENT_ROUTE_DRY : AGENT_ROUTE_DEEP
 	else if (is_open_water(T))
 		kind = AGENT_ROUTE_SHALLOW
-	for (var/atom/movable/AM in T)
+	for (var/atom/movable/AM in storey_contents_at(T, 0))
 		if (!AM.density || ismob(AM) || istype(AM, /obj/structure/vehicle))
 			continue
 		if (istype(AM, /obj/structure/simple_door))

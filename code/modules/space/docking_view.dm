@@ -83,8 +83,8 @@
 	if (!T)
 		return "x"
 	var/mine = own && own.contains(T)
-	if (locate(/obj/structure/simple_door/habitat_hatch) in T)
-		if (locate(/obj/structure/docking_port) in T)
+	if (storey_locate_at(/obj/structure/simple_door/habitat_hatch, T, 0))
+		if (storey_locate_at(/obj/structure/docking_port, T, 0))
 			return "D"
 		return mine ? "O" : "h"
 	if (mine)
@@ -95,7 +95,7 @@
 		return "_"
 	if (T.density)
 		return "x"
-	if (locate(/obj/structure/orbit_truss) in T)
+	if (storey_locate_at(/obj/structure/orbit_truss, T, 0))
 		return "t"
 	return " "
 
@@ -225,8 +225,8 @@
 
 // ---------------------------------------------------------------- ships
 
-// Her hatches that open on space, on the helm's deck: list(id, name, turf, way out).
-/// Returns the spacecraft's outer hatches on the helm's deck.
+// Her hatches that open on space, list(id, name, turf, way out, deck).
+/// Returns the spacecraft's outer hatches on every deck.
 /obj/structure/chart_helm/orbit/proc/docking_hatches()
 	var/list/found = list()
 	var/datum/craft/S = helm_craft()
@@ -238,13 +238,13 @@
 			continue
 		for (var/d in cardinal)
 			var/turf/T = get_step(get_step(C, d), d)
-			if (!T || !(locate(/obj/structure/simple_door/habitat_hatch) in T))
+			if (!T || !(storey_locate(/obj/structure/simple_door/habitat_hatch, T, C)))
 				continue
 			var/turf/out = get_step(T, d)
 			// Not space alone: lying hatch to hatch, a port's hatch is beyond it.
 			if (!out || B.contains(out))
 				continue
-			found += list(list("[T.x - x],[T.y - y]", "[C.kind] module, [docking_view_side(d)] hatch", T, d))
+			found += list(list("[T.x - x],[T.y - y][C.storey_fitting ? ",[C.storey_fitting]" : ""]", "[C.kind] module, [docking_view_side(d)] hatch", T, d, C.storey_fitting))
 	return found
 
 // The way out of a port's hatch: away from the one module it is fitted on.
@@ -253,13 +253,13 @@
 /// Returns the direction out of port P's hatch, or 0 when it is no outer hatch.
 /proc/docking_view_port_way(obj/structure/docking_port/P)
 	var/turf/T = P.loc
-	if (!isturf(T) || !(locate(/obj/structure/simple_door/habitat_hatch) in T))
+	if (!isturf(T) || !(storey_locate(/obj/structure/simple_door/habitat_hatch, T, P)))
 		return 0
 	var/way = 0
 	for (var/d in cardinal)
 		var/back = turn(d, 180)
 		var/turf/inside = get_step(get_step(T, back), back)
-		if (inside && (locate(/obj/structure/habitat_core) in inside))
+		if (inside && (storey_locate(/obj/structure/habitat_core, inside, P)))
 			if (way)
 				return 0
 			way = d
@@ -321,7 +321,7 @@
 	var/list/mine = null
 	for (var/list/H in docking_hatches())
 		var/turf/T = H[3]
-		var/list/row = list("id" = H[1], "name" = H[2], "side" = H[4], "dx" = T.x - x, "dy" = T.y - y)
+		var/list/row = list("id" = H[1], "name" = H[2], "side" = H[4], "dx" = T.x - x, "dy" = T.y - y, "deck" = H[5])
 		hatches += list(row)
 		if (H[1] == hatch_id || (!mine && !hatch_id))
 			mine = row
@@ -341,7 +341,7 @@
 		var/obj/structure/docking_port/D = P[5]
 		var/list/sol = docking_view_solution(hx, hy, vx, vy, T.x, T.y)
 		var/list/row = list("id" = P[1], "name" = P[2], "side" = P[4], "dx" = sol[1], "dy" = sol[2], "range" = round(sol[3], 0.1), "closing" = round(sol[4], 0.01),
-			"welcome" = (D.welcomes(party) || D.owner() == party) ? 1 : 0)
+			"welcome" = (D.welcomes(party) || D.owner() == party) ? 1 : 0, "deck" = D.storey_fitting)
 		ports += list(row)
 		if (!first_port)
 			first_port = D
@@ -359,7 +359,8 @@
 	if (chosen && mine)
 		lamps += list(list("REST", thrust_left <= 0 ? 1 : 0, "Her thrusters are still firing."))
 		lamps += list(list("FACING", mine["side"] == chosen["side"] ? 1 : 0, "Her [docking_view_side(mine["side"])] hatch cannot meet this port: it wants a hatch facing [docking_view_side(chosen["side"])]."))
-		lamps += list(list("LINED UP", (!chosen["dx"] && !chosen["dy"]) ? 1 : 0, "Bring her hatch onto the marked tile, hard against the port."))
+		var/same_deck = mine["deck"] == chosen["deck"]
+		lamps += list(list("LINED UP", (same_deck && !chosen["dx"] && !chosen["dy"]) ? 1 : 0, same_deck ? "Bring her hatch onto the marked tile, hard against the port." : "This port is on another deck. Choose a hatch on the port's deck."))
 		lamps += list(list("WELCOME", chosen["welcome"], "This port does not welcome your party."))
 		var/turned = port ? orbit_attitude_docking_refusal(port.owner()) : null
 		lamps += list(list("STEADY", turned ? 0 : 1, turned || ""))

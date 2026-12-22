@@ -202,11 +202,11 @@
 
 /// Sends a status message text to the seabase designer window of user.
 /proc/seabase_designer_status(mob/user, text)
-	user << output(list2params(list(text)), "[SEABASE_DESIGNER_WINDOW].browser:seabaseStatus")
+	design_window_call(user, SEABASE_DESIGNER_WINDOW, "seabaseStatus", text)
 
 /// Sends the stats of seabase plan D to the seabase designer window of user.
 /proc/seabase_designer_stats(mob/user, datum/seabase_plan/D)
-	user << output(list2params(list(json_encode(seabase_designer_answer(D)))), "[SEABASE_DESIGNER_WINDOW].browser:seabasePlan")
+	design_window_call(user, SEABASE_DESIGNER_WINDOW, "seabasePlan", json_encode(seabase_designer_answer(D)))
 
 /datum/seabase_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr

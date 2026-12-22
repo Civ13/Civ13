@@ -75,18 +75,18 @@
 // ---- finding trapdoors ----------------------------------------------------------
 
 /// Returns the trapdoor on turf T, or null.
-/proc/trapdoor_at(turf/T)
+/proc/trapdoor_at(turf/T, storey = 0)
 	if (!T)
 		return null
-	for (var/obj/structure/simple_door/D in T)
-		if (D.is_trapdoor() && !QDELETED(D))
+	for (var/obj/structure/simple_door/D in T) // any storey: the storey is checked below
+		if (D.storey_fitting == storey && D.is_trapdoor() && !QDELETED(D))
 			return D
 	return null
 
 // A trapdoor on T that is shut (or swinging), or null.
 /// Returns the trapdoor on turf T if it is shut, otherwise null.
-/proc/trapdoor_shut_at(turf/T)
-	var/obj/structure/simple_door/D = trapdoor_at(T)
+/proc/trapdoor_shut_at(turf/T, storey = 0)
+	var/obj/structure/simple_door/D = trapdoor_at(T, storey)
 	return (D && !D.state) ? D : null
 
 // The trapdoor straight above T, on the next level up.
@@ -374,7 +374,7 @@
 		return "There already is a trapdoor there."
 	if (persistence_save_in_progress)
 		return "You can't build while the world is saving."
-	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/P = locate() in T
+	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/P = locate() in T // any storey: a pit holds the whole tile
 	if (P)
 		if (P.leaf_covered)
 			return "Brush the leaves off the hole first."
@@ -383,7 +383,7 @@
 		return "A trapdoor goes in an opening between levels: open air over stairs or a ladder, a hole in a floor, or a dug hole."
 	if (edge_open_air(here))
 		return "You need solid footing beside the opening to lay it."
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents_at(T, 0))
 		if (isliving(A))
 			return "Someone is in the way."
 	return null

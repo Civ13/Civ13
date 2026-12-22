@@ -972,6 +972,16 @@ var/space_runtime_error = FALSE
 	var/aboard = A.cabin_occupants()
 	var/mob/living/human/space_probe_crew/H = new(F1.loc)
 	space_check(H.rover_cabin() == L && A.cabin_occupants() == aboard + 1, "a person on the rover is in its cabin")
+	// A building's upper floor over the rover: whoever stands there is not in its cabin.
+	var/obj/structure/loft/overhead = new(F1.loc)
+	overhead.storey = 1
+	overhead.hide_level = storey_hide_level(1)
+	var/mob/living/human/space_probe_crew/upstairs = new(F1.loc)
+	upstairs.loft_floor = overhead
+	space_check(storey_of(upstairs) == 1 && isnull(upstairs.rover_cabin()) && H.rover_cabin() == L && A.cabin_occupants() == aboard + 1, "a person on a floor over the rover is not")
+	upstairs.loft_floor = null
+	upstairs.loc = null
+	qdel(overhead)
 	barren_hazard_start("flare")
 	H.radiation = 0
 	space_check(!H.outside_exposure_step(F1.loc) && H.oxyloss == 0 && H.radiation == 0 && H.outside_temperature_c(F1.loc) == ROVER_CABIN_C, "the cabin lets its crew breathe, keeps them warm and shelters them from a flare")

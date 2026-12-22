@@ -21,7 +21,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
 RUNTIME = re.compile(r"runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)")
-REQUIRED_CHECKS = ("map_objects", "submarine", "wiring", "missions", "crew")
+REQUIRED_CHECKS = ("map_objects", "submarine", "wiring", "dived_pace", "missions", "crew")
 
 
 def generate(prefix, rival=False):

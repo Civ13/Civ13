@@ -133,7 +133,7 @@
 	if (!istype(B))
 		return null
 	for (var/turf/T in B.cells())
-		if (locate(/obj/structure/loft_stairs) in T)
+		if (locate(/obj/structure/loft_stairs) in T) // any storey: stairs between any two decks take the tile
 			continue
 		if (n == -1)
 			if (below_deck_at(T, -1))

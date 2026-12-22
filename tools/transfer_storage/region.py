@@ -289,14 +289,16 @@ def _train_payload(payloads):
 
 
 def _safehouse_forward(payloads):
-    """A depot forward contains one saved shipment, not an orbital cargo hold."""
+    """A depot forward contains one saved shipment, not an orbital cargo hold.
+    A homing pigeon's flight is sent the same way: the world takes the bird out
+    of its saved list, then asks for the dispatch."""
     if len(payloads) != 1:
         return False
     try:
         payload = json.loads(payloads[0])
     except ValueError:
         return False
-    return isinstance(payload, dict) and payload.get('kind') == 'freight' and payload.get('route') == 'safehouse'
+    return isinstance(payload, dict) and payload.get('kind') == 'freight' and payload.get('route') in ('safehouse', 'pigeon')
 
 
 # Stuck report (DESIGN 3.3/4.3): which finding each phase maps to.

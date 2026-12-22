@@ -130,7 +130,7 @@
 			back = e
 	if (!back || d == back)
 		return FALSE
-	for (var/obj/structure/cable/other in tail.loc)
+	for (var/obj/structure/cable/other in tail.loc) // any storey: the storey is checked below
 		if (other != tail && !QDELETED(other) && storey_of(other) == storey_of(tail) && (d in other.cable_ends()))
 			return FALSE
 	// The old forward end lay loose; anything that met it is let go.

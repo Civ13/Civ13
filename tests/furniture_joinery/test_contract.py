@@ -84,7 +84,7 @@ class Fixture:
         env=dict(QDELETED=lambda x:x is None or x.deleted,
                  persistence_save_in_progress=False, persistence_active_operation=None, persistence_load_recovery_required=False,
                  persistence_admission_identity=self.save_epoch,
-                 get_turf=lambda x:x.site, text2path=lambda x:x, locate=lambda x:x,
+                 get_turf=lambda x:x.site, text2path=lambda x:x, locate=lambda x:x, storey_locate=lambda kind,tile,who:kind in tile,
                  istype=lambda x,p:x.type==p or x.type.startswith(p+'/'), get_recipe_node_req=lambda x:'basic_furniture',
                  map=NS(is_node_done=lambda f,n:self.researched),
                  crafting_node_allowed=lambda actor,node: bool(actor and node and self.researched),
@@ -244,7 +244,7 @@ class Contracts(unittest.TestCase):
         self.assertTrue(f.valid())
         tool.loc=[];self.assertFalse(f.valid())
         self.assertIn('if (++visited > 32)',TEXT)
-        self.assertIn('for (var/atom/movable/A in site)',TEXT)
+        self.assertIn('for (var/atom/movable/A in storey_contents(site, H))',TEXT)
 
     def test_xp_moves_after_paid_commit_for_joinery_only(self):
         source=(ROOT/'code/game/objects/items/stacks/stack.dm').read_text()

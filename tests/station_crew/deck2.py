@@ -1,5 +1,5 @@
-"""Deck 2 - Main deck: security, civic rooms, bar and kitchen, medical, science, arrivals."""
-from station_kit import LINKS, START, TUBE_E, TUBE_W, Level, Tmpl, deck_skeleton, dress_halls, outrigger, tube
+"""Deck 2 - Main deck: security, civic rooms, bar and kitchen, medical, science, prison."""
+from station_kit import LINKS, START, TUBE_E, Level, Tmpl, deck_skeleton, dress_halls, outrigger, tube
 
 # ---------------------------------------------------------------- north strip (doors on the bottom row)
 ARMORY = Tmpl("Armory", """
@@ -20,7 +20,7 @@ SEC_OFFICE = Tmpl("Security Office", """
 #,,,,,,,,,#
 #.v.v..Ca.#
 #.tat..^^.#
-#.tCt.....#
+#.tCt.....K
 #.^.^.p.a.#
 #w...,.>Ci#
 #=+=S#====#
@@ -33,7 +33,7 @@ BRIG = Tmpl("Brig", """
 #X##Y##Z###
 #,u,,v,,qm#
 #....p..Ca#
-#e.....^..#
+#e.....^..+
 #lf..,..wi#
 ##=+==S####
 """, floor="dark", sign="s_sec",
@@ -45,7 +45,7 @@ BRIG = Tmpl("Brig", """
 DETECTIVE = Tmpl("Detective's Office", """
 #######
 #fkkkd#
-#..v.o#
+#o.v..+
 #.aCa.#
 #.^.^.#
 #i...w#
@@ -138,7 +138,7 @@ HOS = Tmpl("Head of Security", """
 #p....f#
 =.aCa.f#
 =..^..o#
-#......#
+K......K
 #xy.t.l#
 #...t.l#
 #k.ai.l#
@@ -219,9 +219,9 @@ MED_BREAK = Tmpl("Medical Break Room", """
 ########
 #mm.sFu#
 #......#
-=.>tt<.#
-=.>tt<.#
-#......#
+#.>tt<.#
+#.>tt<.#
+#......+
 #xy.p.i#
 #.....w#
 ##=+=S##
@@ -259,7 +259,7 @@ PARAMEDIC = Tmpl("Paramedic Bay", """
 ###=G=S#######
 #ll..w..,.xxs#
 #..!!!!.,...s#
-X..RR.RR,..o.#
+X..RR.RR,.o..#
 #..!!!!.,....#
 X..RR.RR,.tat#
 #i.!!!!.,.^.^#
@@ -293,7 +293,7 @@ MED_LOBBY = Tmpl("Medbay Lobby", """
 SURGERY = Tmpl("Surgery", """
 ####=S###
 #sx.w.dy#
-#.......#
+#.......+
 #..zOu..#
 #.......#
 #,,,,,,,#
@@ -308,7 +308,7 @@ PHARMACY = Tmpl("Pharmacy", """
 #==S+###
 #tCt.ai#
 #..^...#
-#,,,,,,#
+#,,,,,,+
 #hDu.zk#
 #h....k#
 #hffp.k#
@@ -321,7 +321,7 @@ CMO = Tmpl("Chief Medical Officer", """
 #....pf#
 #.aCa.f#
 #..^..o#
-#.....k#
+#......+
 #xy.t.k#
 #==##==#
 """, floor="white", sign="s_plaque", rugs=[("teal", 1, 1, 5, 4)],
@@ -332,7 +332,7 @@ WARD = Tmpl("Patient Ward", """
 #.........#
 #B|B|.|B|B#
 #n|n|.|n|n#
-#,,,,,,,,,#
+#,,,,,,,,,+
 #.aC.p.>t<#
 #=#==#==#=#
 """, floor="white", sign="s_med", L={"B": "medbed", "|": "divider"})
@@ -352,7 +352,7 @@ VIROLOGY = Tmpl("Virology", """
 #l..,..y#
 ###+#####
 #ta...zu#
-#^^...,.#
+#^^...,.K
 #,,,,,,C#
 #B|B|.sh#
 #==#==###
@@ -364,7 +364,7 @@ CRYO = Tmpl("Cryogenics and Genetics", """
 #i..,..f#
 #c..,.aC#
 #c..,..^#
-#c..,...#
+#...,..c#
 #,,,,,,,#
 #g_.u.xx#
 #==###==#
@@ -376,11 +376,11 @@ RND = Tmpl("Research and Development", """
 #......,ffi#
 #.tat.w,...#
 #.^.^..,rxr#
-#,,,,,,,,,,#
+#,,,,,,,,,,+
 #Pu.zF.,A.d#
 #p.....,^.^#
 #ksk.CaC...#
-############
+##########K#
 """, floor="hab", sign="s_periodic", top="lab",
     L={"P": "printer3d", "u": "resin", "z": "zerog", "F": "fabricator", "r": "rack,box", "x": "parts",
        "d": "rdesk", "s": "shelf,beaker", "A": "analyser"})
@@ -390,7 +390,7 @@ RD_OFFICE = Tmpl("Research Director", """
 #....f#
 #.aC..#
 #..^.o#
-#p....#
+#..p..#
 #xy.t.#
 #k...k#
 #kk.kk#
@@ -402,7 +402,7 @@ SERVERS = Tmpl("Server Room", """
 ##K=S#
 #s..u#
 #s..u#
-#,,,,#
+#,,,,K
 #b..r#
 #b..r#
 #,,,,#
@@ -417,7 +417,7 @@ XENO = Tmpl("Xenobiology", """
 #...+...^..#
 #===#,,,,,,#
 #o..+.tzt.u#
-#oo.#.^..d.#
+#oo.#.^.d..K
 #===#,,,,,,#
 #oo.+..s.hl#
 ######=K=S##
@@ -430,7 +430,7 @@ CHEM = Tmpl("Chemistry and Materials Lab", """
 #,,,,,,,,,,#
 #b.tat..x.y#
 #b.^.^..x..#
-#,,,,,,,,,,#
+#,,,,,,,,,,K
 #l.CtC.z.dp#
 #l..^......#
 ##=+==S#####
@@ -449,39 +449,71 @@ CHECKPOINT = Tmpl("Security Checkpoint", """
    #########
 """, floor="dark", door="sdoor", L={"D": "detector", "e": "bench:1"})
 
-ARRIVALS_LOBBY = Tmpl("Arrivals Lobby", """
+VISITING = Tmpl("Visiting Room", """
 ############
-#mmp....pkm#
-=.ee.tt.ee.G
-=.ee.tt.ee.G
-#p........w#
-############
-""", floor="steel", door="gdoor", rugs=[("blue", 1, 2, 10, 3)],
-    L={"e": "bench:2"})
+#e.>t=t<.p.#
+#..>t=t<...K
+#..>t=t<..e#
+#..mw#p.i.e#
+##+#########
+""", floor="dark", door="cdoor", sign=None, L={"e": "bench:8", "m": "locker"})
 
-ARRIVALS_DOCK = Tmpl("Arrivals Dock", """
+# The tube closet between the visiting room and the prison, with the prisoners' passage beside it.
+PRISON_TUBE = Tmpl("Jefferies tube closet", """
+##+#########
+##1######..H
+##+#########
+""", floor="plate", door="cdoor", label=False, names={"1": "Prisoners' Passage"}, L={"1": ""})
+
+# The old Arrivals Dock: everyone rides the station shuttle to Deck 3, so this dock
+# takes prison transports. Four cells round a yard, a glazed sally port on the dock side.
+PRISON = Tmpl("Prison Wing", """
+ ###+#########
+##!,.#bon#bon#
+X.!,.#..l#..l#
+##!,.##D###E##
+ #.,=..,u,,,v#
+ #e,J.MM>tt<.=
+ #e,=.MM>tt<.K
+ #.,=..,x,,,z#
+##!,.##F###G##
+X.!,.#..l#..l#
+##!,.#bon#bon#
  #############
-##c..!!!qe.mp#
-X....!!!qe...#
-##...!!!q....=
- #cj..,.DCa..G
- #cc.p,...^..G
- #cj.p,.DCa..=
- #cc..,...^..#
-##...!!!q....#
-X....!!!qe...#
-##c..!!!qe.mi#
- #############
-""", floor="steel", door="gdoor",
-    L={"X": "airlock=Arrivals dock", "e": "bench:8", "c": "footlocker", "q": "crowd", "D": "detector"})
+""", floor="dark", door="sdoor", sign="s_sec",
+    L={"X": "airlock=Prison transport dock", "b": "padded", "o": "toilet", "l": "footlocker", "e": "bench:4", "M": "mat",
+       "D": "door=cell4", "E": "door=cell5", "F": "door=cell6", "G": "door=cell7",
+       "u": "grid:2,grid:4,timer4", "v": "grid:2,grid:4,timer5", "x": "grid:2,grid:4,timer6", "z": "grid:2,grid:4,timer7"})
+
+# Deck 2's ring is closed on both sides: security keeps the strip west of its offices
+# behind its own doors, science the strip east of its labs.
+SEC_WING = Tmpl("Security Wing", """
+#=K=#
+#l,d#
+#l,.=
+#.,.=
+K.,.K
+#.,e#
+#p,e#
+#g,.#
+H.,.#
+#.,w#
+#e,.#
+#e,l#
+#.,l#
+#.,l#
+=.,.#
+K.,.#
+#=K=#
+""", floor="dark", door="sdoor", L={"d": "decklocker", "g": "gunrack", "e": "bench:4"})
 
 # ---------------------------------------------------------------- east cap (doors on the left column)
 PROBE_BAY = Tmpl("Probe Bay", """
 #############
 #l..!!!!!..c##
 #l..!!S_!!...X
-=...!!__!!..##
-G...!!!!!..c#
+G...!!__!!..##
+#...!!!!!..c#
 G..,,,,,..tC#
 =..rxr.w..^.#
 #d.....w..at#
@@ -505,23 +537,66 @@ G.,.xy.aC..T_=
 
 SAMPLE_LAB = Tmpl("Sample Lab", """
 ############
-=.tat.lz.c.##
-K.^.^..,.c..X
-=..,,,.,...##
+K..tat.z.c.##
+#..^.^.,.c..X
+#..,,,.,...##
 #u.CaC.,.xx#
 #i..^.s,.lh#
 ############
 """, floor="hab", door="sdoor", top="lab",
     L={"X": "airlock=Sample lock", "z": "zerog", "c": "leadcrate", "u": "micro", "x": "specimen", "h": "chem"})
 
+SCI_WING = Tmpl("Science Wing", """
+#=G=#
+#d,.G
+#x,.=
+K.,.#
+#.,p#
+#e,k#
+#e,k#
+#w,.#
+#.,.H
+#s,.#
+#s,.G
+#p,.=
+#.,.#
+K.,l#
+#.,l#
+#d,.K
+#=G=#
+""", floor="hab", door="gdoor", L={"d": "display", "x": "specimen", "e": "bench:4", "s": "shelf,beaker"})
+
+# Paramedics wheel patients straight through from the ambulance bay to treatment.
+AMBULANCE = Tmpl("Jefferies tube closet", """
+#H##
+#..#
+####
++1.+
+####
+####
+####
+""", floor="white", door="gdoor", label=False, names={"1": "Ambulance Passage"}, L={"1": ""})
+
+SECTIONS = {
+    "red": ("Armory", "Security Office", "Brig", "Detective's Office", "Head of Security", "Security Equipment", "Security Checkpoint",
+            "Security Wing", "Courtroom"),
+    "pale": ("Medical Break Room", "Medical Storage", "Paramedic Bay", "Treatment", "Medbay Lobby", "Surgery", "Pharmacy",
+             "Chief Medical Officer", "Patient Ward", "Morgue", "Virology", "Cryogenics and Genetics"),
+    "purple": ("Robotics", "Research and Development", "Research Director", "Server Room", "Xenobiology", "Chemistry and Materials Lab",
+               "Science Wing", "Probe Bay", "Observatory", "Sample Lab"),
+    "green": ("Bar", "Kitchen", "Hydroponics", "Custodial and Laundry", "Public Restrooms"),
+    "blue": ("Library", "Chapel", "Head of Personnel", "Tool Storage"),
+}
+
 
 def build():
     L = Level(3, "Deck 2", "Deck 2 - Main deck", "level-3-deck-2-main")
-    deck_skeleton(L, "Promenade North", "Medbay Hall", "Arrivals Hall", "Science Hall", "Bar Walk West", "Bar Walk East")
+    deck_skeleton(L, "Promenade North", "Medbay Hall", None, None, "Bar Walk West", "Bar Walk East",
+                  floors={"Promenade North": "marble", "Medbay Hall": "white", "Bar Walk West": "weave", "Bar Walk East": "weave"})
     L.strip(20, 61, "S", [ARMORY, SEC_OFFICE, BRIG, DETECTIVE, COURT, LIBRARY, CHAPEL, HOP, TOOLS], end=92)
     L.strip(92, 61, "S", [tube(4), ROBOTICS], end=108)
     L.strip(20, 37, "N", [PARAMEDIC], end=33)
-    L.strip(33, 37, "N", [tube(4, south=True), TREATMENT, MED_LOBBY, SURGERY, PHARMACY, CMO, WARD, MORGUE, VIROLOGY, CRYO], end=108)
+    L.strip(33, 37, "N", [AMBULANCE, TREATMENT, MED_LOBBY, SURGERY, PHARMACY, CMO, WARD, MORGUE, VIROLOGY, CRYO], end=108)
     L.strip(24, 57, "N", [HOS, SEC_EQUIP, RESTROOMS], end=46)
     L.strip(24, 41, "S", [MED_BREAK, MED_STORE, JANITOR], end=46)
     L.stamp(BAR, 52, 57)
@@ -529,12 +604,15 @@ def build():
     L.stamp(HYDRO, 64, 47)
     L.strip(82, 57, "N", [RND, RD_OFFICE, SERVERS], end=104)
     L.strip(82, 41, "S", [XENO, CHEM], end=104)
-    L.strip(20, 61, "E", [CHECKPOINT, ARRIVALS_LOBBY], end=50)
-    L.strip(20, 50, "E", [TUBE_W, ARRIVALS_DOCK], end=37)
+    L.strip(20, 61, "E", [CHECKPOINT, VISITING], end=50)
+    L.strip(20, 50, "E", [PRISON_TUBE, PRISON], end=37)
+    L.stamp(SEC_WING, 20, 57)
     L.strip(108, 61, "W", [PROBE_BAY], end=50)
     L.strip(108, 50, "W", [TUBE_E, OBSERVATORY, SAMPLE_LAB], end=37)
+    L.stamp(SCI_WING, 104, 57)
     L.outside(47, outrigger(L, 47, True, 5, None), "dish")
     L.outside(47, outrigger(L, 47, False, 5, None), "sat")
-    dress_halls(L, "blue")
+    dress_halls(L, "blue", SECTIONS, mids={"Promenade North": "ornate", "Medbay Hall": "mgrid"}, plain=("Bar Walk West", "Bar Walk East"),
+                cycle=("plant", "bench", "v", "plant", "bin", "bench", "wcooler", "v"))
     L.finish(LINKS, START)
     return L

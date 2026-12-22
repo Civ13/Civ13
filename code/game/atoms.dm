@@ -653,7 +653,7 @@
 	for (var/obj/O in range(1,user))
 		if (istype(O, /obj/structure/vehicleparts/frame))
 			return
-	for (var/obj/O in get_turf(target))
+	for (var/obj/O in storey_contents(get_turf(target), user))
 		if (O.density)
 			to_chat(user, SPAN_DANGER("You hit the [O]!"))
 			user.adjustBruteLoss(rand(2,7))

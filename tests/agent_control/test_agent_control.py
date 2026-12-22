@@ -427,7 +427,7 @@ class CatalogSyncTests(unittest.TestCase):
         scopes = re.search(r"/proc/agent_control_scopes\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', scopes)), SCOPES)
         for name in ACTIONS:
-            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_panel_view.dm"), rf"/datum/agent_control/proc/act_{name}\(")
+            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_panel_view.dm"), rf"/datum/agent_control/proc/act_{name}\(")
 
 
 class SecurityContractTests(unittest.TestCase):

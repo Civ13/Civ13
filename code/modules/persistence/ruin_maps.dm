@@ -97,7 +97,7 @@
 /proc/ruin_map_site_problem(turf/T)
 	if(!istype(T, /turf/floor) || !T.is_diggable || T.density || istype(T, /turf/floor/beach/water))
 		return "the ground at the X cannot be dug"
-	for(var/obj/O in T)
+	for(var/obj/O in storey_contents_at(T, 0))
 		if(!istype(O, /obj/item) && !istype(O, /obj/effect))
 			return "something stands on the X"
 	return null

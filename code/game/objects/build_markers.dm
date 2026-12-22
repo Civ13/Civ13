@@ -119,7 +119,7 @@
 			return (locate(/obj/structure/multiz) in T) ? TRUE : FALSE // any storey: a ladder holds the whole tile
 		if ("rail")
 			// Finished track only: loose sleepers are /obj/structure/rail_bed.
-			return (locate(/obj/structure/rails) in T) ? TRUE : FALSE
+			return (storey_locate_at(/obj/structure/rails, T, storey)) ? TRUE : FALSE
 	return FALSE
 
 /// Whether work of a kind stands on loft storey storey of T.

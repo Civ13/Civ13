@@ -50,7 +50,7 @@
 	if (!istype(B))
 		return null
 	for (var/turf/T in B.cells())
-		for (var/obj/structure/hull_sub_bay/moon_pool/P in T)
+		for (var/obj/structure/hull_sub_bay/moon_pool/P in T) // any storey: a hull carries everything on her, whatever deck it is on
 			return "Her moon pool is open to the sea. A submarine cannot dive with one: take it out, or carry a submersible in a submersible bay."
 	return null
 

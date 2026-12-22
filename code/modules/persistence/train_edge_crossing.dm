@@ -319,7 +319,7 @@ var/global/list/train_edge_railhead_rims_cache = null
 				if (H.client && H.stat == CONSCIOUS && !H.incapacitated())
 					return H
 	if (isturf(loc))
-		for (var/mob/living/human/H in loc)
+		for (var/mob/living/human/H in storey_contents(loc, src))
 			if (H.client && H.stat == CONSCIOUS)
 				return H
 	return null

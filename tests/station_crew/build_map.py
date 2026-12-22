@@ -10,12 +10,16 @@ five z-levels:
   z4 Maintenance level B (between Deck 2 and Deck 3)
   z5 Deck 3 - Command and crew
 
-Every level is laid out on one hallway skeleton (a ring with two cross halls,
-station_kit.deck_skeleton), so the two turbolifts, two stairwells and six
-Jefferies tube shafts sit at the same x,y on every level. Rooms are small
+Every level is laid out on one hallway skeleton (a north and a south hall joined
+by two cross halls, station_kit.deck_skeleton), so the two turbolifts, two
+stairwells and six Jefferies tube shafts sit at the same x,y on every level. The
+maintenance levels and Deck 3 close it into a ring; on Decks 1 and 2 a department
+takes over each end instead (freight floor and utility gallery, security and
+science wings). Rooms are small
 hand-composed ASCII templates (deck1.py, deck2.py, deck3.py, maint.py) packed
 in strips along the halls and sharing single walls; the hull is the outline of
-whatever was placed, so it steps in and out with the rooms. Only existing
+whatever was placed, so it steps in and out with the rooms. wiring.py then lays
+the power grid and the reactor's steam line through what was built. Only existing
 Civ13 types are used (palette in station_kit.py); rooms are named through the
 area name.
 
@@ -53,6 +57,7 @@ import deck1  # noqa: E402
 import deck2  # noqa: E402
 import deck3  # noqa: E402
 import maint  # noqa: E402
+import wiring  # noqa: E402
 from station_kit import H, LINKS, W  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,6 +69,7 @@ PROFILE = Path(__file__).resolve().parent / "storeys.json"
 
 def build_levels():
     levels = [deck1.build(), maint.build_a(), deck2.build(), maint.build_b(), deck3.build()]
+    wiring.wire(levels)
     levels[0].outside(1, 1, "meta")  # the round mode (code/game/objects/map_metadata/station_crew.dm)
     return levels
 

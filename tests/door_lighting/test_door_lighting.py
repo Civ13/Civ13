@@ -71,7 +71,7 @@ class DoorLightingTests(unittest.TestCase):
         fields = source_adapter.FIELDS
         try:
             source_adapter.FIELDS += (
-                'opacity', 'density', 'state', 'override_opacity', 'judas_open', 'refresh_door_lighting',
+                'opacity', 'density', 'state', 'override_opacity', 'judas_open', 'storey_fitting', 'refresh_door_lighting',
                 'has_opaque_atom', 'affecting_lights', 'update_fitting_overlays',
                 'open', 'ispartial', 'protection_chance', 'update_icon', 'toggle_port',
                 'autoclose', 'cooldown', 'distance', 'opacity_objects', 'refresh_panel_lighting', 'visible_message',
@@ -137,7 +137,7 @@ class DoorLightingTests(unittest.TestCase):
 
     def fixture(self, *, transparent=False, extra_blocker=False):
         door = SimpleNamespace(opacity=not transparent, density=True, state=False, override_opacity=transparent,
-                               judas_open=False, los_invalidations=[], update_fitting_overlays=lambda: None)
+                               judas_open=False, storey_fitting=0, los_invalidations=[], update_fitting_overlays=lambda: None)
         door.refresh_door_lighting = self.refresh_lighting.__get__(door)
         turf = door.loc = Turf()
         turf.opacity = False

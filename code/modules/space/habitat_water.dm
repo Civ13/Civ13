@@ -165,7 +165,7 @@
 			level = min(target, level + HABITAT_FLOOD_PER_HOLE_SECOND * leaks * sea_zone * dt)
 	level = moon_pool_step(level, dt)
 	for (var/turf/T in interior())
-		for (var/obj/structure/life_support/bilge_pump/P in T)
+		for (var/obj/structure/life_support/bilge_pump/P in T) // any storey: on_module() asks about the deck
 			if (on_module(P))
 				level -= P.drain(dt)
 	set_water(level)

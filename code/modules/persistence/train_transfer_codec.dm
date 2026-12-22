@@ -395,7 +395,7 @@
 			var/turf/T = tiles[slot]
 			if(!T) continue
 			if(slot != 2 && train_centre_of_other(T, car)) continue
-			for(var/atom/movable/A in T)
+			for(var/atom/movable/A in storey_contents(T, car))
 				if((A in cars) || istype(A, /obj/structure/train_part) || claimed[A] || !train_platform_carries(A)) continue
 				if(islist(riders) && istype(A, /mob/living/human))
 					riders += list(list(A, i, slot))

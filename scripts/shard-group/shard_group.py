@@ -14,6 +14,7 @@ build, config and map_saves, so regions never share a save or a lock:
     python shard_group.py --config group.json check-update [--region ID]
     python shard_group.py --config group.json help-status|help-start|help-stop|help-restart
     python shard_group.py --config group.json translator-status|translator-start|translator-stop  # Edge chat translator
+    python shard_group.py --config group.json discord-app-status|discord-app-start|discord-app-stop  # Civ13 inside Discord
     python shard_group.py --config group.json config-apply [--region ID]  # overlays + config.local.txt, no compile
     python shard_group.py --config group.json config-migrate  # whole overlay config.txt -> config.local.txt
     python shard_group.py --config group.json expedition-land --region ID --template T.json [--key X,Y]
@@ -35,7 +36,8 @@ start after a power-down) is done by the host service:
 `gaia_host.py [--config gaia.json] --group group.json serve`, which also keeps
 the group's transfer agents and coordinator running, and (when the group
 config has "player_help") one shared "Ask for help" bridge, and (with
-"chat_translator") the Edge chat translator, whose address every region's config gets.
+"chat_translator") the Edge chat translator, whose address every region's config gets, and (with
+"discord_activity") the page behind Civ13 inside Discord.
 
 Each region is driven by the same host logic as scripts/gaia-host/gaia_host.py
 (one detached worker per action, progress in operation.json, save-and-stop
@@ -95,7 +97,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'mine-status', 'mine-issue', 'mine-give', 'mine-release',
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
-                 'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
+                 'translator-status', 'translator-start', 'translator-stop', 'discord-app-status', 'discord-app-start', 'discord-app-stop', 'maintenance', 'maintenance-status', 'match-mainland',
                  'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'clear-travel-hold', 'diagnose', 'heal',
                  'switch-game')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
@@ -115,6 +117,7 @@ TRANSLATOR_PORT = 55581
 TRANSLATOR_SOURCE = 'tools/edge-translator'
 TRANSLATOR_FILES = ('edge_translator.js', 'detect.js', 'package.json', 'package-lock.json')
 TRANSLATOR_INSTALL_SECONDS = 600  # npm ci of the pinned playwright-core
+DISCORD_APP_SOURCE = 'tools/discord_activity'  # Civ13 inside Discord: one page service for the whole group
 TRANSLATOR_STARTING_SECONDS = 120  # Edge may take this long to open before /health answers
 # code/modules/persistence/functions.dm epoch_names, in order: a map's ordinal_age indexes it from 0.
 EPOCH_NAMES = ('5000 B.C.', '313 B.C.', '1013', '1713', '1873', '1903', '1943', '1969', '2013', '2026')
@@ -706,6 +709,17 @@ def check_group(group, path):
     group.setdefault('panel_agent', True)
     if type(group['panel_agent']) is not bool:
         raise ValueError('panel_agent must be true or false')
+    # And an agent for the play-in-Discord page (tools/discord_activity) when this is true,
+    # which it is by default once the host service runs that page (discord_activity).
+    settings = group.get('discord_activity')
+    if settings is not None:
+        if type(settings) is not dict or type(settings.get('config')) is not str or not settings['config']:
+            raise ValueError('discord_activity needs a config path')
+        if type(settings.setdefault('node', 'node')) is not str or not settings['node']:
+            raise ValueError('discord_activity node must be a non-empty string')
+    group.setdefault('discord_play_agent', settings is not None)
+    if type(group['discord_play_agent']) is not bool:
+        raise ValueError('discord_play_agent must be true or false')
     group.setdefault('public', False)
     if type(group['public']) is not bool:
         raise ValueError('public must be true or false')
@@ -2693,6 +2707,11 @@ class RegionHost(Host):
     def before_action_accepted(self, action):
         self.remember_failed_handover()
 
+    def failure_fields(self, error):
+        # The gateway (or a coast) took another build while this action ran: the region kept
+        # its build and the next stage follows the gateway, so this is a wait, not a fault.
+        return {'retryable': True} if isinstance(error, (MainlandUpdateDeferred, OceanUpdateDeferred)) else {}
+
     def action_failed(self, action):
         self.remember_failed_handover()
 
@@ -4524,6 +4543,7 @@ AGENT_CONTROL = 'config/agent-control.txt'
 OPERATOR_AGENT = 'operator'
 DISCORD_AGENT = 'discordbot'
 PANEL_AGENT = 'panel'
+DISCORD_PLAY_AGENT = 'discordplay'
 # The phone panel's operator page reads players, objects and vars and makes one
 # logged change at a time; it never calls procs, spawns, deletes, kicks or restarts.
 PANEL_SCOPES = 'observe,vars_read,vars_write,admin_verbs'
@@ -4541,7 +4561,9 @@ def write_operator_agent(group, path):
     Civilizationbot on this machine. The phone panel (group key panel_agent): its
     own token (root/panel-token.txt), PANEL_SCOPES and Admin rights, for the
     launcher's operator page; the launcher limits verbs further and names the
-    phone in each request's actor field. The world re-reads the file when it changes,
+    phone in each request's actor field. The play-in-Discord page (group key
+    discord_play_agent, on only with discord_activity): its own token (root/discordplay-token.txt)
+    and only the discord_watch and discord_plan scopes. The world re-reads the file when it changes,
     so no restart is needed. Other agent lines (from an overlay or the host) are
     kept. Returns True when it wrote."""
     managed = {}
@@ -4551,9 +4573,11 @@ def write_operator_agent(group, path):
         managed[DISCORD_AGENT] = 'agent %s %s discord_bridge' % (DISCORD_AGENT, group_token(group, 'discordbot-token.txt'))
     if group.get('panel_agent', True):
         managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
+    if group.get('discord_play_agent', False):
+        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan' % (DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'))
     target = Path(path) / AGENT_CONTROL
     old = target.read_text(encoding='utf-8-sig') if target.exists() else ''
-    lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT], [PANEL_AGENT])]
+    lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT], [PANEL_AGENT], [DISCORD_PLAY_AGENT])]
     while lines and not lines[-1].strip():
         lines.pop()
     if not managed and not old:
@@ -5766,15 +5790,19 @@ def translator_stop(group, kill=None):
     folder = translator_dir(group)
     folder.mkdir(parents=True, exist_ok=True)
     translator_stop_file(group).write_text('stopped on request\n', encoding='utf-8')
-    pid = translator_pid(group)
+    return stop_node_service(folder / 'service.pid', kill)
+
+
+def stop_node_service(pid_file, kill=None):
+    """End the Node service a pid file names, with everything it started. Only a Node process
+    older than its pid file is ended; a refused one stays recorded."""
+    pid = recorded_pid(pid_file)
     result = {'stopped': pid is not None}
     if pid:
-        pid_file = folder / 'service.pid'
         try:
             born = pid_file.stat().st_mtime
         except OSError:
             born = None
-        # Node and the Edge it started; only a Node process older than its pid file.
         try:
             (kill or Platform().kill_tree)(pid, expect=process_safety.node_expect(born_before=born))
         except Unverified as error:
@@ -5782,6 +5810,74 @@ def translator_stop(group, kill=None):
         else:
             pid_file.unlink(missing_ok=True)
     return result
+
+
+# -- Civ13 inside Discord ----------------------------------------------------------
+# One page service (tools/discord_activity) per group, kept running by the host service like
+# the chat translator. It runs from the group repository, reads every file at its start and is
+# started again when an update changes them. Its own config is private and stays with the host.
+
+def discord_app_dir(group):
+    return Path(group['root']) / 'discord-app'
+
+
+def discord_app_version(group):
+    """A digest of the service's files, so an update to them starts it again."""
+    source = Path(group['repository']) / DISCORD_APP_SOURCE
+    digest = hashlib.sha256()
+    for path in sorted(p for p in source.rglob('*') if p.is_file()):
+        digest.update(path.relative_to(source).as_posix().encode('utf-8') + b'\0' + path.read_bytes() + b'\0')
+    return digest.hexdigest()
+
+
+def ensure_discord_app(group, start=detach, kill=None):
+    """Start the page service when it is configured, not stopped on request and not running, or
+    running from older files. Returns True when it was started."""
+    settings, folder = group.get('discord_activity'), discord_app_dir(group)
+    if not settings or (folder / 'stopped').exists():
+        return False
+    source = Path(group['repository']) / DISCORD_APP_SOURCE
+    for item in (source / 'server.mjs', Path(settings['config'])):
+        if not item.is_file():
+            raise OSError('%s is missing' % item)
+    version, pid_file, noted = discord_app_version(group), folder / 'service.pid', folder / 'version'
+    if recorded_pid(pid_file):
+        if noted.is_file() and noted.read_text(encoding='utf-8').strip() == version:
+            return False
+        refused = stop_node_service(pid_file, kill).get('not_ended')
+        if refused:
+            raise OSError('the older service was not ended: %s' % refused)
+    folder.mkdir(parents=True, exist_ok=True)
+    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config']], folder, folder / 'service.log')
+    pid_file.write_text('%d\n' % pid, encoding='utf-8')
+    noted.write_text(version + '\n', encoding='utf-8')
+    return True
+
+
+def discord_app_status(group):
+    if not group.get('discord_activity'):
+        return {'configured': False}
+    folder = discord_app_dir(group)
+    pid = recorded_pid(folder / 'service.pid')
+    return {'configured': True, 'running': pid is not None, 'pid': pid, 'stopped': (folder / 'stopped').exists(),
+            'log': str(folder / 'service.log')}
+
+
+def discord_app_start(group, start=detach):
+    if not group.get('discord_activity'):
+        raise Refused('discord_activity is not configured for this group')
+    (discord_app_dir(group) / 'stopped').unlink(missing_ok=True)
+    return {'started': ensure_discord_app(group, start)}
+
+
+def discord_app_stop(group, kill=None):
+    """Stop the page service and keep it stopped until discord-app-start."""
+    if not group.get('discord_activity'):
+        raise Refused('discord_activity is not configured for this group')
+    folder = discord_app_dir(group)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'stopped').write_text('stopped on request\n', encoding='utf-8')
+    return stop_node_service(folder / 'service.pid', kill)
 
 
 # -- outside save validator ---------------------------------------------------------
@@ -6166,6 +6262,12 @@ def supervise(group, start=detach):
             started['chat_translator'] = True
     except (OSError, subprocess.SubprocessError) as error:
         started['chat_translator_error'] = str(error)[:300]
+    # Civ13 inside Discord: likewise.
+    try:
+        if ensure_discord_app(group, start):
+            started['discord_app'] = True
+    except (OSError, subprocess.SubprocessError) as error:
+        started['discord_app_error'] = str(error)[:300]
     # Lands that ships' courses asked for (expedition_slots.serve): a side job too.
     try:
         opened = serve_expeditions(group, start)
@@ -6658,6 +6760,11 @@ def main(argv=None):
                 raise Refused('the chat translator serves the whole group; leave out --region')
             result = {'translator-status': translator_status, 'translator-start': translator_start,
                       'translator-stop': translator_stop}[args.action](group)
+        elif args.action in ('discord-app-status', 'discord-app-start', 'discord-app-stop'):
+            if args.region:
+                raise Refused('Civ13 inside Discord serves the whole group; leave out --region')
+            result = {'discord-app-status': discord_app_status, 'discord-app-start': discord_app_start,
+                      'discord-app-stop': discord_app_stop}[args.action](group)
         elif args.action == 'adopt':
             if not args.region or not args.source:
                 parser.error('adopt needs --region and --from')

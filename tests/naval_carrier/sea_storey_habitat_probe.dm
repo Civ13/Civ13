@@ -222,6 +222,12 @@ var/sea_storey_hab_runtime_error = FALSE
 			if (L.powersource && storey_of(L.powersource) == storey)
 				powered++
 	sea_storey_hab_check(machines == 4 && powered == 4 && C.air().breathable(), "its command module's machines and their cable stand on its storey ([machines], [powered] powered)")
+	var/obj/structure/closet/crate/supplies = storey_locate(/obj/structure/closet/crate, locate(C.x - 1, C.y - 1, 1), C)
+	sea_storey_hab_check(supplies && supplies.contents.len == 11, "its supply crate stands there with 11 things in it ([supplies ? supplies.contents.len : "no crate"])")
+	var/obj/structure/life_support/water_recycler/recycler = new(locate(C.x - 1, C.y, 1))
+	recycler.storey_fitting = storey
+	sea_storey_hab_check(recycler.module_core() == C, "a water recycler on its storey works for it")
+	qdel(recycler)
 	// The buoy's line lands a diver in the water by the base.
 	var/mob/living/human/sea_storey_hab_probe/suited/line_diver = new(locate(22, 25, 1))
 	line_diver.next_calculate_tally = world.time + 100000

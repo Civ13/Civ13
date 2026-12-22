@@ -158,7 +158,7 @@
 		return TRUE
 	if (!isturf(loc) || !supports_siege_ladders())
 		return FALSE
-	for (var/obj/item/weapon/siegeladder/ladder in loc)
+	for (var/obj/item/weapon/siegeladder/ladder in storey_contents(loc, src))
 		if (ladder.deployed_target() == src)
 			return TRUE
 	return FALSE
@@ -199,7 +199,7 @@
 	var/list/objects_blocked_2 = list()
 	
 	// Check for climbable objects in the target turf
-	for (var/obj/O in T.contents)
+	for (var/obj/O in storey_contents(T, src))
 		if (istype(O, /obj/structure))
 			var/obj/structure/S = O
 			if (!S) continue  // Skip if S is not valid
@@ -209,7 +209,7 @@
 	
 	// Check for climbable objects in the start turf
 	if (second_turf)
-		for (var/obj/O in TT.contents)
+		for (var/obj/O in storey_contents(TT, src))
 			if (istype(O, /obj/structure))
 				var/obj/structure/S = O
 				if (!S) continue  // Skip if S is not valid
@@ -227,7 +227,7 @@
 		return FALSE
 	if (T.density == TRUE)
 		return FALSE
-	for (var/obj/O in T.contents)  // Iterate over all objects in the turf
+	for (var/obj/O in storey_contents(T, src))  // Iterate over all objects in the turf
 		if (istype(O, /obj/structure)) // Type-cast to the superclass which has `climbable` defined
 			var/obj/structure/S = O
 			if (S.is_climbable_with_support()) continue // We don't include this in the is-type checks because open crates aren't climbable if open, so that could lead to some technicalities
@@ -310,7 +310,7 @@
 */
 	// Check the next turf in the climbing direction for a barrier or table
 	// var/turf/next_turf_climb = get_step(next_turf, climb_dir)
-	for (var/obj/I in T) // Used to be (next_turf_climb); but that was giving one explicit bug, as it got two tiles infront of the climb-dir, instead of one. T is [target-turf] and does this better.
+	for (var/obj/I in storey_contents(T, src)) // Used to be (next_turf_climb); but that was giving one explicit bug, as it got two tiles infront of the climb-dir, instead of one. T is [target-turf] and does this better.
 		if (I.dir == opposite_dir && istype(I, /obj/structure/window/barrier))
 			user.face_atom(T)
 			to_chat(user, SPAN_WARNING("You can't vault this barrier. \A [I.name] is blocking the way."))

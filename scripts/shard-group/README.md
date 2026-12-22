@@ -1070,6 +1070,13 @@ at its next update or `config-apply`, unless its config.local.txt sets or turns 
 `translator-status`, `translator-start` and `translator-stop` (kept stopped until start) back the launcher's
 Translator tab.
 
+## Civ13 inside Discord
+
+With `"discord_activity": {"config": "<private config>"}` in the group config (optional `"node"`), the host
+service keeps the page behind Civ13 inside Discord running for the whole group and gives the worlds its token.
+`discord-app-status`, `discord-app-start` and `discord-app-stop` (kept stopped until start) control it. See
+`tools/discord_activity/README.md`.
+
 ## Diagnose and heal (self-healing manager)
 `shard_group.py --config C diagnose [--region R]` prints one JSON (schema 1) with every finding:
 each region's gaia_host diagnose (when that host has it), shard_group's own stage/slot findings, the mainland

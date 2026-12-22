@@ -14,6 +14,7 @@
 #define STEAM_DRAW_MAX_STEP 5 // seconds of steam drawn in one go at most
 #define COOLING_TOWER_WATER 1000
 #define COOLING_TOWER_MAKEUP 0.15 // make-up water lost per unit of water condensed
+#define SEALED_CONDENSER_RETURN 0.98 // share of boiled water a sealed condenser returns
 #define GEOTHERMAL_HEAT 40 // kW a well head gives on hot ground
 #define GEOTHERMAL_LAVA_REACH 3
 #define SUPERCRITICAL_CONTROL_POWER 5 // kW its feedwater controls draw
@@ -147,6 +148,22 @@
 	return ..()
 
 //////////////////////////////////////////////////////////////////////////////
+// Sealed condenser: a space station's, with no water or air outside to cool it.
+
+/obj/structure/steam_condenser/sealed
+	name = "sealed condenser"
+	desc = "A condenser cooled by a closed loop that carries the heat out to radiator panels on the hull. It needs no open water and gives nearly all the water back to the steam generators."
+
+/obj/structure/steam_condenser/sealed/working()
+	return anchored && isturf(loc) && !QDELETED(src)
+
+/obj/structure/steam_condenser/sealed/water_return()
+	return SEALED_CONDENSER_RETURN
+
+/obj/structure/steam_condenser/sealed/condenser_status()
+	return SPAN_NOTICE("Its closed cooling loop is running.")
+
+//////////////////////////////////////////////////////////////////////////////
 // Boiler firebox: a big, hungry fire.
 
 /obj/structure/heatsource/boiler_firebox
@@ -254,6 +271,7 @@
 #undef STEAM_DRAW_MAX_STEP
 #undef COOLING_TOWER_WATER
 #undef COOLING_TOWER_MAKEUP
+#undef SEALED_CONDENSER_RETURN
 #undef GEOTHERMAL_HEAT
 #undef GEOTHERMAL_LAVA_REACH
 #undef SUPERCRITICAL_CONTROL_POWER

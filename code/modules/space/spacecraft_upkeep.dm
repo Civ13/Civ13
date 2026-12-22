@@ -132,7 +132,7 @@
 /proc/spacecraft_hurt_hatches(obj/structure/habitat_core/C)
 	. = list()
 	for (var/turf/T in C.ring())
-		for (var/obj/structure/simple_door/habitat_hatch/H in T)
+		for (var/obj/structure/simple_door/habitat_hatch/H in storey_contents(T, C))
 			if (!QDELETED(H) && H.health < H.initial_health)
 				. += H
 
@@ -150,7 +150,7 @@
 	if (!S || !S.body)
 		return
 	for (var/turf/T in S.body.cells())
-		for (var/obj/structure/civ_generator/solar/wing/W in T)
+		for (var/obj/structure/civ_generator/solar/wing/W in T) // any storey: a wing may stand on any of her decks
 			. += W
 
 /// Returns how far user stands from the nearest of her modules.
@@ -384,9 +384,9 @@
 		return
 	for (var/obj/structure/habitat_core/C in helm.upkeep_cores())
 		for (var/turf/T in range(HABITAT_MODULE_RADIUS - 1, C))
-			for (var/obj/item/I in T)
+			for (var/obj/item/I in storey_contents(T, C))
 				. |= I
-			for (var/obj/structure/closet/K in T)
+			for (var/obj/structure/closet/K in storey_contents(T, C))
 				for (var/obj/item/I in K)
 					. |= I
 
@@ -453,7 +453,7 @@
 	var/best = 1000
 	for (var/turf/floor/habitat/F in orange(1, T))
 		var/blocked = FALSE
-		for (var/atom/movable/M in F)
+		for (var/atom/movable/M in storey_contents(F, worker))
 			if (M.density && !ismob(M))
 				blocked = TRUE
 				break

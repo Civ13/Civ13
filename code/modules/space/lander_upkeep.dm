@@ -216,7 +216,7 @@
 	if (!lander)
 		return
 	for (var/turf/T in range(LANDER_DECK_RADIUS_UPKEEP, lander))
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in storey_contents(T, worker))
 			. |= I
 
 /// Returns steel sheets enough for one mend, or null.
@@ -426,7 +426,7 @@
 	if (!stand)
 		return
 	for (var/turf/T in range(2, stand))
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in storey_contents(T, worker))
 			. |= I
 
 /// Returns what repairs section S: an overhaul kit, enough cloth, or steel sheets; null when none is to hand.

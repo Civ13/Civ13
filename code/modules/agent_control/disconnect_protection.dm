@@ -157,7 +157,7 @@
 		return FALSE
 	if (!persistence_character_turf_safe(T, H) || click_route_hazard_turf(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T))
 		return FALSE
-	return !(locate(/obj/structure/barbwire) in T)
+	return !(storey_locate(/obj/structure/barbwire, T, H))
 
 /datum/agent_character/disconnect/proc/route_can_move()
 	var/mob/living/human/H = body

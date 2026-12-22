@@ -107,7 +107,7 @@
 		to_chat(user, SPAN_WARNING("Face \the [src] squarely to climb through it."))
 		return FALSE
 	var/turf/landing = get_step(src, turn(side, 180))
-	if (!window_landing_clear(landing))
+	if (!window_landing_clear(landing, user))
 		to_chat(user, SPAN_WARNING("Something on the other side is in the way."))
 		return FALSE
 	if (user in climbers)
@@ -116,17 +116,17 @@
 	user.visible_message(SPAN_NOTICE("[user] starts climbing through \the [src]."), SPAN_NOTICE("You start climbing through the window."))
 	var/ok = do_after(user, issmall(user) ? 15 : 25, src)
 	climbers -= user
-	if (!ok || QDELETED(src) || !state || get_turf(user) != from || !window_landing_clear(landing))
+	if (!ok || QDELETED(src) || !state || get_turf(user) != from || !window_landing_clear(landing, user))
 		return FALSE
 	user.forceMove(landing)
 	user.visible_message(SPAN_NOTICE("[user] climbs through \the [src]."), SPAN_NOTICE("You climb through the window."))
 	return TRUE
 
-/// Returns TRUE when turf T is clear of solid obstacles to land on.
-/proc/window_landing_clear(turf/T)
+/// Returns TRUE when turf T is clear of solid obstacles for climber to land on.
+/proc/window_landing_clear(turf/T, mob/climber)
 	if (!T || T.density)
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in storey_contents(T, climber))
 		if (A.density && !ismob(A))
 			return FALSE
 	return TRUE
@@ -134,15 +134,15 @@
 // What a window door may stand in: a casement needs an empty window frame;
 // shutters need a frame or a fixed glazed window (you build standing in the
 // frame, so shutter a frame and glaze it afterwards). Returns why not, or null.
-/// Returns the reason a window door of new_type cannot be built at T, or null if it can.
-/proc/window_door_build_refusal(turf/T, new_type)
+/// Returns the reason a window door of new_type cannot be built on builder's storey of T, or null if it can.
+/proc/window_door_build_refusal(turf/T, new_type, mob/builder = null)
 	if (!T)
 		return "There is nothing here."
-	for (var/obj/structure/simple_door/D in T)
+	for (var/obj/structure/simple_door/D in storey_contents(T, builder))
 		if (!QDELETED(D))
 			return "There is already \a [D] here."
-	var/obj/structure/window_frame/frame = locate() in T
-	var/obj/structure/window/glass = locate() in T
+	var/obj/structure/window_frame/frame = storey_locate(/obj/structure/window_frame, T, builder)
+	var/obj/structure/window/glass = storey_locate(/obj/structure/window, T, builder)
 	if (ispath(new_type, /obj/structure/simple_door/key_door/anyone/casement))
 		if (glass)
 			return "\The [glass] is a fixed pane. A casement goes in an empty window frame."

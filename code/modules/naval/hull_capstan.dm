@@ -219,7 +219,7 @@
 	if (!craft || !craft.body)
 		return
 	for (var/turf/T in craft.body.cells())
-		var/obj/structure/hull_capstan/C = locate() in T
+		var/obj/structure/hull_capstan/C = locate() in T // any storey: a hull carries everything on her, whatever deck it is on
 		if (!C)
 			continue
 		for (var/mob/living/human/M in range(1, C))

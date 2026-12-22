@@ -431,7 +431,7 @@
 				break
 		if (!tools[role])
 			var/visited = 0
-			for (var/atom/movable/A in site)
+			for (var/atom/movable/A in storey_contents(site, H))
 				if (++visited > 32)
 					break
 				if (istype(A, /obj/item) && stone_mold_tool_available(H, A, role))

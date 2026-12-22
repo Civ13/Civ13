@@ -62,6 +62,17 @@ class Proc:
     locals: set = dc_field(default_factory=set)
     args: set = dc_field(default_factory=set)
     types: dict = dc_field(default_factory=dict)  # local or argument name -> declared type path, when typed
+    declared: list = dc_field(default_factory=list)  # (line, name, type path or None) for each local, in order
+
+    def declare(self, line, name, type_path):
+        self.locals.add(name)
+        self.types[name] = type_path
+        self.declared.append((line, name, type_path))
+
+    def type_at(self, name, line):
+        """The type name has on a line: two loops of one proc may each declare their own variable of that name."""
+        before = [t for number, n, t in self.declared if n == name and number <= line]
+        return before[-1] if before else self.types.get(name)
 
 
 def strip_comment(line):
@@ -196,11 +207,9 @@ class Codebase:
                 current_proc.end = number
                 m = re.match(r'var/((?:[\w]+/)*?)(\w+)\s*(?:=|$|\bas\b|\bin\b)', body)
                 if m:
-                    current_proc.locals.add(m.group(2))
-                    current_proc.types[m.group(2)] = declared_type(m.group(1))
-                for m in re.finditer(r'for\s*\(\s*var/((?:[\w]+/)*?)(\w+)', body):
-                    current_proc.locals.add(m.group(2))
-                    current_proc.types[m.group(2)] = declared_type(m.group(1))
+                    current_proc.declare(number, m.group(2), declared_type(m.group(1)))
+                for m in re.finditer(r'for\s*\(\s*var/((?:[\w]+/)*?)(\w+)(?![\w/])', body):
+                    current_proc.declare(number, m.group(2), declared_type(m.group(1)))
                 continue
             context = ''
             context_kind = None
@@ -331,21 +340,21 @@ def write_baseline(path, keys):
 
 
 def check(code, baseline, detailed=False):
-    raw = code.raw_fields()
-    keys = {f.key for _, f in raw}
     problems = []
-    for kind, f in raw:
+    for kind, f in code.raw_fields():
         if f.key in baseline:
             continue
         hint = 'declare it with LAZY_VAR and set it with SET_LAZY' if kind == 'lazy' else 'set it with SET_WEAK'
         message = f'{f.key} points straight at {f.type}; {hint}, or mark it "// carried" when the holder carries it (fix: check_refs.py fix --field {f.key})'
         problems.append({'file': f.file, 'line': f.line, 'key': f.key, 'kind': kind, 'message': message})
-    for key in sorted(baseline - keys):
-        problems.append({'file': None, 'line': None, 'key': key, 'kind': 'stale',
-                         'message': f'{key} is no longer a raw reference; remove it from the baseline'})
     if detailed:
         return problems
-    return [f"{p['file']}:{p['line']}: {p['message']}" if p['file'] else f"refs-baseline: {p['message']}" for p in problems]
+    return [f"{p['file']}:{p['line']}: {p['message']}" for p in problems]
+
+
+def stale(code, baseline):
+    """Listed fields that are gone. Two merges that cross leave these on the base branch, so they are a note, not a failure."""
+    return sorted(baseline - {f.key for _, f in code.raw_fields()})
 
 
 # ---------------------------------------------------------------------------
@@ -365,12 +374,12 @@ class Fixer:
     def set_line(self, rel, number, text):
         self.edits.setdefault(rel, {})[number - 1] = text
 
-    def receiver_type(self, proc, target):
-        """The declared type of target in proc (a typed local, argument or field of the proc's type), or None."""
+    def receiver_type(self, proc, target, line):
+        """The declared type target has on a line of proc (a typed local, argument or field of the proc's type), or None."""
         if not re.fullmatch(r'\w+', target):
             return None
         if target in proc.types:
-            return proc.types[target]
+            return proc.type_at(target, line)
         if target in proc.locals or target in proc.args:
             return None
         f = self.code.find_field(proc.owner, target)
@@ -412,7 +421,7 @@ class Fixer:
                     continue
                 m = other.match(text)
                 if m and m.group('target') != 'src':
-                    receiver = self.receiver_type(proc, m.group('target'))
+                    receiver = self.receiver_type(proc, m.group('target'), number)
                     if receiver and (receiver == f.owner or receiver.startswith(f.owner + '/')):
                         self.set_line(proc.file, number, f'{m.group("lead")}{macro_on}({m.group("target")}, {f.name}, {m.group("expr")})')
                     elif receiver is None or f.owner.startswith(receiver + '/'):
@@ -515,10 +524,13 @@ def main(argv=None):
         print(f'{len(keys)} raw references written to {args.baseline}')
         return 0
     if args.command == 'check':
+        gone = stale(code, baseline)
         if args.json:
             problems = check(code, baseline, detailed=True)
-            print(json.dumps({'problems': problems}, indent=2))
+            print(json.dumps({'problems': problems, 'stale': gone}, indent=2))
             return 1 if problems else 0
+        for key in gone:
+            print(f'note: {key} is no longer a raw reference; "fix --new" drops it from the baseline')
         problems = check(code, baseline)
         for p in problems:
             print(p)
