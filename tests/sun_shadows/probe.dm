@@ -122,7 +122,25 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	sun_shadows_probe_assert(winter_tint[1] > spring_tint[1] && winter_tint[3] < spring_tint[3], "winter_noon_warmer")
 	// Polar night: a daylight phase with no sun gets no warm cast.
 	map.sun_latitude = 75
-	sun_shadows_probe_assert(!sun_angles("Midday") && !sun_daylight_tint("Midday"), "sunless_phase_no_cast")
+	sun_shadows_probe_assert(!sun_angles("Midday") && sun_daylight_tint("Midday") == sun_night_tint, "sunless_phase_cool")
+	// Daylight strength follows the sun's height, not only the phase.
+	for (var/tod in list("Early Morning", "Morning", "Midday", "Afternoon", "Evening", "Night"))
+		sun_shadows_probe_assert(sun_light_at(45, SEASON_SPRING, tod) == time_of_day2luminosity[tod], "spring_day_as_the_table_[tod]")
+		sun_shadows_probe_assert(sun_light_at(5, SEASON_WINTER, tod) >= time_of_day2luminosity[tod] * 0.9, "tropics_bright_[tod]")
+		sun_shadows_probe_assert(sun_light_at(-78, SEASON_WINTER, tod) <= 0.15, "polar_winter_dark_[tod]")
+		sun_shadows_probe_assert(sun_light_at(72, SEASON_WINTER, tod) >= time_of_day2luminosity["Night"], "never_darker_than_night_[tod]")
+		sun_shadows_probe_assert(sun_light_at(50, SEASON_WINTER, tod) <= sun_light_at(50, SEASON_SUMMER, tod), "winter_dimmer_[tod]")
+	sun_shadows_probe_assert(sun_light_at(50, SEASON_WINTER, "Midday") > 0.75 && sun_light_at(50, SEASON_WINTER, "Midday") < 0.9, "winter_noon_dimmer_not_dark")
+	sun_shadows_probe_assert(sun_light_at(72, SEASON_WINTER, "Midday") > sun_light_at(72, SEASON_WINTER, "Night"), "polar_noon_twilight")
+	sun_shadows_probe_assert(sun_light_at(72, SEASON_SUMMER, "Night") > 0.35 && sun_light_at(45, SEASON_SUMMER, "Night") == time_of_day2luminosity["Night"], "midnight_sun_lights_the_night")
+	sun_shadows_probe_assert(sun_strength_at(72, SEASON_WINTER, "Midday") == 0 && sun_strength_at(45, SEASON_SPRING, "Midday") > 0.98 && sun_strength_at(45, SEASON_SUMMER, "Night") == 0, "panel_strength")
+	sun_shadows_probe_assert(sun_is_down("Midday") && sun_is_down("Night"), "polar_winter_sun_down")
+	season = SEASON_SUMMER
+	sun_shadows_probe_assert(!sun_is_down("Night") && sun_angles("Night"), "midnight_sun_up")
+	time_of_day = "Night"
+	sun_shadows_probe_assert(daylight_level() == sun_light_at(75, SEASON_SUMMER, "Night") && daylight_lum(0.5) == daylight_level() * 0.5, "readers_share_the_level")
+	time_of_day = "Midday"
+	season = SEASON_WINTER
 	map.sun_latitude = 45
 	season = SEASON_SPRING
 	sun_shadows_probe_assert(map.persistence_runtime_var("sun_latitude"), "latitude_not_saved")

@@ -156,6 +156,16 @@ var/ws_runtime_error = FALSE
 			else
 				island_storms++
 	ws_check(island_centres > 0 && !island_storms, "Gaia gets the Atlantic's lows and highs and keeps its own storms ([island_centres], [island_storms])")
+	// A big land makes storms in step with its size, and the tropics storm under the high sun.
+	var/list/born = list("gaia" = 0, "northamerica" = 0)
+	for (var/slot = 2840000 to 2840400)
+		for (var/land in born)
+			for (var/list/S in weather_shared_slot(land, slot))
+				if (S[1] == "s")
+					born[land]++
+	ws_check(born["northamerica"] > born["gaia"] * 5, "North America makes storms for its size ([born["northamerica"]] to Gaia's [born["gaia"]])")
+	ws_check(weather_stormy_season(5, SEASON_SUMMER) && !weather_stormy_season(5, SEASON_WINTER) && weather_stormy_season(45, SEASON_WINTER) && !weather_stormy_season(45, SEASON_SUMMER), "the tropics storm in summer, the middle latitudes in winter")
+	ws_check(!weather_in_tropics(null), "a map with no latitude is not tropical")
 	map.world_region = "gaia"
 	ws_check(weather_shared_on() && !weather_shared_storms_on(), "Gaia shares lows and highs but not storms")
 	map.world_region = "europe"

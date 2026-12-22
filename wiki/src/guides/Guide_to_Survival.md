@@ -198,10 +198,12 @@ Trees cast shadows on the ground away from the sun: long at dawn and dusk, short
 
 How high the sun climbs depends on where you are and the season:
 - **Summer:** the sun is high and shadows are short.
-- **Winter:** the sun stays low and shadows are long, even at noon.
+- **Winter:** the sun stays low, shadows are long even at noon, and the day is a little dimmer.
 - **Hemisphere:** in the northern lands the noon sun is in the south, so shadows point north. In South America it is in the north, so shadows point south. Near the equator, in the Jungle, it is almost overhead.
 
 At night there is no sun and no tree shadows.
+
+In Greenland, Antarctica and the Arctic Ocean the sun does not rise all winter: noon is only a dim twilight, so bring lamps and fuel. In summer it does not set, and the night stays light. Solar panels follow the sun too. They give less under a low winter sun and nothing in a polar winter.
 
 ## Fighting fires
 

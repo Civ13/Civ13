@@ -140,8 +140,36 @@
 							look = ""
 							local = WEATHER_NONE
 							strength = weather_intensity
-
-				if ("Dry Season", "SUMMER", "SPRING")
+				// Northern forest gets most of its rain in the warm half of the year.
+				if ("SPRING")
+					switch (weather)
+						if (WEATHER_EXTREME)
+							look = "snow2"
+							local = WEATHER_WET
+							strength = weather_intensity
+						if (WEATHER_WET)
+							look = "snow2"
+							local = WEATHER_WET
+							strength = weather_intensity
+						else
+							look = ""
+							local = WEATHER_NONE
+							strength = weather_intensity
+				if ("SUMMER")
+					switch (weather)
+						if (WEATHER_EXTREME)
+							look = "rain3"
+							local = WEATHER_WET
+							strength = weather_intensity
+						if (WEATHER_WET)
+							look = "rain2"
+							local = WEATHER_WET
+							strength = weather_intensity
+						else
+							look = ""
+							local = WEATHER_NONE
+							strength = weather_intensity
+				if ("Dry Season")
 					switch (weather)
 						if (WEATHER_EXTREME)
 							look = "snow1"
@@ -155,9 +183,11 @@
 							look = ""
 							local = WEATHER_NONE
 							strength = weather_intensity
+
 		if ("jungle")
 			switch (season)
-				if ("Wet Season", "WINTER", "SPRING")
+				// Tropical rain follows the high sun: summer and fall are the wet half.
+				if ("Wet Season", "SUMMER", "FALL")
 					switch (weather)
 						if (WEATHER_EXTREME)
 							look = "monsoon"
@@ -171,11 +201,15 @@
 							look = ""
 							local = weather
 							strength = weather_intensity
-				if ("Dry Season", "SUMMER", "FALL")
+				if ("Dry Season", "WINTER", "SPRING")
 					switch (weather)
 						if (WEATHER_EXTREME)
-							look = ""
-							local = WEATHER_NONE
+							look = "rain2"
+							local = WEATHER_WET
+							strength = weather_intensity
+						if (WEATHER_WET)
+							look = "rain1"
+							local = WEATHER_WET
 							strength = weather_intensity
 						else
 							look = ""
@@ -184,7 +218,7 @@
 
 		if ("savanna")
 			switch (season)
-				if ("Wet Season", "WINTER", "SPRING")
+				if ("Wet Season", "SUMMER", "FALL")
 					switch (weather)
 						if (WEATHER_EXTREME)
 							look = "rain3"
@@ -198,9 +232,13 @@
 							look = ""
 							local = weather
 							strength = weather_intensity
-				if ("Dry Season", "SUMMER", "FALL")
+				if ("Dry Season", "WINTER", "SPRING")
 					switch (weather)
 						if (WEATHER_EXTREME)
+							look = ""
+							local = WEATHER_NONE
+							strength = weather_intensity
+						if (WEATHER_WET)
 							look = ""
 							local = WEATHER_NONE
 							strength = weather_intensity
@@ -404,6 +442,9 @@
 			possibilities = list(WEATHER_NONE,WEATHER_WET)
 		if ("FALL")
 			possibilities = list(WEATHER_WET,WEATHER_NONE)
+	// In the tropics the worst storms come in the other half of the year (weather_shared.dm).
+	if (map && weather_in_tropics(map.sun_latitude) && weather_stormy_season(map.sun_latitude, season))
+		possibilities = list(WEATHER_WET, WEATHER_NONE, WEATHER_EXTREME)
 	/*
 	if (map)
 		if (global_pollution >= 2000)
