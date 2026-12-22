@@ -43,7 +43,9 @@ class StoreyHoistsSources(unittest.TestCase):
         self.assertIn('return storey_trapdoor_fit(src, T, user)', TRAP)
         self.assertIn('return storey_trapdoor_side(src, A)', TRAP)
         self.assertIn('trapdoor_stood_on(src)', TRAP)
-        self.assertIn('storey_trapdoor_reach(A, B) || storey_trapdoor_reach(B, A)', LOFT)
+        # The core asks about each of the two in turn (joins_storeys in core/core/datums/places.dm).
+        self.assertIn('storey_trapdoor_reach(A, other)', read('code/datums/core_hooks_civ13.dm'))
+        self.assertIn('core_hooks().storey_connector(A, B) || core_hooks().storey_connector(B, A)', read('core/core/datums/places.dm'))
         self.assertIn('var/lid = storey_trapdoor_lid_refusal(S, TRUE)', LOFT)
         self.assertEqual(LOFT.count('storey_trapdoor_lid_refusal(S, FALSE) || S.descent_refusal(src)'), 2)
         self.assertEqual(ROUTES.count('storey_trapdoor_lid_refusal('), 3)

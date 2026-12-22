@@ -94,9 +94,7 @@
 	subtile_pull_ownership.retire_member(src)
 	clear_throw_launch()
 	throw_flight_token = null
-	. = ..()
-	for (var/atom/movable/AM in contents)
-		qdel(AM)
+	. = ..() // the core's /atom/movable/Destroy() destroys what it still holds
 	if (pulledby)
 		if (pulledby.pulling == src)
 			SET_LAZY_ON(pulledby, pulling, null)

@@ -56,16 +56,12 @@ def prepare(output, publication_mode='writable'):
     raw = movable_path.read_bytes()
     (output / 'movable_defaults.dm').write_text(movable_declarations(raw.decode('utf-8-sig')), encoding='utf-8')
     hashes[str(movable_path.relative_to(ROOT))] = hashlib.sha256(raw).hexdigest()
-    text_path = ROOT / 'code/_helpers/text.dm'
+    text_path = ROOT / 'core/core/datums/text.dm'
     raw = text_path.read_bytes()
-    text = raw.decode('utf-8-sig')
-    procs = []
-    for name in ('trim_left', 'trim_right', 'trim'):
-        match = re.search(r'^/proc/' + name + r'\(text\)\n(?:\t[^\n]*\n|\n)+', text, re.M)
-        if not match:
-            raise ValueError('Production trim projection changed')
-        procs.append(match.group())
-    (output / 'trim.dm').write_text('\n'.join(procs), encoding='utf-8')
+    match = re.search(r'^/proc/trim\(text\)\n(?:\t[^\n]*\n|\n)+', raw.decode('utf-8-sig'), re.M)
+    if not match:
+        raise ValueError('Production trim projection changed')
+    (output / 'trim.dm').write_text(match.group(), encoding='utf-8')
     hashes[str(text_path.relative_to(ROOT))] = hashlib.sha256(raw).hexdigest()
     (output / 'probe.dme').write_text('#include "probe.dm"\n', encoding='utf-8')
     receipt = dict(schema=1, prepared_only=True, native_verified=False, source_sha256=hashes,

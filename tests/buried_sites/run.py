@@ -13,11 +13,14 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from source_export import populated_submodules
 COPIED = ['code', 'config', 'interface', 'tests/buried_sites']
-LINKED = ['icons', 'sound', 'UI']  # only read
+LINKED = ['icons', 'sound', 'UI', *populated_submodules(ROOT)]  # only read
 # Each group runs in a world and directory of its own, in this order; "visit" must come last in its group.
 GROUPS = ['bunker,visit', 'church,cistern,barrow', 'mine,tomb,maps', 'works']
 

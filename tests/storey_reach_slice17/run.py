@@ -8,10 +8,13 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from source_export import populated_submodules
 WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/storey_reach_slice17']
 
 
@@ -47,7 +50,8 @@ def main():
     args.byond_bin = args.byond_bin.resolve()
     work = Path(tempfile.mkdtemp(prefix='civ13-storey-reach-'))
     try:
-        archive = subprocess.Popen(['tar', '-C', str(ROOT), '-cf', '-', *WANTED],
+        archive = subprocess.Popen(['tar', '-C', str(ROOT), '-cf', '-', *WANTED,
+                                    *populated_submodules(ROOT)],
                                    stdout=subprocess.PIPE)
         with tarfile.open(fileobj=archive.stdout, mode='r|') as tar:
             tar.extractall(work, filter='data')

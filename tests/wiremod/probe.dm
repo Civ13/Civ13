@@ -115,7 +115,7 @@ var/global/list/computer_lan_state = list()
 		for(var/datum/port/listener in event_sources[event_source])
 			.++
 
-// As code/datums/weakref.dm: one handle per thing, which resolves only while
+// As core/core/datums/weakref.dm: one handle per thing, which resolves only while
 // the thing is alive.
 /datum/weakref
 	var/reference
