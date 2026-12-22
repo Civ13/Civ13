@@ -1,7 +1,7 @@
 // Liminal Facility finite escape round (docs/liminal/MODE-DESIGN.md, slice 4).
 // The round datum owns all progress and timer state; map objects only report
 // to it. Times are elapsed engine time (world.time, deciseconds) passed in by
-// the caller, never poll counts. Nothing here runs unless the Liminal map is
+// the caller, never poll counts. Nothing here runs unless a Liminal map is
 // the compiled map, and no map list or vote offers it.
 
 #define LIMINAL_FOUND_MARKER "FOUND_MARKER"

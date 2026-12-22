@@ -13,7 +13,7 @@ from tools.liminal_maps.rooms import ASSETS,WALL_LOOKS
 from test_export import DEFAULT_MAP_SHA256,ROOT,defined_types
 
 # Update together with an intended change to the rooms, turfs, exporter or escape binding.
-ESCAPE_MAP_SHA256='cb3987daa8c7824cb4bee76a255b49fc0a5dd32bb5f61735253055c953baf7fd'
+ESCAPE_MAP_SHA256='a8834e947ea1ba318ca74414d7772da8fc38f785293ff0fc704f64c8ec22d297'
 ROUND_DM=ROOT/'code/modules/1713/liminal/liminal_round.dm'
 META_DM=ROOT/'code/game/objects/map_metadata/liminal_facility.dm'
 
