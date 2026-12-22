@@ -668,6 +668,7 @@ var/global/list/persistence_removed_fields_logged = list()
 				// a reloaded one is reset to it. Saved cells take their saved type.
 				var/list/cells = sparse_level_cells(F, z, sparse)
 				var/baseline = sparse["turf"]
+				var/datum/sparse_baseline/base = sparse_file_baseline(sparse, z)
 				// Saved cells' types from the preflight, as for a full level below.
 				var/list/sparse_grid = validated_turf_grid(z)
 				// A plain cell takes its template's type (functions.dm).
@@ -683,13 +684,18 @@ var/global/list/persistence_removed_fields_logged = list()
 							next++
 							var/saved_type = sparse_grid ? sparse_grid[(y - 1) * world.maxx + x] : null
 							if(!saved_type) saved_type = level_entry_value(F, F["/map/[z]/[y]/[x]"], "type")
+							var/list/markings = base.floor_markings(T, saved_type)
 							T.ChangeTurf(saved_type, FALSE, FALSE)
+							if(markings) base.lay_markings(locate(x,y,z), markings)
 							continue
 						var/plain_template = plain_cells ? plain_cells[(y - 1) * world.maxx + x] : 0
 						var/unsaved_type = baseline
 						if(plain_template)
-							var/list/template = plain_templates[plain_template]
-							unsaved_type = template["type"]
+							unsaved_type = plain_cell_type(plain_templates[plain_template], x, y)
+						else if(base.keeps_map)
+							continue
+						else if(base.per_cell)
+							unsaved_type = base.cell_type(x, y)
 						if(T.type != unsaved_type)
 							T.ChangeTurf(unsaved_type, FALSE, FALSE)
 					TICK_CHECK
@@ -767,8 +773,9 @@ var/global/list/persistence_removed_fields_logged = list()
 			drain_deferred_load_entries()
 			// A ground level's unsaved cells were plain turfs: restore them the way
 			// Load_Entry restores a turf entry that holds only its type.
-			if(sparse_level && sparse_level["kind"] == "ground")
-				restore_sparse_ground_cells(B, sparse_cells_saved, sparse_plain_level(savefile, B, sparse_level))
+			var/datum/sparse_baseline/base = sparse_level ? sparse_file_baseline(sparse_level, B) : null
+			if(base && base.plain_cells)
+				restore_sparse_ground_cells(B, sparse_cells_saved, sparse_plain_level(savefile, B, sparse_level), base)
 			// Every floor of the level is placed and its fields restored: rebuild
 			// each icon once before after_load adds snow and irrigation overlays.
 			refresh_deferred_floor_icons_level(B)
@@ -1115,6 +1122,7 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 		if(level_links) validate_level_link_rows(level_links)
 		if(isnull(round_mode_metadata(meta)))
 			throw EXCEPTION("Save round-mode metadata is malformed")
+		find_kept_levels()
 		prepare_saved_zones(round_state["world_state"], round_state["generation"])
 		// The per-entry walk below is what the validation record can stand in for.
 		var/trusted = FALSE
@@ -1195,12 +1203,15 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 				// A plain cell holds its template's type (functions.dm).
 				var/list/plain = sparse_plain_level(F, z, sparse)
 				var/list/plain_cells = plain ? plain["cells"] : null
-				var/list/plain_types = list()
-				if(plain)
-					for(var/list/template in plain["templates"]) plain_types += template["type"]
+				var/list/plain_templates = plain ? plain["templates"] : null
+				var/datum/sparse_baseline/base = sparse_file_baseline(sparse, z)
 				for(var/cell_index = 1, cell_index <= turf_grid.len, cell_index++)
 					var/plain_template = plain_cells ? plain_cells[cell_index] : 0
-					turf_grid[cell_index] = plain_template ? plain_types[plain_template] : baseline_turf
+					if(plain_template || base.per_cell)
+						var/cell_x = (cell_index - 1) % world.maxx + 1
+						var/cell_y = round((cell_index - 1) / world.maxx) + 1
+						turf_grid[cell_index] = plain_template ? plain_cell_type(plain_templates[plain_template], cell_x, cell_y) : base.cell_type(cell_x, cell_y)
+					else turf_grid[cell_index] = baseline_turf
 					TICK_CHECK
 			validated_turf_grids["[z]"] = turf_grid
 			if(!sparse)
@@ -2376,8 +2387,9 @@ var/global/persistence_memory_probe_error
 // saved field at its default; constructors may have changed some (random
 // states), so put the defaults back and queue each turf's after_load.
 // A plain cell (functions.dm) is restored as Load_Entry restores a turf entry
-// with no contents and its template's fields.
-/map_storage/proc/restore_sparse_ground_cells(z, list/cells, list/plain)
+// with no contents and its template's fields, and a generated cell from its
+// generated fields the same way.
+/map_storage/proc/restore_sparse_ground_cells(z, list/cells, list/plain, datum/sparse_baseline/base)
 	var/list/plain_cells = plain ? plain["cells"] : null
 	var/list/plain_templates = plain ? plain["templates"] : null
 	for(var/y = 1, y <= world.maxy, y++)
@@ -2390,7 +2402,14 @@ var/global/persistence_memory_probe_error
 			var/turf/T = locate(x, y, z)
 			var/plain_template = plain_cells ? plain_cells[(y - 1) * world.maxx + x] : 0
 			if(plain_template)
-				T = restore_plain_cell(T, plain_templates[plain_template])
+				var/list/template = plain_templates[plain_template]
+				T = restore_plain_cell(T, plain_cell_type(template, x, y), plain_cell_values(template, x, y))
+				all_loaded += T
+				continue
+			if(base.keeps_map)
+				continue
+			if(base.per_cell)
+				T = restore_plain_cell(T, base.cell_type(x, y), base.cell_fields(x, y) || list())
 				all_loaded += T
 				continue
 			var/list/default_fields = T.persistence_field_allowlist()
@@ -2406,10 +2425,8 @@ var/global/persistence_memory_probe_error
 
 
 // Load_Entry's turf path plus load_entry_fields for a turf entry whose content
-// list was empty and whose fields are the template's.
-/map_storage/proc/restore_plain_cell(turf/T, list/template)
-	var/type = template["type"]
-	var/list/fields = template["fields"]
+// list was empty and whose fields are the ones given.
+/map_storage/proc/restore_plain_cell(turf/T, type, list/fields)
 	var/x = T.x
 	var/y = T.y
 	var/z = T.z

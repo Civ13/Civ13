@@ -230,5 +230,19 @@ static class ManagerWiringTests {
             await again!.Tick(CancellationToken.None);
             Require(ManagerView.TryRead(groupRoot)!.Tick == 1, "a session tick did not run under the held lock");
         }
+
+        // A group beside the main one (also_serve): it gets a manager and records of its own.
+        var stationRoot = Path.Combine(dir, "station-root");
+        File.WriteAllText(Path.Combine(dir, "station.json"), JsonSerializer.Serialize(new { group = "station", root = stationRoot, regions = new[] { new { id = "station", name = "Extended Station" } } }));
+        File.WriteAllText(Path.Combine(dir, "group.json"), JsonSerializer.Serialize(new { group = "g", root = groupRoot, regions = new[] { new { id = "mainland" }, new { id = "ocean" } },
+            also_serve = new[] { Path.Combine(dir, "station.json"), Path.Combine(dir, "gone.json") } }));
+        using (var text = new StringWriter()) {
+            Require(await ManageCommand.Run(["--manage", "--once", "--root", launcher], text, CancellationToken.None, clock) == 0, "--manage --once with a station failed: " + text);
+            Require(text.ToString().Contains("records of Extended Station in") && text.ToString().Contains("gone.json"), "--manage did not name the station and the group it cannot read: " + text);
+        }
+        Require(ManagerPaths.StateDir(control with { Group = control.Group! with { Config = Path.Combine(dir, "station.json"), Beside = true } }) == Path.GetFullPath(stationRoot)
+            && File.Exists(ManagerFiles.State(stationRoot)), "the station's records are not under its own root");
+        Require(File.ReadAllLines(calls).Any(line => line == "shard_group.py --config " + Path.Combine(dir, "station.json") + " diagnose"
+            || line.StartsWith("shard_group.py --config " + Path.Combine(dir, "station.json") + " diagnose")), "the station was not diagnosed through its own config");
     }
 }

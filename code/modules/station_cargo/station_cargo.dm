@@ -176,6 +176,24 @@
 		note("The freighter is flying in to port [P.approach_label()].")
 	freighter_timer = addtimer(CALLBACK(src, PROC_REF(freighter_arrives)), CARGO_FREIGHTER_LEAD + (F ? CARGO_FREIGHTER_LATE : 0), TIMER_STOPPABLE)
 
+/// Stops the freighter's clock while the station's time stands still. Returns what resume_freighter() needs, or null when none is coming.
+/datum/station_cargo/proc/pause_freighter()
+	if (!freighter_timer)
+		return null
+	. = list(max(1, timeleft(freighter_timer) || 1), freighter_due - world.time)
+	deltimer(freighter_timer)
+	freighter_timer = null
+
+/// Has the freighter come on from where pause_freighter() stopped her: left is the time to her next stage, and to when she is due.
+/datum/station_cargo/proc/resume_freighter(list/left)
+	if (freighter_timer)
+		return
+	freighter_due = world.time + left[2]
+	var/in_sight = left[2] <= CARGO_FREIGHTER_LEAD
+	// After a restart nothing flies in any more, so nothing is late.
+	var/wait = (in_sight && !freighter_craft?.resolve()) ? max(1, min(left[1], left[2])) : left[1]
+	freighter_timer = addtimer(CALLBACK(src, in_sight ? PROC_REF(freighter_arrives) : PROC_REF(freighter_in_sight)), wait, TIMER_STOPPABLE)
+
 /// Called when the freighter has docked: she calls now.
 /datum/station_cargo/proc/freighter_docked()
 	// Late, it has called without her, and the desk may have sent for the next one.
