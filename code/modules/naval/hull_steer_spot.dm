@@ -31,7 +31,8 @@
 	if (!T || !from || T.z != from.z || !course_free() || anchored)
 		steer_spot = null
 		return FALSE
-	if (get_dist(from, T) <= HULL_SPOT_ARRIVED)
+	// Along a passage, the passage says when she has come up on a turning point.
+	if (!passage && get_dist(from, T) <= HULL_SPOT_ARRIVED)
 		steer_spot = null
 		steer_to = null
 		rudder = 0
@@ -107,6 +108,23 @@
 	craft.chart_clear()
 	craft.ledger?.note_storm_pilot(H)
 	craft.crew_message(SPAN_NOTICE("[H] at the tiller: along the line on the chart, [P.points.len] leg\s.[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
+	craft.steer_spot_update()
+	return null
+
+/// H at this tiller has the helm come in by the channel called name (harbour_approach.dm). Returns a refusal, or null.
+/obj/structure/hull_tiller/proc/follow_channel(mob/living/human/H, name)
+	var/why = steer_spot_refusal(H)
+	if (why)
+		return why
+	reclaim_agent_approach(H)
+	craft.rudder = 0
+	craft.course_last = world.time
+	why = channel_approach(craft, null, H, name)
+	if (why)
+		return why
+	craft.chart_clear()
+	craft.ledger?.note_storm_pilot(H)
+	craft.crew_message(SPAN_NOTICE("[H] at the tiller: make for the channel [craft.passage.channel].[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
 	craft.steer_spot_update()
 	return null
 
