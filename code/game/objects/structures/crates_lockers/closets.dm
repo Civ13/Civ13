@@ -33,7 +33,7 @@
 	..()
 	if (!opened)		// if closed, any item at the crate's loc is put in the contents
 		var/obj/item/I
-		for (I in loc)
+		for (I in storey_contents(loc, src))
 			if (I.density || I.anchored || I == src) continue
 			I.forceMove(src)
 		// adjust locker size to hold all items with 5 units of free store room

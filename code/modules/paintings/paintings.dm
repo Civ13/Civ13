@@ -591,11 +591,11 @@
 		if (painting_frame_occupies(spot, dir, user))
 			to_chat(user, SPAN_WARNING("A frame already hangs there."))
 			return FALSE
-		for (var/obj/structure/banner/B in spot)
+		for (var/obj/structure/banner/B in storey_contents(spot, user))
 			if (B.banner_mount_dir == dir)
 				to_chat(user, SPAN_WARNING("A banner already hangs there."))
 				return FALSE
-		for (var/obj/structure/noticeboard/B in spot)
+		for (var/obj/structure/noticeboard/B in storey_contents(spot, user))
 			if (B.board_mount_dir == dir)
 				to_chat(user, SPAN_WARNING("A noticeboard already hangs there."))
 				return FALSE

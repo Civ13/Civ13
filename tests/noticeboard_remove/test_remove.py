@@ -217,7 +217,7 @@ class NoticeboardRemoveTest(unittest.TestCase):
         init = body(self.source, PREFIX + "initialize(")
         load = body(self.source, PREFIX + "after_load(")
         self.assertIn("!restoring && isturf(loc)", init)
-        self.assertIn("var/obj/item/weapon/paper/P in loc", init)
+        self.assertIn("var/obj/item/weapon/paper/P in storey_contents(loc, src)", init)
         self.assertIn("update_icon()", load)
         self.assertNotIn("initialize(", load)
         self.assertNotIn("var/notices", self.source)

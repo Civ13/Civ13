@@ -113,7 +113,7 @@ var/list/sky_drop_map = list()
 		if (sky_drop_map.len)
 			for (var/locstr in sky_drop_map)
 				for (var/turf/T in range(5, sky_drop_map[locstr]))
-					if (locate(/mob/living) in T)
+					if (storey_locate_at(/mob/living, T, 0))
 						continue
 					if (locate_dense_type(contents, /obj/structure/wild/tree) in T)
 						continue

@@ -155,7 +155,7 @@ var/turf/default_adminzone_turf = null
 		to_chat(src, "There is no admin zone in this map!")
 		return FALSE
 	for (var/turf/T in admin_zone.contents)
-		if (!T.density && !locate(/obj/structure) in T)
+		if (!T.density && !storey_locate_at(/obj/structure, T, 0))
 			mob.loc = T
 			break
 

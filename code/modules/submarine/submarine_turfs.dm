@@ -286,7 +286,7 @@
 		if(neighbor.water_sealed) continue
 
 		// Check for a blast door between these two tiles
-		var/obj/structure/simple_door/blast/door = locate(/obj/structure/simple_door/blast) in get_step(src, direction)
+		var/obj/structure/simple_door/blast/door = storey_locate_at(/obj/structure/simple_door/blast, get_step(src, direction), 0)
 		if(door)
 			if(!door.state) continue  // Door is closed, block water
 			// Door is open: allow flow across compartment boundaries
@@ -340,7 +340,7 @@
 			var/turf/wall/sub_bulkhead/B = get_step(src, dir)
 			if(istype(B) && B.watertight) continue
 			// Don't spread through closed blast doors
-			var/obj/structure/simple_door/blast/door = locate(/obj/structure/simple_door/blast) in get_step(src, dir)
+			var/obj/structure/simple_door/blast/door = storey_locate_at(/obj/structure/simple_door/blast, get_step(src, dir), 0)
 			if(door && !door.state) continue
 			// Ignite the neighbor
 			neighbor.ignite_deck_fire(rand(15, 30), fire_temperature)

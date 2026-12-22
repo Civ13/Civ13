@@ -58,7 +58,7 @@
 		junction = FALSE
 	for (var/checkdir in cardinal)
 		var/turf/T = get_step(A, checkdir)
-		for(var/atom/CV in T)
+		for(var/atom/CV in storey_contents(T, A))
 			if (!A.can_join_with(CV))
 				continue
 			if (update_self)

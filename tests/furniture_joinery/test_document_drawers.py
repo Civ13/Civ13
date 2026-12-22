@@ -96,8 +96,8 @@ class DocumentDrawers(unittest.TestCase):
         action(cabinet,wrench,actor)
         self.assertTrue(cabinet.anchored)
         initialize=block(SOURCE,'/obj/structure/filingcabinet/initialize(')
-        self.assertIn('for (var/obj/item/I in loc)',initialize)
-        initialize=initialize.replace('for (var/obj/item/I in loc)','for I in contents:')
+        self.assertIn('for (var/obj/item/I in storey_contents(loc, src))',initialize)
+        initialize=initialize.replace('for (var/obj/item/I in storey_contents(loc, src))','for I in contents:')
         init,_=compile_body(initialize,'/obj/structure/filingcabinet/initialize(',
                             'self,contents',dict(is_fileable_document=predicate))
         items=[NS(type='/obj/item/weapon/'+kind,loc='floor') for kind in

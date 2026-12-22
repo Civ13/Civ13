@@ -139,10 +139,10 @@ var/global/list/broadside_tillers = list()
 	var/datum/craft_body/built/B = T.body()
 	var/list/free = list()
 	for (var/turf/D in B.cells())
-		if (!hull_floor_in(D) || D.density || (locate(/mob/living) in D))
+		if (!hull_floor_in(D) || D.density || (storey_locate_at(/mob/living, D, 0)))
 			continue
 		var/blocked = FALSE
-		for (var/obj/O in D)
+		for (var/obj/O in storey_contents_at(D, 0))
 			if (O.density)
 				blocked = TRUE
 				break

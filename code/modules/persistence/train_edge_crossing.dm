@@ -315,7 +315,7 @@ var/global/list/train_edge_railhead_rims_cache = null
 		if (!isturf(S.loc))
 			continue
 		for (var/turf/T in train_platform_tiles(S.loc, S.dir))
-			for (var/mob/living/human/H in T)
+			for (var/mob/living/human/H in storey_contents(T, S))
 				if (H.client && H.stat == CONSCIOUS && !H.incapacitated())
 					return H
 	if (isturf(loc))
@@ -354,8 +354,11 @@ var/global/list/train_edge_railhead_rims_cache = null
 // The people standing on the train, front to back.
 /proc/train_edge_aboard(list/cars)
 	. = list()
+	if (!length(cars))
+		return
 	for (var/turf/T in train_consist_tiles(cars))
-		for (var/mob/living/human/H in T)
+		// On the train's own floor: someone in a room built over the line stays behind.
+		for (var/mob/living/human/H in storey_contents(T, cars[1]))
 			if (!(H in .))
 				. += H
 
@@ -600,7 +603,7 @@ var/global/list/train_edge_railhead_rims_cache = null
 	for (var/turf/D in tiles)
 		if (D.density || (bare && !region_edge_ground(D, TRUE)))
 			return FALSE
-		for (var/atom/movable/A in D)
+		for (var/atom/movable/A in storey_contents_at(D, 0))
 			if (isliving(A) || istype(A, /obj/structure/trains) || istype(A, /obj/structure/train_part))
 				return FALSE
 			if (A.density && !istype(A, /obj/structure/rails) && !istype(A, /atom/movable/lighting_overlay))
@@ -727,7 +730,7 @@ var/global/list/train_edge_railhead_rims_cache = null
 			back += locate(C[1], C[2], C[3])
 		var/clear = TRUE
 		for (var/turf/T in back)
-			for (var/atom/movable/A in T)
+			for (var/atom/movable/A in storey_contents_at(T, 0))
 				if (istype(A, /obj/structure/trains) || istype(A, /obj/structure/train_part))
 					clear = FALSE
 		if (clear && back.len == count)
@@ -789,12 +792,12 @@ var/global/list/train_edge_railhead_rims_cache = null
 	if (!istype(H) || H.buckled || !isturf(H.loc))
 		return FALSE
 	var/obj/seat = null
-	for (var/obj/structure/bed/B in H.loc)
+	for (var/obj/structure/bed/B in storey_contents(H.loc, H))
 		if (B.can_buckle && !B.buckled_mob)
 			seat = B
 			break
 	if (!seat)
-		for (var/obj/structure/trains/car in H.loc)
+		for (var/obj/structure/trains/car in H.loc) // any storey: a car carries whoever stands on it
 			if (car.can_buckle && !car.buckled_mob)
 				seat = car
 				break
@@ -867,7 +870,7 @@ var/global/list/train_edge_railhead_rims_cache = null
 		entries[E["id"]] = E
 	var/list/matches = list()
 	for (var/turf/T in train_consist_tiles(cars))
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey: only what the train brought has its mark
 			var/id = O.train_edge_source_id
 			if (id && entries[id] && train_platform_carries(O))
 				matches[id] = matches[id] ? TRUE : O
