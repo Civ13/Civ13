@@ -13,6 +13,12 @@ icons/mob/screen/side_view_backdrop.dmi (480x224)
 icons/mob/screen/side_view_frame.dmi (240x112)
   frame        the steel edge round the inset at its drawn size
 
+icons/mob/screen/side_view_backdrop_tall.dmi (480x352), side_view_frame_tall.dmi (240x176)
+  the same two for the 2.5D view (code/modules/1713/tilted_view.dm)
+
+icons/mob/screen/side_view_buttons.dmi (16x16)
+  tilt         look from above at an angle, or from the side again
+
 The colours are kept close together on purpose: no bold stripes or checks.
 
   python3 tests/sprites/create_side_view.py                  write the sheets
@@ -24,7 +30,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from create_squad_camera import STEEL, STEEL_DARK, STEEL_LIGHT, check, write
+from create_squad_camera import BRACKET, STEEL, STEEL_DARK, STEEL_LIGHT, button, check, write
 
 ROOT = Path(__file__).resolve().parents[2]
 SCREEN = ROOT / 'icons/mob/screen'
@@ -87,13 +93,25 @@ def window():
     return im
 
 
-def frame():
-    im = Image.new('RGBA', (240, 112))
+def frame(tall):
+    im = Image.new('RGBA', (240, tall))
     d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, 239, 111), outline=STEEL_DARK)
-    d.rectangle((1, 1, 238, 110), outline=STEEL)
+    d.rectangle((0, 0, 239, tall - 1), outline=STEEL_DARK)
+    d.rectangle((1, 1, 238, tall - 2), outline=STEEL)
     d.line((1, 1, 238, 1), fill=STEEL_LIGHT)
-    d.line((1, 1, 1, 110), fill=STEEL_LIGHT)
+    d.line((1, 1, 1, tall - 2), fill=STEEL_LIGHT)
+    return im
+
+
+def tilt():
+    """A box seen from above at an angle."""
+    im = button('close')
+    d = ImageDraw.Draw(im)
+    d.rectangle((3, 4, 12, 12), fill=(30, 36, 33, 255))
+    d.polygon(((4, 8), (6, 5), (12, 5), (10, 8)), outline=BRACKET)
+    d.rectangle((4, 8, 10, 11), outline=BRACKET)
+    d.line((12, 5, 12, 9), fill=BRACKET)
+    d.line((12, 9, 10, 11), fill=BRACKET)
     return im
 
 
@@ -102,7 +120,10 @@ def sheets():
         SCREEN / 'side_view.dmi': (TILE, STOREY, [('ladder', ladder()), ('stairs_side', stairs_side()),
                                                   ('stairs_end', stairs_end()), ('window', window())]),
         SCREEN / 'side_view_backdrop.dmi': (480, 224, [('backdrop', Image.new('RGBA', (480, 224), SKY))]),
-        SCREEN / 'side_view_frame.dmi': (240, 112, [('frame', frame())]),
+        SCREEN / 'side_view_frame.dmi': (240, 112, [('frame', frame(112))]),
+        SCREEN / 'side_view_backdrop_tall.dmi': (480, 352, [('backdrop', Image.new('RGBA', (480, 352), SKY))]),
+        SCREEN / 'side_view_frame_tall.dmi': (240, 176, [('frame', frame(176))]),
+        SCREEN / 'side_view_buttons.dmi': (16, 16, [('tilt', tilt())]),
     }
 
 

@@ -170,6 +170,8 @@ preferences. Your choice is remembered.
 - The picture starts at the row of tiles you stand on and looks away from
   there. The bottom corner says which way it is looking. The arrow button turns
   it a quarter turn.
+- The box button switches to a view from above at an angle, with roofs, floors
+  and the ground around you. Your own building is shown with its roof off.
 - The window button moves the picture into a window of its own, which you can
   resize or put on another monitor. The same button puts it back.
 - The red cross turns the side view off. So does closing its window.
