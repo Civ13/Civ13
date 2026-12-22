@@ -8613,6 +8613,8 @@
 "/obj/effect/limb_rig:seen_from": ["degrees", "Returns the rig for players whose map is turned by so many degrees, made now if need be. The game calls it for as long as one of them looks."],
 "/obj/effect/limb_rig:settle": ["", "Puts every piece at the last pose at once, after a turn."],
 "/obj/effect/limb_rig:show_cuts": ["", "Gives the pieces their own pictures, so that nothing has to be cut out while they move."],
+"/obj/effect/limb_rig:show_cuts_now": ["", "Swaps the pieces to the cut pictures at once."],
+"/obj/effect/limb_rig:show_due_cuts": ["", "Shows cuts that waited for the pieces to stop, if they are still wanted."],
 "/obj/effect/limb_rig:show_masks": ["", "Shows the pieces through their masks. put_on() has put back what goes with the head."],
 "/obj/effect/limb_rig:start": ["new_mode, hold = 1, new_wrist = null, datum/limb_routine/what = null", "Starts something new: ends what went on before and returns the run number, which stays the rig's while this goes on."],
 "/obj/effect/limb_rig:stepped": ["new_gait, speed, time", "Goes on with a gait at a speed in pixels per tenth of a second, or starts it."],
