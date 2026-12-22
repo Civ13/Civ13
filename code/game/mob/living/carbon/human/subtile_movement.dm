@@ -372,6 +372,9 @@
 		time = puller.human_tile_walk_time
 	human_tile_step_slide((x - old_loc.x) * 32, (y - old_loc.y) * 32, time)
 
+/mob/living/human/knockback_drawn(atom/old_loc)
+	human_tile_moved(old_loc)
+
 /// Returns TRUE while agent_walk_step moves this body, so it drags what it pulls (/mob/living/Move).
 /mob/living/human/pull_step_moving()
 	return human_tile_walking_step

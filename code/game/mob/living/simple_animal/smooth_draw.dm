@@ -74,6 +74,9 @@
 	npc_smooth_slide(dx, dy, clamp(interval, world.tick_lag, NPC_TILE_STEP_REST) + NPC_SMOOTH_BUFFER * world.tick_lag)
 
 /// After a plain Move from from, where its step offset was from_step_x, from_step_y: draws it as a slide when it was one whole-tile step.
+/mob/living/simple_animal/knockback_drawn(atom/old_loc)
+	npc_tile_step_moved(old_loc)
+
 /mob/living/simple_animal/proc/npc_tile_step_moved(atom/from, from_step_x = 0, from_step_y = 0)
 	if (!isturf(from) || !isturf(loc) || from == loc || from.z != z)
 		return
