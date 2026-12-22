@@ -225,6 +225,46 @@ var/naval_runtime_error = FALSE
 	P.course_update()
 	naval_check(isnum(P.course) && orbit_heading_delta(0, P.course) < 0, "and her course drifts off north with the rudder amidships ([P.course])")
 	naval_check(abs(P.course_sea_speed() - 1) < 0.05, "beam on to the set, her pace barely changes ([P.course_sea_speed()])")
+	// Bow into the set she is slowed. Backing from there she goes with it, and her pace is reckoned the same way she moves (hull_astern.dm).
+	P.course = 90
+	P.course_float = 90
+	var/into = P.course_sea_speed()
+	P.astern = TRUE
+	naval_check(into < 1 && P.course_sea_speed() > 1, "ahead into the set she is slowed, astern with it she is carried on ([into], [P.course_sea_speed()])")
+	P.speed = VESSEL_SPEED_SLOW
+	var/list/still = list()
+	var/air = weather_air
+	still += P.course_pace_now()
+	var/factor = P.course_sea_speed()
+	weather_air = null
+	still += P.course_pace_now()
+	weather_air = air
+	naval_check(abs(still[1] / still[2] - factor) < 0.02, "and HELM's pace says so ([still[1]] for [still[2]] on a still sea, [factor])")
+	P.astern = FALSE
+	// Sails are reckoned in the wind of the place asked about: here it blows from the east, far off from the west (course_reckoning.dm).
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(25, 7, 2))
+	mast.sails = TRUE
+	var/datum/craft_drive/fitted/sail/rig = new(mast)
+	P.add_drive(rig)
+	var/turf/away = locate(world.maxx - 2, world.maxy - 2, 2)
+	var/list/winds = weather_air.wind_x
+	weather_air.wind_x = winds.Copy()
+	for (var/i = 1 to winds.len)
+		if ((i - 1) % weather_air.cols >= weather_air.cols / 2)
+			weather_air.wind_x[i] = 10
+	naval_check(weather_wind_dir_at(P.body.origin()) == EAST && weather_wind_dir_at(away) == WEST, "the wind blows from the east on her and from the west far off ([weather_wind_dir_at(P.body.origin())], [weather_wind_dir_at(away)])")
+	P.reckon_angle = 90
+	var/here_push = rig.push()
+	P.reckon_at = away
+	naval_check(rig.push() > here_push, "a sail that draws nothing eastward here fills there ([here_push], [rig.push()])")
+	P.course_step_on(90, away)
+	naval_check(isnull(P.reckon_at) && isnull(P.reckon_angle), "and after that she is asked about her own wind again")
+	weather_air.wind_x = winds
+	P.remove_drive(rig)
+	qdel(rig)
+	qdel(mast)
+	P.course_square()
+	P.set_speed(VESSEL_SPEED_FULL)
 	// Stopped and under way again, the time she lay still turns her no more.
 	P.set_speed(0)
 	P.course_last = world.time - 600

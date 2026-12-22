@@ -2819,7 +2819,7 @@ function adding(){ADDING=!ADDING;render();}
 function lineH(d){
 var ln=d.line,i,h;$('c_linesec').style.display=ln?'':'none';if(!ln){ADDING=false;return;}
 var ls=ln.legs||[];
-$('c_ln').innerHTML=ln.channel?'INTO '+up(ln.channel):ln.draft?'NOT FOLLOWED YET':'SHE FOLLOWS IT';
+$('c_ln').innerHTML=ln.channel?'INTO '+up(ln.channel):ln.draft?(d.followed?'NEW, NOT FOLLOWED YET':'NOT FOLLOWED YET'):'SHE FOLLOWS IT';
 h=cell('TILES',num(ln.tiles),'','odd')+cell('MINUTES',mins(ln.seconds),known(ln.seconds)?'':'bad','even');
 h+=cell('HEADING SURE TO','&plusmn;'+num(ln.doubt,Number(ln.doubt)%1?1:0)+'&deg;'+(ln.by_eye?' <small>BY EYE</small>':''),ln.by_eye?'amb':'','wide');
 $('c_line').innerHTML=h;
@@ -2831,6 +2831,7 @@ $('c_legs').innerHTML=h;
 function drawLine(g,d,cx,cy,S,label){
 var ln=d.line,ls=ln&&ln.legs||[],i,w0=0,col=ln&&ln.draft?C.amber:C.green;if(!ls.length)return;
 function P(x,y){return [cx+Number(x)*S,cy-Number(y)*S];}
+var old=d.followed||[];if(old.length>1){g.strokeStyle=C.green;g.lineWidth=2;g.beginPath();for(i=0;i<old.length;i++){var o=P(old[i][0],old[i][1]);if(i)g.lineTo(o[0],o[1]);else g.moveTo(o[0],o[1]);}g.stroke();}
 g.fillStyle=ln.draft?'rgba(255,181,61,0.12)':'rgba(123,228,149,0.12)';g.beginPath();
 for(i=0;i<ls.length;i++){var a=P(ls[i].fx,ls[i].fy),b=P(ls[i].dx,ls[i].dy),th=Number(ls[i].steer)*Math.PI/180,nx=Math.cos(th),ny=Math.sin(th),w1=(Number(ls[i].off)||0)*S;
 g.moveTo(a[0]-nx*w0,a[1]-ny*w0);g.lineTo(b[0]-nx*w1,b[1]-ny*w1);g.lineTo(b[0]+nx*w1,b[1]+ny*w1);g.lineTo(a[0]+nx*w0,a[1]+ny*w0);g.closePath();g.moveTo(b[0]+w1,b[1]);g.arc(b[0],b[1],w1,0,Math.PI*2);g.closePath();w0=w1;}
