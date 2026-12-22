@@ -21,6 +21,7 @@
 	var/sight_range = 9
 	var/tmp/turf/heading = null // where it is going while it has nobody to hunt
 	var/tmp/heading_until = 0 // world.time stamp: never saved
+	var/tmp/hunting = FALSE // it has somebody in its senses
 
 /mob/living/simple_animal/hostile/prowler/Destroy()
 	heading = null
@@ -47,8 +48,8 @@
 	if (stat == CONSCIOUS)
 		think()
 
-/// Picks the nearest person it notices and goes after them, or walks the halls.
-/mob/living/simple_animal/hostile/prowler/proc/think()
+/// Returns the nearest living person it notices, or null.
+/mob/living/simple_animal/hostile/prowler/proc/nearest_prey()
 	var/mob/living/human/prey = null
 	for (var/mob/living/human/H in hearers(sight_range, src))
 		if (H.stat == DEAD || storey_out_of_reach(src, H) && get_dist(src, H) <= 1)
@@ -57,12 +58,22 @@
 			continue
 		if (!prey || get_dist(src, H) < get_dist(src, prey))
 			prey = H
+	return prey
+
+/// Goes after the nearest person it notices, or walks the halls. With a player in it, it only shows that it has noticed somebody.
+/mob/living/simple_animal/hostile/prowler/proc/think()
+	var/mob/living/human/prey = nearest_prey()
+	if (!prey != !hunting)
+		hunting = !!prey
+		if (prey)
+			hunt_started(prey)
+		else
+			hunt_ended()
+	if (player_held()) // playable_creatures.dm
+		return
 	if (prey)
 		if (target_mob != prey)
-			var/fresh = !target_mob
 			npc_set_combat_target(prey)
-			if (fresh)
-				hunt_started(prey)
 		stance = HOSTILE_STANCE_ATTACK
 		// Where they were last noticed is where it looks for them next.
 		set_heading(get_turf(prey))
@@ -72,7 +83,6 @@
 		npc_set_combat_target(null)
 		stance = HOSTILE_STANCE_IDLE
 		npc_subtile_stop_continuous_walk()
-		hunt_ended()
 	if (!heading || get_dist(src, heading) <= 1 || world.time > heading_until)
 		set_heading(prowl_turf())
 	if (heading)
@@ -175,7 +185,8 @@
 	. = ..()
 	if (. && stat == CONSCIOUS)
 		// It stretches out its hands when it is close to somebody.
-		icon_state = target_mob && get_dist(src, target_mob) <= 3 ? "guest_reach" : icon_living
+		var/mob/living/human/prey = player_held() ? nearest_prey() : target_mob
+		icon_state = prey && get_dist(src, prey) <= 3 ? "guest_reach" : icon_living
 
 /mob/living/simple_animal/hostile/prowler/guest/set_dir()
 	if (stat == CONSCIOUS && watched())

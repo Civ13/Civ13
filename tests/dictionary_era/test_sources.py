@@ -20,7 +20,7 @@ def git_blob(text):
 class DictionarySources(unittest.TestCase):
     def test_speech_and_whisper_call_sites_unchanged(self):
         expected = {prepare.SAY: '51f46cbd2d8d782276cb6b2a57cb67ff52c0b419',
-                    prepare.WHISPER: '4e69af734d57bb99ec15e64303dab13f03fe1c8d'}
+                    prepare.WHISPER: '82ee94b049a768085bd8892880be44d8252ec356'}
         for path, sha in expected.items():
             with self.subTest(path=path):
                 source = prepare.read(path)

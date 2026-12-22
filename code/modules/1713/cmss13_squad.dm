@@ -137,7 +137,7 @@
 	name = "field HUD"
 	invisibility = 101
 	anchored = TRUE
-	var/tmp/mob/owner
+	var/tmp/mob/owner // holder
 	var/tmp/client/shown_to
 	var/tmp/list/shown
 
@@ -257,7 +257,7 @@
 	shown_to = owner.client
 	shown_to.images += shown
 
-/mob/var/tmp/obj/field_hud/field_hud = null
+/mob/var/tmp/obj/field_hud/field_hud = null // owned
 
 /mob/persistence_runtime_var(key)
 	return key == "field_hud" || ..()
@@ -438,11 +438,13 @@
 		visible_message("<span class='notice'><b>[lines[2]]</b></span>")
 		if (kind == "high five")
 			playsound(get_turf(src), "sound/effects/emotes/clap.ogg", 50)
+		limb_together(other, kind)
 		return "done"
 	gesture_kind = kind
 	gesture_target = other
 	gesture_time = world.time
 	visible_message("<span class='notice'>[lines[1]]</span>")
+	limb_together(other, "[kind] offered", FALSE)
 	to_chat(other, "<span class='notice'>Right-click [src] and choose <b>[capitalize(kind)]</b> within five seconds to answer.</span>")
 	return "offered"
 

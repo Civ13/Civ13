@@ -70,6 +70,8 @@ PROFILE = Path(__file__).resolve().parent / "storeys.json"
 def build_levels():
     levels = [deck1.build(), maint.build_a(), deck2.build(), maint.build_b(), deck3.build()]
     wiring.wire(levels)
+    for below, above in zip(levels, levels[1:]):
+        above.roof_over(below)
     levels[0].outside(1, 1, "meta")  # the round mode (code/game/objects/map_metadata/station_crew.dm)
     return levels
 

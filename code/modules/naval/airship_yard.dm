@@ -276,7 +276,7 @@
 			if (!best || get_dist(E, F) < get_dist(E, best))
 				best = F
 		if (best)
-			E.fueltank = best
+			SET_LAZY_ON(E, fueltank, best)
 			tanks -= best
 	var/problem = helm.commission(D.name, NORTH)
 	if (problem)

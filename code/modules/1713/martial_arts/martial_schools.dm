@@ -272,6 +272,7 @@ var/global/list/martial_schools = martial_schools_table()
 // Overridden by the probe, which has no do_after timing.
 /// Waits while this human drills their forms. Returns TRUE if they finished.
 /mob/living/human/proc/martial_forms_wait()
+	limb_work_as("forms [martial_school]")
 	return do_after(src, MARTIAL_FORMS_TIME, src)
 
 /// Returns text explaining why this human cannot drill forms now, or null if they can.

@@ -23,7 +23,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 	alpha = 0
 	should_save = FALSE
 
-/client/var/tmp/obj/screen/weather_flash/weather_flash
+/client/var/tmp/obj/screen/weather_flash/weather_flash // owned
 
 // Each storm strong enough rolls for one strike a step (2 s): about one
 // every 20 s, or every 8 s in a severe storm.

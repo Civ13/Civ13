@@ -5,7 +5,7 @@
 	var/configuration_base_weight = null
 	var/tmp/list/configuration_base_actions
 	var/tmp/list/configuration_base_verbs
-	var/obj/item/weapon/gun_mount/optic_rail
+	var/obj/item/weapon/gun_mount/optic_rail // carried
 
 /obj/item/weapon/gun_mount
 	name = "dovetail-to-Picatinny rail adapter"

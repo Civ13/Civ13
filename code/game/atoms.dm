@@ -548,6 +548,7 @@
 				return 0
 
 		user.setClickCooldown(16)
+		user.limb_act("kick", FALSE)
 		return 1 //We do have legs now though, so we can kick.
 
 //Biting
@@ -569,6 +570,7 @@
 				to_chat(user, SPAN_NOTICE("[src] is missing that body part."))
 				return FALSE
 			else
+				user.limb_act("bite")
 				visible_message("<span class='danger'>[user] bites the [src]'s [affecting.name]!</span>","<span class='danger'>You bite the [src]'s [affecting.name]!</span>")
 				if (ishuman(src) && ishuman(user))
 					if (user.werewolf && user.body_build.name != "Default")

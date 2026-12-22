@@ -83,7 +83,7 @@ var/global/list/power_meters = list()
 		var/obj/structure/cable/C = restored_port_cable(src, TRUE)
 		if (!C)
 			return FALSE
-		powersource = C
+		SET_LAZY(powersource, C)
 	powersource.connections |= src
 	update_icon()
 	return TRUE
@@ -96,7 +96,7 @@ var/global/list/power_meters = list()
 /obj/structure/power_meter/proc/detach_cable()
 	if (powersource)
 		powersource.connections -= src
-		powersource = null
+		SET_LAZY(powersource, null)
 	supply_log.Cut()
 	demand_log.Cut()
 	served_log.Cut()
@@ -106,7 +106,7 @@ var/global/list/power_meters = list()
 /obj/structure/power_meter/after_load()
 	..()
 	if (anchored && isturf(loc))
-		powersource = restored_port_cable(src)
+		SET_LAZY(powersource, restored_port_cable(src))
 	update_icon()
 
 /obj/structure/power_meter/Move()

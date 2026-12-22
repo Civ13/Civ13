@@ -5,7 +5,7 @@
 	icon_state = "motorcycle"
 	var/list/ontop = list()
 	var/list/ontop_o = list()
-	var/mob/living/human/driver = null
+	LAZY_VAR(/mob/living/human, driver)
 	var/lastmove = 0
 	var/vehicle_m_delay = 15
 	anchored = FALSE
@@ -15,12 +15,12 @@
 	can_buckle = TRUE
 	buckle_lying = FALSE
 	var/wheeled = FALSE
-	var/obj/item/vehicleparts/wheel/dwheel = null
+	var/obj/item/vehicleparts/wheel/dwheel = null // owned
 	var/moving = FALSE
 	var/movement_processes = 0
-	var/obj/structure/engine/internal/engine = null
-	var/obj/structure/vehicleparts/axis/axis = null
-	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/fueltank = null
+	var/obj/structure/engine/internal/engine = null // carried
+	var/obj/structure/vehicleparts/axis/axis = null // owned
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/fueltank = null // carried
 	health = 100
 	var/customcolor = "#FFFFFF"
 	var/sails = FALSE
@@ -110,7 +110,7 @@
 			driver.pixel_y = 0
 			driver.driver = FALSE
 			unbuckle_mob()
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			if (wheeled)
 				if (driver.l_hand == dwheel)
 					driver.remove_from_mob(dwheel)
@@ -121,7 +121,7 @@
 					dwheel.forceMove(src)
 					driver.r_hand = null
 			driver.update_icons()
-			driver = null
+			SET_LAZY(driver, null)
 			update_overlay()
 			update_icon()
 	spawn(20)
@@ -175,8 +175,8 @@
 							return
 
 					M.driver = TRUE
-					M.driver_vehicle = src
-					driver = M
+					SET_LAZY_ON(M, driver_vehicle, src)
+					SET_LAZY(driver, M)
 					buckle_mob(driver)
 					ontop += M
 				else
@@ -222,8 +222,8 @@
 			if (user == driver)
 				user.driver = FALSE
 				unbuckle_mob()
-				user.driver_vehicle = null
-				driver = null
+				SET_LAZY_ON(user, driver_vehicle, null)
+				SET_LAZY(driver, null)
 				if (wheeled)
 					if (user.l_hand == dwheel)
 						user.remove_from_mob(dwheel)
@@ -278,8 +278,8 @@
 				if (user == driver)
 					user.driver = FALSE
 					unbuckle_mob()
-					user.driver_vehicle = null
-					driver = null
+					SET_LAZY_ON(user, driver_vehicle, null)
+					SET_LAZY(driver, null)
 					if (wheeled)
 						if (user.l_hand == dwheel)
 							user.remove_from_mob(dwheel)
@@ -333,13 +333,13 @@
 			return TRUE
 		else
 			driver.driver = FALSE
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			to_chat(driver, "You leave the [src].")
 			unbuckle_mob()
 			update_overlay()
 			update_icon()
 			ontop -= driver
-			driver = null
+			SET_LAZY(driver, null)
 	else
 		return FALSE
 
@@ -382,7 +382,7 @@
 	dwheel = new/obj/item/vehicleparts/wheel/rudder
 	var/image/cover_overlay = null
 	var/image/cover_overlay_c = null
-	var/mob/living/human/currentcap = null
+	LAZY_VAR(/mob/living/human, currentcap)
 	bound_width = 64
 	bound_height = 64
 	mobcapacity = 2
@@ -390,7 +390,7 @@
 	plane = GAME_PLANE
 	New()
 		..()
-		dwheel.origin = src
+		SET_LAZY_ON(dwheel, origin, src)
 
 /obj/structure/vehicle/boat/b400
 	name = "diesel outrigger"
@@ -412,7 +412,7 @@
 		engine.maxpower *= (engine.enginesize/1000)
 		engine.fuelefficiency *= (engine.enginesize/1000)
 		spawn(1)
-			engine.fueltank = fueltank
+			SET_LAZY_ON(engine, fueltank, fueltank)
 			engine.connections += axis
 			dwheel.forceMove(src)
 
@@ -438,7 +438,7 @@
 		engine.fuelefficiency *= (engine.enginesize/1000)
 		fueltank.reagents.add_reagent("gasoline",180)
 		spawn(1)
-			engine.fueltank = fueltank
+			SET_LAZY_ON(engine, fueltank, fueltank)
 			engine.connections += axis
 			dwheel.forceMove(src)
 
@@ -452,7 +452,7 @@
 
 	New()
 		..()
-		dwheel.origin = src
+		SET_LAZY_ON(dwheel, origin, src)
 		cover_overlay = image(icon, "sail1")
 		cover_overlay.layer = MOB_LAYER + 2.11
 		cover_overlay_c = image(icon, "sail2")
@@ -515,8 +515,8 @@
 			driver.pixel_x = 0
 			driver.pixel_y = 0
 			unbuckle_mob()
-			driver.buckled = null
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, buckled, null)
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			if (wheeled)
 				if (driver.l_hand == dwheel)
 					driver.remove_from_mob(dwheel)
@@ -527,7 +527,7 @@
 					dwheel.forceMove(src)
 					driver.r_hand = null
 				driver.update_icons()
-				driver = null
+				SET_LAZY(driver, null)
 	if (currentcap)
 		currentcap.pixel_x = pixel_x
 		currentcap.pixel_y = pixel_y
@@ -550,8 +550,8 @@
 			currentcap.pixel_x = 0
 			currentcap.pixel_y = 0
 			unbuckle_mob()
-			currentcap.buckled = null
-			currentcap = null
+			SET_LAZY_ON(currentcap, buckled, null)
+			SET_LAZY(currentcap, null)
 	if (ontop_o.len > 0)
 		for (var/obj/OB in ontop_o)
 			OB.pixel_x = pixel_x
@@ -603,13 +603,13 @@
 								return
 
 						M.driver = TRUE
-						M.driver_vehicle = src
-						driver = M
+						SET_LAZY_ON(M, driver_vehicle, src)
+						SET_LAZY(driver, M)
 						ontop += M
 						buckle_mob(driver)
 						updatepassdir()
 					else if (!currentcap)
-						currentcap = M
+						SET_LAZY(currentcap, M)
 						ontop += M
 						buckle_mob(currentcap)
 						updatepassdir()
@@ -658,8 +658,8 @@
 			if (user == driver)
 				user.driver = FALSE
 				unbuckle_mob()
-				user.driver_vehicle = null
-				driver = null
+				SET_LAZY_ON(user, driver_vehicle, null)
+				SET_LAZY(driver, null)
 				updatepassdir()
 				if (wheeled)
 					if (user.l_hand == dwheel)
@@ -673,10 +673,10 @@
 					user.update_icons()
 			if (user == currentcap)
 				unbuckle_mob()
-				currentcap = null
+				SET_LAZY(currentcap, null)
 				ontop -= user
 				user.anchored = FALSE
-				user.buckled = FALSE
+				SET_LAZY_ON(user, buckled, null)
 				updatepassdir()
 			update_overlay()
 			update_icon()
@@ -751,8 +751,8 @@
 				if (user == driver)
 					user.driver = FALSE
 					unbuckle_mob()
-					user.driver_vehicle = null
-					driver = null
+					SET_LAZY_ON(user, driver_vehicle, null)
+					SET_LAZY(driver, null)
 					updatepassdir()
 					if (wheeled)
 						if (user.l_hand == dwheel)
@@ -763,7 +763,7 @@
 							user.remove_from_mob(dwheel)
 							dwheel.forceMove(src)
 							user.r_hand = null
-					user.buckled = null
+					SET_LAZY_ON(user, buckled, null)
 				update_overlay()
 				update_icon()
 				return
@@ -800,14 +800,14 @@
 		visible_message("<span class='warning'>[driver] falls from \the [src]!</span>","<span class='warning'>You fall from \the [src]!</span>")
 		stopmovementloop()
 		driver.driver = FALSE
-		driver.driver_vehicle = null
+		SET_LAZY_ON(driver, driver_vehicle, null)
 		driver.pixel_x = 0
 		driver.pixel_y = 0
 		unbuckle_mob()
 		update_overlay()
 		update_icon()
 		ontop -= driver
-		driver = null
+		SET_LAZY(driver, null)
 
 	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/trench/flooded))
 		if (driver in get_turf(src))
@@ -816,14 +816,14 @@
 			to_chat(driver, "You fall off \the [src].")
 			stopmovementloop()
 			driver.driver = FALSE
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			driver.pixel_x = 0
 			driver.pixel_y = 0
 			unbuckle_mob()
 			update_overlay()
 			update_icon()
 			ontop -= driver
-			driver = null
+			SET_LAZY(driver, null)
 			return FALSE
 	else
 		moving = FALSE
@@ -877,7 +877,7 @@
 	light_color = "#e2ac53"
 	New()
 		..()
-		dwheel.origin = src
+		SET_LAZY_ON(dwheel, origin, src)
 /obj/structure/vehicle/motorcycle/m125
 	name = "125cc motorcycle"
 	desc = "A 125cc, 4-stroke gasoline motorcycle."
@@ -885,7 +885,7 @@
 	health = 130
 /obj/structure/vehicle/motorcycle/m125/New()
 	..()
-	engine = new/obj/structure/engine/internal/gasoline
+	engine = new/obj/structure/engine/internal/gasoline(src)
 	spawn(1)
 		engine.enginesize = 125
 		engine.weight = 20*(engine.enginesize/1000)
@@ -893,16 +893,17 @@
 		engine.maxpower *= (engine.enginesize/1000)
 		engine.fuelefficiency *= (engine.enginesize/1000)
 		spawn(1)
-			engine.fueltank = fueltank
+			SET_LAZY_ON(engine, fueltank, fueltank)
 			engine.connections += axis
 			dwheel.forceMove(src)
 
-	fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike
+	fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike(src)
 
 /obj/structure/vehicle/motorcycle/m125/full/New()
 	name = "Yamasaki M125"
 	..()
-	fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike/full
+	qdel(fueltank)
+	fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike/full(src)
 
 /obj/structure/vehicle/motorcycle/New()
 	..()
@@ -1041,13 +1042,13 @@
 				dwheel.forceMove(src)
 				driver.r_hand = null
 			driver.driver = FALSE
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			driver.pixel_x = 0
 			driver.pixel_y = 0
 			unbuckle_mob()
 			update_icon()
 			ontop -= driver
-			driver = null
+			SET_LAZY(driver, null)
 			update_overlay()
 			return FALSE
 		axis.currentspeed = 0
@@ -1062,9 +1063,9 @@
 			return TRUE
 		else
 			driver.driver = FALSE
-			driver.driver_vehicle = null
+			SET_LAZY_ON(driver, driver_vehicle, null)
 			to_chat(driver, "You leave the [src].")
-			driver.buckled  = null
+			SET_LAZY_ON(driver, buckled, null)
 			driver.pixel_x = 0
 			driver.pixel_y = 0
 			unbuckle_mob()
@@ -1078,7 +1079,7 @@
 				driver.remove_from_mob(dwheel)
 				dwheel.forceMove(src)
 				driver.r_hand = null
-			driver = null
+			SET_LAZY(driver, null)
 			update_overlay()
 	else
 		moving = FALSE

@@ -109,11 +109,11 @@
 	faction_seat_departs() // faction_seat_hold.dm
 	var/mob/living/simple_animal/old_mount = riding_mob
 	riding = FALSE
-	riding_mob = null
+	SET_LAZY(riding_mob, null)
 	if (!QDELETED(old_mount) && old_mount.rider == src)
 		old_mount.npc_subtile_pending_intent = null
 		old_mount.ride = FALSE
-		old_mount.rider = null
+		SET_LAZY_ON(old_mount, rider, null)
 		old_mount.stop_automated_movement = FALSE
 		old_mount.update_icons()
 	cancel_exercise()
@@ -580,6 +580,7 @@
 /mob/living/human/proc/throw_up(var/bloody = FALSE, var/purge = VOMIT_STOMACH_PURGE)
 	if (!check_has_mouth() || stat == DEAD)
 		return FALSE
+	limb_act("vomit")
 	Stun(5)
 	if (bloody)
 		visible_message("<span class='warning'>[src] throws up blood!</span>","<span class='warning'>You throw up blood!</span>")
@@ -1406,6 +1407,8 @@
 				A.button.UpdateIcon()
 		user.dizzycheck = FALSE
 
+	if (!S && !C)
+		limb_look_far(W, G)
 	if (user.aiming)
 		user.aiming.update_aiming()
 	// The camera moved: loft figures that came on screen are checked for line of sight (loft_storeys.dm).
@@ -1500,7 +1503,7 @@
 	var/obj/item/weapon/gun/projectile/automatic/stationary/HMG = using_object
 	if (istype(HMG) && HMG.used_by_mob == src && loc != get_turf(HMG))
 		HMG.stopped_using(src)
-		HMG.used_by_mob = null
+		SET_WEAK_ON(HMG, used_by_mob, null)
 // reset all zooms - called from Life(), Weaken(), ghosting and more
 
 /// Resets all zooms and looking, such as scopes and stationary guns, when this human is knocked out, dead or forced to.
@@ -1517,5 +1520,5 @@
 	var/obj/item/weapon/gun/projectile/automatic/stationary/HMG = using_object
 	if (istype(HMG) && HMG.used_by_mob == src && (loc != get_turf(HMG) || forced))
 		HMG.stopped_using(src)
-		HMG.used_by_mob = null
+		SET_WEAK_ON(HMG, used_by_mob, null)
 		return

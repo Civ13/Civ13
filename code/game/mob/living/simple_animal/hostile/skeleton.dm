@@ -31,7 +31,7 @@
 
 /mob/living/simple_animal/hostile/human/skeleton/attacker_gods
 	name = "\improper Skeleton"
-	var/obj/structure/religious/totem/offerings/target_loc
+	var/turf/target_loc
 
 /mob/living/simple_animal/hostile/human/skeleton/New()
 	..()

@@ -3429,6 +3429,73 @@ class StagedBuildTests(unittest.TestCase):
         host.watch_step(idle)
         self.assertGreater(fetches(), first)
 
+    def commit_time(self, seconds):
+        run = self.machine.run
+
+        def dated(argv, cwd=None, timeout=1800, low_priority=False):
+            if argv[1:4] == ['show', '-s', '--format=%ct']:
+                return 0, '%d\n' % seconds
+            return run(argv, cwd, timeout, low_priority)
+        self.machine.run = dated
+
+    def test_a_background_build_waits_until_merges_have_been_quiet(self):
+        # Val (2026-12-22): merges came faster than a round of compiles finished.
+        group, host = self.built()
+        self.assertEqual(10, group['update_quiet_minutes'])
+        stages = lambda: [argv for argv in self.machine.detached if argv[-2] == 'stage']
+        self.machine.up = {1720}
+        self.commit_time(0)
+        idle, _ = host.watch_step(None)
+        self.machine.clock = 5 * 60
+        idle, _ = host.watch_step(idle)
+        self.assertEqual([], stages(), 'the newest commit is only five minutes old')
+        self.machine.revision = 'f' * 40  # another merge starts the wait again
+        self.commit_time(9 * 60)
+        self.machine.clock = 10 * 60
+        idle, _ = host.watch_step(idle)
+        self.assertEqual([], stages())
+        self.machine.clock = 20 * 60
+        host.watch_step(idle)
+        self.assertEqual(1, len(stages()), 'one build for the whole run of merges')
+
+    def test_a_requested_build_does_not_wait_and_the_wait_can_be_turned_off(self):
+        group, host = self.built()
+        self.commit_time(0)
+        self.assertTrue(host.revision_settling(NEWER))
+        self.assertTrue(host.request_stage()['accepted'], 'a person asked for it')
+        self.group['update_quiet_minutes'] = 0
+        self.write_group()
+        self.assertFalse(host.revision_settling(NEWER))
+        for bad in (-1, True, 1441, '5'):
+            self.group['update_quiet_minutes'] = bad
+            with self.assertRaisesRegex(ValueError, 'update_quiet_minutes'):
+                self.write_group()
+        del self.group['update_quiet_minutes']
+        self.group['persistent'] = False
+        self.assertEqual(0, self.write_group()['update_quiet_minutes'], 'a TDM group updates between rounds')
+
+    def test_only_the_region_that_follows_master_waits(self):
+        group, _host = self.built()
+        self.commit_time(0)
+        self.assertFalse(self.host(group, 'deep').revision_settling(NEWER), 'it follows an installed build')
+
+    def test_a_cold_region_is_not_built_for_until_it_starts(self):
+        group, _host = self.built()
+        deep = self.host(group, 'deep')
+        with mock.patch.object(deep, 'stage_if_behind') as stage:
+            deep.write_json(deep.freeze_file, {'pid': 77, 'frozen_at': 0})
+            self.machine.pids = {77}
+            deep.keep_sleeper_current()
+            self.assertEqual(1, stage.call_count, 'an asleep region is next to players')
+            deep.freeze_file.unlink()
+            deep.write_json(deep.cold_file, {'frozen_at': 0})
+            deep.keep_sleeper_current()
+            self.assertEqual(1, stage.call_count, 'a cold one builds at its next start')
+            with mock.patch.object(deep, 'automatic_start_action', return_value='start-current'):
+                deep.keep_sleeper_current()
+            self.assertEqual(2, stage.call_count, 'an ocean starts on the build it has')
+        self.assertEqual('start', deep.automatic_start_action())
+
     def test_a_failed_update_build_is_not_retried_for_the_same_revision(self):
         group, host = self.built()
         self.machine.up = {1720}
@@ -3773,6 +3840,7 @@ class OceanBuildOrderingTests(unittest.TestCase):
             host.state_dir.mkdir(parents=True, exist_ok=True)
         for name in ('atlantic', 'gaia', 'greenland', 'europe'):
             self.set_build(hosts[name], REVISION)
+        self.machine.up |= {hosts[name].config['port'] for name in ('gaia', 'greenland', 'europe')}
         return group, hosts
 
     def set_build(self, host, revision, filename='region.dmb'):
@@ -3804,6 +3872,21 @@ class OceanBuildOrderingTests(unittest.TestCase):
             (hosts['greenland'].repo / 'region.b.dmb').write_bytes(b'manually replaced')
             self.assertEqual(['greenland'], ocean.ocean_update_blockers(group, NEWER),
                              'a staging record or a source checkout cannot attest a replaced DMB')
+
+    def test_a_coastal_land_that_is_down_does_not_hold_the_ocean_back(self):
+        # 2026-12-22: Atlantic was refused all night over stopped Mediterranean.
+        group, hosts = self.configured_coasts()
+        ocean = hosts['atlantic']
+        with mock.patch.object(self.machine, 'run', return_value=(1, '')):
+            self.machine.up.discard(hosts['greenland'].config['port'])
+            self.assertEqual(['europe', 'gaia'], ocean.ocean_update_blockers(group, NEWER))
+            self.machine.up.discard(hosts['europe'].config['port'])
+            hosts['europe'].write_json(hosts['europe'].freeze_file, {'pid': 77, 'frozen_at': 0})
+            self.machine.pids = {77}
+            self.assertEqual(['europe', 'gaia'], ocean.ocean_update_blockers(group, NEWER),
+                             'an asleep land wakes on the build it has')
+            hosts['greenland'].lock.write_text('starting')
+            self.assertEqual(['europe', 'gaia', 'greenland'], ocean.ocean_update_blockers(group, NEWER))
 
     def test_no_change_or_missing_topology_keeps_the_known_build_available(self):
         group, hosts = self.configured_coasts()

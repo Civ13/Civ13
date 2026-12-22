@@ -104,13 +104,14 @@
 		if (istype(H.shoes, /obj/item/clothing/shoes/football)) //TODO TO DO: move it to football.dm
 			if (H.football)
 				var/obj/item/football/FB = H.football
+				H.limb_blow_next = "kick"
 				H.do_attack_animation(H.football)
-				H.football = null
-				FB.owner = null
-				FB.last_owner = H
+				SET_WEAK_ON(H, football, null)
+				SET_WEAK_ON(FB, owner, null)
+				SET_WEAK_ON(FB, last_owner, H)
 				FB.throw_at(A, FB.throw_range, FB.throw_speed, H)
-				FB.owner = null
-				H.football = null
+				SET_WEAK_ON(FB, owner, null)
+				SET_WEAK_ON(H, football, null)
 				H.do_attack_animation(get_step(H,H.dir))
 				playsound(loc, 'sound/effects/football_kick.ogg', 100, 1)
 				visible_message("[src] kicks \the [FB.name].")
@@ -237,6 +238,9 @@
 	var/obj/item/W = get_active_hand() //trying to resolve an item in hand
 	note_familiar_click(src, W, A) // research familiarity (familiarity.dm)
 	if (W && W == A) // Handle attack_self (using item in hand)
+		if (ishuman(src))
+			var/mob/living/human/user = src
+			user.limb_use(W)
 		W.attack_self(src, icon_x, icon_y)
 		if (hand)
 			update_inv_l_hand(0)
@@ -607,9 +611,9 @@
 		if (ishuman(M))
 			var/mob/living/human/H = M
 			if (H.football)
-				H.football.owner = null
-				H.football.last_owner = H
-				H.football = null
+				SET_WEAK_ON(H.football, owner, null)
+				SET_WEAK_ON(H.football, last_owner, H)
+				SET_WEAK_ON(H, football, null)
 		jump_act(src, M)
 	else
 		if ((M.middle_click_intent == "kick" || M.middle_click_intent == "jump" || M.middle_click_intent == "bite") && ismob(src) && tree_melee_refused(M, src))

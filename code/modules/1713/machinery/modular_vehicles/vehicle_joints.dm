@@ -792,13 +792,13 @@
 		var/obj/structure/vehicleparts/frame/N = vehicle_joint_frame_at(A, inner)
 		var/obj/structure/vehicleparts/movement/M = F.mwheel
 		if (M && N && !N.mwheel)
-			F.mwheel = null
-			N.mwheel = M
-			M.connected = N
+			SET_LAZY_ON(F, mwheel, null)
+			SET_LAZY_ON(N, mwheel, M)
+			SET_LAZY_ON(M, connected, N)
 			M.forceMove(inner)
 			F.fold_wheel = TRUE
 		A.components -= F
-		F.axis = null
+		SET_LAZY_ON(F, axis, null)
 		F.wing_folded = TRUE
 		F.fold_side = fold_rel
 		F.density = FALSE
@@ -819,13 +819,13 @@
 		W.layer = initial(W.layer)
 		W.wing_folded = FALSE
 		W.fold_side = ""
-		W.axis = A
+		SET_LAZY_ON(W, axis, A)
 		A.components |= W
 		if (W.fold_wheel && N && N.mwheel)
 			var/obj/structure/vehicleparts/movement/M = N.mwheel
-			N.mwheel = null
-			W.mwheel = M
-			M.connected = W
+			SET_LAZY_ON(N, mwheel, null)
+			SET_LAZY_ON(W, mwheel, M)
+			SET_LAZY_ON(M, connected, W)
 			M.forceMove(T)
 		W.fold_wheel = FALSE
 	wing_fold_settle(A)

@@ -31,6 +31,14 @@
 		return "l"
 	return null
 
+/// Returns which hand carries a light that is lit, "r" or "l", or null.
+/obj/effect/dance_rig/proc/light_side()
+	for (var/s in list("r", "l"))
+		var/obj/item/flashlight/light = s == "r" ? owner?.r_hand : owner?.l_hand
+		if (istype(light) && light.on)
+			return s
+	return null
+
 /// Bends the arm with a drink so the drink is held up in front of the chest, and returns the pose.
 /proc/dance_keep_cup(list/P, cup, side)
 	if (cup)

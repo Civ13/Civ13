@@ -61,7 +61,7 @@ var/global/list/hueys = list()
 	var/turf/lz
 	var/lz_name = ""
 	var/list/passengers = list()
-	var/obj/effect/huey_shadow/shadow
+	var/obj/effect/huey_shadow/shadow // owned
 	var/tmp/fly_timer
 	var/tmp/turf/flying_to
 	var/tmp/turf/bound_for       // The LZ of the lift in the air.

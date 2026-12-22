@@ -20,7 +20,7 @@
 #define SPIRIT_MOVE_DELAY 1.5
 
 /mob/observer/ghost
-	var/tmp/obj/screen/spirit_sight/spirit_sight = null
+	var/tmp/obj/screen/spirit_sight/spirit_sight = null // owned
 
 /obj/screen/spirit_sight
 	name = ""

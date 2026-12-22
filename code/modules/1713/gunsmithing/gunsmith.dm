@@ -12,8 +12,8 @@
 	var/using_steel = 0
 	not_movable = FALSE
 	not_disassemblable = TRUE
-	var/obj/item/weapon/gun/projectile/custom/current_gun = null
-	var/obj/item/weapon/gun/projectile/rechambering_gun = null
+	var/obj/item/weapon/gun/projectile/custom/current_gun = null // carried
+	var/tmp/obj/item/weapon/gun/projectile/rechambering_gun = null
 	var/tmp/obj/item/blueprint/gun/last_blueprint = null // the last one the bench drew (gun_design_code.dm)
 	var/tmp/importing = FALSE // working through a design code: no window between steps
 
@@ -53,7 +53,7 @@
 
 	else if (istype(P, /obj/item/weapon/gun/projectile))
 		if (!istype(P, /obj/item/weapon/gun/projectile/ancient) && !istype(P, /obj/item/weapon/gun/projectile/bow) && !istype(P, /obj/item/weapon/gun/projectile/capnball) && !istype(P, /obj/item/weapon/gun/projectile/flintlock))
-			rechambering_gun = P
+			SET_WEAK(rechambering_gun, P)
 			show_rechamber_ui(user)
 			return
 	else if (istype(P, /obj/item/blueprint/gun) && user.getStatCoeff("crafting") >= 1.5)
@@ -412,7 +412,7 @@
 		else
 			var/list/split_desc = splittext(P.desc, ". Rechambered into")
 			P.desc = "[split_desc[1]]. Rechambered into [choice]."
-	rechambering_gun = null
+	SET_WEAK(rechambering_gun, null)
 
 /// Handles a bench interface action sent by H in href_list, such as starting, choosing parts or rechambering.
 /obj/structure/gunbench/proc/bench_action(mob/living/human/H, list/href_list)
@@ -432,7 +432,7 @@
 		return
 
 	if (href_list["action"] == "cancel_rechamber")
-		rechambering_gun = null
+		SET_WEAK(rechambering_gun, null)
 		GLOB.nanomanager.close_user_uis(H, src, "rechamber")
 		return
 
@@ -1429,6 +1429,9 @@
 			check_bolt--
 			return
 		bolt_open = !bolt_open
+		if (ishuman(user))
+			var/mob/living/human/H = user
+			H.limb_work_gun("bolt", src)
 		if (bolt_open)
 			if (chambered)
 				playsound(loc, 'sound/weapons/guns/interact/bolt_open.ogg', 50, TRUE)
@@ -1549,6 +1552,9 @@
 /// Works the pump on a pump-action custom gun, ejecting the chambered shell.
 /obj/item/weapon/gun/projectile/custom/proc/pump(mob/M as mob)
 	if (receiver_type == "Pump-Action")
+		if (ishuman(M))
+			var/mob/living/human/H = M
+			H.limb_work_gun("pump", src)
 		playsound(M, 'sound/weapons/guns/interact/shotgun_pump.ogg', 60, TRUE)
 
 		if (chambered)//We have a shell in the chamber

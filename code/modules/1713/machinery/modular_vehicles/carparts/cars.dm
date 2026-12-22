@@ -866,17 +866,17 @@
 	// A pending flash belongs to the activation that scheduled it.
 	var/tmp/flash_generation = 0
 	var/lastsoundcheck = 0
-	var/obj/structure/vehicleparts/frame/control = null
+	LAZY_VAR(/obj/structure/vehicleparts/frame, control)
 	var/centered = FALSE
 	layer = 6
 /obj/structure/emergency_lights/New()
 	..()
 	spawn(20)
 		for(var/obj/structure/vehicleparts/frame/F in loc)
-			control = F
+			SET_LAZY(control, F)
 			break
 		if (control)
-			control.lights = src
+			SET_LAZY_ON(control, lights, src)
 			update_icon()
 			control.update_icon()
 /obj/structure/emergency_lights/attack_hand(mob/living/human/H)

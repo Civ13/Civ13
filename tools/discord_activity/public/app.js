@@ -93,6 +93,7 @@ function take(body) {
   $('play').hidden = Boolean(body.playing || body.in_game);
   $('stop').hidden = !body.playing || Boolean(body.lobby);
   birth(Boolean(body.lobby));
+  if (!body.lobby) made = true;
   say('');
 }
 
@@ -110,6 +111,7 @@ async function ask(url, options) {
 const post = (url, body) => ask(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 let run = 0, view = null;
+let made = false; // the view shows a character, not character setup
 /** Reads the frames of one view until it ends. Returns what stopped it: {status, body}. */
 async function read(id, mine) {
   const early = new Map(); // frames that overtook an earlier one
@@ -158,8 +160,10 @@ async function follow({ fresh = false, ask = false } = {}) {
         continue;
       }
       view = opened.body.view;
+      made = false;
       const ended = await read(view, mine);
       if (mine !== run) return;
+      if (made) fresh = ask = false; // the new character is in the game: follow them from here
       const { status, body } = ended;
       wait = 1000;
       if (body.restart) continue;

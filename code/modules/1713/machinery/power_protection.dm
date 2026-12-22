@@ -185,7 +185,7 @@
 		var/obj/structure/cable/C = restored_port_cable(src, TRUE)
 		if (!C)
 			return FALSE
-		powersource = C
+		SET_LAZY(powersource, C)
 	powersource.connections |= src
 	apply_state()
 	return TRUE
@@ -193,7 +193,7 @@
 /// Leaves the cable on this tile, closing the gap it made.
 /obj/structure/power_protection/proc/detach_cable()
 	var/obj/structure/cable/C = powersource
-	powersource = null
+	SET_LAZY(powersource, null)
 	if (C && !QDELETED(C))
 		C.connections -= src
 		C.protection_open = FALSE
@@ -221,11 +221,11 @@
 	apply_state()
 
 /obj/structure/power_protection/persistence_runtime_var(key)
-	return key == "powersource" || ..()
+	return key == "powersource_ref" || ..()
 
 /obj/structure/power_protection/after_load()
 	..()
-	powersource = null
+	SET_LAZY(powersource, null)
 	if (wall_mount_dir)
 		layer = POWER_PROTECTION_WALL_LAYER
 	attach_cable()

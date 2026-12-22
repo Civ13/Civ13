@@ -46,7 +46,7 @@
 	var/list/wounds = list()
 	var/number_wounds = FALSE 			// cache the number of wounds, which is NOT wounds.len!
 	var/perma_injury = FALSE
-	var/obj/item/organ/external/parent
+	var/obj/item/organ/external/parent // holder: the limb it joins, in the same body; removed() clears it
 	var/list/obj/item/organ/external/children
 	var/list/internal_organs = list() 	// Internal organs of this body part
 	var/broken_description
@@ -1261,7 +1261,8 @@ Note that amputating the affected organ does in fact remove the infection from t
 		organ.loc = src
 
 	// Remove parent references
-	parent.children -= src
+	if (parent && parent.children)
+		parent.children -= src
 	parent = null
 
 	release_restraints(victim)

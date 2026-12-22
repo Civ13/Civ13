@@ -4,8 +4,8 @@
 	icon = 'icons/obj/device.dmi'
 	icon_state = "rc_control"
 	secondary_action = TRUE
-	var/obj/structure/drone/connected_drone = null
-	var/mob/living/human/controller = null
+	LAZY_VAR(/obj/structure/drone, connected_drone)
+	var/mob/living/human/controller = null // holder
 	var/is_moving = FALSE
 	var/executing_move = FALSE
 	var/moving_dir = NORTH
@@ -35,7 +35,7 @@
 /// Drops the link to the connected drone and tells the controller.
 /obj/item/drone_controller/proc/cut_connection()
 	var/obj/structure/drone/disconnected_drone = connected_drone
-	connected_drone = null
+	SET_LAZY(connected_drone, null)
 	if(controller)
 		to_chat(controller, SPAN_NOTICE("The connection to \the [disconnected_drone] has been lost."))
 		controller.unset_using_drone(src)
@@ -72,6 +72,9 @@
 	if(executing_move)	return
 	executing_move = TRUE
 	connected_drone.Move(get_step(connected_drone, moving_dir))
+	if(!connected_drone) // the step destroyed it
+		executing_move = FALSE
+		return
 	connected_drone.dir = moving_dir
 
 	spawn(connected_drone.movement_delay)
@@ -83,7 +86,7 @@
 	if(connected_drone && connected_drone.can_fly && !connected_drone.broken)
 		to_chat(controller, SPAN_NOTICE("You [connected_drone.flying ? "decent \the [src] to the ground." : "fly \the [src] into the air."]"))
 		connected_drone.toggle_state()
-	else if(connected_drone.broken)
+	else if(connected_drone?.broken)
 		to_chat(controller, SPAN_NOTICE("You try to [connected_drone.flying ? "decent \the [src] to the ground but nothing happens." : "fly \the [src] into the air but nothing happens.."]"))
 
 /obj/structure/drone
@@ -91,7 +94,7 @@
 	desc = "A movable drone."
 	icon = 'icons/obj/vehicles/vehicleparts.dmi'
 	icon_state = "goliath"
-	var/obj/item/drone_controller/connected_controller = null
+	LAZY_VAR(/obj/item/drone_controller, connected_controller)
 	var/movement_delay = 5
 	
 	health = 100
@@ -100,7 +103,7 @@
 	var/can_fly = FALSE
 	var/flying = FALSE
 
-	var/obj/item/weapon/grenade/payload = null
+	var/obj/item/weapon/grenade/payload = null // carried
 	var/special = null
 
 	var/movement_sound = 'sound/machines/rc_car.ogg'
@@ -118,8 +121,8 @@
 	if(istype(I, /obj/item/drone_controller))
 		var/obj/item/drone_controller/RC = I
 		if (!connected_controller && !RC.connected_drone)
-			connected_controller = RC
-			connected_controller.connected_drone = src
+			SET_LAZY(connected_controller, RC)
+			SET_LAZY_ON(connected_controller, connected_drone, src)
 			to_chat(user, SPAN_NOTICE("You connect \the [src] to \the [connected_controller]."))
 		else
 			to_chat(user, SPAN_WARNING("\The [src] is already connected to a controller."))

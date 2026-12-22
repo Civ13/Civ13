@@ -239,8 +239,8 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	var/own_see_in_dark
 	var/list/mirrored_screen = list() // atom = TRUE
 	var/list/mirrored_images = list() // image = TRUE
-	var/obj/screen/admin_view_shield/shield
-	var/obj/screen/admin_view_label/label
+	var/obj/screen/admin_view_shield/shield // owned
+	var/obj/screen/admin_view_label/label // owned
 	var/sync_timer
 
 /datum/admin_player_view/New(client/C, mob/observer/ghost/G, mob/M)

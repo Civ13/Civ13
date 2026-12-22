@@ -59,7 +59,7 @@ var/global/datum/deadline_queue/corpse_decay_candidates
 	return ..()
 
 /datum/corpse_decay_record
-	var/tmp/atom/movable/body
+	var/tmp/atom/movable/body // holder
 	var/tmp/index = 0 // TRUE while queued
 	var/tmp/last_time = 0
 	var/tmp/last_season = 0

@@ -23,7 +23,7 @@ import { decodeDmi } from './dmi.js';
 import { encodePng } from './png.js';
 import { scaleImage } from './image.js';
 
-const SCALE = 2, SIDES = ['N', 'S', 'E', 'W'], NAMES = { living: 'Living room', bedroom: 'Bedroom', kitchen: 'Kitchen', workshop: 'Workshop', store: 'Store', inn: 'Tavern', hall: 'Meeting hall' };
+const SCALE = 2, SIDES = ['N', 'S', 'E', 'W'], NAMES = { living: 'Living room', bedroom: 'Bedroom', kitchen: 'Kitchen', workshop: 'Workshop', smithy: 'Smithy', store: 'Store', inn: 'Tavern', hall: 'Meeting hall' };
 /** The furniture that takes metal, and what stands in for it: a stove -> an open hearth, a rack -> a wooden shelf. */
 const WOODEN = { v: 'h', r: 'f' };
 

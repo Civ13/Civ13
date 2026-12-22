@@ -474,7 +474,7 @@
 
 /datum/human_subtile_pulse
 	should_save = FALSE
-	var/mob/living/human/actor
+	var/mob/living/human/actor // holder
 	var/turf/destination
 	var/direction
 	var/sx
@@ -489,7 +489,7 @@
 
 /datum/human_subtile_transaction
 	should_save = FALSE
-	var/mob/living/human/actor
+	var/mob/living/human/actor // holder
 	var/client/owner
 	var/end_time
 	var/start_time
@@ -509,7 +509,7 @@
 // or movement admission; it does not authorize a save or change any lock.
 /datum/human_subtile_save_request
 	should_save = FALSE
-	var/mob/living/human/actor
+	var/mob/living/human/actor // holder
 	var/datum/persistence_world_operation/operation
 	var/turf/origin
 	var/list/position
@@ -936,10 +936,10 @@
 		return human_subtile_unlinked()
 	var/mount = riding_mob
 	riding = FALSE
-	riding_mob = null
+	SET_LAZY(riding_mob, null)
 	. = human_subtile_unlinked()
 	riding = TRUE
-	riding_mob = mount
+	SET_LAZY(riding_mob, mount)
 
 // Identifies a still-valid passive recipe view. It no longer gates movement:
 // admission follows human_subtile_unlinked() above for every using_object.

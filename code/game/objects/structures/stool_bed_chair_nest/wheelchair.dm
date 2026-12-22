@@ -127,7 +127,7 @@
 	if (QDELETED(occupant) || occupant.buckled != src || occupant.wheelchair_carrying)
 		return FALSE
 	occupant.wheelchair_carrying = src
-	occupant.buckled = null
+	SET_LAZY_ON(occupant, buckled, null)
 	try
 		if (direction)
 			. = step(occupant, direction)
@@ -145,7 +145,7 @@
 	occupant.wheelchair_carrying = null
 	// Do not restore a seat that released its occupant or overwrite a transfer.
 	if (!QDELETED(src) && buckled_mob == occupant && !occupant.buckled)
-		occupant.buckled = src
+		SET_LAZY_ON(occupant, buckled, src)
 
 /obj/structure/bed/chair/wheelchair/attack_hand(mob/living/user as mob)
 	if (pulling)

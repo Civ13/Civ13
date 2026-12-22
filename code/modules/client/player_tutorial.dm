@@ -160,7 +160,7 @@
 	var/last_nutrition
 	var/last_water
 	var/event_seen
-	var/obj/screen/tutorial_hint/hint
+	var/obj/screen/tutorial_hint/hint // owned
 
 /datum/player_tutorial/New(client/C)
 	..()

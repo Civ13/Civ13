@@ -1,6 +1,6 @@
 /datum/reagents/metabolism
 	var/metabolism_class //CHEM_TOUCH, CHEM_INGEST, or CHEM_BLOOD
-	var/mob/living/human/parent
+	var/mob/living/human/parent // holder
 	// Null outside this ingest tick so direct effect calls can still use their mixture.
 	var/tmp/ingest_brine = null
 

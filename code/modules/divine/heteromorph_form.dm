@@ -59,7 +59,7 @@ var/global/list/heteromorph_forms_live = list()
 	response_help  = "touches"
 	response_disarm = "shoves"
 	response_harm   = "strikes"
-	var/tmp/mob/living/human/heteromorph_body = null // held inside src.contents
+	var/tmp/mob/living/human/heteromorph_body = null // carried: held inside src.contents
 	var/tmp/heteromorph_started = 0                   // world.time the form was taken
 	var/tmp/heteromorph_leaving = FALSE               // revert in progress
 

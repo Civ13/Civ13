@@ -29,7 +29,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 /client
 	var/hud_edit_mode = FALSE
 	// Stands in for the open storage window while editing; never on screen.
-	var/obj/screen/hud_storage_handle = null
+	var/obj/screen/hud_storage_handle = null // owned
 	var/hud_grab_x = 0
 	var/hud_grab_y = 0
 

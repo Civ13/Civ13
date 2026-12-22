@@ -50,7 +50,7 @@ var/global/list/aloft_pedal_airships = list()
 	vehicle_m_delay = 3
 	var/aloft = FALSE
 	var/tmp/changing_height = FALSE
-	var/tmp/obj/effect/aircraft_shadow/shadow
+	var/tmp/obj/effect/aircraft_shadow/shadow // owned
 	var/tmp/turf/shadow_turf
 	// It and its rider, marked aboard it in the sky storey (aircraft_surface_flight.dm).
 	var/tmp/list/aloft_aboard

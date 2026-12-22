@@ -159,7 +159,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	// Saved reins come back with the carriage; never make a second set.
 	if (!persistence_saved_atom_construction)
 		dwheel = new /obj/item/vehicleparts/wheel/rope(src)
-		dwheel.origin = src
+		SET_LAZY_ON(dwheel, origin, src)
 	if (!(dir in cardinal))
 		dir = SOUTH
 	facing = dir
@@ -170,7 +170,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	stopmovementloop()
 	if (!istype(dwheel, /obj/item/vehicleparts/wheel/rope))
 		dwheel = new /obj/item/vehicleparts/wheel/rope(src)
-	dwheel.origin = src
+	SET_LAZY_ON(dwheel, origin, src)
 	if (!(facing in cardinal))
 		facing = SOUTH
 	if (!islist(seats) || seats.len != CARRIAGE_SEATS)
@@ -462,7 +462,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	if (isliving(A))
 		var/mob/living/M = A
 		M.settle_on_tile()
-		M.buckled = src
+		SET_LAZY_ON(M, buckled, src)
 		M.update_canmove()
 		ontop |= M
 	else
@@ -481,11 +481,11 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	H.stop_pulling()
 	H.forceMove(loc)
 	H.settle_on_tile()
-	driver = H
+	SET_LAZY(driver, H)
 	H.driver = TRUE
-	H.driver_vehicle = src
-	buckled_mob = H
-	H.buckled = src
+	SET_LAZY_ON(H, driver_vehicle, src)
+	SET_LAZY(buckled_mob, H)
+	SET_LAZY_ON(H, buckled, src)
 	H.update_canmove()
 	ontop |= H
 	place_at(H, seat_point(0))
@@ -495,7 +495,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 /obj/structure/vehicle/carriage/proc/hitch(mob/living/simple_animal/A)
 	A.forceMove(loc)
 	A.settle_on_tile()
-	A.buckled = src
+	SET_LAZY_ON(A, buckled, src)
 	A.update_canmove()
 	team += A
 	ontop |= A
@@ -521,9 +521,9 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 			H.remove_from_mob(dwheel)
 			dwheel.forceMove(src)
 		H.driver = FALSE
-		H.driver_vehicle = null
-		driver = null
-		buckled_mob = null
+		SET_LAZY_ON(H, driver_vehicle, null)
+		SET_LAZY(driver, null)
+		SET_LAZY(buckled_mob, null)
 		stopmovementloop()
 		H.update_icons()
 	A.pixel_x = initial(A.pixel_x)
@@ -531,7 +531,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	if (isliving(A))
 		var/mob/living/M = A
 		if (M.buckled == src)
-			M.buckled = null
+			SET_LAZY_ON(M, buckled, null)
 		M.anchored = initial(M.anchored)
 		M.update_canmove()
 	else if (isobj(A))
@@ -620,11 +620,11 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	var/index = seats.Find(user)
 	if (index)
 		seats[index] = null
-	driver = user
+	SET_LAZY(driver, user)
 	user.driver = TRUE
-	user.driver_vehicle = src
-	buckled_mob = user
-	user.buckled = src
+	SET_LAZY_ON(user, driver_vehicle, src)
+	SET_LAZY(buckled_mob, user)
+	SET_LAZY_ON(user, buckled, src)
 	ontop |= user
 	lay_out()
 
@@ -646,9 +646,9 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		old.remove_from_mob(dwheel)
 		dwheel.forceMove(src)
 	old.driver = FALSE
-	old.driver_vehicle = null
-	driver = null
-	buckled_mob = null
+	SET_LAZY_ON(old, driver_vehicle, null)
+	SET_LAZY(driver, null)
+	SET_LAZY(buckled_mob, null)
 	take_driver_seat(user)
 	if (!user.put_in_active_hand(dwheel))
 		dwheel.forceMove(src)

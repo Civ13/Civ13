@@ -25,6 +25,7 @@
 	valid_weather_types = list(WEATHER_NONE)
 	no_time_of_day_cycle = TRUE
 	var/tmp/shift_started = FALSE
+	var/tmp/rooms_found = FALSE
 
 /obj/map_metadata/station_crew/New()
 	..()
@@ -37,6 +38,10 @@
 	return TRUE
 
 /obj/map_metadata/station_crew/tick()
+	// Every room is found while people are still in the lobby, not as they walk into it.
+	if (!rooms_found)
+		rooms_found = TRUE
+		compartments_find_all() // compartments.dm
 	if (shift_started || !ticker || ticker.current_state != GAME_STATE_PLAYING)
 		return
 	start_shift()

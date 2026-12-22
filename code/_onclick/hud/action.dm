@@ -18,11 +18,11 @@
 	var/check_flags = FALSE
 	var/processing = FALSE
 	var/active = FALSE
-	var/obj/screen/movable/action_button/button = null
+	var/obj/screen/movable/action_button/button = null // owned
 	var/button_icon = 'icons/mob/actions.dmi'
 	var/button_icon_state = "default"
 	var/background_icon_state = "bg_default"
-	var/mob/living/owner
+	var/mob/living/owner // holder
 
 /datum/action/New(var/Target)
 	target = Target

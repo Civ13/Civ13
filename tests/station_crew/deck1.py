@@ -10,7 +10,7 @@ REACTOR = Tmpl("Reactor complex", """
 #pf.aCCa.fwi#ll..,.yy..d#
 #1...^^.....#ll..,.....d#
 #.v.v.v.v.v.+..2.,.!!!.e#
-#RcgRmRmRgcR#ss..,.!!!.e#
+#RcgRmRmRgc.#ss..,.!!!.e#
 %%===%%%===%%%%%%K%%%%%%%
 %___.xx..,,,,,,,,.xx.___%
 %___.xx.nnnnnnnnn.xx.___%
@@ -118,9 +118,9 @@ SMES = Tmpl("Power Storage", """
 LOCKERS = Tmpl("Engineering Lockers", """
 ######
 #llll#
-#....#
+#,,,,#
 #eeee#
-#....#
+#,,,,#
 #d.dd#
 ##+S##
 """, floor="tdark", sign="poster2", L={"e": "bench:1", "d": "decklocker"})
@@ -141,15 +141,15 @@ TECH = Tmpl("Tech Storage", """
 # ---------------------------------------------------------------- south strip (doors on the top row)
 MINING = Tmpl("Salvage and Mining Bay", """
 #QQ##=G=S#####
-#..ll...,.jjc#
-#.......,.jcc#
+#..llo..,.jjc#
+#..gg...,.jcc#
 X..!!!!.,....#
-#..!!!!.,.DD.#
+#..!!!!.,DDrr#
 X..!!!!.,.tat#
-#i.dd...,.^.^#
+#i.ddoo.,x^.^#
 #=====########
 """, floor="concrete", sign="poster2", door="gdoor",
-    L={"X": "airlock=Salvage lock", "D": "drill", "d": "decklocker"})
+    L={"X": "airlock=Salvage lock", "D": "drill", "o": "barrel", "g": "fbin", "x": "toolrack", "d": "decklocker"})
 
 WAREHOUSE = Tmpl("Warehouse", """
 ##=QQ=S#####
@@ -224,9 +224,9 @@ KEEPING = Tmpl("Station-keeping", """
 #aCa.,.aCa#
 #.^..,..^.#
 #,,,,,,,,,#
-#g.g.,.o.o#
-#....,....K
-#g.g.,.r.r#
+#g!g.,.o!o#
+#!!!.,.!!.K
+#g!g.,.r!r#
 #=========#
 """, floor="tdark", sign="s_map", top="orbitc", L={"g": "gyro", "o": "orbitc", "r": "rcs"})
 
@@ -323,16 +323,16 @@ SUBSTATION = Tmpl("Electrical Substation", """
 
 GRID = Tmpl("Grid Control", """
 #===S==+####
-#RgRgRg.f.f#
-#.^.^.^....#
+#RgRgRg.fff#
+#.^.^.^...w#
 #,,,,,,,,,,#
-#.aCa..xy.p#
+#taCa..xy.p#
 #..^.......+
-#m.....t.t.#
-#m.s.s.^.^i#
+#m.s.s.tt..#
+#m.s.s.^^.i#
 ############
-""", floor="dark", sign="s_shock", rugs=[("blue", 1, 4, 4, 5)],
-    L={"R": "console", "g": "gridpanel", "x": "sofa_l", "y": "sofa_r", "m": "mainframe", "s": "server3"})
+""", floor="dark", sign="s_shock", rugs=[("blue", 1, 4, 4, 5), ("blue", 7, 4, 8, 5)],
+    L={"R": "gridc", "g": "gridpanel", "x": "sofa_l", "y": "sofa_r", "m": "mainframe", "s": "server3"})
 
 WASTE = Tmpl("Waste Processing", """
 ############
@@ -397,9 +397,9 @@ CARGO_BAY = Tmpl("Cargo Bay", """
 X....!D!.cc.cPv..#
 ##...!D!......v..#
  #___.,..PP.PPf..#
- #___.,..__.....c#
- #C__.,..F_.....c#
- #jj..,..........#
+ #___.,..__.***.c#
+ #C__.,..F_.***.c#
+ #jj..,....***.r.#
 ##...!D!,,,,,,,,,Q
 X....!D!,,,,,,,,,Q
 ##cc.!!!.PP.ss..i=
@@ -411,16 +411,16 @@ X....!D!,,,,,,,,,Q
 # ---------------------------------------------------------------- east cap
 DISPOSALS = Tmpl("Disposals", """
 #############
-#d.d.d.,.ff.##
+#d.d.d.,fff.##
 =......,.....X
 +..cccc,..!!##
 #..>>>>,..!!#
-#..cccc,.PP.#
-#R.R...,.bb.#
-#..jj..,.PP.#
-#x.x.tat..li#
+#..cccc,.PPP#
+#R!R!..,.bbb#
+#!!!!..,.PPP#
+#x!x!tat..li#
 +....^.^....#
-#jj.jj..rr.p#
+#jj.jjj.rr.p#
 #############
 """, floor="concrete", top="box",
     L={"X": "airlock=Disposal lock", "d": "dumpster", "f": "fbin", ">": "conveyor:4", "R": "recycle", "b": "barrel",
@@ -438,10 +438,10 @@ RADIATOR = Tmpl("Radiator Pump Room", """
 EJECT = Tmpl("Waste Ejection", """
 ############
 +..cc.,.dd.##
-#.....,.....X
-+.....,.!!.##
-#.aC.l,.!!.#
-#i.^.l,.cc.#
+#....r,.!!!.X
++...,,,.!!!##
+#taCl,.!!cc#
+#i.^l,..cc.#
 ############
 """, floor="tdark", L={"X": "airlock=Ejection lock", "c": "leadcrate", "d": "cask"})
 

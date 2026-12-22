@@ -391,7 +391,7 @@
 
 /datum/npc_subtile_pending_intent
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/atom/target
 	var/kind
 	var/mode
@@ -585,7 +585,7 @@
 
 /datum/npc_subtile_wild_walk
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/atom/target
 	var/mode
 	var/interval
@@ -769,7 +769,7 @@
 
 /datum/npc_subtile_recovery
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/generation
 	var/expected_stance
 	var/mob/living/expected_combat_target
@@ -866,7 +866,7 @@
 
 /datum/npc_subtile_follow
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/atom/target
 	var/generation
 	var/expected_stance
@@ -1009,7 +1009,7 @@
 
 /datum/npc_subtile_flee
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/atom/target
 	var/max_distance
 	var/interval
@@ -1113,7 +1113,7 @@
 
 /datum/npc_subtile_pet_walk
 	should_save = FALSE
-	var/mob/living/simple_animal/pet/actor
+	var/mob/living/simple_animal/pet/actor // holder
 	var/atom/target
 	var/mode
 	var/distance_limit
@@ -1172,7 +1172,7 @@
 
 /datum/npc_subtile_pulse
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/turf/destination
 	var/direction
 	var/sx
@@ -1188,7 +1188,7 @@
 // column in the same pulse. Keep diagonals and direction changes unsupported.
 /datum/npc_subtile_large_frame
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/datum/npc_subtile_pulse/pulse
 	var/datum/npc_subtile_transaction/transaction
 	var/list/start
@@ -1291,7 +1291,7 @@
 
 /datum/npc_subtile_transaction
 	should_save = FALSE
-	var/mob/living/simple_animal/actor
+	var/mob/living/simple_animal/actor // holder
 	var/datum/intent_owner
 	var/direction
 	var/start_time

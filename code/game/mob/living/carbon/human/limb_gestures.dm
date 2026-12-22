@@ -10,8 +10,10 @@
 		return FALSE
 	if (dance_rig && dance_rig.mode != LIMBS_IDLE && dance_rig.mode != LIMBS_GAIT && dance_rig.mode != LIMBS_ONCE)
 		return FALSE
+	if (limb_music)
+		return FALSE
 	var/obj/effect/dance_rig/R = limb_rig()
-	R.once(moves, hold)
+	R.act(moves, hold)
 	return TRUE
 
 /// Beats a shield, or a tray, with whatever is in the other hand: a wind-up and one blow. Returns the time until the blow lands, or 0 when nothing plays.

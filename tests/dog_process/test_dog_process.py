@@ -27,7 +27,7 @@ def translate(source):
         'if (follow_target && (QDELETED(follow_target) || !get_turf(follow_target)) && !ecology_animal_frozen(dog))':
             'if follow_target and (dog["follow_deleted"] or not dog["follow_on_map"]) and not dog["frozen"]:',
         'if (dog.walking_to == follow_target)': 'if dog["following_target"]:',
-        'dog.walking_to = null': 'dog["walking_to"] = False',
+        'SET_LAZY_ON(dog, walking_to, null)': 'dog["walking_to"] = False',
         'dog.following = null': 'dog["following"] = False',
         'if (dog.stat == CONSCIOUS && dog.walking_to && !ecology_animal_frozen(dog))':
             'if dog["conscious"] and dog["walking_to"] and not dog["frozen"]:',
@@ -248,7 +248,7 @@ class DogCeaseOrderTests(unittest.TestCase):
     def test_passive_invalidates_attacks_before_mode_refresh_and_stop_keeps_recall(self):
         passive = self.source.split(self.base + 'passive(', 1)[1].split('\n/mob/', 1)[0]
         refresh = passive.index('onModeChange()')
-        for earlier in ('attack_mode = -1', 'bite_order_epoch++', 'enemies = list()', 'walking_to = following'):
+        for earlier in ('attack_mode = -1', 'bite_order_epoch++', 'enemies = list()', 'SET_LAZY(walking_to, following)'):
             self.assertLess(passive.index(earlier), refresh)
         stop = self.source.split(self.base + 'stop(', 1)[1].split('\n/mob/', 1)[0]
         self.assertLess(stop.index('passive()'), stop.index('stop_patrol()'))

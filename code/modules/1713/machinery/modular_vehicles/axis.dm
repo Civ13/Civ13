@@ -645,7 +645,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		if (!persistence_movement_allowed(src, VP)) return FALSE
 		playsound(loc, 'sound/effects/lever.ogg',100, TRUE)
 		to_chat(usr, "You connect \the [src] to \the [VP].")
-		VP.axis = src
+		SET_LAZY_ON(VP, axis, src)
 		VP.anchored = TRUE
 		components += VP
 		VP.name = "[name] axis"
@@ -694,30 +694,14 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 		world.log << "ERROR BUILDING MATRIX! (Front-Left doesn't exist)"
 		return FALSE
-	for (var/obj/structure/vehicleparts/frame/FM in components)
-		var/disx = abs(FM.y-FFL.y)
-		var/disy = abs(FM.x-FFL.x)
-		switch(FFL.dir)
-			if (SOUTH)
-				matrix["[disx+1],[disy+1]"] = list(FM, disx+1, disy+1,"[disx+1],[disy+1]")
-			if (NORTH)
-				matrix["[disx+1],[disy+1]"] = list(FM, disx+1, disy+1,"[disx+1],[disy+1]")
-			if (EAST)
-				matrix["[disx+1],[disy+1]"] = list(FM, disy+1, disx+1,"[disy+1],[disx+1]")
-			if (WEST)
-				matrix["[disx+1],[disy+1]"] = list(FM, disy+1, disx+1,"[disy+1],[disx+1]")
-	for (var/obj/effect/pseudovehicle/PV in components)
-		var/disx = abs(PV.y-FFL.y)
-		var/disy = abs(PV.x-FFL.x)
-		switch(FFL.dir)
-			if (SOUTH)
-				matrix["[disx+1],[disy+1]"] = list(PV, disx+1, disy+1,"[disx+1],[disy+1]")
-			if (NORTH)
-				matrix["[disx+1],[disy+1]"] = list(PV, disx+1, disy+1,"[disx+1],[disy+1]")
-			if (EAST)
-				matrix["[disx+1],[disy+1]"] = list(PV, disy+1, disx+1,"[disy+1],[disx+1]")
-			if (WEST)
-				matrix["[disx+1],[disy+1]"] = list(PV, disy+1, disx+1,"[disy+1],[disx+1]")
+	// Rows back and columns right from the front-left corner, whichever way it faces (do_matrix() reads them so).
+	var/sideways = FFL.dir == EAST || FFL.dir == WEST
+	for (var/obj/O in components)
+		if (!istype(O, /obj/structure/vehicleparts/frame) && !istype(O, /obj/effect/pseudovehicle))
+			continue
+		var/back = abs(sideways ? O.x - FFL.x : O.y - FFL.y) + 1
+		var/right = abs(sideways ? O.y - FFL.y : O.x - FFL.x) + 1
+		matrix["[back],[right]"] = list(O, back, right, "[back],[right]")
 
 	return TRUE
 
@@ -778,9 +762,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	for(var/obj/structure/vehicleparts/frame/FM in components)
 		for(var/obj/structure/vehicleparts/movement/MV in wheels)
 			if (!MV.axis && MV.x == FM.x && MV.y == FM.y && MV.z == FM.z)
-				MV.axis = src
-				MV.connected = FM
-				FM.mwheel = MV
+				SET_LAZY_ON(MV, axis, src)
+				SET_LAZY_ON(MV, connected, FM)
+				SET_LAZY_ON(FM, mwheel, MV)
 	
 	for(var/obj/structure/vehicleparts/movement/MV in wheels)
 		//Front-Right, Front-Left, Back-Right,Back-Left; FR, FL, BR, BL
@@ -831,6 +815,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		return FALSE
 	if (isemptylist(corners) && !check_corners())
 		return FALSE
+	// One saved with its rows and columns swapped, as check_matrix() once wrote them facing east or west, is built anew.
+	if (length(matrix) && islist(matrix["2,1"]) && matrix["2,1"][4] != "2,1")
+		matrix = list()
 	if (isemptylist(matrix) && !check_matrix())
 		return FALSE
 	if (maxdist < 1 || maxdist > VEHICLE_MAX_TURNING_SQUARE)
@@ -1117,10 +1104,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
-	var/obj/structure/vehicleparts/axis/link = null
+	LAZY_VAR(/obj/structure/vehicleparts/axis, link)
 	get_saved_vars()
 		. = ..()
-		. |= "link"
+		. |= "link_ref"
 
 	New()
 		..()

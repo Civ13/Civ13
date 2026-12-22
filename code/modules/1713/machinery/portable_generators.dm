@@ -22,7 +22,7 @@
 
 /obj/structure/civ_generator/var/portable_item_type = null // set on portable kinds: what it packs up into
 /obj/structure/civ_generator/var/portable_lead = FALSE // saved: the cable under it is its own lead
-/obj/structure/civ_generator/var/tmp/obj/structure/power_point/portable_socket/portable_socket = null
+/obj/structure/civ_generator/var/tmp/obj/structure/power_point/portable_socket/portable_socket = null // owned
 
 // ---------------------------------------------------------------- the item
 
@@ -147,7 +147,7 @@
 		CB = portable_lay_lead(user)
 		if (!CB)
 			return FALSE
-	powersource = CB
+	SET_LAZY(powersource, CB)
 	CB.connections |= src
 	portable_open_socket()
 	CB.rebuild_supply()
@@ -169,7 +169,7 @@
 	var/obj/structure/cable/C = new /obj/structure/cable(T)
 	if (storey && C.storey_fitting != storey)
 		C.storey_fitting_put(storey)
-	C.wiring_frame = mount
+	SET_LAZY_ON(C, wiring_frame, mount)
 	C.set_cable_shape(end_a, end_b)
 	C.link_end_neighbors(user, FALSE)
 	portable_lead = TRUE
@@ -187,7 +187,7 @@
 	var/storey = storey_of(src)
 	if (storey_of(S) != storey)
 		S.storey_fitting_put(storey)
-	S.powersource = powersource
+	SET_LAZY_ON(S, powersource, powersource)
 	S.attach_cable()
 
 /// Closes the sockets: the machines on them lose this generator.
@@ -238,7 +238,7 @@
 	if (QDELETED(src) || !anchored || !isturf(loc))
 		return
 	if (!powersource)
-		powersource = restored_port_cable(src)
+		SET_LAZY(powersource, restored_port_cable(src))
 	if (!powersource)
 		return
 	portable_open_socket()
@@ -265,7 +265,7 @@
 	not_movable = TRUE
 	not_disassemblable = TRUE
 	reach = PORTABLE_SOCKET_REACH
-	var/tmp/obj/structure/civ_generator/owner = null
+	var/tmp/obj/structure/civ_generator/owner = null // holder
 
 /obj/structure/power_point/portable_socket/in_service()
 	return owner && !QDELETED(owner) && owner.loc == loc && ..()

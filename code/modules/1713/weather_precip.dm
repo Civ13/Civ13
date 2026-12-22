@@ -39,7 +39,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 	if (!T || !weather_air)
 		return null
 	var/datum/weather_air_grid/G = weather_air
-	return G.value_at(G.temp, T.x, T.y) - terrain_temperature_drop(T)
+	return G.value_at(G.temp, T.x, T.y) - elevation_temperature_drop(T)
 
 // What falls at this temperature: "rain", "drizzle", "sleet", "freezing_rain",
 // "snow" or "hail".

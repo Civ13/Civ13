@@ -25,7 +25,7 @@ var/global/list/npc_appearance_cache = list()
 	var/last_fire = 0
 	var/casingtype = null
 	var/projectiletype = null
-	var/obj/item/weapon/gun/projectile/gun = null
+	var/obj/item/weapon/gun/projectile/gun = null // carried
 	var/grenades = 0 //number of grenades
 	var/grenade_type = /obj/item/weapon/grenade
 
@@ -197,6 +197,7 @@ var/global/list/npc_appearance_cache = list()
 		new weapon (src.loc)
 	if(gun)
 		gun.forceMove(src.loc)
+		gun = null
 	if (corpse)
 		qdel(src)
 	return
