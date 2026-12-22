@@ -1476,6 +1476,16 @@
     },
     "metal_parts": true
   },
+  "/obj/item/aircraft_flaps": {
+    "tools": [
+      "screwdriver"
+    ],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/stack/cable_coil": 4
+    },
+    "metal_parts": true
+  },
   "/obj/item/aircraft_bombsight": {
     "tools": [
       "screwdriver"

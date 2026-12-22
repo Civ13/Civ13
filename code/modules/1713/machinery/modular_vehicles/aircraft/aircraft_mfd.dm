@@ -196,6 +196,10 @@
 		if ("descend")
 			descend(user)
 			return null
+		if ("flaps")
+			return set_flaps(!flaps_down, user)
+		if ("jump")
+			return set_jump_light(!jump_light, user)
 	if (!wheel)
 		return "She has no control column."
 	switch (name)
@@ -240,6 +244,8 @@
 	if (up)
 		R["terrain"] = highest_ground_ahead(heading)
 	R["warn"] = mfd_flight_warnings()
+	R["aero"] = mfd_aero()
+	R["jump"] = (up && length(static_line)) ? list(jumpers_ready(), jump_light) : null
 	return R
 
 // Seconds of flight left, or null on the ground or when nothing burns.
@@ -257,6 +263,8 @@
 	var/up = airborne()
 	if (up && stall_seconds > 0)
 		W += list(list("STALL - THROTTLE UP", "#ff6060"))
+	if (up && gliding)
+		W += list(list("NO POWER - GLIDING", "#ff6060"))
 	if (up && highest_ground_ahead(ils_heading()) >= altitude)
 		W += list(list("TERRAIN AHEAD", "#ff6060"))
 	var/traffic = traffic_alert()

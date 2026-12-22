@@ -217,8 +217,10 @@ var/process/explosion/naval_explosions
 
 	// Up and over the deck.
 	naval_fuel(A)
-	var/rolled = naval_roll(A, A.takeoff_roll + 2)
-	naval_check(A.airborne() && rolled == A.takeoff_roll && naval_frames_in(A, 2, 12, 14, 22, 25) && A.aloft_on_surface(), "a deck roll lifts the plane into the sky over the stern")
+	// The stores she carries lengthen the roll.
+	var/needed = A.takeoff_distance()
+	var/rolled = naval_roll(A, needed + 2)
+	naval_check(A.airborne() && needed <= A.takeoff_roll + 1 && rolled == needed && naval_frames_in(A, 2, 12, 14, 21, 24) && A.aloft_on_surface(), "a deck roll lifts the plane into the sky over the stern ([rolled] tiles of [needed])")
 	var/turf/centre = A.footprint_centre()
 	// The bomb keeps some of her speed: stopped, it falls straight down.
 	A.currentspeed = 0

@@ -210,6 +210,12 @@
 /obj/structure/vehicleparts/frame/car/aircraft/wing/twin_tip/rack_room()
 	return AIRCRAFT_RACK_BIG_WING
 
+/obj/structure/vehicleparts/frame/car/aircraft/wing/big_nacelle/rack_room()
+	return AIRCRAFT_RACK_BIG_WING
+
+/obj/structure/vehicleparts/frame/car/aircraft/wing/big_tip/rack_room()
+	return AIRCRAFT_RACK_BIG_WING
+
 /// Returns the room the hung stores take on this frame.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/rack_used()
 	. = 0
@@ -228,12 +234,12 @@
 /obj/structure/vehicleparts/frame/car/aircraft/proc/bomb_bay_kit()
 	return locate(/obj/item/aircraft_bomb_bay) in src
 
-/// Returns TRUE when a bomb bay can go into this section. FALSE by default.
-/obj/structure/vehicleparts/frame/car/aircraft/proc/takes_bomb_bay()
-	return FALSE
+/obj/structure/vehicleparts/frame/car/aircraft
+	// TRUE when a bomb bay can go into this section's floor.
+	var/takes_bay = FALSE
 
-/obj/structure/vehicleparts/frame/car/aircraft/fuselage/center/takes_bomb_bay()
-	return TRUE
+/obj/structure/vehicleparts/frame/car/aircraft/fuselage/center
+	takes_bay = TRUE
 
 // A bay needs the floor of its tile: no seat, engine or tank over it.
 /// Returns what stands in the way of a bomb bay on this section, or null.
@@ -259,16 +265,16 @@
 			return S
 	return null
 
-// The kit and the sight fit from fitting_attackby (aircraft_arming.dm).
-/// Handles fitting a bomb bay kit or bombsight W to this section by H. Returns TRUE when handled.
+// The kit, the sight and the flaps (aircraft_aero.dm) fit from fitting_attackby (aircraft_arming.dm).
+/// Handles fitting a bomb bay kit, bombsight or flap kit W to this section by H. Returns TRUE when handled.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/bomb_fitting_attackby(obj/item/W, mob/living/human/H)
 	var/obj/structure/vehicleparts/axis/aircraft/A = axis
 	if (istype(W, /obj/item/aircraft_bomb_bay))
 		if (!istype(A))
 			to_chat(H, SPAN_WARNING("Fit it to a finished aircraft."))
 			return TRUE
-		if (!takes_bomb_bay())
-			to_chat(H, SPAN_WARNING("A bomb bay goes into the middle of the fuselage, behind the cockpit."))
+		if (!takes_bay)
+			to_chat(H, SPAN_WARNING("A bomb bay goes into the belly behind the cockpit: the middle of the fuselage, or any cabin section of a large plane."))
 			return TRUE
 		if (bomb_bay_kit())
 			to_chat(H, SPAN_WARNING("\The [src] already has a bomb bay."))
@@ -283,6 +289,13 @@
 			return TRUE
 		if (A.bombsight())
 			to_chat(H, SPAN_WARNING("She already has a bombsight."))
+			return TRUE
+	else if (istype(W, /obj/item/aircraft_flaps))
+		if (!istype(A) || !A.flies_on_wings())
+			to_chat(H, SPAN_WARNING("Fit it to a finished plane with wings."))
+			return TRUE
+		if (A.flap_kit())
+			to_chat(H, SPAN_WARNING("She already has flaps."))
 			return TRUE
 	else
 		return FALSE

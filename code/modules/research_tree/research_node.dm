@@ -1233,6 +1233,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/aircraft_bomb/fire" = "aviation_rocketry",
 		"/obj/item/weapon/aircraft_bomb/cluster" = "aviation_rocketry",
 		"/obj/item/aircraft_bomb_bay" = "aviation_rocketry",
+		"/obj/item/aircraft_flaps" = "aviation_rocketry",
 		"/obj/item/weapon/aircraft_bomb/guided" = "guided_weapons",
 		"/obj/item/airship_planks" = "lighter_than_air_flight",
 		"/obj/item/airship_planks/aluminium" = "powered_flight",

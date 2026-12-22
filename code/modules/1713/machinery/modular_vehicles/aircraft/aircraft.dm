@@ -17,7 +17,7 @@
 // lava or obstacles, or after a stall, it crash-lands.
 
 // AIRCRAFT_GROUND, AIRCRAFT_LOW and AIRCRAFT_CRUISE live in code/__defines/aircraft.dm.
-// Seconds without lift (engine off, too slow, stopped) before a stall crash.
+// Seconds without lift (too slow, stopped) before a stall (aircraft_aero.dm).
 #define AIRCRAFT_STALL_SECONDS 3
 // A second Descend within this time forces a crash landing off a runway.
 #define AIRCRAFT_FORCE_LANDING_WINDOW (5 SECONDS)
@@ -304,6 +304,7 @@ var/global/list/airborne_aircraft = list()
 	else
 		airborne_aircraft -= src
 		stall_seconds = 0
+		gliding = FALSE
 		edge_blocked = FALSE
 		// On the ground an ILS approach is over (aircraft_ils.dm).
 		ils_disconnect()
@@ -403,6 +404,9 @@ var/global/list/airborne_aircraft = list()
 	switch (flight_state)
 		if (AIRCRAFT_GROUND)
 			return arm_takeoff(user)
+	if (gliding)
+		to_chat(user, SPAN_WARNING("Without power she only sinks. Use the control column to trade height for speed."))
+		return FALSE
 	// Worn wings lower the ceiling (aircraft_maintenance.dm).
 	var/ceiling = aircraft_ceiling()
 	if (target_altitude >= ceiling)
@@ -580,9 +584,12 @@ var/global/list/airborne_aircraft = list()
 		stall_seconds++
 		if (stall_seconds == 1)
 			pilot_message(SPAN_DANGER("The aircraft is losing lift! Throttle up!"))
-		if (stall_seconds >= AIRCRAFT_STALL_SECONDS)
+		if (stall_seconds >= AIRCRAFT_STALL_SECONDS && !stall_drop())
 			flight_watching = FALSE
 			crash_land("a stall")
+			return
+		if (!airborne())
+			flight_watching = FALSE
 			return
 	else
 		stall_seconds = 0
@@ -681,7 +688,7 @@ var/global/list/airborne_aircraft = list()
 			stopmovementloop()
 			return FALSE
 		return ..()
-	if (air_crossing_asking || air_departure_hold?.active() || !check_engine() || currentspeed < stall_gear)
+	if (air_crossing_asking || air_departure_hold?.active() || !flight_power() || currentspeed < stall_gear)
 		return FALSE
 	var/m_dir = reverse ? OPPOSITE_DIR(dir) : dir
 	for (var/obj/structure/vehicleparts/frame/F in frames())
@@ -770,6 +777,7 @@ var/global/list/airborne_aircraft = list()
 			update_flight_visuals()
 			aloft_redraw()
 			bomb_train_step() // aircraft_bombs.dm
+			jump_step() // aircraft_troops.dm
 			update_bomb_sight()
 		return
 	if (currentspeed >= speeds && !reverse)

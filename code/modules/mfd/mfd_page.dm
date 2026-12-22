@@ -2813,6 +2813,9 @@ $('f_eng').innerHTML=tank>0?pct(share)+' %':'';
 h=bar('FUEL',share,num(fuel,fuel<100&&fuel%1?1:0)+' <small>/ '+fig(tank)+' units</small>',[[0.2,0]],0.2);
 h+='<div class="fts" style="margin-top:0"><div class="ft"><span class="k">ENDURANCE</span><b'+(en!==null&&en!==undefined&&en<60?' class="bad"':'')+'>'+(en===null||en===undefined?'<small>'+(up?'ENGINE OFF':'ON THE GROUND')+'</small>':clock(en))+'</b></div>';
 h+='<div class="ft r"><span class="k">ENGINE</span><b class="'+(d.engine?'ok':up?'bad':'dim')+'">'+(d.engine?'RUNNING':'OFF')+'</b></div></div>';
+if(d.aero){var ar=d.aero,wd=Number(ar.wind)||0;
+h+='<div class="fts"><div class="ft"><span class="k">GLIDES</span><b'+(ar.gliding?' class="bad"':'')+'>'+(ar.reach!==null&&ar.reach!==undefined?num(ar.reach)+' <small>tiles</small>':num(ar.glide)+' <small>tiles a level</small>')+'</b></div>';
+h+='<div class="ft r"><span class="k">'+(wd<0?'TAILWIND':'HEADWIND')+'</span><b>'+(wd?num(Math.abs(wd))+' <small>m/s</small>':'<small>NONE</small>')+'</b></div></div>';}
 $('f_fuel').innerHTML=h;
 // every warning
 var ws=d.warn||[];$('f_wn').innerHTML=ws.length?String(ws.length):'';
@@ -2822,6 +2825,8 @@ h=key('fk_throttle_up','THROTTLE UP','W','fly(\'throttle_up\')',p,'wide');
 h+=key('fk_left','TURN LEFT','A','fly(\'left\')',p)+key('fk_right','TURN RIGHT','D','fly(\'right\')',p);
 h+=key('fk_throttle_down','THROTTLE DOWN','S','fly(\'throttle_down\')',p,'wide');
 h+=key('fk_climb',up||heli?'CLIMB':'TAKEOFF','Q','fly(\'climb\')',p,!up&&st=='TAKEOFF'?'on':'')+key('fk_descend','DESCEND','E','fly(\'descend\')',p);
+var ae=d.aero;if(ae&&ae.flaps!==null&&ae.flaps!==undefined)h+=key('fk_flaps',ae.flaps?'FLAPS DOWN':'FLAPS UP','','fly(\'flaps\')',p,'wide'+(ae.flaps?' on':''));
+if(d.jump)h+=key('fk_jump',(d.jump[1]?'STOP JUMP':'JUMP')+' ('+num(d.jump[0])+')','','fly(\'jump\')',p,'wide'+(d.jump[1]?' on':''));
 $('f_ctl').innerHTML=h;$('f_who').innerHTML=p?'PILOT':'WATCHING';$('f_note').innerHTML=watching(d);
 $('f_help').innerHTML=p?'Keys work while this window has the focus. W S or up down: throttle. A D or left right: turn. Q E or PageUp PageDown: '+(up||heli?'climb':'takeoff')+' and descend.':'';
 }

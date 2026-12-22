@@ -139,7 +139,7 @@
 	var/weight = get_weight()
 	var/overload = engine_load_refusal(weight, power)
 	if (overload)
-		visible_message(SPAN_WARNING(overload))
+		engine_overload_message(overload)
 		return FALSE
 	if (engine.fueltank.reagents && engine.fueltank.reagents.total_volume <= 0)
 		engine.fueltank.reagents.total_volume = 0

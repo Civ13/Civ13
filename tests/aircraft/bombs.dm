@@ -72,7 +72,7 @@ var/aircraft_bomb_blasts = 0
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in A.frames())
 		if (istype(F, /obj/structure/vehicleparts/frame/car/aircraft/wing))
 			wings += F
-		else if (F.takes_bomb_bay())
+		else if (F.takes_bay)
 			belly = F
 	var/obj/seat = belly?.bomb_bay_blocked()
 	aircraft_check(wings.len == 2 && istype(seat, /obj/structure/bed/chair) && !aircraft_bomb_hang(belly, /obj/item/aircraft_bomb_bay, H), "bombs: the passenger seat is in the way of a bomb bay")

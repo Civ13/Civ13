@@ -161,6 +161,9 @@
 /obj/structure/vehicleparts/axis/aircraft/proc/update_altitude()
 	if (!airborne())
 		return
+	// Without power she sinks a level every few tiles (aircraft_aero.dm).
+	if (gliding && !glide_sink())
+		return
 	var/ground = ground_level()
 	altitude = next_altitude(ground)
 	if (flight_state == AIRCRAFT_LOW && altitude > AIRCRAFT_SURFACE_CEILING)

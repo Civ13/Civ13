@@ -1,7 +1,7 @@
 """Hand-placed 32px aircraft bomb sprites for icons/obj/aircraft_bombs.dmi: a
 light bomb, a heavy bomb, an incendiary bomb, a cluster bomb and a guided bomb
 (the standard bomb keeps its own sprite in grenade.dmi), a bomb bay kit, a
-bombsight, the shadow of a falling bomb, and the two markers the pilot sees on
+wing flap kit, a bombsight, the shadow of a falling bomb, and the two markers the pilot sees on
 the ground: where the next bomb lands and where a guided bomb steers.
 
 Every pixel is placed by this script from the fixed palette of
@@ -127,6 +127,25 @@ def bay_kit():
     return f.outline()
 
 
+def flaps():
+    """A pair of slotted flaps with their hinges and a coil of control cable."""
+    f = Frame()
+    for y in (6, 14):
+        f.shaded(3, y, 28, y + 5, (AL[0], AL[1], AL[3]))
+        f.h(y + 1, 4, 27, AL[0])
+        for x in (9, 15, 21):
+            f.v(x, y + 1, y + 5, AL[2])
+        for x in (6, 24):
+            f.box(x, y - 2, x + 2, y, G[2]); f.pts(G[4], (x + 1, y - 1))
+    f.h(11, 3, 28, RED)
+    f.h(19, 3, 28, RED)
+    for x0, x1, y in ((11, 20, 22), (9, 22, 23), (9, 22, 26), (11, 20, 27)):
+        f.h(y, x0, x1, G[3])
+    f.box(9, 24, 10, 25, G[3]); f.box(21, 24, 22, 25, G[3])
+    f.h(23, 11, 20, G[1])
+    return f.outline()
+
+
 def bombsight():
     """Telescope on a graduated quadrant with its setting drums."""
     f = Frame()
@@ -209,7 +228,7 @@ def mark():
 
 STATES = {name: [fn()] for name, fn in (
     ('light', light), ('heavy', heavy), ('fire', fire), ('cluster', cluster), ('guided', guided),
-    ('bay_kit', bay_kit), ('bombsight', bombsight), ('falling', falling), ('aim', aim), ('mark', mark))}
+    ('bay_kit', bay_kit), ('flaps', flaps), ('bombsight', bombsight), ('falling', falling), ('aim', aim), ('mark', mark))}
 
 
 def main():
