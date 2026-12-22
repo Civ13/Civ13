@@ -21,7 +21,7 @@ TROT_ORDER = {('hind', 'near'): 0, ('fore', 'far'): 0.04, ('hind', 'far'): 0.5, 
 
 
 def animal(cut, fore, hind, ground=32, **more):
-    """A plan, see above. The rest of what it can say:
+    """A plan, see above. fore is None for an animal on two legs. The rest of what it can say:
     ground   the row below the feet
     far      how far ahead the far side's legs stand
     rest     how far ahead of the standing foot the middle of a step is, for the fore and the hind leg
@@ -34,7 +34,7 @@ def animal(cut, fore, hind, ground=32, **more):
     shadow   the faint pixels are a shadow on the ground
     fast     'trot', or 'amble' for a quick walk; the others gallop
     give     how much of a step the shoulder and hip go along with
-    hock     1 for hind legs that bend forward at the knee, like an elephant's
+    hock     1 for hind legs that bend forward at the knee, like an elephant's or an ape's
     stride, lift, fold, dark   shares of the usual step, lift, folding of the foot, and light on the far legs
     """
     return dict(cut=cut, ground=ground, fore=fore, hind=hind, **more)
@@ -46,7 +46,7 @@ def beside(plan, dx):
         return plan
     moved = dict(plan)
     for end in ('fore', 'hind'):
-        moved[end] = tuple((p[0] + dx, p[1]) for p in plan[end][:3]) + plan[end][3:]
+        moved[end] = plan[end] and tuple((p[0] + dx, p[1]) for p in plan[end][:3]) + plan[end][3:]
     if 'keep' in plan:
         moved['keep'] = [(a + dx, b, c + dx, d) for a, b, c, d in plan['keep']]
     if 'fringe' in plan:
@@ -136,6 +136,66 @@ MAMMOTH = animal(
     ((37, 80), (42, 112), (42.5, 132), (9, 6, 5.8), (6.2, 8.4)),
     ground=142, far=-15, hock=1, fold=0.35, lift=0.7, stride=0.7, dark=0.75, fast='amble',
     keep=[(100, 100, 192, 142), (0, 100, 13, 109)], fringe=(48, 62, 15, 91, 7))
+PIG = animal(
+    26, ((19.6, 22), (19.7, 27.5), (20.2, 30), (2, 1.5, 1.4), (1.3, 1.7)),
+    ((6.5, 22), (4.9, 27.6), (5.8, 30), (2.8, 1.5, 1.4), (1, 2)), far=2.5, neck=(23, 23), keep=[(10, 26, 17, 26)])
+PIGLET = animal(
+    27, ((18.6, 24), (18.5, 28), (19.2, 30.2), (1.8, 1.3, 1.2), (1.1, 1)),
+    ((8, 24), (7, 28.3), (8.2, 30.3), (2.2, 1.3, 1.2), (1, 1.5)), far=2, keep=[(12, 27, 16, 27)])
+BOAR = animal(
+    26, ((18.3, 22), (17.3, 27.5), (18.3, 30.2), (2.2, 1.4, 1.2), (1.2, 1.3)),
+    ((4, 22), (2.9, 27.2), (4, 30.2), (2.5, 1.7, 1.3), (1, 1.6)), far=2.5)
+WILD_BOAR = animal(
+    25, ((19, 21), (18.8, 26), (19.5, 28.3), (2.4, 1.7, 1.5), (1.6, 1.6)),
+    ((7.5, 21), (7.2, 26), (7.7, 28.3), (2.6, 1.6, 1.5), (1.7, 1.7)), ground=30, far=2.5)
+BOAR_PIGLET = animal(
+    27, ((18, 24), (17, 28), (17.8, 30.3), (1.9, 1.2, 1.1), (1, 1.2)),
+    ((7, 24), (6.3, 28), (7, 30.3), (2, 1.4, 1.1), (1, 1)), far=2)
+SHEEP = dict(GOAT_RAM, cut=28)
+SHORN_SHEEP = dict(GOAT_RAM, cut=27)
+FOX = animal(
+    27, ((21.5, 23), (21.2, 28.3), (22.6, 30.3), (2.2, 1.3, 1.3), (1, 1.8)),
+    ((9.5, 23), (8.3, 28.8), (8.7, 30.3), (2.7, 1.6, 1.4), (1, 1.9)), far=2.5, tail=(4, 25, 8), neck=(24, 20))
+BEAGLE = animal(
+    29, ((16.7, 25), (16.7, 28.8), (16.9, 30.3), (2, 1.1, 1.1), (1, 2.1)),
+    ((6.8, 26), (5.6, 28.8), (5, 30.3), (1.8, 1.2, 1.1), (1, 2)), far=3, stride=0.75, lift=0.8, fold=0.6)
+CORGI = animal(
+    30, ((17.7, 27), (17.6, 29.4), (17.6, 30.4), (1.5, 1, 1), (0.7, 2.4)),
+    ((5, 27), (4.9, 29.4), (4.9, 30.4), (1.5, 1, 1), (0.9, 2.1)), far=3, lift=0.8, fold=0.5)
+PUG = animal(
+    28, ((16, 25), (16, 29), (16, 30.4), (1.6, 1.3, 1.1), (1.1, 1.9)),
+    ((8, 25), (7.4, 29), (7.2, 30.4), (2.2, 1.4, 1.1), (1.2, 1.8)), far=3)
+CAT = animal(
+    27, ((18.8, 24), (18.9, 28.5), (19.8, 30.3), (2, 1.3, 1.2), (1.2, 1.7)),
+    ((8.6, 24), (8.8, 28.5), (9.7, 30.3), (2.4, 1.3, 1.2), (1.2, 1.7)), far=2)
+KITTEN = animal(
+    28, ((19, 25), (19.2, 28.8), (19.9, 30.4), (1.7, 1.1, 1.1), (1, 1.6)),
+    ((10.5, 25), (10.2, 28.8), (10.9, 30.4), (1.9, 1.1, 1.1), (1, 1.6)), far=2)
+RACCOON = animal(
+    27, ((19.6, 24), (20, 28.5), (21.2, 30.3), (2, 1.4, 1.2), (1, 1.3)),
+    ((11.6, 24), (12, 28.5), (13, 30.3), (2.3, 1.5, 1.2), (1.2, 1.5)), far=2)
+SLOTH = animal(
+    47, ((46, 38), (47.5, 50), (49.5, 58.5), (4.8, 5, 4.2), (11.5, 4.2)),
+    ((23, 36), (27, 48), (25.5, 59), (9, 6, 4), (4.5, 11)),
+    ground=64, far=6, hock=1, stride=0.75, lift=0.6, fold=0.12, dark=0.75, fast='amble',
+    keep=[(0, 47, 14, 64), (0, 47, 17, 54), (34, 47, 39, 52)])
+ALLIGATOR = animal(
+    28, ((41, 24), (40.8, 28.3), (41.9, 30.2), (2.4, 1.9, 1.5), (1.3, 3)),
+    ((30, 24), (30, 28.3), (31, 30.2), (2.8, 2, 1.6), (1.4, 3.6)), far=2.5, stride=1.3, fast='trot',
+    keep=[(0, 28, 24, 32), (33, 28, 35, 28)])
+DIMETRODON = animal(
+    30, ((39.5, 26), (39.2, 28.8), (39.3, 30), (2.8, 2.4, 2), (2.1, 3.4)),
+    ((26.5, 26), (26, 28.8), (26.3, 30), (2.8, 2.4, 2), (1.8, 3.4)), far=3, stride=1.4, fast='trot')
+GORILLA = animal(
+    54, ((17, 44), (17, 53), (19, 60.3), (3.6, 3.2, 2.6), (2, 2.6)),
+    ((7.5, 48), (9, 54), (6.8, 60.5), (4.4, 4.4, 2.9), (2.4, 3.2)),
+    ground=64, far=4, hock=1, fold=0.4, stride=0.6, lift=0.8, trim=3, fast='trot')
+APE = animal(
+    52, None, ((15.5, 49), (16, 57), (15.2, 61.5), (3.2, 2.7, 2.3), (2.4, 3.8)), ground=64, far=0, hock=1, fold=0.6)
+
+COMPSOGNATHUS = animal(
+    29, None, ((16.4, 27), (16.4, 29.4), (16.4, 30.6), (1, 0.6, 0.5), (0.5, 1.6)), far=1,
+    keep=[(8, 29, 14, 31), (20, 29, 21, 29)])
 
 
 def two_legged(under, part, legs, ground, **more):
@@ -283,6 +343,7 @@ def side_view(cell, plan, run, frames):
     """The frames heading east."""
     cut = plan['cut']
     run = run and plan.get('fast', 'gallop')
+    ends = [end for end in ('fore', 'hind') if plan[end]]
     order = {'gallop': RUN_ORDER, 'trot': TROT_ORDER}.get(run, WALK_ORDER)
     keys = dict(fore=WALK_FORE, hind=WALK_HIND) if order is WALK_ORDER else dict(fore=RUN_FORE, hind=RUN_HIND)
     shade = {p: c for p, c in cell.items() if c[3] < SOLID and plan.get('shadow')}
@@ -310,14 +371,14 @@ def side_view(cell, plan, run, frames):
     for i in range(frames):
         t = i / frames
         frame = dict(shade)
-        for end in ('fore', 'hind'):
+        for end in ends:
             frame.update(leg(cell, plan, end, 'far', t - order[end, 'far'], keys[end]))
         for (x, y), c in tail.items():
             sway = sin(2 * pi * (t - (y - ty) / long * 0.45)) * (y - ty) / long * 1.2
             frame[x + round(sway), y] = c
         nod = sin(2 * pi * (t * (1 if run == 'gallop' else 2) + 0.1)) > 0.2
         near = {}
-        for end in ('hind', 'fore'):
+        for end in reversed(ends):
             near.update(leg(cell, plan, end, 'near', t - order[end, 'near'], keys[end]))
         nx, ny = plan.get('neck', (999, 0))
         frame.update({(x, y + (1 if nod and x >= nx and y < ny else 0)): c for (x, y), c in trunk.items()})
