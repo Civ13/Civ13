@@ -51,6 +51,9 @@ SUITES = {
     'voyage_islands': {'files': ('tests/voyage_islands/test_source.py',),
         'paths': ('tests/voyage_islands/', 'code/game/objects/map_metadata/voyage.dm',
                   'code/game/objects/map_metadata/voyage_islands.dm', 'maps/zones/voyage/')},
+    'voyage_hulls': {'files': ('tests/voyage_hulls/test_source.py',),
+        'paths': ('tests/voyage_hulls/', 'tests/sprites/create_voyage_hulls.py', 'icons/obj/vehicles/voyage_hulls.dmi',
+                  'code/game/objects/map_metadata/voyage_hull.dm', 'maps/special/voyage.dmm', 'maps/zones/voyage/')},
     'voyage_navigation': {'files': ('tests/voyage_navigation/test_source.py',),
         'paths': ('tests/voyage_navigation/', 'code/game/objects/map_metadata/voyage.dm')},
     'voyage_storm': {'files': ('tests/voyage_storm/test_source.py',), 'paths': ('tests/voyage_storm/', 'code/modules/naval/voyage_provisions.dm')},
@@ -547,14 +550,14 @@ SUITES = {
         'shared_paths': tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
-            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'badge_names', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events'))},
+            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'badge_names', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events', 'space_traffic'))},
     'fixture_compiler_output': {'files': ('tests/fixture_compiler_output/test_compiler_output.py',
                                           'tests/fixture_compiler_output/test_linux_probe.py'),
         'paths': ('tests/fixture_compiler_output/', 'scripts/fixture_compiler_output.py'),
         'shared_paths': ('scripts/fixture_global_initialization.py', 'tests/ecology_spawning/run_linux.py') + tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
-            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'badge_names', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events'))},
+            'vending_load', 'lazy_refs', 'repositories', 'antagonists', 'crew_round', 'open_space', 'compartments', 'hull_construction', 'airlocks', 'access', 'badge_names', 'thorium_reactor', 'station_cargo', 'station_science', 'crew_comms', 'station_security', 'station_traitor', 'station_operatives', 'station_wizard', 'station_shift', 'cable_reload', 'station_events', 'space_traffic'))},
     # Offline mocked runner contracts; the native irrigation workflow remains opt-in.
     'irrigation_ci_runner': {'files': ('tests/irrigation_persistence/test_ci_runner.py',),
         'paths': ('tests/irrigation_persistence/', 'tests/trench_save/', 'code/world.dm',

@@ -87,7 +87,7 @@ var/global/list/core_http_abandoned = null
 // ---------------------------------------------------------------- storeys (code/modules/multiz/loft_storeys.dm)
 
 /datum/core_hooks/civ13/storeys_in_use()
-	return length(loft_pieces) || aloft_any()
+	return length(loft_pieces) || storey_things_laid || aloft_any()
 
 /datum/core_hooks/civ13/storey_of(atom/movable/A)
 	return civ_storey_of(A)
