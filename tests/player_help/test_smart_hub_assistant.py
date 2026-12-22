@@ -120,9 +120,11 @@ class SmartHubAssistantTests(unittest.TestCase):
         for blocked in ('/obj/structure/life_support', '/obj/structure/simple_door', '/obj/structure/habitat_core',
                         '/obj/structure/orbit_thruster', '/obj/structure/docking_port'):
             self.assertIn('istype(S, %s)' % blocked, source)
-        help_source = (ROOT / 'code/game/mob/player_help.dm').read_text(encoding='utf-8')
-        poll = help_source.split('/datum/player_help_service/proc/poll()', 1)[1]
-        self.assertIn('if (entry["assistant"])', poll.split('var/client/C = entry["client"]', 1)[0])
+        # The hub reads its own answer: the queue only frees a slot nobody came back for.
+        self.assertIn('var/list/entry = list("external" = TRUE)', source)
+        core = (ROOT / 'core/core/modules/help/player_help.dm').read_text(encoding='utf-8')
+        poll = core.split('/datum/player_help/proc/poll()', 1)[1]
+        self.assertIn('if (entry["external"]', poll.split('still_there(asker, entry)', 1)[0])
 
 
 if __name__ == '__main__':

@@ -1,5 +1,5 @@
     // Actual service procedures with only client/output boundaries adapted to mobs.
-    var/datum/player_help_service/probe_backend/D = new
+    var/datum/player_help/civ13/probe_backend/D = new
     D.root = "spool/"
     D.conversation_supported = TRUE
     var/mob/probe_client/alice = new
@@ -164,7 +164,7 @@
         history_bytes += length(pair["question"]) + length(pair["answer"])
     check(history_bytes <= 4096, "retained history respects total UTF-8 byte budget")
     check(D.request_size(list("x" = "中😀\n")) >= 28, "serialized budget counts escaped Unicode and controls")
-    alice.player_help_touched = D.limit_time() - 9000
+    alice.player_help_touched = world.time - 9000
     D.expire_conversations()
     check(!alice.player_help_turns.len && !alice.player_help_acknowledged, "idle expiry erases context")
     D.remember(alice, "Private", "Session only")
@@ -180,7 +180,7 @@
     var/list/legacy = D.read_json("spool/1.request.json", 16384)
     check(!("conversation" in legacy), "old worker standalone request omits new fields")
     D.clear_slot(1)
-    check(D.persistence_runtime_var("conversation_clients") && D.persistence_runtime_var("pending"), "transcripts and pending questions excluded from datum saves")
+    check(!issaved(D.conversation_clients) && !issaved(D.pending) && !issaved(D.account_salt), "transcripts and pending questions excluded from datum saves")
     // The answer window's own question box submits through the real action handler.
     D.accounts = list()
     D.global_times = list()

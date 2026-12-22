@@ -40,6 +40,15 @@ PRELUDE = '''
 #define GAME_STATE_PLAYING 3
 #define GAME_STATE_FINISHED 4
 #define PROCESS_PRIORITY_LOW 1
+#define SS_NO_INIT 1
+#define SS_BACKGROUND 2
+#define LAZYINITLIST(L) if (!L) { L = list() }
+/datum/subsystem
+    var/name
+    var/wait
+    var/priority
+    var/flags
+    proc/fire(resumed)
 #define AREA_OUTSIDE 1
 #define WEATHER_NONE 1
 #define ORGAN_BROKEN 32
@@ -60,8 +69,6 @@ PRELUDE = '''
 var/season = "WINTER"
 var/time_of_day = "Night"
 var/list/probe_clients = list()
-/datum/proc/persistence_runtime_var(key)
-    return FALSE
 /datum/probe_chat
     var/is_ready = TRUE
     var/mob/probe_client/client
@@ -76,8 +83,6 @@ var/list/probe_clients = list()
 var/datum/probe_activity/player_activity = new
 /mob/probe_help
     parent_type = /mob/probe_client
-/proc/IsGuestKey(key)
-    return findtext(key, "guest") == 1
 /area
     var/location = AREA_OUTSIDE
     var/weather = WEATHER_WET
@@ -87,24 +92,41 @@ var/datum/probe_activity/player_activity = new
     var/datum/job/original_job
     var/original_job_title = "Sailor"
     var/sleeping = 0
-/datum/player_help_service/probe_limits
-    var/clock = 1000
-    limit_time()
-        return clock
-/datum/player_help_service/probe_backend
+// The core reads world.time, so "later" is every past question made that much older.
+/datum/player_help/civ13/probe_limits
+    proc/age(deciseconds)
+        for (var/account in accounts)
+            var/list/times = accounts[account]
+            for (var/i in 1 to times.len)
+                times[i] -= deciseconds
+        for (var/i in 1 to length(global_times))
+            global_times[i] -= deciseconds
+/datum/player_help/civ13/probe_backend
     var/online = TRUE
     var/fail_write = FALSE
     var/write_calls = 0
     var/probe_account
+    pending = list()
+    accounts = list()
+    global_times = list()
     available()
         return online
-    account_key(C)
+    heartbeat_fresh()
+        return online
+    account_key(key)
         return probe_account || ..()
-    write_request(slot, list/request)
+    send(slot, account, list/request, list/entry)
         write_calls++
         if (fail_write)
-            return FALSE
+            clear_slot(slot)
+            return null
         return ..()
+    // One question for a named account, as if that account's client had asked.
+    proc/enqueue(account, question, mob/probe_client/C, list/target_pair)
+        var/kept = probe_account
+        probe_account = account
+        . = send_question(C, question, target_pair)
+        probe_account = kept
 /proc/get_area(mob/M)
     return M.loc
 // player_help_surroundings.dm needs a real map; tests/room_descriptions runs it.
@@ -185,16 +207,6 @@ var/datum/probe_map/map = new
     var/age = "5000 B.C."
     var/ordinal_age = 0
     var/civilizations = TRUE
-var/datum/probe_processes/processes = new
-/datum/probe_processes
-    var/process/player_help/player_help
-/process
-    var/name
-    var/schedule_interval
-    var/list/fires_at_gamestates
-    var/priority
-    proc/setup()
-    proc/fire()
 '''
 PROBE = '''
 /proc/check(condition, label)
@@ -208,35 +220,37 @@ var/failures = 0
     world.OpenPort(59474)
     check(!world.port, "fixture refuses reopening")
     world.log << "BEGIN"
-    var/datum/player_help_service/H = player_help_service
+    player_help_type = /datum/player_help/civ13
+    var/datum/player_help/civ13/H = player_help()
+    check(H.root == "SQL/player-help/", "the bridge's spool folder")
     H.root = "spool/"
     var/mob/probe_help/asker = new
     probe_clients += asker
     asker.ask_player_help()
-    check(asker.probe_windows == 1 && asker.player_help_action_token && !H.accounts.len, "window opens while the helper is unavailable and spends no allowance")
+    check(asker.probe_windows == 1 && asker.player_help_action_token && !length(H.accounts), "window opens while the helper is unavailable and spends no allowance")
     check(findtext(asker.probe_window, "What do you need help with?") && findtext(asker.probe_window, "not answering right now"), "empty window explains itself and says the helper is not answering")
     check(findtext(asker.probe_window, "name='token' value='[asker.player_help_action_token]'") && findtext(asker.probe_window, "Do not enter personal information"), "window carries its action token and the data notice")
     H.handle_action(asker, list("action" = "ask", "token" = asker.player_help_action_token, "question" = "How do I play?"))
-    check(asker.probe_windows == 2 && !H.pending.len && !H.accounts.len && !asker.player_help_pending, "question to an unavailable helper spends no allowance")
+    check(asker.probe_windows == 2 && !length(H.pending) && !length(H.accounts) && !asker.player_help_pending, "question to an unavailable helper spends no allowance")
     check(findtext(asker.probe_window, "unavailable right now") && findtext(asker.probe_window, "value=\\"How do I play?\\""), "unavailable refusal is shown in the window with the question kept")
-    var/datum/player_help_service/probe_limits/L = new
+    var/datum/player_help/civ13/probe_limits/L = new
     var/account = md5("same authenticated account across reconnect")
     check(L.reserve(account) == 1, "first account admission")
     check(findtext(L.reserve(account), "pending"), "one outstanding across reconnect")
     L.clear_slot(1)
     check(findtext(L.reserve(account), "wait"), "rapid repeats retain account cooldown")
-    L.clock += 50
+    L.age(50)
     check(findtext(L.reserve(account), "wait"), "cooldown still running after five seconds")
-    L.clock += 100
+    L.age(100)
     check(L.reserve(account) == 1, "cooldown expiry")
     L.clear_slot(1)
     for(var/i=3,i<=5,i++)
-        L.clock += 150
+        L.age(150)
         check(L.reserve(account) == 1, "burst admission [i] of 5")
         L.clear_slot(1)
-    L.clock += 150
+    L.age(150)
     check(findtext(L.reserve(account), "wait"), "burst quota after cooldown")
-    L.clock += 600
+    L.age(600)
     check(L.reserve(account) == 1, "burst expiry")
     L.clear_slot(1)
     L.accounts = list()
@@ -245,7 +259,7 @@ var/failures = 0
     for(var/i=1,i<=2,i++)
         check(L.reserve(account) == 1, "window setup admission")
         L.clear_slot(1)
-        L.clock += 300
+        L.age(300)
     check(findtext(L.reserve(account), "wait"), "long window quota")
     L.accounts = list()
     L.global_times = list()
@@ -260,7 +274,7 @@ var/failures = 0
     check(L.reserve(md5("bounded one")) == 1, "state capacity setup")
     L.clear_slot(1)
     check(findtext(L.reserve(md5("bounded two")), "busy") && L.accounts.len == 1, "bounded account state rejects without evicting cooldown")
-    L.clock += 6000
+    L.age(6000)
     check(L.reserve(md5("bounded two")) == 1, "expired account state reclaimed")
     L.clear_slot(1)
     L.accounts = list()
@@ -270,19 +284,20 @@ var/failures = 0
         check(L.reserve(md5("queue [i]")) == i, "bounded queue admission")
     check(findtext(L.reserve(md5("queue overflow")), "busy"), "global queue saturation")
     // Disconnected recipients still reserve their accounts until completion/timeout.
+    H.pending = list()
     H.pending["1"] = list("id"="disconnected", "account"=account, "deadline"=world.time + 100)
     H.poll()
-    check(H.pending.len == 1, "disconnect does not release pending account")
+    check(length(H.pending) == 1, "disconnect does not release pending account")
     if (H.pending["1"])
         H.pending["1"]["deadline"] = 0
     H.poll()
-    check(!H.pending.len, "timeout releases disconnected request")
-    var/datum/player_help_service/probe_backend/B = new
+    check(!length(H.pending), "timeout releases disconnected request")
+    var/datum/player_help/civ13/probe_backend/B = new
     B.root = "spool/"
     B.online = FALSE
     check(findtext(B.enqueue(account, "Question", null), "unavailable") && !B.accounts.len, "unavailable submission spends no allowance")
     B.online = TRUE
-    player_help_service = B
+    player_help_instance = B
     B.probe_account = md5("injected authenticated client")
     asker.ask_player_help()
     B.handle_action(asker, list("action" = "ask", "token" = asker.player_help_action_token, "question" = "How do I play?"))
@@ -305,7 +320,7 @@ var/failures = 0
     B.clear_slot(1)
     B.accounts = list()
     B.global_times = list()
-    player_help_service = H
+    player_help_instance = H
     var/long_question = ""
     for(var/i=1,i<=501,i++)
         long_question += "x"
@@ -396,7 +411,7 @@ var/failures = 0
     var/plain_rendered = H.answer_markup("**literal** <script>x</script>", "plain-v1")
     check(findtext(plain_rendered, "**literal** &lt;script&gt;x&lt;/script&gt;"), "plain is escaped verbatim")
     check(!findtext(plain_rendered, "<b>literal</b>"), "plain is not reparsed")
-    check(findtext(H.answer_markup(null, "plain-v1"), "usable response"), "plain rejects null")
+    check(findtext(H.answer_markup(null, "plain-v1"), "could not be shown"), "plain rejects null")
     var/list/render_cases = json_decode(file2text("render-cases.json"))
     var/list/render_results = list()
     for (var/list/render_case in render_cases)
@@ -410,8 +425,8 @@ var/failures = 0
     var/oversized_answer = ""
     for (var/i = 1, i <= 4001, i++)
         oversized_answer += "x"
-    check(findtext(H.answer_markup(oversized_answer), "usable response"), "renderer enforces answer bound")
-    check(findtext(H.answer_markup(oversized_answer, "plain-v1"), "usable response"), "plain enforces answer bound")
+    check(findtext(H.answer_markup(oversized_answer), "could not be shown"), "renderer enforces answer bound")
+    check(findtext(H.answer_markup(oversized_answer, "plain-v1"), "could not be shown"), "plain enforces answer bound")
     text2file(json_encode(list("id"="old", "status"="ok", "answer"="old answer")), "spool/1.response.json")
     check(isnull(H.matching_response(1, "new")), "wrong response identity rejected")
     check(islist(H.matching_response(1, "old")), "matching response accepted")
@@ -422,7 +437,7 @@ var/failures = 0
         text2file("1-2-3", "spool/[i].ready")
         text2file("answer", "spool/[i].response.json")
     H.poll()
-    check(!H.pending.len, "disconnected clients release all slots")
+    check(!length(H.pending), "disconnected clients release all slots")
     for(var/i=1,i<=8,i++)
         check(!fexists("spool/[i].ready") && !fexists("spool/[i].request.json") && !fexists("spool/[i].response.json"), "spool cleanup")
     world.log << "RESULT: [failures]"
@@ -455,8 +470,10 @@ def main():
         temp = Path(directory)
         (temp / 'spool').mkdir()
         production = (ROOT / 'code/game/mob/player_help.dm').read_text(encoding='utf-8')
-        # The shared core's answer renderer and text helpers.
-        core = '\n'.join((ROOT / 'core/core/datums' / name).read_text(encoding='utf-8') for name in ('markdown.dm', 'text.dm'))
+        # The shared core's queue, answer renderer and text helpers.
+        core = '\n'.join((ROOT / 'core/core' / name).read_text(encoding='utf-8')
+                         for name in ('datums/markdown.dm', 'datums/text.dm', 'modules/help/player_help.dm'))
+        core += source_proc('core/core/modules/discord/discord_link.dm', '/proc/is_guest_account(')
         (temp / 'render-cases.json').write_bytes((ROOT / 'tests/player_help/render-cases.json').read_bytes())
         if production.count('/client/verb/ask_player_help()') != 1 or '/mob/verb/ask_player_help()' in production:
             raise SystemExit('Help must have one client-owned verb, matching Adminhelp ownership')
@@ -466,21 +483,21 @@ def main():
         production = production.replace(' in clients)', ' in probe_clients)')
         production = production.replace('H.client', 'H.probe_client')
         if args.negative_control == 'conversation-generation':
-            production = production.replace(' || C.player_help_generation != entry["generation"]', '')
+            production = production.replace('C.player_help_generation == entry["generation"] && ', '')
         elif args.negative_control == 'conversation-action':
             production = production.replace('token == C.player_help_action_token', 'TRUE')
         elif args.negative_control == 'rate-limit':
-            production = production.replace('if (retry)', 'if (FALSE && retry)')
+            core = core.replace('if (retry)', 'if (FALSE && retry)')
         elif args.negative_control == 'window-first':
             target = '\texpire_conversations()\n\tbind_body(C, C.mob)\n\tshow_window(C)'
             if production.count(target) != 1:
                 raise SystemExit('Window control target changed')
             production = production.replace(target, '\tif (!available())\n\t\treturn\n' + target)
         elif args.negative_control == 'disconnect':
-            condition = 'if (C && (!(C in probe_clients) || C.player_help_generation != entry["generation"] || C.mob != entry["body"]))'
-            if production.count(condition) != 1:
+            condition = '\t\tif (!still_there(asker, entry))\n\t\t\tasker = null\n'
+            if core.count(condition) != 1:
                 raise SystemExit('Disconnect control target changed')
-            production = production.replace(condition, 'if (!C)\n\t\t\tclear_slot(i)\n\t\t\tcontinue\n\t\t' + condition)
+            core = core.replace(condition, '\t\tif (!still_there(asker, entry))\n\t\t\tclear_slot(i)\n\t\t\tcontinue\n')
         production = production.replace('inspected++', 'inspected++; probe_inspections++')
         if args.negative_control == 'inventory-budget':
             production = production.replace('queue.len >= 64 || inspected + children_inspected >= 64', 'queue.len >= 64 || children_inspected + children_inspected >= 64')
@@ -492,9 +509,9 @@ def main():
                 raise SystemExit('Escaping control target changed')
             core = core.replace(target, '/datum/markdown/proc/escape(value)\n\treturn value')
         elif args.negative_control == 'heartbeat':
-            production = production.replace('return heartbeat_confirmed && world.time - heartbeat_time < 100', 'return TRUE')
+            core = core.replace('return root && heartbeat_confirmed && world.time - heartbeat_time < 100 ? TRUE : FALSE', 'return TRUE')
         elif args.negative_control == 'identity':
-            production = production.replace('islist(response) && response["id"] == id', 'islist(response)')
+            core = core.replace('islist(response) && response["id"] == id ?', 'islist(response) ?')
         (temp / 'production.dm').write_text(core + '\n' + production, encoding='utf-8')
         conversation_probe = (ROOT / 'tests/player_help/conversation_probe.dm').read_text(encoding='utf-8')
         injury_probe = (ROOT / 'tests/player_help/injury_probe.dm').read_text(encoding='utf-8')
@@ -504,7 +521,7 @@ def main():
             (temp / 'prepared.json').write_text(json.dumps({
                 'control': args.negative_control,
                 'production_sha256': hashlib.sha256((ROOT / 'code/game/mob/player_help.dm').read_bytes()).hexdigest(),
-                'core_sha256': hashlib.sha256((ROOT / 'core/core/datums/markdown.dm').read_bytes()).hexdigest(),
+                'core_sha256': hashlib.sha256(core.encode()).hexdigest(),
                 'files': {name: hashlib.sha256((temp / name).read_bytes()).hexdigest()
                           for name in ('production.dm', 'probe.dme', 'render-cases.json')},
                 'no_processes_launched': True,

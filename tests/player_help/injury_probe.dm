@@ -44,12 +44,12 @@
         D.record_observed_injury(injury_client, injury_first, "self_weapon_hit")
     check(injury_client.player_help_injuries.len == 6, "injury observations are capped")
     var/list/injury_old = injury_client.player_help_injuries[1]
-    injury_old["time"] = D.limit_time() - 6000
+    injury_old["time"] = world.time - 6000
     check(D.injury_context(injury_client, injury_first).len == 5, "old injury expires")
     D.remember(injury_client, "Old body question", "Old body answer")
-    injury_client.player_help_touched = D.limit_time() - 30
+    injury_client.player_help_touched = world.time - 30
     D.record_observed_injury(injury_client, injury_first, "self_weapon_hit")
-    check(injury_client.player_help_touched == D.limit_time() - 30, "injury does not extend conversation idle lifetime")
+    check(injury_client.player_help_touched == world.time - 30, "injury does not extend conversation idle lifetime")
     D.accounts = list()
     D.global_times = list()
     D.conversation_supported = TRUE
