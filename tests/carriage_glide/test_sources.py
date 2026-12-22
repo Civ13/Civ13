@@ -287,7 +287,7 @@ class Sources(unittest.TestCase):
         s = s.replace(load_guard, '')
         s = s.replace('\tif (persistence_saved_atom_construction)\n\t\treturn\n\tqdel(fueltank)\n', '\tqdel(fueltank)\n')
         s = s.replace('\t\tif (!persistence_saved_atom_construction)\n\t\t\tSET_LAZY_ON(dwheel, origin, src)\n', '\t\tSET_LAZY_ON(dwheel, origin, src)\n')
-        s, rating = re.subn(r'\n// The constructor leaves the controls alone.*?(?=\n////////MOVEMENT)', '', s, count=1, flags=re.S)
+        s, rating = re.subn(r'\n// The constructor leaves the controls alone.*?(?=////////MOVEMENT)', '', s, count=1, flags=re.S)
         s, restored = re.subn(r'/obj/structure/vehicle/[\w/]+/persistence_restore_finished\(\)\n\t\.\.\(\)\n\trestore_engine_rating\(\d+\)\n\n', '', s)
         self.assertEqual((rating, restored), (1, 3))
         s = s.replace('\tif(engine && fueltank?.reagents)\n', '\tif(engine && fueltank)\n')
