@@ -12069,7 +12069,6 @@
 "/obj/structure/concert/light:tint": ["colour, share", "Returns a colour at this share of its brightness."],
 "/obj/structure/concert/light_desk:cue": ["new_look, new_beat", "Gives every light the look and the beat. Returns how many there were."],
 "/obj/structure/concert/light_desk:lights": ["", "Returns the stage lights this desk runs, on every storey."],
-"/obj/structure/concert:over_the_edge": ["", "Returns whether this hangs out over the edge of the floor it was set up from."],
 "/obj/structure/container_crane:crane_powered": ["", "Returns TRUE when the crane can draw the power it needs."],
 "/obj/structure/container_crane:hoist": ["obj/structure/closet/crate/C", "Hoists crate C onto the spreader. Returns an error message on failure."],
 "/obj/structure/container_crane:set_down": ["turf/T", "Sets the held container down on turf T. Returns an error message on failure."],

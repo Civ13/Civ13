@@ -98,12 +98,9 @@
 	tilt_icon = 'icons/obj/concert_tilt.dmi'
 	tilt_foot = 40
 
-/// Returns whether this hangs out over the edge of the floor it was set up from.
-/obj/structure/concert/proc/over_the_edge()
-	return pixel_x || pixel_y
-
+// Truss and lamps are moved out over the edge of the floor they were hung from.
 /obj/structure/concert/seen_from_below()
-	return over_the_edge() && !storey_view_top(get_turf(src), storey_fitting - 1)
+	return (pixel_x || pixel_y) && !storey_view_top(get_turf(src), storey_fitting - 1)
 
 // Gear on a map comes with the look of its storey.
 /obj/structure/concert/initialize()
@@ -747,9 +744,6 @@
 	tilt_state = "led_strip"
 	plane = CONCERT_LIGHT_PLANE
 	lit_range = 0
-
-/obj/structure/concert/light/panel/strip/over_the_edge()
-	return TRUE
 
 /obj/structure/concert/light/strobe
 	name = "strobe light"
