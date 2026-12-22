@@ -19,9 +19,11 @@ Steps, in order, each recorded in <root>/.deploy/status.json:
 2. `git pull --ff-only` in the source checkout (refused when it has diverged);
 3. when scripts/ changed between the old and new HEAD and a host unit is named,
    `systemctl restart <unit>` (through `sudo -n` when not root) and wait until active;
-4. `shard_group.py restart --region=<id>` for every region except GATEWAY ones, with the
+4. `git submodule update --init` in the source checkout when it has submodules; the
+   regions copy them from there, and a failed download stops the deploy before any restart;
+5. `shard_group.py restart --region=<id>` for every region except GATEWAY ones, with the
    freshly pulled script (each restart stops, fetches, recompiles if behind and starts);
-5. wait for every accepted restart to report done or failed.
+6. wait for every accepted restart to report done or failed.
 
 Never asks for input, never takes a shell string, never touches the gateway.
 """
@@ -41,6 +43,7 @@ HEX40 = re.compile(r'^[0-9a-f]{40}$')
 HOST_ACTIVE_SECONDS = 90
 RESTART_WAIT_SECONDS = 3 * 3600  # a restart compiles; the group takes compile turns
 POLL_SECONDS = 15
+SUBMODULE_ATTEMPTS = 3
 
 
 class Refused(Exception):
@@ -218,7 +221,8 @@ class Deploy:
 
     def pull(self):
         self.record(phase='checking the source checkout')
-        if self.git_text(['status', '--porcelain', '--untracked-files=no']):
+        # A submodule left at an older commit is not an edit: fill_submodules moves it.
+        if self.git_text(['status', '--porcelain', '--untracked-files=no', '--ignore-submodules=all']):
             raise Refused('the source checkout has local changes; commit or discard them first')
         before = self.git_text(['rev-parse', 'HEAD'])
         self.record(phase='pulling', before=before)
@@ -236,6 +240,18 @@ class Deploy:
             changed = code == 1
         self.record(phase='pulled', after=after, scripts_changed=changed)
         return changed
+
+    def fill_submodules(self):
+        if not (self.source / '.gitmodules').is_file():
+            return
+        self.record(phase='updating the submodules')
+        for attempt in range(SUBMODULE_ATTEMPTS):
+            if attempt:
+                self.sleep(POLL_SECONDS)
+            code, out = self.run([self.git, '-C', str(self.source), 'submodule', 'update', '--init', '--recursive'], 600)
+            if code == 0:
+                return
+        raise Refused('git submodule update failed, so no region was restarted: %s' % out.strip()[-300:])
 
     def restart_host(self):
         self.record(phase='restarting the host service', host_unit=self.host_unit)
@@ -327,6 +343,7 @@ class Deploy:
             changed = self.pull()
             if changed and self.host_unit:
                 self.restart_host()
+            self.fill_submodules()
             regions = self.wait_for_regions(self.restart_regions())
             bad = sorted(name for name, entry in regions.items() if entry['phase'] != 'done')
             if bad:

@@ -161,6 +161,8 @@
 /datum/agent_character/disconnect/away/proc/workshop_usable(obj/structure/car_workshop/W)
 	if (istype(W, /obj/structure/slipway))
 		return slipway_usable(W) // faction_away_ships.dm
+	if (istype(W, /obj/structure/car_workshop/airship_yard))
+		return airship_yard_usable(W) // faction_away_airships.dm
 	var/mob/living/human/H = body
 	if (QDELETED(W) || W.busy || storey_of(W) || !W.piece_projects || !(length(W.sheet_axes()) || W.sub_sheets()) || W.project || !W.allowed(H) || !site_open(W) || !length(workshop_stands(W)))
 		return FALSE
@@ -297,6 +299,8 @@
 /datum/agent_character/disconnect/away/proc/workshop_step(obj/structure/car_workshop/W)
 	if (istype(W, /obj/structure/slipway))
 		return slipway_step(W)
+	if (istype(W, /obj/structure/car_workshop/airship_yard))
+		return airship_yard_step(W)
 	works_step = null
 	works_want = null
 	if (!W.sheet_project)
@@ -355,6 +359,8 @@
 			return istype(S) ? (!S.draught_code || S.draught_code == works_code) : !!build_recipe(I, /obj/item/ship_draught)
 		if ("parts")
 			return away_metal_part(I, works_want)
+		if ("load")
+			return away_airship_material(I) == works_want
 		if ("pay")
 			if (works_want == "wheels")
 				return !!build_recipe(I, /obj/structure/vehicleparts/movement)
@@ -445,6 +451,8 @@
 		return H.unEquip(I) && I.loc == get_turf(H)
 	if (istype(W, /obj/structure/slipway))
 		return slipway_action(W)
+	if (istype(W, /obj/structure/car_workshop/airship_yard))
+		return airship_yard_action(W)
 	switch (works_step)
 		if ("sheet")
 			return draw_and_lay_down(W)

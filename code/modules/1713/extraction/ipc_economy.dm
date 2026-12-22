@@ -24,13 +24,14 @@
 			"/obj/item/stack/medical/splint" = list("category" = "medical", "quantity" = TRUE))
 	proc/traders()
 		// Initial tuning only. No adapter enables these services implicitly.
-		var/list/all = list("salvage", "weapons", "ammunition", "armor", "tools", "materials", "medical")
+		var/list/all = list("salvage", "weapons", "ammunition", "armor", "tools", "materials", "medical", "food", "valuables")
 		return list(
 			"legacy" = list("categories" = all, "minimum_condition" = 0, "rate_bps" = 10000),
 			"armorer" = list("categories" = list("weapons", "ammunition", "armor"), "minimum_condition" = 0.5, "rate_bps" = 10000),
-			"quartermaster" = list("categories" = list("armor", "tools", "materials"), "minimum_condition" = 0.5, "rate_bps" = 10000),
+			"quartermaster" = list("categories" = list("armor", "tools", "materials", "food"), "minimum_condition" = 0.5, "rate_bps" = 10000),
 			"medic" = list("categories" = list("medical"), "minimum_condition" = 0, "rate_bps" = 10000),
 			"salvager" = list("categories" = list("salvage", "tools", "materials"), "minimum_condition" = 0.25, "rate_bps" = 10000),
+			"dealer" = list("categories" = list("valuables"), "minimum_condition" = 0.5, "rate_bps" = 10000),
 			"fence" = list("categories" = all, "minimum_condition" = 0, "rate_bps" = 2000))
 	proc/condition(list/node)
 		var/list/scalars = node["scalars"]
@@ -41,12 +42,13 @@
 	proc/value(list/node, trader_id = "legacy")
 		var/list/types = catalog()
 		var/list/policies = traders()
-		var/list/spec = types[node["type"]]
+		var/list/spec = types[node["type"]] || extraction_goods_values()[node["type"]]
 		var/list/trader = policies[trader_id]
 		if (!islist(spec) || !islist(trader) || !(spec["category"] in trader["categories"])) return 0
 		var/quality = condition(node)
-		if (!isnum(quality) || quality < trader["minimum_condition"]) return 0
+		if (!isnum(quality) || quality < trader["minimum_condition"] || extraction_goods_used(node)) return 0
 		var/base = spec["quantity"] ? node["scalars"]["amount"] : spec["value"]
+		if (!types[node["type"]] && isnum(node["scalars"]["amount"])) base *= node["scalars"]["amount"]
 		if (!isnum(base) || base <= 0 || base > 1000000 || round(base) != base) return 0
 		// Scale before applying the bounded multiplier to avoid large integer products.
 		return round(round(base * quality) * (trader["rate_bps"] / 10000))

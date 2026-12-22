@@ -34,6 +34,18 @@ if errorlevel 1 exit /b 1
 
 pushd "%CIV13_ROOT%"
 if errorlevel 1 exit /b 1
+if not exist ".gitmodules" goto :compile
+rem Fetch a submodule that was never downloaded. One that is there may hold your own work and stays as it is.
+git submodule status | findstr /b /c:"-" >nul
+if errorlevel 1 goto :compile
+git submodule update --init --recursive
+if errorlevel 1 (
+    popd
+    echo ERROR: The submodules could not be downloaded. Run: git submodule update --init --recursive 1>&2
+    exit /b 1
+)
+
+:compile
 "%CIV13_COMPILER%" -max_errors 0 civ13.dme
 set "CIV13_RESULT=%ERRORLEVEL%"
 popd

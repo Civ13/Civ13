@@ -2394,7 +2394,6 @@ var/global/list/node_grid_col_cache = null
 		"/obj/covers/decorative_marbletile/pink" = "imperial_architecture",
 		"/obj/covers/marble_checkerboard" = "imperial_architecture",
 		"/obj/covers/marble_checkerboard/pink" = "imperial_architecture",
-		"/obj/covers/marble_checkerboard/pink/reverse" = "imperial_architecture",
 		"/obj/covers/marble_checkerboard/reverse" = "imperial_architecture",
 		"/obj/covers/marble_grid" = "imperial_architecture",
 		"/obj/covers/marble_wall" = "imperial_architecture",

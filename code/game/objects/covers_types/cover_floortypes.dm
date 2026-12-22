@@ -623,12 +623,12 @@
 	update_icon()
 
 /obj/covers/marble_checkerboard/pink
-	name = "pink marble checkerboard floor"
+	name = "plain pink marble floor"
 	icon = 'icons/turf/floors.dmi'
 	icon_state = "pink_marble_checkerboard"
 
 /obj/covers/marble_checkerboard/pink/reverse
-	name = "reverse pink marble checkerboard floor"
+	name = "plain pink marble floor"
 	icon = 'icons/turf/floors.dmi'
 	icon_state = "pink_marble_checkerboard_reverse"
 

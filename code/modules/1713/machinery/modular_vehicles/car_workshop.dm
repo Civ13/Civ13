@@ -209,14 +209,19 @@ var/global/list/car_workshop_prototypes = list()
 		return
 	var/key = stock_key(I)
 	if (key)
-		var/obj/item/stack/S = I
-		var/wool_payment = key == "cloth" && istype(S, /obj/item/stack/material/woolcloth)
-		var/payment = min(S.amount, stock_cap(key) - (stock[key] || 0))
-		if (payment > 0 && S.use(payment))
-			stock[key] = (stock[key] || 0) + payment
-			if (wool_payment) stock["woolcloth"] = (stock["woolcloth"] || 0) + payment
+		take_stock(I, key)
 		return
 	return ..()
+
+/// Puts up to most of the stack S into the stock as key, as far as there is room. Returns the amount taken.
+/obj/structure/car_workshop/proc/take_stock(obj/item/stack/S, key, most = INFINITY)
+	var/wool_payment = key == "cloth" && istype(S, /obj/item/stack/material/woolcloth)
+	var/payment = min(S.amount, stock_cap(key) - (stock[key] || 0), most)
+	if (payment <= 0 || !S.use(payment))
+		return 0
+	stock[key] = (stock[key] || 0) + payment
+	if (wool_payment) stock["woolcloth"] = (stock["woolcloth"] || 0) + payment
+	return payment
 
 // Wheels are structures: drag an unused wheel onto the workshop.
 /obj/structure/car_workshop/MouseDrop_T(atom/movable/O, mob/living/human/H)

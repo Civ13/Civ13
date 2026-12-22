@@ -42,6 +42,7 @@ var/global/extraction_identity_sequence = 0
 	if (ispath(path, /obj/item/weapon/key/extraction_room)) return TRUE
 	if (path in list(/obj/item/stack/material/glass, /obj/item/stack/cable_coil)) return TRUE
 	if (extraction_consumables()[path]) return TRUE
+	if (ispath(path, /obj/item/extraction_valuable)) return path != /obj/item/extraction_valuable
 	if (path == /obj/item/extraction_wheel_crate) return TRUE
 	if (path in extraction_currency_notes()) return TRUE
 	if (path == /obj/item/extraction_generator_kit) return TRUE
