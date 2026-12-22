@@ -25702,6 +25702,7 @@
 ":tilt_solid_types": ["", "Returns type = its shape for the things that have one; a type below them has the same unless it is listed too."],
 ":tilt_steps_drawn": ["atom/A", "Returns whether A's picture shows steps, which some ladders between storeys are drawn with."],
 ":tilt_table_art": ["from, state, dir, legs, alone", "Returns a table's picture in two, and where its top ends: list(its top, filling the tile, and its legs, then the pixels from the tile's middle to the top's west, east and north edge). alone: the picture of such a table with none beside it, whose legs show where the floor is. With legs FALSE the whole picture is top, since a table in front of it stands where its legs would be."],
+":tilt_table_side": ["from, alone, left, right", "Returns a side of a table, made from the front of such a table with none beside it (alone). left, right: whether the table goes on there, so that end has no leg."],
 ":tilt_wall_light": ["obj/A", "Returns whether A is a light on the wall beside its tile, the way it faces."],
 ":tilt_way": ["dir", "Returns one of the four ways for any direction."],
 ":tilt_wedge": ["", "Returns a wedge that fills the lower right half of a tile, for the side of a ramp."],
