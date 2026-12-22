@@ -1,4 +1,5 @@
 """Offline source contracts and JSON round trips, not native restoration tests."""
+from collections import Counter
 from copy import deepcopy
 from hashlib import sha1
 from itertools import product
@@ -108,10 +109,11 @@ class ScalarContract(unittest.TestCase):
 
     def test_legacy_is_not_silently_migrated(self):
         for name in ('irrigation channel', 'flooded irrigation channel', 'flooded saltwater irrigation channel'):
-            for version in (0, 2):
-                row = {'name': envelope(name) if version == 2 else name}
-                with self.assertRaisesRegex(ValueError, 'Legacy named'):
-                    CHECK(FileEntry(row), version)
+            with self.assertRaisesRegex(ValueError, 'Legacy named'):
+                CHECK(FileEntry({'name': envelope(name)}), 2)
+            # A filled-in channel keeps its name in a current save and is not one.
+            for saved in (name, envelope(name)):
+                self.assertTrue(CHECK(FileEntry({'name': saved}), 3))
         for field in ('irrigation', 'irrigation_overlay'):
             for value in (0, 1, None):
                 with self.assertRaisesRegex(ValueError, 'Unversioned'):
@@ -149,12 +151,18 @@ class ScalarContract(unittest.TestCase):
 class HookScope(unittest.TestCase):
     def test_preflight_placement_and_decode_reset(self):
         validation = procedure(LOADING, '/map_storage/proc/validate_world_save(')
-        self.assertIn('if(ispath(type, /turf/floor))\n\t\t\t\t\t\tvalidate_saved_irrigation(F, version)', validation)
-        reset = LOADING.index('restored_floor.irrigation_prepare_load()')
-        self.assertLess(reset, LOADING.index('for(var/v in savefile.dir)'))
+        self.assertIn('if(ispath(type, /turf/floor))\n\t\t\t\t\t\tvalidate_saved_irrigation(E, version)', validation)
+        # Both ways a floor is restored reset it before its saved fields decode.
+        first, second = (match.start() for match in re.finditer(r'restored_floor\.irrigation_prepare_load\(\)', LOADING))
+        self.assertLess(first, LOADING.index('for(var/v in savefile.dir)', first))
+        self.assertLess(second, LOADING.index('for(var/v in fields)', second))
         functions = (ROOT / 'code/modules/persistence/functions.dm').read_text()
-        start = functions.index('/map_storage/proc/import_saved_world(') if '/map_storage/proc/import_saved_world(' in functions else functions.index('if(!map_storage.prepare_saved_dimensions()')
-        self.assertLess(functions.index('map_storage.validate_world_save()', start), functions.index('map_storage.ClearMap()', start))
+        # The one load that clears the map checks the whole save first.
+        self.assertEqual(functions.count('storage.ClearMap()'), 1)
+        check = functions.index('storage.prepare_saved_dimensions(expected_intent, operation) || '
+                                '(!operation || storage.exact_validation_operation != operation) && !storage.validate_world_save()')
+        self.assertLess(check, functions.index('storage.ClearMap()'))
+        self.assertNotIn('\n/', functions[check:functions.index('storage.ClearMap()')])
 
     def test_same_type_reset_uses_native_defaults(self):
         body = procedure(SOURCE, '/turf/floor/proc/irrigation_prepare_load()')
@@ -181,23 +189,32 @@ class HookScope(unittest.TestCase):
         self.assertEqual(owners, ['code/modules/1713/snowfall_ground.dm'])
         path = owners[0]
         current = (ROOT / path).read_text(encoding='utf-8')
-        baseline = subprocess.check_output(['git', 'show', f'{BASE}:{path}'], cwd=ROOT).decode()
-        self.assertEqual(current, baseline)
         self.assertTrue(procedure(current, '/turf/floor/after_load()').lstrip().startswith('/turf/floor/after_load()\n\t..()'))
+        # A load settles saved snow and draws it, but lets none fall.
+        restore = procedure(current, '/turf/floor/after_load()')
+        self.assertIn('weather_snow = snowfall_ground_eligible()', restore)
+        self.assertIn('snowfall_ground_icon()', restore)
+        self.assertNotIn('snowfall_ground_check(', restore)
         parent = procedure(SOURCE, '/turf/after_load()')
         self.assertIn('if (istype(src, /turf/floor))', parent)
         self.assertIn('F.irrigation_after_load()', parent)
 
-    def test_existing_water_gameplay_unchanged(self):
-        # After removing the single new admission/helper block and metadata var,
-        # the complete production irrigation file is exactly the upstream blob.
-        begin = SOURCE.index('\t// Entry-local metadata:')
-        end = SOURCE.index('/turf/floor/update_icon()', begin)
-        self.assertEqual(SOURCE[:begin] + '\n' + SOURCE[end:], BEFORE)
-        old_load = subprocess.check_output(['git', 'show', f'{BASE}:code/modules/persistence/loading.dm'], cwd=ROOT).decode()
-        reset = '\t\t\tif (istype(restored_turf, /turf/floor))\n\t\t\t\tvar/turf/floor/restored_floor = restored_turf\n\t\t\t\trestored_floor.irrigation_prepare_load()\n'
-        preflight = '\t\t\t\t\tif(ispath(type, /turf/floor))\n\t\t\t\t\t\tvalidate_saved_irrigation(F, version)\n'
-        self.assertEqual(LOADING.replace(reset, '', 1).replace(preflight, '', 1), old_load)
+    def test_load_helpers_stay_out_of_water_gameplay(self):
+        # Digging, flooding and draining channels never run the load-only steps.
+        callers = {}
+        for path in (ROOT / 'code').rglob('*.dm'):
+            for name, count in Counter(re.findall(
+                    r'^\t.*\b(irrigation_prepare_load|irrigation_after_load|irrigation_restore_overlay|validate_saved_irrigation)\(',
+                    path.read_text(encoding='utf-8-sig'), re.M)).items():
+                callers.setdefault(name, {})[path.relative_to(ROOT).as_posix()] = count
+        loading = 'code/modules/persistence/loading.dm'
+        self.assertEqual(callers, {
+            'irrigation_prepare_load': {loading: 2},
+            'validate_saved_irrigation': {loading: 1},
+            'irrigation_after_load': {PATH: 1},
+            'irrigation_restore_overlay': {PATH: 1},
+        })
+        self.assertIn('irrigation_restore_overlay()', procedure(SOURCE, '/turf/floor/proc/irrigation_after_load()'))
 
 
 if __name__ == '__main__':
