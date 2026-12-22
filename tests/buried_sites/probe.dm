@@ -236,6 +236,9 @@ var/list/buried_receipt = list()
 		buried_assert(!wet[1] && !wet[2], "[label]: drained and aired, but [wet[1]] wet and [wet[2]] foul tiles are left")
 		var/list/reach = buried_reach(S.top_turf(), S.storey)
 		buried_assert(reach.len > first.len, "[label]: opening it leads further")
+		buried_assert(length(P.records) >= 5, "[label]: at least five things to record")
+		for (var/key in P.records)
+			buried_assert(P.records[key] in scholar_disciplines, "[label]: [key] belongs to a real discipline")
 		buried_receipt["[label] finds, lamps and works"] = buried_check_plan(S, label)
 		for (var/obj/structure/buried_piece/brazier/B in S.pieces)
 			B.light_up()
@@ -275,7 +278,6 @@ var/list/buried_receipt = list()
 		var/datum/buried_plan/plan = plans[id]
 		for (var/row in plan.rows)
 			buried_assert(length(row) == plan.width(), "a row of the [id] is [length(row)] wide")
-	var/datum/buried_plan/P = buried_plan("tomb")
 
 	//////// 1. Laid, walked and taken away
 	var/turf/X = locate(75, 50, 1)
@@ -287,9 +289,26 @@ var/list/buried_receipt = list()
 	X = locate(75, 50, 1)
 	var/list/before = buried_print()
 	buried_receipt["things and tiles compared"] = before.len
-	for (var/id in plans)
-		buried_plan_run(plans[id], X, before)
+	// run.py starts a few worlds side by side, each with its own parts. "visit" comes last: it leaves galleries and buildings behind.
+	var/list/parts = splittext("[world.params["parts"]]", ",")
+	buried_receipt["parts"] = parts
+	for (var/part in parts)
+		X = locate(75, 50, 1)
+		if (part in plans)
+			buried_plan_run(plans[part], X, before)
+		else if (part == "works")
+			buried_works_run(X, before)
+		else if (part == "maps")
+			buried_maps_run(before)
+		else if (part == "visit")
+			buried_visit_run(X, before)
+		else
+			buried_assert(FALSE, "no part called [part]")
+	buried_receipt["finished"] = TRUE
 
+/// Checks a visit, a restart during it, the closing, other ways to lose the steps and where sites go.
+/proc/buried_visit_run(turf/X, list/before)
+	var/datum/buried_plan/P = buried_plan("tomb")
 	//////// 2. A visit: people, finds, traps, blood, a corpse, a crate
 	var/obj/structure/loft_stairs/buried/S = buried_site_open(X, "tomb")
 	var/mob/living/human/H = buried_person(locate(75, 49, 1), "Explorer")
@@ -396,11 +415,7 @@ var/list/buried_receipt = list()
 	buried_same(before, "after the next restart")
 	X = locate(75, 50, 1)
 
-	//////// 5. Water, gates and bad air, and what of them a restart keeps
-	buried_works_run(X, before)
-	X = locate(75, 50, 1)
-
-	//////// 6. Its steps deleted any other way
+	//////// 5. Its steps deleted any other way
 	S = buried_site_open(X, "tomb")
 	qdel(S)
 	buried_assert(!length(buried_sites), "gone with its steps")
@@ -416,7 +431,7 @@ var/list/buried_receipt = list()
 		buried_assert(F && F.type == /obj/structure/rock_face, "natural rock closes the gallery at [y]")
 	buried_assert(!buried_site_residue(block(locate(edge, S.min_y || 48, 1), locate(edge + 34, 84, 1)), -3).len, "and nothing else is left")
 
-	//////// 7. Where it goes: away from buildings and towns
+	//////// 6. Where it goes: away from buildings and towns
 	var/list/rows = list()
 	map.faction_recruitment = list("towns" = list("Testers" = list(list("name" = "Old Town", "places" = list(list("kind" = "town", "x1" = 40, "y1" = 40, "x2" = 60, "y2" = 60, "z" = 1))))))
 	new /obj/roof(locate(110, 110, 1))
@@ -434,7 +449,7 @@ var/list/buried_receipt = list()
 	buried_receipt["sites picked"] = rows
 	buried_receipt["nearest pick to people"] = nearest
 	buried_assert(nearest >= 20, "a site was put [nearest] tiles from people")
-	//////// 8. Which site a land gets
+	//////// 7. Which site a land gets
 	var/area/A2 = get_area(locate(75, 75, 1))
 	var/list/got = list()
 	for (var/list/try_it in list(list("desert", 0, "tomb"), list("polar", 0, "barrow"), list("jungle", 5, "mine"), list("desert", 2, "tomb")))
@@ -450,7 +465,88 @@ var/list/buried_receipt = list()
 		map.ordinal_age = 7
 		got[buried_plan_choose()] = TRUE
 	buried_assert(got["bunker"] && got["mine"] && got["church"] && got["cistern"], "a modern temperate land may get any of four")
-	buried_receipt["finished"] = TRUE
+	for (var/i in 1 to 10)
+		buried_assert(buried_plan_choose("mine") != "mine", "a clue never leads to the same kind of site")
+
+/// Checks how maps are found, the dig, the map from one site to the next and the written records.
+/proc/buried_maps_run(list/before)
+	var/turf/home = locate(20, 20, 1)
+	var/mob/living/human/H = buried_person(home, "Scholar")
+	buried_assert(!ruin_map_issue(home) && !ruin_map_found(home, H, 100, "found"), "no maps while sites are off")
+	buried_assert(!accolade_catalog()["antiquary"], "nor accolades for them")
+	shard_group.enabled = TRUE
+	shard_group.ruins = TRUE
+	shard_group.region = "probe"
+	map.ruin_map_day = 0
+	map.ordinal_age = 7
+	buried_assert(accolade_catalog()["antiquary"] && accolade_catalog()["treasure_hunter"], "accolades once they are on")
+	var/list/found = list()
+	for (var/i in 1 to 5)
+		var/obj/item/sea_treasure_map/ruin/M = ruin_map_found(home, H, 100, "You find a map.")
+		if (M)
+			buried_assert(M.buried && !storey_of(M) && M.loc == home, "a found map lies in the open")
+			found += M
+	buried_assert(found.len == 3, "three maps a day, not [found.len]")
+	// A site's own map comes on top of those, and always leads elsewhere.
+	var/clues = 0
+	for (var/i in 1 to 40)
+		var/obj/item/sea_treasure_map/ruin/M = buried_clue(home, buried_plan("mine"))
+		if (M)
+			clues++
+			buried_assert(M.buried != "mine", "a clue leads to another kind of site")
+			qdel(M)
+	buried_receipt["maps out of 40 clues"] = clues
+	buried_assert(clues > 5 && clues < 35, "about half of them hold one")
+
+	// Dig one out, and record what is below.
+	var/obj/item/sea_treasure_map/ruin/dug = found[1]
+	var/obj/structure/loft_stairs/buried/S = ruin_map_open_site(dug, H)
+	buried_assert(S && QDELETED(dug), "the dig opens the site and uses the map up")
+	S.close("test")
+	var/list/plans = buried_plans()
+	for (var/id in plans)
+		S = buried_site_open(locate(75, 50, 1), id)
+		buried_record_all(S, plans[id], H)
+		H.loft_leave(null, "moved")
+		H.forceMove(home)
+		S.close("test")
+	qdel(H)
+	for (var/obj/item/sea_treasure_map/M in world)
+		qdel(M)
+	shard_group.enabled = FALSE
+	shard_group.ruins = FALSE
+	buried_same(before, "after a site was dug out with a map and recorded")
+
+/// Records everything in S that its plan P names, as H, standing next to it.
+/proc/buried_record_all(obj/structure/loft_stairs/buried/S, datum/buried_plan/P, mob/living/human/H)
+	var/list/kinds = list()
+	for (var/obj/structure/buried_piece/B in S.pieces)
+		var/discipline = B.record_discipline()
+		if (!discipline || (B.piece in kinds))
+			continue
+		for (var/turf/T in range(1, B))
+			if (!loft_walkable(T, null, S.storey))
+				continue
+			H.forceMove(T)
+			H.loft_wake_on(S.storey)
+			var/list/entry = null
+			var/list/targets = find_targets(H)
+			for (var/label in targets)
+				if (targets[label][1] == B.record_kind())
+					entry = targets[label]
+			if (!entry)
+				continue
+			buried_assert(entry[2] == discipline, "[B.name] belongs to [discipline]")
+			var/obj/item/weapon/paper/sheet = new(T)
+			buried_assert(commit_find(H, sheet, entry[1], discipline, B.name) && sheet.find_double, "a record of [B.name] counts double")
+			qdel(sheet)
+			H.ckey = "buriedscholar"
+			B.recorded_by(H)
+			H.ckey = null
+			kinds += B.piece
+			break
+	buried_receipt["[P.id] records"] = kinds
+	buried_assert(length(S.recorded["buriedscholar"]) == P.records.len, "[P.id]: no one can record its [jointext(P.records - kinds, ", ")]")
 
 /// Checks water, gates, bad air, the traps of the later sites and the old books.
 /proc/buried_works_run(turf/X, list/before)

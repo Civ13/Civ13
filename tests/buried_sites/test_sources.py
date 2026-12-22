@@ -116,6 +116,15 @@ class ThePlans(unittest.TestCase):
                 if kind == 'find' or '/find' in kind:
                     self.assertIn('"%s"' % key, finds)
 
+    def test_records_and_clue_stand_in_the_plan(self):
+        for name, text, rows, _, kinds in self.each():
+            records = re.search(r'\trecords = list\((.*)\)', text).group(1)
+            keys = re.findall(r'"(\w+)" = "\w+"', records)
+            self.assertGreaterEqual(len(keys), 5)
+            self.assertLessEqual(set(keys), set(kinds))
+            clue = re.search(r'\tclue = "(\w+)"', text).group(1)
+            self.assertTrue(kinds[clue] == 'find' or '/find' in kinds[clue])
+
     def test_everything_worked_stands_in_the_plan_and_does_something(self):
         for name, text, rows, _, kinds in self.each():
             worked = {key for key, kind in kinds.items() if kind.endswith('/works')}
