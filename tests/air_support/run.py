@@ -8,7 +8,7 @@ map edge the launch waits so the timing still holds, aircraft without art fly
 unseen, and a rocket's smoke trail puffs appear along its path and fade away.
 It also checks that turf/try_airstrike and the Syria operators are wired to it.
 
---negative-control no-timer-loop skips Master.start_timer_loop() and must fail
+--negative-control no-timer-loop skips start_timers() and must fail
 (no jet ever moves).
 """
 import argparse
@@ -50,7 +50,7 @@ def main():
     env['LD_LIBRARY_PATH'] = str(args.byond_bin) + os.pathsep + env.get('LD_LIBRARY_PATH', '')
     try:
         world = (root / 'code/world.dm').read_text(encoding='utf-8')
-        if world.count('\tMaster.start_timer_loop()\n') != 1:
+        if world.count('\tstart_timers()\n') != 1:
             raise RuntimeError('world/New no longer starts the MC timer loop')
         start = world.index('/world/New()')
         parent = world.index('\n\t..()', start)

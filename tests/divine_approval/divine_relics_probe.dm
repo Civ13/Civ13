@@ -40,7 +40,7 @@ var/divine_relics_runtime_error = FALSE
 		movementMachine = new
 		GLOB.nanomanager = new
 		map = new /obj/map_metadata/divine_relics_probe
-		Master.start_timer_loop()
+		start_timers()
 		divine_relics_checks()
 	catch(var/exception/e)
 		divine_relics_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
