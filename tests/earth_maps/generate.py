@@ -239,7 +239,8 @@ def main(argv=None):
         if args.relief and args.only:
             relief_preview(args.relief, turf, objects, elev)
         if lands.MAPS[name].get('heights') and not (args.out or args.no_map):
-            stats['sidecars'] = builder.write_sidecars(name, turf, elev, lands.MAPS[name]['heights'])
+            stats['sidecars'] = builder.write_sidecars(name, turf, elev, lands.MAPS[name]['heights'],
+                                                        cliffs=not lands.MAPS[name].get('no_cliffs'))
         print(name, out, stats)
     if not (args.out or args.no_map):
         # Every land on disk, so maps built one at a time still list together.

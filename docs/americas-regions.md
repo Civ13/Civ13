@@ -58,7 +58,8 @@ The same field gives three files beside each map in `maps/heights/`:
 
 - `nomads_americas_{north,south}.txt` - terrain heights in half levels
   (water is level 0, banks climb away from it, summits reach level 15), made by
-  `tools/procedural_maps/terrain_files.py` like every generated land.
+  `tools/procedural_maps/terrain_files.py` like every generated land, then given
+  steep mountain fronts ([earth-continents.md](earth-continents.md#mountain-fronts)).
 - `.flow.txt` - river currents, flowing downhill (`scripts/river_flow.py`).
 - `.flood.txt` - river reaches, their flood thresholds and the hollows that
   fill ([river-flood.md](river-flood.md)). North has 485 reaches and 126

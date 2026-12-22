@@ -192,6 +192,14 @@ class EarthRegions(unittest.TestCase):
                     self.assertEqual(levels[y][x] == 0, wet, (name, x, y))
             # Mountains reach high levels; the island continent is the flattest land.
             self.assertGreaterEqual(max(max(r) for r in levels), 10 if name == 'oceania' else 12, name)
+            # Planes cruise above level 15 over every hill (AIRCRAFT_SURFACE_CEILING).
+            self.assertLessEqual(max(max(r) for r in levels), 15, name)
+            # Mountain fronts are cliffs of three levels a tile or more, except on the ice domes.
+            cliffs = sum(abs(a - b) >= 3 for r in levels for a, b in zip(r, r[1:]))
+            if name in ('greenland', 'antarctica'):
+                self.assertEqual(cliffs, 0, name)
+            else:
+                self.assertGreater(cliffs, 100, name)
             self.assertIn('terrain_height_file = "%s"' % entry['heights']['path'], self.block(name))
 
     def test_registered_in_source(self):

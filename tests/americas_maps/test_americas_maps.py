@@ -270,6 +270,10 @@ class AmericasMapsTest(unittest.TestCase):
                     for col in range(level.width):
                         self.assertEqual(levels[row][col] == 0, 'water' in rows[row][col], (row, col))
                 self.assertGreaterEqual(max(max(r) for r in levels), 12)
+                # Planes cruise above level 15 over every hill (AIRCRAFT_SURFACE_CEILING).
+                self.assertLessEqual(max(max(r) for r in levels), 15)
+                # Mountain fronts are cliffs of three levels a tile or more.
+                self.assertGreater(sum(abs(a - b) >= 3 for r in levels for a, b in zip(r, r[1:])), 500)
                 # The map and its three files are the set the generator wrote together.
                 for kind in ('path', 'heights', 'flow', 'flood'):
                     self.assertEqual(file_digest(ROOT / level.spec[kind]), SIDECARS[name][kind], level.spec[kind])
