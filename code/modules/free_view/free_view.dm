@@ -317,6 +317,14 @@
 	shown = list()
 	roofs_update(list())
 
+/// Returns a copy of roof picture R cut to its one direction, which can be turned.
+/datum/free_view/proc/roof_copy(image/R)
+	var/image/I = new
+	I.appearance = R.appearance
+	I.icon = turned_ground_cut(R.icon, R.icon_state, SOUTH)
+	I.icon_state = ""
+	return I
+
 /// Shows the player their turned copies of the roof pictures in near, in place of the roofs' own, and gives back the rest. Without near, only takes off the copies of roofs no longer to be seen.
 /datum/free_view/proc/roofs_update(list/near = null)
 	if (!owner || (!length(near) && !roofs.len))
@@ -327,22 +335,21 @@
 		var/mob/living/human/H = owner.mob
 		hidden = H.roofs_hidden
 		lifted = H.rock_roofs_lifted
-	var/list/had = near ? near & owner.images : null
+	var/list/had = list()
+	for (var/image/R in (near ? near & owner.images : null))
+		had[R] = TRUE
 	var/list/own = list() // roof pictures the copies stand in for
 	var/list/back = list()
 	var/list/gone = list()
 	var/list/fresh = list()
 	for (var/image/R in (near || roofs))
-		if ((hidden && hidden[R]) || (lifted && lifted[R]) || !(roofs[R] || (R in had)))
+		if ((hidden && hidden[R]) || (lifted && lifted[R]) || !(roofs[R] || had[R]))
 			continue
 		var/list/copy = roofs[R]
 		if (!copy || copy[2] != R.appearance)
 			if (copy)
 				gone += copy[1]
-			var/image/I = new
-			I.appearance = R.appearance
-			I.icon = turned_ground_cut(R.icon, R.icon_state, SOUTH)
-			I.icon_state = ""
+			var/image/I = roof_copy(R)
 			I.loc = R.loc
 			var/matrix/T = matrix()
 			T.Turn(-quarter)
@@ -354,7 +361,7 @@
 		if (own[R])
 			continue
 		gone += roofs[R][1]
-		if (R.loc && !(hidden && hidden[R]) && !(lifted && lifted[R]))
+		if (!QDELETED(R.loc) && !(hidden && hidden[R]) && !(lifted && lifted[R]))
 			back += R
 	owner.images -= gone + own
 	owner.images += fresh + back
@@ -482,6 +489,13 @@
 	var/list/size = getviewsize(owner.shown_view())
 	var/list/seen = list()
 	for (var/atom/A as anything in range(round(sqrt(size[1] * size[1] + size[2] * size[2]) / 2) + 1, at))
+		if (istype(A, /obj/roof))
+			var/obj/roof/R = A
+			if (R.roof_overlay && !seen[R.roof_overlay.appearance])
+				seen[R.roof_overlay.appearance] = TRUE
+				var/image/copy = roof_copy(R.roof_overlay)
+				. += copy.appearance
+			continue
 		if (!A.icon || seen[A.appearance] || seen.len >= FREE_VIEW_AHEAD)
 			continue
 		if (istype(A, /turf/floor) && A.overlays.len)

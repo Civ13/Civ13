@@ -2327,6 +2327,7 @@
 "/datum/free_view:off_quarter": ["bearing", "Returns how far the map is drawn turned off its quarter for bearing."],
 "/datum/free_view:other_pictures": ["", "Returns thing = TRUE for everything another system draws its own picture in place of for this player, or hides from them."],
 "/datum/free_view:picture_of": ["atom/A", "Returns a picture that stands in for A on this player's screen, placed so its corner anchor does not matter: list(image, how far right, how far up its middle is from its tile's)."],
+"/datum/free_view:roof_copy": ["image/R", "Returns a copy of roof picture R cut to its one direction, which can be turned."],
 "/datum/free_view:roofs_update": ["list/near = null", "Shows the player their turned copies of the roof pictures in near, in place of the roofs' own, and gives back the rest. Without near, only takes off the copies of roofs no longer to be seen."],
 "/datum/free_view:run_text": ["image/I, list/angles, each", "Keeps text I over something upright through angles, each lasting each, beside whatever else moves or fades it."],
 "/datum/free_view:run_upright": ["image/I, list/angles, each, rise, matrix/own, list/sets", "Turns picture I upright through angles, each lasting each. sets keeps the matrices, which every picture with the same foot shares: made one by one they took most of a turn's time."],
