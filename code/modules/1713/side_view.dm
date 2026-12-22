@@ -609,18 +609,21 @@
 		walls["0"] = T
 	if (openings["0"] && !walls["0"])
 		walls["0"] = wall_beside(T)
+	// Down in a cellar, the room is cut out of the earth. Its dark back is behind every row, so the rows show in front of it.
 	if (storey < 0)
-		walls = list()
-		openings = list()
+		if (!floors["[storey]"])
+			L += box(x, -SIDE_VIEW_EYE, 32, SIDE_VIEW_HIGH * 2, SIDE_VIEW_EARTH, base)
+			return SIDE_VIEW_HIGH * 2
+		var/floor_y = y + storey * SIDE_VIEW_STOREY
+		L += box(x, floor_y, 32, SIDE_VIEW_STOREY - SIDE_VIEW_SLAB, SIDE_VIEW_UNSEEN, -0.5, 255, 0, 1)
+		L += box(x, floor_y - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, side_view_colour(floors["[storey]"]), base + 0.7, 255, 0, 1)
+		if (!row)
+			L += box(x, y - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, side_view_colour(ground), base + 0.7, 255, 0, light)
+		return 0
 	// The ground: a face down to the bottom of the picture and a band of its surface.
 	if (screen_y(y + abs(rise) / 2) > covered)
 		// Under a wall it is the foot of the wall, so no strip of grass shows indoors.
 		draw_ground(L, x, y, rise, side_view_colour(walls["0"] || openings["0"] || ground), base, row, light)
-	// Down in a cellar, the room is cut out of the earth.
-	if (storey < 0 && floors["[storey]"])
-		var/floor_y = y + storey * SIDE_VIEW_STOREY
-		L += box(x, floor_y, 32, SIDE_VIEW_STOREY - SIDE_VIEW_SLAB, SIDE_VIEW_UNSEEN, base + 0.6, 255, 0, 1)
-		L += box(x, floor_y - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, side_view_colour(floors["[storey]"]), base + 0.7, 255, 0, 1)
 	for (var/s in 0 to top)
 		var/at = y + s * SIDE_VIEW_STOREY
 		var/atom/wall = openings["[s]"] || walls["[s]"]
@@ -635,7 +638,7 @@
 			if (wall)
 				slab = side_view_blend(slab, side_view_colour(wall), 0.6)
 			L += box(x, at - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, slab, base + 2 + s * 0.1, 255, 0, light)
-	if (roof && storey >= 0)
+	if (roof)
 		var/at = y + (top + 1) * SIDE_VIEW_STOREY
 		if (screen_y(at + SIDE_VIEW_SLAB) > covered)
 			L += box(x, at, 32, SIDE_VIEW_SLAB, side_view_colour(roof), base + 3, 255, 0, light)
@@ -748,9 +751,10 @@
 		bottom = S.from_storey
 		top = S.storey
 		rungs = S.is_ladder()
-		// From above, a way down is only a hatch in the ground.
+		// From above, a way down is only a hatch in the floor.
 		if (min(bottom, top) < 0 && storey_of(viewer) >= 0)
-			return FALSE
+			L += box(x + 4, y - 3, 24, 3, SIDE_VIEW_UNSEEN, base + 2.9)
+			return TRUE
 	else if (istype(A, /obj/structure/multiz))
 		var/obj/structure/multiz/Z = A
 		if (Z.istop)
@@ -818,8 +822,20 @@
 	// Clothes and held things carry layers of their own: keep them inside this copy.
 	M.appearance_flags = (M.appearance_flags | KEEP_TOGETHER) & ~KEEP_APART
 	M.layer = layer
-	if (light < 1 && !M.color)
+	if (light >= 1)
+		return
+	if (!M.color)
 		M.color = rgb(255 * light, 255 * light, 255 * light)
+	else if (!islist(M.color))
+		M.color = side_view_blend("#000000", M.color, round(light, 0.05))
+	else
+		// A colour matrix, by rows of red, green, blue and (in the longer kinds) alpha, which stays.
+		var/list/shades = M.color
+		var/list/darker = shades.Copy()
+		for (var/i in 1 to darker.len)
+			if (darker.len < 16 || i % 4)
+				darker[i] *= light
+		M.color = darker
 
 /// Adds wall W, or the door or window in the wall around it, to L, one storey tall.
 /datum/side_view/proc/draw_wall(list/L, atom/W, x, y, layer, light, atom/around)

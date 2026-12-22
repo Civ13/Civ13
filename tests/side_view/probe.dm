@@ -213,6 +213,29 @@ var/side_view_probe_checks = 0
 	side_view_probe_assert(!length(side_view_probe_find(picture, "husk_s")) && length(side_view_probe_find(picture, "corpse_map_state")), "upper_storey_people")
 	side_view_probe_assert(indoors.loc && upstairs.loc, "nobody_moved")
 
+	// In a cellar, someone in the row behind shows in front of the dark room.
+	for (var/x in 18 to 20)
+		for (var/y in 17 to 18)
+			side_view_probe_upstairs(/obj/structure/loft/cellar, x, y, -1)
+	for (var/mob/living/human/H in list(me, indoors))
+		H.loft_floor = loft_at(get_turf(H), -1)
+		H.invisibility = H.loft_floor.hide_level
+	me.see_invisible = loft_see_invisible(me)
+	picture = V.picture()
+	found = side_view_probe_find(picture, "husk_s")
+	side_view_probe_assert(found.len == 1, "cellar_company")
+	var/room = -INFINITY
+	for (var/mutable_appearance/drawn in picture)
+		if (drawn.icon_state == "white" && drawn.color == "#2a2622")
+			room = max(room, drawn.layer)
+	side_view_probe_assert(found.len && room > -INFINITY && found[1]:layer > room, "cellar_room_behind_everyone")
+
+	// Something with a colour of its own darkens too.
+	var/mutable_appearance/tinted = new
+	tinted.color = "#ff8000"
+	V.fit(tinted, 1, 0.5)
+	side_view_probe_assert(rgb2num(tinted.color)[1] < 140, "own_colour_darkens")
+
 	me.blinded = TRUE
 	side_view_probe_assert(!V.can_see(), "blind_sees_nothing")
 	me.blinded = null

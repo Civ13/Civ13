@@ -20,7 +20,7 @@ there is no datum, no timer and nothing on the client's screen.
   stairs come from `icons/mob/screen/side_view.dmi`; other things keep the picture they have on the map.
 - A copy with clothes or held things sits on its map layer inside a holder: on the high row layer its clothes would
   be drawn behind it.
-- Down in a cellar only that storey is drawn, cut out of the earth.
+- Down in a cellar only that storey is drawn, cut out of the earth. From above, a way down is a dark hatch.
 
 ## What it may show
 
