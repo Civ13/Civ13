@@ -129,6 +129,8 @@ It fires at every aircraft in reach, yours included, unless you set its **IFF co
 
 ![The radar picture: a dark map with lakes, roads and two runways, an ILS beam, two aircraft with transponder tags and a third shown as a plain dot, with the tracks they have flown](../images/civ13-radar-scope.png)
 
+Radar, transponders and the control tower also work on a station in orbit, for spacecraft: see [Space Traffic](Guide_to_Space_Traffic.md).
+
 ## Designing your own plane
 
 Hold a blank **design sheet** and a pen or pencil, use the sheet and choose **Draw a plane on the sheet**. The designer opens on a light plane you can change tile by tile: the size, the engine, where the tanks, the pilot and the seats go. The **Checks** list says what would keep it on the ground. The **Figures** panel shows, for a full tank, how much fuel the plane burns a minute, how long it stays up in low flight and at cruise, its takeoff roll on a runway and on open ground, its flying speeds and its range, and they change as you swap the engine or the tank. The flight time is the same figure you are told at liftoff. The [crafting guide](Guide_to_Crafting.md#drawing-a-vehicle-sheet) covers the window itself.

@@ -69,7 +69,10 @@ the right display yourself:
   and how the air feels, your walk in progress, the edges of the land, your
   own finds from foraging and prospecting, and the places you remember.
 - **DOCK**: in a pod or at a spacecraft helm, a docking summary. **O** opens
-  the docking view, where you fly.
+  the docking view, where you fly, and **A** has a ship dock by herself at a
+  port with a docking beacon.
+- **TRAFFIC**: in a pod or at a spacecraft helm, what flies near you and the
+  last call from [traffic control](Guide_to_Space_Traffic.md#the-traffic-page).
 
 The TRAVEL page only tells you what your character could know. Carry a
 **compass** for exact distances in tiles (otherwise it says close, near, a way off

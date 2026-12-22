@@ -110,6 +110,7 @@
     - [Aircraft](guides/Guide_to_Aircraft.md)
     - [Aircraft Carriers](guides/Guide_to_Aircraft_Carriers.md)
     - [Space Stations](guides/Guide_to_Space_Stations.md)
+    - [Space Traffic](guides/Guide_to_Space_Traffic.md)
     - [Underwater Bases](guides/Guide_to_Underwater_Bases.md)
     - [Rockets](guides/Guide_to_Rockets.md)
     - [Vehicle Maintenance](guides/Guide_to_Vehicle_Maintenance.md)
