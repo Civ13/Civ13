@@ -615,18 +615,21 @@
 	var/obj/structure/loft/peek = storey_hill_peek_update()
 	if (peek)
 		sync_static_roofs(client, client.images, TRUE, get_turf(peek))
+		client.free_view?.roofs_update()
 		return
 	// Down in a cellar or the rock, no roof is over them: a roof drawn over the
 	// tiles dug out under it would be clicked instead of what lies there.
 	if (loft_floor && loft_floor.earth_bound)
 		roofs_underground = TRUE
 		sync_static_roofs(client, client.images, TRUE, null)
+		client.free_view?.roofs_update()
 		return
 	// Come up: every roof back first, then the building they stand in hidden again.
 	if (roofs_underground)
 		roofs_underground = FALSE
 		roofs_removed = TRUE
 	sync_static_roofs(client, client.images, A && A.location == AREA_INSIDE, T)
+	client.free_view?.roofs_update()
 
 // viewer owns the images list. Outdoors it holds every roof image; indoors it
 // holds every roof except the building the body stands in (roofs_hidden), so

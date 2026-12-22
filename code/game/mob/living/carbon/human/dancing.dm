@@ -175,6 +175,7 @@
 	kept_alpha = H.alpha
 	H.vis_contents += list(source, bare_source, src)
 	H.alpha = 0
+	H.creature_depth_hid()
 
 /obj/effect/dance_rig/Destroy()
 	run++
@@ -184,6 +185,7 @@
 		if (owner.dance_rig == src)
 			owner.dance_rig = null
 			owner.alpha = kept_alpha
+			owner.creature_depth_retarget()
 		owner = null
 	vis_contents.Cut()
 	body.vis_contents.Cut()
@@ -205,6 +207,18 @@
 	if (direction & (EAST | WEST))
 		return direction & (EAST | WEST)
 	return direction || SOUTH
+
+// The pieces are see-through proof (RESET_ALPHA), which also keeps them out of the
+// person's own hidden picture: on a turned view they would be drawn a second time, leaning.
+/// Draws the pieces to a hidden picture of their own while depth images show this person.
+/mob/living/human/creature_depth_hid()
+	if (!dance_rig)
+		return
+	dance_rig.render_target = creature_depth_hidden ? "*dancer-\ref[dance_rig]" : null
+	creature_depth_retarget()
+
+/mob/living/human/creature_depth_source()
+	return dance_rig && dance_rig.render_target ? dance_rig.render_target : ..()
 
 /// Returns this person's rig, made now if need be.
 /mob/living/human/proc/limb_rig()

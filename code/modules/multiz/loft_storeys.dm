@@ -1317,7 +1317,7 @@ var/global/list/loft_treads = null
 /// Puts this human on storey (0: the ground) on their own tile at once, with no climb; clears stale loft state left by a save. Returns TRUE when they are up there.
 /mob/living/human/proc/loft_wake_on(storey)
 	// A restored drawing flag is the loft's own, not the person's.
-	if (!loft_kept_together && (appearance_flags & KEEP_TOGETHER) && !(initial(appearance_flags) & KEEP_TOGETHER) && (layer == LOFT_WALKER_LAYER || storey_from_hide_level(invisibility)))
+	if (!loft_kept_together && !creature_depth_hidden && (appearance_flags & KEEP_TOGETHER) && !(initial(appearance_flags) & KEEP_TOGETHER) && (layer == LOFT_WALKER_LAYER || storey_from_hide_level(invisibility)))
 		loft_kept_together = TRUE
 	if (loft_floor && (QDELETED(loft_floor) || get_turf(loft_floor) != loc || loft_floor.storey != storey))
 		loft_leave(null, "moved")
@@ -1335,8 +1335,8 @@ var/global/list/loft_treads = null
 	loft_floor = L
 	loft_moved_at = world.time
 	if (isnull(loft_old_layer))
-		loft_old_layer = layer == LOFT_WALKER_LAYER ? initial(layer) : layer
-	layer = LOFT_WALKER_LAYER
+		loft_old_layer = creature_depth_true_layer(src) == LOFT_WALKER_LAYER ? initial(layer) : creature_depth_true_layer(src)
+	creature_depth_set_layer(LOFT_WALKER_LAYER)
 	invisibility = L.hide_level
 	loft_draw_together()
 	loft_cues_show()
@@ -1669,8 +1669,8 @@ var/global/list/loft_treads = null
 // one picture at the person's layer.
 /// Draws this human and their clothes as one picture while up on the loft.
 /mob/living/human/proc/loft_draw_together()
-	if (!(appearance_flags & KEEP_TOGETHER))
-		appearance_flags |= KEEP_TOGETHER
+	if (creature_depth_loose || !(appearance_flags & KEEP_TOGETHER))
+		creature_depth_keep_together(TRUE)
 		loft_kept_together = TRUE
 	// In the real client KEEP_TOGETHER alone still left the clothes under the
 	// boards: draw them again at the layer the person has up here.
@@ -1682,7 +1682,7 @@ var/global/list/loft_treads = null
 /// Puts this human's drawing back as it was before the loft.
 /mob/living/human/proc/loft_draw_apart()
 	if (loft_kept_together)
-		appearance_flags &= ~KEEP_TOGETHER
+		creature_depth_keep_together(FALSE)
 		loft_kept_together = FALSE
 	// Anything put on or taken in hand up there was drawn at the loft's layer.
 	for (var/image/I in overlays_standing)
@@ -1779,8 +1779,8 @@ var/global/list/loft_treads = null
 	loft_floor = L
 	loft_moved_at = world.time
 	if (isnull(loft_old_layer))
-		loft_old_layer = layer
-	layer = LOFT_WALKER_LAYER
+		loft_old_layer = creature_depth_true_layer(src)
+	creature_depth_set_layer(LOFT_WALKER_LAYER)
 	loft_draw_together()
 	stop_looking_up(TRUE)
 	loft_cues_show()
@@ -1951,7 +1951,7 @@ var/global/list/loft_treads = null
 	loft_let_go()
 	loft_floor = null
 	loft_moved_at = world.time
-	layer = isnull(loft_old_layer) ? initial(layer) : loft_old_layer
+	creature_depth_set_layer(isnull(loft_old_layer) ? initial(layer) : loft_old_layer)
 	loft_old_layer = null
 	loft_draw_apart()
 	invisibility = initial(invisibility)
@@ -2126,8 +2126,8 @@ var/global/list/loft_treads = null
 			loft_under_sight_clear()
 		if (storey_from_hide_level(invisibility) && !sea_dived_hidden(src))
 			invisibility = initial(invisibility)
-		if (layer == LOFT_WALKER_LAYER)
-			layer = isnull(loft_old_layer) ? initial(layer) : loft_old_layer
+		if (creature_depth_true_layer(src) == LOFT_WALKER_LAYER)
+			creature_depth_set_layer(isnull(loft_old_layer) ? initial(layer) : loft_old_layer)
 		loft_old_layer = null
 		if (loft_kept_together)
 			loft_draw_apart()
@@ -2149,8 +2149,7 @@ var/global/list/loft_treads = null
 		return
 	if (invisibility != loft_floor.hide_level && world.time >= loft_moved_at + LOFT_STAIRS_GLIDE)
 		invisibility = loft_floor.hide_level
-	if (layer != LOFT_WALKER_LAYER)
-		layer = LOFT_WALKER_LAYER
+	creature_depth_set_layer(LOFT_WALKER_LAYER)
 	// Before their first step, since the client takes the setting a tick late.
 	loft_slide_claim()
 	loft_draw_together()
