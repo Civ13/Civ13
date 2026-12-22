@@ -79,7 +79,7 @@
 	C.icon = icon
 	C.icon_state = initial(icon_state)
 	C.layer = user.layer + 0.02
-	var/way = dance_facing(user.dir)
+	var/way = limb_facing(user.dir)
 	var/side = way & (EAST | WEST)
 	var/hand_x = side ? (way == WEST ? -8 : 8) : ((user.get_active_hand() == src && user.hand) ? 3 : -3) * (way == NORTH ? -1 : 1)
 	C.pixel_x = hand_x

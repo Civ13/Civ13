@@ -11,7 +11,8 @@ saved references, repositories, storey helpers, text, Markdown, the scheduler
 and `addtimer()`. Below it, `civ13.dme` adds single core modules as their Civ13
 counterparts retire: `world_topic.dm` (routes `/world/Topic` requests to their
 handlers), `host_countdown.dm` (planned restarts), `chat_translate.dm`, `mfd.dm`
-(vehicle display windows), `discord/` (the line to the bot, account links,
+(vehicle display windows), `limbs/` (people as moving pieces: walking, work,
+blows, dances; `/obj/effect/dance_rig` is Civ13's subtype), `discord/` (the line to the bot, account links,
 admin help tickets, voice), `help/player_help.dm` (Ask for Help's queue and
 answers) and `regions/region_directory.dm` (the other worlds of a region group;
 `/datum/shard_group` is Civ13's subtype). The rest of `core/core.dme` is not part

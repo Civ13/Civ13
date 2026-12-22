@@ -56,7 +56,7 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   and roofs of a ship's cabins hang on her deck and not on the tile, are kept with her from tile to tile, and turn and lean the
   same way (`carried.dm`).
 - People whose limbs move (walking, dancing, work, blows) are drawn from a rig for each quarter some player near has turned to
-  (`code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
+  (`limb_views.dm` in the [shared core](../core/docs/limbs.md); Civ13's part is `code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
   for ten seconds goes. With 120 dancers, each further side costs about as much as the dancing itself.
 
 ## What is cut away

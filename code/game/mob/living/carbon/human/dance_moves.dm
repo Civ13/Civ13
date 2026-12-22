@@ -20,11 +20,6 @@
 		// Two people.
 		"tango", "swing", "high five") + dance_scene_names() + dance_easy_names() + dance_rave_names()
 
-/// Returns a pose from short names: right and left arm, elbow, leg and knee, then the trunk and the whole body. See DANCE_POSE in dancing.dm.
-/proc/dance_pose(ra, re, la, le, rl, rk, ll, lk, hip, lean, head, nod, hop, flare, x, y, spin, squash)
-	return list("r_arm" = ra, "r_elbow" = re, "l_arm" = la, "l_elbow" = le, "r_leg" = rl, "r_knee" = rk, "l_leg" = ll, "l_knee" = lk,
-		"hip" = hip, "lean" = lean, "head" = head, "nod" = nod, "hop" = hop, "flare" = flare, "x" = x, "y" = y, "spin" = spin, "squash" = squash)
-
 /// Returns these steps, then the same again with left and right swapped.
 /proc/dance_sides(list/steps)
 	. = steps.Copy()
@@ -32,7 +27,7 @@
 		var/way = move[3]
 		if (way == EAST || way == WEST)
 			way = turn(way, 180)
-		var/list/other = list(move[1], move[2], way, move[4] ? dance_mirrored(move[4]) : null)
+		var/list/other = list(move[1], move[2], way, move[4] ? limb_pose_mirrored(move[4]) : null)
 		if (move.len > 4)
 			other += move[5]
 		. += list(other)
@@ -51,8 +46,8 @@
 			// One sharp point on every beat, held till the next; the fourth draws a tick in the air.
 			var/list/set_l = dance_pose(ra = 38, re = -85, la = 30, le = -110, rl = 8, ll = 12, lk = -14, hip = 1.5, lean = 3)
 			var/list/up_l = dance_pose(ra = 38, re = -85, la = 128, le = 4, rl = 12, ll = 6, hip = -2.5, lean = -6, head = 7)
-			var/list/set_r = dance_mirrored(set_l)
-			var/list/up_r = dance_mirrored(up_l)
+			var/list/set_r = limb_pose_mirrored(set_l)
+			var/list/up_r = limb_pose_mirrored(up_l)
 			var/list/both_in = dance_pose(ra = 30, re = -120, la = 30, le = -120, rl = 14, rk = -26, ll = 14, lk = -26, nod = 1)
 			var/list/both_out = dance_pose(ra = 72, re = 6, la = 72, le = 6, rl = 14, ll = 14)
 			var/list/tick_a = dance_pose(ra = 38, re = -85, la = -12, le = -28, rl = 12, rk = -20, ll = 12, lk = -20, lean = -8, nod = 1)
@@ -137,20 +132,20 @@
 			var/list/A = dance_pose(ra = 60, re = 70, la = -40, le = 60, rl = -34, rk = -20, ll = 62, lk = -76, lean = 4, hop = 1)
 			var/list/M = dance_pose(ra = 10, re = 70, la = 10, le = 70, rl = 18, rk = -34, ll = 18, lk = -34, lean = 4)
 			for (var/way in list(EAST, WEST))
-				. += list(list(0.5, "out", way, A), list(0.5, "in", 0, M), list(0.5, "out", 0, dance_mirrored(A)), list(0.5, "in", 0, M))
+				. += list(list(0.5, "out", way, A), list(0.5, "in", 0, M), list(0.5, "out", 0, limb_pose_mirrored(A)), list(0.5, "in", 0, M))
 		if ("shuffle")
 			var/list/A = dance_pose(ra = 60, re = 30, la = -30, le = 30, rl = 44, rk = -6, ll = -26, lk = -20, hop = 1)
 			var/list/B = dance_pose(ra = 20, re = 50, la = 20, le = 50, rl = 4, rk = -8, ll = 52, lk = -80)
 			for (var/way in list(EAST, WEST))
 				for (var/i = 1 to 2)
-					. += list(list(0.25, "out", way, A), list(0.25, "ease", 0, B), list(0.25, "out", 0, dance_mirrored(A)), list(0.25, "ease", 0, dance_mirrored(B)))
+					. += list(list(0.25, "out", way, A), list(0.25, "ease", 0, B), list(0.25, "out", 0, limb_pose_mirrored(A)), list(0.25, "ease", 0, limb_pose_mirrored(B)))
 		if ("moonwalk")
 			// Side on, gliding backwards: one foot flat and sliding, the other up on its toe.
 			for (var/way in list(EAST, WEST))
 				var/back = way == EAST ? -1 : 1
 				for (var/i = 1 to 2)
 					var/list/A = dance_pose(ra = -16, re = 26, la = 24, le = 22, rl = -24, ll = 20, lk = -36, lean = back * -4, x = back * (i * 6 - 12))
-					var/list/B = dance_mirrored(A)
+					var/list/B = limb_pose_mirrored(A)
 					B["x"] = back * (i * 6 - 9)
 					B["lean"] = back * -4
 					. += list(list(0.5, "ease", way, A), list(0.5, "ease", 0, B))
@@ -193,9 +188,9 @@
 			var/list/slap = dance_pose(ra = 16, re = -24, la = 16, le = -24, rl = 16, rk = -30, ll = 16, lk = -30, nod = 1)
 			var/list/clap = dance_pose(ra = 36, re = -112, la = 36, le = -112, rl = 8, ll = 8)
 			var/list/cross_a = dance_pose(ra = 44, re = -118, la = 26, le = -108, rl = 8, ll = 8, hip = 1.5)
-			var/list/cross_b = dance_mirrored(cross_a)
+			var/list/cross_b = limb_pose_mirrored(cross_a)
 			var/list/thumb = dance_pose(ra = 38, re = -85, la = 104, le = 74, rl = 8, ll = 8, hip = -2, head = 6)
-			for (var/list/P in list(slap, slap, clap, clap, cross_a, cross_b, thumb, dance_mirrored(thumb)))
+			for (var/list/P in list(slap, slap, clap, clap, cross_a, cross_b, thumb, limb_pose_mirrored(thumb)))
 				. += list(list(0.18, "out", SOUTH, P), list(0.32, "line", 0, P))
 		if ("tomb walk")
 			// Like a wall painting: side on, one hand flat ahead, one flat behind.
@@ -254,7 +249,7 @@
 		if ("march")
 			var/way = R.home & (EAST | WEST) ? R.home : 0
 			var/list/A = way ? dance_pose(ra = -40, re = 6, la = 46, le = 6, rl = 60, rk = -64) : dance_pose(ra = 8, la = 20, le = 30, rl = 30, rk = -56)
-			. += dance_again(list(list(0.5, "ease", way, A), list(0.5, "ease", 0, dance_mirrored(A))), 4)
+			. += dance_again(list(list(0.5, "ease", way, A), list(0.5, "ease", 0, limb_pose_mirrored(A))), 4)
 		if ("swagger")
 			var/list/A = dance_pose(ra = 24, re = 30, la = 58, le = 70, hip = 3, lean = 6, head = -8, rl = 6, ll = 20, lk = -26, nod = 1)
 			var/list/B = dance_pose(ra = 16, re = 20, la = 40, le = 90, hip = 1, lean = 2, head = -3, rl = 8, ll = 10)
@@ -275,7 +270,7 @@
 			. += list(list(0.5, "ease", 0, dance_pose(ra = 168, re = 6, la = 84, le = 26, rl = 26, ll = 26, lean = -10, hop = 5)), list(0.5, "in", 0, B, "dust"))
 		if ("air drums")
 			var/list/A = dance_pose(ra = 74, re = 74, la = 34, le = -34, rl = 16, rk = -20, ll = 16, lk = -20, head = 4, nod = 2)
-			. += dance_again(list(list(0.25, "in", SOUTH, A), list(0.25, "in", 0, dance_mirrored(A))), 6)
+			. += dance_again(list(list(0.25, "in", SOUTH, A), list(0.25, "in", 0, limb_pose_mirrored(A))), 6)
 			. += list(list(0.5, "out", 0, dance_pose(ra = 150, re = 20, la = 150, le = 20, rl = 16, ll = 16, hop = 3)), list(0.5, "in", 0, dance_pose(ra = 44, re = -20, la = 44, le = -20, rl = 20, rk = -34, ll = 20, lk = -34, nod = 3), "dust"))
 		if ("conductor")
 			var/list/four = list(list(40, 30), list(24, -60), list(92, 20), list(132, 30))
@@ -395,7 +390,7 @@
 			. += dance_again(dance_sides(list(list(0.4, "in", 0, A), list(0.6, "out", 0, B))), 2)
 		if ("seat wave")
 			var/list/A = dance_pose(ra = 152, re = 12, la = 152, le = 12, lean = 6, head = 4)
-			. += dance_again(list(list(1, "ease", 0, A), list(1, "ease", 0, dance_mirrored(A))), 2)
+			. += dance_again(list(list(1, "ease", 0, A), list(1, "ease", 0, limb_pose_mirrored(A))), 2)
 		if ("row")
 			var/side = R.home & (EAST | WEST)
 			var/f = R.home == WEST ? -1 : 1
@@ -419,7 +414,7 @@
 	var/side = way & (EAST | WEST)
 	var/list/A = side ? dance_pose(ra = -34, re = 40, la = 44, le = 60, rl = 32, rk = -6, ll = -24, lk = -16, hop = 1) : dance_pose(ra = 20, re = 30, la = 48, le = 44, rl = 8, rk = -34, ll = 4, hip = 2.5, lean = 4, head = -5)
 	var/list/M = side ? dance_pose(ra = 4, re = 50, la = 4, le = 50, rl = 8, rk = -14, ll = 8, lk = -14) : dance_pose(ra = 24, re = 30, la = 24, le = 30, rl = 8, rk = -14, ll = 8, lk = -14)
-	. = list(list(0.6, "out", way, A, cue), list(0.4, "ease", 0, M), list(0.6, "out", 0, dance_mirrored(A)), list(0.4, "ease", 0, M))
+	. = list(list(0.6, "out", way, A, cue), list(0.4, "ease", 0, M), list(0.6, "out", 0, limb_pose_mirrored(A)), list(0.4, "ease", 0, M))
 
 /// Returns one round of a couple's dance; alone, a dancer does their half of it.
 /proc/dance_couple(dance, obj/effect/dance_rig/R)
@@ -445,7 +440,7 @@
 				walk["l_knee"] = -14
 				walk["x"] = dx + (R.leads ? f : -f) * i * 5
 				if (i == 2)
-					walk = dance_mirrored(walk)
+					walk = limb_pose_mirrored(walk)
 					walk["x"] = dx + (R.leads ? f : -f) * i * 5
 				. += list(list(0.4, "out", way, walk), list(0.6, "line", 0, walk))
 			// The dip: the leader bends over, the other lies back across their arm.
@@ -509,13 +504,13 @@
 		if ("money")
 			for (var/obj/effect/dance_rig/R in rigs())
 				for (var/i = 1 to 2)
-					var/obj/effect/dance_piece/P = R.dance_speck(null, -10, 6, -rand(6, 20), rand(6, 14), 9)
+					var/obj/effect/limb_piece/P = R.dance_speck(null, -10, 6, -rand(6, 20), rand(6, 14), 9)
 					P.icon = 'icons/obj/items.dmi'
 					P.icon_state = pick("dollar", "20dollar", "100dollar")
 
 /// Throws one small speck from a spot on the dancer and lets it fall away.
 /obj/effect/dance_rig/proc/dance_speck(paint, from_x, from_y, by_x, by_y, time)
-	var/obj/effect/dance_piece/P = new(null)
+	var/obj/effect/limb_piece/P = new(null)
 	P.vis_flags = VIS_INHERIT_PLANE
 	P.mouse_opacity = 0
 	P.layer = base_layer + 0.01
@@ -538,7 +533,7 @@
 
 /// Shows a short piece of text rising beside the dancer.
 /obj/effect/dance_rig/proc/dance_puff(text, at_x, at_y, by_x, by_y, time)
-	var/obj/effect/dance_piece/P = new(null)
+	var/obj/effect/limb_piece/P = new(null)
 	P.vis_flags = VIS_INHERIT_PLANE
 	P.mouse_opacity = 0
 	P.layer = base_layer + 0.01
@@ -554,26 +549,26 @@
 
 /// Walks the dancer one tile the way they face, or backwards still facing it, sliding there over time. Returns TRUE when nothing was in the way.
 /obj/effect/dance_rig/proc/stride(time, backwards = FALSE)
-	var/turf/from = owner.loc
+	var/turf/from = dancer.loc
 	striding = TRUE
 	// The slide below draws this step, as one walked at that pace (agent_movement.dm); without
 	// this Move() draws another one first, and the dancer jumps back a tile at every step.
-	owner.human_tile_walking_step = TRUE
-	owner.human_tile_walk_time = time
-	step(owner, backwards ? turn(facing, 180) : facing)
-	owner.human_tile_walking_step = FALSE
+	dancer.human_tile_walking_step = TRUE
+	dancer.human_tile_walk_time = time
+	step(dancer, backwards ? turn(facing, 180) : facing)
+	dancer.human_tile_walking_step = FALSE
 	if (backwards)
-		owner.set_dir(facing)
-	home_dir = owner.dir
+		dancer.set_dir(facing)
+	home_dir = dancer.dir
 	mark_spot()
-	if (owner.loc == from)
+	if (dancer.loc == from)
 		striding = FALSE
 		return FALSE
 	// The slide reports itself as a step too, which must not start a walk.
-	if (owner.client)
-		owner.human_subtile_smooth_pulse((owner.x - from.x) * 32, (owner.y - from.y) * 32, time)
+	if (dancer.client)
+		dancer.human_subtile_smooth_pulse((dancer.x - from.x) * 32, (dancer.y - from.y) * 32, time)
 	else
-		owner.human_tile_step_slide((owner.x - from.x) * 32, (owner.y - from.y) * 32, time)
+		dancer.human_tile_step_slide((dancer.x - from.x) * 32, (dancer.y - from.y) * 32, time)
 	striding = FALSE
 	return TRUE
 
@@ -582,14 +577,14 @@
 	set waitfor = FALSE
 	var/me = run
 	for (var/end = world.time + time * 0.5, world.time < end, sleep(world.tick_lag))
-		if (run != me || !owner)
+		if (run != me || !dancer)
 			return
-		if (!storey_locate(/mob/living, get_step(owner, facing), owner))
+		if (!storey_locate(/mob/living, get_step(dancer, facing), dancer))
 			stride(time)
 			return
 
 /// Deletes a finished speck.
-/proc/dance_drop(obj/effect/dance_piece/P, delay)
+/proc/dance_drop(obj/effect/limb_piece/P, delay)
 	set waitfor = FALSE
 	sleep(delay)
 	qdel(P)

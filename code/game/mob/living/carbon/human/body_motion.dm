@@ -71,13 +71,6 @@
 				return TRUE
 	return FALSE
 
-/// Brings the limbs of a dancer who comes into a player's sight to where the dance has got to.
-/mob/living/human/proc/limbs_revealed()
-	if (dance_rig && dance_rig.owner == src)
-		for (var/obj/effect/dance_rig/R in dance_rig.rigs())
-			if (R.unseen)
-				R.catch_up()
-
 /// Returns TRUE when this human is lying or prone and drawn rotated rather than with a prone icon.
 /mob/living/human/proc/body_motion_turned()
 	return (lying || prone) && !species.prone_icon

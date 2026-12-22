@@ -30,13 +30,13 @@
 	for (var/mob/living/human/H in people)
 		if (!H.dance_can())
 			continue
-		var/obj/effect/dance_rig/R = H.limb_rig()
+		var/obj/effect/dance_rig/R = H.limbs()
 		R.leave_group()
 		R.dance = "crew"
 		R.crew = C
 		R.beat = beat
 		if (!C.rigs.len)
-			C.home = dance_facing(H.dir)
+			C.home = limb_facing(H.dir)
 		C.rigs += R
 		C.mid_x += H.x * 32
 		C.mid_y += H.y * 32
@@ -47,7 +47,7 @@
 	var/slot = 0
 	for (var/obj/effect/dance_rig/R in C.rigs)
 		R.slot = ++slot
-		R.perform(start_at || world.time + 2)
+		R.dance_on(start_at || world.time + 2)
 	return C
 
 /// Returns the parts of a routine.
@@ -141,7 +141,7 @@
 		if (part.len > 4 && part[5] && part[6] == R.slot)
 			move = part[5]
 			at = list(0, 0)
-		at = dance_turned(at[1], at[2], dir2angle(way) - 180)
+		at = limb_turned(at[1], at[2], dir2angle(way) - 180)
 		at[1] += own[1]
 		at[2] += own[2]
 		var/late = part[4] * (R.slot - 1)

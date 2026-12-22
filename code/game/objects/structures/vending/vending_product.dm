@@ -11,7 +11,8 @@
 	var/image/product_image			//an image to be used as an overlay in the vending machine
 	var/list/product_item = list()	//the actual objects
 	var/is_stack = FALSE
-	var/stack_color = null	// dyed stacks keep their colour while they are only a count
+	var/stack_color = null	// colour of stacks listed before the stall kept the stacks themselves
+	var/obj/item/stack/sample = null	// never sold: shows what a sold-out listing was, so it can be restocked
 	var/tmp/base_vending_row_key = 0
 /datum/data/vending_product/New(var/_vending_machine, var/path, var/name = null, var/_amount = 1, var/_price = 0, var/_color = null, var/_icon = null, var/_icon_state = null, var/atom/movable/M = null)
 	..()
@@ -33,12 +34,10 @@
 	price = _price
 	display_color = _color
 	vending_machine = _vending_machine
-	if (M && !istype(M, /obj/item/stack))
+	if (M && (!istype(M, /obj/item/stack) || istype(vending_machine, /obj/structure/vending/sales)))
+		is_stack = istype(M, /obj/item/stack)
 		product_item += M
 		M.forceMove(vending_machine)
-	else if (M && vending_machine && istype(M, /obj/item/stack) && istype(vending_machine, /obj/structure/vending/sales))
-		is_stack = TRUE
-		qdel(M)
 	if (_icon && _icon_state)
 		product_image = image(icon=_icon, icon_state = _icon_state)
 		product_image.color = _color
@@ -57,18 +56,73 @@
 
 /datum/data/vending_product/Destroy()
 	vending_machine = null
+	QDEL_NULL(sample)
 	. = ..()
 
-/// Returns TRUE when I may join this listing: a stack only joins stacks of its own colour.
-/datum/data/vending_product/proc/takes_stack_of(obj/item/I)
-	if (!istype(I, /obj/item/stack))
+/// Returns a stack showing this listing's marks, or null when it was only ever a count.
+/datum/data/vending_product/proc/shown_stack()
+	return (locate(/obj/item/stack) in product_item) || sample
+
+/// Returns TRUE when I may join this listing: a stack only joins stacks it could be piled with.
+/datum/data/vending_product/proc/takes_stack_of(obj/item/stack/I)
+	if (!istype(I))
 		return TRUE
-	if (!stack_color)
-		// Listed before colours were kept, or undyed: goods come out as new, so match that.
-		var/obj/item/fresh = new product_path
-		stack_color = fresh.color
+	var/obj/item/stack/kept = shown_stack()
+	if (kept)
+		return stacks_alike(I, kept)
+	// Listed as a plain count: those goods come out as new, so match that.
+	var/obj/item/stack/fresh = new product_path
+	if (!istype(fresh))
 		qdel(fresh)
-	return I.color == stack_color
+		return FALSE
+	if (stack_color)
+		fresh.color = stack_color
+	. = stacks_alike(I, fresh)
+	qdel(fresh)
+
+/// Returns TRUE when stacks A and B have the same colour and marks (origin, strain and so on).
+/datum/data/vending_product/proc/stacks_alike(obj/item/stack/A, obj/item/stack/B)
+	return A.color == B.color && A.stack_compatible(B) && B.stack_compatible(A)
+
+/// Puts stack S away with this listing, topping up the stacks already kept.
+/datum/data/vending_product/proc/keep_stack(obj/item/stack/S)
+	amount += S.amount
+	for (var/obj/item/stack/kept in product_item)
+		if (kept.amount < kept.max_amount)
+			S.transfer_to(kept)
+		if (QDELETED(S) || S.amount <= 0)
+			return
+	S.forceMove(vending_machine)
+	product_item += S
+	QDEL_NULL(sample)
+
+/// Moves count units to place from the kept stacks, then from any stock that is only a count.
+/datum/data/vending_product/proc/hand_over_stacks(atom/place, count)
+	amount -= count
+	for (var/obj/item/stack/kept in product_item.Copy())
+		if (count <= 0)
+			return
+		var/obj/item/stack/sold = kept
+		if (kept.amount > count)
+			sold = kept.split(count)
+			kept.update_icon()
+			kept.update_strings()
+		else
+			product_item -= kept
+			if (!product_item.len)
+				kept.amount++ // the sample is an extra unit, so the buyer still gets them all
+				sample = kept.split(1)
+		count -= sold.amount
+		sold.update_icon()
+		sold.update_strings()
+		sold.forceMove(place)
+	if (count > 0)
+		var/obj/item/stack/product = new product_path
+		product.amount = count
+		if (stack_color)
+			product.color = stack_color
+		product.update_icon()
+		product.forceMove(place)
 
 /// Takes p_amount of this product out of the vending machine for user. Returns the item, or FALSE if unavailable.
 /datum/data/vending_product/proc/get_product(var/product_location, var/p_amount=1, var/mob/user)
@@ -90,14 +144,7 @@
 		if (amount <= 0 || amount < p_amount || !product_location)
 			return
 		if (is_stack)
-			var/obj/item/stack/product = new product_path
-			if (product)
-				product.amount = p_amount
-				if (stack_color)
-					product.color = stack_color
-				product.update_icon()
-				product.forceMove(product_location)
-				amount -= p_amount
+			hand_over_stacks(product_location, p_amount)
 		else
 			if (product_item.len)
 				for(var/i=1, i<=p_amount, i++)

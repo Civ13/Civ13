@@ -250,7 +250,7 @@
 	if (dance_rig && dance_rig.mode != LIMBS_IDLE && dance_rig.mode != LIMBS_GAIT && dance_rig.mode != LIMBS_MUSIC)
 		return FALSE
 	limb_music_note = world.time
-	var/obj/effect/dance_rig/R = limb_rig()
+	var/obj/effect/dance_rig/R = limbs()
 	if (limb_music != kind || limb_music_from != I)
 		var/watched = !!limb_music
 		limb_music = kind
@@ -291,31 +291,28 @@
 /// Plays one stroke, over time.
 /obj/effect/dance_rig/proc/play_stroke(time)
 	if (mode != LIMBS_MUSIC)
-		leave_group()
-		run++
-		mode = LIMBS_MUSIC
-		grip = 1
-		face_all(dance_facing(owner.dir))
-	else if (facing != dance_facing(owner.dir))
-		face_all(dance_facing(owner.dir))
+		start(LIMBS_MUSIC)
+		face_all(limb_facing(dancer.dir))
+	else if (facing != limb_facing(dancer.dir))
+		face_all(limb_facing(dancer.dir))
 	else if (!pieces["tune"] || pieces["tune"].alpha == 0)
 		find_holds()
-	var/stroke = owner.limb_music_strokes++
+	var/stroke = dancer.limb_music_strokes++
 	for (var/obj/effect/dance_rig/R in rigs())
-		var/list/poses = limb_music_poses(owner.limb_music, R.facing)
+		var/list/poses = limb_music_poses(dancer.limb_music, R.facing)
 		var/list/P = poses[stroke % poses.len + 1]
-		if (owner.buckled)
+		if (dancer.buckled)
 			for (var/k in list("r_leg", "r_knee", "l_leg", "l_knee", "hop", "hip"))
 				P[k] = 0
 		R.strike(P, time, "out")
 
 /// Returns TRUE while the instrument is up: during a note, between two of them, and on the march.
 /obj/effect/dance_rig/proc/playing_music()
-	return owner && owner.limb_music && (mode == LIMBS_MUSIC || mode == LIMBS_GAIT)
+	return dancer && dancer.limb_music && (mode == LIMBS_MUSIC || mode == LIMBS_GAIT)
 
 /// Puts a gait's arms on the instrument. The strokes follow the steps.
 /obj/effect/dance_rig/proc/gait_with_music(list/P, angle)
-	var/list/poses = limb_music_poses(owner.limb_music, facing)
+	var/list/poses = limb_music_poses(dancer.limb_music, facing)
 	var/list/one = poses[1]
 	var/list/other = poses[min(2, poses.len)]
 	var/t = (1 + sin(angle * 2)) / 2
@@ -327,13 +324,13 @@
 
 /// Shows the instrument, bow and drumsticks while they are played and takes them away after. Held things are out of sight meanwhile.
 /obj/effect/dance_rig/proc/place_music()
-	var/kind = playing_music() ? owner.limb_music : null
-	var/obj/I = kind ? owner.limb_music_from : null
+	var/kind = playing_music() ? dancer.limb_music : null
+	var/obj/I = kind ? dancer.limb_music_from : null
 	if (!kind && !pieces["tune"])
 		return
 	var/side = facing & (EAST | WEST)
 	for (var/part in list("tune", "r_stick", "l_stick"))
-		var/obj/effect/dance_piece/P = pieces[part]
+		var/obj/effect/limb_piece/P = pieces[part]
 		if (!P)
 			P = new(null)
 			P.joint = part
@@ -344,19 +341,19 @@
 		return
 	var/list/hands = kind == "keys" ? list() : list("r_held", "l_held")
 	for (var/part in hands)
-		var/obj/effect/dance_piece/P = pieces[part]
+		var/obj/effect/limb_piece/P = pieces[part]
 		P.alpha = 0
 	// Seen from behind, the player is in front of it all.
 	var/layer_at = base_layer + 0.00005
 	if (facing != NORTH)
-		var/obj/effect/dance_piece/near = pieces[facing == WEST ? "l_upper" : "r_upper"]
+		var/obj/effect/limb_piece/near = pieces[facing == WEST ? "l_upper" : "r_upper"]
 		layer_at = near.layer - 0.00005
 		if (facing == SOUTH)
 			for (var/part in list("l_upper", "r_fore", "l_fore"))
 				near = pieces[part]
 				layer_at = min(layer_at, near.layer - 0.00005)
 	if (limb_music_place(kind, side))
-		var/obj/effect/dance_piece/P = pieces["tune"]
+		var/obj/effect/limb_piece/P = pieces["tune"]
 		P.icon = I.icon
 		P.icon_state = I.icon_state
 		P.color = I.color
@@ -366,7 +363,7 @@
 	var/list/sticks = limb_music_sticks(kind, side)
 	for (var/s in sticks)
 		var/list/stick = sticks[s]
-		var/obj/effect/dance_piece/P = pieces["[s]_stick"]
+		var/obj/effect/limb_piece/P = pieces["[s]_stick"]
 		P.icon = 'icons/effects/dance_masks.dmi'
 		P.icon_state = "solid"
 		P.dir = SOUTH
@@ -377,13 +374,13 @@
 /// Returns the transform of an instrument that goes with a joint now at at.
 /obj/effect/dance_rig/proc/music_matrix(list/out)
 	var/side = facing & (EAST | WEST)
-	var/list/place = limb_music_place(owner.limb_music, side)
+	var/list/place = limb_music_place(dancer.limb_music, side)
 	if (!place)
 		return matrix()
 	// The pictures are drawn for one side; the other way round they are turned over.
 	var/flip = facing == NORTH || facing == WEST
 	var/matrix/M = matrix()
-	M.Turn(limb_music_lie(owner.limb_music_from) - place[4])
+	M.Turn(limb_music_lie(dancer.limb_music_from) - place[4])
 	M.Scale(flip ? -place[5] : place[5], place[5])
 	M.Translate(flip ? -place[2] : place[2], place[3])
 	return M * out[place[1]]
@@ -391,7 +388,7 @@
 /// Returns the transform of a bow or a stick held at the point hand.
 /obj/effect/dance_rig/proc/stick_matrix(s, list/hand)
 	var/side = facing & (EAST | WEST)
-	var/list/sticks = limb_music_sticks(owner.limb_music, side)
+	var/list/sticks = limb_music_sticks(dancer.limb_music, side)
 	var/list/stick = sticks[s]
 	if (!stick)
 		return matrix()

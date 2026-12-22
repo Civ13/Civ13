@@ -173,7 +173,7 @@ var/global/list/limb_work_words = null
 	var/kind = limb_work_kind(target, tool)
 	if (limb_floor_work(kind) && (dir & (NORTH | SOUTH)))
 		set_dir(pick(EAST, WEST))
-	var/obj/effect/dance_rig/R = limb_rig()
+	var/obj/effect/dance_rig/R = limbs()
 	return R.work(kind, target, tool && tool == l_hand)
 
 /// Ends the work motion with this run number, if it is still the one going on.
@@ -189,7 +189,7 @@ var/global/list/limb_work_words = null
 	sleep(world.tick_lag)
 	if (run != me || mode != LIMBS_WORK)
 		return
-	if (owner && seat_pose && owner.limb_sits())
+	if (dancer && seat_pose && dancer.limb_sits())
 		mode = LIMBS_SEAT
 		arms_free()
 	else
@@ -197,37 +197,34 @@ var/global/list/limb_work_words = null
 
 /// Works away until something else moves the limbs. Returns the run number.
 /obj/effect/dance_rig/proc/work(kind, atom/target, left_handed)
-	leave_group()
-	. = ++run
 	if (mode == LIMBS_SEAT && !acting && !holding)
 		keep_seat()
-	mode = LIMBS_WORK
 	work_over = FALSE
-	grip = 1
 	dance = kind
-	face_all(dance_facing(owner.dir))
+	. = start(LIMBS_WORK)
+	face_all(limb_facing(dancer.dir))
 	work_on(., kind, target, left_handed)
 
 /obj/effect/dance_rig/proc/work_on(me, kind, atom/target, left_handed)
 	set waitfor = FALSE
-	var/seated = owner.buckled
+	var/seated = dancer.buckled
 	while (run == me)
 		var/list/strokes = limb_work_strokes(kind, facing)
 		for (var/i = 1 to strokes.len)
 			var/list/stroke = strokes[i]
-			if (!owner || !owner.limbs_can())
+			if (!dancer || !dancer.limbs_can())
 				qdel(src)
 				return
 			// Somebody turned them: the strokes are drawn for one way only.
-			if (dance_facing(owner.dir) != facing)
-				face_all(dance_facing(owner.dir))
+			if (limb_facing(dancer.dir) != facing)
+				face_all(limb_facing(dancer.dir))
 				break
 			for (var/obj/effect/dance_rig/R in rigs())
 				var/list/seen = R == src ? strokes : limb_work_strokes(kind, R.facing)
 				seen = seen[i]
 				var/list/P = seen[3]
 				if (left_handed)
-					P = limb_other_hand(P)
+					P = limb_pose_other_hand(P)
 				if (seated)
 					P = P.Copy()
 					for (var/k in list("r_leg", "r_knee", "l_leg", "l_knee", "hop"))
@@ -239,20 +236,13 @@ var/global/list/limb_work_words = null
 			if (stroke.len > 3)
 				work_hit(target, stroke[4])
 
-/// Returns a pose with the arms' parts swapped, for a tool in the left hand.
-/proc/limb_other_hand(list/P)
-	. = P.Copy()
-	for (var/k in list("arm", "elbow", "ashort", "aim", "angle"))
-		.["r_[k]"] = P["l_[k]"]
-		.["l_[k]"] = P["r_[k]"]
-
 /// Shows a stroke landing: the thing worked on gives a little, and bits fly off it.
 /obj/effect/dance_rig/proc/work_hit(atom/target, paint)
 	if (!paint)
 		return
 	var/turf/there = target ? get_turf(target) : null
-	var/dx = there ? (there.x - owner.x) * 20 - owner.step_x * 0.5 : 0
-	var/dy = there ? (there.y - owner.y) * 20 - owner.step_y * 0.5 : 0
+	var/dx = there ? (there.x - dancer.x) * 20 - dancer.step_x * 0.5 : 0
+	var/dy = there ? (there.y - dancer.y) * 20 - dancer.step_y * 0.5 : 0
 	if (!dx && !dy)
 		dx = facing == EAST ? 14 : (facing == WEST ? -14 : 0)
 		dy = facing == NORTH ? 10 : -8
@@ -424,7 +414,7 @@ var/global/list/limb_work_words = null
 			return list(list(4, "ease", A + brace), list(4, "ease", B + brace))
 		if ("climb")
 			var/list/A = side ? dance_pose(ra = 158, re = 10, la = 96, le = 50, rl = 26, rk = -40, ll = 74, lk = -92) : dance_pose(ra = 156, re = 10, la = 84, le = 74, rl = 14, rk = -10, ll = 48, lk = -78)
-			var/list/B = side ? dance_pose(ra = 96, re = 50, la = 158, le = 10, rl = 74, rk = -92, ll = 26, lk = -40) : dance_mirrored(A)
+			var/list/B = side ? dance_pose(ra = 96, re = 50, la = 158, le = 10, rl = 74, rk = -92, ll = 26, lk = -40) : limb_pose_mirrored(A)
 			A["steady"] = 2
 			B["steady"] = 2
 			return list(list(5, "ease", A), list(5, "ease", B))
@@ -470,7 +460,7 @@ var/global/list/limb_work_words = null
 					return list(list(3, "ease", D + stand), list(3, "ease", C + stand), list(1.5, "line", C + stand))
 				if ("search")
 					var/list/C = side ? dance_pose(ra = 82, re = 0, la = 30, le = 30, lean = 24 * f) : dance_pose(ra = 60, re = -30, la = 30, le = -70, nod = 2, lean = 5)
-					var/list/D = side ? dance_pose(ra = 40, re = 20, la = 80, le = 0, lean = 24 * f, head = 8 * f) : dance_mirrored(C)
+					var/list/D = side ? dance_pose(ra = 40, re = 20, la = 80, le = 0, lean = 24 * f, head = 8 * f) : limb_pose_mirrored(C)
 					return list(list(3, "ease", C + stand), list(3, "ease", D + stand))
 				if ("butcher")
 					var/list/C = side ? dance_pose(ra = 66, re = 0, la = 40, le = 20, lean = 24 * f) : dance_pose(ra = 40, re = -44, la = 30, le = -70, nod = 3)
