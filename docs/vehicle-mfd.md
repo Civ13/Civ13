@@ -76,6 +76,17 @@ display of M shows. It returns null when the window opened, or a refusal.
   are drawn on it, and "Come in by" one hands the helm the run in
   (`harbour_approach.dm`). "Sail to another land" sets a voyage plan over the
   sea edges (`voyage_plan.dm`), whose way the page's foot line then reads.
+- Ships built from frames (kind `hull` too): HELM and CHART, opened from
+  "Helm displays" in the window of the ship's wheel
+  (`code/modules/naval/wheel_mfd.dm`). Every key goes through
+  `wheel_order()`, the same as the window's buttons (`ships/wheels.dm`). HELM
+  has the telegraph only with an engine; W/S move it a step, Q/E move the
+  rudder a step (or turn her a quarter where she does not steer freely) and A
+  drops or weighs the anchor. The reading's `wheel` flag tells the page to
+  leave out what only a tiller has. CHART lays and follows a line
+  (`axis/ship.chart_plan`), takes a channel and sets a voyage plan. What both
+  helms draw comes from the `sea_chart_*` procs in `hull_mfd.dm`; her
+  instruments and lookout come from the craft kept for her papers.
 - Diving hulls (`code/modules/naval/hull_diving.dm`, `hull_mfd.dm`): DIVE,
   a fifth page on the tiller of a hull with ballast tanks or a diving
   station, where it only reads, and the one page of the diving station
