@@ -87,7 +87,7 @@
 	. = 0
 	for (var/obj/structure/factory_belt/B in range(drive_range, src))
 		var/on_belt = 0
-		for (var/obj/item/I in B.loc)
+		for (var/obj/item/I in storey_contents(B.loc, B))
 			if (factory_belt_cargo_item(I) && ++on_belt >= FACTORY_SHAFT_TILE_SLOTS)
 				break
 		. += on_belt

@@ -198,7 +198,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 		clear_column(slot_rect(slot))
 		return
 	for (var/turf/T in slot_turfs(slot))
-		for (var/atom/movable/AM in T)
+		for (var/atom/movable/AM in T) // any storey: the whole room is cleared
 			if (ismob(AM) && AM:client)
 				continue
 			if (istype(AM, /atom/movable/lighting_overlay))
@@ -324,7 +324,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 		// Twice: taking a floor out can drop what stood on it, or rubble, here.
 		for (var/pass in 1 to 2)
 			for (var/turf/T in cells)
-				for (var/atom/movable/AM in T)
+				for (var/atom/movable/AM in T) // any storey: the whole column is cleared
 					if ((ismob(AM) && AM:client) || istype(AM, /atom/movable/lighting_overlay) || istype(AM, /atom/movable/lighting_fullbright) || (keep && (AM in keep)))
 						continue
 					qdel(AM)

@@ -56,7 +56,7 @@
 	var/list/room = room_description_tiles(here, my_storey) // room_descriptions.dm
 	if (islist(room))
 		for (var/turf/T in room)
-			for (var/obj/structure/light_fixture/electric/L in T)
+			for (var/obj/structure/light_fixture/electric/L in T) // any storey: the storey is checked below
 				if (storey_of(L) == my_storey)
 					. += L
 		return

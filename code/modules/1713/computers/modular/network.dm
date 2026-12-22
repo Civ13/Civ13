@@ -135,31 +135,31 @@ var/global/list/computer_lan_state = null
 		S.lan_network = N
 		if (!istype(S, /obj/structure/data_lan_cable/fibre))
 			N.copper++
-		for (var/obj/structure/modular_computer/M in S.loc)
+		for (var/obj/structure/modular_computer/M in S.loc) // any storey: the storey is checked below
 			var/obj/item/computer_module/network_card/card = M.network_card()
 			if (M.anchored && M.storey_fitting == S.storey_fitting && card && !card.wireless)
 				N.hosts += M
 				keys += (M.z * 1000000) + (M.y * 1000) + M.x
-		for (var/obj/structure/data_switch/W in S.loc)
+		for (var/obj/structure/data_switch/W in S.loc) // any storey: the storey is checked below
 			if (W.anchored && W.storey_fitting == S.storey_fitting)
 				N.switches += W
-		for (var/obj/structure/data_router/R in S.loc)
+		for (var/obj/structure/data_router/R in S.loc) // any storey: the storey is checked below
 			if (R.anchored && R.storey_fitting == S.storey_fitting)
 				N.routers |= R
-		for (var/obj/structure/smart_hub/H in S.loc)
+		for (var/obj/structure/smart_hub/H in S.loc) // any storey: the storey is checked below
 			if (H.anchored && H.storey_fitting == S.storey_fitting)
 				N.hubs += H
-		for (var/obj/structure/data_modem/D in S.loc)
+		for (var/obj/structure/data_modem/D in S.loc) // any storey: the storey is checked below
 			if (D.anchored && D.storey_fitting == S.storey_fitting)
 				N.modems += D
-		for (var/obj/structure/data_uplink/U in S.loc)
+		for (var/obj/structure/data_uplink/U in S.loc) // any storey: the storey is checked below
 			if (U.anchored && U.storey_fitting == S.storey_fitting)
 				N.uplinks += U
-		for (var/obj/structure/data_dish/D in S.loc)
+		for (var/obj/structure/data_dish/D in S.loc) // any storey: the storey is checked below
 			if (D.anchored && D.storey_fitting == S.storey_fitting)
 				N.dishes += D
 		// Microwave link dishes bridge like satellite dishes (microwave.dm).
-		for (var/obj/structure/data_microwave/D in S.loc)
+		for (var/obj/structure/data_microwave/D in S.loc) // any storey: the storey is checked below
 			if (D.anchored && D.storey_fitting == S.storey_fitting)
 				N.dishes += D
 		for (var/side in list(NORTH, SOUTH, EAST, WEST))

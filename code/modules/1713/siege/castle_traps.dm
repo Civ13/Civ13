@@ -226,7 +226,7 @@
 	if (!low || !high)
 		return
 	for (var/turf/T in block(low, high))
-		for (var/obj/structure/castle_trapdoor/D in T)
+		for (var/obj/structure/castle_trapdoor/D in T) // any storey: the trapdoors are on the level below
 			. += D
 
 /obj/structure/castle_trap_lever/attack_hand(mob/living/user)

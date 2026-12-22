@@ -248,7 +248,7 @@ var/global/list/region_look_around_cache = null
 				if (length(.) >= ROOM_DESC_EXITS)
 					return
 	for (var/turf/T in tiles)
-		var/obj/structure/multiz/climb = locate() in T
+		var/obj/structure/multiz/climb = locate() in T // any storey: a tunnel or ladder between levels takes the whole tile
 		if (!climb || QDELETED(climb))
 			continue
 		var/key = room_exit_key(T)
@@ -398,7 +398,7 @@ var/global/list/region_look_around_cache = null
 		return
 	var/list/order = list()
 	for (var/turf/T in tiles)
-		for (var/obj/structure/room_description/D in T)
+		for (var/obj/structure/room_description/D in T) // any storey: the storey is checked below
 			if (!QDELETED(D) && D.room_storey == storey)
 				order[D] = T.y * 10000 + T.x
 	while (order.len)

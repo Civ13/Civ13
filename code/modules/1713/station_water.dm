@@ -42,7 +42,7 @@
 				return "fresh water"
 			if (river_current_direction(T) && river_stage_at(T) > STATION_WATER_LOW_STAGE)
 				return "the river"
-		for (var/obj/O in T)
+		for (var/obj/O in storey_contents(T, A))
 			var/feed = O.feeds_station_water()
 			if (feed)
 				return feed
@@ -108,7 +108,7 @@
 	if (!T)
 		return
 	for (var/turf/N in range(1, T))
-		for (var/obj/structure/S in N)
+		for (var/obj/structure/S in N) // any storey: every storey's fixture looks again
 			if (S.water_capacity && !QDELETED(S))
 				S.station_water_feed()
 

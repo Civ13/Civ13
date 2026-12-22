@@ -88,7 +88,7 @@
 	if (!T)
 		return null
 	for (var/turf/N in list(T) + floor_drain_cardinals(T))
-		for (var/obj/structure/sewer_piece/drain/floor/D in N)
+		for (var/obj/structure/sewer_piece/drain/floor/D in N) // any storey: the storey is checked below
 			if (storey_of(D) == storey && floor_drain_route(D))
 				return D
 	return null

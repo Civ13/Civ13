@@ -141,7 +141,7 @@ class Accounting(unittest.TestCase):
         body = SOURCE.split("/trommel/stamp_one_stone(", 1)[1].split("\n/", 1)[0]
         steps = (
             "var/turf/T = get_turf(S)",
-            "for (var/obj/item/stack/stack in T)",
+            "for (var/obj/item/stack/stack in storey_contents(T, S))",
             "if (++stack_count >= output_stack_limit)",
             'mill_stop_reason = "clear the sluice output tile and restart it"',
             "mill_water()",

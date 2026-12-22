@@ -222,7 +222,7 @@
 /proc/aloft_restore_aboard(list/turfs)
 	var/list/aboard = null
 	for (var/turf/T in turfs)
-		for (var/atom/movable/M in T)
+		for (var/atom/movable/M in T) // any storey: only what was saved aboard the aircraft
 			if (M.aloft_saved_aboard && M.loc == T && !QDELETED(M))
 				LAZYADD(aboard, M)
 	return aboard

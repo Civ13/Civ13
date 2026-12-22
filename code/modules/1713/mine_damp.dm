@@ -56,7 +56,7 @@ var/global/list/mine_fans = null
 	if (!kind || mine_damp_fan_near(src))
 		return FALSE
 	for (var/turf/T in range(DAMP_SPREAD, src))
-		if (T.density || (locate(/obj/effect/mine_damp) in T))
+		if (T.density || (locate(/obj/effect/mine_damp) in T)) // any storey: the damp fills the whole tile
 			continue
 		new /obj/effect/mine_damp(T, kind)
 	if (H && kind == "blackdamp")

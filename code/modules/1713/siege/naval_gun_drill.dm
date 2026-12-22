@@ -41,10 +41,10 @@
 	if (!C.ammotype)
 		return null
 	for (var/turf/T in range(1, C))
-		for (var/obj/item/I in T)
+		for (var/obj/item/I in storey_contents(T, C))
 			if (istype(I, C.ammotype))
 				return I
-		for (var/obj/structure/closet/crate/K in T)
+		for (var/obj/structure/closet/crate/K in storey_contents(T, C))
 			if (K.opened)
 				continue
 			for (var/obj/item/I in K)
@@ -110,7 +110,7 @@
 		return FALSE
 	if (craft_at(T))
 		return FALSE
-	for (var/obj/O in T)
+	for (var/obj/O in T) // any storey: a falling shell strikes whatever stands on the tile
 		if (O.density || istype(O, /obj/covers) || istype(O, /obj/structure/vehicleparts))
 			return FALSE
 	return TRUE

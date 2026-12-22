@@ -104,8 +104,8 @@
 			steel_walls += F.wall_weight(wall, TRUE)
 		// Only what is filed on the frame's tile: mid-step the next tile's
 		// contents overlap it (frame.dm total_weight()).
-		for (var/obj/O in F.loc)
-			if (O.loc != F.loc || istype(O, /obj/structure/rails))
+		for (var/obj/O in F.loc) // any storey: vehicle_ground_leaves() checks the storey
+			if (O.loc != F.loc || istype(O, /obj/structure/rails) || vehicle_ground_leaves(O, F.loc, src))
 				continue
 			// What each weighs (vehicle_weights.dm): a packed crate counts what
 			// is in it, an engine its size, a fuel tank its fuel.
@@ -115,8 +115,8 @@
 				fitted += O.vehicle_carried_weight()
 				if (istype(O, /obj/structure/bed/chair))
 					seats++
-		for (var/mob/living/L in F.loc)
-			if (L.loc == F.loc)
+		for (var/mob/living/L in F.loc) // any storey: vehicle_ground_leaves() checks the storey
+			if (L.loc == F.loc && !vehicle_ground_leaves(L, F.loc, src))
 				cargo += vehicle_rider_weight(L)
 	var/allowance = seats * VEHICLE_SEAT_ALLOWANCE + frames * VEHICLE_FRAME_PAYLOAD
 	return list(fitted + walls + max(cargo, allowance), fitted + steel_walls + allowance)

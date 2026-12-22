@@ -565,7 +565,7 @@ proc/is_complete_print(var/print)
 			return
 		for(var/turf/T in range(range, origin))
 			var/use_alpha = 255 - (step_alpha * get_dist(origin, T))
-			for(var/atom/A in T.contents)
+			for(var/atom/A in storey_contents(T, src))
 				if(A.fluorescent == 1)
 					A.fluorescent = 2 //To prevent light crosstalk.
 					if(A.invisibility)

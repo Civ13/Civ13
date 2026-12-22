@@ -51,7 +51,7 @@
 		if (!isturf(S.loc))
 			continue
 		for (var/turf/T in train_platform_tiles(S.loc, S.dir))
-			for (var/mob/living/human/H in T)
+			for (var/mob/living/human/H in storey_contents(T, S))
 				if (H.stat == CONSCIOUS && !H.incapacitated())
 					return TRUE
 	return FALSE

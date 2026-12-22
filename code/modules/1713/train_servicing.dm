@@ -478,7 +478,7 @@ var/global/list/train_axle_oils = list("castor_oil", "fat_oil", "olive_oil", "co
 /// Returns the ash pit under one of the serviced sections, or null.
 /obj/structure/trains/locomotive/coal/proc/ash_pit()
 	for (var/obj/structure/trains/S in service_sections())
-		var/obj/structure/rail_ash_pit/pit = locate() in S.loc
+		var/obj/structure/rail_ash_pit/pit = storey_locate(/obj/structure/rail_ash_pit, S.loc, S)
 		if (pit)
 			return pit
 	return null

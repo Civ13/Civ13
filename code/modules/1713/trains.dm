@@ -927,7 +927,7 @@ var/global/train_solo_move = FALSE
 			if (F == loc || F.density)
 				continue
 			var/blocked = FALSE
-			for(var/atom/movable/O in F)
+			for(var/atom/movable/O in storey_contents(F, src))
 				if (O.density)
 					blocked = TRUE
 					break
