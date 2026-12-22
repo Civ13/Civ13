@@ -87,3 +87,6 @@ nearest first, with how far away they are and in which direction. Click
 lists the named places around it under **Around town**, just after Start
 Here, so a note on the board can say "bring planks to the Old Sawmill" and a
 newcomer can find it.
+
+To name a whole town, its districts or its buildings for your faction, see
+[Towns](Guide_to_Factions.md#towns).
