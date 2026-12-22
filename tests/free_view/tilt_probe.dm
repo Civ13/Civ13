@@ -42,6 +42,7 @@ var/tilt_runtime_error = FALSE
 // Stands in for a player's client, as far as a picture of one thing asks it.
 /datum/tilt_probe_owner
 	var/view_squash = TILT_SQUASH
+	var/hud_edit_mode = FALSE
 	var/view = "15x15"
 	var/atom/eye = null
 
@@ -676,6 +677,8 @@ var/tilt_runtime_error = FALSE
 		tilt_check(far_side.len == 1 && !far_side["0"], "bearing [bearing], the hall's far side stands whole from end to end ([json_encode(far_side)])")
 		var/near_x = bearing == 160 ? 20 : 29
 		tilt_check(!V.tilt_cut(locate(24, 24, 1)) && !V.tilt_cut(locate(near_x, 18, 1)) && !V.tilt_cut(locate(near_x, 24, 1)), "and its near sides go down with their corner")
+	V.cut_update(0, round_hall)
+	tilt_check(!V.tilt_cut(locate(21, 10, 1)) && !V.tilt_cut(locate(29, 10, 1)) && V.tilt_cut(locate(29, 12, 1)) > 0, "the ends of the near wall go down with it, also where they hide no open floor")
 	// What a floor hides from someone on the second storey, at the foot of the screen south.
 	V.cut_update(0, round_hall)
 	V.look_bearing = 0
@@ -683,9 +686,48 @@ var/tilt_runtime_error = FALSE
 	V.owner = viewer
 	tilt_check(V.ceiled(locate(24, 16, 1), 1) && !V.ceiled(locate(24, 18, 1), 1), "the walkway is a floor over the hall")
 	var/obj/structure/lamp/lamp_big/covered = new(locate(24, 19, 1))
-	var/obj/structure/lamp/lamp_big/open = new(locate(24, 22, 1))
+	var/obj/structure/lamp/lamp_big/far_lamp = new(locate(24, 22, 1))
 	tilt_check(V.floor_hides(covered, covered.loc), "a lamp on the ground behind the walkway is hidden by it")
-	tilt_check(!V.floor_hides(open, open.loc), "and one farther back is not")
+	tilt_check(!V.floor_hides(far_lamp, far_lamp.loc), "and one farther back is not")
+	// The middle of a leg of a turn.
+	V.turn_from = 0
+	V.turn_to = 45
+	V.turn_start = world.time - 4
+	V.turn_time = 9
+	V.leg_nodes = list(0, 15, 30, 45)
+	V.leg_nodes_at = world.time - 4
+	V.leg_nodes_each = 3
+	var/list/rest = V.leg_angles()
+	var/rest_each = V.leg_each(rest)
+	tilt_check(rest.len == 3 && abs(rest[1] - 20) < 0.01 && rest[2] == 30 && rest[3] == 45, "the rest of a leg goes through the steps it was laid out in ([json_encode(rest)])")
+	tilt_check(abs(free_view_step_at(rest_each, 1) - 2) < 0.01 && abs(free_view_step_at(rest_each, 2) - 5) < 0.01 && free_view_step_at(3, 2) == 6, "each at its own time")
+	tilt_check(json_encode(V.near_sides(2)) == json_encode(V.near_sides(40)) && V.near_sides(2).len == 2, "the sides that count as near stay the same all through it")
+	V.turn_time = 0
+	tilt_check(V.near_sides(2).len == 1 && V.near_sides(40).len == 2, "and go by the bearing while nothing turns")
+	var/list/leg = V.leg_nodes
+	V.order_begin(leg)
+	var/image/ordered = image(null, far_lamp)
+	ordered.plane = TILT_PLANE
+	ordered.layer = V.tilt_layer(far_lamp, 1, TILT_THINGS)
+	var/list/layers = V.order_layers(ordered, leg)
+	var/worst = layers ? 0 : 1
+	for (var/k = 1 to length(layers))
+		V.depth_bearing = V.quarter + leg[k]
+		V.depth_zero = view_depth_key(V.centre, V.depth_bearing)
+		worst = max(worst, abs(layers[k] - V.tilt_layer(far_lamp, 1, TILT_THINGS)))
+	tilt_check(worst < TILT_PART / 10, "a picture's order runs with the turn (off by [worst])")
+	V.leg_nodes = null
+	V.order_leg = null
+	var/list/had_pieces = V.raised_pieces(locate(24, 24, 1), 99)
+	var/list/had_images = list()
+	for (var/list/piece in had_pieces)
+		had_images += piece[1]
+	var/list/new_pieces = V.raised_pieces(locate(24, 24, 1), 99)
+	var/list/kept_pieces = V.raised_keep(had_pieces, new_pieces)
+	tilt_check(had_images.len && kept_pieces.len == had_images.len && (new_pieces[1][1] in had_images), "pieces of a tile that are the same again are kept ([kept_pieces.len] of [had_images.len])")
+	new_pieces = V.raised_pieces(locate(24, 24, 1), 0)
+	kept_pieces = V.raised_keep(had_pieces, new_pieces)
+	tilt_check(kept_pieces.len < new_pieces.len, "and those of a wall that is cut away now are not")
 	V.owner = null
 	V.view_storey = 0
 	V.in_hall = FALSE
@@ -694,12 +736,12 @@ var/tilt_runtime_error = FALSE
 	// Two windows side by side in an upper wall.
 	V.quarter = 0
 	V.cut_update(0, list())
-	var/obj/structure/window/classic/pane = new(locate(5, 5, 1))
+	var/obj/structure/window/classic/first_pane = new(locate(5, 5, 1))
 	new /obj/structure/window/classic(locate(6, 5, 1))
 	V.sites.Cut()
 	V.scanned.Cut()
 	var/list/faces = list()
-	for (var/list/piece in V.raised_pieces(pane.loc, 99))
+	for (var/list/piece in V.raised_pieces(first_pane.loc, 99))
 		faces[piece[2]]++
 	tilt_check(faces["front"] == 1 && faces["left"] == 1 && !faces["right"], "between two windows in a row there is no side ([json_encode(faces)])")
 	qdel(V)

@@ -26,6 +26,12 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - The client swings a turning matrix round, but moves a picture in a straight line. So the ground is turned in short straight
   steps while the plane is straight (`free_view_between()`); otherwise things would slip over it. Each step costs the client
   time, which is why a slow tip has at most `TIP_PIECES` of them.
+- The order of depth changes for everything at once while the view turns. Sent as it changes, it is more than the client can
+  take, so each picture has its layers for the whole leg of the turn in its own movement (`order.dm`). What is made in the middle
+  of a leg goes through the rest of the same steps (`leg_rest()`): other steps would leave gaps and put floors over feet.
+- A picture made while the view turns is late by whatever the server and the client are behind, so as few as possible are. A leg
+  ends where other sides of things come to face the viewer (`leg_sides()`), and what those show and cut away is made before the
+  next one begins. A tile that is read again keeps the pieces that are the same (`raised_keep()`).
 - Ceiling lights hang just under the floor above (`tilt_hang()`).
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
   With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and
@@ -81,8 +87,8 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   with it (`wall_gone()`).
 - In an indoor hall that is open to its roof, everything on the viewer's side of the player goes down, and the galleries on the
   other sides show whole, with who and what is on them (`hall_look()`). Somebody under a walkway across the hall is still in it
-  (`hall_tile()`); a room under a gallery is a room of its own. The side across the hall stays whole at every bearing
-  (`hall_behind()`).
+  (`hall_tile()`); a room under a gallery is a room of its own. The side across the hall stays whole at every bearing,
+  and the near one goes down from corner to corner (`hall_behind()`).
 - What hangs in its own picture, such as a ceiling lamp and its beam, can't be ordered against each floor over it. It is
   left out when a floor or roof lies across the line from the viewer to it (`floor_hides()`).
 - Windows and doors beside each other in a row are one wall: no side is drawn between two openings.

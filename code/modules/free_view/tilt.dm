@@ -57,6 +57,7 @@
 	var/list/cut_whole = list() // buildings and walls that would hide the player = TRUE
 	var/list/cut_own = list() // the building the player is in, or those round their hall = TRUE
 	var/list/near_ways = list() // the sides of a tile that face the viewer
+	var/near_most = 0 // and the one that does the most
 	var/list/hall_rows = list() // row or column = where the open floor of the player's hall begins and ends in it, as of the last look
 	var/datum/side_view/reader = null // owned
 	var/raised_for = null // the bearing and middle the pieces were last ordered for
@@ -621,10 +622,14 @@
 	var/obj/deck = parts[3]["[top]"]
 	return istype(deck, /obj/structure/loft/upper_deck) ? floor_piece(T, deck, top * TILT_STOREY, top) : null
 
+/// Returns whether the view is in a leg of a turn of its own, which stays between the edge and the middle of a quarter.
+/datum/free_view/proc/leg_running()
+	return !swing && turn_time > 0 && world.time < turn_start + turn_time
+
 /// Returns the sides of a tile that face the viewer when bearing is at the top of the screen, as a list of directions of the map. While the view turns, those that do at the start or the end of the leg in hand: they stay the same all through it.
 /datum/free_view/proc/near_sides(bearing)
 	var/sides = 0
-	for (var/at in !swing && turn_time > 0 && world.time < turn_start + turn_time ? list(turn_from, turn_to) : list(bearing))
+	for (var/at in leg_running() ? list(turn_from, turn_to) : list(bearing))
 		var/x = -sin(at)
 		var/y = -cos(at)
 		if (abs(x) > TILT_SIDE)
@@ -646,6 +651,7 @@
 	cuts = list()
 	hall_rows = list()
 	near_ways = near_sides(bearing)
+	near_most = angle2dir((free_view_quarter(leg_running() ? (turn_from + turn_to) / 2 : bearing) + 180) % 360)
 	var/x = -sin(bearing) // the way to the viewer, along the map
 	var/y = -cos(bearing)
 	cut_whole = list()
@@ -749,7 +755,7 @@
 			sides++
 	return sides > 1
 
-/// Returns whether the row of tiles from T away from way runs over the open floor of the player's hall, or T lies past the end of that floor, in line with the walls that do: a stair tower in the corner of the hall comes down with the wall beside it.
+/// Returns whether the row of tiles from T away from way runs over the open floor of the player's hall, or T lies past the end of that floor on the side nearest the viewer, in line with the walls that do: a stair tower in a near corner of the hall comes down with the wall beside it.
 /datum/free_view/proc/hall_behind(turf/T, way)
 	var/along = way & (EAST | WEST)
 	var/onward = way & (NORTH | EAST)
@@ -757,6 +763,8 @@
 	var/list/ends = hall_row(along, along ? T.y : T.x)
 	if (ends[1])
 		return onward ? at > ends[1] : at < ends[2]
+	if (way != near_most)
+		return FALSE
 	ends = hall_row(along, along ? centre.y : centre.x)
 	return ends[1] && (onward ? at > ends[2] : at < ends[1])
 
