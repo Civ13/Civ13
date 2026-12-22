@@ -267,15 +267,25 @@
 /// The station shuttle is out at her holding point (or her trip out was cut short): those aboard leave the station and the round.
 /// They are counted now, so anyone who stepped aboard while the hatches were closing goes too; newcomers still stay (aboard_dock).
 /datum/station_shift/proc/ferry_out_of_sight()
+	// A save keeps who is where as it began.
+	if (persistence_save_active())
+		addtimer(CALLBACK(src, PROC_REF(ferry_out_of_sight)), 1 SECOND)
+		return
 	var/datum/crew_roster/R = crew_roster()
 	var/datum/station_shuttle/F = station_shuttle()
 	if (ferry == "away" && (!F || F.at_holding()))
 		ferry_wait_away()
 	for (var/mob/living/human/H in aboard_dock())
+		if (istype(map) && !map.station_departs(H))
+			continue
 		departed += H.real_name
 		log_game("Station shift: [key_name(H)] left the station on the station shuttle.")
 		R?.leave(H.mind)
 		station_leave_round(H)
+
+/// Hook: H is about to leave the station and the round on the station shuttle. FALSE keeps them aboard.
+/obj/map_metadata/proc/station_departs(mob/living/human/H)
+	return TRUE
 
 /// Holds the station shuttle at Central Command (the escape shuttle is coming). A docked one finishes its stop first.
 /datum/station_shift/proc/ferry_hold()

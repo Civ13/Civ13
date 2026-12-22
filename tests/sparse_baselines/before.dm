@@ -1,0 +1,28 @@
+// The part of the probe that also builds on older revisions (run.py --against):
+// write one of the four scenes, or load a save another build wrote.
+/world/New()
+	switch (world.params["mode"])
+		if ("write-ground")
+			sparse_scene_ground()
+			sparse_save("ground")
+		if ("write-fixture")
+			sparse_scene_fixture()
+			sparse_save("fixture")
+		if ("write-orbit")
+			sparse_scene_orbit()
+			sparse_save("orbit")
+		if ("read-ground")
+			sparse_scene_ground(FALSE)
+			sparse_load("ground")
+		if ("read-fixture")
+			sparse_scene_fixture(FALSE)
+			sparse_load("fixture")
+		if ("read-orbit")
+			sparse_scene_orbit(FALSE)
+			sparse_load("orbit")
+		else
+			// The cases only this build knows (probe.dm).
+			call(text2path("/proc/sparse_new_case"))(world.params["mode"])
+	if (!sparse_failed)
+		sparse_result("PASS: [world.params["mode"]]")
+	del(world)

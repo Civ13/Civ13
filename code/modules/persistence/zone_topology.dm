@@ -375,6 +375,7 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 				if(!(key in header_keys)) throw EXCEPTION("Missing zone capture header")
 		var/list/sparse_cells = sparse ? sparse_level_cells(F, z, sparse) : null
 		var/baseline_zone = sparse ? sparse["zone"] : null
+		var/datum/sparse_baseline/base = sparse ? sparse_file_baseline(sparse, z) : null
 		if(sparse && sparse["cells"] < world.maxx * world.maxy && (!istext(baseline_zone) || !validated_zones[baseline_zone])) throw EXCEPTION("Sparse level names no saved baseline zone")
 		// A plain cell belongs to its template's zone (functions.dm).
 		var/list/plain = sparse_plain_level(F, z, sparse)
@@ -406,7 +407,7 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 				if(sparse)
 					var/plain_template = plain_cells ? plain_cells[(y - 1) * world.maxx + x] : 0
 					if(!columns || next_column > columns.len || columns[next_column] != x)
-						validated_zone_grid += plain_template ? plain_zones[plain_template] : baseline_zone
+						validated_zone_grid += plain_template ? plain_zones[plain_template] : (base.keeps_map ? base.cell_zone(x, y) : baseline_zone)
 						TICK_CHECK
 						continue
 					if(plain_template) throw EXCEPTION("Plain cell is also saved at [x],[y],[z]")
@@ -421,12 +422,40 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 				if(F["index"] != zone_index(x, y, z) || !istext(id) || !validated_zones[id]) throw EXCEPTION("Captured zone membership differs")
 				validated_zone_grid += id
 				TICK_CHECK
+	if(kept_level_cells) state["spawns"] = spawns_on_kept_levels(state["spawns"])
 	var/list/spawns = state["spawns"]
 	G.check_fields(spawns, list("latejoin", "start", "join", "paradrop", "supply"))
 	validate_zone_spawns(spawns["latejoin"], TRUE)
 	for(var/key in list("start", "join", "paradrop", "supply")) validate_zone_spawns(spawns[key])
 	if(persistence_active_operation && persistence_active_operation.kind == "load") validate_current_zone_identities()
 	validated_zone_state = state
+
+// A cell the load keeps has the spawn points the running map gave it, so a
+// changed map's arrive where it puts them. Saved cells have the saved ones.
+/map_storage/proc/spawns_on_kept_levels(list/saved)
+	var/list/result = list("latejoin" = list())
+	var/list/named = saved["latejoin"]
+	for(var/group in named) result["latejoin"][group] = kept_spawn_rows(named[group], latejoin_turfs[group])
+	for(var/group in latejoin_turfs)
+		if(!(group in named)) result["latejoin"][group] = kept_spawn_rows(list(), latejoin_turfs[group])
+	result["start"] = kept_spawn_rows(saved["start"], newplayer_start)
+	result["join"] = kept_spawn_rows(saved["join"], latejoin)
+	result["paradrop"] = kept_spawn_rows(saved["paradrop"], paradrop_landmarks)
+	result["supply"] = kept_spawn_rows(saved["supply"], supplydrop_turfs)
+	return result
+
+/map_storage/proc/kept_spawn_rows(list/saved, list/current)
+	var/list/rows = list()
+	for(var/list/row in saved)
+		var/list/kept = kept_level_cells["[row["z"]]"]
+		if(!kept || !kept[(row["y"] - 1) * world.maxx + row["x"]]) rows += list(row)
+	for(var/turf/T in current)
+		var/list/kept = kept_level_cells["[T.z]"]
+		if(kept && kept[(T.y - 1) * world.maxx + T.x]) rows += list(list("x" = T.x, "y" = T.y, "z" = T.z, "zone" = saved_zone_index(T)))
+	return rows
+
+/map_storage/proc/saved_zone_index(turf/T)
+	return validated_zone_grid[zone_index(T.x, T.y, T.z)]
 
 /map_storage/proc/validate_current_zone_identities()
 	var/list/seen = list()

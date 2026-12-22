@@ -12,6 +12,11 @@ target (a stable offset by port), warns players two minutes ahead, rechecks the
 holds and the save age, then runs the normal `ticker.savemap()`. A failure or
 refusal backs off 15 minutes and tells admins; it never restarts the world.
 
+A map can ask for its own interval (`world_save_interval()` in
+[map_record.dm](../code/modules/persistence/map_record.dm)); the checkpoint then
+starts on that instead of the four hours. The [persistent station](persistent-station.md)
+saves every hour.
+
 ## Policy
 
 Keep a successful save no more than four hours old while a Persistence region is occupied and in normal play. Start ahead of the deadline to leave time for export, validation, and a retry. A blocked or failed save can miss the target; report that to operators rather than bypassing a save guard or forcing a restart. The target is per region, not shared by all worlds in a shard group.

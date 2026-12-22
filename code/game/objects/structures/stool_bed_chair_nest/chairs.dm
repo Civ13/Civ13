@@ -53,6 +53,7 @@
 		layer = FLY_LAYER
 	else
 		layer = OBJ_LAYER
+	storey_fitting_show() // multiz/storey_fittings.dm: up on a storey it is drawn over that floor
 
 /obj/structure/bed/chair/set_dir()
 	..()

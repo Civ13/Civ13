@@ -430,6 +430,13 @@
 		compartment_shutter_wake(R) // airlocks.dm
 	return R
 
+/// Returns TRUE when its air is still what a room like it is found with (compartment_fill), to a hundredth of a kPa and a tenth of a degree.
+/datum/compartment/proc/air_as_found()
+	var/slack = 0.01 * turfs.len
+	if (breaches)
+		return air.oxygen + air.co2 + air.inert < slack
+	return abs(air.oxygen - COMPARTMENT_FRESH_OXYGEN * turfs.len) < slack && abs(air.inert - COMPARTMENT_FRESH_INERT * turfs.len) < slack && air.co2 < slack && abs(air.temperature - initial(air.temperature)) < 0.1
+
 /// cells: the turfs and the storey of each. vents: list(turf, storey, vacuum cells beside it) for each cell that meets vacuum.
 /datum/compartment/New(list/cell_turfs = list(), list/cell_storeys = list(), list/cell_vents = list())
 	settled_at = world.time

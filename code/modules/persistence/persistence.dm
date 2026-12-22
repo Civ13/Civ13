@@ -20,6 +20,7 @@
 			map.default_research = 19
 		map.gamemode = map.book_research_enabled() ? "Persistent (Book Research)" : "Persistent (Auto-Research)"
 		config.allow_vote_restart = FALSE
+		map.persistent_world_begins()
 		to_chat(world, "<big><b>The current round is now a Persistent Round.</b></big>")
 	else
 		map.persistence = FALSE

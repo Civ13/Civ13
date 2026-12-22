@@ -175,8 +175,9 @@ GENERATED = ('config/shard_region.json', 'config/lifecycle-token.txt', 'config/l
 # GATEWAY is the always-up world on the front door's port: it hosts no play, never
 # saves or sleeps, restarts on its own port to update (never a standby handover) and
 # sends every player on to their land through the relay (code/modules/persistence/region_gateway.dm).
+# STATION is the persistent station, a group of its own with one region (docs/persistent-station.md).
 KINDS = ('SURFACE', 'OCEANIC', 'UNDERGROUND', 'RAILYARD', 'RAID', 'ORBIT', 'OTHER', 'BARRACKS', 'BATTLE', 'EVENT', 'TUTORIAL',
-         'EXPEDITION', 'GATEWAY')
+         'EXPEDITION', 'GATEWAY', 'STATION')
 # Pocket Stronghold 13 (Valgorithms/Pocket-Stronghold-13) runs as its own game: a group with
 # "game": "ps13". PS13_LOBBY is its always-up setup world (the group's mainland, and its
 # version authority); each PS13_FORT holds one party's fortress, generated from the site
