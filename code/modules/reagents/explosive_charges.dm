@@ -404,7 +404,7 @@
 		return FALSE
 	active = TRUE
 	if (user)
-		firer = user
+		SET_LAZY(firer, user)
 	prime(user)
 	return TRUE
 

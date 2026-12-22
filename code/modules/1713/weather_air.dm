@@ -125,9 +125,10 @@ var/global/datum/weather_air_grid/weather_air = null
 	if (!isnum(rh))
 		rh = 70
 	if (climate == "savanna")
-		if (season == SEASON_WET)
+		// The same wet and dry halves as its rain (climate_weather_state).
+		if (season == SEASON_WET || season == SEASON_SUMMER || season == SEASON_FALL)
 			rh = 80
-		else if (season == SEASON_DRY)
+		else
 			rh = 35
 	return rh
 
@@ -145,12 +146,14 @@ var/global/datum/weather_air_grid/weather_air = null
 	return clamp(100 * (WEATHER_AIR_E ** (17.62 * dew_c / (243.12 + dew_c) - 17.62 * temp_c / (243.12 + temp_c))), 0, 100)
 
 // Strongest storm and heat system over a point, as list(storm, heat, severe).
-/// Returns the strongest storm, heat and severity values of weather systems at x, y.
-/proc/weather_air_systems_at(x, y)
+/// Returns the strongest storm, heat and severity values of the weather systems in near at x, y.
+/proc/weather_air_systems_at(x, y, list/near = weather_systems)
 	var/storm = 0
 	var/heat = 0
 	var/severe = FALSE
-	for (var/datum/weather_system/S in weather_systems)
+	for (var/datum/weather_system/S in near)
+		if (abs(x - S.origin_x - S.vel_x * (world.time - S.origin_time)) >= S.radius_x * 1.1)
+			continue
 		var/strength = S.strength_at(x, y)
 		if (S.kind == WEATHER_SYSTEM_HEAT)
 			heat = max(heat, strength)
@@ -165,11 +168,16 @@ var/global/datum/weather_air_grid/weather_air = null
 	var/fraction = climate_season_fraction()
 	for (var/row = 0, row < rows, row++)
 		var/y = row * WEATHER_AIR_CELL + WEATHER_AIR_CELL / 2
+		// Only the systems that reach this row; strength_at() is 0 past 1.1 radii.
+		var/list/near = list()
+		for (var/datum/weather_system/S in weather_systems)
+			if (abs(y - S.centre_y()) < S.radius_y * 1.1)
+				near += S
 		for (var/col = 0, col < cols, col++)
 			var/x = col * WEATHER_AIR_CELL + WEATHER_AIR_CELL / 2
 			var/i = index(col, row)
 			var/climate = climates[i]
-			var/list/sky = weather_air_systems_at(x, y)
+			var/list/sky = weather_air_systems_at(x, y, near)
 			var/storm = sky[1]
 			var/heat = sky[2]
 			// Cloud: a storm's own cover, or a grey sky in near-saturated air.
@@ -180,7 +188,9 @@ var/global/datum/weather_air_grid/weather_air = null
 			var/daily = climate_daily_offset(climate, time_of_day, (snap ? cloud_target : cloud[i]) >= 0.4)
 			if (water[i])
 				daily /= 2
-			var/mean_target = climate_mean_at(climate, season, fraction) - 2 * storm + 6 * heat + weather_centres_temperature_at(x, y)
+			var/mean_target = climate_mean_at(climate, season, fraction) + 6 * heat + weather_centres_temperature_at(x, y)
+			// A storm cools the air; a severe one over freezing land is a blizzard and brings far colder air.
+			mean_target -= storm * (sky[3] ? (mean_target + daily < 1 ? 10 : 3) : 2)
 			var/temp_target = mean_target + daily
 			// Air over water and under rain is moister; heat dries it. The
 			// humidity is the day's mean: the moisture stays as the air cools by
@@ -242,6 +252,13 @@ var/global/datum/weather_air_grid/weather_air = null
 /datum/weather_air_grid/proc/value_at(list/field, x, y)
 	var/list/b = blend_at(x, y)
 	return field[b[1]] * b[2] + field[b[3]] * b[4] + field[b[5]] * b[6] + field[b[7]] * b[8]
+
+/// Returns the air temperature at x, y, or null when none of the cells round it holds climate.
+/datum/weather_air_grid/proc/temperature_for(climate, x, y)
+	var/list/b = blend_at(x, y)
+	if (climates[b[1]] != climate && climates[b[3]] != climate && climates[b[5]] != climate && climates[b[7]] != climate)
+		return null
+	return temp[b[1]] * b[2] + temp[b[3]] * b[4] + temp[b[5]] * b[6] + temp[b[7]] * b[8]
 
 // ---- per-tile readers ----------------------------------------
 

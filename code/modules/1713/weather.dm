@@ -140,8 +140,36 @@
 							look = ""
 							local = WEATHER_NONE
 							strength = weather_intensity
-
-				if ("Dry Season", "SUMMER", "SPRING")
+				// Northern forest gets most of its rain in the warm half of the year.
+				if ("SPRING")
+					switch (weather)
+						if (WEATHER_EXTREME)
+							look = "snow2"
+							local = WEATHER_WET
+							strength = weather_intensity
+						if (WEATHER_WET)
+							look = "snow2"
+							local = WEATHER_WET
+							strength = weather_intensity
+						else
+							look = ""
+							local = WEATHER_NONE
+							strength = weather_intensity
+				if ("SUMMER")
+					switch (weather)
+						if (WEATHER_EXTREME)
+							look = "rain3"
+							local = WEATHER_WET
+							strength = weather_intensity
+						if (WEATHER_WET)
+							look = "rain2"
+							local = WEATHER_WET
+							strength = weather_intensity
+						else
+							look = ""
+							local = WEATHER_NONE
+							strength = weather_intensity
+				if ("Dry Season")
 					switch (weather)
 						if (WEATHER_EXTREME)
 							look = "snow1"
@@ -155,9 +183,11 @@
 							look = ""
 							local = WEATHER_NONE
 							strength = weather_intensity
+
 		if ("jungle")
 			switch (season)
-				if ("Wet Season", "WINTER", "SPRING")
+				// Tropical rain follows the high sun: summer and fall are the wet half.
+				if ("Wet Season", "SUMMER", "FALL")
 					switch (weather)
 						if (WEATHER_EXTREME)
 							look = "monsoon"
@@ -171,11 +201,15 @@
 							look = ""
 							local = weather
 							strength = weather_intensity
-				if ("Dry Season", "SUMMER", "FALL")
+				if ("Dry Season", "WINTER", "SPRING")
 					switch (weather)
 						if (WEATHER_EXTREME)
-							look = ""
-							local = WEATHER_NONE
+							look = "rain2"
+							local = WEATHER_WET
+							strength = weather_intensity
+						if (WEATHER_WET)
+							look = "rain1"
+							local = WEATHER_WET
 							strength = weather_intensity
 						else
 							look = ""
@@ -184,7 +218,7 @@
 
 		if ("savanna")
 			switch (season)
-				if ("Wet Season", "WINTER", "SPRING")
+				if ("Wet Season", "SUMMER", "FALL")
 					switch (weather)
 						if (WEATHER_EXTREME)
 							look = "rain3"
@@ -198,9 +232,13 @@
 							look = ""
 							local = weather
 							strength = weather_intensity
-				if ("Dry Season", "SUMMER", "FALL")
+				if ("Dry Season", "WINTER", "SPRING")
 					switch (weather)
 						if (WEATHER_EXTREME)
+							look = ""
+							local = WEATHER_NONE
+							strength = weather_intensity
+						if (WEATHER_WET)
 							look = ""
 							local = WEATHER_NONE
 							strength = weather_intensity
@@ -404,6 +442,9 @@
 			possibilities = list(WEATHER_NONE,WEATHER_WET)
 		if ("FALL")
 			possibilities = list(WEATHER_WET,WEATHER_NONE)
+	// In the tropics the worst storms come in the other half of the year (weather_shared.dm).
+	if (map && weather_in_tropics(map.sun_latitude) && weather_stormy_season(map.sun_latitude, season))
+		possibilities = list(WEATHER_WET, WEATHER_NONE, WEATHER_EXTREME)
 	/*
 	if (map)
 		if (global_pollution >= 2000)
@@ -425,13 +466,11 @@
 	if (!mob_area)
 		return loc_temp
 
-	// The climate's air at this time of year and day (climate_normals.dm).
-	loc_temp = climate_air_temperature(A, mob_area)
-
 	// Underground the earth holds a steady cool temperature: no weather
 	// reaches it, and the season only moves it a little. On an earth storey
 	// it holds the land's average year (cool_cellars.dm).
 	if (turf_in_cool_cellar(A))
+		loc_temp = climate_air_temperature(A, mob_area)
 		loc_temp = cool_cellar_temperature(loc_temp, A)
 		var/datum/building_room/cellar_room = building_room_at(get_turf(A))
 		// Earth tubes and heat pumps on this storey (ground_heat.dm).
@@ -451,7 +490,8 @@
 
 	// The weather on this tile: a storm overhead or pinned zone weather.
 	var/local_weather = weather_at(A)
-	loc_temp += climate_weather_offset(A)
+	// The air over the land, with its fronts, storms and heat (climate_normals.dm).
+	loc_temp = outdoor_air_temperature(A, mob_area)
 	// High ground is colder: hills from the terrain height file, plus any
 	// authored geographic elevation (elevation_climate.dm).
 	loc_temp -= elevation_temperature_drop(A)

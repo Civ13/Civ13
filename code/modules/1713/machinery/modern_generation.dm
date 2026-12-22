@@ -91,7 +91,7 @@ var/global/list/civ_generators = list()
 		var/obj/structure/cable/CB = powersource
 		CB.connections -= src
 		CB.power_consumers -= src
-		powersource = null
+		SET_LAZY(powersource, null)
 		CB.rebuild_supply()
 		CB.update_power_leads()
 
@@ -126,7 +126,7 @@ var/global/list/civ_generators = list()
 		disconnect_generation()
 
 /obj/structure/civ_generator/persistence_runtime_var(key)
-	return (key in list("enabled", "registered", "retired", "output_power", "output_until", "output_epoch", "charge_power", "powersource", "min_age")) || ..()
+	return (key in list("enabled", "registered", "retired", "output_power", "output_until", "output_epoch", "charge_power", "powersource_ref", "min_age")) || ..()
 
 /obj/structure/civ_generator/after_load()
 	..()
@@ -136,7 +136,7 @@ var/global/list/civ_generators = list()
 	// Constructors register the restored instance, but never start output.
 	register_generator()
 	// Rejoin the cable on this tile; the generator stays off until enabled.
-	powersource = restored_port_cable(src)
+	SET_LAZY(powersource, restored_port_cable(src))
 	if (powersource)
 		powersource.rebuild_supply()
 
@@ -176,7 +176,7 @@ var/global/list/civ_generators = list()
 		var/obj/structure/cable/CB = CC.place_turf(get_turf(src), user, turn(get_dir(user, src), 180))
 		if (!CB)
 			return
-		powersource = CB
+		SET_LAZY(powersource, CB)
 		CB.connections |= src
 		for (var/obj/structure/cable/N in range(1, CB))
 			if (N != CB && CB.same_wiring_domain(N) && N.z == CB.z && N.cable_color == CB.cable_color && N.tiledir == CB.tiledir && ((CB.tiledir == "horizontal" && N.y == CB.y) || (CB.tiledir == "vertical" && N.x == CB.x)))
@@ -248,6 +248,11 @@ var/global/list/civ_generators = list()
 		if ("Afternoon") fraction = 0.8
 		if ("Evening") fraction = 0.15
 	// Night, Dark Night and unknown labels deliberately produce no output.
+	// A low sun gives less, and one below the horizon nothing (sun_shadows.dm).
+	if (sun_enabled())
+		if (time_of_day == "Night")
+			fraction = 0.15 // only a midnight sun leaves any of it
+		fraction *= sun_strength_at(map.sun_latitude, season, time_of_day)
 	switch (weather_at(src))
 		if (WEATHER_WET) fraction *= 0.5
 		if (WEATHER_SMOG) fraction *= 0.35

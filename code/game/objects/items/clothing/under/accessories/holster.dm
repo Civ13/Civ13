@@ -4,8 +4,8 @@
 	desc = "A handgun holster."
 	icon_state = "holster"
 	slot = "utility"
-	var/obj/item/holstered = null
-	var/obj/item/holstered2 = null //for double holsters
+	var/obj/item/holstered = null // carried
+	var/obj/item/holstered2 = null // carried: for double holsters
 	var/capacity = 1
 	ripable = FALSE
 	map_storage_saved_vars = "density;icon_state;dir;name;pixel_x;pixel_y;holstered;holstered2"

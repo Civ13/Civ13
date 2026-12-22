@@ -47,7 +47,7 @@
 	return new extension_type(arglist(arguments))
 
 /datum/extension/labels
-	var/atom/atom_holder
+	var/atom/atom_holder // holder
 	var/list/labels
 
 /datum/extension/labels/New()

@@ -442,18 +442,18 @@ var/global/list/orbit_sky_edges = null
 
 /datum/orbit_sky
 	var/client/owner = null
-	var/obj/screen/orbit_sky/space_mask/space_mask
-	var/obj/screen/orbit_sky/master/master
-	var/obj/screen/orbit_sky/vacuum_light/vacuum_light
-	var/obj/screen/orbit_sky/stars/stars
-	var/obj/screen/orbit_sky/sun/sun
-	var/obj/screen/orbit_sky/limb/limb
-	var/obj/screen/orbit_sky/body/body
+	var/obj/screen/orbit_sky/space_mask/space_mask // owned
+	var/obj/screen/orbit_sky/master/master // owned
+	var/obj/screen/orbit_sky/vacuum_light/vacuum_light // owned
+	var/obj/screen/orbit_sky/stars/stars // owned
+	var/obj/screen/orbit_sky/sun/sun // owned
+	var/obj/screen/orbit_sky/limb/limb // owned
+	var/obj/screen/orbit_sky/body/body // owned
 	// Far-off asteroids drifting across the sky (orbit_sky_rocks.dm).
-	var/obj/screen/orbit_sky/rocks/rocks
-	var/obj/screen/orbit_compass/compass
-	var/obj/screen/orbit_compass/drift/drift
-	var/obj/screen/orbit_compass/needle/needle
+	var/obj/screen/orbit_sky/rocks/rocks // owned
+	var/obj/screen/orbit_compass/compass // owned
+	var/obj/screen/orbit_compass/drift/drift // owned
+	var/obj/screen/orbit_compass/needle/needle // owned
 	// What is drawn now; null until the first aim().
 	var/mode = null
 	var/heading = null

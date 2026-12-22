@@ -15,7 +15,7 @@
 	should_save = FALSE
 	var/next_work = 0
 	var/work_gap = 10 // deciseconds between lever throws
-	var/obj/item/circuit_component/vehicle_port/port_component
+	var/obj/item/circuit_component/vehicle_port/port_component // owned
 
 /obj/item/circuit_shell/vehicle_port/New()
 	. = ..()
@@ -73,7 +73,7 @@
 	var/datum/port/output/distance_output
 	var/datum/port/output/read_done
 	var/datum/port/output/worked_output
-	var/obj/item/circuit_shell/vehicle_port/shell
+	var/obj/item/circuit_shell/vehicle_port/shell // holder
 
 /obj/item/circuit_component/vehicle_port/populate_ports()
 	read_input = add_input_port("Read", PORT_TYPE_SIGNAL, trigger = PROC_REF(read_vehicle))

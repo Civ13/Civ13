@@ -194,7 +194,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 // Lit from behind: daylight on one side, a roofed room on the other.
 /// Returns TRUE when daylight is shining on the window from outside toward an indoor side.
 /obj/structure/window/classic/stained/proc/lit_from_behind()
-	if (time_of_day2luminosity[time_of_day] < time_of_day2luminosity["Early Morning"])
+	if (daylight_level() <= time_of_day2luminosity["Evening"])
 		return FALSE
 	var/outside = FALSE
 	var/inside = FALSE

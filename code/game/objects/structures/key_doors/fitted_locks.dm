@@ -210,6 +210,50 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		code = rand(100000, 999999)
 	return code
 
+// ---- crossing a border ----------------------------------------------------------
+
+/// Returns this lock as a plain list, for the travel record of the thing it is fitted to.
+/datum/lock/proc/carried()
+	. = list("kind" = kind, "code" = num2text(code, 20), "locked" = locked, "side" = side, "wear" = spring_wear)
+	if (family)
+		.["family"] = family
+	if (combo)
+		.["combo"] = "[combo]"
+	if (owner_name)
+		.["owner"] = "[owner_name]"
+	if (tied_by)
+		.["tied"] = "[tied_by]"
+	if (item_type)
+		.["item"] = "[item_type]"
+	if (length(known_by))
+		.["known"] = known_by.Copy()
+	if (length(refuses))
+		.["refuses"] = refuses.Copy()
+
+/// Returns a lock made from a list written by carried(), or null when the list is not one.
+/proc/lock_from_carried(list/R)
+	if (!islist(R) || !istext(R["kind"]))
+		return null
+	var/item = istext(R["item"]) ? text2path(R["item"]) : null
+	if (item && !ispath(item, /obj/item))
+		return null
+	var/datum/lock/L = new
+	L.kind = R["kind"]
+	L.family = istext(R["family"]) ? R["family"] : null
+	L.code = (istext(R["code"]) ? text2num(R["code"]) : 0) || 0
+	L.combo = istext(R["combo"]) ? R["combo"] : null
+	L.locked = !!R["locked"]
+	L.side = isnum(R["side"]) ? R["side"] : 0
+	L.spring_wear = isnum(R["wear"]) ? R["wear"] : 0
+	L.owner_name = istext(R["owner"]) ? R["owner"] : null
+	L.tied_by = istext(R["tied"]) ? R["tied"] : null
+	L.item_type = item
+	var/list/known = R["known"]
+	L.known_by = islist(known) ? known.Copy() : null
+	var/list/refused = R["refuses"]
+	L.refuses = islist(refused) ? refused.Copy() : null
+	return L
+
 // ---- hosts ----------------------------------------------------------------------
 
 /obj/structure/simple_door

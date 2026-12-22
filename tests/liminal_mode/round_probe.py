@@ -4,7 +4,7 @@ For every map in maps/liminal this builds a temporary copy of civ13.dme with the
 selected and round_probe.dm appended, compiles it, plays one round of each type in DreamDaemon
 from fresh evidence directories on 127.0.0.1 and checks result.json. No client and no live files.
 
-    python3 tests/liminal_mode/round_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir [--map NAME]
+    python3 tests/liminal_mode/round_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir [--map NAME] [--round team|scattered]
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -20,7 +20,7 @@ DEADLINE = 600
 BEGIN, END = '// BEGIN_SELECTED_MAP', '// END_SELECTED_MAP'
 RUNTIME = re.compile(r'runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)')
 CHECKS = {'team': ['ready', 'joined', 'exit_sealed', 'floor', 'marker', 'creature', 'panel', 'way_out', 'escaped'],
-          'scattered': ['vote', 'ready', 'apart', 'creatures', 'one_out', 'all_out']}
+          'scattered': ['vote', 'ready', 'apart', 'played', 'creatures', 'one_out', 'all_out']}
 
 
 def build(name, byond, output):
@@ -69,13 +69,14 @@ def main():
     p.add_argument('--byond-bin', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--map', action='append')
+    p.add_argument('--round', action='append', choices=list(CHECKS))
     a = p.parse_args()
     names = a.map or sorted(q.stem for q in (ROOT / 'maps/liminal').glob('*.dmm'))
     byond, output = a.byond_bin.resolve(), a.output.resolve()
     with ThreadPoolExecutor(3) as pool:
         built = dict(zip(names, pool.map(lambda n: build(n, byond, output / n), names)))
         rows = [dict(map=n, passed=False, failure='compile, see compile.log') for n in names if not built[n]]
-        rows += pool.map(lambda job: play(*job, byond, output / job[0]), [(n, kind) for n in names if built[n] for kind in CHECKS])
+        rows += pool.map(lambda job: play(*job, byond, output / job[0]), [(n, kind) for n in names if built[n] for kind in a.round or CHECKS])
     print(json.dumps(rows, indent=2))
     raise SystemExit(0 if all(r['passed'] for r in rows) else 1)
 

@@ -295,7 +295,7 @@
 		for(var/obj/roof/R in range(1,src))
 			R.update_transparency(1)
 		door_opened()
-		power_point_barrier_changed(get_turf(src))
+		power_point_barrier_changed(get_turf(src), storey_fitting)
 
 /// Plays the door's closing sound.
 /obj/structure/simple_door/proc/door_close_sound()
@@ -334,7 +334,7 @@
 		for(var/obj/roof/R in range(1,src))
 			R.update_transparency(TRUE, recheck_openings = TRUE)
 		door_closed()
-		power_point_barrier_changed(get_turf(src))
+		power_point_barrier_changed(get_turf(src), storey_fitting)
 		if (automatic_closer)
 			door_close_sound()
 			door_announce_auto_closed(automatic_closer)

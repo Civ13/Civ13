@@ -6,14 +6,20 @@
 // habitat ledger (space/habitat_ledger.dm), so a whole station costs a few
 // numbers per room to tick and nothing per tile.
 //
-// Rooms are found when first asked for (compartment_at), never by a scan at
-// start. A barrier that changes (a door opening or closing, a wall built or
+// A room is found when first asked for (compartment_at); a station map finds
+// them all once in the lobby (compartments_find_all), so nobody waits for it
+// in play. A barrier that changes (a door opening or closing, a wall built or
 // knocked down, a window put in or broken: power_point_barrier_changed in
-// power_points.dm) dissolves the rooms around it, and each room found again
-// there takes its tiles' shares of the air they held. So opening a door mixes
-// two rooms, closing it splits them with the same air, a wall knocked through
-// spreads the air into the new tiles, and a hole into vacuum vents the room
-// it opens.
+// power_points.dm) has the rooms around it found again, and each takes its
+// tiles' shares of the air they held. So opening a door mixes two rooms,
+// closing it splits them with the same air (its own tile's air is pushed
+// aside), a wall knocked through spreads the air into the new tiles, and a
+// hole into vacuum vents the room it opens.
+//
+// Finding again is cheap (compartment_flush): the search starts on every side
+// of the change at once and stops when all but one side of each old room is
+// known, and that side keeps the rest of the room unsearched. A door between a
+// cupboard and a hall costs a search of the cupboard.
 //
 // Maps turn this on with /obj/map_metadata/proc/room_compartments(). Nothing
 // ticks: a room keeps the time it was last settled, and air() works out the
@@ -33,9 +39,13 @@
 // ============================================================
 
 #define COMPARTMENT_MAX_TILES 4096
+// Cells searched on each side of a change before the sides are compared again.
+#define COMPARTMENT_SEARCH_STEP 8
 // The highest storey a hole in the floor is followed up to, and the offset that
 // turns a storey into a bit of a tile's seen mask (storeys -8 to 15).
+#define COMPARTMENT_BOTTOM_STOREY -8
 #define COMPARTMENT_TOP_STOREY 15
+#define COMPARTMENT_ALL_STOREYS 0xFFFFFF
 #define COMPARTMENT_STOREY_BIT(s) (1 << ((s) + 8))
 // Leak and heat rates per second, the same as the habitat ledger's
 // (HABITAT_LEAK_FRACTION_PER_BREACH, HABITAT_HEAT_LOSS_PER_SECOND), applied as
@@ -65,15 +75,21 @@
 	var/list/storeys = list()
 	// Edges from a room tile into vacuum: each one vents like a hull breach.
 	var/breaches = 0
+	// The cells those edges are on: list(turf, storey, edges).
+	var/list/vents = list()
 	// Read it through air(), which settles it first.
 	var/datum/habitat_ledger/air
 	// world.time the air was last brought up to date.
 	var/settled_at = 0
 	var/gone = FALSE
+	// TRUE once it or a room it was cut from held air: a gap in the hull never did.
+	var/held_air = FALSE
 	// TRUE once its fire doors shut against a pressure drop (airlocks.dm).
 	var/shuttered = FALSE
 	// Life support units working on this room's air; null until looked for.
 	var/list/machines
+	// How many of its cells a door or wall just closed: their air is pushed into the rest (take_air).
+	var/tmp/squeezed = 0
 	// \ref of a unit about to be unbolted or removed: it still works the time up to now (compartment_machine_changed).
 	var/tmp/leaving_unit = null
 
@@ -224,40 +240,6 @@
 		if (!T.compartment_storeys.len)
 			T.compartment_storeys = null
 
-/// Returns the storeys turf T has cells on: the ground and each storey with a loft piece there.
-/proc/compartment_storeys_on(turf/T)
-	. = list(0)
-	if (!length(loft_pieces))
-		return
-	for (var/obj/structure/loft/L in T)
-		if (!QDELETED(L))
-			. |= L.storey
-
-/// Returns the loft piece that makes turf T's cell on storey: its wall when it has one, else its floor, else null.
-/proc/compartment_piece(turf/T, storey)
-	. = null
-	for (var/obj/structure/loft/L in T)
-		if (QDELETED(L) || L.storey != storey)
-			continue
-		if (L.blocks)
-			return L
-		. = L
-
-/// Returns TRUE when the cell of turf T on storey is open vacuum: open space on the ground, a rooftop in the open above it.
-/proc/compartment_cell_vacuum(turf/T, storey = 0)
-	if (!T)
-		return FALSE
-	if (!storey)
-		return T.compartment_vacuum()
-	var/obj/structure/loft/L = compartment_piece(T, storey)
-	return L && !L.blocks && L.compartment_vacuum()
-
-/// Returns the storey air entering turf T on storey comes to rest on: down through each storey with no floor there.
-/proc/compartment_landing(turf/T, storey)
-	while (storey > 0 && !loft_at(T, storey))
-		storey--
-	return storey
-
 /// Returns TRUE when obj O closes its whole tile to air: a closed door, a full window, a wall-like structure.
 /proc/compartment_seals(obj/O)
 	if (!O.density)
@@ -269,33 +251,121 @@
 		return W.is_fulltile()
 	return power_point_barrier(O)
 
+// What air meets on a tile, for every storey at once, as bits of COMPARTMENT_STOREY_BIT.
+#define SCAN_FLOORS 1 // storeys with a floor or wall on this tile (the ground always)
+#define SCAN_OPEN 2 // storeys whose cell holds air
+#define SCAN_VACUUM 3 // storeys whose cell is open vacuum
+#define SCAN_WINDOWS 4 // null, or for each direction the storeys with a thin window on that edge
+
+/// Returns turf T's scan (SCAN_ indexes), kept in scans for the length of one search when given.
+/proc/compartment_scan(turf/T, list/scans = null)
+	if (scans)
+		. = scans[T]
+		if (.)
+			return
+	var/ground = COMPARTMENT_STOREY_BIT(0)
+	var/floors = ground
+	var/walls = T.density ? ground : 0
+	var/vacuum = 0
+	var/sealed = 0
+	var/list/windows = null
+	for (var/obj/O in T) // any storey: each one is noted on its own
+		if (istype(O, /obj/structure/loft) && !QDELETED(O))
+			var/obj/structure/loft/L = O
+			var/bit = COMPARTMENT_STOREY_BIT(L.storey)
+			floors |= bit
+			if (L.blocks)
+				walls |= bit
+			else if (L.compartment_vacuum())
+				vacuum |= bit
+			else
+				vacuum &= ~bit
+		if (!O.density)
+			continue
+		if (compartment_seals(O))
+			sealed |= COMPARTMENT_STOREY_BIT(O.storey_fitting)
+		else if (istype(O, /obj/structure/window))
+			if (!windows)
+				windows = new /list(WEST)
+			windows[O.dir] |= COMPARTMENT_STOREY_BIT(O.storey_fitting)
+	vacuum &= ~walls
+	if (T.compartment_vacuum())
+		vacuum |= ground
+	. = list(floors, floors & ~(walls | vacuum | sealed), vacuum, windows)
+	if (scans)
+		scans[T] = .
+
+/// Returns the storey air entering a tile on storey comes to rest on: down through each storey with no floor there.
+/proc/compartment_landing_in(list/scan, storey)
+	var/floors = scan[SCAN_FLOORS]
+	while (storey > 0 && !(floors & COMPARTMENT_STOREY_BIT(storey)))
+		storey--
+	return storey
+
+/// Returns the highest storey the air of a cell on storey reaches up its tile: through each storey with no floor over it.
+/// Below ground the floorboards overhead close a crawlspace off.
+/proc/compartment_top_in(list/scan, storey)
+	. = storey
+	if (storey < 0 || !length(loft_pieces))
+		return
+	var/floors = scan[SCAN_FLOORS]
+	while (. < COMPARTMENT_TOP_STOREY && !(floors & COMPARTMENT_STOREY_BIT(. + 1)))
+		.++
+
+/// Returns the storey air entering turf T on storey comes to rest on.
+/proc/compartment_landing(turf/T, storey)
+	return compartment_landing_in(compartment_scan(T), storey)
+
+/// Returns TRUE when the cell of turf T on storey is open vacuum: open space on the ground, a rooftop in the open above it.
+/proc/compartment_cell_vacuum(turf/T, storey = 0)
+	if (!T)
+		return FALSE
+	var/list/scan = compartment_scan(T)
+	return !!(scan[SCAN_VACUUM] & COMPARTMENT_STOREY_BIT(storey))
+
 /// Returns TRUE when air cannot stand on turf T's storey at all: a wall, vacuum, no floor up there or a sealing object.
 /proc/compartment_tile_closed(turf/T, storey = 0)
 	if (!T)
 		return TRUE
-	if (!storey)
-		if (T.density || T.compartment_vacuum())
-			return TRUE
-	else
-		var/obj/structure/loft/L = compartment_piece(T, storey)
-		if (!L || L.blocks || L.compartment_vacuum())
-			return TRUE
-	for (var/obj/O in T) // any storey: the storey is checked below
-		if (O.storey_fitting == storey && compartment_seals(O))
-			return TRUE
-	return FALSE
+	var/list/scan = compartment_scan(T)
+	return !(scan[SCAN_OPEN] & COMPARTMENT_STOREY_BIT(storey))
 
-/// Returns TRUE when a thin window on A or B on storey closes the edge between them.
-/proc/compartment_edge_closed(turf/A, turf/B, storey = 0)
-	var/towards = get_dir(A, B)
-	for (var/obj/structure/window/W in A) // any storey: the storey is checked below
-		if (W.storey_fitting == storey && W.density && !W.is_fulltile() && W.dir == towards)
-			return TRUE
-	var/back = get_dir(B, A)
-	for (var/obj/structure/window/W in B) // any storey: the storey is checked below
-		if (W.storey_fitting == storey && W.density && !W.is_fulltile() && W.dir == back)
-			return TRUE
-	return FALSE
+/// Adds the cells that share air with the cell of turf T on storey to turfs and storeys (a cell may be added that was reached before).
+/// Returns how many vacuum cells it meets: each one vents it.
+/proc/compartment_spread(turf/T, storey, list/scans, list/turfs, list/storeys)
+	. = 0
+	var/list/here = compartment_scan(T, scans)
+	// The storeys whose air this cell meets sideways: its own, and each one
+	// up an open stairwell or hole over it (nothing between them).
+	var/top = compartment_top_in(here, storey)
+	var/list/here_windows = here[SCAN_WINDOWS]
+	for (var/d in cardinal)
+		var/turf/N = get_step(T, d)
+		if (!N)
+			continue
+		var/list/there = compartment_scan(N, scans)
+		var/list/there_windows = there[SCAN_WINDOWS]
+		var/shut = (here_windows ? here_windows[d] : 0) | (there_windows ? there_windows[turn(d, 180)] : 0)
+		var/met = 0
+		for (var/level = storey to top)
+			var/bit = COMPARTMENT_STOREY_BIT(level)
+			if (shut & bit)
+				continue
+			// Into a hole on that storey: the air drops to the floor under it.
+			var/landing = level
+			if (!(there[SCAN_FLOORS] & bit))
+				if (met && !shut)
+					continue // the same cell the storey under this one dropped to
+				landing = compartment_landing_in(there, level)
+				bit = COMPARTMENT_STOREY_BIT(landing)
+			if (met & bit)
+				continue
+			met |= bit
+			if (there[SCAN_VACUUM] & bit)
+				.++
+			else if (there[SCAN_OPEN] & bit)
+				turfs += N
+				storeys += landing
 
 // ---------------------------------------------------------------- finding rooms
 
@@ -308,106 +378,274 @@
 		return R
 	if (!compartments_enabled() || compartment_tile_closed(T, storey))
 		return null
-	return compartment_fill(T, null, storey)
+	return compartment_fill(T, storey)
 
 /// Returns the room atom A is in, on its own storey, or null.
 /proc/compartment_of(atom/A)
 	return compartment_at(get_turf(A), storey_of(A))
 
+/// Finds every room on level z that has not been found yet, with its life support units.
+/proc/compartments_find_all(z = 1)
+	if (!compartments_enabled())
+		return
+	var/datum/compartment_search/S = new(list())
+	for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
+		var/list/scan = compartment_scan(T, S.scans)
+		if (!scan[SCAN_OPEN])
+			continue
+		for (var/storey = COMPARTMENT_BOTTOM_STOREY to COMPARTMENT_TOP_STOREY)
+			if ((scan[SCAN_OPEN] & COMPARTMENT_STOREY_BIT(storey)) && !compartment_get(T, storey) && !S.side_at(T, storey))
+				var/datum/compartment/R = compartment_fill(T, storey, S)
+				R?.room_machines()
+
 /// Finds the room around start on storey and gives it fresh air, or vacuum when it is open to space.
-/// old_cells, when given ("storey" = list(turf = old room), from compartment_flush), gives it instead the air its cells held in the rooms they were part of.
+/// Several rooms found in one go share a search S.
 /// Returns the room, or null when it is too big to be a room.
-/proc/compartment_fill(turf/start, list/old_cells = null, start_storey = 0)
-	var/list/found = list(start)
-	var/list/found_storeys = list(start_storey)
-	// Per tile, a bit for each storey already reached.
-	var/list/seen = list()
-	seen[start] = COMPARTMENT_STOREY_BIT(start_storey)
-	var/storeys_here = length(loft_pieces)
-	var/breaches = 0
-	// Each room-cell/vacuum-cell boundary counts once, however it was reached.
-	var/list/breach_edges = list()
-	var/i = 1
-	while (i <= found.len)
-		var/turf/T = found[i]
-		var/storey = found_storeys[i++]
-		// The storeys whose air this cell meets sideways: its own, and each one
-		// up an open stairwell or hole over it (nothing between them). Below
-		// ground the floorboards overhead close a crawlspace off.
-		var/top = storey
-		if (storeys_here && storey >= 0)
-			while (top < COMPARTMENT_TOP_STOREY && !loft_at(T, top + 1))
-				top++
-		for (var/level = storey to top)
-			for (var/d in cardinal)
-				var/turf/N = get_step(T, d)
-				if (!N || compartment_edge_closed(T, N, level))
-					continue
-				// Into a hole on that storey: the air drops to the floor under it.
-				var/landing = storeys_here ? compartment_landing(N, level) : 0
-				if (compartment_cell_vacuum(N, landing))
-					var/edge = "\ref[T]:[storey]:\ref[N]:[landing]"
-					if (!breach_edges[edge])
-						breach_edges[edge] = TRUE
-						breaches++
-					continue
-				var/bit = COMPARTMENT_STOREY_BIT(landing)
-				if (seen[N] & bit)
-					continue
-				seen[N] |= bit
-				if (compartment_tile_closed(N, landing))
-					continue
-				found += N
-				found_storeys += landing
-				if (found.len > COMPARTMENT_MAX_TILES)
-					return null
-	var/datum/compartment/R = new
-	R.settled_at = world.time
-	R.turfs = found
-	R.storeys = found_storeys
-	R.breaches = breaches
-	R.air = new /datum/habitat_ledger(found.len)
-	var/held = 0
-	if (old_cells)
-		// Each cell brings its share of its old room's air; a new cell (a
-		// wall knocked through) brings none, so the air spreads into it.
-		var/heat = 0
+/proc/compartment_fill(turf/start, start_storey = 0, datum/compartment_search/S = null)
+	var/alone = !S
+	if (alone)
+		S = new(list())
+	var/datum/compartment_side/side = S.start(start, start_storey)
+	while (!side.complete())
+		S.expand(side)
+		if (alone && side.turfs.len > COMPARTMENT_MAX_TILES)
+			return null
+	if (side.turfs.len > COMPARTMENT_MAX_TILES)
+		return null
+	// A tile of a room found before, reached past a change nobody reported: that room is gone.
+	for (var/datum/compartment/old in side.olds)
+		old.dissolve()
+	var/datum/compartment/R = new(side.turfs, side.storeys, side.vents)
+	if (R.breaches)
 		R.air.oxygen = 0
 		R.air.co2 = 0
 		R.air.inert = 0
-		for (var/n in 1 to found.len)
-			var/list/storey_cells = old_cells["[found_storeys[n]]"]
-			var/datum/compartment/old = storey_cells ? storey_cells[found[n]] : null
-			if (!old)
-				continue
-			var/share = 1 / max(1, old.air.volume)
-			R.air.oxygen += old.air.oxygen * share
-			R.air.co2 += old.air.co2 * share
-			R.air.inert += old.air.inert * share
-			heat += old.air.temperature
-			held++
-		if (held)
-			R.air.temperature = heat / held
-	// A room none of whose tiles held air before (a deck just laid) is found as at the start.
-	if (!held)
-		if (breaches)
-			R.air.temperature = orbit_ambient_c()
-		else
-			R.air.oxygen = COMPARTMENT_FRESH_OXYGEN * found.len
-			R.air.inert = COMPARTMENT_FRESH_INERT * found.len
+		R.air.temperature = orbit_ambient_c()
+	else
+		R.held_air = TRUE
+		R.air.oxygen = COMPARTMENT_FRESH_OXYGEN * R.turfs.len
+		R.air.inert = COMPARTMENT_FRESH_INERT * R.turfs.len
 	R.air.clamp_contents()
-	for (var/n in 1 to found.len)
-		var/turf/T = found[n]
-		var/storey = found_storeys[n]
-		var/datum/compartment/old = compartment_get(T, storey)
-		if (old && old != R && !old.gone)
-			old.dissolve()
-		compartment_put(T, storey, R)
-	var/list/rooms = compartment_rooms()
-	rooms += R
-	if (breaches)
+	if (R.breaches)
 		compartment_shutter_wake(R) // airlocks.dm
 	return R
+
+/// cells: the turfs and the storey of each. vents: list(turf, storey, vacuum cells beside it) for each cell that meets vacuum.
+/datum/compartment/New(list/cell_turfs = list(), list/cell_storeys = list(), list/cell_vents = list())
+	settled_at = world.time
+	turfs = cell_turfs
+	storeys = cell_storeys
+	vents = cell_vents
+	for (var/list/vent in vents)
+		breaches += vent[3]
+	air = new /datum/habitat_ledger(turfs.len)
+	for (var/n in 1 to turfs.len)
+		compartment_put(turfs[n], storeys[n], src)
+	var/list/rooms = compartment_rooms()
+	rooms += src
+
+/// Gives a room found again its cells' shares of the air their old rooms held.
+/// A cell that only now holds air (a wall knocked through) brings none, so the air spreads into it; a cell no room was found for yet brings fresh air.
+/datum/compartment/proc/take_air(datum/compartment_side/side)
+	var/held = side.unfound
+	air.oxygen = COMPARTMENT_FRESH_OXYGEN * held
+	air.co2 = 0
+	air.inert = COMPARTMENT_FRESH_INERT * held
+	var/heat = air.temperature * held
+	held_air = held > 0
+	machines = list()
+	for (var/datum/compartment/old in side.olds)
+		var/cells = side.olds[old]
+		var/share = cells / max(1, old.air.volume - old.squeezed)
+		air.oxygen += old.air.oxygen * share
+		air.co2 += old.air.co2 * share
+		air.inert += old.air.inert * share
+		heat += old.air.temperature * cells
+		held += cells
+		if (old.held_air)
+			held_air = TRUE
+		// room_machines() drops the units of its cells that went to another room.
+		if (machines && old.machines)
+			machines |= old.machines
+		else
+			machines = null
+	if (side.unfound || side.fresh_cells)
+		machines = null
+	// A room none of whose tiles held air before (a deck just laid) is found as at the start.
+	if (held)
+		air.temperature = heat / held
+	else if (breaches)
+		air.temperature = orbit_ambient_c()
+	else
+		held_air = TRUE
+		air.oxygen = COMPARTMENT_FRESH_OXYGEN * turfs.len
+		air.inert = COMPARTMENT_FRESH_INERT * turfs.len
+	air.clamp_contents()
+
+// One side of a change: the cells reached from it so far. Sides that meet become one.
+/datum/compartment_side
+	// Cells reached; those before next have been searched around.
+	var/list/turfs = list()
+	var/list/storeys = list()
+	var/next = 1
+	// Cells searched around that meet vacuum: list(turf, storey, vacuum cells beside it).
+	var/list/vents = list()
+	// Rooms these cells were in = how many of these cells each held.
+	var/list/olds = list()
+	// Cells that were open but in no room yet, and cells that only now hold air.
+	var/unfound = 0
+	var/fresh_cells = 0
+	// The side this one was joined to.
+	var/datum/compartment_side/joined
+
+/// Returns TRUE when every cell this side reaches is known.
+/datum/compartment_side/proc/complete()
+	return next > turfs.len
+
+// One search for rooms, from one or more sides.
+/datum/compartment_search
+	var/list/scans
+	// For each storey (offset like COMPARTMENT_STOREY_BIT, plus one), turf = the side that reached it.
+	var/list/reached
+	// The same, turf = TRUE once the cell was searched around.
+	var/list/searched
+	var/list/sides = list()
+	// Turfs whose barriers changed: a cell there that was in no room holds no air yet.
+	var/list/changed
+
+/datum/compartment_search/New(list/found_scans, list/changed_turfs = null)
+	scans = found_scans
+	changed = changed_turfs
+	reached = new /list(COMPARTMENT_TOP_STOREY - COMPARTMENT_BOTTOM_STOREY + 1)
+	searched = new /list(COMPARTMENT_TOP_STOREY - COMPARTMENT_BOTTOM_STOREY + 1)
+
+/// Returns TRUE when the cell of turf T on storey was searched around.
+/datum/compartment_search/proc/searched_at(turf/T, storey)
+	var/list/cells = searched[storey - COMPARTMENT_BOTTOM_STOREY + 1]
+	return cells && cells[T]
+
+/// Returns TRUE when the cell of turf T on storey was looked at and holds no air.
+/datum/compartment_search/proc/closed_now(turf/T, storey)
+	var/list/scan = scans[T]
+	return scan && !(scan[SCAN_OPEN] & COMPARTMENT_STOREY_BIT(storey))
+
+/// Returns TRUE when the cell of turf T on storey was looked at and is closed by a wall, a door or the like, not open to vacuum.
+/datum/compartment_search/proc/filled_now(turf/T, storey)
+	var/list/scan = scans[T]
+	return closed_now(T, storey) && !(scan[SCAN_VACUUM] & COMPARTMENT_STOREY_BIT(storey))
+
+/// Returns the side that reached turf T on storey, or null.
+/datum/compartment_search/proc/side_at(turf/T, storey)
+	var/list/cells = reached[storey - COMPARTMENT_BOTTOM_STOREY + 1]
+	var/datum/compartment_side/side = cells ? cells[T] : null
+	while (side?.joined)
+		side = side.joined
+	return side
+
+/// Counts the cell of turf T on storey as reached by side.
+/datum/compartment_search/proc/reach(datum/compartment_side/side, turf/T, storey)
+	var/index = storey - COMPARTMENT_BOTTOM_STOREY + 1
+	if (!reached[index])
+		reached[index] = list()
+		searched[index] = list()
+	var/list/cells = reached[index]
+	cells[T] = side
+	side.turfs += T
+	side.storeys += storey
+	var/datum/compartment/old = compartment_get(T, storey)
+	if (old && !old.gone)
+		side.olds[old]++
+	else if (changed && changed[T])
+		side.fresh_cells++
+	else
+		side.unfound++
+
+/// Starts a side at the open cell of turf T on storey, unless a side has reached it. Returns its side.
+/datum/compartment_search/proc/start(turf/T, storey)
+	. = side_at(T, storey)
+	if (.)
+		return
+	var/datum/compartment_side/side = new
+	sides += side
+	reach(side, T, storey)
+	return side
+
+/// Searches around side's next cell. Returns the side it is part of afterwards.
+/datum/compartment_search/proc/expand(datum/compartment_side/side)
+	var/n = side.next++
+	return search_cell(side, side.turfs[n], side.storeys[n])
+
+/// Searches around the cell of turf T on storey, which side reached, unless that was done. Returns the side it is part of afterwards.
+/datum/compartment_search/proc/search_cell(datum/compartment_side/side, turf/T, storey)
+	var/list/done = searched[storey - COMPARTMENT_BOTTOM_STOREY + 1]
+	if (done[T])
+		return side
+	done[T] = TRUE
+	var/list/found = list()
+	var/list/found_storeys = list()
+	var/vacuum = compartment_spread(T, storey, scans, found, found_storeys)
+	if (vacuum)
+		side.vents[++side.vents.len] = list(T, storey, vacuum)
+	for (var/n in 1 to found.len)
+		var/datum/compartment_side/other = side_at(found[n], found_storeys[n])
+		if (!other)
+			reach(side, found[n], found_storeys[n])
+		else if (other != side)
+			side = join(side, other)
+	return side
+
+/// Joins two sides that met. Returns the one that stays.
+/datum/compartment_search/proc/join(datum/compartment_side/side, datum/compartment_side/other)
+	if (other.turfs.len > side.turfs.len)
+		var/datum/compartment_side/bigger = other
+		other = side
+		side = bigger
+	other.joined = side
+	sides -= other
+	// Searched cells first, then those still to search.
+	side.turfs.Insert(side.next, other.turfs.Copy(1, other.next))
+	side.storeys.Insert(side.next, other.storeys.Copy(1, other.next))
+	side.next += other.next - 1
+	side.turfs += other.turfs.Copy(other.next)
+	side.storeys += other.storeys.Copy(other.next)
+	side.vents += other.vents
+	for (var/datum/compartment/old in other.olds)
+		side.olds[old] += other.olds[old]
+	side.unfound += other.unfound
+	side.fresh_cells += other.fresh_cells
+	return side
+
+/// Searches until each old room has at most one side left that is not complete: that side keeps whatever is left of the room.
+/// A side that reached a cell in no room yet is searched to its end. Returns the old rooms = their side with more to search, or null for none.
+/datum/compartment_search/proc/finish()
+	while (TRUE)
+		var/list/unfinished = list()
+		var/list/shared = list()
+		for (var/datum/compartment_side/side in sides)
+			for (var/datum/compartment/old in side.olds)
+				if (side.complete())
+					continue
+				if (unfinished[old])
+					shared[old] = TRUE
+				unfinished[old] = side
+		var/list/work = list()
+		for (var/datum/compartment_side/side in sides)
+			if (side.complete() || side.turfs.len > COMPARTMENT_MAX_TILES)
+				continue
+			if (side.unfound)
+				work += side
+				continue
+			for (var/datum/compartment/old in side.olds)
+				if (shared[old])
+					work += side
+					break
+		if (!work.len)
+			return unfinished
+		for (var/datum/compartment_side/side in work)
+			for (var/n in 1 to COMPARTMENT_SEARCH_STEP)
+				if (side.joined || side.complete())
+					break
+				side = expand(side)
 
 /// Forgets this room: its tiles are asked again next time.
 /datum/compartment/proc/dissolve()
@@ -430,7 +668,8 @@
 // there (loft_register in loft_storeys.dm). Changes are gathered and settled
 // next tick, so a whole explosion is one pass.
 /// Notes that a barrier changed on turf T so the rooms there are found again.
-/proc/compartment_barrier_changed(turf/T)
+/// storey, when given, is the only storey it changed on, and it was no floor (a door, a window, a wall on the ground).
+/proc/compartment_barrier_changed(turf/T, storey = null)
 	if (!istype(T) || !compartments_enabled())
 		return
 	// No room found yet anywhere: they are all found fresh when first asked.
@@ -439,7 +678,7 @@
 	var/list/dirty = compartment_dirty_turfs()
 	if (!dirty.len)
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(compartment_flush)), 1)
-	dirty[T] = TRUE
+	dirty[T] |= isnull(storey) ? COMPARTMENT_ALL_STOREYS : COMPARTMENT_STOREY_BIT(storey)
 
 /// Settles every barrier change since the last flush: pools the air of the rooms touched and shares it among the rooms found again.
 /proc/compartment_flush()
@@ -448,49 +687,101 @@
 		return
 	var/list/changed = dirty.Copy()
 	dirty.Cut()
-	// Every tile changed and beside a change, each with its storeys.
+	var/list/scans = list()
+	var/datum/compartment_search/S = new(scans, changed)
+	// Rooms at a change, whether or not their cell there still holds air.
+	var/list/touched = list()
+	// Turfs at and beside a change = the storeys whose cells there it can touch.
 	var/list/near = list()
-	for (var/turf/T in changed)
-		near[T] = TRUE
-		for (var/d in cardinal)
-			var/turf/N = get_step(T, d)
-			if (N)
-				near[N] = TRUE
 	var/list/start_turfs = list()
 	var/list/start_storeys = list()
-	var/list/touched = list()
-	for (var/turf/T in near)
-		for (var/storey in compartment_storeys_on(T))
-			start_turfs += T
-			start_storeys += storey
-			var/datum/compartment/R = compartment_get(T, storey)
-			if (R && !R.gone)
+	for (var/turf/T in changed)
+		var/list/scan = compartment_scan(T, scans)
+		// The storeys of T's column the change is felt on: its own, and those its air reaches up a hole over it.
+		var/levels = changed[T]
+		if (levels != COMPARTMENT_ALL_STOREYS)
+			for (var/storey = COMPARTMENT_BOTTOM_STOREY to COMPARTMENT_TOP_STOREY)
+				if (changed[T] & COMPARTMENT_STOREY_BIT(storey))
+					var/lowest = compartment_landing_in(scan, storey)
+					for (var/level = lowest to compartment_top_in(scan, lowest))
+						levels |= COMPARTMENT_STOREY_BIT(level)
+		for (var/d in list(0) + cardinal)
+			var/turf/N = d ? get_step(T, d) : T
+			if (!N)
+				continue
+			// The cells there the change can touch: the ones air on those storeys comes to rest in.
+			var/list/there = compartment_scan(N, scans)
+			var/cells = near[N]
+			if (levels == COMPARTMENT_ALL_STOREYS)
+				cells = COMPARTMENT_ALL_STOREYS
+			else
+				for (var/level = COMPARTMENT_BOTTOM_STOREY to COMPARTMENT_TOP_STOREY)
+					if (levels & COMPARTMENT_STOREY_BIT(level))
+						cells |= COMPARTMENT_STOREY_BIT(level) | COMPARTMENT_STOREY_BIT(compartment_landing_in(there, level))
+			near[N] = cells
+	for (var/turf/T in changed)
+		if (T.compartment && S.filled_now(T, 0))
+			T.compartment.squeezed++
+		for (var/key in T.compartment_storeys)
+			if (S.filled_now(T, text2num(key)))
+				var/datum/compartment/R = T.compartment_storeys[key]
+				R.squeezed++
+	for (var/turf/N in near)
+		var/cells = near[N]
+		var/list/there = compartment_scan(N, scans)
+		var/open = there[SCAN_OPEN] & cells
+		if (N.compartment && !N.compartment.gone && (cells & COMPARTMENT_STOREY_BIT(0)))
+			touched[N.compartment] = TRUE
+		for (var/key in N.compartment_storeys)
+			var/datum/compartment/R = N.compartment_storeys[key]
+			if (!R.gone && (cells & COMPARTMENT_STOREY_BIT(text2num(key))))
 				touched[R] = TRUE
+		if (!open)
+			continue
+		for (var/storey = COMPARTMENT_BOTTOM_STOREY to COMPARTMENT_TOP_STOREY)
+			if (open & COMPARTMENT_STOREY_BIT(storey))
+				start_turfs += N
+				start_storeys += storey
 	// Nobody asked about these rooms yet: they are found fresh when first asked.
 	if (!touched.len)
 		return
-	// Where each cell's air was: rooms found again take their cells' shares.
-	var/list/old_cells = list()
-	for (var/datum/compartment/R in touched)
-		R.settle()
-		for (var/n in 1 to R.turfs.len)
-			var/key = "[R.storeys[n]]"
-			var/list/storey_cells = old_cells[key]
-			if (!storey_cells)
-				storey_cells = list()
-				old_cells[key] = storey_cells
-			storey_cells[R.turfs[n]] = R
-	for (var/datum/compartment/R in touched)
-		R.dissolve()
+	// Every cell beside a change is searched around, so what it meets now is known.
 	for (var/n in 1 to start_turfs.len)
-		var/turf/T = start_turfs[n]
-		var/storey = start_storeys[n]
-		var/datum/compartment/R = compartment_get(T, storey)
-		if (R && !R.gone)
+		S.search_cell(S.start(start_turfs[n], start_storeys[n]), start_turfs[n], start_storeys[n])
+	var/list/keeps = S.finish()
+	// A side may have reached a room past a change nobody reported.
+	for (var/datum/compartment_side/side in S.sides)
+		for (var/datum/compartment/old in side.olds)
+			touched[old] = TRUE
+	// What is left of each old room goes to its side with more to search.
+	for (var/datum/compartment/old in touched)
+		old.settle()
+		var/datum/compartment_side/side = keeps[old]
+		if (!side)
 			continue
-		if (compartment_tile_closed(T, storey))
-			continue
-		compartment_fill(T, old_cells, storey)
+		for (var/n in 1 to old.turfs.len)
+			var/turf/T = old.turfs[n]
+			var/storey = old.storeys[n]
+			if (S.side_at(T, storey))
+				continue
+			if (S.closed_now(T, storey))
+				continue
+			side.turfs += T
+			side.storeys += storey
+			side.olds[old]++
+		for (var/list/vent in old.vents)
+			// A cell searched around was counted as it is now.
+			if (!S.searched_at(vent[1], vent[2]) && !S.closed_now(vent[1], vent[2]))
+				side.vents[++side.vents.len] = vent
+	for (var/datum/compartment/old in touched)
+		old.dissolve()
+	for (var/datum/compartment_side/side in S.sides)
+		if (side.turfs.len > COMPARTMENT_MAX_TILES)
+			continue // too big to be a room
+		var/datum/compartment/R = new(side.turfs, side.storeys, side.vents)
+		R.take_air(side)
+		if (R.breaches)
+			compartment_shutter_wake(R) // airlocks.dm
 
 // ---------------------------------------------------------------- reading
 
@@ -534,6 +825,13 @@
 	return TRUE
 
 #undef COMPARTMENT_MAX_TILES
+#undef COMPARTMENT_SEARCH_STEP
+#undef COMPARTMENT_BOTTOM_STOREY
+#undef COMPARTMENT_ALL_STOREYS
+#undef SCAN_FLOORS
+#undef SCAN_OPEN
+#undef SCAN_VACUUM
+#undef SCAN_WINDOWS
 #undef COMPARTMENT_TOP_STOREY
 #undef COMPARTMENT_STOREY_BIT
 #undef COMPARTMENT_LEAK_RATE

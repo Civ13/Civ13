@@ -210,21 +210,21 @@ var/global/list/cable_autolink_queue = list()
 /obj/proc/map_cable_attach(obj/structure/cable/C)
 	if (powerneeded <= 0 || powersource || !anchored)
 		return FALSE
-	powersource = C
+	SET_LAZY(powersource, C)
 	C.connections |= src
 	return TRUE
 
 /obj/structure/civ_generator/map_cable_attach(obj/structure/cable/C)
 	if (powersource || !anchored || !registered)
 		return FALSE
-	powersource = C
+	SET_LAZY(powersource, C)
 	C.connections |= src
 	return TRUE
 
 /obj/structure/battery/map_cable_attach(obj/structure/cable/C)
 	if (powersource || !anchored)
 		return FALSE
-	powersource = C
+	SET_LAZY(powersource, C)
 	C.connections |= src
 	return TRUE
 

@@ -7,7 +7,7 @@
 	density = FALSE
 	anchored = TRUE
 	var/shattered = FALSE
-	var/list/ui_users = list()
+	var/tmp/list/ui_users = list()
 	var/item_type = /obj/item/mirror // what a hammer takes down
 	not_movable = FALSE
 	not_disassemblable = FALSE

@@ -544,7 +544,7 @@
 	desc = "A rack for storage your explosive goods."
 	icon_state = "shellrack0"
 	w_class = 10.0
-	var/obj/item/weapon/storage/internal/storage
+	var/obj/item/weapon/storage/internal/storage // carried
 	density = FALSE
 	opacity = FALSE
 

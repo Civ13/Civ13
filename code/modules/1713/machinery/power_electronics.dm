@@ -136,7 +136,7 @@
 	not_disassemblable = FALSE
 
 /obj/structure/grid_panel/persistence_runtime_var(key)
-	return key == "powersource" || ..()
+	return key == "powersource_ref" || ..()
 
 /// Returns the cable under the panel while it is secured, or null.
 /obj/structure/grid_panel/proc/panel_cable()

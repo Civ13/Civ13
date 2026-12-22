@@ -38,7 +38,7 @@
 	return ..()
 
 /datum/strip_search
-	var/mob/living/human/viewer
+	var/mob/living/human/viewer // holder
 	var/obj/item/weapon/storage/holder
 	var/obj/item/looking
 	var/turf/start_turf

@@ -16,6 +16,9 @@
 //      accessories), as the index or indices of those records in c
 //   p  fields of a held thing that point back at its holder (an accessory's suit)
 //
+// A lock fitted to a crate, a chest, a door or a cargo hold is written among
+// the plain fields as "lock_carried", and hung again on arrival.
+//
 // Fields holding links to anything else are process state and stay behind;
 // the item rebuilds them as a new one does. Temporary (tmp) fields never
 // travel. Anything holding a creature never travels. The record is checked
@@ -82,7 +85,7 @@ var/global/list/region_travel_generic_defaults = list()
 	for(var/denied in list(/obj/structure/vehicleparts, /obj/structure/hull_tiller, /obj/structure/region_gate,
 		/obj/structure/animalspawner, /obj/structure/money_printer, /obj/structure/event_stash,
 		/obj/structure/npc_vendor, /obj/structure/specialist_trader, /obj/structure/supplier, /obj/structure/multiz,
-		/obj/structure/docking_port, /obj/structure/chart_helm, /obj/structure/vessel_helm, /obj/structure/cargo_hold, /obj/structure/airship_recovery))
+		/obj/structure/docking_port, /obj/structure/chart_helm, /obj/structure/vessel_helm, /obj/structure/airship_recovery))
 		if(ispath(path, denied)) return FALSE
 	return TRUE
 
@@ -270,6 +273,8 @@ var/global/list/region_travel_generic_defaults = list()
 			paths[key] = copytext(wire, 6)
 		else
 			fields[key] = value
+	var/datum/lock/hung = host_lock(I)
+	if(hung) fields["lock_carried"] = hung.carried()
 	if(fields.len + nums.len + paths.len > REGION_TRAVEL_GENERIC_FIELDS) return null
 	if(fields.len) R["v"] = fields
 	if(nums.len) R["n"] = nums
@@ -581,6 +586,9 @@ var/global/list/region_travel_generic_defaults = list()
 				M.update_icons()
 		catch
 			. = I
+	if(fields && islist(fields["lock_carried"]) && !host_lock(I))
+		var/datum/lock/hung = lock_from_carried(fields["lock_carried"])
+		if(hung) host_set_lock(I, hung)
 	return I
 
 #undef REGION_TRAVEL_GENERIC_MAX

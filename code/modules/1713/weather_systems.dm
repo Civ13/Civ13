@@ -280,7 +280,7 @@ var/global/weather_storm_count = 0
 // rolled than on a small map: one storm covers a battle map, not a region.
 /// Returns how many weather systems this map size can hold.
 /proc/weather_system_capacity()
-	return clamp(round((world.maxx * world.maxy) / 40000), 1, WEATHER_SYSTEM_MAX)
+	return clamp(round((world.maxx * world.maxy) / 40000), 1, WEATHER_STORM_PLACES_MAX)
 
 // One roll of the season's weather pool. A wet or extreme result sends a
 // storm across the map; a clear result lifts any zone weather still pinned.
@@ -320,6 +320,9 @@ var/global/weather_storm_severe = FALSE
 	weather_storm_convective = FALSE
 	for (var/datum/weather_system/S in weather_systems)
 		if (S.kind != WEATHER_SYSTEM_STORM)
+			continue
+		// Most storms on a big land are far off: pass over them without a call.
+		if (abs(x - S.origin_x - S.vel_x * (world.time - S.origin_time)) >= S.radius_x * 1.1)
 			continue
 		var/strength = S.strength_at(x, y)
 		if (strength > .)

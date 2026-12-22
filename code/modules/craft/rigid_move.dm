@@ -62,7 +62,7 @@ var/global/list/craft_rigid_cargo = null
 		if (istype(OB, /obj/structure/civ_generator))
 			var/obj/structure/civ_generator/G = OB
 			G.stop_generation()
-		OB.powersource = null
+		SET_LAZY_ON(OB, powersource, null)
 		OB.powered = FALSE
 	if (istype(OB, /obj/structure/engine))
 		var/obj/structure/engine/EN = OB
@@ -117,7 +117,7 @@ var/global/list/craft_rigid_cargo = null
 			CB.connections -= src
 			CB.rebuild_supply()
 		else if (OB.powersource == src)
-			OB.powersource = null
+			SET_LAZY_ON(OB, powersource, null)
 			OB.powered = FALSE
 
 /obj/structure/civ_generator/craft_carried(list/aboard)
@@ -133,5 +133,5 @@ var/global/list/craft_rigid_cargo = null
 		if (!aboard[CB])
 			disconnect_cables()
 			anchored = FALSE
-			wiring_frame = null
+			SET_LAZY(wiring_frame, null)
 			return

@@ -75,7 +75,7 @@
 	var/obj/item/circuit_shell/shell = wiremod_circuit_shell(parent)
 	var/turf/destination = shell ? get_turf(shell) : get_turf(src)
 	for(var/obj/item/weapon/punch_card/card as anything in cards)
-		card.next_card = null
+		SET_LAZY_ON(card, next_card, null)
 		card.forceMove(destination)
 	cards.Cut()
 	words.Cut()

@@ -383,7 +383,7 @@ var/global/list/police_paper_bins = list()
 	base_icon = "police_record"
 	name = "Arrest Warrant"
 	var/reason = "Mischief"
-	var/mob/living/human/tgt_mob = null
+	LAZY_VAR(/mob/living/human, tgt_mob)
 	var/tgt = "Unknown"
 	var/tgtcmp = "Unknown"
 	var/arn = 0

@@ -9,8 +9,8 @@
 	var/max_distance = 0
 	var/high_distance = 0
 	var/high = TRUE
-	var/mob/user = null
-	var/obj/item/catapult_ball/loaded = null
+	var/tmp/mob/user = null
+	var/obj/item/catapult_ball/loaded = null // carried
 	var/tmp/projectile_slot_revision = 0
 	bound_height = 64
 	bound_width = 32
@@ -96,19 +96,19 @@
 /obj/structure/catapult/interact(var/mob/m)
 	if (user)
 		if (!within_reach(src, user))
-			user = null
+			SET_WEAK(user, null)
 	restart:
 	if (!anchored)
 		to_chat(user, "<span class = 'danger'>You need to fix it to the floor before firing.</span>")
-		user = null
+		SET_WEAK(user, null)
 	if (user && user != m)
 		if (user.client)
 			return
 		else
-			user = null
+			SET_WEAK(user, null)
 			goto restart
 	else
-		user = m
+		SET_WEAK(user, m)
 		do_html(user)
 
 /obj/structure/catapult/Topic(href, href_list, hsrc)

@@ -8,7 +8,7 @@
 	slot_flags = SLOT_ID|SLOT_ACCESSORY
 	var/base_icon
 	var/open
-	var/obj/item/held //Item inside locket.
+	var/obj/item/held // carried: Item inside locket.
 	ripable = FALSE
 	flags = CONDUCT
 /obj/item/clothing/accessory/locket/attack_self(mob/user as mob)

@@ -117,7 +117,7 @@
 // --- Panel -----------------------------------------------------------------
 
 /datum/recruitment_panel
-	var/mob/living/human/viewer
+	var/mob/living/human/viewer // holder
 	// null: the remote review panel from the Faction tab.
 	var/obj/structure/recruitment_station/station
 

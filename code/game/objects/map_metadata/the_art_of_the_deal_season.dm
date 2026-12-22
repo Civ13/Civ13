@@ -307,7 +307,7 @@
 	if (!istype(H) || QDELETED(H) || H.stat == DEAD)
 		return
 	var/obj/item/weapon/paper/police/warrant/AW = new /obj/item/weapon/paper/police/warrant(null)
-	AW.tgt_mob = H
+	SET_LAZY_ON(AW, tgt_mob, H)
 	AW.tgt = H.real_name
 	AW.tgtcmp = H.civilization
 	AW.reason = "Still wanted from last week: [reason]"

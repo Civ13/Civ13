@@ -24,7 +24,7 @@
 
 	var/secondary_action = FALSE //If it has a secondary action binded to a hotkey, e.g. braking on vehicles
 	var/powerneeded = 0 //how much power it draws from a nearby engine. 0 means no power needed.
-	var/obj/structure/cable/powersource = null
+	LAZY_VAR(/obj/structure/cable, powersource)
 	var/powered = FALSE
 	var/unacidable = FALSE	//For acids interactions, called at Chemistry-Reagents-Compounds.dm
 
@@ -33,7 +33,7 @@
 	var/buckle_dir = FALSE
 	var/buckle_lying = -1 //bed-like behavior, forces mob.lying = buckle_lying if != -1
 	var/buckle_require_restraints = FALSE //require people to be handcuffed before being able to buckle. eg: pipes
-	var/mob/living/buckled_mob = null
+	LAZY_VAR(/mob/living, buckled_mob)
 	var/sinkable = TRUE // If the obj can sink in deep water
 
 	var/explosion_resistance
@@ -87,7 +87,7 @@
 		var/obj/structure/cable/C = powersource
 		powersource.update_power(-powerneeded, 1, src)
 		powersource.connections -= src
-		powersource = null
+		SET_LAZY(powersource, null)
 		C.update_power_leads()
 	processing_objects -= src
 	return ..()
@@ -201,13 +201,13 @@
 	var/obj/item/weapon/gun/projectile/automatic/stationary/HMG = using_object
 	if (istype(HMG) && HMG.used_by_mob == src)
 		HMG.stopped_using(src, FALSE)
-	using_object = null
+	SET_WEAK(using_object, null)
 
 /// Sets AM as the object this mob is using, releasing any previous one.
 /mob/proc/set_using_object(var/atom/movable/AM)
 	if (using_object)
 		unset_using_object()
-	using_object = AM
+	SET_WEAK(using_object, AM)
 	if (isobj(AM))
 		var/obj/O = AM
 		O.in_use = TRUE

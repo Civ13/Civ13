@@ -37,9 +37,9 @@
 		return
 	if (friendly_mobs[H.name] && friendly_mobs[H.name][1] == H)
 		if (friendly_mobs[H.name][2] >= tameminimum && !owner && !tamed)
-			owner = H
+			SET_LAZY(owner, H)
 			to_chat(H, "The [src] really likes you! It now sees you as it's owner!")
-			owner = H
+			SET_LAZY(owner, H)
 			if (map.civilizations)
 				faction = H.civilization
 			else

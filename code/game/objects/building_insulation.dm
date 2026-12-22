@@ -264,7 +264,9 @@ var/global/list/building_room_of = list()
 		return 0
 	var/clouded = weather_intensity_at(A) > 0
 	var/swing = climate_daily_offset(where.climate, time_of_day, clouded)
-	return (swing + climate_weather_offset(A) * BUILDING_MASS_WEATHER_SHARE) * mass
+	// The rest of the way the air stands from the season's mean is the weather's doing.
+	var/push = outdoor_air_temperature(A, where) - climate_mean_at(where.climate, season, climate_season_fraction()) - swing
+	return (swing + push * BUILDING_MASS_WEATHER_SHARE) * mass
 
 /// Whether a tapestry hangs on T facing dir.
 /proc/building_tapestry_on(turf/T, dir)

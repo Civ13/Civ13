@@ -90,7 +90,7 @@
 		for (var/obj/structure/bed/chair/gunner/G in T) // any storey: a hull or vehicle carries its whole tile
 			if (G.turret || G.buckled_mob)
 				continue
-			gunner_seat = G
+			SET_LAZY(gunner_seat, G)
 			G.anchored = TRUE
 			G.setup(src)
 			.++
@@ -99,7 +99,7 @@
 		for (var/obj/structure/bed/chair/loader/L in T) // any storey: a hull or vehicle carries its whole tile
 			if (L.turret || L.buckled_mob)
 				continue
-			loader_seat = L
+			SET_LAZY(loader_seat, L)
 			L.anchored = TRUE
 			L.setup(src)
 			.++
@@ -108,7 +108,7 @@
 		for (var/obj/structure/bed/chair/commander/K in T) // any storey: a hull or vehicle carries its whole tile
 			if (K.turret || K.buckled_mob)
 				continue
-			commander_seat = K
+			SET_LAZY(commander_seat, K)
 			K.anchored = TRUE
 			K.setup(src)
 			.++
@@ -140,28 +140,28 @@
 	weapons = list()
 	selected_weapon = 1
 	if (gunner_seat)
-		gunner_seat.turret = null
+		SET_LAZY_ON(gunner_seat, turret, null)
 		if (gunner_seat.controls)
-			gunner_seat.controls.turret = null
+			SET_LAZY_ON(gunner_seat.controls, turret, null)
 		gunner_seat.anchored = FALSE
 		gunner_seat.pixel_x = 0
 		gunner_seat.pixel_y = 0
-		gunner_seat = null
+		SET_LAZY(gunner_seat, null)
 	if (loader_seat)
-		loader_seat.turret = null
+		SET_LAZY_ON(loader_seat, turret, null)
 		loader_seat.anchored = FALSE
 		loader_seat.pixel_x = 0
 		loader_seat.pixel_y = 0
-		loader_seat = null
+		SET_LAZY(loader_seat, null)
 	if (commander_seat)
 		var/obj/structure/bed/chair/commander/K = commander_seat
 		if (istype(K))
-			K.turret = null
+			SET_LAZY_ON(K, turret, null)
 			K.anchored = FALSE
-		commander_seat = null
-	gunner = null
-	loader = null
-	commander = null
+		SET_LAZY(commander_seat, null)
+	SET_LAZY(gunner, null)
+	SET_LAZY(loader, null)
+	SET_LAZY(commander, null)
 
 // The built turrets standing on this vehicle's frames.
 /// Returns the hand-built turrets on this vehicle.

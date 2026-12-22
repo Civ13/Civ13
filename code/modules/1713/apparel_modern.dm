@@ -39,7 +39,7 @@
 /obj/item/clothing/accessory/armor/coldwar/plates
 	strip_click_removes = FALSE
 	var/slots = 2
-	var/obj/item/weapon/storage/internal/hold
+	var/obj/item/weapon/storage/internal/hold // carried
 
 /obj/item/clothing/accessory/armor/coldwar/plates/New()
 	..()

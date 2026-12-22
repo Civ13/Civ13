@@ -16,7 +16,7 @@
 	powerneeded = 1
 	var/mainbody = ""
 	var/mainmenu = ""
-	var/mob/user
+	var/tmp/mob/user
 
 	var/list/programs = list()
 
@@ -34,7 +34,7 @@
 			to_chat(H, "There's already a cable connected here! Split it further from the [src].")
 			return
 		var/obj/item/stack/cable_coil/CC = W
-		powersource = CC.place_turf(get_turf(src), H, turn(get_dir(H,src),180))
+		SET_LAZY(powersource, CC.place_turf(get_turf(src), H, turn(get_dir(H,src),180)))
 		powersource.connections += src
 
 		var/opdir1 = 0
@@ -111,7 +111,7 @@
 		powered = FALSE
 		active_console_program = null
 		console_session_generation++
-		user = null
+		SET_WEAK(user, null)
 		if (powersource)
 			powersource.update_power(-powerneeded,1,src)
 		to_chat(H, "You power off the [src].")

@@ -78,7 +78,7 @@
 	if (powersource)
 		var/obj/structure/cable/CB = powersource
 		CB.connections -= src
-		powersource = null
+		SET_LAZY(powersource, null)
 		CB.rebuild_supply()
 	return ..()
 
@@ -90,7 +90,7 @@
 	if (powersource)
 		var/obj/structure/cable/CB = powersource
 		CB.connections -= src
-		powersource = null
+		SET_LAZY(powersource, null)
 		CB.rebuild_supply()
 
 /obj/structure/battery/Move()
@@ -115,7 +115,7 @@
 	starts_live = FALSE
 	output_power = 0
 	output_until = 0
-	powersource = restored_port_cable(src)
+	SET_LAZY(powersource, restored_port_cable(src))
 	if (powersource)
 		powersource.rebuild_supply()
 
@@ -183,7 +183,7 @@
 		var/obj/item/stack/cable_coil/CC = W
 		var/obj/structure/cable/CB = CC.place_turf(get_turf(src), user, turn(get_dir(user, src), 180))
 		if (!CB) return
-		powersource = CB
+		SET_LAZY(powersource, CB)
 		CB.connections |= src
 		// Match existing straight cable attachment semantics.
 		for (var/obj/structure/cable/N in range(1, CB))

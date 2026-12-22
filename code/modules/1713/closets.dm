@@ -54,7 +54,7 @@
 	density = FALSE
 	wall_mounted = TRUE
 	storage_capacity = 2
-	var/obj/item/weapon/reagent_containers/glass/fire_extinguisher/has_extinguisher
+	var/obj/item/weapon/reagent_containers/glass/fire_extinguisher/has_extinguisher // carried
 
 /obj/structure/closet/cabinet/extinguisher_cabinet/New()
 	..()

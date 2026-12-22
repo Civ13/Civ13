@@ -32,9 +32,9 @@ BRIG = Tmpl("Brig", """
 #.n#.n#.ny#
 #X##Y##Z###
 #,u,,v,,qm#
-#....p..Ca#
-#e.....^..+
-#lf..,..wi#
+#e.p..aC.f#
+#e..,..^..+
+#l,,,,,.wi#
 ##=+==S####
 """, floor="dark", sign="s_sec",
     L={"b": "padded", "o": "toilet:4", "y": "sink:8", "e": "bench:4", "n": "nightstand",
@@ -78,21 +78,21 @@ LIBRARY = Tmpl("Library", """
 #xy....^#
 ##+===S##
 """, floor="wood", sign="paint2", table="wtable", chair="wchair", top="book",
-    rugs=[("green", 2, 3, 6, 4)], L={"x": "sofa_l", "y": "sofa_r"})
+    rugs=[("green", 2, 2, 6, 5)], L={"x": "sofa_l", "y": "sofa_r"})
 
 CHAPEL = Tmpl("Chapel", """
   ##==##
 ###.zz.###
 #p......p#
-#.ee..ee.#
-#.ee..ee.#
-#.ee..ee.#
-#.ee..ee.#
+#.EW..EW.#
+#.EW..EW.#
+#.EW..EW.#
+#.EW..EW.#
 #x......k#
 #i..,,..k#
 ####GG#S##
 """, floor="fwood", sign="paint5", rugs=[("red", 4, 2, 5, 7), ("red", 3, 1, 6, 1)],
-    L={"z": "altar", "e": "bench:1", "x": "piano"})
+    L={"z": "altar", "E": "pew_l:1", "W": "pew_r:1", "x": "piano"})
 
 HOP = Tmpl("Head of Personnel", """
 #########
@@ -162,13 +162,13 @@ RESTROOMS = Tmpl("Public Restrooms", """
 ##+S#S+##
 #y.y#y.y#
 #p..#..p#
-#.i.#.i.#
-#...#...#
+#:i:#:i:#
+#:::#:::#
 #D#D#D#D#
-#.#.#.#.#
+#:#:#:#:#
 #o#o#o#o#
 #########
-""", floor="marble", sign="s_wc", L={"y": "sink", "o": "toilet", "D": "door=pdoor"})
+""", floor="marble", f2="mgrid", sign="s_wc", L={"y": "sink", "o": "toilet", "D": "door=pdoor"})
 
 # ---------------------------------------------------------------- centre: bar, kitchen, hydroponics
 BAR = Tmpl("Bar", """
@@ -193,9 +193,9 @@ BAR = Tmpl("Bar", """
 KITCHEN = Tmpl("Kitchen", """
 #########+###
 #FFc.OGVY.sK#
-#...........+
-#h.tatat.x.r#
-#h.........r#
+#,,,,,,,,...+
+#h.tatatxx.r#
+#h,,,,,,,..r#
 #dbdbd.dbd.i#
 #=====#===+S#
 """, floor="marble", sign="s_open", table="mtable", top="board",
@@ -244,12 +244,12 @@ MED_STORE = Tmpl("Medical Storage", """
 JANITOR = Tmpl("Custodial and Laundry", """
 #########
 #ww#WWWd#
-#b.#....#
-#i.#ltt.#
-#..+....#
-#s.#l.xx#
-#s.#....#
-#c.#p..m#
+#b,#,,,,#
+#i,#ltt.#
+#.,+...e#
+#s,#ltt.#
+#s,#xx..#
+#c,#p..m#
 ##+###+S#
 """, floor="tdark", sign="poster2", top="box",
     L={"w": "watertank", "b": "rack,bucket", "s": "shelf,fireext", "W": "washer", "d": "linen", "l": "laundry", "x": "clothes"})
@@ -257,11 +257,11 @@ JANITOR = Tmpl("Custodial and Laundry", """
 # ---------------------------------------------------------------- south strip (doors on the top row)
 PARAMEDIC = Tmpl("Paramedic Bay", """
 ###=G=S#######
-#ll..w..,.xxs#
+#ll..w..,xxxs#
 #..!!!!.,...s#
-X..RR.RR,.o..#
+X..RR!RR,oo..#
 #..!!!!.,....#
-X..RR.RR,.tat#
+X..RR!RR,.tat#
 #i.!!!!.,.^.^#
 #=====########
 """, floor="white", sign="s_med",
@@ -293,14 +293,14 @@ MED_LOBBY = Tmpl("Medbay Lobby", """
 SURGERY = Tmpl("Surgery", """
 ####=S###
 #sx.w.dy#
-#.......+
-#..zOu..#
-#.......#
+#.:::::.+
+#s:zOu:.#
+#.:::::.#
 #,,,,,,,#
 #B|.r.|B#
 #n|.r.|n#
 #==###==#
-""", floor="white", sign="s_anatomy",
+""", floor="white", f2="mgrid", sign="s_anatomy",
     L={"s": "shelf,surgkit", "x": "xray", "d": "dialysis", "y": "sink:8", "z": "iv", "O": "optable", "u": "ventilator",
        "B": "medbed", "|": "divider", "r": "rtable,surgkit"})
 
@@ -361,14 +361,14 @@ VIROLOGY = Tmpl("Virology", """
 
 CRYO = Tmpl("Cryogenics and Genetics", """
 ##=+=S###
-#i..,..f#
-#c..,.aC#
-#c..,..^#
-#...,..c#
+#i..,.ff#
+#ch.,.aC#
+#ch.,..^#
+#.h.,.hc#
 #,,,,,,,#
 #g_.u.xx#
 #==###==#
-""", floor="white", sign="s_med", L={"c": "cryo", "g": "genelab", "u": "scanner", "x": "dna"})
+""", floor="white", sign="s_med", L={"c": "cryo", "h": "hatchw", "g": "genelab", "u": "scanner", "x": "dna"})
 
 # ---------------------------------------------------------------- east middle block
 RND = Tmpl("Research and Development", """
@@ -413,16 +413,16 @@ SERVERS = Tmpl("Server Room", """
 
 XENO = Tmpl("Xenobiology", """
 ############
-#TT.#i.aCa.#
-#...+...^..#
+#TT:#i.aCa.#
+#:::+...^..#
 #===#,,,,,,#
-#o..+.tzt.u#
-#oo.#.^.d..K
+#o::+.tzt.u#
+#oo:#.^.d..K
 #===#,,,,,,#
-#oo.+..s.hl#
+#oo:+..s.hl#
 ######=K=S##
-""", floor="hab", sign="s_rad", door="sdoor", top="lab",
-    L={"T": "terrarium", "o": "specimen", "z": "table,micro", "u": "centrifuge", "s": "shelf,beaker", "h": "chem", "d": "rdesk"})
+""", floor="hab", f2="grass", sign="s_rad", door="sdoor", top="lab",
+    L={"T": "~grass,terrarium", "o": "~grass,specimen", "z": "table,micro", "u": "centrifuge", "s": "shelf,beaker", "h": "chem", "d": "rdesk"})
 
 CHEM = Tmpl("Chemistry and Materials Lab", """
 ############
@@ -442,19 +442,19 @@ CHEM = Tmpl("Chemistry and Materials Lab", """
 CHECKPOINT = Tmpl("Security Checkpoint", """
    #########
    #lf.aC.w#
-   #...^...=
+   #....^..=
    #,,,,,,,K
    #D.e.e.p=
-   #i.....m#
+   #i.,,,.m#
    #########
 """, floor="dark", door="sdoor", L={"D": "detector", "e": "bench:1"})
 
 VISITING = Tmpl("Visiting Room", """
 ############
-#e.>t=t<.p.#
-#..>t=t<...K
-#..>t=t<..e#
-#..mw#p.i.e#
+#e,>t=t<,pf#
+#e,>t=t<,..K
+#.,>t=t<,.e#
+#..mw#pi..e#
 ##+#########
 """, floor="dark", door="cdoor", sign=None, L={"e": "bench:8", "m": "locker"})
 
@@ -510,16 +510,16 @@ K.,.#
 # ---------------------------------------------------------------- east cap (doors on the left column)
 PROBE_BAY = Tmpl("Probe Bay", """
 #############
-#l..!!!!!..c##
+#l..!!!!!.cc##
 #l..!!S_!!...X
 G...!!__!!..##
-#...!!!!!..c#
-G..,,,,,..tC#
-=..rxr.w..^.#
-#d.....w..at#
-#d.ss....p.^#
-#d.ss..rxr..#
-#i....e.e..p#
+#l..!!!!!.rc#
+G..,,,,,,.tC#
+=..rxr.ww.^.#
+#d,,,,,ww.at#
+#d.sss.,...^#
+#d.sss.,rxr.#
+#i.ee..,...p#
 #############
 """, floor="hab", door="gdoor",
     L={"X": "airlock=Probe bay", "S": "sat", "r": "rack,toolbox", "x": "parts", "d": "decklocker", "s": "scrate",
@@ -537,11 +537,11 @@ G.,.xy.aC..T_=
 
 SAMPLE_LAB = Tmpl("Sample Lab", """
 ############
-K..tat.z.c.##
-#..^.^.,.c..X
-#..,,,.,...##
-#u.CaC.,.xx#
-#i..^.s,.lh#
+K..tat.z.cc##
+#..^.^.,....X
+#,,,,,,,..c##
+#u.CaC.,xxx#
+#iu.^.s,.lh#
 ############
 """, floor="hab", door="sdoor", top="lab",
     L={"X": "airlock=Sample lock", "z": "zerog", "c": "leadcrate", "u": "micro", "x": "specimen", "h": "chem"})

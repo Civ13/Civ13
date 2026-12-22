@@ -43,7 +43,7 @@
 ///   layout  counts from 0 and goes round when it runs past the last
 ///   side    "S", "N", "E" or "W": the wall the door is in
 ///   stone   stone walls, windows and ground floor instead of timber ones
-///   wooden  a campfire for the stove and wooden shelves for the racks
+///   wooden  a campfire for the stove and wooden shelves for the racks; a smithy keeps its anvil
 /proc/room_plan(kind, size, layout = 0, side = "S", stone = FALSE, wooden = FALSE)
 	var/layouts = istext(kind) && istext(size) ? room_plan_layouts(kind, size) : 0
 	if (!layouts || !isnum(layout) || layout < 0 || layout != round(layout) || !(side in list("S", "N", "E", "W")))

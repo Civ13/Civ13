@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests/save_movement'))
-from source_adapter import project
+from source_adapter import plain_links, project
 
 SOURCE = ROOT / 'code/game/mob/living/carbon/human/human_life.dm'
 BEFORE = Path(__file__).with_name('fixtures') / 'distance_before.txt'
@@ -126,7 +126,7 @@ class DistanceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.before = BEFORE.read_text()
-        cls.after = SOURCE.read_text()
+        cls.after = plain_links(SOURCE.read_text())
 
     def test_separation_releases_captured_mount_and_preserves_effect_order(self):
         old, new = World(self.before), World(self.after)

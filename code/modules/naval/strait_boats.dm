@@ -162,8 +162,8 @@
 	if (V.wheeled && V.dwheel && V.dwheel.loc == V)
 		H.put_in_active_hand(V.dwheel)
 	H.driver = TRUE
-	H.driver_vehicle = V
-	V.driver = H
+	SET_LAZY_ON(H, driver_vehicle, V)
+	SET_LAZY_ON(V, driver, H)
 	V.ontop |= H
 	V.buckle_mob(H)
 	V.updatepassdir()
@@ -182,8 +182,8 @@
 	H.pixel_y = 0
 	H.driver = FALSE
 	V.unbuckle_mob()
-	H.driver_vehicle = null
-	V.driver = null
+	SET_LAZY_ON(H, driver_vehicle, null)
+	SET_LAZY_ON(V, driver, null)
 	if (V.wheeled && V.dwheel && (H.l_hand == V.dwheel || H.r_hand == V.dwheel))
 		H.remove_from_mob(V.dwheel)
 		V.dwheel.forceMove(V)
