@@ -86,6 +86,7 @@
 	var/obj/item/weapon/key = new /obj/item/weapon/hammer(locate(5,3,1))
 	var/obj/item/stack/material/wood/planks = new(locate(5,3,1))
 	planks.amount = 6
+	planks.color = "#335599"
 	sleep(10)
 	vending_check(stall.invisibility == 0, "market stall becomes visible after its colours load")
 	vending_check(stall.add_product(key, 4, null), "market stall lists a single item")
@@ -209,6 +210,8 @@
 	stack_row = stall.product_records[2]
 	var/datum/data/vending_product/item_row = stall.product_records[1]
 	vending_check(stack_row.amount == 3 && stack_row.price == 2 && item_row.price == 4 && item_row.product_item.len == 1 && item_row.vending_machine == stall, "market stall listings keep stock, prices and the stocked item")
+	var/obj/item/stack/material/wood/kept_planks = stack_row.product_item.len == 1 ? stack_row.product_item[1] : null
+	vending_check(istype(kept_planks) && kept_planks.loc == stall && kept_planks.amount == 3 && kept_planks.color == "#335599", "the stall keeps the real dyed stack through load")
 	vending_check(stall.invisibility == 0, "loaded market stall is visible")
 	furniture_stall = locate(/obj/structure/vending/sales/market_stall) in locate(5,2,1)
 	vending_check(furniture_stall && furniture_stall.product_records.len == 5, "custom furniture stock keeps its design rows after save/load")

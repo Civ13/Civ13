@@ -69,6 +69,7 @@ var/shop_p_runtime_error = FALSE
 		M.persistence = TRUE
 		shop_p_tills()
 		shop_p_clerks()
+		shop_p_marks()
 		shop_p_pump()
 		shop_p_jobs()
 	catch (var/exception/e)
@@ -270,6 +271,76 @@ var/shop_p_runtime_error = FALSE
 	shop_p_clear(clerk)
 	qdel(owner)
 	qdel(clerk)
+
+/// Stacks keep their marks on a stall: stone its land, seed its strain.
+/proc/shop_p_marks()
+	var/mob/living/human/owner = shop_p_human(5, 5, "Olive Owner")
+	shop_p_company("Marked Goods", owner)
+	var/obj/structure/vending/sales/market_stall/S = new(locate(6, 5, 1))
+	S.owner = "Marked Goods"
+	sleep(5)
+	var/obj/item/stack/material/stone/far = new(owner, 10, FALSE)
+	far.origin = MAP_NOMADS_GAIA
+	S.add_product(far, 2, null)
+	var/datum/data/vending_product/R = S.product_records[1]
+	shop_p_check(R.amount == 10 && R.is_stack && far.loc == S, "the stall keeps the stone itself")
+	shop_p_check(findtext(S.sales_display_name(R), stone_origin_name(MAP_NOMADS_GAIA)), "the listing names the stone's land")
+	var/obj/item/stack/material/stone/same = new(owner, 5, FALSE)
+	same.origin = MAP_NOMADS_GAIA
+	var/obj/item/stack/material/stone/other = new(owner, 5, FALSE)
+	other.origin = MAP_NOMADS_ASIA
+	shop_p_check(R.takes_stack_of(same) && !R.takes_stack_of(other), "stone from another land gets its own listing")
+	owner.put_in_hands(same)
+	var/obj/item/stack/material/stone/floor = new(owner.loc, 7, FALSE)
+	floor.origin = MAP_NOMADS_GAIA
+	S.stock(same, R, owner)
+	shop_p_check(floor.amount == 7, "stocking never adds to a pile at the seller's feet")
+	qdel(floor)
+	shop_p_check(R.amount == 15 && far.amount == 15 && R.product_item.len == 1, "matching stone tops up the kept stack")
+	R.get_product(S.loc, 4, null)
+	var/obj/item/stack/material/stone/sold = locate(/obj/item/stack/material/stone) in S.loc
+	shop_p_check(sold && sold.amount == 4 && sold.origin == MAP_NOMADS_GAIA && R.amount == 11 && far.amount == 11, "sold stone still comes from its land")
+	qdel(sold)
+	R.get_product(S.loc, 11, null)
+	shop_p_check(far.loc == S.loc && far.amount == 11 && !R.amount && !R.product_item.len, "buying the rest hands over the last stack")
+	qdel(far)
+	var/obj/item/stack/material/stone/again = new(owner, 3, FALSE)
+	again.origin = MAP_NOMADS_GAIA
+	shop_p_check(R.takes_stack_of(again) && !R.takes_stack_of(other), "a sold-out listing still takes only stone from its land")
+	shop_p_check(findtext(S.sales_display_name(R), stone_origin_name(MAP_NOMADS_GAIA)), "a sold-out listing still names the land")
+	owner.put_in_hands(again)
+	S.stock(again, R, owner)
+	shop_p_check(R.amount == 3 && R.product_item.len == 1 && !R.sample, "restocking a sold-out listing adds only what was brought")
+
+	var/obj/item/stack/farming/seeds/wheat/seed = new(owner, 6, FALSE)
+	seed.strain_name = "Probe Gold"
+	seed.gene_yield = 2
+	seed.update_strain_name()
+	S.add_product(seed, 1, null)
+	R = S.product_records[S.product_records.len]
+	var/obj/item/stack/farming/seeds/wheat/plain = new(owner, 3, FALSE)
+	shop_p_check(!R.takes_stack_of(plain), "plain seed doesn't join a bred strain")
+	R.get_product(S.loc, 2, null)
+	var/obj/item/stack/farming/seeds/bought = locate(/obj/item/stack/farming/seeds) in S.loc
+	shop_p_check(bought && bought.amount == 2 && bought.strain_name == "Probe Gold" && bought.gene_yield == 2 && R.amount == 4, "sold seed keeps its strain")
+	qdel(bought)
+
+	// A listing from before: only a count, with one kept stack added since.
+	var/obj/item/stack/material/wood/probe = new(owner, 1, FALSE)
+	var/datum/data/vending_product/old = new(S, probe.type, probe.name, 8, 1)
+	old.is_stack = TRUE
+	S.product_records += old
+	shop_p_check(old.takes_stack_of(probe), "an older listing still takes plain goods")
+	probe.amount = 2
+	owner.put_in_hands(probe)
+	S.stock(probe, old, owner)
+	old.get_product(S.loc, 5, null)
+	var/total = 0
+	for (var/obj/item/stack/material/wood/W in S.loc)
+		total += W.amount
+	shop_p_check(total == 5 && old.amount == 5 && !old.product_item.len, "an older listing sells its kept and counted goods ([total], [old.amount])")
+	for (var/obj/item/stack/material/wood/W in S.loc)
+		qdel(W)
 
 /proc/shop_p_key(mob/living/human/H)
 	return (locate(/obj/item/weapon/key) in H) || (locate(/obj/item/weapon/key) in H.loc)
