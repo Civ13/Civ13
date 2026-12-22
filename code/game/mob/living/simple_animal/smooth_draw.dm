@@ -22,6 +22,8 @@
 	var/tmp/npc_smooth_from_y = 0
 	// world.time of the last whole-tile step, to pace the next slide.
 	var/tmp/npc_tile_step_at
+	// The interval that paced the last whole-tile step's slide.
+	var/tmp/npc_tile_step_interval = 0
 	// The tile the last whole-tile step's slide ends on.
 	var/tmp/npc_tile_slide_turf
 	// The slide npc_smooth_slide starts at the end of this tick (human_tile_slides_flush).
@@ -78,9 +80,15 @@
 	// The AI's next step is due about as long after this one as this one was
 	// after the last; a first step after a rest takes the walking delay.
 	var/interval = clamp(move_to_delay, 2, 6)
-	if (isnum(npc_tile_step_at) && world.time - npc_tile_step_at <= NPC_TILE_STEP_REST)
-		interval = world.time - npc_tile_step_at
+	if (isnum(npc_tile_step_at) && npc_tile_step_at == world.time && npc_tile_step_interval > 0)
+		// The second half of a diagonal (two moves in one tick) keeps the first
+		// half's pace: paced by 0 it darted across the tile (raptors, all modes video).
+		interval = npc_tile_step_interval
+	else if (isnum(npc_tile_step_at) && world.time - npc_tile_step_at <= NPC_TILE_STEP_REST)
+		// At least 2 ds, so a step a tick after a knockback or a bump is not a dart either.
+		interval = max(2, world.time - npc_tile_step_at)
 	npc_tile_step_at = world.time
+	npc_tile_step_interval = interval
 	gait_moved(dx, dy, max(world.tick_lag, interval))
 	npc_smooth_slide(dx, dy, clamp(interval, world.tick_lag, NPC_TILE_STEP_REST) + NPC_SMOOTH_BUFFER * world.tick_lag)
 
