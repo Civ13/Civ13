@@ -676,6 +676,48 @@ var/tilt_runtime_error = FALSE
 		if (piece[2] == "front" && piece[3] == TILT_DOOR && piece[4] == TILT_STOREY - TILT_DOOR)
 			lintel++
 	tilt_check(lintel == 1, "and the wall goes on over it ([lintel])")
+
+	// ---- Backs to the wall ----
+	// What is drawn from the front only stands with its back to its wall, here the one from 2,27 to 6,27, and shows a plain back from behind.
+	var/list/stood = list("3,26" = SOUTH, "3,28" = NORTH, "7,27" = EAST, "1,27" = WEST, "9,30" = SOUTH)
+	for (var/spot in stood)
+		var/list/xy = splittext(spot, ",")
+		var/turf/T = locate(text2num(xy[1]), text2num(xy[2]), 1)
+		var/front = stood[spot]
+		var/obj/structure/closet/locker = new(T)
+		tilt_check(D.stand_way(locker) == front, "a locker at [spot] faces [dir2text(front)] ([dir2text(D.stand_way(locker))])")
+		for (var/way in cardinal)
+			var/list/pieces = D.solid_pieces(locker, TILT_SHAPE_BOX, way)
+			var/own = 0
+			var/hides = 0
+			for (var/list/piece in pieces)
+				var/image/I = piece[1]
+				own += I.icon == locker.icon
+				hides += I.override
+			tilt_check(pieces.len == 2 && own == (way == front) && hides == 1, "and shows its doors on that side only ([spot] from [dir2text(way)]: [pieces.len], [own], [hides])")
+		qdel(locker)
+		var/obj/structure/reagent_dispensers/fountain/cooler = new(T)
+		var/list/turned = D.model_picture(cooler, tilt_model(cooler))[FREE_PIC_MODEL]
+		tilt_check(tilt_model_side(0, turned[2]) == list("[SOUTH]" = 0, "[EAST]" = 4, "[NORTH]" = 8, "[WEST]" = 12)["[front]"], "a water cooler there does the same ([turned[2]])")
+		qdel(cooler)
+	// In a row they face across it, also beside another wall.
+	new /obj/covers/brick_wall(locate(12, 30, 1))
+	var/obj/structure/closet/near_wall = new(locate(11, 30, 1))
+	var/obj/structure/closet/next_to_it = new(locate(10, 30, 1))
+	tilt_check(D.stand_way(near_wall) == SOUTH && D.stand_way(next_to_it) == SOUTH, "a row of lockers faces one way ([dir2text(D.stand_way(near_wall))])")
+	qdel(next_to_it)
+	tilt_check(D.stand_way(near_wall) == WEST, "and one alone turns its back to the wall at its side")
+	qdel(near_wall)
+	var/obj/structure/table/rack/open_rack = new(locate(3, 28, 1))
+	var/list/through = D.solid_pieces(open_rack, TILT_SHAPE_BOX, SOUTH)
+	var/image/seen_through = through[2][1]
+	tilt_check(through.len == 2 && seen_through.override && seen_through.icon == open_rack.icon, "a rack is open from behind too")
+	qdel(open_rack)
+	var/obj/structure/closet/crate/chest = new(locate(3, 28, 1))
+	through = D.solid_pieces(chest, TILT_SHAPE_BOX, SOUTH)
+	seen_through = through[2][1]
+	tilt_check(through.len == 2 && seen_through.icon == chest.icon, "a crate is the same from behind")
+	qdel(chest)
 	qdel(D)
 
 /world/New()

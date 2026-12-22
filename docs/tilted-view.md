@@ -26,6 +26,10 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   furniture lie on the raised ones and fade by half way.
 - Tables, beds, sofas, benches, boxes (lockers, machines), railings and ropes have a shape made from their own icon
   (`tilt_solid_types()`), so they turn with the ground. A structure defined elsewhere asks for one with `tilt_shape`.
+- Lockers, vending machines, fridges, water coolers, bar shelves and other things with one picture, of their front, turn their
+  back to the wall they stand at, and a row of them faces one way (`stand_way()`). Boxes have a plain back, but
+  crates look the same from behind and racks are open on both sides. A new model with a front and no directions is listed in
+  `tilt_one_front()`.
 - A structure that runs on from tile to tile, such as a truss or a video wall, sets `tilt_shape = TILT_SHAPE_OWN` and lists its
   own upright and flat faces in `tilt_faces()`. They meet at every bearing; pictures from sixteen sides show steps between tiles.
 - Things that flat faces don't suit, such as barrels and toilets, have sixteen pictures from all round (`models.dm`,
