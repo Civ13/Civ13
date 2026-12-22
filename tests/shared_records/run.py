@@ -9,7 +9,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCTION = ROOT / "code/modules/admin/shared_player_records.dm"
-EXPECTED_CHECKS = 59
+EXPECTED_CHECKS = 64
 LIBRARY_CHECKS = 3  # background reads against a disk that does not answer
 
 
@@ -43,7 +43,8 @@ def main():
     shutil.copyfile(ROOT / "tests/shared_records/probe.dm", output / "probe.dm")
     (output / "owner_keys.dm").write_text(
         procs("code/modules/persistence/player_reclaim.dm", "is_discord_id", "is_account_key", "owner_key_slot", "owner_key_account", "owner_key_for")
-        + procs("code/modules/accounts/discord_adoption.dm", "owner_keys_refresh"))
+        + procs("code/modules/accounts/discord_adoption.dm", "owner_keys_refresh", "discord_character_record")
+        + procs("code/modules/accolades/character_slots.dm", "character_slot_record_id"))
     (output / "probe.dme").write_text('#define TRUE 1\n#define FALSE 0\n#include "probe.dm"\n#include "production.dm"\n#include "async_files.dm"\n#include "owner_keys.dm"\n'
                                       '#include "notes.dm"\n#include "watchlist.dm"\n#include "memos.dm"\n')
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0

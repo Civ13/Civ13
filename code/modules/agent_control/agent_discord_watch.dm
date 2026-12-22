@@ -14,11 +14,13 @@
 #define DISCORD_WATCH_RECENT 6 // a thing can be used this many frames after it was last shown
 #define DISCORD_WATCH_RATE 200 // requests a second the page may make, under its limit in agent_control.dm
 #define DISCORD_WATCH_IDLE 300 // deciseconds without a request
+#define DISCORD_WATCH_BANS 50 // deciseconds between looks at the bans
 
 /datum/agent_discord_watch
 	var/id
 	var/device // the page's device id (agent_discord_entry.dm)
 	var/last_read = 0
+	var/next_bans = 0 // when the bans are looked at again
 	var/tmp/mob/living/human/watched_body // whom it shows
 	var/told = 0 // how much of their play it was sent (agent_discord_play.dm)
 	var/told_state
@@ -238,11 +240,15 @@
 				agent_fail("absent", "That character is not living in this land.")
 		else
 			H = agent_discord_view_subject(id, req)
-		if (isnull(req["watch"]))
-			var/device = discord_device(req["device"])
+		var/device = isnull(req["watch"]) ? discord_device(req["device"]) : W.device
+		if (isnull(req["watch"]) || world.time >= W.next_bans)
 			var/list/ban = discord_ban(id, device, watching = TRUE)
 			if (ban)
+				if (!isnull(req["watch"]))
+					discord_watches -= id
 				agent_fail("banned", discord_ban_text(ban))
+			W?.next_bans = world.time + DISCORD_WATCH_BANS
+		if (isnull(req["watch"]))
 			W = new
 			W.id = ++discord_watch_id
 			W.device = device
@@ -294,3 +300,4 @@
 #undef DISCORD_WATCH_RECENT
 #undef DISCORD_WATCH_RATE
 #undef DISCORD_WATCH_IDLE
+#undef DISCORD_WATCH_BANS
