@@ -87,6 +87,17 @@ var/wf_runtime_error = FALSE
 		weather_air.settle()
 	wf_check(weather_pressure_at(locate(48, 32, 1)) < 1000, "the air grid feels the low ([weather_pressure_at(locate(48, 32, 1))] hPa)")
 	wf_check(weather_air_temp_at(locate(20, 32, 1)) < weather_air_temp_at(locate(76, 32, 1)), "and is colder behind it than ahead")
+	wf_check(get_temp(locate(20, 32, 1)) == round(weather_air_temp_at(locate(20, 32, 1))) && get_temp(locate(76, 32, 1)) == round(weather_air_temp_at(locate(76, 32, 1))), "players feel the same air ([get_temp(locate(20, 32, 1))] C behind, [get_temp(locate(76, 32, 1))] C ahead)")
+	wf_check(get_temp(locate(20, 32, 1)) < get_temp(locate(76, 32, 1)), "so a front is felt")
+	var/area/front_area = get_area(locate(20, 32, 1))
+	var/unpinned = get_temp(locate(20, 32, 1))
+	front_area.weather = WEATHER_WET
+	front_area.weather_intensity = 2
+	wf_check(get_temp(locate(20, 32, 1)) == round(weather_air_temp_at(locate(20, 32, 1)) - 2), "weather pinned on a zone still cools it ([unpinned] -> [get_temp(locate(20, 32, 1))])")
+	front_area.weather = WEATHER_NONE
+	front_area.climate = "desert"
+	wf_check(get_temp(locate(20, 32, 1)) == round(climate_air_temperature(locate(20, 32, 1), front_area) + climate_weather_offset(locate(20, 32, 1))), "an area whose climate the air there lacks keeps its climate's temperature")
+	front_area.climate = "temperate"
 
 	// A rolled storm forms on the low's front, not on a random spot.
 	var/list/fronts = list()
