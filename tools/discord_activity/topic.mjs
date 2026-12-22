@@ -1,5 +1,5 @@
 /**
- * The page's agent (`discordplay`, scopes discord_watch and discord_plan) on each land's loopback world/Topic
+ * The page's agent (`discordplay`, scopes discord_watch, discord_play and discord_plan) on each land's loopback world/Topic
  * (docs/agent-control.md, "Discord Activity"), and the lands the host service says are awake.
  * Only 127.0.0.1 is ever contacted, and the token is never logged or sent anywhere else.
  */
@@ -8,11 +8,11 @@ import net from 'node:net';
 import path from 'node:path';
 
 export const AGENT = 'discordplay';
-const TIMEOUT_MS = 5000, MAX_REPLY = 65540, STATUS_MAX_AGE_S = 120;
+const TIMEOUT_MS = 5000, WIRE_IDLE_MS = 20000, STATUS_MAX_AGE_S = 120;
 // Five refused logins lock every tool on this machine out of a world for ten minutes, so a world
 // that refused ours is left alone this long.
 const REFUSED_MS = { unauthorized: 600000, locked_out: 60000 };
-const PER_SECOND = 25; // the world allows an agent 30 requests a second
+const PER_SECOND = 25; // every world allows an agent 30 requests a second; one that says its `rate` allows more
 
 /** A refusal with the world's error code (`absent`, `not_found`, `watch_gone`, ...) or our own. */
 export class GameError extends Error {
@@ -40,28 +40,48 @@ export function decodeTopic(buffer) {
   return buffer.toString('utf8', 5, end < 0 || end > 4 + length ? 4 + length : end);
 }
 
-function topic(port, query) {
-  return new Promise((resolve, reject) => {
-    const socket = net.connect({ host: '127.0.0.1', port });
-    let buffer = Buffer.alloc(0);
-    const done = (error, value) => { socket.destroy(); error ? reject(error) : resolve(value); };
-    socket.setTimeout(TIMEOUT_MS, () => done(new GameError('offline')));
-    socket.on('error', () => done(new GameError('offline')));
-    socket.on('close', () => done(new GameError('no_reply')));
-    socket.on('connect', () => socket.write(encodeTopic(query)));
-    socket.on('data', chunk => {
-      buffer = Buffer.concat([buffer, chunk]);
-      try {
-        const text = decodeTopic(buffer);
-        if (text !== undefined) done(null, text);
-        else if (buffer.length > MAX_REPLY) done(new GameError('too_large'));
-      } catch (error) { done(error); }
-    });
-  });
+/** One kept connection to a world, which answers in the order it is asked. */
+class Wire {
+  #socket; #waiting = []; #buffer = Buffer.alloc(0);
+  constructor(port) {
+    this.port = port;
+    this.used = Date.now();
+    this.over = false;
+    this.#socket = net.connect({ host: '127.0.0.1', port, noDelay: true });
+    this.#socket.setTimeout(TIMEOUT_MS, () => this.#waiting.length && this.end(new GameError('offline')));
+    this.#socket.on('error', () => this.end(new GameError('offline')));
+    this.#socket.on('close', () => this.end(new GameError('no_reply')));
+    this.#socket.on('data', chunk => this.#read(chunk));
+  }
+
+  #read(chunk) {
+    this.#buffer = this.#buffer.length ? Buffer.concat([this.#buffer, chunk]) : chunk;
+    try {
+      for (let text; this.#buffer.length && (text = decodeTopic(this.#buffer)) !== undefined;) {
+        this.#buffer = this.#buffer.subarray(4 + this.#buffer.readUInt16BE(2));
+        this.#waiting.shift()?.resolve(text);
+      }
+    } catch (error) { this.end(error); }
+  }
+
+  end(error) {
+    this.over = true;
+    this.#socket.destroy();
+    for (const { reject } of this.#waiting.splice(0)) reject(error);
+  }
+
+  ask(query) {
+    const packet = encodeTopic(query);
+    this.used = Date.now();
+    this.#socket.setTimeout(TIMEOUT_MS); // counts from this request
+    return new Promise((resolve, reject) => { this.#waiting.push({ resolve, reject }); this.#socket.write(packet); });
+  }
 }
 
 export class Game {
-  #token = null; #next = 0;
+  #token = null;
+  #wires = new Map(); // port -> its kept connection
+  #pace = new Map(); // port -> {next: when it may be asked again, rate: how often a second}
   #refused = new Map(); // port -> {code, until}
   #known = new Map(); // port -> the first login there, which the others wait for
   /** root: the shard group's root folder, holding discordplay-token.txt and launcher-host-status.json. */
@@ -99,16 +119,26 @@ export class Game {
     }
   }
 
+  #wire(port) {
+    let wire = this.#wires.get(port);
+    if (wire && !wire.over && Date.now() - wire.used < WIRE_IDLE_MS) return wire;
+    wire?.end(new GameError('no_reply'));
+    this.#wires.set(port, wire = new Wire(port));
+    return wire;
+  }
+
   /** Spaced so that all visitors together stay under the world's limit. */
   async #send(port, action, args) {
     const refused = this.#refused.get(port);
     if (refused?.until > Date.now()) throw new GameError(refused.code);
-    const token = await this.#readToken(), now = Date.now(), at = Math.max(now, this.#next);
-    this.#next = at + 1000 / PER_SECOND;
+    const token = await this.#readToken(), now = Date.now();
+    if (!this.#pace.has(port)) this.#pace.set(port, { next: 0, rate: PER_SECOND });
+    const pace = this.#pace.get(port), at = Math.max(now, pace.next);
+    pace.next = at + 1000 / pace.rate;
     if (at > now) await new Promise(r => setTimeout(r, at - now));
-    const query = new URLSearchParams({ agent_control: '1', agent: AGENT, token, action, args: JSON.stringify(args) });
+    const query = new URLSearchParams({ agent_control: '1', swift: '1', agent: AGENT, token, action, args: JSON.stringify(args) });
     let reply;
-    try { reply = JSON.parse(await topic(port, query.toString())); }
+    try { reply = JSON.parse(await this.#wire(port).ask(query.toString())); }
     catch (error) { throw error instanceof GameError ? error : new GameError('no_reply'); }
     if (Object.hasOwn(REFUSED_MS, reply?.error)) {
       this.#token = null; // a new token is read next time
@@ -117,7 +147,10 @@ export class Game {
       throw new GameError(reply.error);
     }
     if (reply?.ok || reply?.error) this.#known.set(port, true);
-    if (reply?.ok) return reply.result; // BYOND writes TRUE as 1
+    if (reply?.ok) { // BYOND writes TRUE as 1
+      if (reply.result?.rate > 0) pace.rate = Math.min(reply.result.rate, 1000);
+      return reply.result;
+    }
     throw new GameError(typeof reply?.error === 'string' ? reply.error : 'no_reply', typeof reply?.detail === 'string' ? reply.detail : '');
   }
 
@@ -129,6 +162,9 @@ export class Game {
     for (let part = 2; part <= first.parts; part++) text += (await this.ask(port, 'discord_watch', { discord: args.discord, watch: first.watch, frame: first.frame, part })).text;
     return { watch: first.watch, frame: JSON.parse(text) };
   }
+
+  /** One thing a player does with the character of `watch`, or asks about it. */
+  play(port, args) { return this.ask(port, 'discord_play', args); }
 
   /** One whole discord_plan answer. */
   async plan(port, args) {

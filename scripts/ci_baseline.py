@@ -2368,6 +2368,12 @@ SUITES = {
         'paths': ('tests/faction_stockpiles/', 'code/game/mob/groups/faction_stockpiles.dm'), 'shared_paths': (
             'code/game/mob/groups/faction_offices.dm', 'code/game/mob/groups/factions.dm',
             'code/game/mob/groups/faction_recruitment.dm')},
+    # Away members who carry freight abroad (the native probe is tests/faction_away_travel/probe.dm).
+    'faction_away_travel': {'files': ('tests/faction_away_travel/test_source.py',),
+        'paths': ('tests/faction_away_travel/', 'code/modules/agent_control/faction_away_travel.dm',
+            'code/modules/agent_control/faction_away_work.dm', 'code/modules/naval/freight_abroad.dm',
+            'code/modules/persistence/region_travel.dm', 'code/modules/persistence/shard_group.dm',
+            'code/modules/persistence/nomads_lifecycle.dm', 'scripts/gaia-host/gaia_host.py')},
     # Faction towns (the native probe is tests/faction_towns/probe.dm).
     'faction_towns': {'files': ('tests/faction_towns/test_source.py',),
         'paths': ('tests/faction_towns/', 'code/game/mob/groups/faction_towns.dm'), 'shared_paths': (
