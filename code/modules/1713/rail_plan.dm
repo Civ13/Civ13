@@ -457,7 +457,7 @@
 
 /// Shows H the menu for pegging rail plan D out on the ground.
 /obj/item/ship_draught/proc/rail_peg_menu(mob/living/human/H, datum/rail_plan/D)
-	if (sketch_refused(H))
+	if (sketch_refused(H) || faction_plan_site_locked(H, peg_set))
 		return
 	var/turf/here = get_turf(H)
 	if (!here || loc != H)
@@ -485,6 +485,8 @@
 	if (!tutorial_workshop_footprint(H, origin_x + box[1], origin_y - box[4], origin_x + box[3], origin_y - box[2], here.z))
 		to_chat(H, SPAN_WARNING("Keep the line inside your practice workshop."))
 		return
+	if (faction_plan_site_locked(H, peg_set))
+		return // posted while the pegs were being cut
 	if (length(peg_set))
 		build_markers_pull(peg_set)
 	var/set_id = "rail-[H.ckey]-[world.realtime]-[rand(1000, 9999)]"

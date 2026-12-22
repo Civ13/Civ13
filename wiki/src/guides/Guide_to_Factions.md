@@ -71,6 +71,7 @@ A faction has three layers of authority.
 | Diplomacy | Draft and sign treaties between factions |
 | Hall and fixtures | Fasten, unfasten and move the hall, stations, charter and strongbox |
 | Stockpiles | Mark out and remove the faction's [stockpiles](#stockpiles), and set its [work details](#work-details) |
+| Building and vehicle plans | Approve, order, pause and take down the faction's [plans](#plans-what-to-build-next) |
 
 The leader appoints a member for a set number of days or with no limit. A **faction seal** cut for an office carries its powers: hand the seal over to lend the office, and revoke it to take it back. An office belongs to the holder's house, so any of their characters in the faction can act for it. Offices can also be filled by a 30-minute **election**, where each house stands once and votes once. See [Offices and elections](../gamemodes/Civilizations_and_Nomads.md#offices-and-elections).
 
@@ -136,6 +137,27 @@ A faction can make one notice board its **work board**. The leader or a treasure
 Officers here are members with the treasury, land register or hall and fixtures power, and the leader. Only they can pin a notice under Start Here, seal one for members, or take down a Start Here note.
 
 Posts and orders put up since your last look are marked **New**. The board remembers each player house's visit separately.
+
+### Plans: what to build next
+
+Members can post design sheets on the work board, so everyone knows what the faction means to build and where. Only members can see the plans.
+
+**Posting a building.** Draw it and [peg it out](Guide_to_Construction.md) where it should stand. This works for house plans, rail plans and waterworks. Then hold the sheet at the board and press **Post** or **Propose**.
+
+**Posting a vehicle.** Any ship, submarine, land vehicle, plane, airship, train, spacecraft or rocket sheet can be posted. To choose where it is built, stand beside the workshop, slipway or rail works, use the sheet and pick **Mark this as the place to build it**. At the board, enter how many to build.
+
+**Approval.** Plans from the leader, or an officer with the building and vehicle plans power, go up at once. A plan from any other member waits until one of them presses **Approve**. They can also move a plan up the list, pause it or take it down.
+
+**Working on a plan:**
+
+- **Buildings:** once a plan is approved, every member sees its pegs on the ground. The board shows how many pieces are built, what is left and about how much material that takes.
+- **Vehicles:** press **Take it on** so nobody else builds the same one. It is free again after a day, or when you press **Give it up**. The board shows how far along it is at a workshop or slipway.
+- **Copy the sheet** draws the plan on a blank design sheet you hold, if you have a pen or pencil. With a copy of a house plan you can peg out its next storey.
+- **Walk there** takes you to the site if it is within 32 tiles on the same floor.
+
+A building is finished when its last piece stands. A vehicle counts when it leaves an automobile workshop, aircraft hangar, submarine pen, slipway or rail works. For one built any other way, whoever took it on presses **Mark one built**. Finished plans stay on the board for three days.
+
+While a plan is posted, its pegs can't be pulled up or hidden from the sheet. Have it taken down first if you want to change the drawing.
 
 ### Credit before coin
 

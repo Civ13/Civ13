@@ -161,6 +161,9 @@
 	var/list/work = noticeboard_work_section(user, since)
 	if (work)
 		sections += list(work)
+	var/list/plans = plans_panel(user) // faction_plans.dm
+	if (plans)
+		sections += list(plans)
 	var/list/credit = noticeboard_credit_section(user)
 	if (credit)
 		sections += list(credit)
