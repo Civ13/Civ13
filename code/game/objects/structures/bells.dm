@@ -18,6 +18,7 @@ obj/structure/bell_stand
 /obj/structure/bell_stand/attack_hand(var/mob/living/human/H)
 	if (cooldown_bell_stand == FALSE)
 		icon_state = "bell_stand_ringing"
+		H.limb_music_strike("rope")
 		playsound(loc, 'sound/effects/bell_stand.ogg', 200, FALSE, 5)
 		visible_message("<span class='warning'>[H] rings the bell!</span>")
 		cooldown_bell_stand = TRUE
@@ -37,6 +38,7 @@ obj/structure/bell_stand
 		cooldown_bell_stand = TRUE
 		icon_state = "bell_stand_ringing"
 		world << sound('sound/effects/church_bells.ogg', repeat = TRUE, wait = TRUE, channel = 777)
+		H.limb_music_strike("rope")
 		visible_message("<span class='warning'>[H] rings the church bell!</span>")
 		to_chat(world, "<font size = 5>\icon[getFlatIcon(src)] <span class='warning'>The church bell is ringing.</span></font>")
 		spawn(16 SECONDS)
@@ -80,6 +82,9 @@ obj/structure/bell_stand
 	if (cooldown_handbell == FALSE)
 		playsound(loc, 'sound/effects/handbell.ogg', 100, FALSE, 5)
 		user.visible_message("<span class='warning'>[user] rings the [name]!</span>")
+		if (ishuman(user))
+			var/mob/living/human/H = user
+			H.limb_music_strike("handbell", H.l_hand == src)
 		cooldown_handbell = TRUE
 		spawn(5 SECONDS)
 			cooldown_handbell = FALSE

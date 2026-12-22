@@ -147,6 +147,7 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 		return FALSE
 	window[2]++
 	I:playnote(note)
+	limb_music_beat(I, 2)
 	return TRUE
 
 /datum/song
@@ -208,6 +209,8 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 						else
 							cur_oct[cur_note] = ni
 					I:playnote(uppertext(copytext(note,1,2)) + cur_acc[cur_note] + cur_oct[cur_note])
+				if (length(notes[1]))
+					limb_music_beat(I, notes.len >= 2 && text2num(notes[2]) ? song.tempo / text2num(notes[2]) : song.tempo)
 				if (notes.len >= 2 && text2num(notes[2]))
 					sleep(song.tempo / text2num(notes[2]))
 				else

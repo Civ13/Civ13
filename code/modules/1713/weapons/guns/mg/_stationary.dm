@@ -213,6 +213,9 @@
 		L.settle_on_tile()
 	user.forceMove(src.loc)
 	user.set_dir(src.dir)
+	if (ishuman(user))
+		var/mob/living/human/gunner = user
+		gunner.limb_seat()
 	update_pixels(user)
 	update_layer()
 
