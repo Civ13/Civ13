@@ -11,11 +11,11 @@
 
 /// Returns the dances that can be done sitting down or in the saddle.
 /proc/dance_seated()
-	return list("seat bop", "saddle bop", "row", "seat wave", "seat sway", "saddle bounce")
+	return list("seat bop", "saddle bop", "row", "seat wave", "seat sway", "saddle bounce", "sip", "shrug", "point and shout")
 
 /// Returns the dances that need both hands: whatever is held is out of sight until they end.
 /proc/dance_free_hands()
-	return list("swim", "clap", "stomp clap", "crab walk", "lantern", "hand jive", "floss", "raise the roof", "sprinkler", "air guitar", "air drums", "conductor", "high five", "chicken",
+	return list("swim", "clap", "stomp clap", "crab walk", "lantern", "panic run", "letter i", "letter d", "letter g", "letter a", "letter f", "hand jive", "floss", "raise the roof", "sprinkler", "air guitar", "air drums", "conductor", "high five", "chicken",
 		"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "star jump", "superman", "row", "tango", "swing", "waltz")
 
 /// Returns the same pose with left and right swapped.

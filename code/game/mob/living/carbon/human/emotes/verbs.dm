@@ -41,7 +41,7 @@
 /// Emote verb that makes you perform the dance emote.
 /mob/living/human/verb/dance()
 	set category = "Emote"
-	if (dance_rig && dance_rig.mode == LIMBS_DANCE)
+	if (dancing())
 		emote("dance")
 		return
 	var/choice = player_input(usr, "Which dance?", "Dance", null, "anything", dance_names(), TRUE)
