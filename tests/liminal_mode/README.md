@@ -19,6 +19,13 @@ game startup disabled. Times are passed to the round explicitly. `probe.dm` chec
 
 Changing the hold comparison to accept any elapsed time makes the 19.9 s check fail;
 dropping the echofiend's own-tile check makes the growl check fail.
-The probe does not boot the exported map or move players through it; the native
-boot evidence is in tools/liminal_maps/README.md. Client-side light, audio,
+That probe does not boot a whole map. `round_probe.py` does: on each map in `maps/liminal`
+a surveyor walks to the marker, the panel and the exit until the round ends in an escape,
+every open tile is checked for unseen edges, and the listener comes to a noise and strikes:
+
+```sh
+python3 tests/liminal_mode/round_probe.py --byond-bin <pinned BYOND bin directory> --output <new directory>
+```
+
+ Client-side light, audio,
 attacks and group play are unverified.

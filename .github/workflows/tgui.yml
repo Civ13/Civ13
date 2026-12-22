@@ -12,6 +12,8 @@ on:
       - 'tests/paper_documents/**'
       - 'code/modules/client/asset_cache.dm'
       - 'civ13.dme'
+      - 'core' # the submodule's pointer
+      - '.gitmodules'
       - 'code/game/mob/groups/faction_creation.dm'
       - 'code/game/mob/mob.dm'
       - 'code/game/mob/flavor_reader.dm'
@@ -49,6 +51,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          submodules: true
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.22.1'

@@ -10,6 +10,13 @@ import subprocess
 ORIGIN = 'https://github.com/Civ13/Civ13.git'
 
 
+def fill_submodules(tree, command):
+    """Bring the checked-out tree's submodules to their recorded commits; nothing without
+    a .gitmodules file. command(*git arguments) raises when git fails."""
+    if (Path(tree) / '.gitmodules').is_file():
+        command('submodule', 'update', '--init', '--recursive')
+
+
 def verified_master(repository, git='git', *, update=False, expected_origin=ORIGIN,
                     inspect_only=False, mutation_guard=None, approved_host_sha256=None,
                     before_fast_forward=None):
@@ -98,6 +105,9 @@ def verified_master(repository, git='git', *, update=False, expected_origin=ORIG
         if before_fast_forward is not None:
             before_fast_forward(before, target)
         command('merge', '--ff-only', target)
+    if update:
+        # Also when nothing was merged: an earlier update may have failed right here.
+        fill_submodules(repository, command)
     if command('symbolic-ref', '--quiet', '--short', 'HEAD') != 'master' or command('rev-parse', 'HEAD') != target or not clean():
         raise RuntimeError('Master guard refused: final master identity or clean state changed')
     return {'repository': str(repository), 'branch': 'master', 'upstream': 'origin/master', 'default_branch': 'master', 'before': before,

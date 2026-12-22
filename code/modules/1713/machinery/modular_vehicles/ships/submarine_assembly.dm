@@ -43,9 +43,9 @@
 			return "explorer"
 	return null
 
-// The Explorer is 7 long, turning in the largest square a vehicle has.
+// The Explorer is the longest.
 /obj/structure/vehicleparts/axis/ship/submarine/assembly_max_size()
-	return VEHICLE_MAX_TURNING_SQUARE
+	return SUB_DRAUGHT_MAX_LENGTH
 
 /obj/structure/vehicleparts/axis/ship/submarine/assembly_refusal(datum/vehicle_survey/S)
 	var/beam = min(S.width, S.height)

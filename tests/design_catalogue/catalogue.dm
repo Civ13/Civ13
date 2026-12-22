@@ -28,6 +28,7 @@ var/global/catalogue_kept = 0
 		var/failed
 		design_any_age = TRUE
 		try
+			text2file(json_encode(vehicle_mfd_page()), "display.txt")
 			catalogue_vehicles()
 			catalogue_airships()
 			catalogue_ships()
@@ -126,6 +127,7 @@ var/global/catalogue_kept = 0
 		tags["figures"] = figures
 	if (hascall(back, "summary_text"))
 		tags["summary"] = back:summary_text()
+	tags["display"] = draught_display(back)
 	text2file(json_encode(tags), "designs.txt")
 	text2file(json_encode(discord_plan_answer(list("op" = "page", "kind" = kind, "code" = code))), "pages.txt")
 	catalogue_kept++
@@ -410,6 +412,17 @@ var/global/catalogue_kept = 0
 				var/list/load = loads[role]
 				var/list/cars = head + load.Copy(1, count + 1) + "brake_van"
 				catalogue_train(role, size, power, cars)
+	// Long trains on bogie coaches and sleepers, twelve places a car. The longest take a second engine.
+	var/list/pullers = list("steam" = list("loco_mainline", "tender"), "diesel" = list("loco_dieselmain"))
+	for (var/power in pullers)
+		for (var/count in list(1, 2, 3, 4, 5, 6, 8))
+			var/list/head = pullers[power] + (count > 5 ? pullers[power] : list())
+			if (count > 2)
+				catalogue_train("passenger train", count < 5 ? "medium" : "large", power, head + catalogue_cars("bogie_coach", count) + "brake_van")
+			if (!(count % 2))
+				catalogue_train("night train", count < 5 ? "medium" : "large", power, head + catalogue_cars("bogie_sleeper", count) + "brake_van")
+			// Coaches for the soldiers and a boxcar for their gear, between armour and flak.
+			catalogue_train("troop train", count < 3 ? "small" : (count < 5 ? "medium" : "large"), power, list("flak") + head + "armored" + catalogue_cars("bogie_coach", count) + list("boxcar", "flak"))
 	catalogue_train("tram", "small", "electric", list("loco_tram"))
 	catalogue_train("tram", "medium", "electric", list("loco_tram", "coach"))
 	catalogue_train("tram", "large", "electric", list("loco_tram", "coach", "coach"))
@@ -417,10 +430,17 @@ var/global/catalogue_kept = 0
 	catalogue_train("armoured train", "medium", "steam", list("flak", "loco_armored", "armored", "armored"))
 	catalogue_train("armoured train", "large", "steam", list("flak", "armored", "loco_armored", "armored", "railgun", "flak"))
 
+/// Returns count cars of one kind.
+/proc/catalogue_cars(kind, count)
+	. = list()
+	for (var/i in 1 to count)
+		. += kind
+
 /proc/catalogue_train(role, size, power, list/cars)
 	var/datum/train_draught/D = train_draught_example(role, cars)
 	if (D.cars.len == cars.len)
-		catalogue_keep("TRAIN", D, list("planner" = "train", "role" = role, "size" = size, "power" = power, "made" = "", "people" = 0, "cargo" = 0, "cars" = cars.len, "name" = "[power] [role]"))
+		var/list/room = D.room()
+		catalogue_keep("TRAIN", D, list("planner" = "train", "role" = role, "size" = size, "power" = power, "made" = "", "people" = room[role == "night train" ? 2 : 1], "cargo" = 0, "cars" = cars.len, "name" = "[power] [role]"))
 	else
 		text2file("train [role] [size] [power]: a car was refused ([D.cars.len] of [cars.len])", "rejects.txt")
 	qdel(D)

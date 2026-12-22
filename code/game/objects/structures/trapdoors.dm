@@ -152,7 +152,7 @@
 
 /// Returns TRUE when someone stands on trapdoor D: on its tile, and on its storey when it is laid over stairs between storeys.
 /proc/trapdoor_stood_on(obj/structure/simple_door/D)
-	for (var/mob/living/M in D.loc)
+	for (var/mob/living/M in D.loc) // any storey: the storey is checked below
 		if (storey_of(M) == D.storey_fitting)
 			return TRUE
 	return FALSE

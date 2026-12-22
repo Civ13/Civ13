@@ -18,6 +18,8 @@ on:
       - 'scripts/nomads-lifecycle/**'
       - '.github/workflows/nomads-persistence.yml'
       - 'civ13.dme'
+      - 'core' # the submodule's pointer
+      - '.gitmodules'
 permissions:
   contents: read
 # A newer push to the same PR cancels the older roundtrip run.
@@ -33,6 +35,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+          submodules: true
       - name: Install pinned BYOND and compile exact game source
         timeout-minutes: 15
         env:

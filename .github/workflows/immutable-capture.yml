@@ -28,6 +28,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+          submodules: true
       - name: Test omission-control source preparation without an engine
         run: python3 -m unittest discover -s tests/world_save -p 'test_immutable_capture_runner.py'
       # The canonical compiler pin (tools/byond/version.json), from the repository mirror.

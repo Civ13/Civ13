@@ -23,6 +23,10 @@
 //   when one is close at her height, and the last call from a control tower
 //   with keys for the pilot's answers (aircraft_traffic.dm).
 //
+// - WEAPONS: every rack with what hangs in it, the kind of bomb to drop and
+//   how one press lets them go, where the next bomb would land, and keys for
+//   the bombs, guns, rockets and flares (aircraft_bombs.dm).
+//
 // Anyone aboard may watch; only the pilot at the controls, with the key,
 // works them. Everything goes through the same procs as the control column,
 // the HUD and the ILS menu, so their rules and refusals stand. Nothing here
@@ -37,8 +41,8 @@
 
 /obj/structure/vehicleparts/axis/aircraft/mfd_pages(mob/user)
 	if (istype(src, /obj/structure/vehicleparts/axis/aircraft/helicopter))
-		return list("FLIGHT", "ILS", "TRAFFIC")
-	return list("FLIGHT", "ILS", "AUTO", "TRAFFIC")
+		return list("FLIGHT", "ILS", "TRAFFIC", "WEAPONS")
+	return list("FLIGHT", "ILS", "AUTO", "TRAFFIC", "WEAPONS")
 
 /obj/structure/vehicleparts/axis/aircraft/mfd_usable(mob/user)
 	if (!isliving(user))
@@ -56,6 +60,8 @@
 			R = mfd_auto(view)
 		if ("TRAFFIC")
 			R = mfd_traffic()
+		if ("WEAPONS")
+			R = mfd_weapons()
 		else
 			R = list()
 	R["pilot"] = mfd_pilot_ok(user)
@@ -144,6 +150,25 @@
 			flight_plan_apply(D, user, K[6])
 			view.set_setting("AUTO_pick", null)
 			return null
+		if ("weapon")
+			if (page != "WEAPONS")
+				return null
+			return mfd_weapon(value, user)
+		if ("bomb_kind")
+			if (page != "WEAPONS")
+				return null
+			var/list/kinds = bomb_kinds()
+			bomb_choice = kinds[value] ? value : null
+			update_bomb_sight()
+			return null
+		if ("bomb_mode")
+			if (page != "WEAPONS")
+				return null
+			var/list/modes = aircraft_bomb_modes()
+			if (!modes[value])
+				return "The release has no such setting."
+			bomb_release = value
+			return null
 		if ("answer")
 			if (page != "TRAFFIC")
 				return null
@@ -171,6 +196,10 @@
 		if ("descend")
 			descend(user)
 			return null
+		if ("flaps")
+			return set_flaps(!flaps_down, user)
+		if ("jump")
+			return set_jump_light(!jump_light, user)
 	if (!wheel)
 		return "She has no control column."
 	switch (name)
@@ -215,6 +244,8 @@
 	if (up)
 		R["terrain"] = highest_ground_ahead(heading)
 	R["warn"] = mfd_flight_warnings()
+	R["aero"] = mfd_aero()
+	R["jump"] = (up && length(static_line)) ? list(jumpers_ready(), jump_light) : null
 	return R
 
 // Seconds of flight left, or null on the ground or when nothing burns.
@@ -232,6 +263,8 @@
 	var/up = airborne()
 	if (up && stall_seconds > 0)
 		W += list(list("STALL - THROTTLE UP", "#ff6060"))
+	if (up && gliding)
+		W += list(list("NO POWER - GLIDING", "#ff6060"))
 	if (up && highest_ground_ahead(ils_heading()) >= altitude)
 		W += list(list("TERRAIN AHEAD", "#ff6060"))
 	var/traffic = traffic_alert()

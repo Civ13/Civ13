@@ -105,7 +105,7 @@
 		return
 	if (D.count_parts("U") || length(D.part_cells("K")))
 		. += "mechanized_war"
-	if (D.plane() && D.width == 5)
+	if (D.plane() && D.width >= 5)
 		. += aircraft_model_node("Twin-engine plane")
 	// A store or fitting waits for the research of its hand recipe.
 	for (var/key in D.store_cells())

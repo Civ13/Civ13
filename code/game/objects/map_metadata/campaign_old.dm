@@ -117,7 +117,7 @@
 /// Evacuates civilians in the collector area and counts them for the winning faction.
 /obj/map_metadata/campaign/proc/civ_collector()
 	for(var/turf/T in get_area_turfs(/area/caribbean/faction2/collector))
-		for (var/mob/living/simple_animal/civilian/CVL in T)
+		for (var/mob/living/simple_animal/civilian/CVL in T) // any storey: every civilian in the area is evacuated
 			if(CVL.stat != DEAD)
 				if(istype(CVL, /mob/living/simple_animal/civilian/greenistani_ambassador) && CVL.stat != DEAD)
 					to_chat(world, "<font size=4><font color='blue'><b>Blugoslavia</b></font> has successfully evacuated the Greenistani Ambassador!</font></font>")
@@ -125,7 +125,7 @@
 					civilians_evacuated["Blugoslavia"]++
 				qdel(CVL)
 	for(var/turf/T in get_area_turfs(/area/caribbean/faction1/collector))
-		for (var/mob/living/simple_animal/civilian/CVL in T)
+		for (var/mob/living/simple_animal/civilian/CVL in T) // any storey: every civilian in the area is evacuated
 			if(CVL.stat != DEAD)
 				if(istype(CVL, /mob/living/simple_animal/civilian/greenistani_ambassador))
 					to_chat(world, "<font size=4><font color='red'><b>Redmenia</b></font> has successfully evacuated the Greenistani Ambassador!</font></font>")
@@ -273,7 +273,7 @@ var/no_loop_ca = FALSE
 				if(prob(7))
 					explosion(O,0,1,1,3)
 				spawn(rand(15,50))
-					for (var/mob/living/LS1 in O)
+					for (var/mob/living/LS1 in O) // any storey: napalm burns the whole tile
 						LS1.adjustBurnLoss(35)
 						LS1.fire_stacks += rand(9,13)
 						LS1.IgniteMob()
@@ -285,7 +285,7 @@ var/no_loop_ca = FALSE
 		yoffsetmax = inputy+4
 		for (var/i = 1, i < 18, i++)
 			var/turf/O = get_turf(locate(rand(xoffsetmin,xoffsetmax),rand(yoffsetmin,yoffsetmax),inputz))
-			for (var/mob/living/LS1 in O)
+			for (var/mob/living/LS1 in O) // any storey: napalm burns the whole tile
 				LS1.adjustBurnLoss(14)
 				LS1.fire_stacks += rand(2,4)
 				LS1.IgniteMob()

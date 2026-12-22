@@ -65,7 +65,7 @@
 	if (length(U.weapons) > EXTRACTION_TURRET_WEAPONS)
 		return "it carries too many guns"
 	for (var/atom/movable/child in U.contents)
-		if (!istype(child, /atom/movable/lighting_overlay) && !(child in U.weapons))
+		if (!extraction_light_drawing(child) && !(child in U.weapons))
 			return "something loose is inside it"
 	var/list/weapons = list()
 	for (var/atom/movable/W in U.weapons)
@@ -162,7 +162,7 @@
 	U.loader_seat = null
 	U.commander_seat = null
 	for (var/atom/movable/child in U.contents.Copy())
-		if (!istype(child, /atom/movable/lighting_overlay))
+		if (!extraction_light_drawing(child))
 			qdel(child)
 	U.weapons = list()
 	U.dir = E["dir"]
@@ -213,7 +213,7 @@
 	for (var/obj/S in extraction_turret_seats(U))
 		qdel(S)
 	for (var/atom/movable/child in U.contents.Copy())
-		if (!istype(child, /atom/movable/lighting_overlay))
+		if (!extraction_light_drawing(child))
 			qdel(child)
 	qdel(U)
 
