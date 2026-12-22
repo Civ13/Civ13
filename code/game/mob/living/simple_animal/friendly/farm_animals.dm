@@ -631,6 +631,7 @@
 	if (stat == DEAD)
 		return
 	piglet = TRUE
+	gait_stop()
 	icon_state = "boar_piglet"
 	icon_living = "boar_piglet"
 	icon_dead = "pig_piglet_dead"
