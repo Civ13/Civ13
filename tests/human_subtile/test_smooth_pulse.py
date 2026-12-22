@@ -91,8 +91,10 @@ class SmoothPulseContracts(unittest.TestCase):
     def test_body_and_own_camera_share_one_timeline(self):
         body = proc_body('human_subtile_smooth_pulse')
         self.assertIn('C.eye == src && !shakecamera', body)
-        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = time)', body)
-        self.assertIn('animate(C, pixel_w = 0, pixel_z = 0, time = time)', body)
+        self.assertIn('animate(src, pixel_w = 0, pixel_z = 0, time = time, flags = flags)', body)
+        self.assertIn('animate(C, pixel_w = 0, pixel_z = 0, time = time, flags = flags)', body)
+        # Only a craft's own turn drawing runs alongside (craft/turn_swing.dm).
+        self.assertIn('var/flags = own_step_animate_flags()', body)
         # Stacked parallel sequences drew the body several pixels off the camera.
         self.assertNotIn('ANIMATION_PARALLEL', body)
         # animate() sets pixel_w to 0 on the server at once: the camera must take
@@ -127,7 +129,7 @@ class SmoothPulseContracts(unittest.TestCase):
         # recovers a dropped one (one-tick chains were dropped more often).
         resync = proc_body('human_tile_follow_resync')
         self.assertIn('animate(C, pixel_w = 0, pixel_z = 0, time = left_time)', resync)
-        self.assertIn('C.pixel_w = draw_x', resync)
+        self.assertIn('step_lag_screen(draw_x, draw_y, C.dir)', resync)
         self.assertNotIn('pixel_x', resync)
         run = proc_body('human_tile_follow_run')
         # Timers ran a tick late now and then and the camera stalled.
