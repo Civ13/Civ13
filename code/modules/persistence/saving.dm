@@ -104,6 +104,9 @@
 	operation.diagnostic_generation = generation
 	if(zone_export_state && !world_state) throw EXCEPTION("Admitted zone capture lost its metadata profile")
 	var/list/round_state = capture_round_state(generation)
+	// Before any cell is read, so the map can hold still what the two share.
+	var/list/map_record = map_record_capture()
+	if(map_record) round_state["map_record"] = map_record
 	if(world_state)
 		round_state["version"] = 2
 		round_state["world_state"] = world_state
@@ -189,16 +192,16 @@
 		savefile["/maxz"] << world.maxz
 		// A sparse level keeps only the cells that differ from its baseline
 		// (functions.dm); the header tells the loader what to regenerate.
-		var/sparse_kind = sparse_level_kind(A)
-		var/sparse_turf = sparse_kind ? sparse_baseline_turf(sparse_kind, A) : null
-		var/area/sparse_area = sparse_turf ? sparse_baseline_area(A, sparse_turf) : null
+		var/list/baselines = sparse_level_baselines(A)
+		var/datum/sparse_baseline/base = baselines ? baselines[1] : null
+		saving_base = base
+		var/sparse_turf = base ? base.turf_type : null
+		var/area/sparse_area = base ? base.area : null
 		var/sparse_cells = 0
 		var/sparse_zone = null
 		if(sparse_turf)
-			savefile["/sparse/kind"] << sparse_kind
-			savefile["/sparse/turf"] << sparse_turf
 			sparse_zone = zone_export_state && sparse_area ? capture_zone_descriptor(sparse_area) : null
-			savefile["/sparse/zone"] << sparse_zone
+			write_sparse_header(savefile, base, sparse_zone)
 		// Read by name: fixtures compile this file without zone_topology.dm.
 		var/list/sparse_anchors = sparse_zone && ("zone_export_anchors" in vars) ? vars["zone_export_anchors"] : null
 		if(stream_writer)
@@ -212,11 +215,11 @@
 		// comparison that cost an empty Gaia level several seconds per save.
 		// Bare orbit vacuum (space/orbit_world.dm) is the baseline the same way:
 		// the orbit level is four million cells, nearly all of them untouched.
-		var/cell_asleep = sparse_kind == "building" ? text2path("/proc/building_cell_asleep") : (sparse_kind == "orbit" ? text2path("/proc/orbit_cell_bare") : null)
+		var/cell_asleep = base && base.cell_asleep ? text2path(base.cell_asleep) : null
 		// Plain cells (functions.dm): empty ground turfs whose saved fields are
 		// scalars go into a run-length grid of templates instead of full entries.
 		// Without zone export (fixtures) templates carry no zone.
-		var/datum/plain_cell_writer/plain = sparse_kind == "ground" && sparse_area && (!sparse_zone || sparse_anchors) && !debug_policy ? new /datum/plain_cell_writer(src, sparse_anchors) : null
+		var/datum/plain_cell_writer/plain = base && base.plain_cells && sparse_area && (!sparse_zone || sparse_anchors) && !debug_policy ? new /datum/plain_cell_writer(src, sparse_anchors) : null
 #ifdef CIV13_HUMAN_SPATIAL_EXPERIMENTAL
 		plain = null // Spatial candidate checks read every saved turf's density.
 #endif
@@ -224,14 +227,15 @@
 		for(var/y = 1, y <= world.maxy, y++)
 			for(var/x = 1, x <= world.maxx, x++)
 				var/turf/T = locate(x, y, A)
-				if(sparse_turf && ((cell_asleep && T.type == sparse_turf && T.loc == sparse_area && !T.contents.len && call(cell_asleep)(T)) || sparse_baseline_cell(T, sparse_turf, sparse_area)))
-					if(turf_grid) turf_grid += sparse_turf
+				if(sparse_turf && ((cell_asleep && T.type == sparse_turf && T.loc == sparse_area && !T.contents.len && call(cell_asleep)(T)) || base.untouched(T)))
+					if(turf_grid) turf_grid += T.type
 					if(plain) plain.add(0)
 					// A zone with no saved turf (an untouched sky level) still
 					// needs an anchor cell, or its area row is never written.
+					if(sparse_anchors && base.keeps_map) sparse_zone = capture_zone_descriptor(T.loc)
 					if(sparse_anchors && !sparse_anchors[sparse_zone]) sparse_anchors[sparse_zone] = list("x" = T.x, "y" = T.y, "z" = T.z)
 					continue // Regenerated on load; yields once per row below.
-				if(plain && plain.add_turf(T))
+				if(plain && ((baselines.len > 1 && plain.add_later(T, baselines)) || plain.add_turf(T)))
 					if(turf_grid) turf_grid += T.type
 					continue
 				if(plain) plain.add(0)
@@ -247,12 +251,19 @@
 			if(sparse_turf) save_work_check()
 			// A save the watchdog released may wake here; stop before another row.
 			if(operation.abandoned) throw EXCEPTION("World save was abandoned by the stall watchdog")
+		if(base && base.keeps_map)
+			// Whatever moved onto a cell the walk had passed, and what is linked to it.
+			drain_moving_save_roster(savefile)
+			sweep_uncaptured_animals(savefile)
+			sparse_cells += base.finish_save(savefile)
+			if(plain) plain.forget(base.passed_index)
 		if(sparse_turf)
 			savefile["/sparse/cells"] << sparse_cells
 			if(plain && plain.write(savefile, sparse_turf))
 				log_startup_progress("	Sparse z-level [A]: [sparse_cells] of [world.maxx * world.maxy] cells saved in full, [plain.plain_cells] as [plain.templates.len] plain templates, the rest [sparse_turf].")
 			else
 				log_startup_progress("	Sparse z-level [A]: [sparse_cells] of [world.maxx * world.maxy] cells differ from [sparse_turf].")
+			world.log << "World save: level [A] wrote [sparse_cells] cells in full and [plain ? plain.plain_cells : 0] as templates of [world.maxx * world.maxy]."
 		drain_moving_save_roster(savefile)
 		sweep_uncaptured_animals(savefile)
 		if(saving_skipped_wildlife.len)
@@ -264,7 +275,8 @@
 		drain_deferred_save_entries()
 		// A stream level's candidate check reads this summary of the pinned
 		// objects instead of walking the published file back (loading.dm).
-		if(stream_writer && !debug_policy && !candidate_readback_required()) record_candidate_level_structure(A, sparse_turf, sparse_area)
+		if(stream_writer && !debug_policy && !candidate_readback_required()) record_candidate_level_structure(A, base && base.keeps_map ? null : sparse_turf, sparse_area)
+		saving_base = null
 		if(saving_segments)
 			saving_segments.finish()
 			saving_segments = null
@@ -579,6 +591,7 @@
 		// Scalars need no envelope or encoder; moving chunks and debug
 		// recovery still count every value through encode_saved_value.
 		var/datum/persistence_world_operation/field_operation = persistence_active_operation
+		var/rebuilt_fields = saving_base && saving_base.keeps_map
 		var/plain_scalars = !moving_save_chunk && !(field_operation && field_operation.debug_recovery)
 		var/list/managed_fields
 		if(field_operation && ishuman(A))
@@ -593,6 +606,8 @@
 				if(A.persistence_runtime_var(v))
 					continue
 			if(export_atomic && export_omits_field(A, v))
+				continue
+			if(rebuilt_fields && A.persistence_map_rebuilt_var(v))
 				continue
 			switch(v)
 				if("loc", "locs", "pixloc", "contents", "vars", "type", "parent_type", "x", "y", "z", "vis_locs", "client", "key", "ckey")
@@ -1498,6 +1513,7 @@
 		// Mobs captured here would otherwise all join the level's last segment.
 		if(saving_segments) saving_segments.rotate_if_full()
 		if(!A || A.gcDestroyed || A.z != saving_z || !isturf(A.loc)) continue
+		save_passed_cell(F, A.loc)
 #ifdef CIV13_HUMAN_SPATIAL_EXPERIMENTAL
 		if(ishuman(A)) continue // The human roster drain owns every human edge.
 #endif
@@ -1554,6 +1570,7 @@
 			if(A && record["atom"] == A) fail_save_on_animal(A, "moving-save roster")
 			else if(!A || A.gcDestroyed) save_animal_failure = "a moving-save root deleted during the save (moving-save roster)"
 			throw EXCEPTION("Moving save roster member disappeared or changed ownership")
+		if(save_passed_cell(F, A.loc)) ref = record["ref"]
 		if(!ref)
 			ref = capture_moving_save_root(F, record)
 			// Declined: no longer a roster root. The straggler sweep below
@@ -2182,6 +2199,45 @@
 	plain_cells++
 	return TRUE
 
+// A cell one of the level's later baselines knows: one number, whatever the
+// first baseline had there.
+/datum/plain_cell_writer/proc/add_later(turf/T, list/baselines)
+	for(var/i = 2, i <= baselines.len, i++)
+		var/datum/sparse_baseline/B = baselines[i]
+		if(!B.untouched(T)) continue
+		var/key = "[B.kind]"
+		var/number = template_numbers[key]
+		if(!number)
+			if(templates.len >= SPARSE_PLAIN_TEMPLATE_LIMIT) return FALSE
+			templates += list(list("type" = B.turf_type, "zone" = anchors ? storage.capture_zone_descriptor(B.area) : null, "fields" = list(), "baseline" = B))
+			number = templates.len
+			template_numbers[key] = number
+		var/list/template = templates[number]
+		if(anchors && !anchors[template["zone"]]) anchors[template["zone"]] = list("x" = T.x, "y" = T.y, "z" = T.z)
+		add(number)
+		plain_cells++
+		return TRUE
+	return FALSE
+
+// Cells given a template that were saved in full after all, by their number.
+/datum/plain_cell_writer/proc/forget(list/saved)
+	if(!length(saved)) return
+	var/list/dropped = list()
+	for(var/cell in saved) dropped["[cell]"] = TRUE
+	if(run_length) runs += list(run_template, run_length)
+	var/list/before = runs
+	runs = list()
+	run_template = -1
+	run_length = 0
+	var/cell = 0
+	for(var/i = 1, i <= before.len, i += 2)
+		for(var/n = 1, n <= before[i + 1], n++)
+			cell++
+			if(before[i] && dropped["[cell]"])
+				plain_cells--
+				add(0)
+			else add(before[i])
+
 /datum/plain_cell_writer/proc/write(savefile/F, baseline)
 	if(!plain_cells) return FALSE
 	if(run_length) runs += list(run_template, run_length)
@@ -2194,5 +2250,9 @@
 		F["/sparse/plain/[i]/type"] << template["type"]
 		F["/sparse/plain/[i]/zone"] << template["zone"]
 		F["/sparse/plain/[i]/fields"] << template["fields"]
+		var/datum/sparse_baseline/later = template["baseline"]
+		if(later)
+			F["/sparse/plain/[i]/baseline"] << later.kind
+			if(!isnull(later.seed)) F["/sparse/plain/[i]/seed"] << later.seed
 	F["/sparse/plain/runs"] << runs
 	return TRUE

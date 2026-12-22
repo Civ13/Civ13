@@ -268,3 +268,41 @@ var/global/list/cable_autolink_queue = list()
 		if (!QDELETED(C) && C.rebuild_time != world.time)
 			C.rebuild_supply()
 		CHECK_TICK
+
+// A load onto a level that kept its shipped map (persistence/authored_baseline.dm)
+// brings saved cells back without the links the map makes itself: the cables a
+// cable joins and the machines a power point serves. Every saved piece has
+// joined the cables round it by now (cable after_load); this joins the pieces
+// that stayed to the ones that came back, then rebuilds each grid once.
+/// Joins loaded wiring on a level to the wiring the load kept there. Returns the number of cables.
+/proc/rejoin_loaded_wiring(level)
+	var/list/cables = list()
+	var/list/points = list()
+	for (var/turf/T in block(locate(1, 1, level), locate(world.maxx, world.maxy, level)))
+		for (var/obj/O in T) // any storey: every storey's wiring is joined
+			if (istype(O, /obj/structure/cable))
+				cables += O
+			else if (istype(O, /obj/structure/power_point))
+				points += O
+			else if (istype(O, /obj/structure/engine))
+				var/obj/structure/engine/E = O
+				for (var/obj/structure/cable/C in E.connections)
+					C.connections |= E
+			else if (O.powersource && !O.power_point && istype(O.powersource, /obj/structure/cable))
+				var/obj/structure/cable/C = O.powersource
+				C.connections |= O
+		CHECK_TICK
+	for (var/obj/structure/cable/C in cables)
+		for (var/i = C.connections.len, i >= 1, i--)
+			var/obj/other = C.connections[i]
+			if (!other || QDELETED(other))
+				C.connections.Cut(i, i + 1)
+		C.link_end_neighbors(notify = FALSE)
+	for (var/obj/structure/power_point/P in points)
+		if (!QDELETED(P) && P.anchored && P.attach_cable())
+			P.serve_nearby()
+	for (var/obj/structure/cable/C in cables)
+		if (!QDELETED(C) && C.rebuild_time != world.time)
+			C.rebuild_supply()
+		CHECK_TICK
+	return cables.len

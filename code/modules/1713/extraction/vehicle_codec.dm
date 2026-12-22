@@ -7,6 +7,8 @@
 /obj/effect/get_saved_vars()
 	. = ..()
 	if (extraction_vehicle_part_id) . |= "extraction_vehicle_part_id"
+	// A marking or dirt on a storey's floor: only its level says which storey (floor_decal.dm).
+	if (storey_from_hide_level(invisibility)) . |= list("invisibility", "layer")
 
 // Car, tank and aircraft axes share the same bounded graph.
 /// Returns TRUE when path is a car, tank (heavy), aircraft or frame ship vehicle axis.
