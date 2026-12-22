@@ -254,9 +254,9 @@
 	return pay_named
 
 /obj/craft_contract/abroad/describe(turf/from)
-	. = "A bale for [address], [dest_name], from [poster_name]. Pay: [pay_named]. Deposit: [deposit_text()]. Time allowed: [days] day\s."
+	. = "A bale for [address], [dest_name], from [poster_name]. Pay: [pay_named]. Deposit: [deposit_text()]. Time allowed: [days] real day\s."
 	if (state == CONTRACT_TAKEN)
-		. += overdue() ? " Taken by [taker_name], and the time is up." : " Taken by [taker_name], [days_left()] day\s left."
+		. += overdue() ? " Taken by [taker_name], and the time is up." : " Taken by [taker_name], [days_left()] real day\s left."
 
 /// Returns the whole days left before the sender may keep the deposit.
 /obj/craft_contract/abroad/proc/days_left()
@@ -478,7 +478,7 @@
 		return null
 	var/obj/item/freight_bale/B = new(src)
 	B.contract_id = craft_contract_new_id()
-	B.seal_code = md5("freight|[world.realtime]|[world.time]|[rand(1, 1000000000)]|[REF(B)]")
+	B.seal_code = md5("freight|[world.realtime]|[rand(1, 1000000000)]|[REF(B)]")
 	B.origin_region = freight_abroad_here()
 	B.origin_name = "[berth_name()], [safehouse_forward_land_name(B.origin_region)]"
 	B.dest_region = dest
@@ -604,7 +604,7 @@
 			return
 	rows = list()
 	for (var/count in list(3, 7, 14))
-		rows += list(picker_option("[count] days", "", src, value = count))
+		rows += list(picker_option("[count] real days", "", src, value = count))
 	var/days = pick_option(H, "How long may it take for the receipt to come back?", "Freight for other lands", rows)
 	if (!days || !menu.current())
 		return
