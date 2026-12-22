@@ -411,6 +411,7 @@
 #include "code\game\mob\living\carbon\human\human_stats.dm"
 #include "code\game\mob\living\carbon\human\inventory.dm"
 #include "code\game\mob\living\carbon\human\limb_gaits.dm"
+#include "code\game\mob\living\carbon\human\limb_gestures.dm"
 #include "code\game\mob\living\carbon\human\limb_seats.dm"
 #include "code\game\mob\living\carbon\human\limb_work.dm"
 #include "code\game\mob\living\carbon\human\matt_combat.dm"

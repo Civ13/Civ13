@@ -13,6 +13,11 @@
 /proc/dance_seated()
 	return list("seat bop", "saddle bop", "row", "seat wave")
 
+/// Returns the dances that need both hands: whatever is held is out of sight until they end.
+/proc/dance_free_hands()
+	return list("swim", "clap", "hand jive", "floss", "raise the roof", "sprinkler", "air guitar", "air drums", "conductor", "high five", "chicken",
+		"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "star jump", "superman", "row", "tango", "swing", "waltz")
+
 /// Returns the same pose with left and right swapped.
 /proc/dance_mirrored(list/P)
 	var/list/M = list()

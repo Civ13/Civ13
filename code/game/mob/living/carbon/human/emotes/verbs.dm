@@ -44,7 +44,7 @@
 	if (dance_rig && dance_rig.mode == LIMBS_DANCE)
 		emote("dance")
 		return
-	var/choice = input(usr, "Which dance?", "Dance") as null|anything in dance_names()
+	var/choice = player_input(usr, "Which dance?", "Dance", null, "anything", dance_names(), TRUE)
 	if (choice)
 		emote("dance-[choice]")
 

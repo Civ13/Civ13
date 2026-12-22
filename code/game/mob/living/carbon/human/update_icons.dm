@@ -1736,6 +1736,10 @@ var/global/list/human_face_icon_cache = list()
 			return "r_fore"
 	return "body"
 
+/// Returns the picture of what this person holds in their right or left hand, or null.
+/mob/living/human/proc/dance_held_overlay(right)
+	return overlays_standing[right ? R_HAND_LAYER : L_HAND_LAYER]
+
 /// Returns the uniform and suit overlays, the ones that can hang down as a skirt.
 /mob/living/human/proc/dance_skirt_overlays()
 	return list(overlays_standing[UNIFORM_LAYER], overlays_standing[SUIT_LAYER])

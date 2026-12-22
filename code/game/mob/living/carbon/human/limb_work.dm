@@ -13,7 +13,7 @@ var/global/list/limb_work_words = null
 /mob/living/human
 	/// What this person last did or was told they do, and when: read by the timed action that follows.
 	var/tmp/limb_work_text = null
-	var/tmp/limb_work_text_at = -1
+	var/tmp/limb_work_text_time = -1
 
 /// Returns the words that tell a kind of work.
 /proc/limb_work_word_list()
@@ -52,14 +52,14 @@ var/global/list/limb_work_words = null
 /// Notes what this person says they are doing, for the timed action that may follow at once.
 /mob/living/human/proc/limb_work_said(message, told = FALSE)
 	// What others see comes before what only the worker reads.
-	if (told && limb_work_text_at == world.time)
+	if (told && limb_work_text_time == world.time)
 		return
 	limb_work_text = message
-	limb_work_text_at = world.time
+	limb_work_text_time = world.time
 
 /// Returns the kind of work a timed action looks like.
 /mob/living/human/proc/limb_work_kind(atom/target, obj/item/tool)
-	if (limb_work_text && limb_work_text_at == world.time)
+	if (limb_work_text && limb_work_text_time == world.time)
 		var/said = replacetext(replacetext(lowertext(limb_work_text), lowertext(name), ""), lowertext(real_name), "")
 		var/list/words = limb_work_word_list()
 		var/best = 0
@@ -95,27 +95,27 @@ var/global/list/limb_work_words = null
 /proc/limb_work_by_tool(obj/item/tool)
 	if (!tool)
 		return null
-	if (istype(tool, /obj/item/weapon/material/pickaxe))
+	if (is_tool(tool, TOOL_PICKAXE))
 		return "mine"
-	if (istype(tool, /obj/item/weapon/material/shovel) || istype(tool, /obj/item/weapon/material/trowel))
+	if (is_tool(tool, TOOL_SHOVEL) || istype(tool, /obj/item/weapon/material/trowel))
 		return "dig"
-	if (istype(tool, /obj/item/weapon/material/hatchet) || istype(tool, /obj/item/weapon/material/boarding_axe) || istype(tool, /obj/item/weapon/material/machete))
+	if (is_tool(tool, TOOL_HATCHET) || istype(tool, /obj/item/weapon/material/boarding_axe) || istype(tool, /obj/item/weapon/material/machete))
 		return "chop"
 	if (istype(tool, /obj/item/weapon/material/scythe))
 		return "reap"
 	if (istype(tool, /obj/item/weapon/plough) || istype(tool, /obj/item/weapon/material/pitchfork))
 		return "till"
-	if (istype(tool, /obj/item/weapon/hammer))
+	if (is_tool(tool, TOOL_HAMMER))
 		return "hammer"
-	if (istype(tool, /obj/item/weapon/chisel))
+	if (is_tool(tool, TOOL_CHISEL))
 		return "chisel"
 	if (istype(tool, /obj/item/weapon/saw))
 		return "saw"
-	if (istype(tool, /obj/item/weapon/wrench) || istype(tool, /obj/item/weapon/screwdriver) || istype(tool, /obj/item/weapon/wirecutters))
+	if (is_tool(tool, TOOL_WRENCH) || is_tool(tool, TOOL_SCREWDRIVER) || is_tool(tool, TOOL_WIRECUTTER))
 		return "wrench"
-	if (istype(tool, /obj/item/weapon/crowbar))
+	if (is_tool(tool, TOOL_CROWBAR))
 		return "pry"
-	if (istype(tool, /obj/item/weapon/weldingtool))
+	if (is_tool(tool, TOOL_WELDER))
 		return "weld"
 	if (istype(tool, /obj/item/weapon/surgery) || istype(tool, /obj/item/stack/medical))
 		return "treat"
@@ -142,7 +142,7 @@ var/global/list/limb_work_words = null
 	return null
 
 /// Starts the work motion of a timed action. Returns its run number for limb_work_stop(), or 0 when none plays.
-/mob/living/human/proc/limb_work_start(atom/target, delay)
+/mob/living/human/limb_work_start(atom/target, delay)
 	if (delay < WORK_SHORTEST || lying || prone || riding || pulledby || !body_motion_watched() || !limbs_can())
 		return 0
 	if (dance_rig && (dance_rig.mode == LIMBS_DANCE || dance_rig.mode == LIMBS_ONCE))
@@ -155,7 +155,7 @@ var/global/list/limb_work_words = null
 	return R.work(kind, target, tool && tool == l_hand)
 
 /// Ends the work motion with this run number, if it is still the one going on.
-/mob/living/human/proc/limb_work_stop(number)
+/mob/living/human/limb_work_stop(number)
 	if (number && dance_rig && dance_rig.run == number && dance_rig.mode == LIMBS_WORK)
 		dance_rig.rest(2)
 

@@ -93,10 +93,15 @@
 			var/list/in_l = dance_pose(ra = 20, re = -30, la = 20, le = -30, rl = 6, rk = -12, ll = 6, lk = -12, x = 5)
 			. += dance_sides(list(list(1, "ease", SOUTH, out_l), list(1, "ease", 0, in_l)))
 		if ("strut")
-			// Two steps to a tile: the dancer really walks the way they face, on the beat.
+			// Two steps to a tile, on the beat: three tiles the way the dancer faces, a pose, and back to the start.
 			var/way = R.facing
-			for (var/i = 1 to 2)
-				. += dance_strut(way)
+			for (var/leg in list(way, turn(way, 180)))
+				for (var/i = 1 to 3)
+					. += dance_strut(leg, leg == way ? "stride" : "stride back")
+				. += list(list(0.5, "ease", 0, dance_pose(ra = 34, re = -85, la = 34, le = -85, rl = 14, ll = 4, hip = 3, lean = -3, head = 5)))
+				. += list(list(1.5, "line", 0, dance_pose(ra = 34, re = -85, la = 34, le = -85, rl = 14, ll = 4, hip = 3, lean = -3, head = 5)))
+			// Turns round to where it began.
+			. += list(list(0.001, "line", way, list()))
 		if ("spin north", "spin east", "spin south", "spin west")
 			var/list/ways = list(SOUTH, WEST, NORTH, EAST)
 			var/last = ways.Find(list("spin north" = NORTH, "spin east" = EAST, "spin south" = SOUTH, "spin west" = WEST)[dance])
@@ -383,11 +388,11 @@
 			return dance_couple(dance, R)
 
 /// Returns two beats of walking on, dancing, one tile the way given.
-/proc/dance_strut(way)
+/proc/dance_strut(way, cue = "stride")
 	var/side = way & (EAST | WEST)
 	var/list/A = side ? dance_pose(ra = -34, re = 40, la = 44, le = 60, rl = 32, rk = -6, ll = -24, lk = -16, hop = 1) : dance_pose(ra = 20, re = 30, la = 48, le = 44, rl = 8, rk = -34, ll = 4, hip = 2.5, lean = 4, head = -5)
 	var/list/M = side ? dance_pose(ra = 4, re = 50, la = 4, le = 50, rl = 8, rk = -14, ll = 8, lk = -14) : dance_pose(ra = 24, re = 30, la = 24, le = 30, rl = 8, rk = -14, ll = 8, lk = -14)
-	. = list(list(0.6, "out", way, A, "stride"), list(0.4, "ease", 0, M), list(0.6, "out", 0, dance_mirrored(A)), list(0.4, "ease", 0, M))
+	. = list(list(0.6, "out", way, A, cue), list(0.4, "ease", 0, M), list(0.6, "out", 0, dance_mirrored(A)), list(0.4, "ease", 0, M))
 
 /// Returns one round of a couple's dance; alone, a dancer does their half of it.
 /proc/dance_couple(dance, obj/effect/dance_rig/R)
@@ -440,11 +445,17 @@
 			. += list(list(0.5, "ease", way, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, ll = 8, hip = f * 2, x = dx, y = dy)), list(0.5, "ease", 0, dance_pose(ra = 38, re = -85, la = 38, le = -85, rl = 8, rk = -10, ll = 8, lk = -10, hip = f * -3, x = dx + f * 2, y = dy)), list(1, "ease", 0, wind))
 
 // Small touches a step can set off, all from pictures the game already has.
-/// Plays a dance step's extra: "tick", "dust", "money", or "stride" to walk on.
+/// Plays a dance step's extra: "tick", "dust", "money", "stride" to walk on, or "stride back" to where the dance began.
 /obj/effect/dance_rig/proc/dance_cue(cue)
 	switch (cue)
 		if ("stride")
-			stride(2 * beat)
+			if (stride(2 * beat))
+				strut_out++
+		if ("stride back")
+			// Whoever could not get out as far has as much less to go back.
+			if (strut_out > 0)
+				strut_out--
+				stride(2 * beat)
 		if ("tick")
 			dance_puff("<span style='font-size:9px;color:#7dff7a;-dm-text-outline:1px #103010'><b>&#10003;</b></span>", 8, 22, 0, 6, 8)
 		if ("dust")
@@ -495,7 +506,7 @@
 	animate(alpha = 0, time = time * 0.5)
 	dance_drop(P, time + 1)
 
-/// Walks the dancer one tile the way they face, sliding there over time.
+/// Walks the dancer one tile the way they face, sliding there over time. Returns TRUE when nothing was in the way.
 /obj/effect/dance_rig/proc/stride(time)
 	var/turf/from = owner.loc
 	striding = TRUE
@@ -503,13 +514,14 @@
 	mark_spot()
 	if (owner.loc == from)
 		striding = FALSE
-		return
+		return FALSE
 	// The slide reports itself as a step too, which must not start a walk.
 	if (owner.client)
 		owner.human_subtile_smooth_pulse((owner.x - from.x) * 32, (owner.y - from.y) * 32, time)
 	else
 		owner.human_tile_step_slide((owner.x - from.x) * 32, (owner.y - from.y) * 32, time)
 	striding = FALSE
+	return TRUE
 
 /// Deletes a finished speck.
 /proc/dance_drop(obj/effect/dance_piece/P, delay)

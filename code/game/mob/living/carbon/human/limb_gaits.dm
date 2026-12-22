@@ -77,6 +77,10 @@ var/global/list/limb_gait_tracks = null
 		phase = round(((world.time - gait_start) / gait_round) * GAIT_KEYS) % GAIT_KEYS
 	leave_group()
 	grip = 1
+	if (mode != LIMBS_GAIT)
+		mode = LIMBS_GAIT
+		walk_on()
+		find_holds()
 	if (facing != way)
 		face(way)
 	gait = new_gait
@@ -90,9 +94,6 @@ var/global/list/limb_gait_tracks = null
 	animate(shadow, alpha = 0, time = 1)
 	animate(src, pixel_w = 0, pixel_z = 0, time = 1)
 	pose = limb_gait_pose(new_gait, 0, facing)
-	if (mode != LIMBS_GAIT)
-		mode = LIMBS_GAIT
-		walk_on()
 
 /// Runs one piece round a gait's keys for as long as it lasts, from the key phase.
 /proc/limb_loop(atom/movable/P, list/tracks, joint, phase, time)
@@ -121,7 +122,12 @@ var/global/list/limb_gait_tracks = null
 
 /// Returns the keys of a gait for the way this rig faces, worked out once for each.
 /obj/effect/dance_rig/proc/limb_gait_track(which)
+	// A held thing hangs from its own handle, so whoever holds something else has other keys.
 	var/key = "[which]-[facing]"
+	for (var/s in holds)
+		var/list/hold = holds[s]
+		if (hold)
+			key += "-[s][hold[1]],[hold[2]],[istype(s == "r" ? owner.r_hand : owner.l_hand, /obj/item/weapon/shield)]"
 	LAZYINITLIST(limb_gait_tracks)
 	if (!limb_gait_tracks[key])
 		var/list/tracks = list()
@@ -188,11 +194,11 @@ var/global/list/limb_gait_tracks = null
 // Single movements. The body's own fall, lean or rise is drawn by
 // body_motion_posture_change(); this moves the arms and legs with it.
 /// Plays one movement of the limbs, a list of list(time, easing, pose), then rests.
-/obj/effect/dance_rig/proc/once(list/moves)
+/obj/effect/dance_rig/proc/once(list/moves, hold = 1)
 	set waitfor = FALSE
 	var/me = ++run
 	mode = LIMBS_ONCE
-	grip = 1
+	grip = hold
 	leave_group()
 	face(dance_facing(owner.dir))
 	settle()
