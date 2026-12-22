@@ -688,6 +688,8 @@
 /// Agent action: starts, feeds and ends a player's control of their own character from the page.
 /datum/agent_control/proc/act_discord_play(datum/agent_identity/A, list/req)
 	var/id = agent_discord_request_id(req)
+	if (req["op"] == "verify")
+		return discord_link(id, req)
 	var/datum/agent_discord_watch/W = discord_watches?[id]
 	if (!W || text2num("[req["watch"]]") != W.id)
 		agent_fail("watch_gone", "That watch has ended.")
@@ -749,7 +751,7 @@
 			return list("things" = play.menu(W, req))
 		if ("commands")
 			return list("tabs" = play.own_commands())
-	agent_fail("invalid_args", "op must be start, stop, join, setup, input, menu or commands")
+	agent_fail("invalid_args", "op must be start, stop, join, setup, input, menu, commands or verify")
 
 #undef DISCORD_PLAY_GONE
 #undef DISCORD_PLAY_CHECK
