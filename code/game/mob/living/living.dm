@@ -813,6 +813,19 @@ default behaviour is:
 /mob/living/proc/pull_step_moving()
 	return FALSE
 
+// A spear push or a blast moved a body with forceMove, which skips Move and so
+// its slide: a clientless fighter was drawn on the new tile at once (all modes
+// video, 2026-12-22 trace). The push slides it like a step.
+/// Knocks this body back onto T and draws the push as a slide.
+/mob/living/proc/knockback_to(turf/T)
+	var/atom/old_loc = loc
+	forceMove(T)
+	knockback_drawn(old_loc)
+
+/// Draws a knockback from old_loc; bodies that slide their steps override it.
+/mob/living/proc/knockback_drawn(atom/old_loc)
+	return
+
 /// Runs the upkeep that follows a completed move, such as closing storage that is out of reach.
 /mob/living/proc/living_movement_completed()
 	if (s_active && !( s_active in contents ) && get_turf(s_active) != get_turf(src))	//check !( s_active in contents ) first so we hopefully don't have to call get_turf() so much.
