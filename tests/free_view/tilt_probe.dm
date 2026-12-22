@@ -177,6 +177,68 @@ var/tilt_runtime_error = FALSE
 	tilt_check(tipping.tips.len == 1 && tipping.tip_of(1) == 0.2, "it can be held part of the way")
 	qdel(tipping)
 
+	// ---- Hills ----
+	var/list/rows = list()
+	for (var/y = 30 to 1 step -1)
+		var/line = ""
+		for (var/x = 1 to 30)
+			line += "[min(9, max(0, 9 - round(sqrt((x - 6) ** 2 + (y - 22) ** 2))))]"
+		rows += line
+	map.terrain_height_file = "test"
+	map.terrain_heights_cache = terrain_heights_parse("civ13-terrain-heights 2\nsize 30 30\nz 1\n[rows.Join("\n")]\n", world.maxx, world.maxy, world.maxz)
+	tilt_check(!map.terrain_heights_cache.error, "a cone of a hill ([map.terrain_heights_cache.error])")
+	var/datum/free_view/hill = new(null)
+	hill.reader = new /datum/side_view(null, null)
+	hill.centre = locate(6, 16, 1)
+	hill.ground_base = 3
+	tilt_check(hill.ground_of(locate(6, 22, 1)) > hill.ground_of(locate(6, 19, 1)) && hill.ground_of(locate(20, 5, 1)) == -3 * TILT_HILL, "its top is high and the plain round it low")
+	tilt_check(hill.hill_corners(locate(5, 20, 1))[2] == hill.hill_corners(locate(6, 20, 1))[1] && hill.hill_corners(locate(5, 20, 1))[4] == hill.hill_corners(locate(6, 21, 1))[1], "tiles meet at their corners")
+	var/most = 0
+	for (var/q in list(0, 90, 180, 270))
+		hill.quarter = q
+		for (var/off in list(-40, 0, 25))
+			var/list/bend = tilt_hill_colour(off, TILT_SQUASH)
+			for (var/turf/T in list(locate(6, 20, 1), locate(9, 24, 1), locate(3, 23, 1)))
+				for (var/list/piece in hill.hill_pieces(T, hill.hill_corners(T)))
+					var/matrix/M = tilt_hill_matrix(piece[2], piece[3], piece[4], piece[5], piece[6], piece[7], off, TILT_SQUASH)
+					var/image/I = piece[1]
+					var/list/height = I.color
+					for (var/list/spot in list(list(-1, -1), list(1, -1), list(-1, 1), list(1, 1)))
+						// Where the ramp's corner is drawn, less how far its colour bends the ground there, is where that ground lies.
+						var/list/drawn = tilt_point(M, spot[1] * 16, spot[2] * 16)
+						var/red = (spot[1] + 1) / 2 * height[1] + (spot[2] + 1) / 2 * height[5] + height[9]
+						var/reach = (TILT_HILL_MOST + 1) / TILT_SQUASH * 2
+						var/half = (TILT_HILL_MOST + 1) / 255
+						var/from_x = drawn[1] + (red * bend[1] + bend[17] - half) * reach * 255 / 256
+						var/from_y = drawn[2] - (red * bend[2] + bend[18] - half) * reach * 255 / 256
+						var/size = piece[7] * 32 + 2.5
+						most = max(most, abs(from_x - piece[5] - spot[1] * size / 2), abs(from_y - piece[6] - spot[2] * size / 2))
+	tilt_check(most < 0.1, "the ground is bent to where its height puts it (off by [most])")
+	// What the pointer is on: the point of the ground that is drawn there.
+	var/missed = 0
+	for (var/bearing in list(0, 35, 120, 250))
+		hill.quarter = free_view_quarter(bearing)
+		var/off = orbit_map_turn_fold(bearing - hill.quarter)
+		for (var/list/way in list(list(0, 3), list(2, 5), list(-3, 7), list(9, -4), list(4, 1)))
+			var/turf/T = locate(hill.centre.x + way[1], hill.centre.y + way[2], 1)
+			var/list/at = free_view_screen_offset(way[1] * 32, way[2] * 32, hill.quarter)
+			var/list/drawn = tilt_point(tilt_ground(off), at[1], at[2])
+			var/list/hit = hill.hill_hit(drawn[1], drawn[2] + hill.ground_of(T), off, TILT_SQUASH)
+			if (!hit || hit[1] != T || abs(hit[2] - 16) > 2 || abs(hit[3] - 16) > 2)
+				missed++
+	tilt_check(!missed, "the pointer finds the tile drawn under it on a slope ([missed] missed)")
+	new /obj/roof/wood/zombie_city(locate(9, 20, 1))
+	new /obj/covers/brick_wall(locate(9, 20, 1))
+	hill.reader = new /datum/side_view(null, null)
+	hill.ground_corners = list()
+	var/list/pad = hill.hill_corners(locate(9, 20, 1))
+	tilt_check(pad[1] == pad[2] && pad[1] == pad[4] && hill.hill_corners(locate(8, 20, 1))[4] == pad[3], "the ground under a building is level, and the slope beside it runs up to it")
+	for (var/atom/movable/A in locate(9, 20, 1))
+		qdel(A)
+	qdel(hill)
+	map.terrain_height_file = null
+	map.terrain_heights_cache = null
+
 	// ---- What is cut away: a house of two rooms, x 10 to 18, y 10 to 16, with a wall between at x 14 ----
 	for (var/x = 10 to 18)
 		for (var/y = 10 to 16)

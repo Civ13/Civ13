@@ -349,6 +349,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 	I.plane = TILT_PLANE
 	part += TILT_THINGS + rows * TILT_ROW_PARTS
 	I.layer = tilt_layer(A, storey, part)
+	up += ground_of(T)
 	return list(I, "[json_encode(place)]", up, tall, part, storey, istext(colour) ? colour : null, T, light, place)
 
 /// Returns whether the tile to one side of A has another of its shape on A's storey.
@@ -488,7 +489,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = list(front, seat, back
 /// Brings solid thing A's pieces up to date and marks it kept. seen: the sides that face the viewer (sides_seen()).
 /datum/free_view/proc/solid_look(atom/A, shape, seen, list/kept, list/angles, each, list/sets, list/fresh, list/gone, reorder)
 	var/list/had = solids[A]
-	var/key = "[seen],[quarter],[A.dir],[A.x],[A.y]"
+	var/key = "[seen],[quarter],[A.dir],[A.x],[A.y],[ground_of(A)]"
 	if (shape == TILT_SHAPE_CLIMB)
 		climbs[A.loc] = A
 		key += climb_key(A)

@@ -61,7 +61,7 @@
 
 /// Returns how far up the screen A stands off the ground.
 /datum/free_view/proc/lift_of(atom/A)
-	return owner.view_squash == 1 ? 0 : TILT_FOOT + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_seat(A) + on_climb(A) - tilt_in_pit(A)
+	return owner.view_squash == 1 ? 0 : TILT_FOOT + ground_of(A) + storey_of(A) * TILT_STOREY + tilt_on_table(A) + tilt_on_seat(A) + on_climb(A) - tilt_in_pit(A)
 
 /// Returns the layer of a picture of A on this screen.
 /datum/free_view/proc/tilt_layer(atom/A, storey, part)
@@ -286,7 +286,7 @@
 				unseen += T
 			continue
 		var/cut = tilt_cut(T)
-		var/key = "[cut]"
+		var/key = "[cut],[ground_of(T)]"
 		for (var/way in near_ways)
 			var/turf/N = get_step(T, way)
 			key += N ? ",[tilt_cut(N)]" : ","
@@ -556,6 +556,15 @@
 /// Returns one raised piece, hung on atom hung: plain in colour, or with opening's own picture on it. over: it stands in for the atom's own picture.
 /datum/free_view/proc/raised_piece(atom/hung, atom/opening, colour, side, up, tall, part, storey, over = FALSE, turf/lit_by = null)
 	var/image/I = new /image/free_view_picture('icons/effects/effects.dmi', hung, "white")
+	if (!isnull(ground_base))
+		var/high = ground_of(get_turf(hung))
+		if (side != "top" && !storey)
+			// A wall on a slope goes down to the lowest corner of its tile.
+			var/list/C = ground_corners[get_turf(hung)]
+			var/low = min(C[1], C[2], C[3], C[4])
+			tall += high - low
+			high = low
+		up += high
 	if (!lit_by)
 		lit_by = get_turf(hung)
 	var/light = tile_light(lit_by)

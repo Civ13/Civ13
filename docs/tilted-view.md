@@ -26,7 +26,14 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
   A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
   (`on_climb()`).
 - A trench shows the sides that face the viewer (`pits.dm`), and who is in it stands that much lower.
-- Hills are still flat.
+- Hills (`hills.dm`): a level of terrain height ([terrain-height.md](terrain-height.md)) is 12 pixels (`TILT_HILL`), counted from
+  a level near the player's own. The heights are drawn, one ramp a tile, on a plane nobody sees (`TILT_HILL_PLANE`), and that
+  picture bends the ground's planes with a displacement filter. So everything flat on the ground follows a hill without a
+  picture of its own. What stands is raised by `ground_of()` in its matrix. The ground under a building is level.
+- Where the ground drops by more than a tile's depth on the screen, the tile before the drop is drawn on `TILT_PLANE` too
+  (`look_ledges()`), to hide the feet of what stands behind it. A tile with things lying on it is left out.
+- The client's pointer goes by the unbent ground. For what lies on a hill, `hill_pointed()` works the tile out from the heights,
+  for clicks, drags and the name label.
 
 ## What is cut away
 
