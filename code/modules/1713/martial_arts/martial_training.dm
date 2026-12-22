@@ -120,6 +120,7 @@
 // Overridden by the probe, which has no do_after timing.
 /// Waits for the drill delay against target. Returns TRUE if the drill was not interrupted.
 /mob/living/human/proc/martial_drill_wait(atom/target)
+	limb_work_as("forms [martial_school]")
 	return do_after(src, MARTIAL_DRILL_TIME, target)
 
 /// Drills against a training structure G, optionally with a weapon. Returns TRUE on a completed drill.

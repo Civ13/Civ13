@@ -89,10 +89,18 @@ wall-mounted closet, a fifth crate or one holding something the generic
 record cannot keep is refused by name. Crates on a parked vehicle that is not
 crossing are still refused. Loose things the equipment codec cannot store
 (ammunition belts, for instance) cross the same way as whole generic
-records, as do shell racks, radios and lamps standing on the vehicle; with
+records, as do cargo holds, shell racks, radios and lamps standing on the vehicle; with
 the crates, at most 16 such things ride one vehicle. Spare fuel tanks and
 too many loose items keep the vehicle here. The driver is told which thing
 to unload. Nothing is deleted.
+
+A lock fitted to a crate, a hold, a chest or a door is written among the plain
+fields of its generic record as `lock_carried` and hung again on arrival. A land
+running older code skips the field.
+
+The axis of a vehicle put together by hand or from a sheet stands on the ground
+under its front left frame. The codec writes it as fitted into that frame, as it
+is on a ready-made vehicle.
 
 Turrets cross whole (`extraction/vehicle_turrets.dm`, optional record field
 `turrets`, at most two): the turret's type, facing, aim and damage, the guns

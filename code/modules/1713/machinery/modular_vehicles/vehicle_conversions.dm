@@ -126,7 +126,7 @@
 		keyed_vehicle_id = null
 		key_generation = 0
 		if (N.engine)
-			N.engine.key_axis = N
+			SET_LAZY_ON(N.engine, key_axis, N)
 	name = initial(name)
 	color = initial(color)
 	if (GLOB.nanomanager)
@@ -211,7 +211,7 @@
 	// Aimed north the gun's breech would cover the head of the gunner standing in the hatch behind it.
 	var/mob/living/human/H = gunner_seat ? gunner_seat.buckled_mob : null
 	if (placement == "roof" && istype(H) && !isnull(H.gun_mount_old_layer))
-		H.layer = dir == NORTH ? GUN_MOUNT_GUNNER_OVER_LAYER : GUN_MOUNT_GUNNER_LAYER
+		H.draw_at_layer(dir == NORTH ? GUN_MOUNT_GUNNER_OVER_LAYER : GUN_MOUNT_GUNNER_LAYER)
 	if (placement == "roof")
 		underlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="sunroof_ring_[heading]", layer=fitted ? GUN_MOUNT_HATCH_LAYER : FLOAT_LAYER)
 	else
@@ -252,7 +252,7 @@
 /obj/structure/turret/built/gun_mount/gunner_seat_changed(mob/living/seated, mob/living/left)
 	var/mob/living/human/H = left
 	if (istype(H) && !isnull(H.gun_mount_old_layer))
-		H.layer = H.gun_mount_old_layer
+		H.draw_at_layer(H.gun_mount_old_layer)
 		H.gun_mount_old_layer = null
 		H.update_fire(1)
 	H = seated
@@ -260,7 +260,7 @@
 	if (placement == "roof" && istype(H) && (locate(/obj/structure/vehicleparts/frame) in loc))
 		if (isnull(H.gun_mount_old_layer))
 			H.gun_mount_old_layer = H.layer
-		H.layer = dir == NORTH ? GUN_MOUNT_GUNNER_OVER_LAYER : GUN_MOUNT_GUNNER_LAYER
+		H.draw_at_layer(dir == NORTH ? GUN_MOUNT_GUNNER_OVER_LAYER : GUN_MOUNT_GUNNER_LAYER)
 		// Only the upper body shows above the hatch (gunner_hatch_mask through the water mask, update_icons.dm).
 		H.update_fire(1)
 

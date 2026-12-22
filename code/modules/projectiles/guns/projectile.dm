@@ -14,7 +14,7 @@
 	var/caliber = "musketball"		//determines which casings will fit
 	var/handle_casings = EJECT_CASINGS	//determines how spent casings should be handled
 	var/load_method = SINGLE_CASING|SPEEDLOADER //1 = Single shells, 2 = box or quick loader, 3 = magazine
-	var/obj/item/ammo_casing/chambered = null
+	var/obj/item/ammo_casing/chambered = null // carried
 	var/is_hmg = FALSE
 	var/is_laser_mg = FALSE
 	var/has_telescopic = FALSE
@@ -33,7 +33,7 @@
 	var/magazine_type = null	//the type of magazine that the gun comes preloaded with
 	var/list/good_mags = list() //List of extra compatible mags
 	var/list/bad_magazine_types = list(/obj/item/ammo_magazine) // list of magazine types that we can't use
-	var/obj/item/ammo_magazine/ammo_magazine = null //stored magazine
+	var/obj/item/ammo_magazine/ammo_magazine = null // carried: the stored magazine
 	var/auto_eject = FALSE			//if the magazine should automatically eject itself when empty.
 	var/auto_eject_sound = null
 	var/ammo_mag = "default" // magazines + gun itself. if set to default, then not used
@@ -185,6 +185,9 @@
 /// Plays the cocking sound after a short delay for user.
 /obj/item/weapon/gun/projectile/proc/cock_gun(mob/user)
 	set waitfor = FALSE
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_work_gun("cock", src)
 	if (cocked_sound)
 		sleep(3)
 		if (user && loc) playsound(loc, cocked_sound, 75, TRUE)
@@ -326,6 +329,9 @@
 	if (gun_work_busy) return FALSE
 
 	user.next_load = world.time + 1
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_work_gun("magazine", src)
 
 	// special scenario: A is an ammo box, src is a PTRD or something
 	// turn A from the ammo magazine to the first bullet in the ammo magazine

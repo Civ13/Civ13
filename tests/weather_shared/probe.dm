@@ -84,7 +84,7 @@ var/ws_runtime_error = FALSE
 			if (rec[1] == "c" && rec[10] < 0)
 				westward++
 	ws_check(centres > 380 && centres < 520, "a low or high forms in about 45% of slots ([centres] of 1000)")
-	ws_check(storms > 400 && storms < 1000, "Europe gets about one storm every eight minutes ([storms] in 1000 slots)")
+	ws_check(storms > 1100 && storms < 1900, "Europe, twelve storm places, gets a storm every three to four minutes ([storms] in 1000 slots)")
 	ws_check(eastward > centres * 0.9, "middle-latitude systems drift east ([eastward] of [centres])")
 	ws_check(westward > 350, "tropical systems drift west ([westward])")
 	var/list/early = weather_shared_slot("europe", 2840000 + 3)
@@ -156,6 +156,16 @@ var/ws_runtime_error = FALSE
 			else
 				island_storms++
 	ws_check(island_centres > 0 && !island_storms, "Gaia gets the Atlantic's lows and highs and keeps its own storms ([island_centres], [island_storms])")
+	// A big land makes storms in step with its size, and the tropics storm under the high sun.
+	var/list/born = list("gaia" = 0, "northamerica" = 0)
+	for (var/slot = 2840000 to 2840400)
+		for (var/land in born)
+			for (var/list/S in weather_shared_slot(land, slot))
+				if (S[1] == "s")
+					born[land]++
+	ws_check(born["northamerica"] > born["gaia"] * 5, "North America makes storms for its size ([born["northamerica"]] to Gaia's [born["gaia"]])")
+	ws_check(weather_stormy_season(5, SEASON_SUMMER) && !weather_stormy_season(5, SEASON_WINTER) && weather_stormy_season(45, SEASON_WINTER) && !weather_stormy_season(45, SEASON_SUMMER), "the tropics storm in summer, the middle latitudes in winter")
+	ws_check(!weather_in_tropics(null), "a map with no latitude is not tropical")
 	map.world_region = "gaia"
 	ws_check(weather_shared_on() && !weather_shared_storms_on(), "Gaia shares lows and highs but not storms")
 	map.world_region = "europe"

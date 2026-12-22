@@ -124,7 +124,7 @@
 	layer = 21
 	should_save = FALSE
 	var/tmp/obj/item/weapon/grab/grab = null
-	var/tmp/mob/living/human/holder = null
+	var/tmp/mob/living/human/holder = null // holder
 	var/tmp/released = FALSE
 
 /// Returns TRUE when the hold has not been released and its grab is at least aggressive.

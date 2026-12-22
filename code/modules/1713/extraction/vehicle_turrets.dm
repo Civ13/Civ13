@@ -17,7 +17,7 @@
 
 /// Returns TRUE for a fitting that rides a crossing vehicle whole: a shell rack, a radio or a lamp.
 /proc/extraction_vehicle_fitting_path(path)
-	return ispath(path, /obj/structure/shellrack) || ispath(path, /obj/structure/radio) || ispath(path, /obj/structure/lamp)
+	return ispath(path, /obj/structure/shellrack) || ispath(path, /obj/structure/radio) || ispath(path, /obj/structure/lamp) || ispath(path, /obj/structure/cargo_hold)
 
 /// Returns the turret crew seat S is fitted to, or null.
 /proc/extraction_turret_of_seat(obj/S)
@@ -158,9 +158,9 @@
 	// What its maker fits in a new one gives way to what it carried.
 	for (var/obj/S in extraction_turret_seats(U))
 		qdel(S)
-	U.gunner_seat = null
-	U.loader_seat = null
-	U.commander_seat = null
+	SET_LAZY_ON(U, gunner_seat, null)
+	SET_LAZY_ON(U, loader_seat, null)
+	SET_LAZY_ON(U, commander_seat, null)
 	for (var/atom/movable/child in U.contents.Copy())
 		if (!extraction_light_drawing(child))
 			qdel(child)
@@ -194,15 +194,15 @@
 		switch (extraction_turret_seat_role(seat_path))
 			if ("gunner")
 				var/obj/structure/bed/chair/gunner/G = S
-				U.gunner_seat = G
+				SET_LAZY_ON(U, gunner_seat, G)
 				G.setup(U)
 			if ("loader")
 				var/obj/structure/bed/chair/loader/L = S
-				U.loader_seat = L
+				SET_LAZY_ON(U, loader_seat, L)
 				L.setup(U)
 			if ("commander")
 				var/obj/structure/bed/chair/commander/K = S
-				U.commander_seat = K
+				SET_LAZY_ON(U, commander_seat, K)
 				K.setup(U)
 	U.selected_weapon = clamp(round(E["selected"]), 1, max(1, U.weapons.len))
 	U.update_icon()

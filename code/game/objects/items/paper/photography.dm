@@ -251,6 +251,9 @@ var/global/photo_count = 0
 
 /obj/item/camera/afterattack(atom/target as mob|obj|turf|area, mob/user as mob, flag)
 	if(!pictures_left || ismob(target.loc)) return
+	if (ishuman(user))
+		var/mob/living/human/photographer = user
+		photographer.limb_act("photograph")
 	captureimage(target, user, flag)
 
 	playsound(loc, pick('sound/items/polaroid1.ogg', 'sound/items/polaroid2.ogg'), 75, 1, -3)

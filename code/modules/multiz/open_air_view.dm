@@ -96,7 +96,7 @@
 	// The open-air cell holding this view; null for views no cell holds (a
 	// murder hole's), which keep what stands below in their own vis_contents.
 	var/tmp/turf/sky/building/cell = null
-	var/tmp/obj/effect/open_air_view_ground/ground = null
+	var/tmp/obj/effect/open_air_view_ground/ground = null // owned
 	var/tmp/ground_appearance = null
 
 // The look of the turf below, copied (never the turf itself, see above). It
@@ -162,9 +162,9 @@ var/global/open_air_view_any = FALSE
 	color = OPEN_AIR_VIEW_SHADE
 	// Glides only; never turns or flicks with a step.
 	animate_movement = SLIDE_STEPS
-	var/tmp/atom/movable/shows = null
+	var/tmp/atom/movable/shows = null // holder
 
-/atom/movable/var/tmp/obj/effect/open_air_proxy/open_air_proxy = null
+/atom/movable/var/tmp/obj/effect/open_air_proxy/open_air_proxy = null // owned
 var/global/list/open_air_proxies = list()
 
 /obj/effect/open_air_proxy/Destroy()
@@ -330,7 +330,7 @@ var/global/list/open_air_proxies = list()
 		open_air_proxy = null
 	return ..()
 
-/turf/sky/building/var/tmp/obj/effect/open_air_view/open_air_view = null
+/turf/sky/building/var/tmp/obj/effect/open_air_view/open_air_view = null // owned
 
 // TRUE for a floor whose sprite has see-through gaps between its boards or bars.
 /obj/covers/var/gaps_show_below = FALSE

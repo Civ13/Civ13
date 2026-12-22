@@ -17,7 +17,7 @@
 	var/window_coeff_dirty = TRUE
 
 	var/list/affecting_lights	   // List of light sources affecting this turf.
-	var/tmp/atom/movable/lighting_overlay/lighting_overlay // Our lighting overlay.
+	var/tmp/atom/movable/lighting_overlay/lighting_overlay // owned: Our lighting overlay.
 	// The four shared corners in LIGHTING_CORNER_DIAGONAL order (NE, SE, SW,
 	// NW). Four vars instead of a sized list: Gaia has 350k turfs and a
 	// four-entry list cost about 200 bytes each. Use get_corner()/set_corner()
@@ -183,7 +183,7 @@
 		// An omitted overlay cannot refresh its turf's daylight coefficient.
 		get_window_coeff()
 
-	var/TOD_lum = time_of_day2luminosity[time_of_day] * window_coeff
+	var/TOD_lum = daylight_level() * window_coeff
 	var/totallums = 0
 	for (var/i = 1 to 4)
 		var/datum/lighting_corner/L = get_corner(i)

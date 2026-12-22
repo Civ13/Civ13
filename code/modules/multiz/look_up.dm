@@ -10,7 +10,7 @@
 // IC > Look Up toggles it; so does Alt+clicking the HUD up arrow.
 
 /mob/living/human/var/tmp/turf/looking_up_at = null
-/mob/living/human/var/tmp/obj/screen/look_up_label/look_up_label = null
+/mob/living/human/var/tmp/obj/screen/look_up_label/look_up_label = null // owned
 /client/var/tmp/list/look_up_masks
 // Clients that hold any Look Up mask. Masks are found from the client side
 // only: no turf or proxy keeps a reference to a client, so a client that goes
@@ -250,7 +250,7 @@ var/global/list/look_up_mask_clients
 	maptext_height = 16
 	should_save = FALSE
 	maptext = "<span style='font-family:Verdana;font-size:8pt;text-align:center;color:#f2e6c8;-dm-text-outline:1px #1b140c'>Looking up: click here or move to stop</span>"
-	var/tmp/mob/living/human/owner
+	var/tmp/mob/living/human/owner // holder
 
 /obj/screen/look_up_label/Click()
 	if (owner && usr == owner)

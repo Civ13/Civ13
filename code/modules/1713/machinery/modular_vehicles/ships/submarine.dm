@@ -790,22 +790,22 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 			O.anchored = TRUE
 			if (istype(O, /obj/structure/vehicleparts/frame))
 				var/obj/structure/vehicleparts/frame/ship/steel/submarine/F = O
-				F.axis = A
+				SET_LAZY_ON(F, axis, A)
 				F.name = A.name
 				F.hull_tile = A.sheet_code ? submarine_art_tile(square, text2num(C[1]), text2num(C[2])) : "[A.hull_class]_[C[1]]_[C[2]]"
 				F.set_hull_walls(entry[2])
 				A.components += F
 			if (istype(O, /obj/structure/engine))
 				var/obj/structure/engine/E = O
-				A.engine = E
-				E.key_axis = A
+				SET_LAZY_ON(A, engine, E)
+				SET_LAZY_ON(E, key_axis, A)
 				E.engineclass = "engine"
 				E.icon = 'icons/obj/vehicles/vehicleparts.dmi'
 			if (istype(O, /obj/structure/vehicleparts/shipwheel))
 				var/obj/structure/vehicleparts/shipwheel/W = O
-				W.ship = A
+				SET_LAZY_ON(W, ship, A)
 	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/F in parts)
-		A.engine.fueltank = F
+		SET_LAZY_ON(A.engine, fueltank, F)
 	A.check_corners()
 	A.loc = A.corners[2]
 	for (var/dx = 0, dx < square, dx++)
@@ -813,7 +813,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 			var/turf/T = locate(origin.x + dx, origin.y + dy, origin.z)
 			if (T && !(locate(/obj/structure/vehicleparts/frame) in T))
 				var/obj/effect/pseudovehicle/P = new(T)
-				P.link = A
+				SET_LAZY_ON(P, link, A)
 				P.dir = SOUTH
 				A.components += P
 	A.check_matrix()

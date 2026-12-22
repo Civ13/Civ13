@@ -22,7 +22,7 @@ var/global/list/cellar_windows = null
 	opacity = FALSE
 	flammable = FALSE
 	// The window well on the ground outside.
-	var/tmp/obj/effect/cellar_window_well/well = null
+	var/tmp/obj/effect/cellar_window_well/well = null // owned
 
 // The top of the window seen from the ground: a small light well against the house.
 /obj/effect/cellar_window_well
@@ -35,7 +35,7 @@ var/global/list/cellar_windows = null
 	mouse_opacity = 1
 	layer = TURF_LAYER + 0.2
 	should_save = FALSE
-	var/obj/structure/cellar_window/window = null
+	var/obj/structure/cellar_window/window = null // holder
 
 /obj/effect/cellar_window_well/Destroy()
 	if (window && window.well == src)

@@ -20,6 +20,9 @@
   reach of every powered machine. It routes everything, links the cables the
   way the game does and stops the build when a net is broken, two nets touch
   or a machine has no panel. Move rooms freely and rerun the generator.
+- Where a level sticks out from under the one above it, the level above gets
+  its hull top there (`Level.roof_over`): an open rooftop once folded, which
+  keeps the rooms below it airtight.
 - `python3 tests/station_crew/native_probe.py --byond-bin <BYOND bin> --output <fresh dir>`
   (developer evidence, not CI) builds the game with the map selected, boots
   it headless and checks: the round mode object, seven join landmarks, the
@@ -31,7 +34,10 @@
   powered machine on a panel, the panels live on all five storeys, life
   support and the reactor's pumps running, the battery bank carrying the
   trunk with the arrays off, and the running reactor turning all three
-  turbines; the shift starting on green; six crew
+  turbines; every workstation running with the crew programs, every reactor,
+  room and grid console powered and reading its system, and tables joined only
+  on their own deck; no room short of air at the start of the shift, a hall
+  door opened or shut within 100 ms with no air lost; the shift starting on green; six crew
   joining through their jobs with badges and kit; one traitor picked who is
   neither the Captain nor security and must escape; and the shuttle docking,
   leaving with the one crew member inside the dock and ending the round.

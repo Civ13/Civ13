@@ -68,7 +68,7 @@
 			to_chat(user, "There's already a cable connected here! Split it further from \the [src].")
 			return
 		var/obj/item/stack/cable_coil/CC = W
-		powersource = CC.place_turf(get_turf(src), user, turn(get_dir(user,src),180))
+		SET_LAZY(powersource, CC.place_turf(get_turf(src), user, turn(get_dir(user,src),180)))
 		if (!powersource)
 			return
 		powersource.connections += src
@@ -277,7 +277,7 @@
 	brightness_color = "bee9e4"
 /obj/structure/lamp/lamp_small/tank
 	powerneeded = 1
-	var/obj/structure/engine/connection = null
+	LAZY_VAR(/obj/structure/engine, connection)
 	on = FALSE
 
 /obj/structure/lamp/lamp_small/tank/check_power()
@@ -899,7 +899,7 @@
 	anchored = FALSE
 	density = TRUE
 	opacity = FALSE
-	var/obj/item/weapon/storage/internal/storage
+	var/obj/item/weapon/storage/internal/storage // carried
 	var/max_storage = 6
 /obj/structure/shopping_cart/update_icon()
 	overlays.Cut()
@@ -952,7 +952,7 @@
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
-	var/obj/item/weapon/storage/internal/storage
+	var/obj/item/weapon/storage/internal/storage // carried
 	var/max_storage = 3
 
 /obj/structure/katana_stand/update_icon()

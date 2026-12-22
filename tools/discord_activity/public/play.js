@@ -442,6 +442,7 @@ export async function start() {
 }
 /** Starts the character that was set up. Answers why it can't, or ''. */
 export async function join() {
+  while (playing && (line.length || sending)) { flush(); await new Promise(done => setTimeout(done, 20)); } // the last edits first
   const answer = await link.post({ op: 'join' });
   if (answer.error) return answer.message;
   canvas.focus({ preventScroll: true });

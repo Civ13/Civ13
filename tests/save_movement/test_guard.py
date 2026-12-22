@@ -946,7 +946,7 @@ class SourcePathTests(unittest.TestCase):
         source = read('code/modules/1713/punishment.dm')
         for family in ('noose', 'gallows', 'cross', 'pillory', 'post_execution'):
             body = extract(source, '/obj/structure/' + family + '/MouseDrop_T')
-            self.assertLess(body.index('if (!target.persistence_set_loc(get_turf(src))) return FALSE'), body.index('hanging = target'))
+            self.assertLess(body.index('if (!target.persistence_set_loc(get_turf(src))) return FALSE'), body.index('SET_LAZY(hanging, target)'))
             self.assertNotIn('target.loc =', body)
         devour = extract(read('code/game/mob/mob_grab_specials.dm'), '/obj/item/weapon/grab/proc/devour')
         self.assertLess(devour.index('if (!target.persistence_set_loc(user)) return FALSE'), devour.index('admin_attack_log'))

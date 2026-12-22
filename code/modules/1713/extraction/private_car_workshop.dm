@@ -135,9 +135,9 @@
 			var/obj/structure/vehicleparts/frame/F = old.connected
 			var/obj/structure/vehicleparts/movement/W = C.wheel
 			A.wheels -= old
-			F.mwheel = null
-			old.axis = null
-			old.connected = null
+			SET_LAZY_ON(F, mwheel, null)
+			SET_LAZY_ON(old, axis, null)
+			SET_LAZY_ON(old, connected, null)
 			qdel(old)
 			W.MouseDrop(F)
 			W.should_save = TRUE

@@ -16,6 +16,9 @@
 		return FALSE
 
 	visible_message("<b>[src]</b> points to [A].")
+	if (ishuman(src))
+		var/mob/living/human/H = src
+		H.limb_point_at(A)
 	point_out_hazards(A) // hazard_knowledge.dm: showing a trap you know
 	return TRUE
 
@@ -1004,8 +1007,8 @@ default behaviour is:
 	if (paired_move)
 		paired_move.lifecycle_stop("pull_stopped")
 	if (pulling)
-		pulling.pulledby = null
-		pulling = null
+		SET_LAZY_ON(pulling, pulledby, null)
+		SET_LAZY(pulling, null)
 /*		if (pullin)
 			pullin.icon_state = "pull0"*/
 		if (HUDneed.Find("pull"))
@@ -1071,8 +1074,8 @@ default behaviour is:
 		if (pulling_old == AM)
 			return
 
-	pulling = AM
-	AM.pulledby = src
+	SET_LAZY(pulling, AM)
+	SET_LAZY_ON(AM, pulledby, src)
 
 	if (HUDneed.Find("pull"))
 		var/obj/screen/HUDthrow/HUD = HUDneed["pull"]

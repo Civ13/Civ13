@@ -285,7 +285,7 @@ var/global/list/windmill_pumps = list()
 	power_point_forget_owner()
 	if (powersource && powersource != lead)
 		power_point_unlink_source()
-	powersource = lead
+	SET_LAZY(powersource, lead)
 	lead.rebuild_supply()
 	to_chat(H, SPAN_NOTICE("You connect \the [src] to the cable beneath it."))
 

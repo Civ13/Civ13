@@ -1,6 +1,9 @@
 """Source contracts and omission controls only; never native/visual acceptance."""
-import re,unittest,hashlib
+import re,sys,unittest,hashlib
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'save_movement'))
+from source_adapter import plain_links
+
 ROOT=Path(__file__).resolve().parents[2]
 TRANSPORT=ROOT/'code/game/objects/structures/transports.dm'
 CARRIAGE=ROOT/'code/game/objects/structures/carriage.dm'
@@ -236,7 +239,7 @@ class Sources(unittest.TestCase):
         s=s.replace(swing,'\tif (driver)\n\t\tdir = driver.dir\n\t\tbuckle_dir = dir\n')
         # Restore the old motorcycle cover ordering for the frozen projection.
         motorcycle = proc(s, '/obj/structure/vehicle/motorcycle/do_vehicle_check')
-        driver_cleared = '\t\t\tdriver = null\n'
+        driver_cleared = '\t\t\tSET_LAZY(driver, null)\n'
         rider_unbuckled = '\t\t\tunbuckle_mob()\n'
         refresh_cover = '\t\t\tupdate_overlay()\n'
         refresh_icon = '\t\t\tupdate_icon()\n'
@@ -278,7 +281,16 @@ class Sources(unittest.TestCase):
         for hooked, legacy in storey_hooks:
             self.assertEqual(s.count(hooked), 1)
             s = s.replace(hooked, legacy)
-        for part in ('engine/internal/diesel', 'fueltank/small', 'engine/internal/gasoline', 'fueltank/smalltank'):
+        # Project out the lazy fields (code/datums/lazy_fields.dm).
+        s = s.replace('SET_LAZY_ON(user, buckled, null)\n\t\t\t\tupdatepassdir()', 'user.buckled = FALSE\n\t\t\t\tupdatepassdir()', 1)
+        s = plain_links(s)
+        s = re.sub(r'LAZY_VAR\((/[\w/]+), (\w+)\)', r'var\1/\2 = null', s)
+        full_tank = 'fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/bike/full'
+        self.assertEqual(s.count('\tqdel(fueltank)\n\t' + full_tank + '(src)\n'), 1)
+        s = s.replace('\tqdel(fueltank)\n\t' + full_tank + '(src)\n', '\t' + full_tank + '\n')
+        s = s.replace('leave the [src].")\n\t\t\tdriver.buckled = null\n\t\t\tdriver.pixel_x', 'leave the [src].")\n\t\t\tdriver.buckled  = null\n\t\t\tdriver.pixel_x', 1)
+        s = re.sub(r' // (?:carried|owned|holder)$', '', s, flags=re.M)
+        for part in ('engine/internal/diesel', 'fueltank/small', 'engine/internal/gasoline', 'fueltank/smalltank', 'fueltank/bike'):
             s = s.replace(part + '(src)\n', part + '\n')
         b=s.encode();self.assertEqual(hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest(),'a2916e33f2d5228ae2774344fc3c7966bf903781')
     def test_ci_is_explicit_source_only_and_preserves_mixed_file_fallback(self):

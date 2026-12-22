@@ -40,6 +40,9 @@ var/global/list/underground_live_levels = list()
 	var/old_rock_dug_hi = rock_dug_hi
 	var/old_rock_face_lo = rock_face_lo
 	var/old_rock_face_hi = rock_face_hi
+	// So are the rooms its cells are in (compartments.dm), until they are found again.
+	var/datum/compartment/old_compartment = compartment
+	var/list/old_compartment_storeys = compartment_storeys
 	var/turf/W
 	if(nomads_event && ispath(path, /turf/floor/lava))
 		W = new path(src, null, nomads_event)
@@ -53,6 +56,8 @@ var/global/list/underground_live_levels = list()
 	W.rock_dug_hi = old_rock_dug_hi
 	W.rock_face_lo = old_rock_face_lo
 	W.rock_face_hi = old_rock_face_hi
+	W.compartment = old_compartment
+	W.compartment_storeys = old_compartment_storeys
 	// Ground pollution stays too (ploughing or flooring does not clean it).
 	if (old_pollution || old_pollution_index)
 		W.pollution_take_over(old_pollution, old_pollution_index)
@@ -101,9 +106,9 @@ var/global/list/underground_live_levels = list()
 	if (underground_live_levels.len && !W.density && (W.z in underground_live_levels))
 		W.underground_opened()
 	if (old_density != W.density)
-		power_point_barrier_changed(W)
+		power_point_barrier_changed(W, 0)
 	else
-		compartment_barrier_changed(W) // compartments.dm: floor to vacuum and back
+		compartment_barrier_changed(W, 0) // compartments.dm: floor to vacuum and back
 	sun_wall_geometry_changed(W)
 	if (length(sewer_drains) && was_liquid_water != is_liquid_water(W))
 		sewer_outfall_bank_changed(W)

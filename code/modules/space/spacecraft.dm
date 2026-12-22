@@ -344,7 +344,7 @@ var/global/list/spacecraft_helms = list()
 // ---------------------------------------------------------------- the token
 
 /datum/chart_token/spacecraft
-	var/obj/structure/chart_helm/orbit/helm
+	var/obj/structure/chart_helm/orbit/helm // holder
 
 /datum/chart_token/spacecraft/Destroy()
 	helm = null

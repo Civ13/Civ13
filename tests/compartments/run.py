@@ -24,16 +24,20 @@ ROOMS = 'code/modules/compartments/compartments.dm'
 CONTROLS = {
     'doors-leak': (ROOMS, '\tif (istype(O, /obj/structure/simple_door))\n\t\treturn TRUE\n', '\tif (istype(O, /obj/structure/simple_door))\n\t\treturn FALSE\n',
                    'FAIL: a sealed room is found with fresh air'),
-    'no-pooling': (ROOMS, '\t\tcompartment_fill(T, old_cells, storey)\n', '\t\tcompartment_fill(T, null, storey)\n',
-                   'FAIL: a patched room stays airless until refilled'),
+    'no-pooling': (ROOMS, '\tvar/held = side.unfound\n', '\tvar/held = turfs.len\n',
+                   'FAIL: a door opened and shut 50 times loses no air'),
+    'doors-drain': (ROOMS, 'old.air.volume - old.squeezed', 'old.air.volume',
+                    'FAIL: a door opened and shut 50 times loses no air'),
     'no-settle': (ROOMS, '\tair.oxygen *= keep\n\tair.co2 *= keep\n\tair.inert *= keep\n', '\tair.co2 *= keep\n',
                   'FAIL: a breached room vents and freezes'),
     'no-machines': (ROOMS, '\t\t\tM.work(air, dt)\n', '\t\t\tM.work(air, 0 * dt)\n',
                     "FAIL: an electrolyser adds oxygen to a room"),
     'no-holes': (ROOMS, '\t\tstorey--\n\treturn storey\n', '\t\tbreak\n\treturn storey\n',
                  'FAIL: air over a hole is the air it drops into'),
-    'no-deck-walls': (ROOMS, '\t\tif (!L || L.blocks || L.compartment_vacuum())\n', '\t\tif (!L || L.compartment_vacuum())\n',
+    'no-deck-walls': (ROOMS, '\t\t\tif (L.blocks)\n\t\t\t\twalls |= bit\n', '\t\t\tif (FALSE)\n\t\t\t\twalls |= bit\n',
                       'FAIL: the deck has its own room over it'),
+    'lost-side': (ROOMS, '\t\t\t\tif (unfinished[old])\n', '\t\t\t\tif (FALSE)\n',
+                  'FAIL: closing the door splits them with the same air'),
 }
 
 

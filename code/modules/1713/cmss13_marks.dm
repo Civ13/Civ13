@@ -202,6 +202,7 @@ var/global/list/field_marks = list()
 	var/choice = WWinput(src, "Rally point for [title]:", "Rally Point", "Here", list("Here", "Clear", "Cancel"))
 	if (choice == "Here")
 		set_rally_point(scopes[title], get_turf(src))
+		limb_act("rally", limb_free_hand())
 		to_chat(src, "<span class='notice'>Rally point set for [title].</span>")
 	else if (choice == "Clear")
 		clear_rally_point(scopes[title])
@@ -321,7 +322,7 @@ var/global/list/field_marks = list()
 	mouse_opacity = 0
 	anchored = TRUE
 	invisibility = 101
-	var/tmp/obj/structure/searchlight/source
+	var/tmp/obj/structure/searchlight/source // holder
 
 /obj/effect/searchlight_beam/persistence_runtime_var(key)
 	return key == "source" || ..()
@@ -342,7 +343,7 @@ var/global/list/field_marks = list()
 	density = TRUE
 	dir = NORTH
 	var/on = FALSE
-	var/tmp/obj/effect/searchlight_beam/beam
+	var/tmp/obj/effect/searchlight_beam/beam // owned
 
 /obj/structure/searchlight/persistence_runtime_var(key)
 	return key == "beam" || ..()

@@ -80,7 +80,7 @@
 		return "You need the open sky to take a sight."
 	if (!map || !isnum(map.sun_latitude))
 		return "There is no telling the sun's height in this land."
-	if (time_of_day == "Night" || time_of_day == "Dark Night")
+	if (sun_is_down())
 		return "You need the sun to take a sight. Wait for day."
 	return null
 

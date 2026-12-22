@@ -710,7 +710,7 @@ var/global/house_probe_checks = 0
 					house_assert(doors == 1, "ready room [what] has one door")
 					rooms_read++
 					qdel(room)
-		house_assert(rooms_read == 352, "every ready room was read, not [rooms_read]")
+		house_assert(rooms_read == 416, "every ready room was read, not [rooms_read]")
 		var/datum/house_plan/stone_room = room_plan("kitchen", "small", 0, "S", TRUE, TRUE)
 		var/stone_code = stone_room.to_code()
 		house_assert(findtextEx(stone_code, "sSw") && !findtextEx(stone_code, "T") && !findtextEx(stone_code, "w-wh") && findtextEx(stone_code, "s-wh") && !findtextEx(stone_code, "s-wv"), "stone walls and a campfire: [stone_code]")

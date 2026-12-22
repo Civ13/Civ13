@@ -57,7 +57,7 @@ class HousePlanTables(unittest.TestCase):
         self.assertEqual(len(table('house_plan_pieces')), 16)
         self.assertEqual(len(table('house_plan_floors')), 4)
         self.assertEqual(len(table('house_plan_roofs')), 5)
-        self.assertEqual(len(table('house_plan_furniture')), 17)
+        self.assertEqual(len(table('house_plan_furniture')), 19)
 
     def test_every_part_is_described(self):
         book = CHECKS.split('/datum/design_part_book/house_plan/entries()', 1)[1]

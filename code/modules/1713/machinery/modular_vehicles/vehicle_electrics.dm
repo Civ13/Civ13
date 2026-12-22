@@ -323,9 +323,9 @@
 	if (W.axis)
 		while (W in W.axis.wheels)
 			W.axis.wheels -= W
-	mwheel = null
-	W.axis = null
-	W.connected = null
+	SET_LAZY(mwheel, null)
+	SET_LAZY_ON(W, axis, null)
+	SET_LAZY_ON(W, connected, null)
 	W.invisibility = 0
 	W.forceMove(loc)
 	W.update_icon()

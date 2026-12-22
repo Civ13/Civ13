@@ -46,10 +46,12 @@
 	var/turf/here = get_turf(src)
 	if (here)
 		for (var/client/C in clients)
-			var/turf/there = get_turf(C.mob)
-			if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
-				body_motion_watch_cached = TRUE
-				break
+			// Through their own eyes, or a camera's.
+			for (var/atom/viewer in list(C.mob, C.eye))
+				var/turf/there = get_turf(viewer)
+				if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
+					body_motion_watch_cached = TRUE
+					return TRUE
 	return body_motion_watch_cached
 
 /// Returns TRUE when this human is lying or prone and drawn rotated rather than with a prone icon.
@@ -148,6 +150,7 @@
 	var/dy = (direction & NORTH) ? 1 : ((direction & SOUTH) ? -1 : 0)
 	var/matrix/rest = posture_transform()
 	var/matrix/away
+	limb_struck(attacker) // head and arms (limb_fight.dm)
 	if (body_motion_turned())
 		away = body_motion_matrix(rest, dx * 2, dy * 2)
 	else
@@ -220,7 +223,9 @@
 // Emotes that read as a whole-body gesture. Others stay text only. Rolls are
 // kept for leaning actions (bow); head and arm gestures only shift or squash.
 /// Plays the body motion for an emote such as nodding or shaking the head.
-/mob/living/human/proc/body_motion_emote(act)
+/mob/living/human/proc/body_motion_emote(act, mob/living/with)
+	if (limb_emote(act, with)) // limb_use.dm
+		return TRUE
 	var/list/f = body_motion_forward(dir)
 	var/list/keys
 	switch (act)
@@ -272,6 +277,8 @@
 /mob/living/human/proc/body_motion_swing(atom/target, obj/item/I)
 	if (!target || target == src || !istype(I))
 		return FALSE
+	if (dance_rig && dance_rig.acting)
+		return FALSE // the arm swings the weapon (limb_fight.dm)
 	var/list/f = body_motion_forward(get_dir(src, target))
 	if (!f[3])
 		return FALSE
@@ -297,6 +304,7 @@
 	var/list/f = body_motion_forward(get_dir(attacker, src))
 	if (!f[1] && !f[2])
 		return FALSE
+	limb_guard()
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
 		list(2 * f[1], 2 * f[2], 0, 1, 1, LINEAR_EASING),
 		list(0, 0, 0, 1, 2, SINE_EASING | EASE_IN)))
@@ -308,6 +316,7 @@
 		return FALSE
 	var/list/f = body_motion_forward(get_dir(attacker, src))
 	var/side = pick(-1, 1)
+	limb_act("slip")
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
 		list(4 * f[2] * side, 4 * f[1] * side, 0, 1, 1, QUAD_EASING | EASE_OUT),
 		list(0, 0, 0, 1, 2, SINE_EASING | EASE_IN)))
@@ -318,6 +327,7 @@
 	if (!attacker || attacker == src)
 		return FALSE
 	var/list/f = body_motion_forward(get_dir(attacker, src))
+	limb_act("sprawl")
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
 		list(2 * f[1], 2 * f[2] - 2, 0, 0.9, 1, QUAD_EASING | EASE_OUT),
 		list(0, 0, 0, 1, 3, SINE_EASING | EASE_OUT)))
@@ -356,6 +366,8 @@
 // cuts the sink above. Kept at REDUCED: it shows the swimmer is drowning. 6 ds.
 /// Plays a side to side struggling animation. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_struggle()
+	if (limb_act("thrash"))
+		return TRUE
 	return body_motion_play(BODY_MOTION_PRIORITY_LOW, BODY_MOTION_REDUCED, list(
 		list(-2, 0, 0, 1, 2, LINEAR_EASING),
 		list(2, 0, 0, 1, 2, LINEAR_EASING),
@@ -403,6 +415,8 @@
 	if (istype(loc, /turf/floor/beach/water/ice))
 		return FALSE
 	var/haul = body_motion_haul_dir()
+	if (haul && dance_rig && dance_rig.mode == LIMBS_GAIT)
+		return FALSE // the legs and back show it (limb_gaits.dm)
 	if (haul && (m_intent == "walk" || m_intent == "run"))
 		// Hauling something heavy: an 8 degree heave away from the load on the
 		// step, held, then eased back. North and south shift 1px instead. 7 ds.
@@ -445,6 +459,7 @@
 /mob/living/human/proc/body_motion_fire(atom/target, obj/item/weapon/gun/G)
 	var/direction = (target && get_turf(target) != get_turf(src)) ? get_dir(src, target) : dir
 	var/list/f = body_motion_forward(direction)
+	limb_fired(G) // the gun at the shoulder and its kick (limb_fight.dm)
 	var/kick = (istype(G) && G.w_class >= ITEM_SIZE_LARGE) ? 3 : 2
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
 		list(-kick * f[1], -kick * f[2], -5 * f[3], 1, 1, QUAD_EASING | EASE_OUT),
@@ -455,6 +470,7 @@
 // shows who threw. 4 ds.
 /// Plays a throwing animation toward target. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_throw(atom/target, min_level = BODY_MOTION_REDUCED)
+	limb_act("throw")
 	var/direction = (target && get_turf(target) != get_turf(src)) ? get_dir(src, target) : dir
 	var/list/f = body_motion_forward(direction)
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, min_level, list(
@@ -480,6 +496,8 @@
 /// Plays a stooping animation toward target. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_stoop(atom/target)
 	var/turf/T = get_turf(target)
+	if (limb_act(T && storey_locate(/obj/structure/table, T, src) ? "reach" : "pick up"))
+		return TRUE
 	var/direction = (T && T != get_turf(src)) ? get_dir(src, T) : dir
 	var/list/f = body_motion_forward(direction)
 	return body_motion_play(BODY_MOTION_PRIORITY_LOW, BODY_MOTION_FULL, list(
@@ -507,6 +525,7 @@
 // at REDUCED: it shows who leapt. 7 ds.
 /// Plays a jump animation. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_jump()
+	limb_act("jump")
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
 		list(0, -1, 0, 0.86, 1, QUAD_EASING | EASE_OUT),
 		list(0, 4, 0, 1, 2, QUAD_EASING | EASE_OUT),

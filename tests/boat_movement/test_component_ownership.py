@@ -25,6 +25,9 @@ def destroy_body():
 
 
 def teardown(body):
+    # Lazy fields (code/datums/lazy_fields.dm) are plain fields here.
+    body = re.sub(r'SET_LAZY\((\w+), (.+)\)$', r'\1 = \2', body, flags=re.M)
+    body = re.sub(r'SET_LAZY_ON\((\w+), (\w+), (.+)\)$', r'\1.\2 = \3', body, flags=re.M)
     body = re.sub(r'(?<![\w.])(?:axis|connected)\b', lambda m: 'src.' + m[0], body)
     body = re.sub(r'(?m)^(\t*)while \((.*)\)$', r'\1while \2:', body)
     body = body.replace('..()', 'parent()')

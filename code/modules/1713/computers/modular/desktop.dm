@@ -74,7 +74,7 @@
 		power_down()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
-		powersource = null
+		SET_LAZY(powersource, null)
 	case_open = FALSE
 	var/obj/item/folded_laptop/F = new(loc)
 	forceMove(F)

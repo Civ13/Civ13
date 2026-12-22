@@ -11,7 +11,7 @@
 	var/shatter_duration = 5 //Directly relates to the 'weaken' duration. Lowered by armor (i.e. helmets)
 	var/isGlass = TRUE //Whether the 'bottle' is made of glass or not so that milk s dont shatter when someone gets hit by it
 
-	var/obj/item/weapon/reagent_containers/glass/rag/rag = null
+	var/obj/item/weapon/reagent_containers/glass/rag/rag = null // carried
 	var/rag_underlay = "rag"
 	var/icon_state_full
 	var/icon_state_empty
