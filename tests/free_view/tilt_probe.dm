@@ -39,6 +39,10 @@ var/tilt_runtime_error = FALSE
 	G.Scale(1, TILT_SQUASH)
 	return G
 
+// Stands in for a player's client, as far as a picture of one thing asks it.
+/datum/tilt_probe_owner
+	var/view_squash = TILT_SQUASH
+
 /proc/tilt_checks()
 	// ---- Joined to the ground ----
 	for (var/off in list(-40, 0, 25, 45))
@@ -228,6 +232,22 @@ var/tilt_runtime_error = FALSE
 	tilt_check(puff.view_stands() && dust.view_stands(), "gunsmoke and dust stand up")
 	streak.shot_storey = 2
 	tilt_check(free_view_storey(streak) == 2 && !free_view_storey(dust), "a tracer is drawn on the storey its shot flew on")
+	var/obj/item/projectile/shot = new(here)
+	shot.loft_storey = 2
+	tilt_check(free_view_storey(shot) == 2, "and so is the shot")
+	qdel(shot)
+	var/datum/free_view/glowing = new(null)
+	glowing.owner = new /datum/tilt_probe_owner
+	glowing.lights[here] = "#202020"
+	for (var/glow in list(/obj/effect/sparks, /obj/effect/explosion, /obj/effect/fire, /obj/effect/expl_particles))
+		var/obj/effect/E = new glow(here)
+		var/image/seen = glowing.standing_picture(E)[FREE_PIC_IMAGE]
+		tilt_check(seen.color == E.color, "[glow] keeps its own light on a dark floor ([seen.color])")
+		qdel(E)
+	var/image/dulled = glowing.standing_picture(puff)[FREE_PIC_IMAGE]
+	tilt_check(dulled.color == "#202020", "and gunsmoke there is as dark as the floor")
+	glowing.owner = null
+	qdel(glowing)
 	qdel(flash)
 	qdel(puff)
 	qdel(streak)

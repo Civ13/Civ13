@@ -2161,7 +2161,7 @@ var/global/list/loft_treads = null
 		return
 	if (invisibility != loft_floor.hide_level && world.time >= loft_moved_at + LOFT_STAIRS_GLIDE)
 		invisibility = loft_floor.hide_level
-	creature_depth_set_layer(LOFT_WALKER_LAYER)
+	creature_depth_set_layer(LOFT_WALKER_LAYER + crowd_lift())
 	// Before their first step, since the client takes the setting a tick late.
 	loft_slide_claim()
 	loft_draw_together()
