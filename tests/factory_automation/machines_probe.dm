@@ -72,7 +72,7 @@ var/machine_runtime_error = FALSE
 				belt_floor(x, y)
 		machine_check(!world.port, "fixture has no listening port")
 		// The smelter now finishes with a timer even in an isolated world.
-		Master.start_timer_loop()
+		start_timers()
 		machine_furnace_checks()
 		machine_blast_furnace_checks()
 		machine_mill_checks()

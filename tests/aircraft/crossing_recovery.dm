@@ -107,7 +107,7 @@ var/aircraft_save_ack = FALSE
 	var/gear = A.currentspeed
 	var/turf/pilot_tile = get_turf(pilot)
 	var/turf/passenger_tile = get_turf(passenger)
-	Master.start_timer_loop()
+	start_timers()
 	aircraft_wake_timeout = TRUE
 	aircraft_check(!A.do_vehicle_check() && A.air_crossing_asking && aircraft_wait_crossing(A), "flying into Europe's east edge enters the crossing controller and recovers from a wake timeout")
 	aircraft_check(!QDELETED(A) && column.loc == pilot && pilot.buckled == seat && passenger.buckled == passenger_seat && !pilot.travel_held() && aircraft_escrow_requests == 0, "wake timeout leaves the crew and controls in place")

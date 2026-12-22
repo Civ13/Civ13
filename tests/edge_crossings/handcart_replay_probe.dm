@@ -39,7 +39,7 @@ var/handcart_replay_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/handcart_replay_probe
-		Master.start_timer_loop()
+		start_timers()
 		handcart_replay_checks(TRUE)
 		handcart_replay_checks(FALSE)
 	catch(var/exception/e)

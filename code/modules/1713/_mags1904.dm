@@ -614,6 +614,7 @@ RUSSO-JAPANESE WAR WEAPONS MAGS N AMMO
 	weight = 0.4
 	multiple_sprites = TRUE
 
+	pouch = TRUE
 	desc = "A pouch containing 18 .44 pistol rounds."
 
 /obj/item/ammo_magazine/c357

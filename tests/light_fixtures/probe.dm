@@ -42,7 +42,7 @@ var/global/lf_failures = 0
 			GLOB.dir_set_event = new
 			GLOB.destroyed_event = new
 		map = new /obj/map_metadata/lf_test_map()
-		Master.start_timer_loop()
+		start_timers()
 
 		// Candle fixture: candles go in, light up, burn down and leave stubs.
 		var/obj/structure/light_fixture/crystal_chandelier/CH = new(locate(3, 3, 1))

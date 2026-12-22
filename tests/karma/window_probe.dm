@@ -44,7 +44,7 @@ var/karma_probe_runtime_error = FALSE
 		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/karma_probe
-		Master.start_timer_loop()
+		start_timers()
 		karma_probe_checks()
 	catch(var/exception/e)
 		karma_probe_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")

@@ -104,6 +104,20 @@ class MatcherTests(unittest.TestCase):
                 '\tmine += src\n')
         self.assertEqual(self.module.unpruned_global_lists([text]), {'things'})
 
+    def test_misread_comparisons(self):
+        regex = self.module.PATTERNS['misread_comparison'][2]
+        wrong = ('if (!config.mode == "TDM")', 'if (!GM.loc == get_turf(src))', 'if (!in_range(src, usr) > 1)',
+                 'if (!get(a(b)) != c)', 'if (method & M.kind != CLIP)', 'if (H.sight == SEE_TURFS|SEE_MOBS)')
+        right = ('if (config.mode != "TDM")', 'if ((method & M.kind) != CLIP)', 'if (H.sight == (A|B))',
+                 'if (!!a == !!b)', 'if (!a != !b)', 'if (!map.war == TRUE)', 'if (!a && b == c)',
+                 'if (a == b || c)', 'if (a && b == c)', 'x &= y', 'if (!(a == b))')
+        for line in wrong:
+            with self.subTest(line=line):
+                self.assertTrue(self.module.regex_matches('\t' + line + '\n', regex, 'dm'))
+        for line in right:
+            with self.subTest(line=line):
+                self.assertFalse(self.module.regex_matches('\t' + line + '\n', regex, 'dm'))
+
     def test_merge_markers(self):
         text = '<<<<<<< HEAD\n"aa" = (/turf)\n>>>>>>> branch\n=======\n'
         found = self.module.regex_matches(text, self.module.PATTERNS['merge_marker'][2], 'any')

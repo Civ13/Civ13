@@ -1606,6 +1606,7 @@
 	if (!mob || !(direction in list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)))
 		return FALSE
 	// A turned view (naval/sea_view.dm) moves the way the keys point on the screen.
+	var/key = direction
 	direction = sea_view_key_world_dir(direction, dir)
 	mob.click_route_cancel()
 	// Release ordinary held axes through their lifecycle, including drone/turret
@@ -1617,6 +1618,8 @@
 		stopmovingleft()
 		// Adding a second axis to a running slide keeps it sliding.
 		fine_offset_glide_at = world.time + FINE_OFFSET_GLIDE_DELAY
+	if (free_view && free_view.walk_turned())
+		direction = free_view.walk_add(key)
 	if (direction & (NORTH | SOUTH))
 		mob.movement_northsouth = direction & (NORTH | SOUTH)
 	if (direction & (EAST | WEST))

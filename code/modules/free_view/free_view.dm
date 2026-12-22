@@ -105,6 +105,8 @@
 	look_timer = addtimer(CALLBACK(src, PROC_REF(look_over)), FREE_VIEW_LOOK, TIMER_LOOP | TIMER_STOPPABLE)
 
 /datum/free_view/Destroy()
+	walk_turned()
+	drop_north()
 	if (leg_timer)
 		deltimer(leg_timer)
 		leg_timer = null
@@ -258,6 +260,7 @@
 		run_upright(creatures[M], angles, each, 0, null, sets)
 	for (var/image/I in texts)
 		run_text(I, angles, each)
+	draw_north()
 
 /// Returns the angles off the quarter that the rest of the leg in hand passes through, from now to its end; only one when nothing turns.
 /datum/free_view/proc/leg_angles()
@@ -650,6 +653,8 @@
 	var/image/I = picture_of(A)
 	var/list/size = free_view_icon_size(A.icon)
 	if (quarter)
+		if (A.view_keeps_picture())
+			I.dir = turn(A.dir, -quarter)
 		if (size[1] != 32)
 			// A wide picture is set back to stand over the middle of its tile; that offset is the world's, and turned with it.
 			var/list/mid = free_view_screen_offset((size[1] - 32) / 2, 0, quarter)
