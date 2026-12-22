@@ -100,7 +100,7 @@
 					break
 		return
 	for (var/obj/structure/loft/L in loft_wall_pieces)
-		if (QDELETED(L) || L.storey != storey || L.z != z)
+		if (QDELETED(L) || L.storey != storey || L.z != z || istype(L, /obj/structure/loft/wall/wizard_den))
 			continue
 		for (var/d in cardinal)
 			var/turf/N = get_step(L, d)

@@ -2,7 +2,8 @@
 // their head gives them a post, and the shift runs until the escape shuttle
 // leaves (code/modules/station_shift). A few minutes in, one threat is drawn
 // against the crew: usually traitors among them (code/modules/station_traitor),
-// see code/modules/station_crew/station_threats.dm. The station is a sealed set of
+// now and then a wizard from outside (code/modules/station_wizard), see
+// code/modules/station_crew/station_threats.dm. The station is a sealed set of
 // rooms in open space (compartments, open_space_eva), built by
 // tests/station_crew/build_map.py into maps/EFT/station_crew.dmm.
 // Selected by name (station_crew) like Train Raid; not in a vote rotation yet.
@@ -77,9 +78,12 @@
 	addtimer(CALLBACK(src, PROC_REF(pick_threat)), STATION_CREW_THREAT_DELAY)
 	return null
 
-// Maintenance A and B (storeys 1 and 3) lie between the decks, out of a radiation storm.
+/obj/map_metadata/station_crew/station_wizard_allowed()
+	return TRUE
+
+// Maintenance A and B (storeys 1 and 3) lie between the decks, out of a radiation storm. So does a wizard's den.
 /obj/map_metadata/station_crew/station_storm_shelter(storey)
-	return storey == 1 || storey == 3
+	return storey == 1 || storey == 3 || storey == STATION_WIZARD_DEN_STOREY
 
 /obj/map_metadata/station_crew/update_win_condition()
 	var/datum/station_shift/S = station_shift()
@@ -113,6 +117,9 @@
 
 /obj/map_metadata/station_crew/extended/pick_threat()
 	return null
+
+/obj/map_metadata/station_crew/extended/station_wizard_allowed()
+	return FALSE
 
 /obj/map_metadata/station_crew/extended/update_win_condition()
 	return FALSE

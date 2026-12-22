@@ -467,6 +467,12 @@
 		move_delay = world.time + 1
 		duct.relaymove(mob, direct)
 		return
+	// A wizard without a body drifts through walls (station_wizard/wizard_effects.dm).
+	if (istype(mob.loc, /obj/structure/wizard_jaunt))
+		var/obj/structure/wizard_jaunt/jaunt = mob.loc
+		move_delay = world.time + 1
+		jaunt.relaymove(mob, direct)
+		return
 	// A body left between whole pixels would refuse every input; snap it back.
 	if (ishuman(mob))
 		var/mob/living/human/fraction_actor = mob

@@ -114,7 +114,7 @@
 /// Lights the lamp if it has a working bulb and power.
 /obj/structure/lamp/proc/do_light()
 	if (!lamp_broken && lamp_inside)
-		if (check_power() || !powerneeded)
+		if ((check_power() || !powerneeded) && !station_tech_out(src)) // station_wizard/wizard_spells.dm
 			if (brightness_color)
 				set_light(light_amt, 1, brightness_color)
 			else
