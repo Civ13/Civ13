@@ -16,6 +16,8 @@ export class RoomAskError extends Error {
 export const ROOM_ASK_MAX = 400;
 const MOST = 18, LEAST = 3;
 const SIZES = { small: [5, 5], medium: [7, 6], large: [10, 8], huge: [13, 10] };
+/** A mood is nothing a plan leaves out. */
+const MOOD = /^\s*(?:(?:very|really|a|and|feel(?:ing)?|look(?:ing)?|atmosphere|vibe|cosy|cozy|comfy|comfortable|homely|nice|pretty|beautiful|lovely|warm|welcoming|charming)[\s,]*)+$/i;
 const DOORS = { north: 'N', south: 'S', east: 'E', west: 'W' };
 const WALLS = ['timber', 'stone'];
 
@@ -65,6 +67,17 @@ const EXAMPLES = [
   ['bakery below and a bedroom above it, table by the window', form(['kitchen', 'bedroom'], { cannot: ['table by the window'] })],
 ];
 
+/** Words that name a building or a room, and openings that ask about one or want it gone instead. */
+const NAMED = /\b(bake(?:ry|house)|barracks|bed ?rooms?|brewery|cabin|chapel|church|cottage|courtroom|dormitory|farmhouse|(?:guest|meeting|town) ?hall|house|hut|inn|kitchens?|library|living ?room|pantry|pub|restaurant|school|shop|smithy|store ?room|tavern|warehouse|workshop)\b/i;
+const NOT_WANTED = /\?\s*$|^\W*(?:please\s+)?(?:what|where|when|why|who|which|how|is|are|do|does|did|was|were|burn|delete|demolish|destroy|raid|remove|rob|ignore|forget)\b/i;
+
+/** The form for one request: one that plainly names a room cannot come back as no building at all. */
+export function roomAskSchema(request) {
+  if (!NAMED.test(request) || NOT_WANTED.test(request)) return ROOM_ASK_SCHEMA;
+  const { is_building, storeys, ...rest } = ROOM_ASK_SCHEMA.properties;
+  return { ...ROOM_ASK_SCHEMA, properties: { is_building: { ...is_building, enum: [true] }, storeys: { ...storeys, minItems: 1 }, ...rest } };
+}
+
 /** The messages for one request. */
 export function roomAskMessages(request) {
   if (typeof request !== 'string' || !request.trim()) throw new RoomAskError('Say what the room is for');
@@ -83,7 +96,7 @@ export function readRoomAsk(answer) {
   if (!form || typeof form !== 'object' || Array.isArray(form) || !Array.isArray(form.storeys) || typeof form.is_building !== 'boolean') throw new RoomAskError('The answer is not a filled form');
   if (!form.is_building || !form.storeys.length) return null;
   if (form.storeys.length > 4 || form.storeys.some(p => !ROOM_GEN_PURPOSES.includes(p))) throw new RoomAskError('The answer names a room the planner does not have');
-  const cannot = (Array.isArray(form.cannot) ? form.cannot : []).filter(c => typeof c === 'string' && c.trim()).slice(0, 4).map(c => c.replace(/\s+/g, ' ').trim().slice(0, 60));
+  const cannot = (Array.isArray(form.cannot) ? form.cannot : []).filter(c => typeof c === 'string' && c.trim() && !MOOD.test(c)).slice(0, 4).map(c => c.replace(/\s+/g, ' ').trim().slice(0, 60));
   const least = form.storeys.length > 1 ? 4 : LEAST, given = Number.isSafeInteger(form.width) && Number.isSafeInteger(form.depth) && form.width > 0 && form.depth > 0;
   let [width, height] = SIZES[Object.hasOwn(SIZES, form.size) ? form.size : 'medium'];
   if (given) {

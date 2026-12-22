@@ -2366,6 +2366,11 @@ SUITES = {
             'code/modules/agent_control/faction_away_work.dm', 'code/modules/naval/freight_abroad.dm',
             'code/modules/persistence/region_travel.dm', 'code/modules/persistence/shard_group.dm',
             'code/modules/persistence/nomads_lifecycle.dm', 'scripts/gaia-host/gaia_host.py')},
+    # Faction towns (the native probe is tests/faction_towns/probe.dm).
+    'faction_towns': {'files': ('tests/faction_towns/test_source.py',),
+        'paths': ('tests/faction_towns/', 'code/game/mob/groups/faction_towns.dm'), 'shared_paths': (
+            'code/game/mob/groups/factions.dm', 'code/game/mob/groups/faction_recruitment.dm',
+            'code/modules/1713/room_descriptions.dm', 'code/modules/provinces/province_town_start.dm')},
     # Faction away work (the native probe is tests/faction_away_work/probe.dm).
     'faction_away_work': {'files': ('tests/faction_away_work/test_source.py',),
         'paths': ('tests/faction_away_work/', 'code/modules/agent_control/faction_away_work.dm',

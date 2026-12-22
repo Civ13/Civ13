@@ -57,6 +57,7 @@ import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
 import traceback
 
@@ -2950,6 +2951,39 @@ def group_hosts(paths):
     return hosts, supervisors, watches
 
 
+HOST_LOG_BYTES = 2_000_000
+
+
+class HostLog:
+    """What the host service prints, kept in a file: it runs under pythonw, which has no output,
+    so its own reports used to be lost. The older half of the log is in <name>.1."""
+
+    def __init__(self, path, limit=HOST_LOG_BYTES):
+        self.path, self.limit, self.lock = Path(path), limit, threading.Lock()
+
+    def write(self, text):
+        try:
+            with self.lock:
+                if self.path.exists() and self.path.stat().st_size >= self.limit:
+                    os.replace(self.path, self.path.with_name(self.path.name + '.1'))
+                with self.path.open('a', encoding='utf-8', errors='replace') as out:
+                    out.write(text)
+        except OSError:
+            pass  # a full or locked disk must not stop the service
+        return len(text)
+
+    def flush(self):
+        pass
+
+
+def keep_host_log(root):
+    """Send this process's output to <root>/host-service.log when it has none of its own."""
+    if sys.stdout is None:
+        sys.stdout = HostLog(Path(root) / 'host-service.log')
+    if sys.stderr is None:
+        sys.stderr = sys.stdout
+
+
 def start_pager_first(hosts):
     """serve runs at logon: start the BYOND pager before any world needs it (after a reboot the
     watchdog would otherwise only find it missing once a world's crash grace has passed)."""
@@ -3021,6 +3055,7 @@ def main(argv=None):
         return 0
     if args.action == 'serve':
         from doorman import Doorman
+        keep_host_log(watches[0].group['root'] if watches else host.state_dir)
         for each in hosts:  # the boot identity is recorded once, at host start
             process_safety.record_boot(each.state_dir)
         for each in hosts:

@@ -835,6 +835,23 @@ class BackupCopyTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(copied.read_bytes()).hexdigest(), receipt['1.sav'])
 
 
+class HostLogTests(unittest.TestCase):
+    def test_a_service_without_output_writes_a_bounded_log(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sys, 'stdout', None), mock.patch.object(sys, 'stderr', None):
+            gaia_host.keep_host_log(folder)
+            sys.stdout.limit = 10
+            print('the first line', flush=True)
+            print('second', file=sys.stderr)
+            self.assertEqual((Path(folder) / 'host-service.log').read_text(encoding='utf-8').strip(), 'second')
+            self.assertEqual((Path(folder) / 'host-service.log.1').read_text(encoding='utf-8').strip(), 'the first line')
+
+    def test_a_service_with_output_keeps_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            before = sys.stdout
+            gaia_host.keep_host_log(folder)
+            self.assertIs(sys.stdout, before)
+
+
 class ListeningTests(unittest.TestCase):
     """2026-11-08: a refused loopback connect costs ~2 s on Windows, and the doorman's
     host_status asked it per cold region under its lock until it stopped answering."""
