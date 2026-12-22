@@ -13,6 +13,7 @@
 // The shared core (a git submodule), above the sorted list so its defines come first.
 #include "core\core_timers.dme"
 #include "core\core\__defines\host.dm"
+#include "core\core\modules\chat\chat_translate.dm"
 #include "core\core\modules\host\host_countdown.dm"
 #include "core\core\modules\host\world_topic.dm"
 // BEGIN_INCLUDE
