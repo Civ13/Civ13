@@ -71,15 +71,13 @@
 	I.icon = turned_ground_cut(R.icon, R.icon_state, way)
 	I.icon_state = ""
 	I.dir = SOUTH
+	var/right = R.pixel_w + on.pixel_w
+	var/up = R.pixel_z + on.pixel_z
+	var/list/corner = lying_corner(R.icon, right, up)
+	I.pixel_w = corner[1] - on.pixel_w
+	I.pixel_z = corner[2] - on.pixel_z
 	if (R.overlays.len)
-		I.overlays = lying_overlays(R.overlays, way)
-	// Its middle is put where the world has it, as in lying_picture().
-	var/list/size = free_view_icon_size(R.icon)
-	var/right = (size[1] - 32) / 2 + R.pixel_w + on.pixel_w
-	var/up = (size[2] - 32) / 2 + R.pixel_z + on.pixel_z
-	var/list/mid = free_view_screen_offset(right, up, quarter)
-	I.pixel_w = R.pixel_w + mid[1] - right
-	I.pixel_z = R.pixel_z + mid[2] - up
+		I.overlays = lying_overlays(R.overlays, way, right, up, corner)
 	var/matrix/T = R.transform ? matrix(R.transform) : matrix()
 	T.Turn(-quarter)
 	I.transform = T

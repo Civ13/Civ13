@@ -91,6 +91,15 @@ Every traversal walks the whole grid, so a long line is dear. Machines that ask
 again within a second of the last traversal are answered from its totals, both
 when they are served and when the grid has no room for them.
 
+Sources settle in passes (`grid_settle_begin()` / `grid_settle_end()` in
+`cables.dm`): the generators, then the converters, then the shore inlets, and
+the batteries on their own beat. A grid that several of them ask to rebuild is
+walked once, when the pass ends. A converter's change of output is the
+exception: its output grid is walked at once, because the next converter there
+works from the new total. Output stays up for a second past its own second, so
+the first source to settle does not find the others expired and shed the load.
+`tests/station_crew/power_load_probe.py` counts the walks on the station map.
+
 A step-up transformer is a converter (98%, 500 kW) whose two sides carry AC at
 different tiers: LV in, MV out as built; Alt-click while it is off to step
 down. Direct current cannot be transformed.

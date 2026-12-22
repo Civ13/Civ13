@@ -3,8 +3,8 @@
  "source": "tests/firearm_coverage/run.py (pinned compiler, initial() values)",
  "scope_rule": "modern = cartridge revolvers, pistols, rifles, shotguns, SMGs and machine guns; blackpowder, energy, launchers, bows, darts and custom gunsmith guns are separate categories",
  "summary": {
-  "types": 555,
-  "modern": 434,
+  "types": 556,
+  "modern": 435,
   "by_category": {
    "base": 2,
    "blackpowder": 50,
@@ -16,7 +16,7 @@
    "machine_gun": 49,
    "machine_gun_mounted": 34,
    "pistol": 58,
-   "revolver": 42,
+   "revolver": 43,
    "rifle_bolt": 66,
    "rifle_lever": 10,
    "rifle_semiauto": 39,
@@ -24,7 +24,7 @@
    "submachine_gun": 125
   },
   "modern_calibers": 62,
-  "migrated": 382,
+  "migrated": 383,
   "fixed": 41
  },
  "modern_calibers": [
@@ -2403,7 +2403,7 @@
    "load_method": 3,
    "max_shells": 5,
    "magazine_type": "/obj/item/ammo_magazine/gewehr71",
-   "ammo_type": "/obj/item/ammo_casing/a762x51",
+   "ammo_type": "/obj/item/ammo_casing/a765x53",
    "family": "mauser",
    "migration": "modular"
   },
@@ -4606,7 +4606,7 @@
    "load_method": 1,
    "max_shells": 6,
    "magazine_type": "/obj/item/ammo_magazine/c44",
-   "ammo_type": "/obj/item/ammo_magazine/c44",
+   "ammo_type": "/obj/item/ammo_casing/a44",
    "family": "colt_saa",
    "migration": "modular"
   },
@@ -4619,7 +4619,7 @@
    "load_method": 3,
    "max_shells": 6,
    "magazine_type": "/obj/item/ammo_magazine/c44magnum",
-   "ammo_type": "/obj/item/ammo_magazine/c44magnum",
+   "ammo_type": "/obj/item/ammo_casing/a44magnum",
    "family": "mckellen",
    "migration": "modular"
   },
@@ -4671,7 +4671,7 @@
    "load_method": 3,
    "max_shells": 6,
    "magazine_type": "/obj/item/ammo_magazine/c44magnum",
-   "ammo_type": "/obj/item/ammo_casing/a45",
+   "ammo_type": "/obj/item/ammo_casing/a44magnum",
    "family": "magnum44",
    "migration": "modular"
   },
@@ -4697,7 +4697,7 @@
    "load_method": 3,
    "max_shells": 6,
    "magazine_type": "/obj/item/ammo_magazine/c44magnum",
-   "ammo_type": "/obj/item/ammo_casing/a45",
+   "ammo_type": "/obj/item/ammo_casing/a44magnum",
    "family": "magnum44",
    "migration": "modular"
   },
@@ -4763,14 +4763,27 @@
    "load_method": 3,
    "max_shells": 7,
    "magazine_type": "/obj/item/ammo_magazine/c44p",
-   "ammo_type": "/obj/item/ammo_casing/a45",
+   "ammo_type": "/obj/item/ammo_casing/a44p",
    "family": null,
    "migration": "fixed",
    "fixed_reason": "legacy revolver with a placeholder test cartridge"
   },
   {
    "path": "/obj/item/weapon/gun/projectile/revolver/peacemaker",
-   "name": "Colt Peace Ivory",
+   "name": "Colt Peacemaker",
+   "category": "revolver",
+   "scope": "modern",
+   "caliber": "a45",
+   "load_method": 1,
+   "max_shells": 6,
+   "magazine_type": "/obj/item/ammo_magazine/c45",
+   "ammo_type": "/obj/item/ammo_casing/a45",
+   "family": "colt_saa",
+   "migration": "modular"
+  },
+  {
+   "path": "/obj/item/weapon/gun/projectile/revolver/peacemaker/artillery",
+   "name": "Colt Artillery",
    "category": "revolver",
    "scope": "modern",
    "caliber": "a45",
@@ -4986,7 +4999,7 @@
    "load_method": 1,
    "max_shells": 6,
    "magazine_type": "/obj/item/ammo_magazine/c44",
-   "ammo_type": "/obj/item/ammo_casing/a45",
+   "ammo_type": "/obj/item/ammo_casing/a44",
    "family": "revolving",
    "migration": "modular"
   },

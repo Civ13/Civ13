@@ -197,7 +197,7 @@
 	// Prepay using the same nonrefundable generation ledger as batteries.
 	// Unplugging or plugging another vehicle cannot spend that slice again.
 	output_power = peer.powersource.reserve_battery_charge(SHORE_POWER_RATING)
-	output_until = (epoch + 1) * 10
+	output_until = (epoch + 2) * 10 // a second's leeway, see /obj/structure/civ_generator/proc/settle_generation()
 	peer.powersource.rebuild_supply()
 	powersource.rebuild_supply()
 

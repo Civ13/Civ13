@@ -295,6 +295,17 @@
 
 	var/tmp/mob/living/human/owner = null
 	var/tmp/mob/living/human/last_owner = null
+	// It lies in the net after a goal: nobody can play it until it is back on its spot.
+	var/tmp/in_net = FALSE
+
+/// Leaves the ball where it is, in the net: out of its owner's feet and out of play. Its last owner is the scorer.
+/obj/item/football/proc/rest_in_net()
+	in_net = TRUE
+	if (owner)
+		SET_WEAK_ON(owner, football, null)
+		SET_WEAK(last_owner, owner)
+		SET_WEAK(owner, null)
+
 /// Keeps the ball with its owner, matching their direction and place.
 /obj/item/football/proc/update_movement()
 	if (owner)
@@ -304,7 +315,7 @@
 
 /obj/item/football/Crossed(mob/living/human/user)
 	if (ishuman(user))
-		if (!owner && !user.football)
+		if (!owner && !user.football && !in_net)
 			SET_WEAK(owner, user)
 			SET_WEAK_ON(user, football, src)
 			return
@@ -314,6 +325,8 @@
 		..()
 
 /obj/item/football/attack_hand(mob/user as mob)
+	if (in_net)
+		return
 	var/area/A = get_area(src)
 	if (ishuman(user))
 		var/mob/living/human/H = user
@@ -343,9 +356,10 @@
 	if (istype(A, /obj/item/football) && team)
 		if (istype(map, /obj/map_metadata/football))
 			var/obj/map_metadata/football/MF = map
-			if (!MF.reset_ball()) return FALSE
-			MF.teams[team][2] += 1
 			var/obj/item/football/FB = A
+			if (FB.in_net) return FALSE
+			if (!MF.stop_for_goal()) return FALSE
+			MF.teams[team][2] += 1
 			to_chat(world, "<font size=4 color='orange'>GOAL! <b>[FB.last_owner ? FB.last_owner : "Unknown"] [FB.last_owner ? "([FB.last_owner.ckey])" : ""]</b> scores for <b>[team]</b>!</font>")
 			var/scorer = FB.last_owner ? " [FB.last_owner.name] ([FB.last_owner.ckey]) <b>([FB.last_owner.team])</b>" : " Unknown"
 			SET_WEAK_ON(FB, last_owner, null)
