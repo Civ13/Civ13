@@ -1,6 +1,6 @@
 # Station Crew
 
-Station Crew is a round on a space station. You join a department, your department's head gives you a post, and the crew keeps the station running until the escape shuttle takes everyone home. Some of the crew are secretly working against the station. Pick it in the **PvE** map vote.
+Station Crew is a round on a space station. You join a department, your department's head gives you a post, and the crew keeps the station running until the escape shuttle takes everyone home. Someone is always working against the station. Pick it in the **PvE** map vote.
 
 ## Joining
 
@@ -127,8 +127,8 @@ The shift ends when the escape shuttle leaves.
 - Until then the station shuttle comes and goes: it docks for three minutes, then is away for two. Once the escape shuttle is called, the station shuttle stops running and comes back as the escape shuttle.
 - The escape shuttle docks at the Escape Shuttle Dock on Deck 3 and opens its hatches. It leaves three minutes later. Everyone alive aboard escapes, except anyone who joined after it docked.
 
-After it leaves, everyone sees the end of shift report: who escaped, who was left behind, who died, and how the traitors did.
+After it leaves, everyone sees the end of shift report: who escaped, who was left behind, who died, and how the traitors, raiders or wizard did.
 
-## Traitors
+## Threats
 
-A few minutes into the shift, about one crew member in six may be made a traitor. Security and the Captain never are. A traitor gets goals such as killing someone or stealing something, and has to escape on the shuttle. Traitors know a few code phrases that other agents also know. Everything a traitor needs is in their notes.
+A few minutes into the shift, someone starts working against the station: traitors among the crew, raiders in a boat of their own, or a wizard. [Threats to the Station](Station_Crew_Threats.md) covers how to play each one and how the crew can stop them. The Captain holds an **arming key** that raiders are after, so guard it.

@@ -171,6 +171,10 @@
 	if (!H.mind)
 		H.mind_initialize()
 	H.mind.name = H.real_name
+	// Outsiders speak the crew's language, which a lobby job would have given them.
+	H.add_language("English", FALSE)
+	for (var/datum/language/english/E in H.languages)
+		H.default_language = E
 	if (istype(M, /mob/new_player) || isobserver(M))
 		qdel(M)
 	return H
