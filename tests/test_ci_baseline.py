@@ -359,7 +359,7 @@ class BaselinePolicyTests(unittest.TestCase):
     def test_savestream_suite_is_bounded_and_not_silently_omitted(self):
         name = 'savestream'
         suite = ci.SUITES[name]
-        self.assertEqual(suite['files'], ('tests/savestream/test_helper.py',))
+        self.assertEqual(suite['files'], ('tests/savestream/test_helper.py', 'tests/savestream/test_shim.py'))
         for path in suite['files'] + suite['paths'] + suite['shared_paths']:
             self.assertIn(name, self.selected([path]))
         self.assertNotIn(name, self.selected(['README.md']))

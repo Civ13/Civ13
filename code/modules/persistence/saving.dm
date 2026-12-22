@@ -45,6 +45,24 @@
 			sleep(0)
 		saving_slice_start = world.tick_usage
 
+// Called while the save waits for the disk. It counts as no progress, so the
+// watchdog can still stop a save whose disk never answers.
+/map_storage/proc/save_disk_wait()
+	var/datum/persistence_world_operation/operation = persistence_active_operation
+	if(operation && operation.abort_reason)
+		throw EXCEPTION("World save stopped by the stall watchdog: [operation.abort_reason]")
+
+// Copies one saved file. The copy runs on a thread when the stream save library
+// is there (code/_helpers/async_files.dm; fixtures compile without it), so a
+// level of 90 MB on a busy disk does not stop the world: Gaia never came back
+// from this copy on 2026-12-21.
+/map_storage/proc/copy_save_file(source, target)
+	var/background = text2path("/proc/async_file_copy")
+	if(background)
+		var/copied = call(background)(source, target, src, "save_disk_wait")
+		if(!isnull(copied)) return copied
+	return fcopy(source, target)
+
 // TRUE when no client is connected: the world has no one to keep responsive.
 /proc/persistence_save_unattended()
 	for(var/client/C)
@@ -119,7 +137,7 @@
 		for(var/name in flist("map_saves/"))
 			save_work_check()
 			if(name == "map.txt" || name == "round.json" || copytext(name, max(1, length(name)-3)) == ".sav")
-				if(!fcopy("map_saves/[name]", "[backup_dir][name]"))
+				if(!copy_save_file("map_saves/[name]", "[backup_dir][name]"))
 					throw EXCEPTION("Could not back up [name]; existing save retained")
 		if(!fcopy("map_saves/save_complete.txt", "[backup_dir]save_complete.txt"))
 			throw EXCEPTION("Could not mark completed backup; existing save retained")
