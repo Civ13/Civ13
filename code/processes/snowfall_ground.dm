@@ -10,6 +10,7 @@
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required || world.time < snowfall_ground_next)
 		return
 	snowfall_ground_next = world.time + SNOWFALL_GROUND_INTERVAL
+	snowfall_near_step()
 	if (!weather_anywhere())
 		snowfall_ground_melt_pass()
 		return

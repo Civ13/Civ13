@@ -42,7 +42,7 @@
 	var/covered = locate(/obj/covers) in F
 	. = standing_water_delay(F)
 	if (F.has_snow_cover() && !covered && !H.lizard)
-		. = pick(1.25, 1.75)
+		. = pick(1.25, 1.75) * F.snow_depth_factor()
 	else if (F.muddy && !H.lizard)
 		. = rand(2, 3)
 	if (istype(F, /turf/floor/trench/flooded))

@@ -110,7 +110,7 @@
 	var/ground = water_depth * footwear_terrain_mult(src, "wade")
 	if (F.has_snow_cover() && !covered && !lizard)
 		ground_label = "snow (snowshoes help; floors and roads stay clear)"
-		ground = 1.5 * footwear_terrain_mult(src, "snow")
+		ground = 1.5 * footwear_terrain_mult(src, "snow") * F.snow_depth_factor()
 	else if (F.muddy && !lizard && weather_look_at(F) != "")
 		ground_label = "mud (tamped earth, floors and roads never turn to mud)"
 		ground = 2.5 * footwear_terrain_mult(src, "mud")
