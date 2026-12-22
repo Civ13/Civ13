@@ -12,7 +12,7 @@ native catalog, without assuming a game mode or online state from a port:
 
 `ServerCatalog.Candidates` owns this finite configuration. No port ranges,
 third-party hosts, server-supplied endpoints, automatic port scans or public
-`--server-port` override are accepted. An unused candidate simply fails status.
+port overrides are accepted. An unused candidate simply fails status.
 Adding/changing ports requires a reviewed catalog update. This discovers which
 known endpoints answer; it cannot discover arbitrary hosts or unknown ports.
 
@@ -24,7 +24,7 @@ such as Rail Yard is not offered while the gate is down.
 There is no HTTP/HTTPS server-list request in discovery or joining. The earlier
 PR design's civ13.com well-known directory and companion Civilizationbot PR #20
 are unnecessary for this launcher path. Neither that backend nor the prepared
-operator package should be deployed for this revision. Existing HTTPS client,
+operator package should be deployed for this revision. Existing HTTPS
 launcher update and prerequisite downloads keep their normal trust checks.
 
 ## Status and availability
@@ -212,8 +212,7 @@ The successful result binds status, public literal and configured port together.
 Dispatch verifies catalog membership, original UTC and process-monotonic status
 age <=60 seconds when a recent proof is present, and the DNS literal lifetime <=15 seconds and the required verified BYOND client, then passes
 one argument `byond://<verified-IP>:<configured-port>` to DreamSeeker. No DNS lookup
-occurs in the client URL. Civ13.exe has no OpenDream path;
-this JSON status contract is BYOND-specific.
+occurs in the client URL. This JSON status contract is BYOND-specific.
 
 The conservative IPv4 exclusions follow the IANA special-purpose registries:
 https://www.iana.org/assignments/iana-ipv4-special-registry/iana-ipv4-special-registry.xhtml

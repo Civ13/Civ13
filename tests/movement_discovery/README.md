@@ -75,7 +75,7 @@ lists and surviving animal order compared; this is not native deletion evidence.
 In particular, mutation/reentry/yield while native movement iteration is active
 remains unverified. The source-only packet below prepares these comparisons;
 preparation does not close native acceptance. No compiler, daemon, client, port,
-credential, OpenDream, live Gaia or deployment action is part of this work.
+credential, live Gaia or deployment action is part of this work.
 
 Candidate-entry counts per movement pass, for each of the two original loop
 shapes, with identical callback/RNG output in the adapters:
