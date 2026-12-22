@@ -162,6 +162,36 @@ class Venue(unittest.TestCase):
                 ends += end is not None
         self.assertGreater(ends, 40)
 
+    def test_seats_face_a_table_or_the_room(self):
+        """Nobody sits looking at the wall in front of their knees: a couch or chair faces its table, or the deeper side of the room."""
+        steps = {"1": (0, 1), "2": (0, -1), "4": (1, 0), "8": (-1, 0)}
+        tables = set("TtnqyWH@CLO$PB&_")  # what a person sits at, "_" being the second tile of a wide desk
+        seats = 0
+        for level in self.levels:
+            facing = {at: re.search(r"dir = (\d)", thing).group(1) for at, things in level.things.items() for thing in things if "/bed/chair/" in thing and "dir" in thing}
+
+            def depth(x, y, dx, dy):
+                """-> tiles from here to the wall, that way."""
+                n = 0
+                while level.char.get((x + dx * (n + 1), y + dy * (n + 1)), "#") not in "#=+~":
+                    n += 1
+                return n
+
+            for (x, y), way in facing.items():
+                dx, dy = steps[way]
+                row = [(x, y)]
+                if "fancy_sofa" in " ".join(level.things[x, y]):  # a table before any part of a couch will do
+                    for side in (-1, 1):
+                        at = x + side
+                        while facing.get((at, y)) == way and "fancy_sofa" in " ".join(level.things[at, y]):
+                            row.append((at, y))
+                            at += side
+                before = [(X + dx, Y + dy) for X, Y in row]
+                at_table = any(level.char.get(at) in tables or "/table/" in " ".join(level.things.get(at, ())) for at in before)
+                self.assertTrue(at_table or depth(x, y, dx, dy) > depth(x, y, -dx, -dy), (level.title, x, y, way))
+                seats += 1
+        self.assertGreater(seats, 150)
+
     def test_both_pieces_of_a_flight_face_the_way_it_climbs(self):
         """The view draws the steps by the direction of the pieces, so the upper one has to match the lower one."""
         for (storey, x, y), way in build_map.FLIGHTS.items():

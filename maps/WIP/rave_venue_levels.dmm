@@ -55,9 +55,9 @@
 "aca" = (/obj/structure/table/wood,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/grass,/area/caribbean/no_mans_land)
 "acb" = (/obj/structure/bed/chair/wood{dir = 8},/turf/floor/grass,/area/caribbean/no_mans_land)
 "acc" = (/obj/covers/club_carpet/umber,/obj/structure/potted_plant,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"acd" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ace" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"acf" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"acd" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ace" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"acf" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "acg" = (/obj/covers/club_carpet/umber,/obj/structure/closet/crate/bin{name = "waste bin"},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "ach" = (/obj/structure/storage_container/rack/tool_rack,/turf/floor/plating/concrete,/area/caribbean/roofed)
 "aci" = (/obj/structure/component_workbench,/turf/floor/plating/concrete,/area/caribbean/roofed)
@@ -163,7 +163,7 @@
 "age" = (/obj/covers/club_carpet/plum,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/roofed)
 "agf" = (/obj/covers/club_carpet/plum,/obj/structure/closet/crate/bin{name = "waste bin"},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "agg" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"agh" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/steel/alt{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"agh" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/steel/alt{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "agi" = (/obj/covers/club_carpet/plum,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/roofed)
 "agj" = (/obj/covers/club_carpet/plum,/obj/structure/bed/chair/steel/alt{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "agk" = (/obj/structure/window/clean/reinforced/metal{dir = 5},/turf/floor/plating/concrete,/area/caribbean/roofed)
@@ -184,28 +184,28 @@
 "agz" = (/obj/structure/concert/amp_rack,/turf/floor/plating/concrete,/area/caribbean/roofed)
 "aha" = (/obj/covers/club_carpet/teal,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/turf/floor/plating/concrete,/area/caribbean/roofed)
 "ahb" = (/obj/covers/club_carpet/teal,/obj/structure/reagent_dispensers/fountain{name = "water cooler"},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahc" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/steel/alt{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahd" = (/obj/covers/club_carpet/teal,/obj/structure/table/modern/billiard,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahe" = (/obj/structure/table/wood,/obj/item/flashlight/lamp/littlelamp/desklamp,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahf" = (/obj/structure/table/wood,/obj/structure/modular_computer/desktop,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahg" = (/obj/covers/club_carpet/teal,/obj/structure/potted_plant,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahh" = (/obj/covers/club_carpet/teal,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahi" = (/obj/covers/club_carpet/teal,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahj" = (/obj/covers/club_carpet/teal,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahk" = (/obj/covers/club_carpet/teal,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahl" = (/obj/covers/club_carpet/teal,/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahc" = (/obj/covers/club_carpet/teal,/obj/structure/table/modern/billiard,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahd" = (/obj/structure/table/wood,/obj/item/flashlight/lamp/littlelamp/desklamp,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahe" = (/obj/structure/table/wood,/obj/structure/modular_computer/desktop,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahf" = (/obj/covers/club_carpet/teal,/obj/structure/potted_plant,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahg" = (/obj/covers/club_carpet/teal,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahh" = (/obj/covers/club_carpet/teal,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahi" = (/obj/covers/club_carpet/teal,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahj" = (/obj/covers/club_carpet/teal,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahk" = (/obj/covers/club_carpet/teal,/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahl" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "ahm" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 2},/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahn" = (/obj/structure/bed/chair/steel/alt{dir = 1},/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aho" = (/obj/structure/bed/chair/steel/alt{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahp" = (/obj/covers/club_carpet/teal,/obj/structure/bed/chair/steel/alt{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahq" = (/obj/covers/club_carpet/teal,/obj/structure/table/wood/poker,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahr" = (/obj/covers/club_carpet/umber,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahs" = (/obj/covers/club_carpet/teal,/obj/structure/storage_container/rack/clothes_rail,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aht" = (/obj/structure/table/rack/shelf,/obj/item/weapon/storage/box,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahu" = (/obj/covers/dance_floor,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahv" = (/obj/covers/dance_floor,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahw" = (/obj/covers/dance_floor,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ahx" = (/obj/covers/dance_floor,/obj/structure/bed/chair/steel/alt{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahn" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aho" = (/obj/structure/bed/chair/steel/alt{dir = 1},/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahp" = (/obj/structure/bed/chair/steel/alt{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahq" = (/obj/covers/club_carpet/teal,/obj/structure/bed/chair/steel/alt{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahr" = (/obj/covers/club_carpet/teal,/obj/structure/table/wood/poker,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahs" = (/obj/covers/club_carpet/umber,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aht" = (/obj/covers/club_carpet/teal,/obj/structure/storage_container/rack/clothes_rail,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahu" = (/obj/structure/table/rack/shelf,/obj/item/weapon/storage/box,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahv" = (/obj/covers/dance_floor,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahw" = (/obj/covers/dance_floor,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ahx" = (/obj/covers/dance_floor,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "ahy" = (/obj/covers/dance_floor,/obj/structure/railing/built/gallery_front{dir = 2},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.04; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "ahz" = (/obj/covers/dance_floor,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = 0; swing = 14; head_start = 0.7},/obj/structure/railing/built/gallery_front{dir = 2},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.04; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "aia" = (/obj/covers/dance_floor,/obj/structure/concert/light_desk,/obj/structure/railing/built/gallery_front{dir = 2},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.04; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
@@ -240,48 +240,48 @@
 "ajd" = (/obj/covers/club_carpet/navy,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/turf/floor/plating/concrete,/area/caribbean/roofed)
 "aje" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.21; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "ajf" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.21; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ajg" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ajh" = (/obj/covers/club_carpet/navy,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aji" = (/obj/covers/club_carpet/navy,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ajj" = (/obj/covers/club_carpet/plum,/obj/structure/table/rack/shelf/store,/obj/item/weapon/reagent_containers/food/drinks/bottle/whiskey,/obj/item/weapon/reagent_containers/food/drinks/bottle/gin,/obj/item/weapon/reagent_containers/food/drinks/bottle/rum,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ajk" = (/obj/covers/club_carpet/plum,/obj/structure/table/rack/shelf/store,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/obj/item/weapon/reagent_containers/food/drinks/bottle/vodka,/obj/item/weapon/reagent_containers/food/drinks/bottle/cognac,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ajl" = (/obj/covers/club_carpet/plum,/obj/structure/chemical_dispenser/alcohol,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ajm" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.22; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ajn" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.22; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ajo" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.24; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ajp" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.125; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 194; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ajq" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/laser{on = 1; head_start = 0.25; rest_angle = 194; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ajr" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.5; colours = list("#C64B9A", "#4A62E0"); rest_angle = 190; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ajs" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ajt" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.875; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 187; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"aju" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.25; colours = list("#C64B9A", "#4A62E0"); rest_angle = 184; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ajv" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/laser{on = 1; head_start = 0.25; rest_angle = 180; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ajw" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/laser{on = 1; head_start = 0.75; rest_angle = 178; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ajx" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.625; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 176; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ajy" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.0; colours = list("#C64B9A", "#4A62E0"); rest_angle = 173; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ajz" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.375; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 170; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"aka" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/laser{on = 1; head_start = 0.75; rest_angle = 164; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"akb" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.75; colours = list("#C64B9A", "#4A62E0"); rest_angle = 166; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"akc" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.24; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"akd" = (/obj/covers/catwalk/dark,/obj/structure/railing/built/steel_pipe{dir = 1},/obj/structure/railing/built/steel_pipe{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ake" = (/obj/covers/catwalk/dark,/obj/structure/railing/built/steel_pipe{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"akf" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.28; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"akg" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.875; colours = list("#C64B9A", "#4A62E0"); rest_angle = -14; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
-"akh" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"aki" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.25; colours = list("#7A5CFF", "#22A6C8"); rest_angle = -10; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
-"akj" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/strobe{on = 1; pixel_y = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"akk" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.625; colours = list("#C64B9A", "#4A62E0"); rest_angle = -7; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
-"akl" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.0; colours = list("#7A5CFF", "#22A6C8"); rest_angle = -4; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
-"akm" = (/obj/covers/dance_floor,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.28; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"akn" = (/obj/covers/dance_floor,/obj/structure/concert/sound_desk,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ako" = (/obj/covers/dance_floor,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.28; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"akp" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.375; colours = list("#C64B9A", "#4A62E0"); rest_angle = 4; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
-"akq" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.75; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 7; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
-"akr" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.125; colours = list("#C64B9A", "#4A62E0"); rest_angle = 10; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
-"aks" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.5; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 14; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
-"akt" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.28; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aku" = (/obj/covers/club_carpet/umber,/obj/structure/potted_plant,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.3; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"akv" = (/obj/covers/dance_floor,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.3; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ajg" = (/obj/covers/club_carpet/navy,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ajh" = (/obj/covers/club_carpet/navy,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aji" = (/obj/covers/club_carpet/plum,/obj/structure/table/rack/shelf/store,/obj/item/weapon/reagent_containers/food/drinks/bottle/whiskey,/obj/item/weapon/reagent_containers/food/drinks/bottle/gin,/obj/item/weapon/reagent_containers/food/drinks/bottle/rum,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ajj" = (/obj/covers/club_carpet/plum,/obj/structure/table/rack/shelf/store,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/obj/item/weapon/reagent_containers/food/drinks/bottle/vodka,/obj/item/weapon/reagent_containers/food/drinks/bottle/cognac,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ajk" = (/obj/covers/club_carpet/plum,/obj/structure/chemical_dispenser/alcohol,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ajl" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.22; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ajm" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.22; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ajn" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.24; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ajo" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.125; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 194; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ajp" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/laser{on = 1; head_start = 0.25; rest_angle = 194; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ajq" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.5; colours = list("#C64B9A", "#4A62E0"); rest_angle = 190; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ajr" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ajs" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.875; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 187; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ajt" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.25; colours = list("#C64B9A", "#4A62E0"); rest_angle = 184; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"aju" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/laser{on = 1; head_start = 0.25; rest_angle = 180; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ajv" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/laser{on = 1; head_start = 0.75; rest_angle = 178; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ajw" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.625; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 176; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ajx" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.0; colours = list("#C64B9A", "#4A62E0"); rest_angle = 173; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ajy" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.375; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 170; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ajz" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/laser{on = 1; head_start = 0.75; rest_angle = 164; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"aka" = (/obj/structure/concert/truss{dir = 2; pixel_y = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.75; colours = list("#C64B9A", "#4A62E0"); rest_angle = 166; pixel_y = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"akb" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.24; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"akc" = (/obj/covers/catwalk/dark,/obj/structure/railing/built/steel_pipe{dir = 1},/obj/structure/railing/built/steel_pipe{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"akd" = (/obj/covers/catwalk/dark,/obj/structure/railing/built/steel_pipe{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ake" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.28; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"akf" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.875; colours = list("#C64B9A", "#4A62E0"); rest_angle = -14; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
+"akg" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"akh" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.25; colours = list("#7A5CFF", "#22A6C8"); rest_angle = -10; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
+"aki" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/strobe{on = 1; pixel_y = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"akj" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.625; colours = list("#C64B9A", "#4A62E0"); rest_angle = -7; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
+"akk" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.0; colours = list("#7A5CFF", "#22A6C8"); rest_angle = -4; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
+"akl" = (/obj/covers/dance_floor,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.28; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"akm" = (/obj/covers/dance_floor,/obj/structure/concert/sound_desk,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"akn" = (/obj/covers/dance_floor,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.28; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ako" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.375; colours = list("#C64B9A", "#4A62E0"); rest_angle = 4; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
+"akp" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.75; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 7; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
+"akq" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.125; colours = list("#C64B9A", "#4A62E0"); rest_angle = 10; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
+"akr" = (/obj/structure/concert/truss{dir = 1; pixel_y = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.5; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 14; pixel_y = 12; beam_length = 0.45},/turf/floor/broken_floor,/area/caribbean/roofed)
+"aks" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.28; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"akt" = (/obj/covers/club_carpet/umber,/obj/structure/potted_plant,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.3; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aku" = (/obj/covers/dance_floor,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.3; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"akv" = (/obj/covers/dance_floor,/obj/structure/bed/chair/steel/alt{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "akw" = (/obj/covers/dance_floor,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.3; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "akx" = (/obj/covers/club_carpet/umber,/obj/structure/potted_plant,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.3; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "aky" = (/obj/covers/club_carpet/navy,/obj/structure/vending/sales/drinks{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
@@ -295,122 +295,124 @@
 "alg" = (/obj/covers/club_carpet/umber,/obj/structure/props/slot_machine{name = "arcade cabinet"},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "alh" = (/obj/covers/club_carpet/umber,/obj/structure/props/slot_machine{name = "arcade cabinet"},/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
 "ali" = (/obj/covers/club_carpet/umber,/obj/structure/table/modern/billiard,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alj" = (/obj/covers/club_carpet/wine,/obj/structure/concert/tower,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alk" = (/obj/covers/club_carpet/wine,/obj/structure/concert/sub,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"all" = (/obj/covers/club_carpet/wine,/obj/structure/postwar_appliance/guitar_amp,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alm" = (/obj/covers/club_carpet/wine,/obj/structure/concert/drum_kit,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aln" = (/obj/covers/club_carpet/wine,/obj/structure/piano,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alo" = (/obj/covers/club_carpet/wine,/obj/structure/bed/chair/steel/alt{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alp" = (/obj/covers/club_carpet/wine,/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alq" = (/obj/covers/club_carpet/wine,/obj/structure/concert/mic_stand,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alr" = (/obj/covers/club_carpet/wine,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"als" = (/obj/structure/multiz/ladder/ww2/stairsup{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alt" = (/obj/structure/postwar_appliance/guitar_amp,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alu" = (/obj/structure/closet,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alv" = (/obj/covers/catwalk/dark,/obj/structure/railing/built/steel_pipe{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alw" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = -68; swing = 14; head_start = 0.2},/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.46; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"alx" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"aly" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.375; colours = list("#7A5CFF", "#22A6C8"); rest_angle = -17; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"alz" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.75; colours = list("#C64B9A", "#4A62E0"); rest_angle = -14; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ama" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/laser{on = 1; head_start = 0.25; rest_angle = -12; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amb" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.125; colours = list("#7A5CFF", "#22A6C8"); rest_angle = -9; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amc" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.5; colours = list("#C64B9A", "#4A62E0"); rest_angle = -6; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amd" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/strobe{on = 1; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ame" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.875; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 6; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amf" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.25; colours = list("#C64B9A", "#4A62E0"); rest_angle = 9; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amg" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/laser{on = 1; head_start = 0.75; rest_angle = 14; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amh" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.625; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 14; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ami" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.0; colours = list("#C64B9A", "#4A62E0"); rest_angle = 17; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amj" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = 68; swing = 14; head_start = 0.7},/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.46; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"amk" = (/obj/covers/club_carpet/umber,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aml" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.48; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"amm" = (/obj/structure/concert/truss{dir = 8; pixel_x = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amn" = (/obj/structure/concert/truss{dir = 4; pixel_x = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amo" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.48; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"amp" = (/obj/covers/club_carpet/umber,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"amq" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.49; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"amr" = (/obj/structure/concert/truss{dir = 8; pixel_x = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.625; colours = list("#E0934A", "#C64B9A"); rest_angle = -75; pixel_x = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ams" = (/obj/structure/concert/line_array{pixel_y = 16},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amt" = (/obj/structure/concert/truss{dir = 4; pixel_x = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.5; colours = list("#E0934A", "#C64B9A"); rest_angle = 75; pixel_x = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amu" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.49; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"amv" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.51; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"amw" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.51; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"amx" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.53; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"amy" = (/obj/structure/concert/truss{dir = 8; pixel_x = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.25; colours = list("#E0934A", "#C64B9A"); rest_angle = -75; pixel_x = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"amz" = (/obj/structure/concert/truss{dir = 4; pixel_x = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.125; colours = list("#E0934A", "#C64B9A"); rest_angle = 75; pixel_x = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ana" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.53; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anb" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.55; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anc" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.55; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"and" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = -68; swing = 14; head_start = 0.4},/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.57; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ane" = (/obj/structure/concert/truss{dir = 8; pixel_x = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.875; colours = list("#E0934A", "#C64B9A"); rest_angle = -75; pixel_x = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"anf" = (/obj/structure/concert/truss{dir = 4; pixel_x = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.75; colours = list("#E0934A", "#C64B9A"); rest_angle = 75; pixel_x = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ang" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = 68; swing = 14; head_start = 0.9},/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.57; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anh" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.59; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ani" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.59; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anj" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.61; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ank" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.61; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anl" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.62; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anm" = (/obj/structure/concert/truss{dir = 8; pixel_x = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.5; colours = list("#E0934A", "#C64B9A"); rest_angle = -75; pixel_x = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ann" = (/obj/structure/concert/mirror_ball{pixel_x = 16},/turf/floor/broken_floor,/area/caribbean/roofed)
-"ano" = (/obj/structure/concert/truss{dir = 4; pixel_x = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.375; colours = list("#E0934A", "#C64B9A"); rest_angle = 75; pixel_x = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
-"anp" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.62; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anq" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.64; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anr" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.64; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ans" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = -68; swing = 14; head_start = 0.9},/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.66; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"ant" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = 68; swing = 14; head_start = 0.4},/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.66; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anu" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.68; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anv" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.68; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anw" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.7; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anx" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.7; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"any" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"anz" = (/obj/covers/club_carpet,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aoa" = (/obj/covers/club_carpet,/obj/structure/props/slot_machine{name = "arcade cabinet"},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aob" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aoc" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aod" = (/obj/covers/club_carpet,/obj/structure/potted_plant,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aoe" = (/obj/covers/club_carpet,/obj/structure/bed/chair/steel/alt{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aof" = (/obj/covers/club_carpet,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aog" = (/obj/covers/club_carpet,/obj/structure/bed/chair/steel/alt{dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aoh" = (/obj/covers/club_carpet,/obj/structure/table/modern/billiard,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aoi" = (/obj/covers/club_carpet,/obj/structure/table/wood/poker,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aoj" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aok" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aol" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aom" = (/obj/covers/club_carpet,/obj/structure/bed/chair/steel/alt{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aon" = (/obj/covers/club_carpet/umber,/obj/structure/table/rack/shelf/store,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/obj/item/weapon/reagent_containers/food/drinks/bottle/vodka,/obj/item/weapon/reagent_containers/food/drinks/bottle/cognac,/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aoo" = (/obj/covers/club_carpet,/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aop" = (/obj/covers/club_carpet,/obj/structure/potted_plant,/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aoq" = (/obj/covers/club_carpet/umber,/obj/structure/multiz/ladder/ww2/stairsup{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
-"aor" = (/obj/structure/railing/built/steel_pipe{dir = 1},/obj/structure/railing/built/steel_pipe{dir = 8},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"aos" = (/obj/structure/railing/built/steel_pipe{dir = 1},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"aot" = (/obj/structure/railing/built/steel_pipe{dir = 1},/obj/structure/railing/built/steel_pipe{dir = 4},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"aou" = (/obj/structure/railing/built/steel_pipe{dir = 8},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"aov" = (/obj/structure/hvac_unit/air_handler,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"aow" = (/obj/structure/fluid_tank/plain{name = "water tank"},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"aox" = (/obj/structure/data_dish,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"aoy" = (/obj/structure/railing/built/steel_pipe{dir = 4},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"aoz" = (/obj/structure/component_workbench,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apa" = (/obj/structure/bed/chair/steel/alt,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apb" = (/obj/structure/multiz/ladder/ww2/stairsdown{dir = 4},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apc" = (/obj/structure/railing/built/steel_pipe{dir = 2},/obj/structure/railing/built/steel_pipe{dir = 8},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apd" = (/obj/structure/railing/built/steel_pipe{dir = 2},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"ape" = (/obj/structure/railing/built/steel_pipe{dir = 2},/obj/structure/railing/built/steel_pipe{dir = 4},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apf" = (/obj/covers/club_carpet/umber,/obj/structure/potted_plant,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apg" = (/obj/covers/club_carpet/umber,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"aph" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 2},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"api" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 2},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apj" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 2},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apk" = (/obj/covers/club_carpet/umber,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apl" = (/obj/covers/club_carpet/umber,/obj/structure/table/rack/shelf/store,/obj/item/weapon/reagent_containers/food/drinks/bottle/whiskey,/obj/item/weapon/reagent_containers/food/drinks/bottle/gin,/obj/item/weapon/reagent_containers/food/drinks/bottle/rum,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apm" = (/obj/covers/club_carpet/umber,/obj/structure/chemical_dispenser/alcohol,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apn" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apo" = (/obj/covers/club_carpet/umber,/obj/structure/table/rack/shelf/store,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/obj/item/weapon/reagent_containers/food/drinks/bottle/vodka,/obj/item/weapon/reagent_containers/food/drinks/bottle/cognac,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"app" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apq" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apr" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 1},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"aps" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apt" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 1},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
-"apu" = (/obj/covers/club_carpet/umber,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 4},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"alj" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/steel/alt{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alk" = (/obj/covers/club_carpet/wine,/obj/structure/concert/tower,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"all" = (/obj/covers/club_carpet/wine,/obj/structure/concert/sub,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alm" = (/obj/covers/club_carpet/wine,/obj/structure/postwar_appliance/guitar_amp,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aln" = (/obj/covers/club_carpet/wine,/obj/structure/concert/drum_kit,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alo" = (/obj/covers/club_carpet/wine,/obj/structure/piano,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alp" = (/obj/covers/club_carpet/wine,/obj/structure/bed/chair/steel/alt{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alq" = (/obj/covers/club_carpet/wine,/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alr" = (/obj/covers/club_carpet/wine,/obj/structure/concert/mic_stand,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"als" = (/obj/covers/club_carpet/wine,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alt" = (/obj/structure/multiz/ladder/ww2/stairsup{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alu" = (/obj/structure/postwar_appliance/guitar_amp,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alv" = (/obj/structure/closet,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alw" = (/obj/covers/catwalk/dark,/obj/structure/railing/built/steel_pipe{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"alx" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = -68; swing = 14; head_start = 0.2},/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.46; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aly" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"alz" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.375; colours = list("#7A5CFF", "#22A6C8"); rest_angle = -17; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ama" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.75; colours = list("#C64B9A", "#4A62E0"); rest_angle = -14; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amb" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/laser{on = 1; head_start = 0.25; rest_angle = -12; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amc" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.125; colours = list("#7A5CFF", "#22A6C8"); rest_angle = -9; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amd" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.5; colours = list("#C64B9A", "#4A62E0"); rest_angle = -6; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ame" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/strobe{on = 1; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amf" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.875; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 6; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amg" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.25; colours = list("#C64B9A", "#4A62E0"); rest_angle = 9; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amh" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/laser{on = 1; head_start = 0.75; rest_angle = 14; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ami" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.625; colours = list("#7A5CFF", "#22A6C8"); rest_angle = 14; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amj" = (/obj/structure/concert/truss{dir = 1; pixel_y = 14},/obj/structure/concert/light/mover{on = 1; head_start = 0.0; colours = list("#C64B9A", "#4A62E0"); rest_angle = 17; pixel_y = 14},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amk" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = 68; swing = 14; head_start = 0.7},/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.46; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aml" = (/obj/covers/club_carpet/umber,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"amm" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.48; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"amn" = (/obj/structure/concert/truss{dir = 8; pixel_x = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amo" = (/obj/structure/concert/truss{dir = 4; pixel_x = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amp" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.48; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"amq" = (/obj/covers/club_carpet/umber,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"amr" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.49; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ams" = (/obj/structure/concert/truss{dir = 8; pixel_x = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.625; colours = list("#E0934A", "#C64B9A"); rest_angle = -75; pixel_x = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amt" = (/obj/structure/concert/line_array{pixel_y = 16},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amu" = (/obj/structure/concert/truss{dir = 4; pixel_x = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.5; colours = list("#E0934A", "#C64B9A"); rest_angle = 75; pixel_x = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"amv" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.49; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"amw" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.51; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"amx" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.51; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"amy" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.53; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"amz" = (/obj/structure/concert/truss{dir = 8; pixel_x = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.25; colours = list("#E0934A", "#C64B9A"); rest_angle = -75; pixel_x = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ana" = (/obj/structure/concert/truss{dir = 4; pixel_x = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.125; colours = list("#E0934A", "#C64B9A"); rest_angle = 75; pixel_x = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"anb" = (/obj/covers/club_carpet/umber,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.53; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anc" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.55; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"and" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.55; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ane" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = -68; swing = 14; head_start = 0.4},/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.57; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anf" = (/obj/structure/concert/truss{dir = 8; pixel_x = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.875; colours = list("#E0934A", "#C64B9A"); rest_angle = -75; pixel_x = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ang" = (/obj/structure/concert/truss{dir = 4; pixel_x = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.75; colours = list("#E0934A", "#C64B9A"); rest_angle = 75; pixel_x = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"anh" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = 68; swing = 14; head_start = 0.9},/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.57; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ani" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.59; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anj" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.59; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ank" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.61; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anl" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.61; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anm" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.62; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ann" = (/obj/structure/concert/truss{dir = 8; pixel_x = -12},/obj/structure/concert/light/mover{on = 1; head_start = 0.5; colours = list("#E0934A", "#C64B9A"); rest_angle = -75; pixel_x = -12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"ano" = (/obj/structure/concert/mirror_ball{pixel_x = 16},/turf/floor/broken_floor,/area/caribbean/roofed)
+"anp" = (/obj/structure/concert/truss{dir = 4; pixel_x = 12},/obj/structure/concert/light/mover{on = 1; head_start = 0.375; colours = list("#E0934A", "#C64B9A"); rest_angle = 75; pixel_x = 12},/turf/floor/broken_floor,/area/caribbean/roofed)
+"anq" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.62; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anr" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.64; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ans" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.64; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"ant" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = -68; swing = 14; head_start = 0.9},/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.66; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anu" = (/obj/covers/club_carpet/umber,/obj/structure/concert/light/follow_spot{on = 1; rest_angle = 68; swing = 14; head_start = 0.4},/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.66; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anv" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.68; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anw" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.68; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anx" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 4},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.7; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"any" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/obj/structure/railing/built/gallery_front{dir = 8},/obj/structure/concert/light/panel/strip{on = 1; head_start = 0.7; colours = list("#7A5CFF", "#C64B9A", "#22A6C8"); dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"anz" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aoa" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aob" = (/obj/covers/club_carpet,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aoc" = (/obj/covers/club_carpet,/obj/structure/props/slot_machine{name = "arcade cabinet"},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aod" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aoe" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aof" = (/obj/covers/club_carpet,/obj/structure/potted_plant,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aog" = (/obj/covers/club_carpet,/obj/structure/bed/chair/steel/alt{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aoh" = (/obj/covers/club_carpet,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aoi" = (/obj/covers/club_carpet,/obj/structure/bed/chair/steel/alt{dir = 8},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aoj" = (/obj/covers/club_carpet,/obj/structure/table/modern/billiard,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aok" = (/obj/covers/club_carpet,/obj/structure/table/wood/poker,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aol" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aom" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aon" = (/obj/covers/club_carpet,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aoo" = (/obj/covers/club_carpet,/obj/structure/bed/chair/steel/alt{dir = 2},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aop" = (/obj/covers/club_carpet/umber,/obj/structure/table/rack/shelf/store,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/obj/item/weapon/reagent_containers/food/drinks/bottle/vodka,/obj/item/weapon/reagent_containers/food/drinks/bottle/cognac,/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aoq" = (/obj/covers/club_carpet,/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aor" = (/obj/covers/club_carpet,/obj/structure/potted_plant,/obj/structure/concert/light/house{on = 1},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aos" = (/obj/covers/club_carpet/umber,/obj/structure/multiz/ladder/ww2/stairsup{dir = 4},/turf/floor/plating/concrete,/area/caribbean/roofed)
+"aot" = (/obj/structure/railing/built/steel_pipe{dir = 1},/obj/structure/railing/built/steel_pipe{dir = 8},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"aou" = (/obj/structure/railing/built/steel_pipe{dir = 1},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"aov" = (/obj/structure/railing/built/steel_pipe{dir = 1},/obj/structure/railing/built/steel_pipe{dir = 4},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"aow" = (/obj/structure/railing/built/steel_pipe{dir = 8},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"aox" = (/obj/structure/hvac_unit/air_handler,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"aoy" = (/obj/structure/fluid_tank/plain{name = "water tank"},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"aoz" = (/obj/structure/data_dish,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apa" = (/obj/structure/railing/built/steel_pipe{dir = 4},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apb" = (/obj/structure/component_workbench,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apc" = (/obj/structure/bed/chair/steel/alt,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apd" = (/obj/structure/multiz/ladder/ww2/stairsdown{dir = 4},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"ape" = (/obj/structure/railing/built/steel_pipe{dir = 2},/obj/structure/railing/built/steel_pipe{dir = 8},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apf" = (/obj/structure/railing/built/steel_pipe{dir = 2},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apg" = (/obj/structure/railing/built/steel_pipe{dir = 2},/obj/structure/railing/built/steel_pipe{dir = 4},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"aph" = (/obj/covers/club_carpet/umber,/obj/structure/potted_plant,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"api" = (/obj/covers/club_carpet/umber,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apj" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 2},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apk" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 2},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apl" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 2},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apm" = (/obj/covers/club_carpet/umber,/obj/structure/table/glass,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apn" = (/obj/covers/club_carpet/umber,/obj/structure/table/rack/shelf/store,/obj/item/weapon/reagent_containers/food/drinks/bottle/whiskey,/obj/item/weapon/reagent_containers/food/drinks/bottle/gin,/obj/item/weapon/reagent_containers/food/drinks/bottle/rum,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apo" = (/obj/covers/club_carpet/umber,/obj/structure/chemical_dispenser/alcohol,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"app" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apq" = (/obj/covers/club_carpet/umber,/obj/structure/table/rack/shelf/store,/obj/item/weapon/reagent_containers/food/drinks/bottle/wine,/obj/item/weapon/reagent_containers/food/drinks/bottle/vodka,/obj/item/weapon/reagent_containers/food/drinks/bottle/cognac,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apr" = (/obj/covers/club_carpet/umber,/obj/item/weapon/barstool/black,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"aps" = (/obj/covers/club_carpet/umber,/obj/structure/table/marble,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug,/obj/item/weapon/reagent_containers/food/drinks/drinkingglass,/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apt" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/l{dir = 1},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apu" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa{dir = 1},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apv" = (/obj/covers/club_carpet/umber,/obj/structure/bed/chair/comfy/fancy_sofa/r{dir = 1},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
+"apw" = (/obj/covers/club_carpet/umber,/obj/structure/multiz/ladder/ww2/stairsdown{dir = 4},/turf/floor/plating/concrete,/area/caribbean/no_mans_land)
 
 (1,1,1) = {"
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaab
@@ -460,35 +462,35 @@ agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpag
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaacaadaacaacaacaadaacaacaacaadaacaacaacaadaacaacaacaadaacaacaacaacaacaacaacaadaacaacaacaacaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacagqagragragsagtaguagvagwaaiagxagxagxaaoagyagyagyaaoagxagxagxaaiagzagzagzagzaaragzagzagzagzaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacagtahaahaagtagtagtagtahbaaiabcahcabdaaoaaoaaoaaoaaoabcahcabdaaiaaraaraaraaraaraaraaraaraaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacagtagtagtagtagtagtahdagtaaiaccaaoaaoaaoaaoaaoaaoaaoaaoaaoaaoabfaaraaraciaciaaraheahfaaraaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahgahhahiahjahkagtahlagtaaiaaoaamaamabqaamaaoaaoacdahmacfaaoaaiaaraarahnahoaarahoahnaaraaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtagtagtagtagtagtahpahqagtabfaaoaghaaoaaoaghaaoaaoabcahrabdaaoaaiaaraaraaraaraaraaraaraaraarabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahgagtagtahsahsagtagtahgaaiaccaaoagyagyaaoaaoaaoaaoaaoaaoaccaaiahtahtaaraaraarachaarackaaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacagtahaahaagtagtagtagtahbaaiaghaghaghaaoaaoaaoaaoaaoaghaghaghaaiaaraaraaraaraaraaraaraaraaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacagtagtagtagtagtagtahcagtaaiaccaaoaaoaaoaaoaaoaaoaaoaaoaaoaaoabfaaraaraciaciaarahdaheaaraaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahfahgahhahiahjagtahkagtaaiaaoaamaamabqaamaaoaaoahlahmahnaaoaaiaaraarahoahpaarahpahoaaraaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtagtagtagtagtagtahqahragtabfaaoaghaaoaaoaghaaoaaoabcahsabdaaoaaiaaraaraaraaraaraaraaraaraarabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahfagtagtahtahtagtagtahfaaiaccaaoagyagyaaoaaoaaoaaoaaoaaoaccaaiahuahuaaraaraarachaarackaaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaiaclaaiaaiacmabfaaiaaiaaiaclacmaaiaaiaclabfaaiacmaclaaiaaiaaiaclacmaaiaaiabfaaiaaiacmaclaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacacnacoacoacoacoacoacnacoacoafjahuahuafkacoacoacoaffafgafgafhacoacqacoacnacoacoacoacoacnacoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacacoahvacoacoacoacoacoacoacoacoacoacoacoacpacpacoacoacoacoacoacoacoacoacoacoacoacoacoahwacoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahxafiacoacoacoacoahyahyahzahyahyahyahyaiaahyahyahyahyahyaibahyahyahyahyacoacoacoacoafiahxaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtafsaftafuafrahraicaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaieaaoaifaayaayaigabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacacnacoacoacoacoacoacnacoacoafjahvahvafkacoacoacoaffafgafgafhacoacqacoacnacoacoacoacoacnacoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacacoahwacoacoacoacoacoacoacoacoacoacoacoacpacpacoacoacoacoacoacoacoacoacoacoacoacoacoahxacoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafjafiacoacoacoacoahyahyahzahyahyahyahyaiaahyahyahyahyahyaibahyahyahyahyacoacoacoacoafiafkaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtafsaftafuafrahsaicaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaieaaoaifaayaayaigabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafraihafrafraghaiiaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaijaaoaayaayaikaayaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacagiagiagiafraaoailaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaimaaoaayaayaayabbaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacainaioaipafraaoaiqaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidairaaoaisaisaayaitaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafqafrafrafraccaiuaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaivaaoaayaayaayabbaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafsaftaftafuaaoaiwaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaixaaoaayaayaayaayaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtafraiyaiyafraaoaizaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidajaacdabmabmaboaayabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtafraiyaiyafraaoaizaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidajaahlabmabmaboaayabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacainaioaioaipaaoajbaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidajcaaoajdajdaayabkaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafqafrafrafradzajeaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidajfajgajhajhajiaayaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacajjajkajjajlaaoajmaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidajnaaoaayaayaayaayaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafrafrafrageaaoajoajpajqajrajsajtajsajuajsajvajwajsajxajsajyajsajzakaakbakcaaoabbaitabbaayaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafrageageageaaoaaoakdakdakdakdakdakdakdakeakeakeakeakdakdakdakdakdakdakdaaoaaoabbabbabbaayaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtafrafqafrafraaoakfakgakhakiakjakkakjaklakmaknacoakoakpakjakqakjakrakhaksaktaaoaayaayaayaayabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafsaftafuafrahrakuaidaidaidaidaidaidaidakvahxacoakwaidaidaidaidaidaidaidakxaaoaayakyakzakyaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafqafrafrafradzajeaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidajfacdajgajgajhaayaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacajiajjajiajkaaoajlaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidajmaaoaayaayaayaayaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafrafrafrageaaoajnajoajpajqajrajsajrajtajrajuajvajrajwajrajxajrajyajzakaakbaaoabbaitabbaayaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacafrageageageaaoaaoakcakcakcakcakcakcakcakdakdakdakdakcakcakcakcakcakcakcaaoaaoabbabbabbaayaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtafrafqafrafraaoakeakfakgakhakiakjakiakkaklakmacoaknakoakiakpakiakqakgakraksaaoaayaayaayaayabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacainaioaipafrahsaktaidaidaidaidaidaidaidakuakvacoakwaidaidaidaidaidaidaidakxaaoaayakyakzakyaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaiaclaaiabfaaiaclaaiaaiagkalaagkagkagkagkalaagkagkagkagkalaagkagkaaiaaiaaiaclabfaaiaaiaclaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahraccaaoaaoaaoagtagtagqagragragsagtagtagqagragragsagtagtagqagragragsagtaaoaaoaaoaaoaccahraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahsaccaaoaaoaaoagtagtagqagragragsagtagtagqagragragsagtagtagqagragragsagtaaoaaoaaoaaoaccahsaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacalbaaoaaoaaoaaoagtagtagtalcalcagtagtagtagtalcalcagtagtagtagtalcalcagtagtaaoaaoaajaakaajaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaldaaoaggaggaaoagtahhahiahiahkagtagtahhahiahiahkagtagtahhahiahiahkagtagtaccaaoaaoaaoaghaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaldaaoaggaggaaoagtahgahhahhahjagtagtahgahhahhahjagtagtahgahhahhahjagtagtaccaaoaaoaaoabdaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtalbaaoaaoaleadfaaoabraaoaaoaaoaccaaoabraaoaaoaaoaccabraaoaaoaaoaaoalfabraaoalgalgalhaaoaccabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacalbaaoaaoaggadfaaoalialiaaoaaoadzaaoaaoalialiaaoaaoadzaaoaaoalialiaaoaaoaghaaoaaoaaoaaoaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacalbaaoaaoaggadfaaoalialiaaoaaoadzaaoaaoalialiaaoaaoadzaaoaaoalialiaaoaljaaoaaoaaoaaoaaoaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaggaggaggaggaaoaaoadfaaoaaoaaoadfaaoacdaceaceaceaceacfaaoadfaaoaaoabcabeabdaaoaccaaoagyagyaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaacagkagkaacaglaacaacagkagkagkagkaacaacagkagkagkagkaacaacagkagkagkagkaacaglaacaacagkagkaglaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
@@ -502,37 +504,37 @@ agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpag
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaacaadaacaacaacaadaacaacaacaadaacaacaacaadaacaacaacaadaacaacaacaadaacaacaacaadaacaacaacaadaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaljalkaefallaefallalkaljaaiahtahtahtahtahtaarahtahtahtahtahtaaiahtahtahtaarachachaaraciaciaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaefaefaefaefalmaefaefaefaaiaaraaraaraaraaraaraaraaraaraaraaraaiaaraaraaraaraaraaraaraaraaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacalnaloaefaefaefaefafmaefaaiahtahtaaraaraasaasaataarahtahtaarabfaaraaraciaciaciaaraaraaracjaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaefaefaefalpalqaefalpaefaaiahtahtaarabsaasaasabaaarabsaaqaaqaaiaaraarahnahoahoaarabsaaraaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtaefaduadwaefaefalraefaefabfaaraaraaraaraaraaraaraaraaraaraaraaiaaraaraaraaraaraaraaralsaarabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaeuaefaloaloaloaefaefaeuaaiacjaaraaraltaltaltaaraaraaraaracjaaiahtahtaaraaraaralualuaarackaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacalkallaefalmaefalmallalkaaiahuahuahuahuahuaarahuahuahuahuahuaaiahuahuahuaarachachaaraciaciaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaefaefaefaefalnaefaefaefaaiaaraaraaraaraaraaraaraaraaraaraaraaiaaraaraaraaraaraaraaraaraaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaloaefaefaefaefaefafmaefaaiahuahuaaraaraasaasaataarahuahuaarabfaaraaraciaciaciaaraaraaracjaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacalpaefaefalqalraefalqaefaaiahuahuaarabsaasaasabaaarabsaaqaaqaaiaaraarahoahpahpaarabsaaraaraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtaefaenaepaefaefalsaefaefabfaaraaraaraaraaraaraaraaraaraaraaraaiaaraaraaraaraaraaraaraltaarabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaeuaefalpalpalpaefaefaeuaaiacjaaraaralualualuaaraaraaraaracjaaiahuahuaaraaraaralvalvaarackaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaiaclaaiaaiacmabfaaiaaiaaiaclacmaaiaaiaclabfaaiacmaclaaiaaiaaiaclacmaaiaaiabfaaiaaiacmaclaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacacnacoacoacoacoacoacnacoacoaffafgafgafhacoacoacoacoacoafjafiafkacoacoacnacoacoacoacoacnacoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoacoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaccaaoaaoalvalvalvalvalvalvalvalvalvalvalvalvalvalvalvalvalvalvalvalvalvalvalvalvaaoaaoaccaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtahraaoalwalxalyalxalzalxamaambalxamcalxamdalxalxamdalxamealxamfamgalxamhalxamialxamjaaoahrabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaoamkamlammaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamnamoampaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahcaaoamqamraidamsaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamsaidamtamuaaoahcaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahraaoamvammaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamnamwaaoahraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaghaaoamxamyaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamzanaaaoaghaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaoaaoanbammaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamnancaaoaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtalfaaoandaneaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidanfangaaoalgabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaoaaoanhammaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamnaniaaoaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahraaoanjammaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamnankaaoahraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaghaaoanlanmaidaidaidaidaidaidaidaidaidaidannaidaidaidaidaidaidaidaidaidaidaidanoanpaaoaghaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaccaaoanqammaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamnanraaoaccaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacagyaaoansaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidantaaoaajaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtaghaaoanuaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidanvaaoaghabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahraaoanwaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidanxaaoahraacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaccaaoaaoalwalwalwalwalwalwalwalwalwalwalwalwalwalwalwalwalwalwalwalwalwalwalwalwaaoaaoaccaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtahsaaoalxalyalzalyamaalyambamcalyamdalyamealyalyamealyamfalyamgamhalyamialyamjalyamkaaoahsabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaoamlammamnaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamoampamqaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaljaaoamramsaidamtaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamtaidamuamvaaoaljaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahsaaoamwamnaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamoamxaaoahsaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaghaaoamyamzaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidanaanbaaoaghaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaoaaoancamnaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamoandaaoaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtalfaaoaneanfaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidanganhaaoalgabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaoaaoaniamnaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamoanjaaoaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahsaaoankamnaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamoanlaaoahsaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaghaaoanmannaidaidaidaidaidaidaidaidaidaidanoaidaidaidaidaidaidaidaidaidaidaidanpanqaaoaghaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaccaaoanramnaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidamoansaaoaccaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacagyaaoantaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidanuaaoaajaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtaljaaoanvaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidanwaaoaljabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacahsaaoanxaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidaidanyaaoahsaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaiabfaaiaaialaagkagkagkagkalaagkagkagkagkalaagkagkagkagkalaagkagkagkagkalaagkaaiaaiabfaclaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaoaaoaaoacdaceaceanyanzanzanzaoaaoaanzanzaoaaoaanzanzaoaaoaanzanzanzaobaocaocanyanzanzanzaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacalbaaoaaoaaoahrahranzanzaodanzanzanzaoeaofaoganzanzanzanzaodanzanzanzanzaofaofanzaofaodanzaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaldaaoaggaggaaoaaoanzaohaohanzanzaoaanzanzanzaohaohanzanzaoianzanzanzaojaokaokaolanzanzaomaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtaonaaoaaoaleadfaaoaooanzanzanzanzanzaooanzanzanzaodaooanzanzanzanzanzaopanzanzaodaooanzaofabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacalbaaoaaoaggadfaaoaaoaaoahraghahraaoaaoahraghahraaoaaoahraghahraaoaaoaaoadzaaoaaoadzaaoaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaggaggaggaaoaaoaccaaoaaoaaoaghaaoaaoaaoaaoaghaaoaaoaaoaaoaghaaoaaoaaoadfaaoaaoadfaaoaoqaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaaoaaoaaoahlanzanzaoaaobaobaobaocaocaobaobaocaocaobaobaocaocaobaobaobaodaoeaoeaoaaobaobaobaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacalbaaoaaoaaoahsahsaobaobaofaobaobaobaogaohaoiaobaobaobaobaofaobaobaobaobaohaohaobaohaofaobaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaldaaoaggaggaaoaaoaobaojaojaobaobaocaobaobaobaojaojaobaobaokaobaobaobaolaomaomaonaobaobaooaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpabtaopaaoaaoaleadfaaoaoqaobaobaobaobaobaoqaobaobaobaofaoqaobaobaobaobaobaoraobaobaofaoqaobaohabyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacalbaaoaaoaggadfaaoaaoaaoabcahsabdaaoaaoabcahsabdaaoaaoabcahsabdaaoaaoaaoadzaaoaaoadzaaoaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaggaggaggaaoaaoaccaaoaaoaaoaghaaoaaoaaoaaoaghaaoaaoaaoaaoaghaaoaaoaaoadfaaoaaoadfaaoaosaaoaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpaacaacagkagkaacaglaacaacagkagkagkagkaacaacagkagkagkagkaacaacagkagkagkagkaacaglaacaacagkagkaglaacagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
@@ -544,14 +546,14 @@ agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpag
 (1,1,4) = {"
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaoraosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaotagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouaovaovaabaabaowaowaabaabaovaovaabaabaabaoxaoxaabaabaabaowaowaabaabaovaovaabaabaabaowaowaabaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouaovaovaabaabaowaowaabaabaovaovaabaabaabaozaozaabaabaabaowaowaabaabaovaovaabaabaabaowaowaabaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouaabaabapaapaaabaabagmaabaabaabaabaabaabaabaabaabapaapaaabaabaabaabaabaabaabaabaabaabapbaabaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpapcapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapeagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaotaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaovagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowaoxaoxaabaabaoyaoyaabaabaoxaoxaabaabaabaozaozaabaabaabaoyaoyaabaabaoxaoxaabaabaabaoyaoyaabapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowaoxaoxaabaabaoyaoyaabaabaoxaoxaabaabaabapbapbaabaabaabaoyaoyaabaabaoxaoxaabaabaabaoyaoyaabapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowaabaabapcapcaabaabagmaabaabaabaabaabaabaabaabaabapcapcaabaabaabaabaabaabaabaabaabaabapdaabapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabaabapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpapeapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapgagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
@@ -569,14 +571,14 @@ agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpag
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaoraosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaosaotagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouapfapgaphapiapiapjapgapfapgapgaphapiapiapjapgapgapfapgapgaphapiapiapjapgapgapfapgapfapfapgaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouapgapgapgapkapkapgapgapgapgapgapgapkapkapgapgapgapgapgapgapgapkapkapgapgapgapgapgapgapgapgaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouaplapmapgapgapnapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgapgaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouapoapgapgapgapnappapgapgapqapgapgapqapgapgapfapgapgapqapgapgapqapgapgapfapgapgapgapgapgapgaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouaplapgapgapgapnappapgapgappapgapgappapgapgapgapgapgappapgapgappapgapgapgapgapgapgapgapfapgaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpaouapnapnapnapnapgapgapfapgapgapgaprapsapsaptapgapgapfapgapgaprapsapsaptapgapgapfapgapgapuapgaoyagpagpagpagpagpagpagpagpagpagpagpagpagpagp
-agpagpagpagpagpagpagpagpagpagpagpagpagpagpapcapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapdapeagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaotaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaouaovagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowaphapiapjapkapkaplapiaphapiapiapjapkapkaplapiapiaphapiapiapjapkapkaplapiapiaphapiaphaphapiapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowapiapiapiapmapmapiapiapiapiapiapiapmapmapiapiapiapiapiapiapiapmapmapiapiapiapiapiapiapiapiapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowapnapoapiapiappapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapiapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowapqapiapiapiappaprapiapiapsapiapiapsapiapiaphapiapiapsapiapiapsapiapiaphapiapiapiapiapiapiapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowapnapiapiapiappaprapiapiaprapiapiaprapiapiapiapiapiaprapiapiaprapiapiapiapiapiapiapiaphapiapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpaowappappappappapiapiaphapiapiapiaptapuapuapvapiapiaphapiapiaptapuapuapvapiapiaphapiapiapwapiapaagpagpagpagpagpagpagpagpagpagpagpagpagpagp
+agpagpagpagpagpagpagpagpagpagpagpagpagpagpapeapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapfapgagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
 agpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagpagp
