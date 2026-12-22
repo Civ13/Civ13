@@ -407,6 +407,21 @@
       "/obj/item/stack/material/copper": 40
     }
   },
+  "/obj/structure/leading_mark": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/rope": 1
+    }
+  },
+  "/obj/structure/leading_mark/radio": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/stack/material/copper": 2,
+      "/obj/item/stack/material/iron": 2
+    }
+  },
   "/obj/structure/ils/docking_beacon": {
     "tools": [
       "wrench"
