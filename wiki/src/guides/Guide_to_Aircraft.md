@@ -2,9 +2,9 @@
 
 Light planes are the first things in Civ13 that leave the ground. There are thirteen powered hangar models: the two-seat **light plane**, the four-seat **cabin plane**, the small two-seat **trainer**, the **cargo plane**, the bigger **twin-engine plane**, the **airliner**, the **jet fighter**, the **helicopter**, the two-seat **early helicopter** and four large planes (the **troop transport**, **medium bomber**, **heavy bomber** and **heavy transport**), and planes can also be built by hand or from a vehicle sheet. Every plane takes off and lands best on a **runway**. Airborne, it flies high over the land it took off from: people, trees and low walls on the ground pass under it, its shadow falls on the ground below, and only what was aboard when it lifted off flies with it. Nobody on the ground can reach anyone or anything aboard, and the crew can walk about the plane but cannot step off it in the air.
 
-![Two light planes on a tarmac runway laid across grass, one parked and one with its propeller spinning](../images/civ13-light-plane-sprites.png)
+![Two cream light planes seen from above with their noses to the east, one with its propeller still and one with it spinning](../images/civ13-light-plane-sprites.png)
 
-Two light planes on a runway, nose to the east.
+Two light planes with their noses to the east. The left wingtip light is red and the right one is green, so you can tell at a glance which way a plane is facing.
 
 ## Research and materials
 
@@ -67,7 +67,7 @@ The **trainer** is the smallest plane: just the nose, the wings and cockpit, and
 
 The **cargo plane** has the light plane's size, but its fuselage row is three **cargo bays** instead of seats, so only the pilot flies in it. Anything put on a cargo bay flies with the plane and stays aboard when it is hangared. It needs **9 tiles** of runway or **18** of open ground.
 
-![Render using Civ13 sprites: the twin-engine plane, five tiles across with an engine and propeller on each wing, beside the three-tile light plane](../images/civ13-twin-engine-plane.png)
+![The white twin-engine plane, five tiles across with an engine and propeller on each wing, beside the three-tile light plane](../images/civ13-twin-engine-plane.png)
 
 The **twin-engine plane** is **5 tiles** across the wings and 4 long, with an engine and propeller on each wing, the pilot and three passenger seats. The hangar builds it in the **5x5** square northeast of the press, so clear that much room first; a hangar placed for the smaller planes still works. Each engine has its own fuel tank, so fill both. Starting the engine from the control column starts the other engine too, and with both running it lifts more weight. A wing engine with an empty tank stays off. It needs **12 tiles** of runway or **24** of open ground, and to use a runway every tile under it must be runway, so lay it **5 tiles wide**. It is too big to hangar.
 
@@ -77,7 +77,7 @@ The **jet fighter** uses the twin-engine plane's airframe, 5 tiles across and 4 
 
 ### Large planes
 
-![Render using Civ13 sprites: the seven-tile-wide troop transport with two engines beside the nine-tile-wide heavy bomber with four](../images/civ13-large-planes.png)
+![The olive troop transport, seven tiles wide with two engines, beside the grey-green heavy bomber, nine tiles wide with four engines and a glass nose](../images/civ13-large-planes.png)
 
 The large planes have a cabin three tiles across that the crew can walk about in, doors along its right side, and [wing flaps](#flaps) fitted. Every engine has its own fuel tank, so fill them all.
 

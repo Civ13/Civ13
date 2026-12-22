@@ -18,6 +18,10 @@ world
 	var/pixel_y = 0
 	var/list/images = list()
 	var/list/turret_images_shown
+	var/datum/turned_view/free_view // none: this player's view is not turned
+
+/datum/turned_view/proc/vehicle_tops_update()
+	return
 
 /mob/living/human
 	var/datum/turret_viewer/turret_viewer = new

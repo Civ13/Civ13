@@ -72,7 +72,7 @@ STYLES = {
     'toyota': dict(hood=12, belt=13, roof=22, nose=5, tail=3, rake=11, back=3, lamps='square', tails='tall', grille='slats', bumper=TRIM, dome=1),
     'shinobu': dict(hood=8, belt=10, roof=17, nose=9, tail=8, rake=17, back=14, lamps='wedge', tails='round', grille='low', bumper=PAINT, dome=2, crease=True, spoiler=True),
     'kazoku': dict(hood=10, belt=11, roof=21, nose=6, tail=4, rake=12, back=5, lamps='square', tails='tall', grille='slats', bumper=TRIM, dome=2),
-    'volle': dict(hood=11, belt=13, roof=26, nose=7, tail=3, rake=12, back=2, lamps='round', tails='tall', grille='low', bumper=TRIM, dome=2),
+    'volle': dict(hood=11, belt=13, roof=26, nose=7, tail=3, rake=12, back=2, lamps='round', tails='tall', grille='low', bumper=TRIM, dome=2, room=8),
 }
 HAND = ('plain', 'armour')
 
@@ -103,7 +103,7 @@ class Car:
         k = self.k
         L, B = len(rows) * T, cols * T
         # The far side of the picture leaves room for its own height.
-        room = {S: ('back', NORTH_ROOM), N: ('front', NORTH_ROOM), E: ('left', NORTH_ROOM), W: ('right', NORTH_ROOM)}[facing]
+        room = ({S: 'back', N: 'front', E: 'left', W: 'right'}[facing], k.get('room', NORTH_ROOM))
         m = dict(front=0, back=0, left=0, right=0)
         m[room[0]] = room[1]
         self.m = m
@@ -360,6 +360,14 @@ class Car:
                 return SEAM
         return PAINT
 
+    def step(self, z, m, vi, ui, side):
+        """The material at height z of the upright face where material m stands over a lower part."""
+        return PAINT if m == SEAM else m
+
+    def inner(self, z, top, vi, ui):
+        """The material at height z of an upright face over an opening, seen across it."""
+        return NONE if self.cut and z < top - 5 else TRIM
+
     def draw(self):
         """The picture in world pixels: (paint RGBA, trim RGBA), as numpy arrays."""
         d = self.facing
@@ -430,11 +438,9 @@ class Car:
                         z = (y - yy) / RISE
                         z = min(max(z, foot), hh)
                         if inner:
-                            fm, sh = (TRIM, .9)
-                            if self.cut and z < hh - 5:
-                                fm = NONE
+                            fm, sh = self.inner(z, hh, vi[y, x], ui[y, x]), .9
                         elif foot > 3:
-                            fm, sh = (m if m != SEAM else PAINT), .74
+                            fm, sh = self.step(z, m, vi[y, x], ui[y, x], near), .74
                         else:
                             fm = self.face(z, vi[y, x], ui[y, x], near)
                             sh = .70 + .10 * (z / 14)

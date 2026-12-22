@@ -22,6 +22,7 @@
 		if (material)
 			name = "[material.use_name] car seat"
 			color = material.icon_colour
+		fit_airframe() // aircraft_skin.dm
 
 /obj/structure/bed/chair/carseat/left
 	icon_state = "carseat_left"
