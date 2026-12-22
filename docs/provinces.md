@@ -159,7 +159,9 @@ Code: `code/modules/provinces/province_town_start.dm`.
 On a land with random starts, the lobby's "Where should your new character
 start?" list offers every held settlement of Village rank or higher that has
 a standing seat on the starting level, best rank first: "Near the Town of
-Rivermen in the Lowlands". The character starts 44 to 60 tiles from the seat,
+Rivermen in the Lowlands", or "Near the Town of Newport (Rivermen) in the
+Lowlands" when the seat stands in a town its faction has named
+(`docs/faction-towns.md`). The character starts 44 to 60 tiles from the seat,
 outside the settlement, on a tile that passes the usual safe-start checks,
 and is told which way the hall is; awake people within 40 tiles of the seat
 hear that a newcomer is on the way. Nobody is put into a faction. The town is
