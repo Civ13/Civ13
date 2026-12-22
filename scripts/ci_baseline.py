@@ -1772,6 +1772,12 @@ SUITES = {
                   'code/game/objects/map_metadata/hungergames.dm'), 'shared_paths': (
             'code/game/objects/map_metadata/shrinking_zone.dm', 'code/__defines/maps.dm',
             'code/processes/mapswap.dm', 'civ13.dme')},
+    # Guns loaded with cartridges and job outfits that need no client; source
+    # scan of code/, native_probe.py is developer evidence.
+    'round_faults': {'files': ('tests/round_faults/test_round_faults.py',),
+        'paths': ('tests/round_faults/',), 'shared_paths': (
+            'code/modules/1713/weapons/guns/revolvers.dm', 'code/modules/1713/jobs/prison.dm',
+            'code/modules/1713/jobs/japanese.dm', 'code/modules/1713/jobs/civilian.dm')},
     # Same-type duplicate overrides whose earlier body is dead; source scan of
     # code/, run by full and preflight sweeps (not per-file selection).
     'duplicate_overrides': {'files': ('tests/duplicate_overrides/test_duplicate_overrides.py',),
