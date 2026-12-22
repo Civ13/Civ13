@@ -109,6 +109,8 @@ var/global/list/sun_angles_cache = list()
 #define SUN_TWILIGHT_DEPTH 12
 // Light of a phase whose sun should have set but has not.
 #define SUN_MIDNIGHT_LIGHT 0.5
+// Light a full moon adds to the night. A new moon leaves the table's night.
+#define SUN_FULL_MOON_LIGHT 0.08
 
 // Phase -> sine of the sun's height at 45 degrees on a spring day.
 var/global/list/sun_phase_usual_height = list(
@@ -141,14 +143,14 @@ var/global/list/sun_phase_usual_height = list(
 		return 0
 	return min(1, sin(height) / sun_phase_usual_height[tod])
 
-/// Returns the daylight (0 to 1) for the latitude, season and time of day tod.
-/proc/sun_light_at(latitude, season_name, tod)
+/// Returns the daylight (0 to 1) for the latitude, season and time of day tod, with moon (0 to 1) of the moon lit.
+/proc/sun_light_at(latitude, season_name, tod, moon = 0)
 	var/usual = time_of_day2luminosity[tod]
 	var/height = sun_height_at(latitude, season_name, tod)
 	if (isnull(height))
 		return usual
 	if (height <= 0)
-		var/night = time_of_day2luminosity["Night"]
+		var/night = time_of_day2luminosity["Night"] + SUN_FULL_MOON_LIGHT * moon
 		return round(night + (SUN_TWILIGHT_LIGHT - night) * max(0, 1 + height / SUN_TWILIGHT_DEPTH), 0.01)
 	if (tod == "Night")
 		usual = SUN_MIDNIGHT_LIGHT
@@ -159,6 +161,7 @@ var/global/daylight_level_key = null
 
 // Every daylight reader asks here. The server's own daylight is baked into each
 // tile, so there a new season waits for the next phase, when every tile is redone.
+// The moon is read once a phase too, so every tile of one night has the same light.
 /// Returns the daylight (0 to 1) on open ground now.
 /proc/daylight_level()
 	if (!sun_enabled())
@@ -166,7 +169,7 @@ var/global/daylight_level_key = null
 	var/key = daylight_on_client() ? "[map.sun_latitude]|[time_of_day]|[season]" : "[map.sun_latitude]|[time_of_day]"
 	if (key != daylight_level_key)
 		daylight_level_key = key
-		daylight_level_now = sun_light_at(map.sun_latitude, season, time_of_day)
+		daylight_level_now = sun_light_at(map.sun_latitude, season, time_of_day, map.sun_sky == SUN_SKY_AIR ? moon_fullness() : 0)
 	return daylight_level_now
 
 /// Returns TRUE when no sun stands in the sky: all day in a polar winter, and at night except in a polar summer.
@@ -179,6 +182,7 @@ var/global/daylight_level_key = null
 #undef SUN_TWILIGHT_LIGHT
 #undef SUN_TWILIGHT_DEPTH
 #undef SUN_MIDNIGHT_LIGHT
+#undef SUN_FULL_MOON_LIGHT
 
 // ---- Daylight colour ----
 // list(red, green, blue) multipliers on the daylight term, used by both

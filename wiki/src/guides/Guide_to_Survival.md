@@ -155,7 +155,7 @@ Older footwear counts too. Fur, wool and winter boots are warm and help in snow.
 
 **Cold, wet feet.** When you are already cold, standing in water or mud chills your feet unless your footwear is waterproof, and snow freezes bare or open-toed feet.
 
-**Hills.** On the continents many mountain ranges rise from the plains in cliffs, with gentler slopes between them. You can scramble up a cliff, but it is slow and tiring, so take the gentle way if you carry a load. Running down a steep slope can trip you. Hobnails and crampons make that much less likely; snowshoes and pattens make it more likely.
+**Hills.** On the continents many mountain ranges rise from the plains in cliffs, with gentler slopes between them. Animals climb slower too, so one chasing you uphill gains nothing on you. You can scramble up a cliff, but it is slow and tiring, so take the gentle way if you carry a load. Running down a steep slope can trip you. Hobnails and crampons make that much less likely; snowshoes and pattens make it more likely.
 
 ## Clearing snow
 
@@ -192,7 +192,7 @@ The seasons are opposite in the south. When the northern lands are in summer, So
 
 ## The sun and shadows
 
-On the continents the sun crosses the sky through the day. It rises in the east, stands highest at Midday and sets in the west. Daylight is warm and golden while the sun is low and white when it is high.
+On the continents the sun crosses the sky through the day. It rises in the east, stands highest at Midday and sets in the west. Daylight is warm and golden while the sun is low and white when it is high. Nights are lighter around full moon and darkest at new moon.
 
 Trees cast shadows on the ground away from the sun: long at dawn and dusk, short at noon. On Gaia, hills and ridges cast shadows too, and the slopes facing the sun are lighter than those facing away. A ship's masts and sails cast shadows too, and the shadows sail with her. Under heavy cloud the shadows of trees, rocks, walls and masts fade almost away, and they return as the sky clears.
 

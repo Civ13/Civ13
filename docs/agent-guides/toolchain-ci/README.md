@@ -215,7 +215,10 @@ instead of polling, and fall back to reading CI directly when it is missing
 GitHub Pages serves the `gh-pages` branch. `api-pages.yml` publishes the API
 reference and Crafting Atlas to everything but `wiki/`; `wiki.yml` publishes the
 player wiki (`wiki/`, formerly Civ13/civ13-wiki) to `wiki/`. Both call
-`scripts/publish_pages.py`, which keeps the other part, pushes one parentless
-commit with `--force-with-lease` and shares the `pages` concurrency group
-(test: `tests/pages/test_publish_pages.py`). Wiki-only changes skip game
+`scripts/publish_pages.py`, which keeps the other part and pushes one parentless
+commit with `--force-with-lease` to `gh-pages-next`. Each push to `gh-pages`
+cancels the Pages deployment still waiting for a runner, so `--promote` moves
+`gh-pages` to the staged build only while no deployment is under way, and
+`pages-promote.yml` promotes again when one ends. Never push to `gh-pages`
+directly (test: `tests/pages/test_publish_pages.py`). Wiki-only changes skip game
 compilation in `scripts/select-ci.py`.

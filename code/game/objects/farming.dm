@@ -1306,6 +1306,9 @@
 	if (frost_plant_step())
 		return
 
+	// Hail (crop_frost.dm): beats a growing crop back.
+	hail_plant_step()
+
 	// River floodwater (flood_effects.dm): waters, drowns, or leaves silt.
 	if (flood_plant_step())
 		return
