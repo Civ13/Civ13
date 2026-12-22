@@ -176,6 +176,10 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	sun_shadows_probe_assert(sun_light_at(50, SEASON_WINTER, "Midday") > 0.75 && sun_light_at(50, SEASON_WINTER, "Midday") < 0.9, "winter_noon_dimmer_not_dark")
 	sun_shadows_probe_assert(sun_light_at(72, SEASON_WINTER, "Midday") > sun_light_at(72, SEASON_WINTER, "Night"), "polar_noon_twilight")
 	sun_shadows_probe_assert(sun_light_at(72, SEASON_SUMMER, "Night") > 0.35 && abs(sun_light_at(45, SEASON_SUMMER, "Night") - time_of_day2luminosity["Night"]) < 0.005, "midnight_sun_lights_the_night")
+	// Moonlight: a full moon lifts the night a little, never to dusk, and never touches the day.
+	sun_shadows_probe_assert(sun_light_at(45, SEASON_SPRING, "Night", 1) > sun_light_at(45, SEASON_SPRING, "Night", 0) + 0.05 && sun_light_at(45, SEASON_SPRING, "Night", 1) < time_of_day2luminosity["Evening"] / 1.5, "full_moon_lifts_the_night")
+	sun_shadows_probe_assert(sun_light_at(45, SEASON_SPRING, "Midday", 1) == sun_light_at(45, SEASON_SPRING, "Midday") && sun_light_at(72, SEASON_SUMMER, "Night", 1) == sun_light_at(72, SEASON_SUMMER, "Night"), "moon_leaves_the_sun_alone")
+	sun_shadows_probe_assert(moon_fullness() >= 0 && moon_fullness() <= 1, "moon_fullness_bounded")
 	sun_shadows_probe_assert(sun_strength_at(72, SEASON_WINTER, "Midday") == 0 && sun_strength_at(45, SEASON_SPRING, "Midday") > 0.98 && sun_strength_at(45, SEASON_SUMMER, "Night") == 0, "panel_strength")
 	sun_shadows_probe_assert(sun_is_down("Midday") && sun_is_down("Night"), "polar_winter_sun_down")
 	season = SEASON_SUMMER

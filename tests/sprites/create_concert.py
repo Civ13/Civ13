@@ -7,10 +7,11 @@ same bytes. The sheets:
   icons/obj/concert.dmi        32x32  small gear, stage deck, truss, hand items
   icons/obj/concert_tall.dmi   32x64  speaker towers, screen, stands, racks
   icons/obj/concert_wide.dmi   64x32  DJ decks, desks, drum kit, stage keyboard
+  icons/effects/falling_paper.dmi  32x32  bits of paper in the air and on the floor, white, tinted in game
   icons/effects/concert_light.dmi  320x320  beam, laser fan and pool, white, tinted in game
 
 The lamps only have an off and a lit picture; all movement is done in game
-(concert_gear.dm).
+(concert_gear.dm). Paper tumbles in its picture and falls in game (concert_paper.dm).
 
   python3 tests/sprites/create_concert.py                  write the sheets
   python3 tests/sprites/create_concert.py --check          compare with the sheets
@@ -451,21 +452,6 @@ def confetti():
     c.disc(15.5, 9, 3, (54, 26, 36), 1)
     c.rect(12, 17, 19, 18, STEEL_LO)
     c.shadow(7, 24, 29)
-    return c
-
-
-def glow_stick(lit):
-    """White and grey, so the game's colour tints it."""
-    c = Pic()
-    core = (255, 255, 255) if lit else (188, 188, 192)
-    edge = (214, 214, 218) if lit else (138, 138, 144)
-    for i in range(13):
-        x, y = 9 + i, 22 - i
-        c.rect(x, y, x + 1, y + 1, core)
-        c.p(x, y + 1, edge)
-        c.p(x - 1, y + 1, sh(edge, 0.55))
-    c.rect(8, 22, 9, 24, (96, 96, 102))
-    c.rect(22, 8, 23, 10, (96, 96, 102))
     return c
 
 
@@ -942,8 +928,39 @@ LENS = {
 }
 
 
+# Bits of paper in one handful: where each hangs in the tile, how far on in its tumble it starts and whether it is a shade darker.
+PAPER = (
+    ((5, 6, 0, 0), (13, 11, 3, 1), (22, 4, 5, 0), (27, 15, 1, 0), (9, 21, 6, 0), (19, 25, 2, 1)),
+    ((3, 14, 4, 0), (11, 3, 1, 0), (17, 17, 6, 1), (25, 9, 2, 0), (28, 24, 7, 0), (7, 27, 3, 1)),
+    ((8, 9, 2, 1), (15, 27, 5, 0), (20, 12, 0, 0), (29, 5, 4, 0), (4, 23, 7, 0), (24, 20, 1, 1)),
+    ((2, 4, 6, 0), (10, 16, 0, 1), (18, 7, 3, 0), (23, 28, 5, 0), (28, 13, 7, 1), (14, 21, 2, 0)),
+)
+# A bit as it tumbles: its pixels right of and below its middle, and its shade. Flat, tipped, edge on, tipped the other way.
+TUMBLE = (
+    (((-1, 0), (0, 0), (1, 0), (-1, 1), (0, 1), (1, 1)), 1.0),
+    (((-1, 1), (0, 1), (0, 0), (1, 0)), 0.94),
+    (((-1, 0), (0, 0), (1, 0)), 0.8),
+    (((0, -1), (0, 0), (0, 1)), 0.74),
+    (((-1, 0), (0, 0), (1, 0), (-1, 1), (0, 1), (1, 1)), 0.96),
+    (((-1, 0), (0, 0), (0, 1), (1, 1)), 0.9),
+    (((-1, 0), (0, 0), (1, 0)), 0.78),
+    (((0, 0), (1, 0), (0, 1), (1, 1)), 0.86),
+)
+
+
+def paper(handful, step=None):
+    """One handful of white paper, tinted in the game: in the air at a step of its tumble, or lying on the floor."""
+    c = Pic()
+    for x, y, start, darker in PAPER[handful]:
+        spots, shade = TUMBLE[(start + step) % len(TUMBLE)] if step is not None else TUMBLE[start % 3]
+        tone = int(255 * shade * (0.86 if darker else 1) * (1 if step is not None else 0.88))
+        for dx, dy in spots:
+            c.p(x + dx, y + dy, (tone, tone, tone))
+    return c.im
+
+
 def sheets():
-    """-> {path: (width, height, [(state, dirs, [images])])}"""
+    """-> {path: (width, height, [(state, dirs, [images])])}. A state that moves has a fourth part, how long each picture lasts."""
     one = lambda name, pic: (name, 1, [pic.im])
     aimed = lambda name, draw, ways: [(name + ("_on" if on else ""), ways, [draw(on, way).im for way in WAYS[:ways]]) for on in (False, True)]
     return {
@@ -960,7 +977,7 @@ def sheets():
             ("gallery_front", 4, gallery_front("all")), ("gallery_front_mid", 4, gallery_front("mid")),
             ("gallery_front_post_a", 4, gallery_front("a")), ("gallery_front_post_b", 4, gallery_front("b")),
             one("mirror_ball", mirror_ball()), one("confetti", confetti()),
-            one("glow_stick", glow_stick(False)), one("glow_stick_on", glow_stick(True)), one("headphones", headphones()),
+            one("headphones", headphones()),
             one("electric_bass", electric_bass()), one("mic_stand", mic_stand()),
             *aimed("strobe", strobe, 8), *aimed("laser", laser, 8),
             ("led_strip", 4, led_strip()),
@@ -978,20 +995,28 @@ def sheets():
             one("light_desk", desk("light", False)), one("light_desk_on", desk("light", True)),
             one("drum_kit", drum_kit()), one("stage_keyboard", stage_keyboard()),
         ]),
+        "icons/effects/falling_paper.dmi": (32, 32, [
+            ("none", 1, [Pic().im]),
+            *[(f"fall_{i + 1}", 1, [paper(i, step) for step in range(len(TUMBLE))], 1.1) for i in range(len(PAPER))],
+            *[(f"down_{i + 1}", 1, [paper(i)]) for i in range(len(PAPER))],
+        ]),
         "icons/effects/concert_light.dmi": (BIG, BIG, [("beam", 1, [beam()]), ("laser", 1, [laser_fan()]), ("pool", 1, [pool()])]),
     }
 
 
 def dmi_bytes(width, height, states):
-    frames = [im for _, _, ims in states for im in ims]
+    frames = [im for state in states for im in state[2]]
     cols = max(1, math.ceil(math.sqrt(len(frames))))
     rows = math.ceil(len(frames) / cols)
     sheet = Image.new("RGBA", (cols * width, rows * height))
     for i, im in enumerate(frames):
         sheet.paste(im, ((i % cols) * width, (i // cols) * height))
     text = ["# BEGIN DMI", "version = 4.0", f"\twidth = {width}", f"\theight = {height}"]
-    for name, dirs, _ in states:
-        text += [f'state = "{name}"', f"\tdirs = {dirs}", "\tframes = 1"]
+    for name, dirs, ims, *lasts in states:
+        many = len(ims) // dirs
+        text += [f'state = "{name}"', f"\tdirs = {dirs}", f"\tframes = {many}"]
+        if lasts:
+            text.append("\tdelay = " + ",".join([f"{lasts[0]:g}"] * many))
     info = PngImagePlugin.PngInfo()
     info.add_text("Description", "\n".join(text + ["# END DMI", ""]), zip=True)
     out = io.BytesIO()
@@ -1003,7 +1028,7 @@ def preview(path):
     items = []
     for name, (w, h, states) in sheets().items():
         if h < BIG:
-            items += [(state, im) for state, _, ims in states for im in ims[:1]]
+            items += [(state[0], im) for state in states for im in state[2][:1]]
     zoom, cell_w, cell_h, per = 3, 68, 78, 9
     im = Image.new("RGB", (per * cell_w * zoom, math.ceil(len(items) / per) * cell_h * zoom), (74, 76, 84))
     draw = ImageDraw.Draw(im)

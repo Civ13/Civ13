@@ -48,9 +48,9 @@ class RegionWakeTests(unittest.TestCase):
         self.assertIn("entry['region'] = dict(instance.region)", door)
 
     def test_peers_on_this_host_are_polled_over_loopback(self):
-        # world/Topic bans a non-loopback caller that asks more than once every
-        # two minutes; the once-a-minute poll through the public host got the
-        # rail yard banned from Gaia for the round (2026-11-05).
+        # world/Topic limits callers that aren't on loopback; the once-a-minute poll
+        # through the public host once got the rail yard shut out of Gaia for the
+        # round (2026-11-05).
         body = proc(GROUP, '/datum/shard_group/proc/poll_peer')
         destination = body.index('var/polled_address = peer_address(peer)')
         ask = body.index('byond://[polled_address]?shard_region=1')
@@ -60,8 +60,7 @@ class RegionWakeTests(unittest.TestCase):
         helper = proc(GROUP, '/datum/shard_group/proc/peer_address')
         self.assertIn('"127.0.0.1:[shard_address_port(target)]"', helper)
         self.assertIn('copytext(address, 1, findlasttext(address, ":"))', helper)
-        world = read('code/world.dm')
-        self.assertIn('lasttimeaddr[addr] = world.time + 1200', world)
+        self.assertIn('var/topic_filtering_whitelist = list("127.0.0.1")', read('code/datums/configuration.dm'))
 
     def test_regions_follow_the_mainland_epoch_forward_only(self):
         # A fresh region started at the 1943 persistence floor while Gaia was

@@ -29,7 +29,13 @@ afternoons are the only ones that hail.
   ice grip.
 - **Hail** hits everyone out under it about every other weather tick for
   1 to 3 brute damage to the head. Any helmet, or a hat with melee armour of
-  20 or more, stops it.
+  20 or more, stops it. Computer-controlled characters are hit the same way;
+  the body of a player who is away is not.
+- **Hail on animals** (`weather_hail_animal()`, from `Life()`): animals smaller
+  than `MOB_LARGE` out under it lose 1 to 2 health now and then, never below
+  half their full health.
+- **Hail on crops** (`hail_plant_step()` in `crop_frost.dm`): see
+  [crop-frost.md](crop-frost.md).
 - **Hills:** on maps with heights, a storm drops more where the wind blows up
   a slope and less in the rain shadow behind it. The factor is 1 + 0.04 x wind
   (m/s) x slope (levels a cell) per cell, between 0.6 and 1.5. It scales the
@@ -58,7 +64,7 @@ sheet but not drawn yet.
 
 ## Not yet done
 
-Drawing the glaze on iced ground, hail damage to crops and animals.
+Drawing the glaze on iced ground.
 
 ## Tests
 

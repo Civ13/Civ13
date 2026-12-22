@@ -20,6 +20,7 @@ LIVING_SAY = (ROOT / 'code/game/mob/living/say.dm').read_text(encoding='utf-8')
 HUMAN_EMOTE = (ROOT / 'code/game/mob/living/carbon/human/emotes/emote.dm').read_text(encoding='utf-8')
 CHAT = (ROOT / 'interface/chat/chat.html').read_text(encoding='utf-8')
 SERVER = (ROOT / 'code/modules/chat/chat_translate.dm').read_text(encoding='utf-8')
+CORE = (ROOT / 'core/core/modules/chat/chat_translate.dm').read_text(encoding='utf-8')
 
 
 def section(text, start, end):
@@ -56,7 +57,7 @@ class SpeechMarkers(unittest.TestCase):
                 self.assertLess(spoken, body.index('comprehend_device_speech('))
                 mark = body.index('message = chat_translate_mark(message, comprehended[1] == as_spoken)')
                 self.assertLess(mark, body.index('full_message ='))
-        self.assertIn('/proc/chat_translate_mark(message, understood, sender = null, ooc_body = FALSE)', SERVER)
+        self.assertIn('/proc/chat_translate_mark(message, understood, sender = null, ooc_body = FALSE)', CORE)
 
     def test_only_typed_emotes_are_marked(self):
         body = section(EMOTE, '/mob/proc/custom_emote(', '/mob/proc/emote_dead(')
@@ -86,7 +87,7 @@ class SpeechMarkers(unittest.TestCase):
         self.assertNotIn('ckey', persona)
         self.assertIn('md5("[chat_translate_persona_seed]:[public_name]")', persona)
         self.assertIn('understood && !italics && !animal && speaker != src && ishuman(speaker)', self.hear)
-        mark = section(SERVER, '/proc/chat_translate_mark(', '\n\n')
+        mark = section(CORE, '/proc/chat_translate_mark(', '\n\n')
         self.assertLess(mark.index('if (!understood)'), mark.index('data-chat-translate-sender'))
 
 
@@ -101,17 +102,17 @@ class SavedChoice(unittest.TestCase):
         self.assertIn('var/chat_translate_scope = ""', prefs)
         self.assertIn('"chat_translate_mode", "chat_translate_lang", "chat_translate_scope"', saving)
         procs = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8')
-        self.assertIn('chat_translator.save_reader_choice(src, href_list["chat_translate_pref"], href_list["lang"], href_list["scope"])', procs)
-        self.assertIn('browser_chat:setTranslatePrefs', section(SERVER, '/datum/chat_translator/proc/announce(client/C)', '\n\n'))
+        self.assertIn('chat_translator().save_reader_choice(src, href_list["chat_translate_pref"], href_list["lang"], href_list["scope"])', procs)
+        self.assertIn('browser_chat:setTranslatePrefs', section(CORE, '/datum/chat_translator/proc/announce(client/C)', '\n\n'))
         self.assertIn('window.setTranslatePrefs = setTranslatePrefs;', CHAT)
 
     def test_prefs_arrive_before_queued_chat(self):
         ready = section(CHAT_DM, '/datum/chat/proc/on_ready()', '\n\n')
-        self.assertLess(ready.index('chat_translator.announce(client)'), ready.index('send_message(message)'))
+        self.assertLess(ready.index('chat_translator().announce(client)'), ready.index('send_message(message)'))
 
     def test_off_never_reaches_the_translator(self):
-        topic = section(SERVER, '/datum/chat_translator/proc/handle_topic(', '\n\n')
-        self.assertLess(topic.index('reader_turned_off(C)'), topic.index('queue += key'))
+        topic = section(CORE, '/datum/chat_translator/proc/handle_topic(', '\n\n')
+        self.assertLess(topic.index('choice[1] == "off"'), topic.index('queue += key'))
         # English and cached lines do not use up the reader's allowance.
         self.assertLess(topic.index('looks_english(text)'), topic.index('allow(C)'))
         self.assertIn('id="chat-translate-mode"', CHAT)
@@ -159,7 +160,7 @@ class ClientContract(unittest.TestCase):
         import re
         window = section(CHAT, 'const ENGLISH_WORDS = new Set((', ").split(' '));")
         window = set(' '.join(re.findall(r"'([^']*)'", window)).split())
-        server = set(re.findall(r'"([a-z]+)"', section(SERVER, 'proc/chat_translate_english_words_table()', '\n\n')))
+        server = set(re.findall(r'"([a-z]+)"', section(CORE, 'var/list/english_words = list(', ')\n')))
         self.assertEqual(window, server)
 
     def test_too_short_lines_skipped(self):
@@ -181,6 +182,7 @@ class ClientContract(unittest.TestCase):
 
 
 CLIENT_PROCS = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8')
+HOOKS = (ROOT / 'code/datums/core_hooks_civ13.dm').read_text(encoding='utf-8')
 CHAT_DM = (ROOT / 'code/modules/chat/chat.dm').read_text(encoding='utf-8')
 CONFIG = (ROOT / 'code/datums/configuration.dm').read_text(encoding='utf-8')
 
@@ -193,37 +195,39 @@ class ServerTranslation(unittest.TestCase):
     def test_included_and_wired(self):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8').splitlines()
         self.assertIn('#include "code\\modules\\chat\\chat_translate.dm"', dme)
-        self.assertIn('chat_translator.handle_topic(src, href_list)', CLIENT_PROCS)
-        self.assertIn('chat_translator.announce(client)', CHAT_DM)
+        self.assertIn('#include "core\\core\\modules\\chat\\chat_translate.dm"', dme)
+        self.assertIn('chat_translator_type = /datum/chat_translator/civ13', HOOKS)
+        self.assertIn('chat_translator().handle_topic(src, href_list)', CLIENT_PROCS)
+        self.assertIn('chat_translator().announce(client)', CHAT_DM)
         self.assertIn('"chat_translate_url"', CONFIG)
         self.assertNotIn('chat_translate_model', CONFIG)
 
     def test_off_unless_configured(self):
-        enabled = section(SERVER, '/datum/chat_translator/proc/enabled()', '\n\n')
+        enabled = section(SERVER, '/datum/chat_translator/civ13/enabled()', '\n\n')
         self.assertIn('config.chat_translate_url', enabled)
 
     def test_edge_service_not_ollama(self):
         # Val, 2026-11-21: translate through Edge's on-device translator, not Ollama.
         self.assertNotIn('/api/chat', SERVER)
-        self.assertIn('"[url]/translate"', SERVER)
+        self.assertIn('"[service]/translate"', SERVER)
         service = (ROOT / 'tools/edge-translator/edge_translator.js').read_text(encoding='utf-8')
         self.assertIn("ignoreDefaultArgs: ['--disable-component-update']", service)
         self.assertIn("listen(opts.port, '127.0.0.1'", service)
 
     def test_text_is_never_logged_or_saved(self):
-        for line in SERVER.splitlines():
+        for line in (SERVER + CORE).splitlines():
             if any(word in line for word in ('log_', 'world.log', 'message_admins', 'text2file', 'fdel', '<< file')):
-                self.assertNotIn('text', line.replace('log_game("Chat translation:', ''), line.strip())
+                self.assertNotIn('text', line.replace('log_core("Chat translation:', ''), line.strip())
 
     def test_bounded(self):
         for define in ('CHAT_TRANSLATE_MAX_CHARS 500', 'CHAT_TRANSLATE_QUEUE_LIMIT 40', 'CHAT_TRANSLATE_CACHE_LIMIT 1000', 'CHAT_TRANSLATE_CLIENT_PER_MINUTE 40'):
-            self.assertIn('#define ' + define, SERVER)
-        self.assertNotIn('spawn(', SERVER)
+            self.assertIn('#define ' + define, CORE)
+        self.assertNotIn('spawn(', SERVER + CORE)
 
     def test_languages_match_the_window(self):
         import re
         window = re.findall(r"\['([a-z]{2})', '([A-Za-z]+)'\]", section(CHAT, 'const TRANSLATE_LANGS', '];'))
-        server = re.findall(r'"([a-z]{2})" = "([A-Za-z]+)"', section(SERVER, '/proc/chat_translate_languages_table()\n\treturn list(', ')\n'))
+        server = re.findall(r'"([a-z]{2})" = "([A-Za-z]+)"', section(CORE, 'var/list/languages = list(', ')\n'))
         self.assertEqual(window, server)
 
     def test_translations_not_saved(self):

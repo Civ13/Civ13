@@ -617,7 +617,7 @@
 /obj/structure/orbit_pod/mfd_title(mob/user)
 	return "[name]"
 
-/obj/structure/orbit_pod/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/orbit_pod/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page == "TRAFFIC" && mfd_usable(user))
 		return space_traffic_reading()
 	if (page != "DOCK" || !mfd_usable(user))
@@ -627,7 +627,7 @@
 	R["can_open"] = 1
 	return R
 
-/obj/structure/orbit_pod/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/orbit_pod/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page == "TRAFFIC" && mfd_usable(user))
 		return space_traffic_page_order(order, value, user)
 	if (page != "DOCK" || order != "open")
@@ -648,7 +648,7 @@
 	var/datum/craft/S = helm_craft()
 	return S ? "[S.name]" : "[name]"
 
-/obj/structure/chart_helm/orbit/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/obj/structure/chart_helm/orbit/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page == "TRAFFIC" && mfd_usable(user))
 		helm_token() // her place on the chart, while she crosses it
 		return space_traffic_reading()
@@ -661,7 +661,7 @@
 	R["can_auto"] = dock_pilot_offer()
 	return R
 
-/obj/structure/chart_helm/orbit/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/obj/structure/chart_helm/orbit/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (!mfd_usable(user))
 		return "She is flown from her helm."
 	if (page == "TRAFFIC" || (page == "DOCK" && order == "auto"))

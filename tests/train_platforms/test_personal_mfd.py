@@ -4,7 +4,8 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-FRAME = (ROOT / 'code/modules/mfd/mfd.dm').read_text(encoding='utf-8')
+FRAME = '\n'.join((ROOT / path).read_text(encoding='utf-8') for path in (
+    'core/core/modules/mfd/mfd.dm', 'code/modules/mfd/mfd.dm'))
 PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
 PERSONAL = (ROOT / 'code/modules/mfd/personal_mfd.dm').read_text(encoding='utf-8')
 HUD = (ROOT / 'code/_onclick/hud/base_screen_objects.dm').read_text(encoding='utf-8')
@@ -25,7 +26,7 @@ class PersonalMfdSources(unittest.TestCase):
     def test_frame_takes_any_atom(self):
         for name in ('mfd_pages', 'mfd_title', 'mfd_usable', 'mfd_reading', 'mfd_order'):
             self.assertIn('/atom/proc/%s(' % name, FRAME)
-        self.assertIn('var/atom/source = null', FRAME)
+        self.assertIn('var/tmp/atom/source = null', FRAME)
 
     def test_offered_only_to_the_character_themselves(self):
         pages = body(PERSONAL, '/mob/living/human/mfd_pages(')
