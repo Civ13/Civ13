@@ -46,7 +46,7 @@ storeys: what each floor is for, ground floor first, one entry per floor, at mos
   bedroom - sleeping: bedroom, dormitory, barracks, infirmary
   kitchen - cooking: kitchen, bakery
   workshop - making things: carpenter, brewery, any craft but metal
-  smithy - working metal: blacksmith, forge, foundry, armourer
+  smithy - working metal, or anywhere with an anvil, forge or furnace: blacksmith, foundry, armourer
   store - keeping or selling goods: shop, warehouse, pantry, armoury
   inn - eating and drinking in company: tavern, pub, restaurant, inn
   hall - gatherings: meeting hall, chapel, school, court, town hall
