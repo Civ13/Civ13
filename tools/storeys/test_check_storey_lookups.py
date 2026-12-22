@@ -83,15 +83,26 @@ class StoreyLookupsTest(unittest.TestCase):
         self.assertNotIn(3, found)
         self.assertIn(10, found)
 
-    def test_check_ratchets_and_flags_stale(self):
+    def test_check_ratchets_and_notes_stale(self):
         scanner = cs.Scanner(self.dme)
         counts = scanner.keys()
         first = sorted(counts)[0]
         cs.write_baseline(self.baseline, dict(counts, **{'code/gone.dm|/proc/x|for (var/a in T)': 1}))
         status, out = self.run_tool(['check'])
-        self.assertEqual(status, 1)
-        self.assertEqual([p['kind'] for p in out['problems']], ['stale'])
+        # A gone entry can come from two merges that crossed, so it is reported but fails nothing.
+        self.assertEqual((status, out['problems'], out['stale']), (0, [], ['code/gone.dm|/proc/x|for (var/a in T)']))
+        # The base branch's own list and a scan of it together allow it; the scan alone does not.
         base = self.root / 'base.json'
+        listed = self.root / 'listed.json'
+        cs.write_baseline(base, counts)
+        cs.write_baseline(listed, cs.load_baseline(self.baseline))
+        status, out = self.run_tool(['check', '--allowed-baseline', str(base)])
+        self.assertEqual([p['kind'] for p in out['problems']], ['grown'])
+        status, out = self.run_tool(['check', '--allowed-baseline', str(base), '--allowed-baseline', str(listed)])
+        self.assertEqual((status, out['problems']), (0, []))
+        # fix --new drops it.
+        self.run_tool(['fix', '--new'])
+        self.assertNotIn('code/gone.dm|/proc/x|for (var/a in T)', cs.load_baseline(self.baseline))
         cs.write_baseline(base, {k: v for k, v in counts.items() if k != first})
         cs.write_baseline(self.baseline, counts)
         status, out = self.run_tool(['check', '--allowed-baseline', str(base)])
