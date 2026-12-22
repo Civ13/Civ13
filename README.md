@@ -32,7 +32,7 @@ You need Windows (or a Windows VM) and BYOND **516.1693**, the version pinned in
    BYOND-only play works as before.
 4. On the **Play** tab, pick a server and press **Join**.
 
-Launcher details: [tools/opendream-client/native/README.md](tools/opendream-client/native/README.md).
+Launcher details: [tools/launcher/native/README.md](tools/launcher/native/README.md).
 
 ### With plain BYOND
 

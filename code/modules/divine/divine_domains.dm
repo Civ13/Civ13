@@ -76,6 +76,47 @@ var/global/list/divine_blessings_here = null
 	var/list/row = divine_acts()[act]
 	return row ? row[1] : null
 
+// What the act does, for the god's window (god_window.dm).
+/proc/divine_act_about(act)
+	switch (act)
+		if ("sea")
+			return "Fish gather at the salt water near one of your temples or holy sites."
+		if ("war")
+			return "Your followers tire less with each blow they strike near one of your temples or holy sites."
+		if ("harvest")
+			return "The crops around one of your temples or holy sites are watered and grow at once."
+		if ("death")
+			return "Bodies near one of your temples or holy sites do not rot, and one spirit whose body lies there may speak once."
+		if ("craft")
+			return "The next thing a follower makes turns out finer."
+		if ("wisdom")
+			return "The next chapter a follower studies takes less time and teaches more."
+		if ("wilds")
+			return "Wild animals leave a follower alone unless the follower hurts them."
+		if ("sky")
+			return "You choose where the wind blows from."
+		if ("fire")
+			return "Hearths and forges near one of your temples or holy sites burn without using fuel."
+		if ("love")
+			return "Two people who both agree let go of their grudge."
+		if ("trickery")
+			return "Strangers know a follower by a name you choose."
+		if ("law")
+			return "Two people who both agree swear peace. Whoever strikes the other first carries your mark."
+		if ("night")
+			return "Fog gathers around one of your temples or holy sites."
+		if ("sun")
+			return "Neither cold nor frost reaches people and crops near one of your temples or holy sites."
+		if ("healing")
+			return "A follower stops bleeding and feels no pain. The wounds still have to heal."
+		if ("trade")
+			return "A follower can carry more."
+		if ("storms")
+			return "Lightning strikes the open ground you are watching from, near one of your temples or holy sites, 10 seconds after a warning."
+		if ("earth")
+			return "A follower learns what ore lies under the ground nearby."
+	return ""
+
 /proc/divine_act_target(act)
 	var/list/row = divine_acts()[act]
 	return row ? row[2] : null
@@ -106,7 +147,7 @@ var/global/list/divine_blessings_here = null
 		return 0
 	var/list/costs = god_balance("act_costs")
 	var/base = islist(costs) && isnum(costs[act]) ? costs[act] : row[4]
-	return max(0, round(magic_era_cost(base) * divine_ethos_mult(god, row[3])))
+	return max(0, round(magic_era_cost(base) * divine_ethos_mult(god, row[3]) * divine_avatar_act_m(god))) // divine_avatar_touch.dm
 
 // Why god can't work this act now, or null.
 /proc/divine_act_refusal(god, act)
@@ -501,8 +542,8 @@ var/global/list/divine_blessings_here = null
 	weather_lightning(x, y)
 	. = 0
 	var/turf/T = locate(x, y, z)
-	for (var/mob/living/human/H in T)
-		if (H.stat == DEAD || storey_of(H) || H.divine_is_own_god() || (H.ckey && admin_datums[H.ckey]))
+	for (var/mob/living/human/H in storey_contents_at(T)) // it strikes the ground, not a floor above it
+		if (H.stat == DEAD || H.divine_is_own_god() || (H.ckey && admin_datums[H.ckey]))
 			continue
 		H.Weaken(3)
 		if (H.health > H.maxHealth * 0.5)

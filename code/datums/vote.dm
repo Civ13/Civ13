@@ -1002,6 +1002,8 @@ voteShowLeft(); votePaint();
 						return // start_map_vote opened the ballot
 			else
 				var/t = round(text2num(href_list["vote"]))
+				if (t && divine_avatar_voteless(usr)) // divine_avatar_touch.dm
+					return
 				if (t) // It starts from TRUE, so there's no problem
 					if (submit_vote(usr.ckey, t, text2num(href_list["generation"])))
 						// The open page marks the pick itself; redrawing it would lose

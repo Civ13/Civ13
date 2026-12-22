@@ -25,7 +25,7 @@ hex without trailing zero bytes, and hashes that text with initial CRC
 These functions are private implementation details. The library hash check
 prevents calling these offsets in an incompatible binary; it is an ABI guard,
 not a claim that a CID is authentic. Other builds must be reviewed and tested
-before adding support. This is a Windows tool, not an OpenDream implementation.
+before adding support. This is a Windows tool.
 
 ## Obtain the CID
 

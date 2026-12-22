@@ -134,7 +134,7 @@ var/global/list/crafting_purpose_cache = list()
 // The same admission the classic list's Topic applies before any craft.
 /// Returns TRUE when H is still the viewer and the source stack is still usable for this window.
 /datum/crafting_window/proc/still_valid(mob/living/human/H)
-	if (!H || H != viewer || QDELETED(H) || !H.client)
+	if (!H || H != viewer || QDELETED(H) || !window_viewer(H))
 		return FALSE
 	if (QDELETED(source) || source.amount <= 0 || !source.recipes)
 		return FALSE
@@ -208,7 +208,7 @@ var/global/list/crafting_purpose_cache = list()
 
 /// Opens the crafting window for the nearest material within reach, or says nothing is available.
 /mob/living/human/proc/open_crafting_within_reach()
-	if (!client || stat || restrained())
+	if (!window_viewer(src) || stat || restrained())
 		return
 	var/list/near = crafting_stacks_within_reach()
 	player_activity.feature_used(src, "crafting_within_reach")
@@ -262,7 +262,7 @@ var/global/list/crafting_purpose_cache = list()
 /// Opens the crafting window for user when the modern UI is usable. Returns FALSE if the classic menu applies.
 /obj/item/stack/proc/crafting_window_shown(mob/user, reach = FALSE, focus = "")
 	var/mob/living/human/H = user
-	if (!istype(H) || !H.client || H.client.crafting_window_classic || H.client.modern_ui_failed)
+	if (!istype(H) || !window_viewer(H) || H.client?.crafting_window_classic || H.client?.modern_ui_failed)
 		return FALSE
 	if (reach ? !crafting_window_reachable(H) : (loc != H || H.get_active_hand() != src))
 		return FALSE
@@ -327,7 +327,7 @@ var/global/list/crafting_purpose_cache = list()
 /datum/crafting_window/proc/refresh()
 	if (!viewer)
 		return
-	if (reach && !still_valid(viewer) && !QDELETED(viewer) && viewer.client)
+	if (reach && !still_valid(viewer) && !QDELETED(viewer) && window_viewer(viewer))
 		// The material in use ran out or moved: carry on with the next one in reach.
 		var/list/near = viewer.crafting_stacks_within_reach()
 		if (near.len)
@@ -434,7 +434,7 @@ var/global/list/crafting_purpose_cache = list()
 /// Opens a crafting window for the product from the atlas. Returns TRUE if a window was opened.
 /proc/crafting_window_from_atlas(mob/viewer, product)
 	var/mob/living/human/H = viewer
-	if (!istype(H) || !H.client || H.stat || H.restrained())
+	if (!istype(H) || !window_viewer(H) || H.stat || H.restrained())
 		if (viewer)
 			to_chat(viewer, "<span class='notice'>You cannot craft right now.</span>")
 		return FALSE
@@ -528,11 +528,16 @@ var/global/list/crafting_purpose_cache = list()
 /// Returns the cached image data for typepath, within the per-push picture budget.
 /datum/crafting_window/proc/product_image(typepath, list/budget)
 	var/client/C = viewer.client
-	if (!C || !ispath(typepath, /atom))
+	var/datum/agent_character/discord/play = discord_play_session(viewer)
+	if ((!C && !play) || !ispath(typepath, /atom))
 		return ""
+	var/key = "[typepath]"
+	if (play) // the page draws the picture itself (agent_discord_play.dm)
+		var/atom/shown = typepath
+		var/name = "craft_[md5(key)].png"
+		return play.show_picture(name, initial(shown.icon), initial(shown.icon_state)) ? name : ""
 	if (!islist(C.craft_icon_cache))
 		C.craft_icon_cache = list()
-	var/key = "[typepath]"
 	var/known = C.craft_icon_cache[key]
 	if (known)
 		if (known == "-")
@@ -699,7 +704,7 @@ var/global/list/crafting_purpose_cache = list()
 	if (!istype(H) || !still_valid(H) || H.stat || H.restrained())
 		return FALSE
 	if (!isnull(href_list["makeable_only"]))
-		var/datum/preferences/P = H.client.prefs
+		var/datum/preferences/P = H.client?.prefs
 		var/wanted = text2num(href_list["makeable_only"]) ? TRUE : FALSE
 		if (P && P.craft_makeable_only != wanted)
 			P.craft_makeable_only = wanted
@@ -755,7 +760,7 @@ var/global/list/crafting_purpose_cache = list()
 	if (href_list["pin"])
 		// Pinning spends nothing and changes no recipe: it only marks the row.
 		var/datum/stack_recipe/marked = find_recipe(href_list["pin"])
-		var/datum/preferences/P = H.client.prefs
+		var/datum/preferences/P = H.client?.prefs
 		if (!marked || !P || working)
 			return FALSE
 		var/list/pinned = pinned_keys()
