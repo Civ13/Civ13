@@ -234,7 +234,7 @@ D......N.......cwc...cwc...cwc.........N....D
 .T.....T..T.....T..T.....T..T.....T..T.....T.
 .T.....#..T.....#..T.....#..T.....#..T.......
 .TggfsT#..TggfsT#..TvvkkT#..TooucT#..TLiyycT.
-''', {'P': 'pot1', 'b': 'booth_l:S', 'B': 'wctr', 'a': 'booth_r:N', 'p': '~grass box3', 't': '~wood', 'c': '~wood wchair', 'w': '~wood wctr', 'D': 'v_cola',
+''', {'P': 'pot1', 'b': 'booth_l:S', 'B': 'wctr', 'a': 'booth_r:N', 'p': '~grass box3', 't': '', 'c': 'wchair', 'w': 'wctr', 'D': 'v_cola',
       'g': 'griddle', 'f': 'fryer', 's': 'fridge', 'v': 'stove', 'k': 'grill', 'o': 'oven', 'u': 'stove1', 'i': 'icecr', 'y': 'cooler'})
     menus = (('burger', 'fries', 'tray'), ('pizza', 'pizza', 'glassw'), ('ramen', 'soup', 'mugr'), ('roast', 'bread', 'sauce'), ('donutg', 'cake', 'muffin'))
     for n, goods in enumerate(menus):
@@ -721,7 +721,6 @@ def bowling(r):
     for lane in range(6):
         x = 2 + lane * 7
         r.fl('lane', x, 10, x + 2, 23)
-        r.col(x + 3, 11, 21, 'gutter')
         r(x, 22, 'pin'), r(x + 1, 22, 'pin/0,8'), r(x + 2, 22, 'pin'), r(x + 1, 21, 'pin/0,2')
         if lane in (0, 3, 4):
             r(x + 1, 11, 'bball/4,0')

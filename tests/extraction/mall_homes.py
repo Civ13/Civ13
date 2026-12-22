@@ -6,6 +6,7 @@ kept clear in every safe house: the car bay, the generator and cable tiles, the
 terminal and the way to each machine.
 """
 from mall_kit import Room
+from mall_props import COLOURS, plain
 
 # Tiles relative to the terminal that the game uses itself.
 MACHINES = {(0, 0), (1, 0), (3, 3), (-4, -4)}
@@ -21,7 +22,7 @@ bn.v.k.st
 !!!......
 !!!..w.af
 .!...w..u
-!!.p.xk.g''', {'k': 'wardrobe', 'x': 'crated', 'a': 'wchair'}, 'rugA'),
+!!.p.xk.g''', {'k': 'wardrobe', 'x': 'crated', 'a': 'wchair'}),
          ('''
 b.nk.ltst
 d......!t
@@ -31,7 +32,7 @@ ssss.....
 !!!.....p
 !!!.aw..f
 .!..aw..u
-!!.v.w..g''', {'l': 'bookcase', 's': 'sofaBM', 'a': 'wchair:E', 'z': 'coffeet', 'k': 'wardrobe'}, 'rugB'),
+!!.v.w..g''', {'l': 'bookcase', 's': 'sofaBM', 'a': 'wchair:E', 'z': 'coffeet', 'k': 'wardrobe'}),
          ('''
 b.b.ll.st
 n.n....!t
@@ -41,7 +42,7 @@ Szz.....j
 !!!......
 !!!....ww
 .!...a.wf
-!!.x.g.up''', {'l': 'lockB', 'j': 'juke', 'b': 'fieldbed', 'x': 'crateg', 'a': 'wchair:E'}, 'rugC'),
+!!.x.g.up''', {'l': 'lockB', 'j': 'juke', 'b': 'fieldbed', 'x': 'crateg', 'a': 'wchair:E'}),
          ('''
 bnbk.v.st
 .......!t
@@ -51,20 +52,20 @@ bnbk.v.st
 !!!......
 !!!.waw.p
 .!..www..
-!!.l..gfu''', {'l': 'gunrack', 'k': 'dresser', 'a': 'wchair', 'b': 'bed'}, 'rugD'))
+!!.l..gfu''', {'l': 'gunrack', 'k': 'dresser', 'a': 'wchair', 'b': 'bed'}))
 COMMON = {'b': 'bed', 'n': 'nightstand', 'd': 'dresser', 'v': 'tv', 's': 'shelf0 boxg', 't': 'shelf0 tboxR', 'S': 'comfy', 'z': 'coffeet', 'c': 'crateg',
           'w': 'wctr', 'f': 'fridge', 'u': 'stove1', 'g': 'ksink', 'p': 'pot3', 'D': 'wctr desktop', 'r': None}
 
 
 # Floors drawn over the safe house turf, which the garage and delivery code look for by type.
 HOUSE = '/turf/floor/plating/extraction_house'
-LIVING, KITCHEN = ('woodalt5', 'woodalt10', 'woodalt2', 'woodalt4'), ('white', 'decorative_marble_tile0', 'floor', 'white')
+LIVING, KITCHEN = ('parquet', 'fwood', 'weave', 'chevron'), ('white', 'checker', 'steel', 'white')
 
 
 def furnish_homes(m):
     for number in range(16):
         cx, cy = 12 + number % 4 * 22, 12 + number // 4 * 22
-        rows, own, rug = HOMES[(number + number // 4) % 4]
+        rows, own = HOMES[(number + number // 4) % 4]
         for n, line in enumerate(rows.strip('\n').split('\n')):
             for i, char in enumerate(line):
                 dx, dy = i - 4, 4 - n
@@ -77,11 +78,9 @@ def furnish_homes(m):
                     m.put(cx + dx, cy + dy, 2, spec)
         for dx in range(-4, 5):
             for dy in range(-4, 5):
-                # The car bay and the corner workshop keep the bare floor.
-                if dx > -2 or dy > 0:
-                    look = KITCHEN[number % 4] if dx >= 0 and dy <= -2 else LIVING[(number + number // 4) % 4]
-                    m.floor[cx + dx, cy + dy, 2] = f"{HOUSE}{{icon = 'icons/turf/floors.dmi'; icon_state = \"{look}\"}}"
-        m.put(cx - 2, cy + 2, 2, rug)
+                # The car bay and the corner workshop have a bare floor.
+                look = 'platef' if dx <= -2 and dy <= 0 else KITCHEN[number % 4] if dx >= 0 and dy <= -2 else LIVING[(number + number // 4) % 4]
+                m.floor[cx + dx, cy + dy, 2] = plain(*COLOURS[look], HOUSE, "; icon_state = \"concrete6\"")
         m.put(cx - 1, cy + 4, 2, ('paint1@N', 's_map@N', 'calendar@N', 'poster2@N')[number % 4])
         m.put(cx + 4, cy - 1, 2, 'cctv@E') if number % 2 else m.put(cx + 4, cy + 1, 2, 'wclock@E')
         m.put(cx - 4, cy + 1, 2, ('paint3@W', 'paint5@W', 'wmap@W', 'paint2@W')[number // 4])
@@ -254,6 +253,4 @@ s..s..s..s..s..s
                     (0, 25, 'tyres3'), (0, 24, 'tyres2'), (0, 23, 'tboxR'), (6, 23, 'tboxY'), (12, 24, 'drumY'), (8, 17, 'timber'), (9, 17, 'planks'), (10, 17, 'timber'), (8, 16, 'planks'), (9, 16, 'planks'),
                     (13, 17, 'shelf0 tboxB'), (14, 17, 'shelf0'), (15, 17, 'shelf0 boxg'), (13, 16, 'shelf0b'), (14, 16, 'shelf0'), (15, 16, 'shelf0b')):
         r(x, y, k)
-    for x in range(16):
-        r(x, 15, 'warnline'), r(x, 27, 'warnline')
     r.hang('N', 5, 's_tools'), r.hang('N', 11, 'poster2'), r.hang('E', 25, 'axe'), r.hang('E', 14, 's_armory'), r.hang('E', 35, 's_shock')

@@ -136,10 +136,9 @@ def shopfronts(m):
 
 
 def litter(m):
-    """Litter, dust and broken floor where nothing else stands. Never blocks a tile."""
+    """Litter and dust where nothing else stands. Never blocks a tile."""
     rnd = m.random
     scraps = ('trash1', 'trash2', 'trash4', 'trash6', 'trash7', 'trash8', 'plastic')
-    wooden = tuple('/turf/floor/wood' + kind for kind in ('', '/alt/five', '/alt/ten', '/alt/four', '/alt/two'))
     for point in sorted(m.floor):
         x, y, z = point
         if z not in AREAS or not m.free(*point):
@@ -153,5 +152,3 @@ def litter(m):
             m.put(x, y, z, rnd.choice(scraps))
         elif roll < 0.022 and z != 1:
             m.add(point, '/obj/effect/extraction_mall_rubble')
-        elif roll < 0.03 and m.floor[point] in wooden:
-            m.floor[point] = '/turf/floor/wood_broken'

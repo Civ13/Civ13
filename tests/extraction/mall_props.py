@@ -4,46 +4,34 @@ PROPS: key -> (name players see, icon file under icons/, icon state, dense, kind
 Kinds: f furniture, g goods on a counter or shelf, w hung on a wall, m on the floor.
 """
 
+# Every made floor is one flat colour: tile grids, checks, zigzags and woven
+# carpets can set off migraines. Name, then a tint over the pale base turf.
+PLAIN = '/turf/floor/plating/extraction_mall'
+COLOURS = {
+    'concrete': ('concrete floor', '#e4e2dc'), 'slab': ('paving', '#dcdad2'), 'stonef': ('stone floor', '#b4aea4'), 'cobble': ('stone floor', '#8a8680'),
+    'tile': ('tiled floor', '#f4f0e6'), 'white': ('tiled floor', '#f6f8f8'), 'checker': ('tiled floor', '#e6e0d2'), 'deco': ('marble floor', '#ece6da'),
+    'ornate': ('marble floor', '#efeae0'), 'mgrid': ('marble floor', '#dcd8d0'), 'grid': ('marble floor', '#dcd8d0'), 'mblack': ('marble floor', '#56565e'),
+    'steel': ('hard floor', '#b6bcc2'), 'hab': ('hard floor', '#a4aeb4'), 'platef': ('bare floor', '#8c8e90'), 'dark': ('dark floor', '#74787e'),
+    'tdark': ('dark floor', '#7c7670'), 'warnf': ('dark floor', '#74787e'), 'asphalt': ('parking bay', '#5b5c5e'),
+    'fwood': ('wooden floor', '#a07a56'), 'wood': ('wooden floor', '#8c6a4c'), 'parquet': ('wooden floor', '#b08c64'), 'chevron': ('wooden floor', '#94704e'),
+    'weave': ('wooden floor', '#b89870'), 'lane': ('wooden floor', '#b69268'),
+    'red': ('carpet', '#96544e'), 'blue': ('carpet', '#5c6c98'), 'black': ('carpet', '#54545c'), 'teal': ('carpet', '#54888a'), 'green': ('carpet', '#5e8862'),
+    'purple': ('carpet', '#7a6090'), 'orange': ('carpet', '#b07c52'), 'pink': ('carpet', '#ae7c92'), 'wcarpet': ('carpet', '#e2dcd0'),
+}
+
+
+def plain(name, colour, base=PLAIN, more=''):
+    """A flat floor of one colour."""
+    return f'{base}{{name = "{name}"; color = "{colour}"{more}}}'
+
+
 FLOORS = {
-    'concrete': '/turf/floor/plating/concrete',
-    'tile': '/turf/floor/plating/marble/tile',
-    'white': '/turf/floor/plating/white',
-    'steel': '/turf/floor/plating/steel',
-    'dark': '/turf/floor/plating/dark',
-    'hab': '/turf/floor/habitat',
-    'platef': '/turf/floor/plating',
-    'fwood': '/turf/floor/wood/alt/ten',
-    'wood': '/turf/floor/wood',
-    'parquet': '/turf/floor/wood/alt/five',
-    'chevron': '/turf/floor/wood/alt/four',
-    'weave': '/turf/floor/wood/alt/two',
-    'lane': '/turf/floor/wood/alt/ten',
-    'ornate': '/turf/floor/plating/marble/ornate',
-    'deco': '/turf/floor/plating/marble/decorative_tile',
-    'mgrid': '/turf/floor/plating/marble/grid',
-    'grid': '/turf/floor/plating/marble/grid',
-    'mblack': '/turf/floor/plating/marble/black',
-    'checker': '/turf/floor/plating/marble/decorative_tile',
-    'tdark': '/turf/floor/plating/tiled/dark',
-    'tiled': '/turf/floor/plating/tiled',
     'grass': '/turf/floor/grass',
     'dirt': '/turf/floor/dirt',
     'gravel': '/turf/floor/gravel/alt',
     'ballast': '/turf/floor/gravel',
-    'slab': '/turf/floor/delivery',
-    'cobble': '/turf/floor/plating/cobblestone/dark',
-    'stonef': '/turf/floor/plating/cobblestone',
-    'warnf': '/turf/floor/plating/dark',
     'road': '/turf/floor/plating/road',
-    'red': '/turf/floor/carpet',
-    'blue': '/turf/floor/carpet/bluecarpet',
-    'black': '/turf/floor/carpet/blackcarpet',
-    'teal': '/turf/floor/carpet/tealcarpet',
-    'green': '/turf/floor/carpet/greencarpet',
-    'purple': '/turf/floor/carpet/purplecarpet',
-    'orange': '/turf/floor/carpet/orangecarpet',
-    'pink': '/turf/floor/carpet/pinkcarpet',
-    'wcarpet': '/turf/floor/carpet/whitecarpet',
+    **{key: plain(*look) for key, look in COLOURS.items()},
 }
 
 PROPS = {
@@ -84,7 +72,6 @@ PROPS = {
     'barw': ('bar sign', 'obj/decals.dmi', 'barsign', 0, 'w'),
     'basketg': ('basket', 'obj/storage.dmi', 'produce_basket', 0, 'g'),
     'bath': ('bathtub', 'obj/junk.dmi', 'bathtub', 1, 'f'),
-    'bathmat': ('bath mat', 'obj/decals_wide.dmi', 'carpet4', 0, 'm'),
     'batt': ('car battery', 'obj/storage.dmi', 'toolbox_blue', 0, 'g'),
     'bball': ('basketball', 'obj/basketball.dmi', 'basketball', 0, 'g'),
     'beaker': ('beaker', 'obj/chemical.dmi', 'beaker', 0, 'g'),
@@ -277,7 +264,6 @@ PROPS = {
     'gunbench': ('gunsmithing bench', 'obj/structures.dmi', 'gunbench1', 1, 'f'),
     'gunrack': ('weapon rack', 'obj/storage_racks.dmi', 'weapon_rack', 0, 'f'),
     'guns': ('gun shop sign', 'obj/decals.dmi', 'gunshop', 0, 'w'),
-    'gutter': ('lane gutter', 'turf/flooring/decals.dmi', 'techfloor_edges', 0, 'm'),
     'harp': ('harp', 'obj/era_instruments.dmi', 'harp', 0, 'g'),
     'hatA': ('hat', 'obj/clothing/hats.dmi', 'bowler_hat', 0, 'g'),
     'hatB': ('hat', 'obj/clothing/hats.dmi', 'fedora', 0, 'g'),
@@ -448,10 +434,6 @@ PROPS = {
     'rope': ('velvet rope barrier', 'obj/structures.dmi', 'velvet_rope', 1, 'f'),
     'rseat': ('cinema seat', 'obj/bed_chair.dmi', 'metalchair_red', 0, 'f'),
     'rtable': ('reinforced table', 'obj/structures.dmi', 'reinftable', 1, 'f'),
-    'rugA': ('rug', 'obj/decals_wide.dmi', 'carpet', 0, 'm'),
-    'rugB': ('rug', 'obj/decals_wide.dmi', 'carpet2', 0, 'm'),
-    'rugC': ('rug', 'obj/decals_wide.dmi', 'carpet3', 0, 'm'),
-    'rugD': ('rug', 'obj/decals_wide.dmi', 'carpet4', 0, 'm'),
     's_anatomy': ('anatomy poster', 'obj/decals.dmi', 'anatomy', 0, 'w'),
     's_armory': ('armory sign', 'obj/decals.dmi', 'armory1', 0, 'w'),
     's_barber': ("barber's pole", 'obj/decals.dmi', 'barber', 0, 'w'),
@@ -572,7 +554,6 @@ PROPS = {
     'walltv': ('wall screen', 'obj/decals.dmi', 'wall_tv_l', 0, 'w'),
     'walltv2': ('wall screen', 'obj/decals.dmi', 'wall_tv_r', 0, 'w'),
     'wardrobe': ('wardrobe', 'obj/closet.dmi', 'blue', 1, 'f'),
-    'warnline': ('hazard line', 'turf/flooring/decals.dmi', 'warning', 0, 'm'),
     'washbrush': ('wash brush', 'obj/machines/pipes.dmi', 's_pipe', 0, 'f'),
     'washm': ('washing machine', 'obj/modern_structures.dmi', 'washing_machine_1', 1, 'f'),
     'washm2': ('washing machine', 'obj/modern_structures.dmi', 'washing_machine_3', 1, 'f'),
@@ -586,5 +567,4 @@ PROPS = {
     'wnight': ('night stand', 'obj/structures.dmi', 'nightstand', 1, 'f'),
     'workbench': ('tool assembly workbench', 'obj/assembly_benches.dmi', 'tool_bench', 1, 'f'),
     'wspeaker': ('loudspeaker', 'obj/device.dmi', 'loudspeaker', 0, 'w'),
-    'zebra': ('crossing', 'obj/decals.dmi', 'zebra', 0, 'm'),
 }

@@ -253,7 +253,13 @@
 	name = "wall fitting"
 	layer = OBJ_LAYER + 0.1
 
-// Paint, rugs and litter that people walk on.
+// A flat floor the map tints; it stays one colour, with no tile lines or weave.
+/turf/floor/plating/extraction_mall
+	name = "floor"
+	icon = 'icons/turf/floors.dmi'
+	icon_state = "concrete6"
+
+// Paint and litter that people walk on.
 /obj/structure/extraction_mall_fixture/prop/marking
 	name = "floor marking"
 	layer = TURF_LAYER + 0.1

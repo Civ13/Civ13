@@ -177,6 +177,20 @@ class MallTests(unittest.TestCase):
         for rows in layers.values():
             self.assertEqual((len(rows[0]), len(rows)), (W, H))
 
+    def test_made_floors_are_one_flat_colour(self):
+        """Checks, tile grids and woven floors can set off migraines, so none may come back."""
+        allowed = re.compile(r'/turf/(wall/indestructable|floor/(broken_floor|grass|dirt|gravel(/alt)?|plating/road(/whiteline)?|plating/extraction_mall|plating/extraction_house))$')
+        layers = mall()
+        for z, rows in layers.items():
+            for y, row in enumerate(rows, 1):
+                for x, value in enumerate(row, 1):
+                    for path, fields in atoms(value):
+                        if path.startswith('/turf/'):
+                            self.assertRegex(path, allowed, (x, y, z))
+                            if path.endswith('/extraction_house'):
+                                self.assertIn('icon_state = "concrete6"', fields, (x, y, z))
+                        self.assertNotRegex(fields, r'"(zebra|warning|techfloor_edges)"', (x, y, z))
+
     def test_safe_houses_and_hub_keep_their_machines_and_floor(self):
         layers, homes = mall(), parse(original())
         for z in (2, 3):

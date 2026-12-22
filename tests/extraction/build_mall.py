@@ -27,6 +27,7 @@ from build_map import build as build_homes
 from mall_kit import WRECK, AREAS, REGISTER, SHELF, SOLID, TABLE, VOID, Mall, Room
 from mall_layout import (BUILDING, CONCOURSE, DRAIN_EXIT, DROP_BOX, FOOT_ENTRIES, FOOT_EXITS, H, HIGHWAY_EXITS, KEYED,
                          ROAD_ENTRIES, ROOMS, STAIRS, VOIDS, W)
+from mall_props import FLOORS as MADE_FLOORS
 
 OUTPUT = HERE.parents[1] / 'maps/extraction/interchange_mall.dmm'
 FURNISH = {1: mall_ground.ROOMS, 4: mall_retail.ROOMS, 5: mall_gallery.ROOMS}
@@ -58,18 +59,8 @@ def concourse(m):
     for z in (4, 5):
         for box in CONCOURSE[z]:
             m.fill(z, box, 'steel' if z == 4 else 'mgrid')
-    # Inlaid bands across the walk every eight tiles, with diamonds between them.
-    for z, band, inlay in ((4, 'dark', 'deco'), (5, 'steel', 'ornate')):
-        for x in range(25, 166):
-            for y in (*range(67, 79), *range(28, 65)):
-                if y < 66 and not 87 <= x <= 103:
-                    continue
-                if x % 8 == 4 or y < 66 and y % 8 == 4:
-                    m.fill(z, (x, y, x, y), band)
-                elif abs((x - 4) % 8 - 4) + abs((y - 4) % 8 - 4) <= 1:
-                    m.fill(z, (x, y, x, y), inlay)
     for z in (4, 5):
-        # A darker walk along the shopfronts and a patterned middle.
+        # A paler walk along the shopfronts and a plain surround for the stairs.
         walk = 'mgrid' if z == 4 else 'steel'
         for strip in ((25, 66, 165, 66), (25, 79, 165, 79), (86, 27, 86, 65), (104, 27, 104, 65)):
             m.fill(z, strip, walk)
@@ -163,7 +154,7 @@ def concourse(m):
 def plan():
     """Lay out and furnish the three raid levels, then the homes and hub."""
     m = Mall()
-    m.asphalt = '/turf/floor/plating/dark'
+    m.asphalt = MADE_FLOORS['asphalt']
     m.fill(1, (2, 2, W - 1, H - 1), 'grass')
     m.fill(1, BUILDING, m.asphalt)
     for z in (1, 4, 5):
@@ -405,7 +396,7 @@ def homes(m, mark):
                 if '/obj/covers/generic_wall' in atoms:
                     shell.add((x, y, z))
                     continue
-                m.floor[x, y, z] = turf
+                m.floor[x, y, z] = MADE_FLOORS['platef'] if turf == '/turf/floor/plating/dark' else turf
                 for atom in atoms:
                     if atom != '/obj/structure/bed/chair':
                         mark((x, y, z), atom)

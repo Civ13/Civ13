@@ -117,8 +117,6 @@ hhh..hhh..pp...L
 tt.tt.tt.....cc.
 xx.......N...cc.
 '''.replace('gg', 'g.').replace('ww', 'w.').replace('g..g.', 'g..g.'), {'m': 'a11', 's': 'a10', 'g': 'diesel_', 't': 'redtank', 'w': 'pumpu', 'h': 'boiler_', 'p': 'airf', 'c': 'crated', 'x': 'drumY'})
-    for x in range(0, 16):
-        r(x, 8, 'warnline')
     r(3, 0, 'FLOOR=parking_fuel'), r(12, 1, 'SHELF=repair_parts')
     r.hang('N', 7, 's_shock'), r.hang('W', 6, 'ext'), r.hang('E', 3, 's_nosmoke')
 
@@ -153,8 +151,6 @@ def core(r):
     for x, y, k in ((0, 9, 'pot2'), (7, 9, 'v_cola'), (6, 9, 'v_snack'), (0, 0, 'binw'), (7, 0, 'pot2'), (7, 7, 'sofaE'), (7, 8, 'sofaE')):
         r(x, y, k)
     r.hang('N', 2, 'wmap'), r.hang('N', 4, 'exitw'), r.hang('W', 7, 'hydw')
-    for x in range(8):
-        r(x, 6, 'warnline')
 
 
 def lobby(r):
@@ -191,8 +187,6 @@ s..Wc..#.............................
 s....L.#.....pppp............L..g....
 '''.replace('#......#.#......#........#..#.......#', 'k......k.k......k........k..k.......k'),
            {'m': 'mailb', 'c': 'cone', 'k': 'bollard', 'p': 'pallet1', 'x': 'crate2', 'd': 'crated', 'f': 'forklift_', 'b': 'cratebig', 's': 'shelf0', 'r': 'shelf0b', 'g': 'drumG'})
-    for x in list(range(3, 7)) + list(range(13, 17)) + list(range(29, 33)):
-        r(x, 13, 'warnline')
     r(3, 2, 'desktop'), r(4, 2, 'clipboard')
     r.hang('N', 10, 's_warn2'), r.hang('N', 20, 'exitw'), r.hang('W', 8, 'hydw'), r.hang('S', 4, 'calendar')
 
@@ -277,8 +271,6 @@ L........W..W....ss.ss.
 ''', {'p': 'pallet1', 'x': 'crated', 'f': 'forklift_', 'c': 'ochair:W', 'm': 'mailb', 's': 'cratebig'}, x=30)
     r(39, 3, 'desktop'), r(39, 2, 'phoneY'), r(41, 4, 'clipboard')
     r(1, 0, 'cont2'), r(1, 3, 'cont5'), r(1, 10, 'aidcrate'), r(3, 10, 'aidcrate'), r(1, 12, 'aidcrate'), r(8, 3, 'scale_')
-    for x in list(range(6, 10)) + list(range(40, 44)):
-        r(x, 13, 'warnline')
     r.hang('N', 14, 's_warn2'), r.hang('N', 25, 'poster3'), r.hang('N', 36, 'exitw'), r.hang('W', 9, 'hydw'), r.hang('E', 8, 'notice')
 
 
@@ -346,10 +338,7 @@ def car_park(m):
                 m.put(x, y, 1, left[(i // 2 * 7 + y) % len(left)])
     for x, y, car in ((38, 103, 'wreckL'), (58, 103, 'wreckV'), (72, 103, 'carB'), (99, 103, 'wreckL'), (120, 103, 'wreckW'), (141, 103, 'wreckT'), (152, 103, 'wreckG')):
         m.put(x, y, 1, car)
-    # Crossings, trolley parks and signs along the lanes.
-    for x in (94, 95, 96):
-        for y in range(60, 66):
-            m.put(x, y, 1, 'zebra')
+    # Trolley parks and signs along the lanes.
     for x, y, k in ((71, 57, 'trolley'), (72, 57, 'trolley'), (73, 57, 'trolley'), (118, 74, 'trolley'), (119, 74, 'trolley'),
                     (45, 41, 'noentry'), (54, 41, 'parkw'), (123, 41, 'parkw'), (132, 41, 'stopw'), (25, 58, 'bollardi'), (25, 66, 'bollardi'),
                     (25, 52, 'binw'), (165, 52, 'binw'), (25, 90, 'drumY'), (165, 90, 'drumB'), (165, 74, 'phonebox'), (25, 74, 'phonebox')):

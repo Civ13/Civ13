@@ -16,7 +16,7 @@ s.zz......
 s.........
 ..........
 .p.SSSS.p.
-..........''', {'v': 'tvw_', 'b': 'bookcase', 'c': 'rugA', 's': 'sofaW', 'z': 'coffeet', 'e': 'comfy', 'S': 'sofaBM', 'p': 'pot0'}, 'fwood'),
+..........''', {'v': 'tvw_', 'b': 'bookcase', 'c': '~red', 's': 'sofaW', 'z': 'coffeet', 'e': 'comfy', 'S': 'sofaBM', 'p': 'pot0'}, 'fwood'),
     'bedroom': ('''
 ##########
 #nBBn..kk#
@@ -26,7 +26,7 @@ s.........
 #w..rr....
 .........m
 .o....SS.m
-..........''', {'n': 'wnight', 'B': 'padded', 'b': 'rugB', 'k': 'cabinet', 'd': 'dresser', 'w': 'cabinet', 'r': 'rugC', 'm': 'mirrorstand', 'o': 'comfy', 'S': 'sofaBM'}, 'parquet'),
+..........''', {'n': 'wnight', 'B': 'padded', 'b': '~blue', 'k': 'cabinet', 'd': 'dresser', 'w': 'cabinet', 'r': '~green', 'm': 'mirrorstand', 'o': 'comfy', 'S': 'sofaBM'}, 'parquet'),
     'kitchen': ('''
 ##########
 #Rskfdd..#
@@ -76,7 +76,7 @@ p........j
 ###.......
 #a..u.....
 #a......p.
-..........''', {'k': 'sinkw', 'a': 'bath', 'w': 'washm', 't': 'wc', 'l': 'laundry', 'u': 'bathmat', 'p': 'pot8'}, 'white'),
+..........''', {'k': 'sinkw', 'a': 'bath', 'w': 'washm', 't': 'wc', 'l': 'laundry', 'u': '~blue', 'p': 'pot8'}, 'white'),
     'lounge': ('''
 ##########
 #pLSSSRp.#
@@ -516,8 +516,6 @@ bb.WWWWW...#..sss....h......
     r(4, 11, 'tboxR'), r(6, 11, 'tboxB'), r(8, 11, 'LOOT'), r(20, 9, 'NPC'), r(28, 12, 'washm'), r(29, 12, 'washm2'), r(28, 14, 'ksink'), r(29, 14, 'ksink'), r(12, 0, 'LOOT')
     r(23, 9, 'v_hot'), r(24, 9, 'v_snack')
     r.hang('N', 2, 'poster2'), r.hang('W', 6, 'exitw'), r.hang('E', 9, 'exitw'), r.hang('N', 25, 'hydw'), r.hang('S', 18, 'ext')
-    for x in range(0, 31):
-        r(x, 7, 'warnline')
 
 
 def department(r):
