@@ -1176,6 +1176,7 @@
 #include "code\modules\1713\dentistry_modern.dm"
 #include "code\modules\1713\elevation_climate.dm"
 #include "code\modules\1713\equip_box.dm"
+#include "code\modules\1713\exchange_board.dm"
 #include "code\modules\1713\farmers_almanac.dm"
 #include "code\modules\1713\fiatcurrency.dm"
 #include "code\modules\1713\flying_objects.dm"

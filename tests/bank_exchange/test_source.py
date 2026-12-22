@@ -50,6 +50,14 @@ class BankExchangeSource(unittest.TestCase):
         self.assertIn('exchange_lines()', body(self.bank, '/proc/books_text('))
         self.assertIn('exchange_menu(M, user)', body(self.bank, '/bank_counter/attackby('))
 
+    def test_board_is_checked_on_every_action(self):
+        board = read('code/modules/1713/exchange_board.dm')
+        act = body(board, '/terminal/ui_act(')
+        self.assertLess(act.index('if (!board_ready(user))'), act.index('switch (action)'))
+        self.assertEqual(act.count('board_own_bank(user)'), 2)
+        for path in ('modern_terminal.dm', 'physical_data_lan.dm'):
+            self.assertIn('open_board(H)', read('code/modules/1713/' + path), path)
+
     def test_printed_currencies_survive_a_restart(self):
         fiat = read('code/modules/1713/fiatcurrency.dm')
         self.assertIn('fiat_restore(', body(fiat, '/obj/item/stack/money/fiat/after_load('))
