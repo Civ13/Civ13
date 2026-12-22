@@ -157,6 +157,8 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 		for (var/s in 1 to 4)
 			require(named["[s]"] >= 20, "rooms named on storey [s]: [named["[s]"] || 0]")
 		pass("storeys", list("pieces" = length(loft_pieces), "hall_tiles" = halls, "storey_trims" = trims, "named_rooms" = named))
+		mark("power")
+		power_checks()
 		mark("shift")
 		wait_for(src, "shift_running", 600, "the shift never started")
 		var/datum/station_shift/S = station_shift()
@@ -238,6 +240,84 @@ var/global/datum/station_crew_probe/station_crew_probe = new
 	world.log << (failure ? "FAIL: station crew probe: [failure]" : "PASS: station crew probe")
 	sleep(5)
 	del(world)
+
+/// The station grid: every powered machine has a panel, the arrays light the trunk on all storeys, and the reactor's steam turns the turbines.
+/datum/station_crew_probe/proc/power_checks()
+	var/list/dark = list()
+	var/machines = 0
+	for (var/obj/O in world) // the probe may walk the world
+		// The dish on its mast out in space is out of the panels' reach.
+		if (O.powerneeded <= 0 || !isturf(O.loc) || (istype(O, /obj/structure/data_dish) && !compartment_of(O)))
+			continue
+		machines++
+		if (!O.powersource)
+			dark += "[O.type] at [O.x],[O.y] storey [storey_of(O)]"
+	require(!dark.len, "[dark.len] machines with no cable or panel: [jointext(dark.Copy(1, min(dark.len, 12) + 1), "; ")]")
+	require(machines >= 200, "powered machines: [machines]")
+	// Before the reactor runs, the arrays feed the bus through their inverter and the substation feeds the trunk.
+	sleep(50)
+	var/list/panels = list()
+	for (var/obj/structure/power_point/outlet/panel/P in power_points)
+		require(P.in_service(), "the panel at [P.x],[P.y] storey [storey_of(P)] is not on its cable")
+		require(P.powersource.powerflow > 0, "no power at the panel at [P.x],[P.y] storey [storey_of(P)]")
+		panels["[storey_of(P)]"]++
+	for (var/s in 0 to 4)
+		require(panels["[s]"], "no panel on storey [s]")
+	// The battery bank starts switched on, and carries the station by itself while the arrays are in shadow.
+	var/bank = 0
+	for (var/obj/structure/battery/B in world)
+		if (B.mode == "discharge")
+			bank++
+	require(bank == 10, "batteries switched on in Power Storage: [bank]")
+	for (var/obj/structure/civ_generator/solar/G in civ_generators)
+		G.stop_generation()
+	sleep(50)
+	var/obj/structure/power_point/outlet/panel/trunk = null
+	for (var/obj/structure/power_point/outlet/panel/P in power_points)
+		trunk = P
+	var/on_battery = trunk.powersource.powerflow
+	require(on_battery > 0 && trunk.powersource.grid_current == POWER_AC, "the trunk is dead on the batteries alone")
+	for (var/obj/structure/civ_generator/solar/G in civ_generators)
+		G.enabled = TRUE
+	sleep(20)
+	var/list/running = list()
+	for (var/obj/structure/life_support/U in world)
+		if (U.has_power())
+			running["[storey_of(U)]"]++
+	require(running["0"] && running["1"] && running["3"], "life support without power: [json_encode(running)]")
+	var/obj/structure/reactor_core/molten_salt/core = null
+	for (var/obj/structure/reactor_core/molten_salt/R in world)
+		core = R
+	require(core && core.msr_grid_power(), "the reactor's pumps have no power")
+	var/list/turbines = list()
+	var/before = 0
+	for (var/obj/structure/civ_generator/steam_turbine/T in civ_generators)
+		require(T.connected() && T.conversion() == 1, "the turbine at [T.x],[T.y] has no cable or no condenser")
+		turbines += T
+		before += T.output_power
+	require(turbines.len == 3 && !before, "turbines: [turbines.len], giving [before] kW with the reactor cold")
+	// Two minutes of running, settled at once.
+	core.salt_in_core = TRUE
+	core.rods = 0
+	var/obj/structure/steam_boiler/steam_generator/boiler = null
+	for (var/i in 1 to 120)
+		core.settle(1)
+		for (var/obj/structure/steam_boiler/steam_generator/B in range(1, core))
+			boiler = B
+			B.settle(1)
+	require(core.power > 200 && boiler && boiler.steam > 0, "the reactor makes [core.power] kW and [boiler ? boiler.steam : "no"] steam")
+	sleep(30)
+	var/output = 0
+	for (var/obj/structure/civ_generator/steam_turbine/T in turbines)
+		require(T.output_power > 0, "the turbine at [T.x],[T.y] gives nothing: steam [steam_available_for(T)]")
+		output += T.output_power
+	var/obj/structure/cable/C = trunk.powersource
+	var/clock = world.timeofday
+	for (var/i in 1 to 50)
+		C.rebuild_supply()
+	pass("power", list("machines" = machines, "on_battery_kw" = on_battery, "panels" = panels, "running_life_support" = running, "turbine_kw" = output, "trunk_kw" = C.powerflow, "trunk_demand" = C.currentflow, "bus_loss" = core.powersource.grid_wire_loss, "rebuild_ms" = (world.timeofday - clock) * 2))
+	core.rods = 100
+	core.salt_in_core = FALSE
 
 /// TRUE when this map's rooms hold air (compartments.dm).
 /datum/station_crew_probe/proc/room_compartments_on()

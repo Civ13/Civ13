@@ -320,7 +320,7 @@ ESC_POST = Tmpl("Escape Security Post", """
 #..^...#.bn#
 #e.....#..o#
 #e...wp#####
-#l..m.....i#
+#l.......mi#
 ##=+==S#####
 """, floor="dark", sign="s_sec",
     L={"g": "gunrack", "d": "decklocker", "e": "bench:4", "b": "padded", "o": "toilet"})
@@ -473,8 +473,8 @@ def build():
         if name == "Escape pod":
             L.outside(x - 3, y, "pod")
     for x in (40, 88):
-        outrigger(L, x, True, 7, "solar", 2)
-        outrigger(L, x, False, 7, "solar", 2)
+        outrigger(L, x, True, 7, span=2)
+        outrigger(L, x, False, 7, span=2)
     dress_halls(L, "blue")
     L.finish(LINKS, START)
     return L

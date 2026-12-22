@@ -103,13 +103,15 @@ var/global/list/power_point_dirty_turfs
 		return FALSE
 	if (start == finish)
 		return TRUE
+	// Up on a storey only that storey's own walls and doors are in the way.
+	var/storey = storey_of(src)
 	for (var/turf/T in getline(start, finish))
 		if (T == start)
 			continue
-		if (T.density)
+		if (storey ? loft_wall_on(T, storey) : T.density)
 			return FALSE
-		for (var/obj/B in T)
-			if (B != O && !QDELETED(B) && power_point_barrier(B))
+		for (var/obj/B in T) // any storey: the storey is checked below
+			if (B != O && !QDELETED(B) && power_point_barrier(B) && storey_of(B) == storey)
 				return FALSE
 	return TRUE
 
@@ -477,6 +479,30 @@ var/global/list/power_point_dirty_turfs
 	..()
 
 /obj/structure/power_point/outlet/secured
+	anchored = TRUE
+
+// A breaker cabinet with a small transformer in it, hung on a room's wall: it
+// takes medium voltage straight from a building's or station's trunk line. A
+// map sets its dir to the wall it hangs on, which may be a wall of its storey.
+/obj/structure/power_point/outlet/panel
+	name = "distribution panel"
+	desc = "A wall cabinet of breakers with a small transformer behind them. It takes low or medium voltage from the cable under it and feeds every machine within five tiles that has no wall, closed door or window in between."
+	icon = 'icons/obj/power_grid.dmi'
+	icon_state = "breaker_flush"
+	base_state = ""
+	reach = 5
+	layer = 4.15
+
+/obj/structure/power_point/outlet/panel/steps_down_from(tier)
+	return tier == POWER_TIER_MV
+
+/obj/structure/power_point/outlet/panel/face_wall(preferred = 0)
+	if (preferred)
+		dir = preferred
+	pixel_x = (dir == EAST) ? 24 : ((dir == WEST) ? -24 : 0)
+	pixel_y = (dir == NORTH) ? 24 : ((dir == SOUTH) ? -24 : 0)
+
+/obj/structure/power_point/outlet/panel/secured
 	anchored = TRUE
 
 // ---------------------------------------------------------------- poles
