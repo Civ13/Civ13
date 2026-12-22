@@ -8,6 +8,7 @@
 //   Prayers     uses waiting for an answer, and what was last prayed to the god
 //   Followers   each follower in this land, with what the god can do for them
 //   Acts        domain acts, rites and favours with their prices
+//   Signs       dreams, omens and prophecies (divine_portents.dm)
 //   Faiths      the god's faiths and their open trials
 //   Other gods  standing with every other god, and the holy war
 //   Staff       tools only staff have
@@ -82,7 +83,7 @@ var/global/list/god_window_prayers = null
 /proc/god_window_tabs(claim, staff)
 	. = list()
 	if (claim)
-		. += list("today" = "Today", "prayers" = "Prayers", "followers" = "Followers", "acts" = "Acts", "faiths" = "Faiths", "gods" = "Other gods")
+		. += list("today" = "Today", "prayers" = "Prayers", "followers" = "Followers", "acts" = "Acts", "signs" = "Signs", "faiths" = "Faiths", "gods" = "Other gods")
 	else
 		. += list("today" = "Today")
 	if (staff)
@@ -141,6 +142,8 @@ var/global/list/god_window_prayers = null
 			. += follower_sections(claim)
 		if ("acts")
 			. += act_sections(claim)
+		if ("signs")
+			. += sign_sections(claim)
 		if ("faiths")
 			. += faith_sections(claim)
 		if ("gods")
@@ -284,7 +287,7 @@ var/global/list/god_window_prayers = null
 		var/list/buttons = list()
 		if (H.client)
 			buttons += list(panel_button("Speak", "answer", ref))
-		buttons += list(panel_button("Favour", "favour", ref), panel_button("Disfavour", "disfavour", ref), panel_button("Teach", "teach", ref))
+		buttons += list(panel_button("Favour", "favour", ref), panel_button("Disfavour", "disfavour", ref), panel_button("Teach", "teach", ref), panel_button("Dream", "dream", ref))
 		items += list(panel_item(who(H), capitalize(jointext(bits, ", ")), buttons))
 	var/list/notes = followers.len > items.len ? list("Showing [items.len] of [followers.len].") : null
 	return list(panel_section("Followers in this land", notes = notes, items = items, empty = "None of your followers is in this land."))
@@ -297,7 +300,7 @@ var/global/list/god_window_prayers = null
 		for (var/act in row["domains"])
 			var/why = divine_act_refusal(claim, act)
 			items += list(panel_item("[divine_act_name(act)] ([act])", "[divine_act_about(act)] Costs [divine_act_cost(claim, act)].[why ? " Not now: [why]." : ""]", list(panel_button("Work it", "act", act, disabled = !!why))))
-	. += list(panel_section("Domain acts, [god_window_left(claim, "act", "act_daily", 3)] left today", notes = list("Your reserve holds [round(divine_reserve_of(claim))]."), items = items, empty = "Choose your domains first, in Today under Pantheon, to get one act for each."))
+	. += list(panel_section("Domain acts, [god_window_left(claim, "act", "act_daily", 3)] left today", notes = list("Your reserve holds [round(divine_reserve_of(claim))].[divine_avatar_acting(claim) ? " Your avatar walks, so these cost less." : ""]"), items = items, empty = "Choose your domains first, in Today under Pantheon, to get one act for each."))
 	var/list/rites = list()
 	var/list/kinds = divine_rite_kinds()
 	for (var/kind in kinds)
@@ -310,6 +313,27 @@ var/global/list/god_window_prayers = null
 		var/list/tier = T[i]
 		lines += list(list(divine_favour_name(i, 1), divine_favour_cost(claim, i, 1), divine_favour_name(i, -1), divine_favour_cost(claim, i, -1), "[tier["hours"]] h"))
 	. += list(panel_section("Favour and disfavour, [god_window_left(claim, "favour_high", "favour_high_daily", 3)] high ones left today", table = panel_table(list("Favour", "Cost", "Disfavour", "Cost", "Lasts"), lines)))
+
+/datum/god_window/proc/sign_sections(claim)
+	. = list()
+	var/why = divine_portent_refusal(claim, "dream")
+	var/list/items = list()
+	for (var/list/D in divine_dreams_waiting(claim))
+		items += list(panel_item(D["name"], "\"[html_decode(D["text"])]\""))
+	. += list(panel_section("Dreams, [god_window_left(claim, "dream", "dream_daily", 10)] left today", notes = list("A follower dreams it when they next wake from a sleep, in any land. Costs [divine_portent_cost("dream")].[why ? " Not now: [why]." : ""]"), items = items, empty = "No dream is waiting to be dreamt.", buttons = list(panel_button("Send a dream", "dream", "", disabled = !!why))))
+	why = divine_portent_refusal(claim, "omen")
+	var/list/signs = list()
+	var/list/omens = divine_omens()
+	for (var/kind in omens)
+		signs += list(panel_item(omens[kind][1], omens[kind][4], list(panel_button("Show it", "omen", kind, disabled = !!why))))
+	. += list(panel_section("Omens, [god_window_left(claim, "omen", "omen_daily", 1)] left today", notes = list("Everyone awake in this land notices. Only your followers know it is yours. Costs [divine_portent_cost("omen")].[why ? " Not now: [why]." : ""]"), items = signs))
+	why = divine_portent_refusal(claim, "prophecy")
+	var/list/told = list()
+	var/list/all = divine_prophecies_of(claim)
+	for (var/i in all.len to 1 step -1)
+		var/list/P = all[i]
+		told += list(panel_item(html_decode(divine_prophecy_line(P)), null, divine_prophecy_open(P) ? list(panel_button("Declare it fulfilled", "fulfil", P["id"])) : null))
+	. += list(panel_section("Prophecies, [god_window_left(claim, "prophecy", "prophecy_daily", 1)] left today", notes = list("Your followers in every land hear it and can read it at an altar. Costs [divine_portent_cost("prophecy")].[why ? " Not now: [why]." : ""]"), items = told, empty = "You have foretold nothing yet.", buttons = list(panel_button("Speak a prophecy", "prophecy", 1, disabled = !!why))))
 
 /datum/god_window/proc/faith_sections(claim)
 	. = list()
@@ -355,7 +379,7 @@ var/global/list/god_window_prayers = null
 // ---- Buttons --------------------------------------------------------------------------
 
 /datum/god_window/ui_actions(ui_key)
-	return list("tab", "tool", "grant", "refuse", "answer", "invite", "favour", "disfavour", "teach", "act", "rite", "ledger", "stand_allied", "stand_neutral", "stand_rival", "stand_feud")
+	return list("tab", "tool", "grant", "refuse", "answer", "invite", "favour", "disfavour", "teach", "act", "rite", "dream", "omen", "prophecy", "fulfil", "ledger", "stand_allied", "stand_neutral", "stand_rival", "stand_feud")
 
 /datum/god_window/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	if (!viewer || !user || user.client != viewer || !divine_rights(user))
@@ -419,6 +443,19 @@ var/global/list/god_window_prayers = null
 			C.divine_domain_act(claim, value)
 		if ("rite")
 			C.divine_rite_work(claim, value)
+		if ("dream")
+			// The button carries the body's ref: an account must not reach a God-role player's window.
+			for (var/mob/living/human/H in god_window_followers(claim))
+				if ("\ref[H]" == value)
+					C.divine_dream_menu(claim, "[H.magic_key()]|[H.real_name]")
+					return
+			C.divine_dream_menu(claim, null)
+		if ("omen")
+			C.divine_omen_menu(claim, value)
+		if ("prophecy")
+			C.divine_prophecy_menu(claim)
+		if ("fulfil")
+			C.divine_prophecy_fulfil_menu(claim, value)
 		if ("ledger")
 			C.god_ledger_open(claim)
 		if ("stand_allied", "stand_neutral", "stand_rival", "stand_feud")

@@ -147,7 +147,7 @@ var/global/list/divine_blessings_here = null
 		return 0
 	var/list/costs = god_balance("act_costs")
 	var/base = islist(costs) && isnum(costs[act]) ? costs[act] : row[4]
-	return max(0, round(magic_era_cost(base) * divine_ethos_mult(god, row[3])))
+	return max(0, round(magic_era_cost(base) * divine_ethos_mult(god, row[3]) * divine_avatar_act_m(god))) // divine_avatar_touch.dm
 
 // Why god can't work this act now, or null.
 /proc/divine_act_refusal(god, act)
@@ -542,8 +542,8 @@ var/global/list/divine_blessings_here = null
 	weather_lightning(x, y)
 	. = 0
 	var/turf/T = locate(x, y, z)
-	for (var/mob/living/human/H in T)
-		if (H.stat == DEAD || storey_of(H) || H.divine_is_own_god() || (H.ckey && admin_datums[H.ckey]))
+	for (var/mob/living/human/H in storey_contents_at(T)) // it strikes the ground, not a floor above it
+		if (H.stat == DEAD || H.divine_is_own_god() || (H.ckey && admin_datums[H.ckey]))
 			continue
 		H.Weaken(3)
 		if (H.health > H.maxHealth * 0.5)

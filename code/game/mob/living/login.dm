@@ -1,5 +1,8 @@
 
 /mob/living/Login()
+	var/datum/agent_character/discord/play = agent_characters.len ? agent_characters[src] : null
+	if (istype(play)) // the player joined with a character they were playing from Discord
+		play.finish("You joined the game with this character.")
 	..()
 	if(client) client.stoptitlemusic()
 	//Mind updates

@@ -331,7 +331,10 @@ temple or holy site of the god's faiths, lifting a sickness, or a flu on those
 the god may curse; paid from the reserve, 3 a day. It also checks the avatar's
 chosen look (`divine_avatar_look.dm`): body, skin, hair, hair colour, beard and
 eyes kept in the pantheon record, from the game's own styles.
-`divine_avatar_probe.dm` runs it natively (48 checks):
+It also covers the avatar's touch (`divine_avatar_touch.dm`): healing and
+blessing within reach at a daily cap, domain acts at half cost while it walks,
+and no faction, house or vote.
+`divine_avatar_probe.dm` runs it natively:
 
 ```sh
 python3 -B -m unittest tests/divine_approval/test_divine_avatar.py -v
@@ -443,4 +446,17 @@ timer. `god_window_probe.dm` builds every tab natively, without a client:
 ```sh
 python3 -B -m unittest tests/divine_approval/test_god_window.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/god_window_probe.dm 300
+```
+
+## Dreams, omens and prophecies
+
+`test_divine_portents.py` checks `code/modules/divine/divine_portents.dm`: one
+gate and one payment for all three, dreams kept in the shared record until the
+follower next wakes (away or in another land), omens that name no god to
+strangers, and prophecies that can only be declared fulfilled before their
+date. `divine_portents_probe.dm` runs it natively:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_portents.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_portents_probe.dm 300
 ```

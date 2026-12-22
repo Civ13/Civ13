@@ -324,6 +324,11 @@ BUG_REPORT_GITHUB_LABELS bug
 ## player's chosen language (Chat Tabs... > Translation).
 #CHAT_TRANSLATE_URL http://127.0.0.1:55581
 
+## Live exchange rates (Extraction): a free CoinGecko Demo API key raises the
+## request limit. Rates also work without a key. Keep the real key in the
+## server's own config, never in this repository.
+#COINGECKO_API_KEY CG-xxxxxxxxxxxxxxxxxxxxxxxx
+
 LANGUAGE english
 # Dynamic z allocation: optional examples (defaults shown; all lines commented).
 # decimal integer 0..11500000 total native cells (inclusive)

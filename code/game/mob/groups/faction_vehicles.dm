@@ -1,7 +1,9 @@
 // The vehicles a faction has built for itself, and still owns. A vehicle gets a
 // row when it rolls out of a workshop where it was laid down for the faction
 // (craft/vehicle_sheet_projects.dm), as away workers do
-// (agent_control/faction_away_vehicles.dm). A row is a record, not a claim: who
+// (agent_control/faction_away_vehicles.dm), or when a ship posted on
+// its work board is launched from a slipway (naval/slipway.dm); such a row has
+// "ship" set and no "reg". A row is a record, not a claim: who
 // drives the vehicle is settled by its key.
 //
 // State lives in map.faction_recruitment["vehicles"] (durable, renamed with the
@@ -40,8 +42,35 @@
 		rows.Cut(1, 2)
 	return made
 
+/// Records the ship of tiller, launched from the sheet code for faction by H. Returns its row, or null.
+/obj/map_metadata/proc/record_faction_ship(faction, obj/structure/hull_tiller/tiller, code, mob/living/human/H)
+	if (QDELETED(tiller) || !tiller.craft || !istext(faction) || !(faction in custom_civs))
+		return null
+	if (!tiller.faction_ship_id)
+		tiller.faction_ship_id = "ship-[world.realtime]-[rand(1, 1000000)]"
+	var/list/made = list("id" = tiller.faction_ship_id, "ship" = TRUE, "name" = "[tiller.craft.name]", "reg" = null, "code" = code, "builder" = H ? "[H.real_name]" : null, "built" = num2text(world.realtime, 20), "x" = tiller.x, "y" = tiller.y, "z" = tiller.z)
+	var/list/rows = faction_vehicles(faction)
+	rows += list(made)
+	if (rows.len > FACTION_VEHICLES_MAX)
+		rows.Cut(1, 2)
+	return made
+
+/// The tiller of the recorded ship when she is afloat in this land, or null. Updates her place.
+/proc/faction_ship_tiller(list/row)
+	for (var/datum/craft/C in crafts)
+		var/obj/structure/hull_tiller/tiller = berth_breakup_tiller(C)
+		if (tiller && tiller.faction_ship_id == row["id"])
+			row["name"] = "[C.name]"
+			row["x"] = tiller.x
+			row["y"] = tiller.y
+			row["z"] = tiller.z
+			return tiller
+	return null
+
 /// The recorded vehicle itself when it stands within dist of its last known place or of near, or null. Updates the place.
 /proc/faction_vehicle_axis(list/row, atom/near, dist = 10)
+	if (row["ship"])
+		return null
 	for (var/turf/T in list(locate(row["x"], row["y"], row["z"]), get_turf(near)))
 		for (var/obj/structure/vehicleparts/axis/A in range(dist, T))
 			if (A.keyed_vehicle_id == row["id"] && !QDELETED(A))
@@ -65,10 +94,13 @@
 		return
 	var/list/lines = list("<b>Vehicles of [civilization]</b>")
 	for (var/list/row in rows)
-		faction_vehicle_axis(row)
+		if (row["ship"])
+			faction_ship_tiller(row)
+		else
+			faction_vehicle_axis(row)
 		var/turf/T = locate(row["x"], row["y"], row["z"])
 		var/area/place = get_area(T)
-		lines += "[row["name"]], number [row["reg"]][row["builder"] ? ", built by [row["builder"]]" : ""]. Last known at [T ? "[T.x], [T.y][place ? " ([place.name])" : ""]" : "an unknown place"]."
+		lines += "[row["name"]][row["reg"] ? ", number [row["reg"]]" : ""][row["builder"] ? ", built by [row["builder"]]" : ""]. Last known at [T ? "[T.x], [T.y][place ? " ([place.name])" : ""]" : "an unknown place"]."
 	to_chat(src, jointext(lines, "<br>"))
 
 #undef FACTION_VEHICLES_MAX

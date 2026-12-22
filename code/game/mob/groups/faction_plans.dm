@@ -391,6 +391,18 @@
 		set_faction_plan_status(faction, row, PLAN_DONE)
 	return TRUE
 
+/// The faction whose plan of the sheet code is laid down at workshop, or null.
+/proc/faction_plan_builder(obj/structure/workshop, code)
+	var/list/plans = map?.recruitment_state()["plans"]
+	if (!islist(plans) || !length(code))
+		return null
+	for (var/faction in plans)
+		for (var/list/row in map.faction_plans(faction))
+			var/list/at = row["at"]
+			if (row["code"] == code && islist(at) && at.len == 3 && at[1] == workshop.x && at[2] == workshop.y && at[3] == workshop.z)
+				return faction
+	return null
+
 /// Hook (workshops): H finished the sheet code at workshop. Counts it for the plan laid down there, else for H's faction's plan of it.
 /proc/faction_plan_finished_at(obj/structure/workshop, code, mob/living/human/H)
 	if (!map || !length(code))
@@ -643,7 +655,7 @@
 	else if (faction_plan_unsited(row) && row["status"] != PLAN_DONE)
 		lines += row["kind"] == "building" ? "No site yet. Peg it out from a copy of the sheet, or members who work while away will choose one." : "No site yet. Build it anywhere, or members who work while away will choose one."
 	if (row["auto"] && row["status"] == PLAN_PROPOSED)
-		lines += "The faction has more goods to fetch than its members can carry on foot, and no workshop to build a truck in."
+		lines += row["auto"]
 	if (row["note"] && row["status"] != PLAN_DONE)
 		lines += row["note"]
 	if (row["kind"] == "building")
