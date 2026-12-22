@@ -12,8 +12,11 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 - A storey is 64 pixels (`TILT_STOREY`), two tiles, so a picture 64 pixels tall stays under the floor above.
   Walls and roofs are plain in colour. Doors and windows keep their own picture on the wall's side, and an upper floor shows
   the picture of what is laid on it (`floor_piece()`).
-- Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Each piece is coloured by
-  the light of its own tile, and a wall's side by that of the tile it faces.
+- Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and
+  roofs blend the light of their tile's corners (`piece_shade()`), so it runs on from tile to tile without a step. Furniture takes
+  the mean light of its tile. What lies on a raised piece resets its colour, but BYOND still hands it the opacity row of the
+  piece's colour matrix, so that row stays plain.
+- Ceiling lights hang just under the floor above (`tilt_hang()`).
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
   With `stay` it can be held part of the way or go back and forth, for filming. The flat pictures of walls, roofs and
   furniture lie on the raised ones and fade by half way.
@@ -51,4 +54,5 @@ sends nothing while it is off. The small 2.5D window of the side view ([side-vie
 
 Measured in the whole game with one player: 4 ms a look outdoors on a small map with a few houses, three looks a second. In the rave venue
 candidate with 437 people it is about 40 ms. `tiles_round()` and `free_view_never()` keep it down: `range()` alone took 34 ms there.
+In the empty hall, new light on all 672 raised pieces at once takes about 20 ms.
 With hills on every tile in view (about 900) a look takes about 9 ms and the start of a turn 13 ms.

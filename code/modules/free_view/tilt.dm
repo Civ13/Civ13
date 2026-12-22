@@ -670,7 +670,13 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 
 /// Returns how far up A hangs from the ceiling: the top of its picture is just under the floor above.
 /proc/tilt_hang(atom/A)
-	return A.layer == LIGHT_FIXTURE_CEILING_LAYER && isobj(A) && !tilt_model(A) ? TILT_STOREY - 34 : 0
+	if (!isobj(A) || tilt_model(A))
+		return 0
+	var/ceiling = initial(A.layer) == LIGHT_FIXTURE_CEILING_LAYER // its layer now depends on its storey
+	if (istype(A, /obj/structure/light_fixture))
+		var/obj/structure/light_fixture/F = A
+		ceiling = F.mount == "ceiling"
+	return ceiling ? TILT_STOREY - 34 : 0
 
 /// Returns whether A hangs on a wall that is cut away for the player.
 /datum/free_view/proc/wall_gone(obj/A, turf/T)
