@@ -186,6 +186,7 @@
 	/// Server-side chat translation (code/modules/chat/chat_translate.dm): the
 	/// host's Edge translator service (tools/edge-translator). Off unless set.
 	var/chat_translate_url = null
+	var/coingecko_api_key = null // free Demo key for live exchange rates; works without one
 
 	// In-game bug reports (code/modules/bug_reports). The token is deliberately not kept here.
 	var/bug_report_github_repo = "Civ13/Civ13"
@@ -593,6 +594,8 @@
 					config.voice_token_url = value
 				if ("chat_translate_url")
 					config.chat_translate_url = value
+				if ("coingecko_api_key")
+					config.coingecko_api_key = value
 
 				if ("bug_report_github_repo")
 					config.bug_report_github_repo = value
@@ -624,9 +627,6 @@
 		world.visibility = TRUE
 	else
 		world.visibility = FALSE
-	#ifdef OPENDREAM
-	log_world("Running in OpenDream mode")
-	#endif
 #define CIV13_WIKI_ROOT "https://civ13.github.io/Civ13/wiki/"
 /// The old MediaWiki at civ13.com/wiki is gone: civ13.com/wiki redirects to the
 /// GitHub Pages wiki but drops the path and query, so deep links landed on a

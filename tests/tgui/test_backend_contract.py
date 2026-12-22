@@ -417,7 +417,7 @@ class BackendContract(unittest.TestCase):
         source = (ROOT / 'code/game/objects/items/stacks/crafting_window.dm').read_text()
         hand_off = source.split('/proc/crafting_window_from_atlas(mob/viewer, product)', 1)[1].split('// Where a material is', 1)[0]
         # A working human only, a real type path, and only materials the server finds in reach.
-        self.assertLess(hand_off.index('!istype(H) || !H.client || H.stat || H.restrained()'), hand_off.index('text2path('))
+        self.assertLess(hand_off.index('!istype(H) || !window_viewer(H) || H.stat || H.restrained()'), hand_off.index('text2path('))
         self.assertLess(hand_off.index('ispath(wanted, /atom)'), hand_off.index('H.crafting_stacks_within_reach()'))
         self.assertIn('near.crafting_window_shown(H, TRUE, row)', hand_off)
         for action in ('produce_recipe', '.use(', 'put_in_hands', 'new wanted'):
@@ -496,7 +496,7 @@ class BackendContract(unittest.TestCase):
         fallback = source.split('/datum/nanoui/tgui/crafting_window/show_plain_page()', 1)[1].split('/obj/item/stack/proc/crafting_window_shown', 1)[0]
         self.assertLess(fallback.index('crafting_window_classic = TRUE'), fallback.index('S.list_recipes(H)'))
         shown = source.split('/obj/item/stack/proc/crafting_window_shown', 1)[1].split('/datum/crafting_window/ui_interact', 1)[0]
-        self.assertIn('!H.client || H.client.crafting_window_classic || H.client.modern_ui_failed', shown)
+        self.assertIn('!window_viewer(H) || H.client?.crafting_window_classic || H.client?.modern_ui_failed', shown)
         stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text()
         menu = stack.split('/obj/item/stack/proc/list_recipes(', 1)[1].split('// Custom qdel', 1)[0]
         self.assertLess(menu.index('if (crafting_window_shown(user, reach = TRUE))'), menu.index('user.set_using_object(src)'))

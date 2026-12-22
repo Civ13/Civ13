@@ -1300,6 +1300,8 @@ var/global/list/loft_treads = null
 // person was on, and a restored person wakes back up there (loft_wake_on) when
 // the floor is still there and free, or downstairs otherwise.
 /mob/living/human/var/loft_saved_storey = 0
+// The storey a restored person could not wake on, its floor not being there yet.
+/mob/living/human/var/tmp/loft_wake_missed = 0
 
 /mob/living/human/before_save()
 	. = ..()
@@ -1309,7 +1311,8 @@ var/global/list/loft_treads = null
 	. = ..()
 	var/storey = loft_saved_storey
 	loft_saved_storey = 0
-	loft_wake_on(storey)
+	// A buried place is laid again after the people are back (persistence/buried_sites.dm): it puts them down there.
+	loft_wake_missed = loft_wake_on(storey) ? 0 : storey
 
 /// Puts this human on storey (0: the ground) on their own tile at once, with no climb; clears stale loft state left by a save. Returns TRUE when they are up there.
 /mob/living/human/proc/loft_wake_on(storey)

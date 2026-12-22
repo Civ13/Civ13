@@ -1,5 +1,5 @@
-// Worker: keeps the pictures and appearances sent so far and draws each scene with
-// byond-devtools' renderer, so the page itself stays responsive.
+// Worker for a device without WebGL 2: keeps the pictures and appearances sent so far and draws
+// each scene with byond-devtools' renderer, so the page itself stays responsive.
 import { renderIngame } from './ingame-render.js';
 
 let icons = [], appearances = [];
@@ -7,17 +7,15 @@ let icons = [], appearances = [];
 /** An icon made of the pictures received, in the shape the renderer reads. */
 function icon(sprite) {
   const states = new Map();
-  return { width: sprite.width, height: sprite.height, states, findState: name => states.get(name) ?? null, frame: (state, dir) => state.pictures[state.dirs[dir] ?? state.dirs[2]] };
+  return { width: sprite.width, height: sprite.height, states, findState: name => states.get(name) ?? null, frame: (state, dir) => state.pixels[(state.dirs[dir] ?? state.dirs[2])[0]] };
 }
 
-onmessage = ({ data }) => {
-  if (data.reset) { icons = []; appearances = []; }
-  for (const sprite of data.sprites) {
-    const held = icons[sprite.icon - 1] ??= icon(sprite);
-    held.states.set(sprite.state, { dirs: sprite.dirs, pictures: sprite.pictures.map(text => Uint8Array.from(atob(text), c => c.charCodeAt(0))) });
+onmessage = ({ data: { news, dump } }) => {
+  for (const { reset, sprites, appearances: more } of news) {
+    if (reset) { icons = []; appearances = []; }
+    for (const sprite of sprites) (icons[sprite.icon - 1] ??= icon(sprite)).states.set(sprite.state, sprite);
+    appearances.push(...more);
   }
-  for (const a of data.appearances) appearances.push(a);
-  const started = performance.now();
-  const { width, height, rgba } = renderIngame({ ...data, appearances, icons: [] }, icons);
-  postMessage({ number: data.number, width, height, rgba, region: data.region, center: data.center, ms: performance.now() - started }, [rgba.buffer]);
+  const { width, height, rgba } = renderIngame({ ...dump, appearances, icons: [] }, icons);
+  postMessage({ width, height, rgba, region: dump.region, center: dump.center }, [rgba.buffer]);
 };

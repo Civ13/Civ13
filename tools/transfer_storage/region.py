@@ -85,8 +85,6 @@ MAX_MINE_REQUESTS = 100
 MAX_MINES = 500  # mines one land's snapshot lists
 MINE_RESULT_SECONDS = 24 * 3600
 MINE_FLAVORS = ('pit', 'deep', 'drift')
-# Buried Ruins (docs/treasure-maps/README.md) ask for a slot the same way, with the epoch of their map.
-RUIN_FLAVORS = ('ruin_survey', 'ruin_expedition', 'ruin_deep')
 _MINE_ID = re.compile(r'^mine-[1-9][0-9]{0,6}$')
 _MAP_ID = re.compile(r'^[A-Z][A-Z0-9_]{0,63}$')
 FACTION_NAME_MAX = 64
@@ -129,8 +127,8 @@ def mine_request_valid(request):
     op = request.get('op')
     if op == 'dig':
         head = request.get('head')
-        if set(request) - {'op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent', 'epoch'} \
-                or request.get('flavor') not in MINE_FLAVORS + RUIN_FLAVORS or type(head) is not dict \
+        if set(request) - {'op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent'} \
+                or request.get('flavor') not in MINE_FLAVORS or type(head) is not dict \
                 or set(head) not in ({'depth', 'x', 'y'}, {'depth', 'x', 'y', 'storey'}) \
                 or not all(type(head[k]) is int and 0 <= head[k] <= 4096 for k in ('depth', 'x', 'y')):
             return False
@@ -138,11 +136,6 @@ def mine_request_valid(request):
                                 or request['flavor'] != 'deep' or head['depth'] != 4):
             return False
         if type(request.get('top_depth')) is not int or not 1 <= request['top_depth'] <= 8:
-            return False
-        if request['flavor'] in RUIN_FLAVORS:
-            if type(request.get('epoch')) is not int or not 0 <= request['epoch'] <= 9:
-                return False
-        elif 'epoch' in request:
             return False
         if request['flavor'] == 'drift':
             return mine_id_valid(request.get('parent')) and request.get('origin_map') is None

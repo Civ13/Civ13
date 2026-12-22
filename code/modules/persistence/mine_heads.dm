@@ -93,8 +93,7 @@ var/global/mine_heads_read_at = 0
 	if(istype(map, /obj/map_metadata/nomads/mine))
 		if(storey)
 			return null
-		// A buried ruin is no mine: no drift leaves it (ruin_world.dm).
-		if(istype(map, /obj/map_metadata/nomads/mine/ruin) || !mine_world() || !underground_depth_of(T.z))
+		if(!mine_world() || !underground_depth_of(T.z))
 			return null
 		// Beside the bedrock rim of a mine floor.
 		if(T.x == 2 || T.y == 2 || T.x == world.maxx - 1 || T.y == world.maxy - 1)
@@ -120,8 +119,6 @@ var/global/mine_heads_read_at = 0
 		if("pit") return "pit mine"
 		if("deep") return "deep shaft"
 		if("drift") return "drift"
-	if(ruin_flavor_tier(flavor))
-		return "buried ruin"
 	return "mine"
 
 // Why a head cannot be dug at T on storey (0: the ground), or null.
@@ -270,9 +267,6 @@ var/global/mine_heads_read_at = 0
 	var/list/entry = mine_entry()
 	if(!entry)
 		return "No word comes up the shaft. Try again in a minute."
-	var/spent = spent_reason()
-	if(spent)
-		return spent
 	var/list/store = entry["store"]
 	if(islist(store) && flavor == "drift")
 		return "The drift has fallen in. What it left lies in the entrance store at the mine head up on the surface; once that is emptied the drift can be opened again."
@@ -534,10 +528,6 @@ var/global/mine_heads_read_at = 0
 /obj/structure/region_gate/mine_head/proc/store_prompt(count)
 	return "The entrance store holds [count] thing\s the mine left when it fell in. Take them out; the mine forms again once it is empty."
 
-// Why this head can never be climbed down again (an explored ruin: ruin_maps.dm), or null.
-/obj/structure/region_gate/mine_head/proc/spent_reason()
-	return null
-
 // What the first descent asks the coordinator for (op dig), standing at T.
 /obj/structure/region_gate/mine_head/proc/dig_request(mob/living/human/user, turf/T)
 	var/depth = mine_head_depth(T, storey_fitting)
@@ -562,7 +552,7 @@ var/global/mine_heads_read_at = 0
 	if(!mine_id)
 		return TRUE
 	var/list/entry = mine_entry()
-	if(!entry || islist(entry["store"]) || spent_reason())
+	if(!entry || islist(entry["store"]))
 		return FALSE
 	var/list/trip = entry["trip"]
 	return !islist(trip) || trip["state"] == "REFUSED"

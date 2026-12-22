@@ -37,6 +37,10 @@ ENDPOINT_ADAPTERS = """var/list/epoch_names = list("Stone Age")
 var/persistence_played_since_load = FALSE
 /datum/nomads_lifecycle_control/proc/sleeper_seen_seconds()
 	return null
+/proc/away_travellers()
+	return list()
+/proc/discord_players()
+	return 0
 /client/proc/agent_human_input()
 	return
 var/datum/orbit_map_turn_fixture/orbit_map_turn = null

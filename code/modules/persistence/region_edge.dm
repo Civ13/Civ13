@@ -375,7 +375,7 @@ var/global/list/region_edge_spans = list()
 		var/datum/agent_character/C = agent_handover_in_progress(src)
 		if (C?.session_agent && !from_bicycle && !pulling && !riding && !riding_mob && C.handover_current(C.queue_generation))
 			managed = C
-	if (pulledby || grabbed_by?.len || (!client && !managed && !agent_travel_account(src)))
+	if (pulledby || grabbed_by?.len || (!client && !managed && !agent_travel_account(src) && !away_travel_account(src)))
 		return FALSE
 	if (from_bicycle && driver_vehicle && region_edge_ridden_ok(driver_vehicle.type))
 		if (buckled != driver_vehicle || driver_vehicle.driver != src || get_turf(driver_vehicle) != loc)

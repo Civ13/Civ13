@@ -68,6 +68,8 @@ minutes in it) are saved with the body and carried on trips (`P["accolades"]`).
 | Defender | Be beside your seat when a siege on it fails, or near when a nomad raid is driven off | 20 |
 | Teacher | 3 other accounts learn a subject from a chapter you wrote | 20 |
 | Magistrate | Judge 5 different other accounts at your faction's gavel block | 20 |
+| Treasure Hunter | Dig at the X of an old treasure map and open the way down (listed only while the group option `ruins` is on) | 15 |
+| Antiquary | Record 5 different things in one buried place (listed only while `ruins` is on) | 20 |
 
 Founder, Teacher and Magistrate count another account only when it has at least 5 hours
 of its own play (`shared_records.playtime_hours`) and is not a guest or host

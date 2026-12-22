@@ -34,6 +34,8 @@ CONTROLS = {
                       'FAIL: a raw field to an object on another level comes back after load'),
     'no-last-place': (LAZY_REF, '\t\t\t\tlazy_ref_find_at_last_place(id)\n', '\t\t\t\tcontinue\n',
                       'FAIL: a raw field to an object saved before it had an id comes back after load'),
+    'no-adoption': (LOADING, '\t\t\tif(lazy_field_saved_raw(object, v, savefile.dir))\n', '\t\t\tif(FALSE)\n',
+                    'FAIL: a field converted since the save keeps its link'),
 }
 
 

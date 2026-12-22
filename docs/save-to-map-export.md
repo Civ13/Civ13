@@ -47,7 +47,7 @@ extraction is now `export.py`; it never loads a save into a game.
 
 This design uses the inspected baseline's existing source contracts. Future
 topology, elevation and spawn changes require explicit integration review.
-Sharding improvements and OpenDream are outside this milestone.
+Sharding improvements are outside this milestone.
 
 ## Proposed pipeline and trust boundaries
 

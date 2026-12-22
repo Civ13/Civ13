@@ -79,6 +79,14 @@
 	spawn(1000)
 		closing_areas()
 
+/obj/map_metadata
+	// Battle Royale: whether each death is announced with its name and place.
+	var/announces_ghosts = TRUE
+
+/// Map hook: the name joining player H fights under in a Battle Royale (job_controller.dm).
+/obj/map_metadata/proc/battleroyale_name(mob/living/human/H)
+	return H.ckey
+
 //////////////////SCREEN HELPERS////////////////////////////
 /obj/screen/areashow
 	maptext = "<center><font color='yellow'>Unknown Area</font></center>"

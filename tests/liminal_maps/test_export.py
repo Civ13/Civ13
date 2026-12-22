@@ -7,19 +7,19 @@ import tempfile
 import unittest
 from tools.liminal_maps.prototype import preset,generate
 from tools.liminal_maps.__main__ import write_bundle
-from tools.liminal_maps.native import (ExportError,build_cells,dmm_text,export,native_catalog,parse_dmm,
-                                       verify_export,NATIVE_CATALOG_PATH)
+from tools.liminal_maps.native import AREA,FLOORS,WALL,WALLS,ExportError,build_cells,dmm_text,export,parse_dmm,verify_export
+from tools.liminal_maps.rooms import ASSETS
 
 ROOT=Path(__file__).resolve().parents[2]
-# Update together with an intended change to the layouts, native catalog or exporter.
-DEFAULT_MAP_SHA256='53d85f4136c4dd969d3589f92f8bc0269c3459ae05617e789bdec17bc48a2652'
+# Update together with an intended change to the rooms, turfs or exporter.
+DEFAULT_MAP_SHA256='e776a42e677959a903592c25d006fd781037f957ccfc44a6b0ae63f0588b02be'
 
 
 def defined_types():
     types=set()
     for path in (ROOT/'code').rglob('*.dm'):
         for line in path.read_text(encoding='utf-8',errors='ignore').splitlines():
-            m=re.match(r'(/[A-Za-z0-9_/]+)\s*$',line)
+            m=re.match(r'(/[A-Za-z0-9_/]+)\s*(?://.*)?$',line)
             if m:types.add(m.group(1))
     return types
 
@@ -39,48 +39,51 @@ class ExportTests(unittest.TestCase):
         report=verify_export(self.root/'export',self.doc)
         self.assertEqual('VERIFIED_STATIC_DMM',report['status']);self.assertFalse(report['native_ready'])
         proof=json.loads((self.root/'export/parse-back.json').read_text())
-        self.assertEqual('PARSED_BACK_EQUAL',proof['status']);self.assertEqual(53*20,proof['tiles']);self.assertEqual(30,proof['apertures'])
+        self.assertEqual('PARSED_BACK_EQUAL',proof['status']);self.assertEqual(89*45,proof['tiles']);self.assertEqual(66,proof['apertures'])
     def test_every_type_exists_in_the_codebase(self):
-        catalog=native_catalog();known=defined_types()
-        paths=[catalog['area'],*catalog['turfs'].values(),*(o['type'] for o in catalog['objects'].values() if o['type'])]
+        known=defined_types();paths=[AREA,*FLOORS.values(),*WALLS.values(),*(t for t,_ in ASSETS.values())]
         self.assertEqual([],[p for p in paths if p not in known])
-    def test_blocking_flags_match_code_density(self):
-        # A walkable tile must never get a dense object; a solid tile may be more open than planned.
-        self.assertEqual({'chair','computer','paper','noticeboard','sink'},
-                         {k for k,o in native_catalog()['objects'].items() if not o['blocks'] and o['type']})
     def test_walkable_floor_stays_walkable(self):
-        cells,_=build_cells(self.doc);rows=self.doc['blueprint']['rows'];wall=native_catalog()['turfs']['wall']
-        dense={o['type'] for o in native_catalog()['objects'].values() if o['blocks'] and o['type']}
+        cells,_=build_cells(self.doc);rows=self.doc['blueprint']['rows'];dense={t for t,solid in ASSETS.values() if solid}
         for (x,y),entry in cells.items():
-            if rows[y][x]=='F':
-                self.assertNotEqual(wall,entry[-2],(x,y))
-                self.assertFalse(any(part.split('{')[0] in dense for part in entry[:-2]),(x,y))
-            if rows[y][x] in 'WV':self.assertEqual(wall,entry[-2],(x,y))
+            is_wall=entry[-2].startswith(WALL)
+            self.assertEqual(rows[y][x] in 'WV',is_wall,(x,y))
+            if rows[y][x]=='F':self.assertFalse(any(part.split('{')[0] in dense or 'density = 1' in part for part in entry[:-2]),(x,y))
+            if rows[y][x]=='B':self.assertTrue(any(part.split('{')[0] in dense or 'density = 1' in part for part in entry[:-2]),(x,y))
+    def test_wall_joints_are_written_into_the_map(self):
+        cells,_=build_cells(self.doc);rows=self.doc['blueprint']['rows'];w,h=len(rows[0]),len(rows)
+        for (x,y),entry in cells.items():
+            if rows[y][x] not in 'WV':continue
+            joint=int(re.search(r'icon_state = "[a-z]+(\d+)"',entry[-2]).group(1))
+            for dx,dy,bit in ((0,1,1),(0,-1,2),(1,0,4),(-1,0,8)):
+                if 0<=x+dx<w and 0<=y+dy<h:self.assertEqual(rows[y+dy][x+dx] in 'WV',bool(joint&bit),(x,y))
     def test_sidecar_anchors(self):
         side=json.loads((self.root/'export/sidecar.json').read_text())
         self.assertEqual('STATIC_EXPORT_ONLY_NO_MODE',side['status'])
         self.assertEqual(['find-marker','service-task'],[o['id'] for o in side['objectives']])
         self.assertEqual(['SERVICE_DONE'],side['exits'][0]['requires_flags'])
         grid,_,_=parse_dmm((self.root/'export/map.dmm').read_text())
-        floors={t for t in native_catalog()['turfs'].values()}-{native_catalog()['turfs']['wall']}
+        floors=set(FLOORS.values())
         for anchor in side['spawns']+side['objectives']+side['exits']:
-            x,y=anchor['at'];self.assertIn(grid[(x-1,y-1)][-2],floors,anchor['id'])
+            x,y=anchor['at'];self.assertIn(grid[(x-1,y-1)][-2].split('{')[0],floors,anchor['id'])
     def test_tampered_export_is_refused(self):
         folder=self.root/'tampered';export(self.doc,folder)
-        text=(folder/'map.dmm').read_text();(folder/'map.dmm').write_text(text.replace('/turf/wall/cement','/turf/floor/plating/steel',1))
+        text=(folder/'map.dmm').read_text();(folder/'map.dmm').write_text(text.replace(WALL+'{','/turf/floor/plating/steel{',1))
         with self.assertRaises(ExportError):verify_export(folder,self.doc)
     def test_existing_output_is_refused(self):
         with self.assertRaises(ValueError):export(self.doc,self.root/'export')
-    def test_blocking_asset_on_walkable_floor_is_refused(self):
-        catalog=native_catalog();catalog['objects']['chair']['blocks']=True
-        with self.assertRaises(ExportError) as caught:build_cells(self.doc,catalog)
-        self.assertIn('WALKABLE_BLOCKED',str(caught.exception))
-    def test_unmapped_asset_is_refused(self):
-        catalog=native_catalog();del catalog['objects']['locker']
-        with self.assertRaises(ExportError) as caught:build_cells(self.doc,catalog)
-        self.assertIn('UNMAPPED_ASSET',str(caught.exception))
+    def test_plan_from_other_rooms_is_refused(self):
+        doc=deepcopy(self.doc);doc['content_version']='liminal-authored-rooms/0.2.0'
+        with self.assertRaises(ExportError) as caught:build_cells(doc)
+        self.assertIn('VERSION',str(caught.exception))
+    def test_furniture_on_the_wrong_kind_of_tile_is_refused(self):
+        rows=self.doc['blueprint']['rows'];solid=next((x,y) for y,r in enumerate(rows) for x,c in enumerate(r) if c=='B')
+        for tile,code in (('F','WALKABLE_BLOCKED'),('W','WALL_CONTENT'),('V','VOID')):
+            doc=deepcopy(self.doc);r=doc['blueprint']['rows'];r[solid[1]]=r[solid[1]][:solid[0]]+tile+r[solid[1]][solid[0]+1:]
+            with self.assertRaises(ExportError) as caught:build_cells(doc)
+            self.assertIn(code,str(caught.exception))
     def test_parser_rejects_malformed_maps(self):
-        cells,_=build_cells(self.doc);text=dmm_text(cells,53,20)
+        cells,_=build_cells(self.doc);text=dmm_text(cells,89,45)
         for broken in [text.replace('/area/caribbean/roofed)','/area/caribbean/roofed,/obj/structure/sink)',1),
                        text.replace('(1,1,1) = {"\n','(1,1,1) = {"\nzz\n',1),
                        text.replace('"}\n','')]:
@@ -96,5 +99,3 @@ class ExportTests(unittest.TestCase):
             sys.argv=['liminal_maps','verify-export',str(self.root/'cli'),'--chapter',str(chapter)]
             with contextlib.redirect_stdout(io.StringIO()):self.assertEqual(0,main())
         finally:sys.argv=argv
-    def test_native_catalog_is_pinned(self):
-        self.assertEqual('civ13-liminal-native-catalog/1',json.loads(NATIVE_CATALOG_PATH.read_text())['schema'])

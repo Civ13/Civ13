@@ -312,15 +312,46 @@ var/liminal_runtime_error = FALSE
 	O.join(F)
 	liminal_check(!O.place_threat(O.liminal.started_at + 400) && O.liminal.threat_state == "NONE", "threats can be switched off per map")
 
+/obj/structure/swallowed/liminal_probe
+	prop = /obj/structure/filingcabinet
+/obj/structure/swallowed/liminal_probe/sunk
+	depth = 10
+
 /proc/liminal_scene_checks()
 	var/area/caribbean/liminal/L = new
 	liminal_check(L.location == AREA_INSIDE && L.sound_env == 11 && !L.ambience.len, "the facility is indoors, with hallway reverb and no looping ambience")
 	var/obj/map_metadata/liminal_facility/probe/M = new(locate(6, 12, 1))
 	liminal_check(M.times_of_day.len == 1 && M.times_of_day[1] == "Night" && M.no_time_of_day_cycle && !M.ambience.len, "the round keeps one dim time of day")
-	var/obj/structure/lamp/lamp_big/alwayson/white/T = new(locate(2, 6, 1))
-	var/obj/structure/lamp/lamp_small/alwayson/white/B = new(locate(3, 6, 1))
-	liminal_check(T.on && !T.powerneeded && T.light_range == 4 && B.on && !B.powerneeded && B.light_range == 3, "tubes and bulbs light steadily without power")
+	var/obj/structure/lamp/lamp_big/alwayson/backrooms/T = new(locate(2, 6, 1))
+	var/obj/structure/lamp/lamp_big/alwayson/backrooms/dead/B = new(locate(3, 6, 1))
+	liminal_check(T.on && !T.powerneeded && T.light_range == 5 && !T.density && !B.on && !B.light_range, "ceiling panels light steadily without power, dead ones stay dark")
 	var/datum/liminal_era_policy/P = new
-	liminal_check(P.permits_prop(T.type) && P.permits_prop(B.type) && !P.permits_prop(/obj/structure/lamp/lamp_big), "only the unpowered lights are on the prop list")
+	liminal_check(P.permits_prop(T.type) && P.permits_prop(B.type) && !P.permits_prop(/obj/structure/lamp/lamp_big), "only the ceiling panels are on the prop list")
+	// Wall skins follow their neighbours, and floors keep the state the map gave them.
+	var/turf/W1 = locate(9, 6, 1)
+	W1.ChangeTurf(/turf/wall/backrooms/rot, FALSE, FALSE)
+	var/turf/W2 = locate(10, 6, 1)
+	W2.ChangeTurf(/turf/wall/backrooms, FALSE, FALSE)
+	var/turf/wall/backrooms/left = locate(9, 6, 1)
+	var/turf/wall/backrooms/right = locate(10, 6, 1)
+	left.check_relatives(TRUE)
+	right.check_relatives(TRUE)
+	liminal_check(left.icon_state == "rot4" && right.icon_state == "paper8" && left.density && left.opacity, "wallpaper joins across skins ([left.icon_state], [right.icon_state])")
+	// A half-swallowed cabinet: borrowed picture, nothing left below the floor line.
+	var/obj/structure/swallowed/plain = new /obj/structure/swallowed/liminal_probe(locate(5, 6, 1))
+	var/obj/structure/swallowed/sunk = new /obj/structure/swallowed/liminal_probe/sunk(locate(5, 7, 1))
+	var/icon/whole = icon(plain.icon)
+	var/icon/part = icon(sunk.icon)
+	var/same = TRUE
+	var/seen = 0
+	for (var/x in 1 to 32)
+		for (var/y in 1 to 32)
+			var/pixel = part.GetPixel(x, y)
+			if (pixel)
+				seen++
+			if (pixel != (y + 10 <= 32 ? whole.GetPixel(x, y + 10) : null))
+				same = FALSE
+	liminal_check(seen && same, "a sunk piece shows its upper part, moved down ([seen] pixels)")
+	liminal_check(sunk.name == "filing cabinet" && P.permits_prop(sunk.prop) && P.permits_prop(/obj/structure/swallowed), "it keeps the name of the piece it was")
 	var/obj/item/flashlight/flashlight/FL = new(locate(4, 6, 1))
 	liminal_check(P.permits_equipment(FL.type), "the issued flashlight is the handheld light")

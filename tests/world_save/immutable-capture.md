@@ -17,7 +17,7 @@ must reach its exact named failure; an arbitrary error, timeout or compile failu
 fails the case. All attempted cases retain compiler/runtime logs, generated inputs,
 source hashes, cleanup records and results in the exact-head artifact for seven days.
 The workflow checks checkout identity and records Git blob identities. No production
-save, Gaia process, OpenDream runtime or client is launched.
+save, Gaia process or client is launched.
 
 For a separately authorized isolated local test, use a verified full Python path:
 

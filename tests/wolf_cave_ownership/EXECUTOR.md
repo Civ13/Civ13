@@ -1,7 +1,7 @@
 # Dedicated cave executor: source/offline review only
 
 This executor is dedicated to the existing seven cave cases. It imports no
-floor-decal, OpenDream, benchmark, grant or lease code. Three separately reviewed
+floor-decal, benchmark, grant or lease code. Three separately reviewed
 native invocations stopped in the first fixed compile at the strict member guard;
 no daemon ran. See README.md for the fixture error and pending revised build.
 All executor tests use fake processes and injected DLL functions;

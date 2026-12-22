@@ -184,7 +184,7 @@ results, timeouts and unclean child exits reject evidence. Its `--negative-contr
 integrity` removes only the production metadata digest comparison and must fail
 the independent modern tamper assertion. CI runs the normal fixture and all three
 controls and retains attempted-run logs/saves on failure. BYOND fixture success
-would not establish OpenDream behavior, coherent snapshot recovery, the 300-second
+would not establish coherent snapshot recovery, the 300-second
 crash-loss bound, zero-loss clean stopping or a month of crash-free operation.
 
 `Load_Entry` supplies a location only when constructing atoms. Non-atom datums,
@@ -345,7 +345,7 @@ On Windows use a verified full Python interpreter path. See
 [the reader-contract probe](../../docs/extraction-reader-contract-probe.md) for
 the exact native stages, receipt gates, fixture adapter limits, omission assertions
 and unsupported outcomes. Same-world writes, other cooperating BYOND worlds and
-arbitrary host writers are separate boundaries. OpenDream is not tested here.
+arbitrary host writers are separate boundaries.
 
 ## Windows read-only native-open candidate
 
@@ -433,13 +433,13 @@ the actual saver/loader with an injected rejuvenation adapter, not human gamepla
 
 `string_path_roundtrip.dme` reuses the offline production saver/loader round trip
 with a `text2file` adapter that rejects non-string paths and delegates string
-paths to the native disk writer. This models the path contract in OpenDream
-engine commit `3a20a7876a52513596edf195a75e08459afd4e9a`. Compile and run it in
+paths to the native disk writer. This keeps metadata paths
+plain strings. Compile and run it in
 temporary storage with the same process bounds and diagnostic checks as the
 ordinary fixture. Its negative control restores `file("map_saves/map.txt")` for
 `F0` in a generated copy of `saving.dm`; require the metadata-write failure and
 absence of a completion marker. The adapter is a compatibility regression,
-not proof of an OpenDream save or fresh-process recovery.
+not proof of fresh-process recovery.
 
 `run-string-path.py --byond-bin <516.1681-bin> --expected-saving-sha256
 <reviewed-source-hash>` stages the fixture and production includes in temporary
@@ -501,8 +501,7 @@ per ten wall-clock seconds, except forced save/metadata/level/completion boundar
 The clock uses `world.timeofday` with midnight wrap, for bounded runs shorter
 than 24 hours. It is not monotonic; host clock adjustments can affect intervals.
 The outer process guard's monotonic timer remains authoritative for timeouts.
-Older helpers used `world.realtime`; OpenDream commit `3a20a787` returned only
-its 0-9 decisecond component, preventing periodic reports. Those reports cannot
+Reports from older helpers that used `world.realtime` cannot
 establish elapsed or yield duration, or prove traversal stalled.
 Rows include actual map dimensions, the active level's completed turf and
 entry/list counts, real elapsed deciseconds, world time, tick usage and
@@ -622,8 +621,7 @@ original hook exceptions and inactive delegation with a deterministic clock.
 time and must fail the exact category assertion with the save marker preserved.
 The fake clock validates accounting, not actual engine elapsed time or overhead.
 This is a new measurement-contract smoke, not a rerun to recover inaccessible
-original diagnostic cases. Actual OpenDream clock/phase behavior needs the
-runtime owner's distinct small smoke before a full Gaia launch. A partial save
+original diagnostic cases. A partial save
 still rejects recovery; fresh-process VERIFY requires a complete stopped,
 source-bound generation.
 # Full Gaia profiling packet (source only)

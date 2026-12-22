@@ -82,7 +82,7 @@ var/global/datum/shard_group/shard_group = new
 	var/edge_travel_oceans = FALSE
 	// Small mines may be dug (mine_heads.dm): the host's group option mines.
 	var/mines = FALSE
-	// Buried Ruins (docs/treasure-maps/README.md): treasure maps to ruins under lands; needs mines.
+	// Treasure maps to buried sites (docs/buried-sites.md): the host's group option ruins.
 	var/ruins = FALSE
 	var/saving_loop = FALSE
 	// host:port of the host's doorman (scripts/gaia-host/doorman.py), which knows
@@ -158,7 +158,7 @@ var/global/datum/shard_group/shard_group = new
 	doorman = null
 	edge_travel_oceans = settings["edge_travel_oceans"] == TRUE || settings["edge_travel_oceans"] == 1
 	mines = settings["mines"] == TRUE || settings["mines"] == 1
-	ruins = mines && (settings["ruins"] == TRUE || settings["ruins"] == 1)
+	ruins = settings["ruins"] == TRUE || settings["ruins"] == 1
 	if(!isnull(settings["doorman"]))
 		if(!shard_address_valid(settings["doorman"]))
 			return refuse("doorman must be a host:port address")
@@ -249,6 +249,7 @@ var/global/datum/shard_group/shard_group = new
 			peer["airship_voyages"] = FALSE
 			peer["sea_berth_passage"] = FALSE
 			peer["pigeon_post"] = FALSE
+			peer["away_travel"] = FALSE
 			peer["vehicle_lock_handoffs"] = FALSE
 	if(istext(settings["mainland"]) && (settings["mainland"] in found))
 		mainland = settings["mainland"]
@@ -304,6 +305,7 @@ var/global/datum/shard_group/shard_group = new
 	.["airship_voyages"] = TRUE
 	.["sea_berth_passage"] = TRUE
 	.["pigeon_post"] = TRUE
+	.["away_travel"] = TRUE
 	.["vehicle_lock_handoffs"] = save_minutes > 0 && !reset_minutes
 	// Nothing can arrive while the agent here is on hold (transfer_bridge.dm).
 	if(transfer_bridge && transfer_bridge.held())
@@ -368,6 +370,7 @@ var/global/datum/shard_group/shard_group = new
 	peer["airship_voyages"] = (reply["airship_voyages"] == TRUE)
 	peer["sea_berth_passage"] = (reply["sea_berth_passage"] == TRUE)
 	peer["pigeon_post"] = (reply["pigeon_post"] == TRUE)
+	peer["away_travel"] = (reply["away_travel"] == TRUE)
 	peer["vehicle_lock_handoffs"] = (reply["vehicle_lock_handoffs"] == TRUE)
 	peer["players"] = isnum(reply["players"]) ? reply["players"] : null
 	peer["free_berths"] = isnum(reply["free_berths"]) ? reply["free_berths"] : null

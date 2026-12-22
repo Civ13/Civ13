@@ -1,5 +1,5 @@
 /**
- * Civ13 inside Discord: the web page of the Discord Activity, with the live view and the
+ * Civ13 inside Discord: the web page of the Discord Activity, with the live view, play and the
  * planners behind it.
  *
  *   node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
@@ -9,23 +9,27 @@
  * page itself. Standard library only, plus byond-devtools' icon reader and renderer.
  */
 import { createPublicKey, randomBytes, verify } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { Game, GameError } from './topic.mjs';
-import { Planners, planRequest } from './planners.mjs';
-import { IconFiles, spriteOf } from './sprites.mjs';
+import { Planners, pageForFrame, planRequest } from './planners.mjs';
+import { IconFiles, pngOf, spriteOf } from './sprites.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FRAME_MS = 200;     // at most five frames a second for one viewer
+const FRAME_MS = 50;      // twenty frames a second for one viewer
+const QUIET_MS = 200;     // between looks while nothing has moved for LIVELY_MS and nobody plays
+const LIVELY_MS = 3000;
+const LAND_PER_SECOND = 120; // looks at one land by all viewers together, about 15% of its time
+const UNREAD = 40;        // frames kept for a page that has not confirmed them
 const HOLD_MS = 15000;    // how long a request waits for something to change
 const IDLE_MS = 60000;
 const MAX_VIEWERS = 20;
 const SLOTS = [1, 2, 3, 4]; // character_slots_max in the game
 const REJOIN_MS = 10000;  // how often a view of a saved character looks for one being played
-const MAX_BODY = 1024, MAX_DESIGN = 32768;
+const MAX_BODY = 1024, MAX_DESIGN = 32768, MAX_PLAY = 32768;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const MESSAGES = {
   absent: "None of your characters is in the open in a land that is awake now.",
@@ -38,6 +42,10 @@ const MESSAGES = {
   locked_out: "The game isn't letting this app in right now. It will try again in a few minutes.",
   bad_design: "That design code couldn't be read.",
   too_large: 'There is too much in view to show here.',
+  not_playing: 'You are not playing this character now.',
+  watch_gone: 'The view was started again. Try once more.',
+  forbidden: "This land can't be played from here yet.",
+  unknown_action: "This land can't be played from here yet.",
 };
 const isId = v => typeof v === 'string' && /^[1-9]\d{16,19}$/.test(v);
 
@@ -69,10 +77,42 @@ export function signedUser(headers, applicationId, key, now = Date.now() / 1000)
 /** An ed25519 public key object from its 32 bytes in hex. */
 export const publicKey = hex => createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(hex, 'hex')]), format: 'der', type: 'spki' });
 
-/** One person's live view. Each answer carries what is new since the last one they confirmed. */
+const INPUTS = {
+  walk: ['dir'], say: ['text'], emote: ['text'], press: ['key'], answer: ['ask', 'value'], close: ['window'], link: ['window', 'href'],
+  click: ['id', 'x', 'y', 'button', 'shift', 'ctrl', 'alt', 'ix', 'iy', 'sx', 'sy'], double: ['id', 'x', 'y', 'button', 'ix', 'iy', 'sx', 'sy'],
+  drag: ['id', 'x', 'y', 'to', 'tx', 'ty'], verb: ['verb', 'id', 'x', 'y', 'own'],
+};
+const plain = v => v === null || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 20000);
+/** Only the fields the world knows, or null when `from` holds anything else than text and numbers. */
+function pick(from, keys) {
+  const out = {};
+  for (const key of keys) if (from[key] !== undefined) { if (!plain(from[key])) return null; out[key] = from[key]; }
+  return out;
+}
+
+/** The world's arguments for what a player sent, or null when it isn't a play request. */
+export function playRequest(body) {
+  const { op, inputs } = body ?? {};
+  if (['start', 'stop', 'commands'].includes(op)) return { op };
+  if (op === 'menu') { const at = pick(body, ['id', 'x', 'y']); return at && { op, ...at }; }
+  if (op !== 'input' || !Array.isArray(inputs) || !inputs.length || inputs.length > 12) return null;
+  const rows = inputs.map(row => {
+    const keys = typeof row?.do === 'string' && Object.hasOwn(INPUTS, row.do) ? INPUTS[row.do] : null, fields = keys && pick(row, keys);
+    return fields && { do: row.do, ...fields };
+  });
+  return rows.every(Boolean) ? { op, inputs: rows } : null;
+}
+
+/**
+ * One person's live view. The page keeps several requests open, and each is answered with one
+ * frame, so frames keep coming however long an answer travels. A frame is only read from the
+ * world while a request waits for it: a slow connection gets fewer, never late ones.
+ */
 class Viewer {
-  constructor(app, user, slot) {
-    Object.assign(this, { app, user, slot, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, last: null, land: null, watch: null, icons: [], sent: new Set(), polled: 0, used: Date.now(), busy: false, closed: false });
+  constructor(app, user, slot, before) {
+    // The world keeps one watch for each person, so their last view has to finish first.
+    Object.assign(this, { app, before: before?.ran, ran: null, user, slot, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, unread: new Map(), waiting: [], running: false,
+      playing: false, moved: Date.now(), land: null, watch: null, icons: [], sent: new Set(), polled: 0, used: Date.now(), closed: false });
   }
 
   /** The character in one slot, or with none the one being played, in whichever land holds them. */
@@ -80,6 +120,7 @@ class Viewer {
     const args = { discord: this.user, ...(slot ? { slot } : {}) };
     let last = new GameError('absent');
     for (const land of await this.app.game.lands()) {
+      if (this.closed) break;
       try {
         const got = await this.app.game.frame(land.port, args);
         this.land = land; this.watch = got.watch; this.at = slot;
@@ -107,8 +148,16 @@ class Viewer {
     throw last;
   }
 
+  /** Milliseconds between two looks. Everyone watching one land shares what it can spare. */
+  #pace() {
+    if (!this.playing && Date.now() - this.moved > LIVELY_MS) return QUIET_MS;
+    let busy = 0;
+    for (const v of this.app.viewers.values()) if (v.running && v.land?.id === this.land?.id) busy++;
+    return Math.max(FRAME_MS, busy * 1000 / LAND_PER_SECOND);
+  }
+
   async #read() {
-    const wait = this.polled + FRAME_MS - Date.now();
+    const wait = this.polled + this.#pace() - Date.now();
     if (wait > 0) await new Promise(r => setTimeout(r, wait));
     this.polled = Date.now();
     if (!this.land) return this.#find();
@@ -136,22 +185,63 @@ class Viewer {
       const sprite = spriteOf(icon, a.icon, a.icon_state);
       if (sprite) sprites.push(sprite);
     }
-    const { icons, ...scene } = frame;
-    return { number: ++this.number, land: this.land.id, ...scene, sprites };
+    const { icons, ...scene } = frame, { play } = scene, land = this.land.id;
+    this.playing = Boolean(frame.playing);
+    for (const [name, [source, state]] of Object.entries(play?.pictures ?? {})) this.app.pictures.set(name, { root, source, state });
+    delete play?.pictures;
+    for (const page of Object.values(play?.pages ?? {})) page.html = pageForFrame(page.html, `/window/${land}/`, '/game-page.js');
+    return { number: ++this.number, land, ...scene, sprites };
   }
 
-  /** The answer after number `after`: the one they missed again, or the next thing that changes. */
-  async next(after, gone) {
+  /** Reads frames for as long as a request waits for one. */
+  async #run() {
+    this.running = true;
+    try {
+      await this.before;
+      this.before = null;
+      while (this.waiting.length && !this.closed) {
+        const frame = await this.#read();
+        if (!frame) continue;
+        this.moved = Date.now();
+        const answer = await this.#answer(frame);
+        this.unread.set(answer.number, answer);
+        this.unread.delete(answer.number - UNREAD);
+        this.waiting.shift()?.(answer);
+      }
+    } catch (error) {
+      for (const give of this.waiting.splice(0)) give(error);
+    } finally { this.running = false; }
+  }
+
+  /** The answer to a page that has every frame up to `got`: the one it says it lost, or the next one that is new. */
+  async next(got, lost, res) {
     this.used = Date.now();
-    if (this.last && after !== this.last.number) return this.last;
-    const until = Date.now() + HOLD_MS;
-    while (!gone()) {
-      const frame = await this.#read();
-      this.used = Date.now();
-      if (frame) return this.last = await this.#answer(frame);
-      if (Date.now() >= until) break;
-    }
-    return { same: true };
+    for (const number of this.unread.keys()) if (number <= got) this.unread.delete(number);
+    if (lost && this.unread.has(lost)) return this.unread.get(lost);
+    if (lost && lost <= this.number) return { restart: true }; // too old: the page starts again
+    const answer = await new Promise(resolve => {
+      const leave = () => { this.waiting = this.waiting.filter(w => w !== give); resolve({ same: true }); };
+      const timer = setTimeout(leave, HOLD_MS), give = value => { clearTimeout(timer); res.off('close', leave); resolve(value); };
+      res.on('close', leave);
+      this.waiting.push(give);
+      if (!this.running) this.ran = this.#run();
+    });
+    this.used = Date.now();
+    if (answer instanceof Error) throw answer;
+    return answer;
+  }
+
+  /** Ends the view, and every request still waiting on it. */
+  close() {
+    this.closed = true;
+    for (const give of this.waiting.splice(0)) give({ same: true });
+  }
+
+  /** Passes what a player did to the land their character is in. */
+  async play(ask) {
+    this.used = Date.now();
+    if (!this.land) throw new GameError('absent');
+    return this.app.game.play(this.land.port, { discord: this.user, watch: this.watch, ...ask });
   }
 }
 
@@ -159,19 +249,14 @@ export async function createApp(raw, { game } = {}) {
   const config = checkConfig(raw), key = publicKey(config.public_key);
   const devtools = path.resolve(config.devtools);
   const { decodeDmi } = await import(pathToFileURL(path.join(devtools, 'src', 'dmi.js')));
-  const app = { config, game: game ?? new Game(config.group_root), files: new IconFiles(decodeDmi) };
-  const viewers = new Map(); // Discord user ID -> their one view
+  const app = { config, game: game ?? new Game(config.group_root), files: new IconFiles(decodeDmi),
+    viewers: new Map(), // Discord user ID -> their one view
+    pictures: new Map() }; // file name a game window uses -> {root, source, state}
+  const { viewers } = app;
   const planners = new Planners(app.game, config.group_root), planning = new Set();
   const page = async (file, type) => ({ body: await readFile(file), type });
-  const statics = {
-    '/': await page(path.join(HERE, 'public', 'index.html'), '.html'),
-    '/app.js': await page(path.join(HERE, 'public', 'app.js'), '.js'),
-    '/planners.js': await page(path.join(HERE, 'public', 'planners.js'), '.js'),
-    '/plan-page.js': await page(path.join(HERE, 'public', 'plan-page.js'), '.js'),
-    '/draw.js': await page(path.join(HERE, 'public', 'draw.js'), '.js'),
-    '/style.css': await page(path.join(HERE, 'public', 'style.css'), '.css'),
-    '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js'),
-  };
+  const statics = { '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js') };
+  for (const name of await readdir(path.join(HERE, 'public'))) statics[name === 'index.html' ? '/' : `/${name}`] = await page(path.join(HERE, 'public', name), path.extname(name));
   statics['/'].body = Buffer.from(statics['/'].body.toString('utf8').replace('APPLICATION_ID', config.application_id));
 
   const send = (req, res, status, body, type = 'application/json; charset=utf-8') => {
@@ -181,6 +266,22 @@ export async function createApp(raw, { game } = {}) {
     res.writeHead(status, { ...headers, 'Content-Length': bytes.length });
     res.end(bytes);
   };
+
+  /** A file a game window asks for: a picture it was given, or its own land's scripts and styles. */
+  async function windowFile(url) {
+    const [, land, name] = /^\/window\/([a-z0-9_-]{1,24})\/([\w.-]{1,80})$/.exec(url) ?? [];
+    const picture = app.pictures.get(name);
+    if (picture) {
+      const icon = await app.files.load(picture.root, { source: picture.source });
+      return icon && { body: pngOf(icon, picture.state), type: 'image/png' };
+    }
+    const [, base, ext] = /^(civ13-tgui(?:-bootstrap)?)(?:\.[0-9a-f]{1,32})?\.(js|css)$/.exec(name ?? '') ?? [];
+    if (!base) return null;
+    for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
+      try { return { body: await readFile(path.join(root, 'UI', 'tgui', `${base}.${ext}`)), type: TYPES[`.${ext}`] }; } catch { /* not kept there */ }
+    }
+    return null;
+  }
 
   async function readBody(req, max = MAX_BODY) {
     let text = '';
@@ -197,24 +298,36 @@ export async function createApp(raw, { game } = {}) {
       let slot;
       try { ({ slot = null } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
       if (slot !== null && !(Number.isInteger(slot) && slot >= 1 && slot <= 16)) return send(req, res, 400, { error: 'bad_request' });
-      for (const [id, v] of viewers) if (Date.now() - v.used > IDLE_MS) { v.closed = true; viewers.delete(id); }
+      for (const [id, v] of viewers) if (Date.now() - v.used > IDLE_MS) { v.close(); viewers.delete(id); }
       if (!viewers.has(user) && viewers.size >= MAX_VIEWERS) return send(req, res, 503, { error: 'full', message: 'Too many people are watching. Try again later.' });
-      if (viewers.has(user)) viewers.get(user).closed = true; // opened again somewhere else
-      const viewer = new Viewer(app, user, slot);
+      const before = viewers.get(user), viewer = new Viewer(app, user, slot, before);
+      before?.close(); // opened again somewhere else
       viewers.set(user, viewer);
       return send(req, res, 200, { view: viewer.id });
     }
     if (req.method === 'GET' && url.pathname === '/api/frame') {
       const viewer = viewers.get(user);
       if (!viewer || viewer.id !== url.searchParams.get('view')) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
-      if (viewer.busy) return send(req, res, 409, { error: 'busy' });
-      viewer.busy = true;
       try {
-        return send(req, res, 200, await viewer.next(Number(url.searchParams.get('after')) || 0, () => viewer.closed || res.destroyed));
+        return send(req, res, 200, await viewer.next(Number(url.searchParams.get('got')) || 0, Number(url.searchParams.get('lost')) || 0, res));
       } catch (error) {
         if (!(error instanceof GameError)) throw error;
         return send(req, res, 200, { waiting: error.code, message: MESSAGES[error.code === 'absent' && viewer.slot ? 'absent_slot' : error.code] ?? MESSAGES.offline });
-      } finally { viewer.busy = false; }
+      }
+    }
+    if (req.method === 'POST' && url.pathname === '/api/play') {
+      let body, ask = null;
+      try { body = await readBody(req, MAX_PLAY); ask = playRequest(body); } catch { /* refused below */ }
+      if (!ask) return send(req, res, 400, { error: 'bad_request' });
+      const viewer = viewers.get(user);
+      if (!viewer || viewer.id !== body.view) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
+      try {
+        return send(req, res, 200, await viewer.play(ask));
+      } catch (error) {
+        if (!(error instanceof GameError)) throw error;
+        // The world says why it refuses in words a player can read.
+        return send(req, res, 200, { error: error.code, message: error.code === 'refused' && error.message || MESSAGES[error.code] || MESSAGES.offline });
+      }
     }
     if (req.method === 'POST' && url.pathname === '/api/plan') {
       let ask = null;
@@ -238,6 +351,9 @@ export async function createApp(raw, { game } = {}) {
     if (file) return send(req, res, 200, file.body, TYPES[file.type]);
     if (req.method === 'GET' && url.pathname.startsWith('/plan/')) {
       return planners.picture(url.pathname).then(png => png ? send(req, res, 200, png, 'image/png') : send(req, res, 404, { error: 'not_found' }));
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/window/')) {
+      return windowFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type) : send(req, res, 404, { error: 'not_found' }));
     }
     if (!url.pathname.startsWith('/api/')) return send(req, res, 404, { error: 'not_found' });
     api(req, res, url).catch(error => {
