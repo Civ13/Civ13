@@ -49,6 +49,7 @@ WAKE_SPACING = 30            # one wake per address and port per this many secon
 REQUESTS_PER_MINUTE = 40     # per address, all requests
 MAX_CONNECTIONS = 16
 SUPERVISE_SECONDS = 30       # how often helper processes (transfer agents, coordinators) are checked
+SLOW_SUPERVISE_SECONDS = 20  # a pass this long is written to the host log
 EVICT_SECONDS = 60           # at most one low-memory eviction per this many seconds, so freed memory shows
 READY_SECONDS = 30           # how often lands next to players are checked (keep_ready)
 READY_RETRY_SECONDS = 600    # after a refused or failed start ahead, wait this long before trying that land again
@@ -629,11 +630,16 @@ class Doorman:
         if self.supervisors and now >= self.next_supervise:
             self.next_supervise = now + SUPERVISE_SECONDS
             for supervise in self.supervisors:
+                began = self.clock()
                 try:
                     started = supervise()
                 except Exception as error:  # keep serving the worlds even if a helper cannot start
                     print(json.dumps({'supervise_error': str(error)[:300], 'time': int(self.wall())}), flush=True)
                     continue
+                finally:
+                    took = self.clock() - began
+                    if took >= SLOW_SUPERVISE_SECONDS:  # the worlds were not watched meanwhile
+                        print(json.dumps({'supervise_slow_seconds': round(took), 'time': int(self.wall())}), flush=True)
                 if started:
                     print(json.dumps({'supervise_started': started, 'time': int(self.wall())}), flush=True)
         limit = max(i.host.config.get('evict_below_free_mb', 0) for i in self.instances.values())

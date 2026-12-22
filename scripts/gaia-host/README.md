@@ -269,6 +269,11 @@ can be passed as `--config`: it is driven as that region (DreamDaemon started
 directly, its agent first). Point the bot's `gaia_host` option and the
 launcher's `control.config` at it once Gaia runs as a region.
 
+The scheduled service runs under `pythonw`, which has no output, so what it
+reports (helpers started, errors, a `supervise` pass over 20 seconds) goes to
+`host-service.log` in the first group's root. Past 2 MB the older part moves to
+`host-service.log.1`.
+
 ## Update and restart without saving (`update-unsaved`)
 
 `gaia_host.py update-unsaved` (and `shard_group.py update-unsaved [--region ID]`,
