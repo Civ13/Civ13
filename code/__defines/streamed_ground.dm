@@ -5,8 +5,10 @@
 #define GROUND_LOAD_RANGE 40
 /// Ground this close to a visitor stays; it must be more than the load range, so walking to and fro loads nothing twice.
 #define GROUND_KEEP_RANGE 72
-/// Ground this close is needed at once: it loads without waiting for its turn.
+/// Ground this close may be in sight: it loads before anything else.
 #define GROUND_URGENT_RANGE 14
+/// Ground this close is about to be stepped on: it loads in one go, however long the tick gets.
+#define GROUND_HURRY_RANGE 5
 /// Once a visitor is this close to a square, what is on it is noted, to tell later whether it was changed.
 #define GROUND_TOUCH_RANGE 24
 /// How long ground stays after its last visitor left it.

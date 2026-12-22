@@ -37,7 +37,9 @@
 /datum/streamed_ground/proc/light_area(area/A)
 	if (daylit[A])
 		return
-	var/image/I = image('icons/effects/icon.png', layer = 12) // under the tiles' own overlays, layer 13
+	// Under the tiles' own overlays, layer 13. By far: Dream Seeker draws an area's pictures
+	// higher the further from the map's corner they are, by 2 to 3 layers at 19,800 x 16,000.
+	var/image/I = image('icons/effects/icon.png', layer = 2)
 	I.plane = LIGHTING_COMPOSITION_V2 ? LIGHTING_MASK_PLANE : LIGHTING_PLANE
 	I.blend_mode = LIGHTING_COMPOSITION_V2 ? BLEND_OVERLAY : BLEND_MULTIPLY
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
@@ -82,6 +84,7 @@
 		O = spare_overlays[spare_overlays.len]
 		spare_overlays.len--
 		O.loc = T
+		O.invisibility = initial(O.invisibility) // one made before the round began was hidden
 		T.lighting_overlay = O
 		T.luminosity = FALSE
 	else
@@ -143,7 +146,8 @@
 		var/atom/movable/lighting_overlay/O = T.lighting_overlay
 		O.loc = null
 		T.lighting_overlay = null
-		if (spare_overlays.len < GROUND_SPARE_OVERLAYS)
+		// One still queued for an update would be deleted when its turn comes.
+		if (spare_overlays.len < GROUND_SPARE_OVERLAYS && !O.needs_update)
 			O.lighting_overlay_unregister()
 			spare_overlays += O
 		else

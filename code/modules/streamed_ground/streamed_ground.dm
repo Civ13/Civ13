@@ -233,7 +233,7 @@ var/global/ground_placing = FALSE
 					best = key
 					best_score = score
 			var/list/at = splittext(best, ",")
-			load_square(text2num(at[1]), text2num(at[2]), missing[best] <= GROUND_URGENT_RANGE)
+			load_square(text2num(at[1]), text2num(at[2]), missing[best] <= GROUND_HURRY_RANGE)
 		while (world.time < until)
 	catch (var/exception/E)
 		log_game("Streamed ground: [E.name] ([E.file]:[E.line]).")
@@ -292,8 +292,8 @@ var/global/ground_placing = FALSE
 
 /// Makes sure the ground under and next to x, y stands before anything is put there. Never sleeps.
 /datum/streamed_ground/proc/require(x, y)
-	for (var/near_x in list(max(1, x - GROUND_URGENT_RANGE), min(width, x + GROUND_URGENT_RANGE)))
-		for (var/near_y in list(max(1, y - GROUND_URGENT_RANGE), min(height, y + GROUND_URGENT_RANGE)))
+	for (var/near_x in list(max(1, x - GROUND_HURRY_RANGE), min(width, x + GROUND_HURRY_RANGE)))
+		for (var/near_y in list(max(1, y - GROUND_HURRY_RANGE), min(height, y + GROUND_HURRY_RANGE)))
 			var/cx = round((near_x - 1) / GROUND_SQUARE)
 			var/cy = round((near_y - 1) / GROUND_SQUARE)
 			var/datum/ground_square/S = squares["[cx],[cy]"]

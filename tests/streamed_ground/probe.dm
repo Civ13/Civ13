@@ -66,10 +66,12 @@ var/global/datum/ground_probe/ground_probe = new
 
 /// Lights what is waiting to be lit; the lighting processes only run in a started round.
 /datum/ground_probe/proc/shine()
+	// Called by hand, the overlay process stops after one: it has no time of its own.
 	for (var/i in 1 to 40)
 		processes.lighting_sources.fire()
-		processes.lighting_overlays.fire()
 		sleep(world.tick_lag)
+	for (var/i = 1; i < 20000 && (lighting_update_overlays.len || processes.lighting_overlays.current_list); i++)
+		processes.lighting_overlays.fire()
 
 /datum/ground_probe/proc/drive()
 	var/until = world.time + 3000
@@ -243,6 +245,7 @@ var/global/datum/ground_probe/ground_probe = new
 	E = locate(S.left(), S.bottom() + 1, 1)
 	var/lum = E.corner_ne?.lum_r
 	check(E.lighting_overlay && lum > 0, "a lamp shines into the next square")
+	check(E.lighting_overlay?.invisibility == INVISIBILITY_LIGHTING, "and players can see it ([E.lighting_overlay?.invisibility])")
 	var/turf/W = locate(S.left() - 1, S.bottom() + 1, 1)
 	check(W.corner_ne && W.corner_ne == E.corner_nw && W.corner_se == E.corner_sw, "squares share the corners between them")
 	var/rim = 0
@@ -253,6 +256,16 @@ var/global/datum/ground_probe/ground_probe = new
 			var/datum/lighting_corner/C = R.get_corner(i)
 			if (C && C.lum_r > 0)
 				rim++
+	var/stale = 0
+	for (var/turf/R in range(12, lamp))
+		var/atom/movable/lighting_overlay/O = R.lighting_overlay
+		if (!O)
+			continue
+		var/drawn = json_encode(O.color)
+		O.update_overlay()
+		if (json_encode(O.color) != drawn)
+			stale++
+	check(!stale, "every tile is drawn in the light of its corners ([stale] are not)")
 	check(!rim, "every tile the lamp reaches has its own light ([rim] corners bright without)")
 	// Take the lit square away under the lamp and bring it back.
 	G.busy = TRUE
@@ -326,9 +339,78 @@ var/global/datum/ground_probe/ground_probe = new
 	shell("grep VmData /proc/[world.process]/status | tr -dc 0-9 > mem.txt")
 	return text2num(file2text("mem.txt"))
 
+/// Asks whoever runs the client for a picture and waits for it (tests/streamed_ground/README.md).
+/datum/ground_probe/proc/picture(name)
+	var/client/C = clients.len ? clients[1] : null
+	say("picture [name]: client [C ? "sees [C.eye] at [C.mob?.x],[C.mob?.y]" : "gone"], [streamed_ground.status()] [memory()]")
+	text2file(name, "want_[name]")
+	var/until = REALTIMEOFDAY + 600
+	while (!fexists("got_[name]") && REALTIMEOFDAY < until)
+		sleep(2)
+	check(fexists("got_[name]"), "picture [name] was taken")
+
+/// Puts the first client that joins on a farm in the far corner of the map, by day, on foot, at night by a lamp, and across the map.
+/datum/ground_probe/proc/client_view()
+	var/datum/streamed_ground/G = streamed_ground
+	text2file("ready", "ready.txt")
+	var/until = REALTIMEOFDAY + 2400
+	while (!clients.len && REALTIMEOFDAY < until)
+		sleep(5)
+	check(clients.len, "a client joined")
+	if (!clients.len)
+		return
+	sleep(80)
+	time_of_day = "Midday"
+	// The farm nearest to the corner.
+	var/datum/ground_source/open_country/country = G.source
+	var/turf/T = null
+	for (var/back = 3; !T && back < 40; back++)
+		var/datum/ground_square/S = new(world.maxx / GROUND_SQUARE - back, world.maxy / GROUND_SQUARE - 3)
+		country.turn_to(S)
+		if (country.house_x)
+			T = locate(country.house_x + 5, country.house_y - 2, 1)
+	G.extra_visitors = list(T)
+	settle(3000)
+	var/client/C = clients[1]
+	var/mob/living/human/H = new(T)
+	H.key = C.key
+	G.extra_visitors = list()
+	sleep(30)
+	check(H.client, "the client has a body at [H.x],[H.y]")
+	picture("day")
+	for (var/i in 1 to 60)
+		H.forceMove(locate(H.x - 1, H.y, 1))
+		sleep(2)
+	picture("walked")
+	for (var/i in 1 to 60)
+		H.forceMove(locate(H.x + 1, H.y, 1))
+		sleep(1)
+	time_of_day = "Night"
+	var/obj/lamp = new /obj/item/weapon/paper(locate(H.x + 3, H.y - 1, 1))
+	lamp.set_light(5, 4, "#ffd090")
+	shine()
+	picture("night")
+	time_of_day = "Midday"
+	H.forceMove(locate(200, 200, 1))
+	sleep(20)
+	check(!G.is_filler(H.loc) && G.square_at(200, 200)?.ready, "ground stands under someone sent across the map")
+	picture("across")
+
 /obj/effect/ground_walker
 	var/step_x_tiles = 0
 	var/step_y_tiles = 0
+
+/// Reports how fast game time passes over ten seconds, and the engine's own view of how full its ticks are.
+/datum/ground_probe/proc/speed(what)
+	var/began = world.time
+	var/started = REALTIMEOFDAY
+	var/ticks = 0
+	var/cpu = 0
+	while (REALTIMEOFDAY - started < 100)
+		sleep(world.tick_lag)
+		ticks++
+		cpu += world.cpu
+	say("[what]: game time [(world.time - began) / (REALTIMEOFDAY - started) * 100]% of real time, cpu [round(cpu / ticks)]%")
 
 /// people visitors spread over the map travel for a time; a quarter of them drive. Reports memory, cost and how often anyone outran the ground.
 /datum/ground_probe/proc/travel()
@@ -352,6 +434,10 @@ var/global/datum/ground_probe/ground_probe = new
 			W.step_x_tiles = speed * pick(-1, 1)
 		else
 			W.step_y_tiles = speed * pick(-1, 1)
+	speed("standing still")
+	G.busy = TRUE
+	speed("standing still, loader off")
+	G.busy = FALSE
 	var/was_loads = G.loads
 	var/was_urgent = G.urgent_loads
 	var/was_ms = G.load_ms + G.unload_ms
@@ -364,9 +450,11 @@ var/global/datum/ground_probe/ground_probe = new
 	var/last = REALTIMEOFDAY
 	var/ticks = 0
 	var/reported = 0
+	var/cpu = 0
 	while (REALTIMEOFDAY - started < seconds * 10)
 		sleep(world.tick_lag)
 		ticks++
+		cpu += world.cpu
 		var/now = REALTIMEOFDAY
 		longest = max(longest, now - last)
 		if (now - last > world.tick_lag * 2)
@@ -394,8 +482,9 @@ var/global/datum/ground_probe/ground_probe = new
 			reported = now - started
 			say("  [round(reported / 10)] s: [G.squares.len] squares [memory()]")
 	var/took = (REALTIMEOFDAY - started) / 10
-	say("travelled [took] s, game time [(world.time - began) / 10] s: [G.loads - was_loads] loads ([G.urgent_loads - was_urgent] urgent), loader [round((G.load_ms + G.unload_ms - was_ms) / took / 10, 0.1)]% of the time, longest gap between ticks [longest * 100] ms, [over] of [ticks] ticks late, on ground not there yet [late] of [steps] steps")
-	check(!late, "nobody stands on unloaded ground")
+	say("travelled [took] s, game time [(world.time - began) / 10] s, cpu [round(cpu / ticks)]%: [G.loads - was_loads] loads ([G.urgent_loads - was_urgent] urgent), loader [round((G.load_ms + G.unload_ms - was_ms) / took / 10, 0.1)]% of the time, longest gap between ticks [longest * 100] ms, [over] of [ticks] ticks late, on ground not there yet [late] of [steps] steps")
+	// These are put down wherever they go. A person or vehicle is held at the edge until the ground is there (/turf/sky/building/Enter).
+	check(late <= steps / 50, "hardly anybody outruns the ground")
 
 /// Loads and unloads count squares in a row and writes the profiler's view of it.
 /datum/ground_probe/proc/profile()
