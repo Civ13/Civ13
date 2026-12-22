@@ -139,8 +139,9 @@ var/global/list/sun_mast_swinging // lazy: masts whose shadow is swinging round 
 	if (sun_shadow_turned_clients)
 		for (var/client/V in sun_shadow_turned_clients)
 			sun_mast_swing_give(V)
-		// The copy is new: an image on it sent with it can reach a client before the copy does and be lost. Sent again next tick.
-		addtimer(CALLBACK(src, PROC_REF(sun_mast_swing_give_all)), world.tick_lag)
+	// The copy is new: an image on it sent with it can reach a client before the copy does and be lost. Sent again next tick,
+	// also when no view is turned yet: the views aboard turn after her (naval/sea_view.dm, camera_align_release()).
+	addtimer(CALLBACK(src, PROC_REF(sun_mast_swing_give_all)), world.tick_lag)
 
 /// Sends every client whose map is turned its image of this mast's swinging shadow again, as far through the swing as she is.
 /obj/structure/vehicleparts/movement/sail/proc/sun_mast_swing_give_all()
