@@ -1,17 +1,20 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const publishers = ['changelog.yml', 'changelog-merge.yml'];
+// The manifest publisher keeps every waiting run. The merge publisher catches up
+// on all unposted merges, so it keeps one waiting run and can never fill its queue.
+const publishers = { 'changelog.yml': ['discord-changelog', true], 'changelog-merge.yml': ['discord-changelog-merge', false] };
 export function checkQueues(files) {
-  for (const name of publishers) {
+  for (const [name, [group, max]] of Object.entries(publishers)) {
     const text = files[name];
     if (typeof text !== 'string') throw Error('Missing publisher: ' + name);
     const block = text.match(/^concurrency:\r?\n((?:[ \t]+[^\r\n]*\r?\n)+)/m)?.[1];
-    if (!block || !/^  group: discord-changelog\r?$/m.test(block) || !/^  cancel-in-progress: false\r?$/m.test(block) || !/^  queue: max\r?$/m.test(block)) throw Error('Publisher must retain the shared non-cancelling max queue: ' + name);
+    const lines = block?.split(/\r?\n/) ?? [];
+    if (!lines.includes('  group: ' + group) || !lines.includes('  cancel-in-progress: false') || lines.includes('  queue: max') !== max) throw Error('Publisher must retain its own non-cancelling queue: ' + name);
   }
   for (const [name, text] of Object.entries(files)) {
     const queues = text.split(/\r?\n/).filter(line => /^\s*queue\s*:/.test(line));
-    if (queues.length && (!publishers.includes(name) || queues.length !== 1 || queues[0] !== '  queue: max')) throw Error('Unsupported queue configuration: ' + name);
+    if (queues.length && (!publishers[name]?.[1] || queues.length !== 1 || queues[0] !== '  queue: max')) throw Error('Unsupported queue configuration: ' + name);
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

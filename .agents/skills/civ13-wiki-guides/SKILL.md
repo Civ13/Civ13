@@ -75,7 +75,8 @@ For food decay rows run `python3 scripts/check_decay_times.py`. Use
 
 A wiki-only PR does not compile the game (`scripts/select-ci.py`); `wiki.yml`
 and `wiki-render-preview.yml` check it. On master, `wiki.yml` publishes the
-build to the `wiki/` folder of the `gh-pages` branch.
+build to the `wiki/` folder of the site. It is staged on `gh-pages-next` and goes
+live once the Pages deployment under way has ended.
 
 ## 6. Pull request
 

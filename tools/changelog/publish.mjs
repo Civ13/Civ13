@@ -138,6 +138,11 @@ export async function request(url, options = {}, { fetcher = fetch, sleep = wait
       await sleep(delay);
       continue;
     }
+    // 409 on a GitHub write means the branch moved under it: nothing was written.
+    if (response.status === 409 && service === 'GitHub' && method !== 'GET' && attempt + 1 < maxAttempts) {
+      await sleep(1000 * 2 ** attempt);
+      continue;
+    }
     if (response.status >= 500 && method === 'GET' && attempt + 1 < maxAttempts) {
       await sleep(1000 * 2 ** attempt);
       continue;
@@ -146,7 +151,7 @@ export async function request(url, options = {}, { fetcher = fetch, sleep = wait
     return body;
   }
 }
-export async function deliver(m, { load, save, post, verify }) {
+export async function deliver(m, { load, save, post, verify, remove }) {
   const chunks = format(m), digest = hash(m);
   let receipt = await load(m.id);
   if (receipt) {
@@ -167,7 +172,9 @@ export async function deliver(m, { load, save, post, verify }) {
       // A failed cleanup write, timeout, or 5xx still fails closed.
       if (error instanceof RateLimitRejected && error.service === 'Discord') {
         receipt.messages.pop();
-        await save(m.id, receipt);
+        // The catch-up skips every PR that has a receipt, so an empty one goes.
+        if (remove && !receipt.messages.length) await remove(m.id);
+        else await save(m.id, receipt);
       }
       throw error;
     }
@@ -176,6 +183,101 @@ export async function deliver(m, { load, save, post, verify }) {
     await save(m.id, receipt); // Failure leaves pending and forbids automatic replay.
   }
   return receipt;
+}
+// Checks the switches and the webhook, then returns the function that delivers one manifest.
+async function openPublisher(env, enabled, { api, http }) {
+  requireValue(enabled === 'true', 'Publishing disabled');
+  requireValue(env.DISCORD_CHANGELOG_WEBHOOK, 'Missing DISCORD_CHANGELOG_WEBHOOK');
+  const url = new URL(env.DISCORD_CHANGELOG_WEBHOOK);
+  requireValue(url.protocol === 'https:' && url.hostname === 'discord.com' && /^\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+$/.test(url.pathname) && !url.search && !url.hash && !url.username && !url.password, 'Invalid webhook URL');
+  // Branch must be explicitly provisioned. Never silently fall back to ephemeral state.
+  await api('git/ref/heads/' + stateBranch);
+  const shas = new Map();
+  const load = async id => {
+    const f = await api('contents/receipts/' + id + '.json?ref=' + stateBranch, { allowNotFound: true });
+    if (f === null) return null;
+    requireValue(f.type === 'file' && f.size <= 70000, 'Invalid receipt file');
+    shas.set(id, f.sha);
+    return JSON.parse(Buffer.from(f.content, 'base64').toString('utf8'));
+  };
+  const save = async (id, value) => {
+    const result = await api('contents/receipts/' + id + '.json', { method: 'PUT', body: JSON.stringify({
+      branch: stateBranch, message: 'Record changelog delivery ' + id,
+      content: Buffer.from(JSON.stringify(value, null, 2) + '\n').toString('base64'), ...(shas.has(id) ? { sha: shas.get(id) } : {})
+    }) });
+    shas.set(id, result.content.sha);
+  };
+  const remove = async id => {
+    await api('contents/receipts/' + id + '.json', { method: 'DELETE', body: JSON.stringify({
+      branch: stateBranch, message: 'Release unsent changelog delivery ' + id, sha: shas.get(id)
+    }) });
+    shas.delete(id);
+  };
+  let verified = false;
+  return m => deliver(m, {
+    load, save, remove,
+    verify: async () => {
+      if (verified) return;
+      const webhook = await http(url.href);
+      requireValue(webhook.type === 1 && webhook.channel_id === channel && webhook.guild_id === guild, 'Webhook destination mismatch');
+      verified = true;
+    },
+    post: content => http(url.href + '?wait=true', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, allowed_mentions: { parse: [], users: [], roles: [], replied_user: false } }) })
+  });
+}
+const stateBranch = 'discord-changelog-receipts';
+// Merges before this one were posted, or left out on purpose, by the older
+// one-run-per-merge publisher. Never look further back.
+const catchUpStart = Date.parse('2026-12-22T05:00:00Z');
+const catchUpWindow = 7 * 24 * 3600 * 1000;
+const postInterval = 3000; // Discord allows about 30 webhook posts a minute.
+// Merged PRs of the window, oldest first.
+async function recentMerges(api, branch, since) {
+  const found = new Map();
+  for (let page = 1; page <= 50; page++) {
+    const pulls = await api('pulls?state=closed&base=' + encodeURIComponent(branch) + '&sort=updated&direction=desc&per_page=100&page=' + page);
+    requireValue(Array.isArray(pulls), 'Invalid pull request list');
+    for (const pr of pulls)
+      if (pr?.merged_at && Date.parse(pr.merged_at) >= since) found.set(pr.number, pr);
+    // A PR is never updated before it merges, so older pages hold nothing newer.
+    if (pulls.length < 100 || Date.parse(pulls.at(-1).updated_at) < since) break;
+  }
+  return [...found.values()].sort((a, b) => Date.parse(a.merged_at) - Date.parse(b.merged_at) || a.number - b.number);
+}
+// Posts the line of every recently merged PR that has no receipt yet. One run
+// covers any number of merges, so it does not matter that GitHub drops the
+// waiting runs in between when the runner queue is full.
+export async function catchUp(env, { api, http, sleep = wait, now = Date.now }) {
+  const branch = (await api('')).default_branch;
+  requireValue(env.GITHUB_REF === 'refs/heads/' + branch, 'Catch-up must run on the default branch');
+  const merges = await recentMerges(api, branch, Math.max(catchUpStart, now() - catchUpWindow));
+  const folder = (await api('git/trees/' + stateBranch)).tree?.find(entry => entry.path === 'receipts' && entry.type === 'tree');
+  requireValue(folder, 'Missing receipts folder');
+  const listing = await api('git/trees/' + folder.sha);
+  requireValue(Array.isArray(listing?.tree) && listing.truncated === false, 'Receipt list is incomplete');
+  const receipts = new Set(listing.tree.map(file => file.path));
+  let publish, posted = 0;
+  for (const listed of merges) {
+    const { number } = listed;
+    if (receipts.has('pr-' + number + '.json')) continue;
+    let entry;
+    try { entry = changelogLine(listed.body); }
+    catch (error) { console.log('::warning::PR #' + number + ' was not announced: ' + error.message); continue; }
+    if (!entry) continue;
+    publish ??= await openPublisher(env, env.MERGE_CHANGELOG_ENABLED, { api, http });
+    const pr = await api('pulls/' + number);
+    requireValue(pr.number === number && pr.merged === true && pr.base?.ref === branch && pr.base?.repo?.full_name === env.GITHUB_REPOSITORY &&
+      shaPattern.test(pr.merge_commit_sha) && pr.merge_commit_sha === listed.merge_commit_sha, 'PR merge confirmation mismatch');
+    const comparison = await api('compare/' + pr.merge_commit_sha + '...' + encodeURIComponent(branch));
+    requireValue(['ahead', 'identical'].includes(comparison.status), 'Commit must be on default branch history');
+    if (posted) await sleep(postInterval);
+    const id = 'pr-' + number;
+    await publish({ schema: 1, id, commit: pr.merge_commit_sha, heading: '', entries: [entry], skip: '' });
+    posted++;
+    console.log('Announced ' + id);
+  }
+  console.log(posted + ' changelog line(s) posted.');
+  return posted;
 }
 export async function run(env, event, deps = {}) {
   requireValue(env.GITHUB_REPOSITORY === 'Civ13/Civ13', 'Unexpected repository');
@@ -188,36 +290,13 @@ export async function run(env, event, deps = {}) {
   const api = deps.api ?? ((path, options) => request('https://api.github.com/repos/Civ13/Civ13' + (path ? '/' + path : ''), {
     ...options, headers: { Authorization: 'Bearer ' + env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' }
   }, transport));
+  if (env.GITHUB_EVENT_NAME === 'push' || env.GITHUB_EVENT_NAME === 'schedule')
+    return catchUp(env, { api, http, sleep: deps.sleep, now: deps.now });
   const repo = await api('');
   const branch = repo.default_branch;
-  let commit, name, m;
-  // A push to the default branch replaces pull_request_target, which GitHub
-  // blocks by default on public repositories. The push runs master's own code.
-  const mergedPR = env.GITHUB_EVENT_NAME === 'push';
+  let commit, name;
   const dry = env.GITHUB_EVENT_NAME === 'workflow_dispatch' && event.inputs?.dry_run !== 'false';
-  if (mergedPR) {
-    const after = event.after;
-    requireValue(event.ref === 'refs/heads/' + branch && !event.deleted && shaPattern.test(after) && (!env.GITHUB_SHA || env.GITHUB_SHA === after), 'Not a default-branch push');
-    const sleep = deps.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
-    let matches = [];
-    // The commit-to-PR index can trail the push by a few seconds.
-    for (let attempt = 0; attempt < 4; attempt++) {
-      if (attempt) await sleep(10000);
-      const pulls = await api('commits/' + after + '/pulls');
-      requireValue(Array.isArray(pulls), 'Invalid associated pull request list');
-      matches = pulls.filter(p => p?.merged_at && p.merge_commit_sha === after && p.base?.ref === branch && p.base?.repo?.full_name === env.GITHUB_REPOSITORY);
-      if (matches.length) break;
-    }
-    if (!matches.length) { console.log('Push is not a merged PR; nothing to publish.'); return; }
-    requireValue(matches.length === 1, 'Push matches more than one merged PR');
-    requireValue(Number.isSafeInteger(matches[0].number) && matches[0].number > 0, 'Invalid PR number');
-    const pr = await api('pulls/' + matches[0].number);
-    requireValue(pr.number === matches[0].number && pr.merged === true && pr.base?.ref === branch && pr.base?.repo?.full_name === env.GITHUB_REPOSITORY && pr.merge_commit_sha === after, 'PR merge confirmation mismatch');
-    const entry = changelogLine(pr.body);
-    if (!entry) { console.log('No changelog line; nothing to publish.'); return; }
-    commit = after; name = 'pr-' + pr.number;
-    m = { schema: 1, id: name, commit, heading: '', entries: [entry], skip: '' };
-  } else if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+  if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
     requireValue(env.GITHUB_REF === 'refs/heads/' + branch, 'Dispatch must run on default branch');
     commit = event.inputs?.commit; name = event.inputs?.manifest;
     requireValue(dry || event.inputs?.confirm_live === 'true', 'Explicit live confirmation required');
@@ -234,44 +313,14 @@ export async function run(env, event, deps = {}) {
   requireValue(shaPattern.test(commit) && idPattern.test(name), 'Full SHA and manifest ID required');
   const comparison = await api('compare/' + commit + '...' + encodeURIComponent(branch));
   requireValue(['ahead', 'identical'].includes(comparison.status), 'Commit must be on default branch history');
-  if (!m) {
-    const file = await api('contents/changelogs/' + name + '.json?ref=' + encodeURIComponent(branch));
-    requireValue(file.type === 'file' && file.size <= 70000, 'Manifest must be a bounded file');
-    m = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
-  }
+  const file = await api('contents/changelogs/' + name + '.json?ref=' + encodeURIComponent(branch));
+  requireValue(file.type === 'file' && file.size <= 70000, 'Manifest must be a bounded file');
+  const m = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
   requireValue(m.id === name && m.commit === commit, 'Manifest/ship commit mismatch');
   const chunks = format(m);
   if (dry) { console.log(JSON.stringify({ dry_run: true, manifest: name, commit, chunks, skip: m.skip }, null, 2)); return; }
-  requireValue((mergedPR ? env.MERGE_CHANGELOG_ENABLED : env.CHANGELOG_ENABLED) === 'true', 'Publishing disabled');
-  requireValue(env.DISCORD_CHANGELOG_WEBHOOK, 'Missing DISCORD_CHANGELOG_WEBHOOK');
-  const url = new URL(env.DISCORD_CHANGELOG_WEBHOOK);
-  requireValue(url.protocol === 'https:' && url.hostname === 'discord.com' && /^\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+$/.test(url.pathname) && !url.search && !url.hash && !url.username && !url.password, 'Invalid webhook URL');
-  const stateBranch = 'discord-changelog-receipts';
-  // Branch must be explicitly provisioned. Never silently fall back to ephemeral state.
-  await api('git/ref/heads/' + stateBranch);
-  let fileSha;
-  const load = async id => {
-    const f = await api('contents/receipts/' + id + '.json?ref=' + stateBranch, { allowNotFound: true });
-    if (f === null) return null;
-    requireValue(f.type === 'file' && f.size <= 70000, 'Invalid receipt file');
-    fileSha = f.sha;
-    return JSON.parse(Buffer.from(f.content, 'base64').toString('utf8'));
-  };
-  const save = async (id, value) => {
-    const result = await api('contents/receipts/' + id + '.json', { method: 'PUT', body: JSON.stringify({
-      branch: stateBranch, message: 'Record changelog delivery ' + id,
-      content: Buffer.from(JSON.stringify(value, null, 2) + '\n').toString('base64'), ...(fileSha ? { sha: fileSha } : {})
-    }) });
-    fileSha = result.content.sha;
-  };
-  const receipt = await deliver(m, {
-    load, save,
-    verify: async () => {
-      const webhook = await http(url.href);
-      requireValue(webhook.type === 1 && webhook.channel_id === channel && webhook.guild_id === guild, 'Webhook destination mismatch');
-    },
-    post: content => http(url.href + '?wait=true', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, allowed_mentions: { parse: [], users: [], roles: [], replied_user: false } }) })
-  });
+  const publish = await openPublisher(env, env.CHANGELOG_ENABLED, { api, http });
+  const receipt = await publish(m);
   console.log(JSON.stringify({ manifest: name, commit, receipt }));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

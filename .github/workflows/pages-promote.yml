@@ -1,0 +1,33 @@
+name: Put the staged website live
+# wiki.yml and api-pages.yml stage builds on gh-pages-next and put them live only
+# while no Pages deployment is under way. This run follows each deployment with
+# whatever was staged meanwhile. The schedule covers a missed event.
+on:
+  workflow_run:
+    workflows: [pages-build-deployment]
+    types: [completed]
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-promote
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.repository == 'Civ13/Civ13' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          sparse-checkout: scripts/publish_pages.py
+          sparse-checkout-cone-mode: false
+      - name: Put the newest staged site live
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/publish_pages.py --promote
