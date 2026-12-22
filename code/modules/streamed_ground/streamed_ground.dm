@@ -374,7 +374,7 @@ var/global/ground_placing = FALSE
 		restore_turf(T, record)
 	else
 		source.furnish(T)
-	for (var/atom/movable/AM as anything in T)
+	for (var/atom/movable/AM as anything in T) // any storey
 		if (AM.light_sources)
 			if (!S.lamps)
 				S.lamps = list()
@@ -424,7 +424,7 @@ var/global/ground_placing = FALSE
 	var/y0 = S.bottom()
 	ground_placing = TRUE
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
-		for (var/atom/movable/AM as anything in T.contents)
+		for (var/atom/movable/AM as anything in T.contents) // any storey
 			if (istype(AM, /atom/movable/lighting_overlay) || isobserver(AM))
 				continue
 			AM.loc = null

@@ -76,7 +76,7 @@ var/global/list/ground_turf_defaults = list()
 	if (changes)
 		record["v"] = changes
 	var/list/things = null
-	for (var/atom/movable/AM as anything in T.contents)
+	for (var/atom/movable/AM as anything in T.contents) // any storey
 		if (ground_ignores(AM) || AM.loc != T || QDELETED(AM))
 			continue
 		var/list/thing = region_travel_generic_capture(AM, 0, null, null, REGION_TRAVEL_ROOT_GROUND)
@@ -120,7 +120,7 @@ var/global/list/ground_turf_defaults = list()
 	. = 0
 	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
 		if (T.contents.len)
-			for (var/atom/movable/AM as anything in T.contents)
+			for (var/atom/movable/AM as anything in T.contents) // any storey
 				if (!ground_ignores(AM))
 					.++
 
@@ -148,7 +148,7 @@ var/global/list/ground_turf_defaults = list()
 	var/x0 = S.left()
 	var/y0 = S.bottom()
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
-		for (var/atom/movable/AM as anything in T.contents)
+		for (var/atom/movable/AM as anything in T.contents) // any storey
 			if (ground_ignores(AM))
 				continue
 			if (!region_travel_generic_type_ok(AM.type, REGION_TRAVEL_ROOT_GROUND) || AM.pulledby || AM.throwing)
@@ -162,7 +162,7 @@ var/global/list/ground_turf_defaults = list()
 	if (!record)
 		S.held = "contents of tile [T.x],[T.y]"
 		return FALSE
-	for (var/atom/movable/AM as anything in T.contents)
+	for (var/atom/movable/AM as anything in T.contents) // any storey
 		if (!ground_ignores(AM))
 			seen[AM] = index
 	var/key = "[index]"
@@ -203,7 +203,7 @@ var/global/list/ground_turf_defaults = list()
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
 		index++
 		if (T.contents.len > (T.lighting_overlay ? 1 : 0))
-			for (var/atom/movable/AM as anything in T.contents)
+			for (var/atom/movable/AM as anything in T.contents) // any storey
 				if (seen[AM] != index && !ground_ignores(AM))
 					moved["[index]"] = T
 	for (var/atom/movable/AM as anything in seen)
