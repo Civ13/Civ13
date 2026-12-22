@@ -149,7 +149,7 @@
 	var/green = colour[2] / 255
 	var/blue = colour[3] / 255
 	if (!T || !lit_by || !lit_by.lighting_overlay || !T.corner_ne)
-		return list(0,0,0,0, 0,0,0,0, 0,0,0,0, red,green,blue,1, 0,0,0,0)
+		return list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1, red,green,blue,0)
 	var/key = "[quarter][piece[2]]"
 	var/list/at = shade_corners[key]
 	if (!at)
@@ -167,11 +167,11 @@
 		var/b = C ? C.lum_b + day * day_blue : 1
 		var/share = 1 / max(1, r, g, b)
 		L += list(max(0, r) * share * red, max(0, g) * share * green, max(0, b) * share * blue)
-	// The picture's red grows to the right, its green upward, and its blue is the two multiplied. Its own opacity carries what is even.
+	// The picture's red grows to the right, its green upward, and its blue is the two multiplied. What lies on the piece resets the colours but takes on whatever this does with opacity, so that row stays plain.
 	if (at.len == 2)
-		return list(L[4] - L[1], L[5] - L[2], L[6] - L[3], 0, 0,0,0,0, 0,0,0,0, L[1], L[2], L[3], 1, 0,0,0,0)
+		return list(L[4] - L[1], L[5] - L[2], L[6] - L[3], 0, 0,0,0,0, 0,0,0,0, 0,0,0,1, L[1], L[2], L[3], 0)
 	return list(L[4] - L[1], L[5] - L[2], L[6] - L[3], 0, L[7] - L[1], L[8] - L[2], L[9] - L[3], 0,\
-		L[1] + L[10] - L[4] - L[7], L[2] + L[11] - L[5] - L[8], L[3] + L[12] - L[6] - L[9], 0, L[1], L[2], L[3], 1, 0,0,0,0)
+		L[1] + L[10] - L[4] - L[7], L[2] + L[11] - L[5] - L[8], L[3] + L[12] - L[6] - L[9], 0, 0,0,0,1, L[1], L[2], L[3], 0)
 
 /// Takes up the colour of full daylight now.
 /datum/free_view/proc/look_day()

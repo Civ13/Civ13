@@ -295,7 +295,7 @@ var/tilt_runtime_error = FALSE
 	tilt_check(json_encode(V.piece_corners("front")) == "\[4,3]" && json_encode(V.piece_corners("laid")) == "\[3,2,4,1]", "with east at the top, a wall's front runs from the north-west corner to the south-west one")
 	V.quarter = 0
 	var/list/plain = V.piece_shade(V.raised_piece(locate(12, 16, 1), null, "#ff8000", "front", 0, TILT_STOREY, TILT_FACE, 0))
-	tilt_check(plain.len == 20 && plain[13] == 1 && plain[15] == 0 && !plain[1] && !plain[5] && !plain[9], "where nothing shades it, a wall has its own colour all over")
+	tilt_check(plain.len == 20 && plain[17] == 1 && plain[19] == 0 && plain[16] == 1 && !plain[20] && !plain[1] && !plain[5] && !plain[9], "where nothing shades it, a wall has its own colour all over")
 	// Behind the house, out of doors.
 	V.centre = locate(12, 18, 1)
 	tilt_check(!length(V.tilt_inside()), "out of doors they are in no building")
