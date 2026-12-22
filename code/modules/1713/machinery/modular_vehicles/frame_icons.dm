@@ -61,7 +61,7 @@
 					if (EAST)
 						movemento.pixel_x = -_offset
 						movemento.pixel_y = 0
-			overlays += movemento
+			overlays += image_place_turns(movemento)
 		else if (mwheel.ntype == "wheel")
 			switch(dir)
 				if (NORTH)
@@ -88,7 +88,7 @@
 						movemento.pixel_y = body ? body_wheel_drop() : -22
 			// From the side, the wheels on the far side are out of sight behind the body.
 			if (!body || (!body_has_wheels(body) && (movemento.pixel_x || movemento.pixel_y)))
-				overlays += movemento
+				overlays += image_place_turns(movemento)
 	if (!hull && !body_has_wheels(body))
 		body_floor(body ? body[3] : null)
 	if (body)
@@ -445,6 +445,13 @@
 		if (overtracks)
 			overlays += overtracks
 
+/// Puts image I's pixel offset into its transform, drawn scale times its size, and returns it: a pixel offset stays put on the map while the vehicle is drawn turned.
+/proc/image_place_turns(image/I, scale = 1)
+	I.transform = matrix(scale, 0, I.pixel_x, 0, scale, I.pixel_y)
+	I.pixel_x = 0
+	I.pixel_y = 0
+	return I
+
 /// Draws the emergency lights on the roof of this frame.
 /obj/structure/vehicleparts/frame/proc/add_roof_lights()
 	if (!lights || noroof)
@@ -454,7 +461,5 @@
 		IMG.pixel_x = lights.pixel_x
 		IMG.pixel_y = lights.pixel_y
 	IMG.color = "#FFFFFF"
-	var/matrix/M = matrix()
-	M.Scale(1.5)
-	IMG.transform = M
+	image_place_turns(IMG, 1.5)
 	roof.overlays += IMG

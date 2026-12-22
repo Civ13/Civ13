@@ -384,6 +384,81 @@ var/looks_runtime_error = FALSE
 	A = looks_boat(1, 2, TRUE, EAST)
 	looks_check(looks_hulled(A) == 2, "a steel boat one tile wide has a hull")
 	looks_scrap(A)
+	looks_boat_turns()
+
+/// The hull under F as text: every piece's picture, facing and place.
+/proc/looks_hull_key(atom/movable/F)
+	. = ""
+	for (var/obj/effect/hull_shape/H in F.vis_contents)
+		for (var/entry in H.overlays)
+			var/image/I = entry
+			var/matrix/M = I.transform
+			. += "[I.icon_state]|[I.dir]|[M ? "[M.c],[M.f]" : "0,0"];"
+
+// A boat is drawn turned while she steers and while a quarter turn swings round: her hull goes with her deck.
+/proc/looks_boat_turns()
+	var/obj/structure/vehicleparts/axis/A = looks_boat(3, 4, FALSE, NORTH)
+	var/offset = FALSE
+	var/placed = 0
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		for (var/obj/effect/hull_shape/H in F.vis_contents)
+			for (var/entry in H.overlays)
+				var/image/I = entry
+				if (I.pixel_x != -16 || I.pixel_y != -16)
+					offset = TRUE
+				var/matrix/M = I.transform
+				if (M && (M.c || M.f))
+					placed++
+	// A pixel offset would stay put on the map while the frame it hangs from is drawn turned.
+	looks_check(!offset && placed > 0, "every hull piece has its place in its transform, so it turns with the deck")
+	for (var/turf/W in block(locate(4, 4, 1), locate(18, 18, 1)))
+		W.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+	A.check_corners()
+	A.check_matrix()
+	A.do_matrix(NORTH, WEST, "left")
+	looks_check(A.dir == WEST, "the boat makes a quarter turn")
+	var/list/deck = list()
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		deck["[F.x],[F.y]"] = F
+	var/wrong = 0
+	for (var/at in deck)
+		var/obj/structure/vehicleparts/frame/F = deck[at]
+		var/list/pieces = hull_shape_pieces(deck, F.x, F.y, WEST, "w")
+		var/obj/effect/hull_shape/want = pieces.len ? hull_shape_effect(pieces) : null
+		if (want ? !(want in F.vis_contents) : length(F.vis_contents))
+			wrong++
+	looks_check(!wrong, "her hull is drawn for the new heading before the turn starts to swing")
+	looks_scrap(A)
+	for (var/turf/W in block(locate(4, 4, 1), locate(18, 18, 1)))
+		W.ChangeTurf(/turf/floor/plating)
+
+	// A hull the players build: her floors keep their facing, so the hull comes round by itself.
+	var/list/T = list()
+	for (var/x in 20 to 22)
+		for (var/y in 10 to 13)
+			T += locate(x, y, 1)
+			new /obj/covers/wood(locate(x, y, 1))
+	var/datum/craft_body/built/B = new
+	B.adopt(T, locate(21, 11, 1), NORTH)
+	B.hull_shape_refresh()
+	var/obj/covers/C = locate(/obj/covers/wood) in locate(20, 13, 1)
+	looks_check(findtext(looks_hull_key(C), "w_bow3_1"), "a built hull has a bow")
+	B.dir = WEST
+	B.hull_shape_turn(4)
+	var/key = looks_hull_key(C)
+	looks_check(!findtext(key, "w_bow3_1|1"), "a built hull is drawn for her new heading at once")
+	turn_swing(C, 21, 11.5, 90, 3, TRUE, 4, FALSE, 0, TRUE)
+	var/obj/effect/hull_shape/swinging/S = locate() in C.vis_contents
+	looks_check(!!S && (S.appearance_flags & RESET_TRANSFORM), "her hull comes round by itself while the turn is drawn")
+	looks_check(looks_hull_key(C) == key, "with the same pieces")
+	B.hull_shape_refresh()
+	looks_check(S in C.vis_contents, "nothing redraws the hull in the middle of a turn")
+	sleep(8)
+	B.hull_shape_refresh() // the timers stand still in this probe
+	looks_check(!(locate(/obj/effect/hull_shape/swinging) in C.vis_contents) && looks_hull_key(C) == key, "it goes back on the floors once she is round")
+	for (var/turf/at in T)
+		for (var/obj/covers/O in at)
+			qdel(O)
 
 /proc/looks_state(atom/A, state)
 	for (var/entry in A.overlays)

@@ -1081,6 +1081,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	craft_glide_holder = was_glide_holder
 	release_transform_tiles(turn_turfs)
 	craft_rigid_settle(wiring_carry)
+	// The swing starts with the pictures of the new facing (vehicle_body_art.dm).
+	if (body_pending)
+		body_refresh()
 	glide_turn(was_at)
 	refresh_passenger_vision()
 	// Crew cameras turn with her (naval/sea_view.dm).
