@@ -16794,6 +16794,7 @@
 "/turf/floor/plating/cobblestone/vertical/dark":{"name":"road","type":"/turf/floor/plating/cobblestone/vertical/dark","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Terrain"},
 "/turf/floor/plating/concrete":{"name":"concrete","type":"/turf/floor/plating/concrete","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Terrain"},
 "/turf/floor/plating/dark":{"name":"dark plating","type":"/turf/floor/plating/dark","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Terrain"},
+"/turf/floor/plating/extraction_mall":{"name":"floor","type":"/turf/floor/plating/extraction_mall","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Terrain"},
 "/turf/floor/plating/marble":{"name":"raw marble floor","type":"/turf/floor/plating/marble","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Terrain"},
 "/turf/floor/plating/marble/black":{"name":"black marble floor","type":"/turf/floor/plating/marble/black","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Terrain"},
 "/turf/floor/plating/marble/decorative_tile":{"name":"decorative marble tile floor","type":"/turf/floor/plating/marble/decorative_tile","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Terrain"},
