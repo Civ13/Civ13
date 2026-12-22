@@ -61,6 +61,7 @@
 	..()
 	if(src.cub && !src.growing)
 		growing = TRUE //No need to set it all again if its already growing
+		gait_stop()
 		icon_state = "[btype]wolf_cub"
 		icon_living = "[btype]wolf_cub"
 		icon_dead = "[btype]wolf_dead"
@@ -73,6 +74,7 @@
 		spawn(4500)
 			cub = FALSE
 			growing = FALSE
+			gait_stop()
 			icon_state = "[btype]wolf"
 			icon_living = "[btype]wolf"
 			icon_dead = "[btype]wolf_dead"
